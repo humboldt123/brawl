@@ -17,6 +17,22 @@
 // the constants are read from the original's data label.
 extern "C" const f32 lbl_27_rodata_2CF0[158];
 
+// TODO: clean up (MATCH-ONLY): an int to float conversion that reads the 2^52 + 2^31 bias from the unit's constants
+// (lbl_27_rodata_2CF0 + 0x158) instead of a literal of its own, as the original's shared literal pool does.
+static inline f32 aiPoolIntToFloat(s32 value, const f32* pool) {
+    union {
+        f64 d;
+        u32 w[2];
+    } u;
+    u.w[1] = value ^ 0x80000000;
+    u.w[0] = 0x43300000;
+    register f64 bias = *(const f64*)&pool[86];
+    register f64 d = u.d;
+    register f32 r;
+    asm { fsubs r, d, bias }
+    return r;
+}
+
 aiInput::aiInput(u32 contNo, int unk2C, int player, int ftKind, s8 state, aiInput* parent, Heaps::HeapType heap)
     : IpHuman(contNo) {
     m_unk2C = unk2C;
@@ -394,7 +410,7 @@ void aiInput::swingHit(aiChrIdx* target, soDamage* damage) {
     if (m_swingChr.m_idx >= 0) {
         if (target->m_idx == m_swingChr.m_idx) {
             float chance = randf();
-            float rank = m_par.getRankRatio();
+            float rank = pool[10] * aiPoolIntToFloat(m_par.m_rank, pool);
             if (chance < pool[6] + pool[42] * rank) {
                 if (m_unk118 > pool[0]) {
                     m_unk118 -= pool[13];
@@ -703,7 +719,7 @@ int aiInput::md_piyo(Vec2f* stick, ipPadButton* button) {
         return 1;
     }
     if (m_par.m_rank >= 20) {
-        float angle = pool[124] * (pool[149] * m_stepFrame) * (pool[8] + pool[150] * m_par.m_rank);
+        float angle = pool[124] * (pool[149] * aiPoolIntToFloat(m_stepFrame, pool)) * (pool[8] + pool[150] * aiPoolIntToFloat(m_par.m_rank, pool));
         stick->m_x = sin(angle);
         stick->m_y = cos(angle);
     }
@@ -1030,7 +1046,7 @@ int aiInput::md_slide(Vec2f* stick, ipPadButton* button) {
             return 1;
         }
     }
-    float rate = m_par.getRankRatio();
+    float rate = pool[10] * aiPoolIntToFloat(m_par.m_rank, pool);
     if (rate < pool[2]) {
         switch (m_step) {
         case 0:
@@ -1111,7 +1127,7 @@ void aiInput::auto_passfall(Vec2f* stick, ipPadButton* button) {
         }
         if (!danger) {
         bool pass = false;
-        float chance = pool[74] * (m_par.m_rank - 40);
+        float chance = pool[74] * aiPoolIntToFloat(m_par.m_rank - 40, pool);
         switch (m_md) {
         case 5:
         case 6:
