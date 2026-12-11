@@ -298,6 +298,9 @@ public:
 #ifdef FT_POOL_ROOT_NONPOLYMORPHIC
     // With the non-polymorphic root the second level calls this out of line on its own (Mario: no hack needed).
     ~soLineInvertHierarchy() { }
+#elif defined(FT_POKETRAINER_KINETIC_ENERGY_DTOR_INLINE)
+    // BYTES: the sora_melee Pokemon Trainer pool destructors inline the first-level teardown.
+    ~soLineInvertHierarchy() { }
 #else
     // BYTES: the second level calls the first-level teardown out of line.
     ~soLineInvertHierarchy() __attribute__((never_inline)) { }

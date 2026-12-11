@@ -69,6 +69,10 @@ template void soAnimCmdControlUnitBuilderDisguise<soAnimCmdControlUnitBuildConfi
 #include <st/stage.h>
 #include <types.h>
 #include <so/templates/so_array_value_wnPokeTrainerMBall_BallInfo.h>
+#ifdef FT_POKETRAINER_KINETIC_ENERGY_DTOR_INLINE // BYTES: the kinetic pool destructors of the 384EEC text range inline it
+inline soKineticEnergy::~soKineticEnergy() { }
+inline ftKineticEnergyController::~ftKineticEnergyController() { }
+#endif
 
 #define FT_NOINLINE_SKIP_SHARED_DEFS
 #define FT_BC ftPokeTrainerBuildConfig

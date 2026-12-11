@@ -13,4 +13,5 @@
 #endif
 #ifdef FT_POKETRAINER_WRAP_ICE_DODGE_2
 #endif
+#define FT_POKETRAINER_KINETIC_ENERGY_DTOR_INLINE
 #include "../src/mo_melee/sora_melee/ft/ft_poke_trainer.cpp"
