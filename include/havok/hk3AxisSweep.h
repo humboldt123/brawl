@@ -10,6 +10,8 @@
 // Three-axis sweep and prune broad phase.
 // Only the fields the recovered code touches are named; the rest stay unkNN.
 struct hk3AxisSweep : hkBroadPhase {
+    struct hkBpCheckMarker;
+
     // Object node (16 bytes). m_index holds six endpoint indices into the axis arrays, in the order
     // [0] y-min, [1] z-min, [2] y-max, [3] z-max, [4] x-min, [5] x-max (from getAabbFromNode).
     struct hkBpNode {
@@ -24,6 +26,29 @@ struct hk3AxisSweep : hkBroadPhase {
             };
         };
         hkTypedBroadPhaseHandle* m_handle; // 0x0C; low bit set encodes a check-marker offset
+
+        // HYPOTHESIS: the names (Havok's inline hkBpNode::isMarker / getMarker; inline only, no map symbol). Being
+        // inline is what defragment's bytes need: the marker test is a separate load from the handle use.
+        int isMarker() const {
+            return (u32)m_handle & 1;
+        }
+        hkBpCheckMarker& getMarker(hkBpCheckMarker* markers) const {
+            return *(hkBpCheckMarker*)((u8*)markers + ((u32)m_handle & ~1));
+        }
+
+#ifdef HK3AXISSWEEP_NODE_ASSIGN
+        // BYTES: nodes are assigned member by member (six halfwords and the handle; defragment), not as words.
+        hkBpNode& operator=(const hkBpNode& other) {
+            m_index[0] = other.m_index[0];
+            m_index[1] = other.m_index[1];
+            m_index[2] = other.m_index[2];
+            m_index[3] = other.m_index[3];
+            m_index[4] = other.m_index[4];
+            m_index[5] = other.m_index[5];
+            m_handle = other.m_handle;
+            return *this;
+        }
+#endif
     };
 
     // Axis endpoint (4 bytes), sorted by its 16-bit key. Even keys are minima,
@@ -39,6 +64,13 @@ struct hk3AxisSweep : hkBroadPhase {
         u16 m_nodeId;       // 0x00
         u16 m_value;       // 0x02 X key of this marker
         hkArray<u16> m_list; // 0x04
+    };
+
+    // Map name hk3AxisSweep::ValueIntPair (4 bytes; quickSort compares its 16-bit key).
+    // HYPOTHESIS: the field names (a key and the index it came from).
+    struct ValueIntPair {
+        u16 m_value; // 0x00
+        u16 m_index; // 0x02
     };
 
     // Axis: a sorted array of endpoints (12 bytes, the hkArray header).
@@ -83,12 +115,19 @@ struct hk3AxisSweep : hkBroadPhase {
     void updateNodesAfterDelete(hkBpNode* nodes, int count, const hkBpNode& removed);
     void setBitsBasedOnXInterval(int count, int minKey, const hkBpNode& node, u32 id, u32* bits);
     void reQuerySingleObject(const hkBroadPhaseHandle* handle, hkArray<hkBroadPhaseHandlePair>& pairs);
+    void removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut);
+    void removeObjectBatch(hkArray<hkBroadPhaseHandle*>& removeObjectList, hkArray<hkBroadPhaseHandlePair>& delPairsOut);
+    // Map name hk3AxisSweep::queryBatchAabbSub (not written yet). HYPOTHESIS: the parameters (the bit field of the
+    // objects to query, the pair list, and a flag passed by value; removeObjectBatch passes false).
+    void fn_8030D7C8(u32* bits, hkArray<hkBroadPhaseHandlePair>& pairsOut, hkBool flag);
 
     int getNumObjects() const;
     void getAabb(const hkBroadPhaseHandle* handle, hkAabb& aabb) const;
     void getAllAabbs(hkArray<hkAabb>& aabbs) const;
     int getAabbCacheSize() const;
     void getAabbFromNode(const hkBpNode* node, hkAabb& aabb) const;
+    // Map name hk3AxisSweep::defragment: renumbers the nodes in the order of their X minimum.
+    void defragment();
 
     static void beginOverlap(hkBpNode* a, hkBpNode* b, hkArray<hkBroadPhaseHandlePair>& pairs);
     static void endOverlap(hkBpNode* a, hkBpNode* b, hkArray<hkBroadPhaseHandlePair>& pairs);

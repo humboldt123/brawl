@@ -219,6 +219,7 @@ public:
     void wifiExitCpuPlayer();
     void dispWifiMenuSeq(int seq, u8 aid, int noSound);
     void setTeamColor(int color, int teamSet);
+    void changeNormalModeToWifiMode();
     void wifiFriendMain();
     void dispNumStar(int unk, int playerKind);
     void initDispSelect();

@@ -145,6 +145,34 @@ void ftEntry::exitFinal(int unk) {
     }
 }
 
+void ftEntry::removeDragoon(int index, bool partner) {
+    if (partner == true && m_heartSwapEntryId != -1) {
+        ftEntry* entry = getEntry(m_heartSwapEntryId);
+        entry->m_owner->removeDragoon(index);
+        ftOutsideEventPresenter(entry->m_entryId, g_ftManager->m_eventManageModule.getManageId())
+            .notifyOutsideEventRemoveDragoonParts(index);
+    } else {
+        m_owner->removeDragoon(index);
+        s16 manageId = g_ftManager->m_eventManageModule.getManageId();
+        ftOutsideEventPresenter presenter(manageId, m_entryId);
+        presenter.notifyOutsideEventRemoveDragoonParts(index);
+    }
+}
+
+void ftEntry::removeDragoonAll(bool partner) {
+    if (partner == true && m_heartSwapEntryId != -1) {
+        ftEntry* entry = getEntry(m_heartSwapEntryId);
+        entry->m_owner->removeDragoonAll();
+        ftOutsideEventPresenter(entry->m_entryId, g_ftManager->m_eventManageModule.getManageId())
+            .notifyOutsideEventResetDragoonParts();
+    } else {
+        m_owner->removeDragoonAll();
+        s16 manageId = g_ftManager->m_eventManageModule.getManageId();
+        ftOutsideEventPresenter presenter(manageId, m_entryId);
+        presenter.notifyOutsideEventResetDragoonParts();
+    }
+}
+
 int ftEntry::getDragoonCount(bool partner) {
     if (partner == true && m_heartSwapEntryId != -1) {
         return getEntry(m_heartSwapEntryId)->m_owner->getDragoonCount();
@@ -451,7 +479,8 @@ void ftEntry::startResult() {
     gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
     gmGlobalModeMelee* modeMelee = g_GameGlobal->m_modeMelee;
     if (resultInfo->m_decisionKind == gmResultInfo::Decision_NoContest) {
-        ftOutsideEventPresenter presenter(m_entryId, g_ftManager->m_eventManageModule.getManageId());
+        s16 manageId = g_ftManager->m_eventManageModule.getManageId();
+        ftOutsideEventPresenter presenter(manageId, m_entryId);
         presenter.notifyOutsideEventResultWin(0);
     } else if ((bool)g_ftManager->m_isTeams == true) {
         if (resultInfo->m_winningTeam == (u8)modeMelee->m_playersInitData[m_playerNo].m_teamNo) {
@@ -706,6 +735,12 @@ extern "C" void* getRankPoint__7ftEntryFv(char* p) {
 }
 }
 
+// MATCH-ONLY: the dragoon functions call this constructor out of line.
+#pragma auto_inline off
+ftOutsideEventPresenter::ftOutsideEventPresenter(int entryId, s16 manageId) :
+    soEventPresenter<ftOutsideEventObserver>(manageId, 0, soEventPresenterLocalStoreTag()), m_entryId(entryId) { }
+#pragma auto_inline reset
+
 // TODO: clean up, give variables real names
 namespace jj_11581C {
 struct fn_27_Obj {
@@ -839,9 +874,58 @@ namespace jj_116F5C {
 extern "C" void fn_27_116F5C(void) {}
 }
 
+// Entry-event presenter built on the stack by the notify functions (as in ft_owner.cpp).
+class ftEntryEventPresenter : public soEventPresenter<ftEntryEventObserver> {
+public:
+    ftEntryEventPresenter(short manageId, short unitId)
+        : soEventPresenter<ftEntryEventObserver>(manageId, unitId, soEventPresenterLocalStore) {}
+    virtual ~ftEntryEventPresenter() {}
+    void notifyEventBeat() {
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+        for (int i = 0; i < static_cast<int>(list->size()); i++) {
+            list->atIndex(i)->notifyEventBeat();
+        }
+    }
+    void notifyEventPokeTrainerReplace(u8 unk) {
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+        for (int i = 0; i < static_cast<int>(list->size()); i++) {
+            list->atIndex(i)->notifyEventPokeTrainerReplace(unk);
+        }
+    }
+    void notifyEventPikminFinalAttack(float unk1, int unk2) {
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+        for (int i = 0; i < static_cast<int>(list->size()); i++) {
+            list->atIndex(i)->notifyEventPikminFinalAttack(unk1, unk2);
+        }
+    }
+    void notifyEventKirbyResourceLoaded(int index) {
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+        for (int i = 0; i < static_cast<int>(list->size()); i++) {
+            list->atIndex(i)->notifyEventKirbyResourceLoaded(index);
+        }
+    }
+    void notifyEventKirbyResourceUnLoaded(int index) {
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+        for (int i = 0; i < static_cast<int>(list->size()); i++) {
+            list->atIndex(i)->notifyEventKirbyResourceUnLoaded(index);
+        }
+    }
+    void notifyEventExitFighter(int slotIndex, int unk) {
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+        for (int i = 0; i < static_cast<int>(list->size()); i++) {
+            list->atIndex(i)->notifyEventExitFighter(slotIndex, unk);
+        }
+    }
+};
+
 // TODO: clean up, give variables real names
 namespace jj_117340 {
 extern "C" void notifyEventDeadPartner__20ftEntryEventObserverFi(void) {}
+}
+
+void ftEntry::notifyBeat() {
+    ftEntryEventPresenter presenter(m_eventManageModule.getManageId(), 2);
+    presenter.notifyEventBeat();
 }
 
 // TODO: clean up, give variables real names
@@ -849,9 +933,19 @@ namespace jj_117674 {
 extern "C" void fn_27_117674(void) {}
 }
 
+void ftEntry::notifyReplacePokeTrainer(int unk) {
+    ftEntryEventPresenter presenter(m_eventManageModule.getManageId(), 2);
+    presenter.notifyEventPokeTrainerReplace(unk);
+}
+
 // TODO: clean up, give variables real names
 namespace jj_1179B8 {
 extern "C" void notifyEventPokeTrainerReplace__20ftEntryEventObserverFUc(void) {}
+}
+
+void ftEntry::notifyPikminFinalAttack(float unk1, int unk2) {
+    ftEntryEventPresenter presenter(m_eventManageModule.getManageId(), 2);
+    presenter.notifyEventPikminFinalAttack(unk1, unk2);
 }
 
 // TODO: clean up, give variables real names
@@ -859,14 +953,29 @@ namespace jj_117D0C {
 extern "C" void fn_27_117D0C(void) {}
 }
 
+void ftEntry::notifyKirbyResourceLoaded(int index) {
+    ftEntryEventPresenter presenter(m_eventManageModule.getManageId(), 2);
+    presenter.notifyEventKirbyResourceLoaded(index);
+}
+
 // TODO: clean up, give variables real names
 namespace jj_118050 {
 extern "C" void fn_27_118050(void) {}
 }
 
+void ftEntry::notifyKirbyResourceUnLoaded(int index) {
+    ftEntryEventPresenter presenter(m_eventManageModule.getManageId(), 2);
+    presenter.notifyEventKirbyResourceUnLoaded(index);
+}
+
 // TODO: clean up, give variables real names
 namespace jj_118394 {
 extern "C" void fn_27_118394(void) {}
+}
+
+void ftEntry::notifyExitFighter(int slotIndex, int unk) {
+    ftEntryEventPresenter presenter(m_eventManageModule.getManageId(), 2);
+    presenter.notifyEventExitFighter(slotIndex, unk);
 }
 
 // TODO: clean up, give variables real names

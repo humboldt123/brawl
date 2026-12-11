@@ -369,6 +369,21 @@ class soEventPresenter {
 #else
     bool updateObserverList() {
 #endif
+#ifdef FT_ENTRY_UNIT
+        // MATCH-ONLY (opt-in, ftEntry's notify functions): the contain test and the manager lookup share one fresh
+        // read of the manage ID.
+        s16 mId;
+        if (m_manageID <= -1 || (mId = getPresenterManageId(), !soEventSystem::getInstance()->getInstanceManager().isContain(mId)))
+            return false;
+        if (soEventSystem::getInstance()->getManager(mId)->getObserverCapacity(m_unitID) == 0) {
+            m_obsrvrList = nullptr;
+            return false;
+        }
+        soInstanceManagerFullProperty<T*>* result;
+        lookupObserverListSub(result);
+        m_obsrvrList = result;
+        return m_obsrvrList;
+#else
 // SO_EVENT_PRESENTER_CHECK_MANAGE_ID_ONLY: the checkManageId form of this test alone, for a unit that must keep the s32
 // notifyEventAnimCmd of soAnimCmdEventObserver (soModelModuleImpl).
 #if defined(SO_EVENT_PRESENTER_UPDATE_CHECK_MANAGE_ID) || defined(SO_EVENT_PRESENTER_CHECK_MANAGE_ID_ONLY)
@@ -396,9 +411,10 @@ class soEventPresenter {
         }
         m_obsrvrList = findObserverList();
         return m_obsrvrList;
+#endif
     }
 
-#ifdef SO_COLLISION_HIT_PRESENTER_LOOKUP
+#if defined(SO_COLLISION_HIT_PRESENTER_LOOKUP) || defined(FT_ENTRY_UNIT)
     s16 getPresenterManageId() const { return m_manageID; }
 #endif
 #ifdef SO_COLLISION_HIT_PRESENTER_LOOKUP

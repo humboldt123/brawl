@@ -121,6 +121,8 @@ public:
     int get2ndaryLastNode(u32* nodes, nw4r::g3d::ResMdl resMdl);
     void setUndispNode(nw4r::g3d::ScnMdl* scnMdl);
     int get2ndaryUndispNode(u32* nodes, nw4r::g3d::ResMdl resMdl);
+    int get2ndaryUndispNodeSamus(ph2ndaryController* controller, int index, int count, u32* nodes,
+                                 nw4r::g3d::ResMdl resMdl);
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
     bool applyFeedback(f32 scale, int a, nw4r::g3d::ResMdl resMdl, Vec3f* position); // HYPOTHESIS: returns bool
 #else

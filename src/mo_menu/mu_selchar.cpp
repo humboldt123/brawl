@@ -83,6 +83,130 @@ int muSelCharTask::getDifficulty() {
     return m_difficulty;
 }
 
+// The rules that the screen starts with: the ones of the Wi-Fi rules master, or the ones of the global rules.
+void muSelCharTask::getDefaultRuleFromGlobal() {
+    gmSelCharData* selCharData = g_GameGlobal->m_selCharData;
+    gmSetRule* setRule = g_GameGlobal->m_setRule;
+    m_unk5D0 = false;
+    if (getSelCharType() == 2) {
+        switch (g_GameGlobal->m_setRule->m_spMeleeSetting1) {
+        case 2:
+            m_unk5D0 = true;
+            break;
+        case 1:
+            unk5D1 = true;
+            break;
+        }
+    }
+    if (getSelCharTypeGroup(getSelCharType()) == 2) {
+        u8 aid;
+        muWifiInterfaceTask& wifi = *g_muWifiInterfaceTask;
+        int master = wifi.unkFCA_b5;
+        if (!master) {
+            aid = Network::getMyAID();
+            if (aid == 0xFF) {
+                aid = 4;
+            }
+            u8 masterAid = wifi.getRuleMasterAID();
+            master = masterAid == aid;
+        }
+        if (!master && selCharData->unk6 == 0) {
+            // HYPOTHESIS: the four bytes of the Wi-Fi rules (rule, unused, time, stocks).
+            u8 rule[4];
+            g_muWifiInterfaceTask->getSelCharGameRule(rule, true);
+            if (getSelCharType() == 0x12) {
+                unk5D4 = 0;
+            } else {
+                unk5D4 = (rule[0] >> 6) & 3;
+            }
+            int timeMax = getRuleTimeMax();
+            int timeMin = getRuleTimeMin();
+            int time = rule[2];
+            time = time > timeMin ? time : timeMin;
+            unk5D8 = time < timeMax ? time : timeMax;
+            m_ruleNumStock = rule[3];
+            return;
+        }
+    }
+    unk5D4 = setRule->m_ruleByte;
+    unk5D8 = setRule->m_timeMinutes;
+    if (getSelCharType() == 4) {
+        m_ruleNumStock = selCharData->unk2E_b4;
+    } else {
+        m_ruleNumStock = setRule->m_stockCount;
+    }
+}
+
+// A player that took the character and the color of a player of an area before its own gets the next color.
+void muSelCharTask::changeDuplicateCharColor() {
+    for (int i = m_numPlayerAreas - 1; i > 0; i--) {
+        int kinds[4];
+        int colors[4];
+        int num;
+        muSelCharPlayerArea* area = m_selCharPlayerAreas[i];
+        if (area->_0 == 0 && area->m_playerKind != 0) {
+            int charKind = area->m_charKind;
+            if (charKind != 0x28 && charKind != 0x29) {
+                num = 0;
+                for (int j = i - 1; j >= 0; j--) {
+                    if (i != j) {
+                        if (m_selCharPlayerAreas[j]->_0 == 0 && m_selCharPlayerAreas[j]->m_playerKind != 0 &&
+                            m_selCharPlayerAreas[j]->m_charKind != 0x28 && m_selCharPlayerAreas[j]->m_charKind != 0x29) {
+                            kinds[num] = m_selCharPlayerAreas[j]->m_charKind;
+                            colors[num] = m_selCharPlayerAreas[j]->m_charColorNo;
+                            num++;
+                        }
+                    }
+                }
+                int color = area->m_charColorNo;
+                bool same;
+                for (int k = 0; k < num; k++) {
+                    if (isSameChar(charKind, kinds[k]) && color == colors[k]) {
+                        same = true;
+                        goto check;
+                    }
+                }
+                same = false;
+            check:
+                if (same) {
+                    area->incCharColorNo();
+                }
+            }
+        }
+    }
+}
+
+// The characters that share one picture (the Pokemon of the trainer, the two Ice Climbers ...) count as one.
+bool muSelCharTask::isSameChar(int charKind1, int charKind2) {
+    int trainerKinds[4] = { 0x1B, 0x1C, 0x1D, 0x1E };
+    int kinds14[2] = { 0xE, 0xF };
+    int kinds3[2] = { 3, 4 };
+    int kinds[2] = { charKind1, charKind2 };
+    for (int i = 0; i < 2; i++) {
+        int j;
+        bool found = false;
+        for (j = 0; j < 4 && !found; j++) {
+            if (kinds[i] == trainerKinds[j]) {
+                kinds[i] = 0x1B;
+                found = true;
+            }
+        }
+        for (j = 0; j < 2 && !found; j++) {
+            if (kinds[i] == kinds14[j]) {
+                kinds[i] = 0xE;
+                found = true;
+            }
+        }
+        for (j = 0; j < 2 && !found; j++) {
+            if (kinds[i] == kinds3[j]) {
+                kinds[i] = 3;
+                found = true;
+            }
+        }
+    }
+    return kinds[0] == kinds[1];
+}
+
 u8 muSelCharTask::isEntried2P() {
     return m_isEntried2P;
 }
@@ -284,7 +408,7 @@ void muSelCharTask::setCursor(int charKind, MuObject* cursor) {
     cursor->m_sceneModel->DetachFromParent();
     int idx = getCharListIdx(charKind);
     if (idx >= 0) {
-        m_expands[Expand_FaceBase + idx]->PushBack(cursor->m_sceneModel, "pos00");
+        m_expands[Expand_FaceBase + idx]->PushBack(cursor->m_sceneModel, "rotN");
     }
 }
 
@@ -475,6 +599,65 @@ void muSelCharTask::ruleCall() {
     g_sndSystem->playSEwithFixEffect(sound, 1.0f, 1.0f);
 }
 
+muSelCharTask::muSelCharTask() :
+    gfTask("muSelCharTask", Category_Menu, 0xF, 8, true), unk40(0), m_texResFile(nullptr), unk68(nullptr),
+    m_scnGroup(nullptr), m_charListNum(0) {
+    unk5C0 = 0;
+    m_highScoreMsg = nullptr;
+    m_isTeamBattle = false;
+    m_teamBattleTouch = 0;
+    m_handiMode = 0;
+    m_unk5D0 = false;
+    unk5D1 = false;
+    unk5D4 = 0;
+    unk5D8 = 0;
+    m_ruleNumStock = 0;
+    m_difficulty = 0;
+    m_maxDiff = 5;
+    m_readyState = 0;
+    m_readyButtonPointed = 0;
+    unk5F0 = 0;
+    unk5F4 = 0;
+    unk5F8 = 0;
+    m_isEntried2P = 0;
+    m_homerunRule = 0;
+    m_kumiteType = 0;
+    unk60C = nullptr;
+    unk614 = nullptr;
+    unk618 = 0;
+    unk61C = 0;
+    m_queueMeleeDropRule = 0;
+    m_ruleArchive = nullptr;
+    m_panelCtrl = nullptr;
+    m_ruleTask = nullptr;
+    m_ruleTaskState = 0;
+    m_ruleControlEnable = 1;
+    unk635Byte = 0;
+    unk636Byte = 0;
+    unk63C = 0xB4;
+    unk640 = false;
+    unk644 = 0;
+    unk64C = 0;
+    unk650 = 0;
+    unk2C_b1 = false;
+    for (int i = 0; i < num_player_areas; i++) {
+        m_selCharPlayerAreas[i] = nullptr;
+    }
+    for (int i = 0; i < 4; i++) {
+        unk54[i] = nullptr;
+    }
+    for (int i = 0; i < 50; i++) {
+        m_charList[i] = 0;
+    }
+    for (int i = 0; i < 56; i++) {
+        m_allExpands[i] = nullptr;
+    }
+    for (int i = 0; i < Obj_Num; i++) {
+        m_objs[i] = nullptr;
+    }
+    memset(&unk637, 0, sizeof(unk637));
+}
+
 muSelCharTask* muSelCharTask::create(void* data) {
     muSelCharTask* task = new ((HeapType)0x2A) muSelCharTask;
     task->initProc(data);
@@ -564,6 +747,92 @@ void muSelCharTask::dispWifiPrompt(u32 message) {
     obj->setFrameNode(0.0f);
     obj->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
     g_sndSystem->playSE((SndID)0x1EF3, -1, 0, 0, -1);
+}
+
+// Asks whether the player of the name joins the Wi-Fi battle.
+void muSelCharTask::openWifiEntryConfirmDlg(const wchar_t* name) {
+    char text[136];
+    char nameText[24];
+    char* data;
+    u32 size;
+    int pos = Message::writeTagClear(text);
+    Message::getPrintIndexData(unk610, 0x1F, &data, &size);
+    memcpy(text + pos, data, size);
+    pos += size;
+    Message::utf16to8(nameText, name);
+    size = strlen(nameText);
+    memcpy(text + pos, nameText, size);
+    pos += size;
+    Message::getPrintIndexData(unk610, 0x20, &data, &size);
+    memcpy(text + pos, data, size);
+    pos += size;
+    text[pos++] = 0;
+    closeWifiDlg();
+    setRuleControlEnable(0);
+    unk60C = fn_800BF048(1, text, pos, unk608, m_scnGroup, 0x74, 0x3C, Heaps::MenuInstance, Heaps::MenuInstance, 0, 0,
+                         0xF0);
+    unk60C->m_unk120 = 1;
+    unk60C->unk128 = 0x2055;
+    for (int i = 0; i < m_numPlayerAreas; i++) {
+        m_selCharPlayerAreas[i]->m_selCharHand->setBanVisible(true);
+        m_selCharPlayerAreas[i]->m_selCharCoin->setBanVisible(true);
+    }
+    unk60C->setYesButtonLabel(unk610, 0x21);
+    unk60C->setNoButtonLabel(unk610, 0x22);
+}
+
+// The area of a player of another Wi-Fi machine: the hands let go of it and it shows the player of the other machine.
+void muSelCharTask::wifiProc(int areaIdx) {
+    muSelCharPlayerArea* area = m_selCharPlayerAreas[areaIdx];
+    muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
+    if (getSelCharTypeGroup(getSelCharType()) != 2) {
+        return;
+    }
+    if (area->_0 == 0 && area->m_playerKind == 2) {
+        u8 localPlayer;
+        u8 aid = wifi->getPlayerArea(areaIdx, &localPlayer);
+        if (aid != 0xFF) {
+            u8 myAid = Network::getMyAID();
+            if (myAid == 0xFF) {
+                myAid = 4;
+            }
+            if (aid != myAid) {
+                for (int i = 0; i < m_numPlayerAreas; i++) {
+                    muSelCharHand* hand = m_selCharPlayerAreas[i]->m_selCharHand;
+                    bool force = false;
+                    int modeArg;
+                    bool inList;
+                    switch (hand->getMode(&modeArg)) {
+                    case 5:
+                    case 6:
+                    case 7:
+                    case 8:
+                        inList = true;
+                        break;
+                    default:
+                        inList = false;
+                        break;
+                    }
+                    if (inList && modeArg == areaIdx) {
+                        force = true;
+                    }
+                    if (hand->m_selCharCoin != nullptr && areaIdx == hand->m_selCharCoin->m_playerArea->m_areaIdx) {
+                        force = true;
+                    }
+                    if (force) {
+                        hand->setForceNomalMode();
+                    }
+                }
+                area->changeNormalModeToWifiMode();
+            }
+        }
+    }
+    if (m_isTeamBattle && area->_0 == 1) {
+        u8 color = wifi->getTeamColor(areaIdx);
+        if (color != 3 && color != area->m_teamColor) {
+            area->setTeamColor(color, area->m_teamSet);
+        }
+    }
 }
 
 int muSelCharTask::getCollCharKind(Vec2f* pos) {
@@ -918,6 +1187,21 @@ void muSelCharTask::appearHomerunRule() {
     else motion = lbl_10_rodata_4F0[disabled][1];
     m_objs[Obj_HomerunRule]->changeAnimN(motion, 0x10, false, false);
     MuObject* object = m_objs[Obj_HomerunRule];
+    object->changeAnimN(2, 1, true, false);
+    m_scnGroup->Insert(m_scnGroup->sceneItemsCount, object->m_sceneModel);
+}
+
+// The rule button of the Multi-Man Brawl and the name of its kind. It cannot be touched on a Wi-Fi machine that does not
+// choose the rules.
+void muSelCharTask::appearKumiteRule() {
+    int type = m_kumiteType;
+    int motion = 0;
+    m_highScoreMsg->printIndex(1, lbl_10_rodata_4F8[type], NULL);
+    if (getSelCharTypeGroup(getSelCharType()) == 2 && !isWifiGameMaster()) {
+        motion = 4;
+    }
+    m_objs[Obj_KumiteRule]->changeAnimN(motion, 0x10, false, false);
+    MuObject* object = m_objs[Obj_KumiteRule];
     object->changeAnimN(2, 1, true, false);
     m_scnGroup->Insert(m_scnGroup->sceneItemsCount, object->m_sceneModel);
 }
@@ -1394,6 +1678,29 @@ void muSelCharTask::decideCharKind(int areaIdx, int charKind) {
 
 extern const int lbl_10_rodata_304[9];
 
+// The pictures of the stocks of the character (none for the random character and for no character).
+void muSelCharTask::setStockCharKind(int charKind, int color) {
+    float frame;
+    if (charKind == 0x28 || charKind == 0x29) {
+        frame = 1.0f;
+    } else {
+        const char* matName = "dammyMat";
+        for (int i = 0; i < 5; i++) {
+            char texName[16];
+            float texNo = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeMuSelchkind2MuStockchkind(charKind)) * 10 + 1;
+            sprintf(texName, "InfStc.%03d", color + (int)texNo);
+            MuObject* obj = m_objs[168 + i];
+            nw4r::g3d::ResFile* texFile = m_texResFile;
+            nw4r::g3d::ResMat mat = obj->m_resMdl.GetResMat(matName);
+            obj->changeMaterialTex(mat.ptr()->m_id, texName, texFile);
+        }
+        frame = 0.0f;
+    }
+    for (int i = 0; i < 5; i++) {
+        m_objs[168 + i]->setFrameVisible(frame);
+    }
+}
+
 int muSelCharTask::getFaceSize() {
     const int* tbl = lbl_10_rodata_304;
     int num = m_charListNum;
@@ -1470,6 +1777,68 @@ muSelCharTask::~muSelCharTask() {
     if (m_highScoreMsg != nullptr) {
         delete m_highScoreMsg;
     }
+}
+
+// Whether the character cleared the mode of the screen (the modes without a clear count as cleared).
+int muSelCharTask::isCharHighScoreCleared(int charKind) {
+    gmGlobalRecord::CharaNumData::SelCharView* view = &g_GameGlobal->m_record->m_charaNumData[charKind].m_selCharView;
+    bool cleared = true;
+    u8 selCharType = getSelCharType();
+    switch (selCharType) {
+    case 4:
+        if (view->unk9C_b10 == 0) {
+            cleared = false;
+        }
+        break;
+    case 5:
+        if (view->unk9C_7 == 0) {
+            cleared = false;
+        }
+        break;
+    case 6:
+    case 15:
+        if (view->unk9C_4 == 0) {
+            cleared = false;
+        }
+        break;
+    case 7:
+        if (view->unkCC[m_difficulty].unk0_30 == 0) {
+            cleared = false;
+        }
+        break;
+    case 9:
+    case 13:
+        switch (m_kumiteType) {
+        case 0:
+            if (view->unk9C_14 == 0) {
+                cleared = false;
+            }
+            break;
+        case 1:
+            if (view->unk9C_13 == 0) {
+                cleared = false;
+            }
+            break;
+        case 2:
+            if (view->unk9C_12 == 0) {
+                cleared = false;
+            }
+            break;
+        case 3:
+            if (view->unk9C_11 == 0) {
+                cleared = false;
+            }
+            break;
+        }
+        break;
+    case 8:
+    case 10:
+    case 11:
+    case 12:
+    case 14:
+        break;
+    }
+    return cleared;
 }
 
 int muSelCharTask::getCharHighScore(int charKind, int difficulty, int* style, int* level) {
@@ -1642,7 +2011,6 @@ struct SelCharSelf {
 extern "C" {
 extern void* g_muWifiInterfaceTask;
 u8 getMyAID__7NetworkFv(void);
-void fn_10_1BBC(SelCharSelf* self);
 u8 getRuleMasterAID__19muWifiInterfaceTaskFv(void* task);
 void getSelCharGameRule__19muWifiInterfaceTaskFPvb(void* task, u8* buf, int n);
 s32 getSelCharMeleeKind__19muWifiInterfaceTaskFv(void* task);
@@ -1750,7 +2118,7 @@ c3e:;
         self->m5CC = ((unsigned char*)g_GameGlobal->m_setRule)[5];
 L15C4:;
     }
-    fn_10_1BBC(self);
+    ((muSelCharTask*)self)->getDefaultRuleFromGlobal();
 
     {
         int state4 = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
@@ -2296,7 +2664,6 @@ extern "C" {
 int getSelCharTypeHighScoreKind__13muSelCharTaskFi(void*, int);
 void setHighScoreStyle__13muSelCharTaskFi(void*, int);
 int getCharHighScore__13muSelCharTaskFiiPiPi(void*, int, int, int, int);
-int fn_10_B678(void*, int);
 int fn_10_B79C(void*, int, int*, int*, unsigned char*);
 int fn_10_BA4C(void*, int*, int*, unsigned char*);
 void dispHighScoreDiffLevel__13muSelCharTaskFi(void*, int);
@@ -2451,7 +2818,7 @@ extern "C" void fn_10_4374(muSelCharTask* self) {
                     } else {
                         int i = 0;
                         do {
-                            if (fn_10_B678(self, i) == 0)
+                            if (self->isCharHighScoreCleared(i) == 0)
                                 break;
                             i++;
                         } while (i < 0x23);
@@ -2497,7 +2864,6 @@ extern "C" void setRuleControlEnable__13muSelCharTaskFUc(void* self, int flag);
 extern "C" void setBanVisible__13muSelCharHandFb(void* obj, int v);
 extern "C" void setBanVisible__13muSelCharCoinFb(void* obj, int v);
 extern "C" void resetBButtonCnt__13muSelCharHandFv(void* p);
-extern "C" void fn_10_B010(void* self, int v);
 extern "C" int closeWifiDlg__13muSelCharTaskFv(void* self);
 extern "C" void stopBGM__9sndSystemFi(void* snd, int v);
 extern "C" int fn_800BF048(int, char*, unsigned long, void*, void*, int, int, int, int, int, int, int);
@@ -2570,7 +2936,7 @@ extern "C" void setState__13muSelCharTaskFiii(char* self, int state, signed char
         break;
     }
     case 8:
-        fn_10_B010(self, arg3);
+        ((muSelCharTask*)self)->openWifiEntryConfirmDlg((const wchar_t*)arg3);
         break;
     }
 
@@ -3120,7 +3486,6 @@ void setFaceIconMotion__13muSelCharTaskFii(void*, int, int);
 void setCursor__13muSelCharTaskFiP8MuObject(void*, int, int);
 void setReferFlag__13muSelCharTaskFi(void*, int);
 int exchangeCharKindDetail__19muSelCharPlayerAreaF11MuSelchkind(void*, int);
-void fn_10_FBD4(void*, int, int);
 int getSelCharTypeHighScoreKind__13muSelCharTaskFi(void*, int);
 void updateCharHighScore__13muSelCharTaskFiii(void*, int, int, int);
 int getCursorObj__13muSelCharCoinFv(void*);
@@ -3155,7 +3520,7 @@ extern "C" void fn_10_6C84(void* self, int idx) {
                 void* first = *(void**)((u8*)self + 0x44);
                 sub = *(void**)((u8*)area + 0x1BC);
                 int result = exchangeCharKindDetail__19muSelCharPlayerAreaF11MuSelchkind(first, *(int*)((u8*)first + 0x1B8));
-                fn_10_FBD4(self, result, (int)sub);
+                ((muSelCharTask*)self)->setStockCharKind(result, (int)sub);
             }
             u8 flag;
             int r = getSelCharTypeHighScoreKind__13muSelCharTaskFi(self, (s32)((unsigned char*)g_GameGlobal->m_selCharData)[4]);
@@ -3207,7 +3572,6 @@ void dispHighScoreDiffLevel__13muSelCharTaskFi(void* self, s32 v);
 void fn_10_771C(void* self, s32 slot);
 void fn_10_95B8(void* self, s32 slot, s32 v);
 s32 exchangeCharKindDetail__19muSelCharPlayerAreaF11MuSelchkind(void* a, s32 b);
-void fn_10_FBD4(void* self, s32 a, s32 b);
 s32 isColorIncButtonPushed__19muSelCharPlayerAreaFv(void* a);
 s32 isColorDecButtonPushed__19muSelCharPlayerAreaFv(void* a);
 s32 getCoinNo__13muSelCharCoinFv(void* a);
@@ -3441,7 +3805,7 @@ end_lbl:
             if (slot == 0 && (s32)((unsigned char*)g_GameGlobal->m_selCharData)[4] == 4) {
                 s32 v1 = *(s32*)(area + 0x1BC);
                 s32 v2 = exchangeCharKindDetail__19muSelCharPlayerAreaF11MuSelchkind(area, *(s32*)(area + 0x1B8));
-                fn_10_FBD4(self, v2, v1);
+                self->setStockCharKind(v2, v1);
             }
             playSE__9sndSystemF5SndIDiiii(g_sndSystem, 0, -1, 0, 0, -1);
         }

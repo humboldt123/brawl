@@ -9,8 +9,19 @@
 
 struct gmSetRule {
     char _0[0x2];
+#ifdef MU_SELCHAR_UNIT_DECLS
+    union {
+        struct {
+            u8 _1 : 5;
+            u8 m_rule : 3; // GameRule
+        };
+        // HYPOTHESIS: the select screen reads the byte of the rule whole.
+        u8 m_ruleByte;
+    };
+#else
     u8 _1 : 5;
     u8 m_rule : 3; // GameRule
+#endif
     u8 m_timeMinutes;
     u8 m_stockCount;
     u8 m_handicap;

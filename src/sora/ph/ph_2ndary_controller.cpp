@@ -245,6 +245,133 @@ int ph2ndaryController::get2ndaryUndispNode(u32* nodes, nw4r::g3d::ResMdl resMdl
     return count;
 }
 
+int ph2ndary2Controller::get2ndaryUndispNode(u32* nodes, nw4r::g3d::ResMdl resMdl) {
+    int count = 0;
+    if (!m_controller[0]->unk0D) {
+        return 0;
+    }
+    int type = m_controller[0]->m_active;
+    if (type == 0) {
+        return 0;
+    }
+    if (type == 2) {
+        return 0;
+    }
+    if (m_controller[0]->m_lines.getSize() == 9 && m_controller[0]->m_lines[7]->unk1F0 == 0x67) {
+        return 0;
+    }
+    if (m_controller[0]->m_lines.getSize() == 11 && m_controller[0]->m_lines[10]->unk1F0 == 0x69) {
+        return 0;
+    }
+    if (m_controller[0]->m_lines.getSize() == 9 && m_controller[0]->m_lines[8]->unk1F0 == 0x65) {
+        return 0;
+    }
+    int i;
+    int mode = m_controller[0]->unk57;
+    if (mode != 5) {
+        if (m_controller[0]->unk42 > m_controller[0]->m_lines.getSize()) {
+            return 0;
+        }
+        int skip;
+        if (type == 1 && mode == 0 && m_controller[0]->unk50 != 0.0f) {
+            skip = 2;
+        } else {
+            skip = 1;
+        }
+        for (i = 0; i < m_controller[0]->m_lines.getSize() - m_controller[0]->unk43 - skip; i++) {
+            nodes[count++] = i < m_controller[0]->m_lines.getSize()
+                ? m_controller[0]->m_lines[i]->m_id
+                : m_controller[0]->m_lines[m_controller[0]->m_lines.getSize() - 1]->m_id;
+            if (m_controller[0]->m_waver) {
+                count = get2ndaryUndispNodeSamus(m_controller[0], i, count, nodes, resMdl);
+            }
+        }
+        for (; i < m_controller[0]->m_lines.getSize(); i++) {
+            if (m_controller[0]->m_lines[i]->m_winding) {
+                nodes[count++] = i < m_controller[0]->m_lines.getSize()
+                    ? m_controller[0]->m_lines[i]->m_id
+                    : m_controller[0]->m_lines[m_controller[0]->m_lines.getSize() - 1]->m_id;
+                if (m_controller[0]->m_waver) {
+                    count = get2ndaryUndispNodeSamus(m_controller[0], i, count, nodes, resMdl);
+                }
+            }
+        }
+        return count;
+    }
+    for (int j = 0; j < m_controller[1]->m_lines.getSize(); j++) {
+        bool notFound = true;
+        if (m_controller[1]->m_lines[j]->m_block && 0.0f == m_controller[1]->m_lines[j]->unkB0) {
+            notFound = false;
+            nodes[count++] = j < m_controller[1]->m_lines.getSize()
+                ? m_controller[1]->m_lines[j]->m_id
+                : m_controller[1]->m_lines[m_controller[1]->m_lines.getSize() - 1]->m_id;
+        }
+        // MATCH-ONLY: the previous line is read relative to the address of line j, as the original does.
+        if (notFound && m_controller[1]->m_winding && j != 0 && (&m_controller[1]->m_lines[j])[-1]->m_winding) {
+            notFound = false;
+            nodes[count++] = j < m_controller[1]->m_lines.getSize()
+                ? m_controller[1]->m_lines[j]->m_id
+                : m_controller[1]->m_lines[m_controller[1]->m_lines.getSize() - 1]->m_id;
+        }
+        if (!notFound && m_controller[0]->m_waver) {
+            count = get2ndaryUndispNodeSamus(m_controller[0], m_controller[1]->m_lines.getSize() - 1 - j, count, nodes,
+                                             resMdl);
+        }
+    }
+    return count;
+}
+
+int ph2ndary2Controller::get2ndaryUndispNodeSamus(ph2ndaryController* controller, int index, int count, u32* nodes,
+                                                  nw4r::g3d::ResMdl resMdl) {
+    nw4r::g3d::ResNode node = resMdl.GetResNode(index < controller->m_lines.getSize()
+        ? controller->m_lines[index]->m_id
+        : controller->m_lines[controller->m_lines.getSize() - 1]->m_id);
+    if (node.IsValid()) {
+        nw4r::g3d::ResNode child = node.GetChildNode();
+        if (child.IsValid()) {
+            u32 id = child.IsValid() ? child.ptr()->m_id : 0;
+            int i;
+            for (i = index + 1; i < controller->m_lines.getSize(); i++) {
+                nw4r::g3d::ResNode other = resMdl.GetResNode(i < controller->m_lines.getSize()
+                    ? controller->m_lines[i]->m_id
+                    : controller->m_lines[controller->m_lines.getSize() - 1]->m_id);
+                if (id == (other.IsValid() ? other.ptr()->m_id : 0)) {
+                    break;
+                }
+            }
+            if (i == controller->m_lines.getSize()) {
+                nodes[count++] = child.GetID();
+            }
+            u32* out = &nodes[count];
+            while ((child = child.GetNextSibling()).IsValid()) {
+                u32 siblingId = child.IsValid() ? child.ptr()->m_id : 0;
+                for (i = index + 1; i < controller->m_lines.getSize(); i++) {
+                    nw4r::g3d::ResNode other = resMdl.GetResNode(i < controller->m_lines.getSize()
+                        ? controller->m_lines[i]->m_id
+                        : controller->m_lines[controller->m_lines.getSize() - 1]->m_id);
+                    if (siblingId == (other.IsValid() ? other.ptr()->m_id : 0)) {
+                        break;
+                    }
+                }
+                if (i == controller->m_lines.getSize()) {
+                    *out++ = child.GetID();
+                    count++;
+                }
+            }
+        }
+        if (index == controller->m_lines.getSize() - 1) {
+            nw4r::g3d::ResNode first = node.GetChildNode();
+            if (first.IsValid()) {
+                nw4r::g3d::ResNode sibling = first.GetNextSibling();
+                if (sibling.IsValid()) {
+                    nodes[count++] = sibling.GetID();
+                }
+            }
+        }
+    }
+    return count;
+}
+
 extern u8 lbl_8059DC00;
 
 void ph2ndaryController::initCallBack(const nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl) {

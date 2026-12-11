@@ -121,7 +121,11 @@ public:
     nw4r::g3d::ScnMdlExpand* m_highScoreExpand; // 0x508 the high score and the pictures of the characters of a pair
 #endif
     muSelCharCBCalcWorld m_calcWorldCBs[15];    // 0x50C
+#ifdef MU_SELCHAR_UNIT_DECLS
+    int unk5C0;
+#else
     char _0x5c0[4];
+#endif
     MuMsg* m_highScoreMsg;                      // 0x5C4 the text of the high scores
     bool m_isTeamBattle;                        // 0x5C8
     u8 m_teamBattleTouch;                       // 0x5C9 HYPOTHESIS: the team button was touched
@@ -159,6 +163,13 @@ public:
             char unk5EC[0xC];
             int unk5F8;
         };
+#ifdef MU_SELCHAR_UNIT_DECLS
+        struct {
+            char unk5ECPad[0x4];
+            int unk5F0;
+            int unk5F4;
+        };
+#endif
     };
     u8 m_isEntried2P;                           // 0x5FC
     char _0x5fd[3];
@@ -172,7 +183,9 @@ public:
             muNoticeWndTask* unk60C;
             void* unk610;
             gfTask* unk614;
-            char unk618[0x8];
+            int unk618;
+            u8 unk61C;
+            char unk61D[0x3];
 #else
             char unk608[4];
             muNoticeWndTask* unk60C;
@@ -223,6 +236,12 @@ public:
             char unk634Pad[0xC];
             bool unk640; // 0x640 HYPOTHESIS: the friend profile name stays hidden while it is set
         };
+#ifdef MU_SELCHAR_UNIT_DECLS
+        struct {
+            char unk634Pad8[0x8];
+            int unk63C;
+        };
+#endif
     };
     int m_numPlayerAreas;                       // 0x648
     union {
@@ -346,8 +365,14 @@ public:
     u8 getSelCharTypeHighScoreKind(int selCharType);
 #endif
     static u8 getGlobalHandiType();
+#ifdef MU_SELCHAR_UNIT_DECLS
+    // MATCH-ONLY: getDefaultRuleFromGlobal calls them out of line.
+    int getRuleTimeMax() __attribute__((never_inline));
+    int getRuleTimeMin() __attribute__((never_inline));
+#else
     int getRuleTimeMax();
     int getRuleTimeMin();
+#endif
     void dispHighScore(int, int, int);
     void dispHighScorePairChar(int pairIdx, int charKind, int color);
     int getOnlinePairHighScore(int* style, int* level, muSelCharScorePair* pair);

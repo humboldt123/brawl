@@ -47,8 +47,11 @@
 //   0x80312EB4   140  hk3AxisSweep16CreateBroadPhase
 //   0x80312F40    60  __sinit_\hk3AxisSweep_cpp
 
+// BYTES: this unit assigns nodes member by member (see hkBpNode::operator=).
+#define HK3AXISSWEEP_NODE_ASSIGN
 #include <havok/hk3AxisSweep.h>
 #include <havok/hkLocalArray.h>
+#include <havok/hkUnionFind.h>
 #include <havok/hkCollidable.h>
 #include <havok/hkMath.h>
 
@@ -209,6 +212,9 @@ void hk3AxisSweep::getAabbFromNode(const hkBpNode* node, hkAabb& aabb) const {
 
 // Removing the minimum shifts the endpoints between min and max by one;
 // the remainder shifts by two once both endpoints have been removed.
+// MATCH-ONLY: kept out of line (removeObject calls it).
+#pragma push
+#pragma auto_inline off
 void hk3AxisSweep::hkBpAxis::remove(int minIndex, int maxIndex) {
     hkBpEndPoint* cursor = begin() + minIndex;
     hkBpEndPoint* beforeMax = begin() + maxIndex - 1;
@@ -221,6 +227,8 @@ void hk3AxisSweep::hkBpAxis::remove(int minIndex, int maxIndex) {
         *cursor = cursor[2];
     }
 }
+#pragma pop
+
 
 void hk3AxisSweep::updateNodesAfterInsert(hkBpNode* nodes, int count, hkBpNode& inserted) {
     // Compare against positions before insertion: min shifted by one, max by two. The bounds are also kept as two
@@ -228,10 +236,10 @@ void hk3AxisSweep::updateNodesAfterInsert(hkBpNode* nodes, int count, hkBpNode& 
     hkBpNode lo __attribute__((aligned(16)));
     hkBpNode hi __attribute__((aligned(16)));
     u16 yMin = inserted.m_index[0] - 1;
-    u16 yMax = inserted.m_index[2] - 2;
+    u16 zMin = inserted.m_index[1] - 1;
     u16 xMin = inserted.m_index[4] - 1;
     u16 xMax = inserted.m_index[5] - 2;
-    u16 zMin = inserted.m_index[1] - 1;
+    u16 yMax = inserted.m_index[2] - 2;
     u16 zMax = inserted.m_index[3] - 2;
     lo.m_index[4] = xMin; lo.m_index[5] = xMin;
     lo.m_index[0] = yMin; lo.m_index[2] = yMin;
@@ -363,7 +371,172 @@ void hk3AxisSweep::reQuerySingleObject(const hkBroadPhaseHandle* handle,
     hkThreadMemory::s_instance->deallocateStack(bits);
 }
 
+// The pairs the object was in are reported (a marker drops the object from its list instead), its endpoints are
+// removed from the axes, and the last node moves into its slot (taking over its id).
+void hk3AxisSweep::removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut) {
+    // TODO: clean up: the locals are declared up front in the order of the target's register allocation.
+    u32* word;
+    u32 candidates;
+    const hkBpNode* candidate;
+    const u32* end;
+    const hkBpNode* block;
+    int numNodes = m_nodes.getSize();
+    u32 id = object->m_id;
+    hkBpNode& node = m_nodes[id];
+    {
+        hkLocalBuffer<u32> bits(((u32)numNodes >> 5) + 8);
+        word = bits.m_data;
+        setBitsBasedOnXInterval(numNodes, m_axes[0][node.m_index[4]].m_value, node, (u16)id, word);
+        hkBroadPhaseHandlePair pair;
+        pair.m_a = (hkTypedBroadPhaseHandle*)object;
+        end = word + (m_nodes.getSize() >> 5) + 1;
+        block = m_nodes.begin();
+        for (; word < end; block += 32, ++word) {
+            candidate = block;
+            candidates = *word;
+            while (candidates != 0) {
+                if ((candidates & 0xFF) == 0) {
+                    candidates >>= 8;
+                    candidate += 8;
+                    continue;
+                }
+                if (candidates & 1) {
+                    u32 candidateMin = candidate->m_minYZ;
+                    if ((((candidate->m_maxYZ - node.m_minYZ) | (node.m_maxYZ - candidateMin)) & 0x80008000u) == 0) {
+                        if (!candidate->isMarker()) {
+                            pair.m_b = candidate->m_handle;
+                            pairsOut.pushBack(pair);
+                        } else {
+                            hkArray<u16>& list = candidate->getMarker(m_markers).m_list;
+                            list.removeAt(list.indexOf((u16)id));
+                        }
+                    }
+                }
+                candidates >>= 1;
+                ++candidate;
+            }
+        }
+    }
+    hkBpNode* nodes = m_nodes.begin();
+    m_axes[0].remove(node.m_index[4], node.m_index[5]);
+    m_axes[1].remove(node.m_index[0], node.m_index[2]);
+    m_axes[2].remove(node.m_index[1], node.m_index[3]);
+    updateNodesAfterDelete(nodes, numNodes, node);
+    if (id < numNodes - 1) {
+        node = m_nodes[numNodes - 1];
+        m_axes[0][node.m_index[4]].m_nodeId = id;
+        m_axes[0][node.m_index[5]].m_nodeId = id;
+        if (!node.isMarker()) {
+            m_axes[1][node.m_index[0]].m_nodeId = id;
+            m_axes[1][node.m_index[2]].m_nodeId = id;
+            m_axes[2][node.m_index[1]].m_nodeId = id;
+            m_axes[2][node.m_index[3]].m_nodeId = id;
+            node.m_handle->m_id = id;
+        } else {
+            node.getMarker(m_markers).m_nodeId = id;
+        }
+        // The moved object is listed (under its old id) by the markers its X interval covers.
+        if (m_numMarkers != 0 && !node.isMarker()) {
+            int minMarker = m_axes[0][node.m_index[4]].m_value >> (16 - m_markerBits);
+            if (minMarker > 0) {
+                if (m_nodes[m_markers[minMarker - 1].m_nodeId].m_index[5] > node.m_index[4]) {
+                    minMarker--;
+                }
+            }
+            int maxMarker = (m_axes[0][node.m_index[5]].m_value >> (16 - m_markerBits)) - 1;
+            for (int i = minMarker; i <= maxMarker; i++) {
+                hkArray<u16>& list = m_markers[i].m_list;
+                list[list.indexOf((u16)(numNodes - 1))] = id;
+            }
+        }
+    }
+    m_nodes.setSize(numNodes - 1);
+}
+
+// removeBatch (defined below).
+extern "C" void fn_8030AC0C(hk3AxisSweep::hkBpAxis* axis, hk3AxisSweep::hkBpNode* nodes, int axisIndex, int** remap);
+
+// The pairs of the removed objects are reported through queryBatchAabbSub over their bit field; their nodes are then
+// compacted (the last live node fills each hole), the axes renumbered through the old-to-new map, and the markers'
+// X intervals shrunk by the endpoints removed.
+void hk3AxisSweep::removeObjectBatch(hkArray<hkBroadPhaseHandle*>& removeObjectList,
+                                     hkArray<hkBroadPhaseHandlePair>& delPairsOut) {
+    // TODO: clean up: the count of removed objects is declared first, as the target's register allocation needs.
+    int numRemove = removeObjectList.getSize();
+    int numNodes = m_nodes.getSize();
+    int numBytes = numNodes >> 3;
+    u32* bits = (u32*)hkThreadMemory::s_instance->allocateStack(((numNodes >> 5) + 8) * sizeof(u32));
+    {
+        // The bit field is cleared in whole 128-bit vectors.
+        hkVector4 zero;
+        zero.setZero4();
+        hkVector4* clear = (hkVector4*)bits;
+        for (int i = numBytes >> 4; i >= 0; i--) {
+            *clear++ = zero;
+        }
+    }
+    for (int i = 0; i < numRemove; i++) {
+        int id = removeObjectList[i]->m_id;
+        bits[id >> 5] ^= 1u << (id & 31);
+    }
+    fn_8030D7C8(bits, delPairsOut, false);
+    hkThreadMemory::s_instance->deallocateStack(bits);
+
+    // The removed nodes point at a placeholder handle until they are compacted away.
+    int* remap;
+    hkBroadPhaseHandle removed;
+    removed.m_id = 0;
+    for (int i = 0; i < numRemove; i++) {
+        m_nodes[removeObjectList[i]->m_id].m_handle = (hkTypedBroadPhaseHandle*)&removed;
+        removeObjectList[i]->m_id = 0;
+    }
+    remap = (int*)hkThreadMemory::s_instance->allocateStack(numNodes * sizeof(int));
+    int last = numNodes - 1;
+    for (int i = 0; i <= last;) {
+        hkBpNode& lastNode = m_nodes[last];
+        if (lastNode.m_handle == (hkTypedBroadPhaseHandle*)&removed) {
+            remap[last] = -1;
+            last--;
+            continue;
+        }
+        hkBpNode& node = m_nodes[i];
+        if (node.m_handle == (hkTypedBroadPhaseHandle*)&removed) {
+            node = lastNode;
+            remap[last] = i;
+            remap[i] = -1;
+            if (!node.isMarker()) {
+                node.m_handle->m_id = i;
+            } else {
+                node.getMarker(m_markers).m_nodeId = i;
+            }
+            last--;
+        } else {
+            remap[i] = i;
+        }
+        i++;
+    }
+    numNodes = last + 1;
+    m_nodes.setSize(numNodes);
+    fn_8030AC0C(&m_axes[0], m_nodes.begin(), 0, &remap);
+    fn_8030AC0C(&m_axes[1], m_nodes.begin(), 1, &remap);
+    fn_8030AC0C(&m_axes[2], m_nodes.begin(), 2, &remap);
+    if (m_numMarkers != 0) {
+        for (int i = 0; i < m_numMarkers; i++) {
+            hkBpCheckMarker& marker = m_markers[i];
+            hkBpNode& markerNode = m_nodes[marker.m_nodeId];
+            markerNode.m_index[2] -= numRemove * 2;
+            markerNode.m_index[3] -= numRemove * 2;
+            for (int j = 0; j < marker.m_list.getSize(); j++) {
+                marker.m_list[j] = remap[marker.m_list[j]];
+            }
+        }
+    }
+    hkThreadMemory::s_instance->deallocateStack(remap);
+}
+
 // Factory of the 3-axis sweep broadphase (map name hk3AxisSweep16CreateBroadPhase).
+
+
 hkBroadPhase* hk3AxisSweep16CreateBroadPhase(const hkVector4& worldMin, const hkVector4& worldMax, int numMarkers) {
     return new hk3AxisSweep(worldMin, worldMax, numMarkers);
 }
@@ -410,10 +583,14 @@ extern "C" void fn_8030CEB0(void* a, int n, unsigned char* cmp) {
 }
 #pragma pop
 // TODO: cleanup (shape from jj-link/brawl fn_803103B4)
+// Not inlined: defragment calls it.
+#pragma push
+#pragma auto_inline off
 extern "C" void fn_803103B4(void* a, int n) {
     unsigned char c = 0;
     fn_803103E0(a, n, &c);
 }
+#pragma pop
 #pragma push
 #pragma dont_inline on
 // TODO: cleanup (shape from jj-link/brawl fn_803103E0)
@@ -702,6 +879,46 @@ extern "C" void fn_8030FA54(hk3AxisSweep* sweep, const hkArray<hkCollidable*>& c
         nodes.pushBackUnchecked(&sweep->m_nodes[collidables[i]->m_broadPhaseHandle.m_id]);
     }
     fn_8030FBA0(sweep, nodes, aabbCacheOut);
+}
+
+// The nodes are reordered by the key of their X minimum (the sentinel at 0 stays first); handles, check markers,
+// marker lists and the endpoints of all three axes are renumbered through the old-to-new map.
+void hk3AxisSweep::defragment() {
+    int numNodes = m_nodes.getSize();
+    hkLocalBuffer<hkBpNode> oldNodes(numNodes);
+    hkLocalBuffer<ValueIntPair> order(numNodes);
+    hkLocalBuffer<int> remap(numNodes);
+    for (int i = 0; i < m_nodes.getSize(); i++) {
+        oldNodes[i] = m_nodes[i];
+        order[i].m_value = m_axes[0][m_nodes[i].m_index[4]].m_value;
+        order[i].m_index = i;
+    }
+    fn_803103B4(&order[1], numNodes - 1);
+    for (int i = 0; i < m_nodes.getSize(); i++) {
+        remap[order[i].m_index] = i;
+        m_nodes[i] = oldNodes[order[i].m_index];
+    }
+    for (int i = 1; i < m_nodes.getSize(); i++) {
+        hkBpNode& node = m_nodes[i];
+        if (!node.isMarker()) {
+            node.m_handle->m_id = i;
+        } else {
+            node.getMarker(m_markers).m_nodeId = i;
+        }
+    }
+    for (int i = 0; i < m_numMarkers; i++) {
+        hkBpCheckMarker& marker = m_markers[i];
+        for (int j = marker.m_list.getSize() - 1; j >= 0; j--) {
+            marker.m_list[j] = remap[marker.m_list[j]];
+        }
+    }
+    for (int axis = 0; axis < 3; axis++) {
+        hkBpAxis& a = m_axes[axis];
+        hkBpEndPoint* ep = a.begin();
+        for (int i = 0; i < a.getSize(); i++) {
+            ep[i].m_nodeId = remap[ep[i].m_nodeId];
+        }
+    }
 }
 
 // TODO: clean up, give variables real names

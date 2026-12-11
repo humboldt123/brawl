@@ -1699,6 +1699,7 @@ CC008000:WGPIPE
 8008E374:setUndispNode__19ph2ndary2ControllerFPQ34nw4r3g3d6ScnMdl
 8008E3CC:get2ndaryUndispNode__18ph2ndaryControllerFPUlQ34nw4r3g3d6ResMdl
 8008E4E8:get2ndaryUndispNode__19ph2ndary2ControllerFPUlQ34nw4r3g3d6ResMdl
+8008E89C:get2ndaryUndispNodeSamus__19ph2ndary2ControllerFP18ph2ndaryControlleriiPUlQ34nw4r3g3d6ResMdl
 8008F084:initCallBack__18ph2ndaryControllerFPCQ34nw4r4math5MTX34Q34nw4r3g3d6ResMdl
 8008F230:getWeaponLineCount__18ph2ndaryControllerFv
 8008F368:getWeaponStartID__18ph2ndaryControllerFi
@@ -9401,13 +9402,19 @@ CC008000:WGPIPE
 8030B1D8:updateNodesAfterDelete__12hk3AxisSweepFPQ212hk3AxisSweep8hkBpNodeiRCQ212hk3AxisSweep8hkBpNode
 8030B338:setBitsBasedOnXInterval__12hk3AxisSweepFiiRCQ212hk3AxisSweep8hkBpNodeUlPUl
 8030B6BC:reQuerySingleObject__12hk3AxisSweepFPC18hkBroadPhaseHandleR33hkArray<22hkBroadPhaseHandlePair>
+8030BFB8:removeObject__12hk3AxisSweepFP18hkBroadPhaseHandleR33hkArray<22hkBroadPhaseHandlePair>
+8030D044:removeObjectBatch__12hk3AxisSweepFR30hkArray<P18hkBroadPhaseHandle>R33hkArray<22hkBroadPhaseHandlePair>
 8030D69C:getNumObjects__12hk3AxisSweepCFv
 8030D6A8:getAllAabbs__12hk3AxisSweepCFR16hkArray<6hkAabb>
 8030D758:getAabb__12hk3AxisSweepCFPC18hkBroadPhaseHandleR6hkAabb
 8030D76C:find__Q212hk3AxisSweep8hkBpAxisCFPCQ212hk3AxisSweep12hkBpEndPointPCQ212hk3AxisSweep12hkBpEndPointUs
+8030D7C8:fn_8030D7C8__12hk3AxisSweepFPUlR33hkArray<22hkBroadPhaseHandlePair>6hkBool
 8030EA88:getAabbCacheSize__12hk3AxisSweepCFv
 8030F90C:__dt__39hkArray<Q212hk3AxisSweep12hkBpEndPoint>Fv
 8030F998:__dt__41hkLocalArray<PCQ212hk3AxisSweep8hkBpNode>Fv
+8030FED4:defragment__12hk3AxisSweepFv
+80310574:__dt__40hkLocalBuffer<Q212hk3AxisSweep8hkBpNode>Fv
+80310604:__dt__45hkLocalBuffer<Q212hk3AxisSweep12ValueIntPair>Fv
 803127A8:getAabbFromNode__12hk3AxisSweepCFPCQ212hk3AxisSweep8hkBpNodeR6hkAabb
 80312EB4:hk3AxisSweep16CreateBroadPhase__FRC9hkVector4RC9hkVector4i
 80312F40:__sinit_\hk3AxisSweep_cpp
@@ -14532,6 +14539,7 @@ CC008000:WGPIPE
 10,1,1BA4:setHomerunRule__13muSelCharTaskFi
 10,1,1BAC:setKumiteType__13muSelCharTaskFi
 10,1,1BB4:setQueueMeleeDropRule__13muSelCharTaskFi
+10,1,1BBC:getDefaultRuleFromGlobal__13muSelCharTaskFv
 10,1,1E08:getGlobalHandiType__13muSelCharTaskFv
 10,1,1E1C:setToGlobal__13muSelCharTaskFv
 10,1,24C0:isTeamBattle__13muSelCharTaskFv
@@ -14542,6 +14550,8 @@ CC008000:WGPIPE
 10,1,24F0:getKumiteType__13muSelCharTaskFv
 10,1,24F8:getQueueMeleeDropRule__13muSelCharTaskFv
 10,1,2500:getDifficulty__13muSelCharTaskFv
+10,1,2508:changeDuplicateCharColor__13muSelCharTaskFv
+10,1,2674:isSameChar__13muSelCharTaskFii
 10,1,27E0:setRuleNumToGlobal__13muSelCharTaskFv
 10,1,35A0:isEntried2P__13muSelCharTaskFv
 10,1,39C8:getCoin__13muSelCharTaskFi
@@ -14573,13 +14583,16 @@ CC008000:WGPIPE
 10,1,84BC:findRuleNumHoldPlayer__13muSelCharTaskFv
 10,1,869C:decideCharKind__13muSelCharTaskFii
 10,1,87CC:arrangeCoinPrio__13muSelCharTaskFv
+10,1,9788:wifiProc__13muSelCharTaskFi
 10,1,99B8:isWifiGameMaster__13muSelCharTaskFv
 10,1,A880:readyProc__13muSelCharTaskFv
 10,1,AEA0:bButtonHoldProc__13muSelCharTaskFv
+10,1,B010:openWifiEntryConfirmDlg__13muSelCharTaskFPCw
 10,1,B1CC:closeWifiDlg__13muSelCharTaskFv
 10,1,B2A4:updateCharHighScore__13muSelCharTaskFiii
 10,1,B398:getCharHighScore__13muSelCharTaskFiiPiPi
 10,1,B588:dispTargetTotalHighScore__13muSelCharTaskFv
+10,1,B678:isCharHighScoreCleared__13muSelCharTaskFi
 10,1,BC98:ruleCall__13muSelCharTaskFv
 10,1,BCF0:ExecCallback_DRAW_XLU__20muSelCharCBCalcWorldFQ44nw4r3g3d6ScnObj6TimingPQ34nw4r3g3d6ScnObjUlPv
 10,1,BD10:ExecCallback_DRAW_OPA__20muSelCharCBCalcWorldFQ44nw4r3g3d6ScnObj6TimingPQ34nw4r3g3d6ScnObjUlPv
@@ -14619,6 +14632,7 @@ CC008000:WGPIPE
 10,1,F35C:appearHomerunRule__13muSelCharTaskFv
 10,1,F4C8:clickHomerunRule__13muSelCharTaskFv
 10,1,F4E0:dispHomerunRule__13muSelCharTaskFi
+10,1,F614:appearKumiteRule__13muSelCharTaskFv
 10,1,F76C:clickKumiteRule__13muSelCharTaskFv
 10,1,F784:dispKumiteRule__13muSelCharTaskFi
 10,1,F8A0:initDiffObj__13muSelCharTaskFv
@@ -14627,6 +14641,7 @@ CC008000:WGPIPE
 10,1,FA10:initStockObj__13muSelCharTaskFv
 10,1,FA74:setVisibleStock__13muSelCharTaskFb
 10,1,FAE4:dispNumStock__13muSelCharTaskFib
+10,1,FBD4:setStockCharKind__13muSelCharTaskFii
 10,1,FD00:setHighScoreStyle__13muSelCharTaskFi
 10,1,FDDC:strcatHighScoreUnit__13muSelCharTaskFPcii
 10,1,FEDC:dispHighScore__13muSelCharTaskFiii
@@ -14662,6 +14677,7 @@ CC008000:WGPIPE
 10,1,13014:submitFriendApply__19muSelCharPlayerAreaFv
 10,1,13054:submitFriendCertify__19muSelCharPlayerAreaFv
 10,1,13068:changeEntryModeToNormalMode__19muSelCharPlayerAreaFi
+10,1,130E8:changeNormalModeToWifiMode__19muSelCharPlayerAreaFv
 10,1,13464:wifiRequestPlayerEntry__19muSelCharPlayerAreaFi
 10,1,13854:wifiCPUPlayerEntry__19muSelCharPlayerAreaFv
 10,1,138F0:wifiExitCpuPlayer__19muSelCharPlayerAreaFv
@@ -14821,6 +14837,7 @@ CC008000:WGPIPE
 10,3,0:_dtors
 
 // .data
+10,5,B4:__vt__13muSelCharTask
 10,5,138:__RTTI__13muSelCharTask
 10,5,188:__RTTI__20muSelCharCBCalcWorld
 10,5,198:__RTTI__6gfTask
@@ -25872,6 +25889,7 @@ CC008000:WGPIPE
 27,1,11535C:getRank__7ftEntryFv
 27,1,11538C:getRankPoint__7ftEntryFv
 27,1,1153BC:startResult__7ftEntryFv
+27,1,1156C4:__ct__23ftOutsideEventPresenterFis
 27,1,115830:entryEnd__7ftEntryFv
 27,1,1158AC:resultEnd__7ftEntryFv
 27,1,115928:disappearTrainer__7ftEntryFv
