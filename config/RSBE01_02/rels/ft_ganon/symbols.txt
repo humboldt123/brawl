@@ -385,7 +385,7 @@ updateEnergy2__77ftKineticMediatorImplT<24ftGanonKineticTransactor,24ftGanonKine
 postUpdateEnergy__77ftKineticMediatorImplT<24ftGanonKineticTransactor,24ftGanonKineticTransactor>Fv = .text:0x0000B850; // type:function size:0x4
 addSpeed__77ftKineticMediatorImplT<24ftGanonKineticTransactor,24ftGanonKineticTransactor>FPvP16soModuleAccesser = .text:0x0000B854; // type:function size:0x10
 addSpeedOutside__77ftKineticMediatorImplT<24ftGanonKineticTransactor,24ftGanonKineticTransactor>FiPvP16soModuleAccesser = .text:0x0000B864; // type:function size:0x14
-notifyEventChangeStatus__77ftKineticMediatorImplT<24ftGanonKineticTransactor,24ftGanonKineticTransactor>FPvPvPvPv = .text:0x0000B878; // type:function size:0x14
+notifyEventChangeStatus__77ftKineticMediatorImplT<24ftGanonKineticTransactor,24ftGanonKineticTransactor>FPvPvPCvPv = .text:0x0000B878; // type:function size:0x14
 getMediateNum__77ftKineticMediatorImplT<24ftGanonKineticTransactor,24ftGanonKineticTransactor>Fv = .text:0x0000B88C; // type:function size:0x8
 __ct__61soKineticUpdateEnergyHolderHelper<24ftGanonKineticTransactor>F22soKineticAttributeMask = .text:0x0000B894; // type:function size:0xC
 updateEnergy<21ftKineticEnergyMotion>__24ftGanonKineticTransactorFP21ftKineticEnergyMotionP16soModuleAccesser_v = .text:0x0000B8A0; // type:function size:0x38
@@ -434,7 +434,7 @@ create__28ftClassInfoImpl<20,7ftGanon>CFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25He
 @72@notifyEventAnimCmd__7FighterFP9acAnimCmdP16soModuleAccesserl = .text:0x0000C1D4; // type:function size:0x8
 @72@isObserv__7FighterFc = .text:0x0000C1DC; // type:function size:0x8
 @84@notifyEventLink__7ftGanonFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti = .text:0x0000C1E4; // type:function size:0x8
-@100@notifyEventChangeStatus__7FighterFiiP12soStatusDataP16soModuleAccesser = .text:0x0000C1EC; // type:function size:0x8
+@100@notifyEventChangeStatus__7FighterFiiPC12soStatusDataP16soModuleAccesser = .text:0x0000C1EC; // type:function size:0x8
 @112@notifyEventChangeSituation__7FighterF13SituationKind13SituationKindP16soModuleAccesser = .text:0x0000C1F4; // type:function size:0x8
 @124@notifyEventCollisionAttackCheck__7FighterFUl = .text:0x0000C1FC; // type:function size:0x8
 @124@notifyEventCollisionAttack__7FighterFfPC14soCollisionLogP16soModuleAccesser = .text:0x0000C204; // type:function size:0x8
@@ -643,7 +643,7 @@ isGeneratable__21soArticleMediatorNullFP16soModuleAccesserl = .text:0x0001179C; 
 deactivate__21soArticleMediatorNullFv = .text:0x000117A4; // type:function size:0x4
 generate__21soArticleMediatorNullFlP16soModuleAccesser = .text:0x000117A8; // type:function size:0xC
 getMediateNum__21soKineticMediatorNullFv = .text:0x000117B4; // type:function size:0x8
-notifyEventChangeStatus__21soKineticMediatorNullFPvPvPvPv = .text:0x000117BC; // type:function size:0x4
+notifyEventChangeStatus__21soKineticMediatorNullFPvPvPCvPv = .text:0x000117BC; // type:function size:0x4
 addSpeedOutside__21soKineticMediatorNullFiPvP16soModuleAccesser = .text:0x000117C0; // type:function size:0x4
 addSpeed__21soKineticMediatorNullFPvP16soModuleAccesser = .text:0x000117C4; // type:function size:0x4
 postUpdateEnergy__21soKineticMediatorNullFv = .text:0x000117C8; // type:function size:0x4
@@ -745,7 +745,7 @@ deactivateDescendantForce__56wnWeaponBuilder<37wnGanonBeastModuleAccesserBuildCo
 @72@notifyEventAnimCmd__6WeaponFP9acAnimCmdP16soModuleAccesseri = .text:0x00011BB0; // type:function size:0x8
 @72@isObserv__6WeaponFc = .text:0x00011BB8; // type:function size:0x8
 @84@notifyEventLink__6WeaponFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti = .text:0x00011BC0; // type:function size:0x8
-@100@notifyEventChangeStatus__6WeaponFiiP12soStatusDataP16soModuleAccesser = .text:0x00011BC8; // type:function size:0x8
+@100@notifyEventChangeStatus__6WeaponFiiPC12soStatusDataP16soModuleAccesser = .text:0x00011BC8; // type:function size:0x8
 @112@notifyEventCollisionAttackCheck__12wnGanonBeastFUl = .text:0x00011BD0; // type:function size:0x8
 @112@notifyEventCollisionAttack__6WeaponFfPC14soCollisionLogP16soModuleAccesser = .text:0x00011BD8; // type:function size:0x8
 @124@notifyEventCollisionHit2nd__6WeaponFP23soCollisionAttackModuleP14soCollisionLogUlffP16soModuleAccesserb = .text:0x00011BE0; // type:function size:0x8

@@ -95,8 +95,8 @@ struct soSlopeStatusDataView {
 };
 
 // A status that does not use the slope clears the slope and the unlimited-top-angle flag.
-void soSlopeModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
-    if (reinterpret_cast<soSlopeStatusDataView*>(statusData)->m_followsSlope == 0) {
+void soSlopeModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    if (reinterpret_cast<const soSlopeStatusDataView*>(statusData)->m_followsSlope == 0) {
         setStatus(0, 0, false);
         m_partAngle = 0;
         setTopAngleUnlimit(false);

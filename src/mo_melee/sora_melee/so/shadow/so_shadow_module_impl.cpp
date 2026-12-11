@@ -53,7 +53,7 @@ void soShadowModuleImpl::setSize(float size) {
     _0x2C = size;
 }
 
-void soShadowModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void soShadowModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                                  soModuleAccesser* moduleAccesser) {
     setActiveStatus(true);
 }

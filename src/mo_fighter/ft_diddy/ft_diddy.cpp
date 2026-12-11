@@ -108,7 +108,7 @@ int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 
 ftDiddy::~ftDiddy() { }
 
-void ftDiddy::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftDiddy::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     // Entering the two Peanut/Barrel-held states tells the linked articles about the change.
     switch (statusKind) {
     case 0x119: {

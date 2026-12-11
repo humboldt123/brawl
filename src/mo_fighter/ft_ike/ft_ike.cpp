@@ -427,7 +427,7 @@ void ftIke::sendFinalFinishEvent(soModuleAccesser* moduleAccesser) {
 }
 
 // Status-change override: entering status 0x126 first sends the final-finish event, then forwards to Fighter.
-void ftIke::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftIke::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     switch (statusKind) {
     case 0x126:
         sendFinalFinishEvent(moduleAccesser);

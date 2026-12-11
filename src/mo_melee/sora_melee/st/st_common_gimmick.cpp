@@ -41,25 +41,25 @@ grGimmickLadder* stCommonGimmick::createGimmickLadder(grGimmickLadderData* ladde
     return ladder;
 }
 
-bool stCommonGimmick::createGimmickWind2(grGimmickWindData* windAreaData) {
+bool stCommonGimmick::createGimmickWind2(grGimmickWindData* windAreaData, gfArchive* archive) {
     g_stTriggerMng->createTrigger(Gimmick::Area_Wind, -1)
                   ->setWindTrigger(windAreaData);
     return false;
 }
 
-bool stCommonGimmick::createGimmickBeltConveyor2(grGimmickBeltConveyorData* beltConveyorAreaData) {
+bool stCommonGimmick::createGimmickBeltConveyor2(grGimmickBeltConveyorData* beltConveyorAreaData, gfArchive* archive) {
     g_stTriggerMng->createTrigger(Gimmick::Area_BeltConveyor, -1)
                   ->setBeltConveyorTrigger(beltConveyorAreaData);
     return false;
 }
 
-bool stCommonGimmick::createGimmickWaterArea(grGimmickWaterData* waterAreaData) {
+bool stCommonGimmick::createGimmickWaterArea(grGimmickWaterData* waterAreaData, gfArchive* archive) {
     g_stTriggerMng->createTrigger(Gimmick::Area_Water, -1)
                   ->setWaterTrigger(waterAreaData);
     return false;
 }
 
-bool stCommonGimmick::createGimmickHitPointEffectArea(grGimmickHitPointEffectData* hitPointEffectData) {
+bool stCommonGimmick::createGimmickHitPointEffectArea(grGimmickHitPointEffectData* hitPointEffectData, gfArchive* archive) {
     g_stTriggerMng->createTrigger(Gimmick::Area_HitPoint_Effect, -1)
                   ->setHitPointEffectTrigger(hitPointEffectData);
     return false;
@@ -76,7 +76,7 @@ grGimmickCatapult* stCommonGimmick::createGimmickCatapult(grGimmickCatapultData*
     return catapult;
 }
 
-bool stCommonGimmick::createGimmickFrameTrigger(grGimmickFrameTriggerData* frameTriggerData) {
+bool stCommonGimmick::createGimmickFrameTrigger(grGimmickFrameTriggerData* frameTriggerData, gfArchive* archive) {
     stTrigger* trigger = g_stTriggerMng->createTrigger(Gimmick::Area_None, &frameTriggerData->unkC);
     stActTriggerFrameExcelCB* cb = new (Heaps::StageInstance) stActTriggerFrameExcelCB(frameTriggerData);
     trigger->setValidCallback(cb);

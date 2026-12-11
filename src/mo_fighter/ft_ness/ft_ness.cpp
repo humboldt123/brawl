@@ -812,7 +812,7 @@ bool ftNess::notifyEventCollisionAbsorberCheck() {
     return false;
 }
 
-void ftNess::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftNess::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind == 0x116) {
         int value = getOwner()->getLog().m_logDataAccesser.getInt(0xc, 0);

@@ -95,7 +95,7 @@ bool wnPokeFushigisouSeed::notifyEventCollisionAttackCheck(u32 flags) {
     return Weapon::notifyEventCollisionAttackCheck(flags);
 }
 
-void wnPokeFushigisouSeed::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void wnPokeFushigisouSeed::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     switch (statusKind) {
     case 2: {
         float threshold = soValueAccesser::getConstantFloat(moduleAccesser, 0xFA0, 0);

@@ -271,7 +271,7 @@ void soItemManageModuleImpl::resetHaveItemConstraintNode(u32 index) {
     }
 }
 
-void soItemManageModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soItemManageModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     setHaveItemVisibility(true, -1);
     setAttachItemVisibility(true, (itParam::AttachGroup)0xFF);
 }

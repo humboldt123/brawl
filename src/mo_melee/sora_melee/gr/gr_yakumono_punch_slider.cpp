@@ -74,7 +74,7 @@ void setFrameUpdate__19grGimmickMotionPathFf(void*, float);
 void playSE__9sndSystemF5SndIDiiii(void*, int, int, int, int, int);
 extern void* g_sndSystem;
 
-void onInflict__21grYakumonoPunchSliderFP14soCollisionLogUlf(
+void onInflict__21grYakumonoPunchSliderFPC14soCollisionLogUlf(
     void* self, void*, unsigned long, float)
 {
     switch (*(unsigned char*)((char*)self + 0x158)) {

@@ -17,6 +17,7 @@
 
 class grAdventureRebirthPos;
 class stAdventureVersusItemDrop;
+class stAdventureMenuSavepoint;
 struct grAdventureChangeCameraPathData;
 struct grGimmickAdventureLadderData;
 struct grGimmickCameraScroll;
@@ -138,7 +139,8 @@ public:
     u32 m_preloadItemFlag0 : 1;              // 0x594
     u32 m_preloadItemFlag1 : 1;
     u32 m_preloadItemFlagRest : 30;
-    u8 _598[0x10];
+    stAdventureMenuSavepoint* m_savepointMenu; // 0x598 HYPOTHESIS: created by the first save point gimmick
+    u8 _59C[0xC];
     cmSubject m_cameraSubject;               // 0x5A8
     u8 _padEnd[0x630 - 0x5A8 - sizeof(cmSubject)];
 

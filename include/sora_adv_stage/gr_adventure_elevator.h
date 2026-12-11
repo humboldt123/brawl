@@ -67,7 +67,7 @@ public:
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);
 
-    static grAdventureElevator* create(int mdlIndex, const char* taskName);
+    static grAdventureElevator* create(s16 mdlIndex, const char* taskName);
     void moveFloor();
     void setMoveParameter(Vec3f* position);
     void getNextFloorTime();

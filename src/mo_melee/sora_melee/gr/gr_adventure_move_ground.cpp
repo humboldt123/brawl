@@ -15,7 +15,7 @@ __declspec(section ".data") static u32 sSEProductionIndex1 = 0;
 static u32 sEffectProductionIndex0 = 4;
 static u32 sEffectProductionIndex1 = 4;
 
-grAdventureMoveGround* grAdventureMoveGround::create(int mdlIndex, const char* taskName) {
+grAdventureMoveGround* grAdventureMoveGround::create(s16 mdlIndex, const char* taskName) {
     grAdventureMoveGround* ground = new (Heaps::StageInstance) grAdventureMoveGround(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

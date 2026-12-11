@@ -11,6 +11,6 @@ public:
     grAdventurePunchSlider(const char* taskName) : grYakumonoPunchSlider(taskName) { }
     virtual ~grAdventurePunchSlider();
 
-    static grAdventurePunchSlider* create(int mdlIndex, const char* taskName);
+    static grAdventurePunchSlider* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventurePunchSlider) == 0x1C4, "Class is wrong size!");

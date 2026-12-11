@@ -42,7 +42,7 @@ public:
     virtual void setInitializeFlag();
     virtual void receiveCollMsg_Landing(grCollStatus* collStatus, grCollisionJoint* collisionJoint, bool isFirstContact);
 
-    static grAdventureMove4Ground* create(int mdlIndex, const char* taskName);
+    static grAdventureMove4Ground* create(s16 mdlIndex, const char* taskName);
 
     void changePath(u8 index);
     void stopPath(u8 index);

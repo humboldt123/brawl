@@ -26,7 +26,7 @@ public:
     virtual ~grYakumono();
 
     virtual void onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo);
-    virtual void onInflict(soCollisionLog* collisionLog, u32 unk2, float power);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 unk2, float power);
     virtual void onInflictEach(soCollisionLog* collisionLog, float power);
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);
     virtual bool enableYakumono(u32 unk1);

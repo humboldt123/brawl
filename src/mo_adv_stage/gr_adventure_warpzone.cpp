@@ -14,7 +14,7 @@
 extern "C" stAdventure2* lbl_40_bss_15C;
 extern "C" void fn_40_5814(stAdventure2* stage, void* warpDest, u8 isSecondWarped);
 
-grAdventureWarpZone* grAdventureWarpZone::create(int mdlIndex, const char* taskName) {
+grAdventureWarpZone* grAdventureWarpZone::create(s16 mdlIndex, const char* taskName) {
     grAdventureWarpZone* ground = new (Heaps::StageInstance) grAdventureWarpZone(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

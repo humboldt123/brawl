@@ -50,7 +50,7 @@ public:
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void dbDispInvalidatedByCameraClippingSphere();
 
-    static grAdventureFirePillar* create(int mdlIndex, const char* taskName);
+    static grAdventureFirePillar* create(s16 mdlIndex, const char* taskName);
 
     void gimmickStop();
     void frowStarting(float deltaFrame);

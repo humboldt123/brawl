@@ -144,7 +144,7 @@ public:
     void activate(int founderTaskId, int etcResourceId, int team, float lr);
     void shoot();
     virtual void processUpdate();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void updateNodeSRT();
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObj, int unk4);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);

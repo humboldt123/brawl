@@ -1,7 +1,7 @@
 #include <sora_adv_stage/gr_adventure_enemy_creator.h>
 #include <sora_adv_stage/gr_adventure_gimmick_id.h>
 
-grAdventureEnemyCreator* grAdventureEnemyCreator::create(int mdlIndex, const char* taskName) {
+grAdventureEnemyCreator* grAdventureEnemyCreator::create(s16 mdlIndex, const char* taskName) {
     grAdventureEnemyCreator* ground = new (Heaps::StageInstance) grAdventureEnemyCreator(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

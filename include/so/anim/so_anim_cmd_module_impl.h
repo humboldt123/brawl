@@ -360,7 +360,7 @@ public:
     void stopInterpreterAll(soModuleAccesser* moduleAccesser);
 #endif
     virtual ~soAnimCmdModuleImpl();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool isObserv(char group);
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3);
     soInstanceManagerFullProperty<soAnimCmdControlUnit>* m_animCmdThreads; // 0x20

@@ -39,7 +39,7 @@ static inline const ftStatusLogFlagData* getStatusLogFlag(soModuleAccesser* modu
     return reinterpret_cast<const ftStatusLogFlagData*>(g_ftCommonDataAccesser.getFtStatusData(static_cast<ftKind>(moduleAccesser->m_stageObject->soGetSubKind()), status));
 }
 
-void ftLogTransactor::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser, ftOwner* owner) {
+void ftLogTransactor::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser, ftOwner* owner) {
     const ftStatusLogFlagData* data = getStatusLogFlag(moduleAccesser, statusKind);
     const ftStatusLogFlagData* prevData = getStatusLogFlag(moduleAccesser, prevStatusKind);
     int kind = data->getLogActionKind();

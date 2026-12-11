@@ -94,7 +94,7 @@ public:
     virtual void onStart(int startKind);
     virtual void toDead(Dead::Reason reason);
     virtual void notifyEventLink(soLinkEventArgs*, soModuleAccesser*, StageObject*, int);
-    virtual void notifyEventChangeStatus(int, int, soStatusData*, soModuleAccesser*);
+    virtual void notifyEventChangeStatus(int, int, const soStatusData*, soModuleAccesser*);
     virtual bool notifyEventAnimCmd(acAnimCmd*, soModuleAccesser*, s32);
     virtual void notifyEventCollisionSearch(soCollisionLog*, soModuleAccesser*);
     virtual void change(void*, int);

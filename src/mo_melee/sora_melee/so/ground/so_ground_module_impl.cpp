@@ -977,7 +977,7 @@ struct soStatusGroundBits {
     u32 : 21;
 };
 
-void soGroundModuleImpl::notifyEventChangeStatus(int, int, soStatusData* statusData, soModuleAccesser*) {
+void soGroundModuleImpl::notifyEventChangeStatus(int, int, const soStatusData* statusData, soModuleAccesser*) {
     for (int i = 0; i < m_groundShapeArray->size(); i++) {
         m_groundShapeArray->at(i).clearSetting();
         if (m_detachChangeStatus) {
@@ -986,7 +986,7 @@ void soGroundModuleImpl::notifyEventChangeStatus(int, int, soStatusData* statusD
         if (i != 0) {
             m_groundShapeArray->at(i).unable();
         } else {
-            soStatusGroundBits* bits = (soStatusGroundBits*)((u8*)statusData + 0xC);
+            const soStatusGroundBits* bits = (const soStatusGroundBits*)((const u8*)statusData + 0xC);
             setCorrect((soGroundShapeImpl::CorrectKind)bits->correctKind, i);
             setCliffCheck((soGroundShapeImpl::CliffCheckKind)bits->cliffCheck, i);
             selectCliffHangData(0, i);

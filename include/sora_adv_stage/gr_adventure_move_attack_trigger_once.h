@@ -29,7 +29,7 @@ public:
     virtual void update(float deltaFrame);
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
 
-    static grAdventureMoveAttackTriggerOnce* create(int mdlIndex, const char* taskName);
+    static grAdventureMoveAttackTriggerOnce* create(s16 mdlIndex, const char* taskName);
 
     void frowStandby(float deltaFrame);
     void frowStart(float deltaFrame);

@@ -532,7 +532,7 @@ void ftPikachu::onActivate() {
     m_moduleAccesser->getWorkManageModule().setInt(0, 0x10000042);
 }
 
-void ftPikachu::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftPikachu::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (prevStatusKind == 0x2c) {
         moduleAccesser->getEffectModule().killAll(2, true, true);

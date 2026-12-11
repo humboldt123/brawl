@@ -2175,10 +2175,10 @@ bool Enemy::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser
     }
 }
 
-void Enemy::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* acc) {
+void Enemy::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* acc) {
     updateNodeSRT();
     soWorkManageModule& work = moduleAccesser.getWorkManageModule();
-    work.setInt(static_cast<emStatusData*>(statusData)->m_unkC, WorkInt_StatusDataKind);
+    work.setInt(static_cast<const emStatusData*>(statusData)->m_unkC, WorkInt_StatusDataKind);
     resetFrameCounter(2);
     work.offFlag(WorkFlag_AttackChecked);
     m_aiModule.initAttackAreaTarget();

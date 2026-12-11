@@ -136,7 +136,7 @@ void ftControllerModuleImpl::clearLog() {
     m_logNum = m_prev - 1;
 }
 
-void ftControllerModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftControllerModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     stopRumble(true);
     m_logCapacity = m_logs->size();
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+class wnDededeWaddledooBeam;
+
 // The unit that builds the follower (WN_WEAPON_BUILDER) sees the full class; everything else keeps the opaque one.
 #ifdef WN_WEAPON_BUILDER
 
@@ -28,7 +30,9 @@ public:
 // HYPOTHESIS: the static data block of the follower; only the observed offsets are named.
 struct wnDededeFollowerData {
     s32 m_resGroupNo;
-    u8 unk4[0x54];
+    u8 unk4[0x30];
+    // HYPOTHESIS: the command tables of the three animation command groups (+0x34, +0x40, +0x4C), one per variation.
+    const acAnimCmdConv** m_animCmdTables[3][3];
     const wnParamDededeFollowerCommon* m_common; // +0x58
     const wnParamDededeFollower* m_param;        // +0x5C
     u32 m_hitDataStorage;                        // +0x60, start of an opaque set
@@ -71,8 +75,9 @@ struct wnDededeFollowerModuleAccesserBuildConfig : wnCommonBuildConfig {
         DamageModuleBuildConfig;
     typedef soLinkModuleBuildConfigCap<5, soLinkModuleImpl> LinkModuleBuildConfig;
     typedef soVisibilityModuleBuildConfig<soVisibilityModuleImpl, 1> VisibilityModuleBuildConfig;
+    // The status transition of the follower has eight groups (the dtor of its transition builder).
     typedef wnStatusModuleBuildConfig<26, soGeneralWorkBuildConfig<12, 11, 16>, 26,
-                                      soTransitionModuleBuildConfig<wnStatusTransitionTypeList> >
+                                      soTransitionModuleBuildConfig<soTypeList<soIntToType<8>, soTypeListNullType> > >
         StatusModuleBuildConfig;
     typedef wnNullMediatorArticleManageModuleBuilder<1> GenerateArticleManageModuleBuilder;
     typedef soAreaModuleBuildConfigWeapon<2, 4> AreaModuleBuildConfig;
@@ -95,6 +100,7 @@ public:
 // Only pointer-based status operations are declared here; the builder storage
 // and the follower's appended fields remain unreconstructed.
 class wnDededeFollower : public wnWeaponBuilder<wnDededeFollowerModuleAccesserBuildConfig> {
+    u32 unk2640; // HYPOTHESIS: four bytes the constructor and destructor never touch (m_data is at +0x2644)
     const wnDededeFollowerData* m_data;                                // +0x2644
     const wnParamDededeFollowerCommon* m_common;                       // +0x2648
     const wnParamDededeFollower* m_param;                              // +0x264C
@@ -107,10 +113,11 @@ class wnDededeFollower : public wnWeaponBuilder<wnDededeFollowerModuleAccesserBu
     soAnimCmdAddressPackArraySeparate m_animCmdPack2;                  // +0x279C
 public:
     wnDededeFollower(s32 articleId, const wnArticleBuildInfo& info, const wnDededeFollowerData* data);
+    void activate(int founderTaskId, int resourceId, int team, Vec3f* pos, float lr, int kind, bool isFinal);
     virtual void processUpdate();
     virtual void processHit();
     void toShoot(Vec3f* pos, float lr, float unk1, float unk2, bool unk3);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     bool isPickup();
     bool isFinal();
     void updateAttackInfoStatus();
@@ -123,6 +130,7 @@ public:
     void had(int ownerTaskId, int nodeId, int teamNo);
     bool isPossibleDeadChange();
     void toDead();
+    static bool activeArticle(wnDededeWaddledooBeam* weapon, soModuleAccesser* acc);
 };
 
 #else
@@ -139,7 +147,7 @@ public:
     virtual void processUpdate();
     virtual void processHit();
     void toShoot(Vec3f* pos, float lr, float unk1, float unk2, bool unk3);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     bool isPickup();
     bool isFinal();
     void updateAttackInfoStatus();
@@ -148,6 +156,7 @@ public:
     void had(int ownerTaskId, int nodeId, int teamNo);
     bool isPossibleDeadChange();
     void toDead();
+    static bool activeArticle(wnDededeWaddledooBeam* weapon, soModuleAccesser* acc);
 };
 
 #endif

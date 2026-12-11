@@ -37,7 +37,7 @@ grAdventureBarrelCannon::grAdventureBarrelCannon(const char* taskName) : grYakum
 
 grAdventureBarrelCannon::~grAdventureBarrelCannon() { }
 
-grAdventureBarrelCannon* grAdventureBarrelCannon::create(int mdlIndex, u8 kind, const char* taskName) {
+grAdventureBarrelCannon* grAdventureBarrelCannon::create(s16 mdlIndex, u8 kind, const char* taskName) {
     grAdventureBarrelCannon* ground = new (Heaps::StageInstance) grAdventureBarrelCannon(taskName);
     ground->setMdlIndex(mdlIndex);
     ground->unk164 = kind;
@@ -126,7 +126,7 @@ extern "C" const char lbl_40_data_46B0[];
 extern "C" const char lbl_40_data_46C0[];
 
 extern "C" grGimmickMotionPath*
-create__19grGimmickMotionPathFiPCcPCc(short, const char*, const char*);
+create__19grGimmickMotionPathFsPCcPCc(short, const char*, const char*);
 
 struct VBase {
     char pad[0x3c];
@@ -224,7 +224,7 @@ extern "C" void fn_40_1A7B8(char* self) {
     }
 
     *(grGimmickMotionPath**)(self + 0x15c) =
-        create__19grGimmickMotionPathFiPCcPCc(
+        create__19grGimmickMotionPathFsPCcPCc(
             (short)*(unsigned char*)(*(char**)(self + 0x158) + 0x146),
             lbl_40_data_46B0, lbl_40_data_46C0);
 

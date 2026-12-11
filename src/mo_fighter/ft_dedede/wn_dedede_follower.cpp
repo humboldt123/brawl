@@ -6,6 +6,7 @@
 #define WN_ARTICLE_ANIMCMD_INT
 #define FT_REL_LINK_EXTERN
 #define WN_KINETIC_GENERIC_BUILDER
+#define WN_KINETIC_UPDATE_HELPER // the mediator updates its energies through soKineticUpdateEnergyHelper
 #include <wn/wn_module_accesser_builder.h>
 #include <ft/builder/ft_builder_kinetic.h>
 #include <mt/mt_prng.h>
@@ -19,6 +20,7 @@
 #include <wn/dedede/wn_dedede_follower_kinetic_transactor.h>
 #include <wn/dedede/wn_dedede_follower_status_uniq_process.h>
 #include <so/so_slow.h>
+#include <wn/wn_activate_desc.h>
 
 // The energies of the follower's kinetic mediator (the list of the Diddy Kong barrel).
 typedef soInstancePoolInfo<soKineticEnergyNormal, 1, soKineticEnergyHolder, soKineticEnergyInitInfo<0, 1> > wnDededeFollowerEnergy0Info;
@@ -382,7 +384,7 @@ void wnDededeFollower::toShoot(Vec3f* pos, float lr, float unk1, float unk2, boo
     m_moduleAccesser->getAreaModule().setWhole(true);
 }
 
-void wnDededeFollower::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void wnDededeFollower::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     updateAttackInfoStatus();
 }
@@ -757,28 +759,6 @@ extern "C" void notifyEventCollisionAttack__17wnSonicSuperSonicFfPC14soCollision
 }
 
 // TODO: clean up, give variables real names
-namespace jj_20E14 {
-struct DededeSingletonStorage {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-};
-
-extern "C" DededeSingletonStorage* fn_117_1EB30(void* self);
-
-extern "C" void fn_117_20E14(unsigned char* self) {
-    DededeSingletonStorage* storage = fn_117_1EB30(self + 0x1d10);
-    storage->v6();
-}
-}
-
-// TODO: clean up, give variables real names
 namespace jj_21A40 {
 
 namespace {
@@ -883,3 +863,70 @@ extern "C" void* fn_117_2114C(void* object, short deleting) {
 }
 }
 
+
+#include <wn/dedede/wn_dedede_waddledoo_beam.h>
+
+// The Waddle Doo's beam starts at model node 1 moved by the work offsets, in the facing of the owner.
+bool wnDededeFollower::activeArticle(wnDededeWaddledooBeam* weapon, soModuleAccesser* acc) {
+    float lr = acc->getPostureModule().getLr();
+    Vec3f pos(0.0f, 0.0f, 0.0f);
+    Vec3f offset;
+    offset.m_x = 0.0f;
+    offset.m_y = acc->getWorkManageModule().getFloat(0x2100000A);
+    offset.m_z = acc->getWorkManageModule().getFloat(0x21000009);
+    pos = acc->getModelModule().getNodeGlobalPosition(1, &offset, false, false);
+    float angle = acc->getWorkManageModule().getFloat(0x21000008);
+    soResourceModule& resources = acc->getResourceModule();
+    int founderTaskId = acc->getStageObject().m_taskId;
+    weapon->activate(founderTaskId, resources.getResourceIdAccesser()->getAnmResId(), acc->getTeamModule().getTeam()->getNo(), &pos, lr, angle);
+    return false;
+}
+
+// HYPOTHESIS: the kind selects the variation (parameter entry, command tables); the final follower starts at the position.
+void wnDededeFollower::activate(int founderTaskId, int resourceId, int team, Vec3f* pos, float lr, int kind, bool isFinal) {
+    int type;
+    if (kind == 0) {
+        type = 1;
+    } else {
+        type = kind == 1 ? 2 : 3;
+    }
+    m_moduleAccesser->getWorkManageModule().getParamAccesser();
+    int life;
+    if (isFinal) {
+        life = m_common[kind].unk68;
+    } else {
+        life = m_common[kind].unk8;
+    }
+    wnActivateDesc desc(founderTaskId, resourceId, resourceId, resourceId, type, type, 0, 0, *pos, lr, team, life, 2, 0x80, 0, 0, 0);
+    desc.flagBit7 = 1;
+    desc.flagBit6 = !isFinal;
+    desc.flagsMidPair = 0;
+    desc.flagsBit3 = 1;
+    desc.flagsLow = 0;
+    desc.unk4DHigh = 0;
+    desc.unk44 = 0x50;
+    Weapon::activate(&desc);
+    m_moduleAccesser->getWorkManageModule().setInt(kind, 0x20000004);
+    m_moduleAccesser->getWorkManageModule().setInt(kind, 0x10000005);
+    wnKineticEnergyGravity& gravity = dynamic_cast<wnKineticEnergyGravity&>(*m_moduleAccesser->getKineticModule().getEnergy(1));
+    gravity.m_speedY = 0.0f;
+    gravity.m_gravity = -m_common[kind].unk38;
+    gravity.m_speedLimit = -m_common[kind].unk3C;
+    m_animCmdTable0 = soArrayContractibleTable<const acAnimCmdConv*>(m_data->m_animCmdTables[0][kind], 0x1c);
+    m_animCmdTable1 = soArrayContractibleTable<const acAnimCmdConv*>(m_data->m_animCmdTables[1][kind], 0x1c);
+    m_animCmdTable2 = soArrayContractibleTable<const acAnimCmdConv*>(m_data->m_animCmdTables[2][kind], 0x1c);
+    m_moduleAccesser->getDamageModule().addDamage(m_common[kind].unk4, 0);
+    m_moduleAccesser->getDamageModule().setDamageLock(true);
+    if (isFinal) {
+        m_moduleAccesser->getPostureModule().init(pos, lr);
+        m_moduleAccesser->getWorkManageModule().onFlag(0x22000005);
+        m_moduleAccesser->getStatusModule().changeStatusForce(0x15, m_moduleAccesser);
+        m_moduleAccesser->getWorkManageModule().onFlag(0x2200000B);
+        m_moduleAccesser->getWorkManageModule().setInt(m_common[kind].unk64, 0x20000006);
+    } else {
+        m_moduleAccesser->getTeamModule().setHitTeam(-1);
+        m_moduleAccesser->getStatusModule().changeStatusForce(0, m_moduleAccesser);
+        m_moduleAccesser->getWorkManageModule().setInt(m_common[kind].unk18, 0x20000006);
+        m_moduleAccesser->getAreaModule().setWhole(false);
+    }
+}

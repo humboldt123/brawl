@@ -60,7 +60,7 @@ void wnSnakeRgb6Bullet::onDeactivate() {
     m_moduleAccesser->getEffectModule().killAll(0, false, true);
 }
 
-void wnSnakeRgb6Bullet::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void wnSnakeRgb6Bullet::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                                 soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind == 1) {

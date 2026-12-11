@@ -172,9 +172,9 @@ void soSoundModuleImpl::setFixGeneratorStatus() {
     m_generatorStatus = 1;
 }
 
-void soSoundModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soSoundModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     m_generatorStatus = 0;
-    if (!reinterpret_cast<soSoundStatusDataView*>(statusData)->m_keepStatusSE) {
+    if (!reinterpret_cast<const soSoundStatusDataView*>(statusData)->m_keepStatusSE) {
         stopStatusSE();
     }
     m_sndID = (SndID)-1;

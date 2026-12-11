@@ -128,7 +128,7 @@ void emCrazyhand::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* 
     Enemy::notifyEventLink(eventInfo, acc, sender, unk4);
 }
 
-void emCrazyhand::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void emCrazyhand::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                           soModuleAccesser* acc) {
     // Entering the squeeze, tell the held fighter the squeeze parameters.
     if (statusKind == Crazyhand_Status_HoldSqueeze && acc->getLinkModule().isLinked(0) == true) {

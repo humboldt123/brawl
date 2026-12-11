@@ -1,6 +1,7 @@
 #define MT_VEC3F_SUB_FRESH_REGS
 #define MT_VEC3F_SCALE_FRESH_REGS
 #define MT_VEC3F_MUL_INLINE
+#define MT_VEC3F_ADD_OPERAND_ORDER_REGS
 // Stage collision primitives (the "cl" library): newCollision, clCapsule, clSphere and the clManager pools.
 // Unit boundary (sora_melee): .text 0x70-0x3860 (after global_destructor_chain, before StageObject).
 

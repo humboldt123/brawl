@@ -78,7 +78,7 @@ void ftCancelModuleImpl::enableCancelTransitionGroup(SituationKind kind) {
 }
 
 // TODO: clean up - near-miss: the original schedules the status data load above the two cancel resets.
-void ftCancelModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftCancelModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     unableCancelAll();
     if (statusData->m_cancelKind != 0) {
         if (!m_moduleAccesser->getWorkManageModule().isFlag(0x1200000B) &&

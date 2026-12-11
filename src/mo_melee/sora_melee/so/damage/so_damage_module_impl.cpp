@@ -654,7 +654,7 @@ float soDamageModuleImpl::getDamage(u32 damageIndex) {
     return m_damageArray->at(damageIndex).m_damage;
 }
 
-void soDamageModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soDamageModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     m_isDamageLock = false;
     m_damageMul = 1.0f;
     m_reactionMul = 1.0f;

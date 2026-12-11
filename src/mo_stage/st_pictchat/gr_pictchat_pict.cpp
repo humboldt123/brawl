@@ -1059,7 +1059,7 @@ void grPictchatPict013::setAttack() {
 }
 
 // The missile is hit: it explodes.
-void grPictchatPict013::onInflict(soCollisionLog* collisionLog, u32 unk1, float unk2) {
+void grPictchatPict013::onInflict(const soCollisionLog* collisionLog, u32 unk1, float unk2) {
     elase();
 }
 

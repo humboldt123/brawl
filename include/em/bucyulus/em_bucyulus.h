@@ -32,6 +32,6 @@ public:
     emBucyulus(u32 p1, emCreate* create);
     virtual ~emBucyulus();
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* sender, int unk4);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
 };
 static_assert(sizeof(emBucyulus) == 0x5a7c, "Class is wrong size!");

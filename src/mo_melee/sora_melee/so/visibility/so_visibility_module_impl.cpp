@@ -63,8 +63,8 @@ void soVisibilityModuleImpl::hideAll() {
     }
 }
 
-void soVisibilityModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
-    if (!((static_cast<soVisibilityStatusData*>(statusData)->unkC >> 6) & 1)) {
+void soVisibilityModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    if (!((static_cast<const soVisibilityStatusData*>(statusData)->unkC >> 6) & 1)) {
         setDefaultAll();
     }
 }

@@ -28,7 +28,7 @@ public:
     virtual void setFrameModelAnim();
     virtual void clearFrame();
 
-    static grGimmickMotionPath* create(int mdlIndex, const char* nodeName, const char* taskName);
+    static grGimmickMotionPath* create(s16 mdlIndex, const char* nodeName, const char* taskName);
 
     void startMove();
     void startMove(float deltaFrame);

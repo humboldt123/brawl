@@ -18,7 +18,7 @@ public:
     virtual void onStart(int startKind);
     virtual void toDead(Dead::Reason reason);
     virtual void notifyEventLink(soLinkEventArgs*, soModuleAccesser*, StageObject*, int);
-    virtual void notifyEventChangeStatus(int, int, soStatusData*, soModuleAccesser*);
+    virtual void notifyEventChangeStatus(int, int, const soStatusData*, soModuleAccesser*);
     virtual bool notifyEventAnimCmd(acAnimCmd*, soModuleAccesser*, s32);
     virtual void notifyEventCollisionSearch(soCollisionLog*, soModuleAccesser*);
     virtual void change(void*, int);
@@ -40,7 +40,7 @@ public:
     virtual void toDead(Dead::Reason deadReason);
     virtual void onDeadEnd();
     virtual void notifyEventLink(soLinkEventArgs* args, soModuleAccesser* moduleAccesser, StageObject* sender, int unk4);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void notifyEventOnDamage(soDamage* damage, bool unk1, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3);
     virtual void change(void* unk1, int unk2);

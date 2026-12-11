@@ -45,7 +45,7 @@ public:
     virtual void receiveCollMsg_Landing(grCollStatus* collStatus, grCollisionJoint* collisionJoint, bool isFirstContact);
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
 
-    static grAdventureTikuwa* create(int mdlIndex, const char* taskName);
+    static grAdventureTikuwa* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureTikuwa) == 0x164, "Class is wrong size!");
 

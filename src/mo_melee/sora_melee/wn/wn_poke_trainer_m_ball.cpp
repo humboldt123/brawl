@@ -57,7 +57,7 @@ inline wnPokeTrainerMBallParamAccesser::~wnPokeTrainerMBallParamAccesser() { }
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnPokeTrainerMBallModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 
-void wnPokeTrainerMBall::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void wnPokeTrainerMBall::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                                  soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
 }

@@ -1,7 +1,7 @@
 #include <memory.h>
 #include <sora_adv_stage/gr_adventure_attack_switch_once.h>
 
-grAdventureAttackSwitchOnce* grAdventureAttackSwitchOnce::create(int mdlIndex, bool* isOn, const char* taskName) {
+grAdventureAttackSwitchOnce* grAdventureAttackSwitchOnce::create(s16 mdlIndex, bool* isOn, const char* taskName) {
     grAdventureAttackSwitchOnce* ground = new (Heaps::StageInstance) grAdventureAttackSwitchOnce(isOn, taskName);
     ground->setMdlIndex(mdlIndex);
     return ground;

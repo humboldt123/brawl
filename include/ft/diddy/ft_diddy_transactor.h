@@ -13,7 +13,7 @@ class ftDiddyTransactor : public ftTransactor {
 public:
     ftDiddyTransactor();
     virtual ~ftDiddyTransactor();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool activeArticle(soArticle* article, soModuleAccesser* acc);
     // HYPOTHESIS: the id is the effect resource of the fighter.
     bool activeArticle(wnDiddyGun* weapon, soModuleAccesser* acc, u32 etcResId);

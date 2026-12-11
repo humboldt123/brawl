@@ -20,7 +20,7 @@ public:
     virtual void notifyEventOnTrigger(int flag);
     virtual void notifyEventOffTrigger(int flag);
 
-    static grAdventureMoveCircleAttackGround* create(int mdlIndex, const char* taskName);
+    static grAdventureMoveCircleAttackGround* create(s16 mdlIndex, const char* taskName);
 
     union {
         struct {

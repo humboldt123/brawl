@@ -2,7 +2,7 @@
 #include <gf/gf_model.h>
 #include <sora_adv_stage/gr_adventure_common.h>
 
-grAdventureBreakFloor* grAdventureBreakFloor::create(int mdlIndex, const char* taskName) {
+grAdventureBreakFloor* grAdventureBreakFloor::create(s16 mdlIndex, const char* taskName) {
     grAdventureBreakFloor* ground = new (Heaps::StageInstance) grAdventureBreakFloor(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

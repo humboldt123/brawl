@@ -61,7 +61,7 @@ protected:
 
 public:
     grAdventureDoor(const char* taskName);
-    static grAdventureDoor* create(int mdlIndex, u32 jumpData, const char* taskName);
+    static grAdventureDoor* create(s16 mdlIndex, u32 jumpData, const char* taskName);
     virtual ~grAdventureDoor();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);

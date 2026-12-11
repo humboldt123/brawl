@@ -159,7 +159,7 @@ void wnSnakeC4::processUpdate() {
     Weapon::processUpdate();
 }
 
-void wnSnakeC4::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void wnSnakeC4::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     switch (statusKind) {
     case Status_EstablishGround:
         // Stuck to the ground: the stick test reaches this far below the charge.

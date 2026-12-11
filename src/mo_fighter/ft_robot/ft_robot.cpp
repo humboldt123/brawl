@@ -351,7 +351,7 @@ void ftRobot::processFixPosition() {
     Fighter::processFixPosition();
 }
 
-void ftRobot::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* acc) {
+void ftRobot::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* acc) {
     if (acc->getWorkManageModule().isFlag(0x12000042)) {
         const soModuleEnumeration* modules = acc->m_enumerationStart;
         soGenerateArticleManageModule& articles = *static_cast<soGenerateArticleManageModule*>(modules->m_generateArticleManageModule);

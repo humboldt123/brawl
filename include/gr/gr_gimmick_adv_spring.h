@@ -39,6 +39,6 @@ public:
     virtual void setMotionOff();
     virtual void getTopNode(Vec3f* pos);
 
-    static grGimmickAdvSpring* create(int mdlIndex, const char* taskName);
+    static grGimmickAdvSpring* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grGimmickAdvSpring) == 0x19C, "Class is wrong size!");

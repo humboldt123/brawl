@@ -387,7 +387,7 @@ void grDxOnettAttack::setAttack() {
 }
 
 // A fighter was hit: the stage learns about it (HYPOTHESIS: 1 = a car hit a fighter).
-void grDxOnettAttack::onInflict(soCollisionLog* collisionLog, u32 flags, float power) {
+void grDxOnettAttack::onInflict(const soCollisionLog* collisionLog, u32 flags, float power) {
     *m_stateWork = 1;
 }
 

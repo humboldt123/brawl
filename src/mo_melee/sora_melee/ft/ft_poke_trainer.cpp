@@ -585,7 +585,7 @@ inline void ftPokeTrainer::sendPartnerPosEvents() {
 // owner still has more than one Pokemon the entry observers are asked where the next one should appear (and the trainer plays
 // the throw motion), otherwise the trainer just stays in the wait motion. Entering 0x119 re-rolls the idle timer. The camera is
 // only told to frame the trainer in the statuses where the Pokemon is being chosen.
-void ftPokeTrainer::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftPokeTrainer::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if ((u32)(statusKind - 0x123) <= 1) {
         Vec3f requestPos;
         float requestLr;

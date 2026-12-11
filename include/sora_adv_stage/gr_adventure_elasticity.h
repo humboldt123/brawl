@@ -47,7 +47,7 @@ public:
     virtual void receiveCollMsg_Landing(grCollStatus* collStatus, grCollisionJoint* collisionJoint, bool isFirstContact);
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
 
-    static grAdventureElasticity* create(int mdlIndex, const char* taskName);
+    static grAdventureElasticity* create(s16 mdlIndex, const char* taskName);
 
 private:
     void setSoundEffect(int index, int soundId, Vec2f offset = Vec2f(0.0f, 0.0f));

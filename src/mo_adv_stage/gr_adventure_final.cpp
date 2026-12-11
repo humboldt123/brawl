@@ -2,7 +2,7 @@
 #include <ec/ec_mgr.h>
 #include <memory.h>
 
-grAdventureFinal* grAdventureFinal::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
+grAdventureFinal* grAdventureFinal::create(s16 mdlIndex, const char* tgtNodeName, const char* taskName) {
     grAdventureFinal* ground = new (Heaps::StageInstance) grAdventureFinal(taskName);
     if (ground) {
         ground->setMdlIndex(mdlIndex);

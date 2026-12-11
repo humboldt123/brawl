@@ -2153,7 +2153,7 @@ void Fighter::notifyThrowItem(BaseItem* item, u32 nodeIndex, int* outUnk) {
     item->updateLogAttackInfo();
 }
 
-void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     const ftStatusFlagData* ftStatusData = g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind);
     ftOwner* owner = getOwner();
     int hitStop = 0;

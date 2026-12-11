@@ -147,7 +147,7 @@ void ftWarioMan::notifyEventLink(soLinkEventArgs* args, soModuleAccesser* module
     }
 }
 
-void ftWarioMan::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftWarioMan::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     g_ftWarioCommon.notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
 }

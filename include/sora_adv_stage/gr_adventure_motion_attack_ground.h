@@ -26,6 +26,6 @@ public:
     virtual void setValidAttachedEffect(u32 unk1);
     virtual void setMotionAttack();
 
-    static grAdventureMotionAttackGround* create(int mdlIndex, const char* taskName);
+    static grAdventureMotionAttackGround* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureMotionAttackGround) == 0x160, "Class is wrong size!");

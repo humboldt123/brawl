@@ -7,7 +7,7 @@
 
 extern stAdventure2* lbl_40_bss_15C;
 
-grAdventureTruck* grAdventureTruck::create(int mdlIndex, const char* taskName) {
+grAdventureTruck* grAdventureTruck::create(s16 mdlIndex, const char* taskName) {
     grAdventureTruck* ground = new (Heaps::StageInstance) grAdventureTruck(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

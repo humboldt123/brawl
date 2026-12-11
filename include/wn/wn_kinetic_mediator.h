@@ -36,7 +36,10 @@ public:
         m_pools.clearSpeed();
     }
     virtual void updateEnergy(soModuleAccesser* acc) {
-#ifdef WN_KINETIC_UPDATE_TRANSACTOR
+#ifdef WN_KINETIC_UPDATE_HELPER
+        soKineticUpdateEnergyHelper<typename Transactors::UpdateType> helper;
+        m_pools.forEach(helper, acc);
+#elif defined(WN_KINETIC_UPDATE_TRANSACTOR)
         m_pools.template updateEnergy<WN_KINETIC_UPDATE_TRANSACTOR>(acc);
 #else
         m_pools.template updateEnergy<typename Transactors::UpdateType>(acc);
@@ -68,7 +71,7 @@ public:
     virtual void addSpeedOutside(int type, void* speed, soModuleAccesser* acc) {
         Transactors::SpeedType::addSpeedOutside(type, speed, &m_pools, acc);
     }
-    virtual void notifyEventChangeStatus(void*, void*, void*, void*) { }
+    virtual void notifyEventChangeStatus(void*, void*, const void*, void*) { }
     virtual int getMediateNum() { return soTypeListLength<List>::value; }
 };
 

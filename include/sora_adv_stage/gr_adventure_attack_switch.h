@@ -59,6 +59,6 @@ public:
     virtual void setOn(int isTrigger);
     virtual void setOff(int isTrigger);
 
-    static grAdventureAttackSwitch* create(int mdlIndex, bool* isOn, const char* taskName);
+    static grAdventureAttackSwitch* create(s16 mdlIndex, bool* isOn, const char* taskName);
 };
 static_assert(sizeof(grAdventureAttackSwitch) == 0x1A4, "Class is wrong size!");

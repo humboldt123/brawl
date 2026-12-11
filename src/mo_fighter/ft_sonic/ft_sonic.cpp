@@ -117,7 +117,7 @@ void ftSonic::analyzeSeal(void* seal) {
 
 // Status 0x114 (HYPOTHESIS: the loop de loop / spring exit) puts the fighter at the offset of the fighter data from the
 // posture; status 0x116 spawns the article of slot 1 (the Sonic spring) and links it to the fighter.
-void ftSonic::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftSonic::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind == 0x114) {
         Vec2f pos(moduleAccesser->getPostureModule().getPos());

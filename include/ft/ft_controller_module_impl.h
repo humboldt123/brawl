@@ -100,7 +100,7 @@ public:
     virtual void resetFlickBonusLr() { m_controller.resetFlickBonusLr(); }
 
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void notifyEventTurn(float, float, soModuleAccesser* moduleAccesser);
 };
 static_assert(sizeof(ftControllerModuleImpl) == 0x16C, "Class is wrong size!");

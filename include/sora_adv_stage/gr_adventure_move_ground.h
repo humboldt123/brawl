@@ -37,7 +37,7 @@ protected:
     grAdventureMoveGroundData* unk150; // 0x150, HYPOTHESIS: the gimmick record; the derived gimmicks set its motion speed per difficulty level
 
 public:
-    static grAdventureMoveGround* create(int mdlIndex, const char* taskName);
+    static grAdventureMoveGround* create(s16 mdlIndex, const char* taskName);
     grAdventureMoveGround(const char* taskName);
     virtual ~grAdventureMoveGround();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);

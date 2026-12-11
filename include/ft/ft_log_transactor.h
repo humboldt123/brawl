@@ -14,7 +14,7 @@ struct soStatusData;
 class ftLogTransactor {
 public:
     // HYPOTHESIS: statusData and the parameters named unused are passed by the callers but never read.
-    static void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser, ftOwner* owner);
+    static void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser, ftOwner* owner);
     // HYPOTHESIS: the first three integer arguments encode action kind, ID,
     // and forced restart; their meanings follow the routine's branches.
     static void resetLogActionInfo(int, int, int, ftOwner*, soModuleAccesser*);

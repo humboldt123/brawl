@@ -19,7 +19,7 @@ public:
     virtual void processCollision(soModuleAccesser* moduleAccesser);
     virtual void processFixPosition(soModuleAccesser* moduleAccesser);
     virtual void notifyEventChangeSituation(int situationKind, int prevSituationKind, soModuleAccesser* moduleAccesser);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void unk8(soModuleAccesser* moduleAccesser);
     virtual bool unk9(soModuleAccesser* moduleAccesser);
     virtual void notifyEventCollisionSearch(soCollisionLog* log, soModuleAccesser* moduleAccesser);

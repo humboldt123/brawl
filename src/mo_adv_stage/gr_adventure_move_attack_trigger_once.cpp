@@ -1,7 +1,7 @@
 #include <sora_adv_stage/gr_adventure_gimmick_id.h>
 #include <sora_adv_stage/gr_adventure_move_attack_trigger_once.h>
 
-grAdventureMoveAttackTriggerOnce* grAdventureMoveAttackTriggerOnce::create(int mdlIndex, const char* taskName) {
+grAdventureMoveAttackTriggerOnce* grAdventureMoveAttackTriggerOnce::create(s16 mdlIndex, const char* taskName) {
     grAdventureMoveAttackTriggerOnce* ground = new (Heaps::StageInstance) grAdventureMoveAttackTriggerOnce(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

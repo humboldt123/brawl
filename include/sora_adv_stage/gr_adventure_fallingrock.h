@@ -21,6 +21,6 @@ public:
     virtual void update(float deltaFrame);
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
 
-    static grAdventureFallingRock* create(int mdlIndex, const char* taskName);
+    static grAdventureFallingRock* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureFallingRock) == 0x174, "Class is wrong size!");

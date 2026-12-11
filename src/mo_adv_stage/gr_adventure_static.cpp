@@ -1,7 +1,7 @@
 #include <sora_adv_stage/gr_adventure_gimmick_id.h>
 #include <sora_adv_stage/gr_adventure_static.h>
 
-grAdventureStaticModel* grAdventureStaticModel::create(int mdlIndex, const char* taskName) {
+grAdventureStaticModel* grAdventureStaticModel::create(s16 mdlIndex, const char* taskName) {
     grAdventureStaticModel* ground = new (Heaps::StageInstance) grAdventureStaticModel(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

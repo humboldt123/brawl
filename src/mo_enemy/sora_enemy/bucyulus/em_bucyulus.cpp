@@ -92,7 +92,7 @@ void emBucyulus::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* a
 }
 
 // On entering status 0xC with a fighter linked, the Bucyulus sends it link event 0x35 with parameters 0xFA6 and 0xFA7.
-void emBucyulus::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* acc) {
+void emBucyulus::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* acc) {
     if (statusKind == 0xc) {
         if (acc->getLinkModule().isLinked(0) == true) {
             emBucyulusHoldLinkEventArgs args(0x35);

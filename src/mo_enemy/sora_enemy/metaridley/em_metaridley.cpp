@@ -31,7 +31,7 @@ emMetaridley::~emMetaridley() { }
 // HYPOTHESIS: hit status 2 is the intangible one (0 normal, 1 invincible, as in the fighters' body collision states).
 static const int HitStatus_Intangible = 2;
 
-void emMetaridley::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void emMetaridley::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                            soModuleAccesser* moduleAccesser) {
     Enemy::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     // After every status change, while Stage's flag at 0x19F is set, the whole body of Meta Ridley stays intangible.

@@ -274,7 +274,7 @@ void soStatusModuleImpl::changeStatus(int status, soModuleAccesser* moduleAccess
         s32 newStatus = m_statusKind;
         for (s32 i = 0; i < num; i++) {
             soStatusEventObserver* observer = list->atIndexFast(i);
-            observer->notifyEventChangeStatus(newStatus, prevStatus, (soStatusData*)&statusData, moduleAccesser);
+            observer->notifyEventChangeStatus(newStatus, prevStatus, (const soStatusData*)&statusData, moduleAccesser);
         }
     }
     succeedStatusWork(&m_statusDataArr->at(status));

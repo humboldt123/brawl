@@ -137,7 +137,7 @@ void ftMetaknight::notifyEventChangeSituation(SituationKind kind, SituationKind 
 }
 
 // Statuses outside the listed ones reset the visibility record 2 when it is shown.
-void ftMetaknight::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftMetaknight::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     switch (statusKind) {
     case 0x1a: case 0x1b: case 0x1c:

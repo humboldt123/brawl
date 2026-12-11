@@ -31,7 +31,7 @@ public:
 #endif
     virtual void addSpeed(void*, soModuleAccesser*) { }
     virtual void addSpeedOutside(int, void*, soModuleAccesser*) { }
-    virtual void notifyEventChangeStatus(void*, void*, void*, void*) { }
+    virtual void notifyEventChangeStatus(void*, void*, const void*, void*) { }
     virtual int getMediateNum() { return 0; }
 };
 static_assert(sizeof(soKineticMediatorNull) == 4, "Class is wrong size!");

@@ -20,7 +20,7 @@
 
 // Yakumono::setHitStatus (sora_melee, unnamed)
 
-grAdventureBlockMng* grAdventureBlockMng::create(int mdlIndex, u8 blockKind, const char* taskName) {
+grAdventureBlockMng* grAdventureBlockMng::create(s16 mdlIndex, u8 blockKind, const char* taskName) {
     grAdventureBlockMng* ground = new (Heaps::StageInstance) grAdventureBlockMng(blockKind, taskName);
     ground->setMdlIndex(mdlIndex);
     return ground;

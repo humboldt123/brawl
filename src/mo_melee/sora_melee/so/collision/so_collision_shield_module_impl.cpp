@@ -163,7 +163,7 @@ void soCollisionShieldModuleImpl::clearAll(u32 collisionShieldGroupIndex) {
     m_collisionShieldGroupArray->at(collisionShieldGroupIndex).clearAll(m_partArray);
 }
 
-void soCollisionShieldModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soCollisionShieldModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     int num = m_partArray->size();
     for (int i = 0; i < num; i++) {
         if (m_partArray->at(i).m_isActive == 1) {

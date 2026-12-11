@@ -95,7 +95,7 @@ void wnSonicGimmickJump::shoot() {
     }
 }
 
-void wnSonicGimmickJump::notifyEventChangeStatus(int kind, int prevKind, soStatusData* data, soModuleAccesser* acc) {
+void wnSonicGimmickJump::notifyEventChangeStatus(int kind, int prevKind, const soStatusData* data, soModuleAccesser* acc) {
     Weapon::notifyEventChangeStatus(kind, prevKind, data, acc);
     // HYPOTHESIS: names of the spring's article statuses remain unresolved.
     if (kind == 1) {

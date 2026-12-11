@@ -3,7 +3,7 @@
 #include <so/event/so_gimmick_event_presenter.h>
 #include <st/stage.h>
 
-grAdventureElevator* grAdventureElevator::create(int mdlIndex, const char* taskName) {
+grAdventureElevator* grAdventureElevator::create(s16 mdlIndex, const char* taskName) {
     grAdventureElevator* ground = new (Heaps::StageInstance) grAdventureElevator(taskName);
     ground->setMdlIndex(mdlIndex);
     return ground;

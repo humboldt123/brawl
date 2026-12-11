@@ -40,7 +40,7 @@ struct grGimmickMineData {
     int m_teamId;                       // 0x7C, startup stores 0x12
     stTriggerData m_trigger;            // 0x80
     u8 m_mineMdlIndex;                  // 0x84
-    u8 unk85;
+    u8 m_mdlIndex;                      // 0x85 HYPOTHESIS: read by stAdventure2's createGimmickMine
     u16 m_mineParam;                    // 0x86
     float unk88;
 };
@@ -76,11 +76,11 @@ public:
 
     grAdventureMineManager(const char* taskName) : grAdventureMineManagerBase(0, taskName), unk1A8(0), unk1AC(NULL) { }
 
-    static grAdventureMineManager* create(int mdlIndex, const char* taskName);
+    static grAdventureMineManager* create(s16 mdlIndex, const char* taskName);
 
     virtual void update(float deltaFrame);
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
-    virtual void onInflict(soCollisionLog* collisionLog, u32 unk2, float power);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 unk2, float power);
     virtual void dbDispInvalidatedByCameraClippingSphere();
     void chSympatheticDetonation();
     void chWarning();

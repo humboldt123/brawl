@@ -291,7 +291,7 @@ struct soGlowModuleHyp {
     virtual void unk74();
     virtual void unk78();
     virtual void unk7C();
-    virtual void unk80(int, int, soStatusData*, soModuleAccesser*);
+    virtual void unk80(int, int, const soStatusData*, soModuleAccesser*);
 #endif
 };
 

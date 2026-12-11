@@ -130,7 +130,7 @@ bool wnPopoIceShot::notifyEventCollisionAttackCheck(u32 flags) {
     return result;
 }
 
-void wnPopoIceShot::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void wnPopoIceShot::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
 }
 

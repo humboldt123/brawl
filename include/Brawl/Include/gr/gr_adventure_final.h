@@ -25,6 +25,6 @@ public:
 
     virtual void updateEff();
 
-    static grAdventureFinal* create(int mdlIndex, const char* tgtNodeName, const char* taskName);
+    static grAdventureFinal* create(s16 mdlIndex, const char* tgtNodeName, const char* taskName);
 
 };

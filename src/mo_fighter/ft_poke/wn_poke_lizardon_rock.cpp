@@ -120,7 +120,7 @@ void wnPokeLizardonRock::notifyEventCollisionHit(float power, soCollisionAttackD
     }
 }
 
-void wnPokeLizardonRock::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* acc) {
+void wnPokeLizardonRock::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* acc) {
     switch (statusKind) {
     case 1:
         getModuleAccesser()->getWorkManageModule().onFlag(0x12000004);

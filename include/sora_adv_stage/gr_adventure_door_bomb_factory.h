@@ -15,7 +15,7 @@ public:
     grAdventureDoorBombFactoryData* m_bombFactoryData; // 0x1A4
 
     grAdventureDoorBombFactory(const char* taskName);
-    static grAdventureDoorBombFactory* create(int mdlIndex, u32 jumpData, const char* taskName);
+    static grAdventureDoorBombFactory* create(s16 mdlIndex, u32 jumpData, const char* taskName);
     virtual ~grAdventureDoorBombFactory();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void update(float deltaFrame);

@@ -84,7 +84,7 @@ public:
     void activate(int founderTaskId, int finalResourceId, int team, Vec3f* shootPos, Vec3f* target);
     virtual void onDeactivate();
     virtual void updateNodeSRT();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
 };
@@ -94,7 +94,7 @@ static_assert(sizeof(wnSnakeRgb6Bullet) == 0x1FA4, "wnSnakeRgb6Bullet layout is 
 class wnSnakeRgb6Bullet : public Weapon {
 public:
     virtual void onDeactivate();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
     virtual ~wnSnakeRgb6Bullet();

@@ -91,9 +91,9 @@ afterRot:
     }
 }
 
-void itKineticModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void itKineticModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                                   soModuleAccesser* moduleAccesser) {
-    changeKinetic(static_cast<itStatusData*>(statusData)->m_kineticType, moduleAccesser);
+    changeKinetic(static_cast<const itStatusData*>(statusData)->m_kineticType, moduleAccesser);
 }
 
 void itKineticModuleImpl::initializeHave(soModuleAccesser* moduleAccesser) {

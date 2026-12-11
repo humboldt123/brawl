@@ -37,7 +37,7 @@ public:
     virtual void setValidAttachedEffect(u32 unk1);
     virtual void setAttackMoveGround();
 
-    static grAdventureMoveAttackGround* create(int mdlIndex, const char* taskName);
+    static grAdventureMoveAttackGround* create(s16 mdlIndex, const char* taskName);
 
     void setEffect(EfID effectId);
 };

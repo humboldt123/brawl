@@ -278,7 +278,7 @@ void ftLink::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* modul
 
 // HYPOTHESIS: visibility groups 1 and 2 are the sword and the shield on Link's back (the two models are shown while an item is held
 // by the other hand); the shield group goes back to the default state when the status changes.
-void ftLink::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftLink::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     switch (statusKind) {
     case 0:

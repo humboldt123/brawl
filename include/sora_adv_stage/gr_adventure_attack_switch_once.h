@@ -73,6 +73,6 @@ public:
     virtual void setInitializeFlag();
     virtual void onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo);
 
-    static grAdventureAttackSwitchOnce* create(int mdlIndex, bool* isOn, const char* taskName);
+    static grAdventureAttackSwitchOnce* create(s16 mdlIndex, bool* isOn, const char* taskName);
 };
 static_assert(sizeof(grAdventureAttackSwitchOnce) == 0x1A8, "Class is wrong size!");

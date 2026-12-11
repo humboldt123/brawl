@@ -17,22 +17,22 @@
 
 class grAdventureDoorBoss : public grAdventureDoor {
 public:
-    static grAdventureDoorBoss* create(int mdlIndex, u32 jumpData, const char* taskName);
+    static grAdventureDoorBoss* create(s16 mdlIndex, u32 jumpData, const char* taskName);
 };
 
 class grAdventureDoorThreePin : public grAdventureDoorBombFactory, public grAdventureNotifyGimmickTriggerStatus {
 public:
-    static grAdventureDoorThreePin* create(int mdlIndex, u32 jumpData, const char* taskName);
+    static grAdventureDoorThreePin* create(s16 mdlIndex, u32 jumpData, const char* taskName);
 };
 
 class grAdventureNewItemBox : public grYakumono {
 public:
-    static grAdventureNewItemBox* create(int mdlIndex, const char* taskName);
+    static grAdventureNewItemBox* create(s16 mdlIndex, const char* taskName);
 };
 
 class grAdventurKingStatue : public grAdventureMoveAttackGround {
 public:
-    static grAdventurKingStatue* create(int mdlIndex, const char* taskName);
+    static grAdventurKingStatue* create(s16 mdlIndex, const char* taskName);
 };
 
 struct grAdventureEnemyCreatorData {
@@ -127,6 +127,11 @@ struct grGimmickMoveCircleAttackGroundData {
 
 struct grGimmickAdventureLadderData : public grGimmickLadderData {
     float m_difficultyRatios[15]; // 0x5C
+};
+
+// HYPOTHESIS: the adventure wind record extends the common wind record with a speed per difficulty level.
+struct grGimmickAdventureWindData : public grGimmickWindData {
+    float m_difficultySpeeds[15]; // 0x40
 };
 
 struct grGimmickCameraScroll {

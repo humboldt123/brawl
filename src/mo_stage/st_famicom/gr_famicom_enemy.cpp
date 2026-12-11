@@ -797,7 +797,7 @@ void grFamicomEnemy::onDamage(int index, soDamage* damage, soDamageAttackerInfo*
     }
 }
 
-void grFamicomEnemy::onInflict(soCollisionLog* collisionLog, u32 unk2, float power) {
+void grFamicomEnemy::onInflict(const soCollisionLog* collisionLog, u32 unk2, float power) {
     if (m_enemyData[m_index].m_timer != 0.0f) {
         return;
     }

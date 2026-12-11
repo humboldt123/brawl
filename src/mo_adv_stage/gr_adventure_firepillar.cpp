@@ -9,7 +9,7 @@ extern "C" int lbl_40_data_9554;
 extern "C" int lbl_40_data_9558;
 extern "C" int lbl_40_data_955C;
 
-grAdventureFirePillar* grAdventureFirePillar::create(int mdlIndex, const char* taskName) {
+grAdventureFirePillar* grAdventureFirePillar::create(s16 mdlIndex, const char* taskName) {
     grAdventureFirePillar* ground = new (Heaps::StageInstance) grAdventureFirePillar(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

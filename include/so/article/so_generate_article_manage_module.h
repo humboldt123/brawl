@@ -84,7 +84,7 @@ public:
     virtual void removeExistTaskId(int taskId);
     virtual void eject(int taskId);
     virtual void have(int articleId, int, int selector, int taskId);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void activate();
     virtual void changeMotion(int articleId, int motionKind, bool);
     virtual void setFrame(int articleId, float);

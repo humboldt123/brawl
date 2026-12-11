@@ -8,7 +8,7 @@ static inline u8& advSaveRequest() {
     return g_GameGlobal->m_advData->m_saveRequest;
 }
 
-grAdventureSavePoint* grAdventureSavePoint::create(int mdlIndex, const char* taskName) {
+grAdventureSavePoint* grAdventureSavePoint::create(s16 mdlIndex, const char* taskName) {
     grAdventureSavePoint* ground = new (Heaps::StageInstance) grAdventureSavePoint(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

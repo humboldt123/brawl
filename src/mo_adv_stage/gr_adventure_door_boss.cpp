@@ -42,7 +42,7 @@ public:
         m_nextFrame = 0.0f;
         m_transparencySettings = 0;
     }
-    static grAdventureDoorBoss* create(int mdlIndex, u32 jumpData, const char* taskName);
+    static grAdventureDoorBoss* create(s16 mdlIndex, u32 jumpData, const char* taskName);
     virtual ~grAdventureDoorBoss();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void processAnim();
@@ -55,7 +55,7 @@ static_assert(sizeof(grAdventureDoorBoss) == 0x1C4, "Class is wrong size!");
 
 grAdventureDoorBoss::~grAdventureDoorBoss() { }
 
-grAdventureDoorBoss* grAdventureDoorBoss::create(int mdlIndex, u32 jumpData, const char* taskName) {
+grAdventureDoorBoss* grAdventureDoorBoss::create(s16 mdlIndex, u32 jumpData, const char* taskName) {
     grAdventureDoorBoss* door = new (Heaps::StageInstance) grAdventureDoorBoss(taskName);
     if (door != NULL) {
         door->setJumpData(jumpData);

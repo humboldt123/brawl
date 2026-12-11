@@ -186,7 +186,7 @@ void ftWario::notifyEventLink(soLinkEventArgs* event, soModuleAccesser* acc, Sta
         Fighter::notifyEventLink(event, acc, sender, selector);
 }
 
-void ftWario::notifyEventChangeStatus(int status, int previous, soStatusData* data, soModuleAccesser* acc) {
+void ftWario::notifyEventChangeStatus(int status, int previous, const soStatusData* data, soModuleAccesser* acc) {
     Fighter::notifyEventChangeStatus(status, previous, data, acc);
     g_ftWarioCommon.notifyEventChangeStatus(status, previous, data, acc);
 }

@@ -44,6 +44,6 @@ public:
     virtual void update(float deltaFrame);
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);
 
-    static grAdventureSavePoint* create(int mdlIndex, const char* taskName);
+    static grAdventureSavePoint* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureSavePoint) == 0x190, "Class is wrong size!");

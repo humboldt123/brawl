@@ -54,7 +54,7 @@ void fn_27_3689A4(ftPokemonStaminaModule* stamina);                             
 void fn_27_368AAC(ftPokemonStaminaModule* stamina);                                                   // ftPokemonStaminaModule::decStaminaAttack
 void fn_27_368AE8(ftPokemonStaminaModule* stamina);                                                   // ftPokemonStaminaModule::incStaminaDead
 void fn_27_368B30(ftPokemonStaminaModule* stamina);                                                   // ftPokemonStaminaModule::update
-void fn_27_376A80(ftPokemonEventManageModule* eventManage, int statusKind, int prevStatusKind, soStatusData* statusData); // ::onChangeStatus
+void fn_27_376A80(ftPokemonEventManageModule* eventManage, int statusKind, int prevStatusKind, const soStatusData* statusData); // ::onChangeStatus
 void fn_27_377094(ftPokemonEventManageModule* eventManage);                                           // ftPokemonEventManageModule::onAttack
 void fn_27_3772A8(ftPokemonEventManageModule* eventManage);                                           // ftPokemonEventManageModule::onInflict
 void fn_27_3774AC(ftPokemonEventManageModule* eventManage);                                           // ftPokemonEventManageModule::onDamage

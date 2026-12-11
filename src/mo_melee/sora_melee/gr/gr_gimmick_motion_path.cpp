@@ -51,7 +51,7 @@ void grGimmickMotionPath::playDefaultSE() {
     }
 }
 
-grGimmickMotionPath* grGimmickMotionPath::create(int mdlIndex, const char* nodeName, const char* taskName) {
+grGimmickMotionPath* grGimmickMotionPath::create(s16 mdlIndex, const char* nodeName, const char* taskName) {
     grGimmickMotionPath* ground = new (Heaps::StageInstance) grGimmickMotionPath(taskName, nodeName);
     ground->setMdlIndex(mdlIndex);
     return ground;

@@ -430,7 +430,7 @@ template <> struct ftDededeArticleActivator<wnDededeStarmissile> {
     }
 };
 template <> struct ftDededeArticleActivator<wnDededeWaddledooBeam> {
-    static bool activate(wnDededeWaddledooBeam* weapon, soModuleAccesser* acc) { return ftDedede::activeArticle3(weapon, acc); }
+    static bool activate(wnDededeWaddledooBeam* weapon, soModuleAccesser* acc) { return wnDededeFollower::activeArticle(weapon, acc); }
 };
 template <> struct ftDededeArticleActivator<wnDededeFollower> {
     static bool activate(wnDededeFollower* weapon, soModuleAccesser* acc) { return ftDedede::activeArticle2(weapon, acc); }
@@ -622,7 +622,7 @@ void* __dt__17soArticleOperatorFv(void* p, s16 flags) { if (p != 0 && flags > 0)
 void* __dt__18soArticleGeneratorFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 } // extern "C"
 
-void ftDedede::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftDedede::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     switch (statusKind) {
     case 0x115: {
         soLinkEventArgs eventArgs(0x83a);

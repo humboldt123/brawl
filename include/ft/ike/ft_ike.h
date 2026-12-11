@@ -71,7 +71,7 @@ public:
             Heaps::HeapType nwMotionInstHeap);
     virtual void onStart(int startKind);
     int getLoopDamageMotionVariation();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
 
     static void setFinalTargetPosBaseWork(soModuleAccesser* moduleAccesser, const Vec3f& position);

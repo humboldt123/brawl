@@ -189,7 +189,7 @@ bool mtIsZero(float value) {
 
 // Exploding applies the power multiplier Snake gave the mine and stops its spin; falling throws
 // it with the speeds of the float parameters 4001-4003 and a random spin.
-void wnSnakeMine::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void wnSnakeMine::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind == wnSnakeMine_Status_Explode) {
         m_moduleAccesser->getCollisionAttackModule().setPowerMulStatus(m_moduleAccesser->getWorkManageModule().getFloat(wnSnakeMine_WorkFloat_PowerMul));

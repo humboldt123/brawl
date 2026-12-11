@@ -43,6 +43,6 @@ public:
     virtual void setInitializeFlag();
     virtual void onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo);
 
-    static grAdventureEnemyCreator* create(int mdlIndex, const char* taskName);
+    static grAdventureEnemyCreator* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureEnemyCreator) == 0x1B4, "Class is wrong size!");

@@ -395,7 +395,7 @@ void wnFoxLandMaster::notifyEventOnDamage(soDamage* damage, bool isReaction, soM
     }
 }
 
-void wnFoxLandMaster::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void wnFoxLandMaster::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                               soModuleAccesser* moduleAccesser) {
     wnFoxLandMasterChangeStatusEvent event(0x83A, statusKind);
     m_moduleAccesser->getLinkModule().sendEventParents(3, event);

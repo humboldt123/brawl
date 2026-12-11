@@ -162,7 +162,7 @@ void ftCaptain::processUpdate() {
 }
 
 // Leaving the Falcon Knuckle's end status to the ground sends it to the fall transition.
-void ftCaptain::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftCaptain::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (prevStatusKind == 0x113 && statusKind == 0xe) {
         g_ftCaptainStatusUniqProcessFalconKnuckle.transitionToFall(moduleAccesser);
     }

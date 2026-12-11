@@ -38,7 +38,7 @@ public:
     virtual void changeKinetic(int kineticType, soModuleAccesser* moduleAccesser);
     virtual void addSpeed(Vec3f* speed, soModuleAccesser* moduleAccesser);
     virtual void addSpeedOutside(soKineticEnergy::OutsideType type, Vec3f* speed);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
     soKineticMediator* m_mediator; // +0x2c
 };
@@ -142,7 +142,7 @@ public:
     static void addSpeedOutside(int type, void* speed, void* pools, soModuleAccesser* acc);
     // The accesser enumeration at +0xD8 drives outside-energy flags.
     static void enableOutsideEnergy(soModuleAccesser* acc);
-    static void notifyEventChangeStatus(void* a, void* b, void* c, void* d);
+    static void notifyEventChangeStatus(void* a, void* b, const void* c, void* d);
     template <typename E>
     static void updateEnergy(E* energy, soModuleAccesser* acc) {
 #ifdef FT_KINETIC_MEDIATOR_TRANSACTOR
@@ -215,7 +215,7 @@ public:
 #endif
     virtual void addSpeed(void* speed, soModuleAccesser* acc) = 0;
     virtual void addSpeedOutside(int type, void* speed, soModuleAccesser* acc) = 0;
-    virtual void notifyEventChangeStatus(void* a, void* b, void* c, void* d) = 0;
+    virtual void notifyEventChangeStatus(void* a, void* b, const void* c, void* d) = 0;
     virtual int getMediateNum() = 0;
 };
 
@@ -588,7 +588,7 @@ public:
 #endif
     virtual void addSpeed(void* speed, soModuleAccesser* acc) { ftKineticTransactor::addSpeed(speed, &m_pools, acc); }
     virtual void addSpeedOutside(int type, void* speed, soModuleAccesser* acc) { ftKineticTransactor::addSpeedOutside(type, speed, &m_pools, acc); }
-    virtual void notifyEventChangeStatus(void* a, void* b, void* c, void* d) { ftKineticTransactor::notifyEventChangeStatus(a, b, c, d); }
+    virtual void notifyEventChangeStatus(void* a, void* b, const void* c, void* d) { ftKineticTransactor::notifyEventChangeStatus(a, b, c, d); }
     virtual int getMediateNum() { return 8; }
 };
 
@@ -642,7 +642,7 @@ public:
 #endif
     virtual void addSpeed(void* speed, soModuleAccesser* acc) { UpdateTransactor::addSpeed(speed, &m_pools, acc); }
     virtual void addSpeedOutside(int type, void* speed, soModuleAccesser* acc) { UpdateTransactor::addSpeedOutside(type, speed, &m_pools, acc); }
-    virtual void notifyEventChangeStatus(void* a, void* b, void* c, void* d) { UpdateTransactor::notifyEventChangeStatus(a, b, c, d); }
+    virtual void notifyEventChangeStatus(void* a, void* b, const void* c, void* d) { UpdateTransactor::notifyEventChangeStatus(a, b, c, d); }
     virtual int getMediateNum() { return 8; }
 };
 

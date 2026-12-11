@@ -56,14 +56,14 @@ bool muStageEditUI::isPutOn(int count, Vec3f* position, int first) {
 
 void muStageEditUI::setPalettCursorPos(int scrollIntoView) {
     Vec3f position = m_palettePositions[m_paletteSelection];
-    position.m_x += 0.5f * m_paletteSizes[m_paletteSelection].m_x;
-    position.m_y -= 0.5f * m_paletteSizes[m_paletteSelection].m_y;
+    position.m_x += m_paletteSizes[m_paletteSelection].m_x / 2.0f;
+    position.m_y -= m_paletteSizes[m_paletteSelection].m_y / 2.0f;
     m_paletteCursor->setTrans(&position);
     if (scrollIntoView) {
-        float top = -m_palettePositions[m_paletteSelection].m_y - 0.5f * m_paletteSizes[m_paletteSelection].m_y;
+        float top = -m_palettePositions[m_paletteSelection].m_y - m_paletteSizes[m_paletteSelection].m_y / 2.0f;
         if (m_paletteCategory == 3 && -top >= -3.0f) top = 0.0f;
         m_paletteCursor->getPos(&position, "underN");
-        float bottom = (-m_palettePositions[m_paletteSelection].m_y + 0.5f * m_paletteSizes[m_paletteSelection].m_y) - position.m_y * 2.0f;
+        float bottom = (-m_palettePositions[m_paletteSelection].m_y + m_paletteSizes[m_paletteSelection].m_y / 2.0f) - position.m_y * 2.0f;
         if (bottom > m_paletteScrollLimit) bottom = m_paletteScrollLimit;
         if (top < m_paletteTranslation.m_y) {
             m_paletteScrollTarget = top;
@@ -433,6 +433,12 @@ void muStageEditSelectTask::onLoadFailed() {
 
 int muStageEditSelectTask::getNumPic(int media) const {
     return m_work->m_media[media].m_numPic;
+}
+
+int muStageEditSelectTask::getNumPanel(int media) const {
+    Work* work = getWork();
+    u8 extra = work->m_extraPanel;
+    return extra + getNumPic(media);
 }
 
 muCollectionFileName muStageEditSelectTask::getFileHandle(int index) {

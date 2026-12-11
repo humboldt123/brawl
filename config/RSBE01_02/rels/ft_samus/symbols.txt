@@ -433,7 +433,7 @@ updateEnergy2__21ftKineticMediatorImplFP28soArray<PP15soKineticEnergy>P16soModul
 postUpdateEnergy__21ftKineticMediatorImplFv = .text:0x0000E338; // type:function size:0x4 scope:weak
 addSpeed__21ftKineticMediatorImplFPvP16soModuleAccesser = .text:0x0000E33C; // type:function size:0x10
 addSpeedOutside__21ftKineticMediatorImplFiPvP16soModuleAccesser = .text:0x0000E34C; // type:function size:0x14
-notifyEventChangeStatus__21ftKineticMediatorImplFPvPvPvPv = .text:0x0000E360; // type:function size:0x14
+notifyEventChangeStatus__21ftKineticMediatorImplFPvPvPCvPv = .text:0x0000E360; // type:function size:0x14
 getMediateNum__21ftKineticMediatorImplFv = .text:0x0000E374; // type:function size:0x8
 __ct__56soKineticUpdateEnergyHolderHelper<19ftKineticTransactor>F22soKineticAttributeMask = .text:0x0000E37C; // type:function size:0xC
 updateEnergy<21ftKineticEnergyMotion>__19ftKineticTransactorFP21ftKineticEnergyMotionP16soModuleAccesser_v = .text:0x0000E388; // type:function size:0x38
@@ -484,7 +484,7 @@ create__27ftClassInfoImpl<3,7ftSamus>CFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25Hea
 @72@notifyEventAnimCmd__7ftSamusFP9acAnimCmdP16soModuleAccesserl = .text:0x0000ECFC; // type:function size:0x8
 @72@isObserv__7FighterFc = .text:0x0000ED04; // type:function size:0x8
 @84@notifyEventLink__7ftSamusFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti = .text:0x0000ED0C; // type:function size:0x8
-@100@notifyEventChangeStatus__7FighterFiiP12soStatusDataP16soModuleAccesser = .text:0x0000ED14; // type:function size:0x8
+@100@notifyEventChangeStatus__7FighterFiiPC12soStatusDataP16soModuleAccesser = .text:0x0000ED14; // type:function size:0x8
 @112@notifyEventChangeSituation__7FighterF13SituationKind13SituationKindP16soModuleAccesser = .text:0x0000ED1C; // type:function size:0x8
 @124@notifyEventCollisionAttackCheck__7FighterFUl = .text:0x0000ED24; // type:function size:0x8
 @124@notifyEventCollisionAttack__7FighterFfPC14soCollisionLogP16soModuleAccesser = .text:0x0000ED2C; // type:function size:0x8
@@ -652,7 +652,7 @@ setupDisguiseList__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitB
 onActivate__11ftSZerosuitFv = .text:0x000175C0; // type:function size:0x28
 onDeactivate__11ftSZerosuitFv = .text:0x000175E8; // type:function size:0x34
 onStart__11ftSZerosuitFi = .text:0x0001761C; // type:function size:0xDC
-notifyEventChangeStatus__11ftSZerosuitFiiP12soStatusDataP16soModuleAccesser = .text:0x000176F8; // type:function size:0x1E0
+notifyEventChangeStatus__11ftSZerosuitFiiPC12soStatusDataP16soModuleAccesser = .text:0x000176F8; // type:function size:0x1E0
 notifyEventAnimCmd__11ftSZerosuitFP9acAnimCmdP16soModuleAccesserl = .text:0x000178D8; // type:function size:0x10C
 notifyEventLink__11ftSZerosuitFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti = .text:0x000179E4; // type:function size:0x3F8
 getInstance__18soCollisionManagerFv = .text:0x00017DDC; // type:function size:0x54
@@ -699,7 +699,7 @@ create__33ftClassInfoImpl<24,11ftSZerosuit>CFlQ25Heaps8HeapTypeQ25Heaps8HeapType
 @64@__dt__11ftSZerosuitFv = .text:0x00019D40; // type:function size:0x8
 @72@notifyEventAnimCmd__11ftSZerosuitFP9acAnimCmdP16soModuleAccesserl = .text:0x00019D48; // type:function size:0x8
 @84@notifyEventLink__11ftSZerosuitFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti = .text:0x00019D50; // type:function size:0x8
-@100@notifyEventChangeStatus__11ftSZerosuitFiiP12soStatusDataP16soModuleAccesser = .text:0x00019D58; // type:function size:0x8
+@100@notifyEventChangeStatus__11ftSZerosuitFiiPC12soStatusDataP16soModuleAccesser = .text:0x00019D58; // type:function size:0x8
 @112@notifyEventChangeSituation__11ftSZerosuitF13SituationKind13SituationKindP16soModuleAccesser = .text:0x00019D60; // type:function size:0x8
 initStatus__37ftSZerosuitStatusUniqProcessSpecialLwFP16soModuleAccesser = .text:0x00019D68; // type:function size:0xA8
 execFixPos__37ftSZerosuitStatusUniqProcessSpecialLwFP16soModuleAccesser = .text:0x00019E10; // type:function size:0x14C
@@ -853,7 +853,7 @@ deactivateDescendantForce__59wnWeaponBuilder<40wnSZerosuitWhipModuleAccesserBuil
 @72@notifyEventAnimCmd__6WeaponFP9acAnimCmdP16soModuleAccesseri = .text:0x0001DCC8; // type:function size:0x8
 @72@isObserv__6WeaponFc = .text:0x0001DCD0; // type:function size:0x8
 @84@notifyEventLink__15wnSZerosuitWhipFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti = .text:0x0001DCD8; // type:function size:0x8
-@100@notifyEventChangeStatus__6WeaponFiiP12soStatusDataP16soModuleAccesser = .text:0x0001DCE0; // type:function size:0x8
+@100@notifyEventChangeStatus__6WeaponFiiPC12soStatusDataP16soModuleAccesser = .text:0x0001DCE0; // type:function size:0x8
 @112@notifyEventCollisionAttackCheck__15wnSZerosuitWhipFUl = .text:0x0001DCE8; // type:function size:0x8
 @112@notifyEventCollisionAttack__15wnSZerosuitWhipFfPC14soCollisionLogP16soModuleAccesser = .text:0x0001DCF0; // type:function size:0x8
 @124@notifyEventCollisionHit2nd__6WeaponFP23soCollisionAttackModuleP14soCollisionLogUlffP16soModuleAccesserb = .text:0x0001DCF8; // type:function size:0x8
@@ -907,7 +907,7 @@ activate__16wnSZerosuitArmorFiUliiUlUli = .text:0x0001FBC4; // type:function siz
 shoot__16wnSZerosuitArmorFfffi = .text:0x0001FD80; // type:function size:0x480
 length__5Vec2fFv = .text:0x00020200; // type:function size:0x74
 getMediateNum__21soKineticMediatorNullFv = .text:0x00020274; // type:function size:0x8
-notifyEventChangeStatus__21soKineticMediatorNullFPvPvPvPv = .text:0x0002027C; // type:function size:0x4
+notifyEventChangeStatus__21soKineticMediatorNullFPvPvPCvPv = .text:0x0002027C; // type:function size:0x4
 addSpeedOutside__21soKineticMediatorNullFiPvP16soModuleAccesser = .text:0x00020280; // type:function size:0x4
 addSpeed__21soKineticMediatorNullFPvP16soModuleAccesser = .text:0x00020284; // type:function size:0x4
 postUpdateEnergy__21soKineticMediatorNullFv = .text:0x00020288; // type:function size:0x4

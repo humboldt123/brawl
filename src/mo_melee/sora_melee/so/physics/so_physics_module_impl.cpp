@@ -33,7 +33,7 @@ struct soPhysicsIKNodeTable {
 soPhysicsModule::~soPhysicsModule() {
 }
 
-void soStatusEventObserver::notifyEventChangeStatus(int, int, soStatusData*, soModuleAccesser*) {
+void soStatusEventObserver::notifyEventChangeStatus(int, int, const soStatusData*, soModuleAccesser*) {
 }
 
 soPhysicsModuleImpl::soPhysicsModuleImpl(soModuleAccesser* acc, void* ikData, soArray<soPhysicsIKHandle>* handles, int n)
@@ -477,7 +477,7 @@ void soPhysicsModuleImpl::destructController() {
     }
 }
 
-void soPhysicsModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soPhysicsModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     set2ndGravity(1.0f);
     set2ndSleep(false);
     if (unk30 != NULL) {

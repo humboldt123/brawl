@@ -238,7 +238,7 @@ void grGWLionKeeper::setAttack() {
 }
 
 // A fighter was hurt: the keeper's sound plays at the place of the keeper.
-void grGWLionKeeper::onInflict(soCollisionLog* log, u32 unk, float damage) {
+void grGWLionKeeper::onInflict(const soCollisionLog* log, u32 unk, float damage) {
     m_snd.playSE(static_cast<SndID>(0x1C93), 0, 0, -1);
     m_snd.setPos(&m_posWork[m_posIndex]);
 }

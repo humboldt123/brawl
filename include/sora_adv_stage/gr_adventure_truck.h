@@ -65,6 +65,6 @@ public:
     void startTruck();
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);
 
-    static grAdventureTruck* create(int mdlIndex, const char* taskName);
+    static grAdventureTruck* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureTruck) == 0x1C4, "Class is wrong size!");

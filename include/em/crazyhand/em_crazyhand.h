@@ -44,7 +44,7 @@ public:
     emCrazyhand(u32 p1, emCreate* create);
     virtual ~emCrazyhand();
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* sender, int unk4);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
 
     // Set up a freshly generated article for a shot (called by the article mediator).

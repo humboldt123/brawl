@@ -88,8 +88,8 @@ public:
 
     virtual bool isObserv(char unitId) { return unitId == 6; }
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
-        if (!reinterpret_cast<soCollisionCatchStatusDataView*>(statusData)->m_keepCatch) {
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+        if (!reinterpret_cast<const soCollisionCatchStatusDataView*>(statusData)->m_keepCatch) {
             clearAll();
         }
     }

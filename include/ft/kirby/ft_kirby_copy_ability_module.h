@@ -142,7 +142,7 @@ public:
     virtual bool activeArticle(soArticle* article, soModuleAccesser* moduleAccesser);
     virtual bool shootArticle(soArticle* article, soModuleAccesser* moduleAccesser);
     void notifyEventChangeSituation(SituationKind kind, SituationKind prevKind);
-    void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     bool notifyEventCollisionShieldCheck();
     void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
     bool notifyEventCollisionSearchCheck();

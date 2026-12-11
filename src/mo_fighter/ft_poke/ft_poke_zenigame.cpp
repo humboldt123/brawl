@@ -161,7 +161,7 @@ bool ftPokeZenigame::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* modul
     return Fighter::notifyEventAnimCmd(acmd, moduleAccesser, unk3);
 }
 
-void ftPokeZenigame::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftPokeZenigame::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     switch (statusKind) {
     case 0x24: case 0x25: case 0x26: case 0x27: case 0x28: case 0x29: case 0x2a:
     case 0x2d: case 0x30: case 0x33:

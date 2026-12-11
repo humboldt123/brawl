@@ -302,7 +302,7 @@ bool soAnimCmdModuleImpl::isObserv(char group) {
     return group == 0xD;
 }
 
-void soAnimCmdModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soAnimCmdModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     resetInterpreter(soAttributeFlag(4), moduleAccesser, -1, false, 0.0f);
     resetInterpreter(soAttributeFlag(1), moduleAccesser, statusKind, false, 0.0f);
 }

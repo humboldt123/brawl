@@ -2,7 +2,7 @@
 #include <sora_adv_stage/gr_adventure_gimmick_id.h>
 #include <sora_adv_stage/gr_adventure_motion_punch_slider.h>
 
-grAdventureMotionPunchSlider* grAdventureMotionPunchSlider::create(int mdlIndex, const char* taskName) {
+grAdventureMotionPunchSlider* grAdventureMotionPunchSlider::create(s16 mdlIndex, const char* taskName) {
     grAdventureMotionPunchSlider* ground = new (Heaps::StageInstance) grAdventureMotionPunchSlider(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

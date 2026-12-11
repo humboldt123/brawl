@@ -319,7 +319,7 @@ struct ftSnakeC4Event : public soLinkEventArgs {
     ftSnakeC4Event() : soLinkEventArgs(0x839) { }
 };
 
-void ftSnake::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftSnake::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind == 0x32) {
         wnSnakeTrenchMortar* mortar = dynamic_cast<wnSnakeTrenchMortar*>(moduleAccesser->getGenerateArticleManageModule().getArticle(1));

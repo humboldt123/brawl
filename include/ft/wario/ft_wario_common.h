@@ -33,7 +33,7 @@ public:
     void toDead(soModuleAccesser* acc, int deadReason); // HYPOTHESIS: the reason is passed along but not used
     void processUpdate(ftWarioSpecialLwParam* param, soModuleAccesser* acc, soAnimObj* animObj);
     bool notifyEventLink(ftWarioLinkEventArgs* args, soModuleAccesser* acc, StageObject* sender, int unk4); // unk4 is passed along but not used
-    void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* acc);
+    void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* acc);
     bool activeArticle(StageObject* bike, soModuleAccesser* acc);
     void toChange(soModuleAccesser* acc, int entryId, bool unk1, bool unk2);
     void setupChangeSucceedWork(soModuleAccesser* acc, void* changeSucceedWork);

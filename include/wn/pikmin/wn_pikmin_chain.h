@@ -76,7 +76,7 @@ public:
     void activate(int founderTaskId, int kind, int team, float lr, bool unk, int pikminNum);
     virtual void onDeactivate();
     virtual void updateNodeSRT();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void processFixCamera();
     virtual void renderDebug();
 };

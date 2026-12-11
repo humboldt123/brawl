@@ -255,7 +255,7 @@ protected:
 public:
     grPictchatPict013(const char* taskName);
     virtual ~grPictchatPict013();
-    virtual void onInflict(soCollisionLog* collisionLog, u32 unk1, float unk2);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 unk1, float unk2);
     virtual void updateJoint(float deltaFrame);
     virtual void updatePictWait(float deltaFrame);
     virtual void updatePictDrawDetails(float deltaFrame);

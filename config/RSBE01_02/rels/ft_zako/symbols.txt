@@ -337,7 +337,7 @@ updateEnergy2__21ftKineticMediatorImplFP28soArray<PP15soKineticEnergy>P16soModul
 fn_126_8EFC = .text:0x00008EFC; // type:function size:0x4
 addSpeed__21ftKineticMediatorImplFPvP16soModuleAccesser = .text:0x00008F00; // type:function size:0x10 scope:weak
 addSpeedOutside__21ftKineticMediatorImplFiPvP16soModuleAccesser = .text:0x00008F10; // type:function size:0x14 scope:weak
-notifyEventChangeStatus__21ftKineticMediatorImplFPvPvPvPv = .text:0x00008F24; // type:function size:0x14 scope:weak
+notifyEventChangeStatus__21ftKineticMediatorImplFPvPvPCvPv = .text:0x00008F24; // type:function size:0x14 scope:weak
 getMediateNum__21ftKineticMediatorImplFv = .text:0x00008F38; // type:function size:0x8 scope:weak
 __ct__56soKineticUpdateEnergyHolderHelper<19ftKineticTransactor>F22soKineticAttributeMask = .text:0x00008F40; // type:function size:0xC scope:weak
 updateEnergy<21ftKineticEnergyMotion>__19ftKineticTransactorFP21ftKineticEnergyMotionP16soModuleAccesser_v = .text:0x00008F4C; // type:function size:0x38 scope:weak
@@ -383,7 +383,7 @@ create__30ftClassInfoImpl<50,9ftZakoBoy>CFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25
 @72@notifyEventAnimCmd__7FighterFP9acAnimCmdP16soModuleAccesserl = .text:0x00009898; // type:function size:0x8 scope:weak
 @72@isObserv__7FighterFc = .text:0x000098A0; // type:function size:0x8 scope:weak
 @84@notifyEventLink__7FighterFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti = .text:0x000098A8; // type:function size:0x8 scope:weak
-@100@notifyEventChangeStatus__7FighterFiiP12soStatusDataP16soModuleAccesser = .text:0x000098B0; // type:function size:0x8 scope:weak
+@100@notifyEventChangeStatus__7FighterFiiPC12soStatusDataP16soModuleAccesser = .text:0x000098B0; // type:function size:0x8 scope:weak
 @112@notifyEventChangeSituation__7FighterF13SituationKind13SituationKindP16soModuleAccesser = .text:0x000098B8; // type:function size:0x8 scope:weak
 @124@notifyEventCollisionAttackCheck__7FighterFUl = .text:0x000098C0; // type:function size:0x8
 @124@notifyEventCollisionAttack__7FighterFfPC14soCollisionLogP16soModuleAccesser = .text:0x000098C8; // type:function size:0x8

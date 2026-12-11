@@ -13,7 +13,7 @@ public:
     virtual void changeKinetic(int kineticType, soModuleAccesser* acc);
     virtual void addSpeed(Vec3f* speed, soModuleAccesser* acc);
     virtual void addSpeedOutside(soKineticEnergy::OutsideType type, Vec3f* speed);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* data, soModuleAccesser* acc);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* data, soModuleAccesser* acc);
 
     // Energy 0 is the main one, energy 1 the extra one; the kinetic type selects how they are set up.
     void initializeNormal(int kineticType, soModuleAccesser* acc);

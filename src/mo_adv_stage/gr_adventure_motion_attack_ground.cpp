@@ -1,6 +1,6 @@
 #include <sora_adv_stage/gr_adventure_motion_attack_ground.h>
 
-grAdventureMotionAttackGround* grAdventureMotionAttackGround::create(int mdlIndex, const char* taskName) {
+grAdventureMotionAttackGround* grAdventureMotionAttackGround::create(s16 mdlIndex, const char* taskName) {
     grAdventureMotionAttackGround* ground = new (Heaps::StageInstance) grAdventureMotionAttackGround(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

@@ -874,7 +874,7 @@ void wnPikminPikmin::updatePosture(bool flag) {
     StageObject::updatePosture(flag);
 }
 
-void wnPikminPikmin::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void wnPikminPikmin::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     switch (statusKind) {
     case 0x1E:

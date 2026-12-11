@@ -51,9 +51,9 @@ struct soStatusKineticData {
     u32 unk19 : 13;
 };
 
-void soKineticModuleGenericImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void soKineticModuleGenericImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                                          soModuleAccesser* moduleAccesser) {
-    soStatusKineticData* kineticData = (soStatusKineticData*)statusData;
+    const soStatusKineticData* kineticData = (const soStatusKineticData*)statusData;
     if (kineticData->kineticType != -1) {
         m_mediator->notifyEventChangeStatus((void*)statusKind, (void*)prevStatusKind, statusData, moduleAccesser);
         changeKinetic(kineticData->kineticType, moduleAccesser);

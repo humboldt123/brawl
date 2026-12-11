@@ -2,7 +2,7 @@
 #include <sora_adv_stage/gr_adventure_common.h>
 #include <sora_adv_stage/gr_adventure_tikuwa.h>
 
-grAdventureTikuwa* grAdventureTikuwa::create(int mdlIndex, const char* taskName) {
+grAdventureTikuwa* grAdventureTikuwa::create(s16 mdlIndex, const char* taskName) {
     grAdventureTikuwa* ground = new (Heaps::StageInstance) grAdventureTikuwa(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

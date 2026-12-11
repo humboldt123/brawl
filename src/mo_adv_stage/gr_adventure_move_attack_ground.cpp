@@ -12,7 +12,7 @@
 // weak template copies (ykNormal<> and its soArray* vtables/RTTI, the getNullDamages/getNullTransactor statics) are unnamed
 // lbl_40_data_* / lbl_40_bss_* objects in symbols.txt, so the linker keeps both copies; same problem as gr_adventure_attack_switch.
 
-grAdventureMoveAttackGround* grAdventureMoveAttackGround::create(int mdlIndex, const char* taskName) {
+grAdventureMoveAttackGround* grAdventureMoveAttackGround::create(s16 mdlIndex, const char* taskName) {
     grAdventureMoveAttackGround* ground = new (Heaps::StageInstance) grAdventureMoveAttackGround(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

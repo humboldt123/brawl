@@ -362,7 +362,7 @@ void ftPit::notifyEventChangeSituation(SituationKind kind, SituationKind prevKin
     }
 }
 
-void ftPit::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftPit::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (moduleAccesser->getItemManageModule().isHaveItem(0) == true) {
         soVisibilityModule& visibility = moduleAccesser->getVisibilityModule();

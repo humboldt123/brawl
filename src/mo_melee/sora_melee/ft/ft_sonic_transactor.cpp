@@ -59,7 +59,7 @@ bool ftSonicTransactor::activeArticle(soArticle* article, soModuleAccesser* acc)
 }
 
 // Kirby's copy: the effects follow his visibility again after the spin statuses (0x139-0x13b), not during them.
-void ftSonicTransactor::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftSonicTransactor::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (moduleAccesser->getStageObject().soGetSubKind() == Fighter_Kirby) {
         switch (prevStatusKind) {
         case 0x139:

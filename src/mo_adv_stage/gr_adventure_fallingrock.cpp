@@ -1,7 +1,7 @@
 #include <sora_adv_stage/gr_adventure_fallingrock.h>
 #include <types.h>
 
-grAdventureFallingRock* grAdventureFallingRock::create(int mdlIndex, const char* taskName) {
+grAdventureFallingRock* grAdventureFallingRock::create(s16 mdlIndex, const char* taskName) {
     grAdventureFallingRock* ground = new (Heaps::StageInstance) grAdventureFallingRock(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

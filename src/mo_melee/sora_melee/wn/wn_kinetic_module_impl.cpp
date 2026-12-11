@@ -24,8 +24,8 @@ struct wnStatusKineticData {
     u32 unk19 : 13;
 };
 
-void wnKineticModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* data, soModuleAccesser* acc) {
-    int kineticType = ((wnStatusKineticData*)data)->kineticType;
+void wnKineticModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* data, soModuleAccesser* acc) {
+    int kineticType = ((const wnStatusKineticData*)data)->kineticType;
     if (kineticType > -1) {
         changeKinetic(kineticType, acc);
     }

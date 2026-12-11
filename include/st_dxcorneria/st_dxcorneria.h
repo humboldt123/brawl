@@ -60,7 +60,7 @@ public:
     }
     virtual ~grDxCorneriaBeam();
 
-    virtual void onInflict(soCollisionLog* collisionLog, u32 flags, float power);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 flags, float power);
     void resetBeam();
 
     static grDxCorneriaBeam* create(int mdlIndex, const char* tgtNodeName, const char* taskName) __attribute__((never_inline));

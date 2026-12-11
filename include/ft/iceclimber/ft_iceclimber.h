@@ -174,7 +174,7 @@ public:
             Heaps::HeapType nwModelInstHeap,
             Heaps::HeapType nwMotionInstHeap);
     virtual void processUpdate();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void postCreate();
     virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, int* unk);
     virtual void setCursor(bool enable);

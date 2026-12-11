@@ -111,7 +111,7 @@ grAdventureDoor::grAdventureDoor(const char* taskName) : grYakumono(taskName) {
     unk198 = 0;
 }
 
-grAdventureDoor* grAdventureDoor::create(int mdlIndex, u32 jumpData, const char* taskName) {
+grAdventureDoor* grAdventureDoor::create(s16 mdlIndex, u32 jumpData, const char* taskName) {
     grAdventureDoor* door = new (Heaps::StageInstance) grAdventureDoor(taskName);
     door->setJumpData(jumpData);
     if (door != NULL) {

@@ -281,7 +281,7 @@ public:
     virtual void update(float deltaFrame);
     virtual void processFixPosition();
     virtual void onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo);
-    virtual void onInflict(soCollisionLog* collisionLog, u32 unk2, float power);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 unk2, float power);
     virtual void updateYakumono(float deltaFrame);
     virtual void updateMove(float deltaFrame);
     virtual void updateMotion(float deltaFrame);

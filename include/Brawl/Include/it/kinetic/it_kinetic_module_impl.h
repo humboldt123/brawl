@@ -36,5 +36,5 @@ public:
     virtual void setThrowParam(Vec3f* speed, Vec3f* rot, soModuleAccesser* moduleAccesser, bool);
     virtual void characterBound(soModuleAccesser* moduleAccesser, bool);
     virtual void setSlopeType(itParam::SlopeType);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
 };

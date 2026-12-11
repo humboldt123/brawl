@@ -18,7 +18,7 @@
 
 // Matrix::copy (the map name); mt_matrix.cpp defines it by this stand-in name.
 
-grAdventureMineManager* grAdventureMineManager::create(int mdlIndex, const char* taskName) {
+grAdventureMineManager* grAdventureMineManager::create(s16 mdlIndex, const char* taskName) {
     grAdventureMineManager* ground = new (Heaps::StageInstance) grAdventureMineManager(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);
@@ -219,7 +219,7 @@ void grAdventureMineManager::chWarning() {
     }
 }
 
-void grAdventureMineManager::onInflict(soCollisionLog* collisionLog, u32 unk2, float power) {
+void grAdventureMineManager::onInflict(const soCollisionLog* collisionLog, u32 unk2, float power) {
     grAdventureMine* mine = unk174[collisionLog->m_damageIndex];
     if (mine->unk15C == 0) {
         mine->unk15C = 1;
@@ -362,7 +362,7 @@ public:
     virtual void setTransparency();
     virtual void getTransparencyFlag();
     virtual void fn_40_2FF44();
-    virtual void onInflict__22grAdventureMineManagerFP14soCollisionLogUlf();
+    virtual void onInflict__22grAdventureMineManagerFPC14soCollisionLogUlf();
     virtual void onInflictEach();
     virtual void onGimmickEvent();
     virtual void enableYakumono();
@@ -498,7 +498,7 @@ public:
     virtual void setTransparency();
     virtual void getTransparencyFlag();
     virtual void fn_40_2FF44();
-    virtual void onInflict__22grAdventureMineManagerFP14soCollisionLogUlf();
+    virtual void onInflict__22grAdventureMineManagerFPC14soCollisionLogUlf();
     virtual void onInflictEach();
     virtual void onGimmickEvent();
     virtual void enableYakumono();
@@ -647,7 +647,7 @@ public:
     virtual void setTransparency(unsigned long, unsigned long);
     virtual int getTransparencyFlag();
     virtual void fn_40_2FF44();
-    virtual void onInflict__22grAdventureMineManagerFP14soCollisionLogUlf();
+    virtual void onInflict__22grAdventureMineManagerFPC14soCollisionLogUlf();
     virtual void onInflictEach();
     virtual void onGimmickEvent();
     virtual void enableYakumono();

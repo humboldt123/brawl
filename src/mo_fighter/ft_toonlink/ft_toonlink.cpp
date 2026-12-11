@@ -278,7 +278,7 @@ void ftToonLink::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* m
 
 // HYPOTHESIS: visibility groups 1 and 2 are the sword and the shield on Toon Link's back (the two models are shown while an item is held
 // by the other hand); the shield group goes back to the default state when the status changes.
-void ftToonLink::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftToonLink::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     switch (statusKind) {
     case 0:

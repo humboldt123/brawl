@@ -13,7 +13,7 @@
 // <19soCollisionHitGroup,1>, ykNormal<> itself, soDamageTransactorNull, soNullableInterface) are still unnamed lbl_40_data_*
 // objects in symbols.txt, so the linker keeps both copies (.data +0x100, .text +0x18, .bss +8).
 
-grAdventureAttackSwitch* grAdventureAttackSwitch::create(int mdlIndex, bool* isOn, const char* taskName) {
+grAdventureAttackSwitch* grAdventureAttackSwitch::create(s16 mdlIndex, bool* isOn, const char* taskName) {
     grAdventureAttackSwitch* ground = new (Heaps::StageInstance) grAdventureAttackSwitch(isOn, taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

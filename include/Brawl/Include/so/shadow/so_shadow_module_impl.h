@@ -45,7 +45,7 @@ public:
     virtual bool isDispProjection();
 
     // statusEventObserver
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
 
     // animCmdEventObserver
     virtual bool isObserv(char unk1);

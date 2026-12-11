@@ -15,6 +15,6 @@ public:
     virtual void postUpdateEnergy();
     virtual void addSpeed(void*, soModuleAccesser*);
     virtual void addSpeedOutside(int, void*, soModuleAccesser*);
-    virtual void notifyEventChangeStatus(void*, void*, void*, void*);
+    virtual void notifyEventChangeStatus(void*, void*, const void*, void*);
     virtual int getMediateNum();
 };

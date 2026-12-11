@@ -10,6 +10,6 @@ protected:
 public:
     grAdventureShutter(const char* taskName) : grAdventureMoveGround(taskName), unk154(NULL) { }
     virtual ~grAdventureShutter();
-    static grAdventureShutter* create(int mdlIndex, const char* taskName);
+    static grAdventureShutter* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureShutter) == 0x160, "Class is wrong size!");

@@ -69,8 +69,8 @@ bool soCollisionSearchModuleImpl::isObserv(char unk1) {
     return unk1 == 6;
 }
 
-void soCollisionSearchModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
-    if (!((soStatusDataView*)statusData)->m_keepSearch) {
+void soCollisionSearchModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    if (!((const soStatusDataView*)statusData)->m_keepSearch) {
         clearAll();
     }
 }

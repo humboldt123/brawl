@@ -109,7 +109,7 @@ public:
     virtual void processHit();
     virtual void onDeactivate();
     void* getExtendParam();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     // The hooks the article mediator calls to start an article of the pool (HYPOTHESIS: names follow the module map).
     static bool activeArticle(wnGameWatchSausage* weapon, soModuleAccesser* acc);
     static bool activeArticle1(wnGameWatchRescue* weapon, soModuleAccesser* acc);

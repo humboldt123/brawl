@@ -25,12 +25,12 @@ public:
     void releaseArchive();
     void releaseArchiveCommon();
     void setPause(bool pause);
-    bool createGimmickFrameTrigger(grGimmickFrameTriggerData* frameTriggerData);
+    bool createGimmickFrameTrigger(grGimmickFrameTriggerData* frameTriggerData, gfArchive* archive);
     void createGimmickCollision(u32 collIndex, Ground* ground, gfArchive* archive);
-    bool createGimmickBeltConveyor2(grGimmickBeltConveyorData* beltConveyorAreaData);
-    bool createGimmickWaterArea(grGimmickWaterData* waterAreaData);
-    bool createGimmickWind2(grGimmickWindData* windAreaData);
-    bool createGimmickHitPointEffectArea(grGimmickHitPointEffectData* hitPointEffectData);
+    bool createGimmickBeltConveyor2(grGimmickBeltConveyorData* beltConveyorAreaData, gfArchive* archive);
+    bool createGimmickWaterArea(grGimmickWaterData* waterAreaData, gfArchive* archive);
+    bool createGimmickWind2(grGimmickWindData* windAreaData, gfArchive* archive);
+    bool createGimmickHitPointEffectArea(grGimmickHitPointEffectData* hitPointEffectData, gfArchive* archive);
     grGimmickLadder* createGimmickLadder(grGimmickLadderData* ladderData, gfArchive* archive);
     grGimmickCatapult* createGimmickCatapult(grGimmickCatapultData* catapultData, gfArchive* archive);
 };

@@ -172,7 +172,7 @@ public:
     virtual void processUpdate();
     virtual void processFixPosition();
     virtual void onDeactivate();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
     void updateInfo();
     void updateInfoFixPosition();

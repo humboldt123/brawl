@@ -60,7 +60,7 @@ public:
         m_shake = 0.0f;
         m_isHeart = 0;
     }
-    static grAdventureNewItemBox* create(int mdlIndex, const char* taskName);
+    static grAdventureNewItemBox* create(s16 mdlIndex, const char* taskName);
     virtual ~grAdventureNewItemBox();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void setInitializeFlag();
@@ -78,7 +78,7 @@ public:
 };
 static_assert(sizeof(grAdventureNewItemBox) == 0x1B8, "Class is wrong size!");
 
-grAdventureNewItemBox* grAdventureNewItemBox::create(int mdlIndex, const char* taskName) {
+grAdventureNewItemBox* grAdventureNewItemBox::create(s16 mdlIndex, const char* taskName) {
     grAdventureNewItemBox* box = new (Heaps::StageInstance) grAdventureNewItemBox(taskName);
     if (box != NULL) {
         box->setMdlIndex(mdlIndex);

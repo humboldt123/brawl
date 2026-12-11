@@ -28,6 +28,6 @@ public:
     virtual ~grAdventureStaticModel();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
 
-    static grAdventureStaticModel* create(int mdlIndex, const char* taskName);
+    static grAdventureStaticModel* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureStaticModel) == 0x150, "Class is wrong size!");

@@ -111,7 +111,7 @@ public:
     // HYPOTHESIS: names; the transactor passes the article kind flag, the unused word is -1 there.
     void activate(int founderTaskId, int team, Vec3f* position, int unk, int kind, float lr, float speed);
     virtual void onDeactivate();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
 };
 static_assert(sizeof(wnPokeFushigisouSeed) == 0x16A8, "Pokemon seed article extent");
@@ -130,7 +130,7 @@ public:
     wnPokeFushigisouSeed(s32 articleId, const wnArticleBuildInfo& info, const wnPokeFushigisouSeedData* data);
     virtual ~wnPokeFushigisouSeed();
     virtual void onDeactivate();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
 };
 static_assert(sizeof(wnPokeFushigisouSeed) == 0x16A8, "Pokemon seed article extent");

@@ -34,7 +34,7 @@ public:
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void updateCallback(u32 index);
 
-    static grAdventureRingLift* create(int mdlIndex, const char* taskName);
+    static grAdventureRingLift* create(s16 mdlIndex, const char* taskName);
 
     void frowPreparation(float deltaFrame);
     void frowEntry(float deltaFrame);

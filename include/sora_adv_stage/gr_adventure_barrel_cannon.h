@@ -120,6 +120,6 @@ public:
     virtual void updateMove(float deltaFrame);
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);
     void eraseSendID(int sendID, int player);
-    static grAdventureBarrelCannon* create(int mdlIndex, u8 kind, const char* taskName);
+    static grAdventureBarrelCannon* create(s16 mdlIndex, u8 kind, const char* taskName);
 };
 static_assert(sizeof(grAdventureBarrelCannon) == 0x1EC, "Class is wrong size!");

@@ -2,7 +2,7 @@
 #include <sora_adv_stage/gr_adventure_gimmick_id.h>
 #include <sora_adv_stage/gr_adventure_move4_ground.h>
 
-grAdventureMove4Ground* grAdventureMove4Ground::create(int mdlIndex, const char* taskName) {
+grAdventureMove4Ground* grAdventureMove4Ground::create(s16 mdlIndex, const char* taskName) {
     grAdventureMove4Ground* ground = new (Heaps::StageInstance) grAdventureMove4Ground(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

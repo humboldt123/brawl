@@ -147,7 +147,7 @@ int wnSonicSuperSonic::convertSonicNode(int nodeId) {
     }
 }
 
-void wnSonicSuperSonic::notifyEventChangeStatus(int kind, int prevKind, soStatusData* data, soModuleAccesser* acc) {
+void wnSonicSuperSonic::notifyEventChangeStatus(int kind, int prevKind, const soStatusData* data, soModuleAccesser* acc) {
     Weapon::notifyEventChangeStatus(kind, prevKind, data, acc);
     switch (kind) {
     case 0: setGroundShapeSafePosWithAncestor(); break;

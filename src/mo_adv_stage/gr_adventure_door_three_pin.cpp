@@ -29,7 +29,7 @@ public:
         m_threePinData = NULL;
         m_isOpen = 0;
     }
-    static grAdventureDoorThreePin* create(int mdlIndex, u32 jumpData, const char* taskName);
+    static grAdventureDoorThreePin* create(s16 mdlIndex, u32 jumpData, const char* taskName);
     virtual ~grAdventureDoorThreePin();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void setInitializeFlag();
@@ -55,7 +55,7 @@ struct grThreePinColor : public GXColor {
 
 grAdventureDoorThreePin::~grAdventureDoorThreePin() { }
 
-grAdventureDoorThreePin* grAdventureDoorThreePin::create(int mdlIndex, u32 jumpData, const char* taskName) {
+grAdventureDoorThreePin* grAdventureDoorThreePin::create(s16 mdlIndex, u32 jumpData, const char* taskName) {
     grAdventureDoorThreePin* door = new (Heaps::StageInstance) grAdventureDoorThreePin(taskName);
     if (door != NULL) {
         door->setJumpData(jumpData);

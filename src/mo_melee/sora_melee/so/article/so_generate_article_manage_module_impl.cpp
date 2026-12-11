@@ -353,7 +353,7 @@ void soGenerateArticleManageModuleImpl::removeExistTaskId(int taskId) {
     }
 }
 
-void soGenerateArticleManageModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soGenerateArticleManageModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     int j;
     soArticle* article;
     s32 removeId;

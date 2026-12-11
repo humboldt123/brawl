@@ -15,7 +15,7 @@ struct grGimmickAdvSpringEventArgs : soGimmickSpringEventArgs {
     grGimmickAdvSpringEventArgs(Gimmick::EventKind kind, int sendID) : soGimmickSpringEventArgs(kind, sendID) { }
 };
 
-grGimmickAdvSpring* grGimmickAdvSpring::create(int mdlIndex, const char* taskName) {
+grGimmickAdvSpring* grGimmickAdvSpring::create(s16 mdlIndex, const char* taskName) {
     grGimmickAdvSpring* ground = new (Heaps::StageInstance) grGimmickAdvSpring(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

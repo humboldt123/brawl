@@ -292,7 +292,7 @@ soItemManageModuleNull::~soItemManageModuleNull() {  }
 soItemManageModule::~soItemManageModule() { }
 
 int soKineticMediatorNull::getMediateNum() { return 0; }
-void soKineticMediatorNull::notifyEventChangeStatus(void*, void*, void*, void*) { }
+void soKineticMediatorNull::notifyEventChangeStatus(void*, void*, const void*, void*) { }
 void soKineticMediatorNull::addSpeedOutside(int, void*, soModuleAccesser*) { }
 void soKineticMediatorNull::addSpeed(void*, soModuleAccesser*) { }
 void soKineticMediatorNull::postUpdateEnergy() { }

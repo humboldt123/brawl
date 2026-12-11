@@ -40,7 +40,7 @@ class emMetaridley : public Enemy {
 public:
     emMetaridley(u32 p1, emCreate* create);
     virtual ~emMetaridley();
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObject,
                                  int unk4);

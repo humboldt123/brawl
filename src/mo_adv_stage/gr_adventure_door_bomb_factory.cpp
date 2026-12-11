@@ -7,7 +7,7 @@ grAdventureDoorBombFactory::grAdventureDoorBombFactory(const char* taskName) : g
 
 grAdventureDoorBombFactory::~grAdventureDoorBombFactory() { }
 
-grAdventureDoorBombFactory* grAdventureDoorBombFactory::create(int mdlIndex, u32 jumpData, const char* taskName) {
+grAdventureDoorBombFactory* grAdventureDoorBombFactory::create(s16 mdlIndex, u32 jumpData, const char* taskName) {
     grAdventureDoorBombFactory* door = new (Heaps::StageInstance) grAdventureDoorBombFactory(taskName);
     if (door != NULL) {
         door->setJumpData(jumpData);

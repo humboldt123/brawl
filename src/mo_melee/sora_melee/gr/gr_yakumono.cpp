@@ -188,7 +188,7 @@ void grYakumono::clearAttackerInfo() {
     m_yakumono->clearAttackerInfo();
 }
 
-void grYakumono::onInflict(soCollisionLog* collisionLog, u32 unk2, float power) { }
+void grYakumono::onInflict(const soCollisionLog* collisionLog, u32 unk2, float power) { }
 
 void grYakumono::onInflictEach(soCollisionLog* collisionLog, float power) { }
 

@@ -2,7 +2,7 @@
 #include <sora_adv_stage/gr_adventure_common.h>
 #include <sora_adv_stage/gr_adventure_elasticity.h>
 
-grAdventureElasticity* grAdventureElasticity::create(int mdlIndex, const char* taskName) {
+grAdventureElasticity* grAdventureElasticity::create(s16 mdlIndex, const char* taskName) {
     grAdventureElasticity* ground = new (Heaps::StageInstance) grAdventureElasticity(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

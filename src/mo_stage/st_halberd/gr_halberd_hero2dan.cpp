@@ -363,7 +363,7 @@ void grHalberdHero2Dan::bomb() {
     setVisibility(0);
 }
 
-void grHalberdHero2Dan::onInflict(soCollisionLog* collisionLog, u32 unk2, float power) {
+void grHalberdHero2Dan::onInflict(const soCollisionLog* collisionLog, u32 unk2, float power) {
     if (m_state == 8) {
         bomb();
         m_state = 9;

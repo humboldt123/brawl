@@ -74,7 +74,7 @@ public:
     virtual void requestBreak(u8 index);
     virtual void createInvalidCameraClippingSphere();
 
-    static grAdventureBlockMng* create(int mdlIndex, u8 blockKind, const char* taskName);
+    static grAdventureBlockMng* create(s16 mdlIndex, u8 blockKind, const char* taskName);
 
     bool createBlock(gfArchive* archive);
     void messageBreak(grGimmickBlock* block);

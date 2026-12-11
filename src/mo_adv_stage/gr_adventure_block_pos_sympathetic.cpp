@@ -7,7 +7,7 @@
 #include <sora_adv_stage/gr_gimmick_block_sympathetic.h>
 #include <st/st_trigger.h>
 
-grAdventureBlockSympatheticManager* grAdventureBlockSympatheticManager::create(int mdlIndex, const char* taskName) {
+grAdventureBlockSympatheticManager* grAdventureBlockSympatheticManager::create(s16 mdlIndex, const char* taskName) {
     grAdventureBlockSympatheticManager* gimmick = new (Heaps::StageInstance) grAdventureBlockSympatheticManager(taskName);
     gimmick->setMdlIndex(mdlIndex);
     return gimmick;

@@ -471,7 +471,7 @@ void soAreaModuleImpl::eraseWind(int windIndex) {
     }
 }
 
-void soAreaModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soAreaModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     soAreaInstance* inst;
     int num = m_areaInstanceArray->size();
     for (int i = 0; i < num; i++) {

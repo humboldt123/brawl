@@ -5,7 +5,7 @@
 #include <sora_adv_stage/gr_adventure_motion_ground_attach.h>
 #include <st/st_trigger.h>
 
-grAdventureMotionGroundAttach* grAdventureMotionGroundAttach::create(int mdlIndex, const char* taskName) {
+grAdventureMotionGroundAttach* grAdventureMotionGroundAttach::create(s16 mdlIndex, const char* taskName) {
     grAdventureMotionGroundAttach* ground = new (Heaps::StageInstance) grAdventureMotionGroundAttach(taskName);
     if (ground != NULL) {
         ground->setMdlIndex(mdlIndex);

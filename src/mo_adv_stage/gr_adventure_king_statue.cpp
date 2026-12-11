@@ -190,7 +190,7 @@ public:
         details.m_hitStopFrame = hitStopFrame;
         grYakumono::setAttackGimmick(0, 0, data->m_nodeIndex, data, &details);
     }
-    static grAdventurKingStatue* create(int mdlIndex, const char* taskName);
+    static grAdventurKingStatue* create(s16 mdlIndex, const char* taskName);
     virtual ~grAdventurKingStatue();
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void update(float deltaFrame);
@@ -215,7 +215,7 @@ static inline u8 GmGetAdventureGameLevel() {
     return level;
 }
 
-grAdventurKingStatue* grAdventurKingStatue::create(int mdlIndex, const char* taskName) {
+grAdventurKingStatue* grAdventurKingStatue::create(s16 mdlIndex, const char* taskName) {
     grAdventurKingStatue* statue = new (Heaps::StageInstance) grAdventurKingStatue(taskName);
     if (statue != NULL) {
         statue->setMdlIndex(mdlIndex);

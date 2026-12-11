@@ -25,7 +25,7 @@ public:
     grGWLionKeeper(const char* taskName);
     virtual ~grGWLionKeeper();
     virtual void update(float deltaFrame);
-    virtual void onInflict(soCollisionLog* log, u32 unk, float damage);
+    virtual void onInflict(const soCollisionLog* log, u32 unk, float damage);
     virtual void updateCallBack(float deltaFrame);
     virtual void setSceneIDWork(u8* scene);
     virtual void setSceneID(u8 scene);

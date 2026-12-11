@@ -153,7 +153,7 @@ public:
     grDxOnettAttack(const char* taskName);
     virtual ~grDxOnettAttack();
     virtual void update(float deltaFrame);
-    virtual void onInflict(soCollisionLog* collisionLog, u32 flags, float power);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 flags, float power);
     virtual void updateYakumono(float deltaFrame);
     virtual void updateMove(float deltaFrame);
     virtual void updateCallBack(float deltaFrame);

@@ -130,7 +130,7 @@ public:
     wnSonicGimmickJump(s32 articleId, const wnArticleBuildInfo& info, const wnSonicGimmickJumpData* data);
     virtual ~wnSonicGimmickJump() { }
     virtual void onDeactivate();
-    virtual void notifyEventChangeStatus(int, int, soStatusData*, soModuleAccesser*);
+    virtual void notifyEventChangeStatus(int, int, const soStatusData*, soModuleAccesser*);
     virtual void updateNodeSRT();
     virtual void notifyEventGimmick(soGimmickEventArgs*, int*);
     // HYPOTHESIS: relative source ordering of lr; original caller establishes
@@ -164,7 +164,7 @@ public:
     wnSonicGimmickJump(s32 articleId, const wnArticleBuildInfo& info, const wnSonicGimmickJumpData* data);
     virtual ~wnSonicGimmickJump();
     virtual void onDeactivate();
-    virtual void notifyEventChangeStatus(int, int, soStatusData*, soModuleAccesser*);
+    virtual void notifyEventChangeStatus(int, int, const soStatusData*, soModuleAccesser*);
     virtual void updateNodeSRT();
     virtual void notifyEventGimmick(soGimmickEventArgs*, int*);
     // HYPOTHESIS: relative source ordering of lr; original caller establishes

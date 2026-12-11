@@ -25,7 +25,9 @@ static_assert(sizeof(grAdventureMotionGroundSEData) == 0xC, "Class is wrong size
 // (0-2), moving (3-7) and end (8-10) phases.
 struct grGimmickMotionGroundData {
     float m_motionRatios[15];                         // 0x0
-    u8 unk3C[2];
+    u8 m_mdlIndex;                                    // 0x3C HYPOTHESIS: read by stAdventure2's createGimmickMotionGround
+    u8 m_collIndex;                                   // 0x3D
+
     u8 m_productionFlags;                             // 0x3E
     u8 m_matAnimIndex;                                // 0x3F
     grAdventureMotionGroundSEData m_defaultSE[3];     // 0x40
@@ -106,7 +108,7 @@ public:
     virtual void dbDispInvalidatedByCameraClippingSphere();
     virtual void setMotionAttack();
 
-    static grAdventureMotionGround* create(int mdlIndex, const char* taskName);
+    static grAdventureMotionGround* create(s16 mdlIndex, const char* taskName);
 
     void updateSEandEffect();
     void defaultSE();

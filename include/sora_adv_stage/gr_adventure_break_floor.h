@@ -10,7 +10,10 @@
 // two triggers that the floor reads and sets, its five sound and effect slots and the break delay per difficulty level
 // are placed.
 struct grGimmickBreakFloorData {
-    u8 unk0[0xDC];
+    u8 m_mdlIndex;  // 0x0 HYPOTHESIS: read by stAdventure2's createGimmickBreakFloor
+    u8 m_collIndex; // 0x1
+    u8 unk2[0xDA];
+
     grAdventureMotionGroundSEData m_sounds[5];  // 0xDC
     grAdventureMotionGroundSEData m_effects[5]; // 0x118
     u8 unk154[0x48];
@@ -40,6 +43,6 @@ public:
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void setInitializeFlag();
 
-    static grAdventureBreakFloor* create(int mdlIndex, const char* taskName);
+    static grAdventureBreakFloor* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureBreakFloor) == 0x15C, "Class is wrong size!");

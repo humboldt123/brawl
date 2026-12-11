@@ -91,7 +91,7 @@ void ftComboModuleImpl::clearSetting() {
     m_statusKind = -1;
 }
 
-void ftComboModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftComboModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (m_frame >= 0) {
         if (statusKind == 0) {
             return;

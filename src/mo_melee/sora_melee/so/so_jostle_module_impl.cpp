@@ -24,7 +24,7 @@ public:
     float getSpeedX();
     float getPosZ();
     void setPushSpeedX(float speed);
-    void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     void setForceGap(u8 gap);
     void setJostleData(s32 data);
     void setPriority(u8 priority);
@@ -57,8 +57,8 @@ void soJostleModuleImpl::setPushSpeedX(float speed) {
     m_jostle.m_0xC = speed;
 }
 
-void soJostleModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
-    m_status = (*(u32*)((char*)statusData + 0xC) >> 1) & 1;
+void soJostleModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    m_status = (*(const u32*)((const char*)statusData + 0xC) >> 1) & 1;
 }
 
 void soJostleModuleImpl::setForceGap(u8 gap) {

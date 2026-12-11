@@ -220,7 +220,7 @@ void ftKirbyCopyAbilityModule::notifyEventChangeSituation(SituationKind kind, Si
     }
 }
 
-void ftKirbyCopyAbilityModule::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftKirbyCopyAbilityModule::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     ftTransactor* process = getCopyAbilityProcess();
     if (process != 0) {
         process->notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);

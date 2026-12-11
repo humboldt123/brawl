@@ -87,7 +87,7 @@ public:
     virtual void update(float deltaFrame);
     virtual void startup(gfArchive* archive, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo);
-    virtual void onInflict(soCollisionLog* collisionLog, u32 unk2, float power);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 unk2, float power);
     virtual void updateMove(float deltaFrame);
     virtual void createMotionPath();
     virtual void setCulcCallback(gfArchive* archive);

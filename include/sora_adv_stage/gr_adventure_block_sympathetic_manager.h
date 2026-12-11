@@ -41,7 +41,7 @@ public:
     virtual void invalidatedByCameraClipping();
     virtual void notifyHitCircle(void* circle);
 
-    static grAdventureBlockSympatheticManager* create(int mdlIndex, const char* taskName);
+    static grAdventureBlockSympatheticManager* create(s16 mdlIndex, const char* taskName);
 
     void createBlock(gfArchive* archive);
     void createInvalidCameraClippingSphere();

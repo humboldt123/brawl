@@ -124,7 +124,7 @@ bool ftPokeFushigisou::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* mod
     return Fighter::notifyEventAnimCmd(acmd, moduleAccesser, unk3);
 }
 
-void ftPokeFushigisou::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftPokeFushigisou::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     switch (statusKind) {
     case 0x24: case 0x25: case 0x26: case 0x27: case 0x28: case 0x29: case 0x2a:
     case 0x2d: case 0x30: case 0x33:

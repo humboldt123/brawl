@@ -665,13 +665,12 @@ bool grGWChefEtc::isTurnMeal(u32 index) {
 }
 
 // A pan burned a fighter: the flames of that pan go out for a while.
-void grGWChefEtc::onInflict(soCollisionLog* log, u32 unk, float damage) {
-    u8 index = reinterpret_cast<u8*>(log)[0x25];
-    m_meal[index].m_state = 5;
-    disableAttack(index);
-    m_meal[index].m_timer = 4.0f;
-    m_meal[index].m_attackOn = 0;
-    m_meal[index].m_repeat = 15;
+void grGWChefEtc::onInflict(const soCollisionLog* log, u32 unk, float damage) {
+    m_meal[log->m_damageIndex].m_state = 5;
+    disableAttack(log->m_damageIndex);
+    m_meal[log->m_damageIndex].m_timer = 4.0f;
+    m_meal[log->m_damageIndex].m_attackOn = 0;
+    m_meal[log->m_damageIndex].m_repeat = 15;
 }
 
 // The chef was hit: when his strength is used up he flies away from his place to a random place of the border of the camera.

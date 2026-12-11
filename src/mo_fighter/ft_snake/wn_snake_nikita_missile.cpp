@@ -260,7 +260,7 @@ void wnSnakeNikitaMissile::notifyEventOnDamage(soDamage* damage, bool, soModuleA
     }
 }
 
-void wnSnakeNikitaMissile::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+void wnSnakeNikitaMissile::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                                    soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind == 2) {

@@ -62,7 +62,7 @@ void ftGameWatch::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* 
     Fighter::notifyEventLink(eventInfo, moduleAccesser, stageObject, unk4);
 }
 
-void ftGameWatch::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftGameWatch::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind != prevStatusKind) {
         soGenerateArticleManageModule& articles = moduleAccesser->getGenerateArticleManageModule();

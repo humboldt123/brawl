@@ -100,7 +100,7 @@ void wnPikminChain::updateNodeSRT() {
     acc->getModelModule().setNodeSRT(0, &scale, &rot, &pos);
 }
 
-void wnPikminChain::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void wnPikminChain::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Weapon::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (statusKind == 7) {
         // Reaching the end of the chain: remember how many Pikmin it carried.

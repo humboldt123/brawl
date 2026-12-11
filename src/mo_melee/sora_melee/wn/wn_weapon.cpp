@@ -372,7 +372,7 @@ void Weapon::processFixCamera() {
     }
 }
 
-void Weapon::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void Weapon::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     static_cast<wnPhysicsModuleIface*>(wnModuleAt(m_moduleAccesser, 0x9C))->changeStatus();
     updateNodeSRT();
 }

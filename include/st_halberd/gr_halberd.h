@@ -335,7 +335,7 @@ public:
     virtual void setHit();
     virtual void setAttack(int index);
     virtual void bomb();
-    virtual void onInflict(soCollisionLog* collisionLog, u32 unk2, float power);
+    virtual void onInflict(const soCollisionLog* collisionLog, u32 unk2, float power);
     virtual void setMotion(u32 animId, bool loop, bool force, float* frameCount);
     virtual void setMtxWork(Matrix* mtxWork) { m_mtxWork = mtxWork; }
     virtual void setPosTgtWork(Vec3f* posTgtWork) { m_posTgtWork = posTgtWork; }

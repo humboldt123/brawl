@@ -166,7 +166,7 @@ class ftKirbyCopyAbilityModule {
 public:
     void changeCopyAbility(int copyKind, int playerNo, bool spycloak, int unk);
     void notifyEventChangeSituation(SituationKind kind, SituationKind prevKind);
-    void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     void notifyEventCollisionShield();
     bool notifyEventCollisionShieldCheck();
     void notifyEventCollisionAttackFighter(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
@@ -215,7 +215,7 @@ public:
     virtual void processFixPosition();
     virtual void onDeactivate();
     virtual void onStart(int);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void notifyEventChangeSituation(SituationKind kind, SituationKind prevKind, soModuleAccesser* moduleAccesser);
     virtual void processCollision();
     virtual void processUpdate();

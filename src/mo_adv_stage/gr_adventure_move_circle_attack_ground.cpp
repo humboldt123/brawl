@@ -6,7 +6,7 @@
 #include <gm/gm_global.h>
 #include <sora_adv_stage/gr_adventure_move_ground.h>
 
-grAdventureMoveCircleAttackGround* grAdventureMoveCircleAttackGround::create(int mdlIndex, const char* taskName) {
+grAdventureMoveCircleAttackGround* grAdventureMoveCircleAttackGround::create(s16 mdlIndex, const char* taskName) {
     grAdventureMoveCircleAttackGround* ground = new (Heaps::StageInstance) grAdventureMoveCircleAttackGround(taskName);
     ground->setMdlIndex(mdlIndex);
     return ground;

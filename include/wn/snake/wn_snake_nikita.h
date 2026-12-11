@@ -120,7 +120,7 @@ public:
     void activate(int founderTaskId, int resourceId, int team, Vec3f pos, Vec3f rot);
     virtual void updateNodeSRT();
     virtual void notifyEventOnDamage(soDamage* damage, bool, soModuleAccesser* moduleAccesser);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData,
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
     virtual void processCollision();
     virtual void onDeactivate();

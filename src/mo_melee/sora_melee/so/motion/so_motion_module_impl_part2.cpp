@@ -228,7 +228,7 @@ bool soMotionModuleImpl::changeMotionRequest(soMotionChangeParam* changeParam) {
     return false;
 }
 
-void soMotionModuleImpl::notifyEventChangeStatus(int, int, soStatusData*, soModuleAccesser*) {
+void soMotionModuleImpl::notifyEventChangeStatus(int, int, const soStatusData*, soModuleAccesser*) {
     m_transitionModule->clearTransitionTermAll(-1);
     *reinterpret_cast<s32*>(reinterpret_cast<u8*>(&m_dataAccesser) + 4) = 0;
     motionFlags(this)->unk357_1 = 0;

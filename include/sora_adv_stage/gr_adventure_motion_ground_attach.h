@@ -27,6 +27,6 @@ public:
     virtual void setInitializeFlag();
     virtual void setMotionAttack();
 
-    static grAdventureMotionGroundAttach* create(int mdlIndex, const char* taskName);
+    static grAdventureMotionGroundAttach* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureMotionGroundAttach) == 0x160, "Class is wrong size!");

@@ -17,6 +17,6 @@ public:
     virtual void processFixPosition();
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);
 
-    static grAdventureWarpZone* create(int mdlIndex, const char* taskName);
+    static grAdventureWarpZone* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureWarpZone) == 0x1A4, "Class is wrong size!");

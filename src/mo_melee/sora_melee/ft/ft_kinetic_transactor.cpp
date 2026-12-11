@@ -437,7 +437,7 @@ struct ftStatusKineticFlagData {
     u32 : 22;
 };
 
-void ftKineticTransactor::notifyEventChangeStatus(void* a, void* b, void* c, void* d) {
+void ftKineticTransactor::notifyEventChangeStatus(void* a, void* b, const void* c, void* d) {
     soModuleAccesser* moduleAccesser = static_cast<soModuleAccesser*>(d);
     int status = reinterpret_cast<int>(b);
     ftKind kind = static_cast<ftKind>(moduleAccesser->m_stageObject->soGetSubKind());

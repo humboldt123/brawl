@@ -13,6 +13,6 @@ public:
     virtual void updateMove(float deltaFrame);
     virtual void setCulcCallback(gfArchive* archive);
 
-    static grAdventureMotionPunchSlider* create(int mdlIndex, const char* taskName);
+    static grAdventureMotionPunchSlider* create(s16 mdlIndex, const char* taskName);
 };
 static_assert(sizeof(grAdventureMotionPunchSlider) == 0x1C4, "Class is wrong size!");

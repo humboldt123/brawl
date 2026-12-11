@@ -13,6 +13,6 @@ public:
     soStatusEventObserver(short unitID) : soEventObserver<soStatusEventObserver>(unitID) {};
 
     virtual void addObserver(short param1, s8 param2);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
 };
 static_assert(sizeof(soStatusEventObserver) == 12, "Class is wrong size!");

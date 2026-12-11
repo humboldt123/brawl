@@ -193,7 +193,7 @@ public:
     virtual void updateNodeSRT();
     virtual bool notifyEventAnimCmd(acAnimCmd* cmd, soModuleAccesser* acc, int index);
     virtual void notifyEventLink(soLinkEventArgs* event, soModuleAccesser* acc, StageObject* sender, int index);
-    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* acc);
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* acc);
     virtual void notifyEventCollisionHit(float power, soCollisionAttackData* data, u32 index, int kind,
                                          soModuleAccesser* acc, soCollisionLog* log);
     static bool activeArticle(wnPokeLizardonRockStone* stone, soModuleAccesser* acc);

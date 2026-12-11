@@ -69,7 +69,9 @@ public:
     u8 unk7D680[4];
     nw4r::g3d::ScnMdlExpand* m_paletteGroup;
     nw4r::g3d::ScnMdlExpand* m_gridGroup;
-    u8 unk7D68C[0xC4398 - 0x7D68C];
+    u8 unk7D68C[0x7D69C - 0x7D68C];
+    nw4r::g3d::ResFile m_sceneRes; // 7D69C HYPOTHESIS: the file with the scene (camera) animation of the editor
+    u8 unk7D6A0[0xC4398 - 0x7D6A0];
     s16 m_settingDataNum;        // C4398
     u8 unkC439A[0xC44C4 - 0xC439A];
     float m_partColumn;
@@ -102,6 +104,7 @@ static_assert(offsetof(muStageEditUI, m_paletteGroup) == 0x7D684, "Editor attach
 static_assert(offsetof(muStageEditUI, m_partDragging) == 0xC458C, "Editor dragging flag offset");
 static_assert(offsetof(muStageEditUI, m_thumbnail) == 0x7D654, "Editor thumbnail model offset");
 static_assert(offsetof(muStageEditUI, m_settingDataNum) == 0xC4398, "Editor setting count offset");
+static_assert(offsetof(muStageEditUI, m_sceneRes) == 0x7D69C, "Editor scene file offset");
 static_assert(offsetof(muStageEditUI, m_thumbnailData) == 0xC4754, "Editor thumbnail data offset");
 
 // HYPOTHESIS: the Stage Builder part table looked up by id; names and the 0x44-byte record
@@ -183,6 +186,7 @@ public:
     virtual void addObjCore(void* obj);
     virtual void removeObjCore(void* obj);
     virtual int getNumPic(int media) const;
+    virtual int getNumPanel(int media) const;
     virtual int dispThumbnail(MuObject* object, void* summary);
     virtual void erasePreviewCore();
     virtual void* getScnRoot();

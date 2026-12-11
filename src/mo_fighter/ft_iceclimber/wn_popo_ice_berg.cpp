@@ -367,7 +367,7 @@ struct Accesser { char pad[0xd8]; Modules* modules; };
 struct Fighter { char pad[0x60]; Accesser* accesser; };
 extern "C" {
 extern void* g_ftManager;
-void notifyEventChangeStatus__6WeaponFiiP12soStatusDataP16soModuleAccesser(void*);
+void notifyEventChangeStatus__6WeaponFiiPC12soStatusDataP16soModuleAccesser(void*);
 void setFinalStatus__9ftManagerFi(void*, int);
 void setControllerRumbleAll__9ftManagerFiiUli(void*, int, int, bool, int);
 void stopControllerRumbleAll__9ftManagerFii(void*, int, int);
@@ -376,7 +376,7 @@ int getConstantInt__15soValueAccesserFP16soModuleAccesserUlUl(Accesser*, unsigne
 float getConstantFloat__15soValueAccesserFP16soModuleAccesserUlUl(Accesser*, unsigned long, unsigned long);
 }
 extern "C" void fn_105_1B800(Fighter* self, int state, int previous) {
-    notifyEventChangeStatus__6WeaponFiiP12soStatusDataP16soModuleAccesser(self);
+    notifyEventChangeStatus__6WeaponFiiPC12soStatusDataP16soModuleAccesser(self);
     if (state == 0) {
         setFinalStatus__9ftManagerFi(g_ftManager, 1);
         setControllerRumbleAll__9ftManagerFiiUli(g_ftManager, 2, 0, 0, 5);

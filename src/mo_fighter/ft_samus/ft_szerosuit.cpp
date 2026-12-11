@@ -339,7 +339,7 @@ void ftSZerosuit::onStart(int startKind) {
 }
 
 // HYPOTHESIS: the status kinds name the moves that keep or lose the whip (article 2) and the paralyzer (article 0).
-void ftSZerosuit::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftSZerosuit::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     soGenerateArticleManageModule& articles = m_moduleAccesser->getGenerateArticleManageModule();
     if (prevStatusKind == 0x2c || prevStatusKind == 0x32 || prevStatusKind == 0x33 || prevStatusKind == 0x35 || prevStatusKind == 0x37 ||

@@ -85,11 +85,29 @@ public:
     }
 };
 
+#ifdef WN_KINETIC_UPDATE_HELPER
+// WN_KINETIC_UPDATE_HELPER (opt-in): the mediator updates its energies with this helper object (map name
+// soKineticUpdateEnergyHelper<T>::__cl<Energy>), passed down the pool hierarchy by value; a false result stops the walk.
+template <typename T>
+class soKineticUpdateEnergyHelper {
+public:
+    template <typename Energy>
+    bool operator()(Energy* energy, soModuleAccesser* acc) {
+        if (energy->isEnable() == true && !energy->isSuspend())
+            T::updateEnergy(energy, acc);
+        return true;
+    }
+};
+#endif
+
 // The empty root has no vptr. The first pool owns its vptr before its subpool.
 class soInstancePoolRoot {
 public:
     soInstancePoolRoot(soModuleAccesser*) { }
     void clearSpeed() { }
+#ifdef WN_KINETIC_UPDATE_HELPER
+    template <typename Helper> bool forEach(Helper, soModuleAccesser*) { return true; }
+#endif
     template <typename T> void updateEnergy(soModuleAccesser*) { }
     template <typename Helper> void updateEnergy1(const Helper&, soModuleAccesser*) { }
 };
@@ -126,6 +144,15 @@ public:
         m_sub.forEachHolderModuleAccesser(helper, acc);
         Parent::updateEnergy1(helper, acc);
     }
+#ifdef WN_KINETIC_UPDATE_HELPER
+    template <typename Helper> bool forEach(Helper helper, soModuleAccesser* acc) {
+        for (int i = 0; i < Info::Count; i++) {
+            if (!helper(m_sub.getInstanceAt(i), acc))
+                return false;
+        }
+        return Parent::forEach(helper, acc);
+    }
+#endif
 };
 #endif
 

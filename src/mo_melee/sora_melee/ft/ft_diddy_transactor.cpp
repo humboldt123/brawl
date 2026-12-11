@@ -33,7 +33,7 @@ public:
 
 // Leaving the popgun: the charge statuses keep the gun; the two shoot statuses tell it to fire (link events 0x838 /
 // 0x839), any other status removes it.
-void ftDiddyTransactor::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftDiddyTransactor::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     switch (g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(0, statusKind, moduleAccesser, true)) {
     case 0x10c:
     case 0x112:

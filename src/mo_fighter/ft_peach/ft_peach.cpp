@@ -174,7 +174,7 @@ void ftPeach::processUpdate() {
 
 // Leaving status 0x11b resets the two work floats from the constants and raises a flag.
 // HYPOTHESIS: the status and the meaning of the work values.
-void ftPeach::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void ftPeach::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     Fighter::notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
     if (prevStatusKind == 0x11b) {
         soWorkManageModule& work1 = m_moduleAccesser->getWorkManageModule();

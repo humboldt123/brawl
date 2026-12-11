@@ -41,7 +41,7 @@ float soPostureModuleSimple::getLr() {
     return m_lr;
 }
 
-void soPostureModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void soPostureModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     updateRotYLr();
     m_syncConstraintNode = -1;
 }

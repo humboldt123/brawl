@@ -217,7 +217,7 @@ public:
     virtual void updatePosture(bool);
     virtual void notifyEventCollisionAttack(float, const soCollisionLog*, soModuleAccesser*);
     virtual bool notifyEventCollisionAttackCheck(u32);
-    virtual void notifyEventChangeStatus(int, int, soStatusData*, soModuleAccesser*);
+    virtual void notifyEventChangeStatus(int, int, const soStatusData*, soModuleAccesser*);
     static int convertSonicNode(int nodeId);
 };
 // BRINGUP static_assert(sizeof(wnSonicSuperSonic) == 0x2D30, "Super Sonic article size");

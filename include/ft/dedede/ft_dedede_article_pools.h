@@ -62,6 +62,7 @@ public:
     wnDededeFollower(s32 articleId, const wnArticleBuildInfo& info, const wnDededeFollowerData* data);
     virtual ~wnDededeFollower();
     void toShoot(Vec3f* pos, float lr, float unk1, float unk2, bool unk3);
+    static bool activeArticle(wnDededeWaddledooBeam* weapon, soModuleAccesser* acc);
 };
 static_assert(sizeof(wnDededeFollower) == 0x27C0, "wnDededeFollower layout is wrong!");
 
