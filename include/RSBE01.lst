@@ -14126,6 +14126,7 @@ CC008000:WGPIPE
 // .text
 5,1,4888:isPutOn__13muStageEditUIFiP5Vec3fi
 5,1,49A4:setPalettCursorPos__13muStageEditUIFi
+5,1,4B64:setTestEnd__13muStageEditUIFv
 5,1,4C70:setSaveProcess__13muStageEditUIFv
 5,1,6500:setScroll2Palette__13muStageEditUIFv
 5,1,66B0:setScaleGrid__13muStageEditUIFi
@@ -14159,7 +14160,9 @@ CC008000:WGPIPE
 5,1,137C4:controlPopUp__21muStageEditSelectTaskFv
 5,1,13990:controlPopUpCheckStart__21muStageEditSelectTaskFv
 5,1,139E4:controlPopUpChecking__21muStageEditSelectTaskFv
+5,1,13E38:controlNewData__21muStageEditSelectTaskFv
 5,1,14770:controlNewDataExit__21muStageEditSelectTaskFv
+5,1,147F4:showNoFreeBlock__21muStageEditSelectTaskFv
 5,1,14A00:cancelAndExit__21muStageEditSelectTaskFv
 5,1,14B64:erasePreviewCore__21muStageEditSelectTaskFv
 5,1,14B7C:preLoad__21muStageEditSelectTaskFv

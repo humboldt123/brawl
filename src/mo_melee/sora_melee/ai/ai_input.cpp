@@ -13,6 +13,10 @@
 #include <mt/mt_prng.h>
 #include <nw4r/math/math_arithmetic.h>
 
+// MATCH-ONLY: the unit's literal pool is not reproduced in the source yet (the missing functions own most of it);
+// the constants are read from the original's data label.
+extern "C" const f32 lbl_27_rodata_2CF0[158];
+
 aiInput::aiInput(u32 contNo, int unk2C, int player, int ftKind, s8 state, aiInput* parent, Heaps::HeapType heap)
     : IpHuman(contNo) {
     m_unk2C = unk2C;
@@ -255,31 +259,32 @@ s32 aiInput::getContNo() const {
 // Turns a stick value in pad units into the -1..1 range of IpHuman: scaled by 1 / g_ipStickRange, clamped, and
 // snapped to 0 inside the dead zone.
 void aiNormalizeStick(Vec2f* stick) {
-    stick->m_x *= 1.0f / g_ipStickRange;
-    stick->m_y *= 1.0f / g_ipStickRange;
-    if (stick->m_x > 1.0f) {
-        stick->m_x = 1.0f;
-    } else if (stick->m_x < -1.0f) {
-        stick->m_x = -1.0f;
+    const f32* c = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
+    stick->m_x *= c[8] / g_ipStickRange;
+    stick->m_y *= c[8] / g_ipStickRange;
+    if (stick->m_x > c[8]) {
+        stick->m_x = c[8];
+    } else if (stick->m_x < c[63]) {
+        stick->m_x = c[63];
     }
-    if (stick->m_y > 1.0f) {
-        stick->m_y = 1.0f;
-    } else if (stick->m_y < -1.0f) {
-        stick->m_y = -1.0f;
+    if (stick->m_y > c[8]) {
+        stick->m_y = c[8];
+    } else if (stick->m_y < c[63]) {
+        stick->m_y = c[63];
     }
     if (float(__fabs(stick->m_x)) <= g_ipStickDeadZone) {
-        stick->m_x = 0.0f;
+        stick->m_x = c[0];
     }
     if (float(__fabs(stick->m_y)) <= g_ipStickDeadZone) {
-        stick->m_y = 0.0f;
+        stick->m_y = c[0];
     }
 }
 
 // Whether there is a floor below the point (pos.m_x, y). HYPOTHESIS: name.
-static inline u32 aiHasFloorUnder(Vec3f* pos, float y) {
+static inline u32 aiHasFloorUnder(Vec3f* pos, float y, const f32* pool) {
     pos->m_y = y;
-    pos->m_z = 0.0f;
-    return g_aiMgr->get_under_floor(pos, NULL, NULL, -1, -9999.9f, 0.0f, 0.0f);
+    pos->m_z = pool[0];
+    return g_aiMgr->get_under_floor(pos, NULL, NULL, -1, pool[102], pool[0], pool[0]);
 }
 
 // Keeps the CPU on the floor it stands on: when the x position predicted `frames` ahead leaves the floor (shrunk by
@@ -288,35 +293,36 @@ static inline u32 aiHasFloorUnder(Vec3f* pos, float y) {
 // The bias is then added to the stick.
 // HYPOTHESIS: names; `unk` is passed by the callers but not used.
 void aiInput::keepOnFloor(Vec2f* stick, int* unk, float frames, float margin, float maxBias) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     Vec3f pos;
-    float areaLeft = 30.0f + g_aiMgr->m_areaLeft;
-    float areaRight = g_aiMgr->m_areaRight - 30.0f;
+    float areaLeft = pool[7] + g_aiMgr->m_areaLeft;
+    float areaRight = g_aiMgr->m_areaRight - pool[7];
     pos.m_x = stat->m_pos.m_x + stat->m_speed.m_x * frames;
     AiClBlock* floor = stat->m_floor;
     float left = margin + nw4r::math::FSelect(floor->m_edgeL.m_x - areaLeft, floor->m_edgeL.m_x, areaLeft);
     float right = nw4r::math::FSelect(floor->m_edgeR.m_x - areaRight, areaRight, floor->m_edgeR.m_x) - margin;
-    if ((pos.m_x < left || pos.m_x > right) && !aiHasFloorUnder(&pos, stat->m_pos.m_y)) {
+    if ((pos.m_x < left || pos.m_x > right) && !aiHasFloorUnder(&pos, stat->m_pos.m_y, pool)) {
             if (pos.m_x < left) {
-                m_stickBiasX += 0.5f;
+                m_stickBiasX += pool[19];
                 if (m_stickBiasX > maxBias) {
                     m_stickBiasX = maxBias;
                 }
             } else {
-                m_stickBiasX -= 0.5f;
+                m_stickBiasX -= pool[19];
                 if (m_stickBiasX < -maxBias) {
                     m_stickBiasX = -maxBias;
                 }
             }
-    } else if (m_stickBiasX > 0.0f) {
-        m_stickBiasX -= 1.0f / 12.0f;
-        if (m_stickBiasX < 0.0f) {
-            m_stickBiasX = 0.0f;
+    } else if (m_stickBiasX > pool[0]) {
+        m_stickBiasX -= pool[103];
+        if (m_stickBiasX < pool[0]) {
+            m_stickBiasX = pool[0];
         }
-    } else if (m_stickBiasX < 0.0f) {
-        m_stickBiasX += 1.0f / 12.0f;
-        if (m_stickBiasX > 0.0f) {
-            m_stickBiasX = 0.0f;
+    } else if (m_stickBiasX < pool[0]) {
+        m_stickBiasX += pool[103];
+        if (m_stickBiasX > pool[0]) {
+            m_stickBiasX = pool[0];
         }
     }
     stick->m_x += m_stickBiasX;
@@ -328,6 +334,7 @@ void aiInput::keepOnFloor(Vec2f* stick, int* unk, float frames, float margin, fl
 // the CPU's target, raises m_unk118 (by 2..3 after its own swing hit something, else by 1..2 while below 10).
 // HYPOTHESIS: the meaning of m_unk118, m_unk74/77/78/7C/80 and of the aiStat fields.
 void aiInput::damageStart(soDamage* damage, s16 frames, int unk) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     if (frames <= 0) {
         int extra = randi(100) < m_par.m_reactExtraRate ? m_par.m_reactExtra : 0;
         frames = m_par.m_reactBase + (extra + randi(m_par.m_reactRand + 1));
@@ -343,9 +350,9 @@ void aiInput::damageStart(soDamage* damage, s16 frames, int unk) {
         if (m_swingChr.m_idx >= 0) {
             aiStat* target = aiMgr::get_aiStat(&m_target);
             if (!(stat->m_flags & 1) && stat->m_hitCount == 0 && damage->m_collisionLog.m_taskId == target->m_taskId) {
-                m_unk118 += 2.0f + randf();
-                if (m_unk118 > 20.0f) {
-                    m_unk118 = 20.0f;
+                m_unk118 += pool[46] + randf();
+                if (m_unk118 > pool[17]) {
+                    m_unk118 = pool[17];
                 }
             }
             m_swingChr.m_idx = -1;
@@ -353,25 +360,25 @@ void aiInput::damageStart(soDamage* damage, s16 frames, int unk) {
         } else {
             aiStat* target = aiMgr::get_aiStat(&m_target);
             if (!(stat->m_flags & 1) && stat->m_hitCount == 0 && damage->m_collisionLog.m_taskId == target->m_taskId &&
-                m_unk118 < 10.0f)
+                m_unk118 < pool[4])
             {
-                m_unk118 += 1.0f + randf();
+                m_unk118 += pool[8] + randf();
             }
         }
         stat->m_hitCount++;
         if (m_unk74 > 0) {
             m_unk74 = 13;
         }
-        m_act->addDefendAirRate(0.3f);
-        m_unk78 = 1.2f;
+        m_act->addDefendAirRate(pool[32]);
+        m_unk78 = pool[101];
         if (m_unk77 != 0) {
-            m_unk80 -= 0.1f;
-            if (m_unk80 < 0.0f) {
-                m_unk80 = 0.0f;
+            m_unk80 -= pool[6];
+            if (m_unk80 < pool[0]) {
+                m_unk80 = pool[0];
             }
-            m_unk7C += 0.6f;
-            if (m_unk7C > 1.5f) {
-                m_unk7C = 1.5f;
+            m_unk7C += pool[2];
+            if (m_unk7C > pool[5]) {
+                m_unk7C = pool[5];
             }
         }
     }
@@ -382,26 +389,27 @@ void aiInput::damageStart(soDamage* damage, s16 frames, int unk) {
 // direction; the swing check is then reset. Otherwise m_unk118 decays towards 0 by a random 0..0.3.
 // HYPOTHESIS: the meaning of m_unk118 and m_unk62.
 void aiInput::swingHit(aiChrIdx* target, soDamage* damage) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     m_unk62 = 50;
     if (m_swingChr.m_idx >= 0) {
         if (target->m_idx == m_swingChr.m_idx) {
             float chance = randf();
             float rank = m_par.getRankRatio();
-            if (chance < 0.1f + 0.8f * rank) {
-                if (m_unk118 > 0.0f) {
-                    m_unk118 -= 0.7f;
-                    if (m_unk118 < 0.0f) {
-                        m_unk118 = 0.0f;
+            if (chance < pool[6] + pool[42] * rank) {
+                if (m_unk118 > pool[0]) {
+                    m_unk118 -= pool[13];
+                    if (m_unk118 < pool[0]) {
+                        m_unk118 = pool[0];
                     }
                 } else {
-                    m_unk118 += 0.7f;
-                    if (m_unk118 > 0.0f) {
-                        m_unk118 = 0.0f;
+                    m_unk118 += pool[13];
+                    if (m_unk118 > pool[0]) {
+                        m_unk118 = pool[0];
                     }
                 }
             } else {
-                float amount = (0.2f + 0.8f * (1.0f - rank)) * (5.0f * (0.5f + 0.5f * randf()));
-                if (randf() < 0.5f) {
+                float amount = (pool[26] + pool[42] * (pool[8] - rank)) * (pool[9] * (pool[19] + pool[19] * randf()));
+                if (randf() < pool[19]) {
                     m_unk118 += amount;
                 } else {
                     m_unk118 -= amount;
@@ -410,15 +418,15 @@ void aiInput::swingHit(aiChrIdx* target, soDamage* damage) {
         }
         m_swingChr.m_idx = -1;
         m_swingState = 0;
-    } else if (m_unk118 > 0.0f) {
-        m_unk118 -= 0.3f * randf();
-        if (m_unk118 < 0.0f) {
-            m_unk118 = 0.0f;
+    } else if (m_unk118 > pool[0]) {
+        m_unk118 -= pool[32] * randf();
+        if (m_unk118 < pool[0]) {
+            m_unk118 = pool[0];
         }
     } else {
-        m_unk118 += 0.3f * randf();
-        if (m_unk118 > 0.0f) {
-            m_unk118 = 0.0f;
+        m_unk118 += pool[32] * randf();
+        if (m_unk118 > pool[0]) {
+            m_unk118 = pool[0];
         }
     }
 }
@@ -429,6 +437,7 @@ void aiInput::swingHit(aiChrIdx* target, soDamage* damage) {
 // is. Returns its own slot when there is nobody; distance (optional) gets the distance to the target.
 // HYPOTHESIS: the meaning of situation 0xF (counted 1000 units further away) and of the aiStat flags is not known.
 s8 aiInput::get_near_target(float* distance, int jumpCheck) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     s8 target = get_fix_target(distance);
     if (target != m_chrIdx.m_idx) {
         return target;
@@ -437,7 +446,7 @@ s8 aiInput::get_near_target(float* distance, int jumpCheck) {
     int i;
     int best = m_chrIdx.m_idx;
     aiMgr* mgr = g_aiMgr;
-    float bestDist = 99999.9f;
+    float bestDist = pool[125];
     u32 bestFree = 0;
     s8 selfState;
     if (m_chrIdx.m_idx < 0 || (u32)m_chrIdx.m_idx >= aiMgr::NumChrs) {
@@ -492,9 +501,9 @@ s8 aiInput::get_near_target(float* distance, int jumpCheck) {
         }
         aiChrIdx distIdx;
         distIdx.m_idx = i;
-        float dist = self->get_distance(0.0f, &distIdx);
+        float dist = self->get_distance(pool[0], &distIdx);
         if (other->m_situation == 0xF) {
-            dist += 1000.0f;
+            dist += pool[126];
         }
         if (bestDist > dist || (free != 0 && bestFree == 0)) {
             bestDist = dist;
@@ -553,11 +562,12 @@ s8 aiInput::get_fix_target(float* distance) {
 }
 
 int aiInput::md_return(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     if (stat->m_situation == 5 && stat->m_status != Fighter::Status::Damage_Air && m_act->m_id != 0x2050 && (m_unk116 & 2)) {
         if (++m_unk75 > 4) {
             Vec2f edge = stat->getNearFloorEdge();
-            if (stat->chk_over_ground() || stat->m_pos.m_y + 10.0f * stat->m_speed.m_y > edge.m_y - 5.0f) {
+            if (stat->chk_over_ground() || stat->m_pos.m_y + pool[4] * stat->m_speed.m_y > edge.m_y - pool[9]) {
                 aiChrIdx none;
                 m_act->act_change(0x2050, &none, 0, 0);
             }
@@ -570,8 +580,8 @@ int aiInput::md_return(Vec2f* stick, ipPadButton* button) {
         aiChrIdx none;
         m_act->act_change(m_par.select_action(0, &m_chrIdx, &m_target, m_unk116, m_act, m_cpuType == 0x1A), &none, 0, 0);
         // A new 0x2040 action far from the floor and above the bottom of the area becomes 0x2010.
-        if (m_act->m_id == 0x2040 && stat->get_range_floor(stat->m_lr, &stat->m_pos) < -80.0f &&
-            stat->m_pos.m_y > 30.0f + g_aiMgr->m_areaBottom) {
+        if (m_act->m_id == 0x2040 && stat->get_range_floor(stat->m_lr, &stat->m_pos) < pool[127] &&
+            stat->m_pos.m_y > pool[7] + g_aiMgr->m_areaBottom) {
             aiChrIdx none;
             m_act->act_change(0x2010, &none, 0, 0);
         }
@@ -585,6 +595,7 @@ int aiInput::md_return(Vec2f* stick, ipPadButton* button) {
 // target on the same floor block, else towards the goal), steps 3/4 jump off that way; after 8 frames back to mode 1
 // (same floor as the target) or mode 6. HYPOTHESIS: the mode and step meanings follow the map name and the values.
 int aiInput::md_ladder(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     if (!aiChrIdx::IsValid(&m_target) || m_target.m_idx == m_chrIdx.m_idx) {
         target_check();
@@ -598,15 +609,15 @@ int aiInput::md_ladder(Vec2f* stick, ipPadButton* button) {
     case 0x16:
     case 0x7A:
         if (m_step == 0) {
-            m_act->m_goalPos.m_y += 22.0f;
+            m_act->m_goalPos.m_y += pool[147];
         }
         break;
     case 2:
         m_act->m_goalPos.m_x = stat->m_pos.m_x;
         if (stat->m_pos.m_y > target->m_pos.m_y) {
-            m_act->m_goalPos.m_y = 30.0f + stat->m_pos.m_y;
+            m_act->m_goalPos.m_y = pool[7] + stat->m_pos.m_y;
         } else {
-            m_act->m_goalPos.m_y = stat->m_pos.m_y - 30.0f;
+            m_act->m_goalPos.m_y = stat->m_pos.m_y - pool[7];
         }
         break;
     default:
@@ -616,7 +627,7 @@ int aiInput::md_ladder(Vec2f* stick, ipPadButton* button) {
     }
     switch (m_step) {
     case 0:
-        m_stepFrame = -8.0f * randf();
+        m_stepFrame = pool[148] * randf();
         m_step++;
     case 1:
         if (stat->m_situation != 8) {
@@ -625,14 +636,14 @@ int aiInput::md_ladder(Vec2f* stick, ipPadButton* button) {
             return 1;
         }
         if (stat->m_pos.m_y > m_act->m_goalPos.m_y) {
-            stick->m_y = -1.0f;
+            stick->m_y = pool[63];
             if (m_stepFrame > 10) {
                 m_step = 2;
                 m_stepFrame = 0;
             }
         } else {
-            stick->m_y = 1.0f;
-            if (15.0f + stat->m_pos.m_y > m_act->m_goalPos.m_y) {
+            stick->m_y = pool[8];
+            if (pool[18] + stat->m_pos.m_y > m_act->m_goalPos.m_y) {
                 if (!aiChrIdx::GetFighterNo(&m_chrIdx)) {
                     m_step = 2;
                     m_stepFrame = 0;
@@ -640,7 +651,7 @@ int aiInput::md_ladder(Vec2f* stick, ipPadButton* button) {
             } else if (stat->m_flags & 0x4000000) {
                 m_step = 2;
                 m_stepFrame = 0;
-            } else if (m_stepFrame > 10 && (stat->m_speed.m_y < 0.001f || m_stepFrame > 180)) {
+            } else if (m_stepFrame > 10 && (stat->m_speed.m_y < pool[120] || m_stepFrame > 180)) {
                 m_step = 2;
                 m_stepFrame = 0;
             }
@@ -653,17 +664,17 @@ int aiInput::md_ladder(Vec2f* stick, ipPadButton* button) {
             if (stat->m_floor == target->m_floor) {
                 stick->m_x = stat->get_lr_tgt(&m_target);
             } else {
-                stick->m_x = stat->m_pos.m_x < m_act->m_goalPos.m_x ? 1.0f : -1.0f;
+                stick->m_x = stat->m_pos.m_x < m_act->m_goalPos.m_x ? pool[8] : pool[63];
             }
-            if (stick->m_x > 0.0f) {
+            if (stick->m_x > pool[0]) {
                 m_step = 3;
             } else {
                 m_step = 4;
             }
         } else if (m_step == 3) {
-            stick->m_x = 1.0f;
+            stick->m_x = pool[8];
         } else {
-            stick->m_x = -1.0f;
+            stick->m_x = pool[63];
         }
         button->m_mask = soController::getButtonMask(soController::Pad_Button_Jump);
         if (m_stepFrame > 8) {
@@ -684,6 +695,7 @@ int aiInput::md_ladder(Vec2f* stick, ipPadButton* button) {
 // Dizzy (situation 9): spin the stick; when the dizzy status 0xEC happens over no ground, steer back towards the stage.
 // Any other situation goes back to mode 1. HYPOTHESIS: the meaning of situation 9 and status 0xEC follows the map name.
 int aiInput::md_piyo(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     if (stat->m_situation != 9) {
         aiChrIdx none;
@@ -691,14 +703,14 @@ int aiInput::md_piyo(Vec2f* stick, ipPadButton* button) {
         return 1;
     }
     if (m_par.m_rank >= 20) {
-        float angle = 0.03125f * (3.1415927f * m_stepFrame) * (1.0f + 0.03f * m_par.m_rank);
+        float angle = pool[124] * (pool[149] * m_stepFrame) * (pool[8] + pool[150] * m_par.m_rank);
         stick->m_x = sin(angle);
         stick->m_y = cos(angle);
     }
     if (stat->m_status == Fighter::Status::Yoshi_Egg && !stat->chk_over_ground()) {
         Vec2f goal;
         m_act->get_return_goal(&goal.m_x, &goal.m_y, 0);
-        stick->m_x = stat->m_pos.m_x > goal.m_x ? -1.0f : 1.0f;
+        stick->m_x = stat->m_pos.m_x > goal.m_x ? pool[63] : pool[8];
     }
     return 1;
 }
@@ -710,12 +722,13 @@ int aiInput::md_piyo(Vec2f* stick, ipPadButton* button) {
 // a rank-dependent wait press attack or the stick down every other frame. Any other grab starts action 0x1120 on
 // the nearest target. HYPOTHESIS: all meanings follow the map name and how the values are used.
 int aiInput::md_catch(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     s8 rank;
     if (stat->m_situation != 10 && stat->m_situation != 11) {
         if (stat->chk_chr_stat(4, 1) && !(stat->m_flags & 1)) {
             rank = m_par.m_rank;
-            if (rank > 50 && randf() < 0.007f * rank) {
+            if (rank > 50 && randf() < pool[45] * rank) {
                 aiChrIdx none;
                 change_md(0x65, &none, 0x54, 0);
                 return 1;
@@ -730,15 +743,15 @@ int aiInput::md_catch(Vec2f* stick, ipPadButton* button) {
             if (stat->chk_over_ground()) {
                 button->m_mask |= soController::getButtonMask(soController::Pad_Button_Attack);
             } else {
-                stick->m_y = 1.0f;
+                stick->m_y = pool[8];
             }
         }
     } else if (stat->chk_chr_stat(1, 5) || stat->chk_chr_stat(1, 0x20)) {
         switch (m_step) {
         case 0:
-            if (m_cpuType == 0x1B || stat->m_chrKind == 0x20 || randf() < 0.2f) {
+            if (m_cpuType == 0x1B || stat->m_chrKind == 0x20 || randf() < pool[26]) {
                 rank = m_par.m_rank;
-                if (randf() < 0.01f * rank) {
+                if (randf() < pool[10] * rank) {
                     m_step = 1;
                 } else {
                     m_step = 2;
@@ -752,7 +765,7 @@ int aiInput::md_catch(Vec2f* stick, ipPadButton* button) {
             if (!(stat->m_flags & 1) && m_stepFrame < 8) {
                 float front = stat->get_range_floor(stat->m_lr, &stat->m_pos);
                 if (front > stat->get_range_floor(-stat->m_lr, &stat->m_pos)) {
-                    stick->m_x = -0.5f * stat->m_lr;
+                    stick->m_x = pool[59] * stat->m_lr;
                     break;
                 }
                 m_step++;
@@ -766,7 +779,7 @@ int aiInput::md_catch(Vec2f* stick, ipPadButton* button) {
             if (step != 3) {
                 button->m_mask |= soController::getButtonMask(soController::Pad_Button_Attack);
             } else {
-                stick->m_y = -1.0f;
+                stick->m_y = pool[63];
             }
         }
     } else if (m_act->m_id != 0x1120) {
@@ -782,6 +795,7 @@ int aiInput::md_catch(Vec2f* stick, ipPadButton* button) {
 // is above the head; each step gives up after a while. Leaving the water goes to mode 7 over ground, 3 otherwise.
 // HYPOTHESIS: the meaning of aiStat::m_unkC0 == 2 and of the modes 3 and 7.
 int aiInput::md_swim(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     if (stat->m_situation != 12) {
         aiChrIdx none;
@@ -805,11 +819,11 @@ int aiInput::md_swim(Vec2f* stick, ipPadButton* button) {
     }
     switch (m_step) {
     case 1:
-        stick->m_x = stat->m_pos.m_x > m_act->m_goalPos.m_x ? -1.0f : 1.0f;
+        stick->m_x = stat->m_pos.m_x > m_act->m_goalPos.m_x ? pool[63] : pool[8];
         if (stat->m_status != Fighter::Status::Swim_Dive && stat->m_status != Fighter::Status::Swim_Rise &&
             stat->m_status != Fighter::Status::Swim_Up && stat->m_status != Fighter::Status::Swim_Drown_Out) {
             Vec2f pos;
-            Vec2f up(stat->m_pos.m_x, 10.0f + stat->m_pos.m_y);
+            Vec2f up(stat->m_pos.m_x, pool[4] + stat->m_pos.m_y);
             float x = stat->m_pos.m_x;
             float y = stat->m_pos.m_y;
             pos.m_x = x;
@@ -826,12 +840,12 @@ int aiInput::md_swim(Vec2f* stick, ipPadButton* button) {
         break;
     case 2: {
         float dx = m_act->m_goalPos.m_x - stat->m_pos.m_x;
-        if (dx > 10.0f) {
-            stick->m_x = 1.0f;
-        } else if (dx < -10.0f) {
-            stick->m_x = -1.0f;
+        if (dx > pool[4]) {
+            stick->m_x = pool[8];
+        } else if (dx < pool[38]) {
+            stick->m_x = pool[63];
         }
-        stick->m_y = 1.0f;
+        stick->m_y = pool[8];
         if (m_stepFrame >= 16) {
             m_step = 0;
         }
@@ -846,6 +860,7 @@ int aiInput::md_swim(Vec2f* stick, ipPadButton* button) {
 // attack (at random, more often at a higher rank) or gives up gliding; over no ground it steers its height back towards
 // the middle of the floor block. HYPOTHESIS: the meaning of the steps follows the map name and how the values are used.
 int aiInput::md_glide(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     if (stat->m_situation != 16) {
         aiChrIdx none;
@@ -853,28 +868,28 @@ int aiInput::md_glide(Vec2f* stick, ipPadButton* button) {
         return 1;
     }
     if (m_step == 0) {
-        m_stepFrame = -60.0f * randf();
+        m_stepFrame = pool[156] * randf();
         m_step++;
     }
     if (m_step == 1) {
         float dist;
         s8 target = get_near_target(&dist, 0);
-        if (target != m_chrIdx.m_idx && dist < 20.0f) {
+        if (target != m_chrIdx.m_idx && dist < pool[17]) {
             aiChrIdx targetIdx;
             targetIdx.m_idx = target;
-            if (stat->m_lr * stat->get_lr_tgt(&targetIdx) > 0.0f && !stat->m_ipBuf.getButton(0)) {
+            if (stat->m_lr * stat->get_lr_tgt(&targetIdx) > pool[0] && !stat->m_ipBuf.getButton(0)) {
                 button->m_mask |= soController::getButtonMask(soController::Pad_Button_Attack);
             }
         }
     }
     if (stat->chk_over_ground()) {
         if (m_stepFrame >= 0) {
-            stick->m_y = -1.0f;
+            stick->m_y = pool[63];
         }
-        if (m_step == 1 && stat->m_pos.m_y + 10.0f * stat->m_speed.m_y < 5.0f + stat->m_floor->m_bottom &&
+        if (m_step == 1 && stat->m_pos.m_y + pool[4] * stat->m_speed.m_y < pool[9] + stat->m_floor->m_bottom &&
             !stat->m_ipBuf.getButton(0)) {
             s8 rank = m_par.m_rank;
-            if (70.0f * randf() < rank) {
+            if (pool[14] * randf() < rank) {
                 button->m_mask |= soController::getButtonMask(soController::Pad_Button_Attack);
             } else {
                 m_step++;
@@ -883,16 +898,16 @@ int aiInput::md_glide(Vec2f* stick, ipPadButton* button) {
     } else {
         m_stepFrame--;
         AiClBlock* floor = stat->m_floor;
-        if (stat->m_lr * (0.5f * (floor->m_edgeL.m_x + floor->m_edgeR.m_x) - stat->m_pos.m_x) > 0.0f) {
-            if (stat->m_pos.m_y > 10.0f + floor->m_bottom) {
-                if (stat->m_speed.m_y > -0.15f) {
-                    stick->m_y = -0.4f;
+        if (stat->m_lr * (pool[19] * (floor->m_edgeL.m_x + floor->m_edgeR.m_x) - stat->m_pos.m_x) > pool[0]) {
+            if (stat->m_pos.m_y > pool[4] + floor->m_bottom) {
+                if (stat->m_speed.m_y > pool[157]) {
+                    stick->m_y = pool[138];
                 }
-            } else if (stat->m_speed.m_y < 0.1f) {
-                stick->m_y = 0.4f;
+            } else if (stat->m_speed.m_y < pool[6]) {
+                stick->m_y = pool[39];
             }
         } else {
-            stick->m_y = 1.0f;
+            stick->m_y = pool[8];
         }
     }
     return 1;
@@ -905,6 +920,7 @@ int aiInput::md_glide(Vec2f* stick, ipPadButton* button) {
 // platform, step 2 waits and goes back to mode 1.
 // HYPOTHESIS: the meaning of m_flags 4, of aiStat flags 0x8000/1, situation 5 and of the modes 1, 5 and 0x66.
 int aiInput::md_relax(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     bool rebirth = false;
     if (!(m_flags & 4)) {
@@ -956,13 +972,13 @@ int aiInput::md_relax(Vec2f* stick, ipPadButton* button) {
             case 0x1D:
             case 0x1E:
             case 0x1F:
-                if (stat->chk_chr_stat(1, -1) || randf() < 0.1f) {
-                    stick->m_y = -1.0f;
+                if (stat->chk_chr_stat(1, -1) || randf() < pool[6]) {
+                    stick->m_y = pool[63];
                     button->m_mask |= soController::getButtonMask(soController::Pad_Button_Special);
                 }
                 break;
             }
-            m_stepFrame = -20.0f * randf();
+            m_stepFrame = pool[54] * randf();
             m_step++;
         }
         break;
@@ -970,16 +986,16 @@ int aiInput::md_relax(Vec2f* stick, ipPadButton* button) {
         if (m_stepFrame >= 0) {
             if (!rebirth) {
                 float r = randf();
-                if (r < 0.3f) {
+                if (r < pool[32]) {
                     button->m_mask |= soController::getButtonMask(soController::Pad_Button_Appeal_Hi);
-                } else if (r < 0.6f) {
+                } else if (r < pool[2]) {
                     button->m_mask |= soController::getButtonMask(soController::Pad_Button_Appeal_Lw);
-                } else if (r < 0.9f) {
+                } else if (r < pool[25]) {
                     button->m_mask |= soController::getButtonMask(soController::Pad_Button_Appeal_S);
                 }
             }
             m_flags &= ~4;
-            m_stepFrame = -180.0f * randf() - 120.0f;
+            m_stepFrame = pool[155] * randf() - pool[30];
             m_step++;
         }
         break;
@@ -999,6 +1015,7 @@ int aiInput::md_relax(Vec2f* stick, ipPadButton* button) {
 // Below rank 60 a random away-and-up/down direction is kept for 30 frames; from rank 60 a stronger one is picked and
 // decays every frame. HYPOTHESIS: aiAct::m_unk0[0..1] holds the chosen stick between frames.
 int aiInput::md_slide(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     if (!(stat->m_flags & 0x400000)) {
         if (stat->m_hitCount <= 1) {
@@ -1014,15 +1031,15 @@ int aiInput::md_slide(Vec2f* stick, ipPadButton* button) {
         }
     }
     float rate = m_par.getRankRatio();
-    if (rate < 0.6f) {
+    if (rate < pool[2]) {
         switch (m_step) {
         case 0:
-            if (rate >= 0.4f) {
-                m_act->m_unk0[0] = -0.8f * stat->get_lr_tgt(&m_target);
+            if (rate >= pool[39]) {
+                m_act->m_unk0[0] = pool[152] * stat->get_lr_tgt(&m_target);
             } else {
-                m_act->m_unk0[0] = -0.8f * ((0.2f + rate) * stat->get_lr_tgt(&m_target));
+                m_act->m_unk0[0] = pool[152] * ((pool[26] + rate) * stat->get_lr_tgt(&m_target));
             }
-            m_act->m_unk0[1] = (0.4f + rate) * (randf() < 0.3f ? 1.0f : -1.0f);
+            m_act->m_unk0[1] = (pool[39] + rate) * (randf() < pool[32] ? pool[8] : pool[63]);
             m_stepFrame = -30;
             m_step++;
             break;
@@ -1037,23 +1054,23 @@ int aiInput::md_slide(Vec2f* stick, ipPadButton* button) {
     } else {
         switch (m_step) {
         case 0:
-            m_act->m_unk0[0] = -0.7f * stat->get_lr_tgt(&m_target);
-            m_act->m_unk0[1] = -1.0f + (1.0f - rate);
-            if (randf() < 0.3f) {
-                m_act->m_unk0[1] *= -1.0f;
+            m_act->m_unk0[0] = pool[143] * stat->get_lr_tgt(&m_target);
+            m_act->m_unk0[1] = pool[63] + (pool[8] - rate);
+            if (randf() < pool[32]) {
+                m_act->m_unk0[1] *= pool[63];
             }
-            m_stepFrame = -20.0f + 10.0f * rate;
+            m_stepFrame = pool[54] + pool[4] * rate;
             m_step++;
         }
         stick->m_x = m_act->m_unk0[0];
         stick->m_y = m_act->m_unk0[1];
-        m_act->m_unk0[0] *= 0.3f;
-        if (__fabsf(m_act->m_unk0[0]) < 0.2f) {
-            m_act->m_unk0[0] = 0.0f;
+        m_act->m_unk0[0] *= pool[32];
+        if (__fabsf(m_act->m_unk0[0]) < pool[26]) {
+            m_act->m_unk0[0] = pool[0];
         }
-        m_act->m_unk0[1] *= 0.3f;
-        if (__fabsf(m_act->m_unk0[1]) < 0.2f) {
-            m_act->m_unk0[1] = 0.0f;
+        m_act->m_unk0[1] *= pool[32];
+        if (__fabsf(m_act->m_unk0[1]) < pool[26]) {
+            m_act->m_unk0[1] = pool[0];
         }
         if (m_stepFrame >= 0) {
             m_step = 0;
@@ -1075,17 +1092,18 @@ aiWeaponMgr* aiMgr::getWeaponMgr() {
 // BYTES: defined after the md_* handlers (its address is right after keepOnFloor): the unit's literal pool is still
 // incomplete and its new literals placed here shift the pool offsets of the handlers written before it.
 void aiInput::auto_passfall(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     if (m_par.m_rank >= 45 && button->m_mask == 0 && stat->m_unkC0 == 1 && stat->m_floor->m_flags != 0 &&
-        stat->m_speed.m_y < -0.3f && (stat->m_flags & 0x80000)) {
+        stat->m_speed.m_y < pool[104] && (stat->m_flags & 0x80000)) {
         bool danger = false;
         AiClBlock* blockL = NULL;
         AiClBlock* blockR = NULL;
         aiMgr* mgr = g_aiMgr;
-        Vec3f posL(stat->m_floor->m_edgeL.m_x, stat->m_floor->m_edgeL.m_y - 5.0f, 0.0f);
-        Vec3f posR(stat->m_floor->m_edgeR.m_x, stat->m_floor->m_edgeR.m_y - 5.0f, 0.0f);
-        mgr->get_under_floor(&posL, &blockL, NULL, -1, -9999.9f, 0.0f, 0.0f);
-        mgr->get_under_floor(&posR, &blockR, NULL, -1, -9999.9f, 0.0f, 0.0f);
+        Vec3f posL(stat->m_floor->m_edgeL.m_x, stat->m_floor->m_edgeL.m_y - pool[9], pool[0]);
+        Vec3f posR(stat->m_floor->m_edgeR.m_x, stat->m_floor->m_edgeR.m_y - pool[9], pool[0]);
+        mgr->get_under_floor(&posL, &blockL, NULL, -1, pool[102], pool[0], pool[0]);
+        mgr->get_under_floor(&posR, &blockR, NULL, -1, pool[102], pool[0], pool[0]);
         if (blockL != NULL && blockL == blockR) {
         int team = stat->m_team;
         if ((blockL->m_flags & 0x1000) || blockL->chk_fl_danger(team)) {
@@ -1093,7 +1111,7 @@ void aiInput::auto_passfall(Vec2f* stick, ipPadButton* button) {
         }
         if (!danger) {
         bool pass = false;
-        float chance = 0.015f * (m_par.m_rank - 40);
+        float chance = pool[74] * (m_par.m_rank - 40);
         switch (m_md) {
         case 5:
         case 6:
@@ -1119,14 +1137,14 @@ void aiInput::auto_passfall(Vec2f* stick, ipPadButton* button) {
                 }
             }
             float top = stat->m_floor->m_top;
-            if (blockL->m_top > top - 26.0f) {
+            if (blockL->m_top > top - pool[105]) {
                 if (target->m_floor == stat->m_floor) {
-                    chance *= 0.5f;
+                    chance *= pool[19];
                     pass = true;
-                } else if ((target->m_floor == blockL || target->m_pos.m_y < top - 1.0f) && stat->m_situation != 14) {
+                } else if ((target->m_floor == blockL || target->m_pos.m_y < top - pool[8]) && stat->m_situation != 14) {
                     pass = true;
                 }
-            } else if (target->m_pos.m_y < top - 1.0f && (stat->m_situation != 14 || target->m_floor != blockL)) {
+            } else if (target->m_pos.m_y < top - pool[8] && (stat->m_situation != 14 || target->m_floor != blockL)) {
                 pass = true;
             }
             break;
@@ -1134,7 +1152,7 @@ void aiInput::auto_passfall(Vec2f* stick, ipPadButton* button) {
         }
         if (pass && randf() < chance) {
             Vec2f speed = stat->m_speed;
-            speed *= 2.0f;
+            speed *= pool[46];
             Vec2f from;
             Vec2f to(stat->m_pos.m_x + speed.m_x, stat->m_pos.m_y + speed.m_y);
             float x = stat->m_pos.m_x;
@@ -1142,7 +1160,7 @@ void aiInput::auto_passfall(Vec2f* stick, ipPadButton* button) {
             from.m_x = x;
             from.m_y = y;
             if (mgr->chk_cl_cross(&from, &to, 2, NULL, NULL)) {
-                stick->m_y = -1.0f;
+                stick->m_y = pool[63];
             }
         }
         }
@@ -1342,6 +1360,7 @@ int aiInput::snake_c4_check(Vec2f* stick, ipPadButton* button) {
 // danger zones), aiStat::m_unkD4 and aiMgr::m_unk374/m_unk378.
 // BYTES: defined at the end of the file for the same literal-pool reason as auto_passfall.
 int aiInput::danger_check(Vec2f* stick, ipPadButton* button) {
+    const f32* pool = lbl_27_rodata_2CF0; // MATCH-ONLY: the unit's constants, see the declaration above
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     switch (m_md) {
     case 1:
@@ -1351,7 +1370,7 @@ int aiInput::danger_check(Vec2f* stick, ipPadButton* button) {
     case 12:
     case 13:
     case 20:
-        if (stat->chk_stat_air_free() && stat->m_speed.m_y < 0.0f &&
+        if (stat->chk_stat_air_free() && stat->m_speed.m_y < pool[0] &&
             aiMgr::chkDangerZone((Vec2f*)&stat->m_center, stat->m_team, 0x10))
         {
             if (stat->m_unkA8 > 0) {
@@ -1361,7 +1380,7 @@ int aiInput::danger_check(Vec2f* stick, ipPadButton* button) {
                 case 0x12:
                 case 0x2E:
                 case 0x2F:
-                    stick->m_y = 1.0f;
+                    stick->m_y = pool[8];
                     button->m_mask |= soController::getButtonMask(soController::Pad_Button_Special);
                     break;
                 }
@@ -1370,26 +1389,26 @@ int aiInput::danger_check(Vec2f* stick, ipPadButton* button) {
         bool zones = g_aiMgr->m_unk35A != 0 || g_aiMgr->m_unk35C != 0;
         if (zones && stat->chkDangerZoneAway() && (stat->chk_stat_gr_free() || stat->chk_stat_air_free())) {
             s8 rank = m_par.m_rank;
-            if (randf() <= 0.02f * rank) {
+            if (randf() <= pool[116] * rank) {
                 m_target.m_idx = get_near_target(NULL, 0);
                 aiStat* target = aiMgr::get_aiStat(&m_target);
                 switch (g_aiMgr->m_stageKind) {
                 case 7:
                 case 0x33: {
                     aiWeaponMgr* weaponMgr = g_aiMgr->m_weaponMgr;
-                    if (weaponMgr->search_gimmic(&stat->m_pos, 100.0f) > 0) {
+                    if (weaponMgr->search_gimmic(&stat->m_pos, pool[16]) > 0) {
                         aiWeapon* gimmick = weaponMgr->near_searched((Vec2f*)&stat->m_pos);
                         float dx = gimmick->m_pos.m_x - stat->m_pos.m_x;
-                        if (__fabsf(dx) < 30.0f || gimmick->m_velocity.m_x * dx < 0.0f) {
+                        if (__fabsf(dx) < pool[7] || gimmick->m_velocity.m_x * dx < pool[0]) {
                             switch (g_aiMgr->m_stageKind) {
                             case 7: {
                                 float r = randf();
                                 u16 act = stat->chk_stat_gr_free() ? 0x71 : 0x3060;
-                                if (r < 0.5f) {
-                                    if (dx * (target->m_pos.m_x - stat->m_pos.m_x) < 0.0f) {
+                                if (r < pool[19]) {
+                                    if (dx * (target->m_pos.m_x - stat->m_pos.m_x) < pool[0]) {
                                         act = 0x52;
                                     }
-                                } else if (dx * stat->m_lr > 0.0f) {
+                                } else if (dx * stat->m_lr > pool[0]) {
                                     act = 0x55;
                                 }
                                 change_md(2, &m_target, act, 0);
@@ -1402,14 +1421,14 @@ int aiInput::danger_check(Vec2f* stick, ipPadButton* button) {
                             } else {
                                 float r = randf();
                                 act = 0x54;
-                                if (r < 0.2f) {
+                                if (r < pool[26]) {
                                     act = 0x80;
-                                } else if (r < 0.5f) {
-                                    if (dx * (target->m_pos.m_x - stat->m_pos.m_x) > 0.0f) {
+                                } else if (r < pool[19]) {
+                                    if (dx * (target->m_pos.m_x - stat->m_pos.m_x) > pool[0]) {
                                         act = 0x52;
                                     }
-                                } else if (r < 0.8f) {
-                                    if (dx * stat->m_lr < 0.0f) {
+                                } else if (r < pool[42]) {
+                                    if (dx * stat->m_lr < pool[0]) {
                                         act = 0x55;
                                     }
                                 }
@@ -1439,12 +1458,12 @@ int aiInput::danger_check(Vec2f* stick, ipPadButton* button) {
             case 0x13:
                 if (target->chk_chr_stat(2, -1) && (stat->chk_stat_gr_free() || stat->m_situation == 3)) {
                     float dy = __fabsf(stat->m_center.m_y - target->m_center.m_y);
-                    if (dy < 0.6f * aiParam::get_height(&m_chrIdx)) {
+                    if (dy < pool[2] * aiParam::get_height(&m_chrIdx)) {
                         float dx = target->m_lr * (stat->m_pos.m_x - target->m_pos.m_x);
-                        if (dx > 1.0f && dx < 200.0f) {
+                        if (dx > pool[8] && dx < pool[55]) {
                             s8 rank = m_par.m_rank;
-                            if (randf() <= 0.0015f * rank) {
-                                if (randf() < 0.4f && dx > 25.0f) {
+                            if (randf() <= pool[117] * rank) {
+                                if (randf() < pool[39] && dx > pool[56]) {
                                     change_md(1, &m_target, 0x80, 0);
                                 } else {
                                     change_md(1, &m_target, 0x71, 0);

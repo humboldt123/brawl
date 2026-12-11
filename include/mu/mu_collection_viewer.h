@@ -110,7 +110,8 @@ public:
         int m_numFiles;             // 0x1B40
         u8 m_unk1B44[0x1B50 - 0x1B44];
         u32 m_repeat;               // 0x1B50 HYPOTHESIS: the held menu buttons (1: one way, 2: the other way)
-        u8 m_unk1B54[0x1BF0 - 0x1B54];
+        u32 m_trigger;              // 0x1B54 HYPOTHESIS: the direction buttons of this frame with key repeat (1, 2, 4, 8)
+        u8 m_unk1B58[0x1BF0 - 0x1B58];
         int m_panelState;           // 0x1BF0
         int m_exitRequest;          // 0x1BF4
         u8 m_preChecked;            // 0x1BF8 HYPOTHESIS: the first scan of the media is done

@@ -20,7 +20,12 @@ public:
     static int exchangeButton2Dir8(u32 buttons);
     static int getButtonPushedControllerID(u32 buttons);
     void initRepeatCounter(int buttons);
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+    // MATCH-ONLY: the stage builder calls it without an object; the body does not use one.
+    static bool setAButtonPushedControllerData();
+#else
     bool setAButtonPushedControllerData();
+#endif
     static Vec2f exchangeDir8ToVec(int direction);
     void setControllerFlag(u32 mask);
     void setControllerID(u32 controller);

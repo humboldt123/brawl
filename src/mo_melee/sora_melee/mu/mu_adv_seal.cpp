@@ -1360,3 +1360,62 @@ extern "C" void end__22muAdvSealWinNoticeSealFv(FnObj27* self) {
 }
 }
 
+
+void muAdvSealWinMount::fn_27_2D09F4() {
+    extern muAdvSealTask* lbl_27_bss_7328;
+    u32 i;
+    ecMgr* ec = g_ecMgr;
+    muAdvSealTask* task = lbl_27_bss_7328;
+    if (!m_isFinish) {
+        int priority = 0x60;
+        for (i = 0; i < 64; i++) {
+            if (m_peelTimer[i] == 0) {
+                continue;
+            }
+            m_peelTimer[i]++;
+            ec->setMdlPriority(m_sealEffect[i], priority);
+            priority--;
+            if (m_peelTimer[i] < 0x78) {
+                gfModelAnimation* anim = fn_80060858(ec, m_sealEffect[i]);
+                if (anim != NULL) {
+                    u16 animLength = anim->m_anmObjChrRes->m_anmChrFile.ptr()->m_animLength;
+                    if (anim->m_anmObjChrRes->GetFrame() < animLength) {
+                        continue;
+                    }
+                }
+            }
+            nw4r::g3d::ScnMdlSimple* obj = fn_800607C8(ec, m_sealEffect[i]);
+            if (obj != NULL) {
+                setScnObjHidden(obj, 1);
+            }
+            task->m_texMgr.un_regist(&m_texHandle[i]);
+            m_texState[i] = 0;
+            m_peelTimer[i] = 0;
+            m_peelCount--;
+        }
+    } else {
+        for (i = 0; i < 64; i++) {
+            if (m_peelTimer[i] == 0) {
+                continue;
+            }
+            m_peelTimer[i]++;
+            if (m_peelTimer[i] <= 0xB4) {
+                if (m_peelTimer[i] == 0xB4) {
+                    ec->setMdlAnmIdx(m_sealEffect[i], 4, 1);
+                }
+            } else {
+                if (m_peelTimer[i] < 0xF0) {
+                    gfModelAnimation* anim = fn_80060858(ec, m_sealEffect[i]);
+                    if (anim != NULL) {
+                        u16 animLength = anim->m_anmObjChrRes->m_anmChrFile.ptr()->m_animLength;
+                        if (anim->m_anmObjChrRes->GetFrame() < animLength) {
+                            continue;
+                        }
+                    }
+                }
+                m_peelTimer[i] = 0;
+                m_peelCount--;
+            }
+        }
+    }
+}

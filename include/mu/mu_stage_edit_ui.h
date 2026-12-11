@@ -69,8 +69,8 @@ public:
     u8 unk7D680[4];
     nw4r::g3d::ScnMdlExpand* m_paletteGroup;
     nw4r::g3d::ScnMdlExpand* m_gridGroup;
-    u8 unk7D68C[0x7D69C - 0x7D68C];
-    nw4r::g3d::ResFile m_sceneRes; // 7D69C HYPOTHESIS: the file with the scene (camera) animation of the editor
+    u8 unk7D68C[0x10];
+    nw4r::g3d::ResFile m_cameraResFile; // 7D69C HYPOTHESIS: the file whose first scene animation drives the camera
     u8 unk7D6A0[0xC4398 - 0x7D6A0];
     s16 m_settingDataNum;        // C4398
     u8 unkC439A[0xC44C4 - 0xC439A];
@@ -94,6 +94,7 @@ public:
     void setGridPartsCursor(int show);
     void ctrlSetup(gfPadStatus* output, int repeat);
     void setSaveProcess();
+    void setTestEnd();
     s16 getSettingDataNum();
     // HYPOTHESIS: the parameter type follows the material and texture calls it is passed to.
     void setStageThumbnail(_GXTexObj* texture);
@@ -104,7 +105,7 @@ static_assert(offsetof(muStageEditUI, m_paletteGroup) == 0x7D684, "Editor attach
 static_assert(offsetof(muStageEditUI, m_partDragging) == 0xC458C, "Editor dragging flag offset");
 static_assert(offsetof(muStageEditUI, m_thumbnail) == 0x7D654, "Editor thumbnail model offset");
 static_assert(offsetof(muStageEditUI, m_settingDataNum) == 0xC4398, "Editor setting count offset");
-static_assert(offsetof(muStageEditUI, m_sceneRes) == 0x7D69C, "Editor scene file offset");
+static_assert(offsetof(muStageEditUI, m_cameraResFile) == 0x7D69C, "Editor scene file offset");
 static_assert(offsetof(muStageEditUI, m_thumbnailData) == 0xC4754, "Editor thumbnail data offset");
 
 // HYPOTHESIS: the Stage Builder part table looked up by id; names and the 0x44-byte record
@@ -174,7 +175,8 @@ public:
         int m_unk1D44;
         int m_unk1D48;
         int m_unk1D4C;                  // 0x1D4C HYPOTHESIS: cleared when a stage file is chosen
-        u8 m_unk1D50[0x1D58 - 0x1D50];
+        int m_newDataSel;               // 0x1D50 HYPOTHESIS: the row of the new-stage settings the cursor is on
+        int m_newDataBgm;               // 0x1D54 HYPOTHESIS: the music that is being tried out (negative: none)
         NewData m_newData;              // 0x1D58
         int m_pad;                      // 0x1D68 HYPOTHESIS: the controller the pad icon reads
     };
@@ -200,9 +202,10 @@ public:
     virtual void controlPopUpCheckStart();
     virtual void controlPopUpChecking();
     virtual void controlNewDataChecking();
+    virtual void controlNewData();
     virtual void controlNewDataExit();
     virtual void setPadIcon();
-    virtual void setNewDataCursor();
+    virtual void setNewDataCursor(int dx, int dy);
     virtual void controlPopUp();
     // HYPOTHESIS: nonzero when the no-free-block notice was shown.
     virtual int showNoFreeBlock();

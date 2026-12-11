@@ -97,6 +97,8 @@ public:
     float get_script_value(u16 id, int arg);
     void script_reload(void* script);
     void set_id(u16 id);
+    // HYPOTHESIS: a weight bias for action `id` (aiParam::select_action scales the rank ratio by it); unnamed in the map.
+    float fn_27_210FE0(int id);
     // HYPOTHESIS: the id of an action of the requested kind (the act_* handlers pass a kind and three zeros); the
     // parameter types are guesses from the register use.
     u16 get_c_req_id(int kind, int unk1, int unk2, int unk3);

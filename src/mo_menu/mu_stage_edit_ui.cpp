@@ -1,5 +1,7 @@
 // MATCH-ONLY: the editor inlines its native paired-single vector multiplication.
 #define MT_VEC3F_MUL_INLINE
+// MATCH-ONLY: the stage browser calls muMenuController::setAButtonPushedControllerData without an object.
+#define MU_MENU_CONTROLLER_STATIC_A_BUTTON
 #include <gf/gf_3d_scene.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_keep_fb.h>
@@ -10,11 +12,15 @@
 #include <ms/ms_message.h>
 #include <mu/mu_stage_edit_ui.h>
 #include <nw4r/g3d/g3d_resfile.h>
+#include <nw4r/g3d/g3d_anmscn.h>
 #include <nw4r/g3d/g3d_scngroup.h>
 #include <snd/snd_bgm.h>
 #include <snd/snd_system.h>
 #include <st/st_data_container.h>
 #include <if/if_snap_save.h>
+#include <gf/gf_file_io.h>
+#include <stdio.h>
+#include <string.h>
 
 // HYPOTHESIS: the RVL SDK texture-object accessor, which the GX headers do not declare.
 extern "C" void* GXGetTexObjData(const _GXTexObj* texture);
@@ -292,6 +298,27 @@ void muStageEditUI::setGridScroll(int direction, int clearOpposite) {
     }
     }
     m_scrollState[direction] = state;
+}
+
+// Leaving a test play: the editor camera animation is bound again and the editor models
+// go back into the scene layers.
+void muStageEditUI::setTestEnd() {
+    m_state = 10;
+    m_exitRequest = 0;
+    nw4r::g3d::ResFile* sceneRes = &m_cameraResFile;
+    nw4r::g3d::ResAnmScn anm;
+    gfSceneRoot* root = g_gfSceneRoot;
+    anm = sceneRes->GetResAnmScn(0);
+    anm.Bind(anm);
+    root->setUseCameraAnim(true);
+    root->setResAnmScn(&anm, 0x2a);
+    root->setInfoCamResAnm(&anm);
+    root->add(gfSceneRoot::Layer_Chara, m_testModel->m_scnMdl);
+    root->add(gfSceneRoot::Layer_Chara, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_gridGroup));
+    root->add(gfSceneRoot::Layer_Info, m_infoModel);
+    for (u32 i = 0; i < 4; ++i) {
+        root->add(gfSceneRoot::Layer_Info, m_scrollArrows[i]->m_scnMdl);
+    }
 }
 
 s16 muStageEditUI::getSettingDataNum() {
@@ -614,6 +641,146 @@ void muStageEditSelectTask::controlPopUp() {
         if (next != cursor) {
             getWork()->m_unk1D4C = next;
             m_work->m_objs[30]->setFrameNode((float)next);
+            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+        }
+    }
+}
+
+// MATCH-ONLY: the unit's data is not reproduced in the source yet; the format and the block count are read
+// from the original's data labels.
+extern const char lbl_5_data_E20[3];
+extern const int lbl_5_data_9AC;
+// muCollectionViewer::createNoticeWindow(text, size), named by the map without its parameters.
+extern "C" void createNoticeWindow__18muCollectionViewerFv(void* self, void* buf, int len);
+
+// When the chosen medium has no room for a new stage, a notice tells how many blocks are needed.
+int muStageEditSelectTask::showNoFreeBlock() {
+    removeObjCore(m_work->m_objs[30]->m_sceneModel);
+    bool full = unk_2FA0() == 0;
+    if (m_work->m_curMedia == 1 && !gfFileIO::checkSDInserted()) full = false;
+    if (!full) return 0;
+    struct {
+        char m_data[0x200];
+        int m_size;
+
+        void append(const char* text, u32 size) {
+            int used = m_size;
+            memcpy(m_data + used, text, size);
+            m_size = used + size;
+        }
+        void addNumber(int number) { sprintf(m_data + strlen(m_data), lbl_5_data_E20, number); }
+    } notice, number;
+    notice.m_size = 0;
+    if (getWork()->m_curMedia == 0) {
+        struct {
+            char* m_text;
+            u32 m_size;
+        } head, tail;
+        Message::getPrintIndexData(m_work->m_msgFile[0].m_handle.getBuffer(), 4, &tail.m_text, &tail.m_size);
+        Message::getPrintIndexData(m_work->m_msgFile[0].m_handle.getBuffer(), 3, &head.m_text, &head.m_size);
+        notice.append(head.m_text, head.m_size);
+        number.m_data[0] = 0;
+        number.addNumber(lbl_5_data_9AC);
+        notice.append(number.m_data, strlen(number.m_data));
+        notice.append(tail.m_text, tail.m_size);
+    } else {
+        struct {
+            char* m_text;
+            u32 m_size;
+        } label;
+        Message::getPrintIndexData(m_work->m_msgFile[2].m_handle.getBuffer(), 0x50, &label.m_text, &label.m_size);
+        notice.append(label.m_text, label.m_size);
+    }
+    g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
+    createNoticeWindow__18muCollectionViewerFv(this, notice.m_data, notice.m_size);
+    return 1;
+}
+
+// MATCH-ONLY: the unit's data is not reproduced in the source yet; the strings of the animation names are read
+// from the original's data labels.
+extern "C" {
+extern char lbl_5_data_E24[];
+extern char lbl_5_data_E28[];
+}
+
+// The settings of a new stage: the cursor moves between the rows, B leaves, A on the last row decides and A on the
+// music row tries the music out.
+void muStageEditSelectTask::controlNewData() {
+    setPadIcon();
+    MuObject* object = m_work->m_objs[26];
+    if (!object->isNodeAnimFinished()) return;
+    if (m_input & 4) {
+        nw4r::g3d::ResMdlData* mdl = object->m_resMdl.ptr();
+        muCollectionName nameA(mdl->m_toName != 0 ? reinterpret_cast<const char*>(mdl) + mdl->m_toName : NULL);
+        muCollectionName nameB = nameA;
+        strcat(nameB.m_str, lbl_5_data_E28);
+        muCollectionName nameC = nameB;
+        sprintf(nameC.m_str + strlen(nameC.m_str), lbl_5_data_E24, 1);
+        muCollectionName nameD = nameC;
+        object->changeNodeAnimNIf(nameD.m_str);
+        m_work->m_state = 0x1D;
+        g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
+        return;
+    }
+    u32 trigger = m_work->m_trigger;
+    Work* work = getWork();
+    int dx = 0;
+    int dy = 0;
+    int decided = 0;
+    if (m_input & 1) {
+        if (work->m_newDataSel < 4) dy = 4;
+        else decided = 1;
+    } else if (m_input & 2) {
+        switch (work->m_newDataSel) {
+        case 4:
+            decided = 1;
+            break;
+        case 3: {
+            sndBgmTitleData* bgm = work->m_newData.getBgmData();
+            if (bgm != NULL) {
+                int id = -1;
+                if (work->m_newDataBgm != bgm->m_playId) id = bgm->m_playId;
+                work->m_newDataBgm = id;
+                m_work->m_objs[29]->setFrameVisible(id >= 0);
+                g_sndSystem->stopBGM(0);
+                g_sndSystem->playBGM(work->m_newDataBgm < 0 ? 0x270F : work->m_newDataBgm, 0, true);
+            }
+            break;
+        }
+        default:
+            dy = 1;
+            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+            break;
+        }
+    } else if (trigger & 8) {
+        dy = -1;
+    } else if (trigger & 4) {
+        dy = 1;
+    } else if (trigger & 1) {
+        dx = -1;
+    } else if (trigger & 2) {
+        dx = 1;
+    }
+    if (decided) {
+        muMenuController::setAButtonPushedControllerData();
+        work->m_exitMode = 2;
+        nw4r::g3d::ResMdlData* mdl = object->m_resMdl.ptr();
+        muCollectionName nameA(mdl->m_toName != 0 ? reinterpret_cast<const char*>(mdl) + mdl->m_toName : NULL);
+        muCollectionName nameB = nameA;
+        strcat(nameB.m_str, lbl_5_data_E28);
+        muCollectionName nameC = nameB;
+        sprintf(nameC.m_str + strlen(nameC.m_str), lbl_5_data_E24, 1);
+        muCollectionName nameD = nameC;
+        object->changeNodeAnimNIf(nameD.m_str);
+        m_work->m_state = 0x1D;
+        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+    } else if (dx != 0 || dy != 0) {
+        NewData prev = work->m_newData;
+        int prevSel = work->m_newDataSel;
+        setNewDataCursor(dx, dy);
+        if (prev.unk0 != work->m_newData.unk0 || prev.unk4 != work->m_newData.unk4 ||
+            prev.unk8 != work->m_newData.unk8 || prev.unkC != work->m_newData.unkC ||
+            prevSel != work->m_newDataSel) {
             g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
         }
     }

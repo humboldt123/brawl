@@ -25,7 +25,46 @@ struct tag_AI_ATK_DATA_HED {
 // Per-character AI parameter block loaded from the AIPD / ATKD data files.
 // HYPOTHESIS: only the command bit masks the aiParam::chkCmd* helpers read are named.
 struct aiParData {
-    char unk0[0x138];
+    char unk0[0x10];
+    // 0x10-0xCF: two sets of the working parameters, for rank 100 (0x10) and rank 0 (0x70), blended by
+    // aiParam::par_work_update. HYPOTHESIS: names follow the aiParam fields they are blended into.
+    float m_hiF10[2];   // 0x10 -> aiParam 0x14
+    u8 m_hiB18[8];      // 0x18 -> aiParam 0x44
+    float m_hiF20[2];   // 0x20 -> aiParam 0x1C/0x24 (rank >= 40)
+    u8 m_hiB28[4];      // 0x28 -> aiParam 0x4C
+    float m_hiF2C[2];   // 0x2C -> aiParam 0x28
+    u16 m_hiH34[2];     // 0x34 -> aiParam 0x54
+    float m_hiF38;      // 0x38 -> aiParam 0x30
+    u8 m_hiB3C[4];      // 0x3C -> aiParam 0x50
+    float m_hiF40[4];   // 0x40 -> aiParam 0x34/0x3C/0x40, 0x4C -> 0x20 (rank >= 40)
+    char unk50[0x1B];
+    u8 m_hiB6B[4];      // 0x6B -> aiParam 0x58/0x59/0x5A (rank >= 40)/0x38
+    char unk6F[1];
+    float m_loF70[2];   // 0x70: the rank 0 values of 0x10-0x6F
+    u8 m_loB78[8];      // 0x78
+    float m_loF80[2];   // 0x80
+    u8 m_loB88[4];      // 0x88
+    float m_loF8C[2];   // 0x8C
+    u16 m_loH94[2];     // 0x94
+    float m_loF98;      // 0x98
+    u8 m_loB9C[4];      // 0x9C
+    float m_loFA0[4];   // 0xA0
+    char unkB0[0x1B];
+    u8 m_loBCB[4];      // 0xCB
+    char unkCF[1];
+    // 0xD0-0x12F: the target_check parameters for rank 100 (0xD0) and rank 0 (0x100).
+    u8 m_hiTargetB[8];  // 0xD0 -> aiParam 0x5B
+    float m_hiTargetF[2]; // 0xD8 -> aiParam 0x64
+    u16 m_hiTargetH[4]; // 0xE0 -> aiParam 0x6C
+    u8 m_hiTargetB2[11]; // 0xE8 -> aiParam 0x74
+    char unkF3[0xD];
+    u8 m_loTargetB[8];  // 0x100
+    float m_loTargetF[2]; // 0x108
+    u16 m_loTargetH[4]; // 0x110
+    u8 m_loTargetB2[11]; // 0x118
+    char unk123[0xD];
+    u8 m_situationRange[3][2]; // 0x130: first and last situation entry of each aiParam::select_action situation kind
+    char unk136[0x2];
     // HYPOTHESIS: the names of 0x138-0x15F and 0x164 follow aiParam::calc_command_param only.
     u8 m_cmdParam[22];  // 0x138: per-command value calc_command_param passes through
     char unk14E[0xA];

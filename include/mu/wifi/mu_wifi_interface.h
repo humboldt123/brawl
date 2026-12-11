@@ -594,6 +594,12 @@ public:
     void noticeEndOfCharSelect();
     bool isCancelApprovalCalled(u8* aid, int* player);
     void answerRequestedEntry(bool accepted, u8 aid, int player);
+    // closeParentAID in the map; mangled name unknown.
+    void fn_800D165C();
+    // shuffleItemswitch in the map; mangled name unknown.
+    void fn_800D8AAC();
+    // isReceivedRuleMasterRule in the map; mangled name unknown.
+    bool fn_800D8D60();
     u8 getTeamColor(int index);
     u8 getAssignedTeamColor(int index);
     u8 getAssignedCpuLevel(int index);

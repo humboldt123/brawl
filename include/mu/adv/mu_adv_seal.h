@@ -89,6 +89,7 @@ public:
 
     void peel_update();
     void set_preview(const muAdvSealRecord* rec);
+    void fn_27_2D09F4();
 };
 static_assert(sizeof(muAdvSealWinMount) == 0x16A60, "Class is wrong size!");
 
