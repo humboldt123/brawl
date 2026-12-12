@@ -53,11 +53,8 @@ public:
     bool setFreezeMode();
 };
 
-// MATCH-ONLY: the unit's rodata starts with two constants no code reads (HYPOTHESIS: the pool entries of weak functions the linker dropped).
-#pragma force_active on
-extern const float sDolfinRodataLead0 = 7.5f;
-extern const float sDolfinRodataLead1 = 0.025f;
-#pragma force_active reset
+const float wnPikminDolfin::s_unk0 = 7.5f;
+const float wnPikminDolfin::s_rollFollowRate = 0.025f;
 
 wnPikminDolfin::wnPikminDolfin(s32 articleId, const wnArticleBuildInfo& info, const wnPikminDolfinData* data) :
     wnWeaponBuilder<wnPikminDolfinModuleAccesserBuildConfig>(
@@ -103,7 +100,7 @@ void wnPikminDolfin::updateNodeSRT() {
         Vec2f dir = m_moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(-1));
         float angle = m_moduleAccesser->getWorkManageModule().getFloat(0x21000000);
         float target = atan2f(dir.m_x, dir.m_y) * 57.29578f * -1.0f;
-        angle += (target - angle) * 0.025f;
+        angle += (target - angle) * s_rollFollowRate;
         m_moduleAccesser->getWorkManageModule().setFloat(angle, 0x21000000);
         m_moduleAccesser->getModelModule().setNodeRotateZ(1, angle);
     }

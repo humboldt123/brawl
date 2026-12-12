@@ -100,6 +100,11 @@ public:
     wnPikminDolfinParamAccesser m_paramAccesser;  // 0x23C8
     Vec3f m_startPos;                              // 0x241C: position saved when the article rises
 
+    // Constants the unit defines ahead of its code. HYPOTHESIS: the first one's meaning is unknown (no code in the module
+    // reads it); the second is the rate at which the hull's roll follows its direction of travel.
+    static const float s_unk0;
+    static const float s_rollFollowRate;
+
     wnPikminDolfin(s32 articleId, const wnArticleBuildInfo& info, const wnPikminDolfinData* data);
     virtual ~wnPikminDolfin() { }
     void activate(int founderTaskId, int kind, int team, Vec3f* pos);
