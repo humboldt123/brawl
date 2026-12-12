@@ -8,6 +8,7 @@
 #include <wn/wn_extend_param_accesser.h>
 #include <wn/wn_kinetic_mediator_impl.h>
 #include <wn/wn_kinetic_transactor.h>
+#include <wn/pikmin/wn_pikmin_dolfin_kinetic_transactor.h>
 #include <so/controller/so_controller_module_link_ref.h>
 
 // The Pikmin article of Olimar's final smash (End of Day): a Dolfin-type article that carries Olimar and the Pikmin through the
@@ -60,22 +61,6 @@ struct wnPikminDolfinData {
     u32 m_hitDataStorage;               // +0x40, start of an opaque collision hit set
 };
 
-// Kinetic transactor of the Dolfin article. HYPOTHESIS: like the other article transactors, the original passes an empty
-// one-byte object as the implicit this of the changeKineticSub* helpers; `pools` is the opaque energy-pool storage (the
-// normal energy sits at +0x10).
-class wnPikminDolfinKineticTransactor {
-    u8 unk0;
-
-public:
-    static void changeKinetic(int mode, void* pools, soModuleAccesser* moduleAccesser);
-
-    void changeKineticSub(void* pools, soModuleAccesser* moduleAccesser);
-    void changeKineticSub1(void* pools, soModuleAccesser* moduleAccesser);
-};
-
-// One normal energy; the mediator changes its kind through the Dolfin transactor and adds speed through the shared one.
-typedef soTypeList<soInstancePoolInfo<soKineticEnergyNormal, 1, soKineticEnergyHolder, soKineticEnergyInitInfo<0, 1> >,
-                   soTypeListNullType> wnPikminDolfinKineticEnergyTypeList;
 typedef soKineticTransactorInfo<wnPikminDolfinKineticTransactor, wnKineticTransactor, wnKineticTransactor, soKineticTransactHelper>
     wnPikminDolfinKineticTransactorInfo;
 
@@ -114,6 +99,11 @@ public:
     const wnPikminDolfinParam* m_param;           // 0x23C4
     wnPikminDolfinParamAccesser m_paramAccesser;  // 0x23C8
     Vec3f m_startPos;                              // 0x241C: position saved when the article rises
+
+    // Constants the unit defines ahead of its code. HYPOTHESIS: the first one's meaning is unknown (no code in the module
+    // reads it); the second is the rate at which the hull's roll follows its direction of travel.
+    static const float s_unk0;
+    static const float s_rollFollowRate;
 
     wnPikminDolfin(s32 articleId, const wnArticleBuildInfo& info, const wnPikminDolfinData* data);
     virtual ~wnPikminDolfin() { }

@@ -156,8 +156,12 @@ mo_fighter/ft_pikmin/wn_pikmin_pikmin_status_uniq_process_water_follow.cpp:
 	.bss        start:0x00000270 end:0x00000280
 
 mo_fighter/ft_pikmin/wn_pikmin_dolfin.cpp:
-	.text       start:0x000270CC end:0x0002AA3C
-	.rodata     start:0x00000140 end:0x00000188
+	.text       start:0x000270CC end:0x0002A4AC
+	.rodata     start:0x00000140 end:0x00000178
+
+mo_fighter/ft_pikmin/wn_pikmin_dolfin_kinetic_transactor.cpp:
+	.text       start:0x0002A4AC end:0x0002AA3C
+	.rodata     start:0x00000178 end:0x00000188
 
 mo_fighter/ft_pikmin/wn_pikmin_dolfin_status_uniq_process_common.cpp:
 	.text       start:0x0002AA3C end:0x0002AAF0

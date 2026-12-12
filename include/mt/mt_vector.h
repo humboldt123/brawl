@@ -74,6 +74,16 @@ public:
         return res;
     }
 
+#ifdef MT_VEC2F_SUB_MEMBER
+    // The link maps name the subtraction Vec2f::__mi (class scope), so it is a member. A temporary on the left is then
+    // read through the pointer its constructor call returns (Dolfin kinetic transactor); units opt in until all are checked.
+    Vec2f operator-(const Vec2f& rhs) const {
+        Vec2f res;
+        res.m_x = m_x - rhs.m_x;
+        res.m_y = m_y - rhs.m_y;
+        return res;
+    }
+#else
     friend Vec2f operator-(const Vec2f& lhs, const Vec2f& rhs)
 #ifdef MT_VEC2F_SUB_NOINLINE
         __attribute__((never_inline)) // BYTES: retain an evidenced out-of-line subtraction call.
@@ -84,6 +94,7 @@ public:
         res.m_y = lhs.m_y - rhs.m_y;
         return res;
     }
+#endif
 
 #ifdef MT_VEC2F_MUL_SCALE
     // HYPOTHESIS: the weapon articles' vector product scales through the out-of-line scale helper into a local.
