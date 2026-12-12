@@ -150,17 +150,18 @@ void wnPikminDolfin::notifyEventChangeStatus(int statusKind, int prevStatusKind,
     }
 }
 
+// Tells the fighter manager how many Pikmin the final attack carries and the rate each one contributes.
+static inline void notifyFinalAttack(ftManager* manager, soWorkManageModule& work, soModuleAccesser* acc) {
+    manager->notifyEventPikminFinalAttack(
+        soValueAccesser::getConstantFloat(acc, 0xfa3, 0) / (float)soValueAccesser::getConstantInt(acc, 0x5dc1, 0),
+        work.getInt(0x10000000));
+}
+
 void wnPikminDolfin::processFixPosition() {
     Weapon::processFixPosition();
     if (soSlow::getInstance()->isEstimate() == true && m_moduleAccesser->getStopModule().isStop() == false) {
         if (m_moduleAccesser->getStatusModule().getStatusKind() == 2) {
-            soModuleAccesser* acc = m_moduleAccesser;
-            soWorkManageModule& work = acc->getWorkManageModule();
-            int count;
-            ftManager* manager = g_ftManager;
-            count = work.getInt(0x10000000);
-            float total = (float)soValueAccesser::getConstantInt(acc, 0x5dc1, 0);
-            manager->notifyEventPikminFinalAttack(soValueAccesser::getConstantFloat(acc, 0xfa3, 0) / total, count);
+            notifyFinalAttack(g_ftManager, m_moduleAccesser->getWorkManageModule(), m_moduleAccesser);
         } else if (m_moduleAccesser->getStatusModule().getStatusKind() == 1) {
             if (m_moduleAccesser->getWorkManageModule().isFlag(0x22000000) == true) {
                 m_moduleAccesser->getWorkManageModule().offFlag(0x22000000);
