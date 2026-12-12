@@ -20,6 +20,11 @@
 // empty soIntToType<pool level> tag; the value-initialized tag is the zero byte stored before the lookup.
 static inline wnPikminDolfinKineticPools* getPools(void* pools) { return static_cast<wnPikminDolfinKineticPools*>(pools); }
 
+static inline double fabsDouble(double x) { return __fabs(x); }
+static inline float fabsFloat(float x) { return fabsDouble(x); }
+
+static inline void setSpeedLimit(soKineticEnergyNormal* energy, const Vec2f& limit) { energy->m_speedLimit = limit; }
+
 void wnPikminDolfinKineticTransactor::changeKinetic(int mode, void* pools, soModuleAccesser* moduleAccesser) {
     if (mode <= 0x1f) {
         wnKineticTransactor::changeKinetic(mode, pools, moduleAccesser);
@@ -57,8 +62,7 @@ void wnPikminDolfinKineticTransactor::changeKineticSub(void* pools, soModuleAcce
         Vec2f diff = Vec2f(target.m_x, target.m_y) - Vec2f(cur3);
         float time = 0.0f;
         if (diff.m_y > 0.0f) {
-            double magnitude = __fabs(diff.m_y);
-            float height = magnitude;
+            float height = fabsFloat(diff.m_y);
             time = mtSqrtf((height * 2.0f) / soValueAccesser::getConstantFloat(acc, 0xfa1, 0));
             if (time <= 0.0f) {
                 time = 0.0f;
@@ -74,13 +78,13 @@ void wnPikminDolfinKineticTransactor::changeKineticSub(void* pools, soModuleAcce
                                         Vec2f(-1.0f, -1.0f), false, false);
         normal->m_speed = Vec2f(speedX, 0.0f);
         normal->m_accel = Vec2f(0.0f, soValueAccesser::getConstantFloat(acc, 0xfa1, 0));
-        float limitY = soValueAccesser::getConstantFloat(acc, 0xfa2, 0);
-        float limitX = soValueAccesser::getConstantFloat(acc, 4000, 0);
-        normal->m_speedLimit = Vec2f(limitX, limitY);
+        setSpeedLimit(normal, Vec2f(soValueAccesser::getConstantFloat(acc, 4000, 0),
+                                    soValueAccesser::getConstantFloat(acc, 0xfa2, 0)));
         normal->enable();
         float angle = stage->getKirifudaAngle(2);
         acc->getWorkManageModule().setInt((int)time, 0x20000001);
-        acc->getWorkManageModule().setFloat(angle / time, 0x21000001);
+        float rate = angle / time;
+        acc->getWorkManageModule().setFloat(rate, 0x21000001);
     }
 }
 
