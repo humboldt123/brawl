@@ -744,7 +744,7 @@ __dt__111soCollisionAttackModuleBuilder<77soCollisionAttackModuleBuildConfig<0,2
 __dt__240soMotionModuleBuilder<214soMotionModuleBuildConfig<2,18soMotionModuleImpl,0,0,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<4>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<0,30soMotionAnimObjCacheModuleNull>>>Fv = .text:0x00014C7C; // type:function size:0x78
 __dt__180soInsideEventManageModuleBuilder<110soInsideEventManageModuleBuildConfig<16,32,4,2,4,4,4,4,2,4,4,4,4,4,1,1,0,0,0,30wnInsideEventManageModuleTypes>,30wnInsideEventManageModuleTypes>Fv = .text:0x00014CF4; // type:function size:0x12C
 __dt__32wnDonkeySoundEffectParamAccesserFv = .text:0x00014E20; // type:function size:0x60
-activate__19wnDonkeySoundEffectFiiP5Vec3fffffb = .text:0x00014E80; // type:function size:0x388
+activate__19wnDonkeySoundEffectFiiP5Vec3fffffi = .text:0x00014E80; // type:function size:0x388
 notifyEventCollisionAttackCheck__19wnDonkeySoundEffectFUl = .text:0x00015208; // type:function size:0x8
 updateNodeSRT__19wnDonkeySoundEffectFv = .text:0x00015210; // type:function size:0x174
 __as__5Vec3fFRC5Vec3f = .text:0x00015384; // type:function size:0x1C

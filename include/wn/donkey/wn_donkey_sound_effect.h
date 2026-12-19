@@ -66,7 +66,7 @@ public:
     wnDonkeySoundEffect(s32 articleId, const wnArticleBuildInfo& info, const wnDonkeySoundEffectData* data);
     virtual ~wnDonkeySoundEffect() { }
     void activate(int founderTaskId, int team, Vec3f* position, float angle,
-                  float powerMul, float speedMul, float scale, bool goodStrike);
+                  float powerMul, float speedMul, float scale, int goodStrike);
     virtual void updateNodeSRT();
     virtual bool notifyEventCollisionAttackCheck(u32) { return false; }
 };
