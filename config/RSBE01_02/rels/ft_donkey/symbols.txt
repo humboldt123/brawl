@@ -70,7 +70,7 @@ __dt__83soEffectModuleBuilder<58wnEffectModuleBuildConfig<1,1,0,1,-1,18soEffectM
 __dt__55soGeneralWorkBuilder<31soGeneralWorkBuildConfig<7,6,1>>Fv = .text:0x00003BE8; // type:function size:0x60
 __dt__19soGeneralWorkSimpleFv = .text:0x00003C48; // type:function size:0x5C
 __dt__21soGeneralWorkAbstractFv = .text:0x00003CA4; // type:function size:0x40 scope:weak
-fn_92_3CE4 = .text:0x00003CE4; // type:function size:0x9C
+__dt__107soKineticModuleBuilder<81soKineticModuleBuildConfigMediator<19wnKineticModuleImpl,21soKineticMediatorNull>>Fv = .text:0x00003CE4; // type:function size:0x9C
 __dt__18ftFighterBuildDataFv = .text:0x00003D80; // type:function size:0x40 scope:weak
 __dt__19soKineticModuleImplFv = .text:0x00003DC0; // type:function size:0x60
 __dt__18soStatusModuleImplFv = .text:0x00003E20; // type:function size:0x84
