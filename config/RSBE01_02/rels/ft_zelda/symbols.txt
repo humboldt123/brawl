@@ -432,7 +432,7 @@ updateEnergy__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTra
 updateEnergy1__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTransactor>FP16soModuleAccesser22soKineticAttributeMask = .text:0x0000D2C0; // type:function size:0x128
 updateEnergy2__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTransactor>FP28soArray<PP15soKineticEnergy>P16soModuleAccesser = .text:0x0000D3E8; // type:function size:0xD0
 postUpdateEnergy__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTransactor>Fv = .text:0x0000D4B8; // type:function size:0x4
-addSpeed__21ftKineticMediatorImplFPvP16soModuleAccesser = .text:0x0000D4BC; // type:function size:0x10
+addSpeed__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTransactor>FPvP16soModuleAccesser = .text:0x0000D4BC; // type:function size:0x10
 addSpeedOutside__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTransactor>FiPvP16soModuleAccesser = .text:0x0000D4CC; // type:function size:0x14
 notifyEventChangeStatus__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTransactor>FPvPvPCvPv = .text:0x0000D4E0; // type:function size:0x14
 getMediateNum__72ftKineticMediatorImplT<24ftZeldaKineticTransactor,19ftKineticTransactor>Fv = .text:0x0000D4F4; // type:function size:0x8

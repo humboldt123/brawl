@@ -1,4 +1,3 @@
-// TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
 #define FT_ZELDA_ARTICLES_FULL
 #define FT_FIGHTER_ANIMCMD_LONG // MATCH-ONLY: one ftZelda::notifyEventAnimCmd serves the stage object slot and the soAnimCmdEventObserver one (thunk at -0x48), as in ft_marth.cpp
 #define WN_WEAPON_ANIMCMD_LONG // with it the weapons keep the stage object slot (no extra slot before deactivateArticle)
@@ -83,8 +82,8 @@ ftZelda::ftZelda(s32 entryId,
     processes[8] = &g_ftZeldaStatusUniqProcessSpecialHi3;
     processes[9] = &g_ftZeldaStatusUniqProcessSpecialLw;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 10);
-    // The reflector (Nayru's Love): build the reflector group from the common data record (+0x90) and install it as group 2.
-    void* reflectorRecord = *reinterpret_cast<void**>(reinterpret_cast<u8*>(m_data) + 0x90);
+    // The reflector (Nayru's Love): build the reflector group from the sixth extend parameter record and install it as group 2.
+    void* reflectorRecord = m_data->extendParam[5];
     u8 shape[0x20];
     ftReflectorGroupDraft group;
     FT_REFLECTOR_GROUP_CLEAR(group);
@@ -94,7 +93,7 @@ ftZelda::ftZelda(s32 entryId,
     getPhysicsModule(m_moduleAccesser).unk6C(0x4B);
 }
 
-// HYPOTHESIS: the record at +0x80 of the common data holds the offsets (in the facing direction and up) of the fireball from
+// HYPOTHESIS: the second extend parameter record holds the offsets (in the facing direction and up) of the fireball from
 // the node of the head.
 struct ftZeldaDeinOffset {
     u8 unk0[0xC];
@@ -108,7 +107,7 @@ bool ftZelda::activeArticle(wnZeldaDein* weapon, soModuleAccesser* acc) {
     const char* name = "HeadN";
     soModelModule& model = acc->getModelModule();
     Vec3f pos = model.getNodeGlobalPosition(model.getNodeId(name), false);
-    const ftZeldaDeinOffset* offset = *reinterpret_cast<const ftZeldaDeinOffset* const*>(reinterpret_cast<const u8*>(g_ftCommonDataAccesser.getData(Fighter_Zelda)) + 0x80);
+    const ftZeldaDeinOffset* offset = static_cast<const ftZeldaDeinOffset*>(g_ftCommonDataAccesser.getData(Fighter_Zelda)->extendParam[1]);
     pos.m_x += offset->m_x * acc->getPostureModule().getLr();
     pos.m_y += offset->m_y;
     pos.m_z = 0.0f;
@@ -315,70 +314,6 @@ bool ftZeldaArticleMediator::shoot(soModuleAccesser* acc, soArticle* article) {
 }
 
 
-// FIXME: Test code present only to emit the shared builder functions; delete once ftZelda is done
-void testBuilder() {
-    soInsideEventManageModuleBuilder<ftZeldaInsideEventManageModuleBuildConfig, ftInsideEventManageModuleTypes> insideBuilder;
-    soResourceIdAccesserImpl idAccImpl(0, 1, 2);
-}
-
-// Placeholder translation-unit functions (names come from the module map; bodies match the target assembly).
-extern "C" {
-
-
-// Field getters.
-
-// Sub-object pointers.
-
-// Byte flags.
-
-// Bit flags in the u32 array at +0x1C.
-
-// Float array at +0x14.
-
-// Int array at +0x0C.
-
-// Conditional sub-object pointers selected by an index.
-
-// Single-store and pointer-chain accessors.
-
-
-// Polymorphic view used only to emit virtual calls; the slots are never defined in this unit.
-struct ftZeldaFlagByte {
-    u8 flag : 1;
-    u8 rest : 7;
-};
-struct ftZeldaVirtualSlots {
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot20();
-    virtual void slot21();
-    virtual void slot22();
-};
-
-// Calls the slot-1 virtual of the object when byte 5 bit 7 is set and byte 6 is clear.
-
-// Tail-call virtual slot (offset 0x58) of the object.
-
-}
-
 // The empty parameter-accesser base destructor is out of line in the fighter RELs (FT_PARAM_ACCESSER_TYPED_DTOR); the
 // article destructors in this REL call this copy.
 #pragma dont_inline on
@@ -513,46 +448,3 @@ extern int g_soValueVariation;
 #pragma dont_inline on
 int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 #pragma dont_inline off
-
-// TODO: clean up, give variables real names
-
-// TODO: clean up, give variables real names
-namespace jj_D4BC {
-struct Vec2f;
-class soModuleAccesser;
-
-extern "C" void addSpeed__19ftKineticTransactorFPvPvP16soModuleAccesser(const Vec2f* vector, void* state, soModuleAccesser* accesser);
-
-extern "C" void addSpeed__21ftKineticMediatorImplFPvP16soModuleAccesser(void* object, const Vec2f* vector, soModuleAccesser* accesser) {
-    addSpeed__19ftKineticTransactorFPvPvP16soModuleAccesser(vector, static_cast<unsigned char*>(object) + 4, accesser);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_DD58 {
-struct FtClassInfoObj {
-    const void* vtable;
-    unsigned int baseState;
-    const void* typeInfo;
-};
-
-extern "C" {
-extern const unsigned char lbl_104_data_7184[];
-extern unsigned char g_ftClassInfoNull[];
-void setClassInfo__11ftClassInfoF6ftKindP11ftClassInfo(FtClassInfoObj*, int, void*);
-void __dt__11ftClassInfoFv(FtClassInfoObj*, short);
-void __dl__FPv(void*);
-}
-
-}
-
-// TODO: clean up, give variables real names
-namespace jj_DDDC {
-extern "C" {
-void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-void __ct__7ftZeldaFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25Heaps8HeapType(void*, void*, int, void*, void*);
-}
-
-}
-
-
