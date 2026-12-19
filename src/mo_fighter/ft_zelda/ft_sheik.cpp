@@ -249,21 +249,14 @@ void ftSheik::changeSucceedCore(void* work, int status) {
     }
 }
 
-// HYPOTHESIS: the collision points of the dummy fighter that takes over the move (as Zero Suit Samus's), with the hurt
-// box of the fourth extend parameter group.
-struct ftSheikChangeSucceedPoints {
-    float point[4][2];
-};
-// The empty out-of-line constructor of the point blocks (Zelda's unit carries it under its placeholder name).
-// MATCH-ONLY: called by name instead of through a constructor.
-extern "C" void fn_104_A024(ftSheikChangeSucceedPoints* points);
+// The point blocks are wnDummyFighterKineticSettingData (ft/ft_change_succeed_work.h); its empty constructor is the
+// weak copy in Zelda's unit, called out of line.
 
 void ftSheik::setupChangeSucceedWork(void* work) {
     Fighter::setupChangeSucceedWork(work);
     soModuleAccesser* acc = m_moduleAccesser;
     float* param = static_cast<float*>(m_data->extendParam[3]);
-    ftSheikChangeSucceedPoints hurt;
-    fn_104_A024(&hurt);
+    wnDummyFighterKineticSettingData hurt;
     hurt.point[0][0] = 0.0f;
     hurt.point[1][0] = soValueAccesser::getConstantFloat(acc, 0xbd6, 0);
     hurt.point[2][0] = 0.0f;
@@ -272,8 +265,7 @@ void ftSheik::setupChangeSucceedWork(void* work) {
     hurt.point[1][1] = soValueAccesser::getConstantFloat(acc, 0xbd1, 0);
     hurt.point[2][1] = param[3];
     hurt.point[3][1] = param[3];
-    ftSheikChangeSucceedPoints hit;
-    fn_104_A024(&hit);
+    wnDummyFighterKineticSettingData hit;
     hit.point[0][0] = 0.0f;
     hit.point[1][0] = soValueAccesser::getConstantFloat(acc, 0xbbc, 0);
     hit.point[2][0] = 0.0f;

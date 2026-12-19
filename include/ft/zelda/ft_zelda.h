@@ -74,12 +74,17 @@ public:
             Heaps::HeapType nwModelInstHeap,
             Heaps::HeapType nwMotionInstHeap);
     void** getExtendParam();
+    virtual void onStart(int startKind);
     virtual void processUpdate();
+    virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3);
     virtual void changeSucceedCore(void* work, int status);
     virtual void change(void* work, int startKind);
     virtual bool notifyEventCollisionReflectorCheck();
     virtual void notifyEventCollisionReflector(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser);
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+    virtual bool notifyEventCollisionSearchCheck();
+    virtual void setupChangeSucceedWork(void* work);
+    virtual u32 getChangeSucceedOption() { return 0x7ffe; }
     // The hooks the article mediator calls to start an article of the pool (HYPOTHESIS: names follow the module map).
     static bool activeArticle(wnZeldaDein* weapon, soModuleAccesser* acc);
     static bool activeArticle1(wnZeldaLightingBow* weapon, soModuleAccesser* acc);
