@@ -12,6 +12,7 @@
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
 #define FT_TEAM_TYPED_INTERFACE
+#define FT_SOUND_GENERATOR_DTOR_NOINLINE
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO // BYTES: the module's copy of soKineticEnergyNormal::getRotation writes three float zeros
 #include <ft/builder/ft_dol_array_list.h>
 #include <ft/ft_reflector_group.h>
@@ -322,12 +323,9 @@ extern "C" {
 
 // Empty virtuals and no-op helpers.
 void fn_104_A024() {}
-void fn_104_D4B8() {}
 
 // Constant returns.
 int fn_104_A7B0() { return 0x7ffe; }
-int fn_104_BF28() { return 4; }
-int fn_104_D4F4() { return 8; }
 
 // Field getters.
 
@@ -344,13 +342,11 @@ int fn_104_D4F4() { return 8; }
 // Conditional sub-object pointers selected by an index.
 
 // Single-store and pointer-chain accessors.
-void fn_104_BF30(u8* p, u8 v) { *(u8*)(p + 0x10000 - 0x17C) = v; }
 
 // Virtual destructors: delete the object when the flag is positive, then return it.
 void* fn_104_1E70(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_104_4618(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_104_4978(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_104_6AD0(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 
 // Polymorphic view used only to emit virtual calls; the slots are never defined in this unit.
 struct ftZeldaFlagByte {
@@ -461,20 +457,6 @@ int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 #pragma dont_inline off
 
 // TODO: clean up, give variables real names
-namespace jj_3270 {
-extern "C" void __dt__22ftZeldaArticleMediatorFv(void*, short);
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* fn_104_3270(void* self, short flag) {
-    if (self != 0) {
-        __dt__22ftZeldaArticleMediatorFv(self, -1);
-        if (flag > 0) {
-            __dl__FPv(self);
-        }
-    }
-    return self;
-}
-}
 
 // TODO: clean up, give variables real names
 namespace jj_9984 {

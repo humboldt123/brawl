@@ -2557,7 +2557,7 @@ config.libs = [
             Object(Matching, "mo_fighter/ft_zelda/ft_sheik_status_uniq_process_special_hi_move.cpp"),
             Object(Matching, "mo_fighter/ft_zelda/ft_sheik_status_uniq_process_special_hi_end.cpp"),
             Object(Matching, "mo_fighter/ft_zelda/ft_sheik_status_uniq_process_special_lw.cpp"),
-            Object(Matching, "mo_fighter/ft_zelda/ft_zelda.cpp"),
+            Object(NonMatching, "mo_fighter/ft_zelda/ft_zelda.cpp"),
             Object(NonMatching, "mo_fighter/ft_zelda/ft_zelda_cut_in_transactor_final.cpp"),
             Object(NonMatching, "mo_fighter/ft_zelda/ft_sheik.cpp"),
             Object(Matching, "mo_fighter/ft_zelda/ft_sheik_kinetic_transactor.cpp"),
