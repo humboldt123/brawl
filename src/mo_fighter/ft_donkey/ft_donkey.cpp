@@ -375,4 +375,7 @@ soParamAccesser::~soParamAccesser() { }
 #pragma dont_inline on
 soTeam::~soTeam() { }
 #pragma dont_inline off
+#pragma dont_inline on
+soResourceIdAccesser::~soResourceIdAccesser() { }
+#pragma dont_inline off
 soArticleMediator::~soArticleMediator() { }
