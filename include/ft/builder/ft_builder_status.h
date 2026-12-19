@@ -43,17 +43,32 @@ public:
     V* getArray() { return m_array; }
 };
 
+// The null array of a status builder's uniq process holder.
+// SO_STATUS_SINGLETON_NULL_ARRAY: a unit whose fighter builder also uses the singleton type (Snake, by the map names).
+template <typename BC>
+struct soStatusUniqProcNullArray {
+#if (defined(WN_ARTICLE_NATIVE_BUILDERS) || defined(SO_STATUS_SINGLETON_NULL_ARRAY)) && !defined(WN_STATUS_PLAIN_NULL_ARRAY)
+    typedef soSingletonHolder<soArrayNull<soStatusUniqProcess*> > Type;
+#else
+    typedef soArrayNull<soStatusUniqProcess*> Type;
+#endif
+};
+#ifdef FT_STATUS_WN_SINGLETON_NULL_ARRAY
+// The articles' status builders use the singleton type while the fighter's keeps the plain one (Zelda, by the map names).
+template <s32 StatusKinds, typename GeneralWorkConfig, s32 StatusDataCount, typename TransitionConfig>
+class wnStatusModuleBuildConfig;
+template <s32 StatusKinds, typename GeneralWorkConfig, s32 StatusDataCount, typename TransitionConfig>
+struct soStatusUniqProcNullArray<wnStatusModuleBuildConfig<StatusKinds, GeneralWorkConfig, StatusDataCount, TransitionConfig> > {
+    typedef soSingletonHolder<soArrayNull<soStatusUniqProcess*> > Type;
+};
+#endif
+
 template <typename BC>
 class soStatusModuleBuilder {
     soArrayContractibleTable<const soStatusData> m_statusTable;                                           // +0x0
     soGeneralWorkBuilder<typename BC::GeneralWorkBuildConfig> m_generalWorkBuilder;                       // +0x10
     soTransitionModuleBuilder<typename BC::TransitionBuildConfig> m_transitionBuilder;                    // +0xF0
-// SO_STATUS_SINGLETON_NULL_ARRAY: a unit whose fighter builder also uses the singleton type (Snake, by the map names).
-#if (defined(WN_ARTICLE_NATIVE_BUILDERS) || defined(SO_STATUS_SINGLETON_NULL_ARRAY)) && !defined(WN_STATUS_PLAIN_NULL_ARRAY)
-    soArraySelectHolder<1, soArrayVector<soStatusUniqProcess*, BC::StatusKindCap>, soSingletonHolder<soArrayNull<soStatusUniqProcess*> > > m_uniqProcs;
-#else
-    soArraySelectHolder<1, soArrayVector<soStatusUniqProcess*, BC::StatusKindCap>, soArrayNull<soStatusUniqProcess*> > m_uniqProcs; // +0x964
-#endif
+    soArraySelectHolder<1, soArrayVector<soStatusUniqProcess*, BC::StatusKindCap>, typename soStatusUniqProcNullArray<BC>::Type> m_uniqProcs; // +0x964
     soArrayQueueImpl<soArrayVector<s32, 1> > m_changeRequests;                                            // +0xDF4
     soStatusModuleImpl m_module;                                                                          // +0xE08
 #if !defined(WN_STATUS_NO_TAIL) && !defined(SO_STATUS_KINETIC_SLOT) // an article whose next module is the empty null builder has no tail word

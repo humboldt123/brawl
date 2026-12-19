@@ -10,6 +10,7 @@
 #include <wn/wn_article_pool.h>
 #include <wn/wn_article_build_info.h>
 #include <wn/weapon.h>
+#include <ft/zelda/ft_zelda_event_units.h>
 // Full article types let the fighter own their pools and teardown.
 #define WN_STATUS_PROC_VECTOR2_DEFAULT_CTOR
 #define WN_WEAPON_BUILDER

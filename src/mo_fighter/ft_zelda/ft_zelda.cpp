@@ -1,5 +1,7 @@
 // TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
 #define FT_ZELDA_ARTICLES_FULL
+#define FT_STATUS_WN_SINGLETON_NULL_ARRAY // the articles' status holders use the singleton null array (map names)
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR // BYTES: the article teardowns expand the null mediator teardown (as in ft_link.cpp)
 #define FT_POOL_ROOT_NONPOLYMORPHIC
 #define SO_GENERAL_WORK_BOUNDED_CLEAR
 #define SO_INSTANCE_MANAGER_FULL_PROPERTY_DTOR_OUT_OF_LINE
@@ -27,6 +29,9 @@
 #include <ft/ft_change_succeed_work.h>
 #include <so/collision/so_collision_log.h>
 
+// The articles' sound builder teardown inlines this empty destructor (same form as ft_link.cpp and ft_pit.cpp).
+inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
+
 // Status teardown destroys its owned change-request queue before observers.
 #pragma dont_inline on
 #ifndef FT_REL_LINK_EXTERN // with FT_REL_LINK_EXTERN the queue destructor is the sora_melee function (ft_dol_instances.h)
@@ -34,6 +39,8 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #endif
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// The disguise command vector uses sora_melee's shared teardown (same form as ft_link.cpp).
+template <> soArrayVector<ftAnimCmdConvPtr, 284>::~soArrayVector();
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
@@ -137,6 +144,13 @@ struct ftZeldaArticleKind : wnArticleKindInfo {
 };
 
 
+// The light bow and arrow teardowns expand their parameter accessers' empty destructors (as in sora_melee's
+// wn_zelda_lighting_bow.cpp).
+inline wnZeldaLightingBowParamAccesser::~wnZeldaLightingBowParamAccesser() { }
+// Din's Fire's teardown expands the controller link's empty destructor (same form as ft_mario.cpp).
+inline soControllerModuleLinkRef::~soControllerModuleLinkRef() { }
+inline wnZeldaLightingBowArrowParamAccesser::~wnZeldaLightingBowArrowParamAccesser() { }
+
 // Keep explicit holder bodies where the pool calls them out of line.
 FT_DEFINE_ARTICLE_HOLDER_MEMBER(, wnZeldaDein, const wnZeldaDeinData, 0, ftZeldaArticleKind, getWeaponData<wnZeldaDeinData>)
 FT_DEFINE_ARTICLE_HOLDER_MEMBER(, wnZeldaDeinS, const wnZeldaDeinSData, 1, ftZeldaArticleKind, getWeaponData<wnZeldaDeinSData>)
@@ -167,10 +181,10 @@ wnArticleManageModuleBuilder<Mediator, N>::wnArticleManageModuleBuilder(soModule
 template wnSelectedArticleMediator<ftZeldaArticleMediator>::~wnSelectedArticleMediator();
 template wnArticleManageModuleBuilder<ftZeldaArticleMediator, 5>::~wnArticleManageModuleBuilder();
 template wnArticleManageModuleBuilder<ftZeldaArticleMediator, 5>::wnArticleManageModuleBuilder(soModuleAccesser*);
-inline wnZeldaLightingBow::~wnZeldaLightingBow() { }
-inline wnZeldaLightingBowArrow::~wnZeldaLightingBowArrow() { }
 ftZeldaArticleMediator::~ftZeldaArticleMediator() { }
 #pragma dont_inline off
+inline wnZeldaLightingBow::~wnZeldaLightingBow() { }
+inline wnZeldaLightingBowArrow::~wnZeldaLightingBowArrow() { }
 
 s32 ftZeldaArticleMediator::getMediateNum() { return 4; }
 void ftZeldaArticleMediator::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }
@@ -523,7 +537,9 @@ void fn_104_BFA8(void* p) { return ((ftZeldaVirtualSlots*)p)->slot20(); }
 
 // The empty parameter-accesser base destructor is out of line in the fighter RELs (FT_PARAM_ACCESSER_TYPED_DTOR); the
 // article destructors in this REL call this copy.
+#pragma dont_inline on
 soParamAccesser::~soParamAccesser() { }
+#pragma dont_inline off
 
 // BYTES: the original keeps a weak copy of this empty destructor that ftZeldaArticleMediator's destructor calls; the inline
 // header form (FT_ARTICLE_MEDIATOR_DTOR_INLINE) would inline it there, so it is defined out of line here.
