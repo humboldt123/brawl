@@ -1,4 +1,3 @@
-// TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR
 #define FT_SOUND_GENERATOR_DTOR_NOINLINE
@@ -14,6 +13,8 @@
 #include <ft/ft_class_info_impl.h>
 #include <ft/donkey/ft_donkey.h>
 #include <ft/donkey/ft_donkey_extend_param_accesser.h>
+#include <ft/donkey/ft_donkey_transactor.h>
+#include <so/catch/so_catch_module.h>
 #include <ft/ft_owner.h>
 #include <ft/ft_resource_id_accesser_impl.h>
 #include <so/article/so_article_mediator.h>
@@ -23,6 +24,9 @@
 #define FT_BC ftDonkeyBuildConfig
 #include <ft/builder/ft_builder_noinline.h>
 
+// The articles' sound builder teardown inlines this empty destructor (same form as ft_captain.cpp and ft_pit.cpp).
+inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
+
 // Status teardown destroys its owned change-request queue before observers.
 #pragma dont_inline on
 #ifndef FT_REL_LINK_EXTERN // with FT_REL_LINK_EXTERN the queue destructor is the sora_melee function (ft_dol_instances.h)
@@ -31,25 +35,23 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
 
-// HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the repeated ones are the null placeholders of the
-// unused status ranges.
+// The status process instances of the status units (declared by their base; each unit defines its own class). The
+// Giant Punch attack process lives in sora_melee.
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialLwLoop;
 extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessFinal;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessFinalLoop;
 extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessFinalEnd;
-extern "C" {
-extern soStatusUniqProcess lbl_92_bss_1C4;
-extern soStatusUniqProcess lbl_92_bss_1D4;
-extern soStatusUniqProcess lbl_92_bss_244;
-extern soStatusUniqProcess lbl_92_bss_254;
-extern soStatusUniqProcess lbl_92_bss_274;
-extern soStatusUniqProcess lbl_92_bss_264;
-extern soStatusUniqProcess lbl_92_bss_284;
-extern soStatusUniqProcess lbl_92_bss_294;
-extern soStatusUniqProcess lbl_27_bss_73BC;
-extern soStatusUniqProcess lbl_92_bss_1E4;
-extern soStatusUniqProcess lbl_92_bss_204;
-extern soStatusUniqProcess lbl_92_bss_224;
-extern soStatusUniqProcess lbl_92_bss_234;
-}
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessItemLift;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessCatchWait;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSuperLiftWalk;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessShoulderCommon;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessShoulderStart;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessShoulderWalk;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessThrowCommon;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialNAttack;
 
 ftDonkeyExtendParamAccesser g_ftDonkeyExtendParamAccesser;
 
@@ -67,40 +69,40 @@ ftDonkey::ftDonkey(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_Donkey)) {
     // Register the status processes in action order.
     soStatusUniqProcess* processes[35] = {0};
-    processes[1] = &lbl_92_bss_1C4;
-    processes[2] = &lbl_92_bss_1D4;
+    processes[1] = &g_ftDonkeyStatusUniqProcessSpecialS;
+    processes[2] = &g_ftDonkeyStatusUniqProcessSpecialHi;
     processes[4] = &g_ftDonkeyStatusUniqProcessFinal;
-    processes[5] = &lbl_92_bss_244;
-    processes[6] = &lbl_92_bss_254;
-    processes[7] = &lbl_92_bss_244;
-    processes[8] = &lbl_92_bss_244;
-    processes[9] = &lbl_92_bss_244;
-    processes[10] = &lbl_92_bss_244;
-    processes[11] = &lbl_92_bss_244;
-    processes[12] = &lbl_92_bss_244;
-    processes[13] = &lbl_92_bss_244;
-    processes[14] = &lbl_92_bss_274;
-    processes[15] = &lbl_92_bss_264;
-    processes[16] = &lbl_92_bss_284;
-    processes[17] = &lbl_92_bss_264;
-    processes[18] = &lbl_92_bss_264;
-    processes[19] = &lbl_92_bss_264;
-    processes[20] = &lbl_92_bss_264;
-    processes[21] = &lbl_92_bss_264;
-    processes[22] = &lbl_92_bss_264;
-    processes[23] = &lbl_92_bss_264;
-    processes[24] = &lbl_92_bss_294;
-    processes[25] = &lbl_92_bss_294;
-    processes[26] = &lbl_92_bss_294;
-    processes[27] = &lbl_92_bss_294;
-    processes[30] = &lbl_27_bss_73BC;
-    processes[31] = &lbl_92_bss_1E4;
-    processes[33] = &lbl_92_bss_204;
+    processes[5] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[6] = &g_ftDonkeyStatusUniqProcessSuperLiftWalk;
+    processes[7] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[8] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[9] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[10] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[11] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[12] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[13] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[14] = &g_ftDonkeyStatusUniqProcessShoulderStart;
+    processes[15] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[16] = &g_ftDonkeyStatusUniqProcessShoulderWalk;
+    processes[17] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[18] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[19] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[20] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[21] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[22] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[23] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[24] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[25] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[26] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[27] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[30] = &g_ftDonkeyStatusUniqProcessSpecialNAttack;
+    processes[31] = &g_ftDonkeyStatusUniqProcessSpecialLwLoop;
+    processes[33] = &g_ftDonkeyStatusUniqProcessFinalLoop;
     processes[34] = &g_ftDonkeyStatusUniqProcessFinalEnd;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 35);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x97, &lbl_92_bss_224);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x39, &lbl_92_bss_234);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x3A, &lbl_92_bss_234);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x97, &g_ftDonkeyStatusUniqProcessItemLift);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x39, &g_ftDonkeyStatusUniqProcessCatchWait);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x3A, &g_ftDonkeyStatusUniqProcessCatchWait);
 }
 
 // ---- the fighter overrides ------------------------------------------------------------------------------------------
@@ -313,285 +315,56 @@ bool ftDonkeyArticleMediator::shoot(soModuleAccesser* acc, soArticle* article) {
 }
 
 
-// FIXME: Test code present only to emit the shared builder functions; delete once ftDonkey is done
-void testBuilder() {
-    soInsideEventManageModuleBuilder<ftDonkeyInsideEventManageModuleBuildConfig, ftInsideEventManageModuleTypes> insideBuilder;
-    soResourceIdAccesserImpl idAccImpl(0, 1, 2);
+// The per-fighter transactor runs after the common update (the fully charged Giant Punch glow).
+#pragma pool_data off
+void ftDonkey::processUpdate() {
+    Fighter::processUpdate();
+    static ftDonkeyTransactor instance;
+    ftDonkeyTransactor* transactor = &instance;
+    transactor->processUpdate(m_moduleAccesser);
 }
+#pragma pool_data reset
 
-// Trivial functions of this translation unit (empty virtuals, constant returns, field accessors) under their placeholder names.
-extern "C" {
-
-
-}
-
-// Second placeholder batch: field accessors, flag/array helpers, delete-if-flag destructors and virtual tail calls.
-extern "C" {
-
-struct ftDonkeyFlagByte {
-    u8 flag : 1;
-    u8 rest : 7;
-};
-struct ftDonkeyVirtualSlots {
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot20();
-    virtual void slot21();
-    virtual void slot22();
-};
-
-// Delete-if-flag virtual destructors.
-
-// Subobject getters (this + constant).
-
-// Bit flags in the u32 array at +0x1C.
-
-// Float array at +0x14.
-
-// Int array at +0x0C.
-
-// Byte flags and small copies.
-
-// Virtual tail calls.
-
-
-
-
-
-
-
-
-
-
-}
-
-// Stage-object thunks: this adjusted by a constant, then a tail call to the Fighter notify method of that base.
-extern "C" {
-
-
-}
-
-// Fighter event thunks: adjust `this` back to the Fighter base, then tail-call the Fighter method.
-extern "C" {
-} // extern "C"
-
-// TODO: clean up, give variables real names
-namespace jj_3AA4 {
-extern "C" void* __dt__19soReflectModuleImplFv(void*, short);
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* fn_92_3AA4(void* object, short flag) {
-    if (object != 0) {
-        __dt__19soReflectModuleImplFv(object, -1);
-        if (flag > 0) {
-            __dl__FPv(object);
-        }
-    }
-    return object;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8E5C {
-struct Blob {
-    void* vptr;
-};
-
-struct Dispatch {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3(void*);
-};
-
-extern "C" {
-extern signed char lbl_92_bss_1AC;
-extern Blob lbl_92_bss_1B0;
-extern char lbl_92_bss_198[];
-void processUpdate__7FighterFv(void*);
-void __ct__18ftDonkeyTransactorFv(void*);
-void* __dt__18ftDonkeyTransactorFv(void*, int);
-void* __register_global_object(void* object, void* destructor, void* chain);
-}
-
-extern "C" void fn_92_8E5C(void* obj) {
-    processUpdate__7FighterFv(obj);
-    if (lbl_92_bss_1AC == 0) {
-        __ct__18ftDonkeyTransactorFv(&lbl_92_bss_1B0);
-        __register_global_object(&lbl_92_bss_1B0, (void*)__dt__18ftDonkeyTransactorFv, &lbl_92_bss_198);
-        lbl_92_bss_1AC = 1;
-    }
-    reinterpret_cast<Dispatch*>(&lbl_92_bss_1B0)
-        ->v3(*reinterpret_cast<void**>(reinterpret_cast<char*>(obj) + 0x60));
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8EE4 {
-struct DonkeyAccesser;
-
-struct DonkeyEventHandler {
-    unsigned char padding[0x60];
-    DonkeyAccesser* accesser;
-};
-
-class DonkeyStatusModule {
+// The catch module slots after catchCut (0x2C) that so/catch/so_catch_module.h leaves to its users (as in em_bucyulus.cpp).
+class ftDonkeyCatchModuleView : public soCatchModule {
 public:
-    virtual void slot08();
-    virtual void slot0C();
-    virtual void slot10();
-    virtual bool changeStatusRequest(int, DonkeyAccesser*);
-    virtual void slot18();
-    virtual void slot1C();
-    virtual void slot20();
-    virtual void slot24();
-    virtual void slot28();
-    virtual void slot2C();
-    virtual void slot30();
-    virtual void slot34();
-    virtual void slot38();
-    virtual void slot3C();
-    virtual void slot40();
-    virtual void slot44();
-    virtual int getStatusKind();
+    virtual void unk30();
+    virtual void cutConstraint();
+    virtual void unk38();
+    virtual void unk3C();
+    virtual void unk40(int); // 0x40, called with 0 before the carried fighter is let go
 };
 
-class DonkeyModule {
-public:
-    virtual void slot08();
-    virtual void slot0C();
-    virtual void slot10();
-    virtual void slot14();
-    virtual void slot18();
-    virtual void slot1C();
-    virtual void slot20();
-    virtual void slot24();
-    virtual void slot28();
-    virtual void slot2C();
-    virtual void slot30();
-    virtual void slot34();
-    virtual void slot38();
-    virtual void slot3C();
-    virtual void set(int);
-};
-
-struct DonkeyModules {
-    unsigned char padding00[0x3C];
-    DonkeyModule* module;
-    unsigned char padding40[0x30];
-    DonkeyStatusModule* status;
-};
-
-struct DonkeyAccesser {
-    unsigned char padding[0xD8];
-    DonkeyModules* modules;
-};
-
-extern "C" void notifyEventLink__7FighterFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti(
-    DonkeyEventHandler*, int*, DonkeyAccesser*, void*, int);
-
-extern "C" void fn_92_8EE4(
-    DonkeyEventHandler* self,
-    int* event,
-    DonkeyAccesser* accesser,
-    void* object,
-    int eventType)
-{
-    DonkeyStatusModule* status = accesser->modules->status;
-    int kind = status->getStatusKind();
-
-    switch (*event) {
+// While Donkey Kong carries someone (statuses 0x120-0x129, the cargo hold), link event 0x453 and the cut event 9 end the hold
+// (status 0x3B); event 9 first resets the catch module.
+void ftDonkey::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObj, int unk4) {
+    soStatusModule& status = moduleAccesser->getStatusModule();
+    int kind = status.getStatusKind();
+    switch (eventInfo->m_eventKind) {
     case 0x453:
         if (kind >= 0x120 && kind <= 0x129) {
-            status->changeStatusRequest(0x3B, self->accesser);
+            status.changeStatusRequest(0x3B, m_moduleAccesser);
             return;
         }
         break;
-
     case 9:
         if (kind >= 0x120 && kind <= 0x129) {
-            accesser->modules->module->set(0);
-            status->changeStatusRequest(0x3B, self->accesser);
+            static_cast<ftDonkeyCatchModuleView*>(static_cast<soCatchModule*>(moduleAccesser->m_enumerationStart->m_catchModule))->unk40(0);
+            status.changeStatusRequest(0x3B, m_moduleAccesser);
             return;
         }
         break;
     }
-
-    notifyEventLink__7FighterFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti(self, event, accesser, object, eventType);
-}
+    Fighter::notifyEventLink(eventInfo, moduleAccesser, stageObj, unk4);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_9E50 {
-extern "C" s32 g_soValueVariation;
+// ftManager::setParamPattern selects the shared parameter-table variation.
+extern int g_soValueVariation;
+#pragma dont_inline on
+int soValueAccesser::getValueVariation() { return g_soValueVariation; }
+#pragma dont_inline off
 
-extern "C" s32 getValueVariation__15soValueAccesserFv() {
-    return g_soValueVariation;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_AFF0 {
-extern "C" void* __dt__15soKineticEnergyFv(void*, short);
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* __dt__25ftKineticEnergyControllerFv(void* object, short deleting) {
-    if (object != 0) {
-        if (object != 0) {
-            short baseDeleting = 0;
-            __dt__15soKineticEnergyFv(object, baseDeleting);
-        }
-        if (deleting > 0) {
-            __dl__FPv(object);
-        }
-    }
-    return object;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_CAB4 {
-extern "C" void fn_92_8EE4(void*);
-
-extern "C" void fn_92_CAB4(void* self) {
-    fn_92_8EE4(reinterpret_cast<u8*>(self) - 0x54);
-}
-}
-
-void operator delete(void*);
-// TODO: clean up, give variables real names
-namespace jj_42E4 {
-
-extern "C" void* __dt__17soSoundModuleImplFv(void*, short);
-
-extern "C" void* fn_92_42E4(void* object, short deleting) {
-    if (object != 0) {
-        __dt__17soSoundModuleImplFv(static_cast<unsigned char*>(object) + 0xC, -1);
-        if (deleting > 0) {
-            operator delete(object);
-        }
-    }
-    return object;
-}
-}
+ftKineticEnergyController::~ftKineticEnergyController() { }
 
 #pragma dont_inline on
 ftVirtualNodeMatrixPool::~ftVirtualNodeMatrixPool() { }

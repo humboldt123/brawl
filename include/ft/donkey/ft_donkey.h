@@ -60,7 +60,9 @@ public:
             Heaps::HeapType nwModelInstHeap,
             Heaps::HeapType nwMotionInstHeap);
     virtual void onStart(int startKind);
+    virtual void processUpdate();
     virtual bool notifyEventCaptureStatus(soModuleAccesser* moduleAccesser, int taskId, int, int);
+    virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObj, int unk4);
     // The hooks the article mediator calls to start an article of the pool (HYPOTHESIS: names follow the module map).
     static bool activeArticle(wnDonkeyBarrelConga* weapon, soModuleAccesser* acc);
     static bool activeArticle1(wnDonkeySoundEffect* weapon, soModuleAccesser* acc);
