@@ -55,43 +55,25 @@ hkListAgent* hkListAgent::createListBAgent(const hkCdBody& bodyA, const hkCdBody
     return new hkListAgent(bodyA, bodyB, input, contactMgr);
 }
 
-// HYPOTHESIS: hkAgent1nMachine_Create (map name): sets up an empty track.
-extern "C" void fn_802FCB14(hkAgent1nTrack* track);
-
 // HYPOTHESIS: the track is constructed a second time in place before hkAgent1nMachine_Create (the target initialises
 // the in-place array twice, the second time behind a null test of the member address).
 hkListAgent::hkListAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) : hkCollisionAgent((int)contactMgr) {
     unkC = (int)input.m_dispatcher;
     new (&m_agentTrack) hkAgent1nTrack;
-    fn_802FCB14(&m_agentTrack);
+    hkAgent1nMachine_Create(m_agentTrack);
 }
 
-// Stand-ins for the member functions of the embedded object at 0x10 (other unit, not recovered yet).
-extern "C" void fn_802FC824(void* self, void* arg);
-extern "C" void fn_802FC988(void* self, float t0, float t1, void* arg);
-extern "C" void fn_802FC6AC(void* subObject, int pairData, int unk8);
-extern "C" void fn_802FEA54(void* subObject, void* args);
-
-// Argument block handed to fn_802FEA54 by updateShapeCollectionFilter (lives on the stack there).
-struct FilterArgs {
-    const hkCdBody* a;         // 0x00
-    const hkCdBody* b;         // 0x04
-    u32 bValue;                // 0x08 first word of b
-    hkCollisionInput* d; // 0x0C
-    int unk8;     // 0x10
-};
-
 void hkListAgent::cleanup() {
-    fn_802FC6AC(&m_agentTrack, unkC, unk8);
+    hkAgent1nMachine_Destroy(m_agentTrack, (hkCollisionDispatcher*)unkC, (hkContactMgr*)unk8);
     delete this;
 }
 
 void hkListAgent::invalidateTim(void* arg) {
-    fn_802FC824(&m_agentTrack, arg);
+    hkAgent1nMachine_InvalidateTim(m_agentTrack, *(hkCollisionInput*)arg);
 }
 
 void hkListAgent::warpTime(float t0, float t1, void* arg) {
-    fn_802FC988(&m_agentTrack, t0, t1, arg);
+    hkAgent1nMachine_WarpTime(m_agentTrack, t0, t1, *(hkCollisionInput*)arg);
 }
 
 // Runs the track on every child of the list in B: the hit list is all child keys, ended by the invalid key.
@@ -116,7 +98,7 @@ void hkListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bodyB,
         hitList[i] = i;
     }
     hitList[size] = 0xFFFFFFFF;
-    fn_802FCCF0(&m_agentTrack, &in3, list, (const u32*)hitList.m_data, size, output);
+    hkAgent1nMachine_Process(m_agentTrack, in3, *list, (const u32*)hitList.m_data, size, *(hkProcessCollisionOutput*)output);
     HK_TIMER_END();
 }
 
@@ -155,11 +137,11 @@ void hkListAgent::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hk
 }
 
 void hkListAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& d) {
-    FilterArgs args;
-    args.a = &a;
-    args.b = &b;
-    args.d = &d;
-    args.unk8 = unk8;
-    args.bValue = (u32)b.m_shape;
-    fn_802FEA54(&m_agentTrack, &args);
+    hkAgent1nVisitorInput vin;
+    vin.m_bodyA = &a;
+    vin.m_bodyB = &b;
+    vin.m_input = &d;
+    vin.m_contactMgr = (hkContactMgr*)unk8;
+    vin.m_collection = (const hkShapeCollection*)b.m_shape;
+    hkAgent1nMachine_UpdateShapeCollectionFilter(m_agentTrack, vin);
 }

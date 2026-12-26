@@ -80,13 +80,6 @@
 // agent's wrappers are called.
 #pragma auto_inline off
 
-// The agent track functions of hkAgent1nMachine.cpp; all act on the 0x30 sub-object.
-extern "C" void fn_802FC824(void* subObject, void* input);
-extern "C" void fn_802FC988(void* subObject, float oldTime, float newTime, void* input);
-extern "C" void fn_802FC6AC(void* subObject, void* pairData, int unk8);
-extern "C" void fn_802FEA54(void* subObject, void* args);
-extern "C" void fn_802FCB14(void* subObject);
-
 // Default convex radius of the convex shapes (Havok's hkConvexShapeDefaultRadius, 0.05).
 extern hkReal hkConvexShapeDefaultRadius;
 
@@ -243,15 +236,6 @@ struct SubObjectHead {
     u32 flags;    // 0x08
 };
 
-// Argument block handed to fn_802FEA54 by updateShapeCollectionFilter (lives on the stack there).
-struct FilterArgs {
-    const hkCdBody* a;         // 0x00
-    const hkCdBody* b;         // 0x04
-    u32 bValue;                // 0x08 first word of b
-    hkCollisionInput* d; // 0x0C
-    int unk8;     // 0x10
-};
-
 hkCollisionAgent* hkConvexListAgent::createConvexListAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
     if (contactMgr != 0) {
         return new hkConvexListAgent(bodyA, bodyB, input, contactMgr);
@@ -292,7 +276,7 @@ void hkConvexListAgent::invalidateTim(void* arg) {
     if (m_streamMode) {
         hkGskBaseAgent::invalidateTim(arg);
     } else {
-        fn_802FC824(subObject(), arg);
+        hkAgent1nMachine_InvalidateTim(*(hkAgent1nTrack*)subObject(), *(hkCollisionInput*)arg);
     }
 }
 
@@ -300,7 +284,7 @@ void hkConvexListAgent::warpTime(float t0, float t1, void* arg) {
     if (m_streamMode) {
         hkGskBaseAgent::warpTime(t0, t1, arg);
     } else {
-        fn_802FC988(subObject(), t0, t1, arg);
+        hkAgent1nMachine_WarpTime(*(hkAgent1nTrack*)subObject(), t0, t1, *(hkCollisionInput*)arg);
     }
 }
 
@@ -405,32 +389,27 @@ void hkConvexListAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinea
 
 void hkConvexListAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& d) {
     if (!(bool)m_streamMode) {
-        FilterArgs args;
-        args.a = &a;
-        args.b = &b;
-        args.d = &d;
-        args.unk8 = unk8;
-        args.bValue = (u32)b.m_shape;
-        fn_802FEA54(&m_manifold, &args);
+        hkAgent1nVisitorInput vin;
+        vin.m_bodyA = &a;
+        vin.m_bodyB = &b;
+        vin.m_input = &d;
+        vin.m_contactMgr = (hkContactMgr*)unk8;
+        vin.m_collection = (const hkShapeCollection*)b.m_shape;
+        hkAgent1nMachine_UpdateShapeCollectionFilter(*(hkAgent1nTrack*)&m_manifold, vin);
     }
 }
 
 void hkConvexListAgent::switchToStreamMode() {
     hkGskManifoldUtil::hkGskManifold_cleanup((hkGskManifold*)subObject(), (hkContactMgr*)unk8);
     m_streamMode = 0;
-    SubObjectHead* sub = (SubObjectHead*)subObject();
-    if (sub != 0) {
-        sub->head = (u8*)sub + 0xC;
-        sub->count = 0;
-        sub->flags = 0x80000001;
-    }
-    fn_802FCB14(subObject());
+    new (subObject()) hkAgent1nTrack;
+    hkAgent1nMachine_Create(*(hkAgent1nTrack*)subObject());
     m_unk7A = 0x19;
     streamUnk40() = 0.0f;
 }
 
 void hkConvexListAgent::switchToGskMode() {
-    fn_802FC6AC(subObject(), m_pairData, unk8);
+    hkAgent1nMachine_Destroy(*(hkAgent1nTrack*)subObject(), (hkCollisionDispatcher*)m_pairData, (hkContactMgr*)unk8);
     ((SubObjectHead*)subObject())->head = 0;
     m_streamMode = 1;
 }
@@ -439,7 +418,7 @@ void hkConvexListAgent::cleanup() {
     if (m_streamMode) {
         hkGskManifoldUtil::hkGskManifold_cleanup((hkGskManifold*)subObject(), (hkContactMgr*)unk8);
     } else {
-        fn_802FC6AC(subObject(), m_pairData, unk8);
+        hkAgent1nMachine_Destroy(*(hkAgent1nTrack*)subObject(), (hkCollisionDispatcher*)m_pairData, (hkContactMgr*)unk8);
     }
     delete this;
 }
@@ -597,8 +576,8 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
             hitList[i] = i;
         }
         hitList[size] = 0xFFFFFFFF;
-        fn_802FCCF0((hkAgent1nTrack*)subObject(), &in3, (const hkShapeCollection*)list,
-                    (const u32*)hitList.m_data, size, &output);
+        hkAgent1nMachine_Process(*(hkAgent1nTrack*)subObject(), in3, *(const hkShapeCollection*)list,
+                                 (const u32*)hitList.m_data, size, output);
     }
 end:
     unk79 = true;

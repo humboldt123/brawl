@@ -18,7 +18,6 @@
 // BYTES: expandAt moves the tail with the const-count helper (the loop reuses the start index register).
 #define HK_ARRAY_EXPAND_AT_COPY_BACKWARDS
 // The callers' prototype of hkAgent1nMachine_Process takes the output as void*; it is defined here with its real type.
-#define HK_AGENT1N_MACHINE_DEFINES_PROCESS
 #include <havok/hkAgent1nTrack.h>
 #include <havok/hkAgentNnMachine.h>
 #include <havok/hkCdBody.h>
@@ -89,7 +88,7 @@ typedef hkAgentEntry* (*hkAgent3ProcessFunc)(const hkAgent3ProcessInput& input, 
 
 // hkAgent1nMachine_Destroy (map name): destroys every agent of the track, frees each sector after its last entry and
 // finally the sector directory.
-extern "C" void fn_802FC6AC(hkAgent1nTrack& track, hkCollisionDispatcher* dispatcher, hkContactMgr* mgr) {
+void hkAgent1nMachine_Destroy(hkAgent1nTrack& track, hkCollisionDispatcher* dispatcher, hkContactMgr* mgr) {
     hkAgent1nSector* sector = (hkAgent1nSector*)track.m_sectors[0].m_sector;
     int i = 1;
     hkAgentEntry* entry = sector->getBegin();
@@ -131,7 +130,7 @@ done:
 
 // hkAgent1nMachine_InvalidateTim (map name): walks the track; the agents with time-of-impact information get their
 // separating plane reset before the agent's invalidateTim function runs.
-extern "C" void fn_802FC824(hkAgent1nTrack& track, hkCollisionInput& input) {
+void hkAgent1nMachine_InvalidateTim(hkAgent1nTrack& track, hkCollisionInput& input) {
     hkAgent1nSector* sector = (hkAgent1nSector*)track.m_sectors[0].m_sector;
     hkAgentEntry* entry = sector->getBegin();
     hkAgentEntry* end = sector->getEnd();
@@ -189,7 +188,7 @@ done:
 
 // hkAgent1nMachine_WarpTime (map name): moves the agents from oldTime to newTime; a separating plane that was not valid
 // at oldTime is invalidated.
-extern "C" void fn_802FC988(hkAgent1nTrack& track, hkReal oldTime, hkReal newTime, hkCollisionInput& input) {
+void hkAgent1nMachine_WarpTime(hkAgent1nTrack& track, hkReal oldTime, hkReal newTime, hkCollisionInput& input) {
     hkAgent1nSector* sector = (hkAgent1nSector*)track.m_sectors[0].m_sector;
     hkAgentEntry* entry = sector->getBegin();
     hkAgentEntry* end = sector->getEnd();
@@ -246,7 +245,7 @@ done:
 
 // hkAgent1nMachine_Create (map name): sets up an empty track: one sector that holds only the end entry, which has the
 // invalid key.
-extern "C" void fn_802FCB14(hkAgent1nTrack& track) {
+void hkAgent1nMachine_Create(hkAgent1nTrack& track) {
     track.m_sectors.clear();
     track.m_sectors.expandOne();
     hkAgent1nSector* sector = new hkAgent1nSector;
@@ -362,7 +361,7 @@ extern "C" void fn_802FDD08(hkAgent3ProcessInput& input, const hkShapeCollection
 // Agents with time-of-impact information are skipped while the plane kept from the last step still separates the
 // bodies. Unless the collection disables welding, the agents report their new contact points as potential contacts in a
 // local buffer and hkAgent1nMachine_Weld decides which of them become contact points.
-extern "C" void fn_802FCCF0(hkAgent1nTrack& track, hkAgent3ProcessInput& input, const hkShapeCollection& collection,
+void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input, const hkShapeCollection& collection,
                             const u32* hitList, int numHits, hkProcessCollisionOutput& output) {
     hkProcessCollisionOutput::PotentialInfo potentialContacts;
     hkProcessCollisionOutput::PotentialInfo* oldPotentialContacts = output.m_potentialContacts;
@@ -901,14 +900,6 @@ extern "C" void fn_802FDD08(hkAgent3ProcessInput& input, const hkShapeCollection
 
 // Input of the track visitors (0x18 bytes, copied for every visit), filled by the agents' updateShapeCollectionFilter.
 // HYPOTHESIS: the names.
-struct hkAgent1nVisitorInput {
-    const hkCdBody* m_bodyA;               // 0x00
-    const hkCdBody* m_bodyB;               // 0x04
-    const hkShapeCollection* m_collection; // 0x08
-    const hkCollisionInput* m_input;       // 0x0C
-    hkContactMgr* m_contactMgr;            // 0x10
-    void* unk14;                           // 0x14 not set by the callers
-};
 typedef hkAgentEntry* (*hkAgent1nVisitor)(hkAgent1nVisitorInput& vin, hkAgentEntry* entry, void* agentData);
 
 // hkAgent1nMachine_VisitAllAgents (map name): copies every agent of the track into fresh sectors (reusing the
@@ -997,7 +988,7 @@ extern "C" hkAgentEntry* fn_802FE97C(hkAgent1nVisitorInput& vin, hkAgentEntry* e
 }
 
 // hkAgent1nMachine_UpdateShapeCollectionFilter (map name)
-extern "C" void fn_802FEA54(hkAgent1nTrack& track, hkAgent1nVisitorInput& vin) {
+void hkAgent1nMachine_UpdateShapeCollectionFilter(hkAgent1nTrack& track, hkAgent1nVisitorInput& vin) {
     fn_802FE5C0(track, vin, &fn_802FE97C);
 }
 

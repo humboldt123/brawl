@@ -57,11 +57,6 @@
 #include <havok/hkAlgorithm.h>
 #include <havok/hkMoppAgent.h>
 
-// HYPOTHESIS: hkAgent1nMachine helpers (map names hkAgent1nMachine_Create / _Destroy) that work on m_list.
-extern "C" void fn_802FCB14(void* list);
-extern "C" void fn_802FC6AC(void* list, int a, int b);
-extern "C" void fn_802FC824(void* list);
-extern "C" void fn_802FC988(void* list);
 // HYPOTHESIS: the invalid shape key (0xFFFFFFFF), appended as the end marker of the sorted hit list.
 extern "C" const u32 lbl_8059EF58;
 // Dispatcher registration (map name hkCollisionDispatcher registration, not recovered yet).
@@ -71,7 +66,7 @@ extern "C" const u32 lbl_8059EF58;
 hkBvTreeStreamAgent::~hkBvTreeStreamAgent() {}
 
 void hkBvTreeStreamAgent::cleanup() {
-    fn_802FC6AC(&m_list, unkC, unk8);
+    hkAgent1nMachine_Destroy(m_list, (hkCollisionDispatcher*)unkC, (hkContactMgr*)unk8);
     delete this;
 }
 
@@ -112,24 +107,14 @@ void hkBvTreeStreamAgent::processCollision(const hkCdBody& bodyA, const hkCdBody
         }
         hkAlgorithm::quickSort(hitList.begin(), hitList.getSize());
         const hkShapeCollection* collection = ((const hkBvTreeShape*)bodyB.getShape())->getShapeCollection();
-        fn_802FCCF0(&m_list, &in3, collection, hitList.begin(), hitList.getSize(), output);
+        hkAgent1nMachine_Process(m_list, in3, *collection, hitList.begin(), hitList.getSize(), *(hkProcessCollisionOutput*)output);
     } else {
         const hkShapeCollection* collection = ((const hkBvTreeShape*)bodyB.getShape())->getShapeCollection();
-        fn_802FCCF0(&m_list, &in3, collection, 0, 0, output);
+        hkAgent1nMachine_Process(m_list, in3, *collection, 0, 0, *(hkProcessCollisionOutput*)output);
     }
     HK_TIMER_END_LIST_ACCESSORS();
 }
 #pragma pop
-
-extern "C" void fn_802FEA54(void* subObject, void* args);
-
-struct FilterArgs {
-    const hkCdBody* a;
-    const hkCdBody* b;
-    u32 bValue;
-    hkCollisionInput* c;
-    int unk8;
-};
 
 void hkBvTreeStreamAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
     const void* inner = b.m_shape;
@@ -141,23 +126,23 @@ void hkBvTreeStreamAgent::updateShapeCollectionFilter(const hkCdBody& a, const h
     unk10[6] = 0.0f;
     unk10[5] = 0.0f;
     unk10[4] = 0.0f;
-    u32 bValue = *(const u32*)((const char*)inner + 0x10);
-    FilterArgs args;
-    args.a = &a;
-    args.b = &b;
-    args.c = &c;
-    args.unk8 = unk8;
-    args.bValue = bValue;
-    fn_802FEA54(&m_list, &args);
+    const hkShapeCollection* collection = *(const hkShapeCollection* const*)((const char*)inner + 0x10);
+    hkAgent1nVisitorInput vin;
+    vin.m_bodyA = &a;
+    vin.m_bodyB = &b;
+    vin.m_input = &c;
+    vin.m_contactMgr = (hkContactMgr*)unk8;
+    vin.m_collection = collection;
+    hkAgent1nMachine_UpdateShapeCollectionFilter(m_list, vin);
 }
 
 // Both forward the list to hkAgent1nMachine (map names hkAgent1nMachine_InvalidateTim / _WarpTime).
 void hkBvTreeStreamAgent::invalidateTim(void* arg) {
-    fn_802FC824(&m_list);
+    hkAgent1nMachine_InvalidateTim(m_list, *(hkCollisionInput*)arg);
 }
 
 void hkBvTreeStreamAgent::warpTime(float t0, float t1, void* arg) {
-    fn_802FC988(&m_list);
+    hkAgent1nMachine_WarpTime(m_list, t0, t1, *(hkCollisionInput*)arg);
 }
 
 // Statistics collector slots used here (local view, as in hkBvTreeAgent.cpp). HYPOTHESIS: names.
@@ -224,7 +209,7 @@ hkBvTreeStreamAgent::hkBvTreeStreamAgent(const hkCdBody& bodyA, const hkCdBody& 
     unk10[6] = 0.0f;
     unk10[5] = 0.0f;
     unk10[4] = 0.0f;
-    fn_802FCB14(&m_list);
+    hkAgent1nMachine_Create(m_list);
 }
 #pragma pop
 
