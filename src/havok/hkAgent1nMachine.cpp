@@ -22,6 +22,7 @@
 #include <havok/hkCollisionDispatcher.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkConvexShape.h>
+#include <havok/hkGskCache.h>
 #include <havok/hkMonitorStream.h>
 #include <havok/hkMotionState.h>
 #include <havok/hkProcessCollisionOutput.h>
@@ -707,10 +708,6 @@ static inline int checkPotentialContact(const hkProcessCdPoint& contact, const h
     return HK_AGENT1N_WELD_DROP;
 }
 
-// hkGskCache.cpp (map name calculatePenetrationDepths).
-extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* shapeA, const hkConvexShape** shapesB,
-                           int numShapes, const hkTransform& aTb, hkContactPoint** outs);
-
 // hkAgent1nMachine_Weld (map name): turns the potential contacts of the step into contact points, without the ones that
 // hit an inner edge of the collection. Points in conflict (deep at the same spot with different normals) are paired by
 // the most opposite normals and their depths are computed again against both children together. In the end every
@@ -820,7 +817,7 @@ void hkAgent1nMachine_Weld(hkAgent3ProcessInput& input, const hkShapeCollection&
             shapes[1] = shapeJ;
             contactPoints[0] = &refI.m_contactPoint->m_contact;
             contactPoints[1] = &refJ.m_contactPoint->m_contact;
-            fn_8031ED68(input.m_bodyA->getTransform(), shapeA, shapes, 2, input.m_aTb, contactPoints);
+            hkCalcMultiPenetrationDepth(input.m_bodyA->getTransform(), shapeA, shapes, 2, input.m_aTb, contactPoints);
         }
         // The last two conflicts take the places of the pair.
         int last = conflicts[--numConflicts];

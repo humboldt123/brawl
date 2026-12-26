@@ -2,6 +2,7 @@
 
 #include <havok/hkBase.h>
 
+struct hkContactPoint;
 struct hkConvexShape;
 struct hkTransform;
 
@@ -46,3 +47,8 @@ struct hkGskCache {
     void operator=(const hkGskCache& other);
 #endif
 };
+
+// The penetration depth of shape A against several shapes B at once (aTb: B in A's frame), one contact point per
+// shape B in world space (map name hkCalcMultiPenetrationDepth). HYPOTHESIS: the parameter names.
+int hkCalcMultiPenetrationDepth(const hkTransform& transform, const hkConvexShape* shapeA, const hkConvexShape** shapesB,
+                                int numShapes, const hkTransform& aTb, hkContactPoint** outs);
