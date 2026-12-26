@@ -33,9 +33,6 @@ extern "C" bool fn_800C39D8(muCollection* collection);
 extern "C" nteFileDataPhoto* __ct__16nteFileDataPhotoFQ25Heaps8HeapType(void* mem, Heaps::HeapType heap);
 extern "C" void scanAll__12muCollectionFii(muCollection* collection, int unk, int unk2);
 extern "C" void scan__12muCollectionFiii(muCollection* collection, int drive, int unk, int unk2);
-extern "C" void fn_80153488(nteSection* section);
-extern "C" void fn_80153498(nteSection* section, int unk);
-extern "C" void fn_80153610(nteSection* section, void* data, s64 time, Heaps::HeapType heap, int unk, int unk2);
 extern "C" nw4r::g3d::ScnGroup* Construct__Q34nw4r3g3d12ScnMdlExpandFP12MEMAllocatorPUliPQ34nw4r3g3d6ScnMdl(
     MEMAllocator* allocator, u32* size, int capacity, nw4r::g3d::ScnMdl* scnMdl);
 extern "C" bool PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(nw4r::g3d::ScnGroup* expand,
@@ -44,11 +41,6 @@ extern "C" bool PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(nw4r:
 // HYPOTHESIS: IfSnapSaveTask::makeDataSizeMsg (0x800F227C has no map line of its own, still fn_) writes the
 // free size text and returns its length.
 extern "C" int fn_800F227C(IfSnapSaveTask* task, char* buf, u32 size, int unk);
-
-// HYPOTHESIS: the replay file data keeps its kind in the first word.
-struct IfSnapSaveFileData {
-    s32 m_kind;
-};
 
 // HYPOTHESIS: views of the game records read by the save flow.
 struct IfSnapSaveAppData {
@@ -146,29 +138,22 @@ IfSnapSaveTask* IfSnapSaveTask::create(nw4r::g3d::ResFile* resFile, nw4r::g3d::R
 IfSnapSaveTask* IfSnapSaveTask::create(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
                                        nw4r::g3d::ScnGroup* scnGroup, int drawPriority, void* fileData, void* unkA4,
                                        Heaps::HeapType heap, Heaps::HeapType heap2, Heaps::HeapType dataHeap) {
-    IfSnapSaveFileData* data = static_cast<IfSnapSaveFileData*>(fileData);
+    nteFileDataPhotoBase* data = static_cast<nteFileDataPhotoBase*>(fileData);
     static const u8 kinds[4] = { 0xFF, 0, 1, 2 };
     IfSnapSaveTask* task = new (heap) IfSnapSaveTask();
     Heaps::HeapType sectionHeap = dataHeap;
     if (dataHeap == 0xFF) {
         sectionHeap = heap2;
     }
-    fn_80153610(&task->m_section, data, OSGetTime(), sectionHeap, 0, 0);
+    task->m_section.createSection(data, OSGetTime(), sectionHeap, 0, 0);
     task->unkA4 = unkA4;
-    task->initProc(kinds[data->m_kind], resFile, resFile2, msgData, scnGroup, drawPriority, heap, heap2, dataHeap,
+    task->initProc(kinds[data->m_type], resFile, resFile2, msgData, scnGroup, drawPriority, heap, heap2, dataHeap,
                    false);
     return task;
 }
 
-IfSnapSaveTask::IfSnapSaveTask() : gfTask("IfSnapSave", Category_Info, 0xE, 6, true) {
-    m_scnGroup = NULL;
-    m_step = 0;
-    unk68 = 2;
-    unk6C = 0;
-    m_captureBuffer = NULL;
-    m_jpegBuffer = NULL;
-    m_result = 0;
-    fn_80153488(&m_section);
+IfSnapSaveTask::IfSnapSaveTask()
+    : gfTask("IfSnapSave", Category_Info, 0xE, 6, true), m_scnGroup(NULL), m_step(0), unk68(2), unk6C(0), m_captureBuffer(NULL), m_jpegBuffer(NULL), m_result(0) {
     unkA4 = NULL;
     unkA8 = 0;
     m_collection = NULL;
@@ -255,7 +240,6 @@ IfSnapSaveTask::~IfSnapSaveTask() {
     if (m_captureBuffer != NULL) {
         gfHeapManager::free(m_captureBuffer);
     }
-    fn_80153498(&m_section, -1);
 }
 
 void IfSnapSaveTask::createModel(nw4r::g3d::ResFile* resFile, int drawPriority, Heaps::HeapType heap,
@@ -692,8 +676,6 @@ void IfSnapSaveTask::photoStepSavingInit(IfSnapSaveTask* task) {
     g_gfShutdownManager.unkD = false;
 }
 
-// HYPOTHESIS: returns the data block of a save section (nt_etc_checkdata.o).
-extern "C" u32 fn_80153810(nteSection* section);
 void gmAddStageEditCount(u32 count);
 // BYTES: the key is passed by value in the symbol, but the original hands over the record's own key without a copy.
 extern "C" void overwriteIf1000__12muCollectionFQ212muCollection7FileKeyii(muCollection* collection,
@@ -715,7 +697,7 @@ s32 IfSnapSaveTask::photoStepSavingMain(IfSnapSaveTask* task) {
                 stageEdit->m_isNew = (task->unk68 == 0) == (stageEdit->m_cursor == 0);
                 task->unkD8 = stageEdit->m_isNew;
             }
-            data = fn_80153810(&task->m_section);
+            data = reinterpret_cast<u32>(task->m_section.getData());
             size = task->m_section.getSize();
             if (task->unkD8 != 0) {
                 overwriteIf1000__12muCollectionFQ212muCollection7FileKeyii(
@@ -1123,7 +1105,7 @@ static inline int getDirection() {
     return 0;
 }
 extern "C" void setData__16nteFileDataPhotoFPvUl(void*, const void*, unsigned int);
-extern "C" void fn_80153610(void*, void*, int, int, int, int, int);
+extern "C" void createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(void*, void*, int, int, int, int, int);
 extern "C" void* fn_800F27C8(void*, const void*, unsigned int);
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
 extern "C" int fn_800F2AEC(Self* self) {
@@ -1162,9 +1144,9 @@ extern "C" int fn_800F2AEC(Self* self) {
             p[0] = (((u8*)g_GameGlobal->getGlobalRecordMenuDatap())[0x28] >> 7) & 1;
             *(u32*)(p + 4) = 0x19000;
             setData__16nteFileDataPhotoFPvUl(self->objectbc, self->buffer88, 0x19008);
-            fn_80153610(self->object9c, self->objectbc, self->c8, self->cc, self->d4, 0, 0);
+            createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(self->object9c, self->objectbc, self->c8, self->cc, self->d4, 0, 0);
             void* buffer = self->buffer84;
-            fn_80153610(self->object9c, self->objectbc, self->c8, self->cc, self->d4, 0, 0);
+            createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(self->object9c, self->objectbc, self->c8, self->cc, self->d4, 0, 0);
             self->objecta4 = buffer;
         }
         break;

@@ -13,22 +13,10 @@
 // The task of the stage selection that lists and loads the custom stage files (module sora_menu_sel_stage), and the
 // table of the stages on the pages of the stage selection.
 
-// HYPOTHESIS: the state of the SD card drive that gfCollectionIO keeps (main module).
-struct gfDriveState {
-    u8 m_isReady;
-    int m_status;   // 0x4
-    int m_unk8;
-    int m_unkC;
-};
-extern "C" gfDriveState lbl_80423690;
-
 // gfCollectionIO::isDropReady()
 extern "C" int fn_800390C8(gfCollectionIO* io);
 
 // nteSection: constructor, setSection and destructor (in the main module).
-extern "C" nteSection* fn_80153488(nteSection* section);
-extern "C" int fn_80153504(nteSection* section, void* data);
-extern "C" void fn_80153498(nteSection* section, int flags);
 
 muSelectStageFileTask::muSelectStageFileTask()
     : gfTask("muSelectStageFileTask", gfTask::Category_Menu, 15, 8, true),
@@ -75,7 +63,7 @@ void muSelectStageFileTask::exit() {
 // BYTES: processDefault calls the function in the original.
 extern "C" gfDriveState* fn_11_7870() __attribute__((never_inline));
 extern "C" gfDriveState* fn_11_7870() {
-    return &lbl_80423690;
+    return &g_gfCollectionIODriveState;
 }
 
 // What a state does when it starts, and in every frame (it returns the next state).
@@ -309,7 +297,7 @@ void muSelectStageFileTask::copyFileData(gfCollSummaryStageEdit* summary, int de
     *dst = 0;
     fn_802608BC(work, summary->unk80, summary->m_dataSize, data->m_image, 0x12C00, 6, 1, 0);
     DCFlushRange(data->m_image, 0x12C00);
-    data->m_unkC = summary->m_unk78 != 0;
+    data->m_vfFreeBlocks = summary->m_unk78 != 0;
     data->m_type = type;
 }
 
@@ -325,7 +313,7 @@ int muSelectStageFileTask::isDropReady() {
 }
 
 int muSelectStageFileTask::mainStepDevNotReady(muSelectStageFileTask* task) {
-    if (lbl_80423690.m_isReady != 0) {
+    if (g_gfCollectionIODriveState.m_isReady != 0) {
         return State_Idle;
     }
     return task->m_state;
@@ -437,23 +425,20 @@ int muSelectStageFileTask::mainStepEditDataLoading(muSelectStageFileTask* task) 
     int error;
     switch (io->m_result) {
     case 0: {
-        section = static_cast<nteSection*>(operator new(sizeof(nteSection), Heaps::MenuInstance));
-        if (section != NULL) {
-            section = fn_80153488(section);
-        }
-        fn_80153504(section, io->m_listData);
+        section = new (Heaps::MenuInstance) nteSection;
+        section->setSection(reinterpret_cast<nteSectionData*>(io->m_listData));
         error = 2;
         nteFileDataStage* stage = static_cast<nteFileDataStage*>(section->extractData(Heaps::MenuResource));
         if (stage != NULL) {
             // The payload follows the header of the data block.
-            const u8* data = stage->unkC + 0x34;
+            const u8* data = stage->m_data + 0x34;
             if (*reinterpret_cast<const u32*>(data) == *reinterpret_cast<const u32*>("ED01")) {
                 memcpy(g_GameGlobal->m_stageEditData, data, offsetof(gmStageEditData, m_unk2470));
                 error = 0;
             }
             delete stage;
         }
-        fn_80153498(section, 1);
+        delete section;
         gfHeapManager::free(io->m_listData);
         break;
     }

@@ -23,7 +23,7 @@
 /// Function names come from the sora_menu_collect_viewer map.
 
 // 0x10 bytes of the game data: two words that tell how the files of each medium are counted
-extern int lbl_80423690[4];
+extern int g_gfCollectionIODriveState[4];
 
 // main.dol function that has no name yet: the status of a pad of the controller.
 extern "C" gfPadStatus fn_800B9F90(muMenuController* controller, int unk);
@@ -554,7 +554,7 @@ void muCollectionViewer::createMuCollection(int kind) {
 
 int muCollectionViewer::getCurFreeBlock() {
     Work* work = m_work;
-    int* table = lbl_80423690;
+    int* table = g_gfCollectionIODriveState;
     if (work->m_curMedia == 0) {
         return table[3];
     }

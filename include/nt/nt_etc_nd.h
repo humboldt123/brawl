@@ -4,8 +4,8 @@
 #include <types.h>
 
 // The DWC NAND-download (Nd) file list entry, laid out as in the DWC Nd SDK (DWC_ND_FILENAME_LEN 32,
-// DWC_ND_EXPLAIN_LEN 50, DWC_ND_PARAM_LEN 10). 0xB0 bytes each (nteND::run allocates 20 in 0xDC0).
-struct DWCNdFileInfo {
+// DWC_ND_EXPLAIN_LEN 50, DWC_ND_PARAM_LEN 10); the name is from the parameter of nteCheckData::selectDLFile. 0xB0 bytes each (nteND::run allocates 20 in 0xDC0).
+struct nteDLFileEntry {
     char name[32 + 1];
     u16 explain[50 + 1];
     char param1[10 + 1];
@@ -13,20 +13,20 @@ struct DWCNdFileInfo {
     char param3[10 + 1];
     u32 size; // compared with the destination buffer size before DWC_NdGetFileAsync
 };
-static_assert(sizeof(DWCNdFileInfo) == 0xB0, "DWCNdFileInfo size");
+static_assert(sizeof(nteDLFileEntry) == 0xB0, "nteDLFileEntry size");
 
-// HYPOTHESIS: names for the request owner's interface; nteND::run calls slot 0 when a request ends and
+// HYPOTHESIS: the name of the request owner's interface (the method names are nteCheckData's); nteND::run calls slot 0 when a request ends and
 // slot 1 to pick the file to download (it returns an index and fills the destination buffer).
 class nteNDListener {
 public:
-    virtual void onRequestEnd(int request, int error, u32 size) = 0;
-    virtual int selectFile(DWCNdFileInfo* files, int count, void** buffer, u32* bufferSize) = 0;
+    virtual void notifyDoneNDProc(s32 request, s32 error, u32 size) = 0;
+    virtual s32 selectDLFile(nteDLFileEntry* files, s32 count, void** buffer, u32* bufferSize) = 0;
 };
 
-// HYPOTHESIS: names for the error owner's interface; nteND::_errorMonitor passes it the DWC error.
+// HYPOTHESIS: the name of the error owner's interface; nteND::_errorMonitor passes it the DWC error.
 class nteNDErrorListener {
 public:
-    virtual void onError(s32 errorCode, s32 errorType) = 0;
+    virtual void showError(s32 errorCode, s32 errorType) = 0;
 };
 
 class nteND : public gfThread {
