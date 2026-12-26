@@ -45,6 +45,7 @@
 #include <ut/ut_list.h>
 #include <so/so_suspend.h>
 #include <so/kinetic/so_kinetic_energy.h>
+#include <so/kinetic/so_kinetic_energy_null.h>
 #include <so/so_value_accesser.h>
 #include <wn/weapon.h>
 #include <so/sound/so_sound_3d_generator_accesser_impl.h>

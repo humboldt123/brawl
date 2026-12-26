@@ -1,18 +1,7 @@
-#define SO_ARRAY_SPLIT_VECTOR_CTOR
-#include <ft/builder/ft_dol_array_list.h>
-#include <ft/ft_class_info_impl.h>
-#include <ft/zako/ft_zako.h>
-#include <ft/zako/ft_zako_extend_param_accesser.h>
-#include <ft/zako/ft_zako_impl.h>
+#define FT_ZAKO_UNIT_ACCESSER FT_ZAKO_EXTEND_PARAM_ACCESSER(Girl, Fighter_Zako_Girl)
+#include <ft/zako/ft_zako_unit.h>
 
 #define FT_BC ftZakoGirlBuildConfig
-#define FT_NOINLINE_SKIP_SHARED_DEFS
 #include <ft/builder/ft_builder_noinline.h>
 
-ftZakoGirlExtendParamAccesser g_ftZakoGirlExtendParamAccesser;
-
-ftClassInfoImpl<Fighter_Zako_Girl, ftZakoGirl> g_ftClassInfoZakoGirl;
-
-FT_ZAKO_IMPL(Girl)
-
-FT_ZAKO_ON_ACTIVATE(Girl)
+FT_ZAKO_UNIT_BODY(Girl)

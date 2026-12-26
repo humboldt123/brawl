@@ -38,7 +38,12 @@ public:
 template <typename T>
 class soItemManageModuleBuilder<ftZakoNullItemManageModuleBuildConfig<T> > {
 public:
-    soItemManageModuleBuilder(soModuleAccesser*, void*) { }
+    // BYTES: naming the two unused parameters makes MWCC's inliner expand the module accesser builder into the fighter
+    // constructors and leave the module builders out of line, like the original.
+    soItemManageModuleBuilder(soModuleAccesser* moduleAccesser, void* itemNodeData) {
+        (void)moduleAccesser;
+        (void)itemNodeData;
+    }
     void* getModule() { return g_soItemManageModuleNull; }
 };
 
@@ -66,6 +71,7 @@ class ftZakoGirlBuildConfig : public ftZakoBuildConfig { };
 class ftZakoChildBuildConfig : public ftZakoBuildConfig { };
 class ftZakoBallBuildConfig : public ftZakoBuildConfig { };
 
+// BYTES: the destructors are spelled out; the original emits the destructor tree of the builder right after the constructor.
 #define FT_ZAKO_CLASS(NAME)                                                 \
     class ftZako##NAME : public ftFighterBuilder<ftZako##NAME##BuildConfig> { \
         soArrayContractibleTable<const soStatusData> m_statusTable;         \
@@ -75,10 +81,11 @@ class ftZakoBallBuildConfig : public ftZakoBuildConfig { };
                      Heaps::HeapType instHeap,                              \
                      Heaps::HeapType nwModelInstHeap,                       \
                      Heaps::HeapType nwMotionInstHeap);                     \
+        virtual ~ftZako##NAME() { }                                         \
         virtual bool checkTransitionStatus(u32 status);                     \
         virtual void onActivate();                                          \
-        virtual bool isHeartSwapEnableCondition();                          \
-        virtual bool setMetal(bool setStatus, float health, int unk3);      \
+        virtual bool setMetal(bool setStatus, float health, int unk3) { return false; } \
+        virtual bool isHeartSwapEnableCondition() { return false; }         \
     };
 
 FT_ZAKO_CLASS(Boy)
