@@ -59,6 +59,18 @@ public:
     grNewpork(const char* taskName) : grMadein(taskName) { setupMelee(); }
     virtual ~grNewpork();
 
+    // HYPOTHESIS: the map of sora_adv_stage names it grGimmick::setGimmickSoundID (weak, in gr_adventure_king_statue.o);
+    // it is declared here because our grGimmick lacks it.
+    void setGimmickSoundID(u32 index, int sndId, u32 repeatFrame, Vec2f offsetPos = Vec2f(0.0f, 0.0f)) {
+        if (sndId > 0) {
+            m_soundEffects[index].m_id = sndId;
+            m_soundEffects[index].m_repeatFrame = repeatFrame;
+            m_soundEffects[index].m_nodeIndex = 0;
+            m_soundEffects[index].m_endFrame = 0;
+            m_soundEffects[index].m_offsetPos = offsetPos;
+        }
+    }
+
     // Gives a Chimera ground its attack (power 100, a sphere of the given size at the offset on the given node) and, for the model, its sounds and footsteps.
     void thisIsUltimateChimera(float size, Vec3f* offset, u32 nodeIndex, bool withSounds) __attribute__((never_inline));
     void seEntryUltimateChimera() __attribute__((never_inline));
@@ -100,8 +112,7 @@ struct stNewporkSeq {
     int m_tag;
     int m_line;
 
-    stNewporkSeq();
-    stNewporkSeq(int tag, int line) : m_tag(tag), m_line(line) { }
+    stNewporkSeq(const int& tag = 0, int line = 0) : m_tag(tag), m_line(line) { }
 };
 
 // New Pork City: the Viking boat plank breaks when it is hit often enough, a limousine drives through at random and

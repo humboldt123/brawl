@@ -49,7 +49,9 @@ static_assert(sizeof(grGimmickMotionGroundData) == 0x1E4, "Class is wrong size!"
 // HYPOTHESIS: the layout that the inline constructors of these st_trigger_actor_common.o callbacks fill (class names
 // from the sora_melee map and the RTTI of their vtables).
 class stActTriggerMotionBind : public stTriggerCB {
+#ifndef ST_TRIGGER_CB_OWN_WORD
     u32 unk8;
+#endif
     grGimmick* m_gimmick;  // 0xC
     u32 unk10;
     u8 unk14;
@@ -72,7 +74,9 @@ public:
 static_assert(sizeof(stActTriggerMotionBind) == 0x24, "Class is wrong size!");
 
 class stActTriggerMotionStop : public stTriggerCB {
+#ifndef ST_TRIGGER_CB_OWN_WORD
     u32 unk8;
+#endif
     grGimmick* m_gimmick;  // 0xC
     u32 unk10;
     u8 unk14;

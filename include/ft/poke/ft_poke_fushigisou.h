@@ -30,12 +30,12 @@ typedef soCollisionCatchModuleBuildConfigParts<5, soCollisionCatchModuleImpl> ft
 typedef soLinkModuleBuildConfigCap<6, soLinkModuleImpl> ftPokeFushigisouLinkModuleBuildConfig;
 typedef soStatusModuleBuildConfig<283, soGeneralWorkBuildConfig<18, 14, 2>, 274, 71, soTransitionModuleBuildConfig<ftStatusTransitionTypeList> > ftPokeFushigisouStatusModuleBuildConfig;
 
-SO_DECLARE_STATUS_PROC_VECTOR(283, ());
+SO_DECLARE_STATUS_PROC_VECTOR(283, (s32));
 template <>
 class soArraySelectHolder<1, soArrayVector<soStatusUniqProcess*, 283>, soArrayNull<soStatusUniqProcess*> > {
 public:
     soArrayVector<soStatusUniqProcess*, 283> m_array;
-    soArraySelectHolder() : m_array() { }
+    soArraySelectHolder() : m_array(0) { }
     ~soArraySelectHolder() { }
     soArrayVector<soStatusUniqProcess*, 283>* get() { return &m_array; }
 };

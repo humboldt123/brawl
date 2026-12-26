@@ -35,7 +35,7 @@ __dt__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<3,64,514,0
 __dt__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<2,64,514,0,0,1,0,8>>Fv = .text:0x000027DC; // type:function size:0x8C
 __dt__81soAnimCmdControlUnitBuilder<50soAnimCmdControlUnitBuildConfig<1,2,514,0,0,1,0,8>>Fv = .text:0x00002868; // type:function size:0x8C
 __dt__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildConfigDisguise<0,1,313,313,0,1,0,8>>Fv = .text:0x000028F4; // type:function size:0x98
-__dt__115soArraySelectHolder<1,36soArrayVector<PC13acAni = .text:0x0000298C; // type:function size:0x5C
+__dt__115soArraySelectHolder<1,36soArrayVector<PC13acAnimCmdConv,313>,51soSingletonHolder<30soArrayNull<PC13acAnimCmdConv>>>Fv = .text:0x0000298C; // type:function size:0x5C
 __dt__49soModuleAccesserBuilder<22ftGameWatchBuildConfig>Fv = .text:0x000029E8; // type:function size:0x2AC
 __dt__66soGlowModuleBuilder<43soGlowModuleBuildConfig<16ftGlowModuleImpl>>Fv = .text:0x00002C94; // type:function size:0x5C
 __dt__66soSlowModuleBuilder<43soSlowModuleBuildConfig<16soSlowModuleImpl>>Fv = .text:0x00002CF0; // type:function size:0x5C
@@ -185,7 +185,7 @@ __dt__71soCatchModuleBuilder<47soCatchModuleBuildConfig<1,17soCatchModuleImpl>>F
 __dt__73soDamageModuleBuilder<48soDamageModuleBuildConfig<19soDamageModuleActor>>Fv = .text:0x00007B28; // type:function size:0x74
 __dt__96soCollisionCatchModuleBuilder<63soCollisionCatchModuleBuildConfig<26soCollisionCatchModuleImpl>>Fv = .text:0x00007B9C; // type:function size:0x6C
 __dt__154soCollisionShieldModuleBuilder<119soCollisionShieldModuleBuildConfigGroups<4,1,1,39soCollisionShieldEventPresenterAbsorber,27soCollisionShieldModuleImpl>>Fv = .text:0x00007C08; // type:function size:0x90
-__dt__156soCollisionShieldModuleBuilder<121soCollisionShieldModuleBuildConfigGroups<3,20,2,40soCollisionShieldEventPresenterReflector,27soCollisionShieldModuleImpl>>Fv = .text:0x00007C98; // type:function size:0x90
+__dt__159soCollisionShieldModuleBuilder<124soCollisionReflectorModuleBuildConfigGroups<3,20,2,40soCollisionShieldEventPresenterReflector,27soCollisionShieldModuleImpl>>Fv = .text:0x00007C98; // type:function size:0x90
 __dt__152soCollisionShieldModuleBuilder<117soCollisionShieldModuleBuildConfigGroups<2,1,1,37soCollisionShieldEventPresenterShield,27soCollisionShieldModuleImpl>>Fv = .text:0x00007D28; // type:function size:0x90
 __dt__104soCollisionHitModuleBuilder<73soCollisionHitModuleBuildConfig<0,20,1,24soCollisionHitModuleImpl,1023,1>>Fv = .text:0x00007DB8; // type:function size:0x84
 __dt__111soCollisionAttackModuleBuilder<77soCollisionAttackModuleBuildConfig<0,5,2,27soCollisionAttackModuleImpl,5,1,1>>Fv = .text:0x00007E3C; // type:function size:0x84

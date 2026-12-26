@@ -1,4 +1,6 @@
 // TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR // BYTES: the null mediator teardown is inlined (as in ft_luigi.cpp).
+#define SO_SOUND_3D_GENERATOR_ACCESSER_INLINE_DTOR // BYTES: the articles' sound builder expands this empty teardown (as in ft_sonic.cpp).
 #define FT_POOL_ROOT_NONPOLYMORPHIC
 #define SO_GENERAL_WORK_BOUNDED_CLEAR
 #define SO_INSTANCE_MANAGER_FULL_PROPERTY_DTOR_OUT_OF_LINE
@@ -9,8 +11,44 @@
 #define FT_GAMEWATCH_ARTICLE_POOLS
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
+// These observer lists of the articles call their shared sora_melee destructors (as in ft_luigi.cpp).
+#include <so/event/so_event_system.h>
+class soStatusEventObserver;
+class soAnimCmdEventObserver;
+class soLinkEventObserver;
+class soArticleEventObserver;
+template <> class soEventUnitWithWorkArea<soStatusEventObserver, 16> : public soEventUnitImpl<soStatusEventObserver> {
+    soInstanceManagerFullPropertyVector<soStatusEventObserver*, 16> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soStatusEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soAnimCmdEventObserver, 32> : public soEventUnitImpl<soAnimCmdEventObserver> {
+    soInstanceManagerFullPropertyVector<soAnimCmdEventObserver*, 32> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soAnimCmdEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soLinkEventObserver, 2> : public soEventUnitImpl<soLinkEventObserver> {
+    soInstanceManagerFullPropertyVector<soLinkEventObserver*, 2> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soLinkEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soArticleEventObserver, 2> : public soEventUnitImpl<soArticleEventObserver> {
+    soInstanceManagerFullPropertyVector<soArticleEventObserver*, 2> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soArticleEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
 #include <so/anim/so_anim_obj.h>
 #include <ft/builder/ft_dol_array_list.h>
+// BYTES: this command-pointer vector uses the shared sora_melee destructor.
+template <> soArrayVector<ftAnimCmdConvPtr, 313>::~soArrayVector();
 #include <ft/ft_class_info_impl.h>
 #include <ft/gamewatch/ft_gamewatch.h>
 #include <ft/gamewatch/ft_gamewatch_extend_param_accesser.h>
@@ -34,6 +72,7 @@ template <> soArrayVector<soStatusUniqProcess*, 4>::~soArrayVector();
 #undef WN_ARTICLE_NATIVE_BUILDERS
 #define FT_BC ftGameWatchBuildConfig
 #include <ft/builder/ft_builder_noinline.h>
+#include <ft/builder/ft_builder_article.h>
 #include <wn/gamewatch/wn_game_watch_octopus_link_event_collision.h>
 #include <so/so_slow.h>
 
@@ -136,23 +175,21 @@ template soCollisionShieldModuleBuilder<ftGameWatchCollisionReflectorBaseModuleB
 template soCollisionShieldModuleBuilder<ftGameWatchCollisionAbsorberModuleBuildConfig>::soCollisionShieldModuleBuilder(soModuleAccesser*, int, gfTask::Category);
 #pragma dont_inline off
 
-// HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
-extern "C" {
-extern soStatusUniqProcess lbl_107_bss_15C;
-extern soStatusUniqProcess lbl_107_bss_16C;
-extern soStatusUniqProcess lbl_107_bss_1BC;
-extern soStatusUniqProcess lbl_107_bss_17C;
-extern soStatusUniqProcess lbl_107_bss_19C;
-extern soStatusUniqProcess lbl_107_bss_1AC;
-extern soStatusUniqProcess lbl_107_bss_1CC;
-extern soStatusUniqProcess lbl_107_bss_1DC;
-extern soStatusUniqProcess lbl_107_bss_1EC;
-extern soStatusUniqProcess lbl_107_bss_1FC;
-extern soStatusUniqProcess lbl_107_bss_20C;
-extern soStatusUniqProcess lbl_107_bss_21C;
-extern soStatusUniqProcess lbl_107_bss_22C;
-extern soStatusUniqProcess lbl_107_bss_23C;
-}
+// The status process instances of the other units of the module.
+extern soStatusUniqProcess g_ftGamewatchStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftGamewatchStatusUniqProcessSpecialHiStart;
+extern soStatusUniqProcess g_ftGamewatchStatusUniqProcessFinalStart;
+extern soStatusUniqProcess g_ftGamewatchStatusUniqProcessSpecialHiFall;
+extern soStatusUniqProcess g_ftGamewatchStatusUniqProcessSpecialLwCatch;
+extern soStatusUniqProcess g_ftGamewatchStatusUniqProcessSpecialLwShoot;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalWalk;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalDash;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalRun;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalRunBrake;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalTurn;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalTurnRun;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalLanding;
+extern soStatusUniqProcess g_ftGameWatchStatusUniqProcessFinalSwim;
 extern soStatusUniqProcess g_ftGamewatchStatusUniqProcessSpecialLw;
 
 // HYPOTHESIS: the turn module's second interface is not declared yet; the constructor calls slot 0x30 of its vtable with 1
@@ -194,33 +231,33 @@ ftGameWatch::ftGameWatch(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_GameWatch)), m_animObj() {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[39] = {0};
-    processes[1] = &lbl_107_bss_15C;
-    processes[2] = &lbl_107_bss_16C;
-    processes[4] = &lbl_107_bss_1BC;
-    processes[5] = &lbl_107_bss_17C;
+    processes[1] = &g_ftGamewatchStatusUniqProcessSpecialS;
+    processes[2] = &g_ftGamewatchStatusUniqProcessSpecialHiStart;
+    processes[4] = &g_ftGamewatchStatusUniqProcessFinalStart;
+    processes[5] = &g_ftGamewatchStatusUniqProcessSpecialHiFall;
     processes[7] = &g_ftGamewatchStatusUniqProcessSpecialLw;
-    processes[8] = &lbl_107_bss_19C;
-    processes[9] = &lbl_107_bss_1AC;
-    processes[12] = &lbl_107_bss_1CC;
-    processes[13] = &lbl_107_bss_1DC;
-    processes[14] = &lbl_107_bss_1EC;
-    processes[15] = &lbl_107_bss_1FC;
-    processes[16] = &lbl_107_bss_20C;
-    processes[17] = &lbl_107_bss_20C;
-    processes[18] = &lbl_107_bss_21C;
-    processes[25] = &lbl_107_bss_22C;
-    processes[26] = &lbl_107_bss_22C;
-    processes[27] = &lbl_107_bss_23C;
-    processes[28] = &lbl_107_bss_23C;
-    processes[29] = &lbl_107_bss_23C;
-    processes[30] = &lbl_107_bss_1CC;
-    processes[31] = &lbl_107_bss_1DC;
-    processes[32] = &lbl_107_bss_1EC;
-    processes[33] = &lbl_107_bss_1FC;
-    processes[34] = &lbl_107_bss_20C;
-    processes[35] = &lbl_107_bss_20C;
-    processes[36] = &lbl_107_bss_21C;
-    processes[37] = &lbl_107_bss_23C;
+    processes[8] = &g_ftGamewatchStatusUniqProcessSpecialLwCatch;
+    processes[9] = &g_ftGamewatchStatusUniqProcessSpecialLwShoot;
+    processes[12] = &g_ftGameWatchStatusUniqProcessFinalWalk;
+    processes[13] = &g_ftGameWatchStatusUniqProcessFinalDash;
+    processes[14] = &g_ftGameWatchStatusUniqProcessFinalRun;
+    processes[15] = &g_ftGameWatchStatusUniqProcessFinalRunBrake;
+    processes[16] = &g_ftGameWatchStatusUniqProcessFinalTurn;
+    processes[17] = &g_ftGameWatchStatusUniqProcessFinalTurn;
+    processes[18] = &g_ftGameWatchStatusUniqProcessFinalTurnRun;
+    processes[25] = &g_ftGameWatchStatusUniqProcessFinalLanding;
+    processes[26] = &g_ftGameWatchStatusUniqProcessFinalLanding;
+    processes[27] = &g_ftGameWatchStatusUniqProcessFinalSwim;
+    processes[28] = &g_ftGameWatchStatusUniqProcessFinalSwim;
+    processes[29] = &g_ftGameWatchStatusUniqProcessFinalSwim;
+    processes[30] = &g_ftGameWatchStatusUniqProcessFinalWalk;
+    processes[31] = &g_ftGameWatchStatusUniqProcessFinalDash;
+    processes[32] = &g_ftGameWatchStatusUniqProcessFinalRun;
+    processes[33] = &g_ftGameWatchStatusUniqProcessFinalRunBrake;
+    processes[34] = &g_ftGameWatchStatusUniqProcessFinalTurn;
+    processes[35] = &g_ftGameWatchStatusUniqProcessFinalTurn;
+    processes[36] = &g_ftGameWatchStatusUniqProcessFinalTurnRun;
+    processes[37] = &g_ftGameWatchStatusUniqProcessFinalSwim;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 39);
     // HYPOTHESIS: the common data record (+0x8c) holds a sphere (node index as a float, centre, radius) that is installed as the
     // shape of the absorber (the bucket of Oil Panic), group 0.
@@ -352,63 +389,25 @@ bool ftGameWatch::activeArticle6(wnGameWatchNormalWeapon* weapon, soModuleAccess
 }
 
 // ---- the article holders --------------------------------------------------------------------------------------------
-// What the constructor of one of the articles is given: the kind record of the owner (kind 0, sub kind GameWatch, copied into the
-// descriptor), the heap module and the data block of the fighter kind.
-// HYPOTHESIS: the original builds these in the holder constructor itself.
-struct ftGameWatchArticleDataTag {
-    bool m_unused;
-    bool m_resourceGroup;
-    ftGameWatchArticleDataTag() : m_unused(false), m_resourceGroup(false) { }
-};
-
 struct ftGameWatchArticleKind : wnArticleKindInfo {
     ftGameWatchArticleKind() {
         kind = 0;
         subKind = Fighter_GameWatch;
     }
-};
-
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument (the copy lives in the frame of the caller).
-struct ftGameWatchArticleBuildInfo : wnArticleBuildInfo {
-    ftGameWatchArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
-    }
+    s32 getSubKind() const { return subKind; } // HYPOTHESIS: accessor spelling (as in ft_dedede.cpp)
 };
 
 // The data blocks of the articles come from the common data accessor of sora_melee (only declared here).
 extern "C" void* fn_27_149844(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
 
-template <class W> struct ftGameWatchArticleTraits;
-#define FT_GAMEWATCH_TRAITS(W, DATA, ID, GETTER) \
-    template <> struct ftGameWatchArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftGameWatchArticleDataTag tag; \
-            return static_cast<const DATA*>(GETTER(&g_ftCommonDataAccesser, Fighter_GameWatch, &tag.m_resourceGroup)); \
-        } \
-    };
-#define FT_GAMEWATCH_TRAITS_MEMBER(W, DATA, ID, GETTER) \
-    template <> struct ftGameWatchArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftGameWatchArticleDataTag tag; \
-            return static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(Fighter_GameWatch, &tag.m_resourceGroup)); \
-        } \
-    };
-
-FT_GAMEWATCH_TRAITS(wnGameWatchSausage, wnGameWatchSausageData, 0, fn_27_149844)
-FT_GAMEWATCH_TRAITS_MEMBER(wnGameWatchRescue, wnGameWatchRescueData, 1, getWeaponData<wnGameWatchRescueData>)
-FT_GAMEWATCH_TRAITS_MEMBER(wnGameWatchParachute, wnGameWatchParachuteData, 2, getWeaponData<wnGameWatchParachuteData>)
-FT_GAMEWATCH_TRAITS_MEMBER(wnGameWatchPanel, wnGameWatchPanelData, 3, getWeaponData<wnGameWatchPanelData>)
-FT_GAMEWATCH_TRAITS_MEMBER(wnGameWatchOil, wnGameWatchOilData, 4, getWeaponData<wnGameWatchOilData>)
-FT_GAMEWATCH_TRAITS_MEMBER(wnGameWatchOctopus, wnGameWatchOctopusData, 5, getWeaponData<wnGameWatchOctopusData>)
-FT_GAMEWATCH_TRAITS_MEMBER(wnGameWatchNormalWeapon, wnGameWatchNormalWeaponData, 6, getWeaponData<wnGameWatchNormalWeaponData>)
-
-// Every article of the fighter is built by this constructor from the data of the fighter kind.
-template <class W>
-wnArticleHolder<W>::wnArticleHolder(soModuleAccesser* acc) : soInstancePoolRoot(acc),
-    m_instance(ftGameWatchArticleTraits<W>::ArticleId, ftGameWatchArticleBuildInfo(ftGameWatchArticleKind(), static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)), ftGameWatchArticleTraits<W>::getData()) { }
+// Every article of the fighter is built from the data of the fighter kind.
+FT_DEFINE_ARTICLE_HOLDER(, wnGameWatchSausage, wnGameWatchSausageData, 0, ftGameWatchArticleKind, fn_27_149844)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnGameWatchRescue, const wnGameWatchRescueData, 1, ftGameWatchArticleKind, getWeaponData<wnGameWatchRescueData>)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnGameWatchParachute, const wnGameWatchParachuteData, 2, ftGameWatchArticleKind, getWeaponData<wnGameWatchParachuteData>)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnGameWatchPanel, const wnGameWatchPanelData, 3, ftGameWatchArticleKind, getWeaponData<wnGameWatchPanelData>)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnGameWatchOil, const wnGameWatchOilData, 4, ftGameWatchArticleKind, getWeaponData<wnGameWatchOilData>)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnGameWatchOctopus, const wnGameWatchOctopusData, 5, ftGameWatchArticleKind, getWeaponData<wnGameWatchOctopusData>)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnGameWatchNormalWeapon, const wnGameWatchNormalWeaponData, 6, ftGameWatchArticleKind, getWeaponData<wnGameWatchNormalWeaponData>)
 
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 
@@ -425,7 +424,6 @@ template wnArticleHolder<wnGameWatchPanel>::~wnArticleHolder();
 template wnArticleHolder<wnGameWatchOil>::~wnArticleHolder();
 template wnArticleHolder<wnGameWatchOctopus>::~wnArticleHolder();
 template wnArticleHolder<wnGameWatchNormalWeapon>::~wnArticleHolder();
-template wnArticleHolder<wnGameWatchSausage>::wnArticleHolder(soModuleAccesser*);
 template <class Mediator>
 wnSelectedArticleMediator<Mediator>::~wnSelectedArticleMediator() { }
 template <class Mediator, int N>

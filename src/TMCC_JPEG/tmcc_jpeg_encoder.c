@@ -1397,12 +1397,10 @@ void TMCC_JPEGENC_PutStreamWithCheck(TMCC_Bitstream* bs, int bits, int len) {
 }
 
 int fn_8026C930(TMCC_UsrParam* usr, int count, u8* pixels, int limit) {
+    int rst, done, skip, total, w, h, x, y;
+    int ret;
     TMCC_Encoder* enc = usr->unk0;
     TMCC_ImageInfo* img = &enc->img;
-    int x, y, w, h, total;
-    int skip = 0;
-    int done = 0;
-    int rst, ret;
 
     usr->unk58 = pixels;
     usr->unk64 = (u16*)pixels;
@@ -1411,6 +1409,8 @@ int fn_8026C930(TMCC_UsrParam* usr, int count, u8* pixels, int limit) {
     if (img->unk9 != 0 || img->unk8 != 0) {
         return fn_8026D53C(enc, usr, count, limit);
     }
+    skip = 0;
+    done = 0;
     w = img->width;
     h = img->height;
     total = w * h;
@@ -1425,8 +1425,8 @@ int fn_8026C930(TMCC_UsrParam* usr, int count, u8* pixels, int limit) {
                 skip = 0;
                 fn_8026D514(&enc->outStream, &usr->unk10);
             }
-            x++;
             done++;
+            x++;
             if (--rst == 0) {
                 TMCC_JPEGENC_PutRstMarkerRC(enc);
                 rst = enc->unk10;
@@ -1454,11 +1454,10 @@ int fn_8026C930(TMCC_UsrParam* usr, int count, u8* pixels, int limit) {
 }
 
 int fn_8026B544(TMCC_UsrParam* usr, int count, u8* pixels) {
+    int rst, done, total, w, h, x, y;
+    int ret;
     TMCC_Encoder* enc = usr->unk0;
     TMCC_ImageInfo* img = &enc->img;
-    int x, y, w, h, total;
-    int done = 0;
-    int rst, ret;
 
     usr->unk58 = pixels;
     usr->unk64 = (u16*)pixels;
@@ -1467,6 +1466,7 @@ int fn_8026B544(TMCC_UsrParam* usr, int count, u8* pixels) {
     if (img->unk9 != 0 || img->unk8 != 0) {
         return fn_80269C98(enc, usr, count);
     }
+    done = 0;
     w = img->width;
     h = img->height;
     total = w * h;
@@ -1477,8 +1477,8 @@ int fn_8026B544(TMCC_UsrParam* usr, int count, u8* pixels) {
         while (x < w && done < count) {
             ret = enc->compFn(x, y, img);
             if (ret < 0) return ret;
-            x++;
             done++;
+            x++;
             if (--rst == 0) {
                 TMCC_JPEGENC_PutMaker(&enc->outStream, (enc->restartCount & 7) + 0xFFD0);
                 enc->restartCount++;
@@ -1737,34 +1737,37 @@ int fn_8026E8C0(TMCC_ImageInfo* img, TMCC_UsrParam* usr) {
 }
 
 int fn_8026EBE4(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
-    int rowTile;
-    u16* row;
-    int r, g, b;
     u16 pix;
+    u16* row;
+    int rowTile;
+    u8 r;
+    int g;
+    u16* src;
     u8* pY;
+    int b;
     u8* pCb;
     u8* pCr;
-    u16* src;
-    int i, j;
-    int w, h, xEnd, yEnd;
-    int ySkip, cSkip;
+    int i;
+    int j;
+    int w;
+    int h;
+    int xEnd;
+    int yEnd;
     int tileStride;
 
     pY = (u8*)mcu->data;
+    tileStride = usr->unk48 >> 2;
     pCb = (u8*)mcu->data + 0x80;
     pCr = (u8*)mcu->data + 0xC0;
     w = 16 / usr->unk2C;
     h = 8 / usr->unk2C;
-    ySkip = 16 - w;
-    cSkip = ySkip >> 1;
     xEnd = x + w;
     yEnd = y + h;
     src = usr->unk64;
-    tileStride = usr->unk48 >> 2;
 
     for (j = y; j < yEnd; j++) {
+        row = ((j & 3) << 2) + src;
         rowTile = (j >> 2) * tileStride;
-        row = src + ((j & 3) << 2);
         for (i = x; i < xEnd; i += 2) {
             pix = row[(i & 3) + (((i >> 2) + rowTile) << 4)];
             r = (s8)(pix >> 8) & 0xF8;
@@ -1781,48 +1784,52 @@ int fn_8026EBE4(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
             pY[1] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
             pY += 2;
         }
-        pY += ySkip;
-        pCb += cSkip;
-        pCr += cSkip;
+        pY += 16 - w;
+        pCb += (16 - w) >> 1;
+        pCr += (16 - w) >> 1;
     }
     return 0;
 }
 
 int fn_8026ED68(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
-    int rowTile;
     u16* row;
-    int r, g, b;
-    u16 pix;
+    int rowTile;
+    int yOdd;
+    u16* src;
+    int g;
+    int j;
     u8* pY;
+    u16 pix;
+    int r;
+    int b;
     u8* pCb;
     u8* pCr;
-    u16* src;
-    int i, j;
-    int w, xEnd, yEnd;
-    int ySkip, cSkip;
+    int i;
+    int w;
+    int xEnd;
+    int yEnd;
     int tileStride;
 
     pY = (u8*)mcu->data;
+    tileStride = usr->unk48 >> 2;
     pCb = (u8*)mcu->data + 0x100;
     pCr = (u8*)mcu->data + 0x140;
     w = 16 / usr->unk2C;
-    ySkip = 16 - w;
-    cSkip = ySkip >> 1;
     xEnd = x + w;
     yEnd = y + w;
     src = usr->unk64;
-    tileStride = usr->unk48 >> 2;
 
     for (j = y; j < yEnd; j++) {
-        rowTile = (j >> 2) * tileStride;
         row = src + ((j & 3) << 2);
+        rowTile = (j >> 2) * tileStride;
+        yOdd = j & 1;
         for (i = x; i < xEnd; i += 2) {
             pix = row[(i & 3) + (((i >> 2) + rowTile) << 4)];
             r = (s8)(pix >> 8) & 0xF8;
             g = (s8)(pix >> 3) & 0xFC;
             b = (s8)(pix << 3) & 0xF8;
             pY[0] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
-            if ((j & 1) == 0) {
+            if (yOdd == 0) {
                 *pCb++ = ((b - pY[0]) * 0x90 + 0x80) >> 8;
                 *pCr++ = ((r - pY[0]) * 0xB7 + 0x80) >> 8;
             }
@@ -1834,46 +1841,45 @@ int fn_8026ED68(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
             pY[1] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
             pY += 2;
         }
-        pY += ySkip;
-        if ((j & 1) == 0) {
-            pCb += cSkip;
-            pCr += cSkip;
+        pY += 16 - w;
+        if (yOdd == 0) {
+            pCb += (16 - w) >> 1;
+            pCr += (16 - w) >> 1;
         }
     }
     return 0;
 }
 
 int fn_8026E9B4(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
-    int rowTile;
-    u16* row;
-    int r, g, b;
-    u16 pix;
-    u8* pY;
-    u8* pCb;
-    u8* pCr;
     u16* src;
-    int i, j;
-    int w, h, xEnd, yEnd;
-    int ySkip, cSkip;
+    u16 g;
+    u8* pY;
+    u16 pix;
+    int b;
+    u8 r;
+    int w;
+    u8* pCb;
+    int h;
+    u8* pCr;
+    int i;
+    int xEnd;
+    int yEnd;
+    int j;
     int tileStride;
 
+    tileStride = usr->unk48 >> 2;
     pY = (u8*)mcu->data;
     pCb = (u8*)mcu->data + 0x100;
     pCr = (u8*)mcu->data + 0x140;
     w = 32 / usr->unk2C;
     h = 8 / usr->unk2C;
-    ySkip = 32 - w;
-    cSkip = ySkip >> 2;
     xEnd = x + w;
     yEnd = y + h;
     src = usr->unk64;
-    tileStride = usr->unk48 >> 2;
 
     for (j = y; j < yEnd; j++) {
-        rowTile = (j >> 2) * tileStride;
-        row = src + ((j & 3) << 2);
         for (i = x; i < xEnd; i += 4) {
-            pix = row[(i & 3) + (((i >> 2) + rowTile) << 4)];
+            pix = src[(i & 3) + (((i >> 2) + ((j >> 2) * tileStride)) << 4) + ((j & 3) << 2)];
             r = (s8)(pix >> 8) & 0xF8;
             g = (s8)(pix >> 3) & 0xFC;
             b = (s8)(pix << 3) & 0xF8;
@@ -1881,28 +1887,28 @@ int fn_8026E9B4(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
             *pCb++ = ((b - pY[0]) * 0x90 + 0x80) >> 8;
             *pCr++ = ((r - pY[0]) * 0xB7 + 0x80) >> 8;
 
-            pix = row[((i + 1) & 3) + ((((i + 1) >> 2) + rowTile) << 4)];
+            pix = src[((i + 1) & 3) + ((((i + 1) >> 2) + ((j >> 2) * tileStride)) << 4) + ((j & 3) << 2)];
             r = (s8)(pix >> 8) & 0xF8;
             g = (s8)(pix >> 3) & 0xFC;
             b = (s8)(pix << 3) & 0xF8;
             pY[1] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
 
-            pix = row[((i + 2) & 3) + ((((i + 2) >> 2) + rowTile) << 4)];
+            pix = src[((i + 2) & 3) + ((((i + 2) >> 2) + ((j >> 2) * tileStride)) << 4) + ((j & 3) << 2)];
             r = (s8)(pix >> 8) & 0xF8;
             g = (s8)(pix >> 3) & 0xFC;
             b = (s8)(pix << 3) & 0xF8;
             pY[2] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
 
-            pix = row[((i + 3) & 3) + ((((i + 3) >> 2) + rowTile) << 4)];
+            pix = src[((i + 3) & 3) + ((((i + 3) >> 2) + ((j >> 2) * tileStride)) << 4) + ((j & 3) << 2)];
             r = (s8)(pix >> 8) & 0xF8;
             g = (s8)(pix >> 3) & 0xFC;
             b = (s8)(pix << 3) & 0xF8;
             pY[3] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
             pY += 4;
         }
-        pY += ySkip;
-        pCb += cSkip;
-        pCr += cSkip;
+        pY += 32 - w;
+        pCb += (32 - w) >> 2;
+        pCr += (32 - w) >> 2;
     }
     return 0;
 }
@@ -1913,11 +1919,17 @@ int fn_8026EEF8(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
     u8* pCr;
     int rowTile;
     u16* row;
-    int r, g, b;
-    u16 pix;
+    int r;
+    int g;
     u16* src;
-    int i, j;
-    int w, h, xEnd, yEnd;
+    u16 pix;
+    int b;
+    int i;
+    int j;
+    int w;
+    int h;
+    int xEnd;
+    int yEnd;
     int tileStride;
 
     pY = (u8*)mcu->data;
@@ -1982,11 +1994,17 @@ int fn_8026F0E0(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
     u8* pCr;
     int rowTile;
     u16* row;
-    int r, g, b;
-    u16 pix;
+    int r;
+    int g;
     u16* src;
-    int i, j;
-    int w, h, xEnd, yEnd;
+    u16 pix;
+    int b;
+    int i;
+    int j;
+    int w;
+    int h;
+    int xEnd;
+    int yEnd;
     int tileStride;
 
     pY = (u8*)mcu->data;
@@ -2170,39 +2188,44 @@ int fn_8026DF60(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
 }
 
 int fn_8026E104(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
-    int rowTile;
     u16* row;
-    int r, g, b;
+    int rowTile;
+    int yOdd;
+    int j;
+    int g;
+    u16* src;
+    int b;
     u8* pY;
+    int r;
     u8* pCb;
     u8* pCr;
-    u16* src;
-    int i, j;
-    int w, xEnd, yEnd;
-    int ySkip, cSkip;
+    int i;
+    int w;
+    int xEnd;
+    int yEnd;
     int tileStride;
 
     pY = (u8*)mcu->data;
     pCb = (u8*)mcu->data + 0x100;
+    tileStride = (usr->unk48 >> 2) << 1;
     pCr = (u8*)mcu->data + 0x140;
     w = 16 / usr->unk2C;
-    ySkip = 16 - w;
-    cSkip = ySkip >> 1;
     xEnd = x + w;
     yEnd = y + w;
     src = usr->unk64;
-    tileStride = (usr->unk48 >> 2) << 1;
 
     for (j = y; j < yEnd; j++) {
+        row = src;
+        row += (j & 3) << 2;
         rowTile = (j >> 2) * tileStride;
-        row = src + ((j & 3) << 2);
+        yOdd = j & 1;
         for (i = x; i < xEnd; i += 2) {
             g = row[(i & 3) + (((((i >> 2) << 1) + rowTile) + 1) << 4)];
             r = row[(i & 3) + ((((i >> 2) << 1) + rowTile) << 4)] & 0xFF;
             b = g & 0xFF;
             g >>= 8;
             pY[0] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
-            if ((j & 1) == 0) {
+            if (yOdd == 0) {
                 *pCb++ = ((b - pY[0]) * 0x90 + 0x80) >> 8;
                 *pCr++ = ((r - pY[0]) * 0xB7 + 0x80) >> 8;
             }
@@ -2214,10 +2237,10 @@ int fn_8026E104(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
             pY[1] = (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
             pY += 2;
         }
-        pY += ySkip;
-        if ((j & 1) == 0) {
-            pCb += cSkip;
-            pCr += cSkip;
+        pY += 16 - w;
+        if (yOdd == 0) {
+            pCb += (16 - w) >> 1;
+            pCr += (16 - w) >> 1;
         }
     }
     return 0;
@@ -2496,16 +2519,35 @@ int fn_8026E6A8(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
 
 void fn_8026BBF0(s8* src, int* dst, int stride) {
     int tmp[64];
-    u8* in = (u8*)src;
-    int* out = tmp;
     int i;
-    int t0, t1, t2, t3, t4, t5, t6, t7;
-    int t10, t11, t12, t13;
-    int s0, s1, s2;
-    int z1, z2, z3, z4, z5, z11, z13;
+    int s0;
+    int z2;
+    int t0;
+    int t11;
     int* s;
+    int t1;
+    int t2;
+    int t3;
+    int t4;
+    int t5;
+    int t6;
+    int t7;
+    int z3;
+    int t10;
+    int t12;
+    int t13;
+    int s1;
+    int s2;
+    int z1;
+    u8* in;
+    int z4;
+    int z11;
+    int z13;
+    int* out;
     int* d;
 
+    in = (u8*)src;
+    out = tmp;
     for (i = 0; i < 8; i++) {
         t0 = in[0] + in[7];
         t7 = in[0] - in[7];
@@ -2515,34 +2557,27 @@ void fn_8026BBF0(s8* src, int* dst, int stride) {
         t5 = in[2] - in[5];
         t3 = in[3] + in[4];
         t4 = in[3] - in[4];
-
-        s2 = t6 + t7;
         s0 = t4 + t5;
-        s1 = t5 + t6;
-
         t10 = t0 + t3;
+        s1 = t5 + t6;
         t11 = t1 + t2;
         t12 = t1 - t2;
         t13 = t0 - t3;
-
         z1 = ((t13 + t12) * 0x2D41) >> 14;
         out[0] = t10 + t11 - 1024;
         out[32] = t10 - t11;
         out[16] = t13 + z1;
         out[48] = t13 - z1;
-
+        s2 = t6 + t7;
         z2 = (s0 * 0x3B21 - s2 * 0x187E) >> 14;
         z4 = (s2 * 0x3B21 + s0 * 0x187E) >> 14;
         z3 = (s1 * 0x2D41) >> 14;
-
         z11 = t7 + z3;
         z13 = t7 - z3;
-
         out[8] = z11 + z4;
         out[56] = z11 - z4;
         out[24] = z13 - z2;
         out[40] = z13 + z2;
-
         in += stride;
         out++;
     }
@@ -2556,37 +2591,29 @@ void fn_8026BBF0(s8* src, int* dst, int stride) {
         t6 = s[1] - s[6];
         t2 = s[2] + s[5];
         t5 = s[2] - s[5];
-        t3 = s[3] + s[4];
-        t4 = s[3] - s[4];
-
-        s2 = t6 + t7;
-        s0 = t4 + t5;
-        s1 = t5 + t6;
-
-        t13 = t0 - t3;
         t12 = t1 - t2;
+        t3 = s[3] + s[4];
+        t13 = t0 - t3;
+        t4 = s[3] - s[4];
+        s2 = t6 + t7;
+        s1 = t5 + t6;
+        s0 = t4 + t5;
         t10 = t0 + t3;
         t11 = t1 + t2;
-
         z1 = ((t13 + t12) * 0x2D41) >> 14;
         d[0] = t10 + t11;
         d[32] = t10 - t11;
         d[16] = t13 + z1;
         d[48] = t13 - z1;
-
-        z5 = (s0 - s2) * 0x187E;
-        z2 = (s0 * 0x22A3 + z5) >> 14;
-        z4 = (s2 * 0x539F + z5) >> 14;
+        z2 = (s0 * 0x22A3 + (s0 - s2) * 0x187E) >> 14;
+        z4 = (s2 * 0x539F + (s0 - s2) * 0x187E) >> 14;
         z3 = (s1 * 0x2D41) >> 14;
-
-        z13 = t7 - z3;
         z11 = t7 + z3;
-
+        z13 = t7 - z3;
         d[40] = z13 + z2;
         d[24] = z13 - z2;
         d[8] = z11 + z4;
         d[56] = z11 - z4;
-
         s += 8;
         d++;
     }
@@ -2594,52 +2621,65 @@ void fn_8026BBF0(s8* src, int* dst, int stride) {
 
 void fn_8026BDE8(s8* src, int* dst, int stride) {
     int tmp[64];
-    int t0, t1, t2, t3, t4, t5, t6, t7;
-    int t10, t11, t12, t13;
-    int s0, s1, s2;
-    int z1, z2, z3, z4, z5, z11, z13;
-    s8* in = src;
-    int* out = tmp;
     int i;
+    int s0;
+    int z2;
+    int t0;
+    int t10;
     int* s;
+    int t1;
+    int t2;
+    int t3;
+    int t4;
+    int t12;
+    int t6;
+    int t7;
+    int z3;
+    int t11;
+    int t5;
+    int t13;
+    int s1;
+    int s2;
+    int z1;
+    s8* in;
+    int z4;
+    int z11;
+    int z13;
     int* d;
+    int* out;
 
+    in = src;
+    out = tmp;
     for (i = 0; i < 8; i++) {
         t0 = in[0] + in[7];
         t7 = in[0] - in[7];
-        t3 = in[3] + in[4];
-        t4 = in[3] - in[4];
-        t2 = in[2] + in[5];
-        t5 = in[2] - in[5];
         t1 = in[1] + in[6];
         t6 = in[1] - in[6];
-
+        t2 = in[2] + in[5];
+        t5 = in[2] - in[5];
+        t3 = in[3] + in[4];
+        t4 = in[3] - in[4];
         s0 = t4 + t5;
-        t13 = t0 - t3;
-        t12 = t1 - t2;
-        s2 = t6 + t7;
         t10 = t0 + t3;
         s1 = t5 + t6;
         t11 = t1 + t2;
-
+        t12 = t1 - t2;
+        t13 = t0 - t3;
         z1 = ((t13 + t12) * 0x2D41) >> 14;
         out[0] = t10 + t11;
         out[32] = t10 - t11;
         out[16] = t13 + z1;
         out[48] = t13 - z1;
-
+        s2 = t6 + t7;
         z2 = (s0 * 0x3B21 - s2 * 0x187E) >> 14;
         z4 = (s2 * 0x3B21 + s0 * 0x187E) >> 14;
         z3 = (s1 * 0x2D41) >> 14;
-
         z11 = t7 + z3;
         z13 = t7 - z3;
-
         out[8] = z11 + z4;
         out[56] = z11 - z4;
         out[24] = z13 - z2;
         out[40] = z13 + z2;
-
         in += stride;
         out++;
     }
@@ -2653,37 +2693,29 @@ void fn_8026BDE8(s8* src, int* dst, int stride) {
         t6 = s[1] - s[6];
         t2 = s[2] + s[5];
         t5 = s[2] - s[5];
-        t3 = s[3] + s[4];
-        t4 = s[3] - s[4];
-
-        s2 = t6 + t7;
-        s0 = t4 + t5;
-        s1 = t5 + t6;
-
-        t13 = t0 - t3;
         t12 = t1 - t2;
+        t3 = s[3] + s[4];
+        t13 = t0 - t3;
+        t4 = s[3] - s[4];
+        s2 = t6 + t7;
+        s1 = t5 + t6;
+        s0 = t4 + t5;
         t10 = t0 + t3;
         t11 = t1 + t2;
-
         z1 = ((t13 + t12) * 0x2D41) >> 14;
         d[0] = t10 + t11;
         d[32] = t10 - t11;
         d[16] = t13 + z1;
         d[48] = t13 - z1;
-
-        z5 = (s0 - s2) * 0x187E;
-        z2 = (s0 * 0x22A3 + z5) >> 14;
-        z4 = (s2 * 0x539F + z5) >> 14;
+        z2 = (s0 * 0x22A3 + (s0 - s2) * 0x187E) >> 14;
+        z4 = (s2 * 0x539F + (s0 - s2) * 0x187E) >> 14;
         z3 = (s1 * 0x2D41) >> 14;
-
-        z13 = t7 - z3;
         z11 = t7 + z3;
-
+        z13 = t7 - z3;
         d[40] = z13 + z2;
         d[24] = z13 - z2;
         d[8] = z11 + z4;
         d[56] = z11 - z4;
-
         s += 8;
         d++;
     }
@@ -2764,12 +2796,15 @@ int fn_8026CE80(int* block, TMCC_CompInfo* comp) {
 }
 
 int fn_8026A3B8(TMCC_Encoder* enc) {
-    TMCC_Bitstream* bs = &enc->outStream;
-    int* qChr = enc->qChr;
-    const int* zz = enc->zigzag;
-    int* qLum;
+    TMCC_Bitstream* bs;
     int i;
+    int* qChr;
+    const int* zz;
+    int* qLum;
 
+    bs = &enc->outStream;
+    qChr = enc->qChr;
+    zz = enc->zigzag;
     TMCC_JPEGENC_PutWord(bs, 0xFFD8);
     TMCC_JPEGENC_PutWord(bs, 0xFFDB);
     TMCC_JPEGENC_PutWord(bs, 0x43);
@@ -3175,8 +3210,10 @@ void fn_8026C45C(TMCC_Encoder* enc) {
 }
 
 void fn_8026C0AC(TMCC_Encoder* enc) {
-    int huffSize[256];
+    u32 huffSize[256];
     int huffCode[256];
+    int tblIdx;
+    int k;
     const u8* bits;
     const u8* vals;
     struct {
@@ -3184,11 +3221,11 @@ void fn_8026C0AC(TMCC_Encoder* enc) {
         void* unk4;
         void* unk8;
     }* tbl;
-    int tblIdx;
-    int i, j, k;
-    u8 lastK;
+    int i;
     u16 code;
     u8 si;
+    int j;
+    u8 lastK;
 
     for (tblIdx = 0; tblIdx < 4; tblIdx++) {
         switch (tblIdx) {
@@ -3251,10 +3288,13 @@ void fn_8026C0AC(TMCC_Encoder* enc) {
             } while (huffSize[k] != si);
         }
 
-        for (k = 0; k < lastK; k++) {
-            ((int*)tbl->unk4)[vals[k]] = huffCode[k];
-            ((int*)tbl->unk8)[vals[k]] = huffSize[k];
-        }
+        k = 0;
+        do {
+            int v = vals[k];
+            ((int*)tbl->unk4)[v] = huffCode[k];
+            ((int*)tbl->unk8)[v] = huffSize[k];
+            k++;
+        } while (k < lastK);
         tbl->unk0 = lastK;
     }
 }
@@ -3301,12 +3341,17 @@ void fn_8026A7D0(TMCC_Encoder* enc) {
         enc->img.yFmt = 0;
         enc->img.compY.stride = 32;
         enc->img.compY.dcPred = 0;
+        {
+            int* p;
         minQ = 0x10000;
+        p = qLum;
         for (i = 0; i < 64; i++) {
-            q = 0x10000 / qLum[i];
+            q = 0x10000 / *p;
             if (minQ > q) minQ = q;
+            p++;
         }
         enc->img.compY.unkC = minQ;
+        }
         enc->img.compY.unk10 = (TMCC_CompHuff*)&enc->huffTbl[0];
         enc->img.compY.unk14 = qLum;
         enc->img.compY.unk18 = (int*)zz;
@@ -3322,12 +3367,17 @@ void fn_8026A7D0(TMCC_Encoder* enc) {
         enc->img.compY.nextFmt = 0;
         enc->img.compCb.stride = 8;
         enc->img.compCb.dcPred = 0;
+        {
+            int* p;
         minQ = 0x10000;
+        p = qChr;
         for (i = 0; i < 64; i++) {
-            q = 0x10000 / qChr[i];
+            q = 0x10000 / *p;
             if (minQ > q) minQ = q;
+            p++;
         }
         enc->img.compCb.unkC = minQ;
+        }
         enc->img.compCb.unk10 = (TMCC_CompHuff*)&enc->huffTbl[2];
         enc->img.compCb.unk14 = qChr;
         enc->img.compCb.unk18 = (int*)zz;
@@ -3368,12 +3418,17 @@ void fn_8026A7D0(TMCC_Encoder* enc) {
         enc->img.yFmt = 2;
         enc->img.compY.stride = 16;
         enc->img.compY.dcPred = 0;
+        {
+            int* p;
         minQ = 0x10000;
+        p = qLum;
         for (i = 0; i < 64; i++) {
-            q = 0x10000 / qLum[i];
+            q = 0x10000 / *p;
             if (minQ > q) minQ = q;
+            p++;
         }
         enc->img.compY.unkC = minQ;
+        }
         enc->img.compY.unk10 = (TMCC_CompHuff*)&enc->huffTbl[0];
         enc->img.compY.unk14 = qLum;
         enc->img.compY.unk18 = (int*)zz;
@@ -3389,12 +3444,17 @@ void fn_8026A7D0(TMCC_Encoder* enc) {
         enc->img.compY.nextFmt = 2;
         enc->img.compCb.stride = 8;
         enc->img.compCb.dcPred = 0;
+        {
+            int* p;
         minQ = 0x10000;
+        p = qChr;
         for (i = 0; i < 64; i++) {
-            q = 0x10000 / qChr[i];
+            q = 0x10000 / *p;
             if (minQ > q) minQ = q;
+            p++;
         }
         enc->img.compCb.unkC = minQ;
+        }
         enc->img.compCb.unk10 = (TMCC_CompHuff*)&enc->huffTbl[2];
         enc->img.compCb.unk14 = qChr;
         enc->img.compCb.unk18 = (int*)zz;
@@ -3435,12 +3495,17 @@ void fn_8026A7D0(TMCC_Encoder* enc) {
         enc->img.yFmt = 1;
         enc->img.compY.stride = 16;
         enc->img.compY.dcPred = 0;
+        {
+            int* p;
         minQ = 0x10000;
+        p = qLum;
         for (i = 0; i < 64; i++) {
-            q = 0x10000 / qLum[i];
+            q = 0x10000 / *p;
             if (minQ > q) minQ = q;
+            p++;
         }
         enc->img.compY.unkC = minQ;
+        }
         enc->img.compY.unk10 = (TMCC_CompHuff*)&enc->huffTbl[0];
         enc->img.compY.unk14 = qLum;
         enc->img.compY.unk18 = (int*)zz;
@@ -3456,12 +3521,17 @@ void fn_8026A7D0(TMCC_Encoder* enc) {
         enc->img.compY.nextFmt = 1;
         enc->img.compCb.stride = 8;
         enc->img.compCb.dcPred = 0;
+        {
+            int* p;
         minQ = 0x10000;
+        p = qChr;
         for (i = 0; i < 64; i++) {
-            q = 0x10000 / qChr[i];
+            q = 0x10000 / *p;
             if (minQ > q) minQ = q;
+            p++;
         }
         enc->img.compCb.unkC = minQ;
+        }
         enc->img.compCb.unk10 = (TMCC_CompHuff*)&enc->huffTbl[2];
         enc->img.compCb.unk14 = qChr;
         enc->img.compCb.unk18 = (int*)zz;

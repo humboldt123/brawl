@@ -115,8 +115,15 @@ public:
 };
 static_assert(sizeof(stTrigger) == 52, "Class is wrong size!");
 
+// BYTES: ST_TRIGGER_CB_OWN_WORD (opt-in): the RTTI of st_trigger_actor.o's callbacks lists only gfCallBack and stTriggerCB,
+// so the word at 0x8 is stTriggerCB's own in that unit. The other units still take it from a second base class.
 class stTriggerCB : public gfCallBack {
 public:
+#ifdef ST_TRIGGER_CB_OWN_WORD
+    u32 unk8;
+
+    stTriggerCB(u32 value = 0) : unk8(value) { }
+#endif
     virtual ~stTriggerCB() {
         if (dynamic_cast<stTriggerCB*>(m_next)) {
             stTriggerCB* next = dynamic_cast<stTriggerCB*>(m_next);
@@ -135,6 +142,11 @@ public:
 #endif
 };
 
+#ifdef ST_TRIGGER_CB_OWN_WORD
+#define ST_TRIGGER_CB_ZERO_BASE
+#else
+#define ST_TRIGGER_CB_ZERO_BASE , public stActTriggerFrameCBZero
+
 // HYPOTHESIS: unk8 is initialized by a non-virtual base, before the derived vtable store.
 class stActTriggerFrameCBZero {
 public:
@@ -142,8 +154,9 @@ public:
 
     stActTriggerFrameCBZero() : unk8(0) { }
 };
+#endif
 
-class stActTriggerFrameExcelCB : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerFrameExcelCB : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     float unkC;
     bool unk10;

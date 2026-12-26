@@ -32,7 +32,11 @@ static inline float psMax(register float a, register float b) {
 
 // The componentwise minimum (lo) and maximum (hi) of the two end points of a segment, from one subtraction.
 static inline void segmentBounds(register const clSegment2D* segment, register Vec2f* lo, register Vec2f* hi) {
+#ifdef MT_SEGMENT_BOUNDS_MIN_FIRST // Opt-in: the declaration order picks the registers of clCircle2D::checkIntersect (mt_coll2d.cpp).
+    register float minPair, diff, maxPair, p1, p0;
+#else
     register float p0, p1, diff, minPair, maxPair;
+#endif
     // clang-format off
     asm {
         psq_l p0, 0(segment), 0, 0

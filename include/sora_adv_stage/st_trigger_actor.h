@@ -8,10 +8,20 @@
 #include <ef/ef_screen_handle.h>
 #include <gr/gr_gimmick.h>
 #include <it/it_gen_archive.h>
+#ifndef ST_TRIGGER_CB_OWN_WORD
 #include <sora_adv_stage/st_act_trigger_kind.h>
+#endif
 #include <sora_adv_stage/st_adventure2_gimmick_data.h>
+#include <st/st_scn_obj_call_back.h>
 #include <st/st_trigger.h>
 #include <types.h>
+
+#ifdef ST_TRIGGER_CB_OWN_WORD
+typedef stTriggerCB stActTriggerKind;
+#define ST_ACT_TRIGGER_KIND_BASE
+#else
+#define ST_ACT_TRIGGER_KIND_BASE , public stActTriggerKind
+#endif
 
 class stAdventure2;
 class grGimmickMotionPath;
@@ -71,29 +81,13 @@ struct grGimmickChangeSceneData {
     stTriggerData m_trigger; // 0x18
 };
 
-// HYPOTHESIS: the diffuse and specular light parameter sets the change scene trigger allocates per light (the sizes
-// come from its array allocations).
-class stDifLightParamSet {
-public:
-    u8 _0[0x2C];
-
-    stDifLightParamSet();
-};
-
-class stSpecLightParamSet {
-public:
-    u8 _0[0x20];
-
-    stSpecLightParamSet();
-};
-
-class stActTriggerStepJump : public stTriggerCB, public stActTriggerKind {
+class stActTriggerStepJump : public stTriggerCB ST_ACT_TRIGGER_KIND_BASE {
 public:
     stAdventure2* unkC;
     grAdventureSimpleStepJump* unk10;
-    bool unk14;
-    float unk18;
-    u32 unk1C;
+    u8 unk14;     // 0x14 HYPOTHESIS: the step: 0 wait, 1 delay, 2 fade out, 3 jump requested
+    float unk18;  // 0x18 HYPOTHESIS: the frames of the step
+    float unk1C;  // 0x1C HYPOTHESIS: the length of the fade out
 
     stActTriggerStepJump(stAdventure2* stage, grAdventureSimpleStepJump* data) :
         stActTriggerKind(0x18), unkC(stage), unk10(data), unk14(false), unk18(0.0f) { }
@@ -104,7 +98,7 @@ public:
 
 class stActTriggerScrollLockOff;
 
-class stActTriggerScrollLockOn : public stTriggerCB, public stActTriggerKind {
+class stActTriggerScrollLockOn : public stTriggerCB ST_ACT_TRIGGER_KIND_BASE {
 public:
     stAdventure2* m_stage;                   // 0xC
     grGimmickLockZone* m_data;               // 0x10
@@ -119,7 +113,7 @@ public:
 };
 static_assert(sizeof(stActTriggerScrollLockOn) == 0x20, "Class is wrong size!");
 
-class stActTriggerScrollLockOff : public stTriggerCB, public stActTriggerKind {
+class stActTriggerScrollLockOff : public stTriggerCB ST_ACT_TRIGGER_KIND_BASE {
 public:
     stAdventure2* m_stage;     // 0xC
     grGimmickLockZone* m_data; // 0x10
@@ -142,7 +136,7 @@ public:
 };
 static_assert(sizeof(stActTriggerScrollLockOff) == 0x48, "Class is wrong size!");
 
-class stActTriggerForceScrollOn : public stTriggerCB, public stActTriggerKind {
+class stActTriggerForceScrollOn : public stTriggerCB ST_ACT_TRIGGER_KIND_BASE {
 public:
     stAdventure2* m_stage;               // 0xC
     grGimmickMotionPath* m_path;         // 0x10
@@ -161,7 +155,7 @@ public:
     virtual void updateEnd();
 };
 
-class stActTriggerCameraDemo : public stTriggerCB, public stActTriggerKind {
+class stActTriggerCameraDemo : public stTriggerCB ST_ACT_TRIGGER_KIND_BASE {
 public:
     stAdventure2* m_stage;              // 0xC
     grGimmickMotionPath* m_cameraPath;  // 0x10
@@ -181,9 +175,8 @@ public:
 };
 static_assert(sizeof(stActTriggerCameraDemo) == 0x24, "Class is wrong size!");
 
-class stActTriggerMotionPathMove4Start : public stTriggerCB {
+class stActTriggerMotionPathMove4Start : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
-    u32 unk8;
     grAdventureMove4Ground* unkC;
     u8 unk10;
 
@@ -191,9 +184,8 @@ public:
     virtual void userProc();
 };
 
-class stActTriggerMotionPathMove4Stop : public stTriggerCB {
+class stActTriggerMotionPathMove4Stop : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
-    u32 unk8;
     grAdventureMove4Ground* unkC;
     u8 unk10;
 
@@ -201,7 +193,7 @@ public:
     virtual void userProc();
 };
 
-class stActTriggerCreateItem : public stTriggerCB, public stActTriggerKind {
+class stActTriggerCreateItem : public stTriggerCB ST_ACT_TRIGGER_KIND_BASE {
 public:
     int m_state;           // 0xC 0: wait, 1: create, 2: created, 3: got
     grGimmickItem* m_data; // 0x10
@@ -215,7 +207,7 @@ public:
 };
 static_assert(sizeof(stActTriggerCreateItem) == 0x18, "Class is wrong size!");
 
-class stActTriggerCreateFixedItem : public stTriggerCB, public stActTriggerKind {
+class stActTriggerCreateFixedItem : public stTriggerCB ST_ACT_TRIGGER_KIND_BASE {
 public:
     grGimmickFixedItem* m_data;   // 0xC
     itGenSheetKind m_sheetKind;   // 0x10
@@ -226,7 +218,7 @@ public:
 };
 static_assert(sizeof(stActTriggerCreateFixedItem) == 0x18, "Class is wrong size!");
 
-class stActTriggerQuake : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerQuake : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     grGimmickQuakeData* unkC;
 
@@ -235,7 +227,7 @@ public:
     virtual void userProc();
 };
 
-class stActTriggerEffect : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerEffect : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     grGimmickEffectData* unkC;
     bool unk10;
@@ -251,4 +243,5 @@ public:
 class stActTriggerStockReset : public stTriggerCB {
 public:
     virtual ~stActTriggerStockReset();
+    virtual void userProc();
 };

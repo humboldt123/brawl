@@ -46,7 +46,7 @@ public:
 #endif
     // The map names it Vec2f::set; the one unit that uses it (wnem_proc_common.cpp) calls the weak copy out of line.
     void set(float x, float y)
-#ifndef MT_VEC2F_SET_INLINE // opt-in: grCollStatus expands it in place.
+#ifndef MT_VEC2F_SET_INLINE // Opt-in: grCollStatus and mt_coll2d.cpp expand it in place.
         __attribute__((never_inline))
 #endif
     {
@@ -221,6 +221,13 @@ public:
 #ifdef MT_VEC2F_DISTANCE_NOINLINE
     // BYTES: the Enemy unit calls its weak out-of-line copy, which subtracts through sub.
     float distance(Vec2f* v) __attribute__((never_inline)) {
+        Vec2f disp;
+        sub(v, &disp);
+        return disp.length();
+    }
+#elif defined(MU_SELCHAR_UNIT_DECLS)
+    // BYTES: the character select screen subtracts through sub too, but inlines the whole function.
+    float distance(Vec2f* v) {
         Vec2f disp;
         sub(v, &disp);
         return disp.length();
@@ -709,22 +716,46 @@ public:
         Vec3fAdd(this, this, &v);
         return *this;
     }
+#elif defined(MT_VEC3F_ADD_ASSIGN_IN_PLACE)
+    // BYTES: add in place, expanded inline (no temporary on the stack).
+    {
+        Vec3fAdd(this, this, &v);
+        return *this;
+    }
 #else
     {
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+        Vec3fAdd(this, this, &v); // BYTES: the stage editor adds, subtracts and scales in place (opt-in with its unit macro).
+#else
         *this = *this + v;
+#endif
         return *this;
     }
 #endif
 
     Vec3f& operator-=(const Vec3f& v) {
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+        Vec3fSub(this, this, &v); // BYTES: see operator+= above.
+#else
         *this = *this - v;
+#endif
         return *this;
     }
 
     Vec3f& operator*=(const float c) {
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+        Vec3fScale(this, this, c); // BYTES: see operator+= above.
+#else
         *this = *this * c;
+#endif
         return *this;
     }
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+    Vec3f& operator/=(const float c) {
+        Vec3fScale(this, this, 1 / c);
+        return *this;
+    }
+#endif
 
     // Scales this vector by c in place.
     void scale(float c)

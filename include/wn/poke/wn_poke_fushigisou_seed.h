@@ -2,17 +2,26 @@
 
 #include <wn/wn_weapon_builder.h>
 
-#ifdef WN_POKE_FUSHIGISOU_SEED_UNIT // the article unit builds the real class; every other unit sees the call-side view below
+// WN_POKE_FUSHIGISOU_FIGHTER_TU (opt-in): Ivysaur's own unit keeps weak copies of its articles' teardowns, so it needs the complete type.
+#if defined(WN_POKE_FUSHIGISOU_SEED_UNIT) || defined(WN_POKE_FUSHIGISOU_FIGHTER_TU) // the article unit builds the real class; every other unit sees the call-side view below
 #include <wn/wn_extend_param_accesser.h>
-#include <wn/zelda/wn_zelda_lighting_bow.h>
 #include <wn/wn_anim_cmd_full_property.h>
+#ifdef WN_POKE_FUSHIGISOU_FIGHTER_TU
+#include <wn/poke/wn_poke_fushigisou_leaf_cutter.h> // the seed's event units are the leaf's (one shared teardown)
+#else
+#include <wn/zelda/wn_zelda_lighting_bow.h>
 #include <wn/wn_inside_event_all_units.h>
+#endif
 
 struct wnArticleBuildInfo;
 
 // The status unique process array of this article is the shared null array (the article never registers a process), not a vector.
 template <>
+#ifdef WN_POKE_FUSHIGISOU_FIGHTER_TU // the status builder of a fighter unit names the null array directly
+class soArraySelectHolder<1, soArrayVector<soStatusUniqProcess*, 3>, soArrayNull<soStatusUniqProcess*> > {
+#else
 class soArraySelectHolder<1, soArrayVector<soStatusUniqProcess*, 3>, soSingletonHolder<soArrayNull<soStatusUniqProcess*> > > {
+#endif
     soSingletonHolder<soArrayNull<soStatusUniqProcess*> > m_holder;
 public:
     soArraySelectHolder() { }
@@ -63,12 +72,39 @@ public:
 };
 static_assert(sizeof(wnPokeFushigisouSeedParamAccesser) == 0x30, "Pokemon seed parameter accesser extent");
 
+#ifdef WN_POKE_FUSHIGISOU_FIGHTER_TU
+// BYTES: the innermost link of the fighter's own status term chain has the same type list, and this unit builds that link
+// out of line. The seed's teardown expands its one-entry chain, so its array is spelled as an empty list over the pool.
+template <>
+class SO_ARRAY_LINE_HIERARCHY<soTypeListNullType, soArrayPool,
+                              soArrayPool<soIntToType<1>, soArrayPoolRoot<soInstanceUnitFullProperty<soTransitionTerm> > > > :
+    public soArrayPool<soIntToType<1>, soArrayPoolRoot<soInstanceUnitFullProperty<soTransitionTerm> > > {
+public:
+    ~SO_ARRAY_LINE_HIERARCHY() { }
+};
+template <>
+class soJagArray<soInstanceUnitFullProperty<soTransitionTerm>, soTypeList<soIntToType<1>, soTypeListNullType> > :
+    public SO_ARRAY_LINE_HIERARCHY<soTypeListNullType, soArrayPool,
+                                   soArrayPool<soIntToType<1>, soArrayPoolRoot<soInstanceUnitFullProperty<soTransitionTerm> > > > {
+public:
+    enum { Length = 1 };
+    soArray<soInstanceUnitFullProperty<soTransitionTerm> >* getArrayAt(int index) {
+        return this->getArray(index, (int)Length);
+    }
+};
+#endif
+
 class wnPokeFushigisouSeedModuleAccesserBuildConfig : public wnCommonBuildConfig {
 public:
+#ifdef WN_POKE_FUSHIGISOU_FIGHTER_TU
+    typedef wnPokeFushigisouLeafCutterModuleAccesserBuildConfig::InsideEventManageModuleBuildConfig InsideEventManageModuleBuildConfig;
+    typedef wnPokeFushigisouLeafCutterModuleAccesserBuildConfig::InsideEventManageModuleTypes InsideEventManageModuleTypes;
+#else
     // The capacities beyond the eleventh come from the event unit table of the original constructor (only the turn unit has any).
     typedef soInsideEventManageModuleBuildConfig<10, 18, 0, 1, 0, 0, 4, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0, 6, 0,
                                                  wnAllInsideEventManageModuleTypes> InsideEventManageModuleBuildConfig;
     typedef wnAllInsideEventManageModuleTypes InsideEventManageModuleTypes;
+#endif
     typedef soModelModuleBuildConfig<1, 0, soModelModuleImpl> ModelModuleBuildConfig;
     typedef soMotionModuleBuildConfig<3, soMotionModuleImpl, 0, 0, soTransitionModuleBuildConfigNull,
                                       soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> >
@@ -88,9 +124,12 @@ public:
     typedef wnAnimCmdModuleSubBuildConfigFullProperty<1, 3, 0, 0, 1, 1, 3, 0, 0, 2, 1, 3, 0, 0, 2, 1, 3, 0, 0, 2>
         AnimCmdModuleSubBuildConfig;
     typedef wnEffectModuleBuildConfig<0, 1, 0, 0, -1, soEffectModuleImpl> EffectModuleBuildConfig;
+#ifndef WN_POKE_FUSHIGISOU_FIGHTER_TU // the fighter unit keeps the common configuration's builder
     typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
+#endif
 };
 
+#ifndef WN_POKE_FUSHIGISOU_FIGHTER_TU
 template <>
 class soModuleAccesserBuilder<wnPokeFushigisouSeedModuleAccesserBuildConfig> : public utUnCopyable {
 public:
@@ -101,6 +140,7 @@ public:
     ~soModuleAccesserBuilder();
     soModuleAccesser* getModuleAccesser();
 };
+#endif
 
 class wnPokeFushigisouSeed : public wnWeaponBuilder<wnPokeFushigisouSeedModuleAccesserBuildConfig> {
     const wnPokeFushigisouSeedParam* m_param;          // +0x1674
