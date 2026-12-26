@@ -1564,14 +1564,14 @@ nw4r/ef/drawstrategy/ef_drawdirectionalstrategy.cpp:
 	.text       start:0x801783F0 end:0x8017A4A4
 	.rodata     start:0x8040A7D8 end:0x8040A838
 	.data       start:0x804654C8 end:0x80465500
-	.sdata      start:0x8059E8A0 end:0x8059E8C0
+	.sdata      start:0x8059E8A0 end:0x8059E8C0 align:32
 	.sdata2     start:0x805A2FC0 end:0x805A2FF0
 
 nw4r/ef/drawstrategy/ef_drawfreestrategy.cpp:
 	.text       start:0x8017A4A4 end:0x8017AC30
 	.rodata     start:0x8040A838 end:0x8040A898
 	.data       start:0x80465500 end:0x80465518
-	.sdata      start:0x8059E8C0 end:0x8059E8C8
+	.sdata      start:0x8059E8C0 end:0x8059E8C8 align:32
 	.sdata2     start:0x805A2FF0 end:0x805A3018
 
 nw4r/ef/drawstrategy/ef_drawlinestrategy.cpp:
@@ -1588,6 +1588,8 @@ nw4r/ef/drawstrategy/ef_drawpointstrategy.cpp:
 
 nw4r/ef/drawstrategy/ef_drawstripestrategy.cpp:
 	.text       start:0x8017B400 end:0x8017E24C
+	.data       start:0x80465548 end:0x804655E8
+	.sdata2     start:0x805A3038 end:0x805A3070
 
 nw4r/ef/drawstrategy/ef_drawsmoothstripestrategy.cpp:
 	.text       start:0x8017E24C end:0x80182760
@@ -5278,19 +5280,19 @@ RVL_SDK/rfl/rfl_unk_803CE640.c:
 	.sbss2      start:0x805A5150 end:0x805A5154
 
 RVL_SDK/rfl/rfl_model.c:
-	extab       start:0x8000936C end:0x800093B4
-	extabindex  start:0x8000C2BC end:0x8000C328
-	.text       start:0x803D0108 end:0x803D18A8
+	extab       start:0x8000936C end:0x800093C4
+	extabindex  start:0x8000C2BC end:0x8000C340
+	.text       start:0x803D0108 end:0x803D1FAC
 	.rodata     start:0x8041AD18 end:0x8041AE00
-	.sdata2     start:0x805A49F0 end:0x805A4A28
+	.data       start:0x80492FC8 end:0x80492FD8
+	.sdata2     start:0x805A49F0 end:0x805A4A30
 
 RVL_SDK/rfl/rfl_maketex.c:
-	extab       start:0x800093B4 end:0x80009404
-	extabindex  start:0x8000C328 end:0x8000C3A0
-	.text       start:0x803D18A8 end:0x803D4848
+	extab       start:0x800093C4 end:0x80009404
+	extabindex  start:0x8000C340 end:0x8000C3A0
+	.text       start:0x803D1FAC end:0x803D4848
 	.rodata     start:0x8041AE00 end:0x8041AEC0
-	.data       start:0x80492FC8 end:0x80492FD8
-	.sdata2     start:0x805A4A28 end:0x805A4AF0
+	.sdata2     start:0x805A4A30 end:0x805A4AF0
 
 RVL_SDK/rfl/rfl_database.c:
 	extab       start:0x80009404 end:0x80009494

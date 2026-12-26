@@ -9,6 +9,118 @@ namespace ef {
 
 DrawStripeStrategy::DrawStripeStrategy() {}
 
+static inline bool NormalizeBySqMag(math::VEC3* pVec, f32 sqMag) {
+    if (sqMag < std::numeric_limits<f32>::epsilon()) {
+        return false;
+    }
+    f32 mag = math::FSqrt(sqMag);
+    *pVec *= 1.0f / mag;
+    return true;
+}
+
+static inline math::VEC3& DivideVec(math::VEC3& rVec, f32 x) {
+    return rVec *= 1.0f / x;
+}
+
+// BYTES: inline; the original emits these two, then GXEnd, after DrawStripe in the order it calls them.
+inline int DrawStripeStrategy::GetStripeTexmapType(
+    const EmitterDrawSetting& rSetting) const {
+    return rSetting.typeOption2 & 0xC0;
+}
+
+inline void DrawStripeStrategy::DrawParticle(AheadContextStripe* pContext, int param,
+                                      Particle* pParticle, CalcAheadFuncStripe pCalcAhead,
+                                      const math::VEC3& rPos, const math::VEC3& rAxisA,
+                                      const math::VEC3& rAxisB, f32 pivot, f32 t) {
+    f32 sqMag;
+    math::MTX34 mtx;
+    math::VEC3 axisY;
+    math::VEC3 posA;
+    math::VEC3 posB;
+    math::VEC3 axisZ;
+    math::VEC3 axisX;
+    math::VEC3 rot;
+
+    // No particle: the section at the emitter, which takes its size and rotation from the youngest one.
+    if (pParticle == NULL) {
+        pParticle = GetYoungestDrawParticle(pContext->mCommon.mParticleManager);
+    }
+
+    pCalcAhead(&axisY, pContext, pParticle);
+    math::VEC3* pAxisY = &axisY;
+
+    if (!(param & 2)) {
+        math::VEC3Cross(&axisX, pAxisY, &pParticle->mPrevAxis);
+    } else {
+        math::VEC3Cross(&axisX, pAxisY, &pContext->mScreenAxisZ);
+    }
+
+    sqMag = math::VEC3Dot(&axisX, &axisX);
+    // MATCH-ONLY: normalized in place, and sqMag also takes the cosine below; with NormalizeBySqMag the registers of
+    // the size and the cosine swap.
+    bool ok;
+    if (sqMag < std::numeric_limits<f32>::epsilon()) {
+        ok = false;
+    } else {
+        f32 mag;
+        if (sqMag <= 0.0f) {
+            mag = 0.0f;
+        } else {
+            mag = sqMag * math::FrSqrt(sqMag);
+        }
+        DivideVec(axisX, mag);
+        ok = true;
+    }
+    if (!ok) {
+        axisX = pContext->mEmitterAxisX;
+    }
+
+    math::VEC3Cross(&axisZ, &axisX, pAxisY);
+    sqMag = math::VEC3Dot(&axisZ, &axisZ);
+    if (!(sqMag < std::numeric_limits<f32>::epsilon())) {
+        f32 mag;
+        if (sqMag <= 0.0f) {
+            mag = 0.0f;
+        } else {
+            mag = sqMag * math::FrSqrt(sqMag);
+        }
+        DivideVec(axisZ, mag);
+    }
+
+    pParticle->mPrevAxis = axisZ;
+
+    f32 b23 = rPos.z, b22 = axisZ.z, b21 = axisY.z, b20 = axisX.z;
+    f32 b13 = rPos.y, b12 = axisZ.y, b11 = axisY.y, b10 = axisX.y;
+    f32 b03 = rPos.x, b02 = axisZ.x, b01 = axisY.x, b00 = axisX.x;
+    math::MTX34 base(b00, b01, b02, b03,
+                     b10, b11, b12, b13,
+                     b20, b21, b22, b23);
+
+    pParticle->Draw_GetRotate(&rot);
+
+    f32 size = pParticle->mParameter.mSize.x * pParticle->mParameter.mScale.x;
+    f32 sx = size * pParticle->mParticleManager->mModifier.mScale.x;
+    sqMag = sx * math::CosRad(rot.y);
+    f32 s = sx * math::SinRad(rot.y);
+    math::MTX34 local(sqMag, 0.0f, -s, pivot - sqMag * pivot,
+                      0.0f, 1.0f, 0.0f, 0.0f,
+                      s, 0.0f, sqMag, -s * pivot);
+
+    math::MTX34Mult(&mtx, &base, &local);
+
+    math::VEC3Transform(&posA, &mtx, &rAxisA);
+    math::VEC3Transform(&posB, &mtx, &rAxisB);
+
+    GXPosition3f32(posA.x, posA.y, posA.z);
+    if (param & 1) {
+        GXTexCoord2f32(1.0f, t);
+    }
+    GXPosition3f32(posB.x, posB.y, posB.z);
+    if (param & 1) {
+        GXTexCoord2f32(0.0f, t);
+    }
+}
+
 // BYTES: the original calls the header helpers (GetEmitterDrawSetting,
 // GetNumDrawParticle, GXEnd) out of line inside DrawStripe.
 #pragma dont_inline on
@@ -102,20 +214,6 @@ void DrawStripeStrategy::DrawStripe(AheadContextStripe* pContext, int param,
 }
 
 #pragma dont_inline reset
-
-int DrawStripeStrategy::GetStripeTexmapType(
-    const EmitterDrawSetting& rSetting) const {
-    return rSetting.typeOption2 & 0xC0;
-}
-
-static inline bool NormalizeBySqMag(math::VEC3* pVec, f32 sqMag) {
-    if (sqMag < std::numeric_limits<f32>::epsilon()) {
-        return false;
-    }
-    f32 mag = math::FSqrt(sqMag);
-    *pVec *= 1.0f / mag;
-    return true;
-}
 
 void DrawStripeStrategy::CalcVertexTube(VertexTube* pVertex,
                                         AheadContextStripe* pContext,
@@ -798,159 +896,3 @@ void DrawStripeStrategy::CalcAhead_ParticleBoth_Origin(
 
 } // namespace ef
 } // namespace nw4r
-
-#include <nw4r/math/math_types.h>
-#include <revolution/GX/GXVert.h>
-#include <revolution/GX/GXGeometry.h>
-// TODO: clean up, give variables real names
-namespace jj_8017B7A0 {
-
-using namespace nw4r::math;
-
-extern "C" {
-void PSVECCrossProduct(const VEC3*, const VEC3*, VEC3*);
-void PSMTXMultVec(const MTX34*, s32, VEC3*);
-void PSMTXConcat(const MTX34*, const MTX34*, MTX34*, f32, f32, f32, f32, f32);
-f32 FrSqrt__Q24nw4r4mathFf(f32);
-f32 SinFIdx__Q24nw4r4mathFf(f32);
-f32 CosFIdx__Q24nw4r4mathFf(f32);
-extern const f32 lbl_805A303C;
-extern const f32 lbl_805A3048;
-extern const f32 lbl_805A304C;
-extern const f32 lbl_805A3050;
-extern const f32 lbl_805A3054;
-}
-
-static inline VEC3& divBy(VEC3& v, f32 x) {
-    return v *= (lbl_805A303C / x);
-}
-
-extern "C" void DrawParticle__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripeiPQ34nw4r2ef8ParticlePFPQ34nw4r4math4VEC3PQ44nw4r2ef18DrawStripeStrategy18AheadContextStripePQ34nw4r2ef8Particle_vRCQ34nw4r4math4VEC3RCQ34nw4r4math4VEC3RCQ34nw4r4math4VEC3ff(void* unused, void* a1, u32 flags, void* obj,
-                            void (*fn)(VEC3*, void*, void*), const VEC3* vecA,
-                            s32 idx1, s32 idx2, f32 farg0, f32 farg1) {
-    MTX34 m3, m1, m2;
-    VEC3 sp44, pA, pB, sp20, sp14, pos;
-    f32 f29;
-
-    if (obj == NULL) {
-        void* p = *(void**)a1;
-        void* node = *(void**)((u8*)p + 0x3C);
-        while (node != NULL && *(s32*)((u8*)node + 0xC) != 1) {
-            u16 off = *(u16*)((u8*)p + 0x42);
-            node = *(void**)((u8*)node + off);
-            while (node != NULL && *(s32*)((u8*)node + 0xC) != 1) {
-                node = *(void**)((u8*)node + off);
-            }
-        }
-        obj = node;
-    }
-
-    fn(&sp44, a1, obj);
-    VEC3* pa = &sp44;
-    if (!(flags & 2)) {
-        PSVECCrossProduct(pa, (const VEC3*)((u8*)obj + 0xCC), &sp14);
-    } else {
-        PSVECCrossProduct(pa, (const VEC3*)((u8*)a1 + 0xC8), &sp14);
-    }
-
-    s32 ok;
-    f29 = VEC3Dot(&sp14, &sp14);
-    if (f29 < lbl_805A3048) {
-        ok = 0;
-    } else {
-        f32 t;
-        if (f29 <= lbl_805A304C) {
-            t = lbl_805A304C;
-        } else {
-            t = f29 * FrSqrt__Q24nw4r4mathFf(f29);
-        }
-        divBy(sp14, t);
-        ok = 1;
-    }
-    if (ok == 0) {
-        sp14 = *(VEC3*)((u8*)a1 + 0xBC);
-    }
-
-    PSVECCrossProduct(&sp14, pa, &sp20);
-    f29 = VEC3Dot(&sp20, &sp20);
-    if (!(f29 < lbl_805A3048)) {
-        f32 t;
-        if (f29 <= lbl_805A304C) {
-            t = lbl_805A304C;
-        } else {
-            t = f29 * FrSqrt__Q24nw4r4mathFf(f29);
-        }
-        divBy(sp20, t);
-    }
-
-    *(VEC3*)((u8*)obj + 0xCC) = sp20;
-
-    f32 a23 = vecA->z, a22 = sp20.z, a21 = sp44.z, a20 = sp14.z;
-    f32 a13 = vecA->y, a12 = sp20.y, a11 = sp44.y, a10 = sp14.y;
-    f32 a03 = vecA->x, a02 = sp20.x, a01 = sp44.x, a00 = sp14.x;
-    m1.m[0][1] = a01; m1.m[0][0] = a00; m1.m[0][2] = a02; m1.m[0][3] = a03;
-    m1.m[1][0] = a10; m1.m[1][1] = a11; m1.m[1][2] = a12; m1.m[1][3] = a13;
-    m1.m[2][0] = a20; m1.m[2][1] = a21; m1.m[2][2] = a22; m1.m[2][3] = a23;
-
-    pos.x = *(f32*)((u8*)obj + 0x40);
-    pos.y = *(f32*)((u8*)obj + 0x44);
-    pos.z = *(f32*)((u8*)obj + 0x48);
-    {
-        u8 b;
-        b = *(u8*)((u8*)obj + 0x9A);
-        if (b != 0) {
-            pos.x = pos.x + lbl_805A3050 * (f32)b;
-        }
-        b = *(u8*)((u8*)obj + 0x9B);
-        if (b != 0) {
-            pos.y = pos.y + lbl_805A3050 * (f32)b;
-        }
-        b = *(u8*)((u8*)obj + 0x9C);
-        if (b != 0) {
-            pos.z = pos.z + lbl_805A3050 * (f32)b;
-        }
-    }
-
-    {
-        u8* S = *(u8**)((u8*)obj + 0xC8);
-        f32 y = pos.y + *(f32*)(S + 0x64);
-        f32 x = pos.x + *(f32*)(S + 0x60);
-        f32 z = pos.z + *(f32*)(S + 0x68);
-        pos.y = y;
-        pos.x = x;
-        pos.z = z;
-        f32 f6 = *(f32*)((u8*)obj + 0x30) * *(f32*)((u8*)obj + 0x38);
-        f32 f28 = f6 * *(f32*)(S + 0x58);
-        f29 = f28 * CosFIdx__Q24nw4r4mathFf(lbl_805A3054 * pos.y);
-        f32 s = f28 * SinFIdx__Q24nw4r4mathFf(lbl_805A3054 * (f32)(double)pos.y);
-        f32 omc = farg0 - f29 * farg0;
-
-        m2.m[0][0] = f29;
-        m2.m[0][1] = lbl_805A304C;
-        m2.m[0][2] = -s;
-        m2.m[0][3] = omc;
-        m2.m[1][0] = lbl_805A304C;
-        m2.m[1][1] = lbl_805A303C;
-        m2.m[1][2] = lbl_805A304C;
-        m2.m[1][3] = lbl_805A304C;
-        m2.m[2][0] = s;
-        m2.m[2][1] = lbl_805A304C;
-        m2.m[2][2] = f29;
-        m2.m[2][3] = -s * farg0;
-
-        PSMTXConcat(&m1, &m2, &m3, lbl_805A303C, omc, -s, lbl_805A304C, s);
-    }
-
-    PSMTXMultVec(&m3, idx1, &pA);
-    PSMTXMultVec(&m3, idx2, &pB);
-
-    GXPosition3f32(pA.x, pA.y, pA.z);
-    if (flags & 1) {
-        GXTexCoord2f32(lbl_805A303C, farg1);
-    }
-    GXPosition3f32(pB.x, pB.y, pB.z);
-    if (flags & 1) {
-        GXTexCoord2f32(lbl_805A304C, farg1);
-    }
-}
-}

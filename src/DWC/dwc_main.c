@@ -116,7 +116,7 @@ static DWCConnectionInfo stConnectionInfoList[32];
 static DWCControl* stpDwcCnt = NULL;
 static int stLastSocketError = 0;
 
-// symbols.txt lists the fn_ and lbl_ ones by address. The names in the comments are the ones of the sora map; gcd_gamename and
+// symbols.txt lists these by address. The names in the comments are the ones of the sora map: gcd_gamename and
 // gcd_secret_key are the first two arrays of gstats.c.
 extern char lbl_80535BE0[256]; // gcd_gamename
 extern char lbl_80535CE0[256]; // gcd_secret_key
@@ -145,18 +145,18 @@ void DWCi_GT2ConnectAttemptCallback(GT2Socket socket, GT2Connection connection, 
 void DWCi_GT2ConnectedCallback(GT2Connection connection, GT2Result result, GT2Byte* message,
     int len);
 void DWCi_StopMatching(DWCError error, int errorCode);
-void fn_80341454(void); // DWCi_ClearQR2Key
+void DWCi_ClearQR2Key(void);
 BOOL DWCi_ProcessMatchClosing(DWCError error, int errorCode,
     int profileID);
 void DWCi_ProcessMatchSCClosing(int clientPid);
 int DWCi_DeleteHostByIndex(int index, int numHost);
 int DWCi_GetValidAIDList(u8** aidList);
-void fn_8034E5D4(GT2Connection connection, GT2Byte* message, int len,
-    GT2Bool reliable); // DWCi_RecvCallback
-void fn_8034E790(void); // DWCi_TransportProcess
-void fn_8034EAB8(u8 aid); // DWCi_ClearTransConnection
-void fn_8035E02C(const char* gamename); // GSIStartAvailableCheckA
-GSIACResult fn_8035E1A8(void); // GSIAvailableCheckThink
+void DWCi_RecvCallback(GT2Connection connection, GT2Byte* message, int len,
+    GT2Bool reliable);
+void DWCi_TransportProcess(void);
+void DWCi_ClearTransConnection(u8 aid);
+void GSIStartAvailableCheckA(const char* gamename);
+GSIACResult GSIAvailableCheckThink(void);
 
 int DWCi_GetNumAllConnection(void);
 int DWCi_GetNumValidConnection(void);
@@ -336,7 +336,7 @@ void DWC_ProcessFriendsMatch(void)
     switch (stpDwcCnt->state)
     {
     case DWC_STATE_AVAILABLE_CHECK:
-        acResult = fn_8035E1A8();
+        acResult = GSIAvailableCheckThink();
         switch (acResult)
         {
         case GSIACAvailable:
@@ -423,7 +423,7 @@ void DWC_ProcessFriendsMatch(void)
         break;
 
     case DWC_STATE_CONNECTED:
-        fn_8034E790();
+        DWCi_TransportProcess();
         DWCi_FriendProcess();
 
         if (stpDwcCnt->matchcnt.qr2MatchType == DWC_MATCH_TYPE_SC_SV
@@ -558,7 +558,7 @@ BOOL DWC_LoginAsync(const u16* ingamesn, const char* reserved,
     now = OSGetTime();
     stpDwcCnt->matchcnt.unk4B8 = now;
     DWCi_SetState(DWC_STATE_AVAILABLE_CHECK);
-    fn_8035E02C(stpDwcCnt->gameName);
+    GSIStartAvailableCheckA(stpDwcCnt->gameName);
     return TRUE;
 }
 
@@ -1406,7 +1406,7 @@ static void DWCi_MatchedCallback(DWCError error, BOOL cancel, BOOL self,
     {
         if (stpDwcCnt->matchcnt.state == DWC_MATCH_STATE_INIT)
         {
-            fn_80341454();
+            DWCi_ClearQR2Key();
             DWCi_SetState(DWC_STATE_ONLINE);
         }
     }
@@ -1613,7 +1613,7 @@ static void DWCi_GPRecvBuddyMessageCallback(
 static void DWCi_GT2ReceivedCallback(
     GT2Connection connection, GT2Byte* message, int len, GT2Bool reliable)
 {
-    fn_8034E5D4(connection, message, len, reliable);
+    DWCi_RecvCallback(connection, message, len, reliable);
 }
 
 static void DWCi_GT2ClosedCallback(
@@ -1672,7 +1672,7 @@ static void DWCi_GT2ClosedCallback(
 
         aidValid = (stpDwcCnt->matchcnt.validAidBitmap & (1 << aid)) ? TRUE : FALSE;
 
-        fn_8034EAB8(aid);
+        DWCi_ClearTransConnection(aid);
 
         DWC_Printf(DWC_REPORTFLAG_DEBUG,
             "aid = %d (validity %d).\n", aid, aidValid);
@@ -1830,7 +1830,7 @@ static void DWCi_GT2ClosedCallback(
         if (stpDwcCnt->ownCloseFlag)
         {
             DWCi_NNFreeNegotiateList();
-            fn_80341454();
+            DWCi_ClearQR2Key();
             DWCi_SetState(DWC_STATE_ONLINE);
             stpDwcCnt->matchcnt.unk17 = 0;
         }

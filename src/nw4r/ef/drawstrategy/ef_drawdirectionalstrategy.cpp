@@ -81,65 +81,13 @@ static void DrawQuad(const math::VEC3& rP, const math::VEC3& rD1,
 void DrawDirectionalStrategy::Draw(const DrawInfo& rInfo,
                                    ParticleManager* pManager) {
 
-    const EmitterDrawSetting& rSetting =
-        *pManager->mResource->GetEmitterDrawSetting();
-
-    InitTexture(rSetting);
-    InitTev(rSetting, rInfo);
-    InitColor(pManager, rSetting, rInfo);
-
-    GXEnableTexOffsets(GX_TEXCOORD0, TRUE, TRUE);
-
-    // BYTES: function-local table; a file-scope name would show up as a named reloc.
-    static u8 texcoord[] = {0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x01};
-    GXSetArray(GX_VA_TEX0, texcoord, 2);
-
-    GXClearVtxDesc();
-    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
-
-    if (mNumTexmap > 0) {
-        GXSetVtxDesc(GX_VA_TEX0, GX_INDEX8);
-    }
-
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_U8, 0);
-
-    GXSetCurrentMtx(GX_PNMTX0);
+    InitGraphics(rInfo, pManager);
 
     if ((pManager->mResource->GetEmitterDrawSetting()->typeOption2 & 3) != 1) {
         DrawDirectional(rInfo, pManager);
     } else {
         DrawDirectionalBillboard(rInfo, pManager);
     }
-}
-
-void DrawDirectionalStrategy::InitGraphics(const DrawInfo& rInfo,
-                                           ParticleManager* pManager) {
-
-    const EmitterDrawSetting& rSetting =
-        *pManager->mResource->GetEmitterDrawSetting();
-
-    InitTexture(rSetting);
-    InitTev(rSetting, rInfo);
-    InitColor(pManager, rSetting, rInfo);
-
-    GXEnableTexOffsets(GX_TEXCOORD0, TRUE, TRUE);
-
-    // BYTES: function-local table; a file-scope name would show up as a named reloc.
-    static u8 texcoord[] = {0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x01};
-    GXSetArray(GX_VA_TEX0, texcoord, 2);
-
-    GXClearVtxDesc();
-    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
-
-    if (mNumTexmap > 0) {
-        GXSetVtxDesc(GX_VA_TEX0, GX_INDEX8);
-    }
-
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_U8, 0);
-
-    GXSetCurrentMtx(GX_PNMTX0);
 }
 
 // BYTES: explicitly inline. The original inlines this into DrawDirectional and keeps an out-of-line copy for
@@ -215,7 +163,7 @@ static inline math::MTX34 CalcRotate(Particle* pParticle, u8 axis) {
     }
 }
 
-static math::MTX34 CalcLocalTransform(u8 flag, f32 px, f32 py, f32 sx, f32 sy,
+static inline math::MTX34 CalcLocalTransform(u8 flag, f32 px, f32 py, f32 sx, f32 sy,
                                       f32 stretch, const math::MTX34& rRot) {
     switch (flag) {
     case 0: {
@@ -494,6 +442,35 @@ void DrawDirectionalStrategy::DrawDirectionalBillboard(const DrawInfo& rInfo,
     }
 }
 
+void DrawDirectionalStrategy::InitGraphics(const DrawInfo& rInfo,
+                                           ParticleManager* pManager) {
+
+    const EmitterDrawSetting& rSetting =
+        *pManager->mResource->GetEmitterDrawSetting();
+
+    InitTexture(rSetting);
+    InitTev(rSetting, rInfo);
+    InitColor(pManager, rSetting, rInfo);
+
+    GXEnableTexOffsets(GX_TEXCOORD0, TRUE, TRUE);
+
+    // BYTES: function-local table; a file-scope name would show up as a named reloc.
+    static u8 texcoord[] ALIGN(32) = {0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x01};
+    GXSetArray(GX_VA_TEX0, texcoord, 2);
+
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+
+    if (mNumTexmap > 0) {
+        GXSetVtxDesc(GX_VA_TEX0, GX_INDEX8);
+    }
+
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_U8, 0);
+
+    GXSetCurrentMtx(GX_PNMTX0);
+}
+
 DrawStrategyImpl::CalcAheadFunc
 DrawDirectionalStrategy::GetCalcAheadFunc(ParticleManager* pManager) {
 
@@ -521,11 +498,10 @@ DrawDirectionalStrategy::GetCalcAheadFunc(ParticleManager* pManager) {
         return CalcAhead_NoDesign;
     }
 
-    case EmitterDrawSetting::AHEAD_BB_PARTICLE_BOTH: {
+    case 6: {
         return CalcAhead_ParticleBoth;
     }
 
-    case 6:
     default: {
         return CalcAhead_Speed;
     }
@@ -534,59 +510,3 @@ DrawDirectionalStrategy::GetCalcAheadFunc(ParticleManager* pManager) {
 
 } // namespace ef
 } // namespace nw4r
-
-// TODO: clean up, give variables real names
-namespace jj_8017842C {
-
-extern "C" {
-void PSMTXMultVec(void*, void*, void*);
-
-// TODO: clean up, give variables real names
-void fn_8017842C(void* arg0, void* arg1, s32 arg2) {
-    f32 v0[3], v1[3], v2[3], v3[3];
-
-    PSMTXMultVec(arg0, arg1, v0);
-    PSMTXMultVec(arg0, (u8*)arg1 + 0xC, v1);
-    PSMTXMultVec(arg0, (u8*)arg1 + 0x18, v2);
-    PSMTXMultVec(arg0, (u8*)arg1 + 0x24, v3);
-    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
-    {
-        f32 z0 = v0[2];
-        f32 y0 = v0[1];
-        f32 x0 = v0[0];
-        GXPosition3f32(x0, y0, z0);
-    }
-    if (arg2 != 0) {
-        GXPosition1x8(0);
-    }
-    {
-        f32 z1 = v1[2];
-        f32 y1 = v1[1];
-        f32 x1 = v1[0];
-        GXPosition3f32(x1, y1, z1);
-    }
-    if (arg2 != 0) {
-        GXPosition1x8(1);
-    }
-    {
-        f32 z2 = v2[2];
-        f32 y2 = v2[1];
-        f32 x2 = v2[0];
-        GXPosition3f32(x2, y2, z2);
-    }
-    if (arg2 != 0) {
-        GXPosition1x8(2);
-    }
-    {
-        f32 z3 = v3[2];
-        f32 y3 = v3[1];
-        f32 x3 = v3[0];
-        GXPosition3f32(x3, y3, z3);
-    }
-    if (arg2 != 0) {
-        GXPosition1x8(3);
-    }
-}
-}
-}
-
