@@ -2284,7 +2284,7 @@ config.libs = [
             Object(NonMatching, "mo_fighter/ft_pikmin/wn_pikmin_dolfin.cpp"),
             Object(NonMatching, "mo_fighter/ft_pikmin/wn_pikmin_dolfin_kinetic_transactor.cpp"),
             Object(Matching, "mo_fighter/ft_pikmin/wn_pikmin_dolfin_status_uniq_process_common.cpp"),
-            Object(NonMatching, "mo_fighter/ft_pikmin/wn_pikmin_chain.cpp"),
+            Object(Matching, "mo_fighter/ft_pikmin/wn_pikmin_chain.cpp"),
             Object(NonMatching, "mo_fighter/ft_pikmin/wn_pikmin_chain_status_uniq_process_shoot.cpp"),
             Object(NonMatching, "mo_fighter/ft_pikmin/wn_pikmin_chain_status_uniq_process_reach.cpp"),
             Object(Matching, "mo_fighter/ft_pikmin/wn_pikmin_chain_utility.cpp"),

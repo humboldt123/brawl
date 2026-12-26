@@ -1271,7 +1271,7 @@ soResourceIdAccesser::~soResourceIdAccesser() { }
 // Leaf functions shared with other fighter modules (same module-map names and bodies).
 extern "C" {
 void* fn_113_9B4(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_113_2908(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
+void* __dt__15soParamAccesserFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_113_2B1C(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_113_2E34(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_113_35F8(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
