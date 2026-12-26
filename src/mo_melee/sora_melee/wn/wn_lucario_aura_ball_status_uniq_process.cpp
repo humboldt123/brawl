@@ -1,3 +1,23 @@
+#define FT_MODULE_BUILDER
+#define WN_WEAPON_BUILDER // the complete article class: the casts to the ball need its weapon builder base
+#define WN_MARIO_FIREBALL_UNIT
+// BYTES: MWCC writes the RTTI in reverse order of class definition, so the headers below follow the original's order: the
+// stage object ahead of the module classes, then the event observers and the kinetic energies, then the weapon builder.
+#include <gf/gf_task.h>
+#include <so/so_null.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <so/link/so_link_event_presenter.h>
+#define GR_UNIT_CLASS_FIRST
+#include <so/stageobject.h>
+#undef GR_UNIT_CLASS_FIRST
+#include <so/so_enable.h>
+#include <so/status/so_status_event_presenter.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/status/so_status_uniq_process.h>
+#include <so/kinetic/so_kinetic_energy.h>
+#include <so/collision/so_collision_hit_event_presenter.h>
+#include <wn/wn_kinetic_energy_normal.h>
+#include <wn/wn_module_accesser_builder.h>
 #include <so/so_module_accesser.h>
 #include <so/status/so_status_module_impl.h>
 #include <so/so_value_accesser.h>
@@ -8,7 +28,6 @@
 #include <so/posture/so_posture_module_impl.h>
 #include <ft/ft_common_data_accesser.h>
 #include <wn/lucario/wn_lucario_aura_ball.h>
-#include <wn/wn_kinetic_energy_normal.h>
 #include <mt/mt_prng.h>
 #include <math.h>
 
@@ -28,6 +47,8 @@ static inline const ftLucarioAuraBallParam* getAuraBallParam(soModuleAccesser* a
 // The three statuses of the ball: held and charging (Start/Charge), then flying (Shoot).
 class wnLucarioAuraBallStatusUniqProcessStart : public soStatusUniqProcess {
 public:
+    // BYTES: spelled out, because parsing its body creates the vtable of the base class at the place of the original.
+    wnLucarioAuraBallStatusUniqProcessStart() { }
     virtual ~wnLucarioAuraBallStatusUniqProcessStart() { }
     virtual void initStatus(soModuleAccesser* moduleAccesser);
     virtual void execStatus(soModuleAccesser* moduleAccesser);
@@ -128,7 +149,7 @@ void wnLucarioAuraBallStatusUniqProcessShoot::initShoot(soModuleAccesser* acc) {
     float rate = wnLucarioAuraBall::getChargeRate(acc);
     float grow = 0.5f + 0.5f * rate;
     float zero = 0.0f;
-    float shrink = 0.7f + 1.9f * zero;
+    float shrink = 0.7f + 1.8999999f * zero;
     float sizeMin = soValueAccesser::getConstantFloat(acc, 0xfa4, 0);
     float sizeMax = soValueAccesser::getConstantFloat(acc, 0xfa5, 0);
     work.setFloat((sizeMin + rate * (sizeMax - sizeMin)) * (grow * shrink), 0x11000008);

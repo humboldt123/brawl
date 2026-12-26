@@ -24,11 +24,8 @@
 
 ftStatusUniqProcessLinkFinal g_ftStatusUniqProcessLinkFinal;
 
-// HYPOTHESIS: the eight motion kinds the captured fighter is thrown into (picked at random).
-static const int sThrownMotionKinds[8] = { 0x99, 0x9A, 0x9C, 0x9D, 0x9F, 0xA0, 0xA2, 0xA3 };
-
 // Messages from Link's final smash: 1 hit stop, 2 start the capture pose, 3 attach to a node of Link (and pick a random
-// thrown motion), 5 / 7 raise flags, 6 report the position of a node.
+// thrown motion), 5 / 6 raise flags, 7 report the position of a node.
 void ftStatusUniqProcessLinkFinal::linkMessageProcedure(ftLinkFinalMessage* message, soModuleAccesser* moduleAccesser) {
     soWorkManageModule* work = &moduleAccesser->getWorkManageModule();
     work->setInt(message->m_message, 0x20000000);
@@ -51,7 +48,7 @@ void ftStatusUniqProcessLinkFinal::linkMessageProcedure(ftLinkFinalMessage* mess
     }
     case 3: {
         int index = randi(8);
-        work->setInt(sThrownMotionKinds[index], 0x20000001);
+        work->setInt(s_thrownMotionKinds[index], 0x20000001);
         int node;
         if (moduleAccesser->m_stageObject->soGetSubKind() == 0x2F) {
             node = moduleAccesser->getModelModule().getCorrectNodeId(0x12E);
@@ -62,10 +59,10 @@ void ftStatusUniqProcessLinkFinal::linkMessageProcedure(ftLinkFinalMessage* mess
         work->onFlag(0x22000010);
         break;
     }
-    case 5:
+    case 6:
         work->onFlag(0x22000012);
         break;
-    case 6: {
+    case 7: {
         soModelModule* model = &moduleAccesser->getModelModule();
         int node = model->getCorrectNodeId(message->m_value);
         Vec3f copy;
@@ -74,7 +71,7 @@ void ftStatusUniqProcessLinkFinal::linkMessageProcedure(ftLinkFinalMessage* mess
         message->m_pos = copy;
         break;
     }
-    case 7:
+    case 5:
         work->onFlag(0x12000032);
         break;
     }
@@ -121,7 +118,7 @@ bool ftStatusUniqProcessLinkFinal::checkDamage(soModuleAccesser* moduleAccesser,
 void ftStatusUniqProcessLinkFinal::exitStatus(soModuleAccesser* moduleAccesser, int nextStatusKind) {
     if (nextStatusKind == 0xED) {
         int index = randi(8);
-        moduleAccesser->getWorkManageModule().setInt(sThrownMotionKinds[index], 0x20000001);
+        moduleAccesser->getWorkManageModule().setInt(s_thrownMotionKinds[index], 0x20000001);
     }
     switch (nextStatusKind) {
     case 0xED:
@@ -171,3 +168,7 @@ bool ftLinkFinalIsCaptured(soModuleAccesser* moduleAccesser) {
     }
     return false;
 }
+
+// HYPOTHESIS: the eight motion kinds the captured fighter is thrown into (picked at random).
+// BYTES: defined after the functions; the original keeps the table behind their constants.
+const int ftStatusUniqProcessLinkFinal::s_thrownMotionKinds[8] = { 0x99, 0x9A, 0x9C, 0x9D, 0x9F, 0xA0, 0xA2, 0xA3 };

@@ -5999,6 +5999,9 @@ mo_melee/sora_melee/ft/ft_status_uniq_process_landing.cpp:
 mo_melee/sora_melee/ft/ft_status_uniq_process_guard_func.cpp:
 	.text       start:0x00169FA0 end:0x0016A660
 	.ctors      start:0x000000DC end:0x000000E0
+	.rodata     start:0x000020F0 end:0x00002110
+	.data       start:0x0002EEE8 end:0x0002EF30
+	.bss        start:0x00004988 end:0x00004998
 
 mo_melee/sora_melee/ft/ft_status_uniq_process_guard_on.cpp:
 	.text       start:0x0016A660 end:0x0016A838
@@ -6465,6 +6468,9 @@ mo_melee/sora_melee/ft/ft_status_uniq_process_dragoon.cpp:
 mo_melee/sora_melee/ft/ft_status_uniq_process_link_final.cpp:
 	.text       start:0x00188BD0 end:0x00189368
 	.ctors      start:0x000001D4 end:0x000001D8
+	.rodata     start:0x000024F0 end:0x00002518
+	.data       start:0x00031400 end:0x00031498
+	.bss        start:0x00004DD0 end:0x00004DE0
 
 mo_melee/sora_melee/ft/ft_status_uniq_process_hammer.cpp:
 	.text       start:0x00189368 end:0x00189EF8
@@ -12134,6 +12140,9 @@ mo_melee/sora_melee/st/st_area_manager.cpp:
 mo_melee/sora_melee/st/st_result.cpp:
 	.text       start:0x0022B544 end:0x0022C37C
 	.ctors      start:0x000002A4 end:0x000002A8
+	.rodata     start:0x00003748 end:0x00003798
+	.data       start:0x0004A8B0 end:0x0004B168
+	.bss        start:0x00005788 end:0x00005798
 
 mo_melee/sora_melee/st/st_edit.cpp:
 	.text       start:0x0022C37C end:0x00231E28
@@ -14651,7 +14660,7 @@ mo_melee/sora_melee/wn/wn_lucario_aura_ball.cpp:
 mo_melee/sora_melee/wn/wn_lucario_aura_ball_status_uniq_process.cpp:
 	.text       start:0x003A0694 end:0x003A134C
 	.ctors      start:0x000004D4 end:0x000004D8
-	.rodata     start:0x00007E40 end:0x00007E88
+	.rodata     start:0x00007E40 end:0x00007E80
 	.data       start:0x0009BEC8 end:0x0009C660
 	.bss        start:0x000089D8 end:0x00008A08
 
