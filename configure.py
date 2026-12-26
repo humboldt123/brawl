@@ -6552,6 +6552,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/so/so_vtable_ct_vec_25acCmdInterpreterStackData_1_Fv.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayFixed_25acCmdInterpreterStackData_A1C84.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayFixed_30soInstanceUnit_P11soEventUnit_552EC.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/so/so_template_weak_55320.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayFixed_46soInstanceUnitFullProperty_16soTransitionTerm_ABB44.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/transition/so_transition_term_group_part2.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayFixed_46soInstanceUnitFullProperty_P15soKineticEnergy_C8650.cpp"),
