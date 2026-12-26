@@ -41300,6 +41300,10 @@ CC008000:WGPIPE
 27,5,91290:__RTTI__17ftDiddyTransactor
 27,5,912A0:__vt__37ftDiddyStatusUniqProcessSpecialPopGun
 27,5,91314:__RTTI__37ftDiddyStatusUniqProcessSpecialPopGun
+27,5,9132C:__vt__10wnDiddyGun
+27,5,91598:__vt__54wnWeaponBuilder<35wnDiddyGunModuleAccesserBuildConfig>
+27,5,91808:__vt__49wnClassInfoImpl<54,10wnDiddyGun,14wnDiddyGunData>
+27,5,91868:__RTTI__49wnClassInfoImpl<54,10wnDiddyGun,14wnDiddyGunData>
 27,5,91BC0:__RTTI__14wnDiddyPeanuts
 27,5,91F00:__vt__31wnDiddyPeanutsStatusUniqProcess
 27,5,91F70:__RTTI__31wnDiddyPeanutsStatusUniqProcess
@@ -41742,6 +41746,7 @@ CC008000:WGPIPE
 27,6,823C:g_wnLucasPKFlashStatusUniqProcessMove
 27,6,824C:g_wnLucasPKFlashStatusUniqProcessBang
 27,6,826C:g_ftDiddyStatusUniqProcessSpecialPopGun
+27,6,8288:g_wnDiddyGunClassInfo
 27,6,82A8:g_wnDiddyPeanutsStatusUniqProcessTagA
 27,6,82B0:g_wnDiddyPeanutsStatusUniqProcessTagB
 27,6,82C4:g_wnDiddyPeanutsStatusUniqProcess
