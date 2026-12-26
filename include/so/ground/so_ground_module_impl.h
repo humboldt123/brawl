@@ -41,7 +41,12 @@ public:
     virtual ~soGroundModule();
     virtual void setup(void*, int taskId, u8);
     virtual void clean();
+#ifdef IT_ITEM_OBSERVER_CTORS
+    // BYTES: BaseItem::reset passes a compare result for the last two flags without narrowing it, so they were declared bool.
+    virtual void constructGrCollision(int, int, Heaps::HeapType, bool, bool, bool);
+#else
     virtual void constructGrCollision(int, int, Heaps::HeapType, u8, u8, u8);
+#endif
     virtual void activate(int taskId, Vec2f*);
     virtual void deactivate();
     virtual void relocate(Vec2f*, u32 index);
@@ -224,7 +229,7 @@ public:
 static_assert(sizeof(soGroundModule) == 12, "Class is wrong size!");
 
 class soGroundModuleImpl : public soGroundModule, public soStatusEventObserver, public soAnimCmdEventObserver, public grCollStatusEventReceiver {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_GROUND_MODULE_IMPL_CTOR)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soGroundModuleImpl(soModuleAccesser* acc, soArray<soGroundShapeImpl>* shapes, soGroundConditionChecker* checker, soEventObserverRegistrationDesc* regDesc);
 #ifdef FT_MODULE_BUILDER
@@ -264,7 +269,12 @@ public:
     virtual ~soGroundModuleImpl();
     virtual void setup(void*, int taskId, u8);
     virtual void clean();
+#ifdef IT_ITEM_OBSERVER_CTORS
+    // BYTES: BaseItem::reset passes a compare result for the last two flags without narrowing it, so they were declared bool.
+    virtual void constructGrCollision(int, int, Heaps::HeapType, bool, bool, bool);
+#else
     virtual void constructGrCollision(int, int, Heaps::HeapType, u8, u8, u8);
+#endif
     virtual void activate(int taskId, Vec2f*);
     virtual void deactivate();
     virtual void relocate(Vec2f*, u32 index);

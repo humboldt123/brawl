@@ -25,12 +25,6 @@ class IfWifiprPlayer;
 class muSelCharPlayerArea {
 protected:
 public:
-    // HYPOTHESIS: the names, from the functions that change the state.
-    enum State {
-        State_Normal = 0,
-        State_Wifi = 1,         // the area waits for a player over wifi
-        State_Entry = 2,        // the area waits for a button
-    };
     int _0;                 // 0x00 HYPOTHESIS: a state of the area; the hand and the coin stop while it is 1, the coin while it is not 0
     muMenuController m_menuController;
     nw4r::g3d::ScnGroup* m_scnGroup;    // 0xAC the group of the scene that the models of the area are drawn in
@@ -47,16 +41,6 @@ public:
         Obj_Nameplate = 8,
         Obj_Handicap = 9,
         Obj_ComputerLvl = 10,
-        Obj_ListBase = 15,          // the window of the lists
-        Obj_ListItems = 16,
-        Obj_ListEnds = 25,
-        Obj_EntryBase = 27,
-        Obj_EntrySets = 28,
-        Obj_EntryCursor = 33,
-        Obj_EntryLine = 34,
-        Obj_Entry = 35,             // asks for a button to enter
-        Obj_FriendName = 37,
-        Obj_WifiCommand = 38,
         Obj_Num = 40,
     };
     MuObject* m_objs[Obj_Num];          // 0xB0
@@ -131,51 +115,53 @@ public:
     nw4r::g3d::ResFile m_charPicRes;
     union { char _0x440[0x8]; struct { int unk440; u8 unk444; u8 unk445; u8 unk446; u8 unk447; }; };
 
-    // What the select screen gives to create an area.
-    // HYPOTHESIS: the names, from how initProc uses the fields.
+    // What the select screen passes to create.
+    // HYPOTHESIS: the names of the fields; the ones without a known use are unkNN.
     struct InitData {
-        nw4r::g3d::ResFile* m_commonRes;        // 0x00
-        nw4r::g3d::ResFile* m_nameRes;          // 0x04
-        nw4r::g3d::ResFile* m_singleRes;        // 0x08 (none outside of the solo modes)
-        nw4r::g3d::ResFile* m_wifiRes;          // 0x0C (none without the online modes)
+        nw4r::g3d::ResFile* m_commonResFile;    // 0x00 the models that every area has, and the hand and the coin
+        nw4r::g3d::ResFile* m_nameResFile;      // 0x04
+        nw4r::g3d::ResFile* m_singleResFile;    // 0x08 none when the screen has no such models
+        nw4r::g3d::ResFile* m_wifiResFile;      // 0x0C none when the screen has no such models
         nw4r::g3d::ScnGroup* m_scnGroup;        // 0x10
-        nw4r::g3d::ScnGroup* m_handScnGroup;    // 0x14 the group of the coin and of the hand
-        nw4r::g3d::ScnMdl* m_nameEntryMdl;      // 0x18 the model that the name entry is attached to
+        nw4r::g3d::ScnGroup* m_handScnGroup;    // 0x14 the group of the hand and of the coin
+        nw4r::g3d::G3dObj* m_nameEntryMdl;      // 0x18 what the list of the names is attached to
         int m_areaIdx;                          // 0x1C
-        int m_commonDrawPrio;                   // 0x20
-        int m_nameDrawPrio;                     // 0x24
+        int m_priority;                         // 0x20
+        int m_listPriority;                     // 0x24
         int m_playerKind;                       // 0x28
         MuSelchkind m_charKind;                 // 0x2C
         int m_charColorNo;                      // 0x30
-        int m_randomCharKind;                   // 0x34 what the random character is
-        int m_randomColorNo;                    // 0x38
-        int m_randomPoke;                       // 0x3C
+        int unk34;
+        int unk38;
+        int unk3C;
         int m_teamColor;                        // 0x40
         u8 m_teamSet;                           // 0x44
         int m_nameId;                           // 0x48
-        int m_defNameNo;                        // 0x4C the number in the name of a player with no name
+        int unk4C;
         int m_handi;                            // 0x50
         int m_cpLevel;                          // 0x54
-        int m_numStar;                          // 0x58
+        int unk58;
         int m_controllerNo;                     // 0x5C
         muSelCharTask* m_selCharTask;           // 0x60
         int m_coinNodeFrame;                    // 0x64
         int m_coinDrawPrio;                     // 0x68
-        int m_cursorDrawPrio;                   // 0x6C
-        int m_effDrawPrio;                      // 0x70
+        int m_coinCursorDrawPrio;               // 0x6C
+        int m_coinEffDrawPrio;                  // 0x70
         int m_handDrawPrio;                     // 0x74
         void* m_msgData;                        // 0x78
         int m_state;                            // 0x7C
+
+#ifdef MU_SELCHAR_UNIT_DECLS
+        InitData() : m_commonResFile(nullptr), m_nameResFile(nullptr), m_singleResFile(nullptr), m_wifiResFile(nullptr),
+            m_scnGroup(nullptr), m_handScnGroup(nullptr), m_nameEntryMdl(nullptr), m_areaIdx(0), m_priority(0),
+            m_listPriority(0), m_playerKind(0), m_charKind(static_cast<MuSelchkind>(0)), m_charColorNo(0), unk34(0),
+            unk38(0), unk3C(1), m_teamColor(0), m_teamSet(0), m_nameId(-1), unk4C(0), m_handi(0), m_cpLevel(0), unk58(0),
+            m_controllerNo(0), m_selCharTask(nullptr), m_coinNodeFrame(0), m_coinDrawPrio(0), m_coinCursorDrawPrio(0),
+            m_coinEffDrawPrio(0), m_handDrawPrio(0), m_msgData(nullptr), m_state(0) { }
+#endif
     };
 
     void main();
-    void initDisp();
-    void removeSelect();
-    void dispWifiFriend(int seq);
-    void returnCoin();
-    void setSystemCharKind(int charKind, int color);
-    int getWifiDispState();
-    void initDispWifi();
     void setCharPic(int charKind, int playerKind, int curCostume, bool isTeamBattle, int teamColor, int teamSet);
     nw4r::g3d::ResFile* getCharPicTexResFile(int charKind);
     bool isTeamBattle() __attribute__((never_inline)); // BYTES: the area calls it out of line, MWCC would inline it
@@ -208,8 +194,8 @@ public:
     void closeNameList();
     void addToBaseMdl(int obj);
     void dispCpLevel(int level);
-    int cpLevelListMain(const gfPadStatus* pad, const gfPadStatus* repeatPad);
-    int handiListMain(const gfPadStatus* pad, const gfPadStatus* repeatPad);
+    int cpLevelListMain(const gfPadStatus* pad, const muMenuController* controller);
+    int handiListMain(const gfPadStatus* pad, const muMenuController* controller);
     void dispNameEntryButtonColor(bool isTeamBattle, int teamColor);
     void dispPlayerNum(int playerKind);
     void dispPlayerKindButtonColor(int playerKind, bool isTeamBattle, int teamColor);
@@ -224,10 +210,11 @@ public:
     void setZeldas(int zelda);
     void setPoke3(int poke);
     int getHandiDispMode();
+    void dispPlayerKindButtonStyle(int playerKind, int selCharType);
     void dispBaseMdlColor(int playerKind, bool isTeamBattle, int teamColor);
     void dispBaseMdlAnim(int playerKind);
     // The character kind of each of the three Pokemon of the Pokemon Trainer (and of the trainer).
-    static u8 exchangePoke3ToGmCharKind(int poke);
+    static int exchangePoke3ToGmCharKind(int poke);
     void closeNameEntry();
     void sendSystemCharKind();
     void sendSystemCharKindDirect(int charKind, int color, int toScene);
@@ -235,6 +222,7 @@ public:
     static void setCharPicTexResArchive(void* archive); // HYPOTHESIS: the archive is an opaque pointer
     void submitFriendCertify();
     void submitFriendApply();
+    void createCommonModel(nw4r::g3d::ResFile* resFile, int priority, int listPriority);
     void createNameModel(nw4r::g3d::ResFile* resFile, int priority);
     void createSingleModel(nw4r::g3d::ResFile* resFile, int priority);
     // HYPOTHESIS: the first parameter is an opaque array of eight-byte model descriptors.
@@ -258,7 +246,6 @@ public:
     gfPadStatus getPadStatus();
     // The direction that the controller repeats (the trigger word of the menu controller).
     int getDirRepeat();
-    // What of the area a point is on for the hand of an area (0: nothing), and its rectangle.
     int getCollKind(Rect2D* rect, Vec2f* pos, int handAreaIdx);
     void openHandiList();
     void forceCloseList();
@@ -268,8 +255,11 @@ public:
     void dispName(int name, int playerKind, bool teamBattle, int teamColor);
     u8 getWifiAID(u8* localPlayer);
     muSelCharPlayerArea();
-    static muSelCharPlayerArea* create(const InitData* data);
-    void initProc(const InitData* data);
+    // HYPOTHESIS: initialization data is an opaque parameter block.
+    static muSelCharPlayerArea* create(void* data);
+    void initProc(const InitData* init);
+    void initMsg(void* msgData);
+    void removeSelect();
     void wifiRequestPlayerEntry(int entry);
     void dispWifiDispState(int state);
     void dispCharPicEffect();
@@ -289,18 +279,13 @@ public:
     void wifiCPUPlayerEntry();
     void updateController();
     void updateMeleeKind();
-    void createCommonModel(nw4r::g3d::ResFile* resFile, int priority, int coinPriority);
-    void dispPlayerKindButtonStyle(int playerKind, int selCharType);
-    static float getColorFrame(int colorNo);
-    void setFragAnim(int anim);
-    void dispCharPic(int charKind, int playerKind, int color, bool isTeamBattle, int teamColor, int teamSet);
-    void dispFragPointed(bool pointed);
-    static float getFaceTexNo(int charKind);
-    static float getNameTexNo(int charKind);
+    void initDisp();
     void incTeamColor();
     void decTeamColor();
-    int nameListMain(const gfPadStatus* pad, const gfPadStatus* repeatPad);
-    int nameEntryMain(int player, const gfPadStatus* pad, const gfPadStatus* repeatPad);
+    // HYPOTHESIS: the lists return what the player did (0: nothing yet).
+    int nameListMain(const gfPadStatus* pad, const muMenuController* controller);
+    int nameEntryMain(int controllerNo, const gfPadStatus* pad, const muMenuController* controller);
     ~muSelCharPlayerArea();
 };
+static_assert(sizeof(muSelCharPlayerArea::InitData) == 0x80, "Wrong size for class!");
 static_assert(sizeof(muSelCharPlayerArea) == 0x448, "Wrong size for class!");

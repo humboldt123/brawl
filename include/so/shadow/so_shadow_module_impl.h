@@ -83,7 +83,11 @@ public:
 // Class is actually 0x45, but the extra space is padded out in Brawl anyway.
 static_assert(sizeof(soShadowModuleImpl) == 0x48, "Class is wrong size!");
 
+#ifdef IT_ITEM_OBSERVER_CTORS
+class soShadowModuleNull : public soShadowModule {
+#else
 class soShadowModuleNull : soShadowModule {
+#endif
 public:
     virtual ~soShadowModuleNull();
     virtual void activate();

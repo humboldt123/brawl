@@ -86,7 +86,7 @@ public:
 class itKatanaAnaCustomizer : public itCustomizer<itKatanaAnaCustomizer> {
 public:
     virtual ~itKatanaAnaCustomizer();
-    virtual bool onSearchTarget(BaseItem* item, int* taskId, Vec3f pos, int);
+    virtual bool onSearchTarget(BaseItem* item, int* taskId, Vec3f* pos, int);
 };
 
 class itSonansCustomizer : public itCustomizer<itSonansCustomizer> {
@@ -328,7 +328,7 @@ public:
     virtual ~itCurryShotCustomizer();
     virtual void onReset(BaseItem* item);
     virtual void onUpdateKinetic(BaseItem* item);
-    virtual void onThrowAttack(BaseItem* item, float, float* lr, Vec3f*, Vec3f*, float* powerMulStatus, bool*);
+    virtual void onThrowAttack(BaseItem* item, float* lr, Vec3f* speed, Vec3f* spin, float* powerMulStatus, bool*);
 };
 
 class itHammerCustomizer : public itCustomizer<itHammerCustomizer> {
@@ -829,22 +829,19 @@ bool itSmashBallCustomizer::onNotifyEventAnimCmd(BaseItem* item, acAnimCmd* acmd
     return false;
 }
 
-// TODO: clean up - placeholder name of BaseItem's target search (it_item.cpp has not decompiled it yet).
-extern "C" bool fn_27_287890(BaseItem* item, int* taskId, Vec3f* pos, int);
-
 // Search kind 8 aims at the point mirrored through the owner item.
-bool itKatanaAnaCustomizer::onSearchTarget(BaseItem* item, int* taskId, Vec3f pos, int kind) {
+bool itKatanaAnaCustomizer::onSearchTarget(BaseItem* item, int* taskId, Vec3f* pos, int kind) {
     if (kind == 8) {
         gfTask* task = gfTask::getTask(item->m_createOwnerTaskId);
         BaseItem* owner = task != NULL ? dynamic_cast<BaseItem*>(task) : NULL;
         if (owner == NULL) {
             return false;
         }
-        if (fn_27_287890(owner, taskId, &pos, 0)) {
+        if (owner->searchTarget(taskId, pos, 0)) {
             Vec3f ownerPos = soExternalValueAccesser::getPos(owner);
-            pos.m_x = pos.m_x - (ownerPos.m_x - pos.m_x);
-            pos.m_y = ownerPos.m_y;
-            pos.m_z = ownerPos.m_z;
+            pos->m_x = pos->m_x - (ownerPos.m_x - pos->m_x);
+            pos->m_y = ownerPos.m_y;
+            pos->m_z = ownerPos.m_z;
             return true;
         }
     }
@@ -2207,7 +2204,7 @@ void itCurryShotCustomizer::onReset(BaseItem* item) {
 
 // The thrown curry is scaled by a random factor of its param range, then its speed direction is handed to the
 // kinetic module (0 on every other axis) and the speed is cleared.
-void itCurryShotCustomizer::onThrowAttack(BaseItem* item, float, float*, Vec3f* speed, Vec3f*, float*, bool*) {
+void itCurryShotCustomizer::onThrowAttack(BaseItem* item, float*, Vec3f* speed, Vec3f*, float*, bool*) {
     float speedMin = item->getParamFloat(0x12F2);
     float speedMax = item->getParamFloat(0x12F3);
     float scale = speedMin + (speedMax - speedMin) * randf();
@@ -2380,12 +2377,13 @@ bool itGreenShellCustomizer::onProcessFixPosition(BaseItem* item) {
     itKineticModuleImpl& kinetic = dynamic_cast<itKineticModuleImpl&>(item->m_moduleAccesser->getKineticModule());
     soPostureModule* posture = &item->m_moduleAccesser->getPostureModule();
     Vec2f speed = kinetic.getSumSpeed(soKineticEnergy::AttributeFlag(1));
-    float absSpeed = (float)fabs(speed.m_x);
+    double absX = __fabs(speed.m_x);
+    float absSpeed = absX;
     Vec3f rot(0.0f, 0.0f, 0.0f);
     if (absSpeed > 0.08f) {
         rot.m_y = 10.0f * speed.m_x;
     }
-    kinetic.setAIRotEnergy(&rot, Vec3f(0.0f, 0.0f, 0.0f), item->getModuleAccesser());
+    kinetic.setAIRotEnergy(&rot, &Vec3f(0.0f, 0.0f, 0.0f), item->getModuleAccesser());
     float slideSpeed = 0.0f;
     switch (item->m_kind) {
     case Item_GreenShell:

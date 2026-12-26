@@ -11,7 +11,7 @@ mo_menu/mu_selchar.cpp:
 	.rodata     start:0x00000000 end:0x000001B0
 	.data       start:0x00000000 end:0x000001C8
 
-mo_menu/mu_selchar_disp.cpp:
+mo_menu/mu_selchar_obj.cpp:
 	.text       start:0x0000BDD8 end:0x00010CAC
 	.rodata     start:0x000001B0 end:0x00000568
 	.data       start:0x000001C8 end:0x00000748
@@ -22,7 +22,7 @@ mo_menu/mu_selchar_player_area.cpp:
 	.data       start:0x00000748 end:0x000007C8
 	.bss        start:0x00000008 end:0x00000010
 
-mo_menu/mu_selchar_player_area_disp.cpp:
+mo_menu/mu_selchar_player_area_obj.cpp:
 	.text       start:0x000141A0 end:0x00019700
 	.rodata     start:0x000005C0 end:0x000007D0
 	.data       start:0x000007C8 end:0x00000BB0

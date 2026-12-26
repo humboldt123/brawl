@@ -13,8 +13,10 @@ public:
     T* m_elements;
     size_t m_size;
 
+#ifndef IT_ITEM_OBSERVER_CTORS // BaseItem does not construct its camera sets
     soSet() { }
     soSet(T* elements, u32 size) : m_elements(elements), m_size(size) { }
+#endif
     // MATCH-ONLY: writes the size before the elements, as emAreaModuleImpl's constructor does (a copy of a soSet
     // temporary writes the elements first).
     void set(T* elements, u32 size) {

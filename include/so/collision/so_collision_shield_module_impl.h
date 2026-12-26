@@ -80,7 +80,7 @@ public:
 
 class soCollisionShieldModuleImpl : public soCollisionShieldModule, public soStatusEventObserver, public soAnimCmdEventObserver
 {
-#if defined(FT_MODULE_BUILDER) || defined(SO_COLLISION_SHIELD_MODULE_IMPL_CTOR) // the latter: the sora_melee unit defining the constructor
+#if defined(FT_MODULE_BUILDER) || defined(SO_COLLISION_SHIELD_MODULE_IMPL_CTOR) || defined(IT_ITEM_OBSERVER_CTORS) // the latter: the sora_melee unit defining the constructor
 public:
     soCollisionShieldModuleImpl(soModuleAccesser* acc, int taskId, u8 category, soArray<soCollisionShieldPart>* parts, soArray<soCollisionGroup>* groups, soArray<soCollisionShieldGroup>* shieldGroups, void* presenter, int kind, bool b);
 private:

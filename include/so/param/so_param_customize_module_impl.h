@@ -41,7 +41,7 @@ class soParamCustomizeModuleImpl : public soParamCustomizeModule {
 
 public:
 #ifdef IT_PARAM_CUSTOMIZE_CTOR_OOL
-    soParamCustomizeModuleImpl();
+    soParamCustomizeModuleImpl(soModuleAccesser*);
 #else
     soParamCustomizeModuleImpl() : m_attackPowerMulPattern(1.0f), m_attackPowerMulScale(1.0f) { }
 #endif

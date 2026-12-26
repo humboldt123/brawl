@@ -43,8 +43,8 @@ bool soArticle::setDeactivateDescendant() {
 
 void soArticle::updateLogAttackInfo() { }
 
-// soArticle::updateLogAttackInfo(u32), called by Weapon and BaseItem.
-void soArticle::fn_27_8D454(u32 teamOwnerId) {
+// Called by Weapon and BaseItem.
+void soArticle::updateLogAttackInfo(u32 teamOwnerId) {
     gfTask* task = gfTaskScheduler::getInstance()->getTaskById(gfTask::Category_Fighter, teamOwnerId);
     Fighter* fighter = dynamic_cast<Fighter*>(task);
     if (!fighter) {

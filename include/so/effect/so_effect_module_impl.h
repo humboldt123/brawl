@@ -4,7 +4,7 @@
 #pragma once
 struct soEffectContinual;
 struct soEffectTime;
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS) || defined(IT_ITEM_OBSERVER_CTORS)
 class efScreenHandle;
 #endif
 
@@ -91,7 +91,11 @@ public:
     virtual void setScale(int, Vec3f* scale);
     virtual bool isExistEffect(int);
     virtual void setVisible(int, bool);
+#ifdef IT_ITEM_OBSERVER_CTORS // MATCH-ONLY: BaseItem passes its u8 on without turning it into a bool
+    virtual void setWhole(int);
+#else
     virtual void setWhole(bool);
+#endif
     virtual void reqPause(bool);
 #ifdef FT_FIGHTER_FIELDS
     // HYPOTHESIS: Fighter supplies a screen color, interpolation frames and blend flags.
@@ -124,7 +128,7 @@ static_assert(sizeof(soEffectModule) == 8, "Class is wrong size!");
 #endif
 
 class soEffectModuleImpl : public soEffectModule, public soAnimCmdEventObserver, public soStatusEventObserver, public soModelEventObserver, public soCollisionAttackEventObserver, public soCollisionShieldEventObserver {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soEffectModuleImpl(soModuleAccesser* acc, soArray<soEffectContinual>* continuals, void* nodeData, soArray<u32>* u32s, soArray<soEffectTime>* times, void* emitData, soEventObserverRegistrationDesc* regDesc, void* commonData, int n, void* screenData, soArray<efScreenHandle>* screens);
 #ifdef FT_MODULE_BUILDER
@@ -265,7 +269,11 @@ public:
     virtual void setScale(int, Vec3f* scale);
     virtual bool isExistEffect(int);
     virtual void setVisible(int, bool);
+#ifdef IT_ITEM_OBSERVER_CTORS // MATCH-ONLY: BaseItem passes its u8 on without turning it into a bool
+    virtual void setWhole(int);
+#else
     virtual void setWhole(bool);
+#endif
     virtual void reqPause(bool);
 #ifdef FT_FIGHTER_FIELDS
     virtual void fillScreen(int index, u32 frames, GXColor* color, int, int flags);

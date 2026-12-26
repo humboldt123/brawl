@@ -12096,6 +12096,7 @@ mo_melee/sora_melee/ai/ai_param.cpp:
 
 mo_melee/sora_melee/ai/ai_act_wait_220150.cpp:
 	.text       start:0x00220150 end:0x00221A24
+	.rodata     start:0x00003320 end:0x000033D0
 
 mo_melee/sora_melee/st/stage.cpp:
 	.text       start:0x00221A24 end:0x002257BC

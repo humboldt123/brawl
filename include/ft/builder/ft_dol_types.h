@@ -153,13 +153,30 @@ FT_DOL_POLY_BEGIN(soShakeModuleImpl, 0x1C);
     soShakeModuleImpl(soModuleAccesser* acc, soArray<soShakeTerm>* terms, void* shakeData);
 FT_DOL_POLY_END;
 
+#ifndef IT_ITEM_OBSERVER_CTORS // it_item.cpp uses the full class: so/damage/so_damage_module_actor.h
 FT_DOL_POLY_BEGIN(soDamageModuleActor, 0x104);
     soDamageModuleActor(soModuleAccesser* acc, soArray<soDamage>* damages, void* null1, void* null2, soEventObserverRegistrationDesc* regDesc);
 FT_DOL_POLY_END;
+#endif
 
+#ifdef IT_ITEM_OBSERVER_CTORS // with the slots up to clearAll, as in so_collision_catch_module_impl.h
+class soCollisionCatchModuleImpl {
+public:
+    soCollisionCatchModuleImpl(soModuleAccesser* acc, int taskId, u8 category, soArray<soCollisionCatchPart>* parts, soEventObserverRegistrationDesc* regDesc, bool n1, bool n2);
+    virtual ~soCollisionCatchModuleImpl();
+    virtual void activate(float posX, float scale, float lr, int taskId, bool isCheck);
+    virtual void deactivate();
+    virtual void begin();
+    virtual void clearAll();
+
+private:
+    u8 m_opaque[0xE0];
+};
+#else
 FT_DOL_POLY_BEGIN(soCollisionCatchModuleImpl, 0xE4);
     soCollisionCatchModuleImpl(soModuleAccesser* acc, int taskId, u8 category, soArray<soCollisionCatchPart>* parts, soEventObserverRegistrationDesc* regDesc, bool n1, bool n2);
 FT_DOL_POLY_END;
+#endif
 
 FT_DOL_POLY_BEGIN(ftControllerModuleImpl, 0x16C);
     ftControllerModuleImpl(soModuleAccesser* acc, s16 unitId, soArray<soControllerImpl>* controllers, soArray<soControllerClatter>* clatters);

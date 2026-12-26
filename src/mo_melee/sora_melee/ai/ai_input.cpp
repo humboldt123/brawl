@@ -2497,12 +2497,15 @@ static inline u32 aiHasFloorUnder(Vec3f* pos, float y) {
 void aiInput::keepOnFloor(Vec2f* stick, int* unk, float frames, float margin, float maxBias) {
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     Vec3f pos;
+    float floorL = stat->m_floor->m_edgeL.m_x;
     float areaLeft = 30.0f + g_aiMgr->m_areaLeft;
+    float diffL = floorL - areaLeft;
+    float floorR = stat->m_floor->m_edgeR.m_x;
     float areaRight = g_aiMgr->m_areaRight - 30.0f;
+    float diffR = floorR - areaRight;
     pos.m_x = stat->m_pos.m_x + stat->m_speed.m_x * frames;
-    AiClBlock* floor = stat->m_floor;
-    float left = margin + nw4r::math::FSelect(floor->m_edgeL.m_x - areaLeft, floor->m_edgeL.m_x, areaLeft);
-    float right = nw4r::math::FSelect(floor->m_edgeR.m_x - areaRight, areaRight, floor->m_edgeR.m_x) - margin;
+    float left = margin + nw4r::math::FSelect(diffL, floorL, areaLeft);
+    float right = nw4r::math::FSelect(diffR, areaRight, floorR) - margin;
     if ((pos.m_x < left || pos.m_x > right) && !aiHasFloorUnder(&pos, stat->m_pos.m_y)) {
             if (pos.m_x < left) {
                 m_stickBiasX += 0.5f;
@@ -3441,6 +3444,7 @@ static inline float aiHalfSize(aiChrIdx* idx) {
 // before the next check: 30-60 frames plus up to 50 more at a low rank after a detonation, 10-40 plus the same while
 // idle. HYPOTHESIS: names; chk_chr_stat(1, -1) is taken to mean "is Snake"; the meaning of m_unkCC.
 int aiInput::snake_c4_check(Vec2f* stick, ipPadButton* button) {
+    s8 rank;
     Vec2f diff;
     int i;
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
@@ -3456,9 +3460,11 @@ int aiInput::snake_c4_check(Vec2f* stick, ipPadButton* button) {
                 if (weaponMgr->search1(aiChrIdx::GetPlayerNo(&m_chrIdx), 0x18) > 0) {
                     aiWeapon* c4 = weaponMgr->enum_searched();
                     float size = aiHalfSize(&m_chrIdx);
-                    diff.m_x = c4->m_pos.m_x - stat->m_center.m_x;
-                    diff.m_y = c4->m_pos.m_y - stat->m_center.m_y;
                     float range = 32.0f + (c4->m_radius + size);
+                    diff.m_x = c4->m_pos.m_x;
+                    diff.m_y = c4->m_pos.m_y;
+                    diff.m_x -= stat->m_center.m_x;
+                    diff.m_y -= stat->m_center.m_y;
                     if (diff.m_x * diff.m_x + diff.m_y * diff.m_y >= range * range) {
                         if (m_unk70 > 0) {
                             m_unk70--;
@@ -3472,11 +3478,13 @@ int aiInput::snake_c4_check(Vec2f* stick, ipPadButton* button) {
                                 continue;
                             }
                             float size = aiHalfSize(&idx);
-                            diff.m_x = c4->m_pos.m_x - chr->m_center.m_x;
-                            diff.m_y = c4->m_pos.m_y - chr->m_center.m_y;
                             float range = 5.0f + (c4->m_radius + size);
+                            diff.m_x = c4->m_pos.m_x;
+                            diff.m_y = c4->m_pos.m_y;
+                            diff.m_x -= chr->m_center.m_x;
+                            diff.m_y -= chr->m_center.m_y;
                             if (diff.m_x * diff.m_x + diff.m_y * diff.m_y < range * range) {
-                                s8 rank = m_par.m_rank;
+                                rank = m_par.m_rank;
                                 if (100.0f * randf() <= rank) {
                                     stick->m_y = -1.0f;
                                     button->m_mask |= soController::getButtonMask(soController::Pad_Button_Special);
@@ -3497,7 +3505,7 @@ int aiInput::snake_c4_check(Vec2f* stick, ipPadButton* button) {
         }
     }
     if (m_unk70 <= 0) {
-        s8 rank = (0, m_par.m_rank); // MATCH-ONLY: the comma keeps a temporary
+        rank = m_par.m_rank;
         float wait = 10.0f + 30.0f * randf();
         float extra = 0.5f * (100 - rank);
         m_unk70 = wait + extra;
@@ -3726,7 +3734,9 @@ int aiInput::final_check(Vec2f* stick, ipPadButton* button) {
             s8 rank = m_par.m_rank;
             if (randf() < 0.009f * rank) {
                 AiClBlock* floor = stat->m_floor;
-                float dist = __fabsf(0.5f * (floor->m_edgeL.m_x + floor->m_edgeR.m_x) - stat->m_pos.m_x);
+                float dist = 0.5f * (floor->m_edgeL.m_x + floor->m_edgeR.m_x);
+                dist -= stat->m_pos.m_x;
+                dist = __fabsf(dist);
                 dist -= aiParam::get_width(&m_chrIdx);
                 if (g_aiMgr->get_center_block(stat->m_team) != stat->m_floor || dist > 30.0f) {
                     if (m_md != 0x16) {
@@ -3775,8 +3785,10 @@ int aiInput::final_check(Vec2f* stick, ipPadButton* button) {
                 float t = lead / 80.0f * (m_par.m_rank - 20);
                 float leadX = target->m_speed.m_x * t;
                 float leadY = target->m_speed.m_y * t;
-                pos.m_x = leadX + target->m_center.m_x;
-                pos.m_y = leadY + target->m_center.m_y;
+                pos.m_x = target->m_center.m_x;
+                pos.m_y = target->m_center.m_y;
+                pos.m_x = leadX + pos.m_x;
+                pos.m_y = leadY + pos.m_y;
             } else {
                 pos.m_x = target->m_center.m_x;
                 pos.m_y = target->m_center.m_y;
@@ -4350,6 +4362,8 @@ void aiInput::child_update(Vec2f stick, u32 button, const aiChrIdx* parentIdx, i
 // when the mode stays the same.
 void aiInput::change_md(int mode, void* target, u16 act, int force) {
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
+    int low;
+    int lead;
     aiChrIdx* newTarget = static_cast<aiChrIdx*>(target);
     if (aiChrIdx::IsValid(newTarget) && newTarget->m_idx != m_chrIdx.m_idx) {
         m_target.m_idx = newTarget->m_idx;
@@ -4400,12 +4414,13 @@ void aiInput::change_md(int mode, void* target, u16 act, int force) {
                     score += 0.2f;
                 } else {
                     float bias = 0.0f;
-                    int const& lead = stat->m_unkD4;
-                    if (lead < mgr->m_unk374) {
+                    low = mgr->m_unk374;
+                    lead = stat->m_unkD4;
+                    if (lead < low) {
                         if (mgr->m_ruleTime > 0 && mgr->m_ruleTime < 1800) {
                             bias -= 10.0f;
                         } else {
-                            bias -= 0.2f * (mgr->m_unk374 - lead);
+                            bias -= 0.2f * (low - lead);
                         }
                     } else if (lead > mgr->m_unk378) {
                         if (mgr->m_ruleTime > 0 && mgr->m_ruleTime < 1800) {
@@ -4697,9 +4712,8 @@ int aiInput::md_defend(Vec2f* stick, ipPadButton* button) {
                 aiChrIdx partner(m_chrIdx.m_idx + 7);
                 aiStat* partnerStat = aiMgr::get_aiStat(&partner);
                 if (!(partnerStat->m_flags & 0x8000)) {
-                    aiSystemPar* systemPar = (aiSystemPar*)aiMgr::getAiSystemPar();
+                    float follow = ((aiSystemPar*)aiMgr::getAiSystemPar())->m_followDist * stat->m_scale.m_x;
                     Vec3f diff = partnerStat->m_pos - stat->m_pos;
-                    float follow = systemPar->m_followDist * stat->m_scale.m_x;
                     float dist = aiLengthOf(diff.m_z * diff.m_z + (diff.m_x * diff.m_x + diff.m_y * diff.m_y));
                     if (dist > 10.0f + follow && randf() < 0.9f) {
                         m_target = partner;
@@ -4840,9 +4854,8 @@ int aiInput::md_attack(Vec2f* stick, ipPadButton* button) {
             aiChrIdx partner(m_chrIdx.m_idx + 7);
             aiStat* partnerStat = aiMgr::get_aiStat(&partner);
             if (!(partnerStat->m_flags & 0x8000)) {
-                aiSystemPar* systemPar = (aiSystemPar*)aiMgr::getAiSystemPar();
+                float follow = ((aiSystemPar*)aiMgr::getAiSystemPar())->m_followDist * stat->m_scale.m_x;
                 Vec3f diff = partnerStat->m_pos - stat->m_pos;
-                float follow = systemPar->m_followDist * stat->m_scale.m_x;
                 float dist = aiLengthOf(diff.m_z * diff.m_z + (diff.m_x * diff.m_x + diff.m_y * diff.m_y));
                 if (dist > 10.0f + follow && randf() < 0.9f) {
                     m_target = partner;
@@ -5313,10 +5326,10 @@ int aiInput::md_dragoon(Vec2f* stick, ipPadButton* button) {
             // BYTES: one Vec2f holds the target's lead first and the sight-to-goal difference afterwards (the original
             // keeps both in the same stack slot, assigned with the float-wise operator=).
             Vec2f diff;
-            goal.m_z = target->m_center.m_z;
+            goal = target->m_center;
             diff = target->m_speed * (25.0f * (rank - 0.2f));
-            goal.m_x = target->m_center.m_x + diff.m_x;
-            goal.m_y = target->m_center.m_y + diff.m_y;
+            goal.m_x += diff.m_x;
+            goal.m_y += diff.m_y;
             if (stat->chk_chr_stat(4, 0x2E)) {
                 if (target->m_flags & 0x8000) {
                     m_step = 0;
@@ -5333,22 +5346,23 @@ int aiInput::md_dragoon(Vec2f* stick, ipPadButton* button) {
                 break;
             }
             // BYTES: the original copies the goal float by float into a second Vec3f before taking the difference.
-            Vec3f g(goal.m_x, goal.m_y, goal.m_z);
+            Vec3f g;
+            g = goal;
             diff.m_x = g.m_x - stat->m_sightPos.m_x;
             diff.m_y = g.m_y - stat->m_sightPos.m_y;
             Vec2f accel;
             Vec2f maxSpeed;
             maxSpeed.m_x = maxSpeed.m_y = 0.3f + 0.7f * rank;
-            if (__fabsf(diff.m_x) <= range) {
+            if (nw4r::math::FAbs(diff.m_x) <= range) {
                 accel.m_x = (1.0f + 2.0f * rank) / 64.0f;
-                maxSpeed.m_x *= 1.0f - (0.2f + 0.8f * rank) * (1.0f - __fabsf(diff.m_x) / range);
+                maxSpeed.m_x *= 1.0f - (0.2f + 0.8f * rank) * (1.0f - nw4r::math::FAbs(diff.m_x) / range);
             } else {
                 m_stepFrame = 0;
                 accel.m_x = (1.0f + 4.0f * rank) / 128.0f;
             }
-            if (__fabsf(diff.m_y) <= range) {
+            if (nw4r::math::FAbs(diff.m_y) <= range) {
                 accel.m_y = (1.0f + 2.0f * rank) / 64.0f;
-                maxSpeed.m_y *= 1.0f - (0.2f + 0.8f * rank) * (1.0f - __fabsf(diff.m_y) / range);
+                maxSpeed.m_y *= 1.0f - (0.2f + 0.8f * rank) * (1.0f - nw4r::math::FAbs(diff.m_y) / range);
             } else {
                 m_stepFrame = 0;
                 accel.m_y = (1.0f + 4.0f * rank) / 128.0f;
@@ -5557,6 +5571,7 @@ end:
 // HYPOTHESIS: the names and the meaning of the action numbers, aiParam's 0xEA byte and m_unk84 (the item's id).
 int aiInput::md_chase(Vec2f* stick, ipPadButton* button) {
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
+    bool danger;
     AiClBlock* goal;
     AiClBlock* via;
     switch (m_step) {
@@ -5609,7 +5624,12 @@ int aiInput::md_chase(Vec2f* stick, ipPadButton* button) {
             }
         } else {
             if (goal != NULL) {
-                if (goal->chk_danger(stat->m_team) && stat->m_unkD4 == g_aiMgr->m_unk374 && stat->m_unkD4 > g_aiMgr->m_unk378) {
+                int team = stat->m_team;
+                danger = false;
+                if ((goal->m_flags & 0x1000) || goal->chk_fl_danger(team)) {
+                    danger = true;
+                }
+                if (danger && stat->m_unkD4 == g_aiMgr->m_unk374 && stat->m_unkD4 > g_aiMgr->m_unk378) {
                     if (stat->m_floor->chk_danger(stat->m_team) && (stat->chk_floor_4000() ||
                                         aiMgr::chkDangerZone((Vec2f*)&stat->m_center, stat->m_team, 2))) {
                             float r = randf();
@@ -5787,8 +5807,21 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
             switch (kind) {
             case 3: {
                 AiClBlock* floor = stat->m_floor;
-                float left = nw4r::math::FSelect(floor->m_edgeL.m_x - via->m_edgeL.m_x, floor->m_edgeL.m_x, via->m_edgeL.m_x);
-                float right = nw4r::math::FSelect(floor->m_edgeR.m_x - via->m_edgeR.m_x, via->m_edgeR.m_x, floor->m_edgeR.m_x);
+                // The part of the two floors that overlaps. BYTES: this declaration and assignment order gives the registers.
+                float floorL;
+                float viaL;
+                float diffL;
+                viaL = via->m_edgeL.m_x;
+                floorL = floor->m_edgeL.m_x;
+                diffL = floorL - viaL;
+                float left = nw4r::math::FSelect(diffL, floorL, viaL);
+                float floorR;
+                float viaR;
+                float diffR;
+                viaR = via->m_edgeR.m_x;
+                floorR = floor->m_edgeR.m_x;
+                diffR = floorR - viaR;
+                float right = nw4r::math::FSelect(diffR, viaR, floorR);
                 if (dir > 0) {
                     if (left < stat->m_pos.m_x) {
                         left = stat->m_pos.m_x;
@@ -6622,6 +6655,7 @@ int aiInput::md_chase_sub(Vec2f* stick, ipPadButton* button) {
 // up from the ledge (situation 6) or from the floor: up, attack, jump, roll / guard, drop off or a roll to one side.
 // HYPOTHESIS: unnamed in the map; the meaning of the steps follows the inputs they give.
 int aiInput::md_down(Vec2f* stick, ipPadButton* button) {
+    s8 rank;
     bool drop;
     bool safe;
     bool below;
@@ -6629,7 +6663,6 @@ int aiInput::md_down(Vec2f* stick, ipPadButton* button) {
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     aiStat* target = aiMgr::get_aiStat(&m_target);
     if (m_step == 0) {
-        s8 rank;
         if (stat->m_situation == 6) {
             rank = m_par.m_rank;
             m_stepFrame = (int)(-90.0f * (0.8f - 0.003f * rank) * (0.1f + 0.9f * randf())) + 20;
@@ -6900,6 +6933,8 @@ int aiInput::md_down(Vec2f* stick, ipPadButton* button) {
 int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     s8 rank;
+    aiMgr* mgr;
+    AiClBlock* goal;
     int i;
     AiClBlock* via;
     switch (m_step) {
@@ -6919,14 +6954,14 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
         switch (g_aiMgr->m_stageKind) {
         case 8: {
             Vec2f pos(stat->m_pos.m_x, stat->m_pos.m_y);
-            AiClBlock* goal = g_aiMgr->get_top_block(stat->m_team);
+            goal = g_aiMgr->get_top_block(stat->m_team);
             float high;
             if (m_flags & 0x20) {
                 high = aiParam::get_jump_high_sp((aiJumpPar*)&m_par, stat);
             } else {
                 high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
             }
-            aiMgr* mgr = g_aiMgr;
+            mgr = g_aiMgr;
             via = mgr->get_via_blk_team(stat->m_floor, (int)goal, pos.m_x, stat->m_team, &pos, 1, 0,
                                         aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, 0.25f);
             break;
@@ -6942,7 +6977,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                     } else {
                         high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                     }
-                    aiMgr* mgr = g_aiMgr;
+                    mgr = g_aiMgr;
                     via = mgr->get_via_blk2_team(stat->m_floor, (Vec2f*)&stat->m_pos, goal, stat->m_team,
                                                  aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, 0.5f * randf());
                 }
@@ -6953,7 +6988,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                     } else {
                         high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                     }
-                    aiMgr* mgr = g_aiMgr;
+                    mgr = g_aiMgr;
                     via = mgr->get_via_blk_team(stat->m_floor, (int)goal, pos.m_x, stat->m_team, &pos, 1, 0,
                                                 aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, 0.25f);
                 }
@@ -6961,7 +6996,6 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
             }
         default:
             if (m_md == 7 || m_md == 0x16) {
-                AiClBlock* goal;
                 Vec2f pos(stat->m_pos.m_x, stat->m_pos.m_y);
                 if (m_md == 0x16 || randf() < 0.5f) {
                     goal = g_aiMgr->get_center_block(stat->m_team);
@@ -6979,7 +7013,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                     } else {
                         high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                     }
-                    aiMgr* mgr = g_aiMgr;
+                    mgr = g_aiMgr;
                     via = mgr->get_via_blk2_team(stat->m_floor, (Vec2f*)&stat->m_pos, goal, stat->m_team,
                                                  aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, 0.5f * randf());
                 }
@@ -6990,7 +7024,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                     } else {
                         high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                     }
-                    aiMgr* mgr = g_aiMgr;
+                    mgr = g_aiMgr;
                     via = mgr->get_via_blk_team(stat->m_floor, 0, pos.m_x, stat->m_team, &pos, 1, 0,
                                                 aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, 0.125f);
                 }
@@ -7020,7 +7054,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                         } else {
                             high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                         }
-                        aiMgr* mgr = g_aiMgr;
+                        mgr = g_aiMgr;
                         via = mgr->get_via_blk_team(stat->m_floor, 0, stat->m_pos.m_x, stat->m_team, points, count, (int)&near,
                                                     aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, weight);
                     } else {
@@ -7031,7 +7065,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                             } else {
                                 high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                             }
-                            aiMgr* mgr = g_aiMgr;
+                            mgr = g_aiMgr;
                             via = mgr->get_via_blk2_team(stat->m_floor, (Vec2f*)&stat->m_pos, near, stat->m_team,
                                                          aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, 0.5f * randf());
                         }
@@ -7042,7 +7076,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                             } else {
                                 high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                             }
-                            aiMgr* mgr = g_aiMgr;
+                            mgr = g_aiMgr;
                             via = mgr->get_via_blk_team(stat->m_floor, 0, stat->m_pos.m_x, stat->m_team, points, count, (int)&near,
                                                         aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, weight);
                         }
@@ -7054,7 +7088,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
                     } else {
                         high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
                     }
-                    aiMgr* mgr = g_aiMgr;
+                    mgr = g_aiMgr;
                     via = mgr->get_via_blk_team(stat->m_floor, 0, stat->m_pos.m_x, stat->m_team, points, count, (int)&near,
                                                 aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, weight);
                 }
@@ -7069,7 +7103,7 @@ int aiInput::md_away(Vec2f* stick, ipPadButton* button) {
             } else {
                 high = aiParam::get_jump_high((aiJumpPar*)&m_par, stat);
             }
-            aiMgr* mgr = g_aiMgr;
+            mgr = g_aiMgr;
             via = mgr->get_via_blk_team(stat->m_floor, 0, pos.m_x, -1, &pos, 1, 0,
                                         aiParam::get_jump_length((aiJumpPar*)&m_par, stat), high, 0.125f);
             if (via == NULL) {

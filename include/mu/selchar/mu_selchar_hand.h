@@ -65,7 +65,7 @@ public:
         int m_drawPrio;                         // 0x08
         Vec2f m_pos;                            // 0x0C where the hand starts
         muSelCharPlayerArea* m_playerArea;      // 0x14
-
+        // BYTES: the area clears these fields before it fills them in.
         InitData() {
             m_playerArea = nullptr;
             m_resFile = nullptr;

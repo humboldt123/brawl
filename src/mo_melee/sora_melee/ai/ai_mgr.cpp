@@ -1,4 +1,3 @@
-#define MT_VEC2F_MEMBER_COPY // MATCH-ONLY: see mt_vector.h.
 // BYTES: aiMgr registers with the fighter manager's event module through the s16 manage id that getManageId returns,
 // which the original re-extends at every use (the same registration as mlFtEvent's constructor).
 #define SO_EVENT_OBSERVER_MANAGE_S16
@@ -17,7 +16,7 @@
 #include <gf/gf_memory_util.h>
 #include <gm/gm_lib.h>
 #include <mt/mt_prng.h>
-#include <mt/mt_ps_minmax.h>
+#include <nw4r/math/math_arithmetic.h>
 #include <gr/collision/gr_collision.h>
 #include <gr/collision/gr_collision_test_types.h>
 #include <st/stage.h>
@@ -33,12 +32,6 @@
 extern "C" {
 // aiMgr readiness flag: -1 while the AI is disabled, 0.. once the floor information has been prepared
 extern s8 lbl_27_data_47BF8;
-// MATCH-ONLY: the unit's literal pool is not reproduced in the source yet; the constants are read from the original's
-// data labels.
-extern const float lbl_27_rodata_2B80[];
-extern const float lbl_27_rodata_2BA4[55];
-extern const float lbl_27_rodata_2CE8;
-extern const float lbl_27_rodata_2CEC;
 }
 
 // HYPOTHESIS: debug timings of aiMgr::processBegin (weapon pass, floor blocks, weapon/enemy update, fighter stats).
@@ -60,38 +53,12 @@ public:
     virtual bool exec(gfArea* area);
 };
 
-// Whether the segment from -> to crosses a collision other than ignore.
-static inline bool aiChkCross(const Vec2f& from, const Vec2f& to, AiClBlock* ignore) {
-    return g_aiMgr->chk_cl_cross(const_cast<Vec2f*>(&from), const_cast<Vec2f*>(&to), 0xFF, NULL, ignore);
-}
-
-// The way from one block to the other when it is left on the side dir, 0 = none (see AiClBlock::m_viaKind).
-extern "C" s8 fn_27_1F0278(aiMgr* mgr, AiClBlock* from, AiClBlock* to, s8 dir, float jumpLength, float jumpHigh);
-
-static inline void aiSetPoint(float* outX, float* outY, float x, float y) {
-    *outX = x;
-    *outY = y;
-}
-
-// The box of a danger zone, its corners put in order.
-static inline void aiGetZoneBox(clAABBox2D* box, const aiDangerZone* zone) {
-    aiSetPoint(&box->m_unk1, &box->m_unk2, psMin(zone->m_minX, zone->m_maxX), psMin(zone->m_minY, zone->m_maxY));
-    aiSetPoint(&box->m_unk3, &box->m_unk4, psMax(zone->m_minX, zone->m_maxX), psMax(zone->m_minY, zone->m_maxY));
-}
-
-static inline void aiSetSegment(clSegment2D* segment, float x0, float y0, float x1, float y1) {
-    segment->m_p0Pos.m_x = x0;
-    segment->m_p0Pos.m_y = y0;
-    segment->m_p1Pos.m_x = x1;
-    segment->m_p1Pos.m_y = y1;
-}
-
-// Sets box from its corners.
-static inline void aiSetBox(clAABBox2D* box, const Vec2f& min, const Vec2f& max) {
-    box->m_unk1 = min.m_x;
-    box->m_unk2 = min.m_y;
-    box->m_unk3 = max.m_x;
-    box->m_unk4 = max.m_y;
+static inline bool aiIndexValid(s8 index) {
+    bool valid = false;
+    if (index >= 0 && index < 14) {
+        valid = true;
+    }
+    return valid;
 }
 
 // HYPOTHESIS: create precedes setEnable in the unit, so the original spells setEnable's body out here instead of calling it.
@@ -221,331 +188,6 @@ bool aiMgr::isReady() {
 
 bool aiMgr::isReadyUpdate() {
     return lbl_27_data_47BF8 >= 0;
-}
-
-char* aiMgr::getMadeinAiData(bool includePreparation) {
-    if (g_aiMgr->m_stageKind == Stages::Madein && g_Stage != NULL) {
-        stMadeinAiData* data = static_cast<stMadeinAiData*>(g_Stage->getMadeinAiData());
-        // The stage sets +1 while the microgame is running; +0 exposes its
-        // preparation phase only to callers that request it.
-        if (data != NULL && (data->m_unk1 != 0 || (includePreparation && data->m_active != 0))) {
-            return reinterpret_cast<char*>(data);
-        }
-    }
-    return NULL;
-}
-
-bool aiMgr::isSmallMap() {
-    switch (g_aiMgr->m_stageKind) {
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 6:
-    case 9:
-    case 0xC:
-    case 0xD:
-    case 0xE:
-    case 0x13:
-    case 0x14:
-    case 0x15:
-    case 0x16:
-    case 0x17:
-    case 0x18:
-    case 0x19:
-    case 0x1C:
-    case 0x1E:
-    case 0x21:
-    case 0x24:
-    case 0x2B:
-    case 0x2E:
-    case 0x32:
-        return true;
-    default:
-        return false;
-    }
-}
-
-void* aiMgr::getAiSystemPar() {
-    return g_aiMgr->m_systemPar;
-}
-
-aiReferPar* aiMgr::getAiReferPar(int index) {
-    if (index < 0 || index > 0x35) {
-        index = 0;
-    }
-    return g_aiMgr->m_referPar + index;
-}
-
-int aiMgr::getCpuType(int player) {
-    if (player >= 0 && player < 7 && m_aiInput != NULL && m_aiInput[player] != NULL) {
-        return m_aiInput[player]->m_cpuType;
-    }
-    return 0;
-}
-
-int aiMgr::getCpuRank(int player) {
-    if (player >= 0 && player < 7 && m_aiInput != NULL && m_aiInput[player] != NULL) {
-        return m_aiInput[player]->m_par.m_rank;
-    }
-    return 0;
-}
-
-int aiMgr::getAiCpuTarget(int player) {
-    if (player >= 0 && player < 7 && m_aiInput != NULL && m_aiInput[player] != NULL) {
-        return m_aiInput[player]->m_target.m_idx;
-    }
-    return -1;
-}
-
-bool aiMgr::chkNanaForceMove(int player) {
-    if (m_aiInput != NULL && player >= 0 && player < 7 && m_aiInput[player + 7] != NULL) {
-        aiInput* nana = m_aiInput[player + 7];
-        if (nana->m_md == 0x79 && (nana->m_flags & 8) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-int aiChrIdx::GetPlayerNo(const aiChrIdx* idx) {
-    if (idx->m_idx >= 0 && idx->m_idx < 14) {
-        return idx->m_idx % 7;
-    }
-    return idx->m_idx;
-}
-
-int aiChrIdx::GetFighterNo(const aiChrIdx* idx) {
-    s8 value = idx->m_idx;
-    if (value >= 0 && value < 14) {
-        return value / 7;
-    }
-    return 0;
-}
-
-bool aiChrIdx::IsValid(const aiChrIdx* idx) {
-    return idx->m_idx >= 0;
-}
-
-bool aiChrIdx::IsPlayer(const aiChrIdx* idx) {
-    bool result = false;
-    if (idx->m_idx >= 0) {
-        if (idx->m_idx < 14) {
-            result = true;
-        }
-    }
-    return result;
-}
-
-// Danger zones: 24 axis-aligned boxes the CPUs avoid (hazards, projectiles, ...). Slots 0-7 are the stage's zones and
-// 8-23 the dynamic ones. m_dangerAttr (one byte per slot, bit 0 = in use, the rest an attribute mask), m_dangerZone (the
-// box corners and the team) and m_numDangerZones (the in-use count).
-void aiMgr::delDangerZone(int index) {
-    if (index < 0 || (u32)index >= 0x18 || m_dangerAttr[index] == 0) {
-        return;
-    }
-    m_dangerAttr[index] = 0;
-    m_numDangerZones--;
-}
-
-void aiMgr::clearDangerZone(int index) {
-    if (index == 0 && (m_flags & 0x100) != 0) {
-        return;
-    }
-    int first = 0;
-    int last = 0x18;
-    switch (index) {
-    case 0:
-        last = 8;
-        break;
-    case 1:
-        first = 8;
-        break;
-    }
-    for (; first < last; first++) {
-        delDangerZone(first);
-    }
-}
-
-int aiMgr::setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, u8 attr) {
-    if (unk || (m_flags & 0x100) == 0) {
-        int first;
-        int last;
-        switch (unk) {
-        case 1:
-            first = 8;
-            last = 0x18;
-            break;
-        default:
-            if (m_stageKind == 0x1F) {
-                return -1;
-            }
-            first = 0;
-            last = 8;
-            break;
-        }
-        if (index < first || index >= last) {
-            if (index >= 0) {
-                return -1;
-            }
-            index = first;
-            for (int i = first; i < last; i++) {
-                if (m_dangerAttr[index] == 0) {
-                    break;
-                }
-                index++;
-            }
-            if ((u32)index >= 0x18) {
-                return -1;
-            }
-        }
-        aiDangerZone* zone = &m_dangerZone[index];
-        float x1;
-        float x0 = p1->m_x;
-        x1 = p2->m_x;
-        if (x0 > x1) {
-            zone->m_maxX = x0;
-            zone->m_minX = x1;
-        } else {
-            zone->m_minX = x0;
-            zone->m_maxX = x1;
-        }
-        float y1;
-        float y0 = p1->m_y;
-        y1 = p2->m_y;
-        if (y0 > y1) {
-            zone->m_maxY = y0;
-            zone->m_minY = y1;
-        } else {
-            zone->m_minY = y0;
-            zone->m_maxY = y1;
-        }
-        if (m_dangerAttr[index] == 0) {
-            m_numDangerZones++;
-            m_dangerAttr[index] = attr | 1;
-            zone->m_team = -1;
-        }
-        return index;
-    }
-    return -1;
-}
-
-void aiMgr::setDangerAttr(int index, u8 attr) {
-    u8 current;
-    if (index < 0 || (u32)index >= 0x18 || (current = m_dangerAttr[index]) == 0) {
-        return;
-    }
-    m_dangerAttr[index] = current | attr;
-}
-
-void aiMgr::setDangerTeam(int index, int team) {
-    if (index < 0 || (u32)index >= 0x18 || m_dangerAttr[index] == 0) {
-        return;
-    }
-    u8* zone = reinterpret_cast<u8*>(this) + index * 0x14;
-    *reinterpret_cast<int*>(zone + 0x15C) = team;
-}
-
-// Whether a point lies inside an active danger zone (other than the ones registered for the given team, if team >= 0,
-// and only those carrying one of the attribute bits, if attr != 0).
-bool aiMgr::chkDangerZone(Vec2f* pos, int team, u8 attr) {
-    aiMgr* manager = g_aiMgr;
-    if (manager->m_numDangerZones != 0) {
-        // MATCH-ONLY: the attribute bytes are read through a pointer that starts at the manager, not at m_dangerAttr.
-        const u8* base = reinterpret_cast<const u8*>(manager);
-        aiDangerZone* zone = manager->m_dangerZone;
-        for (int i = 0; i < NumDangerZones; base++, i++, zone++) {
-            if (base[offsetof(aiMgr, m_dangerAttr)] != 0 && (team < 0 || zone->m_team != team)) {
-                if (attr == 0 || (attr & base[offsetof(aiMgr, m_dangerAttr)]) != 0) {
-                    if (!(pos->m_x > zone->m_maxX) && !(pos->m_x < zone->m_minX) && !(pos->m_y > zone->m_maxY) &&
-                        !(pos->m_y < zone->m_minY)) {
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    return false;
-}
-
-static inline bool aiIndexValid(s8 index) {
-    bool valid = false;
-    if (index >= 0 && index < 14) {
-        valid = true;
-    }
-    return valid;
-}
-
-aiStat* aiMgr::get_aiStat(const aiChrIdx* idx) {
-    aiStat* stat;
-    if (idx->m_idx >= 0) {
-        if (aiIndexValid(idx->m_idx)) {
-            stat = &g_aiMgr->m_stat[idx->m_idx];
-        } else {
-            aiEnemy* enemy = g_aiMgr->m_enemyMgr->getEnemy(idx->m_idx - 14);
-            stat = &g_aiMgr->m_stat[14];
-            if (g_aiMgr->m_unkA4.m_idx != idx->m_idx - 14 && enemy != NULL) {
-                stat->update_enemy(enemy, idx);
-                g_aiMgr->m_unkA4.m_idx = idx->m_idx - 14;
-            }
-        }
-    } else {
-        stat = &g_aiMgr->m_stat[14];
-    }
-    return stat;
-}
-
-// Whether a character slot has a registered CPU controller. HYPOTHESIS: an inline of the original, as the same test
-// is expanded in several aiMgr functions.
-static inline bool aiIsRegistered(aiMgr* mgr, int slot) {
-    if (slot >= 0 && slot < aiMgr::NumChrs && mgr->m_chrState[slot] != 0 && mgr->m_aiInput[slot] != NULL)
-    {
-        return true;
-    }
-    return false;
-}
-
-// A player leaves the target lists: every CPU of that player, and (when onlySelf is 0) every CPU that was after it,
-// starts over as if it had been hit. HYPOTHESIS: the parameter names follow the two callers (removePlayer passes 0,
-// notifyEventDead 1).
-void aiMgr::removeTgtRefer(int player, int onlySelf) {
-    for (int i = 0; i < NumChrs; i++) {
-        aiChrIdx idx;
-        idx.m_idx = i;
-        if (get_aiStat(&idx)->m_chrKind != -1 && aiIsRegistered(this, i)) {
-            aiInput* input = m_aiInput[i];
-            if (input != NULL) {
-                if (player == aiChrIdx::GetPlayerNo(&idx) ||
-                    (onlySelf == 0 && aiChrIdx::IsValid(&input->m_target) && player == aiChrIdx::GetPlayerNo(&input->m_target)))
-                {
-                    input->damageStart(NULL, 1, 1);
-                }
-            }
-        }
-    }
-}
-
-// A fighter took damage: its CPU reacts, and the CPU whose attack it was (same task id) records the hit.
-void aiMgr::notifyEventOnDamage(int entryId, u32 hp, soDamage* damage) {
-    int player = g_ftManager->getPlayerNo(entryId);
-    if (aiIsRegistered(this, player)) {
-        aiChrIdx idx;
-        idx.m_idx = player;
-        get_aiStat(&idx)->m_damageTeam = damage->m_collisionLog.m_teamNo;
-        m_aiInput[idx.m_idx]->damageStart(damage, 0, 0);
-    }
-    for (int i = 0; i < NumPlayers; i++) {
-        aiChrIdx idx;
-        idx.m_idx = i;
-        aiStat* stat = get_aiStat(&idx);
-        if (stat->m_chrKind != -1 && damage->m_collisionLog.m_taskId == stat->m_taskId && m_chrState[i] == 1 &&
-            m_aiInput[i] != NULL)
-        {
-            aiChrIdx victim;
-            victim.m_idx = player;
-            m_aiInput[i]->swingHit(&victim, damage);
-        }
-    }
 }
 
 void aiMgr::setEnable(int enable) {
@@ -745,443 +387,18 @@ void aiMgr::processBegin() {
     g_aiMgrProcTime[3] = OSGetTime() - start;
 }
 
-// Turns the CPU of one player (and of its sub-character) on or off. On re-enable the controllers re-apply their
-// rank; on disable with removeRefer set, the other CPUs drop the player as a target.
-// HYPOTHESIS: aiStat flag 0x40000000 marks a character whose CPU is switched off; the third parameter's name follows
-// its only effect.
-void aiMgr::setEnablePlayer(int player, int enable, int removeRefer) {
-    if (player < 0 || player >= NumPlayers) {
-        return;
-    }
-    if (g_aiMgr->m_aiInput[player] != NULL) {
-        g_aiMgr->m_aiInput[player]->setEnable(enable);
-    }
-    // BYTES: indexing the sub-character half from its start folds the slot into the offset (0x68 + player * 4, sharing
-    // player * 4 with the line above); m_aiInput[player + NumPlayers] recomputes (player + 7) * 4.
-    if ((g_aiMgr->m_aiInput + NumPlayers)[player] != NULL) {
-        (g_aiMgr->m_aiInput + NumPlayers)[player]->setEnable(enable);
-    }
-    if (enable != 0) {
-        aiChrIdx idx;
-        idx.m_idx = player;
-        get_aiStat(&idx)->m_flags &= ~0x40000000;
-        aiChrIdx child;
-        child.m_idx = player + NumPlayers;
-        get_aiStat(&child)->m_flags &= ~0x40000000;
-        aiInput* input = g_aiMgr->m_aiInput[player];
-        if (input != NULL) {
-            aiInput* childInput = input->m_child;
-            // BYTES: the rank is loaded as an unsigned byte and sign-extended into the argument (lbz r0; extsb r4, r0),
-            // as aiParam::setRank's own (s8) compare does; the plain s8 member loads straight into r4.
-            input->m_par.setRank((s8)(u8)input->m_par.m_rank, 1, 1);
-            if (childInput != NULL) {
-                childInput->m_par.setRank((s8)(u8)childInput->m_par.m_rank, 1, 1);
-            }
-        }
-    } else if (removeRefer != 0) {
-        aiChrIdx idx;
-        idx.m_idx = player;
-        get_aiStat(&idx)->m_flags |= 0x40000000;
-        aiChrIdx child;
-        child.m_idx = player + NumPlayers;
-        get_aiStat(&child)->m_flags |= 0x40000000;
-        g_aiMgr->removeTgtRefer(player, 0);
-    }
+void aiMgr::renderDebug() {
+    // MATCH-ONLY: the missing update_cl_blocks follows this function in the original literal pool.
+    (void)(50.0f, 0.01f, 12.0f, 45.0f, 55.0f, 30.0f, 10.0f, 2.0f);
+    (void)(80.0f, -100.0f, 38.0f, 40.0f, 0.0001f, 1.0f, 20.0f, 28.5f);
+    (void)(8.5f, 11.0f, -0.1f, 0.1f, 1.1754944e-38f, 75.0f, 120.0f, 60.0f);
+    (void)(15.0f, 0.5f, -55.0f, -14.0f, 14.0f, -70.0f, 70.0f, -50.0f);
+    (void)(22.0f, 35.0f, -39.0f, 39.0f, -54.0f, 54.0f, -1.0f, 200.0f);
+    (void)(400.0f, 150.0f, 160.0f, 1.5f, -88.0f, -90.0f, 44.0f, 46.0f);
+    (void)(10000.0f, -74.0f, -76.0f, 85.0f, -85.0f, 1e-07f, 0.3f, -0.3f);
 }
 
-void aiMgr::set_ai_player(int player, s8 state, aiInput* input, int ftKind) {
-    if (m_aiInput != NULL && player >= 0 && player < NumPlayers) {
-        m_chrState[player] = state;
-        if (input != NULL) {
-            m_aiInput[player] = input;
-            m_stat[player].init(player, ftKind, input, 0);
-            if (m_cpuTypeLock[player] >= 0) {
-                m_aiInput[player]->setCpuType(m_cpuTypeLock[player]);
-            }
-            if (m_cpuRankLock[player] >= 0) {
-                aiInput* cpu = m_aiInput[player];
-                cpu->m_par.setRank(m_cpuRankLock[player], 0, (cpu->m_flags >> 15) & 1);
-            }
-        }
-        if (m_aiInput[player] != NULL) {
-            if (state != 0 && state != m_chrState[player] && input == NULL) {
-                m_aiInput[player]->reset();
-            }
-            aiInput* child = m_aiInput[player]->m_child;
-            if (child != NULL) {
-                if (state == 0) {
-                    aiSystemPar* systemPar = static_cast<aiSystemPar*>(getAiSystemPar());
-                    child->m_par.setRank((s8)systemPar->m_childRank, 0, (child->m_flags >> 15) & 1);
-                } else {
-                    child->m_par.setRank(m_aiInput[player]->m_par.m_rank, 0, (child->m_flags >> 15) & 1);
-                }
-                child->setCpuType(0);
-            }
-            m_aiInput[player]->setEnableRumble(state == 0);
-        }
-    }
-}
-
-void aiMgr::setCpuType(int player, int type) {
-    if (m_aiInput != NULL && player >= 0 && player < 7) {
-        aiInput* input = m_aiInput[player];
-        if (input != NULL) {
-            if (m_enable != 1 && m_cpuTypeLock[player] >= 0) {
-                return;
-            }
-            input->setCpuType(type);
-        }
-    }
-}
-
-void aiMgr::setCpuRank(int player, int rank) {
-    if (m_aiInput != NULL && player >= 0 && player < 7) {
-        aiInput* input = m_aiInput[player];
-        if (input != NULL) {
-            if (m_enable == 1 || m_cpuRankLock[player] < 0) {
-                aiInput* child = input->m_child;
-                input->m_par.setRank((s8)rank, 0, (input->m_flags >> 15) & 1);
-                if (child != NULL) {
-                    child->m_par.setRank((s8)rank, 0, (child->m_flags >> 15) & 1);
-                }
-            }
-        }
-    }
-}
-
-void aiMgr::regist_ai_child(int player, aiInput* input, int chrKind) {
-    int index = player + 7;
-    m_chrState[index] = 1;
-    m_aiInput[index] = input;
-    m_stat[index].init(index, chrKind, input, 0);
-    if (input != NULL) {
-        input->setEnableRumble(false);
-    }
-}
-
-void aiMgr::notifyEventChangeStart(int entryId, int playerNo, int activeInstanceIndex, ftKind kind) {
-    setEnablePlayer(playerNo, 0, 1);
-    m_unk385 = 0xF0;
-}
-
-void aiMgr::notifyEventChangeEnd(int entryId, int playerNo, int activeInstanceIndex, ftKind kind) {
-    if (playerNo < 7) {
-        if (m_aiInput[playerNo] != NULL) {
-            m_aiInput[playerNo]->changeFtKind(kind);
-            m_stat[playerNo].change(playerNo, kind, m_aiInput[playerNo], activeInstanceIndex);
-        }
-    }
-}
-
-void aiMgr::notifyEventDead(int entryId, int deadCount, Fighter::Dead::Reason deadReason, int respawnFrames) {
-    int playerNo = g_ftManager->getPlayerNo(entryId);
-    removeTgtRefer(playerNo, 1);
-    if (playerNo < 0 || playerNo >= 7) {
-        return;
-    }
-    if (g_aiMgr->m_aiInput[playerNo] != NULL) {
-        g_aiMgr->m_aiInput[playerNo]->reset();
-    }
-    if ((&g_aiMgr->m_aiInput[7])[playerNo] != NULL) {
-        (&g_aiMgr->m_aiInput[7])[playerNo]->reset();
-    }
-}
-
-// The attack data of the first enabled CPU that plays ftKind. BYTES: each test reads m_aiInput[i] again (through the
-// manager), as the original does; a local copy of the pointer allocates the loop registers differently.
-static inline tag_AI_ATK_DATA_HED* aiFindAtkDataHed(aiMgr* mgr, int ftKind) {
-    if (mgr->m_aiInput != NULL) {
-        for (int i = 0; i < aiMgr::NumChrs; i++) {
-            if (mgr->m_aiInput[i] != NULL && (mgr->m_aiInput[i]->m_flags & 0x8000) != 0 &&
-                ftKind == mgr->m_aiInput[i]->m_ftKind)
-            {
-                return (tag_AI_ATK_DATA_HED*)mgr->m_aiInput[i]->m_par.m_atkData;
-            }
-        }
-    }
-    return NULL;
-}
-
-void* aiMgr::searchAtkData(int ftKind, u32 id) {
-    tag_AI_ATK_DATA_HED* hed = aiFindAtkDataHed(this, ftKind);
-    if (hed != NULL) {
-        return hed->searchAtkData(id);
-    }
-    return NULL;
-}
-
-bool AiClBlock::chk_fl_danger(int team) {
-    if ((m_flags & 0x800) != 0) {
-        if (team < 0 || team >= 8 || (m_teamMask & (1 << team)) != 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// Picks a usable block other than exclude at random. The hazard blocks (0x1000) only count for a team-less CPU and the
-// blocks dangerous to the team get a small weight. HYPOTHESIS: the name; get_via_blk_team falls back to it when it has
-// no goal block.
-AiClBlock* aiMgr::get_random_block(AiClBlock* exclude, int team) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    const float* const c = lbl_27_rodata_2B80;
-    AiClBlock* block = m_blocks;
-    float total = c[2];
-    for (int i = 0; i < m_numBlocks; i++, block++) {
-        if ((block->m_flags & 2) && block != exclude) {
-            if (block->m_flags & 0x1000) {
-                if (team < 0) {
-                    total += c[20];
-                }
-            } else if (block->chk_fl_danger(team)) {
-                total += c[9];
-            } else {
-                total += c[21];
-            }
-        }
-    }
-    total *= randf();
-    block = m_blocks;
-    for (int i = 0; i < m_numBlocks - 1; i++, block++) {
-        if ((block->m_flags & 2) && block != exclude) {
-            if (block->m_flags & 0x1000) {
-                if (team < 0) {
-                    total -= c[20];
-                }
-            } else if (block->chk_fl_danger(team)) {
-                total -= c[9];
-            } else {
-                total -= c[21];
-            }
-            if (total <= c[2]) {
-                break;
-            }
-        }
-    }
-    return block;
-}
-
-// HYPOTHESIS: an inline of the original: the difference vector is a temporary of the call, not a local of the caller.
-static inline float aiDistance(Vec2f* from, Vec2f* to) {
-    Vec2f disp;
-    from->sub(to, &disp);
-    return disp.length();
-}
-
-// MATCH-ONLY: aiDistance with Vec2f::length spelled out so that its constants are read through the literal pool's
-// label c.
-static inline float aiDistance(Vec2f* from, Vec2f* to, const float* c) {
-    Vec2f disp;
-    from->sub(to, &disp);
-    float lengthSquared = disp.lengthSq();
-    double absolute = __fabs(lengthSquared);
-    float magnitude = absolute;
-    if (magnitude <= c[28]) {
-        return c[2];
-    }
-    return lengthSquared * rsqrtf(lengthSquared);
-}
-
-// BYTES: the original has this function before get_random_block; it follows it here so that the literal pool
-// keeps get_random_block's offsets while the unit is incomplete.
-// For every block: the block itself (NULL when it is not usable), the end of the block nearest to the centre of goal and
-// its distance (goal itself gets its centre and 0). HYPOTHESIS: the name; get_via_blk_team and the block route search
-// call it right after picking their goal block.
-void aiMgr::get_blk_goal_dist(AiClBlock** blocks, Vec2f* points, float* dists, AiClBlock* goal) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    AiClBlock* block = m_blocks;
-    Vec2f center = (goal->m_edgeL + goal->m_edgeR) * lbl_27_rodata_2B80[33];
-    for (int i = 0; i < m_numBlocks; i++, block++) {
-        if (!(block->m_flags & 2)) {
-            blocks[i] = NULL;
-            continue;
-        }
-        blocks[i] = block;
-        if (block == goal) {
-            points[i].m_x = lbl_27_rodata_2B80[33] * (block->m_edgeL.m_x + block->m_edgeR.m_x);
-            points[i].m_y = lbl_27_rodata_2B80[33] * (block->m_edgeL.m_y + block->m_edgeR.m_y);
-            dists[i] = lbl_27_rodata_2B80[2];
-            continue;
-        }
-        float distL = aiDistance(&block->m_edgeL, &center, lbl_27_rodata_2B80);
-        float distR = aiDistance(&block->m_edgeR, &center, lbl_27_rodata_2B80);
-        if (distL < distR) {
-            points[i] = block->m_edgeL;
-            dists[i] = distL;
-        } else {
-            points[i] = block->m_edgeR;
-            dists[i] = distR;
-        }
-    }
-}
-
-AiClBlock* aiMgr::get_top_block(int team) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    AiClBlock* block = m_blocks;
-    int count = m_numBlocks;
-    float best = lbl_27_rodata_2B80[0];
-    AiClBlock* result = NULL;
-    for (int i = 0; i < count; i++, block++) {
-        u32 flags = block->m_flags;
-        float value = block->m_top;
-        if ((flags & 2) != 0 && !(value > lbl_27_rodata_2B80[69])) {
-            if ((flags & 0x10000) != 0) {
-                value -= lbl_27_rodata_2B80[82];
-            } else if ((flags & 0x1000) != 0) {
-                value -= lbl_27_rodata_2B80[83];
-            } else {
-                bool danger;
-                if ((flags & 0x800) != 0 && (team < 0 || team >= 8 || (block->m_teamMask & (1 << team)) != 0)) {
-                    danger = true;
-                } else {
-                    danger = false;
-                }
-                if (danger) {
-                    value -= lbl_27_rodata_2B80[84];
-                }
-            }
-            if (best < value) {
-                best = value;
-                result = block;
-            }
-        }
-    }
-    return result;
-}
-
-AiClBlock* aiMgr::get_right_block(int team) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    int count = m_numBlocks;
-    AiClBlock* block = m_blocks;
-    float best = lbl_27_rodata_2B80[0];
-    AiClBlock* result = NULL;
-    for (int i = 0; i < count; i++, block++) {
-        u32 flags = block->m_flags;
-        float value = block->m_edgeL.m_x;
-        if ((flags & 2) != 0 && !(value > lbl_27_rodata_2B80[69])) {
-            if ((flags & 0x10000) != 0) {
-                value -= lbl_27_rodata_2B80[82];
-            } else if ((flags & 0x1000) != 0) {
-                value -= lbl_27_rodata_2B80[83];
-            } else {
-                bool danger;
-                if ((flags & 0x800) != 0 && (team < 0 || team >= 8 || (block->m_teamMask & (1 << team)) != 0)) {
-                    danger = true;
-                } else {
-                    danger = false;
-                }
-                if (danger) {
-                    value -= lbl_27_rodata_2B80[84];
-                }
-            }
-            if (best < value) {
-                best = value;
-                result = block;
-            }
-        }
-    }
-    return result;
-}
-
-AiClBlock* aiMgr::get_center_block(int team) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    int count = m_numBlocks;
-    AiClBlock* block = m_blocks;
-    AiClBlock* result = NULL;
-    float best = lbl_27_rodata_2B80[64];
-    for (int i = 0; i < count; i++, block++) {
-        u32 flags = block->m_flags;
-        if ((flags & 2) != 0) {
-            Vec2f center = (block->m_edgeL + block->m_edgeR) * lbl_27_rodata_2B80[33];
-            center.m_y -= lbl_27_rodata_2B80[22];
-            float score = center.m_x * center.m_x + center.m_y * center.m_y;
-            if (block->m_edgeL.m_x > lbl_27_rodata_2B80[2] || block->m_edgeR.m_x < lbl_27_rodata_2B80[2]) {
-                score += lbl_27_rodata_2B80[69];
-            }
-            if (block->m_top < lbl_27_rodata_2B80[19] + m_areaBottom || block->m_bottom > m_areaTop - lbl_27_rodata_2B80[19]) {
-                score += lbl_27_rodata_2B80[56];
-            }
-            if ((flags & 0x10000) != 0) {
-                score += lbl_27_rodata_2B80[82];
-            } else if ((flags & 0x1000) != 0) {
-                score += lbl_27_rodata_2B80[83];
-            } else {
-                bool danger;
-                if ((flags & 0x800) != 0 && (team < 0 || team >= 8 || (block->m_teamMask & (1 << team)) != 0)) {
-                    danger = true;
-                } else {
-                    danger = false;
-                }
-                if (danger) {
-                    score += lbl_27_rodata_2B80[84];
-                }
-            }
-            if (best > score) {
-                best = score;
-                result = block;
-            }
-        }
-    }
-    return result;
-}
-
-bool aiMgr::search_ladder(AiClBlock* block, AiClBlock* target, float width, float height) {
-    if (m_stageKind != Stages::Edit) {
-        return false;
-    }
-    chkAreaProc proc;
-    proc.m_block = block;
-    proc.m_target = target;
-    proc.m_numAreas = 0;
-    proc.m_width = lbl_27_rodata_2CE8 * width;
-    proc.m_height = lbl_27_rodata_2CEC * height;
-    lbl_8059FF90->forEachArea(&proc, gfArea::Stage_Group_Gimmick_Ladder);
-    int num = proc.m_numAreas;
-    if (num > 0) {
-        int idx;
-        if (num == 1) {
-            idx = 0;
-        } else {
-            idx = num * randf();
-            int last = num - 1;
-            if (idx > last) {
-                idx = last;
-            }
-        }
-        g_aiLadderArea = proc.m_areas[idx];
-        return true;
-    }
-    return false;
-}
-
-bool aiMgr::chkUnderFloor(float slope, Vec2f* pos) {
-    int count = m_numBlocks;
-    AiClBlock* block = m_blocks;
-    for (int i = 0; i < count; i++, block++) {
-        if ((block->m_flags & 2) != 0 && !(block->m_top > pos->m_y)) {
-            if (block->m_edgeL.m_x > pos->m_x) {
-                if (slope > lbl_27_rodata_2BA4[0]) {
-                    if (pos->m_y - block->m_edgeL.m_y > (block->m_edgeL.m_x - pos->m_x) / slope) {
-                        return true;
-                    }
-                } else if (pos->m_y > block->m_edgeL.m_y) {
-                    return true;
-                }
-            } else if (block->m_edgeR.m_x < pos->m_x) {
-                if (slope > lbl_27_rodata_2BA4[0]) {
-                    if (pos->m_y - block->m_edgeR.m_y > (pos->m_x - block->m_edgeR.m_x) / slope) {
-                        return true;
-                    }
-                } else if (pos->m_y > block->m_edgeR.m_y) {
-                    return true;
-                }
-            } else {
-                return true;
-            }
-        }
-    }
-    return false;
-}
+bool aiChkSegmentCross(const Vec2f* a, const Vec2f* b, const Vec2f* c, const Vec2f* d, Vec2f* cross);
 
 // The next line of a joint walk: left from m_line to m_leftLine, then right from m_line to m_rightLine, then NULL.
 // HYPOTHESIS: an inline of the original (every branch ends in the same assignment).
@@ -1201,6 +418,515 @@ static inline grCollisionLine* aiNextJointLine(tag_AiClJointList* list, grCollis
         return NULL;
     }
     return coll->getRightLine(l);
+}
+
+// Whether a floor line of joint `list` that lies in the box min..max crosses a floor line of joint `other` (both
+// lists walked as in aiNextJointLine). Lines that are nearly horizontal or vertical must lie inside the box.
+// HYPOTHESIS: the name; update_cl_blocks calls it for every joint of a block against the joint of another block.
+bool aiChkJointCross(tag_AiClJointList* list, tag_AiClJointList* other, const Vec2f* min, const Vec2f* max) {
+    grCollisionLine* l = list->m_line;
+    bool walkRight = false;
+    if (!list->m_collision.isValid() || !other->m_collision.isValid()) {
+        return false;
+    }
+    grCollision* coll = list->m_collision.getCollision();
+    grCollision* otherColl = other->m_collision.getCollision();
+    do {
+        if (!l->m_isUnder) {
+            continue;
+        }
+        grCollSegmentEx seg;
+        Vec2f left;
+        Vec2f right;
+        coll->getSegment(&seg, l, 0);
+        if (seg.m_segment.m_p0Pos.m_x <= seg.m_segment.m_p1Pos.m_x) {
+            left = seg.m_segment.m_p0Pos;
+            right = seg.m_segment.m_p1Pos;
+        } else {
+            right = seg.m_segment.m_p0Pos;
+            left = seg.m_segment.m_p1Pos;
+        }
+        if (left.m_x > max->m_x || right.m_x < min->m_x) {
+            continue;
+        }
+        if (left.m_y > max->m_y && right.m_y > max->m_y) {
+            continue;
+        }
+        if (left.m_y < min->m_y && right.m_y < min->m_y) {
+            continue;
+        }
+        if (__fabsf(left.m_y - right.m_y) < 0.01f) {
+            if (left.m_y < min->m_y || left.m_y > max->m_y) {
+                continue;
+            }
+        } else if (__fabsf(left.m_x - right.m_x) < 0.01f) {
+            if (left.m_x < min->m_x || left.m_x > max->m_x) {
+                continue;
+            }
+        }
+        grCollisionLine* otherLine = other->m_line;
+        bool otherRight = false;
+        do {
+            if (!otherLine->m_isUnder) {
+                continue;
+            }
+            grCollSegmentEx otherSeg;
+            Vec2f otherLeft;
+            Vec2f otherRightEnd;
+            otherColl->getSegment(&otherSeg, otherLine, 0);
+            if (otherSeg.m_segment.m_p0Pos.m_x <= otherSeg.m_segment.m_p1Pos.m_x) {
+                otherLeft = otherSeg.m_segment.m_p0Pos;
+                otherRightEnd = otherSeg.m_segment.m_p1Pos;
+            } else {
+                otherRightEnd = otherSeg.m_segment.m_p0Pos;
+                otherLeft = otherSeg.m_segment.m_p1Pos;
+            }
+            if (left.m_x > otherRightEnd.m_x || right.m_x < otherLeft.m_x) {
+                continue;
+            }
+            if (aiChkSegmentCross(&left, &right, &otherLeft, &otherRightEnd, NULL) == true) {
+                return true;
+            }
+        } while ((otherLine = aiNextJointLine(other, otherColl, otherLine, otherRight)) != NULL);
+    } while ((l = aiNextJointLine(list, coll, l, walkRight)) != NULL);
+    return false;
+}
+
+bool aiMgr::chk_cl_cross(Vec2f* from, Vec2f* to, u32 mask, Vec2f* hitPos, AiClBlock* ignore) {
+    return chk_cl_cross2(from, to, mask, hitPos, ignore) != NULL;
+}
+
+// The block whose lines the segment from -> to crosses (the crossing nearest to the origin goes to hitPos when given;
+// without hitPos the first block found is returned). mask selects the directions that are tested: 2 down, 4 up, 8 left,
+// 0x10 right; a vertical movement also tests the side lines and a horizontal one the ceilings.
+AiClBlock* aiMgr::chk_cl_cross2(Vec2f* from, Vec2f* to, u32 mask, Vec2f* hitPos, AiClBlock* ignore) {
+    Vec2f dir = *to - *from;
+    u32 down;
+    u32 up;
+    u32 left;
+    u32 right;
+    int i;
+    AiClBlock* block = m_blocks;
+    float bestDist = 9999980000.0f;
+    // MATCH-ONLY: a word whose bits are narrowed to a byte at most steps.
+    u32 dirs = 0;
+    AiClBlock* best = NULL;
+    if (dir.m_y < 0.0f) {
+        dirs |= 2;
+    }
+    if (dir.m_y > 0.0f) {
+        dirs = static_cast<u8>(dirs | 4);
+    }
+    if (dir.m_x < 0.0f) {
+        dirs = static_cast<u8>(dirs | 8);
+    }
+    if (dir.m_x > 0.0f) {
+        dirs = static_cast<u8>(dirs | 0x10);
+    }
+    dirs &= mask;
+    if ((dirs & 2) || (dirs & 4)) {
+        dirs = static_cast<u8>(dirs | 0x18);
+    } else if (dirs & 0x18) {
+        dirs = static_cast<u8>(dirs | 4);
+    }
+    Vec2f min;
+    Vec2f max;
+    if (from->m_x < to->m_x) {
+        min.m_x = from->m_x;
+        max.m_x = to->m_x;
+    } else {
+        min.m_x = to->m_x;
+        max.m_x = from->m_x;
+    }
+    if (from->m_y < to->m_y) {
+        min.m_y = from->m_y;
+        max.m_y = to->m_y;
+    } else {
+        min.m_y = to->m_y;
+        max.m_y = from->m_y;
+    }
+    down = dirs & 2;
+    up = dirs & 4;
+    left = dirs & 8;
+    right = dirs & 0x10;
+    for (i = 0; i < m_numBlocks; i++, block++) {
+        if (block == ignore || (block->m_flags & static_cast<u8>(dirs)) == 0) {
+            continue;
+        }
+        tag_AiClJointList* list = block->m_joint;
+        if (max.m_x < block->m_box.m_unk1 || min.m_x > block->m_box.m_unk3 || max.m_y < block->m_box.m_unk2 ||
+            min.m_y > block->m_box.m_unk4)
+        {
+            continue;
+        }
+        for (; list != NULL; list = list->m_next) {
+            grCollisionLine* l = list->m_line;
+            bool walkRight = false;
+            if (list->m_collision.isValid()) {
+                grCollision* coll = list->m_collision.getCollision();
+                for (; l != NULL; l = aiNextJointLine(list, coll, l, walkRight)) {
+                    if ((down && l->m_isUnder) || (up && l->m_isUpper && !l->m_isThroughable) || (left && l->m_isLeft) ||
+                        (right && l->m_isRight))
+                    {
+                        grCollSegmentEx seg;
+                        Vec2f cross;
+                        coll->getSegment(&seg, l, 0);
+                        if (aiChkSegmentCross(from, to, &seg.m_segment.m_p0Pos, &seg.m_segment.m_p1Pos, &cross) == true) {
+                            if (hitPos == NULL) {
+                                return block;
+                            }
+                            float dist = cross.m_x * cross.m_x + cross.m_y * cross.m_y;
+                            if (bestDist > dist) {
+                                hitPos->m_x = cross.m_x;
+                                bestDist = dist;
+                                best = block;
+                                hitPos->m_y = cross.m_y;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return best;
+}
+
+// Whether the segments a-b and c-d cross; the crossing point goes to cross when given.
+// HYPOTHESIS: the name; a free function of the unit (the callers pass the points in r3-r6, no aiMgr).
+bool aiChkSegmentCross(const Vec2f* a, const Vec2f* b, const Vec2f* c, const Vec2f* d, Vec2f* cross) {
+    float det = (c->m_x - d->m_x) * (a->m_y - b->m_y) - (a->m_x - b->m_x) * (c->m_y - d->m_y);
+    float num = (a->m_x - b->m_x) * (d->m_y - b->m_y) - (d->m_x - b->m_x) * (a->m_y - b->m_y);
+    if (__fabsf(det) < 1e-05f) {
+        return false;
+    }
+    float t = num / det;
+    if (t < 0.0f || t > 1.0f) {
+        return false;
+    }
+    float s;
+    if (a->m_x != b->m_x) {
+        s = (t * (c->m_x - d->m_x) + (d->m_x - b->m_x)) / (a->m_x - b->m_x);
+    } else {
+        s = (t * (c->m_y - d->m_y) + (d->m_y - b->m_y)) / (a->m_y - b->m_y);
+    }
+    if (s < 0.0f || s > 1.0f) {
+        return false;
+    }
+    if (cross != NULL) {
+        cross->m_x = a->m_x * s + b->m_x * (1.0f - s);
+        cross->m_y = a->m_y * s + b->m_y * (1.0f - s);
+    }
+    return true;
+}
+
+#include <nw4r/ut/ut_algorithm.h>
+// TODO: clean up, give variables real names
+namespace jj_1ED054 {
+extern "C" void* getAIRange__5StageFv(void* self) {
+    return reinterpret_cast<u8*>(self) + 0x68;
+}
+}
+
+// The highest usable floor block under pos (its surface at pos's x) goes to block; with block NULL the first one found
+// ends the search. Blocks whose lowest point lies under f1 are skipped. unk1 (an AiClBlock**) additionally gets the block
+// that is nearest to pos by a score that prefers blocks below, usable edges and harmless blocks for the team.
+// HYPOTHESIS: the meaning of the scores and of f3 (a vertical speed: a falling CPU avoids the blocks above).
+u32 aiMgr::get_under_floor(Vec3f* pos, AiClBlock** block, void* unk1, int team, float f1, float f2, float f3) {
+    AiClBlock** nearest = static_cast<AiClBlock**>(unk1);
+    AiClBlock* best = NULL;
+    float bestY = -999999.9f;
+    float bestScore = -1.0f;
+    int i;
+    AiClBlock* cur = m_blocks;
+    for (i = 0; i < m_numBlocks; i++, cur++) {
+        if (!(cur->m_flags & 2)) {
+            continue;
+        }
+        if (nearest != NULL) {
+            bool blocked = false;
+            Vec2f edge;
+            if (pos->m_x < cur->m_edgeL.m_x) {
+                edge = cur->m_edgeL;
+                edge.m_x -= 1.0f;
+            } else if (pos->m_x > cur->m_edgeR.m_x) {
+                edge = cur->m_edgeR;
+                edge.m_x += 1.0f;
+            } else if (pos->m_x < 0.5f * (cur->m_edgeL.m_x + cur->m_edgeR.m_x)) {
+                edge = cur->m_edgeL;
+                edge.m_x -= 1.0f;
+            } else {
+                edge = cur->m_edgeR;
+                edge.m_x += 1.0f;
+            }
+            if (edge.m_y > pos->m_y) {
+                edge.m_y -= 0.5f;
+                if (chk_cl_cross(&Vec2f(pos->m_x, pos->m_y), &edge, 0xFF, NULL, NULL)) {
+                    blocked = true;
+                }
+            }
+            edge.m_x -= pos->m_x;
+            edge.m_y -= pos->m_y;
+            float score = edge.m_x * edge.m_x + edge.m_y * edge.m_y;
+            if (edge.m_y > 0.0f) {
+                if (cur->m_flags & 0x1000) {
+                    score += 2.0f * (edge.m_y * edge.m_y);
+                } else if (cur->chk_fl_danger(team)) {
+                    score += 1.5f * (edge.m_y * edge.m_y);
+                } else {
+                    score += 1.2f * (edge.m_y * edge.m_y);
+                }
+                if (f3 < -0.5f) {
+                    score += 100.0f;
+                }
+            } else {
+                if (cur->m_flags & 0x1000) {
+                    score += 5.0f * (edge.m_y * edge.m_y);
+                } else if (cur->chk_fl_danger(team)) {
+                    score += 2.5f * (edge.m_y * edge.m_y);
+                }
+            }
+            if (blocked) {
+                if (edge.m_x > 0.0f) {
+                    if (!(cur->m_flags & 0x40)) {
+                        score *= 225.0f;
+                    } else {
+                        score *= 100.0f;
+                    }
+                } else {
+                    if (!(cur->m_flags & 0x80)) {
+                        score *= 225.0f;
+                    } else {
+                        score *= 100.0f;
+                    }
+                }
+            } else if (pos->m_x < cur->m_edgeL.m_x) {
+                if (nw4r::ut::Abs(edge.m_y) > 1.0f) {
+                    score += nw4r::ut::Abs(edge.m_x) / nw4r::ut::Abs(edge.m_y);
+                } else {
+                    score += nw4r::ut::Abs(edge.m_x);
+                }
+                if (!(cur->m_flags & 0x40)) {
+                    score *= 25.0f;
+                }
+            } else if (pos->m_x > cur->m_edgeR.m_x) {
+                if (nw4r::ut::Abs(edge.m_y) > 1.0f) {
+                    score += nw4r::ut::Abs(edge.m_x) / nw4r::ut::Abs(edge.m_y);
+                } else {
+                    score += nw4r::ut::Abs(edge.m_x);
+                }
+                if (!(cur->m_flags & 0x80)) {
+                    score *= 25.0f;
+                }
+            } else if (edge.m_y > 0.0f) {
+                if (edge.m_x > 0.0f) {
+                    if (!(cur->m_flags & 0x40)) {
+                        score *= 36.0f;
+                    }
+                } else {
+                    if (!(cur->m_flags & 0x80)) {
+                        score *= 36.0f;
+                    }
+                }
+            }
+            if ((cur->m_flags & 0x20000) && cur->m_unk14 < -0.8f) {
+                score += 1000000.0f;
+            }
+            if (bestScore < -0.5f || bestScore > score) {
+                bestScore = score;
+                *nearest = cur;
+            }
+        }
+        if (pos->m_x < cur->m_edgeL.m_x || pos->m_x > cur->m_edgeR.m_x || pos->m_y < cur->m_top || cur->m_bottom < f1) {
+            continue;
+        }
+        if ((cur->m_flags & 0x20000) && cur->m_unk14 < -0.8f) {
+            continue;
+        }
+        float y;
+        if (cur->unk3F == 3) {
+            for (tag_AiClJointList* list = cur->m_joint; list != NULL; list = list->m_next) {
+                grCollision* coll;
+                grCollisionLine* l = list->m_line;
+                bool walkRight = false;
+                if (list->m_collision.isValid()) {
+                    coll = list->m_collision.getCollision();
+                    do {
+                        if (l->m_isUnder) {
+                            grCollSegmentEx seg;
+                            Vec2f left;
+                            Vec2f right;
+                            coll->getSegment(&seg, l, 0);
+                            if (seg.m_segment.m_p0Pos.m_x <= seg.m_segment.m_p1Pos.m_x) {
+                                left = seg.m_segment.m_p0Pos;
+                                right = seg.m_segment.m_p1Pos;
+                            } else {
+                                right = seg.m_segment.m_p0Pos;
+                                left = seg.m_segment.m_p1Pos;
+                            }
+                            if (!(pos->m_x < left.m_x) && !(pos->m_x > right.m_x)) {
+                                float width = right.m_x - left.m_x;
+                                if (!(width < 0.0001f)) {
+                                    y = left.m_y + (pos->m_x - left.m_x) / width * (right.m_y - left.m_y);
+                                    if (!(pos->m_y < y)) {
+                                        if (block == NULL) {
+                                            return true;
+                                        }
+                                        if (bestY < y) {
+                                            bestY = y;
+                                            best = cur;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } while ((l = aiNextJointLine(list, coll, l, walkRight)) != NULL);
+                }
+            }
+            continue;
+        }
+        switch (cur->unk3F) {
+            case 1:
+                y = cur->m_top;
+                break;
+            case 2: {
+                float dx = pos->m_x - cur->m_edgeL.m_x;
+                y = cur->m_edgeL.m_y + dx / (cur->m_edgeR.m_x - cur->m_edgeL.m_x) * (cur->m_edgeR.m_y - cur->m_edgeL.m_y);
+                if (pos->m_y < y) {
+                    continue;
+                }
+                break;
+            }
+        }
+        if (block == NULL) {
+            return true;
+        }
+        if (bestY < y) {
+            bestY = y;
+            best = cur;
+        }
+    }
+    if (block != NULL) {
+        *block = best;
+    }
+    return best != NULL;
+}
+
+// The floor block the CPU of input (stat = its aiStat) lands on best: blocks above it or out of reach of its jump are
+// skipped, the others are scored by their distance to it and to the opponents, whether an opponent stands on the block or
+// in between, the way both move, and the hazards. HYPOTHESIS: the meaning of the scores.
+AiClBlock* aiMgr::get_safe_floor(aiInput* input, aiStat* stat) {
+    // MATCH-ONLY: the declaration order follows the saved registers of the original.
+    int j;
+    AiClBlock* best = NULL;
+    int i;
+    AiClBlock* block = m_blocks;
+    int enemies;
+    float bestScore = -10000000.0f;
+    float high = aiParam::get_jump_high((aiJumpPar*)&input->m_par, stat);
+    float slope = aiParam::get_jump_length((aiJumpPar*)&input->m_par, stat) / high;
+    for (i = 0; i < m_numBlocks; i++, block++) {
+        float score = 0.0f;
+        if (!(block->m_flags & 2) || (block->m_flags & 0x10000)) {
+            continue;
+        }
+        Vec2f pos;
+        if (stat->m_pos.m_x < block->m_edgeL.m_x) {
+            pos = block->m_edgeL;
+        } else if (stat->m_pos.m_x > block->m_edgeR.m_x) {
+            pos = block->m_edgeR;
+        } else {
+            pos = stat->m_speed.m_x < 0.0f ? block->m_edgeL : block->m_edgeR;
+        }
+        if (stat->m_pos.m_y < pos.m_y) {
+            continue;
+        }
+        Vec2f diff(pos.m_x - stat->m_pos.m_x, pos.m_y - stat->m_pos.m_y);
+        if ((stat->m_pos.m_x < block->m_edgeL.m_x || stat->m_pos.m_x > block->m_edgeR.m_x) &&
+            nw4r::math::FAbs(diff.m_x) > slope * nw4r::math::FAbs(diff.m_y))
+        {
+            continue;
+        }
+        float dist = diff.length();
+        if (dist < 200.0f) {
+            score += 0.5f * (200.0f - dist);
+        }
+        if (diff.m_x * stat->m_speed.m_x > 0.0f) {
+            score += 30.0f;
+        }
+        enemies = 0;
+        for (j = 0; j < NumPlayers; j++) {
+            aiChrIdx idx(j);
+                aiStat* other = get_aiStat(&idx);
+            if (j == input->m_chrIdx.m_idx || (other->m_flags & 0x8000) || other->m_situation == 15 || other->m_unkCC == stat->m_unkCC) {
+                continue;
+            }
+            enemies++;
+        }
+        if (enemies > 0) {
+            for (j = 0; j < NumPlayers; j++) {
+                aiChrIdx idx(j);
+                aiStat* other = get_aiStat(&idx);
+                if (j == input->m_chrIdx.m_idx || (other->m_flags & 0x8000) || other->m_situation == 15 || other->m_unkCC == stat->m_unkCC) {
+                    continue;
+                }
+                Vec2f edge;
+                if (other->m_pos.m_x < block->m_edgeL.m_x) {
+                    edge = block->m_edgeR;
+                } else if (other->m_pos.m_x > block->m_edgeR.m_x) {
+                    edge = block->m_edgeL;
+                } else {
+                    float mid = 0.5f * (block->m_edgeL.m_x + block->m_edgeR.m_x) - other->m_pos.m_x;
+                    if (nw4r::math::FAbs(other->m_speed.m_x) < 0.8f || nw4r::math::FAbs(mid) > 40.0f) {
+                        edge.m_x = (mid < 0.0f ? block->m_edgeL : block->m_edgeR).m_x;
+                        edge.m_y = (mid < 0.0f ? block->m_edgeL : block->m_edgeR).m_y;
+                    } else {
+                        edge = other->m_speed.m_x > 0.0f ? block->m_edgeL : block->m_edgeR;
+                    }
+                }
+                Vec2f away;
+                away.m_x = edge.m_x - other->m_pos.m_x;
+                away.m_y = edge.m_y - other->m_pos.m_y;
+                float awayDist = away.length();
+                float bonus = 0.0f;
+                bonus += awayDist < 200.0f ? awayDist : 200.0f;
+                bonus += nw4r::math::FAbs(away.m_x) < 200.0f ? 0.5f * nw4r::math::FAbs(away.m_x) : 100.0f;
+                score += 1.5f * bonus;
+                if (away.m_x * other->m_speed.m_x > 0.0f) {
+                    score += -30.0f;
+                }
+                if (block == other->m_floor) {
+                    score += -100.0f;
+                }
+                float dx = edge.m_x - stat->m_pos.m_x;
+                if (away.m_x * dx > 0.0f && nw4r::math::FAbs(dx) > nw4r::math::FAbs(away.m_x)) {
+                    float height = aiParam::get_height(&aiChrIdx(j));
+                    // MATCH-ONLY: only the distance test below uses the result of this block; the original still stores the way.
+                    Vec2f toOther(other->m_pos.m_x - stat->m_pos.m_x, other->m_pos.m_y + height - stat->m_pos.m_y);
+                    if (away.m_x > slope * nw4r::math::FAbs(away.m_y)) {
+                        score += -300.0f;
+                    }
+                }
+                away = Vec2f(edge.m_x - stat->m_pos.m_x, edge.m_y - stat->m_pos.m_y);
+                float edgeDist = away.length();
+                if (edgeDist < 200.0f) {
+                    score += 0.5f * (200.0f - edgeDist);
+                }
+                if (away.m_x * stat->m_speed.m_x > 0.0f) {
+                    score += 30.0f;
+                }
+            }
+        }
+        if (block->m_flags & 0x1000) {
+            score += -600.0f * (enemies + 1);
+        } else if (block->chk_fl_danger(stat->m_team)) {
+            score += -400.0f * (enemies + 1);
+        }
+        if (bestScore < score) {
+            bestScore = score;
+            best = block;
+        }
+    }
+    return best;
 }
 
 AiClBlock* aiMgr::search_blk(grCollision* collision, grCollisionJoint* joint, grCollisionLine* line) {
@@ -1237,156 +963,15 @@ AiClBlock* aiMgr::search_blk1(u32* key) {
     return NULL;
 }
 
-aiStat* aiMgr::get_aiStatFinal() {
-    int i = 0;
-    do {
-        aiChrIdx idx;
-        idx.m_idx = i;
-        aiStat* stat = get_aiStat(&idx);
-        if ((stat->m_flags & 0x8000) == 0) {
-            if ((stat->m_flags & 0xC00) != 0 || stat->chk_chr_stat(2, 0x12)) {
-                return stat;
-            }
-        }
-        i++;
-    } while (i < 7);
-    return NULL;
-}
-
-void aiMgr::removePlayer(aiChrIdx* idx) {
-    if (aiChrIdx::IsPlayer(idx)) {
-        removeTgtRefer(aiChrIdx::GetPlayerNo(idx), 0);
-        int slot = idx->m_idx;
-        m_chrState[slot] = -1;
-        aiInput* input = m_aiInput[slot];
-        if (input != NULL) {
-            input->setEnableRumble(false);
-        }
-        m_aiInput[idx->m_idx] = NULL;
-        get_aiStat(idx)->init(idx->m_idx, -1, NULL, 0);
-    }
-}
-
 AiClBlock* aiMgr::get_via_blk(AiClBlock* from, int goal, float x, Vec2f* points, int numPoints, int bestOut, float f1, float f2, float distWeight) {
     return get_via_blk_team(from, goal, x, -1, points, numPoints, bestOut, f1, f2, distWeight);
 }
 
-// The floor block the CPU of input (stat = its aiStat) lands on best: blocks above it or out of reach of its jump are
-// skipped, the others are scored by their distance to it and to the opponents, whether an opponent stands on the block or
-// in between, the way both move, and the hazards. HYPOTHESIS: the meaning of the scores.
-AiClBlock* aiMgr::get_safe_floor(aiInput* input, aiStat* stat) {
-    // MATCH-ONLY: the declaration order follows the saved registers of the original.
-    int j;
-    AiClBlock* best = NULL;
-    int i;
-    AiClBlock* block = m_blocks;
-    int enemies;
-    float bestScore = -10000000.0f;
-    float high = aiParam::get_jump_high((aiJumpPar*)&input->m_par, stat);
-    float slope = aiParam::get_jump_length((aiJumpPar*)&input->m_par, stat) / high;
-    for (i = 0; i < m_numBlocks; i++, block++) {
-        float score = 0.0f;
-        if (!(block->m_flags & 2) || (block->m_flags & 0x10000)) {
-            continue;
-        }
-        Vec2f pos;
-        if (stat->m_pos.m_x < block->m_edgeL.m_x) {
-            pos = block->m_edgeL;
-        } else if (stat->m_pos.m_x > block->m_edgeR.m_x) {
-            pos = block->m_edgeR;
-        } else {
-            pos = stat->m_speed.m_x < 0.0f ? block->m_edgeL : block->m_edgeR;
-        }
-        if (stat->m_pos.m_y < pos.m_y) {
-            continue;
-        }
-        Vec2f diff(pos.m_x - stat->m_pos.m_x, pos.m_y - stat->m_pos.m_y);
-        if ((stat->m_pos.m_x < block->m_edgeL.m_x || stat->m_pos.m_x > block->m_edgeR.m_x) &&
-            __fabsf(diff.m_x) > slope * __fabsf(diff.m_y))
-        {
-            continue;
-        }
-        float dist = diff.length();
-        if (dist < 200.0f) {
-            score += 0.5f * (200.0f - dist);
-        }
-        if (diff.m_x * stat->m_speed.m_x > 0.0f) {
-            score += 30.0f;
-        }
-        enemies = 0;
-        for (j = 0; j < NumPlayers; j++) {
-            aiChrIdx idx(j);
-                aiStat* other = get_aiStat(&idx);
-            if (j == input->m_chrIdx.m_idx || (other->m_flags & 0x8000) || other->m_situation == 15 || other->m_unkCC == stat->m_unkCC) {
-                continue;
-            }
-            enemies++;
-        }
-        if (enemies > 0) {
-            for (j = 0; j < NumPlayers; j++) {
-                aiChrIdx idx(j);
-                aiStat* other = get_aiStat(&idx);
-                if (j == input->m_chrIdx.m_idx || (other->m_flags & 0x8000) || other->m_situation == 15 || other->m_unkCC == stat->m_unkCC) {
-                    continue;
-                }
-                Vec2f edge;
-                if (other->m_pos.m_x < block->m_edgeL.m_x) {
-                    edge = block->m_edgeR;
-                } else if (other->m_pos.m_x > block->m_edgeR.m_x) {
-                    edge = block->m_edgeL;
-                } else {
-                    float mid = 0.5f * (block->m_edgeL.m_x + block->m_edgeR.m_x) - other->m_pos.m_x;
-                    if (__fabsf(other->m_speed.m_x) < 0.8f || __fabsf(mid) > 40.0f) {
-                        edge.m_x = (mid < 0.0f ? block->m_edgeL : block->m_edgeR).m_x;
-                        edge.m_y = (mid < 0.0f ? block->m_edgeL : block->m_edgeR).m_y;
-                    } else {
-                        edge = other->m_speed.m_x > 0.0f ? block->m_edgeL : block->m_edgeR;
-                    }
-                }
-                Vec2f away;
-                away.m_x = edge.m_x - other->m_pos.m_x;
-                away.m_y = edge.m_y - other->m_pos.m_y;
-                float awayDist = away.length();
-                float bonus = 0.0f;
-                bonus += awayDist < 200.0f ? awayDist : 200.0f;
-                bonus += __fabsf(away.m_x) < 200.0f ? 0.5f * __fabsf(away.m_x) : 100.0f;
-                score += 1.5f * bonus;
-                if (away.m_x * other->m_speed.m_x > 0.0f) {
-                    score += -30.0f;
-                }
-                if (block == other->m_floor) {
-                    score += -100.0f;
-                }
-                float dx = edge.m_x - stat->m_pos.m_x;
-                if (away.m_x * dx > 0.0f && __fabsf(dx) > __fabsf(away.m_x)) {
-                    float height = aiParam::get_height(&aiChrIdx(j));
-                    // MATCH-ONLY: only the distance test below uses the result of this block; the original still stores the way.
-                    Vec2f toOther(other->m_pos.m_x - stat->m_pos.m_x, other->m_pos.m_y + height - stat->m_pos.m_y);
-                    if (away.m_x > slope * __fabsf(away.m_y)) {
-                        score += -300.0f;
-                    }
-                }
-                away = Vec2f(edge.m_x - stat->m_pos.m_x, edge.m_y - stat->m_pos.m_y);
-                float edgeDist = away.length();
-                if (edgeDist < 200.0f) {
-                    score += 0.5f * (200.0f - edgeDist);
-                }
-                if (away.m_x * stat->m_speed.m_x > 0.0f) {
-                    score += 30.0f;
-                }
-            }
-        }
-        if (block->m_flags & 0x1000) {
-            score += -600.0f * (enemies + 1);
-        } else if (block->chk_fl_danger(stat->m_team)) {
-            score += -400.0f * (enemies + 1);
-        }
-        if (bestScore < score) {
-            bestScore = score;
-            best = block;
-        }
-    }
-    return best;
+// HYPOTHESIS: an inline of the original: the difference vector is a temporary of the call, not a local of the caller.
+static inline float aiDistance(Vec2f* from, Vec2f* to) {
+    Vec2f disp;
+    from->sub(to, &disp);
+    return disp.length();
 }
 
 // The first block to walk to from `from` towards goal (a random usable block when goal is 0): every block that
@@ -1397,8 +982,6 @@ AiClBlock* aiMgr::get_safe_floor(aiInput* input, aiStat* stat) {
 // HYPOTHESIS: goal and bestOut are ints in the original's signature (the map's mangled name); the callers pass a
 // block and the address of an AiClBlock* in them.
 AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team, Vec2f* points, int numPoints, int bestOut, float f1, float f2, float distWeight) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    const float* const pool = lbl_27_rodata_2B80;
     int teamBit;
     Vec2f* point;
     AiClBlock** candidate;
@@ -1443,7 +1026,7 @@ AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team,
                 *block = NULL;
                 continue;
             }
-            if (*dist < pool[27] && distWeight >= pool[2]) {
+            if (*dist < 0.1f && distWeight >= 0.0f) {
                 AiClBlock* via = *block;
                 if (blocks != NULL) {
                     gfHeapManager::free(blocks);
@@ -1457,7 +1040,7 @@ AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team,
                 return via;
             }
         }
-        float best = pool[82];
+        float best = 10000000.0f;
         block = blocks;
         dist = dists;
         goalPoint = goalPoints;
@@ -1469,18 +1052,18 @@ AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team,
             if (points != NULL) {
                 Vec2f* point = points;
                 for (int j = 0; j < numPoints; point++, j++) {
-                    score += distWeight * aiDistance(point, goalPoint, pool);
+                    score += distWeight * aiDistance(point, goalPoint);
                 }
             }
             if ((*block)->m_flags & 0x10000) {
-                score += pool[82];
+                score += 10000000.0f;
             } else if ((*block)->m_flags & 0x1000) {
-                score += pool[83];
+                score += 100000.0f;
             } else if ((*block)->chk_fl_danger(team)) {
-                score += pool[84];
+                score += 1000.0f;
             }
             if ((*block)->m_flags & 0x20) {
-                score += pool[8];
+                score += 50.0f;
             }
             if (best > score) {
                 best = score;
@@ -1500,8 +1083,8 @@ AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team,
     }
     AiClBlock* via = from;
     AiClBlock* bestBlock = from;
-    float best = pool[82];
-    float bestScore = pool[82];
+    float best = 10000000.0f;
+    float bestScore = 10000000.0f;
     // BYTES: the bit is computed once before the loop (AiClBlock::chk_fl_danger written out).
     teamBit = 1 << team;
     candidate = blocks;
@@ -1516,23 +1099,23 @@ AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team,
         if (*candidate != from) {
             reachable = chk_goto_blk(from, *candidate, x, f1, f2, team);
         }
-        if (reachable && score < pool[27] && distWeight >= pool[2]) {
+        if (reachable && score < 0.1f && distWeight >= 0.0f) {
             via = *candidate;
             break;
         }
         if (points != NULL) {
             point = points;
             for (int j = 0; j < numPoints; point++, j++) {
-                score += distWeight * aiDistance(point, candidatePoint, pool);
+                score += distWeight * aiDistance(point, candidatePoint);
             }
         }
         if ((*candidate)->m_flags & 0x20) {
-            score += pool[8];
+            score += 50.0f;
         }
         if ((*candidate)->m_flags & 0x10000) {
-            score += pool[82];
+            score += 10000000.0f;
         } else if ((*candidate)->m_flags & 0x1000) {
-            score += pool[83];
+            score += 100000.0f;
         } else {
             bool danger;
             if (((*candidate)->m_flags & 0x800) != 0 && (team < 0 || team >= 8 || ((*candidate)->m_teamMask & teamBit) != 0)) {
@@ -1541,7 +1124,7 @@ AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team,
                 danger = false;
             }
             if (danger) {
-                score += pool[84];
+                score += 1000.0f;
             }
         }
         if (reachable && best > score) {
@@ -1566,13 +1149,192 @@ AiClBlock* aiMgr::get_via_blk_team(AiClBlock* from, int goal, float x, int team,
     return via;
 }
 
+// BYTES: the original has this function before get_random_block; it follows it here so that the literal pool
+// keeps get_random_block's offsets while the unit is incomplete.
+// For every block: the block itself (NULL when it is not usable), the end of the block nearest to the centre of goal and
+// its distance (goal itself gets its centre and 0). HYPOTHESIS: the name; get_via_blk_team and the block route search
+// call it right after picking their goal block.
+void aiMgr::get_blk_goal_dist(AiClBlock** blocks, Vec2f* points, float* dists, AiClBlock* goal) {
+    AiClBlock* block = m_blocks;
+    Vec2f center;
+    center = (goal->m_edgeL + goal->m_edgeR) * 0.5f;
+    for (int i = 0; i < m_numBlocks; i++, block++) {
+        if (!(block->m_flags & 2)) {
+            blocks[i] = NULL;
+            continue;
+        }
+        blocks[i] = block;
+        if (block == goal) {
+            points[i].m_x = 0.5f * (block->m_edgeL.m_x + block->m_edgeR.m_x);
+            points[i].m_y = 0.5f * (block->m_edgeL.m_y + block->m_edgeR.m_y);
+            dists[i] = 0.0f;
+            continue;
+        }
+        float distL = aiDistance(&block->m_edgeL, &center);
+        float distR = aiDistance(&block->m_edgeR, &center);
+        if (distL < distR) {
+            points[i] = block->m_edgeL;
+            dists[i] = distL;
+        } else {
+            points[i] = block->m_edgeR;
+            dists[i] = distR;
+        }
+    }
+}
+
+// Picks a usable block other than exclude at random. The hazard blocks (0x1000) only count for a team-less CPU and the
+// blocks dangerous to the team get a small weight. HYPOTHESIS: the name; get_via_blk_team falls back to it when it has
+// no goal block.
+AiClBlock* aiMgr::get_random_block(AiClBlock* exclude, int team) {
+    AiClBlock* block = m_blocks;
+    float total = 0.0f;
+    for (int i = 0; i < m_numBlocks; i++, block++) {
+        if ((block->m_flags & 2) && block != exclude) {
+            if (block->m_flags & 0x1000) {
+                if (team < 0) {
+                    total += 0.0001f;
+                }
+            } else if (block->chk_fl_danger(team)) {
+                total += 0.01f;
+            } else {
+                total += 1.0f;
+            }
+        }
+    }
+    total *= randf();
+    block = m_blocks;
+    for (int i = 0; i < m_numBlocks - 1; i++, block++) {
+        if ((block->m_flags & 2) && block != exclude) {
+            if (block->m_flags & 0x1000) {
+                if (team < 0) {
+                    total -= 0.0001f;
+                }
+            } else if (block->chk_fl_danger(team)) {
+                total -= 0.01f;
+            } else {
+                total -= 1.0f;
+            }
+            if (total <= 0.0f) {
+                break;
+            }
+        }
+    }
+    return block;
+}
+
+AiClBlock* aiMgr::get_top_block(int team) {
+    int count = m_numBlocks;
+    AiClBlock* block = m_blocks;
+    float best = -99999.9f;
+    AiClBlock* result = NULL;
+    for (int i = 0; i < count; i++, block++) {
+        u32 flags = block->m_flags;
+        float value = block->m_top;
+        if ((flags & 2) != 0 && !(value > 100.0f)) {
+            if ((flags & 0x10000) != 0) {
+                value -= 10000000.0f;
+            } else if ((flags & 0x1000) != 0) {
+                value -= 100000.0f;
+            } else {
+                bool danger;
+                if ((flags & 0x800) != 0 && (team < 0 || team >= 8 || (block->m_teamMask & (1 << team)) != 0)) {
+                    danger = true;
+                } else {
+                    danger = false;
+                }
+                if (danger) {
+                    value -= 1000.0f;
+                }
+            }
+            if (best < value) {
+                best = value;
+                result = block;
+            }
+        }
+    }
+    return result;
+}
+
+AiClBlock* aiMgr::get_right_block(int team) {
+    int count = m_numBlocks;
+    AiClBlock* block = m_blocks;
+    float best = -99999.9f;
+    AiClBlock* result = NULL;
+    for (int i = 0; i < count; i++, block++) {
+        u32 flags = block->m_flags;
+        float value = block->m_edgeL.m_x;
+        if ((flags & 2) != 0 && !(value > 100.0f)) {
+            if ((flags & 0x10000) != 0) {
+                value -= 10000000.0f;
+            } else if ((flags & 0x1000) != 0) {
+                value -= 100000.0f;
+            } else {
+                bool danger;
+                if ((flags & 0x800) != 0 && (team < 0 || team >= 8 || (block->m_teamMask & (1 << team)) != 0)) {
+                    danger = true;
+                } else {
+                    danger = false;
+                }
+                if (danger) {
+                    value -= 1000.0f;
+                }
+            }
+            if (best < value) {
+                best = value;
+                result = block;
+            }
+        }
+    }
+    return result;
+}
+
+AiClBlock* aiMgr::get_center_block(int team) {
+    int count = m_numBlocks;
+    AiClBlock* block = m_blocks;
+    AiClBlock* result = NULL;
+    float best = 9999980000.0f;
+    for (int i = 0; i < count; i++, block++) {
+        u32 flags = block->m_flags;
+        if ((flags & 2) != 0) {
+            Vec2f center;
+            center = (block->m_edgeL + block->m_edgeR) * 0.5f;
+            center.m_y -= 20.0f;
+            float score = center.m_x * center.m_x + center.m_y * center.m_y;
+            if (block->m_edgeL.m_x > 0.0f || block->m_edgeR.m_x < 0.0f) {
+                score += 100.0f;
+            }
+            if (block->m_top < 40.0f + m_areaBottom || block->m_bottom > m_areaTop - 40.0f) {
+                score += 10000.0f;
+            }
+            if ((flags & 0x10000) != 0) {
+                score += 10000000.0f;
+            } else if ((flags & 0x1000) != 0) {
+                score += 100000.0f;
+            } else {
+                bool danger;
+                if ((flags & 0x800) != 0 && (team < 0 || team >= 8 || (block->m_teamMask & (1 << team)) != 0)) {
+                    danger = true;
+                } else {
+                    danger = false;
+                }
+                if (danger) {
+                    score += 1000.0f;
+                }
+            }
+            if (best > score) {
+                best = score;
+                result = block;
+            }
+        }
+    }
+    return result;
+}
+
 // The first block on the route from `from` towards goal (a random usable block when goal is NULL): the blocks are
 // tried in order of their distance to goal, plus the distance from pos weighted by distWeight and penalties for the
 // hazard, dangerous and pass-through blocks. Returns from when the tables cannot be allocated.
 // HYPOTHESIS: the parameter names; f1 and f2 are passed on to get_via_blk2_core after pos's x.
 AiClBlock* aiMgr::get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal, int team, float f1, float f2, float distWeight) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    const float* pool = lbl_27_rodata_2B80;
     int teamBit;
     AiClBlock** blocks = (AiClBlock**)gfHeapManager::alloc(Heaps::Tmp, m_numBlocks * sizeof(AiClBlock*));
     float* dists = (float*)gfHeapManager::alloc(Heaps::Tmp, m_numBlocks * sizeof(float));
@@ -1607,12 +1369,13 @@ AiClBlock* aiMgr::get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal
             *block = NULL;
             continue;
         }
-        Vec2f p = *pos;
-        *dist += distWeight * aiDistance(&p, point, pool);
+        Vec2f p;
+        p = *pos;
+        *dist += distWeight * aiDistance(&p, point);
         if ((*block)->m_flags & 0x10000) {
-            *dist += pool[82];
+            *dist += 10000000.0f;
         } else if ((*block)->m_flags & 0x1000) {
-            *dist += pool[83];
+            *dist += 100000.0f;
         } else {
             bool danger;
             if (((*block)->m_flags & 0x800) != 0 && (team < 0 || team >= 8 || ((*block)->m_teamMask & teamBit) != 0)) {
@@ -1621,11 +1384,11 @@ AiClBlock* aiMgr::get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal
                 danger = false;
             }
             if (danger) {
-                *dist += pool[84];
+                *dist += 1000.0f;
             }
         }
         if ((*block)->m_flags & 0x20) {
-            *dist += pool[8];
+            *dist += 50.0f;
         }
     }
     block = blocks;
@@ -1656,242 +1419,6 @@ AiClBlock* aiMgr::get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal
         gfHeapManager::free(points);
     }
     return via;
-}
-
-// The length of a vector (0 for a denormal).
-static inline float aiVecLength(const Vec2f& v, const float* pool) {
-    float lengthSq = v.m_x * v.m_x + v.m_y * v.m_y;
-    if (static_cast<float>(__fabs(lengthSq)) <= pool[28]) {
-        return pool[2];
-    }
-    return lengthSq * rsqrtf(lengthSq);
-}
-
-// Scores every usable block below the character: near and ahead of the character is good, near the opponents, on their
-// way or dangerous is bad.
-AiClBlock* aiMgr::get_safe_floor(aiInput* input, aiStat* stat) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    const float* const pool = lbl_27_rodata_2B80;
-    float bestScore = pool[76];
-    AiClBlock* best = NULL;
-    AiClBlock* block = m_blocks;
-    float high = aiParam::get_jump_high(reinterpret_cast<aiJumpPar*>(&input->m_par), stat);
-    float slope = aiParam::get_jump_length(reinterpret_cast<aiJumpPar*>(&input->m_par), stat) / high;
-    for (int i = 0; i < m_numBlocks; i++, block++) {
-        float score = pool[2];
-        if (!(block->m_flags & 2) || (block->m_flags & 0x10000)) {
-            continue;
-        }
-        Vec2f edge;
-        if (stat->m_pos.m_x < block->m_edgeL.m_x) {
-            edge = block->m_edgeL;
-        } else if (stat->m_pos.m_x > block->m_edgeR.m_x) {
-            edge = block->m_edgeR;
-        } else {
-            edge = stat->m_speed.m_x < pool[2] ? block->m_edgeL : block->m_edgeR;
-        }
-        if (stat->m_pos.m_y < edge.m_y) {
-            continue;
-        }
-        Vec2f diff(edge.m_x - stat->m_pos.m_x, edge.m_y - stat->m_pos.m_y);
-        if (stat->m_pos.m_x < block->m_edgeL.m_x || stat->m_pos.m_x > block->m_edgeR.m_x) {
-            if (__fabsf(diff.m_x) > slope * __fabsf(diff.m_y)) {
-                continue;
-            }
-        }
-        float dist = aiVecLength(diff, pool);
-        if (dist < pool[47]) {
-            score += pool[33] * (pool[47] - dist);
-        }
-        if (diff.m_x * stat->m_speed.m_x > pool[2]) {
-            score += pool[13];
-        }
-        int numOpponents = 0;
-        for (int j = 0; j < NumPlayers; j++) {
-            aiChrIdx idx;
-            idx.m_idx = j;
-            aiStat* other = get_aiStat(&idx);
-            // HYPOTHESIS: flag 0x8000 = out of the match, situation 0xF.
-            if (j != input->m_chrIdx.m_idx && !(other->m_flags & 0x8000) && other->m_situation != 0xF &&
-                other->m_unkCC != stat->m_unkCC) {
-                numOpponents++;
-            }
-        }
-        if (numOpponents > 0) {
-            for (int j = 0; j < NumPlayers; j++) {
-                aiChrIdx idx;
-                idx.m_idx = j;
-                aiStat* other = get_aiStat(&idx);
-                if (j == input->m_chrIdx.m_idx || (other->m_flags & 0x8000) || other->m_situation == 0xF ||
-                    other->m_unkCC == stat->m_unkCC) {
-                    continue;
-                }
-                // The end of the block that is away from the opponent.
-                Vec2f away;
-                if (other->m_pos.m_x < block->m_edgeL.m_x) {
-                    away = block->m_edgeR;
-                } else if (other->m_pos.m_x > block->m_edgeR.m_x) {
-                    away = block->m_edgeL;
-                } else {
-                    float speed = other->m_speed.m_x;
-                    float center = pool[33] * (block->m_edgeL.m_x + block->m_edgeR.m_x) - other->m_pos.m_x;
-                    if (__fabsf(speed) < pool[77] || __fabsf(center) > pool[19]) {
-                        away.m_x = (center < pool[2] ? block->m_edgeL : block->m_edgeR).m_x;
-                        away.m_y = (center < pool[2] ? block->m_edgeL : block->m_edgeR).m_y;
-                    } else {
-                        away = speed > pool[2] ? block->m_edgeL : block->m_edgeR;
-                    }
-                }
-                Vec2f way(away.m_x - other->m_pos.m_x, away.m_y - other->m_pos.m_y);
-                float length = aiVecLength(way, pool);
-                float point = pool[2];
-                point += length < pool[47] ? length : pool[47];
-                point += __fabsf(way.m_x) < pool[47] ? pool[33] * __fabsf(way.m_x) : pool[69];
-                score += pool[51] * point;
-                if (way.m_x * other->m_speed.m_x > pool[2]) {
-                    score += pool[78];
-                }
-                if (block == other->m_floor) {
-                    score += pool[17];
-                }
-                float x = away.m_x - stat->m_pos.m_x;
-                if (way.m_x * x > pool[2] && __fabsf(x) > __fabsf(way.m_x)) {
-                    aiChrIdx otherIdx;
-                    otherIdx.m_idx = j;
-                    float height = aiParam::get_height(&otherIdx);
-                    // HYPOTHESIS: not used by the shipped build.
-                    Vec2f toHead(other->m_pos.m_x - stat->m_pos.m_x, other->m_pos.m_y + height - stat->m_pos.m_y);
-                    if (way.m_x > slope * __fabsf(way.m_y)) {
-                        score += pool[79];
-                    }
-                }
-                way = Vec2f(away.m_x - stat->m_pos.m_x, away.m_y - stat->m_pos.m_y);
-                length = aiVecLength(way, pool);
-                if (length < pool[47]) {
-                    score += pool[33] * (pool[47] - length);
-                }
-                if (way.m_x * stat->m_speed.m_x > pool[2]) {
-                    score += pool[13];
-                }
-            }
-        }
-        if (block->m_flags & 0x1000) {
-            score += pool[80] * (numOpponents + 1);
-        } else if (block->chk_fl_danger(stat->m_team)) {
-            score += pool[81] * (numOpponents + 1);
-        }
-        if (bestScore < score) {
-            bestScore = score;
-            best = block;
-        }
-    }
-    return best;
-}
-
-// The side to leave by is the one that is further away, or the other one at random. A block that is dangerous for the
-// team is not crossed, nor is a danger zone of another team.
-bool aiMgr::chk_goto_blk(AiClBlock* from, AiClBlock* to, int team, float x, float jumpLength, float jumpHigh) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    const float* const pool = lbl_27_rodata_2B80;
-    int dir;
-    if (x < pool[33] * (from->m_edgeL.m_x + from->m_edgeR.m_x)) {
-        dir = 1;
-    } else {
-        dir = -1;
-    }
-    if (from == NULL || to == NULL) {
-        return false;
-    }
-    if (randf() < pool[85]) {
-        dir = -dir;
-    }
-    if (m_numDangerZones != 0) {
-        bool isCheck = true;
-        clSegment2D way;
-        if (dir > 0) {
-            aiSetSegment(&way, from->m_edgeR.m_x - pool[86], from->m_edgeR.m_y, pool[86] + to->m_edgeL.m_x, to->m_edgeL.m_y);
-        } else {
-            aiSetSegment(&way, pool[86] + from->m_edgeL.m_x, from->m_edgeL.m_y, to->m_edgeR.m_x - pool[86], to->m_edgeR.m_y);
-        }
-        if ((from->m_flags & 0x1000) || from->chk_fl_danger(team)) {
-            if (dir > 0) {
-                if (way.m_p0Pos.m_x > way.m_p1Pos.m_x) {
-                    isCheck = false;
-                }
-            } else {
-                if (way.m_p0Pos.m_x < way.m_p1Pos.m_x) {
-                    isCheck = false;
-                }
-            }
-        }
-        if (isCheck) {
-            aiDangerZone* zone = &m_dangerZone[8];
-            for (u32 i = 8; i < NumDangerZones; i++, zone++) {
-                if ((team < 0 || zone->m_team != team) && m_dangerAttr[i] != 0 && !(m_dangerAttr[i] & 4)) {
-                    clAABBox2D box;
-                    aiGetZoneBox(&box, zone);
-                    if (box.checkIntersect(way)) {
-                        return false;
-                    }
-                }
-            }
-            switch (m_stageKind) {
-            case 0x15:
-                zone = m_dangerZone;
-                for (int i = 0; i < 8; i++, zone++) {
-                    if (m_dangerAttr[i] != 0) {
-                        clAABBox2D box;
-                        aiGetZoneBox(&box, zone);
-                        if (box.checkIntersect(way)) {
-                            return false;
-                        }
-                    }
-                }
-                break;
-            }
-        }
-    }
-    dir -= dir * 2;
-    s8 kind = fn_27_1F0278(this, from, to, dir, jumpLength, jumpHigh);
-    if (kind == 0) {
-        dir -= dir * 2;
-        kind = fn_27_1F0278(this, from, to, dir, jumpLength, jumpHigh);
-        if (kind == 0) {
-            dir = 0;
-        }
-    }
-    switch (static_cast<s8>(kind < 0 ? -kind : kind)) {
-    case 15:
-    case 16:
-        to->m_via = g_aiLadderArea;
-        if (x < pool[33] * (g_aiLadderArea->m_aabBox.m_unk1 + g_aiLadderArea->m_aabBox.m_unk3)) {
-            dir = 1;
-        } else {
-            dir = -1;
-        }
-        break;
-    default:
-        if (kind != 0) {
-            if (kind > 0) {
-                if (x < to->m_edgeR.m_x) {
-                    dir = 1;
-                } else {
-                    dir = -1;
-                }
-            } else {
-                if (x < to->m_edgeL.m_x) {
-                    dir = 1;
-                } else {
-                    dir = -1;
-                }
-            }
-        }
-        to->m_via = from;
-        break;
-    }
-    to->m_viaKind = kind;
-    to->m_lr = dir;
-    return kind != 0;
 }
 
 // One step of the route search between floor blocks: every block still in the table that can be reached from
@@ -1945,7 +1472,7 @@ AiClBlock* aiMgr::get_via_blk2_core(AiClBlock* goal, AiClBlock* from, AiClBlock*
 
 // Whether a CPU that jumps width far and height high gets from the block `from` to the block `to` (x = where it stands on
 // from). The way is refused when it leads through a danger zone; otherwise chk_goto_blk_core is asked for one side and then
-// for the other. from keeps how to go there: m_unk3C = the kind of way, m_lr = the direction, m_unk38 = to or the ladder.
+// for the other. from keeps how to go there: m_viaKind = the kind of way, m_lr = the direction, m_via = to or the ladder.
 // HYPOTHESIS: parameter names; the kinds 15 and 16 are the ladders of the Stage Builder stage.
 bool aiMgr::chk_goto_blk(AiClBlock* to, AiClBlock* from, float x, float width, float height, int team) {
     int lr = x < 0.5f * (to->m_edgeL.m_x + to->m_edgeR.m_x) ? 1 : -1;
@@ -2046,7 +1573,7 @@ bool aiMgr::chk_goto_blk(AiClBlock* to, AiClBlock* from, float x, float width, f
     switch ((s8)(kind < 0 ? -kind : kind)) {
     case 15:
     case 16:
-        from->m_unk38 = g_aiLadderArea;
+        from->m_via = g_aiLadderArea;
         lr = x < 0.5f * (g_aiLadderArea->m_aabBox.m_unk1 + g_aiLadderArea->m_aabBox.m_unk3) ? 1 : -1;
         break;
     default:
@@ -2057,217 +1584,759 @@ bool aiMgr::chk_goto_blk(AiClBlock* to, AiClBlock* from, float x, float width, f
                 lr = x < from->m_edgeL.m_x ? 1 : -1;
             }
         }
-        from->m_unk38 = to;
+        from->m_via = to;
         break;
     }
-    from->m_unk3C = kind;
+    from->m_viaKind = kind;
     from->m_lr = lr;
     return kind != 0;
 }
 
-bool aiChkSegmentCross(const Vec2f* a, const Vec2f* b, const Vec2f* c, const Vec2f* d, Vec2f* cross);
-
-// Whether a floor line of joint `list` that lies in the box min..max crosses a floor line of joint `other` (both
-// lists walked as in aiNextJointLine). Lines that are nearly horizontal or vertical must lie inside the box.
-// HYPOTHESIS: the name; update_cl_blocks calls it for every joint of a block against the joint of another block.
-bool aiChkJointCross(tag_AiClJointList* list, tag_AiClJointList* other, const Vec2f* min, const Vec2f* max) {
-    grCollisionLine* l = list->m_line;
-    bool walkRight = false;
-    if (!list->m_collision.isValid() || !other->m_collision.isValid()) {
-        return false;
-    }
-    grCollision* coll = list->m_collision.getCollision();
-    grCollision* otherColl = other->m_collision.getCollision();
-    do {
-        if (!l->m_isUnder) {
-            continue;
-        }
-        grCollSegmentEx seg;
-        Vec2f left;
-        Vec2f right;
-        coll->getSegment(&seg, l, 0);
-        if (seg.m_segment.m_p0Pos.m_x <= seg.m_segment.m_p1Pos.m_x) {
-            left = seg.m_segment.m_p0Pos;
-            right = seg.m_segment.m_p1Pos;
-        } else {
-            right = seg.m_segment.m_p0Pos;
-            left = seg.m_segment.m_p1Pos;
-        }
-        if (left.m_x > max->m_x || right.m_x < min->m_x) {
-            continue;
-        }
-        if (left.m_y > max->m_y && right.m_y > max->m_y) {
-            continue;
-        }
-        if (left.m_y < min->m_y && right.m_y < min->m_y) {
-            continue;
-        }
-        if (__fabsf(left.m_y - right.m_y) < lbl_27_rodata_2BA4[0]) {
-            if (left.m_y < min->m_y || left.m_y > max->m_y) {
-                continue;
-            }
-        } else if (__fabsf(left.m_x - right.m_x) < lbl_27_rodata_2BA4[0]) {
-            if (left.m_x < min->m_x || left.m_x > max->m_x) {
-                continue;
-            }
-        }
-        grCollisionLine* otherLine = other->m_line;
-        bool otherRight = false;
-        do {
-            if (!otherLine->m_isUnder) {
-                continue;
-            }
-            grCollSegmentEx otherSeg;
-            Vec2f otherLeft;
-            Vec2f otherRightEnd;
-            otherColl->getSegment(&otherSeg, otherLine, 0);
-            if (otherSeg.m_segment.m_p0Pos.m_x <= otherSeg.m_segment.m_p1Pos.m_x) {
-                otherLeft = otherSeg.m_segment.m_p0Pos;
-                otherRightEnd = otherSeg.m_segment.m_p1Pos;
-            } else {
-                otherRightEnd = otherSeg.m_segment.m_p0Pos;
-                otherLeft = otherSeg.m_segment.m_p1Pos;
-            }
-            if (left.m_x > otherRightEnd.m_x || right.m_x < otherLeft.m_x) {
-                continue;
-            }
-            if (aiChkSegmentCross(&left, &right, &otherLeft, &otherRightEnd, NULL) == true) {
-                return true;
-            }
-        } while ((otherLine = aiNextJointLine(other, otherColl, otherLine, otherRight)) != NULL);
-    } while ((l = aiNextJointLine(list, coll, l, walkRight)) != NULL);
-    return false;
-}
-
-bool aiMgr::chk_cl_cross(Vec2f* from, Vec2f* to, u32 mask, Vec2f* hitPos, AiClBlock* ignore) {
-    return chk_cl_cross2(from, to, mask, hitPos, ignore) != NULL;
-}
-
-// Whether the segments a-b and c-d cross; the crossing point goes to cross when given.
-// HYPOTHESIS: the name; a free function of the unit (the callers pass the points in r3-r6, no aiMgr).
-bool aiChkSegmentCross(const Vec2f* a, const Vec2f* b, const Vec2f* c, const Vec2f* d, Vec2f* cross) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    const float* const pool = lbl_27_rodata_2B80;
-    float det = (c->m_x - d->m_x) * (a->m_y - b->m_y) - (a->m_x - b->m_x) * (c->m_y - d->m_y);
-    float num = (a->m_x - b->m_x) * (d->m_y - b->m_y) - (d->m_x - b->m_x) * (a->m_y - b->m_y);
-    if (__fabsf(det) < pool[65]) {
-        return false;
-    }
-    float t = num / det;
-    if (t < pool[2] || t > pool[21]) {
-        return false;
-    }
-    float s;
-    if (a->m_x != b->m_x) {
-        s = (t * (c->m_x - d->m_x) + (d->m_x - b->m_x)) / (a->m_x - b->m_x);
+// How the CPU gets from the block `from` to the block `to` on the side lr (1 = to is to the right... see chk_goto_blk):
+// 0 = no way, otherwise the kind of way (stored in AiClBlock::m_viaKind), negative when it leads to the other side.
+// HYPOTHESIS: the parameter names (width/height = the reach of a jump) and the meaning of the kinds.
+s8 aiMgr::chk_goto_blk_core(AiClBlock* to, AiClBlock* from, float width, float height, s8 lr) {
+    Vec2f nearPos;
+    Vec2f farPos;
+    Vec2f toNear;
+    Vec2f toFar;
+    bool nearWall;
+    bool toNearWall;
+    bool farWall;
+    bool toFarWall;
+    int kind = 0;
+    float nearHeight;
+    float y;
+    float wallTop;
+    float farHeight;
+    if (lr > 0) {
+        nearWall = (from->m_flags & 0x200) != 0;
+        toNearWall = (to->m_flags & 0x100) != 0;
+        farWall = (from->m_flags & 0x100) != 0;
+        toFarWall = (to->m_flags & 0x200) != 0;
+        nearPos = from->m_edgeR;
+        farPos = from->m_edgeL;
+        toNear = to->m_edgeL;
+        toFar = to->m_edgeR;
+        wallTop = to->m_wallTopL;
+        nearHeight = height + ((from->m_flags & 0x80) ? 14.0f : -1.0f);
+        farHeight = height + ((from->m_flags & 0x40) ? 14.0f : -1.0f);
     } else {
-        s = (t * (c->m_y - d->m_y) + (d->m_y - b->m_y)) / (a->m_y - b->m_y);
+        nearWall = (from->m_flags & 0x100) != 0;
+        toNearWall = (to->m_flags & 0x200) != 0;
+        farWall = (from->m_flags & 0x200) != 0;
+        toFarWall = (to->m_flags & 0x100) != 0;
+        nearPos = from->m_edgeL;
+        farPos = from->m_edgeR;
+        toNear = to->m_edgeR;
+        toFar = to->m_edgeL;
+        wallTop = to->m_wallTopR;
+        nearHeight = height + ((from->m_flags & 0x40) ? 14.0f : -1.0f);
+        farHeight = height + ((from->m_flags & 0x80) ? 14.0f : -1.0f);
     }
-    if (s < pool[2] || s > pool[21]) {
-        return false;
-    }
-    if (cross != NULL) {
-        cross->m_x = a->m_x * s + b->m_x * (pool[21] - s);
-        cross->m_y = a->m_y * s + b->m_y * (pool[21] - s);
-    }
-    return true;
-}
-
-
-// The block whose lines the segment from -> to crosses (the crossing nearest to the origin goes to hitPos when given;
-// without hitPos the first block found is returned). mask selects the directions that are tested: 2 down, 4 up, 8 left,
-// 0x10 right; a vertical movement also tests the side lines and a horizontal one the ceilings.
-AiClBlock* aiMgr::chk_cl_cross2(Vec2f* from, Vec2f* to, u32 mask, Vec2f* hitPos, AiClBlock* ignore) {
-    Vec2f dir = *to - *from;
-    AiClBlock* block = m_blocks;
-    float bestDist = 9999980000.0f;
-    u8 dirs = 0;
-    AiClBlock* best = NULL;
-    if (dir.m_y < 0.0f) {
-        dirs |= 2;
-    }
-    if (dir.m_y > 0.0f) {
-        dirs |= 4;
-    }
-    if (dir.m_x < 0.0f) {
-        dirs |= 8;
-    }
-    if (dir.m_x > 0.0f) {
-        dirs |= 0x10;
-    }
-    dirs &= mask;
-    if ((dirs & 2) || (dirs & 4)) {
-        dirs |= 0x18;
-    } else if (dirs & 0x18) {
-        dirs |= 4;
-    }
-    Vec2f min;
-    Vec2f max;
-    if (from->m_x < to->m_x) {
-        min.m_x = from->m_x;
-        max.m_x = to->m_x;
-    } else {
-        min.m_x = to->m_x;
-        max.m_x = from->m_x;
-    }
-    if (from->m_y < to->m_y) {
-        min.m_y = from->m_y;
-        max.m_y = to->m_y;
-    } else {
-        min.m_y = to->m_y;
-        max.m_y = from->m_y;
-    }
-    u32 down = dirs & 2;
-    u32 up = dirs & 4;
-    u32 left = dirs & 8;
-    u32 right = dirs & 0x10;
-    for (int i = 0; i < m_numBlocks; i++, block++) {
-        if (block == ignore || (block->m_flags & dirs) == 0) {
-            continue;
-        }
-        tag_AiClJointList* list = block->m_joint;
-        if (max.m_x < block->m_box.m_unk1 || min.m_x > block->m_box.m_unk3 || max.m_y < block->m_box.m_unk2 ||
-            min.m_y > block->m_box.m_unk4)
-        {
-            continue;
-        }
-        for (; list != NULL; list = list->m_next) {
-            grCollisionLine* l = list->m_line;
-            bool walkRight = false;
-            if (list->m_collision.isValid()) {
-                grCollision* coll = list->m_collision.getCollision();
-                for (; l != NULL; l = aiNextJointLine(list, coll, l, walkRight)) {
-                    if ((down && l->m_isUnder) || (up && l->m_isUpper && !l->m_isThroughable) || (left && l->m_isLeft) ||
-                        (right && l->m_isRight))
-                    {
-                        grCollSegmentEx seg;
-                        Vec2f cross;
-                        coll->getSegment(&seg, l, 0);
-                        if (aiChkSegmentCross(from, to, &seg.m_segment.m_p0Pos, &seg.m_segment.m_p1Pos, &cross) == true) {
-                            if (hitPos == NULL) {
-                                return block;
+    if (toNearWall && __fabsf(nearPos.m_x - toNear.m_x) < 0.01f && __fabsf(nearPos.m_y - toNear.m_y) < 0.01f) {
+        kind = lr * 9;
+    } else if (!(toFarWall && __fabsf(farPos.m_x - toFar.m_x) < 0.01f && __fabsf(farPos.m_y - toFar.m_y) < 0.01f)) {
+        if (lr * (nearPos.m_x - toNear.m_x) <= 0.0f) {
+            if (nw4r::math::FAbs(nearPos.m_x - toNear.m_x) < width * (2.0f + (toNear.m_y - nearPos.m_y) / height)) {
+                float x = toNear.m_x + lr;
+                if (!toNearWall && g_aiMgr->m_stageKind == 0x35 && wallTop - toNear.m_y < nearHeight &&
+                    nearPos.m_y - toNear.m_y < nearHeight &&
+                    !chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(x, 3.0f + wallTop), 0xFF, NULL, NULL) &&
+                    !chk_cl_cross(&Vec2f(x, 3.0f + wallTop), &Vec2f(nearPos.m_x - lr, 3.0f + wallTop), 0xFF, NULL, NULL) &&
+                    !chk_cl_cross(&Vec2f(nearPos.m_x - lr, 3.0f + wallTop), &Vec2f(nearPos.m_x - lr, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                    kind = lr * 14;
+                } else if (nearPos.m_y > toNear.m_y) {
+                    float goalX = nearPos.m_x - lr;
+                    if (lr * (goalX - x) > 0.0f) {
+                        x = goalX;
+                    }
+                    if (nearPos.m_y - toNear.m_y < nearHeight && nearWall) {
+                        if (!chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(goalX, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                            kind = lr;
+                        } else if (g_aiMgr->m_stageKind == 5) {
+                            if (!chk_cl_cross(&Vec2f(x, 3.0f + nearPos.m_y), &Vec2f(goalX, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                                kind = lr * 7;
                             }
-                            float dist = cross.m_x * cross.m_x + cross.m_y * cross.m_y;
-                            if (bestDist > dist) {
-                                hitPos->m_x = cross.m_x;
-                                bestDist = dist;
-                                best = block;
-                                hitPos->m_y = cross.m_y;
+                        } else if (!chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(x, 3.0f + nearPos.m_y), 0xFF, NULL, NULL) &&
+                                   !chk_cl_cross(&Vec2f(x, 3.0f + nearPos.m_y), &Vec2f(goalX, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                            kind = lr * 7;
+                        } else if (m_stageKind != 8 && m_stageKind != 0x2C) {
+                            x -= 6.0f * lr;
+                            // MATCH-ONLY: the original spends one more (unused) int to float conversion here.
+                            float side = lr;
+                            if (!chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(x, 3.0f + nearPos.m_y), 0xFF, NULL, NULL) &&
+                                !chk_cl_cross(&Vec2f(x, 3.0f + nearPos.m_y), &Vec2f(goalX, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                                kind = lr * 10;
+                            }
+                        }
+                    }
+                } else if (((to->m_flags & 0x20) | (to->m_flags & 0x20000)) && lr * (nearPos.m_x - toNear.m_x) > -10.0f) {
+                    kind = lr * 13;
+                } else if (toNearWall) {
+                    float goalX = nearPos.m_x - lr;
+                    if (!chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(goalX, 3.0f + nearPos.m_y), 0xFF, NULL, to)) {
+                        kind = lr * 2;
+                    } else if (__fabsf(nearPos.m_x - toNear.m_x) < 2.0f * width) {
+                        if (!chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(goalX, 3.0f + toNear.m_y), 0xFF, NULL, NULL) &&
+                            !chk_cl_cross(&Vec2f(goalX, 3.0f + toNear.m_y), &Vec2f(goalX, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                            kind = lr * 8;
+                        } else {
+                            float middle = 0.5f * (nearPos.m_x + farPos.m_x);
+                            if (!chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(middle, 3.0f + toNear.m_y), 0xFF, NULL, NULL) &&
+                                !chk_cl_cross(&Vec2f(middle, 3.0f + toNear.m_y), &Vec2f(middle, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                                kind = lr * 11;
                             }
                         }
                     }
                 }
+            } else if (search_ladder(to, from, width, height)) {
+                kind = lr * 15;
+            }
+        } else if (!(lr * (toFar.m_x - farPos.m_x) <= 0.0f)) {
+            float length = farPos.m_x - nearPos.m_x;
+            if (__fabsf(length) > 0.1f) {
+                y = nearPos.m_y + (farPos.m_y - nearPos.m_y) / length * (toNear.m_x - nearPos.m_x);
+            } else {
+                y = 10.0f + toNear.m_y;
+            }
+            if (toNear.m_y > y) {
+                if (((to->m_flags & 0x20) | (to->m_flags & 0x20000)) &&
+                    !chk_cl_cross(&Vec2f(toNear.m_x + lr, toNear.m_y - 1.0f), &Vec2f(toNear.m_x + lr, 3.0f + y), 0xFF, NULL, from)) {
+                    kind = lr * -3;
+                } else if (toNearWall && toNear.m_x - lr > from->m_edgeL.m_x - 30.0f && toNear.m_x - lr < 30.0f + from->m_edgeR.m_x &&
+                           (!chk_cl_cross(&Vec2f(toNear.m_x - 2.0f * lr, 3.0f + toNear.m_y), &Vec2f(farPos.m_x + 2.0f * lr, 3.0f + farPos.m_y), 0xFF, NULL, from) ||
+                            (!chk_cl_cross(&Vec2f(toNear.m_x - 6.0f * lr, 3.0f + toNear.m_y), &Vec2f(toNear.m_x - 6.0f * lr, 3.0f + y), 0xFF, NULL, from) &&
+                             !chk_cl_cross(&Vec2f(toNear.m_x - 6.0f * lr, 3.0f + y), &Vec2f(farPos.m_x + 2.0f * lr, 3.0f + farPos.m_y), 0xFF, NULL, from)))) {
+                    kind = lr * -12;
+                }
+            } else if (farPos.m_y - toNear.m_y < farHeight) {
+                if (farWall && lr * (farPos.m_x - toNear.m_x) >= -5.0f) {
+                    if (!chk_cl_cross(&Vec2f(farPos.m_x - lr, 3.0f + toNear.m_y), &Vec2f(farPos.m_x - lr, 3.0f + farPos.m_y), 0xFF, NULL, NULL)) {
+                        kind = lr * -4;
+                    }
+                } else if (lr * (nearPos.m_x - toFar.m_x) < 0.0f) {
+                    if (!chk_cl_cross(&Vec2f(toNear.m_x + lr, 3.0f + toNear.m_y), &Vec2f(toNear.m_x + lr, 3.0f + farPos.m_y), 0xFF, NULL, NULL)) {
+                        kind = lr * -5;
+                    } else {
+                        float x = 0.5f * (toNear.m_x + toFar.m_x) - lr;
+                        if (lr * (x - nearPos.m_x) < 0.0f &&
+                            !chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(x, 3.0f + farPos.m_y), 0xFF, NULL, NULL)) {
+                            kind = lr * -6;
+                        } else if (m_stageKind == 0x2C && nearWall &&
+                                   !chk_cl_cross(&Vec2f(x, 3.0f + toNear.m_y), &Vec2f(x, 3.0f + nearPos.m_y), 0xFF, NULL, NULL) &&
+                                   !chk_cl_cross(&Vec2f(x, 3.0f + nearPos.m_y), &Vec2f(nearPos.m_x - lr, 3.0f + nearPos.m_y), 0xFF, NULL, NULL)) {
+                            kind = lr * 18;
+                        }
+                    }
+                }
+            } else if (search_ladder(to, from, width, height)) {
+                kind = lr * -16;
             }
         }
     }
-    return best;
+    return kind;
 }
+
+bool aiMgr::search_ladder(AiClBlock* block, AiClBlock* target, float width, float height) {
+    if (m_stageKind != Stages::Edit) {
+        return false;
+    }
+    chkAreaProc proc;
+    proc.m_block = block;
+    proc.m_target = target;
+    proc.m_numAreas = 0;
+    proc.m_width = 1.1f * width;
+    proc.m_height = 0.9f * height;
+    lbl_8059FF90->forEachArea(&proc, gfArea::Stage_Group_Gimmick_Ladder);
+    int num = proc.m_numAreas;
+    if (num > 0) {
+        int idx;
+        if (num == 1) {
+            idx = 0;
+        } else {
+            idx = num * randf();
+            int last = num - 1;
+            if (idx > last) {
+                idx = last;
+            }
+        }
+        g_aiLadderArea = proc.m_areas[idx];
+        return true;
+    }
+    return false;
+}
+
+bool aiMgr::chkUnderFloor(float slope, Vec2f* pos) {
+    int count = m_numBlocks;
+    AiClBlock* block = m_blocks;
+    for (int i = 0; i < count; i++, block++) {
+        if ((block->m_flags & 2) != 0 && !(block->m_top > pos->m_y)) {
+            if (block->m_edgeL.m_x > pos->m_x) {
+                if (slope > 0.01f) {
+                    if (pos->m_y - block->m_edgeL.m_y > (block->m_edgeL.m_x - pos->m_x) / slope) {
+                        return true;
+                    }
+                } else if (pos->m_y > block->m_edgeL.m_y) {
+                    return true;
+                }
+            } else if (block->m_edgeR.m_x < pos->m_x) {
+                if (slope > 0.01f) {
+                    if (pos->m_y - block->m_edgeR.m_y > (pos->m_x - block->m_edgeR.m_x) / slope) {
+                        return true;
+                    }
+                } else if (pos->m_y > block->m_edgeR.m_y) {
+                    return true;
+                }
+            } else {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Turns the CPU of one player (and of its sub-character) on or off. On re-enable the controllers re-apply their
+// rank; on disable with removeRefer set, the other CPUs drop the player as a target.
+// HYPOTHESIS: aiStat flag 0x40000000 marks a character whose CPU is switched off; the third parameter's name follows
+// its only effect.
+void aiMgr::setEnablePlayer(int player, int enable, int removeRefer) {
+    if (player < 0 || player >= NumPlayers) {
+        return;
+    }
+    if (g_aiMgr->m_aiInput[player] != NULL) {
+        g_aiMgr->m_aiInput[player]->setEnable(enable);
+    }
+    // BYTES: indexing the sub-character half from its start folds the slot into the offset (0x68 + player * 4, sharing
+    // player * 4 with the line above); m_aiInput[player + NumPlayers] recomputes (player + 7) * 4.
+    if ((g_aiMgr->m_aiInput + NumPlayers)[player] != NULL) {
+        (g_aiMgr->m_aiInput + NumPlayers)[player]->setEnable(enable);
+    }
+    if (enable != 0) {
+        aiChrIdx idx;
+        idx.m_idx = player;
+        get_aiStat(&idx)->m_flags &= ~0x40000000;
+        aiChrIdx child;
+        child.m_idx = player + NumPlayers;
+        get_aiStat(&child)->m_flags &= ~0x40000000;
+        aiInput* input = g_aiMgr->m_aiInput[player];
+        if (input != NULL) {
+            aiInput* childInput = input->m_child;
+            // BYTES: the rank is loaded as an unsigned byte and sign-extended into the argument (lbz r0; extsb r4, r0),
+            // as aiParam::setRank's own (s8) compare does; the plain s8 member loads straight into r4.
+            input->m_par.setRank((s8)(u8)input->m_par.m_rank, 1, 1);
+            if (childInput != NULL) {
+                childInput->m_par.setRank((s8)(u8)childInput->m_par.m_rank, 1, 1);
+            }
+        }
+    } else if (removeRefer != 0) {
+        aiChrIdx idx;
+        idx.m_idx = player;
+        get_aiStat(&idx)->m_flags |= 0x40000000;
+        aiChrIdx child;
+        child.m_idx = player + NumPlayers;
+        get_aiStat(&child)->m_flags |= 0x40000000;
+        g_aiMgr->removeTgtRefer(player, 0);
+    }
+}
+
+void aiMgr::setAdventureMd(u32 md) {
+    u32 current = g_aiMgr->m_adventureMd;
+    if (current == md) {
+        return;
+    }
+    g_aiMgr->m_adventureMd = md;
+    for (int i = 0; i < 14; i++) {
+        aiInput* input = g_aiMgr->m_aiInput[i];
+        if (input != NULL) {
+            input->m_unk112 = g_aiMgr->m_adventureMd;
+        }
+    }
+}
+
+void aiMgr::set_ai_player(int player, s8 state, aiInput* input, int ftKind) {
+    if (m_aiInput != NULL && player >= 0 && player < NumPlayers) {
+        m_chrState[player] = state;
+        if (input != NULL) {
+            m_aiInput[player] = input;
+            m_stat[player].init(player, ftKind, input, 0);
+            if (m_cpuTypeLock[player] >= 0) {
+                m_aiInput[player]->setCpuType(m_cpuTypeLock[player]);
+            }
+            if (m_cpuRankLock[player] >= 0) {
+                aiInput* cpu = m_aiInput[player];
+                cpu->m_par.setRank(m_cpuRankLock[player], 0, (cpu->m_flags >> 15) & 1);
+            }
+        }
+        if (m_aiInput[player] != NULL) {
+            if (state != 0 && state != m_chrState[player] && input == NULL) {
+                m_aiInput[player]->reset();
+            }
+            aiInput* child = m_aiInput[player]->m_child;
+            if (child != NULL) {
+                if (state == 0) {
+                    aiSystemPar* systemPar = static_cast<aiSystemPar*>(getAiSystemPar());
+                    child->m_par.setRank((s8)systemPar->m_childRank, 0, (child->m_flags >> 15) & 1);
+                } else {
+                    child->m_par.setRank(m_aiInput[player]->m_par.m_rank, 0, (child->m_flags >> 15) & 1);
+                }
+                child->setCpuType(0);
+            }
+            m_aiInput[player]->setEnableRumble(state == 0);
+        }
+    }
+}
+
+void aiMgr::setCpuType(int player, int type) {
+    if (m_aiInput != NULL && player >= 0 && player < 7) {
+        aiInput* input = m_aiInput[player];
+        if (input != NULL) {
+            if (m_enable != 1 && m_cpuTypeLock[player] >= 0) {
+                return;
+            }
+            input->setCpuType(type);
+        }
+    }
+}
+
+int aiMgr::getCpuType(int player) {
+    if (player >= 0 && player < 7 && m_aiInput != NULL && m_aiInput[player] != NULL) {
+        return m_aiInput[player]->m_cpuType;
+    }
+    return 0;
+}
+
+void aiMgr::setCpuRank(int player, int rank) {
+    if (m_aiInput != NULL && player >= 0 && player < 7) {
+        aiInput* input = m_aiInput[player];
+        if (input != NULL) {
+            if (m_enable == 1 || m_cpuRankLock[player] < 0) {
+                aiInput* child = input->m_child;
+                input->m_par.setRank((s8)rank, 0, (input->m_flags >> 15) & 1);
+                if (child != NULL) {
+                    child->m_par.setRank((s8)rank, 0, (child->m_flags >> 15) & 1);
+                }
+            }
+        }
+    }
+}
+
+int aiMgr::getCpuRank(int player) {
+    if (player >= 0 && player < 7 && m_aiInput != NULL && m_aiInput[player] != NULL) {
+        return m_aiInput[player]->m_par.m_rank;
+    }
+    return 0;
+}
+
+void aiMgr::regist_ai_child(int player, aiInput* input, int chrKind) {
+    int index = player + 7;
+    m_chrState[index] = 1;
+    m_aiInput[index] = input;
+    m_stat[index].init(index, chrKind, input, 0);
+    if (input != NULL) {
+        input->setEnableRumble(false);
+    }
+}
+
+void aiMgr::removePlayer(aiChrIdx* idx) {
+    if (aiChrIdx::IsPlayer(idx)) {
+        removeTgtRefer(aiChrIdx::GetPlayerNo(idx), 0);
+        int slot = idx->m_idx;
+        m_chrState[slot] = -1;
+        aiInput* input = m_aiInput[slot];
+        if (input != NULL) {
+            input->setEnableRumble(false);
+        }
+        m_aiInput[idx->m_idx] = NULL;
+        get_aiStat(idx)->init(idx->m_idx, -1, NULL, 0);
+    }
+}
+
 // Whether the input of the character in this slot still comes from its controller: true until the AI has its floor
 // information, and for every slot that the AI has not registered.
 bool aiMgr::chkIpHumanUpdate(aiChrIdx* idx) {
     if (aiChrIdx::IsPlayer(idx) && aiChrIdx::GetFighterNo(idx) == 0) {
         int player = aiChrIdx::GetPlayerNo(idx);
         if (m_jointLists == NULL || m_chrState[player] <= 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+aiStat* aiMgr::get_aiStat(const aiChrIdx* idx) {
+    aiStat* stat;
+    if (idx->m_idx >= 0) {
+        if (aiIndexValid(idx->m_idx)) {
+            stat = &g_aiMgr->m_stat[idx->m_idx];
+        } else {
+            aiEnemy* enemy = g_aiMgr->m_enemyMgr->getEnemy(idx->m_idx - 14);
+            stat = &g_aiMgr->m_stat[14];
+            if (g_aiMgr->m_unkA4.m_idx != idx->m_idx - 14 && enemy != NULL) {
+                stat->update_enemy(enemy, idx);
+                g_aiMgr->m_unkA4.m_idx = idx->m_idx - 14;
+            }
+        }
+    } else {
+        stat = &g_aiMgr->m_stat[14];
+    }
+    return stat;
+}
+
+aiStat* aiMgr::get_aiStatFinal() {
+    int i = 0;
+    do {
+        aiChrIdx idx;
+        idx.m_idx = i;
+        aiStat* stat = get_aiStat(&idx);
+        if ((stat->m_flags & 0x8000) == 0) {
+            if ((stat->m_flags & 0xC00) != 0 || stat->chk_chr_stat(2, 0x12)) {
+                return stat;
+            }
+        }
+        i++;
+    } while (i < 7);
+    return NULL;
+}
+
+aiReferPar* aiMgr::getAiReferPar(int index) {
+    if (index < 0 || index > 0x35) {
+        index = 0;
+    }
+    return g_aiMgr->m_referPar + index;
+}
+
+void* aiMgr::getAiSystemPar() {
+    return g_aiMgr->m_systemPar;
+}
+
+// Whether a character slot has a registered CPU controller. HYPOTHESIS: an inline of the original, as the same test
+// is expanded in several aiMgr functions.
+static inline bool aiIsRegistered(aiMgr* mgr, int slot) {
+    if (slot >= 0 && slot < aiMgr::NumChrs && mgr->m_chrState[slot] != 0 && mgr->m_aiInput[slot] != NULL)
+    {
+        return true;
+    }
+    return false;
+}
+
+// A fighter took damage: its CPU reacts, and the CPU whose attack it was (same task id) records the hit.
+void aiMgr::notifyEventOnDamage(int entryId, u32 hp, soDamage* damage) {
+    int player = g_ftManager->getPlayerNo(entryId);
+    if (aiIsRegistered(this, player)) {
+        aiChrIdx idx;
+        idx.m_idx = player;
+        get_aiStat(&idx)->m_damageTeam = damage->m_collisionLog.m_teamNo;
+        m_aiInput[idx.m_idx]->damageStart(damage, 0, 0);
+    }
+    for (int i = 0; i < NumPlayers; i++) {
+        aiChrIdx idx;
+        idx.m_idx = i;
+        aiStat* stat = get_aiStat(&idx);
+        if (stat->m_chrKind != -1 && damage->m_collisionLog.m_taskId == stat->m_taskId && m_chrState[i] == 1 &&
+            m_aiInput[i] != NULL)
+        {
+            aiChrIdx victim;
+            victim.m_idx = player;
+            m_aiInput[i]->swingHit(&victim, damage);
+        }
+    }
+}
+
+void aiMgr::notifyEventDead(int entryId, int deadCount, Fighter::Dead::Reason deadReason, int respawnFrames) {
+    int playerNo = g_ftManager->getPlayerNo(entryId);
+    removeTgtRefer(playerNo, 1);
+    if (playerNo < 0 || playerNo >= 7) {
+        return;
+    }
+    if (g_aiMgr->m_aiInput[playerNo] != NULL) {
+        g_aiMgr->m_aiInput[playerNo]->reset();
+    }
+    if ((&g_aiMgr->m_aiInput[7])[playerNo] != NULL) {
+        (&g_aiMgr->m_aiInput[7])[playerNo]->reset();
+    }
+}
+
+void aiMgr::notifyEventChangeStart(int entryId, int playerNo, int activeInstanceIndex, ftKind kind) {
+    setEnablePlayer(playerNo, 0, 1);
+    m_unk385 = 0xF0;
+}
+
+void aiMgr::notifyEventChangeEnd(int entryId, int playerNo, int activeInstanceIndex, ftKind kind) {
+    if (playerNo < 7) {
+        if (m_aiInput[playerNo] != NULL) {
+            m_aiInput[playerNo]->changeFtKind(kind);
+            m_stat[playerNo].change(playerNo, kind, m_aiInput[playerNo], activeInstanceIndex);
+        }
+    }
+}
+
+// A player leaves the target lists: every CPU of that player, and (when onlySelf is 0) every CPU that was after it,
+// starts over as if it had been hit. HYPOTHESIS: the parameter names follow the two callers (removePlayer passes 0,
+// notifyEventDead 1).
+void aiMgr::removeTgtRefer(int player, int onlySelf) {
+    for (int i = 0; i < NumChrs; i++) {
+        aiChrIdx idx;
+        idx.m_idx = i;
+        if (get_aiStat(&idx)->m_chrKind != -1 && aiIsRegistered(this, i)) {
+            aiInput* input = m_aiInput[i];
+            if (input != NULL) {
+                if (player == aiChrIdx::GetPlayerNo(&idx) ||
+                    (onlySelf == 0 && aiChrIdx::IsValid(&input->m_target) && player == aiChrIdx::GetPlayerNo(&input->m_target)))
+                {
+                    input->damageStart(NULL, 1, 1);
+                }
+            }
+        }
+    }
+}
+
+int aiMgr::setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, u8 attr) {
+    if (unk || (m_flags & 0x100) == 0) {
+        int first;
+        int last;
+        switch (unk) {
+        case 1:
+            first = 8;
+            last = 0x18;
+            break;
+        default:
+            if (m_stageKind == 0x1F) {
+                return -1;
+            }
+            first = 0;
+            last = 8;
+            break;
+        }
+        if (index < first || index >= last) {
+            if (index >= 0) {
+                return -1;
+            }
+            index = first;
+            for (int i = first; i < last; i++) {
+                if (m_dangerAttr[index] == 0) {
+                    break;
+                }
+                index++;
+            }
+            if ((u32)index >= 0x18) {
+                return -1;
+            }
+        }
+        aiDangerZone* zone = &m_dangerZone[index];
+        float x1;
+        float x0 = p1->m_x;
+        x1 = p2->m_x;
+        if (x0 > x1) {
+            zone->m_maxX = x0;
+            zone->m_minX = x1;
+        } else {
+            zone->m_minX = x0;
+            zone->m_maxX = x1;
+        }
+        float y1;
+        float y0 = p1->m_y;
+        y1 = p2->m_y;
+        if (y0 > y1) {
+            zone->m_maxY = y0;
+            zone->m_minY = y1;
+        } else {
+            zone->m_minY = y0;
+            zone->m_maxY = y1;
+        }
+        if (m_dangerAttr[index] == 0) {
+            m_numDangerZones++;
+            m_dangerAttr[index] = attr | 1;
+            zone->m_team = -1;
+        }
+        return index;
+    }
+    return -1;
+}
+
+void aiMgr::clearDangerZone(int index) {
+    if (index == 0 && (m_flags & 0x100) != 0) {
+        return;
+    }
+    int first = 0;
+    int last = 0x18;
+    switch (index) {
+    case 0:
+        last = 8;
+        break;
+    case 1:
+        first = 8;
+        break;
+    }
+    for (; first < last; first++) {
+        delDangerZone(first);
+    }
+}
+
+// Danger zones: 24 axis-aligned boxes the CPUs avoid (hazards, projectiles, ...). Slots 0-7 are the stage's zones and
+// 8-23 the dynamic ones. m_dangerAttr (one byte per slot, bit 0 = in use, the rest an attribute mask), m_dangerZone (the
+// box corners and the team) and m_numDangerZones (the in-use count).
+void aiMgr::delDangerZone(int index) {
+    if (index < 0 || (u32)index >= 0x18 || m_dangerAttr[index] == 0) {
+        return;
+    }
+    m_dangerAttr[index] = 0;
+    m_numDangerZones--;
+}
+
+void aiMgr::setDangerAttr(int index, u8 attr) {
+    u8 current;
+    if (index < 0 || (u32)index >= 0x18 || (current = m_dangerAttr[index]) == 0) {
+        return;
+    }
+    m_dangerAttr[index] = current | attr;
+}
+
+void aiMgr::setDangerTeam(int index, int team) {
+    if (index < 0 || (u32)index >= 0x18 || m_dangerAttr[index] == 0) {
+        return;
+    }
+    u8* zone = reinterpret_cast<u8*>(this) + index * 0x14;
+    *reinterpret_cast<int*>(zone + 0x15C) = team;
+}
+
+// Whether a point lies inside an active danger zone (other than the ones registered for the given team, if team >= 0,
+// and only those carrying one of the attribute bits, if attr != 0).
+bool aiMgr::chkDangerZone(Vec2f* pos, int team, u8 attr) {
+    aiMgr* manager = g_aiMgr;
+    if (manager->m_numDangerZones != 0) {
+        // MATCH-ONLY: the attribute bytes are read through a pointer that starts at the manager, not at m_dangerAttr.
+        const u8* base = reinterpret_cast<const u8*>(manager);
+        aiDangerZone* zone = manager->m_dangerZone;
+        for (int i = 0; i < NumDangerZones; base++, i++, zone++) {
+            if (base[offsetof(aiMgr, m_dangerAttr)] != 0 && (team < 0 || zone->m_team != team)) {
+                if (attr == 0 || (attr & base[offsetof(aiMgr, m_dangerAttr)]) != 0) {
+                    if (!(pos->m_x > zone->m_maxX) && !(pos->m_x < zone->m_minX) && !(pos->m_y > zone->m_maxY) &&
+                        !(pos->m_y < zone->m_minY)) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+char* aiMgr::getMadeinAiData(bool includePreparation) {
+    if (g_aiMgr->m_stageKind == Stages::Madein && g_Stage != NULL) {
+        stMadeinAiData* data = static_cast<stMadeinAiData*>(g_Stage->getMadeinAiData());
+        // The stage sets +1 while the microgame is running; +0 exposes its
+        // preparation phase only to callers that request it.
+        if (data != NULL && (data->m_unk1 != 0 || (includePreparation && data->m_active != 0))) {
+            return reinterpret_cast<char*>(data);
+        }
+    }
+    return NULL;
+}
+
+bool aiMgr::isSmallMap() {
+    switch (g_aiMgr->m_stageKind) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 6:
+    case 9:
+    case 0xC:
+    case 0xD:
+    case 0xE:
+    case 0x13:
+    case 0x14:
+    case 0x15:
+    case 0x16:
+    case 0x17:
+    case 0x18:
+    case 0x19:
+    case 0x1C:
+    case 0x1E:
+    case 0x21:
+    case 0x24:
+    case 0x2B:
+    case 0x2E:
+    case 0x32:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool aiMgr::chkNanaForceMove(int player) {
+    if (m_aiInput != NULL && player >= 0 && player < 7 && m_aiInput[player + 7] != NULL) {
+        aiInput* nana = m_aiInput[player + 7];
+        if (nana->m_md == 0x79 && (nana->m_flags & 8) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int aiChrIdx::GetPlayerNo(const aiChrIdx* idx) {
+    if (idx->m_idx >= 0 && idx->m_idx < 14) {
+        return idx->m_idx % 7;
+    }
+    return idx->m_idx;
+}
+
+int aiChrIdx::GetFighterNo(const aiChrIdx* idx) {
+    s8 value = idx->m_idx;
+    if (value >= 0 && value < 14) {
+        return value / 7;
+    }
+    return 0;
+}
+
+bool aiChrIdx::IsValid(const aiChrIdx* idx) {
+    return idx->m_idx >= 0;
+}
+
+bool aiChrIdx::IsPlayer(const aiChrIdx* idx) {
+    bool result = false;
+    if (idx->m_idx >= 0) {
+        if (idx->m_idx < 14) {
+            result = true;
+        }
+    }
+    return result;
+}
+
+int aiMgr::getAiCpuTarget(int player) {
+    if (player >= 0 && player < 7 && m_aiInput != NULL && m_aiInput[player] != NULL) {
+        return m_aiInput[player]->m_target.m_idx;
+    }
+    return -1;
+}
+
+// The attack data of the first enabled CPU that plays ftKind. BYTES: each test reads m_aiInput[i] again (through the
+// manager), as the original does; a local copy of the pointer allocates the loop registers differently.
+static inline tag_AI_ATK_DATA_HED* aiFindAtkDataHed(aiMgr* mgr, int ftKind) {
+    if (mgr->m_aiInput != NULL) {
+        for (int i = 0; i < aiMgr::NumChrs; i++) {
+            if (mgr->m_aiInput[i] != NULL && (mgr->m_aiInput[i]->m_flags & 0x8000) != 0 &&
+                ftKind == mgr->m_aiInput[i]->m_ftKind)
+            {
+                return (tag_AI_ATK_DATA_HED*)mgr->m_aiInput[i]->m_par.m_atkData;
+            }
+        }
+    }
+    return NULL;
+}
+
+void* aiMgr::searchAtkData(int ftKind, u32 id) {
+    tag_AI_ATK_DATA_HED* hed = aiFindAtkDataHed(this, ftKind);
+    if (hed != NULL) {
+        return hed->searchAtkData(id);
+    }
+    return NULL;
+}
+
+bool AiClBlock::chk_fl_danger(int team) {
+    if ((m_flags & 0x800) != 0) {
+        if (team < 0 || team >= 8 || (m_teamMask & (1 << team)) != 0) {
             return true;
         }
     }
@@ -2286,28 +2355,22 @@ bool aiMgr::chkChildOptionMd(int player) {
     return false;
 }
 
-void aiMgr::renderDebug() {
+// Whether the segment from -> to crosses a collision other than ignore.
+static inline bool aiChkCross(const Vec2f& from, const Vec2f& to, AiClBlock* ignore) {
+    return g_aiMgr->chk_cl_cross(const_cast<Vec2f*>(&from), const_cast<Vec2f*>(&to), 0xFF, NULL, ignore);
 }
 
-void aiMgr::setAdventureMd(u32 md) {
-    u32 current = g_aiMgr->m_adventureMd;
-    if (current == md) {
-        return;
-    }
-    g_aiMgr->m_adventureMd = md;
-    for (int i = 0; i < 14; i++) {
-        aiInput* input = g_aiMgr->m_aiInput[i];
-        if (input != NULL) {
-            input->m_unk112 = g_aiMgr->m_adventureMd;
-        }
-    }
+// Sets box from its corners.
+static inline void aiSetBox(clAABBox2D* box, const Vec2f& min, const Vec2f& max) {
+    box->m_unk1 = min.m_x;
+    box->m_unk2 = min.m_y;
+    box->m_unk3 = max.m_x;
+    box->m_unk4 = max.m_y;
 }
 
 // Keeps a ladder that touches both blocks and from which the near edge of the target can be reached without
 // crossing other collisions.
 bool chkAreaProc::exec(gfArea* area) {
-    // MATCH-ONLY: the constants are read through the literal pool's label.
-    const float* const pool = lbl_27_rodata_2B80;
     if (m_numAreas < 16) {
         clAABBox2D* box = &area->m_aabBox;
         clAABBox2D targetBox;
@@ -2320,15 +2383,15 @@ bool chkAreaProc::exec(gfArea* area) {
             if (box->checkIntersect1(blockBox)) {
                 Vec2f to;
                 Vec2f from;
-                from.m_x = pool[33] * (box->m_unk1 + box->m_unk3);
-                if (from.m_x > pool[33] * (m_target->m_edgeL.m_x + m_target->m_edgeR.m_x)) {
+                from.m_x = 0.5f * (box->m_unk1 + box->m_unk3);
+                if (from.m_x > 0.5f * (m_target->m_edgeL.m_x + m_target->m_edgeR.m_x)) {
                     to = m_target->m_edgeR;
-                    to.m_x += pool[21];
+                    to.m_x += 1.0f;
                 } else {
                     to = m_target->m_edgeL;
-                    to.m_x -= pool[21];
+                    to.m_x -= 1.0f;
                 }
-                to.m_y += pool[86];
+                to.m_y += 3.0f;
                 if (to.m_y < box->m_unk2) {
                     from.m_y = box->m_unk2;
                 } else if (to.m_y > box->m_unk4) {
@@ -2339,7 +2402,7 @@ bool chkAreaProc::exec(gfArea* area) {
                 // A ladder whose straight path is blocked still counts when the target edge is close enough to be
                 // reached with one step across and one step up.
                 if (!aiChkCross(from, to, m_block) ||
-                    (__fabsf(to.m_x - from.m_x) < pool[33] * m_width && to.m_y - from.m_y < pool[77] * m_height &&
+                    (__fabsf(to.m_x - from.m_x) < 0.5f * m_width && to.m_y - from.m_y < 0.8f * m_height &&
                      !aiChkCross(from, Vec2f(to.m_x, from.m_y), m_block) &&
                      !aiChkCross(Vec2f(to.m_x, from.m_y), to, m_block)))
                 {
@@ -2351,327 +2414,3 @@ bool chkAreaProc::exec(gfArea* area) {
     }
     return true;
 }
-
-#include <nw4r/ut/ut_algorithm.h>
-// TODO: clean up, give variables real names
-namespace jj_1ED054 {
-extern "C" void* getAIRange__5StageFv(void* self) {
-    return reinterpret_cast<u8*>(self) + 0x68;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1ED8A4 {
-#pragma fp_contract off
-
-struct Vec2 {
-    float x;
-    float y;
-};
-
-struct Segment {
-    Vec2 a;
-    Vec2 b;
-    float extra;
-};
-
-struct Node {
-    u8 pad[0xF];
-    u8 flags;
-};
-
-struct Bucket {
-    Bucket* next;
-    u8 pad04[4];
-    void* owner;
-    u8 pad0C[4];
-    Node* first;
-    Node* last;
-    Node* end;
-};
-
-struct Entry {
-    u8 pad00[0x14];
-    float f14;
-    Vec2 min;
-    Vec2 max;
-    float f28;
-    float f2C;
-    u8 pad30[0x0E];
-    u8 playerMask;
-    u8 type;
-    u32 flags;
-    Bucket* buckets;
-    u8 pad48[4];
-};
-
-struct Manager {
-    u8 pad00[0x34C];
-    Entry* entries;
-    u16 count;
-};
-
-extern "C" {
-extern const float lbl_27_rodata_2B80[];
-int chk_cl_cross2__5aiMgrFP5Vec2fP5Vec2fUlP5Vec2fP9AiClBlock(void*, Vec2*, Vec2*, int, int, int, float);
-void getSegment__11grCollisionFP15grCollSegmentExP15grCollisionLinei(void*, Segment*, Node*, int);
-Node* getRightLine__11grCollisionFP15grCollisionLine(void*, Node*);
-Node* getLeftLine__11grCollisionFP15grCollisionLine(void*, Node*);
-int isValid__17grCollisionHandleFv(void*);
-}
-
-extern "C" int get_under_floor__5aiMgrFP5Vec3fPP9AiClBlockPvifff(Manager* manager, Vec2* pos, Entry** arg2, Entry** arg3,
-                            int arg4, float farg0, float farg1, float farg2)
-{
-    const float* const c = lbl_27_rodata_2B80;
-    Segment seg;
-    Vec2 r;
-    Vec2 left;
-    Vec2 right;
-    Vec2 q;
-    double d50;
-    double d48;
-    double d40;
-    float v20;
-    float v74;
-    float v73;
-    float v72;
-    float v21;
-    float v71;
-    float v2;
-    float v69;
-    float v68;
-    float v67;
-    float v51;
-    float v15;
-    float v33;
-    float v66;
-    float v46;
-    int bit;
-    Entry* best;
-    int i;
-    Entry* ent;
-    int flag;
-
-    d48 = c[70];
-    v66 = c[66];
-    d40 = c[4];
-    v46 = c[46];
-    ent = manager->entries;
-    bit = 1 << arg4;
-    v20 = c[20];
-    best = 0;
-    v2 = c[2];
-    i = 0;
-    v21 = c[21];
-    v67 = c[67];
-    v51 = c[51];
-    v15 = c[15];
-    v33 = c[33];
-    v69 = c[69];
-    v68 = c[68];
-    v73 = c[73];
-    v72 = c[72];
-    v71 = c[71];
-    d50 = c[75];
-    v74 = c[74];
-
-    for (; i < manager->count; i++, ent++) {
-        if (!(ent->flags & 2))
-            continue;
-        if (arg3 != 0) {
-            float sq;
-            flag = 0;
-            if (pos->x < ent->min.x) {
-                r = ent->min;
-                r.x -= v21;
-            } else if (pos->x > ent->max.x) {
-                r = ent->max;
-                r.x += v21;
-            } else if (pos->x < v33 * (ent->min.x + ent->max.x)) {
-                r = ent->min;
-                r.x -= v21;
-            } else {
-                r = ent->max;
-                r.x += v21;
-            }
-            if (r.y > pos->y) {
-                r.y -= v33;
-                float py = pos->y;
-                q.x = pos->x;
-                q.y = py;
-                int result = chk_cl_cross2__5aiMgrFP5Vec2fP5Vec2fUlP5Vec2fP9AiClBlock(manager, &q, &r, 0xFF, 0, 0, py);
-                if ((u32)(-result | result) >> 31)
-                    flag = 1;
-            }
-            r.x -= pos->x;
-            r.y -= pos->y;
-            sq = r.x * r.x + r.y * r.y;
-            if (r.y > v2) {
-                u32 flags = ent->flags;
-                if (flags & 0x1000) {
-                    sq += v15 * (r.y * r.y);
-                } else {
-                    int apply;
-                    if ((flags & 0x800) &&
-                        (arg4 < 0 || arg4 >= 8 || (ent->playerMask & bit)))
-                        apply = 1;
-                    else
-                        apply = 0;
-                    if (apply)
-                        sq += v51 * (r.y * r.y);
-                    else
-                        sq += v67 * (r.y * r.y);
-                }
-                if (farg2 < v68)
-                    sq += v69;
-            } else {
-                u32 flags = ent->flags;
-                if (flags & 0x1000) {
-                    sq += (float) d40 * (r.y * r.y);
-                } else {
-                    int apply;
-                    if ((flags & 0x800) &&
-                        (arg4 < 0 || arg4 >= 8 || (ent->playerMask & bit)))
-                        apply = 1;
-                    else
-                        apply = 0;
-                    if (apply)
-                        sq += (float) d48 * (r.y * r.y);
-                }
-            }
-            {
-                u32 flags = ent->flags;
-                if (flag) {
-                    if (r.x > v2) {
-                        if (!(flags & 0x40))
-                            sq *= v71;
-                        else
-                            sq *= v69;
-                    } else {
-                        if (!(flags & 0x80))
-                            sq *= v71;
-                        else
-                            sq *= v69;
-                    }
-                } else if (pos->x < ent->min.x) {
-                    if (nw4r::ut::Abs(r.y) > v21)
-                        sq += nw4r::ut::Abs(r.x) / nw4r::ut::Abs(r.y);
-                    else
-                        sq += nw4r::ut::Abs(r.x);
-                    if (!(flags & 0x40))
-                        sq *= v72;
-                } else if (pos->x > ent->max.x) {
-                    if (nw4r::ut::Abs(r.y) > v21)
-                        sq += nw4r::ut::Abs(r.x) / nw4r::ut::Abs(r.y);
-                    else
-                        sq += nw4r::ut::Abs(r.x);
-                    if (!(flags & 0x80))
-                        sq *= v72;
-                } else if (r.y > v2) {
-                    if (r.x > v2) {
-                        if (!(flags & 0x40))
-                            sq *= v73;
-                    } else {
-                        if (!(flags & 0x80))
-                            sq *= v73;
-                    }
-                }
-                if ((flags & 0x20000) && (ent->f14 < v74))
-                    sq += (float) d50;
-            }
-            if (v46 < v68 || v46 > sq) {
-                v46 = sq;
-                *arg3 = ent;
-            }
-        }
-        if (pos->x < ent->min.x || pos->x > ent->max.x || pos->y < ent->f28 ||
-            ent->f2C < farg0)
-            continue;
-        if ((ent->flags & 0x20000) && (ent->f14 < v74))
-            continue;
-        float y;
-        if (ent->type == 3) {
-            Bucket* b;
-            void* owner;
-            Node* node;
-            Node* next;
-            for (b = ent->buckets; b != 0; b = b->next) {
-                node = b->first;
-                flag = 0;
-                if (!isValid__17grCollisionHandleFv(&b->owner))
-                    continue;
-                owner = b->owner;
-                do {
-                    if (node->flags & 1) {
-                        getSegment__11grCollisionFP15grCollSegmentExP15grCollisionLinei(owner, &seg, node, 0);
-                        if (seg.a.x <= seg.b.x) {
-                            left = seg.a;
-                            right = seg.b;
-                        } else {
-                            right = seg.a;
-                            left = seg.b;
-                        }
-                        if (!(pos->x < left.x) && !(pos->x > right.x)) {
-                            float dd = right.x - left.x;
-                            if (!(dd < v20)) {
-                                y = left.y + ((pos->x - left.x) / dd) * (right.y - left.y);
-                                if (!(pos->y < y)) {
-                                    if (arg2 == 0)
-                                        return 1;
-                                    if (v66 < y) {
-                                        v66 = y;
-                                        best = ent;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (!flag) {
-                        if (node == b->last) {
-                            if (b->first == b->end) {
-                                next = 0;
-                            } else {
-                                next = getRightLine__11grCollisionFP15grCollisionLine(owner, b->first);
-                                flag = 1;
-                            }
-                        } else {
-                            next = getLeftLine__11grCollisionFP15grCollisionLine(owner, node);
-                        }
-                    } else if (node == b->end) {
-                        next = 0;
-                    } else {
-                        next = getRightLine__11grCollisionFP15grCollisionLine(owner, node);
-                    }
-                    node = next;
-                } while (node != 0);
-            }
-            continue;
-        }
-        {
-            switch (ent->type) {
-            case 1:
-                y = ent->f28;
-                break;
-            case 2: {
-                float dx = pos->x - ent->min.x;
-                y = ent->min.y + (dx / (ent->max.x - ent->min.x)) * (ent->max.y - ent->min.y);
-                if (pos->y < y)
-                    continue;
-                break;
-            }
-            }
-            if (arg2 == 0)
-                return 1;
-            if (v66 < y) {
-                v66 = y;
-                best = ent;
-            }
-        }
-    }
-    if (arg2 != 0)
-        *arg2 = best;
-    return best != 0;
-}
-}
-

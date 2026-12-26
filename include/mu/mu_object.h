@@ -94,6 +94,13 @@ public:
     void changeMaterialTex(const char* matName, _GXTexObj* texture);
     // HYPOTHESIS: raw image data with its width and height
     void changeMaterialTex(const char* matName, void* image, u16 width, u16 height);
+#ifdef MU_SELCHAR_UNIT_DECLS
+    // HYPOTHESIS: the overload with both names; the select screen inlines it everywhere.
+    void changeMaterialTex(const char* matName, const char* textureName, nw4r::g3d::ResFile* textureSource) {
+        nw4r::g3d::ResMat mat = m_resMdl.GetResMat(matName);
+        changeMaterialTex(mat.ptr()->m_id, textureName, textureSource);
+    }
+#endif
     // void anmPlayPolicyOneTime(float, float, float);
 
     void getNode(int objNode);

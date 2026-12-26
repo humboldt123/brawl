@@ -276,7 +276,11 @@ class soInstanceManagerFullPropertyVector : public soInstanceManagerFullProperty
     }
 public:
     soInstanceManagerFullPropertyVector() : m_unk1(false) { }
+#ifdef IT_ITEM_OBSERVER_CTORS // it_item.cpp calls the copy of sora_melee
+    soInstanceManagerFullPropertyVector(bool p1);
+#else
     soInstanceManagerFullPropertyVector(bool p1) : m_unk1(p1) { }
+#endif
     ~soInstanceManagerFullPropertyVector() { }
 
     virtual T& at(s32 id) {

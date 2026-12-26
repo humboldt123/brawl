@@ -21,7 +21,9 @@ struct soGroundShapeData {
     };
     float m_f8;
     float m_fC;
+#ifndef IT_ITEM_OBSERVER_CTORS // the copy in BaseItem ends in front of it
     float m_f10;
+#endif
 };
 
 class soGroundShapeImpl {

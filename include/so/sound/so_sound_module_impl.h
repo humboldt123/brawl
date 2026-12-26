@@ -88,7 +88,7 @@ public:
 static_assert(sizeof(soSoundModule) == 4, "Class is wrong size!");
 
 class soSoundModuleImpl : public soSoundModule, public soStatusEventObserver, public soAnimCmdEventObserver, public soCollisionHitEventObserver, public soSituationEventObserver {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soSoundModuleImpl(soModuleAccesser* acc, soSound3dGeneratorAccesser* gen, soSoundIdExchanger* exchanger, bool b1, bool b2, soEventObserverRegistrationDesc* regDesc);
 #ifdef FT_MODULE_BUILDER

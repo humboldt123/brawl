@@ -156,6 +156,9 @@ public:
 static_assert(0x154 == sizeof(soColorBlendModuleImpl), "Class is wrong size!");
 
 class soColorBlendModuleNull: public soColorBlendModule {
+#ifdef IT_ITEM_OBSERVER_CTORS
+public:
+#endif
     virtual ~soColorBlendModuleNull();
     virtual void activate();
     virtual void deactivate();
@@ -185,5 +188,9 @@ class soColorBlendModuleNull: public soColorBlendModule {
     virtual s8 getLightSet();
 #endif
 
+#ifdef IT_ITEM_OBSERVER_CTORS
+    static soColorBlendModuleNull* getNullInstance();
+#else
     soColorBlendModuleNull* getNullInstance();
+#endif
 };

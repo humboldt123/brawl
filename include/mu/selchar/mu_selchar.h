@@ -37,7 +37,11 @@ enum TeamBattleType { // custom
 // and notes when the world matrices were computed.
 class muSelCharCBCalcWorld : public nw4r::g3d::IScnObjCallback {
 public:
-    u8 m_calcWorldDone : 1;                    // 0x04 HYPOTHESIS: set after the world matrices of timing C
+#ifdef MU_SELCHAR_UNIT_DECLS
+    u8 m_calcWorldDone : 1;                     // 0x04 HYPOTHESIS: set after the world matrices of timing C
+#else
+    bool m_calcWorldDone : 1;                   // 0x04 HYPOTHESIS: set after the world matrices of timing C
+#endif
     nw4r::g3d::IScnObjCallback* m_next;         // 0x08 the callback that is called first
 
     muSelCharCBCalcWorld();
@@ -59,9 +63,33 @@ struct muSelCharTypeData {
     u8 m_unk4;              // 0x04
     u8 m_highScoreKind;     // 0x05 the high score that the screen shows
     u16 m_unk6;             // 0x06
-    u32 m_msgNo;            // 0x08 the message of the title (-1: none)
+    u32 m_msgNo;            // 0x08 the message of the title (0xFFFFFFFF: none)
 };
 static_assert(sizeof(muSelCharTypeData) == 0xC, "Wrong size for class!");
+
+#ifdef MU_SELCHAR_UNIT_DECLS
+// The parameters that the scene passes to the screen.
+// HYPOTHESIS: the meaning of the fields; the types come from the functions that receive them.
+struct scSelCharParam {
+    nw4r::g3d::ResFile* m_data0;        // 0x00
+    nw4r::g3d::ResFile* m_data1;        // 0x04
+    void* m_data2;                      // 0x08
+    void* m_archive2;                   // 0x0C the pictures of the characters
+    gfArchive* m_data3;                 // 0x10
+    nw4r::g3d::ResFile* m_data4;        // 0x14
+    nw4r::g3d::ResFile* m_data5;        // 0x18
+    nw4r::g3d::ResFile* m_data6;        // 0x1C
+    nw4r::g3d::ResFile* m_data7;        // 0x20
+    void* m_data8;                      // 0x24
+    nw4r::g3d::ScnGroup* m_group;       // 0x28
+    void* m_data9;                      // 0x2C
+    void* m_data10;                     // 0x30
+    int m_unk3C;                        // 0x34
+    int m_unk40;                        // 0x38
+    int m_unk44;                        // 0x3C
+    u8 m_unk48;                         // 0x40
+};
+#endif
 
 // The character select screen.
 class muSelCharTask : public gfTask {
@@ -84,17 +112,8 @@ public:
     int m_charList[50];                         // 0x70 the kinds of the characters of the screen, in their order
     int m_charListNum;                          // 0x138
     enum {
-        Obj_Title = 4,          // the title of a battle
-        Obj_Rule = 5,           // the rule of a battle, its arrow, the two digits of its number and their unit
-        Obj_RuleArrow = 6,
-        Obj_RuleNumOnes = 7,
-        Obj_RuleNumTens = 8,
-        Obj_RuleUnit = 9,
         Obj_FaceBase = 12,      // the pictures of the characters (one per line of m_charList)
-        Obj_FaceShadowBase = 62, // HYPOTHESIS: the shadows of the pictures
-        Obj_FaceNewBase = 112,  // the marks of the characters that were not seen yet
         Obj_ReadyButton = 162,  // the button that starts the battle
-        Obj_RuleBase = 163,     // what the menu of the rules opens on
         Obj_DiffLevel = 164,    // the level of the computers of the solo modes
         Obj_DiffDown = 165,     // HYPOTHESIS: the two arrows of the level
         Obj_DiffUp = 166,
@@ -274,15 +293,19 @@ public:
     void setReadyState(int state);
     // HYPOTHESIS: initProc receives a pointer to the screen initialization data.
     static muSelCharTask* create(void* data);
+#ifdef MU_SELCHAR_UNIT_DECLS
+    void initProc(const scSelCharParam* data);
+#else
     void initProc(void* data);
+#endif
     void wifiMain();
     void mainRule();
-    void faceIconMain();
+    void faceIconMain() __attribute__((never_inline));
     void selectingMain();
     void setToGlobal();
     void setState(int state, int argument, int extra);
     // Closes the Wi-Fi dialog when one is open. Returns whether a dialog was closed.
-    bool closeWifiDlg();
+    bool closeWifiDlg() __attribute__((never_inline));
     // HYPOTHESIS: classification shared by the menu-mode checks.
     static inline int getSelCharTypeGroup(int type) {
         if (isSelCharTypeIn(type, 0, 4)) return 0;
@@ -321,12 +344,12 @@ public:
     int getKumiteType();
     int getQueueMeleeDropRule();
     int getDifficulty();
-    u8 isEntried2P();
+    int isEntried2P();
     muSelCharCoin* getCoin(int areaIdx);
     muSelCharHand* getHand(int areaIdx);
     int getRuleTaskState();
     void setDifficulty(int difficulty);
-    u8 isTeamBattleTouch();
+    int isTeamBattleTouch();
     int getMaxDiff();
     void setReadyButtonDecided();
     void clickHomerunRule();
@@ -337,7 +360,7 @@ public:
     void addObj(int obj);
     void removeObj(int obj);
     void removeCursor(MuObject* cursor);
-    void setRuleControlEnable(u8 enable);
+    void setRuleControlEnable(u8 enable) __attribute__((never_inline));
     int findRuleNumHoldPlayer();
     int getCharListIdx(int charKind);
     bool getFacePos(Vec2f* pos, int charKind);
@@ -350,10 +373,19 @@ public:
     void initDiffObj();
     void initStockObj();
     // BYTES: its callers pass the area of the coin; the function does not read it.
-    void arrangeCoinPrio(int areaIdx) __attribute__((never_inline));
+    void arrangeCoinPrio(int areaIdx)
+#ifdef MU_SELCHAR_UNIT_DECLS
+        __attribute__((never_inline))
+#endif
+        ;
     int getCharApparState(int selchKind, bool refer);
     // The kind of the select screen (versus, a solo mode ...), from the global select data.
+#ifdef MU_SELCHAR_UNIT_DECLS
+    // BYTES: its callers pass the object.
+    int getSelCharType();
+#else
     static int getSelCharType();
+#endif
     static const muSelCharTypeData* getSelCharTypeData(int selCharType);
 #ifdef MU_SELCHAR_UNIT_DECLS
     // HYPOTHESIS: the original returns an int here (the callers do not extend it).
@@ -361,7 +393,11 @@ public:
 #else
     u8 getSelCharTypeHighScoreKind(int selCharType);
 #endif
+#ifdef MU_SELCHAR_UNIT_DECLS
     int getGlobalHandiType();
+#else
+    static u8 getGlobalHandiType();
+#endif
     int getRuleTimeMax();
     int getRuleTimeMin();
     void dispHighScore(int, int, int);
@@ -380,7 +416,11 @@ public:
     int getRuleDispType();
     // An integer: a bool return normalizes the 0/1 result a second time.
     int isWifiGameMaster();
+#ifdef MU_SELCHAR_UNIT_DECLS
+    void setRuleNumToGlobal() __attribute__((never_inline));
+#else
     void setRuleNumToGlobal();
+#endif
     void setReferFlag(int selchKind);
     void bindCalcWorldFlag();
     int getCollKindPlayerArea(Rect2D* rect, int* areaIdx, Vec2f* pos, int handAreaIdx);
@@ -394,7 +434,7 @@ public:
     void dispWifiPrompt(u32 message);
     int getCollCharKind(Vec2f* pos);
     // Out of line on the pair high-score screens. The body still inlines getSelCharType.
-    void dispHighScoreDiffLevel(int level);
+    void dispHighScoreDiffLevel(int level) __attribute__((never_inline));
     int isPushedUnusedControllerStartButton();
     bool canWifiEntry();
     void wifiEntryPlayer();
@@ -417,14 +457,6 @@ public:
     bool isSameChar(int charKind1, int charKind2);
     void changeToRule(int mode);
     void dispRuleNum(int num);
-    void createCommonModel(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* faceResFile);
-    void createSingleModel(nw4r::g3d::ResFile* resFile);
-    void setMeleeKind(bool isTeam);
-    void dispRule();
-    void dispFaceIcon();
-    void initMsg(void* msgData);
-    void nururiCoin();
-    void nururiHand();
     void handModeProc(int areaIdx);
     void buttonProcInAllArea(int areaIdx, gfPadStatus* pad);
     void buttonProcInFaceArea(int areaIdx, gfPadStatus* pad);
@@ -436,6 +468,25 @@ public:
     void decRuleNum();
     void getDefaultRuleFromGlobal();
     void moveCoin(int areaIdx);
+    void createCommonModel(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* textureFile);
+    void createSingleModel(nw4r::g3d::ResFile* resFile);
+    void setMeleeKind(bool isTeamBattle);
+    void dispRule();
+    void dispFaceIcon();
+    // HYPOTHESIS: the initialization functions receive the parameters of the screen.
+    void initMsg(void* data);
+    void initDisp(const scSelCharParam* data);
+    void getDefaultFromGlobal();
+    void initControllerAssign(int* controllers);
+    void initPlayerArea(int areaIdx, const scSelCharParam* data, int controller);
+    void initDispHighScore();
+    void controllerConnectProc(int controller);
+    void buttonProc(int areaIdx);
+    void buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad);
+    void pointedProc();
+    void nururiCoin();
+    void nururiHand();
+    int isReady();
 #endif
     // HYPOTHESIS: range classification shared by the character select menus.
     static inline bool isSelCharTypeIn(int type, int first, int end) {

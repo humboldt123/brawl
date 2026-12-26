@@ -29,7 +29,7 @@ public:
         int m_coinDrawPrio;                 // 0x1C the priority of the coin (the number of the area is added)
         int m_effDrawPrio;                  // 0x20
         int m_cursorDrawPrio;               // 0x24
-
+        // BYTES: the area clears these fields before it fills them in.
         InitData() {
             m_playerArea = nullptr;
             m_hand = nullptr;

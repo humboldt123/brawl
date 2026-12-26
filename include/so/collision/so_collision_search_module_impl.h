@@ -39,7 +39,7 @@ public:
 static_assert(sizeof(soCollisionSearchModule) == 4, "Class is wrong size!");
 
 class soCollisionSearchModuleImpl : public soCollisionSearchModule, public soStatusEventObserver, public soAnimCmdEventObserver, public soEventPresenter<soCollisionSearchEventObserver> {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soCollisionSearchModuleImpl(soModuleAccesser* acc, int taskId, u8 category, void* parts, bool b);
 #ifdef FT_MODULE_BUILDER

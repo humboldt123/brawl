@@ -9,7 +9,7 @@
 #include <so/anim/so_anim_cmd_event_presenter.h>
 #include <so/status/so_status_event_presenter.h>
 #include <so/so_instance_manager.h>
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 #include <ac/ac_cmd_interpreter.h>
 #endif
 
@@ -29,7 +29,7 @@ struct soAnimCmdAddressPackConv;
  *
  * I'm leaving it like this for now, since it is still somewhat useful/usable.
  */
-#if !defined(FT_MODULE_BUILDER) && !defined(WN_EM_SIMPLE_UNIT) && !defined(SO_ANIM_CMD_MODULE_IMPL_UNIT)
+#if !defined(FT_MODULE_BUILDER) && !defined(WN_EM_SIMPLE_UNIT) && !defined(SO_ANIM_CMD_MODULE_IMPL_UNIT) && !defined(IT_ITEM_OBSERVER_CTORS)
 class soAnimCmdInterpreter /*: soEventPresenter<soAnimCmdEventObserver> */ {
 public:
     char _inheritance_data[8]; // 0x0; not sure what this is.
@@ -275,7 +275,7 @@ class soAnimCmdModuleImpl:
     public soStatusEventObserver,
     public soAnimCmdEventObserver
 {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_CARVED)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_CARVED) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soAnimCmdModuleImpl(short unitId, void* controlUnits);
 #endif

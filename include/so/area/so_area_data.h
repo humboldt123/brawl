@@ -54,16 +54,26 @@ struct soAreaData {
             bool m_fixed : 1;  // 0x2
             bool m_followNode : 1;     // 0x1
         };
+#ifndef IT_ITEM_OBSERVER_CTORS
         inline ShapeFlag() {}
         inline ShapeFlag(ShapeMask mask) : m_mask(mask) {}
+#endif
     } m_shapeFlag;
 
     int m_0x4;
     int m_0x8;
     int m_nodeIndex;
+#ifdef IT_ITEM_OBSERVER_CTORS // MATCH-ONLY: BaseItem does not construct its area datas, so nothing in them has a constructor
+    struct {
+        float m_x;
+        float m_y;
+    } m_offsetPos, m_range;
+#else
     Vec2f m_offsetPos;
     Vec2f m_range;
+#endif
 
+#ifndef IT_ITEM_OBSERVER_CTORS
     inline soAreaData() {}
     inline soAreaData(soAreaInstance::ShapeType shapeType, gfArea::Group group, ShapeMask mask, int unk1, int unk2, int nodeIndex, Vec2f offsetPos, Vec2f range) : m_shapeType(shapeType), m_group(group), m_shapeFlag(mask), m_0x4(unk1), m_0x8(unk2), m_nodeIndex(nodeIndex), m_offsetPos(offsetPos), m_range(range) {}
 
@@ -77,5 +87,6 @@ struct soAreaData {
         m_offsetPos = offsetPos;
         m_range = range;
     }
+#endif
 };
 static_assert(sizeof(soAreaData) == 0x20, "Class is wrong size!");
