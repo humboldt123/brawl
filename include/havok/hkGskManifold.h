@@ -35,7 +35,13 @@ struct hkGskManifold {
     hkGskManifoldEntry m_points[0];
 
     // Size in bytes of the header plus the lists (header of 4 bytes).
-    u32 getTotalSizeInBytes() const;
+    u32 getTotalSizeInBytes() const {
+        int a = m_countA;
+        int b = m_countB;
+        int c = m_countC;
+        int listSize = (a + b) * sizeof(u16) + c * sizeof(hkGskManifoldEntry);
+        return listSize + sizeof(u32);
+    }
     hkGskManifoldEntry* getEntries() { return (hkGskManifoldEntry*)((u8*)this + 4); }
 
     // Clears the manifold through hkGskManifoldUtil cleanup (arg receives the removePoint calls), copies the emptied

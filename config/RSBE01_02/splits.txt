@@ -553,7 +553,7 @@ sora/ms/ms_char_writer.cpp:
 sora/ms/ms_text_writer.cpp:
 	.text       start:0x80070AC8 end:0x8007266C
 	.ctors      start:0x8040652C end:0x80406530
-	.bss        start:0x80497ED8 end:0x80497F00
+	.bss        start:0x80497ED8 end:0x80497EE8
 	.sdata      start:0x8059DB58 end:0x8059DB60
 	.sbss       start:0x805A01C8 end:0x805A01D0
 	.sdata2     start:0x805A1AA0 end:0x805A1AC0
@@ -568,7 +568,7 @@ sora/snd/snd_system.cpp:
 	.text       start:0x80072968 end:0x800783EC
 	.rodata     start:0x80407688 end:0x804078E0
 	.data       start:0x804543F0 end:0x80454488
-	.bss        start:0x80497F00 end:0x8049DC00
+	.bss        start:0x80497F00 end:0x8049DC00 align:32
 	.sdata      start:0x8059DB68 end:0x8059DB70
 	.sbss       start:0x805A01D0 end:0x805A01D8
 	.sdata2     start:0x805A1AC8 end:0x805A1B08
@@ -4300,6 +4300,8 @@ havok/hkPredGskAgent3.cpp:
 	extab       start:0x8000875C end:0x80008794
 	extabindex  start:0x8000B65C end:0x8000B6B0
 	.text       start:0x803007FC end:0x803020E0
+	.rodata     start:0x804141F0 end:0x80414230
+	.sdata2     start:0x805A45A8 end:0x805A45B0
 
 havok/hkPredGskCylinderAgent3.cpp:
 	extab       start:0x80008794 end:0x800087D4
