@@ -12,7 +12,7 @@
 class wnPikachuThunderJolt : public Weapon {
 public:
     // HYPOTHESIS: argument types; kind is 3, or 0xe for Kirby's copy.
-    void activate(int founderTaskId, u32 resId, Vec3f* pos, int teamNo, int kind, float lr);
+    void activate(int founderTaskId, u32 resourceId, const Vec3f& pos, int team, int kind, float lr);
     static bool activeArticle(wnPikachuThunderJolt2* jolt2, soModuleAccesser* acc);
 };
 
@@ -64,6 +64,6 @@ bool ftPikachuTransactor::activeArticle(wnPikachuThunderJolt* weapon, soModuleAc
     // BYTES: the team module reference is bound before the task id read (load order of the original).
     soTeamModule& team = acc->getTeamModule();
     founderTaskId = acc->getStageObject().m_taskId;
-    weapon->activate(founderTaskId, etcResId, &pos, team.getTeam()->getNo(), kind, acc->getPostureModule().getLr());
+    weapon->activate(founderTaskId, etcResId, pos, team.getTeam()->getNo(), kind, acc->getPostureModule().getLr());
     return false;
 }

@@ -4,6 +4,8 @@
 #define SO_ARTICLE_EVENT_OBSERVER_FULL // the builder constructor expands the full observer list constructor
 #define WN_MARIO_FIREBALL_UNIT // the sora_melee article unit mode shared with the Mario fireball (builders out of line)
 #define WN_ZELDA_LIGHTING_BOW_UNIT // the member layout and constructor of the module builder of this unit mode
+#define WN_WEAPON_BUILDER_DTOR_EXTERN // BYTES: this unit defines the weapon builder destructor after the builder constructors
+#define WN_ZELDA_BUILDER_CTOR_AT_FIRST_USE // BYTES: the module builder constructor and its callees follow the article constructor
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
 #define WN_STATUS_NO_TAIL
@@ -15,11 +17,21 @@
 #include <wn/wn_class_info_impl.h>
 #include <so/so_module_accesser.h>
 #include <so/status/so_status_module_impl.h>
+#include <wn/wn_activate_desc.h>
+#include <wn/wn_kinetic_energy_normal.h>
+#include <wn/pikachu/wn_pikachu_thunder_jolt2.h>
+#include <so/ground/so_ground_module_impl.h>
+#include <so/resource/so_resource_module_impl.h>
+#include <so/team/so_team_module.h>
+#include <math.h>
 
 // BYTES: the empty base destructors that sora_melee always expands (they have no out-of-line copy there).
 inline soTeam::~soTeam() { }
 inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 inline soResourceIdAccesser::~soResourceIdAccesser() { }
+
+#define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnPikachuThunderJoltModuleAccesserBuildConfig
+#include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 
 wnPikachuThunderJolt::wnPikachuThunderJolt(s32 articleId, const wnArticleBuildInfo& info, const wnPikachuThunderJoltData* data) :
     wnWeaponBuilder<wnPikachuThunderJoltModuleAccesserBuildConfig>(
@@ -31,107 +43,39 @@ wnPikachuThunderJolt::wnPikachuThunderJolt(s32 articleId, const wnArticleBuildIn
     Weapon::deactivate(false);
 }
 
-ftOpaqueGenerateArticleManageModuleBuilder<0x6C, 9>::ftOpaqueGenerateArticleManageModuleBuilder(soModuleAccesser* acc) :
-    m_articles(), m_observers(1, 0),
-    m_module(acc, &m_articles, soSingletonHolder<soArticleMediatorNull>::getInstance(), &m_observers) { }
-
-#define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnPikachuThunderJoltModuleAccesserBuildConfig
-#include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
-
 // Registers the Pikachu thunder jolt article (kind 9) in the class info table during static initialization.
 wnClassInfoImpl<9, wnPikachuThunderJolt, wnPikachuThunderJoltData> g_wnPikachuThunderJoltClassInfo;
 
-#include <so/stageobject.h>
-#include <so/kinetic/so_kinetic_energy.h>
-// TODO: clean up, give variables real names
-namespace jj_324C2C {
-extern "C" void* fn_27_324C2C(void* self) {
-    return reinterpret_cast<u8*>(self) + 0x7f8;
-}
-}
+// BYTES: the destructors sit after the builder constructors and after activate in the original.
+template <>
+wnWeaponBuilder<wnPikachuThunderJoltModuleAccesserBuildConfig>::~wnWeaponBuilder() { }
 
-// TODO: clean up, give variables real names
-namespace jj_325794 {
-extern "C" void* fn_27_325794(void* self) {
-    return reinterpret_cast<u8*>(self) + 0x30;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_325C8C {
-struct Flags {
-    unsigned char first : 1, second : 1, third : 1, fourth : 1;
-    unsigned char fifth : 1, sixth : 1, seventh : 1, eighth : 1;
-    unsigned char ninth : 1, tenth : 1, reserved : 6;
-};
-struct Init {
-    int resource, team, teamOwner, teamAnother, index, owner, reserved0, reserved1;
-    Vec3f position;
-    float facing;
-    int parameter, variant, situation, status, reserved2, motion, reserved3;
-    Flags flags;
-};
-struct LaunchParam { int first; float angle; float power; };
-extern "C" {
-extern char __RTTI__21wnKineticEnergyNormal[], __RTTI__15soKineticEnergy[];
-void activate__6WeaponFP14wnActivateDesc(void*, const Init*);
-void* __dynamic_cast(void*, long, const void*, const void*, long);
-double sin(double);
-double cos(double);
-}
-static inline const LaunchParam* getLaunchParam(const StageObject* object) {
-    return *reinterpret_cast<const LaunchParam* const*>(reinterpret_cast<const char*>(object) + 0x1F90);
-}
-static inline void finish(StageObject* object, int workValue, float facing) {
-    soModuleAccesser* acc = object->m_moduleAccesser;
+// Launches the jolt along the angle of its parameters, mirrored by the facing.
+void wnPikachuThunderJolt::activate(int founderTaskId, u32 resourceId, const Vec3f& pos, int team, int kind, float lr) {
+    wnActivateDesc desc(founderTaskId, resourceId, resourceId, resourceId, -1, -1, 0, 0, pos, lr, team, 0, 2, 0x80, 0,
+                        0x35F, 0);
+    desc.flagsHigh = 1;
+    desc.flagsMidHigh = 0;
+    desc.flagsMidLow = 1;
+    desc.flagsLow = 0;
+    desc.flag4DBit7 = 0;
+    desc.flag4DBit6 = 0;
+    Weapon::activate(&desc);
+    soModuleAccesser* acc = getModuleAccesser();
     soWorkManageModule& work = acc->getWorkManageModule();
-    work.setInt(getLaunchParam(object)->first, 0x10000003);
-    work.setInt(getLaunchParam(object)->first, 0x10000004);
-    soKineticEnergy* kinetic = acc->getKineticModule().getEnergy(0);
-    char* energy = static_cast<char*>(__dynamic_cast(kinetic, 0, __RTTI__21wnKineticEnergyNormal, __RTTI__15soKineticEnergy, 1));
-    float angle = getLaunchParam(object)->angle;
-    float power = getLaunchParam(object)->power;
-    float vy = power * (float)sin(angle);
-    float vx = facing * (power * (float)cos(angle));
-    Vec2f velocity(vx, vy);
-    *reinterpret_cast<Vec2f*>(energy + 0x8) = velocity;
+    work.setInt(m_param->unk0, 0x10000003);
+    work.setInt(m_param->unk0, 0x10000004);
+    wnKineticEnergyNormal& energy = dynamic_cast<wnKineticEnergyNormal&>(*acc->getKineticModule().getEnergy(0));
+    float angle = m_param->m_angle;
+    float power = m_param->m_speed;
+    float speedY = power * (float)sin(angle);
+    float speedX = lr * (power * (float)cos(angle));
+    energy.m_speed = Vec2f(speedX, speedY);
     acc->getStatusModule().changeStatusForce(0, acc);
-    acc->getWorkManageModule().setInt(workValue, 0x10000005);
+    acc->getWorkManageModule().setInt(kind, 0x10000005);
 }
-extern "C" void activate__20wnPikachuThunderJoltFiUlP5Vec3fiif(StageObject* object, int resource, int team, const Vec3f* position,
-    int parameter, int workValue, float facing) {
-    Init init;
-    init.resource = resource;
-    init.team = team;
-    init.teamOwner = team;
-    init.teamAnother = team;
-    init.index = -1;
-    init.owner = -1;
-    init.reserved0 = 0;
-    init.reserved1 = 0;
-    __memcpy(&init.position, position, sizeof(Vec3f));
-    init.facing = facing;
-    init.parameter = parameter;
-    init.variant = 0;
-    init.situation = 2;
-    init.status = 0x80;
-    init.reserved2 = 0;
-    init.motion = 0x35f;
-    init.reserved3 = 0;
-    init.flags.first = 1;
-    init.flags.second = 0;
-    init.flags.third = 0;
-    init.flags.fourth = 0;
-    init.flags.fifth = 1;
-    init.flags.sixth = 0;
-    init.flags.seventh = 0;
-    init.flags.eighth = 0;
-    init.flags.ninth = 0;
-    init.flags.tenth = 0;
-    activate__6WeaponFP14wnActivateDesc(object, &init);
-    finish(object, workValue, facing);
-}
-}
+
+wnPikachuThunderJolt::~wnPikachuThunderJolt() { }
 
 // HYPOTHESIS: the command of type 6 hangs the generated article of this kind on the parent link, the type is the
 // command's own and the group is the filter the weapon base class applies.
@@ -160,13 +104,6 @@ bool wnPikachuThunderJolt::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser*
     return false;
 }
 
-#include <wn/pikachu/wn_pikachu_thunder_jolt2.h>
-#include <so/ground/so_ground_module_impl.h>
-#include <so/resource/so_resource_module_impl.h>
-#include <so/team/so_team_module.h>
-
-extern "C" void fn_27_327E0C(wnPikachuThunderJolt2* jolt2, int founderTaskId, int resourceId, const Vec3f& pos, int team, float lr);
-
 // HYPOTHESIS: the second stage starts at the ground position, facing out of a wall when the ground normal is nearly flat.
 bool wnPikachuThunderJolt::activeArticle(wnPikachuThunderJolt2* jolt2, soModuleAccesser* acc) {
     if (dynamic_cast<wnPikachuThunderJolt*>(&acc->getStageObject()) == NULL) {
@@ -184,7 +121,7 @@ bool wnPikachuThunderJolt::activeArticle(wnPikachuThunderJolt2* jolt2, soModuleA
     soTeamModule& teamModule = acc->getTeamModule();
     soResourceModule& resourceModule = acc->getResourceModule();
     int founderTaskId = acc->getStageObject().m_taskId;
-    fn_27_327E0C(jolt2, founderTaskId, resourceModule.getResourceIdAccesser()->getAnmResId(), pos, teamModule.getTeam()->getNo(), lr);
+    jolt2->activate(founderTaskId, resourceModule.getResourceIdAccesser()->getAnmResId(), &pos, teamModule.getTeam()->getNo(), lr);
     jolt2->setPosition(&pos, &dir, true, lr);
     return false;
 }

@@ -94,6 +94,7 @@ public:
     // The body lives in the module blob; declared so the class info createArray can construct articles.
     wnPikachuThunderJolt2(s32 articleId, const wnArticleBuildInfo& info, const wnPikachuThunderJolt2Data* data);
     virtual ~wnPikachuThunderJolt2();
+    void activate(int founderTaskId, int resourceId, const Vec3f* pos, int team, float lr);
     void setPosition(Vec3f* position, const Vec2f* direction, bool resetFrame, float lr);
 };
 #endif

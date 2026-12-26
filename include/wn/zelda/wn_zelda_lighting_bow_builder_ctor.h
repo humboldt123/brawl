@@ -12,6 +12,8 @@ inline
 #pragma dont_inline on
 #ifdef WN_ZELDA_BUILDER_CTOR_WEAK // BYTES: a weak copy of the unit, kept out of line (the original names it only by its address)
 __declspec(weak)
+#elif defined(WN_ZELDA_BUILDER_CTOR_AT_FIRST_USE) // BYTES: the original emits it with what it calls after the article constructor
+inline
 #endif
 #endif
 soModuleAccesserBuilder<WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG>::soModuleAccesserBuilder(
