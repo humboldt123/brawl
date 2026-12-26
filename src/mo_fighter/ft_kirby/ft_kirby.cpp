@@ -59,6 +59,13 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #endif
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// Empty destructors the module keeps out of line.
+#pragma dont_inline on
+soTeam::~soTeam() { }
+soResourceIdAccesser::~soResourceIdAccesser() { }
+#pragma dont_inline off
+// Weak copy in the original: both article mediators call their interface's destructor.
+soArticleMediator::~soArticleMediator() { }
 
 // The map keeps this empty destructor. The first pool level does not inherit it, so nothing else references it.
 #pragma force_active on
