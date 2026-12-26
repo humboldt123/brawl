@@ -81,6 +81,12 @@ public:
     bool isFinishMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, u32 checkSound);
     bool req(ftKind kind, int p2, int p3, int resourceType, u32 p5, srHeapType heap, bool p7, bool p8);
     u32 reqMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, srHeapType heap, bool p7, bool p8);
+#ifdef FT_SLOT_UNIT
+    // HYPOTHESIS: what ft_slot.cpp really passes: a second heap (not a bool) after the first one, and flags that the
+    // int parameters of ftSlot::load and ftSlot::remove hand over unconverted.
+    u32 reqMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, srHeapType heap, srHeapType subHeap, int p8);
+    void removeMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, int cancel);
+#endif
     void reqItem(ftKind kind);
     bool removeResourceTask(ftDataTask* task, bool cancel);
     // HYPOTHESIS: parameter meanings from the comparison against the task fields.

@@ -17,7 +17,11 @@ struct gmPlayerResultInfo {
     u8 m_unk5;         // HYPOTHESIS: the rumble setting of the controller (ifVsResultTask; also passed to the auto handicap lookup);
                        // GameGlobal::initResultInfoData copies the name index of the init data here
     u8 m_teamNo;
+#ifdef GM_RESULT_INFO_GAME_RULE_BYTE
+    u8 m_unk7_7 : 1;   // HYPOTHESIS: copy of gmPlayerInitData::m_0x1B_7 (stOperatorRuleMelee)
+#else
     u8 : 1;
+#endif
     u8 m_unk7_6 : 1;   // HYPOTHESIS: copy of gmPlayerInitData::m_0x1B_6 (GameGlobal::initResultInfoData)
     u8 m_isStamina : 1; // HYPOTHESIS: copy of gmPlayerInitData::m_isStamina (GameGlobal::initResultInfoData)
     u8 m_hasController : 1; // HYPOTHESIS: a human player with a controller (ifVsResultTask; also gets coins in gmAddMeleeCoin)
@@ -39,7 +43,12 @@ struct gmPlayerResultInfo {
     u8 m_koCauses[100];    // 0x98
     u8 m_deadTargets[100]; // 0xFC HYPOTHESIS: one entry per death (m_deadCount of them)
     u8 m_deadCauses[100];  // 0x160
+#ifdef GM_RESULT_INFO_GAME_RULE_BYTE
+    int m_unk1C4; // copies of stOperatorRuleMelee::m_0x15C and m_0x178
+    int m_unk1C8;
+#else
     char _1C4[8];
+#endif
     // HYPOTHESIS: the names of 0x1CC-0x1DC, 0x228 and 0x284-0x2A0 are those of the gmDiagramResult members that
     // gmAddDiagramResultCommon adds them into.
     u32 m_giveDamage;    // 0x1CC
@@ -68,15 +77,38 @@ struct gmPlayerResultInfo {
     u32 m_unk224;
     u32 m_makeDropCoin; // 0x228
     int m_unk22C; // input of the coin rate: gmCountMeleeCoin(kind, m_unk22C)
+#ifdef GM_RESULT_INFO_GAME_RULE_BYTE
+    int m_unk230;
+#else
     char _230[4];
+#endif
     u32 m_unk234;
     u32 m_unk238;
     u32 m_unk23C;
     u32 m_unk240;
     u32 m_unk244;
+#ifdef GM_RESULT_INFO_GAME_RULE_BYTE
+    char _248[0xC];
+    int m_unk254; // HYPOTHESIS: the frame at which the player was out (0 while still in)
+    int m_rankCount;
+    // HYPOTHESIS: the values that order players of the same rank, the most important one first (the position in the
+    // table decides when all are equal).
+    struct {
+        u32 m_values[10];
+        bool operator<(const u32* values) const {
+            for (int i = 0; i < 10; i++) {
+                if (m_values[i] != values[i]) {
+                    return m_values[i] < values[i];
+                }
+            }
+            return m_values < values;
+        }
+    } m_unk25C;
+#else
     char _248[0x10];
     int m_rankCount;
     char _25C[0x28];
+#endif
     u32 m_totalBeat;     // 0x284
     u32 m_totalFall;     // 0x288
     u32 m_walkDistance;  // 0x28C
@@ -92,7 +124,22 @@ static_assert(sizeof(gmPlayerResultInfo) == 684, "Class is wrong size!");
 
 // HYPOTHESIS: the result of a team in a team battle; only the end of the record is read so far.
 struct gmTeamResultInfo {
+#ifdef GM_RESULT_INFO_GAME_RULE_BYTE
+    int m_unk0;      // 0x00 HYPOTHESIS: the points of the team (the sum of its players' m_rankCount)
+    struct {         // 0x04 HYPOTHESIS: as gmPlayerResultInfo::m_unk25C, for teams of the same rank
+        u32 m_values[10];
+        bool operator<(const u32* values) const {
+            for (int i = 0; i < 10; i++) {
+                if (m_values[i] != values[i]) {
+                    return m_values[i] < values[i];
+                }
+            }
+            return m_values < values;
+        }
+    } m_unk4;
+#else
     char _0[0x2C];
+#endif
     u8 m_rank;      // 0x2C
     u8 m_unk2D;     // 0x2D: zero for the winning team
     u8 m_isPlaying; // 0x2E: nonzero if the team has players

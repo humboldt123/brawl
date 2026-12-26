@@ -1,4 +1,9 @@
 #define MT_VEC3F_SCALE_FRESH_REGS
+#define MT_VEC3F_ADD_ASSIGN_IN_PLACE
+#define MT_VEC3F_SUB_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
+#define MT_VEC3F_SCALE_Z_FIRST
 #include <cm/cm_camera_controller.h>
 #include <gf/gf_application.h>
 #include <gf/gf_heap_manager.h>
@@ -131,6 +136,33 @@ static inline Vec3f& getObjRotation(MuObject* object) {
     return *reinterpret_cast<Vec3f*>(reinterpret_cast<u8*>(object) + 0x48);
 }
 
+// The grid turns towards m_scrollAngle (degrees) in steps of a sixth of the rest; false once it is there.
+static inline bool scrollGrid(muClearGetTask* task) {
+    Vec3f& turn = getObjRotation(task->m_panelGrid);
+    Vec3f rotation;
+    rotation = turn;
+    float step = (task->m_scrollAngle - rotation.m_y * 57.29578f) / 6.0f;
+    bool scrolling = true;
+    if (static_cast<float>(__fabs(task->m_scrollAngle - (rotation.m_y * 57.29578f + step))) < 0.1f) {
+        scrolling = false;
+        rotation.m_y = 0.017453292f * task->m_scrollAngle;
+        rotation.m_x = 0.0f;
+        rotation.m_z = 0.0f;
+    } else {
+        rotation.m_y = rotation.m_y + 0.017453292f * step;
+    }
+    task->m_panelGrid->setObjRotate(&rotation);
+    return scrolling;
+}
+
+// HYPOTHESIS: the offset of the hammer turned around the axis, as a value (the original has a helper like this: its result
+// is a temporary of the caller).
+static inline Vec3f rotateOffset(const Vec3f& offset, const Vec3f& axis, float angle) {
+    Vec3f out;
+    offset.rot(&axis, angle, &out);
+    return out;
+}
+
 // The icon of the controller type that is shown on the panel (frame of its visibility animation).
 static inline void showPadIcon(muClearGetTask* task) {
     gfPadStatus status;
@@ -163,14 +195,25 @@ static inline void showPadIcon(muClearGetTask* task) {
     }
 }
 
+// Sets the draw order of a model in both passes.
+static inline void setDrawPriority(MuObject* object, int priority) {
+    object->m_scnMdl->SetPriorityDrawOpa(priority);
+    object->m_scnMdl->SetPriorityDrawXlu(priority);
+}
+
+// HYPOTHESIS: the state of a box (muClearGetDataManager::m_openState), as an enum: the original compares a constant argument
+// with FromData at run time, which MWCC only leaves in the code for an enum.
+enum BoxState {
+    BoxState_Closed = 0,
+    BoxState_Hittable = 1,
+    BoxState_Opened = 2,
+    BoxState_FromData = 3,
+};
+
 // Puts the model of the box into the grid that its open state asks for (the three models of a box are boxA / boxB / boxC of
 // the file; the state picks which one is on top: 0 closed, 1 hittable, 2 opened) and the preview of its prize.
-// state 3 stands for the open state of the box that is in the data.
-// MATCH-ONLY: the original processAnim was compiled with copy propagation off (see TIPS.md, "extsb ... neg ... or" entry);
-// the pragma also keeps the literal argument 3 of showBox from being folded.
-#pragma push
-#pragma opt_propagation off
-static inline void showBox(muClearGetTask* task, u32 box, int state) {
+// BoxState_FromData stands for the open state of the box that is in the data.
+static inline void showBox(muClearGetTask* task, u32 box, BoxState state) {
     MuObject* sets[3][3] = {
         {task->m_boxA[box], task->m_boxB[box], task->m_boxC[box]},
         {task->m_boxB[box], task->m_boxA[box], task->m_boxC[box]},
@@ -178,8 +221,8 @@ static inline void showBox(muClearGetTask* task, u32 box, int state) {
     };
     char name[8];
     sprintf(name, "pos%02d", box);
-    if (state == 3) {
-        state = task->m_dataMgr.m_openState[box];
+    if (state == BoxState_FromData) {
+        state = static_cast<BoxState>(task->m_dataMgr.m_openState[box]);
     }
     task->m_gridGroup->Remove(sets[task->m_dataMgr.m_openState[box]][1]->m_scnMdl);
     task->m_gridGroup->Remove(sets[task->m_dataMgr.m_openState[box]][2]->m_scnMdl);
@@ -202,10 +245,51 @@ static inline void appendBreakBox(muClearGetTask* task, u32 id) {
     }
 }
 
+// Appends the boxes that the hide conditions opened (their flag is set, the box is not broken yet) to the queue.
+static inline void queueOpenBoxes(muClearGetTask* task) {
+    for (int i = 0; i < muClearGetTask::BoxNum; i++) {
+        if (!isClearGetterOpen(i)) {
+            u32* flags = reinterpret_cast<u32*>(g_GameGlobal->getClearGetAppFlag());
+            u32 isSet = (flags[i / 32] & (1 << (i % 32))) != 0;
+            if (isSet == 1) {
+                appendBreakBox(task, i);
+            }
+        }
+    }
+}
+
+// Puts the texture of a trophy on its card (one of m_objs) and scales the card to the texture.
+static inline void setFigCard(muClearGetTask* task, u32 index, u16 figId) {
+    s32 texFile = task->m_figMng->getBilTexFileIdxFigId(figId);
+    char texName[32];
+    task->m_figMng->getBilTexNameFigId(figId, texName);
+    nw4r::g3d::ResTex figTex = task->m_figTexRes[texFile].GetResTex(texName);
+    if (figTex.IsValid()) {
+        MuObject* card = task->m_objs[index];
+        nw4r::g3d::ResMat mat = card->m_resMdl.GetResMat("yesno_lambert16");
+        card->changeMaterialTex(mat.ptr()->m_id, texName, &task->m_figTexRes[texFile]);
+        u8* tex = reinterpret_cast<u8*>(figTex.ptr());
+        Vec3f scale;
+        // BYTES: the texture header has no named width and height fields yet (0x1C, 0x1E)
+        scale.m_x = 0.1f * *reinterpret_cast<u16*>(tex + 0x1C);
+        scale.m_y = 0.1f * *reinterpret_cast<u16*>(tex + 0x1E);
+        scale.m_z = 1.0f;
+        tyFigListData* fig = task->m_figMng->getFigDataId(figId);
+        // HYPOTHESIS: the scale of the trophy card is at 0x58 and 0x5C of the trophy record
+        scale.m_x *= *reinterpret_cast<float*>(&fig->unk50[8]);
+        scale.m_y *= *reinterpret_cast<float*>(&fig->unk50[12]);
+        task->m_objs[index]->setObjScale(&scale);
+    }
+}
+
 // The state machine of the screen (see muClearGetTask::State). Cases are in the order of the original code, not of the numbers.
 void muClearGetTask::processAnim() {
     gfPadStatus pad;
     char name[8];
+    Vec3f rowPos;
+    Vec3f boxPos;
+    Vec3f pos;
+    Vec3f rotation;
     bool moved = false;
     if (m_state >= 2) {
         g_gfPadSystem->getSysPadStatus(m_decisionPad, &pad);
@@ -213,23 +297,7 @@ void muClearGetTask::processAnim() {
         fn_800B9984(&m_controller);
         pad.m_buttonsPressedThisFrame2.bits |= m_controller.m_trigger;
         if (m_scrolling) {
-            // The grid turns towards m_scrollAngle (degrees) in steps of a sixth of the rest.
-            Vec3f& turn = getObjRotation(m_panelGrid);
-            Vec3f rotation;
-            rotation = turn;
-            float current = rotation.m_y * 57.29578f;
-            float step = (m_scrollAngle - current) / 6.0f;
-            bool scrolling = true;
-            if (static_cast<float>(__fabs(m_scrollAngle - (current + step))) < 0.1f) {
-                scrolling = false;
-                rotation.m_y = 0.017453292f * m_scrollAngle;
-                rotation.m_x = 0.0f;
-                rotation.m_z = 0.0f;
-            } else {
-                rotation.m_y = rotation.m_y + 0.017453292f * step;
-            }
-            m_panelGrid->setObjRotate(&rotation);
-            m_scrolling = scrolling;
+            m_scrolling = scrollGrid(this);
         }
         if (m_hammerClosing) {
             m_hammerClosing = calcHammerClose();
@@ -382,7 +450,7 @@ void muClearGetTask::processAnim() {
                     sprintf(name, "pos%02d", m_hammerSel + 95);
                     Vec3f pos;
                     pos = m_panelHammer->getGlobalPosition(name);
-                    Vec3fAdd(&pos, &pos, &m_hammerPos);
+                    pos += m_hammerPos;
                     m_hammers[m_hammerSel]->setTrans(&pos);
                     m_hammerGroup->Remove(m_hammers[m_hammerSel]->m_scnMdl);
                     m_menuRoot->scene->Insert(m_menuRoot->scene->sceneItemsCount, m_hammers[m_hammerSel]->m_scnMdl);
@@ -431,7 +499,6 @@ void muClearGetTask::processAnim() {
         }
         break;
     case State_Grab: {
-        Vec3f pos;
         if (static_cast<float>(static_cast<u32>(m_stateFrame)) >= 4.0f) {
             m_state = State_Select;
             m_hammerHeld = true;
@@ -447,26 +514,24 @@ void muClearGetTask::processAnim() {
             // The hammer flies from its place in the row to the box that was chosen.
             Vec3f axis(0.0f, 1.0f, 0.0f);
             sprintf(name, "pos%02d", m_column + m_row * 4);
-            Vec3f boxPos;
             boxPos = m_panelGrid->getGlobalPosition(name);
             sprintf(name, "box%d", m_row);
-            Vec3f rotation;
             m_panelGrid->getRotate(&rotation, name);
-            rotation.m_z = 0.017453292f * rotation.m_z;
-            rotation.m_y = 0.017453292f * (rotation.m_y + m_scrollAngle);
-            rotation.m_x = 0.017453292f * rotation.m_x;
-            Vec3f offset;
-            m_hammerPos.rot(&axis, rotation.m_y, &offset);
-            boxPos = offset + boxPos - m_hammerPos;
+            float yaw = rotation.m_y + m_scrollAngle;
+            float roll = 0.017453292f * rotation.m_z;
+            float pitch = 0.017453292f * rotation.m_x;
+            rotation.m_z = roll;
+            rotation.m_x = pitch;
+            rotation.m_y = 0.017453292f * yaw;
+            boxPos = rotateOffset(m_hammerPos, axis, rotation.m_y) + boxPos - m_hammerPos;
             sprintf(name, "pos%02d", m_hammerSel + 95);
-            Vec3f rowPos;
             rowPos = m_panelHammer->getGlobalPosition(name);
             pos = boxPos - rowPos;
-            Vec3fScale(&pos, &pos, static_cast<float>(static_cast<u32>(m_stateFrame)) * 0.25f);
-            Vec3fAdd(&pos, &pos, &rowPos);
-            Vec3fAdd(&pos, &pos, &m_hammerPos);
+            Vec3fScale(&pos, &pos, static_cast<float>(static_cast<u32>(m_stateFrame)) / 4.0f);
+            pos += rowPos;
+            pos += m_hammerPos;
             m_hammers[m_hammerSel]->setTrans(&pos);
-            Vec3fScale(&rotation, &rotation, static_cast<float>(static_cast<u32>(m_stateFrame)) * 0.25f);
+            Vec3fScale(&rotation, &rotation, static_cast<float>(static_cast<u32>(m_stateFrame)) / 4.0f);
             m_hammers[m_hammerSel]->setObjRotate(&rotation);
         }
         break;
@@ -499,11 +564,10 @@ void muClearGetTask::processAnim() {
             m_activePad = muMenuController::getAButtonPushedControllerID();
             m_state = State_Hit;
             m_hammers[m_hammerSel]->setAnimName(lbl_804569E0 + 1, true);
-            u32 last = m_hammerNum - 1;
-            if (m_hammerSel != last) {
+            if (m_hammerSel != m_hammerNum - 1) {
                 m_hammerClosing = true;
             } else {
-                m_hammerNum = last;
+                m_hammerNum = m_hammerNum - 1;
             }
         } else if (move != 0) {
             u32 before = m_yesNo;
@@ -522,17 +586,13 @@ void muClearGetTask::processAnim() {
     }
     case State_Hit:
         if (m_hammers[m_hammerSel]->m_modelAnim->m_anmObjChrRes->GetFrame() == 17.0f) {
-            u32 box = m_column + m_row * 4;
-            appendBreakBox(this, box);
-            box = m_breakQueue[0];
+            appendBreakBox(this, m_column + m_row * 4);
+            u32 box = m_breakQueue[0];
             int state = m_dataMgr.m_openState[box];
             m_state = State_Break;
             g_sndSystem->playSE(static_cast<SndID>(0x1ED5), -1, 0, 0, -1);
             muMenu::startRumbleController(m_decisionPad, 0x1E, -1);
-            MuObject* boxObj = m_boxA[box];
-            int priority = boxObj->m_scnMdl->m_priorityDrawOpa + 1;
-            boxObj->m_scnMdl->SetPriorityDrawOpa(priority);
-            boxObj->m_scnMdl->SetPriorityDrawXlu(priority);
+            setDrawPriority(m_boxA[box], m_boxA[box]->m_scnMdl->m_priorityDrawOpa + 1);
             if (state == 0) {
                 m_boxA[box]->setAnimName(lbl_80456718 + 1, true);
             } else {
@@ -556,8 +616,8 @@ void muClearGetTask::processAnim() {
             m_hammers[m_hammerSel]->setAnimName(lbl_804569E0, true);
             m_hammers[m_hammerSel]->setUpdateRateFlg(0.0f, 0x11);
             m_hammers[m_hammerSel]->setFrameFlg(0.0f, 0x11);
-            u32 last = m_hammerNum - 1;
             m_hammerHeld = false;
+            u32 last = m_hammerNum - 1;
             if (m_hammerSel > last) {
                 m_hammerSel = last;
             }
@@ -569,16 +629,13 @@ void muClearGetTask::processAnim() {
         if (m_objs[boxIndex]->isNodeAnimFinished()) {
             gmActionOpenClearGet(box, m_dataMgr.m_list[box].m_kind, m_dataMgr.m_list[box].m_reward);
             m_dataMgr.setOpenState(box);
-            MuObject* opened = m_boxA[m_breakQueue[0]];
-            int priority = opened->m_scnMdl->m_priorityDrawOpa - 1;
-            opened->m_scnMdl->SetPriorityDrawOpa(priority);
-            opened->m_scnMdl->SetPriorityDrawXlu(priority);
-            showBox(this, box, 3);
+            setDrawPriority(m_boxA[m_breakQueue[0]], m_boxA[m_breakQueue[0]]->m_scnMdl->m_priorityDrawOpa - 1);
+            showBox(this, box, BoxState_FromData);
             if (box >= 4) {
-                showBox(this, box - 4, 3);
+                showBox(this, box - 4, BoxState_FromData);
             }
             if (box + 4 < BoxNum) {
-                showBox(this, box + 4, 3);
+                showBox(this, box + 4, BoxState_FromData);
             }
             printPrizeData(3);
             g_sndSystem->playSE(static_cast<SndID>(0x1ED7), -1, 0, 0, -1);
@@ -600,10 +657,7 @@ void muClearGetTask::processAnim() {
             int state = m_dataMgr.m_openState[m_breakQueue[0]];
             g_sndSystem->playSE(static_cast<SndID>(0x1ED5), -1, 0, 0, -1);
             muMenu::startRumbleController(m_decisionPad, 0x1E, -1);
-            MuObject* boxObj = m_boxA[m_breakQueue[0]];
-            int priority = boxObj->m_scnMdl->m_priorityDrawOpa + 1;
-            boxObj->m_scnMdl->SetPriorityDrawOpa(priority);
-            boxObj->m_scnMdl->SetPriorityDrawXlu(priority);
+            setDrawPriority(m_boxA[m_breakQueue[0]], m_boxA[m_breakQueue[0]]->m_scnMdl->m_priorityDrawOpa + 1);
             if (state == 0) {
                 m_boxA[m_breakQueue[0]]->setAnimName(lbl_80456718 + 1, true);
             } else {
@@ -611,7 +665,8 @@ void muClearGetTask::processAnim() {
             }
             setPrizeModel(m_breakQueue[0], 2);
             u32 box = m_breakQueue[0];
-            if (box >= 4 && m_dataMgr.m_openState[box - 4] == 0) {
+            u32 upper;
+            if (box >= 4 && m_dataMgr.m_openState[upper = box - 4] == 0) {
                 m_boxA[box - 4]->setAnimName(lbl_80456718, true);
                 setPrizeModel(m_breakQueue[0] - 4, 1);
             }
@@ -638,15 +693,7 @@ void muClearGetTask::processAnim() {
                 m_breakCount = m_breakCount - 1;
                 if (m_breakCount == 0) {
                     gmCheckHideCondition();
-                    for (int i = 0; i < BoxNum; i++) {
-                        if (!isClearGetterOpen(i)) {
-                            u32* flags = reinterpret_cast<u32*>(g_GameGlobal->getClearGetAppFlag());
-                            u32 isSet = (flags[i / 32] & (1 << (i % 32))) != 0;
-                            if (isSet == 1) {
-                                appendBreakBox(this, i);
-                            }
-                        }
-                    }
+                    queueOpenBoxes(this);
                 }
                 if (m_breakCount == 0) {
                     m_state = State_Select;
@@ -666,7 +713,6 @@ void muClearGetTask::processAnim() {
     }
     m_stateFrame = m_stateFrame + 1;
 }
-#pragma pop
 
 // ---- 0x800BC748-0x800BDA38 ----
 
@@ -734,6 +780,17 @@ void muClearGetTask::setCursor() {
     }
 }
 
+// Marks the CD under the cursor when it is the one that is playing.
+static inline void markCd(muClearGetTask* task) {
+    muClearGetData* cd = &task->m_dataMgr.m_list[task->m_column + task->m_row * 4];
+    int playing = g_sndSystem->getBGMId();
+    if (playing == cd->m_reward) {
+        task->m_objs[1]->setFrameTex(1.0f);
+    } else {
+        task->m_objs[1]->setFrameTex(0.0f);
+    }
+}
+
 void muClearGetTask::printPrizeData(int state) {
     u32 box = m_column + m_row * 4;
     muClearGetData* data = &m_dataMgr.m_list[box];
@@ -765,69 +822,14 @@ void muClearGetTask::printPrizeData(int state) {
             break;
         case 1: {
             m_groups[0]->PushBack(m_groups[3], "pos01");
-            u16 figId = data->m_reward;
-            s32 texFile = m_figMng->getBilTexFileIdxFigId(figId);
-            char texName[32];
-            m_figMng->getBilTexNameFigId(figId, texName);
-            nw4r::g3d::ResFile* figRes = &m_figTexRes[texFile];
-            nw4r::g3d::ResTex figTex = figRes->GetResTex(texName);
-            if (figTex.IsValid()) {
-                MuObject* card = m_objs[19];
-                nw4r::g3d::ResMat mat = card->m_resMdl.GetResMat("yesno_lambert16");
-                card->changeMaterialTex(mat.ptr()->m_id, texName, figRes);
-                u8* tex = reinterpret_cast<u8*>(figTex.ptr());
-                Vec3f scale;
-                // BYTES: the texture header has no named width and height fields yet (0x1C, 0x1E)
-                scale.m_x = 0.1f * *reinterpret_cast<u16*>(tex + 0x1C);
-                scale.m_y = 0.1f * *reinterpret_cast<u16*>(tex + 0x1E);
-                scale.m_z = 1.0f;
-                tyFigListData* fig = m_figMng->getFigDataId(figId);
-                // HYPOTHESIS: the scale of the trophy card is at 0x58 and 0x5C of the trophy record
-                scale.m_x *= *reinterpret_cast<float*>(&fig->unk50[8]);
-                scale.m_y *= *reinterpret_cast<float*>(&fig->unk50[12]);
-                m_objs[19]->setObjScale(&scale);
-            }
+            setFigCard(this, 19, data->m_reward);
             m_objs[1]->setFrameFlg(0.0f, 2);
             break;
         }
         case 2: {
             m_groups[0]->PushBack(m_objs[21]->m_scnMdl, "pos01");
-            gfPadStatus pad;
-            g_gfPadSystem->getSysPadStatus(m_activePad, &pad);
-            // HYPOTHESIS: the frame of the panel shows the button that plays the CD on the type of controller
-            MuObject* panel = m_objs[1];
-            float frame;
-            if (pad.m_error != 0) {
-                frame = 0.0f;
-            } else {
-                switch (pad.m_controllerType) {
-                case gfPadType::GCC:
-                    frame = 1.0f;
-                    break;
-                case gfPadType::WII_CLASSIC:
-                    frame = 4.0f;
-                    break;
-                case gfPadType::WIIMOTE:
-                    frame = 3.0f;
-                    break;
-                case gfPadType::NUNCHUK:
-                    frame = 2.0f;
-                    break;
-                default:
-                    frame = 1.0f;
-                    break;
-                }
-            }
-            if (frame >= 0.0f) {
-                panel->setFrameFlg(frame, 2);
-            }
-            // the CD that is playing is marked
-            muClearGetData* cd = &m_dataMgr.m_list[m_column + m_row * 4];
-            if (g_sndSystem->getBGMId() == cd->m_reward) {
-                m_objs[1]->setFrameTex(1.0f);
-            } else {
-                m_objs[1]->setFrameTex(0.0f);
-            }
+            showPadIcon(this);
+            markCd(this);
             break;
         }
         case 3:
@@ -1049,14 +1051,6 @@ bool muClearGetTask::calcHammerClose() {
 // ---- 0x800BDA38-0x800BEEB8 ----
 
 
-// HYPOTHESIS: the offset of the hammer turned around the axis, as a value (the original has a helper like this: its result
-// is a temporary of the caller).
-static inline Vec3f rotateOffset(const Vec3f& offset, const Vec3f& axis, float angle) {
-    Vec3f out;
-    offset.rot(&axis, angle, &out);
-    return out;
-}
-
 // The hammer that was released flies back to its place in the row of hammers (releaseHammer sets the mode):
 // mode 0 and 2 put a hammer back in 4 frames, mode 1 (the new hammer) waits 30 frames and then moves in 6.
 // Returns false once the hammer is back in the row.
@@ -1117,9 +1111,11 @@ bool muClearGetTask::calcHammerCancel() {
             sprintf(name, "box%d", m_row);
             m_objs[2]->getRotate(&rotation, name);
             float yaw = rotation.m_y + m_scrollAngle;
-            rotation.m_z = 0.017453292f * rotation.m_z;
+            float roll = 0.017453292f * rotation.m_z;
+            float pitch = 0.017453292f * rotation.m_x;
+            rotation.m_z = roll;
+            rotation.m_x = pitch;
             rotation.m_y = 0.017453292f * yaw;
-            rotation.m_x = 0.017453292f * rotation.m_x;
             pos = rotateOffset(m_hammerPos, axis, rotation.m_y) + pos;
             m_hammers[hammer]->setTrans(&pos);
             m_hammers[hammer]->setObjRotate(&rotation);
@@ -1133,14 +1129,16 @@ bool muClearGetTask::calcHammerCancel() {
         sprintf(name, "box%d", m_row);
         m_objs[2]->getRotate(&rotation, name);
         float yaw = rotation.m_y + m_scrollAngle;
-        rotation.m_z = 0.017453292f * rotation.m_z;
+        float roll = 0.017453292f * rotation.m_z;
+        float pitch = 0.017453292f * rotation.m_x;
+        rotation.m_z = roll;
+        rotation.m_x = pitch;
         rotation.m_y = 0.017453292f * yaw;
-        rotation.m_x = 0.017453292f * rotation.m_x;
         boxPos = rotateOffset(m_hammerPos, axis, rotation.m_y) + boxPos - m_hammerPos;
         pos = rowPos - boxPos;
         Vec3fScale(&pos, &pos, (static_cast<float>(static_cast<u32>(m_stateFrame)) - start) / span);
-        Vec3fAdd(&pos, &pos, &boxPos);
-        Vec3fAdd(&pos, &pos, &m_hammerPos);
+        pos += boxPos;
+        pos += m_hammerPos;
         m_hammers[hammer]->setTrans(&pos);
         Vec3fScale(&rotation, &rotation, (start + (span - static_cast<float>(static_cast<u32>(m_stateFrame)))) / span);
         m_hammers[hammer]->setObjRotate(&rotation);
@@ -1152,6 +1150,8 @@ bool muClearGetTask::calcHammerCancel() {
 // animations and prints the fixed texts. Called by processAnim once the data and the file are there.
 void muClearGetTask::initMdlData() {
     u32 size;
+    // MATCH-ONLY: declared here for the register of the counter in the loop over the prize groups
+    u32 i;
     switch (m_mode) {
     case 0:
         m_state = State_Intro;
@@ -1186,7 +1186,8 @@ void muClearGetTask::initMdlData() {
     m_previews[6] = MuObject::create(&m_resFile, "MenClearPrize0050_TopN", 0x14, NULL, Heaps::MenuInstance);
     // the box of every prize, and the models that show what is behind it
     for (u32 i = 0; i < BoxNum; i++) {
-        muClearGetData* data = &m_dataMgr.m_list[i];
+        // MATCH-ONLY: the reference makes MWCC treat the pointer as a temporary (register order)
+        muClearGetData* const& data = &m_dataMgr.m_list[i];
         m_boxA[i] = MuObject::create(&m_resFile, "MenClearBox0000_TopN", 0x12, NULL, Heaps::MenuInstance);
         m_boxB[i] = MuObject::create(&m_resFile, "MenClearBox0001_TopN", 0x12, NULL, Heaps::MenuInstance);
         m_boxC[i] = MuObject::create(&m_resFile, "MenClearBox0002_TopN", 0x12, NULL, Heaps::MenuInstance);
@@ -1223,11 +1224,13 @@ void muClearGetTask::initMdlData() {
     m_previewGroup->PushBack(m_hammerGroup, "pos00");
     m_figureGroup = nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, 1, m_previews[0]->m_scnMdl);
     m_figureGroup->PushBack(m_previews[1]->m_scnMdl, "pos00");
-    for (u32 i = 0; i < BoxNum; i++) {
-        int kind = m_dataMgr.m_list[i].m_kind;
-        if (kind < 2 && kind >= 0) {
+    for (i = 0; i < BoxNum; i++) {
+        switch (m_dataMgr.m_list[i].m_kind) {
+        case 0:
+        case 1:
             m_prizeGroups[i] = nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, 1, m_prizeFrame[i]->m_scnMdl);
             m_prizeGroups[i]->PushBack(m_prizeItem[i]->m_scnMdl, "pos00");
+            break;
         }
     }
     // the hammers that are left sit in the row of hammers
@@ -1251,7 +1254,7 @@ void muClearGetTask::initMdlData() {
         m_panelTop->setFrameNode(9.0f);
     }
     Vec3f zero;
-    zero.m_x = zero.m_y = zero.m_z = 0.0f;
+    zero.m_z = zero.m_y = zero.m_x = 0.0f;
     m_panelGrid->setObjRotate(&zero);
     m_cursor->setAnimName(lbl_8045676C, true);
     m_cursor->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
@@ -1289,28 +1292,7 @@ void muClearGetTask::initMdlData() {
             m_prizeFrame[i]->setAnimName(lbl_80456860, true);
             m_prizeItem[i]->setAnimName(lbl_80456860 + 1, true);
             m_prizeItem[i]->setUpdateRateFlg(0.0f, 0x10);
-            u16 figId = m_dataMgr.m_list[i].m_reward;
-            s32 texFile = m_figMng->getBilTexFileIdxFigId(figId);
-            char texName[32];
-            m_figMng->getBilTexNameFigId(figId, texName);
-            nw4r::g3d::ResFile* figRes = &m_figTexRes[texFile];
-            nw4r::g3d::ResTex figTex = figRes->GetResTex(texName);
-            if (figTex.IsValid()) {
-                MuObject* card = m_prizeItem[i];
-                nw4r::g3d::ResMat mat = card->m_resMdl.GetResMat("yesno_lambert16");
-                card->changeMaterialTex(mat.ptr()->m_id, texName, figRes);
-                u8* tex = reinterpret_cast<u8*>(figTex.ptr());
-                Vec3f scale;
-                // BYTES: the texture header has no named width and height fields yet (0x1C, 0x1E)
-                scale.m_x = 0.1f * *reinterpret_cast<u16*>(tex + 0x1C);
-                scale.m_y = 0.1f * *reinterpret_cast<u16*>(tex + 0x1E);
-                scale.m_z = 1.0f;
-                tyFigListData* fig = m_figMng->getFigDataId(figId);
-                // HYPOTHESIS: the scale of the trophy card is at 0x58 and 0x5C of the trophy record
-                scale.m_x *= *reinterpret_cast<float*>(&fig->unk50[8]);
-                scale.m_y *= *reinterpret_cast<float*>(&fig->unk50[12]);
-                m_prizeItem[i]->setObjScale(&scale);
-            }
+            setFigCard(this, 0x219 + i, m_dataMgr.m_list[i].m_reward);
             break;
         }
         case 2:
@@ -1327,14 +1309,22 @@ void muClearGetTask::initMdlData() {
             break;
         }
         if (m_dataMgr.m_list[i].m_hasHammer) {
-            m_hammerBox[hammers++] = i;
+            m_hammerBox[hammers] = i;
+            hammers++;
         }
         // the box that matches the state of the prize (closed, locked or opened) goes on the grid
         char name[8];
-        MuObject* boxes[9] = { m_boxA[i], m_boxB[i], m_boxC[i], m_boxB[i], m_boxA[i], m_boxC[i], m_boxC[i], m_boxB[i], m_boxA[i] };
+        BoxState state = BoxState_FromData;
+        MuObject* sets[3][3] = {
+            {m_boxA[i], m_boxB[i], m_boxC[i]},
+            {m_boxB[i], m_boxA[i], m_boxC[i]},
+            {m_boxC[i], m_boxB[i], m_boxA[i]},
+        };
         sprintf(name, "pos%02d", i);
-        int state = m_dataMgr.m_openState[i];
-        m_gridGroup->PushBack(boxes[state * 3]->m_scnMdl, name);
+        if (state == BoxState_FromData) {
+            state = static_cast<BoxState>(m_dataMgr.m_openState[i]);
+        }
+        m_gridGroup->PushBack(sets[m_dataMgr.m_openState[i]][0]->m_scnMdl, name);
         setPrizeModel(i, state);
     }
     setCursor();

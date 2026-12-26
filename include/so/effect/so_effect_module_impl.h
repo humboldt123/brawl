@@ -79,7 +79,11 @@ public:
     virtual void kill(int, bool, bool);
     virtual void killKind(int effectKind, bool, bool);
     virtual void killAll(u32, bool, bool);
+#ifdef SO_EFFECT_NATIVE_PARAMS
+    virtual int reqAfterImage(int nodeID1, int nodeID2, int, int, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#else
     virtual int reqAfterImage(int nodeID1, int nodeID2, int, short, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#endif
     virtual bool removeAfterImage(int, int);
     virtual void removeAllAfterImage(u32, int);
     virtual void setPos(int, Vec3f* pos);
@@ -249,7 +253,11 @@ public:
     virtual void kill(int, bool, bool);
     virtual void killKind(int effectKind, bool, bool);
     virtual void killAll(u32, bool, bool);
+#ifdef SO_EFFECT_NATIVE_PARAMS
+    virtual int reqAfterImage(int nodeID1, int nodeID2, int, int, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#else
     virtual int reqAfterImage(int nodeID1, int nodeID2, int, short, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#endif
     virtual bool removeAfterImage(int, int);
     virtual void removeAllAfterImage(u32, int);
     virtual void setPos(int, Vec3f* pos);
@@ -282,9 +290,16 @@ public:
     virtual void setShieldEffect(int);
     virtual void ignoreScaleZ(bool);
 
+#ifndef SO_EFFECT_NATIVE_PARAMS
+    // BYTES: the owning unit's vtable keeps soCollisionShieldEventObserver's copy (no slot of its own).
     virtual bool notifyEventCollisionShieldCheck();
+#endif
     virtual void notifyEventDestructInstance(soModuleAccesser* moduleAccesser);
+#ifdef SO_EFFECT_NATIVE_PARAMS
+    virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3);
+#else
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
+#endif
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
 #ifdef SO_EFFECT_NATIVE_PARAMS

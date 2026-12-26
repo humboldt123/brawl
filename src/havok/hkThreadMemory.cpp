@@ -148,22 +148,20 @@ void hkThreadMemory::onDeallocate() {}
 #pragma dont_inline reset
 
 void* hkThreadMemory::onStackOverflow(int nbytes) {
-    int size = nbytes + 0x400;
-    // TODO: clean up (97.0: the target branches ble + b; the split test only gets the two-branch shape).
-    if (size < 0x1000 || size == 0x1000) {
-        size = 0x1000;
-    }
+    // BYTES: copy propagation is off in the target (the kept `ble; b` pair), as in allocateStack: a local with an alignment
+    // attribute does that. HYPOTHESIS: which local carries it.
+    int size __attribute__((aligned(4))) = nbytes + 0x400;
+    size = size > 0x1000 ? size : 0x1000;
     char* block = (char*)s_instance->allocateChunk(size + 0x10, 0x15);
-    char* base = block + 0x10;
     ((char**)block)[0] = m_stackTop;
     ((char**)block)[1] = m_stackBlock;
     ((char**)block)[2] = m_stackBase;
     ((char**)block)[3] = m_stackEnd;
     m_stackBlock = block;
-    m_stackBase = base;
-    m_stackTop = base + nbytes;
-    m_stackEnd = base + size;
-    return base;
+    m_stackBase = block + 0x10;
+    m_stackTop = m_stackBase + nbytes;
+    m_stackEnd = m_stackBase + size;
+    return m_stackBase;
 }
 
 void hkThreadMemory::onStackUnderflow(void* p) {

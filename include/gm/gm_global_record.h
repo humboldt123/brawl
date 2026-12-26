@@ -166,9 +166,17 @@ struct gmGlobalRecord {
     static_assert(sizeof(InfoAppFlagData) == 0x1F4, "Class is wrong size!");
 
     struct EventHiScoreData {
+#ifdef GM_RESULT_INFO_GAME_RULE_BYTE
+        // HYPOTHESIS: by difficulty and event, the hardest difficulty cleared so far plus one and the best score.
+        struct {
+            u32 m_clearLevel : 2;
+            u32 m_score : 30;
+        } m_scores[3][51];
+#else
         u32 m_easyScores[51];
         u32 m_normalScores[51];
         u32 m_hardScores[51];
+#endif
     };
 
     struct MenuData {

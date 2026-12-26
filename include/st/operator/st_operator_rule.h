@@ -56,7 +56,7 @@ public:
             float unk8C[4];
             union {
                 char unk9C[0x18];
-                struct { float unk9CValues[4]; char unkAC[8]; };
+                struct { float unk9CValues[4]; int unkAC; u32 unkB0; }; // unkAC: HYPOTHESIS: the tag of the sounds it plays
             };
         };
     };

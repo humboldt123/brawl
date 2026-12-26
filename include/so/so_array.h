@@ -128,11 +128,18 @@ public:
         if (this == &other)
             return *this;
         soConnectable<soArrayContractibleTable<T> >::operator=(other);
+#ifdef SO_ARRAY_CONTRACTIBLE_TABLE_ASSIGN_PLAIN // opt-in (wn_kirby_pikmin.cpp): the test reads the copied pointer
+        m_elements = other.m_elements;
+        m_size = other.m_size;
+        if (!m_elements)
+            m_size = 0;
+#else
         const bool noElements = (other.m_elements == nullptr);
         m_elements = other.m_elements;
         m_size = other.m_size;
         if (noElements)
             m_size = 0;
+#endif
         return *this;
     }
 

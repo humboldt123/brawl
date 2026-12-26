@@ -373,7 +373,9 @@ void IfResetsanTask::setMessage(int msgId, float delay1, float delay3, float del
         delay2 *= 0.5f;
     }
     float frameRate = g_gfApplication->m_frameRate;
-    if (!(frameRate <= 60.0f)) {
+    if (frameRate <= 60.0f) {
+        frameRate = 60.0f;
+    } else {
         float scale = 60.0f / frameRate;
         delay1 *= scale;
         delay3 *= scale;
@@ -388,8 +390,8 @@ void IfResetsanTask::setMessage(int msgId, float delay1, float delay3, float del
     m_state = 2;
     if (m_voiceTask != NULL && m_archive != NULL) {
         static_cast<sndDoubutsugoTask*>(m_voiceTask)->playPageSE();
-        int fileId;
         int voiceId = 0;
+        int fileId;
         if (msgId >= 4 && msgId <= 0x1B) {
             voiceId = msgId + 0x128;
         } else if (msgId >= 0x1C && msgId <= 0x3D) {
@@ -427,9 +429,9 @@ void IfResetsanTask::setMessage(int msgId, float delay1, float delay3, float del
         m_textLen = 0;
         m_textLen += Message::writeTagClear(text);
         appendText(0x60);
-        appendName(text, m_nameKind1, m_nameStr1, m_nameWStr1);
+        appendName(m_nameKind1, m_nameStr1, m_nameWStr1);
         appendText(0x61);
-        appendName(m_text, m_nameKind2, m_nameStr2, m_nameWStr2);
+        appendName(m_nameKind2, m_nameStr2, m_nameWStr2);
         appendText(0x62);
         text[m_textLen] = 0;
         m_msg->printData(1, m_text, m_textLen);
@@ -439,7 +441,7 @@ void IfResetsanTask::setMessage(int msgId, float delay1, float delay3, float del
         m_textLen = 0;
         m_textLen += Message::writeTagClear(text);
         appendText(0x83);
-        appendName(text, m_nameKind1, m_nameStr1, m_nameWStr1);
+        appendName(m_nameKind1, m_nameStr1, m_nameWStr1);
         appendText(0x84);
         text[m_textLen] = 0;
         m_msg->printData(1, m_text, m_textLen);

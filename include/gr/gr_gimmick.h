@@ -298,9 +298,15 @@ public:
 
     struct SimpleEffectData {
         int m_id;
+#ifdef GR_GIMMICK_SIMPLE_EFFECT_DATA_U16
+        u16 m_repeatFrame; // opt-in (sora_adv_stage gr_adventure_barrel_cannon.cpp): startup reads them as unsigned
+        u16 m_nodeIndex;
+        u16 m_endFrame;
+#else
         short m_repeatFrame;
         short m_nodeIndex;
         short m_endFrame;
+#endif
         short m_0xc;
     };
 

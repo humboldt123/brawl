@@ -67,6 +67,10 @@ inline void hkSweptTransformUtil::calcTimInfo(const hkMotionState& ms0, const hk
     diff1.z = ms1.m_sweptTransform.m_centerOfMass1.z - ms1.m_sweptTransform.m_centerOfMass0.z;
     diff1.w = ms1.m_sweptTransform.m_centerOfMass1.w - ms1.m_sweptTransform.m_centerOfMass0.w;
     // HYPOTHESIS: the center of mass 1 w lane is the inverse step length (Havok's swept transform keeps it there).
+#ifdef HK_CALC_TIM_INFO_ACCESSORS // BYTES: opt-in; the element accessor loads the w lane before deltaTime (hkListAgent)
+    hkReal f0 = deltaTime * ms0.m_sweptTransform.m_centerOfMass1(3);
+    hkReal f1 = deltaTime * ms1.m_sweptTransform.m_centerOfMass1(3);
+#else
     hkReal f0 = deltaTime * ms0.m_sweptTransform.m_centerOfMass1.w;
     hkReal f1 = deltaTime * ms1.m_sweptTransform.m_centerOfMass1.w;
 #endif

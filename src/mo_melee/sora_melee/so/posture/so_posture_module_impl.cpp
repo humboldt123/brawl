@@ -1,10 +1,38 @@
+#define MT_VEC3F_ADD_ASSIGN_IN_PLACE
+#define MT_VEC3F_ADD_OPERAND_ORDER_REGS
+#define MT_VEC3F_MUL_INLINE
+#define MT_VEC3F_SCALE_FRESH_REGS
+#define SO_POSTURE_MODULE_CONST_GETTERS
+#define SO_POSTURE_MODULE_INTERPOLATE_VOID
 #define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST // BYTES: rewind's paired-single subtract register order
+#define SO_EVENT_PRESENTER_UPDATE_CHECK_MANAGE_ID
+#include <ac/ac_anim_cmd_impl.h>
 #include <mt/mt_matrix.h>
 #include <so/link/so_link_module_impl.h>
 #include <so/posture/so_posture_module_impl.h>
 #include <so/so_module_accesser.h>
+#include <so/so_value_accesser.h>
 #include <so/controller/so_controller_module_impl.h>
 #include <types.h>
+
+// HYPOTHESIS: the null objects that are passed to the base class.
+extern soArrayNull<soInterpolation<Vec3f> > lbl_27_bss_A9C;
+extern soEventObserverRegistrationDescNull g_soTeamModuleNullArg;
+
+// HYPOTHESIS: soPostureModuleSimple::interpolate, see so_posture_module_simple.cpp.
+extern "C" void fn_27_254BC(soPostureModuleSimple* self, float scale);
+
+soPostureModuleImpl::soPostureModuleImpl(soModuleAccesser* moduleAccesser, soArray<soInterpolation<Vec3f> >* interpolationArray,
+                                         soEventObserverRegistrationDesc* registrationDesc) :
+    soPostureModuleSimple(moduleAccesser, &lbl_27_bss_A9C, &g_soTeamModuleNullArg),
+    soStatusEventObserver(registrationDesc->checkStatus() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)1),
+    soAnimCmdEventObserver(registrationDesc->checkAnimCmd() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)-1),
+    m_interpolationArray(interpolationArray),
+    m_rotYLr(0.0f),
+    m_syncConstraintNode(-1),
+    m_ownerScale(1.0f),
+    m_prevRoughPos(0.0f, 0.0f, 0.0f) {
+}
 
 void soPostureModuleImpl::initRot() {
     int count = m_interpolationArray->size();
@@ -46,6 +74,145 @@ void soPostureModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatus
     m_syncConstraintNode = -1;
 }
 
+bool soPostureModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 14) {
+        return false;
+    }
+    switch (acmd->getType()) {
+    case 0:
+        reverseLr();
+        return true;
+    case 1:
+        setLr(-1.0f);
+        return true;
+    case 2:
+        setLr(1.0f);
+        return true;
+    case 3: {
+        float stickLR = 0.0f;
+        if (acmd->getArgNum() > 0) {
+            soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+            if (acGetCmdArg(args, 0).getArgType() == 5) {
+                stickLR = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
+            } else if (acGetCmdArg(args, 0).getArgType() == 1) {
+                stickLR = acGetCmdArg(args, 0).getFloatData();
+            } else {
+                return true;
+            }
+        }
+        setStickLR(stickLR);
+        return true;
+    }
+    case 4:
+        updateRotYLr();
+        return true;
+    case 5: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        float scale;
+        if (acGetCmdArg(args, 0).getArgType() == 5) {
+            scale = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 0).getArgType() == 1) {
+            scale = acGetCmdArg(args, 0).getFloatData();
+        } else {
+            return true;
+        }
+        setScale(scale);
+        return true;
+    }
+    case 9:
+    case 10:
+    case 11: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        Vec3f pos(0.0f, 0.0f, 0.0f);
+        if (acGetCmdArg(args, 0).getArgType() == 5) {
+            pos.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 0).getArgType() == 1) {
+            pos.m_x = acGetCmdArg(args, 0).getFloatData();
+        } else {
+            return true;
+        }
+        if (acGetCmdArg(args, 1).getArgType() == 5) {
+            pos.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 1).getArgType() == 1) {
+            pos.m_y = acGetCmdArg(args, 1).getFloatData();
+        } else {
+            return true;
+        }
+        if (acGetCmdArg(args, 2).getArgType() == 5) {
+            pos.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 2).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 2).getArgType() == 1) {
+            pos.m_z = acGetCmdArg(args, 2).getFloatData();
+        } else {
+            return true;
+        }
+        if (acmd->getType() == 9) {
+            initPos(&pos);
+        } else if (acmd->getType() == 10) {
+            setPos(&pos);
+        } else if (acmd->getType() == 11) {
+            setPos(&(getPos() + pos));
+        } else {
+            return true;
+        }
+        return true;
+    }
+    case 6: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        Vec3f rot;
+        if (acGetCmdArg(args, 0).getArgType() == 5) {
+            rot.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 0).getArgType() == 1) {
+            rot.m_x = acGetCmdArg(args, 0).getFloatData();
+        } else {
+            return true;
+        }
+        if (acGetCmdArg(args, 1).getArgType() == 5) {
+            rot.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 1).getArgType() == 1) {
+            rot.m_y = acGetCmdArg(args, 1).getFloatData();
+        } else {
+            return true;
+        }
+        if (acGetCmdArg(args, 2).getArgType() == 5) {
+            rot.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 2).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 2).getArgType() == 1) {
+            rot.m_z = acGetCmdArg(args, 2).getFloatData();
+        } else {
+            return true;
+        }
+        if (acmd->getType() == 6) {
+            setRot(&rot, 0);
+        } else if (acmd->getType() == 7) {
+            setRot(&(getRot(0) + rot), 0);
+        } else {
+            return true;
+        }
+        return true;
+    }
+    case 12:
+        reverseRotYLr();
+        return true;
+    case 13: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int node;
+        if (acGetCmdArg(args, 0).getArgType() == 5) {
+            node = soValueAccesser::getValueInt(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
+        } else if (acGetCmdArg(args, 0).getArgType() == 0) {
+            node = acGetCmdArg(args, 0).getIntData();
+        } else {
+            return true;
+        }
+        setSyncConstraintNode(node);
+        return true;
+    }
+    }
+    return false;
+}
+
 bool soPostureModuleImpl::isObserv(char unk1) {
     return unk1 == 5;
 }
@@ -74,6 +241,10 @@ float soPostureModuleSimple::getBaseScale() {
     return m_baseScale;
 }
 
+Vec3f soPostureModuleSimple::getPrevPos() const {
+    return m_prevPos;
+}
+
 void soPostureModuleImpl::setOwnerScale(float ownerScale) {
     m_ownerScale = ownerScale;
 }
@@ -84,6 +255,10 @@ float soPostureModuleImpl::getOwnerScale() {
 
 float soPostureModuleImpl::getRotYLr() {
     return m_rotYLr;
+}
+
+bool soPostureModuleImpl::isRotYLrDifferentInnerLr() {
+    return m_rotYLr != (1.0f == m_lr ? 90.0f : -90.0f);
 }
 
 void soPostureModuleImpl::init(Vec3f* pos, float lr) {
@@ -107,6 +282,10 @@ void soPostureModuleImpl::initPos(Vec3f* pos) {
     m_moduleAccesser->getGroundModule().relocate(reinterpret_cast<Vec2f*>(pos), 0);
 }
 
+Vec3f soPostureModuleImpl::getPrevRoughPos() const {
+    return m_prevRoughPos;
+}
+
 void soPostureModuleImpl::setPrevRoughPos(Vec3f* roughPos) {
     // MATCH-ONLY: the original loads all three components before storing any.
     float z, y, x;
@@ -116,6 +295,14 @@ void soPostureModuleImpl::setPrevRoughPos(Vec3f* roughPos) {
     m_prevRoughPos.m_x = x;
     m_prevRoughPos.m_y = y;
     m_prevRoughPos.m_z = z;
+}
+
+float soPostureModuleImpl::getScale() const {
+    float parentScale = m_moduleAccesser->getLinkModule().getLinkScale();
+    if (1.0f != parentScale) {
+        return m_baseScale * parentScale;
+    }
+    return m_baseScale * m_ownerScale;
 }
 
 void soPostureModuleImpl::begin() {
@@ -136,6 +323,18 @@ void soPostureModuleImpl::turnBack() {
     }
 }
 
+// HYPOTHESIS: name and meaning (as soPostureModuleSimpleStep::step): moves the first vector by the fourth one, scaled.
+static inline void step(soInterpolation<Vec3f>& element, float scale) {
+    element.m_elements[0] += element.m_elements[3] * scale;
+}
+
+void soPostureModuleImpl::interpolate(float scale) {
+    fn_27_254BC(this, scale);
+    int count = m_interpolationArray->size();
+    for (int i = 0; i < count; i++) {
+        step(m_interpolationArray->at(i), scale);
+    }
+}
 
 soPostureModuleImpl::~soPostureModuleImpl() { }
 
@@ -188,6 +387,10 @@ void soPostureModuleSimple::setPos(Vec3f* pos) {
     m_pos.m_z = z;
 }
 
+Vec3f soPostureModuleSimple::getPos() const {
+    return m_pos;
+}
+
 void soPostureModuleImpl::setRot(Vec3f* rot, u32 index) {
     Vec3f& element = m_interpolationArray->at(index).m_elements[0];
     float x = rot->m_x;
@@ -211,136 +414,3 @@ void soPostureModuleImpl::initRot(u32 index) {
     soInterpolation<Vec3f>& second = m_interpolationArray->at(index);
     second.m_elements[3] = last;
 }
-
-// TODO: clean up, give variables real names
-namespace jj_2370C {
-struct Fields
-{
-    unsigned int field0;
-    unsigned int field1;
-    unsigned int field2;
-};
-
-extern "C" void fn_27_2370C(Fields* dst, const Fields* src)
-{
-    const Fields* fields = reinterpret_cast<const Fields*>(
-        reinterpret_cast<const unsigned char*>(src) + 0x6C);
-
-    dst->field0 = fields->field0;
-    dst->field1 = fields->field1;
-    dst->field2 = fields->field2;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_23744 {
-class VBase {
-public:
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23();
-    virtual void v24(); virtual void v25(); virtual void v26(); virtual void v27();
-    virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31();
-    virtual float getValue();
-};
-struct Inner { char pad[0x54]; VBase* m_54; };
-struct Mid { char pad[0xd8]; Inner* m_d8; };
-struct Outer { char pad[8]; Mid* m_08; char pad2[0x3c-0xc]; float m_3c; char pad3[0x68-0x40]; float m_68; };
-
-extern const float lbl_27_rodata_38C;
-
-extern "C" float fn_27_23744(const Outer* p) {
-    float v = p->m_08->m_d8->m_54->getValue();
-    if (lbl_27_rodata_38C != v) {
-        return p->m_3c * v;
-    }
-    return p->m_3c * p->m_68;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_25088 {
-extern "C" void fn_27_25088(void *dst, const void *src)
-{
-    const unsigned int *s = (const unsigned int *)src;
-    unsigned int *d = (unsigned int *)dst;
-    d[0] = s[3];
-    d[1] = s[4];
-    d[2] = s[5];
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_25184 {
-struct Data3
-{
-    unsigned char padding[0x18];
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-};
-
-struct Data3Out
-{
-    unsigned int unk0;
-    unsigned int unk4;
-    unsigned int unk8;
-};
-
-extern "C" void fn_27_25184(Data3Out *out, const Data3 *in)
-{
-    out->unk0 = in->unk18;
-    out->unk4 = in->unk1C;
-    out->unk8 = in->unk20;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_251B8 {
-extern "C" int fn_27_251B8(const float *p)
-{
-    extern const float lbl_27_rodata_388[];
-
-    float value = p[0x40 / sizeof(float)];
-    float reference = lbl_27_rodata_388[1];
-    float threshold;
-
-    if (reference == value)
-        threshold = lbl_27_rodata_388[2];
-    else
-        threshold = lbl_27_rodata_388[8];
-
-    return p[0x60 / sizeof(float)] != threshold;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_251F4 {
-extern "C" void notifyEventChangeStatus__19soPostureModuleImplFiiP12soStatusDataP16soModuleAccesser(void*);
-
-extern "C" void fn_27_251F4(void* self) {
-    notifyEventChangeStatus__19soPostureModuleImplFiiP12soStatusDataP16soModuleAccesser(reinterpret_cast<u8*>(self) - 0x44);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_251FC {
-extern "C" void fn_27_23EE0(void*);
-
-extern "C" void fn_27_251FC(void* self) {
-    fn_27_23EE0(reinterpret_cast<u8*>(self) - 0x50);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_25204 {
-extern "C" void isObserv__19soPostureModuleImplFc(void*);
-
-extern "C" void fn_27_25204(void* self) {
-    isObserv__19soPostureModuleImplFc(reinterpret_cast<u8*>(self) - 0x50);
-}
-}
-

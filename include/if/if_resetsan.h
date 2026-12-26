@@ -74,9 +74,10 @@ public:
         memcpy(&m_text[m_textLen], text, len);
         m_textLen += len;
     }
-    inline void appendName(char* text, int kind, const char* str, const wchar_t* wstr) {
+    inline void appendName(int kind, const char* str, const wchar_t* wstr) {
+        char* text = m_text;
         if (wstr != NULL && wstr[0] != 0) {
-            char buf[0x18];
+            char buf[0x17];
             Message::utf16to8(buf, wstr);
             int len = strlen(buf);
             memcpy(&text[m_textLen], buf, len);

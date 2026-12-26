@@ -16,6 +16,8 @@
 //   0x802B8D84   176  staticGetPenetrations
 //   0x802B8E34    68  updateShapeCollectionFilter
 
+#define HK_CALC_TIM_INFO_ACCESSORS // opt-in form of hkSweptTransformUtil::calcTimInfo
+
 #include <havok/hkListAgent.h>
 #include <havok/hkListShape.h>
 #include <havok/hkMonitorStream.h>

@@ -18,7 +18,11 @@ public:
     float m_98[MAX_PLAYERS];
     u8 m_playersLoupeStatus[MAX_PLAYERS];
     u8 m_bb;
+#ifdef ST_OPERATOR_INFO_BC_BOOL // opt-in (st_operator_info_melee.cpp): the flag is copied to m_11a as it is
+    bool m_bc;
+#else
     u8 m_bc;
+#endif
     u32 m_c0;
     u8 m_c4;
     u32 m_c8;

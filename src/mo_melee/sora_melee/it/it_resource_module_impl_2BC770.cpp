@@ -47,7 +47,7 @@ void* soResourceModuleRef::getBinFile(u32 binResId, u16 fileIndex, s32 archiveId
 }
 
 nw4r::g3d::ResFile soResourceModuleRef::getAnmFile(u16 fileIndex, u32 anmResId, u32 p3) {
-    u32 prevGroup = unk24->getGroupNo(0);
+    u32 const& prevGroup = unk24->getGroupNo(0);
     soResourceModule* target = unk24;
     u32 group = getGroupNo(0);
     target->setGroupNo(group, 0xff);
@@ -64,7 +64,7 @@ nw4r::g3d::ResFile soResourceModuleRef::getAnmFile(u16 fileIndex, u32 anmResId, 
 }
 
 nw4r::g3d::ResFile soResourceModuleRef::getMdlFile(u16 fileIndex, u32 mdlResId) {
-    u32 prevGroup = unk24->getGroupNo(0);
+    u32 const& prevGroup = unk24->getGroupNo(0);
     soResourceModule* target = unk24;
     u32 group = getGroupNo(0);
     target->setGroupNo(group, 0xff);
@@ -78,7 +78,7 @@ nw4r::g3d::ResFile soResourceModuleRef::getMdlFile(u16 fileIndex, u32 mdlResId) 
 }
 
 nw4r::g3d::ResFile soResourceModuleRef::getTexFile(u16 fileIndex, u32 texResId) {
-    u32 prevGroup = unk24->getGroupNo(0);
+    u32 const& prevGroup = unk24->getGroupNo(0);
     soResourceModule* target = unk24;
     u32 group = getGroupNo(0);
     target->setGroupNo(group, 0xff);

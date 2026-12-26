@@ -25,25 +25,12 @@ ftRobotTransactor::ftRobotTransactor() { }
 ftRobotTransactor::~ftRobotTransactor() { }
 
 void ftRobotTransactor::init(soModuleAccesser* moduleAccesser) {
-    moduleAccesser->getWorkManageModule().setFloat(moduleAccesser->getConstantFloatKirby(0xfa4), 0x11000013);
-    int lampKind = getLampEffectKind(moduleAccesser->getWorkManageModule().getFloat(0x11000013), moduleAccesser);
-    moduleAccesser->getEffectModule().killAll(0x10, true, true);
-    Fighter& fighter = dynamic_cast<Fighter&>(moduleAccesser->getStageObject());
-    if (fighter.getOwner()->getSpycloak() == 1) {
-        moduleAccesser->getWorkManageModule().setInt(-1, 0x10000040);
-        moduleAccesser->getWorkManageModule().setInt(-1, 0x10000041);
-    } else {
-        float z = moduleAccesser->getConstantFloatKirby(0xfad);
-        float y = moduleAccesser->getConstantFloatKirby(0xfac);
-        float x = moduleAccesser->getConstantFloatKirby(0xfab);
-        Vec3f offset(x, y, z);
-        Vec3f rot(0.0f, 0.0f, 0.0f);
-        int handle = moduleAccesser->getEffectModule().reqFollow(static_cast<EfID>(lampKind), moduleAccesser->getConstantIntKirby(0x5dc1), &offset, &rot, 1.0f, false, 0x14, 0, -1);
-        moduleAccesser->getWorkManageModule().setInt(lampKind, 0x10000040);
-        moduleAccesser->getWorkManageModule().setInt(handle, 0x10000041);
-    }
+    initTransact(moduleAccesser);
 }
 
+// MATCH-ONLY: the original expands this body inside init, although it is over MWCC's default size limit for automatic inlining.
+#pragma push
+#pragma inline_max_auto_size(1000)
 void ftRobotTransactor::initTransact(soModuleAccesser* moduleAccesser) {
     moduleAccesser->getWorkManageModule().setFloat(moduleAccesser->getConstantFloatKirby(0xfa4), 0x11000013);
     int lampKind = getLampEffectKind(moduleAccesser->getWorkManageModule().getFloat(0x11000013), moduleAccesser);
@@ -56,13 +43,18 @@ void ftRobotTransactor::initTransact(soModuleAccesser* moduleAccesser) {
         float z = moduleAccesser->getConstantFloatKirby(0xfad);
         float y = moduleAccesser->getConstantFloatKirby(0xfac);
         float x = moduleAccesser->getConstantFloatKirby(0xfab);
-        Vec3f rot(0.0f, 0.0f, 0.0f);
+        Vec3f rot;
         Vec3f offset(x, y, z);
-        int handle = moduleAccesser->getEffectModule().reqFollow(static_cast<EfID>(lampKind), moduleAccesser->getConstantIntKirby(0x5dc1), &offset, &rot, 1.0f, false, 0x14, 0, -1);
+        rot.m_x = 0.0f;
+        rot.m_y = 0.0f;
+        rot.m_z = 0.0f;
+        // MATCH-ONLY: the reference makes the handle a temporary, which takes its register before lampKind.
+        const int& handle = moduleAccesser->getEffectModule().reqFollow(static_cast<EfID>(lampKind), moduleAccesser->getConstantIntKirby(0x5dc1), &offset, &rot, 1.0f, false, 0x14, 0, -1);
         moduleAccesser->getWorkManageModule().setInt(lampKind, 0x10000040);
         moduleAccesser->getWorkManageModule().setInt(handle, 0x10000041);
     }
 }
+#pragma pop
 
 void ftRobotTransactor::exit(soModuleAccesser* moduleAccesser) {
     if (moduleAccesser->getWorkManageModule().getInt(0x10000041) >= 0) {
@@ -162,8 +154,12 @@ bool ftRobotTransactor::activeArticle(soArticle* article, soModuleAccesser* modu
 
 bool ftRobotTransactor::activeArticle1(wnRobotBeam* weapon, soModuleAccesser* acc, u32 resourceId) {
     g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(0, acc->getStatusModule().getStatusKind(), acc, true);
+    soTeamModule* teamModule;
+    s32 founderTaskId;
+    soWorkManageModule* work;
+    s32 boneId;
     float lr = acc->getPostureModule().getLr();
-    s32 boneId = acc->getConstantIntKirby(24000);
+    boneId = acc->getConstantIntKirby(24000);
     Vec3f muzzle;
     if (acc->getSituationModule().getKind() == 2) {
         Vec3f local;
@@ -178,19 +174,15 @@ bool ftRobotTransactor::activeArticle1(wnRobotBeam* weapon, soModuleAccesser* ac
         local.m_z = acc->getConstantFloatKirby(0xfa7);
         muzzle = acc->getModelModule().getNodeGlobalPosition(boneId, &local, false, false);
     }
-    soWorkManageModule* work;
-    soTeamModule* teamModule;
-    s32 founderTaskId;
-    s32 variant;
-    bool fullCharge;
-    fullCharge = false;
+    bool fullCharge = false;
     if (acc->getWorkManageModule().getFloat(0x11000013) >= acc->getConstantFloatKirby(0xfa6)) {
         fullCharge = true;
     }
-    work = &acc->getWorkManageModule();
-    teamModule = &acc->getTeamModule();
+    // MATCH-ONLY: the direct module reads and the reference to variant order the saved registers.
+    work = acc->m_enumerationStart->m_workManageModule;
+    teamModule = acc->m_enumerationStart->m_teamModule;
     founderTaskId = acc->getStageObject().m_taskId;
-    variant = work->getInt(0x10000044);
+    const int& variant = work->getInt(0x10000044);
     float angle = work->getFloat(0x21000004);
     s32 team = teamModule->getTeam()->getNo();
     weapon->activate(lr, angle, founderTaskId, resourceId, team, &muzzle, fullCharge, variant);

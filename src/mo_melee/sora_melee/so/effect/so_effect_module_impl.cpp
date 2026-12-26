@@ -32,6 +32,8 @@
 #include <so/so_world.h>
 #include <so/so_array.h>
 #include <so/so_module_accesser.h>
+#include <so/so_value_accesser.h>
+#include <st/stage.h>
 #include <types.h>
 
 // The common-effect queue is an embedded soArrayList at this+0x78. Virtual calls stay virtual
@@ -449,7 +451,7 @@ int soEffectModuleImpl::reqContinual(EfID effectID, float interval, int nodeId, 
     return slot;
 }
 
-int soEffectModuleImpl::reqAfterImage(int nodeID1, int nodeID2, int p3, short p4, Vec3f* offset1, Vec3f* offset2, u32 group, EfID effectId, int nodeIndex, Vec3f* pos, Vec3f* rot, float scale, u8 p13, u8 p14, float p15) {
+int soEffectModuleImpl::reqAfterImage(int nodeID1, int nodeID2, int p3, int p4, Vec3f* offset1, Vec3f* offset2, u32 group, EfID effectId, int nodeIndex, Vec3f* pos, Vec3f* rot, float scale, u8 p13, u8 p14, float p15) {
     nw4r::g3d::ScnMdl* scnMdl = m_moduleAccesser->getModelModule().getScnMdl();
     Vec3f effectRot = *rot * 3.1415927f / 180.0f;
     (this->*unk128)(m_groupId | (group | 4));
@@ -996,52 +998,49 @@ extern "C" void fn_27_9A1A4(
 
 // TODO: clean up, give variables real names
 namespace jj_9A1F4 {
-extern const float lbl_27_rodata_C58[16];
-
 extern "C" int checkDeadArea__12soGroundUtilFP5Vec3fff(void* pos, float radius, float ratio);
 extern "C" float checkDeadDivisionRate__12soGroundUtilFP5Vec3f(void* self);
 
 extern "C" float fn_27_9A1F4(void* unused_this, void* arg1, unsigned char* out, float farg0) {
-    const float* rd = lbl_27_rodata_C58;
-    int dead = checkDeadArea__12soGroundUtilFP5Vec3fff(arg1, rd[1], rd[1]);
+    int dead = checkDeadArea__12soGroundUtilFP5Vec3fff(arg1, 0.0f, 0.0f);
     float res = checkDeadDivisionRate__12soGroundUtilFP5Vec3f(arg1);
-    float ret = rd[1];
+    float ret = 0.0f;
     switch (dead) {
         case 2:
-            if (res > (rd[0] - farg0)) {
+            if (res > (1.0f - farg0)) {
                 *out = 1;
-                ret = rd[9];
+                ret = 1.3f;
             } else if (res < farg0) {
                 *out = 1;
-                ret = rd[10];
+                ret = 1.7f;
             } else {
                 *out = 0;
-                ret = rd[11];
+                ret = 1.5f;
             }
             break;
         case 3:
-            if (res > (rd[0] - farg0)) {
+            if (res > (1.0f - farg0)) {
                 *out = 1;
-                ret = rd[12];
+                ret = 0.7f;
             } else if (res < farg0) {
                 *out = 1;
-                ret = rd[13];
+                ret = 0.3f;
             } else {
                 *out = 0;
-                ret = rd[4];
+                ret = 0.5f;
             }
             break;
         case 0:
             *out = 0;
-            ret = rd[0];
+            ret = 1.0f;
             break;
         case 1:
             if (res < farg0) {
                 *out = 1;
-                ret = rd[14];
-            } else if (res > (rd[0] - farg0)) {
+                ret = 0.2f;
+            } else if (res > (1.0f - farg0)) {
                 *out = 1;
-                ret = rd[15];
+                ret = 1.8f;
             } else {
                 *out = 0;
             }
@@ -1276,6 +1275,619 @@ extern "C" void fn_27_9A9F4(void* self, u32 index) {
 }
 }
 
+// HYPOTHESIS: the attribute parameter set holds three request records (a flag that keeps the command's own effect and
+// the effect of the touched ground); the anim commands 0x1a, 0x1b and 0x1c each read one of them.
+struct soEffectCollisionAttrView {
+    u8 _0[0xc];
+    bool unk0C;
+    EfID unk10;
+    u8 _14[0x24 - 0x14];
+    bool unk24;
+    EfID unk28;
+    u8 _2c[0x3c - 0x2c];
+    bool unk3C;
+    EfID unk40;
+};
+
+// HYPOTHESIS: the local names. MATCH-ONLY: the effect ids are s32 (the type getIntData returns) and the after-image
+// command declares its locals ahead of the reads; the other forms move the callee-saved registers.
+bool soEffectModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 0x21) {
+        return false;
+    }
+    s32 type = acmd->getType();
+    switch (type) {
+    case 0:
+    case 0x1a:
+    case 0x1b:
+    case 0x1c: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        acCmdArg arg = acGetCmdArg(args, 0);
+        s32 effect = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        int node = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        Vec3f pos;
+        if (arg.getArgType() == 1) {
+            pos.m_x = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_x = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (arg.getArgType() == 1) {
+            pos.m_y = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_y = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (arg.getArgType() == 1) {
+            pos.m_z = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_z = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        Vec3f rot;
+        rot.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        float scale;
+        if (arg.getArgType() == 1) {
+            scale = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            scale = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        Vec3f posRange;
+        posRange.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        posRange.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        posRange.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        Vec3f rotRange;
+        rotRange.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rotRange.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rotRange.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        bool isFollow = arg.getBoolData();
+        if (type == 0x1a) {
+            int material = moduleAccesser->getGroundModule().getTouchMaterialType(grCollStatus::TOUCH_MASK_DOWN, 0);
+            if (material != 0) {
+                soEffectCollisionAttrView* param = (soEffectCollisionAttrView*)g_Stage->m_collisionAttrParam.getCollisionAttrParamSet(material);
+                req(param->unk10, node, &pos, &rot, scale, &posRange, &rotRange, isFollow, 0);
+                if (!param->unk0C) {
+                    effect = 0;
+                }
+            }
+        } else if (type == 0x1b) {
+            int material = moduleAccesser->getGroundModule().getTouchMaterialType(grCollStatus::TOUCH_MASK_DOWN, 0);
+            if (material != 0) {
+                soEffectCollisionAttrView* param = (soEffectCollisionAttrView*)g_Stage->m_collisionAttrParam.getCollisionAttrParamSet(material);
+                req(param->unk28, node, &pos, &rot, scale, &posRange, &rotRange, isFollow, 0);
+                if (!param->unk24) {
+                    effect = 0;
+                }
+            }
+        } else if (type == 0x1c) {
+            int material = moduleAccesser->getGroundModule().getTouchMaterialType(grCollStatus::TOUCH_MASK_DOWN, 0);
+            if (material != 0) {
+                soEffectCollisionAttrView* param = (soEffectCollisionAttrView*)g_Stage->m_collisionAttrParam.getCollisionAttrParamSet(material);
+                req(param->unk40, node, &pos, &rot, scale, &posRange, &rotRange, isFollow, 0);
+                if (!param->unk3C) {
+                    effect = 0;
+                }
+            }
+        }
+        req(static_cast<EfID>(effect), node, &pos, &rot, scale, &posRange, &rotRange, isFollow, 0);
+        return true;
+    }
+    case 8:
+    case 0xe:
+    case 0xf: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        acCmdArg arg = acGetCmdArg(args, 0);
+        float scale;
+        float randomScale = 0.0f;
+        s32 effect = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        int node;
+        if (type == 8 || type == 0xf) {
+            node = moduleAccesser->getModelModule().getNodeId(arg.getStringData());
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+            if (node == 0xffffffff) {
+                return true;
+            }
+        } else {
+            node = arg.getIntData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        }
+        Vec3f pos;
+        if (arg.getArgType() == 1) {
+            pos.m_x = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_x = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (arg.getArgType() == 1) {
+            pos.m_y = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_y = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (arg.getArgType() == 1) {
+            pos.m_z = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_z = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        Vec3f rot;
+        rot.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        if (arg.getArgType() == 1) {
+            scale = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            scale = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (type == 0xe || type == 0xf) {
+            randomScale = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        }
+        Vec3f posRange;
+        posRange.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        posRange.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        posRange.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        Vec3f rotRange;
+        rotRange.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rotRange.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rotRange.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        bool isFollow = arg.getBoolData();
+        if (type == 0xe || type == 0xf) {
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+            float random;
+            if (arg.getArgType() == 1) {
+                random = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                random = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (0.0f != randomScale) {
+                scale += randomScale * random;
+            }
+        }
+        req(static_cast<EfID>(effect), node, &pos, &rot, scale, &posRange, &rotRange, isFollow, 0);
+        return true;
+    }
+    case 1:
+    case 2:
+    case 9:
+    case 0xa:
+    case 0x10:
+    case 0x11:
+    case 0x12:
+    case 0x13:
+    case 0x19: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        acCmdArg arg = acGetCmdArg(args, 0);
+        float scale;
+        float randomScale = 0.0f;
+        s32 effect = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        int node;
+        if (type == 9 || type == 0xa || type == 0x12 || type == 0x13) {
+            node = moduleAccesser->getModelModule().getNodeId(arg.getStringData());
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+            if (node == 0xffffffff) {
+                return true;
+            }
+        } else {
+            node = arg.getIntData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        }
+        Vec3f pos;
+        if (arg.getArgType() == 1) {
+            pos.m_x = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_x = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (arg.getArgType() == 1) {
+            pos.m_y = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_y = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (arg.getArgType() == 1) {
+            pos.m_z = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            pos.m_z = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        Vec3f rot;
+        rot.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        if (arg.getArgType() == 1) {
+            scale = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else if (arg.getArgType() == 5) {
+            scale = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        } else {
+            return true;
+        }
+        if (type == 0x10 || type == 0x11 || type == 0x12 || type == 0x13) {
+            randomScale = arg.getFloatData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+        }
+        bool isSyncVisibility = arg.getBoolData();
+        if (type == 0x10 || type == 0x11 || type == 0x12 || type == 0x13) {
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+            float random;
+            if (arg.getArgType() == 1) {
+                random = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                random = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (0.0f != randomScale) {
+                scale += randomScale * random;
+            }
+        }
+        u32 idAdd = 0;
+        int index = -1;
+        acShiftCmdArg(args);
+        if (!args.isEmpty()) {
+            arg = acGetCmdArg(args, 0);
+            if (arg.getArgType() == 0) {
+                idAdd = arg.getIntData();
+            } else if (arg.getArgType() == 5) {
+                idAdd = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+            acShiftCmdArg(args);
+            if (!args.isEmpty()) {
+                arg = acGetCmdArg(args, 0);
+                if (arg.getArgType() == 0) {
+                    index = arg.getIntData();
+                } else if (arg.getArgType() == 5) {
+                    index = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+                }
+            }
+        }
+        u32 flags = (type == 0x19) ? 0 : 2;
+        if (isSyncVisibility == true) {
+            flags |= 1;
+        }
+        bool isLr = false;
+        if (type == 2 || type == 0xa || type == 0x11 || type == 0x13) {
+            isLr = true;
+        }
+        reqFollow(static_cast<EfID>(effect), node, &pos, &rot, scale, isLr, flags, idAdd, index);
+        return true;
+    }
+    case 3:
+    case 4: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int p3;
+        int p4;
+        int nodeID1;
+        int nodeID2;
+        bool isSync;
+        s32 effect;
+        int nodeIndex;
+        u8 p13;
+        u8 p14;
+        acCmdArg arg = acGetCmdArg(args, 0);
+        float scale;
+        float p15 = 1.0f;
+        p13 = 0;
+        p14 = 0;
+        p3 = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        p4 = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        nodeID1 = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        Vec3f offset1;
+        offset1.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        offset1.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        offset1.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        nodeID2 = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        Vec3f offset2;
+        offset2.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        offset2.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        offset2.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        isSync = arg.getBoolData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        effect = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        nodeIndex = arg.getIntData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        Vec3f pos;
+        pos.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        pos.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        pos.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        Vec3f rot;
+        rot.m_x = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_y = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        rot.m_z = arg.getFloatData();
+        acShiftCmdArg(args);
+        arg = acGetCmdArg(args, 0);
+        scale = arg.getFloatData();
+        if (type == 4) {
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+            p13 = arg.getIntData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+            p14 = arg.getIntData();
+            acShiftCmdArg(args);
+            arg = acGetCmdArg(args, 0);
+            p15 = arg.getFloatData();
+        }
+        u32 flags = 2;
+        if (isSync == true) {
+            flags |= 1;
+        }
+        reqAfterImage(nodeID1, nodeID2, p3, p4, &offset1, &offset2, flags, static_cast<EfID>(effect), nodeIndex, &pos, &rot, scale, p13, p14, p15);
+        return true;
+    }
+    case 5: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        removeAllAfterImage(0, acGetCmdArg(args, 0).getIntData());
+        return true;
+    }
+    case 6:
+        soEffectModuleImpl::reqPause(true);
+        return true;
+    case 7:
+        soEffectModuleImpl::reqPause(false);
+        return true;
+    case 0xb:
+    case 0xc: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int index = acGetCmdArg(args, 0).getIntData();
+        EfID effect = (EfID)acGetCmdArg(args, 1).getIntData();
+        int node;
+        if (type == 0xc) {
+            soModelModule& modelModule = moduleAccesser->getModelModule();
+            node = modelModule.getNodeId(acGetCmdArg(args, 2).getStringData());
+            if (node == 0xffffffff) {
+                return true;
+            }
+        } else {
+            node = acGetCmdArg(args, 2).getIntData();
+        }
+        float interval = acGetCmdArg(args, 3).getFloatData();
+        u32 flags = 2;
+        if (acGetCmdArg(args, 4).getBoolData() == true) {
+            flags |= 1;
+        }
+        reqContinual(effect, interval, node, flags, index);
+        return true;
+    }
+    case 0xd: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int index = acGetCmdArg(args, 0).getIntData();
+        if (index == -1) {
+            removeAllContinual();
+        } else {
+            removeContinual(index);
+        }
+        return true;
+    }
+    case 0x14: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int flags = acGetCmdArg(args, 0).getIntData();
+        bool p2;
+        if (acGetCmdArg(args, 1).getArgType() == 3) {
+            p2 = acGetCmdArg(args, 1).getBoolData();
+        } else {
+            return true;
+        }
+        killAll(flags, p2, true);
+        return true;
+    }
+    case 0x15: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int kind = acGetCmdArg(args, 0).getIntData();
+        bool p2 = acGetCmdArg(args, 1).getBoolData();
+        bool p3 = acGetCmdArg(args, 2).getBoolData();
+        if (static_cast<const soArrayFixed<const acCmdArgConv>&>(args).size() == 4) {
+            acCmdArg arg = acGetCmdArg(args, 3);
+            if (arg.getArgType() == 0) {
+                kind += arg.getIntData();
+            } else if (arg.getArgType() == 5) {
+                kind += soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+        }
+        g_ecMgr->killEffectGroup(m_groupId, 0xFFFF00, p2, p3, kind);
+        return true;
+    }
+    case 0x16: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        acCmdArg arg = acGetCmdArg(args, 0);
+        int handle;
+        if (arg.getArgType() == 5) {
+            handle = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        remove(handle);
+        return true;
+    }
+    case 0x1d: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        removeAll(acGetCmdArg(args, 0).getIntData());
+        return true;
+    }
+    case 0x1e: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int index = acGetCmdArg(args, 0).getIntData();
+        float frame = 0.0f;
+        if (acmd->getArgNum() > 1) {
+            frame = acGetCmdArg(args, 1).getFloatData();
+        }
+        reqCommon(index, frame);
+        return true;
+    }
+    case 0x1f: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        removeCommon(acGetCmdArg(args, 0).getIntData());
+        return true;
+    }
+    case 0x20:
+        resetCommon();
+        return true;
+    default:
+        return m_screen.notifyEventAnimCmd(acmd, moduleAccesser) == 1;
+    }
+}
+
 // TODO: clean up, give variables real names
 namespace jj_9E700 {
 typedef unsigned char u8;
@@ -1410,15 +2022,6 @@ void soEffectModuleImpl::notifyEventCollisionAttack(float power, const soCollisi
         }
         break;
     }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_9FA0C {
-extern "C" void fn_27_9AB18(void*);
-
-extern "C" void fn_27_9FA0C(void* self) {
-    fn_27_9AB18(reinterpret_cast<u8*>(self) - 0x8);
-}
 }
 
 // TODO: clean up, give variables real names

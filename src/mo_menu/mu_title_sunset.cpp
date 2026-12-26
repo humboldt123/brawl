@@ -232,6 +232,42 @@ static inline bool isInList(const int* list, int count, int kind) {
     return false;
 }
 
+// HYPOTHESIS (the names of the inline helpers below): the registers of the original show that these loops and the start of
+// the fade were inlined from functions of their own; the linker map does not name them.
+
+// The frame where the fade at the end of a part starts.
+static inline float getFadeStart(float length, float time) {
+    return length - time;
+}
+
+// Puts the characters of the river in the scene.
+static inline void addNagashiCharaModels(muTitleSunsetTask* self) {
+    for (int i = 0; i < muTitleSunsetTask::CharCount; i++) {
+        if (isInList(self->m_charList, self->m_charCount, i) == true) {
+            g_gfSceneRoot->add(gfSceneRoot::Layer_All, self->m_charNagashi[i]->m_scnMdl);
+        }
+    }
+}
+
+// Moves the characters of the river to the places that "nagashi_posi" has.
+static inline void setNagashiCharaModelPos(muTitleSunsetTask* self) {
+    for (int i = 0; i < self->m_charCount; i++) {
+        Vec3f pos;
+        int kind = self->m_charList[i];
+        self->m_nagashiPos->getPos(&pos, self->m_nagashiName[i]);
+        self->m_charNagashi[kind]->setTrans(&pos);
+    }
+}
+
+// Puts the characters of the sunset in the scene.
+static inline void addSunsetCharaModels(muTitleSunsetTask* self) {
+    for (int i = 0; i < muTitleSunsetTask::CharCount; i++) {
+        if (isInList(self->m_charOrder, self->m_charCount, i) == true) {
+            g_gfSceneRoot->add(gfSceneRoot::Layer_All, self->m_charBack[i]->m_scnMdl);
+        }
+    }
+}
+
 void muTitleSunsetTask::processDefault() {
     gfPadStatus pad;
     g_gfPadSystem->getSysPadStatus(0xF0, &pad);
@@ -254,17 +290,8 @@ void muTitleSunsetTask::processDefault() {
             g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_nagashiScene->m_scnMdl);
             g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_nagashi->m_scnMdl);
             g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_nagashiPos->m_scnMdl);
-            for (int i = 0; i < CharCount; i++) {
-                if (isInList(m_charList, m_charCount, i) == true) {
-                    g_gfSceneRoot->add(gfSceneRoot::Layer_All, m_charNagashi[i]->m_scnMdl);
-                }
-            }
-            for (int i = 0; i < m_charCount; i++) {
-                Vec3f pos;
-                int kind = m_charList[i];
-                m_nagashiPos->getPos(&pos, m_nagashiName[i]);
-                m_charNagashi[kind]->setTrans(&pos);
-            }
+            addNagashiCharaModels(this);
+            setNagashiCharaModelPos(this);
             if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
                 m_anmScn = m_resFile.GetResAnmScn(3);
             } else {
@@ -281,8 +308,8 @@ void muTitleSunsetTask::processDefault() {
     case State_PlayNagashi:
         m_scrollA = m_scrollA + m_speedA;
         g_gfSceneRoot->setCurrentFrame(0.85f * m_scrollA + m_startFrame);
-        m_frameA = 1.0f + m_frameA;
-        if (static_cast<float>(m_param->m_lengthA) - m_fadeParams[0].m_time <= m_frameA) {
+        m_frameA++;
+        if (getFadeStart(m_param->m_lengthA, m_fadeParams[0].m_time) <= m_frameA) {
             setFadeFromParamID(0);
             m_fade->setEnableFade(false);
         }
@@ -305,8 +332,8 @@ void muTitleSunsetTask::processDefault() {
     case State_PlayB:
         m_scrollB = m_scrollB + m_speedB;
         g_gfSceneRoot->setCurrentFrame(m_scrollB);
-        m_frameB = m_frameB + 1.0f;
-        if (static_cast<float>(m_param->m_lengthB) - m_fadeParams[2].m_time <= m_frameB) {
+        m_frameB++;
+        if (getFadeStart(m_param->m_lengthB, m_fadeParams[2].m_time) <= m_frameB) {
             setFadeFromParamID(2);
             m_fade->setEnableFade(false);
         }
@@ -336,8 +363,8 @@ void muTitleSunsetTask::processDefault() {
     case State_PlayC:
         m_scrollC = m_scrollC + m_speedC;
         g_gfSceneRoot->setCurrentFrame(360.0f + 0.25f * m_scrollC);
-        m_frameC = m_frameC + 1.0f;
-        if (static_cast<float>(m_param->m_lengthC) - m_fadeParams[4].m_time <= m_frameC) {
+        m_frameC++;
+        if (getFadeStart(m_param->m_lengthC, m_fadeParams[4].m_time) <= m_frameC) {
             setFadeFromParamID(4);
             m_fade->setEnableFade(false);
         }
@@ -450,28 +477,36 @@ void muTitleSunsetTask::createData(nw4r::g3d::ResFile* resFile) {
     }
 }
 
-// Picks the characters that are shown, in a random order. The big ones go to the end of the list of the sunset.
-void muTitleSunsetTask::createCharaList() {
-    createEnableUseCharaList(m_charList);
-    for (int i = 0; i < m_charCount; i++) {
-        int other = rand() % m_charCount;
-        int kind = m_charList[i];
-        int swapped = m_charList[other];
-        m_charList[other] = kind;
-        m_charList[i] = swapped;
+// Puts the list of the characters in a random order.
+static inline void shuffleCharaList(muTitleSunsetTask* self) {
+    for (int i = 0; i < self->m_charCount; i++) {
+        int other = rand() % self->m_charCount;
+        int kind = self->m_charList[i];
+        int swapped = self->m_charList[other];
+        self->m_charList[other] = kind;
+        self->m_charList[i] = swapped;
     }
-    memcpy(m_charOrder, m_charList, sizeof(m_charOrder));
-    for (int i = 0; i < m_charCount; i++) {
-        for (int j = i; j < m_charCount; j++) {
-            if (isLargeChar(m_charOrder[i]) == true) {
-                if (!isLargeChar(m_charOrder[j])) {
-                    int kind = m_charOrder[j];
-                    m_charOrder[j] = m_charOrder[i];
-                    m_charOrder[i] = kind;
-                }
+}
+
+// Moves the big characters to the end of the list of the sunset.
+static inline void sortCharaOrder(muTitleSunsetTask* self) {
+    for (int i = 0; i < self->m_charCount; i++) {
+        for (int j = i; j < self->m_charCount; j++) {
+            if (isLargeChar(self->m_charOrder[i]) == true && !isLargeChar(self->m_charOrder[j])) {
+                int kind = self->m_charOrder[j];
+                self->m_charOrder[j] = self->m_charOrder[i];
+                self->m_charOrder[i] = kind;
             }
         }
     }
+}
+
+// Picks the characters that are shown, in a random order. The big ones go to the end of the list of the sunset.
+void muTitleSunsetTask::createCharaList() {
+    createEnableUseCharaList(m_charList);
+    shuffleCharaList(this);
+    memcpy(m_charOrder, m_charList, sizeof(m_charOrder));
+    sortCharaOrder(this);
 }
 
 // Sets how fast the scene moves in each part, from the length of the part.
@@ -513,26 +548,23 @@ void muTitleSunsetTask::removeNagashiModel() {
 
 // Puts the scene of the sunset and the characters in the scene, and the animation of the scene.
 void muTitleSunsetTask::addSunsetModel() {
-    if (m_sunsetLoaded != 1) {
-        g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_sunsetScene->m_scnMdl);
-        g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_gake->m_scnMdl);
-        g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_x1->m_scnMdl);
-        g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_backPosi->m_scnMdl);
-        for (int i = 0; i < CharCount; i++) {
-            if (isInList(m_charOrder, m_charCount, i) == true) {
-                g_gfSceneRoot->add(gfSceneRoot::Layer_All, m_charBack[i]->m_scnMdl);
-            }
-        }
-        setCharaModelPosFromListSunset();
-        if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
-            m_anmScn = m_resFile.GetResAnmScn(1);
-        } else {
-            m_anmScn = m_resFile.GetResAnmScn(0);
-        }
-        Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(&m_anmScn, m_anmScn);
-        g_gfSceneRoot->setResAnmScn(&m_anmScn, 0x2B);
-        m_sunsetLoaded = 1;
+    if (m_sunsetLoaded == 1) {
+        return;
     }
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_sunsetScene->m_scnMdl);
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_gake->m_scnMdl);
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_x1->m_scnMdl);
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_backPosi->m_scnMdl);
+    addSunsetCharaModels(this);
+    setCharaModelPosFromListSunset();
+    if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
+        m_anmScn = m_resFile.GetResAnmScn(1);
+    } else {
+        m_anmScn = m_resFile.GetResAnmScn(0);
+    }
+    Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(&m_anmScn, m_anmScn);
+    g_gfSceneRoot->setResAnmScn(&m_anmScn, 0x2B);
+    m_sunsetLoaded = 1;
 }
 
 void muTitleSunsetTask::removeSunsetModel() {

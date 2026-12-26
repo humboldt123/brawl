@@ -11,7 +11,13 @@ class soDamage;
 // The parameter block of the Landmaster (the constructor stores the data block's +0x34 pointer).
 // HYPOTHESIS: meaning of the fields.
 struct wnFoxLandMasterParam {
-    u8 unk0[0x24];
+    float unk0; // horizontal acceleration per unit of stick on the ground
+    u8 unk4[0x4];
+    float unk8; // horizontal deceleration on the ground without stick input
+    float unkC; // horizontal acceleration per unit of stick in the air
+    u8 unk10[0x4];
+    float unk14; // horizontal deceleration in the air without stick input
+    u8 unk18[0xC];
     float unk24; // speed below which the tread attacks are cleared in status 1
     float unk28; // tread attack power per unit of speed in status 1
     float unk2C; // vertical speed threshold of the tread attacks in the air statuses
@@ -25,14 +31,19 @@ struct wnFoxLandMasterParam {
     s32 unk50;   // work int 0x10000006 level at or below which effect 0 starts
     u8 unk54[0x4];
     float unk58; // upper bound of work float 0x11000001
-    u8 unk5C[0x10];
+    float unk5C; // vertical speed added at the jump while work flag 0x12000003 is set
+    float unk60; // vertical speed added at the jump otherwise, while falling
+    float unk64; // horizontal speed limit at the jump
+    float unk68; // vertical speed above which the jump clamps it
     float unk6C; // gravity added in the air while the vertical speed is at most unk74 (status 0x23, HYPOTHESIS)
     u8 unk70[4];
     float unk74;
     float unk78;
-    u8 unk7C[8];
+    u8 unk7C[4];
+    float unk80; // horizontal speed limit in the air
     float unk84; // gravity of the Landmaster kinetic mode 0x23
-    u8 unk88[8];
+    float unk88; // falling speed limit
+    u8 unk8C[4];
     float unk90; // work float 0x11000001 increase per frame outside status 6
     float unk94; // vertical speed threshold of the faster decrease in status 6
     float unk98; // faster decrease of work float 0x11000001
@@ -210,8 +221,8 @@ public:
     // HYPOTHESIS: as the Pit Ikarus transactor, the per-mode helpers run on an empty one-byte object.
     void changeKineticSub(wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc);
     void changeKineticSub(wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc) const;
-    void changeKineticSub(const wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc);
-    void changeKineticSub(const wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc) const;
+    void fn_27_31A5BC(wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc);
+    void fn_27_31A79C(wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc) const;
 #endif
     static void changeKinetic(int kineticType, wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc);
     static void addSpeed(void* speed, wnFoxLandMasterKineticPools* pools, soModuleAccesser* acc);
