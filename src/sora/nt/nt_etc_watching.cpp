@@ -52,12 +52,6 @@ nteWatching::~nteWatching() {
 // _storeData is still the extern "C" fn_80156164 below.
 extern "C" int fn_80156164(void* self, void* data);
 
-// MATCH-ONLY: same test as nteSBS::isNowInProgress, repeated in one-expression form; calling the member does not
-// give the original bytes in the wait loops of run(). HYPOTHESIS: the helper name.
-static inline bool isSbsBusy(const nteSBS* sbs) {
-    return sbs->unk40 == 1 || sbs->unk44 != 0;
-}
-
 // HYPOTHESIS: m_unk34C is the result (1 running, 0 done, 2 net error, 3 SBS error), m_unk350 the request
 // (0 upload, 1 download, 0x64 none), m_unk388/m_unk390 the error flags with m_unk38C the error code, m_unk398 the
 // abort request and m_unk384 the countdown in seconds; the strings name the steps.
@@ -108,7 +102,7 @@ void nteWatching::run() {
             goto finishSBS;
         }
         netReport("SBS Upload-1\n");
-        while (isSbsBusy(m_sbs)) {
+        while (m_sbs->isBusy()) {
             if (m_unk398) {
                 goto finishSBS;
             }
@@ -151,7 +145,7 @@ void nteWatching::run() {
         netReport("SBS Upload-5\n");
         if (m_sbs->upload(0, m_crypto->m_dst, m_crypto->m_dstSize)) {
             netReport("SBS Upload-6\n");
-            while (isSbsBusy(m_sbs)) {
+            while (m_sbs->isBusy()) {
                 if (m_unk398) {
                     goto finishSBS;
                 }
@@ -185,7 +179,7 @@ void nteWatching::run() {
             if (!m_sbs->download(buffer, 0x4B400, &date, &time)) {
                 break;
             }
-            while (isSbsBusy(m_sbs)) {
+            while (m_sbs->isBusy()) {
                 if (m_unk398) {
                     break;
                 }
@@ -283,16 +277,16 @@ void nteWatching::run() {
 
 finishSBS:
     netReport("\x1b[31m [finishSBS] \x1b[00m\n");
-    if (m_sbs->isNowInProgress()) {
+    if (m_sbs->isBusy()) {
         m_sbs->cancel();
-        while (isSbsBusy(m_sbs)) {
+        while (m_sbs->isBusy()) {
             OSSleepTicks(OS_MSEC_TO_TICKS(1));
         }
     }
     if (!m_sbs->finishSBS()) {
         OSReport("Fail finishSBS\n");
     }
-    while (isSbsBusy(m_sbs)) {
+    while (m_sbs->isBusy()) {
         OSSleepTicks(OS_MSEC_TO_TICKS(1));
     }
 

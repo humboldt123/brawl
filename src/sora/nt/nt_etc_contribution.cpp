@@ -111,7 +111,7 @@ void nteContribution::run() {
                 }
 
                 if (m_sbs->upload(m_job, crypto.m_dst, crypto.m_dstSize)) {
-                    while (m_sbs->isNowInProgress()) {
+                    while (m_sbs->isBusy()) {
                         if (m_isAborted) {
                             goto finishSBS;
                         }
@@ -131,16 +131,16 @@ void nteContribution::run() {
                 }
 
             finishSBS:
-                if (m_sbs->isNowInProgress()) {
+                if (m_sbs->isBusy()) {
                     m_sbs->cancel();
-                    while (m_sbs->isNowInProgress()) {
+                    while (m_sbs->isBusy()) {
                         OSSleepTicks(OS_MSEC_TO_TICKS(1));
                     }
                 }
                 if (!m_sbs->finishSBS()) {
                     OSReport("Fail finishSBS\n");
                 }
-                while (m_sbs->isNowInProgress()) {
+                while (m_sbs->isBusy()) {
                     OSSleepTicks(OS_MSEC_TO_TICKS(1));
                 }
             }
