@@ -1,4 +1,7 @@
 // TODO: clean up - raw offset accesses kept to get a match; define the struct with named fields and replace the *(T*)(p + 0x..) casts with readable member accesses
+#define MT_VEC2F_LENGTH_CONST
+#define MT_VEC2F_LENGTH_SQ_CONST
+#define GR_COLL_LINE_MATERIAL_BYTE
 #include <gr/collision/gr_collision_collection.h>
 #include <gr/collision/gr_collision_status.h>
 #include <gr/collision/gr_collision_test.h>
@@ -14,6 +17,11 @@
 #include <mt/mt_ps_minmax.h>
 
 // ===== cluster A =====
+// MATCH-ONLY: the absolute value goes through a double local (one more register than __fabsf).
+inline float fabsf(float x) {
+    double absolute = __fabs(x);
+    return absolute;
+}
 
 // MATCH-ONLY: passes the address of a returned vector temporary straight on (no named copy).
 static inline const Vec2f* addressOf(const Vec2f& v) {
@@ -59,7 +67,6 @@ grCollisionTest::grCollisionTest(grCollStatus* status)
 // HYPOTHESIS: grCollStatus::clearTouchLine (0x80134468): forgets the touch line of the given touch id.
 extern "C" void clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(grCollStatus* status, int touchId);
 
-
 static inline int isFinite(float f) {
     int res = 1;
     u32 i;
@@ -99,7 +106,7 @@ static inline bool isActiveLineWork(grCollisionLineWork* lineWork) {
 // (main.dol 0x804094E8).
 extern const float lbl_804094E8[8];
 
-static inline void setVec2(Vec2f* vec, float x, float y) {
+static inline void setVec2(Vec2f* vec, const float& x, const float& y) {
     vec->m_x = x;
     vec->m_y = y;
 }
@@ -113,11 +120,18 @@ static inline void clearTouchRecord(grCollTouchRecord* record) {
     record->m_lineWork.m_unkC = 0;
 }
 
-static inline void clearTouchRecords(grCollisionTest* test) {
+static inline void clearTouchRecordsAndMask(grCollisionTest* test) {
+    test->m_touchMask = 0;
     for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
         clearTouchRecord(&test->m_touch[i]);
     }
     clearTouchRecord(&test->m_hit);
+}
+
+static inline void clearTouchRecords(grCollisionTest* test) {
+    for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
+        clearTouchRecord(&test->m_touch[i]);
+    }
 }
 
 // HYPOTHESIS: the fsel based clamp helper (the same shape as the glide / mansion ones).
@@ -133,6 +147,31 @@ static inline float clampFloat(register float value, register float lo, register
     asm { fsel result, diff, hi, value }
     // clang-format on
     return result;
+}
+
+static inline bool isSameLine(grCollisionLine* a, grCollisionLine* b) {
+    bool same = false;
+    if (a == b) {
+        same = true;
+    }
+    return same;
+}
+
+// Two line works are the same when they stand for the same line.
+static inline bool operator==(const grCollisionLineWork& a, const grCollisionLineWork& b) {
+    bool same = false;
+    if (a.m_collisionLine == b.m_collisionLine) {
+        same = true;
+    }
+    return same;
+}
+
+static inline bool operator!=(const grCollisionLineWork& a, const grCollisionLineWork& b) {
+    bool different = true;
+    if (a == b) {
+        different = false;
+    }
+    return different;
 }
 
 static inline bool lineIsUnder(const grCollisionLineWork* lw) { return lw->m_collisionLine->m_isUnder; }
@@ -157,19 +196,19 @@ void grCollisionTest::getAABBox(clAABBox2D* out) {
     if (curBox.m_unk4 < curBox.m_unk2 + tgtHeight) {
         curBox.m_unk4 = curBox.m_unk2 + tgtHeight;
     }
+    // MATCH-ONLY: which differences are named, and their order, set the float registers.
     float curRight = curBox.m_unk3 - curCenterX;
-    float tgtRight = tgtBox.m_unk3 - tgtCenterX;
-    float tgtWidth = tgtBox.m_unk3 - tgtBox.m_unk1;
+    float maxRight = psMax(curRight, tgtBox.m_unk3 - tgtCenterX);
     float curWidth = curBox.m_unk3 - curBox.m_unk1;
-    float maxCenterX = psMax(curCenterX, tgtCenterX);
-    float minCenterX = psMin(curCenterX, tgtCenterX);
-    float maxRight = psMax(curRight, tgtRight);
+    float tgtWidth = tgtBox.m_unk3 - tgtBox.m_unk1;
     float maxWidth = psMax(curWidth, tgtWidth);
     float curLeft = curBox.m_unk1 - curCenterX;
-    float tgtLeft = tgtBox.m_unk1 - tgtCenterX;
-    float minLeft = psMin(curLeft, tgtLeft);
-    curBox.m_unk3 = psMax(maxRight + maxCenterX, curBox.m_unk1 + maxWidth);
-    curBox.m_unk1 = psMin(minLeft + minCenterX, curBox.m_unk3 - maxWidth);
+    float minLeft = psMin(curLeft, tgtBox.m_unk1 - tgtCenterX);
+    float right = maxRight + psMax(curCenterX, tgtCenterX);
+    curBox.m_unk3 = psMax(right, curBox.m_unk1 + maxWidth);
+    float minCenterX = psMin(curCenterX, tgtCenterX);
+    float left = minLeft + minCenterX;
+    curBox.m_unk1 = psMin(left, curBox.m_unk3 - maxWidth);
     curBox.logicalOR(tgtBox, *out);
     float margin = 1.0f;
     out->m_unk3 += margin;
@@ -192,7 +231,7 @@ void grCollisionTest::resetWork() {
     setVec2(&m_collStatus->m_180[3], lbl_804094E8[6], lbl_804094E8[7]);
     m_collStatus->m_prevCollShape->updateAABBox();
     m_collStatus->m_currentCollShape->updateAABBox();
-    clearTouchRecords(this);
+    clearTouchRecordsAndMask(this);
     m_ignoreJointNum = 0;
     m_collStatus->m_missStepR = false;
     m_collStatus->m_missStepL = false;
@@ -254,7 +293,7 @@ void grCollisionTest::updateCollection(const clAABBox2D* box) {
     }
 }
 
-int grCollisionTest::getNextGroundLine(grCollisionLineWork* cur, grCollisionLineWork* out) {
+int grCollisionTest::getNextGroundLine(grCollisionLineWork* cur, grCollisionLineWork* out) const {
     int result;
     if (m_unkE & DIR_LEFT) {
         result = cur->getPrev(out);
@@ -270,26 +309,20 @@ int grCollisionTest::getNextGroundLine(grCollisionLineWork* cur, grCollisionLine
         if (!out->m_collisionLine->m_isUnder) {
             result = 0;
         } else {
-            union {
-                u8 raw;
-                struct {
-                    u8 : 5;
-                    bool item : 1;
-                    bool other : 1;
-                    bool fighter : 1;
-                } bits;
-            } sharedTarget;
-            sharedTarget.raw = 0;
-            if (cur->m_collisionLine->m_isTargetFighter && out->m_collisionLine->m_isTargetFighter) {
-                sharedTarget.bits.fighter = true;
+            // MATCH-ONLY: the bound pointers and the unsigned bit values; the original reads every flag from memory again.
+            const grCollisionLine* const& curLine = cur->m_collisionLine;
+            const grCollisionLine* const& outLine = out->m_collisionLine;
+            u8 sharedTarget = 0;
+            if (curLine->m_isTargetFighter && outLine->m_isTargetFighter) {
+                sharedTarget |= 1u;
             }
-            if (cur->m_collisionLine->m_isTargetOther && out->m_collisionLine->m_isTargetOther) {
-                sharedTarget.bits.other = true;
+            if (curLine->m_isTargetOther && outLine->m_isTargetOther) {
+                sharedTarget |= 2u;
             }
-            if (cur->m_collisionLine->m_isTargetItem && out->m_collisionLine->m_isTargetItem) {
-                sharedTarget.bits.item = true;
+            if (curLine->m_isTargetItem && outLine->m_isTargetItem) {
+                sharedTarget |= 4u;
             }
-            if (sharedTarget.raw == 0) {
+            if (sharedTarget == 0) {
                 result = 0;
             } else if ((float)__fabs(segment.m_segment.m_p1Pos.m_x - segment.m_segment.m_p0Pos.m_x) < 0.1f) {
                 result = 0;
@@ -299,7 +332,7 @@ int grCollisionTest::getNextGroundLine(grCollisionLineWork* cur, grCollisionLine
     return result;
 }
 
-int grCollisionTest::getNextRightLine(grCollisionLineWork* cur, grCollisionLineWork* out) {
+int grCollisionTest::getNextRightLine(grCollisionLineWork* cur, grCollisionLineWork* out) const {
     u8 dir = m_unkE;
     int result;
     if (dir & DIR_UP) {
@@ -323,7 +356,7 @@ int grCollisionTest::getNextRightLine(grCollisionLineWork* cur, grCollisionLineW
     return result;
 }
 
-int grCollisionTest::getNextLeftLine(grCollisionLineWork* cur, grCollisionLineWork* out) {
+int grCollisionTest::getNextLeftLine(grCollisionLineWork* cur, grCollisionLineWork* out) const {
     int result;
     if (m_unkE & DIR_DOWN) {
         result = cur->getNext(out);
@@ -346,7 +379,7 @@ int grCollisionTest::getNextLeftLine(grCollisionLineWork* cur, grCollisionLineWo
     return result;
 }
 
-int grCollisionTest::getNextTopLine(grCollisionLineWork* cur, grCollisionLineWork* out) {
+int grCollisionTest::getNextTopLine(grCollisionLineWork* cur, grCollisionLineWork* out) const {
     int result;
     if (m_unkE & DIR_LEFT) {
         result = cur->getNext(out);
@@ -369,13 +402,16 @@ int grCollisionTest::getNextTopLine(grCollisionLineWork* cur, grCollisionLineWor
     return result;
 }
 
-int grCollisionTest::checkMoveLenXDown(const Vec2f* pos, grCollisionLineWork* lineWork) {
+int grCollisionTest::checkMoveLenXDown(const Vec2f* pos, const grCollisionLineWork* lineWork) {
     int reachedEnd = 0;
     grCollSegmentEx segment;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
     Vec2f foot;
     segment.m_segment.projection1(*pos, foot);
-    float length = (segment.m_segment.m_p1Pos - segment.m_segment.m_p0Pos).length();
+    Vec2f a;
+    segment.m_segment.m_p1Pos.sub(&segment.m_segment.m_p0Pos, &a);
+    Vec2f d = a;
+    float length = d.length();
     float slopeCos;
     float moveLen = m_unk10C;
     slopeCos = (segment.m_segment.m_p1Pos.m_x - segment.m_segment.m_p0Pos.m_x) / length;
@@ -403,32 +439,30 @@ int grCollisionTest::checkMoveLenXDown(const Vec2f* pos, grCollisionLineWork* li
 
 // The displacement of a (moving) line at pos: the line's movement since the previous frame, interpolated between its two
 // ends by where pos projects onto the previous segment. outPos = pos + outOffset.
-void grCollisionTest::calcOffsetVector(grCollisionLineWork* lineWork, const Vec2f* pos, Vec2f* outPos, Vec2f* outOffset) {
+void grCollisionTest::calcOffsetVector(const grCollisionLineWork* lineWork, const Vec2f* pos, Vec2f* outPos, Vec2f* outOffset) {
     grCollSegmentEx preSegment;
     lineWork->m_collision->getPreSegment1(&preSegment, lineWork->m_collisionLine, 0);
     grCollSegmentEx segment;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
-    Vec2f preDir = preSegment.m_segment.m_p1Pos - preSegment.m_segment.m_p0Pos;
-    Vec2f preToPos = *pos - preSegment.m_segment.m_p0Pos;
+    Vec2f preToPos;
+    Vec2f preDir;
+    preToPos = *pos - preSegment.m_segment.m_p0Pos;
+    preDir = preSegment.m_segment.m_p1Pos - preSegment.m_segment.m_p0Pos;
     float preLengthSq = preDir.m_x * preDir.m_x + preDir.m_y * preDir.m_y;
     if (preLengthSq > 0.0001f) {
-        float t = (preDir.m_y * preToPos.m_y + preDir.m_x * preToPos.m_x) / preLengthSq;
-        t = nw4r::math::FSelect(t - 0.0f, t, 0.0f);
-        t = nw4r::math::FSelect(t - 1.0f, 1.0f, t);
-        Vec2f move0 = segment.m_segment.m_p0Pos - preSegment.m_segment.m_p0Pos;
-        Vec2f move1 = segment.m_segment.m_p1Pos - preSegment.m_segment.m_p1Pos;
-        *outOffset = move0 * (1.0f - t) + move1 * t;
+        float rate = (preDir.m_y * preToPos.m_y + preDir.m_x * preToPos.m_x) / preLengthSq;
+        float t = clampFloat(rate, 0.0f, 1.0f);
+        float s = 1.0f - t;
+        *outOffset = (segment.m_segment.m_p0Pos - preSegment.m_segment.m_p0Pos) * s + (segment.m_segment.m_p1Pos - preSegment.m_segment.m_p1Pos) * t;
     } else {
-        Vec2f move0 = segment.m_segment.m_p0Pos - preSegment.m_segment.m_p0Pos;
-        Vec2f move1 = segment.m_segment.m_p1Pos - preSegment.m_segment.m_p1Pos;
-        *outOffset = (move0 + move1) * 0.5f;
+        *outOffset = ((segment.m_segment.m_p0Pos - preSegment.m_segment.m_p0Pos) + (segment.m_segment.m_p1Pos - preSegment.m_segment.m_p1Pos)) * 0.5f;
     }
     *outPos = *pos + *outOffset;
 }
 
 // Puts the scratch shape's bottom point on the ground line: moving right the shape follows the line from its left end to its
 // right end (and the other way round); when the end of the line was reached (endReached) the point is the end itself.
-void grCollisionTest::calcNewShapeOnGround(grCollisionLineWork* lineWork, int endReached) {
+void grCollisionTest::calcNewShapeOnGround(const grCollisionLineWork* lineWork, int endReached) {
     grCollSegmentEx segment;
     Vec2f from;
     Vec2f to;
@@ -471,7 +505,7 @@ void grCollisionTest::calcNewShapeOnGround(grCollisionLineWork* lineWork, int en
 
 // The wall tests: the scratch shape's side point is put on the wall line (clipped to the line's end, shortened by m_unk4),
 // then the target shape is pulled back (updateTarget) to the fraction of the move that reaches the wall.
-void grCollisionTest::calcNewShapeOnRight(grCollisionLineWork* lineWork) {
+void grCollisionTest::calcNewShapeOnRight(const grCollisionLineWork* lineWork) {
     grCollSegmentEx segment;
     Vec2f from;
     Vec2f to;
@@ -518,7 +552,7 @@ void grCollisionTest::calcNewShapeOnRight(grCollisionLineWork* lineWork) {
     m_unk2c0->setRightPos(newRight);
 }
 
-void grCollisionTest::calcNewShapeOnLeft(grCollisionLineWork* lineWork) {
+void grCollisionTest::calcNewShapeOnLeft(const grCollisionLineWork* lineWork) {
     grCollSegmentEx segment;
     Vec2f from;
     Vec2f to;
@@ -565,7 +599,7 @@ void grCollisionTest::calcNewShapeOnLeft(grCollisionLineWork* lineWork) {
     m_unk2c0->setLeftPos(newLeft);
 }
 
-void grCollisionTest::calcNewShapeOnTop(grCollisionLineWork* lineWork) {
+void grCollisionTest::calcNewShapeOnTop(const grCollisionLineWork* lineWork) {
     grCollSegmentEx segment;
     Vec2f from;
     Vec2f to;
@@ -707,7 +741,7 @@ int grCollisionTest::initPos() {
     m_unk8 = 1.0f;
     Vec2f down = m_unk2bc->getDownPos();
     for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-        lineWork = &m_collection->m_lineWorks.m_works[i];
+        lineWork = &m_collection->m_lineWorks[i];
         if (isActiveLineWork(lineWork) && lineWork->m_collisionLine->m_isUnder
             && (lineWork->m_collisionLine->m_targetCategory & (u8)m_collStatus->m_targetLineCategory) != 0) {
             grCollSegmentEx segment;
@@ -715,9 +749,9 @@ int grCollisionTest::initPos() {
             if (segment.m_segment.m_p0Pos.m_x <= down.m_x && down.m_x <= segment.m_segment.m_p1Pos.m_x) {
                 float rate = (down.m_x - segment.m_segment.m_p0Pos.m_x) / (segment.m_segment.m_p1Pos.m_x - segment.m_segment.m_p0Pos.m_x);
                 Vec2f point = segment.m_segment.m_p0Pos + (segment.m_segment.m_p1Pos - segment.m_segment.m_p0Pos) * rate;
-                float dx = (float)__fabs(down.m_x - point.m_x);
-                float dy = (float)__fabs(down.m_y - point.m_y);
-                if (!(dx > 10.0f) && !(dy > 10.0f) && dy < (float)__fabs(down.m_y - floorPos.m_y)) {
+                float dx = fabsf(down.m_x - point.m_x);
+                float dy = fabsf(down.m_y - point.m_y);
+                if (!(dx > 10.0f) && !(dy > 10.0f) && dy < fabsf(down.m_y - floorPos.m_y)) {
                     floor = lineWork;
                     floorPos = point;
                 }
@@ -734,7 +768,7 @@ int grCollisionTest::initPos() {
         float belowY = -3.4028235e+38f;
         float aboveY = 3.4028235e+38f;
         for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-            lineWork = &m_collection->m_lineWorks.m_works[i];
+            lineWork = &m_collection->m_lineWorks[i];
             if (isActiveLineWork(lineWork) && lineWork->m_collisionLine->m_isUpper
                 && (lineWork->m_collisionLine->m_targetCategory & (u8)m_collStatus->m_targetLineCategory) != 0) {
                 grCollSegmentEx segment;
@@ -754,19 +788,25 @@ int grCollisionTest::initPos() {
         }
         m_unk2bc->setDownPos(floorPos);
         if (ceilingAbove != NULL) {
-            Vec2f ceilingPos(floorPos.m_x, aboveY);
-            float gap = (float)__fabs(ceilingPos.m_y - floorPos.m_y);
+            Vec2f ceilingPos;
+            ceilingPos.m_y = aboveY;
+            ceilingPos.m_x = floorPos.m_x;
+            float gap = fabsf(ceilingPos.m_y - floorPos.m_y);
             if (gap < m_unk2bc->getHeight()) {
-                Vec2f center(floorPos.m_x, (ceilingPos.m_y + floorPos.m_y) * 0.5f);
+                Vec2f center(ceilingPos.m_x, (ceilingPos.m_y + floorPos.m_y) * 0.5f);
                 m_unk2bc->setUD(center, ceilingPos, floorPos);
             }
             m_collStatus->m_collLineWorkArray[grCollStatus::Touch_Up] = *ceilingAbove;
             m_collStatus->m_touchUp = true;
         } else if (ceilingBelow != NULL) {
-            if ((float)__fabs(floorPos.m_y - belowY) < 0.1f) {
+            if (fabsf(floorPos.m_y - belowY) < 0.1f) {
                 if (ceilingBelow->m_collisionLine->m_isCrush || floor->m_collisionLine->m_isCrush) {
-                    Vec2f center(floorPos.m_x, floorPos.m_y + 0.1f);
-                    Vec2f up(floorPos.m_x, floorPos.m_y + 0.2f);
+                    Vec2f up;
+                    up.m_y = floorPos.m_y + 0.2f;
+                    up.m_x = floorPos.m_x;
+                    Vec2f center;
+                    center.m_y = floorPos.m_y + 0.1f;
+                    center.m_x = floorPos.m_x;
                     m_unk2bc->setUD(center, up, floorPos);
                 }
                 m_collStatus->m_collLineWorkArray[grCollStatus::Touch_Up] = *ceilingBelow;
@@ -790,7 +830,7 @@ int grCollisionTest::initPos() {
     float rightDx = 10.0f;
     float leftDx = -10.0f;
     for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-        lineWork = &m_collection->m_lineWorks.m_works[i];
+        lineWork = &m_collection->m_lineWorks[i];
         grCollisionLine* line = lineWork->m_collisionLine;
         if ((line->m_isLeft || line->m_isRight) && (line->m_targetCategory & (u8)m_collStatus->m_targetLineCategory) != 0) {
             grCollSegmentEx segment;
@@ -800,7 +840,7 @@ int grCollisionTest::initPos() {
                 if (segment.m_segment.m_p0Pos.m_y >= center.m_y && center.m_y >= segment.m_segment.m_p1Pos.m_y) {
                     if (segment.m_segment.projectionY(center, projected)) {
                         float dx = projected.m_x - center.m_x;
-                        if ((float)__fabs(dx) < (float)__fabs(leftDx)) {
+                        if (fabsf(dx) < fabsf(leftDx)) {
                             leftDx = dx;
                             leftWall = lineWork;
                         }
@@ -810,7 +850,7 @@ int grCollisionTest::initPos() {
                 if (segment.m_segment.m_p0Pos.m_y <= center.m_y && center.m_y <= segment.m_segment.m_p1Pos.m_y) {
                     if (segment.m_segment.projectionY(center, projected)) {
                         float dx = projected.m_x - center.m_x;
-                        if ((float)__fabs(dx) < (float)__fabs(rightDx)) {
+                        if (fabsf(dx) < fabsf(rightDx)) {
                             rightDx = dx;
                             rightWall = lineWork;
                         }
@@ -821,10 +861,16 @@ int grCollisionTest::initPos() {
     }
     if (leftWall != NULL && rightWall != NULL && rightDx - leftDx < 5.0f) {
         if (leftWall->m_collisionLine->m_isCrush || rightWall->m_collisionLine->m_isCrush) {
-            float shift = (rightDx + leftDx) * 0.5f;
-            Vec2f newCenter(center.m_x + shift, center.m_y);
-            Vec2f left(newCenter.m_x - 0.1f, center.m_y);
-            Vec2f right(newCenter.m_x + 0.1f, center.m_y);
+            float x = center.m_x + (rightDx + leftDx) * 0.5f;
+            Vec2f newCenter;
+            newCenter.m_y = center.m_y;
+            newCenter.m_x = x;
+            Vec2f left;
+            left.m_y = center.m_y;
+            left.m_x = newCenter.m_x - 0.1f;
+            Vec2f right;
+            right.m_y = center.m_y;
+            right.m_x = newCenter.m_x + 0.1f;
             m_unk2bc->setLR(newCenter, left, right);
             m_collStatus->m_collLineWorkArray[grCollStatus::Touch_Left] = *leftWall;
             m_collStatus->m_collLineWorkArray[grCollStatus::Touch_Right] = *rightWall;
@@ -839,7 +885,7 @@ int grCollisionTest::initPos() {
 // cliff / air / ground / cliff-check tests that apply to the status' current setting, and finally publishes the corner touch
 // normals and sends the collision messages. Returns 1 when the ground/air state changed (HYPOTHESIS).
 int grCollisionTest::test() {
-    u32 startTime = OSGetTime();
+    s64 startTime = OSGetTime();
     resetWork();
     grCollisionLineWork prevGround;
     int mode = m_collStatus->m_setting;
@@ -905,48 +951,35 @@ int grCollisionTest::test() {
     }
     if (m_collStatus->m_touchBits != 0) {
         if (m_collStatus->m_touchUpLeft) {
-            Vec2f left = m_unk2bc->getLeftPos();
-            Vec2f top = m_unk2bc->getTopPos();
-            Vec2f edge = left - top;
-            m_collStatus->m_180[0] = Vec2f(-edge.m_y, edge.m_x);
+            clSegment2D edge(m_unk2bc->getTopPos(), m_unk2bc->getLeftPos());
+            m_collStatus->m_180[0] = edge.getNormal();
         }
         if (m_collStatus->m_touchUpRight) {
-            Vec2f top = m_unk2bc->getTopPos();
-            Vec2f right = m_unk2bc->getRightPos();
-            Vec2f edge = top - right;
-            m_collStatus->m_180[1] = Vec2f(-edge.m_y, edge.m_x);
+            clSegment2D edge(m_unk2bc->getRightPos(), m_unk2bc->getTopPos());
+            m_collStatus->m_180[1] = edge.getNormal();
         }
         if (m_collStatus->m_touchDownLeft) {
-            Vec2f down = m_unk2bc->getDownPos();
-            Vec2f left = m_unk2bc->getLeftPos();
-            Vec2f edge = down - left;
-            m_collStatus->m_180[2] = Vec2f(-edge.m_y, edge.m_x);
+            clSegment2D edge(m_unk2bc->getLeftPos(), m_unk2bc->getDownPos());
+            m_collStatus->m_180[2] = edge.getNormal();
         }
         if (m_collStatus->m_touchDownRight) {
-            Vec2f right = m_unk2bc->getRightPos();
-            Vec2f down = m_unk2bc->getDownPos();
-            Vec2f edge = right - down;
-            m_collStatus->m_180[3] = Vec2f(-edge.m_y, edge.m_x);
+            clSegment2D edge(m_unk2bc->getDownPos(), m_unk2bc->getRightPos());
+            m_collStatus->m_180[3] = edge.getNormal();
         }
     }
     if (m_collStatus->m_isEventToGround) {
         callbackExec(mode, &prevGround);
     }
-    lbl_805A0368 += (u32)OSGetTime() - startTime;
+    s64 endTime = OSGetTime();
+    lbl_805A0368 += (u32)(endTime - startTime);
     return stateChanged;
 }
 
 // HYPOTHESIS: the four-argument getSegment writes five words (grCollSegmentEx); cluster B only wants the segment.
-static inline void getSegmentCompat(grCollision* collision, clSegment2D* out, grCollisionLine* line) {
-    grCollSegmentEx ex;
-    collision->getSegment(&ex, line, 0);
-    *out = ex.m_segment;
-}
-
 // MATCH-ONLY: the original inlines this into the ground, wall and ceiling tests; it has to be defined before its first use.
 // Records the hit of the shape against lineWork on side touchId when it is nearer than the one already stored for that side.
 // BYTES: the independent source permits loading the next member before storing the previous one.
-void grCollisionTest::updateTouchLine(int touchId, grCollisionLineWork* __restrict lineWork, float rate) {
+void grCollisionTest::updateTouchLine(int touchId, const grCollisionLineWork* lineWork, float rate) {
     grCollTouchRecord* record = &m_touch[touchId];
     if (record->m_rate >= rate) {
         record->m_id = touchId;
@@ -1121,16 +1154,6 @@ static inline void copyTouchLinesToStatus(grCollisionTest& test) {
     }
 }
 
-// Clears one touch record the way testAir does: rate 1.0, id 0xFF, empty line (the flag byte of the line work is kept).
-static inline void resetTouchRecord(grCollTouchRecord& record) {
-    record.m_rate = 1.0f;
-    record.m_id = 0xFF;
-    record.m_lineWork.m_collisionLine = NULL;
-    record.m_lineWork.m_collisionJoint = NULL;
-    record.m_lineWork.m_collision = NULL;
-    record.m_lineWork.m_unkC = 0;
-}
-
 // The air test: sweeps the shape from its current to its target position against the collected lines. The first hit
 // (m_hit) decides how it is handled: cloud pass-through, break-object event, the static "test collision stop" path, or
 // by touch id (3 ground, 2 right wall, 1 left wall, 0 ceiling) the dedicated wall/ground test. When nothing is hit the shape
@@ -1139,110 +1162,91 @@ int grCollisionTest::testAir() {
     m_unk2D0 = 0;
     grCollCollection* collection = m_collection;
     m_unk2CB = 0;
-    for (int i = 0; i < TOUCH_NUM; i++) {
+    for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
         m_touch[i].m_rate = 1.0f;
     }
-    m_hit.m_rate = 1.0f;
-    m_hit.m_id = 0xFF;
-    m_hit.m_lineWork.m_collisionLine = NULL;
-    m_hit.m_lineWork.m_collisionJoint = NULL;
-    m_hit.m_lineWork.m_collision = NULL;
-    m_hit.m_lineWork.m_unkC = 0;
+    clearTouchRecord(&m_hit);
 
     // The swept area: the box of both shapes, grown by the shape's extents and at least 10 x 10.
     clAABBox2D box;
     getAABBox(&box);
-    Vec2f down = m_unk2bc->getDownPos();
-    Vec2f top = m_unk2bc->getTopPos();
-    float height = top.m_y - down.m_y;
-    Vec2f center = m_unk2bc->getCenterPos();
-    float over = (height + center.m_y) - box.m_unk4;
+    float height = m_unk2bc->getTopPos().m_y - m_unk2bc->getDownPos().m_y;
+    float over = (height + m_unk2bc->getCenterPos().m_y) - box.m_unk4;
     if (over > 0.0f) {
-        box.m_unk4 = box.m_unk4 + over;
+        box.m_unk4 += over;
     }
-    box.m_unk2 = box.m_unk2 - height;
-    Vec2f left = m_unk2bc->getLeftPos();
-    Vec2f::copy(center, m_unk2bc->getCenterPos());
-    box.m_unk1 = box.m_unk1 - (center.m_x - left.m_x);
-    Vec2f::copy(center, m_unk2bc->getCenterPos());
-    Vec2f right = m_unk2bc->getRightPos();
-    box.m_unk3 = box.m_unk3 + (right.m_x - center.m_x);
-    if (box.m_unk3 - box.m_unk1 < 10.0f) {
-        float grow = (10.0f - (box.m_unk3 - box.m_unk1)) * 0.5f;
-        box.m_unk3 = box.m_unk3 + grow;
-        box.m_unk1 = box.m_unk1 - grow;
+    box.m_unk2 -= height;
+    box.m_unk1 -= m_unk2bc->getCenterPos().m_x - m_unk2bc->getLeftPos().m_x;
+    box.m_unk3 += m_unk2bc->getRightPos().m_x - m_unk2bc->getCenterPos().m_x;
+    float width = box.m_unk3 - box.m_unk1;
+    if (width < 10.0f) {
+        float grow = 0.5f * (10.0f - width);
+        box.m_unk3 += grow;
+        box.m_unk1 -= grow;
     }
-    if (box.m_unk4 - box.m_unk2 < 10.0f) {
-        float grow = (10.0f - (box.m_unk4 - box.m_unk2)) * 0.5f;
-        box.m_unk4 = box.m_unk4 + grow;
-        box.m_unk2 = box.m_unk2 - grow;
+    float boxHeight = box.m_unk4 - box.m_unk2;
+    if (boxHeight < 10.0f) {
+        float grow = 0.5f * (10.0f - boxHeight);
+        box.m_unk4 += grow;
+        box.m_unk2 -= grow;
     }
-    Vec2f from = m_unk2bc->getCenterPos();
-    Vec2f to = m_unk2c4->getCenterPos();
-    Vec2f move = to - from;
-    float absX = __fabsf(move.m_x);
-    float absY = __fabsf(move.m_y);
+    Vec2f move = m_unk2c4->getCenterPos() - m_unk2bc->getCenterPos();
+    float absY = fabsf(move.m_y);
+    float absX = fabsf(move.m_x);
     if (absX > absY) {
         if (move.m_x > 0.0f) {
-            box.m_unk4 = box.m_unk4 + absX;
+            box.m_unk4 += absX;
         } else {
-            box.m_unk2 = box.m_unk2 - absX;
+            box.m_unk2 -= absX;
         }
     } else {
-        box.m_unk3 = box.m_unk3 + absY;
-        box.m_unk1 = box.m_unk1 - absY;
+        box.m_unk3 += absY;
+        box.m_unk1 -= absY;
     }
 
     updateCollection(&box);
     fn_801373E8(m_collStatus, &box);
+    u16 num = collection->m_lineWorks.m_num;
     int hit = 0;
-    if (collection->m_lineWorks.m_num == 0) {
+    if (num == 0) {
         *((u8*)m_collStatus + 0x7D) = 0; // HYPOTHESIS: byte in the status' padding
-    } else {
+    }
+    if (num != 0) {
         initialCorrection();
         if (m_unkC_2 || m_unkC_1) {
             m_isFinished = true;
-            return m_collStatus->m_touchDown;
+            return 1;
         }
-        for (int i = 0; i < TOUCH_NUM; i++) {
+        for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
             m_touch[i].m_rate = 1.0f;
         }
-        m_hit.m_lineWork.m_collisionLine = NULL;
-        m_hit.m_rate = 1.0f;
-        m_hit.m_id = 0xFF;
-        m_hit.m_lineWork.m_collisionJoint = NULL;
-        m_hit.m_lineWork.m_collision = NULL;
-        m_hit.m_lineWork.m_unkC = 0;
+        clearTouchRecord(&m_hit);
         if (m_collection->m_lineWorks.m_num != 0) {
             hit = testCollisionMainAir();
+        } else {
+            hit = 0;
         }
         if (hit) {
-            u8 id = m_hit.m_id;
-            if (m_collStatus->m_isCloudThrough) {
-                if (checkCloud()) {
-                    m_collStatus->m_currentCollShape->set(*m_unk2bc);
-                    m_collStatus->m_isCloudThroughOut = true;
-                    m_exclusiveLineAttr |= 0x800;
-                    m_collStatus->setStAir();
-                    m_needCollect4 = true;
-                    return m_collStatus->m_touchDown;
-                }
+            u32 id = m_hit.m_id;
+            if (m_collStatus->m_isCloudThrough && checkCloud()) {
+                m_collStatus->m_currentCollShape->set(*m_unk2bc);
+                m_collStatus->m_isCloudThroughOut = true;
+                m_exclusiveLineAttr |= 0x800;
+                m_collStatus->setStAir();
+                m_needCollect4 = true;
+                return m_collStatus->m_touchDown;
             }
-            u8 breakMask = m_collStatus->m_unk6F;
-            if (breakMask != 0) {
-                bool attackPoint = m_collStatus->m_attackPointFlag;
+            if (m_collStatus->m_unk6F != 0) {
+                const bool attackPoint = m_collStatus->m_attackPointFlag;
+                u8 breakMask = m_collStatus->m_unk6F;
                 if (notifyEventBreakObject(&breakMask, id) && attackPoint) {
-                    if (m_ignoreJointNum < IGNORE_JOINT_MAX) {
+                    if (m_ignoreJointNum < grCollisionTest::IGNORE_JOINT_MAX) {
                         m_ignoreJoints[m_ignoreJointNum] = m_hit.m_lineWork.m_collisionJoint;
                         m_ignoreJointNum++;
                     }
                     m_collStatus->setStAir();
-                    m_touchMask = 0;
                     m_needCollect4 = true;
-                    for (int i = 0; i < TOUCH_NUM; i++) {
-                        resetTouchRecord(m_touch[i]);
-                    }
-                    resetTouchRecord(m_hit);
+                    clearTouchRecordsAndMask(this);
                     return m_collStatus->m_touchDown;
                 }
             }
@@ -1257,36 +1261,27 @@ int grCollisionTest::testAir() {
             }
             if (id == 3) {
                 setStGroundSimple__12grCollStatusFv(m_collStatus);
-                if (m_collStatus->m_setting == 1) {
-                    Vec2f dist = m_unk2c4->getDownPos() - m_unk2bc->getDownPos();
-                    dist.m_y = 0.0f;
-                    Vec2f pos = m_unk2bc->getDownPos() + dist;
-                    m_unk2c4->setDownPos(pos);
+                if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
+                    float moveX = m_unk2c4->getDownPos().m_x - m_unk2bc->getDownPos().m_x;
+                    m_unk2c4->setDownPos(m_unk2bc->getDownPos() + Vec2f(moveX, 0.0f));
                 }
+            } else if (id == 2) {
+                int result = testRightWallMain();
+                if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
+                    float moveX = m_unk2c4->getDownPos().m_x - m_unk2bc->getDownPos().m_x;
+                    m_unk2c4->setDownPos(m_unk2bc->getDownPos() + Vec2f(moveX, 0.0f));
+                }
+                return result;
+            } else if (id == 1) {
+                int result = testLeftWallMain();
+                if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
+                    float moveX = m_unk2c4->getDownPos().m_x - m_unk2bc->getDownPos().m_x;
+                    m_unk2c4->setDownPos(m_unk2bc->getDownPos() + Vec2f(moveX, 0.0f));
+                }
+                return result;
+            } else if (id == 0) {
+                return testTopMain();
             } else {
-                if (id == 2) {
-                    int result = testRightWallMain();
-                    if (m_collStatus->m_setting == 1) {
-                        Vec2f dist = m_unk2c4->getDownPos() - m_unk2bc->getDownPos();
-                        dist.m_y = 0.0f;
-                        Vec2f pos = m_unk2bc->getDownPos() + dist;
-                        m_unk2c4->setDownPos(pos);
-                    }
-                    return result;
-                }
-                if (id == 1) {
-                    int result = testLeftWallMain();
-                    if (m_collStatus->m_setting == 1) {
-                        Vec2f dist = m_unk2c4->getDownPos() - m_unk2bc->getDownPos();
-                        dist.m_y = 0.0f;
-                        Vec2f pos = m_unk2bc->getDownPos() + dist;
-                        m_unk2c4->setDownPos(pos);
-                    }
-                    return result;
-                }
-                if (id == 0) {
-                    return testTopMain();
-                }
                 hit = 0;
             }
         }
@@ -1308,94 +1303,89 @@ int grCollisionTest::testAir() {
 // line work is no longer valid/enabled or the line no longer faces the touch direction; with nothing left the status
 // goes to the air, otherwise (calc-line-move status) the shape is re-projected onto the line of the first remaining touch.
 void grCollisionTest::testAttached() {
-    u8 attached = m_collStatus->m_unk6D;
-    u32 i = 0;
-    do {
-        u32 bit = 1 << (u8)i;
+    u32 bit;
+    int attached = m_collStatus->m_unk6D;
+    for (u32 i = 0; i <= 3; i++) {
+        bit = 1 << (u8)i;
         if (attached & bit) {
             grCollisionLineWork* lineWork = &m_collStatus->m_collLineWorkArray[(u8)i];
             if (!(isValidLineWork(*lineWork) && isEnabledLineWork(*lineWork))) {
                 clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, (u8)i);
-                attached &= ~bit;
+                attached = (u8)(attached & ~bit);
             }
         }
-        i++;
-    } while (i < 4);
+    }
     if (attached != 0) {
         if (attached & 1) {
-            if (isValid3(m_collStatus->m_collLineWorkArray[0]) && !m_collStatus->m_collLineWorkArray[0].m_collisionLine->m_isUpper) {
-                attached &= 0xFE;
+            if (isValid3(m_collStatus->m_collLineWorkArray[0]) && !lineIsUpper(&m_collStatus->m_collLineWorkArray[0])) {
+                attached = (u8)attached & ~1;
             }
         }
         if (attached & 2) {
-            if (isValid3(m_collStatus->m_collLineWorkArray[1]) && !m_collStatus->m_collLineWorkArray[1].m_collisionLine->m_isLeft) {
+            if (isValid3(m_collStatus->m_collLineWorkArray[1]) && !lineIsLeft(&m_collStatus->m_collLineWorkArray[1])) {
                 attached &= ~2;
             }
         }
         if (attached & 4) {
-            if (isValid3(m_collStatus->m_collLineWorkArray[2]) && !m_collStatus->m_collLineWorkArray[2].m_collisionLine->m_isRight) {
-                attached &= 0xFB;
+            if (isValid3(m_collStatus->m_collLineWorkArray[2]) && !lineIsRight(&m_collStatus->m_collLineWorkArray[2])) {
+                attached = (u8)attached & ~4;
             }
         }
         if (attached & 8) {
-            if (isValid3(m_collStatus->m_collLineWorkArray[3]) && !m_collStatus->m_collLineWorkArray[3].m_collisionLine->m_isUnder) {
-                attached &= 0xF7;
+            if (isValid3(m_collStatus->m_collLineWorkArray[3]) && !lineIsUnder(&m_collStatus->m_collLineWorkArray[3])) {
+                attached = (u8)attached & ~8;
             }
         }
     }
+    u32 rest = (u8)attached;
     m_collStatus->m_unk6D = attached;
-    if (attached == 0) {
+    if (rest == 0) {
         m_collStatus->setStAir();
         m_collStatus->m_unk6C = 0;
         clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 3);
     } else if (m_collStatus->m_isCalcLineMove) {
         for (u32 i = 0; i < 4; i++) {
-            u8 id = i;
-            if (attached & (1 << id)) {
-                grCollisionLineWork* lineWork = &m_collStatus->m_collLineWorkArray[id];
+            if (rest & (1 << (u8)i)) {
+                grCollisionLineWork* lineWork = &m_collStatus->m_collLineWorkArray[(u8)i];
                 Vec2f offsetPos;
                 Vec2f offset;
-                switch (id) {
+                switch ((u8)i) {
                 case 0: {
-                    clSegment2D segment;
-                    Vec2f out;
-                    getSegmentCompat(lineWork->m_collision, &segment, lineWork->m_collisionLine);
-                    Vec2f pos = m_unk2bc->getTopPos();
-                    segment.projectionX(pos, out);
-                    m_unk2bc->setTopPos(out);
+                    grCollSegmentEx segment;
+                    lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
+                    Vec2f onTop;
+                    segment.m_segment.projectionX(Vec2f(m_unk2bc->getTopPos()), onTop);
+                    m_unk2bc->setTopPos(onTop);
                     calcOffsetVector(lineWork, addressOf(m_unk2bc->getTopPos()), &offsetPos, &offset);
                     m_unk2c0->setTopPos(offsetPos);
                     break;
                 }
                 case 1: {
-                    clSegment2D segment;
-                    Vec2f out;
-                    getSegmentCompat(lineWork->m_collision, &segment, lineWork->m_collisionLine);
-                    Vec2f pos = m_unk2bc->getLeftPos();
-                    segment.projectionY(pos, out);
-                    m_unk2bc->setLeftPos(out);
+                    grCollSegmentEx segment;
+                    lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
+                    Vec2f onLeft;
+                    segment.m_segment.projectionY(Vec2f(m_unk2bc->getLeftPos()), onLeft);
+                    m_unk2bc->setLeftPos(onLeft);
                     calcOffsetVector(lineWork, addressOf(m_unk2bc->getLeftPos()), &offsetPos, &offset);
                     m_unk2c0->setLeftPos(offsetPos);
                     break;
                 }
                 case 2: {
-                    clSegment2D segment;
-                    Vec2f out;
-                    getSegmentCompat(lineWork->m_collision, &segment, lineWork->m_collisionLine);
-                    Vec2f pos = m_unk2bc->getRightPos();
-                    segment.projectionY(pos, out);
-                    m_unk2bc->setRightPos(out);
+                    grCollSegmentEx segment;
+                    lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
+                    Vec2f onRight;
+                    segment.m_segment.projectionY(Vec2f(m_unk2bc->getRightPos()), onRight);
+                    m_unk2bc->setRightPos(onRight);
                     calcOffsetVector(lineWork, addressOf(m_unk2bc->getRightPos()), &offsetPos, &offset);
                     m_unk2c0->setRightPos(offsetPos);
                     break;
                 }
                 case 3: {
-                    clSegment2D segment;
-                    Vec2f out;
-                    getSegmentCompat(lineWork->m_collision, &segment, lineWork->m_collisionLine);
-                    Vec2f pos = m_unk2bc->getDownPos();
-                    segment.projectionX(pos, out);
-                    m_unk2bc->setDownPos(out);
+                    grCollSegmentEx segment;
+                    lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
+                    Vec2f onDown;
+                    segment.m_segment.projectionX(Vec2f(m_unk2bc->getDownPos()), onDown);
+                    m_unk2bc->setDownPos(onDown);
                     calcOffsetVector(lineWork, addressOf(m_unk2bc->getDownPos()), &offsetPos, &offset);
                     m_unk2c0->setDownPos(offsetPos);
                     break;
@@ -1437,6 +1427,24 @@ int grCollisionTest::checkCloud() {
     return result;
 }
 
+// Starts a wall/ceiling test: the whole move is still to do and no touch has been recorded.
+static inline void resetTouchRates(grCollisionTest* test) {
+    test->m_unk8 = 1.0f;
+    for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
+        test->m_touch[i].m_rate = 1.0f;
+    }
+    clearTouchRecord(&test->m_hit);
+}
+
+// Publishes the recorded touch lines to the status.
+static inline void copyTouchLinesToStatus(grCollisionTest* test) {
+    for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
+        if (isActiveLineWork(&test->m_touch[i].m_lineWork)) {
+            test->m_collStatus->m_collLineWorkArray[i] = test->m_touch[i].m_lineWork;
+        }
+    }
+}
+
 // The ground test: moves the shape along the ground line it stands on (m_unk224 / the down touch) towards its target,
 // following the line chain. At the end of a line it goes on to the next one (getNextGroundLine), stops at the edge
 // (stopEdgeCorrect), pushes out of an end wall (testGroundLRWallCorrect) or leaves the ground (setStAir, with the
@@ -1445,20 +1453,15 @@ int grCollisionTest::checkCloud() {
 int grCollisionTest::testGround() {
     m_unk2D0 = 4;
     m_unk2CB = 0;
-    bool useAjust = true;
+    grCollSegmentEx segment;
+    grCollSegmentEx lineSegment;
+    grCollSegmentEx downSegment;
     grCollisionLineWork ground;
     grCollisionLineWork next;
-    m_unk8 = 1.0f;
+    grCollisionLineWork* work = &ground;
+    bool useAjust = true;
     grCollCollection* collection = m_collection;
-    for (int i = 0; i < TOUCH_NUM; i++) {
-        m_touch[i].m_rate = 1.0f;
-    }
-    m_hit.m_rate = 1.0f;
-    m_hit.m_id = 0xFF;
-    m_hit.m_lineWork.m_collisionLine = NULL;
-    m_hit.m_lineWork.m_collisionJoint = NULL;
-    m_hit.m_lineWork.m_collision = NULL;
-    m_hit.m_lineWork.m_unkC = 0;
+    resetTouchRates(this);
     bool ignoreSlope = m_collStatus->m_isCorrectIgnoreSlope;
     m_collStatus->m_unkAC = m_unk2bc->getDownPos();
     m_unk2CD = 1;
@@ -1470,107 +1473,123 @@ int grCollisionTest::testGround() {
             clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 3);
             return 0;
         }
-        clSegment2D segment;
-        getSegmentCompat(ground.m_collision, &segment, ground.m_collisionLine);
-        Vec2f dir = segment.m_p1Pos - segment.m_p0Pos;
-        if (dir.length() < 0.01f) {
+        ground.m_collision->getSegment(&segment, ground.m_collisionLine, 0);
+        if ((segment.m_segment.m_p1Pos - segment.m_segment.m_p0Pos).length() < 0.01f) {
             m_collStatus->setStAir();
             return 0;
         }
-        grCollisionLineWork& attachedLine = m_collStatus->m_collLineWorkArray[9];
-        if (isValid3(attachedLine)) {
-            if (attachedLine.m_collisionLine == ground.m_collisionLine) {
-                m_collStatus->setStAir();
+        grCollStatus* status = m_collStatus;
+        if (isValidLineWork(status->m_collLineWorkArray[9])) {
+            if (status->m_collLineWorkArray[9] == ground) {
+                status->setStAir();
                 return 0;
             }
-            if (*(u16*)((u8*)ground.m_collisionLine + 0x10) & m_collStatus->m_exclusiveLineAttr) { // HYPOTHESIS: the halfword at line + 0x10 holds the attribute bits
-                m_collStatus->setStAir();
+            if (ground.m_collisionLine->m_unk10 & status->m_exclusiveLineAttr) {
+                status->setStAir();
                 return 0;
             }
         }
         if (m_collStatus->m_isCalcLineMove) {
-            Vec2f offsetPos;
+            Vec2f downPos;
             Vec2f offset;
-            calcOffsetVector(&ground, addressOf(m_unk2bc->getDownPos()), &offsetPos, &offset);
-            Vec2f::copy(offsetPos, m_unk2bc->getDownPos());
+            calcOffsetVector(work, addressOf(m_unk2bc->getDownPos()), &downPos, &offset);
+            downPos = m_unk2bc->getDownPos();
             grCollisionLineWork lower;
-            if (ground.getPosXDownLine(offsetPos.m_x, &lower)) {
+            if (work->getPosXDownLine(downPos.m_x, &lower)) {
                 clSegment2D lowerSegment;
-                Vec2f projected;
                 lower.m_collision->getSegment(&lowerSegment, lower.m_collisionLine);
-                if (lowerSegment.projectionX(offsetPos, projected)) {
+                Vec2f projected;
+                if (lowerSegment.projectionX(downPos, projected)) {
                     ground = lower;
                 }
             }
-            offsetPos = m_unk2c4->getDownPos() + offset;
-            m_unk2c4->setDownPos(offsetPos);
+            downPos = m_unk2c4->getDownPos() + offset;
+            m_unk2c4->setDownPos(downPos);
             m_unk2c0->set(*m_unk2c4);
-            // The move vector and its direction bits are recomputed for the corrected target.
             Vec2f from = m_unk2bc->getCenterPos();
             Vec2f to = m_unk2c4->getCenterPos();
-            m_moveVec = to - from;
+            Vec2f move = to - from;
+            m_moveVec = move;
             m_unkE = 0;
-            if (m_moveVec.m_x > 0.00001f) {
-                m_unkE = DIR_RIGHT;
+            if (move.m_x > 0.00001f) {
+                m_unkE |= grCollisionTest::DIR_RIGHT;
             }
-            if (m_moveVec.m_x < -0.00001f) {
-                m_unkE |= DIR_LEFT;
+            if (move.m_x < -0.00001f) {
+                m_unkE |= grCollisionTest::DIR_LEFT;
             }
-            if (m_moveVec.m_y > 0.00001f) {
-                m_unkE |= DIR_UP;
+            if (move.m_y > 0.00001f) {
+                m_unkE |= grCollisionTest::DIR_UP;
             }
-            if (m_moveVec.m_y < -0.00001f) {
-                m_unkE |= DIR_DOWN;
+            if (move.m_y < -0.00001f) {
+                m_unkE |= grCollisionTest::DIR_DOWN;
             }
         } else {
             m_unk2c0->set(*m_unk2c4);
         }
-        updateTouchLine(3, &ground, 1.0f);
+        grCollTouchRecord* record = &m_touch[3];
+        record->m_id = 3;
+        record->m_rate = 1.0f;
+        record->m_lineWork = ground;
+        m_touchMask |= 1 << (u8)3;
+        m_hit = *record;
     }
-    if (m_collStatus->m_unk6C == 1 && (m_collStatus->m_unk6D & 8)) {
+    grCollStatus* status = m_collStatus;
+    if (status->m_unk6C == 1 && (status->m_unk6D & 8)) {
         // Attached to the ground by the line-move code: keep the shape, only publish the touch lines.
         m_collStatus->m_currentCollShape->set(*m_unk2bc);
-        int result = m_collStatus->m_touchDown;
-        copyTouchLinesToStatus(*this);
+        int touching = m_collStatus->m_touchDown;
+        if (m_touchMask != 0) {
+            copyTouchLinesToStatus(this);
+        }
         m_isFinished = true;
-        return result;
+        return touching;
     }
     m_unkF = 0xFE;
     clAABBox2D box;
     getAABBox(&box);
-    if (isEnabledLineWork(m_collStatus->m_collLineWorkArray[3])) {
-        clSegment2D downSegment;
-        getSegmentCompat(m_collStatus->m_collLineWorkArray[3].m_collision, &downSegment,
-                    m_collStatus->m_collLineWorkArray[3].m_collisionLine);
+    const grCollisionLineWork& down = m_collStatus->m_collLineWorkArray[3];
+    bool active;
+    if (isValidLineWork(down) && down.m_collisionJoint->m_0x54_4 && down.m_collision->m_isEnabled) {
+        active = true;
+    } else {
+        active = false;
+    }
+    if (active) {
+        // The status still has a down touch line: widen the swept box to it.
+        down.m_collision->getSegment(&downSegment, down.m_collisionLine, 0);
+        float minY = psMin(downSegment.m_segment.m_p0Pos.m_y, downSegment.m_segment.m_p1Pos.m_y);
+        float maxY = psMax(downSegment.m_segment.m_p0Pos.m_y, downSegment.m_segment.m_p1Pos.m_y);
+        box.m_unk2 = psMin(box.m_unk2, minY);
+        box.m_unk4 = psMax(box.m_unk4, maxY);
     }
     fn_801373E8(m_collStatus, &box);
     updateCollection(&box);
     m_unk224 = ground;
     // Remaining length to walk on the ground (m_unk10C): |dx| of the move, or measured along the sloped line
     // relative to the speed of the line the shape stands on.
-    Vec2f downNow = m_unk2bc->getDownPos();
-    Vec2f move = m_unk2c4->getDownPos() - downNow;
+    Vec2f from = m_unk2bc->getDownPos();
+    Vec2f to = m_unk2c4->getDownPos();
     m_unk10C = 0.0f;
-    if (!ignoreSlope) {
-        clSegment2D lineSegment;
-        getSegmentCompat(ground.m_collision, &lineSegment, ground.m_collisionLine);
-        Vec2f dir = lineSegment.m_p1Pos - lineSegment.m_p0Pos;
+    Vec2f move = to - from;
+    if (ignoreSlope) {
+        m_unk10C = fabsf(move.m_x);
+    } else {
+        ground.m_collision->getSegment(&lineSegment, ground.m_collisionLine, 0);
         Vec2f lineSpeed = m_collStatus->m_touchLineSpeed;
-        Vec2f relative = move - lineSpeed;
-        float ratio = __fabsf(lineSpeed.m_x) / (dir.m_x / dir.length());
-        if (lineSpeed.m_x * relative.m_x <= 0.0f) {
-            m_unk10C = ratio - __fabsf(relative.m_x);
+        move = move - lineSpeed;
+        float speed = fabsf(lineSpeed.m_x);
+        float lineLen = speed / ((lineSegment.m_segment.m_p1Pos.m_x - lineSegment.m_segment.m_p0Pos.m_x) / (lineSegment.m_segment.m_p1Pos - lineSegment.m_segment.m_p0Pos).length());
+        if (lineSpeed.m_x * move.m_x > 0.0f) {
+            m_unk10C = lineLen + fabsf(move.m_x);
             if (m_unk10C < 0.0f) {
                 m_unk10C = -m_unk10C;
             }
         } else {
-            m_unk10C = ratio + __fabsf(relative.m_x);
+            m_unk10C = lineLen - fabsf(move.m_x);
             if (m_unk10C < 0.0f) {
                 m_unk10C = -m_unk10C;
             }
         }
-    } else {
-        m_unk10C = __fabsf(move.m_x);
     }
     bool run = true;
     if (collection->m_lineWorks.m_num != 0) {
@@ -1579,7 +1598,7 @@ int grCollisionTest::testGround() {
             ground = m_unk31C;
             m_unk224 = ground;
         }
-        if ((m_unk2C8 & SIDE_RIGHT) && (m_unk2C8 & SIDE_LEFT)) {
+        if (m_sides2C8.m_right && m_sides2C8.m_left) {
             run = false;
             m_isFinished = true;
         }
@@ -1588,25 +1607,22 @@ int grCollisionTest::testGround() {
             return 1;
         }
     }
-    {
-        clSegment2D segment;
-        getSegmentCompat(ground.m_collision, &segment, ground.m_collisionLine);
-        Vec2f pos = m_unk2bc->getDownPos();
-        Vec2f projected;
-        segment.projectionX(pos, projected);
-        m_unk2bc->setDownPos(projected);
-    }
-    if (m_collStatus->m_setting == 2) {
-        // Already in the air (pushed off by the corrections): stop if the shape would turn around.
+    grCollSegmentEx groundSegment;
+    ground.m_collision->getSegment(&groundSegment, ground.m_collisionLine, 0);
+    Vec2f onDown;
+    groundSegment.m_segment.projectionX(Vec2f(m_unk2bc->getDownPos()), onDown);
+    m_unk2bc->setDownPos(onDown);
+    if (m_collStatus->m_unk9 == 2) {
+        // Was in the air before: stop if the shape would turn around.
         float prevX = m_unk2b8->getDownPos().m_x;
         float curX = m_unk2bc->getDownPos().m_x;
         float targetX = m_unk2c4->getDownPos().m_x;
-        useAjust = 0.0f <= (curX - prevX) * (targetX - curX);
-        if (!useAjust) {
+        if ((curX - prevX) * (targetX - curX) < 0.0f) {
             run = false;
             m_unk2c4->set(*m_unk2bc);
+            useAjust = false;
         }
-        if (m_touch[4].m_id != 0xFF && m_touch[5].m_id != 0xFF) {
+        if (m_touch[6].m_id != 0xFF && m_touch[7].m_id != 0xFF) {
             run = false;
             m_unk2c4->set(*m_unk2bc);
             useAjust = false;
@@ -1614,179 +1630,151 @@ int grCollisionTest::testGround() {
     }
     if (run) {
         grCollisionLineWork previous;
-        bool done;
-        do {
-            while (true) {
-                Vec2f startPos = m_unk2bc->getDownPos();
-                Vec2f checkPos = m_unk2bc->getDownPos();
-                int reachesEnd = checkMoveLenXDown(&checkPos, &ground);
-                int hasNext = 0;
-                if (reachesEnd) {
-                    hasNext = getNextGroundLine(&ground, &next);
-                }
-                calcNewShapeOnGround(&ground, reachesEnd);
-                int hit = 0;
-                if (m_collection->m_lineWorks.m_num != 0) {
-                    hit = testCollisionMainGround();
-                }
-                grCollisionLineWork current = ground;
-                if (hit) {
-                    previous = current;
+        Vec2f startPos;
+        grCollSegmentEx nextSegment;
+        while (true) {
+            startPos = m_unk2bc->getDownPos();
+            int reachesEnd = checkMoveLenXDown(addressOf(m_unk2bc->getDownPos()), work);
+            int hasNext = 0;
+            if (reachesEnd) {
+                hasNext = getNextGroundLine(work, &next);
+            }
+            calcNewShapeOnGround(work, reachesEnd);
+            if (m_collection->m_lineWorks.m_num != 0 ? testCollisionMainGround() : 0) {
+                // The swept shape hit something. Only a different ground line (touch id 3) continues the walk.
+                if (m_hit.m_id == 3 && ground != m_touch[3].m_lineWork) {
+                    grCollisionLineWork* hitLine = &m_touch[3].m_lineWork;
+                    grCollisionLineWork linked;
+                    bool done = false;
+                    if (isValidLineWork(previous) && *hitLine == previous) {
+                        done = true;
+                    } else if (work->isLinkNext(hitLine) && hitLine->getNext(&linked) && linked.m_collisionLine->m_isRight) {
+                        done = true;
+                    } else if (work->isLinkPrev(hitLine) && hitLine->getPrev(&linked) && linked.m_collisionLine->m_isLeft) {
+                        done = true;
+                    }
+                    ground = m_touch[3].m_lineWork;
+                    if (!done) {
+                        continue;
+                    }
+                    m_isFinished = true;
                     break;
                 }
-                if (!reachesEnd) {
-                    // The move ends on this line.
-                    m_unk2bc->set(*m_unk2c0);
-                    if (!testGroundLRWallCorrect(&ground, 0)) {
-                        m_touch[3].m_lineWork = ground;
-                        m_isFinished = true;
-                        stopEdgeCorrect(&ground);
-                    }
-                    goto finished;
-                }
-                if (!hasNext) {
-                    // End of the line chain.
-                    if (!stopEdgeCorrect(&ground)) {
-                        if (!testGroundLRWallCorrect(&ground, 1)) {
-                            m_collStatus->setStAir();
-                            m_unk2bc->set(*m_unk2c0);
-                            m_unk2c0->set(*m_unk2c4);
-                            if (!(m_unkE & DIR_RIGHT)) {
-                                if (m_collStatus->m_unkB == 1) {
-                                    m_collStatus->m_missStepR = true;
-                                }
-                            } else {
-                                if (m_collStatus->m_unkB == 0) {
-                                    m_collStatus->m_missStepL = true;
-                                }
-                            }
-                        }
-                    } else {
-                        updateTouchLine(3, &ground, 1.0f);
-                        m_isFinished = true;
-                    }
-                    goto finished;
-                }
-                // Go on with the next line of the chain.
-                ground = next;
-                m_unk224 = next;
-                previous = current;
-                updateTouchLine(3, &next, 1.0f);
-                clSegment2D nextSegment;
-                getSegmentCompat(next.m_collision, &nextSegment, next.m_collisionLine);
-                Vec2f joinPos;
-                if (!(m_unkE & DIR_RIGHT)) {
-                    if (nextSegment.m_p1Pos.m_x <= nextSegment.m_p0Pos.m_x) {
-                        joinPos = nextSegment.m_p0Pos;
-                    } else {
-                        joinPos = nextSegment.m_p1Pos;
-                    }
-                } else if (nextSegment.m_p1Pos.m_x <= nextSegment.m_p0Pos.m_x) {
-                    joinPos = nextSegment.m_p1Pos;
-                } else {
-                    joinPos = nextSegment.m_p0Pos;
-                }
-                m_unk2bc->setDownPos(joinPos);
-                Vec2f walked = m_unk2bc->getDownPos() - startPos;
-                m_unk10C = m_unk10C - walked.length();
-                if (m_unk10C <= 0.00001f) {
-                    m_isFinished = true;
-                    goto finished;
-                }
-            }
-            // The swept shape hit something. Only a different ground line (touch id 3) continues the walk.
-            if (m_hit.m_id != 3 || ground.m_collisionLine == m_touch[3].m_lineWork.m_collisionLine) {
                 updateTouchLine(3, &ground, 1.0f);
                 m_isFinished = true;
-                goto finished;
+                break;
             }
-            {
-                grCollisionLineWork* hitLine = &m_touch[3].m_lineWork;
-                grCollisionLineWork linked;
-                done = false;
-                if (isValid3(previous) && hitLine->m_collisionLine == previous.m_collisionLine) {
-                    done = true;
+            if (reachesEnd) {
+                if (hasNext) {
+                    // Go on with the next line of the chain.
+                    previous = ground;
+                    ground = next;
+                    m_unk224 = ground;
+                    updateTouchLine(3, &ground, 1.0f);
+                    ground.m_collision->getSegment(&nextSegment, ground.m_collisionLine, 0);
+                    Vec2f entry;
+                    if (m_unkE & DIR_RIGHT) {
+                        if (nextSegment.m_segment.m_p0Pos.m_x < nextSegment.m_segment.m_p1Pos.m_x) {
+                            entry = nextSegment.m_segment.m_p0Pos;
+                        } else {
+                            entry = nextSegment.m_segment.m_p1Pos;
+                        }
+                    } else {
+                        if (nextSegment.m_segment.m_p0Pos.m_x < nextSegment.m_segment.m_p1Pos.m_x) {
+                            entry = nextSegment.m_segment.m_p1Pos;
+                        } else {
+                            entry = nextSegment.m_segment.m_p0Pos;
+                        }
+                    }
+                    Vec2f pos = entry;
+                    m_unk2bc->setDownPos(pos);
+                    m_unk10C -= (m_unk2bc->getDownPos() - startPos).length();
+                    if (m_unk10C <= 0.00001f) {
+                        m_isFinished = true;
+                        break;
+                    }
                 } else {
-                    if (ground.isLinkNext(hitLine)) {
-                        if (hitLine->getNext(&linked) && linked.m_collisionLine->m_isRight) {
-                            done = true;
-                            goto joined;
+                    // End of the line chain.
+                    if (stopEdgeCorrect(work)) {
+                        updateTouchLine(3, &ground, 1.0f);
+                        m_isFinished = true;
+                    } else if (!testGroundLRWallCorrect(work, 1)) {
+                        m_collStatus->setStAir();
+                        m_unk2bc->set(*m_unk2c0);
+                        m_unk2c0->set(*m_unk2c4);
+                        if (m_unkE & DIR_RIGHT) {
+                            if (m_collStatus->m_unkB == 0) {
+                                m_collStatus->m_missStepL = true;
+                            }
+                        } else if (m_collStatus->m_unkB == 1) {
+                            m_collStatus->m_missStepR = true;
                         }
                     }
-                    if (ground.isLinkPrev(hitLine)) {
-                        if (hitLine->getPrev(&linked) && linked.m_collisionLine->m_isLeft) {
-                            done = true;
-                        }
-                    }
+                    break;
                 }
-            joined:
-                ground = *hitLine;
+            } else {
+                // The move ends on this line.
+                m_unk2bc->set(*m_unk2c0);
+                if (!testGroundLRWallCorrect(work, 0)) {
+                    m_touch[3].m_lineWork = ground;
+                    m_isFinished = true;
+                    stopEdgeCorrect(work);
+                }
+                break;
             }
-        } while (!done);
-        m_isFinished = true;
+        }
     }
-finished:
-    if (m_collStatus->m_setting == 1) {
+    if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
         ajustShapeUp();
         if (useAjust) {
             ajustShape();
         }
-        {
-            clSegment2D segment;
-            getSegmentCompat(ground.m_collision, &segment, ground.m_collisionLine);
-            Vec2f pos = m_unk2bc->getDownPos();
-            Vec2f projected;
-            segment.projectionX(pos, projected);
-            m_unk2bc->setDownPos(projected);
-        }
+        grCollSegmentEx endSegment;
+        ground.m_collision->getSegment(&endSegment, ground.m_collisionLine, 0);
+        Vec2f onDown;
+        endSegment.m_segment.projectionX(Vec2f(m_unk2bc->getDownPos()), onDown);
+        m_unk2bc->setDownPos(onDown);
         m_unk224 = ground;
         lastCorrection();
         grCollisionLineWork lower;
         grCollisionLineWork* cur = &m_touch[3].m_lineWork;
-        Vec2f downPos = m_unk2bc->getDownPos();
-        if (!cur->getPosXDownLine(downPos.m_x, &lower)) {
-            grCollisionLineWork neighbor;
+        if (cur->getPosXDownLine(m_unk2bc->getDownPos().m_x, &lower)) {
+            if (isValidLineWork(lower) && *cur != lower) {
+                grCollSegmentEx lowerSegment;
+                const grCollisionLineWork& link = lower; // MATCH-ONLY: a reference reloads the line
+                lower.m_collision->getSegment(&lowerSegment, link.m_collisionLine, 0);
+                Vec2f onDown;
+                lowerSegment.m_segment.projectionX(Vec2f(m_unk2bc->getDownPos()), onDown);
+                m_unk2bc->setDownPos(onDown);
+                m_touch[3].m_lineWork = lower;
+            }
+        } else {
             clSegment2D curSegment;
+            grCollisionLineWork neighbor;
             cur->m_collision->getSegment(&curSegment, cur->m_collisionLine);
-            Vec2f p = m_unk2bc->getDownPos();
-            bool keepGround = false;
-            if (p.m_x <= curSegment.m_p0Pos.m_x && __fabsf(p.m_x - curSegment.m_p0Pos.m_x) < 1.0f) {
-                if (cur->getPrev(&neighbor) && neighbor.m_collisionLine->m_isLeft) {
-                    keepGround = true;
-                }
-            }
-            if (!keepGround && curSegment.m_p1Pos.m_x <= p.m_x && __fabsf(p.m_x - curSegment.m_p1Pos.m_x) < 1.0f) {
-                if (cur->getNext(&neighbor) && neighbor.m_collisionLine->m_isRight) {
-                    keepGround = true;
-                }
-            }
-            if (!keepGround) {
+            Vec2f pos = m_unk2bc->getDownPos();
+            // The shape stays on the ground only next to a wall that starts at the end of the line.
+            if (!(pos.m_x <= curSegment.m_p0Pos.m_x && fabsf(pos.m_x - curSegment.m_p0Pos.m_x) < 1.0f && cur->getPrev(&neighbor)
+                  && neighbor.m_collisionLine->m_isLeft)
+                && !(curSegment.m_p1Pos.m_x <= pos.m_x && fabsf(pos.m_x - curSegment.m_p1Pos.m_x) < 1.0f && cur->getNext(&neighbor)
+                     && neighbor.m_collisionLine->m_isRight)) {
                 m_collStatus->setStAir();
             }
-        } else if (isValidLineWork(lower) && cur->m_collisionLine != lower.m_collisionLine) {
-            clSegment2D lowerSegment;
-            lower.m_collision->getSegment(&lowerSegment, lower.m_collisionLine);
-            Vec2f pos = m_unk2bc->getDownPos();
-            Vec2f projected;
-            lowerSegment.projectionX(pos, projected);
-            m_unk2bc->setDownPos(projected);
-            *cur = lower;
         }
-        if (m_collStatus->m_setting == 1) {
+        if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
             clSegment2D curSegment;
             cur->m_collision->getSegment(&curSegment, cur->m_collisionLine);
-            Vec2f pos = m_unk2bc->getDownPos();
             Vec2f projected;
-            curSegment.projectionX(pos, projected);
-            m_unk2bc->modifyDownY(projected.m_y + 0.01f);
+            curSegment.projectionX(m_unk2bc->getDownPos(), projected);
+            m_unk2bc->modifyDownY(0.01f + projected.m_y);
         }
     }
     m_unkF |= 6;
     m_collStatus->m_currentCollShape->set(*m_unk2bc);
     if (m_collStatus->m_setting == 2) {
-        *((u8*)m_collStatus + 0x75) = 0; // HYPOTHESIS: clears all eight touch flags
-    } else {
-        copyTouchLinesToStatus(*this);
+        m_collStatus->m_touchBits = 0;
+    } else if (m_touchMask != 0) {
+        copyTouchLinesToStatus(this);
     }
     return !m_collStatus->m_touchDown;
 }
@@ -1801,27 +1789,29 @@ int grCollisionTest::testGroundLRWallCorrect(grCollisionLineWork* lineWork, int 
     grCollisionLineWork other;
     grCollisionLineWork neighbor;
     clSegment2D segment;
+    Vec2f pos;
+    Vec2f diff;
+    Vec2f proj;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine);
     if (m_unkE & DIR_RIGHT) {
         Vec2f right = m_unk2bc->getRightPos();
         if (!(right.m_x < segment.m_p1Pos.m_x)) {
             lineWork->getNext(&neighbor);
-            if (isValidLineWork(neighbor) && neighbor.m_collisionLine->m_isRight) {
+            if (isValidLineWork(neighbor) && lineIsRight(&neighbor)) {
                 neighbor.m_collision->getSegment(&segment, neighbor.m_collisionLine);
                 if (segment.m_p0Pos.m_y > right.m_y) {
                     if (segment.m_p0Pos.m_x <= right.m_x) {
                         Vec2f offset(segment.m_p0Pos.m_x - right.m_x, 0.0f);
-                        Vec2f pos = right + offset;
+                        pos = right + offset;
                         m_unk2bc->setRightPos(pos);
                         result = 1;
                     }
                 } else if (neighbor.getPosYRightLine(right.m_y, &other)) {
                     other.m_collision->getSegment(&segment, other.m_collisionLine);
-                    Vec2f proj;
                     if (segment.projectionY(right, proj)) {
-                        Vec2f diff = (proj - right) + Vec2f(-0.01f, 0.0f);
+                        diff = (proj - right) + Vec2f(-0.01f, 0.0f);
                         if (diff.m_x < 0.0f) {
-                            proj.m_x = proj.m_x - 0.01f;
+                            proj.m_x -= 0.01f;
                             m_unk2bc->setRightPos(proj);
                             result = 1;
                         }
@@ -1832,7 +1822,8 @@ int grCollisionTest::testGroundLRWallCorrect(grCollisionLineWork* lineWork, int 
                     m_collStatus->m_touchRight = true;
                 } else if (snapToEdge) {
                     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine);
-                    Vec2f pos(segment.m_p1Pos.m_x - 0.01f, segment.m_p1Pos.m_y);
+                    pos = segment.m_p1Pos;
+                    pos.m_x -= 0.01f;
                     m_unk2bc->setDownPos(pos);
                     result = 1;
                 }
@@ -1842,22 +1833,21 @@ int grCollisionTest::testGroundLRWallCorrect(grCollisionLineWork* lineWork, int 
         Vec2f left = m_unk2bc->getLeftPos();
         if (!(segment.m_p0Pos.m_x < left.m_x)) {
             lineWork->getPrev(&neighbor);
-            if (isValidLineWork(neighbor) && neighbor.m_collisionLine->m_isLeft) {
+            if (isValidLineWork(neighbor) && lineIsLeft(&neighbor)) {
                 neighbor.m_collision->getSegment(&segment, neighbor.m_collisionLine);
                 if (segment.m_p1Pos.m_y > left.m_y) {
                     if (left.m_x <= segment.m_p1Pos.m_x) {
                         Vec2f offset(segment.m_p1Pos.m_x - left.m_x, 0.0f);
-                        Vec2f pos = left + offset;
+                        pos = left + offset;
                         m_unk2bc->setLeftPos(pos);
                         result = 1;
                     }
                 } else if (neighbor.getPosYLeftLine(left.m_y, &other)) {
                     other.m_collision->getSegment(&segment, other.m_collisionLine);
-                    Vec2f proj;
                     if (segment.projectionY(left, proj)) {
-                        Vec2f diff = (proj - left) + Vec2f(0.01f, 0.0f);
+                        diff = (proj - left) + Vec2f(0.01f, 0.0f);
                         if (diff.m_x > 0.0f) {
-                            proj.m_x = proj.m_x + 0.01f;
+                            proj.m_x += 0.01f;
                             m_unk2bc->setLeftPos(proj);
                             result = 1;
                         }
@@ -1868,7 +1858,8 @@ int grCollisionTest::testGroundLRWallCorrect(grCollisionLineWork* lineWork, int 
                     m_collStatus->m_touchLeft = true;
                 } else if (snapToEdge) {
                     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine);
-                    Vec2f pos(segment.m_p0Pos.m_x + 0.01f, segment.m_p0Pos.m_y);
+                    pos = segment.m_p0Pos;
+                    pos.m_x += 0.01f;
                     m_unk2bc->setDownPos(pos);
                     result = 1;
                 }
@@ -1885,7 +1876,7 @@ int grCollisionTest::testGroundLRWallCorrect(grCollisionLineWork* lineWork, int 
 // With the status' "stop at the edge" flag set, keeps the shape's bottom point on the ground line: moves the point
 // just inside the nearer end of the line (0.01 margin) unless the move is heading back towards the line.
 // Returns 1 when the shape was corrected.
-int grCollisionTest::stopEdgeCorrect(grCollisionLineWork* lineWork) {
+int grCollisionTest::stopEdgeCorrect(const grCollisionLineWork* lineWork) {
     int result = 0;
     if (m_collStatus->m_cliffStop) {
         do {
@@ -1914,7 +1905,6 @@ int grCollisionTest::stopEdgeCorrect(grCollisionLineWork* lineWork) {
 
 extern grCollisionManager* lbl_805A0360; // the collision manager singleton
 
-
 // HYPOTHESIS: grCollisionLineWork::getUpRightLine / getUpLeftLine (0x80116B1C / 0x80116CD8): the line above that continues to the right / left.
 
 // HYPOTHESIS: grCollStatus::getCliffCheckBoxPre / getCliffCheckBoxCur (0x80135BA0 / 0x80135B94): the box the cliff check covers before / now.
@@ -1926,117 +1916,36 @@ extern "C" void fn_80135B94(grCollStatus* status, clAABBox2D* out);
 struct grCollRay2D {
     Vec2f m_pos;
     Vec2f m_vec;
+
+    grCollRay2D(const Vec2f& pos, const Vec2f& vec) : m_pos(pos), m_vec(vec) { }
 };
 
 // Touch ids (grCollStatus::TouchId) of the left and right sides: Left, UpLeft, DownLeft / Right, UpRight, DownRight.
 static const int sCliffLeftTouch[3] = { 1, 4, 6 };
 static const int sCliffRightTouch[3] = { 2, 5, 7 };
 
-
-// Bytes 16 and 17 of a line (the m_noAttach.. flags and the material) as one halfword; the wall tests mask it with
-// grCollStatus::m_exclusiveLineAttr to skip lines of excluded kinds.
-static inline u16 getLineAttr(grCollisionLine* line) {
-    return *(u16*)((u8*)line + 0x10);
-}
-
-
-
-
-// The corner of the target shape is beyond the end of the current wall line (in the direction of the move).
-static inline bool isBeyondLine(u8 dir, const Vec2f& target, float minY, float maxY) {
-    bool beyond = false;
-    if ((dir & grCollisionTest::DIR_UP) && target.m_y > maxY) {
-        beyond = true;
-    } else if ((dir & grCollisionTest::DIR_DOWN) && target.m_y < minY) {
-        beyond = true;
-    }
-    return beyond;
-}
-
-// As isBeyondLine for the ceiling: the x range of the line against the target corner, in the direction of the move.
-static inline bool isBeyondLineX(u8 dir, const Vec2f& target, float minX, float maxX) {
-    bool beyond = false;
-    if ((dir & grCollisionTest::DIR_RIGHT) && target.m_x > maxX) {
-        beyond = true;
-    } else if ((dir & grCollisionTest::DIR_LEFT) && target.m_x < minX) {
-        beyond = true;
-    }
-    return beyond;
-}
-
-static inline bool isSameLine(grCollisionLine* a, grCollisionLine* b) {
-    bool same = false;
-    if (a == b) {
-        same = true;
-    }
-    return same;
-}
-
-// True when all three pointers of the line work are set.
-static inline bool isLinkedLineWork(grCollisionLineWork* lineWork) {
-    bool linked = false;
-    if (lineWork->m_collisionLine != NULL && lineWork->m_collisionJoint != NULL && lineWork->m_collision != NULL) {
-        linked = true;
-    }
-    return linked;
-}
-
-
-// Starts a wall/ceiling test: the whole move is still to do and no touch has been recorded.
-static inline void resetTouchRates(grCollisionTest* test) {
-    test->m_unk8 = 1.0f;
-    for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
-        test->m_touch[i].m_rate = 1.0f;
-    }
-    clearTouchRecord(&test->m_hit);
-}
-
-static inline void clearTouchRecordsAndMask(grCollisionTest* test) {
-    test->m_touchMask = 0;
-    for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
-        clearTouchRecord(&test->m_touch[i]);
-    }
-    clearTouchRecord(&test->m_hit);
-}
-
-// Publishes the recorded touch lines to the status.
-static inline void copyTouchLinesToStatus(grCollisionTest* test) {
-    for (int i = 0; i < grCollisionTest::TOUCH_NUM; i++) {
-        grCollTouchRecord* record = &test->m_touch[i];
-        if (isActiveLineWork(&record->m_lineWork)) {
-            test->m_collStatus->m_collLineWorkArray[i] = record->m_lineWork;
-        }
-    }
-}
-
-
 // Right-wall test of the moving shape: slides the right corner along the wall line touched last frame (m_touch[2]),
 // stepping to the connected wall line while the corner leaves the current one, until the swept area hits something.
 // When the wall ends the shape goes to the air (or follows the neighbouring ceiling/floor line). Returns the "touching" bit.
 int grCollisionTest::testRightWallMain() {
-    bool flag = false;
     m_unk2D0 = 3; // HYPOTHESIS: which test is running (3 = right wall)
     grCollSegmentEx seg;
     grCollSegmentEx nextSeg;
     grCollisionLineWork wall;
     grCollisionLineWork next;
+    grCollisionLineWork* work = &wall;
     resetTouchRates(this);
     m_unkF = 0xF9;
     m_collStatus->m_unkA4 = m_unk2bc->getRightPos();
     wall = m_touch[2].m_lineWork;
-    if (isActiveLineWork(&wall)) {
-        flag = true;
-    } else {
-        flag = false;
-    }
-    if (!flag) {
+    if (!isActiveLineWork(&wall)) {
         m_collStatus->setStAir();
         return 0;
     }
     if (m_collStatus->m_isCalcLineMove) {
         Vec2f newPos;
         Vec2f offset;
-        calcOffsetVector(&wall, addressOf(m_unk2bc->getRightPos()), &newPos, &offset);
+        calcOffsetVector(work, addressOf(m_unk2bc->getRightPos()), &newPos, &offset);
         m_unk2bc->setRightPos(newPos);
     }
     if (m_collStatus->m_unk6C == 1 && (m_collStatus->m_unk6D & 4)) {
@@ -2052,95 +1961,96 @@ int grCollisionTest::testRightWallMain() {
     float rate = 1.0f;
     int touchId = 2;
     while (true) {
-        const Vec2f& target = m_unk2c4->getRightPos();
+        const Vec2f* target = addressOf(m_unk2c4->getRightPos());
+        bool leaves = false;
         wall.m_collision->getSegment(&seg, wall.m_collisionLine, 0);
-        float y0 = seg.m_segment.m_p0Pos.m_y;
-        float y1 = seg.m_segment.m_p1Pos.m_y;
-        float maxY = psMax(y0, y1);
-        float minY = psMin(y0, y1);
-        bool leaves = isBeyondLine(m_unkE, target, minY, maxY);
+        float maxY;
+        float minY;
+        float end = seg.m_segment.m_p1Pos.m_y;
+        float start = seg.m_segment.m_p0Pos.m_y;
+        minY = psMin(start, end);
+        maxY = psMax(start, end);
+        if ((m_unkE & DIR_UP) && target->m_y > maxY) {
+            leaves = true;
+        } else if ((m_unkE & DIR_DOWN) && target->m_y < minY) {
+            leaves = true;
+        }
         int found = 0;
         if (leaves) {
-            found = getNextRightLine(&wall, &next);
+            found = getNextRightLine(work, &next);
         }
-        calcNewShapeOnRight(&wall);
-        int hit;
-        if (m_collection->m_lineWorks.m_num == 0) {
-            hit = 0;
-        } else {
-            hit = testCollisionMain();
-        }
-        if (hit) {
+        calcNewShapeOnRight(work);
+        if (m_collection->m_lineWorks.m_num != 0 ? testCollisionMain() : 0) {
             m_isFinished = true;
-            goto adjust;
-        }
-        if (!leaves) {
-            m_isFinished = true;
-            m_unk2bc->set(*m_unk2c0);
-            goto adjust;
-        }
-        if (!found) {
             break;
         }
-        wall = next;
-        updateTouchLine(touchId, &wall, rate);
-        wall.m_collision->getSegment(&nextSeg, wall.m_collisionLine, 0);
-        Vec2f pos;
-        if (m_unkE & DIR_UP) {
-            if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
-                pos = nextSeg.m_segment.m_p0Pos;
-            } else {
-                pos = nextSeg.m_segment.m_p1Pos;
-            }
-        } else {
-            if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
-                pos = nextSeg.m_segment.m_p1Pos;
-            } else {
-                pos = nextSeg.m_segment.m_p0Pos;
-            }
-        }
-        m_unk2bc->setRightPos(Vec2f(pos));
-    }
-    {
-        // no further wall line: the shape leaves the wall
-        m_collStatus->setStAir();
-        clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 2);
-        grCollisionLineWork neighbor;
-        clSegment2D wallSeg;
-        wall.m_collision->getSegment(&wallSeg, wall.m_collisionLine);
-        if (m_unkE & DIR_UP) {
-            if (wall.getNext(&neighbor) && neighbor.m_collisionLine->m_isUpper) {
-                clSegment2D neighborSeg;
-                neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
-                Vec2f top = m_unk2bc->getTopPos();
-                Vec2f onLine;
-                if (neighborSeg.projectionX(top, onLine) && onLine.m_y < top.m_y) {
-                    m_unk2bc->setTopPos(onLine);
+        if (leaves) {
+            if (found) {
+                wall = next;
+                updateTouchLine(touchId, &wall, rate);
+                wall.m_collision->getSegment(&nextSeg, wall.m_collisionLine, 0);
+                Vec2f entry;
+                if (m_unkE & DIR_UP) {
+                    if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
+                        entry = nextSeg.m_segment.m_p0Pos;
+                    } else {
+                        entry = nextSeg.m_segment.m_p1Pos;
+                    }
+                } else {
+                    if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
+                        entry = nextSeg.m_segment.m_p1Pos;
+                    } else {
+                        entry = nextSeg.m_segment.m_p0Pos;
+                    }
                 }
-                m_isFinished = true;
+                Vec2f pos = entry;
+                m_unk2bc->setRightPos(pos);
             } else {
-                Vec2f pos(wallSeg.m_p1Pos.m_x, wallSeg.m_p1Pos.m_y + 0.01f);
+                // no further wall line: the shape leaves the wall
+                m_collStatus->setStAir();
+                clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 2);
+                grCollisionLineWork neighbor;
+                clSegment2D wallSeg;
+                clSegment2D neighborSeg;
+                Vec2f pos;
+                Vec2f onLine;
+                wall.m_collision->getSegment(&wallSeg, wall.m_collisionLine);
+                if (m_unkE & DIR_UP) {
+                    if (work->getNext(&neighbor) && lineIsUpper(&neighbor)) {
+                        neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
+                        Vec2f top = m_unk2bc->getTopPos();
+                        if (neighborSeg.projectionX(top, onLine) && onLine.m_y < top.m_y) {
+                            m_unk2bc->setTopPos(onLine);
+                        }
+                        m_isFinished = true;
+                        break;
+                    }
+                    pos = wallSeg.m_p1Pos;
+                    pos.m_y += 0.01f;
+                } else {
+                    if (work->getPrev(&neighbor) && lineIsUnder(&neighbor) &&
+                        !(neighbor.m_collisionLine->m_unk10 & m_exclusiveLineAttr)) {
+                        neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
+                        Vec2f down = m_unk2bc->getDownPos();
+                        if (neighborSeg.projectionX(down, onLine) && onLine.m_y > down.m_y) {
+                            m_unk2bc->setDownPos(onLine);
+                        }
+                        m_isFinished = true;
+                        break;
+                    }
+                    pos.m_x = wallSeg.m_p0Pos.m_x;
+                    pos.m_y = wallSeg.m_p0Pos.m_y - 0.01f;
+                }
                 m_unk2bc->setRightPos(pos);
                 clearTouchRecordsAndMask(this);
+                break;
             }
         } else {
-            if (wall.getPrev(&neighbor) && neighbor.m_collisionLine->m_isUnder && !(getLineAttr(neighbor.m_collisionLine) & m_exclusiveLineAttr)) {
-                clSegment2D neighborSeg;
-                neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
-                Vec2f down = m_unk2bc->getDownPos();
-                Vec2f onLine;
-                if (neighborSeg.projectionX(down, onLine) && onLine.m_y > down.m_y) {
-                    m_unk2bc->setDownPos(onLine);
-                }
-                m_isFinished = true;
-            } else {
-                Vec2f pos(wallSeg.m_p0Pos.m_x, wallSeg.m_p0Pos.m_y - 0.01f);
-                m_unk2bc->setRightPos(pos);
-                clearTouchRecordsAndMask(this);
-            }
+            m_isFinished = true;
+            m_unk2bc->set(*m_unk2c0);
+            break;
         }
     }
-adjust:
     if (!m_isFinished) {
         m_unk2c0->set(*m_unk2c4);
     }
@@ -2162,31 +2072,26 @@ adjust:
 // stepping to the connected wall line while the corner leaves the current one, until the swept area hits something.
 // When the wall ends the shape goes to the air (or follows the neighbouring ceiling/floor line). Returns the "touching" bit.
 int grCollisionTest::testLeftWallMain() {
-    bool flag = false;
     m_unk2D0 = 2; // HYPOTHESIS: which test is running (2 = left wall)
     grCollSegmentEx seg;
     grCollSegmentEx nextSeg;
+    clAABBox2D box;
     grCollisionLineWork wall;
     grCollisionLineWork next;
+    grCollisionLineWork* work = &wall;
     resetTouchRates(this);
-    clAABBox2D box;
     getAABBox(&box); // HYPOTHESIS: the original computes the swept box here but does not use it
     m_collStatus->m_unk9C = m_unk2bc->getLeftPos();
     m_unkF = 0xF9;
     wall = m_touch[1].m_lineWork;
-    if (isActiveLineWork(&wall)) {
-        flag = true;
-    } else {
-        flag = false;
-    }
-    if (!flag) {
+    if (!isActiveLineWork(&wall)) {
         m_collStatus->setStAir();
         return 0;
     }
     if (m_collStatus->m_isCalcLineMove) {
         Vec2f newPos;
         Vec2f offset;
-        calcOffsetVector(&wall, addressOf(m_unk2bc->getLeftPos()), &newPos, &offset);
+        calcOffsetVector(work, addressOf(m_unk2bc->getLeftPos()), &newPos, &offset);
         m_unk2bc->setLeftPos(newPos);
     }
     if (m_collStatus->m_unk6C == 1 && (m_collStatus->m_unk6D & 2)) {
@@ -2202,95 +2107,96 @@ int grCollisionTest::testLeftWallMain() {
     float rate = 1.0f;
     int touchId = 1;
     while (true) {
-        const Vec2f& target = m_unk2c4->getLeftPos();
+        const Vec2f* target = addressOf(m_unk2c4->getLeftPos());
+        bool leaves = false;
         wall.m_collision->getSegment(&seg, wall.m_collisionLine, 0);
-        float y0 = seg.m_segment.m_p0Pos.m_y;
-        float y1 = seg.m_segment.m_p1Pos.m_y;
-        float maxY = psMax(y0, y1);
-        float minY = psMin(y0, y1);
-        bool leaves = isBeyondLine(m_unkE, target, minY, maxY);
+        float maxY;
+        float minY;
+        float end = seg.m_segment.m_p1Pos.m_y;
+        float start = seg.m_segment.m_p0Pos.m_y;
+        minY = psMin(start, end);
+        maxY = psMax(start, end);
+        if ((m_unkE & DIR_UP) && target->m_y > maxY) {
+            leaves = true;
+        } else if ((m_unkE & DIR_DOWN) && target->m_y < minY) {
+            leaves = true;
+        }
         int found = 0;
         if (leaves) {
-            found = getNextLeftLine(&wall, &next);
+            found = getNextLeftLine(work, &next);
         }
-        calcNewShapeOnLeft(&wall);
-        int hit;
-        if (m_collection->m_lineWorks.m_num == 0) {
-            hit = 0;
-        } else {
-            hit = testCollisionMain();
-        }
-        if (hit) {
+        calcNewShapeOnLeft(work);
+        if (m_collection->m_lineWorks.m_num != 0 ? testCollisionMain() : 0) {
             m_isFinished = true;
-            goto adjust;
-        }
-        if (!leaves) {
-            m_isFinished = true;
-            m_unk2bc->set(*m_unk2c0);
-            goto adjust;
-        }
-        if (!found) {
             break;
         }
-        wall = next;
-        updateTouchLine(touchId, &wall, rate);
-        wall.m_collision->getSegment(&nextSeg, wall.m_collisionLine, 0);
-        Vec2f pos;
-        if (m_unkE & DIR_UP) {
-            if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
-                pos = nextSeg.m_segment.m_p0Pos;
-            } else {
-                pos = nextSeg.m_segment.m_p1Pos;
-            }
-        } else {
-            if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
-                pos = nextSeg.m_segment.m_p1Pos;
-            } else {
-                pos = nextSeg.m_segment.m_p0Pos;
-            }
-        }
-        m_unk2bc->setLeftPos(Vec2f(pos));
-    }
-    {
-        // no further wall line: the shape leaves the wall
-        m_collStatus->setStAir();
-        clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 1);
-        grCollisionLineWork neighbor;
-        clSegment2D wallSeg;
-        wall.m_collision->getSegment(&wallSeg, wall.m_collisionLine);
-        if (m_unkE & DIR_UP) {
-            if (wall.getPrev(&neighbor) && neighbor.m_collisionLine->m_isUpper) {
-                clSegment2D neighborSeg;
-                neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
-                Vec2f top = m_unk2bc->getTopPos();
-                Vec2f onLine;
-                if (neighborSeg.projectionX(top, onLine) && onLine.m_y < top.m_y) {
-                    m_unk2bc->setTopPos(onLine);
+        if (leaves) {
+            if (found) {
+                wall = next;
+                updateTouchLine(touchId, &wall, rate);
+                wall.m_collision->getSegment(&nextSeg, wall.m_collisionLine, 0);
+                Vec2f entry;
+                if (m_unkE & DIR_UP) {
+                    if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
+                        entry = nextSeg.m_segment.m_p0Pos;
+                    } else {
+                        entry = nextSeg.m_segment.m_p1Pos;
+                    }
+                } else {
+                    if (nextSeg.m_segment.m_p0Pos.m_y < nextSeg.m_segment.m_p1Pos.m_y) {
+                        entry = nextSeg.m_segment.m_p1Pos;
+                    } else {
+                        entry = nextSeg.m_segment.m_p0Pos;
+                    }
                 }
-                m_isFinished = true;
+                Vec2f pos = entry;
+                m_unk2bc->setLeftPos(pos);
             } else {
-                Vec2f pos(wallSeg.m_p0Pos.m_x, wallSeg.m_p0Pos.m_y + 0.01f);
+                // no further wall line: the shape leaves the wall
+                m_collStatus->setStAir();
+                clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 1);
+                grCollisionLineWork neighbor;
+                clSegment2D wallSeg;
+                clSegment2D neighborSeg;
+                Vec2f pos;
+                Vec2f onLine;
+                wall.m_collision->getSegment(&wallSeg, wall.m_collisionLine);
+                if (m_unkE & DIR_UP) {
+                    if (work->getPrev(&neighbor) && lineIsUpper(&neighbor)) {
+                        neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
+                        Vec2f top = m_unk2bc->getTopPos();
+                        if (neighborSeg.projectionX(top, onLine) && onLine.m_y < top.m_y) {
+                            m_unk2bc->setTopPos(onLine);
+                            m_isFinished = true;
+                            break;
+                        }
+                    }
+                    pos = wallSeg.m_p0Pos;
+                    pos.m_y += 0.01f;
+                } else {
+                    if (work->getNext(&neighbor) && lineIsUnder(&neighbor) &&
+                        !(neighbor.m_collisionLine->m_unk10 & m_exclusiveLineAttr)) {
+                        neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
+                        Vec2f down = m_unk2bc->getDownPos();
+                        if (neighborSeg.projectionX(down, onLine) && onLine.m_y > down.m_y) {
+                            m_unk2bc->setDownPos(onLine);
+                            m_isFinished = true;
+                            break;
+                        }
+                    }
+                    pos.m_x = wallSeg.m_p1Pos.m_x;
+                    pos.m_y = wallSeg.m_p1Pos.m_y - 0.01f;
+                }
                 m_unk2bc->setLeftPos(pos);
                 clearTouchRecordsAndMask(this);
+                break;
             }
         } else {
-            if (wall.getNext(&neighbor) && neighbor.m_collisionLine->m_isUnder && !(getLineAttr(neighbor.m_collisionLine) & m_exclusiveLineAttr)) {
-                clSegment2D neighborSeg;
-                neighbor.m_collision->getSegment(&neighborSeg, neighbor.m_collisionLine);
-                Vec2f down = m_unk2bc->getDownPos();
-                Vec2f onLine;
-                if (neighborSeg.projectionX(down, onLine) && onLine.m_y > down.m_y) {
-                    m_unk2bc->setDownPos(onLine);
-                }
-                m_isFinished = true;
-            } else {
-                Vec2f pos(wallSeg.m_p1Pos.m_x, wallSeg.m_p1Pos.m_y - 0.01f);
-                m_unk2bc->setLeftPos(pos);
-                clearTouchRecordsAndMask(this);
-            }
+            m_isFinished = true;
+            m_unk2bc->set(*m_unk2c0);
+            break;
         }
     }
-adjust:
     if (!m_isFinished) {
         m_unk2c0->set(*m_unk2c4);
     }
@@ -2313,19 +2219,21 @@ adjust:
 // When the ceiling ends the shape follows the neighbouring wall line or the touch is dropped. Returns the "touching" bit.
 int grCollisionTest::testTopMain() {
     m_unk2D0 = 1; // HYPOTHESIS: which test is running (1 = ceiling)
+    grCollSegmentEx lineSeg;
     grCollSegmentEx seg;
     grCollSegmentEx nextSeg;
+    clAABBox2D box;
     grCollisionLineWork wall;
     grCollisionLineWork next;
+    grCollisionLineWork* work = &wall;
     resetTouchRates(this);
-    clAABBox2D box;
     getAABBox(&box);
     m_collStatus->m_unk94 = m_unk2bc->getTopPos();
     wall = m_touch[0].m_lineWork;
     if (m_collStatus->m_isCalcLineMove) {
         Vec2f newPos;
         Vec2f offset;
-        calcOffsetVector(&wall, addressOf(m_unk2bc->getTopPos()), &newPos, &offset);
+        calcOffsetVector(work, addressOf(m_unk2bc->getTopPos()), &newPos, &offset);
         m_unk2bc->setTopPos(newPos);
     }
     m_unkF = 0xF6;
@@ -2344,12 +2252,11 @@ int grCollisionTest::testTopMain() {
         // the status still has an up touch line: widen the sweep box to the line so it is collected too
         float height = m_unk2c0->getHeight();
         Vec2f top = m_unk2bc->getTopPos();
-        grCollisionLineWork* upLine = &status->m_collLineWorkArray[0];
-        upLine->m_collision->getSegment(&seg, upLine->m_collisionLine, 0);
-        float maxY = psMax(seg.m_segment.m_p0Pos.m_y, seg.m_segment.m_p1Pos.m_y);
-        float minY = psMin(seg.m_segment.m_p0Pos.m_y, seg.m_segment.m_p1Pos.m_y);
-        box.m_unk2 = psMin(box.m_unk2, psMin(maxY, top.m_y - height));
-        box.m_unk4 = psMax(box.m_unk4, minY);
+        status->m_collLineWorkArray[0].m_collision->getSegment(&lineSeg, status->m_collLineWorkArray[0].m_collisionLine, 0);
+        float minY = psMin(lineSeg.m_segment.m_p0Pos.m_y, lineSeg.m_segment.m_p1Pos.m_y);
+        float maxY = psMax(lineSeg.m_segment.m_p0Pos.m_y, lineSeg.m_segment.m_p1Pos.m_y);
+        box.m_unk2 = psMin(box.m_unk2, psMin(minY, top.m_y - height));
+        box.m_unk4 = psMax(box.m_unk4, maxY);
     }
     box.m_unk2 -= m_unk2bc->getCenterPos().m_y - m_unk2bc->getDownPos().m_y;
     box.m_unk1 -= m_unk2bc->getCenterPos().m_x - m_unk2bc->getLeftPos().m_x;
@@ -2358,86 +2265,97 @@ int grCollisionTest::testTopMain() {
     float rate = 1.0f;
     int touchId = 0;
     while (true) {
+        const Vec2f* target = addressOf(m_unk2c4->getTopPos());
+        bool leaves = false;
         wall.m_collision->getSegment(&seg, wall.m_collisionLine, 0);
-        float x0 = seg.m_segment.m_p0Pos.m_x;
-        float x1 = seg.m_segment.m_p1Pos.m_x;
-        float maxX = psMax(x0, x1);
-        float minX = psMin(x0, x1);
-        bool leaves = isBeyondLineX(m_unkE, m_unk2c4->getTopPos(), minX, maxX);
+        float maxX;
+        float minX;
+        float end = seg.m_segment.m_p1Pos.m_x;
+        float start = seg.m_segment.m_p0Pos.m_x;
+        minX = psMin(start, end);
+        maxX = psMax(start, end);
+        if ((m_unkE & DIR_RIGHT) && target->m_x > maxX) {
+            leaves = true;
+        } else if ((m_unkE & DIR_LEFT) && target->m_x < minX) {
+            leaves = true;
+        }
         int found = 0;
         if (leaves) {
-            found = getNextTopLine(&wall, &next);
+            found = getNextTopLine(work, &next);
         }
-        calcNewShapeOnTop(&wall);
-        int hit;
-        if (m_collection->m_lineWorks.m_num == 0) {
-            hit = 0;
-        } else {
-            hit = testCollisionMain();
-        }
-        if (hit) {
+        calcNewShapeOnTop(work);
+        if (m_collection->m_lineWorks.m_num != 0 ? testCollisionMain() : 0) {
             m_unk2c0->set(*m_unk2bc);
             m_isFinished = true;
-            goto adjust;
-        }
-        if (!leaves) {
-            m_isFinished = true;
-            m_unk2bc->set(*m_unk2c0);
-            goto adjust;
-        }
-        if (!found) {
             break;
         }
-        wall = next;
-        updateTouchLine(touchId, &wall, rate);
-        wall.m_collision->getSegment(&nextSeg, wall.m_collisionLine, 0);
-        Vec2f pos;
-        if (m_unkE & DIR_RIGHT) {
-            if (nextSeg.m_segment.m_p0Pos.m_x < nextSeg.m_segment.m_p1Pos.m_x) {
-                pos = nextSeg.m_segment.m_p0Pos;
+        if (leaves) {
+            if (found) {
+                wall = next;
+                updateTouchLine(touchId, &wall, rate);
+                wall.m_collision->getSegment(&nextSeg, wall.m_collisionLine, 0);
+                Vec2f entry;
+                if (m_unkE & DIR_RIGHT) {
+                    if (nextSeg.m_segment.m_p0Pos.m_x < nextSeg.m_segment.m_p1Pos.m_x) {
+                        entry = nextSeg.m_segment.m_p0Pos;
+                    } else {
+                        entry = nextSeg.m_segment.m_p1Pos;
+                    }
+                } else {
+                    if (nextSeg.m_segment.m_p0Pos.m_x < nextSeg.m_segment.m_p1Pos.m_x) {
+                        entry = nextSeg.m_segment.m_p1Pos;
+                    } else {
+                        entry = nextSeg.m_segment.m_p0Pos;
+                    }
+                }
+                Vec2f pos = entry;
+                m_unk2bc->setTopPos(pos);
             } else {
-                pos = nextSeg.m_segment.m_p1Pos;
+                // no further ceiling line: the shape leaves the ceiling
+                m_collStatus->setStAir();
+                clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 0);
+                bool linked = false;
+                grCollisionLineWork neighbor;
+                clSegment2D wallSeg;
+                wall.m_collision->getSegment(&wallSeg, wall.m_collisionLine);
+                if (m_unkE & DIR_RIGHT) {
+                    if (work->getPrev(&neighbor)) {
+                        if (neighbor.m_collisionLine != NULL && neighbor.m_collisionJoint != NULL && neighbor.m_collision != NULL) {
+                            linked = true;
+                        }
+                        if (linked && lineIsRight(&neighbor)) {
+                            Vec2f pos = wallSeg.m_p0Pos;
+                            pos.m_x -= 0.01f;
+                            m_unk2bc->setTopPos(pos);
+                            m_touch[0].m_lineWork = wall;
+                            m_isFinished = true;
+                            break;
+                        }
+                    }
+                } else {
+                    if (work->getNext(&neighbor)) {
+                        if (neighbor.m_collisionLine != NULL && neighbor.m_collisionJoint != NULL && neighbor.m_collision != NULL) {
+                            linked = true;
+                        }
+                        if (linked && lineIsLeft(&neighbor)) {
+                            Vec2f pos = wallSeg.m_p1Pos;
+                            pos.m_x += 0.01f;
+                            m_unk2bc->setTopPos(pos);
+                            m_touch[0].m_lineWork = wall;
+                            m_isFinished = true;
+                            break;
+                        }
+                    }
+                }
+                clearTouchRecordsAndMask(this);
+                break;
             }
         } else {
-            if (nextSeg.m_segment.m_p0Pos.m_x < nextSeg.m_segment.m_p1Pos.m_x) {
-                pos = nextSeg.m_segment.m_p1Pos;
-            } else {
-                pos = nextSeg.m_segment.m_p0Pos;
-            }
-        }
-        m_unk2bc->setTopPos(Vec2f(pos));
-    }
-    {
-        // no further ceiling line: the shape leaves the ceiling
-        m_collStatus->setStAir();
-        clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId(m_collStatus, 0);
-        grCollisionLineWork neighbor;
-        clSegment2D wallSeg;
-        wall.m_collision->getSegment(&wallSeg, wall.m_collisionLine);
-        bool followed = false;
-        if (m_unkE & DIR_RIGHT) {
-            if (wall.getPrev(&neighbor) && isLinkedLineWork(&neighbor) && neighbor.m_collisionLine->m_isRight) {
-                Vec2f pos = wallSeg.m_p0Pos;
-                pos.m_x = pos.m_x - 0.01f;
-                m_unk2bc->setTopPos(pos);
-                followed = true;
-            }
-        } else {
-            if (wall.getNext(&neighbor) && isLinkedLineWork(&neighbor) && neighbor.m_collisionLine->m_isLeft) {
-                Vec2f pos = wallSeg.m_p1Pos;
-                pos.m_x = pos.m_x + 0.01f;
-                m_unk2bc->setTopPos(pos);
-                followed = true;
-            }
-        }
-        if (followed) {
-            m_touch[0].m_lineWork = wall;
             m_isFinished = true;
-        } else {
-            clearTouchRecordsAndMask(this);
+            m_unk2bc->set(*m_unk2c0);
+            break;
         }
     }
-adjust:
     if (!m_isFinished) {
         m_unk2c0->set(*m_unk2c4);
     }
@@ -2460,19 +2378,14 @@ adjust:
 // Returns the result of testAir (0 when there is no usable cliff line).
 int grCollisionTest::testCliff() {
     grCollSegmentEx lineSeg;
-    grCollisionLineWork cliffLine;
-    grCollisionLineWork lineWork;
-    clSegment2D seg;
-    clSegment2D preSeg;
-    grCollisionLineWork upLine;
-    grCollisionLineWork nextLine;
     grCollStatus* status = m_collStatus;
-    cliffLine = status->m_collLineWorkArray[8];
     bool valid = false;
+    grCollisionLineWork cliffLine;
+    cliffLine = status->m_collLineWorkArray[8];
+    grCollisionLineWork lineWork = cliffLine;
     if (cliffLine.m_collisionLine != NULL && cliffLine.m_collisionJoint != NULL && cliffLine.m_collision != NULL) {
         valid = true;
     }
-    lineWork = cliffLine;
     if (valid) {
         if (isActiveLineWork(&cliffLine) && cliffLine.m_collisionLine->m_isUnder) {
             bool hangRight = cliffLine.m_collisionLine->m_isHangR;
@@ -2481,13 +2394,13 @@ int grCollisionTest::testCliff() {
                 u16 ledgeOk = ~cliffLine.m_collisionJoint->m_0x52;
                 u16 sides = 0;
                 if (hangRight && (ledgeOk & 0x2000)) {
-                    sides = 1;
+                    sides |= 1u;
                 }
                 if (cliffLine.m_collisionLine->m_isHangL && (ledgeOk & 0x4000)) {
                     sides |= 2;
                 }
                 if (sides != 0) {
-                    lineWork.m_collision->getSegment(&lineSeg, cliffLine.m_collisionLine, 0);
+                    cliffLine.m_collision->getSegment(&lineSeg, cliffLine.m_collisionLine, 0);
                     Vec2f edge;
                     if (m_unk20 == 0) {
                         edge = lineSeg.m_segment.m_p1Pos;
@@ -2501,11 +2414,19 @@ int grCollisionTest::testCliff() {
                         status->setStCliff();
                     }
                     if (m_collStatus->m_setting == grCollStatus::Setting_Cliff) {
+                        clSegment2D seg;
+                        clSegment2D preSeg;
+                        grCollisionLineWork upLine;
+                        grCollisionLineWork nextLine;
                         bool blocked = false;
                         bool movedAway = false;
-                        grCollision* collision = lineWork.m_collision;
-                        collision->getSegment(&seg, lineWork.m_collisionLine);
-                        collision->getPreSegment(&preSeg, lineWork.m_collisionLine);
+                        // The touch ids of the walls on the side of the ledge.
+                        const int* ids;
+                        grCollisionJoint* joint;
+                        grCollisionLineWork* work = &lineWork;
+                        grCollision* collision = work->m_collision;
+                        collision->getSegment(&seg, work->m_collisionLine);
+                        collision->getPreSegment(&preSeg, work->m_collisionLine);
                         // HYPOTHESIS: the average horizontal speed of the line; the original adds (seg.x1 - seg.x1) (always 0)
                         float speed = 0.5f * ((seg.m_p0Pos.m_x - preSeg.m_p0Pos.m_x) + (seg.m_p1Pos.m_x - seg.m_p1Pos.m_x));
                         if (m_unk20 == 1 && speed < -0.1f) {
@@ -2514,21 +2435,24 @@ int grCollisionTest::testCliff() {
                             movedAway = true;
                         }
                         if (m_unk20 == 1) {
-                            for (int i = 0; i < 3; i++) {
-                                if (m_collStatus->isTouch((grCollStatus::TouchId)sCliffRightTouch[i])) {
-                                    grCollisionLineWork* touchLine = &m_collStatus->m_collLineWorkArray[sCliffRightTouch[i]];
+                            joint = work->m_collisionJoint;
+                            ids = sCliffRightTouch;
+                            for (int i = 0; i < 3; i++, ids++) {
+                                if (m_collStatus->isTouch((grCollStatus::TouchId)*ids)) {
+                                    grCollisionLineWork* touchLine = &m_collStatus->m_collLineWorkArray[*ids];
                                     if (isActiveLineWork(touchLine) && touchLine->m_collisionLine->m_isRight &&
-                                        lineWork.m_collisionJoint != touchLine->m_collisionJoint &&
+                                        joint != touchLine->m_collisionJoint &&
                                         (!touchLine->getUpRightLine(&upLine) || !upLine.getNext(&nextLine) ||
-                                         nextLine.m_collisionLine != cliffLine.m_collisionLine)) {
+                                         !(nextLine == *work))) {
                                         blocked = true;
                                         goto cliffDone;
                                     }
                                 }
                             }
-                            for (int i = 0; i < 3; i++) {
-                                if (m_collStatus->isTouch((grCollStatus::TouchId)sCliffLeftTouch[i])) {
-                                    grCollisionLineWork* touchLine = &m_collStatus->m_collLineWorkArray[sCliffLeftTouch[i]];
+                            ids = sCliffLeftTouch;
+                            for (int i = 0; i < 3; i++, ids++) {
+                                if (m_collStatus->isTouch((grCollStatus::TouchId)*ids)) {
+                                    grCollisionLineWork* touchLine = &m_collStatus->m_collLineWorkArray[*ids];
                                     if (isActiveLineWork(touchLine) && touchLine->m_collisionLine->m_isLeft) {
                                         touchLine->m_collision->getSegment(&seg, touchLine->m_collisionLine);
                                         touchLine->m_collision->getPreSegment(&preSeg, touchLine->m_collisionLine);
@@ -2544,13 +2468,14 @@ int grCollisionTest::testCliff() {
                                 }
                             }
                         } else if (m_unk20 == 0) {
+                            joint = work->m_collisionJoint;
                             for (int i = 0; i < 3; i++) {
                                 if (m_collStatus->isTouch((grCollStatus::TouchId)sCliffLeftTouch[i])) {
                                     grCollisionLineWork* touchLine = &m_collStatus->m_collLineWorkArray[sCliffLeftTouch[i]];
                                     if (isActiveLineWork(touchLine) && touchLine->m_collisionLine->m_isLeft &&
-                                        lineWork.m_collisionJoint != touchLine->m_collisionJoint &&
+                                        joint != touchLine->m_collisionJoint &&
                                         (!touchLine->getUpLeftLine(&upLine) || !upLine.getPrev(&nextLine) ||
-                                         nextLine.m_collisionLine != cliffLine.m_collisionLine)) {
+                                         !(nextLine == *work))) {
                                         blocked = true;
                                         goto cliffDone;
                                     }
@@ -2587,14 +2512,14 @@ int grCollisionTest::testCliff() {
             }
         }
     }
-    m_collStatus->setStAir();
+    status->setStAir();
     return 0;
 }
 
 // Remembers the candidate cliff edge `pos` of `lineWork` in `info`. side: 0 = left edge, 1 = right edge.
 // The first candidate is taken as is; afterwards a candidate (either side) replaces the stored one when it is
 // strictly nearer to the reference point of the status.
-void grCollisionTest::updateCliffInfo(grCollCliffInfo* info, grCollisionLineWork* lineWork, int side, const Vec2f* pos) {
+void grCollisionTest::updateCliffInfo(grCollCliffInfo* info, grCollisionLineWork* lineWork, int side, Vec2f* pos) {
     if (info->m_valid == 0) {
         info->m_valid = 1;
         info->m_side = side;
@@ -2603,10 +2528,8 @@ void grCollisionTest::updateCliffInfo(grCollCliffInfo* info, grCollisionLineWork
         info->m_lineWork = lineWork;
     } else {
         grCollStatus* status = m_collStatus;
-        Vec2f newDiff = status->m_unk1C - *pos;
-        Vec2f oldDiff = status->m_unk1C - info->m_pos;
-        float newDist = newDiff.lengthSq();
-        float oldDist = oldDiff.lengthSq();
+        float newDist = Vec2f(status->m_unk1C - *pos).lengthSq();
+        float oldDist = Vec2f(status->m_unk1C - info->m_pos).lengthSq();
         if (side == 1 && newDist < oldDist) {
             info->m_side = side;
             info->m_pos.m_x = pos->m_x;
@@ -2629,14 +2552,13 @@ void grCollisionTest::updateCliffInfo(grCollCliffInfo* info, grCollisionLineWork
 // cliff state (unless the cliff is already occupied). Returns 1 when a candidate was confirmed.
 int grCollisionTest::testCliffCheck() {
     int found = 0;
+    grCollSegmentEx lineSeg;
+    grCollCliffInfo leftInfo;
+    grCollCliffInfo rightInfo;
     clAABBox2D preBox;
     clAABBox2D curBox;
     clAABBox2D unionBox;
     clAABBox2D sweepBox;
-    grCollCliffInfo rightInfo;
-    grCollCliffInfo leftInfo;
-    grCollisionLineWork neighbor;
-    grCollSegmentEx lineSeg;
     fn_80135BA0(m_collStatus, &preBox);
     fn_80135B94(m_collStatus, &curBox);
     preBox.logicalOR(curBox, unionBox);
@@ -2647,22 +2569,22 @@ int grCollisionTest::testCliffCheck() {
     rightInfo.m_valid = 0;
     leftInfo.m_valid = 0;
     grCollStatus* status = m_collStatus;
-    u32 num = collection->m_lineWorks.m_num;
-    int checkSides = status->m_cliffCheckSides;
-    int facing = status->m_unkB;
+    u16 const& num = static_cast<u32>(collection->m_lineWorks.m_num); // MATCH-ONLY: a converted copy orders the registers
+    s8 facing = status->m_unkB;
     int cliffSide = status->m_cliffSide;
+    int checkSides = status->m_cliffCheckSides;
     if (num != 0) {
+        grCollisionLineWork neighbor;
         for (u32 i = 0; i < num; i++) {
-            grCollisionLineWork* lineWork = &collection->m_lineWorks.m_works[i];
-            grCollisionLine* line = lineWork->m_collisionLine;
-            if (line->m_isUnder) {
+            grCollisionLineWork* lineWork = &collection->m_lineWorks[i];
+            if (lineWork->m_collisionLine->m_isUnder) {
                 u16 ledgeOk = ~lineWork->m_collisionJoint->m_0x52;
                 if (ledgeOk & 0x6000) {
                     u32 ends = 0;
-                    if (line->m_isHangL) {
+                    if (lineWork->m_collisionLine->m_isHangL) {
                         ends |= 1;
                     }
-                    if (line->m_isHangR) {
+                    if (lineWork->m_collisionLine->m_isHangR) {
                         ends |= 2;
                     }
                     if (ends != 0) {
@@ -2673,45 +2595,43 @@ int grCollisionTest::testCliffCheck() {
                             ends &= ~2;
                         }
                         if (ends != 0) {
-                            lineWork->m_collision->getSegment(&lineSeg, line, 0);
-                            u32 rightEnd = (ends >> 1) & 1;
+                            lineWork->m_collision->getSegment(&lineSeg, lineWork->m_collisionLine, 0);
                             u32 leftEnd = ends & 1;
+                            u32 rightEnd = (ends >> 1) & 1;
                             if ((rightEnd == 0 || !lineWork->getPrev(&neighbor) || (!neighbor.m_collisionLine->m_isLeft &&
-                                 (line->m_unkA < 0 || !neighbor.m_collisionLine->m_isUnder))) &&
+                                 (lineWork->m_collisionLine->m_unkA < 0 || !neighbor.m_collisionLine->m_isUnder))) &&
                                 (leftEnd == 0 || !lineWork->getNext(&neighbor) || (!neighbor.m_collisionLine->m_isRight &&
-                                 (line->m_unkC < 0 || !neighbor.m_collisionLine->m_isUnder)))) {
-                                Vec2f* p0 = &lineSeg.m_segment.m_p0Pos;
-                                Vec2f* p1 = &lineSeg.m_segment.m_p1Pos;
+                                 (lineWork->m_collisionLine->m_unkC < 0 || !neighbor.m_collisionLine->m_isUnder)))) {
                                 if (facing == 1) {
                                     if (checkSides == 0) {
-                                        if (rightEnd != 0 && unionBox.checkInclude(*p0)) {
-                                            updateCliffInfo(&rightInfo, lineWork, 1, p0);
+                                        if (rightEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p0Pos)) {
+                                            updateCliffInfo(&rightInfo, lineWork, 1, &lineSeg.m_segment.m_p0Pos);
                                         }
                                     } else if (checkSides == 1) {
-                                        if (leftEnd != 0 && unionBox.checkInclude(*p1)) {
-                                            updateCliffInfo(&leftInfo, lineWork, 0, p1);
+                                        if (leftEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p1Pos)) {
+                                            updateCliffInfo(&leftInfo, lineWork, 0, &lineSeg.m_segment.m_p1Pos);
                                         }
                                     } else if (checkSides == 2) {
-                                        if (rightEnd != 0 && unionBox.checkInclude(*p0)) {
-                                            updateCliffInfo(&rightInfo, lineWork, 1, p0);
-                                        } else if (cliffSide != 1 && leftEnd != 0 && unionBox.checkInclude(*p1)) {
-                                            updateCliffInfo(&leftInfo, lineWork, 0, p1);
+                                        if (rightEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p0Pos)) {
+                                            updateCliffInfo(&rightInfo, lineWork, 1, &lineSeg.m_segment.m_p0Pos);
+                                        } else if (cliffSide != 1 && leftEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p1Pos)) {
+                                            updateCliffInfo(&leftInfo, lineWork, 0, &lineSeg.m_segment.m_p1Pos);
                                         }
                                     }
                                 } else if (facing == 0) {
                                     if (checkSides == 0) {
-                                        if (leftEnd != 0 && unionBox.checkInclude(*p1)) {
-                                            updateCliffInfo(&rightInfo, lineWork, 0, p1);
+                                        if (leftEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p1Pos)) {
+                                            updateCliffInfo(&rightInfo, lineWork, 0, &lineSeg.m_segment.m_p1Pos);
                                         }
                                     } else if (checkSides == 1) {
-                                        if (rightEnd != 0 && unionBox.checkInclude(*p0)) {
-                                            updateCliffInfo(&leftInfo, lineWork, 1, p0);
+                                        if (rightEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p0Pos)) {
+                                            updateCliffInfo(&leftInfo, lineWork, 1, &lineSeg.m_segment.m_p0Pos);
                                         }
                                     } else if (checkSides == 2) {
-                                        if (leftEnd != 0 && unionBox.checkInclude(*p1)) {
-                                            updateCliffInfo(&rightInfo, lineWork, 0, p1);
-                                        } else if (cliffSide != 0 && rightEnd != 0 && unionBox.checkInclude(*p0)) {
-                                            updateCliffInfo(&leftInfo, lineWork, 1, p0);
+                                        if (leftEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p1Pos)) {
+                                            updateCliffInfo(&rightInfo, lineWork, 0, &lineSeg.m_segment.m_p1Pos);
+                                        } else if (cliffSide != 0 && rightEnd != 0 && unionBox.checkInclude(lineSeg.m_segment.m_p0Pos)) {
+                                            updateCliffInfo(&leftInfo, lineWork, 1, &lineSeg.m_segment.m_p0Pos);
                                         }
                                     }
                                 }
@@ -2735,7 +2655,7 @@ int grCollisionTest::testCliffCheck() {
             }
         }
         if (chosen != NULL) {
-            u32 lineId = chosen->m_lineWork->getLineId();
+            int lineId = chosen->m_lineWork->getLineId();
             m_collStatus->m_cliffPos = chosen->m_pos;
             if (!lbl_805A0360->checkCliffOverlap(m_collStatus, lineId)) {
                 m_collStatus->m_cliffDir = chosen->m_side;
@@ -2764,108 +2684,98 @@ int grCollisionTest::checkCliffRayReach(const Vec2f* origin, grCollCliffInfo* in
     collision->getSegment(&seg, lineWork.m_collisionLine);
     Vec2f vec;
     if (info->m_side == 1) {
-        if (lineWork.getPrev(&prev) && prev.m_collisionLine->m_isRight) {
+        if (lineWork.getPrev(&prev) && lineIsRight(&prev)) {
             prev.m_collision->getSegment(&prevSeg, prev.m_collisionLine);
-            Vec2f down(0.0f, -0.5f);
             Vec2f onPrev;
-            prevSeg.projection1(seg.m_p0Pos + down, onPrev);
+            prevSeg.projection1(seg.m_p0Pos + Vec2f(0.0f, -0.5f), onPrev);
             vec = onPrev - *origin;
         } else {
-            Vec2f down(0.0f, -0.5f);
-            vec = (seg.m_p0Pos + down) - *origin;
+            vec = (seg.m_p0Pos + Vec2f(0.0f, -0.5f)) - *origin;
         }
     } else {
-        if (lineWork.getNext(&next) && next.m_collisionLine->m_isLeft) {
+        if (lineWork.getNext(&next) && lineIsLeft(&next)) {
             next.m_collision->getSegment(&nextSeg, next.m_collisionLine);
-            Vec2f down(0.0f, -0.5f);
             Vec2f onNext;
-            nextSeg.projection1(seg.m_p1Pos + down, onNext);
+            nextSeg.projection1(seg.m_p1Pos + Vec2f(0.0f, -0.5f), onNext);
             vec = onNext - *origin;
         } else {
-            Vec2f down(0.0f, -0.5f);
-            vec = (seg.m_p1Pos + down) - *origin;
+            vec = (seg.m_p1Pos + Vec2f(0.0f, -0.5f)) - *origin;
         }
     }
     int side = info->m_side;
-    grCollRay2D ray = { *origin, vec };
+    grCollRay2D ray(*origin, vec);
     lineWork.getPrev(&prev);
     lineWork.getNext(&next);
     grCollisionJoint* joint = lineWork.m_collisionJoint;
     int result = 1;
-    u32 num = m_collection->m_lineWorks.m_num;
+    // MATCH-ONLY: the const reference binds a converted copy, which orders the registers.
+    const grCollCollection* const& collected = m_collection;
+    u16 num = collected->m_lineWorks.m_num;
     for (u32 i = 0; i < num; i++) {
-        grCollisionLineWork* other = &m_collection->m_lineWorks.m_works[i];
-        grCollisionLine* otherLine = other->m_collisionLine;
-        if (isSameLine(lineWork.m_collisionLine, otherLine)) {
+        grCollisionLineWork* other = &m_collection->m_lineWorks[i];
+        if (lineWork == *other) {
             continue;
         }
         if (side == 0) {
-            // the line that continues the cliff line on its left-hand side is not an obstacle
-            if (otherLine->m_isLeft && isSameLine(next.m_collisionLine, otherLine)) {
+            // The line that continues the cliff line on its left-hand side is not an obstacle.
+            if (other->m_collisionLine->m_isLeft && next == *other) {
                 continue;
             }
-            if (otherLine->m_isUpper && isSameLine(next.m_collisionLine, otherLine)) {
+            if (other->m_collisionLine->m_isUpper && next == *other) {
                 continue;
             }
         } else {
-            if (otherLine->m_isRight && isSameLine(prev.m_collisionLine, otherLine)) {
+            if (other->m_collisionLine->m_isRight && prev == *other) {
                 continue;
             }
-            if (otherLine->m_isUpper && isSameLine(prev.m_collisionLine, otherLine)) {
+            if (other->m_collisionLine->m_isUpper && prev == *other) {
                 continue;
             }
         }
-        other->m_collision->getSegment(&otherSeg, otherLine);
+        other->m_collision->getSegment(&otherSeg, other->m_collisionLine);
         // MATCH-ONLY: the ray is built by word copies, so the class (with its out-of-line constructor) is not used
         if (!((const clRay2D*)&ray)->checkIntersect(otherSeg)) {
             continue;
         }
-        if (other->m_collisionJoint != joint) {
+        if (other->m_collisionJoint == joint) {
+            if (info->m_side == 1) {
+                if (other->m_collisionLine->m_isLeft) {
+                    result = 0;
+                    break;
+                } else if (other->m_collisionLine->m_isRight) {
+                    other->getUpRightLine(&up);
+                    up.getNext(&next);
+                    if (isValid3(next) && lineIsLeft(&next)) {
+                        continue;
+                    }
+                } else if (other->m_collisionLine->m_isUpper) {
+                    result = 0;
+                    break;
+                } else if (other->m_collisionLine->m_isUnder && *other != prev) {
+                    result = 0;
+                    break;
+                }
+            } else if (info->m_side == 0) {
+                if (other->m_collisionLine->m_isRight) {
+                    result = 0;
+                    break;
+                } else if (other->m_collisionLine->m_isLeft) {
+                    other->getUpLeftLine(&up);
+                    up.getPrev(&next);
+                    if (isValid3(next) && lineIsLeft(&next)) {
+                        continue;
+                    }
+                } else if (other->m_collisionLine->m_isUpper) {
+                    result = 0;
+                    break;
+                } else if (other->m_collisionLine->m_isUnder && *other != next) {
+                    result = 0;
+                    break;
+                }
+            }
+        } else {
             result = 0;
             break;
-        }
-        if (info->m_side == 1) {
-            if (otherLine->m_isLeft) {
-                result = 0;
-                break;
-            }
-            if (otherLine->m_isRight) {
-                other->getUpRightLine(&up);
-                up.getNext(&next);
-                if (!isLinkedLineWork(&next)) {
-                    continue;
-                }
-            } else {
-                if (otherLine->m_isUpper) {
-                    result = 0;
-                    break;
-                }
-                if (otherLine->m_isUnder && !isSameLine(otherLine, prev.m_collisionLine)) {
-                    result = 0;
-                    break;
-                }
-            }
-        } else if (info->m_side == 0) {
-            if (otherLine->m_isRight) {
-                result = 0;
-                break;
-            }
-            if (otherLine->m_isLeft) {
-                other->getUpLeftLine(&up);
-                up.getPrev(&next);
-                if (!isLinkedLineWork(&next)) {
-                    continue;
-                }
-            } else {
-                if (otherLine->m_isUpper) {
-                    result = 0;
-                    break;
-                }
-                if (otherLine->m_isUnder && !isSameLine(otherLine, next.m_collisionLine)) {
-                    result = 0;
-                    break;
-                }
-            }
         }
     }
     return result;
@@ -2881,7 +2791,7 @@ int grCollisionTest::checkCliffRayReach(const Vec2f* origin, grCollCliffInfo* in
 // HYPOTHESIS: grCollisionLineWork::isLinkPrevSameDirFlag / isLinkNextSameDirFlag (walk the left / right links of the same attribute).
 // HYPOTHESIS: grCollisionLineWork::getUpRightLine / getUpLeftLine (the line above-right / above-left of the end of the line).
 // HYPOTHESIS: grCollStatus::addIgnoreLine (puts the line work on the status' ignore list).
-extern "C" void fn_80137074(grCollStatus* status, grCollisionLineWork* lineWork);
+extern "C" void fn_80137074(grCollStatus* status, const grCollisionLineWork* lineWork);
 // HYPOTHESIS: grCollStatus::setStGroundInternal (grounded without the callbacks of setStGround).
 
 // True when the line work is complete and both its joint and its collision are enabled.
@@ -2912,34 +2822,22 @@ static inline bool isActiveLineWorkIf(const grCollisionLineWork& lineWork) {
     return active;
 }
 
-// Skips (continue) a wall line whose neighbor reached through `getter` is an enabled line work of the ground line.
-#define SKIP_IF_GROUND_NEIGHBOR(getter)                                \
-    if (getter) {                                                      \
-        if (isActiveLineWork(neighbor)) {                              \
-            bool same = false;                                         \
-            if (neighbor.m_collisionLine == groundLine) {              \
-                same = true;                                           \
-            }                                                          \
-            if (same) {                                                \
-                continue;                                              \
-            }                                                          \
-        }                                                              \
-    }
-
+// The attribute bits (grCollisionLine::m_unkE) of the lines the given sides can touch: up -> 2, down -> 1, left -> 4, right -> 8.
 // m_unk10 is a mask of touch ids (grCollStatus::TouchId bits); the lines are filtered by the matching
 // line-attribute bits (up -> 2, left -> 4, right -> 8, down -> 1 in grCollisionLine::m_unkE).
 u16 grCollisionTest::createCheckMaskStatic() {
     u16 mask = 0;
-    if (m_unk10 & grCollStatus::TOUCH_MASK_UP) {
+    u8 sides = m_unk10;
+    if (sides & grCollStatus::TOUCH_MASK_UP) {
         mask |= 2;
     }
-    if (m_unk10 & grCollStatus::TOUCH_MASK_DOWN) {
+    if (sides & grCollStatus::TOUCH_MASK_DOWN) {
         mask |= 1;
     }
-    if (m_unk10 & grCollStatus::TOUCH_MASK_LEFT) {
+    if (sides & grCollStatus::TOUCH_MASK_LEFT) {
         mask |= 4;
     }
-    if (m_unk10 & grCollStatus::TOUCH_MASK_RIGHT) {
+    if (sides & grCollStatus::TOUCH_MASK_RIGHT) {
         mask |= 8;
     }
     return mask;
@@ -3038,7 +2936,7 @@ int grCollisionTest::initialCorrection() {
         result = 1;
     }
     if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
-        m_unk2C8 |= SIDE_DOWN;
+        m_sides2C8.m_down = true;
     }
     if (m_sides2C8.m_up) {
         m_touch[0].m_id = 4;
@@ -3100,26 +2998,37 @@ int grCollisionTest::initialCorrection() {
 // Pushes the shape out of the wall lines (left and right touches) it overlaps; true when something was pushed.
 // While standing on the ground, a wall line that continues the ground line is left alone (the corner of floor and wall).
 int grCollisionTest::initialCorrectionLR() {
-    grCollCollection* collection = m_collection;
+    // MATCH-ONLY: the const reference binds a converted copy, which orders the registers.
+    const grCollCollection* const& collection = m_collection;
     u16 num = collection->m_lineWorks.m_num;
     int pushed = 0;
     m_unk2CA = 0;
     u16 mask = createCheckMaskStatic();
     grCollisionLineWork neighbor;
-    grCollisionLine* groundLine = m_touch[3].m_lineWork.m_collisionLine;
-    grCollisionLineWork* lineWork;
+    grCollisionLineWork ground = m_touch[3].m_lineWork;
     for (u32 i = 0; i < num; i++) {
-        lineWork = &m_collection->m_lineWorks.m_works[i];
-        grCollisionLine* line = lineWork->m_collisionLine;
-        if (line->m_unkE & mask) {
-            if (line->m_isLeft || line->m_isRight) {
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
+        if (lineWork->m_collisionLine->m_unkE & mask) {
+            if (lineWork->m_collisionLine->m_isLeft || lineWork->m_collisionLine->m_isRight) {
                 if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
-                    if (line->m_isRight) {
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getNext(&neighbor))
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getNextNoVLink(&neighbor))
-                    } else if (line->m_isLeft) {
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getPrev(&neighbor))
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getPrevNoVLink(&neighbor))
+                    if (lineWork->m_collisionLine->m_isRight) {
+                        if (lineWork->getNext(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
+                        if (lineWork->getNextNoVLink(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
+                    } else if (lineWork->m_collisionLine->m_isLeft) {
+                        if (lineWork->getPrev(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
+                        if (lineWork->getPrevNoVLink(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
                     }
                 }
                 if (testStaticCorrection(lineWork)) {
@@ -3140,7 +3049,7 @@ int grCollisionTest::initialCorrectionUD() {
     m_unk2CA = 0;
     u16 mask = createCheckMaskStatic();
     for (u32 i = 0; i < num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks.m_works[i];
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
         grCollisionLine* line = lineWork->m_collisionLine;
         if (line->m_unkE & mask) {
             if (line->m_isUpper || line->m_isUnder) {
@@ -3240,7 +3149,7 @@ int grCollisionTest::lastCorrection() {
         }
     }
     if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
-        m_unk2C9 |= SIDE_DOWN;
+        m_sides2C9.m_down = true;
     }
     if (m_sides2C9.m_up) {
         bool hasCeiling = false;
@@ -3280,26 +3189,37 @@ int grCollisionTest::lastCorrection() {
 
 // Same as initialCorrectionLR for the last pass (the result goes to m_unk2C9).
 int grCollisionTest::lastCorrectionLR() {
-    grCollCollection* collection = m_collection;
+    // MATCH-ONLY: the const reference binds a converted copy, which orders the registers.
+    const grCollCollection* const& collection = m_collection;
     u16 num = collection->m_lineWorks.m_num;
     int pushed = 0;
     m_unk2CA = 0;
     u16 mask = createCheckMaskStatic();
     grCollisionLineWork neighbor;
-    grCollisionLine* groundLine = m_touch[3].m_lineWork.m_collisionLine;
-    grCollisionLineWork* lineWork;
+    grCollisionLineWork ground = m_touch[3].m_lineWork;
     for (u32 i = 0; i < num; i++) {
-        lineWork = &m_collection->m_lineWorks.m_works[i];
-        grCollisionLine* line = lineWork->m_collisionLine;
-        if (line->m_unkE & mask) {
-            if (line->m_isLeft || line->m_isRight) {
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
+        if (lineWork->m_collisionLine->m_unkE & mask) {
+            if (lineWork->m_collisionLine->m_isLeft || lineWork->m_collisionLine->m_isRight) {
                 if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
-                    if (line->m_isRight) {
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getNext(&neighbor))
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getNextNoVLink(&neighbor))
-                    } else if (line->m_isLeft) {
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getPrev(&neighbor))
-                        SKIP_IF_GROUND_NEIGHBOR(lineWork->getPrevNoVLink(&neighbor))
+                    if (lineWork->m_collisionLine->m_isRight) {
+                        if (lineWork->getNext(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
+                        if (lineWork->getNextNoVLink(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
+                    } else if (lineWork->m_collisionLine->m_isLeft) {
+                        if (lineWork->getPrev(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
+                        if (lineWork->getPrevNoVLink(&neighbor) && isActiveLineWork(&neighbor) &&
+                            neighbor == ground) {
+                            continue;
+                        }
                     }
                 }
                 if (testStaticCorrection(lineWork)) {
@@ -3312,8 +3232,6 @@ int grCollisionTest::lastCorrectionLR() {
     return pushed != 0;
 }
 
-#undef SKIP_IF_GROUND_NEIGHBOR
-
 int grCollisionTest::lastCorrectionUD() {
     grCollCollection* collection = m_collection;
     u16 num = collection->m_lineWorks.m_num;
@@ -3321,7 +3239,7 @@ int grCollisionTest::lastCorrectionUD() {
     m_unk2CA = 0;
     u16 mask = createCheckMaskStatic();
     for (u32 i = 0; i < num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks.m_works[i];
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
         grCollisionLine* line = lineWork->m_collisionLine;
         if (line->m_unkE & mask) {
             if (line->m_isUpper || line->m_isUnder) {
@@ -3344,9 +3262,9 @@ void grCollisionTest::ajustShapeDown() {
     u16 num = m_collection->m_lineWorks.m_num;
     Vec2f top = m_unk2bc->getTopPos();
     Vec2f down = m_unk2bc->getDownPos();
-    float x = down.m_x;
-    float y = down.m_y;
     float limit = top.m_y - 0.2f;
+    float y = down.m_y;
+    float x = down.m_x;
     grCollisionLineWork current;
     grCollisionLineWork* best = NULL;
     for (u32 i = 0; i < num; i++) {
@@ -3397,24 +3315,20 @@ void grCollisionTest::ajustShapeUp() {
     float height = m_unk2c4->getTopPos().m_y - m_unk2c4->getDownPos().m_y;
     Vec2f down = m_unk2bc->getDownPos();
     Vec2f top = down + Vec2f(0.0f, height);
-    Vec2f center = m_unk2bc->getCenterPos();
+    float cx = m_unk2bc->getCenterPos().m_x;
     float y = top.m_y;
     float limit = 0.2f + down.m_y;
     float x = top.m_x;
-    grCollisionLineWork* best = NULL;
     grCollisionLineWork current;
     clSegment2D segment;
     Vec2f hit;
     bool hasGround = false;
-    bool valid = false;
-    if (m_unk224.m_collisionLine != NULL && m_unk224.m_collisionJoint != NULL && m_unk224.m_collision != NULL) {
-        valid = true;
-    }
-    if (valid) {
+    if (isValidLineWork(m_unk224)) {
         hasGround = true;
     }
+    grCollisionLineWork* best = NULL;
     for (u32 i = 0; i < num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks.m_works[i];
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
         current = *lineWork;
         if (isActiveLineWork(current) && (current.m_collisionLine->m_unkE & mask) && current.m_unkC == 0 &&
             lineIsUpper(&current)) {
@@ -3431,7 +3345,7 @@ void grCollisionTest::ajustShapeUp() {
         }
     }
     for (u32 i = 0; i < num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks.m_works[i];
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
         grCollisionLine* line = lineWork->m_collisionLine;
         if (line->m_isUnder && isActiveLineWork(*lineWork) && (line->m_unkE & mask)) {
             if (hasGround) {
@@ -3447,7 +3361,7 @@ void grCollisionTest::ajustShapeUp() {
                 }
             }
             lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine);
-            if (segment.m_p1Pos.m_x <= x && x <= segment.m_p0Pos.m_x) {
+            if (segment.m_p0Pos.m_x <= x && x <= segment.m_p1Pos.m_x) {
                 if (segment.projectionX(top, hit)) {
                     float newY = hit.m_y;
                     if (limit < newY && newY < y) {
@@ -3465,7 +3379,7 @@ void grCollisionTest::ajustShapeUp() {
         if (center.m_y < m_unk2E4.m_y) {
             m_unk2E4.m_y = center.m_y;
         }
-        m_unk2CB |= SIDE_UP;
+        m_sides2CB.m_up = true;
         m_touch[0].m_id = 0;
         m_touch[0].m_rate = 0.0f;
         m_touch[0].m_lineWork = *best;
@@ -3490,7 +3404,7 @@ void grCollisionTest::ajustShapeLeft() {
     grCollisionLineWork* lineWork;
     grCollisionLineWork* best = NULL;
     for (u32 i = 0; i < num; i++) {
-        lineWork = &m_collection->m_lineWorks.m_works[i];
+        lineWork = &m_collection->m_lineWorks[i];
         current = *lineWork;
         if (isActiveLineWork(current) && (current.m_collisionLine->m_unkE & mask) && current.m_unkC == 0 &&
             lineIsLeft(&current)) {
@@ -3521,7 +3435,7 @@ void grCollisionTest::ajustShapeLeft() {
         if (m_unk2E4.m_x < newCenter.m_x) {
             m_unk2E4.m_x = newCenter.m_x;
         }
-        m_unk2CB |= SIDE_LEFT;
+        m_sides2CB.m_left = true;
         m_touch[1].m_id = 1;
         m_touch[1].m_rate = 0.0f;
         m_touch[1].m_lineWork = *best;
@@ -3545,7 +3459,7 @@ void grCollisionTest::ajustShapeRight() {
     grCollisionLineWork current;
     grCollisionLineWork* best = NULL;
     for (u32 i = 0; i < num; i++) {
-        lineWork = &m_collection->m_lineWorks.m_works[i];
+        lineWork = &m_collection->m_lineWorks[i];
         current = *lineWork;
         if (isActiveLineWork(current) && (current.m_collisionLine->m_unkE & mask) && current.m_unkC == 0 &&
             lineIsRight(&current)) {
@@ -3576,7 +3490,7 @@ void grCollisionTest::ajustShapeRight() {
         if (newCenter.m_x < m_unk2E4.m_x) {
             m_unk2E4.m_x = newCenter.m_x;
         }
-        m_unk2CB |= SIDE_RIGHT;
+        m_sides2CB.m_right = true;
         m_touch[2].m_id = 2;
         m_touch[2].m_rate = 0.0f;
         m_touch[2].m_lineWork = *best;
@@ -3697,12 +3611,11 @@ int grCollisionTest::testCollisionMainAir() {
 // One sweep of testCollisionNotMove over the collected lines whose attribute is in the side mask m_unkF; returns true
 // when at least one line was tested. A through-able line that is the status' reference line (touch line 9) is skipped.
 int grCollisionTest::testCollisionMainAirSub() {
-    u16 mask;
-    grCollStatus* status = m_collStatus;
+    const grCollisionLineWork& attached = m_collStatus->m_collLineWorkArray[9];
     int count = 0;
     m_unk8 = 1.0f;
+    u16 mask = 0;
     u8 sides = m_unkF;
-    mask = 0;
     if (sides & grCollStatus::TOUCH_MASK_UP) {
         mask |= 2;
     }
@@ -3716,14 +3629,10 @@ int grCollisionTest::testCollisionMainAirSub() {
         mask |= 8;
     }
     for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-        grCollisionLineWork* lineWork = m_collection->m_lineWorks.m_works + i;
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
         if (isActiveLineWork(*lineWork) && (lineWork->m_collisionLine->m_unkE & mask)) {
             if (lineWork->m_collisionLine->m_isThroughable) {
-                bool same = false;
-                if (lineWork->m_collisionLine == status->m_collLineWorkArray[9].m_collisionLine) {
-                    same = true;
-                }
-                if (same) {
+                if (*lineWork == attached) {
                     continue;
                 }
             }
@@ -3737,12 +3646,11 @@ int grCollisionTest::testCollisionMainAirSub() {
 // Tests the collected lines like testCollisionMainAirSub, then limits the move to the nearest hit: the shape is advanced by
 // the rate done so far and the touched line is published to the status. Returns true when the move was cut short.
 int grCollisionTest::testCollisionMain() {
-    u16 mask;
-    grCollStatus* status = m_collStatus;
+    const grCollisionLineWork& attached = m_collStatus->m_collLineWorkArray[9];
     int count = 0;
     m_unk8 = 1.0f;
+    u16 mask = 0;
     u8 sides = m_unkF;
-    mask = 0;
     if (sides & grCollStatus::TOUCH_MASK_UP) {
         mask |= 2;
     }
@@ -3756,14 +3664,10 @@ int grCollisionTest::testCollisionMain() {
         mask |= 8;
     }
     for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks.m_works[i];
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
         if (isActiveLineWork(*lineWork) && (lineWork->m_collisionLine->m_unkE & mask)) {
             if (lineWork->m_collisionLine->m_isThroughable) {
-                bool same = false;
-                if (lineWork->m_collisionLine == status->m_collLineWorkArray[9].m_collisionLine) {
-                    same = true;
-                }
-                if (same) {
+                if (*lineWork == attached) {
                     continue;
                 }
             }
@@ -3791,13 +3695,13 @@ int grCollisionTest::testCollisionMain() {
 // neighbors continue the ground line the shape stands on (m_unk224) is not tested, and the line work flag (m_unkC) records
 // why it was skipped (bit 0 up-left corner, bit 1 up-right corner, bit 2 ceiling next to the ground line).
 int grCollisionTest::testCollisionMainGround() {
-    u16 mask = 0;
     int count = 0;
     m_unk8 = 1.0f;
     grCollisionLineWork lineD;
     grCollisionLineWork lineC;
     grCollisionLineWork lineB;
     grCollisionLineWork lineA;
+    u16 mask = 0;
     u8 sides = m_unkF;
     if (sides & grCollStatus::TOUCH_MASK_UP) {
         mask |= 2;
@@ -3820,7 +3724,7 @@ int grCollisionTest::testCollisionMainGround() {
         hasGround = true;
     }
     for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks.m_works[i];
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
         if (isActiveLineWork(*lineWork) && (lineWork->m_collisionLine->m_unkE & mask) && lineWork->m_unkC == 0) {
             if (lineWork->m_collisionLine->m_isRight) {
                 // a wall whose neighbors both face up (a step) is skipped
@@ -3835,30 +3739,17 @@ int grCollisionTest::testCollisionMainGround() {
                 }
             }
             if (hasGround) {
-                grCollisionLine* line = lineWork->m_collisionLine;
-                if (line->m_isUnder) {
-                    bool same = false;
-                    if (m_unk224.m_collisionLine == line) {
-                        same = true;
-                    }
-                    if (same) {
+                if (lineWork->m_collisionLine->m_isUnder) {
+                    if (m_unk224 == *lineWork) {
                         continue;
                     }
                     if (m_unk224.getPrev(&lineA)) {
-                        bool same2 = false;
-                        if (lineA.m_collisionLine == lineWork->m_collisionLine) {
-                            same2 = true;
-                        }
-                        if (same2) {
+                        if (lineA == *lineWork) {
                             continue;
                         }
                     }
                     if (m_unk224.getNext(&lineA)) {
-                        bool same3 = false;
-                        if (lineA.m_collisionLine == lineWork->m_collisionLine) {
-                            same3 = true;
-                        }
-                        if (same3) {
+                        if (lineA == *lineWork) {
                             continue;
                         }
                     }
@@ -3868,11 +3759,7 @@ int grCollisionTest::testCollisionMainGround() {
                     lineWork->getUpRightLine(&lineA);
                     lineA.getNext(&lineD);
                     if (isActiveLineWorkIf(lineD) && lineIsUnder(&lineD)) {
-                        bool same = false;
-                        if (lineA.m_collisionLine == m_unk224.m_collisionLine) {
-                            same = true;
-                        }
-                        if (same || m_unk224.isLinkNextSameDirFlag(&lineD)) {
+                        if (lineA == m_unk224 || m_unk224.isLinkNextSameDirFlag(&lineD)) {
                             lineWork->m_unkC |= 2;
                             continue;
                         }
@@ -3881,32 +3768,20 @@ int grCollisionTest::testCollisionMainGround() {
                     lineWork->getUpLeftLine(&lineA);
                     lineA.getPrev(&lineD);
                     if (isActiveLineWorkIf(lineD) && lineIsUnder(&lineD)) {
-                        bool same = false;
-                        if (lineA.m_collisionLine == m_unk224.m_collisionLine) {
-                            same = true;
-                        }
-                        if (same || m_unk224.isLinkPrevSameDirFlag(&lineD)) {
+                        if (lineA == m_unk224 || m_unk224.isLinkPrevSameDirFlag(&lineD)) {
                             lineWork->m_unkC |= 1;
                             continue;
                         }
                     }
                 } else if (lineWork->m_collisionLine->m_isUpper) {
                     if (lineWork->getPrevNoVLink(&lineB) && lineIsUnder(&lineB)) {
-                        bool same = false;
-                        if (lineB.m_collisionLine == m_unk224.m_collisionLine) {
-                            same = true;
-                        }
-                        if (same || m_unk224.isLinkPrevSameDirFlag(&lineB)) {
+                        if (isSameLine(lineB.m_collisionLine, m_unk224.m_collisionLine) || m_unk224.isLinkPrevSameDirFlag(&lineB)) {
                             lineWork->m_unkC |= 4;
                             continue;
                         }
                     }
                     if (lineWork->getNextNoVLink(&lineB) && lineIsUnder(&lineB)) {
-                        bool same = false;
-                        if (lineB.m_collisionLine == m_unk224.m_collisionLine) {
-                            same = true;
-                        }
-                        if (same || m_unk224.isLinkNextSameDirFlag(&lineB)) {
+                        if (isSameLine(lineB.m_collisionLine, m_unk224.m_collisionLine) || m_unk224.isLinkNextSameDirFlag(&lineB)) {
                             lineWork->m_unkC |= 4;
                             continue;
                         }
@@ -3914,11 +3789,7 @@ int grCollisionTest::testCollisionMainGround() {
                     lineWork->getPrev(&lineD);
                     m_unk224.getPrev(&lineB);
                     if (isActiveLineWork(lineD) && lineIsUnder(&lineD) && isActiveLineWork(lineB)) {
-                        bool same = false;
-                        if (lineD.m_collisionLine == lineB.m_collisionLine) {
-                            same = true;
-                        }
-                        if (same) {
+                        if (lineD == lineB) {
                             lineWork->m_unkC |= 4;
                             continue;
                         }
@@ -3926,11 +3797,7 @@ int grCollisionTest::testCollisionMainGround() {
                     lineWork->getNext(&lineD);
                     m_unk224.getPrev(&lineB);
                     if (isActiveLineWork(lineD) && lineIsUnder(&lineD) && isActiveLineWork(lineB)) {
-                        bool same = false;
-                        if (lineD.m_collisionLine == lineB.m_collisionLine) {
-                            same = true;
-                        }
-                        if (same) {
+                        if (lineD == lineB) {
                             lineWork->m_unkC |= 4;
                             continue;
                         }
@@ -3957,8 +3824,10 @@ int grCollisionTest::testCollisionMainGround() {
     return result;
 }
 
-void grCollisionTest::pushbackPreIgnoreLine(grCollisionLineWork* lineWork) {
-    if (m_preIgnoreNum >= PRE_IGNORE_MAX) {
+void grCollisionTest::pushbackPreIgnoreLine(const grCollisionLineWork* lineWork) {
+    // MATCH-ONLY: the const view keeps the second read of the count (the original loads it twice).
+    const grCollisionTest* self = this;
+    if (self->m_preIgnoreNum >= PRE_IGNORE_MAX) {
         return;
     }
     if (m_preIgnoreNum < PRE_IGNORE_MAX) {
@@ -3967,25 +3836,27 @@ void grCollisionTest::pushbackPreIgnoreLine(grCollisionLineWork* lineWork) {
     }
 }
 
-
 // Sweeps the point pt along dir (one move) against the segment seg. Returns 0 when the point misses it; for a segment that is
 // not parallel to dir it returns 1 / -1 (the sign of the direction the segment is crossed in) and *outRate is the part of the
 // move done at the crossing; for a collinear segment it returns 1 and *outRate is the part done at its nearer end.
-int grCollisionTest::testMovePtToSeg(Vec2f* pt, Vec2f* dir, clSegment2D* seg, float* outRate) {
+int grCollisionTest::testMovePtToSeg(Vec2f* pt, const Vec2f* dir, clSegment2D* seg, float* outRate) {
     int result = 0;
     Vec2f a = seg->m_p0Pos;
     Vec2f d = seg->m_p1Pos - a;
-    float cross = -dir->m_y * d.m_x + dir->m_x * d.m_y;
     Vec2f n(-dir->m_y, dir->m_x);
     Vec2f m(-d.m_y, d.m_x);
+    // MATCH-ONLY: read through references, so that the components are loaded again.
+    const Vec2f& normal = n;
+    const Vec2f& along = d;
+    float cross = normal.m_x * along.m_x + normal.m_y * along.m_y;
     float absCross = __fabs(cross);
     if (absCross > 0.00001f) {
-        Vec2f w = a - *pt;
-        float t = -(n.m_x * w.m_x + n.m_y * w.m_y) / cross;
+        const Vec2f& toStart = a - *pt;
+        float t = -(n.m_x * toStart.m_x + n.m_y * toStart.m_y) / cross;
         if (!(t < 0.0f) && !(t > 1.0f)) {
-            Vec2f v = *pt - a;
+            float num = -(m.m_x * (pt->m_x - a.m_x) + m.m_y * (pt->m_y - a.m_y));
             float denom = dir->m_x * m.m_x + dir->m_y * m.m_y;
-            float rate = -(m.m_x * v.m_x + m.m_y * v.m_y) / denom;
+            float rate = num / denom;
             *outRate = rate;
             if (!(rate > 1.0f) && !(rate < 0.0f)) {
                 if (denom > 0.00001f) {
@@ -3997,12 +3868,14 @@ int grCollisionTest::testMovePtToSeg(Vec2f* pt, Vec2f* dir, clSegment2D* seg, fl
         }
     } else {
         n.normalize();
-        Vec2f w = a - *pt;
-        float absDot = __fabs(n.m_x * w.m_x + n.m_y * w.m_y);
+        const Vec2f& toStart = a - *pt;
+        float absDot = __fabs(n.m_x * toStart.m_x + n.m_y * toStart.m_y);
         if (absDot < 0.00001f) {
-            float rate0 = seg->m_p0Pos.distance(pt) / dir->length();
-            float rate1 = seg->m_p1Pos.distance(pt) / dir->length();
-            float rate = rate0 < rate1 ? rate0 : rate1;
+            float len0 = dir->length();
+            float rate0 = (seg->m_p0Pos - *pt).length() / len0;
+            float len1 = dir->length();
+            float rate1 = (seg->m_p1Pos - *pt).length() / len1;
+            float rate = psMin(rate0, rate1);
             if (!(rate > 1.0f) && !(rate < 0.0f)) {
                 *outRate = rate;
                 result = 1;

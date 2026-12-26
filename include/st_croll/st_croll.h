@@ -254,8 +254,7 @@ public:
         nw4r::math::VEC3 m_direction;
     };
 
-    TargetCursor(grMadein* cursor, grMadein* beamL, grMadein* beamR)
-        : m_cursor(cursor), m_beamL(beamL), m_beamR(beamR), m_charge(0.0f), m_beamCount(0), m_motion(-1), m_flags(0) { }
+    TargetCursor(grMadein* cursor, grMadein* beamL, grMadein* beamR);
     void on();
     void update(float deltaFrame, gfPadStatus& pad);
     void onTarget(bool isOnTarget);
@@ -295,8 +294,8 @@ public:
     int m_coinsThrown;              // 0x20 how many coins were thrown so far
     GXTexObj m_digitTex[12];        // 0x24 the textures of the digits (0 - 9, a blank, and the title)
     GXTlutObj m_digitTlut[12];      // 0x1A4
-    void* m_matTex[10];             // 0x234 the texture coordinates of the ten digit slots
-    void* m_matClr[10];             // 0x25C the colors of the ten digit slots
+    nw4r::g3d::ResCommon<nw4r::g3d::ResTexObjData> m_matTex[10];  // 0x234 the texture objects of the ten digit slots
+    nw4r::g3d::ResCommon<nw4r::g3d::ResTlutObjData> m_matClr[10]; // 0x25C the palette objects of the ten digit slots
     // HYPOTHESIS: the coins are kept in their own pool (updateCoin addresses them from the start of the pool)
     struct CoinPool {
         u32 m_used[16];             // 0x00 one bit for each coin of the pool
@@ -312,7 +311,7 @@ public:
     GXTexObj m_coinTex;             // 0x6AC8
     GXTlutObj m_coinTlut;           // 0x6AE8
     union {
-        u8 m_fillId;                // 0x6AF4
+        s8 m_fillId;                // 0x6AF4
         efScreenHandle m_fillHandle;
     };
     char _6af5[3];
@@ -328,7 +327,7 @@ public:
     int getGameCoinNum() const;
     void freeCoin(int index);
     void spawnCoin(const nw4r::math::VEC3& base, float scale, int count);
-    void setDigits(const int* digits);
+    void setDigits(int numSpinning);
     // HYPOTHESIS: reset and update share this fade to black (the three copies keep the same stack layout)
     void fadeOut(float frames);
 };

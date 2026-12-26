@@ -1,149 +1,184 @@
-// HTTP side of the DWC_ND download library. The name comes from its OSPanic calls.
-#include <DWC/dwci_nd.h>
+#include <types.h>
 
+// Local calls such as setAttr are called out of line in the original.
 #pragma auto_inline off
 
+typedef struct { char data[0x18]; } OSMutex;
 
-static const char s_base64Table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-";
-// Request names in the base64 variant above: "count", "list" and "contents".
-static const char s_actionCount[] = "Y291bnQ*";
-static const char s_actionList[] = "bGlzdA**";
-static const char s_actionContents[] = "Y29udGVudHM*";
+// HYPOTHESIS: layout from the offsets DWCi_SVLTokenWaitThread and DWC_SvlProcess use.
+typedef struct SvlResult {
+    int unk0;
+    char host[0x41];
+    char token[0x174 - 0x45];
+} SvlResult;
 
-// User parameter of an HTTP request.
+// HYPOTHESIS: layout of the Nd HTTP parameter block from the offsets the code shows.
+typedef struct { char a[0x22]; char b[0x64]; short end; char c[11], d[11], e[11]; char pad; int number; } Entry;
 typedef struct NdHttpParam {
     int type;
-    NdCallback callback;
-    void* messageQueue;
-    void* output;
-    int outputSize;
-    void* buffer;
-    void* encodedOffset;
-    void* encodedNum;
+    void (*callback)(int, int, int);
+    void* queue;
+    union {
+        void* unkC;
+        int* number;
+        Entry* entries;
+    };
+    int unk10;
+    void* unk14;
+    void* unk18;
+    void* unk1C;
 } NdHttpParam;
 
-static char* s_attrs[3];
-static OSMutex s_connectionMutex;
-// Encoded POST values that every request carries.
-static char s_macAddress[0x14];
-static char s_userAgent[0x24];
-static char s_gameCode[0xc];
-static char s_consoleId[0x1c];
-static char s_downloadGameCode[0x10];
-static char s_password[0x20];
-static OSMutex s_busyMutex;
-static char s_fileNumBuffer[0x80];
-static NdAlloc s_alloc;
-static NdFree s_free;
-static NdCallback s_callback;
-static char* s_url;
-static char* s_token;
-static char s_region[8];
-static char s_country[8];
-static int s_connection;
-static void (*s_cleanupCallback)(void);
-static int s_isBusy;
-static int s_isStarted;
+// HYPOTHESIS: a buffer-full event supplies the response buffer and its length.
+typedef struct {
+    int unk00;
+    int unk04;
+    int unk08;
+} NdHttpEvent;
 
-NdHttpParam* fn_80396188(int connection);
-int fn_80356738(char* out, const char* in, int size);
-unsigned int fn_803568D0(char* out, const char* in, int size);
-int fn_80358490(int connection, NdHttpParam* param);
-void freeHttpParam(NdHttpParam* param);
+void* memset(void*, int, unsigned long);
+unsigned long strlen(const char*);
+char* strcpy(char*, const char*);
+int strncmp(const char*, const char*, unsigned long);
+int sprintf(char*, const char*, ...);
+int snprintf(char*, unsigned long, const char*, ...);
 
-// Length of the encoded form of `size` bytes.
-#define ND_ENCODED_LENGTH(size) (((size) + 2) / 3 * 4)
-#define ND_ATTR_LENGTH_MAX 10
+void OSInitMutex(OSMutex*);
+void OSLockMutex(OSMutex*);
+void OSUnlockMutex(OSMutex*);
+int OSSendMessage(void*, void*, int);
+void OSPanic(const char*, int, const char*, ...);
+const char* OSGetAppGamename(void);
+int SCGetProductArea(void);
+void NETGetWirelessMacAddress(u8*);
+
+int NHTTPStartup(void* (*)(int, int), void (*)(void*), int);
+void fn_803962D4(void (*)(void));
+int NHTTPCreateConnection(const char*, int, void*, int,
+                          int (*)(void*, int, NdHttpEvent*), NdHttpParam*);
+int NHTTPStartConnection(int);
+int NHTTPGetConnectionStatus(int);
+int NHTTPGetConnectionError(void*);
+int NHTTPGetProgress(int, int);
+int NHTTPGetBodyBuffer(void*, char**, int*);
+int NHTTPAddHeaderField(int, const char*, const char*);
+int NHTTPAddPostDataAscii(int, const char*, const char*);
+int NHTTPi_strToInt(const char*, int);
+int NHTTPi_intToStr(char*, int);
+int fn_80395E04(int);
+int fn_8039602C(int);
+NdHttpParam* fn_80396188(void*);
+int fn_803968E4(void*, const char*, char**);
+int fn_80396A18(int, int);
+int fn_80396D18(int);
+int fn_80396D78(int);
+
+void* DWC_Alloc(int, unsigned long);
+void DWC_Free(s32, void*, s32);
+void DWC_Printf(unsigned long, const char*, ...);
+void DWCi_SetError(int, int);
+long long DWCi_Np_GetConsoleId(void);
+void DWCi_Np_CPUCopyFast(void*, const void*, unsigned int);
+// HYPOTHESIS: the target is the three-argument wrapper of DWCi_Auth_StartAuthentication at this address.
+int fn_80352260(const char*, void*, void*);
+SvlResult* fn_80352BE0(void);
+int DWCi_Auth_IsFinished(void);
+int DWCi_Auth_IsSucceeded(void);
+int DWCi_Auth_GetErrorCode(void);
+void DWCi_Auth_ProcessAuthentication(void);
+
+// dwc_nd.c
+const char* DWCi_SCUTILGetISOCountryCodeA2(void);
+
+void DWCi_NdSetError(int, int);
+void freeHttpParam(NdHttpParam*);
+int fn_80358490(void*, NdHttpParam*);
+
+// MATCH-ONLY: these constants are read from the original's data labels.
+extern const char lbl_80415720[0x41];
+extern const char lbl_8041577C[13];
+extern const char lbl_8059F518[4];
+
+// HYPOTHESIS: untyped placeholders for the zero-initialized .bss and .sbss of this unit, sizes and order from the
+// original layout.
+void* lbl_805344C8[4] __attribute__((aligned(8))) = { 0 };
+OSMutex lbl_805344D8 __attribute__((aligned(8))) = { 0 };
+char lbl_805344F0[0x14] = { 0 };
+char lbl_80534504[0x24] = { 0 };
+char lbl_80534528[0xC] = { 0 };
+char lbl_80534534[0x1C] = { 0 };
+char lbl_80534550[0x10] = { 0 };
+char lbl_80534560[0x20] = { 0 };
+OSMutex lbl_80534580 __attribute__((aligned(8))) = { 0 };
+unsigned char lbl_80534598[0x80] __attribute__((aligned(8))) = { 0 };
+int lbl_805A0FF8;
+int lbl_805A0FFC;
+void (*lbl_805A1000)(void);
+int lbl_805A1004;
+unsigned char lbl_805A1008[0x8] __attribute__((aligned(4))) = { 0 };
+unsigned char lbl_805A1010[0x8] __attribute__((aligned(4))) = { 0 };
+void* lbl_805A1018;
+void* lbl_805A101C;
+void (*lbl_805A1020)(int, int, int);
+void (*lbl_805A1024)(void*);
+void* (*lbl_805A1028[2])(int, int);
+void* lbl_805A1030[2];
+
+// Function bodies below are taken from https://github.com/jj-link/brawl.
 
 int setAttr(int index, const char* attr) {
-    int end;
-    int length;
-    if (attr[0] != '\0') {
-        if ((int)strlen(attr) > ND_ATTR_LENGTH_MAX) {
-            DWCi_NdSetError(DWC_ND_PARAMERR, 0);
+    if (*attr) {
+        int length;
+        int encoded;
+        void** slot;
+        char* value;
+        if ((int)strlen(attr) > 10) {
+            DWCi_NdSetError(5, 0);
             return 0;
         }
         length = strlen(attr);
-        if (length > ND_ATTR_LENGTH_MAX) {
-            DWCi_NdSetError(DWC_ND_PARAMERR, 0);
+        if (length > 10) {
+            DWCi_NdSetError(5, 0);
             return 0;
         }
-        s_attrs[index] = s_alloc(ND_ENCODED_LENGTH(length) + 1, 4);
-        if (s_attrs[index] == NULL) {
-            DWCi_NdSetError(DWC_ND_MEMERR, 0);
+        slot = &lbl_805344C8[index];
+        value = lbl_805A1028[0](((length + 2) / 3) * 4 + 1, 4);
+        *slot = value;
+        if (!value) {
+            DWCi_NdSetError(1, 0);
             return 0;
         }
-        end = fn_80356738(s_attrs[index], attr, length);
-        s_attrs[index][end] = '\0';
+        encoded = fn_80356738((s8*)value, attr, length);
+        ((char*)*slot)[encoded] = 0;
     }
     return 1;
 }
 
-static inline void freeAttrs(void) {
+int DWCi_NdSetAttr(const char* attr0, const char* attr1, const char* attr2) {
     int i;
-    for (i = 0; i < 3; i++) {
-        if (s_attrs[i] != NULL) {
-            s_free(s_attrs[i]);
-            s_attrs[i] = NULL;
+    void** slot;
+    OSLockMutex(&lbl_805344D8);
+    for (i = 0, slot = lbl_805344C8; i < 3; i++, slot++) {
+        if (*slot != 0) {
+            lbl_805A1024(*slot);
+            *slot = 0;
         }
     }
-}
-
-int DWCi_NdSetAttr(const char* attr0, const char* attr1, const char* attr2) {
-    OSLockMutex(&s_connectionMutex);
-    freeAttrs();
     if (setAttr(0, attr0) && setAttr(1, attr1) && setAttr(2, attr2)) {
-        OSUnlockMutex(&s_connectionMutex);
+        OSUnlockMutex(&lbl_805344D8);
         return 1;
     }
-    freeAttrs();
-    OSUnlockMutex(&s_connectionMutex);
+    for (i = 0, slot = lbl_805344C8; i < 3; i++, slot++) {
+        if (*slot != 0) {
+            lbl_805A1024(*slot);
+            *slot = 0;
+        }
+    }
+    OSUnlockMutex(&lbl_805344D8);
     return 0;
 }
 
 static inline int getblock(u8 *out, const char *in, int size) {
-    int n = 0;
-    int i;
-    for (i = 0; i < (size > 3 ? 3 : size); i++) {
-        if (*in) {
-            *out++ = *in++;
-            n++;
-        } else {
-            *out++ = 0;
-        }
-    }
-    return n;
-}
-
-// Encodes with s_base64Table ('*' pads the last block). Returns the encoded length.
-int fn_80356738(char* out, const char* in, int size) {
-    u8 buf[3];
-    int length = 0;
-    int n = getblock(buf, in, size);
-    while (n > 0) {
-        int a, b, c, d;
-        if (size < 3) buf[2] = 0;
-        if (size < 2) buf[1] = 0;
-        a = buf[0] >> 2;
-        b = ((buf[0] << 4) | (buf[1] >> 4)) & 0x3F;
-        c = ((buf[1] << 2) | (buf[2] >> 6)) & 0x3F;
-        d = buf[2] & 0x3F;
-        out[0] = s_base64Table[a];
-        out[1] = s_base64Table[b];
-        out[2] = n > 1 ? s_base64Table[c] : '*';
-        out[3] = n > 2 ? s_base64Table[d] : '*';
-        size -= n;
-        in += n;
-        out += 4;
-        length += 4;
-        if (size == 0) break;
-        n = getblock(buf, in, size);
-    }
-    *out = 0;
-    return length;
-}
-
-static inline int getEncodedBlock(u8* out, const char* in, int size) {
     int n = 0;
     int i;
     for (i = 0; i < size; i++) {
@@ -156,231 +191,315 @@ static inline int getEncodedBlock(u8* out, const char* in, int size) {
     }
     return n;
 }
-
-static inline int decodeChar(u8 c) {
-    if (c >= 'A' && c <= 'Z') {
-        return c - 'A';
+int fn_80356738(s8 *out, const char *in, int size) {
+    u8 buf[3];
+    int len = 0;
+    int n = getblock(buf, in, size > 3 ? 3 : size);
+    while (n > 0) {
+        int a, b, c, d;
+        if (size < 3) buf[2] = 0;
+        if (size < 2) buf[1] = 0;
+        a = buf[0] >> 2;
+        b = ((buf[0] << 4) | (buf[1] >> 4)) & 0x3F;
+        c = ((buf[1] << 2) | (buf[2] >> 6)) & 0x3F;
+        d = buf[2] & 0x3F;
+        out[0] = lbl_80415720[a];
+        out[1] = lbl_80415720[b];
+        out[2] = n > 1 ? lbl_80415720[c] : 42;
+        out[3] = n > 2 ? lbl_80415720[d] : 42;
+        size -= n;
+        in += n;
+        out += 4;
+        len += 4;
+        if (size == 0) break;
+        n = getblock(buf, in, size > 3 ? 3 : size);
     }
-    if (c >= 'a' && c <= 'z') {
-        return c - 'a' + 26;
-    }
-    if (c >= '0' && c <= '9') {
-        return c - '0' + 52;
-    }
-    if (c == '.') {
-        return 62;
-    }
-    if (c == '-') {
-        return 63;
-    }
-    return -1;
+    *out = 0;
+    return len;
 }
 
-// Decodes the base64 variant that fn_80356738 writes.
-unsigned int fn_803568D0(char* out, const char* in, int size) {
+unsigned int DWCi_Ndi_decodeBASE64(u8* out, const char* input, int size) {
     u8 block[4];
-    unsigned int total = 0;
-    int value;
-    int i;
-    char decoded[3];
-    int n = getEncodedBlock(block, in, 4);
-    value = 0;
-    while (n > 0 && value >= 0) {
+    s8 decoded[3];
+    int length = 0;
+    int count = getblock(block, input, 4);
+    int value = 0;
+    while (count > 0 && value >= 0) {
+        int i;
+        u8 ch;
         decoded[0] = 0;
         decoded[1] = 0;
         decoded[2] = 0;
-        value = decodeChar(block[0]);
-        if (value >= 0) {
-            decoded[0] = value << 2;
-            value = decodeChar(block[1]);
-            if (value >= 0) {
-                decoded[0] |= value >> 4;
-                decoded[1] = value << 4;
-                value = decodeChar(block[2]);
-                if (value >= 0) {
-                    decoded[1] |= value >> 2;
-                    decoded[2] = value << 6;
-                    value = decodeChar(block[3]);
-                    if (value >= 0) {
-                        decoded[2] |= value;
-                    }
-                }
-            }
+        ch = block[0];
+        if (ch >= 'A' && ch <= 'Z') {
+            value = ch - 'A';
+        } else if (ch >= 'a' && ch <= 'z') {
+            value = ch - 'a' + 26;
+        } else if (ch >= '0' && ch <= '9') {
+            value = ch - '0' + 52;
+        } else if (ch == '.') {
+            value = 62;
+        } else if (ch == '-') {
+            value = 63;
+        } else {
+            value = -1;
         }
-        for (i = 0; i < n - 1; i++) {
+        if (value < 0) {
+            goto copy;
+        }
+        decoded[0] = value << 2;
+        ch = block[1];
+        if (ch >= 'A' && ch <= 'Z') {
+            value = ch - 'A';
+        } else if (ch >= 'a' && ch <= 'z') {
+            value = ch - 'a' + 26;
+        } else if (ch >= '0' && ch <= '9') {
+            value = ch - '0' + 52;
+        } else if (ch == '.') {
+            value = 62;
+        } else if (ch == '-') {
+            value = 63;
+        } else {
+            value = -1;
+        }
+        if (value < 0) {
+            goto copy;
+        }
+        decoded[0] |= value >> 4;
+        decoded[1] = value << 4;
+        ch = block[2];
+        if (ch >= 'A' && ch <= 'Z') {
+            value = ch - 'A';
+        } else if (ch >= 'a' && ch <= 'z') {
+            value = ch - 'a' + 26;
+        } else if (ch >= '0' && ch <= '9') {
+            value = ch - '0' + 52;
+        } else if (ch == '.') {
+            value = 62;
+        } else if (ch == '-') {
+            value = 63;
+        } else {
+            value = -1;
+        }
+        if (value < 0) {
+            goto copy;
+        }
+        decoded[1] |= value >> 2;
+        decoded[2] = value << 6;
+        ch = block[3];
+        if (ch >= 'A' && ch <= 'Z') {
+            value = ch - 'A';
+        } else if (ch >= 'a' && ch <= 'z') {
+            value = ch - 'a' + 26;
+        } else if (ch >= '0' && ch <= '9') {
+            value = ch - '0' + 52;
+        } else if (ch == '.') {
+            value = 62;
+        } else if (ch == '-') {
+            value = 63;
+        } else {
+            value = -1;
+        }
+        if (value < 0) {
+            goto copy;
+        }
+        decoded[2] |= value;
+copy:
+        for (i = 0; i < count - 1; ++i) {
             *out++ = decoded[i];
         }
-        in += n;
-        total = total + n - 1;
         size -= 4;
+        length += count - 1;
+        input += count;
         if (size <= 0) {
             break;
         }
-        n = getEncodedBlock(block, in, 4);
+        count = getblock(block, input, 4);
     }
-    *out = '\0';
-    return total;
+    *out = 0;
+    return length;
 }
 
-static inline char* copyString(const char* string) {
-    int length = strlen(string);
-    char* copy = s_alloc(length + 1, 4);
-    if (copy != NULL) {
-        DWCi_Np_CPUCopyFast(copy, string, length);
-        copy[length] = '\0';
-    }
-    return copy;
-}
-
-static inline void writeHex(char* out, const u8* byte, int digits) {
+int DWCi_NdStartup(void* (*alloc)(int, int), void (*release)(void*),
+                   const char* url, const char* token, const char* gameCode,
+                   const char* password, void (*callback)(int, int, int)) {
+    char console[20];
+    char game[12];
+    char app[12];
+    char address[12];
+    u8 mac[6];
+    char area[4];
+    char* out;
     int i;
-    int n = 0;
-    u32 value = *byte;
-    for (i = 1; i <= digits; i++) {
-        u32 digit = (value >> ((digits - i) * 4)) & 0xf;
-        if (digit < 10) {
-            out[n++] = digit + '0';
-        } else {
-            out[n++] = digit + 'a' - 10;
-        }
-    }
-}
-
-int DWCi_NdStartup(NdAlloc alloc, NdFree free, const char* url, const char* token, const char* gameCode, const char* password, NdCallback callback) {
-    char consoleId[0x20];
-    char downloadGameCode[0xc];
-    char appGameName[0xc];
-    char macHex[0xc];
-    u8 macAddress[6];
-    char region[4];
+    u8 nibble;
+    unsigned long value;
+    int j;
+    const u8* bytes;
+    int at;
     const char* country;
-    int end;
-    int i;
 
-    s_alloc = alloc;
-    s_free = free;
-    s_callback = callback;
-    s_attrs[0] = NULL;
-    s_attrs[1] = NULL;
-    s_attrs[2] = NULL;
-    s_connection = 0;
-    s_token = NULL;
-    s_url = NULL;
-
-    NETGetWirelessMacAddress(macAddress);
-    for (i = 0; i < 6; i++) {
-        writeHex(&macHex[i * 2], &macAddress[i], 2);
-    }
-    fn_80356738(s_macAddress, macHex, sizeof(macHex));
-    snprintf(s_userAgent, 0x21, "RVL SDK/1.0");
-
-    s_url = copyString(url);
-    if (s_url != NULL) {
-        s_token = copyString(token);
-        if (s_token != NULL) {
-            strcpy(appGameName, OSGetAppGamename());
-            fn_80356738(s_gameCode, appGameName, 4);
-            sprintf(consoleId, "%016lld", DWCi_Np_GetConsoleId());
-            fn_80356738(s_consoleId, consoleId, 16);
-            sprintf(downloadGameCode, "%s%s", "RVL-", gameCode);
-            s_downloadGameCode[fn_80356738(s_downloadGameCode, downloadGameCode, 8)] = '\0';
-            s_password[fn_80356738(s_password, password, 16)] = '\0';
-            OSInitMutex(&s_busyMutex);
-            s_isBusy = 0;
-            OSInitMutex(&s_connectionMutex);
-            if (NHTTPStartup(alloc, free, 17) != -1) {
-                sprintf(region, "%02d", SCGetProductArea());
-                fn_80356738(s_region, region, 2);
-                country = DWCi_SCUTILGetISOCountryCodeA2();
-                if (country != NULL) {
-                    fn_80356738(s_country, country, 2);
-                } else {
-                    fn_80356738(s_country, "", 2);
-                }
-                s_isStarted = 1;
-                return 1;
+    lbl_805A1028[0] = alloc;
+    lbl_805A1024 = release;
+    lbl_805A1020 = callback;
+    lbl_805344C8[0] = 0;
+    lbl_805344C8[1] = 0;
+    lbl_805344C8[2] = 0;
+    lbl_805A1004 = 0;
+    lbl_805A1018 = 0;
+    lbl_805A101C = 0;
+    NETGetWirelessMacAddress(mac);
+    bytes = mac;
+    at = 0;
+    for (i = 0; i < 6; ++i, at += 2, ++bytes) {
+        char* digit;
+        value = *bytes;
+        digit = address + at;
+        for (j = 1; j <= 2; ++j) {
+            out = digit;
+            nibble = (value >> (4 * (2 - j))) & 15;
+            if (nibble < 10) {
+                *out = nibble + '0';
+                out++;
+            } else {
+                *out = 'a' + nibble - 10;
+                out++;
             }
-            s_free(s_token);
-            s_free(s_url);
-            DWCi_NdSetError(DWC_ND_FATALERR, 0);
-            return 0;
+            digit = out;
         }
     }
-    if (s_token != NULL) {
-        s_free(s_token);
+    fn_80356738((s8*)lbl_805344F0, address, 12);
+    snprintf(lbl_80534504, 33, "RVL SDK/1.0");
+    {
+        const char* text = url;
+        char* copy;
+        int length;
+        length = strlen(text);
+        copy = lbl_805A1028[0](length + 1, 4);
+        if (copy) {
+            DWCi_Np_CPUCopyFast(copy, text, length);
+            copy[length] = 0;
+        }
+        lbl_805A101C = copy;
     }
-    if (s_url != NULL) {
-        s_free(s_url);
+    if (!lbl_805A101C) {
+        goto failed;
     }
-    DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    {
+        const char* text = token;
+        char* copy;
+        int length;
+        length = strlen(text);
+        copy = lbl_805A1028[0](length + 1, 4);
+        if (copy) {
+            DWCi_Np_CPUCopyFast(copy, text, length);
+            copy[length] = 0;
+        }
+        lbl_805A1018 = copy;
+    }
+    if (!lbl_805A1018) {
+        goto failed;
+    }
+    strcpy(app, OSGetAppGamename());
+    fn_80356738((s8*)lbl_80534528, app, 4);
+    sprintf(console, "%016lld", DWCi_Np_GetConsoleId());
+    fn_80356738((s8*)lbl_80534534, console, 16);
+    sprintf(game, "%s%s", "RVL-", gameCode);
+    lbl_80534550[fn_80356738((s8*)lbl_80534550, game, 8)] = 0;
+    lbl_80534560[fn_80356738((s8*)lbl_80534560, password, 16)] = 0;
+    OSInitMutex(&lbl_80534580);
+    lbl_805A0FFC = 0;
+    OSInitMutex(&lbl_805344D8);
+    if (NHTTPStartup(alloc, release, 17) != -1) {
+        sprintf(area, "%02d", (s8)SCGetProductArea());
+        fn_80356738((s8*)lbl_805A1010, area, 2);
+        country = DWCi_SCUTILGetISOCountryCodeA2();
+        if (country) {
+            fn_80356738((s8*)lbl_805A1008, country, 2);
+        } else {
+            fn_80356738((s8*)lbl_805A1008, lbl_8059F518, 2);
+        }
+        lbl_805A0FF8 = 1;
+        return 1;
+    }
+    lbl_805A1024(lbl_805A1018);
+    lbl_805A1024(lbl_805A101C);
+    DWCi_NdSetError(8, 0);
+    return 0;
+
+failed:
+    if (lbl_805A1018) {
+        lbl_805A1024(lbl_805A1018);
+    }
+    if (lbl_805A101C) {
+        lbl_805A1024(lbl_805A101C);
+    }
+    DWCi_NdSetError(1, 0);
     return 0;
 }
 
 void nhttpCleanupCallback(void) {
-    freeAttrs();
-    s_free(s_token);
-    s_free(s_url);
-    s_cleanupCallback();
-}
-
-// Deletes a connection if there is one. Returns 0 if that failed.
-// BYTES: the handle lives in memory and its final store survives, so it is volatile.
-static inline int deleteConnection(volatile int connection) {
-    int result = 1;
-    OSLockMutex(&s_connectionMutex);
-    if (connection != 0) {
-        NHTTPGetConnectionStatus(connection);
-        if (NHTTPDeleteConnection(connection) != 0) {
-            result = 0;
-        } else {
-            connection = 0;
+    int i;
+    void** slot;
+    for (i = 0, slot = lbl_805344C8; i < 3; i++, slot++) {
+        if (*slot != 0) {
+            lbl_805A1024(*slot);
+            *slot = 0;
         }
     }
-    OSUnlockMutex(&s_connectionMutex);
-    return result;
+    lbl_805A1024(lbl_805A1018);
+    lbl_805A1024(lbl_805A101C);
+    lbl_805A1000();
 }
 
 void DWCi_NdCleanupAsync(void (*callback)(void)) {
-    s_isStarted = 0;
-    s_cleanupCallback = callback;
-    deleteConnection(s_connection);
-    NHTTPCleanupAsync(nhttpCleanupCallback);
+    // MATCH-ONLY: each connection access goes through a stack slot.
+    volatile int connection;
+    lbl_805A0FF8 = 0;
+    lbl_805A1000 = callback;
+    connection = lbl_805A1004;
+    OSLockMutex(&lbl_805344D8);
+    if (connection) {
+        NHTTPGetConnectionStatus(connection);
+        if (fn_80395E04(connection) == 0) {
+            connection = 0;
+        }
+    }
+    OSUnlockMutex(&lbl_805344D8);
+    fn_803962D4(nhttpCleanupCallback);
 }
 
 void DWCi_NdSetError(int error, int code) {
     switch (error) {
-    case DWC_ND_NOERR:
-        break;
-    case DWC_ND_MEMERR:
+    case 1:
         DWC_Printf(2, "Memory allocation failed.\n");
         DWCi_SetError(9, -31001);
         break;
-    case DWC_ND_HTTPERR:
+    case 3:
         DWC_Printf(2, "HTTP error occured.\n");
         DWCi_SetError(15, -31020);
         break;
-    case DWC_ND_BUFFULLERR:
+    case 4:
         DWC_Printf(2, "DWC Download library internal error. HTTP buffer is full.\n");
         DWCi_SetError(9, -31009);
         OSPanic("dwci_nd.c", 582, "DWC_ND internal error. HTTP buffer full.");
         break;
-    case DWC_ND_SERVERERR:
+    case 7:
         DWC_Printf(2, "Server returned error code: %d.\n", code);
         DWCi_SetError(14, -31000 - code);
         break;
-    case DWC_ND_CANCELERR:
+    case 6:
         DWC_Printf(2, "Canceled DWC download library function.\n");
         DWCi_SetError(14, -31040);
         break;
-    case DWC_ND_PARAMERR:
+    case 5:
         DWC_Printf(2, "Some Parameters passed to DWC download library are invalid.\n");
         DWCi_SetError(14, -31030);
         break;
-    case DWC_ND_FATALERR:
+    case 8:
         DWC_Printf(2, "Fatal error occured.\n");
         DWCi_SetError(9, -31009);
         break;
-    case DWC_ND_STATEERR:
+    case 2:
         DWC_Printf(2, "Invalid state.\n");
         DWCi_SetError(14, -31010);
         break;
@@ -390,172 +509,169 @@ void DWCi_NdSetError(int error, int code) {
     }
 }
 
-static inline int setBusy(void) {
-    int isIdle;
-    OSLockMutex(&s_busyMutex);
-    isIdle = s_isBusy == 0;
-    if (isIdle) {
-        s_isBusy = 1;
-    }
-    OSUnlockMutex(&s_busyMutex);
-    return isIdle;
-}
-
-static inline void clearBusy(void) {
-    OSLockMutex(&s_busyMutex);
-    s_isBusy = 0;
-    OSUnlockMutex(&s_busyMutex);
-}
-
 int DWCi_NdCancelAsync(void) {
-    int isIdle;
-    int connection;
+    int flag;
+    int conn;
 
-    if (s_isStarted == 0) {
+    if (lbl_805A0FF8 == 0) {
         return 0;
     }
-    isIdle = setBusy();
-    if (!isIdle) {
-        OSLockMutex(&s_connectionMutex);
-        connection = s_connection;
-        OSUnlockMutex(&s_connectionMutex);
-        return NHTTPCancelConnection(connection) == 0;
+    OSLockMutex(&lbl_80534580);
+    flag = lbl_805A0FFC == 0;
+    if (flag) {
+        lbl_805A0FFC = 1;
     }
-    clearBusy();
+    OSUnlockMutex(&lbl_80534580);
+    if (!flag) {
+        OSLockMutex(&lbl_805344D8);
+        conn = lbl_805A1004;
+        OSUnlockMutex(&lbl_805344D8);
+        return fn_8039602C(conn) == 0;
+    }
+    OSLockMutex(&lbl_80534580);
+    lbl_805A0FFC = 0;
+    OSUnlockMutex(&lbl_80534580);
     return 0;
 }
 
-static inline int readFileListNum(int connection, NdHttpParam* param) {
-    char* body;
-    int ignored;
-    int size = NHTTPGetBodyBuffer(connection, &body, &ignored);
-    if (size >= 0) {
-        *(int*)param->output = NHTTPi_strToInt(body, size);
-        if (*(int*)param->output < 0) {
-            return 0;
-        }
-    } else {
-        return 0;
-    }
-    return 1;
-}
-
-static inline int isFileComplete(int connection, NdHttpParam* param) {
-    char* body;
-    int ignored;
-    u32 size = NHTTPGetBodyBuffer(connection, &body, &ignored);
-    if (size == (u32)param->outputSize) {
-        return 1;
-    }
-    return 0;
-}
-
-// Connection callback. Reports the finished request to the user's callback.
-int fn_80357438(int connection, int event, NdHttpParam* eventParam) {
-    int ignored;
-    char* value;
-    char* body;
-    char decoded[4];
+int req_callback(void* connection, int event, NdHttpEvent* data) {
     NdHttpParam* param;
-    int type;
-    NdCallback callback;
-    void* messageQueue;
+    int operation;
+    void (*callback)(int, int, int);
+    void* queue;
     int code;
-    int isReturnCode;
-    int pos;
-    int size;
-    char* text;
-    int start;
+    char* response;
+    int keyLength;
     int length;
-    int status;
+    int value;
+    int pos;
+    int n;
+    int start;
+    int size;
+    int found;
     int error;
 
     code = -1;
     param = fn_80396188(connection);
-    type = param->type;
+    operation = param->type;
     callback = param->callback;
-    messageQueue = param->messageQueue;
-
+    queue = param->queue;
     switch (event) {
     case 3:
         break;
-    case 4:
+    case 4: {
+        int capacity;
+        char* status;
+        char* body;
+        int httpStatus;
         if (NHTTPGetConnectionError(connection) == 8) {
-            error = DWC_ND_CANCELERR;
-        } else if (NHTTPGetHeaderField(connection, "HTTPSTATUSCODE", &value) != 3) {
-            error = DWC_ND_HTTPERR;
+            error = 6;
+        } else if (fn_803968E4(connection, "HTTPSTATUSCODE", &status) != 3) {
+            error = 3;
         } else {
-            status = NHTTPi_strToInt(value, 3);
-            if (status == 302) {
-                // The redirect body holds the server's error code: "returncd=<encoded>&...".
-                isReturnCode = 0;
-                size = NHTTPGetBodyBuffer(connection, &body, &ignored);
+            httpStatus = NHTTPi_strToInt(status, 3);
+            if (httpStatus == 302) {
+                found = 0;
+                size = NHTTPGetBodyBuffer(connection, &body, &capacity);
                 if (size < 0) {
-                    error = DWC_ND_HTTPERR;
+                    error = 3;
                 } else {
-                    text = body;
                     pos = 0;
+                    response = body;
                     while (pos < size) {
                         start = pos;
-                        while (text[pos] != '=' && pos < size) {
-                            pos++;
+                        while (response[pos] != '=' && pos < size) {
+                            ++pos;
                         }
-                        length = pos - start;
-                        pos++;
-                        if (length == 8) {
-                            isReturnCode = strncmp(text + start, "returncd", 8) == 0;
+                        keyLength = pos++ - start;
+                        if (keyLength == 8) {
+                            const char* key = "returncd";
+                            n = strncmp(response + start, key, 8);
+                            found = n == 0;
                         }
-                        start = pos;
-                        while (text[pos] != '&' && text[pos] != '\r' && text[pos] != '\0' && pos < size) {
-                            pos++;
+                        value = pos;
+                        while (response[pos] != '&' && response[pos] != '\r' && response[pos] != 0 && pos < size) {
+                            ++pos;
                         }
-                        length = pos - start;
-                        pos++;
-                        if (isReturnCode) {
+                        length = pos - value;
+                        ++pos;
+                        if (found) {
                             if (length == 4) {
-                                int decodedLength = fn_803568D0(decoded, text + start, length);
-                                decoded[decodedLength] = '\0';
-                                code = NHTTPi_strToInt(decoded, decodedLength);
+                                u8 decoded[4];
+                                n = DWCi_Ndi_decodeBASE64(decoded, response + value, length);
+                                decoded[n] = 0;
+                                code = NHTTPi_strToInt((char*)decoded, n);
                             }
                             break;
                         }
                     }
-                    if (code < 0) {
-                        error = DWC_ND_HTTPERR;
-                    } else {
-                        error = DWC_ND_SERVERERR;
-                    }
+                    error = code < 0 ? 3 : 7;
                 }
-            } else if (status <= 0 || status != 200) {
-                error = DWC_ND_HTTPERR;
+            } else if (httpStatus <= 0 || httpStatus != 200) {
+                error = 3;
             } else {
-                switch (type) {
-                case DWC_ND_TYPE_FILE_LIST_NUM:
-                    error = readFileListNum(connection, param) ? DWC_ND_NOERR : DWC_ND_HTTPERR;
+                switch (operation) {
+                case 1: {
+                    int maxLength;
+                    char* text;
+                    int size = NHTTPGetBodyBuffer(connection, &text, &maxLength);
+                    int ok;
+                    if (size >= 0) {
+                        *param->number = NHTTPi_strToInt(text, size);
+                        if (*param->number < 0) {
+                            ok = 0;
+                            goto parsed;
+                        }
+                    } else {
+                        ok = 0;
+                        goto parsed;
+                    }
+                    ok = 1;
+parsed:
+                    error = 3;
+                    if (ok) {
+                        error = 0;
+                    }
                     break;
-                case DWC_ND_TYPE_FILE_LIST:
-                    error = fn_80358490(connection, param) ? DWC_ND_NOERR : DWC_ND_HTTPERR;
+                }
+                case 2: {
+                    int ok = fn_80358490(connection, param);
+                    error = 3;
+                    if (ok) {
+                        error = 0;
+                    }
                     break;
-                case DWC_ND_TYPE_FILE:
-                    error = isFileComplete(connection, param) ? DWC_ND_NOERR : DWC_ND_HTTPERR;
+                }
+                case 3: {
+                    int maxLength;
+                    char* content;
+                    unsigned int received = NHTTPGetBodyBuffer(connection, &content, &maxLength);
+                    error = 3;
+                    if (received == (unsigned int)param->unk10) {
+                        error = 0;
+                    }
                     break;
+                }
                 }
             }
         }
-        if (callback != NULL) {
-            callback(type, error, code);
+        if (callback) {
+            callback(operation, error, code);
         }
-        if (messageQueue != NULL) {
-            OSSendMessage(messageQueue, NULL, 0);
+        if (queue) {
+            OSSendMessage(queue, 0, 0);
         }
         freeHttpParam(param);
-        clearBusy();
+        OSLockMutex(&lbl_80534580);
+        lbl_805A0FFC = 0;
+        OSUnlockMutex(&lbl_80534580);
         break;
+    }
     case 2:
-        eventParam->messageQueue = NULL;
-        DWCi_NdSetError(DWC_ND_BUFFULLERR, -1);
-        if (callback != NULL) {
-            callback(type, DWC_ND_BUFFULLERR, -1);
+        data->unk08 = 0;
+        DWCi_NdSetError(4, -1);
+        if (callback) {
+            callback(operation, 4, -1);
         }
         break;
     }
@@ -569,293 +685,382 @@ void freeHttpParam(NdHttpParam* param) {
         case 1:
             break;
         case 2:
-            if (param->encodedNum != 0) {
-                s_free(param->encodedNum);
-                param->encodedNum = 0;
+            if (param->unk1C != 0) {
+                lbl_805A1024(param->unk1C);
+                param->unk1C = 0;
             }
-            if (param->encodedOffset != 0) {
-                s_free(param->encodedOffset);
-                param->encodedOffset = 0;
+            if (param->unk18 != 0) {
+                lbl_805A1024(param->unk18);
+                param->unk18 = 0;
             }
-            s_free(param->buffer);
-            param->buffer = 0;
+            lbl_805A1024(param->unk14);
+            param->unk14 = 0;
             break;
         case 3:
-            s_free(param->output);
-            param->output = 0;
+            lbl_805A1024(param->unkC);
+            param->unkC = 0;
             break;
         }
-        s_free(param);
+        lbl_805A1024(param);
     }
 }
 
-// Gives up a request that was set up but not started.
-static inline void abortRequest(NdHttpParam* param, int connection) {
-    deleteConnection(connection);
-    clearBusy();
-    freeHttpParam(param);
-}
+int setupHttp(NdHttpParam** outParam, int* outRequest, const char* action, void* buffer, int size) {
+    u8 decoded[256];
+    // MATCH-ONLY: the previous and failed connections occupy separate stack slots.
+    volatile int previous;
+    volatile int failed;
+    int available;
+    int request;
+    NdHttpParam* param = lbl_805A1028[0](sizeof(NdHttpParam), 4);
+    if (!param) {
+        DWCi_NdSetError(1, 0);
+        return 0;
+    }
+    param->callback = lbl_805A1020;
+    param->queue = 0;
+    OSLockMutex(&lbl_80534580);
+    available = lbl_805A0FFC == 0;
+    if (available) {
+        lbl_805A0FFC = 1;
+    }
+    OSUnlockMutex(&lbl_80534580);
+    if (!available) {
+        freeHttpParam(param);
+        DWCi_NdSetError(2, 0);
+        return 0;
+    }
 
-int setupHttp(NdHttpParam** paramOut, int* connectionOut, const char* action, void* buffer, int size) {
-    char decoded[0x100];
-    int connection;
-    NdHttpParam* param = s_alloc(sizeof(NdHttpParam), 4);
-    if (param == NULL) {
-        DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    previous = lbl_805A1004;
+    available = 1;
+    OSLockMutex(&lbl_805344D8);
+    if (previous) {
+        int busy;
+        NHTTPGetConnectionStatus(previous);
+        busy = fn_80395E04(previous) != 0;
+        if (busy) {
+            available = 0;
+        }
+        if (!busy) {
+            previous = 0;
+        }
+    }
+    OSUnlockMutex(&lbl_805344D8);
+    if (!available) {
         return 0;
     }
-    param->callback = s_callback;
-    param->messageQueue = NULL;
-    if (!setBusy()) {
+    request = NHTTPCreateConnection(lbl_805A101C, 1, buffer, size, req_callback, param);
+    if (!request) {
+        OSLockMutex(&lbl_80534580);
+        lbl_805A0FFC = 0;
+        OSUnlockMutex(&lbl_80534580);
         freeHttpParam(param);
-        DWCi_NdSetError(DWC_ND_STATEERR, 0);
+        DWCi_NdSetError(3, 0);
         return 0;
     }
-    if (!deleteConnection(s_connection)) {
-        return 0;
-    }
-    connection = NHTTPCreateConnection(s_url, 1, buffer, size, fn_80357438, param);
-    if (connection == 0) {
-        clearBusy();
-        freeHttpParam(param);
-        DWCi_NdSetError(DWC_ND_HTTPERR, 0);
-        return 0;
-    }
-    *paramOut = param;
-    *connectionOut = connection;
-    if (NHTTPSetRootCADefault(connection) != -1
-        && NHTTPSetClientCertDefault(connection) != -1
-        && NHTTPSetVerifyOption(connection, 2) != -1
-        && NHTTPAddHeaderField(connection, "User-Agent", s_userAgent) != -1
-        && NHTTPAddPostDataAscii(connection, "gamecd", s_downloadGameCode) != -1
-        && NHTTPAddPostDataAscii(connection, "rhgamecd", s_gameCode) != -1
-        && NHTTPAddPostDataAscii(connection, "passwd", s_password) != -1
-        && NHTTPAddPostDataAscii(connection, "token", s_token) != -1
-        && NHTTPAddPostDataAscii(connection, "cfc", s_consoleId) != -1
-        && NHTTPAddPostDataAscii(connection, "macadr", s_macAddress) != -1
-        && NHTTPAddPostDataAscii(connection, "region", s_region) != -1
-        && NHTTPAddPostDataAscii(connection, "country", s_country) != -1
-        && NHTTPAddPostDataAscii(connection, "action", action) != -1
-        && (s_attrs[0] == NULL || NHTTPAddPostDataAscii(connection, "attr1", s_attrs[0]) != -1)
-        && (s_attrs[1] == NULL || NHTTPAddPostDataAscii(connection, "attr2", s_attrs[1]) != -1)
-        && (s_attrs[2] == NULL || NHTTPAddPostDataAscii(connection, "attr3", s_attrs[2]) != -1)) {
-        fn_803568D0(decoded, s_downloadGameCode, 0x80);
+    *outParam = param;
+    *outRequest = request;
+    if (fn_80396D18(request) != -1 && fn_80396D78(request) != -1 &&
+        fn_80396A18(request, 2) != -1 &&
+        NHTTPAddHeaderField(request, "User-Agent", lbl_80534504) != -1 &&
+        NHTTPAddPostDataAscii(request, "gamecd", lbl_80534550) != -1 &&
+        NHTTPAddPostDataAscii(request, "rhgamecd", lbl_80534528) != -1 &&
+        NHTTPAddPostDataAscii(request, "passwd", lbl_80534560) != -1 &&
+        NHTTPAddPostDataAscii(request, "token", lbl_805A1018) != -1 &&
+        NHTTPAddPostDataAscii(request, "cfc", lbl_80534534) != -1 &&
+        NHTTPAddPostDataAscii(request, "macadr", lbl_805344F0) != -1 &&
+        NHTTPAddPostDataAscii(request, "region", (char*)lbl_805A1010) != -1 &&
+        NHTTPAddPostDataAscii(request, "country", (char*)lbl_805A1008) != -1 &&
+        NHTTPAddPostDataAscii(request, "action", action) != -1 &&
+        (!lbl_805344C8[0] || NHTTPAddPostDataAscii(request, "attr1", lbl_805344C8[0]) != -1) &&
+        (!lbl_805344C8[1] || NHTTPAddPostDataAscii(request, "attr2", lbl_805344C8[1]) != -1) &&
+        (!lbl_805344C8[2] || NHTTPAddPostDataAscii(request, "attr3", lbl_805344C8[2]) != -1)) {
+        DWCi_Ndi_decodeBASE64(decoded, lbl_80534550, 128);
         DWC_Printf(1, "gamecd:%s\n", decoded);
-        fn_803568D0(decoded, s_gameCode, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, lbl_80534528, 128);
         DWC_Printf(1, "rhgamecd:%s\n", decoded);
-        fn_803568D0(decoded, s_password, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, lbl_80534560, 128);
         DWC_Printf(1, "passwd:%s\n", decoded);
-        fn_803568D0(decoded, s_token, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, lbl_805A1018, 128);
         DWC_Printf(1, "token:%s\n", decoded);
-        fn_803568D0(decoded, s_consoleId, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, lbl_80534534, 128);
         DWC_Printf(1, "cfc:%s\n", decoded);
-        fn_803568D0(decoded, s_macAddress, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, lbl_805344F0, 128);
         DWC_Printf(1, "macaddr:%s\n", decoded);
-        fn_803568D0(decoded, s_region, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, (char*)lbl_805A1010, 128);
         DWC_Printf(1, "region:%s\n", decoded);
-        fn_803568D0(decoded, s_country, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, (char*)lbl_805A1008, 128);
         DWC_Printf(1, "country:%s\n", decoded);
-        fn_803568D0(decoded, action, 0x80);
+        DWCi_Ndi_decodeBASE64(decoded, action, 128);
         DWC_Printf(1, "action:%s\n", decoded);
         return 1;
     }
-    abortRequest(param, connection);
-    DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    failed = request;
+    OSLockMutex(&lbl_805344D8);
+    if (failed) {
+        NHTTPGetConnectionStatus(failed);
+        if (!fn_80395E04(failed)) {
+            failed = 0;
+        }
+    }
+    OSUnlockMutex(&lbl_805344D8);
+    OSLockMutex(&lbl_80534580);
+    lbl_805A0FFC = 0;
+    OSUnlockMutex(&lbl_80534580);
+    freeHttpParam(param);
+    DWCi_NdSetError(1, 0);
     return 0;
 }
 
-static inline int startConnection(int connection) {
-    OSLockMutex(&s_connectionMutex);
+int DWCi_NdGetFileListNumAsync(int arg) {
+    NdHttpParam* param;
+    int request;
+    int connection;
+    int started;
+    if (!setupHttp(&param, &request, "Y291bnQ*", lbl_80534598, 0x80)) {
+        return 0;
+    }
+    param->type = 1;
+    param->unkC = (void*)arg;
+    connection = request;
+    OSLockMutex(&lbl_805344D8);
     if (NHTTPStartConnection(connection)) {
-        DWCi_NdSetError(DWC_ND_HTTPERR, 0);
-        OSUnlockMutex(&s_connectionMutex);
-        return 0;
+        DWCi_NdSetError(3, 0);
+        OSUnlockMutex(&lbl_805344D8);
+        started = 0;
+    } else {
+        lbl_805A1004 = connection;
+        OSUnlockMutex(&lbl_805344D8);
+        started = 1;
     }
-    s_connection = connection;
-    OSUnlockMutex(&s_connectionMutex);
-    return 1;
-}
-
-int DWCi_NdGetFileListNumAsync(int* num) {
-    NdHttpParam* param;
-    int request;
-    if (!setupHttp(&param, &request, s_actionCount, s_fileNumBuffer, sizeof(s_fileNumBuffer))) {
-        return 0;
-    }
-    param->type = DWC_ND_TYPE_FILE_LIST_NUM;
-    param->output = num;
-    if (!startConnection(request)) {
+    if (!started) {
         return 0;
     }
     return 1;
 }
 
-int DWCi_NdGetFileListAsync(NdFileInfo* list, int offset, int num) {
-    char number[0xc];
-    int end;
+int DWCi_NdGetFileListAsync(void* entries, int offset, int count) {
+    char digits[12];
     NdHttpParam* param;
     int request;
-    int offsetLength;
-    int numLength;
-    int size = num * 0x100;
-    char* buffer;
-    char* encodedOffset;
-    char* encodedNum;
-    if (size < 0x80) {
-        size = 0x80;
+    // MATCH-ONLY: each connection access goes through a stack slot.
+    volatile int connection;
+    NdHttpParam* pending;
+    int active;
+    int size;
+    int started;
+    void* buffer;
+    char* offsetText;
+    int written;
+    int length;
+    int countLength;
+    char* countText;
+    int capacity;
+    size = count << 8;
+    if (size < 128) {
+        size = 128;
     }
-    buffer = s_alloc(size, 4);
-    if (buffer == NULL) {
-        DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    buffer = lbl_805A1028[0](size, 4);
+    if (!buffer) {
+        DWCi_NdSetError(1, 0);
         return 0;
     }
-    offsetLength = NHTTPi_intToStr(number, offset);
-    encodedOffset = s_alloc(ND_ENCODED_LENGTH(offsetLength) + 1, 4);
-    if (encodedOffset == NULL) {
-        s_free(buffer);
-        DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    length = NHTTPi_intToStr(digits, offset);
+    capacity = ((length + 2) / 3) * 4;
+    offsetText = lbl_805A1028[0](capacity + 1, 4);
+    if (!offsetText) {
+        lbl_805A1024(buffer);
+        DWCi_NdSetError(1, 0);
         return 0;
     }
-    end = fn_80356738(encodedOffset, number, offsetLength);
-    encodedOffset[end] = '\0';
-    numLength = NHTTPi_intToStr(number, num);
-    encodedNum = s_alloc(ND_ENCODED_LENGTH(numLength) + 1, 4);
-    if (encodedNum == NULL) {
-        s_free(encodedOffset);
-        s_free(buffer);
-        DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    written = fn_80356738((s8*)offsetText, digits, length);
+    offsetText[written] = 0;
+    countLength = NHTTPi_intToStr(digits, count);
+    capacity = ((countLength + 2) / 3) * 4;
+    countText = lbl_805A1028[0](capacity + 1, 4);
+    if (!countText) {
+        lbl_805A1024(offsetText);
+        lbl_805A1024(buffer);
+        DWCi_NdSetError(1, 0);
         return 0;
     }
-    end = fn_80356738(encodedNum, number, numLength);
-    encodedNum[end] = '\0';
-    if (!setupHttp(&param, &request, s_actionList, buffer, size)) {
-        s_free(encodedNum);
-        s_free(encodedOffset);
-        s_free(buffer);
+    written = fn_80356738((s8*)countText, digits, countLength);
+    countText[written] = 0;
+    if (!setupHttp(&param, &request, "bGlzdA**", buffer, size)) {
+        lbl_805A1024(countText);
+        lbl_805A1024(offsetText);
+        lbl_805A1024(buffer);
         return 0;
     }
-    if (NHTTPAddPostDataAscii(request, "offset", encodedOffset) != -1
-        && NHTTPAddPostDataAscii(request, "num", encodedNum) != -1) {
-        param->type = DWC_ND_TYPE_FILE_LIST;
-        param->output = list;
-        param->encodedOffset = encodedOffset;
-        param->encodedNum = encodedNum;
-        param->outputSize = num;
-        param->buffer = buffer;
-        if (!startConnection(request)) {
-            s_free(encodedNum);
-            s_free(encodedOffset);
-            s_free(buffer);
+    if (NHTTPAddPostDataAscii(request, "offset", offsetText) != -1 &&
+        NHTTPAddPostDataAscii(request, "num", countText) != -1) {
+        param->type = 2;
+        param->entries = entries;
+        param->unk18 = offsetText;
+        param->unk1C = countText;
+        param->unk10 = count;
+        param->unk14 = buffer;
+        active = request;
+        OSLockMutex(&lbl_805344D8);
+        if (NHTTPStartConnection(active)) {
+            DWCi_NdSetError(3, 0);
+            OSUnlockMutex(&lbl_805344D8);
+            started = 0;
+        } else {
+            lbl_805A1004 = active;
+            OSUnlockMutex(&lbl_805344D8);
+            started = 1;
+        }
+        if (!started) {
+            lbl_805A1024(countText);
+            lbl_805A1024(offsetText);
+            lbl_805A1024(buffer);
             return 0;
         }
         return 1;
     }
-    s_free(encodedNum);
-    s_free(encodedOffset);
-    s_free(buffer);
-    abortRequest(param, request);
-    DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    lbl_805A1024(countText);
+    lbl_805A1024(offsetText);
+    lbl_805A1024(buffer);
+    connection = request;
+    pending = param;
+    OSLockMutex(&lbl_805344D8);
+    if (connection) {
+        NHTTPGetConnectionStatus(connection);
+        if (!fn_80395E04(connection)) {
+            connection = 0;
+        }
+    }
+    OSUnlockMutex(&lbl_805344D8);
+    OSLockMutex(&lbl_80534580);
+    lbl_805A0FFC = 0;
+    OSUnlockMutex(&lbl_80534580);
+    freeHttpParam(pending);
+    DWCi_NdSetError(1, 0);
     return 0;
 }
 
-int DWCi_NdGetFileAsync(NdFileInfo* entry, void* buf, u32 size) {
+int DWCi_NdGetFileAsync(Entry* entry, void* output, int capacity) {
     NdHttpParam* param;
     int request;
-    int encodedLength;
+    // MATCH-ONLY: each connection access goes through a stack slot.
+    volatile int connection;
+    NdHttpParam* pending;
+    int size;
+    int written;
     int length;
-    char* encodedName;
-    int end;
-    if (size < (u32)entry->size) {
-        DWCi_NdSetError(DWC_ND_PARAMERR, 0);
+    char* encoded;
+    if ((unsigned int)capacity < (unsigned int)entry->number) {
+        DWCi_NdSetError(5, 0);
         return 0;
     }
-    length = strlen(entry->name);
-    if (length > 0x20) {
+    length = strlen(entry->a);
+    if (length > 32) {
         DWC_Printf(2, "Download buffer is too small.\n");
-        DWCi_NdSetError(DWC_ND_PARAMERR, 0);
+        DWCi_NdSetError(5, 0);
         return 0;
     }
     if (length > 0) {
-        encodedLength = ND_ENCODED_LENGTH(length);
+        size = ((length + 2) / 3) * 4;
     } else {
-        encodedLength = 0;
+        size = 0;
     }
-    encodedName = s_alloc(encodedLength + 1, 4);
-    if (encodedName == NULL) {
-        DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    encoded = lbl_805A1028[0](size + 1, 4);
+    if (!encoded) {
+        DWCi_NdSetError(1, 0);
         return 0;
     }
-    if (!setupHttp(&param, &request, s_actionContents, buf, entry->size)) {
-        s_free(encodedName);
+    if (!setupHttp(&param, &request, lbl_8041577C, output, entry->number)) {
+        lbl_805A1024(encoded);
         return 0;
     }
-    if (encodedLength > 0) {
-        end = fn_80356738(encodedName, entry->name, length);
-        encodedName[end] = '\0';
-        if (NHTTPAddPostDataAscii(request, "contents", encodedName) == -1) {
+    if (size > 0) {
+        written = fn_80356738((s8*)encoded, entry->a, length);
+        encoded[written] = 0;
+        if (NHTTPAddPostDataAscii(request, "contents", encoded) == -1) {
             goto failed;
         }
     }
-    param->type = DWC_ND_TYPE_FILE;
-    param->output = encodedName;
-    param->outputSize = entry->size;
-    if (!startConnection(request)) {
-        s_free(encodedName);
-        return 0;
+    param->type = 3;
+    param->unkC = encoded;
+    param->unk10 = entry->number;
+    {
+        int active = request;
+        int started;
+        OSLockMutex(&lbl_805344D8);
+        if (NHTTPStartConnection(active)) {
+            DWCi_NdSetError(3, 0);
+            OSUnlockMutex(&lbl_805344D8);
+            started = 0;
+        } else {
+            lbl_805A1004 = active;
+            OSUnlockMutex(&lbl_805344D8);
+            started = 1;
+        }
+        if (!started) {
+            lbl_805A1024(encoded);
+            return 0;
+        }
     }
     return 1;
 
 failed:
-    abortRequest(param, request);
-    s_free(encodedName);
-    DWCi_NdSetError(DWC_ND_MEMERR, 0);
+    connection = request;
+    pending = param;
+    OSLockMutex(&lbl_805344D8);
+    if (connection) {
+        NHTTPGetConnectionStatus(connection);
+        if (!fn_80395E04(connection)) {
+            connection = 0;
+        }
+    }
+    OSUnlockMutex(&lbl_805344D8);
+    OSLockMutex(&lbl_80534580);
+    lbl_805A0FFC = 0;
+    OSUnlockMutex(&lbl_80534580);
+    freeHttpParam(pending);
+    lbl_805A1024(encoded);
+    DWCi_NdSetError(1, 0);
     return 0;
 }
 
 int DWCi_NdGetProgress(int a, int b) {
-    if (s_isStarted == 0) {
+    if (lbl_805A0FF8 == 0) {
         return 0;
     }
     return NHTTPGetProgress(a, b) == 0;
 }
 
-// Parses the file list reply into the entries. Returns 0 if the text is malformed.
-int fn_80358490(int connection, NdHttpParam* param) {
+int fn_80358490(void* arg0, NdHttpParam* ctx) {
     char* body;
     int ignored;
     char* value;
-    char comment[0x68];
-    int size, i, pos, field, start, sawReturn, n;
+    double buffer[13];
+    int size, i, pos, field, start, cr, n;
     int result = 0;
-    unsigned int length;
-    NdFileInfo* entry;
-    memset(param->output, 0, param->outputSize * sizeof(NdFileInfo));
-    if (NHTTPGetHeaderField(connection, "Content-Length", &value) > 0 && value[0] == '0' && value[1] == 0) {
-        return 1;
-    }
-    size = NHTTPGetBodyBuffer(connection, &body, &ignored);
+    unsigned int len;
+    Entry* entry;
+    memset(ctx->entries, 0, ctx->unk10 * 0xb0);
+    if (fn_803968E4(arg0, "Content-Length", &value) > 0 && value[0] == '0' && value[1] == 0) return 1;
+    size = NHTTPGetBodyBuffer(arg0, &body, &ignored);
     if (size > 0) {
         pos = 0;
-        for (i = 0; i < param->outputSize; i++) {
-            if (pos >= size) {
-                result = 1;
-                break;
-            }
-            entry = &((NdFileInfo*)param->output)[i];
+        for (i = 0; i < ctx->unk10; i++) {
+            if (pos >= size) { result = 1; break; }
+            entry = &ctx->entries[i];
             start = pos;
             field = 0;
-            sawReturn = 0;
+            cr = 0;
             result = 0;
             while (pos < size) {
-                if (body[pos] == '\r') {
-                    sawReturn = 1;
-                } else if (sawReturn) {
+                if (body[pos] == '\r') { cr = 1; }
+                else if (cr) {
                     if (body[pos] == '\n') {
                         if (field == 5) {
                             if (pos - 1 - start > 8) goto done;
                             n = NHTTPi_strToInt(body + start, pos - 1 - start);
                             if (n < 0) goto done;
-                            entry->size = n;
+                            entry->number = n;
                         }
                         pos++;
                         result = field >= 5;
@@ -865,41 +1070,35 @@ int fn_80358490(int connection, NdHttpParam* param) {
                 } else {
                     if (body[pos] == '\t') {
                         switch (field) {
-                        case 0:
-                            if ((unsigned int)(pos - start) > 0x20) goto done;
-                            DWCi_Np_CPUCopyFast(entry->name, body + start, pos - start);
-                            break;
-                        case 1:
-                            n = pos - start;
-                            if ((unsigned int)((n & ~3) - (n >> 2)) > 0x66) goto done;
-                            length = fn_803568D0(comment, body + start, n);
-                            DWCi_Np_CPUCopyFast(entry->comment, comment, length > 0x66 ? 0x66 : length);
-                            entry->commentEnd = 0;
-                            break;
-                        case 2:
-                            if ((unsigned int)(pos - start) > 10) goto done;
-                            DWCi_Np_CPUCopyFast(entry->attr1, body + start, pos - start);
-                            break;
-                        case 3:
-                            if ((unsigned int)(pos - start) > 10) goto done;
-                            DWCi_Np_CPUCopyFast(entry->attr2, body + start, pos - start);
-                            break;
-                        case 4:
-                            if ((unsigned int)(pos - start) > 10) goto done;
-                            DWCi_Np_CPUCopyFast(entry->attr3, body + start, pos - start);
-                            break;
-                        case 5:
-                            if (pos - start > 8) goto done;
-                            n = NHTTPi_strToInt(body + start, pos - start);
-                            if (n < 0) goto done;
-                            entry->size = n;
-                            break;
+                            case 0:
+                                if ((unsigned int)(pos - start) > 0x20) goto done;
+                                DWCi_Np_CPUCopyFast(entry->a, body + start, pos - start); break;
+                            case 1:
+                                n = pos - start;
+                                if ((unsigned int)((n & ~3) - (n >> 2)) > 0x66) goto done;
+                                len = DWCi_Ndi_decodeBASE64((u8*)buffer, body + start, n);
+                                DWCi_Np_CPUCopyFast(entry->b, buffer, len > 0x66 ? 0x66 : len);
+                                entry->end = 0; break;
+                            case 2:
+                                if ((unsigned int)(pos - start) > 10) goto done;
+                                DWCi_Np_CPUCopyFast(entry->c, body + start, pos - start); break;
+                            case 3:
+                                if ((unsigned int)(pos - start) > 10) goto done;
+                                DWCi_Np_CPUCopyFast(entry->d, body + start, pos - start); break;
+                            case 4:
+                                if ((unsigned int)(pos - start) > 10) goto done;
+                                DWCi_Np_CPUCopyFast(entry->e, body + start, pos - start); break;
+                            case 5:
+                                if (pos - start > 8) goto done;
+                                n = NHTTPi_strToInt(body + start, pos - start);
+                                if (n < 0) goto done;
+                                entry->number = n; break;
                         }
                         field++;
                         start = pos + 1;
                     }
-                reset:
-                    sawReturn = 0;
+reset:
+                    cr = 0;
                 }
                 pos++;
             }
@@ -908,3 +1107,68 @@ int fn_80358490(int connection, NdHttpParam* param) {
 done:
     return result;
 }
+
+// The DWC_Svl functions below belong to dwc_svl.o in the original link map.
+int DWC_SvlInit(void) {
+    lbl_805A1030[0] = 0;
+    return 1;
+}
+
+void DWC_SvlCleanup(void) {
+    lbl_805A1030[0] = 0;
+}
+
+int fn_8035874C(const char* service, SvlResult* result) {
+    lbl_805A1030[0] = result;
+    return fn_80352260(service, (void*)DWC_Alloc, (void*)DWC_Free);
+}
+
+char lbl_8048E660[] = "[svl] Unknown Error Code:%d\n";
+
+int fn_80358764(void) {
+    SvlResult* result;
+    int error;
+    if (DWCi_Auth_IsFinished()) {
+        if (DWCi_Auth_IsSucceeded()) {
+            result = (SvlResult*)lbl_805A1030[0];
+            if (result != 0) {
+                *result = *fn_80352BE0();
+            }
+            if (strlen(result->token) == 0) {
+                DWCi_SetError(16, -24101);
+                return 4;
+            }
+            return 3;
+        }
+        error = DWCi_Auth_GetErrorCode();
+        switch (error) {
+        case -20100:
+        case -20101:
+        case -20102:
+        case -20103:
+        case -20104:
+        case -20105:
+        case -20106:
+        case -20107:
+        case -20108:
+        case -20109:
+        case -20110:
+            error -= 4000;
+            break;
+        default:
+            if (error <= -20111 && error >= -20999) {
+                error -= 4000;
+            } else if (error <= -23000 && error >= -23999) {
+                error -= 2000;
+            } else {
+                DWC_Printf(0x1000000, lbl_8048E660, error);
+            }
+            break;
+        }
+        DWCi_SetError(16, error);
+        return 4;
+    }
+    DWCi_Auth_ProcessAuthentication();
+    return 2;
+}
+

@@ -23,14 +23,15 @@ struct grCollTouchRecord {
     // 8
     grCollisionLineWork m_lineWork; // the touched line (0x10 bytes)
 
-    // The grCollisionTest constructor (0x801173C0) builds m_touch[8] and m_hit with this: per element the original stores
-    // {line work flag RMW, rate, id, line work words}; this body gives {line work, rate, id}. Tried: init list
-    // (id, rate) 83%, body (id, rate) 91%, body (rate, id) 91%, ": m_rate(1.0f) { m_id = 0xFF; }" 93% of the constructor.
-    // With a POD record (the line work spelled as raw members) and the body order {flag = 0, rate, id, line, joint, collision, unkC}
-    // the constructor reaches 99.6%: the scheduler then keeps the order of the original. Only a duplicated store of m_hit's first
-    // line pointer is missing. The line work member (a class with a constructor) cannot be kept that way, hence not applied.
-    grCollTouchRecord() : m_rate(1.0f) {
+    // BYTES: the grCollisionTest constructor (0x801173C0) builds m_touch[8] and m_hit with this: the line work is cleared by its
+    // own constructor and once more here (a duplicated store of m_hit's line pointer is left).
+    grCollTouchRecord() {
+        m_rate = 1.0f;
         m_id = 0xFF;
+        m_lineWork.m_collisionLine = NULL;
+        m_lineWork.m_collisionJoint = NULL;
+        m_lineWork.m_collision = NULL;
+        m_lineWork.m_unkC = 0;
     }
 };
 static_assert(sizeof(grCollTouchRecord) == 0x18, "Class is wrong size!");

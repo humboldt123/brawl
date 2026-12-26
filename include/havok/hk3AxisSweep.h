@@ -61,6 +61,9 @@ struct hk3AxisSweep : hkBroadPhase {
     // A tagged node handle stores the byte offset into the check-marker array.
     // Each marker caches the IDs crossing its X interval.
     struct hkBpCheckMarker {
+        static void* operator new(unsigned long, void* where) { return where; }
+        static void operator delete(void*, void*) {}
+        static void operator delete(void*) {}
         u16 m_nodeId;       // 0x00
         u16 m_value;       // 0x02 X key of this marker
         hkArray<u16> m_list; // 0x04
@@ -92,20 +95,18 @@ struct hk3AxisSweep : hkBroadPhase {
         void remove(int minIndex, int maxIndex);
     };
 
-    u8 unk14[0x2C];     // 0x14
-    float m_offset[3];  // 0x40 HYPOTHESIS: per-axis offset subtracted after dequantization (x, y, z)
-    float unk4C;        // 0x4C HYPOTHESIS: negated for the w components of the AABB
-    u8 unk50[0x10];     // 0x50
-    float m_scale[3];   // 0x60 HYPOTHESIS: quantization scale per axis, dequantization uses 1/scale
-    u8 unk6C[4];        // 0x6C
+    hkAabb m_aabb;       // 0x20 HYPOTHESIS: the name (the world extents the constructor was given)
+    hkVector4 m_offsetLow;  // 0x40 HYPOTHESIS: the name; added to an AABB's minimum before quantization
+    hkVector4 m_offsetHigh; // 0x50 HYPOTHESIS: the name; added to an AABB's maximum before quantization
+    hkVector4 m_scale;   // 0x60 HYPOTHESIS: the name; quantization scale per axis, dequantization uses 1/scale
     hkArray<hkBpNode> m_nodes; // 0x70; the count includes the sentinel
     hkBpAxis m_axes[3]; // 0x7C (x, y, z)
     int m_numMarkers;   // 0xA0 (1 << m_markerBits) - 1, from the constructor
     int m_markerBits;   // 0xA4 bits selecting a check-marker interval from an X key
     hkBpCheckMarker* m_markers; // 0xA8
-    u32 unkAC;                  // 0xAC HYPOTHESIS: unknown or padding (hk3AxisSweep16CreateBroadPhase allocates 0xB0)
+    f32 unkAC;                  // 0xAC computed by the constructor from the quantization of a unit wide box
 
-    // Map name hk3AxisSweep::hk3AxisSweep (not written yet). HYPOTHESIS: parameter names (the world extents and the
+    // Map name hk3AxisSweep::hk3AxisSweep. HYPOTHESIS: parameter names (the world extents and the
     // number of check markers).
     hk3AxisSweep(const hkVector4& worldMin, const hkVector4& worldMax, int numMarkers);
     ~hk3AxisSweep();
@@ -116,9 +117,14 @@ struct hk3AxisSweep : hkBroadPhase {
     void setBitsBasedOnXInterval(int count, int minKey, const hkBpNode& node, u32 id, u32* bits);
     void reQuerySingleObject(const hkBroadPhaseHandle* handle, hkArray<hkBroadPhaseHandlePair>& pairs);
     void addObject(hkBroadPhaseHandle* object, const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut);
+    void addObjectBatch(hkArray<hkBroadPhaseHandle*>& addObjectList, hkArray<hkAabb>& addAabbList,
+                        hkArray<hkBroadPhaseHandlePair>& newPairs);
+    void updateAabbs(hkBroadPhaseHandle** objects, const hkAabb* aabbs, int numObjects,
+                     hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs);
+    void querySingleAabb(const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut) const;
     void removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut);
     void removeObjectBatch(hkArray<hkBroadPhaseHandle*>& removeObjectList, hkArray<hkBroadPhaseHandlePair>& delPairsOut);
-    // Map name hk3AxisSweep::queryBatchAabbSub (not written yet). HYPOTHESIS: the parameters (the bit field of the
+    // Map name hk3AxisSweep::queryBatchAabbSub. HYPOTHESIS: the parameters (the bit field of the
     // objects to query, the pair list, and a flag passed by value; removeObjectBatch passes false).
     void fn_8030D7C8(u32* bits, hkArray<hkBroadPhaseHandlePair>& pairsOut, hkBool flag);
 

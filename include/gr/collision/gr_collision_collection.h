@@ -20,6 +20,11 @@ public:
         // 0x1C
         grCollisionLineWork* m_works;
 
+        // HYPOTHESIS: indexed access; the test units read the element address through an inlined call.
+        grCollisionLineWork& operator[](u32 index) const {
+            return m_works[index];
+        }
+
         ~LineWorkArray() {
             if (m_works != NULL) {
                 gfHeapManager::free(m_works);

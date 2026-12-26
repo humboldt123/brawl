@@ -56,15 +56,15 @@ void grCollisionTestCircle::testCollisionSetup() { }
 
 void grCollisionTestCircle::updateIgnoreLine() { }
 
-int grCollisionTestCircle::testStaticCorrection(grCollisionLineWork* lineWork) {
+int grCollisionTestCircle::testStaticCorrection(const grCollisionLineWork* lineWork) {
     return 0;
 }
 
-int grCollisionTestCircle::testStaticCorrectionLast(grCollisionLineWork* lineWork) {
+int grCollisionTestCircle::testStaticCorrectionLast(const grCollisionLineWork* lineWork) {
     return 0;
 }
 
-int grCollisionTestCircle::testCollisionNotMove(grCollisionLineWork* lineWork) {
+int grCollisionTestCircle::testCollisionNotMove(const grCollisionLineWork* lineWork) {
     clCircle2D start;
     start.m_centerPos.m_x = m_shape1.m_circle.m_centerPos.m_x;
     start.m_centerPos.m_y = m_shape1.m_circle.m_centerPos.m_y;
@@ -109,7 +109,7 @@ int grCollisionTestCircle::testCollisionNotMove(grCollisionLineWork* lineWork) {
     return result;
 }
 
-int grCollisionTestCircle::testCollisionCompound(grCollisionLineWork* lineWork) {
+int grCollisionTestCircle::testCollisionCompound(const grCollisionLineWork* lineWork) {
     return grCollisionTestCircle::testCollisionNotMove(lineWork);
 }
 

@@ -47,6 +47,9 @@
 //   0x80312EB4   140  hk3AxisSweep16CreateBroadPhase
 //   0x80312F40    60  __sinit_\hk3AxisSweep_cpp
 
+// BYTES: the constructor and the casts use fused multiply-adds.
+#pragma fp_contract on
+
 // BYTES: this unit assigns nodes member by member (see hkBpNode::operator=).
 #define HK3AXISSWEEP_NODE_ASSIGN
 #include <havok/hk3AxisSweep.h>
@@ -56,6 +59,9 @@
 #include <havok/hkCollidable.h>
 #include <havok/hkMath.h>
 
+// MATCH-ONLY: the overlap reports are not inlined automatically: updateAabbs calls them out of line.
+#pragma push
+#pragma auto_inline off
 void hk3AxisSweep::beginOverlap(hkBpNode* a, hkBpNode* b, hkArray<hkBroadPhaseHandlePair>& pairs) {
     hkBroadPhaseHandlePair& pair = pairs.expandOne();
     pair.m_a = a->m_handle;
@@ -70,7 +76,9 @@ void hk3AxisSweep::endOverlap(hkBpNode* a, hkBpNode* b, hkArray<hkBroadPhaseHand
 
 void hk3AxisSweep::beginOverlapCheckMarker(hkBpCheckMarker* markers, hkBpNode* a, u32 value, hkBpNode* b, hkArray<hkBroadPhaseHandlePair>& pairs) {
     if (((u32)b->m_handle & 1) == 0) {
-        beginOverlap(a, b, pairs);
+        hkBroadPhaseHandlePair& pair = pairs.expandOne();
+        pair.m_a = a->m_handle;
+        pair.m_b = b->m_handle;
     } else {
         hkBpCheckMarker* marker = (hkBpCheckMarker*)((u8*)markers + ((u32)b->m_handle & ~1));
         marker->m_list.pushBack((u16)value);
@@ -80,10 +88,599 @@ void hk3AxisSweep::beginOverlapCheckMarker(hkBpCheckMarker* markers, hkBpNode* a
 void hk3AxisSweep::endOverlapCheckMarker(hkBpCheckMarker* markers, hkBpNode* a, u32 value, hkBpNode* b, hkArray<hkBroadPhaseHandlePair>& pairs) {
     u32 handle = (u32)b->m_handle;
     if ((handle & 1) == 0) {
-        endOverlap(a, b, pairs);
+        hkBroadPhaseHandlePair& pair = pairs.expandOne();
+        pair.m_a = a->m_handle;
+        pair.m_b = b->m_handle;
     } else {
         hkBpCheckMarker* marker = hkAddByteOffset(markers, handle & ~1);
         marker->m_list.removeAt(marker->m_list.indexOf((u16)value));
+    }
+}
+#pragma pop
+
+// MATCH-ONLY: the quantization constants (0x80414330 65536.0, 0x80414340 0.0, 0x804888E0 65532.0; four lanes each) are
+// read through their labels as plain arrays, so that the loop keeps the lanes in registers.
+extern const hkReal lbl_80414330[4];
+extern const hkReal lbl_80414340[4];
+extern hkReal lbl_804888E0[4];
+
+// Moves each object's six endpoints along the sorted axes; every crossing of a minimum and a maximum adds or removes a
+// pair when the other two axes overlap.
+// TODO: not exact yet: only the choice of the saved registers and two instruction swaps differ.
+void hk3AxisSweep::updateAabbs(hkBroadPhaseHandle** objects, const hkAabb* aabbs, int numObjects,
+    hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs) {
+    // MATCH-ONLY: the float bits are read back through unions, and the clamps are written lane by lane.
+    struct { u32 min[4]; u32 max[4]; } keys __attribute__((aligned(16)));
+    hkVector4 high;
+    union { hkReal r[4]; u32 u[4]; } highBits __attribute__((aligned(16)));
+    hkVector4 low;
+    union { hkReal r[4]; u32 u[4]; } lowBits __attribute__((aligned(16)));
+    union { u16 k[8]; s16 s[8]; } highKeys __attribute__((aligned(16)));
+    union { u16 k[8]; s16 s[8]; } lowKeys __attribute__((aligned(16)));
+    hkBroadPhaseHandle** end = objects + numObjects;
+    hkBroadPhaseHandle** cur = objects;
+    for (; cur < end; aabbs++, cur++) {
+        low.setAdd4(aabbs->m_min, m_offsetLow);
+        low.setMul4(low, m_scale);
+        low.x = low.x < lbl_804888E0[0] ? low.x : lbl_804888E0[0];
+        low.y = low.y < lbl_804888E0[1] ? low.y : lbl_804888E0[1];
+        low.z = low.z < lbl_804888E0[2] ? low.z : lbl_804888E0[2];
+        low.w = low.w < lbl_804888E0[3] ? low.w : lbl_804888E0[3];
+        low.x = low.x > lbl_80414340[0] ? low.x : lbl_80414340[0];
+        low.y = low.y > lbl_80414340[1] ? low.y : lbl_80414340[1];
+        low.z = low.z > lbl_80414340[2] ? low.z : lbl_80414340[2];
+        low.w = low.w > lbl_80414340[3] ? low.w : lbl_80414340[3];
+        low.x += lbl_80414330[0];
+        low.y += lbl_80414330[1];
+        low.z += lbl_80414330[2];
+        low.w += lbl_80414330[3];
+        lowBits.r[0] = low.x;
+        lowKeys.s[0] = lowBits.u[0] >> 7;
+        lowBits.r[1] = low.y;
+        lowKeys.s[1] = lowBits.u[1] >> 7;
+        lowBits.r[2] = low.z;
+        lowKeys.s[2] = lowBits.u[2] >> 7;
+        lowBits.r[3] = low.w;
+        lowKeys.s[3] = lowBits.u[3] >> 7;
+        high.setAdd4(aabbs->m_max, m_offsetHigh);
+        high.setMul4(high, m_scale);
+        high.x = high.x < lbl_804888E0[0] ? high.x : lbl_804888E0[0];
+        high.y = high.y < lbl_804888E0[1] ? high.y : lbl_804888E0[1];
+        high.z = high.z < lbl_804888E0[2] ? high.z : lbl_804888E0[2];
+        high.w = high.w < lbl_804888E0[3] ? high.w : lbl_804888E0[3];
+        high.x = high.x > lbl_80414340[0] ? high.x : lbl_80414340[0];
+        high.y = high.y > lbl_80414340[1] ? high.y : lbl_80414340[1];
+        high.z = high.z > lbl_80414340[2] ? high.z : lbl_80414340[2];
+        high.w = high.w > lbl_80414340[3] ? high.w : lbl_80414340[3];
+        high.x += lbl_80414330[0];
+        high.y += lbl_80414330[1];
+        high.z += lbl_80414330[2];
+        high.w += lbl_80414330[3];
+        highBits.r[0] = high.x;
+        highKeys.s[0] = highBits.u[0] >> 7;
+        highBits.r[1] = high.y;
+        highKeys.s[1] = highBits.u[1] >> 7;
+        highBits.r[2] = high.z;
+        highKeys.s[2] = highBits.u[2] >> 7;
+        highBits.r[3] = high.w;
+        highKeys.s[3] = highBits.u[3] >> 7;
+        // Minimum keys are even, maximum keys are odd.
+        keys.min[0] = lowKeys.k[0] & 0xFFFE;
+        keys.min[1] = lowKeys.k[1] & 0xFFFE;
+        keys.min[2] = lowKeys.k[2] & 0xFFFE;
+        keys.max[0] = highKeys.k[0] | 1;
+        keys.max[1] = highKeys.k[1] | 1;
+        keys.max[2] = highKeys.k[2] | 1;
+        u32 id = (*cur)->m_id;
+        hkBpNode* nodes = m_nodes.begin();
+        hkBpNode& node = nodes[id];
+        {
+            u32 maxKey = keys.max[0];
+            u32 minKey = keys.min[0];
+            {
+                int index = node.m_index[4];
+                hkBpEndPoint* ep = &m_axes[0][index];
+                u32 value;
+                while (minKey < (value = ep[-1].m_value)) {
+                    u32 otherId = ep[-1].m_nodeId;
+                    hkBpNode& other = nodes[otherId];
+                    ep[0].m_value = value;
+                    ep[0].m_nodeId = otherId;
+                    if (value & 1) {
+                        u32 nx = node.m_maxYZ;
+                        u32 cx = other.m_maxYZ;
+                        u32 nm = node.m_minYZ;
+                        u32 cm = other.m_minYZ;
+                        cx -= nm;
+                        nx -= cm;
+                        cx |= nx;
+                        u32 disjoint = cx & 0x80008000u;
+                        other.m_index[5] = index;
+                        if (disjoint == 0) {
+                            beginOverlapCheckMarker(m_markers, &node, id, &other, addedPairs);
+                        }
+                    } else {
+                        other.m_index[4] = index;
+                    }
+                    ep[-1].m_nodeId = id;
+                    ep--;
+                    index--;
+                }
+                node.m_index[4] = index;
+                ep->m_value = minKey;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[0][node.m_index[5]];
+                int delta = 0;
+                u32 value;
+                while (maxKey > (value = ep[1].m_value)) {
+                    hkBpNode& other = nodes[ep[1].m_nodeId];
+                    ep[0] = ep[1];
+                    ep[1].m_nodeId = id;
+                    ep++;
+                    delta++;
+                    if ((value & 1) == 0) {
+                        u32 nx = node.m_maxYZ;
+                        u32 cx = other.m_maxYZ;
+                        u32 nm = node.m_minYZ;
+                        u32 cm = other.m_minYZ;
+                        cx -= nm;
+                        nx -= cm;
+                        cx |= nx;
+                        u32 disjoint = cx & 0x80008000u;
+                        other.m_index[4]--;
+                        if (disjoint == 0) {
+                            beginOverlapCheckMarker(m_markers, &node, id, &other, addedPairs);
+                        }
+                    } else {
+                        other.m_index[5]--;
+                    }
+                }
+                node.m_index[5] += delta;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[0][node.m_index[5]];
+                int delta = 0;
+                u32 value;
+                while (maxKey < (value = ep[-1].m_value)) {
+                    hkBpNode& other = nodes[ep[-1].m_nodeId];
+                    ep[0] = ep[-1];
+                    ep[-1].m_nodeId = id;
+                    ep--;
+                    delta--;
+                    if ((value & 1) == 0) {
+                        u32 nx = node.m_maxYZ;
+                        u32 cx = other.m_maxYZ;
+                        u32 nm = node.m_minYZ;
+                        u32 cm = other.m_minYZ;
+                        cx -= nm;
+                        nx -= cm;
+                        cx |= nx;
+                        u32 disjoint = cx & 0x80008000u;
+                        other.m_index[4]++;
+                        if (disjoint == 0) {
+                            endOverlapCheckMarker(m_markers, &node, id, &other, removedPairs);
+                        }
+                    } else {
+                        other.m_index[5]++;
+                    }
+                }
+                node.m_index[5] += delta;
+                ep->m_value = maxKey;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[0][node.m_index[4]];
+                int delta = 0;
+                u32 value;
+                while (minKey > (value = ep[1].m_value)) {
+                    hkBpNode& other = nodes[ep[1].m_nodeId];
+                    ep[0] = ep[1];
+                    ep[1].m_nodeId = id;
+                    ep++;
+                    delta++;
+                    if (value & 1) {
+                        u32 nx = node.m_maxYZ;
+                        u32 cx = other.m_maxYZ;
+                        u32 nm = node.m_minYZ;
+                        u32 cm = other.m_minYZ;
+                        cx -= nm;
+                        nx -= cm;
+                        cx |= nx;
+                        u32 disjoint = cx & 0x80008000u;
+                        other.m_index[5]--;
+                        if (disjoint == 0) {
+                            endOverlapCheckMarker(m_markers, &node, id, &other, removedPairs);
+                        }
+                    } else {
+                        other.m_index[4]--;
+                    }
+                }
+                node.m_index[4] += delta;
+                ep->m_value = minKey;
+            }
+        }
+        {
+            u32 maxKey = keys.max[1];
+            u32 minKey = keys.min[1];
+            {
+                int index = node.m_index[0];
+                hkBpEndPoint* ep = &m_axes[1][index];
+                u32 value;
+                while (minKey < (value = ep[-1].m_value)) {
+                    u32 otherId = ep[-1].m_nodeId;
+                    hkBpNode& other = nodes[otherId];
+                    ep[0].m_value = value;
+                    ep[0].m_nodeId = otherId;
+                    if (value & 1) {
+                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
+                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
+                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
+                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[2] = index;
+                        if (disjoint == 0) {
+                            beginOverlap(&node, &other, addedPairs);
+                        }
+                    } else {
+                        other.m_index[0] = index;
+                    }
+                    ep[-1].m_nodeId = id;
+                    ep--;
+                    index--;
+                }
+                node.m_index[0] = index;
+                ep->m_value = minKey;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[1][node.m_index[2]];
+                int delta = 0;
+                u32 value;
+                while (maxKey > (value = ep[1].m_value)) {
+                    hkBpNode& other = nodes[ep[1].m_nodeId];
+                    ep[0] = ep[1];
+                    ep[1].m_nodeId = id;
+                    ep++;
+                    delta++;
+                    if ((value & 1) == 0) {
+                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
+                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
+                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
+                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[0]--;
+                        if (disjoint == 0) {
+                            beginOverlap(&node, &other, addedPairs);
+                        }
+                    } else {
+                        other.m_index[2]--;
+                    }
+                }
+                node.m_index[2] += delta;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[1][node.m_index[2]];
+                int delta = 0;
+                u32 value;
+                while (maxKey < (value = ep[-1].m_value)) {
+                    hkBpNode& other = nodes[ep[-1].m_nodeId];
+                    ep[0] = ep[-1];
+                    ep[-1].m_nodeId = id;
+                    ep--;
+                    delta--;
+                    if ((value & 1) == 0) {
+                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
+                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
+                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
+                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[0]++;
+                        if (disjoint == 0) {
+                            endOverlap(&node, &other, removedPairs);
+                        }
+                    } else {
+                        other.m_index[2]++;
+                    }
+                }
+                node.m_index[2] += delta;
+                ep->m_value = maxKey;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[1][node.m_index[0]];
+                int delta = 0;
+                u32 value;
+                while (minKey > (value = ep[1].m_value)) {
+                    hkBpNode& other = nodes[ep[1].m_nodeId];
+                    ep[0] = ep[1];
+                    ep[1].m_nodeId = id;
+                    ep++;
+                    delta++;
+                    if (value & 1) {
+                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
+                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
+                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
+                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[2]--;
+                        if (disjoint == 0) {
+                            endOverlap(&node, &other, removedPairs);
+                        }
+                    } else {
+                        other.m_index[0]--;
+                    }
+                }
+                node.m_index[0] += delta;
+                ep->m_value = minKey;
+            }
+        }
+        {
+            u32 maxKey = keys.max[2];
+            u32 minKey = keys.min[2];
+            {
+                int index = node.m_index[1];
+                hkBpEndPoint* ep = &m_axes[2][index];
+                u32 value;
+                while (minKey < (value = ep[-1].m_value)) {
+                    u32 otherId = ep[-1].m_nodeId;
+                    hkBpNode& other = nodes[otherId];
+                    ep[0].m_value = value;
+                    ep[0].m_nodeId = otherId;
+                    if (value & 1) {
+                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
+                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
+                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
+                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[3] = index;
+                        if (disjoint == 0) {
+                            beginOverlap(&node, &other, addedPairs);
+                        }
+                    } else {
+                        other.m_index[1] = index;
+                    }
+                    ep[-1].m_nodeId = id;
+                    ep--;
+                    index--;
+                }
+                node.m_index[1] = index;
+                ep->m_value = minKey;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[2][node.m_index[3]];
+                int delta = 0;
+                u32 value;
+                while (maxKey > (value = ep[1].m_value)) {
+                    hkBpNode& other = nodes[ep[1].m_nodeId];
+                    ep[0] = ep[1];
+                    ep[1].m_nodeId = id;
+                    ep++;
+                    delta++;
+                    if ((value & 1) == 0) {
+                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
+                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
+                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
+                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[1]--;
+                        if (disjoint == 0) {
+                            beginOverlap(&node, &other, addedPairs);
+                        }
+                    } else {
+                        other.m_index[3]--;
+                    }
+                }
+                node.m_index[3] += delta;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[2][node.m_index[3]];
+                int delta = 0;
+                u32 value;
+                while (maxKey < (value = ep[-1].m_value)) {
+                    hkBpNode& other = nodes[ep[-1].m_nodeId];
+                    ep[0] = ep[-1];
+                    ep[-1].m_nodeId = id;
+                    ep--;
+                    delta--;
+                    if ((value & 1) == 0) {
+                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
+                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
+                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
+                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[1]++;
+                        if (disjoint == 0) {
+                            endOverlap(&node, &other, removedPairs);
+                        }
+                    } else {
+                        other.m_index[3]++;
+                    }
+                }
+                node.m_index[3] += delta;
+                ep->m_value = maxKey;
+            }
+            {
+                hkBpEndPoint* ep = &m_axes[2][node.m_index[1]];
+                int delta = 0;
+                u32 value;
+                while (minKey > (value = ep[1].m_value)) {
+                    hkBpNode& other = nodes[ep[1].m_nodeId];
+                    ep[0] = ep[1];
+                    ep[1].m_nodeId = id;
+                    ep++;
+                    delta++;
+                    if (value & 1) {
+                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
+                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
+                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
+                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
+                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
+                        other.m_index[3]--;
+                        if (disjoint == 0) {
+                            endOverlap(&node, &other, removedPairs);
+                        }
+                    } else {
+                        other.m_index[1]--;
+                    }
+                }
+                node.m_index[1] += delta;
+                ep->m_value = minKey;
+            }
+        }
+    }
+}
+
+// Node 0 spans the whole world; every check marker gets a node of its own that covers a point on the X axis.
+// HYPOTHESIS: unkAC is the correction for the rounding of a dequantized key.
+// TODO: not exact yet: only the instruction order of the scale and offset computation differs.
+hk3AxisSweep::hk3AxisSweep(const hkVector4& worldMin, const hkVector4& worldMax, int numMarkers)
+    : m_aabb(worldMin, worldMax) {
+    if (numMarkers == 0) {
+        numMarkers++;
+    }
+    int markerBits = -1;
+    while (numMarkers > 0) {
+        numMarkers >>= 1;
+        markerBits++;
+    }
+    m_nodes.reserveSmart(255);
+    m_offsetLow.setZero4();
+    m_offsetHigh.setZero4();
+    hkReal lo = 10.0f;
+    hkReal hi = 11.0f;
+    m_scale.setAll(1.0f);
+    hkVector4 extent;
+    hkVector4 inverse;
+    hkVector4 rounding;
+    for (int i = 0; i < 23; i++) {
+        hkReal mid = 0.5f * (lo + hi);
+        hkAabb box;
+        // The smallest coordinate at which a box one unit wide leaves the key 11 is found by bisection.
+        box.m_min.setAll(mid);
+        box.m_max.setAll(mid + 1.0f);
+        struct { u32 min[4]; u32 max[4]; } keys __attribute__((aligned(16)));
+        hkVector4 high;
+        union { hkReal r[4]; u32 u[4]; } highBits __attribute__((aligned(16)));
+        hkVector4 low;
+        union { hkReal r[4]; u32 u[4]; } lowBits __attribute__((aligned(16)));
+        union { u16 k[8]; s16 s[8]; } highKeys __attribute__((aligned(16)));
+        union { u16 k[8]; s16 s[8]; } lowKeys __attribute__((aligned(16)));
+        low.setAdd4(box.m_min, m_offsetLow);
+        low.setMul4(low, m_scale);
+        low.x = low.x < lbl_804888E0[0] ? low.x : lbl_804888E0[0];
+        low.y = low.y < lbl_804888E0[1] ? low.y : lbl_804888E0[1];
+        low.z = low.z < lbl_804888E0[2] ? low.z : lbl_804888E0[2];
+        low.w = low.w < lbl_804888E0[3] ? low.w : lbl_804888E0[3];
+        low.x = low.x > lbl_80414340[0] ? low.x : lbl_80414340[0];
+        low.y = low.y > lbl_80414340[1] ? low.y : lbl_80414340[1];
+        low.z = low.z > lbl_80414340[2] ? low.z : lbl_80414340[2];
+        low.w = low.w > lbl_80414340[3] ? low.w : lbl_80414340[3];
+        low.x += lbl_80414330[0];
+        low.y += lbl_80414330[1];
+        low.z += lbl_80414330[2];
+        low.w += lbl_80414330[3];
+        lowBits.r[0] = low.x;
+        lowKeys.s[0] = lowBits.u[0] >> 7;
+        lowBits.r[1] = low.y;
+        lowKeys.s[1] = lowBits.u[1] >> 7;
+        lowBits.r[2] = low.z;
+        lowKeys.s[2] = lowBits.u[2] >> 7;
+        lowBits.r[3] = low.w;
+        lowKeys.s[3] = lowBits.u[3] >> 7;
+        high.setAdd4(box.m_max, m_offsetHigh);
+        high.setMul4(high, m_scale);
+        high.x = high.x < lbl_804888E0[0] ? high.x : lbl_804888E0[0];
+        high.y = high.y < lbl_804888E0[1] ? high.y : lbl_804888E0[1];
+        high.z = high.z < lbl_804888E0[2] ? high.z : lbl_804888E0[2];
+        high.w = high.w < lbl_804888E0[3] ? high.w : lbl_804888E0[3];
+        high.x = high.x > lbl_80414340[0] ? high.x : lbl_80414340[0];
+        high.y = high.y > lbl_80414340[1] ? high.y : lbl_80414340[1];
+        high.z = high.z > lbl_80414340[2] ? high.z : lbl_80414340[2];
+        high.w = high.w > lbl_80414340[3] ? high.w : lbl_80414340[3];
+        high.x += lbl_80414330[0];
+        high.y += lbl_80414330[1];
+        high.z += lbl_80414330[2];
+        high.w += lbl_80414330[3];
+        highBits.r[0] = high.x;
+        highKeys.s[0] = highBits.u[0] >> 7;
+        highBits.r[1] = high.y;
+        highKeys.s[1] = highBits.u[1] >> 7;
+        highBits.r[2] = high.z;
+        highKeys.s[2] = highBits.u[2] >> 7;
+        highBits.r[3] = high.w;
+        highKeys.s[3] = highBits.u[3] >> 7;
+        keys.min[0] = lowKeys.k[0] & 0xFFFE;
+        keys.min[1] = lowKeys.k[1] & 0xFFFE;
+        keys.min[2] = lowKeys.k[2] & 0xFFFE;
+        keys.max[0] = highKeys.k[0] | 1;
+        keys.max[1] = highKeys.k[1] | 1;
+        keys.max[2] = highKeys.k[2] | 1;
+        if (keys.max[0] < 12) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    extent.setSub4(worldMax, worldMin);
+    m_offsetLow.setNeg4(worldMin);
+    rounding.setMul4(1.0f / 65532.0f, extent);
+    unkAC = 0.5f * (lo + hi) - 11.0f;
+    m_offsetHigh.setAdd4(m_offsetLow, rounding);
+    m_offsetHigh.w = 0.0f;
+    inverse.set(1.0f / extent.x, 1.0f / extent.y, 1.0f / extent.z, 0.0f);
+    m_offsetLow.w = 0.0f;
+    m_scale.setMul4(65532.0f, inverse);
+    m_scale.w = 0.0f;
+    if (m_nodes.m_size == m_nodes.getCapacity()) {
+        hkArrayUtil::_reserveMore(&m_nodes, sizeof(hkBpNode));
+    }
+    hkBpNode& node = m_nodes.begin()[m_nodes.m_size++];
+    node.m_index[4] = node.m_index[0] = node.m_index[1] = 0;
+    m_axes[0].reserveSmart(512 + ((1 << markerBits) - 1) * 2);
+    m_axes[1].reserveSmart(512);
+    m_axes[2].reserveSmart(512);
+    {
+        hkBpEndPoint ep;
+        ep.m_nodeId = 0;
+        ep.m_value = 0;
+        m_axes[0].pushBackUnchecked(ep);
+        m_axes[1].pushBackUnchecked(ep);
+        m_axes[2].pushBackUnchecked(ep);
+    }
+    m_markerBits = markerBits;
+    m_numMarkers = (1 << markerBits) - 1;
+    m_markers = NULL;
+    if (m_numMarkers != 0) {
+        m_markers = (hkBpCheckMarker*)hkMemory::getInstance().allocate(m_numMarkers * sizeof(hkBpCheckMarker), 0x1F);
+    }
+    for (int i = 0; i < m_numMarkers; i++) {
+        hkBpCheckMarker& marker = *new (&m_markers[i]) hkBpCheckMarker;
+        hkBpEndPoint ep;
+        ep.m_nodeId = m_nodes.getSize();
+        ep.m_value = (i + 1) << (16 - m_markerBits);
+        marker.m_nodeId = ep.m_nodeId;
+        marker.m_value = ep.m_value;
+        if (m_nodes.m_size == m_nodes.getCapacity()) {
+            hkArrayUtil::_reserveMore(&m_nodes, sizeof(hkBpNode));
+        }
+        hkBpNode& markerNode = m_nodes.begin()[m_nodes.m_size++];
+        markerNode.m_index[4] = m_axes[0].getSize();
+        m_axes[0].pushBackUnchecked(ep);
+        ep.m_value |= 1;
+        markerNode.m_index[5] = m_axes[0].getSize();
+        m_axes[0].pushBackUnchecked(ep);
+        markerNode.m_handle = (hkTypedBroadPhaseHandle*)(i * sizeof(hkBpCheckMarker) | 1);
+        markerNode.m_index[0] = markerNode.m_index[1] = 0;
+        markerNode.m_index[2] = markerNode.m_index[3] = 1;
+    }
+    node.m_index[5] = m_axes[0].getSize();
+    node.m_index[2] = m_axes[1].getSize();
+    node.m_index[3] = m_axes[2].getSize();
+    {
+        hkBpEndPoint ep;
+        ep.m_nodeId = 0;
+        ep.m_value = 0xFFFD;
+        m_axes[0].pushBackUnchecked(ep);
+        m_axes[1].pushBackUnchecked(ep);
+        m_axes[2].pushBackUnchecked(ep);
     }
 }
 
@@ -93,21 +690,95 @@ hk3AxisSweep::hkBpAxis::hkBpAxis() {
     m_capacityAndFlags = DONT_DEALLOCATE_FLAG;
 }
 
-// The node array's destructor, out of line here in the original. HYPOTHESIS: the missing constructor's cleanup
-// emits it; the explicit instantiation stands in until that constructor is written.
-template hkArray<hk3AxisSweep::hkBpNode>::~hkArray();
-
-// Out of line here in the original too. HYPOTHESIS: castRay and castAabb instantiate them; the explicit instantiations
-// stand in until those are written.
-template hkLocalBuffer<u8>::~hkLocalBuffer();
-template hkLocalBuffer<hkReal>::~hkLocalBuffer();
-
 // The axes and the node array are destroyed as members after the body.
 hk3AxisSweep::~hk3AxisSweep() {
     for (int i = 0; i < m_numMarkers; i++) {
         m_markers[i].~hkBpCheckMarker();
     }
     hkMemory::getInstance().deallocate(m_markers);
+}
+
+// Map name hk3AxisSweep::queryBatchAabbSub: walks the X axis and reports the pairs with at least one object of the
+// bit field (markers add the object to their list, or drop it).
+// TODO: not exact yet: registers and the order of the test's loads differ.
+void hk3AxisSweep::fn_8030D7C8(u32* bits, hkArray<hkBroadPhaseHandlePair>& pairsOut, hkBool flag) {
+    hkInplaceArray<u16, 256> queried;
+    hkInplaceArray<u16, 256> others;
+    const hkBpEndPoint* end;
+    const hkBpEndPoint* ep;
+    ep = m_axes[0].begin() + 1;
+    end = m_axes[0].begin() + (m_axes[0].getSize() - 1);
+    for (; ep < end; ep++) {
+        int id = ep->m_nodeId;
+        u32 isQueried = (1 << (id & 31)) & bits[id >> 5];
+        if (ep->m_value & 1) {
+            hkArray<u16>& list = isQueried ? queried : others;
+            list.removeAt(list.indexOf((u16)id));
+        } else {
+            hkBpNode& node = m_nodes[id];
+            for (int i = 0; i < queried.getSize(); i++) {
+                hkBpNode* nodes = m_nodes.begin();
+                hkBpNode* other = &nodes[queried[i]];
+                hkBool add = flag;
+                hkBpNode* a = other;
+                hkBpNode* b = &node;
+                if ((((other->m_maxYZ - node.m_minYZ) | (node.m_maxYZ - other->m_minYZ)) & 0x80008000u) == 0) {
+                    if (!node.isMarker()) {
+                        if (!other->isMarker()) {
+                            {
+                                hkBroadPhaseHandlePair& pair = pairsOut.expandOne();
+                                pair.m_a = other->m_handle;
+                                pair.m_b = node.m_handle;
+                            }
+                            continue;
+                        }
+                        a = &node;
+                        b = other;
+                    }
+                    int index = a - nodes;
+                    hkBpCheckMarker& marker = b->getMarker(m_markers);
+                    if (add) {
+                        marker.m_list.pushBack((u16)index);
+                    } else {
+                        marker.m_list.removeAt(marker.m_list.indexOf((u16)index));
+                    }
+                }
+            }
+            if (isQueried) {
+                for (int i = 0; i < others.getSize(); i++) {
+                    hkBpNode* nodes = m_nodes.begin();
+                    hkBpNode* other = &nodes[others[i]];
+                    hkBool add = flag;
+                    hkBpNode* a = other;
+                    hkBpNode* b = &node;
+                    if ((((node.m_maxYZ - other->m_minYZ) | (other->m_maxYZ - node.m_minYZ)) & 0x80008000u) == 0) {
+                        if (!node.isMarker()) {
+                            if (!other->isMarker()) {
+                                {
+                                    hkBroadPhaseHandlePair& pair = pairsOut.expandOne();
+                                    pair.m_a = other->m_handle;
+                                    pair.m_b = node.m_handle;
+                                }
+                                continue;
+                            }
+                            a = &node;
+                            b = other;
+                        }
+                        int index = a - nodes;
+                        hkBpCheckMarker& marker = b->getMarker(m_markers);
+                        if (add) {
+                            marker.m_list.pushBack((u16)index);
+                        } else {
+                            marker.m_list.removeAt(marker.m_list.indexOf((u16)index));
+                        }
+                    }
+                }
+                queried.pushBack((u16)id);
+            } else {
+                others.pushBack((u16)id);
+            }
+        }
+    }
 }
 
 const hk3AxisSweep::hkBpEndPoint* hk3AxisSweep::hkBpAxis::find(const hkBpEndPoint* begin, const hkBpEndPoint* end, u16 value) const {
@@ -184,11 +855,10 @@ void hk3AxisSweep::getAabbFromNode(const hkBpNode* node, hkAabb& aabb) const {
     const hkBpEndPoint* xEnds = (const hkBpEndPoint*)m_axes[0].m_data;
     const hkBpEndPoint* yEnds = (const hkBpEndPoint*)m_axes[1].m_data;
     const hkBpEndPoint* zEnds = (const hkBpEndPoint*)m_axes[2].m_data;
-    float invX = 1.0f / m_scale[0];
-    float invY = 1.0f / m_scale[1];
-    float invZ = 1.0f / m_scale[2];
-    // TODO: clean up: m_offset and unk4C are one hkVector4 (unk4C is its w).
-    const hkVector4& offset = *(const hkVector4*)m_offset;
+    float invX = 1.0f / m_scale.x;
+    float invY = 1.0f / m_scale.y;
+    float invZ = 1.0f / m_scale.z;
+    const hkVector4& offset = m_offsetLow;
     hkVector4 lo;
     hkVector4 hi;
     lo.x = (float)xEnds[node->m_index[4]].m_value * invX;
@@ -227,24 +897,36 @@ void hk3AxisSweep::hkBpAxis::remove(int minIndex, int maxIndex) {
 
 
 void hk3AxisSweep::updateNodesAfterInsert(hkBpNode* nodes, int count, hkBpNode& inserted) {
-    u16 yMax;
     // Compare against positions before insertion: min shifted by one, max by two. The bounds are also kept as two
     // aligned nodes on the stack (stored, never read back), as in the original.
     hkBpNode lo __attribute__((aligned(16)));
     hkBpNode hi __attribute__((aligned(16)));
-    u16 yMin = inserted.m_index[0] - 1;
-    u16 xMin = inserted.m_index[4] - 1;
-    u16 zMin = inserted.m_index[1] - 1;
-    u16 xMax = inserted.m_index[5] - 2;
+    u16 yMax;
+    u16 yMin;
+    u16 xMin;
+    u16 xMax;
+    u16 zMin;
+    u16 zMax;
+    hkBpNode* end;
+    xMin = inserted.m_index[4] - 1;
+    yMin = inserted.m_index[0] - 1;
+    zMin = inserted.m_index[1] - 1;
+    xMax = inserted.m_index[5] - 2;
     yMax = inserted.m_index[2] - 2;
-    u16 zMax = inserted.m_index[3] - 2;
-    lo.m_index[4] = xMin; lo.m_index[5] = xMin;
-    lo.m_index[0] = yMin; lo.m_index[2] = yMin;
-    lo.m_index[1] = zMin; lo.m_index[3] = zMin;
-    hi.m_index[4] = xMax; hi.m_index[5] = xMax;
-    hi.m_index[0] = yMax; hi.m_index[2] = yMax;
-    hi.m_index[1] = zMax; hi.m_index[3] = zMax;
-    hkBpNode* end = nodes + count;
+    zMax = inserted.m_index[3] - 2;
+    end = nodes + count;
+    lo.m_index[4] = xMin;
+    lo.m_index[5] = xMin;
+    lo.m_index[0] = yMin;
+    lo.m_index[2] = yMin;
+    lo.m_index[1] = zMin;
+    lo.m_index[3] = zMin;
+    hi.m_index[4] = xMax;
+    hi.m_index[5] = xMax;
+    hi.m_index[0] = yMax;
+    hi.m_index[2] = yMax;
+    hi.m_index[1] = zMax;
+    hi.m_index[3] = zMax;
     for (; nodes < end; ++nodes) {
         nodes->m_index[4] += (u16)((nodes->m_index[4] > xMin) + (nodes->m_index[4] > xMax));
         nodes->m_index[0] += (u16)((nodes->m_index[0] > yMin) + (nodes->m_index[0] > yMax));
@@ -256,13 +938,37 @@ void hk3AxisSweep::updateNodesAfterInsert(hkBpNode* nodes, int count, hkBpNode& 
 }
 
 void hk3AxisSweep::updateNodesAfterDelete(hkBpNode* nodes, int count, const hkBpNode& removed) {
-    u16 xMin = removed.m_index[4];
-    u16 yMin = removed.m_index[0];
-    u16 zMin = removed.m_index[1];
-    u16 xMax = removed.m_index[5];
-    u16 yMax = removed.m_index[2];
-    u16 zMax = removed.m_index[3];
-    hkBpNode* end = nodes + count;
+    // BYTES: the bounds are also kept as two aligned nodes on the stack (stored, never read back).
+    hkBpNode lo __attribute__((aligned(16)));
+    hkBpNode hi __attribute__((aligned(16)));
+    u16 zMax;
+    u16 yMax;
+    u16 xMax;
+    u16 zMin;
+    u16 yMin;
+    u16 xMin;
+    hkBpNode* end;
+    xMin = removed.m_index[4];
+    yMin = removed.m_index[0];
+    zMin = removed.m_index[1];
+    xMax = removed.m_index[5];
+    yMax = removed.m_index[2];
+    zMax = removed.m_index[3];
+    end = nodes + count;
+    lo.m_index[4] = xMin;
+    lo.m_index[5] = xMin;
+    lo.m_index[0] = yMin;
+    lo.m_index[2] = yMin;
+    lo.m_index[1] = zMin;
+    lo.m_index[3] = zMin;
+    lo.m_handle = (hkTypedBroadPhaseHandle*)-1;
+    hi.m_index[4] = xMax;
+    hi.m_index[5] = xMax;
+    hi.m_index[0] = yMax;
+    hi.m_index[2] = yMax;
+    hi.m_index[1] = zMax;
+    hi.m_index[3] = zMax;
+    hi.m_handle = (hkTypedBroadPhaseHandle*)-1;
     for (; nodes != end; ++nodes) {
         nodes->m_index[4] -= (u16)((nodes->m_index[4] > xMin) + (nodes->m_index[4] > xMax));
         nodes->m_index[5] -= (u16)((nodes->m_index[5] > xMin) + (nodes->m_index[5] > xMax));
@@ -380,111 +1086,124 @@ void hk3AxisSweep::reQuerySingleObject(const hkBroadPhaseHandle* handle,
     hkThreadMemory::s_instance->deallocateStack(bits);
 }
 
-// The largest and the smallest key, and the number that is added so that a key's bits line up in the mantissa.
-extern const hkVector4 lbl_804888E0; // 65532 in every lane
-extern const hkVector4 lbl_80414340; // 0 in every lane
-extern const hkVector4 lbl_80414330; // 65536 in every lane
-
-// HYPOTHESIS: the names. Four keys written as halfwords; a union in the original, as the keys are read back from it.
-union hkIntUnion64 {
-    u32 u32s[2];
-    u16 u16s[4];
-};
-
-// HYPOTHESIS: the name (Havok's hkVector4Util::convertToUint16). Moves and scales a point into the 16-bit key range
-// and converts all four lanes; after adding 65536 the integer part is in bits 7 to 22 of the float.
-static inline void convertToUint16(const hkVector4& in, const hkVector4& offset, const hkVector4& scale, hkIntUnion64& out) {
-    hkVector4 v __attribute__((aligned(16)));
-    v.setAdd4(in, offset);
-    v.setMul4(v, scale);
-    v.setMin4(v, lbl_804888E0);
-    v.setMax4(v, lbl_80414340);
-    v.add4(lbl_80414330);
-    union {
-        hkReal real[4];
-        u32 bits[4];
-    } key __attribute__((aligned(16)));
-    key.real[0] = v.x;
-    key.real[1] = v.y;
-    key.real[2] = v.z;
-    key.real[3] = v.w;
-    out.u16s[0] = key.bits[0] >> 7;
-    out.u16s[1] = key.bits[1] >> 7;
-    out.u16s[2] = key.bits[2] >> 7;
-    out.u16s[3] = key.bits[3] >> 7;
-}
-
-// HYPOTHESIS: the name. Both corners of a box in the key range.
-static inline void convertAabbToUint16(const hkAabb& aabb, const hkVector4& offsetLow, const hkVector4& offsetHigh,
-                                       const hkVector4& scale, hkIntUnion64& minPoint, hkIntUnion64& maxPoint) {
-    convertToUint16(aabb.m_min, offsetLow, scale, minPoint);
-    convertToUint16(aabb.m_max, offsetHigh, scale, maxPoint);
-}
-
-// HYPOTHESIS: the name. The three keys of a corner; a union because they are kept in memory and read back, as above.
-union hkIntQuad {
-    int i32s[4];
-    u16 u16s[8];
-};
-
-// The object gets the next node, its endpoints go into the axes (minima have even keys, maxima odd ones), and every
-// node it overlaps is reported (a marker adds the object to its list instead).
-void hk3AxisSweep::addObject(hkBroadPhaseHandle* object, const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut) {
-    hkIntQuad maxKeys __attribute__((aligned(16)));
-    hkIntQuad minKeys __attribute__((aligned(16)));
-    hkIntUnion64 maxPoint __attribute__((aligned(16)));
-    hkIntUnion64 minPoint __attribute__((aligned(16)));
-    convertAabbToUint16(aabb, *(const hkVector4*)m_offset, *(const hkVector4*)unk50, *(const hkVector4*)m_scale, minPoint,
-                        maxPoint);
-    minKeys.i32s[0] = minPoint.u16s[0] & 0xFFFE;
-    minKeys.i32s[1] = minPoint.u16s[1] & 0xFFFE;
-    minKeys.i32s[2] = minPoint.u16s[2] & 0xFFFE;
-    maxKeys.i32s[0] = maxPoint.u16s[0] | 1;
-    maxKeys.i32s[1] = maxPoint.u16s[1] | 1;
-    maxKeys.i32s[2] = maxPoint.u16s[2] | 1;
-
+// Quantizes the box, inserts its endpoints, and reports the pairs of the new object (markers list its id instead).
+void hk3AxisSweep::addObject(hkBroadPhaseHandle* object, const hkAabb& aabb,
+    hkArray<hkBroadPhaseHandlePair>& pairsOut) {
+    // MATCH-ONLY: the float bits are read back through unions, and the clamps are written lane by lane.
+    struct { u32 min[4]; u32 max[4]; } keys __attribute__((aligned(16)));
+    hkVector4 high;
+    union { hkReal r[4]; u32 u[4]; } highBits __attribute__((aligned(16)));
+    hkVector4 low;
+    union { hkReal r[4]; u32 u[4]; } lowBits __attribute__((aligned(16)));
+    union { u16 k[8]; s16 s[8]; } highKeys __attribute__((aligned(16)));
+    union { u16 k[8]; s16 s[8]; } lowKeys __attribute__((aligned(16)));
+    low.setAdd4(aabb.m_min, m_offsetLow);
+    low.setMul4(low, m_scale);
+    low.x = low.x < lbl_804888E0[0] ? low.x : lbl_804888E0[0];
+    low.y = low.y < lbl_804888E0[1] ? low.y : lbl_804888E0[1];
+    low.z = low.z < lbl_804888E0[2] ? low.z : lbl_804888E0[2];
+    low.w = low.w < lbl_804888E0[3] ? low.w : lbl_804888E0[3];
+    low.x = low.x > lbl_80414340[0] ? low.x : lbl_80414340[0];
+    low.y = low.y > lbl_80414340[1] ? low.y : lbl_80414340[1];
+    low.z = low.z > lbl_80414340[2] ? low.z : lbl_80414340[2];
+    low.w = low.w > lbl_80414340[3] ? low.w : lbl_80414340[3];
+    low.x += lbl_80414330[0];
+    low.y += lbl_80414330[1];
+    low.z += lbl_80414330[2];
+    low.w += lbl_80414330[3];
+    lowBits.r[0] = low.x;
+    lowKeys.s[0] = lowBits.u[0] >> 7;
+    lowBits.r[1] = low.y;
+    lowKeys.s[1] = lowBits.u[1] >> 7;
+    lowBits.r[2] = low.z;
+    lowKeys.s[2] = lowBits.u[2] >> 7;
+    lowBits.r[3] = low.w;
+    lowKeys.s[3] = lowBits.u[3] >> 7;
+    high.setAdd4(aabb.m_max, m_offsetHigh);
+    high.setMul4(high, m_scale);
+    high.x = high.x < lbl_804888E0[0] ? high.x : lbl_804888E0[0];
+    high.y = high.y < lbl_804888E0[1] ? high.y : lbl_804888E0[1];
+    high.z = high.z < lbl_804888E0[2] ? high.z : lbl_804888E0[2];
+    high.w = high.w < lbl_804888E0[3] ? high.w : lbl_804888E0[3];
+    high.x = high.x > lbl_80414340[0] ? high.x : lbl_80414340[0];
+    high.y = high.y > lbl_80414340[1] ? high.y : lbl_80414340[1];
+    high.z = high.z > lbl_80414340[2] ? high.z : lbl_80414340[2];
+    high.w = high.w > lbl_80414340[3] ? high.w : lbl_80414340[3];
+    high.x += lbl_80414330[0];
+    high.y += lbl_80414330[1];
+    high.z += lbl_80414330[2];
+    high.w += lbl_80414330[3];
+    highBits.r[0] = high.x;
+    highKeys.s[0] = highBits.u[0] >> 7;
+    highBits.r[1] = high.y;
+    highKeys.s[1] = highBits.u[1] >> 7;
+    highBits.r[2] = high.z;
+    highKeys.s[2] = highBits.u[2] >> 7;
+    highBits.r[3] = high.w;
+    highKeys.s[3] = highBits.u[3] >> 7;
+    // Minimum keys are even, maximum keys are odd.
+    keys.min[0] = lowKeys.k[0] & 0xFFFE;
+    keys.min[1] = lowKeys.k[1] & 0xFFFE;
+    keys.min[2] = lowKeys.k[2] & 0xFFFE;
+    keys.max[0] = highKeys.k[0] | 1;
+    keys.max[1] = highKeys.k[1] | 1;
+    keys.max[2] = highKeys.k[2] | 1;
+    u32* word;
+    u16 marked;
+    u32 candidates;
+    const hkBpNode* candidate;
+    const u32* end;
+    const hkBpNode* block;
+    hkBpNode* nodes;
     int id = m_nodes.getSize();
-    hkBpNode& node = m_nodes.expandOne();
-    hkBpNode* nodes = m_nodes.begin();
-    m_axes[0].insert(nodes, id, minKeys.i32s[0], maxKeys.i32s[0], node.m_index[4], node.m_index[5]);
-    m_axes[1].insert(nodes, id, minKeys.i32s[1], maxKeys.i32s[1], node.m_index[0], node.m_index[2]);
-    m_axes[2].insert(nodes, id, minKeys.i32s[2], maxKeys.i32s[2], node.m_index[1], node.m_index[3]);
+    if (m_nodes.m_size == m_nodes.getCapacity()) {
+        hkArrayUtil::_reserveMore(&m_nodes, sizeof(hkBpNode));
+    }
+    hkBpNode& node = m_nodes.begin()[m_nodes.m_size++];
+    nodes = m_nodes.begin();
+    m_axes[0].insert(nodes, id, keys.min[0], keys.max[0], node.m_index[4], node.m_index[5]);
+    m_axes[1].insert(nodes, id, keys.min[1], keys.max[1], node.m_index[0], node.m_index[2]);
+    m_axes[2].insert(nodes, id, keys.min[2], keys.max[2], node.m_index[1], node.m_index[3]);
     updateNodesAfterInsert(nodes, id, node);
     node.m_handle = (hkTypedBroadPhaseHandle*)object;
     object->m_id = id;
-
-    {
-        int numNodes = m_nodes.getSize();
-        hkLocalBuffer<u32> bits((numNodes >> 5) + 8);
-        u32* word = bits.m_data;
-        setBitsBasedOnXInterval(numNodes, minKeys.i32s[0], node, (u16)id, word);
-        hkBroadPhaseHandlePair pair;
-        pair.m_a = (hkTypedBroadPhaseHandle*)object;
-        const u32* end = word + (m_nodes.getSize() >> 5) + 1;
-        const hkBpNode* block = m_nodes.begin();
-        for (; word < end; block += 32, ++word) {
-            const hkBpNode* candidate = block;
-            u32 candidates = *word;
-            while (candidates != 0) {
-                if ((candidates & 0xFF) == 0) {
-                    candidates >>= 8;
-                    candidate += 8;
-                    continue;
-                }
-                if (candidates & 1) {
-                    u32 candidateMin = candidate->m_minYZ;
-                    if ((((candidate->m_maxYZ - node.m_minYZ) | (node.m_maxYZ - candidateMin)) & 0x80008000u) == 0) {
-                        if (!candidate->isMarker()) {
-                            pair.m_b = candidate->m_handle;
-                            pairsOut.pushBack(pair);
-                        } else {
-                            candidate->getMarker(m_markers).m_list.pushBack((u16)id);
-                        }
+    int numNodes = m_nodes.getSize();
+    hkLocalBuffer<u32> bits((numNodes >> 5) + 8);
+    word = bits.m_data;
+    setBitsBasedOnXInterval(numNodes, keys.min[0], node, (u16)id, word);
+    hkBroadPhaseHandlePair pair;
+    pair.m_a = (hkTypedBroadPhaseHandle*)object;
+    end = word + (m_nodes.getSize() >> 5) + 1;
+    block = m_nodes.begin();
+    for (; word < end; block += 32, ++word) {
+        candidate = block;
+        candidates = *word;
+        while (candidates != 0) {
+            if ((candidates & 0xFF) == 0) {
+                candidates >>= 8;
+                candidate += 8;
+                continue;
+            }
+            if (candidates & 1) {
+                u32 cm = candidate->m_minYZ;
+                u32 nm = node.m_minYZ;
+                u32 cx = candidate->m_maxYZ;
+                u32 nx = node.m_maxYZ;
+                nx -= cm;
+                cx -= nm;
+                cx |= nx;
+                if ((cx & 0x80008000u) == 0) {
+                    if (!candidate->isMarker()) {
+                        pair.m_b = candidate->m_handle;
+                        pairsOut.pushBack(pair);
+                    } else {
+                        marked = id;
+                        candidate->getMarker(m_markers).m_list.pushBack(marked);
                     }
                 }
-                candidates >>= 1;
-                ++candidate;
             }
+            candidates >>= 1;
+            ++candidate;
         }
     }
 }
@@ -571,66 +1290,160 @@ void hk3AxisSweep::removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhase
     m_nodes.setSize(numNodes - 1);
 }
 
+// mergeBatch and the endpoint sort (both defined below).
+extern "C" void fn_8030A6DC(hk3AxisSweep::hkBpAxis* axis, hk3AxisSweep::hkBpNode* nodes, int count, int extra,
+                            int tableIndex, hk3AxisSweep::hkBpEndPoint* dst);
+extern "C" void fn_8030CE84(void* a, int n);
+
 // removeBatch (defined below).
 extern "C" void fn_8030AC0C(hk3AxisSweep::hkBpAxis* axis, hk3AxisSweep::hkBpNode* nodes, int axisIndex, int** remap);
 
-// Reports an overlap of the two nodes that begins or ends. Two objects give a pair; if one is a check marker, the
-// object is entered in (or dropped from) the marker's list instead, and two markers give nothing.
-static inline void updateOverlap(hk3AxisSweep* sweep, const hk3AxisSweep::hkBpNode* a,
-                                 const hk3AxisSweep::hkBpNode* b, hkArray<hkBroadPhaseHandlePair>& pairs,
-                                 hkBool adding) {
-    if ((((a->m_maxYZ - b->m_minYZ) | (b->m_maxYZ - a->m_minYZ)) & 0x80008000u) != 0) {
+// Room for the new nodes and endpoints is made first; the endpoints are written unsorted behind the old ones, sorted
+// among themselves and merged into each axis. The new pairs are then found through queryBatchAabbSub over a bit field.
+void hk3AxisSweep::addObjectBatch(hkArray<hkBroadPhaseHandle*>& addObjectList, hkArray<hkAabb>& addAabbList,
+    hkArray<hkBroadPhaseHandlePair>& newPairs) {
+    if (addAabbList.getSize() < 1) {
         return;
     }
-    const hk3AxisSweep::hkBpNode* object = a;
-    const hk3AxisSweep::hkBpNode* marker = b;
-    if (!b->isMarker()) {
-        if (!a->isMarker()) {
-            hkBroadPhaseHandlePair& pair = pairs.expandOne();
-            pair.m_a = a->m_handle;
-            pair.m_b = b->m_handle;
-            return;
-        }
-        object = b;
-        marker = a;
+    int oldSizeY, oldSizeX, oldSizeZ, oldNumNodes;
+    int firstId = m_nodes.getSize();
+    int numAdd = addObjectList.getSize();
+    oldNumNodes = m_nodes.m_size;
+    m_nodes.setSize(oldNumNodes + numAdd);
+    int oldSizes[3];
+    oldSizes[0] = m_axes[0].getSize();
+    oldSizes[1] = m_axes[1].getSize();
+    oldSizes[2] = m_axes[2].getSize();
+    hkBpEndPoint* added[3];
+    oldSizeX = m_axes[0].m_size;
+    m_axes[0].setSize(oldSizeX + numAdd * 2);
+    added[0] = &m_axes[0][oldSizeX];
+    oldSizeY = m_axes[1].m_size;
+    m_axes[1].setSize(oldSizeY + numAdd * 2);
+    added[1] = &m_axes[1][oldSizeY];
+    oldSizeZ = m_axes[2].m_size;
+    m_axes[2].setSize(oldSizeZ + numAdd * 2);
+    added[2] = &m_axes[2][oldSizeZ];
+    for (int i = 0; i < numAdd; i++) {
+        struct { u32 min[4]; u32 max[4]; } keys __attribute__((aligned(16)));
+        hkVector4 high;
+        union { hkReal r[4]; u32 u[4]; } highBits __attribute__((aligned(16)));
+        hkVector4 low;
+        union { hkReal r[4]; u32 u[4]; } lowBits __attribute__((aligned(16)));
+        union { u16 k[8]; s16 s[8]; } highKeys __attribute__((aligned(16)));
+        union { u16 k[8]; s16 s[8]; } lowKeys __attribute__((aligned(16)));
+        const hkAabb& aabb = addAabbList[i];
+        // MATCH-ONLY: the float bits are read back through unions, and the clamps are written lane by lane.
+        low.setAdd4(aabb.m_min, m_offsetLow);
+        low.setMul4(low, m_scale);
+        low.x = low.x < lbl_804888E0[0] ? low.x : lbl_804888E0[0];
+        low.y = low.y < lbl_804888E0[1] ? low.y : lbl_804888E0[1];
+        low.z = low.z < lbl_804888E0[2] ? low.z : lbl_804888E0[2];
+        low.w = low.w < lbl_804888E0[3] ? low.w : lbl_804888E0[3];
+        low.x = low.x > lbl_80414340[0] ? low.x : lbl_80414340[0];
+        low.y = low.y > lbl_80414340[1] ? low.y : lbl_80414340[1];
+        low.z = low.z > lbl_80414340[2] ? low.z : lbl_80414340[2];
+        low.w = low.w > lbl_80414340[3] ? low.w : lbl_80414340[3];
+        low.x += lbl_80414330[0];
+        low.y += lbl_80414330[1];
+        low.z += lbl_80414330[2];
+        low.w += lbl_80414330[3];
+        lowBits.r[0] = low.x;
+        lowKeys.s[0] = lowBits.u[0] >> 7;
+        lowBits.r[1] = low.y;
+        lowKeys.s[1] = lowBits.u[1] >> 7;
+        lowBits.r[2] = low.z;
+        lowKeys.s[2] = lowBits.u[2] >> 7;
+        lowBits.r[3] = low.w;
+        lowKeys.s[3] = lowBits.u[3] >> 7;
+        high.setAdd4(aabb.m_max, m_offsetHigh);
+        high.setMul4(high, m_scale);
+        high.x = high.x < lbl_804888E0[0] ? high.x : lbl_804888E0[0];
+        high.y = high.y < lbl_804888E0[1] ? high.y : lbl_804888E0[1];
+        high.z = high.z < lbl_804888E0[2] ? high.z : lbl_804888E0[2];
+        high.w = high.w < lbl_804888E0[3] ? high.w : lbl_804888E0[3];
+        high.x = high.x > lbl_80414340[0] ? high.x : lbl_80414340[0];
+        high.y = high.y > lbl_80414340[1] ? high.y : lbl_80414340[1];
+        high.z = high.z > lbl_80414340[2] ? high.z : lbl_80414340[2];
+        high.w = high.w > lbl_80414340[3] ? high.w : lbl_80414340[3];
+        high.x += lbl_80414330[0];
+        high.y += lbl_80414330[1];
+        high.z += lbl_80414330[2];
+        high.w += lbl_80414330[3];
+        highBits.r[0] = high.x;
+        highKeys.s[0] = highBits.u[0] >> 7;
+        highBits.r[1] = high.y;
+        highKeys.s[1] = highBits.u[1] >> 7;
+        highBits.r[2] = high.z;
+        highKeys.s[2] = highBits.u[2] >> 7;
+        highBits.r[3] = high.w;
+        highKeys.s[3] = highBits.u[3] >> 7;
+        keys.min[0] = lowKeys.k[0] & 0xFFFE;
+        keys.min[1] = lowKeys.k[1] & 0xFFFE;
+        keys.min[2] = lowKeys.k[2] & 0xFFFE;
+        keys.max[0] = highKeys.k[0] | 1;
+        keys.max[1] = highKeys.k[1] | 1;
+        keys.max[2] = highKeys.k[2] | 1;
+        int id = firstId + i;
+        hkBroadPhaseHandle* object = addObjectList[i];
+        m_nodes[id].m_handle = (hkTypedBroadPhaseHandle*)object;
+        object->m_id = id;
+        added[0][i + i].m_value = keys.min[0];
+        added[0][i + i].m_nodeId = id;
+        added[0][i + i + 1].m_value = keys.max[0];
+        added[0][i + i + 1].m_nodeId = id;
+        added[1][i + i].m_value = keys.min[1];
+        added[1][i + i].m_nodeId = id;
+        added[1][i + i + 1].m_value = keys.max[1];
+        added[1][i + i + 1].m_nodeId = id;
+        added[2][i + i].m_value = keys.min[2];
+        added[2][i + i].m_nodeId = id;
+        added[2][i + i + 1].m_value = keys.max[2];
+        added[2][i + i + 1].m_nodeId = id;
     }
-    int id = object - sweep->m_nodes.begin();
-    hk3AxisSweep::hkBpCheckMarker& checkMarker = marker->getMarker(sweep->m_markers);
-    if (adding) {
-        checkMarker.m_list.pushBack((u16)id);
-    } else {
-        checkMarker.m_list.removeAt(checkMarker.m_list.indexOf((u16)id));
+    hkBpNode* nodes = m_nodes.begin();
+    for (int i = 0; i < 3; i++) {
+        fn_8030CE84(added[i], numAdd * 2);
     }
-}
-
-// Sweeps the X axis once and pairs every object of the bit field with all objects whose intervals overlap its own.
-// The open intervals are kept in two lists: the objects of the bit field, and all others.
-void hk3AxisSweep::fn_8030D7C8(u32* bits, hkArray<hkBroadPhaseHandlePair>& pairsOut, hkBool adding) {
-    hkInplaceArray<u16, 256> openQueried;
-    hkInplaceArray<u16, 256> openOthers;
-    const hkBpEndPoint* end = m_axes[0].begin() + (m_axes[0].getSize() - 1);
-    const hkBpEndPoint* ep = m_axes[0].begin() + 1;
-    for (; ep < end; ep++) {
-        int id = ep->m_nodeId;
-        u32 queried = (1u << (id & 31)) & bits[id >> 5];
-        if (ep->m_value & 1) {
-            hkArray<u16>& open = queried ? openQueried : openOthers;
-            open.removeAt(open.indexOf(id));
-        } else {
-            const hkBpNode& node = m_nodes[id];
-            for (int i = 0; i < openQueried.getSize(); i++) {
-                updateOverlap(this, &m_nodes[openQueried[i]], &node, pairsOut, adding);
+    hkBpEndPoint* buffer = (hkBpEndPoint*)hkThreadMemory::s_instance->allocateStack(oldSizes[0] * sizeof(hkBpEndPoint));
+    for (int i = 0; i < 3; i++) {
+        fn_8030A6DC(&m_axes[i], nodes, oldSizes[i], numAdd * 2, i, buffer);
+    }
+    hkThreadMemory::s_instance->deallocateStack(buffer);
+    if (m_numMarkers != 0) {
+        {
+            int n = numAdd * 2;
+            for (int i = 0; i < m_numMarkers; i++) {
+                hkBpNode& markerNode = m_nodes[m_markers[i].m_nodeId];
+                markerNode.m_index[2] += n;
+                markerNode.m_index[3] += n;
             }
-            if (queried) {
-                for (int i = 0; i < openOthers.getSize(); i++) {
-                    updateOverlap(this, &m_nodes[openOthers[i]], &node, pairsOut, adding);
-                }
-                openQueried.pushBack(id);
-            } else {
-                openOthers.pushBack(id);
-            }
         }
     }
+    int numNodes = m_nodes.getSize();
+    int numBytes = numNodes >> 3;
+    u32* bits = (u32*)hkThreadMemory::s_instance->allocateStack(((numNodes >> 5) + 8) * sizeof(u32));
+    {
+        hkVector4 zero;
+        zero.setZero4();
+        hkVector4* clear = (hkVector4*)bits;
+        for (int i = numBytes >> 4; i >= 0; i--) {
+            *clear++ = zero;
+        }
+    }
+    {
+        int id;
+        int bit;
+        int word;
+        for (int i = 0; i < numAdd; i++) {
+            id = firstId + i;
+            word = id >> 5;
+            bit = 1 << (id & 31);
+            bits[word] ^= bit;
+        }
+    }
+    fn_8030D7C8(bits, newPairs, true);
+    hkThreadMemory::s_instance->deallocateStack(bits);
 }
 
 // The pairs of the removed objects are reported through queryBatchAabbSub over their bit field; their nodes are then
@@ -927,8 +1740,8 @@ extern "C" void fn_80312B34(hk3AxisSweep* sweep, const hkVector4& shiftDistance,
     int intShift[3];
     for (int i = 0; i < 3; i++) {
         hkReal value = shift(i);
-        intShift[i] = hkMath::hkFloatToInt(value * sweep->m_scale[i]) & ~1;
-        shift(i) = hkReal(intShift[i]) / sweep->m_scale[i];
+        intShift[i] = hkMath::hkFloatToInt(value * sweep->m_scale(i)) & ~1;
+        shift(i) = hkReal(intShift[i]) / sweep->m_scale(i);
     }
     effectiveShiftDistanceOut = shift;
     for (int axisIndex = 0; axisIndex < 3; axisIndex++) {
@@ -961,11 +1774,11 @@ extern "C" void fn_80312D68(hk3AxisSweep* sweep, const hkVector4& shiftDistance,
     negShift.setNeg4(shiftDistance);
     hkVector4 effectiveShift;
     sweep->shiftAllObjects(negShift, effectiveShift, objectsEnteringBroadphaseBorder);
-    hkVector4& offsetLow = *(hkVector4*)sweep->m_offset;
-    hkVector4& offsetHigh = *(hkVector4*)sweep->unk50;
+    hkVector4& offsetLow = sweep->m_offsetLow;
+    hkVector4& offsetHigh = sweep->m_offsetHigh;
     offsetLow.add4(effectiveShift);
     hkVector4 step;
-    step.set(1.0f / sweep->m_scale[0], 1.0f / sweep->m_scale[1], 1.0f / sweep->m_scale[2], 0.0f);
+    step.set(1.0f / sweep->m_scale.x, 1.0f / sweep->m_scale.y, 1.0f / sweep->m_scale.z, 0.0f);
     offsetHigh.setAdd4(offsetLow, step);
     effectiveShiftDistanceOut.setNeg4(effectiveShift);
 }
@@ -1098,49 +1911,43 @@ void hk3AxisSweep::defragment() {
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_8030A6DC {
-struct Pair {
-    u16 key;
-    u16 value;
-};
-
+// Map name hk3AxisSweep::hkBpAxis::mergeBatch: merges the extra endpoints sorted behind the first count ones into the
+// axis (dst holds a copy of the old ones) and writes each endpoint's new index to its node.
 extern "C" const int lbl_805332B0[];
 
-extern "C" void fn_8030A6DC(
-    Pair **arg0, char *arg1, int count, int extra, int tableIndex, Pair *dst)
-{
+extern "C" void fn_8030A6DC(hk3AxisSweep::hkBpAxis* axis, hk3AxisSweep::hkBpNode* nodes, int count, int extra,
+                            int tableIndex, hk3AxisSweep::hkBpEndPoint* dst) {
     int i;
     for (i = 0; i < count; ++i) {
-        dst[i] = (*arg0)[i];
+        dst[i] = axis->begin()[i];
     }
 
-    Pair *out = *arg0 + 1;
-    Pair *leftEnd = dst + count - 1;
-    Pair *left = dst + 1;
-    Pair *base = *arg0;
-    Pair *right = base + count;
-    Pair *rightEnd = base + (count + extra);
+    hk3AxisSweep::hkBpEndPoint* out = axis->begin() + 1;
+    hk3AxisSweep::hkBpEndPoint* leftEnd = dst + count - 1;
+    hk3AxisSweep::hkBpEndPoint* left = dst + 1;
+    hk3AxisSweep::hkBpEndPoint* base = axis->begin();
+    hk3AxisSweep::hkBpEndPoint* right = base + count;
+    hk3AxisSweep::hkBpEndPoint* rightEnd = base + (count + extra);
 
-    while (left->key < right->key) {
+    while (left->m_value < right->m_value) {
         ++left;
         ++out;
     }
 
     if (left < leftEnd && right < rightEnd) {
         do {
-            if (left->key < right->key) {
+            if (left->m_value < right->m_value) {
                 *out = *left++;
-                *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->key & 1)] +
-                         (int)(arg1 + out->value * 16)) = out - *arg0;
+                *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->m_value & 1)] +
+                         (int)&nodes[out->m_nodeId]) = out - axis->begin();
                 ++out;
                 if (left >= leftEnd) {
                     break;
                 }
             } else {
                 *out = *right++;
-                *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->key & 1)] +
-                         (int)(arg1 + out->value * 16)) = out - *arg0;
+                *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->m_value & 1)] +
+                         (int)&nodes[out->m_nodeId]) = out - axis->begin();
                 ++out;
                 if (right >= rightEnd) {
                     break;
@@ -1151,17 +1958,16 @@ extern "C" void fn_8030A6DC(
 
     while (right < rightEnd) {
         *out = *right++;
-        *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->key & 1)] +
-                 (int)(arg1 + out->value * 16)) = out - *arg0;
+        *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->m_value & 1)] +
+                 (int)&nodes[out->m_nodeId]) = out - axis->begin();
         ++out;
     }
 
     while (left <= leftEnd) {
         *out = *left++;
-        *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->key & 1)] +
-                 (int)(arg1 + out->value * 16)) = out - *arg0;
+        *(u16 *)(lbl_805332B0[tableIndex * 2 + (out->m_value & 1)] +
+                 (int)&nodes[out->m_nodeId]) = out - axis->begin();
         ++out;
     }
-}
 }
 

@@ -76,21 +76,21 @@ public:
     virtual void updateCurrent(float rate);                                             // +0x0C 0x80125E1C
     virtual void updateTarget(float rate);                                              // +0x10 0x80125E30
     virtual void ajustShape();                                                          // +0x14 0x80126B48
-    virtual int testStaticCorrection(grCollisionLineWork* lineWork);                    // +0x18 0x80126F40
+    virtual int testStaticCorrection(const grCollisionLineWork* lineWork);                    // +0x18 0x80126F40
     virtual void testCollisionSetup();                                                  // +0x1C 0x8012C32C
-    virtual int testCollisionNotMove(grCollisionLineWork* lineWork);                    // +0x20 0x8012C6A8
-    virtual int testCollisionCompound(grCollisionLineWork* lineWork);                   // +0x24 0x80132000 (a tail jump to testCollisionNotMove)
-    virtual int testStaticCorrectionLast(grCollisionLineWork* lineWork);                // +0x28 0x8012A8B8
+    virtual int testCollisionNotMove(const grCollisionLineWork* lineWork);                    // +0x20 0x8012C6A8
+    virtual int testCollisionCompound(const grCollisionLineWork* lineWork);                   // +0x24 0x80132000 (a tail jump to testCollisionNotMove)
+    virtual int testStaticCorrectionLast(const grCollisionLineWork* lineWork);                // +0x28 0x8012A8B8
     virtual void testStaticCorrectionSetup();                                           // +0x2C 0x80126EA4
     virtual void updateIgnoreLine();                                                    // +0x30 0x80125E44
     // The base declares `void* unk`; the parameter is a float* (the move rate, in/out: testCollisionNotMove passes its local rate).
     // It must keep the base signature to override the slot; cast to float* in the body. Returns 1 on every path (r3 = 1 at the epilogue).
-    virtual int testCollisionNotMoveSlatingLine(grCollisionLineWork* lineWork, float* rate); // +0x34 0x8012CADC
+    virtual int testCollisionNotMoveSlatingLine(const grCollisionLineWork* lineWork, float* rate); // +0x34 0x8012CADC
 
     // ---- non-virtual members. All of them are called out of line (bl), hence never_inline.
     // No `this` (r3 = rhombus, r4 = segment): returns 0 when the segment misses the rhombus, else the getIntersectInfo bits
     // (a nonzero bit pattern of the edges crossed), or 0x10 when the segment lies inside it. 0x801256E4.
-    static u8 checkIntersect(clRhombus2D* rhombus, clSegment2D* segment) __attribute__((never_inline));
+    static u8 checkIntersect(const clRhombus2D* rhombus, const clSegment2D* segment) __attribute__((never_inline));
     // 0x801260DC. pos = the centre (getCenterPos); outSpace = (free width, free height) around pos between the collected lines.
     // Also fills m_unk2EC/2F4/2FC/304 (the free box edges) and m_unk31C (ground line). Called by ajustShape.
     void calcSpace(const Vec2f* pos, Vec2f* outSpace) __attribute__((never_inline)); // HYPOTHESIS: parameter types
@@ -98,47 +98,47 @@ public:
     // inlined isFinite() of the aabb (the caller ignores it).
     int calcShapeMin(clRhombus2D* rhombus) __attribute__((never_inline)); // HYPOTHESIS: parameter/return type
     // The static correction of one line, by direction. flags = checkIntersect's result. Each returns 1 when the rhombus was moved.
-    int testStaticRight(grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));  // 0x80127524 (parameter 3 is read: bit 0)
-    int testStaticLeft(grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));   // 0x80128330
-    int testStaticUp(grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));     // 0x80129190 (flags not read)
-    int testStaticDown(grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));   // 0x801295D0
-    int testStaticChangeDownLineCheck(grCollisionLineWork* lineWork) __attribute__((never_inline)); // 0x8012A2C8, returns 1 when moved
+    int testStaticRight(const grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));  // 0x80127524 (parameter 3 is read: bit 0)
+    int testStaticLeft(const grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));   // 0x80128330
+    int testStaticUp(const grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));     // 0x80129190 (flags not read)
+    int testStaticDown(const grCollisionLineWork* lineWork, u8 flags) __attribute__((never_inline));   // 0x801295D0
+    int testStaticChangeDownLineCheck(const grCollisionLineWork* lineWork) __attribute__((never_inline)); // 0x8012A2C8, returns 1 when moved
     // The dynamic test of one corner against one line. rate = in/out move rate (lowest hit so far). Returns 1 on a hit (0 for none);
     // on a hit each sets its m_hitDirs bit and calls updateTouchLine; testUp also ORs SIDE_UP into m_unk2CA and copies the line
     // into m_unk30C.
-    int testUp(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x8012ACA0
-    int testDown(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012B120
-    int testLeft(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012B5A8
-    int testRight(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline)); // 0x8012BC68
+    int testUp(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x8012ACA0
+    int testDown(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012B120
+    int testLeft(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012B5A8
+    int testRight(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline)); // 0x8012BC68
 
     // The corner-sweep tests of testCollisionNotMoveSlatingLine, one per (axis, direction), 0x8012CFA0-0x80132000.
     // Dispatchers (X/Y x Right/Left/Up/Down) look at the neighbour lines and call the two corner variants; they return 1.
     // Corner variants sweep the quad between a corner pair of m_shape1 and m_shape2 against the line; they return void and, on a
     // hit, move m_shape2 (clRhombus2D::move at 0x3AC), set *rate = 1.0 and call updateTouchLine(id 4-7, lineWork).
-    int testCollisionMoveSlatingLineMoveXRight(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012CFA0
-    int testCollisionMoveSlatingLineMoveXLeft(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012D1A8
-    void testCollisionMoveSlatingLineMoveXRightDown(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline)); // 0x8012D39C
-    void testCollisionMoveSlatingLineMoveXRightUp(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012D7D8
-    void testCollisionMoveSlatingLineMoveXLeftDown(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012DC08
-    void testCollisionMoveSlatingLineMoveXLeftUp(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x8012E044
-    int testCollisionMoveSlatingLineMoveXUp(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x8012E474
-    void testCollisionMoveSlatingLineMoveXUpRight(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x8012E67C
-    void testCollisionMoveSlatingLineMoveXUpLeft(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x8012E9FC
-    int testCollisionMoveSlatingLineMoveXDown(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012ED7C
-    void testCollisionMoveSlatingLineMoveXDownRight(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012EF84
-    void testCollisionMoveSlatingLineMoveXDownLeft(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012F32C
-    int testCollisionMoveSlatingLineMoveYRight(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012F6AC
-    int testCollisionMoveSlatingLineMoveYLeft(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012F8B4
-    void testCollisionMoveSlatingLineMoveYRightDown(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline)); // 0x8012FABC
-    void testCollisionMoveSlatingLineMoveYRightUp(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012FE3C
-    void testCollisionMoveSlatingLineMoveYLeftDown(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8013022C
-    void testCollisionMoveSlatingLineMoveYLeftUp(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x801305AC
-    int testCollisionMoveSlatingLineMoveYUp(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x8013099C
-    void testCollisionMoveSlatingLineMoveYUpRight(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x80130B90
-    void testCollisionMoveSlatingLineMoveYUpLeft(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x80131000
-    int testCollisionMoveSlatingLineMoveYDown(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x80131498
-    void testCollisionMoveSlatingLineMoveYDownRight(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x801316A0
-    void testCollisionMoveSlatingLineMoveYDownLeft(grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x80131B50
+    int testCollisionMoveSlatingLineMoveXRight(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012CFA0
+    int testCollisionMoveSlatingLineMoveXLeft(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012D1A8
+    void testCollisionMoveSlatingLineMoveXRightDown(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline)); // 0x8012D39C
+    void testCollisionMoveSlatingLineMoveXRightUp(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012D7D8
+    void testCollisionMoveSlatingLineMoveXLeftDown(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012DC08
+    void testCollisionMoveSlatingLineMoveXLeftUp(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x8012E044
+    int testCollisionMoveSlatingLineMoveXUp(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x8012E474
+    void testCollisionMoveSlatingLineMoveXUpRight(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x8012E67C
+    void testCollisionMoveSlatingLineMoveXUpLeft(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x8012E9FC
+    int testCollisionMoveSlatingLineMoveXDown(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012ED7C
+    void testCollisionMoveSlatingLineMoveXDownRight(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012EF84
+    void testCollisionMoveSlatingLineMoveXDownLeft(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012F32C
+    int testCollisionMoveSlatingLineMoveYRight(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8012F6AC
+    int testCollisionMoveSlatingLineMoveYLeft(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012F8B4
+    void testCollisionMoveSlatingLineMoveYRightDown(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline)); // 0x8012FABC
+    void testCollisionMoveSlatingLineMoveYRightUp(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x8012FE3C
+    void testCollisionMoveSlatingLineMoveYLeftDown(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x8013022C
+    void testCollisionMoveSlatingLineMoveYLeftUp(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x801305AC
+    int testCollisionMoveSlatingLineMoveYUp(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x8013099C
+    void testCollisionMoveSlatingLineMoveYUpRight(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));    // 0x80130B90
+    void testCollisionMoveSlatingLineMoveYUpLeft(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));     // 0x80131000
+    int testCollisionMoveSlatingLineMoveYDown(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x80131498
+    void testCollisionMoveSlatingLineMoveYDownRight(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));  // 0x801316A0
+    void testCollisionMoveSlatingLineMoveYDownLeft(const grCollisionLineWork* lineWork, float* rate) __attribute__((never_inline));   // 0x80131B50
 };
 static_assert(sizeof(grCollisionTestRhombus) == 0x480, "Class is wrong size!");
 static_assert(offsetof(grCollisionTestRhombus, m_shape0) == 0x330, "Class is wrong layout!");
@@ -165,8 +165,8 @@ extern "C" {
 // grCollisionLineWork::getPosXUpLine / getPosYLeftLine / getPosYRightLine (no float argument). 0x80115A28 / 0x80115E44 / 0x801162F4
 // grCollisionLineWork::getLeftDownLine / getRightDownLine. 0x801167A4 / 0x80116960
 // grCollStatus::addIgnoreLine / isIgnoreLine / removeIgnoreLine / removeIgnoreLineWithNeighbor. 0x80137074 / 0x80137114 / 0x801371D8 / 0x80137298
-void fn_80137074(grCollStatus* status, grCollisionLineWork* lineWork);
+void fn_80137074(grCollStatus* status, const grCollisionLineWork* lineWork);
 int fn_80137114(grCollStatus* status, const grCollisionLineWork* lineWork);
-void fn_801371D8(grCollStatus* status, grCollisionLineWork* lineWork);
-void fn_80137298(grCollStatus* status, grCollisionLineWork* lineWork);
+void fn_801371D8(grCollStatus* status, const grCollisionLineWork* lineWork);
+void fn_80137298(grCollStatus* status, const grCollisionLineWork* lineWork);
 }

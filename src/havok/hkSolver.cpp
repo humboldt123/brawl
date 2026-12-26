@@ -431,7 +431,7 @@ extern "C" void fn_8029BEB4(const hkSolverInfo& info, void* temp, void* schema, 
                             hkVelocityAccumulator* b, hkReal* sum, int* delayed);
 extern "C" void fn_8029C33C(const hkSolverInfo& info, void* temp, void* unk, hkVector8* jac, hkVelocityAccumulator* a,
                             hkVelocityAccumulator* b, hkReal* sum, int* delayed);
-extern "C" void fn_8029C5D4(const hkSolverInfo& info, void* temp, void* unk, hkVector4* jac, hkVelocityAccumulator* a,
+extern "C" void fn_8029C5D4(const hkSolverInfo& info, void* temp, void* unk, const hkVector4* jac, hkVelocityAccumulator* a,
                             hkVelocityAccumulator* b, hkReal* sum, int* delayed);
 extern "C" void fn_8029C9AC(const hkSolverInfo& info, void* temp, void* schema, const void* jac, hkVelocityAccumulator* a,
                             hkVelocityAccumulator* b, hkReal* sum, int* delayed);
@@ -602,7 +602,7 @@ extern "C" void fn_802987AC(const hkSolverInfo& info, char* schemas, u8* base, u
         case 14:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-                fn_8029C5D4(info, &temp, schema, (hkVector4*)j, a, b, sum, &delayed);
+                fn_8029C5D4(info, &temp, schema, (const hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
                 int t = HK_SCHEMA(schema + 4)->getSchemaType();
@@ -879,7 +879,7 @@ extern "C" int fn_80298EAC(const hkSolverInfo& info, hkSolverStepTemp& temp, cha
         case 14:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac->as1Lin2Ang();
-                fn_8029C5D4(info, &temp, schema, (hkVector4*)j, a, b, sum, &delayed);
+                fn_8029C5D4(info, &temp, schema, (const hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
                 int t = HK_SCHEMA(schema + 4)->getSchemaType();
@@ -1690,44 +1690,38 @@ extern "C" void fn_8029C33C(const hkSolverInfo& info, void* temp, void* unk, hkV
 }
 
 // Map name hkSolver__solve1dBilateral: one linear+angular row; impulse = (rhs - J.v) * invJacDiag.
-extern "C" void fn_8029C5D4(const hkSolverInfo& info, void* temp, void* unk, hkVector4* jac, hkVelocityAccumulator* a,
+extern "C" void fn_8029C5D4(const hkSolverInfo& info, void* temp, void* unk, const hkVector4* jac, hkVelocityAccumulator* a,
                             hkVelocityAccumulator* b, hkReal* sum, int* delayed) {
-    const hkVector4& j0 = jac[0];
-    const hkVector4& j1 = jac[1];
-    const hkVector4& j2 = jac[2];
     hkVector4 pbb;
     hkVector4 paa;
     hkVector4 pl;
+    pl.setSub4(a->m_linearVel, b->m_linearVel);
+    paa.setMul4(a->m_angularVel, jac[1]);
+    pbb.setMul4(b->m_angularVel, jac[2]);
+    pl.setMul4(pl, jac[0]);
+    paa.add4(pbb);
+    paa.add4(pl);
+    hkReal dot = (paa.x + paa.y) + paa.z;
+    hkReal error = jac[0].w - dot;
+    hkReal impulse = error * jac[1].w;
     hkVector4 da;
     hkVector4 db;
     hkVector4 la;
     hkVector4 lb;
-    pl.setSub4(a->m_linearVel, b->m_linearVel);
-    pl.setMul4(pl, j0);
-    paa.setMul4(a->m_angularVel, j1);
-    pbb.setMul4(b->m_angularVel, j2);
-    paa.add4(pbb);
-    paa.add4(pl);
-    hkReal impulse = (j0.w - ((paa.x + paa.y) + paa.z)) * j1.w;
     da.setMul4(impulse, a->unk30);
-    la.setMul4(da.w, j0);
     db.setMul4(impulse, b->unk30);
-    lb.setMul4(db.w, j0);
-    da.x *= j1.x;
-    da.y *= j1.y;
-    da.z *= j1.z;
-    da.w *= j1.w;
-    db.x *= j2.x;
-    db.y *= j2.y;
-    db.z *= j2.z;
+    la.setMul4(da.w, jac[0]);
+    lb.setMul4(db.w, jac[0]);
+    // MATCH-ONLY: the position of the two angular products among the velocity updates gives the instruction order.
+    da.setMul4(da, jac[1]);
     a->m_linearVel.x += la.x;
     a->m_linearVel.y += la.y;
-    db.w *= j2.w;
     a->m_linearVel.z += la.z;
     b->m_linearVel.x -= lb.x;
     b->m_linearVel.y -= lb.y;
     b->m_linearVel.z -= lb.z;
     a->m_angularVel.x += da.x;
+    db.setMul4(db, jac[2]);
     a->m_angularVel.y += da.y;
     a->m_angularVel.z += da.z;
     b->m_angularVel.x += db.x;

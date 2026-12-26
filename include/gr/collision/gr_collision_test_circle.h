@@ -21,11 +21,11 @@ public:
     virtual void resetWork();
     virtual void updateCurrent(float rate);
     virtual void updateTarget(float rate);
-    virtual int testStaticCorrection(grCollisionLineWork* lineWork);
+    virtual int testStaticCorrection(const grCollisionLineWork* lineWork);
     virtual void testCollisionSetup();
-    virtual int testCollisionNotMove(grCollisionLineWork* lineWork);
-    virtual int testCollisionCompound(grCollisionLineWork* lineWork);
-    virtual int testStaticCorrectionLast(grCollisionLineWork* lineWork);
+    virtual int testCollisionNotMove(const grCollisionLineWork* lineWork);
+    virtual int testCollisionCompound(const grCollisionLineWork* lineWork);
+    virtual int testStaticCorrectionLast(const grCollisionLineWork* lineWork);
     virtual void testStaticCorrectionSetup();
     virtual void updateIgnoreLine();
 };

@@ -138,8 +138,14 @@ public:
         u8 m_unk2C9; // lastCorrection: summary of the pass (copied from m_unk2CB first)
         grCollSideBits m_sides2C9;
     };
-    u8 m_unk2CA; // scratch: filled by the virtual testStaticCorrection during one *Correction{LR,UD}, ORed into the summary
-    u8 m_unk2CB; // ajustShape{Up,Left,Right} results
+    union {
+        u8 m_unk2CA; // scratch: filled by the virtual testStaticCorrection during one *Correction{LR,UD}, ORed into the summary
+        grCollSideBits m_sides2CA;
+    };
+    union {
+        u8 m_unk2CB; // ajustShape{Up,Left,Right} results
+        grCollSideBits m_sides2CB;
+    };
     // 716 (0x2CC)
     u32 m_unk2CC : 8; // ctor: 2
     u32 m_unk2CD : 8; // ctor: 2. role: test() sets 3 before testCliff, 2 before testAir, 1 before testGround.
@@ -179,11 +185,11 @@ public:
     virtual void updateCurrent(float rate) = 0;                          // +0x0C
     virtual void updateTarget(float rate) = 0;                           // +0x10
     virtual void ajustShape();                                           // +0x14 (empty in the base class, 0x8012407C)
-    virtual int testStaticCorrection(grCollisionLineWork* lineWork) = 0; // +0x18 HYPOTHESIS: returns nonzero when the shape was pushed
+    virtual int testStaticCorrection(const grCollisionLineWork* lineWork) = 0; // +0x18 HYPOTHESIS: returns nonzero when the shape was pushed
     virtual void testCollisionSetup() = 0;                               // +0x1C
-    virtual int testCollisionNotMove(grCollisionLineWork* lineWork) = 0; // +0x20 HYPOTHESIS: returns nonzero on a hit (counted by testCollisionMain*)
-    virtual int testCollisionCompound(grCollisionLineWork* lineWork) = 0;     // +0x24
-    virtual int testStaticCorrectionLast(grCollisionLineWork* lineWork) = 0;  // +0x28
+    virtual int testCollisionNotMove(const grCollisionLineWork* lineWork) = 0; // +0x20 HYPOTHESIS: returns nonzero on a hit (counted by testCollisionMain*)
+    virtual int testCollisionCompound(const grCollisionLineWork* lineWork) = 0;     // +0x24
+    virtual int testStaticCorrectionLast(const grCollisionLineWork* lineWork) = 0;  // +0x28
     virtual void testStaticCorrectionSetup() = 0;                        // +0x2C (called by initialCorrection)
     virtual void updateIgnoreLine() = 0;                                 // +0x30 (called by lastCorrection)
     // The table ends here (0x34 bytes and 4 of padding): slot +0x34 is new in grCollisionTestRhombus.
@@ -196,18 +202,18 @@ public:
     // mode: grCollStatus::m_setting at test() entry (1 = ground); prevGround: copy of the ground touch line at test() entry.
     void callbackExec(int mode, grCollisionLineWork* prevGround) __attribute__((never_inline)); // HYPOTHESIS: parameter types
     // The getNext*Line family: step to the connected line in the move direction; returns nonzero and fills *out when usable.
-    int getNextGroundLine(grCollisionLineWork* cur, grCollisionLineWork* out) __attribute__((never_inline)); // HYPOTHESIS: return type, parameters
-    int getNextRightLine(grCollisionLineWork* cur, grCollisionLineWork* out) __attribute__((never_inline));
-    int getNextLeftLine(grCollisionLineWork* cur, grCollisionLineWork* out) __attribute__((never_inline));
-    int getNextTopLine(grCollisionLineWork* cur, grCollisionLineWork* out) __attribute__((never_inline));
+    int getNextGroundLine(grCollisionLineWork* cur, grCollisionLineWork* out) const __attribute__((never_inline)); // HYPOTHESIS: return type, parameters
+    int getNextRightLine(grCollisionLineWork* cur, grCollisionLineWork* out) const __attribute__((never_inline));
+    int getNextLeftLine(grCollisionLineWork* cur, grCollisionLineWork* out) const __attribute__((never_inline));
+    int getNextTopLine(grCollisionLineWork* cur, grCollisionLineWork* out) const __attribute__((never_inline));
     // Returns 1 when the ground move runs past the end of the line (sets m_unk2D4 / m_unk2D8).
-    int checkMoveLenXDown(const Vec2f* pos, grCollisionLineWork* lineWork) __attribute__((never_inline)); // HYPOTHESIS: parameter types
+    int checkMoveLenXDown(const Vec2f* pos, const grCollisionLineWork* lineWork) __attribute__((never_inline)); // HYPOTHESIS: parameter types
     // No `this` (callers pass the line work in r3): pos = point, outPos = pos + offset, outOffset = the line's displacement at pos.
-    static void calcOffsetVector(grCollisionLineWork* lineWork, const Vec2f* pos, Vec2f* outPos, Vec2f* outOffset); // HYPOTHESIS: parameter types
-    void calcNewShapeOnGround(grCollisionLineWork* lineWork, int flag) __attribute__((never_inline)); // HYPOTHESIS: flag = checkMoveLenXDown's result (end of line reached)
-    void calcNewShapeOnRight(grCollisionLineWork* lineWork) __attribute__((never_inline));
-    void calcNewShapeOnLeft(grCollisionLineWork* lineWork) __attribute__((never_inline));
-    void calcNewShapeOnTop(grCollisionLineWork* lineWork) __attribute__((never_inline));
+    static void calcOffsetVector(const grCollisionLineWork* lineWork, const Vec2f* pos, Vec2f* outPos, Vec2f* outOffset); // HYPOTHESIS: parameter types
+    void calcNewShapeOnGround(const grCollisionLineWork* lineWork, int flag) __attribute__((never_inline)); // HYPOTHESIS: flag = checkMoveLenXDown's result (end of line reached)
+    void calcNewShapeOnRight(const grCollisionLineWork* lineWork) __attribute__((never_inline));
+    void calcNewShapeOnLeft(const grCollisionLineWork* lineWork) __attribute__((never_inline));
+    void calcNewShapeOnTop(const grCollisionLineWork* lineWork) __attribute__((never_inline));
 
     // ---- cluster B: 0x8011A944 - 0x8011DE34 (gr_collision_body_b.cpp)
     int isIgnoreLine(const grCollisionLineWork* lineWork) __attribute__((never_inline)); // HYPOTHESIS: return type
@@ -217,14 +223,14 @@ public:
     int checkCloud() __attribute__((never_inline));
     int testGround() __attribute__((never_inline));            // HYPOTHESIS: return type
     int testGroundLRWallCorrect(grCollisionLineWork* lineWork, int flag) __attribute__((never_inline)); // HYPOTHESIS: parameter types
-    int stopEdgeCorrect(grCollisionLineWork* lineWork) __attribute__((never_inline));
+    int stopEdgeCorrect(const grCollisionLineWork* lineWork) __attribute__((never_inline));
 
     // ---- cluster C: 0x8011DE34 - 0x80121214 (gr_collision_body_c.cpp)
     int testRightWallMain() __attribute__((never_inline));     // HYPOTHESIS: return type
     int testLeftWallMain() __attribute__((never_inline));
     int testTopMain() __attribute__((never_inline));
     int testCliff() __attribute__((never_inline));             // HYPOTHESIS: returns the result of testAir (0 without a usable cliff line); test() ignores it
-    void updateCliffInfo(grCollCliffInfo* info, grCollisionLineWork* lineWork, int side, const Vec2f* pos) __attribute__((never_inline)); // HYPOTHESIS: parameter types
+    void updateCliffInfo(grCollCliffInfo* info, grCollisionLineWork* lineWork, int side, Vec2f* pos) __attribute__((never_inline)); // HYPOTHESIS: parameter types
     int testCliffCheck() __attribute__((never_inline));        // HYPOTHESIS: return type (1 when a cliff edge was confirmed)
     int checkCliffRayReach(const Vec2f* origin, grCollCliffInfo* info) __attribute__((never_inline)); // HYPOTHESIS: parameter types
 
@@ -245,12 +251,12 @@ public:
     int testCollisionMainAirSub() __attribute__((never_inline));
     int testCollisionMain() __attribute__((never_inline));
     int testCollisionMainGround() __attribute__((never_inline));
-    void pushbackPreIgnoreLine(grCollisionLineWork* lineWork) __attribute__((never_inline));
+    void pushbackPreIgnoreLine(const grCollisionLineWork* lineWork) __attribute__((never_inline));
     // Records a hit of the shape against lineWork at `rate` (keeps the smallest rate per touch id and in m_hit).
-    void updateTouchLine(int touchId, grCollisionLineWork* lineWork, float rate);
+    void updateTouchLine(int touchId, const grCollisionLineWork* lineWork, float rate);
     // No `this` (point in r3): sweeps pt along dir against the segment seg; returns 0 on a miss, else 1 (or -1: the segment is crossed from the other side),
     // *outRate = the part of the move (0..1) done at the crossing (for a collinear segment: at its nearer end).
-    static int testMovePtToSeg(Vec2f* pt, Vec2f* dir, clSegment2D* seg, float* outRate); // HYPOTHESIS: parameter types (cluster D: segment is a clSegment2D)
+    static int testMovePtToSeg(Vec2f* pt, const Vec2f* dir, clSegment2D* seg, float* outRate); // HYPOTHESIS: parameter types (cluster D: segment is a clSegment2D)
 };
 static_assert(sizeof(grCollisionTest) == 0x330, "Class is wrong size!");
 static_assert(offsetof(grCollisionTest, m_unk4) == 0x4, "Class is wrong layout!");

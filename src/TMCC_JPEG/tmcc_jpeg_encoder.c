@@ -1693,6 +1693,9 @@ int fn_8026D53C(TMCC_Encoder* enc, TMCC_UsrParam* usr, int count, int limit) {
 }
 
 int fn_8026DBF8(TMCC_ImageInfo* img, TMCC_UsrParam* usr) {
+    int tilesX;
+    int tilesY;
+
     switch (usr->unk2E) {
     case 0:
         img->cvtFn = fn_8026DCEC;
@@ -1709,12 +1712,17 @@ int fn_8026DBF8(TMCC_ImageInfo* img, TMCC_UsrParam* usr) {
     default:
         return -0x70;
     }
-    usr->unk48 = (((u32)usr->unk30 >> 2) + ((usr->unk30 % 4) != 0)) << 2;
-    usr->unk4C = (((usr->unk32 % 4) != 0) + ((u32)usr->unk32 >> 2)) << 2;
+    tilesX = (usr->unk30 / 4) + (usr->unk30 % 4 ? 1 : 0);
+    tilesY = (usr->unk32 / 4) + (usr->unk32 % 4 ? 1 : 0);
+    usr->unk48 = tilesX << 2;
+    usr->unk4C = tilesY << 2;
     return 0;
 }
 
 int fn_8026E8C0(TMCC_ImageInfo* img, TMCC_UsrParam* usr) {
+    int tilesX;
+    int tilesY;
+
     switch (usr->unk2E) {
     case 0:
         img->cvtFn = fn_8026E9B4;
@@ -1731,8 +1739,10 @@ int fn_8026E8C0(TMCC_ImageInfo* img, TMCC_UsrParam* usr) {
     default:
         return -0x70;
     }
-    usr->unk48 = (((u32)usr->unk30 >> 2) + ((usr->unk30 % 4) != 0)) << 2;
-    usr->unk4C = (((usr->unk32 % 4) != 0) + ((u32)usr->unk32 >> 2)) << 2;
+    tilesX = (usr->unk30 / 4) + (usr->unk30 % 4 ? 1 : 0);
+    tilesY = (usr->unk32 / 4) + (usr->unk32 % 4 ? 1 : 0);
+    usr->unk48 = tilesX << 2;
+    usr->unk4C = tilesY << 2;
     return 0;
 }
 
