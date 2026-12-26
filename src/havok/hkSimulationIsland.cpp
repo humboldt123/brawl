@@ -235,13 +235,8 @@ void hkSimulationIsland::markForWrite() {
 #include <havok/hkConstraintInstance.h>
 #include <havok/hkConstraintInternal.h>
 
+#include <havok/hkAgentMachineUtil.h>
 #include <havok/hkStatisticsCollector.h>
-
-// hkAgentMachineUtil (carved into hkAgent1nMachine.cpp under their fn_ labels).
-// TODO: clean up: name them in symbols.txt (calcNnStatisticsContactMgrsOnly / calcNnStatistics) and declare them in a
-// header.
-extern "C" void fn_802FECD0(const hkAgentNnTrack& track, hkStatisticsCollector* collector);
-extern "C" void fn_802FEB48(const hkAgentNnTrack& track, hkStatisticsCollector* collector);
 
 // The island's entities with their constraint arrays, its actions and the agent track.
 void hkSimulationIsland::calcStatistics(hkStatisticsCollector* collector) const {
@@ -267,9 +262,9 @@ void hkSimulationIsland::calcStatistics(hkStatisticsCollector* collector) const 
     for (int k = 0; k < m_actions.getSize(); k++) {
         collector->addChildObject("Actions", 2, m_actions[k]);
     }
-    fn_802FECD0(m_agentTrack, collector);
+    hkAgentMachineUtil::calcNnStatisticsContactMgrsOnly(m_agentTrack, collector);
     collector->pushDir("CollAgents");
-    fn_802FEB48(m_agentTrack, collector);
+    hkAgentMachineUtil::calcNnStatistics(m_agentTrack, collector);
     collector->popDir();
     collector->endObject();
 }

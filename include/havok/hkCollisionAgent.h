@@ -24,6 +24,7 @@ struct hkCollisionAgent : hkReferencedObject {
 
     // Agents are freed as class 0x1D (also the weak hkCollisionAgent deleting destructors).
     HK_DECLARE_REF_ALLOCATOR(0x1d)
+    static void* operator new(unsigned long, void* where) { return where; } // placement new for the factories
 
     hkCollisionAgent() {
         unk8 = 0;
@@ -45,7 +46,7 @@ struct hkCollisionAgent : hkReferencedObject {
     virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d); // 0x18
     virtual void processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d);                                // 0x1C
     virtual void cleanup();                                                                  // 0x20
-    virtual void updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c);                     // 0x24
+    virtual void updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {} // 0x24
     virtual void invalidateTim(void* arg);                                                   // 0x28
     virtual void warpTime(float t0, float t1, void* arg);                                    // 0x2C
     virtual void removePoint(u16 key);                                                       // 0x30

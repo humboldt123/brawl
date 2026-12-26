@@ -6,6 +6,10 @@
 #include <mt/mt_vector.h>
 #include <types.h>
 
+// The range of a stick (in pad units) and the dead zone of the scaled value. ai_input.cpp uses both.
+extern const float g_ipStickRange = 80.0f;
+extern const float g_ipStickDeadZone = 0.28f;
+
 IpHuman::IpHuman(u32 contNo) {
     m_contNo = contNo;
     m_rumbleEnabled = true;

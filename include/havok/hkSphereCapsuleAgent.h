@@ -2,14 +2,13 @@
 
 #include <havok/hkIterativeLinearCastAgent.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
+#include <havok/hkBvAgent.h>
 
 struct hkCollisionDispatcher;
 
 // Collision agent for capsule x sphere (capsule first in the pair). Object size 0x10, same layout as
 // hkSphereBoxAgent: 0x08 contact manager, 0x0C 16-bit slot released by cleanup when it is not 0xFFFF.
 struct hkSphereCapsuleAgent : hkIterativeLinearCastAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     u16 unkC; // 0x0C, set to 0xFFFF by the constructor
 
     hkSphereCapsuleAgent(hkContactMgr* contactMgr) : hkIterativeLinearCastAgent((int)contactMgr) {
@@ -32,20 +31,4 @@ struct hkSphereCapsuleAgent : hkIterativeLinearCastAgent {
 
     static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) __attribute__((never_inline));
     static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-};
-
-// Flipped (symmetric) variant of the capsule agent; see hkSphereBoxAgent.h for the naming convention.
-// The destructor is defined in this translation unit.
-struct hkSymmetricAgentLinearCast_20hkSphereCapsuleAgent_ : hkSphereCapsuleAgent {
-    hkSymmetricAgentLinearCast_20hkSphereCapsuleAgent_(hkContactMgr* contactMgr) : hkSphereCapsuleAgent(contactMgr) {}
-    static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-    virtual ~hkSymmetricAgentLinearCast_20hkSphereCapsuleAgent_();
-
-    virtual void getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void processCollision(const hkCdBody& unk0, const hkCdBody& unk1, hkProcessCollisionInput& unk2, void* unk3);
-    virtual void updateShapeCollectionFilter() {}
-
-    static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
 };

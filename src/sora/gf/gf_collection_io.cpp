@@ -34,9 +34,9 @@ extern "C" int fn_8003C4E4(gfCollectionIO* io, gfCollectionIO::Request* request,
 extern "C" int fn_8003C934(gfCollectionIO* io, gfCollectionIO::Request* request);
 
 // nteSection: constructor, destructor and the function that sets its data (no names in the symbols yet).
-extern "C" void fn_80153488(nteSection* section);
-extern "C" void fn_80153498(nteSection* section, int flags);
-extern "C" int fn_80153504(nteSection* section, void* data);
+extern "C" void __ct__10nteSectionFv(nteSection* section);
+extern "C" void __dt__10nteSectionFv(nteSection* section, int flags);
+extern "C" int setSection__10nteSectionFP14nteSectionData(nteSection* section, void* data);
 
 // gfMutex (name from the map) wraps one OSMutex; identified by the destructor the static init registers.
 class gfMutex {
@@ -76,7 +76,7 @@ const char* lbl_804235B8[] = { "", "al_000000_delivery.bin", "rp_000000_delivery
 const char* lbl_80423640[] = { "", "al_000001_sample.bin", "rp_000001_sample.bin", "st_000001_sample.bin",
                                "st_000002_sample.bin", "st_000003_sample.bin" };
 const char* lbl_80423680[] = { "", "/al_*.bin", "/rp_*.bin", "/st_*.bin" };
-u8 lbl_80423690[0x10] = { 0, 0, 0, 0, 0, 0, 0, 1 };
+gfDriveState g_gfCollectionIODriveState = { false, 1, 0, 0 };
 
 // HYPOTHESIS: the gfFileIO::SDMountStatus parameter is unused.
 extern "C" void fn_80038890(int status) {
@@ -911,7 +911,7 @@ end:
     return result;
 }
 
-// The first bytes of the data of every file of the album (nteFileData*::unkC). HYPOTHESIS: the names.
+// The first bytes of the data of every file of the album (nteFileData*::m_data). HYPOTHESIS: the names.
 struct gfCollFileHeader {
     wchar_t m_name[5];      // 0x00
     wchar_t m_comment[0x14]; // 0x0A
@@ -940,8 +940,8 @@ struct gfCollStageData {
 
 static inline void setSummaryHeader(gfCollSummaryCommon* summary, const nteFileDataReplay* file) {
     memset(summary->m_unkA, 0, sizeof(summary->m_unkA));
-    memcpy(&summary->m_name[0], reinterpret_cast<const gfCollFileHeader*>(file->unkC)->m_name, 0xA);
-    memcpy(&summary->m_name[5], reinterpret_cast<const gfCollFileHeader*>(file->unkC)->m_comment, 0x28);
+    memcpy(&summary->m_name[0], reinterpret_cast<const gfCollFileHeader*>(file->m_data)->m_name, 0xA);
+    memcpy(&summary->m_name[5], reinterpret_cast<const gfCollFileHeader*>(file->m_data)->m_comment, 0x28);
 }
 
 // gfCollectionIO::_processSummary (the map name): loads a file and keeps what the menus show of it.
@@ -959,21 +959,20 @@ extern "C" int _processSummary__14gfCollectionIOFPQ214gfCollectionIO7Request(gfC
         bool hasStage;
         const gfCollPhotoFile* photo;
         gfCollSummaryCommon* summary;
-        nteSection section;
         summary = NULL;
         kind = 0;
-        fn_80153488(&section);
-        if (fn_80153504(&section, io->m_listData)) {
+        nteSection section;
+        if (section.setSection(reinterpret_cast<nteSectionData*>(io->m_listData))) {
             // HYPOTHESIS: the photo and stage data objects have the layout of the replay data object.
             file = static_cast<nteFileDataReplay*>(section.extractData(io->m_heap));
             if (file != NULL) {
                 section.getWiiId();
                 nteGlobal::getWiiID();
                 section.getStateType();
-                switch (file->unk0) {
+                switch (file->m_type) {
                 case 1: {
-                    photo = reinterpret_cast<const gfCollPhotoFile*>(file->unkC);
-                    if (photo->m_kind <= 1 && photo->m_imageSize == file->unk10 - 8) {
+                    photo = reinterpret_cast<const gfCollPhotoFile*>(file->m_data);
+                    if (photo->m_kind <= 1 && photo->m_imageSize == file->m_size - 8) {
                         gfCollSummarySnapShot* snapShot = new (io->m_heap) gfCollSummarySnapShot;
                         summary = snapShot;
                         setSummaryHeader(snapShot, file);
@@ -986,12 +985,12 @@ extern "C" int _processSummary__14gfCollectionIOFPQ214gfCollectionIO7Request(gfC
                     break;
                 }
                 case 2: {
-                    const ipReplayHeader* data = reinterpret_cast<const ipReplayHeader*>(file->unkC + sizeof(gfCollFileHeader));
+                    const ipReplayHeader* data = reinterpret_cast<const ipReplayHeader*>(file->m_data + sizeof(gfCollFileHeader));
                     melee = &data->baseInfo;
                     stage =
                         reinterpret_cast<const gfCollStageData*>(reinterpret_cast<const u8*>(data) + data->stageOffset);
                     hasStage = data->stageSize != 0;
-                    if (ipKeyRecorder::isSafeData(data, file->unk10) && (!hasStage || stage->m_magic == *(const u32*)"ED01")) {
+                    if (ipKeyRecorder::isSafeData(data, file->m_size) && (!hasStage || stage->m_magic == *(const u32*)"ED01")) {
                         gfCollSummaryReplay* replay = new (io->m_heap) gfCollSummaryReplay;
                         summary = replay;
                         setSummaryHeader(replay, file);
@@ -1021,7 +1020,7 @@ extern "C" int _processSummary__14gfCollectionIOFPQ214gfCollectionIO7Request(gfC
                 }
                 case 3: {
                     const gfCollStageData* stage =
-                        reinterpret_cast<const gfCollStageData*>(file->unkC + sizeof(gfCollFileHeader));
+                        reinterpret_cast<const gfCollStageData*>(file->m_data + sizeof(gfCollFileHeader));
                     if (stage->m_magic == *(const u32*)"ED01") {
                         gfCollSummaryStageEdit* edit = new (io->m_heap) gfCollSummaryStageEdit;
                         summary = edit;
@@ -1052,7 +1051,6 @@ extern "C" int _processSummary__14gfCollectionIOFPQ214gfCollectionIO7Request(gfC
         if (summary != NULL) {
             result = 0;
         }
-        fn_80153498(&section, -1);
     }
     return result;
 }
@@ -1548,15 +1546,15 @@ sd_inc:
 thread_done:
     __dt__11gfCryptoESPFv(thread, -1);
 block_48:
-    fn_80153488((nteSection*)sp8);
-    if (fn_80153504((nteSection*)sp8, *(void**)(self + 0xE4)) == 0) {
+    __ct__10nteSectionFv((nteSection*)sp8);
+    if (setSection__10nteSectionFP14nteSectionData((nteSection*)sp8, *(void**)(self + 0xE4)) == 0) {
         if (*(void**)(self + 0xE4) != 0) {
             gfHeapManager::free(*(void**)(self + 0xE4));
         }
         *(void**)(self + 0xE4) = 0;
         result = 6;
         *(int*)(self + 0xE8) = 0;
-        fn_80153498((nteSection*)sp8, -1);
+        __dt__10nteSectionFv((nteSection*)sp8, -1);
     } else {
         int kind = 0;
         switch (getDataType__10nteSectionFv(sp8)) {
@@ -1577,9 +1575,9 @@ block_48:
             *(void**)(self + 0xE4) = 0;
             result = 6;
             *(int*)(self + 0xE8) = 0;
-            fn_80153498((nteSection*)sp8, -1);
+            __dt__10nteSectionFv((nteSection*)sp8, -1);
         } else {
-            fn_80153498((nteSection*)sp8, -1);
+            __dt__10nteSectionFv((nteSection*)sp8, -1);
             switch (arg->index) {
             case 1:
                 *(int*)(self + 0xEC) = 1;
@@ -1918,14 +1916,6 @@ extern "C" OSMutex* lbl_8059C6D8;
 extern "C" u16 lbl_805A00A8;
 extern "C" u16 lbl_805A00AA;
 
-struct FileState {
-    u8 unk0;
-    u8 pad1[3];
-    s32 unk4;
-    s32 unk8;
-    s32 unkC;
-};
-extern "C" FileState lbl_80423690;
 
 extern "C" s32 fn_8003C4E4(u8* self, void* unused, gfFileIOHandle* arg2, u32 mode) {
     char buf[0x40];
@@ -1938,7 +1928,7 @@ extern "C" s32 fn_8003C4E4(u8* self, void* unused, gfFileIOHandle* arg2, u32 mod
         arg2 = (gfFileIOHandle*)(self + 0x44);
     }
     if ((getEnableSaveLoad__10GameGlobalFv(g_GameGlobal) >> 3) & 1) {
-        if (lbl_80423690.unkC == 0 || mode == 1) {
+        if (g_gfCollectionIODriveState.m_vfFreeBlocks == 0 || mode == 1) {
             s32 ok;
             OSLockMutex(lbl_8059C6D4);
             if (lbl_805A00A8 == 0 && (getCollectionVFName__14gfSysRecorder2FPc(buf), ((gfFileIOHandle*)(self + 0x4C))->mountVF(0, buf))) {
@@ -1963,7 +1953,7 @@ vf_inc:
                         OSSleepTicks((*(u32*)0x800000F8 / 4) / 1000);
                     }
                     if (arg2->getReturnStatus() == 0) {
-                        lbl_80423690.unkC = arg2->getSize();
+                        g_gfCollectionIODriveState.m_vfFreeBlocks = arg2->getSize();
                     }
                 }
                 OSLockMutex(lbl_8059C6D4);
@@ -1981,10 +1971,10 @@ vf_inc:
             }
         }
     } else {
-        lbl_80423690.unkC = 0;
+        g_gfCollectionIODriveState.m_vfFreeBlocks = 0;
     }
     if (checkSDInserted__8gfFileIOFv() != 0) {
-        if (lbl_80423690.unk4 != (state = 0) || mode == 1) {
+        if (g_gfCollectionIODriveState.m_status != (state = 0) || mode == 1) {
             s32 ok2;
             OSLockMutex(&lbl_80497768.m_mutex);
             OSLockMutex(lbl_8059C6D8);
@@ -2034,11 +2024,11 @@ sd_inc:
             OSUnlockMutex(&lbl_80497768.m_mutex);
         }
     }
-    if (lbl_80423690.unk4 != state || mode == 1) {
-        lbl_80423690.unk8 = size;
-        lbl_80423690.unk4 = state;
+    if (g_gfCollectionIODriveState.m_status != state || mode == 1) {
+        g_gfCollectionIODriveState.m_sdFreeBlocks = size;
+        g_gfCollectionIODriveState.m_status = state;
     }
-    lbl_80423690.unk0 = 1;
+    g_gfCollectionIODriveState.m_isReady = true;
     return 0;
 }
 }

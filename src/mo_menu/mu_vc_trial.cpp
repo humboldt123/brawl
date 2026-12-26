@@ -20,9 +20,6 @@
 
 // muMenuController::getPadStatus(merge...): the pad status of the pads of the controller, merged (main.dol, no name).
 extern "C" gfPadStatus fn_800B9F90(muMenuController* controller, int unk);
-// The instance of gmSysSave and what ends it once it is done (main.dol, no names).
-extern "C" gmSysSave* lbl_805A00FC;
-extern "C" void fn_8005A6E8(gmSysSave* save);
 
 
 // A name that is put together from a text and numbers; each step works on a copy.
@@ -509,8 +506,8 @@ void muVCTrialTask::main() {
         break;
     }
     case State_Save:
-        if (lbl_805A00FC->returnStatus()) {
-            fn_8005A6E8(lbl_805A00FC);
+        if (gmSysSave::s_instance->returnStatus()) {
+            gmSysSave::destroy();
             g_gfShutdownManager.unkD = true;
             m_state = State_SaveDone;
         }

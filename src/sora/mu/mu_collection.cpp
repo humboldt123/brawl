@@ -526,23 +526,11 @@ bool muCollection::isDropReady() {
 // "returns" by popping that state. The code after a call is the state of the return.
 
 
-// HYPOTHESIS: the words at lbl_80423690 (gf_collection_io.cpp, u8[0x10] there): the state of the SD card (0 and 2:
-// usable, 1 and 3: windows, others: not usable) and the free blocks of the SD card and of the console.
-struct MuCollMedia {
-    u32 unk0;
-    s32 sdState;
-    u32 sdFree;
-    u32 vfFree;
-};
-extern MuCollMedia lbl_80423690;
 // HYPOTHESIS: the limit of files of a collection (1000), a variable of the unit (lbl_8059E120) that sprintf reads.
 extern int lbl_8059E120;
 
 // HYPOTHESIS: nteSection (nt_etc_file.o) is still fn_ for its constructor, destructor and parser; the second one takes
 // the loaded data.
-extern "C" void fn_80153488(nteSection* section);
-extern "C" bool fn_80153504(nteSection* section, void* data);
-extern "C" void fn_80153498(nteSection* section, int unk);
 
 
 namespace {
@@ -722,18 +710,18 @@ void muCollection::processDefault() {
 
     muRecorder::processDefault();
 
-    // The state of the drives (from the state of the SD card in lbl_80423690).
+    // The state of the drives (from the state of the SD card in g_gfCollectionIODriveState).
     bool sdUsable = false;
-    const MuCollMedia* media = &lbl_80423690;
+    const gfDriveState* media = &g_gfCollectionIODriveState;
     m_drives[0].m_state = 0;
-    m_drives[0].m_free = media->vfFree;
-    m_drives[1].unk1 = media->sdState == 0;
-    if (media->sdState == 0 || media->sdState == 2) {
+    m_drives[0].m_free = media->m_vfFreeBlocks;
+    m_drives[1].unk1 = media->m_status == 0;
+    if (media->m_status == 0 || media->m_status == 2) {
         sdUsable = true;
     }
     m_drives[1].unk0 = sdUsable;
-    m_drives[1].m_free = media->sdFree;
-    switch (media->sdState) {
+    m_drives[1].m_free = media->m_sdFreeBlocks;
+    switch (media->m_status) {
     case 0:
     case 2:
         m_drives[1].m_state = 1;
@@ -859,14 +847,14 @@ void muCollection::processDefault() {
 
     // (mode, saveFirst): a window about the free blocks of the drive
     case State_MediaWnd: {
-        const MuCollMedia* media = &lbl_80423690;
+        const gfDriveState* media = &g_gfCollectionIODriveState;
         if (CO_FR(FrMedia)->mode == 0) {
-            if (media->vfFree <= 1) {
+            if (media->m_vfFreeBlocks <= 1) {
                 CO_OPEN_WINDOW(CO_FR(FrMedia)->saveFirst ? Message_VfSaved : Message_VfFull);
                 CO_CALL0(State_WaitWnd, State_MediaWndRet);
             }
         } else {
-            if (gfFileIO::checkSDInserted() && media->sdState == 0 && media->sdFree <= 1) {
+            if (gfFileIO::checkSDInserted() && media->m_status == 0 && media->m_sdFreeBlocks <= 1) {
                 CO_OPEN_WINDOW(CO_FR(FrMedia)->saveFirst ? Message_SdSaved : Message_SdFull);
                 CO_CALL0(State_WaitWnd, State_MediaWndRet2);
             }
@@ -1133,21 +1121,21 @@ void muCollection::processDefault() {
         FrReport* fr = CO_FR(FrReport);
         fr->ok = false;
         u32 blocks = fr->blocks;
-        const MuCollMedia* media = &lbl_80423690;
-        if (media->sdState == 1) {
+        const gfDriveState* media = &g_gfCollectionIODriveState;
+        if (media->m_status == 1) {
             CO_OPEN_WINDOW(0x36);
             CO_CALL0(State_WaitWnd, State_ReportMediaRet);
             CO_RETURN();
-        } else if (media->sdState == 3) {
+        } else if (media->m_status == 3) {
             CO_OPEN_WINDOW(0x37);
             CO_CALL0(State_WaitWnd, State_ReportMediaRet2);
             CO_RETURN();
         } else if (CO_FR(FrReport)->checkSpace) {
-            if (media->sdState == 2) {
+            if (media->m_status == 2) {
                 CO_OPEN_WINDOW(0x38);
                 CO_CALL0(State_WaitWnd, State_ReportMediaNoSpace);
                 CO_RETURN();
-            } else if (media->sdFree < blocks) {
+            } else if (media->m_sdFreeBlocks < blocks) {
                 reportText.len = 0;
                 muCollAddText(&reportText, muCollGetText(m_msgData, 0x50));
                 muCollOpenTextWindow(this, &reportText);
@@ -1250,12 +1238,12 @@ void muCollection::processDefault() {
         if (CO_CALLEE(FrLoad)->result != 0) {
             CO_RETURN();
         }
-        nteSection section;
-        fn_80153488(&section);
-        if (fn_80153504(&section, m_loadData.unk0)) {
-            section.setOwnState(OSGetTime(), 0);
+        {
+            nteSection section;
+            if (section.setSection(static_cast<nteSectionData*>(m_loadData.unk0))) {
+                section.setOwnState(OSGetTime(), 0);
+            }
         }
-        fn_80153498(&section, -1);
         if (CO_FR(FrLoad)->sd == 0) {
             CO_CALL(FrWrite, State_Copy, State_LoadForCopyRet,
                     {-1, false, 0, m_loadData.unk0, m_loadSize, 0});

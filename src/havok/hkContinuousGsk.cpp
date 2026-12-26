@@ -513,8 +513,9 @@ extern "C" void fn_80313794(const hk4dGskCollidePInput* in, const Plane* plane, 
 #pragma push
 #pragma dont_inline on
 // TODO: clean up: draft from the asm (raw casts for the point collision input and the plane)
-extern "C" void fn_80313FB4(const hkAgent3ProcessInput& in, hkReal allowedPenetrationDepth, hkReal minSeparation,
-                            hkReal toiSeparation, hkGskCache& cache, hkVector4& separatingNormal, void* output) {
+void hk4dGskCollideCalcToi(const hkAgent3ProcessInput& in, hkReal allowedPenetrationDepth, hkReal minSeparation,
+                           hkReal toiSeparation, hkGskCache& cache, hkVector4& separatingNormal,
+                           hkProcessCollisionOutput& output) {
     int gskStatus;
     const hkCollisionQualityInfo* qi = in.m_input->m_collisionQualityInfo;
     hk4dGskTolerances tol;
@@ -550,7 +551,7 @@ extern "C" void fn_80313FB4(const hkAgent3ProcessInput& in, hkReal allowedPenetr
     for (;;) {
         hkReal dist = separatingNormal(3);
         if (dist <= tol.m_toiSeparation + tol.m_maxPenetration) {
-            fn_80314614(in, tol, gsk, gskStatus, lastNormal, &pin.m_deltaAngleA, *(hkProcessCollisionOutput*)output, tPrev, t, lastDist, dist);
+            fn_80314614(in, tol, gsk, gskStatus, lastNormal, &pin.m_deltaAngleA, output, tPrev, t, lastDist, dist);
             break;
         }
         hkReal one = 1.0f;

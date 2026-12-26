@@ -47,7 +47,6 @@
 #include <havok/hkVector4Util.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
-#include <havok/hkSymmetricAgentProcessCollision.h>
 #include <havok/hkCollisionDispatcher.h>
 #include <havok/hkShapeType.h>
 #include <havok/hkMultiSphereShape.h>
@@ -58,14 +57,15 @@
 #include <havok/hkCdBodyPairCollector.h>
 #include <havok/hkTriangleShape.h>
 #include <havok/hkCollideTriangleUtil.h>
+#include <havok/hkSymmetricAgentProcessCollision.h>
 
 // Stand-ins for the query functions of the symmetric multi-sphere agents (not written yet).
 void hkMultiSphereAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs listB;
     listB.create = (hkAgentFunc)createListBAgent;
-    listB.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::staticGetPenetrations;
-    listB.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::staticGetClosestPoints;
-    listB.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::staticLinearCast;
+    listB.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMultiSphereAgent>::staticGetPenetrations;
+    listB.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMultiSphereAgent>::staticGetClosestPoints;
+    listB.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMultiSphereAgent>::staticLinearCast;
     listB.symmetricA = 1;
     listB.symmetricB = 1;
     dispatcher->registerCollisionAgent(&listB, -1, HK_SHAPE_MULTI_SPHERE);
@@ -89,7 +89,7 @@ hkMultiSphereAgent* hkMultiSphereAgent::createListAAgent(void* unk0, void* unk1,
 }
 
 hkMultiSphereAgent* hkMultiSphereAgent::createListBAgent(void* unk0, void* unk1, void* unk2, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgent_18hkMultiSphereAgent_(*(const hkCdBody*)unk1, *(const hkCdBody*)unk0,
+    return new hkSymmetricAgent<hkMultiSphereAgent>(*(const hkCdBody*)unk1, *(const hkCdBody*)unk0,
                                                       *(hkCollisionInput*)unk2, contactMgr);
 }
 
@@ -413,50 +413,12 @@ void hkMultiSphereAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCd
     HK_TIMER_END();
 }
 
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_18hkMultiSphereAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkMultiSphereAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkMultiSphereAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkMultiSphereAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkMultiSphereAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-void hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkSymmetricAgent_processCollision<hkMultiSphereAgent>(this, a, b, c, d);
-}
-
-// The multi-sphere agent keeps no filtered children, so the swapped forward is empty.
-void hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b,
-                                                                                   hkCollisionInput& c) {}
-
 void hkMultiSphereTriangleAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs triangle;
     triangle.create = (hkAgentFunc)createTriangleMultiSphereAgent;
-    triangle.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::staticGetPenetrations;
-    triangle.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::staticGetClosestPoints;
-    triangle.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::staticLinearCast;
+    triangle.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMultiSphereTriangleAgent>::staticGetPenetrations;
+    triangle.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMultiSphereTriangleAgent>::staticGetClosestPoints;
+    triangle.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMultiSphereTriangleAgent>::staticLinearCast;
     triangle.symmetricA = 1;
     triangle.symmetricB = 0;
     dispatcher->registerCollisionAgent(&triangle, HK_SHAPE_TRIANGLE, HK_SHAPE_MULTI_SPHERE);
@@ -482,7 +444,7 @@ hkMultiSphereTriangleAgent::hkMultiSphereTriangleAgent(const hkCdBody& triangleB
 
 hkMultiSphereTriangleAgent* hkMultiSphereTriangleAgent::createTriangleMultiSphereAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                                                     hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_(bodyA, contactMgr);
+    return new hkSymmetricAgentLinearCast<hkMultiSphereTriangleAgent>(bodyA, contactMgr);
 }
 
 hkMultiSphereTriangleAgent* hkMultiSphereTriangleAgent::createMultiSphereTriangleAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
@@ -689,69 +651,4 @@ void hkMultiSphereTriangleAgent::processCollision(const hkCdBody& a, const hkCdB
 }
 #pragma pop
 
-void hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkSymmetricAgent_processCollision<hkMultiSphereTriangleAgent>(this, a, b, c, d);
-}
-
 #pragma pop
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// Queries with the bodies swapped: the collector is wrapped in one that turns the results back.
-void hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    hkMultiSphereAgent::getPenetrations(b, a, c, &wrapped);
-}
-
-void hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    hkMultiSphereAgent::staticGetPenetrations(b, a, c, &wrapped);
-}
-
-void hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    hkMultiSphereAgent::getClosestPoints(b, a, c, &wrapped);
-}
-
-void hkSymmetricAgentLinearCast_18hkMultiSphereAgent_::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    hkMultiSphereAgent::staticGetClosestPoints(b, a, c, &wrapped);
-}
-
-void hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    hkMultiSphereTriangleAgent::getPenetrations(b, a, c, &wrapped);
-}
-
-void hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    hkMultiSphereTriangleAgent::staticGetPenetrations(b, a, c, &wrapped);
-}
-
-void hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    hkMultiSphereTriangleAgent::getClosestPoints(b, a, c, &wrapped);
-}
-
-void hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    hkMultiSphereTriangleAgent::staticGetClosestPoints(b, a, c, &wrapped);
-}
-
-// The triangle agent keeps no filtered children either (empty swapped forward).
-void hkSymmetricAgentLinearCast_26hkMultiSphereTriangleAgent_::updateShapeCollectionFilter(const hkCdBody& a,
-                                                                                           const hkCdBody& b,
-                                                                                           hkCollisionInput& c) {}
