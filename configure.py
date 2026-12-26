@@ -3076,7 +3076,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/st/st_positions.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/st/st_shadow.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/st/st_area_manager.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/st/st_result.cpp"),
+            Object(Matching, "mo_melee/sora_melee/st/st_result.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/st/st_edit.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/st/st_trigger.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/st/st_trigger_observe.cpp"),

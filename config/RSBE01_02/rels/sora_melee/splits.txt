@@ -12104,6 +12104,9 @@ mo_melee/sora_melee/st/st_area_manager.cpp:
 mo_melee/sora_melee/st/st_result.cpp:
 	.text       start:0x0022B544 end:0x0022C37C
 	.ctors      start:0x000002A4 end:0x000002A8
+	.rodata     start:0x00003748 end:0x00003798
+	.data       start:0x0004A8B0 end:0x0004B168
+	.bss        start:0x00005788 end:0x00005798
 
 mo_melee/sora_melee/st/st_edit.cpp:
 	.text       start:0x0022C37C end:0x00231E28

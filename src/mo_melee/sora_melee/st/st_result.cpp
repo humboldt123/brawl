@@ -20,9 +20,12 @@
 
 stClassInfoImpl<Stages::Result, stResult> stResult::bss_loc_14;
 
+// BYTES: nothing in the game calls this copy (the class info expands it); the original keeps it.
+#pragma force_active on
 stResult* stResult::create() {
     return new (Heaps::StageInstance) stResult;
 }
+#pragma force_active reset
 
 stResult::stResult() : stMelee("stResult", Stages::Result), m_winningCharKind(0), m_winAnim(0), unk270(0), unkState274(0), unk278(0), unk2A0(0.0f) {
     for (int i = 0; i < 4; i++) {
