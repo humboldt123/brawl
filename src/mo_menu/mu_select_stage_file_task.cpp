@@ -297,7 +297,7 @@ void muSelectStageFileTask::copyFileData(gfCollSummaryStageEdit* summary, int de
     *dst = 0;
     fn_802608BC(work, summary->unk80, summary->m_dataSize, data->m_image, 0x12C00, 6, 1, 0);
     DCFlushRange(data->m_image, 0x12C00);
-    data->m_vfFreeBlocks = summary->m_unk78 != 0;
+    data->m_unkC = summary->m_unk78 != 0;
     data->m_type = type;
 }
 
@@ -324,7 +324,7 @@ void muSelectStageFileTask::initStepNANDListing(muSelectStageFileTask* task) {
 }
 
 int muSelectStageFileTask::mainStepNANDListing(muSelectStageFileTask* task) {
-    gfCollectionIO* io = task->m_io;
+    gfCollectionIO* io = task->getIO();
     if (!io->m_isReady) {
         return task->m_state;
     }
@@ -348,7 +348,7 @@ void muSelectStageFileTask::initStepSDListing(muSelectStageFileTask* task) {
 int muSelectStageFileTask::mainStepSDListing(muSelectStageFileTask* task) {
     // MATCH-ONLY: as in mainStepNANDListing.
     volatile muSelectStageFileListHead* list = &task->m_lists[Device_SD];
-    gfCollectionIO* io = task->m_io;
+    gfCollectionIO* io = task->getIO();
     if (!io->m_isReady) {
         return task->m_state;
     }
@@ -378,7 +378,7 @@ void muSelectStageFileTask::initStepLoading(muSelectStageFileTask* task) {
 }
 
 int muSelectStageFileTask::mainStepLoading(muSelectStageFileTask* task) {
-    gfCollectionIO* io = task->m_io;
+    gfCollectionIO* io = task->getIO();
     int cur = task->m_curData;
     if (!io->m_isReady) {
         return task->m_state;
@@ -417,15 +417,14 @@ void muSelectStageFileTask::initStepEditDataLoading(muSelectStageFileTask* task)
 }
 
 int muSelectStageFileTask::mainStepEditDataLoading(muSelectStageFileTask* task) {
-    gfCollectionIO* io = task->m_io;
+    gfCollectionIO* io = task->getIO();
     if (!io->m_isReady) {
         return task->m_state;
     }
-    nteSection* section;
     int error;
     switch (io->m_result) {
     case 0: {
-        section = new (Heaps::MenuInstance) nteSection;
+        nteSection* section = new (Heaps::MenuInstance) nteSection;
         section->setSection(reinterpret_cast<nteSectionData*>(io->m_listData));
         error = 2;
         nteFileDataStage* stage = static_cast<nteFileDataStage*>(section->extractData(Heaps::MenuResource));

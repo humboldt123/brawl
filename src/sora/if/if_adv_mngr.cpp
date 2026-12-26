@@ -27,6 +27,7 @@ namespace nw4r {
 namespace g3d {
 class ScnChoice : public ScnGroup {
 public:
+    static ScnChoice* Construct(MEMAllocator* allocator, u32* size, int capacity);
     bool SetChoice(ScnObj* obj);
     bool SetChoice(int idx);
 };
