@@ -2,15 +2,43 @@
 #define FT_FIGHTER_ANIMCMD_LONG
 // BYTES: effect vectors retain separate paired-single input/result lifetimes.
 #define MT_VEC3F_ADD_FRESH_REGS
-#define SO_STATUS_UNIQ_PROCESS_OUT_OF_LINE
+#define FT_KINETIC_ENERGY_CONTROLLER_AFTER_STOP
 #include <ft/purin/ft_purin_status_uniq_process_special_n.h>
-#include <ft/ft_kinetic_energy.h>
+// Link order: type info comes out in reverse class-definition order, so the observer headers follow the original .data.
+#include <gf/gf_task.h>
+#include <so/so_null.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <so/link/so_link_event_presenter.h>
+class Input;
+#define GR_UNIT_CLASS_FIRST
+#include <so/stageobject.h>
+#undef GR_UNIT_CLASS_FIRST
+#include <so/damage/so_damage_event_presenter.h>
+#include <ft/ft_entry.h>
+#include <so/situation/so_situation_event_presenter.h>
+#include <so/capture/so_capture_event_presenter.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/collision/so_collision_hit_event_presenter.h>
+#include <so/collision/so_collision_shield_event_presenter_shield.h>
+#include <so/collision/so_collision_shield_event_presenter_reflector.h>
+#include <so/collision/so_collision_shield_event_presenter_absorber.h>
+#include <so/collision/so_collision_search_event_presenter.h>
+#include <so/status/so_status_event_presenter.h>
+#include <so/item/so_item_manage_event_presenter.h>
+#include <so/motion/so_motion_event_presenter.h>
+#include <so/so_enable.h>
+#include <so/turn/so_turn_event_presenter.h>
+#define SO_ACC_FWD
 #include <ft/fighter.h>
+#undef SO_ACC_FWD
+#include <so/so_suspend.h>
+#include <so/kinetic/so_kinetic_energy.h>
+#include <so/so_kinetic_energy_normal.h>
+#include <ft/ft_kinetic_energy.h>
 #include <ft/ft_log_transactor.h>
 #include <ft/kirby/ft_kirby_copy_ability_id_converter.h>
 #include <mt/mt_prng.h>
 #include <so/so_module_accesser.h>
-#include <so/stageobject.h>
 #include <so/so_value_accesser.h>
 
 void ftKineticEnergyDisableAndClear(int, soModuleAccesser*);
