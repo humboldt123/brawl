@@ -5,14 +5,49 @@
 #include <types.h>
 
 class soModuleAccesser;
+struct soCollisionAttackData;
 
 // The initial slots are verified against the Simple vtable and its callers.
 // The remaining glow API is intentionally undeclared until its argument types
 // are recovered; this declaration is used for construction and base teardown.
 class soGlowModule : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soGlowModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soGlowModule() { }
-#ifdef SO_GLOW_MODULE_ATTACK_API
+#ifdef SO_NULL_UNIT
+    // The whole interface, from the vtable of soGlowModuleNull.
+    virtual void activate() = 0;                                         // 0x10
+    virtual void setup() = 0;                                            // 0x14
+    virtual s32 getGlowAttack() = 0;                                     // 0x18
+    virtual void setGlowAttack(s32 attack) = 0;                          // 0x1C
+    virtual bool isGlow() = 0;                                           // 0x20
+    virtual s32 getGlowDefense() = 0;                                    // 0x24
+    virtual void setGlowDefense(s32 defense) = 0;                        // 0x28
+    virtual void setGlowPower(float, float, float) = 0;                  // 0x2C
+    virtual float getGlowPowerEff() = 0;                                 // 0x30
+    virtual float getGlowPowerMin() = 0;                                 // 0x34
+    virtual float getGlowPowerMax() = 0;                                 // 0x38
+    virtual void setGlowAttackMax(int) = 0;                              // 0x3C
+    virtual int getGlowAttackMax() = 0;                                  // 0x40
+    virtual void setGlowAttackAttr(int) = 0;                             // 0x44
+    virtual void setGlowAttackRegion(int) = 0;                           // 0x48
+    virtual void clearGlowAttackStatus() = 0;                            // 0x4C
+    virtual void setGlowAttackStatus(int) = 0;                           // 0x50
+    virtual void addGlowAttackStatus(int) = 0;                           // 0x54
+    virtual int getGlowAttackAdd(soCollisionAttackData*) = 0;            // 0x58
+    virtual s32 getGlowAttack(soCollisionAttackData*) = 0;               // 0x5C
+    virtual void setWeaponGlowAttack(int) = 0;                           // 0x60
+    virtual int getWeaponGlowAttack() = 0;                               // 0x64
+    virtual void setWeaponGlowAttackStatus(int) = 0;                     // 0x68
+    virtual s32 getGlowDefense(int) = 0;                                 // 0x6C
+    virtual float getPower(float power, soCollisionAttackData*, int) = 0; // 0x70
+    virtual void setGlowDefenseAttr(int) = 0;                            // 0x74
+    virtual float getPower(float power, soCollisionAttackData*, soGlowModule*) = 0; // 0x78
+    virtual void setRefLinkNo(s32) = 0;                                  // 0x7C
+    virtual void dbgReport() = 0;                                        // 0x80
+#elif defined(SO_GLOW_MODULE_ATTACK_API)
     // Slots from the soGlowModuleSimple vtable (sora_melee lbl_27_data_17C58).
     virtual void clear();               // 0x10: refLinkNo = -1, glowAttack = 0, isGlow = false (HYPOTHESIS name)
     virtual void update();              // 0x14: empty in the simple module (HYPOTHESIS name)

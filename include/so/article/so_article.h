@@ -3,7 +3,11 @@
 #include <StaticAssert.h>
 #include <so/event/so_event_presenter.h>
 #include <so/so_null.h>
+#ifndef SO_NULL_UNIT // BYTES: there each interface is defined with its null object, not all of them here
 #include <so/so_module_accesser.h>
+#else
+#include <so/situation/so_situation_event_presenter.h>
+#endif
 #include <types.h>
 
 class soModuleAccesser;
@@ -56,6 +60,10 @@ public:
     soArticle(s16 manageId, s16 unitId) : soNullable(false), soEventPresenter<soArticleEventObserver>(manageId, unitId) { }
 #endif
     soArticle() { }
+#ifdef SO_NULL_UNIT
+    // The constructor it_item.cpp defines, inline here.
+    soArticle(bool isNull) : soNullable(isNull), soEventPresenter<soArticleEventObserver>(-1, 11, soEventPresenterLocalStoreTag()) { }
+#endif
 #ifdef IT_ITEM_OBSERVER_CTORS
     soArticle(bool isNull);
 #endif
@@ -66,7 +74,7 @@ public:
 #ifndef SO_ARTICLE_LOG_HELPER_LATE
     void updateLogAttackInfo(u32 teamOwnerId);
 #endif
-#ifndef WN_WEAPON_BUILDER // MATCH-ONLY: ahead of the virtual overload it changes the order of the weak copies in the article RELs
+#if !defined(WN_WEAPON_BUILDER) && !defined(SO_NULL_UNIT) // MATCH-ONLY: ahead of the virtual overload it changes the order of the weak copies in the article RELs
     void intrudeLogAttackInfo(u32 teamOwnerId, int attackKind);
 #endif
     // TODO

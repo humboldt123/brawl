@@ -16,7 +16,7 @@
 #endif
 class soStatusUniqProcess {
 public:
-#ifdef FT_LINK_ORDER
+#if defined(FT_LINK_ORDER) || defined(SO_NULL_UNIT)
     soStatusUniqProcess() { }
 #endif
     virtual ~soStatusUniqProcess() { }

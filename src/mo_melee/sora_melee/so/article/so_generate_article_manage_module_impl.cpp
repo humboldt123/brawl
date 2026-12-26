@@ -605,7 +605,7 @@ soArticle* soGenerateArticleManageModuleImpl::generate(int articleId, void* logA
         article = m_mediator->generate(articleId, moduleAccesser);
     } else {
         if (m_dynamicMediator == NULL) {
-            return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+            return reinterpret_cast<soArticle*>(g_soArticleNull);
         }
         article = m_dynamicMediator->generate(articleId, moduleAccesser);
     }

@@ -112,27 +112,18 @@ static itGenSheetKind s_genSheetKindLevel1(Stages::srStageKind(0xff), 1);
 
 // Null objects of sora_melee the Enemy constructor hands to the modules it does not build.
 // HYPOTHESIS: the roles are those of the soModuleAccesser / module constructor parameter they are passed as.
-extern char g_soCollisionAbsorberModuleNull[];
+extern char g_soCollisionShieldModuleNull[];
 extern char g_soDebugModuleNull[];
 extern char g_soItemManageModuleNull[];
-extern char g_soTeamModuleNullArg[];
-extern char g_u32ArrayNull[];
-extern char g_soAnimCmdAddressPackArrayNull[];
-extern char lbl_27_bss_47C[]; // controller module
-extern char lbl_27_bss_584[]; // combo module
-extern char lbl_27_bss_5EC[]; // physics module
-extern char lbl_27_bss_66C[]; // abnormal module
-extern char lbl_27_bss_684[]; // slow module
-extern char lbl_27_bss_6D0[]; // param customize module
-extern char lbl_27_bss_8B4[]; // null anim cmd table (last address pack)
-extern char lbl_27_bss_8D4[]; // status module: null uniq process array
-extern char lbl_27_bss_91C[]; // model module: null virtual node array
-extern char lbl_27_bss_99C[]; // effect module: null effect time array
-extern char lbl_27_bss_9AC[]; // effect module: null screen handle array
-extern char lbl_27_bss_9BC[]; // motion module: null transition term pack array
-extern char lbl_27_bss_A04[]; // camera module: null camera subject array
-extern char lbl_27_bss_D7C[]; // motion module: null transition module
-extern char lbl_27_bss_DBC[]; // motion module: null anim obj cache
+#include <so/so_singleton_concrete.h>
+class soTransitionModuleNull;
+extern char g_soControllerModuleNull[]; // controller module
+extern char g_soComboModuleNull[]; // combo module
+extern char g_soPhysicsModuleNull[]; // physics module
+extern char g_soAbnormalModuleNull[]; // abnormal module
+extern char g_soSlowModuleNull[]; // slow module
+extern char g_soParamCustomizeModuleNull[]; // param customize module
+extern char g_soMotionAnimObjCacheModuleNull[]; // motion module: null anim obj cache
 
 extern "C" {
 // HYPOTHESIS: notifies the trigger manager about the enemy created with this id (kind 3: destroyed, 4: removed).
@@ -203,7 +194,7 @@ static inline soArray<soCameraSubject>* selectCameraSubjects(soModuleAccesser* a
     bool noCamera = soValueAccesser::getConstantIndefinite(acc, 0xa811, 0) == NULL ||
                     soValueAccesser::getValueInt(acc, 0x59fb, 0) == 0;
     if (noCamera) {
-        subjects = reinterpret_cast<soArray<soCameraSubject>*>(lbl_27_bss_A04);
+        subjects = reinterpret_cast<soArray<soCameraSubject>*>(&soSingletonConcrete<soArrayNull<soCameraSubject> >::ms_instance);
     }
     return subjects;
 }
@@ -349,19 +340,19 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
     unkD8(false),
     moduleAccesser(this, &m_resourceModule, &m_modelModule, &m_motionModule, &m_postureModule, &m_groundModule,
                    &m_situationModule, &m_teamModule, &m_collisionAttackModule, &m_collisionHitModule,
-                   reinterpret_cast<soCollisionShieldModule*>(g_soCollisionAbsorberModuleNull), &m_collisionReflectorModule,
+                   reinterpret_cast<soCollisionShieldModule*>(g_soCollisionShieldModuleNull), &m_collisionReflectorModule,
                    &m_collisionAbsorberModule, &m_collisionCatchModule, &m_collisionSearchModule,
                    reinterpret_cast<soDamageModule*>(&m_damageModule), &m_catchModule, &m_captureModule,
                    reinterpret_cast<soStopModule*>(&m_stopModule), &m_turnModule, &m_shakeModule, &m_soundModule,
-                   &m_linkModule, &m_visibilityModule, reinterpret_cast<soControllerModule*>(lbl_27_bss_47C),
+                   &m_linkModule, &m_visibilityModule, reinterpret_cast<soControllerModule*>(g_soControllerModuleNull),
                    &m_cameraModule, &m_workManageModule, g_soDebugModuleNull, &m_animCmdModule, &m_statusModule,
                    emGeneralTermDisideModuleImpl::getInstance(), emSwitchDecideModuleImpl::getInstance(),
                    &m_kineticModule, &m_eventManageModule,
-                   &m_generateArticleManageModule, &m_effectModule, lbl_27_bss_584, &m_areaModule, &m_territoryModule,
-                   &m_targetSearchModule, lbl_27_bss_5EC, &m_slopeModule, &m_shadowModule,
+                   &m_generateArticleManageModule, &m_effectModule, g_soComboModuleNull, &m_areaModule, &m_territoryModule,
+                   &m_targetSearchModule, g_soPhysicsModuleNull, &m_slopeModule, &m_shadowModule,
                    reinterpret_cast<soItemManageModule*>(g_soItemManageModuleNull), &m_colorBlendModule, &m_jostleModule,
-                   lbl_27_bss_66C, reinterpret_cast<soSlowModule*>(lbl_27_bss_684), reflectModule, &m_heapModule,
-                   reinterpret_cast<soParamCustomizeModule*>(lbl_27_bss_6D0), &m_glowModule),
+                   g_soAbnormalModuleNull, reinterpret_cast<soSlowModule*>(g_soSlowModuleNull), reflectModule, &m_heapModule,
+                   reinterpret_cast<soParamCustomizeModule*>(g_soParamCustomizeModuleNull), &m_glowModule),
     m_eventUnits(),
     m_eventManageModule(&m_eventUnits),
     m_statusEventUnit(m_eventManageModule.getManageId(), 4),
@@ -395,18 +386,18 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
                emInfo::getInstance()->getAINum(m_enemyKind), 6, 7),
     m_modelNodeSetUps(11, 0),
     m_modelModule(&moduleAccesser, &m_modelNodeSetUps, soValueAccesser::getValueFloat(&moduleAccesser, 0xbe7, 0), NULL,
-                  reinterpret_cast<soArray<soModelVirtualNode>*>(lbl_27_bss_91C),
-                  reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg)),
+                  reinterpret_cast<soArray<soModelVirtualNode>*>(&soSingletonConcrete<soArrayNull<soModelVirtualNode> >::ms_instance),
+                  reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull)),
     m_statusTable(static_cast<const soStatusData*>(soValueAccesser::getConstantIndefinite(&moduleAccesser, 0xa801, 0)),
                   emInfo::getInstance()->getStatusNum(m_enemyKind)),
     m_motionTable(static_cast<const soMotionData*>(soValueAccesser::getConstantIndefinite(&moduleAccesser, 0xa7fc, 0)),
                   emInfo::getInstance()->getMotionNum(m_enemyKind)),
     m_partialAnims(2, 0),
     m_otherAnims(3, 0),
-    m_motionModule(&moduleAccesser, &m_motionTable, reinterpret_cast<soTransitionModule*>(lbl_27_bss_D7C), &m_partialAnims,
-                   &m_otherAnims, reinterpret_cast<soArray<soTransitionTermPack>*>(lbl_27_bss_9BC),
-                   reinterpret_cast<soArray<u32>*>(g_u32ArrayNull), -1, false,
-                   reinterpret_cast<soMotionAnimObjCacheModule*>(lbl_27_bss_DBC)),
+    m_motionModule(&moduleAccesser, &m_motionTable, reinterpret_cast<soTransitionModule*>(&soSingletonConcrete<soTransitionModuleNull>::ms_instance), &m_partialAnims,
+                   &m_otherAnims, reinterpret_cast<soArray<soTransitionTermPack>*>(&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance),
+                   reinterpret_cast<soArray<u32>*>(&soSingletonConcrete<soArrayNull<u32> >::ms_instance), -1, false,
+                   reinterpret_cast<soMotionAnimObjCacheModule*>(g_soMotionAnimObjCacheModuleNull)),
     m_slopeModule(&moduleAccesser, 20.0f, 0, 0, true),
     m_groundShapes(1, 0),
     m_groundModule(&moduleAccesser, &m_groundShapes, soValueAccesser::getConstantIndefinite(&moduleAccesser, 0xa813, 0)),
@@ -417,12 +408,12 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
     m_linkConnections(5, 0),
     m_linkModule(&moduleAccesser, &m_linkConnections),
     m_team(create->m_teamNo),
-    m_teamModule(&m_team, &m_team, &m_team, &moduleAccesser, g_soTeamModuleNullArg),
+    m_teamModule(&m_team, &m_team, &m_team, &moduleAccesser, &g_soEventObserverRegistrationDescNull),
     m_attackParts(5, soCollisionAttackPart(soCollision::Category_Enemy, false), 0),
     m_attackGroups(5, 0),
     m_attackAbsolutes(1, 0),
     m_collisionAttackModule(&moduleAccesser, m_taskId, (gfTask::Category)(u8)m_taskCategory, &m_attackParts, &m_attackGroups,
-                            &m_attackAbsolutes, reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg),
+                            &m_attackAbsolutes, reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull),
                             true),
     m_hitParts(10, soCollisionHitPart(soCollision::Category_Enemy, 0x3ff), 0),
     m_hitGroups(1, 0),
@@ -446,21 +437,21 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
                                &m_reflectorShieldGroups, &m_reflectorPresenter, 3, true),
     m_catchParts(2, soCollisionCatchPart(soCollision::Category_Enemy), 0),
     m_collisionCatchModule(&moduleAccesser, m_taskId, m_taskCategory, &m_catchParts,
-                           reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg), false, true),
+                           reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull), false, true),
     m_effectContinuals(1, 0),
     m_effectHandles(1, 0, 0),
     m_effectModule(&moduleAccesser, &m_effectContinuals, soValueAccesser::getConstantIndefinite(&moduleAccesser, 0xa7ff, 0),
-                   &m_effectHandles, reinterpret_cast<soArray<soEffectTime>*>(lbl_27_bss_99C), NULL,
-                   reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg), NULL, -1, NULL,
-                   reinterpret_cast<soArray<efScreenHandle>*>(lbl_27_bss_9AC)),
+                   &m_effectHandles, reinterpret_cast<soArray<soEffectTime>*>(&soSingletonConcrete<soArrayNull<soEffectTime> >::ms_instance), NULL,
+                   reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull), NULL, -1, NULL,
+                   reinterpret_cast<soArray<efScreenHandle>*>(&soSingletonConcrete<soArrayNull<efScreenHandle> >::ms_instance)),
     m_colorBlendModule(&moduleAccesser, 5, 0),
     m_sound3dGeneratorAccesser(),
     m_soundModule(&moduleAccesser, &m_sound3dGeneratorAccesser, &g_soSoundIdExchangerNull,
-                  false, false, reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg)),
+                  false, false, reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull)),
     m_territoryModule(&moduleAccesser, soValueAccesser::getConstantIndefinite(&moduleAccesser, 0xa819, 0),
                       &create->m_territoryRange, 1, 2, 3, 4, 5),
-    m_situationModule(-1, &moduleAccesser, reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg)),
-    m_postureModule(&moduleAccesser, interpolations, reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg)),
+    m_situationModule(-1, &moduleAccesser, reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull)),
+    m_postureModule(&moduleAccesser, interpolations, reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull)),
     m_shakeTerms(2, 0),
     m_shakeModule(&moduleAccesser, &m_shakeTerms, soValueAccesser::getConstantIndefinite(&moduleAccesser, 0xa7f8, 0)),
     m_damages(1, 0),
@@ -474,7 +465,7 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
     m_cameraModule(&moduleAccesser, selectCameraSubjects(&moduleAccesser, cameraSubjects),
                    NULL,
                    static_cast<soSet<soCameraClipSphere>*>(soValueAccesser::getConstantIndefinite(&moduleAccesser, 0xa812, 0)),
-                   reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg)),
+                   reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull)),
     m_catchModule(&moduleAccesser, -1),
     m_captureModule(&moduleAccesser),
     m_rayCheckCaches(8, 0),
@@ -495,7 +486,7 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
     m_animCmdInterpreter9(m_eventManageModule.getManageId(), ANIM_CMD_STACK(m_animCmdStack9), 9, 1, -1.0f, resetMode(0)),
     m_animCmdInterpreter10(m_eventManageModule.getManageId(), ANIM_CMD_STACK(m_animCmdStack10), 10, 1, -1.0f, resetMode(0)),
     m_statusChangeRequests(2, (s32)-1),
-    m_statusModule(&moduleAccesser, &m_statusTable, lbl_27_bss_8D4, &m_statusWork, &m_statusTransition,
+    m_statusModule(&moduleAccesser, &m_statusTable, &soSingletonConcrete<soArrayNull<soStatusUniqProcess*> >::ms_instance, &m_statusWork, &m_statusTransition,
                    &m_statusChangeRequests, NULL, 0, 0),
     m_statusTransition(),
     m_animCmdTable0(ANIM_CMD_TABLE(0xa802), emInfo::getInstance()->getMotionNum(m_enemyKind)),
@@ -515,8 +506,8 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
     m_animCmdAddressPack1(&m_animCmdTable3, &m_animCmdTable4, &m_animCmdTable5),
     m_animCmdAddressPack2(&m_animCmdTable6, &m_animCmdTable7, &m_animCmdTable8),
     m_animCmdAddressPack3(&m_animCmdTable9, &m_animCmdTable10, &m_animCmdTable11),
-    m_animCmdAddressPack4(&m_animCmdTable12, reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(lbl_27_bss_8B4),
-                          reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(lbl_27_bss_8B4)),
+    m_animCmdAddressPack4(&m_animCmdTable12, reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance),
+                          reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance)),
     m_animCmdControlUnits(),
     m_animCmdModule(m_eventManageModule.getManageId(), &m_animCmdControlUnits),
     m_kineticModule(&moduleAccesser,
@@ -553,7 +544,7 @@ Enemy::Enemy(u32 p1, emCreate* create, soArray<soInterpolation<Vec3f> >* interpo
     workManage->setWork(1, &m_generalWork);
 
     // One interpreter per thread kind, with the attribute it is registered with and the address pack it reads.
-#define NULL_ADDRESS_PACK reinterpret_cast<soAnimCmdAddressPackArraySeparate*>(g_soAnimCmdAddressPackArrayNull)
+#define NULL_ADDRESS_PACK reinterpret_cast<soAnimCmdAddressPackArraySeparate*>(&soSingletonConcrete<soArrayFixedNull<soAnimCmdAddressPackConv> >::ms_instance)
     registInterpreter(m_animCmdModule, &m_animCmdInterpreter1, &m_animCmdAddressPack0, 2);
     registInterpreter(m_animCmdModule, &m_animCmdInterpreter2, &m_animCmdAddressPack1, 2);
     registInterpreter(m_animCmdModule, &m_animCmdInterpreter3, &m_animCmdAddressPack2, 2);

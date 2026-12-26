@@ -182,6 +182,7 @@ public:
 #include <ft/ft_kinetic_energy.h>
 #ifdef WN_KINETIC_MEDIATOR_LATE // BYTES: link order, the mediator template follows the accesser and builder templates
 #include <wn/wn_kinetic_mediator.h>
+#include <so/so_singleton_concrete.h>
 #endif
 
 // sora_melee instance the attack builder calls (declared only).
@@ -300,7 +301,7 @@ public:
         m_motionData((const soMotionData*)motionData, DataNum), m_cacheBuilder(),
         m_module(acc, &m_motionData, m_transitionBuilder.getModule(),
                  soGetArrayNull<soPartialAnim>(), m_otherAnims.get(),
-                 (soArray<soTransitionTermPack>*)lbl_27_bss_9BC,
+                 (soArray<soTransitionTermPack>*)&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance,
                  soGetArrayNull<u32>(),
                  static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), false,
                  (soMotionAnimObjCacheModule*)&m_cacheBuilder.m_module) {
@@ -375,7 +376,7 @@ class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<0, 1, 52, 52, 
 public:
     soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2) :
         m_table((const acAnimCmdConv**)data0, 0x34), m_table2((const acAnimCmdConv**)data1, 0x34), m_stack(),
-        m_pack(&m_table.m_member, &m_table2.m_instance, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+        m_pack(&m_table.m_member, &m_table2.m_instance, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
         m_interpreter(ftGetManageId(acc), &m_stack.m_array, 0, 0, 1.0f, ftAddressOf((u8)0)) {
         soAttributeFlag attr(1);
         soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
@@ -398,9 +399,9 @@ public:
     public:                                                                                                                \
         soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void*, void*, void*) :                                         \
             m_stack(),                                                                                                     \
-            m_pack((soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,                                         \
-                   (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,                                         \
-                   (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),                                        \
+            m_pack((soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,                                         \
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,                                         \
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),                                        \
             m_interpreter(ftGetManageId(acc), &m_stack.m_array, Id, 1, 1.0f, ftAddressOf((u8)0)) {                        \
             soAttributeFlag attr(2);                                                                                      \
             soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };                                                      \

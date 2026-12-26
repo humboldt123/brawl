@@ -37,24 +37,28 @@ public:
 
 class soEventManager {
 public:
-    virtual s16 addUnit(soEventUnit*);
-    virtual void eraseUnit(u32);
-    virtual bool isNullUnit(u32);
-    virtual void eraseObserver(s16 id, s16 sendID);
-#ifdef SO_EVENT_MANAGE_NATIVE
+    virtual s16 addUnit(soEventUnit*) SO_INTERFACE_PURE;
+    virtual void eraseUnit(u32) SO_INTERFACE_PURE;
+    virtual bool isNullUnit(u32) SO_INTERFACE_PURE;
+#ifdef SO_NULL_UNIT
+    virtual void eraseObserver(u32, int) SO_INTERFACE_PURE; // HYPOTHESIS: soEventManageModuleNull's (module map) overrides this slot
+#else
+    virtual void eraseObserver(s16 id, s16 sendID) SO_INTERFACE_PURE;
+#endif
+#if defined(SO_EVENT_MANAGE_NATIVE) || defined(SO_NULL_UNIT)
     // The original order (soEventManageModuleImpl's table, module map): the callers of the other branch reach isExist
     // through the name getObserverCapacity.
     // TODO: make this the only order and rename those calls.
-    virtual bool isExist(short);
-    virtual u32 getObserverCapacity(u32 index);
-    virtual u32 getObserverSize(u32 index);
+    virtual bool isExist(short) SO_INTERFACE_PURE;
+    virtual u32 getObserverCapacity(u32 index) SO_INTERFACE_PURE;
+    virtual u32 getObserverSize(u32 index) SO_INTERFACE_PURE;
 #else
-    virtual u32 getObserverCapacity(u32 index);
-    virtual u32 getObserverSize(u32 index);
-    virtual bool isExist(short);
+    virtual u32 getObserverCapacity(u32 index) SO_INTERFACE_PURE;
+    virtual u32 getObserverSize(u32 index) SO_INTERFACE_PURE;
+    virtual bool isExist(short) SO_INTERFACE_PURE;
 #endif
-    virtual s16 getManageId();
-    virtual soEventUnit* getEventUnit(short);
+    virtual s16 getManageId() SO_INTERFACE_PURE;
+    virtual soEventUnit* getEventUnit(short) SO_INTERFACE_PURE;
 };
 
 class soEventSystem {

@@ -98,8 +98,8 @@ class ykNormal<TAttackConfig, soCollisionHitModuleBuildConfigNull> : public Yaku
 
 public:
     ykNormal(ykInitInfo* info)
-        : Yakumono(info, "ykNormal", &m_attackConfig.m_attackModule, lbl_27_bss_398, &m_damageBuilder.m_damageModule,
-                   lbl_27_bss_598, lbl_27_bss_444),
+        : Yakumono(info, "ykNormal", &m_attackConfig.m_attackModule, g_soCollisionHitModuleNull, &m_damageBuilder.m_damageModule,
+                   g_soAreaModuleNull, g_soSoundModuleNull),
           m_attackConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                          ykGetObserverRegistrationDesc()),
           m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()) {

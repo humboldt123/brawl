@@ -6,22 +6,23 @@ inline soStopModule::~soStopModule() { }
 
 class soStopModuleNull : public soStopModule {
 public:
-    virtual void setSpecialStop(u32 duration);
-    virtual ~soStopModuleNull();
-    virtual void activate();
-    virtual void end(s32);
-    virtual void setHitStop(float frame, int unk);
-    virtual void cancelHitStop();
-    virtual void setOtherStop(u32 duration);
-    virtual void cancelOtherStop();
-    virtual void setLinkStop(u32 duration);
-    virtual bool isStop();
-    virtual bool isSpecialStop();
-    virtual bool isHit();
-    virtual bool isDamage();
-    virtual void update();
-    virtual s32 getHitStopFrame();
-    virtual s32 getHitStopRealFrame();
-    virtual void setHitStopFrame(u32 duration, bool allowSDI);
-    virtual void setHitStopFrameFix(s32);
+    soStopModuleNull() { }
+    virtual ~soStopModuleNull() { }
+    virtual void setSpecialStop(u32 duration) { }
+    virtual void activate() { }
+    virtual void end(s32) { }
+    virtual void setHitStop(float frame, int unk) { }
+    virtual void cancelHitStop() { }
+    virtual void setOtherStop(u32 duration) { }
+    virtual void cancelOtherStop() { }
+    virtual void setLinkStop(u32 duration) { }
+    virtual bool isStop() { return false; }
+    virtual bool isSpecialStop() { return false; }
+    virtual bool isHit() { return false; }
+    virtual bool isDamage() { return false; }
+    virtual void update() { }
+    virtual s32 getHitStopFrame() { return 0; }
+    virtual s32 getHitStopRealFrame() { return 0; }
+    virtual void setHitStopFrame(u32 duration, bool allowSDI) { }
+    virtual void setHitStopFrameFix(s32) { }
 };

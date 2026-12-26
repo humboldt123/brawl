@@ -116,8 +116,7 @@ public:
 #endif
 
 // Null objects of sora_melee used as the unused slots of the address packs.
-extern char g_soAnimCmdAddrArrayNull[];        // soArrayNull<const acAnimCmdConv*>
-extern char g_soAnimCmdAddressPackArrayNull[]; // null soArrayFixed<soAnimCmdAddressPackConv>
+#include <so/so_singleton_concrete.h>
 
 template <typename T>
 class soSingletonHolder {
@@ -302,13 +301,13 @@ public:
         :
 #ifdef WN_EM_SIMPLE_UNIT
         m_stack(),
-        m_pack((soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
-               (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
-               (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+        m_pack((soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
+               (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
+               (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
 #else
         m_table((const acAnimCmdConv**)data0, BC::Capacity),
         m_stack(),
-        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
 #endif
         m_interpreter(ftGetManageId(acc),
 #ifdef WN_ANIMCMD_STACK_PTR
@@ -376,7 +375,7 @@ public:
         soAttributeFlag attr(4);
         soAnimCmdControlUnit unit;
         unit.m_animCmdInterpreter = &m_interpreter;
-        unit.m_animCmdAddressPackArraySeparate = (soAnimCmdAddressPackArraySeparate*)g_soAnimCmdAddressPackArrayNull;
+        unit.m_animCmdAddressPackArraySeparate = (soAnimCmdAddressPackArraySeparate*)&soSingletonConcrete<soArrayFixedNull<soAnimCmdAddressPackConv> >::ms_instance;
         acc->getAnimCmdModule().registInterpreter(unit, attr);
     }
 #if defined(FT_ANIMCMD_UNIT_DTOR_OUTLINE) || defined(FT_ANIMCMD_UNIQ_DTOR_OUTLINE)

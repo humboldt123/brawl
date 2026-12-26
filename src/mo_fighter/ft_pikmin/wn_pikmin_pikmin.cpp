@@ -135,8 +135,7 @@ inline bool mtIsNormal(float value) {
 
 // sora_melee instances the article's builders call (declared only).
 
-extern char lbl_27_bss_8B4[];
-extern char lbl_27_bss_DAC[];
+#include <so/so_singleton_concrete.h>
 
 typedef void (soAnimCmdModule::*PikminSetAddressPackFn)(int, soAnimCmdAddressPackArraySeparate*);
 
@@ -155,70 +154,70 @@ wnPikminPikmin::wnPikminPikmin(s32 articleId, const wnArticleBuildInfo& info, co
     soSituationEventObserver(static_cast<soEventManager&>(m_moduleAccesser->getEventManageModule()).getManageId(), -1),
     m_data(data), m_waitAnimTable(data->m_waitAnimTable74),
     m_param(data->m_param78), m_paramAccesser(data->m_param78, data->m_particular7C),
-    m_animCmdPack0(&m_animCmdTable0, (soArrayFixed<const acAnimCmdConv*>*)lbl_27_bss_8B4,
-                   (soArrayFixed<const acAnimCmdConv*>*)lbl_27_bss_8B4),
-    m_animCmdPack1(&m_animCmdTable1, (soArrayFixed<const acAnimCmdConv*>*)lbl_27_bss_8B4,
-                   (soArrayFixed<const acAnimCmdConv*>*)lbl_27_bss_8B4),
-    m_animCmdPack2(&m_animCmdTable2, (soArrayFixed<const acAnimCmdConv*>*)lbl_27_bss_8B4,
-                   (soArrayFixed<const acAnimCmdConv*>*)lbl_27_bss_8B4),
+    m_animCmdPack0(&m_animCmdTable0, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance),
+    m_animCmdPack1(&m_animCmdTable1, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance),
+    m_animCmdPack2(&m_animCmdTable2, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance),
     m_hitStatusTable((const soCollisionHitStatus*)data->m_hitStatusData, 0x34) {
     m_moduleAccesser->getAnimCmdModule().unk44(1, &m_animCmdPack0);
     m_moduleAccesser->getAnimCmdModule().unk44(2, &m_animCmdPack1);
     m_moduleAccesser->getAnimCmdModule().unk44(3, &m_animCmdPack2);
     m_moduleAccesser->getCollisionHitModule().add((soSet<soCollisionHitData>*)data->m_hitData, 0);
     soStatusUniqProcess* uniqProcs[0x34];
-    uniqProcs[0] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[0] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[1] = &g_wnPikminPikminStatusUniqProcessTurn;
-    uniqProcs[2] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[3] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[4] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[5] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[2] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[3] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[4] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[5] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[6] = &g_wnPikminPikminStatusUniqProcessGroundFollow;
-    uniqProcs[7] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[7] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[8] = &g_wnPikminPikminStatusUniqProcessAirFollow;
-    uniqProcs[9] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[10] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[11] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[9] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[10] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[11] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[12] = &g_wnPikminPikminStatusUniqProcessJump;
     uniqProcs[13] = &g_wnPikminPikminStatusUniqProcessJump;
-    uniqProcs[14] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[15] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[16] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[17] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[18] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[19] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[20] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[21] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[22] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[14] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[15] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[16] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[17] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[18] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[19] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[20] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[21] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[22] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[23] = &g_wnPikminPikminStatusUniqProcessSpecialSCling;
-    uniqProcs[24] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[25] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[24] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[25] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[26] = &g_wnPikminPikminStatusUniqProcessSpecialLwComp;
-    uniqProcs[27] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[28] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[29] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[30] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[31] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[32] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[33] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[27] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[28] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[29] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[30] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[31] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[32] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[33] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[34] = &g_wnPikminPikminStatusUniqProcessCatchCommon;
     uniqProcs[35] = &g_wnPikminPikminStatusUniqProcessCatchCommon;
-    uniqProcs[36] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[36] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[37] = &g_wnPikminPikminStatusUniqProcessCatchCommon;
     uniqProcs[38] = &g_wnPikminPikminStatusUniqProcessCatchCommon;
     uniqProcs[39] = &g_wnPikminPikminStatusUniqProcessCatchCommon;
     uniqProcs[40] = &g_wnPikminPikminStatusUniqProcessCatchCommon;
     uniqProcs[41] = &g_wnPikminPikminStatusUniqProcessCatchCommon;
-    uniqProcs[42] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[43] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[44] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[42] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[43] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[44] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     uniqProcs[45] = &g_wnPikminPikminStatusUniqProcessWaterFollow;
-    uniqProcs[46] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[47] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[48] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[49] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[50] = (soStatusUniqProcess*)lbl_27_bss_DAC;
-    uniqProcs[51] = (soStatusUniqProcess*)lbl_27_bss_DAC;
+    uniqProcs[46] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[47] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[48] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[49] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[50] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
+    uniqProcs[51] = (soStatusUniqProcess*)&g_soStatusUniqProcessNull;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(uniqProcs, 0x34);
     Weapon::deactivate(false);
 }

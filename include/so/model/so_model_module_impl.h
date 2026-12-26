@@ -139,7 +139,7 @@ public:
     virtual void setScale(float);
     virtual void setScaleZ(float);
     virtual gfSceneRoot::LayerType getLayerType();
-#ifdef SO_MODEL_LOUPE_NO_UNSIGNED
+#if defined(SO_MODEL_LOUPE_NO_UNSIGNED) || defined(SO_NULL_UNIT)
     virtual u8 getLoupeNo(); // opt-in: the original returns the loupe number unsigned
 #else
     virtual s8 getLoupeNo();

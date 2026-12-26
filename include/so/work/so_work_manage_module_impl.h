@@ -10,35 +10,50 @@
 #include <so/anim/so_anim_cmd_event_presenter.h>
 #include <types.h>
 
+#ifdef SO_NULL_UNIT
+// The original type information lists both bases of the interface.
+// TODO: make this the only form (soWorkManageModuleImpl then drops its own soLockable).
+class soWorkManageModule : public soNullable, public soLockable {
+#else
 class soWorkManageModule : public soNullable {
+#endif
 public:
+#ifdef SO_NULL_UNIT
+    soWorkManageModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soWorkManageModule();
-    virtual void activate();
-    virtual void setWork(u32 index, soGeneralWorkAbstract* generalWork);
-    virtual int getInt(u32 index);
-    virtual void setInt(int value, u32 index);
-    virtual void rndInt(int minValue, int maxValue, u32 index);
-    virtual void incInt(u32 index);
-    virtual void decInt(u32 index);
-    virtual void addInt(int addValue, u32 index);
-    virtual void subInt(int subtractValue, u32 index);
-    virtual u32 countDownInt(u32 index, int threshold);
-    virtual float getFloat(u32 index);
-    virtual void setFloat(float value, u32 index);
-    virtual void rndFloat(float minValue, float maxValue, u32 index);
-    virtual void addFloat(float addValue, u32 index);
-    virtual void subFloat(float subtractValue, u32 index);
-    virtual bool isFlag(u32 index);
-    virtual void onFlag(u32 index);
-    virtual void offFlag(u32 index);
-    virtual void setFlag(bool on, u32 index);
-    virtual u32 turnOffFlag(u32 index);
-    virtual void clearAll(u32 index);
-    virtual void* getParamAccesser();
+    virtual void activate() SO_INTERFACE_PURE;
+    virtual void setWork(u32 index, soGeneralWorkAbstract* generalWork) SO_INTERFACE_PURE;
+    virtual int getInt(u32 index) SO_INTERFACE_PURE;
+    virtual void setInt(int value, u32 index) SO_INTERFACE_PURE;
+    virtual void rndInt(int minValue, int maxValue, u32 index) SO_INTERFACE_PURE;
+    virtual void incInt(u32 index) SO_INTERFACE_PURE;
+    virtual void decInt(u32 index) SO_INTERFACE_PURE;
+    virtual void addInt(int addValue, u32 index) SO_INTERFACE_PURE;
+    virtual void subInt(int subtractValue, u32 index) SO_INTERFACE_PURE;
+    virtual u32 countDownInt(u32 index, int threshold) SO_INTERFACE_PURE;
+    virtual float getFloat(u32 index) SO_INTERFACE_PURE;
+    virtual void setFloat(float value, u32 index) SO_INTERFACE_PURE;
+    virtual void rndFloat(float minValue, float maxValue, u32 index) SO_INTERFACE_PURE;
+    virtual void addFloat(float addValue, u32 index) SO_INTERFACE_PURE;
+    virtual void subFloat(float subtractValue, u32 index) SO_INTERFACE_PURE;
+    virtual bool isFlag(u32 index) SO_INTERFACE_PURE;
+    virtual void onFlag(u32 index) SO_INTERFACE_PURE;
+    virtual void offFlag(u32 index) SO_INTERFACE_PURE;
+    virtual void setFlag(bool on, u32 index) SO_INTERFACE_PURE;
+    virtual u32 turnOffFlag(u32 index) SO_INTERFACE_PURE;
+    virtual void clearAll(u32 index) SO_INTERFACE_PURE;
+    virtual void* getParamAccesser() SO_INTERFACE_PURE;
 };
+#ifdef SO_NULL_UNIT
+static_assert(sizeof(soWorkManageModule) == 0x10, "Class is wrong size!");
+
+class soWorkManageModuleImpl : public soWorkManageModule, public soAnimCmdEventObserver {
+#else
 static_assert(sizeof(soWorkManageModule) == 8, "Class is wrong size!");
 
 class soWorkManageModuleImpl : public soWorkManageModule, public soLockable, public soAnimCmdEventObserver {
+#endif
 #if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soWorkManageModuleImpl(soModuleAccesser* acc, void* paramAccesser);

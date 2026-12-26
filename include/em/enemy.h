@@ -1,4 +1,5 @@
 #pragma once
+#include <so/so_singleton_concrete.h>
 
 // SHADOW of BrawlHeaders em/enemy.h (-I include comes first): adds the constructor and destructor the enemy units call,
 // the type of the storage the derived enemies hand to it, and lets the derived enemies read the members.
@@ -72,11 +73,13 @@ class emTargetSearchUnit;
 
 // Shared null objects of sora_melee every enemy constructor passes on.
 extern char g_soReflectModuleNull[];
-// HYPOTHESIS: a null area object (0x10 bytes of sora_melee bss) for the enemy area module.
-extern char lbl_27_bss_A5C[];
+// The shared empty wind list for the area module of an enemy without winds.
+template <class T> class soArrayNull;
+class soAreaWind;
+#define EM_NO_AREA_WINDS (&soSingletonConcrete<soArrayNull<soAreaWind> >::ms_instance)
 // HYPOTHESIS: the shared null article mediator of sora_melee (0x18 bytes of bss), which the enemies without articles of
 // their own hand to the Enemy constructor.
-extern char lbl_27_bss_1F0[];
+extern char g_soArticleMediatorNull[];
 
 
 // A posture of the enemy kept in its parameters (anim cmd 30, Enemy::setPostureFromParam): a position and a facing.

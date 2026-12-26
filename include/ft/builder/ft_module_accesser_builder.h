@@ -21,8 +21,8 @@
 #include <ft/ft_resource_id_accesser_impl.h>
 
 // HYPOTHESIS: the module builders of the fighter RELs receive the second null registration descriptor (sora_melee
-// .bss+0xA48, named g_soTeamModuleNullArg after its first user, the team builder) instead of g_soEventObserverRegistrationDescNull.
-#define FT_NULL_OBSERVER_DESC reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg)
+// .bss+0xA48, named g_soEventObserverRegistrationDescNull after its first user, the team builder) instead of g_soGroundTracerNull.
+#define FT_NULL_OBSERVER_DESC reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull)
 
 // MATCH-ONLY: routing a build data query through an inline function keeps its result in a plain temporary until the
 // builder constructor arguments are set up: the area category is narrowed to u8 only there, and the heap queries
@@ -151,10 +151,10 @@ public:
     typedef ftNullCollisionSearchModuleBuilder CollisionSearchModuleBuilder;
 };
 
-extern char g_soCollisionAbsorberModuleNull[];
+extern char g_soCollisionShieldModuleNull[];
 extern char g_soDebugModuleNull[];
-extern char g_soGeneralTermDecideModuleNull[];
-extern char g_soSwitchDecideModuleNull[];
+extern char g_ftGeneralTermDecideModuleImpl[];
+extern char g_ftSwitchDecideModuleImpl[];
 extern char g_soGenerateArticleManageModuleNull[];
 extern char g_soTerritoryModuleNull[];
 extern char g_soTargetSearchModuleNull[];
@@ -267,8 +267,8 @@ public:
             (void*)g_soDebugModuleNull,
             (soAnimCmdModule*)m_animCmdBuilder.getModule(),
             (soStatusModule*)m_statusBuilder.getModule(),
-            (void*)g_soGeneralTermDecideModuleNull,
-            (void*)g_soSwitchDecideModuleNull,
+            (void*)g_ftGeneralTermDecideModuleImpl,
+            (void*)g_ftSwitchDecideModuleImpl,
             (soKineticModule*)m_kineticBuilder.getModule(),
             (soEventManageModule*)((u8*)&unk194 + 0xB8), // soInsideEventManageModuleBuilder::m_module (specialization has no getModule())
             (void*)m_generateArticleBuilder.getModule(),

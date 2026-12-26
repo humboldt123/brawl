@@ -137,6 +137,7 @@ public:
     typedef T ModuleType;
 };
 
+extern char g_soGroundTracerNull[];
 template <typename BC>
 class soGroundModuleBuilder {
     soArrayVector<soGroundShapeImpl, BC::ShapeCapacity> m_shapes;
@@ -148,7 +149,7 @@ public:
 #endif
         :
         m_shapes(1, 0),
-        m_groundModule(acc, &m_shapes, checker, &g_soEventObserverRegistrationDescNull) { }
+        m_groundModule(acc, &m_shapes, checker, reinterpret_cast<soEventObserverRegistrationDesc*>(g_soGroundTracerNull)) { }
     soGroundModule* getModule() { return &m_groundModule; }
 };
 
@@ -195,14 +196,14 @@ public:
 };
 
 #ifdef FT_POKETRAINER_NULL_SHAKE
-// The trainer passes the shared null shake module (lbl_27_bss_434). Opt-in: only that TU defines the macro.
-extern char lbl_27_bss_434[];
+// The trainer passes the shared null shake module (g_soShakeModuleNull). Opt-in: only that TU defines the macro.
+extern char g_soShakeModuleNull[];
 struct soShakeModuleBuildConfigNull { };
 template <>
 class soShakeModuleBuilder<soShakeModuleBuildConfigNull> {
 public:
     soShakeModuleBuilder(soModuleAccesser*, void*) { }
-    void* getModule() { return lbl_27_bss_434; }
+    void* getModule() { return g_soShakeModuleNull; }
 };
 #endif
 
@@ -420,11 +421,11 @@ public:
 };
 
 // The absorber module of the module accesser: the null module unless the fighter has an absorber builder.
-extern char g_soCollisionAbsorberModuleNull[];
+extern char g_soCollisionShieldModuleNull[];
 class ftNullCollisionAbsorberBuilder {
 public:
     ftNullCollisionAbsorberBuilder(soModuleAccesser*, int, gfTask::Category) { }
-    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull; }
+    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionShieldModuleNull; }
 };
 
 template <typename RBC>
@@ -440,7 +441,7 @@ struct ftReflectorParts<soCollisionReflectorModuleBuildConfigWithAbsorber<R, A> 
 
 template <typename RBC>
 struct ftReflectorBase {
-    static soCollisionShieldModule* getAbsorber(soCollisionReflectorModuleBuilder<RBC>*) { return (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull; }
+    static soCollisionShieldModule* getAbsorber(soCollisionReflectorModuleBuilder<RBC>*) { return (soCollisionShieldModule*)g_soCollisionShieldModuleNull; }
 };
 
 ////////////////////////////////////////

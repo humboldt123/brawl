@@ -64,7 +64,11 @@ public:
     virtual bool isLocked();
     virtual bool isClipIn(bool);
     virtual bool isClipInAll(bool);
+#ifdef SO_NULL_UNIT
+    virtual u8 getClipOutStatus(bool);
+#else
     virtual s8 getClipOutStatus(bool);
+#endif
     virtual soCameraClipSphere* getClipSphere(u32 index);
     void renderDebugClip();
     virtual void getCameraRangeGlobalRect(Rect2D* outRange, u32 index);

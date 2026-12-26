@@ -66,7 +66,7 @@ template <>
 struct ykAttackStorage<soCollisionAttackModuleBuildConfigNull> {
     typedef ykEmptyNullAttackBuilder Type;
     static soCollisionAttackModule* getModule(Type&) {
-        return reinterpret_cast<soCollisionAttackModule*>(lbl_27_bss_384);
+        return reinterpret_cast<soCollisionAttackModule*>(g_soCollisionAttackModuleNull);
     }
 };
 
@@ -77,7 +77,7 @@ template <>
 struct ykHitStorage<soCollisionHitModuleBuildConfigNull> {
     enum { HitGroupNum = 0 };
     typedef ykEmptyNullHitBuilder Type;
-    static void* getModule(Type&) { return lbl_27_bss_398; }
+    static void* getModule(Type&) { return g_soCollisionHitModuleNull; }
 };
 
 template <soCollision::Category Cat, u32 P, u32 G, class M, u32 Mask, bool b1>
@@ -121,7 +121,7 @@ public:
     ykAreaNormal(ykInitInfo* info)
         : Yakumono(info, "ykAreaNormal", ykAttackStorage<TAttackConfig>::getModule(m_attackConfig),
                    ykHitStorage<THitConfig>::getModule(m_hitConfig), m_damageBuilder.getModule(),
-                   m_areaBuilder.getModule(), lbl_27_bss_444),
+                   m_areaBuilder.getModule(), g_soSoundModuleNull),
           soGimmickEventObserver(-1, -1),
           m_attackConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                          ykGetObserverRegistrationDesc()),

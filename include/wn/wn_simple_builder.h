@@ -185,8 +185,8 @@ struct wnSimpleMotionBuildConfig {
     enum { MotionDataNum=1,PartialAnimNum=0,OtherAnimNum=1 };
 };
 #ifdef WN_SIMPLE_UNIT
-extern char lbl_27_bss_9BC[];
-extern char lbl_27_bss_DBC[];
+#include <so/so_singleton_concrete.h>
+extern char g_soMotionAnimObjCacheModuleNull[];
 // BYTES: this unit expands the DOL array and motion-table constructors inside its motion builder.
 inline soArrayVector<soTransitionTermGroup, 1>::soArrayVector(s32 size) :
     m_topIndex(0), m_lastIndex(0), m_size(size), m_isFull(false) { }
@@ -226,9 +226,9 @@ public:
 soMotionModuleBuilder<wnSimpleMotionBuildConfig>::soMotionModuleBuilder(soModuleAccesser* acc, void* motionData) :
     m_transition(), m_other(1, 0), m_motionData((const soMotionData*)motionData, 1),
     m_module(acc, &m_motionData, m_transition.getModule(), m_partial.get(), m_other.get(),
-             (soArray<soTransitionTermPack>*)lbl_27_bss_9BC, m_u32s.get(),
+             (soArray<soTransitionTermPack>*)&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance, m_u32s.get(),
              static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), false,
-             (soMotionAnimObjCacheModule*)lbl_27_bss_DBC) {
+             (soMotionAnimObjCacheModule*)g_soMotionAnimObjCacheModuleNull) {
     acc->getModelModule().isNull();
 }
 #endif
@@ -398,29 +398,28 @@ class wnSimpleModuleAccesserBuildConfig { };
 #endif
 #ifdef WN_SIMPLE_UNIT
 #include <wn/wn_module_accesser_build_data.h>
-extern char lbl_27_bss_344[];
-extern char lbl_27_bss_35C[];
-extern char lbl_27_bss_384[];
-extern char lbl_27_bss_398[];
-extern char lbl_27_bss_3BC[];
-extern char lbl_27_bss_3DC[];
-extern char lbl_27_bss_3F4[];
-extern char lbl_27_bss_404[];
-extern char lbl_27_bss_414[];
-extern char lbl_27_bss_424[];
-extern char lbl_27_bss_444[];
-extern char lbl_27_bss_47C[];
-extern char lbl_27_bss_48C[];
-extern char lbl_27_bss_4E8[];
-extern char lbl_27_bss_530[];
-extern char lbl_27_bss_584[];
-extern char lbl_27_bss_598[];
-extern char lbl_27_bss_604[];
-extern char lbl_27_bss_654[];
-extern char lbl_27_bss_66C[];
-extern char lbl_27_bss_6E8[];
-extern char lbl_27_bss_9BC[];
-extern char lbl_27_bss_DBC[];
+extern char g_soGroundModuleNull[];
+extern char g_soSituationModuleNull[];
+extern char g_soCollisionAttackModuleNull[];
+extern char g_soCollisionHitModuleNull[];
+extern char g_soCollisionCatchModuleNull[];
+extern char g_soDamageModuleNull[];
+extern char g_soCatchModuleNull[];
+extern char g_soCaptureModuleNull[];
+extern char g_soStopModuleNull[];
+extern char g_soTurnModuleNull[];
+extern char g_soSoundModuleNull[];
+extern char g_soControllerModuleNull[];
+extern char g_soCameraModuleNull[];
+extern char g_soStatusModuleNull[];
+extern char g_soKineticModuleNull[];
+extern char g_soComboModuleNull[];
+extern char g_soAreaModuleNull[];
+extern char g_soSlopeModuleNull[];
+extern char g_soJostleModuleNull[];
+extern char g_soAbnormalModuleNull[];
+extern char g_soGlowModuleNull[];
+extern char g_soMotionAnimObjCacheModuleNull[];
 extern char g_soItemManageModuleNull[];
 #endif
 template <> class soModuleAccesserBuilder<wnSimpleModuleAccesserBuildConfig> {
@@ -471,53 +470,53 @@ public:
             soModelModuleBuilder<soModelModuleBuildConfig<5, 0, soModelModuleImpl> >::getModule(&m_model),
             (soMotionModule*)&m_motion.m_module,
             (soPostureModule*)&m_posture.m_module,
-            (soGroundModule*)lbl_27_bss_344,
-            (soSituationModule*)lbl_27_bss_35C,
+            (soGroundModule*)g_soGroundModuleNull,
+            (soSituationModule*)g_soSituationModuleNull,
             (soTeamModule*)&m_team.m_module,
-            (soCollisionAttackModule*)lbl_27_bss_384,
-            (soCollisionHitModule*)lbl_27_bss_398,
-            (soCollisionShieldModule*)lbl_27_bss_3BC,
-            (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
-            (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
-            (void*)lbl_27_bss_3DC,
+            (soCollisionAttackModule*)g_soCollisionAttackModuleNull,
+            (soCollisionHitModule*)g_soCollisionHitModuleNull,
+            (soCollisionShieldModule*)g_soCollisionCatchModuleNull,
+            (soCollisionShieldModule*)g_soCollisionShieldModuleNull,
+            (soCollisionShieldModule*)g_soCollisionShieldModuleNull,
+            (void*)g_soDamageModuleNull,
             (soCollisionSearchModule*)g_soCollisionSearchModuleNull,
-            (soDamageModule*)lbl_27_bss_3F4,
-            (void*)lbl_27_bss_404,
-            (void*)lbl_27_bss_414,
-            (soStopModule*)lbl_27_bss_424,
-            (void*)lbl_27_bss_444,
+            (soDamageModule*)g_soCatchModuleNull,
+            (void*)g_soCaptureModuleNull,
+            (void*)g_soStopModuleNull,
+            (soStopModule*)g_soTurnModuleNull,
+            (void*)g_soSoundModuleNull,
             (void*)&m_shake.m_module,
-            (soSoundModule*)lbl_27_bss_47C,
+            (soSoundModule*)g_soControllerModuleNull,
             m_link.getModule(),
             (soVisibilityModule*)&m_visibility.m_module,
-            (soControllerModule*)lbl_27_bss_48C,
-            (soCameraModule*)lbl_27_bss_4E8,
+            (soControllerModule*)g_soCameraModuleNull,
+            (soCameraModule*)g_soStatusModuleNull,
             m_workManage.getModule(),
             (void*)g_soDebugModuleNull,
             m_animCmd.getModule(),
-            (soStatusModule*)lbl_27_bss_4E8,
-            (void*)g_soGeneralTermDecideModuleNull,
-            (void*)g_soSwitchDecideModuleNull,
-            (soKineticModule*)lbl_27_bss_530,
+            (soStatusModule*)g_soStatusModuleNull,
+            (void*)g_ftGeneralTermDecideModuleImpl,
+            (void*)g_ftSwitchDecideModuleImpl,
+            (soKineticModule*)g_soKineticModuleNull,
             m_event.getModule(),
             (void*)g_soGenerateArticleManageModuleNull,
             m_effect.getModule(),
-            (void*)lbl_27_bss_584,
-            (soAreaModule*)lbl_27_bss_598,
+            (void*)g_soComboModuleNull,
+            (soAreaModule*)g_soAreaModuleNull,
             (void*)g_soTerritoryModuleNull,
             (void*)g_soTargetSearchModuleNull,
             m_physics.getModule(),
-            (void*)lbl_27_bss_604,
+            (void*)g_soSlopeModuleNull,
             m_shadow.getModule(),
             (soItemManageModule*)g_soItemManageModuleNull,
             m_color.getModule(),
-            (void*)lbl_27_bss_654,
-            (void*)lbl_27_bss_66C,
+            (void*)g_soJostleModuleNull,
+            (void*)g_soAbnormalModuleNull,
             (soSlowModule*)&m_slow.m_module,
             (void*)g_soReflectModuleNull,
             (void*)&m_heap,
             (soParamCustomizeModule*)&m_param,
-            (void*)lbl_27_bss_6E8),
+            (void*)g_soGlowModuleNull),
         m_heap(bd.getInstanceHeap(), bd.getNWModelInstanceHeap(), bd.getNWMotionInstanceHeap(), bd.getHeapSlotNo()),
         m_param(&m_accesser),
         m_resource(bd.getMdlResId(), bd.getAnmResId(), bd.getResGroupNo(), &m_accesser),

@@ -66,6 +66,9 @@ struct soAnimCmdAddressPackConv {
 // soAnimCmdAddressPackConv.
 // The constituent arrays do not need to be identical in size; nullptrs are
 // filled in to pad out any shorter arrays.
+#ifdef SO_NULL_UNIT // BYTES: so_null.cpp emits no copy of its members
+class soAnimCmdAddressPackArraySeparate;
+#else
 class soAnimCmdAddressPackArraySeparate : public soArrayFixed<soAnimCmdAddressPackConv>  {
     soAnimCmdAddressPackConv m_pack;
     soArrayFixed<const acAnimCmdConv*>* m_addrArr1;
@@ -142,6 +145,7 @@ public:
 #endif
 };
 static_assert(sizeof(soAnimCmdAddressPackArraySeparate) == 0x1C, "Class is the wrong size!");
+#endif
 
 class soAnimCmdControlUnit {
 public:
@@ -160,6 +164,9 @@ static_assert(sizeof(soAnimCmdControlUnit) == 0x8, "Class is the wrong size!");
 
 class soAnimCmdModule: public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soAnimCmdModule(bool isNull = false) : soNullable(isNull) { }
+#endif
 #ifdef SO_ANIM_CMD_MODULE_IMPL_UNIT
     virtual s32 registInterpreter(soAnimCmdControlUnit& unit, const soAttributeFlag& attr); // 0x0C
     virtual void interpretCmd(soModuleAccesser* moduleAccesser, const soAttributeFlag& attr, float frame); // 0x10
@@ -200,8 +207,25 @@ public:
     // out-of-line soGeneralFlag<s16> members (symbols __ct__16soGeneralFlag<s>Fs and __dt__16soGeneralFlag<s>Fv).
     virtual void registInterpreter(const soAnimCmdControlUnit& unit, const soGeneralFlag<s16>& attr);
 #else
+#ifdef SO_NULL_UNIT
+    virtual int registInterpreter(const soAnimCmdControlUnit& unit, const soAttributeFlag& attr);
+#else
     virtual void registInterpreter(const soAnimCmdControlUnit& unit, const soAttributeFlag& attr);
 #endif
+#endif
+#ifdef SO_NULL_UNIT
+    // The slots and signatures of soAnimCmdModuleNull (its table and the module map). Overloads share a name.
+    // TODO: rename the numbered members of the other branch.
+    virtual void interpretCmd(float frame, int group, soModuleAccesser* moduleAccesser);
+    virtual void interpretCmdAdjust();
+    virtual void interpretCmd(soModuleAccesser* moduleAccesser, const soAttributeFlag& attr, float frame);
+    virtual void resetInterpreter(int group);
+    virtual void resetInterpreter(const soAttributeFlag& attr, void* animCmdTable, soModuleAccesser* moduleAccesser, int unk1, int unk2);
+    virtual void resetInterpreter(float frame, int group, soModuleAccesser* moduleAccesser, u32 unk);
+    virtual void resetInterpreter();
+    virtual void resetInterpreter(int group, void* animCmdTable, soModuleAccesser* moduleAccesser);
+    virtual bool isInterpreterAnimCmd(int group);
+#else
     // HYPOTHESIS: signature from soStatusModuleImpl (frame 0 or 1 with an attribute mask of the command groups to run).
     virtual void interpretCmd(soModuleAccesser* moduleAccesser, const soAttributeFlag& attr, float frame);
     virtual void interpretCmdAdjust();
@@ -230,13 +254,18 @@ public:
     // HYPOTHESIS: signature from soStatusModuleImpl, which runs a status's pre-check anim cmd table through it.
     virtual void resetInterpreter4(const soAttributeFlag& attr, void* animCmdTable, soModuleAccesser* moduleAccesser, int unk1, int unk2);
     virtual void isInterpreterAnimCmd();
+#endif
     virtual void skipNextMotionGroup();
     virtual bool isAnimCmdEnd();
 #ifdef SO_ANIM_CMD_GET_FRAME_TAKES_INDEX
     // BYTES: soEffectModuleImpl::isEndCommon tail-calls this with the stored group in r4 and returns r3 unchanged.
     virtual bool getAnimCmdFrame(int group);
 #else
+#ifdef SO_NULL_UNIT
+    virtual float getAnimCmdFrame();
+#else
     virtual int getAnimCmdFrame();
+#endif
 #endif
     virtual void getCmdAddressPack();
 #ifdef SO_ANIM_CMD_ADDRESS_PACK_ARGS
@@ -248,11 +277,11 @@ public:
 #endif
 #if defined(WN_EM_SIMPLE_UNIT) || defined(WN_KIRBY_PIKMIN_UNIT) || defined(SO_ANIM_CMD_UNK44_ARGS)
     virtual void unk44(s32, void*);
-#else
+#elif !defined(SO_NULL_UNIT)
     virtual void unk44(); // HYPOTHESIS: unnamed slot; the article initialize reads the interpreter count one slot later (0x48)
 #endif
     virtual int getInterpreterNum();
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(SO_NULL_UNIT)
     virtual ~soAnimCmdModule() { }
 #else
     virtual ~soAnimCmdModule();
@@ -291,7 +320,11 @@ public:
 #ifdef FT_MODULE_BUILDER
 public:
     // MATCH-ONLY: the vtable lives in sora_melee; a non-inline override (key function) keeps this TU from emitting a copy.
+#ifdef SO_NULL_UNIT
+    virtual int registInterpreter(const soAnimCmdControlUnit& unit, const soAttributeFlag& attr);
+#else
     virtual void registInterpreter(const soAnimCmdControlUnit& unit, const soAttributeFlag& attr);
+#endif
     virtual ~soAnimCmdModuleImpl() { }
 private:
 #endif

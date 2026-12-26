@@ -8,6 +8,9 @@ class soLockable {
     s32 m_unk0;
     s32 m_lockCount;
 public:
+#ifdef SO_NULL_UNIT
+    soLockable() : m_unk0(0), m_lockCount(0) { }
+#endif
     // Clears both counters (the work manage module does this when it is activated).
     void reset() {
         m_unk0 = 0;

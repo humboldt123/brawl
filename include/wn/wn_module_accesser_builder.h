@@ -277,27 +277,27 @@ FT_DOL_POLY_END;
 #endif
 
 // Null module singletons of sora_melee (the null builders hand these to the module accesser).
-extern char lbl_27_bss_3BC[];  // collision catch
-extern char lbl_27_bss_3F4[];  // catch
-extern char lbl_27_bss_404[];  // capture
-extern char lbl_27_bss_424[];  // turn
-extern char lbl_27_bss_47C[];  // controller
-extern char lbl_27_bss_48C[];  // camera
+extern char g_soCollisionCatchModuleNull[];  // collision catch
+extern char g_soCatchModuleNull[];  // catch
+extern char g_soCaptureModuleNull[];  // capture
+extern char g_soTurnModuleNull[];  // turn
+extern char g_soControllerModuleNull[];  // controller
+extern char g_soCameraModuleNull[];  // camera
 extern char lbl_27_bss_170[];  // general term decide
 extern char lbl_27_bss_188[];  // switch decide
-extern char lbl_27_bss_31C[];  // motion
-extern char lbl_27_bss_D7C[];  // null transition module
-extern char lbl_27_bss_584[];  // combo
-extern char lbl_27_bss_598[];  // area
-extern char lbl_27_bss_5EC[];  // physics
-extern char lbl_27_bss_604[];  // slope
-extern char lbl_27_bss_614[];  // shadow
+extern char g_soMotionModuleNull[];  // motion
+#include <so/so_singleton_concrete.h>
+class soTransitionModuleNull;
+extern char g_soComboModuleNull[];  // combo
+extern char g_soAreaModuleNull[];  // area
+extern char g_soPhysicsModuleNull[];  // physics
+extern char g_soSlopeModuleNull[];  // slope
+extern char g_soShadowModuleNull[];  // shadow
 extern char g_soItemManageModuleNull[];  // item manage
-extern char lbl_27_bss_640[];  // color blend
-extern char lbl_27_bss_654[];  // jostle
-extern char lbl_27_bss_66C[];  // abnormal
-extern char lbl_27_bss_9BC[];  // null transition term pack array
-extern char lbl_27_bss_DBC[];  // null motion anim obj cache module
+extern char g_soColorBlendModuleNull[];  // color blend
+extern char g_soJostleModuleNull[];  // jostle
+extern char g_soAbnormalModuleNull[];  // abnormal
+extern char g_soMotionAnimObjCacheModuleNull[];  // null motion anim obj cache module
 
 ////////////////////////////////////////
 // Inside event manage module of an article: the gimmick, turn and catch collision units are disabled (their slots are
@@ -439,7 +439,7 @@ template <>
 class soCollisionShieldModuleBuilder<soCollisionShieldModuleBuildConfigNull> {
 public:
     soCollisionShieldModuleBuilder(soModuleAccesser*, int, gfTask::Category) { }
-    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull; }
+    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionShieldModuleNull; }
 };
 // As in the fighter builders the absorber selection is folded into the reflector slot: two empty selections.
 // HYPOTHESIS: the source has a separate (empty) absorber builder member; the extent is verified by the next member.
@@ -449,12 +449,12 @@ class soCollisionReflectorModuleBuilder<soCollisionReflectorModuleBuildConfigNul
     struct Empty { } m_reflector;
 public:
     soCollisionReflectorModuleBuilder(soModuleAccesser*, int, gfTask::Category) { }
-    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull; }
+    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionShieldModuleNull; }
 };
 template <>
 struct ftReflectorBase<soCollisionReflectorModuleBuildConfigNull> {
     static soCollisionShieldModule* getAbsorber(soCollisionReflectorModuleBuilder<soCollisionReflectorModuleBuildConfigNull>*) {
-        return (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull;
+        return (soCollisionShieldModule*)g_soCollisionShieldModuleNull;
     }
 };
 template <>
@@ -465,56 +465,56 @@ public:
 #else
     soCollisionCatchModuleBuilder(soModuleAccesser*, int, gfTask::Category, soEventObserverRegistrationDesc*) { }
 #endif
-    void* getModule() { return lbl_27_bss_3BC; }
+    void* getModule() { return g_soCollisionCatchModuleNull; }
 };
 // These shared instances are selected directly by the article enumeration.
-extern char lbl_27_bss_344[];
-extern char lbl_27_bss_398[];
+extern char g_soGroundModuleNull[];
+extern char g_soCollisionHitModuleNull[];
 template <>
 class soGroundModuleBuilder<soGroundModuleBuildConfigNull> {
 public:
     soGroundModuleBuilder(soModuleAccesser*, soGroundConditionChecker*) { }
-    soGroundModule* getModule() { return (soGroundModule*)lbl_27_bss_344; }
+    soGroundModule* getModule() { return (soGroundModule*)g_soGroundModuleNull; }
 };
 template <>
 class soCollisionHitModuleBuilder<soCollisionHitModuleBuildConfigNull> {
 public:
     soCollisionHitModuleBuilder(soModuleAccesser*, int, gfTask::Category, soEventObserverRegistrationDesc*) { }
-    soCollisionHitModule* getModule() { return (soCollisionHitModule*)lbl_27_bss_398; }
+    soCollisionHitModule* getModule() { return (soCollisionHitModule*)g_soCollisionHitModuleNull; }
 };
 
 // Oil's module enumeration selects the shared null damage instance.
-extern char lbl_27_bss_3DC[];
+extern char g_soDamageModuleNull[];
 template <>
 class soDamageModuleBuilder<soDamageModuleBuildConfigNull> {
 public:
     soDamageModuleBuilder(soModuleAccesser*, soEventObserverRegistrationDesc*) { }
-    soDamageModule* getModule() { return (soDamageModule*)lbl_27_bss_3DC; }
+    soDamageModule* getModule() { return (soDamageModule*)g_soDamageModuleNull; }
 };
 
 template <>
 class soCatchModuleBuilder<soCatchModuleBuildConfigNull> {
 public:
     soCatchModuleBuilder(soModuleAccesser*) { }
-    void* getModule() { return lbl_27_bss_3F4; }
+    void* getModule() { return g_soCatchModuleNull; }
 };
 template <>
 class soCaptureModuleBuilder<soCaptureModuleBuildConfigNull> {
 public:
     soCaptureModuleBuilder(soModuleAccesser*) { }
-    void* getModule() { return lbl_27_bss_404; }
+    void* getModule() { return g_soCaptureModuleNull; }
 };
 template <>
 class soTurnModuleBuilder<soTurnModuleBuildConfigNull> {
 public:
     soTurnModuleBuilder(soModuleAccesser*) { }
-    void* getModule() { return lbl_27_bss_424; }
+    void* getModule() { return g_soTurnModuleNull; }
 };
 template <>
 class soControllerModuleBuilder<soControllerModuleBuildConfigNull> {
 public:
     soControllerModuleBuilder(soModuleAccesser*, s16) { }
-    soControllerModule* getModule() { return (soControllerModule*)lbl_27_bss_47C; }
+    soControllerModule* getModule() { return (soControllerModule*)g_soControllerModuleNull; }
 };
 // Controller of an article that reads its owner's controller (the Pikmin articles): no controller or clatter slots of its own.
 // HYPOTHESIS: the source spelling is soControllerModuleBuildConfig<Module, Controllers, Clatters> (map name); the fighters'
@@ -551,20 +551,20 @@ template <>
 class soCameraModuleBuilder<soCameraModuleBuildConfigNull> {
 public:
     soCameraModuleBuilder(soModuleAccesser*, soSet<soCameraRange>*, soSet<soCameraClipSphere>*, soEventObserverRegistrationDesc*) { }
-    soCameraModule* getModule() { return (soCameraModule*)lbl_27_bss_48C; }
+    soCameraModule* getModule() { return (soCameraModule*)g_soCameraModuleNull; }
 };
 template <>
 class soMotionModuleBuilder<soMotionModuleBuildConfigNull> {
     u8 unk0[4]; // HYPOTHESIS: the null selection owns a few bytes (the next builder starts a word later)
 public:
     soMotionModuleBuilder(soModuleAccesser*, void*) { }
-    soMotionModule* getModule() { return (soMotionModule*)lbl_27_bss_31C; }
+    soMotionModule* getModule() { return (soMotionModule*)g_soMotionModuleNull; }
 };
 template <>
 class soComboModuleBuilder<soComboModuleBuildConfigNull> {
 public:
     soComboModuleBuilder(soModuleAccesser*) { }
-    void* getModule() { return lbl_27_bss_584; }
+    void* getModule() { return g_soComboModuleNull; }
 };
 template <>
 class soAreaModuleBuilder<soAreaModuleBuildConfigNull> {
@@ -576,25 +576,25 @@ class soAreaModuleBuilder<soAreaModuleBuildConfigNull> {
 #endif
 public:
     soAreaModuleBuilder(soModuleAccesser*, u8, soEventObserverRegistrationDesc*) { }
-    void* getModule() { return lbl_27_bss_598; }
+    void* getModule() { return g_soAreaModuleNull; }
 };
 template <>
 class soPhysicsModuleBuilder<soPhysicsModuleBuildConfigNull> {
 public:
     soPhysicsModuleBuilder(soModuleAccesser*, void*) { }
-    void* getModule() { return lbl_27_bss_5EC; }
+    void* getModule() { return g_soPhysicsModuleNull; }
 };
 template <>
 class soSlopeModuleBuilder<soSlopeModuleBuildConfigNull> {
 public:
     soSlopeModuleBuilder(soModuleAccesser*, float) { }
-    void* getModule() { return lbl_27_bss_604; }
+    void* getModule() { return g_soSlopeModuleNull; }
 };
 template <>
 class soShadowModuleBuilder<soShadowModuleBuildConfigNull> {
 public:
     soShadowModuleBuilder(soModuleAccesser*) { }
-    soShadowModule* getModule() { return (soShadowModule*)lbl_27_bss_614; }
+    soShadowModule* getModule() { return (soShadowModule*)g_soShadowModuleNull; }
 };
 template <>
 class soItemManageModuleBuilder<soItemManageModuleBuildConfigNull> {
@@ -606,16 +606,16 @@ template <>
 class soColorBlendModuleBuilder<soColorBlendModuleBuildConfigNull> {
 public:
     soColorBlendModuleBuilder(soModuleAccesser*) { }
-    soColorBlendModule* getModule() { return (soColorBlendModule*)lbl_27_bss_640; }
+    soColorBlendModule* getModule() { return (soColorBlendModule*)g_soColorBlendModuleNull; }
 };
 template <>
 class soJostleModuleBuilder<soJostleModuleBuildConfigNull> {
 public:
     soJostleModuleBuilder(soModuleAccesser*, void*) { }
-    void* getModule() { return lbl_27_bss_654; }
+    void* getModule() { return g_soJostleModuleNull; }
 };
-extern char lbl_27_bss_35C[]; // situation
-extern char lbl_27_bss_46C[]; // visibility
+extern char g_soSituationModuleNull[]; // situation
+extern char g_soVisibilityModuleNull[]; // visibility
 template <>
 class soSituationModuleBuilder<soSituationModuleBuildConfigNull> {
 public:
@@ -624,20 +624,20 @@ public:
 #else
     soSituationModuleBuilder(s16, soModuleAccesser*, soEventObserverRegistrationDesc*) { }
 #endif
-    soSituationModule* getModule() { return (soSituationModule*)lbl_27_bss_35C; }
+    soSituationModule* getModule() { return (soSituationModule*)g_soSituationModuleNull; }
 };
 
 // The shared null posture, collision attack and kinetic modules of the articles that own none of them (the Jet Hammer, Mario's
 // cape, Kirby's hammer ...).
-extern char lbl_27_bss_330[]; // posture
-extern char lbl_27_bss_384[]; // collision attack
-extern char lbl_27_bss_530[]; // kinetic
+extern char g_soPostureModuleNull[]; // posture
+extern char g_soCollisionAttackModuleNull[]; // collision attack
+extern char g_soKineticModuleNull[]; // kinetic
 struct soPostureModuleBuildConfigNull { };
 template <>
 class soPostureModuleBuilder<soPostureModuleBuildConfigNull> {
 public:
     soPostureModuleBuilder(soModuleAccesser*, soEventObserverRegistrationDesc*) { }
-    soPostureModule* getModule() { return (soPostureModule*)lbl_27_bss_330; }
+    soPostureModule* getModule() { return (soPostureModule*)g_soPostureModuleNull; }
 };
 
 // No interpolation entries are owned when the simple posture module follows its owner.
@@ -658,7 +658,7 @@ template <>
 class soCollisionAttackModuleBuilder<soCollisionAttackModuleBuildConfigNull> {
 public:
     soCollisionAttackModuleBuilder(soModuleAccesser*, int, u8, soEventObserverRegistrationDesc*) { }
-    soCollisionAttackModule* getModule() { return (soCollisionAttackModule*)lbl_27_bss_384; }
+    soCollisionAttackModule* getModule() { return (soCollisionAttackModule*)g_soCollisionAttackModuleNull; }
 };
 
 struct soKineticModuleBuildConfigNull { };
@@ -666,7 +666,7 @@ template <>
 class soKineticModuleBuilder<soKineticModuleBuildConfigNull> {
 public:
     soKineticModuleBuilder(soModuleAccesser*) { }
-    soKineticModule* getModule() { return (soKineticModule*)lbl_27_bss_530; }
+    soKineticModule* getModule() { return (soKineticModule*)g_soKineticModuleNull; }
 };
 template <>
 class soVisibilityModuleBuilder<soVisibilityModuleBuildConfigNull> {
@@ -675,29 +675,29 @@ class soVisibilityModuleBuilder<soVisibilityModuleBuildConfigNull> {
 #endif
 public:
     soVisibilityModuleBuilder(soModuleAccesser*, soVisibilityData*) { }
-    soVisibilityModule* getModule() { return (soVisibilityModule*)lbl_27_bss_46C; }
+    soVisibilityModule* getModule() { return (soVisibilityModule*)g_soVisibilityModuleNull; }
 };
-extern char lbl_27_bss_414[]; // stop
+extern char g_soStopModuleNull[]; // stop
 template <>
 class soStopModuleBuilder<soStopModuleBuildConfigNull> {
 public:
     soStopModuleBuilder(soModuleAccesser*) { }
-    soStopModule* getModule() { return (soStopModule*)lbl_27_bss_414; }
+    soStopModule* getModule() { return (soStopModule*)g_soStopModuleNull; }
 };
 // The shared null sound module of the articles that own none (Ivysaur's vine).
-extern u8 lbl_27_bss_444[];
+extern u8 g_soSoundModuleNull[];
 struct soSoundModuleBuildConfigNull { };
 template <>
 class soSoundModuleBuilder<soSoundModuleBuildConfigNull> {
 public:
     soSoundModuleBuilder(soModuleAccesser*, soSoundIdExchanger*, soEventObserverRegistrationDesc*) { }
-    soSoundModule* getModule() { return (soSoundModule*)lbl_27_bss_444; }
+    soSoundModule* getModule() { return (soSoundModule*)g_soSoundModuleNull; }
 };
 template <>
 class soAbnormalModuleBuilder<soAbnormalModuleBuildConfigNull> {
 public:
     soAbnormalModuleBuilder(soModuleAccesser*) { }
-    void* getModule() { return lbl_27_bss_66C; }
+    void* getModule() { return g_soAbnormalModuleNull; }
 };
 
 ////////////////////////////////////////
@@ -733,7 +733,7 @@ template <>
 class soTransitionModuleBuilder<soTransitionModuleBuildConfigNull> {
 public:
     soTransitionModuleBuilder() { }
-    soTransitionModule* getModule() { return (soTransitionModule*)lbl_27_bss_D7C; }
+    soTransitionModule* getModule() { return (soTransitionModule*)&soSingletonConcrete<soTransitionModuleNull>::ms_instance; }
 };
 
 // Motion without partial / other animations or an anim obj cache: the null arrays come from singletons, the null cache
@@ -764,10 +764,10 @@ public:
         m_transitionBuilder(),
         m_motionData((const soMotionData*)motionData, DataNum),
         m_module(acc, &m_motionData, m_transitionBuilder.getModule(), soGetArrayNull<soPartialAnim>(),
-                 soGetArrayNull<soOtherAnim>(), (soArray<soTransitionTermPack>*)lbl_27_bss_9BC,
+                 soGetArrayNull<soOtherAnim>(), (soArray<soTransitionTermPack>*)&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance,
                  soGetArrayNull<u32>(),
                  static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), false,
-                 (soMotionAnimObjCacheModule*)lbl_27_bss_DBC) {
+                 (soMotionAnimObjCacheModule*)g_soMotionAnimObjCacheModuleNull) {
         acc->getModelModule().isNull();
     }
 #ifdef FT_PIKACHU_WEAPON_MOTION_DTOR
@@ -812,10 +812,10 @@ public:
         m_module(acc, &m_motionData, m_transitionBuilder.getModule(),
 #endif
                  soGetArrayNull<soPartialAnim>(), m_otherAnims.get(),
-                 (soArray<soTransitionTermPack>*)lbl_27_bss_9BC,
+                 (soArray<soTransitionTermPack>*)&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance,
                  soGetArrayNull<u32>(),
                  static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), false,
-                 (soMotionAnimObjCacheModule*)lbl_27_bss_DBC) {
+                 (soMotionAnimObjCacheModule*)g_soMotionAnimObjCacheModuleNull) {
         acc->getModelModule().isNull();
     }
 #ifdef FT_POKETRAINER_MOTION_DTOR
@@ -845,10 +845,10 @@ public:
         m_motionData((const soMotionData*)motionData, DataNum),
         m_module(acc, &m_motionData, m_transitionBuilder.getModule(),
                  soGetArrayNull<soPartialAnim>(), m_otherAnims.get(),
-                 (soArray<soTransitionTermPack>*)lbl_27_bss_9BC,
+                 (soArray<soTransitionTermPack>*)&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance,
                  soGetArrayNull<u32>(),
                  static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), false,
-                 (soMotionAnimObjCacheModule*)lbl_27_bss_DBC) {
+                 (soMotionAnimObjCacheModule*)g_soMotionAnimObjCacheModuleNull) {
         acc->getModelModule().isNull();
     }
     ~soMotionModuleBuilder() { }
@@ -880,7 +880,7 @@ public:
         __attribute__((never_inline))
 #endif
         :
-        m_team(team), m_teamIndirect(team), m_module(&m_team, &m_teamIndirect, &m_team, acc, g_soTeamModuleNullArg) { }
+        m_team(team), m_teamIndirect(team), m_module(&m_team, &m_teamIndirect, &m_team, acc, &g_soEventObserverRegistrationDescNull) { }
     ~soTeamModuleBuilder() { }
     soTeamModuleImpl* getModule() { return &m_module; }
 };
@@ -1013,7 +1013,7 @@ public:
 // Articles such as Mario's cape have no animation-command or status module.
 // HYPOTHESIS: source config spellings; native module enumeration establishes the null instances.
 struct soAnimCmdModuleBuildConfigNull { };
-extern char lbl_27_bss_4D0[];
+extern char g_soAnimCmdModuleNull[];
 template <>
 class soAnimCmdModuleBuilder<soAnimCmdModuleBuildConfigNull> {
     // HYPOTHESIS: the null selection retains a word of storage. Mario's cape's
@@ -1021,15 +1021,15 @@ class soAnimCmdModuleBuilder<soAnimCmdModuleBuildConfigNull> {
     u32 unk0;
 public:
     soAnimCmdModuleBuilder(s16) { }
-    soAnimCmdModule* getModule() { return (soAnimCmdModule*)lbl_27_bss_4D0; }
+    soAnimCmdModule* getModule() { return (soAnimCmdModule*)g_soAnimCmdModuleNull; }
 };
 struct soStatusModuleBuildConfigNull { };
-extern char lbl_27_bss_4E8[];
+extern char g_soStatusModuleNull[];
 template <>
 class soStatusModuleBuilder<soStatusModuleBuildConfigNull> {
 public:
     soStatusModuleBuilder(soModuleAccesser*, const soStatusData*, void*) { }
-    soStatusModule* getModule() { return (soStatusModule*)lbl_27_bss_4E8; }
+    soStatusModule* getModule() { return (soStatusModule*)g_soStatusModuleNull; }
 };
 
 // Status of an article.
@@ -1117,12 +1117,12 @@ public:
 // The Oil article selects the shared null Glow instance in its enumeration.
 // HYPOTHESIS: the null build-config spelling is not preserved in module RTTI.
 struct soGlowModuleBuildConfigNull { };
-extern char lbl_27_bss_6E8[];
+extern char g_soGlowModuleNull[];
 template <>
 class soGlowModuleBuilder<soGlowModuleBuildConfigNull> {
 public:
     soGlowModuleBuilder(soModuleAccesser*) { }
-    void* getModule() { return lbl_27_bss_6E8; }
+    void* getModule() { return g_soGlowModuleNull; }
 };
 
 // Slow / reflect / glow of an article.

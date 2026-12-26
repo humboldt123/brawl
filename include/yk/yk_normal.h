@@ -12,7 +12,7 @@
 #include <yk/yakumono.h>
 
 // sora_melee's null module singletons (names unknown).
-extern u8 lbl_27_bss_384[];
+extern u8 g_soCollisionAttackModuleNull[];
 extern u8 g_ykDamageEffectorImpl[];
 
 // The null damage transactor (so/damage/so_damage_transactor_null.h) answers "no reaction".
@@ -116,8 +116,8 @@ public:
     ykNormal(ykInitInfo* info);
 #else
     ykNormal(ykInitInfo* info)
-        : Yakumono(info, "ykNormal", (soCollisionAttackModule*)lbl_27_bss_384, hitModule(), m_damageBuilder.getModule(),
-                   lbl_27_bss_598, lbl_27_bss_444),
+        : Yakumono(info, "ykNormal", (soCollisionAttackModule*)g_soCollisionAttackModuleNull, hitModule(), m_damageBuilder.getModule(),
+                   g_soAreaModuleNull, g_soSoundModuleNull),
           m_hitConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                       ykGetObserverRegistrationDesc()),
           m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()) {
@@ -132,8 +132,8 @@ public:
 template <soCollision::Category Cat, u32 P, u32 G, class M, u32 Mask, bool b1>
 ykNormal<soCollisionAttackModuleBuildConfigNull, soCollisionHitModuleBuildConfig<Cat, P, G, M, Mask, b1> >::ykNormal(
     ykInitInfo* info)
-    : Yakumono(info, "ykNormal", (soCollisionAttackModule*)lbl_27_bss_384, hitModule(), m_damageBuilder.getModule(),
-               lbl_27_bss_598, lbl_27_bss_444),
+    : Yakumono(info, "ykNormal", (soCollisionAttackModule*)g_soCollisionAttackModuleNull, hitModule(), m_damageBuilder.getModule(),
+               g_soAreaModuleNull, g_soSoundModuleNull),
       m_hitConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                   ykGetObserverRegistrationDesc()),
       m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()) {
@@ -160,7 +160,7 @@ class ykNormal<TAttackConfig, soCollisionHitModuleBuildConfig<Cat, P, G, M, Mask
 public:
     ykNormal(ykInitInfo* info)
         : Yakumono(info, "ykNormal", &m_attackConfig.m_attackModule, hitModule(), m_damageBuilder.getModule(),
-                   lbl_27_bss_598, lbl_27_bss_444),
+                   g_soAreaModuleNull, g_soSoundModuleNull),
           m_attackConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                       ykGetObserverRegistrationDesc()),
           m_hitConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,

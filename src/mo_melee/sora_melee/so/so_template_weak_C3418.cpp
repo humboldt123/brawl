@@ -82,16 +82,16 @@ s32 soArticleDynamicMediator::getGenerateMaxNum(s32 articleId) {
 
 soArticle* soArticleDynamicMediator::generate(s32 articleId, soModuleAccesser* acc) {
     if (m_current == 0 || m_activateTransactor == 0) {
-        return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+        return reinterpret_cast<soArticle*>(g_soArticleNull);
     }
     soArticle* article = m_current->getFreeArticle(articleId, m_autoRecycle);
     if (article == 0) {
-        return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+        return reinterpret_cast<soArticle*>(g_soArticleNull);
     }
     if (m_activateTransactor->operate(article, acc) == true) {
         return article;
     }
-    return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+    return reinterpret_cast<soArticle*>(g_soArticleNull);
 }
 
 bool soArticleDynamicMediator::shoot(soModuleAccesser* acc, soArticle* article) {

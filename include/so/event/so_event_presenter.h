@@ -378,6 +378,13 @@ s16 soEventObserver<T>::addObserverPrivate(s32 manageId, T* obsvr, s8 p3) {
 
 enum soEventPresenterLocalStoreTag { soEventPresenterLocalStore };
 
+// The slot the presenters ask is isExist; most units still reach it through the name getObserverCapacity (so_event_system.h).
+#if defined(SO_EVENT_MANAGE_NATIVE) || defined(SO_NULL_UNIT)
+#define SO_EVENT_MANAGER_IS_EXIST isExist
+#else
+#define SO_EVENT_MANAGER_IS_EXIST getObserverCapacity
+#endif
+
 template <class T>
 class soEventPresenter {
     static soInstanceManagerFullPropertyNull<T*> g_nullObserverList;
@@ -599,7 +606,7 @@ class soEventPresenter {
     void lookupObserverListSub(soInstanceManagerFullProperty<T*>*& result) {
         s16 uid = getPresenterUnitId();
         soEventManager* mgr = soEventSystem::getInstance()->getManager(m_manageID);
-        if (mgr->getObserverCapacity(uid) == 0) {
+        if (mgr->SO_EVENT_MANAGER_IS_EXIST(uid) == 0) {
             result = NULL;
             return;
         }
@@ -618,7 +625,7 @@ class soEventPresenter {
         if (m_manageID <= -1 || !checkManageId())
             return false;
 #endif
-        if (soEventSystem::getInstance()->getManager(m_manageID)->getObserverCapacity(m_unitID) == 0) {
+        if (soEventSystem::getInstance()->getManager(m_manageID)->SO_EVENT_MANAGER_IS_EXIST(m_unitID) == 0) {
             m_obsrvrList = nullptr;
             return false;
         }
@@ -774,55 +781,8 @@ public:
     }
 };
 
-class soEventObserverRegistrationDesc : public soNullable {
-public:
-    soEventObserverRegistrationDesc(bool isNull) : soNullable(isNull) { }
-    virtual ~soEventObserverRegistrationDesc();
-    virtual bool checkCollisionHit();
-    virtual bool checkCollisionAttack();
-    virtual bool checkCollisionCatch();
-    virtual bool checkGimmick();
-    virtual bool checkStatus();
-    virtual bool checkAnimCmd();
-    virtual bool checkDamage();
-    virtual bool checkLink();
-    virtual bool checkSituation();
-    virtual bool checkModel();
-    virtual bool checkMotion();
-    virtual bool checkArticle();
-    virtual bool checkItemManage();
-    virtual bool checkCapture();
-    virtual bool checkCollisionShield();
-    virtual bool checkCollisionReflector();
-    virtual bool checkCollisionAbsorber();
-    virtual bool checkCollisionSearch();
-    virtual bool checkTurn();
-};
-
-class soEventObserverRegistrationDescNull : public soEventObserverRegistrationDesc {
-public:
-    soEventObserverRegistrationDescNull() : soEventObserverRegistrationDesc(true) { }
-    virtual ~soEventObserverRegistrationDescNull() { }
-    virtual bool checkCollisionHit() { return true; }
-    virtual bool checkCollisionAttack() { return true; }
-    virtual bool checkCollisionCatch() { return true; }
-    virtual bool checkGimmick() { return true; }
-    virtual bool checkStatus() { return true; }
-    virtual bool checkAnimCmd(){ return true; }
-    virtual bool checkDamage(){ return true; }
-    virtual bool checkLink() { return true; }
-    virtual bool checkSituation() { return true; }
-    virtual bool checkModel() { return true; }
-    virtual bool checkMotion() { return true; }
-    virtual bool checkArticle() { return true; }
-    virtual bool checkItemManage() { return true; }
-    virtual bool checkCapture() { return true; }
-    virtual bool checkCollisionShield() { return true; }
-    virtual bool checkCollisionReflector() { return true; }
-    virtual bool checkCollisionAbsorber() { return true; }
-    virtual bool checkCollisionSearch() { return true; }
-    virtual bool checkTurn() { return true; }
-    static soEventObserverRegistrationDesc* getNullInstance();
-};
-
-extern soEventObserverRegistrationDescNull g_soEventObserverRegistrationDescNull;
+class soEventObserverRegistrationDesc;
+#ifndef SO_NULL_UNIT // so_null.cpp includes them in its own order
+#include <so/event/so_event_observer_registration_desc.h>
+#include <so/null/so_event_observer_registration_desc_null.h>
+#endif

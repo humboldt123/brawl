@@ -8,10 +8,10 @@
 #include <yk/yakumono.h>
 
 // sora_melee's null module singletons the base constructor wants (names unknown).
-extern u8 lbl_27_bss_398[];
-extern u8 lbl_27_bss_3DC[];
-extern u8 lbl_27_bss_598[];
-extern u8 lbl_27_bss_444[];
+extern u8 g_soCollisionHitModuleNull[];
+extern u8 g_soDamageModuleNull[];
+extern u8 g_soAreaModuleNull[];
+extern u8 g_soSoundModuleNull[];
 extern soEventObserverRegistrationDesc* lbl_27_data_54C60;
 
 // HYPOTHESIS: the runtime type tag of nw4r's ScnMdl in main (sora_melee casts a G3dObj with it).
@@ -51,8 +51,8 @@ class ykNoHitNormal : public Yakumono {
 
 public:
     ykNoHitNormal(ykInitInfo* info)
-        : Yakumono(info, "ykNoHitNormal", &m_buildConfig.m_attackModule, lbl_27_bss_398, lbl_27_bss_3DC, lbl_27_bss_598,
-                   lbl_27_bss_444),
+        : Yakumono(info, "ykNoHitNormal", &m_buildConfig.m_attackModule, g_soCollisionHitModuleNull, g_soDamageModuleNull, g_soAreaModuleNull,
+                   g_soSoundModuleNull),
           m_buildConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                         ykGetObserverRegistrationDesc()) {
         postInitialize();

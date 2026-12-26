@@ -10,6 +10,9 @@ class soModuleAccesser;
 
 class soSlowModule : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soSlowModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soSlowModule();
     virtual void activate() = 0;
     virtual void deactivate() = 0;

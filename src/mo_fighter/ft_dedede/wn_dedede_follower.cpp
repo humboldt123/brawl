@@ -116,10 +116,10 @@ wnDededeFollower::wnDededeFollower(s32 articleId, const wnArticleBuildInfo& info
 
 // The shared null address list of the animation command packs (sora_melee's soArrayFixedNull singleton object) behind
 // the unit's own out-of-line accessor (the link map places it between the builder teardown and the follower's destructor).
-extern char lbl_27_bss_8B4[];
+#include <so/so_singleton_concrete.h>
 template <>
 soArrayFixedNull<const acAnimCmdConv*>* soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::getInstance() {
-    return (soArrayFixedNull<const acAnimCmdConv*>*)lbl_27_bss_8B4;
+    return (soArrayFixedNull<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance;
 }
 
 wnDededeFollower::~wnDededeFollower() { }

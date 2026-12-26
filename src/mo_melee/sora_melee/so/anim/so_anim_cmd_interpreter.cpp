@@ -1,4 +1,5 @@
 #define FT_MODULE_BUILDER
+#define SO_GENERAL_FLAG_DTOR_INLINE
 #include <em/em_switch_decide_module_impl.h>
 #include <em/term/em_general_term_decide_module_impl.h>
 #include <mt/mt_prng.h>
@@ -295,34 +296,8 @@ void soAnimCmdInterpreter::systemCmdFuncWaitRnadf() {
     systemCmdFuncWaitSub(minimum);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_70454 {
-extern "C" {
-void __dl__FPv(void* p);
-
-void* fn_27_70454(void* p, int n) {
-    if (p != 0 && n > 0) {
-        __dl__FPv(p);
-    }
-    return p;
-}
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_708D8 {
-class fnBase {
-public:
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual void f3();
-};
-
-extern "C" void fn_27_708D8(fnBase* p) {
-    p->f1();
-}
-}
+// The original has this weak copy here; so_null.cpp uses it.
+template soGeneralFlag<s32>::~soGeneralFlag();
 
 // TODO: clean up, give variables real names
 namespace jj_711DC {

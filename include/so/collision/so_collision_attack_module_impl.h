@@ -14,7 +14,10 @@
 #include <so/status/so_status_event_presenter.h>
 #include <so/anim/so_anim_cmd_event_presenter.h>
 #include <so/so_array.h>
+#ifndef SO_NULL_UNIT // so_null.cpp includes it in its own order
 #include <so/team/so_team.h>
+#endif
+class soTeam;
 
 class soModuleAccesser;
 class StageObject;

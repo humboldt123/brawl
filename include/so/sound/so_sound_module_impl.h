@@ -16,27 +16,11 @@
 
 class soModuleAccesser;
 
-class soSoundIdExchanger : public soNullable {
-public:
-    // HYPOTHESIS: inline in the original (the map has no soSoundIdExchanger destructor and the derived ones call none).
-    virtual ~soSoundIdExchanger() { }
-    virtual SndID getId(SndID sndID, soModuleAccesser* moduleAccesser);
-    // HYPOTHESIS: the module accesser parameter is taken from the ftSoundIdExchangerImpl overrides.
-    virtual int getStepId(int stepId, soModuleAccesser* moduleAccesser);
-    virtual int getLandingId(int landingId, soModuleAccesser* moduleAccesser);
-};
-static_assert(sizeof(soSoundIdExchanger) == 8, "Class is wrong size!");
-
-class soSoundIdExchangerNull : public soSoundIdExchanger {
-public:
-    virtual ~soSoundIdExchangerNull();
-    virtual SndID getId(SndID sndID, soModuleAccesser* moduleAccesser);
-    virtual int getStepId(int stepId, soModuleAccesser* moduleAccesser);
-    virtual int getLandingId(int landingId, soModuleAccesser* moduleAccesser);
-    static soSoundIdExchangerNull* getNullInstance();
-};
-
-extern soSoundIdExchangerNull g_soSoundIdExchangerNull;
+class soSoundIdExchanger;
+#ifndef SO_NULL_UNIT // so_null.cpp includes them in its own order
+#include <so/sound/so_sound_id_exchanger.h>
+#include <so/null/so_sound_id_exchanger_null.h>
+#endif
 
 class soSoundModule {
 public:

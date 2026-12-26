@@ -2,7 +2,7 @@
 #define WN_MODULE_ACCESSER_BUILDER_DTOR_OUT_OF_LINE // BYTES: the dummy fighter's destructor calls the module builder destructor
 #define WN_EVENT_UNIT_DTOR_INLINE // BYTES: the module builder destructor expands the event unit destructors
 #define SO_EVENT_OBSERVER_DTOR_INLINE // BYTES: both destructors expand the observer base destructor
-#define FT_POKETRAINER_NULL_SHAKE // the shared null shake module (lbl_27_bss_434)
+#define FT_POKETRAINER_NULL_SHAKE // the shared null shake module (g_soShakeModuleNull)
 #define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: the builder destructors expand the empty param customize module destructor
 #define FT_MODULE_BUILDER
 #define WN_WEAPON_BUILDER

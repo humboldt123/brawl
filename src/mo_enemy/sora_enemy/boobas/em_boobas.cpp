@@ -13,7 +13,7 @@
 
 emBoobas::emBoobas(u32 p1, emCreate* create) :
     Enemy(p1, create, &m_interpolations, &m_areaInstances, m_areaWork, m_targetSearchUnits, m_aiUnits,
-          reinterpret_cast<soArticleMediator*>(lbl_27_bss_1F0), &m_areaWinds, &m_cameraSubjects,
+          reinterpret_cast<soArticleMediator*>(g_soArticleMediatorNull), &m_areaWinds, &m_cameraSubjects,
           reinterpret_cast<soReflectModule*>(g_soReflectModuleNull)),
     m_interpolations(26, 0),
     m_areaInstances(13, 0),

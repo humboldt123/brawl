@@ -26,6 +26,9 @@ struct soEventObserverRegistrationDesc;
 
 class soPostureModule : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soPostureModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soPostureModule() { }
     virtual void init(Vec3f* pos, float lr);
 #ifdef FT_FIGHTER_FIELDS

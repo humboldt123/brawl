@@ -68,7 +68,7 @@ void getScalingFactor(Matrix* matrix, Vec3f* scale);
 // shadow model, and the two draw byte codes whose material ids switchEnvMap shifts.
 // (They are writable data in the original.)
 static u32 g_shadowMdlFileIndex = 10; // lbl_27_data_4A0
-static u8 g_noLoupeNo = 0xFF; // lbl_27_data_4A4
+u8 g_noLoupeNo = 0xFF;
 static const char* g_drawByteCodeNames[2] = { "DrawOpa", "DrawXlu" }; // lbl_27_data_4B8
 
 // The module whose constraint matrices are being set up (recursion guard of setUpConstraintNodeMtx).

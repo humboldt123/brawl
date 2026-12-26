@@ -14,7 +14,7 @@ static const u32 WorkFlag_Reflected = 0x12000006;
 
 emCymal::emCymal(u32 p1, emCreate* create) :
     Enemy(p1, create, &m_interpolations, &m_areaInstances, m_areaWork, m_targetSearchUnits, m_aiUnits,
-          reinterpret_cast<soArticleMediator*>(lbl_27_bss_1F0), lbl_27_bss_A5C, &m_cameraSubjects,
+          reinterpret_cast<soArticleMediator*>(g_soArticleMediatorNull), EM_NO_AREA_WINDS, &m_cameraSubjects,
           reinterpret_cast<soReflectModule*>(g_soReflectModuleNull)),
     m_interpolations(14, 0),
     m_areaInstances(8, 0),

@@ -10,6 +10,7 @@
 #include <wn/wn_inside_event_all_units.h>
 #include <wn/zelda/wn_szerosuit_status_builder.h>
 #include <so/so_array.h>
+#include <so/so_singleton_concrete.h>
 
 struct wnArticleBuildInfo;
 
@@ -77,8 +78,8 @@ class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<1, 2, 3, 0, 0,
 public:
     soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2, const ftResetSlot& slot = ftResetSlot()) :
         m_table((const acAnimCmdConv**)data0, BC::Capacity),
-        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
-               (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
+               (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
         m_interpreter(ftGetManageId(acc),
                       ftNullStackWithReset<acCmdInterpreterStackData>(slot, 0),
                       BC::UnitId, BC::InterpMode, 1.0f, &slot.value) {
@@ -104,8 +105,8 @@ public:
     soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2, const ftResetSlot& slot = ftResetSlot()) :
         m_table((const acAnimCmdConv**)data0, BC::Capacity),
         m_stack(),
-        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
-               (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
+               (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
         m_interpreter(ftGetManageId(acc), ftInterpreterStack(m_stack.get()), BC::UnitId, BC::InterpMode, 1.0f, (slot.value = 0, &slot.value)) {
         soAttributeFlag attr(BC::AttrMask);
         soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };

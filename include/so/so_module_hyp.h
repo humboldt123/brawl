@@ -4,8 +4,10 @@
 // slots that sora_melee code calls are typed, every other slot is a placeholder. Slots are counted from the first
 // virtual function (vtable offset 0x8); the ones with a leading pad carry the soNull base in front (their vptr is at +8).
 
+#ifndef SO_NULL_UNIT // so_null.cpp includes them in its own order
 #include <so/so_module_accesser.h>
 #include <so/slope/so_slope_module_impl.h>
+#endif
 #ifdef SO_LINK_PHYSICS_SLOTS
 #include <mt/mt_vector.h>
 #endif
@@ -321,6 +323,7 @@ struct soDebugModuleHyp {
 
 }  // namespace soHyp
 
+#ifndef SO_NULL_UNIT
 inline soHyp::soPhysicsModuleHyp& getPhysicsModule(soModuleAccesser* acc) { return *static_cast<soHyp::soPhysicsModuleHyp*>(acc->m_enumerationStart->m_physicsModule); }
 inline soHyp::soTargetSearchModuleHyp& getTargetSearchModule(const soModuleAccesser* acc) { return *static_cast<soHyp::soTargetSearchModuleHyp*>(acc->m_enumerationStart->m_targetSearchModule); }
 inline soHyp::soAbnormalModuleHyp& getAbnormalModule(const soModuleAccesser* acc) { return *static_cast<soHyp::soAbnormalModuleHyp*>(acc->m_enumerationStart->m_abnormalModule); }
@@ -338,3 +341,4 @@ inline soHyp::soDebugModuleHyp& getDebugModule(const soModuleAccesser* acc) { re
 inline bool isJostleNull(const soModuleAccesser* acc) { return reinterpret_cast<soNullable*>(acc->m_enumerationStart->m_jostleModule)->isNull(); }
 // The slope module has a header but no getter on the accesser yet.
 inline soSlopeModule& getSlopeModule(const soModuleAccesser* acc) { return *static_cast<soSlopeModule*>(acc->m_enumerationStart->m_slopeModule); }
+#endif

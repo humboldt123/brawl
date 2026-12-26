@@ -30,36 +30,36 @@ public:
 #else
     virtual ~soGenerateArticleManageModule();
 #endif
-    virtual void activate();
-    virtual void deactivate(bool treatAsRemoved); // HYPOTHESIS: the flag says the owner counts as removed (seen in StageObject::deactivate)
+    virtual void activate() SO_INTERFACE_PURE;
+    virtual void deactivate(bool treatAsRemoved) SO_INTERFACE_PURE; // HYPOTHESIS: the flag says the owner counts as removed (seen in StageObject::deactivate)
     // HYPOTHESIS: the second argument is a pointer (the log attack info, null by default) and the third a flag: with that
     // typing the callers get the native register copies (the flag reuses the article id zero, never the pointer zero).
-    virtual soArticle* generate(int articleId, void* logAttackInfo, bool);
-    virtual void have(int articleId, int, int selector, int taskId);
-    virtual void shoot(int articleId, int selector, bool);
-    virtual void changeMotion(int articleId, int motionKind, bool);
-    virtual void setFrame(int articleId, float);
-    virtual void setRate(int articleId, float);
-    virtual void changeStatus(int articleId, int statusKind, int selector);
-    virtual void setVisibilityWhole(int articleId, SO_VISIBILITY_WHOLE_ARG, int selector);
-    virtual void set2nd(int articleId, u8, int selector);
-    virtual void setSituationKind(int articleId, SituationKind);
-    virtual void entry(soArticle*);
-    virtual void eject(int taskId);
-    virtual void remove(int articleId, int selector);
-    virtual void removeExist(int articleId, int selector);
-    virtual void removeExistTaskId(int taskId);
-    virtual bool isExist(int articleId);
-    virtual int getNum(int articleId);
-    virtual bool isGeneratable(int articleId);
-    virtual int getActiveNum(int articleId);
-    virtual int getGenerateMaxNum(int articleId);
-    virtual int getGenerateRestNum(int articleId);
-    virtual soArticle* getArticle(int articleId);
-    virtual soArticle* getArticleFromNo(int articleId, int number);
-    virtual void getArticleList(soArray<soArticle*>*, int articleId, int selector);
-    virtual void setDynamicArticleMediator(soArticleMediator*);
-    virtual void setAutoRecycle(bool);
+    virtual soArticle* generate(int articleId, void* logAttackInfo, bool) SO_INTERFACE_PURE;
+    virtual void have(int articleId, int, int selector, int taskId) SO_INTERFACE_PURE;
+    virtual void shoot(int articleId, int selector, bool) SO_INTERFACE_PURE;
+    virtual void changeMotion(int articleId, int motionKind, bool) SO_INTERFACE_PURE;
+    virtual void setFrame(int articleId, float) SO_INTERFACE_PURE;
+    virtual void setRate(int articleId, float) SO_INTERFACE_PURE;
+    virtual void changeStatus(int articleId, int statusKind, int selector) SO_INTERFACE_PURE;
+    virtual void setVisibilityWhole(int articleId, SO_VISIBILITY_WHOLE_ARG, int selector) SO_INTERFACE_PURE;
+    virtual void set2nd(int articleId, u8, int selector) SO_INTERFACE_PURE;
+    virtual void setSituationKind(int articleId, SituationKind) SO_INTERFACE_PURE;
+    virtual void entry(soArticle*) SO_INTERFACE_PURE;
+    virtual void eject(int taskId) SO_INTERFACE_PURE;
+    virtual void remove(int articleId, int selector) SO_INTERFACE_PURE;
+    virtual void removeExist(int articleId, int selector) SO_INTERFACE_PURE;
+    virtual void removeExistTaskId(int taskId) SO_INTERFACE_PURE;
+    virtual bool isExist(int articleId) SO_INTERFACE_PURE;
+    virtual int getNum(int articleId) SO_INTERFACE_PURE;
+    virtual bool isGeneratable(int articleId) SO_INTERFACE_PURE;
+    virtual int getActiveNum(int articleId) SO_INTERFACE_PURE;
+    virtual int getGenerateMaxNum(int articleId) SO_INTERFACE_PURE;
+    virtual int getGenerateRestNum(int articleId) SO_INTERFACE_PURE;
+    virtual soArticle* getArticle(int articleId) SO_INTERFACE_PURE;
+    virtual soArticle* getArticleFromNo(int articleId, int number) SO_INTERFACE_PURE;
+    virtual void getArticleList(soArray<soArticle*>*, int articleId, int selector) SO_INTERFACE_PURE;
+    virtual void setDynamicArticleMediator(soArticleMediator*) SO_INTERFACE_PURE;
+    virtual void setAutoRecycle(bool) SO_INTERFACE_PURE;
 };
 // The null module of sora_melee: an enemy without articles has it in its module accesser (Enemy::shoot / addParts test
 // for it with a dynamic_cast).

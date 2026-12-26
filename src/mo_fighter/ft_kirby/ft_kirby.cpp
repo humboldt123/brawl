@@ -1566,7 +1566,7 @@ struct KirbyInput {
 };
 
 extern "C" {
-extern unsigned char g_ftRobotNullArticleStorage[];
+extern unsigned char g_soArticleNull[];
 void __ct__26soArticleDeactivateCheckerFv(void*);
 void __dt__26soArticleDeactivateCheckerFv(void*, short);
 bool __cl__26soArticleDeactivateCheckerFP9soArticle(void*, soArticle*);
@@ -1804,12 +1804,12 @@ inline soArticle* allocate(char* p, KirbyInput* input, Status& status,
                            const Deactivation& deactivation) {
     if (Kind == 11) {
         if (input->unkD8->obj84->getEtcArchiveId__24soResourceIdAccesserImplFv(11) >= 2)
-            return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+            return reinterpret_cast<soArticle*>(g_soArticleNull);
         if (createItem__23soArticleMediatorHelperFiii(0x59, 0xB, input->unk8->getId()) == 0)
-            return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+            return reinterpret_cast<soArticle*>(g_soArticleNull);
         return reinterpret_cast<soArticle*>(castArticle__23soArticleMediatorHelperFP8BaseItem());
     }
-    if (Kind >= 12) return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+    if (Kind >= 12) return reinterpret_cast<soArticle*>(g_soArticleNull);
     typename SelectorType<Kind>::Type selector;
     Weapon* owner = Pool<Kind>::find(p, selector, Search());
 
@@ -1821,7 +1821,7 @@ inline soArticle* allocate(char* p, KirbyInput* input, Status& status,
         }
         if (!owner) {
             selector.release(-1);
-            return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+            return reinterpret_cast<soArticle*>(g_soArticleNull);
         }
         deactivation(owner);
     }
@@ -1833,7 +1833,7 @@ inline soArticle* allocate(char* p, KirbyInput* input, Status& status,
     }
 
     selector.release(-1);
-    return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+    return reinterpret_cast<soArticle*>(g_soArticleNull);
 }
 }
 
@@ -1908,7 +1908,7 @@ extern "C" soArticle* fn_96_F970(char* p, unsigned kind, KirbyInput* input) {
         return allocate<16>(p, input, status, Activation<16>(), Deactivation());
     }
     default:
-        return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+        return reinterpret_cast<soArticle*>(g_soArticleNull);
     }
 }
 }

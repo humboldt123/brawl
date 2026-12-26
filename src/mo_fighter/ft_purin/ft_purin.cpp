@@ -310,7 +310,7 @@ static inline T ftPurinSlotUnused(T value, const soIntToType<S>&, const soIntToT
     FT_PURIN_UNUSED_SLOT(15, value) FT_PURIN_UNUSED_SLOT(16, value)
 
 static soArticle* ftPurinNullArticle() {
-    return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+    return reinterpret_cast<soArticle*>(g_soArticleNull);
 }
 
 // The first inactive article, else the oldest active one deactivated (the find tag is the third byte of the case).

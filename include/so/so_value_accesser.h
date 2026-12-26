@@ -4,11 +4,16 @@
 
 #include <StaticAssert.h>
 #include <so/so_null.h>
+#ifndef SO_NULL_UNIT // so_null.cpp includes it in its own order
 #include <so/so_module_accesser.h>
+#endif
 #include <types.h>
 
 class soParamAccesser : private soNull, public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soParamAccesser(bool isNull = false) : soNullable(isNull) { }
+#endif
 #ifdef WN_WEAPON_BUILDER
     soParamAccesser() : soNullable(false) { }
 #endif
@@ -30,11 +35,14 @@ public:
 
 class soParamAccesserNull : public soParamAccesser {
 public:
-    virtual ~soParamAccesserNull();
-    virtual float getParamFloat(soModuleAccesser* moduleAccesser, s32 p2, s32 p3 = 0);
-    virtual s32 getParamInt(soModuleAccesser* moduleAccesser, s32 p2, s32 p3 = 0);
-    virtual void* getParamIndefinite(soModuleAccesser* moduleAccesser, s32 p2, s32 p3 = 0);
+#ifdef SO_NULL_UNIT
+    soParamAccesserNull() : soParamAccesser(true) { }
+#endif
     static soParamAccesserNull* getNullInstance();
+    virtual ~soParamAccesserNull() { }
+    virtual float getParamFloat(soModuleAccesser* moduleAccesser, s32 p2, s32 p3 = 0) { return 0.0f; }
+    virtual s32 getParamInt(soModuleAccesser* moduleAccesser, s32 p2, s32 p3 = 0) { return 0; }
+    virtual void* getParamIndefinite(soModuleAccesser* moduleAccesser, s32 p2, s32 p3 = 0) { return NULL; }
 };
 
 extern soParamAccesserNull g_soParamAccesserNull;

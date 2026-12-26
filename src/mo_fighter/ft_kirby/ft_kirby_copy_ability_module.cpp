@@ -221,7 +221,7 @@ struct ftKirbyData : ftData {
     soVisibilityData** copyVisibilityData; // 0x144
     void** copyModelData;                  // 0x148
 };
-extern char lbl_27_bss_DBC[]; // the null animation object cache module (soMotionAnimObjCacheModuleNull)
+extern char g_soMotionAnimObjCacheModuleNull[]; // the null animation object cache module (soMotionAnimObjCacheModuleNull)
 
 // Starts the motion again on the new body where the old body's motion stood.
 static inline void restartMotion(soMotionModule& motion, const soMotionChangeParam& param) {
@@ -333,7 +333,7 @@ void ftKirbyCopyAbilityModule::changeCopyAbility(int copyKind, int playerNo, boo
             float frame = motion.getFrame();
             float rate = motion.getRate();
             bool envMap = m_moduleAccesser->getModelModule().isEnvMap();
-            m_animObjCacheModule = m_moduleAccesser->getMotionModule().setAnimObjCacheModule(lbl_27_bss_DBC);
+            m_animObjCacheModule = m_moduleAccesser->getMotionModule().setAnimObjCacheModule(g_soMotionAnimObjCacheModuleNull);
             m_anmObjChrBlend = m_moduleAccesser->getMotionModule().detachAnmObjChrBlend();
             m_scnMdl = m_moduleAccesser->getModelModule().detachScnMdl(&m_modelInfo);
             static_cast<soPhysicsModule*>(m_moduleAccesser->m_enumerationStart->m_physicsModule)->destructController();

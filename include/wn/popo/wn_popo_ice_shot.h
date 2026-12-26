@@ -127,7 +127,7 @@ class soAreaModuleBuilder<wnPopoIceShotModuleAccesserBuildConfig> {
     u8 unk0[3];
 public:
     soAreaModuleBuilder(soModuleAccesser*, u8, soEventObserverRegistrationDesc*) { }
-    void* getModule() { return lbl_27_bss_598; }
+    void* getModule() { return g_soAreaModuleNull; }
 };
 #endif
 

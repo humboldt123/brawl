@@ -4,17 +4,18 @@
 
 class soModuleAccesser;
 class soKineticEnergy;
-template <typename T> class soArray;
+#include <ft/builder/ft_kinetic_mediator.h>
 
-class soKineticMediatorNull {
+class soKineticMediatorNull : public soKineticMediator {
 public:
-    virtual void changeKinetic(int, soModuleAccesser*);
-    virtual void updateEnergy(soModuleAccesser*);
-    virtual void updateEnergy(soModuleAccesser*, u32);
-    virtual void updateEnergy(soArray<soKineticEnergy**>*, soModuleAccesser*);
-    virtual void postUpdateEnergy();
-    virtual void addSpeed(void*, soModuleAccesser*);
-    virtual void addSpeedOutside(int, void*, soModuleAccesser*);
-    virtual void notifyEventChangeStatus(void*, void*, const void*, void*);
-    virtual int getMediateNum();
+    soKineticMediatorNull() { }
+    virtual void changeKinetic(int, soModuleAccesser*) { }
+    virtual void updateEnergy2(soArray<soKineticEnergy**>*, soModuleAccesser*) { }
+    virtual void updateEnergy1(soModuleAccesser*, soKineticAttributeMask) { }
+    virtual void updateEnergy(soModuleAccesser*) { }
+    virtual void postUpdateEnergy() { }
+    virtual void addSpeed(void*, soModuleAccesser*) { }
+    virtual void addSpeedOutside(int, void*, soModuleAccesser*) { }
+    virtual void notifyEventChangeStatus(void*, void*, const void*, void*) { }
+    virtual int getMediateNum() { return 0; }
 };

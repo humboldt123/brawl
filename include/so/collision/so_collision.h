@@ -15,8 +15,8 @@ struct clTarget {
     int m_0;
     int m_4;
 
-#ifdef YK_STAGE_INLINE // the stage RELs emit these two inline (YK_STAGE_INLINE is defined by the stage units that need it)
-#ifdef YK_CLTARGET_4_FIRST // the constructor of some stage RELs writes the second member first
+#if defined(YK_STAGE_INLINE) || defined(SO_NULL_UNIT) // the stage RELs emit these two inline (YK_STAGE_INLINE is defined by the stage units that need it)
+#if defined(YK_CLTARGET_4_FIRST) || defined(SO_NULL_UNIT) // the constructor of some stage RELs writes the second member first
     clTarget() {
         m_4 = -1;
         m_0 = -1;

@@ -87,7 +87,6 @@
 #include <em/em_scaled_value.h>
 #include <types.h>
 
-extern char g_soTeamModuleNullArg[];
 
 // HYPOTHESIS: the item generation sheets of no stage (0xff) at levels 0 and 1; the same pair is built by the stage loader
 // (st_loader_stage.cpp) and the other units that include the item headers. Nothing in this unit reads them.
@@ -221,7 +220,7 @@ inline soDamageTransactor* getNullTransactor();
 
 emDamageModuleImpl::emDamageModuleImpl(soModuleAccesser* acc, soArray<soDamage>* damages)
     : soDamageModuleImpl(acc, damages, &static_cast<soDamageEffectorImpl&>(*this), getNullTransactor(),
-                         reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg)),
+                         reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull)),
       soAnimCmdEventObserver(static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), static_cast<s8>(-1)) {
     m_damageReactState = -1;
     initDamageAttackInfo();

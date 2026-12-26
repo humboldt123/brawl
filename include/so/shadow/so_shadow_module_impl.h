@@ -13,21 +13,21 @@ class soShadowModule {
 public:
     // Inline: the game has no out-of-line soShadowModule destructor; soShadowModuleImpl's inlines it.
     virtual ~soShadowModule() { }
-    virtual void activate();
-    virtual void deactivate();
-    virtual void setActive(bool);
-    virtual void setActiveStatus(int status);
-    virtual void update();
-    virtual void setSize(float);
-    virtual void setNode(int node);
-    virtual void setSizeMinMax(float, float);
-    virtual void setYOffset(float);
-    virtual void setGroundRef(int);
-    virtual void setSizeMul(float);
-    virtual void setGroundPokemon(int);
-    virtual int getMode(); // maybe static? unsure.
-    virtual void setIgnoreMode(int);
-    virtual bool isDispProjection();
+    virtual void activate() SO_INTERFACE_PURE;
+    virtual void deactivate() SO_INTERFACE_PURE;
+    virtual void setActive(bool) SO_INTERFACE_PURE;
+    virtual void setActiveStatus(int status) SO_INTERFACE_PURE;
+    virtual void update() SO_INTERFACE_PURE;
+    virtual void setSize(float) SO_INTERFACE_PURE;
+    virtual void setNode(int node) SO_INTERFACE_PURE;
+    virtual void setSizeMinMax(float, float) SO_INTERFACE_PURE;
+    virtual void setYOffset(float) SO_INTERFACE_PURE;
+    virtual void setGroundRef(int) SO_INTERFACE_PURE;
+    virtual void setSizeMul(float) SO_INTERFACE_PURE;
+    virtual void setGroundPokemon(int) SO_INTERFACE_PURE;
+    virtual int getMode() SO_INTERFACE_PURE; // maybe static? unsure.
+    virtual void setIgnoreMode(int) SO_INTERFACE_PURE;
+    virtual bool isDispProjection() SO_INTERFACE_PURE;
 };
 
 class soShadowModuleImpl: public soShadowModule, public soStatusEventObserver, public soAnimCmdEventObserver, public soModelEventObserver {
@@ -83,27 +83,6 @@ public:
 // Class is actually 0x45, but the extra space is padded out in Brawl anyway.
 static_assert(sizeof(soShadowModuleImpl) == 0x48, "Class is wrong size!");
 
-#ifdef IT_ITEM_OBSERVER_CTORS
-class soShadowModuleNull : public soShadowModule {
-#else
-class soShadowModuleNull : soShadowModule {
+#ifndef SO_NULL_UNIT // so_null.cpp includes it in its own order
+#include <so/null/so_shadow_module_null.h>
 #endif
-public:
-    virtual ~soShadowModuleNull();
-    virtual void activate();
-    virtual void deactivate();
-    virtual void setActive(bool);
-    virtual void setActiveStatus(int status);
-    virtual void update();
-    virtual void setSize(float);
-    virtual void setNode(int node);
-    virtual void setSizeMinMax(float, float);
-    virtual void setYOffset(float);
-    virtual void setGroundRef(int);
-    virtual void setSizeMul(float);
-    virtual void setGroundPokemon(int);
-    virtual int getMode(); // maybe static? unsure.
-    virtual void setIgnoreMode(int);
-    virtual bool isDispProjection();
-    static soShadowModuleNull* getNullInstance();
-};

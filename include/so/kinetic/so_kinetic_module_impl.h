@@ -12,33 +12,42 @@ class soKineticMediator;
 
 class soKineticModule : public soNullable {
 public:
-    virtual void activate();
-    virtual void deactivate();
-    virtual void addEnergy(soKineticEnergy* kineticEnergy, int, soKineticEnergy::AttributeFlag, short);
-    virtual void eraseEnergy(int index);
-    virtual void eraseEnergyAll();
-    virtual soKineticEnergy* getEnergy(int index);
-    virtual bool isContain(int index);
-    virtual void updateEnergy(soModuleAccesser* moduleAccesser, soKineticEnergy::AttributeFlag);
-    virtual void clearSpeedAll();
-    virtual void suspendEnergyAll();
-    virtual void resumeEnergyAll();
-    virtual void unableEnergyAll();
+#ifdef SO_NULL_UNIT
+    soKineticModule(bool isNull = false) : soNullable(isNull) { }
+    // BYTES: not virtual (no slot in the table); the null class destructor is then an implicit one.
+    ~soKineticModule() { }
+#endif
+    virtual void activate() SO_INTERFACE_PURE;
+    virtual void deactivate() SO_INTERFACE_PURE;
+#ifdef SO_NULL_UNIT
+    virtual int addEnergy(soKineticEnergy* kineticEnergy, int, soKineticEnergy::AttributeFlag, short) SO_INTERFACE_PURE;
+#else
+    virtual void addEnergy(soKineticEnergy* kineticEnergy, int, soKineticEnergy::AttributeFlag, short) SO_INTERFACE_PURE;
+#endif
+    virtual void eraseEnergy(int index) SO_INTERFACE_PURE;
+    virtual void eraseEnergyAll() SO_INTERFACE_PURE;
+    virtual soKineticEnergy* getEnergy(int index) SO_INTERFACE_PURE;
+    virtual bool isContain(int index) SO_INTERFACE_PURE;
+    virtual void updateEnergy(soModuleAccesser* moduleAccesser, soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual void clearSpeedAll() SO_INTERFACE_PURE;
+    virtual void suspendEnergyAll() SO_INTERFACE_PURE;
+    virtual void resumeEnergyAll() SO_INTERFACE_PURE;
+    virtual void unableEnergyAll() SO_INTERFACE_PURE;
     // Nonvirtual indexed helper, named by the symbol map and fighter callers.
     void unableEnergy(int index);
     void enableEnergy(int index);
-    virtual Vec2f getSumSpeed(soKineticEnergy::AttributeFlag);
-    virtual Vec3f getSumSpeed3f(soKineticEnergy::AttributeFlag);
-    virtual Vec3f getSumRotation(soKineticEnergy::AttributeFlag);
-    virtual void setConsiderGroundFriction(bool, soKineticEnergy::AttributeFlag);
-    virtual void mulSpeed(Vec3f* speed, soKineticEnergy::AttributeFlag);
-    virtual void mulAccel(Vec3f* accel, soKineticEnergy::AttributeFlag);
-    virtual void reflectSpeed(Vec3f* speed, soKineticEnergy::AttributeFlag);
-    virtual void reflectAccel(Vec3f* accel, soKineticEnergy::AttributeFlag);
-    virtual void changeKinetic(int kineticType, soModuleAccesser* moduleAccesser);
+    virtual Vec2f getSumSpeed(soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual Vec3f getSumSpeed3f(soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual Vec3f getSumRotation(soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual void setConsiderGroundFriction(bool, soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual void mulSpeed(Vec3f* speed, soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual void mulAccel(Vec3f* accel, soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual void reflectSpeed(Vec3f* speed, soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual void reflectAccel(Vec3f* accel, soKineticEnergy::AttributeFlag) SO_INTERFACE_PURE;
+    virtual void changeKinetic(int kineticType, soModuleAccesser* moduleAccesser) SO_INTERFACE_PURE;
     virtual int getKineticType();
-    virtual void addSpeed(Vec3f* speed, soModuleAccesser* moduleAccesser);
-    virtual void addSpeedOutside(soKineticEnergy::OutsideType, Vec3f* speed);
+    virtual void addSpeed(Vec3f* speed, soModuleAccesser* moduleAccesser) SO_INTERFACE_PURE;
+    virtual void addSpeedOutside(soKineticEnergy::OutsideType, Vec3f* speed) SO_INTERFACE_PURE;
 };
 static_assert(sizeof(soKineticModule) == 8, "Class is wrong size!");
 
@@ -69,7 +78,11 @@ public:
 
     virtual void activate();
     virtual void deactivate();
+#ifdef SO_NULL_UNIT
+    virtual int addEnergy(soKineticEnergy* kineticEnergy, int, soKineticEnergy::AttributeFlag, short);
+#else
     virtual void addEnergy(soKineticEnergy* kineticEnergy, int, soKineticEnergy::AttributeFlag, short);
+#endif
     virtual void eraseEnergy(int index);
     virtual void eraseEnergyAll();
     virtual soKineticEnergy* getEnergy(int index);

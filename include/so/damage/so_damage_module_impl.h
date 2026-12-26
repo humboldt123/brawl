@@ -29,9 +29,12 @@ class soDamageTransactor;
 #ifdef SO_DAMAGE_MODULE_PRIVATE_NULL_BASE
 class soDamageModule : private soNull, public soNullable {
 #else
-class soDamageModule : public soNull, public soNullable {
+class soDamageModule : SO_NULL_BASE_ACCESS soNull, public soNullable {
 #endif
 public:
+#ifdef SO_NULL_UNIT
+    soDamageModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soDamageModule();
     virtual void activate(float damage);
     virtual void deactivate();
@@ -89,7 +92,9 @@ public:
 static_assert(sizeof(soDamageModule) == 12, "Class is wrong size!");
 
 #include <so/damage/so_damage_transactor_actor.h>
+#ifndef SO_NULL_UNIT // so_null.cpp includes it in its own order
 #include <so/damage/so_damage_transactor_null.h>
+#endif
 #include <so/damage/so_damage_effector_impl.h>
 
 class soDamageModuleImpl : public soDamageModule, public soCollisionHitEventObserver, public soStatusEventObserver, public soEventPresenter<soDamageEventObserver>, public soAnimCmdEventObserver {

@@ -11,8 +11,8 @@
 
 // HYPOTHESIS: the default ground condition checker of sora_melee (.bss 0x2AC, 0x10 bytes; its class is not known, the
 // interface is abstract), which every enemy ground module uses.
-extern char lbl_27_bss_2AC[];
-#define EM_DEFAULT_GROUND_CONDITION_CHECKER reinterpret_cast<soGroundConditionChecker*>(lbl_27_bss_2AC)
+extern char g_soGroundConditionCheckerNull[];
+#define EM_DEFAULT_GROUND_CONDITION_CHECKER reinterpret_cast<soGroundConditionChecker*>(g_soGroundConditionCheckerNull)
 
 static const u32 WorkFlag_Front = 0x12000003; // the enemy faces the camera (see Enemy::getEmTopNRot)
 

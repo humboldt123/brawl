@@ -7,6 +7,10 @@
 // HYPOTHESIS: field grouping follows copies; field meanings remain unknown.
 class soPhysicsIKHandle {
 public:
+#ifdef SO_NULL_UNIT
+    // BYTES: the null array guards its default element, so the class has a constructor; it writes nothing.
+    soPhysicsIKHandle() { }
+#endif
     u32 unk0;
     struct { u32 unk0, unk4; } unk4;
     u32 unkc;

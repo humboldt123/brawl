@@ -5,10 +5,10 @@
 #include <so/so_value_accesser.h>
 
 // HYPOTHESIS: the shared empty shake-term array passed to the simple base.
-extern soArrayNull<soShakeTerm> lbl_27_bss_8E4;
+#include <so/so_singleton_concrete.h>
 
 soShakeModuleImpl::soShakeModuleImpl(soModuleAccesser* moduleAccesser, soArray<soShakeTerm>* terms, void* shakeData)
-    : soShakeModuleSimple(moduleAccesser, &lbl_27_bss_8E4, 0),
+    : soShakeModuleSimple(moduleAccesser, &soSingletonConcrete<soArrayNull<soShakeTerm> >::ms_instance, 0),
       soAnimCmdEventObserver(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), (s8)-1),
       m_terms(terms), m_kind(-1) {
     if (shakeData != 0) {

@@ -16,15 +16,14 @@
 #include <types.h>
 
 // HYPOTHESIS: the null objects that are passed to the base class.
-extern soArrayNull<soInterpolation<Vec3f> > lbl_27_bss_A9C;
-extern soEventObserverRegistrationDescNull g_soTeamModuleNullArg;
+#include <so/so_singleton_concrete.h>
 
 // HYPOTHESIS: soPostureModuleSimple::interpolate, see so_posture_module_simple.cpp.
 extern "C" void fn_27_254BC(soPostureModuleSimple* self, float scale);
 
 soPostureModuleImpl::soPostureModuleImpl(soModuleAccesser* moduleAccesser, soArray<soInterpolation<Vec3f> >* interpolationArray,
                                          soEventObserverRegistrationDesc* registrationDesc) :
-    soPostureModuleSimple(moduleAccesser, &lbl_27_bss_A9C, &g_soTeamModuleNullArg),
+    soPostureModuleSimple(moduleAccesser, &soSingletonConcrete<soArrayNull<soInterpolation<Vec3f> > >::ms_instance, &g_soEventObserverRegistrationDescNull),
     soStatusEventObserver(registrationDesc->checkStatus() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)1),
     soAnimCmdEventObserver(registrationDesc->checkAnimCmd() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)-1),
     m_interpolationArray(interpolationArray),

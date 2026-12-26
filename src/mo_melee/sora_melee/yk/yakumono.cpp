@@ -24,43 +24,42 @@ public:
 static ykHeapModuleImpl s_heapModule;
 
 // The null instances of the modules a Yakumono does not have (so_null.cpp; named after the constructor slot they fill).
-extern char lbl_27_bss_31C[]; // motion
-extern char lbl_27_bss_344[]; // ground
-extern char g_soCollisionAbsorberModuleNull[];
-extern char lbl_27_bss_3BC[]; // collision catch
+extern char g_soMotionModuleNull[]; // motion
+extern char g_soGroundModuleNull[]; // ground
+extern char g_soCollisionShieldModuleNull[];
+extern char g_soCollisionCatchModuleNull[]; // collision catch
 extern char g_soCollisionSearchModuleNull[];
-extern char lbl_27_bss_3F4[]; // catch
-extern char lbl_27_bss_404[]; // capture
-extern char lbl_27_bss_414[]; // stop
-extern char lbl_27_bss_424[]; // turn
-extern char lbl_27_bss_434[]; // shake
-extern char lbl_27_bss_458[]; // link
-extern char lbl_27_bss_46C[]; // visibility
-extern char lbl_27_bss_47C[]; // controller
-extern char lbl_27_bss_48C[]; // camera
-extern char lbl_27_bss_4A0[]; // work manage
+extern char g_soCatchModuleNull[]; // catch
+extern char g_soCaptureModuleNull[]; // capture
+extern char g_soStopModuleNull[]; // stop
+extern char g_soTurnModuleNull[]; // turn
+extern char g_soShakeModuleNull[]; // shake
+extern char g_soLinkModuleNull[]; // link
+extern char g_soVisibilityModuleNull[]; // visibility
+extern char g_soControllerModuleNull[]; // controller
+extern char g_soCameraModuleNull[]; // camera
+extern char g_soWorkManageModuleNull[]; // work manage
 extern char g_soDebugModuleNull[];
-extern char lbl_27_bss_4D0[]; // animation command
-extern char lbl_27_bss_4E8[]; // status
+extern char g_soAnimCmdModuleNull[]; // animation command
+extern char g_soStatusModuleNull[]; // status
 extern char lbl_27_bss_170[]; // general term decide
-extern char lbl_27_bss_518[]; // switch decide
-extern char lbl_27_bss_530[]; // kinetic
+extern char g_soSwitchDecideModuleNull[]; // switch decide
+extern char g_soKineticModuleNull[]; // kinetic
 extern char g_soGenerateArticleManageModuleNull[];
-extern char lbl_27_bss_584[]; // combo
+extern char g_soComboModuleNull[]; // combo
 extern char g_soTerritoryModuleNull[];
 extern char g_soTargetSearchModuleNull[];
-extern char lbl_27_bss_5EC[]; // physics
-extern char lbl_27_bss_604[]; // slope
-extern char lbl_27_bss_614[]; // shadow
+extern char g_soPhysicsModuleNull[]; // physics
+extern char g_soSlopeModuleNull[]; // slope
+extern char g_soShadowModuleNull[]; // shadow
 extern char g_soItemManageModuleNull[];
-extern char lbl_27_bss_640[]; // color blend
-extern char lbl_27_bss_654[]; // jostle
-extern char lbl_27_bss_66C[]; // abnormal
-extern char lbl_27_bss_684[]; // slow
+extern char g_soColorBlendModuleNull[]; // color blend
+extern char g_soJostleModuleNull[]; // jostle
+extern char g_soAbnormalModuleNull[]; // abnormal
+extern char g_soSlowModuleNull[]; // slow
 extern char g_soReflectModuleNull[];
-extern char lbl_27_bss_6D0[]; // param customize
-extern char lbl_27_bss_A9C[]; // soArrayNull<soInterpolation<Vec3f> >
-extern char g_soTeamModuleNullArg[]; // soEventObserverRegistrationDescNull
+extern char g_soParamCustomizeModuleNull[]; // param customize
+#include <so/so_singleton_concrete.h>
 extern soEventObserverRegistrationDesc* lbl_27_data_54C60;
 
 Yakumono::Yakumono(ykInitInfo* info, const char* name, soCollisionAttackModule* attackModule, void* hitModule,
@@ -74,61 +73,61 @@ Yakumono::Yakumono(ykInitInfo* info, const char* name, soCollisionAttackModule* 
         this,
         &g_soResourceModuleNull,
         &m_modelModule,
-        (soMotionModule*)lbl_27_bss_31C,
+        (soMotionModule*)g_soMotionModuleNull,
         &m_postureModule,
-        (soGroundModule*)lbl_27_bss_344,
+        (soGroundModule*)g_soGroundModuleNull,
         &m_situationModule,
         &m_teamModule,
         attackModule,
         (soCollisionHitModule*)hitModule,
-        (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
-        (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
-        (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
-        lbl_27_bss_3BC,
+        (soCollisionShieldModule*)g_soCollisionShieldModuleNull,
+        (soCollisionShieldModule*)g_soCollisionShieldModuleNull,
+        (soCollisionShieldModule*)g_soCollisionShieldModuleNull,
+        g_soCollisionCatchModuleNull,
         (soCollisionSearchModule*)g_soCollisionSearchModuleNull,
         (soDamageModule*)damageModule,
-        lbl_27_bss_3F4,
-        lbl_27_bss_404,
-        (soStopModule*)lbl_27_bss_414,
-        lbl_27_bss_424,
-        lbl_27_bss_434,
+        g_soCatchModuleNull,
+        g_soCaptureModuleNull,
+        (soStopModule*)g_soStopModuleNull,
+        g_soTurnModuleNull,
+        g_soShakeModuleNull,
         (soSoundModule*)soundModule,
-        (soLinkModule*)lbl_27_bss_458,
-        (soVisibilityModule*)lbl_27_bss_46C,
-        (soControllerModule*)lbl_27_bss_47C,
-        (soCameraModule*)lbl_27_bss_48C,
-        (soWorkManageModule*)lbl_27_bss_4A0,
+        (soLinkModule*)g_soLinkModuleNull,
+        (soVisibilityModule*)g_soVisibilityModuleNull,
+        (soControllerModule*)g_soControllerModuleNull,
+        (soCameraModule*)g_soCameraModuleNull,
+        (soWorkManageModule*)g_soWorkManageModuleNull,
         g_soDebugModuleNull,
-        (soAnimCmdModule*)lbl_27_bss_4D0,
-        (soStatusModule*)lbl_27_bss_4E8,
+        (soAnimCmdModule*)g_soAnimCmdModuleNull,
+        (soStatusModule*)g_soStatusModuleNull,
         lbl_27_bss_170,
-        lbl_27_bss_518,
-        (soKineticModule*)lbl_27_bss_530,
+        g_soSwitchDecideModuleNull,
+        (soKineticModule*)g_soKineticModuleNull,
         &m_eventManageModule,
         g_soGenerateArticleManageModuleNull,
         &m_effectModule,
-        lbl_27_bss_584,
+        g_soComboModuleNull,
         (soAreaModule*)areaModule,
         g_soTerritoryModuleNull,
         g_soTargetSearchModuleNull,
-        lbl_27_bss_5EC,
-        lbl_27_bss_604,
-        (soShadowModule*)lbl_27_bss_614,
+        g_soPhysicsModuleNull,
+        g_soSlopeModuleNull,
+        (soShadowModule*)g_soShadowModuleNull,
         (soItemManageModule*)g_soItemManageModuleNull,
-        (soColorBlendModule*)lbl_27_bss_640,
-        lbl_27_bss_654,
-        lbl_27_bss_66C,
-        (soSlowModule*)lbl_27_bss_684,
+        (soColorBlendModule*)g_soColorBlendModuleNull,
+        g_soJostleModuleNull,
+        g_soAbnormalModuleNull,
+        (soSlowModule*)g_soSlowModuleNull,
         g_soReflectModuleNull,
         &s_heapModule,
-        (soParamCustomizeModule*)lbl_27_bss_6D0,
+        (soParamCustomizeModule*)g_soParamCustomizeModuleNull,
         &m_glowModule),
     m_data(static_cast<ykData*>(info->m_work)),
     m_eventManageModule(&m_eventUnitList),
     m_hitEventUnit(m_eventManageModule.getManageId(), 0),
     m_attackEventUnit(m_eventManageModule.getManageId(), 1),
-    m_postureModule(&moduleAccesser, (soArray<soInterpolation<Vec3f> >*)lbl_27_bss_A9C,
-                    (soEventObserverRegistrationDesc*)g_soTeamModuleNullArg),
+    m_postureModule(&moduleAccesser, (soArray<soInterpolation<Vec3f> >*)&soSingletonConcrete<soArrayNull<soInterpolation<Vec3f> > >::ms_instance,
+                    (soEventObserverRegistrationDesc*)&g_soEventObserverRegistrationDescNull),
     m_team(info->m_unk8),
     m_teamModule(&m_team, &m_team, &m_team, &moduleAccesser, lbl_27_data_54C60),
     m_situationModule(-1, &moduleAccesser, lbl_27_data_54C60),

@@ -82,13 +82,12 @@ static inline void getSelfCenterPos(soModuleAccesser* acc, Vec3f& center) {
     center = emExternalValueAccesser::getCenterPos(&getEnemy(acc));
 }
 
-extern char g_soTeamModuleNullArg[];
 
 emAreaModuleImpl::emAreaModuleImpl(soModuleAccesser* acc, int areaNum, void* areaParams, void* targetRanges,
                                    soArray<soAreaInstance>* instances, void* areaWork, void* wind)
     : soAreaModuleImpl(acc, soAreaData::Category_Enemy, instances, &m_contactLogs, &m_envChecker,
                        static_cast<soArray<soAreaWind>*>(wind),
-                       reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg), -1),
+                       reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull), -1),
       m_moduleAccesser(acc), m_areaParams(static_cast<emAreaParam*>(areaParams)), m_contactLogs(0), m_envChecker() {
     m_areas.set(static_cast<soAreaData*>(areaWork), areaNum);
     m_targetRanges = static_cast<float*>(targetRanges);
