@@ -15,7 +15,13 @@ namespace nw4r {
             T* m_dataPtr;
 
         public:
+#ifdef NW4R_G3D_RES_COMMON_NO_INIT
+            // Opt-in per unit: the empty constructor. MuObject::changeMaterialTex declares a ResTex before
+            // the calls that precede its first assignment, and nothing is stored at the declaration.
+            inline ResCommon() {}
+#else
             inline ResCommon() { m_dataPtr = NULL; }
+#endif
             inline ResCommon(void* data) : m_dataPtr(static_cast<T*>(data)) {}
             inline ResCommon(const void* data) : m_dataPtr(static_cast<T*>(data)) {}
 

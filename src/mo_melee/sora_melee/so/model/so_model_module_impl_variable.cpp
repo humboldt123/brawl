@@ -1,3 +1,4 @@
+#define WN_ARTICLE_ANIMCMD_INT // the anim cmd observer's last parameter is int, so the base class notifyEventAnimCmd is overridden
 #include <mt/mt_matrix.h>
 #include <mt/mt_vector.h>
 #include <so/model/so_model_module_impl.h>

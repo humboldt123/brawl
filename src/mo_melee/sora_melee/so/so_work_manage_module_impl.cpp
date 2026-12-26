@@ -1,3 +1,4 @@
+#define WN_ARTICLE_ANIMCMD_INT // the callback of so/anim/so_anim_cmd_event_presenter.h takes an int, as the module does
 #include <mt/mt_prng.h>
 #include <so/work/so_work_manage_module_impl.h>
 #include <ac/ac_anim_cmd_impl.h>
@@ -170,7 +171,10 @@ bool soWorkManageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesse
         } else if (acmd->getType() == 14) {
             WORK_OF(index)->divIntWork(value, WORK_VAR(index));
         } else {
-            setInt(abs(value), index);
+            if (value < 0) {
+                value = -value;
+            }
+            setInt(value, index);
         }
         return true;
     }
@@ -419,80 +423,6 @@ extern "C" Self* __ct__22soWorkManageModuleImplFP16soModuleAccesserPv(Self* self
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_A1E80 {
-class soAnimCmdEventObserver;
-
-template <class T>
-struct soEventObserver {
-    static void __vt(int, int);
-};
-
-extern "C" void* getInstance__13soEventSystemFv();
-extern "C" void* getManager__13soEventSystemFl(void*, long);
-extern "C" void __dl__FPv(void*);
-
-struct EvSys {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual u32 v6(s16 id);
-};
-
-struct EvMgr {
-    virtual void a0();
-    virtual void a1();
-    virtual void a2();
-    virtual void a3(s16 x, s16 y);
-};
-
-struct Obj {
-    char pad0[0x10];
-    void* vtbl; // 0x10
-    s16 m4;     // 0x14
-    s16 m6;     // 0x16
-    s16 m8;     // 0x18
-};
-
-extern "C" Obj* __dt__22soWorkManageModuleImplFv(Obj* p, s32 flag) {
-    if (p) {
-        s32 t = (s32)p + 0x10;
-        if ((t != 0) && (t != 0)) {
-            s16 id = p->m4;
-            p->vtbl = (void*)&soEventObserver<soAnimCmdEventObserver>::__vt;
-            if (((EvSys*)getInstance__13soEventSystemFv())->v6(id) == 1) {
-                EvMgr* mgr = (EvMgr*)getManager__13soEventSystemFl(getInstance__13soEventSystemFv(), p->m4);
-                mgr->a3(p->m6, p->m8);
-            }
-            p->m8 = -1;
-            p->m4 = -1;
-        }
-        if (flag > 0) {
-            __dl__FPv(p);
-        }
-    }
-    return p;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_A34C4 {
-// The soAnimCmdEventObserver entry of notifyEventAnimCmd (the observer base is at +0x10).
-extern "C" void fn_27_A34C4(void* self, acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
-    reinterpret_cast<soWorkManageModuleImpl*>(reinterpret_cast<u8*>(self) - 0x10)
-        ->soWorkManageModuleImpl::notifyEventAnimCmd(acmd, moduleAccesser, unk3);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_A34CC {
-extern "C" void isObserv__22soWorkManageModuleImplFc(void*);
-
-extern "C" void fn_27_A34CC(void* self) {
-    isObserv__22soWorkManageModuleImplFc(reinterpret_cast<u8*>(self) - 0x10);
-}
-}
-
+// MATCH-ONLY: the original inlines the empty base destructor here (the header only declares it).
+inline soWorkManageModule::~soWorkManageModule() { }
+soWorkManageModuleImpl::~soWorkManageModuleImpl() { }

@@ -1278,7 +1278,7 @@ cmPhotoController::unk28_t cmPhotoController::store()
     state.unk0.m_z = unk28.m_z;
     state.unkC.m_x = unk34.m_x;
     state.unkC.m_y = unk34.m_y;
-    state.unkC.m_z = unk3C;
+    state.unk14 = unk3C;
     state.unk18 = unk40;
     state.unk1C.m_x = unk44.m_x;
     state.unk1C.m_y = unk44.m_y;
@@ -1286,14 +1286,14 @@ cmPhotoController::unk28_t cmPhotoController::store()
     return state;
 }
 
-void cmPhotoController::restore(unk28_t state)
+void cmPhotoController::restore(const unk28_t& state)
 {
     unk28.m_x = state.unk0.m_x;
     unk28.m_y = state.unk0.m_y;
     unk28.m_z = state.unk0.m_z;
     unk34.m_x = state.unkC.m_x;
     unk34.m_y = state.unkC.m_y;
-    unk3C = state.unkC.m_z;
+    unk3C = state.unk14;
     unk40 = state.unk18;
     unk44.m_x = state.unk1C.m_x;
     unk44.m_y = state.unk1C.m_y;

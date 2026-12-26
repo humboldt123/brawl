@@ -164,12 +164,4 @@ extern "C" void SetScale__Q34nw4r3g3d7ResNodeFfff(void* node, float x, float y, 
 // TODO: sc_adv_visual.cpp still uses this older, wrong name of SetScale; call nw4r::g3d::ResNode::SetScale there.
 #define ResNode_SetRotate SetScale__Q34nw4r3g3d7ResNodeFfff
 
-class muObjProcessTask : public gfTask {
-public:
-    MuObject** m_objs;      // 0x40 the objects that the task updates
-    int m_count;            // 0x44
-
-    static muObjProcessTask* create(HeapType type);
-    virtual ~muObjProcessTask();
-};
-static_assert(sizeof(muObjProcessTask) == 0x48, "Class is wrong size!");
+#include <mu/mu_obj_process_task.h>

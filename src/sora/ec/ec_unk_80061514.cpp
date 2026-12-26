@@ -1,5 +1,6 @@
 // BYTES: set_pos subtracts the attach point with each paired-single value in its own register.
 #define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST
+#define NW4R_G3D_RES_MAT_CULL_MODE // the material header with its cull mode word
 #include <gr/collision/gr_collision.h>
 #include <nw4r/g3d/g3d_resmdl.h>
 #include <ec/ec_mgr.h>
@@ -83,7 +84,8 @@ void ecEffectWork::start(u32 handle, u32 mask, ecResource* resource, u32 index, 
         unk44->G3dProc(1, 0, 0);
         nwSMSetVisibility(unk44, false);
         if (row->unk8 != 0) {
-            unk38 += *((u8*)unk30->unkC + row->unk8 + 4);
+            u8* record = (u8*)unk30->unkC + row->unk8;
+            unk38 += record[4];
         }
     }
     if (row->unk4 != 0) {
@@ -256,14 +258,16 @@ void ecEffectWork::set_parent(nw4r::g3d::ScnMdl* p1, u32 p2, bool p3) {
 // effect along the line (0 at point 0, 1 at point 1), and makes m_pos relative to that point.
 void ecEffectWork::set_ground_attach(grCollisionLineWork* lineWork) {
     if (unk64 == NULL) {
+        const grCollisionLineWork* work = lineWork; // MATCH-ONLY: the const view keeps the second read of the line
+        grCollisionLine* line;
         bool valid = false;
-        if (lineWork->m_collisionLine != NULL && lineWork->m_collisionJoint != NULL && lineWork->m_collision != NULL) {
+        if (work->m_collisionLine != NULL && work->m_collisionJoint != NULL && work->m_collision != NULL) {
             valid = true;
         }
         if (valid) {
             grCollision* collision = lineWork->m_collision;
             grCollisionJoint* joint = lineWork->m_collisionJoint;
-            grCollisionLine* line = lineWork->m_collisionLine;
+            line = lineWork->m_collisionLine;
             unk68 = joint;
             unk64 = line;
             if (collision == NULL || joint == NULL || line == NULL) {
@@ -272,24 +276,26 @@ void ecEffectWork::set_ground_attach(grCollisionLineWork* lineWork) {
                 unk64 = NULL;
             } else {
                 m_groundHandle = grCollisionHandle((u16*)collision);
+                Vec2f dir;
                 Vec2f p0;
                 p0 = collision->m_vtxPositions[(u16)unk64->m_point0Index * 2];
                 Vec2f p1;
                 p1 = collision->m_vtxPositions[(u16)unk64->m_point1Index * 2];
-                Vec2f dir = p1 - p0;
+                dir = p1 - p0;
                 float lenSq = dir.lengthSq();
                 if (lenSq < 0.0001f) {
                     unk6C = 0.0f;
                 } else {
-                    Vec2f rel(m_pos.m_x - p0.m_x, m_pos.m_y - p0.m_y);
+                    Vec2f rel;
+                    rel = Vec2f(m_pos.m_x - p0.m_x, m_pos.m_y - p0.m_y);
                     if (rel.lengthSq() < 0.0001f) {
                         unk6C = 0.0f;
                     } else {
                         unk6C = (dir.m_x * rel.m_x + dir.m_y * rel.m_y) / lenSq;
                     }
                 }
-                Vec2f point = dir * unk6C + p0;
-                m_pos -= Vec3f(point.m_x, point.m_y, 0.0f);
+                dir = dir * unk6C + p0;
+                Vec3fSub(&m_pos, &m_pos, &Vec3f(dir.m_x, dir.m_y, 0.0f));
             }
         }
     }
@@ -692,12 +698,14 @@ int sprintf(char*, const char*, ...);
 // Registers resource id: its particle and texture files with the effect list (as "id<id>"), then binds every model
 // file named by the effect rows, once per model slot, to the resource's texture file.
 void ecResource::regist(u32 id) {
+    void* ptcl;
+    void* tex;
     void* effectTable = g_effectTable;
     unk10 = id;
     unkC = (__typeof__(unkC))unk0->getData(Data_Type_Misc, 0, 0xFFFE);
     if (effectTable) {
-        void* ptcl = unk0->getData(Data_Type_Misc, 1, 0xFFFE);
-        void* tex = unk0->getData(Data_Type_Misc, 2, 0xFFFE);
+        ptcl = unk0->getData(Data_Type_Misc, 1, 0xFFFE);
+        tex = unk0->getData(Data_Type_Misc, 2, 0xFFFE);
         if (ptcl) {
             char name[16];
             sprintf(name, "id%d", unk10);
@@ -716,16 +724,16 @@ void ecResource::regist(u32 id) {
                 if (bound) {
                     unk4 = new (static_cast<HeapType>(g_ecMgr->unk44)) nw4r::g3d::ResFile[unkC->m_modelFileCount];
                     if (unk4) {
+                        int i;
                         __typeof__(unkC->unk10[0])* row = unkC->unk10;
                         gfMemFill(bound, 0, unkC->m_modelFileCount);
-                        for (int i = 0; i < unkC->m_rowCount; i++, row++) {
+                        for (i = 0; i < unkC->m_rowCount; i++, row++) {
                             if (row->unk0 >= 0 && !bound[row->unk2]) {
                                 bound[row->unk2] = 1;
-                                s16 slot = row->unk2;
-                                nw4r::g3d::ResFile* files = unk4;
+                                nw4r::g3d::ResFile& dst = unk4[row->unk2];
                                 nw4r::g3d::ResFile* texFile = unk8;
-                                void* data = unk0->getData(Data_Type_Model, row->unk0, 0xFFFE);
-                                nw4r::g3d::ResFile file(data);
+                                nw4r::g3d::ResFile file(unk0->getData(Data_Type_Model, row->unk0, 0xFFFE));
+                                void* data = file.ptr();
                                 if (data) {
                                     if (!texFile->ptr()) {
                                         nw4r::g3d::ResFile::Init(&file);
@@ -734,7 +742,7 @@ void ecResource::regist(u32 id) {
                                         nw4r::g3d::ResFile::Init(&file);
                                         file.Bind(*texFile);
                                     }
-                                    files[slot] = nw4r::g3d::ResFile(data);
+                                    dst = nw4r::g3d::ResFile(data);
                                 }
                             }
                         }
@@ -746,15 +754,6 @@ void ecResource::regist(u32 id) {
             }
         }
     }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_80064278 {
-extern "C" {
-void fn_80064278(int *p) {
-    *p = 0;
-}
-}
 }
 
 // TODO: clean up, give variables real names
@@ -1633,27 +1632,32 @@ extern "C" void fn_80064398(ecResource* self, nw4r::g3d::ScnMdl** mdl, gfModelAn
             }
             if (valid) {
                 nw4r::g3d::ResMdl resMdl = (*mdl)->GetResMdl();
-                const char* typeName = lbl_8059DAF0;
-                for (int m = GetResMatNumEntries__Q34nw4r3g3d6ResMdlCFv(&resMdl) - 1; m >= 0; m--) {
+                const char* typeName;
+                int m = GetResMatNumEntries__Q34nw4r3g3d6ResMdlCFv(&resMdl) - 1;
+                typeName = lbl_8059DAF0;
+                for (; m >= 0; m--) {
                     nw4r::g3d::ResMatData* mat = GetResMat__Q34nw4r3g3d6ResMdlCFUl(&resMdl, m);
-                    for (int t = mat->m_numTextures - 1; t >= 0; t--) {
-                        ecMatTexRef* refs = mat->m_offToMatRefs != 0 ? (ecMatTexRef*)((u8*)mat + mat->m_offToMatRefs) : NULL;
-                        ecMatTexRef* ref = &refs[t];
-                        const char* name = ref->m_nameOffset != 0 ? (const char*)ref + ref->m_nameOffset : NULL;
-                        if (strcmp(name, "FB") != 0) {
-                            continue;
-                        }
-                        u32 id = mat->m_id;
-                        nw4r::g3d::ScnMdl::CopiedMatAccess unused(*mdl, id);
-                        nw4r::g3d::ResTexObj texObj(NULL);
-                        if (ecIsSameTypeName(typeName, typeName)) {
-                            nw4r::g3d::ScnMdl::CopiedMatAccess access(*mdl, id);
-                            texObj = access.GetResTexObjEx();
-                        } else {
-                            texObj = nw4r::g3d::ResTexObj(&GetResMat__Q34nw4r3g3d6ResMdlCFi(&resMdl, id)->m_resTexObjData);
-                        }
-                        if (texObj.ptr() != NULL) {
-                            *texObj.GetTexObj((GXTexMapID)t) = efbTex;
+                    int t = mat->m_numTextures - 1;
+                    if (t >= 0) {
+                        for (; t >= 0; t--) {
+                            ecMatTexRef* refs = mat->m_offToMatRefs != 0 ? (ecMatTexRef*)((u8*)mat + mat->m_offToMatRefs) : NULL;
+                            ecMatTexRef* ref = &refs[static_cast<u32>(t)]; // MATCH-ONLY: the cast colours the offset last
+                            const char* name = ref->m_nameOffset != 0 ? (const char*)ref + ref->m_nameOffset : NULL;
+                            if (strcmp(name, "FB") != 0) {
+                                continue;
+                            }
+                            u32 id = mat->m_id;
+                            nw4r::g3d::ScnMdl::CopiedMatAccess unused(*mdl, id);
+                            nw4r::g3d::ResTexObj texObj(NULL);
+                            if (ecIsSameTypeName(typeName, typeName)) {
+                                nw4r::g3d::ScnMdl::CopiedMatAccess access(*mdl, id);
+                                texObj = access.GetResTexObjEx();
+                            } else {
+                                texObj = nw4r::g3d::ResTexObj(&GetResMat__Q34nw4r3g3d6ResMdlCFi(&resMdl, id)->m_resTexObjData);
+                            }
+                            if (texObj.ptr() != NULL) {
+                                *texObj.GetTexObj((GXTexMapID)t) = efbTex;
+                            }
                         }
                     }
                 }
@@ -1664,32 +1668,31 @@ extern "C" void fn_80064398(ecResource* self, nw4r::g3d::ScnMdl** mdl, gfModelAn
     s32 loop; // HYPOTHESIS: left unset when the file has none of the animations (the original reads it anyway)
     if (self->unk4[entry->unk2].HasResAnmChr() && self->unk4[entry->unk2].GetResAnmChrNumEntries() > chr) {
         nw4r::g3d::ResAnmChr res = self->unk4[entry->unk2].GetResAnmChr(chr);
-        frames = res.ref().m_animLength;
+        frames = static_cast<s32>(res.ref().m_animLength);
         loop = res.ref().m_loopMode;
     } else if (self->unk4[entry->unk2].HasResAnmVis() && self->unk4[entry->unk2].GetResAnmVisNumEntries() > vis) {
         nw4r::g3d::ResAnmVis res = self->unk4[entry->unk2].GetResAnmVis(vis);
-        frames = res.ref().m_animLength;
+        frames = static_cast<s32>(res.ref().m_animLength);
         loop = res.ref().m_loopMode;
     } else if (self->unk4[entry->unk2].HasResAnmClr() && self->unk4[entry->unk2].GetResAnmClrNumEntries() > clr) {
         nw4r::g3d::ResAnmClr res = self->unk4[entry->unk2].GetResAnmClr(clr);
-        frames = res.ref().m_animLength;
+        frames = static_cast<s32>(res.ref().m_animLength);
         loop = res.ref().m_loopMode;
     } else if (self->unk4[entry->unk2].HasResAnmTexPat() && self->unk4[entry->unk2].GetResAnmTexPatNumEntries() > texPat) {
         nw4r::g3d::ResAnmTexPat res = self->unk4[entry->unk2].GetResAnmTexPat(texPat);
-        frames = res.ref().m_animLength;
+        frames = static_cast<s32>(res.ref().m_animLength);
         loop = res.ref().m_loopMode;
     } else if (self->unk4[entry->unk2].HasResAnmTexSrt() && self->unk4[entry->unk2].GetResAnmTexSrtNumEntries() > texSrt) {
         nw4r::g3d::ResAnmTexSrt res = self->unk4[entry->unk2].GetResAnmTexSrt(texSrt);
-        frames = res.ref().m_animLength;
+        frames = static_cast<s32>(res.ref().m_animLength);
         loop = res.ref().m_loopMode;
     } else if (self->unk4[entry->unk2].HasResAnmShp() && self->unk4[entry->unk2].GetResAnmShpNumEntries() > shp) {
         ecAnmShpData* res = GetResAnmShp__Q34nw4r3g3d7ResFileCFUl(&self->unk4[entry->unk2], shp);
-        frames = res->m_animLength;
+        frames = static_cast<s32>(res->m_animLength);
         loop = res->m_loopMode;
     }
-    if (loop != 0) {
-        frames = -1.0f;
-    }
+    // MATCH-ONLY: the conditional keeps the original's branch over the unchanged value.
+    frames = loop == 0 ? frames : -1.0f;
     *frameCount = frames;
 }
 
@@ -1719,6 +1722,7 @@ static inline bool ecAnmIndexValid(u32 count, u32 index) {
 extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ecScnObjCallback** callback,
                             nw4r::g3d::ResFile* file, u32 chr, u32 vis, u32 texPat, u32 texSrt, u32 clr, u32 shp,
                             nw4r::g3d::ScnGroup* group, int heap) {
+    gfModelAnimation* a;
     *anim = NULL;
     u32 flags = 0;
     if (file->GetResAnmVisNumEntries() != 0) {
@@ -1773,7 +1777,7 @@ extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ec
     }
     if (ecAnmIndexValid((*anim)->m_resFile.GetResAnmChrNumEntries(), chr)) {
         nw4r::g3d::ResMdl model = file->GetResMdl(0);
-        gfModelAnimation* a = *anim;
+        a = *anim;
         if (chr < a->m_resFile.GetResAnmChrNumEntries()) {
             int objSize;
             nw4r::g3d::ResAnmChr res = a->m_resFile.GetResAnmChr(chr);
@@ -1792,7 +1796,7 @@ extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ec
     }
     if (ecAnmIndexValid((*anim)->m_resFile.GetResAnmVisNumEntries(), vis)) {
         nw4r::g3d::ResMdl model = file->GetResMdl(0);
-        gfModelAnimation* a = *anim;
+        a = *anim;
         if (vis < a->m_resFile.GetResAnmVisNumEntries()) {
             int objSize;
             nw4r::g3d::ResAnmVis res = a->m_resFile.GetResAnmVis(vis);
@@ -1811,7 +1815,7 @@ extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ec
     }
     if (ecAnmIndexValid((*anim)->m_resFile.GetResAnmTexPatNumEntries(), texPat)) {
         nw4r::g3d::ResMdl model = file->GetResMdl(0);
-        gfModelAnimation* a = *anim;
+        a = *anim;
         if (texPat < a->m_resFile.GetResAnmTexPatNumEntries()) {
             int objSize;
             nw4r::g3d::ResAnmTexPat res = a->m_resFile.GetResAnmTexPat(texPat);
@@ -1831,7 +1835,7 @@ extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ec
     }
     if (ecAnmIndexValid((*anim)->m_resFile.GetResAnmTexSrtNumEntries(), texSrt)) {
         nw4r::g3d::ResMdl model = file->GetResMdl(0);
-        gfModelAnimation* a = *anim;
+        a = *anim;
         if (texSrt < a->m_resFile.GetResAnmTexSrtNumEntries()) {
             int objSize;
             nw4r::g3d::ResAnmTexSrt res = a->m_resFile.GetResAnmTexSrt(texSrt);
@@ -1851,7 +1855,7 @@ extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ec
     }
     if (ecAnmIndexValid((*anim)->m_resFile.GetResAnmClrNumEntries(), clr)) {
         nw4r::g3d::ResMdl model = file->GetResMdl(0);
-        gfModelAnimation* a = *anim;
+        a = *anim;
         if (clr < a->m_resFile.GetResAnmClrNumEntries()) {
             int objSize;
             nw4r::g3d::ResAnmClr res = a->m_resFile.GetResAnmClr(clr);
@@ -1871,14 +1875,15 @@ extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ec
     }
     if (ecAnmIndexValid((*anim)->m_resFile.GetResAnmShpNumEntries(), shp)) {
         nw4r::g3d::ResMdl model = file->GetResMdl(0);
-        gfModelAnimation* a = *anim;
+        a = *anim;
         if (shp < a->m_resFile.GetResAnmShpNumEntries()) {
-            ecAnmShpData* res = GetResAnmShp__Q34nw4r3g3d7ResFileCFUl(&a->m_resFile, shp);
-            if (res != NULL) {
+            nw4r::g3d::ResAnmShp res(GetResAnmShp__Q34nw4r3g3d7ResFileCFUl(&a->m_resFile, shp));
+            if (res.IsValid()) {
+                MEMAllocator* allocator = gfHeapManager::getMEMAllocator((HeapType)heap);
                 int objSize;
                 nw4r::g3d::AnmObjShpRes* obj =
                     jj_80063538::Construct__Q34nw4r3g3d12AnmObjShpResFP12MEMAllocatorPiQ34nw4r3g3d9ResAnmShpQ34nw4r3g3d6ResMdlb(
-                        gfHeapManager::getMEMAllocator((HeapType)heap), &objSize, nw4r::g3d::ResAnmShp(res), model,
+                        allocator, &objSize, res, model,
                         false);
                 if (obj != NULL) {
                     obj->Bind(model);

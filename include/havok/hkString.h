@@ -16,6 +16,11 @@ struct hkString {
 
     char* m_string; // points at Rep + 0x0C
 
+#ifdef HK_STRING_INLINE_CTOR // opt-in: both are inlined into ph2ndaryContainer's constructor
+    hkString(const char* s);
+    ~hkString();
+#endif
+
     static char toLower(char c);
     static int vsnprintf(char* buf, int len, const char* fmt, va_list args);
     static int snprintf(char* buf, int len, const char* fmt, ...);
@@ -30,3 +35,26 @@ struct hkString {
 
     hkBool beginsWith(const char* prefix) const;
 };
+
+#ifdef HK_STRING_INLINE_CTOR
+extern hkString::Rep lbl_80532470; // HYPOTHESIS: the shared representation of a null string (bss)
+
+// Copies s into a new representation; a null s shares the empty one.
+inline hkString::hkString(const char* s) {
+    if (s) {
+        int length = strLen(s);
+        m_string = (char*)(Rep::create(length) + 1);
+        memCpy(m_string, s, length + 1);
+    } else {
+        m_string = (char*)(&lbl_80532470 + 1);
+        lbl_80532470.unk8++;
+    }
+}
+
+inline hkString::~hkString() {
+    Rep* rep = (Rep*)m_string - 1;
+    if (--rep->unk8 < 0) {
+        Rep::freeMemory(rep);
+    }
+}
+#endif

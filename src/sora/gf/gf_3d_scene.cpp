@@ -11,6 +11,7 @@
 #include <cm/cm_camera_controller.h>
 #include <ef/ef_manager.h>
 #include <ef/ef_screen.h>
+#include <algorithm>
 #include <gf/gf_3d_scene.h>
 #include <gf/gf_3d_scene_event.h>
 #include <gf/gf_camera.h>
@@ -68,7 +69,7 @@ void gfSceneRoot::create() {
 }
 
 // Resets a light to "no color, at (0, 10, 0), pointing along (-1, -1, -1), disabled".
-static inline nw4r::g3d::LightObj* InitDefaultLight(nw4r::g3d::LightObj* light) {
+static inline void InitDefaultLight(nw4r::g3d::LightObj* light) {
     // BYTES: dir is declared before pos so that the two stack slots end up in the original order.
     Vec3f dir;
     Vec3f pos;
@@ -84,31 +85,38 @@ static inline nw4r::g3d::LightObj* InitDefaultLight(nw4r::g3d::LightObj* light) 
     dir.m_z = -1.0f;
     light->InitLightDir(dir.m_x, dir.m_y, dir.m_z);
     light->Disable();
-    return light;
 }
 
 gfSceneRoot::gfSceneRoot()
     : gfTask("gfScnRoot", Category_None, 13, 1, true), unk48(NULL), unk4C(NULL), unk50(0), m_anmScnRes(NULL), unk58(0),
-      unk5C(NULL), unk60(NULL), m_transformFlag(), m_shadowEnabled(0), unk464_5(0), m_shadowRendering(0),
-      m_skipAnim(0), unk464_0(1), unk465_7(0), unk465_6(0), unk465_3(0), unk468(), m_shadowTextures(NULL), m_shadowInfo(NULL),
-      m_shadowPitch(90.0f), m_shadowYaw(0.0f), m_shadowRoll(0.0f) {
+      unk5C(NULL), unk60(NULL), m_transformFlag(), unk464_7(0), m_shadowEnabled(0), unk464_5(0), m_shadowRendering(0),
+      m_skipAnim(0), unk464_0(1), unk465_7(0), unk465_6(0), unk465_3(0), unk468(), m_shadowTextures(NULL), m_shadowInfo(NULL) {
     // BYTES: unkC is written as the top byte of a word (read-modify-write with rlwimi).
     struct LayerWord {
         u32 m_unkC : 8;
         u32 m_rest : 24;
     };
-    reinterpret_cast<LayerWord*>(&unk38C[7].unkC)->m_unkC = 5;
     reinterpret_cast<LayerWord*>(&unk38C[8].unkC)->m_unkC = 5;
-    g_extraLight = InitDefaultLight(&m_extraLight);
+    reinterpret_cast<LayerWord*>(&unk38C[7].unkC)->m_unkC = 5;
+    m_shadowPitch = 90.0f;
+    m_shadowYaw = 0.0f;
+    m_shadowRoll = 0.0f;
+    nw4r::g3d::LightObj* const extraLight = &m_extraLight;
+    InitDefaultLight(extraLight);
+    g_extraLight = &m_extraLight;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::System);
     u32 size;
     unk40 = nw4r::g3d::ScnRoot::Construct(allocator, &size, 0x138, 0x140, 0x20, 0x20);
     unk44 = nw4r::g3d::ScnRoot::Construct(allocator, &size, 0x138, 0x140, 0x20, 0x20);
     unk48 = nw4r::g3d::ScnRoot::Construct(allocator, &size, 8, 8, 0x20, 0x20);
     gfLoupe::initialize();
-    for (int i = 0; i < 7; i++) {
-        unk38C[i].unk0 = unk40;
-    }
+    unk38C[0].unk0 = unk40;
+    unk38C[1].unk0 = unk40;
+    unk38C[2].unk0 = unk40;
+    unk38C[3].unk0 = unk40;
+    unk38C[5].unk0 = unk40;
+    unk38C[4].unk0 = unk40;
+    unk38C[6].unk0 = unk40;
     unk38C[7].unk0 = unk44;
     unk38C[8].unk0 = unk44;
     unk38C[0].m_drawEffect = 1;
@@ -118,7 +126,7 @@ gfSceneRoot::gfSceneRoot()
         nw4r::g3d::LightObj* light = &m_lightObjs[i];
         InitDefaultLight(light);
     }
-    nw4r::g3d::LightObj* lights = unk40->GetLightSetting().GetLightObjArray();
+    nw4r::g3d::LightObj* const lights = unk40->GetLightSetting().GetLightObjArray();
     for (u32 i = 0; i < 10; i++) {
         LightSlot* slot = &m_lightSlots[i];
         slot->m_light = NULL;
@@ -128,9 +136,10 @@ gfSceneRoot::gfSceneRoot()
         slot->m_unk8 = 0x14;
         slot->m_unkA = 0;
         slot->m_unk9 = 0;
+        u8 index = 0x12 + i;
         slot->m_unk5 = 0x16 + i;
-        slot->m_unk6 = 0x12 + i;
-        nw4r::g3d::LightObj* light = &lights[static_cast<u8>(0x12 + i)];
+        slot->m_unk6 = index;
+        nw4r::g3d::LightObj* light = &lights[index];
         InitDefaultLight(light);
     }
     for (int i = 0; i < 9; i++) {
@@ -930,102 +939,94 @@ struct gfShadowListBuffer {
     }
 };
 
-class gfShadowTexList;
-static inline void gfShadowListGrow(gfShadowTexList* list, void* texData);
+// MATCH-ONLY: the error texts are objects with their symbols.txt labels; string literals in the inline member become one
+// object per use.
+char lbl_8042069C[] = "vector length error";
+char lbl_80420714[] = "Memory allocation failure";
 
 class gfShadowTexList {
 public:
-    gfShadowTexList() : m_data(NULL), m_capacity(0), m_size(0) { }
+    gfShadowTexList() {
+        m_data = NULL;
+        m_capacity = 0;
+        m_size = 0;
+    }
     ~gfShadowTexList() {
         if (m_data != NULL) {
-            m_size -= m_size;
+            u32 count = m_size;
+            u32& size = m_size;
+            size -= count;
             operator delete(m_data);
         }
     }
-    bool contains(void* texData) const {
-        bool notFound = false;
-        u32 i = 0;
-        while (i < m_size) {
-            if (m_data[i] == texData) {
-                break;
-            }
-            i++;
-        }
-        if (i == m_size) {
-            notFound = true;
-        }
-        return notFound;
-    }
-    void push_back(void* texData) {
-        if (m_size < m_capacity) {
+    // HYPOTHESIS: MSL vector growth: 60 percent below 0x15555555 elements, 50 percent below 0x2AAAAAAA, else the
+    // maximum of 0x3FFFFFFF.
+    void push_back(void* const& texData) {
+        const u32& currentCapacity = m_capacity;
+        if (m_size < currentCapacity) {
             m_size = m_size + 1;
             m_data[m_size - 1] = texData;
         } else {
-            gfShadowListGrow(this, texData);
+            u32 maxGrow;
+            u32 newCapacity;
+            void** newData;
+            u32 oldCount;
+            u32 capacity;
+            capacity = m_capacity;
+            maxGrow = 0x3FFFFFFF - capacity;
+            if (maxGrow < 1) {
+                fprintf(gfShadowStderr, lbl_8042069C);
+                abort();
+            }
+            gfShadowListBuffer buffer(&m_capacity);
+            u32 needed = m_size + 1 - m_capacity;
+            u32 growSlow;
+            u32 growFast;
+            if (needed > maxGrow) {
+                fprintf(gfShadowStderr, lbl_8042069C);
+                abort();
+            }
+            if (capacity < 0x15555555) {
+                growFast = (capacity + 1) * 3 / 5;
+                newCapacity = capacity + gfShadowListMax(growFast, needed);
+            } else if (capacity < 0x2AAAAAAA) {
+                growSlow = (capacity + 1) / 2;
+                newCapacity = capacity + gfShadowListMax(growSlow, needed);
+            } else {
+                newCapacity = 0x3FFFFFFF;
+            }
+            if (newCapacity > 0x3FFFFFFF) {
+                fprintf(gfShadowStderr, lbl_8042069C);
+                abort();
+            }
+            newData = static_cast<void**>(operator new(newCapacity * 4));
+            if (newData == NULL) {
+                fprintf(gfShadowStderr, lbl_80420714);
+                abort();
+            }
+            buffer.m_offset = m_size;
+            buffer.m_data = newData;
+            *(buffer.m_data + buffer.m_offset + buffer.m_count) = texData;
+            buffer.m_capacity = newCapacity;
+            buffer.m_count++;
+            void**& data = m_data;
+            void** begin = data;
+            void** const& end = begin + m_size;
+            oldCount = end - begin;
+            buffer.m_offset -= oldCount;
+            memcpy(buffer.m_data + buffer.m_offset, begin, oldCount * 4);
+            memset(begin, 0, oldCount * 4);
+            buffer.m_count += oldCount;
+            std::swap(m_capacity, buffer.m_capacity);
+            std::swap(m_data, buffer.m_data);
+            m_size = buffer.m_count;
+            buffer.m_count = 0;
         }
     }
     void** m_data;
     u32 m_size;
     u32 m_capacity;
 };
-
-// HYPOTHESIS: MSL vector growth: 60 percent below 0x15555555 elements, 50 percent below 0x2AAAAAAA, else the
-// maximum of 0x3FFFFFFF.
-static inline void gfShadowListGrow(gfShadowTexList* list, void* texData) {
-    u32 oldCapacity = list->m_capacity;
-    u32 maxGrow = 0x3FFFFFFF - oldCapacity;
-    if (maxGrow < 1) {
-        fprintf(gfShadowStderr, "vector length error");
-        abort();
-    }
-    gfShadowListBuffer buffer(&list->m_capacity);
-    u32 growFast;
-    u32 growSlow;
-    u32 needed = list->m_size + 1 - list->m_capacity;
-    if (needed > maxGrow) {
-        fprintf(gfShadowStderr, "vector length error");
-        abort();
-    }
-    u32 newCapacity;
-    if (oldCapacity < 0x15555555) {
-        growFast = (oldCapacity + 1) * 3 / 5;
-        newCapacity = oldCapacity + gfShadowListMax(growFast, needed);
-    } else if (oldCapacity < 0x2AAAAAAA) {
-        growSlow = (oldCapacity + 1) / 2;
-        newCapacity = oldCapacity + gfShadowListMax(growSlow, needed);
-    } else {
-        newCapacity = 0x3FFFFFFF;
-    }
-    if (newCapacity > 0x3FFFFFFF) {
-        fprintf(gfShadowStderr, "vector length error");
-        abort();
-    }
-    void** newData = static_cast<void**>(operator new(newCapacity * 4));
-    if (newData == NULL) {
-        fprintf(gfShadowStderr, "Memory allocation failure");
-        abort();
-    }
-    buffer.m_offset = list->m_size;
-    buffer.m_capacity = newCapacity;
-    *(newData + list->m_size + buffer.m_count) = texData;
-    buffer.m_data = newData;
-    buffer.m_count++;
-    void** begin = list->m_data;
-    u32 oldCount = (begin + list->m_size) - begin;
-    buffer.m_offset = list->m_size - oldCount;
-    memcpy(newData + buffer.m_offset, begin, oldCount * 4);
-    memset(begin, 0, oldCount * 4);
-    u32 addedCount = buffer.m_count;
-    void** oldData = list->m_data;
-    u32 oldCapacityValue = list->m_capacity;
-    u32 bufferCapacity = buffer.m_capacity;
-    list->m_data = newData;
-    list->m_capacity = bufferCapacity;
-    buffer.m_capacity = oldCapacityValue;
-    buffer.m_data = oldData;
-    list->m_size = addedCount + oldCount;
-    buffer.m_count = 0;
-}
 
 void gfSceneRoot::createLoupeTexture() {
     nw4r::g3d::ScnRoot* scene = unk48;
@@ -1059,7 +1060,7 @@ void gfSceneRoot::createLoupeTexture() {
         if (image != NULL) {
             GXColor bgColor = gfLoupe::getBGColor(i);
             if (gfLoupe::isEnable(i)) {
-                gfLoupe::LoupeInfo* info = &lbl_80494EE8[i];
+                gfLoupe::LoupeInfo* const& info = &lbl_80494EE8[i];
                 float radius = gfLoupe::getLoupeRadius(i);
                 radius = psMaxInPlace(radius, 0.1f);
                 u32 numObjs = gfLoupe::getScnObjNum(i);
@@ -1178,7 +1179,7 @@ void gfSceneRoot::initShadow(int mode, const Vec3f* boxMin, const Vec3f* boxMax)
             lo.m_y = psMinInPlace(lo.m_y, corners[i].m_y);
             lo.m_z = psMinInPlace(lo.m_z, corners[i].m_z);
         }
-        // MATCH-ONLY: only the x extent stays a double until it is used (register order of the two extents).
+    // MATCH-ONLY: only the x extent stays a double until it is used (register order of the two extents).
         double extentX = fabs(hi.m_x - lo.m_x);
         float halfWidth = psMaxInPlace(1.5f * static_cast<float>(extentX) * lbl_805A135C, 10.0f);
         float extentY = fabs(hi.m_y - lo.m_y);
@@ -1200,7 +1201,12 @@ void gfSceneRoot::renderShadow() {
         m_shadowRendering = true;
         reinterpret_cast<gfSceneRootEventList*>(&unk468)->notify(1);
         initShadow(m_shadowInfo->m_mode, &m_shadowInfo->m_boxMin, &m_shadowInfo->m_boxMax);
-        nw4r::g3d::ScnRoot* scene = unk48;
+        nw4r::g3d::ScnRoot* scene;
+        u32 j;
+        void* texData;
+        u32 k;
+        bool isNew;
+        scene = unk48;
         nw4r::g3d::CameraData* shadowCameraData = &scene->GetCamera(7).ref();
         *shadowCameraData = unk40->GetCamera(7).ref();
         nw4r::g3d::Camera camera = scene->GetCamera(7);
@@ -1215,11 +1221,19 @@ void gfSceneRoot::renderShadow() {
             camera.SetViewportZRange(0.0f, 0.99999f);
             GXSetZScaleOffset(1.0f, 0.0f);
             GXTexObj texObj = *m_shadowTextures[i].m_texObj;
-            void* texData = GXGetTexObjData(&texObj);
+            texData = GXGetTexObjData(&texObj);
             if (i == m_shadowInfo->m_debugTexture) {
                 ShowShadowTexture(&texObj);
             }
-            bool isNew = rendered.contains(texData);
+            isNew = false;
+            for (k = 0; k < rendered.m_size; k++) {
+                if (rendered.m_data[k] == texData) {
+                    break;
+                }
+            }
+            if (k == rendered.m_size) {
+                isNew = true;
+            }
             if (isNew) {
                 nw4r::g3d::G3dReset();
                 DrawEFBClear(m_shadowTextures[i].m_width, m_shadowTextures[i].m_height);
@@ -1227,7 +1241,7 @@ void gfSceneRoot::renderShadow() {
                     while (!scene->Empty()) {
                         scene->PopBack();
                     }
-                    for (u32 j = 0; j < m_shadowTextures[i].m_numObjs; j++) {
+                    for (j = 0; j < m_shadowTextures[i].m_numObjs; j++) {
                         scene->Insert(scene->Size(), m_shadowTextures[i].m_objs[j]);
                     }
                     scene->CalcView();

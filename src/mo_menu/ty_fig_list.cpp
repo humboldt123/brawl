@@ -1,5 +1,7 @@
-// MATCH-ONLY: the register order of Vec3fSub that this unit has.
+// MATCH-ONLY: the register order of Vec3fSub and Vec3fAdd that this unit has.
 #define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_RESULT_FIRST
 
 #include <types.h>
 
@@ -46,6 +48,7 @@ static muFigPair s_pair1(0xFF, 1);
 #include <snd/snd_system.h>
 #include <stdio.h>
 #include <ty/ty_fig_listmng.h>
+#include <ty/ty_fig_table.h>
 
 // The controller of the fixed menu camera (cm_controller_menu_fixed.cpp).
 class cmMenuFixedController : public gfCameraController {
@@ -100,22 +103,6 @@ public:
     ~tyFigListFigure();
 };
 static_assert(sizeof(tyFigListFigure) == 0x68, "Class is wrong size!");
-
-// The table of the trophies to pick one from (ty_fig_table.cpp).
-class tyFigTableTask : public gfTask {
-public:
-    u8 m_unk40[4];
-    int unk44;
-    u32 unk48[12];
-    u8 m_unk78[0x12C - 0x78];
-    int unk12C;
-    u8 m_unk130[0x140 - 0x130];
-    u32 unk140;
-    u8 m_unk144[0x720 - 0x144];
-
-    tyFigTableTask(nw4r::g3d::ResFile* resFile, void* msgData, void* buffer, tyFigListDataManager* list);
-};
-static_assert(sizeof(tyFigTableTask) == 0x720, "Class is wrong size!");
 
 class tyFigListTask : public gfTask {
 public:
@@ -308,7 +295,7 @@ void tyFigListTask::processAnim() {
     case 1:
         if (unk594->unk44 == 1) {
             m_step = 2;
-            unk64C = unk594->unk48[unk594->unk140 + 2];
+            unk64C = unk594->unk50[unk594->unk140];
             unk50 = &unk48->m_data[unk64C];
             gmSetFlagReferFigure((u16)unk48->m_data[unk64C].id, 1);
             unk598 = unk594->unk12C;
@@ -646,6 +633,8 @@ int tyFigListTask::calcTextPad(s8* x, s8* y, bool* reset) {
 }
 
 void tyFigListTask::calcCamera() {
+    // MATCH-ONLY: declared at the top, so that its stack slot lies above the texts.
+    const char* models[5];
     Vec3f move;
     move.m_x = move.m_y = move.m_z = 0.0f;
     Vec3f stick;
@@ -976,9 +965,12 @@ void tyFigListTask::calcCamera() {
         gfSceneRoot* sceneRoot = g_gfSceneRoot;
         sceneRoot->remove(gfSceneRoot::Layer_Chara, unk5B4[0]->m_scnMdl);
         delete unk5B4[0];
-        const char* models[5] = {
+        static const char* const modelNames[5] = {
             "MenFigureBg_TopN", "MenFigureBgLight1_TopN", "MenFigureBgLight2_TopN", "MenFigureBgLight3_TopN", "MenFigureBgLight4_TopN",
         };
+        for (int i = 0; i < 5; i++) {
+            models[i] = modelNames[i];
+        }
         unk5B4[0] = MuObject::create(&unk5FC, models[unk5B0], 0x10, NULL, Heaps::MenuInstance);
         sceneRoot->add(gfSceneRoot::Layer_Chara, unk5B4[0]->m_scnMdl);
         if (unk5B0 == 0) {
@@ -1522,22 +1514,18 @@ void tyFigListFigure::setModel() {
     unk14->getPos(&pos, "transN");
     unk14->getRotate(&rot, "transN");
     unk14->getAnimScale(&scale, "transN");
-    offset.m_z = unk30->unk28.m_z;
-    offset.m_y = unk30->unk28.m_y;
-    offset.m_x = unk30->unk28.m_x;
+    offset.set(unk30->unk28.m_x, unk30->unk28.m_y, unk30->unk28.m_z);
     Vec3fAdd(&pos, &pos, &offset);
     unk14->setPos(&pos, "transN");
-    turn.m_z = 0.0f;
-    turn.m_y = unk30->unk3C;
-    turn.m_x = 0.0f;
+    turn.set(0.0f, unk30->unk3C, 0.0f);
     Vec3fAdd(&rot, &rot, &turn);
     unk14->setScale("transN", &rot);
-    size2.m_z = size2.m_y = size2.m_x = unk30->unk34;
+    size2.set(unk30->unk34, unk30->unk34, unk30->unk34);
     scale.m_x *= size2.m_x;
     scale.m_y *= size2.m_y;
     scale.m_z *= size2.m_z;
     unk14->setObjScale(&scale);
-    scale.m_x = scale.m_y = scale.m_z = unk30->unk38;
+    scale.m_z = scale.m_y = scale.m_x = unk30->unk38;
     unk10->setRotate("TopN", &scale);
     unk10->setAnimName(&lbl_2_data_130[0], false);
     unk10->setUpdateRateFlg(0.0f, 0x12);

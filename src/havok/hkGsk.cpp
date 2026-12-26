@@ -40,22 +40,22 @@ static inline u16 hkGsk_vertexId(const hkVector4& v) {
 // Writes the simplex back to the cache: the dimensions, then each body's vertex ids sorted in descending order
 // (B's after A's). The three-element sort swaps the last two back when exactly one swap happened, which keeps the
 // winding of a triangle.
-// TODO: clean up: the cache comes in as void* (the symbol name); its type is hkGskCache. Draft (35%): the target
-// keeps each sort variable in one register across the swaps; ours splits the live ranges.
-void hkGsk::exitAndExportCacheImpl(void* arg) {
-    // TODO: clean up (the aligned local only switches copy propagation off, as in the original).
+// BYTES: the parameter is __restrict (the loads of the simplex move above the stores to the cache).
+// TODO: clean up: the cache comes in as void* (the symbol name); its type is hkGskCache.
+void hkGsk::exitAndExportCacheImpl(void* __restrict arg) {
+    // MATCH-ONLY: the aligned local only switches copy propagation off, as in the original.
     int dummy __attribute__((aligned(16))) = 0;
     hkGskCache& cache = *(hkGskCache*)arg;
-    int dimA = m_dimA;
     int dimB = m_dimB;
+    int dimA = m_dimA;
     cache.m_dimA = dimA;
     cache.m_dimB = dimB;
     {
         const hkVector4* v = verticesA();
         u16 v0 = hkGsk_vertexId(v[0]);
         if (dimA >= 2) {
-            u16 v1 = hkGsk_vertexId(v[1]);
             int swaps = 0;
+            u16 v1 = hkGsk_vertexId(v[1]);
             if (v1 > v0) {
                 u16 t = v1;
                 v1 = v0;
@@ -82,18 +82,19 @@ void hkGsk::exitAndExportCacheImpl(void* arg) {
         cache.m_vertices[0] = v0;
     }
     {
+        int dimB = m_dimB;
         const hkVector4* v = verticesB();
         u16 v0 = hkGsk_vertexId(v[0]);
-        if (m_dimB >= 2) {
-            u16 v1 = hkGsk_vertexId(v[1]);
+        if (dimB >= 2) {
             int swaps = 0;
+            u16 v1 = hkGsk_vertexId(v[1]);
             if (v1 > v0) {
                 u16 t = v1;
                 v1 = v0;
                 v0 = t;
                 swaps = 1;
             }
-            if (m_dimB > 2) {
+            if (dimB > 2) {
                 u16 v2 = hkGsk_vertexId(v[2]);
                 if (v2 > v0) {
                     u16 t = v2;
@@ -228,7 +229,6 @@ struct Body {
 };
 struct Flags { char pad[8]; signed char f0, f1, f2, f3; };
 extern "C" int fn_803198C8(hkGsk*, const hkConvexShape*, const hkConvexShape*, const hkTransform*, hkVector4*);
-extern "C" void fn_8031AB44(State*, void*);
 extern const float lbl_805A46B8;
 inline Object_vptr_0* prepareFirstShape(State* state, Object_vptr_0* shape, int count) {
  state->countA = count;
@@ -255,7 +255,7 @@ extern "C" int fn_8031AD90(Body* __restrict body, Flags* flags, Vec* out1, Vec* 
  shapeB->slot11((char*)flags + state.countA * 2, state.countB, state.localB);
  fn_803198C8((hkGsk*)&state, (const hkConvexShape*)body->shape_a, (const hkConvexShape*)body->shape_b,
              (const hkTransform*)body->transform, (hkVector4*)&v);
- if (state.changed) fn_8031AB44(&state, flags);
+ if (state.changed) ((hkGsk*)&state)->exitAndExportCacheImpl(flags);
  Object_vptr_0* first = body->shape_a;
  Object_vptr_0* second = body->shape_b;
  float* m = body->mat;
@@ -348,20 +348,23 @@ extern "C" void fn_8031A7CC(hkVector4& point, hkVector4* vertices, int* dimensio
 // TODO: clean up: draft (76%): the target walks the index table with a pointer and an index side by side and keeps
 // more induction variables; fn_ name and the raw distance array.
 extern "C" int fn_803183A0(const hkVector4& point, const hkVector4* vertices, hkReal* distances) {
-    static const s8 indices[5] = {2, 0, 1, 2, 0};
     for (int i = 0; i < 3; i++) {
-        int a = indices[i];
-        int b = indices[i + 2];
+        int b = hkCollideTriangleUtil::getNextModulo3(i);
+        int a = hkCollideTriangleUtil::getPrevModulo3(i);
         if (distances[b] >= 0.0f && distances[a] >= 0.0f) {
-            hkVector4 d;
-            d.setSub4(point, vertices[i]);
             hkVector4 eB;
             eB.setSub4(vertices[b], vertices[i]);
             hkVector4 eA;
             eA.setSub4(vertices[a], vertices[i]);
+            hkVector4 d;
+            d.setSub4(point, vertices[i]);
             hkVector4 e3;
             e3.setSub4(vertices[3], vertices[i]);
-            if (d.dot3(eB) * e3.dot3(eA) < d.dot3(eA) * e3.dot3(eB)) {
+            hkSimdReal dB = d.dot3(eB);
+            hkSimdReal dA = d.dot3(eA);
+            hkSimdReal eeB = e3.dot3(eB);
+            hkSimdReal eeA = e3.dot3(eA);
+            if (dB * eeA < dA * eeB) {
                 distances[a] = -1.0f;
             } else {
                 distances[b] = -1.0f;
@@ -388,27 +391,33 @@ extern "C" int fn_803183A0(const hkVector4& point, const hkVector4* vertices, hk
 // TODO: clean up: fn_ name and the raw offsets of the solver state.
 extern "C" int fn_8031866C(hkGsk* gsk, const hkVector4* point, hkVector4* triangle, int flag) {
     hkVector4 e12;
-    e12.setSub4(triangle[2], triangle[1]);
     hkVector4 e20;
-    e20.setSub4(triangle[0], triangle[2]);
     hkVector4 e01;
-    e01.setSub4(triangle[1], triangle[0]);
     hkVector4 normal;
-    normal.setCross(e12, e20);
     hkVector4 dots;
     hkVector4 d1;
-    d1.setSub4(*point, triangle[1]);
     hkVector4 d2;
-    d2.setSub4(*point, triangle[2]);
     hkVector4 d0;
-    d0.setSub4(*point, triangle[0]);
     hkVector4 c1;
-    c1.setCross(d1, e12);
     hkVector4 c2;
-    c2.setCross(d2, e20);
     hkVector4 c0;
+    e12.setSub4(triangle[2], triangle[1]);
+    e20.setSub4(triangle[0], triangle[2]);
+    e01.setSub4(triangle[1], triangle[0]);
+    normal.setCross(e12, e20);
+    d1.setSub4(*point, triangle[1]);
+    d2.setSub4(*point, triangle[2]);
+    d0.setSub4(*point, triangle[0]);
+    c1.setCross(d1, e12);
+    c2.setCross(d2, e20);
+    // MATCH-ONLY: the two unused results split the scheduling blocks where the image does.
+    dots.compareLessThanZero4();
+    dots.compareLessThanZero4();
     c0.setCross(d0, e01);
-    dots.set(c1.dot3(normal), c2.dot3(normal), c0.dot3(normal), 0.0f);
+    dots.x = c1.dot3(normal);
+    dots.y = c2.dot3(normal);
+    dots.z = c0.dot3(normal);
+    dots.w = 0.0f;
     gsk->vectorAt(0x160) = dots;
     int mask = dots.compareLessThanZero4() & 0xe;
     if (flag) {
@@ -420,9 +429,9 @@ extern "C" int fn_8031866C(hkGsk* gsk, const hkVector4* point, hkVector4* triang
             if (side) {
                 gsk->vectorAt(0x120).setNeg4(normal);
                 hkVector4 t0 = triangle[0];
-                hkVector4 t4 = triangle[4];
                 triangle[0] = triangle[1];
                 triangle[1] = t0;
+                hkVector4 t4 = triangle[4];
                 triangle[4] = triangle[5];
                 triangle[5] = t4;
                 hkReal d = gsk->vectorAt(0x160).x;
@@ -443,36 +452,41 @@ extern "C" int fn_8031866C(hkGsk* gsk, const hkVector4* point, hkVector4* triang
 extern "C" int fn_80318BD8(const hkVector4& point, const hkVector4* vertices, hkReal scale) {
     hkVector4 normals[3];
     hkVector4 e12;
-    e12.setSub4(vertices[2], vertices[1]);
     hkVector4 e20;
-    e20.setSub4(vertices[0], vertices[2]);
     hkVector4 e01;
-    e01.setSub4(vertices[1], vertices[0]);
     hkVector4 e03;
-    e03.setSub4(vertices[3], vertices[0]);
     hkVector4 e13;
-    e13.setSub4(vertices[3], vertices[1]);
     hkVector4 e23;
+    hkVector4 d;
+    hkVector4 dists;
+    hkVector4 absDists;
+    hkVector4 sq;
+    hkReal ratio[3];
+    e12.setSub4(vertices[2], vertices[1]);
+    e20.setSub4(vertices[0], vertices[2]);
+    e01.setSub4(vertices[1], vertices[0]);
+    e03.setSub4(vertices[3], vertices[0]);
+    e13.setSub4(vertices[3], vertices[1]);
     e23.setSub4(vertices[3], vertices[2]);
     normals[0].setCross(e12, e13);
     normals[1].setCross(e20, e23);
     normals[2].setCross(e01, e03);
-    hkVector4 d;
     d.setSub4(point, vertices[3]);
     d.mul4(scale);
-    hkVector4 dists;
-    dists.set(d.dot3(normals[0]), d.dot3(normals[1]), d.dot3(normals[2]), 0.0f);
-    hkVector4 absDists;
+    dists.x = d.dot3(normals[0]);
+    dists.y = d.dot3(normals[1]);
+    dists.z = d.dot3(normals[2]);
+    dists.w = 0.0f;
     absDists.setAbs4(dists);
-    hkVector4 sq;
     sq.setMul4(dists, absDists);
-    hkReal ratio[3];
-    hkReal len = normals[0].lengthSquared3();
-    ratio[0] = (len != 0.0f) ? sq(0) / len : 3.40282e38f;
-    len = normals[1].lengthSquared3();
-    ratio[1] = (len != 0.0f) ? sq(1) / len : 3.40282e38f;
-    len = normals[2].lengthSquared3();
-    ratio[2] = (len != 0.0f) ? sq(2) / len : 3.40282e38f;
+    for (int i = 0; i < 3; i++) {
+        hkReal len = normals[i].lengthSquared3();
+        if (len != 0.0f) {
+            ratio[i] = sq(i) / len;
+        } else {
+            ratio[i] = 3.40282e38f;
+        }
+    }
     int idx = 1;
     if (ratio[0] > ratio[1]) {
         hkReal t = ratio[0];
@@ -657,13 +671,17 @@ extern "C" int fn_80319134(hkGsk* gsk, hkVector4* edge, hkVector4* triangle, int
         hkVector4 e0;
         e0.setSub4(triangle[0], triangle[2]);
         hkVector4 normal;
-        normal.setCross(e1, e0);
+        // hkVector4::setCross(e1, e0), written out: the header's version evaluates in another order.
+        hkReal nx = e1.y * e0.z - e1.z * e0.y;
+        hkReal ny = e1.z * e0.x - e1.x * e0.z;
+        hkReal nz = e1.x * e0.y - e1.y * e0.x;
+        normal.set(nx, ny, nz, 0.0f);
         hkVector4 dA;
         dA.setSub4(edge[0], triangle[0]);
         hkVector4 dB;
         dB.setSub4(edge[1], triangle[0]);
-        hkReal distB = normal.dot3(dB);
         hkReal distA = normal.dot3(dA);
+        hkReal distB = normal.dot3(dB);
         int sideA = (distA < 0.0f) ? 8 : 0;
         int sideB = (distB < 0.0f) ? 8 : 0;
         hkVector4 p;
@@ -692,7 +710,9 @@ extern "C" int fn_80319134(hkGsk* gsk, hkVector4* edge, hkVector4* triangle, int
         return 2;
     sameSide:
         // TODO: clean up: the goto layout is match-only.
-        if ((hkReal)fabs(distA) > (hkReal)fabs(distB)) {
+        hkReal absB = (hkReal)fabs(distB);
+        hkReal absA = (hkReal)fabs(distA);
+        if (absA > absB) {
             hkGsk_swapVector(edge[0], edge[1]);
             hkGsk_swapVector(edge[4], edge[5]);
         }
@@ -703,14 +723,14 @@ extern "C" int fn_80319134(hkGsk* gsk, hkVector4* edge, hkVector4* triangle, int
         return 0;
     }
 
+    hkVector4 oldDots;
     hkVector4 d1;
     hkVector4 d0;
+    oldDots = gsk->vectorAt(0x160);
     d1.setSub4(edge[1], triangle[0]);
     hkReal dist1 = gsk->vectorAt(0x120).dot3(d1);
     d0.setSub4(edge[0], triangle[0]);
-    hkVector4 oldDots;
     hkReal dist0 = gsk->vectorAt(0x120).dot3(d0);
-    oldDots = gsk->vectorAt(0x160);
     if (((dist0 * dist1) < 0.0f ? 8 : 0) != 0) {
         hkReal t = dist0 / (dist0 - dist1);
         hkVector4 p;
@@ -736,17 +756,23 @@ extern "C" int fn_80319134(hkGsk* gsk, hkVector4* edge, hkVector4* triangle, int
     } else if (mask == 12) {
         goto keep;
     } else if (mask == 8) {
-        if (!((dots.y - oldDots.y) * oldDots.z > (dots.z - oldDots.z) * oldDots.y)) {
+        hkReal u = dots.y - oldDots.y;
+        hkReal v = dots.z - oldDots.z;
+        if (!(u * oldDots.z > v * oldDots.y)) {
             goto drop1;
         }
         goto keep;
     } else if (mask == 4) {
-        if (!((dots.z - oldDots.z) * oldDots.x > (dots.x - oldDots.x) * oldDots.z)) {
+        hkReal u = dots.z - oldDots.z;
+        hkReal v = dots.x - oldDots.x;
+        if (!(u * oldDots.x > v * oldDots.z)) {
             goto keep;
         }
         goto drop0;
     } else if (mask == 2) {
-        if ((dots.x - oldDots.x) * oldDots.y > (dots.y - oldDots.y) * oldDots.x) {
+        hkReal u = dots.x - oldDots.x;
+        hkReal v = dots.y - oldDots.y;
+        if (u * oldDots.y > v * oldDots.x) {
             goto drop1;
         }
     }
@@ -979,7 +1005,8 @@ done:
 extern "C" int fn_8031EB28(const hkConvexShape* shapeA, const hkConvexShape* shapeB, const hkTransform& aTb,
                            hkVector4* verticesA, hkVector4* verticesB, hkVector4* points, hkReal epsilon,
                            int* numPoints, void* out);
-#define HKGSK_ID(v) (*(const int*)&(v).w)
+// MATCH-ONLY: the comma form reads the id like the inlined getter of the original vertex class.
+#define HKGSK_ID(v) (0, *(const int*)&(v).w)
 
 extern "C" void fn_8031B0F4(hkGsk* gsk, const hkConvexShape* shapeA, const hkConvexShape* shapeB,
                             const hkTransform* aTb) {
@@ -1038,28 +1065,36 @@ extern "C" void fn_8031B0F4(hkGsk* gsk, const hkConvexShape* shapeA, const hkCon
             gsk->m_dimA--;
             gsk->m_verticesA[0] = gsk->m_verticesA[gsk->m_dimA];
         }
-        if (HKGSK_ID(gsk->m_verticesB[2]) == HKGSK_ID(gsk->m_verticesB[1])) {
+        if (HKGSK_ID(gsk->m_verticesB[1]) == HKGSK_ID(gsk->m_verticesB[2])) {
             gsk->m_dimB--;
-        } else if (HKGSK_ID(gsk->m_verticesB[2]) == HKGSK_ID(gsk->m_verticesB[0])) {
+        } else if (HKGSK_ID(gsk->m_verticesB[0]) == HKGSK_ID(gsk->m_verticesB[2])) {
             gsk->m_dimB--;
         }
         if (gsk->m_dimB >= 2 && HKGSK_ID(gsk->m_verticesB[0]) == HKGSK_ID(gsk->m_verticesB[1])) {
             gsk->m_dimB--;
             gsk->m_verticesB[0] = gsk->m_verticesB[gsk->m_dimB];
         }
-        hkTransform t = *aTb;
-        hkTransform t2 = t; // TODO: clean up (match-only second copy)
+        hkTransform t;
+        hkVector4 dirA;
+        hkVector4 dirB;
+        // The columns go through locals before they reach the copy (their stack slots prove it).
+        hkVector4 col0 = aTb->m_rotation.m_col0;
+        hkVector4 col1 = aTb->m_rotation.m_col1;
+        hkVector4 col2 = aTb->m_rotation.m_col2;
+        hkVector4 translation = aTb->m_translation;
+        t.m_rotation.m_col0 = col0;
+        t.m_rotation.m_col1 = col1;
+        t.m_rotation.m_col2 = col2;
+        t.m_translation = translation;
         int nB = gsk->m_dimB;
         for (int i = 0; i < nB; i++) {
-            gsk->unkA0[i]._setTransformedPos(t2, gsk->m_verticesB[i]);
+            gsk->unkA0[i]._setTransformedPos(t, gsk->m_verticesB[i]);
         }
         if (gsk->m_dimA + gsk->m_dimB > 4) {
             gsk->reduceDimensionExtended();
         }
         if (gsk->m_dimA == 2 && gsk->m_dimB == 2) {
-            hkVector4 dirA;
             dirA.setSub4(gsk->m_verticesA[1], gsk->m_verticesA[0]);
-            hkVector4 dirB;
             dirB.setSub4(gsk->unkA0[1], gsk->unkA0[0]);
             hkCollideTriangleUtil::closestLineSegLineSeg(
                 gsk->m_verticesA[0], dirA, gsk->unkA0[0], dirB,

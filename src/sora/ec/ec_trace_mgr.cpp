@@ -54,7 +54,8 @@ void ecTraceMgr::renderXlu() {
 
 u32 ecTraceMgr::start(u32 p1, u32 p2, u32 p3, u32 p4, u32 p5, u32 p6, u32 p7,
         u8 p8, u32 p9, float p10) {
-    return regist(new (Heaps::Effect) ecTrace(p1, p2, p3, p4, p5, p7, p9), p6, p8, p10);
+    // HYPOTHESIS: p2 is the texture resource (ec_mgr.cpp passes its address as an integer).
+    return regist(new (Heaps::Effect) ecTrace(p1, *(const nw4r::g3d::ResTex*)p2, p3, p4, p5, p7, p9), p6, p8, p10);
 }
 
 u32 ecTraceMgr::start(u32 p1, u32 p2, u32 p3, u32 p4, u32 p5, u32 p6, u8 p7,

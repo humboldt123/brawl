@@ -1,3 +1,7 @@
+#define MT_VEC3F_ADD_FRESH_REGS // BYTES: the sums of the corners and their offsets take fresh registers
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
+#define MT_VEC3F_OPERATOR_SUB_FRESH_REGS
+
 #include <ft/fighter.h>
 #include <ft/ft_manager.h>
 #include <gf/gf_camera.h>
@@ -21,9 +25,7 @@
 
 // HYPOTHESIS: makes a texture object of a texture resource, and sets the wrap mode of it (main, unnamed)
 extern "C" void fn_8001AA88(GXTexObj* texObj, nw4r::g3d::ResTex* tex);
-extern "C" void fn_801F2C58(GXTexObj* texObj, int wrapS, int wrapT);
-// grCollStatus::getShape (main, unnamed)
-extern "C" void fn_801341D8(grCollStatus* collStatus, void* shape);
+extern "C" void GXInitTexObjWrapMode(GXTexObj* texObj, GXTexWrapMode wrapS, GXTexWrapMode wrapT);
 extern "C" void Destroy__Q34nw4r3g3d6G3dObjFv(void* obj);
 
 // HYPOTHESIS: the clamp helper that the other stages use as well.
@@ -35,6 +37,17 @@ static inline float famicomClamp(float value, float lo, float hi) {
 // HYPOTHESIS: the texture coordinates are written to the write gather pipe in this order (x, y).
 static inline void famicomTexCoord(float u, float v) {
     GXTexCoord2f32(u, v);
+}
+
+// BYTES: this unit expands the length of a vector in place.
+inline float Vec3f::length() {
+    float lenSq = m_z * m_z + (m_x * m_x + m_y * m_y);
+    double absolute = __fabs(lenSq);
+    float magnitude = absolute;
+    if (magnitude <= 1.17549435e-38f) {
+        return 0.0f;
+    }
+    return lenSq * rsqrtf(lenSq);
 }
 
 grFamicomYuka* grFamicomYuka::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
@@ -144,8 +157,9 @@ bool grFamicomYuka::setNode() {
 }
 
 void grFamicomYuka::drawProc(nw4r::g3d::ScnProc* proc, bool opa) {
-    if (proc != NULL && opa != true) {
-        grFamicomYuka* yuka = static_cast<grFamicomYuka*>(proc->GetUserData());
+    if (proc != NULL && opa) {
+        void* data = proc->GetUserData();
+        grFamicomYuka* yuka = static_cast<grFamicomYuka*>(data);
         if (yuka != NULL) {
             gfCameraManager::getManager()->m_cameras[0].setGX();
             if (yuka->isValidResTex() == true) {
@@ -153,7 +167,7 @@ void grFamicomYuka::drawProc(nw4r::g3d::ScnProc* proc, bool opa) {
                 nw4r::g3d::ResTex tex = yuka->getResTex("yukaBlock");
                 GXTexObj texObj;
                 fn_8001AA88(&texObj, &tex);
-                fn_801F2C58(&texObj, 0, 0);
+                GXInitTexObjWrapMode(&texObj, GX_CLAMP, GX_CLAMP);
                 GXLoadTexObj(&texObj, GX_TEXMAP0);
             } else {
                 gfDrawSetVtxPosColorPrimEnvironment();
@@ -165,70 +179,80 @@ void grFamicomYuka::drawProc(nw4r::g3d::ScnProc* proc, bool opa) {
             if (vtx != NULL) {
                 float width = yuka->getLongBlock();
                 float height = yuka->getHeightBlock();
+                u32 i = 0;
                 u32 count = yuka->getCtrl();
-                for (u32 i = 0; i != count; i++) {
+                for (; i != count; i++) {
                     Vec3f p0;
-                    p0.m_x = vtx[i].m_pos.m_x + vtx[i].m_offset.m_x;
-                    p0.m_y = vtx[i].m_pos.m_y + vtx[i].m_offset.m_y;
-                    p0.m_z = vtx[i].m_pos.m_z + vtx[i].m_offset.m_z;
                     Vec3f p1;
-                    p1.m_x = vtx[i + 1].m_pos.m_x + vtx[i + 1].m_offset.m_x;
-                    p1.m_y = vtx[i + 1].m_pos.m_y + vtx[i + 1].m_offset.m_y;
-                    p1.m_z = vtx[i + 1].m_pos.m_z + vtx[i + 1].m_offset.m_z;
+                    grFamicomYukaVtx* corner = &vtx[i];
+                    // MATCH-ONLY: the original tests the address of the vector before it writes the sum.
+                    Vec3f* out = &p0;
+                    if (out != NULL) {
+                        Vec3f sum;
+                        Vec3fAdd(&sum, &corner->m_pos, &corner->m_offset);
+                        *out = sum;
+                    }
+                    Vec3f* out1 = &p1;
+                    corner = &vtx[i + 1];
+                    if (out1 != NULL) {
+                        Vec3f sum;
+                        Vec3fAdd(&sum, &corner->m_pos, &corner->m_offset);
+                        *out1 = sum;
+                    }
                     GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 0);
+                    drawProcYuka(width, height, &p0, &p1, 0);
                     famicomTexCoord(0.998f, 0.755f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 1);
+                    drawProcYuka(width, height, &p0, &p1, 1);
                     famicomTexCoord(0.998f, 0.495f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 2);
+                    drawProcYuka(width, height, &p0, &p1, 2);
                     famicomTexCoord(0.004f, 0.755f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 3);
+                    drawProcYuka(width, height, &p0, &p1, 3);
                     famicomTexCoord(0.004f, 0.495f);
                     GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 6);
+                    drawProcYuka(width, height, &p0, &p1, 6);
                     famicomTexCoord(0.004f, 0.755f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 7);
+                    drawProcYuka(width, height, &p0, &p1, 7);
                     famicomTexCoord(0.004f, 0.495f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 4);
+                    drawProcYuka(width, height, &p0, &p1, 4);
                     famicomTexCoord(0.998f, 0.755f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 5);
+                    drawProcYuka(width, height, &p0, &p1, 5);
                     famicomTexCoord(0.998f, 0.495f);
                     GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 8);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 2);
+                    drawProcYuka(width, height, &p0, &p1, 2);
                     famicomTexCoord(0.019f, 0.013999999f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 3);
+                    drawProcYuka(width, height, &p0, &p1, 3);
                     famicomTexCoord(0.534f, 0.013999999f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 8);
+                    drawProcYuka(width, height, &p0, &p1, 8);
                     famicomTexCoord(0.269f, 0.21499997f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 2);
+                    drawProcYuka(width, height, &p0, &p1, 2);
                     famicomTexCoord(0.019f, 0.013999999f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 6);
+                    drawProcYuka(width, height, &p0, &p1, 6);
                     famicomTexCoord(0.019f, 0.421f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 8);
+                    drawProcYuka(width, height, &p0, &p1, 8);
                     famicomTexCoord(0.269f, 0.21499997f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 7);
+                    drawProcYuka(width, height, &p0, &p1, 7);
                     famicomTexCoord(0.534f, 0.421f);
-                    yuka->drawProcYuka(width, height, &p0, &p1, 3);
+                    drawProcYuka(width, height, &p0, &p1, 3);
                     famicomTexCoord(0.534f, 0.013999999f);
                     if (i == 0) {
                         GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 6);
+                        drawProcYuka(width, height, &p0, &p1, 6);
                         famicomTexCoord(0.0f, 0.996f);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 4);
+                        drawProcYuka(width, height, &p0, &p1, 4);
                         famicomTexCoord(0.998f, 0.996f);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 2);
+                        drawProcYuka(width, height, &p0, &p1, 2);
                         famicomTexCoord(0.0f, 0.752f);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 0);
+                        drawProcYuka(width, height, &p0, &p1, 0);
                         famicomTexCoord(0.998f, 0.752f);
                     } else if (i == count - 1) {
                         GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 3);
+                        drawProcYuka(width, height, &p0, &p1, 3);
                         famicomTexCoord(0.0f, 0.752f);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 1);
+                        drawProcYuka(width, height, &p0, &p1, 1);
                         famicomTexCoord(0.998f, 0.752f);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 7);
+                        drawProcYuka(width, height, &p0, &p1, 7);
                         famicomTexCoord(0.0f, 0.996f);
-                        yuka->drawProcYuka(width, height, &p0, &p1, 5);
+                        drawProcYuka(width, height, &p0, &p1, 5);
                         famicomTexCoord(0.998f, 0.996f);
                     }
                 }
@@ -278,15 +302,7 @@ void grFamicomYuka::drawProcYuka(float width, float height, Vec3f* pos0, Vec3f* 
     case 8: {
         Vec3f dir;
         dir = *pos1 - *pos0;
-        float lenSq = dir.m_z * dir.m_z + (dir.m_x * dir.m_x + dir.m_y * dir.m_y);
-        double absolute = __fabs(lenSq);
-        float magnitude = absolute;
-        float len;
-        if (magnitude <= 1.17549435e-38f) {
-            len = 0.0f;
-        } else {
-            len = lenSq * rsqrtf(lenSq);
-        }
+        float len = dir.length();
         float half = 0.5f * len;
         dir.normalize();
         dir.scale(half);
@@ -328,40 +344,42 @@ void grFamicomYuka::updateColl(float deltaFrame) {
                 if (line != NULL) {
                     line->m_noAttach = true;
                 }
-                u32 i = 0;
                 int count = m_ctrl + 3;
-                if (count != 0) {
-                    bool more = true;
-                    while (more) {
-                        u32 index = i;
-                        if (i == m_ctrl + 2) {
-                            index = (m_ctrl + 1) * 2 - 1;
-                        }
-                        float x = m_vtx[index].m_pos.m_x + m_vtx[index].m_offset.m_x;
-                        float y = m_vtx[index].m_pos.m_y + m_vtx[index].m_offset.m_y;
-                        switch (m_type) {
-                        case 2:
-                        case 4:
-                        case 6:
-                            if (i == m_ctrl) {
-                                x = x + 100.0f;
-                            }
-                            break;
-                        case 1:
-                        case 3:
-                        case 5:
-                            if (i == 0) {
-                                x = x - 100.0f;
-                            }
-                            break;
-                        }
-                        i++;
-                        vtx->m_pos.m_x = x;
-                        vtx->m_pos.m_y = y;
-                        vtx++;
-                        count--;
-                        more = count != 0;
+                for (int i = 0; i != count; i++) {
+                    int index;
+                    if (i == m_ctrl + 2) {
+                        index = (m_ctrl + 1) * 2 - 1;
+                    } else {
+                        index = i;
                     }
+                    Vec3f pos;
+                    grFamicomYukaVtx* corner = &m_vtx[index];
+                    // MATCH-ONLY: the original tests the address of the vector before it writes the sum.
+                    Vec3f* out = &pos;
+                    if (out != NULL) {
+                        Vec3f sum;
+                        Vec3fAdd(&sum, &corner->m_pos, &corner->m_offset);
+                        *out = sum;
+                    }
+                    switch (m_type) {
+                    case 1:
+                    case 3:
+                    case 5:
+                        if (i == 0) {
+                            pos.m_x -= 100.0f;
+                        }
+                        break;
+                    case 2:
+                    case 4:
+                    case 6:
+                        if (i == m_ctrl) {
+                            pos.m_x += 100.0f;
+                        }
+                        break;
+                    }
+                    vtx->m_pos.m_x = pos.m_x;
+                    vtx->m_pos.m_y = pos.m_y;
+                    vtx++;
                 }
             }
         }
@@ -395,26 +413,20 @@ void grFamicomYuka::updateCallBack(float deltaFrame) {
 
 // The corners of the blocks: the top row follows the nodes of the blocks, the bottom row is below it.
 void grFamicomYuka::updateVtx(float deltaFrame) {
-    u32 ctrl = m_ctrl;
+    int ctrl = m_ctrl;
     float half = 0.5f;
-    for (u32 i = 0; i != ctrl; i++) {
+    int i = 0;
+    int j = (ctrl + 1) * 2 - 1;
+    for (; i != ctrl; i++) {
         Vec3f pos;
         getNodePosition(&pos, 0, m_node[i]);
-        m_vtx[i].m_pos.m_x = pos.m_x - half * m_width;
-        m_vtx[i].m_pos.m_y = pos.m_y + half * m_height;
-        m_vtx[i].m_pos.m_z = pos.m_z;
-        grFamicomYukaVtx* bottom = &m_vtx[(ctrl + 1) * 2 - 1 - i];
-        bottom->m_pos.m_x = pos.m_x - half * m_width;
-        bottom->m_pos.m_y = pos.m_y - half * m_height;
-        bottom->m_pos.m_z = pos.m_z;
+        m_vtx[i].m_pos.set(pos.m_x - half * m_width, pos.m_y + half * m_height, pos.m_z);
+        m_vtx[j].m_pos.set(pos.m_x - half * m_width, pos.m_y - half * m_height, pos.m_z);
         if (i == ctrl - 1) {
-            m_vtx[i + 1].m_pos.m_x = pos.m_x + half * m_width;
-            m_vtx[i + 1].m_pos.m_y = pos.m_y + half * m_height;
-            m_vtx[i + 1].m_pos.m_z = pos.m_z;
-            bottom[-1].m_pos.m_x = pos.m_x + half * m_width;
-            bottom[-1].m_pos.m_y = pos.m_y - half * m_height;
-            bottom[-1].m_pos.m_z = pos.m_z;
+            m_vtx[i + 1].m_pos.set(pos.m_x + half * m_width, pos.m_y + half * m_height, pos.m_z);
+            m_vtx[j - 1].m_pos.set(pos.m_x + half * m_width, pos.m_y - half * m_height, pos.m_z);
         }
+        j--;
     }
 }
 
@@ -495,78 +507,75 @@ void grFamicomYuka::receiveCollMsg_Heading(grCollStatus* collStatus, grCollision
     static u32 sOwnerFlags = 1;
     if (isCollisionStatusOwnerTask(collStatus, reinterpret_cast<CollCategoryFlag*>(&sOwnerFlags)) &&
         collStatus->m_unk9 == 2) {
-        float hitX;
-        float hitY;
+        Vec3f hit;
         if (collStatus->m_currentCollShape->getType() == 2) {
-            struct {
-                char _0[8];
-                float m_x;
-                float m_y;
-            } shape;
-            fn_801341D8(collStatus, &shape);
-            hitX = shape.m_x;
-            hitY = shape.m_y;
+            clRhombus2D shape;
+            collStatus->getShape(&shape);
+            hit.set(shape.m_upPos.m_x, shape.m_upPos.m_y, 0.0f);
         } else {
             Vec2f contact;
             collStatus->getPos(&contact);
-            hitX = contact.m_x;
-            hitY = contact.m_y;
+            hit.set(contact.m_x, contact.m_y, 0.0f);
         }
-        u8 nearest = 0xFA;
-        float nearestDistance = 99999.0f;
-        u8 ctrl = m_ctrl;
-        for (u8 i = 0; i != ctrl; i++) {
+        float nearestDistance;
+        u8 i;
+        u8 ctrl;
+        u8 nearest;
+        nearest = 0xFA;
+        nearestDistance = 99999.0f;
+        ctrl = m_ctrl;
+        for (i = 0; i != ctrl; i++) {
             Vec3f nodePos;
             getNodePosition(&nodePos, 0, m_node[i]);
             Vec3f diff;
-            diff.m_x = nodePos.m_x - hitX;
-            diff.m_y = nodePos.m_y - hitY;
-            diff.m_z = nodePos.m_z - 0.0f;
+            diff = nodePos - hit;
             float distance = diff.length();
-            if (distance < nearestDistance) {
+            if (nearestDistance > distance) {
                 nearestDistance = distance;
                 nearest = i;
             }
         }
         if (nearest != 0xFA) {
-            if (getActor(&m_actors, collStatus) == NULL) {
-                grFamicomYukaVtx* corner = &m_vtx[nearest];
-                corner->m_offset.m_y = 5.0f;
-                corner->m_active = 1;
-                corner->m_timer = 15.0f;
-                corner[1].m_offset.m_y = 5.0f;
-                corner[1].m_active = 1;
-                corner[1].m_timer = 15.0f;
-                grFamicomYukaActor* actor = new (Heaps::StageInstance) grFamicomYukaActor;
+            grFamicomYukaActor* actor = getActor(&m_actors, collStatus);
+            if (actor != NULL) {
+                actor->m_life = 2;
+            } else {
+                m_vtx[nearest].m_offset.m_y = 5.0f;
+                m_vtx[nearest].m_active = 1;
+                m_vtx[nearest].m_timer = 15.0f;
+                m_vtx[nearest + 1].m_offset.m_y = 5.0f;
+                m_vtx[nearest + 1].m_active = 1;
+                m_vtx[nearest + 1].m_timer = 15.0f;
+                actor = new (Heaps::StageInstance) grFamicomYukaActor;
                 if (actor != NULL) {
                     actor->m_status = collStatus;
                     actor->m_life = 2;
                     m_actors.PushBack(actor);
-                }
-                m_snd.playSE(static_cast<SndID>(0x1CE4), 0, 0, -1);
-                m_tossData->m_x = corner->m_pos.m_x;
-                m_tossData->m_y = corner->m_pos.m_y;
-                m_tossData->m_z = corner->m_pos.m_z;
-                m_tossData->m_x = m_tossData->m_x + 3.0f;
-                m_tossData->m_value = collStatus->m_taskId;
-                m_tossData->m_state = 0;
-                stFamicomData* data = static_cast<stFamicomData*>(getStageData());
-                if (data != NULL) {
-                    u8 enemyMax = data->m_enemyMax;
-                    for (u8 i = 0; i != enemyMax; i++) {
-                        stFamicomEnemyData* enemy = &m_enemyDataWork[i];
-                        if (enemy->m_state != 0xD) {
-                            float x = enemy->m_pos.m_x;
-                            if (hitX - 10.0f < x && x < hitX + 10.0f && hitY < enemy->m_pos.m_y && enemy->m_pos.m_y < hitY + 20.0f &&
-                                enemy->m_grounded == 1) {
-                                float rate = famicomClamp((x - (hitX - 10.0f)) / 20.0f, 0.0f, 1.0f);
-                                enemy->m_hitDir = 1.0f - rate;
+                    m_snd.playSE(static_cast<SndID>(0x1CE4), 0, 0, -1);
+                    stFamicomYukaToss* toss = m_tossData;
+                    toss->m_x = m_vtx[nearest].m_pos.m_x;
+                    toss->m_y = m_vtx[nearest].m_pos.m_y;
+                    toss->m_z = m_vtx[nearest].m_pos.m_z;
+                    m_tossData->m_x += 3.0f;
+                    m_tossData->m_value = collStatus->m_taskId;
+                    m_tossData->m_state = 0;
+                    stFamicomData* data = static_cast<stFamicomData*>(getStageData());
+                    if (data != NULL) {
+                        u8 i = 0;
+                        u8 enemyMax = data->m_enemyMax;
+                        for (; i != enemyMax; i++) {
+                            stFamicomEnemyData* enemy = &m_enemyDataWork[i];
+                            if (enemy->m_state != 0xD) {
+                                if (enemy->m_pos.m_x > hit.m_x - 10.0f && enemy->m_pos.m_x < hit.m_x + 10.0f && enemy->m_pos.m_y > hit.m_y &&
+                                    enemy->m_pos.m_y < hit.m_y + 20.0f && enemy->m_grounded == 1) {
+                                    float rate = (enemy->m_pos.m_x - (hit.m_x - 10.0f)) / 20.0f;
+                                    rate = famicomClamp(rate, 0.0f, 1.0f);
+                                    enemy->m_hitDir = 1.0f - rate;
+                                }
                             }
                         }
                     }
                 }
-            } else {
-                getActor(&m_actors, collStatus)->m_life = 2;
             }
         }
     }

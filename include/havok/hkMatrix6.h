@@ -10,6 +10,14 @@
 struct hkMatrix6 {
     hkMatrix3 m_m[2][2]; // 0x00
 
+    // Map name (out-of-line copy in hkPoweredChainSolverUtil.o, inlined in UpdateLuDecomposition there).
+    void setZero() {
+        m_m[0][0].setZero();
+        m_m[0][1].setZero();
+        m_m[1][0].setZero();
+        m_m[1][1].setZero();
+    }
+
     // Block-wise helpers used by the free functions. HYPOTHESIS: the names.
     void sub(const hkMatrix6& other);
     void setMul(const hkMatrix6& a, const hkMatrix6& b);

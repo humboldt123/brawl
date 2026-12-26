@@ -1,3 +1,4 @@
+#define GR_COLL_DATA_BUILD_FIELDS // the stage builds the lines, joints and points of the block collision itself
 #define MT_VEC3F_OPERATOR_SUB_FRESH_REGS // BYTES: the stage update uses the native paired-single register order.
 #include <cm/cm_camera_controller.h>
 #include <cm/cm_controller_ai.h>
@@ -330,43 +331,50 @@ void stMarioPast::updateLift1(float deltaFrame, u8 index) {
 
 // Keeps track of the Pokemon Trainer: he may only be replaced when his position is out of the camera area to the left.
 void stMarioPast::updateTrainer(float deltaFrame) {
-    if (m_trainerState == 1) {
-        float limit = m_limit[1].m_x + 10.0f;
-        if (m_pokeTrainerPos[m_pokeTrainerPosIndex * 2].m_x < limit || m_pokeTrainerPos[m_pokeTrainerPosIndex * 2 + 1].m_x < limit) {
-            g_ftManager->notifyReplacePokeTrainer(m_pokeTrainerPosIndex);
-            m_trainerState = 0;
-        }
-    } else if (m_trainerState == 0) {
-        u32 index = m_pokeTrainerPosIndex;
-        if (m_trainerAway[index] == 0) {
-            float limit = m_limit[0].m_x - 10.0f;
-            if (m_pokeTrainerPos[index * 2].m_x < limit && m_pokeTrainerPos[index * 2 + 1].m_x < limit) {
-                m_trainerAway[index] = 1;
-                m_pokeTrainerPosIndex++;
-                if (m_pokeTrainerPosIndex > 3) {
-                    m_pokeTrainerPosIndex = 0;
+    switch (m_trainerState) {
+        case 0:
+            if (m_trainerAway[m_pokeTrainerPosIndex] == 0) {
+                int index = m_pokeTrainerPosIndex * 2;
+                float limit = m_limit[0].m_x - 10.0f;
+                if (m_pokeTrainerPos[index].m_x < limit && m_pokeTrainerPos[index + 1].m_x < limit) {
+                    m_trainerAway[m_pokeTrainerPosIndex] = 1;
+                    m_pokeTrainerPosIndex++;
+                    if (m_pokeTrainerPosIndex >= 4) {
+                        m_pokeTrainerPosIndex = 0;
+                    }
+                    m_trainerState++;
                 }
-                m_trainerState++;
             }
+            break;
+        case 1: {
+            // MATCH-ONLY: the reference makes the call below read the index again.
+            const u8& posIndex = m_pokeTrainerPosIndex;
+            int index = posIndex * 2;
+            float limit = m_limit[1].m_x + 10.0f;
+            if (m_pokeTrainerPos[index].m_x < limit || m_pokeTrainerPos[index + 1].m_x < limit) {
+                g_ftManager->notifyReplacePokeTrainer(m_pokeTrainerPosIndex);
+                m_trainerState = 0;
+            }
+            break;
         }
     }
     if (m_trainerAway[0] == 1) {
-        if (m_limit[1].m_x < m_pokeTrainerPos[0].m_x && m_limit[1].m_x < m_pokeTrainerPos[1].m_x) {
+        if (m_pokeTrainerPos[0].m_x > m_limit[1].m_x && m_pokeTrainerPos[1].m_x > m_limit[1].m_x) {
             m_trainerAway[0] = 0;
         }
     }
     if (m_trainerAway[1] == 1) {
-        if (m_limit[1].m_x < m_pokeTrainerPos[2].m_x && m_limit[1].m_x < m_pokeTrainerPos[3].m_x) {
+        if (m_pokeTrainerPos[2].m_x > m_limit[1].m_x && m_pokeTrainerPos[3].m_x > m_limit[1].m_x) {
             m_trainerAway[1] = 0;
         }
     }
     if (m_trainerAway[2] == 1) {
-        if (m_limit[1].m_x < m_pokeTrainerPos[4].m_x && m_limit[1].m_x < m_pokeTrainerPos[5].m_x) {
+        if (m_pokeTrainerPos[4].m_x > m_limit[1].m_x && m_pokeTrainerPos[5].m_x > m_limit[1].m_x) {
             m_trainerAway[2] = 0;
         }
     }
     if (m_trainerAway[3] == 1) {
-        if (m_limit[1].m_x < m_pokeTrainerPos[6].m_x && m_limit[1].m_x < m_pokeTrainerPos[7].m_x) {
+        if (m_pokeTrainerPos[6].m_x > m_limit[1].m_x && m_pokeTrainerPos[7].m_x > m_limit[1].m_x) {
             m_trainerAway[3] = 0;
         }
     }
@@ -404,43 +412,61 @@ void stMarioPast::getBamperVector(Vec3f* vec) {
 // Builds the two block grounds (one per model node group): the blocks are read from the model nodes, their collision is
 // built from the nodes' positions and the ground gets pointers to both.
 void stMarioPast::createObjBlockPos(int) {
-    if (m_stageData != NULL) {
+    float* stageData = static_cast<float*>(m_stageData);
+    if (stageData != NULL) {
         nw4r::g3d::ResMdl model;
-        void* data = m_fileData->getData(Data_Type_Model, 1, 0xFFFE);
-        bool found = false;
-        if (data != NULL) {
-            nw4r::g3d::ResFile file(data);
-            nw4r::g3d::ResMdl mdl = file.GetResMdl(static_cast<unsigned long>(0));
-            if (mdl.IsValid()) {
-                found = true;
+        nw4r::g3d::ResFile file(m_fileData->getData(Data_Type_Model, 1, 0xFFFE));
+        bool found;
+        if (!file.IsValid()) {
+            found = false;
+        } else {
+            nw4r::g3d::ResMdl mdl = file.GetResMdl(0);
+            if (!mdl.IsValid()) {
+                found = false;
+            } else {
                 model = mdl;
+                found = true;
             }
         }
         if (found) {
-            float scale = static_cast<float*>(m_stageData)[3];
-            if (m_stage == 1) {
-                setupBlockWork(scale, &m_blockWork, &model, 0x107);
-            } else if (m_stage == 0) {
-                setupBlockWork(scale, &m_blockWork, &model, 0x2C);
+            float scale = stageData[3];
+            switch (m_stage) {
+                case 0:
+                    setupBlockWork(scale, &m_blockWork, &model, 0x2C);
+                    break;
+                case 1:
+                    setupBlockWork(scale, &m_blockWork, &model, 0x107);
+                    break;
             }
             for (u32 i = 0; i < 2; i++) {
-                grMarioPastBlockPosLite* ground = grMarioPastBlockPosLite::create(0x5A, "grMarioPastBlockPos");
+                grMarioPastBlockPosLite* ground = grMarioPastBlockPosLite::create(0x5A, "grMarioPastBlockPosLt");
                 if (ground != NULL) {
                     addGround(ground);
                     ground->m_stage = m_stage;
                     ground->m_group = i;
                     ground->setStageData(m_stageData);
-                    ground->m_posGimmick = &m_posGimmick[i * 4 / 4];
+                    ground->m_posGimmick = &m_posGimmick[i];
                     ground->m_limit = m_limit;
-                    ground->m_num = m_blockWork.m_num[i];
-                    ground->m_blocks = m_blockWork.m_start[i];
+                    stMarioPastBlockDt* blocks = m_blockWork.m_start[i];
+                    u32 count = m_blockWork.m_num[i];
+                    ground->m_num = count;
+                    ground->m_blocks = blocks;
                     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-                    grCollision* collision = NULL;
+                    grCollision* collision;
                     stCollisionWork* work = &m_collWork[i];
-                    if (work != NULL && ground != NULL) {
+                    // MATCH-ONLY: both are read again after the startup call.
+                    blocks = m_blockWork.m_start[i];
+                    count = m_blockWork.m_num[i];
+                    if (work == NULL) {
+                        collision = NULL;
+                    } else if (ground == NULL) {
+                        collision = NULL;
+                    } else {
                         grCollData* collData = new (Heaps::StageInstance) grCollData;
-                        if (collData != NULL) {
-                            initCollDatafromCollWorkBlock(collData, work, ground, m_blockWork.m_num[i], m_blockWork.m_start[i]);
+                        if (collData == NULL) {
+                            collision = NULL;
+                        } else {
+                            initCollDatafromCollWorkBlock(collData, work, ground, count, blocks);
                             collision = grCollision::create(this, collData, ground, 1);
                             delete collData;
                         }
@@ -456,95 +482,93 @@ void stMarioPast::createObjBlockPos(int) {
     }
 }
 
-
 // Builds the collision of the blocks of one model: every block gets a closed square of 8.5 units around its position (four
 // points, four lines, one joint).
 void stMarioPast::initCollDatafromCollWorkBlock(grCollData* data, stCollisionWork* work, Ground* ground, u32 count,
                                                 stMarioPastBlockDt* blocks) {
-    if (data == NULL || work == NULL || ground == NULL || count == 0 || blocks == NULL || !work->isValid()) {
-        return;
-    }
-    u32 vtxNum = work->m_vtxLen * count;
-    double minX = 0.0;
-    double maxX = 0.0;
-    double minY = 0.0;
-    double maxY = 0.0;
-    work->m_vtxDatas = reinterpret_cast<grCollData::VtxData*>(new (Heaps::StageInstance) u8[(vtxNum * 8) & 0x7FFF8]);
-    work->m_lineDatas = reinterpret_cast<grCollData::LineData*>(new (Heaps::StageInstance) u8[(vtxNum & 0xFFFF) << 4]);
-    work->m_jointDatas = reinterpret_cast<grCollData::JointData*>(new (Heaps::StageInstance) u8[(count & 0xFFFF) * 0x6C]);
-    memset(work->m_vtxDatas, 0, (vtxNum & 0xFFFF) << 3);
-    memset(work->m_lineDatas, 0, (vtxNum & 0xFFFF) << 4);
-    memset(work->m_jointDatas, 0, (count & 0xFFFF) * 0x6C);
-    float* vtx = reinterpret_cast<float*>(work->m_vtxDatas);
-    for (u32 i = 0; i < count; i++) {
-        float x0 = blocks[i].m_pos.m_x - 4.25f;
-        float y1 = blocks[i].m_pos.m_y + 4.25f;
-        float x1 = blocks[i].m_pos.m_x + 4.25f;
-        float y0 = blocks[i].m_pos.m_y - 4.25f;
-        vtx[0] = x0;
-        vtx[1] = y1;
-        vtx[2] = x1;
-        vtx[3] = y1;
-        vtx[4] = x1;
-        vtx[5] = y0;
-        vtx[6] = x0;
-        vtx[7] = y0;
-        if (i != 0) {
-            if (x0 < minX) {
-                minX = x0;
+    if (data != NULL && work != NULL && ground != NULL && count != 0 && blocks != NULL && work->isValid()) {
+        u16 vtxNum = work->m_vtxLen * count;
+        u16 jointNum = count;
+        float minX, maxX, minY, maxY;
+        minX = maxX = minY = maxY = 0.0f;
+        work->m_vtxDatas = new (Heaps::StageInstance) grCollData::VtxData[vtxNum];
+        work->m_lineDatas = new (Heaps::StageInstance) grCollData::LineData[vtxNum];
+        work->m_jointDatas = new (Heaps::StageInstance) grCollData::JointData[jointNum];
+        memset(work->m_vtxDatas, 0, vtxNum * sizeof(grCollData::VtxData));
+        memset(work->m_lineDatas, 0, vtxNum * sizeof(grCollData::LineData));
+        memset(work->m_jointDatas, 0, jointNum * sizeof(grCollData::JointData));
+        grCollData::VtxData* vtx = work->m_vtxDatas;
+        for (u32 i = 0; i < count; i++, vtx += 4) {
+            float x = blocks->m_posOrg.m_x;
+            float y = blocks->m_posOrg.m_y;
+            float left = x - 4.25f;
+            float right = x + 4.25f;
+            float bottom = y - 4.25f;
+            float top = y + 4.25f;
+            vtx[0].m_pos.m_x = left;
+            vtx[0].m_pos.m_y = top;
+            vtx[1].m_pos.m_x = right;
+            vtx[1].m_pos.m_y = top;
+            vtx[2].m_pos.m_x = right;
+            vtx[2].m_pos.m_y = bottom;
+            vtx[3].m_pos.m_x = left;
+            vtx[3].m_pos.m_y = bottom;
+            if (i == 0) {
+                minX = left;
+                maxX = right;
+                minY = bottom;
+                maxY = top;
+            } else {
+                if (left < minX) {
+                    minX = left;
+                }
+                if (right > maxX) {
+                    maxX = right;
+                }
+                if (bottom < minY) {
+                    minY = bottom;
+                }
+                if (top > maxY) {
+                    maxY = top;
+                }
             }
-            if (maxX < x1) {
-                maxX = x1;
-            }
-            if (y0 < minY) {
-                minY = y0;
-            }
-            if (maxY < y1) {
-                maxY = y1;
+            blocks++;
+        }
+        grCollData::LineData* line = work->m_lineDatas;
+        for (u32 i = 0, first = 0; i < count; i++, first += 4) {
+            static u16 sLineFlags[4] = { 0x11, 0x14, 0x12, 0x18 };
+            for (u32 k = 0, point = first; k < 4; k++, point++) {
+                line->m_pointX = point;
+                line->m_pointY = (k == 3) ? static_cast<u16>(first) : static_cast<u16>(point + 1);
+                line->m_prevLine = (k == 0) ? static_cast<s16>(first + 3) : static_cast<s16>(point - 1);
+                line->m_nextLine = (k == 3) ? static_cast<s16>(first) : static_cast<s16>(point + 1);
+                line->m_unk8 = -1;
+                line->m_unkA = -1;
+                line->m_flags = sLineFlags[k];
+                line->m_kind = 0;
+                line++;
             }
         }
-        vtx += 8;
-    }
-    short* line = reinterpret_cast<short*>(work->m_lineDatas);
-    short base = 0;
-    for (u32 i = 0; i < count; i++) {
-        static const short sLineKind[4] = { 0x11, 0x14, 0x12, 0x18 };
-        short v = base;
-        for (int k = 0; k < 4; k++) {
-            line[0] = v;
-            line[1] = (k == 3) ? base : v + 1;
-            line[2] = (k == 0) ? base + 3 : v - 1;
-            line[3] = (k == 3) ? base : v + 1;
-            line[4] = -1;
-            line[5] = -1;
-            line[6] = sLineKind[k];
-            line[7] = 0;
-            line += 8;
-            v++;
+        grCollData::JointData* joint = work->m_jointDatas;
+        for (u32 i = 0, first = 0; i < count; i++, first += 4) {
+            joint->m_lineStart = first;
+            joint->m_lineLen = 4;
+            joint->m_aabBox.m_unk1 = 0.0f;
+            joint->m_aabBox.m_unk2 = 0.0f;
+            joint->m_aabBox.m_unk3 = 1.0f;
+            joint->m_aabBox.m_unk4 = 1.0f;
+            joint->m_vtxStart = first;
+            joint->m_vtxLen = 4;
+            joint++;
         }
-        base += 4;
+        data->m_vtxLen = vtxNum;
+        data->m_lineLen = vtxNum;
+        data->m_jointLen = jointNum;
+        data->m_unk1 = 0;
+        data->m_vtxDatas = work->m_vtxDatas;
+        data->m_lineDatas = work->m_lineDatas;
+        data->m_jointDatas = work->m_jointDatas;
     }
-    short* joint = reinterpret_cast<short*>(work->m_jointDatas);
-    base = 0;
-    for (u32 i = 0; i < count; i++) {
-        joint[0] = base;
-        joint[1] = 4;
-        *reinterpret_cast<float*>(joint + 10) = 0.0f;
-        *reinterpret_cast<float*>(joint + 12) = 0.0f;
-        *reinterpret_cast<float*>(joint + 14) = 1.0f;
-        *reinterpret_cast<float*>(joint + 16) = 1.0f;
-        joint[18] = base;
-        joint[19] = 4;
-        base += 4;
-        joint += 0x36;
-    }
-    data->m_vtxLen = vtxNum;
-    data->m_lineLen = vtxNum;
-    data->m_jointLen = count;
-    data->m_unk1 = 0;
-    data->m_vtxDatas = work->m_vtxDatas;
-    data->m_lineDatas = work->m_lineDatas;
-    data->m_jointDatas = work->m_jointDatas;
 }
 
 // Counts the blocks (nodes that contain "block_dummy" or "hatena_dummy" in their name) below the given node.
@@ -554,11 +578,15 @@ int stMarioPast::countBlockNum(nw4r::g3d::ResMdl* model, int node) {
     for (u32 i = 0; i < num; i++) {
         nw4r::g3d::ResNode resNode = model->GetResNode(i);
         nw4r::g3d::ResNode parent = resNode.GetParentNode();
-        if (parent.IsValid() && node == parent.GetID()) {
-            const char* name = resNode.GetName();
-            if (strstr(name, "block_dummy") != NULL || strstr(name, "hatena_dummy") != NULL) {
-                count++;
-            }
+        if (!parent.IsValid()) {
+            continue;
+        }
+        if (node != parent.GetID()) {
+            continue;
+        }
+        const char* name = resNode.GetName();
+        if (strstr(name, "block_dummy") != NULL || strstr(name, "hatena_dummy") != NULL) {
+            count++;
         }
     }
     return count;
@@ -568,7 +596,7 @@ int stMarioPast::countBlockNum(nw4r::g3d::ResMdl* model, int node) {
 // A "hatena_dummy" is a ? block, "block_dummy" a brick; "_item" and "_hide" tell that it holds an item or is hidden, and the
 // rest of the name which item ("pwup", "1up", "10coin", "star").
 bool stMarioPast::setupBlockWork(float scale, stMarioPastBlockWork* work, nw4r::g3d::ResMdl* model, int count) {
-    static const char* const sGroupNames[2] = { "blockLocatorA", "blockLocatorB" };
+    static const char* sGroupNames[2] = { "blockLocatorA", "blockLocatorB" };
     if (work->m_total != 0) {
         if (work->m_data != NULL) {
             delete[] work->m_data;
@@ -596,10 +624,10 @@ bool stMarioPast::setupBlockWork(float scale, stMarioPastBlockWork* work, nw4r::
     memset(work->m_data, 0, count << 6);
     work->m_start[0] = work->m_data;
     work->m_start[1] = work->m_data + work->m_num[0];
+    u32 num = model->GetResNodeNumEntries();
     stMarioPastBlockDt* cursor[2];
     cursor[0] = work->m_start[0];
     cursor[1] = work->m_start[1];
-    u32 num = model->GetResNodeNumEntries();
     for (u32 i = 0; i < num; i++) {
         nw4r::g3d::ResNode node = model->GetResNode(i);
         const char* name = node.GetName();
@@ -607,30 +635,30 @@ bool stMarioPast::setupBlockWork(float scale, stMarioPastBlockWork* work, nw4r::
         nw4r::g3d::ResNode parent = node.GetParentNode();
         if (parent.IsValid()) {
             u32 id = parent.GetID();
-            if (id == groupId[0]) {
-                group = 0;
-            } else if (id == groupId[1]) {
-                group = 1;
+            for (int j = 0; j < 2; j++) {
+                if (id == groupId[j]) {
+                    group = j;
+                    break;
+                }
             }
             if (group >= 0) {
                 float bump = scale;
                 u8 kind;
-                if (strstr(name, "block_dummy") == NULL) {
-                    if (strstr(name, "hatena_dummy") == NULL) {
-                        continue;
+                if (strstr(name, "block_dummy") != NULL) {
+                    kind = 0;
+                    if (strstr(name, "block_dummy_item") != NULL) {
+                        kind = 1;
                     }
+                } else if (strstr(name, "hatena_dummy") != NULL) {
                     bump = 0.0f;
                     kind = 2;
                     if (strstr(name, "hatena_dummy_hide") != NULL) {
                         kind = 3;
                     }
                 } else {
-                    kind = 0;
-                    if (strstr(name, "block_dummy_item") != NULL) {
-                        kind = 1;
-                    }
+                    continue;
                 }
-                u8 item = 9;
+                u32 item = 9;
                 u8 hits = 0;
                 if (kind != 0) {
                     hits = 1;
@@ -646,16 +674,9 @@ bool stMarioPast::setupBlockWork(float scale, stMarioPastBlockWork* work, nw4r::
                     }
                 }
                 Vec3f pos;
-                pos.m_x = node.ptr()->m_translation.m_x;
-                pos.m_y = node.ptr()->m_translation.m_y;
-                pos.m_z = node.ptr()->m_translation.m_z;
+                pos = node.ptr()->m_translation;
                 stMarioPastBlockDt* block = cursor[group];
-                block->m_posOrg.m_x = pos.m_x;
-                block->m_posOrg.m_y = pos.m_y;
-                block->m_posOrg.m_z = pos.m_z;
-                block->m_pos.m_x = pos.m_x;
-                block->m_pos.m_y = pos.m_y;
-                block->m_pos.m_z = pos.m_z;
+                block->m_pos = block->m_posOrg = pos;
                 block->m_group = group;
                 block->m_zone = 0;
                 block->m_kind = kind;

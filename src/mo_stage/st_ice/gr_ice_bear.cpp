@@ -1,3 +1,7 @@
+#define MT_VEC3F_SUB_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS // BYTES: the place on the way is summed in fresh registers
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
+
 #include <cm/cm_quake.h>
 #include <gf/gf_model.h>
 #include <gr/gr_calc_world_callback.h>
@@ -11,24 +15,25 @@
 #include <st_ice/gr_ice.h>
 #include <st_ice/gr_ice_anim.h>
 
+// The bear lifts its foot: it moves down by a part of 35 units that grows over six frames.
+#define ICE_BEAR_LIFT(before)                                                                   \
+    m_pos.m_y += 35.0f * (1.0f - (m_motionTimer - (m_motionLength - (before))) / 6.0f);
+
 // One step of the walk: the bear puts its foot down (it moves down by a part of 35 units following a sine) and shakes the
 // camera when the foot is on the ground.
-#define ICE_BEAR_STEP(base, SET_STATE)                                                          \
+#define ICE_BEAR_STEP(before, SET_STATE)                                                        \
     {                                                                                           \
-        int index = (int)((1.0f - (frame - (base)) / 10.0f) * 16384.0f);                        \
-        float sine = nw4r::math::SinIdx((u16)index);                                            \
+        float step = 1.0f - (m_motionTimer - (m_motionLength - (before))) / 10.0f;              \
+        float sine = nw4r::math::SinIdx(static_cast<u16>(16384.0f * step));                     \
         if (sine < 0.0f) {                                                                      \
             sine = 0.0f;                                                                        \
         }                                                                                       \
-        if (1.0f < sine) {                                                                      \
+        if (sine > 1.0f) {                                                                      \
             sine = 1.0f;                                                                        \
         }                                                                                       \
-        m_pos.m_y = m_pos.m_y + (35.0f - sine * 35.0f);                                         \
+        m_pos.m_y += 35.0f - 35.0f * sine;                                                      \
         if (sine == 1.0f && m_quakeSet == 0) {                                                  \
-            Vec3f quake;                                                                        \
-            quake.m_x = 0.0f;                                                                   \
-            quake.m_y = 0.0f;                                                                   \
-            quake.m_z = 0.0f;                                                                   \
+            Vec3f quake(0.0f, 0.0f, 0.0f);                                                      \
             cmReqQuake(cmQuake::Amplitude_Large, &quake);                                       \
             SET_STATE                                                                           \
             m_quakeSet = 1;                                                                     \
@@ -46,13 +51,23 @@
     if (m_ratio < 0.0f) {                                                                       \
         m_ratio = 0.0f;                                                                         \
     }                                                                                           \
-    if (1.0f < m_ratio) {                                                                       \
+    if (m_ratio > 1.0f) {                                                                       \
         m_ratio = 1.0f;                                                                         \
     }                                                                                           \
     if ((m_rot.m_y == 0.0f && m_ratio == 1.0f) || (m_rot.m_y == 180.0f && m_ratio == 0.0f)) {   \
         setMotion(2, false, true, &m_motionTimer);                                              \
     }
 
+// BYTES: this unit expands the length of a vector in place.
+inline float Vec3f::length() {
+    float lenSq = m_z * m_z + (m_x * m_x + m_y * m_y);
+    double absolute = __fabs(lenSq);
+    float magnitude = absolute;
+    if (magnitude <= 1.17549435e-38f) {
+        return 0.0f;
+    }
+    return lenSq * rsqrtf(lenSq);
+}
 
 grIceBear::grIceBear(const char* taskName) : grIce(taskName), m_snd() {
     m_posWork = NULL;
@@ -110,64 +125,12 @@ void grIceBear::updateMove(float deltaFrame) {
     if (data == NULL) {
         return;
     }
-    float timer = m_timer - deltaFrame;
-    m_timer = timer;
-    if (timer < 0.0f) {
+    m_timer -= deltaFrame;
+    if (m_timer < 0.0f) {
         m_timer = 0.0f;
     }
-    u8 state = m_state;
-    if (state == 8) {
-        if (m_bounce < 5) {
-            float speed = m_speedY + m_fallAccel * deltaFrame;
-            m_speedY = speed;
-            m_pos.m_y = m_pos.m_y + speed * deltaFrame;
-            if (m_rot.m_y == 0.0f) {
-                m_ratio = m_ratio + deltaFrame * 0.00575f;
-            } else {
-                m_ratio = m_ratio - deltaFrame * 0.00575f;
-            }
-            if (m_ratio < 0.0f) {
-                m_ratio = 0.0f;
-            }
-            if (1.0f < m_ratio) {
-                m_ratio = 1.0f;
-            }
-            Vec3f ground;
-            calcPos(&ground);
-            m_pos.m_x = ground.m_x;
-            m_pos.m_z = ground.m_z;
-            if (0.0f <= m_speedY || ground.m_y <= m_pos.m_y) {
-                if (m_motion != 4) {
-                    setMotion(4, true, false, &m_motionTimer);
-                    float random = randf();
-                    m_bounce = 0;
-                    m_motionTimer = m_motionTimer * (random * 5.0f + 3.0f);
-                }
-            } else {
-                m_speedY = m_speedY * -0.35f;
-                m_fallAccel = m_fallAccel * 0.85f;
-                m_bounce = m_bounce + 1;
-            }
-        } else {
-            float random = randf();
-            m_state = 9;
-            m_timer = data->unk90 + (data->unk94 - data->unk90) * random;
-        }
-    } else if (state < 8) {
-        if (state == 1) {
-            if (*m_stateWork == 5) {
-                m_ratio = 0.0f;
-                m_rot.m_y = 0.0f;
-                calcPos(&m_pos);
-                float y = m_limitWork[0].m_y;
-                m_fallAccel = -0.1f;
-                m_pos.m_y = y + 35.0f;
-                m_speedY = 0.0f;
-                setMotion(3, true, true, &m_motionTimer);
-                setVisibility(1);
-                m_state = 8;
-            }
-        } else if (state == 0) {
+    switch (m_state) {
+        case 0:
             setMotion(5, false, true, NULL);
             setVisibility(0);
             m_bounce = 0;
@@ -179,157 +142,200 @@ void grIceBear::updateMove(float deltaFrame) {
             m_pos.m_z = 0.0f;
             *m_stateWork = 0xE;
             m_state = 1;
-        }
-    } else if (state == 10) {
-        if (m_timer == 0.0f) {
-            float angle = m_rot.m_z + deltaFrame * 5.0f;
-            m_rot.m_z = angle;
-            if (360.0f < angle) {
-                m_rot.m_z = angle - 360.0f;
-            }
-            m_pos.m_x = m_pos.m_x + deltaFrame * 2.0f;
-            m_pos.m_y = m_pos.m_y + deltaFrame * 1.5f;
-        } else {
-            m_rot.m_y = 180.0f;
-            float ratio = m_ratio - deltaFrame * 0.002f;
-            m_ratio = ratio;
-            if (ratio < 0.0f) {
+            break;
+        case 1:
+            if (*m_stateWork == 5) {
                 m_ratio = 0.0f;
+                m_rot.m_y = 0.0f;
+                calcPos(&m_pos);
+                m_pos.m_y = 35.0f + m_limitWork[0].m_y;
+                m_fallAccel = -0.1f;
+                m_speedY = 0.0f;
+                setMotion(3, true, true, &m_motionTimer);
+                setVisibility(1);
+                m_state = 8;
             }
-            if (1.0f < m_ratio) {
-                m_ratio = 1.0f;
-            }
-            calcPos(&m_pos);
-        }
-        if (m_limitWork[1].m_x < m_pos.m_x) {
-            m_state = 0;
-        }
-    } else if (state < 10) {
-        u8 stage = *m_stateWork;
-        if (stage == 5) {
-            if (m_motionTimer == 0.0f) {
-                float random = randf();
-                m_timer = data->unk90 + (data->unk94 - data->unk90) * random + m_motionTimer;
-                if (m_motion == 4 || m_motion == 3) {
-                    if (data->unk98 <= randf()) {
-                        setMotion(0, false, true, &m_motionTimer);
-                        m_motionLength = m_motionTimer;
-                    } else {
-                        setMotion(1, false, true, &m_motionTimer);
-                        m_motionLength = m_motionTimer;
-                    }
-                }
+            break;
+        case 8:
+            if (m_bounce >= 5) {
+                m_timer = data->unk90 + (data->unk94 - data->unk90) * randf();
+                m_state = 9;
             } else {
-                u8 motion = m_motion;
-                if (motion == 1) {
-                    calcPos(&m_pos);
-                    float length = m_motionLength;
-                    float frame = m_motionTimer;
-                    if (frame <= length - 44.0f) {
-                        if (frame <= length - 50.0f) {
-                            if (frame < length - 60.0f) {
-                                if (frame <= length - 74.0f) {
-                                    if (frame <= length - 80.0f) {
-                                        if (length - 90.0f <= frame) {
-                                            ICE_BEAR_STEP(length - 90.0f, )
-                                        }
-                                    } else {
-                                        m_pos.m_y = m_pos.m_y + (1.0f - (frame - (length - 80.0f)) / 6.0f) * 35.0f;
-                                    }
-                                } else {
-                                    m_quakeSet = 0;
-                                }
-                            } else {
-                                ICE_BEAR_STEP(length - 60.0f, *m_stateWork = 7;)
-                            }
-                        } else {
-                            m_pos.m_y = m_pos.m_y + (1.0f - (frame - (length - 50.0f)) / 6.0f) * 35.0f;
-                        }
-                    } else {
-                        m_quakeSet = 0;
-                    }
-                } else if (motion == 0) {
-                    calcPos(&m_pos);
-                    float length = m_motionLength;
-                    float frame = m_motionTimer;
-                    if (frame <= length - 44.0f) {
-                        if (frame <= length - 50.0f) {
-                            if (length - 60.0f <= frame) {
-                                ICE_BEAR_STEP(length - 60.0f, *m_stateWork = 6;)
-                            }
-                        } else {
-                            m_pos.m_y = m_pos.m_y + (1.0f - (frame - (length - 50.0f)) / 6.0f) * 35.0f;
-                        }
-                    } else {
-                        m_quakeSet = 0;
-                    }
-                } else if (motion == 4) {
-                    ICE_BEAR_WALK
-                    calcPos(&m_pos);
+                m_speedY += m_fallAccel * deltaFrame;
+                m_pos.m_y += m_speedY * deltaFrame;
+                if (m_rot.m_y == 0.0f) {
+                    m_ratio += (0.005f * 1.15f) * deltaFrame;
                 } else {
-                    calcPos(&m_pos);
+                    m_ratio -= (0.005f * 1.15f) * deltaFrame;
+                }
+                if (m_ratio < 0.0f) {
+                    m_ratio = 0.0f;
+                }
+                if (m_ratio > 1.0f) {
+                    m_ratio = 1.0f;
+                }
+                Vec3f ground;
+                calcPos(&ground);
+                m_pos.m_x = ground.m_x;
+                m_pos.m_z = ground.m_z;
+                if (m_speedY < 0.0f && m_pos.m_y < ground.m_y) {
+                    m_fallAccel *= 0.85f;
+                    m_speedY *= -0.35f;
+                    m_bounce++;
+                } else if (m_motion != 4) {
+                    setMotion(4, true, false, &m_motionTimer);
+                    m_motionTimer *= 3.0f + 5.0f * randf();
+                    m_bounce = 0;
                 }
             }
-        } else if (stage < 5) {
-            if (stage == 0) {
-                if (m_motion == 4) {
-                    ICE_BEAR_WALK
+            break;
+        case 9:
+            switch (*m_stateWork) {
+                case 0:
+                    switch (m_motion) {
+                        case 4:
+                            ICE_BEAR_WALK
+                            break;
+                    }
+                    calcPos(&m_pos);
+                    break;
+                case 0xC:
+                    setMotion(4, true, false, &m_motionTimer);
+                    m_timer = 270.0f;
+                    m_state = 10;
+                    break;
+                case 5:
+                    if (m_timer == 0.0f) {
+                        m_timer = data->unk90 + (data->unk94 - data->unk90) * randf();
+                        m_timer += m_motionTimer;
+                        // MATCH-ONLY: written this way the two tests are not joined into one range test.
+                        if (!(m_motion != 4 && m_motion != 3)) {
+                            if (randf() < data->unk98) {
+                                setMotion(1, false, true, &m_motionTimer);
+                                m_motionLength = m_motionTimer;
+                            } else {
+                                setMotion(0, false, true, &m_motionTimer);
+                                m_motionLength = m_motionTimer;
+                            }
+                        }
+                    } else {
+                        switch (m_motion) {
+                            case 4:
+                                ICE_BEAR_WALK
+                                calcPos(&m_pos);
+                                break;
+                            case 0:
+                                calcPos(&m_pos);
+                                if (m_motionTimer > m_motionLength - 44.0f) {
+                                    m_quakeSet = 0;
+                                } else if (m_motionTimer > m_motionLength - 50.0f) {
+                                    ICE_BEAR_LIFT(50.0f)
+                                } else if (m_motionTimer >= m_motionLength - 60.0f) {
+                                    ICE_BEAR_STEP(60.0f, *m_stateWork = 6;)
+                                }
+                                break;
+                            case 1:
+                                calcPos(&m_pos);
+                                if (m_motionTimer > m_motionLength - 44.0f) {
+                                    m_quakeSet = 0;
+                                } else if (m_motionTimer > m_motionLength - 50.0f) {
+                                    ICE_BEAR_LIFT(50.0f)
+                                } else if (m_motionTimer >= m_motionLength - 60.0f) {
+                                    ICE_BEAR_STEP(60.0f, *m_stateWork = 7;)
+                                } else if (m_motionTimer > m_motionLength - 74.0f) {
+                                    m_quakeSet = 0;
+                                } else if (m_motionTimer > m_motionLength - 80.0f) {
+                                    ICE_BEAR_LIFT(80.0f)
+                                } else if (m_motionTimer >= m_motionLength - 90.0f) {
+                                    ICE_BEAR_STEP(90.0f, )
+                                }
+                                break;
+                            default:
+                                calcPos(&m_pos);
+                                break;
+                        }
+                    }
+                    break;
+                case 6:
+                case 7:
+                    calcPos(&m_pos);
+                    break;
+            }
+            break;
+        case 10:
+            if (m_timer != 0.0f) {
+                m_rot.m_y = 180.0f;
+                m_ratio -= 0.002f * deltaFrame;
+                if (m_ratio < 0.0f) {
+                    m_ratio = 0.0f;
+                }
+                if (m_ratio > 1.0f) {
+                    m_ratio = 1.0f;
                 }
                 calcPos(&m_pos);
+            } else {
+                m_rot.m_z += 5.0f * deltaFrame;
+                if (m_rot.m_z > 360.0f) {
+                    m_rot.m_z -= 360.0f;
+                }
+                m_pos.m_x += 2.0f * deltaFrame;
+                m_pos.m_y += 1.5f * deltaFrame;
             }
-        }
-    } else if (state == 0xC) {
-        setMotion(4, true, false, &m_motionTimer);
-        m_state = 10;
-        m_timer = 270.0f;
+            if (m_pos.m_x > m_limitWork[1].m_x) {
+                m_state = 0;
+            }
+            break;
     }
 }
 
 // The animation of the bear: it looks around, turns and sits down by timers (the numbers are the animations 0 - 4).
 void grIceBear::updateMotion(float deltaFrame) {
-    float timer = m_motionTimer - deltaFrame;
-    m_motionTimer = timer;
-    if (timer < 0.0f) {
+    m_motionTimer -= deltaFrame;
+    if (m_motionTimer < 0.0f) {
         m_motionTimer = 0.0f;
     }
-    if (m_state == 9) {
-        u8 motion = m_motion;
-        if (motion == 2) {
-            if (m_motionTimer == 0.0f) {
-                setMotion(4, true, false, &m_motionTimer);
-                float random = randf();
-                m_motionTimer = m_motionTimer * (random * 5.0f + 3.0f);
-                if (m_rot.m_y == 0.0f) {
-                    m_rot.m_y = 180.0f;
-                } else {
-                    m_rot.m_y = 0.0f;
-                }
+    switch (m_state) {
+        case 9:
+            switch (m_motion) {
+                case 0:
+                    if (m_motionTimer == 0.0f) {
+                        m_snd.playSE(static_cast<SndID>(0x1C87), 0, 0, -1);
+                        setMotion(3, true, false, &m_motionTimer);
+                        m_motionTimer *= 3.0f + 8.0f * randf();
+                    }
+                    break;
+                case 1:
+                    if (m_motionTimer == 0.0f) {
+                        m_snd.playSE(static_cast<SndID>(0x1C87), 0, 0, -1);
+                        setMotion(3, true, false, &m_motionTimer);
+                        m_motionTimer *= 5.0f + 12.0f * randf();
+                    }
+                    break;
+                case 2:
+                    if (m_motionTimer == 0.0f) {
+                        setMotion(4, true, false, &m_motionTimer);
+                        m_motionTimer *= 3.0f + 5.0f * randf();
+                        if (m_rot.m_y == 0.0f) {
+                            m_rot.m_y = 180.0f;
+                        } else {
+                            m_rot.m_y = 0.0f;
+                        }
+                    }
+                    break;
+                case 3:
+                    if (m_motionTimer == 0.0f) {
+                        setMotion(4, true, false, &m_motionTimer);
+                        m_motionTimer *= 3.0f + 5.0f * randf();
+                    }
+                    break;
+                case 4:
+                    if (m_motionTimer == 0.0f) {
+                        setMotion(3, true, false, &m_motionTimer);
+                        m_motionTimer *= 3.0f + 5.0f * randf();
+                    }
+                    break;
             }
-        } else if (motion < 2) {
-            if (motion == 0) {
-                if (m_motionTimer == 0.0f) {
-                    m_snd.playSE(static_cast<SndID>(0x1C87), 0, 0, -1);
-                    setMotion(3, true, false, &m_motionTimer);
-                    float random = randf();
-                    m_motionTimer = m_motionTimer * (random * 8.0f + 3.0f);
-                }
-            } else if (m_motionTimer == 0.0f) {
-                m_snd.playSE(static_cast<SndID>(0x1C87), 0, 0, -1);
-                setMotion(3, true, false, &m_motionTimer);
-                float random = randf();
-                m_motionTimer = m_motionTimer * (random * 12.0f + 5.0f);
-            }
-        } else if (motion == 4) {
-            if (m_motionTimer == 0.0f) {
-                setMotion(3, true, false, &m_motionTimer);
-                float random = randf();
-                m_motionTimer = m_motionTimer * (random * 5.0f + 3.0f);
-            }
-        } else if (motion < 4 && m_motionTimer == 0.0f) {
-            setMotion(4, true, false, &m_motionTimer);
-            float random = randf();
-            m_motionTimer = m_motionTimer * (random * 5.0f + 3.0f);
-        }
+            break;
     }
 }
 
@@ -363,61 +369,34 @@ void grIceBear::calcPos(Vec3f* pos) {
     if (pos == NULL) {
         return;
     }
-    float ratio = m_ratio;
-    float part;
     Vec3f start;
     Vec3f end;
-    if (0.25f <= ratio) {
-        if (0.5f <= ratio) {
-            if (0.75f <= ratio) {
-                Vec3f* places = m_posWork;
-                start.m_x = places[3].m_x;
-                part = (ratio - 0.75f) / 0.25f;
-                start.m_y = places[3].m_y;
-                start.m_z = places[3].m_z;
-                end.m_x = places[4].m_x;
-                end.m_y = places[4].m_y;
-                end.m_z = places[4].m_z;
-            } else {
-                Vec3f* places = m_posWork;
-                start.m_x = places[2].m_x;
-                part = (ratio - 0.5f) / 0.25f;
-                start.m_y = places[2].m_y;
-                start.m_z = places[2].m_z;
-                end.m_x = places[3].m_x;
-                end.m_y = places[3].m_y;
-                end.m_z = places[3].m_z;
-            }
-        } else {
-            Vec3f* places = m_posWork;
-            start.m_x = places[1].m_x;
-            part = (ratio - 0.25f) / 0.25f;
-            start.m_y = places[1].m_y;
-            start.m_z = places[1].m_z;
-            end.m_x = places[2].m_x;
-            end.m_y = places[2].m_y;
-            end.m_z = places[2].m_z;
-        }
+    float part;
+    if (m_ratio < 0.25f) {
+        part = m_ratio / 0.25f;
+        start = m_posWork[0];
+        end = m_posWork[1];
+    } else if (m_ratio < 0.5f) {
+        part = (m_ratio - 0.25f) / 0.25f;
+        start = m_posWork[1];
+        end = m_posWork[2];
+    } else if (m_ratio < 0.75f) {
+        part = (m_ratio - 0.5f) / 0.25f;
+        start = m_posWork[2];
+        end = m_posWork[3];
     } else {
-        part = ratio / 0.25f;
-        Vec3f* places = m_posWork;
-        start.m_x = places[0].m_x;
-        start.m_y = places[0].m_y;
-        start.m_z = places[0].m_z;
-        end.m_x = places[1].m_x;
-        end.m_y = places[1].m_y;
-        end.m_z = places[1].m_z;
+        part = (m_ratio - 0.75f) / 0.25f;
+        start = m_posWork[3];
+        end = m_posWork[4];
     }
     Vec3f dir;
-    dir.m_x = end.m_x - start.m_x;
-    dir.m_y = end.m_y - start.m_y;
-    dir.m_z = end.m_z - start.m_z;
-    float length = grIceVecLength(&dir);
+    dir = end - start;
+    float length = dir.length();
     dir.normalize();
-    float distance = length * part;
-    pos->m_x = start.m_x + dir.m_x * distance;
-    pos->m_y = start.m_y + dir.m_y * distance;
-    pos->m_z = start.m_z + dir.m_z * distance;
+    dir.scale(length * part);
+    Vec3f sum;
+    sum = start + dir;
+    *pos = sum;
 }
 
 // The bear has all its animations (visibility, character, texture pattern, texture SRT and material colour) at the same index.

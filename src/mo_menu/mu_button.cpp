@@ -611,7 +611,7 @@ void muButtonTask::printButton(int padKind, int button, int line, int action, bo
 void muButtonTask::setButtonCursor(int padKind, int cursor) {
     const PadInfo* info = &sPadInfos[padKind];
     MuObject* cursorObj = m_work->m_objs[22];
-    nw4r::g3d::ScnMdlExpand* group = m_work->m_groups[info->m_group];
+    nw4r::g3d::ScnMdlExpand* group = (0, m_work->m_groups[info->m_group]); // MATCH-ONLY: the comma expression
     group->Remove(cursorObj->m_sceneModel);
     m_work->m_scene->removeObj(m_work->m_objs[info->m_cursorObj]->m_sceneModel);
     if (info->m_stickKind == 1) {
@@ -861,7 +861,7 @@ int muButtonTask::getPushedButton(int padNo) {
     }
     const PadInfo* info = &sPadInfos[padKind];
     for (int i = 0; i < info->m_buttonNum; i++) {
-        u32 mask = sButtonMasks[padKind][i];
+        u32 const& mask = static_cast<u32>(sButtonMasks[padKind][i]);
         u32 bits = mask & 0x7FFFFFFF;
         if ((mask >> 31) && (bits & pad.m_buttonsCurrentFrame2.bits) == bits && (pad.m_buttonsPressedThisFrame.bits & bits)) {
             return i;
@@ -1066,7 +1066,7 @@ void muButtonTask::mainStepSelect(muButtonTask* task) {
 
 // The buttons of the chosen controller kind come in.
 void muButtonTask::initStepButtonAppear(muButtonTask* task) {
-    int padKind = task->m_work->m_padKind;
+    PadKind const& padKind = static_cast<PadKind>(task->m_work->m_padKind);
     task->m_work->m_scene->removeAllObj();
     task->m_work->m_scene->addObj(task->m_work->m_groups[0]);
     task->setupButtons(padKind);
@@ -1330,10 +1330,14 @@ void muButtonTask::initStepButtonAssign(muButtonTask* task) {
 // The player picks the action of the button with up and down; A or B takes it, START tries the buttons in a practice
 // fight with the pad on which it was pushed.
 void muButtonTask::mainStepButtonAssign(muButtonTask* task) {
-    u32 trigger = task->m_work->m_controller.m_trigger;
-    int index = task->m_work->m_listIndex;
-    int padKind = task->m_work->m_padKind;
-    int cursor = task->m_work->m_cursor;
+    int padKind;
+    int cursor;
+    int action;
+    int index;
+    u32 const& trigger = static_cast<u32>(task->m_work->m_controller.m_trigger);
+    index = task->m_work->m_listIndex;
+    padKind = task->m_work->m_padKind;
+    cursor = task->m_work->m_cursor;
     if (trigger & 2) {
         if (index < countActions(sPadInfos[padKind].m_actionLists[cursor]) - 1) {
             index++;
@@ -1346,25 +1350,27 @@ void muButtonTask::mainStepButtonAssign(muButtonTask* task) {
         }
     }
     if (index != task->m_work->m_listIndex) {
-        int action = sPadInfos[padKind].m_actionLists[cursor][index];
+        const PadInfo* info = &sPadInfos[padKind];
+        action = info->m_actionLists[cursor][index];
         task->printButton(padKind, cursor, cursor + 5, action, true);
         int arrows = 0;
         if (index > 0) {
             arrows |= 1;
         }
-        if (index < countActions(sPadInfos[padKind].m_actionLists[cursor]) - 1) {
+        if (index < countActions(info->m_actionLists[cursor]) - 1) {
             arrows |= 2;
         }
         task->m_work->m_objs[22]->setFrameVisible(arrows);
         task->m_work->m_listIndex = index;
-        task->m_work->m_msg->printIndex(1, sActionMsgs[action].m_expl, NULL);
+        const ActionMsg* actionMsg = &sActionMsgs[action];
+        task->m_work->m_msg->printIndex(1, actionMsg->m_expl, NULL);
         g_sndSystem->playSE(static_cast<SndID>(0x23), -1, 0, 0, -1);
     }
-    gfPadStatus pad = getSysPadStatus();
-    u32 pushed = pad.m_buttonsPressedThisFrame.bits;
-    if ((pushed & 0x100) || (pushed & 0x200)) { // A, B
+    gfPadStatus pad;
+    pad = getSysPadStatus();
+    if ((pad.m_buttonsPressedThisFrame.bits & 0x100) || (pad.m_buttonsPressedThisFrame.bits & 0x200)) { // A, B
         g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-        int action = sPadInfos[padKind].m_actionLists[cursor][task->m_work->m_listIndex];
+        action = sPadInfos[padKind].m_actionLists[cursor][task->m_work->m_listIndex];
         task->m_work->m_edit.m_buttons[cursor] = action;
         task->printButton(padKind, cursor, cursor + 5, action, false);
         changeStep(task, 4);
@@ -1562,8 +1568,10 @@ void muButtonTask::mainStepToPractice(muButtonTask* task) {
 
 // Hides the pushed button of every controller kind.
 static inline void clearPushDisp(muButtonTask* task) {
+    const muButtonTask::PadInfo* info;
     for (int i = 0; i < muButtonTask::PadKind_Num; i++) {
-        const muButtonTask::PadInfo* info = &muButtonTask::sPadInfos[i];
+        muButtonTask::PadKind const& padKind = static_cast<muButtonTask::PadKind>(i);
+        info = &muButtonTask::sPadInfos[padKind];
         task->m_work->m_objs[info->m_pushObj]->setFrameVisible(0.0f);
         task->m_work->m_msg->printf(info->m_pushLine, "");
     }
@@ -1574,7 +1582,8 @@ void muButtonTask::initStepPractice(muButtonTask* task) {
     ipButtonConfig config;
     ipPadConfig* padConfig = ipPadConfig::getInstance();
     int padKind = getPadKind(task->m_work->m_contNo);
-    int pushObj = sPadInfos[padKind].m_pushObj;
+    const PadInfo* info = &sPadInfos[padKind];
+    int pushObj = info->m_pushObj;
     task->m_work->m_scene->removeAllObj();
     clearPushDisp(task);
     task->m_work->m_scene->addObj(task->m_work->m_objs[pushObj]->m_sceneModel);
@@ -1586,8 +1595,8 @@ void muButtonTask::initStepPractice(muButtonTask* task) {
     configs[task->m_work->m_padKind] = task->m_work->m_edit;
     config = task->makeButtonConfig(configs);
     padConfig->setButtonConfig(0, task->m_work->m_contNo, &config);
-    g_gfPadSystem->maskMotor(
-        g_GameGlobal->getNameRumbleSwitch(task->m_work->m_scene->m_buttonConfigNo) ? 0 : 1 << task->m_work->m_contNo);
+    bool isRumbleOn = g_GameGlobal->getNameRumbleSwitch(task->m_work->m_scene->m_buttonConfigNo);
+    g_gfPadSystem->maskMotor(isRumbleOn ? 0 : 1 << task->m_work->m_contNo);
     task->m_work->m_isContSet = task->m_work->m_scene->setContNo(task->m_work->m_contNo);
     task->m_work->m_scene->addObj(task->m_work->m_objs[34]->m_sceneModel);
 }
@@ -1616,7 +1625,8 @@ void muButtonTask::mainStepPractice(muButtonTask* task) {
     int button = task->getPushedButton(contNo);
     if (button >= 0) {
         clearPushDisp(task);
-        task->m_work->m_objs[info->m_pushObj]->setFrameVisible(1.0f + button);
+        float frame; // MATCH-ONLY: the assignment inside the argument
+        task->m_work->m_objs[info->m_pushObj]->setFrameVisible(frame = 1.0f + button);
         task->printButton(padKind, button, info->m_pushLine, task->m_work->m_edit.m_buttons[button], false);
         task->m_work->m_pushWait = 120;
     }

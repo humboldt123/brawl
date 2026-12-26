@@ -1,12 +1,15 @@
 #define SO_ARTICLE_EVENT_OBSERVER_FULL
 #define SO_ARTICLE_EVENT_OBSERVER_ACCESSER
 #define SO_GENERATE_ARTICLE_MANAGE_MODULE_DTOR_INLINE
+#define SO_EVENT_OBSERVER_CHECK_ORDER
 #include <revolution/OS/OSError.h>
 #include <so/article/so_article.h>
 #include <so/article/so_article_mediator.h>
 #include <so/article/so_generate_article_manage_module.h>
 #include <so/event/so_event_system.h>
 #include <so/so_array.h>
+#include <so/so_value_accesser.h>
+#include <so/link/so_link_module_impl.h>
 #include <so/stageobject.h>
 #include <types.h>
 
@@ -169,6 +172,44 @@ void soGenerateArticleManageModuleImpl::setRate(int articleId, float rate) {
     }
 }
 
+void soGenerateArticleManageModuleImpl::changeStatus(int articleId, int statusKind, int selector) {
+    int j;
+    soArticle* article;
+    s32 removeId;
+    if (!isExist(articleId)) {
+        OSReport("\x91\xB6\x8D\xDD\x82\xB5\x82\xC8\x82\xA2" "Article" "\x82\xD6\x82\xCC" "changeStatus" "\x96\xBD\x97\xDF\x82\xC5\x82\xB7" " kind:%d");
+        return;
+    }
+    soArrayVector<soArticle*, 24> articles;
+    getArticleList(&articles, articleId, selector);
+    for (int i = 0; i < articles.size(); i++) {
+        if (articles.at(i)->isSyncOwnerStatus() == true) {
+            soArticle* removed = m_articles->at(i);
+            article = m_articles->at(i);
+            int count = m_observers->size();
+            for (j = 0; j < count; j++) {
+                s16 manageId = article->getArticleEventManageId();
+                soArticleEventObserver& observer = m_observers->at(j);
+                if (manageId != -1) {
+                    removeId = observer.m_manageID;
+                    if (manageId == removeId) {
+                        if (soEventSystem::getInstance()->getInstanceManager().isContain(removeId) == true) {
+                            soEventSystem::getInstance()->getManager(observer.m_manageID)->eraseObserver(observer.m_unitID, observer.m_sendID);
+                        }
+                        observer.m_sendID = -1;
+                        observer.m_manageID = -1;
+                    }
+                }
+            }
+            m_articles->erase(i);
+            article->unlinkOwner(1);
+            removed->remove();
+        } else {
+            articles.at(i)->changeStatus(statusKind);
+        }
+    }
+}
+
 void soGenerateArticleManageModuleImpl::setSituationKind(int articleId, SituationKind situationKind) {
     if (isExist(articleId)) {
         for (int i = 0; i < m_articles->size(); i++) {
@@ -177,6 +218,318 @@ void soGenerateArticleManageModuleImpl::setSituationKind(int articleId, Situatio
             }
         }
     }
+}
+
+bool soGenerateArticleManageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, soAnimCmdEventS32 unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 0x15) {
+        return false;
+    }
+    switch (acmd->getType()) {
+    case 0:
+    case 20: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        int articleId = arg.getIntData();
+        bool syncOwnerStatus = false;
+        if (acmd->getArg(&arg, 1) == true && arg.getArgType() == 3) {
+            syncOwnerStatus = arg.getBoolData();
+        }
+        if (acmd->getType() == 20 && !isGeneratable(articleId)) {
+            return true;
+        }
+        soArticle* article = generate(articleId, NULL, syncOwnerStatus);
+        if (!article->isNull()) {
+            entry(article);
+        }
+        return true;
+    }
+    case 14: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        int linkNo = arg.getIntData();
+        if (!acmd->getArg(&arg, 1)) {
+            return true;
+        }
+        soArticle* article = m_moduleAccesser->getLinkModule().generateArticleLinkParents(linkNo, arg.getIntData(), m_moduleAccesser);
+        if (!article->isNull()) {
+            entry(article);
+        }
+        return true;
+    }
+    case 1:
+    case 9: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        int articleId = arg.getIntData();
+        if (acmd->getType() == 9 && !isExist(articleId)) {
+            return true;
+        }
+        int selector = 0;
+        if (acmd->getArg(&arg, 1) == true) {
+            selector = arg.getIntData();
+        }
+        shoot(articleId, selector, false);
+        return true;
+    }
+    case 2: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        remove(arg.getIntData(), 0);
+        return true;
+    }
+    case 3: {
+        // HYPOTHESIS: without an argument the article id stays unset, as in the original.
+        int articleId;
+        acCmdArg arg;
+        if (acmd->getArg(&arg, 0) == true) {
+            if (arg.getArgType() == 0) {
+                articleId = arg.getIntData();
+            } else if (arg.getArgType() == 5) {
+                articleId = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+        } else {
+            return true;
+        }
+        removeExist(articleId, 0);
+        return true;
+    }
+    case 4: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        int articleId = arg.getIntData();
+        int motionKind = 0;
+        if (acmd->getArg(&arg, 1) == true) {
+            if (arg.getArgType() == 0) {
+                motionKind = arg.getIntData();
+            } else if (arg.getArgType() == 5) {
+                motionKind = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+        } else {
+            return true;
+        }
+        bool flag = false;
+        if (acmd->getArg(&arg, 2) == true && arg.getArgType() == 3) {
+            flag = arg.getBoolData();
+        }
+        changeMotion(articleId, motionKind, flag);
+        return true;
+    }
+    case 5: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& idArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& visibleArg = acGetCmdArg(args, 0);
+        int selector = 0;
+        acCmdArg arg;
+        if (acmd->getArg(&arg, 2) == true) {
+            selector = arg.getIntData();
+        }
+        setVisibilityWhole(idArg.getIntData(), visibleArg.getBoolData(), selector);
+        return true;
+    }
+    case 16: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& idArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& motionArg = acGetCmdArg(args, 0);
+        float value = 1.0f;
+        if (acmd->getArgNum() >= 3) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 2)) {
+                return true;
+            }
+            if (arg.getArgType() == 1) {
+                value = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                value = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        }
+        int articleId = idArg.getIntData();
+        int action = motionArg.getIntData();
+        if (isExist(articleId)) {
+            for (int i = 0; i < m_articles->size(); i++) {
+                if (m_articles->at(i) != NULL && articleId == m_articles->at(i)->getArticleId()) {
+                    // HYPOTHESIS: the original passes value as a second argument, action(int, float); so_article.h
+                    // declares action(int) only, so value stays unused here and the function cannot match yet.
+                    m_articles->at(i)->action(action);
+                }
+            }
+        }
+        return true;
+    }
+    case 6: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& idArg = acGetCmdArg(args, 0);
+        if (idArg.getArgType() != 0) {
+            return true;
+        }
+        acShiftCmdArg(args);
+        const acCmdArg& situationArg = acGetCmdArg(args, 0);
+        if (situationArg.getArgType() != 0) {
+            return true;
+        }
+        setSituationKind(idArg.getIntData(), static_cast<SituationKind>(static_cast<u8>(situationArg.getIntData())));
+        return true;
+    }
+    case 7:
+    case 8: {
+        // HYPOTHESIS: without the arguments the article id and the status stay unset, as in the original.
+        int articleId;
+        int statusKind;
+        acCmdArg arg;
+        if (acmd->getArg(&arg, 0) == true) {
+            if (arg.getArgType() == 0) {
+                articleId = arg.getIntData();
+            } else if (arg.getArgType() == 5) {
+                articleId = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+        } else {
+            return true;
+        }
+        if (acmd->getType() == 8 && !isExist(articleId)) {
+            return true;
+        }
+        if (acmd->getArg(&arg, 1) == true) {
+            if (arg.getArgType() == 0) {
+                statusKind = arg.getIntData();
+            } else if (arg.getArgType() == 5) {
+                statusKind = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+        } else {
+            return true;
+        }
+        int selector = 0;
+        acCmdArg selectorArg;
+        if (acmd->getArg(&selectorArg, 2) == true) {
+            selector = selectorArg.getIntData();
+        }
+        changeStatus(articleId, statusKind, selector);
+        return true;
+    }
+    case 10: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        int articleId = arg.getIntData();
+        if (acmd->getType() == 8 && !isExist(articleId)) {
+            return true;
+        }
+        int nodeId = -1;
+        if (acmd->getArg(&arg, 1) == true) {
+            nodeId = arg.getIntData();
+        }
+        int selector = 0;
+        if (acmd->getArg(&arg, 2) == true) {
+            selector = arg.getIntData();
+        }
+        have(articleId, nodeId, selector, -1);
+        return true;
+    }
+    case 11: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        int articleId = arg.getIntData();
+        float frame = 0.0f;
+        if (acmd->getArg(&arg, 1) == true) {
+            if (arg.getArgType() == 1) {
+                frame = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                frame = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+        } else {
+            return true;
+        }
+        setFrame(articleId, frame);
+        return true;
+    }
+    case 12: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        int articleId = arg.getIntData();
+        float rate = 0.0f;
+        if (acmd->getArg(&arg, 1) == true) {
+            if (arg.getArgType() == 1) {
+                rate = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                rate = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+        } else {
+            return true;
+        }
+        setRate(articleId, rate);
+        return true;
+    }
+    case 13: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        acCmdArg idArg = acGetCmdArg(args, 0);
+        acCmdArg indexArg = acGetCmdArg(args, 1);
+        int restNum = getGenerateRestNum(idArg.getIntData());
+        moduleAccesser->getWorkManageModule().setInt(restNum, indexArg.getValueIndexData());
+        return true;
+    }
+    case 15: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& idArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& visibleArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& indexArg = acGetCmdArg(args, 0);
+        int articleId = idArg.getIntData();
+        int visible = visibleArg.getIntData();
+        int index = indexArg.getIntData();
+        if (isExist(articleId)) {
+            soArrayVector<soArticle*, 24> articles;
+            getArticleList(&articles, articleId, 0);
+            for (int i = 0; i < articles.size(); i++) {
+                // HYPOTHESIS: the original does not narrow the second argument (an int, u8 in so_article.h).
+                articles.at(i)->setVisibility(index, visible);
+            }
+        }
+        return true;
+    }
+    case 17:
+    case 18: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        if (acmd->getType() == 17) {
+            set2nd(acGetCmdArg(args, 0).getIntData(), 1, 0);
+        } else {
+            set2nd(acGetCmdArg(args, 0).getIntData(), 0, 0);
+        }
+        return true;
+    }
+    case 19: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int articleId = acGetCmdArg(args, 0).getIntData();
+        for (int i = 0; i < m_articles->size(); i++) {
+            if (m_articles->at(i) != NULL && articleId == m_articles->at(i)->getArticleId()) {
+                m_articles->at(i)->updateLogAttackInfo();
+            }
+        }
+        return true;
+    }
+    }
+    return false;
 }
 
 bool soGenerateArticleManageModuleImpl::isObserv(char unk1) {
@@ -381,44 +734,6 @@ void soGenerateArticleManageModuleImpl::notifyEventChangeStatus(int statusKind, 
                 article->unlinkOwner(1);
                 removed->remove();
             }
-        }
-    }
-}
-
-void soGenerateArticleManageModuleImpl::changeStatus(int articleId, int statusKind, int selector) {
-    int j;
-    soArticle* article;
-    s32 removeId;
-    if (!isExist(articleId)) {
-        OSReport("\x91\xB6\x8D\xDD\x82\xB5\x82\xC8\x82\xA2" "Article" "\x82\xD6\x82\xCC" "changeStatus" "\x96\xBD\x97\xDF\x82\xC5\x82\xB7" " kind:%d");
-        return;
-    }
-    soArrayVector<soArticle*, 24> articles;
-    getArticleList(&articles, articleId, selector);
-    for (int i = 0; i < articles.size(); i++) {
-        if (articles.at(i)->isSyncOwnerStatus() == true) {
-            soArticle* removed = m_articles->at(i);
-            article = m_articles->at(i);
-            int count = m_observers->size();
-            for (j = 0; j < count; j++) {
-                s16 manageId = article->getArticleEventManageId();
-                soArticleEventObserver& observer = m_observers->at(j);
-                if (manageId != -1) {
-                    removeId = observer.m_manageID;
-                    if (manageId == removeId) {
-                        if (soEventSystem::getInstance()->getInstanceManager().isContain(removeId) == true) {
-                            soEventSystem::getInstance()->getManager(observer.m_manageID)->eraseObserver(observer.m_unitID, observer.m_sendID);
-                        }
-                        observer.m_sendID = -1;
-                        observer.m_manageID = -1;
-                    }
-                }
-            }
-            m_articles->erase(i);
-            article->unlinkOwner(1);
-            removed->remove();
-        } else {
-            articles.at(i)->changeStatus(statusKind);
         }
     }
 }
@@ -802,129 +1117,6 @@ extern "C" void fn_27_94E00(Self* self, Item* item) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_95028 {
-
-
-extern "C" {
-extern char lbl_27_data_C910[];
-extern char __RTTI__11soEventUnit[];
-void* __dynamic_cast(void*, long, const void*, const void*, short);
+void soArticleEventObserver::addObserver(short param1, s8 param2) {
+    addObserverSub(param1, this, param2);
 }
-
-struct Self {
-    void* vt;
-    s16 a;
-    s16 b;
-    s16 c;
-};
-
-class Class_Article {
-public:
-    virtual void __dt__19soCaptureModuleImplFv();
-    virtual void activate__19soCaptureModuleImplFv();
-    virtual void deactivate__19soCaptureModuleImplFv();
-    virtual void setNodes__19soCaptureModuleImplFiif();
-    virtual void initInfo__19soCaptureModuleImplFv();
-    virtual void isCapture__19soCaptureModuleImplFv();
-    virtual s16 getCatchTaskId__19soCaptureModuleImplFv(Self*, s8);
-    virtual void capture__19soCaptureModuleImplFiib();
-    virtual void getNodeOffset__19soCaptureModuleImplFb();
-};
-
-extern "C" void fn_27_95028(Self* self, s32 arg1, s8 arg2) {
-    soEventManager* mgr;
-    u32 f31 = 0;
-    s32 f30 = 0;
-    s32 f4 = 0;
-    s32 f5 = 0;
-    s16 ret;
-    s16 id;
-    s16 a = self->a;
-
-    if (a >= 0 && self->b >= 0) {
-        f5 = 1;
-    }
-    if (f5 != 0 && self->c > -1) {
-        f4 = 1;
-    }
-    if (f4 != 0) {
-        if (soEventSystem::getInstance()->getInstanceManager().isContain(a) == 1) {
-            f30 = 1;
-        }
-    }
-    if (f30 != 0) {
-        if (soEventSystem::getInstance()->getManager(self->a)->getObserverCapacity(self->b) == 1) {
-            f31 = 1;
-        }
-    }
-    if (f31 == 1) {
-        id = self->a;
-        if (soEventSystem::getInstance()->getInstanceManager().isContain(id) == 1) {
-            soEventSystem::getInstance()->getManager(self->a)->eraseObserver(self->b, self->c);
-        }
-        self->c = -1;
-        self->a = -1;
-    }
-    if (arg1 > -1 && self->b > -1) {
-        if (soEventSystem::getInstance()->getInstanceManager().isContain(arg1) != 0) {
-            if (soEventSystem::getInstance()->getManager(arg1)->isNullUnit(self->b) != 1) {
-                mgr = soEventSystem::getInstance()->getManager(arg1);
-                if (mgr->getObserverCapacity(self->b) == 0) {
-                    ret = -1;
-                } else {
-                    soEventUnit* unit = mgr->getEventUnit(self->b);
-                    Class_Article* cast = (Class_Article*)__dynamic_cast(
-                        unit, 0, lbl_27_data_C910, __RTTI__11soEventUnit, 0);
-                    if (cast == 0) {
-                        ret = -1;
-                    } else {
-                        ret = cast->getCatchTaskId__19soCaptureModuleImplFv(self, arg2);
-                    }
-                }
-                self->c = ret;
-                if (ret > -1 && ret > -1) {
-                    self->a = (s16)arg1;
-                }
-            }
-        }
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_9745C {
-extern "C" void notifyEventChangeStatus__33soGenerateArticleManageModuleImplFiiP12soStatusDataP16soModuleAccesser(void*);
-
-extern "C" void fn_27_9745C(void* self) {
-    notifyEventChangeStatus__33soGenerateArticleManageModuleImplFiiP12soStatusDataP16soModuleAccesser(reinterpret_cast<u8*>(self) - 0x4);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_97464 {
-extern "C" void fn_27_9536C(void*);
-
-extern "C" void fn_27_97464(void* self) {
-    fn_27_9536C(reinterpret_cast<u8*>(self) - 0x10);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_9746C {
-extern "C" void isObserv__33soGenerateArticleManageModuleImplFc(void*);
-
-extern "C" void fn_27_9746C(void* self) {
-    isObserv__33soGenerateArticleManageModuleImplFc(reinterpret_cast<u8*>(self) - 0x10);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_97474 {
-extern "C" void notifyEventLink__33soGenerateArticleManageModuleImplFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti(void*);
-
-extern "C" void fn_27_97474(void* self) {
-    notifyEventLink__33soGenerateArticleManageModuleImplFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti(reinterpret_cast<u8*>(self) - 0x1c);
-}
-}
-

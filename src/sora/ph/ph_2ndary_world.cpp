@@ -322,15 +322,26 @@ s32 ph2ndaryWorld::checkCollisionHit(ph2ndaryLine* line, u8 mode, Vec2f* hitPos)
 // Wind of area (described by entry) at the line's tip: the blow direction (fixed angle, or away from the area centre)
 // with a periodic gust and random turbulence, divided by the line's weight; returns the wind strength.
 f32 ph2ndaryWorld::getNodeWindArray(ph2ndaryLine* line, gfArea* area, WindEntry* entry, nw4r::math::VEC3* wind) {
+    // MATCH-ONLY: the zeroes of period and gust are overwritten before their first use.
     f32 angle = 0.0f;
+    f32 period = 0.0f;
+    f32 gust = 0.0f;
+    f32 strength = 0.0f;
+    angle = strength;
     nw4r::math::VEC3 dir;
+    nw4r::math::VEC3 gustVec;
+    nw4r::math::VEC3 jitter;
+    nw4r::math::VEC3 base;
     dir.z = 0.0f;
     bool radial = false;
-    f32 strength = angle;
     if (entry->m_kind == 13 && entry->m_angle == 361.0f) {
         radial = true;
-        dir.x = line->unk34.x - (area->m_aabBox.m_unk1 + area->m_aabBox.m_unk3) * 0.5f;
-        dir.y = line->unk34.y - (area->m_aabBox.m_unk2 + area->m_aabBox.m_unk4) * 0.5f;
+        Vec2f center;
+        center.m_y = 0.0f;
+        center.m_x = (area->m_aabBox.m_unk1 + area->m_aabBox.m_unk3) / 2.0f;
+        center.m_y = (area->m_aabBox.m_unk2 + area->m_aabBox.m_unk4) / 2.0f;
+        dir.x = line->unk34.x - center.m_x;
+        dir.y = line->unk34.y - center.m_y;
         strength = PSVECMag(dir);
         if (strength != 0.0f) {
             PSVECNormalize(dir, dir);
@@ -342,12 +353,12 @@ f32 ph2ndaryWorld::getNodeWindArray(ph2ndaryLine* line, gfArea* area, WindEntry*
     }
     if (!radial) {
         strength = entry->m_strength;
-        angle = entry->m_angle * 0.017453292f;
+        angle = 0.017453292f * entry->m_angle;
     }
-    s32 turbulence = entry->m_turbulence;
     strength *= 6.0f;
-    f32 period = entry->m_period;
-    f32 gust = entry->m_gust;
+    period = entry->m_period;
+    gust = entry->m_gust;
+    s32 turbulence = entry->m_turbulence;
     if (turbulence > 100) {
         turbulence = 100;
     } else if (turbulence < 0) {
@@ -357,38 +368,41 @@ f32 ph2ndaryWorld::getNodeWindArray(ph2ndaryLine* line, gfArea* area, WindEntry*
         dir.x = mtCosf(angle);
         dir.y = mtSinf(angle);
     }
+    // Direction before scaling, not used by the shipped build.
+    base.x = dir.x;
+    base.y = dir.y;
+    base.z = dir.z;
     dir *= strength;
     u32 frame = g_GameGlobal->getGameFrameForPhysics();
-    f32 slowPhase = 0.0f;
     u32 phase = 0;
-    f32 gustPhase = slowPhase;
+    f32 slowPhase = 0.0f;
     if (period >= 1.0f) {
-        u32 start = unk5C;
-        phase = frame - start;
-        s32 offset = __abs((s32)(line->unk34.x + line->unk34.y));
-        if (phase < (u32)(period * unk58) && start <= frame) {
-            u32 length = (u32)(period * unk58);
-            phase = (phase + (offset * length) / (u32)(s32)(gust * 80.0f)) % (u32)period;
-        } else {
-            f32 r = randf();
-            s32 low = 100 - turbulence;
-            unk58 = (unk58 + period * 0.02f * r) - period * 0.01f;
-            if ((f32)low * 0.01f > unk58) {
-                unk58 = (f32)low * 0.01f;
-            } else {
-                s32 high = turbulence + 100;
-                if ((f32)high * 0.01f < unk58) {
-                    unk58 = (f32)high * 0.01f;
-                }
+        u32 elapsed = frame - unk5C;
+        s32 offset = (s32)(line->unk34.x + line->unk34.y);
+        if (offset < 0) {
+            offset = -offset;
+        }
+        if (elapsed >= (u32)(period * unk58) || frame < unk5C) {
+            unk58 = unk58 + period * 0.02f * randf() - period * 0.01f;
+            if (unk58 < (f32)(100 - turbulence) * 0.01f) {
+                unk58 = (f32)(100 - turbulence) * 0.01f;
+            } else if ((f32)(turbulence + 100) * 0.01f < unk58) {
+                unk58 = (f32)(turbulence + 100) * 0.01f;
             }
             unk5C = frame;
             phase = 0;
+        } else {
+            phase = (elapsed + (offset * (u32)(period * unk58)) / (s32)(gust * 80.0f)) % (u32)period;
         }
         gust *= unk58;
-        gustPhase = (f32)((phase * 360) / (u32)(period * unk58)) * 0.017453292f;
+        angle = 0.017453292f * (f32)((phase * 360) / (u32)(period * unk58));
         // HYPOTHESIS: a third, unused cycle (its conversions survive, the rest was dropped).
-        u32 unusedCycle = (frame % (u32)(period * 3.7f)) * 360 / (u32)(period * 3.7f);
-        slowPhase = (f32)(((frame % (u32)(period * 2.3f)) * 360) / (u32)(period * 2.3f)) * 0.017453292f;
+        u32 unusedCycle = frame % (u32)(period * 3.7f);
+        f32 unusedPhase = 0.017453292f * (f32)((unusedCycle * 360) / (u32)(period * 3.7f));
+        elapsed = frame % (u32)(period * 2.3f);
+        slowPhase = 0.017453292f * (f32)((elapsed * 360) / (u32)(period * 2.3f));
+    } else {
+        angle = 0.0f;
     }
     if (period == 1000.0f) {
         unk68 = 1;
@@ -396,55 +410,49 @@ f32 ph2ndaryWorld::getNodeWindArray(ph2ndaryLine* line, gfArea* area, WindEntry*
         unk68 = 1;
     } else if (period == 120.01f) {
         unk68 = 1;
-    } else if (unk64 + phase % 10 <= frame - unk60 || frame < unk60) {
+    } else if (frame - unk60 >= unk64 + phase % 10 || frame < unk60) {
         unk60 = frame;
-        if (!unk68) {
+        if (unk68) {
+            f32 r = randf();
+            f32 one = 1.0f;
+            r = one * r;
+            r = one - r * r;
+            unk64 = randi((s32)(0.5f * (r * period))) + 4;
+            unk68 = 0;
+        } else {
             unk64 = randi((s32)period * 3);
             unk68 = 1;
-        } else {
-            f32 r = randf();
-            unk64 = randi((s32)((1.0f - (r * 1.0f) * (r * 1.0f)) * period * 0.5f)) + 4;
-            unk68 = 0;
         }
     }
     if (!unk68) {
-        strength += gust;
-        wind->x = 0.0f;
-        wind->y = 0.0f;
-        wind->z = 0.0f;
-    } else {
-        f32 cos = mtCosf(gustPhase);
-        f32 sin = mtSinf(gustPhase);
-        f32 swell = mtCosf(slowPhase);
-        f32 blow = gust * (swell * 0.25f + 1.0f);
-        nw4r::math::VEC3 gustVec(cos, sin, 0.0f);
-        gustVec *= blow;
-        if ((frame & 1) == 0) {
-            nw4r::math::VEC3 jitter;
-            if (turbulence < 2) {
-                jitter.x = 0.0f;
-                jitter.y = 0.0f;
-            } else {
-                s32 r = randi(turbulence * turbulence);
-                s32 row = r / turbulence;
-                jitter.x = (f32)(row % turbulence - turbulence / 2);
-                jitter.y = (f32)(r % turbulence - turbulence / 2);
-            }
-            jitter.z = 0.0f;
-            jitter *= 1.0f / 34.0f;
-            dir = dir + gustVec + jitter;
-        } else {
-            dir = dir + gustVec;
-        }
-        if (line->unkB0 == 0.0f) {
-            dir *= 0.2f;
-        } else {
-            dir *= 1.0f / line->unkB0;
-        }
-        strength += gust;
-        *wind = dir * m_unk48;
+        *wind = nw4r::math::VEC3(0.0f, 0.0f, 0.0f);
+        return strength + gust;
     }
-    return strength;
+    gustVec.x = mtCosf(angle);
+    gustVec.y = mtSinf(angle);
+    gustVec.z = 0.0f;
+    gustVec *= gust * (1.0f + 0.25f * mtCosf(slowPhase));
+    if ((frame & 1) == 0) {
+        jitter.z = 0.0f;
+        if (turbulence > 1) {
+            s32 r = randi(turbulence * turbulence);
+            jitter.x = (f32)((r / turbulence) % turbulence - turbulence / 2);
+            jitter.y = (f32)(r % turbulence - turbulence / 2);
+            jitter /= 34.0f;
+        } else {
+            jitter = nw4r::math::VEC3(0.0f, 0.0f, 0.0f);
+        }
+        dir += gustVec + jitter;
+    } else {
+        dir += gustVec;
+    }
+    if (line->unkB0 != 0.0f) {
+        dir /= line->unkB0;
+    } else {
+        dir /= 5.0f;
+    }
+    *wind = dir * m_unk48;
+    return strength + gust;
 }
 
 void ph2ndaryWorld::setNodeWindArray(ph2ndaryLine* line) {
@@ -780,235 +788,43 @@ extern "C" void fn_800835B4(void* self, Node* node, int arg2, int arg3)
 }
 }
 
-namespace jj_8008A750 {
-using namespace nw4r::math;
-struct Node;
-struct Link { Node* parent; Node* child; };
-struct Node {
-    char pad00[0xDC];
-    MTX34 matrix;
-    MTX34 world;
-    char pad13C[0xBC];
-    Link* parent;
-    Link** children;
-    int childCount;
-};
-extern "C" void PSMTXConcat(const MTX34*, const MTX34*, MTX34*);
-// TODO: clean up, give variables real names
-extern "C" void fn_8008A750(void* arg0, Node* node, MTX34 input) {
-    int j, k;
-    Node *child, *grand;
-    int oi, oj, ok, i;
-    if (node->parent)
-        PSMTXConcat(&input, &node->world, &node->matrix);
-    else
-        node->matrix = input;
-    i = 0;
-    oi = 0;
-    for (; i < node->childCount; oi += 4, ++i) {
-        Link* link = *(Link**)((char*)node->children + oi);
-        if (link) {
-            child = link->child;
-            MTX34 m = node->matrix;
-            if (child->parent)
-                PSMTXConcat(&m, &child->world, &child->matrix);
-            else
-                child->matrix = m;
-            j = 0;
-            oj = 0;
-            for (; j < child->childCount; oj += 4, ++j) {
-                Link* link2 = *(Link**)((char*)child->children + oj);
-                if (link2) {
-                    grand = link2->child;
-                    MTX34 m2 = child->matrix;
-                    if (grand->parent)
-                        PSMTXConcat(&m2, &grand->world, &grand->matrix);
-                    else
-                        grand->matrix = m2;
-                    k = 0;
-                    ok = 0;
-                    for (; k < grand->childCount; ok += 4, ++k) {
-                        Link* link3 = *(Link**)((char*)grand->children + ok);
-                        if (link3) {
-                            Node* next = link3->child;
-                            fn_8008A750(arg0, next, grand->matrix);
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-}
-
-namespace jj_8008A3CC {
-using namespace nw4r::math;
-
-struct Node;
-struct Link { Node* parent; Node* child; };
-struct Node {
-    char pad00[0xDC];
-    MTX34 matrix;
-    MTX34 world;
-    char pad13C[0xBC];
-    Link* parent;
-    Link** children;
-    int childCount;
-};
-
-extern "C" {
-void PSMTXInverse(const MTX34*, MTX34*);
-void PSMTXConcat(const MTX34*, const MTX34*, MTX34*);
-}
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8008A3CC(void* arg0, Node* node) {
-    int j;
-    Node* child;
-    Node* grand;
-    int offI;
-    int offJ;
-    int i;
-    int k;
-    int offK;
-    if (node->parent != 0) {
-        MTX34 parent = node->parent->parent->matrix;
-        MTX34 inverse;
-        PSMTXInverse(&parent, &inverse);
-        MTX34 combined;
-        PSMTXConcat(&inverse, &node->matrix, &combined);
-        node->world = combined;
-    }
-    i = 0;
-    offI = 0;
-    for (; i < node->childCount; offI += 4, ++i) {
-        child = (*(Link**)((char*)node->children + offI))->child;
-        if (child->parent != 0) {
-            MTX34 combined;
-            MTX34 inverse;
-            MTX34 parent = child->parent->parent->matrix;
-            PSMTXInverse(&parent, &inverse);
-            PSMTXConcat(&inverse, &child->matrix, &combined);
-            child->world = combined;
-        }
-        j = 0;
-        offJ = 0;
-        for (; j < child->childCount; offJ += 4, ++j) {
-            grand = (*(Link**)((char*)child->children + offJ))->child;
-            if (grand->parent != 0) {
-                MTX34 combined;
-                MTX34 inverse;
-                MTX34 parent = grand->parent->parent->matrix;
-                PSMTXInverse(&parent, &inverse);
-                PSMTXConcat(&inverse, &grand->matrix, &combined);
-                grand->world = combined;
-            }
-            k = 0;
-            offK = 0;
-            for (; k < grand->childCount; offK += 4, ++k) {
-                fn_8008A3CC(arg0, (*(Link**)((char*)grand->children + offK))->child);
-            }
-        }
-    }
-}
-}
-
-// Map name: ph2ndaryWorld::operationExecuteSleep. Rebuilds the local matrices of the sleeping line tree first when
-// asked, then poses the tree from mtx; both recursive helpers are inlined here.
-namespace jj_80089CAC {
-using namespace nw4r::math;
-using jj_8008A3CC::Node;
-using jj_8008A3CC::Link;
-using jj_8008A3CC::PSMTXInverse;
-using jj_8008A3CC::PSMTXConcat;
-// TODO: clean up, give variables real names. The two recursive helpers (fn_8008A3CC, fn_8008A750) appear here
-// expanded three levels deep, as in their own bodies.
-extern "C" void fn_80089CAC(void* self, Node* node, const MTX34* mtx, int createLocalSpace) {
-    Node* child;
-    Node* grand;
-    int i, j, k;
-    int offI, offJ, offK;
+// Poses the sleeping line and the lines below it from matrix; the postures relative to the parent lines are stored first
+// when asked. The original expands both recursive functions below three levels deep.
+void ph2ndaryWorld::operationExecuteSleep(ph2ndaryLine* line, const nw4r::math::MTX34* matrix, int createLocalSpace) {
     if (createLocalSpace) {
-        if (node->parent != 0) {
-            MTX34 parent = node->parent->parent->matrix;
-            MTX34 inverse;
-            PSMTXInverse(&parent, &inverse);
-            MTX34 combined;
-            PSMTXConcat(&inverse, &node->matrix, &combined);
-            node->world = combined;
-        }
-        i = 0;
-        offI = 0;
-        for (; i < node->childCount; offI += 4, ++i) {
-            child = (*(Link**)((char*)node->children + offI))->child;
-            if (child->parent != 0) {
-                MTX34 inverse;
-                MTX34 parent = child->parent->parent->matrix;
-                MTX34 combined;
-                PSMTXInverse(&parent, &inverse);
-                PSMTXConcat(&inverse, &child->matrix, &combined);
-                child->world = combined;
-            }
-            j = 0;
-            offJ = 0;
-            for (; j < child->childCount; offJ += 4, ++j) {
-                grand = (*(Link**)((char*)child->children + offJ))->child;
-                if (grand->parent != 0) {
-                    MTX34 combined;
-                    MTX34 inverse;
-                    MTX34 parent = grand->parent->parent->matrix;
-                    PSMTXInverse(&parent, &inverse);
-                    PSMTXConcat(&inverse, &grand->matrix, &combined);
-                    grand->world = combined;
-                }
-                k = 0;
-                offK = 0;
-                for (; k < grand->childCount; offK += 4, ++k) {
-                    jj_8008A3CC::fn_8008A3CC(self, (*(Link**)((char*)grand->children + offK))->child);
-                }
-            }
-        }
+        operationExecuteSleepCreateLocalSpace(line);
     }
-    MTX34 input = *mtx;
-    if (node->parent)
-        PSMTXConcat(&input, &node->world, &node->matrix);
-    else
-        node->matrix = input;
-    i = 0;
-    offI = 0;
-    for (; i < node->childCount; offI += 4, ++i) {
-        Link* link = *(Link**)((char*)node->children + offI);
-        if (link) {
-            child = link->child;
-            MTX34 m = node->matrix;
-            if (child->parent)
-                PSMTXConcat(&m, &child->world, &child->matrix);
-            else
-                child->matrix = m;
-            j = 0;
-            offJ = 0;
-            for (; j < child->childCount; offJ += 4, ++j) {
-                Link* link2 = *(Link**)((char*)child->children + offJ);
-                if (link2) {
-                    grand = link2->child;
-                    MTX34 m2 = child->matrix;
-                    if (grand->parent)
-                        PSMTXConcat(&m2, &grand->world, &grand->matrix);
-                    else
-                        grand->matrix = m2;
-                    k = 0;
-                    offK = 0;
-                    for (; k < grand->childCount; offK += 4, ++k) {
-                        Link* link3 = *(Link**)((char*)grand->children + offK);
-                        if (link3) {
-                            jj_8008A750::fn_8008A750(self, (jj_8008A750::Node*)link3->child, grand->matrix);
-                        }
-                    }
-                }
-            }
-        }
+    operationExecuteSleepRestructuring(line, *matrix);
+}
+
+void ph2ndaryWorld::operationExecuteSleepCreateLocalSpace(ph2ndaryLine* line) {
+    if (line->m_block) {
+        nw4r::math::MTX34 parent = line->m_block->m_parent->unkDC;
+        nw4r::math::MTX34 inverse;
+        nw4r::math::MTX34 local;
+        nw4r::math::MTX34Inv(&inverse, &parent);
+        nw4r::math::MTX34Mult(&local, &inverse, &line->unkDC);
+        line->unk10C = local;
+    }
+    for (int i = 0; i < line->m_array.getSize(); i++) {
+        // MATCH-ONLY: the comma makes the child a value of the call instead of a named one (register order)
+        operationExecuteSleepCreateLocalSpace((0, line->m_array[i]->m_child));
     }
 }
+
+void ph2ndaryWorld::operationExecuteSleepRestructuring(ph2ndaryLine* line, nw4r::math::MTX34 matrix) {
+    if (line->m_block) {
+        nw4r::math::MTX34Mult(&line->unkDC, &matrix, &line->unk10C);
+    } else {
+        line->unkDC = matrix;
+    }
+    for (int i = 0; i < line->m_array.getSize(); i++) {
+        phOwnedBlock* link = line->m_array[i];
+        if (link) {
+            ph2ndaryLine* child = (0, link->m_child); // MATCH-ONLY: comma as above
+            operationExecuteSleepRestructuring(child, line->unkDC);
+        }
+    }
 }
 
 // TODO: clean up, give variables real names

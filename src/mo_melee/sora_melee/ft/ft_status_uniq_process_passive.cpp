@@ -31,15 +31,22 @@ ftStatusUniqProcessPassive g_ftStatusUniqProcessPassive;
 // cling, 0x64 ceiling tech, 0x65 running into a wall, 0x66 hitting the head. Entering sets the motion, snaps the fighter to the
 // wall/ceiling it touches, and plays the touch effect at the contact point.
 void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
+    // MATCH-ONLY: nobody reads this value. The original literal pool holds 0.0f, -1.0f, 1.0f, so code with the wall direction
+    // stood before the first use of 1.0f (HYPOTHESIS: a helper with the isTouch(4) / isTouch(2) block repeated below).
+    float unusedWallDir = 0.0f;
+    unusedWallDir = -1.0f;
     switch (moduleAccesser->getStatusModule().getStatusKind()) {
     case 0x60:
     case 0x61: {
         Vec2f touchNormal(0.0f, 1.0f);
         Vec2f touchPos;
         if (ftUtil::getAirGroundTouchInfo(moduleAccesser, &touchPos, &touchNormal)) {
+            float posY, posX;
             float angle = (float)atan2(-touchNormal.m_x, touchNormal.m_y);
             Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
-            moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(touchPos.m_x, touchPos.m_y, 0.0f), rot, 1.0f, 0, -1);
+            posY = touchPos.m_y;
+            posX = touchPos.m_x;
+            moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(posX, posY, 0.0f), rot, 1.0f, 0, -1);
         }
         moduleAccesser->getControllerModule().setRumble(0xd, 0, false, -1);
         break;
@@ -66,9 +73,12 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
         Vec2f touchNormal(0.0f, 1.0f);
         Vec2f touchPos;
         if (ftUtil::getAirGroundTouchInfo(moduleAccesser, &touchPos, &touchNormal)) {
+            float posY, posX;
             float angle = (float)atan2(-touchNormal.m_x, touchNormal.m_y);
             Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
-            moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(touchPos.m_x, touchPos.m_y, 0.0f), rot, 1.0f, 0, -1);
+            posY = touchPos.m_y;
+            posX = touchPos.m_x;
+            moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(posX, posY, 0.0f), rot, 1.0f, 0, -1);
         }
         moduleAccesser->getControllerModule().setRumble(0xd, 0, false, -1);
         break;
@@ -87,9 +97,12 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
             Vec2f touchNormal(0.0f, 1.0f);
             Vec2f touchPos;
             if (ftUtil::getAirGroundTouchInfo(moduleAccesser, &touchPos, &touchNormal)) {
+                float posY, posX;
                 float angle = (float)atan2(-touchNormal.m_x, touchNormal.m_y);
-            Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
-                moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(touchPos.m_x, touchPos.m_y, 0.0f), rot, 1.0f, 0, -1);
+                Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
+                posY = touchPos.m_y;
+                posX = touchPos.m_x;
+                moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(posX, posY, 0.0f), rot, 1.0f, 0, -1);
             }
         }
         soMotionChangeParam param;
@@ -129,9 +142,12 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
             Vec2f touchNormal(0.0f, 1.0f);
             Vec2f touchPos;
             if (ftUtil::getAirGroundTouchInfo(moduleAccesser, &touchPos, &touchNormal)) {
+                float posY, posX;
                 float angle = (float)atan2(-touchNormal.m_x, touchNormal.m_y);
-            Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
-                moduleAccesser->getEffectModule().req(EfID(0x87), &Vec3f(touchPos.m_x, touchPos.m_y, 0.0f), rot, 1.0f, 0, -1);
+                Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
+                posY = touchPos.m_y;
+                posX = touchPos.m_x;
+                moduleAccesser->getEffectModule().req(EfID(0x87), &Vec3f(posX, posY, 0.0f), rot, 1.0f, 0, -1);
             }
         }
         moduleAccesser->getWorkManageModule().setFloat(wallDir, 0x11000002);
@@ -164,9 +180,12 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
         Vec2f touchNormal(0.0f, 1.0f);
         Vec2f touchPos;
         if (ftUtil::getAirGroundTouchInfo(moduleAccesser, &touchPos, &touchNormal)) {
+            float posY, posX;
             float angle = (float)atan2(-touchNormal.m_x, touchNormal.m_y);
             Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
-            moduleAccesser->getEffectModule().req(EfID(0x87), &Vec3f(touchPos.m_x, touchPos.m_y, 0.0f), rot, 1.0f, 0, -1);
+            posY = touchPos.m_y;
+            posX = touchPos.m_x;
+            moduleAccesser->getEffectModule().req(EfID(0x87), &Vec3f(posX, posY, 0.0f), rot, 1.0f, 0, -1);
         }
         break;
     }
@@ -200,9 +219,12 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
         Vec2f touchNormal(0.0f, 1.0f);
         Vec2f touchPos;
         if (ftUtil::getAirGroundTouchInfo(moduleAccesser, &touchPos, &touchNormal)) {
+            float posY, posX;
             float angle = (float)atan2(-touchNormal.m_x, touchNormal.m_y);
             Vec3f* rot = &Vec3f(0.0f, 0.0f, angle);
-            moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(touchPos.m_x, touchPos.m_y, 0.0f), rot, 1.0f, 0, -1);
+            posY = touchPos.m_y;
+            posX = touchPos.m_x;
+            moduleAccesser->getEffectModule().req(EfID(0x2c), &Vec3f(posX, posY, 0.0f), rot, 1.0f, 0, -1);
         }
         break;
     }

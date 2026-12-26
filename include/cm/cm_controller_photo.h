@@ -12,7 +12,9 @@ class cmPhotoController : public gfCameraController {
 public:
     // HYPOTHESIS: unnamed snapshot type recovered from store and restore.
     typedef struct {
-        Vec3f unk0, unkC;
+        Vec3f unk0;
+        Vec2f unkC;
+        float unk14;
         int unk18;
         Vec3f unk1C;
     } unk28_t;
@@ -148,7 +150,7 @@ public:
     bool clampCoord(const Vec3f* target, int lockNo, bool seamless);
 #endif
     unk28_t store();
-    void restore(unk28_t state);
+    void restore(const unk28_t& state);
 
     virtual ~cmPhotoController();
     void addCallBack(utListNode* cb);

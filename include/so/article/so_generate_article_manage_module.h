@@ -93,7 +93,9 @@ public:
     virtual void removeExistTaskId(int taskId);
     virtual void eject(int taskId);
     virtual void have(int articleId, int, int selector, int taskId);
+#ifndef SO_GENERATE_ARTICLE_MANAGE_MODULE_DTOR_INLINE
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
+#endif
     virtual void activate();
     virtual void changeMotion(int articleId, int motionKind, bool);
     virtual void setFrame(int articleId, float);
@@ -111,10 +113,13 @@ public:
     virtual void setDynamicArticleMediator(soArticleMediator* mediator);
     virtual void setAutoRecycle(bool);
     virtual bool isObserv(char unk1);
-#ifdef SO_ANIM_CMD_EVENT_OBSERVER_PURE
+#if defined(SO_ANIM_CMD_EVENT_OBSERVER_PURE) || defined(SO_GENERATE_ARTICLE_MANAGE_MODULE_DTOR_INLINE)
     // The observer's slots are pure in such a unit (so/anim/so_anim_cmd_event_presenter.h): the override.
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, soAnimCmdEventS32 unk3);
 #endif
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObject, int unk4);
+#ifdef SO_GENERATE_ARTICLE_MANAGE_MODULE_DTOR_INLINE // the table of the implementation unit has this one last
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
+#endif
 };
 static_assert(sizeof(soGenerateArticleManageModuleImpl) == 0x3c, "Article module layout is wrong!");
