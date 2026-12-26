@@ -4,6 +4,7 @@
 #include <havok/hkArray.h>
 #include <havok/hkVector4.h>
 
+struct hkCollisionAgent;
 struct hkContactMgr;
 struct hkLinkedCollidable;
 struct hkProcessCollisionInput;
@@ -17,7 +18,7 @@ struct hkAgentNnEntry {
     u8 m_agentType;                      // 0x01 index of the dispatcher's agent3 registration
     u8 m_numContactPoints;               // 0x02 HYPOTHESIS: name (as hkAgentEntry)
     u8 m_size;                           // 0x03 bytes of this entry (the track walks add it to step to the next)
-    u8 unk4[0x08 - 0x04];                // 0x04 not identified
+    hkCollisionAgent* m_agent;           // 0x04 the agent of a CALL_AGENT entry
     s8 m_collisionQualityIndex;          // 0x08
     u8 unk9[0x0C - 0x09];                // 0x09 not identified
     // 0x0C index of this entry in each collidable's m_collisionEntries (CopyAndRelinkAgentEntry relinks them).

@@ -1,4 +1,4 @@
-// Havok translation unit hkAgent1nMachine.o (main.dol 0x802FC6AC-0x802FEDA0): the stream of child agents behind the 1-n
+// Havok translation unit hkAgent1nMachine.o (main.dol 0x802FC6AC-0x802FEA60): the stream of child agents behind the 1-n
 // agents (list, convex list and MOPP stream agent). Functions in address order:
 //   0x802FC6AC   376  hkAgent1nMachine_Destroy
 //   0x802FC824   356  hkAgent1nMachine_InvalidateTim
@@ -11,9 +11,6 @@
 //   0x802FE5C0   956  hkAgent1nMachine_VisitAllAgents
 //   0x802FE97C   216  hkAgent1nMachine_UpdateShapeCollectionFilterVisitor
 //   0x802FEA54    12  hkAgent1nMachine_UpdateShapeCollectionFilter
-//   0x802FEA60   232  calc1nStatistics              (hkAgentMachineUtil.o, see below)
-//   0x802FEB48   392  calcNnStatistics              (hkAgentMachineUtil.o)
-//   0x802FECD0   208  calcNnStatisticsContactMgrsOnly (hkAgentMachineUtil.o)
 
 // BYTES: expandAt moves the tail with the const-count helper (the loop reuses the start index register).
 #define HK_ARRAY_EXPAND_AT_COPY_BACKWARDS
@@ -30,22 +27,9 @@
 #include <havok/hkProcessCollisionOutput.h>
 #include <havok/hkShapeCollection.h>
 #include <havok/hkShapeType.h>
-#include <havok/hkStatisticsCollector.h>
 #include <havok/hkString.h>
 #include <havok/hkSweptTransformUtil.h>
 #include <havok/hkThreadMemory.h>
-
-// One agent sector of an hkAgent1nTrack (0x200 bytes, class 0x1D): used byte count, then the agent entries.
-struct hkAgent1nSector {
-    int m_bytesAllocated; // 0x00
-    int m_pad[3];         // 0x04
-    u8 m_data[0x1F0];     // 0x10
-
-    hkAgent1nSector() : m_bytesAllocated(0) {}
-    static void* operator new(unsigned long) { return hkThreadMemory::s_instance->allocateChunk(0x200, 0x1D); }
-    hkAgentEntry* getBegin() { return (hkAgentEntry*)m_data; }
-    hkAgentEntry* getEnd() { return (hkAgentEntry*)(m_data + m_bytesAllocated); }
-};
 
 // Stream commands of the agent entries (the same values as hkAgentNnStreamCommand; a FLIP command runs its agent with
 // the two bodies swapped, a TIM command keeps a separating plane between the entry's header and its agent data).
@@ -266,16 +250,16 @@ struct hkAgent1nMachineTimTemp {
 };
 
 // BYTES: hkAgent1nMachine_Process calls these two out of line.
-extern "C" void fn_802FCBAC(hkAgent3ProcessInput& in, hkAgent1nMachineTimTemp& temp, hkAgent3Input& out)
+void hkAgent1nMachine_initInputAtTime(hkAgent3ProcessInput& in, hkAgent1nMachineTimTemp& temp, hkAgent3Input& out)
     __attribute__((never_inline));
-extern "C" void fn_802FCC94(hkAgent3ProcessInput& in, hkAgent3ProcessInput& out) __attribute__((never_inline));
+void hkAgent1nMachine_flipInput(hkAgent3ProcessInput& in, hkAgent3ProcessInput& out) __attribute__((never_inline));
 
 // hkAgent1nMachine_initInputAtTime (map name): a copy of the process input whose bodies use the transforms
 // interpolated at the step's start time. BYTES: the input is not const: CodeWarrior assumes nothing writes through
 // other pointers into a const-qualified object, so a const input lets it keep in.m_bodyA etc. in registers across
 // the stores into temp/out, which the target does not do.
 // TODO: clean up (key/shape locals give the target's two loads before the two stores)
-extern "C" void fn_802FCBAC(hkAgent3ProcessInput& in, hkAgent1nMachineTimTemp& temp, hkAgent3Input& out) {
+void hkAgent1nMachine_initInputAtTime(hkAgent3ProcessInput& in, hkAgent1nMachineTimTemp& temp, hkAgent3Input& out) {
     hkSweptTransformUtil::lerp2(in.m_bodyA->getMotionState()->m_sweptTransform, in.m_input->m_stepInfo.m_startTime,
                                 temp.m_transformA);
     hkSweptTransformUtil::lerp2(in.m_bodyB->getMotionState()->m_sweptTransform, in.m_input->m_stepInfo.m_startTime,
@@ -294,7 +278,7 @@ extern "C" void fn_802FCBAC(hkAgent3ProcessInput& in, hkAgent1nMachineTimTemp& t
 }
 
 // hkAgent1nMachine_flipInput (map name): the process input with the two bodies swapped.
-extern "C" void fn_802FCC94(hkAgent3ProcessInput& in, hkAgent3ProcessInput& out) {
+void hkAgent1nMachine_flipInput(hkAgent3ProcessInput& in, hkAgent3ProcessInput& out) {
     out.m_bodyA = in.m_bodyB;
     out.m_bodyB = in.m_bodyA;
     out.m_input = in.m_input;
@@ -323,27 +307,6 @@ struct hkAgent1nMonitorValueCommand {
         }                                                                                    \
     }
 
-// MATCH-ONLY: hkGskCache::flip() with the id declared first, for the register order of hkAgent1nMachine_Process (the
-// symmetric processCollision wrappers match with the member).
-static inline void flipCache(hkGskCache& c) {
-    u16 id;
-    s8 t = c.unkA;
-    c.unkA = c.unkB;
-    c.unkB = t;
-    t = c.m_dimA;
-    c.m_dimA = c.m_dimB;
-    c.m_dimB = t;
-    int last = c.m_dimA + c.m_dimB - 1;
-    id = c.m_vertices[0];
-    c.m_vertices[0] = c.m_vertices[last];
-    c.m_vertices[last] = id;
-    if ((c.m_dimA & c.m_dimB) == 2) {
-        id = c.m_vertices[1];
-        c.m_vertices[1] = c.m_vertices[2];
-        c.m_vertices[2] = id;
-    }
-}
-
 // The agent type registered for the shape types of the pair; the predictive table when the input asks for it.
 static inline int getAgent3Type(hkCollisionDispatcher* dispatcher, int typeA, int typeB, hkBool createPredictive) {
     if (createPredictive) {
@@ -353,7 +316,7 @@ static inline int getAgent3Type(hkCollisionDispatcher* dispatcher, int typeA, in
 }
 
 // hkAgent1nMachine_Weld, below.
-extern "C" void fn_802FDD08(hkAgent3ProcessInput& input, const hkShapeCollection& collection,
+void hkAgent1nMachine_Weld(hkAgent3ProcessInput& input, const hkShapeCollection& collection,
                             hkProcessCollisionOutput& output);
 
 // hkAgent1nMachine_Process (map name): streams the track's agents from the old sectors into new ones. Without a hit list
@@ -441,7 +404,7 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
                     if ((int)dispatcher->m_agent3Func[agentType].unk30 == 2) {
                         createInput = &flippedInput;
                         flip = 1;
-                        fn_802FCC94(input, *createInput);
+                        hkAgent1nMachine_flipInput(input, *createInput);
                     }
                     if (dispatcher->m_agent3Func[writeEntry->unk1].m_sepNormalFunc) {
                         writeEntry->unk0 = flip + HK_AGENT1N_STREAM_CALL_WITH_TIM;
@@ -490,7 +453,7 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
         }
         case HK_AGENT1N_STREAM_CALL_FLIPPED: {
             hkAgent3ProcessInput flippedInput;
-            fn_802FCC94(input, flippedInput);
+            hkAgent1nMachine_flipInput(input, flippedInput);
             hkAgentEntry* entry = writeEntry;
             const hkShape* shape = collection.getChildShape(key, shapeBuffer);
             bodyB.m_shape = (hkShape*)shape;
@@ -506,13 +469,13 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
             }
             if (oldToi != output.m_toi.m_time) {
                 output.m_toi.m_contact.m_normal.setNeg3(output.m_toi.m_contact.m_normal);
-                flipCache(output.m_toi.m_gskCache);
+                output.m_toi.m_gskCache.flip();
             }
             break;
         }
         case HK_AGENT1N_STREAM_CALL_WITH_TIM_FLIPPED: {
             hkAgent3ProcessInput flippedInput;
-            fn_802FCC94(input, flippedInput);
+            hkAgent1nMachine_flipInput(input, flippedInput);
             hkAgentEntry* entry = writeEntry;
             hkReal distAtT1;
             if (writeEntry->m_timeOfSeparatingNormal != flippedInput.m_input->m_stepInfo.m_startTime) {
@@ -529,7 +492,7 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
                 HK_TIMER_BEGIN_DECL("recalcT0");
                 if (!isTimFlippedInitialized) {
                     isTimFlippedInitialized = true;
-                    fn_802FCBAC(flippedInput, timTempFlipped, inputAtT0Flipped);
+                    hkAgent1nMachine_initInputAtTime(flippedInput, timTempFlipped, inputAtT0Flipped);
                 }
                 const hkShape* shape = collection.getChildShape(key, shapeBuffer);
                 timTempFlipped.m_bodyA.m_shape = (hkShape*)shape;
@@ -573,7 +536,7 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
                 }
                 if (oldToi != output.m_toi.m_time) {
                     output.m_toi.m_contact.m_normal.setNeg3(output.m_toi.m_contact.m_normal);
-                    flipCache(output.m_toi.m_gskCache);
+                    output.m_toi.m_gskCache.flip();
                 }
             }
             break;
@@ -595,7 +558,7 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
                 HK_TIMER_BEGIN_DECL("recalcT0");
                 if (!isTimInitialized) {
                     isTimInitialized = true;
-                    fn_802FCBAC(input, timTemp, inputAtT0);
+                    hkAgent1nMachine_initInputAtTime(input, timTemp, inputAtT0);
                 }
                 const hkShape* shape = collection.getChildShape(key, shapeBuffer);
                 timTemp.m_bodyB.m_shape = (hkShape*)shape;
@@ -677,7 +640,7 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
     if (output.m_potentialContacts &&
         output.m_potentialContacts->m_firstFreePotentialContact > &output.m_potentialContacts->m_potentialContacts[0]) {
         HK_TIMER_BEGIN("Welding");
-        fn_802FDD08(input, collection, output);
+        hkAgent1nMachine_Weld(input, collection, output);
         HK_TIMER_END();
     }
     output.m_potentialContacts = oldPotentialContacts;
@@ -753,7 +716,7 @@ extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* sh
 // hit an inner edge of the collection. Points in conflict (deep at the same spot with different normals) are paired by
 // the most opposite normals and their depths are computed again against both children together. In the end every
 // potential contact is either committed with its contact point id or removed from its agent and from the output.
-extern "C" void fn_802FDD08(hkAgent3ProcessInput& input, const hkShapeCollection& collection,
+void hkAgent1nMachine_Weld(hkAgent3ProcessInput& input, const hkShapeCollection& collection,
                             hkProcessCollisionOutput& output) {
     typedef hkProcessCollisionOutput::ContactRef ContactRef;
     hkShapeContainer::ShapeBuffer shapeBuffer;
@@ -904,7 +867,7 @@ typedef hkAgentEntry* (*hkAgent1nVisitor)(hkAgent1nVisitorInput& vin, hkAgentEnt
 
 // hkAgent1nMachine_VisitAllAgents (map name): copies every agent of the track into fresh sectors (reusing the
 // emptied read sectors), lets the visitor process or drop it there, and rebuilds the sector directory.
-extern "C" void fn_802FE5C0(hkAgent1nTrack& track, hkAgent1nVisitorInput& vin, hkAgent1nVisitor visitor) {
+void hkAgent1nMachine_VisitAllAgents(hkAgent1nTrack& track, hkAgent1nVisitorInput& vin, hkAgent1nVisitor visitor) {
     hkArray<hkAgent1nTrack::SectorDirEntry>& sectors = track.m_sectors;
     hkAgent1nSector* readSector = (hkAgent1nSector*)sectors[0].m_sector;
     hkAgentEntry* readEntry = readSector->getBegin();
@@ -973,7 +936,7 @@ extern "C" void fn_802FE5C0(hkAgent1nTrack& track, hkAgent1nVisitorInput& vin, h
 
 // hkAgent1nMachine_UpdateShapeCollectionFilterVisitor (map name): destroys the agent of a child that no longer passes the
 // collection filter; returns where the next entry goes.
-extern "C" hkAgentEntry* fn_802FE97C(hkAgent1nVisitorInput& vin, hkAgentEntry* entry, void* agentData) {
+hkAgentEntry* hkAgent1nMachine_UpdateShapeCollectionFilterVisitor(hkAgent1nVisitorInput& vin, hkAgentEntry* entry, void* agentData) {
     hkBool isEnabled = vin.m_input->m_filter->isCollisionEnabled(*vin.m_input, *vin.m_bodyA, *vin.m_bodyB, *vin.m_collection,
                                                                 ((hkAgent1nMachineEntry*)entry)->m_shapeKey);
     if (isEnabled && entry->unk0 != HK_AGENT1N_STREAM_NULL) {
@@ -989,111 +952,5 @@ extern "C" hkAgentEntry* fn_802FE97C(hkAgent1nVisitorInput& vin, hkAgentEntry* e
 
 // hkAgent1nMachine_UpdateShapeCollectionFilter (map name)
 void hkAgent1nMachine_UpdateShapeCollectionFilter(hkAgent1nTrack& track, hkAgent1nVisitorInput& vin) {
-    fn_802FE5C0(track, vin, &fn_802FE97C);
-}
-
-// hkAgentMachineUtil.o (0x802FEA60-0x802FEDA0, carved into this unit): memory statistics of the agent tracks.
-// MATCH-ONLY: that object has a string pool of its own (lbl_80414180: "Agent" at 0, "Sector" at 6, "ContactMgr" at 0xD),
-// while literals here would join this unit's pool (lbl_80414150). Write the literals once the unit is split.
-extern "C" const char lbl_80414180[];
-
-// fn_802FEA60: body from https://github.com/jj-link/brawl src/havok/fn_802FEA60.cpp (namespaced; labels as in our symbols).
-namespace jj_fn_802FEA60 {
-#pragma use_lmw_stmw on
-class Object_vptr_0 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2(const char*, s32, void*, s32, s32, void*);
- virtual void slot3(const char*, s32, void*);
-};
-// TODO: cleanup (shape from jj-link/brawl fn_802FEA60)
-extern "C" void fn_802FEA60(void* arg0, Object_vptr_0* arg1) {
- u8* entry;
- u8* end;
- s32 offset = 0;
- u8* cursor;
- s32 size;
- goto setup;
-scan:
- switch (*cursor) {
- case 1: goto finish;
- case 6:
-  arg1->slot3(lbl_80414180, 8, *(void**)(cursor + 4));
-  cursor += cursor[3];
-  break;
- case 0: case 2: case 3: case 4: case 5:
-  cursor += cursor[3];
-  break;
- }
- if (cursor < end) goto scan;
-setup:
- entry = *(u8**)(*(u8**)arg0 + offset);
- size = *(s32*)entry;
- cursor = entry + 0x10;
- end = entry + size + 0x10;
- arg1->slot2(lbl_80414180 + 6, 8, entry, size + 0x10, 0x200, entry + size);
- offset += 4;
- goto scan;
-finish:;
-}
-} // namespace jj_fn_802FEA60
-
-
-
-// Only the null command is listed among the non-agent commands: that keeps the jump table.
-// The sectors of an Nn track, then each agent entry's agent (CALL_AGENT entries) and contact manager.
-extern "C" void fn_802FEB48(const hkAgentNnTrack& track, hkStatisticsCollector* collector) {
-    int i;
-    for (i = 0; i < track.m_sectors.m_size - 1; i++) {
-        collector->addArray(lbl_80414180 + 6, 8, track.m_sectors[i], track.m_sectorSize, track.m_sectorSize);
-    }
-    if (i < track.m_sectors.m_size) {
-        collector->addArray(lbl_80414180 + 6, 8, track.m_sectors[i], track.m_bytesUsedInLastSector,
-                            track.m_sectorSize);
-    }
-    for (int s = 0; s < track.m_sectors.m_size;) {
-        hkAgentNnEntry* entry = (hkAgentNnEntry*)track.m_sectors[s];
-        s++;
-        hkAgentNnEntry* end = (s == track.m_sectors.m_size)
-                                  ? (hkAgentNnEntry*)((u8*)entry + track.m_bytesUsedInLastSector)
-                                  : (hkAgentNnEntry*)((u8*)entry + track.m_sectorSize);
-        while (entry < end) {
-            switch (entry->m_streamCommand) {
-            case HK_AGENT_STREAM_CALL_AGENT:
-                // TODO: clean up: CALL_AGENT entries keep the agent pointer at 0x04; name it in hkAgentNnEntry.
-                collector->addChildObject(lbl_80414180, 8, *(void**)entry->unk4);
-            case HK_AGENT_STREAM_CALL:
-            case HK_AGENT_STREAM_CALL_WITH_TIM:
-                collector->addChildObject(lbl_80414180 + 0xD, 8, entry->m_contactMgr);
-                break;
-            case HK_AGENT_STREAM_NULL:
-                break;
-            }
-            entry = (hkAgentNnEntry*)((u8*)entry + entry->m_size);
-        }
-    }
-}
-
-// Only the contact managers of an Nn track.
-extern "C" void fn_802FECD0(const hkAgentNnTrack& track, hkStatisticsCollector* collector) {
-    for (int s = 0; s < track.m_sectors.m_size;) {
-        hkAgentNnEntry* entry = (hkAgentNnEntry*)track.m_sectors[s];
-        s++;
-        hkAgentNnEntry* end = (s == track.m_sectors.m_size)
-                                  ? (hkAgentNnEntry*)((u8*)entry + track.m_bytesUsedInLastSector)
-                                  : (hkAgentNnEntry*)((u8*)entry + track.m_sectorSize);
-        while (entry < end) {
-            switch (entry->m_streamCommand) {
-            case HK_AGENT_STREAM_CALL:
-            case HK_AGENT_STREAM_CALL_WITH_TIM:
-            case HK_AGENT_STREAM_CALL_AGENT:
-                collector->addChildObject(lbl_80414180 + 0xD, 8, entry->m_contactMgr);
-                break;
-            case HK_AGENT_STREAM_NULL:
-                break;
-            }
-            entry = (hkAgentNnEntry*)((u8*)entry + entry->m_size);
-        }
-    }
+    hkAgent1nMachine_VisitAllAgents(track, vin, &hkAgent1nMachine_UpdateShapeCollectionFilterVisitor);
 }

@@ -2,6 +2,7 @@
 
 #include <havok/hkArray.h>
 #include <havok/hkMemory.h>
+#include <havok/hkThreadMemory.h>
 #include <havok/hkTransform.h>
 
 struct hkCdBody;
@@ -43,6 +44,18 @@ struct hkAgentEntry {
     u8 m_numContactPoints; // 0x02
     u8 unk3;               // 0x03
     u32 unk4;              // 0x04
+};
+
+// One agent sector of an hkAgent1nTrack (0x200 bytes, class 0x1D): used byte count, then the agent entries.
+struct hkAgent1nSector {
+    int m_bytesAllocated; // 0x00
+    int m_pad[3];         // 0x04
+    u8 m_data[0x1F0];     // 0x10
+
+    hkAgent1nSector() : m_bytesAllocated(0) {}
+    static void* operator new(unsigned long) { return hkThreadMemory::s_instance->allocateChunk(0x200, 0x1D); }
+    hkAgentEntry* getBegin() { return (hkAgentEntry*)m_data; }
+    hkAgentEntry* getEnd() { return (hkAgentEntry*)(m_data + m_bytesAllocated); }
 };
 
 // Input of the agent3 (stream) functions: the bodies, the collision input, the contact manager and A's transform in

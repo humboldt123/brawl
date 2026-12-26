@@ -18,6 +18,7 @@ struct hkGskCache {
     // Turns the cache to the swapped body order (inlined into the symmetric processCollision wrappers).
     // BYTES: the image swaps unkA/unkB first and one temporary serves both byte swaps.
     void flip() {
+        u16 id;
         s8 t = unkA;
         unkA = unkB;
         unkB = t;
@@ -25,7 +26,7 @@ struct hkGskCache {
         m_dimA = m_dimB;
         m_dimB = t;
         int last = m_dimA + m_dimB - 1;
-        u16 id = m_vertices[0];
+        id = m_vertices[0];
         m_vertices[0] = m_vertices[last];
         m_vertices[last] = id;
         if ((m_dimA & m_dimB) == 2) {

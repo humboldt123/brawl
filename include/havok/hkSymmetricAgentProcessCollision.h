@@ -10,12 +10,11 @@
 // contact points back (each point moves along its normal by the distance to the other body's surface and the normal
 // flips) and, when the agent recorded a time of impact, its contact normal and GSK cache.
 template <class T>
-inline void hkSymmetricAgent_processCollision(T* agent, const hkCdBody& a, const hkCdBody& b,
-                                              hkProcessCollisionInput& c, void* d) {
+void hkSymmetricAgentLinearCast<T>::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
     hkProcessCollisionOutput* output = (hkProcessCollisionOutput*)d;
     hkProcessCdPoint* cp = output->m_firstFreeContactPoint;
     hkReal toiTime = output->m_toi.m_time;
-    agent->T::processCollision(b, a, c, d);
+    T::processCollision(b, a, c, d);
     for (; cp < output->m_firstFreeContactPoint; cp++) {
         cp->m_contact.flip();
     }
@@ -23,11 +22,6 @@ inline void hkSymmetricAgent_processCollision(T* agent, const hkCdBody& a, const
         output->m_toi.m_contact.m_normal.setNeg3(output->m_toi.m_contact.m_normal);
         output->m_toi.m_gskCache.flip();
     }
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkSymmetricAgent_processCollision<T>(this, a, b, c, d);
 }
 
 // The other members of the symmetric agents: each reorders the pair (a, b) and forwards the target inside a flip

@@ -4290,9 +4290,19 @@ havok/hkCapsuleTriangleAgent3.cpp:
 	.text       start:0x802FB894 end:0x802FC6AC
 
 havok/hkAgent1nMachine.cpp:
-	extab       start:0x800086AC end:0x8000870C
-	extabindex  start:0x8000B554 end:0x8000B5E4
-	.text       start:0x802FC6AC end:0x802FEDA0
+	extab       start:0x800086AC end:0x800086F4
+	extabindex  start:0x8000B554 end:0x8000B5C0
+	.text       start:0x802FC6AC end:0x802FEA60
+	.rodata     start:0x80414150 end:0x80414180
+	.data       start:0x804887D8 end:0x804887F8
+	.sdata2     start:0x805A4560 end:0x805A4590
+
+havok/hkAgentMachineUtil.cpp:
+	extab       start:0x800086F4 end:0x8000870C
+	extabindex  start:0x8000B5C0 end:0x8000B5E4
+	.text       start:0x802FEA60 end:0x802FEDA0
+	.rodata     start:0x80414180 end:0x80414198
+	.data       start:0x804887F8 end:0x80488830
 
 havok/hkAgentNnMachine.cpp:
 	extab       start:0x8000870C end:0x80008754

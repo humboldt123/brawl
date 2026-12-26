@@ -42,6 +42,7 @@
 //   0x802AA81C   164  __dt
 //   0x802AA8C0   248  registerAgent
 
+#include <havok/hkAgentMachineUtil.h>
 #include <havok/hkBvTreeStreamAgent.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
@@ -161,14 +162,11 @@ struct hkStatisticsCollectorIface {
     }
 };
 
-// HYPOTHESIS: hkAgentMachineUtil::calc1nStatistics (map name): the statistics of the track's sectors and agents.
-extern "C" void fn_802FEA60(const hkAgent1nTrack* track, hkStatisticsCollector* collector);
-
 // The agent, its sector directory (when it owns its storage) and the track's agents.
 void hkBvTreeStreamAgent::calcStatistics(hkStatisticsCollector* collector) const {
     ((hkStatisticsCollectorIface*)collector)->addObject("BvTreeAgt3", 8, this);
     ((hkStatisticsCollectorIface*)collector)->addArray("SectorPtrs", 8, m_list.m_sectors);
-    fn_802FEA60(&m_list, collector);
+    hkAgentMachineUtil::calc1nStatistics(m_list, collector);
 }
 
 // BYTES: the symmetric wrappers call these forwarders; without the pragma they are inlined there.

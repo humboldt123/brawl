@@ -1759,6 +1759,7 @@ config.libs = [
             Object(NonMatching, "havok/hkWorldOperationUtil.cpp"),
             Object(NonMatching, "havok/hkBoxBoxAgent3.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkAgent1nMachine.cpp", extra_cflags=["-Cpp_exceptions on"]),
+            Object(NonMatching, "havok/hkAgentMachineUtil.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hkPredGskAgent3.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hkPredGskCylinderAgent3.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkBoxBoxCollisionDetection.cpp", extra_cflags=["-Cpp_exceptions on"]),
