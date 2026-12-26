@@ -69,6 +69,15 @@ inline float Vec3f::length() {
     return lenSq * rsqrtf(lenSq);
 }
 
+grIceBear* grIceBear::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
+    grIceBear* ground = new (Heaps::StageInstance) grIceBear(taskName);
+    if (ground != NULL) {
+        ground->setMdlIndex(mdlIndex);
+        ground->setTgtNode(tgtNodeName);
+    }
+    return ground;
+}
+
 grIceBear::grIceBear(const char* taskName) : grIce(taskName), m_snd() {
     m_posWork = NULL;
     m_limitWork = NULL;
@@ -95,15 +104,6 @@ grIceBear::grIceBear(const char* taskName) : grIce(taskName), m_snd() {
     callback->initialize(false, Heaps::StageInstance);
     callback->m_nodeCallbackDatas[0].m_flags |= 1;
     callback->m_nodeCallbackDatas[0].m_flags |= 2;
-}
-
-grIceBear* grIceBear::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
-    grIceBear* ground = new (Heaps::StageInstance) grIceBear(taskName);
-    if (ground != NULL) {
-        ground->setMdlIndex(mdlIndex);
-        ground->setTgtNode(tgtNodeName);
-    }
-    return ground;
 }
 
 grIceBear::~grIceBear() {
@@ -208,7 +208,7 @@ void grIceBear::updateMove(float deltaFrame) {
                     if (m_timer == 0.0f) {
                         m_timer = data->unk90 + (data->unk94 - data->unk90) * randf();
                         m_timer += m_motionTimer;
-                        // MATCH-ONLY: written this way the two tests are not joined into one range test.
+                        // BYTES: the original compares with both motions; `== 4 || == 3` is joined into one range test.
                         if (!(m_motion != 4 && m_motion != 3)) {
                             if (randf() < data->unk98) {
                                 setMotion(1, false, true, &m_motionTimer);

@@ -1,3 +1,6 @@
+#define SQ_ADVENTURE_IMPL // the characters seen in the adventure mode as std::bitset
+#include <types.h>
+#include <sq/sq_bitset.h>
 #include <cm/cm_camera_controller.h>
 #include <gf/gf_3d_scene.h>
 #include <gf/gf_heap_manager.h>
@@ -6,14 +9,13 @@
 #include <memory.h>
 #include <cstdio>
 #include <cstdlib>
+#include <nw4r/g3d/g3d_light.h>
+#include <nw4r/g3d/g3d_scnroot.h>
 #include <string.h>
 #include <types.h>
 
 #include <mu/mu_title_sunset.h>
 
-// nw4r::g3d::ResAnmScn
-extern "C" void Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(nw4r::g3d::ResAnmScn* self, nw4r::g3d::ResAnmScn anmScn);
-extern "C" void Release__Q34nw4r3g3d9ResAnmScnFv(nw4r::g3d::ResAnmScn* self);
 // muMenu: the kinds of the characters of the menu
 extern "C" bool isCharUsable__6muMenuFiii(int kind);
 extern "C" int exchangeMuCharKindToGmCharacterKind__6muMenuFiii(int kind);
@@ -24,33 +26,6 @@ extern "C" int isCharLargeSize__6muMenuFiii(int kind);
 static inline bool isLargeChar(int kind) {
     return isCharLargeSize__6muMenuFiii(exchangeMuCharKindToMuSelchkind__6muMenuFiii(kind)) == 1;
 }
-
-// MSL: fprintf and abort, and the files (stderr is the third one)
-extern "C" void fprintf(void* file, const char* format, ...);
-extern "C" void abort();
-extern "C" u8 __files[];
-
-// HYPOTHESIS: std::bitset<51> (the game's copy of the library: two words of bits) with test(), which checks the position and
-// prints a message when it is out of range.
-class SeenSet {
-public:
-    u32 m_bits[2];
-
-    bool test(u32 pos) const {
-        if (pos >= 51) {
-            fprintf(__files + 0xA0, "index out of range of bitset::test");
-            abort();
-        }
-        u32 mask = 1 << (pos & 31);
-        return m_bits[pos >> 5] & mask;
-    }
-};
-
-// The adventure mode data up to the set of the characters that were seen.
-struct AdvDataSeen {
-    char m_unk0[0x4898];
-    SeenSet m_seen;
-};
 
 extern "C" void OSReport(const char* format, ...);
 
@@ -211,11 +186,11 @@ muTitleSunsetTask::muTitleSunsetTask()
 }
 
 muTitleSunsetTask::~muTitleSunsetTask() {
-    // HYPOTHESIS: the scene has four clear colors, and the title screen changed them
-    u8* scene = *reinterpret_cast<u8**>(reinterpret_cast<u8*>(g_gfSceneRoot) + 0x40);
+    // The title screen changed the four ambient lights of the stage scene.
+    nw4r::g3d::ScnRoot* scene = g_gfSceneRoot->unk40;
     GXColor color = {0xFF, 0xFF, 0xFF, 0xFF};
     g_gfSceneRoot->resetScene();
-    GXColor* colors = *reinterpret_cast<GXColor**>(scene + 0x2880);
+    GXColor* colors = reinterpret_cast<GXColor*>(scene->GetLightSetting().GetAmbLightObjArray());
     colors[0] = color;
     colors[1] = color;
     colors[2] = color;
@@ -297,7 +272,7 @@ void muTitleSunsetTask::processDefault() {
             } else {
                 m_anmScn = m_resFile.GetResAnmScn(2);
             }
-            Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(&m_anmScn, m_anmScn);
+            m_anmScn.Bind(m_anmScn);
             g_gfSceneRoot->setResAnmScn(&m_anmScn, 0x2B);
             m_nagashiLoaded = 1;
         }
@@ -535,7 +510,7 @@ void muTitleSunsetTask::skip() {
 void muTitleSunsetTask::removeNagashiModel() {
     if (m_nagashiLoaded) {
         g_gfSceneRoot->removeResAnmScn();
-        Release__Q34nw4r3g3d9ResAnmScnFv(&m_anmScn);
+        m_anmScn.Release();
         for (int i = 0; i < CharCount; i++) {
             g_gfSceneRoot->remove(m_charNagashi[i]->m_scnMdl);
         }
@@ -562,7 +537,7 @@ void muTitleSunsetTask::addSunsetModel() {
     } else {
         m_anmScn = m_resFile.GetResAnmScn(0);
     }
-    Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(&m_anmScn, m_anmScn);
+    m_anmScn.Bind(m_anmScn);
     g_gfSceneRoot->setResAnmScn(&m_anmScn, 0x2B);
     m_sunsetLoaded = 1;
 }
@@ -570,7 +545,7 @@ void muTitleSunsetTask::addSunsetModel() {
 void muTitleSunsetTask::removeSunsetModel() {
     if (m_sunsetLoaded) {
         g_gfSceneRoot->removeResAnmScn();
-        Release__Q34nw4r3g3d9ResAnmScnFv(&m_anmScn);
+        m_anmScn.Release();
         for (int i = 0; i < CharCount; i++) {
             g_gfSceneRoot->remove(m_charBack[i]->m_scnMdl);
         }
@@ -609,8 +584,8 @@ void muTitleSunsetTask::setCharaModelPosFromListSunset() {
 void muTitleSunsetTask::setFadeFromParamID(int id) {
     if (m_fade != NULL) {
         if (m_fadeParams[id].m_enabled != 0) {
-            // MATCH-ONLY: unused local; the original's .rodata ends with an unreferenced int 4, which is how MWCC keeps a
-            // function-local `const int` that it has folded away (the four channels of a color).
+            // BYTES: the original's .rodata ends with an int 4 that no code reads, which is what MWCC leaves of a local
+            // `const int` that it has folded away. HYPOTHESIS: the number of channels of a color.
             const int channelCount = 4;
             float time = m_fadeParams[id].m_time;
             CFadeColor from;
@@ -640,21 +615,16 @@ void muTitleSunsetTask::createEnableUseCharaList(int* list) {
             }
         } else {
             int kind = exchangeMuCharKindToGmCharacterKind__6muMenuFiii(i);
-            // HYPOTHESIS: the adventure data has a set of the characters that were seen
-            AdvDataSeen* advData = reinterpret_cast<AdvDataSeen*>(g_GameGlobal->m_advData);
-            if (advData->m_seen.test(kind) == true) {
+            gmAdvData* advData = g_GameGlobal->m_advData;
+            if (advData->unk4898.test(kind) == true) {
                 list[m_charCount] = i;
                 m_charCount++;
             }
         }
     }
-    if (false) {
-        printEnableUseCharaList();
-    }
 }
 
-// MATCH-ONLY: the game has this function in the unit, nothing calls it and the linker takes it out (the messages stay in
-// the data of the unit).
+// Debug print of the list. Nothing calls it, so the linker drops it from the game, but its messages stay in the data.
 void muTitleSunsetTask::printEnableUseCharaList() {
     OSReport("===================================\n");
     OSReport("EnbaleUseCharaList\n");

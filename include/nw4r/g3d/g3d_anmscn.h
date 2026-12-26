@@ -57,6 +57,7 @@ namespace nw4r {
             inline ResAnmScn(void* data) : ResCommon(data) {}
 
             bool Bind(ResAnmScn scene);
+            void Release();
             u32 GetResAnmLightNumEntries() const;
             u32 GetResAnmAmbLightNumEntries() const;
             u32 GetResAnmFogNumEntries() const;
