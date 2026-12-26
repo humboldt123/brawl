@@ -7035,6 +7035,8 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/so/so_instance_manager_add_soAnimCmdEventObserver_33.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/it/it_kinetic_module_impl.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/item/so_item_manage_module_impl.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/so/item/so_item_search_impl.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/so/item/so_item_pick_transactor_impl.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_kinetic_transact_helper.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_param_utility.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/color/so_color_blend_module_impl.cpp"),
