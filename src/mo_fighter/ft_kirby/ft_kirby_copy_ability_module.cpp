@@ -608,7 +608,7 @@ class ftLucasKineticTransactor { public: static void changeKinetic(int mode, voi
 class ftPitKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
 // HYPOTHESIS: the binary names it with the accesser first, but it passes the same three arguments on.
 class ftPopoKineticTransactor { public: static void changeKinetic(soModuleAccesser* acc, void* pools); };
-extern "C" void changeKinetic__23ftPopoKineticTransactorFP16soModuleAccesserPv(int mode, void* pools, soModuleAccesser* acc);
+extern "C" void changeKinetic__23ftPopoKineticTransactorFiPvP16soModuleAccesser(int mode, void* pools, soModuleAccesser* acc);
 
 void ftKirbyKineticTransactor::changeKinetic(int mode, void* pools, soModuleAccesser* acc) {
     if (mode <= 99) {
@@ -626,7 +626,7 @@ void ftKirbyKineticTransactor::changeKinetic(int mode, void* pools, soModuleAcce
         ftPeachKineticTransactor::changeKinetic(mode, pools, acc);
         break;
     case Fighter_Popo:
-        changeKinetic__23ftPopoKineticTransactorFP16soModuleAccesserPv(mode, pools, acc);
+        changeKinetic__23ftPopoKineticTransactorFiPvP16soModuleAccesser(mode, pools, acc);
         break;
     case Fighter_Lucas:
         ftLucasKineticTransactor::changeKinetic(mode, pools, acc);
