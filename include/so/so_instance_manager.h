@@ -192,7 +192,34 @@ public:
 template <typename T>
 class soInstanceManagerFullPropertyNull : public soInstanceManagerFullProperty<T> {
 public:
-
+#ifdef SO_NULL_UNIT
+    // BYTES: the original order; the weak copies come out in declaration order.
+    // TODO: make this the only order.
+    virtual s32 add(T&, s32, soAttributeFlag, s16) { return -1; }
+    virtual void erase(s32) { }
+    virtual void clear() { }
+    virtual T& at(s32 index) {
+        static T NullElement;
+        return NullElement;
+    }
+    virtual T& atIndex(s32 index) {
+        static T NullElement;
+        return NullElement;
+    }
+    virtual void set(const T&, s32 index) { }
+    virtual u32 size() const { return 0; }
+    virtual bool isContain(s32) const { return false; }
+    virtual void getPriorityArray(soArray<T*>& arr) { }
+    virtual void getAttributeArray(soAttributeFlag mask, soArray<T*>& arr) { }
+    virtual soAttributeFlag getAttribute(s32) const { return soAttributeFlag(); }
+    virtual s32 getId(s32 index) { return -1; }
+    virtual u32 capacity() { return 0; }
+    virtual soInstanceUnitFullProperty<T>& atUnitIndexFast(s32 index) {
+        static soInstanceUnitFullProperty<T> NullElement;
+        return NullElement;
+    }
+    virtual s32 getIndex(s32 index) const { return -1; }
+#else
     virtual s32 getIndex(s32 index) const { return -1; }
     virtual soInstanceUnitFullProperty<T>& atUnitIndexFast(s32 index) {
         static soInstanceUnitFullProperty<T> NullElement;
@@ -217,6 +244,7 @@ public:
     virtual void clear() { }
     virtual void erase(s32) { }
     virtual s32 add(T&, s32, soAttributeFlag, s16) { return -1; }
+#endif
 
     // UBFIX: There should have been a virtual dtor in the base class
     ~soInstanceManagerFullPropertyNull() { }

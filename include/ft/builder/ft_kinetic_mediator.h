@@ -29,6 +29,10 @@ public:
 #ifdef FT_LINK_ORDER
     soKineticMediator() { }
 #endif
+#ifdef SO_NULL_UNIT
+    // BYTES: not virtual (no slot in the table); the null class destructor is then an implicit one.
+    ~soKineticMediator() { }
+#endif
     virtual void changeKinetic(int mode, soModuleAccesser* acc) = 0;
     virtual void updateEnergy(soModuleAccesser* acc) = 0;
     virtual void updateEnergy1(soModuleAccesser* acc, soKineticAttributeMask flag) = 0;

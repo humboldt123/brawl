@@ -4,7 +4,13 @@
 #include <types.h>
 
 // HYPOTHESIS: parameter lists of unreferenced slots.
+#ifdef SO_NULL_UNIT
+// BYTES: the original type information lists no base, and the table has no isNull slot.
+// TODO: make this the only form and move the users of the other one to it.
+class soDebugModule {
+#else
 class soDebugModule : public soNullable {
+#endif
 public:
     virtual ~soDebugModule() { }
     virtual void proc() = 0;
@@ -17,6 +23,10 @@ public:
     virtual void addDebugRay() = 0;
     virtual void addDebugDamage() = 0;
     virtual int getColorBlendStatus() = 0;
+#ifdef SO_NULL_UNIT
+    virtual bool isDebugTarget() { return false; }
+    virtual bool isSubFlag() { return false; }
+#endif
     virtual const char* getStatusName() = 0;
     virtual const char* getMotionName() = 0;
     virtual const char* getKineticTypeName() = 0;
@@ -26,30 +36,38 @@ public:
     virtual bool isPrintChangeStatus() = 0;
     virtual bool isPrintChangeMotion() = 0;
     virtual bool isDamageOrbit() = 0;
+#ifndef SO_NULL_UNIT
     virtual bool isDebugTarget();
     virtual bool isSubFlag();
+#endif
 };
+
+#ifndef SO_NULL_UNIT
+inline bool soDebugModule::isDebugTarget() { return false; }
+inline bool soDebugModule::isSubFlag() { return false; }
+#endif
 
 class soDebugModuleNull : public soDebugModule {
 public:
-    virtual ~soDebugModuleNull();
-    virtual void proc();
-    virtual void update();
-    virtual void render();
-    virtual bool isDamageLock();
-    virtual bool isDisplayModel();
-    virtual void sleep();
-    virtual bool isSleep();
-    virtual void addDebugRay();
-    virtual void addDebugDamage();
-    virtual int getColorBlendStatus();
-    virtual const char* getStatusName();
-    virtual const char* getMotionName();
-    virtual const char* getKineticTypeName();
-    virtual const char* getSituationName();
-    virtual const char* getGroundCorrectName();
-    virtual void debugPrintInsideEventInfo();
-    virtual bool isPrintChangeStatus();
-    virtual bool isPrintChangeMotion();
-    virtual bool isDamageOrbit();
+    soDebugModuleNull() { }
+    virtual ~soDebugModuleNull() { }
+    virtual void proc() { }
+    virtual void update() { }
+    virtual void render() { }
+    virtual bool isDamageLock() { return false; }
+    virtual bool isDisplayModel() { return true; }
+    virtual void sleep() { }
+    virtual bool isSleep() { return true; }
+    virtual void addDebugRay() { }
+    virtual void addDebugDamage() { }
+    virtual int getColorBlendStatus() { return 0; }
+    virtual const char* getStatusName() { return NULL; }
+    virtual const char* getMotionName() { return NULL; }
+    virtual const char* getKineticTypeName() { return NULL; }
+    virtual const char* getSituationName() { return NULL; }
+    virtual const char* getGroundCorrectName() { return NULL; }
+    virtual void debugPrintInsideEventInfo() { }
+    virtual bool isPrintChangeStatus() { return false; }
+    virtual bool isPrintChangeMotion() { return false; }
+    virtual bool isDamageOrbit() { return false; }
 };

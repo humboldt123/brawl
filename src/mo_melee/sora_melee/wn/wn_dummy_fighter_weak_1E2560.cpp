@@ -1,4 +1,4 @@
-#define FT_POKETRAINER_NULL_SHAKE // the shared null shake module (lbl_27_bss_434)
+#define FT_POKETRAINER_NULL_SHAKE // the shared null shake module (g_soShakeModuleNull)
 #define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: the builder destructors expand the empty param customize module destructor
 #define WN_PARAM_ACCESSER_INLINE_DTOR // BYTES: the empty soParamAccesser base destructor is inlined in sora_melee
 #define FT_MODULE_BUILDER

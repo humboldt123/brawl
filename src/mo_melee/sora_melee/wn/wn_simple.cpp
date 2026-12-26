@@ -19,6 +19,7 @@
 #include <so/so_heap_module.h>
 #include <so/so_value_accesser.h>
 #include <wn/wn_activate_desc.h>
+#include <so/so_singleton_concrete.h>
 
 // HYPOTHESIS: field names (the two tables go to the motion and the animation command modules).
 struct wnSimpleData {
@@ -135,7 +136,7 @@ void wnClassInfoImpl<133, wnSimple, wnSimpleData>::createArray(s32 count, s32 he
 wnClassInfoImpl<133, wnSimple, wnSimpleData> g_wnSimpleClassInfo;
 
 soTeamModuleBuilder<wnSimpleTeamBuildConfig>::soTeamModuleBuilder(s32 no, soModuleAccesser* acc) :
-    m_primary(no), m_secondary(no), m_module(&m_primary, &m_secondary, &m_primary, acc, g_soTeamModuleNullArg) { }
+    m_primary(no), m_secondary(no), m_module(&m_primary, &m_secondary, &m_primary, acc, &g_soEventObserverRegistrationDescNull) { }
 
 soPostureModuleBuilder<soPostureModuleBuildConfig<0, soPostureModuleSimple> >::soPostureModuleBuilder(
     soModuleAccesser* accesser, soEventObserverRegistrationDesc* desc) :
@@ -174,8 +175,8 @@ wnSimple::wnSimple(s32 articleId, const wnSimpleConstructionInfo& info, wnSimple
             0, -1, &g_soParamAccesserNull, 0, 0, 0, 0, 0, 0, 0),
         unk),
     m_pack(reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&m_table),
-           reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(g_soAnimCmdAddrArrayNull),
-           reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(g_soAnimCmdAddrArrayNull)) {
+           reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
+           reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance)) {
     Weapon::initialize();
     Weapon::deactivate(false);
 }

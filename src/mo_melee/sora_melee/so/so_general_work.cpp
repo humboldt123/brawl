@@ -4,9 +4,10 @@
 #include <so/so_null.h>
 #include <so/work/so_general_work_abstract.h>
 #include <so/work/so_general_work.h>
+#include <so/so_singleton_concrete.h>
 #include <types.h>
 
-soGeneralWork g_soGeneralWork(&g_s32ArrayNull, &g_floatArrayNull, &g_s32GeneralFlagArrayNull);
+soGeneralWork g_soGeneralWork(&soSingletonConcrete<soArrayNull<s32> >::ms_instance, &soSingletonConcrete<soArrayNull<float> >::ms_instance, &soSingletonConcrete<soArrayNull<soGeneralFlag<s32> > >::ms_instance);
 
 namespace {
     // This class and function are present only to hoist the inline

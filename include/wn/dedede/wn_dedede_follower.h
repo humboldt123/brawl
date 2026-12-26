@@ -22,10 +22,7 @@ public:
 };
 
 // HYPOTHESIS: the shared null address list of the animation command packs (a sora_melee object) behind an out-of-line accessor.
-template <typename T> class soSingletonConcrete {
-public:
-    static T* getInstance();
-};
+#include <so/so_singleton_concrete.h>
 
 // HYPOTHESIS: the static data block of the follower; only the observed offsets are named.
 struct wnDededeFollowerData {

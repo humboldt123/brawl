@@ -21,6 +21,9 @@ class soCollisionLog;
 
 class soCollisionHitModule : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soCollisionHitModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soCollisionHitModule();
     virtual void activate(float, float, float, u32 collisionIndex, u32 collisionHitGroupIndex) SO_INTERFACE_PURE;
     virtual void activate(float, float, float, int taskId, u32 collisionIndex) SO_INTERFACE_PURE;

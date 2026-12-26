@@ -7,7 +7,6 @@
 #include <em/collision/em_collision_hit_module_impl.h>
 #include <types.h>
 
-extern char g_soTeamModuleNullArg[];
 
 // The argument at index (a virtual call through the array interface, as in the Enemy unit).
 static inline acCmdArg getCmdArg(const soArrayFixed<const acCmdArgConv>& args, s32 index) {
@@ -19,7 +18,7 @@ emCollisionHitModuleImpl::emCollisionHitModuleImpl(soModuleAccesser* acc, int ta
                                                    soArray<soCollisionHitGroup>* hitGroups, void* hitGroupData,
                                                    void* hitData)
     : soCollisionHitModuleImpl(acc, taskId, static_cast<gfTask::Category>(category), parts, groups, hitGroups,
-                               reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg), true) {
+                               reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull), true) {
     m_weakness = static_cast<emCollisionHitWeakness*>(hitGroupData);
     m_durability = static_cast<emCollisionHitDurability*>(hitData);
 }

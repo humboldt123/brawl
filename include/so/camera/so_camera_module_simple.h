@@ -77,7 +77,11 @@ public:
     virtual bool isLocked() = 0;
     virtual bool isClipIn(bool) = 0;
     virtual bool isClipInAll(bool) = 0;
+#ifdef SO_NULL_UNIT
+    virtual u8 getClipOutStatus(bool) = 0;
+#else
     virtual s8 getClipOutStatus(bool) = 0;
+#endif
     virtual soCameraClipSphere* getClipSphere(u32 index) = 0;
     virtual void getSubjectRange(Rect2D* outRange, u32 index) = 0;
     virtual Vec3f getSubjectPos(u32 index) = 0;
@@ -159,7 +163,11 @@ public:
     virtual void setDemoDistScaleMul(float, u32 index) { }
     virtual bool isClipIn(bool) { return false; }
     virtual bool isClipInAll(bool) { return false; }
+#ifdef SO_NULL_UNIT
+    virtual u8 getClipOutStatus(bool) { return 0; }
+#else
     virtual s8 getClipOutStatus(bool) { return 0; }
+#endif
     virtual soCameraClipSphere* getClipSphere(u32 index) { return 0; }
     virtual bool isLocked() { return false; }
     virtual float getSubjectOffsetY(u32 index) const { return 0.0f; }

@@ -15,9 +15,17 @@ class acAnimCmd;
 class soModuleAccesser;
 
 // The layout soShakeModuleImpl reads (0x1C bytes, see ft/builder/ft_dol_types.h).
+#ifdef SO_NULL_UNIT
+#include <so/so_enable.h>
+// The original type information lists soEnable as the base: its bit is the active flag.
+// TODO: make this the only form.
+class soShakeTerm : public soEnable {
+public:
+#else
 class soShakeTerm {
 public:
     u8 m_isActive : 1;     // 0x0
+#endif
     struct Data {
         const Vec2f* unk0; // HYPOTHESIS: the offset table, indexed by the term's step
         int unk4;          // the number of steps
@@ -28,8 +36,16 @@ public:
     u8 m_step;             // 0xC
     bool m_flag;           // 0xD
     Vec2f m_offset;        // 0x10
+#ifdef SO_NULL_UNIT
+    soShakeTerm() : soEnable(false), m_data(NULL) { }
+#else
     soShakeTerm();
+#endif
+#ifdef SO_NULL_UNIT
+    virtual ~soShakeTerm() { }
+#else
     virtual ~soShakeTerm();
+#endif
 };
 static_assert(sizeof(soShakeTerm) == 0x1C, "Class is wrong size!");
 

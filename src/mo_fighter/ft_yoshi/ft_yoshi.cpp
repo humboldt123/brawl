@@ -982,7 +982,7 @@ extern "C" s32 getValueVariation__15soValueAccesserFv() {
 // TODO: clean up, give variables real names
 namespace jj_BD48 {
 extern "C" {
-extern unsigned char g_ftRobotNullArticleStorage[];
+extern unsigned char g_soArticleNull[];
 void __ct__26soArticleDeactivateCheckerFv(void*);
 void __dt__26soArticleDeactivateCheckerFv(void*, short);
 bool __cl__26soArticleDeactivateCheckerFP9soArticle(void*, soArticle*);
@@ -1093,14 +1093,14 @@ inline soArticle& allocate(char* pool, soModuleAccesser* accesser,
                            const Activation<Kind>& activation,
                            const Deactivation& deactivation) {
     Status status;
-    if (Kind >= 5) return *reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+    if (Kind >= 5) return *reinterpret_cast<soArticle*>(g_soArticleNull);
     Selector selector;
     Weapon* owner = Pool<Kind>::find(pool, selector, Search());
     if (!owner) {
         owner = static_cast<Weapon*>(selector.article);
         if (!owner) {
             selector.release(-1);
-            return *reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+            return *reinterpret_cast<soArticle*>(g_soArticleNull);
         }
         deactivation(owner);
     }
@@ -1109,7 +1109,7 @@ inline soArticle& allocate(char* pool, soModuleAccesser* accesser,
         return static_cast<soArticle&>(*owner);
     }
     selector.release(-1);
-    return *reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+    return *reinterpret_cast<soArticle*>(g_soArticleNull);
 }
 }
 extern "C" soArticle& fn_95_BD48(char* pool, unsigned kind, soModuleAccesser* accesser) {
@@ -1131,7 +1131,7 @@ extern "C" soArticle& fn_95_BD48(char* pool, unsigned kind, soModuleAccesser* ac
     case 14: return allocate<14>(pool, accesser, Activation<14>(), Deactivation());
     case 15: return allocate<15>(pool, accesser, Activation<15>(), Deactivation());
     case 16: return allocate<16>(pool, accesser, Activation<16>(), Deactivation());
-    default: return *reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
+    default: return *reinterpret_cast<soArticle*>(g_soArticleNull);
     }
 }
 }

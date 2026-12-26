@@ -20,6 +20,9 @@
 
 class soColorBlendModule: public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soColorBlendModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     // TODO: Fill out params for most of these.
 #ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
     virtual ~soColorBlendModule() { }                                    // 0xc
@@ -165,25 +168,33 @@ public:
 };
 static_assert(0x154 == sizeof(soColorBlendModuleImpl), "Class is wrong size!");
 
+#ifndef SO_NULL_UNIT // so_null.cpp has the inline one (so/null/so_color_blend_module_null.h)
 class soColorBlendModuleNull: public soColorBlendModule {
-#ifdef IT_ITEM_OBSERVER_CTORS
 public:
-#endif
     virtual ~soColorBlendModuleNull();
     virtual void activate();
     virtual void deactivate();
     virtual void update();
     virtual void updateMaterial();
     virtual void offAll(bool);
-    virtual void setFlash();
-    virtual void setFlashColorFrame();
+#ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
+    virtual void setFlash(const GXColor& color, bool);
+    virtual void setFlashColorFrame(const GXColor& color, float, bool);
     virtual void offFlash(bool);
-    virtual void setLight();
-    virtual void setLightColor();
-    virtual void setLightColorFrame();
-    virtual void setLightDir();
+    virtual void setLight(float, float, const GXColor& color, bool, bool);
+    virtual void setLightColor(const GXColor& color, bool);
+    virtual void setLightColorFrame(const GXColor& color, float, bool);
+#else
+    virtual void setFlash(GXColor color, bool);
+    virtual void setFlashColorFrame(GXColor color, u32);
+    virtual void offFlash(bool);
+    virtual void setLight(float, float, GXColor color, u8, bool);
+    virtual void setLightColor(GXColor color, bool);
+    virtual void setLightColorFrame(GXColor color, bool);
+#endif
+    virtual void setLightDir(float, float, bool);
     virtual void offLight(bool);
-    virtual void setPri();
+    virtual void setPri(u32, bool);
 #ifdef FT_FIGHTER_FIELDS
     // HYPOTHESIS: by reference (Fighter::postInitialize passes a table entry without a copy); the map name has the plain type.
     virtual void setSubColor(const GXColor& color, char enabled);
@@ -209,3 +220,4 @@ public:
     soColorBlendModuleNull* getNullInstance();
 #endif
 };
+#endif

@@ -30,6 +30,9 @@ public:
     void reset();
     void update(soController* controller, int pressed, float threshold);
     static int checkButton(soController* controller);
+#ifdef SO_NULL_UNIT
+    ~soControllerClatter() { }
+#endif
 };
 static_assert(sizeof(soControllerClatter) == 0x14, "Class is wrong size!");
 #endif

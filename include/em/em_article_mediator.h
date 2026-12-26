@@ -203,7 +203,7 @@ struct soEachCounter {
 };
 
 // The null article the mediator hands out when nothing can be generated (shared with sora_melee).
-inline soArticle* soGetNullArticle() { return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage); }
+inline soArticle* soGetNullArticle() { return reinterpret_cast<soArticle*>(g_soArticleNull); }
 
 // HYPOTHESIS (as in wn_article_pool.h): the 17-slot dispatch hands every case to a slot member overloaded on two empty
 // soIntToType tags (the slot and the pool level); the two value-initialized one-byte tag temporaries are the two zero

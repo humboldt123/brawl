@@ -22,7 +22,6 @@ public:
     typedef Module ModuleType;
 };
 
-extern char g_soTeamModuleNullArg[];
 
 #ifdef FT_LINK_ORDER
 // BYTES, link order: every fighter emits this constructor ahead of the other builders, whose constructors are template
@@ -40,7 +39,7 @@ public:
     soTeamModuleBuilder(s32 team, soModuleAccesser* acc) __attribute__((never_inline)) :
         m_team(getEntryId(acc)),
         m_teamIndirect(getEntryId(acc)),
-        m_module(&m_team, &m_team, &m_teamIndirect, acc, g_soTeamModuleNullArg) { }
+        m_module(&m_team, &m_team, &m_teamIndirect, acc, &g_soEventObserverRegistrationDescNull) { }
     soTeamModuleImpl* getModule() { return &m_module; }
 };
 #else
@@ -60,14 +59,14 @@ public:
         m_team(getEntryId(acc)),
         m_teamIndirect(getEntryId(acc)),
 #endif
-        m_module(&m_team, &m_team, &m_teamIndirect, acc, g_soTeamModuleNullArg) { }
+        m_module(&m_team, &m_team, &m_teamIndirect, acc, &g_soEventObserverRegistrationDescNull) { }
     soTeamModuleImpl* getModule() { return &m_module; }
 };
 #endif
 
 ////////////////////////////////////////
 // soAreaModuleBuilder (0x374 bytes): fn_106_6BD8 (ctor) / fn_106_2F08 (dtor). The area module is at +0x10.
-//   soAreaModuleBuilder(soModuleAccesser*, fbd.getAreaCategory(), &g_soEventObserverRegistrationDescNull)
+//   soAreaModuleBuilder(soModuleAccesser*, fbd.getAreaCategory(), &g_soGroundTracerNull)
 ////////////////////////////////////////
 
 #include <so/area/so_area_module_impl.h>

@@ -22,7 +22,9 @@ public:
 };
 static_assert(sizeof(soArticleDeactivateChecker) == 4, "Article checker is wrong!");
 // The shared null article has a 0x24-byte implementation; only its address is used.
-extern u8 g_ftRobotNullArticleStorage[0x24];
+#ifndef SO_NULL_UNIT
+extern u8 g_soArticleNull[0x24];
+#endif
 
 class soArticleGenerator {
 public:
@@ -52,7 +54,7 @@ public:
     virtual s32 getGenerateMaxNum(s32 articleId) = 0;
     virtual s32 getMediateNum() = 0;
     virtual void setAutoRecycle(bool enabled) = 0;
-#ifndef FT_LINK_ORDER // BYTES: the weak vtable of the fighter units ends at setAutoRecycle; shoot is only the operator's
+#if !defined(FT_LINK_ORDER) && !defined(SO_NULL_UNIT) // BYTES: the weak vtable of the fighter units ends at setAutoRecycle; shoot is only the operator's
     virtual bool shoot(soModuleAccesser* acc, soArticle* article) = 0;
 #endif
 };

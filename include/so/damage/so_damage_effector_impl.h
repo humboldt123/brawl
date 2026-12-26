@@ -25,7 +25,7 @@ class soModuleAccesser;
 #ifdef SO_DAMAGE_EFFECTOR_PRIVATE_NULL_BASE
 class soDamageEffector : private soNull, public soNullable {
 #else
-class soDamageEffector : public soNull, public soNullable {
+class soDamageEffector : SO_NULL_BASE_ACCESS soNull, public soNullable {
 #endif
 public:
 // SO_DAMAGE_EFFECTOR_OUTLINE_DTOR (opt-in): the same constructor and out-of-line destructor as the weapon builder's, for
@@ -47,7 +47,11 @@ public:
 #endif
     virtual void reqUniqEffect(soModuleAccesser* moduleAccesser, int level, soCollisionAttackData* attackData) = 0;
     virtual void reqInvincibleEffect(soModuleAccesser* moduleAccesser, const soCollisionLog* collisionLog) = 0;
+#ifdef SO_NULL_UNIT
+    virtual void reqEffectScreen(float, float, soModuleAccesser* moduleAccesser, soCollisionAttackData* attackData) = 0; // module map
+#else
     virtual void reqDamageEffectParam(float damageAdd, float reaction, soModuleAccesser* moduleAccesser, soCollisionAttackData* attackData) = 0;
+#endif
     virtual void reqDamageGroundBeatDownEffect(soModuleAccesser* moduleAccesser, Vec2f* normal) = 0;
 #ifdef SO_DAMAGE_EFFECTOR_ACCESSER_FIRST
     virtual void reqQuake(soModuleAccesser* moduleAccesser, float frameReaction, int level) = 0;

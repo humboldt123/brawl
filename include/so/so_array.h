@@ -39,13 +39,15 @@ bool soArrayFixed<T>::isEmpty() const { return this->size() == 0; }
 #endif
 
 template<typename T>
-#ifdef IT_ITEM_OBSERVER_CTORS
+#if defined(IT_ITEM_OBSERVER_CTORS) || defined(SO_NULL_UNIT)
 class soArrayFixedNull : public soArrayFixed<T> {
 #else
 class soArrayFixedNull : soArrayFixed<T> {
 #endif
 public:
+#ifndef SO_NULL_UNIT
     virtual bool isNull() const { return true; }
+#endif
     virtual T& at(s32 index) {
         static T m_nullElement;
         return m_nullElement;
@@ -55,6 +57,9 @@ public:
         return m_nullElement;
     };
     virtual s32 size() const { return 0; }
+#ifdef SO_NULL_UNIT // BYTES: the original declaration order
+    virtual bool isNull() const { return true; }
+#endif
     virtual ~soArrayFixedNull() { }
 };
 
@@ -212,7 +217,9 @@ template<typename T>
 class soArrayContractibleNull : public soArrayContractible<T> {
 
 public:
+#ifndef SO_NULL_UNIT
     bool isNull() const { return true; }
+#endif
     virtual T& at(s32 index) {
         static T nullObject;
         return nullObject;
@@ -224,11 +231,25 @@ public:
     virtual s32 size() const {
         return 0;
     }
+#ifdef SO_NULL_UNIT
+    soArrayContractibleNull();
+    virtual ~soArrayContractibleNull();
+#else
     virtual ~soArrayContractibleNull() { }
+#endif
     virtual void shift() { }
     virtual void pop() { }
     virtual void clear() { }
+#ifdef SO_NULL_UNIT // BYTES: the original declaration order
+    bool isNull() const { return true; }
+#endif
 };
+#ifdef SO_NULL_UNIT // BYTES: outside the class, as soArrayNull's
+template <class T>
+soArrayContractibleNull<T>::soArrayContractibleNull() { }
+template <class T>
+soArrayContractibleNull<T>::~soArrayContractibleNull() { }
+#endif
 
 template <class T>
 class soArray : public soArrayContractible<T> {
@@ -1264,7 +1285,11 @@ template <class T>
 class soArrayNull : public soArray<T> {
 
 public:
+#ifdef SO_NULL_UNIT
+    soArrayNull();
+#else
     soArrayNull() { }
+#endif
     soArrayNull(s32 size, s32 = 0) { }
     soArrayNull(s32 size, const T& element, s32) { }
     virtual T& at(s32 index) {
@@ -1291,6 +1316,11 @@ public:
 };
 template <class T>
 soArrayNull<T>::~soArrayNull() { }
+#ifdef SO_NULL_UNIT
+// BYTES: with the constructor outside the class too, the destructors of all instances come out before their other members.
+template <class T>
+soArrayNull<T>::soArrayNull() { }
+#endif
 #endif
 
 template <class T>
@@ -1307,9 +1337,6 @@ soArray<T>& getNullArray() {
     return NullObj;
 }
 
-extern soArrayNull<s32> g_s32ArrayNull;
-extern soArrayNull<float> g_floatArrayNull;
-extern soArrayNull<soGeneralFlag<s32> > g_s32GeneralFlagArrayNull;
 
 #if !defined(SO_ARRAY_VECTOR_PRIMARY_EXTERN) && !defined(SO_ARRAY_VECTOR_IMPLICIT_DTOR)
 template<class T, s32 C>

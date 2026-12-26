@@ -8,7 +8,12 @@
 #include <so/status/so_status_event_presenter.h>
 #include <so/collision/so_collision_attack_event_presenter.h>
 #include <so/anim/so_anim_cmd_event_presenter.h>
+#ifndef SO_NULL_UNIT // so_null.cpp includes it in its own order
 #include <so/transition/so_transition_module_impl.h>
+#else
+#include <so/transition/so_transition_info.h>
+#endif
+class soTransitionModule;
 #include <so/collision/so_collision_log.h>
 #include <so/so_array.h>
 #include <so/so_null.h>
@@ -41,16 +46,18 @@ struct soStatusCollisionLogCopy {
 static_assert(sizeof(soStatusCollisionLogCopy) == 0x2C, "Class is wrong size!");
 
 
-#include <so/status/so_status_uniq_process.h>
-
-class soStatusUniqProcessNull : public soStatusUniqProcess {
-public:
-    virtual ~soStatusUniqProcessNull() { }
-};
-static_assert(sizeof(soStatusUniqProcessNull) == 4, "Class is the wrong size!");
+#ifdef SO_NULL_UNIT // so_null.cpp includes it in its own order
+class soStatusUniqProcess;
+class soStatusUniqProcessNull;
+#else
+#include <so/null/so_status_uniq_process_null.h>
+#endif
 
 class soStatusModule : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soStatusModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual void activate(soModuleAccesser* moduleAccesser);
     virtual void deactivate(soModuleAccesser* moduleAccesser);
     virtual bool changeStatusRequest(int status, soModuleAccesser* moduleAccesser);

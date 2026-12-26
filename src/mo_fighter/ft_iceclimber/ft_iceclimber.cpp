@@ -1250,6 +1250,7 @@ void ftPopo::onStart(int startKind) {
 #include <ft/fighter.h>
 #include <so/so_module_accesser.h>
 #include <so/so_array.h>
+#include <so/so_singleton_concrete.h>
 // TODO: clean up, give variables real names
 namespace jj_A5A4 {
 
@@ -1343,32 +1344,32 @@ void ftFighterBuilder<ftPopoBuildConfig>::setAnimCmdData(int unit, int index, co
     case 1:
         switch (index) {
         case 0: array = &m_moduleBuilder.unkAnimCmdModuleSubBuilder.m_unit1.m_table.m_member; break;
-        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
-        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
+        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
+        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
         default: array = static_cast<soArrayContractible<const acAnimCmdConv*>*>(fn_105_A9F4()); break;
         }
         break;
     case 2:
         switch (index) {
         case 0: array = &m_moduleBuilder.unkAnimCmdModuleSubBuilder.m_unit2.m_table.m_member; break;
-        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
-        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
+        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
+        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
         default: array = static_cast<soArrayContractible<const acAnimCmdConv*>*>(fn_105_A9F4()); break;
         }
         break;
     case 3:
         switch (index) {
         case 0: array = &m_moduleBuilder.unkAnimCmdModuleSubBuilder.m_unit3.m_table.m_member; break;
-        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
-        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
+        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
+        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
         default: array = static_cast<soArrayContractible<const acAnimCmdConv*>*>(fn_105_A9F4()); break;
         }
         break;
     case 4:
         switch (index) {
         case 0: array = &m_moduleBuilder.unkAnimCmdModuleSubBuilder.m_unit4.m_table.m_member; break;
-        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
-        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull; break;
+        case 1: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
+        case 2: array = (soArrayContractible<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance; break;
         default: array = static_cast<soArrayContractible<const acAnimCmdConv*>*>(fn_105_A9F4()); break;
         }
         break;

@@ -8,14 +8,17 @@
 
 class soModuleAccesser;
 
-class soItemSearch : public soNull, public soNullable {
+class soItemSearch : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soItemSearch(bool isNull = false) : soNullable(isNull) { }
+#endif
 #ifdef SO_ITEM_SEARCH_INLINE_DTORS
     virtual ~soItemSearch() __attribute__((never_inline)) { }
 #else
     virtual ~soItemSearch();
 #endif
-    virtual bool search(int*, u32, soModuleAccesser*);
+    virtual bool search(int*, u32, soModuleAccesser*) SO_INTERFACE_PURE;
 
 };
 static_assert(sizeof(soItemSearch) == 12, "Class is wrong size!");

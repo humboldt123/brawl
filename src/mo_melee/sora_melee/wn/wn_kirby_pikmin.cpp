@@ -28,6 +28,7 @@
 #include <so/model/so_model_module_impl.h>
 #include <so/status/so_status_module_impl.h>
 #include <gf/gf_task_scheduler.h>
+#include <so/so_singleton_concrete.h>
 
 // BYTES: the empty base destructors that sora_melee always expands (they have no out-of-line copy there).
 inline soTeam::~soTeam() { }
@@ -45,14 +46,14 @@ wnKirbyPikmin::wnKirbyPikmin(s32 articleId, const wnArticleBuildInfo& info, cons
                                   info.getHeapModule()->getNWMotionInstanceHeap(), static_cast<u8>(data->m_resGroupNo), -1,
                                   &m_paramAccesser, 0, 0, 0, 0, 0, 0, 0)),
     m_param(data->m_param), m_paramAccesser(data->m_param), m_data(data), m_animCmdTable0(),
-    m_animCmdPack0(&m_animCmdTable0, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
-                   (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+    m_animCmdPack0(&m_animCmdTable0, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
     m_animCmdTable1(),
-    m_animCmdPack1(&m_animCmdTable1, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
-                   (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+    m_animCmdPack1(&m_animCmdTable1, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
     m_animCmdTable2(),
-    m_animCmdPack2(&m_animCmdTable2, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
-                   (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+    m_animCmdPack2(&m_animCmdTable2, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
     m_hitStatusTable() {
     m_moduleAccesser->getAnimCmdModule().unk44(1, &m_animCmdPack0);
     m_moduleAccesser->getAnimCmdModule().unk44(2, &m_animCmdPack1);

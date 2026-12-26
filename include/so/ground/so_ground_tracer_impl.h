@@ -20,6 +20,9 @@ class grCollisionLineWork;
 
 class soGroundTracer : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soGroundTracer(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soGroundTracer();
     virtual bool isTraced() SO_GROUND_TRACER_PURE;
     virtual bool canStart(u32, u8, soGroundModule* groundModule, u32 index, float) SO_GROUND_TRACER_PURE;

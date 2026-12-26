@@ -24,5 +24,16 @@ public:
     virtual void setTopIndex(s32) { }
     virtual void setLastIndex(s32) { }
     virtual void setSize(s32) { }
+#ifdef SO_NULL_UNIT
+    soArrayVectorAbstractNull();
+    virtual ~soArrayVectorAbstractNull();
+#else
     virtual ~soArrayVectorAbstractNull() { }
+#endif
 };
+#ifdef SO_NULL_UNIT // BYTES: outside the class, as soArrayNull's
+template <class T>
+soArrayVectorAbstractNull<T>::soArrayVectorAbstractNull() { }
+template <class T>
+soArrayVectorAbstractNull<T>::~soArrayVectorAbstractNull() { }
+#endif

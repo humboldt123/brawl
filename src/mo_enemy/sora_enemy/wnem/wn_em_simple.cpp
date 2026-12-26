@@ -55,6 +55,7 @@
 #include <it/it_gen_archive.h>
 #include <wn/wn_module_accesser_build_data.h>
 #include <em/wnem/wn_em_heap_module_impl.h>
+#include <so/so_singleton_concrete.h>
 
 // This shared constant is owned by the original unit's read-only pool.
 extern const float lbl_41_rodata_E54;
@@ -619,9 +620,9 @@ void wnemSimple::SetDefault() {
     soEffectModuleImpl& eff = dynamic_cast<soEffectModuleImpl&>(m_moduleAccesser->getEffectModule());
     eff.unk50 = reinterpret_cast<s32>(unk2368 + 4);
     soAnimCmdAddressPackArraySeparate pack(
-        reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(g_soAnimCmdAddrArrayNull),
-        reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(g_soAnimCmdAddrArrayNull),
-        reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(g_soAnimCmdAddrArrayNull));
+        reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
+        reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
+        reinterpret_cast<soArrayFixed<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance));
     soAttributeFlag attr(0x10);
     soAnimCmdControlUnit unit;
     unit.m_animCmdInterpreter = &m_cmdInterpreter;

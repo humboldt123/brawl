@@ -1,6 +1,7 @@
 #pragma once
 
 #include <wn/wn_anim_cmd_full_property.h>
+#include <so/so_singleton_concrete.h>
 
 // The uniq command thread without an interpreter stack of its own (stack capacity 0): the interpreter runs on the
 // shared null stack (the guarded singleton of soArrayNull), as in the Paralyzer's command threads.
@@ -20,7 +21,7 @@ public:
         soAttributeFlag attr(4);
         soAnimCmdControlUnit unit;
         unit.m_animCmdInterpreter = &m_interpreter;
-        unit.m_animCmdAddressPackArraySeparate = (soAnimCmdAddressPackArraySeparate*)g_soAnimCmdAddressPackArrayNull;
+        unit.m_animCmdAddressPackArraySeparate = (soAnimCmdAddressPackArraySeparate*)&soSingletonConcrete<soArrayFixedNull<soAnimCmdAddressPackConv> >::ms_instance;
         acc->getAnimCmdModule().registInterpreter(unit, attr);
     }
 };

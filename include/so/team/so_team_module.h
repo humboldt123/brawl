@@ -9,6 +9,9 @@
 class soTeam;
 class soTeamModule : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soTeamModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soTeamModule();
     virtual soTeam* getTeam() = 0;
     virtual void setTeam(s32 team, bool notify) = 0;

@@ -49,4 +49,4 @@ int ftSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<co
 ftSwitchDecideModuleImpl::~ftSwitchDecideModuleImpl() { }
 
 // HYPOTHESIS: the global the fighter module builders hand out as the null switch decide module is an instance of this class.
-ftSwitchDecideModuleImpl g_soSwitchDecideModuleNull;
+ftSwitchDecideModuleImpl g_ftSwitchDecideModuleImpl;

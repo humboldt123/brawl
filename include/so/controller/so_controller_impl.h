@@ -7,6 +7,9 @@
 
 class soController : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soController(bool isNull = false) : soNullable(isNull) { }
+#endif
     enum PadButton {
         Pad_Button_Attack = 0x0,
         Pad_Button_Special = 0x1,
@@ -183,53 +186,60 @@ static_assert(sizeof(soControllerImpl) == 140, "Class is wrong size!");
 #ifdef SO_NULL_CONTROLLER_FULL // so_null.cpp defines the Null controller's overrides
 class soControllerNull : public soController {
 public:
-    virtual void resetFlick();
-    virtual void resetButton();
-    virtual void resetTrigger();
-    virtual void resetMainStickX();
-    virtual void setMainStickX(float);
-    virtual void resetMainStickY();
-    virtual void setMainStickY(float);
-    virtual void resetMainStick();
-    virtual void resetSubStickX();
-    virtual void resetSubStickY();
-    virtual void resetSubStick();
-    virtual void reset();
-    virtual void update(Input*, bool);
-    virtual void resetFlickX();
-    virtual void resetFlickY();
-    virtual void setOff(bool);
-    virtual float getStickX();
-    virtual float getStickPrevX();
-    virtual float getStickY();
-    virtual float getStickPrevY();
-    virtual u8 getFlickX();
-    virtual s8 getFlickXDir();
-    virtual u8 getFlickY();
-    virtual s8 getFlickYDir();
-    virtual u8 getFlickNoResetX();
-    virtual u8 getFlickNoResetY();
-    virtual u8 getFlickAfterX();
-    virtual s8 getFlickAfterXDir();
-    virtual u8 getFlickAfterY();
-    virtual float getSubStickX();
-    virtual float getSubStickPrevX();
-    virtual float getSubStickY();
-    virtual float getSubStickPrevY();
-    virtual int getTrigger();
-    virtual u8 getTriggerCount(u8 index);
-    virtual u8 getTriggerCountPrev(u8 index);
-    virtual int getButton();
-    virtual int getRelease();
-    virtual float getLr();
-    virtual u8 getFlickBonus();
-    virtual u8 getFlickBonusLr();
-    virtual void resetFlickBonus();
-    virtual void resetFlickBonusLr();
-    virtual ~soControllerNull();
+#ifdef SO_NULL_UNIT
+    soControllerNull() : soController(true) { }
+#endif
+    virtual void resetFlick() { }
+    virtual void resetButton() { }
+    virtual void resetTrigger() { }
+    virtual void resetMainStickX() { }
+    virtual void setMainStickX(float) { }
+    virtual void resetMainStickY() { }
+    virtual void setMainStickY(float) { }
+    virtual void resetMainStick() { }
+    virtual void resetSubStickX() { }
+    virtual void resetSubStickY() { }
+    virtual void resetSubStick() { }
+    virtual void reset() { }
+    virtual void update(Input*, bool) { }
+    virtual void resetFlickX() { }
+    virtual void resetFlickY() { }
+    virtual void setOff(bool) { }
+    virtual float getStickX() { return 0.0f; }
+    virtual float getStickPrevX() { return 0.0f; }
+    virtual float getStickY() { return 0.0f; }
+    virtual float getStickPrevY() { return 0.0f; }
+    virtual u8 getFlickX() { return 0; }
+    virtual s8 getFlickXDir() { return 0; }
+    virtual u8 getFlickY() { return 0; }
+    virtual s8 getFlickYDir() { return 0; }
+    virtual u8 getFlickNoResetX() { return 0; }
+    virtual u8 getFlickNoResetY() { return 0; }
+    virtual u8 getFlickAfterX() { return 0; }
+    virtual s8 getFlickAfterXDir() { return 0; }
+    virtual u8 getFlickAfterY() { return 0; }
+    virtual float getSubStickX() { return 0.0f; }
+    virtual float getSubStickPrevX() { return 0.0f; }
+    virtual float getSubStickY() { return 0.0f; }
+    virtual float getSubStickPrevY() { return 0.0f; }
+    virtual int getTrigger() { return 0; }
+    virtual u8 getTriggerCount(u8 index) { return 0; }
+    virtual u8 getTriggerCountPrev(u8 index) { return 0; }
+    virtual int getButton() { return 0; }
+    virtual int getRelease() { return 0; }
+    virtual float getLr() { return 0.0f; }
+    virtual u8 getFlickBonus() { return 0; }
+    virtual u8 getFlickBonusLr() { return 0; }
+    virtual void resetFlickBonus() { }
+    virtual void resetFlickBonusLr() { }
+    virtual ~soControllerNull() { }
 };
 #else
 class soControllerNull : public soController {
+public:
+#ifdef SO_NULL_UNIT
+    soControllerNull() : soController(true) { }
+#endif
 
 };
 #endif

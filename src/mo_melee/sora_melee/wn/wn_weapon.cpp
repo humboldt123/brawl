@@ -58,15 +58,15 @@ static u32* workWord(soModuleAccesser* acc, int offset) {
 
 // Run-time type information of the module classes (unnamed objects of the unit's data) for the observer setup.
 extern "C" {
-extern char lbl_27_data_BBD0[];
+extern char __RTTI__27soCollisionAttackModuleNull[];
 extern char lbl_27_data_3AD0[];
-extern char lbl_27_data_BA78[];
+extern char __RTTI__24soCollisionHitModuleNull[];
 extern char __RTTI__20soCollisionHitModule[];
 void* __dynamic_cast(void* object, int offset, void* source, void* target, int flag);
 }
-#define g_wnRttiAttackModule lbl_27_data_BBD0
+#define g_wnRttiAttackModule __RTTI__27soCollisionAttackModuleNull
 #define g_wnRttiNullAttackModule lbl_27_data_3AD0
-#define g_wnRttiHitModule lbl_27_data_BA78
+#define g_wnRttiHitModule __RTTI__24soCollisionHitModuleNull
 #define g_wnRttiNullHitModule __RTTI__20soCollisionHitModule
 static void* wnDynamicCast(void* module, void* source, void* target) {
     return __dynamic_cast(module, 0, source, target, 0);

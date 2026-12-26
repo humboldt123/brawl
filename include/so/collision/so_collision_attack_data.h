@@ -324,7 +324,7 @@ struct soCollisionAttackData {
 
     // MATCH-ONLY: same default initialization, with the 1.0f value supplied
     // from the caller's original constant pool.
-#ifdef SO_COLLISION_ATTACK_DATA_DTOR
+#if defined(SO_COLLISION_ATTACK_DATA_DTOR) || defined(SO_NULL_UNIT)
     // BYTES: Captain Falcon's Final Smash units register and emit a destructor of the attack data (opt-in, so the
     // other units keep a trivially destructible type).
     ~soCollisionAttackData() { }
@@ -436,9 +436,11 @@ struct soCollisionAttackAbsolute {
     bool m_isAttack;
     char _0x65[3];
 
-#if defined(YK_STAGE_INLINE) || defined(WN_MARIO_FIREBALL_UNIT) // emitted inline in the stage RELs (default element of soArrayNull<soCollisionAttackAbsolute>)
+#if defined(YK_STAGE_INLINE) || defined(WN_MARIO_FIREBALL_UNIT) || defined(SO_NULL_UNIT) // emitted inline in the stage RELs (default element of soArrayNull<soCollisionAttackAbsolute>)
     soCollisionAttackAbsolute() : m_attackData() { }
+#ifndef SO_NULL_UNIT // BYTES: implicit there
     ~soCollisionAttackAbsolute() { }
+#endif
 #elif defined(WN_ATTACK_ABSOLUTE_DTOR_INLINE)
     soCollisionAttackAbsolute() : m_attackData() { }
     ~soCollisionAttackAbsolute() { }

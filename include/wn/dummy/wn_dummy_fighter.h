@@ -11,10 +11,10 @@ struct wnArticleBuildInfo;
 #include <ft/ft_change_succeed_work.h>
 #include <so/situation/so_situation_event_presenter.h>
 // The shared null instances of the modules the dummy fighter does without (each null selection is an empty member).
-extern char lbl_27_bss_304[]; // model
-extern char lbl_27_bss_458[]; // link
-extern char lbl_27_bss_500[]; // general term decide
-extern char lbl_27_bss_518[]; // switch decide
+extern char g_soModelModuleNull[]; // model
+extern char g_soLinkModuleNull[]; // link
+extern char g_soGeneralTermDecideModuleNull[]; // general term decide
+extern char g_soSwitchDecideModuleNull[]; // switch decide
 struct wnDummyFighterNoModelConfig { };
 struct wnDummyFighterNoLinkConfig { };
 struct wnDummyFighterNoMotionConfig { };
@@ -31,32 +31,32 @@ template <>
 class soAnimCmdModuleBuilder<wnDummyFighterNoAnimCmdConfig> {
 public:
     soAnimCmdModuleBuilder(s16) { }
-    soAnimCmdModule* getModule() { return (soAnimCmdModule*)lbl_27_bss_4D0; }
+    soAnimCmdModule* getModule() { return (soAnimCmdModule*)g_soAnimCmdModuleNull; }
 };
-extern char lbl_27_bss_46C[]; // visibility
+extern char g_soVisibilityModuleNull[]; // visibility
 template <>
 class soVisibilityModuleBuilder<wnDummyFighterNoVisibilityConfig> {
 public:
     soVisibilityModuleBuilder(soModuleAccesser*, soVisibilityData*) { }
-    soVisibilityModule* getModule() { return (soVisibilityModule*)lbl_27_bss_46C; }
+    soVisibilityModule* getModule() { return (soVisibilityModule*)g_soVisibilityModuleNull; }
 };
 template <>
 class soModelModuleBuilder<wnDummyFighterNoModelConfig> {
 public:
     soModelModuleBuilder(soModuleAccesser*, float, void*, soEventObserverRegistrationDesc*) { }
-    static soModelModule* getModule(soModelModuleBuilder*) { return (soModelModule*)lbl_27_bss_304; }
+    static soModelModule* getModule(soModelModuleBuilder*) { return (soModelModule*)g_soModelModuleNull; }
 };
 template <>
 class soLinkModuleBuilder<wnDummyFighterNoLinkConfig> {
 public:
     soLinkModuleBuilder(soModuleAccesser*) { }
-    soLinkModule* getModule() { return (soLinkModule*)lbl_27_bss_458; }
+    soLinkModule* getModule() { return (soLinkModule*)g_soLinkModuleNull; }
 };
 template <>
 class soMotionModuleBuilder<wnDummyFighterNoMotionConfig> {
 public:
     soMotionModuleBuilder(soModuleAccesser*, void*) { }
-    soMotionModule* getModule() { return (soMotionModule*)lbl_27_bss_31C; }
+    soMotionModule* getModule() { return (soMotionModule*)g_soMotionModuleNull; }
 };
 // HYPOTHESIS: an effect module with one continual unit and one word list but no screen handles (the null singletons are
 // handed in); the disabled time selection occupies the slot between the two arrays.
@@ -103,8 +103,8 @@ public:
     typedef soGlowModuleBuildConfigNull GlowModuleBuildConfig;
     typedef wnDummyFighterNoAnimCmdSubConfig AnimCmdModuleSubBuildConfig;
     // The other articles of sora_melee are handed lbl_27_bss_170 and lbl_27_bss_188 in these two slots.
-    static void* getGeneralTermDecideModule() { return lbl_27_bss_500; }
-    static void* getSwitchDecideModule() { return lbl_27_bss_518; }
+    static void* getGeneralTermDecideModule() { return g_soGeneralTermDecideModuleNull; }
+    static void* getSwitchDecideModule() { return g_soSwitchDecideModuleNull; }
 };
 
 // HYPOTHESIS: one block of kinetic settings for situation 0 and one for the other situations.

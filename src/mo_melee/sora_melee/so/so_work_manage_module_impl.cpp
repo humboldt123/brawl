@@ -359,7 +359,7 @@ void soWorkManageModuleImpl::setFlag(bool on, u32 index) {
 namespace jj_A1DA4 {
 
 
-extern "C" u8 lbl_27_data_AC28[];
+extern "C" u8 __vt__18soWorkManageModule[];
 extern "C" u8 lbl_27_data_1550C[];
 extern "C" u8 __vt__22soAnimCmdEventObserver[];
 
@@ -402,9 +402,9 @@ extern "C" Self* __ct__22soWorkManageModuleImplFP16soModuleAccesserPv(Self* self
     self->flag = 0;
     self->f8 = 0;
     self->fC = 0;
-    self->vtable = &lbl_27_data_AC28;
+    self->vtable = &__vt__18soWorkManageModule;
 
-    s16 id = ((Getter*)((u8*)owner->module->object + 8))->target(owner, arg2, &lbl_27_data_AC28);
+    s16 id = ((Getter*)((u8*)owner->module->object + 8))->target(owner, arg2, &__vt__18soWorkManageModule);
 
     self->observer.m_manageID = -1;
     self->observer.m_unitID = 5;

@@ -37,10 +37,13 @@ class soNull {
 class soNullableInterface {
 public:
     virtual bool isNull() const = 0;
+#ifdef SO_NULL_UNIT
+    ~soNullableInterface() { } // BYTES: the null article's construction shows this level of the hierarchy
+#endif
 };
 
 // MATCH-ONLY: upstream derives soNullable from soNullableInterface; units that need its RTTI define SO_NULLABLE_INTERFACE_BASE.
-#ifdef SO_NULLABLE_INTERFACE_BASE
+#if defined(SO_NULLABLE_INTERFACE_BASE) || defined(SO_NULL_UNIT)
 class soNullable : private soNullableInterface {
 #else
 class soNullable {

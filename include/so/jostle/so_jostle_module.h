@@ -6,13 +6,32 @@
 // vptr at 8, as with soGroundModule. Unused signatures remain unresolved.
 class soJostleModule : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soJostleModule(bool isNull = false) : soNullable(isNull) { }
+#endif
 #ifdef SO_JOSTLE_MODULE_INLINE_DTOR
     // BYTES: the implementation's destructor does not call an out-of-line base destructor.
     virtual ~soJostleModule() {}
 #else
     virtual ~soJostleModule();
 #endif
-#ifdef SO_JOSTLE_NATIVE
+#ifdef SO_NULL_UNIT
+    // The signatures of soJostleModuleNull (module map).
+    virtual void activate() = 0;
+    virtual void setStatus(u8) = 0;
+    virtual void setLayer(int) = 0;
+    virtual void setFix(bool) = 0;
+    virtual void setIgnoreSpeedX(u8) = 0;
+    virtual void sleep(bool) = 0;
+    virtual void update() = 0;
+    virtual float getSpeedX() = 0;
+    virtual void setRefer(int) = 0;
+    virtual float getPosZ() = 0;
+    virtual void setPushSpeedX(float) = 0;
+    virtual void setPriority(int) = 0;
+    virtual void setJostleData(void*) = 0;
+    virtual void setForceGap(float) = 0;
+#elif defined(SO_JOSTLE_NATIVE)
     virtual void activate() = 0;
     virtual void setStatus(u8 status) = 0;
     virtual void setLayer(s8 layer) = 0;

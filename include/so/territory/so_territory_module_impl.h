@@ -19,6 +19,9 @@ class soModuleAccesser;
 
 class soTerritoryModule : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soTerritoryModule(bool isNull = false) : soNullable(isNull) { }
+#endif
 #if defined(SO_TERRITORY_MODULE_IMPL_OUT_OF_LINE) && !defined(SO_TERRITORY_MODULE_IMPL_UNIT)
     virtual ~soTerritoryModule();
 #else

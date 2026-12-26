@@ -476,9 +476,13 @@ public:
 };
 static_assert(sizeof(soModuleAccesser) == 0xE0, "Class is wrong size!");
 
+#ifdef SO_NULL_UNIT
+typedef soModuleAccesser soModuleAccesserNull; // BYTES: the object registers ~soModuleAccesser itself
+#else
 class soModuleAccesserNull : public soModuleAccesser {
 
 };
+#endif
 
 extern soModuleAccesserNull g_soModuleAccesserNull;
 

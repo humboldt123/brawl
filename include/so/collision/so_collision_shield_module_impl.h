@@ -74,7 +74,7 @@ public:
 	virtual Vec3f getCenterPos(u32, u32 collisionShieldGroupIndex) SO_INTERFACE_PURE;
 	virtual float getLR(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE;
 	virtual u32 getGroupNum() SO_INTERFACE_PURE;
-#ifdef FT_FIGHTER_FIELDS
+#if defined(FT_FIGHTER_FIELDS) || defined(SO_NULL_UNIT)
 	virtual float getPosX(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE;
 #else
 	virtual double getPosX(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE;
@@ -162,7 +162,7 @@ public:
 	virtual Vec3f getCenterPos(u32, u32 collisionShieldGroupIndex);
 	virtual float getLR(u32 collisionShieldGroupIndex) const;
 	virtual u32 getGroupNum();
-#ifdef FT_FIGHTER_FIELDS
+#if defined(FT_FIGHTER_FIELDS) || defined(SO_NULL_UNIT)
 	virtual float getPosX(u32 collisionShieldGroupIndex) const;
 #else
 	virtual double getPosX(u32 collisionShieldGroupIndex) const;

@@ -4,10 +4,11 @@
 
 class soComboModuleNull : public soComboModule {
 public:
-    virtual ~soComboModuleNull();
-    virtual void activate();
-    virtual void set(int kind);
-    virtual void update();
-    virtual void clearSetting();
-    virtual int getCount();
+    soComboModuleNull() { }
+    virtual ~soComboModuleNull() { }
+    virtual void activate() { }
+    virtual void set(int kind) { }
+    virtual void update() { }
+    virtual void clearSetting() { }
+    virtual int getCount() { return 0; }
 };

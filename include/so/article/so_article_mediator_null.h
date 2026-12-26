@@ -8,7 +8,7 @@ class soArticleMediatorNull : public soArticleMediator {
 public:
     soArticleMediatorNull() : soArticleMediator(nullptr) { }
     virtual ~soArticleMediatorNull() { }
-    virtual soArticle* generate(s32, soModuleAccesser*) { return (soArticle*)g_ftRobotNullArticleStorage; }
+    virtual soArticle* generate(s32, soModuleAccesser*) { return (soArticle*)&g_soArticleNull; }
     virtual void deactivate() { }
     virtual bool isGeneratable(soModuleAccesser*, s32) { return false; }
     virtual s32 getActiveNum(soModuleAccesser*, s32) { return 0; }

@@ -299,7 +299,7 @@ bool wnCanGenerateArticle(wnArticleSubPool<W, N>& pool) {
     return false;
 }
 
-inline soArticle* wnGetNullArticle() { return reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage); }
+inline soArticle* wnGetNullArticle() { return reinterpret_cast<soArticle*>(g_soArticleNull); }
 
 // The per-slot members of a mediator. HYPOTHESIS: the original mediator is soArticleMediatorImpl over the pool type list,
 // whose switch hands every slot case to a member template overloaded on two empty soIntToType tags (the slot and the

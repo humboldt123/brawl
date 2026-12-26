@@ -34,7 +34,7 @@ template <>
 class soCollisionAbsorberModuleBuilder<soCollisionAbsorberModuleBuildConfigNull> {
 public:
     soCollisionAbsorberModuleBuilder(soModuleAccesser*, int, u8) { }
-    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull; }
+    soCollisionShieldModule* getModule() { return (soCollisionShieldModule*)g_soCollisionShieldModuleNull; }
 };
 
 struct soCollisionSearchModuleBuildConfigNull { };

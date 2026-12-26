@@ -42,8 +42,8 @@ public:
     virtual Vec3f getCenterPos(u32 partIndex) = 0;
     virtual soCollisionCatchData* getData(u32 partIndex) const = 0;
     virtual void update(float posX, float scale, float lr) = 0;
-    virtual void updatePos(u32 partIndex) = 0; // HYPOTHESIS: name
-    virtual void check() = 0;
+    virtual void renew(u32 partIndex) = 0;
+    virtual void checkLog() = 0;
     virtual void renderDebug() = 0;
 };
 static_assert(sizeof(soCollisionCatchModule) == 4, "Class is wrong size!");
@@ -82,8 +82,8 @@ public:
     virtual Vec3f getCenterPos(u32 partIndex);
     virtual soCollisionCatchData* getData(u32 partIndex) const;
     virtual void update(float posX, float scale, float lr);
-    virtual void updatePos(u32 partIndex);
-    virtual void check();
+    virtual void renew(u32 partIndex);
+    virtual void checkLog();
     virtual void renderDebug();
 
     virtual bool isObserv(char unitId) { return unitId == 6; }

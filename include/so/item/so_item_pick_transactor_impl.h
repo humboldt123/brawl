@@ -10,37 +10,23 @@
 
 class soModuleAccesser;
 
-struct soItemInfo {
-    itKind m_kind;
-    BaseItem* m_item;
-    itParam::TraitFlag m_trait;
-    itParam::SizeKind m_size;
-    bool m_isVisible : 1;
-    bool m_isHoldAnim : 1;
-#ifdef SO_ITEM_INFO_BYTE_ATTACH_GROUP
-    // BYTES: written in one byte together with the two flags (an enum bit-field is accessed word-wise).
-    u8 m_attachGroup : 6;
-#else
-    itParam::AttachGroup m_attachGroup : 6;
-#endif
-#ifndef SO_ITEM_INFO_NO_PADDING
-    char _0x11[3];
-#endif
-};
-static_assert(sizeof(soItemInfo) == 0x14, "Class is wrong size!");
+#include <so/item/so_item_info.h>
 
-class soItemPickTransactor : public soNull, public soNullable {
+class soItemPickTransactor : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soItemPickTransactor(bool isNull = false) : soNullable(isNull) { }
+#endif
 #ifdef SO_ITEM_PICK_TRANSACTOR_INLINE_DTORS
     virtual ~soItemPickTransactor() __attribute__((never_inline)) { }
 #else
     virtual ~soItemPickTransactor();
 #endif
-    virtual bool check(soItemSearch*, soItemInfo*, soModuleAccesser*);
+    virtual bool check(soItemSearch*, soItemInfo*, soModuleAccesser*) SO_INTERFACE_PURE;
 #ifdef SO_ITEM_MANAGE_MODULE_INT_PICKUP
-    virtual bool pickup(soItemSearch*, soModuleAccesser*, int, itParam::TraitMask, u32, u32 index); // see soItemManageModule::pickupItem
+    virtual bool pickup(soItemSearch*, soModuleAccesser*, int, itParam::TraitMask, u32, u32 index) SO_INTERFACE_PURE; // see soItemManageModule::pickupItem
 #else
-    virtual bool pickup(soItemSearch*, soModuleAccesser*, u8, itParam::TraitMask, u32, u32 index);
+    virtual bool pickup(soItemSearch*, soModuleAccesser*, u8, itParam::TraitMask, u32, u32 index) SO_INTERFACE_PURE;
 #endif
 };
 static_assert(sizeof(soItemPickTransactor) == 12, "Class is wrong size!");

@@ -22,6 +22,9 @@ class soStatusData;
 // HYPOTHESIS: the parameters of the slots that so_physics_module_impl.cpp does not define yet.
 class soPhysicsModule : private soNull, public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soPhysicsModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     virtual ~soPhysicsModule();
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
     virtual void constructController(u32 binResId, u16 fileIndex2nd, u16 fileIndexIk, int param4, u16 fileIndex2nd2, const f32* solverParam, int param7, s32 archiveId) = 0;
@@ -43,7 +46,11 @@ public:
 #else
     virtual void setUpMtx2ndBoth() = 0;
     virtual bool isNcessarySetUpMtx2ndBoth() = 0;
+#ifdef SO_NULL_UNIT
+    virtual bool correct2ndBoth() = 0;
+#else
     virtual void correct2ndBoth() = 0;
+#endif
 #endif
     virtual void setUpMtx2ndPreCollision() = 0;
     virtual void setUpMtx2nd() = 0;
@@ -163,7 +170,11 @@ public:
 #else
     virtual void setUpMtx2ndBoth();
     virtual bool isNcessarySetUpMtx2ndBoth();
+#ifdef SO_NULL_UNIT
+    virtual bool correct2ndBoth();
+#else
     virtual void correct2ndBoth();
+#endif
 #endif
     virtual void setUpMtx2ndPreCollision();
     virtual void setUpMtx2nd();

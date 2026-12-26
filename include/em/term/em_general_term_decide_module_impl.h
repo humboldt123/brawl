@@ -16,6 +16,9 @@ class soModuleAccesser;
 // included here: it pulls in the fighter builder headers). Their bodies live in sora_melee.
 class soGeneralTermDecideModule : public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soGeneralTermDecideModule(bool isNull = false) : soNullable(isNull) { }
+#endif
     // HYPOTHESIS: parameter types after the term and the accesser (a returned word and the general-term cache).
     virtual bool checkEstablish(soGeneralTerm* term, soModuleAccesser* moduleAccesser, u32* returnWord,
                                 soGeneralTermCache* cache) = 0;

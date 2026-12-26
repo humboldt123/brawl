@@ -170,12 +170,7 @@ struct cmCameraControllerHyp {
     float bottom;
 };
 
-// HYPOTHESIS: each null array lives in this unit's bss, and the singleton accessor returns that object.
-template <typename T>
-class soSingletonConcrete {
-public:
-    static T* getInstance();
-};
+#include <so/so_singleton_concrete.h>
 
 template<>
 soArrayNull<soPhysicsIKHandle>* soSingletonConcrete<soArrayNull<soPhysicsIKHandle> >::getInstance();
@@ -4056,16 +4051,15 @@ bool BaseItem::isUseOuterRes() {
     return m_resourceModule.unk24 != &m_resourceModule.unkC;
 }
 
-extern char g_soCollisionAbsorberModuleNull[];
+extern char g_soCollisionShieldModuleNull[];
 extern char g_soDebugModuleNull[];
 extern char g_soGenerateArticleManageModuleNull[];
 extern char g_soTerritoryModuleNull[];
 extern char g_soTargetSearchModuleNull[];
 extern char g_soItemManageModuleNull[];
-extern char g_soTeamModuleNullArg[];
 
 void* soCollisionShieldModuleNull::getNullInstance() {
-    return g_soCollisionAbsorberModuleNull;
+    return g_soCollisionShieldModuleNull;
 }
 
 void* soDebugModuleNull::getNullInstance() {
@@ -4089,7 +4083,7 @@ void* soItemManageModuleNull::getNullInstance() {
 }
 
 soEventObserverRegistrationDesc* soEventObserverRegistrationDescNull::getNullInstance() {
-    return reinterpret_cast<soEventObserverRegistrationDesc*>(g_soTeamModuleNullArg);
+    return reinterpret_cast<soEventObserverRegistrationDesc*>(&g_soEventObserverRegistrationDescNull);
 }
 
 soSoundIdExchangerNull* soSoundIdExchangerNull::getNullInstance() {
@@ -4100,13 +4094,13 @@ soParamAccesserNull* soParamAccesserNull::getNullInstance() {
     return &g_soParamAccesserNull;
 }
 
-extern char lbl_27_bss_404[];
-extern char lbl_27_bss_584[];
-extern char lbl_27_bss_604[];
-extern char lbl_27_bss_614[];
-extern char lbl_27_bss_640[];
-extern char lbl_27_bss_66C[];
-extern char lbl_27_bss_DBC[];
+extern char g_soCaptureModuleNull[];
+extern char g_soComboModuleNull[];
+extern char g_soSlopeModuleNull[];
+extern char g_soShadowModuleNull[];
+extern char g_soColorBlendModuleNull[];
+extern char g_soAbnormalModuleNull[];
+extern char g_soMotionAnimObjCacheModuleNull[];
 extern char lbl_27_bss_6414[];
 extern itDamageEffectorImpl g_itDamageEffectorImpl; // defined in it_damage_effector_impl.cpp
 extern char lbl_27_bss_7164[];
@@ -4114,23 +4108,23 @@ extern char lbl_27_bss_6404[];
 extern char lbl_27_bss_63F4[];
 extern char lbl_27_bss_6430[];
 
-void* soCaptureModuleNull::getNullInstance() { return lbl_27_bss_404; }
+void* soCaptureModuleNull::getNullInstance() { return g_soCaptureModuleNull; }
 
-void* soComboModuleNull::getNullInstance() { return lbl_27_bss_584; }
+void* soComboModuleNull::getNullInstance() { return g_soComboModuleNull; }
 
-void* soSlopeModuleNull::getNullInstance() { return lbl_27_bss_604; }
+void* soSlopeModuleNull::getNullInstance() { return g_soSlopeModuleNull; }
 
 soShadowModuleNull* soShadowModuleNull::getNullInstance() {
-    return reinterpret_cast<soShadowModuleNull*>(lbl_27_bss_614);
+    return reinterpret_cast<soShadowModuleNull*>(g_soShadowModuleNull);
 }
 
 soColorBlendModuleNull* soColorBlendModuleNull::getNullInstance() {
-    return reinterpret_cast<soColorBlendModuleNull*>(lbl_27_bss_640);
+    return reinterpret_cast<soColorBlendModuleNull*>(g_soColorBlendModuleNull);
 }
 
-void* soAbnormalModuleNull::getNullInstance() { return lbl_27_bss_66C; }
+void* soAbnormalModuleNull::getNullInstance() { return g_soAbnormalModuleNull; }
 
-void* soMotionAnimObjCacheModuleNull::getNullInstance() { return lbl_27_bss_DBC; }
+void* soMotionAnimObjCacheModuleNull::getNullInstance() { return g_soMotionAnimObjCacheModuleNull; }
 
 itGroundConditionCheckerImpl* itGroundConditionCheckerImpl::getInstance() {
     return reinterpret_cast<itGroundConditionCheckerImpl*>(lbl_27_bss_6414);
@@ -4218,46 +4212,39 @@ soParamCustomizeModuleImpl::soParamCustomizeModuleImpl(soModuleAccesser*)
 soControllerModuleLinkRef::soControllerModuleLinkRef(soModuleAccesser* acc, s16 manageID, soArray<soControllerImpl>* controllers, soArray<soControllerClatter>* clatters)
     : soControllerModuleImpl(manageID, (int)controllers, clatters), m_moAccessor(acc), m_lkController(0) { }
 
-extern char lbl_27_bss_91C[];
-extern char lbl_27_bss_A14[];
-extern char lbl_27_bss_9BC[];
-extern char g_u32ArrayNull[];
-extern char lbl_27_bss_9E4[];
-extern char lbl_27_bss_8B4[];
-extern char lbl_27_bss_99C[];
-extern char lbl_27_bss_A6C[];
+#include <so/so_singleton_concrete.h>
 
 template<>
 soArrayNull<soModelVirtualNode>* soSingletonConcrete<soArrayNull<soModelVirtualNode> >::getInstance() {
-    return reinterpret_cast<soArrayNull<soModelVirtualNode>*>(lbl_27_bss_91C);
+    return reinterpret_cast<soArrayNull<soModelVirtualNode>*>(&soSingletonConcrete<soArrayNull<soModelVirtualNode> >::ms_instance);
 }
 template<>
 soArrayNull<soPartialAnim>* soSingletonConcrete<soArrayNull<soPartialAnim> >::getInstance() {
-    return reinterpret_cast<soArrayNull<soPartialAnim>*>(lbl_27_bss_A14);
+    return reinterpret_cast<soArrayNull<soPartialAnim>*>(&soSingletonConcrete<soArrayNull<soPartialAnim> >::ms_instance);
 }
 template<>
 soArrayNull<soTransitionTermPack>* soSingletonConcrete<soArrayNull<soTransitionTermPack> >::getInstance() {
-    return reinterpret_cast<soArrayNull<soTransitionTermPack>*>(lbl_27_bss_9BC);
+    return reinterpret_cast<soArrayNull<soTransitionTermPack>*>(&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance);
 }
 template<>
 soArrayNull<unsigned long>* soSingletonConcrete<soArrayNull<unsigned long> >::getInstance() {
-    return reinterpret_cast<soArrayNull<unsigned long>*>(g_u32ArrayNull);
+    return reinterpret_cast<soArrayNull<unsigned long>*>(&soSingletonConcrete<soArrayNull<u32> >::ms_instance);
 }
 template<>
 soArrayNull<soControllerImpl>* soSingletonConcrete<soArrayNull<soControllerImpl> >::getInstance() {
-    return reinterpret_cast<soArrayNull<soControllerImpl>*>(lbl_27_bss_9E4);
+    return reinterpret_cast<soArrayNull<soControllerImpl>*>(&soSingletonConcrete<soArrayNull<soControllerImpl> >::ms_instance);
 }
 template<>
 soArrayFixedNull<const acAnimCmdConv*>* soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::getInstance() {
-    return reinterpret_cast<soArrayFixedNull<const acAnimCmdConv*>*>(lbl_27_bss_8B4);
+    return reinterpret_cast<soArrayFixedNull<const acAnimCmdConv*>*>(&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance);
 }
 template<>
 soArrayNull<soEffectTime>* soSingletonConcrete<soArrayNull<soEffectTime> >::getInstance() {
-    return reinterpret_cast<soArrayNull<soEffectTime>*>(lbl_27_bss_99C);
+    return reinterpret_cast<soArrayNull<soEffectTime>*>(&soSingletonConcrete<soArrayNull<soEffectTime> >::ms_instance);
 }
 template<>
 soArrayNull<soPhysicsIKHandle>* soSingletonConcrete<soArrayNull<soPhysicsIKHandle> >::getInstance() {
-    return reinterpret_cast<soArrayNull<soPhysicsIKHandle>*>(lbl_27_bss_A6C);
+    return reinterpret_cast<soArrayNull<soPhysicsIKHandle>*>(&soSingletonConcrete<soArrayNull<soPhysicsIKHandle> >::ms_instance);
 }
 
 __declspec(weak) void itItemEmitTeamImpl(soTeamImpl* team, int no) {

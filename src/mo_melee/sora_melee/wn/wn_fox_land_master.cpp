@@ -728,7 +728,7 @@ struct Modules { char pad[4]; PosModule* pos; char pad8[4]; Object_vptr_0* scale
 struct Accesser { char pad[8]; Owner* owner; char padc[0xcc]; Modules* modules; };
 struct Self { char pad[0x18]; Object_vptr_3c object; char gap[0x4c]; };
 extern "C" {
-extern char g_ftRobotNullArticleStorage[];
+extern char g_soArticleNull[];
 extern char __RTTI__15wnFoxLandMaster[], __RTTI__11StageObject[];
 extern float lbl_27_rodata_74BC, lbl_27_rodata_74C8;
 void* __dynamic_cast(void*, long, const void*, const void*, long);
@@ -748,7 +748,7 @@ case 0: {
  if (!self) {
   self = (Self*)selector;
   if (self) self = (Self*)((char*)self - 0x88);
-  if (!self) { __dt__26soArticleDeactivateCheckerFv(&selector, -1); return g_ftRobotNullArticleStorage; }
+  if (!self) { __dt__26soArticleDeactivateCheckerFv(&selector, -1); return g_soArticleNull; }
   ((Object_vptr_3c*)self)->slot124();
  }
  Params* p = ((Owner*)__dynamic_cast(a->owner, 0x3c, __RTTI__15wnFoxLandMaster, __RTTI__11StageObject, 1))->params;
@@ -763,25 +763,25 @@ case 0: {
  const Vec3& pos = a->modules->pos->slot36(7, 0);
  activate__20wnFoxLandMasterShellFiiPC5Vec3fPC5Vec2fff((Object_vptr_3c*)self, id, work->slot4(0x10000005), &pos, &vec, f30, f31);
  __dt__26soArticleDeactivateCheckerFv(&selector, -1);
- return g_ftRobotNullArticleStorage;
+ return g_soArticleNull;
 }
-case 1: return g_ftRobotNullArticleStorage;
-case 2: return g_ftRobotNullArticleStorage;
-case 3: return g_ftRobotNullArticleStorage;
-case 4: return g_ftRobotNullArticleStorage;
-case 5: return g_ftRobotNullArticleStorage;
-case 6: return g_ftRobotNullArticleStorage;
-case 7: return g_ftRobotNullArticleStorage;
-case 8: return g_ftRobotNullArticleStorage;
-case 9: return g_ftRobotNullArticleStorage;
-case 10: return g_ftRobotNullArticleStorage;
-case 11: return g_ftRobotNullArticleStorage;
-case 12: return g_ftRobotNullArticleStorage;
-case 13: return g_ftRobotNullArticleStorage;
-case 14: return g_ftRobotNullArticleStorage;
-case 15: return g_ftRobotNullArticleStorage;
-case 16: return g_ftRobotNullArticleStorage;
-default: return g_ftRobotNullArticleStorage;
+case 1: return g_soArticleNull;
+case 2: return g_soArticleNull;
+case 3: return g_soArticleNull;
+case 4: return g_soArticleNull;
+case 5: return g_soArticleNull;
+case 6: return g_soArticleNull;
+case 7: return g_soArticleNull;
+case 8: return g_soArticleNull;
+case 9: return g_soArticleNull;
+case 10: return g_soArticleNull;
+case 11: return g_soArticleNull;
+case 12: return g_soArticleNull;
+case 13: return g_soArticleNull;
+case 14: return g_soArticleNull;
+case 15: return g_soArticleNull;
+case 16: return g_soArticleNull;
+default: return g_soArticleNull;
 }
 }
 }

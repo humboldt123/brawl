@@ -35,7 +35,7 @@ static const u32 Duon_ShotNodeAimed = 0x10;
 
 emDuon::emDuon(u32 p1, emCreate* create) :
     Enemy(p1, create, &m_interpolations, &m_areaInstances, m_areaWork, m_targetSearchUnits, m_aiUnits,
-          &m_articleMediator, lbl_27_bss_A5C, &m_cameraSubjects, reinterpret_cast<soReflectModule*>(g_soReflectModuleNull)),
+          &m_articleMediator, EM_NO_AREA_WINDS, &m_cameraSubjects, reinterpret_cast<soReflectModule*>(g_soReflectModuleNull)),
     m_interpolations(65, 0),
     m_areaInstances(10, 0),
     m_cameraSubjects(1, 0),

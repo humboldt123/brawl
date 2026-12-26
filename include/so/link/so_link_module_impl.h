@@ -17,7 +17,12 @@
 #include <so/color/so_color_blend.h>
 #endif
 #include <so/collision/so_collision_attack_part.h>
+#ifndef SO_NULL_UNIT // so_null.cpp includes it in its own order
 #include <so/slope/so_slope_module_impl.h>
+#else
+#include <so/slope/so_slope_status_param.h>
+class soColorBlend;
+#endif
 #include <so/controller/so_controller_impl.h>
 #include <so/link/so_link_event_presenter.h>
 #include <so/link/so_link_connection_server.h>
@@ -55,6 +60,9 @@ public:
     };
 
     soLinkModule() { }
+#ifdef SO_NULL_UNIT
+    soLinkModule(bool isNull) : soNullable(isNull) { }
+#endif
     virtual ~soLinkModule();
     virtual void activate() = 0;
     virtual void deactivate() = 0;
@@ -81,6 +89,8 @@ public:
 #ifdef SO_LINK_LOUPE_NO_INT
     // MATCH-ONLY: the null module returns a u8 loaded with lbz; Weapon::attachInstance keeps the result unextended (int).
     virtual int getParentModelLoupeNo(u32 index) const = 0;
+#elif defined(SO_NULL_UNIT)
+    virtual u8 getParentModelLoupeNo(u32 index) const = 0;
 #else
     virtual s8 getParentModelLoupeNo(u32 index) const = 0;
 #endif
@@ -233,6 +243,8 @@ public:
 #ifdef SO_LINK_LOUPE_NO_INT
     // MATCH-ONLY: the null module returns a u8 loaded with lbz; Weapon::attachInstance keeps the result unextended (int).
     virtual int getParentModelLoupeNo(u32 index) const;
+#elif defined(SO_NULL_UNIT)
+    virtual u8 getParentModelLoupeNo(u32 index) const;
 #else
     virtual s8 getParentModelLoupeNo(u32 index) const;
 #endif

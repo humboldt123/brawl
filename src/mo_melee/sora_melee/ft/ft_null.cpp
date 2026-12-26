@@ -6,12 +6,7 @@
 class ftOutsideEventObserver;
 class ftEntryEventObserver;
 
-// The holder of a shared instance; its name comes from the map's getInstance copies, the member's name is a hypothesis.
-template <class T>
-class soSingletonConcrete {
-public:
-    static T ms_instance;
-};
+#include <so/so_singleton_concrete.h>
 
 // BYTES: explicit specializations: the compiler still guards their construction, but the instances are not weak and are
 // addressed from the unit's own .bss.

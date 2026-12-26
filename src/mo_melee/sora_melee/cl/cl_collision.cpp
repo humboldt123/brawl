@@ -4,10 +4,11 @@
 #include <cl/cl_collision.h>
 #include <math.h>
 
-extern char g_clTargetNull[]; // bss: the shared null target array every primitive starts with
+template <class T> class soArrayVectorAbstractNull;
+#include <so/so_singleton_concrete.h>
 
 newCollision::newCollision() {
-    m_targets = static_cast<soArray<clTarget>*>(static_cast<void*>(g_clTargetNull));
+    m_targets = static_cast<soArray<clTarget>*>(static_cast<void*>(&soSingletonConcrete<soArrayVectorAbstractNull<clTarget> >::ms_instance));
     m_isActive = false;
     m_isInfinite = false;
 }

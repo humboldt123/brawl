@@ -69,6 +69,7 @@ public:
 #include <wn/wn_em_damage_effector_impl.h>
 #include <wn/wn_em_damage_transactor_impl.h>
 #include <wn/wn_inside_event_all_units.h>
+#include <so/so_singleton_concrete.h>
 
 // The shared damage actors are not members: the builder only passes their addresses.
 struct wnemDamageTransactorHolder {
@@ -137,9 +138,9 @@ public:
         m_transitionBuilder(), m_partialAnims(1, 0), m_otherAnims(1, 0),
         m_motionData((const soMotionData*)motionData, DataNum),
         m_module(acc, &m_motionData, m_transitionBuilder.getModule(), m_partialAnims.get(), m_otherAnims.get(),
-                 (soArray<soTransitionTermPack>*)lbl_27_bss_9BC, soSingletonHolder<soArrayNull<u32> >::getInstance(),
+                 (soArray<soTransitionTermPack>*)&soSingletonConcrete<soArrayNull<soTransitionTermPack> >::ms_instance, soSingletonHolder<soArrayNull<u32> >::getInstance(),
                  static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), false,
-                 (soMotionAnimObjCacheModule*)lbl_27_bss_DBC) {
+                 (soMotionAnimObjCacheModule*)g_soMotionAnimObjCacheModuleNull) {
         acc->getModelModule().isNull();
     }
     ~soMotionModuleBuilder() { }
@@ -149,13 +150,13 @@ public:
 // The enemy weapon's module set. Common articles supply the null kinetic and status modules, the simple
 // visibility and slow modules, and the sound and effect builders. Everything named here is what this object emits.
 #ifdef WN_BUILD_CONFIG_DECIDE_MODULES
-extern "C" char lbl_27_bss_518[]; // the null switch decide module of the engine (yakumono.cpp uses it too)
+extern "C" char g_soSwitchDecideModuleNull[]; // the null switch decide module of the engine (yakumono.cpp uses it too)
 #endif
 class wnemSimple_ModuleAccesserBuildConfig : public wnCommonBuildConfig {
 public:
 #ifdef WN_BUILD_CONFIG_DECIDE_MODULES
     static void* getGeneralTermDecideModule() { return lbl_27_bss_170; }
-    static void* getSwitchDecideModule() { return lbl_27_bss_518; }
+    static void* getSwitchDecideModule() { return g_soSwitchDecideModuleNull; }
 #endif
     // The capacities after the map prefix 12,22,1,1,0,3,3,3,1,0,1 are those of the event units the builder constructs.
     typedef soInsideEventManageModuleBuildConfig<12, 22, 1, 1, 0, 3, 3, 3, 1, 0, 1, 0, 0, 2, 0, 1, 0, 0, 0,

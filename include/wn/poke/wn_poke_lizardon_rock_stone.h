@@ -32,7 +32,7 @@ class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<Id, 1, 2, 0, 0
 public:
     soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2, const ftResetSlot& slot = ftResetSlot()) :
         m_table((const acAnimCmdConv**)data0, BC::Capacity),
-        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
         m_interpreter(ftGetManageId(acc),
                       ftNullStackWithReset<acCmdInterpreterStackData>(slot, 0),
                       BC::UnitId, BC::InterpMode, 1.0f, &slot.value) {
@@ -54,6 +54,7 @@ public:
 };
 
 #include <wn/wn_effect_module_builder_null_arrays.h>
+#include <so/so_singleton_concrete.h>
 
 // HYPOTHESIS: the status module owns no unique process list (it hands in the null array), no work bank and no transitions.
 // The original's config also carries the unique process count: the stone's status builder is another instantiation than

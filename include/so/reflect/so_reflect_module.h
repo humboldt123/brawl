@@ -9,6 +9,9 @@ class soModuleAccesser;
 // vptrs, like soGroundModule. The complete concrete table fixes method order.
 class soReflectModule : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
+#ifdef SO_NULL_UNIT
+    soReflectModule(bool isNull = false) : soNullable(isNull) { }
+#endif
 #ifdef SO_REFLECT_DTOR_INLINE
     virtual ~soReflectModule() { }
 #else

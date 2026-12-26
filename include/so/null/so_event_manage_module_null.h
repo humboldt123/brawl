@@ -4,16 +4,14 @@
 
 class soEventManageModuleNull : public soEventManageModule {
 public:
-#ifdef SO_NULL_WEAK_DTORS
-    virtual ~soEventManageModuleNull() { }
-#endif
-    virtual s16 addUnit(soEventUnit*);
-    virtual void eraseUnit(u32);
-    virtual bool isNullUnit(u32);
-    virtual void eraseObserver(u32, int);
-    virtual u32 getObserverCapacity(u32 index);
-    virtual u32 getObserverSize(u32 index);
-    virtual bool isExist(short);
-    virtual s16 getManageId();
-    virtual soEventUnit* getEventUnit(short);
+    soEventManageModuleNull() : soEventManageModule(true) { }
+    virtual s16 addUnit(soEventUnit*) { return -1; }
+    virtual void eraseUnit(u32) { }
+    virtual bool isNullUnit(u32) { return true; }
+    virtual void eraseObserver(u32, int) { }
+    virtual u32 getObserverCapacity(u32 index) { return 0; }
+    virtual u32 getObserverSize(u32 index) { return 0; }
+    virtual bool isExist(short) { return false; }
+    virtual s16 getManageId() { return -1; }
+    virtual soEventUnit* getEventUnit(short) { return &g_soEventUnitPureNull; }
 };

@@ -158,13 +158,13 @@ void soCollisionCatchModuleImpl::update(float posX, float scale, float lr) {
     m_isUpdated = true;
 }
 
-void soCollisionCatchModuleImpl::updatePos(u32 partIndex) {
+void soCollisionCatchModuleImpl::renew(u32 partIndex) {
     soModelModule* modelModule = m_moduleAccesser->m_enumerationStart->m_modelModule;
     soCollisionCatchPart& part = m_collisionCatchPartArray->at(partIndex);
     part.renew(modelModule, m_collision.getCollision(partIndex, 0), m_scale);
 }
 
-void soCollisionCatchModuleImpl::check() {
+void soCollisionCatchModuleImpl::checkLog() {
     soInstanceManagerFullProperty<soCollisionCatchEventObserver*>* observerList = getObserverList();
     int groupNum = m_collisionGroupArrayVector.size();
     for (int i = 0; i < groupNum; i++) {
