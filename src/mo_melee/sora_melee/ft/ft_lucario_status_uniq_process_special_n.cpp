@@ -1,9 +1,7 @@
-// BYTES: the transactor singleton, its guard and the status table keep separate addresses in this unit.
-#pragma pool_data off
-#define FT_LUCARIO_TRANSACTOR_MELEE_INSTANCE
 #include <StaticAssert.h>
 #include <ft/kirby/ft_kirby_copy_ability_id_converter.h>
 #include <ft/lucario/ft_lucario_transactor.h>
+#include <so/so_singleton_holder.h>
 #include <so/article/so_generate_article_manage_module.h>
 #include <so/effect/so_effect_module_impl.h>
 #include <so/so_module_accesser.h>
@@ -71,14 +69,14 @@ void ftLucarioStatusUniqProcessSpecialN::exitStatus(soModuleAccesser* moduleAcce
     if ((status == startStatus && nextStatus != chargeStatus && nextStatus != shootStatus) ||
         (status == chargeStatus && nextStatus != holdStatus && nextStatus != shootStatus) ||
         (status == holdStatus && nextStatus != shootStatus) || (status == shootStatus && generate.isExist(articleId))) {
-        getLucarioTransactor()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
+        soSingletonHolder<ftLucarioTransactor>::getInstance()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
         int origStatus = g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(0, status, moduleAccesser, true);
         soArticle* article;
         if (keepsCharge(moduleAccesser, origStatus, nextStatus) && (article = generate.getArticle(articleId)) != NULL) {
             wnLucarioAuraBall& auraBall = dynamic_cast<wnLucarioAuraBall&>(*article);
             int chargeFrame = auraBall.getChargeFrame();
             int chargeLevel = auraBall.getChargeLevel();
-            getLucarioTransactor()->saveAuraBallStatus(moduleAccesser, true, chargeFrame, chargeLevel);
+            soSingletonHolder<ftLucarioTransactor>::getInstance()->saveAuraBallStatus(moduleAccesser, true, chargeFrame, chargeLevel);
         }
         generate.removeExist(articleId, 0);
     }
@@ -86,7 +84,7 @@ void ftLucarioStatusUniqProcessSpecialN::exitStatus(soModuleAccesser* moduleAcce
         moduleAccesser->getEffectModule().removeCommon(0x1a);
     }
     if (status == shootStatus) {
-        getLucarioTransactor()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
+        soSingletonHolder<ftLucarioTransactor>::getInstance()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
     }
 }
 

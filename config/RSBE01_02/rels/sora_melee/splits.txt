@@ -13728,10 +13728,16 @@ mo_melee/sora_melee/wn/wn_dedede_starmissile_status_uniq_process.cpp:
 
 mo_melee/sora_melee/ft/ft_lucario_transactor.cpp:
 	.text       start:0x0039A924 end:0x0039B9F4
+	.rodata     start:0x00007DE0 end:0x00007DF0
+	.data       start:0x0009B620 end:0x0009B808
+	.bss        start:0x00008958 end:0x00008970
 
 mo_melee/sora_melee/ft/ft_lucario_status_uniq_process_special_n.cpp:
 	.text       start:0x0039B9F4 end:0x0039BDA8
 	.ctors      start:0x000004CC end:0x000004D0
+	.rodata     start:0x00007DF0 end:0x00007E10
+	.data       start:0x0009B808 end:0x0009B880
+	.bss        start:0x00008970 end:0x00008990
 
 mo_melee/sora_melee/wn/wn_lucario_aura_ball.cpp:
 	.text       start:0x0039BDA8 end:0x003A0694

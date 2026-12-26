@@ -1,16 +1,23 @@
-// Use the native Fighter observer override before transitive Fighter includes;
-// this preserves the verified primary vtable slots of getOwner and getFtKind.
-#define FT_LUCARIO_TRANSACTOR_MELEE_INSTANCE // the shared sora_melee singleton accessor (ft_lucario_transactor.h)
-// BYTES: the singleton, its guard and its destructor registration keep separate addresses.
-#pragma pool_data off
+// The unit mode of wn_lucario_aura_ball.cpp: the type info of the dynamic_cast to wnLucarioAuraBall names its real builder base.
 #define FT_MODULE_BUILDER
+#define WN_PARAM_ACCESSER_INLINE_DTOR
+#define WN_MARIO_FIREBALL_UNIT
+#define WN_ZELDA_LIGHTING_BOW_UNIT
+#define WN_WEAPON_BUILDER
+#define WN_ARTICLE_NATIVE_BUILDERS
+#define WN_STATUS_NO_TAIL
+#define WN_TRANSITION_CTOR_INLINE
+#define FT_POOL_ROOT_NONPOLYMORPHIC
+#define SO_NULLABLE_INLINE_CTOR
+#include <StaticAssert.h>
+#include <ft/lucario/ft_lucario_transactor.h>
+#include <so/so_singleton_holder.h>
+#include <wn/wn_module_accesser_builder.h>
+#include <wn/zelda/wn_zelda_lighting_bow.h>
+#include <wn/lucario/wn_lucario_aura_ball.h>
 #include <ft/ft_owner.h>
 #include <ft/fighter.h>
-#undef FT_MODULE_BUILDER
-#include <StaticAssert.h>
 #include <ft/ft_kinetic_energy.h>
-#include <ft/ft_owner.h>
-#include <ft/lucario/ft_lucario_transactor.h>
 #include <so/article/so_generate_article_manage_module.h>
 #include <so/effect/so_effect_module_impl.h>
 #include <so/kinetic/so_kinetic_module_impl.h>
@@ -19,11 +26,9 @@
 #include <so/so_module_accesser.h>
 #include <so/so_slow.h>
 #include <so/work/so_work_manage_module_impl.h>
-#include <wn/lucario/wn_lucario_aura_ball.h>
 
 ftLucarioTransactor::ftLucarioTransactor() { }
 ftLucarioTransactor::~ftLucarioTransactor() { }
-
 
 // Kirby's copied aura ball is article 0xd, Lucario's own is article 0.
 static inline int getAuraBallArticleId(soModuleAccesser* moduleAccesser) {
@@ -39,17 +44,17 @@ void ftLucarioTransactor::init(soModuleAccesser* moduleAccesser) {
     soWorkManageModule& work = moduleAccesser->getWorkManageModule();
     work.setFloat(1.0f, 0x11000013);
     work.setFloat(1.0f, 0x11000014);
-    getLucarioTransactor()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
+    soSingletonHolder<ftLucarioTransactor>::getInstance()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
     moduleAccesser->getGenerateArticleManageModule().removeExist(getAuraBallArticleId(moduleAccesser), 0);
     moduleAccesser->getWorkManageModule().setInt(-1, 0x10000042);
-    getLucarioTransactor()->removeAuraBallMaxEffect(moduleAccesser);
+    soSingletonHolder<ftLucarioTransactor>::getInstance()->removeAuraBallMaxEffect(moduleAccesser);
 }
 
 void ftLucarioTransactor::init_auraball(soModuleAccesser* moduleAccesser) {
-    getLucarioTransactor()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
+    soSingletonHolder<ftLucarioTransactor>::getInstance()->saveAuraBallStatus(moduleAccesser, false, 0, 0);
     moduleAccesser->getGenerateArticleManageModule().removeExist(getAuraBallArticleId(moduleAccesser), 0);
     moduleAccesser->getWorkManageModule().setInt(-1, 0x10000042);
-    getLucarioTransactor()->removeAuraBallMaxEffect(moduleAccesser);
+    soSingletonHolder<ftLucarioTransactor>::getInstance()->removeAuraBallMaxEffect(moduleAccesser);
 }
 
 // Leaving the fighter resets the aura ball state as init does.
@@ -78,15 +83,15 @@ void update_auraball_effect(soModuleAccesser* moduleAccesser) {
         level = dynamic_cast<wnLucarioAuraBall&>(*article).getChargeLevel();
     } else {
         int savedLevel;
-        if (getLucarioTransactor()->loadAuraBallStatus(moduleAccesser, NULL, &savedLevel)) {
+        if (soSingletonHolder<ftLucarioTransactor>::getInstance()->loadAuraBallStatus(moduleAccesser, NULL, &savedLevel)) {
             level = savedLevel;
         }
     }
     if (prevLevel != level) {
         if (level >= moduleAccesser->getConstantIntKirby(0x5dc0)) {
-            getLucarioTransactor()->setAuraBallMaxEffect(moduleAccesser);
+            soSingletonHolder<ftLucarioTransactor>::getInstance()->setAuraBallMaxEffect(moduleAccesser);
         } else {
-            getLucarioTransactor()->removeAuraBallMaxEffect(moduleAccesser);
+            soSingletonHolder<ftLucarioTransactor>::getInstance()->removeAuraBallMaxEffect(moduleAccesser);
         }
     }
     work.setInt(level, 0x10000042);

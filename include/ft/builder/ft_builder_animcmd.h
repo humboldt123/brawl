@@ -118,14 +118,7 @@ public:
 // Null objects of sora_melee used as the unused slots of the address packs.
 #include <so/so_singleton_concrete.h>
 
-template <typename T>
-class soSingletonHolder {
-public:
-    static T* getInstance() {
-        static T instance;
-        return &instance;
-    }
-};
+#include <so/so_singleton_holder.h>
 
 // The shared null array of an element type.
 // BYTES: a function template. MWCC instantiates the function templates a constructor reaches after the constructor itself,
