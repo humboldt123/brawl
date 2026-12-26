@@ -3259,6 +3259,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/wn/wn_sheik_needle_have.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ft/ft_popo_kinetic_transactor.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_popo_ice_shot.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/wn/wn_popo_ice_shot_kinetic_transactor.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_game_watch_sausage.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_game_watch_sausage_status_uniq_process_move.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_falco_blaster.cpp"),
