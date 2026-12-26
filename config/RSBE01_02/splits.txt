@@ -2628,10 +2628,7 @@ RVL_SDK/ax/AXSPB.c:
 	.text       start:0x80201264 end:0x80201EF8
 
 RVL_SDK/ax/AXVPB.c:
-	.text       start:0x80201EF8 end:0x80201F38
-
-RVL_SDK/ax/AXVPB_part2.c:
-	.text       start:0x80201F38 end:0x802025D4
+	.text       start:0x80201EF8 end:0x802025D4
 	.sdata2     start:0x805A38F0 end:0x805A3910
 
 RVL_SDK/ax/AXProf.c:
@@ -4699,6 +4696,7 @@ DWC/dwcinit.c:
 
 DWC/dwcmemfunc.c:
 	.text       start:0x80335384 end:0x80335630
+	.sbss       start:0x805A0F58 end:0x805A0F60
 
 DWC/dwcreport.c:
 	.text       start:0x80335630 end:0x80335988

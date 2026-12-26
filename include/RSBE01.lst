@@ -13306,6 +13306,13 @@ CC008000:WGPIPE
 805A0AC8:__AXOutDspReady
 805A0ACC:__AXAiDmaFrame
 805A0AD0:__AXOutFrame
+805A0B28:__AXPB
+805A0B2C:__AXITD
+805A0B30:__AXVPB
+805A0B34:__AXMaxVoices
+805A0B38:__AXNumVoices
+805A0B3C:__AXRecDspCycles
+805A0B40:__AXMaxDspCycles
 805A0B60:__MIXChannel
 805A0B64:__init
 805A0B68:__MIXMaxVoices
@@ -13368,6 +13375,8 @@ CC008000:WGPIPE
 805A0F08:m_attemptToFindAllEdges__13hkBoxBoxAgent
 805A0F38:s_instance__36hkSingleton<21hkBuiltinTypeRegistry>
 805A0F40:s_instance__32hkSingleton<17hkVersionRegistry>
+805A0F58:sDWCFree
+805A0F5C:sDWCAlloc
 805A1048:__GSIACResult
 805A1060:ghiProxyPort
 805A1064:ghiProxyAddress

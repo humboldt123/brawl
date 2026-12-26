@@ -235,7 +235,6 @@ UINT8 *sdpu_extract_uid_seq(UINT8 *p, UINT16 param_len, tSDP_UUID_SEQ *p_seq)
 	UINT32 seq_len, uuid_len;
 	int u16;
 	UINT32 u32;
-	UINT32 xx;
 
 	p_seq->num_uids = 0;
 
@@ -328,8 +327,7 @@ UINT8 *sdpu_extract_uid_seq(UINT8 *p, UINT16 param_len, tSDP_UUID_SEQ *p_seq)
 		{
 			p_seq->uuid_entry[p_seq->num_uids].len = uuid_len;
 
-			for (xx = 0; xx < (int)uuid_len; xx++)
-				p_seq->uuid_entry[p_seq->num_uids].value[xx] = *p++;
+			BE_STREAM_TO_ARRAY(p, p_seq->uuid_entry[p_seq->num_uids].value, (int)uuid_len);
 
 			p_seq->num_uids++;
 		}
