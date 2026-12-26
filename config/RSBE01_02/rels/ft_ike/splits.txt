@@ -47,10 +47,10 @@ mo_fighter/ft_ike/ft_ike_status_uniq_process_final.cpp:
 	.bss        start:0x00000268 end:0x00000278
 
 mo_fighter/ft_ike/wn_ike_sword.cpp:
-	.text       start:0x0000FBC4 end:0x00012DE4
-
-mo_fighter/ft_ike/wn_activate_desc.cpp:
-	.text       start:0x00012DE4 end:0x0001391C
+	.text       start:0x0000FBC4 end:0x0001391C
+	.rodata     start:0x00000090 end:0x000000B8
+	.data       start:0x00005F88 end:0x00006848
+	.bss        start:0x00000278 end:0x00000310
 
 mo_fighter/ft_ike/wn_ike_sword_status_uniq_process.cpp:
 	.text       start:0x0001391C end:0x00013DE8
