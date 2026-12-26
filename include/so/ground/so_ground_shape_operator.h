@@ -29,6 +29,7 @@ public:
 // Correct_Ground: stands on lines.
 class soGroundShapeOperatorGround : public soGroundShapeOperator {
 public:
+    soGroundShapeOperatorGround() { }
     virtual ~soGroundShapeOperatorGround() { }
     virtual void init(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser);
     virtual void exit(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser);

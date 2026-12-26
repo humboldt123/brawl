@@ -22,18 +22,18 @@ void soLinkConnection::reset() {
 soLinkConnectionServer::~soLinkConnectionServer() { }
 
 void soLinkConnectionServer::entry(utListNode* node) {
-    if (isExistNode(node) == -1) {
-        addTail(node);
+    if (m_modules.isExistNode(node) == -1) {
+        m_modules.addTail(node);
     }
 }
 
 void soLinkConnectionServer::exit(utListNode* node) {
-    if (isExistNode(node) != -1) {
-        remove(node);
+    if (m_modules.isExistNode(node) != -1) {
+        m_modules.remove(node);
     }
 }
 
-soLinkConnectionServer lbl_27_bss_110;
+soLinkConnectionServer g_soLinkConnectionServer;
 
 // HYPOTHESIS: the entries of the server list are the m_serverNode of the modules, followed by the module itself.
 struct soLinkServerEntry : utListNode {
@@ -42,7 +42,7 @@ struct soLinkServerEntry : utListNode {
 
 bool soLinkConnectionServer::link(soLinkModuleImpl* child, int taskId, soLinkConnection* connection) {
     soLinkModuleImpl* parent;
-    utListNode* node = getNode(0);
+    utListNode* node = m_modules.getNode(0);
     while (node != NULL) {
         if (static_cast<u32>(taskId) == static_cast<soLinkServerEntry*>(node)->m_module->getOwner()->getTaskId()) {
             parent = static_cast<soLinkServerEntry*>(node)->m_module;

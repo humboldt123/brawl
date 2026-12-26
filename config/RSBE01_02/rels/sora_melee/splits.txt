@@ -250,6 +250,9 @@ mo_melee/sora_melee/so/ground/so_ground_shape_operator_none.cpp:
 mo_melee/sora_melee/so/ground/so_ground_shape_operator_ground.cpp:
 	.text       start:0x000303E4 end:0x000309B4
 	.ctors      start:0x00000004 end:0x00000008
+	.rodata     start:0x00000430 end:0x00000440
+	.data       start:0x00002F00 end:0x000030B8
+	.bss        start:0x00000040 end:0x00000080
 
 mo_melee/sora_melee/so/ground/so_ground_shape_operator_air.cpp:
 	.text       start:0x000309B4 end:0x00030DAC
@@ -258,6 +261,8 @@ mo_melee/sora_melee/so/ground/so_ground_shape_operator_air.cpp:
 mo_melee/sora_melee/so/ground/so_ground_shape_operator_cliff.cpp:
 	.text       start:0x00030DAC end:0x00030EC8
 	.ctors      start:0x0000000C end:0x00000010
+	.data       start:0x00003168 end:0x000031B8
+	.bss        start:0x000000A0 end:0x000000B0
 
 mo_melee/sora_melee/so/ground/so_ground_util.cpp:
 	.text       start:0x00030EC8 end:0x000311F8
