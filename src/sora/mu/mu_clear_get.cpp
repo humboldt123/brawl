@@ -1150,7 +1150,6 @@ bool muClearGetTask::calcHammerCancel() {
 // animations and prints the fixed texts. Called by processAnim once the data and the file are there.
 void muClearGetTask::initMdlData() {
     u32 size;
-    // MATCH-ONLY: declared here for the register of the counter in the loop over the prize groups
     u32 i;
     switch (m_mode) {
     case 0:
@@ -1173,7 +1172,7 @@ void muClearGetTask::initMdlData() {
     m_kindObj = MuObject::create(&m_resFile, "MenClearKind_TopN", 0x14, NULL, Heaps::MenuInstance);
     m_getObj = MuObject::create(&m_resFile, "MenClearGet_TopN", 0x17, NULL, Heaps::MenuInstance);
     m_notice = MuObject::create(&m_resFile, "MenClearNotice_TopN", 0x17, NULL, Heaps::MenuInstance);
-    for (u32 i = 0; i < HammerMax; i++) {
+    for (i = 0; i < HammerMax; i++) {
         m_hammers[i] = MuObject::create(&m_resFile, "MenClearHammer_TopN", 0x16, NULL, Heaps::MenuInstance);
         m_hammerMarks[i] = MuObject::create(&m_resFile, "MenClearHammer_TopN", 0x16, NULL, Heaps::MenuInstance);
     }
@@ -1185,9 +1184,8 @@ void muClearGetTask::initMdlData() {
     m_previews[5] = MuObject::create(&m_resFile, "MenClearPrize0040_TopN", 0x14, NULL, Heaps::MenuInstance);
     m_previews[6] = MuObject::create(&m_resFile, "MenClearPrize0050_TopN", 0x14, NULL, Heaps::MenuInstance);
     // the box of every prize, and the models that show what is behind it
-    for (u32 i = 0; i < BoxNum; i++) {
-        // MATCH-ONLY: the reference makes MWCC treat the pointer as a temporary (register order)
-        muClearGetData* const& data = &m_dataMgr.m_list[i];
+    for (i = 0; i < BoxNum; i++) {
+        muClearGetData* data = m_dataMgr.getData(i);
         m_boxA[i] = MuObject::create(&m_resFile, "MenClearBox0000_TopN", 0x12, NULL, Heaps::MenuInstance);
         m_boxB[i] = MuObject::create(&m_resFile, "MenClearBox0001_TopN", 0x12, NULL, Heaps::MenuInstance);
         m_boxC[i] = MuObject::create(&m_resFile, "MenClearBox0002_TopN", 0x12, NULL, Heaps::MenuInstance);
@@ -1234,7 +1232,7 @@ void muClearGetTask::initMdlData() {
         }
     }
     // the hammers that are left sit in the row of hammers
-    for (u32 i = 0; i < m_hammerNum; i++) {
+    for (i = 0; i < m_hammerNum; i++) {
         char name[8];
         sprintf(name, "pos%02d", i + 95);
         m_hammerGroup->PushBack(m_hammers[i]->m_scnMdl, name);
@@ -1269,7 +1267,7 @@ void muClearGetTask::initMdlData() {
     m_notice->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
     m_notice->setFrameMatCol(static_cast<float>(static_cast<u32>(m_yesNo)));
     u32 hammers = 0;
-    for (u32 i = 0; i < BoxNum; i++) {
+    for (i = 0; i < BoxNum; i++) {
         switch (m_dataMgr.m_list[i].m_kind) {
         case 0: {
             m_prizeFrame[i]->setAnimName(sPrizeAnims + 2, true);
