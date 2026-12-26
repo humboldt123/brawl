@@ -63,6 +63,11 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #endif
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// Weak copies of the empty base destructors (as in ft_captain.cpp); the C4 calls both.
+#pragma dont_inline on
+soTeam::~soTeam() { }
+soResourceIdAccesser::~soResourceIdAccesser() { }
+#pragma dont_inline off
 // Weak copy every fighter REL emits (same form as ft_diddy.cpp / ft_marth.cpp).
 ftKineticEnergyController::~ftKineticEnergyController() { }
 

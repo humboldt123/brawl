@@ -9,7 +9,7 @@
 #define WN_SHARED_ARRAYS_1
 #define WN_ARTICLE_ANIMCMD_INT
 #define WN_ARTICLE_POOL_LAZY_DTORS_IN_CLASS // the missile pools tear down out of line, outermost first
-#define WN_INSTANCE_HOLDER_DTOR_IN_CLASS // except for the holder of one missile, which the sub pools expand
+#define WN_INSTANCE_HOLDER_DTOR_IN_CLASS // BYTES: the holder destructor is called out of line; its weak copy lives in ft_snake.cpp
 #define WN_ARTICLE_POOL_LAZY_GENERIC_SUBS // the pools of one and of two missiles come from one template
 #define WN_ARTICLE_POOL_LAZY_LIST_SIZE 2
 #define WN_ARTICLE_POOL_LAZY_OWN_POOL // the missile keeps the generic kinetic mediator, whose pools have no search

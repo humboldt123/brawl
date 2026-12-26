@@ -2399,7 +2399,7 @@ config.libs = [
         "cflags": cflags_rel,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_fighter/ft_snake/wn_snake_c4.cpp", cflags=cflags_fighter),
+            Object(Matching, "mo_fighter/ft_snake/wn_snake_c4.cpp", cflags=cflags_fighter),
             Object(Matching, "mo_fighter/ft_snake/wn_snake_c4_switch.cpp", cflags=cflags_fighter),
             Object(Matching, "mo_fighter/ft_snake/wn_snake_c4_status_uniq_process_establish_ground.cpp", cflags=cflags_fighter),
             Object(Matching, "mo_fighter/ft_snake/wn_snake_c4_status_uniq_process_establish_wall.cpp", cflags=cflags_fighter),
