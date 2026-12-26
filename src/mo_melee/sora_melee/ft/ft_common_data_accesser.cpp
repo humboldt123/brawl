@@ -1978,9 +1978,20 @@ void* ftCommonDataAccesser::getWeaponData130(ftKind kind, bool* resourceGroup) c
     return lbl_27_bss_3210[kind].data->extendParam[7];
 }
 
-extern "C" void* fn_27_1496F0(const ftCommonDataAccesser*, s32 kind, bool*)
+template <>
+const wnKoopaBreathData* ftCommonDataAccesser::getWeaponData<wnKoopaBreathData>(int kind, bool*) const
 {
-    FT_OWNER_OR_KIRBY(Fighter_Koopa, 4, unk10)
+    switch (kind) {
+    case Fighter_Koopa:
+        return static_cast<const wnKoopaBreathData*>(lbl_27_bss_3210[Fighter_Koopa].data->extendParam[4]);
+    case Fighter_Kirby: {
+        u32 slot = fn_27_1222C8(g_ftSlotManager, Fighter_Koopa);
+        void* address = soArchiveDb::getManager(0)->getPublicAddress(slot, lbl_27_data_2BBD8, 0U, 0U, -1U);
+        return static_cast<const wnKoopaBreathData*>(static_cast<ftRobotBeamArticle*>(address)->unk10);
+    }
+    default:
+        return NULL;
+    }
 }
 
 void* ftCommonDataAccesser::getKoopaBreathParam(ftKind kind) const

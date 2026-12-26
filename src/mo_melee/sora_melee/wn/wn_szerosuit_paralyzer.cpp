@@ -18,6 +18,7 @@
 #define WN_ARTICLE_ANIMCMD_INT // BYTES: the builder vtable takes Weapon's int-index notifyEventAnimCmd thunk (@72@), as in the original
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
+#define WN_GENERAL_WORK_CONCRETE_CLEAR // BYTES: the work builders name the concrete work area, so its clearWorkAll copy (0.0 in the pool) follows them
 #define SO_BUILD_DATA_SLOPE_LIMIT_EXTERNAL // the build data's default slope limit is not emitted here (no 20.0 in the unit's pool)
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/zelda/wn_zelda_lighting_bow.h>

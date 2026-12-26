@@ -248,6 +248,7 @@ struct wnGameWatchOilData;
 struct wnGameWatchOctopusData;
 struct wnCaptainBlueFalconData;
 struct wnGanonBeastData;
+struct wnKoopaBreathData;
 struct wnCaptainFinalBgData;
 
 // HYPOTHESIS: leading flag word of a common fighter status's data (the bit with mask 0x8 marks statuses that cannot be trodden on).
@@ -528,6 +529,8 @@ template <>
 const wnGanonBeastData* ftCommonDataAccesser::getWeaponData<wnGanonBeastData>(int kind, bool* resourceGroup) const;
 template <>
 const wnCaptainFinalBgData* ftCommonDataAccesser::getWeaponData<wnCaptainFinalBgData>(int kind, bool* resourceGroup) const;
+template <>
+const wnKoopaBreathData* ftCommonDataAccesser::getWeaponData<wnKoopaBreathData>(int kind, bool* resourceGroup) const;
 
 extern ftCommonData g_ftCommonData;
 extern ftCommonDataAccesser g_ftCommonDataAccesser;

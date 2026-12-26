@@ -7,6 +7,9 @@
 #define FT_MODULE_BUILDER
 #define WN_MARIO_FIREBALL_UNIT // the sora_melee article unit mode shared with the Mario fireball (builders out of line)
 #define WN_PEACH_KINOPIO_UNIT
+#define WN_GENERAL_WORK_CONCRETE_CLEAR // BYTES: the work builders name the concrete work area, so its clearWorkAll copy (0.0 in the pool) follows them
+#define SO_BUILD_DATA_SLOPE_LIMIT_EXTERNAL // the build data's default slope limit is not emitted here (no 20.0 in the unit's pool)
+#define WN_ANIMCMD_SUB_BUILDER_EXTERN // the anim cmd sub builder of this configuration is the Mario fireball unit's weak copy
 #define WN_PEACH_KINOPIO_SPORE_UNIT
 // BYTES: the spore's weapon builder is the generic template without the common energies (wn_peach_kinopio.h): its
 // deactivateDescendantForce is then a template instance, emitted after the extend param getters as in the original.
@@ -18,6 +21,7 @@
 #define WN_TRANSITION_CTOR_INLINE
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR
 #define WN_KINETIC_GENERIC_BUILDER
+#define WN_ARTICLE_ANIMCMD_INT // BYTES: the article and builder vtables take Weapon's int-index notifyEventAnimCmd thunk (@72@), as in the original
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
 #include <wn/wn_module_accesser_builder.h>

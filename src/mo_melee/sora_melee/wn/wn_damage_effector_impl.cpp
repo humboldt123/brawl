@@ -1,5 +1,6 @@
 // BYTES: the static initializer constructs soNullable through its interface base (the register allocation follows it).
 #define SO_NULLABLE_INTERFACE_BASE
+#define SO_DAMAGE_EFFECTOR_PRIVATE_NULL_BASE // BYTES: the original base lists do not name soNull
 #include <wn/wn_damage_effector_impl.h>
 #include <ft/ft_common_data_accesser.h>
 #include <so/so_module_accesser.h>
@@ -49,5 +50,5 @@ void wnDamageEffectorImpl::reqDamageEffectParam(float damageAdd, float reaction,
 
 wnDamageEffectorImpl::~wnDamageEffectorImpl() { }
 
-// HYPOTHESIS: the instance labelled g_soDamageEffectorNull in symbols.txt (the effector the weapon builders share).
+// The effector the weapon builders share.
 wnDamageEffectorImpl g_wnDamageEffectorImpl;
