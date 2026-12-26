@@ -1,11 +1,56 @@
+#define GR_UNIT_CLASS_FIRST // BYTES: the so/yk classes are included in the original's definition order (below)
+#define SO_ARRAY_VECTOR_NATIVE // BYTES: native declaration order of the array overriders
+#define SO_COLLISION_ATTACK_BUILD_CONFIG_CTOR_OUT_OF_CLASS // BYTES: weak order of the attack-object arrays
+#define SO_COLLISION_HIT_BUILD_CONFIG_CTOR_OUT_OF_CLASS // BYTES: weak order of the hit-object arrays
+#define SO_EVENT_OBSERVER_PRIVATE_OUT_OF_CLASS // BYTES: the event unit wrappers' RTTI come with the template instances
+#define SO_COLLISION_ATTACK_OBSERVER_ADD_LATE // BYTES: ... the attack observer's one last of all
+#define YK_DAMAGE_ARRAY_TOP_LEVEL // BYTES: weak order of the damage records (see yk_normal.h)
+#define YK_STAGE_NO_BIND_TAIL // the damage transactor vtables stop at checkDownDamage in this unit
+#define ST_TRIGGER_CB_VIRTUAL_UPDATES // the trigger callback vtable of this REL has the three update members
+#define IP_NULL_INPUT_CONT_NO // IpNull inherits Input's inline getContNo here
 #define MT_VEC3F_SUB_FRESH_REGS
 #define MT_VEC3F_MUL_INLINE
-#define MT_VEC3F_OPERATOR_MUL_FRESH_REGS
+#define MT_VEC3F_SCALE_FRESH_REGS
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
 #define YK_STAGE_FULL // ... and the ones of the hit objects with an attack module and an event observer
 #define YK_DATA_INLINE_CTOR // the ykData / ykDataGroup constructors are inline in this REL
+#define GR_ADVENTURE_MINE_CREATE_S16 // grAdventureMine::create takes an s16 (see gr_adventure_mine.h)
 #define SO_COLLISION_GROUP_ALIGNED // the hit object embeds soArrayVector<soCollisionGroup, 1> with 4-byte aligned elements
 #define SO_COLLISION_GROUP_MEMBERWISE // ... and copies the group member by member
+
+#include <types.h>
+#include <st/st_trigger.h>
+#include <so/so_null.h>
+#include <gr/gr_gimmick.h>
+#include <so/so_array.h>
+
+// BYTES: the array and so classes in the original's definition order (their RTTI and vtables are placed in reverse order
+// in .data, ahead of the gimmick id strings that __sinit reads). The size checks instantiate the array classes.
+class soCollisionGroup;
+class soCollisionHitPart;
+class soCollisionHitGroup;
+class soCollisionAttackPart;
+class soCollisionAttackAbsolute;
+class soDamage;
+static_assert(sizeof(soArray<soCollisionGroup>) == 4, "Class is wrong size!");
+static_assert(sizeof(soArray<soCollisionHitPart>) == 4, "Class is wrong size!");
+static_assert(sizeof(soArray<soCollisionHitGroup>) == 4, "Class is wrong size!");
+#include <so/collision/so_collision_hit_part.h>
+static_assert(sizeof(soArray<soCollisionAttackPart>) == 4, "Class is wrong size!");
+static_assert(sizeof(soArrayNull<soCollisionAttackAbsolute>) == 4, "Class is wrong size!");
+#include <so/collision/so_collision_attack_part.h>
+static_assert(sizeof(soArray<soDamage>) == 4, "Class is wrong size!");
+#include <so/event/so_event_system.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <ip/input.h>
+#include <ip/ip_null.h>
+#include <so/link/so_link_event_presenter.h>
+#include <so/stageobject.h>
+#include <so/damage/so_damage_transactor_actor.h>
+#include <so/damage/so_damage_transactor_null.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/so_module_accesser.h>
+#include <yk/yakumono.h>
 
 #include <cm/cm_camera_controller.h>
 #include <gf/gf_camera.h>
@@ -31,7 +76,6 @@ grAdventureMineManager* grAdventureMineManager::create(s16 mdlIndex, const char*
     return ground;
 }
 
-// TODO(match): the addresses of the hit sphere, its set and its data group are in other registers than in the original.
 void grAdventureMineManager::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType) {
     grYakumono::startup(data, unk1, layerType);
     m_data = static_cast<grAdventureBlockMngData*>(m_gimmickData);
@@ -63,16 +107,15 @@ void grAdventureMineManager::startup(gfArchive* data, u32 unk1, gfSceneRoot::Lay
         m_hits[(u8)i].m_height = 1;
         m_hits[(u8)i].m_0x1c_3 = 0;
         m_hits[(u8)i].m_shapeType = unk1AC->m_hitShape != 0;
-        m_hitSets[(u8)i].m_elements = &m_hits[(u8)i];
+        m_hitSets[(u8)i].m_elements = &m_hits[static_cast<int>((u8)i)];
         m_hitSets[(u8)i].m_size = 1;
         m_dataGroups[(u8)i].m_hitDataSimpleSet = NULL;
-        m_dataGroups[(u8)i].m_hitDataSet = reinterpret_cast<soSet<soCollisionHitData>*>(&m_hitSets[(u8)i]);
+        m_dataGroups[(u8)i].m_hitDataSet = (soSet<soCollisionHitData>*)&m_hitSets[(u8)i];
         m_dataGroups[(u8)i].m_hitGroupIndex = (u8)i;
         Matrix copied(true);
         Matrix matrix(true);
         m_sceneModels[0]->GetScnMtxPos(&matrix, nw4r::g3d::ScnObj::MTX_WORLD, (u8)i + 1);
         matrix.copy(&copied);
-        // MATCH-ONLY: the int cast changes how the index is formed (startup 99.54% without it, 99.91% with it).
         unk174[static_cast<int>((u8)i)]->setMatrix(&copied);
         unk174[(u8)i]->updateG3dProcCalcWorld();
         unk174[(u8)i]->unk164 = unk1AC->m_mineParam;
@@ -81,17 +124,16 @@ void grAdventureMineManager::startup(gfArchive* data, u32 unk1, gfSceneRoot::Lay
     m_ykData.m_dataGroups = m_dataGroups;
 
     ykInitInfo info;
+    grGimmick::AttackDetails details;
     info.m_ground = this;
     info.m_node = ykDynamicCastScnMdl(m_sceneModels[0]);
     info.m_unk8 = unk1AC->m_teamId;
-    grGimmick::AttackDetails details;
     Vec3f pos = getPos();
     info.m_pos = &pos;
     info.m_work = &m_ykData;
     typedef ykNormal<soCollisionAttackModuleBuildConfig<soCollision::Category_Gimmick, 13, 0, soCollisionAttackModuleImpl, 13, false, true>,
                      soCollisionHitModuleBuildConfig<soCollision::Category_Gimmick, 13, 13, soCollisionHitModuleImpl, 0x3FF, true> >
         Config;
-    // The constructor of ykNormal calls postInitialize and activate.
     Config* yakumono = new (Heaps::StageInstance) Config(&info);
     setYakumono(yakumono);
     details.m_unk1 = 0;
@@ -102,7 +144,7 @@ void grAdventureMineManager::startup(gfArchive* data, u32 unk1, gfSceneRoot::Lay
     for (int i = 0; i < unk1A8; i++) {
         grMineAttackData attack = unk1AC->m_attackData;
         attack.m_size = unk1AC->m_hitSize;
-        setAttackGimmick(i, i, i + 1, reinterpret_cast<grGimmick::AttackData*>(&attack), &details);
+        setAttackGimmick(i, i, i + 1, (grGimmick::AttackData*)&attack, &details);
     }
     if (m_modelAnims != NULL) {
         m_modelAnims[0]->unbindNodeAnim(m_sceneModels[0]);
@@ -146,7 +188,7 @@ void grAdventureMineManager::update(float deltaFrame) {
     chSympatheticDetonation();
     chWarning();
     if (m_isDamaged) {
-        m_isDamaged = false;
+        m_isDamaged = 0;
         clearAttackerInfo();
     }
 }
@@ -219,16 +261,14 @@ void grAdventureMineManager::chWarning() {
     }
 }
 
-// The damage of a mine is subtracted from its hit points; at zero it explodes.
 void grAdventureMineManager::onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo) {
-    m_isDamaged = true;
-    if (isEnableAttackPersonAttacked(reinterpret_cast<u32>(damage), reinterpret_cast<u32>(attackerInfo),
-                                     reinterpret_cast<u32>(&unk1AC->m_hitStartOffset))) {
+    m_isDamaged = 1;
+    if (isEnableAttackPersonAttacked((u32)damage, (u32)attackerInfo, (u32)&unk1AC->m_hitStartOffset)) {
         grAdventureMine* mine = unk174[index];
         if (mine->unk15C == 0) {
-            int hitPoint = static_cast<int>(static_cast<float>(static_cast<int>(mine->unk164)) - damage->unk4);
-            mine->unk164 = hitPoint;
-            if (hitPoint <= 0) {
+            int hp = static_cast<int>(static_cast<float>(static_cast<int>(mine->unk164)) - damage->unk4);
+            mine->unk164 = hp;
+            if (hp <= 0) {
                 mine->unk15C = 1;
             }
         }
@@ -242,17 +282,12 @@ void grAdventureMineManager::onInflict(const soCollisionLog* collisionLog, u32 u
     }
 }
 
-// HYPOTHESIS: Yakumono::setAttackSize and setAttackTargetCategory of grYakumono (sora_melee gr_yakumono.o, unnamed); the
-// shared header declares setAttackSize with one more parameter than the call passes.
-extern "C" void fn_27_267914(grYakumono* self, int index, float size);
-extern "C" void fn_27_26791C(grYakumono* self, int index, int categoryMask);
-
 void grAdventureMineManager::frowStandby(const int& index, float deltaFrame) { }
 
 void grAdventureMineManager::frowExplosion(const int& index, float deltaFrame) {
     unk174[index]->setVisibility(0);
-    fn_27_267914(this, index, unk1AC->m_attackData.m_size);
-    fn_27_26791C(this, index, 0x3FF);
+    setAttackSize(index, unk1AC->m_attackData.m_size);
+    setAttackTargetCategory(index, static_cast<soCollision::CategoryMask>(0x3FF));
     grYakumono::setTeamYakumono(0x11, -1);
     unk174[index]->unk15C = 2;
     unk174[index]->unk168 = 20.0f;
@@ -274,12 +309,11 @@ void grAdventureMineManager::frowExploding(const int& index, float deltaFrame) {
 
 void grAdventureMineManager::frowEnding(const int& index, float deltaFrame) { }
 
-// A mine takes every hit with the flag at bit 15 of the attack data and every hit of a ground task; other hits must have an
-// attribute that the hit data of the record accepts.
+// HYPOTHESIS: the arguments are the soDamage, the attacker info and the hit record (see grYakumono); the mines also take every
+// hit whose word at 0x74 has bit 15 set and every hit of a ground object.
 bool grAdventureMineManager::isEnableAttackPersonAttacked(u32 unk1, u32 unk2, u32 unk3) {
-    soDamage* damage = reinterpret_cast<soDamage*>(unk1);
-    grAdventureBlockMngData* hit = reinterpret_cast<grAdventureBlockMngData*>(unk3);
-    // The collision log of the damage holds the attacker's task: category at 0x32, id at 0x1C.
+    soDamage* damage = (soDamage*)unk1;
+    grGimmick::HitData* hit = (grGimmick::HitData*)unk3;
     gfTask* task = gfTaskScheduler::getInstance()->getTaskById(static_cast<gfTask::Category>(damage->unk32), damage->unk1c);
     u32 flags = damage->unk74;
     u32 damageAttribute = damage->unk6c & 0x1F;
@@ -289,17 +323,23 @@ bool grAdventureMineManager::isEnableAttackPersonAttacked(u32 unk1, u32 unk2, u3
     if (task->m_taskCategory == gfTask::Category_Ground) {
         return true;
     }
-    u32 hitAttribute = hit->m_attribute;
-    return isEnableAttackAttribute(reinterpret_cast<u32>(&damageAttribute), reinterpret_cast<u32>(&hitAttribute));
+    u32 hitAttribute = static_cast<u8>(hit->_29[1]);
+    return isEnableAttackAttribute((u32)&damageAttribute, (u32)&hitAttribute);
 }
 
 void grAdventureMineManager::invalidatedByCameraClipping() {
     gfCameraController* controller = CameraController::getInstance()->m_currentController;
     createInvalidCameraClippingSphere();
     if (controller != NULL && controller->getCameraManager() != NULL) {
-        float radius = unkF8;
+        float x, y, z, radius;
+        radius = unkF8;
+        z = m_clipSphereCenter.m_z;
+        y = m_clipSphereCenter.m_y;
+        x = m_clipSphereCenter.m_x;
         gfCamera::ClipSphere sphere;
-        sphere.center.set(m_clipSphereCenter.m_x, m_clipSphereCenter.m_y, m_clipSphereCenter.m_z);
+        sphere.center.m_x = x;
+        sphere.center.m_y = y;
+        sphere.center.m_z = z;
         sphere.radius = radius;
         if (!controller->getCameraManager()->getCamera(0)->isClipIn(&sphere)) {
             if (getTransparencyFlag()) {
@@ -323,7 +363,6 @@ void grAdventureMineManager::invalidatedByCameraClipping() {
     }
 }
 
-// The clipping sphere holds the box around every mine, 50 wider.
 void grAdventureMineManager::createInvalidCameraClippingSphere() {
     Vec3f max(0.0f, 0.0f, 0.0f);
     Vec3f min(0.0f, 0.0f, 0.0f);
@@ -348,8 +387,7 @@ void grAdventureMineManager::createInvalidCameraClippingSphere() {
     }
     Vec3f center(0.0f, 0.0f, 0.0f);
     Vec3f diff = max - min;
-    // BYTES: the length is computed in place (Vec3f::length is a call in this REL).
-    float lengthSquared = diff.m_z * diff.m_z + (diff.m_x * diff.m_x + diff.m_y * diff.m_y);
+    float lengthSquared = diff.m_x * diff.m_x + diff.m_y * diff.m_y + diff.m_z * diff.m_z;
     double absolute = __fabs(lengthSquared);
     float magnitude = absolute;
     float length;

@@ -9,7 +9,12 @@ public:
 #ifdef MU_NAME_CPP
     gfReturnStatusCallback() : m_next(NULL) {}
 #endif
+#ifdef GF_HOMEMENU_CPP
+    // HYPOTHESIS: the map names gfHomeMenu's override without const.
+    virtual bool returnStatus() = 0;
+#else
     virtual bool returnStatus() const = 0;
+#endif
 };
 static_assert(sizeof(gfReturnStatusCallback) == 0x8, "Class is the wrong size!");
 

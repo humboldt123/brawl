@@ -1,3 +1,5 @@
+#define GF_HOMEMENU_CPP
+#define MU_NAME_CPP
 #include <gf/gf_archive.h>
 #include <gf/gf_file_io_handle.h>
 #include <mv/mv_movie_player.h>
@@ -17,12 +19,15 @@
 #include <gf/gf_pad_system.h>
 #include <nw4r/math/math_arithmetic.h>
 #include <revolution/OS/OSAlarm.h>
+#include <revolution/OS/OSError.h>
+#include <revolution/SC/scapi.h>
+#include <revolution/TPL/TPL.h>
+#include <revolution/VI/vi.h>
+#include <string.h>
 #include <snd/snd_system.h>
 #include <types.h>
 
 extern "C" void HBMStartBlackOut();
-
-gfTriggerCallback::~gfTriggerCallback() { }
 
 void gfHomeMenu::userProc() {
     unkB1_20 = 1;
@@ -199,6 +204,69 @@ gfHomeMenu* fn_800367C8() {
     return g_gfHomeMenu = (gfHomeMenu*)(base + 0x140);
 }
 }
+}
+
+extern TPLPalette HomeBtnIcon;
+
+gfHomeMenu::gfHomeMenu() : unk90(0), unk98(0), unk9C(0), m_bgmVolume(1.0f), m_seVolume(1.0f) {
+    unkB0.unkB0Hi = 0;
+    unkB0.unkB0Mode = 0;
+    m_isWide = false;
+    unkB1_40 = false;
+    unkB1_20 = false;
+    unkB1_10 = false;
+    unkB1_08 = false;
+    unkB0Ban.m_banFlags = 0;
+    unkB4 = 100;
+    unkB8 = 0;
+    unkBC = 0;
+    unkC0 = 0;
+    unkC1 = 0;
+    g_gfPadSystem->setConnectCallback((int)ConnectCallback);
+    for (int i = 0; i < 4; i++) {
+        OSCreateAlarm(&lbl_80495418[i]);
+        OSSetAlarmUserData(&lbl_80495418[i], (void*)i);
+    }
+    for (int i = 0; i < 4; i++) {
+        m_controllers[i].m_posX = 0.0f;
+        m_controllers[i].m_posY = 0.0f;
+        m_controllers[i].m_useDevtype = 0;
+    }
+    memset(&m_layoutBuf, 0, 0x40);
+    m_region = SCGetLanguage();
+    m_soundCallback = NULL;
+    m_backFlag = 0;
+    m_cursor = 0;
+    m_adjustX = 1.3684211f;
+    m_adjustY = 1.0f;
+    m_frameDelta = 1.0f;
+    m_messageFlag = 0;
+    unk94 = &HomeBtnIcon;
+    TPLBind(&HomeBtnIcon);
+    m_isWide = gfCameraManager::getManager()->m_aspectRatio > 1.3333334f;
+    if (!m_isWide) {
+        m_adjustX = 1.0f;
+        m_adjustY = 1.0f;
+    } else {
+        m_adjustX = 1.3684211f;
+        m_adjustY = 1.0f;
+    }
+    switch (VIGetTvFormat()) {
+    case VI_TV_FMT_PAL:
+        m_frameDelta = 1.2f;
+        break;
+    case VI_TV_FMT_NTSC:
+    case VI_TV_FMT_MPAL:
+    case VI_TV_FMT_EURGB60:
+        m_frameDelta = 1.0f;
+        break;
+    default:
+        OSPanic("gf_homemenu.cpp", 456, "VideoInit: invalid TV format\n");
+        break;
+    }
+    gfShutdownManager* manager = &g_gfShutdownManager;
+    manager->unk4.add(this);
+    manager->unk8.add(this);
 }
 
 // TODO: clean up, give variables real names
@@ -522,11 +590,12 @@ void gfHomeMenu::loadResourceCore() {
         unk9C = 5;
         break;
     case 5: {
-        float fade = OS_TICKS_TO_MSEC(OSGetTick() - m_fadeStartTick) / 300.0f;
+        // MATCH-ONLY: the two references keep the original's register order.
+        float const& fade = OS_TICKS_TO_MSEC(OSGetTick() - m_fadeStartTick) / 300.0f;
         float volume = homeMenuAtMost(fade, 1.0f);
         sndSystem* sys = g_sndSystem;
         float bgmVolume = volume * m_bgmVolume;
-        float seVolume = volume * m_seVolume;
+        float const& seVolume = volume * m_seVolume;
         sys->setBGMVol(true, bgmVolume);
         sys->setSEVol(true, seVolume);
         if (volume >= 1.0f) {

@@ -85,6 +85,8 @@ public:
     gmGlobalRecord::CharaNumData* unk48;
     int unk4C;
 
+    mlFtEventTraining();
+
     virtual void notifyEventOnDamage(int entryId, u32 hp, soDamage* damage);
     virtual void notifyEventSucceedHit(int entryId, u32 consecutiveHits, float totalDamage);
     virtual ~mlFtEventTraining();

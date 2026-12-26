@@ -117,8 +117,14 @@ public:
     virtual void setQuake(bool quake) { m_isQuake = quake; }
 
     virtual u32 getSubjectsSize() { return 0; }
+    // The native inline overrides are emitted in the reverse of this order (setup() before setup(cameraRangeSet)).
+#ifdef SO_CAMERA_SIMPLE_NATIVE
+    virtual void setup() { }
+    virtual void setup(soSet<soCameraRange>* cameraRangeSet) { }
+#else
     virtual void setup(soSet<soCameraRange>* cameraRangeSet) { }
     virtual void setup() { }
+#endif
     virtual void setTrainingRangeData(soCameraRange*, u32 index) { }
     virtual void setZoomParam(soCameraZoom*, u32 index) { }
     virtual void updateForce(u32 index, Vec3f*, Vec3f*) { }

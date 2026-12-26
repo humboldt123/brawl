@@ -27,7 +27,7 @@ struct gfFileIORequestPool {
     }
 };
 
-// HYPOTHESIS: the worker thread of the manager; its run (map name gfFileIOThread::run) is not drafted yet.
+// HYPOTHESIS: the worker thread of the manager.
 class gfFileIOThread : public gfThread {
 public:
     bool m_unk340 : 1;
@@ -37,6 +37,7 @@ public:
         m_unk340 = false;
     }
     virtual void run();
+    void procRequest(gfFileIORequest* req);
 };
 static_assert(sizeof(gfFileIOThread) == 0x348, "Class is the wrong size!");
 
@@ -74,11 +75,10 @@ public:
         void clear() { m_count = 0; }
         bool hasSpace() const { return m_size - m_count > 0; }
         void push(u8 command, u16 value) {
-            u16 idx = m_count;
-            m_count = idx + 1;
-            m_elements[idx].command = command;
-            m_elements[idx].unk1 = value;
-            m_elements[idx].value = value;
+            SyncCommand& element = m_elements[m_count++];
+            element.command = command;
+            element.unk1 = value;
+            element.value = value;
         }
     };
     SyncCommandQueue m_syncCommands; // 0x14
@@ -99,12 +99,19 @@ public:
     static gfFileIOManager* create();
     static void syncCallback(u8 command, u16 value);
     void callback(u8 command, u16 value);
+    static void ipSwitchCallback();
+    bool update();
 };
 static_assert(sizeof(gfFileIOManager) == 0x9c, "Wrong size for class!");
 
 extern gfFileIOManager* g_gfFileIOManager;
 
-class gfFileIOReplayCallback {
+class IKeyRecord_SyncCommandCallback {
+public:
+    virtual int notify_SyncCommand(u8 command, u16 value) = 0;
+};
+
+class gfFileIOReplayCallback : public IKeyRecord_SyncCommandCallback {
 public:
     virtual int notify_SyncCommand(u8 command, u16 value);
 };

@@ -4,7 +4,11 @@
 #include <gr/gr_yakumono.h>
 #include <so/so_array.h>
 #include <types.h>
+#ifdef GR_UNIT_CLASS_FIRST // BYTES: the unit includes the yakumono classes itself, in the original's order (opt-in)
+#include <yk/yk_data.h>
+#else
 #include <yk/yakumono.h>
+#endif
 
 class grGimmickBlock;
 

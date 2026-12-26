@@ -35,7 +35,13 @@ public:
             u8 : 6;
         };
     };
+#if defined(GM_GLOBAL_CORPS_FLAG_BITS) || defined(SC_MELEE_FULL)
+    u8 unk6;                                 // 0x06
+    u8 _7;                                   // 0x07
+    u16 unk8;                                // 0x08
+#else
     char _6[0x04];                           // 0x06
+#endif
     u8 m_characterKind;                      // 0x0A: fighter, cpu and reactions shared by the whole corps
     u8 m_cpuType;                            // 0x0B
     s8 m_cpuRank;                            // 0x0C

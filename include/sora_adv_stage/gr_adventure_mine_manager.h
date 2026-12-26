@@ -1,11 +1,15 @@
 #pragma once
 
 #include <gr/gr_yakumono.h>
+#include <sora_adv_stage/gr_adventure_block_mng.h>
 #include <so/collision/so_collision_hit_part.h>
 #include <so/so_array.h>
-#include <sora_adv_stage/gr_adventure_block_mng.h>
 #include <st/st_trigger.h>
+#ifdef GR_UNIT_CLASS_FIRST // BYTES: the unit includes the yakumono classes itself, in the original's order (opt-in)
+#include <yk/yk_data.h>
+#else
 #include <yk/yakumono.h>
+#endif
 
 class grAdventureMine;
 
@@ -26,40 +30,36 @@ static_assert(sizeof(grMineHitData) == 32, "Class is wrong size!");
 
 // HYPOTHESIS: the gimmick record of the mine group. The first 0x5C bytes are the attack data of every mine, the rest are
 // the hit sphere that follows the mine and the trigger of the group (offsets are the bytes startup reads).
-// HYPOTHESIS: the member types of grGimmick::AttackData as startup copies them: the word at 0x24 and the last words are
-// moved as words, the three hit stop values as one record and the four bytes at 0x4C one by one; one word follows the data.
+// The attack record with the names of grGimmick::AttackData and the member types that the copy in startup shows (words and
+// bytes where grGimmick::AttackData has bit-fields), plus one word more (HYPOTHESIS).
 struct grMineAttackData {
-    float m_damage;           // 0x00
-    Vec3f m_offsetPos;        // 0x04
-    float m_size;             // 0x10
-    int m_vector;             // 0x14
-    int m_reactionEffect;     // 0x18
-    int m_reactionFix;        // 0x1C
-    int m_reactionAdd;        // 0x20
-    u32 unk24;                // 0x24
-    u32 m_attribute;          // 0x28
-    bool m_isSetOffOn;        // 0x2C
-    bool m_noSetOffThru;      // 0x2D
-    bool m_targetSituationAir;    // 0x2E
-    bool m_targetSituationGround; // 0x2F
-    struct {
-        u32 m_slipChance;     // 0x30
-        float m_hitStopFrame; // 0x34
-        float m_hitStopDelay; // 0x38
-    } m_hitStop;
-    u32 m_serialHitFrame;     // 0x3C
-    u32 m_soundLevel;         // 0x40
-    u32 m_soundAttribute;     // 0x44
-    bool m_noScale;           // 0x48
-    u8 m_shapeType;           // 0x49
-    u16 unk4A;                // 0x4A
-    u8 unk4C;                 // 0x4C
-    u8 unk4D;                 // 0x4D
-    u8 unk4E;                 // 0x4E
-    u8 unk4F;                 // 0x4F
-    u32 m_nodeIndex;          // 0x50
-    int m_power;              // 0x54, m_damage scaled by the adventure level
-    u32 unk58;                // 0x58
+    float m_damage;
+    Vec3f m_offsetPos;
+    float m_size;
+    int m_vector;
+    int m_reactionEffect;
+    int m_reactionFix;
+    int m_reactionAdd;
+    int unk24;
+    int m_attribute;
+    u8 m_isSetOffOn;
+    u8 m_noSetOffThru;
+    u8 m_targetSituationAir;
+    u8 m_targetSituationGround;
+    Vec3f unk30; // slip chance, hit stop frame and hit stop delay of grGimmick::AttackData, copied as one vector
+    int m_serialHitFrame;
+    int m_soundLevel;
+    int m_soundAttribute;
+    u8 m_noScale;
+    u8 m_shapeType;
+    u16 unk4A;
+    u8 unk4C;
+    u8 unk4D;
+    u8 unk4E;
+    u8 unk4F;
+    u32 m_nodeIndex;
+    int m_power;
+    int unk58;
 };
 static_assert(sizeof(grMineAttackData) == 0x5C, "Class is wrong size!");
 
@@ -78,8 +78,8 @@ struct grGimmickMineData {
     float unk88;
 };
 
-// The mine group of the Subspace stages: a block group (the vtable keeps the block manager's build and break functions)
-// whose blocks are mines.
+// The mine group is a block group (RTTI base list): it keeps the block manager's vtable slots and creates a grAdventureMine per
+// model node instead of the blocks.
 class grAdventureMineManager : public grAdventureBlockMng {
 public:
     grAdventureMine* unk174[13];
@@ -97,9 +97,9 @@ public:
     virtual void update(float deltaFrame);
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
     virtual void invalidatedByCameraClipping();
+    virtual void dbDispInvalidatedByCameraClippingSphere();
     virtual void onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo);
     virtual void onInflict(const soCollisionLog* collisionLog, u32 unk2, float power);
-    virtual void dbDispInvalidatedByCameraClippingSphere();
     virtual bool isEnableAttackPersonAttacked(u32 unk1, u32 unk2, u32 unk3);
     virtual void createInvalidCameraClippingSphere();
     void chSympatheticDetonation();

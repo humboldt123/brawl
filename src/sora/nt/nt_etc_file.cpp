@@ -96,7 +96,8 @@ void nteFile::makeFile(u8* buffer) {
     memcpy(buffer, &header, sizeof(header));
 
     nteFileSectionInfo infos[5];
-    u8* dst = buffer + sizeof(nteFileHeader);
+    u8* dst = buffer;
+    dst += sizeof(nteFileHeader);
     u32 offset = m_count * sizeof(nteFileSectionInfo) + sizeof(nteFileHeader);
     for (int i = 0; i < (int)m_count; i++) {
         infos[i].m_offset = offset;
@@ -284,7 +285,7 @@ nteFileDataPhoto::nteFileDataPhoto(Heaps::HeapType heap) {
         memset(unkC_ptr, 0, 0x34);
     }
     unk10 = 0;
-    unk0_word = 1;
+    unk0 = 1;
     unk4 = heap;
 }
 

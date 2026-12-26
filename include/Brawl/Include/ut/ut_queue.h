@@ -7,6 +7,9 @@ template <typename T, u32 C>
 class utQueue {
     u16 m_size;
     u16 m_count; // number of queued elements
+#ifdef GF_FILE_IO_MANAGER_THREAD
+    friend class gfFileIOThread;
+#endif
 public:
     T m_elements[C];
 
@@ -48,7 +51,7 @@ public:
                 for (i++; i < m_count; i++) {
                     m_elements[i - 1] = m_elements[i];
                 }
-                m_elements[m_count - 1] = 0;
+                m_elements[(u32)(m_count - 1)] = 0;
                 m_count--;
                 removed = true;
                 break;

@@ -97,6 +97,9 @@ class gfFileIORequestQueue {
     OSMutex m_mtx;
     utQueue<gfFileIORequest*, 128>* m_queue;
     friend class gfFileIOManager;
+#ifdef GF_FILE_IO_MANAGER_THREAD
+    friend class gfFileIOThread;
+#endif
 public:
     u32 getSize() { return m_queue->size(); }
     void push(gfFileIORequest* req) {

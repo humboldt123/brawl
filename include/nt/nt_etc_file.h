@@ -1,6 +1,7 @@
 #pragma once
 
 #include <gf/gf_heap_manager.h>
+#include <if/if_snap_save.h>
 #include <sr/sr_common.h>
 #include <string.h>
 #include <types.h>
@@ -43,10 +44,8 @@ public:
 };
 static_assert(sizeof(nteFile) == 0xBC, "Class is the wrong size!");
 
-class nteFileDataStage {
+class nteFileDataStage : public nteFileDataPhotoBase {
 public:
-    u32 unk0;
-    Heaps::HeapType unk4;
     virtual ~nteFileDataStage();
     u8* unkC;
     u32 unk10;
@@ -70,10 +69,8 @@ public:
     }
 };
 
-class nteFileDataSetting {
+class nteFileDataSetting : public nteFileDataPhotoBase {
 public:
-    u32 unk0;
-    Heaps::HeapType unk4;
     nteFileDataSetting(Heaps::HeapType heap) {
         unkC = NULL;
         unk10 = 0;
@@ -99,10 +96,8 @@ public:
 };
 
 // HYPOTHESIS: the replay data object, same layout as nteFileDataStage.
-class nteFileDataReplay {
+class nteFileDataReplay : public nteFileDataPhotoBase {
 public:
-    u32 unk0;
-    Heaps::HeapType unk4;
     virtual ~nteFileDataReplay();
     u8* unkC;
     u32 unk10;

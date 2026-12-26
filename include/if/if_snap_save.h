@@ -19,16 +19,13 @@ namespace nw4r { namespace g3d { class ResFile; class ScnGroup; } }
 
 // muCollection (the collection task) and muCollectionDrive (its FileInfo) are in mu/mu_collection.h.
 
-// HYPOTHESIS: the photo data object (nt_etc_file.o) has a virtual destructor after eight bytes of data.
+// HYPOTHESIS: the common base of the data objects of nt_etc_file.o (photo, replay, stage and setting): a virtual
+// destructor after eight bytes of data.
 class nteFileDataPhotoBase {
 public:
-    union {
-        u8 unk0[0x8];
-        struct {
-            u32 unk0_word;
-            Heaps::HeapType unk4;
-        };
-    };
+    u32 unk0;
+    Heaps::HeapType unk4;
+    virtual ~nteFileDataPhotoBase() { }
 };
 class nteFileDataPhoto : public nteFileDataPhotoBase {
 public:

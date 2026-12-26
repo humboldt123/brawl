@@ -20,10 +20,7 @@
 #include <types.h>
 
 extern "C" {
-// HYPOTHESIS: soGeneralTermDisideModuleImpl::checkEstablishSub and soGeneralTerm::getArg (sora_melee map),
-// called by their REL names until they are recovered there.
-bool fn_27_77A88(soGeneralTermDisideModuleImpl* module, int termId, soGeneralTerm* term, soModuleAccesser* moduleAccesser,
-                 u32* returnWord, soGeneralTermCache* cache);
+// HYPOTHESIS: soGeneralTerm::getArg (sora_melee map), called by its symbol until it is declared as a member.
 acCmdArg getArg__13soGeneralTermCFi(soGeneralTerm* term, int index);
 
 // Rotates the vector by the rotation part of the matrix (main binary).
@@ -156,7 +153,7 @@ emGeneralTermDisideModuleImpl::~emGeneralTermDisideModuleImpl() { }
 bool emGeneralTermDisideModuleImpl::checkEstablishSub(int termId, soGeneralTerm* term, soModuleAccesser* moduleAccesser,
                                                       u32* returnWord, soGeneralTermCache* cache) {
     if (termId <= 9999) {
-        return fn_27_77A88(this, termId, term, moduleAccesser, returnWord, cache);
+        return soGeneralTermDisideModuleImpl::checkEstablishSub(termId, term, moduleAccesser, returnWord, cache);
     }
     // HYPOTHESIS: the table also counts the term itself, so the number of arguments is one less.
     int argNum = term->m_animCmdTable.size() - 1;

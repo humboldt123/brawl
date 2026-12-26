@@ -126,7 +126,12 @@ public:
     virtual Vec2f getDownMovementSpeed(u32 index);
     virtual bool getDownCorrectPos(Vec3f*, Vec3f*, u32 index) const;
     virtual float getDownFriction(u32 index);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool isCliffOver(int, u32 index);
+#else
     virtual bool isCliffOver(u8, u32 index);
+#endif
     virtual bool isCliffOverPos(Vec2f* pos, u8, u32 index);
     virtual void initRhombus(u32 index);
     virtual void modifyRhombus(float newRhombusUp, float newRhombusDown, float newRhombusWidth, u32 index);
@@ -170,7 +175,12 @@ public:
 #else
     virtual bool rayCheck(Vec3f*, Vec3f*, int* out0, Vec3f* out1, Vec3f* out2, bool);
 #endif
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual float getDistanceFromUnderGrCol(float, Vec3f*, bool);
+#else
     virtual float getDistanceFromUnderGrCol(float, Vec3f*, u8);
+#endif
     virtual grCollision* getGrCollision();
     virtual bool isEnableGrCollision();
     virtual void setGrCollisionMode(bool);
@@ -181,12 +191,22 @@ public:
     virtual void setGrCollisionFlagDefaultAll();
     virtual void renderDebug();
     virtual bool isTraced();
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canTraceStart(bool, u32, u32 index, float);
+#else
     virtual bool canTraceStart(u8, u32, u32 index, float);
+#endif
     virtual bool startTrace(u8, u32, u32 index, u8, float, float, float);
     virtual Vec2f getTraceTargetVec(u32 index, float);
     virtual Vec2f getTraceTargetPosturePos(u32 index, float);
     virtual bool isTraceArrived(u32 index, float);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canIntercept(bool, u32, u32 index, float);
+#else
     virtual bool canIntercept(u8, u32, u32 index, float);
+#endif
     virtual bool renewTrace(u8, u32, u32 index, float, float);
     virtual void endTrace(u32 index);
     virtual Vec2f getTraceGroundMovementSpeed();
@@ -329,7 +349,12 @@ public:
     virtual Vec2f getDownMovementSpeed(u32 index);
     virtual bool getDownCorrectPos(Vec3f*, Vec3f*, u32 index) const;
     virtual float getDownFriction(u32 index);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool isCliffOver(int, u32 index);
+#else
     virtual bool isCliffOver(u8, u32 index);
+#endif
     virtual bool isCliffOverPos(Vec2f* pos, u8, u32 index);
     virtual void initRhombus(u32 index);
     virtual void modifyRhombus(float newRhombusUp, float newRhombusDown, float newRhombusWidth, u32 index);
@@ -362,7 +387,12 @@ public:
     virtual bool rayCheck(Vec3f*, Vec3f*, bool);
     virtual bool rayCheck(Vec3f*, Vec3f*, Vec3f* out1, Vec3f* out2, bool);
     virtual bool rayCheck(Vec3f*, Vec3f*, int* out0, Vec3f* out1, Vec3f* out2, bool);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual float getDistanceFromUnderGrCol(float, Vec3f*, bool);
+#else
     virtual float getDistanceFromUnderGrCol(float, Vec3f*, u8);
+#endif
     virtual grCollision* getGrCollision();
     virtual bool isEnableGrCollision();
     virtual void setGrCollisionMode(bool);
@@ -373,12 +403,22 @@ public:
     virtual void setGrCollisionFlagDefaultAll();
     virtual void renderDebug();
     virtual bool isTraced();
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canTraceStart(bool, u32, u32 index, float);
+#else
     virtual bool canTraceStart(u8, u32, u32 index, float);
+#endif
     virtual bool startTrace(u8, u32, u32 index, u8, float, float, float);
     virtual Vec2f getTraceTargetVec(u32 index, float);
     virtual Vec2f getTraceTargetPosturePos(u32 index, float);
     virtual bool isTraceArrived(u32 index, float);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canIntercept(bool, u32, u32 index, float);
+#else
     virtual bool canIntercept(u8, u32, u32 index, float);
+#endif
     virtual bool renewTrace(u8, u32, u32 index, float, float);
     virtual void endTrace(u32 index);
     virtual Vec2f getTraceGroundMovementSpeed();
