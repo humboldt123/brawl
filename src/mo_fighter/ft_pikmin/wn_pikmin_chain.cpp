@@ -1,3 +1,4 @@
+#define SO_KINETIC_MEDIATOR_NULL_UPDATE_REVERSED
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
 #define WN_SHARED_ARRAYS_1
@@ -19,8 +20,8 @@
 #include <wn/wn_activate_desc.h>
 #include <wn/wn_lasso_status_view.h>
 
-// HYPOTHESIS: a data word of the REL (the node or color the chain model is attached with).
-extern u32 lbl_113_data_BAA8;
+// HYPOTHESIS: the node the chain model is attached with (none); a writable word, read back at every activation.
+static u32 s_attachNodeId = 0xFFFFFFFF;
 
 // The status unique processes of the chain: the lasso ones live in sora_melee (wn_lasso_status_uniq_process_*.cpp), the two
 // that extend them in this REL.
@@ -66,7 +67,7 @@ void wnPikminChain::activate(int founderTaskId, int kind, int team, float lr, bo
     wnLassoGetLink(m_moduleAccesser)->unk194Int(3, 8, false);
     soResourceModule& resource = m_moduleAccesser->getResourceModule();
     wnLassoAltStatusView* alt = wnLassoGetAltStatus(m_moduleAccesser);
-    u32 nodeId = lbl_113_data_BAA8;
+    u32 nodeId = s_attachNodeId;
     int noValue = 0;
     alt->unk18Attach(resource.getResourceIdAccesser()->getBinResId(), noValue, nodeId, nodeId, true, 0, noValue, -1);
     m_moduleAccesser->getStatusModule().changeStatusForce(0, m_moduleAccesser);
