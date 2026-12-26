@@ -1,3 +1,5 @@
+#define WN_PARAM_ACCESSER_INLINE_DTOR
+#define SO_PARAM_ACCESSER_DTOR_NEVER_INLINE // BYTES: this article owns the weak copy of the empty accesser base destructor
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
@@ -26,7 +28,7 @@ extern soStatusUniqProcess g_wnPikachuVortexStatusUniqProcessDischarge;
 
 wnPikachuVortex::wnPikachuVortex(s32 articleId, const wnArticleBuildInfo& info, const wnPikachuVortexData* data) :
     wnWeaponBuilder<wnPikachuVortexModuleAccesserBuildConfig>(
-        "wnPikachuVortex", articleId, info,
+        "PikachuVortex", articleId, info,
         wnModuleAccesserBuildData(0x7F, data, info.getHeapModule()->getInstanceHeap(), Heaps::FighterTechqniq,
                                   info.getHeapModule()->getNWMotionInstanceHeap(), data->m_resGroupNo, -1, &m_paramAccesser,
                                   (s32)&data->unk38, 0, 0, 0, 0, 0, 0)),
@@ -39,12 +41,6 @@ wnPikachuVortex::wnPikachuVortex(s32 articleId, const wnArticleBuildInfo& info, 
     accesser->getStatusModule().addRangeUniqProc(uniqProcs, 3);
     Weapon::deactivate(false);
 }
-
-// This article owns the empty teardown of the parameter accesser base.
-#pragma push
-#pragma dont_inline on
-soParamAccesser::~soParamAccesser() { }
-#pragma pop
 
 // The module accesser is read through the inline getModuleAccesser() (a temporary, not a named copy of the member), so it
 // gets a saved register of its own instead of coalescing into the one of `this`.

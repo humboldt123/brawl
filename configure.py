@@ -2247,7 +2247,7 @@ config.libs = [
         "cflags": cflags_fighter,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_fighter/ft_pikachu/wn_pikachu_vortex.cpp"),
+            Object(Matching, "mo_fighter/ft_pikachu/wn_pikachu_vortex.cpp"),
             Object(Matching, "mo_fighter/ft_pikachu/wn_pikachu_vortex_status_uniq_process.cpp"),
             Object(NonMatching, "mo_fighter/ft_pikachu/ft_pikachu.cpp"),
             Object(Matching, "mo_fighter/ft_pikachu/ft_pikachu_kinetic_transactor.cpp"),
