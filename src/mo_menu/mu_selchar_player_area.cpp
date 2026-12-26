@@ -24,7 +24,7 @@ extern "C" void startRumbleController__6muMenuFiii(int controller, int strength,
 extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFi(int);
 extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 extern "C" int getFighterColorFileNo__6muMenuFii(int, int);
-extern "C" int getCharColorNo__6muMenuFiii(int, int);
+extern "C" int getCharColorNo__6muMenuFii(int, int);
 extern "C" int fn_800C9F14(muWifiInterfaceTask* self, int index);
 extern "C" void fn_800CA498(void*, int, int, int);
 // HYPOTHESIS: takes the computer off an area.
@@ -858,7 +858,7 @@ void muSelCharPlayerArea::sendSystemCharKind() {
     if (isTeamBattle()) {
         // The color of the characters for each color of the team.
         static const u8 sTeamCharColors[] = { 0, 1, 3 };
-        color = getCharColorNo__6muMenuFiii(kind, sTeamCharColors[m_teamColor]);
+        color = getCharColorNo__6muMenuFii(kind, sTeamCharColors[m_teamColor]);
     }
     if (kind == 0x1B) {
         kind = sPokeKinds[unk418];

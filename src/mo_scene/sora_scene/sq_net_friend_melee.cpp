@@ -6,6 +6,7 @@
 #include <gm/gm_global.h>
 #include <mu/wifi/mu_wifi_interface.h>
 #include <revolution/OS/OSError.h>
+#include <sc/sc_memory_change.h>
 #include <sq/sq_net_friend_melee.h>
 #include <sq/sq_setup.h>
 #include <sr/sr_common.h>
@@ -435,7 +436,7 @@ bool sqNetFriendMelee::setupMelee() {
         }
     }
     mode->m_meleeInitData.m_numPlayers = numPlayers;
-    fn_1_32F8();
+    scMemoryChange::resolveNetworkCharacter();
     fn_1_3D2D8();
     return true;
 }

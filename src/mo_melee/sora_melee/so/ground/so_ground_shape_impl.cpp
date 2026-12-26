@@ -92,7 +92,7 @@ void soGroundShapeImpl::setTargetLineCategory(u8 category) {
     m_collStatus->m_targetLineCategory = category;
 }
 
-void soGroundShapeImpl::setExclusiveLineAttr(short attr) {
+void soGroundShapeImpl::setExclusiveLineAttr(u16 attr) {
     m_collStatus->m_exclusiveLineAttr = attr;
 }
 

@@ -1,22 +1,21 @@
+#define SO_DAMAGE_EFFECTOR_ACCESSER_FIRST // the effector takes the accesser first in reqCommonEffect and reqQuake
+#define WN_ARTICLE_ANIMCMD_INT // the anim cmd observer's last parameter is int, so notifyEventAnimCmd overrides it
 #define SO_ATTACK_PLAIN_OFFSET // BYTES: setInfo copies the attack data's offset as three words
 #define SO_COLLISION_ATTACK_DATA_PLAIN_BITFIELDS // BYTES: and its bitfield words one by one
-#define SO_LOG_PLAIN_COPY // BYTES: the stored collision log is copied field by field, its position as three floats
-#define MT_VEC2F_LENGTH_SQ_CONST // MATCH-ONLY: see mt_vector.h; the angle helper takes const vectors
-#define SO_DAMAGE_EFFECTOR_ACCESSER_FIRST // BYTES: the accesser is loaded before the floats of reqCommonEffect
 #include <so/damage/so_damage_module_impl.h>
 #include <so/damage/so_damage_event_presenter.h>
 #include <so/so_module_accesser.h>
 #include <gf/gf_task_scheduler.h>
 #include <so/so_external_value_accesser.h>
+#include <so/so_value_accesser.h>
 #include <so/stageobject.h>
 #include <types.h>
 
+#include <ac/ac_anim_cmd_impl.h>
 #include <mt/mt_vector.h>
 #include <nw4r/math/math_arithmetic.h>
 #include <so/collision/so_collision_attack_module_impl.h>
 #include <so/model/so_model_module_simple.h>
-#include <ac/ac_anim_cmd_impl.h>
-#include <so/so_value_accesser.h>
 
 // HYPOTHESIS: field names of the unnamed parts follow the header; _160 is two floats' worth of unknown data.
 
@@ -98,8 +97,8 @@ public:
     virtual float getReactionMul();
 };
 
-// HYPOTHESIS: the damage formula's constants (labels: their real names are unknown). The code uses them by value, so the
-// function pool holds a second copy; the original evaluates the formula in the order named constants give, not literals.
+// The constants of the reaction formula (labels: their real names are unknown). BYTES: they lead the unit's .rodata, and the literal pool order of
+// setGroundDamage needs named constants in the formula.
 extern const float lbl_27_rodata_7F0 = 10.0f;
 extern const float lbl_27_rodata_7F4 = 0.1f;
 extern const float lbl_27_rodata_7F8 = 0.05f;
@@ -116,23 +115,22 @@ static const u8 s_attributeUsesWeight[24] = {
     1, 1, 1, 1, 0, 1, 0, 0,
 };
 
-// Angle between two 2D vectors in radians (acos of the clamped normalized dot product).
-// HYPOTHESIS: inline helper in the original (the same code appears in soDamageTransactorActor).
-static inline float vec2Angle(const Vec2f& a, const Vec2f& b) {
-    float angle;
-    float lengthProduct = a.lengthSq() * b.lengthSq();
-    if (0.0f == lengthProduct) {
-        angle = 0.0f;
-    } else {
-        float dot = a.m_x * b.m_x + a.m_y * b.m_y;
-        float c = dot * rsqrtf(lengthProduct);
-        float hi = 1.0f;
-        float lo = -1.0f;
-        lo = nw4r::math::FSelect(c - lo, c, lo);
-        lo = nw4r::math::FSelect(lo - hi, hi, lo);
-        angle = acos(lo);
+// Angle between two 2D vectors in radians (acos of the clamped normalized dot product): map name vec2fAngle, a DOL
+// function that the original inlines here (as sora_enemy's damage unit does).
+static inline float vec2fAngle(const Vec2f* a, const Vec2f* b) {
+    float bLengthSq = b->m_x * b->m_x + b->m_y * b->m_y;
+    float aLengthSq = a->m_x * a->m_x + a->m_y * a->m_y;
+    float product = aLengthSq * bLengthSq;
+    if (0.0f == product) {
+        return 0.0f;
     }
-    return angle;
+    float dot = a->m_x * b->m_x + a->m_y * b->m_y;
+    float cosine = dot * rsqrtf(product);
+    float upper = 1.0f;
+    float lower = -1.0f;
+    float lowerBounded = nw4r::math::FSelect(cosine - lower, cosine, lower);
+    float clamped = nw4r::math::FSelect(lowerBounded - upper, upper, lowerBounded);
+    return acos(clamped);
 }
 
 // HYPOTHESIS: reconstructed interfaces of the team module (untyped in the headers); only the slots called here are known.
@@ -266,7 +264,7 @@ bool soDamageModuleImpl::check(bool damageChecked) {
             }
             if (m_isDamageLock == 0) {
                 soInstanceManagerFullProperty<soDamageEventObserver*>* observerList = soEventPresenter<soDamageEventObserver>::getObserverList();
-                for (int j = 0; j < (int)observerList->size(); j++) {
+                for (int j = 0; j < static_cast<int>(observerList->size()); j++) {
                     observerList->atIndex(j)->notifyEventOnDamage(damage, result, m_moduleAccesser);
                 }
             }
@@ -282,7 +280,7 @@ bool soDamageModuleImpl::check(bool damageChecked) {
         if (0.0f != damage->m_damageAdd_) {
             storeDamage(damage, damage->m_damageAdd_);
             soInstanceManagerFullProperty<soDamageEventObserver*>* observerList = soEventPresenter<soDamageEventObserver>::getObserverList();
-            for (int j = 0; j < (int)observerList->size(); j++) {
+            for (int j = 0; j < static_cast<int>(observerList->size()); j++) {
                 observerList->atIndex(j)->notifyEventAddDamage(damage, m_moduleAccesser);
             }
             damage->m_damageAdd_ = 0.0f;
@@ -321,7 +319,7 @@ bool soDamageModuleImpl::setGroundDamage(u32 touchKind, soCollisionAttackData* a
     float power = (float)attackData->m_power;
     if (attackData->m_vector == 361) {
         Vec2f normal = m_moduleAccesser->getGroundModule().getTouchNormal(touchKind, 0);
-        float angle = vec2Angle(normal, Vec2f(1.0f, 0.0f));
+        float angle = vec2fAngle(&normal, &Vec2f(1.0f, 0.0f));
         attackData->m_vector = (int)(57.29578f * angle);
     }
     if (reinterpret_cast<soGlowModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_glowModule)->isPowerBoostActive() == 1) {
@@ -337,25 +335,27 @@ bool soDamageModuleImpl::setGroundDamage(u32 touchKind, soCollisionAttackData* a
         damage->m_damage = damage->m_damage + damageAdd;
     }
     damage->m_powerMax = power;
-    float dmg = getTransactor()->getDamageForReaction(damage->m_damage, m_moduleAccesser);
+    float kb = getTransactor()->getDamageForReaction(m_moduleAccesser, damage->m_damage);
     float weightMul;
     if (s_attributeUsesWeight[attackData->m_attribute]) {
         weightMul = getWeightReactionMul(attackData);
     } else {
         weightMul = 1.0f;
     }
-    float kb;
     if (attackData->m_reactionFix != 0) {
         kb = (float)attackData->m_reactionAdd
             + (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * (1.0f + lbl_27_rodata_7F8 * (lbl_27_rodata_7F0 * (float)attackData->m_reactionFix)))))
             * (lbl_27_rodata_804 * (float)attackData->m_reactionEffect);
     } else {
+        float damageTerm = lbl_27_rodata_7F4 * kb + lbl_27_rodata_7F8 * (kb * power);
         kb = (float)attackData->m_reactionAdd
-            + (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * (lbl_27_rodata_7F4 * dmg + lbl_27_rodata_7F8 * (dmg * power)))))
-            * (lbl_27_rodata_804 * (float)attackData->m_reactionEffect);
+            + (lbl_27_rodata_804 * (float)attackData->m_reactionEffect)
+            * (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * damageTerm)));
     }
     float abnormalMul = reinterpret_cast<soAbnormalModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_abnormalModule)->getReactionMul();
-    float mul = 1.0f * (m_reactionMul2nd * getReactionMul(attackData, 0, -1));
+    float mul = m_reactionMul2nd * getReactionMul(attackData, 0, -1);
+    float attackReactionMul = 1.0f;
+    mul = mul * attackReactionMul;
     mul *= abnormalMul;
     kb *= mul;
     kb -= getReactionSub(attackData, 0, -1);
@@ -378,11 +378,11 @@ bool soDamageModuleImpl::setGroundDamage(u32 touchKind, soCollisionAttackData* a
     if (damageAdd > 0.0f || damage->m_reaction > 0.0f) {
         soCollisionLog log;
         // HYPOTHESIS: a fake collision log (no attacker task) is stored with the ground damage
-        log.unk8 = 0;
+        log._8 = 0;
         log.m_taskId = -1;
-        log.m_pos.m_x = damage->m_pos.m_x;
-        log.m_pos.m_y = damage->m_pos.m_y;
-        log.m_pos.m_z = damage->m_pos.m_z;
+        log.m_pos[0] = damage->m_pos.m_x;
+        log.m_pos[1] = damage->m_pos.m_y;
+        log.m_pos[2] = damage->m_pos.m_z;
         log.m_taskCategory = 0;
         log.m_teamNo = -1;
         log.m_kind = 0;
@@ -397,14 +397,14 @@ bool soDamageModuleImpl::setGroundDamage(u32 touchKind, soCollisionAttackData* a
         log._41 = 0;
         log._42 = 0;
         damage->m_collisionLog = log;
-        damaged = onGroundDamage();
+        damaged = onGroundDamage(0);
         m_moduleAccesser->getSoundModule().playHitSE(damage->m_powerMax, &damage->m_attackData);
         if (attackData->m_noEffect == 0) {
             m_effector->reqCommonEffect(m_moduleAccesser, damage->m_powerMax, damage->m_reaction, damage->m_lr, attackData, &damage->m_collisionLog);
         }
         if (m_isDamageLock == 0) {
             soInstanceManagerFullProperty<soDamageEventObserver*>* observerList = soEventPresenter<soDamageEventObserver>::getObserverList();
-            for (int i = 0; i < (int)observerList->size(); i++) {
+            for (int i = 0; i < static_cast<int>(observerList->size()); i++) {
                 observerList->atIndex(i)->notifyEventOnDamage(damage, damaged, m_moduleAccesser);
             }
         }
@@ -417,15 +417,14 @@ soDamageTransactor* soDamageModuleImpl::getTransactor() {
     return m_transactor;
 }
 
-bool soDamageModuleImpl::onGroundDamage() {
+bool soDamageModuleImpl::onGroundDamage(u32 damageIndex) {
     return false;
 }
 
-bool soDamageModuleImpl::setForceDamage(StageObject* stageObject, Vec3f* pos, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo) {
-    u32 defenderTaskId;
+bool soDamageModuleImpl::setForceDamage(StageObject* stageObject, Vec3f* __restrict pos, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo) {
+    u32 defenderTaskId = m_moduleAccesser->m_stageObject->m_taskId;
     soDamage* damage;
     bool damaged = false;
-    defenderTaskId = m_moduleAccesser->m_stageObject->m_taskId;
     damage = &m_damageArray->at(damageIndex);
     soCollisionAttackModule* attackModule = soExternalValueAccesser::getCollisionAttackModule(stageObject);
     soCollisionAttackData* attackData = attackModule->getData(collisionIndex, getAbsolute);
@@ -444,25 +443,26 @@ bool soDamageModuleImpl::setForceDamage(StageObject* stageObject, Vec3f* pos, u3
     }
     damage->m_powerMax = power;
     float reactionMul = attackModule->getReactionMul(collisionIndex);
-    float dmg = getTransactor()->getDamageForReaction(damage->m_damage, m_moduleAccesser);
+    float kb = getTransactor()->getDamageForReaction(m_moduleAccesser, damage->m_damage);
     float weightMul;
     if (s_attributeUsesWeight[attackData->m_attribute]) {
         weightMul = getWeightReactionMul(attackData);
     } else {
         weightMul = 1.0f;
     }
-    float kb;
     if (attackData->m_reactionFix != 0) {
         kb = (float)attackData->m_reactionAdd
             + (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * (1.0f + lbl_27_rodata_7F8 * (lbl_27_rodata_7F0 * (float)attackData->m_reactionFix)))))
             * (lbl_27_rodata_804 * (float)attackData->m_reactionEffect);
     } else {
+        float damageTerm = lbl_27_rodata_7F4 * kb + lbl_27_rodata_7F8 * (kb * power);
         kb = (float)attackData->m_reactionAdd
-            + (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * (lbl_27_rodata_7F4 * dmg + lbl_27_rodata_7F8 * (dmg * power)))))
-            * (lbl_27_rodata_804 * (float)attackData->m_reactionEffect);
+            + (lbl_27_rodata_804 * (float)attackData->m_reactionEffect)
+            * (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * damageTerm)));
     }
     float abnormalMul = reinterpret_cast<soAbnormalModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_abnormalModule)->getReactionMul();
-    float mul = reactionMul * (m_reactionMul2nd * getReactionMul(attackData, damageIndex, -1));
+    float mul = m_reactionMul2nd * getReactionMul(attackData, damageIndex, -1);
+    mul = reactionMul * mul;
     mul *= abnormalMul;
     kb *= mul;
     kb -= getReactionSub(attackData, damageIndex, -1);
@@ -476,18 +476,16 @@ bool soDamageModuleImpl::setForceDamage(StageObject* stageObject, Vec3f* pos, u3
     damage->m_pos = *pos;
     damage->m_speed.m_x = damage->m_speed.m_y = 0.0f;
     soPostureModule& posture = m_moduleAccesser->getPostureModule();
-    float lr = posture.getLr();
-    Vec3f postureCenter = posture.getPos();
-    damage->m_lr = getDamageLr(postureCenter.m_x, lr, attackModule, attackData, collisionIndex, getAbsolute);
+    damage->m_lr = getDamageLr(posture.getPos().m_x, posture.getLr(), attackModule, attackData, collisionIndex, getAbsolute);
     if (damageAdd > 0.0f || damage->m_reaction > 0.0f) {
         soCollisionLog log;
         // HYPOTHESIS: a fake collision log describing the forcing object is stored with the damage
-        log.unk8 = 0;
+        log.m_pos[0] = damage->m_pos.m_x;
+        log.m_pos[1] = damage->m_pos.m_y;
+        log.m_pos[2] = damage->m_pos.m_z;
         log.m_taskId = stageObject->m_taskId;
-        log.m_pos.m_x = damage->m_pos.m_x;
-        log.m_pos.m_y = damage->m_pos.m_y;
-        log.m_pos.m_z = damage->m_pos.m_z;
         log.m_taskCategory = (gfTask::Category)stageObject->m_taskCategory;
+        log._8 = 0;
         log.m_teamNo = -1;
         log.m_kind = 0;
         log._35 = 0;
@@ -510,7 +508,7 @@ bool soDamageModuleImpl::setForceDamage(StageObject* stageObject, Vec3f* pos, u3
         }
         if (m_isDamageLock == 0) {
             soInstanceManagerFullProperty<soDamageEventObserver*>* observerList = soEventPresenter<soDamageEventObserver>::getObserverList();
-            for (int i = 0; i < (int)observerList->size(); i++) {
+            for (int i = 0; i < static_cast<int>(observerList->size()); i++) {
                 observerList->atIndex(i)->notifyEventOnDamage(damage, damaged, m_moduleAccesser);
             }
         }
@@ -588,7 +586,7 @@ bool soDamageModuleImpl::isReaction() {
     return false;
 }
 
-void soDamageModuleImpl::notifyEventCollisionHit(float power, soCollisionAttackData* attackData, u32 index, int unk, soModuleAccesser* moduleAccesser, soCollisionLog* collisionLog) {
+void soDamageModuleImpl::notifyEventCollisionHit(float power, soCollisionAttackData* attackData, u32 index, int unk, soModuleAccesser* moduleAccesser, soCollisionLog* __restrict collisionLog) {
     u8 unk29 = static_cast<u8>(collisionLog->_41);
     if (unk29 != 1) {
         float damage = power * m_damageMul * getDamageMul();
@@ -601,7 +599,8 @@ void soDamageModuleImpl::notifyEventCollisionHit(float power, soCollisionAttackD
             m_damageArray->at(index).m_powerMax = damage;
         }
         if (collisionLog->m_isAbsolute == 1) {
-            if (reinterpret_cast<soCaptureModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_captureModule)->getCaptureTaskId() == (u32)collisionLog->m_taskId) {
+            u32 captureTaskId = reinterpret_cast<soCaptureModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_captureModule)->getCaptureTaskId();
+            if (captureTaskId == (u32)collisionLog->m_taskId) {
                 soDamage& d = m_damageArray->at(index);
                 d.m_isFlinchFlag = true;
             }
@@ -613,9 +612,7 @@ float soDamageModuleImpl::getDamageMul() {
     return 1.0f;
 }
 
-float soDamageModuleImpl::getDamageLr(float posX, float lr, void* attackModulePtr, void* attackDataPtr, int index, int isAbsolute) {
-    soCollisionAttackModule* attackModule = (soCollisionAttackModule*)attackModulePtr;
-    soCollisionAttackData* attackData = (soCollisionAttackData*)attackDataPtr;
+float soDamageModuleImpl::getDamageLr(float posX, float lr, soCollisionAttackModule* attackModule, const soCollisionAttackData* attackData, int index, bool isAbsolute) {
     switch (attackData->m_lrCheck) {
     case 1:
         {
@@ -686,7 +683,7 @@ void soDamageModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusK
     m_noReactionModule.resetModeStatus();
 }
 
-void soDamageModuleImpl::notifyEventCollisionHit2nd(soCollisionAttackModule* attackModule, soCollisionLog* collisionLog, u32 groupIndex, float posX, float collisionLr, soModuleAccesser* moduleAccesser, bool unk) {
+void soDamageModuleImpl::notifyEventCollisionHit2nd(soCollisionAttackModule* attackModule, soCollisionLog* __restrict collisionLog, u32 groupIndex, float posX, float collisionLr, soModuleAccesser* moduleAccesser, bool unk) {
     u8 damageIndex;
     u8 collisionIndex = collisionLog->m_collsionIndex;
     soCollisionAttackData* attackData = attackModule->getData(collisionIndex, collisionLog->m_isAbsolute);
@@ -703,27 +700,28 @@ void soDamageModuleImpl::notifyEventCollisionHit2nd(soCollisionAttackModule* att
     soDamage* damage = &m_damageArray->at(groupIndex);
     damageIndex = collisionLog->m_damageIndex;
     float reactionMul = attackModule->getReactionMul(collisionIndex);
-    float dmg = getTransactor()->getDamageForReaction(damage->m_damage + damage->m_damageAdd, m_moduleAccesser);
-    float basePower = attackModule->getBasePower(collisionIndex, collisionLog->m_isAbsolute);
+    float kb = getTransactor()->getDamageForReaction(m_moduleAccesser, damage->m_damage + damage->m_damageAdd);
+    float tmp = attackModule->getBasePower(collisionIndex, collisionLog->m_isAbsolute);
     float weightMul;
     if (s_attributeUsesWeight[attackData->m_attribute]) {
         weightMul = getWeightReactionMul(attackData);
     } else {
         weightMul = 1.0f;
     }
-    float kb;
     if (attackData->m_reactionFix != 0) {
         kb = (float)attackData->m_reactionAdd
             + (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * (1.0f + lbl_27_rodata_7F8 * (lbl_27_rodata_7F0 * (float)attackData->m_reactionFix)))))
             * (lbl_27_rodata_804 * (float)attackData->m_reactionEffect);
     } else {
+        float damageTerm = lbl_27_rodata_7F4 * kb + lbl_27_rodata_7F8 * (kb * tmp);
         kb = (float)attackData->m_reactionAdd
-            + (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * (lbl_27_rodata_7F4 * dmg + lbl_27_rodata_7F8 * (dmg * basePower)))))
-            * (lbl_27_rodata_804 * (float)attackData->m_reactionEffect);
+            + (lbl_27_rodata_804 * (float)attackData->m_reactionEffect)
+            * (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * damageTerm)));
     }
-    float abnormalMul = reinterpret_cast<soAbnormalModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_abnormalModule)->getReactionMul();
-    float mul = reactionMul * (m_reactionMul2nd * getReactionMul(attackData, groupIndex, damageIndex));
-    mul *= abnormalMul;
+    tmp = reinterpret_cast<soAbnormalModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_abnormalModule)->getReactionMul();
+    float mul = m_reactionMul2nd * getReactionMul(attackData, groupIndex, damageIndex);
+    mul = reactionMul * mul;
+    mul *= tmp;
     kb *= mul;
     kb -= getReactionSub(attackData, groupIndex, damageIndex);
     if (kb < 0.0f) {
@@ -731,7 +729,7 @@ void soDamageModuleImpl::notifyEventCollisionHit2nd(soCollisionAttackModule* att
     } else if (kb > lbl_27_rodata_808) {
         kb = lbl_27_rodata_808;
     }
-    float power = attackModule->getPower(collisionIndex, collisionLog->m_isAbsolute);
+    tmp = attackModule->getPower(collisionIndex, collisionLog->m_isAbsolute);
     float lr = getDamageLr(posX, collisionLr, attackModule, attackData, collisionIndex, collisionLog->m_isAbsolute);
     if (kb > damage->m_reaction) {
         damage->m_collisionLog = *collisionLog;
@@ -744,7 +742,7 @@ void soDamageModuleImpl::notifyEventCollisionHit2nd(soCollisionAttackModule* att
         damage->m_lr = lr;
     }
     if (attackData->m_noEffect == 0) {
-        m_effector->reqCommonEffect(m_moduleAccesser, power, kb, lr, attackData, collisionLog);
+        m_effector->reqCommonEffect(m_moduleAccesser, tmp, kb, lr, attackData, collisionLog);
     }
 }
 
@@ -760,7 +758,6 @@ bool soDamageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* m
     if (acmd->getType() <= -1 || acmd->getType() >= 5) {
         return false;
     }
-    float damage;
     switch (acmd->getType()) {
     case 0: {
         soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
@@ -772,7 +769,7 @@ bool soDamageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* m
         }
         acShiftCmdArg(args);
         float reaction = -1.0f;
-        float powerMax = -1.0f;
+        float power = -1.0f;
         if (mode == 2) {
             if (args.isEmpty() == true) {
                 return true;
@@ -789,14 +786,14 @@ bool soDamageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* m
                 return true;
             }
             if (acGetCmdArg(args, 0).getArgType() == 1) {
-                powerMax = acGetCmdArg(args, 0).getFloatData();
+                power = acGetCmdArg(args, 0).getFloatData();
             } else if (acGetCmdArg(args, 0).getArgType() == 5) {
-                powerMax = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
+                power = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
             } else {
                 return true;
             }
         }
-        m_noReactionModule.set(reaction, powerMax, false, mode);
+        m_noReactionModule.set(reaction, power, false, mode);
         return true;
     }
     case 1: {
@@ -825,6 +822,7 @@ bool soDamageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* m
     case 3:
     case 4: {
         soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        float damage = 0.0f;
         if (acGetCmdArg(args, 0).getArgType() == 1) {
             damage = acGetCmdArg(args, 0).getFloatData();
         } else if (acGetCmdArg(args, 0).getArgType() == 5) {
@@ -850,8 +848,9 @@ bool soDamageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* m
         }
         return true;
     }
+    default:
+        return false;
     }
-    return false;
 }
 
 void soDamageModuleImpl::setDamageLock(bool lock) {
@@ -969,13 +968,3 @@ bool soDamageModuleImpl::preProcessCheckDamage() {
 
 void soDamageModuleImpl::reqDamageShake() {
 }
-
-// TODO: clean up, give variables real names
-namespace jj_6059C {
-extern "C" void fn_27_5F8A4(void*);
-
-extern "C" void fn_27_6059C(void* self) {
-    fn_27_5F8A4(reinterpret_cast<u8*>(self) - 0x30);
-}
-}
-

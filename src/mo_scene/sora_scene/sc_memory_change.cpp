@@ -1,27 +1,32 @@
+#define SC_MELEE_FULL
+#define FT_MANAGER_LOADER_ARGS
+#define MU_MENU_EXCHANGE_GM_CHARACTER_KIND
 #include <ec/ec_mgr.h>
-#define SC_MEMORY_CHANGE_ADD_SLOT
 #include <ft/ft_manager.h>
-#undef SC_MEMORY_CHANGE_ADD_SLOT
 #include <ft/ft_system.h>
 #include <gf/gf_archive.h>
 #include <gf/gf_boot_task.h>
 #include <gf/gf_file_io.h>
 #include <gf/gf_heap_manager.h>
+#include <gf/gf_memory_pool.h>
 #include <gf/gf_module.h>
 #include <gf/gf_scene.h>
 #include <gm/gm_global.h>
 #include <gm/gm_global_mode_melee.h>
 #include <it/it_manager.h>
 #include <memory.h>
-#define SC_MEMORY_CHANGE_MENU_API
+#include <ms/ms_resfont.h>
 #include <mu/menu.h>
-#undef SC_MEMORY_CHANGE_MENU_API
+#include <mu/mu_msg_font_mngr.h>
 #include <mu/mu_resource_loader.h>
 #include <mu/wifi/mu_wifi_interface.h>
 #include <sc/sc_melee_local.h>
 #include <sc/sc_memory_change.h>
-#include <st/loader/st_loader_player.h>
 #include <snd/snd_system.h>
+#include <st/loader/st_loader_info.h>
+#include <st/loader/st_loader_player.h>
+#include <st/loader/st_loader_stage.h>
+#include <st/st_decentralization_nand_loader.h>
 #include <revolution/CX/CXCompression.h>
 #include <revolution/OS/OSCache.h>
 #include <revolution/os.h>
@@ -29,9 +34,42 @@
 #include <st/loader/st_loader_manager.h>
 #include <types.h>
 
-// A word of the sora_scene data the memory change scene starts with.
-// TODO: clean up - name it (its owner unit is not decompiled).
-extern void* lbl_1_data_128;
+// Functions of the main module without a name in the map: make and remove the heaps of a table, read a file into an
+// archive (gfArchive::readFileRequest), hand an effect pack to the effect manager and tell the online play whether the
+// fighters are loaded.
+extern "C" void fn_800244C4(const void* heapInfos);
+extern "C" void fn_80024790(const void* heapInfos);
+extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
+extern "C" void fn_8005EA4C(ecMgr* mgr, int resourceId, void* data, u32 size, int unk1, int unk2);
+extern "C" void fn_800DA0B4(u8 status);
+
+// The heap tables of the memory layouts (sora, gf_heap_layout).
+extern const char lbl_80421AD8[];
+extern const char lbl_80421CB8[];
+extern const char lbl_80421DB0[];
+extern const char lbl_80421E60[];
+extern const char lbl_80421E80[];
+extern const char lbl_80421F20[];
+extern const char lbl_80421FF0[];
+extern const char lbl_804220A0[];
+extern const char lbl_804220C0[];
+extern const char lbl_804220E0[];
+extern const char lbl_804221A0[];
+extern const char lbl_804221E8[];
+extern const char lbl_80422238[];
+extern const char lbl_80422288[];
+extern const char lbl_804222D8[];
+extern const char lbl_80422378[];
+extern const char lbl_804223B8[];
+extern const char lbl_80422498[];
+
+extern gfBootItemArchive* lbl_8059FFB8;
+
+// sora_melee: a helper of stLoaderPlayer without a name yet.
+// TODO: clean up - name it.
+extern "C" bool fn_27_23EB6C(stLoaderPlayer* loader);
+extern "C" bool fn_1_385C(bool wait);
+extern "C" u32 fn_1_3C68(scResourceLoader* loader, int heap, const char* path, gfArchive* archive, int size);
 
 // A static pair of the module that its initializer function fills in (the same shape as the one of scCharacterRoll).
 // HYPOTHESIS: the names; the pairs are not read in this unit.
@@ -43,208 +81,1274 @@ struct scMemoryChangeEntry {
 static scMemoryChangeEntry s_entryHidden(0xFF, 0);
 static scMemoryChangeEntry s_entryShown(0xFF, 1);
 
-// HYPOTHESIS: the loader and the archive of the menu pack that the scene module keeps (bss words 0x18, 0x1C).
-static scResourceLoader* lbl_1_bss_18;
-static gfArchive* lbl_1_bss_1C;
-
-// Reads the packs that the menu shares and copies the ones of the NAND cache (HYPOTHESIS: from the name and the calls of
-// loadFiles); the first two pairs of words are the state word and the line loadFiles and loadFiles2 go on from.
-class stDecentralizationNandLoader {
-public:
-    void* m_unk0;
-    int m_unk4;
-    void* m_unk8;
-    int m_unkC;
-    u8 m_unk10; // loadFiles2 is done
-    u8 m_unk11;
-    u8 m_unk12; // loadFiles is done
-    u8 m_unk13;
-    gfArchive* m_unk14;
-    gfArchive* m_unk18;
-    gfFileIOHandle m_unk1C;
-    gfFileIOHandle m_unk20;
-    u32 m_unk24;
-    u32 m_unk28;
-    u32 m_unk2C;
-    u8 m_unk30;
-    void* m_unk34;
-
-    inline stDecentralizationNandLoader();
-    void loadFiles(u32 kind, Heaps::HeapType heap, Heaps::HeapType resHeap);
-    void loadFiles2(u32 kind, Heaps::HeapType heap, Heaps::HeapType resHeap);
-};
-static_assert(sizeof(stDecentralizationNandLoader) == 0x38, "Class is wrong size!");
-static stDecentralizationNandLoader* lbl_1_bss_20;
-
-stDecentralizationNandLoader::stDecentralizationNandLoader()
-    : m_unk0(lbl_1_data_128), m_unk4(0), m_unk8(lbl_1_data_128), m_unkC(0) {
-    lbl_1_bss_20 = this;
-    m_unk0 = lbl_1_data_128;
-    m_unk4 = 0;
-    m_unk10 = 0;
-    m_unk11 = 0;
-    m_unk12 = 0;
-    m_unk13 = 0;
-    m_unk24 = 0;
-    m_unk28 = 0;
-    m_unk2C = 0;
-    m_unk30 = 0;
-    m_unk34 = NULL;
-}
+// HYPOTHESIS: the loader and the archive of the menu pack that the scene module keeps, and the loader of the common packs.
+scResourceLoader* lbl_1_bss_18;
+gfArchive* lbl_1_bss_1C;
+stDecentralizationNandLoader* lbl_1_bss_20;
 
 scMemoryChange* scMemoryChange::create() {
     return new (Heaps::GlobalMode) scMemoryChange();
 }
 
 scMemoryChange::scMemoryChange() : gfScene("scMemoryChange") {
-    m_unk8 = lbl_1_data_128;
-    m_step = 0;
-    m_unk1C = lbl_1_data_128;
-    m_unk20 = 0;
     m_unk18 = 0;
-    m_unk10[0] = 2;
-    m_unk10[1] = 2;
-    m_unk13_0 = 0;
-    m_unk13_1 = 0;
-    m_unk13_2 = 0;
-    m_unk13_3 = 0;
-    m_unk13_4 = 0;
-    m_unk13_5 = 0;
-    m_unk13_6 = 0;
-    m_unk13_7 = 0;
-    m_unk14_0 = 0;
-    m_unk14_1 = 0;
-    m_unk14_2 = 0;
-    m_unk14_3 = 0;
-    m_unk14_4 = 0;
-    m_unk14_5 = 0;
-    m_unk14_6 = 0;
-    m_unk15 = 0;
-    m_unk16 = 0;
+    m_prevLayout = 2;
+    m_layout = 2;
+    m_isLayout8 = 0;
+    m_isLayout10 = 0;
+    m_isAdvStageLoaded = 0;
+    m_isEnemyLoaded = 0;
+    m_isLayout6 = 0;
+    m_flag13_2 = 0;
+    m_isLayout13 = 0;
+    m_isFont15 = 0;
+    m_isFont16 = 0;
+    m_isLayout14 = 0;
+    m_isLayout15 = 0;
+    m_isLayout16 = 0;
+    m_flag14_3 = 0;
+    m_isZakoSlots = 0;
+    m_isLayout17 = 0;
+    m_font15 = 0;
+    m_font16 = 0;
     m_unk12 = 0;
     lbl_1_bss_18 = NULL;
     lbl_1_bss_1C = NULL;
-    m_unk38 = NULL;
-    lbl_1_bss_18 = new (Heaps::HeapType(0x2E)) scResourceLoader();
-    lbl_1_bss_1C = new (Heaps::HeapType(0x2E)) gfArchive();
-    m_unk38 = new (Heaps::HeapType(0x2E)) stDecentralizationNandLoader();
-    m_unk1C = lbl_1_data_128;
-    m_unk20 = 0;
+    m_nandLoader = NULL;
+    lbl_1_bss_18 = new (Heaps::GlobalMode) scResourceLoader();
+    lbl_1_bss_1C = new (Heaps::GlobalMode) gfArchive();
+    m_nandLoader = new (Heaps::GlobalMode) stDecentralizationNandLoader();
+    m_handle1 = scMeleeHandle();
     for (int i = 0; i < 4; i++) {
-        m_unk28[i] = -1;
+        m_slots[i] = -1;
     }
 }
 
 void scMemoryChange::start() {
     stLoaderManager::create();
-    m_unk8 = lbl_1_data_128;
-    m_step = 0;
+    m_handle0 = scMeleeHandle();
     m_unk12 = 0;
 }
 
-s32 scMemoryChange::exit() {
+// Runs the change of the memory layout step by step: waits for the fighters, removes what the new layout has no heaps
+// for, makes the new heaps and loads the modules and the loaders again.
+// HYPOTHESIS: the original is a coroutine whose steps are source line numbers (they are kept).
+s32 scMemoryChange::process() {
+    u32 request[1];
+    request[0] = *g_stLoaderManager->unk40;
+    switch (m_handle0.m_val) {
+    case 0:
+        m_handle0 = scMeleeHandle(1, 0xF8);
+    case 0xF8:
+        m_layout = gfSceneManager::getInstance()->m_memoryLayout;
+        m_flag14_3 = 0;
+        if (m_layout != 2) {
+            lbl_1_bss_1C->release();
+            lbl_1_bss_18->freeResource();
+        }
+        if (m_layout == 8) {
+            m_layout = 0;
+            m_isLayout8 = 1;
+        } else {
+            if (m_isLayout8) {
+                if (g_stLoaderManager != NULL) {
+                    for (int i = 0; i < 7; i++) {
+                        if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
+                            g_stLoaderManager->m_loaderPlayers[i]->_0x54[1] = 0;
+                        }
+                    }
+                }
+            }
+            m_isLayout8 = 0;
+        }
+        if (m_layout == 10) {
+            m_layout = 0;
+            m_isLayout10 = 1;
+        } else {
+            m_isLayout10 = 0;
+        }
+        if (m_layout == 6) {
+            m_layout = 1;
+            m_isLayout6 = 1;
+        } else {
+            m_isLayout6 = 0;
+        }
+        if (m_layout == 17) {
+            m_layout = 13;
+            m_isLayout17 = 1;
+        } else {
+            m_isLayout17 = 0;
+        }
+        if (m_layout == 13) {
+            m_layout = 3;
+            m_isLayout13 = 1;
+        } else {
+            m_isLayout13 = 0;
+        }
+        if (m_layout == 14) {
+            m_layout = 3;
+            m_isLayout14 = 1;
+        } else {
+            m_isLayout14 = 0;
+        }
+        if (m_layout == 15) {
+            m_layout = 2;
+            m_isLayout15 = 1;
+        } else if (m_isLayout15 == 1) {
+            m_flag14_3 = 1;
+            m_isLayout15 = 0;
+        }
+        if (m_layout == 16) {
+            m_layout = 2;
+            m_isLayout16 = 1;
+        } else if (m_isLayout16 == 1) {
+            m_flag14_3 = 1;
+            m_isLayout16 = 0;
+        }
+        if (m_layout == 2) {
+            if (g_ftManager != NULL) {
+                g_ftManager->removeResourceAll();
+                while (!g_ftManager->isResourceRemoveSync()) {
+                    m_handle0 = scMeleeHandle(1, 0x150);
+                    goto wait;
+                case 0x150:;
+                }
+            }
+        }
+        for (m_unk12 = 0; m_unk12 < 7; m_unk12++) {
+            if (g_stLoaderManager->m_loaderPlayers[m_unk12] != NULL && !g_stLoaderManager->m_loaderPlayers[m_unk12]->isEmpty()) {
+                while (g_stLoaderManager->m_loaderPlayers[m_unk12]->isLoading() == true) {
+                    m_handle0 = scMeleeHandle(1, 0x15B);
+                    goto wait;
+                case 0x15B:;
+                }
+            }
+        }
+        if (m_isZakoSlots == 1 && m_layout != 9) {
+            for (int i = 0; i < 4; i++) {
+                if (m_slots[i] != -1) {
+                    g_ftManager->removeSlot(m_slots[i]);
+                    m_slots[i] = -1;
+                }
+            }
+            m_isZakoSlots = 0;
+        }
+        request[0] &= ~0x100;
+        request[0] &= ~0x1000;
+        request[0] &= ~0x100000;
+        request[0] &= ~0x80;
+        request[0] &= ~0x200;
+        if ((m_layout == 1 || m_layout == 4 || m_layout == 5) && (m_prevLayout == 3 || m_prevLayout == 0 || m_prevLayout == 9)) {
+            request[0] &= ~0xF;
+            request[0] &= ~0x280;
+        }
+        if ((m_layout == 3 || m_layout == 0 || m_layout == 9) && (m_prevLayout == 1 || m_prevLayout == 4 || m_prevLayout == 5)) {
+            request[0] &= ~0xF;
+            request[0] &= ~0x280;
+        }
+        switch (m_layout) {
+        case 12:
+            request[0] &= ~0x800;
+            request[0] &= ~0x20000;
+            muMenu::freeMenuSound();
+        case 2:
+            request[0] &= ~0xDE000;
+            request[0] &= ~0x280;
+            request[0] &= ~0x7F;
+            request[0] &= ~0x20000;
+            break;
+        case 3:
+            request[0] &= ~0x200;
+        case 0:
+        case 9:
+            request[0] &= ~0xDE000;
+            if (m_isLayout8) {
+                request[0] &= ~0x800;
+            } else {
+                request[0] &= ~0x20000;
+            }
+            muMenu::freeMenuSound();
+            break;
+        case 11:
+            request[0] &= ~0xDE000;
+            if (m_isLayout8) {
+                request[0] &= ~0x800;
+            } else {
+                request[0] &= ~0x20000;
+            }
+            request[0] &= ~0x800;
+            muMenu::freeMenuSound();
+            break;
+        case 1:
+        case 5:
+        case 7:
+            request[0] &= ~0x4000;
+            request[0] &= ~0x10000;
+            request[0] &= ~0xA80;
+            request[0] &= ~0x20280;
+            request[0] &= ~0x7C;
+            request[0] &= ~0x400;
+            if (m_isLayout6) {
+                request[0] &= ~0x40000;
+                request[0] |= 0x800;
+            }
+            if (m_layout != 5) {
+                muMenu::freeMenuSound();
+            }
+            break;
+        case 4:
+            request[0] &= ~0x4000;
+            request[0] &= ~0x10000;
+            request[0] &= ~0xA80;
+            request[0] &= ~0x20280;
+            request[0] &= ~0x78;
+            request[0] &= ~0x400;
+            muMenu::freeMenuSound();
+            break;
+        }
+        g_stLoaderManager->sqSetupRequest(request);
+        while (!g_stLoaderManager->sqSetupSync(false)) {
+            m_handle0 = scMeleeHandle(1, 0x1C9);
+            goto wait;
+        case 0x1C9:;
+        }
+        if ((m_layout != 0 && m_layout != 9 && m_layout != 3) || m_isLayout13 == 1) {
+            if (g_ftManager != NULL) {
+                g_ftManager->removeTechniqResourceAll();
+                while (!g_ftManager->isResourceRemoveSync()) {
+                    m_handle0 = scMeleeHandle(1, 0x1D2);
+                    goto wait;
+                case 0x1D2:;
+                }
+            }
+        }
+        if (m_layout != 1 && m_layout != 7 && m_layout != 4 && m_layout != 5 && m_isAdvStageLoaded == 1) {
+            g_gfModuleManager->destroy("sora_adv_stage.rel");
+            m_isAdvStageLoaded = 0;
+        }
+        if (m_layout != 1 && m_layout != 7 && m_layout != 5 && m_isEnemyLoaded == 1) {
+            g_gfModuleManager->destroy("sora_enemy.rel");
+            m_isEnemyLoaded = 0;
+        }
+        switch (m_layout) {
+    case 11:
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+        }
+        if (m_prevLayout == 4) {
+            fn_80024790(lbl_804220E0);
+            fn_80024790(lbl_80421E80);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+            if (m_isFont15 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font15);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font15 = 0;
+                m_isFont15 = 0;
+            }
+            fn_80024790(lbl_804220A0);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 0 || m_prevLayout == 9) {
+            fn_80024790(lbl_80421CB8);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 1) {
+            fn_80024790(lbl_80421F20);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 5) {
+            fn_80024790(lbl_804221A0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 2) {
+            fn_80024790(lbl_804221E8);
+        }
+        fn_800244C4(lbl_804220C0);
+        if (!m_isFont16) {
+            g_MuMsgFontMngr.m_locked = false;
+            m_font16 = g_MuMsgFontMngr.loadFont(4, 0x31, 0);
+            g_MuMsgFontMngr.m_locked = true;
+            m_isFont16 = 1;
+        }
+        fn_800244C4(lbl_804223B8);
+        break;
+    case 2:
+    case 12:
+        if (m_prevLayout == 11) {
+            fn_80024790(lbl_804223B8);
+        }
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+        }
+        if (m_prevLayout == 4) {
+            fn_80024790(lbl_804220E0);
+            fn_80024790(lbl_80421E80);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 7) {
+            fn_80024790(lbl_80421FF0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+            if (m_isFont15 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font15);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font15 = 0;
+                m_isFont15 = 0;
+            }
+            fn_80024790(lbl_804220A0);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 0 || m_prevLayout == 9) {
+            fn_80024790(lbl_80421CB8);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 1) {
+            fn_80024790(lbl_80421F20);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 5) {
+            fn_80024790(lbl_804221A0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        fn_800244C4(lbl_804220C0);
+        if (!m_isFont16) {
+            g_MuMsgFontMngr.m_locked = false;
+            m_font16 = g_MuMsgFontMngr.loadFont(4, 0x31, 0);
+            g_MuMsgFontMngr.m_locked = true;
+            m_isFont16 = 1;
+        }
+        if (m_layout == 12) {
+            fn_80024790(lbl_804221E8);
+            fn_800244C4(lbl_80422498);
+            break;
+        }
+        if (m_isLayout15 == 1) {
+            fn_80024790(lbl_804221E8);
+            fn_800244C4(lbl_80422238);
+            break;
+        }
+        if (m_isLayout16 == 1) {
+            fn_80024790(lbl_804221E8);
+            fn_800244C4(lbl_80422288);
+            break;
+        }
+        if (m_flag14_3 == 1) {
+            fn_80024790(lbl_804221E8);
+        }
+        fn_800244C4(lbl_804221E8);
+        break;
+    case 5:
+        if (m_prevLayout == 11) {
+            fn_80024790(lbl_804223B8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 2) {
+            fn_80024790(lbl_804221E8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+            if (m_isFont15 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font15);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font15 = 0;
+                m_isFont15 = 0;
+            }
+            fn_80024790(lbl_804220A0);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 0 || m_prevLayout == 9) {
+            fn_80024790(lbl_80421CB8);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 1) {
+            fn_80024790(lbl_80421F20);
+        }
+        if (m_prevLayout == 4) {
+            g_ftManager->set2PGamesHeapLayout();
+            fn_80024790(lbl_804220E0);
+            fn_80024790(lbl_80421E80);
+        }
+        if (m_prevLayout == 7) {
+            fn_80024790(lbl_80421FF0);
+        }
+        fn_800244C4(lbl_80421DB0);
+        fn_800244C4(lbl_80421E60);
+        fn_800244C4(lbl_804220C0);
+        if (!m_isFont16) {
+            g_MuMsgFontMngr.m_locked = false;
+            m_font16 = g_MuMsgFontMngr.loadFont(4, 0x31, 0);
+            g_MuMsgFontMngr.m_locked = true;
+            m_isFont16 = 1;
+        }
+        fn_800244C4(lbl_804221A0);
+        break;
+    case 4:
+        if (m_prevLayout == 11) {
+            fn_80024790(lbl_804223B8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 2) {
+            fn_80024790(lbl_804221E8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+            if (m_isFont15 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font15);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font15 = 0;
+                m_isFont15 = 0;
+            }
+            fn_80024790(lbl_804220A0);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 0 || m_prevLayout == 9) {
+            fn_80024790(lbl_80421CB8);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 1) {
+            fn_80024790(lbl_80421F20);
+            fn_80024790(lbl_80421E60);
+        }
+        if (m_prevLayout == 5) {
+            fn_80024790(lbl_804221A0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+            fn_80024790(lbl_80421E60);
+        }
+        if (m_prevLayout == 7) {
+            fn_80024790(lbl_80421FF0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+            fn_80024790(lbl_80421E60);
+        }
+        fn_800244C4(lbl_80421DB0);
+        fn_800244C4(lbl_80421E80);
+        fn_800244C4(lbl_804220E0);
+        break;
+    case 1:
+        if (m_prevLayout == 11) {
+            fn_80024790(lbl_804223B8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 2) {
+            fn_80024790(lbl_804221E8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+            if (m_isFont15 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font15);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font15 = 0;
+                m_isFont15 = 0;
+            }
+            fn_80024790(lbl_804220A0);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 0 || m_prevLayout == 9) {
+            fn_80024790(lbl_80421CB8);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 4) {
+            g_ftManager->set2PGamesHeapLayout();
+            fn_80024790(lbl_804220E0);
+            fn_80024790(lbl_80421E80);
+        }
+        if (m_prevLayout == 5) {
+            fn_80024790(lbl_804221A0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 7) {
+            fn_80024790(lbl_80421FF0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        fn_800244C4(lbl_80421DB0);
+        fn_800244C4(lbl_80421E60);
+        fn_800244C4(lbl_80421F20);
+        break;
+    case 7:
+        if (m_prevLayout == 11) {
+            fn_80024790(lbl_804223B8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 2) {
+            fn_80024790(lbl_804221E8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+            if (m_isFont15 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font15);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font15 = 0;
+                m_isFont15 = 0;
+            }
+            fn_80024790(lbl_804220A0);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 0 || m_prevLayout == 9) {
+            fn_80024790(lbl_80421CB8);
+            fn_80024790(lbl_80421AD8);
+        }
+        if (m_prevLayout == 4) {
+            g_ftManager->set2PGamesHeapLayout();
+            fn_80024790(lbl_804220E0);
+        }
+        if (m_prevLayout == 5) {
+            fn_80024790(lbl_804221A0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 1) {
+            fn_80024790(lbl_80421F20);
+        }
+        fn_800244C4(lbl_80421DB0);
+        fn_800244C4(lbl_80421E60);
+        fn_800244C4(lbl_804220C0);
+        if (!m_isFont16) {
+            g_MuMsgFontMngr.m_locked = false;
+            m_font16 = g_MuMsgFontMngr.loadFont(4, 0x31, 0);
+            g_MuMsgFontMngr.m_locked = true;
+            m_isFont16 = 1;
+        }
+        fn_800244C4(lbl_80421FF0);
+        break;
+    case 0:
+    case 9:
+        if (m_prevLayout == 11) {
+            fn_80024790(lbl_804223B8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 2) {
+            fn_80024790(lbl_804221E8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 4) {
+            fn_80024790(lbl_804220E0);
+            fn_80024790(lbl_80421E80);
+            fn_80024790(lbl_80421E60);
+        }
+        if (m_prevLayout == 1) {
+            fn_80024790(lbl_80421F20);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 5) {
+            fn_80024790(lbl_804221A0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+            if (m_isFont15 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font15);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font15 = 0;
+                m_isFont15 = 0;
+            }
+            fn_80024790(lbl_804220A0);
+        }
+        fn_800244C4(lbl_80421AD8);
+        fn_800244C4(lbl_80421CB8);
+        break;
+    case 3:
+        if (m_prevLayout == 11) {
+            fn_80024790(lbl_804223B8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 12) {
+            fn_80024790(lbl_80422498);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 2) {
+            fn_80024790(lbl_804221E8);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+        }
+        if (m_prevLayout == 4) {
+            fn_80024790(lbl_804220E0);
+            fn_80024790(lbl_80421E80);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 1) {
+            fn_80024790(lbl_80421F20);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 5) {
+            fn_80024790(lbl_804221A0);
+            if (m_isFont16 == 1) {
+                g_MuMsgFontMngr.m_locked = false;
+                g_MuMsgFontMngr.unloadFont(m_font16);
+                g_MuMsgFontMngr.m_locked = true;
+                m_font16 = 0;
+                m_isFont16 = 0;
+            }
+            fn_80024790(lbl_804220C0);
+            fn_80024790(lbl_80421E60);
+            fn_80024790(lbl_80421DB0);
+        }
+        if (m_prevLayout == 3) {
+            fn_80024790(lbl_80422378);
+            fn_80024790(lbl_804222D8);
+        }
+        if (m_prevLayout == 0 || m_prevLayout == 9) {
+            fn_80024790(lbl_80421CB8);
+        }
+        fn_800244C4(lbl_80421AD8);
+        bool watch = m_isLayout17;
+        fn_800244C4(lbl_804220A0);
+        if (!m_isFont15) {
+            g_MuMsgFontMngr.m_locked = false;
+            m_font15 = g_MuMsgFontMngr.loadFont(1, 0x2F, watch);
+            g_MuMsgFontMngr.m_locked = true;
+            m_isFont15 = 1;
+        }
+        if (m_isLayout13) {
+            fn_800244C4(lbl_80422378);
+            break;
+        }
+        fn_800244C4(lbl_804222D8);
+        break;
+        }
+        while (!FontData::isNormalFontLoadedEx()) {
+            m_handle0 = scMeleeHandle(1, 0x35F);
+            goto wait;
+        case 0x35F:;
+        }
+        while (!FontData::isNormal2FontLoadedEx()) {
+            m_handle0 = scMeleeHandle(1, 0x360);
+            goto wait;
+        case 0x360:;
+        }
+        switch (m_layout) {
+        case 12:
+            request[0] |= 0x280;
+            break;
+        case 2:
+            request[0] |= 0x800;
+            break;
+        case 0:
+        case 3:
+            if (m_isLayout8) {
+                request[0] |= 0x20280;
+            } else {
+                request[0] |= 0xA80;
+            }
+            if (m_isLayout14 == 1) {
+                request[0] &= ~0x800;
+                request[0] &= ~0x20000;
+            }
+            request[0] |= 0x40F;
+            if (m_isLayout10) {
+                request[0] |= 0x1000;
+            }
+            if (m_layout == 3) {
+                request[0] &= ~0x200;
+            }
+            if (m_isLayout13) {
+                request[0] &= ~0x80;
+            }
+            break;
+        case 11:
+            if (m_isLayout8) {
+                request[0] |= 0x20280;
+            } else {
+                request[0] |= 0xA80;
+            }
+            request[0] |= 0x40F;
+            request[0] &= ~0x800;
+            request[0] |= 0x100000;
+            break;
+        case 4:
+            request[0] |= 0xDE000;
+            request[0] |= 0xF;
+            break;
+        case 1:
+        case 5:
+        case 7:
+            request[0] |= 0xDE000;
+            request[0] |= 0x3;
+            if (m_isLayout6) {
+                request[0] &= ~0x40000;
+                request[0] |= 0x800;
+            }
+            break;
+        case 9:
+            if (m_isLayout8) {
+                request[0] |= 0x20280;
+            } else {
+                request[0] |= 0xA80;
+            }
+            request[0] |= 0x47F;
+            break;
+        }
+        if (g_GameGlobal->m_modeMelee->m_meleeInitData.m_stageKind == 0x13 || g_GameGlobal->m_modeMelee->m_meleeInitData.m_stageKind == 0x19) {
+            request[0] |= 0x100;
+        }
+        g_stLoaderManager->sqSetupRequest(request);
+        while (!g_stLoaderManager->sqSetupSync(false)) {
+            m_handle0 = scMeleeHandle(1, 0x3B3);
+            goto wait;
+        case 0x3B3:;
+        }
+        if (m_layout == 3) {
+            stLoaderStage* stage = static_cast<stLoaderStage*>(g_stLoaderManager->m_loaderStage);
+            if (stage != NULL) {
+                stage->unk99 = 1;
+            }
+        } else {
+            stLoaderStage* stage = static_cast<stLoaderStage*>(g_stLoaderManager->m_loaderStage);
+            if (stage != NULL) {
+                stage->unk99 = 0;
+            }
+        }
+        if ((m_layout == 1 || m_layout == 4 || m_layout == 5) && !m_isAdvStageLoaded) {
+            if (g_HeapInfos[Heaps::MenuResource].m_name != NULL) {
+                g_gfModuleManager->setTempolaryLoadHeap(Heaps::MenuResource);
+            }
+            if (g_HeapInfos[Heaps::StageResource].m_name != NULL) {
+                g_gfModuleManager->setTempolaryLoadHeap(Heaps::StageResource);
+            }
+            gfModuleManager::LoadRequestResult result;
+            gfModuleManager::loadModuleRequest(&result, g_gfModuleManager, "sora_adv_stage.rel", Heaps::OverlayStage, true, false);
+            while (!g_gfModuleManager->isLoaded("sora_adv_stage.rel")) {
+                m_handle0 = scMeleeHandle(1, 0x3C6);
+                goto wait;
+            case 0x3C6:;
+            }
+            m_isAdvStageLoaded = 1;
+        }
+        if ((m_layout == 1 || m_layout == 5) && !m_isEnemyLoaded) {
+            if (g_HeapInfos[Heaps::MenuResource].m_name != NULL) {
+                g_gfModuleManager->setTempolaryLoadHeap(Heaps::MenuResource);
+            }
+            if (g_HeapInfos[Heaps::StageResource].m_name != NULL) {
+                g_gfModuleManager->setTempolaryLoadHeap(Heaps::StageResource);
+            }
+            if (g_HeapInfos[Heaps::StageResource].m_name != NULL) {
+                g_gfModuleManager->setTempolaryLoadHeap(Heaps::StageResource);
+            }
+            gfModuleManager::LoadRequestResult result;
+            gfModuleManager::loadModuleRequest(&result, g_gfModuleManager, "sora_enemy.rel", Heaps::OverlayEnemy, true, false);
+            while (!g_gfModuleManager->isLoaded("sora_enemy.rel")) {
+                m_handle0 = scMeleeHandle(1, 0x3E2);
+                goto wait;
+            case 0x3E2:;
+            }
+            m_isEnemyLoaded = 1;
+        }
+        if (m_layout == 9 && !m_isZakoSlots) {
+            m_handle1 = scMeleeHandle();
+            for (int i = 0; i < 4; i++) {
+                m_slots[i] = -1;
+            }
+            while (addSlotZakoFighter()) {
+                m_handle0 = scMeleeHandle(1, 0x3EF);
+                goto wait;
+            case 0x3EF:;
+            }
+            m_isZakoSlots = 1;
+        }
+        m_prevLayout = m_layout;
+        if (g_stLoaderManager->m_loaderStage != NULL) {
+            static_cast<stLoaderStage*>(g_stLoaderManager->m_loaderStage)->m_commonLoader =
+                static_cast<stLoaderStage*>(g_stLoaderManager->m_loaderStageAdvCommon);
+        }
+        if (g_stLoaderManager->m_loaderInfo != NULL) {
+            static_cast<stLoaderInfo*>(g_stLoaderManager->m_loaderInfo)->m_commonLoader =
+                static_cast<stLoader*>(g_stLoaderManager->m_loaderStageAdvCommon);
+        }
+        for (int i = 0; i < 7; i++) {
+            if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
+                g_stLoaderManager->m_loaderPlayers[i]->requestOnce();
+            }
+            if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
+                g_stLoaderManager->m_loaderPlayers[i]->checkPokemonTrainer();
+            }
+            if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
+                g_stLoaderManager->m_loaderPlayers[i]->m_5d_5 = false;
+            }
+            if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
+                g_stLoaderManager->m_loaderPlayers[i]->m_5d_4 = m_layout == 9;
+            }
+        }
+        if (g_stLoaderManager->m_loaderStage != NULL) {
+            static_cast<stLoader*>(g_stLoaderManager->m_loaderStage)->requestOnce();
+        }
+        if (g_stLoaderManager->m_loaderStageSe != NULL) {
+            static_cast<stLoader*>(g_stLoaderManager->m_loaderStageSe)->requestOnce();
+        }
+        if (g_stLoaderManager->m_loaderPokemonSe != NULL) {
+            static_cast<stLoader*>(g_stLoaderManager->m_loaderPokemonSe)->requestOnce();
+        }
+        if (g_stLoaderManager->m_loaderInfo != NULL) {
+            static_cast<stLoader*>(g_stLoaderManager->m_loaderInfo)->requestOnce();
+        }
+        if (g_stLoaderManager->m_loaderSandbag != NULL) {
+            static_cast<stLoader*>(g_stLoaderManager->m_loaderSandbag)->requestOnce();
+        }
+        if (g_stLoaderManager->m_loaderStageAdvCommon != NULL) {
+            static_cast<stLoader*>(g_stLoaderManager->m_loaderStageAdvCommon)->requestOnce();
+        }
+        gfSceneManager* manager = gfSceneManager::getInstance();
+        manager->unk1 = 0;
+        manager->processStep = 2;
+        m_handle0 = scMeleeHandle(2, 0x40F);
+    }
+wait:
     return 0;
 }
 
-// HYPOTHESIS: the player loader byte 0x5D has a pause bit at 0x04 (bit 26) that the scene sets for every loader.
-struct scLoaderPauseFlags {
-    u8 m_unk0[0x5D];
-    u8 m_unk5D_b7 : 1;
-    u8 m_unk5D_b6 : 1;
-    u8 m_pause : 1;
-    u8 m_unk5D_b4 : 1;
-    u8 m_unk5D_b3 : 1; // cleared by resolveNetworkCharacter
-    u8 m_unk5D_b2 : 1;
-    u8 m_unk5D_b1 : 1;
-    u8 m_unk5D_b0 : 1;
-};
-
-// MATCH-ONLY: the messages and state words are read through the label of the unit's data, which is not split yet.
+// The loader that has the fighter already (the wanted one first, then any with the same color, then any with the same
+// character), -1 when there is none.
 int scMemoryChange::findCharacter(int index, u32 kind, u32 color) {
-    const char* const& messages = (const char*)&lbl_1_data_128;
-    stLoaderPlayer** const loaders = g_stLoaderManager->m_loaderPlayers;
-    if (loaders[index]->m_slotId == -1) {
+    if (g_stLoaderManager->m_loaderPlayers[index]->m_slotId == -1) {
         return -1;
     }
-    if (kind == loaders[index]->m_characterKind && color == (u8)loaders[index]->_0x5b[0] && index == loaders[index]->m_slotId) {
-        OSReport(messages + 0x104);
+    if (kind == g_stLoaderManager->m_loaderPlayers[index]->m_characterKind && color == g_stLoaderManager->m_loaderPlayers[index]->m_colorFileNo &&
+        index == g_stLoaderManager->m_loaderPlayers[index]->m_slotId) {
+        OSReport("Hit All same\n");
         return index;
     }
     for (int i = 0; i < 4; i++) {
-        if (loaders[i]->m_slotId != -1 && kind == loaders[i]->m_characterKind && color == (u8)loaders[i]->_0x5b[0]) {
-            OSReport(messages + 0x114);
+        if (g_stLoaderManager->m_loaderPlayers[i]->m_slotId != -1 && kind == g_stLoaderManager->m_loaderPlayers[i]->m_characterKind &&
+            color == g_stLoaderManager->m_loaderPlayers[i]->m_colorFileNo) {
+            OSReport("Hit color & cKind\n");
             return i;
         }
     }
     for (int i = 0; i < 4; i++) {
-        if (loaders[i]->m_slotId != -1 && kind == loaders[i]->m_characterKind) {
-            OSReport(messages + 0x128);
+        if (g_stLoaderManager->m_loaderPlayers[i]->m_slotId != -1 && kind == g_stLoaderManager->m_loaderPlayers[i]->m_characterKind) {
+            OSReport("Hit cKind\n");
             return i;
         }
     }
     return -1;
 }
 
-extern const char lbl_1_data_25C[];
-
-// Moves the characters that the player loaders already hold to the players that want them.
+// Swaps the loaders until each of the first four has the fighter of its player.
 void scMemoryChange::resolveNetworkCharacter() {
     gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
     for (int i = 0; i < 7; i++) {
         if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
-            static_cast<scLoaderPauseFlags*>(static_cast<void*>(g_stLoaderManager->m_loaderPlayers[i]))->m_unk5D_b3 = 0;
+            g_stLoaderManager->m_loaderPlayers[i]->m_5d_3 = false;
         }
     }
+    gmPlayerInitData* players = melee->m_playersInitData;
     for (int i = 0; i < 4; i++) {
-        gmPlayerInitData* initData = &melee->m_playersInitData[i];
-        OSReport(lbl_1_data_25C, i, initData->m_characterKind, (u8)initData->m_colorFileNo);
-        int found = findCharacter(i, initData->m_characterKind, (u8)initData->m_colorFileNo);
+        OSReport("index %d cKind %d color %d\n", i, players[i].m_characterKind, static_cast<u8>(players[i].m_colorFileNo));
+        int found = findCharacter(i, players[i].m_characterKind, static_cast<u8>(players[i].m_colorFileNo));
         if (found != -1) {
             u8 kind = g_stLoaderManager->m_loaderPlayers[i]->m_characterKind;
-            char color = g_stLoaderManager->m_loaderPlayers[i]->_0x5b[0];
+            u8 color = g_stLoaderManager->m_loaderPlayers[i]->m_colorFileNo;
             int slotId = g_stLoaderManager->m_loaderPlayers[i]->m_slotId;
             u8 unk56 = g_stLoaderManager->m_loaderPlayers[i]->m_56;
             g_stLoaderManager->m_loaderPlayers[i]->m_characterKind = g_stLoaderManager->m_loaderPlayers[found]->m_characterKind;
-            g_stLoaderManager->m_loaderPlayers[i]->_0x5b[0] = g_stLoaderManager->m_loaderPlayers[found]->_0x5b[0];
+            g_stLoaderManager->m_loaderPlayers[i]->m_colorFileNo = g_stLoaderManager->m_loaderPlayers[found]->m_colorFileNo;
             g_stLoaderManager->m_loaderPlayers[i]->m_slotId = g_stLoaderManager->m_loaderPlayers[found]->m_slotId;
             g_stLoaderManager->m_loaderPlayers[i]->m_56 = g_stLoaderManager->m_loaderPlayers[found]->m_56;
             g_stLoaderManager->m_loaderPlayers[found]->m_characterKind = kind;
-            g_stLoaderManager->m_loaderPlayers[found]->_0x5b[0] = color;
+            g_stLoaderManager->m_loaderPlayers[found]->m_colorFileNo = color;
             g_stLoaderManager->m_loaderPlayers[found]->m_slotId = slotId;
             g_stLoaderManager->m_loaderPlayers[found]->m_56 = unk56;
         }
     }
 }
 
-// Adds the slots of the four zako fighters and boots them one after the other, a step at a time.
+// The color of each team in the fighter colors (red, blue, green).
+static const u8 sTeamColors[] = { 0, 1, 3 };
+
+// Starts to load the fighters that the online players picked.
+void scMemoryChange::requestPreloadNetworkCharacter() {
+    if (g_muWifiInterfaceTask == NULL) {
+        return;
+    }
+    u8 num = 0;
+    u8 kinds[4];
+    u8 colors[4];
+    for (int i = 0; i < 4; i++) {
+        colors[i] = 0;
+        kinds[i] = 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        int kind;
+        u8 color = 0;
+        bool connected = false;
+        bool isOwn = g_muWifiInterfaceTask->getWifiPlayerInfo(i, &kind, &color, &connected);
+        if (connected && kind != 0x3E && isOwn != true) {
+            if (g_muWifiInterfaceTask->unk6CData == 7) {
+                int team = g_muWifiInterfaceTask->getAssignedTeamColor(i);
+                if (team >= 3) {
+                    team = 0;
+                }
+                if (team < 0) {
+                    team = 0;
+                }
+                u8 teamColor = (0, sTeamColors[team]); // MATCH-ONLY: comma expression
+                int selchkind = muMenu::exchangeGmCharacterKind2MuSelchkind(kind);
+                int colorNo;
+                if (selchkind == 0x28) {
+                    colorNo = 0;
+                } else {
+                    colorNo = muMenu::getCharColorNo(selchkind, teamColor);
+                    colorNo = colorNo < 0 ? 0 : colorNo;
+                }
+                colors[num] = color = colorNo;
+            } else {
+                colors[num] = color;
+            }
+            kinds[num++] = kind;
+        }
+    }
+    u8 slots[4];
+    u8 numSlots = 0;
+    for (int i = 0; i < 4; i++) {
+        if (!g_stLoaderManager->m_loaderPlayers[i]->m_5d_2) {
+            slots[numSlots++] = i;
+        }
+    }
+    int i;
+    int count = numSlots;
+    if (numSlots > num) {
+        count = num;
+    }
+    for (i = 0; i < count; i++) {
+        u8 color = (0, colors[i]); // MATCH-ONLY: comma expression
+        int selchkind = muMenu::exchangeGmCharacterKind2MuSelchkind(kinds[i]);
+        u8 fileNo = selchkind == 0x28 ? 0 : muMenu::getFighterColorFileNo(selchkind, color);
+        requestPreloadCharacter(slots[i], kinds[i], fileNo);
+    }
+    fn_800DA0B4(fn_1_385C(true));
+}
+
+// MATCH-ONLY: the original keeps the call to this function in requestPreloadNetworkCharacter.
+#pragma auto_inline off
+void scMemoryChange::requestPreloadCharacter(int index, u32 kind, u32 color) {
+    gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
+    if (kind != melee->m_playersInitData[index].m_characterKind || color != (u8)melee->m_playersInitData[index].m_colorFileNo) {
+        melee->m_playersInitData[index].m_state = 0;
+        melee->m_playersInitData[index].m_characterKind = kind;
+        melee->m_playersInitData[index].m_colorFileNo = color;
+        melee->m_playersInitData[index]._0x1D[0] &= ~0x18;
+        if (g_stLoaderManager->m_loaderPlayers[index] != NULL) {
+            g_stLoaderManager->m_loaderPlayers[index]->requestOnce();
+        }
+        if (g_stLoaderManager->m_loaderPlayers[index] != NULL) {
+            g_stLoaderManager->m_loaderPlayers[index]->m_mode = stLoaderPlayer::Mode_Entry;
+        }
+        if (g_stLoaderManager->m_loaderPlayers[index] != NULL) {
+            fn_27_23BB10(g_stLoaderManager->m_loaderPlayers[index]);
+        }
+    }
+}
+#pragma auto_inline reset
+
+extern "C" bool fn_1_385C(bool wait) {
+    for (int i = 0; i < 7; i++) {
+        if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
+            if (!g_stLoaderManager->m_loaderPlayers[i]->isEmpty()) {
+                if (!wait) {
+                    if (!g_stLoaderManager->m_loaderPlayers[i]->isLoad()) {
+                        return false;
+                    }
+                } else {
+                    if (!fn_27_23EB6C(g_stLoaderManager->m_loaderPlayers[i])) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+// Makes four empty fighter slots for the enemies that fight as fighters.
 bool scMemoryChange::addSlotZakoFighter() {
-    void** base = &lbl_1_data_128;
-    switch (m_unk20) {
+    switch (m_handle1.m_val) {
     case 0:
-        m_unk1C = base[0x54];
-        m_unk20 = 0x50a;
-    case 0x50a:
-        for (m_unk24 = 0; m_unk24 < 4; m_unk24++) {
-            m_unk28[m_unk24] = g_ftManager->addSlot(m_unk24 + 0x2E, 0, 0, m_unk24 + 3);
-            while (!g_ftManager->isReadyRemoveSlot(m_unk28[m_unk24])) {
-                m_unk1C = base[0x55];
-                m_unk20 = 0x513;
-                goto end;
+        m_handle1 = scMeleeHandle(1, 0x50A);
+    case 0x50A:
+        for (m_slotIndex = 0; m_slotIndex < 4; m_slotIndex++) {
+            m_slots[m_slotIndex] = g_ftManager->addSlot(m_slotIndex + 0x2E, 0, 0, m_slotIndex + 3);
+            while (!g_ftManager->isReadyRemoveSlot(m_slots[m_slotIndex])) {
+                m_handle1 = scMeleeHandle(1, 0x513);
+                goto wait;
             case 0x513:;
             }
-            g_ftManager->addBootResource(m_unk28[m_unk24], 0);
-            while (!g_ftManager->isReadyRemoveSlot(m_unk28[m_unk24])) {
-                m_unk1C = base[0x56];
-                m_unk20 = 0x518;
-                goto end;
+            g_ftManager->addBootResource(m_slots[m_slotIndex], 0);
+            while (!g_ftManager->isReadyRemoveSlot(m_slots[m_slotIndex])) {
+                m_handle1 = scMeleeHandle(1, 0x518);
+                goto wait;
             case 0x518:;
             }
         }
-        m_unk1C = base[0x57];
-        m_unk20 = 0x51d;
+        m_handle1 = scMeleeHandle(2, 0x51D);
     }
-end:
-    return m_unk24 < 4;
+wait:
+    return m_slotIndex < 4;
+}
+
+// Starts to read the pack of the main menu into the kept archive.
+extern "C" void fn_1_3AC0() {
+    fn_1_3C68(lbl_1_bss_18, Heaps::InfoExtraResource, "menu2/mu_menumain.pac", lbl_1_bss_1C, 0);
+}
+
+// Tells whether the kept loader has read the menu main pack.
+extern "C" bool fn_1_3BAC() {
+    scResourceLoader* loader = lbl_1_bss_18;
+    if (!loader->m_flagC) {
+        return false;
+    }
+    if (loader->m_flagA == 1) {
+        return true;
+    }
+    if (!loader->m_handle.isReady()) {
+        return false;
+    }
+    loader->m_unk0C = CXGetUncompressedSize((void*)loader->m_unk04);
+    CXUncompressLZ((void*)loader->m_unk04, (void*)loader->m_unk10);
+    DCFlushRange((void*)loader->m_unk10, loader->m_unk0C);
+    if (loader->m_unk18 != 0) {
+        ((gfArchive*)loader->m_unk18)->setFileImage((void*)loader->m_unk10, loader->m_unk0C, (Heaps::HeapType)loader->m_unk14);
+    }
+    loader->m_flagA = 1;
+    return true;
 }
 
 // HYPOTHESIS: the original hands back the buffer word (the callers ignore it).
@@ -267,26 +1371,26 @@ extern "C" u32 fn_1_3C68(scResourceLoader* loader, int heap, const char* path, g
     return loader->m_unk10;
 }
 
-// Starts reading the menu main pack with the kept loader, unless it was requested before.
-extern "C" void fn_1_3AC0() {
-    fn_1_3C68(lbl_1_bss_18, 0x29, "menu2/mu_menumain.pac", lbl_1_bss_1C, 0);
-}
-
-// HYPOTHESIS: m_unk04 is the end of the file data inside the buffer, m_unk08 the buffer size, m_unk0C the size
-// once uncompressed, m_unk10 the buffer, m_unk14 its heap and m_unk18 the archive the pack is handed to;
-// m_flagC says the read was requested, m_flagA that it is done, m_flagB that it goes through the cache.
-void scResourceLoader::freeResource() {
-    if (m_unk10) {
-        gfHeapManager::free(reinterpret_cast<void*>(m_unk10));
+void* scResourceLoader::loadResourceFullWork(Heaps::HeapType heap, const char* path, gfArchive* archive, int size) {
+    if (!m_flagC) {
+        u32 fileSize = gfFileIO::getFileSize(path);
+        if (size == 0) {
+            size = (static_cast<u32>(2.5f * fileSize) & ~0x1F) + 0x800;
+        }
+        m_unk08 = size;
+        m_unk10 = reinterpret_cast<u32>(gfHeapManager::alloc(heap, size));
+        m_unk04 = m_unk10 + m_unk08 - fileSize;
+        if (m_flagB) {
+            m_handle.readRequestCached(path, reinterpret_cast<void*>(m_unk04), 0, 0);
+        } else {
+            m_handle.readRequest(path, reinterpret_cast<void*>(m_unk04), 0, 0);
+        }
+        m_unk14 = heap;
+        m_flagA = 0;
+        m_flagC = 1;
+        m_unk18 = reinterpret_cast<u32>(archive);
     }
-    m_unk04 = 0;
-    m_unk08 = 0;
-    m_unk0C = 0;
-    m_unk10 = 0;
-    m_unk18 = 0;
-    m_unk14 = 0xFF;
-    m_flagA = 0;
-    m_flagC = 0;
+    return reinterpret_cast<void*>(m_unk10);
 }
 
 bool scResourceLoader::isLoaded() {
@@ -308,28 +1412,6 @@ bool scResourceLoader::isLoaded() {
     }
     m_flagA = 1;
     return true;
-}
-
-void* scResourceLoader::loadResourceFullWork(Heaps::HeapType heap, const char* path, gfArchive* archive, int size) {
-    if (!m_flagC) {
-        u32 fileSize = gfFileIO::getFileSize(path);
-        if (size == 0) {
-            size = (static_cast<u32>(2.5f * fileSize) & ~0x1F) + 0x800;
-        }
-        m_unk08 = size;
-        m_unk10 = reinterpret_cast<u32>(gfHeapManager::alloc(heap, size));
-        m_unk04 = m_unk10 + m_unk08 - fileSize;
-        if (m_flagB) {
-            m_handle.readRequestCached(path, reinterpret_cast<void*>(m_unk04), 0, 0);
-        } else {
-            m_handle.readRequest(path, reinterpret_cast<void*>(m_unk04), 0, 0);
-        }
-        m_unk14 = heap;
-        m_flagA = 0;
-        m_flagC = 1;
-        m_unk18 = reinterpret_cast<u32>(archive);
-    }
-    return reinterpret_cast<void*>(m_unk10);
 }
 
 static inline void resolveResource(scResourceLoader* loader, gfArchive* archive, gfArchive* main, int index) {
@@ -360,27 +1442,37 @@ extern "C" void fn_1_3F84(scResourceLoader* loader, gfArchive* archive, int inde
     delete tmp;
 }
 
-// Tells whether the kept loader has read the menu main pack.
-extern "C" bool fn_1_3BAC() {
-    scResourceLoader* loader = lbl_1_bss_18;
-    if (!loader->m_flagC) {
-        return false;
+// HYPOTHESIS: m_unk04 is the end of the file data inside the buffer, m_unk08 the buffer size, m_unk0C the size
+// once uncompressed, m_unk10 the buffer, m_unk14 its heap and m_unk18 the archive the pack is handed to;
+// m_flagC says the read was requested, m_flagA that it is done, m_flagB that it goes through the cache.
+void scResourceLoader::freeResource() {
+    if (m_unk10) {
+        gfHeapManager::free(reinterpret_cast<void*>(m_unk10));
     }
-    if (loader->m_flagA == 1) {
-        return true;
-    }
-    if (!loader->m_handle.isReady()) {
-        return false;
-    }
-    loader->m_unk0C = CXGetUncompressedSize((void*)loader->m_unk04);
-    CXUncompressLZ((void*)loader->m_unk04, (void*)loader->m_unk10);
-    DCFlushRange((void*)loader->m_unk10, loader->m_unk0C);
-    if (loader->m_unk18 != 0) {
-        ((gfArchive*)loader->m_unk18)->setFileImage((void*)loader->m_unk10, loader->m_unk0C, (Heaps::HeapType)loader->m_unk14);
-    }
-    loader->m_flagA = 1;
-    return true;
+    u8 flagB = m_flagB;
+    m_unk04 = 0;
+    m_unk08 = 0;
+    m_unk0C = 0;
+    m_unk10 = 0;
+    m_flagA = 0;
+    m_unk18 = 0;
+    m_flagB = flagB;
+    m_unk14 = 0xFF;
+    m_flagC = 0;
 }
+
+s32 scMemoryChange::exit() {
+    return 0;
+}
+
+// HYPOTHESIS: the player loader byte 0x5D has a pause bit at 0x04 (bit 26) that the scene sets for every loader.
+struct scLoaderPauseFlags {
+    u8 m_unk0[0x5D];
+    u8 m_unk5D_b7 : 1;
+    u8 m_unk5D_b6 : 1;
+    u8 m_pause : 1;
+    u8 m_unk5D_rest : 5;
+};
 
 extern "C" void fn_1_40E0(int pause) {
     for (int i = 0; i < 7; i++) {
@@ -390,419 +1482,275 @@ extern "C" void fn_1_40E0(int pause) {
     }
 }
 
-// sora_melee: a helper of stLoaderPlayer without a name yet.
-// TODO: clean up - name it.
-extern "C" bool fn_27_23EB6C(stLoaderPlayer* loader);
+static const char* sCommonPack[] = { "/system/common3.pac" };
+static const char* sFontFiles[] = { "/system/font/font_latin1.arc", "/system/font/font_latin12.arc" };
+static const char* sResidentModules[] = {
+    "sora_menu_sel_stage.rel", "sora_menu_rule.rel", "sora_menu_sel_char.rel", "sora_menu_sel_char_access.rel", "sora_menu_name.rel",
+};
 
-extern "C" bool fn_1_385C(bool wait) {
-    for (int i = 0; i < 7; i++) {
-        if (g_stLoaderManager->m_loaderPlayers[i] != NULL) {
-            if (!g_stLoaderManager->m_loaderPlayers[i]->isEmpty()) {
-                if (!wait) {
-                    if (!g_stLoaderManager->m_loaderPlayers[i]->isLoad()) {
-                        return false;
-                    }
-                } else {
-                    if (!fn_27_23EB6C(g_stLoaderManager->m_loaderPlayers[i])) {
-                        return false;
-                    }
-                }
-            }
-        }
-    }
-    return true;
-}
-
-extern const u8 lbl_1_rodata_0[4];
-
-extern "C" void fn_800DA0B4(u8 status);
-
-// Requests the characters that the players of the wifi room picked, on the player loaders that are free, and tells the
-// room whether all loaders are done.
-void scMemoryChange::requestPreloadNetworkCharacter() {
-    if (g_muWifiInterfaceTask == NULL) {
+// Reads common3.pac and hands its files to the systems that use them.
+void stDecentralizationNandLoader::loadFiles2(u32 kind, Heaps::HeapType heap, Heaps::HeapType tmpHeap) {
+    if (m_isLoaded[0] == 1) {
         return;
     }
-    u8 kinds[4];
-    u8 colors[4];
-    u8 count = 0;
-    for (int i = 0; i < 4; i++) {
-        colors[i] = 0;
-        kinds[i] = 0;
-    }
-    for (int i = 0; i < 4; i++) {
-        int kind;
-        u8 color = 0;
-        bool connected = false;
-        bool result = g_muWifiInterfaceTask->getWifiPlayerInfo(i, &kind, &color, &connected);
-        if (!connected || kind == 0x3E || result == true) {
-            continue;
-        }
-        if (g_muWifiInterfaceTask->unk6CData == 7) {
-            int team = g_muWifiInterfaceTask->getAssignedTeamColor(i);
-            if (team >= 3) {
-                team = 0;
-            }
-            if (team < 0) {
-                team = 0;
-            }
-            u8 teamColor = lbl_1_rodata_0[team];
-            int menuKind = muMenu::exchangeGmCharacterKind2MuSelchkind(kind);
-            int colorNo;
-            if (menuKind == Selch_SelectNone) {
-                colorNo = 0;
-            } else {
-                colorNo = muMenu::getCharColorNo(menuKind, teamColor);
-                colorNo = colorNo < 0 ? 0 : colorNo;
-            }
-            color = colorNo;
-            colors[count] = color;
-        } else {
-            colors[count] = color;
-        }
-        kinds[count] = kind;
-        count++;
-    }
-    u8 indices[4];
-    u8 freeCount = 0;
-    for (int i = 0; i < 4; i++) {
-        if (!static_cast<scLoaderPauseFlags*>(static_cast<void*>(g_stLoaderManager->m_loaderPlayers[i]))->m_unk5D_b2) {
-            indices[freeCount++] = i;
-        }
-    }
-    int num = freeCount;
-    if (freeCount > count) {
-        num = count;
-    }
-    for (int i = 0; i < num; i++) {
-        u8 color = colors[i];
-        int menuKind = muMenu::exchangeGmCharacterKind2MuSelchkind(kinds[i]);
-        int fileNo;
-        if (menuKind == Selch_SelectNone) {
-            fileNo = 0;
-        } else {
-            fileNo = muMenu::getFighterColorFileNo(menuKind, color);
-        }
-        requestPreloadCharacter(indices[i], kinds[i], (u8)fileNo);
-    }
-    fn_800DA0B4(fn_1_385C(true));
-}
-
-void scMemoryChange::requestPreloadCharacter(int index, u32 kind, u32 color) {
-    gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
-    if (kind != melee->m_playersInitData[index].m_characterKind || color != (u8)melee->m_playersInitData[index].m_colorFileNo) {
-        melee->m_playersInitData[index].m_state = 0;
-        melee->m_playersInitData[index].m_characterKind = kind;
-        melee->m_playersInitData[index].m_colorFileNo = color;
-        melee->m_playersInitData[index]._0x1D[0] &= ~0x18;
-        if (g_stLoaderManager->m_loaderPlayers[index] != NULL) {
-            g_stLoaderManager->m_loaderPlayers[index]->requestOnce();
-        }
-        if (g_stLoaderManager->m_loaderPlayers[index] != NULL) {
-            g_stLoaderManager->m_loaderPlayers[index]->m_mode = stLoaderPlayer::Mode_Entry;
-        }
-        if (g_stLoaderManager->m_loaderPlayers[index] != NULL) {
-            fn_27_23BB10(g_stLoaderManager->m_loaderPlayers[index]);
-        }
-    }
-}
-
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
-
-extern "C" void fn_8005EA4C(ecMgr* mgr, int resourceId, void* data, u32 size, int unk1, int unk2);
-extern gfBootItemArchive* lbl_8059FFB8;
-
-// Unpacks system/common3.pac and hands its parts to the systems that use them: the sound groups, the first menu modules,
-// the common fighter and effect data and the item archives; the two fonts go to the NAND cache. A step at a time, as
-// loadFiles.
-void stDecentralizationNandLoader::loadFiles2(u32 kind, Heaps::HeapType heap, Heaps::HeapType resHeap) {
-    void** base = &lbl_1_data_128;
-    int size;
-    const char** names;
-    if (m_unk10 == 1) {
-        return;
-    }
+    int nodeSize;
     gfSceneManager::getInstance()->loadModule();
-    switch (m_unkC) {
+    switch (m_handle1.m_val) {
     case 0:
-        m_unk8 = base[0x99];
-        m_unkC = 0x5e5;
-    case 0x5e5:
-        m_unk20.readRequest(((const char**)(base + 0x63))[0], resHeap, 0, 0);
-        while (!m_unk20.isReady()) {
-            m_unk8 = base[0x9a];
-            m_unkC = 0x5e8;
+        m_handle1 = scMeleeHandle(1, 0x5E5);
+    case 0x5E5:
+        m_readHandle.readRequest(sCommonPack[0], tmpHeap, 0, 0);
+        while (!m_readHandle.isReady()) {
+            m_handle1 = scMeleeHandle(1, 0x5E8);
             return;
-        case 0x5e8:;
+        case 0x5E8:;
         }
-        size = CXGetUncompressedSize(m_unk20.getBuffer());
-        m_unk34 = gfHeapManager::alloc(heap, size);
-        CXUncompressLZ(m_unk20.getBuffer(), m_unk34);
-        DCFlushRange(m_unk34, size);
-        gfHeapManager::free(m_unk20.getBuffer());
-        m_unk20.release();
-        m_unk18 = new (heap) gfArchive();
-        m_unk18->m_Heap = gfHeapManager::getHeap(heap);
-        m_unk18->setFileImage(m_unk34, size, heap);
+        nodeSize = CXGetUncompressedSize(m_readHandle.getBuffer());
+        m_buffer = gfHeapManager::alloc(heap, nodeSize);
+        CXUncompressLZ(m_readHandle.getBuffer(), m_buffer);
+        DCFlushRange(m_buffer, nodeSize);
+        gfHeapManager::free(m_readHandle.getBuffer());
+        m_readHandle.release();
+        m_archive1 = new (heap) gfArchive();
+        m_archive1->m_Heap = gfHeapManager::getHeap(heap);
+        m_archive1->setFileImage(m_buffer, nodeSize, heap);
         while (!g_sndSystem->m_initFinished) {
-            m_unk8 = base[0x9b];
-            m_unkC = 0x5fc;
+            m_handle1 = scMeleeHandle(1, 0x5FC);
             return;
-        case 0x5fc:;
+        case 0x5FC:;
         }
-        g_sndSystem->loadSoundGroup((SndGroupID)0xD6, 0, true);
-        g_sndSystem->loadSoundGroup((SndGroupID)0x76, 2, true);
-        g_sndSystem->loadSoundGroup((SndGroupID)0x0, 0, true);
-        g_sndSystem->loadSoundGroup((SndGroupID)0xD5, 0, true);
-        g_sndSystem->loadSoundGroup((SndGroupID)0xD7, 0, true);
-        g_sndSystem->loadSoundGroup((SndGroupID)0xD8, 0, true);
-        g_sndSystem->loadSoundGroup((SndGroupID)0x27, 0, true);
-        const char** const& moduleNames = (const char**)(base + 0x94);
-        for (m_unk2C = 0; m_unk2C < 5; m_unk2C++) {
-            gfModuleHeader* header = (gfModuleHeader*)m_unk18->getData(Data_Type_Misc, m_unk2C + 0xB, &size, 0xFFFE);
-            g_gfModuleManager->loadModuleRequestOnImage(moduleNames[m_unk2C], Heaps::HeapType(0x32), header, (int*)size);
-            gfSceneManager::getInstance()->setLoadModuleName(moduleNames[m_unk2C], (const char*)(base + 0xA5), true, false);
-        }
-        {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 6, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(0xA), size);
-        memcpy(buffer, data, size);
-        g_ftSystem.setCommonResourceData((u32)buffer, size);
+        g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0xD6), 0, true);
+        g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0x76), 2, true);
+        g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0), 0, true);
+        g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0xD5), 0, true);
+        g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0xD7), 0, true);
+        g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0xD8), 0, true);
+        g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0x27), 0, true);
+        for (m_moduleIndex = 0; m_moduleIndex < 5; m_moduleIndex++) {
+            gfModuleHeader* header = static_cast<gfModuleHeader*>(m_archive1->getData(Data_Type_Misc, m_moduleIndex + 11, &nodeSize, 0xFFFE));
+            // BYTES: the callee's mangled name says int*, but the original passes the size itself.
+            g_gfModuleManager->loadModuleRequestOnImage(sResidentModules[m_moduleIndex], Heaps::OverlayCommon, header, reinterpret_cast<int*>(nodeSize));
+            gfSceneManager::getInstance()->setLoadModuleName(sResidentModules[m_moduleIndex], "Residing", true, false);
         }
         {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 7, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(0xA), size);
-        memcpy(buffer, data, size);
-        fn_8005EA4C(g_ecMgr, 0, buffer, size, 0, 0xFF);
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 6, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::CommonResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            g_ftSystem.setCommonResourceData(reinterpret_cast<u32>(copy), nodeSize);
         }
         {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 8, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(0xA), size);
-        memcpy(buffer, data, size);
-        fn_8005EA4C(g_ecMgr, 0x104, buffer, size, 0, 0xFF);
-        }
-        lbl_8059FFB8->m_archive0.m_Heap = gfHeapManager::getHeap(Heaps::HeapType(8));
-        lbl_8059FFB8->m_archive1.m_Heap = gfHeapManager::getHeap(Heaps::HeapType(8));
-        lbl_8059FFB8->m_archive2.m_Heap = gfHeapManager::getHeap(Heaps::HeapType(8));
-        lbl_8059FFB8->m_archive3.m_Heap = gfHeapManager::getHeap(Heaps::HeapType(8));
-        lbl_8059FFB8->m_archive4.m_Heap = gfHeapManager::getHeap(Heaps::HeapType(8));
-        {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 0, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(8), size);
-        memcpy(buffer, data, size);
-        *(void**)&lbl_8059FFB8->unk280[0] = buffer;
-        *(u32*)&lbl_8059FFB8->unk280[4] = size;
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 7, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::CommonResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            fn_8005EA4C(g_ecMgr, 0, copy, nodeSize, 0, 0xFF);
         }
         {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 1, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(8), size);
-        memcpy(buffer, data, size);
-        lbl_8059FFB8->m_archive4.setFileImage(buffer, size, Heaps::HeapType(8));
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 8, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::CommonResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            fn_8005EA4C(g_ecMgr, 0x104, copy, nodeSize, 0, 0xFF);
+        }
+        lbl_8059FFB8->m_archive0.m_Heap = gfHeapManager::getHeap(Heaps::ItemResource);
+        lbl_8059FFB8->m_archive1.m_Heap = gfHeapManager::getHeap(Heaps::ItemResource);
+        lbl_8059FFB8->m_archive2.m_Heap = gfHeapManager::getHeap(Heaps::ItemResource);
+        lbl_8059FFB8->m_archive3.m_Heap = gfHeapManager::getHeap(Heaps::ItemResource);
+        lbl_8059FFB8->m_archive4.m_Heap = gfHeapManager::getHeap(Heaps::ItemResource);
+        {
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 0, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::ItemResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            lbl_8059FFB8->m_data = copy;
+            lbl_8059FFB8->m_size = nodeSize;
         }
         {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 2, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(8), size);
-        memcpy(buffer, data, size);
-        lbl_8059FFB8->m_archive3.setFileImage(buffer, size, Heaps::HeapType(8));
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 1, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::ItemResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            lbl_8059FFB8->m_archive4.setFileImage(copy, nodeSize, Heaps::ItemResource);
         }
         {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 3, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(8), size);
-        memcpy(buffer, data, size);
-        lbl_8059FFB8->m_archive1.setFileImage(buffer, size, Heaps::HeapType(8));
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 2, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::ItemResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            lbl_8059FFB8->m_archive3.setFileImage(copy, nodeSize, Heaps::ItemResource);
         }
         {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 4, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(8), size);
-        memcpy(buffer, data, size);
-        lbl_8059FFB8->m_archive0.setFileImage(buffer, size, Heaps::HeapType(8));
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 3, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::ItemResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            lbl_8059FFB8->m_archive1.setFileImage(copy, nodeSize, Heaps::ItemResource);
         }
         {
-        void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, 5, &size, 0xFFFE);
-        buffer = gfHeapManager::alloc(Heaps::HeapType(8), size);
-        memcpy(buffer, data, size);
-        lbl_8059FFB8->m_archive2.setFileImage(buffer, size, Heaps::HeapType(8));
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 4, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::ItemResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            lbl_8059FFB8->m_archive0.setFileImage(copy, nodeSize, Heaps::ItemResource);
+        }
+        {
+            void* copy;
+            void* data = m_archive1->getData(Data_Type_Misc, 5, &nodeSize, 0xFFFE);
+            copy = gfHeapManager::alloc(Heaps::ItemResource, nodeSize);
+            memcpy(copy, data, nodeSize);
+            lbl_8059FFB8->m_archive2.setFileImage(copy, nodeSize, Heaps::ItemResource);
         }
         globalGetItemArchive();
-        itItemStartupArchive startup;
-        startup.words[0] = (int)&lbl_8059FFB8->m_archive0;
-        startup.words[1] = (int)&lbl_8059FFB8->m_archive1;
-        startup.words[2] = (int)&lbl_8059FFB8->m_archive2;
-        startup.words[3] = (int)&lbl_8059FFB8->m_archive3;
-        startup.words[4] = (int)&lbl_8059FFB8->m_archive4;
-        startup.words[5] = *(int*)&lbl_8059FFB8->unk280[0];
-        startup.words[6] = *(int*)&lbl_8059FFB8->unk280[4];
+        itItemStartupArchive startup(&lbl_8059FFB8->m_archive0, &lbl_8059FFB8->m_archive1, &lbl_8059FFB8->m_archive2,
+                                     &lbl_8059FFB8->m_archive3, &lbl_8059FFB8->m_archive4, lbl_8059FFB8->m_data, lbl_8059FFB8->m_size);
         itManager::setStartupArchive(&startup);
-        for (m_unk24 = 0; m_unk24 < 2; m_unk24++) {
-            void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, m_unk24 + 9, &size, 0xFFFE);
-            names = (const char**)(base + 0x74);
-            names += m_unk24;
-            m_unk1C.writeNAND(data, size, *names);
-            while (!m_unk1C.isReady()) {
-                m_unk8 = base[0x9c];
-                m_unkC = 0x63a;
+        for (m_fileIndex = 0; m_fileIndex < 2; m_fileIndex++) {
+            void* data = m_archive1->getData(Data_Type_Misc, m_fileIndex + 9, &nodeSize, 0xFFFE);
+            m_nandHandle.writeNAND(data, nodeSize, sFontFiles[m_fileIndex]);
+            while (!m_nandHandle.isReady()) {
+                m_handle1 = scMeleeHandle(1, 0x63A);
                 return;
-            case 0x63a:;
+            case 0x63A:;
             }
-            m_unk1C.release();
+            m_nandHandle.release();
         }
-        delete m_unk18;
-        gfHeapManager::free(m_unk34);
-        m_unk34 = NULL;
+        delete m_archive1;
+        gfHeapManager::free(m_buffer);
+        m_buffer = NULL;
         while (!g_sndSystem->isFinishLoad1(0xD6)) {
-            m_unk8 = base[0x9d];
-            m_unkC = 0x646;
+            m_handle1 = scMeleeHandle(1, 0x646);
             return;
         case 0x646:;
         }
         while (!g_sndSystem->isFinishLoad1(0x76)) {
-            m_unk8 = base[0x9e];
-            m_unkC = 0x647;
+            m_handle1 = scMeleeHandle(1, 0x647);
             return;
         case 0x647:;
         }
         while (!g_sndSystem->isFinishLoad1(0)) {
-            m_unk8 = base[0x9f];
-            m_unkC = 0x648;
+            m_handle1 = scMeleeHandle(1, 0x648);
             return;
         case 0x648:;
         }
         while (!g_sndSystem->isFinishLoad1(0xD5)) {
-            m_unk8 = base[0xa0];
-            m_unkC = 0x649;
+            m_handle1 = scMeleeHandle(1, 0x649);
             return;
         case 0x649:;
         }
         while (!g_sndSystem->isFinishLoad1(0xD7)) {
-            m_unk8 = base[0xa1];
-            m_unkC = 0x64a;
+            m_handle1 = scMeleeHandle(1, 0x64A);
             return;
-        case 0x64a:;
+        case 0x64A:;
         }
         while (!g_sndSystem->isFinishLoad1(0xD8)) {
-            m_unk8 = base[0xa2];
-            m_unkC = 0x64b;
+            m_handle1 = scMeleeHandle(1, 0x64B);
             return;
-        case 0x64b:;
+        case 0x64B:;
         }
         while (!g_sndSystem->isFinishLoad1(0x27)) {
-            m_unk8 = base[0xa3];
-            m_unkC = 0x64c;
+            m_handle1 = scMeleeHandle(1, 0x64C);
             return;
-        case 0x64c:;
+        case 0x64C:;
         }
-        m_unk10 = 1;
-        m_unk8 = base[0xa4];
-        m_unkC = 0x651;
+        m_isLoaded[0] = 1;
+        m_handle1 = scMeleeHandle(2, 0x651);
     }
 }
 
-// Unpacks the packs of motions and menus and writes their files to the NAND cache, a step at a time: it hands back
-// control while a file is not ready and goes on from there the next time.
-// HYPOTHESIS: the parameters from their use; only kind 3 writes the files. The state words are read through the label of
-// the unit's data, which is not split yet.
-void stDecentralizationNandLoader::loadFiles(u32 kind, Heaps::HeapType heap, Heaps::HeapType resHeap) {
-    void** base = &lbl_1_data_128;
-    int size;
-    const char** names;
-    if (m_unk12 == 1) {
+static const char* sNandPacks[] = { "/system/common.pac", "/system/common5.pac", "/system/common4.pac" };
+static const char* sNandFiles[] = {
+    "/fighter/szerosuit/FitSZerosuitMotionEtc.pac",
+    "/fighter/samus/FitSamusMotionEtc.pac",
+    "/fighter/sheik/FitSheikMotionEtc.pac",
+    "/fighter/zelda/FitZeldaMotionEtc.pac",
+    "/fighter/pokelizardon/FitPokeLizardonMotionEtc.pac",
+    "/fighter/pokezenigame/FitPokeZenigameMotionEtc.pac",
+    "/menu2/sc_selcharacter2.pac",
+    "/menu2/sc_selcharacter.pac",
+    "/menu2/sc_selmap.pac",
+    "/fighter/gkoopa/FitGKoopaMotion.pac",
+    "/fighter/kirby/FitKirbyMotionEtc.pac",
+    "/fighter/koopa/FitKoopaMotion.pac",
+    "/fighter/pokefushigisou/FitPokeFushigisouMotionEtc.pac",
+};
+
+// Reads the common packs of the kind and copies the files of the three big ones to the console's memory (kind 3).
+void stDecentralizationNandLoader::loadFiles(u32 kind, Heaps::HeapType heap, Heaps::HeapType tmpHeap) {
+    if (m_isLoaded[2] == 1) {
         return;
     }
+    int nodeSize;
     gfSceneManager::getInstance()->loadModule();
-    loadFiles2(kind, heap, resHeap);
-    switch (m_unk4) {
+    loadFiles2(kind, heap, tmpHeap);
+    switch (m_handle0.m_val) {
     case 0:
-        m_unk0 = (base)[0x149];
-        m_unk4 = 0x675;
+        m_handle0 = scMeleeHandle(1, 0x675);
     case 0x675:
-        while (!(m_unk10)) {
-            m_unk0 = (base)[0x14a];
-            m_unk4 = 0x677;
+        while (!m_isLoaded[0]) {
+            m_handle0 = scMeleeHandle(1, 0x677);
             return;
         case 0x677:;
         }
         if (kind == 3) {
-        m_unk14 = new (heap) gfArchive();
-        m_unk18 = new (resHeap) gfArchive();
-        fn_800151FC(m_unk14, ((const char**)(base + 0xB7))[0], heap, 0, 0, 0xFF);
-        while (!(m_unk14->unk9)) {
-            m_unk0 = (base)[0x14b];
-            m_unk4 = 0x67f;
-            return;
-        case 0x67f:;
-        }
-        fn_800151FC(m_unk18, ((const char**)(base + 0xB7))[1], resHeap, 0, 0, 0xFF);
-        for (m_unk24 = 0; m_unk24 < 4; m_unk24++) {
-            void* data = m_unk14->getData(Data_Type_Misc, m_unk24, &size, 0xFFFE);
-            names = (const char**)(base + 0x13C);
-            names += m_unk24;
-            m_unk1C.writeNAND(data, size, *names);
-            while (!(m_unk1C.isReady())) {
-                m_unk0 = (base)[0x14c];
-                m_unk4 = 0x686;
+            m_archive0 = new (heap) gfArchive();
+            m_archive1 = new (tmpHeap) gfArchive();
+            fn_800151FC(m_archive0, sNandPacks[0], heap, 0, 0, 0xFF);
+            while (!m_archive0->unk9) {
+                m_handle0 = scMeleeHandle(1, 0x67F);
                 return;
-            case 0x686:;
+            case 0x67F:;
             }
-            m_unk1C.release();
-        }
-        delete m_unk14;
-        while (!(m_unk18->unk9)) {
-            m_unk0 = (base)[0x14d];
-            m_unk4 = 0x68a;
-            return;
-        case 0x68a:;
-        }
-        m_unk14 = new (heap) gfArchive();
-        fn_800151FC(m_unk14, ((const char**)(base + 0xB7))[2], heap, 0, 0, 0xFF);
-        for (m_unk24 = 0; m_unk24 < 5; m_unk24++) {
-            void* buffer;
-        void* data = m_unk18->getData(Data_Type_Misc, m_unk24, &size, 0xFFFE);
-            names = (const char**)(base + 0x13C);
-            names += m_unk24 + 4;
-            m_unk1C.writeNAND(data, size, *names);
-            while (!(m_unk1C.isReady())) {
-                m_unk0 = (base)[0x14e];
-                m_unk4 = 0x691;
+            fn_800151FC(m_archive1, sNandPacks[1], tmpHeap, 0, 0, 0xFF);
+            for (m_fileIndex = 0; m_fileIndex < 4; m_fileIndex++) {
+                void* data = m_archive0->getData(Data_Type_Misc, m_fileIndex, &nodeSize, 0xFFFE);
+                m_nandHandle.writeNAND(data, nodeSize, sNandFiles[m_fileIndex]);
+                while (!m_nandHandle.isReady()) {
+                    m_handle0 = scMeleeHandle(1, 0x686);
+                    return;
+                case 0x686:;
+                }
+                m_nandHandle.release();
+            }
+            delete m_archive0;
+            while (!m_archive1->unk9) {
+                m_handle0 = scMeleeHandle(1, 0x68A);
                 return;
-            case 0x691:;
+            case 0x68A:;
             }
-            m_unk1C.release();
-        }
-        delete m_unk18;
-        while (!(m_unk14->unk9)) {
-            m_unk0 = (base)[0x14f];
-            m_unk4 = 0x695;
-            return;
-        case 0x695:;
-        }
-        for (m_unk24 = 0; m_unk24 < 4; m_unk24++) {
-            void* data = m_unk14->getData(Data_Type_Misc, m_unk24, &size, 0xFFFE);
-            names = (const char**)(base + 0x13C);
-            names += m_unk24 + 9;
-            m_unk1C.writeNAND(data, size, *names);
-            while (!(m_unk1C.isReady())) {
-                m_unk0 = (base)[0x150];
-                m_unk4 = 0x69a;
+            gfArchive* archive = new (heap) gfArchive();
+            m_archive0 = archive;
+            fn_800151FC(archive, sNandPacks[2], heap, 0, 0, 0xFF);
+            for (m_fileIndex = 0; m_fileIndex < 5; m_fileIndex++) {
+                void* data = m_archive1->getData(Data_Type_Misc, m_fileIndex, &nodeSize, 0xFFFE);
+                m_nandHandle.writeNAND(data, nodeSize, sNandFiles[static_cast<u32>(m_fileIndex + 4)]);
+                while (!m_nandHandle.isReady()) {
+                    m_handle0 = scMeleeHandle(1, 0x691);
+                    return;
+                case 0x691:;
+                }
+                m_nandHandle.release();
+            }
+            delete m_archive1;
+            while (!m_archive0->unk9) {
+                m_handle0 = scMeleeHandle(1, 0x695);
                 return;
-            case 0x69a:;
+            case 0x695:;
             }
-            m_unk1C.release();
+            for (m_fileIndex = 0; m_fileIndex < 4; m_fileIndex++) {
+                void* data = m_archive0->getData(Data_Type_Misc, m_fileIndex, &nodeSize, 0xFFFE);
+                m_nandHandle.writeNAND(data, nodeSize, sNandFiles[static_cast<u32>(m_fileIndex + 9)]);
+                while (!m_nandHandle.isReady()) {
+                    m_handle0 = scMeleeHandle(1, 0x69A);
+                    return;
+                case 0x69A:;
+                }
+                m_nandHandle.release();
+            }
+            delete m_archive0;
+            m_isLoaded[1] = 1;
+            m_isLoaded[2] = 1;
+            m_handle0 = scMeleeHandle(2, 0x6A1);
         }
-        delete m_unk14;
-        }
-        m_unk11 = 1;
-        m_unk12 = 1;
-        m_unk0 = (base)[0x151];
-        m_unk4 = 0x6a1;
     }
 }

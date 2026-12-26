@@ -52,8 +52,8 @@ void ftManager::quitGame() {
     unk6e_04 = false;
 }
 
-int ftManager::addSlot() {
-    return g_ftSlotManager->addSlot();
+int ftManager::addSlot(int characterKind, int colorFileNo, int resId, u32 playerId) {
+    return g_ftSlotManager->addSlot(characterKind, colorFileNo, resId, playerId);
 }
 
 bool ftManager::isUseCompressedMode() const {
@@ -117,8 +117,8 @@ void ftManager::removeResourceAll() {
     }
 }
 
-void ftManager::set2PGamesHeapLayout(int layout) {
-    g_ftSlotManager->set2PGamesFlexHeapLayout(layout);
+void ftManager::set2PGamesHeapLayout() {
+    g_ftSlotManager->set2PGamesFlexHeapLayout();
 }
 
 bool ftManager::isValidEntryId(int entryId) const {

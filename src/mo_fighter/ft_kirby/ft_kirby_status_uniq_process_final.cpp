@@ -260,7 +260,9 @@ void ftKirbyStatusUniqProcessFinal::execStatus(soModuleAccesser* moduleAccesser)
         break;
     case 0x12f:
         if (moduleAccesser->getWorkManageModule().isFlag(0x22000019)) {
-            moduleAccesser->getWorkManageModule().setFloat(moduleAccesser->getPostureModule().getPos().m_x, 0x21000006);
+            // MATCH-ONLY: the reference to the pointer gives the original's saved register.
+            soWorkManageModule* const& workX = &moduleAccesser->getWorkManageModule();
+            workX->setFloat(moduleAccesser->getPostureModule().getPos().m_x, 0x21000006);
             soWorkManageModule& workY = moduleAccesser->getWorkManageModule();
             workY.setFloat(moduleAccesser->getPostureModule().getPos().m_y, 0x21000007);
             soMotionModule& motion = moduleAccesser->getMotionModule();
@@ -719,11 +721,12 @@ void ftKirbyStatusUniqProcessFinal::execFixPosDownNabe(soModuleAccesser* moduleA
                     } while (true);
                     if (taskId != -1) {
                         int pick = randi(2);
-                        soCollisionAttackModule& attack = moduleAccesser->getCollisionAttackModule();
-                        attack.hitAbsolute(pick, &moduleAccesser->getLinkModule().getParentModelNodeGlobalPosition(6, u32(0), false), taskId, 0, 0);
-                        soLinkModule& link = moduleAccesser->getLinkModule();
-                        soEffectModule& effect = moduleAccesser->getEffectModule();
-                        effect.req(EfID(0xe60008), &link.getParentModelNodeGlobalPosition(6, u32(0), false), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f, 0, -1);
+                        // MATCH-ONLY: the references to the module pointers give the original's saved registers.
+                        soCollisionAttackModule* const& attack = &moduleAccesser->getCollisionAttackModule();
+                        attack->hitAbsolute(pick, &moduleAccesser->getLinkModule().getParentModelNodeGlobalPosition(6, u32(0), false), taskId, 0, 0);
+                        soLinkModule* const& link = &moduleAccesser->getLinkModule();
+                        soEffectModule* const& effect = &moduleAccesser->getEffectModule();
+                        effect->req(EfID(0xe60008), &link->getParentModelNodeGlobalPosition(6, u32(0), false), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f, 0, -1);
                         moduleAccesser->getWorkManageModule().addInt(1, 0x20000016);
                         moduleAccesser->getWorkManageModule().addInt(1, 0x2000000e);
                         switch (soValueAccesser::getConstantInt(moduleAccesser, 0x59e8, 0)) {
@@ -773,7 +776,7 @@ void ftKirbyStatusUniqProcessFinal::execFixPosDownNabe(soModuleAccesser* moduleA
                         moduleAccesser->getWorkManageModule().addInt(total - done, 0x2000000e);
                         moduleAccesser->getWorkManageModule().setInt(total, 0x20000017);
                     } else {
-                        int ownerTaskId = moduleAccesser->getStageObject().m_taskId;
+                        int ownerTaskId = moduleAccesser->getStageObject().getTaskId();
                         BaseItem* item = itManager::getInstance()->createItem(selected.m_kind, selected.m_variation, ownerTaskId);
                         if (item != NULL) {
                             Vec3f offset(0.0f, soValueAccesser::getConstantFloat(moduleAccesser, 0xfbf, 0), 0.0f);

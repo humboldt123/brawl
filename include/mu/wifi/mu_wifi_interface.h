@@ -430,7 +430,18 @@ public:
 #ifdef MU_WIFI_INTERFACE_TASK_INTERNAL
     union {
         struct {
-            union { char unkAE8[0x4E2]; struct { char _padAE8[0x4E1]; u8 unkFC9; }; };
+            union {
+                char unkAE8[0x4E2];
+                struct { char _padAE8[0x4E1]; u8 unkFC9; };
+                struct {
+                    char _padAE8_mode[0x4E1];
+                    u8 unkFC9_b7 : 1;
+                    u8 unkFC9_b6 : 1;
+                    u8 unkFC9_b5 : 1;
+                    u8 unkFC9_b4 : 1;
+                    u8 unkFC9_b0 : 4;
+                };
+            };
             union {
                 struct {
                     u8 unkFCA_b7 : 1;

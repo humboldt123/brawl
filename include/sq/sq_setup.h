@@ -34,7 +34,6 @@ void fn_800CC440(muWifiInterfaceTask* task);
 void fn_800CCEC4(muWifiInterfaceTask* task, int unk);
 void fn_800D88E0(muWifiInterfaceTask* task, const gmItSwitch* items, s8 frequency); // giveItemSwitch
 
-void fn_1_32F8();                           // scMemoryChange::resolveNetworkCharacter
 void fn_1_3D2D8();                          // sqClearMetamorphosisAllFighter
 void fn_1_3D450();
 }

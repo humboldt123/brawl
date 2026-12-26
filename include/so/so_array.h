@@ -96,8 +96,10 @@ public:
 #else
     soArrayContractibleTable(const soArrayContractibleTable& other)
         : soConnectable<soArrayContractibleTable<T> >(other), m_elements(other.m_elements), m_size(other.m_size) {
-#if defined(IT_KINETIC_MODULE_IMPL_FULL) || defined(IT_CUSTOMIZER_BOOL_HOOKS)
-        if (!m_elements) { // BYTES: the item kinetic module tests the copied pointer.
+#if defined(IT_KINETIC_MODULE_IMPL_FULL) || defined(IT_CUSTOMIZER_BOOL_HOOKS) || defined(SO_ABNORMAL_MODULE_SONULL_BASE) \
+    || defined(SO_GROUND_MODULE_IMPL_CTOR)
+        // MATCH-ONLY: the item kinetic module and the attack and ground modules' anim cmd handlers test the copied pointer.
+        if (!m_elements) {
 #else
         if (!other.m_elements) {
 #endif

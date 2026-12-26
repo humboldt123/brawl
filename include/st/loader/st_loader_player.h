@@ -28,7 +28,8 @@ public:
 #endif
     u8 m_characterKind; // a gmCharacterKind; a plain byte: the native code reads it with lbz
 #ifdef SC_MELEE_FULL
-    char _0x5b[2];
+    u8 m_colorFileNo; // 0x5B: a plain byte like m_characterKind
+    char _0x5c;
     bool m_5d_7 : 1; // 0x5D
     bool m_5d_6 : 1; // HYPOTHESIS: scMelee::start sets it, process clears it for the players of other consoles
     bool m_5d_5 : 1;

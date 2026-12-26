@@ -176,7 +176,7 @@ public:
     void setTestDynamicCollision(bool testDynamicCollision, u32 store);
     void setCalcLineMove(bool calcLineMove);
     void setTargetLineCategory(u8 category);
-    void setExclusiveLineAttr(short attr);
+    void setExclusiveLineAttr(u16 attr); // BYTES: the ground module's anim cmd handler passes the argument with clrlwi 16
     void setPassableCheck(bool passableCheck);
     bool isPassableCheck();
     void setCloudThrough(bool cloudThrough);

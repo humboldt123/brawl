@@ -42,7 +42,7 @@ public:
     virtual void setInfo();
     virtual void storeDamage(soDamage* damage, float addedDamage);
     virtual bool check(bool);
-    virtual float getDamageLr(float, float, void*, void*, int, int);
+    virtual float getDamageLr(float posX, float lr, soCollisionAttackModule* attackModule, const soCollisionAttackData* attackData, int index, bool isAbsolute);
     virtual bool setForceDamage(StageObject* stageObject, Vec3f* pos, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo);
     virtual bool setForceDamage(StageObject* stageObject, int nodeId, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo);
     virtual bool setForceDamage(StageObject* stageObject, const char* nodeName, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo);
@@ -120,7 +120,7 @@ public:
     virtual void setInfo();
     virtual void storeDamage(soDamage* damage, float addedDamage);
     virtual bool check(bool);
-    virtual float getDamageLr(float, float, void*, void*, int, int);
+    virtual float getDamageLr(float posX, float lr, soCollisionAttackModule* attackModule, const soCollisionAttackData* attackData, int index, bool isAbsolute);
     virtual bool setForceDamage(StageObject* stageObject, Vec3f* pos, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo);
     virtual bool setForceDamage(StageObject* stageObject, int nodeId, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo);
     virtual bool setForceDamage(StageObject* stageObject, const char* nodeName, u32 collisionIndex, u32 damageIndex, bool getAbsolute, bool initInfo);
@@ -165,7 +165,7 @@ public:
     virtual bool preProcessCheckDamage();
     virtual bool onDamage(u32 damageIndex);
     virtual bool isCheckGroundDamage();
-    virtual bool onGroundDamage();
+    virtual bool onGroundDamage(u32 damageIndex);
     virtual float getReactionSub(soCollisionAttackData* attackData, u32 damageIndex, int hitIndex);
     virtual float getReactionMul(soCollisionAttackData* attackData, u32 damageIndex, int hitIndex);
     virtual float getWeightReactionMul(soCollisionAttackData* attackData);

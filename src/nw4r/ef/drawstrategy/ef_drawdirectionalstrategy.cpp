@@ -192,13 +192,13 @@ static inline math::MTX34 CalcRotate(Particle* pParticle, u8 axis) {
     }
     case 3:
     default: {
-        if (rot.x != 0.0f) {
+        if (rot.x) {
             math::SinCosRad(&sx, &cx, -rot.x);
         }
-        if (rot.y != 0.0f) {
+        if (rot.y) {
             math::SinCosRad(&sy, &cy, -rot.y);
         }
-        if (rot.z != 0.0f) {
+        if (rot.z) {
             math::SinCosRad(&sz, &cz, -rot.z);
         }
 
@@ -249,7 +249,9 @@ void DrawDirectionalStrategy::DrawDirectional(const DrawInfo& rInfo,
                                               ParticleManager* pManager) {
 
     // clang-format off
-    static const math::_VEC3 quadP[4] = {
+    // MATCH-ONLY: the explicit alignment switches the front-end optimizer off for
+    // this function, as in the original; which object really carries it is unknown.
+    static const math::_VEC3 quadP[4] ALIGN(4) = {
         -1.0f, -1.0f, 0.0f,
         -1.0f,  1.0f, 0.0f,
          1.0f,  1.0f, 0.0f,
@@ -284,18 +286,18 @@ void DrawDirectionalStrategy::DrawDirectional(const DrawInfo& rInfo,
     math::MTX34Inv(&invMtx, &glbMtx);
     math::MTX34Mult(&emMtx, &invMtx, &emMtx);
 
-    // HYPOTHESIS: the emitter's Y and Z columns give the default axis used to
-    // reset stale particles. Only the Y column is normalized (one inlined
-    // Normalize in the original); the Z column is used as is.
-    math::VEC3 dfltY(emMtx._01, emMtx._11, emMtx._21);
-    math::VEC3 dfltZ(emMtx._02, emMtx._12, emMtx._22);
-    Normalize(&dfltY);
+    // The emitter's Y column resets particles whose stored axis is flagged
+    // (x > 1); the normalized Z column replaces a degenerate cross product.
+    math::VEC3 dfltY;
+    math::VEC3 dfltZ;
+    dfltY = math::VEC3(emMtx._01, emMtx._11, emMtx._21);
+    dfltZ = math::VEC3(emMtx._02, emMtx._12, emMtx._22);
+    Normalize(&dfltZ);
 
-    // Particles whose stored axis is flagged (x > 1) are reset.
-    Particle* pIt = GetOldestParticle(pManager);
-    while (pIt != NULL && pIt->mPrevAxis.x > 1.0f) {
-        pIt->mPrevAxis = dfltY;
-        pIt = GetYoungerParticle(pManager, pIt);
+    Particle* pYoung = GetYoungestParticle(pManager);
+    while (pYoung != NULL && pYoung->mPrevAxis.x > 1.0f) {
+        pYoung->mPrevAxis = dfltY;
+        pYoung = GetElderParticle(pManager, pYoung);
     }
 
     f32 px = rSetting.pivotX / 100.0f;
@@ -309,7 +311,7 @@ void DrawDirectionalStrategy::DrawDirectional(const DrawInfo& rInfo,
 
     bool first = true;
 
-    for (pIt = pGetFirstFunc(pManager); pIt != NULL;
+    for (Particle* pIt = pGetFirstFunc(pManager); pIt != NULL;
          pIt = pGetNextFunc(pManager, pIt)) {
 
         f32 sx = pIt->Draw_GetSizeX();
@@ -336,29 +338,29 @@ void DrawDirectionalStrategy::DrawDirectional(const DrawInfo& rInfo,
         math::MTX34 locMtx = CalcLocalTransform(rSetting.typeOption1, px, py,
                                                 sx, sy, stretch, rotMtx);
 
+        math::VEC3 axisX;
         math::VEC3 axisY;
+        math::VEC3 axisZ;
+
         pCalcAhead(&axisY, &ctx, pIt);
 
-        math::VEC3 cross;
-        math::VEC3Cross(&cross, &axisY, &dfltZ);
-        if (Normalize(&cross)) {
-            pIt->mPrevAxis = cross;
-        } else {
-            pIt->mPrevAxis = dfltY;
+        math::VEC3Cross(&axisZ, &pIt->mPrevAxis, &axisY);
+        if (!Normalize(&axisZ)) {
+            axisZ = dfltZ;
         }
 
-        math::VEC3 axisZ;
-        math::VEC3Cross(&axisZ, &pIt->mPrevAxis, &axisY);
-        Normalize(&axisZ);
+        math::VEC3Cross(&axisX, &axisY, &axisZ);
+        pIt->mPrevAxis = axisX;
+
+        math::VEC3 pos = pIt->mParameter.mPosition;
 
         math::MTX34 frameMtx(
-            pIt->mPrevAxis.x, axisY.x, axisZ.x, 0.0f,
-            pIt->mPrevAxis.y, axisY.y, axisZ.y, 0.0f,
-            pIt->mPrevAxis.z, axisY.z, axisZ.z, 0.0f);
+            axisX.x, axisY.x, axisZ.x, pos.x,
+            axisX.y, axisY.y, axisZ.y, pos.y,
+            axisX.z, axisY.z, axisZ.z, pos.z);
 
         math::MTX34 outMtx;
         math::MTX34Mult(&outMtx, &frameMtx, &locMtx);
-        math::MTX34Mult(&outMtx, &posMtx, &outMtx);
 
         DrawQuad(outMtx, quadP, mNumTexmap > 0);
 

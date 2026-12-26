@@ -1035,7 +1035,7 @@ void soDamageModuleNull::addDamage(float, u32) { }
 bool soDamageModuleNull::setForceDamage(StageObject*, const char*, u32, u32, bool, bool) { return false; }
 bool soDamageModuleNull::setForceDamage(StageObject*, int, u32, u32, bool, bool) { return false; }
 bool soDamageModuleNull::setForceDamage(StageObject*, Vec3f*, u32, u32, bool, bool) { return false; }
-float soDamageModuleNull::getDamageLr(float, float, void*, void*, int, int) { return -1.0f; }
+float soDamageModuleNull::getDamageLr(float, float, soCollisionAttackModule*, const soCollisionAttackData*, int, bool) { return -1.0f; }
 bool soDamageModuleNull::check(bool) { return false; }
 void soDamageModuleNull::storeDamage(soDamage*, float) { }
 void soDamageModuleNull::setInfo() { }

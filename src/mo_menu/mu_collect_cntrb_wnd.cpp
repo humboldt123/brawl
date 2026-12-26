@@ -397,7 +397,7 @@ extern "C" void fn_6_AC44(CollectViewer* self, void* data, HeapType heap, u32 he
 }
 
 // The functions of the steps. HYPOTHESIS: the step machine is a table of plain functions (the original has the table in .rodata
-// with the member functions and the free functions of this unit, and controlMedia of muCollectionViewer, as entries).
+// with the member functions and the free functions of this unit, as entries).
 typedef int (*StepMainFunc)(muCollectCntrbWndTask*);
 typedef void (*StepInitFunc)(muCollectCntrbWndTask*);
 struct CntrbStepFuncs {
@@ -415,7 +415,7 @@ int fn_B4A8__21muCollectCntrbWndTaskFv(muCollectCntrbWndTask*);
 void fn_B4EC__21muCollectCntrbWndTaskFv(muCollectCntrbWndTask*);
 int fn_6_B514(muCollectCntrbWndTask*);
 void fn_B6E0__21muCollectCntrbWndTaskFv(muCollectCntrbWndTask*);
-int controlMedia__18muCollectionViewerFv(muCollectCntrbWndTask*);
+int fn_6_B70C(muCollectCntrbWndTask*);
 void fn_B758__21muCollectCntrbWndTaskFv(muCollectCntrbWndTask*);
 int fn_B7CC__21muCollectCntrbWndTaskFv(muCollectCntrbWndTask*);
 void fn_B820__21muCollectCntrbWndTaskFv(muCollectCntrbWndTask*);
@@ -439,7 +439,7 @@ static const CntrbStepFuncs sStepFuncs[14] = {
     { fn_B0FC__21muCollectCntrbWndTaskFv, fn_6_B100 },
     { fn_6_B404, fn_B4A8__21muCollectCntrbWndTaskFv },
     { fn_B4EC__21muCollectCntrbWndTaskFv, fn_6_B514 },
-    { fn_B6E0__21muCollectCntrbWndTaskFv, controlMedia__18muCollectionViewerFv },
+    { fn_B6E0__21muCollectCntrbWndTaskFv, fn_6_B70C },
     { fn_B758__21muCollectCntrbWndTaskFv, fn_B7CC__21muCollectCntrbWndTaskFv },
     { fn_B820__21muCollectCntrbWndTaskFv, fn_B8A4__21muCollectCntrbWndTaskFv },
     { fn_B910__21muCollectCntrbWndTaskFv, fn_6_B954 },
@@ -838,7 +838,7 @@ struct MenuCollectViewer {
     unsigned char member_1A4;
 };
 
-extern "C" int controlMedia__18muCollectionViewerFv(MenuCollectViewer* self) {
+extern "C" int fn_6_B70C(MenuCollectViewer* self) {
     if (isNodeAnimFinished__8MuObjectFv(self->resource)) {
         close__19MuSelctChrNameEntryFv(&self->member_1A4);
         return 1;

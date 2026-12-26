@@ -35,7 +35,7 @@
 extern "C" int exchangeMuStageKindToGmHideStageKind__6muMenuFiii(int stage);
 extern "C" int exchangeMuStageKindToSrStageKind__6muMenuFiii(int stage);
 extern "C" float getStageFrameNo__6muMenuFiii(int stage);
-extern "C" int getCharColorNo__6muMenuFiii(int selchkind, int fileNo);
+extern "C" int getCharColorNo__6muMenuFii(int selchkind, int fileNo);
 
 // nw4r::g3d::ScnGroup::Construct
 extern "C" nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, u32 capacity);
@@ -1152,7 +1152,7 @@ void muSelectStageTask::dispPlayerFace(int slot, int state, int selchkind, u32 c
             if (isTeam == 0) {
                 frame += colorNo;
             } else {
-                frame += getCharColorNo__6muMenuFiii(selchkind, s_teamColors[teamNo]);
+                frame += getCharColorNo__6muMenuFii(selchkind, s_teamColors[teamNo]);
             }
         }
     } else {

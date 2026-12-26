@@ -38,7 +38,7 @@ struct soCollisionAttackAbsoluteData {
             u32 m_noHitStop : 1;
             u32 m_noEffect : 1;
             u32 m_region : 5; // HYPOTHESIS: Captain Falcon's Final Smash copies the attack data's region here
-            u32 : 1;
+            u32 m_isCatch : 1; // HYPOTHESIS: setAbsolute copies this bit to the attack data's m_isCatch
             u32 : 9;
         };
     };

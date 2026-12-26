@@ -8,6 +8,7 @@
 #include <ef/ef_screen_handle.h>
 #endif
 #include <gm/gm_lib.h>
+#include <sc/sc_melee_handle.h>
 #include <gf/gf_scene.h>
 #include <gf/gf_slow_manager.h>
 #include <st/operator/st_operator_rule_targetbreak.h>
@@ -16,19 +17,6 @@
 #include <st/operator/st_operator_info.h>
 
 #include <types.h>
-
-// HYPOTHESIS: two words of a handle (an id and a value) that the scene keeps three of; only sc_melee.cpp sees the fields.
-struct scMeleeHandle {
-#ifdef SC_MELEE_FULL
-    int m_id;
-    int m_val;
-    // The id comes by reference: every id that is given as a literal is a data word of the module.
-    scMeleeHandle(const int& id = 0, int val = 0) : m_id(id), m_val(val) { }
-#else
-    u32 m_id;
-    int m_val;
-#endif
-};
 
 #ifdef SC_MELEE_FULL
 class mlFtEvent;

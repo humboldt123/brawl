@@ -51,10 +51,10 @@ public:
     ftSlotManager(int slotCapacity);
     ~ftSlotManager();
     void process();
-    int addSlot();
+    int addSlot(int characterKind, int colorFileNo, int resId, u32 playerId);
     void syncKirbyResource(int slotIndex);
     void removeSlot(int slotIndex);
-    void set2PGamesFlexHeapLayout(int layout);
+    void set2PGamesFlexHeapLayout();
 
     inline static ftSlotManager* getInstance() { return g_ftSlotManager; }
 };

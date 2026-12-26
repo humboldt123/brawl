@@ -711,7 +711,13 @@ struct gmAdvData {
         struct {
             u8 unk2B4;                   // 0x2B4
             u8 unk2B5;
-            char _2B6[3];
+            union {
+                char _2B6[3];
+                struct {
+                    char unk2B6;
+                    s8 unk2B7[2];        // 0x2B7 HYPOTHESIS: fighters that replace players 2 and 3 (0: none)
+                };
+            };
             u8 unk2B9[0x27];             // 0x2B9
         };
         CharList m_charList;             // 0x2B4
@@ -855,7 +861,7 @@ struct gmAdvData {
     u32 unk4918;
     u32 unk491C;
     u16 m_stageCoin;             // 0x4920: coins picked up on the stage (times 10 when added)
-    char _4922[2];
+    char _4922[2];               // HYPOTHESIS: colour numbers for players 2 and 3 (0: the colour of the stage data)
     Flags m_flags;               // 0x4924
 #if defined(ST_ADVENTURE2_IMPL) && defined(SQ_ADVENTURE_IMPL)
     // HYPOTHESIS: the kinds of the last three fallen fighters, the latest first (adFtEvent::notifyEventDead).

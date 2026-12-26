@@ -18,13 +18,8 @@
 #include <stdio.h>
 #include <string.h>
 
-// Functions of the other modules that have no declaration yet, by the names that the other menus use.
 // muCollection::isDropReady
 extern "C" int fn_800C39D8(void* collection);
-// HYPOTHESIS: muCollectionViewer::initMsg(flags)
-extern "C" void fn_6_1ECC(muCollectionViewer* viewer, u32 flags);
-// muCollectionViewer::createNoticeWindow(text, size), named by the map without its parameters.
-extern "C" void createNoticeWindow__18muCollectionViewerFv(void* self, void* buf, int len);
 
 sndBgmTitleData* muStageEditSelectTask::NewData::getBgmData() const {
     return lbl_805A01D8->getSeriesTitleData(unk8, unkC);
@@ -54,39 +49,19 @@ void muStageEditSelectTask::playBGM() {
 
 // Asks for the files of the browser: the models, the wait window and the texts.
 void muStageEditSelectTask::loadResource() {
-    muCollectionViewer::initProc();
-    // HYPOTHESIS: Work's words at 0x00 and 0x9C start a utility::AutoResFile each; Work does not declare them as such yet,
-    // because their constructors and destructors would then be part of Work's.
-    reinterpret_cast<utility::AutoResFile*>(&m_work->m_unk000)->request("/menu/collection/StgeditSel.brres", Heaps::MenuResource, 0);
-    reinterpret_cast<utility::AutoResFile*>(&m_work->m_unk09C)->request("/menu/common/Wait.brres", Heaps::MenuResource, 0);
-    reinterpret_cast<utility::AutoFile*>(&getWork()->m_msgFile[0])->request("/menu/msg/st_edit_sel.msbin", Heaps::MenuResource, 0);
-    reinterpret_cast<utility::AutoFile*>(&getWork()->m_msgFile[1])->request("/menu/msg/save_load.msbin", Heaps::MenuResource, 0);
+    muCollectionViewer::loadResource();
+    m_work->m_brres.request("/menu/collection/StgeditSel.brres", Heaps::MenuResource, 0);
+    m_work->m_waitRes.request("/menu/common/Wait.brres", Heaps::MenuResource, 0);
+    getWork()->m_msgFile0.request("/menu/msg/st_edit_sel.msbin", Heaps::MenuResource, 0);
+    getWork()->m_msgFile1.request("/menu/msg/save_load.msbin", Heaps::MenuResource, 0);
     getWork()->m_soundMsg.request("/menu/msg/sound.msbin", Heaps::MenuResource, 0);
     getWork()->m_titleMsg.request("/menu/msg/snd_title.msbin", Heaps::MenuResource, 0);
     muMenu::loadMenuSound();
 }
 
-// HYPOTHESIS: the name of an animation of a picture; like muCollectionName, but made from a reference to the text.
-struct Unk125FCName {
-    char m_str[0x41];
-
-    Unk125FCName(const char* const& str) {
-        m_str[0] = 0;
-        strcat(m_str, str);
-    }
-};
-// HYPOTHESIS: an animation of a picture: its name and the numbers of the two models and of the group (changePicAnim).
-struct Unk125FC {
-    Unk125FCName m_name;
-    u8 m_object;
-    u8 m_object2;
-    u8 m_group;
-};
-static_assert(sizeof(Unk125FC) == 0x44, "Class is wrong size!");
-
 void muStageEditSelectTask::createModel() {
-    muCollectionViewer::createObjResFile("StgeditSel");
-    static Unk125FC anims[6] = {
+    muCollectionViewer::createModelCore("StgeditSel");
+    static Unk1BCC anims[6] = {
         { "MenStgeditSelPreview1_TopN", 0x19, 0x19, 0x13 },
         { "MenStgeditSelPhoto2_TopN", 0x1E, 0x1E, 0x16 },
         { "MenStgeditSelNew0_TopN", 0x1A, 0x1A, 0x16 },
@@ -94,9 +69,11 @@ void muStageEditSelectTask::createModel() {
         { "MenStgeditSelNew2_TopN", 0x1B, 0x1B, 0x17 },
         { "MenStgeditSelNew3_TopN", 0x1C, 0x1C, 0x17 },
     };
-    changePicAnim(anims[0].m_name.m_str, 6, m_work);
+    static const int numAnims = 6;
+    createObjResFile(anims, numAnims, &m_work->m_brres);
     static const u8 panelMotion[] = { 4, 0x19, 4, 5, 0x1A, 3 };
-    muCollectionViewer::getNumPanel(panelMotion, 2);
+    static const int numPanelMotion = sizeof(panelMotion) / 3;
+    createExpMdl(panelMotion, numPanelMotion);
     Work* work = getWork();
     work->m_scene->setMotionObj(&work->m_objs[0], 0x1F);
     nw4r::g3d::ScnMdlExpand* group = m_work->m_unk184[5];
@@ -174,7 +151,7 @@ void muStageEditSelectTask::createModel() {
         object->changeClrAnimNIf(nameD.m_str);
     }
     m_work->m_objs[28]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
-    expandPic(3);
+    initProc(3);
 }
 
 void muStageEditSelectTask::onPreCheckFinished() {
@@ -193,7 +170,7 @@ void muStageEditSelectTask::onPreCheckFinished() {
 
 // The texts of the pop-up menu and of the settings of a new stage.
 void muStageEditSelectTask::initMsg(u32 flags) {
-    fn_6_1ECC(this, flags | 4);
+    muCollectionViewer::initMsg(flags | 4);
     m_work->m_msg->attachScnMdlSimple(0x11, reinterpret_cast<nw4r::g3d::ScnMdlSimple*>(m_work->m_objs[25]->m_sceneModel), 0, 0.0625f);
     m_work->m_msg->setFontColor(0x11, 0xFF, 0xFF, 0xFF, 0xFF);
     m_work->m_msg->attachScnMdlSimple(0x12, reinterpret_cast<nw4r::g3d::ScnMdlSimple*>(m_work->m_objs[25]->m_sceneModel), 1, 0.0625f);
@@ -208,7 +185,7 @@ void muStageEditSelectTask::initMsg(u32 flags) {
 }
 
 void muStageEditSelectTask::getMineLabel(muCollectionMsgBuf* buf) {
-    void* data = m_work->m_msgFile[0].m_handle.getBuffer();
+    void* data = m_work->m_msgFile0.m_handle.getBuffer();
     u32 size;
     char* text;
     Message::getPrintIndexData(data, 6, &text, &size);
@@ -219,7 +196,7 @@ void muStageEditSelectTask::getMineLabel(muCollectionMsgBuf* buf) {
 }
 
 void muStageEditSelectTask::getNewLabel(muCollectionMsgBuf* buf) {
-    void* data = m_work->m_msgFile[0].m_handle.getBuffer();
+    void* data = m_work->m_msgFile0.m_handle.getBuffer();
     u32 size;
     char* text;
     Message::getPrintIndexData(data, 7, &text, &size);
@@ -241,7 +218,7 @@ void muStageEditSelectTask::removeObjCore(void* obj) {
     root->Remove(static_cast<nw4r::g3d::ScnObj*>(obj));
 }
 
-void* muStageEditSelectTask::getScnRoot() {
+void* muStageEditSelectTask::getScnRoot() const {
     MenuRoot* menuRoot = getWork()->m_scene->m_work->m_root;
     if (menuRoot->m_isLoaded) {
         return menuRoot->scene;
@@ -313,15 +290,15 @@ void muStageEditSelectTask::controlPopUpStart() {
     Summary* summary = &m_work->m_summaries[fileName];
     if (!summary->m_isLoaded) return;
     notice.m_size = 0;
-    if (summary->m_info == NULL) {
+    if (summary->m_info.get() == NULL) {
         u32 size;
         char* text;
-        Message::getPrintIndexData(m_work->m_msgFile[2].m_handle.getBuffer(), 0x3A, &text, &size);
+        Message::getPrintIndexData(m_work->m_msgFile2.m_handle.getBuffer(), 0x3A, &text, &size);
         notice.append(text, size);
-        createNoticeWindow__18muCollectionViewerFv(this, notice.m_data, notice.m_size);
+        createNoticeWindow(notice.m_data, notice.m_size);
         return;
     }
-    int kind = static_cast<u8*>(summary->m_info)[8];
+    int kind = summary->m_info->unk0[8];
     switch (kind) {
     case 0: {
         MuObject* object = m_work->m_objs[30];
@@ -355,9 +332,9 @@ void muStageEditSelectTask::controlPopUpStart() {
     case 2: {
         u32 size;
         char* text;
-        Message::getPrintIndexData(m_work->m_msgFile[0].m_handle.getBuffer(), 5, &text, &size);
+        Message::getPrintIndexData(m_work->m_msgFile0.m_handle.getBuffer(), 5, &text, &size);
         notice.append(text, size);
-        createNoticeWindow__18muCollectionViewerFv(this, notice.m_data, notice.m_size);
+        createNoticeWindow(notice.m_data, notice.m_size);
         break;
     }
     case 3:
@@ -369,34 +346,12 @@ void muStageEditSelectTask::controlPopUpStart() {
     }
 }
 
-u32 muStageEditSelectTask::getCurFileID() const {
-    Work* work = getWork();
-    u32 count = work->m_extraPanel != 0 ? work->m_numFiles - 1 : work->m_numFiles;
-    return count < getNumPic(work->m_curMedia) ? count : 0x80000000;
-}
-
-int muStageEditSelectTask::getNumPic(int media) const {
-    return m_work->m_media[media].m_numPic;
-}
-
-muCollectionFileName muStageEditSelectTask::getFileHandle(int index) {
-    return muCollectionFileName(m_work->m_media[m_work->m_curMedia].m_names, index);
-}
-
-// HYPOTHESIS: a view of the browser work words that the pop-up menu reads.
-struct muStageEditBrowserWork {
-    u8 unk0000[0x1B54];
-    u32 m_repeat;       // 0x1B54 HYPOTHESIS: the direction buttons of this frame (1 up, 2 down)
-    u8 unk1B58[0x1CED - 0x1B58];
-    u8 m_popUpCancel;   // 0x1CED
-};
-
 void muStageEditSelectTask::controlPopUp() {
-    if ((m_input & 4) || reinterpret_cast<muStageEditBrowserWork*>(m_work)->m_popUpCancel) {
+    if ((m_input & 4) || m_work->m_cancelErase) {
         removeObjCore(m_work->m_objs[30]->m_sceneModel);
         m_work->m_state = 0;
     } else if (m_input & 2) {
-        reinterpret_cast<muMenuController*>(this)->setAButtonPushedControllerData();
+        muMenuController::setAButtonPushedControllerData();
         switch (getWork()->m_unk1D4C) {
         case 0:
             if (showNoFreeBlock() != 0) return;
@@ -412,7 +367,7 @@ void muStageEditSelectTask::controlPopUp() {
         }
         g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
     } else {
-        u32 repeat = reinterpret_cast<muStageEditBrowserWork*>(m_work)->m_repeat;
+        u32 repeat = m_work->m_controller.m_trigger;
         int cursor = getWork()->m_unk1D4C;
         int next = cursor;
         if (repeat & 1) {
@@ -429,17 +384,17 @@ void muStageEditSelectTask::controlPopUp() {
 }
 
 void muStageEditSelectTask::controlPopUpCheckStart() {
-    muStageEditCollection* collection = static_cast<muStageEditCollection*>(m_work->m_collection);
-    if (collection->unk350 == 0) {
-        reinterpret_cast<muCollection*>(collection)->checkLimit(getWork()->m_curMedia);
+    muCollection* collection = m_work->m_collection;
+    if (collection->m_busy == 0) {
+        collection->checkLimit(getWork()->m_curMedia);
         m_work->m_state = 0x1A;
     }
 }
 
 void muStageEditSelectTask::controlPopUpChecking() {
-    muStageEditCollection* collection = static_cast<muStageEditCollection*>(m_work->m_collection);
-    if (collection->unk350 == 0) {
-        if (collection->unk354 != 0) {
+    muCollection* collection = m_work->m_collection;
+    if (collection->m_busy == 0) {
+        if (collection->m_result != 0) {
             getWork()->m_exitMode = -1;
             m_work->m_state = getWork()->m_unk1D48;
         } else if (showNoFreeBlock() == 0) {
@@ -474,7 +429,7 @@ void muStageEditSelectTask::controlNewDataStart() {
     nameC.addNumber(0);
     muCollectionName nameD = nameC;
     object->changeNodeAnimNIf(nameD.m_str);
-    addObjCore(m_work->m_objs[37]);
+    addObjCore(m_work->m_unk184[5]);
     m_work->m_state = 0x1C;
 }
 
@@ -519,7 +474,7 @@ void muStageEditSelectTask::controlNewData() {
         g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
         return;
     }
-    u32 trigger = m_work->m_trigger;
+    u32 trigger = m_work->m_controller.m_trigger;
     Work* const work = getWork();
     int dx = 0;
     int dy = 0;
@@ -650,7 +605,7 @@ void muStageEditSelectTask::setNewDataCursor(int dx, int dy) {
 
 void muStageEditSelectTask::controlNewDataExit() {
     if (m_work->m_objs[26]->isNodeAnimFinished()) {
-        removeObjCore(m_work->m_objs[37]);
+        removeObjCore(m_work->m_unk184[5]);
         if (getWork()->m_exitMode < 0) {
             m_work->m_state = 0;
         } else {
@@ -663,7 +618,7 @@ void muStageEditSelectTask::controlNewDataExit() {
 int muStageEditSelectTask::showNoFreeBlock() {
     static int sNumBlocks = 1; // HYPOTHESIS: the blocks that a stage takes
     removeObjCore(m_work->m_objs[30]->m_sceneModel);
-    bool full = unk_2FA0() == 0;
+    bool full = getCurFreeBlock() == 0;
     if (m_work->m_curMedia == 1 && !gfFileIO::checkSDInserted()) full = false;
     if (!full) return 0;
     struct {
@@ -683,8 +638,8 @@ int muStageEditSelectTask::showNoFreeBlock() {
             char* m_text;
             u32 m_size;
         } head, tail;
-        Message::getPrintIndexData(m_work->m_msgFile[0].m_handle.getBuffer(), 4, &tail.m_text, &tail.m_size);
-        Message::getPrintIndexData(m_work->m_msgFile[0].m_handle.getBuffer(), 3, &head.m_text, &head.m_size);
+        Message::getPrintIndexData(m_work->m_msgFile0.m_handle.getBuffer(), 4, &tail.m_text, &tail.m_size);
+        Message::getPrintIndexData(m_work->m_msgFile0.m_handle.getBuffer(), 3, &head.m_text, &head.m_size);
         notice.append(head.m_text, head.m_size);
         number.m_data[0] = 0;
         number.addNumber(sNumBlocks);
@@ -694,11 +649,11 @@ int muStageEditSelectTask::showNoFreeBlock() {
     } else {
         u32 size;
         char* text;
-        Message::getPrintIndexData(m_work->m_msgFile[2].m_handle.getBuffer(), 0x50, &text, &size);
+        Message::getPrintIndexData(m_work->m_msgFile2.m_handle.getBuffer(), 0x50, &text, &size);
         notice.append(text, size);
     }
     g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
-    createNoticeWindow__18muCollectionViewerFv(this, notice.m_data, notice.m_size);
+    createNoticeWindow(notice.m_data, notice.m_size);
     return 1;
 }
 
@@ -709,8 +664,8 @@ void muStageEditSelectTask::cancelAndExit() {
 
 // The name and the comment of the stage, and the title of its music.
 void muStageEditSelectTask::dispPreviewCore(void* info) {
-    removeObjCore(m_work->m_objs[36]);
-    addObjCore(m_work->m_objs[36]);
+    removeObjCore(m_work->m_unk184[4]);
+    addObjCore(m_work->m_unk184[4]);
     char name[0x4C];
     char comment[0x54];
     char converted1[0x44];
@@ -735,25 +690,5 @@ void muStageEditSelectTask::dispPreviewCore(void* info) {
 }
 
 void muStageEditSelectTask::erasePreviewCore() {
-    removeObjCore(m_work->m_objs[36]);
-}
-
-bool muStageEditSelectTask::preLoad() {
-    return true;
-}
-
-void muStageEditSelectTask::controlNewDataChecking() { }
-
-void muStageEditSelectTask::controlBrowsingLoading() { }
-
-void muStageEditSelectTask::controlBrowsing() { }
-
-int muStageEditSelectTask::dispThumbnail(MuObject* object, void* summary) {
-    return 0;
-}
-
-int muStageEditSelectTask::getNumPanel(int media) const {
-    Work* work = getWork();
-    u8 extra = work->m_extraPanel;
-    return extra + getNumPic(media);
+    removeObjCore(m_work->m_unk184[4]);
 }

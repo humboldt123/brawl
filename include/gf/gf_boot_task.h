@@ -13,7 +13,14 @@ struct gfBootItemArchive {
     gfArchive m_archive2;
     gfArchive m_archive3;
     gfArchive m_archive4;
-    u8 unk280[0x8];
+    union {
+        u8 unk280[0x8];
+        struct {
+            // HYPOTHESIS: the file that loadFiles2 keeps next to the archives, and its size.
+            void* m_data;
+            u32 m_size;
+        };
+    };
 };
 
 gfBootItemArchive* globalGetItemArchive();

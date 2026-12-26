@@ -63,7 +63,7 @@ public:
     int m_result;                       // 0x48 how the menu was left (1: on, 2: back)
     u8 m_unk4C[0x13A4 - 0x4C];
 
-    muQueueMeleeEntryTask(const void* slots, const int* order, int count, int playing);
+    muQueueMeleeEntryTask(const void* slots, int* order, int count, int playing);
 };
 
 // The scene of the entry of the online match (module sora_scene): runs the entry menu of sora_menu_qm.rel.

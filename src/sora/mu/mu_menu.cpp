@@ -102,14 +102,14 @@ public:
     static int getNumCharColor(int charKind, int, int);
     static int getCharColor(int charKind, int costume, int);
     static int getFighterColorFileNo(int charKind, int costume);
-    static int getCharColorNo(int charKind, int fileNo, int);
+    static int getCharColorNo(int charKind, int fileNo);
     static bool isCharLargeSize(int charKind, int, int);
     static int getCpLevelMessageId(int cpLevel, int, int);
     static const char* exchangeMuStockchkind2MuCharName(int);
     static void startRumbleController(int, int, int);
     static int loadMenuSound();
     static bool isLoadFinishMenuSound();
-    static void freeMenuSound(int, int, int);
+    static void freeMenuSound();
 };
 
 int muMenu::exchangeMuCharKindToGmCharacterKind(int muCharKind, int, int) {
@@ -321,7 +321,7 @@ int muMenu::getFighterColorFileNo(int charKind, int costume) {
     return c[1];
 }
 
-int muMenu::getCharColorNo(int charKind, int colorNo, int) {
+int muMenu::getCharColorNo(int charKind, int colorNo) {
     const muCharColorInfo* info = &lbl_80455458[charKind];
     int n = getNumCharColor(charKind, 0, 0);
     for (int i = 0; i < n; i++) {
@@ -391,5 +391,5 @@ bool muMenu::isLoadFinishMenuSound() {
     return true;
 }
 
-void muMenu::freeMenuSound(int, int, int) {
+void muMenu::freeMenuSound() {
 }

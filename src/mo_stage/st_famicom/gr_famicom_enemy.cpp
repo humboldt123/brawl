@@ -26,7 +26,7 @@
 
 // HYPOTHESIS: BaseItem members of sora_melee that have no names yet
 extern "C" BaseItem* fn_27_2A8A00(itManager* manager, int index); // itManager::getSafeItemFromIndex
-extern "C" Stage* lbl_27_bss_5668;
+extern Stage* g_Stage;
 
 // MATCH-ONLY: views of parts of the item and of the item manager that the enemy reads (nothing names them: the holder
 // of the item (at 0x1a4 / 0x14) tells how the item is carried, 2 means it is held by a fighter; the list of the manager
@@ -204,51 +204,48 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
         m_dangerZone = -1;
     }
     switch (m_level) {
-    case 2:
-        m_speed = data->enemySpeedMulLevel2;
-        break;
-    case 0:
     case 1:
-        m_speed = 1.0f;
+        m_motionRatio = 1.0f;
+        break;
+    case 2:
+        m_motionRatio = data->enemySpeedMulLevel2;
         break;
     case 3:
-        m_speed = data->enemySpeedMulLevel3;
+        m_motionRatio = data->enemySpeedMulLevel3;
         break;
     default:
-        m_speed = 1.0f;
+        m_motionRatio = 1.0f;
         break;
     }
     m_enemyData[m_index].m_grounded = 0;
-    int landed = 0;
+    bool landed;
     Vec3f hitPos;
+    Vec3f hitNormal;
     switch (m_state) {
     case 6:
     case 10:
     case 11:
     case 12:
     case 14:
-        if (0.0f < m_fallSpeed) {
+        if (m_fallSpeed > 0.0f) {
             Vec3f start;
-            start.m_x = m_enemyData[m_index].m_pos.m_x;
-            start.m_y = m_enemyData[m_index].m_pos.m_y + 10.5f;
-            start.m_z = m_enemyData[m_index].m_pos.m_z;
             Vec3f dir;
+            Vec3f* pos = &m_enemyData[m_index].m_pos;
+            start.m_x = pos->m_x;
+            start.m_y = pos->m_y;
+            start.m_z = pos->m_z;
+            start.m_y += 10.5f;
             dir.m_x = 0.0f;
             dir.m_y = -11.0f;
             dir.m_z = 0.0f;
             hitPos.m_x = 0.0f;
             hitPos.m_y = 0.0f;
             hitPos.m_z = 0.0f;
-            Vec3f hitNormal;
             hitNormal.m_x = 0.0f;
             hitNormal.m_y = 0.0f;
             hitNormal.m_z = 0.0f;
-            bool ray = stRayCheck(&start, &dir, &hitPos, &hitNormal, false, NULL, false, 1);
-            if (ray != 1 || hitNormal.m_y <= 0.0f || hitPos.m_y <= m_enemyData[m_index].m_pos.m_y - m_fallSpeed) {
-                landed = 0;
-                m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - m_fallSpeed * deltaFrame;
-                m_landCount = 0;
-            } else {
+            if (stRayCheck(&start, &dir, &hitPos, &hitNormal, false, NULL, false, 1) == true && hitNormal.m_y > 0.0f &&
+                m_enemyData[m_index].m_pos.m_y - m_fallSpeed < hitPos.m_y) {
                 if (m_landCount > 2) {
                     m_enemyData[m_index].m_grounded = 1;
                 }
@@ -256,17 +253,21 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
                 if (m_landCount > 5) {
                     m_landCount = 5;
                 }
-                u8 i = 0;
-                for (int n = 7; n != 0; n--, i++) {
+                for (u8 i = 0; i < 7; i++) {
                     stFamicomYukaToss* toss = &m_tossData[i];
-                    if (toss->m_state == 0 && toss->m_x - 10.0f < hitPos.m_x && hitPos.m_x < toss->m_x + 10.0f &&
-                        toss->m_y - 10.0f < hitPos.m_y && hitPos.m_y < toss->m_y + 10.0f) {
-                        float rate = famicomClamp((m_enemyData[m_index].m_pos.m_x - (hitPos.m_x - 10.0f)) / 20.0f, 0.0f, 1.0f);
+                    if (toss->m_state == 0 && hitPos.m_x > toss->m_x - 10.0f && hitPos.m_x < toss->m_x + 10.0f &&
+                        hitPos.m_y > toss->m_y - 10.0f && hitPos.m_y < toss->m_y + 10.0f) {
+                        float rate = (m_enemyData[m_index].m_pos.m_x - (hitPos.m_x - 10.0f)) / 20.0f;
+                        rate = famicomClamp(rate, 0.0f, 1.0f);
                         m_enemyData[m_index].m_hitDir = 1.0f - rate;
                         break;
                     }
                 }
-                landed = 1;
+                landed = true;
+            } else {
+                m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - m_fallSpeed * deltaFrame;
+                m_landCount = 0;
+                landed = false;
             }
         }
         break;
@@ -286,7 +287,7 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
         }
         break;
     case 4:
-        if (m_isVisible) {
+        if (!m_isVisible) {
             setVisibility(1);
         }
         if (m_firstStep == 1) {
@@ -304,19 +305,31 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
             m_enemyData[m_index].m_state = 0;
             m_state = 6;
         } else {
-            float rate = famicomClamp(1.0f - m_timer / 60.0f, 0.0f, 1.0f);
+            float rate = 1.0f - m_timer / 60.0f;
+            if (rate < 0.0f) {
+                rate = 0.0f;
+            }
+            if (rate > 1.0f) {
+                rate = 1.0f;
+            }
             if (m_enemyData[m_index].m_dir == 1) {
-                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[0].m_x + rate * 20.0f;
+                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[0].m_x + 20.0f * rate;
             } else {
-                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[1].m_x - rate * 20.0f;
+                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[1].m_x - 20.0f * rate;
             }
             if (m_timer <= 30.0f) {
-                float rate2 = famicomClamp(1.0f - m_timer / 30.0f, 0.0f, 1.0f);
-                float angle = nw4r::math::CosFIdx(NW4R_MATH_IDX_TO_FIDX(nw4r::math::S16ToF32((s16)(int)(rate2 * 16384.0f))));
+                float rate2 = 1.0f - m_timer / 30.0f;
+                if (rate2 < 0.0f) {
+                    rate2 = 0.0f;
+                }
+                if (rate2 > 1.0f) {
+                    rate2 = 1.0f;
+                }
+                float angle = nw4r::math::CosFIdx(NW4R_MATH_IDX_TO_FIDX(nw4r::math::U16ToF32(16384.0f * rate2)));
                 if (m_enemyData[m_index].m_dir == 1) {
-                    m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[0].m_z - angle * 15.0f;
+                    m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[0].m_z - 15.0f * angle;
                 } else {
-                    m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[1].m_z - angle * 15.0f;
+                    m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[1].m_z - 15.0f * angle;
                 }
             }
         }
@@ -331,47 +344,43 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
         }
         if (m_enemyData[m_index].m_dir == 1) {
             if (m_moving == 1) {
-                m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x + m_speed * deltaFrame;
+                m_enemyData[m_index].m_pos.m_x += m_speed * deltaFrame;
             }
             float x = m_enemyData[m_index].m_pos.m_x;
-            if (x <= m_posLimitWork[1].m_x) {
-                if (m_posCtrlWork[3].m_x - 21.0f <= x && x <= m_posCtrlWork[3].m_x + 21.0f && isBottomLine() == 1) {
-                    disableHit(0, 0);
-                    disableAttack(0);
-                    m_attackSet = 0;
-                    m_enemyData[m_index].m_state = 4;
-                    m_timer = 60.0f;
-                    m_state = 8;
-                }
-            } else {
+            if (x > m_posLimitWork[1].m_x) {
                 setVisibility(0);
                 disableHit(0, 0);
                 disableAttack(0);
                 m_attackSet = 0;
                 m_enemyData[m_index].m_state = 3;
                 m_state = 7;
+            } else if (x >= m_posCtrlWork[3].m_x - 21.0f && x <= 21.0f + m_posCtrlWork[3].m_x && isBottomLine() == 1) {
+                disableHit(0, 0);
+                disableAttack(0);
+                m_attackSet = 0;
+                m_enemyData[m_index].m_state = 4;
+                m_timer = 60.0f;
+                m_state = 8;
             }
         } else {
             if (m_moving == 1) {
-                m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x - m_speed * deltaFrame;
+                m_enemyData[m_index].m_pos.m_x -= m_speed * deltaFrame;
             }
             float x = m_enemyData[m_index].m_pos.m_x;
-            if (m_posLimitWork[0].m_x <= x) {
-                if (x <= m_posCtrlWork[2].m_x + 21.0f && m_posCtrlWork[2].m_x - 21.0f <= x && isBottomLine() == 1) {
-                    disableHit(0, 0);
-                    disableAttack(0);
-                    m_attackSet = 0;
-                    m_enemyData[m_index].m_state = 4;
-                    m_timer = 60.0f;
-                    m_state = 8;
-                }
-            } else {
+            if (x < m_posLimitWork[0].m_x) {
                 setVisibility(0);
                 disableHit(0, 0);
                 disableAttack(0);
                 m_attackSet = 0;
                 m_enemyData[m_index].m_state = 3;
                 m_state = 7;
+            } else if (x <= 21.0f + m_posCtrlWork[2].m_x && x >= m_posCtrlWork[2].m_x - 21.0f && isBottomLine() == 1) {
+                disableHit(0, 0);
+                disableAttack(0);
+                m_attackSet = 0;
+                m_enemyData[m_index].m_state = 4;
+                m_timer = 60.0f;
+                m_state = 8;
             }
         }
         if (m_fallSpeed > 0.0f) {
@@ -379,11 +388,9 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
                 m_enemyData[m_index].m_pos.m_y = hitPos.m_y;
                 m_fallSpeed = data->enemyFallSpeed;
                 if (m_enemyData[m_index].m_grounded == 1) {
-                    if (m_enemyData[m_index].m_hitDir == -1.0f) {
-                        if (m_enemyData[m_index].m_state == 8) {
-                            m_state = 0xD;
-                        }
-                    } else {
+                    if (m_enemyData[m_index].m_hitDir != -1.0f) {
+                        m_state = 0xD;
+                    } else if (m_enemyData[m_index].m_state == 8) {
                         m_state = 0xD;
                     }
                 }
@@ -392,19 +399,14 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
             m_fallSpeed = m_fallSpeed + data->enemyFallSpeed * deltaFrame;
         } else {
             m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - m_fallSpeed * deltaFrame;
-            m_fallSpeed = m_fallSpeed + (data->enemyFallSpeed * 0.75f) * deltaFrame;
+            m_fallSpeed = m_fallSpeed + 0.75f * data->enemyFallSpeed * deltaFrame;
         }
         if (m_landCount > 2 && isTurn() == 1) {
             requestTurn();
         }
         {
-            Vec2f zoneA;
-            Vec2f zoneB;
-            zoneA.m_x = m_enemyData[m_index].m_pos.m_x - 25.0f;
-            zoneA.m_y = m_enemyData[m_index].m_pos.m_y + 30.0f;
-            zoneB.m_x = m_enemyData[m_index].m_pos.m_x + 25.0f;
-            zoneB.m_y = m_enemyData[m_index].m_pos.m_y - 20.0f;
-            m_dangerZone = g_aiMgr->setDangerZone(&zoneA, &zoneB, m_dangerZone, false, false);
+            Vec2f zone[2] = {Vec2f(m_enemyData[m_index].m_pos.m_x - 25.0f, 30.0f + m_enemyData[m_index].m_pos.m_y), Vec2f(25.0f + m_enemyData[m_index].m_pos.m_x, m_enemyData[m_index].m_pos.m_y - 20.0f)};
+            m_dangerZone = g_aiMgr->setDangerZone(&zone[0], &zone[1], m_dangerZone, false, false);
         }
         break;
     case 7:
@@ -421,49 +423,71 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
             setVisibility(0);
             m_state = 9;
         } else {
-            float rate = famicomClamp(m_timer / 60.0f, 0.0f, 1.0f);
-            if (m_enemyData[m_index].m_dir == 1) {
-                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[3].m_x - rate * 21.0f;
-            } else {
-                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[2].m_x + rate * 21.0f;
+            float rate = m_timer / 60.0f;
+            if (rate < 0.0f) {
+                rate = 0.0f;
             }
-            float rate2 = famicomClamp(1.0f - (m_timer - 30.0f) / 30.0f, 0.0f, 1.0f);
-            if (m_enemyData[m_index].m_dir == 1) {
-                m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y + rate2 * ((m_posCtrlWork[3].m_y - m_enemyData[m_index].m_pos.m_y) - 6.9f);
-            } else {
-                m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y + rate2 * ((m_posCtrlWork[2].m_y - m_enemyData[m_index].m_pos.m_y) - 6.9f);
+            if (rate > 1.0f) {
+                rate = 1.0f;
             }
-            float rate3 = famicomClamp(1.0f - (m_timer - 30.0f) / 30.0f, 0.0f, 1.0f);
-            float angle = nw4r::math::SinFIdx(NW4R_MATH_IDX_TO_FIDX(nw4r::math::S16ToF32((s16)(int)(rate3 * 16384.0f))));
             if (m_enemyData[m_index].m_dir == 1) {
-                m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[3].m_z - angle * 15.0f;
+                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[3].m_x - 21.0f * rate;
             } else {
-                m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[2].m_z - angle * 15.0f;
+                m_enemyData[m_index].m_pos.m_x = m_posCtrlWork[2].m_x + 21.0f * rate;
+            }
+            float rate2 = 1.0f - (m_timer - 30.0f) / 30.0f;
+            if (rate2 < 0.0f) {
+                rate2 = 0.0f;
+            }
+            if (rate2 > 1.0f) {
+                rate2 = 1.0f;
+            }
+            if (m_enemyData[m_index].m_dir == 1) {
+                m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y + rate2 * ((m_posCtrlWork[3].m_y - m_enemyData[m_index].m_pos.m_y) - 6.0f * 1.15f);
+            } else {
+                m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y + rate2 * ((m_posCtrlWork[2].m_y - m_enemyData[m_index].m_pos.m_y) - 6.0f * 1.15f);
+            }
+            float rate3 = 1.0f - (m_timer - 30.0f) / 30.0f;
+            if (rate3 < 0.0f) {
+                rate3 = 0.0f;
+            }
+            if (rate3 > 1.0f) {
+                rate3 = 1.0f;
+            }
+            float angle = nw4r::math::SinIdx(16384.0f * rate3);
+            if (m_enemyData[m_index].m_dir == 1) {
+                m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[3].m_z - 15.0f * angle;
+            } else {
+                m_enemyData[m_index].m_pos.m_z = m_posCtrlWork[2].m_z - 15.0f * angle;
             }
         }
         break;
     case 9: {
         stFamicomEnemyData* enemy = &m_enemyData[m_index];
         if (enemy->m_dir == 1) {
-            enemy->m_pos.m_x = m_posCtrlWork[1].m_x;
-            enemy->m_pos.m_y = m_posCtrlWork[1].m_y;
-            enemy->m_pos.m_z = m_posCtrlWork[1].m_z;
-            m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - 6.9f;
+            Vec3f* ctrlPos = &m_posCtrlWork[1];
+            enemy->m_pos.m_x = ctrlPos->m_x;
+            enemy->m_pos.m_y = ctrlPos->m_y;
+            enemy->m_pos.m_z = ctrlPos->m_z;
+            m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - 6.0f * 1.15f;
             m_enemyData[m_index].m_pos.m_z = m_enemyData[m_index].m_pos.m_z - 15.0f;
             m_enemyData[m_index].m_dir = 0;
-            m_enemyData[m_index].m_speed.m_x = 0.0f;
-            m_enemyData[m_index].m_speed.m_y = 180.0f;
-            m_enemyData[m_index].m_speed.m_z = 0.0f;
+            Vec3f* speed = &m_enemyData[m_index].m_speed;
+            speed->m_x = 0.0f;
+            speed->m_y = 180.0f;
+            speed->m_z = 0.0f;
         } else {
-            enemy->m_pos.m_x = m_posCtrlWork[0].m_x;
-            enemy->m_pos.m_y = m_posCtrlWork[0].m_y;
-            enemy->m_pos.m_z = m_posCtrlWork[0].m_z;
-            m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - 6.9f;
+            Vec3f* ctrlPos = &m_posCtrlWork[0];
+            enemy->m_pos.m_x = ctrlPos->m_x;
+            enemy->m_pos.m_y = ctrlPos->m_y;
+            enemy->m_pos.m_z = ctrlPos->m_z;
+            m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - 6.0f * 1.15f;
             m_enemyData[m_index].m_pos.m_z = m_enemyData[m_index].m_pos.m_z - 15.0f;
             m_enemyData[m_index].m_dir = 1;
-            m_enemyData[m_index].m_speed.m_x = 0.0f;
-            m_enemyData[m_index].m_speed.m_y = 0.0f;
-            m_enemyData[m_index].m_speed.m_z = 0.0f;
+            Vec3f* speed = &m_enemyData[m_index].m_speed;
+            speed->m_x = 0.0f;
+            speed->m_y = 0.0f;
+            speed->m_z = 0.0f;
         }
         setPos(&m_enemyData[m_index].m_pos);
         m_firstStep = 1;
@@ -472,66 +496,52 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
         break;
     }
     case 10:
-        m_speed = 1.0f;
+        m_motionRatio = 1.0f;
         if (landed == 1 && m_enemyData[m_index].m_grounded == 1) {
-            if (m_enemyData[m_index].m_hitDir == -1.0f) {
-                if (m_enemyData[m_index].m_state == 8) {
-                    m_state = 0xD;
-                }
-            } else {
+            if (m_enemyData[m_index].m_hitDir != -1.0f) {
+                m_state = 0xD;
+            } else if (m_enemyData[m_index].m_state == 8) {
                 m_state = 0xD;
             }
         }
         break;
+    case 13:
+        if (g_GameGlobal->isPrevJustGameFrame() == true) {
+            requestDown();
+            m_enemyData[m_index].m_hitDir = -1.0f;
+        }
+        break;
     case 11:
     case 12:
-        m_speed = 1.0f;
+        m_motionRatio = 1.0f;
         if (m_itemId == 0) {
             switch (m_turnState) {
             case 1:
                 if (m_enemyData[m_index].m_dir == 1) {
-                    m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x + (m_speed * deltaFrame) * 0.75f;
+                    m_enemyData[m_index].m_pos.m_x += 0.75f * (m_speed * deltaFrame);
                 } else {
-                    m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x - (m_speed * deltaFrame) * 0.75f;
+                    m_enemyData[m_index].m_pos.m_x -= 0.75f * (m_speed * deltaFrame);
                 }
                 break;
             case 0:
                 break;
             case 2:
                 if (m_enemyData[m_index].m_dir == 1) {
-                    m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x - (m_speed * deltaFrame) * 0.75f;
+                    m_enemyData[m_index].m_pos.m_x -= 0.75f * (m_speed * deltaFrame);
                 } else {
-                    m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x + (m_speed * deltaFrame) * 0.75f;
+                    m_enemyData[m_index].m_pos.m_x += 0.75f * (m_speed * deltaFrame);
                 }
                 break;
             }
             if (m_enemyData[m_index].m_pos.m_x < m_posLimitWork[0].m_x) {
                 m_enemyData[m_index].m_pos.m_x = m_posLimitWork[1].m_x;
             }
-            if (m_posLimitWork[1].m_x < m_enemyData[m_index].m_pos.m_x) {
+            if (m_enemyData[m_index].m_pos.m_x > m_posLimitWork[1].m_x) {
                 m_enemyData[m_index].m_pos.m_x = m_posLimitWork[0].m_x;
             }
         }
-        {
-            float fall = m_fallSpeed;
-            if (fall <= 0.0f) {
-                if (0.0f <= fall) {
-                    if (isExistItem() == 1 && isRemoveItem() == 1) {
-                        m_enemyData[m_index].m_grounded = 1;
-                        if (m_enemyData[m_index].m_hitDir == -1.0f) {
-                            if (m_enemyData[m_index].m_state == 8) {
-                                requestReMoveAttack();
-                            }
-                        } else {
-                            requestReMoveAttack();
-                            m_enemyData[m_index].m_hitDir = -1.0f;
-                        }
-                    }
-                } else {
-                    m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - fall * deltaFrame;
-                    m_landCount = 0;
-                }
-            } else if (landed == 1) {
+        if (m_fallSpeed > 0.0f) {
+            if (landed == 1) {
                 if (m_itemId == 0) {
                     m_enemyData[m_index].m_pos.m_y = hitPos.m_y;
                 }
@@ -541,62 +551,69 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
                     requestReMove();
                 }
                 if (m_enemyData[m_index].m_grounded == 1) {
-                    if (m_enemyData[m_index].m_hitDir == -1.0f) {
-                        if (m_enemyData[m_index].m_state == 8) {
-                            requestReMoveAttack();
-                        }
-                    } else {
+                    if (m_enemyData[m_index].m_hitDir != -1.0f) {
                         requestReMoveAttack();
                         m_enemyData[m_index].m_hitDir = -1.0f;
+                    } else if (m_enemyData[m_index].m_state == 8) {
+                        requestReMoveAttack();
                     }
+                }
+            }
+        } else if (m_fallSpeed < 0.0f) {
+            m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - m_fallSpeed * deltaFrame;
+            m_landCount = 0;
+        } else {
+            if (isExistItem() == 1 && isRemoveItem() == 1) {
+                m_enemyData[m_index].m_grounded = 1;
+                if (m_enemyData[m_index].m_hitDir != -1.0f) {
+                    requestReMoveAttack();
+                    m_enemyData[m_index].m_hitDir = -1.0f;
+                } else if (m_enemyData[m_index].m_state == 8) {
+                    requestReMoveAttack();
                 }
             }
         }
         if (m_itemId == 0) {
-            m_fallSpeed = m_fallSpeed + (data->enemyFallSpeed * 0.75f) * deltaFrame;
-        }
-        break;
-    case 13:
-        if (g_GameGlobal->isPrevJustGameFrame() == true) {
-            requestDown();
-            m_enemyData[m_index].m_hitDir = -1.0f;
+            m_fallSpeed = m_fallSpeed + 0.75f * data->enemyFallSpeed * deltaFrame;
         }
         break;
     case 14:
-        m_speed = 1.0f;
+        m_motionRatio = 1.0f;
         if (isExistItem() == 1 && isRemoveItem() == 1) {
             m_enemyData[m_index].m_grounded = 1;
-            if (m_enemyData[m_index].m_hitDir == -1.0f) {
-                if (m_enemyData[m_index].m_state == 8) {
-                    requestReMoveAttack();
-                }
-            } else {
+            if (m_enemyData[m_index].m_hitDir != -1.0f) {
                 requestReMoveAttack();
                 m_enemyData[m_index].m_hitDir = -1.0f;
+            } else if (m_enemyData[m_index].m_state == 8) {
+                requestReMoveAttack();
             }
         }
         break;
     case 15:
-        if (m_turnState == 1) {
+        switch (m_turnState) {
+        case 1:
             if (m_enemyData[m_index].m_dir == 1) {
                 m_fallSpeed = m_speed * deltaFrame;
             } else {
                 m_fallSpeed = -(m_speed * deltaFrame);
             }
-        } else if (m_turnState == 0 || m_turnState >= 3) {
-        } else {
+            break;
+        case 0:
+            break;
+        case 2:
             if (m_enemyData[m_index].m_dir == 1) {
                 m_fallSpeed = -(m_speed * deltaFrame);
             } else {
                 m_fallSpeed = m_speed * deltaFrame;
             }
+            break;
         }
-        m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x + m_fallSpeed;
-        m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y + (m_speed * deltaFrame) * 1.5f;
+        m_enemyData[m_index].m_pos.m_x += m_fallSpeed;
+        m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y + 1.5f * (m_speed * deltaFrame);
         {
             Vec3f* limit = m_posLimitWork;
             Vec3f* pos = &m_enemyData[m_index].m_pos;
-            if (pos->m_x < limit[0].m_x - 10.0f || limit[1].m_x + 10.0f < pos->m_x || limit[0].m_y + 10.0f < pos->m_y ||
+            if (pos->m_x < limit[0].m_x - 10.0f || pos->m_x > 10.0f + limit[1].m_x || pos->m_y > 10.0f + limit[0].m_y ||
                 pos->m_y < limit[1].m_y - 10.0f) {
                 m_state = 17;
             }
@@ -606,26 +623,26 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
         switch (m_turnState) {
         case 1:
             if (m_enemyData[m_index].m_dir == 1) {
-                m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x + (m_speed * deltaFrame) * 0.75f;
+                m_enemyData[m_index].m_pos.m_x += 0.75f * (m_speed * deltaFrame);
             } else {
-                m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x - (m_speed * deltaFrame) * 0.75f;
+                m_enemyData[m_index].m_pos.m_x -= 0.75f * (m_speed * deltaFrame);
             }
             break;
         case 0:
             break;
         case 2:
             if (m_enemyData[m_index].m_dir == 1) {
-                m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x - (m_speed * deltaFrame) * 0.75f;
+                m_enemyData[m_index].m_pos.m_x -= 0.75f * (m_speed * deltaFrame);
             } else {
-                m_enemyData[m_index].m_pos.m_x = m_enemyData[m_index].m_pos.m_x + (m_speed * deltaFrame) * 0.75f;
+                m_enemyData[m_index].m_pos.m_x += 0.75f * (m_speed * deltaFrame);
             }
             break;
         }
         m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - m_fallSpeed;
-        m_fallSpeed = m_fallSpeed + data->enemyFallSpeed * 0.75f;
+        m_fallSpeed = m_fallSpeed + 0.75f * data->enemyFallSpeed;
         Vec3f* limit = m_posLimitWork;
         Vec3f* pos = &m_enemyData[m_index].m_pos;
-        if ((pos->m_x < limit[0].m_x - 10.0f || limit[1].m_x + 10.0f < pos->m_x || limit[0].m_y + 100.0f < pos->m_y ||
+        if ((pos->m_x < limit[0].m_x - 10.0f || pos->m_x > 10.0f + limit[1].m_x || pos->m_y > 100.0f + limit[0].m_y ||
              pos->m_y < limit[1].m_y - 10.0f) &&
             m_fixPosition != 1 && (isExistItem() != 1 || isRemoveItem() != 0)) {
             m_state = 17;
@@ -633,13 +650,15 @@ void grFamicomEnemy::updateMove(float deltaFrame) {
         break;
     }
     case 17:
-        m_speed = 1.0f;
+        m_motionRatio = 1.0f;
         setVisibility(0);
         preExit();
         exit();
-        lbl_27_bss_5668->removeGround(this);
+        g_Stage->removeGround(this);
         m_enemyData[m_index].m_state = 0xD;
         m_state = 18;
+        break;
+    case 18:
         break;
     }
 }
@@ -654,9 +673,10 @@ void grFamicomEnemy::updateMotion(float deltaFrame) {
 }
 
 void grFamicomEnemy::updateCallBack(float deltaFrame) {
+    nw4r::g3d::ScnMdl* scnMdl;
     grCalcWorldCallBack* calcWorldCallBack = &m_calcWorldCallBack;
     if (calcWorldCallBack != NULL) {
-        nw4r::g3d::ScnMdl* scnMdl = m_sceneModels[0];
+        scnMdl = m_sceneModels[0];
         if (scnMdl != NULL) {
             if (scnMdl->m_calcWorldCallBack == NULL) {
                 calcWorldCallBack->m_index = 0;
@@ -667,22 +687,23 @@ void grFamicomEnemy::updateCallBack(float deltaFrame) {
             }
             if (m_enemyData != NULL) {
                 Vec3f* pos = &m_enemyData[m_index].m_pos;
-                grNodeCallbackData* data = calcWorldCallBack->m_nodeCallbackDatas;
                 Vec3f offset;
                 offset.m_x = pos->m_x;
                 offset.m_y = pos->m_y;
                 offset.m_z = pos->m_z;
-                offset.m_y += 6.9f;
-                data->m_pos.m_x = offset.m_x;
-                data->m_pos.m_y = offset.m_y;
-                data->m_pos.m_z = offset.m_z;
+                // The product, not 6.9f: the constant of the original is one bit below it.
+                offset.m_y += 6.0f * 1.15f;
+                Vec3f* nodePos = &calcWorldCallBack->m_nodeCallbackDatas->m_pos;
+                nodePos->m_x = offset.m_x;
+                nodePos->m_y = offset.m_y;
+                nodePos->m_z = offset.m_z;
                 Vec3f* speed = &m_enemyData[m_index].m_speed;
-                data = calcWorldCallBack->m_nodeCallbackDatas;
-                data->m_rot.m_x = speed->m_x;
-                data->m_rot.m_y = speed->m_y;
-                data->m_rot.m_z = speed->m_z;
+                Vec3f* nodeRot = &calcWorldCallBack->m_nodeCallbackDatas->m_rot;
+                nodeRot->m_x = speed->m_x;
+                nodeRot->m_y = speed->m_y;
+                nodeRot->m_z = speed->m_z;
                 Vec3f scale = m_scale * 1.15f;
-                data = calcWorldCallBack->m_nodeCallbackDatas;
+                grNodeCallbackData* data = calcWorldCallBack->m_nodeCallbackDatas;
                 data->m_scale.m_x = scale.m_x;
                 data->m_scale.m_y = scale.m_y;
                 data->m_scale.m_z = scale.m_z;
@@ -703,7 +724,7 @@ void grFamicomEnemy::updateCallBack(float deltaFrame) {
                     enemyPos->m_x = itemPos.m_x;
                     enemyPos->m_y = itemPos.m_y;
                     enemyPos->m_z = itemPos.m_z;
-                    m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - 6.9f;
+                    m_enemyData[m_index].m_pos.m_y = m_enemyData[m_index].m_pos.m_y - 6.0f * 1.15f;
                 }
                 if (m_enemyData[m_index].m_dir == 1) {
                     m_yakumono->setLr(1.0f);
@@ -756,23 +777,10 @@ void grFamicomEnemy::setHit() {
 
 // A fighter hit the enemy from the side it is looking at or from behind: the side the hit came from is remembered, and a
 // walking enemy turns around (the rest of the states do nothing).
-void grFamicomEnemy::onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo) {
+// MATCH-ONLY: __restrict, the original loads the side before it saves the registers.
+void grFamicomEnemy::onDamage(int index, soDamage* __restrict damage, soDamageAttackerInfo* attackerInfo) {
     m_hitDir = damage->unk7c;
     switch (m_state) {
-    case 0:
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 7:
-    case 8:
-    case 9:
-    case 10:
-    case 11:
-    case 13:
-    case 14:
-        return;
     case 6:
         m_state = 0xD;
         break;
@@ -781,6 +789,8 @@ void grFamicomEnemy::onDamage(int index, soDamage* damage, soDamageAttackerInfo*
             requestFall();
         }
         break;
+    case 0:
+    case 14:
     default:
         return;
     }

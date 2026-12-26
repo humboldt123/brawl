@@ -2,6 +2,7 @@
 #include <gf/gf_scene.h>
 #include <gm/gm_global.h>
 #include <sq/sq_net_friend_kumite.h>
+#include <sc/sc_memory_change.h>
 #include <sr/sr_common.h>
 #include <types.h>
 
@@ -351,7 +352,6 @@ void OSReport(const char*, ...);
 int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int,int);
 void fn_8010F960(u16,void*,void*,int);
-void fn_1_32F8();
 void fn_1_3D2D8();
 }
 static inline void setMode(Mode* mode, int kind, int time, bool flag1, bool flag2) {
@@ -461,7 +461,7 @@ extern "C" void fn_1_390F8() {
     }
     mode->flags.f9mid=2;
     fn_8010F960(mode->f1a,base+0x1c,base+0x5c,var20);
-    fn_1_32F8();
+    scMemoryChange::resolveNetworkCharacter();
     fn_1_3D2D8();
 }
 }

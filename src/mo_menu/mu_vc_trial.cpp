@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include <mu/mu_vc_trial.h>
+#include <st/st_decentralization_nand_loader.h>
 
 // muMenuController::getPadStatus(merge...): the pad status of the pads of the controller, merged (main.dol, no name).
 extern "C" gfPadStatus fn_800B9F90(muMenuController* controller, int unk);
@@ -23,21 +24,6 @@ extern "C" gfPadStatus fn_800B9F90(muMenuController* controller, int unk);
 extern "C" gmSysSave* lbl_805A00FC;
 extern "C" void fn_8005A6E8(gmSysSave* save);
 
-// HYPOTHESIS: the object of the scene (module sora_scene) that starts the Virtual Console title; only the fields that the
-// menu touches are known.
-struct scVCTrialLoader {
-    u32 m_unk00;
-    u32 m_unk04;
-    u32 m_unk08;
-    u32 m_unk0C;
-    u8 m_unk10[2];
-    u8 m_isLoaded;                  // 0x12 the scene is loaded
-    u8 m_unk13[0x30 - 0x13];
-    u8 m_unk30;
-};
-extern scVCTrialLoader* lbl_1_bss_20;
-// HYPOTHESIS: loads the scene (kind 3) on the two heaps; called each frame until m_isLoaded is set.
-extern "C" void fn_1_4A44(scVCTrialLoader* loader, int kind, Heaps::HeapType heap, Heaps::HeapType resHeap);
 
 // A name that is put together from a text and numbers; each step works on a copy.
 // HYPOTHESIS: the sizes (17, 33 and 65 letters with the end) follow from how the compiler copies the names around.
@@ -545,13 +531,13 @@ void muVCTrialTask::main() {
         m_state = State_Leave;
         break;
     case State_Leave: {
-        scVCTrialLoader* loader = lbl_1_bss_20;
+        stDecentralizationNandLoader* loader = lbl_1_bss_20;
         loader->m_unk30 = 0;
-        loader->m_unk00 = sNullWork[0];
-        loader->m_unk04 = 0;
-        loader->m_unk08 = sNullWork[0];
-        loader->m_unk0C = 0;
-        if (!lbl_1_bss_20->m_isLoaded) {
+        loader->m_handle0.m_id = sNullWork[0];
+        loader->m_handle0.m_val = 0;
+        loader->m_handle1.m_id = sNullWork[0];
+        loader->m_handle1.m_val = 0;
+        if (!lbl_1_bss_20->m_isLoaded[2]) {
             nw4r::g3d::ScnGroup* group = g_gfSceneRoot->unk38C[gfSceneRoot::Layer_Info].unk4;
             group->Insert(group->Size(), m_loading->m_sceneModel);
         }
@@ -559,8 +545,8 @@ void muVCTrialTask::main() {
         break;
     }
     case State_Loading:
-        fn_1_4A44(lbl_1_bss_20, 3, Heaps::InfoExtraResource, Heaps::MenuResource);
-        if (!lbl_1_bss_20->m_isLoaded) {
+        lbl_1_bss_20->loadFiles(3, Heaps::InfoExtraResource, Heaps::MenuResource);
+        if (!lbl_1_bss_20->m_isLoaded[2]) {
             break;
         }
     end:

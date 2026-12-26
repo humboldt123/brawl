@@ -36,8 +36,10 @@ struct hkVector4 {
     hkReal z; // 0x08
     hkReal w; // 0x0C
 
+#ifndef HK_VECTOR4_OUTLINE_SETMUL3
     hkVector4() {}
     hkVector4(hkReal xx, hkReal yy, hkReal zz, hkReal ww) { set(xx, yy, zz, ww); }
+#endif
 #ifdef HK_VECTOR4_XYZ_CTOR
     // HYPOTHESIS: a point constructor (w is cleared last). The aligned hkSimdReal parameter matters to the callers' code.
     hkVector4(hkSimdReal xx, hkReal yy, hkReal zz) { x = xx; y = yy; z = zz; w = 0.0f; }

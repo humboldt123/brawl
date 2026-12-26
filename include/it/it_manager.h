@@ -15,7 +15,24 @@
 
 // HYPOTHESIS: the startup archive description is seven words (set once by setStartupArchive).
 struct itItemStartupArchive {
+#ifdef SC_MELEE_FULL
+    gfArchive* m_archives[5];
+    void* m_data;
+    u32 m_size;
+    itItemStartupArchive() { }
+    itItemStartupArchive(gfArchive* archive0, gfArchive* archive1, gfArchive* archive2, gfArchive* archive3, gfArchive* archive4,
+                         void* data, u32 size) {
+        m_archives[0] = archive0;
+        m_archives[1] = archive1;
+        m_archives[2] = archive2;
+        m_archives[3] = archive3;
+        m_archives[4] = archive4;
+        m_data = data;
+        m_size = size;
+    }
+#else
     int words[7];
+#endif
 };
 // HYPOTHESIS: sora_melee .bss 0x6A38, written by itManager::setStartupArchive.
 extern itItemStartupArchive lbl_27_bss_6A38;

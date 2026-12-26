@@ -22,31 +22,23 @@ public:
 #ifdef SO_COLLISION_MANAGER_IMPL
     ~soCollisionLog();
 #endif
-#ifdef SO_LOG_PLAIN_COPY
-    // BYTES (opt-in): the damage module copies the log's head as three words, its two halves unsigned, and not the
-    // padding byte at the end.
-    int unk0;
-    int unk4;
-    int unk8;
+#ifdef SO_ATTACK_PLAIN_OFFSET
+    // BYTES: the damage module copies a log memberwise: these three and the position as words, and no tail byte.
+    int _0;
+    int _4;
+    int _8; // HYPOTHESIS: the id of the collision group (soCollision.cpp writes it)
 #else
     char _spacer[12];
 #endif
     int m_taskId;
-#ifdef SO_COLLISION_MANAGER_IMPL
+#if defined(SO_COLLISION_MANAGER_IMPL) || defined(SO_ATTACK_PLAIN_OFFSET)
     // BYTES: the log pool has no per-element constructor. Vec3f's default constructor is nontrivial.
     float m_pos[3];
-#elif defined(SO_LOG_PLAIN_COPY)
-    // BYTES: Vec3f's layout without its user assignment, so a copy moves three words.
-    struct {
-        float m_x;
-        float m_y;
-        float m_z;
-    } m_pos;
 #else
     Vec3f m_pos;
 #endif
-#ifdef SO_LOG_PLAIN_COPY
-    u16 m_life;
+#ifdef SO_ATTACK_PLAIN_OFFSET
+    u16 m_life; // BYTES: copied with lhz
     u16 m_30;
 #else
     short m_life;
@@ -65,7 +57,7 @@ public:
     char _40;
     bool _41; // HYPOTHESIS: a flag (soSoundModuleImpl tests it against true)
     char _42;
-#ifndef SO_LOG_PLAIN_COPY
+#ifndef SO_ATTACK_PLAIN_OFFSET
     char _43[1];
 #endif
 

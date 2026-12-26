@@ -342,13 +342,6 @@ static_assert(offsetof(muStageEditUI, m_cameraResFile) == 0x7D69C, "Editor scene
 static_assert(offsetof(muStageEditUI, m_thumbnailData) == 0xC4754, "Editor thumbnail data offset");
 static_assert(sizeof(muStageEditUI) == 0xC478C, "Editor size");
 
-// HYPOTHESIS: a view of the muCollection words that the stage browser's pop-up check reads.
-struct muStageEditCollection {
-    u8 unk000[0x350];
-    int unk350;
-    int unk354;
-};
-
 // HYPOTHESIS: the Stage Builder stage-file browser; the overrides follow the muCollectionViewer
 // vtable slots of its native vtable, and only the recovered ones are declared.
 class muStageEditSelectTask : public muCollectionViewer {
@@ -393,26 +386,18 @@ public:
     muStageEditSelectTask(const char* name) : muCollectionViewer(name) { }
     static muStageEditSelectTask* create(scEditSelect* scene);
     virtual ~muStageEditSelectTask();
-    virtual bool preLoad();
     virtual void getMineLabel(muCollectionMsgBuf* buf);
-    virtual muCollectionFileName getFileHandle(int index);
     virtual void addObjCore(void* obj);
     virtual void removeObjCore(void* obj);
-    virtual int getNumPic(int media) const;
-    virtual int getNumPanel(int media) const;
-    virtual int dispThumbnail(MuObject* object, void* summary);
     virtual void erasePreviewCore();
-    virtual void* getScnRoot();
+    virtual void* getScnRoot() const;
     virtual void cancelAndExit();
     virtual void controlExit();
     virtual void controlLoadFinish();
     virtual void onPreCheckFinished();
     virtual void onLoadFailed();
-    virtual void controlBrowsing();
-    virtual void controlBrowsingLoading();
     virtual void controlPopUpCheckStart();
     virtual void controlPopUpChecking();
-    virtual void controlNewDataChecking();
     virtual void controlNewData();
     virtual void controlNewDataExit();
     virtual void setPadIcon();
@@ -422,7 +407,6 @@ public:
     virtual void createModel();
     virtual void setPanelStateCore(int state, int unk);
     virtual void controlPopUpStart();
-    virtual u32 getCurFileID() const;
     virtual void controlNewDataStart();
     virtual void dispPreviewCore(void* info);
     // HYPOTHESIS: nonzero when the no-free-block notice was shown.
@@ -430,11 +414,10 @@ public:
 
     static void playBGM();
     // HYPOTHESIS: the message index is the label for a new stage, and the buffer is the one getMineLabel fills.
-    void getNewLabel(muCollectionMsgBuf* buf);
-    // HYPOTHESIS: overrides muCollectionViewer::initMsg, which is declared without the flags that it hands on.
-    void initMsg(u32 flags);
+    virtual void getNewLabel(muCollectionMsgBuf* buf);
+    virtual void initMsg(u32 flags);
     // HYPOTHESIS: stored as the pad the icon reads when the browser has no stage files.
-    void onDecided(int pad);
+    virtual void onDecided(int pad);
 
     Work* getWork() const { return static_cast<Work*>(m_work); }
 };

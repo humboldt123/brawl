@@ -75,7 +75,7 @@ void fn_8005E6C0();
 void fn_80146950(Network* network);
 void fn_80147394();
 void fn_801473A0();
-void fn_80228138(s32 chan);
+void KPADDisableDPD(s32 chan);
 }
 
 // HYPOTHESIS: the heap tables of the first heaps (gf_boot_task.cpp creates the later ones the same way).
@@ -352,10 +352,10 @@ void gfApplication::mainLoopSub() {
     gfPadSystem* padSystem = g_gfPadSystem;
     padSystem->m_frameCounter = 0;
     m_lowEffectEnabled = false;
-    fn_80228138(0);
-    fn_80228138(1);
-    fn_80228138(2);
-    fn_80228138(3);
+    KPADDisableDPD(0);
+    KPADDisableDPD(1);
+    KPADDisableDPD(2);
+    KPADDisableDPD(3);
 
     while (true) {
         int frames = 1;

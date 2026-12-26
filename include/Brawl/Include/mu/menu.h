@@ -239,16 +239,13 @@ public:
 #ifdef MU_MENU_EXCHANGE_GM_CHARACTER_KIND
     static int exchangeMuSelchkind2GmCharacterKind(int id);
     static int exchangeGmCharacterKind2MuSelchkind(int id);
+    static int getCharColorNo(int charKind, int colorNo);
+    static void freeMenuSound();
 #endif
     static const char* exchangeMuStockchkind2MuCharName(int id);
     static int getStockFrameID(int id);
     static int getFighterColorFileNo(int charKind, int costumeID);
     static int findCharTeamColorNo(int charKind, int teamColor, int teamSet);
-#ifdef SC_MEMORY_CHANGE_MENU_API
-    // HYPOTHESIS: the parameters from the calls (the symbols say int, int, int for both).
-    static int exchangeGmCharacterKind2MuSelchkind(int charKind);
-    static int getCharColorNo(int charKind, int teamColor);
-#endif
 
     muMenu(const char* name) : gfScene(name) { }
 };

@@ -59,7 +59,11 @@ struct NtBase {
     static bool isNetCondOnline();
 #endif
     static bool isParent() __attribute__((never_inline));
+#ifdef MU_WIFI_NETCOND_OUTLINE
+    static bool isParentInit() __attribute__((never_inline));
+#else
     static bool isParentInit();
+#endif
     // HYPOTHESIS: returns the total of the player counts.
     static int setSIDPlayer(u8 station, u8 count);
     const char* getErrorStr(s32 error);

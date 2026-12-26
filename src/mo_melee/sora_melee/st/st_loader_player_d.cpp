@@ -448,7 +448,7 @@ void stLoaderPlayer::processBegin() {
                     if (watchData->m_isSpycloak) {
                         color |= 0x80;
                     }
-                    m_slotId = g_ftManager->addSlot(initData->m_characterKind, color, m_56, m_playerId);
+                    m_slotId = g_ftManager->addSlot(initData->m_characterKind, (u8)color, m_56, m_playerId);
                     if (m_slotId != -1) {
                         m_characterKind = initData->m_characterKind;
                         watchData = getWatchPlayerInitData();

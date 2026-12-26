@@ -10,6 +10,7 @@
 #include <mu/wifi/mu_wifi_interface.h>
 #include <nt/nt_etc_upload_eval.h>
 #include <sq/sq_net_any_okiraku.h>
+#include <sc/sc_memory_change.h>
 #include <sr/sr_common.h>
 #include <revolution/OS/OSError.h>
 #include <types.h>
@@ -35,7 +36,6 @@ struct ItemFlags { u64 lo; int a, b; };
 extern "C" {
 void fn_1_3D2D8();
 void fn_1_3D450();
-void fn_1_32F8();
 void gmInitGlobalModeMelee__FP17gmGlobalModeMelee(void*);
 int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int, int);
@@ -295,7 +295,7 @@ void sqNetAnyOkiraku::setNext() {
             }
             init.m_numPlayers = humans;
             nteUpdateEvaluator::createInstance();
-            fn_1_32F8();
+            scMemoryChange::resolveNetworkCharacter();
             fn_1_3D2D8();
             unk8 = 0xE;
             again = 1;

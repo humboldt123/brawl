@@ -304,7 +304,7 @@ extern char lbl_27_bss_DBC[];  // null motion anim obj cache module
 // empty and get no manage id).
 ////////////////////////////////////////
 
-#ifdef WN_INSIDE_EVENT_NULL_TAIL
+#if defined(WN_INSIDE_EVENT_NULL_TAIL) && !defined(WN_EVENT_UNIT_NULL_CTOR_OWNER)
 // HYPOTHESIS: the three zero-capacity units are built by the shared one-instruction constructors.
 extern "C" void fn_27_1E1070(void* unit, int unused, int eventId);
 extern "C" void fn_27_1E1074(void* unit, int unused, int eventId);
@@ -335,13 +335,13 @@ public:
         m_collisionSearch(m_module.getManageId(), B::CollisionSearchEvtId),
         m_itemManage(m_module.getManageId(), B::ItemManageEvtId),
         m_motion(m_module.getManageId(), B::MotionEvtId)
-#ifdef WN_MARIO_FIREBALL_UNIT
+#if defined(WN_MARIO_FIREBALL_UNIT) || (defined(WN_INSIDE_EVENT_NULL_TAIL) && defined(WN_EVENT_UNIT_NULL_CTOR_OWNER))
         , m_gimmick(-1, B::GimmickEvtId)
         , m_turn(-1, B::TurnEvtId)
         , m_collisionCatch(-1, B::CollisionCatchEvtId)
 #endif
     {
-#ifdef WN_INSIDE_EVENT_NULL_TAIL
+#if defined(WN_INSIDE_EVENT_NULL_TAIL) && !defined(WN_EVENT_UNIT_NULL_CTOR_OWNER)
         fn_27_1E1070(&m_gimmick, -1, B::GimmickEvtId);
         fn_27_1E1074(&m_turn, -1, B::TurnEvtId);
         fn_27_1E1078(&m_collisionCatch, -1, B::CollisionCatchEvtId);

@@ -6,6 +6,7 @@
 #include <mu/wifi/mu_wifi_interface.h>
 #include <nt/nt_etc_upload_eval.h>
 #include <revolution/OS/OSError.h>
+#include <sc/sc_memory_change.h>
 #include <sq/sq_net_any_team_melee.h>
 #include <sq/sq_setup.h>
 #include <sr/sr_common.h>
@@ -328,6 +329,6 @@ void sqNetAnyTeamMelee::setMeleeStart() {
     }
     mode->m_meleeInitData.m_numPlayers = numPlayers;
     nteUpdateEvaluator::createInstance();
-    fn_1_32F8();
+    scMemoryChange::resolveNetworkCharacter();
     fn_1_3D2D8();
 }

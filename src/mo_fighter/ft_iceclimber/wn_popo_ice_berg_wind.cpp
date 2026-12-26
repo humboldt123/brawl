@@ -1,3 +1,4 @@
+#define WN_PIKACHU_THUNDER_ARRAY_CTOR // MATCH-ONLY: the array element constructor lives in sora_melee; this unit only calls it
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
 #define WN_SHARED_ARRAYS_1

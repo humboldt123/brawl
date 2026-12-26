@@ -71,8 +71,12 @@ public:
         }
     }
 #endif
-    // MATCH-ONLY: native mediator loops call this per-energy lookup separately.
+    // MATCH-ONLY: native mediator loops call this per-energy lookup separately; the Landmaster's expand it.
+#ifdef WN_FOX_LAND_MASTER_UNIT
+    typename Info::Type* getInstanceAt(int index) {
+#else
     typename Info::Type* getInstanceAt(int index) __attribute__((never_inline)) {
+#endif
         if (index == 0) return m_holder.getEnergy();
         return 0;
     }

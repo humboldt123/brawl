@@ -1398,7 +1398,7 @@ void muCollection::overwriteIf1000(FileKey key, int size, int unk) {
     m_busy = 4;
 }
 
-void muCollection::read(int drive, FileName name) {
+void muCollection::read(int drive, const FileHandle& name) {
     bool differs = strcmp(name.m_name, lbl_8059E14C) != 0;
     if (differs) {
         m_readName = name;
@@ -1408,7 +1408,7 @@ void muCollection::read(int drive, FileName name) {
     }
 }
 
-void muCollection::copy(int drive, FileName name) {
+void muCollection::copy(int drive, const FileHandle& name) {
     bool differs = strcmp(name.m_name, lbl_8059E14C) != 0;
     if (differs) {
         m_readName = name;
@@ -1418,10 +1418,10 @@ void muCollection::copy(int drive, FileName name) {
     }
 }
 
-void muCollection::erase(int drive, FileName name) {
+void muCollection::erase(int drive, const FileHandle& name) {
     bool differs = strcmp(name.m_name, lbl_8059E14C) != 0;
     if (differs) {
-        FileName fileName;
+        FileHandle fileName;
         fileName.m_name[0] = 0;
         strcat(fileName.m_name, name.m_name);
         m_readName = fileName;
@@ -1433,7 +1433,7 @@ void muCollection::erase(int drive, FileName name) {
 
 void muCollection::erase(const FileKey& key) {
     s32 id = key.m_drive;
-    FileName fileName;
+    FileHandle fileName;
     fileName.m_name[0] = 0;
     strcat(fileName.m_name, key.m_name);
     m_readName = fileName;
@@ -1442,7 +1442,7 @@ void muCollection::erase(const FileKey& key) {
     m_busy = 6;
 }
 
-void muCollection::move(int drive, FileName name) {
+void muCollection::move(int drive, const FileHandle& name) {
     bool differs = strcmp(name.m_name, lbl_8059E14C) != 0;
     if (differs) {
         m_readName = name;
@@ -1452,7 +1452,7 @@ void muCollection::move(int drive, FileName name) {
     }
 }
 
-void muCollection::readSummary(int drive, FileName name) {
+void muCollection::readSummary(int drive, const FileHandle& name) {
     bool differs = strcmp(name.m_name, lbl_8059E14C) != 0;
     if (differs) {
         m_summaryName = name;

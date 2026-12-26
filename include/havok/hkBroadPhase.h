@@ -8,6 +8,13 @@
 
 struct hkAabb;
 
+// Receives the handles a cast through the broad phase passes; returns the new hit fraction (casts stop behind it).
+// HYPOTHESIS: Havok's class and member names; the layout (vtable only, the call in slot 0x0C) is from castRay and castAabb.
+struct hkBroadPhaseCastCollector {
+    virtual ~hkBroadPhaseCastCollector() {}
+    virtual hkReal addBroadPhaseHandle(const hkBroadPhaseHandle* broadPhaseHandle, int castIndex) = 0; // 0x0C
+};
+
 // Lock object created when a broad phase is shared between threads. It has no state on this platform: the broad
 // phase destructor frees one byte (allocator class 0x13).
 struct hkCriticalSection {
@@ -37,6 +44,22 @@ struct hkBroadPhaseHandlePair {
 // handle, the aabb and the pair list in this order).
 struct hkBroadPhase : hkReferencedObject {
     HK_DECLARE_REF_ALLOCATOR(0x1f)
+
+    // Inputs of castRay (several rays from one point) and castAabb. HYPOTHESIS: Havok's type and member names; the
+    // layouts are from hk3AxisSweep's two casts.
+    struct hkCastRayInput {
+        hkVector4 m_from;            // 0x00
+        int m_numCasts;              // 0x10
+        const hkVector4* m_toBase;   // 0x14
+        int m_toStriding;            // 0x18
+        const void* m_aabbCacheInfo; // 0x1C (optional; the axes calcAabbCache wrote)
+    };
+    struct hkCastAabbInput {
+        hkVector4 m_from;            // 0x00
+        hkVector4 m_to;              // 0x10
+        hkVector4 m_halfExtents;     // 0x20
+        const void* m_aabbCacheInfo; // 0x30
+    };
 
     hkBroadPhase();
     ~hkBroadPhase();

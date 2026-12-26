@@ -320,15 +320,12 @@ public:
     bool isEnableDiscretionFinal() const;
     void start();
     void quitGame();
-    int addSlot();
+    // HYPOTHESIS: the parameters, from the arguments the stage loader and scMemoryChange pass (the map has none).
+    int addSlot(int characterKind, int colorFileNo, int resId, u32 playerId);
 #ifdef FT_MANAGER_LOADER_ARGS
-    // HYPOTHESIS: the arguments the stage loader passes (the map names show none, and a bool for startFighter); only
-    // units that call with them opt in to these views.
-    int addSlot(u8 characterKind, u8 colorFileNo, u8 resId, u32 playerId);
+    // HYPOTHESIS: the argument the stage loader passes (the map name shows a bool); only units that call with it opt
+    // in to this view.
     void startFighter(int entryId, u8 mode);
-#elif defined(SC_MEMORY_CHANGE_ADD_SLOT)
-    // HYPOTHESIS: the parameters from the calls (the symbols say no parameters; the method hands them on in the registers).
-    int addSlot(int kind, int, int, int);
 #endif
     bool isUseCompressedMode() const;
     void addBootResource(int slotIndex, int resId);
@@ -337,7 +334,7 @@ public:
     void addItemResource(int slotIndex, int itemId);
     void removeTechniqResourceAll();
     void removeResourceAll();
-    void set2PGamesHeapLayout(int layout);
+    void set2PGamesHeapLayout();
     bool isReadyKirbyCopyResource(int entryId, int kirbyKind) const;
     bool isReadyFinalResource(int entryId) const;
     int getRealRebirthEntryId(int entryId);

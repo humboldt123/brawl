@@ -103,8 +103,8 @@ bool calcDigitalCursorPos(u32 buttons, Vec2f* pos) {
     pos->m_y = pos->m_y > 1.0f ? 1.0f : pos->m_y < -1.0f ? -1.0f : pos->m_y;
     return true;
 }
-extern "C" void fn_80228154(s32 p1);
-extern "C" void fn_80228138(s32 p1);
+extern "C" void KPADEnableDPD(s32 p1);
+extern "C" void KPADDisableDPD(s32 p1);
 
 struct gfHomeMenuFields {
     char unk0[0x9C];
@@ -128,10 +128,10 @@ void gfHomeMenu::start() {
         var_r4 = 1;
     }
     if (var_r4 != 0) {
-        fn_80228154(0);
-        fn_80228154(1);
-        fn_80228154(2);
-        fn_80228154(3);
+        KPADEnableDPD(0);
+        KPADEnableDPD(1);
+        KPADEnableDPD(2);
+        KPADEnableDPD(3);
     }
     self->unkB0.unkB0Mode = 1;
 }
@@ -139,10 +139,10 @@ void gfHomeMenu::start() {
 void gfHomeMenu::kill() {
     gfHomeMenuFields* self = reinterpret_cast<gfHomeMenuFields*>(this);
 
-    fn_80228138(0);
-    fn_80228138(1);
-    fn_80228138(2);
-    fn_80228138(3);
+    KPADDisableDPD(0);
+    KPADDisableDPD(1);
+    KPADDisableDPD(2);
+    KPADDisableDPD(3);
     self->unkB0.unkB0Mode = 2;
 }
 
@@ -271,7 +271,7 @@ gfHomeMenu::gfHomeMenu() : unk90(0), unk98(0), unk9C(0), m_bgmVolume(1.0f), m_se
 
 // TODO: clean up, give variables real names
 namespace jj_8003718C {
-extern "C" void fn_80227728(int, void*, int);
+extern "C" void KPADRead(int, void*, int);
 extern "C" void fn_80037800(void*, unsigned int);
 extern "C" unsigned int OSGetTick();
 
@@ -295,7 +295,7 @@ extern "C" void fn_8003718C(void* self) {
 
     if (((*(unsigned int*)((char*)self + 0xB0) >> 12) & 0x7F) == 0) {
         for (int i = 0; i < 4; i++) {
-            fn_80227728(i, buffer, 0x10);
+            KPADRead(i, buffer, 0x10);
         }
 
         status = (*(const unsigned int*)((const char*)self + 0xB0) >> 12) & 0x7F;
@@ -321,7 +321,7 @@ extern "C" void fn_8003718C(void* self) {
 // TODO: clean up, give variables real names
 namespace jj_8003798C {
 
-extern "C" void fn_80228154(int arg0);
+extern "C" void KPADEnableDPD(int arg0);
 extern "C" void HBMCreate(void* p, void* s);
 extern "C" void HBMInit();
 extern "C" int HBMSetAdjustFlag(int arg0);
@@ -390,10 +390,10 @@ extern "C" int fn_8003798C(Self* self) {
         data4 = arc.getData((ARCNodeType)1, 4, &sz, 0xFFFE);
     }
 
-    fn_80228154(0);
-    fn_80228154(1);
-    fn_80228154(2);
-    fn_80228154(3);
+    KPADEnableDPD(0);
+    KPADEnableDPD(1);
+    KPADEnableDPD(2);
+    KPADEnableDPD(3);
 
     if ((s8)lbl_804954D8[0] == 0) {
         *(void**)(lbl_804954E0 + 0x10) = (void*)funcAlloc__9AllocatorFP12MEMAllocatorUl;
@@ -659,8 +659,8 @@ struct FnMgrHdr {
 extern "C" {
 int fn_8003798C(void);
 int WPADProbe(int, s32*);
-void fn_80227728(int, void*, int);
-void fn_80228138(int);
+void KPADRead(int, void*, int);
+void KPADDisableDPD(int);
 int calcDigitalCursorPos__FUlP5Vec2f(void*, void*);
 int HBMCalc(void*);
 int HBMGetSelectBtnNum__Fv(void);
@@ -694,7 +694,7 @@ extern "C" void fn_80037244(FnObj* self) {
         for (i = 0; i < 4; i++) {
             s32 sp8;
             s32 r29 = WPADProbe(i, &sp8);
-            fn_80227728(i, cur, 0x10);
+            KPADRead(i, cur, 0x10);
             slot->unkC = sp8;
             switch (r29) {
             case 0:
@@ -756,10 +756,10 @@ extern "C" void fn_80037244(FnObj* self) {
             r29b = ((FnB1*)((char*)self + 0xB1))->p1;
             FnMgrHdr* mh = (FnMgrHdr*)getInstance__13gfFrameBufferFv();
             mh->flag = r29b;
-            fn_80228138(0);
-            fn_80228138(1);
-            fn_80228138(2);
-            fn_80228138(3);
+            KPADDisableDPD(0);
+            KPADDisableDPD(1);
+            KPADDisableDPD(2);
+            KPADDisableDPD(3);
             gfShutdownManager* mgr = &g_gfShutdownManager;
             int st = HBMGetSelectBtnNum__Fv();
             switch (st) {

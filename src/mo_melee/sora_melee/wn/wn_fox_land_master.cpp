@@ -1,3 +1,8 @@
+#define FT_POKETRAINER_KINETIC_ENERGY_DTOR_INLINE // BYTES: the builder destructors expand the kinetic energy destructors
+#define WN_FOX_LAND_MASTER_TRANSACTOR_OUTLINE // BYTES: the kinetic builder calls the transactor constructor
+#define SO_EVENT_OBSERVER_DTOR_INLINE // BYTES: the builder destructors expand the observer bases (they deregister from the event manager)
+#define WN_EVENT_UNIT_NULL_CTOR_OWNER // BYTES: the disabled event units are built and destroyed out of line
+#define SO_EVENT_UNIT_NULL_OUTLINE_DTOR // BYTES: see above
 #define SO_ARTICLE_EVENT_OBSERVER_FULL // MATCH-ONLY: the builder constructor expands the full observer list constructor
 #define WN_FOX_LAND_MASTER_EFSCREEN // MATCH-ONLY: the effect module builder inlines the efScreenHandle constructor
 #define WN_KINETIC_GRAVITY_INLINE_DTOR
@@ -62,6 +67,7 @@ static inline void removeDamageObserver(soEventObserver<soDamageEventObserver>* 
     observer->m_sendID = -1;
     observer->m_manageID = -1;
 }
+template <>
 inline soEventObserver<soDamageEventObserver>::~soEventObserver() {
     removeDamageObserver(this, m_manageID);
 }
@@ -79,6 +85,65 @@ template <>
 inline soArrayVector<acCmdInterpreterStackData, 8>::~soArrayVector() { }
 template <>
 inline soArrayContractibleTable<const acAnimCmdConv*>::~soArrayContractibleTable() { }
+
+// BYTES: the module builder destructors expand these element array destructors. That also makes the builder destructors
+// large enough for the compiler to call them out of line in the article destructor, as the original does.
+template <>
+inline soArrayVector<soCollisionGroup, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soCollisionAttackPart, 4>::~soArrayVector() { }
+template <>
+inline soArrayVector<soCollisionHitGroup, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soCollisionHitPart, 4>::~soArrayVector() { }
+template <>
+inline soArrayVector<soEffectContinual, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<efScreenHandle, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<u32, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soModelNodeSetUp, 5>::~soArrayVector() { }
+template <>
+inline soArrayVector<soArticle*, 2>::~soArrayVector() { }
+template <>
+inline soArrayNull<soCollisionAttackAbsolute>::~soArrayNull() { }
+inline soArticleMediator::~soArticleMediator() { }
+template <>
+inline soArrayVector<soOtherAnim, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soTransitionTermGroup, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soLinkConnection, 5>::~soArrayVector() { }
+template <>
+inline soArrayVector<soCollisionAttackPart, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soInterpolation<Vec3f>, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, 4>::~soArrayVector() { }
+template <>
+inline soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, 8>::~soArrayVector() { }
+template <>
+inline soArrayVector<soInstanceUnitFullProperty<soKineticEnergy*>, 12>::~soArrayVector() { }
+template <>
+inline soArrayContractibleTable<const soMotionData>::~soArrayContractibleTable() { }
+inline soTransitionInfo::~soTransitionInfo() { }
+template <>
+inline soArrayVector<soGroundShapeImpl, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<s32, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soStatusUniqProcess*, 10>::~soArrayVector() { }
+inline soStatusModuleImpl::~soStatusModuleImpl() { }
+template <>
+inline soArrayVector<s32, 8>::~soArrayVector() { }
+template <>
+inline soArrayContractibleTable<const soStatusData>::~soArrayContractibleTable() { }
+// BYTES: the shell pool's destructor calls the holder's (large) destructor out of line.
+#pragma dont_inline on
+template <>
+inline soInstancePoolSub<wnFoxLandMasterShellPoolInfo, wnFoxLandMasterShellKindInfo>::~soInstancePoolSub() { }
+#pragma dont_inline reset
 
 // BYTES: the kinetic energy holders' destructors expand the empty base destructor of the energies.
 inline soKineticEnergy::~soKineticEnergy() { }
@@ -232,10 +297,6 @@ wnFoxLandMaster::wnFoxLandMaster(s32 articleId, const wnArticleBuildInfo& info, 
     Weapon::deactivate(false);
 }
 
-// TODO(S2): 86.5%. The original calls the (large) hit and attack module builder destructors out of line and expands the
-// ground shape, posture interpolation and link connection vector destructors inline; ours does the opposite. The hit and
-// attack builders are shared partial specializations (include/ft/builder/ft_module_builders.h) with implicit destructors,
-// so the out-of-line form needs a declared destructor there (proposed shared patch, see the report).
 wnFoxLandMaster::~wnFoxLandMaster() { }
 
 // HYPOTHESIS: the status change notice the Landmaster sends to its link parents (event 0x83A with the new status kind).
@@ -251,11 +312,9 @@ public:
     StageObject* m_stageObject;
 };
 
-// TODO(S2): 92.2%. The only difference is the float literal addressing: the original loads one pool base register (r31,
-// the first literal of the unit's pool, 1.0) at the top and reads 0.0 / 1.0 / 60.0 through it; ours keeps 0.0 in its own
-// register and loads the other two separately, so the saved registers shift by one. The literal order of the pool
-// (1.0, 10, 20, 0, -1, 60) also differs from ours (1.0, 10, -1, 0, 20, 60): a builder constructor that comes before activate
-// in the original uses 20.0 before -1.0 and 0.0.
+// TODO: only the float literal addressing differs. The original reads all literals through one pool base register. The
+// `static const` offset table in wnFoxLandMasterParamAccesser's constructor (wn_fox_land_master.h) switches the literal
+// pooling off for the whole file; with written-out assignments there this function matches.
 // HYPOTHESIS: the fourth parameter is the heap type of the ground collision (it is passed straight to
 // constructGrCollision); the header's older name for it was `life`.
 void wnFoxLandMaster::activate(int founderTaskId, int resourceId, int team, Vec3f* __restrict pos, float lr, float scale,

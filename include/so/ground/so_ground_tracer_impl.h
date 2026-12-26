@@ -23,12 +23,21 @@ public:
     virtual ~soGroundTracer();
     virtual bool isTraced() SO_GROUND_TRACER_PURE;
     virtual bool canStart(u32, u8, soGroundModule* groundModule, u32 index, float) SO_GROUND_TRACER_PURE;
+#ifdef SO_GROUND_MODULE_IMPL_CTOR
+    // BYTES: soGroundModuleImpl::startTrace and renewTrace hand their bool parameters on unconverted.
+    virtual bool start(u32, bool, soPostureModule* postureModule, soGroundModule* groundModule, u32 index, bool, float, float, float) SO_GROUND_TRACER_PURE;
+#else
     virtual bool start(u32, u8, soPostureModule* postureModule, soGroundModule* groundModule, u32 index, u8, float, float, float) SO_GROUND_TRACER_PURE;
+#endif
     virtual Vec2f getTraceTargetVec(soGroundModule* groundModule, u32 index, float) SO_GROUND_TRACER_PURE;
     virtual Vec2f getTraceTargetPosturePos(soGroundModule* groundModule, u32 index, float) SO_GROUND_TRACER_PURE;
     virtual bool isArrived(soPostureModule* postureModule, soGroundModule* groundModule, u32 index, float) SO_GROUND_TRACER_PURE;
     virtual bool canIntercept(u32, u8, soGroundModule* groundModule, u32 index, float) SO_GROUND_TRACER_PURE;
+#ifdef SO_GROUND_MODULE_IMPL_CTOR
+    virtual bool renew(u32, bool, soPostureModule* postureModule, soGroundModule* groundModule, u32 index, float, float) SO_GROUND_TRACER_PURE;
+#else
     virtual bool renew(u32, u8, soPostureModule* postureModule, soGroundModule* groundModule, u32 index, float, float) SO_GROUND_TRACER_PURE;
+#endif
     virtual void end() SO_GROUND_TRACER_PURE;
     virtual void update(bool, soGroundModule* groundModule, u32 index) SO_GROUND_TRACER_PURE;
     virtual Vec2f getGroundMovementSpeed() SO_GROUND_TRACER_PURE;

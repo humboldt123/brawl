@@ -1411,7 +1411,7 @@ int fn_27_1219B4(ftSlotManager* manager, gmCharacterKind kind, int heapNo) {
     return -1;
 }
 
-void ftSlotManager::set2PGamesFlexHeapLayout(int layout) {
+void ftSlotManager::set2PGamesFlexHeapLayout() {
     int slots[2];
     int count = 0;
     for (int i = 0; i < 2; i++) {

@@ -7,6 +7,7 @@
 #include <mu/menu.h>
 #include <mu/wifi/mu_wifi_interface.h>
 #include <sq/sq_net_friend_homerun.h>
+#include <sc/sc_memory_change.h>
 #include <sr/sr_common.h>
 #include <types.h>
 #include <sq/sq_global.h>
@@ -326,7 +327,6 @@ int getAssignedPlayerKind__19muWifiInterfaceTaskFi(int, int);
 int getAssignedHomerunRule__19muWifiInterfaceTaskFv(int);
 Info* getAssignedMeleeRule__19muWifiInterfaceTaskFv(int);
 void fn_8010F960(u16, void*, void*, int);
-void fn_1_32F8();
 void fn_1_3D2D8();
 void fn_1_3A1A8(Self*);
 void fn_1_39F9C(Self*);
@@ -376,7 +376,7 @@ void fn_1_39DF0(Self* self) {
     gg->f60 = info->f20;
     gg->f61 = info->f21;
     fn_8010F960(gg->f1a, gg->f1c, gg->f5c, 0);
-    fn_1_32F8();
+    scMemoryChange::resolveNetworkCharacter();
     fn_1_3D2D8();
 }
 }

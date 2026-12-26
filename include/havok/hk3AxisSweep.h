@@ -132,6 +132,10 @@ struct hk3AxisSweep : hkBroadPhase {
     void getAabb(const hkBroadPhaseHandle* handle, hkAabb& aabb) const;
     void getAllAabbs(hkArray<hkAabb>& aabbs) const;
     int getAabbCacheSize() const;
+    // The cache of the nodes overlapping a box. HYPOTHESIS: the parameters (as in the overload for a collidable list).
+    void calcAabbCache(const hkAabb& aabb, void* aabbCacheOut) const;
+    void castRay(const hkCastRayInput& input, hkBroadPhaseCastCollector* collectorBase, int collectorStriding) const;
+    void castAabb(const hkCastAabbInput& input, hkBroadPhaseCastCollector& collector) const;
     void getAabbFromNode(const hkBpNode* node, hkAabb& aabb) const;
     // Map name hk3AxisSweep::defragment: renumbers the nodes in the order of their X minimum.
     void defragment();

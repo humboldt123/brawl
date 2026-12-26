@@ -20,13 +20,10 @@ struct muTourFighter {
     int m_kind;                 // 0x00 0: a player's, 1: a CPU, 2: nobody (the fighter has a bye)
     char m_name[0x15];          // 0x04
     u8 m_nameTag;               // 0x19 the number of the saved name (0x78: none)
-    u8 m_unk1A[2];
     int m_character;            // 0x1C the kind of the fighter in the menu
     u8 m_color;                 // 0x20 the costume
-    u8 m_unk21[3];
     int m_slot;                 // 0x24 the place of the fighter in the table
     u8 m_cpuLevel;              // 0x28 the level of the CPU
-    u8 m_unk29;
     u16 m_handicap;             // 0x2A
 };
 static_assert(sizeof(muTourFighter) == 0x2C, "Class is wrong size!");
@@ -71,7 +68,7 @@ public:
     MenuRoot* m_root;                           // 0x040
     int m_state;                                // 0x044
     int m_result;                               // 0x048
-    int m_timer;                                // 0x04C
+    u32 m_timer;                                // 0x04C
     bool m_dialogPending;                       // 0x050 the balloon of the pads is shown until its animation is over
     muMenuController m_ctrl;                    // 0x054
     MuMsg* m_msg;                               // 0x0FC the texts of the screen
@@ -85,20 +82,20 @@ public:
     nw4r::g3d::ScnGroup* m_mdls[7];             // 0x2D8
     muObjProcessTask* m_objProc;                // 0x2F4
     muTourTable* m_table;                       // 0x2F8
-    int m_cursor;                               // 0x2FC 0: the first button
-    int m_count;                                // 0x300 how many fighters take part in the match
-    int m_nextCount;                            // 0x304
+    u32 m_cursor;                               // 0x2FC 0: the first button
+    u32 m_count;                                // 0x300 how many fighters take part in the match
+    u32 m_nextCount;                            // 0x304
     int m_sizeIndex;                            // 0x308
-    int m_round;                                // 0x30C
+    u32 m_round;                                // 0x30C
     int m_match;                                // 0x310
     u32 m_roundKind;                            // 0x314 10: ..., 11: the final
     u32 m_taken;                                // 0x318 which fighters have a pad (or are not played by a player)
     u32 m_skipped;                              // 0x31C which fighters are a bye
     int m_pad[4];                               // 0x320 the pad of each fighter (-1: none)
-    int m_curSlot;                              // 0x330 the fighter that the pad is picked for
-    int m_prevSlot;                             // 0x334
-    int m_winner;                               // 0x338
-    int m_finalWinner;                          // 0x33C
+    u32 m_curSlot;                              // 0x330 the fighter that the pad is picked for
+    u32 m_prevSlot;                             // 0x334
+    u32 m_winner;                               // 0x338
+    u32 m_finalWinner;                          // 0x33C
     bool m_loaded[12];                          // 0x340 which of the files are loaded (and some flags)
     gfFileIOHandle m_files[10];                 // 0x34C
     int m_mode;                                 // 0x374 0, 1: a match; 2: the end of the tournament

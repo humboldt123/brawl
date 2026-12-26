@@ -18,7 +18,7 @@
 
 // The nteSection functions of main.dol (constructor, setSection, extractData, destructor), as in mu_replay.cpp.
 extern "C" void fn_80153488(nteSection* section);
-extern "C" void fn_80153504(nteSection* section, int index);
+extern "C" void fn_80153504(nteSection* section, void* data);
 extern "C" void fn_80153498(nteSection* section, int flags);
 
 scEditSelect* scEditSelect::create() {
@@ -62,13 +62,13 @@ s32 scEditSelect::exit() {
     case 1: {
         nteSection section;
         fn_80153488(&section);
-        fn_80153504(&section, task->m_work->m_unk1CF0);
+        fn_80153504(&section, task->m_work->m_unk1CF0.unk0);
         data = static_cast<muReplayData*>(section.extractData(Heaps::MenuResource));
         if (data != NULL) {
             memcpy(editData, static_cast<u8*>(data->m_data) + 0x34, 0x2470);
             memcpy(editData->m_unk2470, static_cast<u8*>(data->m_data) + 0xA, 0x2C);
             editData->m_cursor = task->m_work->m_curMedia;
-            strcpy(editData->m_name, static_cast<char*>(task->m_work->m_collection) + 0x15D);
+            strcpy(editData->m_name, task->m_work->m_collection->m_readName.m_name);
         }
         editData->m_isNew = mode == 0;
         delete data;
