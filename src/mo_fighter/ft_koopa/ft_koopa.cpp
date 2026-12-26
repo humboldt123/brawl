@@ -124,9 +124,7 @@ struct ftKoopaArticleKind : wnArticleKindInfo {
         subKind = Fighter_Koopa;
     }
 };
-// The data block of the breath comes from the common data accessor of sora_melee (only declared here).
-extern "C" void* fn_27_1496F0(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
-FT_DEFINE_ARTICLE_HOLDER(inline, wnKoopaBreath, wnKoopaBreathData, 0, ftKoopaArticleKind, fn_27_1496F0)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnKoopaBreath, const wnKoopaBreathData, 0, ftKoopaArticleKind, getWeaponData<wnKoopaBreathData>)
 
 ftKoopa::ftKoopa(s32 entryId,
                  Heaps::HeapType instHeap,

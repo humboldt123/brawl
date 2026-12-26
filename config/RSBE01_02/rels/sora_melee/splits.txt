@@ -13869,14 +13869,12 @@ mo_melee/sora_melee/wn/wn_fox_land_master_status_uniq_process_common.cpp:
 	.data       start:0x00085350 end:0x000853D0
 	.bss        start:0x00007BA8 end:0x00007BB8
 
-mo_melee/sora_melee/wn/wn_fox_landmaster_shell_31D1BC.cpp:
-	.text       start:0x0031D1BC end:0x0031E5B8
-
 mo_melee/sora_melee/wn/wn_fox_land_master_shell.cpp:
-	.text       start:0x0031E5B8 end:0x0031E784
+	.text       start:0x0031D1BC end:0x0031E7BC
 	.ctors      start:0x000003B8 end:0x000003BC
-	.data       start:0x00085928 end:0x000859D0
-	.bss        start:0x00007BC4 end:0x00007BE0
+	.rodata     start:0x00007538 end:0x00007540
+	.data       start:0x000853D0 end:0x000859D0
+	.bss        start:0x00007BB8 end:0x00007BE0
 
 mo_melee/sora_melee/ft/ft_fox_transactor.cpp:
 	.text       start:0x0031E7BC end:0x0031EE78
