@@ -1,12 +1,18 @@
 #define WN_SNAKE_NIKITA_LAUNCHER_TU // this file is the launcher half of the original pair (the missile is wn_snake_nikita_missile.cpp)
-#define SO_ARRAY_LIST_CTOR_FLAG // BYTES: the native passes 0 to soArrayVector<Ul,2>'s constructor (sora_melee 0x1A7480, ignores it; its only caller is this one). Its symbols.txt name `...Fv` comes from a map without signatures, so the one-argument form is likely the real one
 #define FT_POOL_ROOT_NONPOLYMORPHIC // the missile pool's root has no vtable (the first pool level owns it)
 #define SO_COLLISION_SEARCH_OBSERVER_INLINE_CTOR // BYTES: the search observer's (manage id, priority) constructor is a weak copy in this unit
 #define WN_WEAPON_BUILDER
+#define WN_WEAPON_NO_COMMON_ENERGIES // the launcher has no movement energies (its missile keeps them, wn_snake_nikita.h)
 #define WN_ARTICLE_NATIVE_BUILDERS // BYTES: the missile destructor expands the rotation energy destructor
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR
+#define WN_CONTROLLER_NULL_ARRAYS_FN // the clatter null array takes its .bss place before the controller one
 #define WN_SHARED_ARRAYS_1
 #define WN_ARTICLE_ANIMCMD_INT
+#define WN_ARTICLE_POOL_LAZY_DTORS_IN_CLASS // the missile pools tear down out of line, outermost first
+#define WN_INSTANCE_HOLDER_DTOR_IN_CLASS // BYTES: the holder destructor is called out of line; its weak copy lives in ft_snake.cpp
+#define WN_ARTICLE_POOL_LAZY_GENERIC_SUBS // the pools of one and of two missiles come from one template
+#define WN_ARTICLE_POOL_LAZY_LIST_SIZE 2
+#define WN_ARTICLE_POOL_LAZY_OWN_POOL // the missile keeps the generic kinetic mediator, whose pools have no search
 #define WN_KINETIC_GENERIC_BUILDER
 #define WN_KINETIC_NORMAL_EXTERN
 #define WN_KINETIC_GRAVITY_INLINE_DTOR // BYTES: the missile destructor expands the gravity energy destructor
@@ -15,7 +21,13 @@
 #define MT_VEC3F_CTOR_NOINLINE
 #define MT_VEC3F_ASSIGN_NOINLINE
 #define MT_VEC3F_UNARY_MINUS // the launcher negates its rotation with the weak paired-single Vec3f::operator-()
+// The pool hierarchy of the article mediator and the builders' own array hierarchy share a name (as for F.L.U.D.D.).
+#define soLineHierarchy soLineHierarchyOfArrayPool
 #include <wn/wn_module_accesser_builder.h>
+#undef soLineHierarchy
+// The launcher's article and task id lists are sora_melee's.
+FT_DOL_ARRAY_VECTOR(soArticle*, 3);
+FT_DOL_ARRAY_VECTOR(unsigned long, 2);
 #include <wn/snake/wn_snake_nikita.h>
 #include <wn/snake/wn_snake_nikita_missile_status_uniq_process_fly.h>
 
@@ -23,9 +35,6 @@
 #include <wn/snake/so_kinetic_energy_local_normal.h>
 
 #include <gf/gf_task_scheduler.h>
-// The launcher's task id lists are torn down by sora_melee's weak copies.
-template <> soArrayVector<soArticle*, 3>::~soArrayVector();
-template <> soArrayVector<unsigned long, 2>::~soArrayVector();
 #include <wn/wn_activate_desc.h>
 #include <so/motion/so_motion_change_param.h>
 #include <so/article/so_article.h>
@@ -50,6 +59,7 @@ struct SnakeNikitaEndEvent : soLinkEventArgs {
 };
 }
 
+
 #pragma push
 #pragma pool_data off // BYTES: the native constructor addresses each module global and singleton guard with its own lis/addi (pool data off for this function)
 wnSnakeNikita::wnSnakeNikita(s32 articleId, const wnArticleBuildInfo& info, const wnSnakeNikitaData* data) :
@@ -63,16 +73,6 @@ wnSnakeNikita::wnSnakeNikita(s32 articleId, const wnArticleBuildInfo& info, cons
 }
 #pragma pop
 
-// The article manage builder and the missile pool chain tear down out of line (native order).
-#pragma dont_inline on
-template <class W, int N> wnArticleSubPool<W, N>::~wnArticleSubPool() { }
-template <class M> wnSelectedArticleMediator<M>::~wnSelectedArticleMediator() { }
-template <class M, int N> wnArticleManageModuleBuilder<M, N>::~wnArticleManageModuleBuilder() { }
-template wnArticleManageModuleBuilder<wnSnakeNikitaMediator, 2>::~wnArticleManageModuleBuilder();
-template wnSelectedArticleMediator<wnSnakeNikitaMediator>::~wnSelectedArticleMediator();
-template wnArticleSubPool<wnSnakeNikitaMissile, 2>::~wnArticleSubPool();
-template wnArticleSubPool<wnSnakeNikitaMissile, 1>::~wnArticleSubPool();
-#pragma dont_inline off
 
 // The owner kind words Weapon construction copies from wnArticleBuildInfo (+0xC4 kind info, +0xC8 fighter kind).
 // HYPOTHESIS: view name.
@@ -102,10 +102,9 @@ struct wnSnakeNikitaMissileArgs {
     }
 };
 
-// One pooled missile (map: wnInstanceHolder<wnSnakeNikitaMissile, soKindInfoGeneric<2, 28>, soIntToType<0> > ctor):
-// built with the owner's kind info and heap module and Snake's weapon data 24.
+// One pooled missile, built with the owner's kind info and heap module and Snake's weapon data 24.
 template <>
-wnArticleHolder<wnSnakeNikitaMissile>::wnArticleHolder(soModuleAccesser* acc) : soInstancePoolRoot(acc),
+wnInstanceHolder<wnSnakeNikitaMissile, wnSnakeNikitaKindInfo, soIntToType<0> >::wnInstanceHolder(soModuleAccesser* acc) :
     m_instance(0, wnSnakeNikitaMissileArgs(ownerView(acc)->kindInfo, &acc->getHeapModule()).info,
                static_cast<const wnSnakeNikitaMissileData*>(g_ftCommonDataAccesser.getWeaponData24(
                    ownerKind(acc), &wnSnakeNikitaMissileDataArgs().resourceGroup))) { }
@@ -237,55 +236,3 @@ void wnSnakeNikita::forceFallMissile() {
         }
     }
 }
-
-// ---- the launcher's article mediator: article slot 0 is the pool of two missiles, slots 1-16 are unused ------------
-
-// The pool activates a missile through its launcher.
-struct wnSnakeNikitaActivator {
-    static bool activate(wnSnakeNikitaMissile* missile, soModuleAccesser* acc) {
-        return wnSnakeNikita::activeArticle(missile, acc);
-    }
-};
-
-soArticle* wnSnakeNikitaMediator::generate(s32 articleId, soModuleAccesser* acc) {
-    switch (articleId) {
-    case 0: return wnArticleSlotGenerate<wnSnakeNikitaActivator>(m_pools, acc, WN_ARTICLE_SLOT_TAGS);
-    WN_ARTICLE_UNUSED_SLOTS_FROM_1(wnGetNullArticle())
-    default: return wnGetNullArticle();
-    }
-}
-bool wnSnakeNikitaMediator::isGeneratable(soModuleAccesser*, s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotIsGeneratable<wnArticlePool<wnSnakeNikitaMissile, 2, soInstancePoolRoot> >(this, WN_ARTICLE_SLOT_TAGS);
-    WN_ARTICLE_UNUSED_SLOTS_FROM_1(false)
-    default: return false;
-    }
-}
-s32 wnSnakeNikitaMediator::getActiveNum(soModuleAccesser*, s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotActiveNum<wnArticlePool<wnSnakeNikitaMissile, 2, soInstancePoolRoot>, wnArticleSlotCounter>(this, WN_ARTICLE_SLOT_TAGS);
-    WN_ARTICLE_UNUSED_SLOTS_FROM_1(0)
-    default: return 0;
-    }
-}
-s32 wnSnakeNikitaMediator::getGenerateMaxNum(s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotGenerateMaxNum(2, WN_ARTICLE_SLOT_TAGS);
-    WN_ARTICLE_UNUSED_SLOTS_FROM_1(0)
-    default: return 0;
-    }
-}
-bool wnSnakeNikitaMediator::shoot(soModuleAccesser*, soArticle* article) {
-    switch (article->getArticleId()) {
-    case 0: return wnArticleSlotShoot<wnSnakeNikitaMissile>(article, WN_ARTICLE_SLOT_TAGS);
-    WN_ARTICLE_UNUSED_SLOTS_FROM_1(true)
-    default: return false;
-    }
-}
-void wnSnakeNikitaMediator::deactivate() {
-    for (s32 i = 0; i < 2; ++i) {
-        if (!static_cast<soArticle&>(*m_pools.getSub().getInstanceAt(i)).setDeactivateDescendant()) return;
-    }
-}
-s32 wnSnakeNikitaMediator::getMediateNum() { return 1; }
-void wnSnakeNikitaMediator::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }

@@ -8,7 +8,12 @@
 #include <so/collision/so_collision_log.h>
 #include <so/collision/so_collision_group.h>
 #include <so/event/so_event_presenter.h>
+#ifdef SO_COLLISION_SEARCH_OBSERVER_LATE
+// Opt-in: the unit includes the observer later itself (BYTES: its weak vtable then precedes the ones of the classes defined before it).
+class soCollisionSearchEventObserver;
+#else
 #include <so/collision/so_collision_search_event_presenter.h>
+#endif
 #include <so/so_array.h>
 
 class soModuleAccesser;

@@ -63,6 +63,11 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #endif
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// Weak copies of the empty base destructors (as in ft_captain.cpp); the C4 calls both.
+#pragma dont_inline on
+soTeam::~soTeam() { }
+soResourceIdAccesser::~soResourceIdAccesser() { }
+#pragma dont_inline off
 // Weak copy every fighter REL emits (same form as ft_diddy.cpp / ft_marth.cpp).
 ftKineticEnergyController::~ftKineticEnergyController() { }
 
@@ -747,6 +752,9 @@ wnArticleHolder<wnSimple>::wnArticleHolder(soModuleAccesser* acc) : soInstancePo
                                                     &ftSnakeArticleDataTag().get().m_resourceGroup), false) { }
 
 // ---- the articles and their mediator --------------------------------------------------------------------------------
+
+// The launcher's last missile pool (its teardown is expanded into the launcher's; written here, after the C4's teardown).
+inline soInstancePoolSub<soInstancePoolInfo<wnSnakeNikitaMissile, 1, wnInstanceHolder, soIntToType<0> >, wnSnakeNikitaKindInfo>::~soInstancePoolSub() { }
 
 // The native ownership chain calls these destructors out of line.
 #pragma dont_inline on
