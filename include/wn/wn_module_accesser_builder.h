@@ -1126,9 +1126,16 @@ public:
 };
 
 // Slow / reflect / glow of an article.
+#ifdef WN_ARTICLE_NULL_BUILDERS_FIRST
+// BYTES: as a partial specialization its members are emitted with the other instantiated builders, after the null ones.
+template <class M>
+class soSlowModuleBuilder<soSlowModuleBuildConfig<M> > {
+    M m_module;
+#else
 template <>
 class soSlowModuleBuilder<soSlowModuleBuildConfig<soSlowModuleSimple> > {
     soSlowModuleSimple m_module;
+#endif
 public:
     soSlowModuleBuilder(soModuleAccesser* acc) : m_module(acc) { }
 #ifdef WN_ARTICLE_BUILDER_DTORS // MATCH-ONLY: the fighter REL calls these builder destructors out of line
@@ -1156,9 +1163,15 @@ public:
     T* getModule() { return &m_module; }
 };
 
+#ifdef WN_ARTICLE_NULL_BUILDERS_FIRST
+template <class M>
+class soGlowModuleBuilder<soGlowModuleBuildConfig<M> > {
+    M m_module;
+#else
 template <>
 class soGlowModuleBuilder<soGlowModuleBuildConfig<soGlowModuleSimple> > {
     soGlowModuleSimple m_module;
+#endif
 public:
     soGlowModuleBuilder(soModuleAccesser* acc) : m_module(acc) { }
 #ifdef WN_ARTICLE_BUILDER_DTORS // MATCH-ONLY: the fighter REL calls these builder destructors out of line

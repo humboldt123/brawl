@@ -3191,7 +3191,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/mu/mu_seal_figure_status.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ad/ad_ft_event.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_mario_status_uniq_process_special_hi.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/wn/wn_mario_fireball.cpp", cflags=cflags_rel + ["-DFT_MODULE_BUILDER"]),
+            Object(Matching, "mo_melee/sora_melee/wn/wn_mario_fireball.cpp", cflags=cflags_rel + ["-DFT_MODULE_BUILDER"]),
             Object(Matching, "mo_melee/sora_melee/ft/ft_donkey_status_uniq_process_special_nattack.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_link_status_uniq_process_special_bow.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_link_bow.cpp"),

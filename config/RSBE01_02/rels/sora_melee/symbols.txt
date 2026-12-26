@@ -19263,7 +19263,7 @@ __ct__83soEffectModuleBuilder<58wnEffectModuleBuildConfig<1,1,1,0,-1,18soEffectM
 __ct__80soPhysicsModuleBuilder<54soPhysicsModuleBuildConfigCap<0,19soPhysicsModuleImpl>>FP16soModuleAccesserPv = .text:0x001E1A6C; // type:function size:0xA8
 activate__8wnSimpleFllPC12wnSimpleDatabbRC5Vec3flllbbllbllb = .text:0x001E1B14; // type:function size:0x2E8
 deactivate__8wnSimpleFb = .text:0x001E1DFC; // type:function size:0x88
-fn_27_1E1E84 = .text:0x001E1E84; // type:function size:0x4
+reset__10soTeamImplFv = .text:0x001E1E84; // type:function size:0x4
 set2nd__10soTeamImplFi = .text:0x001E1E88; // type:function size:0x8
 get2nd__10soTeamImplCFv = .text:0x001E1E90; // type:function size:0x8
 setIndirectNo__10soTeamImplFi = .text:0x001E1E98; // type:function size:0x4
@@ -23413,8 +23413,7 @@ __ct__70soCollisionCatchModuleBuilder<37soCollisionCatchModuleBuildConfigNull>FP
 __ct__72soCollisionSearchModuleBuilder<38soCollisionSearchModuleBuildConfigNull>FP16soModuleAccesseriUc = .text:0x002DA368; // type:function size:0x4 scope:global
 __ct__54soDamageModuleBuilder<29soDamageModuleBuildConfigNull>FP16soModuleAccesserP31soEventObserverRegistrationDesc = .text:0x002DA36C; // type:function size:0x4 scope:global
 __ct__52soCatchModuleBuilder<28soCatchModuleBuildConfigNull>FP16soModuleAccesser = .text:0x002DA370; // type:function size:0x4 scope:global
-reset__10soTeamImplFv = .text:0x002DA374; // type:function size:0x4
-__ct__56soCaptureModuleBuilder<30soCaptureModuleBuildConfigNull>FP16soModuleAccesser = .text:0x002DA374; // type:label scope:global
+__ct__56soCaptureModuleBuilder<30soCaptureModuleBuildConfigNull>FP16soModuleAccesser = .text:0x002DA374; // type:function size:0x4
 __ct__50soStopModuleBuilder<27soStopModuleBuildConfigNull>FP16soModuleAccesser = .text:0x002DA378; // type:function size:0x4
 __ct__50soTurnModuleBuilder<27soTurnModuleBuildConfigNull>FP16soModuleAccesser = .text:0x002DA37C; // type:function size:0x4
 __ct__62soVisibilityModuleBuilder<33soVisibilityModuleBuildConfigNull>FP16soModuleAccesserP16soVisibilityData = .text:0x002DA380; // type:function size:0x4
@@ -36685,7 +36684,7 @@ __vt__59wnWeaponBuilder<40wnMarioFireballModuleAccesserBuildConfig> = .data:0x00
 __vt__58wnClassInfoImpl<0,15wnMarioFireball,19wnMarioFireballData> = .data:0x0007C030; // type:object size:0x18 scope:weak
 lbl_27_data_7C048 = .data:0x0007C048; // type:object size:0x39 data:string
 lbl_27_data_7C084 = .data:0x0007C084; // type:object size:0x14
-lbl_27_data_7C098 = .data:0x0007C098; // type:object size:0x8
+__RTTI__58wnClassInfoImpl<0,15wnMarioFireball,19wnMarioFireballData> = .data:0x0007C098; // type:object size:0x8
 lbl_27_data_7C0A0 = .data:0x0007C0A0; // type:object size:0x2E data:string
 __vt__18ftDonkeyTransactor = .data:0x0007C0D0; // type:object size:0x50
 lbl_27_data_7C120 = .data:0x0007C120; // type:object size:0x13 data:string

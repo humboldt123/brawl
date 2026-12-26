@@ -26,6 +26,13 @@ struct wnMarioFireballData {
 };
 
 #ifdef WN_MARIO_FIREBALL_UNIT
+#ifdef WN_ARTICLE_NULL_BUILDERS_FIRST
+// BYTES: complete specializations, as the other null builders: MWCC emits their members before those of the instantiated
+// templates (the original .text order of the Mario fireball, which owns the weak copies).
+#define WN_NULL_BUILDER_SPECIALIZATION(builder, config) ; template <> class builder<config>
+#else
+#define WN_NULL_BUILDER_SPECIALIZATION(builder, config)
+#endif
 // HYPOTHESIS: source names of the null and decide module builders from the sora_melee symbol map.
 struct soCollisionAbsorberModuleBuildConfigNull { };
 template <class BC>
@@ -47,7 +54,7 @@ public:
 
 struct soDebugModuleBuildConfigNull { };
 template <class BC>
-class soDebugModuleBuilder {
+class soDebugModuleBuilder WN_NULL_BUILDER_SPECIALIZATION(soDebugModuleBuilder, soDebugModuleBuildConfigNull) {
 public:
     soDebugModuleBuilder(soModuleAccesser*, soEventObserverRegistrationDesc*) { }
     void* getModule() { return g_soDebugModuleNull; }
@@ -71,7 +78,7 @@ public:
 
 struct soGenerateArticleManageModuleBuildConfigNull { };
 template <class BC>
-class soGenerateArticleManageModuleBuilder {
+class soGenerateArticleManageModuleBuilder WN_NULL_BUILDER_SPECIALIZATION(soGenerateArticleManageModuleBuilder, soGenerateArticleManageModuleBuildConfigNull) {
 public:
     soGenerateArticleManageModuleBuilder(soModuleAccesser*) { }
     void* getModule() { return g_soGenerateArticleManageModuleNull; }
@@ -80,7 +87,7 @@ public:
 
 struct soTerritoryModuleBuildConfigNull { };
 template <class BC>
-class soTerritoryModuleBuilder {
+class soTerritoryModuleBuilder WN_NULL_BUILDER_SPECIALIZATION(soTerritoryModuleBuilder, soTerritoryModuleBuildConfigNull) {
 public:
     soTerritoryModuleBuilder(soModuleAccesser*, void*, s32*) { }
     void* getModule() { return g_soTerritoryModuleNull; }
@@ -88,7 +95,7 @@ public:
 
 struct soTargetSearchModuleBuildConfigNull { };
 template <class BC>
-class soTargetSearchModuleBuilder {
+class soTargetSearchModuleBuilder WN_NULL_BUILDER_SPECIALIZATION(soTargetSearchModuleBuilder, soTargetSearchModuleBuildConfigNull) {
 public:
     soTargetSearchModuleBuilder(soModuleAccesser*, void*) { }
     void* getModule() { return g_soTargetSearchModuleNull; }
