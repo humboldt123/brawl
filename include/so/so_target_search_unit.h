@@ -16,22 +16,7 @@ struct UnkTargetSearchUnit {
     float m_angle;      // 0x1C: the steepest ground the sight goes over, in degrees; -100 to -103 are camera conditions
 };
 
-// Note: inferred base class
-class AbstractTargetSearchUnit {
-public:
-    virtual bool checkTargetExist(soModuleAccesser* acc, u32 p2) = 0;
-    virtual bool checkTargetInArea(soModuleAccesser* acc, u32 p2, u32 p3) = 0;
-    virtual Vec3f getTargetPos(soModuleAccesser* acc, u32 p2) = 0;
-    virtual Vec3f getSelfPos(soModuleAccesser* acc) = 0;
-    virtual void initInterval(soModuleAccesser* acc) = 0;
-};
-static_assert(sizeof(AbstractTargetSearchUnit) == 0x4, "Class is the wrong size!");
-
-class soTargetSearchUnit : private AbstractTargetSearchUnit {
-protected:
-    UnkTargetSearchUnit* unk4;
-    gfGameFrameCounter m_frameCounter;
-    s32 unk14;
+class soTargetSearchUnit {
 public:
     soTargetSearchUnit();
     ~soTargetSearchUnit();
@@ -41,6 +26,12 @@ public:
     virtual Vec3f getSelfPos(soModuleAccesser* acc) = 0;
     virtual void initInterval(soModuleAccesser* acc);
 
+protected:
+    UnkTargetSearchUnit* unk4;
+    gfGameFrameCounter m_frameCounter;
+    s32 unk14;
+
+public:
     // HYPOTHESIS: parameter types from the callee's register use.
     void createTargetSearchUnit(soModuleAccesser* acc, UnkTargetSearchUnit* data);
     void resetIntervalCount();
