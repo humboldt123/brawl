@@ -22,17 +22,6 @@ grAdventureMotionGround::grAdventureMotionGround(const char* taskName) : grYakum
 
 grAdventureMotionGround::~grAdventureMotionGround() { }
 
-inline void setEndEffectInfo(grGimmick* gimmick, u32 index, int id, Vec2f offset = Vec2f(0.0f, 0.0f), float scale = 1.0f) {
-    if (id > 0) {
-        gimmick->m_effects[index].m_id = id;
-        gimmick->m_effects[index].m_repeatFrame = 0;
-        gimmick->m_effects[index].m_nodeIndex = gimmick->getNodeIndex(0, "effect_locator");
-        gimmick->m_effects[index].m_endFrame = 0;
-        gimmick->m_effects[index].m_offsetPos = offset;
-        gimmick->m_effects[index].m_scale = scale;
-    }
-}
-
 void grAdventureMotionGround::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType) {
     grGimmick::startup(data, unk1, layerType);
     m_data = static_cast<grGimmickMotionGroundData*>(m_gimmickData);

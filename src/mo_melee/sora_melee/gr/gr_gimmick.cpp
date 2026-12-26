@@ -7,6 +7,7 @@
 #define NW4R_G3D_RES_MAT_CULL_MODE
 #include <gr/gr_gimmick.h>
 #include <gr/gr_gimmick_motion_path.h>
+#include <gr/gr_visible_production.h>
 #include <gr/gr_visible_production_effect.h>
 #include <gr/gr_visible_production_fade.h>
 #include <gr/gr_visible_production_sound_effect.h>
@@ -30,45 +31,6 @@
 void getScalingFactor(Matrix* matrix, Vec3f* scale);
 
 extern "C" nw4r::g3d::ResMatChan GetResMatChan__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFb(nw4r::g3d::ScnMdl::CopiedMatAccess* access, bool sync);
-
-// BYTES: grVisibleProduction's flow members are inline in the original: each is emitted as a weak function after its
-// first caller here and the class has no key function, so this unit emits no vtable for it.
-// BYTES: the flow steps are called through a constant table of member functions indexed by the state; every step gets
-// the frame, only productFlowProducing takes it.
-inline void grVisibleProduction::updateProduct(float deltaFrame) {
-    union {
-        struct {
-            void (grVisibleProduction::*standby)();
-            void (grVisibleProduction::*start)();
-            void (grVisibleProduction::*producing)(float);
-            void (grVisibleProduction::*end)();
-        } steps;
-        void (grVisibleProduction::*table[4])(float);
-    } flows = {{
-        &grVisibleProduction::productFlowStandby,
-        &grVisibleProduction::productFlowStart,
-        &grVisibleProduction::productFlowProducing,
-        &grVisibleProduction::productFlowEnd,
-    }};
-    (this->*flows.table[m_0x4])(deltaFrame);
-}
-
-inline bool grVisibleProduction::isFinished() {
-    return m_0x4 == VisibleProduction_Finished;
-}
-
-inline bool grVisibleProduction::isStandby() {
-    return m_0x4 == VisibleProduction_Standby;
-}
-
-inline void grVisibleProduction::setStart() {
-    setEnable(true);
-    setState(1);
-}
-
-inline void grVisibleProduction::setEnable(const bool& enable) {
-    m_enabled = enable;
-}
 
 grGimmick::grGimmick(const char* taskName) :
     Ground(taskName), m_soundGeneratorNum(0), m_soundGenerators(NULL), m_soundEffectNum(0), m_soundEffects(NULL), m_effectNum(0),

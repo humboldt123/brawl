@@ -5,6 +5,7 @@
 #include <gr/gr_gimmick_warpzone.h>
 #include <so/area/so_area_module_impl.h>
 #include <so/event/so_gimmick_event_presenter.h>
+#include <sora_adv_stage/gr_adventure_effect_info.h>
 #include <st/st_trigger.h>
 #include <st/st_trigger_observe.h>
 #include <types.h>
@@ -34,16 +35,6 @@ static inline void setWarpSoundEffect(grGimmick* gimmick, u32 index, SndID sound
         gimmick->m_soundEffects[index].m_endFrame = 0;
         gimmick->m_soundEffects[index].m_offsetPos = offset;
     }
-}
-
-// HYPOTHESIS: an inline helper that fills one effect slot (the node is looked up by name, the offset passed by value).
-static inline void setWarpEffect(grGimmick* gimmick, u32 index, int effectId, Vec2f offset, float scale) {
-    gimmick->m_effects[index].m_id = effectId;
-    gimmick->m_effects[index].m_repeatFrame = 0;
-    gimmick->m_effects[index].m_nodeIndex = gimmick->getNodeIndex(0, "effect_locator");
-    gimmick->m_effects[index].m_endFrame = 0;
-    gimmick->m_effects[index].m_offsetPos = offset;
-    gimmick->m_effects[index].m_scale = scale;
 }
 
 // HYPOTHESIS: the second sound slot goes through one more inline level (its offset copy gets the last stack slot).
@@ -89,7 +80,7 @@ void grGimmickWarpZone::startup(gfArchive* archive, u32 unk1, gfSceneRoot::Layer
     setWarpSoundEffect(this, 0, m_warpData->m_sndIDs[0], Vec2f(0.0f, 0.0f));
     setWarpSoundEffectAt(this, 1, m_warpData->m_sndIDs[1], Vec2f(0.0f, 0.0f));
     createEffectWork(1);
-    setWarpEffect(this, 0, 0x103000C, Vec2f(0.0f, 0.0f), 1.0f);
+    setEndEffectInfo(this, 0, 0x103000C);
 }
 
 void grGimmickWarpZone::setInitializeFlag() {

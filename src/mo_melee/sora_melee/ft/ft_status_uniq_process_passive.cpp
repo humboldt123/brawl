@@ -27,14 +27,23 @@ public:
 
 ftStatusUniqProcessPassive g_ftStatusUniqProcessPassive;
 
+// The direction of the wall the fighter touches: -1 for a wall on the left, 1 on the right, 0 without one.
+// HYPOTHESIS: the name. It is inlined at every call and the linker drops its body, but the literals of the unit are pooled in
+// its order (0, -1, 1), so the original had such a function before initStatus.
+float getTouchWallDir(soModuleAccesser* moduleAccesser) {
+    float wallDir = 0.0f;
+    if (moduleAccesser->getGroundModule().isTouch(4, 0)) {
+        wallDir = -1.0f;
+    } else if (moduleAccesser->getGroundModule().isTouch(2, 0)) {
+        wallDir = 1.0f;
+    }
+    return wallDir;
+}
+
 // HYPOTHESIS: passive (tech) statuses: 0x60/0x61 ground tech, 0x62 wall tech, 0x63 tech jump, 0x67 wall jump, 0x68/0x69 wall
 // cling, 0x64 ceiling tech, 0x65 running into a wall, 0x66 hitting the head. Entering sets the motion, snaps the fighter to the
 // wall/ceiling it touches, and plays the touch effect at the contact point.
 void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
-    // MATCH-ONLY: nobody reads this value. The original literal pool holds 0.0f, -1.0f, 1.0f, so code with the wall direction
-    // stood before the first use of 1.0f (HYPOTHESIS: a helper with the isTouch(4) / isTouch(2) block repeated below).
-    float unusedWallDir = 0.0f;
-    unusedWallDir = -1.0f;
     switch (moduleAccesser->getStatusModule().getStatusKind()) {
     case 0x60:
     case 0x61: {
@@ -61,12 +70,7 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
         param._14 = 0;
         param._15 = 0;
         moduleAccesser->getMotionModule().changeMotionRequest(&param);
-        float wallDir = 0.0f;
-        if (moduleAccesser->getGroundModule().isTouch(4, 0)) {
-            wallDir = -1.0f;
-        } else if (moduleAccesser->getGroundModule().isTouch(2, 0)) {
-            wallDir = 1.0f;
-        }
+        float wallDir = getTouchWallDir(moduleAccesser);
         ftUtil::adjustWall(moduleAccesser, wallDir, wallDir, 1.0f, 1);
         int xluFrames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a10, 0);
         moduleAccesser->getCollisionHitModule().setXluFrameGlobal(xluFrames, 0);
@@ -85,12 +89,7 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
     }
     case 0x63: {
         float motionFrame = 0.0f;
-        float wallDir = 0.0f;
-        if (moduleAccesser->getGroundModule().isTouch(4, 0)) {
-            wallDir = -1.0f;
-        } else if (moduleAccesser->getGroundModule().isTouch(2, 0)) {
-            wallDir = 1.0f;
-        }
+        float wallDir = getTouchWallDir(moduleAccesser);
         if (moduleAccesser->getMotionModule().getKind() == 0xc1) {
             motionFrame = moduleAccesser->getMotionModule().getFrame();
         } else {
@@ -131,12 +130,7 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
         param._14 = 0;
         param._15 = 0;
         moduleAccesser->getMotionModule().changeMotionRequest(&param);
-        float wallDir = 0.0f;
-        if (moduleAccesser->getGroundModule().isTouch(4, 0)) {
-            wallDir = -1.0f;
-        } else if (moduleAccesser->getGroundModule().isTouch(2, 0)) {
-            wallDir = 1.0f;
-        }
+        float wallDir = getTouchWallDir(moduleAccesser);
         if (0.0f != wallDir) {
             ftUtil::adjustWall(moduleAccesser, wallDir, wallDir, 1.0f, 1);
             Vec2f touchNormal(0.0f, 1.0f);
@@ -165,12 +159,7 @@ void ftStatusUniqProcessPassive::initStatus(soModuleAccesser* moduleAccesser) {
         param._14 = 0;
         param._15 = 0;
         moduleAccesser->getMotionModule().changeMotionRequest(&param);
-        float wallDir = 0.0f;
-        if (moduleAccesser->getGroundModule().isTouch(4, 0)) {
-            wallDir = -1.0f;
-        } else if (moduleAccesser->getGroundModule().isTouch(2, 0)) {
-            wallDir = 1.0f;
-        }
+        float wallDir = getTouchWallDir(moduleAccesser);
         if (-1.0f == wallDir) {
             moduleAccesser->getGroundModule().attach(4, 0);
         } else {
