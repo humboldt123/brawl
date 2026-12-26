@@ -1192,8 +1192,8 @@ void IfPlayer::setStockFace(int type, int characterKind) {
 }
 
 void IfPlayer::setStockMarkColor(int color, int markColor) {
-    int i;
     MuObject* obj;
+    int i;
     float frame;
     if (color < 4) {
         frame = 1.0f + (float)color;

@@ -721,6 +721,9 @@ public:
     soCommonDataAccesser() : resFileTex(0), resFileAnim(0) { }
     ~soCommonDataAccesser() { }
     void setupCommonParam(soCommonParam** p2);
+    // HYPOTHESIS: ftDataProvider::comp stores the two files; the names are not from the map.
+    void setResFileTex(nw4r::g3d::ResFileData* resFile) { resFileTex = resFile; }
+    void setResFileAnim(nw4r::g3d::ResFileData* resFile) { resFileAnim = resFile; }
     float getParamCommonFloat(u32 p1, u32 p2);
     s32 getParamCommonInt(u32 p1, u32 p2);
     s32* getParamCommonIndefinite(u32 p1, u32 p2);

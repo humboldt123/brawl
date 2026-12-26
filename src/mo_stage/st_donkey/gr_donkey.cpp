@@ -474,37 +474,37 @@ void grDonkeyScore::updateNumber(float deltaFrame) {
         switch (m_type) {
         case 2:
             if (length >= 1) {
-                strncpy(buf, length + text - 1, 1);
+                strncpy(buf, text + (length - 1), 1);
                 digit = atoi(buf);
             }
             break;
         case 3:
             if (length >= 2) {
-                strncpy(buf, length + text - 2, 1);
+                strncpy(buf, text + (length - 2), 1);
                 digit = atoi(buf);
             }
             break;
         case 4:
             if (length >= 3) {
-                strncpy(buf, length + text - 3, 1);
+                strncpy(buf, text + (length - 3), 1);
                 digit = atoi(buf);
             }
             break;
         case 5:
             if (length >= 4) {
-                strncpy(buf, length + text - 4, 1);
+                strncpy(buf, text + (length - 4), 1);
                 digit = atoi(buf);
             }
             break;
         case 6:
             if (length >= 5) {
-                strncpy(buf, length + text - 5, 1);
+                strncpy(buf, text + (length - 5), 1);
                 digit = atoi(buf);
             }
             break;
         case 7:
             if (length >= 6) {
-                strncpy(buf, length + text - 6, 1);
+                strncpy(buf, text + (length - 6), 1);
                 digit = atoi(buf);
             }
             break;

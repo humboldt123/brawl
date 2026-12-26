@@ -298,6 +298,282 @@ void aiNormalizeStick(Vec2f* stick) {
     }
 }
 
+// HYPOTHESIS: set when a CPU changes its mode; its readers are not known yet.
+extern u8 lbl_27_bss_5520;
+
+
+
+// Changes the mode to md (1 = attack, 2 = defend; both are weighed against each other by the damage, the lead and the
+// rank when the caller asks for one of them without an action; 0x65 / 0x66 = exactly attack / defend), then starts the
+// action act, if any. HYPOTHESIS: the meaning of the modes, of unk2 (starts the mode over) and of the tests.
+void aiInput::change_md(int md, void* target, int act, int unk2) {
+    aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
+    aiChrIdx* chr = static_cast<aiChrIdx*>(target);
+    if (aiChrIdx::IsValid(chr) && chr->m_idx != m_chrIdx.m_idx) {
+        m_target.m_idx = chr->m_idx;
+        m_unk111 = 1;
+    } else {
+        m_unk111 = 0;
+    }
+    lbl_27_bss_5520 = 1;
+    if (act != 0) {
+        switch (md) {
+        case 0x65:
+            md = 1;
+            break;
+        case 0x66:
+            md = 2;
+            break;
+        }
+    } else {
+        switch (md) {
+        case 1:
+        case 2: {
+            if (g_aiMgr->m_ruleTime > 0 && g_aiMgr->m_ruleTime < 1800) {
+                m_unk6A = 0;
+            }
+            if ((stat->m_flags & 1) && m_unk6C == 2 && m_unk6A == 0) {
+                s8 rank = m_par.m_rank;
+                if (randf() < 0.01f * rank) {
+                    m_unk6A = 1;
+                }
+            }
+            if (m_unk6A > 0) {
+                md = m_unk6C;
+            } else {
+                float base = 50.0f;
+                float rate = (100.0f - base) / 100.0f;
+                float score = randf();
+                float rankRate = 0.01f * m_par.m_rank;
+                if (g_aiMgr->m_unk37C > 150.0f) {
+                    score = score * rate;
+                } else {
+                    score = 0.9f * (rate * (0.01f * (100.0f + stat->m_unkC4) * score));
+                }
+                if (m_unk112) {
+                    score += 0.2f;
+                } else {
+                    float bias = 0.0f;
+                    if (g_aiMgr->m_unk374 > stat->m_unkD4) {
+                        if (g_aiMgr->m_ruleTime > 0 && g_aiMgr->m_ruleTime < 1800) {
+                            bias -= 10.0f;
+                        } else {
+                            bias -= 0.2f * (g_aiMgr->m_unk374 - stat->m_unkD4);
+                        }
+                    } else if (stat->m_unkD4 > g_aiMgr->m_unk378) {
+                        if (g_aiMgr->m_ruleTime > 0 && g_aiMgr->m_ruleTime < 1800) {
+                            bias += 1.0f;
+                        } else {
+                            bias += 0.3f;
+                        }
+                    }
+                    if (g_aiMgr->m_unk37C < 100.0f && stat->m_unkC4 > 80.0f) {
+                        bias += 0.0078125f * (stat->m_unkC4 - 80.0f);
+                    } else if (stat->m_unkC4 < 80.0f) {
+                        bias -= 0.0078125f * (80.0f - stat->m_unkC4);
+                    }
+                    if (g_aiMgr->m_numTeams == 2) {
+                        bias -= 0.3f;
+                    }
+                    if (m_par.m_rank < 40) {
+                        bias -= 0.1f * (40 - m_par.m_rank);
+                    }
+                    if (bias > 0.5f) {
+                        bias = 0.5f;
+                    }
+                    score += bias * rankRate;
+                }
+                if (score <= 0.6f) {
+                    md = 1;
+                } else {
+                    md = 2;
+                }
+            }
+            if (md == 2 && m_target.m_idx != m_chrIdx.m_idx) {
+                aiStat* other = aiMgr::get_aiStat(&m_target);
+                if (other->m_situation == 5 || other->m_situation == 4 || (other->m_flags & 0x40000000) ||
+                    other->m_situation == 9 || (other->m_flags & 0x400000) || other->m_situation == 0xE ||
+                    other->m_unk4 == 1 || other->m_unk4 == 4) {
+                    md = 1;
+                }
+            }
+            break;
+        }
+        case 0x65:
+            md = 1;
+            break;
+        case 0x66:
+            md = 2;
+            break;
+        }
+    }
+    if (m_unk112) {
+        switch (md) {
+        case 1:
+        case 2: {
+            m_unk43.m_idx = 0;
+            aiStat* leader = aiMgr::get_aiStat(&m_unk43);
+            Vec3f diff = stat->m_pos - leader->m_pos;
+            float distSq = diff.m_x * diff.m_x + diff.m_y * diff.m_y + diff.m_z * diff.m_z;
+            float dist;
+            if (static_cast<float>(__fabs(distSq)) <= 1.1754944e-38f) {
+                dist = 0.0f;
+            } else {
+                dist = distSq * rsqrtf(distSq);
+            }
+            if (dist >= m_par.m_workF14[10] ||
+                (g_aiMgr->m_enemyMgr->m_count == 0 && (dist >= m_par.m_workF14[11] || stat->m_floor != leader->m_floor))) {
+                md = 8;
+            } else if (g_aiMgr->m_enemyMgr->m_count == 0) {
+                md = 2;
+                if (m_unk43.m_idx == m_chrIdx.m_idx) {
+                    md = 5;
+                }
+            }
+            break;
+        }
+        }
+    }
+    if ((stat->m_flags & 0x80) || (stat->m_flags & 0x100)) {
+        switch (md) {
+        case 2:
+        case 11:
+        case 12:
+            md = 1;
+            break;
+        }
+    }
+    switch (md) {
+    case 5:
+        if (g_aiMgr->m_stageKind != 0xB && !stat->chkEnableAway(reinterpret_cast<aiJumpPar*>(&m_par))) {
+            float choice = randf();
+            md = 2;
+            if (choice < 0.5f) {
+                act = 0x72;
+            } else if (choice < 0.9f) {
+                act = 0x31;
+            } else {
+                act = 0x55;
+            }
+            m_unk65 = 2.0 + 2.5 * randf();
+        }
+        break;
+    case 0x14:
+        if (g_aiMgr->m_unk385) {
+            md = 0;
+            if (g_aiMgr->m_unk386 || randf() < 0.5f) {
+                md = 1;
+            }
+            md = md ? 2 : 5;
+        }
+        break;
+    }
+    switch (stat->m_chrKind) {
+    case 0x30:
+    case 0x31:
+        switch (md) {
+        case 2:
+            md = 1;
+            break;
+        }
+        break;
+    }
+    switch (md) {
+    case 1:
+        if (aiMgr::get_aiStat(&m_target)->m_situation == 0xF) {
+            md = 2;
+        }
+        break;
+    }
+    switch (m_cpuType) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 24:
+        switch (md) {
+        case 1:
+        case 6:
+        case 11:
+        case 12:
+        case 13:
+        case 20:
+            md = 2;
+            break;
+        }
+        break;
+    case 5:
+        switch (md) {
+        case 1:
+            if (aiChrIdx::IsValid(&m_target) && m_target.m_idx != m_chrIdx.m_idx) {
+                float range = m_par.m_workF14[1];
+                if (stat->get_distance(0.0f, &m_target) < 1.1f * range && randf() < 0.3f) {
+                    break;
+                }
+            }
+        case 6:
+        case 11:
+            md = 2;
+            break;
+        }
+        break;
+    case 21:
+        switch (md) {
+        case 1:
+        case 6:
+            md = 2;
+            break;
+        }
+        break;
+    case 8:
+    case 13:
+        switch (md) {
+        case 2:
+            md = 1;
+            break;
+        }
+        break;
+    case 11:
+    case 12:
+        switch (md) {
+        case 2:
+        case 20:
+            md = 1;
+            break;
+        }
+        break;
+    }
+    if (act == 0) {
+        switch (md) {
+        case 1:
+        case 2:
+            if (m_unk6A == 0) {
+                m_unk6C = md;
+                m_unk6A = md == 1 ? m_par.m_workH54[0] : m_par.m_workH54[1];
+            }
+            break;
+        }
+    }
+    if (m_md != md || unk2 != 0) {
+        aiChrIdx none;
+        m_act->act_change(0, &none, 0, 0);
+    }
+    m_mdPrev = m_md;
+    m_md = md;
+    m_step = 0;
+    m_stepFrame = 0;
+    m_unk5C = 0;
+    m_unk75 = 0;
+    m_flags &= ~0xA6;
+    swingChkReset(0);
+    if (act != 0) {
+        m_act->act_change(act, &m_target, 0, 0);
+    }
+    if (m_unk65 > 0) {
+        m_unk65--;
+    }
+}
+
 // Whether there is a floor below the point (pos.m_x, y). HYPOTHESIS: name.
 static inline u32 aiHasFloorUnder(Vec3f* pos, float y) {
     pos->m_y = y;
@@ -1700,9 +1976,6 @@ static inline float aiLengthOf(float lengthSq) {
 // (0x72/0x71) against a target below on another floor and, for some CPU types and characters, a switch to mode 6.
 // Returns 1, or 0 after switching to mode 6. HYPOTHESIS: names; the CPU type, action, status and flag meanings.
 int aiInput::md_defend(Vec2f* stick, ipPadButton* button) {
-    // BYTES: declared here, the original's partner slot is the highest one on the stack (declared where it is used it
-    // moves below the other aiChrIdx slots).
-    aiChrIdx partner;
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     switch (stat->m_situation) {
     case 0x0B:
@@ -1789,7 +2062,7 @@ int aiInput::md_defend(Vec2f* stick, ipPadButton* button) {
         }
         if (m_act->m_id == 0) {
             if (m_child != NULL) {
-                partner.m_idx = m_chrIdx.m_idx + 7;
+                aiChrIdx partner(m_chrIdx.m_idx + 7);
                 aiStat* partnerStat = aiMgr::get_aiStat(&partner);
                 if (!(partnerStat->m_flags & 0x8000)) {
                     aiSystemPar* systemPar = (aiSystemPar*)aiMgr::getAiSystemPar();
@@ -1915,8 +2188,6 @@ int aiInput::md_defend(Vec2f* stick, ipPadButton* button) {
 // aiParam::select_action. Action 0x10A0 against a target on another floor also switches to mode 6. Returns 1, or 0 after
 // switching to mode 6 or 8. HYPOTHESIS: names; the CPU type, action, status and flag meanings.
 int aiInput::md_attack(Vec2f* stick, ipPadButton* button) {
-    // BYTES: declared here like md_defend's partner (the highest stack slot).
-    aiChrIdx partner;
     bool lostTarget = false;
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     switch (stat->m_situation) {
@@ -1948,7 +2219,7 @@ int aiInput::md_attack(Vec2f* stick, ipPadButton* button) {
         (m_chrIdx.m_idx == m_target.m_idx && m_act->m_id != 0x90 && (m_act->m_id & 0xF000) != 0x6000))
     {
         if (m_child != NULL) {
-            partner.m_idx = m_chrIdx.m_idx + 7;
+            aiChrIdx partner(m_chrIdx.m_idx + 7);
             aiStat* partnerStat = aiMgr::get_aiStat(&partner);
             if (!(partnerStat->m_flags & 0x8000)) {
                 aiSystemPar* systemPar = (aiSystemPar*)aiMgr::getAiSystemPar();

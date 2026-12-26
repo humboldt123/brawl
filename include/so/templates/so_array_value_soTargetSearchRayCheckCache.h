@@ -14,15 +14,16 @@ public:
     Vec3f unk18;
     Vec3f unk24;
     u8 unk30;
-    u8 unk31;
-    soTargetSearchRayCheckCache() {
+    bool unk31;
+    void clear() {
         unk0 = Vec3f(0.0f, 0.0f, 0.0f);
         unkc = Vec3f(0.0f, 0.0f, 0.0f);
         unk18 = Vec3f(0.0f, 0.0f, 0.0f);
         unk24 = Vec3f(0.0f, 0.0f, 0.0f);
         unk30 = 0;
-        unk31 = 0;
+        unk31 = false;
     }
+    soTargetSearchRayCheckCache() { clear(); }
     ~soTargetSearchRayCheckCache() { }
 };
 #else

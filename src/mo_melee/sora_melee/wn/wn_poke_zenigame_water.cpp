@@ -1,3 +1,6 @@
+#define MT_VEC3F_ADD_CONST // activate adds to the const mouth position
+#define MT_VEC3F_ADD_FRESH_REGS // BYTES: the start position's sums (see mt_vector.h)
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
 #define MT_VEC3F_MUL_INLINE // BYTES: activate scales the direction with the paired-single Vec3f operator*
 #define MT_VEC3F_SCALE_FRESH_REGS // BYTES: the scaled halves get their own registers (see mt_vector.h)
 #define WN_STATUS_MODULE_KIND_COUNT_ZERO // BYTES: the status module is built with a status kind count of 0 (ft_builder_status.h)
@@ -41,6 +44,11 @@ inline soTeam::~soTeam() { }
 inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 inline soResourceIdAccesser::~soResourceIdAccesser() { }
 
+// The stream starts this many times its size away from the mouth.
+// BYTES: the unit's constant data starts with this value, which activate reads as a literal of its own.
+// HYPOTHESIS: the name.
+extern const float g_wnPokeZenigameWaterStartDistance = 3.0f;
+
 wnPokeZenigameWater::wnPokeZenigameWater(s32 articleId, const wnArticleBuildInfo& info, const wnPokeZenigameWaterData* data) :
     wnWeaponBuilder<wnPokeZenigameWaterModuleAccesserBuildConfig>(
         "PokeZenigameWater", articleId, info,
@@ -63,37 +71,35 @@ wnClassInfoImpl<95, wnPokeZenigameWater, wnPokeZenigameWaterData> g_wnPokeZeniga
 
 // Fires the water: the size is rolled between the two size parameters, the article starts that far along the
 // direction from the mouth, and the speed and attack power grow with the charge.
-void wnPokeZenigameWater::activate(int founderTaskId, int resourceId, int team, Vec3f* pos, Vec3f* dir,
+void wnPokeZenigameWater::activate(int founderTaskId, int resourceId, int team, const Vec3f* pos, const Vec3f* dir,
                                    float lr, float chargeRatio) {
     float roll = randf();
     float size = m_param->unk14 + roll * (m_param->unk18 - m_param->unk14);
-    Vec3f startPos = *pos + *dir * (size * 3.0f);
+    Vec3f startPos = *pos + *dir * (size * g_wnPokeZenigameWaterStartDistance);
     wnActivateDesc desc(founderTaskId, resourceId, resourceId, resourceId, -1, -1, 0, 0, startPos, lr, team,
                         m_param->unk10, 5, 0x80, 0, 0x35f, 0);
     desc.flagsHigh = true;
     desc.flagsMidHigh = 0;
     desc.flagsMidLow = true;
     desc.flagsLow = 0;
-    desc.flagBit4 = true;
     desc.unk4DHigh = 0;
+    desc.flagBit4 = true;
     Weapon::activate(&desc);
     m_moduleAccesser->getModelModule().setScale(size);
-    m_moduleAccesser->getStatusModule().changeStatus(0, m_moduleAccesser);
+    m_moduleAccesser->getStatusModule().changeStatusForce(0, m_moduleAccesser);
     wnKineticEnergyNormal& normal =
         dynamic_cast<wnKineticEnergyNormal&>(*m_moduleAccesser->getKineticModule().getEnergy(0));
     float speed = m_param->unk0 + m_param->unk4 * chargeRatio;
-    Vec2f velocity;
-    velocity.m_x = dir->m_x * speed;
-    velocity.m_y = dir->m_y * speed;
+    Vec2f velocity(dir->m_x * speed, dir->m_y * speed);
     normal.m_speed = velocity;
     normal.m_speedTarget = Vec2f(3.4028235e38f, m_param->unkC);
     normal.m_accel = Vec2f(0.0f, -m_param->unk8);
     m_moduleAccesser->getCollisionAttackModule().setSpeed(&velocity);
-    Vec3f rotation(0.0f, 0.0f, 57.29578f * (float)atan2(dir->m_y, dir->m_x));
-    m_moduleAccesser->getPostureModule().setRot(&rotation, 0);
+    m_moduleAccesser->getPostureModule().setRot(&Vec3f(0.0f, 0.0f, 57.29578f * atan2f(dir->m_y, dir->m_x)), 0);
     updateNodeSRT();
-    int power = m_moduleAccesser->getCollisionAttackModule().getPower(0, false) + m_param->unk1C * chargeRatio;
-    m_moduleAccesser->getCollisionAttackModule().setPower(0, power, false);
+    int reactionAdd = m_moduleAccesser->getCollisionAttackModule().getReactionAdd(0, false);
+    reactionAdd += m_param->unk1C * chargeRatio;
+    m_moduleAccesser->getCollisionAttackModule().setReactionAdd(0, reactionAdd, false);
 }
 
 // The water model follows the posture and points along its flight direction.

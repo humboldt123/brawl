@@ -15,7 +15,6 @@
 #include <types.h>
 
 // Reads a file of the main module into the archive (no name in the map).
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 // Something of the main module that the scene runs once the boot is over (HYPOTHESIS: restores the video mode; no name in the map).
 extern "C" void fn_80024790(void* data);
 extern char lbl_804221E8[0x50];
@@ -384,21 +383,21 @@ void scStrap::initialize() {
     if (m_strapTask) {
         switch (m_language) {
         case 0:
-            fn_800151FC(m_archive, "/menu/strap/StrapJp.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapJp.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         case 2:
         default:
-            fn_800151FC(m_archive, "/menu/strap/StrapEn.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapEn.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         case 3:
-            fn_800151FC(m_archive, "/menu/strap/StrapFr.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapFr.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         case 4:
-            fn_800151FC(m_archive, "/menu/strap/StrapSp.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapSp.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         }
     } else {
-        fn_800151FC(m_archive, "/menu/controller/Controller.pac", Heaps::MenuResource, 0, 0, 0xFF);
+        m_archive->readFileRequest("/menu/controller/Controller.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
     }
 }
 

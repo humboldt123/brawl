@@ -4,11 +4,13 @@
 #include <st/operator/st_operator.h>
 #include <types.h>
 
+class stLoaderPlayer;
+
 class stOperatorFighterRebirth : public stOperator {
 public:
     float m_rebirthFrames;
     float m_rebirthCounter;
-    void* unk50;
+    stLoaderPlayer* unk50; // HYPOTHESIS: the loader of the player that comes back
 
     stOperatorFighterRebirth();
     virtual void processBegin();

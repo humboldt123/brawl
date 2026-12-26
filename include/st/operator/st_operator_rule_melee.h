@@ -34,7 +34,7 @@ public:
             bool unkDB; // HYPOTHESIS: the replay is offered for saving after the match
             bool unkDC;
             bool unkDD;
-            bool unkDE;
+            bool m_0xDE; // HYPOTHESIS: set when the target smash gave a sticker
         };
     };
     bool m_isStart;
@@ -82,10 +82,8 @@ public:
         };
     };
     DecisionKind m_decisionKind;
-    union {
-        char _0x258[4];
-        bool unk258; // HYPOTHESIS: a new record in the event
-    };
+    bool m_0x258; // HYPOTHESIS: a new record (stOperatorRuleTargetBreak)
+    char _0x259[3];
 
     // HYPOTHESIS: the argument is stored as a byte at 0x224.
     stOperatorRuleMelee(u8);
@@ -98,7 +96,6 @@ public:
     void updateFrameCounter();
     void deletePlayer(u32 mode, u32 keepMask);
     void updateInfo(); // updates the time, KO, coin and stock displays
-    void fn_27_24ADF4(); // placeholder name of setNormalResultInfo
     static void margeResultInfo(gmResultInfo* normalInfo, gmResultInfo* suddenDeathInfo);
 
     virtual void processBegin();

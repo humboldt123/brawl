@@ -385,34 +385,6 @@ extern "C" void fn_800FD648(void* self, u32 value) {
     *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x14) = value;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_800FD8E0 {
-struct Entry {
-    void (*f0)(void*);
-    int (*f4)(void*);
-};
-
-extern "C" Entry lbl_804090F0[];
-
-struct Self {
-    char pad[8];
-    int state;
-};
-
-// TODO: clean up, give variables real names
-extern "C" void fn_800FD8E0(Self* self) {
-    int old = self->state;
-    if (lbl_804090F0[old].f4 != 0) {
-        self->state = lbl_804090F0[old].f4(self);
-    }
-    if (self->state != old) {
-        if (lbl_804090F0[self->state].f0 != 0) {
-            lbl_804090F0[self->state].f0(self);
-        }
-    }
-}
-}
-
 namespace jj_800FD698 {
 extern "C" char lbl_8045C768[];
 

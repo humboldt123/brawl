@@ -66,7 +66,7 @@ public:
     virtual void updatePlayerCursor(bool);
 
     // HYPOTHESIS: returns the local pause trigger only (the pad number output is discarded).
-    static int getPauseTriggerAndPadNo();
+    int getPauseTriggerAndPadNo();
     void setLocalPlayerPadMask();
     void setLocalPlayerPadMaskWifi();
     void lockPlayer();

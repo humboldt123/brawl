@@ -28,7 +28,7 @@ soCollision::soCollision(int taskId, gfTask::Category taskCategory, int kind, in
     m_indirectTeam = kind;
     m_collisionGroupArray = collisionGroupArray;
     m_taskId = taskId;
-    ((u8*)this)[0x10] = taskCategory; // TODO: clean up: the category is stored as a byte, not through the bitfield
+    m_taskCategory = taskCategory;
     m_isNoTeam = false;
     _20[0] = unk6; // TODO: clean up: name the flag at 0x14
 }
@@ -168,7 +168,7 @@ void soCollisionResetLogTaskId(soCollision* collision, soCollisionLog* collision
     log->m_taskId = -1;
 }
 
-void soCollisionSetLogLife(soCollision* collision, soCollisionLog* collisionLog, s16 life, u32 groupIndex) {
+void soCollisionSetLogLife(soCollision* collision, soCollisionLog* collisionLog, int life, u32 groupIndex) {
     soCollisionLog* log = getLogEntry(getGroup(collision->m_collisionGroupArray, groupIndex), collisionLog);
     log->m_life = life;
 }
@@ -193,7 +193,7 @@ void soCollision::addPastLog(soCollision* collision, u32 index, u32 groupIndex) 
     Vec3f zero(0.0f, 0.0f, 0.0f);
     kind = collision->m_kind;
     const s8 teamNo = (*(soCollisionTeamView**)&collision->m_indirectTeam)->getTeamNo();
-    const u8 taskCategory = ((u8*)collision)[0x10]; // TODO: clean up: the category byte (see the constructor)
+    const u8 taskCategory = collision->m_taskCategory;
     taskId = collision->m_taskId;
     *(int*)&log->_spacer[8] = getGroup(collision->m_collisionGroupArray, index).m_id; // TODO: clean up: name the group id field
     log->m_taskId = taskId;
@@ -383,7 +383,7 @@ void soCollision::fn_27_36DC0(soCollision* other) {
                     collisionIndex = absolute->m_index;
                     kind = m_kind;
                     const int teamNo = (*(soTeam**)&m_indirectTeam)->getNo();
-                    taskCategory = ((u8*)this)[0x10]; // TODO: clean up: the category byte (see the constructor)
+                    taskCategory = m_taskCategory;
                     taskId = m_taskId;
                     *(int*)&log->_spacer[8] = getGroup(m_collisionGroupArray, i).m_id; // TODO: clean up: name the group id field
                     log->m_taskId = taskId;
@@ -406,6 +406,189 @@ void soCollision::fn_27_36DC0(soCollision* other) {
             }
         }
     }
+}
+
+// TODO: clean up: m_indirectTeam holds the team accessor of the owner.
+static inline soTeam* getTeam(soCollision* collision) {
+    return *(soTeam**)&collision->m_indirectTeam;
+}
+
+static inline int get2ndTeamNo(soCollision* collision) {
+    return getTeam(collision)->get2nd();
+}
+
+// Whether the two collisions belong to the same task or the same team (they never hit each other then).
+static inline bool isSameSide(soCollision* collision, soCollision* other) {
+    if ((u32)collision->m_taskId == (u32)other->m_taskId) {
+        return true;
+    }
+    if (!collision->m_isNoTeam && !other->m_isNoTeam) {
+        int teamNo = getTeam(collision)->getNo();
+        if (teamNo != -1 && teamNo == getTeam(other)->getNo()) {
+            return true;
+        }
+        if (get2ndTeamNo(collision) != -1 && get2ndTeamNo(collision) == get2ndTeamNo(other)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static inline bool hasActiveCollision(soCollision* collision, u32 groupIndex) {
+    newCollision* primitive = NULL;
+    nw4r::ut::List* list = &getGroup(collision->m_collisionGroupArray, groupIndex).m_collisionList;
+    while ((primitive = (newCollision*)nw4r::ut::List_GetNext(list, primitive)) != NULL) {
+        if (primitive->m_isActive == true) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static inline bool isOverlapBBox(soCollision* collision, u32 groupIndex, soCollision* other, u32 otherGroupIndex) {
+    soCollisionGroupImpl& otherGroup = getGroup(other->m_collisionGroupArray, otherGroupIndex);
+    soCollisionGroupImpl& group = getGroup(collision->m_collisionGroupArray, groupIndex);
+    if (group.m_bbox[3] < otherGroup.m_bbox[0] || otherGroup.m_bbox[3] < group.m_bbox[0] ||
+        group.m_bbox[4] < otherGroup.m_bbox[1] || otherGroup.m_bbox[4] < group.m_bbox[1] ||
+        group.m_bbox[5] < otherGroup.m_bbox[2] || otherGroup.m_bbox[5] < group.m_bbox[2]) {
+        return false;
+    }
+    return true;
+}
+
+// HYPOTHESIS: 0x50 is the direction a group can be hit from (0 any; the map names its setter setCheckLr) and 0x54 the
+// facing direction of the group.
+static inline bool isCheckLr(soCollision* collision, u32 groupIndex, soCollision* other, u32 otherGroupIndex) {
+    if (0.0f != getGroup(collision->m_collisionGroupArray, groupIndex).m_unk50 &&
+        getGroup(collision->m_collisionGroupArray, groupIndex).m_unk50 *
+                getGroup(other->m_collisionGroupArray, otherGroupIndex).m_posY > 0.0f) {
+        return false;
+    }
+    if (0.0f != getGroup(other->m_collisionGroupArray, otherGroupIndex).m_unk50 &&
+        getGroup(other->m_collisionGroupArray, otherGroupIndex).m_unk50 *
+                getGroup(collision->m_collisionGroupArray, groupIndex).m_posY > 0.0f) {
+        return false;
+    }
+    return true;
+}
+
+// Whether the group's near-hit list already has an entry of the other collision's group.
+static inline bool isInCheckList(soCollision* collision, u32 groupIndex, soCollision* other, u32 otherGroupIndex) {
+    soCollisionLog* log = NULL;
+    u32 groupId = getGroup(other->m_collisionGroupArray, otherGroupIndex).m_id;
+    nw4r::ut::List* list = getGroup(collision->m_collisionGroupArray, groupIndex).m_refCheckList;
+    while ((log = (soCollisionLog*)nw4r::ut::List_GetNext(list, log)) != NULL) {
+        if (*(u32*)&log->_spacer[8] == groupId ||
+            ((u32)other->m_taskId == (u32)log->m_taskId && other->m_kind != log->m_kind)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static inline bool isNearLogged(soCollision* collision, u32 groupIndex, soCollision* other, u32 otherGroupIndex,
+                                bool* isAddCheck) {
+    if ((u8)collision->_20[0] == true) {
+        if (isInCheckList(collision, groupIndex, other, otherGroupIndex) == true) {
+            return true;
+        }
+        *isAddCheck = true;
+    }
+    return false;
+}
+
+static inline void setLog(soCollisionLog* log, int groupId, int taskId, u8 taskCategory, s8 teamNo, int kind, u8 groupIndex,
+                          u8 collisionIndex, u8 damageIndex, const Vec3f& pos, char unk40, bool isNear, u8 situation) {
+    *(int*)&log->_spacer[8] = groupId; // TODO: clean up: name the group id field
+    log->m_taskId = taskId;
+    log->m_taskCategory = taskCategory;
+    log->m_teamNo = teamNo;
+    log->m_kind = kind;
+    log->_35 = groupIndex;
+    log->m_life = 0;
+    log->m_collsionIndex = collisionIndex;
+    log->m_damageIndex = damageIndex;
+    log->m_30 = 0;
+    log->_38 = 0;
+    log->m_pos = pos;
+    log->m_isAbsolute = false;
+    log->_40 = unk40;
+    log->_41 = isNear;
+    log->_42 = situation;
+}
+
+void soCollision::check(soCollision* other, bool isCheckNear) {
+    if (other == this) {
+        return;
+    }
+    if (!isSameSide(this, other)) {
+        int groupNum = m_collisionGroupArray->size();
+        for (int i = 0; i < groupNum; i++) {
+            if (hasActiveCollision(this, i) == true) {
+                soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, i);
+                int otherGroupNum = other->m_collisionGroupArray->size();
+                for (int j = 0; j < otherGroupNum; j++) {
+                    if (hasActiveCollision(other, j) == true && isOverlapBBox(this, i, other, j) == true &&
+                        !soCollisionIsLogged(this, i, other, j) && !soCollisionIsLogged(other, j, this, i) &&
+                        isCheckLr(this, i, other, j) == true) {
+                        newCollision* primitive = NULL;
+                        soCollisionGroupImpl& otherGroup = getGroup(other->m_collisionGroupArray, j);
+                        for (int index = 0;
+                             (primitive = (newCollision*)nw4r::ut::List_GetNext(&group.m_collisionList, primitive)) != NULL;
+                             index++) {
+                            bool isEnd = false;
+                            newCollision* otherPrimitive = NULL;
+                            bool isLogged = false;
+                            for (int otherIndex = 0; (otherPrimitive = (newCollision*)nw4r::ut::List_GetNext(
+                                                          &otherGroup.m_collisionList, otherPrimitive)) != NULL;
+                                 otherIndex++) {
+                                if (primitive->check(otherPrimitive, 1) == true) {
+                                    bool isNear;
+                                    bool isAddCheck;
+                                    bool isAddOtherCheck;
+                                    isAddOtherCheck = false;
+                                    isAddCheck = false;
+                                    isNear = false;
+                                    if (isCheckNear == true) {
+                                        isNear = primitive->m_distance < 0.1f;
+                                        if (isNear == true) {
+                                            if (isLogged == true) {
+                                                continue;
+                                            }
+                                            if (isNearLogged(this, i, other, j, &isAddCheck) == true ||
+                                                isNearLogged(other, j, this, i, &isAddOtherCheck) == true) {
+                                                isLogged = true;
+                                                continue;
+                                            }
+                                        }
+                                    }
+                                    Vec3f hitPos = primitive->m_hitPos;
+                                    soCollisionLog* log = soCollisionManagerAllocateLog(getCollisionManager());
+                                    setLog(log, otherGroup.m_id, other->m_taskId, other->m_taskCategory,
+                                           getTeam(other)->getNo(), other->m_kind, j, otherIndex, index, hitPos, 1, isNear,
+                                           otherGroup.m_situation);
+                                    group.addLog(log, isAddCheck);
+                                    log = soCollisionManagerAllocateLog(getCollisionManager());
+                                    setLog(log, group.m_id, m_taskId, m_taskCategory, getTeam(this)->getNo(), m_kind, i,
+                                           index, otherIndex, hitPos, 0, isNear, group.m_situation);
+                                    otherGroup.addLog(log, isAddOtherCheck);
+                                    if (!isNear) {
+                                        isEnd = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (isEnd == true) {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fn_27_36DC0(other);
+    other->fn_27_36DC0(this);
 }
 
 int soCollision::getKind() {

@@ -35,9 +35,6 @@ extern "C" void GetAnmResult__Q34nw4r3g3d9ResAnmChrCFPQ34nw4r3g3d12ChrAnmResultU
 // The shared ResFile header only resolves the u32 overload for these calls; the original calls the int one.
 extern "C" nw4r::g3d::ResAnmChr GetResAnmChr__Q34nw4r3g3d7ResFileCFi(const nw4r::g3d::ResFile* self, int index);
 
-// HYPOTHESIS: applies a size-change visual to the fighter (arguments unverified).
-extern "C" void fn_27_137EA4(Fighter* fighter, int arg1, int arg2, int arg3, int arg4, float scale);
-
 // HYPOTHESIS: mushroom size change status. Work 0x10000023 is the kind (1/2 grow/shrink, 4/6 the variants that keep
 // the previous scale), 0x10000024 the stage of the change, 0x11000009/0x1100000a the start/target scale and
 // 0x20000000/0x20000001 the frame counter and its last frame.
@@ -274,21 +271,21 @@ void ftStatusUniqProcessKinoko::exitStatus(soModuleAccesser* moduleAccesser, int
         {
             stageObject = moduleAccesser->m_stageObject;
             float target = moduleAccesser->getWorkManageModule().getFloat(0x1100000a);
-            fn_27_137EA4(&dynamic_cast<Fighter&>(*stageObject), 1, stage, 3, -1, target);
+            dynamic_cast<Fighter&>(*stageObject).fixedScaling(true, stage, 3, -1, target);
         }
         break;
     case 5:
         {
             stageObject = moduleAccesser->m_stageObject;
             float target = moduleAccesser->getWorkManageModule().getFloat(0x1100000a);
-            fn_27_137EA4(&dynamic_cast<Fighter&>(*stageObject), 1, stage, 5, -1, target);
+            dynamic_cast<Fighter&>(*stageObject).fixedScaling(true, stage, 5, -1, target);
         }
         break;
     default:
         {
             stageObject = moduleAccesser->m_stageObject;
             float target = moduleAccesser->getWorkManageModule().getFloat(0x1100000a);
-            fn_27_137EA4(&dynamic_cast<Fighter&>(*stageObject), 0, 0, kind, -1, target);
+            dynamic_cast<Fighter&>(*stageObject).fixedScaling(false, 0, kind, -1, target);
         }
         break;
     }

@@ -1433,7 +1433,29 @@ public:
         };
     };
     ftOutsideEventPresenter m_outsideEventPresenter;
+#ifdef FT_FIGHTER_FIELDS
+    // HYPOTHESIS: bones whose animation a held item's partial motion cancels, with one factor per axis; filled by
+    // postInitialize and handed to the motion module.
+    struct PartialCancelNode {
+        int m_nodeId;
+        float m_rateX;
+        float m_rateY;
+        float m_rateZ;
+        void setRate(float x, float y, float z) {
+            m_rateX = x;
+            m_rateY = y;
+            m_rateZ = z;
+        }
+    };
+    struct PartialCancelNodeSet {
+        int m_count;
+        PartialCancelNode* m_nodes;
+    };
+    PartialCancelNode m_partialCancelNodes[4]; // 0x14C
+    PartialCancelNodeSet m_partialCancelNodeSet; // 0x18C
+#else
     char _332[72];
+#endif
 
     Fighter(s32 entryId, ftKind kind, Heaps::HeapType instHeap, soModuleAccesser* acc);
     void postInitialize();
@@ -1565,6 +1587,9 @@ public:
     void activateControllerLog(bool active); // sora_melee fn_27_12AE90
     void activateController(bool active);
     void processDamageFlySe();
+    void setupGlow(); // sora_melee fn_27_13DF5C
+    void heal(float damage); // sora_melee fn_27_13C1F0
+    void fixedScaling(bool isSet, int kind, int status, int frames, float scale); // sora_melee fn_27_137EA4
     void deactivate();
     bool isAcceptFinal();
     bool isEnableWarp(); // sora_melee fn_27_13C984
@@ -1609,7 +1634,11 @@ public:
     virtual void notifyEventChangeCollisionHit(int index, soModuleAccesser* moduleAccesser);
     virtual void notifyEventOnDamage(soDamage* damage, bool, soModuleAccesser* moduleAccesser);
     virtual void notifyEventAddDamage(soDamage* damage, soModuleAccesser* moduleAccesser);
+#ifdef FT_ENTRY_UNIT
+    virtual void setTeam(int team, int pointTeam, bool unk3);
+#else
     virtual void setTeam(int, int);
+#endif
 #ifdef FT_MODULE_BUILDER
     virtual void setVisibility(int) { }
 #else
@@ -1664,6 +1693,8 @@ public:
     virtual void* getVirtualNodeMatrixPool();
 
     void start(Vec3f* pos, float lr, float damage, int, bool);
+    void restart(Vec3f* pos, float lr, float damage, int isAdventureMain); // HYPOTHESIS: the last argument (ftEntry::restart)
+    void setAvailableFinal(bool isDiscretion);
     void setItemHoldAnim(BaseItem* item, u32 index, bool enabled);
     void setCurry(bool setStatus, int unk2);
     void setHammer(bool setStatus, int unk2);
@@ -1685,7 +1716,6 @@ public:
     void warp(Vec3f* pos, float lr, u32 showEffect);
     void setupEquipment();
 #ifdef FT_FIGHTER_FIELDS
-    void setAvailableFinal(bool isDiscretion);
     // HYPOTHESIS: zoom kind and interpolation argument follow the camera module call.
     void setZoom(bool enable, short kind, float frames);
     void dropDragoonAll();

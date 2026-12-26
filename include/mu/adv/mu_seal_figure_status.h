@@ -63,6 +63,7 @@ class muSealFigureWork : public muSealFigureStatus {
 public:
     u8 m_slotFlags[64];     // 0x488 0x80: the sticker is lifted and gives no bonus
 
-    virtual void calcEff();
+    // BYTES: fn_27_2CFE48 calls it, the automatic inlining would expand it there.
+    virtual void calcEff() __attribute__((never_inline));
 };
 static_assert(sizeof(muSealFigureWork) == 0x4C8, "Class is wrong size!");

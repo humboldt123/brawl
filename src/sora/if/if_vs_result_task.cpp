@@ -1133,6 +1133,11 @@ void ifVsResultTask::storeMessageData(float scale, Message* message, const void*
 // 2 + player the rows of the four players.
 // HYPOTHESIS: the two animations of the controller icon (0x8045A980)
 
+// The rows go back to the dummy texture.
+static inline void changeRowTexture(MuObject* row, const char* texture) {
+    row->changeMaterialTex(row->m_resMdl.GetResMat("dammyMat")->m_id, texture, NULL);
+}
+
 // Puts the rows of the player (and of the players that have no turn) back into the standby position: the scroll
 // state is cleared, the row plays its standby animation, the numbers are blanked and the textures are reset.
 void ifVsResultTask::jumpStandby(int player, bool flag) {
@@ -1180,7 +1185,7 @@ void ifVsResultTask::jumpStandby(int player, bool flag) {
                 int block = Obj_PlayerBlock + Obj_PlayerBlockSize * i;
                 for (int j = 0; j < 11; j++) {
                     MuObject* spos = m_objects[block + j];
-                    spos->changeMaterialTex(spos->m_resMdl.GetResMat("dammyMat")->m_id, "InfResultDammytex", NULL);
+                    changeRowTexture(spos, "InfResultDammytex");
                     for (u32 k = 0; k < 5; k++) {
                         m_objects[block + 11 + 5 * j + k]->setFrameTex(0.0f);
                     }
@@ -1305,6 +1310,13 @@ static inline float stockIconFrame(const gmPlayerResultInfo& info, int character
     u32 first = static_cast<u32>(static_cast<float>(icon * 10 + 1));
     return static_cast<float>(static_cast<u32>(playerInfoByte(info, colorOffset + index)) + first);
 }
+
+// The frame of the team colour for each team.
+// BYTES: an initialized object in .data (the original has it between these string literals), copied to the stack by value.
+struct TeamFrameTable {
+    float m_frame[3];
+};
+TeamFrameTable s_teamFrameTable = { { 1.0f, 2.0f, 4.0f } };
 
 // Shows eleven lines of the table of the player from the line `line` on: the headings, the two lists of fighters
 // (the icons go into the Stockface nodes) and the texts that storeTexExt2 drew into m_texObjs.
@@ -1558,8 +1570,8 @@ static inline float getPanelColorFrame(gmResultInfo* info, int state, u32 player
             frame = 9.0f;
         }
     } else {
-        float teamFrame[3] = { 1.0f, 2.0f, 4.0f };
-        frame = teamFrame[reinterpret_cast<u8*>(info)[0x2A + playerNo * 0x2AC]];
+        TeamFrameTable teamFrame = s_teamFrameTable;
+        frame = teamFrame.m_frame[reinterpret_cast<u8*>(info)[0x2A + playerNo * 0x2AC]];
         if (state != 0) {
             frame += 10.0f;
         }

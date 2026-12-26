@@ -140,9 +140,6 @@ extern soStatusUniqProcess g_ftPurinStatusUniqProcessSpecialNStart;
 extern soStatusUniqProcess g_ftPurinStatusUniqProcessSpecialNTurn;
 extern soStatusUniqProcess g_ftRobotStatusUniqProcessSpecialBeam;
 
-// The copy ability module's constructor and its prepareCopyAbility (ftKirbyCopyAbilityModule), defined in this REL.
-extern "C" void fn_96_1C244(ftKirbyCopyAbilityModule* module, soModuleAccesser* moduleAccesser);
-
 ftKirby::ftKirby(s32 entryId,
                  Heaps::HeapType instHeap,
                  Heaps::HeapType nwModelInstHeap,
@@ -154,8 +151,8 @@ ftKirby::ftKirby(s32 entryId,
                                          nwModelInstHeap),
     m_data(g_ftCommonDataAccesser.getData(Fighter_Kirby)),
     unk1B68C(0),
-    unk1B68D(0) {
-    fn_96_1C244(&m_copyAbility, m_moduleAccesser);
+    unk1B68D(0),
+    m_copyAbility(m_moduleAccesser) {
     m_nwModelHeap = nwModelInstHeap;
 
     // Kirby owns 174 character action slots: the ones for the copy abilities borrow the processes of the other fighters.

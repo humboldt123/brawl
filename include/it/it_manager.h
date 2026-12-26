@@ -134,13 +134,13 @@ public:
     BaseItem* getItemFromAreaId(int areaId);
     bool isCompItemKindArchiveFromGenArchive(itGenSheetKind sheet);
     itArchive* preloadItemKindArchive(itKind kind, u32 variation, itArchive::Type archiveType, bool);
-    itGenSheetKind getRandBasicItemSheet();
+    itGenSheetKind getRandBasicItemSheet() const;
     int lotCreateItem(soArray<BaseItem*>* items, itGenSheetKind sheet, itGenId genId, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
     bool isSmashPlate(u32 taskId);
     int lotCreateItem(itGenSheetKind sheet, itGenId genId, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
     int safeLotCreateItem(itGenSheetKind sheet, itGenId genId, Vec3f* safePos, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
     int safeLotCreateItem(soArray<BaseItem*>* items, itGenSheetKind sheet, itGenId genId, Vec3f* safePos, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
-    ItemKind getLotOneItemKind(itGenSheetKind* sheetKind, itGenId genKind, ItemSwitch* itemSwitch = NULL, bool unk = false);
+    ItemKind getLotOneItemKind(itGenSheetKind sheetKind, itGenId genKind, ItemSwitch* itemSwitch = NULL, bool unk = false) const;
     BaseItem* createItem(Vec3f* safePos, Vec3f* pos, float lr, itKind kind, u32 variation = 0, int createOwnerTaskId = -1,
                          soResourceModule* resourceModule = NULL, u8 groupNo = 0, int brresId = 0xffff,
                          int texResIndex = 0, int texResId = 0xffff);
@@ -184,7 +184,7 @@ public:
     void removeItemAll();
     BaseItem* findLowPriorityItemInstance();
 
-    int getItemKindArchiveId(int kind);
+    int getItemKindArchiveId(int kind, u32 variation);
     void setExistDragoonParts(int part, int exist);
     int createManaphyHeart(Vec3f* pos, int createOwnerTaskId, int targetTaskId);
 
@@ -194,8 +194,8 @@ public:
 
     float getLotValue(float base, int kind);
 
-    ItemKind getLotKirbyNormalItemKind();
-    ItemKind getLotKirbyTabemonoItemKind();
+    ItemKind getLotKirbyNormalItemKind() const;
+    ItemKind getLotKirbyTabemonoItemKind() const;
 
     itCustomizerInterface* getCustomizer(int kind);
 

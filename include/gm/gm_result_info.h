@@ -85,7 +85,7 @@ struct gmPlayerResultInfo {
     u32 m_unk234;
     u32 m_unk238;
     u32 m_unk23C;
-    u32 m_unk240;
+    u32 m_unk240; // HYPOTHESIS: the bonuses and the score of the target smash (stOperatorRuleTargetBreak::calcScore)
     u32 m_unk244;
 #ifdef GM_RESULT_INFO_GAME_RULE_BYTE
     char _248[0xC];
@@ -105,7 +105,13 @@ struct gmPlayerResultInfo {
         }
     } m_unk25C;
 #else
-    char _248[0x10];
+    union {
+        char _248[0x10];
+        struct {
+            u32 m_unk248;
+            u32 m_unk24C; // HYPOTHESIS: the frames that are left of the match (sqSingleSimple::setNext)
+        };
+    };
     int m_rankCount;
     char _25C[0x28];
 #endif
@@ -188,7 +194,12 @@ public:
     u8 m_unk13; // HYPOTHESIS: the first player whose rank is zero (GameGlobal::initResultInfoData)
     char _14[6];
     u8 m_unk1A;
+#ifdef SQ_ADVENTURE_IMPL
+    char _1B[2];
+    bool m_unk1D;
+#else
     char _1B[3];
+#endif
     u8 m_winningTeam; // 0x1E
     u8 m_winningPlayer; // 0x1F: a plain byte (ifVsResultTask reads it without sign extension)
     union {

@@ -2174,7 +2174,7 @@ struct S {
 };
 struct B { unsigned char pad[0x15]; unsigned char x : 8; };
 extern "C" int fn_8001DF68(S*);
-extern "C" int fn_8001E10C(char*, S*);
+extern "C" int fn_8001E10C(char* path, gfFileIORequest* request);
 struct Lock {
     OSMutex* mutex;
     bool locked : 8;
@@ -2224,7 +2224,7 @@ done:
         if (path[0] == '/') sdPath[2] = 0;
         strncat(sdPath, path, 128);
         strncat(sdPath, lbl_8059C5A8, 128);
-        int result = fn_8001E10C(sdPath, &l);
+        int result = fn_8001E10C(sdPath, reinterpret_cast<gfFileIORequest*>(&l));
         Lock* lp = &lock;
         lp->release();
         r = result;
@@ -2240,7 +2240,7 @@ done:
         if (path[0] == '/') vfPath[2] = 0;
         strncat(vfPath, path, 128);
         strncat(vfPath, lbl_8059C5A8, 128);
-        int result = fn_8001E10C(vfPath, &l);
+        int result = fn_8001E10C(vfPath, reinterpret_cast<gfFileIORequest*>(&l));
         Lock* lp = &lock;
         lp->release();
         r = result;
@@ -2633,7 +2633,7 @@ struct S {
     unsigned y : 16;
 };
 struct B { unsigned char pad[0x15]; unsigned char x : 8; };
-extern "C" int fn_8001D134(S*);
+extern "C" int fn_8001D134(void*);
 extern "C" int writeSDFile__8gfFileIOFP15gfFileIORequest(S*);
 extern "C" int writeVFFile__8gfFileIOFP15gfFileIORequest(S*);
 
@@ -2936,6 +2936,179 @@ closeFile:
         } while (jj_8001C5D4::retryNAND(status));
     } else {
         OSReport(lbl_80421198[5], &lbl_8059C584, filepath);
+    }
+    return result;
+}
+
+extern "C" char lbl_80420FC0[];
+
+// HYPOTHESIS: tells a NAND call to run again after a millisecond when the device was busy, and reports other errors.
+static inline bool nandNeedsRetry(s32 ret) {
+    bool retry = false;
+    if (ret == NAND_RESULT_BUSY || ret == NAND_RESULT_ALLOC_FAILED) {
+        OSSleepTicks(static_cast<u64>((OS_BUS_CLOCK_SPEED / 4) / 1000) << 4);
+        retry = true;
+    } else if (ret != NAND_RESULT_NOEXISTS) {
+        gfFileIO::gfNandErrorCheck(ret, 0);
+    }
+    return retry;
+}
+
+// HYPOTHESIS: writes a file to the NAND, creating it first when it does not open.
+extern "C" int fn_8001D134(void* arg) {
+    gfFileIORequest* request = static_cast<gfFileIORequest*>(arg);
+    char* base = lbl_80420FC0;
+    gfFileIOLock lock(&lbl_80494910.m_mutex);
+    char path[0x80];
+    char home[0x80];
+    NANDFileInfo info;
+    char* filepath;
+    int offset;
+    int length;
+    void* buffer;
+    bool isOpen;
+    s32 result;
+    filepath = request->m_pFilepath;
+    isOpen = false;
+    length = request->m_readLen;
+    result = 1;
+    offset = request->m_offset;
+    buffer = request->m_dest;
+
+    path[0] = 0;
+    if (strncmp(filepath, &lbl_8059C57C, 4) == 0) {
+        strcat(path, filepath);
+    } else {
+        NANDGetHomeDir(home);
+        strncpy(path, home, 0x40);
+        strcat(path, filepath);
+    }
+
+    s32 ret;
+    do {
+        ret = NANDOpen(path, &info, 2);
+    } while (nandNeedsRetry(ret));
+    if (ret != NAND_RESULT_OK) {
+        s32 created;
+        do {
+            created = NANDCreate(path, 0x34, 0);
+        } while (nandNeedsRetry(created));
+        if (created != NAND_RESULT_OK) {
+            OSReport(base + 0x2D0, created);
+            goto end;
+        }
+        do {
+            ret = NANDOpen(path, &info, 2);
+        } while (nandNeedsRetry(ret));
+        if (ret != NAND_RESULT_OK) {
+            OSReport(base + 0x2D0, ret);
+            goto end;
+        }
+    }
+    isOpen = true;
+    if (offset != 0) {
+        do {
+            ret = NANDSeek(&info, offset, NAND_SEEK_BEG);
+        } while (nandNeedsRetry(ret));
+        if (ret < 0) {
+            OSReport(base + 0x2E8, ret);
+            gfFileIO::gfNandErrorCheck(ret, 1);
+        }
+    }
+    {
+        int size = request->m_readLen;
+        void* data = request->m_dest;
+        do {
+            result = NANDWrite(&info, data, size);
+        } while (nandNeedsRetry(result));
+    }
+    if (static_cast<u32>(result) >= request->m_readLen) {
+        char** messages = reinterpret_cast<char**>(base + 0x1D8);
+        OSReport(messages[4], &lbl_8059C584, filepath, length, buffer);
+        result = 0;
+    } else {
+        char** messages = reinterpret_cast<char**>(base + 0x1D8);
+        OSReport(messages[7], &lbl_8059C584, filepath);
+        OSReport(base + 0x300, ret);
+        result = 3;
+        request->m_readLen = length;
+    }
+end:
+    if (isOpen) {
+        while (nandNeedsRetry(NANDClose(&info))) { }
+    } else {
+        char** messages = reinterpret_cast<char**>(base + 0x1D8);
+        OSReport(messages[5], &lbl_8059C584, filepath);
+    }
+    return result;
+}
+
+// HYPOTHESIS: reads the names of the directory entries that match path, one per line, into a buffer from the heap
+// of the request.
+extern "C" int fn_8001E10C(char* path, gfFileIORequest* request) {
+    FAEntryInfo info;
+    char* base = lbl_80420FC0;
+    int result = 5;
+    int status = VFFileSearchFirst(&info, path, 0x40);
+    if (status != 0) {
+        gfFileIO::gfNandErrorCheck(status, 0);
+        OSReport(base + 0x354, path);
+    } else {
+        int count = 1;
+        // HYPOTHESIS: a bug of the original: both loops run only while the search fails, so only the first entry is used.
+        while (status != 0) {
+            status = VFFileSearchNext(&info);
+            if (status != 0) {
+                gfFileIO::gfNandErrorCheck(status, 0);
+                OSReport(base + 0x354, path);
+                break;
+            }
+            count++;
+        }
+        u32 size = count << 7;
+        if (size != 0) {
+            char* names = static_cast<char*>(gfMemoryPool::alloc(const_cast<void*>(request->m_heap), size, 0x20));
+            if (names == NULL) {
+                char** messages = reinterpret_cast<char**>(base + 0x1D8);
+                OSReport(messages[2], &lbl_8059C594, request->m_pFilepath, size);
+                result = 4;
+            } else {
+                request->m_dest = names;
+                status = VFFileSearchFirst(&info, path, 0x40);
+                if (status != 0) {
+                    gfFileIO::gfNandErrorCheck(status, 0);
+                    OSReport(base + 0x36C, path);
+                } else {
+                    const char* name = info.name;
+                    if (info.name[0] == 0) {
+                        name = info.shortname;
+                    }
+                    u32 length = strlen(name);
+                    strcpy(names, name);
+                    names += length;
+                    *names = '\n';
+                    names++;
+                    while (status != 0) {
+                        status = VFFileSearchNext(&info);
+                        if (status != 0) {
+                            gfFileIO::gfVFErrorCheck(status);
+                            OSReport(base + 0x354, path);
+                            break;
+                        }
+                        const char* next = info.name;
+                        if (info.name[0] == 0) {
+                            next = info.shortname;
+                        }
+                        u32 nextLength = strlen(next);
+                        strcpy(names, next);
+                        names += nextLength;
+                        *names = '\n';
+                        names++;
+                    }
+                    result = 0;
+                }
+            }
+        }
     }
     return result;
 }

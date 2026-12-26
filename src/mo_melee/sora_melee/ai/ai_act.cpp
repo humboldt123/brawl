@@ -13,12 +13,6 @@
 #include <so/controller/so_controller_impl.h>
 #include <st_madein/st_madein.h>
 
-extern "C" {
-// The runtime's null pointer-to-member constant (ptmf.c). HYPOTHESIS: m_unkB0/BC/C8 are member-function
-// pointers reset to null; they are still typed as Vec3f here.
-extern const Vec3f __ptmf_null;
-}
-
 extern "C" u32 lbl_27_bss_5528[2];
 extern "C" u32 lbl_27_bss_5530[2];
 
@@ -33,7 +27,9 @@ extern "C" void fn_27_20C56C() {
 __declspec(section ".ctors") extern void (*const fn_27_20C56C_ctor)() = fn_27_20C56C;
 
 aiAct::aiAct(aiInput* input, aiStat* stat) {
-    for (int i = 0; i < 24; i++) {
+    // BYTES: counted down; a plain loop up to 24 is unrolled in full.
+    int num = 24;
+    for (int i = 0; num-- != 0; i++) {
         m_unk0[i] = 0.0f;
     }
     for (int i = 0; i < 4; i++) {
@@ -61,9 +57,9 @@ aiAct::aiAct(aiInput* input, aiStat* stat) {
     m_defendAirRate = 0.0f;
     m_step = 0;
     m_stepFrame = 0;
-    m_unkB0 = m_unkBC = m_unkC8 = __ptmf_null;
+    m_unkB0 = m_mainFunc = m_subFunc = NULL;
     m_lr = 1.0f;
-    m_goalPos.m_x = m_goalPos.m_y = m_goalEdgeL.m_x = m_goalEdgeL.m_y = m_goalEdgeR.m_x = m_goalEdgeR.m_y = 0.0f;
+    m_goalPos = m_goalEdgeL = m_goalEdgeR = Vec2f(0.0f, 0.0f);
     m_goalUnk48 = m_viaUnk48 = m_unk10C = 0;
     m_goalJointId = m_viaJointId = m_unk108 = 0;
     m_unk110 = 0.0f;
@@ -115,6 +111,192 @@ void aiAct::set_goal_inf(AiClBlock* goal, AiClBlock* via, float x, float y) {
     }
 }
 
+void aiAct::act_change(int id, void* target, int nextId, int unk2) {
+    // MATCH-ONLY: MWCC pools literals in first-use order. Reserve the original offsets for constants
+    // from the missing routine before this one, including the conversion bias.
+    (void)(0.5f, 1.1754944e-38f, 0.0001f, 0.2f, 0.4f, 0.01f, 4503601774854144.0);
+    if (m_id == static_cast<u32>(id)) {
+        if (!aiChrIdx::IsValid(static_cast<aiChrIdx*>(target)) || m_input->m_target.m_idx == static_cast<aiChrIdx*>(target)->m_idx) {
+            return;
+        }
+    }
+    switch (id) {
+    case 0x21:
+    case 0x31: {
+        float range = m_input->m_par.m_workF14[0];
+        aiStat* stat = m_stat;
+        if (stat->get_range_floor(-stat->get_lr_tgt(&m_input->m_target), &stat->m_pos) < range) {
+            if (m_stat->chkEnableAway(reinterpret_cast<aiJumpPar*>(&m_input->m_par)) == true) {
+                aiChrIdx none;
+                m_input->change_md(5, &none, 0, 0);
+                return;
+            }
+            if (randf() < 0.7f) {
+                id = 0x80;
+            } else {
+                id = 0x71;
+            }
+        }
+        break;
+    }
+    case 0x72: {
+        float range = m_input->m_par.m_workF14[1];
+        if (m_stat->get_range_floor(-m_stat->m_lr, &m_stat->m_pos) < 0.5f * range) {
+            range = m_input->m_par.m_workF14[1];
+            if (m_stat->get_range(0.0f, &m_input->m_target) < 0.5f * range && randf() < 0.8f) {
+                id = 0x71;
+            }
+        }
+        break;
+    }
+    case 0x2040:
+        if (m_input->m_par.enum_act_list_id(0x15, 0) == 0) {
+            id = 0x2010;
+        }
+        break;
+    }
+    if (static_cast<u16>(id) != 0) {
+        id = get_c_req_id(static_cast<u16>(id), reinterpret_cast<int>(&m_unk92), reinterpret_cast<int>(&m_unk93), 0);
+        switch (m_stat->m_chrKind) {
+        case 0x2E:
+            if (m_stat->chk_chr_stat(0x20, -1)) {
+                if (randf() < 0.9f) {
+                    id = 0x3020;
+                } else {
+                    id = 0x3010;
+                }
+            } else if (m_stat->chk_chr_stat(2, -1)) {
+                switch (id & 0x7FF0) {
+                case 0x70: {
+                    aiWeaponMgr* weaponMgr = g_aiMgr->m_weaponMgr;
+                    if (weaponMgr->search1(aiChrIdx::GetPlayerNo(&m_input->m_chrIdx), 0x16) > 0) {
+                        aiWeapon* weapon = weaponMgr->enum_searched();
+                        if (weapon != NULL) {
+                            float dist = m_stat->m_lr * (weapon->m_pos.m_x - m_stat->m_pos.m_x);
+                            if (static_cast<u16>(id) == 0x71) {
+                                if (dist < 40.0f && dist > 20.0f) {
+                                    id = 0x72;
+                                }
+                            } else if (dist > -40.0f && dist < -20.0f) {
+                                id = 0x71;
+                            }
+                        }
+                    }
+                    break;
+                }
+                }
+            }
+            break;
+        }
+        if (static_cast<u16>(id) == 0) {
+            if (m_input->m_unk111) {
+                m_input->change_md(m_input->m_md, &m_input->m_target, 0, 0);
+            } else {
+                aiChrIdx none;
+                m_input->change_md(m_input->m_md, &none, 0, 0);
+            }
+            return;
+        }
+    }
+    set_id(id);
+    if (static_cast<u16>(id) != 0 && aiChrIdx::IsValid(static_cast<aiChrIdx*>(target))) {
+        m_input->m_target = *static_cast<aiChrIdx*>(target);
+    }
+    m_nextId = nextId;
+    m_unk7A = 0;
+    m_unk80 = unk2;
+    m_unk64 = NULL;
+    m_step = 0;
+    m_stepFrame = 0;
+    m_goalJointId = 0;
+    m_viaJointId = 0;
+    m_unk110 = randf();
+    m_unk90 = 0;
+    m_unk91 = 0;
+    m_reflectUse = 0;
+    m_unk94 = 180;
+    m_unk98 = -1.0f;
+    m_unkB0 = m_mainFunc = m_subFunc = NULL;
+    if (m_id == 0) {
+        return;
+    }
+    if (m_stat->m_chrKind == 0xE && m_id == 0x6039) {
+        m_mainFunc = &aiAct::act_c_g_blow_f_sheik;
+        return;
+    }
+    tag_AI_SCRIPT* script =
+        static_cast<tag_AI_SCRIPT_PACK*>(m_script)->get_script(static_cast<tag_AI_SCRIPT_PACK*>(g_aiMgr->m_unk134), m_id);
+    if (script != NULL && script->m_numParams <= 24) {
+        m_unk64 = script;
+        m_unk68 = m_unk6C = reinterpret_cast<char*>(script) + script->m_cmdOffset;
+        if (script->m_numParams != 0) {
+            gfMemFill(reinterpret_cast<unsigned char*>(m_unk0), 0, script->m_numParams * sizeof(float));
+        }
+    }
+    switch (m_id) {
+    case 0x10A0:
+        m_subFunc = &aiAct::act_a_meteo_aft;
+        break;
+    }
+    switch (m_stat->m_chrKind) {
+    case 0:
+    case 2:
+    case 7:
+    case 0xF:
+    case 0x10:
+    case 0x29:
+        switch (m_id) {
+        case 0x2010:
+        case 0x2040:
+            m_subFunc = &aiAct::act_r_jump_aft_shot;
+            break;
+        }
+        break;
+    }
+    if (m_unk64 == NULL) {
+        switch (m_id & 0x7FF0) {
+        case 0x10:
+            act_m_wait_init();
+            m_mainFunc = &aiAct::act_m_wait;
+            break;
+        case 0x90:
+            m_mainFunc = &aiAct::act_m_stroll;
+            break;
+        case 0x10F0:
+            m_subFunc = &aiAct::act_a_meteo_aft;
+            m_mainFunc = &aiAct::act_a_ambush;
+            break;
+        case 0x1100:
+            m_mainFunc = &aiAct::act_a_goro;
+            break;
+        case 0x1150:
+            m_mainFunc = &aiAct::act_a_brk_wall;
+            break;
+        case 0x3010:
+        case 0x3030:
+        case 0x3040:
+        case 0x3050:
+        case 0x3080:
+        case 0x30E0:
+            act_d_wait_init();
+            m_mainFunc = &aiAct::fn_27_220284;
+            break;
+        case 0x3060:
+            m_mainFunc = &aiAct::act_d_air_sway;
+            break;
+        case 0x2050:
+            m_mainFunc = &aiAct::fn_27_2158D4;
+            break;
+        case 0x2060:
+            m_mainFunc = &aiAct::act_r_dfjump;
+            break;
+        default:
+            set_id(0);
+            break;
+        }
+    }
+}
+
 // Whether the segment from -> to crosses a collision of the kinds 0x1C. HYPOTHESIS: 0x1C = walls and ceilings.
 static inline bool aiChkCrossWall(float x1, float y1, float x2, float y2) {
     Vec2f to(x2, y2);
@@ -125,8 +307,7 @@ static inline bool aiChkCrossWall(float x1, float y1, float x2, float y2) {
 void aiAct::get_return_goal(float* x, float* y, int unk) {
     // MATCH-ONLY: MWCC pools literals in first-use order. Reserve the original offsets for constants
     // from missing or out-of-order AI routines, including the signed and unsigned conversion biases.
-    (void)(0.5f, 1.1754944e-38f, 0.0001f, 0.2f, 0.4f, 0.01f, 4503601774854144.0, 0.7f);
-    (void)(0.8f, 0.9f, 40.0f, 20.0f, -40.0f, -20.0f, 0.75f, 8.0f);
+    (void)(0.75f, 8.0f);
     (void)(5.0f, 30.0f, 10.0f, 1.2f, 0.6f, 70.0f, 80.0f, 90.0f);
     (void)(0.02f, 50.0f, 150.0f, 0.005f, 0.1f, 0.006f, 100.0f, 120.0f);
     (void)(15.0f, 24.0f, -0.1f, -24.0f, 60.0f, 110.0f, 0.3f, 0.05f);
@@ -318,6 +499,130 @@ void aiAct::addDefendAirRate(float amount) {
     m_defendAirRate = m_defendAirRate + amount;
 }
 
+// Turns off the air attacks of the action list `kind` that would miss: for each one the CPU and the target are moved on
+// to the frame at which it hits (sooner for a low rank), and the target has to be in its range then. An id that is the
+// list's own attack is left alone. HYPOTHESIS: the attack data's meaning (tag_AI_ATK_DATA) and "air attacks".
+extern "C" void fn_27_212C54(aiAct* act, int kind) {
+    // MATCH-ONLY: the missing routines precede this one in the original literal pool.
+    (void)(-0.9f, -0.95f, 4.0f, 0.0625f);
+    (void)(-0.5f, -0.8f, -0.2f, 0.008333334f, 0.008f, -0.4f, -0.3f, -0.7f);
+    (void)(1.8f, 1.4f, 0.01, -0.6f, -10.0f, -12.0f, -30.0f, 2.0f);
+    (void)(-2.0f, -0.99f, 180.0f, 0.0033333334f, -0.03125f, 1.5f, 35.0f, -0.0625f);
+    tag_AI_ATK_DATA_HED* hed = reinterpret_cast<tag_AI_ATK_DATA_HED*>(act->m_input->m_par.m_atkData);
+    if (hed == NULL) {
+        return;
+    }
+    switch (kind) {
+    case 0x6021:
+    case 0x6022:
+    case 0x6023:
+    case 0x6024:
+    case 0x6025:
+    case 0x6027:
+    case 0x6028:
+    case 0x6029:
+        break;
+    default:
+        return;
+    }
+    int n = 0;
+    aiStat* target = aiMgr::get_aiStat(&act->m_input->m_target);
+    float width = 2.0f + aiParam::get_width(&act->m_input->m_target);
+    float height = 2.0f + 0.5f * aiParam::get_height(&act->m_input->m_target);
+    int list = kind - 0x6016;
+    for (;; n++) {
+        u16 id = act->m_input->m_par.enum_act_list_id(list, n);
+        tag_AI_ATK_DATA* data = NULL;
+        if (id == 0) {
+            return;
+        }
+        switch (kind) {
+        case 0x6021:
+            if (id == 0x6041) {
+                id = 0;
+            }
+            break;
+        case 0x6022:
+            if (id == 0x6042) {
+                id = 0;
+            }
+            break;
+        case 0x6023:
+            if (id == 0x6043) {
+                id = 0;
+            }
+            break;
+        case 0x6024:
+            if (id == 0x6044) {
+                id = 0;
+            }
+            break;
+        case 0x6025:
+            if (id == 0x6045) {
+                id = 0;
+            }
+            break;
+        }
+        switch (id) {
+        case 0x6041:
+            data = hed->searchAtkData(0x62);
+            break;
+        case 0x6042:
+            data = hed->searchAtkData(0x63);
+            break;
+        case 0x6043:
+            data = hed->searchAtkData(0x64);
+            break;
+        case 0x6044:
+            data = hed->searchAtkData(0x65);
+            break;
+        case 0x6045:
+            data = hed->searchAtkData(0x66);
+            break;
+        }
+        if (data == NULL) {
+            continue;
+        }
+        float frames = data->m_firstFrame * (0.01f * act->m_input->m_par.m_rank);
+        Vec2f min;
+        Vec2f max;
+        Vec2f self;
+        Vec2f other;
+        self.m_x = act->m_stat->m_pos.m_x + act->m_stat->m_speed.m_x * frames;
+        self.m_y = act->m_stat->m_pos.m_y + act->m_stat->m_speed.m_y * frames;
+        other.m_x = target->m_center.m_x + target->m_speed.m_x * frames;
+        other.m_y = target->m_center.m_y + target->m_speed.m_y * frames;
+        for (int i = 1; i < static_cast<int>(frames); i++) {
+            self.m_x += act->m_stat->m_accel.m_x * i;
+            self.m_y += act->m_stat->m_accel.m_y * i;
+            other.m_x += target->m_accel.m_x * i;
+            other.m_y += target->m_accel.m_y * i;
+        }
+        min.m_x = self.m_x + data->m_nearX * act->m_stat->m_lr;
+        max.m_x = self.m_x + data->m_unkC * act->m_stat->m_lr;
+        min.m_y = self.m_y + data->m_bottomY;
+        max.m_y = self.m_y + data->m_topY;
+        if (min.m_x > max.m_x) {
+            float x = min.m_x;
+            min.m_x = max.m_x;
+            max.m_x = x;
+        }
+        if (min.m_y > max.m_y) {
+            float y = min.m_y;
+            min.m_y = max.m_y;
+            max.m_y = y;
+        }
+        min.m_x -= width;
+        min.m_y -= height;
+        max.m_x += width;
+        // HYPOTHESIS: a slip of the original: the height goes to the right edge again instead of to the top edge.
+        max.m_x += height;
+        if (other.m_x < min.m_x || other.m_x > max.m_x || other.m_y < min.m_y || other.m_y > max.m_y) {
+            act->m_input->m_par.set_disable_cmd(ai_act_id2cmd(static_cast<aiAct::actId>(id)));
+        }
+    }
+}
+
 tag_AI_SCRIPT* tag_AI_SCRIPT_PACK::get_script(tag_AI_SCRIPT_PACK* common, u32 id) {
     int i;
     tag_AI_SCRIPT* script;
@@ -373,13 +678,283 @@ tag_AI_SCRIPT_CMD* tag_AI_SCRIPT_CMD::if_skip() {
     }
 }
 
+extern "C" int fn_27_21E24C(aiParam* par, u32 kind, aiChrIdx* chr, aiChrIdx* target);
+
+static inline aiChrIdx aiMakeChrIdx(int chr) {
+    aiChrIdx idx;
+    idx.m_idx = chr;
+    return idx;
+}
+
+// HYPOTHESIS: an inline of aiMgr; the state of a character slot, -1 = no such slot.
+static inline s8 aiGetChrState(const aiMgr* mgr, int chr) {
+    if (chr < 0 || static_cast<u32>(chr) >= aiMgr::NumChrs) {
+        return -1;
+    }
+    return mgr->m_chrState[chr];
+}
+
+// Whether the condition of a script command holds. The commands of the types 7, 0x17 and 0x19 want the opposite.
+// HYPOTHESIS: the meaning of the conditions follows the tests only; the ones below 0x1000 are fn_27_21E24C's.
+extern "C" int fn_27_213AB8(aiAct* act, tag_AI_SCRIPT_CMD* cmd) {
+    int result = 0;
+    if (cmd->m_cond < 0x1000) {
+        aiInput* input = act->m_input;
+        result = fn_27_21E24C(&input->m_par, static_cast<u8>(cmd->m_cond), &input->m_chrIdx, &input->m_target);
+    } else {
+        aiStat* target = aiMgr::get_aiStat(&act->m_input->m_target);
+        switch (cmd->m_cond) {
+        // A character in a range of distances: the target, or any opponent.
+        case 0x1000:
+        case 0x1001:
+        case 0x1010:
+        case 0x1016: {
+            int chr;
+            int last;
+            bool isCpu = false;
+            switch (static_cast<int>(cmd->m_cond)) {
+            case 0x1000:
+            case 0x1001:
+                chr = last = act->m_input->m_target.m_idx;
+                break;
+            default:
+                chr = 0;
+                last = 6;
+                isCpu = aiGetChrState(g_aiMgr, act->m_input->m_chrIdx.m_idx) == 1;
+                break;
+            }
+            for (; chr <= last; chr++) {
+                aiStat* other = aiMgr::get_aiStat(&aiMakeChrIdx(chr));
+                if ((other->m_flags & 0x8000) && !(other->m_flags & 0x40000000)) {
+                    continue;
+                }
+                if (other->m_unkCC == act->m_stat->m_unkCC) {
+                    continue;
+                }
+                if (cmd->m_cond == 0x1016) {
+                    if (chr == act->m_input->m_target.m_idx) {
+                        continue;
+                    }
+                    if (other->m_situation == 5 || other->m_situation == 4 || (other->m_flags & 0x40000000) ||
+                        other->m_situation == 9 || (other->m_flags & 0x400000) || other->m_situation == 0xE) {
+                        continue;
+                    }
+                }
+                if (isCpu && aiGetChrState(g_aiMgr, chr) == 1 &&
+                    act->m_input->m_target.m_idx == g_aiMgr->getAiCpuTarget(chr)) {
+                    continue;
+                }
+                float dist;
+                if (other->m_speed.m_x * other->m_speed.m_x + other->m_speed.m_y * other->m_speed.m_y > 0.25f) {
+                    if (cmd->m_cond == 0x1000) {
+                        float frames = 0.3f * act->m_input->m_par.m_rankRate;
+                        dist = act->m_stat->get_range(frames, &aiMakeChrIdx(chr));
+                    } else {
+                        float frames = 0.3f * act->m_input->m_par.m_rankRate;
+                        dist = act->m_stat->get_distance(frames, &aiMakeChrIdx(chr));
+                    }
+                } else {
+                    if (cmd->m_cond == 0x1000) {
+                        dist = act->m_stat->get_range(0.0f, &aiMakeChrIdx(chr));
+                    } else {
+                        dist = act->m_stat->get_distance(0.0f, &aiMakeChrIdx(chr));
+                    }
+                }
+                dist = __fabsf(dist);
+                if (cmd->m_numArgs >= 3) {
+                    if (dist < act->get_script_value(cmd->m_args[1], 0) && dist >= act->get_script_value(cmd->m_args[0], 0)) {
+                        result = 1;
+                        break;
+                    }
+                } else {
+                    if (dist < act->get_script_value(cmd->m_args[0], 0) && dist >= 0.0f) {
+                        result = 1;
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+        case 0x1002:
+            result = act->m_stepFrame >= static_cast<int>(act->get_script_value(cmd->m_args[0], 0));
+            break;
+        case 0x1003:
+            result = act->m_stat->chk_stat_gr_free();
+            break;
+        case 0x1012:
+            if (act->m_stat->chk_over_ground()) {
+                result = act->m_stat->chk_stat_air_free();
+            } else {
+                result = 0;
+                if (act->m_stat->chk_stat_air_free() || act->m_stat->chk_transition(0x400)) {
+                    result = 1;
+                }
+            }
+            break;
+        case 0x1004:
+            result = act->m_stat->m_situation == 3;
+            break;
+        case 0x1005:
+            result = act->m_stat->m_flags & 1;
+            break;
+        case 0x101B:
+            result = target->m_flags & 1;
+            break;
+        case 0x101C:
+            result = target->m_situation == 9;
+            break;
+        case 0x100D:
+            result = !act->m_stat->chk_over_ground();
+            break;
+        case 0x1014:
+            result = (act->m_stat->m_flags & 0x4000) != 0;
+            break;
+        case 0x1013:
+            result = (act->m_stat->m_flags & 0x200) != 0;
+            break;
+        // On the floor block of the goal.
+        case 0x100E:
+            if (act->m_stat->m_floor->chk_key(&act->m_goalJointId) == true && act->m_stat->m_unkC0 == 1) {
+                result = 1;
+            } else {
+                result = 0;
+            }
+            break;
+        case 0x1009: {
+            float right = act->get_script_value(cmd->m_args[1], 0);
+            result = act->get_script_value(cmd->m_args[0], 0) >= right;
+            break;
+        }
+        case 0x100A: {
+            float right = act->get_script_value(cmd->m_args[1], 0);
+            result = act->get_script_value(cmd->m_args[0], 0) <= right;
+            break;
+        }
+        case 0x1007: {
+            float right = act->get_script_value(cmd->m_args[1], 0);
+            result = act->get_script_value(cmd->m_args[0], 0) > right;
+            break;
+        }
+        case 0x1008: {
+            float right = act->get_script_value(cmd->m_args[1], 0);
+            result = act->get_script_value(cmd->m_args[0], 0) < right;
+            break;
+        }
+        case 0x100B:
+            result = act->m_stat->chk_stat_fpass();
+            break;
+        case 0x100C:
+            result = cmd->m_args[0] == act->m_id;
+            break;
+        case 0x1011:
+            result = cmd->m_args[0] == act->m_unk7A;
+            break;
+        case 0x100F:
+            switch (static_cast<int>(cmd->m_args[0])) {
+            case 1:
+                result = act->m_stat->m_status == 0x1D;
+                break;
+            case 2:
+                result = act->m_stat->m_status == 0x1E;
+                break;
+            }
+            break;
+        case 0x1015:
+            result = (act->m_input->m_unk116 & 2) != 0;
+            break;
+        // The state aiStat::m_unk4 of the target. HYPOTHESIS: the switch was meant for the first operand; it tests the
+        // condition itself, so that every state but 0 passes.
+        case 0x1017: {
+            int kind = cmd->m_cond;
+            u8 state = target->m_unk4;
+            if (cmd->m_numArgs == 0) {
+                result = state == 2;
+            } else if (kind == 0) {
+                result = state == 0;
+            } else if (state != 0) {
+                switch (kind) {
+                case 1:
+                    result = state == 2;
+                    break;
+                case 2:
+                    result = state == 3;
+                    break;
+                case 3:
+                    result = state <= 3;
+                    break;
+                case 4:
+                    result = state == 4;
+                    break;
+                case 5:
+                    result = state != 3;
+                    break;
+                case 6:
+                    result = state >= 3;
+                    break;
+                default:
+                    result = 1;
+                    break;
+                }
+            }
+            break;
+        }
+        case 0x101A:
+            result = (target->m_flags & 0x40000) != 0;
+            break;
+        // The near end of the floor block can be left by its edge, and nobody hangs there (situation 6).
+        case 0x1018: {
+            aiStat* stat = act->m_stat;
+            AiClBlock* floor = stat->m_floor;
+            float center = 0.5f * (floor->m_edgeL.m_x + floor->m_edgeR.m_x);
+            u32 side = stat->m_pos.m_x < center ? 0x40 : 0x80;
+            result = (floor->m_flags & side) != 0;
+            if (result) {
+                for (int i = 0; i < 14; i++) {
+                    aiStat* other = aiMgr::get_aiStat(&aiMakeChrIdx(i));
+                    if (other->m_situation == 6) {
+                        if (side & 0x40) {
+                            if (other->m_pos.m_x < center) {
+                                result = 0;
+                                break;
+                            }
+                        } else {
+                            if (other->m_pos.m_x > center) {
+                                result = 0;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case 0x1019:
+            result = act->m_stat->m_unk4 == 3;
+            break;
+        case 0x101D:
+            result = 1;
+            if (aiChrIdx::IsValid(&act->m_input->m_target) &&
+                act->m_input->m_chrIdx.m_idx != act->m_input->m_target.m_idx) {
+                result = 0;
+            }
+            break;
+        case 0x101E:
+            result = cmd->m_args[0] == act->m_stat->m_chrKind;
+            break;
+        case 0x101F:
+            result = cmd->m_args[0] == target->m_chrKind;
+            break;
+        }
+    }
+    if (cmd->m_type == 7 || cmd->m_type == 0x17 || cmd->m_type == 0x19) {
+        result = !result;
+    }
+    return result;
+}
+
 void aiAct::act_r_dfjump(Vec2f* stick, ipPadButton* button) {
     // MATCH-ONLY: the missing action handlers precede this one in the original literal pool.
-    (void)(-0.9f, -0.95f, 4.0f, 0.0625f);
-    (void)(-0.5f, -0.8f, -0.2f, 0.008333334f, 0.008f, -0.4f, -0.3f, -0.7f);
-    (void)(1.8f, 1.4f, 0.01, -0.6f, -10.0f, -12.0f, -30.0f, 2.0f);
-    (void)(-2.0f, -0.99f, 180.0f, 0.0033333334f, -0.03125f, 1.5f, 35.0f, -0.0625f);
-    (void)(0.25f, 9999.9f, 0.0095f, 0.35f, 0.38f, 14.0f, 25.0f, -50.0f);
+    (void)(9999.9f, 0.0095f, 0.35f, 0.38f, 14.0f, 25.0f, -50.0f);
     (void)(-300.0f, -60.0f, 0.21428572f, 0.22857143f, 0.0098f, 0.32f, 0.0066000004f, 16.0f);
     (void)(6.0f, 0.65f, -5.0f, 0.033333335f, 10.889999f, 12.0f, 0.125f, 3.1415927f);
     (void)(-135.0f, 0.33333334f, 0.6666667f, 0.59999996f, 0.56666666f, 0.4333333f);

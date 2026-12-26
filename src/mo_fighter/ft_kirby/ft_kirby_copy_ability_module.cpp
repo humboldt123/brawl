@@ -406,6 +406,56 @@ u32 ftKirbyResourceIdAccesserImpl::getKirbyResId(int fighterKind) {
 
 // The native copy ability code calls this constructor separately.
 #pragma dont_inline on
-soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, u8 a, u8 b, bool c, u8 d) :
+soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, bool a, bool b, bool c, bool d) :
     m_kind(kind), m_frame(frame), m_rate(rate), _12(a), _13(b), _14(c), _15(d) { }
 #pragma dont_inline reset
+
+// HYPOTHESIS: names follow the other fighters' kinetic transactors; only changeKinetic is declared here.
+class ftKirbyKineticTransactor {
+public:
+    static void changeKinetic(int mode, void* pools, soModuleAccesser* acc);
+};
+// The borrowed copy ability's transactor changes the kinetic of the modes from 100 on.
+class ftNessKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
+class ftZeldaKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
+class ftLucasKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
+class ftPitKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
+class ftPeachKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
+class ftSonicKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
+class ftMetaknightKineticTransactor { public: static void changeKinetic(int mode, void* pools, soModuleAccesser* acc); };
+// HYPOTHESIS: the binary names it with the accesser first, but it passes the same three arguments on.
+class ftPopoKineticTransactor { public: static void changeKinetic(soModuleAccesser* acc, void* pools); };
+extern "C" void changeKinetic__23ftPopoKineticTransactorFP16soModuleAccesserPv(int mode, void* pools, soModuleAccesser* acc);
+
+void ftKirbyKineticTransactor::changeKinetic(int mode, void* pools, soModuleAccesser* acc) {
+    if (mode <= 99) {
+        ftKineticTransactor::changeKinetic(mode, pools, acc);
+        return;
+    }
+    switch (acc->getWorkManageModule().getInt(0x10000048)) {
+    case Fighter_MetaKnight:
+        ftMetaknightKineticTransactor::changeKinetic(mode, pools, acc);
+        break;
+    case Fighter_Sonic:
+        ftSonicKineticTransactor::changeKinetic(mode, pools, acc);
+        break;
+    case Fighter_Peach:
+        ftPeachKineticTransactor::changeKinetic(mode, pools, acc);
+        break;
+    case Fighter_Popo:
+        changeKinetic__23ftPopoKineticTransactorFP16soModuleAccesserPv(mode, pools, acc);
+        break;
+    case Fighter_Lucas:
+        ftLucasKineticTransactor::changeKinetic(mode, pools, acc);
+        break;
+    case Fighter_Ness:
+        ftNessKineticTransactor::changeKinetic(mode, pools, acc);
+        break;
+    case Fighter_Zelda:
+        ftZeldaKineticTransactor::changeKinetic(mode, pools, acc);
+        break;
+    case Fighter_Pit:
+        ftPitKineticTransactor::changeKinetic(mode, pools, acc);
+        break;
+    }
+}

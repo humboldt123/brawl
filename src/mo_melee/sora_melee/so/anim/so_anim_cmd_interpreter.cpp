@@ -75,6 +75,55 @@ s32 soAnimCmdInterpreter::dispatchCmdSwitch(const acAnimCmd* cmd) const {
     return decider->decideSwitch(kindArg.getIntData(), &args, m_moduleAccesser);
 }
 
+typedef void (soAnimCmdInterpreter::*SystemCmdFunc)();
+
+// The group 1 commands (the ones that wait for the motion or for a random time), indexed by command type.
+static const SystemCmdFunc g_systemCmdFuncs[] = {
+    &soAnimCmdInterpreter::systemCmdFuncWaitLoop,
+    &soAnimCmdInterpreter::systemCmdFuncWaitMotionTransition,
+    &soAnimCmdInterpreter::systemCmdFuncSyncMotionFrame,
+    &soAnimCmdInterpreter::systemCmdFuncWaitRnadf,
+    &soAnimCmdInterpreter::systemCmdFuncWaitRnadi,
+};
+
+// Offers a command to the observers of its group until one of them takes it; true if one did.
+static inline bool notifyAnimCmdObservers(soAnimCmdInterpreter* interpreter, s8 group, const acAnimCmd* cmd) {
+    if (interpreter->m_moduleAccesser == nullptr) {
+        return false;
+    }
+    soInstanceManagerFullProperty<soAnimCmdEventObserver*>* list = interpreter->getObserverList();
+    soAnimCmdEventObserver* observer;
+    int num = list->size();
+    for (int i = 0; i < num; i++) {
+        observer = list->atIndexFast(i);
+        if (observer->isObserv(group) == true
+            && observer->notifyEventAnimCmd(const_cast<acAnimCmd*>(cmd), interpreter->m_moduleAccesser, interpreter->m_kind) == true) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Runs a group 1 command itself and offers every other command to the observers until one of them takes it.
+void soAnimCmdInterpreter::interpretNotSystemCmd() {
+    const acAnimCmd* cmd = getCurrentCmd();
+    if (cmd->isNull() == true) {
+        return;
+    }
+    s8 group = cmd->getGroup();
+    if (group == 1) {
+        s8 type = cmd->getType();
+        if (type > -1 && type < 5) {
+            SystemCmdFunc func = g_systemCmdFuncs[type];
+            if (func) {
+                (this->*func)();
+            }
+        }
+    } else if (unk30Field2 == 0) {
+        notifyAnimCmdObservers(this, group, cmd);
+    }
+}
+
 bool soAnimCmdInterpreter::isBreakInterpret() {
     if (acCmdInterpreter::isBreakInterpret() == true) {
         return true;

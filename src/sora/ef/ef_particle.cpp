@@ -111,6 +111,86 @@ void efParticle::stopEmitter() {
     }
 }
 
+// The blend callbacks read the backup buffers that setSlowParam gave; the pair in use alternates every step.
+void efParticle::useBackupBuffers() {
+    if (!(unk55 & 1)) {
+        lbl_805A0128 = static_cast<EmitterBackup*>(lbl_805A0118[0]);
+        lbl_805A012C = static_cast<EmitterBackup*>(lbl_805A0118[1]);
+        lbl_805A0130 = static_cast<ParticleBackup*>(lbl_805A0120[0]);
+        lbl_805A0134 = static_cast<ParticleBackup*>(lbl_805A0120[1]);
+    } else {
+        lbl_805A0128 = static_cast<EmitterBackup*>(lbl_805A0118[1]);
+        lbl_805A012C = static_cast<EmitterBackup*>(lbl_805A0118[0]);
+        lbl_805A0130 = static_cast<ParticleBackup*>(lbl_805A0120[1]);
+        lbl_805A0134 = static_cast<ParticleBackup*>(lbl_805A0120[0]);
+    }
+    unk54_b4 = false;
+}
+
+// Keeps the emitters and particles of the effect as they are now, to blend towards.
+void efParticle::backup() {
+    Effect* effect = static_cast<Effect*>(m_handle.GetPtr());
+    if (unk54_b4) {
+        useBackupBuffers();
+    }
+    effect->ForeachEmitter(foreachEmitterBackup, 2, true);
+    effect->ForeachParticleManager(foreachParticleManager, 2, true);
+}
+
+void efParticle::update(float frames) {
+    if (unk54_b6) {
+        Effect* created = EffectSystem::GetInstance()->CreateEffect(m_name, 0, 0);
+        if (created != NULL) {
+            m_handle = created;
+        }
+        unk54_b6 = false;
+    }
+    if (m_handle.IsValid()) {
+        Effect* effect = static_cast<Effect*>(m_handle.GetPtr());
+        if (fn_801643C8(effect) == NULL) {
+            m_state = 3;
+            if (unk54_b7) {
+                end();
+            }
+        } else {
+            Matrix mtx(true);
+            getWorldMatrix(&mtx);
+            effect->SetRootMtx(mtx);
+        }
+        float frame = floor(m_nextFrame);
+        if (frame < m_nextFrame) {
+            unk54_b5 = true;
+            unk5C = m_nextFrame - frame++;
+        } else {
+            unk54_b5 = false;
+            unk5C = 1.0f;
+        }
+        int count = static_cast<int>(frame) - unk58;
+        if (count < 1) {
+            return;
+        }
+        useBackupBuffers();
+        if (count > 1) {
+            for (u32 i = 0; i < count - 1; i++) {
+                effect->Calc(false);
+            }
+            unk55 = (unk55 ^ 1) & 1;
+            unk54_b4 = true;
+            backup();
+        }
+        effect->Calc(false);
+        unk58 += count;
+        unk55 = (unk55 ^ 1) & 1;
+        unk54_b4 = true;
+        backup();
+    } else {
+        m_state = 3;
+        if (unk54_b7) {
+            end();
+        }
+    }
+}
+
 void efParticle::updateRootMatrix() {
     Effect* effect = static_cast<Effect*>(m_handle.GetPtr());
     if (fn_801643C8(effect) == NULL) {

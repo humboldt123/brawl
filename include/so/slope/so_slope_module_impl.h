@@ -9,6 +9,7 @@
 #include <so/so_array.h>
 
 class soModuleAccesser;
+class Vec3f;
 
 class soSlopeStatusParam {
 public:
@@ -36,6 +37,7 @@ public:
     int m_0x4;
     bool m_0x8;
     char _0x9[3];
+    ~soSlopeStatusParam() { }
 };
 static_assert(0xC == sizeof(soSlopeStatusParam), "Class is wrong size!");
 
@@ -61,19 +63,25 @@ public:
 private:
 #endif
     soModuleAccesser* m_moduleAccesser;
-    int m_0x20;
-    int m_0x24;
+    int m_leftIkId; // 0x20
+    int m_rightIkId; // 0x24
+    enum InterpolationKind {
+        Interpolation_Top = 0,
+        Interpolation_Left = 1,
+        Interpolation_Right = 2,
+    };
     soSlopeStatusParam::Status m_status;
     char _0x2c[8];
     soArrayVector<soSlopeStatusParam, 1> m_statusParamArrayVector;
     float m_slopeAngle; // 0x4c: angle (degrees) of the ground under the fighter; 0 means flat
-    // HYPOTHESIS: slope angle pairs (current, target) for the top, left and right statuses, then the part node's angle.
-    int m_topAngle[2]; // 0x50
-    int m_leftAngle[2]; // 0x58
-    int m_rightAngle[2]; // 0x60
-    int m_partAngle; // 0x68
-    int m_0x6C;
-    float m_0x70;
+    // 0x50: how many frames the top node and the left and right foot take to reach the slope, and how many are left.
+    struct Interpolation {
+        int m_frameNum;
+        int m_restFrame;
+    } m_interpolation[3];
+    int m_lineChangeFrameNum; // 0x68: the frames the top node takes when the fighter steps onto another ground line
+    u32 m_groundLineId; // 0x6c: the ground line of the last update; 0xffff means none
+    float m_topAngleLimit; // 0x70
     int m_partNode;
     soSlopeStatusParam::Status m_invalidStatus;
     bool m_0x7C;
@@ -95,4 +103,8 @@ public:
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
 
     void changeStatus();
+private:
+    // HYPOTHESIS: names; update inlines them (defined in so_slope_module_impl.cpp).
+    inline void rotateTopNode();
+    inline Vec3f getIkEndNodePos(int ikId, int index);
 };

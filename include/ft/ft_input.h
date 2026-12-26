@@ -26,7 +26,7 @@ public:
     virtual void stopRumble(int unk1, int unk2);
 };
 
-#ifdef FT_INPUT_UNIT
+#if defined(FT_INPUT_UNIT) || defined(FT_ENTRY_UNIT)
 #include <sr/sr_common.h>
 // The unit that owns ftInput's own functions (so_template_weak_123D78): the controllers are real Input objects.
 class Input;
@@ -46,25 +46,26 @@ public:
     char _0x9[3];
     Input* m_input;
     Input* m_inputSub;
-    char _0x14[12];
 
     ftInput(ftEntry* entry, Heaps::HeapType heap);
     ~ftInput();
-    Input* getInput();
-    Input* getInputSub();
+    Input* getInput() const;
+    Input* getInputSub() const;
+    bool isEnable() const { return unk0_80 && unk8 != 0; } // HYPOTHESIS: name; the test repeated by setEnable, setWhole and syncManager
     int getType();
     void setType(s8 type);
     void setCpuType(int cpuType);
     int getCpuType();
-    void setCpuRank(s8 rank);
+    void setCpuRank(int rank);
     int getCpuRank();
     void setWhole(int status);
     void process();
-    void syncManager();
-    void fn_27_1241D8(int unk);
+    static void syncManager();
+    void setEnable(int enable);
+    void updateEnable(); // HYPOTHESIS: name; the inline tail shared by setEnable and setWhole
     void fn_27_1244CC();
 };
-static_assert(sizeof(ftInput) == 0x20, "Class is wrong size!");
+static_assert(sizeof(ftInput) == 0x14, "Class is wrong size!");
 #else
 class ftInput {
 public:

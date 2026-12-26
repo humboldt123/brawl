@@ -91,8 +91,8 @@ public:
     float m_horizontalWindRotation;
     float m_verticalWindRotation;
     float _216;
-    GXColor _220;
-    char _224[4];
+    float _220;
+    u32 _224;
     // HYPOTHESIS: two records of the effect settings below (Stage::setSoundParameters indexes them by its aux bus
     // counter and the block is 0x20 bytes); the plain fields of the union are the first record.
     struct Unk228 {
@@ -291,10 +291,8 @@ public:
     void testStageDataInit(gfArchive* archive, int fileIndex, int unk2);
     void initSoundParameters();
     void setSoundParameters(stParam* stpm);
-#ifndef ST_ADVENTURE2_IMPL // st_adventure2 calls these two unnamed members through extern "C" declarations of the same name.
-    void fn_27_222C9C(float* param);                  // fills the 32-float camera record that CameraParam::setParam reads
-    void fn_27_22405C(stAdventure2StageParam* param); // setSoundParameters for the adventure stage parameters
-#endif
+    void testStageInfoInit(float* param);                  // fills the 32-float camera record that CameraParam::setParam reads
+    void setSoundParameters(stAdventure2StageParam* param); // the adventure stage parameters
     void addGround(Ground* Ground);
     Ground* getGround(int index);
     u32 getGroundNum();

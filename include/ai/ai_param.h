@@ -12,9 +12,11 @@ struct tag_AI_ATK_DATA {
     char unk2[2];
     u16 m_firstFrame; // 0x04: HYPOTHESIS: first frame the attack can hit (aiStat::update)
     u16 m_lastFrame;  // 0x06: HYPOTHESIS: last frame the attack can hit
-    char unk8[4];
-    float m_unkC;     // 0x0C: HYPOTHESIS: the reach of the attack
-    char unk10[8];
+    // 0x08-0x17: HYPOTHESIS: the box that the attack covers, from the character's position, x along its facing.
+    float m_nearX;    // 0x08
+    float m_unkC;     // 0x0C: its far side: the reach of the attack
+    float m_bottomY;  // 0x10
+    float m_topY;     // 0x14
 };
 
 // ATKD block header followed by its entries.

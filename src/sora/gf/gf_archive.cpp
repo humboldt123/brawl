@@ -140,8 +140,8 @@ void gfArchive::createEntryArrayAll(gfArchiveFileHeader* header, void* heap) {
 
 void gfArchive::setupEntry(gfArchiveEntryArray* array, gfArchiveFileHeader* header) {
     gfArchiveNode* node = static_cast<gfArchiveNode*>(header->getDataChunk());
-    int count = header->m_nodeCount;
-    for (int i = 0; i < count; i++) {
+    u32 count = header->m_nodeCount;
+    for (u32 i = 0; i < count; i++) {
         gfArchiveNodeInfo local;
         gfArchiveNodeInfo& info = local;
         info.unk0 = node->unk0;

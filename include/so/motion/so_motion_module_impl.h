@@ -22,6 +22,10 @@
 #endif
 
 class soModuleAccesser;
+#ifdef SO_MOTION_MODULE_IMPL_UNIT
+struct soTransitionTermPack;
+class soMotionAnimObjCacheModule;
+#endif
 #if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
 struct soPartialAnim;
 struct soOtherAnim;
@@ -57,8 +61,8 @@ public:
     virtual void setFrame(float frame);
     virtual void setFrameSyncAnimCmd(float frame);
     virtual float getFrame();
-    virtual bool isAnimResFile(int kind);
-    virtual float getEndFrame(int kind);
+    virtual bool isAnimResFile(int kind) SO_MOTION_GETTER_CONST;
+    virtual float getEndFrame(int kind) SO_MOTION_GETTER_CONST;
     virtual float getEndFrame();
     virtual bool isEnd();
     virtual bool isLooped();
@@ -128,7 +132,7 @@ public:
     virtual float getOtherAnimEndFrame(int);
     virtual bool isEndOtherAnim(int);
     virtual bool isLoopedOtherAnim(int);
-    virtual Vec3f getTransNTranslateEndFrame(int kind); // MATCH-ONLY: the SDK declares (void*, int) with a float result; the binary returns the Vec3f through the hidden pointer
+    virtual Vec3f getTransNTranslateEndFrame(int kind) SO_MOTION_GETTER_CONST; // MATCH-ONLY: the SDK declares (void*, int) with a float result; the binary returns the Vec3f through the hidden pointer
     virtual Vec3f getTransNTranslate() SO_MOTION_GETTER_CONST;
     virtual void updateTransMoveSpeed();
     virtual bool isTransMove(); // HYPOTHESIS: takes no argument (the native Pikmin caller passes none)
@@ -148,7 +152,7 @@ public:
     virtual void enablePartialCancelNode(bool);
     virtual Vec3f getNodeRotate(int nodeId) SO_MOTION_GETTER_CONST;
     virtual Vec3f getNodeTranslate(int nodeId, bool) SO_MOTION_GETTER_CONST;
-    virtual Vec3f getNodeTranslate(float, int kind, int nodeId, bool);
+    virtual Vec3f getNodeTranslate(float, int kind, int nodeId, bool) SO_MOTION_GETTER_CONST;
     virtual void begin();
     virtual void rewind();
     virtual void turnBack();
@@ -181,7 +185,7 @@ public:
 static_assert(sizeof(soMotionModule) == 4, "Class is wrong size!");
 
 class soMotionModuleImpl : public soMotionModule, public soStatusEventObserver, public soAnimCmdEventObserver, public soModelEventObserver, public soEventPresenter<soMotionEventObserver> {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_MOTION_MODULE_IMPL_UNIT)
 public:
     // WN_EM_SIMPLE_UNIT: the enemy weapon's motion builder calls the sora_melee constructor.
     soMotionModuleImpl(soModuleAccesser* acc, soArrayFixed<const soMotionData>* motionData, soTransitionModule* transition, soArray<soPartialAnim>* partialAnims, soArray<soOtherAnim>* otherAnims, soArray<soTransitionTermPack>* termPacks, soArray<u32>* u32s, s16 unitId, bool b, soMotionAnimObjCacheModule* animObjCache);
@@ -287,6 +291,12 @@ public:
     void syncAnimCmdInterpreterMain(int kind, bool, const soAttributeFlag& attr, bool, float frame);
     void bindResFile(nw4r::g3d::ResFile* resFile);
     void removeAnimChr(bool resetFlag);
+    nw4r::g3d::ResFile openResFile(int kind, bool useOffset) const;                                       // HYPOTHESIS: name; inline
+    nw4r::g3d::ResAnmChr getResAnmChr(const nw4r::g3d::ResFile& resFile, int kind, bool useOffset) const; // HYPOTHESIS: name; inline
+    void updateLoopedTransMoveSpeed();    // HYPOTHESIS: name; inline part of updateTransMoveSpeed
+    void update2ndLoopedTransMoveSpeed(); // HYPOTHESIS: name; inline part of update2ndTransMoveSpeed
+    static void moveAnimChr(soAnimChr& to, soAnimChr& from);  // HYPOTHESIS: name; inline part of change
+    void syncMainAnimCmd(int kind, bool runNow, float frame); // HYPOTHESIS: name; inline part of change (its flag has a stack slot of its own level)
 #endif
     // TODO: verify params
     virtual ~soMotionModuleImpl();
@@ -302,8 +312,8 @@ public:
     virtual void setFrame(float frame);
     virtual void setFrameSyncAnimCmd(float frame);
     virtual float getFrame();
-    virtual bool isAnimResFile(int kind);
-    virtual float getEndFrame(int kind);
+    virtual bool isAnimResFile(int kind) SO_MOTION_GETTER_CONST;
+    virtual float getEndFrame(int kind) SO_MOTION_GETTER_CONST;
     virtual float getEndFrame();
     virtual bool isEnd();
     virtual bool isLooped();
@@ -373,7 +383,7 @@ public:
     virtual float getOtherAnimEndFrame(int);
     virtual bool isEndOtherAnim(int);
     virtual bool isLoopedOtherAnim(int);
-    virtual Vec3f getTransNTranslateEndFrame(int kind); // MATCH-ONLY: the SDK declares (void*, int) with a float result; the binary returns the Vec3f through the hidden pointer
+    virtual Vec3f getTransNTranslateEndFrame(int kind) SO_MOTION_GETTER_CONST; // MATCH-ONLY: the SDK declares (void*, int) with a float result; the binary returns the Vec3f through the hidden pointer
     virtual Vec3f getTransNTranslate() SO_MOTION_GETTER_CONST;
     virtual void updateTransMoveSpeed();
     virtual bool isTransMove(); // HYPOTHESIS: takes no argument (the native Pikmin caller passes none)
@@ -393,7 +403,7 @@ public:
     virtual void enablePartialCancelNode(bool);
     virtual Vec3f getNodeRotate(int nodeId) SO_MOTION_GETTER_CONST;
     virtual Vec3f getNodeTranslate(int nodeId, bool) SO_MOTION_GETTER_CONST;
-    virtual Vec3f getNodeTranslate(float, int kind, int nodeId, bool);
+    virtual Vec3f getNodeTranslate(float, int kind, int nodeId, bool) SO_MOTION_GETTER_CONST;
     virtual void begin();
     virtual void rewind();
     virtual void turnBack();
@@ -437,7 +447,8 @@ public:
 
     // part2/part3
     void clearAnim();
-    void change(float, float, int, u8, u8, u8, u8);
+    // HYPOTHESIS: parameter names; the flags are tested without narrowing, so they are bool.
+    void change(float frame, float rate, int kind, bool isKeepLoop, bool loop, bool isKeepAnimCmd, bool reverse);
     nw4r::g3d::AnmObjChrRes* createNodeAnim(int, int, bool, u32*, bool);
     void syncPartialAnimCmdInterpreterMain(int, int, bool, const soAttributeFlag&, bool, float);
 #ifdef SO_MOTION_MODULE_IMPL_PART2_UNIT

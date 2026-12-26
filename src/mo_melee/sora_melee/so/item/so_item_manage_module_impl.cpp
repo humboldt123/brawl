@@ -9,6 +9,8 @@
 #include <so/item/so_item_manage_module_impl.h>
 #include <types.h>
 
+// BaseItem::throwAttack with a start position (map name BaseItem__throwAttack1); it/item.h only declares the other overload.
+
 // HYPOTHESIS: the static pair several units of this module carry (see so_sinit_pair_2BC544.cpp); its real type is unresolved.
 struct SinitPair {
     s32 m_a;
@@ -992,8 +994,8 @@ public:
     virtual void removeItem__22soItemManageModuleImplFP8BaseItem();
     virtual void removeItem__22soItemManageModuleImplFUl();
     virtual void removeAll__22soItemManageModuleImplFv();
-    virtual void fn_27_B9918();
-    virtual void fn_27_B9D20();
+    virtual void throwItem();
+    virtual void throwItemOffset();
     virtual void dropItem__22soItemManageModuleImplFffUl();
     virtual void useItem__22soItemManageModuleImplFUl();
     virtual void warpItem__22soItemManageModuleImplFP5Vec3fUl();
@@ -1185,8 +1187,8 @@ virtual void getPickableItemInfo__22soItemManageModuleImplCFP10soItemInfo();
 virtual void removeItem__22soItemManageModuleImplFP8BaseItem();
 virtual void removeItem__22soItemManageModuleImplFUl();
 virtual void removeAll__22soItemManageModuleImplFv();
-virtual void fn_27_B9918();
-virtual void fn_27_B9D20();
+virtual void throwItem();
+virtual void throwItemOffset();
 virtual void dropItem__22soItemManageModuleImplFffUl(int, float, float);
 virtual void useItem__22soItemManageModuleImplFUl();
 virtual void warpItem__22soItemManageModuleImplFP5Vec3fUl();
@@ -1330,6 +1332,83 @@ void soItemManageModuleImpl::shootItemBullet(u32 count, float speed, u32 index) 
         soPostureModule& posture = m_moduleAccesser->getPostureModule();
         item = m_haveItemInfoArray->at(index).m_item;
         item->shoot(count, posture.getLr(), speed);
+    }
+}
+
+// The model node an item is held by: thrown kinds use the throw node, the others one of the two hand nodes.
+static inline u32 getHoldNodeIndex(BaseItem* item, soItemNodeData* const& nodeData) {
+    if (item->getParam((itValueAccesser::ParamInt)23401) == 0) {
+        if ((item->getParam((itValueAccesser::ParamInt)23502) & 2) != 0) {
+            return nodeData->m_haveNNodeIndex_;
+        }
+        return nodeData->m_haveNNodeIndex;
+    }
+    return nodeData->m_throwNNodeIndex;
+}
+
+void soItemManageModuleImpl::throwItem(float angle, float speed, float power, u32 index) {
+    if (isHaveItem(index)) {
+        BaseItem* item;
+        soInstanceManagerFullProperty<soItemManageEventObserver*>* list = getObserverList();
+        s32 num = list->size();
+        for (s32 i = 0; i < num; i++) {
+            // HYPOTHESIS: the observers write this result as one byte; the shared declaration still says int*.
+            bool isDrop = false;
+            u32 nodeIndex = getHoldNodeIndex(m_haveItemInfoArray->at(index).m_item, m_itemNodeData);
+            item = m_haveItemInfoArray->at(index).m_item;
+            list->atIndex(i)->notifyThrowItem(item, nodeIndex, (int*)&isDrop);
+            if (isDrop == true) {
+                dropItem(angle, speed, index);
+                return;
+            }
+        }
+        item = m_haveItemInfoArray->at(index).m_item;
+        ejectHaveItem(index, false, false);
+        float lr = m_moduleAccesser->getPostureModule().getLr();
+        Vec2f dir(speed, 0.0f);
+        dir.rot(0.017453292f * angle, &dir);
+        dir.m_x *= lr;
+        item->setVisibilityWhole(1);
+        Vec3f velocity(dir, 0.0f);
+        item->throwAttack(lr, &velocity, power);
+    }
+}
+
+// Throws the held item from an offset (in the owner's scaled, facing space) instead of from the hand.
+void soItemManageModuleImpl::throwItem(float angle, float speed, float power, Vec2f* offset, u32 index) {
+    if (isHaveItem(index)) {
+        BaseItem* item;
+        soInstanceManagerFullProperty<soItemManageEventObserver*>* list = getObserverList();
+        s32 num = list->size();
+        for (s32 i = 0; i < num; i++) {
+            // HYPOTHESIS: the observers write this result as one byte; the shared declaration still says int*.
+            bool isDrop = false;
+            u32 nodeIndex = getHoldNodeIndex(m_haveItemInfoArray->at(index).m_item, m_itemNodeData);
+            item = m_haveItemInfoArray->at(index).m_item;
+            list->atIndex(i)->notifyThrowItem(item, nodeIndex, (int*)&isDrop);
+            if (isDrop == true) {
+                dropItem(angle, speed, index);
+                return;
+            }
+        }
+        item = m_haveItemInfoArray->at(index).m_item;
+        ejectHaveItem(index, false, false);
+        Vec3f pos = m_moduleAccesser->getPostureModule().getPos();
+        float lr = m_moduleAccesser->getPostureModule().getLr();
+        soPostureModule& posture = m_moduleAccesser->getPostureModule();
+        float scale = posture.getScale() * m_moduleAccesser->getModelModule().getScale();
+        Vec2f dir(speed, 0.0f);
+        dir.rot(0.017453292f * angle, &dir);
+        float offsetX = scale * (offset->m_x * lr);
+        float dirX = dir.m_x * lr;
+        float posX = pos.m_x + offsetX;
+        float posY = offset->m_y * scale + pos.m_y;
+        dir.m_x = dirX;
+        pos.m_x = posX;
+        pos.m_y = posY;
+        item->setVisibilityWhole(1);
+        Vec3f velocity(dir, 0.0f);
+        item->throwAttack(lr, &pos, &velocity, power);
     }
 }
 

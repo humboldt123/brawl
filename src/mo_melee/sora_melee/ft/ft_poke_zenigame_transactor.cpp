@@ -127,7 +127,7 @@ void rot__5Vec2fCFfP5Vec2f(Vec2f*, f32, Vec2f*);
 void normalize__5Vec3fFv(V3*);
 f32 getConstantFloatKirby__16soModuleAccesserFl(void*, unsigned long);
 int getConstantIntKirby__16soModuleAccesserFl(void*, unsigned long);
-void activate__19wnPokeZenigameWaterFiiiP5Vec3fP5Vec3fff(int, int, int, void*, V3*, V3*, f32, f32);
+void activate__19wnPokeZenigameWaterFiiiPC5Vec3fPC5Vec3fff(int, int, int, void*, V3*, V3*, f32, f32);
 }
 
 inline void fire(int arg2, Acc* acc, int arg4, V3* pos, V3 dir, f32 ratio, PtrObj*& pobj) {
@@ -136,7 +136,7 @@ inline void fire(int arg2, Acc* acc, int arg4, V3* pos, V3 dir, f32 ratio, PtrOb
     f32 f1 = acc->mods->fobj->get();
     void* p2 = pobj->get();
     void* p3 = ((PtrObj*)p2)->get();
-    activate__19wnPokeZenigameWaterFiiiP5Vec3fP5Vec3fff(arg2, taskId, arg4, p3, pos, &dir, f1, ratio);
+    activate__19wnPokeZenigameWaterFiiiPC5Vec3fPC5Vec3fff(arg2, taskId, arg4, p3, pos, &dir, f1, ratio);
 }
 
 extern "C" int activeArticle1__24ftPokeZenigameTransactorFP19wnPokeZenigameWaterP16soModuleAccesserUl(int unused, int arg2, Acc* acc, int arg4) {

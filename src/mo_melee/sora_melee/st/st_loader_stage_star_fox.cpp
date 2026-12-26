@@ -110,7 +110,7 @@ void* __ct__9gfArchiveFv(void*);
 void __dt__9gfArchiveFv(void*, int);
 void setFileImage__9gfArchiveFPviQ25Heaps8HeapType(void*, void*, int, int);
 void* getData__9gfArchiveF11ARCNodeTypeiPiUs(void*, int, int, int*, u16);
-u32 fn_800151FC(void*, void*, int, int, int, int);
+u32 readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(void*, void*, int, int, int, int);
 void shuffuleTable__20stLoaderStageStarFoxFi(void*);
 }
 
@@ -294,7 +294,7 @@ extern "C" void processBegin__20stLoaderStageStarFoxFv(gfTask* self) {
                 self->unkCC = base[0xD1];
                 self->getPokeTrainerDrawLayer(base);
             }
-            if (fn_800151FC(self->arc9c, self->pad48, 0x11, 0, 0, 0xFF) == 1) {
+            if (readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(self->arc9c, self->pad48, 0x11, 0, 0, 0xFF) == 1) {
                 void* q = __nw__FUlQ25Heaps8HeapType(0x80, 0x11);
                 if (q != 0) {
                     q = __ct__9gfArchiveFv(q);

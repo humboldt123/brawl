@@ -19,7 +19,6 @@
 // The menu helpers take three integers; this caller passes only the first one (see TIPS.md).
 extern "C" int findCharTeamColorNo__6muMenuFiii(int charKind, int teamColor, int first);
 extern "C" int fn_800AF6F0(int stock);
-extern "C" int fn_800C9F14(muWifiInterfaceTask* self, int index);
 void ScnObj_EnableCallbackTiming(nw4r::g3d::ScnObj* obj, u32 timing);
 void ScnObj_EnableCallbackExecOp(nw4r::g3d::ScnObj* obj, u32 op);
 
@@ -1545,7 +1544,7 @@ void muSelCharPlayerArea::dispWifiDispState(int state) {
         if (hidden) {
             unk41C->setWifiDispState(0);
         } else {
-            unk420Value = fn_800C9F14(g_muWifiInterfaceTask, m_areaIdx);
+            unk420Value = g_muWifiInterfaceTask->getMeleeMenuSeq(m_areaIdx);
             unk434 = getWifiAID(&unk435);
             dispWifiMenuSeq(unk420Value, unk434, 1);
         }

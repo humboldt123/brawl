@@ -414,6 +414,13 @@ static inline IfCoinShooterName<65> getAnimName(MuObject* object, int no) {
     return name.separated() + no;
 }
 
+// BYTES: the destructor's version of getAnimName binds the separated name to a reference (other stack slot order).
+static inline IfCoinShooterName<65> getSeparatedAnimName(MuObject* object, int no) {
+    IfCoinShooterName<65> name(getMdlName(object));
+    const IfCoinShooterName<65>& separated = name.separated();
+    return separated + no;
+}
+
 }
 
 // HYPOTHESIS: stand-ins of main.dol functions of the reward list task (IfRewardListTask, the pause menu with the
@@ -483,7 +490,7 @@ IfCoinShooterLabelCounter::~IfCoinShooterLabelCounter() {
             shooter->m_scnGroup->Remove(shooter->m_sealNumber.m_expand.get());
             shooter->m_scnGroup->Insert(shooter->m_scnGroup->sceneItemsCount, shooter->m_sealNumber.m_expand.get());
             MuObject* base = shooter->m_sealNumber.m_baseObj.get();
-            base->changeNodeAnimNIf(getAnimName(base, 0).m_str);
+            base->changeNodeAnimNIf(getSeparatedAnimName(base, 0).m_str);
             shooter->m_sealNumber.m_expand->Remove(shooter->m_unk31C->m_sceneModel);
             for (int i = 0; i < shooter->m_sealNumber.m_digits; i++) {
                 shooter->m_sealNumber.m_expand->Remove(shooter->m_sealNumber.m_digitObjs[i]->m_sceneModel);

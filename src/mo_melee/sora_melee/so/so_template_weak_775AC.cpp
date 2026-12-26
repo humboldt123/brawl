@@ -22,6 +22,65 @@ int soTransitionTerm::checkEstablish(soModuleAccesser* accesserIn, u32* returnWo
     return 1;
 }
 
+inline bool soGeneralTermManager::isValidIndex(s16 index) const {
+    return index >= 0 && index < m_numGeneralTerms;
+}
+
+// Takes a free entry and appends it to the list that starts at listIndex (negative: a new list).
+inline s16 soGeneralTermManager::allocate(s16 listIndex) {
+    s16 index = m_freeIndex;
+    if (index <= -1) {
+        return -1;
+    }
+    s16* link = &m_indices[index];
+    m_freeIndex = *link;
+    *link = -2;
+    if (listIndex >= 0) {
+        while (true) {
+            s16 next = m_indices[listIndex];
+            if (next < 0) {
+                m_indices[listIndex] = index;
+                break;
+            }
+            listIndex = next;
+        }
+    }
+    return index;
+}
+
+inline void soGeneralTermManager::release(s16 index) {
+    if (isValidIndex(index)) {
+        m_indices[index] = m_freeIndex;
+        m_freeIndex = index;
+    }
+}
+
+void soTransitionTerm::addGeneralTerm(soGeneralTerm* termIn) {
+    s16 index = g_soGeneralTermManager.allocate(m_generalTermIndex);
+    if (index < 0) {
+        return;
+    }
+    g_soGeneralTermManager.m_generalTerms[index] = *termIn;
+    if (m_generalTermIndex < 0) {
+        m_generalTermIndex = index;
+    }
+}
+
+void soTransitionTerm::clearGeneralTerm() {
+    s16 index = m_generalTermIndex;
+    if (index < 0) {
+        return;
+    }
+    if (g_soGeneralTermManager.isValidIndex(index)) {
+        while (index >= 0) {
+            s16 current = index;
+            index = g_soGeneralTermManager.m_indices[current];
+            g_soGeneralTermManager.release(current);
+        }
+    }
+    m_generalTermIndex = -1;
+}
+
 bool soArticle::isConstraint(bool) {
     return false;
 }

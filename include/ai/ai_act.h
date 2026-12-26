@@ -14,15 +14,20 @@ struct AiClBlock;
 // HYPOTHESIS: layout from tag_AI_SCRIPT_CMD::if_skip only; types 6/7 open a conditional block, 8 is its else, 9 its end.
 struct tag_AI_SCRIPT_CMD {
     u8 m_type;   // 0x0
-    u8 unk1;
+    u8 m_numArgs; // 0x1: HYPOTHESIS: the operands of the command, the condition included
     u16 m_size;  // 0x2
+    u32 m_cond;  // 0x4: the condition of the types 6/7 (fn_27_213AB8)
+    int m_args[2]; // 0x8: its operands (as many as the command holds)
 
     tag_AI_SCRIPT_CMD* if_skip();
 };
 
 // One AI script: an id, then its commands.
 struct tag_AI_SCRIPT {
-    u32 m_id;    // 0x0
+    u32 m_id;         // 0x0
+    u32 m_cmdOffset;  // 0x4: the offset of the commands from the start of the script
+    char unk8[4];
+    u16 m_numParams;  // 0xC: HYPOTHESIS: the floats of aiAct::m_unk0 that the script uses
 };
 
 // A pack of AI scripts (a fighter's own pack or the common one): the scripts are found through offsets from the pack.
@@ -42,6 +47,9 @@ struct tag_AI_SCRIPT_PACK {
 // HYPOTHESIS: layout recovered from the small accessors only; size from aiInput's allocation.
 class aiAct {
 public:
+    // The handler of an action (the act_* members).
+    typedef void (aiAct::*ActFunc)(Vec2f* stick, ipPadButton* button);
+
     // HYPOTHESIS: action ids; 0x6031.. and 0x6034.. are the command ranges ai_act_id2cmd maps.
     enum actId {};
 
@@ -73,9 +81,9 @@ public:
     float m_defendAirRate; // 0xA4
     int m_step;            // 0xA8: step within the running action (the act_* handlers)
     int m_stepFrame;       // 0xAC: HYPOTHESIS: frames in the current step (act_r_dfjump waits for more than 4)
-    Vec3f m_unkB0;
-    Vec3f m_unkBC;
-    Vec3f m_unkC8;
+    ActFunc m_unkB0;       // 0xB0: HYPOTHESIS: never set by the known functions
+    ActFunc m_mainFunc;    // 0xBC: HYPOTHESIS: runs the action when there is no script for it
+    ActFunc m_subFunc;     // 0xC8: HYPOTHESIS: runs next to the script of the action
     u16 m_unkD4[4];
     float m_lr;            // 0xDC: 1 when reset; HYPOTHESIS: the way (+1 / -1) to walk to the goal (aiInput::md_hammer)
     // The goal that set_goal_inf records: a position and the floor blocks of the goal and of the way there.
@@ -92,7 +100,8 @@ public:
 
     aiAct(aiInput* input, aiStat* stat);
     ~aiAct();
-    void act_change(int id, void* target, int unk1, int unk2);
+    // Starts action `id` against target; nextId is the action to run after it. HYPOTHESIS: unk2 (m_unk80).
+    void act_change(int id, void* target, int nextId, int unk2);
     // HYPOTHESIS: the parameter types; the value of the script operand `id` (see the definition).
     float get_script_value(u16 id, int arg);
     void script_reload(void* script);
@@ -101,7 +110,7 @@ public:
     float fn_27_210FE0(int id);
     // HYPOTHESIS: the id of an action of the requested kind (the act_* handlers pass a kind and three zeros); the
     // parameter types are guesses from the register use.
-    u16 get_c_req_id(int kind, int unk1, int unk2, int unk3);
+    int get_c_req_id(int kind, int unk1, int unk2, int unk3);
     // HYPOTHESIS: the parameter order; the blocks come in r4/r5 and the position in f1/f2.
     void set_goal_inf(AiClBlock* goal, AiClBlock* via, float x, float y);
     void setReflectDone();
@@ -155,6 +164,9 @@ public:
     void act_m_wait_init();
     void act_m_wait(Vec2f* stick, ipPadButton* button);
     void act_d_wait_init();
+    // HYPOTHESIS: the handlers of the waiting actions 0x3010.. (after act_d_wait_init) and of action 0x2050; unnamed in the map.
+    void fn_27_220284(Vec2f* stick, ipPadButton* button);
+    void fn_27_2158D4(Vec2f* stick, ipPadButton* button);
 };
 static_assert(sizeof(aiAct) == 0x114, "Class is wrong size!");
 

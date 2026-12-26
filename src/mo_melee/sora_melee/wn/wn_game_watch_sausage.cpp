@@ -38,7 +38,7 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 wnClassInfoImpl<117, wnGameWatchSausage, wnGameWatchSausageData> g_wnGameWatchSausageClassInfo;
 
 // HYPOTHESIS: the original header defines this constructor inline; activate builds its motion request in place.
-inline soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, u8 a, u8 b, bool c, u8 d) :
+inline soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, bool a, bool b, bool c, bool d) :
     m_kind(kind), m_frame(frame), m_rate(rate), _12(a), _13(b), _14(c), _15(d) {}
 
 extern soStatusUniqProcess g_wnGameWatchSausageStatusUniqProcessMove;

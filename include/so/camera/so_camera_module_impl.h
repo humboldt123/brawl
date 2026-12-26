@@ -38,11 +38,7 @@ public:
     virtual void addCameraRangeZoom(float zoom, u32 index);
     virtual void unRegistCamera(u32 index);
     virtual void renderDebug();
-#ifdef FT_FIGHTER_FIELDS
-    virtual void zoomIn(short, u32 index, Vec2f, float);
-#else
-    virtual void zoomIn(short, u32 index, Vec2f*, float);
-#endif
+    virtual void zoomIn(int, u32 index, Vec2f, float);
     virtual void zoomOut();
     virtual void setPri(u8 pri, int index);
     virtual u8 getPri(u32 index);
@@ -75,7 +71,7 @@ public:
     virtual void setCameraRangeGlobalRect(Rect2D* range, soModuleAccesser* moduleAccesser, u32 index);
     virtual void setOffsetGlobalRectCenter(Rect2D* range, soModuleAccesser* moduleAccesser, u32 index);
 
-    virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
+    virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, soAnimCmdEventS32 unk3);
     virtual bool isObserv(char unk1) { return unk1 == 0x1a; }
 };
 static_assert(sizeof(soCameraModuleImpl) == 0x24, "Class is wrong size!");

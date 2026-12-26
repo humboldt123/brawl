@@ -10,6 +10,8 @@
 #include <so/so_module_accesser.h>
 
 // HYPOTHESIS: the part layout as the module reads it; ft/builder/ft_dol_types.h keeps an opaque copy for the fighter RELs.
+void soCollisionSetLogLife(soCollision* collision, soCollisionLog* log, int life, u32 groupIndex);
+
 class soCollisionSearchPart {
 public:
     int m_status; // HYPOTHESIS: nonzero while the part searches
@@ -82,6 +84,114 @@ void soCollisionSearchModuleImpl::setCheckInterval(int interval) {
 
 int soCollisionSearchModuleImpl::isInflict() {
     return m_isInflict;
+}
+
+// Search anim cmds (group 6): 0x10 and 0x2E start a part's search, 0x11 changes its size, 0x12 stops it and 0x13 stops
+// every part.
+bool soCollisionSearchModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 0x30) {
+        return false;
+    }
+    switch (acmd->getType()) {
+    case 0x10:
+    case 0x2e: {
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        soCollisionSearchData data;
+        int partIndex = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        int groupIndex = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_node = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_size = acGetCmdArg(argList, 0).getFloatData();
+        acShiftCmdArg(argList);
+        data.m_offset.m_x = acGetCmdArg(argList, 0).getFloatData();
+        acShiftCmdArg(argList);
+        data.m_offset.m_y = acGetCmdArg(argList, 0).getFloatData();
+        acShiftCmdArg(argList);
+        data.m_offset.m_z = acGetCmdArg(argList, 0).getFloatData();
+        acShiftCmdArg(argList);
+        data.m_unk10a = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_unk10b = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_unk10c = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_unk10d = acGetCmdArg(argList, 0).getBoolData();
+        acShiftCmdArg(argList);
+        data.m_unk14a = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_unk14b = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_unk14c = acGetCmdArg(argList, 0).getBoolData();
+        acShiftCmdArg(argList);
+        data.m_logLife = acGetCmdArg(argList, 0).getIntData();
+        acShiftCmdArg(argList);
+        data.m_isNoTeam = acGetCmdArg(argList, 0).getBoolData();
+        acShiftCmdArg(argList);
+        acCmdArg lastArg = acGetCmdArg(argList, 0);
+        data.m_unk14e = lastArg.getIntData();
+        // The long form reads its last argument a second time as a flag.
+        if (acmd->getType() == 0x2e) {
+            data.m_unk14f = lastArg.getBoolData() == true;
+        } else {
+            data.m_unk14f = false;
+        }
+        set(partIndex, groupIndex, &data);
+        return true;
+    }
+    case 0x12: {
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(argList, 0);
+        if (partArg.getArgType() != 0) {
+            return true;
+        }
+        clear(partArg.getIntData());
+        return true;
+    }
+    case 0x13:
+        clearAll();
+        return true;
+    case 0x11: {
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(argList, 0);
+        if (partArg.getArgType() != 0) {
+            return true;
+        }
+        acShiftCmdArg(argList);
+        const acCmdArg& sizeArg = acGetCmdArg(argList, 0);
+        if (sizeArg.getArgType() != 1) {
+            return true;
+        }
+        setSize(partArg.getIntData(), sizeArg.getFloatData());
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+// Reports every logged hit of the search parts to the observers, then restarts the log's life.
+void soCollisionSearchModuleImpl::checkLog() {
+    m_isInflict = 0;
+    soInstanceManagerFullProperty<soCollisionSearchEventObserver*>* list = getObserverList();
+    int num = m_collisionGroupArrayVector.size();
+    for (int i = 0; i < num; i++) {
+        nw4r::ut::List* logList = static_cast<nw4r::ut::List*>(m_collision.getLogList(i));
+        soCollisionLog* log = NULL;
+        while ((log = static_cast<soCollisionLog*>(nw4r::ut::List_GetNext(logList, log))) != NULL) {
+            for (int j = 0; j < (int)list->size(); j++) {
+                list->atIndex(j)->notifyEventCollisionSearch(log, m_moduleAccesser);
+            }
+            m_isInflict |= 1 << log->m_kind;
+            int life = m_collisionSearchPartArray->at(log->m_damageIndex).m_data.m_logLife;
+            soCollisionSetLogLife(&m_collision, log, life, i);
+        }
+    }
 }
 
 bool soCollisionSearchModuleImpl::check() {
@@ -171,7 +281,7 @@ void soCollisionSearchModuleImpl::set(u32 partIndex, u32 groupIndex, soCollision
     }
 setData:
     m_collisionSearchPartArray->at(partIndex).set(collisionSearchData, collision);
-    m_collision.m_isNoTeam = collisionSearchData->m_unk14d & 1;
+    m_collision.m_isNoTeam = collisionSearchData->m_isNoTeam;
     if (unk104 == 1) {
         soCollisionSearchPart* part;
         soModelModule* modelModule = m_moduleAccesser->m_enumerationStart->m_modelModule;
@@ -516,10 +626,10 @@ extern "C" void fn_27_4FA94(void* self) {
 
 // TODO: clean up, give variables real names
 namespace jj_4FA9C {
-extern "C" void fn_27_4EF28(void*);
+extern "C" void notifyEventAnimCmd__27soCollisionSearchModuleImplFP9acAnimCmdP16soModuleAccesseri(void*);
 
 extern "C" void fn_27_4FA9C(void* self) {
-    fn_27_4EF28(reinterpret_cast<u8*>(self) - 0x10);
+    notifyEventAnimCmd__27soCollisionSearchModuleImplFP9acAnimCmdP16soModuleAccesseri(reinterpret_cast<u8*>(self) - 0x10);
 }
 }
 

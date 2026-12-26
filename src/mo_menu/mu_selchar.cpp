@@ -1332,7 +1332,6 @@ void muSelCharTask::decideCharKind(int areaIdx, int charKind) {
     area->sendSystemCharKind();
 }
 
-extern "C" int fn_800C9F14(muWifiInterfaceTask* self, int index);
 extern "C" int getTeamColor__19muWifiInterfaceTaskFi(muWifiInterfaceTask* self, int index);
 
 muSelCharTask::~muSelCharTask() {

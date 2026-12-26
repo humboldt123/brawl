@@ -158,7 +158,7 @@ public:
 #endif
     // HYPOTHESIS: parameter meanings; the mortar's generate hands the founder, the etc resource id, the team, the muzzle
     // position and direction, and the two floats the mortar keeps (+0x7CE0, +0x7CE4). The body is in the shell's unit.
-    void activate(int founderTaskId, int etcResourceId, int team, Vec3f* pos, Vec3f* dir, float unk1, float unk2);
+    void activate(int founderTaskId, int etcResourceId, int team, const Vec3f* pos, const Vec3f* dir, float unk1, float unk2);
     virtual void updateNodeSRT();
     virtual void processHit();
     virtual void processCollision();

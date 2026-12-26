@@ -47,9 +47,15 @@ namespace nw4r {
                 ResGenMode GetResGenMode(bool markDirty);
 #endif
                 ResTexObj GetResTexObjEx();
-#ifdef NW4R_G3D_RES_GEN_MODE
-                ResGenMode GetResGenModeEx();
-#endif
+                // Added locally (ogws' CopiedMatAccess): the movie material setup.
+                class ResGenMode GetResGenModeEx();
+                class ResMatMisc GetResMatMiscEx();
+                ResMatTevColor GetResMatTevColorEx();
+                class ResMatTexCoordGen GetResMatTexCoordGenEx();
+                class ResMatPix GetResMatPixEx();
+                ResTexSrt GetResTexSrtEx();
+                class ResTev GetResTevEx();
+                void GetResMatIndMtxAndScaleEx();
             };
 
             class CopiedVisAccess {

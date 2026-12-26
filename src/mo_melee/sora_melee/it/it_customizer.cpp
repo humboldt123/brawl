@@ -2218,7 +2218,7 @@ void itCurryShotCustomizer::onThrowAttack(BaseItem* item, float, float*, Vec3f* 
     Vec3fScale(&dir, &dir, item->getParamFloat(0x12F4));
     Vec3f zero(0.0f, 0.0f, 0.0f);
     Vec3f minusOne(-1.0f, -1.0f, -1.0f);
-    kinetic.fn_27_2B986C(speed, &minusOne, &zero, &zero, &dir, item->m_moduleAccesser);
+    kinetic.setAIMoveEnergy(speed, &minusOne, &zero, &zero, &dir, item->m_moduleAccesser);
     speed->m_z = 0.0f;
     speed->m_y = 0.0f;
     speed->m_x = 0.0f;

@@ -229,8 +229,8 @@ static inline u8 getGameMasterAID(muWifiInterfaceTask* self) {
     return 0xFF;
 }
 
-// The same steps as getGameMasterAID with the AID kept in a local; fn_800C9F14 and fn_800D8D60 need this form.
-static inline u8 fn_800C9F14_inl0(muWifiInterfaceTask* self) {
+// The same steps as getGameMasterAID with the AID kept in a local; getMeleeMenuSeq and fn_800D8D60 need this form.
+static inline u8 getMeleeMenuSeq_inl0(muWifiInterfaceTask* self) {
     muWifiAIDInfo* p = getParentOrMyAIDInfo(self);
     u8 cand = p->unk79Data;
     bool ok;
@@ -246,7 +246,7 @@ static inline u8 fn_800C9F14_inl0(muWifiInterfaceTask* self) {
 }
 
 static inline bool isMyGameMasterHelper(muWifiInterfaceTask* self) {
-    u8 master = fn_800C9F14_inl0(self);
+    u8 master = getMeleeMenuSeq_inl0(self);
     u8 myAid = Network::getMyAID();
     if (myAid == 0xFF) {
         myAid = 4;
@@ -475,7 +475,6 @@ MuWifiModeEntry lbl_80457158[8] = {
 extern "C" void fn_800C9014(muWifiInterfaceTask* self, int isFinal);
 extern "C" void fn_800C9430(muWifiInterfaceTask* self, int arg1);
 extern "C" int fn_800C95C4(muWifiInterfaceTask* self, int count, int* kinds);
-extern "C" u8 fn_800C9F14(muWifiInterfaceTask* self, int playerAreaNo);
 extern "C" void fn_800CA498(muWifiInterfaceTask* self, int playerAreaNo, u8 charKind, int color);
 extern "C" void fn_800CA5F8(muWifiInterfaceTask* self, int slot, u8 color);
 extern "C" void fn_800CA73C(muWifiInterfaceTask* self, int stage);
@@ -488,7 +487,6 @@ extern "C" int fn_800CB8F0(muWifiInterfaceTask* self, int index);
 extern "C" void fn_800CC440(muWifiInterfaceTask* self);
 extern "C" int fn_800CCA9C(muWifiInterfaceTask* self, int* errorIndex, int* errorCode);
 extern "C" void fn_800CCCE8(muWifiInterfaceTask* self);
-extern "C" u8 fn_800CCEB8(muWifiInterfaceTask* self);
 extern "C" void fn_800CCEC4(muWifiInterfaceTask* self);
 extern "C" void fn_800CE3F4(muWifiInterfaceTask* self);
 extern "C" void fn_800CF770(muWifiInterfaceTask* self, u8 aid);
@@ -1160,10 +1158,10 @@ bool muWifiInterfaceTask::isMyPlayerArea(int index) {
     return area->m_aid == aid && !area->unk5_b7;
 }
 
-extern "C" u8 fn_800C9F14(muWifiInterfaceTask* self, int playerAreaNo) {
-    u8 aid = self->m_playerAreas[playerAreaNo].m_aid;
-    int localPlayer = self->m_playerAreas[playerAreaNo].m_localPlayer;
-    if (isMyGameMaster(self) && self->m_playerAreas[playerAreaNo].unk5_b7) {
+int muWifiInterfaceTask::getMeleeMenuSeq(int playerAreaNo) {
+    u8 aid = m_playerAreas[playerAreaNo].m_aid;
+    int localPlayer = m_playerAreas[playerAreaNo].m_localPlayer;
+    if (isMyGameMaster(this) && m_playerAreas[playerAreaNo].unk5_b7) {
         return 0;
     }
     if (aid == 4) {
@@ -1172,10 +1170,10 @@ extern "C" u8 fn_800C9F14(muWifiInterfaceTask* self, int playerAreaNo) {
     if (aid > 4) {
         return 0;
     }
-    if (!isPlayerSlotLive(self, aid, localPlayer)) {
+    if (!isPlayerSlotLive(this, aid, localPlayer)) {
         return 0;
     }
-    return self->m_aidInfos[aid].unk55;
+    return m_aidInfos[aid].unk55;
 }
 
 namespace jj_800CA18C {
@@ -2387,7 +2385,7 @@ extern "C" void fn_800CCCE8(muWifiInterfaceTask* self) {
 }
 
 // HYPOTHESIS: isCloseMatching reads the close flag of the matching manager.
-extern "C" u8 fn_800CCEB8(muWifiInterfaceTask* self) {
+int muWifiInterfaceTask::isCloseMatching() {
     return lbl_805A0434->unk33F6;
 }
 

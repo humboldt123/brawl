@@ -6,6 +6,7 @@
 #include <ft/ft_entry.h>
 #include <it/it_manager.h>
 #include <mt/mt_prng.h>
+#include <nw4r/math/math_arithmetic.h>
 #include <ft/ft_external_value_accesser.h>
 
 // HYPOTHESIS: ftOwnerData fields: a counter at 0x64 (coins), then the controller state block at 0x78 (kind and four stick floats)
@@ -126,11 +127,12 @@ static_assert(offsetof(ftOwnerData, unk82C) == 0x82C, "unk82C");
 static_assert(offsetof(ftOwnerData, m_swimDrownFrameAdd) == 0x830, "swim");
 static_assert(offsetof(ftOwnerData, m_staminaMaxAdd) == 0x834, "stamina");
 
-// HYPOTHESIS: the damage clamp is two fsel results, lower bound then upper bound.
-static inline float ftOwnerSelect(register float cond, register float ge, register float lt) {
-    register float result;
-    asm { fsel result, cond, ge, lt }
-    return result;
+// BYTES: the damage clamp is two selects without branches; nw4r's FSelect does the fsel.
+static inline float clampDamage(float damage, float min, float max) {
+    float lower = damage - min;
+    damage = nw4r::math::FSelect(lower, damage, min);
+    float upper = damage - max;
+    return nw4r::math::FSelect(upper, max, damage);
 }
 
 // The multiply keeps the left factor in the first source register.
@@ -144,7 +146,7 @@ static inline float ftOwnerMul(register float left, register float right) {
 class ftEntryEventPresenter : public soEventPresenter<ftEntryEventObserver> {
 public:
     ftEntryEventPresenter(short manageId, short unitId)
-        : soEventPresenter<ftEntryEventObserver>(manageId, unitId) {}
+        : soEventPresenter<ftEntryEventObserver>(manageId, unitId, soEventPresenterLocalStoreTag()) {}
     virtual ~ftEntryEventPresenter() {}
 };
 
@@ -258,10 +260,8 @@ int ftOwner::getPointTeam() {
     return m_data->m_pointTeam;
 }
 
-// HYPOTHESIS: the object names this ftInput::setType. The body sets the operation-cpu bit of an ftOwner.
-void ftInput::setType(s8 type) {
-    ftOwnerData* data = *reinterpret_cast<ftOwnerData**>(this);
-    data->m_operationCpu = type;
+void ftOwner::setOperationCpu(bool isCpu) {
+    m_data->m_operationCpu = isCpu;
 }
 
 bool ftOwner::isOperationCpu() {
@@ -272,9 +272,8 @@ __declspec(weak) void ftOwner::setDamage(float damage, bool apply) {
     if (unkA != 1) {
         return;
     }
-    damage = ftOwnerSelect(damage - 0.0f, damage, 0.0f);
     float previous = m_data->m_damage;
-    damage = ftOwnerSelect(damage - 999.0f, 999.0f, damage);
+    damage = clampDamage(damage, 0.0f, 999.0f);
     if (damage == previous) {
         return;
     }
@@ -374,7 +373,7 @@ u8 ftOwner::getFighterSubColor() {
     return m_data->m_fighterSubColor;
 }
 
-void ftOwner::setFighterSubColor(u8 color) {
+void ftOwner::setFighterSubColor(s8 color) {
     m_data->m_fighterSubColor = color;
 }
 
@@ -441,6 +440,10 @@ int ftOwner::getStockCount() {
     return m_data->m_stockCount;
 }
 
+void ftOwner::setStartLr(float lr) {
+    m_data->m_startLr = lr;
+}
+
 float ftOwner::getStartLr() {
     return m_data->m_startLr;
 }
@@ -485,13 +488,13 @@ u8 ftOwner::getStartPointIndex() {
     return m_data->m_startPointIndex;
 }
 
-void ftOwner::addDragoon(u8 part) {
+void ftOwner::addDragoon(u32 part) {
     m_data->m_dragoonParts[m_data->m_dragoonCount] = part;
     m_data->m_dragoonCount++;
     itManager::getInstance()->setExistDragoonParts(part, 1);
 }
 
-void ftOwner::removeDragoon(u8 part) {
+void ftOwner::removeDragoon(u32 part) {
     u8 i;
     for (i = 0; i < m_data->m_dragoonCount; i++) {
         if (part == m_data->m_dragoonParts[i]) {
@@ -1020,24 +1023,17 @@ __declspec(weak) void ftOwner::getSeal(int index, ftOwnerSeal* seal) {
 #pragma pop
 
 __declspec(weak) int ftOwner::lotSealItem() {
-    int items[64];
-    int* slot = items;
-    int limit = m_data->m_sealCount;
-    int byteOff = 0;
     int count = 0;
-    for (int i = limit; i > 0; --i) {
-        char* base = reinterpret_cast<char*>(m_data) + byteOff;
-        int kind = *reinterpret_cast<int*>(base + 0x4F8);
+    int items[64];
+    for (int i = 0; i < m_data->m_sealCount; i++) {
+        int kind = m_data->m_seals[i].m_kind;
         if (kind >= 0x46 && kind <= 0x59) {
-            float value = *reinterpret_cast<float*>(base + 0x4FC);
-            count += 1;
-            *slot = static_cast<int>(value);
-            slot += 1;
+            items[count] = static_cast<int>(m_data->m_seals[i].m_value);
+            count++;
             if (count >= 64) {
                 break;
             }
         }
-        byteOff += 0xC;
     }
     if (count > 0) {
         return items[randi(count)];
@@ -1097,6 +1093,12 @@ void ftOwner::addCoin(int coins) {
 
 int ftOwner::getCoin() {
     return m_data->m_coin;
+}
+
+void ftOwner::setPickupCoin(int coins) {
+    if (unkA == 1) {
+        m_data->m_pickupCoin = coins;
+    }
 }
 
 int ftOwner::getPickupCoin() {
@@ -1295,37 +1297,6 @@ static ftOwnerStartupRecord ftOwnerStartupA(0xFF, 0);
 static ftOwnerStartupRecord ftOwnerStartupB(0xFF, 1);
 
 // TODO: clean up, give variables real names
-namespace jj_111B38 {
-extern "C" void setStartPos__7ftOwnerFP5Vec3f(void** p, float f) {
-    *(float*)((char*)*p + 0x4d4) = f;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_111B5C {
-typedef struct {
-    float x;
-    float y;
-    float z;
-} Vec3f;
-
-struct Target {
-    char pad[0x4d8];
-    float x;
-    float y;
-    float z;
-};
-
-extern "C" void fn_27_111B5C(Target **t, const Vec3f *v)
-{
-    Target *p = *t;
-    p->x = v->x;
-    p->y = v->y;
-    p->z = v->z;
-}
-}
-
-// TODO: clean up, give variables real names
 namespace jj_112AC8 {
 struct Pair {
     unsigned int y, z;
@@ -1360,53 +1331,6 @@ struct Unknown {
 
 extern "C" float fn_27_112BEC(Unknown** p) {
     return (*p)->f834;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_112C10 {
-struct fn27Inner {
-    char pad[0x5c];
-    s32 val;
-};
-
-struct fn27Outer {
-    fn27Inner* inner;
-    u8 pad[6];
-    u8 state;
-};
-
-extern "C" void fn_27_112C10(fn27Outer* p, s32 amount) {
-    if (p->state != 1) {
-        return;
-    }
-    fn27Inner* in = p->inner;
-    s32 max = 0x7FFFFFFF - in->val;
-    if (max < amount) {
-        amount = max;
-    }
-    in->val += amount;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_112C58 {
-struct Inner {
-    unsigned char pad[0x60];
-    void* f60;
-};
-
-struct Outer {
-    Inner* inner;
-    unsigned char pad[6];
-    unsigned char flag;
-};
-
-extern "C" void addCoin__7ftOwnerFi(Outer* p, void* v) {
-    if (p->flag != 1) {
-        return;
-    }
-    p->inner->f60 = v;
 }
 }
 

@@ -30,6 +30,16 @@ public:
         m_count = idx + 1;
         m_elements[idx] = value;
     }
+    // HYPOTHESIS: name; drops the front element, shifting the rest down (gfFileIOThread::run).
+    void pop() {
+        if (--m_count != 0) {
+            for (u16 i = 0; i < m_count; i++) {
+                m_elements[i] = m_elements[i + 1];
+            }
+        } else {
+            m_elements[0] = 0;
+        }
+    }
     // HYPOTHESIS: removes the first queued element equal to value, shifting the rest down.
     bool remove(T value) {
         bool removed = false;

@@ -665,8 +665,7 @@ void ifSimpleResCoinTask::processAnim() {
         }
         unk4C[i + 11]->setTrans(&pos);
         Vec3f rotation;
-        // MuObject::m_rot at 0x48 is part of unk3 in the shared declaration.
-        rotation = *(Vec3f*)unk4C[i + 11]->unk3;
+        rotation = unk4C[i + 11]->unk48;
         Vec3fAdd(&rotation, &rotation, &coin.unk4);
         unk4C[i + 11]->setObjRotate(&rotation);
         ++coin.unk30;

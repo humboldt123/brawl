@@ -25,7 +25,7 @@
 // The upper limit of the attack power.
 extern float lbl_27_data_4B84;
 
-void soCollisionSetLogLife(soCollision* collision, soCollisionLog* log, short life, u32 groupIndex);
+void soCollisionSetLogLife(soCollision* collision, soCollisionLog* log, int life, u32 groupIndex);
 
 soCollisionAttackModule::~soCollisionAttackModule() { }
 

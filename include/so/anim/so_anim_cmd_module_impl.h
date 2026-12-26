@@ -66,6 +66,7 @@ public:
     ~soAnimCmdInterpreter() { }
     virtual bool dispatchCmdIf(const acAnimCmd* cmd);
     virtual s32 dispatchCmdSwitch(const acAnimCmd* cmd) const;
+    virtual void interpretNotSystemCmd();
     virtual bool isBreakInterpret();
     virtual bool isSleepStackData(s32 kind) const;
     virtual bool isSkipEnd() const;

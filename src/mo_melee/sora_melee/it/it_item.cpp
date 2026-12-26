@@ -7,7 +7,9 @@
 #define IT_CONTROLLER_LINK_CTOR_OOL
 #define IT_ANIM_PACK_CTOR_OOL
 #define IT_RESOURCE_ACCESSER_DTOR_INLINE
-#define MT_VEC3F_SCALE_FRESH_REGS
+#define MT_VEC3F_SCALE_XY_IN_PLACE
+#define MT_VEC3F_ADD_OPERAND_ORDER_REGS
+#define MT_VEC3F_SUB_FRESH_REGS
 // BaseItem: the base class of every item (food, bombs, capsules, trophies' stand-ins, Pokeballs, ...). It is a
 // StageObject that carries its own module set inline and asks an itCustomizer (one per item kind) for the behavior that
 // differs between kinds: most of the small members below just forward to a module that is embedded in the item or to
@@ -17,6 +19,7 @@
 // constructor instantiates).
 
 #define IT_CUSTOMIZER_BOOL_HOOKS // the default hooks below return values, see it/item.h
+#define IT_GEN_SHEET_KIND_INLINE_CTOR
 #define MT_VEC3F_MUL_INLINE // paired-single Vec3f scale, as in the original code
 #define IT_ANIM_CMD_CONTROL_UNIT_CTOR_OOL
 #define IT_GENERAL_WORK_CTOR_OOL
@@ -37,6 +40,8 @@
 #include <mt/mt_common.h>
 #include <so/area/so_area_enviroment_element_checker_impl.h>
 #include <so/so_slow.h>
+#include <so/reflect/so_reflect_module_impl.h>
+#include <so/damage/so_damage_util_actor.h>
 #include <cm/cm_camera_controller.h>
 #include <gf/gf_task.h>
 #include <ft/ft_util.h>
@@ -75,6 +80,14 @@ class itManager {
 public:
     static itManager* getInstance();
     void removeItem(BaseItem* item);
+    bool removeItemOld(int kind, int variation, u32 createOwnerTaskId, u32 genId);
+    itGenArchive* preloadItemGenArchive(itGenSheetKind sheet, int unk);
+    bool preloadItemKindArchiveFromGenArchive(itGenSheetKind sheet, int archiveType);
+    bool isCompItemGenArchive(itGenSheetKind sheet);
+    bool isCompItemKindArchiveFromGenArchive(itGenSheetKind sheet);
+    int safeLotCreateItem(itGenSheetKind sheet, itGenId genId, Vec3f* safePos, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
+    int safeLotCreateItem(soArray<BaseItem*>* items, itGenSheetKind sheet, itGenId genId, Vec3f* safePos, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
+    u32 getItemNum(itKind kind, int variation, int taskId, int genId);
 };
 
 // HYPOTHESIS: the global item value accesser (bss 0x71C8) has a float getter at vtable offset 0x1C taking the module accesser, parameter id and a default.
@@ -154,12 +167,13 @@ struct soItemAttackModuleHyp {
     virtual void unkA4();
     virtual void unkA8();
     virtual void setSpeed(Vec2f* speed);
-    virtual void unkB0();
+    virtual soCollisionAttackData* getData(u32 index, bool isAbsolute);
     virtual void setPowerMulStatus(float powerMulStatus);
     virtual float getPowerMulStatus();
     virtual void setSpeedPowerAdd(float);
     virtual float getSpeedPowerCoef();
     virtual void setSpeedPowerMul(float);
+    virtual void setPowerMul(float powerMul);
 };
 
 // HYPOTHESIS: the link event (kind 0x3F) the item sends to its holder when it hit something: the item and its strongest
@@ -208,11 +222,17 @@ struct ItemView {
     soItemAttackModuleHyp attack; // 0x15C0
     IT_PAD(pad2b, 0x15C0 + sizeof(soItemAttackModuleHyp), 0x19CC);
     soCollisionHitModuleImpl hit; // 0x19CC
-    IT_PAD(pad2c, 0x19CC + sizeof(soCollisionHitModuleImpl), 0x27A8);
+    IT_PAD(pad2c, 0x19CC + sizeof(soCollisionHitModuleImpl), 0x2124);
+    int reflectCount; // 0x2124 HYPOTHESIS: how often the item was reflected
+    Vec2f shieldNormal; // 0x2128 HYPOTHESIS: the direction the item bounces off the shield it hit
+    bool isShieldNormalValid; // 0x2130
+    IT_PAD(pad2d, 0x2131, 0x27A8);
     soLinkModuleImpl link; // 0x27A8
     IT_PAD(pad3a, 0x27A8 + sizeof(soLinkModuleImpl), 0x27FC);
     soVisibilityModuleSimple visibility; // 0x27FC
-    IT_PAD(pad3b, 0x27FC + sizeof(soVisibilityModuleSimple), 0x297C);
+    IT_PAD(pad3b, 0x27FC + sizeof(soVisibilityModuleSimple), 0x284C);
+    soArrayVector<soCameraSubject, 1> cameraSubjects; // 0x284C HYPOTHESIS: the capacity
+    IT_PAD(pad3c, 0x284C + sizeof(soArrayVector<soCameraSubject, 1>), 0x297C);
     const soArrayVector<s32, 31> intWork; // 0x297C: only read here (the trait flags are word 8)
     IT_PAD(pad4, 0x297C + sizeof(soArrayVector<s32, 31>), 0x2AAC);
     soWorkManageModuleImpl workManage; // 0x2AAC
@@ -306,6 +326,7 @@ const int kVisibilityModule = 0x27FC;
 const int kWorkManageModule = 0x2AAC;
 const int kStatusModule = 0x2C34;
 const int kKineticModule = 0x3474;
+const int kReflectModule = 0x3CD0;
 const int kParamCustomizeModule = 0x3D10;
 const int kGroundModule = 0xE7C;
 const int kSoundModule = 0x25A0;
@@ -931,10 +952,10 @@ void BaseItem::setOwnerScale(float scale) {
 
 // Tells the parent of the item (link 5) that it was touched by this item, at the given position. When nobody
 // accepted the touch the "touch" work flag is cleared again.
-bool BaseItem::sendTouchMessage(int taskId, Vec3f* pos, float power) {
+bool BaseItem::sendTouchMessage(int taskId, const Vec3f* pos, float power) {
     ItemView* v = reinterpret_cast<ItemView*>(this);
     v->link.link(Link::No_Touch, taskId);
-    soLinkTouchItemEventArgs args(this, *pos, power, false);
+    soLinkTouchItemEventArgs args(this, const_cast<Vec3f&>(*pos), power, false);
     v->link.sendEventParents(Link::No_Touch, args);
     if (v->link.isLink(Link::No_Touch)) {
         v->link.unlink(Link::No_Touch);
@@ -1283,7 +1304,7 @@ int BaseItem::getParamInt(u32 param) {
 }
 
 // Prepares a throw: the customizer may change facing, speed, spin and attack power before they reach the modules.
-void BaseItem::setupThrowAttack(float lr, float powerMulStatus, Vec3f* direction) {
+void BaseItem::setupThrowAttack(float lr, float powerMulStatus, const Vec3f* direction) {
     ItemView* v = reinterpret_cast<ItemView*>(this);
     Vec3f spin;
     spin.m_x = 0.0f;
@@ -1332,34 +1353,54 @@ void BaseItem::throwAttack(float lr, Vec3f* velocity, float powerMulStatus) {
     }
 }
 
+void BaseItem::throwAttack(float lr, Vec3f* position, Vec3f* velocity, float powerMulStatus) {
+    ItemView* v = reinterpret_cast<ItemView*>(this);
+    v->posture.setPos(position);
+    setupThrowAttack(lr, powerMulStatus, velocity);
+    removeModelConstraint(&moduleAccesser, 5, false);
+    Vec2f speed;
+    speed.m_x = velocity->m_x;
+    speed.m_y = velocity->m_y;
+    v->workManage.setInt(0, 0x1000001C);
+    v->status.changeStatusRequest(5, &moduleAccesser);
+    if (moduleAccesser.getStatusModule().getStatusKind() == 5) {
+        v->workManage.onFlag(0x22000000);
+        if (v->workManage.isFlag(0x22000000) &&
+            (v->intWork.at(8) & 0x4C00) == 0) {
+            Vec2f arg;
+            float y = speed.m_y;
+            float x = speed.m_x;
+            arg.m_y = y;
+            arg.m_x = x;
+            v->attack.setSpeed(&arg);
+            v->attack.setSpeedPowerAdd(itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD6F, 0));
+            v->attack.setSpeedPowerMul(itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD70, 0));
+        }
+    }
+}
+
 // Drops the item with the given velocity: like a throw, but the item goes into the Fall status (3) and, when moving
 // fast enough, spins according to the throw parameters.
-// MATCH-ONLY: the unit's literal pool is not reproduced in the source yet; the constants are read from the original's data labels.
-extern const float lbl_27_rodata_4610[];
 
 void BaseItem::fall(Vec3f* velocity, float lr) {
-    const float* k = lbl_27_rodata_4610;
     ItemView* v = reinterpret_cast<ItemView*>(this);
-    Vec3f spin;
-    spin.m_x = k[0];
-    spin.m_y = k[0];
-    spin.m_z = k[0];
+    Vec3f spin(0.0f, 0.0f, 0.0f);
     if (m_customizer->isUseThrowRotParam(this)) {
         float lengthSquared = velocity->m_z * velocity->m_z + (velocity->m_x * velocity->m_x + velocity->m_y * velocity->m_y);
         double absolute = __fabs(lengthSquared);
         float magnitude = absolute;
         float length;
-        if (magnitude <= k[29]) {
-            length = k[0];
+        if (magnitude <= 1.17549435e-38f) {
+            length = 0.0f;
         } else {
             length = lengthSquared * rsqrtf(lengthSquared);
         }
-        if (length >= k[9]) {
+        if (length >= 0.5f) {
             spin.m_x = -itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD4C, 0);
             spin.m_y = -itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD4D, 0);
             spin.m_z = -itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD4E, 0);
-            if (velocity->m_x < k[0]) {
-                Vec3fScale(&spin, &spin, k[4]);
+            if (velocity->m_x < 0.0f) {
+                Vec3fScale(&spin, &spin, -1.0f);
             }
         }
     }
@@ -1411,44 +1452,44 @@ void BaseItem::reqLostEffect() {
 // Pops the item out at the position: a random upward and sideways speed scaled by the item parameters (the mode picks
 // how much of it is used), plus the spin from the throw parameters.
 void BaseItem::appear(Vec3f* position, int mode, float speed) {
-    const float* k = lbl_27_rodata_4610;
     ItemView* v = reinterpret_cast<ItemView*>(this);
     v->posture.setPos(position);
     Vec3f vel;
-    vel.m_y = randaf() + k[34];
-    vel.m_x = k[0];
-    vel.m_z = k[0];
-    float xSpeed = (k[0] == speed) ? randaf() : speed;
+    vel.m_y = randaf() + 1.5f;
+    vel.m_x = 0.0f;
+    vel.m_z = 0.0f;
+    float xSpeed = (0.0f == speed) ? randaf() : speed;
     vel.m_x = xSpeed;
-    float limit = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD50, 0) * k[35];
+    float limit = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD50, 0) * 30.0f;
     if (limit > itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD51, 0)) {
         limit = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD51, 0);
     }
-    limit *= k[36];
-    float horizontal = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD6B, 0) * k[37];
-    if (horizontal > k[3]) {
-        horizontal = k[3];
+    limit *= 0.4f;
+    float horizontal = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD6B, 0) * 100.0f;
+    if (horizontal > 1.0f) {
+        horizontal = 1.0f;
     }
-    vel.m_x = vel.m_x * (horizontal * (k[21] * limit + k[23]) * k[2] + k[38]);
-    vel.m_y = vel.m_y * (limit * k[2] + k[38]);
+    horizontal *= 0.7f * limit + 0.3f;
+    vel.m_x = vel.m_x * (horizontal * 0.8f + 0.2f);
+    vel.m_y = vel.m_y * (limit * 0.8f + 0.2f);
     switch (mode) {
     case 0:
-        vel.m_x = k[0];
-        vel.m_y = k[0];
+        vel.m_x = 0.0f;
+        vel.m_y = 0.0f;
         break;
     case 1:
         vel.m_y = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD52, 0);
         break;
     case 2:
-        vel.m_y = k[0];
-        position->m_y = position->m_y - k[17];
+        vel.m_y = 0.0f;
+        position->m_y = position->m_y - 15.0f;
         break;
     case 3:
-        vel.m_y = (randaf() * k[21] * vel.m_y);
+        vel.m_y = (randaf() * 0.7f * vel.m_y);
         break;
     }
     if ((v->intWork.at(8) & 0x800) != 0) {
-        vel.m_x = k[0];
+        vel.m_x = 0.0f;
     }
     v->kinetic.addSpeed(&vel, &moduleAccesser);
     float spinZ = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD4E, 0);
@@ -1470,34 +1511,32 @@ void BaseItem::appear(Vec3f* position, int mode, float speed) {
 
 // The same pop-out for a given rate along an existing speed (used when the speed was already decided).
 void BaseItem::appear1(float rate, Vec3f* speed) {
-    const float* k = lbl_27_rodata_4610;
     ItemView* v = reinterpret_cast<ItemView*>(this);
     float gravity = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD50, 0);
-    float zero = k[0];
+    float zero = 0.0f;
     if (gravity > zero) {
-        float launch = k[1] * speed->m_y;
+        float launch = 2.0f * speed->m_y;
         speed->m_y = mtSqrtf(launch * gravity);
     } else {
         speed->m_y = zero;
     }
-    float limit = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD50, 0) * k[35];
+    float limit = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD50, 0) * 30.0f;
     if (limit > itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD51, 0)) {
         limit = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD51, 0);
     }
-    limit *= k[36];
-    float horizontal = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD6B, 0) * k[37];
-    if (horizontal > k[3]) {
-        horizontal = k[3];
+    limit *= 0.4f;
+    float horizontal = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD6B, 0) * 100.0f;
+    if (horizontal > 1.0f) {
+        horizontal = 1.0f;
     }
-    float blend = k[21] * limit + k[23];
-    float scaled = horizontal * blend;
-    float rest = k[3] - rate;
-    if (rest < k[0]) {
-        rest = k[0];
+    horizontal *= 0.7f * limit + 0.3f;
+    float rest = 1.0f - rate;
+    if (rest < 0.0f) {
+        rest = 0.0f;
     }
-    speed->m_x = speed->m_x * (rest + scaled * rate);
+    speed->m_x = speed->m_x * (rest + horizontal * rate);
     if ((v->intWork.at(8) & 0x800) != 0) {
-        speed->m_x = k[0];
+        speed->m_x = 0.0f;
     }
     v->kinetic.addSpeed(speed, &moduleAccesser);
     float spinZ = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD4E, 0);
@@ -1595,6 +1634,248 @@ void BaseItem::have(int taskId, int node, int playerIndex) {
         reinterpret_cast<ItemVtableHyp*>(this)->unk224(true);
         *(reinterpret_cast<u8*>(this) + 0x3D24) = 1;
         v->status.changeStatusRequest(2, &moduleAccesser);
+    }
+}
+
+// The status changed: the camera subjects, the pick up areas and the hit state follow (a held item is not a camera subject
+// of its own), the throw power starts or ends, and the player who threw a capsule or the like gets the credit.
+void BaseItem::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* accesser) {
+    ItemView* v = reinterpret_cast<ItemView*>(this);
+    soWorkManageModuleImpl* work = &v->workManage;
+    m_15672 = -1;
+    m_15676 = -1;
+    m_15681 = 0;
+    if (moduleAccesser.getStatusModule().getStatusKind() != Status::Have && work->getInt(0x1000000A) > 0) {
+        v->hit.setWhole(2, 0);
+        if (v->areaInstances.size() > 2) {
+            v->area.enableArea(2, false, -1);
+        }
+    }
+    if (work->isFlag(0x12000005)) {
+        accesser->getSituationModule().setKind(static_cast<SituationKind>(2), false);
+    }
+    m_customizer->onNotifyEventChangeStatus(this, statusKind, prevStatusKind, const_cast<soStatusData*>(statusData), accesser);
+    v->physics.set2ndDefault();
+    if (prevStatusKind != statusKind) {
+        if (prevStatusKind == Status::Have) {
+            work->offFlag(0x12000009);
+            u32 activeState;
+            int priority;
+            int advPriority;
+            int cameraType = itValueAccesserGlobal.getInt(&moduleAccesser, 0x5B70, 0);
+            switch (cameraType) {
+                case 1:
+                case 3:
+                    activeState = 0;
+                    priority = 0;
+                    advPriority = 0;
+                    if (cameraType == 3) {
+                        advPriority = 2;
+                    }
+                    break;
+                case 2:
+                case 4:
+                    activeState = 2;
+                    priority = 0;
+                    advPriority = 0;
+                    if (cameraType == 4) {
+                        advPriority = 2;
+                    }
+                    break;
+                case 0:
+                default:
+                    activeState = 1;
+                    priority = 0;
+                    advPriority = 0;
+                    break;
+            }
+            for (int i = 0; i < v->cameraSubjects.size(); i++) {
+                v->cameraSubjects.at(i).m_activeState = activeState;
+                v->cameraSubjects.at(i).setPri(priority);
+                v->cameraSubjects.at(i).setAdvPri(advPriority);
+            }
+            for (int i = 0; i < v->areaInstances.size(); i++) {
+                if (i != 1) {
+                    if (i == 2) {
+                        embedded<bool>(this, kPickUpAreaRequested) = true;
+                    }
+                    v->area.enableArea(i, true, -1);
+                }
+            }
+            v->ground.setGrCollisionMode(true);
+        } else if (statusKind == Status::Have) {
+            work->setInt(0, 0x10000017);
+            embedded<bool>(this, kPickUpAreaRequested) = false;
+            for (int i = 0; i < v->areaInstances.size(); i++) {
+                v->area.enableArea(i, false, -1);
+            }
+            for (int i = 0; i < v->cameraSubjects.size(); i++) {
+                v->cameraSubjects.at(i).m_activeState = 1;
+            }
+            v->ground.setGrCollisionMode(false);
+            if (v->link.isLink(Link::No_Have)) {
+                int visibility = v->link.getParentAttachItemVisibility(Link::No_Have);
+                if (m_kind != Item_Assist_Metroid) {
+                    setVisibilityWhole(visibility);
+                }
+            }
+            v->reflectCount = 0;
+            embedded<soReflectModuleImpl>(this, kReflectModule).setAttackMul(1.0f);
+            reinterpret_cast<ItemVtableHypB4*>(this)->unkB4();
+        }
+        if (static_cast<u32>(statusKind - Status::Lost) <= 1) {
+            if (prevStatusKind == 5 && statusKind == 7 && work->getInt(0x1000001C) > 0) {
+                work->onFlag(0x22000000);
+                v->attack.setSpeedPowerAdd(itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD6F, 0));
+                v->attack.setSpeedPowerMul(itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD70, 0));
+            }
+            v->hit.setWhole(3, 0);
+            setPickUpAreaRequest(false);
+            setVisibilityWhole(true);
+            if (statusKind == 7) {
+                switch (m_kind) {
+                    case Item_PokeBall:
+                        intrudeLogAttackInfo(v->team.getTeamOwnerId(), 0x6B);
+                        break;
+                    case Item_AssistTrophy:
+                        intrudeLogAttackInfo(v->team.getTeamOwnerId(), 0x6C);
+                        break;
+                    default:
+                        if ((v->intWork.at(8) & 0x8000) != 0) {
+                            intrudeLogAttackInfo(v->team.getTeamOwnerId(), 0x6D);
+                        }
+                        break;
+                }
+            }
+        }
+        if (prevStatusKind == 5) {
+            work->setInt(-1, 0x1000001C);
+            if (!v->workManage.isFlag(0x22000000) && (v->intWork.at(8) & 0x10000F) != 0) {
+                v->attack.setSpeedPowerAdd(0.0f);
+                v->attack.setSpeedPowerMul(0.0f);
+                v->attack.setPowerMul(1.0f);
+            }
+        }
+        if (statusKind == Status::Lost) {
+            reqLostEffect();
+        }
+    }
+}
+
+// The item's attack hit something: the strongest hit of the frame is remembered; off a shield the direction the item
+// bounces in is worked out. A hit that is only a rebound of two attacks ends here, everything else causes hit stop.
+void BaseItem::notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* accesser) {
+    ItemView* v = reinterpret_cast<ItemView*>(this);
+    if (power > m_strongestAttackPower) {
+        m_strongestAttackPower = power;
+        m_attackHitTaskId = collisionLog->m_taskId;
+    } else if (static_cast<u32>(m_attackHitTaskId) == 0xFFFFFFFF) {
+        m_attackHitTaskId = collisionLog->m_taskId;
+    }
+    switch (collisionLog->m_kind) {
+        case 1:
+            break;
+        case 2:
+            v->isShieldNormalValid = false;
+            if (m_moduleAccesser->getSituationModule().getKind() == 2) {
+                soCollisionAttackModule& attack = m_moduleAccesser->getCollisionAttackModule();
+                if (attack.getData(collisionLog->m_damageIndex, false)->m_shapeType == 0) {
+                    soCollisionShieldModule* shield = soExternalValueAccesser::getCollisionShieldModule(
+                        dynamic_cast<StageObject*>(gfTask::getTask(collisionLog->m_taskId)));
+                    if (shield->isHop(collisionLog->_35) == true) {
+                        float cosAngle;
+                        float angle = 0.017453292f * shield->getHopAngle(collisionLog->_35);
+                        cosAngle = cos(angle);
+                        v->shieldNormal.m_x = cosAngle * shield->getLR(0);
+                        v->shieldNormal.m_y = static_cast<float>(sin(angle));
+                        v->isShieldNormalValid = true;
+                    } else {
+                        Vec3f center = shield->getCenterPos(collisionLog->m_collsionIndex, collisionLog->_35);
+                        Vec3f hitPos;
+                        hitPos.m_x = collisionLog->m_pos.m_x;
+                        hitPos.m_y = collisionLog->m_pos.m_y;
+                        hitPos.m_z = collisionLog->m_pos.m_z;
+                        Vec2f normal;
+                        normal.m_x = hitPos.m_x - center.m_x;
+                        normal.m_y = hitPos.m_y - center.m_y;
+                        float length = normal.length();
+                        if (length > 0.00001f) {
+                            normal *= 1.0f / length;
+                            Vec2f speed = attack.getSpeed();
+                            if (57.29578f * normal.angle(&speed) < 135.0f) {
+                                v->shieldNormal.m_x = normal.m_x;
+                                v->shieldNormal.m_y = normal.m_y;
+                                v->isShieldNormalValid = true;
+                            }
+                        }
+                    }
+                }
+            }
+            break;
+        case 0:
+            if (moduleAccesser.getStatusModule().getStatusKind() == 5 || (v->intWork.at(8) & 0x4000) != 0) {
+                gfTask* task = gfTaskScheduler::getInstance()->getTaskById(
+                    static_cast<gfTask::Category>(collisionLog->m_taskCategory), collisionLog->m_taskId);
+                if (task != NULL) {
+                    float reboundX = 0.0f;
+                    float reboundY = 0.0f;
+                    if (!accesser->getCollisionAttackModule().checkRebound(accesser, &dynamic_cast<StageObject&>(*task), collisionLog, power,
+                                                                          &reboundX, &reboundY)) {
+                        return;
+                    }
+                }
+            }
+            break;
+    }
+    int hitStop = soDamageUtilActor::calcHitStopFrame(accesser, power, 1.0f, 1.0f,
+                                                     v->attack.getData(collisionLog->m_damageIndex, collisionLog->m_isAbsolute), 0);
+    if (m_hitStopFrames < hitStop) {
+        m_hitStopFrames = hitStop;
+    }
+}
+
+// The item breaks open: what it contains is drawn from the common item sheet and created at the given offset from the item.
+// The sheet is loaded in steps, one per call. A peanut hands its scale to what it creates, and at most four seeds of the
+// same owner are kept.
+void BaseItem::lotCreate(itGenId genId, const Vec2f* offset) {
+    itGenSheetKind sheet(static_cast<Stages::srStageKind>(0xFF), 0);
+    if (!itManager::getInstance()->isCompItemGenArchive(sheet)) {
+        itManager::getInstance()->preloadItemGenArchive(sheet, 0);
+    } else if (!itManager::getInstance()->isCompItemKindArchiveFromGenArchive(sheet)) {
+        itManager::getInstance()->preloadItemKindArchiveFromGenArchive(sheet, 2);
+    } else {
+        ItemView* v = reinterpret_cast<ItemView*>(this);
+        soWorkManageModuleImpl* work = &v->workManage;
+        int createOwnerTaskId = m_createOwnerTaskId;
+        int ownerTaskId = -1;
+        Vec2f center = v->ground.getCenterPos(0);
+        Vec3f pos;
+        pos.m_y = center.m_y + offset->m_y;
+        pos.m_x = center.m_x + offset->m_x;
+        pos.m_z = 0.0f;
+        if (m_kind == Item_PokeBall || m_kind == Item_AssistTrophy) {
+            ownerTaskId = v->team.getTeamOwnerId();
+        }
+        if (m_kind == Item_DiddyKong_Peanut) {
+            soArrayVector<BaseItem*, 10> items;
+            if (itManager::getInstance()->safeLotCreateItem(&items, sheet, genId, &Vec3f(center, 0.0f), &pos,
+                                                            createOwnerTaskId, ownerTaskId, m_lotCreateKind) == 3) {
+                for (int i = 0; i < items.size(); i++) {
+                    float scale = v->posture.getOwnerScale();
+                    BaseItem* item = items.at(i);
+                    reinterpret_cast<ItemView*>(item)->posture.setOwnerScale(scale);
+                    reinterpret_cast<ItemVtableHypB4*>(item)->unkB4();
+                }
+                int i;
+                int excess = itManager::getInstance()->getItemNum(Item_DiddyKong_Peanut_Seed, 0, createOwnerTaskId, -1) - 4;
+                for (i = 0; i < excess; i++) {
+                    itManager::getInstance()->removeItemOld(Item_DiddyKong_Peanut_Seed, 0, createOwnerTaskId, -1);
+                }
+            }
+        } else if (itManager::getInstance()->safeLotCreateItem(sheet, genId, &Vec3f(center, 0.0f), &pos,
+                                                               createOwnerTaskId, ownerTaskId, m_lotCreateKind) == 2) {
+            work->onFlag(0x22000006);
+        }
     }
 }
 
@@ -1739,36 +2020,39 @@ void BaseItem::updateScaleAnim() {
         }
         float low = work->getFloat(Instance::Work::Float_Scale_Anim_Min);
         float high = work->getFloat(Instance::Work::Float_Scale_Anim_Max);
-        if (type != Scale::Anim_Interpolate) {
-            if (type < 3) {
-                if (type == Scale::Anim_Loop) {
-                    scale = static_cast<float>(cos(static_cast<float>(static_cast<int>(counter)) * 0.7f)) * 0.3f + 0.9f;
-                } else if (0 < type) {
-                    float rate = static_cast<float>(static_cast<int>(counter)) * 0.05f;
-                    if (rate < 1.0f) {
-                        rate = 1.0f - (1.0f - rate) * (1.0f - rate);
-                    }
-                    scale = rate * 0.5f + 0.5f;
-                    if (scale >= 1.0f) {
-                        work->setInt(Scale::Anim_None, Instance::Work::Int_Scale_Anim_Type);
-                        work->setInt(0, Instance::Work::Int_Scale_Anim_Counter);
-                        scale = 1.0f;
-                    }
+        switch (type) {
+            case Scale::Anim_Loop:
+                scale = static_cast<float>(cos(static_cast<float>(static_cast<int>(counter)) * 0.7f)) * 0.3f + 0.9f;
+                break;
+            case Scale::Anim_Small_To_Normal: {
+                float rate = static_cast<float>(static_cast<int>(counter)) * 0.05f;
+                if (rate < 1.0f) {
+                    rate = 1.0f - (1.0f - rate) * (1.0f - rate);
                 }
+                scale = rate * 0.5f + 0.5f;
+                if (scale >= 1.0f) {
+                    scale = 1.0f;
+                    work->setInt(Scale::Anim_None, Instance::Work::Int_Scale_Anim_Type);
+                    work->setInt(0, Instance::Work::Int_Scale_Anim_Counter);
+                }
+                break;
             }
-        } else {
-            float rate = static_cast<float>(static_cast<int>(counter)) / static_cast<float>(static_cast<int>(limit));
-            scale = low * (1.0f - rate) + high * rate;
+            case Scale::Anim_Interpolate: {
+                float rate = static_cast<float>(static_cast<int>(counter)) / static_cast<float>(static_cast<int>(limit));
+                scale = low * (1.0f - rate) + high * rate;
+                break;
+            }
+            case Scale::Anim_Keep:
+                break;
         }
-        float base = scale;
+        float axisScale = scale;
         if (node == 0) {
-            scale = base * v->posture.getScale();
+            axisScale = scale * v->posture.getScale();
         }
-        Vec3f nodeScale;
-        nodeScale.m_x = nodeScale.m_y = nodeScale.m_z = scale;
+        Vec3f nodeScale(axisScale, axisScale, axisScale);
         moduleAccesser.getModelModule().setNodeScale(node, &nodeScale);
-        work->setFloat(base, Instance::Work::Float_Scale_Anim_Now);
-        if (static_cast<int>(limit) >= 0 && static_cast<int>(limit) <= static_cast<int>(counter)) {
+        work->setFloat(scale, Instance::Work::Float_Scale_Anim_Now);
+        if (static_cast<int>(limit) >= 0 && static_cast<int>(counter) >= static_cast<int>(limit)) {
             work->setInt(Scale::Anim_Keep, Instance::Work::Int_Scale_Anim_Type);
             work->setInt(0, Instance::Work::Int_Scale_Anim_Counter);
             work->setInt(-1, Instance::Work::Int_Scale_Anim_Counter_Limit);
@@ -1778,6 +2062,14 @@ void BaseItem::updateScaleAnim() {
 
 // Items that end up outside the dead area (or too high, or far away in the "Free" mode) are lost; the mode comes from the
 // item manager (the field at +0x50) and the item parameters.
+// The absolute value as MSL's <cmath> writes it (a double helper under the float one); <math.h> only declares fabsf.
+static inline double absoluteDouble(double x) {
+    return __fabs(x);
+}
+static inline float absolute(float x) {
+    return absoluteDouble(x);
+}
+
 void BaseItem::processGameProc() {
     ItemView* v = reinterpret_cast<ItemView*>(this);
     m_customizer->onProcessGameProc(this);
@@ -1799,7 +2091,7 @@ void BaseItem::processGameProc() {
                 dead = -1;
             }
             bool outside = false;
-            if (dead != -1 || v->posture.getPos().m_y > 300.0f) {
+            if (dead != -1 || v->posture.getPos().m_z > 300.0f) {
                 outside = true;
             }
             if (outside) {
@@ -1823,8 +2115,7 @@ void BaseItem::processGameProc() {
         }
         if (*reinterpret_cast<int*>(reinterpret_cast<u8*>(itManager::getInstance()) + 0x50) == 2) {
             Vec3f far = v->posture.getPos();
-            if (4096.0f < static_cast<float>(__fabs(far.m_x)) || 4096.0f < static_cast<float>(__fabs(far.m_y)) ||
-                4096.0f < static_cast<float>(__fabs(far.m_z))) {
+            if (absolute(far.m_x) > 4096.0f || absolute(far.m_y) > 4096.0f || absolute(far.m_z) > 4096.0f) {
                 v->status.changeStatusRequest(6, &moduleAccesser);
             }
         }
@@ -1848,20 +2139,18 @@ void BaseItem::processFixPosition() {
     }
     if (soSlow::getInstance()->isEstimate() == 1) {
         int timer = work->getInt(0x1000000B);
-        if (0 < timer) {
-            int left = timer - 1;
-            work->setInt(left, 0x1000000B);
-            if (left == 0) {
+        if (timer > 0) {
+            work->setInt(--timer, 0x1000000B);
+            if (timer == 0) {
                 work->setInt(1, Instance::Work::Int_Bound_Flag);
                 v->animCmd.resetInterpreter2(0.0f, 5, &moduleAccesser, 2);
                 v->animCmd.interpretCmd1(2.0f, 5, &moduleAccesser);
             }
         }
         timer = work->getInt(0x1000000C);
-        if (0 < timer) {
-            int left = timer - 1;
-            work->setInt(left, 0x1000000C);
-            if (left == 0) {
+        if (timer > 0) {
+            work->setInt(--timer, 0x1000000C);
+            if (timer == 0) {
                 work->setInt(2, Instance::Work::Int_Bound_Flag);
                 v->animCmd.resetInterpreter2(0.0f, 5, &moduleAccesser, 2);
                 v->animCmd.interpretCmd1(2.0f, 5, &moduleAccesser);
@@ -1873,34 +2162,26 @@ void BaseItem::processFixPosition() {
         }
         if (work->isFlag(Instance::Work::Flag_Reflect_Ground)) {
             int reflectCount = work->getInt(0x10000017);
-            reflectCount = reflectCount + 1;
-            work->setInt(reflectCount, 0x10000017);
+            work->setInt(++reflectCount, 0x10000017);
             if ((v->intWork.at(8) & 0x4000) == 0) {
                 v->animCmd.resetInterpreter2(0.0f, 4, &moduleAccesser, 1);
             }
             if (moduleAccesser.getStatusModule().getStatusKind() == 5) {
-                u32 scaleBits = v->intWork.at(8) & 0x10000F;
-                u32 scaled = -scaleBits >> 31;
+                bool scaled = (v->intWork.at(8) & 0x10000F) != 0;
                 if (m_kind == 0x57) {
-                    scaled = 0;
+                    scaled = false;
                 }
-                if (scaled != 0) {
+                if (scaled) {
                     float power = v->attack.getPowerMulStatus();
                     float mul = itValueAccesserGlobal.getFloat(&moduleAccesser, 0xD62, 0);
                     v->attack.setPowerMulStatus(power * mul);
                 }
                 if ((v->intWork.at(8) & 0x815D01) == 0) {
                     int limit = itValueAccesserGlobal.getInt(&moduleAccesser, 0x59DA, 0);
-                    if (limit <= reflectCount) {
+                    if (reflectCount >= limit ||
+                        (reflectCount > 1 && randi(100) < itValueAccesserGlobal.getInt(&moduleAccesser, 0x59DB, 0))) {
                         v->status.changeStatusRequest(6, &moduleAccesser);
                         return;
-                    }
-                    if (1 < reflectCount) {
-                        int chance = itValueAccesserGlobal.getInt(&moduleAccesser, 0x59DB, 0);
-                        if (randi(100) < chance) {
-                            v->status.changeStatusRequest(6, &moduleAccesser);
-                            return;
-                        }
                     }
                 }
             }
@@ -1911,8 +2192,7 @@ void BaseItem::processFixPosition() {
         updateScaleAnim();
         int life;
         if (soSlow::getInstance()->isEstimate() == 1 && (life = work->getInt(0x1000000A)) > 0) {
-            life = life - 1;
-            work->setInt(life, 0x1000000A);
+            work->setInt(--life, 0x1000000A);
             if (moduleAccesser.getStatusModule().getStatusKind() != 2) {
                 int a = itValueAccesserGlobal.getInt(&moduleAccesser, 0x59DD, 0);
                 int b = itValueAccesserGlobal.getInt(&moduleAccesser, 0x59DC, 0);
@@ -1922,7 +2202,7 @@ void BaseItem::processFixPosition() {
                     diff = 0;
                 }
                 if (diff == 0 && v->areaInstances.size() > 2) {
-                    v->area.enableArea(2, *(reinterpret_cast<u8*>(this) + kPickUpAreaRequested), -1);
+                    v->area.enableArea(2, embedded<bool>(this, kPickUpAreaRequested), -1);
                 }
             }
         }
@@ -2382,6 +2662,47 @@ void* BaseItem::getIndefinite(u32 id) {
 
 // The resource reference lives at 0x920: its embedded module is at 0x92C and the active pointer at 0x944.
 // Outer when that pointer does not address the embedded module.
+// The item leaves the node it was attached to (thrown, dropped, ...): its posture is taken over from the node, its scale
+// from the holder, and with adjustPosture it is placed so that its hold node stays where it was.
+void BaseItem::removeModelConstraint(soModuleAccesser* accesser, int statusKind, bool adjustPosture) {
+    BaseItem& item = dynamic_cast<BaseItem&>(*accesser->m_stageObject);
+    if (accesser->getLinkModule().isModelConstraint() == true && item.m_kind != Item_AssistTrophy) {
+        ItemView* v = reinterpret_cast<ItemView*>(&item);
+        if (adjustPosture == true) {
+            accesser->getLinkModule().adjustModelConstraintPosture(&Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f));
+        } else {
+            accesser->getLinkModule().adjustModelConstraintPosture(2, &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f));
+        }
+        if (itValueAccesserGlobal.getInt(&item.moduleAccesser, 0x5B6D, 0) == 1) {
+            float scale = 1.0f;
+            if ((v->intWork.at(8) & 0x1000) != 0) {
+                scale = accesser->getLinkModule().getLinkScale();
+            }
+            accesser->getPostureModule().setOwnerScale(scale);
+            accesser->getLinkModule().setAttribute(Link::No_Have, static_cast<soLinkConnection::Attribute>(2), false);
+        }
+        accesser->getLinkModule().removeModelConstraint(true);
+        if (item.m_customizer->onRemoveModelConstraint(&item, statusKind)) {
+            Vec3f rot(0.0f, 0.0f, 0.0f);
+            if (statusKind == 5 && (v->intWork.at(8) & 4) != 0) {
+                rot.m_z -= 75.0f * accesser->getPostureModule().getLr();
+            }
+            accesser->getPostureModule().setRot(&rot, 0);
+        }
+        if (adjustPosture == true) {
+            accesser->getPostureModule().updateRotYLr();
+            reinterpret_cast<ItemVtableHypB4*>(&item)->unkB4();
+            Vec3f pos = accesser->getPostureModule().getPos();
+            int node = accesser->getWorkManageModule().getInt(0x10000007);
+            Vec3f nodePos = accesser->getModelModule().getNodeGlobalPosition(node, false);
+            accesser->getPostureModule().setPos(&(pos + (pos - nodePos)));
+        } else {
+            accesser->getPostureModule().updateRotYLr();
+            reinterpret_cast<ItemVtableHypB4*>(&item)->unkB4();
+        }
+    }
+}
+
 bool BaseItem::isUseOuterRes() {
     soResourceModule* active = *reinterpret_cast<soResourceModule**>(reinterpret_cast<u8*>(this) + 0x944);
     soResourceModule* embeddedRes = reinterpret_cast<soResourceModule*>(reinterpret_cast<u8*>(this) + 0x92C);
@@ -2926,132 +3247,6 @@ extern "C" void fn_27_2852B0(Object* self) {
         self->module.setScale(other->module.getScale());
     } else {
         fn_27_8D454((char*)self + 0xB8, getTeamOwnerId__23soExternalValueAccesserFPC11StageObject(self));
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_28E29C {
-extern "C" void setupThrowAttack__8BaseItemFffP5Vec3f(void* self, void* arg, float f1, float f2);
-extern "C" void removeModelConstraint__8BaseItemFP16soModuleAccesserib(void* self, int a, int b);
-
-class A {
-public:
-    virtual void a0(); virtual void a1(); virtual void a2(); virtual void a3();
-    virtual void a4(); virtual void a5();
-};
-
-class B {
-public:
-    virtual void b0(); virtual void b1(); virtual void b2(); virtual void b3();
-    virtual void b4();
-    virtual void s7(int, int, float);
-    virtual void b6(); virtual void b7(); virtual void b8(); virtual void b9();
-    virtual void b10(); virtual void b11(); virtual void b12(); virtual void b13();
-    virtual void b14(); virtual void b15(); virtual void b16();
-    virtual int s19(int);
-    virtual void s20(int);
-};
-
-class C {
-public:
-    virtual void c0(); virtual void c1(); virtual void c2();
-    virtual void s5(int, void*);
-};
-
-class D {
-public:
-    virtual void d0(); virtual void d1();
-    virtual unsigned int* s4(int);
-};
-
-#define F10(p) virtual void p##0(); virtual void p##1(); virtual void p##2(); virtual void p##3(); virtual void p##4(); virtual void p##5(); virtual void p##6(); virtual void p##7(); virtual void p##8(); virtual void p##9();
-
-class E {
-public:
-    F10(e) F10(f) F10(g) F10(h)
-    virtual void e40();
-    virtual void s43(float*);
-    virtual void e42(); virtual void e43(); virtual void e44();
-    virtual void s47();
-    virtual void e46();
-    virtual void s49();
-};
-
-struct LblBase {
-    int a;
-};
-
-class Lbl : public LblBase {
-public:
-    virtual void l0(); virtual void l1(); virtual void l2(); virtual void l3();
-    virtual void l4();
-    virtual void s7(void*, int, int);
-};
-
-extern "C" Lbl itValueAccesserGlobalStorage;
-
-class H {
-public:
-    F10(h) virtual void h10(); virtual void h11(); virtual void h12();
-    virtual void h13(); virtual void h14(); virtual void h15();
-    virtual int s18();
-};
-
-struct V2r {
-    float y;
-    float x;
-};
-
-struct Mid {
-    char pad[0x70];
-    H* h;
-};
-
-struct Frame {
-    char pad0[0xCC];
-    char cc[4];
-    char pad1[0x1A4 - 0xD0];
-    Mid* mid;
-    char pad2[0xDB4 - 0x1A8];
-    A a;
-    char pad3[0x15C0 - 0xDB8];
-    E e;
-    char pad4[0x297C - 0x15C4];
-    D d;
-    char pad5[0x2AAC - 0x2980];
-    B b;
-    char pad6[0x2C34 - 0x2AB0];
-    C c;
-};
-
-extern "C" void fn_27_28E29C(Frame* arg0, int unused, float farg0, float farg1, float* arg2) {
-    V2r local;
-    V2r copy;
-
-    arg0->a.a5();
-    setupThrowAttack__8BaseItemFffP5Vec3f(arg0, arg2, farg0, farg1);
-    removeModelConstraint__8BaseItemFP16soModuleAccesserib(arg0->cc, 5, 0);
-    local.y = arg2[0];
-    local.x = arg2[1];
-    arg0->b.s7(0, 0x1000001C, local.y);
-    arg0->c.s5(5, arg0->cc);
-    if (arg0->mid->h->s18() == 5) {
-        arg0->b.s20(0x22000000);
-        if (arg0->b.s19(0x22000000) != 0) {
-            if (!(*arg0->d.s4(8) & 0x4c00)) {
-                float x = local.x;
-                float y = local.y;
-                copy.x = x;
-                copy.y = y;
-                arg0->e.s43(&copy.y);
-                Lbl* lp = &itValueAccesserGlobalStorage;
-                lp->s7(arg0->cc, 0xD6F, 0);
-                arg0->e.s47();
-                lp->s7(arg0->cc, 0xD70, 0);
-                arg0->e.s49();
-            }
-        }
     }
 }
 }

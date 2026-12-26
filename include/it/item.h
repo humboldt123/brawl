@@ -315,6 +315,8 @@ public:
     // HYPOTHESIS: original formal ordering and pointer qualifiers. The native
     // entries take a velocity pointer and facing; throwAttack also takes power.
     void throwAttack(float lr, Vec3f* velocity, float powerMulStatus);
+    // The same throw from the given position; also releases a model constraint to the holder.
+    void throwAttack(float lr, Vec3f* position, Vec3f* velocity, float powerMulStatus);
     void fall(Vec3f* velocity, float lr);
     virtual void processUpdate();
     virtual void processMapCorrection();
@@ -414,9 +416,9 @@ public:
     void setRenderPriority(u8 priority); // Added locally: sora_melee 0x28E7B4 (st_heal)
 #ifdef IT_SEND_TOUCH_MESSAGE_U8
     // The touch result is a byte that callers switch on (it_customizer reads 1 and 2).
-    u8 sendTouchMessage(int taskId, Vec3f* pos, float);
+    u8 sendTouchMessage(int taskId, const Vec3f* pos, float);
 #else
-    bool sendTouchMessage(int taskId, Vec3f* pos, float);
+    bool sendTouchMessage(int taskId, const Vec3f* pos, float);
 #endif
 
     // Members implemented in mo_melee/sora_melee/it/it_item.cpp.
@@ -430,6 +432,8 @@ public:
     float getInhaledCount();
     void setSmashPlateFigurelized(int figurelized);
     void requestLost();
+    // HYPOTHESIS: parameters, read off the body (the name is the map's).
+    void lotCreate(itGenId genId, const Vec2f* offset);
     void born();
     Vec3f getPos();
     Vec3f getRot();
@@ -467,7 +471,7 @@ public:
     void reqLostEffect();
     // HYPOTHESIS: read off the call sites in appear; the speed argument is a plain 2D speed.
     void appear1(float rate, Vec3f* speed);
-    void setupThrowAttack(float lr, float powerMulStatus, Vec3f* direction);
+    void setupThrowAttack(float lr, float powerMulStatus, const Vec3f* direction);
     bool onShield();
     bool onReflect();
     // HYPOTHESIS: parameter meaning read off the call to setModelConstraintPosOrt.

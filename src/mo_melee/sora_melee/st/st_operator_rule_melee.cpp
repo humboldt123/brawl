@@ -2169,7 +2169,7 @@ u8 getMyAID__7NetworkFv();
 int getPlayerLive__19muWifiInterfaceTaskFi(void*, int);
 void setFighterOperationType__9ftManagerFiSc(ftManager*, int, int);
 void setFighterOperationCpuType__9ftManagerFii(ftManager*, int, u8);
-void setCpuRank__5aiMgrFiSc(void*, int, u8);
+void setCpuRank__5aiMgrFii(void*, int, u8);
 void setSyncCommand__13ipKeyRecorderFUli(void*, u8, u16);
 }
 struct Flags { u8 a : 5; u8 b : 1; u8 c : 2; };
@@ -2188,7 +2188,7 @@ inline int handleEntry(u8* ent, u8* self, int i) {
         if (act != -1) {
             setFighterOperationType__9ftManagerFiSc(g_ftManager, act, 1);
             setFighterOperationCpuType__9ftManagerFii(g_ftManager, act, ent[0xB6]);
-            setCpuRank__5aiMgrFiSc(g_aiMgr, i, ent[0xB7]);
+            setCpuRank__5aiMgrFii(g_aiMgr, i, ent[0xB7]);
         }
     } else {
         ent[0x99] = 3;

@@ -41,7 +41,7 @@ class soGeneralTermManager
 public:
     soGeneralTerm* m_generalTerms;
     s16* m_indices;
-    u16 _unk08;
+    s16 m_freeIndex; // first free entry (-1: none); the free entries are linked through m_indices
     s16 m_numGeneralTerms;
     // Same as m_generalTerms?
     soGeneralTerm* m_generalTerms2;
@@ -49,9 +49,15 @@ public:
     s16* m_indices2;
 
 #ifdef SO_GENERAL_TERM_MANAGER_IMPL // needs Heaps (memory.h), which this header does not include
-    soGeneralTermManager() : m_generalTerms(NULL), m_indices(NULL), _unk08(0), m_numGeneralTerms(-1) { }
+    soGeneralTermManager() : m_generalTerms(NULL), m_indices(NULL), m_freeIndex(0), m_numGeneralTerms(-1) { }
     ~soGeneralTermManager() { }
     void initialize(int num, Heaps::HeapType heapType);
+#endif
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // HYPOTHESIS: names. The terms of one transition form a list through m_indices; the free ones hang off m_freeIndex.
+    bool isValidIndex(s16 index) const;
+    s16 allocate(s16 listIndex);
+    void release(s16 index);
 #endif
 };
 static_assert(sizeof(soGeneralTermManager) == 0x14, "Class is wrong size!");

@@ -39,7 +39,8 @@ struct AiClBlock {
     // m_flags 0x100 / 0x200 skip the left / right one).
     float m_wallTopL;   // 0x30
     float m_wallTopR;   // 0x34
-    char unk38[5];
+    void* m_via;        // 0x38: HYPOTHESIS: what the route comes from: the block before this one, or the ladder (gfArea) between them
+    s8 m_viaKind;       // 0x3C: HYPOTHESIS: how to get here (aiMgr::chk_goto_blk): the sign is the side, 15 and 16 = by the ladder
     s8 m_lr;            // 0x3D: HYPOTHESIS: the way (+1 right / -1 left) to leave the block towards the goal (aiInput::md_hammer)
     u8 m_teamMask;      // 0x3E: teams (bit per team) the danger flag applies to
     u8 unk3F;

@@ -447,6 +447,9 @@ struct ItemSlot258 : ItemSlotPad {
 template <class T> static inline T& itManagerField(itManager* manager, int offset) {
     return *reinterpret_cast<T*>(reinterpret_cast<char*>(manager) + offset);
 }
+template <class T> static inline const T& itManagerField(const itManager* manager, int offset) {
+    return *reinterpret_cast<const T*>(reinterpret_cast<const char*>(manager) + offset);
+}
 
 // Kinds that share another kind's lottery group map to that group's kind (-3 and out-of-range kinds map to themselves).
 static inline int lotGroupKindOf(int kind) {
@@ -709,7 +712,7 @@ BaseItem* itManager::findLowPriorityItemInstance() {
     return best;
 }
 
-int itManager::getItemKindArchiveId(int kind) {
+int itManager::getItemKindArchiveId(int kind, u32 variation) {
     if (itManagerField<u8>(this, 0x14A0) != 0) {
         if (kind == -3) {
             return -1;
@@ -1261,25 +1264,28 @@ float itManager::getLotValue(float base, int kind) {
 }
 
 // The item Kirby gets from a Pokemon-less basic lottery: the item switch minus the kinds Kirby cannot copy.
-ItemKind itManager::getLotKirbyNormalItemKind() {
+ItemKind itManager::getLotKirbyNormalItemKind() const {
+    const u32* open = reinterpret_cast<const u32*>(&m_itemSwitch);
     u32 words[6];
-    words[1] = itManagerField<u32>(this, 0x11A0);
-    words[1] &= ~0x800;
-    words[1] &= ~0x80000;
-    words[3] = itManagerField<u32>(this, 0x11A8);
-    words[0] = itManagerField<u32>(this, 0x119C);
-    words[0] &= ~0x800;
-    words[0] &= ~0x800000;
-    words[4] = itManagerField<u32>(this, 0x11AC);
-    words[2] = itManagerField<u32>(this, 0x11A4) & ~1;
-    words[5] = itManagerField<u32>(this, 0x11B0);
+    words[1] = open[1];
+    words[0] = open[0];
+    words[2] = open[2];
+    words[3] = open[3];
+    words[4] = open[4];
+    words[5] = open[5];
+    words[2] &= ~1;        // Item_Food
+    words[1] &= ~0x800;    // Item_BlastBox
+    words[1] &= ~0x80000;  // Item_Sticker
+    words[0] &= ~0x800;    // Item_CD
+    words[0] &= ~0x800000; // Item_Trophy
     itGenSheetKind sheet = getRandBasicItemSheet();
-    itGenSheetKind sheets[3] = { sheet, sheet, sheet };
-    return getLotOneItemKind(sheets, static_cast<itGenId>(10000), reinterpret_cast<ItemSwitch*>(words), false);
+    ItemKind item = getLotOneItemKind(sheet, static_cast<itGenId>(10000), reinterpret_cast<ItemSwitch*>(words), false);
+    return item;
 }
 
 // The food item Kirby gets for his Tabemono (eat) lottery: only the food kinds the item switch allows.
-ItemKind itManager::getLotKirbyTabemonoItemKind() {
+ItemKind itManager::getLotKirbyTabemonoItemKind() const {
+    const u32* open = reinterpret_cast<const u32*>(&m_itemSwitch);
     u32 words[6];
     words[0] = lbl_27_data_7419C;
     words[1] = lbl_27_data_7419C;
@@ -1287,21 +1293,21 @@ ItemKind itManager::getLotKirbyTabemonoItemKind() {
     words[3] = lbl_27_data_7419C;
     words[4] = lbl_27_data_7419C;
     words[5] = lbl_27_data_7419C;
-    if ((itManagerField<u32>(this, 0x11A4) & 1) != 0) {
-        words[2] = lbl_27_data_7419C | 1;
+    if ((open[2] & 1) != 0) {
+        words[2] |= 1;
     }
-    if ((itManagerField<u32>(this, 0x11A0) & 1) != 0) {
-        words[1] = lbl_27_data_7419C | 1;
+    if ((open[1] & 1) != 0) {
+        words[1] |= 1;
     }
-    if ((itManagerField<u32>(this, 0x119C) & 0x10000) != 0) {
-        words[0] = lbl_27_data_7419C | 0x10000;
+    if ((open[0] & 0x10000) != 0) {
+        words[0] |= 0x10000;
     }
-    if ((itManagerField<u32>(this, 0x11A0) & 0x10) != 0) {
-        words[1] = words[1] | 0x10;
+    if ((open[1] & 0x10) != 0) {
+        words[1] |= 0x10;
     }
     itGenSheetKind sheet = getRandBasicItemSheet();
-    itGenSheetKind sheets[3] = { sheet, sheet, sheet };
-    return getLotOneItemKind(sheets, static_cast<itGenId>(10000), reinterpret_cast<ItemSwitch*>(words), false);
+    ItemKind item = getLotOneItemKind(sheet, static_cast<itGenId>(10000), reinterpret_cast<ItemSwitch*>(words), false);
+    return item;
 }
 
 static inline bool isSameSheetStage(itGenArchive* cur, const itGenSheetKind& sheet) {
@@ -1554,7 +1560,7 @@ static inline bool isSameSheetKindRef(const itGenSheetKind& a, const itGenSheetK
 
 // Picks a stage's generator sheet at random from the loaded ones, skipping the two defaults, whose basic-item
 // parameters exist; falls back to the default sheet.
-itGenSheetKind itManager::getRandBasicItemSheet() {
+itGenSheetKind itManager::getRandBasicItemSheet() const {
     itGenSheetKind result = lbl_27_bss_6490;
     int level = m_genLevel;
     if (itManagerField<int>(this, 0x50) == 2) {
@@ -1567,7 +1573,7 @@ itGenSheetKind itManager::getRandBasicItemSheet() {
             itGenArchive* archive = genArchiveAt(i);
             if (archive != NULL && archive->isComp()) {
                 itGenSheetKind kind = archive->m_sheetKind;
-                itGenSheetKind first = archive->m_sheetKind;
+                itGenSheetKind first = kind;
                 if (!(first.m_stageKind == lbl_27_bss_6490.m_stageKind && (u32)first.m_levelId == (u32)lbl_27_bss_6490.m_levelId) &&
                     !(kind.m_stageKind == lbl_27_bss_6498.m_stageKind && (u32)kind.m_levelId == (u32)lbl_27_bss_6498.m_levelId) && archive->getGenParam(10000, level) != NULL) {
                     result = kind;
@@ -2113,14 +2119,19 @@ void itManager::finish() {
 
 // HYPOTHESIS: the figure manager keeps a list at +8 (capacity through virtual slot 0x3C) and the number of figure
 // textures to preload at +0x310.
-static inline int figureListCapacity(void* figureManager) {
-    typedef int (*CapacityFn)(void*);
-    void* list = (u8*)figureManager + 8;
-    return (*(CapacityFn**)list)[0x3C / 4](list);
+static inline void setFigurePreloadMax(itFigureManager* figureManager, int max) {
+    figureManager->m_preloadMax = max;
+    if (max > figureManager->m_archives.capacity()) {
+        figureManager->m_preloadMax = figureManager->m_archives.capacity();
+    } else if (max < 0) {
+        figureManager->m_preloadMax = 0;
+    }
 }
 
 // Starts a match of the given mode: opens the item switch from the global item settings, and sets how many figure
 // textures to preload and the spawn bookkeeping for the mode (HYPOTHESIS: 0xFF0 = preload frame budget).
+// BYTES: the limits stay in a saved register across the capacity calls, so propagation is off here (TIPS.md).
+#pragma opt_propagation off
 void itManager::start(int mode) {
     itManagerField<int>(this, 0x4C) = 5;
     itManagerField<int>(this, 0x50) = mode;
@@ -2133,73 +2144,65 @@ void itManager::start(int mode) {
         stageKind = 0xFF;
     }
     itManagerField<u32>(this, 0x54) = stageKind;
-    u32 i = 0;
     itManagerField<u32>(this, 0x119C) = lbl_27_data_7419C;
     itManagerField<u32>(this, 0x11A0) = lbl_27_data_7419C;
     itManagerField<u32>(this, 0x11A4) = lbl_27_data_7419C;
     itManagerField<u32>(this, 0x11A8) = lbl_27_data_7419C;
     itManagerField<u32>(this, 0x11AC) = lbl_27_data_7419C;
     itManagerField<u32>(this, 0x11B0) = lbl_27_data_7419C;
-    do {
+    for (u32 i = 0; (int)i < NUM_IT_KINDS; i++) {
         bool allowed = fn_8005136C(i);
         if (i >= NUM_IT_KINDS) {
             fprintf(__files + 0xA0, lbl_27_data_79068);
             abort();
         }
-        u32 bit = 1 << (i & 31);
-        u32* word = (u32*)((u8*)this + (i >> 5) * 4);
+        u32 wordIndex = i / 32;
+        u32 bit = 1 << (i % 32);
         if (allowed) {
-            word[0x119C / 4] |= bit;
+            reinterpret_cast<u32*>(&m_itemSwitch)[wordIndex] |= bit;
         } else {
-            word[0x119C / 4] &= ~bit;
+            reinterpret_cast<u32*>(&m_itemSwitch)[wordIndex] &= ~bit;
         }
-        i++;
-    } while ((int)i < NUM_IT_KINDS);
+    }
     itManagerField<int>(this, 0x147C) = 0;
     itManagerField<u8>(this, 0x1008) = 0;
     switch (mode) {
     case 3: {
-        void* figureManager = m_figureManager;
+        itFigureManager* figureManager = static_cast<itFigureManager*>(m_figureManager);
         itManagerField<int>(this, 0xFF0) = 0x2D;
-        *(int*)((u8*)figureManager + 0x310) = 6;
-        if (figureListCapacity(figureManager) < 6) {
-            *(int*)((u8*)figureManager + 0x310) = figureListCapacity(figureManager);
-        }
+        int preloadMax = 6;
+        setFigurePreloadMax(figureManager, preloadMax);
         m_genLevel = (itGenParam::Level)2;
         static_cast<itFigureManager*>(m_figureManager)->preloadFigureTex(-16, true);
         break;
     }
     case 2: {
-        void* figureManager = m_figureManager;
+        itFigureManager* figureManager = static_cast<itFigureManager*>(m_figureManager);
         itManagerField<u8>(this, 0x1008) = 1;
         itManagerField<int>(this, 0xFF0) = 0x28;
-        *(int*)((u8*)figureManager + 0x310) = 6;
-        if (figureListCapacity(figureManager) < 6) {
-            *(int*)((u8*)figureManager + 0x310) = figureListCapacity(figureManager);
-        }
+        int preloadMax = 6;
+        setFigurePreloadMax(figureManager, preloadMax);
         break;
     }
     case 4: {
-        void* figureManager = m_figureManager;
+        itFigureManager* figureManager = static_cast<itFigureManager*>(m_figureManager);
         itManagerField<int>(this, 0xFF0) = 10;
-        *(int*)((u8*)figureManager + 0x310) = 0;
-        if (figureListCapacity(figureManager) < 0) {
-            *(int*)((u8*)figureManager + 0x310) = figureListCapacity(figureManager);
-        }
+        int preloadMax = 0;
+        setFigurePreloadMax(figureManager, preloadMax);
         break;
     }
+    case 1:
     default: {
-        void* figureManager = m_figureManager;
+        itFigureManager* figureManager = static_cast<itFigureManager*>(m_figureManager);
         itManagerField<int>(this, 0xFF0) = 0x28;
-        *(int*)((u8*)figureManager + 0x310) = 6;
-        if (figureListCapacity(figureManager) < 6) {
-            *(int*)((u8*)figureManager + 0x310) = figureListCapacity(figureManager);
-        }
+        int preloadMax = 6;
+        setFigurePreloadMax(figureManager, preloadMax);
         m_genLevel = (itGenParam::Level)2;
         break;
     }
     }
 }
+#pragma opt_propagation reset
 
 // Remembers the startup archive description (HYPOTHESIS: seven words; the figure manager constructor reads two of them).
 // MATCH-ONLY: __restrict lets the argument loads move above the store that opens the function.

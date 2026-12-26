@@ -28,6 +28,11 @@ void fn_27_116CCC(ftEntry* entry, u32 a, u32 b);
 // original's data label.
 extern const u8 lbl_27_rodata_1E18[];
 
+// HYPOTHESIS: the inline that builds one CPU-capable controller (the arguments are evaluated before the allocation).
+static inline aiInput* createInput(u32 contNo, int entryId, int player, int kind, s8 state, aiInput* parent, Heaps::HeapType heap) {
+    return new (heap) aiInput(contNo, entryId, player, kind, state, parent, heap);
+}
+
 ftInput::ftInput(ftEntry* entry, Heaps::HeapType heap) {
     m_entry = entry;
     unk0_80 = false;
@@ -39,57 +44,31 @@ ftInput::ftInput(ftEntry* entry, Heaps::HeapType heap) {
     switch (entry->m_inputType) {
     case 0:
         switch (entry->m_characterKind) {
-        case Fighter_Nana: {
-            int kind = entry->m_instances[0].m_kind;
-            int player = entry->m_playerNo;
-            int entryId = entry->m_entryId;
-            int contNo = entry->m_contNo;
-            input = new (heap) aiInput(contNo, entryId, player, kind, 0, 0, heap);
-            player = entry->m_playerNo;
-            entryId = entry->m_entryId;
-            contNo = entry->m_contNo;
-            inputSub = new (heap) aiInput(contNo, entryId, player, Fighter_Nana, 1, input, heap);
+        case Fighter_Nana:
+            input = createInput(entry->m_contNo, entry->m_entryId, entry->m_playerNo, entry->m_instances[0].m_kind, 0, 0, heap);
+            inputSub = createInput(entry->m_contNo, entry->m_entryId, entry->m_playerNo, Fighter_Nana, 1, input, heap);
             break;
-        }
-        default: {
-            int kind = entry->m_instances[0].m_kind;
-            int player = entry->m_playerNo;
-            int entryId = entry->m_entryId;
-            int contNo = entry->m_contNo;
-            input = new (heap) aiInput(contNo, entryId, player, kind, 0, 0, heap);
+        default:
+            input = createInput(entry->m_contNo, entry->m_entryId, entry->m_playerNo, entry->m_instances[0].m_kind, 0, 0, heap);
             break;
-        }
         }
         break;
     case 1:
         switch (entry->m_characterKind) {
-        case Fighter_Nana: {
-            int kind = entry->m_instances[0].m_kind;
-            int player = entry->m_playerNo;
-            int entryId = entry->m_entryId;
-            int contNo = entry->m_contNo;
-            input = new (heap) aiInput(contNo, entryId, player, kind, 1, 0, heap);
-            player = entry->m_playerNo;
-            entryId = entry->m_entryId;
-            contNo = entry->m_contNo;
-            inputSub = new (heap) aiInput(contNo, entryId, player, Fighter_Nana, 1, input, heap);
+        case Fighter_Nana:
+            input = createInput(entry->m_contNo, entry->m_entryId, entry->m_playerNo, entry->m_instances[0].m_kind, 1, 0, heap);
+            inputSub = createInput(entry->m_contNo, entry->m_entryId, entry->m_playerNo, Fighter_Nana, 1, input, heap);
             break;
-        }
-        default: {
-            int kind = entry->m_instances[0].m_kind;
-            int player = entry->m_playerNo;
-            int entryId = entry->m_entryId;
-            int contNo = entry->m_contNo;
-            input = new (heap) aiInput(contNo, entryId, player, kind, 1, 0, heap);
+        default:
+            input = createInput(entry->m_contNo, entry->m_entryId, entry->m_playerNo, entry->m_instances[0].m_kind, 1, 0, heap);
             break;
-        }
         }
         break;
     }
     m_input = input;
     m_inputSub = inputSub;
-    g_aiMgr->setCpuType(entry->m_playerNo, entry->m_cpuType);
-    aiMgr::setEnablePlayer(entry->m_playerNo, 0, 1);
+    g_aiMgr->setCpuType(m_entry->m_playerNo, m_entry->m_cpuType);
+    aiMgr::setEnablePlayer(m_entry->m_playerNo, 0, 1);
 }
 
 ftInput::~ftInput() {
@@ -103,7 +82,7 @@ ftInput::~ftInput() {
     }
 }
 
-Input* ftInput::getInput() {
+Input* ftInput::getInput() const {
     if (m_input == 0) {
         // MATCH-ONLY: shares StageObject::getInput's null controller.
         StageObject* object = 0;
@@ -112,7 +91,7 @@ Input* ftInput::getInput() {
     return m_input;
 }
 
-Input* ftInput::getInputSub() {
+Input* ftInput::getInputSub() const {
     if (m_inputSub == 0) {
         // MATCH-ONLY: shares StageObject::getInput's null controller.
         StageObject* object = 0;
@@ -121,12 +100,8 @@ Input* ftInput::getInputSub() {
     return m_inputSub;
 }
 
-void ftInput::fn_27_1241D8(int unk) {
-    if (unk != 0) {
-        unk0_80 = true;
-    } else {
-        unk0_80 = false;
-    }
+// Hands the enable state to the AI manager and the entry, then refreshes the manager's global switch.
+inline void ftInput::updateEnable() {
     int enable = 0;
     int player = m_entry->m_playerNo;
     if (unk0_80 && unk8 != 0) {
@@ -143,66 +118,21 @@ void ftInput::fn_27_1241D8(int unk) {
         }
         fn_27_116CCC(m_entry, enable, state == 0);
     }
-    ftEntryManager* manager = g_ftEntryManager;
-    s32 count = 0;
-    s32 num = manager->m_entryArrayVector.size();
-    for (s32 i = 0; i < num; i++) {
-        ftInput* input = manager->m_entryArrayVector.at(i)->m_input;
-        bool active = false;
-        if (input->unk0_80) {
-            if (input->unk8 != 0) {
-                active = true;
-            }
-        }
-        if (active) {
-            count++;
-        }
-    }
-    if (count == 0) {
-        aiMgr::setEnable(0);
+    syncManager();
+}
+
+void ftInput::setEnable(int enable) {
+    if (enable != 0) {
+        unk0_80 = true;
     } else {
-        aiMgr::setEnable(1);
+        unk0_80 = false;
     }
+    updateEnable();
 }
 
 void ftInput::setWhole(int status) {
     unk8 = status;
-    int enable = 0;
-    int player = m_entry->m_playerNo;
-    if (unk0_80 && (u8)status != 0) {
-        enable = 1;
-    }
-    aiMgr::setEnablePlayer(player, enable, 1);
-    if (fn_27_11581C(m_entry) == 0) {
-        aiMgr* mgr = g_aiMgr;
-        int state;
-        if (player < 0 || (u32)player >= 14) {
-            state = -1;
-        } else {
-            state = mgr->m_chrState[player];
-        }
-        fn_27_116CCC(m_entry, enable, state == 0);
-    }
-    ftEntryManager* manager = g_ftEntryManager;
-    s32 count = 0;
-    s32 num = manager->m_entryArrayVector.size();
-    for (s32 i = 0; i < num; i++) {
-        ftInput* input = manager->m_entryArrayVector.at(i)->m_input;
-        bool active = false;
-        if (input->unk0_80) {
-            if (input->unk8 != 0) {
-                active = true;
-            }
-        }
-        if (active) {
-            count++;
-        }
-    }
-    if (count == 0) {
-        aiMgr::setEnable(0);
-    } else {
-        aiMgr::setEnable(1);
-    }
+    updateEnable();
 }
 
 void ftInput::fn_27_1244CC() {
@@ -242,9 +172,8 @@ void ftInput::fn_27_1244CC() {
     }
 }
 
-// The map also names an ftOwner helper setType__7ftInputFSc, so this one keeps its address name.
-extern "C" void fn_27_1246B4(ftInput* self, s8 type) {
-    g_aiMgr->set_ai_player(self->m_entry->m_playerNo, type, 0, -1);
+void ftInput::setType(s8 type) {
+    g_aiMgr->set_ai_player(m_entry->m_playerNo, type, 0, -1);
 }
 
 void ftInput::setCpuType(int cpuType) {
@@ -255,7 +184,7 @@ int ftInput::getCpuType() {
     return g_aiMgr->getCpuType(m_entry->m_playerNo);
 }
 
-void ftInput::setCpuRank(s8 rank) {
+void ftInput::setCpuRank(int rank) {
     g_aiMgr->setCpuRank(m_entry->m_playerNo, rank);
 }
 
@@ -298,13 +227,7 @@ void ftInput::syncManager() {
     s32 num = manager->m_entryArrayVector.size();
     for (s32 i = 0; i < num; i++) {
         ftInput* input = manager->m_entryArrayVector.at(i)->m_input;
-        bool active = false;
-        if (input->unk0_80) {
-            if (input->unk8 != 0) {
-                active = true;
-            }
-        }
-        if (active) {
+        if (input->isEnable()) {
             count++;
         }
     }
@@ -317,7 +240,7 @@ void ftInput::syncManager() {
 
 ftInstanceManager::~ftInstanceManager() { }
 
-Fighter* ftInstanceManager::create(ftCreate* create) {
+Fighter* ftInstanceManager::create(const ftCreate* create) {
     ftKind kind = create->m_kind;
     if (kind <= -1 || kind >= Fighter_Count) {
         return 0;
@@ -339,9 +262,9 @@ Fighter* ftInstanceManager::create(ftCreate* create) {
     return (Fighter*)info.unk14;
 }
 
-void ftInstanceManager::fn_27_1249D0(Fighter* fighter) {
+void ftInstanceManager::remove(Fighter* fighter) {
     for (s32 i = 0; i < m_instances.size(); i++) {
-        if ((u32)fighter == m_instances.at(i).unk14) {
+        if ((Fighter*)m_instances.at(i).unk14 == fighter) {
             delete (Fighter*)m_instances.at(i).unk14;
             m_instances.erase(i);
             return;

@@ -330,6 +330,11 @@ struct gmGlobalRecord {
         u16 unk98;
         char _9A[0x2];
 #ifdef MU_SELCHAR_UNIT_DECLS
+        struct TargetLevel {
+            u32 unk0_31 : 1; // HYPOTHESIS: the target smash level was played
+            u32 unk0_30 : 1;
+            u32 unk0_low : 30;
+        };
         union SelCharView {
             struct {
                 union {
@@ -358,12 +363,14 @@ struct gmGlobalRecord {
                         u16 : 2;
                     };
                 };
-                u8 _pad[0x30 - 2];
-                struct {
-                    u32 : 1;
-                    u32 unk0_30 : 1;
-                    u32 unk0_low : 30;
-                } unkCC[5];
+                union {
+                    u8 _pad[0x30 - 2];
+                    struct {
+                        u16 unk9E_13 : 3; // HYPOTHESIS: the highest target smash level that is open
+                        u16 : 13;
+                    };
+                };
+                TargetLevel unkCC[5];
             };
             struct {
                 u8 _pad0[4];
@@ -534,7 +541,7 @@ struct gmGlobalRecord {
         u16 unk0_11 : 1;
         u16 unk0_8 : 3;
         u16 unk0_5 : 3;
-        u16 : 3;
+        u16 unk0_2 : 3; // HYPOTHESIS: the highest target smash level that is open
         u16 unk0_1 : 1;
         u16 unk0_0 : 1;
         u16 unk2_15 : 1;
@@ -667,6 +674,7 @@ struct gmAdvData {
     struct PadInfo {
         union Flag {
             bool m_isSet;
+            u8 m_controllerType; // HYPOTHESIS: the kind of the controller (stOperatorAppearanceHelper stores gfPadStatus::m_controllerType)
             u32 m_word;
         } m_flag;
         s32 m_padNo;

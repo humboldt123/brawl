@@ -199,7 +199,8 @@ void ftIkeStatusUniqProcessSpecialS::setSearch(soModuleAccesser* moduleAccesser)
     data.m_unk14a = 0xf;
     data.m_unk14b = 0xf;
     data.m_unk14c = 0;
-    data.m_unk14d = 0;
+    data.m_logLife = 0;
+    data.m_isNoTeam = 0;
     data.m_unk14e = 0;
     data.m_unk14f = 0;
     moduleAccesser->getCollisionSearchModule().set(0, 0, &data);

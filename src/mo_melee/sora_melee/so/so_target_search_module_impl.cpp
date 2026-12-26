@@ -436,8 +436,8 @@ extern "C" void fn_27_AA000(fn27Outer* self) {
 // HYPOTHESIS: the cache holds the last ray (start, end) of a kind/flag pair with its hit position and normal; a
 // query within 0.1 units of both end points returns the stored hit.
 static inline bool isRayCacheHit(soTargetSearchRayCheckCache& cache, const Vec3f* start, const Vec3f* end, Vec3f* hitPos,
-                                 Vec3f* hitNormal, u8 kind, u8 flag) {
-    if (cache.unk31 != flag) {
+                                 Vec3f* hitNormal, u8 kind, bool isHit) {
+    if (cache.unk31 != isHit) {
         return false;
     }
     if (cache.unk30 != kind) {
@@ -455,12 +455,12 @@ static inline bool isRayCacheHit(soTargetSearchRayCheckCache& cache, const Vec3f
 }
 
 bool soTargetSearchModuleImpl::rayCheckCacheCheck(const Vec3f* start, const Vec3f* end, Vec3f* hitPos, Vec3f* hitNormal, u8 kind,
-                                                  u8 flag) {
+                                                  bool isHit) {
     if (m_rayCheckCacheArray->size() <= 0) {
         return false;
     }
     for (s32 i = 0; i < m_rayCheckCacheArray->size(); i++) {
-        if (isRayCacheHit(m_rayCheckCacheArray->at(i), start, end, hitPos, hitNormal, kind, flag) == true) {
+        if (isRayCacheHit(m_rayCheckCacheArray->at(i), start, end, hitPos, hitNormal, kind, isHit) == true) {
             return true;
         }
     }
@@ -468,7 +468,7 @@ bool soTargetSearchModuleImpl::rayCheckCacheCheck(const Vec3f* start, const Vec3
 }
 
 void soTargetSearchModuleImpl::rayCheckCacheSet(const Vec3f* start, const Vec3f* end, const Vec3f* hitPos, const Vec3f* hitNormal,
-                                                u8 kind, u8 flag) {
+                                                u8 kind, bool isHit) {
     s32 capacity = m_rayCheckCacheArray->capacity();
     s32 size = m_rayCheckCacheArray->size();
     if (capacity <= size) {
@@ -480,7 +480,7 @@ void soTargetSearchModuleImpl::rayCheckCacheSet(const Vec3f* start, const Vec3f*
     cache.unk18 = *hitPos;
     cache.unk24 = *hitNormal;
     cache.unk30 = kind;
-    cache.unk31 = flag;
+    cache.unk31 = isHit;
     m_rayCheckCacheArray->push(cache);
 }
 

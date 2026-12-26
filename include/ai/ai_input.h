@@ -61,11 +61,11 @@ public:
     u8 m_unk62;
     u8 m_unk63;
     s8 m_finalWait;        // 0x64: frames before final_check looks again (HYPOTHESIS: name)
-    u8 m_unk65;
+    s8 m_unk65;
     u8 m_unk66;
     s8 m_unk67;
     u16 m_unk68;
-    u16 m_unk6A;
+    s16 m_unk6A;          // 0x6A: HYPOTHESIS: frames for which change_md keeps the mode it chose last (m_unk6C)
     int m_unk6C;
     int m_unk70;
     s8 m_unk74;

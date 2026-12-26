@@ -8,6 +8,7 @@
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_shutdown_manager.h>
 #include <gm/gm_global.h>
+#include <gm/gm_stage_edit_data.h>
 #include <if/if_snap_save.h>
 #include <memory.h>
 #include <mu/mu_msg.h>
@@ -690,6 +691,92 @@ void IfSnapSaveTask::photoStepSavingInit(IfSnapSaveTask* task) {
     task->unk98 = 0;
     task->m_scanEnable = false;
     g_gfShutdownManager.unkD = false;
+}
+
+// HYPOTHESIS: returns the data block of a save section (nt_etc_checkdata.o).
+extern "C" u32 fn_80153810(nteSection* section);
+void gmAddStageEditCount(u32 count);
+// BYTES: the key is passed by value in the symbol, but the original hands over the record's own key without a copy.
+extern "C" void overwriteIf1000__12muCollectionFQ212muCollection7FileKeyii(muCollection* collection,
+                                                                          const muCollection::FileKey* key, int size,
+                                                                          int unk);
+
+// The save step: the confirmed snapshot, replay or stage is written through the collection (an edited stage that was
+// already saved is overwritten), and the result of the request picks the next step.
+s32 IfSnapSaveTask::photoStepSavingMain(IfSnapSaveTask* task) {
+    gmStageEditData* stageEdit;
+    bool isSaved;
+    u32 data;
+    u32 size;
+    switch (task->unk98) {
+    case 0:
+        if (g_gfHomeMenu->setBan(1, 5) && task->m_collection->m_busy == 0) {
+            if (task->unkD8 != 0) {
+                gmStageEditData* stageEdit = g_GameGlobal->m_stageEditData;
+                stageEdit->m_isNew = (task->unk68 == 0) == (stageEdit->m_cursor == 0);
+                task->unkD8 = stageEdit->m_isNew;
+            }
+            data = fn_80153810(&task->m_section);
+            size = task->m_section.getSize();
+            if (task->unkD8 != 0) {
+                overwriteIf1000__12muCollectionFQ212muCollection7FileKeyii(
+                    task->m_collection,
+                    reinterpret_cast<muCollection::FileKey*>(&g_GameGlobal->m_stageEditData->m_cursor), data, size);
+            } else {
+                // HYPOTHESIS: the arguments are the drive, the data and its size (see mu/mu_collection.h).
+                task->m_collection->write(reinterpret_cast<void*>(task->unk68 != 0), data, size);
+            }
+            task->unk98 = 1;
+        }
+        break;
+    case 1:
+        if (task->m_collection->m_busy == 0) {
+            stageEdit = g_GameGlobal->m_stageEditData;
+            isSaved = task->m_collection->m_result == 0;
+            if (task->unkD8 != 0 && isSaved) {
+                task->m_collection->erase(*reinterpret_cast<muCollection::FileKey*>(&stageEdit->m_cursor));
+                task->unk98 = 2;
+            } else {
+                task->m_scanEnable = true;
+                task->unk98 = 3;
+            }
+            if (isSaved || task->m_collection->m_result == 1) {
+                if (task->m_kind == 2 && task->unkD8 == 0) {
+                    gmAddStageEditCount(1);
+                }
+                if (isSaved) {
+                    stageEdit->m_isNew = true;
+                    task->unkD8 = 1;
+                    stageEdit->m_cursor = task->unk68 != 0;
+                    strcpy(stageEdit->m_name, task->m_collection->m_fileName.m_name);
+                }
+            } else {
+                stageEdit->m_isNew = false;
+                task->unkD8 = 0;
+            }
+        }
+        break;
+    case 2:
+        if (task->m_collection->m_busy == 0) {
+            task->m_scanEnable = true;
+            task->unk98 = 3;
+        }
+        break;
+    }
+    if (task->unk98 != 3) {
+        return task->m_step;
+    }
+    if (task->m_cursorState == 8 || task->m_cursorState == 3) {
+        return task->m_step;
+    }
+    task->m_scnGroup->Remove(task->m_objects[5]->m_sceneModel);
+    task->m_msg->printf(3, "");
+    if (task->m_collection->m_result != 0 && task->m_collection->m_result != 1) {
+        g_gfHomeMenu->setBan(0, 5);
+        g_gfShutdownManager.unkD = true;
+        return 5;
+    }
+    return 10;
 }
 
 void IfSnapSaveTask::photoStepDoneInit(IfSnapSaveTask* task) {

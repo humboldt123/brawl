@@ -57,31 +57,31 @@ class itKineticModuleImpl : public soKineticModuleImpl, public soStatusEventObse
     itKineticRotEnergy3f m_rotEnergy;                                           // 0x40
     itKineticEnergy3f m_moveEnergy;                                             // 0x8C
     itKineticEnergyGravity m_gravityEnergy;                                     // 0xD8
-    itKineticEnergy m_energy3;                                                  // 0xF8
+    itKineticEnergy m_groundEnergy;                                                  // 0xF8
     itKineticEnergy m_aiMoveEnergy;                                             // 0x130
     itKineticRotEnergy3f m_aiRotEnergy;                                         // 0x168
-    itKineticEnergy3f m_energy6;                                                // 0x1B4
-    itKineticEnergyStop m_energy7;                                              // 0x200
+    itKineticEnergy3f m_motionEnergy;                                                // 0x1B4
+    itKineticEnergyStop m_stopEnergy;                                              // 0x200
     soKineticEnergyJostle m_jostleEnergy;                                       // 0x23C
     soKineticEnergyGroundMovement m_groundMovementEnergy;                       // 0x250
     soKineticEnergyWindNormal m_windEnergy;                                     // 0x280
-    int m_unk2C0;                                                               // 0x2C0
-    int m_unk2C4;                                                               // 0x2C4
-    int m_unk2C8;                                                               // 0x2C8
+    u32 m_touchFlag;                                                               // 0x2C0
+    u32 m_prevTouchFlag;                                                               // 0x2C4
+    int m_prevSituationKind;                                                               // 0x2C8
     itParam::SlopeType m_slopeType;                                             // 0x2CC
-    int m_unk2D0;                                                               // 0x2D0
-    Vec2f m_unk2D4;                                                             // 0x2D4
-    Vec2f m_unk2DC;                                                             // 0x2DC
-    float m_unk2E4;                                                             // 0x2E4
-    float m_unk2E8;                                                             // 0x2E8
-    Vec2f m_unk2EC;                                                             // 0x2EC
-    bool m_unk2F4;                                                              // 0x2F4
-    Vec3f m_unk2F8;                                                             // 0x2F8
-    u8 m_unk304;                                                                // 0x304
-    u8 m_unk305;                                                                // 0x305
-    u8 m_unk306;                                                                // 0x306
-    u32 m_unk308;                                                               // 0x308
-    int m_unk30C;                                                               // 0x30C
+    int m_aiMoveMode;                                                               // 0x2D0
+    Vec2f m_aiFollowSpeed;                                                             // 0x2D4
+    Vec2f m_aiFollowAccelLimit;                                                             // 0x2DC
+    float m_aiTurnRate;                                                             // 0x2E4
+    float m_aiDistanceSpeedRate;                                                             // 0x2E8
+    Vec2f m_aiDir;                                                             // 0x2EC
+    bool m_isRotToAiDir;                                                              // 0x2F4
+    Vec3f m_baseRot;                                                             // 0x2F8
+    u8 m_skippedFrames;                                                                // 0x304
+    u8 m_maxSkippedFrames;                                                                // 0x305
+    u8 m_forceAirFrames;                                                                // 0x306
+    u32 m_touchDownFlags;                                                               // 0x308
+    int m_touchLineId;                                                               // 0x30C
     soInstanceManagerFullPropertyUniqImpl<soKineticEnergy*, 11> m_energyManager;// 0x310
 
     void initializeNormal(soModuleAccesser* moduleAccesser);
@@ -92,8 +92,14 @@ public:
     // HYPOTHESIS: public, the Green Shell customizer calls it.
     // HYPOTHESIS: parameter types follow the uses in the code (the map gives none); brake is passed by value.
     void setAIRotEnergy(Vec3f* rot, Vec3f brake, soModuleAccesser* moduleAccesser);
-    // HYPOTHESIS: placeholder member (no map name): the motion energy follows the translation of the animation.
-    void fn_27_2B6AE8(soModuleAccesser* moduleAccesser);
+    // The motion energy follows the translation of the animation.
+    void updateEnergyMotion(soModuleAccesser* moduleAccesser);
+    // HYPOTHESIS: parameter names (the member names are the map's). The AI move and direction update, the updates of the normal and
+    // the rolling kinetic types, and the reflection of a speed off the touched ground (returns the bound mask).
+    void updateAi(soModuleAccesser* moduleAccesser);
+    void updateNormal(soModuleAccesser* moduleAccesser);
+    u32 reflectSpeedBound(soModuleAccesser* moduleAccesser, Vec2f* speed, itParam::BoundMask boundFlag, bool isRolling);
+    void updateRolling(soModuleAccesser* moduleAccesser);
 #else
     char _0x38[4];
     itParam::KineticFlag m_kineticFlag;
@@ -104,8 +110,8 @@ public:
 #ifdef IT_KINETIC_MODULE_IMPL_FULL
     itKineticModuleImpl(soModuleAccesser* moduleAccesser);
 #endif
-    // HYPOTHESIS: placeholder member (no map name); it stores five vectors into the AI move energy at 0x130.
-    void fn_27_2B986C(Vec3f* a, Vec3f* b, Vec3f* c, Vec3f* d, Vec3f* e, soModuleAccesser* moduleAccesser);
+    // HYPOTHESIS: parameter types (the name is the map's); it stores five vectors into the AI move energy at 0x130.
+    void setAIMoveEnergy(Vec3f* a, Vec3f* b, Vec3f* c, Vec3f* d, Vec3f* e, soModuleAccesser* moduleAccesser);
     // HYPOTHESIS: name and parameters from itValueAccesser::getVariableFloatCore (Var_Float 1024), which reads the slope angle under the item.
     float getSlopeAngle(soModuleAccesser* moduleAccesser, int attribute);
     using soKineticModuleImpl::addSpeed;
@@ -121,15 +127,12 @@ public:
     virtual Vec3f getSumRotation(soKineticEnergy::AttributeFlag);
     virtual void mulSpeed(Vec3f* speed, soKineticEnergy::AttributeFlag);
     virtual void changeKinetic(int kineticType, soModuleAccesser* moduleAccesser);
-    virtual void addSpeed(soKineticEnergy::AttributeFlag attr, soModuleAccesser* moduleAccesser);
+    virtual void onDebugRender(Vec2f* pos, Vec2f* charSize);
     virtual void addSpeedOutside(soKineticEnergy::OutsideType, Vec3f* speed);
 
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
     virtual bool isObserv(char unk1);
 
-    // SHADOW of BrawlHeaders: onDebugRender is not a new slot of the item kinetic module (onProcessMapCorrection is at
-    // vtable +0xB0, addSpeed at +0xBC in BaseItem::processMapCorrection / addSpeed).
-    // virtual void onDebugRender(Vec2f*, Vec2f*);
     virtual void onProcessMapCorrection(soModuleAccesser* moduleAccesser);
     virtual void addRotation(const Vec3f* rot, soModuleAccesser* moduleAccesser);
     virtual void clearRotation();

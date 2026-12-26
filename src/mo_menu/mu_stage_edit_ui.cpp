@@ -142,7 +142,7 @@ extern void* g_sndSystem;
 extern char g_stageEditColumns[];
 void* getGlobalRecordMenuDatap__10GameGlobalFv(void*);
 void readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(void*, const char*, int, int, int);
-void fn_800151FC(void*, const char*, int, int, int, int);
+void readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(void*, const char*, int, int, int, int);
 int loadSoundGroup__9sndSystemF10SndGroupIDib(void*, int, int, int);
 
 void fn_5_924(char* self) {
@@ -174,7 +174,7 @@ void fn_5_924(char* self) {
     readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4778, d + 0x1e8, 0x2b, 0, 0);
     readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4780, d + 0x204, 0x2b, 0, 0);
     readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4784, d + 0x21c, 0x2b, 0, 0);
-    fn_800151FC(*(void**)(s + 0xC4788), d + 0x238, 0x2b, 0, 0, 0xff);
+    readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(*(void**)(s + 0xC4788), d + 0x238, 0x2b, 0, 0, 0xff);
     *(int*)(s + 0x10c) = loadSoundGroup__9sndSystemF10SndGroupIDib(g_sndSystem, 0x69, 1, 1);
 }
 }

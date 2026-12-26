@@ -177,7 +177,7 @@ void Weapon::activate(wnActivateDesc* desc) {
                 static_cast<wnGlowModuleIface*>(wnModuleAt(m_moduleAccesser, 0xC8))->setWhole(linkIndex);
             }
         }
-        if (m_moduleAccesser->getModelModule().isEnvMap() == true) {
+        if (m_moduleAccesser->getModelModule().isAddEnvMapMat() == true) {
             m_moduleAccesser->getLinkModule().setAttribute(3, static_cast<soLinkConnection::Attribute>(0xB), true);
             if (m_moduleAccesser->getLinkModule().isParentEnableEnvMap(3) == true) {
                 m_moduleAccesser->getModelModule().switchEnvMap(true);
@@ -195,7 +195,7 @@ void Weapon::activate(wnActivateDesc* desc) {
     unkA4Bit7 = 0;
     m_isInhaled = 0;
     m_keepOnReflectLimit = 0;
-    initialize();
+    updateLogAttackInfo();
     if (wnInfo::isFinal(m_subKind) == true) {
         g_wnFinalArticleCount++;
     }
@@ -664,7 +664,7 @@ static const float lbl_27_rodata_2780[4] = {0.3846154f, 14.0f, 0.05f, 80.0f};
 static const float lbl_27_rodata_2790[2] = {5.0f, 1.5f};
 static const float lbl_27_rodata_2798[1] = {30.0f};
 
-void Weapon::setHitStop(float power, int allowSdi, float minFrame) {
+void Weapon::setHitStop(float power, bool allowSdi, float minFrame) {
     int frames = soStopModuleImpl::calcHitStopFrame(power, lbl_27_rodata_2780[0], lbl_27_rodata_2790[0], minFrame, lbl_27_rodata_2798[0]);
     m_moduleAccesser->getStopModule().setHitStopFrame(frames, allowSdi);
 }

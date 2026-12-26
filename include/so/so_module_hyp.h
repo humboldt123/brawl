@@ -20,7 +20,7 @@ struct soPhysicsModuleHyp {
     virtual void unk0C();
     virtual void unk10();
     virtual void unk14();
-#ifdef FT_FIGHTER_FIELDS
+#if defined(FT_FIGHTER_FIELDS) || defined(WN_SIMPLE_UNIT)
     virtual void unk18(u32, void*, void*, int, int, void*, u8, int);
 #else
     virtual void unk18();

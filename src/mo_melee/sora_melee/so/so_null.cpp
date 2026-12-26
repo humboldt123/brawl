@@ -929,7 +929,7 @@ soShakeModuleNull::~soShakeModuleNull() { }
 
 // soStopModuleNull
 void soStopModuleNull::setHitStopFrameFix(s32) { }
-void soStopModuleNull::setHitStopFrame(u32, int) { }
+void soStopModuleNull::setHitStopFrame(u32, bool) { }
 s32 soStopModuleNull::getHitStopRealFrame() { return 0; }
 s32 soStopModuleNull::getHitStopFrame() { return 0; }
 void soStopModuleNull::update() { }
@@ -1521,7 +1521,7 @@ void soCameraModuleNull::reqQuake(QuakeKind, Vec3f*) { }
 void soCameraModuleNull::reqQuake(QuakeKind, soModuleAccesser*) { }
 void soCameraModuleNull::setQuake(bool) { }
 void soCameraModuleNull::zoomOut() { }
-void soCameraModuleNull::zoomIn(short, u32, Vec2f*, float) { }
+void soCameraModuleNull::zoomIn(int, u32, Vec2f, float) { }
 void soCameraModuleNull::unRegistCamera(u32) { }
 void soCameraModuleNull::addCameraRangeZoom(float, u32) { }
 void soCameraModuleNull::addCameraRangeRect(Rect2D*, u32) { }

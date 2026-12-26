@@ -1,3 +1,5 @@
+#include <if/if_wifipr_mngr.h>
+#include <snd/snd_system.h>
 #include <st/operator/st_operator_info.h>
 #define MU_WIFI_INTERFACE_TASK_INTERNAL
 #include <mu/wifi/mu_wifi_interface.h>
@@ -44,6 +46,8 @@ public:
     virtual u32 getEndType();
     virtual u32 getErrorLevel();
     virtual bool isError();
+
+    bool updateDispPlayerWifiMenuSeq(int area, bool isForced);
 };
 
 // TODO: clean up - the report format of the unit, referenced by its label until the unit's data is split.
@@ -133,8 +137,46 @@ u32 stOperatorInfoWifiPractice::getEndType() {
     return m_endType;
 }
 
-// TODO: clean up - placeholder fn_ name for the member at 0x25A3BC (sets up the Wi-Fi state of one player area).
-extern "C" void fn_27_25A3BC(stOperatorInfoWifiPractice* self, int area, int);
+// Shows the Wi-Fi state of one player area on the HUD when
+// it changed (or always, when forced; a forced update is silent). True when the area has any state but "accept".
+bool stOperatorInfoWifiPractice::updateDispPlayerWifiMenuSeq(int area, bool isForced) {
+    muWifiInterfaceTask* task = g_muWifiInterfaceTask;
+    IfWifiprMngr* mngr = g_IfWifiprMngr;
+    int state = task->getMeleeMenuSeq(area);
+    if (state == 0 && task->isCloseMatching()) {
+        state = 5;
+    }
+    if (isForced || state != m_11c[area]) {
+        m_11c[area] = state;
+        switch (state) {
+        case 0:
+            if (isForced) {
+                mngr->setPlayerWiFiStateAccept(area);
+            } else {
+                mngr->setPlayerWiFiStateEscape(area);
+                g_sndSystem->playSE(static_cast<SndID>(0x2052), -1, 0, 0, -1);
+            }
+            break;
+        case 1:
+            mngr->setPlayerWiFiStateSelChar(area);
+            g_sndSystem->playSE(static_cast<SndID>(0x2051), -1, 0, 0, -1);
+            break;
+        case 2:
+            mngr->setPlayerWiFiStateSelStage(area);
+            break;
+        case 3:
+            mngr->setPlayerWiFiStatePractice(area);
+            break;
+        case 4:
+            mngr->setPlayerWiFiStateMelee(area);
+            break;
+        case 5:
+            mngr->setPlayerWiFiStateNone(area);
+            break;
+        }
+    }
+    return m_11c[area] != 0;
+}
 
 // Tells the other machines this one is ready (AID info state 3), then sets up every player area that is not local.
 void stOperatorInfoWifiPractice::startOperator() {
@@ -147,7 +189,7 @@ void stOperatorInfoWifiPractice::startOperator() {
     task->sendAIDInfo(false, 0xfe);
     for (int i = 0; i < m_playerAreaNum; i++) {
         if (!task->isMyPlayerArea(i)) {
-            fn_27_25A3BC(this, i, 1);
+            updateDispPlayerWifiMenuSeq(i, true);
         }
     }
     m_isEnableOperation = true;

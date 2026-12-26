@@ -259,40 +259,6 @@ void* fn_27_254C44(void* self, int flag) {
 }
 
 // TODO: clean up, give variables real names
-namespace jj_254CF4 {
-extern "C" void ntSetStopCallback__8NtSharedFPFUsUc_v(int);
-extern "C" void ntSetExitCallback__8NtSharedFPFUcUsUc_v(void (*)(void*));
-extern "C" int fn_800CBCB0(int, int*);
-extern "C" int g_muWifiInterfaceTask;
-extern "C" char lbl_27_data_52B94[];
-extern "C" char lbl_27_data_52BD0[];
-extern "C" void OSReport(const char* fmt, ...);
-
-extern "C" void fn_27_254CF4(void* arg0) {
-    unsigned char* self = (unsigned char*)arg0;
-    int result;
-
-    if (self[0x49] != 0) {
-        result = fn_800CBCB0(g_muWifiInterfaceTask, (int*)(self + 0x68));
-        *(int*)(self + 0x64) = result;
-        if (result != 0) {
-            self[0x48] = 0;
-            self[0x49] = 0;
-            if (result <= 6) {
-                *(int*)(self + 0x50) = 2;
-                OSReport(lbl_27_data_52B94);
-            } else {
-                *(int*)(self + 0x50) = 1;
-                OSReport(lbl_27_data_52BD0);
-            }
-            ntSetStopCallback__8NtSharedFPFUsUc_v(0);
-            ntSetExitCallback__8NtSharedFPFUcUsUc_v(0);
-        }
-    }
-}
-}
-
-// TODO: clean up, give variables real names
 namespace jj_254ED0 {
 extern "C" {
 int isPreparedLoadAllStage__19muWifiInterfaceTaskFv(void*);

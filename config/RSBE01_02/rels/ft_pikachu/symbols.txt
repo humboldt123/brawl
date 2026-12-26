@@ -602,7 +602,7 @@ __dt__26soParamCustomizeModuleImplFv = .text:0x00013A4C; // type:function size:0
 __dt__22soParamCustomizeModuleFv = .text:0x00013AA8; // type:function size:0x40
 __ct__10soTeamImplFi = .text:0x00013AE8; // type:function size:0x58
 __dt__25soCollisionAttackAbsoluteFv = .text:0x00013B40; // type:function size:0x40
-fn_98_13B80 = .text:0x00013B80; // type:function size:0x454
+activate__16wnPikachuThunderFiiiPC5Vec3fP14wnPikachuCloudb = .text:0x00013B80; // type:function size:0x454
 onDeactivate__16wnPikachuThunderFv = .text:0x00013FD4; // type:function size:0xA0
 ref_log_group__16wnPikachuThunderFb = .text:0x00014074; // type:function size:0x70
 unref_log_group__16wnPikachuThunderFb = .text:0x000140E4; // type:function size:0x70
@@ -779,7 +779,7 @@ __dt__357soSelectInstanceHolder<306soArticleMediatorImpl<111soTypeList<76soInsta
 __dt__306soArticleMediatorImpl<111soTypeList<76soInstancePoolInfo<16wnPikachuThunder,4,16wnInstanceHolder,14soIntToType<0>>,18soTypeListNullType>,118soTypeList<83soArticleMediatorAssignmentInfo<14wnPikachuCloud,31soArticleMediatorAssignmentNull>,18soTypeListNullType>,23soKindInfoGeneric<2,12>,18soTypeListNullType>Fv = .text:0x00017434; // type:function size:0x70
 __dt__61wnArticleHierarchy<16wnPikachuThunder,3,18soInstancePoolRoot>Fv = .text:0x000174A4; // type:function size:0x64
 __dt__56wnArticlePool<16wnPikachuThunder,3,18soInstancePoolRoot>Fv = .text:0x00017508; // type:function size:0x60
-fn_98_17568 = .text:0x00017568; // type:function size:0x6C
+__dt__123soInstancePoolSub<76soInstancePoolInfo<16wnPikachuThunder,4,16wnInstanceHolder,14soIntToType<0>>,23soKindInfoGeneric<2,12>>Fv = .text:0x00017568; // type:function size:0x6C
 __dt__38wnArticleSubPool<16wnPikachuThunder,3>Fv = .text:0x000175D4; // type:function size:0x6C
 __dt__38wnArticleSubPool<16wnPikachuThunder,2>Fv = .text:0x00017640; // type:function size:0x6C
 __dt__38wnArticleSubPool<16wnPikachuThunder,1>Fv = .text:0x000176AC; // type:function size:0x60

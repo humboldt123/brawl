@@ -17,6 +17,7 @@
 #include <gf/gf_memory_util.h>
 #include <gm/gm_lib.h>
 #include <mt/mt_prng.h>
+#include <mt/mt_ps_minmax.h>
 #include <gr/collision/gr_collision.h>
 #include <gr/collision/gr_collision_test_types.h>
 #include <st/stage.h>
@@ -61,6 +62,27 @@ public:
 // Whether the segment from -> to crosses a collision other than ignore.
 static inline bool aiChkCross(const Vec2f& from, const Vec2f& to, AiClBlock* ignore) {
     return g_aiMgr->chk_cl_cross(const_cast<Vec2f*>(&from), const_cast<Vec2f*>(&to), 0xFF, NULL, ignore);
+}
+
+// The way from one block to the other when it is left on the side dir, 0 = none (see AiClBlock::m_viaKind).
+extern "C" s8 fn_27_1F0278(aiMgr* mgr, AiClBlock* from, AiClBlock* to, s8 dir, float jumpLength, float jumpHigh);
+
+static inline void aiSetPoint(float* outX, float* outY, float x, float y) {
+    *outX = x;
+    *outY = y;
+}
+
+// The box of a danger zone, its corners put in order.
+static inline void aiGetZoneBox(clAABBox2D* box, const aiDangerZone* zone) {
+    aiSetPoint(&box->m_unk1, &box->m_unk2, psMin(zone->m_minX, zone->m_maxX), psMin(zone->m_minY, zone->m_maxY));
+    aiSetPoint(&box->m_unk3, &box->m_unk4, psMax(zone->m_minX, zone->m_maxX), psMax(zone->m_minY, zone->m_maxY));
+}
+
+static inline void aiSetSegment(clSegment2D* segment, float x0, float y0, float x1, float y1) {
+    segment->m_p0Pos.m_x = x0;
+    segment->m_p0Pos.m_y = y0;
+    segment->m_p1Pos.m_x = x1;
+    segment->m_p1Pos.m_y = y1;
 }
 
 // Sets box from its corners.
@@ -430,22 +452,14 @@ void aiMgr::setDangerTeam(int index, int team) {
 bool aiMgr::chkDangerZone(Vec2f* pos, int team, u8 attr) {
     aiMgr* manager = g_aiMgr;
     if (manager->m_numDangerZones != 0) {
-        // MATCH-ONLY: the attribute bytes are read through a byte pointer that starts at the manager (m_dangerAttr is at
-        // +0x32C), and the zones through a float pointer; typed array indexing did not reproduce the loop (the original
-        // steps one pointer by 2 bytes and one by 0x28 per iteration). Two zones per iteration (the loop is unrolled by two).
-        u8* base = reinterpret_cast<u8*>(manager);
-        float* box = &manager->m_dangerZone[0].m_minX;
-        for (int i = 0; i < 12; i++, box += 10, base += 2) {
-            if (base[0x32C] != 0 && (team < 0 || *reinterpret_cast<int*>(&box[4]) != team)) {
-                if (attr == 0 || (attr & base[0x32C]) != 0) {
-                    if (!(pos->m_x > box[2]) && !(pos->m_x < box[0]) && !(pos->m_y > box[3]) && !(pos->m_y < box[1])) {
-                        return true;
-                    }
-                }
-            }
-            if (base[0x32D] != 0 && (team < 0 || *reinterpret_cast<int*>(&box[9]) != team)) {
-                if (attr == 0 || (attr & base[0x32D]) != 0) {
-                    if (!(pos->m_x > box[7]) && !(pos->m_x < box[5]) && !(pos->m_y > box[8]) && !(pos->m_y < box[6])) {
+        // MATCH-ONLY: the attribute bytes are read through a pointer that starts at the manager, not at m_dangerAttr.
+        const u8* base = reinterpret_cast<const u8*>(manager);
+        aiDangerZone* zone = manager->m_dangerZone;
+        for (int i = 0; i < NumDangerZones; base++, i++, zone++) {
+            if (base[offsetof(aiMgr, m_dangerAttr)] != 0 && (team < 0 || zone->m_team != team)) {
+                if (attr == 0 || (attr & base[offsetof(aiMgr, m_dangerAttr)]) != 0) {
+                    if (!(pos->m_x > zone->m_maxX) && !(pos->m_x < zone->m_minX) && !(pos->m_y > zone->m_maxY) &&
+                        !(pos->m_y < zone->m_minY)) {
                         return true;
                     }
                 }
@@ -821,15 +835,15 @@ void aiMgr::setCpuType(int player, int type) {
     }
 }
 
-void aiMgr::setCpuRank(int player, s8 rank) {
+void aiMgr::setCpuRank(int player, int rank) {
     if (m_aiInput != NULL && player >= 0 && player < 7) {
         aiInput* input = m_aiInput[player];
         if (input != NULL) {
             if (m_enable == 1 || m_cpuRankLock[player] < 0) {
                 aiInput* child = input->m_child;
-                input->m_par.setRank(rank, 0, (input->m_flags >> 15) & 1);
+                input->m_par.setRank((s8)rank, 0, (input->m_flags >> 15) & 1);
                 if (child != NULL) {
-                    child->m_par.setRank(rank, 0, (child->m_flags >> 15) & 1);
+                    child->m_par.setRank((s8)rank, 0, (child->m_flags >> 15) & 1);
                 }
             }
         }
@@ -1525,6 +1539,242 @@ AiClBlock* aiMgr::get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal
         gfHeapManager::free(points);
     }
     return via;
+}
+
+// The length of a vector (0 for a denormal).
+static inline float aiVecLength(const Vec2f& v, const float* pool) {
+    float lengthSq = v.m_x * v.m_x + v.m_y * v.m_y;
+    if (static_cast<float>(__fabs(lengthSq)) <= pool[28]) {
+        return pool[2];
+    }
+    return lengthSq * rsqrtf(lengthSq);
+}
+
+// Scores every usable block below the character: near and ahead of the character is good, near the opponents, on their
+// way or dangerous is bad.
+AiClBlock* aiMgr::get_safe_floor(aiInput* input, aiStat* stat) {
+    // MATCH-ONLY: the constants are read through the literal pool's label.
+    const float* const pool = lbl_27_rodata_2B80;
+    float bestScore = pool[76];
+    AiClBlock* best = NULL;
+    AiClBlock* block = m_blocks;
+    float high = aiParam::get_jump_high(reinterpret_cast<aiJumpPar*>(&input->m_par), stat);
+    float slope = aiParam::get_jump_length(reinterpret_cast<aiJumpPar*>(&input->m_par), stat) / high;
+    for (int i = 0; i < m_numBlocks; i++, block++) {
+        float score = pool[2];
+        if (!(block->m_flags & 2) || (block->m_flags & 0x10000)) {
+            continue;
+        }
+        Vec2f edge;
+        if (stat->m_pos.m_x < block->m_edgeL.m_x) {
+            edge = block->m_edgeL;
+        } else if (stat->m_pos.m_x > block->m_edgeR.m_x) {
+            edge = block->m_edgeR;
+        } else {
+            edge = stat->m_speed.m_x < pool[2] ? block->m_edgeL : block->m_edgeR;
+        }
+        if (stat->m_pos.m_y < edge.m_y) {
+            continue;
+        }
+        Vec2f diff(edge.m_x - stat->m_pos.m_x, edge.m_y - stat->m_pos.m_y);
+        if (stat->m_pos.m_x < block->m_edgeL.m_x || stat->m_pos.m_x > block->m_edgeR.m_x) {
+            if (__fabsf(diff.m_x) > slope * __fabsf(diff.m_y)) {
+                continue;
+            }
+        }
+        float dist = aiVecLength(diff, pool);
+        if (dist < pool[47]) {
+            score += pool[33] * (pool[47] - dist);
+        }
+        if (diff.m_x * stat->m_speed.m_x > pool[2]) {
+            score += pool[13];
+        }
+        int numOpponents = 0;
+        for (int j = 0; j < NumPlayers; j++) {
+            aiChrIdx idx;
+            idx.m_idx = j;
+            aiStat* other = get_aiStat(&idx);
+            // HYPOTHESIS: flag 0x8000 = out of the match, situation 0xF.
+            if (j != input->m_chrIdx.m_idx && !(other->m_flags & 0x8000) && other->m_situation != 0xF &&
+                other->m_unkCC != stat->m_unkCC) {
+                numOpponents++;
+            }
+        }
+        if (numOpponents > 0) {
+            for (int j = 0; j < NumPlayers; j++) {
+                aiChrIdx idx;
+                idx.m_idx = j;
+                aiStat* other = get_aiStat(&idx);
+                if (j == input->m_chrIdx.m_idx || (other->m_flags & 0x8000) || other->m_situation == 0xF ||
+                    other->m_unkCC == stat->m_unkCC) {
+                    continue;
+                }
+                // The end of the block that is away from the opponent.
+                Vec2f away;
+                if (other->m_pos.m_x < block->m_edgeL.m_x) {
+                    away = block->m_edgeR;
+                } else if (other->m_pos.m_x > block->m_edgeR.m_x) {
+                    away = block->m_edgeL;
+                } else {
+                    float speed = other->m_speed.m_x;
+                    float center = pool[33] * (block->m_edgeL.m_x + block->m_edgeR.m_x) - other->m_pos.m_x;
+                    if (__fabsf(speed) < pool[77] || __fabsf(center) > pool[19]) {
+                        away.m_x = (center < pool[2] ? block->m_edgeL : block->m_edgeR).m_x;
+                        away.m_y = (center < pool[2] ? block->m_edgeL : block->m_edgeR).m_y;
+                    } else {
+                        away = speed > pool[2] ? block->m_edgeL : block->m_edgeR;
+                    }
+                }
+                Vec2f way(away.m_x - other->m_pos.m_x, away.m_y - other->m_pos.m_y);
+                float length = aiVecLength(way, pool);
+                float point = pool[2];
+                point += length < pool[47] ? length : pool[47];
+                point += __fabsf(way.m_x) < pool[47] ? pool[33] * __fabsf(way.m_x) : pool[69];
+                score += pool[51] * point;
+                if (way.m_x * other->m_speed.m_x > pool[2]) {
+                    score += pool[78];
+                }
+                if (block == other->m_floor) {
+                    score += pool[17];
+                }
+                float x = away.m_x - stat->m_pos.m_x;
+                if (way.m_x * x > pool[2] && __fabsf(x) > __fabsf(way.m_x)) {
+                    aiChrIdx otherIdx;
+                    otherIdx.m_idx = j;
+                    float height = aiParam::get_height(&otherIdx);
+                    // HYPOTHESIS: not used by the shipped build.
+                    Vec2f toHead(other->m_pos.m_x - stat->m_pos.m_x, other->m_pos.m_y + height - stat->m_pos.m_y);
+                    if (way.m_x > slope * __fabsf(way.m_y)) {
+                        score += pool[79];
+                    }
+                }
+                way = Vec2f(away.m_x - stat->m_pos.m_x, away.m_y - stat->m_pos.m_y);
+                length = aiVecLength(way, pool);
+                if (length < pool[47]) {
+                    score += pool[33] * (pool[47] - length);
+                }
+                if (way.m_x * stat->m_speed.m_x > pool[2]) {
+                    score += pool[13];
+                }
+            }
+        }
+        if (block->m_flags & 0x1000) {
+            score += pool[80] * (numOpponents + 1);
+        } else if (block->chk_fl_danger(stat->m_team)) {
+            score += pool[81] * (numOpponents + 1);
+        }
+        if (bestScore < score) {
+            bestScore = score;
+            best = block;
+        }
+    }
+    return best;
+}
+
+// The side to leave by is the one that is further away, or the other one at random. A block that is dangerous for the
+// team is not crossed, nor is a danger zone of another team.
+bool aiMgr::chk_goto_blk(AiClBlock* from, AiClBlock* to, int team, float x, float jumpLength, float jumpHigh) {
+    // MATCH-ONLY: the constants are read through the literal pool's label.
+    const float* const pool = lbl_27_rodata_2B80;
+    int dir;
+    if (x < pool[33] * (from->m_edgeL.m_x + from->m_edgeR.m_x)) {
+        dir = 1;
+    } else {
+        dir = -1;
+    }
+    if (from == NULL || to == NULL) {
+        return false;
+    }
+    if (randf() < pool[85]) {
+        dir = -dir;
+    }
+    if (m_numDangerZones != 0) {
+        bool isCheck = true;
+        clSegment2D way;
+        if (dir > 0) {
+            aiSetSegment(&way, from->m_edgeR.m_x - pool[86], from->m_edgeR.m_y, pool[86] + to->m_edgeL.m_x, to->m_edgeL.m_y);
+        } else {
+            aiSetSegment(&way, pool[86] + from->m_edgeL.m_x, from->m_edgeL.m_y, to->m_edgeR.m_x - pool[86], to->m_edgeR.m_y);
+        }
+        if ((from->m_flags & 0x1000) || from->chk_fl_danger(team)) {
+            if (dir > 0) {
+                if (way.m_p0Pos.m_x > way.m_p1Pos.m_x) {
+                    isCheck = false;
+                }
+            } else {
+                if (way.m_p0Pos.m_x < way.m_p1Pos.m_x) {
+                    isCheck = false;
+                }
+            }
+        }
+        if (isCheck) {
+            aiDangerZone* zone = &m_dangerZone[8];
+            for (u32 i = 8; i < NumDangerZones; i++, zone++) {
+                if ((team < 0 || zone->m_team != team) && m_dangerAttr[i] != 0 && !(m_dangerAttr[i] & 4)) {
+                    clAABBox2D box;
+                    aiGetZoneBox(&box, zone);
+                    if (box.checkIntersect(way)) {
+                        return false;
+                    }
+                }
+            }
+            switch (m_stageKind) {
+            case 0x15:
+                zone = m_dangerZone;
+                for (int i = 0; i < 8; i++, zone++) {
+                    if (m_dangerAttr[i] != 0) {
+                        clAABBox2D box;
+                        aiGetZoneBox(&box, zone);
+                        if (box.checkIntersect(way)) {
+                            return false;
+                        }
+                    }
+                }
+                break;
+            }
+        }
+    }
+    dir -= dir * 2;
+    s8 kind = fn_27_1F0278(this, from, to, dir, jumpLength, jumpHigh);
+    if (kind == 0) {
+        dir -= dir * 2;
+        kind = fn_27_1F0278(this, from, to, dir, jumpLength, jumpHigh);
+        if (kind == 0) {
+            dir = 0;
+        }
+    }
+    switch (static_cast<s8>(kind < 0 ? -kind : kind)) {
+    case 15:
+    case 16:
+        to->m_via = g_aiLadderArea;
+        if (x < pool[33] * (g_aiLadderArea->m_aabBox.m_unk1 + g_aiLadderArea->m_aabBox.m_unk3)) {
+            dir = 1;
+        } else {
+            dir = -1;
+        }
+        break;
+    default:
+        if (kind != 0) {
+            if (kind > 0) {
+                if (x < to->m_edgeR.m_x) {
+                    dir = 1;
+                } else {
+                    dir = -1;
+                }
+            } else {
+                if (x < to->m_edgeL.m_x) {
+                    dir = 1;
+                } else {
+                    dir = -1;
+                }
+            }
+        }
+        to->m_via = from;
+        break;
+    }
+    to->m_viaKind = kind;
+    to->m_lr = dir;
+    return kind != 0;
 }
 
 // One step of the route search between floor blocks: every block still in the table that can be reached from

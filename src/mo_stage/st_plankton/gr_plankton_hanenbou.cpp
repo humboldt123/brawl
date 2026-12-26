@@ -253,13 +253,14 @@ bool grPlanktonHanenbou::checkWall() {
     if (chackLineCross(cur, prev, wallA, wallB, hit) == 0) {
         return false;
     }
+    float turn;
     float angle = getRadian(wallA[0], wallA[1], wallB[0], wallB[1]);
     float local[2] = { m_data->m_x - hit[0], m_data->m_y - hit[1] };
     getRotPos(-angle, local[0], local[1], local);
     getRotPos(angle, -local[0], local[1], local);
     float incoming = getRadian(m_data->m_x, m_data->m_y, m_data->m_prevX, m_data->m_prevY);
     float outgoing = getRadian(0.0f, 0.0f, local[0], local[1]);
-    float turn = outgoing - incoming;
+    turn = outgoing - incoming;
     float sine = nw4r::math::SinFIdx(turn * 40.743664f);
     float cosine = nw4r::math::CosFIdx(turn * 40.743664f);
     local[0] = m_data->m_speedX;
@@ -334,9 +335,9 @@ float grPlanktonHanenbou::getRadian(float x1, float y1, float x2, float y2) {
     }
     float angle;
     if (dy > dx) {
-        angle = 1.5707964f - nw4r::math::Atan2FIdx(dx, dy) * 0.024543693f;
+        angle = 1.5707964f - nw4r::math::Atan2Rad(dx, dy);
     } else {
-        angle = nw4r::math::Atan2FIdx(dy, dx) * 0.024543693f;
+        angle = nw4r::math::Atan2Rad(dy, dx);
     }
     return angle + (float)quadrant * 1.5707964f;
 }

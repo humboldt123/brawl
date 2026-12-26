@@ -1922,3 +1922,266 @@ void NtMatching::buddyFriendCallback(int index, void* param) {
     }
     netReport(lbl_8045FAFC, index);
 }
+
+extern "C" {
+void netReport__FPCce(const char*, ...);
+void netMinReport__FPCce(const char*, ...);
+void report__8NtReportFPCce(const char*, ...);
+void setErrorStatus__10NtMatchingFl(s32 error);
+extern char lbl_8045F7A8[];
+// HYPOTHESIS: the object whose words at 0xA8 and 0x1E0 tell that the session is busy.
+extern char* lbl_805A0390;
+}
+
+// HYPOTHESIS: checks the players of the running match against the expected ones: 0 fine, 1 nobody is left, 2 the
+// member set or the host changed.
+static inline int checkMatchMembers(NtMatching* matching, u8& bitmap) {
+    int status = g_NtMatchingStatus;
+    bool inMatch = false;
+    if (status >= 7 && status <= 9) {
+        inMatch = true;
+    }
+    if (!inMatch) {
+        return 0;
+    }
+    bitmap = g_muWifiInterfaceTask->getGlobalLiveAIDBitmap();
+    if (bitmap == 0) {
+        return 1;
+    }
+    bitmap &= g_NtAIDBitmap;
+    if (bitmap != matching->unk34A9) {
+        return 2;
+    }
+    if (lbl_8059E745 != 0xFF && lbl_8059E745 != matching->unk34A8) {
+        return 2;
+    }
+    return 0;
+}
+
+// Map name NtMatching::watchTask. HYPOTHESIS: the per frame watch of a match: it checks the members and, once a second, the sequence timeout.
+void NtMatching::watchTask() {
+    char* base = lbl_8045F7A8;
+    unk34A0++;
+    if (lbl_805A03E8 != 0) {
+        return;
+    }
+    if (unk34A4 != 0) {
+        u8 bitmap = 0;
+        int error = checkMatchMembers(this, bitmap);
+        if (error != 0) {
+            switch (error) {
+            case 1:
+                netReport__FPCce(base + 0x1364);
+                netMinReport__FPCce(base + 0x1380, error);
+                break;
+            case 2:
+                netReport__FPCce(base + 0x1390, unk34A9, bitmap);
+                netMinReport__FPCce(base + 0x13D8, unk34A9, bitmap);
+                break;
+            }
+            setErrorStatus__10NtMatchingFl(13);
+            muWifiInterfaceTask* task = g_muWifiInterfaceTask;
+            // HYPOTHESIS: the four bytes at 0x68 of the parent's AID info.
+            netReport__FPCce(base + 0x13F4, reinterpret_cast<u8*>(task->getSafeParentAIDInfo())[0x68],
+                             reinterpret_cast<u8*>(task->getSafeParentAIDInfo())[0x69],
+                             reinterpret_cast<u8*>(task->getSafeParentAIDInfo())[0x6A],
+                             reinterpret_cast<u8*>(task->getSafeParentAIDInfo())[0x6B]);
+        }
+    }
+    if (unk34A0 % 60 != 31) {
+        return;
+    }
+    bool busy = false;
+    if (*reinterpret_cast<int*>(lbl_805A0390 + 0xA8) == 6 && *reinterpret_cast<int*>(lbl_805A0390 + 0x1E0) == 0) {
+        busy = true;
+    }
+    if (busy) {
+        return;
+    }
+    watchNodeMissMatch();
+    if (unk3430 != 0 && OSGetTick() - unk3438 >= OS_SEC_TO_TICKS(unk3434)) {
+        netReport__FPCce(base + 0x1414, unk3430);
+        netMinReport__FPCce(base + 0x1458);
+        report__8NtReportFPCce(base + 0x1468);
+        setErrorStatus__10NtMatchingFl(13);
+    }
+}
+
+// HYPOTHESIS: the word at 0xFCC of the Wi-Fi interface task: a signed state above 24 other bits.
+struct NtParentState {
+    s32 m_state : 8;
+    u32 m_rest : 24;
+};
+
+static inline void requestShutdown(NtParentState* parent) {
+    if (parent->m_state < 4) {
+        parent->m_state = 5;
+    }
+}
+
+// The bitmap of the four players as a string of '0' and '1', the highest player first.
+static inline void makeBitmapText(char* text, u32 bitmap) {
+    for (int i = 0; i < 4; i++) {
+        text[3 - i] = ((bitmap >> i) & 1) + '0';
+    }
+    text[4] = 0;
+}
+
+// Map name NtMatching::watchNodeMissMatch. HYPOTHESIS: the watch of the mesh: while the set of connected players differs from the matched one it counts up,
+// asks for a shutdown of the session and finally reports the error.
+void NtMatching::watchNodeMissMatch() {
+    char* base = lbl_8045F7A8;
+    if (lbl_8059E742 >= 4) {
+        return;
+    }
+    if (lbl_8059E745 == lbl_8059E742) {
+        return;
+    }
+    u8 bitmap = g_muWifiInterfaceTask->getGlobalConnectAIDBitmap();
+    if (bitmap == 0) {
+        return;
+    }
+    if (bitmap != g_NtAIDBitmap) {
+        char mine[5];
+        char expected[5];
+        char connected[5];
+        makeBitmapText(mine, 1 << lbl_8059E742);
+        makeBitmapText(expected, g_NtAIDBitmap);
+        makeBitmapText(connected, bitmap);
+        netReport__FPCce(base + 0x147C, mine, expected, connected);
+        makeBitmapText(mine, 1 << lbl_8059E742);
+        makeBitmapText(expected, g_NtAIDBitmap);
+        makeBitmapText(connected, bitmap);
+        netMinReport__FPCce(base + 0x14B4, mine, expected, connected);
+        if (static_cast<s32>(unk342C) <= 30) {
+            unk342C++;
+        }
+        bool lost = ((1 << lbl_8059E742) & (bitmap ^ g_NtAIDBitmap)) != 0;
+        if (static_cast<s32>(unk342C) >= 15) {
+            NtParentState* parent =
+                reinterpret_cast<NtParentState*>(reinterpret_cast<u8*>(g_muWifiInterfaceTask) + 0xFCC);
+            if (parent->m_state < 4) {
+                if (lost) {
+                    requestShutdown(parent);
+                }
+            } else if (lost) {
+                netReport__FPCce(base + 0x14DC);
+                setErrorStatus__10NtMatchingFl(11);
+            }
+        }
+        if (static_cast<s32>(unk342C) >= 20) {
+            for (int aid = 3; aid >= 0; aid--) {
+                if (aid != lbl_8059E745 && (bitmap & (1 << aid))) {
+                    if (aid == lbl_8059E742) {
+                        netReport__FPCce(base + 0x1508);
+                        setErrorStatus__10NtMatchingFl(11);
+                    }
+                    break;
+                }
+            }
+        }
+        if (static_cast<s32>(unk342C) >= 30) {
+            netReport__FPCce(base + 0x1528);
+            setErrorStatus__10NtMatchingFl(11);
+        }
+    } else {
+        unk342C = 0;
+    }
+}
+
+// HYPOTHESIS: the status data a friend publishes, as the friend save keeps one for every friend; the split into
+// members follows the way the original copies it.
+struct NtFriendStatusData {
+    u8 unk0[8];
+    u8 unk8;
+    u8 unk9;
+    u8 unkA[0x30];
+    u8 unk3A;
+    u8 unk3B[0x4C];
+    u8 unk87;
+    u8 unk88;
+};
+static_assert(sizeof(NtFriendStatusData) == 0x89, "friend status data");
+
+// The friend data with its status records, which UnkFriendInfo only declares for the Wi-Fi interface task.
+struct NtFriendStatusView {
+    u8 _pad0[0x581];
+    NtFriendStatusData unk581[64];
+};
+
+// HYPOTHESIS: what was last seen of a friend (the records at 0x350 of the friend data).
+struct NtFriendSeen {
+    u8 m_isValid;
+    u8 m_isBuddy;
+    u8 m_status;
+    u8 unk3;
+};
+
+extern "C" {
+u8 DWC_GetFriendStatusData(const UnkFriendInfo::FriendData* data, void* statusData, int* size);
+int DWC_IsBuddyFriendData(const UnkFriendInfo::FriendData* data);
+int DWC_GetNumFriend(char*, int);
+void gmSetFriendCount__Fi(int count);
+}
+
+// HYPOTHESIS: looks at one friend of the roster per call and updates what the save knows about it.
+extern "C" void fn_8014A3A0() {
+    char* base = lbl_8045F7A8;
+    UnkFriendInfo* info = ntFriendInfo::getInstance()->getFriendInfo();
+    lbl_805A0434->unk3408 = DWC_GetNumFriend(reinterpret_cast<char*>(info->m_friendData), 64);
+    gmSetFriendCount__Fi(lbl_805A0434->unk3408);
+    int index = ++lbl_805A0434->unk340C % 64;
+    ntFriendInfo::getInstance()->lock();
+    UnkFriendInfo::FriendData* data = &info->m_friendData[index];
+    u8 isValid = DWC_IsValidFriendData(data);
+    NtFriendSeen* seen = &reinterpret_cast<NtFriendSeen*>(info->unk350)[index];
+    if (isValid != seen->m_isValid) {
+        seen->m_isValid = isValid;
+        if (!isValid) {
+            netReport__FPCce(base + 0xC30, index);
+            lbl_805A0434->deleteDisplayOrder(index, false);
+        } else {
+            netReport__FPCce(base + 0xC6C, index);
+        }
+        ntFriendInfo::getInstance()->setDirtyFlag(true);
+    }
+    if (!seen->m_isValid) {
+        ntFriendInfo::getInstance()->unlock();
+        return;
+    }
+    int size;
+    u8 status = DWC_GetFriendStatusData(data, lbl_805A0434->unk34AD, &size);
+    if (status != seen->m_status) {
+        seen->m_status = status;
+        ntFriendInfo::getInstance()->setDirtyFlag(true);
+    }
+    NtFriendStatusView* view = reinterpret_cast<NtFriendStatusView*>(info);
+    if (status == 0) {
+        if (view->unk581[index].unk87 == 0) {
+            if (DWC_GetFriendKey(&ntFriendInfo::getInstance()->getFriendInfo()->m_friendData[index]) == 0) {
+                view->unk581[index].unk87 = 2;
+            }
+        } else {
+            view->unk581[index].unk87 = 2;
+        }
+        ntFriendInfo::getInstance()->unlock();
+        return;
+    }
+    if (size == -1) {
+        netReport__FPCce(base + 0xC94, index);
+    } else if (static_cast<u32>(size) == sizeof(NtFriendStatusData)) {
+        if (memcmp(&view->unk581[index], lbl_805A0434->unk34AD, sizeof(NtFriendStatusData)) != 0) {
+            netReport__FPCce(base + 0xCC8, index);
+            view->unk581[index] = *reinterpret_cast<NtFriendStatusData*>(lbl_805A0434->unk34AD);
+            ntFriendInfo::getInstance()->setDirtyFlag(true);
+        }
+    } else if (size != 0) {
+        netReport__FPCce(base + 0xCE8, index, sizeof(NtFriendStatusData));
+    }
+    u8 isBuddy = DWC_IsBuddyFriendData(data);
+    if (isBuddy != seen->m_isBuddy) {
+        seen->m_isBuddy = isBuddy;
+        ntFriendInfo::getInstance()->setDirtyFlag(true);
+    }
+    ntFriendInfo::getInstance()->unlock();
+}

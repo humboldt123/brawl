@@ -40,6 +40,7 @@ struct aiChrIdx {
     s8 m_idx;
 
     aiChrIdx() : m_idx(-1) { }
+    aiChrIdx(s8 idx) : m_idx(idx) { }
 
     static int GetPlayerNo(const aiChrIdx* idx);
     static int GetFighterNo(const aiChrIdx* idx);
@@ -143,10 +144,7 @@ public:
     // HYPOTHESIS: builds or refreshes the floor blocks from the stage collision; 0 while they are not ready yet.
     int update_cl_blocks();
     void setCpuType(int player, int type);
-    void setCpuRank(int player, s8 rank);
-#ifdef FT_MANAGER_LOADER_ARGS
-    void setCpuRank(int player, u8 rank); // HYPOTHESIS: the stage loader passes the rank without sign extension
-#endif
+    void setCpuRank(int player, int rank);
     void regist_ai_child(int player, aiInput* input, int chrKind);
     static void setEnablePlayer(int player, int enable, int removeRefer);
     void removeTgtRefer(int player, int onlySelf);
@@ -180,7 +178,9 @@ public:
     // the int is the team that get_via_blk2_team forwards.
     AiClBlock* get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal, int team, float f1, float f2, float distWeight);
     AiClBlock* get_via_blk2_core(AiClBlock* goal, AiClBlock* from, AiClBlock** blocks, int team, float f1, float f2, float f3);
-    bool chk_goto_blk(AiClBlock* to, AiClBlock* from, int team, float f1, float f2, float f3); // HYPOTHESIS: bool return
+    // Whether a CPU at x on the block from can get to the block to; notes the way in to (m_via, m_viaKind, m_lr).
+    // HYPOTHESIS: bool return.
+    bool chk_goto_blk(AiClBlock* from, AiClBlock* to, int team, float x, float jumpLength, float jumpHigh);
 
     static bool isReady();
     static bool isReadyUpdate();

@@ -14,6 +14,9 @@
 #include <types.h>
 
 class ftOutsideEventObserver;
+class ftOwner;
+class soDamage;
+class soModuleAccesser;
 
 class ftOutsideEventPresenter : public soEventPresenter<ftOutsideEventObserver> {
     int m_entryId;
@@ -25,6 +28,8 @@ public:
 #endif
     virtual ~ftOutsideEventPresenter() { }
 
+    void onDamage(soDamage* damage, bool reaction, ftOwner* owner, soModuleAccesser* moduleAccesser);
+    void addDamage(soDamage* damage, ftOwner* owner, soModuleAccesser* moduleAccesser);
     void notifyEventPikminMakeBloomAll();
     void notifyOutsideEventKnockout();
     void notifyOutsideEventOnInput();

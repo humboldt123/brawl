@@ -538,6 +538,40 @@ Vec2f muSelCharHand::getControllerStick(int controllerNo) {
     return result;
 }
 
+// What is under the hand: the parts of the screen, then the coins and the areas of the players. `arg` receives the coin
+// or the area for the kinds that have one, `rect` the rectangle of what was hit.
+int muSelCharHand::getCollKind(int* arg, float* rect) {
+    muSelCharTask* task = m_selCharPlayerArea->m_selCharTask;
+    Vec2f pos = getPos();
+    Vec2f handPos = pos;
+    if (m_selCharPlayerArea->m_controllerNo < 0) {
+        return 0;
+    }
+    int screenArea = getScreenArea();
+    Rect2D hitRect;
+    int collArg;
+    int collKind = task->getCollKind(&hitRect, &handPos);
+    if (collKind == 0) {
+        if (screenArea == 1) {
+            collArg = task->getCollCoin(&hitRect, &handPos, m_selCharPlayerArea->m_areaIdx);
+            collKind = collArg >= 0;
+        }
+        if (screenArea == 2) {
+            collKind = task->getCollKindPlayerArea(&hitRect, &collArg, &handPos, m_selCharPlayerArea->m_areaIdx);
+        }
+    }
+    if (arg && ((collKind >= 0x1b && collKind < 0x27) || collKind == 1)) {
+        *arg = collArg;
+    }
+    if (rect && collKind != 0) {
+        rect[0] = hitRect.m_left;
+        rect[1] = hitRect.m_right;
+        rect[2] = hitRect.m_up;
+        rect[3] = hitRect.m_down;
+    }
+    return collKind;
+}
+
 void muSelCharHand::saveCollKind() {
     m_collKind = getCollKind(&m_collArg, m_collRect);
 }

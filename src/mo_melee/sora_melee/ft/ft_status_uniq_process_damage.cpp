@@ -1,3 +1,4 @@
+#define SO_CONTROLLER_CLATTER_S8 // opt-in: startClatter takes its fifth argument as s8 (-1 passed as is)
 #include <ft/ft_status_uniq_process_damage.h>
 #include <ft/ft_audience_manager.h>
 #include <ft/ft_manager.h>
@@ -107,6 +108,11 @@ void ftStatusUniqProcessDamage::initNormalDamage(soModuleAccesser* moduleAccesse
     initNormalDamageCommon(moduleAccesser);
 }
 
+// HYPOTHESIS: the manager's rule flag that gives strong hits a few intangible frames (constants 0xd2b, 0xd2c, 0x5a51).
+static inline bool isDamageXluEnabled() {
+    return static_cast<u8>(g_ftManager->unk6f_80);
+}
+
 void ftStatusUniqProcessDamage::initStatus(soModuleAccesser* moduleAccesser) {
     soDamageLog* damageLog = moduleAccesser->getDamageModule().getDamageLog();
     int statusKind = moduleAccesser->getStatusModule().getStatusKind();
@@ -121,61 +127,49 @@ void ftStatusUniqProcessDamage::initStatus(soModuleAccesser* moduleAccesser) {
     }
     switch (statusKind) {
     case 0x5a: {
-        float rumble;
-        float base = (float)soValueAccesser::getConstantInt(moduleAccesser, 0x5a86, 0);
-        float c80 = soValueAccesser::getConstantFloat(moduleAccesser, 0xc80, 0);
-        rumble = c80 + base;
-        rumble -= moduleAccesser->getDamageModule().getDamage(0);
-        float c81 = soValueAccesser::getConstantFloat(moduleAccesser, 0xc81, 0);
-        if (c81 < c81) {
+        float clatterTime = soValueAccesser::getConstantFloat(moduleAccesser, 0xc80, 0) + soValueAccesser::getConstantInt(moduleAccesser, 0x5a86, 0);
+        clatterTime -= moduleAccesser->getDamageModule().getDamage(0);
+        float minTime = soValueAccesser::getConstantFloat(moduleAccesser, 0xc81, 0);
+        // MATCH-ONLY: the original compares the constant 0xc81 with itself and ignores the result.
+        if (minTime < minTime) {
+            minTime = minTime;
         }
         soControllerModule* controller = &moduleAccesser->getControllerModule();
-        float c83 = soValueAccesser::getConstantFloat(moduleAccesser, 0xc83, 0);
-        float c82 = soValueAccesser::getConstantFloat(moduleAccesser, 0xc82, 0);
-        controller->startClatter(rumble, c82, c83, 0, -1, 0, false);
+        controller->startClatter(clatterTime, soValueAccesser::getConstantFloat(moduleAccesser, 0xc82, 0), soValueAccesser::getConstantFloat(moduleAccesser, 0xc83, 0), 0, -1, 0, false);
         moduleAccesser->getControllerModule().setRumble(0x1a, 0, true, -1);
         moduleAccesser->getEffectModule().reqCommon(0x1d, 0.0f);
         break;
     }
     case 0x5d: {
         soDamageModule* damageModule = &moduleAccesser->getDamageModule();
-        float level = (float)(3 - soValueAccesser::getConstantInt(moduleAccesser, 0x5a88, 0));
-        float rumble = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf1, 0) * level;
-        float tmp = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
-        tmp = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf2, 0) * tmp;
-        float sum = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf0, 0) + tmp + rumble;
-        rumble = damageLog->m_reaction * soValueAccesser::getConstantFloat(moduleAccesser, 0xcf3, 0) + sum;
-        float damage = damageModule->getDamage(0);
-        rumble = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf4, 0) * damage + rumble;
-        if (damageLog->m_attribute == 10) {
-            rumble *= soValueAccesser::getConstantFloat(moduleAccesser, 0xcf7, 0);
+        // The right operands are evaluated first, as in the original.
+        float clatterTime = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf4, 0) * damageModule->getDamage(0) + (
+            damageLog->m_reaction * soValueAccesser::getConstantFloat(moduleAccesser, 0xcf3, 0)
+            + (soValueAccesser::getConstantFloat(moduleAccesser, 0xcf0, 0) + soValueAccesser::getConstantFloat(moduleAccesser, 0xcf2, 0) * soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0)
+               + soValueAccesser::getConstantFloat(moduleAccesser, 0xcf1, 0) * (3 - soValueAccesser::getConstantInt(moduleAccesser, 0x5a88, 0))));
+        if (static_cast<u32>(damageLog->m_attribute) == 10) {
+            clatterTime *= soValueAccesser::getConstantFloat(moduleAccesser, 0xcf7, 0);
         }
         soControllerModule* controller = &moduleAccesser->getControllerModule();
-        float c6 = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf6, 0);
-        float c5 = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf5, 0);
-        controller->startClatter(rumble, c5, c6, 0, 1, 0, false);
+        controller->startClatter(clatterTime, soValueAccesser::getConstantFloat(moduleAccesser, 0xcf5, 0), soValueAccesser::getConstantFloat(moduleAccesser, 0xcf6, 0), 0, 1, 0, false);
         moduleAccesser->getEffectModule().reqCommon(0x1e, 0.0f);
         break;
     }
     case 0x5f: {
         soDamageModule* damageModule = &moduleAccesser->getDamageModule();
-        float level = (float)(3 - soValueAccesser::getConstantInt(moduleAccesser, 0x5a88, 0));
-        float rumble = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf9, 0) * level;
-        float tmp = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
-        tmp = soValueAccesser::getConstantFloat(moduleAccesser, 0xcfa, 0) * tmp;
-        float sum = soValueAccesser::getConstantFloat(moduleAccesser, 0xcf8, 0) + tmp + rumble;
-        sum = damageLog->m_reaction * soValueAccesser::getConstantFloat(moduleAccesser, 0xcfb, 0) + sum;
-        float damage = damageModule->getDamage(0);
-        sum = soValueAccesser::getConstantFloat(moduleAccesser, 0xcfc, 0) * damage + sum;
+        // The right operands are evaluated first, as in the original.
+        float clatterTime = soValueAccesser::getConstantFloat(moduleAccesser, 0xcfc, 0) * damageModule->getDamage(0) + (
+            damageLog->m_reaction * soValueAccesser::getConstantFloat(moduleAccesser, 0xcfb, 0)
+            + (soValueAccesser::getConstantFloat(moduleAccesser, 0xcf8, 0) + soValueAccesser::getConstantFloat(moduleAccesser, 0xcfa, 0) * soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0)
+               + soValueAccesser::getConstantFloat(moduleAccesser, 0xcf9, 0) * (3 - soValueAccesser::getConstantInt(moduleAccesser, 0x5a88, 0))));
         soControllerModule* controller = &moduleAccesser->getControllerModule();
-        float cfe = soValueAccesser::getConstantFloat(moduleAccesser, 0xcfe, 0);
-        float cfd = soValueAccesser::getConstantFloat(moduleAccesser, 0xcfd, 0);
-        controller->startClatter(sum, cfd, cfe, 0, 3, 0, false);
+        controller->startClatter(clatterTime, soValueAccesser::getConstantFloat(moduleAccesser, 0xcfd, 0), soValueAccesser::getConstantFloat(moduleAccesser, 0xcfe, 0), 0, 3, 0, false);
         moduleAccesser->getControllerModule().setRumble(0xd, 0, false, -1);
         break;
     }
     default:
-        if (*((u8*)g_ftManager + 0x6f) >> 7 == 1) { // MATCH-ONLY: raw access to an unnamed ftManager flag
+        if (isDamageXluEnabled() == true) {
+            // BYTES: m_attackerTaskCategory is read as a byte; the 8-bit enum bitfield loads the whole word.
             if (*((u8*)damageLog + 0x44) != 0xb) {
                 if (moduleAccesser->getStatusModule().getPrevStatusKind(0) != 0xc1) {
                     float c = soValueAccesser::getConstantFloat(moduleAccesser, 0xd2b, 0);
@@ -189,7 +183,9 @@ void ftStatusUniqProcessDamage::initStatus(soModuleAccesser* moduleAccesser) {
                 }
             }
         }
-        if (damageLog->m_attribute == 3 || damageLog->m_attribute == 0x14) {
+        if (static_cast<u32>(damageLog->m_attribute) != 3 && static_cast<u32>(damageLog->m_attribute) != 0x14) {
+            initNormalDamage(moduleAccesser);
+        } else {
             moduleAccesser->getWorkManageModule().onFlag(0x22000013);
             moduleAccesser->getWorkManageModule().setInt(damageLog->m_hitStopFrame, 0x20000002);
             soMotionChangeParam param;
@@ -205,8 +201,6 @@ void ftStatusUniqProcessDamage::initStatus(soModuleAccesser* moduleAccesser) {
             moduleAccesser->getKineticModule().getEnergy(1)->disable();
             moduleAccesser->getKineticModule().getEnergy(4)->disable();
             moduleAccesser->getSituationModule().setKeepAir(true);
-        } else {
-            initNormalDamage(moduleAccesser);
         }
         break;
     }

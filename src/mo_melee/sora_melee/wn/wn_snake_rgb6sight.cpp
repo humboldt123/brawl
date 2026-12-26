@@ -1,3 +1,4 @@
+#define MT_VEC3F_ADD_Z_FRESH // BYTES: the aim point's sums (see mt_vector.h)
 #define WN_SNAKE_RGB6SIGHT_UNIT // the sora_melee unit mode of this article (the module builder members and methods of the Snake pools header)
 #define WN_ANIMCMD_RESET_MODE_BOX // BYTES: word-aligned reset-mode temporaries (frame size of the anim cmd sub builder)
 #define WN_ANIMCMD_STACK_PTR // BYTES: the interpreter stacks stay in a saved register across getManageId (ft_builder_animcmd.h)
@@ -50,6 +51,13 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 // BYTES: the controller module builder destructor expands the link reference's (empty) destructor and calls its base.
 inline soControllerModuleLinkRef::~soControllerModuleLinkRef() { }
 
+// BYTES: the unit's constant data starts with these four values; the functions read literals of their own.
+// HYPOTHESIS: the names (the first two bound the widescreen animation's frame, the others scale the screen to the model).
+extern const float g_wnSnakeRgb6SightFrameMin = 0.0f;
+extern const float g_wnSnakeRgb6SightFrameMax = 1.0f;
+extern const float g_wnSnakeRgb6SightScreenScaleX = 0.125f;
+extern const float g_wnSnakeRgb6SightScreenScaleY = 0.113f;
+
 // The weapon builder ctor and the weak module builders (this unit owns them in the link order).
 #pragma push
 #pragma pool_data off
@@ -96,7 +104,7 @@ void wnSnakeRgb6Sight::activate(int founderTaskId, int finalResourceId, int team
         motion._15 = 0;
         m_moduleAccesser->getMotionModule().changeMotion(&motion);
         if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen == true) {
-            m_moduleAccesser->getMotionModule().addOtherAnim(1, 1, false, 0.0f, 1.0f);
+            m_moduleAccesser->getMotionModule().addOtherAnim(1, 1, false, g_wnSnakeRgb6SightFrameMin, g_wnSnakeRgb6SightFrameMax);
             m_moduleAccesser->getMotionModule().setOtherAnimRate(1, 0.0f);
             m_moduleAccesser->getMotionModule().setOtherAnimFrame(1.0f, 1);
         }
@@ -127,8 +135,10 @@ void wnSnakeRgb6Sight::processFixPosition() {
     Vec3fAdd(&aim, &aim, &target);
     Vec2f screen(0.0f, 0.0f);
     camera->calcProjection3Dto2D(&aim, &screen);
-    screen.m_x = 0.125f * (screen.m_x - viewport[2] * 0.5f);
-    screen.m_y = 0.113f * -(screen.m_y - viewport[3] * 0.5f);
+    float scaleX = g_wnSnakeRgb6SightScreenScaleX;
+    float scaleY = g_wnSnakeRgb6SightScreenScaleY;
+    screen.m_x = scaleX * (screen.m_x - viewport[2] / 2.0f);
+    screen.m_y = scaleY * -(screen.m_y - viewport[3] / 2.0f);
     m_moduleAccesser->getModelModule().setNodeTranslate(2, &Vec3f(screen.m_x, screen.m_y, 0.0f));
 }
 

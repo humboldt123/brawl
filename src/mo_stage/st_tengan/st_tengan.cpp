@@ -741,8 +741,8 @@ void stTengan::createObjDialga(int index) {
             float posY = -30.0f + (10.0f - 20.0f * randf());
             float posX = 60.0f - 120.0f * randf();
             pos.m_x = posX;
-            pos.m_y = posY;
-            pos.m_z = 0.0f;
+            pos.m_y = 0.0f;
+            pos.m_z = posY;
             legend->setMotion(0);
             legend->setPos(&pos);
             legend->setRot(&rot);

@@ -20,8 +20,9 @@
 #include <st_dolpic/gr_dolpic.h>
 #include <st_dolpic/st_dolpic.h>
 
-// grCollision::setJointStatus (unnamed function of main)
-extern "C" void fn_80110B98(grCollision* collision, int status, int unk);
+// grCollision::setJointStatus(bool, Ground*) of main.
+// BYTES: called with the status word as it is; the member call converts it to bool first, which the original does not.
+extern "C" void setJointStatus__11grCollisionFbP6Ground(grCollision* collision, int status, int unk);
 // sndSystem::setVol / setPitch / setPan / stopSE (unnamed functions of main)
 // Matrix helpers of main: place a matrix with a translation / scale
 extern "C" void fn_8003F074(float x, float y, float z, Matrix* matrix);
@@ -1664,7 +1665,7 @@ void stDolpic::setStateGroundCollision(u32 scene, u32 enable) {
             u32 i = 0;
             do {
                 if (m_collision[(u8)i] != NULL) {
-                    fn_80110B98(m_collision[(u8)i], enable, 0);
+                    setJointStatus__11grCollisionFbP6Ground(m_collision[(u8)i], enable, 0);
                     if (enable == 1) {
                         m_collision[(u8)i]->setEnable();
                     } else {
@@ -1680,7 +1681,7 @@ void stDolpic::setStateGroundCollision(u32 scene, u32 enable) {
             if (enable == 1) {
                 grCollision* collision = m_collision[(u8)scene];
                 if (collision != NULL) {
-                    fn_80110B98(collision, enable, 0);
+                    setJointStatus__11grCollisionFbP6Ground(collision, enable, 0);
                     if (m_collisionScenePrev == 0) {
                         m_collision[(u8)scene]->setEnable();
                     }

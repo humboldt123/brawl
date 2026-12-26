@@ -164,21 +164,23 @@ bool soShadowModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* m
         return false;
     }
     switch (acmd->getType()) {
-    case 1:
-        setActiveStatus(false);
-        return true;
     case 0:
         setActiveStatus(true);
         return true;
+    case 1:
+        setActiveStatus(false);
+        return true;
     case 2: {
         soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
-        float size;
+        // BYTES: the original gives the size an initial value from the constant pool (the pool base is only loaded for a
+        // fourth constant); the value is overwritten, so 10.0 is a HYPOTHESIS.
+        float size = 10.0f;
         if (acGetCmdArg(args, 0).getArgType() == 5) {
             size = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
-        } else if (acGetCmdArg(args, 0).getArgType() != 1) {
-            return true;
-        } else {
+        } else if (acGetCmdArg(args, 0).getArgType() == 1) {
             size = acGetCmdArg(args, 0).getFloatData();
+        } else {
+            return true;
         }
         setSize(size);
         return true;

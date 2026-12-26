@@ -528,8 +528,8 @@ void ftManager::exitFighter(int slotIndex, int unk) {
     }
 }
 
-void ftManager::setTemporaryCamera(int entryId, float unk1, int unk2, int unk3, int unk4) {
-    m_entryManager->getEntity(entryId)->setTemporaryCamera(unk1, unk2, unk3, unk4);
+void ftManager::setTemporaryCamera(int entryId, float lr, Rect2D* range, Vec3f* pos, int frame) {
+    m_entryManager->getEntity(entryId)->setTemporaryCamera(lr, range, pos, frame);
 }
 
 void ftManager::setInterporateTemporaryCamera(int entryId, float unk1, float unk2, int unk3, int unk4) {
@@ -595,8 +595,8 @@ int ftManager::getDragoonVariation(int entryId, int index) {
     return m_entryManager->getEntity(entryId)->getDragoonVariation(index, true);
 }
 
-void ftManager::setHeartSwap(int entryId1, int entryId2) {
-    m_entryManager->startSwap(entryId1, entryId2);
+void ftManager::setHeartSwap(Vec3f* pos, float radius, int frame) {
+    m_entryManager->startSwap(pos, radius, frame);
 }
 
 // True while hearts are swapped.
@@ -1446,7 +1446,7 @@ int fn_27_119124(void*, int);
 int getEntity__14ftEntryManagerFUl(void*, unsigned);
 unsigned char convertKind__16ftKindConversionF15gmCharacterKindP6ftKind(int, int*);
 int fn_27_12131C(void*, int, int, int, int, int, int);
-int fn_27_1132A4(int, int, int*, void*, int, int, void*);
+int init__7ftEntryFUcPC6ftKindPC12ftEntryParamiQ25Heaps8HeapType(int, int, int*, void*, int, int, void*);
 int getChKindNameString__Fi(int);
 void OSReport(const char*, ...);
 extern unsigned char lbl_27_rodata_12B0[];
@@ -1477,7 +1477,7 @@ int fn_27_109760(char* self, char* a) {
     if (s == -1) OSReport(lbl_27_data_26134, *(int*)(a + 4));
     char* sl = (char*)g_ftSlotManager->slots + s * 0x4d4;
     sl[0x159]++;
-    fn_27_1132A4(ent, r, sp, a, s, *(int*)(sl + 0x164), sl);
+    init__7ftEntryFUcPC6ftKindPC12ftEntryParamiQ25Heaps8HeapType(ent, r, sp, a, s, *(int*)(sl + 0x164), sl);
     int t2 = *(int*)(a + 8);
     OSReport(lbl_27_data_26168, id, t2, getChKindNameString__Fi(t2), *(unsigned char*)(a + 0x20), s);
     return id;
@@ -1485,15 +1485,13 @@ int fn_27_109760(char* self, char* a) {
 }
 }
 
-extern "C" void fn_27_1135B4(ftEntry* entry); // ftEntry::preExit (name from the map, not yet in symbols)
-extern "C" void fn_27_1137D4(ftEntry* entry); // ftEntry::exit
 extern const char lbl_27_data_26100[]; // "ftManager::removeEntry : EntryId:%08x \n"
 
 // HYPOTHESIS: the entry leaves the slot (one entry less on it, flag byte 0x10 marks it) and, if asked, the slot itself is
 // removed; the manager then waits for the drawing to finish.
 void ftManager::removeEntry(u32 entryId, u32 removeSlotToo) {
     ftEntry* entry = m_entryManager->getEntity(entryId);
-    fn_27_1135B4(entry);
+    entry->preExit();
     ftOutsideEventPresenter presenter(m_eventManageModule.getManageId(), entryId);
     presenter.notifyOutsideEventRemoveEntry();
     ftSlot& slot = g_ftSlotManager->m_slots[entry->m_slotIndex];
@@ -1502,7 +1500,7 @@ void ftManager::removeEntry(u32 entryId, u32 removeSlotToo) {
     if (removeSlotToo == 1) {
         g_ftSlotManager->removeSlot(entry->m_slotIndex);
     }
-    fn_27_1137D4(entry);
+    entry->exit();
     m_isWaitingDraw = true;
     unk6b = 0x10;
     OSReport(lbl_27_data_26100, entryId);

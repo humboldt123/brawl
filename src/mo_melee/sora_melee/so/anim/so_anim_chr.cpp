@@ -101,7 +101,7 @@ bool soAnimChr::isLooped() const {
     return false;
 }
 
-void soAnimChr::setAnimObj(float startFrame, float rate, nw4r::g3d::AnmObjChrRes *anmChrRes, u8 loopFlg, u8 reverseFlg) {
+void soAnimChr::setAnimObj(float startFrame, float rate, nw4r::g3d::AnmObjChrRes *anmChrRes, bool loopFlg, bool reverseFlg) {
     m_anmChrRes = anmChrRes;
     m_rate = rate;
     m_reverseFlag = reverseFlg;

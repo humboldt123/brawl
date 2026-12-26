@@ -47,7 +47,7 @@ public:
     bool isLooped() const;
     void rewind();
     void turnBack();
-    void setAnimObj(float startFrame, float rate, nw4r::g3d::ResFile resFile, nw4r::g3d::ResMdl resMdl, Heaps::HeapType heapType, u8 loopFlag, u8 reverseFlag, const char* animationName);
+    void setAnimObj(float startFrame, float rate, nw4r::g3d::ResFile resFile, nw4r::g3d::ResMdl resMdl, Heaps::HeapType heapType, bool loopFlag, bool reverseFlag, const char* animationName);
     void updateFrame(float rate);
 };
 static_assert(sizeof(soAnimObj) == 0x28, "Animation object extent");

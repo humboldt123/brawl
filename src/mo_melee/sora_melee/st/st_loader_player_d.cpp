@@ -322,9 +322,7 @@ void stLoaderPlayer::entryInfo(bool useStock) {
     }
 }
 
-// TODO: clean up - placeholder fn_ names: ftOwner's start position setter (its map name sits on the neighbouring
-// setStartLr) and the facing at the start point (see st_loader_player_start_lr_23E890.cpp).
-extern "C" void fn_27_111B5C(ftOwner* owner, Vec3f* pos);
+// TODO: clean up - placeholder fn_ name: the facing at the start point (see st_loader_player_start_lr_23E890.cpp).
 extern "C" float fn_27_23E890(gmGlobalModeMelee* melee, u32 idx);
 extern "C" int fn_80107A70(IfAdvMngr* mngr, int arg, bool flag);
 
@@ -631,7 +629,7 @@ void stLoaderPlayer::fn_27_23BC0C() {
     m_entryId = fn_27_109760(g_ftManager, &arg);
     ftOwner* owner = g_ftManager->getOwner(m_entryId);
     owner->setStartPointIndex(initData->m_startPointIdx);
-    fn_27_111B5C(owner, &pos);
+    owner->setStartPos(&pos);
     owner->setStartLr(lr);
     owner->setTrainerStartPos(&trainerPos);
     owner->setTrainerStartLr(lr);
@@ -965,7 +963,7 @@ void stLoaderPlayer::entryEntityResult() {
         if (g_Stage != NULL) {
             g_Stage->getFighterStartPos(&pos, point);
         }
-        fn_27_111B5C(owner, &pos);
+        owner->setStartPos(&pos);
         g_ftManager->createFighter(m_entryId);
         g_ftManager->startFighter(m_entryId, (u8)6);
         stLoader::entryEntity();
@@ -1003,7 +1001,7 @@ void stLoaderPlayer::entryEntityRebirth() {
                         }
                     }
                 }
-                fn_27_111B5C(owner, &pos);
+                owner->setStartPos(&pos);
                 CameraController* camera = CameraController::getInstance();
                 owner->setStartLr(pos.m_x <= 0.5f * (camera->m_stageCameraBounds.m_left + camera->m_stageCameraBounds.m_right) ? 1.0f : -1.0f);
                 owner->setOnRebirth(true);
@@ -1052,7 +1050,7 @@ void stLoaderPlayer::entryEntityRebirthAdventure(u8 mode) {
                     }
                 }
                 owner->setStartDamage((u16)initData->m_startDamage);
-                fn_27_111B5C(owner, &pos);
+                owner->setStartPos(&pos);
                 owner->setStartLr(lr);
                 owner->setRebirthXlu(true);
                 if ((int)initData->m_characterKind == 0x10) {
@@ -1096,7 +1094,7 @@ void stLoaderPlayer::entryEntityRebirthAdventure(u8 mode) {
                     }
                 }
                 owner->setStartDamage((u16)initData->m_startDamage);
-                fn_27_111B5C(owner, &pos);
+                owner->setStartPos(&pos);
                 owner->setStartLr(lr);
                 owner->setRebirthXlu(true);
                 g_ftManager->createFighter(m_entryId);
@@ -1164,7 +1162,7 @@ void stLoaderPlayer::entryEntitySuddenDeath() {
                 lr = fn_27_23E890(m_globalModeMelee, m_playerId);
                 g_Stage->getPokeTrainerStartPos(&trainerPos, m_playerId);
             }
-            fn_27_111B5C(owner, &pos);
+            owner->setStartPos(&pos);
             owner->setStartLr(lr);
             owner->setTrainerStartPos(&trainerPos);
             owner->setTrainerStartLr(lr);

@@ -40,8 +40,8 @@ public:
 };
 #ifdef FT_INSTANCE_MANAGER_UNIT
     soArrayVector<InstanceInfo, 16> m_instances;
-    Fighter* create(ftCreate* create);
-    void fn_27_1249D0(Fighter* fighter);
+    Fighter* create(const ftCreate* create);
+    void remove(Fighter* fighter);
     ~ftInstanceManager();
 #endif
 };

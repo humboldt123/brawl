@@ -1,7 +1,9 @@
+#define MT_VEC3F_SCALE_XY_IN_PLACE
 #define SO_ANIM_CMD_ADDRESS_PACK_ARGS
 #define SO_LINK_PHYSICS_SLOTS
 #define SO_GLOW_MODULE_ATTACK_API
 #define SO_LINK_MODULE_IMPL_FULL
+#define FT_ENTRY_UNIT // the event presenter lookup of ftEntry (one fresh read of the manage ID); onNotifyEvent has the same one
 #include <so/link/so_link_module_impl.h>
 #include <so/item/so_item_manage_module_impl.h>
 #include <so/so_module_accesser.h>
@@ -98,6 +100,78 @@ bool soLinkModuleImpl::getNodeRotation(u32 index, u32 nodeIndex, Vec3f* rotation
     return true;
 }
 
+static inline float getVectorLength(const Vec3f& v) {
+    float lengthSquared = v.m_x * v.m_x + v.m_y * v.m_y + v.m_z * v.m_z;
+    float magnitude = __fabs(lengthSquared);
+    if (magnitude <= 1.17549435e-38f) {
+        return 0.0f;
+    }
+    return lengthSquared * rsqrtf(lengthSquared);
+}
+
+static inline Vec3f getCrossProduct(const Vec3f& a, const Vec3f& b) {
+    Vec3f result;
+    result.m_x = a.m_y * b.m_z - a.m_z * b.m_y;
+    result.m_y = a.m_z * b.m_x - a.m_x * b.m_z;
+    result.m_z = a.m_x * b.m_y - a.m_y * b.m_x;
+    return result;
+}
+
+static inline void getMatrixColumn(const Matrix& mtx, int column, Vec3f* out) {
+    out->set(mtx.m[0][column], mtx.m[1][column], mtx.m[2][column]);
+}
+
+// Fills the matrix the constrained model is drawn with, from the parts of the target node's matrix the constraint uses.
+void soLinkModuleImpl::calcModelConstraintNodeMtx(Matrix* mtx, bool unk) {
+    if ((m_modelConstraintFlag.m_mask & 8) != 0) {
+        static_cast<soLinkModule*>(this)->getModelConstraintTargetNodeWorldMtx(mtx, unk);
+        return;
+    }
+    Matrix target(true);
+    static_cast<soLinkModule*>(this)->getModelConstraintTargetNodeWorldMtx(&target, unk);
+    mtx->setIdentity();
+    if ((m_modelConstraintFlag.m_mask & 1) != 0) {
+        Vec3f pos = target.getTranslation();
+        mtx->m[0][3] = pos.m_x;
+        mtx->m[1][3] = pos.m_y;
+        mtx->m[2][3] = pos.m_z;
+    }
+    if ((m_modelConstraintFlag.m_mask & 2) != 0) {
+        // The target's up and forward axes without their scale; the side axis is rebuilt from them.
+        Vec3f forward;
+        Vec3f up;
+        getMatrixColumn(target, 1, &up);
+        getMatrixColumn(target, 2, &forward);
+        float upLength = getVectorLength(up);
+        float forwardLength = getVectorLength(forward);
+        if (!(upLength < 0.0001f) && !(forwardLength < 0.0001f)) {
+            Vec3fScale(&up, &up, 1.0f / upLength);
+            mtx->m[0][1] = up.m_x;
+            mtx->m[1][1] = up.m_y;
+            mtx->m[2][1] = up.m_z;
+            Vec3fScale(&forward, &forward, 1.0f / forwardLength);
+            Vec3f side = getCrossProduct(up, forward);
+            side.normalize();
+            mtx->m[0][0] = side.m_x;
+            mtx->m[1][0] = side.m_y;
+            mtx->m[2][0] = side.m_z;
+            forward = getCrossProduct(side, up);
+            forward.normalize();
+            mtx->m[0][2] = forward.m_x;
+            mtx->m[1][2] = forward.m_y;
+            mtx->m[2][2] = forward.m_z;
+        }
+    }
+    if ((m_modelConstraintFlag.m_mask & 4) != 0) {
+        Vec3f rot = m_moduleAccesser->getPostureModule().getRot(0);
+        rot.m_y += m_moduleAccesser->getPostureModule().getRotYLr();
+        rot.m_x = 0.017453292f * rot.m_x;
+        rot.m_y = 0.017453292f * rot.m_y;
+        rot.m_z = 0.017453292f * rot.m_z;
+        mtx->rot(&rot);
+    }
+}
+
 bool soLinkModuleImpl::setUpModelConstraintTargetMtx() {
     soLinkConnection& connection = m_connections->at(m_modelConstraintNo);
     if (connection.m_parent.getLinkModule()->m_moduleAccesser->getLinkModule().isModelConstraint() == true) {
@@ -186,6 +260,27 @@ void soLinkModuleImpl::onUnlink(int id) {
 
 bool soLinkModuleImpl::isModelConstraint() {
     return m_modelConstraintNo != -1;
+}
+
+// Shows a link event to the link observers (unit 7) of one stage object.
+class soLinkEventPresenter : public soEventPresenter<soLinkEventObserver> {
+public:
+    soLinkEventPresenter(s16 manageId) : soEventPresenter<soLinkEventObserver>(manageId, 7, soEventPresenterLocalStore) { }
+    virtual ~soLinkEventPresenter() { }
+
+    void notify(soLinkEventArgs* args, soModuleAccesser* moduleAccesser, StageObject* sender, int linkNo) {
+        soInstanceManagerFullProperty<soLinkEventObserver*>* list = getObserverList();
+        for (int i = 0; i < (int)list->size(); i++) {
+            list->atIndex(i)->notifyEventLink(args, moduleAccesser, sender, linkNo);
+        }
+    }
+};
+
+// Passes an event another link module sent on to the link observers of this module's owner.
+void soLinkModuleImpl::onNotifyEvent(soLinkModuleImpl* sender, soLinkEventArgs* args, int linkNo) {
+    soLinkEventPresenter presenter(static_cast<soEventManager&>(m_moduleAccesser->getEventManageModule()).getManageId());
+    StageObject* senderObject = sender->m_moduleAccesser->m_stageObject;
+    presenter.notify(args, m_moduleAccesser, senderObject, linkNo);
 }
 
 StageObject* soLinkModuleImpl::getNode(u8 id) {
@@ -900,30 +995,6 @@ void soLinkModuleImpl::setModelConstraintPosOrt(u32 modelConstraintNo, int model
 
 #include <ut/ut_list.h>
 #include <so/event/so_event_system.h>
-// TODO: clean up, give variables real names
-namespace jj_6ADA4 {
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* fn_27_6ADA4(void* ptr, int size) {
-    if (ptr != 0 && size > 0) {
-        __dl__FPv(ptr);
-    }
-    return ptr;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_6ADE4 {
-extern "C" void __dl__FPv(void* p);
-
-extern "C" void* fn_27_6ADE4(void* p, int n) {
-    if (p != 0 && n > 0) {
-        __dl__FPv(p);
-    }
-    return p;
-}
-}
-
 // TODO: clean up, give variables real names
 namespace jj_6B22C {
 class Object_vptr_0 {

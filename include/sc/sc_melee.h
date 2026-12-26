@@ -20,9 +20,10 @@ struct scMeleeHandle {
     int m_val;
 };
 
+class stLoaderPlayer;
 class scMelee : public gfScene {
 public:
-    void* m_loaderPlayers[MAX_PLAYERS];
+    stLoaderPlayer* m_loaderPlayers[MAX_PLAYERS];
     void* m_loaderStage;
     void* m_loaderInfo;                 // 0x28 (stLoaderManager::m_loaderInfo)
     void* m_loaderStageSe;              // 0x2C

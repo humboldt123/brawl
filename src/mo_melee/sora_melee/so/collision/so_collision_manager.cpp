@@ -13,13 +13,14 @@ inline soInstanceManagerSimpleEntity<soEventUnit*, soArrayVector<soInstanceUnit<
 }
 
 extern const char lbl_27_data_4B88[];
-// Each row pairs two check lists and supplies the byte at +9 to the collision test.
+// Each row pairs two check lists; the flag at +9 turns on the near-hit test of soCollision::check.
 extern const struct {
     int unk0;
     int unk4;
-    u8 unk8[4];
+    u8 unk8;
+    bool m_isCheckNear;
+    u8 unkA[2];
 } lbl_27_data_4B00[11];
-extern "C" void fn_27_36FE0(soCollision*, soCollision*, int);
 
 soCollisionManager::soCollisionManager()
     : gfTask(lbl_27_data_4B88, Category_SoCollision, 0, 13, true),
@@ -45,7 +46,7 @@ soCollisionManager::~soCollisionManager() {
 extern float lbl_27_data_4B84;
 
 // The stage object supplies the two pool capacities and the settings at +0xB8 and +0xB4.
-void soCollisionManager::fn_27_4FE14(int logCount, int groupCount, u8 arg3, int arg4) {
+void soCollisionManager::initialize(int logCount, int groupCount, u8 arg3, int arg4) {
     m_logs = new (Heaps::System) soCollisionLog[logCount];
     for (int i = 0; i < logCount; i++) {
         nw4r::ut::List_Append(&m_freeLogList, &m_logs[i]);
@@ -70,14 +71,14 @@ void soCollisionManager::processCollision() {
     for (int i = 0; i < 11; i++) {
         int first = lbl_27_data_4B00[i].unk0;
         int second = lbl_27_data_4B00[i].unk4;
-        int flag = lbl_27_data_4B00[i].unk8[1];
+        bool isCheckNear = lbl_27_data_4B00[i].m_isCheckNear;
         nw4r::ut::List* a = &m_checkLists[first];
         nw4r::ut::List* b = &m_checkLists[second];
         soCollision* lhs = NULL;
         while ((lhs = static_cast<soCollision*>(nw4r::ut::List_GetNext(a, lhs))) != NULL) {
             soCollision* rhs = first == second ? lhs : NULL;
             while ((rhs = static_cast<soCollision*>(nw4r::ut::List_GetNext(b, rhs))) != NULL) {
-                fn_27_36FE0(lhs, rhs, flag);
+                lhs->check(rhs, isCheckNear);
             }
         }
     }

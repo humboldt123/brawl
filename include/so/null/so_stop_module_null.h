@@ -22,6 +22,6 @@ public:
     virtual void update();
     virtual s32 getHitStopFrame();
     virtual s32 getHitStopRealFrame();
-    virtual void setHitStopFrame(u32 duration, int allowSDI);
+    virtual void setHitStopFrame(u32 duration, bool allowSDI);
     virtual void setHitStopFrameFix(s32);
 };

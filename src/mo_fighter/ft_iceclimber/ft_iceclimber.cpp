@@ -884,7 +884,7 @@ void fn_105_12EC0(u8* p, soLinkEventArgs* eventInfo, soModuleAccesser* moduleAcc
 // Chained sub-object destructor wrappers (same shape as above): destroy the sub-object, then delete when flags > 0.
 extern "C" {
 void* fn_105_5C34(void* p, s16 flags);
-void* fn_105_56B8(void* p, s16 flags);
+void* __dt__13wnPopoIceBergFv(void* p, s16 flags);
 void* fn_105_6090(void* p, s16 flags);
 __declspec(weak) void* fn_105_5BD4(void* p, s16 flags);
 __declspec(weak) void* fn_105_5FD0(void* p, s16 flags);
@@ -895,7 +895,7 @@ __declspec(weak) void* fn_105_6030(void* p, s16 flags);
 __declspec(weak) void* fn_105_4B4C(void* p, s32 flags) { if (p != 0) { fn_105_3430((u8*)p + 0x8, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // soInstancePoolSub dt
 __declspec(weak) void* fn_105_5520(void* p, s32 flags) { if (p != 0) { fn_105_4C94((u8*)p + 0x8, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // soInstancePoolSub dt
 __declspec(weak) void* fn_105_55F8(void* p, s32 flags) { if (p != 0) { fn_105_5658((u8*)p + 0x8, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // soInstancePoolSub dt
-__declspec(weak) void* fn_105_5658(void* p, s16 flags) { if (p != 0) { fn_105_56B8((u8*)p + 0x4, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // wnInstanceHolder dt
+__declspec(weak) void* fn_105_5658(void* p, s16 flags) { if (p != 0) { __dt__13wnPopoIceBergFv((u8*)p + 0x4, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // wnInstanceHolder dt
 __declspec(weak) void* fn_105_5B74(void* p, s32 flags) { if (p != 0) { fn_105_5BD4((u8*)p + 0x8, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // soInstancePoolSub dt
 __declspec(weak) void* fn_105_5BD4(void* p, s16 flags) { if (p != 0) { fn_105_5C34((u8*)p + 0x4, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // wnInstanceHolder dt
 __declspec(weak) void* fn_105_5F70(void* p, s32 flags) { if (p != 0) { fn_105_5FD0((u8*)p + 0x4, -1); if ((s16)flags > 0) { ::operator delete(p); } } return p; } // soInstancePoolSub dt
@@ -1605,7 +1605,7 @@ extern "C" void notifyEventLink__7FighterFP15soLinkEventArgsP16soModuleAccesserP
 extern "C" void standby__7FighterFi(Self*, u32);
 extern "C" void endFinal__7FighterFbbb(Self*, bool, bool, int);
 extern "C" void detachConstraint__38ftPopoStatusUniqProcessSpecialSPartnerFP16soModuleAccesser(IceFighter*);
-extern "C" void __ct__19soMotionChangeParamFiffUcUcbUc(void*, int, float, float, unsigned char, unsigned char, int, unsigned char);
+extern "C" void __ct__19soMotionChangeParamFiffbbbb(void*, int, float, float, unsigned char, unsigned char, int, unsigned char);
 extern "C" void __ct__5Vec2fFff(float*, float, float);
 extern "C" void reqSummonsEffect__6ftPopoFv();
 extern "C" const float lbl_105_rodata_8;
@@ -1685,7 +1685,7 @@ extern "C" void fn_105_B138(Self* self, Event* event, Accesser* accesser,
         if (event->flagC == 1)
             frame = self->fighter->modules->action->f13();
         BD50Data data;
-        __ct__19soMotionChangeParamFiffUcUcbUc(&data, event->value, frame, lbl_105_rodata_8, 0, 0,
+        __ct__19soMotionChangeParamFiffbbbb(&data, event->value, frame, lbl_105_rodata_8, 0, 0,
                     event->flagC, 0);
         self->fighter->modules->action->f31(&data);
         break;
@@ -1699,7 +1699,7 @@ extern "C" void fn_105_B138(Self* self, Event* event, Accesser* accesser,
                 id = 0x1d7;
             float frame = self->fighter->modules->action->f13();
             BD50Data data;
-            __ct__19soMotionChangeParamFiffUcUcbUc(&data, id, frame, lbl_105_rodata_8, 0, 0, 1, 0);
+            __ct__19soMotionChangeParamFiffbbbb(&data, id, frame, lbl_105_rodata_8, 0, 0, 1, 0);
             self->fighter->modules->action->f31(&data);
         } else {
             self->fighter->modules->misc->f7(event->value, event->flagC);
@@ -1827,7 +1827,7 @@ struct BD50Data
     unsigned char flags[4];
 };
 
-extern "C" void __ct__19soMotionChangeParamFiffUcUcbUc(
+extern "C" void __ct__19soMotionChangeParamFiffbbbb(
     BD50Data *data,
     int value,
     float first,

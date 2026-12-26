@@ -38,6 +38,10 @@ public:
     virtual void render();
     virtual void endCallback();
 
+    // HYPOTHESIS: names; both are inline in update.
+    void useBackupBuffers();
+    void backup();
+
     // HYPOTHESIS: parameter types; the four buffers come from efManager's effect heaps.
     static void setSlowParam(void* p1, void* p2, void* p3, void* p4);
     bool isAlive();

@@ -168,7 +168,8 @@ void grPlanktonFlower::updateScale(float deltaFrame) {
         }
         break;
     }
-    // MATCH-ONLY: the empty case gives the original's compare tree.
+    // MATCH-ONLY: the empty cases give the original's compare tree.
+    case 1:
     case 2:
         break;
     }

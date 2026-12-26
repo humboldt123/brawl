@@ -31,7 +31,6 @@ extern "C" int isCharUsable__6muMenuFiii(int charKind);
 extern "C" int isCharRefered__6muMenuFiii(int charKind);
 extern "C" void setCharRefered__6muMenuFiii(int charKind);
 extern "C" void fn_800D846C(muWifiInterfaceTask* wifi, int isTeam);
-extern "C" int fn_800C9F14(muWifiInterfaceTask* self, int index);
 extern "C" int getTeamColor__19muWifiInterfaceTaskFi(muWifiInterfaceTask* self, int index);
 void ScnObj_EnableCallbackTiming(nw4r::g3d::ScnObj* obj, u32 timing);
 void ScnObj_EnableCallbackExecOp(nw4r::g3d::ScnObj* obj, u32 op);
@@ -969,7 +968,7 @@ bool muSelCharTask::canTeamBattle() {
         }
         muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
         for (int i = 0; i < m_numPlayerAreas; i++) {
-            int state = fn_800C9F14(wifi, i);
+            int state = wifi->getMeleeMenuSeq(i);
             if ((state == 2 || state == 3) && getTeamColor__19muWifiInterfaceTaskFi(wifi, i) == 3) {
                 return false;
             }

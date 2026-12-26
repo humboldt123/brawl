@@ -111,6 +111,31 @@ public:
         OSUnlockMutex(&m_mtx);
         return removed;
     }
+    // HYPOTHESIS: names; the locked accessors of the file thread (gfFileIOThread::run).
+    bool isEmpty() {
+        OSLockMutex(&m_mtx);
+        bool empty = m_queue->getCount() == 0;
+        OSUnlockMutex(&m_mtx);
+        return empty;
+    }
+    u16 getCount() {
+        OSLockMutex(&m_mtx);
+        u16 count = m_queue->getCount();
+        OSUnlockMutex(&m_mtx);
+        return count;
+    }
+    gfFileIORequest* get(u32 index) const { return m_queue->get(index); }
+    gfFileIORequest* front() {
+        OSLockMutex(&m_mtx);
+        gfFileIORequest* req = m_queue->get(0);
+        OSUnlockMutex(&m_mtx);
+        return req;
+    }
+    void pop() {
+        OSLockMutex(&m_mtx);
+        m_queue->pop();
+        OSUnlockMutex(&m_mtx);
+    }
     gfFileIORequestQueue();
 };
 static_assert(sizeof(gfFileIORequestQueue) == 0x1c, "Wrong size for class!");

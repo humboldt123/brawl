@@ -1,6 +1,5 @@
 #include <gf/gf_camera.h>
 #include <gm/gm_global.h>
-#include <mt/mt_ps_minmax.h>
 #include <st/operator/st_operator_appearance_fighter_kumite.h>
 #include <st/stage.h>
 #include <types.h>
@@ -37,28 +36,22 @@ void stOperatorAppearanceFighterKumite::startAppearance() {
                 if (isEntryFighter(i)) {
                     g_Stage->getFighterStartPos(&m_startPos[i], melee->m_playersInitData[i].m_startPointIdx);
                     found = true;
-                    minY = psMin(m_startPos[i].m_y, minY);
-                    maxY = psMax(m_startPos[i].m_y, maxY);
-                    minX = psMin(m_startPos[i].m_x, minX);
-                    maxX = psMax(m_startPos[i].m_x, maxX);
+                    minY = psMinInPlace(m_startPos[i].m_y, minY);
+                    maxY = psMaxInPlace(m_startPos[i].m_y, maxY);
+                    minX = psMinInPlace(m_startPos[i].m_x, minX);
+                    maxX = psMaxInPlace(m_startPos[i].m_x, maxX);
                 }
             }
         }
         if (found == true) {
-            unk17C.m_z = 0.0f;
-            unk17C.m_x = minX + (maxX - minX) * 0.5f;
-            unk17C.m_y = minY + (maxY - minY) * 0.5f;
+            unk17C.set(minX + (maxX - minX) / 2.0f, minY + (maxY - minY) / 2.0f, 0.0f);
         } else {
             unk17C.m_x = 0.0f;
             unk17C.m_y = 0.0f;
             unk17C.m_z = 0.0f;
         }
-        unk158.m_x = unk17C.m_x;
-        unk158.m_y = unk17C.m_y;
-        unk158.m_z = 0.0f;
-        unk164.m_x = unk17C.m_x;
-        unk164.m_y = unk17C.m_y + unk50.m_y;
-        unk164.m_z = unk50.m_z;
+        unk158.set(unk17C.m_x, unk17C.m_y, 0.0f);
+        unk164.set(unk17C.m_x, unk17C.m_y + unk50.m_y, unk50.m_z);
         camera->m_transformFlag.m_mask = 0x43;
         camera->m_centerPos.m_x = unk164.m_x;
         camera->m_centerPos.m_y = unk164.m_y;
@@ -66,8 +59,9 @@ void stOperatorAppearanceFighterKumite::startAppearance() {
         camera->m_targetPos.m_x = unk158.m_x;
         camera->m_targetPos.m_y = unk158.m_y;
         camera->m_targetPos.m_z = unk158.m_z;
+        u16 flags = camera->unkFA.m_mask;
         camera->m_rot.m_z = 0.0f;
-        camera->unkFA.m_mask |= 0x42;
+        camera->unkFA.m_mask = flags | 0x42;
         camera->m_fovScale = 1.0f;
         camera->unkD0 = unk70;
         camera->calc();

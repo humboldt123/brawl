@@ -35,7 +35,7 @@ static inline grAdventureMotionGroundSEData* catapultMoveEffect(grGimmickCatapul
 }
 
 // A sound of the gimmick with no repeat, node or end frame.
-static inline void catapultSetSoundEffect(grGimmick* gimmick, u32 index, int id, Vec2f offset) {
+static inline void catapultSetSoundEffect(grGimmick* gimmick, u32 index, int id, Vec2f offset = Vec2f(0.0f, 0.0f)) {
     gimmick->m_soundEffects[index].m_id = id;
     gimmick->m_soundEffects[index].m_repeatFrame = 0;
     gimmick->m_soundEffects[index].m_nodeIndex = 0;
@@ -44,7 +44,7 @@ static inline void catapultSetSoundEffect(grGimmick* gimmick, u32 index, int id,
 }
 
 // The motion grounds' effect record copy (gr_adventure_motion_ground.cpp's setEffectInfo).
-static inline void catapultSetEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset, float scale) {
+static inline void catapultSetEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset = Vec2f(0.0f, 0.0f), float scale = 1.0f) {
     if (data->m_id > 0) {
         gimmick->m_effects[index].m_id = data->m_id;
         gimmick->m_effects[index].m_repeatFrame = data->m_repeatFrame;
@@ -169,13 +169,13 @@ void grGimmickCatapult::startup(gfArchive* archive, u32 unk1, gfSceneRoot::Layer
     reinterpret_cast<u32*>(m_352)[1] = getNodeIndex(0, "FighterPos_02");
     createSoundWork(4, 1);
     // HYPOTHESIS: 0 the start, 1 the move, 3 the return sound (startGimmickSE(1) / (3) in processFixPosition).
-    catapultSetSoundEffect(this, 0, 0x225F, Vec2f(0.0f, 0.0f));
-    catapultSetSoundEffect(this, 1, 0x2260, Vec2f(0.0f, 0.0f));
-    catapultSetSoundEffect(this, 3, 0x2261, Vec2f(0.0f, 0.0f));
+    catapultSetSoundEffect(this, 0, 0x225F);
+    catapultSetSoundEffect(this, 1, 0x2260);
+    catapultSetSoundEffect(this, 3, 0x2261);
     grAdventureMotionGroundSEData* moveEffect = catapultMoveEffect(m_catapultData);
     if (moveEffect->m_id > 0) {
         m_motionPath->createMotionPathEffectWork();
-        catapultSetEffectInfo(m_motionPath, 3, catapultMoveEffect(m_catapultData), Vec2f(0.0f, 0.0f), 1.0f);
+        catapultSetEffectInfo(m_motionPath, 3, catapultMoveEffect(m_catapultData));
     }
 }
 

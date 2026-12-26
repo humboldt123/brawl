@@ -124,7 +124,8 @@ public:
         };
     };
     u16 m_frameRate;
-    u8 unkFA[6];
+    u8 unkFA[2];
+    u32 unkFC; // HYPOTHESIS: a second frame rate, 60 when training mode changes m_frameRate to speed the game up or slow it down
     u32 unk100; // replay recording observes changes in this application counter
     union {
         u8 unk104[0x8];

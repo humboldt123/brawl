@@ -73,6 +73,8 @@ public:
     void exit(utListNode* node);
     bool link(soLinkModuleImpl* child, int taskId, soLinkConnection* connection);
     void disconnect(soLinkConnection* connection);
+    // HYPOTHESIS: an inlined helper of disconnectNodeAll (the name is not in the map).
+    inline void disconnectParent(soLinkNode* child, soLinkModuleImpl* parent);
     void disconnectAll(soLinkModuleImpl* linkModule);
     void disconnectNodeAll(soLinkModuleImpl* linkModule);
 };

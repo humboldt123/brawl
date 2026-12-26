@@ -200,22 +200,26 @@ bool soCollisionShieldModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAc
             acShiftCmdArg(argList);
         }
         // HYPOTHESIS: type 0x17 turns the part's status on, 0x18 off.
-        setStatus(partIndex, acmd->getType() != 0x18, groupIndex);
+        bool isOn = true;
+        if (acmd->getType() == 0x18) {
+            isOn = false;
+        }
+        setStatus(partIndex, isOn, groupIndex);
         return true;
     }
     case 0x1c: {
-        int isFront = acGetCmdArg(argList, 0).getIntData();
+        bool isFront = acGetCmdArg(argList, 0).getBoolData();
         acShiftCmdArg(argList);
         u32 groupIndex = 0;
         if (!argList.isEmpty()) {
             groupIndex = acGetCmdArg(argList, 0).getIntData();
             acShiftCmdArg(argList);
         }
-        setFront(isFront != 0, groupIndex);
+        setFront(isFront, groupIndex);
         return true;
     }
     case 0x1d: {
-        int isHop = acGetCmdArg(argList, 0).getIntData();
+        bool isHop = acGetCmdArg(argList, 0).getBoolData();
         acShiftCmdArg(argList);
         int hopAngle = 0;
         if (!argList.isEmpty()) {
@@ -223,18 +227,18 @@ bool soCollisionShieldModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAc
             acShiftCmdArg(argList);
         }
         // HYPOTHESIS: the second argument is the hop angle in degrees; the command always targets group 0.
-        setHop(hopAngle, isHop != 0, 0);
+        setHop(hopAngle, isHop, 0);
         return true;
     }
     case 0x1e: {
-        int isTurn = acGetCmdArg(argList, 0).getIntData();
+        bool isTurn = acGetCmdArg(argList, 0).getBoolData();
         acShiftCmdArg(argList);
         u32 groupIndex = 0;
         if (!argList.isEmpty()) {
             groupIndex = acGetCmdArg(argList, 0).getIntData();
             acShiftCmdArg(argList);
         }
-        setTurn(isTurn != 0, groupIndex);
+        setTurn(isTurn, groupIndex);
         return true;
     }
     case 0x1f:
@@ -242,15 +246,15 @@ bool soCollisionShieldModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAc
         return true;
     case 0x20:
     case 0x24: {
+        soCollisionShieldData shieldData;
         soCollisionReflectorData reflectorData;
-        reflectorData.m_isNoMBall = false;
         reflectorData.m_header[0] = 0;
         reflectorData.m_header[1] = 0;
         reflectorData.m_attackMul = 0.0f;
         reflectorData.m_speedMul = 0.0f;
         reflectorData.m_attackLimit = 0.0f;
         reflectorData.m_lifeMul = 0.0f;
-        soCollisionShieldData shieldData;
+        reflectorData.m_isNoMBall = false;
         u32 partIndex = acGetCmdArg(argList, 0).getIntData();
         acShiftCmdArg(argList);
         shieldData.m_nodeIndex = acGetCmdArg(argList, 0).getIntData();
@@ -277,10 +281,11 @@ bool soCollisionShieldModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAc
             acShiftCmdArg(argList);
             reflectorData.m_attackLimit = acGetCmdArg(argList, 0).getFloatData();
             acShiftCmdArg(argList);
-            if (acGetCmdArg(argList, 0).getIntData() != 0) {
+            bool isNoMBall = acGetCmdArg(argList, 0).getBoolData();
+            acShiftCmdArg(argList);
+            if (isNoMBall == true) {
                 reflectorData.m_isNoMBall = true;
             }
-            acShiftCmdArg(argList);
             reflectorData.m_lifeMul = acGetCmdArg(argList, 0).getFloatData();
             acShiftCmdArg(argList);
         }

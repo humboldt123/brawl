@@ -5,7 +5,7 @@
 #include <so/templates/so_array_value_soMotionChangeParam.h>
 #include <new>
 
-inline soMotionChangeParam::soMotionChangeParam(int, float, float, u8, u8, bool, u8) :
+inline soMotionChangeParam::soMotionChangeParam(int, float, float, bool, bool, bool, bool) :
     m_kind(-1), m_frame(1.0f), m_rate(0.0f), _12(0), _13(0), _14(0), _15(0) { }
 
 // MATCH-ONLY: each helper forces its weak members into this unit, in target address order.

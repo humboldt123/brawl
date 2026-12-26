@@ -369,7 +369,7 @@ extern "C" {
 void* getParamCommon__20ftCommonDataAccesserCFv(const void* self);
 extern unsigned char g_ftCommonDataAccesser[];
 
-void* setFinal__7ftEntryFb() {
+void* getNoDiscretionFinalCount__24ftExternalValueAccesserFv() {
     return *(void**)((unsigned char*)getParamCommon__20ftCommonDataAccesserCFv(g_ftCommonDataAccesser) + 0x234);
 }
 }

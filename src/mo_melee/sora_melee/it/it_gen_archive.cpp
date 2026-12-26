@@ -37,7 +37,7 @@ struct itGenParamSet {
     } m_levels[5];
 };
 
-itGenParam* itGenArchive::getGenParam(int id, int level) {
+itGenParam* itGenArchive::getGenParam(int id, int level) const {
     u32 archiveId = m_archiveId;
     if (archiveId == 0xFFFF) {
         return NULL;
@@ -51,14 +51,15 @@ itGenParam* itGenArchive::getGenParam(int id, int level) {
     }
     itGenParamSet::Level& entry = set->m_levels[level];
     for (u32 i = 0; i < entry.m_count; i++) {
-        if ((u32)entry.m_params[i].m_id == (u32)id) {
-            return &entry.m_params[i];
+        itGenParam* param = &entry.m_params[i];
+        if ((u32)param->m_id == (u32)id) {
+            return param;
         }
     }
     return NULL;
 }
 
-itGenParam* itGenArchive::getGenParamFromIndex(u32 index, u32 level) {
+itGenParam* itGenArchive::getGenParamFromIndex(u32 index, u32 level) const {
     u32 archiveId = m_archiveId;
     if (archiveId == 0xFFFF) {
         return NULL;
@@ -77,7 +78,7 @@ itGenParam* itGenArchive::getGenParamFromIndex(u32 index, u32 level) {
     return &entry.m_params[index];
 }
 
-u32 itGenArchive::getGenParamNum(u32 level) {
+u32 itGenArchive::getGenParamNum(u32 level) const {
     u32 archiveId = m_archiveId;
     if (archiveId == 0xFFFF) {
         return 0;

@@ -27,7 +27,7 @@ public:
     virtual void addCameraRangeRect(Rect2D* rect, u32 index);
     virtual void addCameraRangeZoom(float zoom, u32 index);
     virtual void unRegistCamera(u32 index);
-    virtual void zoomIn(short, u32 index, Vec2f*, float);
+    virtual void zoomIn(int, u32 index, Vec2f, float);
     virtual void zoomOut();
     virtual void renderDebug();
     virtual void setQuake(bool);

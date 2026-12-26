@@ -37,6 +37,7 @@ public:
 
     HandleBase();
     HandleBase& operator=(const HandleBase& rOther);
+    HandleBase& operator=(LinkedObject* pObject);
     bool IsValid() const;
     LinkedObject* GetPtr() const;
 };
@@ -54,7 +55,13 @@ class Effect : public LinkedObject {
 public:
     s32 mLifeStatus;              // 0x0C
     s32 mRefCount;                // 0x10
-    char _14[0x20 - 0x14];
+    char _14[0x1C - 0x14];
+    // The vtable pointer is at 0x1C. HYPOTHESIS: names of the slots (nw4r::ef::ReferencedObject and Effect).
+    virtual void SendClosing();                 // at 0x8
+    virtual void DestroyFunc();                 // at 0xC
+    virtual void Initialize();                  // at 0x10
+    virtual void CreateEmitter();               // at 0x14
+    virtual void Calc(bool onlyBillboard);      // at 0x18
     EffectSystem* mManagerES;     // 0x20
     char _24[0x30 - 0x24];
     ut::List mEmitterClosingList; // 0x30
@@ -69,6 +76,7 @@ public:
     Emitter* GetEmitter(u16 idx);
     void RetireEmitterAll();
     void RetireParticleAll();
+    void ForeachEmitter(ForEachFunc pFunc, u32 param, bool ignoreLifeStatus);
     void ForeachParticleManager(ForEachFunc pFunc, u32 param, bool ignoreLifeStatus);
 };
 static_assert(sizeof(Effect) == 0xA0, "nw4r::ef::Effect size");
@@ -148,6 +156,7 @@ public:
     }
     void SetProcessCamera(const math::VEC3& rPos, const math::MTX34& rViewMtx, float near, float far);
     void RetireEffect(Effect* pEffect);
+    Effect* CreateEffect(const char* name, u32 groupID, u16 calcRemain);
 };
 
 class MemoryManagerBase {

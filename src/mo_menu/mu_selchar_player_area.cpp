@@ -25,10 +25,8 @@ extern "C" int getFighterColorFileNo__6muMenuFii(int charKind, int color);
 // Functions of the main.dol and of the scene module that have no header yet, with their names in the maps.
 // Creates the texts of the area.
 extern "C" void fn_10_114FC(muSelCharPlayerArea* self, void* msgData);
-extern "C" int fn_800C9F14(muWifiInterfaceTask* self, int index);                               // getMeleeMenuSeq
 extern "C" void fn_800CA498(muWifiInterfaceTask* self, int areaIdx, int charKind, int color);   // setCharKind
 extern "C" void fn_800FD648(IfWifiprPlayer* self, nw4r::g3d::ScnGroup* scnGroup);               // startSelChar
-extern "C" void fn_800FD8E0(IfWifiprPlayer* self);                                              // main
 
 class scMemoryChange {
 public:
@@ -453,7 +451,7 @@ void muSelCharPlayerArea::main() {
         updateController();
         fn_800B9984(&m_menuController);
         charPicEffectMain();
-        if (isFriendSelect() && m_playerKind == 2 && fn_800C9F14(g_muWifiInterfaceTask, m_areaIdx)) {
+        if (isFriendSelect() && m_playerKind == 2 && g_muWifiInterfaceTask->getMeleeMenuSeq(m_areaIdx)) {
             // A player over wifi takes the place of the computer.
             wifiExitCpuPlayer();
         }
@@ -463,7 +461,7 @@ void muSelCharPlayerArea::main() {
             wifiFriendMain();
         }
         if (!unk424) {
-            int seq = fn_800C9F14(g_muWifiInterfaceTask, m_areaIdx);
+            int seq = g_muWifiInterfaceTask->getMeleeMenuSeq(m_areaIdx);
             u8 localPlayer;
             u8 aid = getWifiAID(&localPlayer);
             if (unk420Value != seq || unk434 != aid || unk435 != localPlayer) {
@@ -474,7 +472,7 @@ void muSelCharPlayerArea::main() {
             }
             dispWifiFriend(seq);
         }
-        fn_800FD8E0(unk41C);
+        unk41C->main();
         break;
     case State_Entry:
         break;
@@ -522,7 +520,7 @@ inline int muSelCharPlayerArea::getWifiDispState() {
 
 // Shows an area that waits for a player over wifi: the panel of the menu, the name of the friend and the buttons.
 inline void muSelCharPlayerArea::initDispWifi() {
-    unk420Value = fn_800C9F14(g_muWifiInterfaceTask, m_areaIdx);
+    unk420Value = g_muWifiInterfaceTask->getMeleeMenuSeq(m_areaIdx);
     unk434 = getWifiAID(&unk435);
     dispWifiMenuSeq(unk420Value, unk434, 1);
     dispWifiFriend(unk420Value);
@@ -678,7 +676,7 @@ int muSelCharPlayerArea::getWifiStateByWifiCond() {
         return 1;
     }
     muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
-    if (!fn_800C9F14(wifi, m_areaIdx)) {
+    if (!wifi->getMeleeMenuSeq(m_areaIdx)) {
         return 0;
     }
     if (wifi->isExchangingFriendKey(m_areaIdx)) {

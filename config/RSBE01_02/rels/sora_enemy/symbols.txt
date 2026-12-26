@@ -1219,7 +1219,7 @@ __dt__79soAnimCmdControlUnitBuilder<48soAnimCmdControlUnitBuildConfig<2,2,0,0,0,
 __dt__79soAnimCmdControlUnitBuilder<48soAnimCmdControlUnitBuildConfig<3,2,0,0,0,1,0,8>>Fv = .text:0x00030018; // type:function size:0x78
 __dt__75soAnimCmdControlUnitBuilderUniq<40soAnimCmdControlUnitBuildConfigUniq<4,8>>Fv = .text:0x00030090; // type:function size:0x6C
 __dt__98wnAnimCmdModuleSubBuilder<69wnAnimCmdModuleSubBuildConfigDefault<0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0>>Fv = .text:0x000300FC; // type:function size:0x78
-fn_41_30174 = .text:0x00030174; // type:function size:0x70
+__dt__63wnModuleAccesserBuilder<36wnemSimple_ModuleAccesserBuildConfig>Fv = .text:0x00030174; // type:function size:0x70
 __dt__55wnWeaponBuilder<36wnemSimple_ModuleAccesserBuildConfig>Fv = .text:0x000301E4; // type:function size:0x70
 __ct__10wnemSimpleFlsRC22soArticleConstructInfoPC15wnemDummy_Param = .text:0x00030254; // type:function size:0x318
 __dt__10wnemSimpleFv = .text:0x0003056C; // type:function size:0xAC

@@ -2004,7 +2004,7 @@ extern const float lbl_41_rodata_E28;
 extern const float lbl_41_rodata_E30;
 void reqCommonEffect__10wnemSimpleFl(Object*, int);
 int changeProcFnc1__10wnemSimpleFPvl(Object*, unsigned int, int);
-void setHitStop__6WeaponFfif(Inner*, float, int, float);
+void setHitStop__6WeaponFfbf(Inner*, float, int, float);
 }
 extern "C" int fn_41_32D1C(Object* self, unsigned int flags) {
 char* base = lbl_41_data_4018;
@@ -2054,7 +2054,7 @@ self->accesser->modules->m1c->slot4();
 return 1;
 }
 if (self->value > lbl_41_rodata_E28) {
-setHitStop__6WeaponFfif(&self->inner, self->inner.getValue(), 0, lbl_41_rodata_E30);
+setHitStop__6WeaponFfbf(&self->inner, self->inner.getValue(), 0, lbl_41_rodata_E30);
 if (self->accesser->modules->m44->slot15() > 0 && self->state == 2) {
 Message msg;
 msg.id = 0x13f7;

@@ -16,6 +16,8 @@ static muFigPair s_pair1(0xFF, 1);
 #include <mu/mu_object.h>
 #include <nw4r/g3d/g3d_resfile.h>
 #include <string.h>
+#include <math.h>
+#include <mt/mt_prng.h>
 // TODO: clean up, give variables real names
 namespace jj_6470 {
 extern "C" void __ct__14muFileIOHandleFv(int *ptr) {
@@ -110,7 +112,7 @@ namespace jj_668C {
 extern "C" {
 void readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(void* self, const char* name, int heap, int a, int b);
 void* getGlobalRecordMenuDatap__10GameGlobalFv(void* global);
-void fn_800151FC(void* self, const char* name, int heap, int a, int b, int c);
+void readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(void* self, const char* name, int heap, int a, int b, int c);
 void* getInstance__9itManagerFv();
 void loadMenuSound__6muMenuFv();
 
@@ -148,7 +150,7 @@ void fn_2_668C(u8* self) {
         readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(dst, name, 0x2b, 0, 0);
     }
 
-    fn_800151FC(self + 0x154, (const char*)(base + 0xe4), 0x2b, 0, 0, 0xff);
+    readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(self + 0x154, (const char*)(base + 0xe4), 0x2b, 0, 0, 0xff);
 
     {
         u8* itm = (u8*)getInstance__9itManagerFv();
@@ -467,9 +469,106 @@ extern "C" int makeFigList__14tyFigDisp1TaskFv(void* self, FigListHolder* obj, u
 namespace jj_6F0C {
 extern "C" {
 void resurfaceFigTex__14tyFigDisp1TaskFv(void* self, void* manager, unsigned short* ids, int count);
-void arrangeLineProc__14tyFigDisp1TaskFv(void* self, void* manager, int flag, unsigned short* ids, int count, float* w, float* h);
-void arrangeRawTriangleProc__14tyFigDisp1TaskFv(void* self, void* manager, int flag, unsigned short* ids, int count, float* w, float* h);
-void arrangeRawCircleProc__14tyFigDisp1TaskFv(void* self, void* manager, int flag, unsigned short* ids, int count, float* w, float* h);
+void putFig__14tyFigDisp1TaskFv(void* self, void* manager, unsigned short* ids, int index, float x, float y, float z);
+
+// Figures are placed on a 12-unit grid; `staggered` shifts every other row by a quarter cell.
+void arrangeLineProc__14tyFigDisp1TaskFv(void* self, void* manager, int staggered, unsigned short* ids, int count, float* width, float* height) {
+    int cols = 1;
+    int rows = 1;
+    bool flip = false;
+    while (cols * rows < count) {
+        if (!flip) {
+            flip = true;
+            cols++;
+        } else {
+            flip = false;
+            rows++;
+        }
+    }
+    int i;
+    int row;
+    int index;
+    index = 0;
+    for (row = rows - 1; row >= 0 && index < count; row--) {
+        float x, z;
+        z = 6.0f + (12.0f * row - 12.0f * rows * 0.5f);
+        x = 6.0f + -(12.0f * cols) * 0.5f;
+        if (staggered) {
+            if (row & 1) {
+                x -= 3.0f;
+            } else {
+                x += 3.0f;
+            }
+        }
+        for (i = 0; i < cols && index < count; i++, index++) {
+            putFig__14tyFigDisp1TaskFv(self, manager, ids, index, x, 0.0f, z);
+            x += 12.0f;
+        }
+    }
+    *width = 12.0f * cols;
+    *height = 12.0f * rows;
+}
+
+// A triangle of figures: row n holds n + 1 of them; `reversed` points it the other way.
+void arrangeRawTriangleProc__14tyFigDisp1TaskFv(void* self, void* manager, int reversed, unsigned short* ids, int count, float* width, float* height) {
+    int total = 0;
+    int rows = 0;
+    do {
+        total += ++rows;
+    } while (total < count);
+    int index;
+    int i;
+    int row;
+    index = 0;
+    for (row = 0; row < rows && index < count; row++) {
+        float x, z;
+        z = 6.0f + (12.0f * row - 12.0f * rows * 0.5f);
+        if (reversed) {
+            z = -z;
+        }
+        x = 12.0f * (0.5f * -row);
+        for (i = 0; i < row + 1 && index < count; index++, i++) {
+            putFig__14tyFigDisp1TaskFv(self, manager, ids, index, x, 0.0f, z);
+            x += 12.0f;
+        }
+    }
+    *width = 12.0f * rows;
+    *height = 12.0f * rows;
+}
+
+// Concentric rings around one figure; `scattered` adds a random radius offset that grows with each ring.
+void arrangeRawCircleProc__14tyFigDisp1TaskFv(void* self, void* manager, int scattered, unsigned short* ids, int count, float* width, float* height) {
+    float radius = 0.0f;
+    float scatter = radius;
+    int index = 0;
+    while (index < count) {
+        if (radius <= 0.0f) {
+            putFig__14tyFigDisp1TaskFv(self, manager, ids, index, 0.0f, 0.0f, 0.0f);
+            index++;
+        } else {
+            float step = 2.0f * static_cast<float>(asin(6.0f / radius));
+            float angle = 0.0f;
+            while (angle + step <= 6.2831855f && index < count) {
+                float r = scattered ? radius + scatter * randf() : radius;
+                float x = r * static_cast<float>(cos(angle));
+                putFig__14tyFigDisp1TaskFv(self, manager, ids, index, x, 0.0f, r * static_cast<float>(sin(angle)));
+                angle += step;
+                index++;
+            }
+        }
+        if (index >= count) {
+            break;
+        }
+        if (scattered) {
+            scatter += 2.0f;
+        }
+        radius += 12.0f + scatter * 0.5f;
+    }
+    if (scattered) {
+        radius += 12.0f + scatter * 0.5f;
+    }
+    *width = *height = 2.0f * radius;
+}
 
 void makeAndPutFigure__14tyFigDisp1TaskFv(void* self, void* manager, int mode, float* outW, float* outH, unsigned short* ids, int count) {
     float w;

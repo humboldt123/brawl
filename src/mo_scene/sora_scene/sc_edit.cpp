@@ -81,7 +81,7 @@ void scEdit::start() {
             fn_27_23BB10(static_cast<stLoaderPlayer*>(m_loaderPlayers[i]));
         }
         if (m_loaderPlayers[i] != NULL) {
-            static_cast<scLoaderPlayerFlags*>(m_loaderPlayers[i])->m_unk5D_b7 = 0;
+            reinterpret_cast<scLoaderPlayerFlags*>(m_loaderPlayers[i])->m_unk5D_b7 = 0;
         }
         if (m_loaderPlayers[i] != NULL) {
             stOperatorFighterRebirth* rebirth = new (Heaps::System) stOperatorFighterRebirth();

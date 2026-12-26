@@ -1,7 +1,14 @@
 #include <ft/ft_common_data_accesser.h>
 #include <ft/ft_info.h>
+#include <ai/ai_mgr.h>
 #include <ft/ft_manager.h>
+#include <ft/ft_slot_manager.h>
 #include <gf/gf_heap_manager.h>
+#include <gf/gf_memory_pool.h>
+#include <revolution/OS/OSError.h>
+#include <so/so_common_data_accesser.h>
+#include <stdio.h>
+#include <string.h>
 #include <it/it_manager.h>
 #include <snd/snd_system.h>
 #include <so/so_archive_db.h>
@@ -11,30 +18,265 @@
 
 extern "C" {
     s32 fn_27_70004(void* arg0);
-    void fn_27_143EFC(ftDataProvider* arg0, utListNode* arg1);
+    sndSystem* fn_27_141840();      // sndSystem::getInstance (the map name)
+    ftSlotManager* fn_27_144124();  // ftSlotManager::getInstance (the map name)
+    // ftSlotManager::onLoaded (the map name); defined in ft_slot.cpp under this stand-in name.
+    void fn_27_1220DC(ftSlotManager* slotManager, int index, int p3, int resourceType, int kind, u32 p5, u32 resourceId);
+    void fn_27_1455FC(int kind, void* data); // ftCommonDataAccesser::setupDat (the map name)
 
-    // soArchiveDb::release (the map name); em_manager.cpp calls it by this stand-in name.
-    void fn_27_6FDE0(u32 index);
     extern const int lbl_27_rodata_1C60[];
     extern const int lbl_27_rodata_1D3C[];
 } // extern "C"
 
 extern int g_ftItemEnabled;
 
-struct ftDataNode : public utListNode {
-    char unk8[8];
-    u8 unk10;
-    char unk11[0xB];
-    char unk1C[4];
+namespace {
+enum { Fighter_Num = 55 };
+const u32 SoundGroup_None = 0xFFFFFFFF;
+
+// The .pac of each fighter kind below /fighter/.
+const char* const s_fighterPaths[Fighter_Num] = {
+    "mario/FitMario.pac",
+    "donkey/FitDonkey.pac",
+    "link/FitLink.pac",
+    "samus/FitSamus.pac",
+    "yoshi/FitYoshi.pac",
+    "kirby/FitKirby.pac",
+    "fox/FitFox.pac",
+    "pikachu/FitPikachu.pac",
+    "luigi/FitLuigi.pac",
+    "captain/FitCaptain.pac",
+    "ness/FitNess.pac",
+    "koopa/FitKoopa.pac",
+    "peach/FitPeach.pac",
+    "zelda/FitZelda.pac",
+    "sheik/FitSheik.pac",
+    "popo/FitPopo.pac",
+    NULL,
+    "marth/FitMarth.pac",
+    "gamewatch/FitGameWatch.pac",
+    "falco/FitFalco.pac",
+    "ganon/FitGanon.pac",
+    "wario/FitWario.pac",
+    "metaknight/FitMetaknight.pac",
+    "pit/FitPit.pac",
+    "szerosuit/FitSZerosuit.pac",
+    "pikmin/FitPikmin.pac",
+    "lucas/FitLucas.pac",
+    "diddy/FitDiddy.pac",
+    "poketrainer/FitPokeTrainer.pac",
+    "pokelizardon/FitPokeLizardon.pac",
+    "pokezenigame/FitPokeZenigame.pac",
+    "pokefushigisou/FitPokeFushigisou.pac",
+    "dedede/FitDedede.pac",
+    "lucario/FitLucario.pac",
+    "ike/FitIke.pac",
+    "robot/FitRobot.pac",
+    NULL,
+    "purin/FitPurin.pac",
+    NULL,
+    NULL,
+    NULL,
+    "toonlink/FitToonLink.pac",
+    NULL,
+    NULL,
+    "wolf/FitWolf.pac",
+    NULL,
+    "snake/FitSnake.pac",
+    "sonic/FitSonic.pac",
+    "gkoopa/FitGKoopa.pac",
+    "warioman/FitWarioMan.pac",
+    "zakoboy/FitZakoBoy.pac",
+    "zakogirl/FitZakoGirl.pac",
+    "zakochild/FitZakoChild.pac",
+    "zakoball/FitZakoBall.pac",
+    "mario/FitMario.pac",
+};
+// The .pac of the hat Kirby wears after he copies the kind.
+const char* const s_kirbyPaths[Fighter_Num] = {
+    "kirby/FitKirbyMario.pac",
+    "kirby/FitKirbyDonkey.pac",
+    "kirby/FitKirbyLink.pac",
+    "kirby/FitKirbySamus.pac",
+    "kirby/FitKirbyYoshi.pac",
+    NULL,
+    "kirby/FitKirbyFox.pac",
+    "kirby/FitKirbyPikachu.pac",
+    "kirby/FitKirbyLuigi.pac",
+    "kirby/FitKirbyCaptain.pac",
+    "kirby/FitKirbyNess.pac",
+    "kirby/FitKirbyKoopa.pac",
+    "kirby/FitKirbyPeach.pac",
+    "kirby/FitKirbyZelda.pac",
+    "kirby/FitKirbySheik.pac",
+    "kirby/FitKirbyPopo.pac",
+    NULL,
+    "kirby/FitKirbyMarth.pac",
+    "kirby/FitKirbyGameWatch.pac",
+    "kirby/FitKirbyFalco.pac",
+    "kirby/FitKirbyGanon.pac",
+    "kirby/FitKirbyWario.pac",
+    "kirby/FitKirbyMetaknight.pac",
+    "kirby/FitKirbyPit.pac",
+    "kirby/FitKirbySZerosuit.pac",
+    "kirby/FitKirbyPikmin.pac",
+    "kirby/FitKirbyLucas.pac",
+    "kirby/FitKirbyDiddy.pac",
+    NULL,
+    "kirby/FitKirbyPokeLizardon.pac",
+    "kirby/FitKirbyPokeZenigame.pac",
+    "kirby/FitKirbyPokeFushigisou.pac",
+    "kirby/FitKirbyDedede.pac",
+    "kirby/FitKirbyLucario.pac",
+    "kirby/FitKirbyIke.pac",
+    "kirby/FitKirbyRobot.pac",
+    NULL,
+    "kirby/FitKirbyPurin.pac",
+    NULL,
+    NULL,
+    NULL,
+    "kirby/FitKirbyToonLink.pac",
+    NULL,
+    NULL,
+    "kirby/FitKirbyWolf.pac",
+    NULL,
+    "kirby/FitKirbySnake.pac",
+    "kirby/FitKirbySonic.pac",
+    NULL,
+    "kirby/FitKirbyWario.pac",
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    "kirby/FitKirbyMario.pac",
+};
+// How the Kirby hat models are filed: 0 = none, 1 = one per costume, 2 = one for all.
+const u8 s_kirbyModelTypes[Fighter_Num] = {
+    2, 1, 2, 2, 2, 0, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 0, 2, 2, 1, 2, 2,
+    2, 2, 2, 1, 2, 2, 0, 2, 2, 2, 2,
+    2, 2, 2, 0, 1, 0, 0, 0, 2, 0, 0,
+    2, 0, 1, 2, 2, 2, 0, 0, 0, 0, 2,
+};
+// The entry model: 0 = none, 1 = one for all costumes, 2 = one per costume.
+const u8 s_entryTypes[Fighter_Num] = {
+    1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0,
+    0, 2, 0, 0, 1, 0, 0, 1, 1, 0, 1,
+    1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1,
+    0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+    1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1,
+};
+// The result screen data: 0 = none, 1 = one for all costumes, 2 = one per costume.
+const u8 s_resultTypes[Fighter_Num] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+    0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 1,
+};
+// The module of each fighter kind.
+const char* const s_moduleNames[Fighter_Num] = {
+    "ft_mario.rel",
+    "ft_donkey.rel",
+    "ft_link.rel",
+    "ft_samus.rel",
+    "ft_yoshi.rel",
+    "ft_kirby.rel",
+    "ft_fox.rel",
+    "ft_pikachu.rel",
+    "ft_luigi.rel",
+    "ft_captain.rel",
+    "ft_ness.rel",
+    "ft_koopa.rel",
+    "ft_peach.rel",
+    "ft_zelda.rel",
+    "ft_zelda.rel",
+    "ft_iceclimber.rel",
+    NULL,
+    "ft_marth.rel",
+    "ft_gamewatch.rel",
+    "ft_falco.rel",
+    "ft_ganon.rel",
+    "ft_wario.rel",
+    "ft_metaknight.rel",
+    "ft_pit.rel",
+    "ft_samus.rel",
+    "ft_pikmin.rel",
+    "ft_lucas.rel",
+    "ft_diddy.rel",
+    NULL,
+    "ft_poke.rel",
+    "ft_poke.rel",
+    "ft_poke.rel",
+    "ft_dedede.rel",
+    "ft_lucario.rel",
+    "ft_ike.rel",
+    "ft_robot.rel",
+    NULL,
+    "ft_purin.rel",
+    NULL,
+    NULL,
+    NULL,
+    "ft_toonlink.rel",
+    NULL,
+    NULL,
+    "ft_wolf.rel",
+    NULL,
+    "ft_snake.rel",
+    "ft_sonic.rel",
+    "ft_koopa.rel",
+    "ft_wario.rel",
+    "ft_zako.rel",
+    "ft_zako.rel",
+    "ft_zako.rel",
+    "ft_zako.rel",
+    "ft_mario.rel",
+};
+// The costumes of each kind that have a model of their own; the others show costume 00.
+const u16 s_costumeMasks[Fighter_Num] = {
+    0x107D, 0x103F, 0x107B, 0x303F, 0x107B, 0x103F, 0x103F, 0x100F, 0x107F, 0x103F, 0x107D,
+    0x307B, 0x303F, 0x103F, 0x103F, 0x103F, 0x103F, 0x103F, 0x1002, 0x103F, 0x103F, 0x1FFF,
+    0x103F, 0x103F, 0x103F, 0x103F, 0x103F, 0x307D, 0x101F, 0x101F, 0x101F, 0x101F, 0x107D,
+    0x1077, 0x103F, 0x107D, 0x0000, 0x101F, 0x0000, 0x0000, 0x0000, 0x107B, 0x0000, 0x0000,
+    0x103F, 0x0000, 0x103F, 0x1037, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
 };
 
-struct ftDataProviderFields {
-    char unk0[4];
-    ftDataNode unk4;
-    char unk24[0x1064];
-    utList unk1088;
-    utList unk1094;
+const char* const s_commonPath = "/fighter/Fighter.pac";
+const char* const s_pacSuffix = ".pac";
+const char* const s_pcsSuffix = ".pcs"; // the compressed file
+const char* const s_darkSuffix = "Dark";
+const char* const s_fakeSuffix = "Fake";
+const char* const s_spySuffix = "Spy";
+const char* const s_finalSuffix = "Final";
+const char* const s_motionSuffix = "Motion";
+const char* const s_etcSuffix = "Etc";
+const char* const s_motionEtcSuffix = "MotionEtc";
+const char* const s_entrySuffix = "Entry";
+const char* const s_resultSuffix = "Result";
+
+// The costume numbers with files of their own, and the bit that marks the see-through (Spy) variant.
+enum {
+    Costume_Dark = 12,
+    Costume_Fake = 13,
+    Costume_Mask = 0xF,
+    Costume_Spy = 0x80,
 };
+
+char s_pathFormat[] = "/fighter/%s%s%s";
+
+// "/fighter/<path without .pac><suffix><.pac or .pcs>". HYPOTHESIS: the name; req inlines it everywhere.
+static void makePath(char* out, const char* path, const char* suffix, bool isCompressed) {
+    char name[128];
+    strcpy(name, path);
+    size_t length = strlen(name);
+    name[length - strlen(s_pacSuffix)] = '\0';
+    if (isCompressed == true) {
+        sprintf(out, s_pathFormat, name, suffix, s_pcsSuffix);
+    } else {
+        sprintf(out, s_pathFormat, name, suffix, s_pacSuffix);
+    }
+}
+}
 
 ftDataProvider::ftDataTaskResource::~ftDataTaskResource() {
 }
@@ -53,7 +295,7 @@ ftDataProvider::~ftDataProvider() {
         }
     }
     ftCommonDataAccesser::reset();
-    fn_27_6FDE0(0);
+    soArchiveDb::release(0);
     g_ftDataProvider = NULL;
 }
 
@@ -88,31 +330,508 @@ void ftDataProvider::reqItem(ftKind kind) {
     }
 }
 
-void ftDataProvider::process() {
-    ftDataProviderFields* self = (ftDataProviderFields*)this;
-    ftDataNode* head = &self->unk4;
+extern const u8 lbl_27_rodata_1E18[]; // flags of each fighter kind; bit 1 = has a final smash file, bit 4 = has a MotionEtc file
 
-    if (head->unk10 == 3 && fn_27_70004(&head->unk1C) != 0) {
-        fn_27_143EFC(this, head);
-        head->unk10 = 4;
-    }
-    if (head->unk10 == 4) {
-        ftDataNode* node = (ftDataNode*)self->unk1088.getNode(0U);
-        while (node != NULL) {
-            head = (ftDataNode*)node->m_next;
-            if (fn_27_70004(&node->unk1C) != 0) {
-                fn_27_143EFC(this, node);
-                node->unk10 = 4;
-            }
-            if (node->unk10 == 4) {
-                self->unk1088.remove(node);
-                self->unk1094.addTail(node);
-            }
-            node = head;
+bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u32 p5, srHeapType heap, bool p7, bool p8) {
+    ftDataTaskResource* newTask;
+    switch (resourceType) {
+    case Resource_Module: {
+        const char* moduleName = s_moduleNames[kind];
+        if (moduleName == NULL) {
+            return false;
         }
+        ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+        if (task != NULL) {
+            task->m_ref.m_count++;
+        } else {
+            // HYPOTHESIS: p7 is a heap here, although the mangled name says bool.
+            g_gfModuleManager->setTempolaryLoadHeap(static_cast<HeapType>(p7));
+            OSReport("#load fighter overlay kind:%d heap:%d \n", kind, heap);
+            gfModuleManager::LoadRequestResult result;
+            gfModuleManager::loadModuleRequest(&result, g_gfModuleManager, moduleName, heap, true, false);
+            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            freeTask->init(NULL, kind, 0xFF, resourceType, 0xFF, 0xFF, p8, heap, 3, -1, false);
+            m_freeTaskList.remove(freeTask);
+            m_compTaskList.addTail(freeTask);
+        }
+        break;
+    }
+    case Resource_Fighter: {
+        ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+        if (task != NULL) {
+            task->m_ref.m_count++;
+        } else {
+            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            char path[64];
+            if (kind == 0x36) {
+                sprintf(path, "/fighter/mariod/FitMarioD.pac");
+            } else {
+                sprintf(path, "/fighter/%s", s_fighterPaths[kind]);
+            }
+            freeTask->init(path, kind, 0xFF, resourceType, 0xFF, 0xFF, p8, heap, 3, -1, false);
+            m_freeTaskList.remove(freeTask);
+            m_activeTaskList.addTail(freeTask);
+        }
+        break;
+    }
+    case Resource_PokeTrainerEffect: {
+        switch (kind) {
+        case Fighter_PokeTrainer:
+        case Fighter_PokeLizardon:
+        case Fighter_PokeZenigame:
+        case Fighter_PokeFushigisou: {
+            ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+            if (task != NULL) {
+                task->m_ref.m_count++;
+            } else {
+                ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+                freeTask->init("/fighter/poketrainer/FitPokeTrainerEff.pac", -1, 0xFF, resourceType, 0xFF, 0xFF, p8, Heaps::FighterEffect, 3, -1, false);
+                m_freeTaskList.remove(freeTask);
+                m_activeTaskList.addTail(freeTask);
+            }
+            break;
+        }
+        default:
+            return false;
+        }
+        break;
+    }
+    case Resource_PokeTrainerSound:
+    case Resource_Sound: {
+        if (lbl_27_rodata_1C60[kind] == SoundGroup_None) {
+            return false;
+        }
+        ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+        if (task != NULL) {
+            task->m_ref.m_count++;
+        } else {
+            int soundKind = kind;
+            int heapLevel = 3;
+            if (resourceType == Resource_PokeTrainerSound) {
+                soundKind = Fighter_PokeTrainer;
+            }
+            if (soundKind == Fighter_PokeTrainer) {
+                heapLevel = 7;
+            }
+            int handle = g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(lbl_27_rodata_1C60[soundKind]), heapLevel, true);
+            OSReport("load fighter sound kind:%d ret:%x\n", soundKind, handle);
+            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            freeTask->init(NULL, kind, 0xFF, resourceType, 0xFF, 0xFF, p8, heap, 3, handle, false);
+            m_freeTaskList.remove(freeTask);
+            m_compTaskList.addTail(freeTask);
+        }
+        break;
+    }
+    case Resource_Model: {
+        newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+        bool isCompressed = false;
+        if (m_isUseCompressedMode == true && g_HeapInfos[Heaps::FighterTechqniq].m_name != NULL && kind != Fighter_Koopa && kind != 0x30) {
+            isCompressed = true;
+        }
+        char path[64];
+        if (p5 & Costume_Spy) {
+            if (kind == Fighter_Purin || kind == Fighter_Sonic || kind == Fighter_Pikachu) {
+                char suffix[16];
+                if (s_costumeMasks[kind] & (1 << (p5 & Costume_Mask))) {
+                    sprintf(suffix, "Spy%02d", p5 & Costume_Mask);
+                } else {
+                    strcpy(suffix, "Spy00");
+                }
+                makePath(path, s_fighterPaths[kind], suffix, isCompressed);
+            } else if (kind == Fighter_Wario) {
+                char suffix[16];
+                if (static_cast<int>(p5 & Costume_Mask) < 6) {
+                    strcpy(suffix, "Spy00");
+                } else {
+                    strcpy(suffix, "Spy01");
+                }
+                makePath(path, s_fighterPaths[kind], suffix, isCompressed);
+            } else {
+                makePath(path, s_fighterPaths[kind], s_spySuffix, isCompressed);
+            }
+        } else if (kind == 0x30 || kind == 0x31) {
+            makePath(path, s_fighterPaths[kind], "00", isCompressed);
+        } else if (kind == Fighter_GameWatch) {
+            if (p5 == Costume_Dark) {
+                makePath(path, s_fighterPaths[kind], s_darkSuffix, isCompressed);
+            } else {
+                makePath(path, s_fighterPaths[kind], "00", isCompressed);
+            }
+        } else if (p5 == Costume_Dark) {
+            makePath(path, s_fighterPaths[kind], s_darkSuffix, isCompressed);
+        } else if (p5 == Costume_Fake) {
+            makePath(path, s_fighterPaths[kind], s_fakeSuffix, isCompressed);
+        } else {
+            char suffix[16];
+            if (s_costumeMasks[kind] & (1 << p5)) {
+                sprintf(suffix, "%02d", p5 & Costume_Mask);
+            } else {
+                strcpy(suffix, "00");
+            }
+            makePath(path, s_fighterPaths[kind], suffix, isCompressed);
+        }
+        newTask->init(path, kind, p5, resourceType, p2, 0xFF, p8, heap, 3, -1, isCompressed);
+        m_freeTaskList.remove(newTask);
+        m_activeTaskList.addTail(newTask);
+        break;
+    }
+    case Resource_Motion: {
+        if (lbl_27_rodata_1E18[kind] & 0x10) {
+            return false;
+        }
+        newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+        char path[64];
+        if (kind == 0x31) {
+            makePath(path, s_fighterPaths[Fighter_Wario], s_motionSuffix, false);
+        } else {
+            makePath(path, s_fighterPaths[kind], s_motionSuffix, false);
+        }
+        newTask->init(path, kind, 0xFF, resourceType, p2, 0xFF, p8, heap, 3, -1, false);
+        m_freeTaskList.remove(newTask);
+        m_activeTaskList.addTail(newTask);
+        break;
+    }
+    case Resource_Etc: {
+        if (lbl_27_rodata_1E18[kind] & 0x10) {
+            return false;
+        }
+        newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+        char path[64];
+        makePath(path, s_fighterPaths[kind], s_etcSuffix, false);
+        newTask->init(path, kind, 0xFF, resourceType, p2, 0xFF, p8, heap, 3, -1, false);
+        m_freeTaskList.remove(newTask);
+        m_activeTaskList.addTail(newTask);
+        break;
+    }
+    case Resource_MotionEtc: {
+        if (!(lbl_27_rodata_1E18[kind] & 0x10)) {
+            return false;
+        }
+        newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+        char path[64];
+        makePath(path, s_fighterPaths[kind], s_motionEtcSuffix, false);
+        newTask->init(path, kind, 0xFF, resourceType, p2, 0xFF, p8, heap, 3, -1, false);
+        m_freeTaskList.remove(newTask);
+        m_activeTaskList.addTail(newTask);
+        break;
+    }
+    case Resource_Final: {
+        if (!(lbl_27_rodata_1E18[kind] & 2)) {
+            return false;
+        }
+        newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+        char path[64];
+        if ((p5 & Costume_Spy) &&
+            (kind == Fighter_PokeTrainer || kind == Fighter_Sonic || kind == Fighter_Fox || kind == Fighter_Falco ||
+             kind == Fighter_Wolf || kind == Fighter_Captain || kind == Fighter_Ganon)) {
+            if (kind == Fighter_Falco) {
+                makePath(path, s_fighterPaths[Fighter_Fox], "FinalSpy", false);
+            } else {
+                makePath(path, s_fighterPaths[kind], "FinalSpy", false);
+            }
+        } else if (kind == Fighter_PokeTrainer) {
+            char suffix[16];
+            if (s_costumeMasks[kind] & (1 << (p5 & Costume_Mask))) {
+                sprintf(suffix, "%s%02d", s_finalSuffix, p5 & Costume_Mask);
+            } else {
+                sprintf(suffix, "%s00", s_finalSuffix);
+            }
+            makePath(path, s_fighterPaths[kind], suffix, false);
+        } else if (kind == Fighter_Falco) {
+            makePath(path, s_fighterPaths[Fighter_Fox], s_finalSuffix, false);
+        } else {
+            makePath(path, s_fighterPaths[kind], s_finalSuffix, false);
+        }
+        newTask->init(path, kind, 0xFF, resourceType, p2, 0xFF, false, Heaps::FighterTechqniq, 3, -1, false);
+        m_freeTaskList.remove(newTask);
+        m_activeTaskList.addTail(newTask);
+        break;
+    }
+    case Resource_Entry: {
+        if (s_entryTypes[kind] == 0) {
+            return false;
+        }
+        ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+        if (task != NULL) {
+            task->m_ref.m_count++;
+        } else {
+            newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            char path[64];
+            if (s_entryTypes[kind] == 2) {
+                char suffix[16];
+                if (s_costumeMasks[kind] & (1 << (p5 & Costume_Mask))) {
+                    sprintf(suffix, "%s%02d", s_entrySuffix, p5 & Costume_Mask);
+                } else {
+                    sprintf(suffix, "%s00", s_entrySuffix);
+                }
+                makePath(path, s_fighterPaths[kind], suffix, false);
+                newTask->init(path, kind, p5, resourceType, 0xFF, 0xFF, false, Heaps::FighterTechqniq, 3, -1, false);
+            } else {
+                makePath(path, s_fighterPaths[kind], s_entrySuffix, false);
+                newTask->init(path, kind, 0xFF, resourceType, 0xFF, 0xFF, false, Heaps::FighterTechqniq, 3, -1, false);
+            }
+            m_freeTaskList.remove(newTask);
+            m_activeTaskList.addTail(newTask);
+        }
+        break;
+    }
+    case Resource_Result: {
+        if (s_resultTypes[kind] == 0) {
+            return false;
+        }
+        ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+        if (task != NULL) {
+            task->m_ref.m_count++;
+        } else {
+            newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            char path[64];
+            if (s_resultTypes[kind] == 2) {
+                char suffix[16];
+                if (s_costumeMasks[kind] & (1 << (p5 & Costume_Mask))) {
+                    sprintf(suffix, "%s%02d", s_resultSuffix, p5 & Costume_Mask);
+                } else {
+                    sprintf(suffix, "%s00", s_resultSuffix);
+                }
+                makePath(path, s_fighterPaths[kind], suffix, false);
+                newTask->init(path, kind, p5, resourceType, 0xFF, 0xFF, false, Heaps::FighterTechqniq, 3, -1, false);
+            } else {
+                makePath(path, s_fighterPaths[kind], s_resultSuffix, false);
+                newTask->init(path, kind, 0xFF, resourceType, 0xFF, 0xFF, false, Heaps::FighterTechqniq, 3, -1, false);
+            }
+            m_freeTaskList.remove(newTask);
+            m_activeTaskList.addTail(newTask);
+        }
+        break;
+    }
+    case Resource_Kirby: {
+        if (s_kirbyModelTypes[kind] == 0) {
+            return false;
+        }
+        ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+        if (task != NULL) {
+            task->m_ref.m_count++;
+        } else {
+            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            char path[64];
+            sprintf(path, "/fighter/%s", s_kirbyPaths[kind]);
+            freeTask->init(path, kind, 0xFF, resourceType, 0xFF, 0xFF, p8, heap, 3, -1, false);
+            m_freeTaskList.remove(freeTask);
+            m_activeTaskList.addTail(freeTask);
+        }
+        break;
+    }
+    case Resource_KirbyModel: {
+        if (s_kirbyModelTypes[kind] == 0 || p5 == Costume_Dark) {
+            return false;
+        }
+        newTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+        char path[64];
+        if (p5 & Costume_Spy) {
+            makePath(path, s_kirbyPaths[kind], s_spySuffix, false);
+        } else if (s_kirbyModelTypes[kind] == 1) {
+            char suffix[16];
+            sprintf(suffix, "%02d", p5 & Costume_Mask);
+            makePath(path, s_kirbyPaths[kind], suffix, false);
+        } else {
+            makePath(path, s_kirbyPaths[kind], "00", false);
+        }
+        newTask->init(path, kind, p5, Resource_KirbyModel, p2, p3, p8, heap, 3, -1, false);
+        m_freeTaskList.remove(newTask);
+        m_activeTaskList.addTail(newTask);
+        break;
+    }
+    case Resource_KirbySound: {
+        if (lbl_27_rodata_1D3C[kind] == SoundGroup_None) {
+            return false;
+        }
+        ftDataTaskResource* task = searchTaskAnyModel(kind, resourceType, p5);
+        if (task != NULL) {
+            task->m_ref.m_count++;
+        } else {
+            switch (kind) {
+            case Fighter_PokeTrainer:
+            case Fighter_PokeLizardon:
+            case Fighter_PokeZenigame:
+            case Fighter_PokeFushigisou:
+                // The Pokemon share one sound group.
+                if (searchTaskAnyModel(Fighter_PokeLizardon, resourceType, p5) != NULL ||
+                    searchTaskAnyModel(Fighter_PokeZenigame, resourceType, p5) != NULL ||
+                    searchTaskAnyModel(Fighter_PokeFushigisou, resourceType, p5) != NULL) {
+                    return false;
+                }
+                break;
+            case Fighter_Sheik:
+            case Fighter_SZeroSuit:
+                return false;
+            }
+            int handle = g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(lbl_27_rodata_1D3C[kind]), 3, true);
+            OSReport("load kirby copy sound kind:%d ret:%x\n", kind, handle);
+            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            freeTask->init(NULL, kind, 0xFF, Resource_KirbySound, 0xFF, 0xFF, false, heap, 3, handle, false);
+            m_freeTaskList.remove(freeTask);
+            m_compTaskList.addTail(freeTask);
+        }
+        break;
+    }
+    }
+    return true;
+}
+
+// The loaded resource of a finished task goes to its owner: the common data, the fighter data and its items, the slots.
+void ftDataProvider::comp(ftDataTaskResource* task) {
+    switch (task->unk33_0) {
+    case Resource_Common: {
+        ftDataCommon* dataCommon = static_cast<ftDataCommon*>(task->m_archiveItem.getData("dataCommon"));
+        g_soCommonDataAccesser.setResFileTex(task->m_archiveItem.getResFile(Data_Type_Tex, 0, 0, 0xFFFFFFFF));
+        g_soCommonDataAccesser.setResFileAnim(task->m_archiveItem.getResFile(Data_Type_Anim, 0, 0, 0xFFFFFFFF));
+        g_soCommonDataAccesser.setupCommonParam(reinterpret_cast<soCommonParam**>(dataCommon));
+        ftCommonDataAccesser::setupCommon(dataCommon);
+        int size;
+        void* aiData = task->m_archiveItem.getData(Data_Type_Misc, 1, &size, 0, -1);
+        aiMgr::pacCmnRegist(aiData, size, false);
+        break;
+    }
+    case Resource_Fighter: {
+        task->m_archiveItem.resolve(m_commonTask.m_archiveItem.m_resourceId);
+        void* data = task->m_archiveItem.getData("data");
+        fn_27_1455FC(task->m_kind, data);
+        reqItem(static_cast<ftKind>(task->m_kind));
+        break;
+    }
+    case Resource_Kirby: {
+        int size = 0;
+        if (task->m_archiveItem.getData(Data_Type_Misc, 0, &size, 0, -1) != NULL) {
+            task->m_archiveItem.resolve(m_commonTask.m_archiveItem.m_resourceId);
+        }
+        break;
+    }
+    }
+    fn_27_1220DC(g_ftSlotManager, task->unk31, task->unk32, task->unk33_0, task->m_kind, task->unk30, task->m_archiveItem.m_resourceId);
+}
+
+void ftDataProvider::remove(ftKind kind, int p2, int p3, int resourceType, u8 p5, bool cancel) {
+    bool isNotifySlot = false;
+    switch (resourceType) {
+    case Resource_Module:
+        if (removeResourceTask(searchTask(kind, 0xFF, 0xFF, resourceType, p5), cancel) == true) {
+            const char* moduleName = s_moduleNames[kind];
+            if (moduleName != NULL) {
+                gfModuleManager::getInstance()->destroy(moduleName);
+            }
+        }
+        break;
+    case Resource_Fighter:
+        if (removeResourceTask(searchTask(kind, 0xFF, 0xFF, resourceType, p5), cancel) == true) {
+            ftCommonDataAccesser::reset(kind);
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_PokeTrainerEffect:
+        if (removeResourceTask(searchTask(kind, 0xFF, 0xFF, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_PokeTrainerSound:
+    case Resource_Sound: {
+        ftDataTaskResource* task = searchTask(kind, p2, 0xFF, resourceType, p5);
+        int handle = task->unk2C;
+        if (removeResourceTask(task, cancel) == true) {
+            int soundKind = kind;
+            if (resourceType == Resource_PokeTrainerSound) {
+                soundKind = Fighter_PokeTrainer;
+            }
+            if (ftInfo::getInstance()->getSoundGroupId(soundKind) != SoundGroup_None && handle >= 0) {
+                OSReport("free fighter sound kind:%d \n", soundKind);
+                fn_27_141840()->freeGroup(handle, 3);
+            }
+        }
+        break;
+    }
+    case Resource_Model:
+        if (removeResourceTask(searchTask(kind, p2, 0xFF, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_Etc:
+    case Resource_Motion:
+    case Resource_MotionEtc:
+        if (removeResourceTask(searchTask(kind, p2, 0xFF, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_Final:
+        if (removeResourceTask(searchTask(kind, p2, 0xFF, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_Entry:
+        if (s_entryTypes[kind] == 0) {
+            break;
+        }
+        if (removeResourceTask(searchTask(kind, p2, 0xFF, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_Result:
+        if (s_resultTypes[kind] == 0) {
+            break;
+        }
+        if (removeResourceTask(searchTask(kind, p2, 0xFF, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_Kirby:
+        if (removeResourceTask(searchTask(kind, 0xFF, 0xFF, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_KirbyModel:
+        if (s_kirbyModelTypes[kind] == 0) {
+            break;
+        }
+        if (removeResourceTask(searchTask(kind, p2, p3, resourceType, p5), cancel) == true) {
+            isNotifySlot = true;
+        }
+        break;
+    case Resource_KirbySound: {
+        ftDataTaskResource* task = searchTask(kind, 0xFF, 0xFF, resourceType, p5);
+        int handle = task->unk2C;
+        if (removeResourceTask(task, cancel) == true) {
+            if (ftInfo::getInstance()->getKirbySoundGroupId(kind) != SoundGroup_None && handle >= 0) {
+                fn_27_141840()->freeGroup(handle, 3);
+            }
+        }
+        break;
+    }
+    }
+    if (isNotifySlot == true) {
+        fn_27_1220DC(fn_27_144124(), p2, p3, resourceType, kind, p5, 0xFFFF);
     }
 }
 
+void ftDataProvider::process() {
+    ftDataTaskResource* task = &m_commonTask;
+
+    if (task->m_state == 3 && fn_27_70004(&task->m_archiveItem) != 0) {
+        comp(task);
+        task->m_state = 4;
+    }
+    if (task->m_state == 4) {
+        ftDataTaskResource* node = static_cast<ftDataTaskResource*>(m_activeTaskList.getNode(0U));
+        while (node != NULL) {
+            task = static_cast<ftDataTaskResource*>(node->m_next);
+            if (fn_27_70004(&node->m_archiveItem) != 0) {
+                comp(node);
+                node->m_state = 4;
+            }
+            if (node->m_state == 4) {
+                m_activeTaskList.remove(node);
+                m_compTaskList.addTail(node);
+            }
+            node = task;
+        }
+    }
+}
 
 bool ftDataProvider::isReady() {
     utArchiveManager* arcManager = soArchiveDb::getManager(0);
@@ -215,7 +934,7 @@ void ftDataProvider::ftDataTaskResource::init(const char* path, long kind, u8 p3
     m_ref.m_count++;
 }
 
-void ftDataProvider::removeMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, bool cancel) {
+void ftDataProvider::removeMask(ftKind kind, int p2, int p3, u32 mask, u8 p5, bool cancel) {
     if (mask & 0x1) {
         remove(kind, p2, p3, 0, p5, cancel);
     }
@@ -554,33 +1273,21 @@ extern "C" void* __ct__14ftDataProviderFv(unsigned char* p) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_14178C {
-extern "C" void reqLoad__13soArchiveItemFPCcQ25Heaps8HeapTypeUliiUlb(void*, s32, s32, s32, s32, s32, s32, s32);
-extern "C" void add__13soArchiveItemFPviQ25Heaps8HeapType(void*);
-extern s32 lbl_27_rodata_146C;
-
-struct Flags {
-    u8 a : 7;
-    u8 b : 1;
-};
-
-extern "C" void reqCommon__14ftDataProviderFUlUli(u8* self, s32 arg1, s32 unused, s32 arg3) {
-    if (self[0x0C] == 0) {
-        Flags* fl = (Flags*)(self + 0x37);
-        if (arg1 != 0) {
-            add__13soArchiveItemFPviQ25Heaps8HeapType(self + 0x20);
+// Loads the common fighter archive, or takes over the one the caller already has in memory.
+void ftDataProvider::reqCommon(u32 data, u32 size, int heap) {
+    if (m_commonTask.m_ref.m_count == 0) {
+        if (data != 0) {
+            m_commonTask.m_archiveItem.add(reinterpret_cast<void*>(data), size, static_cast<srHeapType>(heap));
         } else {
-            reqLoad__13soArchiveItemFPCcQ25Heaps8HeapTypeUliiUlb(self + 0x20, lbl_27_rodata_146C, arg3, 0, 0, 0, 0xFF, 1);
+            m_commonTask.m_archiveItem.reqLoad(s_commonPath, static_cast<srHeapType>(heap), 0, 0, 0, 0xFF, true);
         }
-        self[0x14] = 3;
-        *(s32*)(self + 0x28) = arg3;
-        self[0x35] = 0;
-        fl->a = 0xF;
-        *(s32*)(self + 0x1078) = -1;
+        m_commonTask.m_state = 3;
+        m_commonTask.unk24 = heap;
+        m_commonTask.unk31 = 0;
+        m_commonTask.unk33_0 = Resource_Common;
+        m_commonSoundGroup = -1;
     }
-    self[0x0C]++;
-}
+    m_commonTask.m_ref.m_count++;
 }
 
 // TODO: clean up, give variables real names

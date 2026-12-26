@@ -241,17 +241,18 @@ bool soCollisionCatchModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAcc
         acShiftCmdArg(argList);
         data.m_offsetZ = acGetCmdArg(argList, 0).getFloatData();
         acShiftCmdArg(argList);
+        acCmdArg next;
         acCmdArg arg = acGetCmdArg(argList, 0);
-        // TODO: clean up: the shift and the next read are repeated in both branches (two inline copies in the original).
         if (arg.getArgType() == 5) {
             data.m_unk10_9 = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
             acShiftCmdArg(argList);
-            data.m_unk10_28 = acGetCmdArg(argList, 0).getIntData();
+            next = acGetCmdArg(argList, 0);
         } else {
             data.m_unk10_9 = arg.getIntData();
             acShiftCmdArg(argList);
-            data.m_unk10_28 = acGetCmdArg(argList, 0).getIntData();
+            next = acGetCmdArg(argList, 0);
         }
+        data.m_unk10_28 = next.getIntData();
         acShiftCmdArg(argList);
         data.m_targetMask = 3;
         bool isNoTeam = false;

@@ -391,7 +391,6 @@ extern "C" void fn_8009D158(CameraController* controller, cmStageParamPaused* pa
 // HYPOTHESIS: cmAdventureController::warpTarget(pos, useOffset, lr): sets every target to pos (offset by lr).
 extern "C" void fn_800A58C0(cmAdventureController* controller, Vec2f* pos, int useOffset, float lr);
 // HYPOTHESIS: Stage's reader of the 32-float camera record (also used by Stage::initCameraParam).
-extern "C" void fn_27_222C9C(Stage* stage, float* param);
 
 static inline int getCharKindSlot(s8 kind) {
     if (kind < 0 || kind > 0x2B) {
@@ -414,7 +413,6 @@ extern "C" void fn_800E5174(IfPlayer* player, int mode);
 static inline u32 resMagic(const char* name) { return *((const u32*)(name)); }
 
 // HYPOTHESIS: an unnamed Stage member in sora_melee stage.o that applies the adventure stage parameters.
-extern "C" void fn_27_22405C(Stage* stage, void* param);
 
 // HYPOTHESIS: unnamed function: adKeepManager's item record.
 struct stAdventure2KeepItemEntry {
@@ -2573,7 +2571,7 @@ void stAdventure2::initAdventureStageParam(gfArchive* archive) {
         }
     }
     initSoundParameters();
-    fn_27_22405C(this, m_advStageParam);
+    setSoundParameters(m_advStageParam);
 }
 
 void stAdventure2::initForGameMode() {
@@ -2679,7 +2677,7 @@ void stAdventure2::initCameraParam() {
     advController->initialize();
     advController->_1C = 0.0f;
     float param[32];
-    fn_27_222C9C(this, param);
+    testStageInfoInit(param);
     CameraParam* cameraParam = new (Heaps::StageInstance) CameraParam;
     cameraParam->setParam(param);
     unk7C = true;

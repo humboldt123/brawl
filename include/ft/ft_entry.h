@@ -119,7 +119,9 @@ public:
 #endif
     virtual void notifyEventSetDamage(float);
     virtual void notifyEventBeat();
-#ifdef FT_MODULE_BUILDER
+#ifdef FT_ENTRY_UNIT
+    virtual void notifyEventDeadPartner(int instanceIndex, int unk);
+#elif defined(FT_MODULE_BUILDER)
     virtual void notifyEventDeadPartner(int index) { }
 #else
     virtual void notifyEventDeadPartner(int index);
@@ -206,7 +208,9 @@ public:
 #else
     virtual void notifyEventPokemonDamage();
 #endif
-#ifdef FT_MODULE_BUILDER
+#ifdef FT_ENTRY_UNIT
+    virtual void notifyEventPokeTrainerReplace(int index); // HYPOTHESIS: int; ftEntry passes its argument unnarrowed
+#elif defined(FT_MODULE_BUILDER)
     virtual void notifyEventPokeTrainerReplace(u8) { }
 #else
     virtual void notifyEventPokeTrainerReplace(u8);
@@ -231,10 +235,35 @@ public:
 };
 static_assert(sizeof(ftEntryEventObserver) == 12, "Class is wrong size!");
 
+#ifdef FT_ENTRY_UNIT
+class cmSubject;
+// HYPOTHESIS: the entry request ftManager::entry hands over; the fields follow the ftEntry members they are copied to.
+struct ftEntryParam {
+    int unk0;
+    int m_playerNo;
+    gmCharacterKind m_characterKind;
+    int m_pointTeam;
+    int m_inputType;
+    int m_cpuType;
+    int unk18;
+    int m_contNo;
+    u8 m_color;
+    s8 m_subColor;
+    u8 m_instanceIndex;
+    u8 unk23;
+};
+#endif
+
 class ftEntry {
 public:
 #ifdef FT_ENTRY_UNIT
     ftEntry();
+    void init(u8 entryCount, const ftKind* kinds, const ftEntryParam* param, int slotIndex, HeapType heap);
+    void processTemporaryCamera();
+    void startGame();
+    void start(bool isRebirth);
+    void restart();
+    void process();
 #endif
     virtual ~ftEntry();
 
@@ -243,6 +272,37 @@ public:
         Fighter* m_fighter;
     };
 
+#ifdef FT_ENTRY_UNIT
+    int m_entryId;
+    u8 m_entryCount;
+    u8 m_prevInstanceIndex; // 0x9: the instance that leaves in a change (0xFF: none)
+    u8 m_activeInstanceIndex;
+    u8 m_nextInstanceIndex; // 0xB: the instance that comes in with startChange
+    u8 unkC; // the start mode given to toStartSequence (startGame switches on it)
+    u8 m_changeStep; // 0xD: resource exchange step of a change (process)
+    u8 _0xe; // HYPOTHESIS: kind of character: 1 with a trainer, 2 with a sub fighter, 0x20 no Final Smash
+    u8 unkF; // state: 3 change, 4 change done, 5 start, 6 in battle, 7 free
+    u8 _0x10; // Final Smash resources: 0 none, 1 loaded, 2 to be removed, 3 removal requested
+    union {
+        u8 m_flags11;
+        struct {
+            bool unk11_80 : 1;
+            bool unk11_40 : 1;
+            bool unk11_20 : 1;
+            bool unk11_10 : 1;
+            bool unk11_08 : 1;
+            u8 unk11_04 : 1; // instances are still to be created (createInstance skips the standby Pokemon)
+            u8 unk11_02 : 1;
+            bool unk11_01 : 1;
+        };
+    };
+    char _0x12[2];
+    int m_changePose; // 0x14 (prepareChange)
+    int m_slotIndex;
+    int m_finalRemoveWait; // 0x1C frames until the Final Smash resources are removed
+    int m_scalingKind; // 0x20 pending scaling request, -1: none
+    int m_scalingType; // 0x24
+#else
     int m_entryId;
     u8 m_entryCount;
     char _0x9;
@@ -271,32 +331,43 @@ public:
     char _0x1c[10];
     u8 m_finalSmashAmount; // custom - how full the FS meter is in REX's FS meter special mode
     char _0x1e[1];
+#endif
     ftOwner* m_owner;
     ftInput* m_input;
     Instance m_instances[4];
     int m_heartSwapEntryId;
-    char _0x54[4];
-    int m_playerNo;
-    gmCharacterKind m_characterKind;
-    int m_pointTeam;
 #ifdef FT_ENTRY_UNIT
-    char _0x64[0x14];
+    ftEntryParam m_param; // 0x54: copy of the entry request
     ftChangeSucceedWork m_changeSucceedWork; // 0x78
-    char _0x190[0x1C];
+    cmSubject* m_temporaryCamera; // 0x190
+    int m_temporaryCameraFrame; // 0x194 frames left, -1: no limit
+    int m_interpolateCameraFrame; // 0x198 frames left of the move to m_interpolateCameraPos, -1: none
+    Vec3f m_interpolateCameraPos; // 0x19C
+    float m_interpolateCameraRate; // 0x1A8
     soInstanceManagerSimpleEntity<soEventUnit*, soArrayVector<soInstanceUnit<soEventUnit*>, 1> > m_eventManageEntity; // 0x1AC
     soEventManageModuleImpl m_eventManageModule; // 0x1D4
     soEventUnitWithWorkArea<ftEntryEventObserver, 4> m_eventUnit; // 0x1E8
 #elif defined(FT_INPUT_UNIT)
+    char _0x54[4];
+    int m_playerNo;
+    gmCharacterKind m_characterKind;
+    int m_pointTeam;
     int m_inputType;                 // 0x64 HYPOTHESIS: 0 = human pad, 1 = CPU
     int m_cpuType;                   // 0x68
     int unk6C;
     int m_contNo;                    // 0x70 HYPOTHESIS: the controller number handed to the Input objects
     char _0x74[0x244 - 0x74];
 #else
+    char _0x54[4];
+    int m_playerNo;
+    gmCharacterKind m_characterKind;
+    int m_pointTeam;
     char _0x64[480];
 #endif
 
     bool isHeartSwapped() const { return unk11_02; } // HYPOTHESIS: see unk11_02
+    void preExit();
+    void exit();
     void createInstance();
     void startSubFighter();
     // HYPOTHESIS: the fighter of the entry (idx != 0: also the sub fighter) nearest to target; out_min receives the
@@ -316,7 +387,7 @@ public:
     void notifyKirbyResourceLoaded(int index);
     void notifyKirbyResourceUnLoaded(int index);
     void notifyExitFighter(int slotIndex, int unk);
-    void setTemporaryCamera(float unk1, int unk2, int unk3, int unk4);
+    void setTemporaryCamera(float lr, Rect2D* range, Vec3f* pos, int frame);
     void setIntarpolateTemporaryCamera(float unk1, float unk2, int unk3, int unk4);
     void startChange(int unk1, bool unk2, bool unk3);
     void prepareChange(float lr, Vec3f* pos, int changePose);
@@ -346,6 +417,29 @@ public:
     int getRankPoint();
 #ifdef FT_ENTRY_UNIT
     void startResult();
+
+    // The trainer's Pokemon that are neither active nor the trainer himself (instance 3).
+    bool isStandbyPokemon(u8 index) const {
+        if ((_0xe & 1) && index != (u8)m_activeInstanceIndex && index != 3) {
+            return true;
+        }
+        return false;
+    }
+    // The flags read through the normalizing bool conversion.
+    bool isChangeCamera() const { return static_cast<u8>(unk11_40); }
+    bool isChangeReady() const { return static_cast<u8>(unk11_20); }
+    bool isChanging() const { return static_cast<u8>(unk11_10); }
+    bool hasTrainer() const { return _0xe & 1; }
+    Fighter* getFighter(int index) { return m_instances[index].m_fighter; }
+    void setTemporaryCameraPos(Vec3f* pos);
+    void startFighter(Vec3f* pos, float lr, int kind, bool isAdventure);
+    void restartFighter(Vec3f* pos, float lr, int kind);
+    void removeTemporaryCamera();
+    void notifyChangeEnd();
+    void endChangeSucceed();
+    bool isHeartSwapEnable();
+    bool isInRange(const Vec3f* pos, float radius);
+    void setTeam(int team, int pointTeam, bool isEnd);
 #endif
 };
 static_assert(sizeof(ftEntry) == 0x244, "Class is wrong size!");

@@ -117,6 +117,10 @@ public:
 #else
     virtual void intrudeLogAttackInfo();
 #endif
+    // HYPOTHESIS: parameters. The map's name for sora_melee 0x8D5C8: the article takes over the attack log of the fighter
+    // with this task id. BYTES: declared after the virtual overload, because the first declaration of a name sets the
+    // place of its virtuals in the vtable.
+    void intrudeLogAttackInfo(int ownerTaskId, int attackKind);
     virtual float getActiveGlobalFrame();
     virtual void setAttackPowerMulPattern(float);
 };

@@ -623,7 +623,7 @@ namespace jj_3AD0 {
 extern "C" {
 void initialize__7soWorldFv();
 void* __ct__18soCollisionManagerFv(void*);
-void fn_27_4FE14(void*, void*, void*, void*, void*);
+void initialize__18soCollisionManagerFiiUci(void*, void*, void*, void*, void*);
 void* __ct__15soJostleManagerFv(void*);
 void create__14soCutInManagerFv();
 void initialize__14soSoundManagerFiQ25Heaps8HeapType(void*, int, int);
@@ -660,7 +660,7 @@ extern "C" void fn_27_3AD0(void* arg0, void* arg1, void* arg2, void* arg3) {
         }
         g_soCollisionManager = ptr;
     }
-    fn_27_4FE14(g_soCollisionManager, arg0, arg1, arg2, arg3);
+    initialize__18soCollisionManagerFiiUci(g_soCollisionManager, arg0, arg1, arg2, arg3);
     if (m_instance__15soJostleManager == 0) {
         void* ptr = __nw__FUlQ25Heaps8HeapType(0xa4, 2);
         if (ptr != 0) {

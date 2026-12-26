@@ -227,7 +227,7 @@ getEntryList__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildC
 setupDisguiseList__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildConfigDisguise<0,1,281,281,0,1,0,8>>FiP26soAnimCmdDisguiseListEntry = .text:0x000092A0; // type:function size:0xB0
 onActivate__14ftPokeLizardonFv = .text:0x00009350; // type:function size:0x54
 onDeactivate__14ftPokeLizardonFv = .text:0x000093A4; // type:function size:0xC
-fn_116_93B0 = .text:0x000093B0; // type:function size:0x1C0
+onStart__14ftPokeLizardonFi = .text:0x000093B0; // type:function size:0x1C0
 getObserverList__40soEventPresenter<20ftEntryEventObserver>Fv = .text:0x00009570; // type:function size:0x1A8
 notifyEventPokemonStart__20ftEntryEventObserverFi = .text:0x00009718; // type:function size:0x4
 __ct__5Vec3fFfff = .text:0x0000971C; // type:function size:0x10

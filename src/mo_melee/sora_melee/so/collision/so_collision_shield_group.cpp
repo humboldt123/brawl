@@ -1,3 +1,8 @@
+// The log's out-of-line destructor is defined here; the collision manager's view of the class declares it.
+#define SO_COLLISION_MANAGER_IMPL
+#include <so/collision/so_collision_log.h>
+#undef SO_COLLISION_MANAGER_IMPL
+
 #include <cl/cl_collision.h>
 #include <so/collision/so_collision_shield_group.h>
 #include <so/collision/so_collision_shield_part.h>
@@ -139,17 +144,7 @@ Vec3f soCollisionShieldGroup::getCenterPos(soCollision* collision, u32 index) {
     return collision->getCollision(index, unk0)->getCenterPos();
 }
 
-// TODO: clean up, give variables real names
-namespace jj_46AE0 {
-extern "C" void __dl__FPv(void* p);
-
-extern "C" void* fn_27_46AE0(void* p, s32 n) {
-    if (p != 0 && n > 0) {
-        __dl__FPv(p);
-    }
-    return p;
-}
-}
+soCollisionLog::~soCollisionLog() { }
 
 // TODO: clean up, give variables real names
 namespace jj_46BB4 {

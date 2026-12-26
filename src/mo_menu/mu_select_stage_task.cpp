@@ -1376,6 +1376,9 @@ void muSelectStageTask::onlineProc() {
         msgId = -1;
         if (m_joinState == 0) {
             switch (fn_800CCA9C(wifi, &error, &errorCode)) {
+            // MATCH-ONLY: the empty case gives the original's compare tree.
+            case 1:
+                break;
             case 2:
                 m_joinState = 1;
                 break;
@@ -1452,7 +1455,8 @@ void muSelectStageTask::selectingProc() {
             }
             if (m_isPointerUnplaced) {
                 if (isMyMusic()) {
-                    pos = m_objs[Obj_IconPos]->getGlobalPosition("pos01");
+                    Vec3f global = m_objs[Obj_IconPos]->getGlobalPosition("pos01");
+                    pos = global;
                     setPointerPos(Vec2f(pos.m_x, pos.m_y));
                 }
                 m_isPointerUnplaced = 0;

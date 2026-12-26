@@ -1,5 +1,7 @@
 #define MU_ADV_SEAL_IMPL
+#include <cm/cm_camera_controller.h>
 #include <ec/ec_mgr.h>
+#include <gf/gf_3d_scene.h>
 #include <gf/gf_heap_manager.h>
 #include <gm/gm_global.h>
 #include <gf/gf_model.h>
@@ -7,6 +9,7 @@
 #include <mt/mt_vector.h>
 #include <mu/adv/mu_adv_seal_win_notice.h>
 #include <mu/adv/mu_seal_figure_status.h>
+#include <mu/menu.h>
 #include <mu/mu_msg.h>
 #include <nw4r/g3d/g3d_scnmdlsmpl.h>
 #include <snd/snd_system.h>
@@ -22,6 +25,9 @@ extern "C" nw4r::g3d::ScnMdlSimple* fn_800607C8(ecMgr* mgr, u32 handle);
 extern "C" gfModelAnimation* fn_80060858(ecMgr* mgr, u32 handle);
 // ecMgr (main, unnamed): replace a material texture of an effect model with a loaded one / one read from an archive
 extern "C" void fn_80060A18(ecMgr* mgr, u32 handle, const char* matName, int unk, void** tex, int unk2);
+// muMenu: the symbols take three integers, the menu gives one.
+extern "C" int exchangeGmCharacterKindToMuCharKind__6muMenuFiii(int kind);
+extern "C" bool isCharUsable__6muMenuFiii(int kind);
 extern "C" void fn_8006097C(ecMgr* mgr, u32 handle, const char* matName, const char* texName, void** arc, int unk);
 
 namespace {
@@ -636,122 +642,76 @@ extern "C" muAdvSealTask* create__13muAdvSealTaskFPC18muAdvSealTaskParamP9gfArch
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_2C447C {
+// main, unnamed: frees an effect resource / ~tySealListDataManager
+extern "C" void fn_8005EB68(ecMgr* mgr, int resourceId);
+extern "C" void fn_800AD87C(tySealListDataManager* manager, int isDelete);
 
-extern "C" {
-void setBGMVol__9sndSystemFbf(void*, bool, float);
-void killEffectGroup__5ecMgrFUlUlbbi(void*, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);
-void fn_8005EB68(void*, int);
-void remove__11gfSceneRootFPQ34nw4r3g3d6ScnMdl(void*, void*);
-void removeInfoCamResAnm__11gfSceneRootFv(void*);
-void __dt__5MuMsgFv(void*, int);
-void fn_800AD87C(void*, int);
-void __dt__14gfFileIOHandleFv(void*, int);
-void __dt__6gfTaskFv(void*, int);
-void __dl__FPv(void*);
-extern char __vt__13muAdvSealTask[];
-extern const float lbl_27_rodata_61C8;
-extern void* g_ecMgr;
-extern void* g_gfSceneRoot;
-extern void* g_sndSystem;
-}
-
-struct ModelBase { char pad[0x5C]; };
-class Model : public ModelBase {
-public:
-    virtual void destroy(int);
-};
-
-extern "C" void* __dt__13muAdvSealTaskFv(void* self, int deleting) {
-    char* s = (char*)self;
-    if (self != 0) {
-        char* p;
-        unsigned int counter;
-        *(void**)(s + 0x3C) = __vt__13muAdvSealTask;
-        if (*(unsigned char*)(s + 0x44) != 1) {
-            setBGMVol__9sndSystemFbf(g_sndSystem, true, lbl_27_rodata_61C8);
-        }
-        killEffectGroup__5ecMgrFUlUlbbi(g_ecMgr, 0x04000000, 0xFF000000, 1, 1, 0);
-        fn_8005EB68(g_ecMgr, *(int*)(s + 0x54));
-        fn_8005EB68(g_ecMgr, 0x136);
-        if (*(int*)(s + 0x66C) != 0) *(int*)(s + 0x66C) = 0;
-        if (*(int*)(s + 0x670) != 0) *(int*)(s + 0x670) = 0;
-        if (*(int*)(s + 0x674) != 0) *(int*)(s + 0x674) = 0;
-        if (*(int*)(s + 0x678) != 0) *(int*)(s + 0x678) = 0;
-        if (*(int*)(s + 0x67C) != 0) *(int*)(s + 0x67C) = 0;
-        {
-            char* q = s;
-            unsigned int i = 0;
-            void* root = g_gfSceneRoot;
-            do {
-                Model* slot = *(Model**)(q + 0x1AEE0);
-                if (slot != 0) {
-                    remove__11gfSceneRootFPQ34nw4r3g3d6ScnMdl(root, *(void**)((char*)slot + 0xC));
-                    slot = *(Model**)(q + 0x1AEE0);
-                    if (slot != 0) {
-                        if (slot != 0) slot->destroy(1);
-                        *(void**)(q + 0x1AEE0) = 0;
-                    }
-                }
-                i++;
-                q += 4;
-            } while (i < 0xB);
-        }
-        (*(gfTask**)(s + 0x680))->exit();
-        *(void**)(s + 0x680) = 0;
-        (*(nw4r::g3d::G3dObj**)(s + 0x1AEDC))->Destroy();
-        *(void**)(s + 0x1AEDC) = 0;
-        if (*(int*)(s + 0x668) != 0) {
-            removeInfoCamResAnm__11gfSceneRootFv(g_gfSceneRoot);
-        }
-        if (*(void**)(s + 0x684) != 0) {
-            __dt__5MuMsgFv(*(void**)(s + 0x684), 1);
-            *(void**)(s + 0x684) = 0;
-        }
-        if (*(void**)(s + 0x688) != 0) {
-            __dt__5MuMsgFv(*(void**)(s + 0x688), 1);
-            *(void**)(s + 0x688) = 0;
-        }
-        if (*(void**)(s + 0x68C) != 0) {
-            __dt__5MuMsgFv(*(void**)(s + 0x68C), 1);
-            *(void**)(s + 0x68C) = 0;
-        }
-        if (*(void**)(s + 0x690) != 0) {
-            __dt__5MuMsgFv(*(void**)(s + 0x690), 1);
-            *(void**)(s + 0x690) = 0;
-        }
-        if (*(gfTask**)(s + 0x1AF18) != 0) {
-            (*(gfTask**)(s + 0x1AF18))->exit();
-        }
-        if (*(nw4r::g3d::G3dObj**)(s + 0x1AF24) != 0) {
-            (*(nw4r::g3d::G3dObj**)(s + 0x1AF24))->Destroy();
-        }
-        if (*(void**)(s + 0x6A0) != 0) {
-            fn_800AD87C(*(void**)(s + 0x6A0), 1);
-            *(void**)(s + 0x6A0) = 0;
-        }
-        p = s + 0x144;
-        if (p != 0) {
-            counter = 0;
-            do {
-                if (*(void**)(p + 0x10) != 0) {
-                    gfHeapManager::free(*(void**)(p + 0x10));
-                    *(void**)(p + 0x10) = 0;
-                }
-                counter++;
-                p += 0x14;
-            } while (counter < 0x41);
-            __dt__14gfFileIOHandleFv(s + 0x658, -1);
-        }
-        __dt__14gfFileIOHandleFv(s + 0x48, -1);
-        __dt__6gfTaskFv(s, 0);
-        if (deleting > 0) {
-            __dl__FPv(s);
+muAdvSealTask::~muAdvSealTask() {
+    if (m_padKind != 1) {
+        g_sndSystem->setBGMVol(true, 1.0f);
+    }
+    g_ecMgr->killEffectGroup(0x04000000, 0xFF000000, true, true, 0);
+    fn_8005EB68(g_ecMgr, m_effectResourceId);
+    fn_8005EB68(g_ecMgr, 0x136);
+    if (unk66C != 0) {
+        unk66C = 0;
+    }
+    if (m_faceTex.ptr() != NULL) {
+        m_faceTex = nw4r::g3d::ResFile(static_cast<void*>(NULL));
+    }
+    if (m_unk674 != NULL) {
+        m_unk674 = NULL;
+    }
+    if (m_unk678 != NULL) {
+        m_unk678 = NULL;
+    }
+    if (m_unk67C != NULL) {
+        m_unk67C = NULL;
+    }
+    u32 i;
+    gfSceneRoot* root = g_gfSceneRoot;
+    for (i = 0; i < 11; i++) {
+        if (m_models[i] != NULL) {
+            root->remove(m_models[i]->m_scnMdl);
+            if (m_models[i] != NULL) {
+                delete m_models[i];
+                m_models[i] = NULL;
+            }
         }
     }
-    return self;
-}
+    m_objProcess->exit();
+    m_objProcess = NULL;
+    m_group->Destroy();
+    m_group = NULL;
+    if (unk668 != 0) {
+        g_gfSceneRoot->removeInfoCamResAnm();
+    }
+    if (m_nameMsg != NULL) {
+        delete m_nameMsg;
+        m_nameMsg = NULL;
+    }
+    if (m_effMsg != NULL) {
+        delete m_effMsg;
+        m_effMsg = NULL;
+    }
+    if (m_countMsg != NULL) {
+        delete m_countMsg;
+        m_countMsg = NULL;
+    }
+    if (m_helpMsg != NULL) {
+        delete m_helpMsg;
+        m_helpMsg = NULL;
+    }
+    if (unk1AF18 != NULL) {
+        unk1AF18->exit();
+    }
+    if (unk1AF24 != NULL) {
+        unk1AF24->Destroy();
+    }
+    if (m_sealList != NULL) {
+        fn_800AD87C(m_sealList, 1);
+        m_sealList = NULL;
+    }
 }
 
 // TODO: clean up, give variables real names
@@ -1473,4 +1433,823 @@ void muAdvSealWinMount::fn_27_2D1E44(const muAdvSealRecord* rec) {
         }
         m_previewKey = NULL;
     }
+}
+
+// TODO: clean up - placeholder names. The data of the stickers (main) and the functions of the menu.
+extern "C" void fn_8004EFA8(GameGlobal* global, void* data);           // writes the adventure save data back
+extern "C" void fn_800ADD1C(tySealListDataManager* list, u32 mode, int skip); // tySealListDataManager::sortData
+extern "C" void fn_800AEC70(tySealListDataManager* list);
+extern "C" void fn_800613B8(Matrix* out, nw4r::g3d::ScnMdlSimple* mdl, u16 node, const Vec3f* scale, const Vec3f* rot,
+                            const Vec3f* trans); // the matrix of a node of an effect model
+extern "C" void fn_27_2CA964(muAdvSealTask* task, float* x, float* y, int button); // the position of a button
+extern "C" void fn_27_2CBB7C(muAdvSealWinList* list, int menu);
+extern "C" void fn_27_2D5104(muAdvSealFigure* figure); // sorts the stickers of a figure
+
+// The slot of the fighters in the save data (0x23: none), as in stAdventure2.
+static const u8 s_charKindSlotTable[0x2C] = {
+    0, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 14, 14, 14, 15, 16, 17,
+    18, 19, 20, 21, 22, 23, 24, 25, 25, 25, 25, 25, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
+};
+
+static inline int getCharKindSlot(int kind) {
+    if (kind < 0 || kind > 0x2B) {
+        return 0x23;
+    }
+    return s_charKindSlotTable[kind];
+}
+
+static inline void setEffectHidden(ecMgr* ec, u32 effect, u32 hidden) {
+    nw4r::g3d::ScnMdlSimple* obj = fn_800607C8(ec, effect);
+    if (obj != NULL) {
+        setScnObjHidden(obj, hidden);
+    }
+}
+
+// HYPOTHESIS: the stickers of a fighter in the save data.
+struct muAdvSealSave {
+    u32 m_id;
+    float m_x;
+    float m_y;
+};
+
+// Writes the stickers of all the figures to the adventure save data and the counts of the list to the sticker data.
+extern "C" void fn_27_2C9320(muAdvSealTask* task) {
+    int* save = static_cast<int*>(gfHeapManager::calloc(static_cast<Heaps::HeapType>(0xC), GameGlobal::getAdventureSaveDataSize()));
+    if (save != NULL) {
+        g_GameGlobal->getAdventureSaveData(save);
+        u8* data = reinterpret_cast<u8*>(save) + save[1];
+        muAdvSealFigure* figure = task->m_winMount.m_figures;
+        for (int i = 0; i < task->m_winMount.m_numFigures; i++, figure++) {
+            muAdvSealSave* out = reinterpret_cast<muAdvSealSave*>(data + getCharKindSlot(figure->m_chara - 1) * 0x1E0 + 0x6F8);
+            int n;
+            for (n = 0; n < 40; n++, out++) {
+                muSealFigureStatus::Entry* entry = figure->m_status.enumSeal(n);
+                if (entry == NULL) {
+                    break;
+                }
+                out->m_id = entry->m_seal->m_id;
+                out->m_x = entry->m_pos.m_x;
+                out->m_y = entry->m_pos.m_y;
+            }
+            for (; n < 40; n++, out++) {
+                out->m_id = 0;
+                out->m_x = out->m_y = 0.0f;
+            }
+        }
+        fn_8004EFA8(g_GameGlobal, save);
+        if (save != NULL) {
+            gfHeapManager::free(save);
+        }
+    }
+    muAdvSealWinList::Item* item = task->m_winList.m_items;
+    fn_800ADD1C(task->m_sealList, 0, 1);
+    for (int i = 0; i < task->m_winList.m_numItems; i++, item++) {
+        if (item->m_count != item->m_savedCount) {
+            if (item->m_count > item->m_savedCount) {
+                for (int num = item->m_count - item->m_savedCount; num > 0; num--) {
+                    task->m_sealList->unk14[task->m_sealList->unk7E4[i]]++;
+                }
+            } else {
+                for (int num = item->m_savedCount - item->m_count; num > 0; num--) {
+                    if (task->m_sealList->unk14[task->m_sealList->unk7E4[i]] != 0) {
+                        task->m_sealList->unk14[task->m_sealList->unk7E4[i]]--;
+                    }
+                }
+            }
+        }
+    }
+    fn_800AEC70(task->m_sealList);
+}
+
+// Puts the stock icon of a fighter on an effect model.
+static inline void setCharaIcon(u32 effect, int chara, void** arc) {
+    char name[0x40];
+    u32 icon;
+    if (chara == 0x1D) {
+        icon = 0x10F;
+    } else {
+        icon = static_cast<float>(
+            muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(chara)) * 10 + 1);
+    }
+    sprintf(name, "InfStc.%03d", icon);
+    fn_8006097C(g_ecMgr, effect, "face_mat", name, arc, 0);
+}
+
+// Shows the texts of a sticker in the status window; without a sticker the help text (num < 0: none).
+extern "C" void fn_27_2C9714(const muAdvSealRecord* rec, int num) {
+    ecMgr* ec = g_ecMgr;
+    if (rec != NULL) {
+        if (s_sealTask->m_winMount.unk16780 >= 0) {
+            num++;
+        }
+        s_sealTask->m_nameMsg->printIndex(0, rec->m_nameLine, NULL);
+        if (rec->unk34 < 0.5f) {
+            s_sealTask->m_effMsg->printIndex(0, rec->m_effKind, NULL);
+        } else {
+            char text[0x400];
+            char value[0x20];
+            int length;
+            const char* msg = s_sealTask->m_effMsg->getMsgData(rec->m_effKind, &length);
+            if (static_cast<u32>(length) > 0x3FF) {
+                length = 0x3FF;
+            }
+            memcpy(text, msg, length);
+            int textLength = length;
+            sprintf(value, "%d", static_cast<int>(rec->m_effValue));
+            length = strlen(value);
+            if (static_cast<u32>(textLength + length) > 0x3FF) {
+                length = 0x3FF - textLength;
+            }
+            memcpy(text + textLength, value, length);
+            s_sealTask->m_effMsg->printData(0, text, textLength + length);
+        }
+        if (rec->unk28 == 0) {
+            s_sealTask->m_countMsg->printf(0, "%d", num);
+        } else {
+            s_sealTask->m_countMsg->printf(0, "");
+        }
+        ec->setMdlTexpat(s_sealTask->m_effect1AF94, 0);
+        s_sealTask->m_helpMsg->printf(0x2F, "");
+        int shown;
+        int count = s_sealTask->m_sealList->getPutCharaNum(rec->m_key.m_id);
+        int i;
+        shown = 0;
+        if (count > 5) {
+            count = 0;
+        }
+        for (i = 0; i < count; i++) {
+            int chara = s_sealTask->m_sealList->getPutCharaNo(rec->m_key.m_id, i);
+            if (isCharUsable__6muMenuFiii(exchangeGmCharacterKindToMuCharKind__6muMenuFiii(chara))) {
+                setEffectHidden(ec, s_sealTask->m_charaEffect[shown], 0);
+                setCharaIcon(s_sealTask->m_charaEffect[shown], chara, &s_sealTask->m_unk67C);
+                shown++;
+            }
+        }
+        for (; shown < 5; shown++) {
+            setEffectHidden(ec, s_sealTask->m_charaEffect[shown], 1);
+        }
+    } else {
+        s_sealTask->m_nameMsg->printf(0, "");
+        s_sealTask->m_effMsg->printf(0, "");
+        s_sealTask->m_countMsg->printf(0, "");
+        ec->setMdlTexpat(s_sealTask->m_effect1AF94, 1);
+        if (num < 0) {
+            s_sealTask->m_helpMsg->printf(0x2F, "");
+        } else {
+            s_sealTask->m_helpMsg->printIndex(0x2F, num, NULL);
+        }
+        for (int i = 0; i < 5; i++) {
+            setEffectHidden(ec, s_sealTask->m_charaEffect[i], 1);
+        }
+    }
+    bool isMarked = false;
+    if (rec != NULL && rec->unk28 != 0) {
+        isMarked = true;
+    }
+    setEffectHidden(ec, s_sealTask->m_effect1AF98, !isMarked);
+}
+
+// The matrix of a node of an effect model.
+static inline void getNodeMtx(Matrix* out, nw4r::g3d::ScnMdlSimple* mdl, const char* name, const Vec3f* scale, const Vec3f* rot,
+                              const Vec3f* trans) {
+    nw4r::g3d::ResMdl model = mdl->m_resMdl;
+    nw4r::g3d::ResNode node = model.GetResNode(name);
+    u32 index;
+    if (node.IsValid()) {
+        index = node.ptr()->m_nodeIndex;
+    } else {
+        index = 0;
+    }
+    fn_800613B8(out, mdl, index, scale, rot, trans);
+}
+
+static inline void getNodeMtx(Matrix* out, u32 effect, const char* name) {
+    nw4r::g3d::ScnMdlSimple* mdl = fn_800607C8(g_ecMgr, effect);
+    getNodeMtx(out, mdl, name, &Vec3f(1.0f, 1.0f, 1.0f), &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f));
+}
+
+// Moves the pointer of the figure window to the cursor of the list window and leaves the preview.
+extern "C" void fn_27_2CB6D4(muAdvSealWinList* list) {
+    muAdvSealTask* task = s_sealTask;
+    Vec3f cursor;
+    switch (list->m_menu) {
+    case 0: {
+        Matrix matrix(true);
+        getNodeMtx(&matrix, list->m_effect3CD8, "pos00");
+        cursor.set(matrix(0, 3), matrix(1, 3), matrix(2, 3));
+        cursor.m_x -= 10.0f;
+        cursor.m_y -= 3.0f * list->unk3C50;
+        break;
+    }
+    case 3: {
+        Matrix matrix(true);
+        getNodeMtx(&matrix, list->m_effect3CD8, "pos00");
+        cursor.set(matrix(0, 3), matrix(1, 3), matrix(2, 3));
+        cursor.m_x -= 10.0f;
+        cursor.m_y -= 7.5f;
+        break;
+    }
+    default: {
+        Matrix matrix(true);
+        getNodeMtx(&matrix, list->m_effect3D4C, "pos00");
+        cursor.set(matrix(0, 3), matrix(1, 3), matrix(2, 3));
+        cursor.m_x -= 10.0f;
+        cursor.m_y -= 5.6f * list->unk3CA4;
+        break;
+    }
+    }
+    muAdvSealWinMount* mount = &s_sealTask->m_winMount;
+    Vec3f origin;
+    if (s_sealTask->m_padKind == 0) {
+        Matrix matrix(true);
+        getNodeMtx(&matrix, s_sealTask->m_effect1AF94, "standN");
+        origin.set(matrix(0, 3), matrix(1, 3), matrix(2, 3));
+    } else {
+        Matrix matrix(true);
+        getNodeMtx(&matrix, s_sealTask->m_effect1AFA0, "bgseat");
+        origin.set(matrix(0, 3), matrix(1, 3), matrix(2, 3));
+    }
+    origin.m_z += 4.0f;
+    origin -= cursor;
+    mount->m_pointer.m_x = -origin.m_x;
+    mount->m_pointer.m_y = -origin.m_y;
+    if (list->m_menu != 0 || list->unk3CC0 == 0) {
+        fn_27_2CBB7C(list, 0);
+    }
+    task->m_winMount.fn_27_2D1E44(NULL);
+}
+
+// HYPOTHESIS: an inline of muSealFigureStatus.
+static inline muSealFigureStatus::Entry* getSeal(muAdvSealFigure* figure, int slot) {
+    return slot < 0 ? NULL : &figure->m_status.m_entries[slot];
+}
+
+static inline const muAdvSealRecord* getSealRecord(const muSealFigureStatus::Entry* entry) {
+    return reinterpret_cast<const muAdvSealRecord*>(entry->m_seal);
+}
+
+static inline int getSortedSlot(muAdvSealFigure* figure, int n) {
+    return figure->m_orderY[n];
+}
+
+inline muSealFigureStatus::Entry* muAdvSealWinMount::getSortedSeal(int n) {
+    muAdvSealFigure* figure = &m_figures[m_curFigure];
+    return getSeal(figure, figure->m_orderY[n]);
+}
+
+// The cursor index of the sticker next to the pointer.
+inline int muAdvSealWinMount::getNearestSeal() {
+    int nearest = -1;
+    float nearestDist = 99999.9f * 99999.9f;
+    muAdvSealFigure* figure = &m_figures[m_curFigure];
+    int i = figure->m_status.m_num - 1;
+    if (i >= 0) {
+        for (; i >= 0; i--) {
+            muSealFigureStatus::Entry* entry = getSeal(figure, figure->m_orderY[i]);
+            Vec2f pos = entry->m_pos + Vec2f(0.0f, getSealRecord(entry)->unk52 / 10.0f);
+            Vec2f diff(m_pointer.m_x - pos.m_x, m_pointer.m_y - pos.m_y);
+            float dist = diff.m_x * diff.m_x + diff.m_y * diff.m_y;
+            if (nearestDist > dist) {
+                nearestDist = dist;
+                nearest = i;
+            }
+        }
+    }
+    return nearest + 2;
+}
+
+// Starts the animation of a sticker that is peeled off.
+inline bool muAdvSealWinMount::startPeel(int slot) {
+    if (slot < 0 || static_cast<u32>(slot) >= 64 || m_peelTimer[slot] != 0) {
+        return false;
+    }
+    g_ecMgr->setMdlAnmIdx(m_sealEffect[slot], 6, 0x11);
+    m_peelTimer[slot] = 1;
+    m_peelCount++;
+    return true;
+}
+
+static inline void removeFigureSeal(muAdvSealFigure* figure, int slot) {
+    if (slot >= 0) {
+        int i;
+        for (i = 0; i < figure->m_status.m_num; i++) {
+            if (slot == figure->m_pasteOrder[i]) {
+                break;
+            }
+        }
+        if (i < figure->m_status.m_num) {
+            int last = figure->m_status.m_num - 1;
+            for (; i < last; i++) {
+                figure->m_pasteOrder[i] = figure->m_pasteOrder[i + 1];
+            }
+            figure->m_pasteOrder[i] = slot;
+        }
+        figure->m_pasteOrder[figure->m_status.m_num] = -1;
+        figure->m_status.del(slot);
+        fn_27_2D5104(figure);
+    }
+}
+
+inline void muAdvSealWinMount::removeSeal(int slot) {
+    removeFigureSeal(&m_figures[m_curFigure], slot);
+    fn_27_2D5104(&m_figures[m_curFigure]);
+}
+
+// Takes a sticker off the figure; one that was only just pasted goes back to the list. Returns the next cursor index.
+extern "C" int fn_27_2D0530(muAdvSealWinMount* mount, int slot, bool isPeeled, int sound) {
+    ecMgr* ec = g_ecMgr;
+    muAdvSealTask* task = s_sealTask;
+    muAdvSealFigure* figure = &mount->m_figures[mount->m_curFigure];
+    int cur = getSortedSlot(figure, mount->m_curIdx - 2);
+    if (!(figure->m_status.m_slotFlags[cur] & 0xF)) {
+        task->m_winList.add_seal_num(getSeal(figure, cur)->m_seal->m_id, 1);
+        isPeeled = false;
+    }
+    mount->removeSeal(slot);
+    if (!isPeeled || !mount->startPeel(slot)) {
+        setEffectHidden(ec, mount->m_sealEffect[slot], 1);
+        task->m_texMgr.un_regist(&mount->m_texHandle[slot]);
+        mount->m_texState[slot] = 0;
+    }
+    switch (sound) {
+    case 0:
+        g_sndSystem->playSE(static_cast<SndID>(0x1EEA), -1, 0, 0, -1);
+        break;
+    case 1:
+        g_sndSystem->playSE(static_cast<SndID>(0x1EEA), -1, 0, 0, -1);
+        g_sndSystem->playSE(static_cast<SndID>(6), -1, 0, 0, -1);
+        break;
+    case 2:
+        g_sndSystem->playSE(static_cast<SndID>(0x1EEA), -1, 0, 0, -1);
+        break;
+    }
+    return mount->getNearestSeal();
+}
+
+extern "C" void fn_27_2D1944(muAdvSealWinMount* mount);
+
+// Changes to another figure: its face and name, its list of stickers and their textures. Returns the cursor index.
+extern "C" int fn_27_2D0E48(muAdvSealWinMount* mount, int dir) {
+    muAdvSealTask* task = s_sealTask;
+    ecMgr* ec = g_ecMgr;
+    if (task->m_padKind == 0) {
+        mount->m_curFigure += dir;
+        if (mount->m_curFigure < 0) {
+            mount->m_curFigure = mount->m_numFigures - 1;
+        } else if (mount->m_curFigure >= mount->m_numFigures) {
+            mount->m_curFigure = 0;
+        }
+        char faceName[0x80];
+        char charaName[0x80];
+        switch (mount->m_figures[mount->m_curFigure].m_chara - 1) {
+        case 0x1D:
+        case 0x1E:
+        case 0x1F:
+        case 0x20:
+        case 0x21:
+        case 0x22:
+            sprintf(faceName, "MenSelchrChrFace.028");
+            sprintf(charaName, "MenSelchrChrNmS.028");
+            break;
+        default:
+            sprintf(faceName, "MenSelchrChrFace.%03d",
+                    muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(
+                        mount->m_figures[mount->m_curFigure].m_chara - 1)) + 1);
+            sprintf(charaName, "MenSelchrChrNmS.%03d",
+                    muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(
+                        mount->m_figures[mount->m_curFigure].m_chara - 1)) + 1);
+            break;
+        }
+        if (task->m_faceTex.GetResTex(faceName).IsValid()) {
+            MuObject* face = task->m_modelPtr2[0];
+            face->changeMaterialTex(face->m_resMdl.GetResMat("Face02").ptr()->m_id, faceName, &task->m_faceTex);
+            face = task->m_modelPtr2[1];
+            face->changeMaterialTex(face->m_resMdl.GetResMat("Face02").ptr()->m_id, faceName, &task->m_faceTex);
+        }
+        if (task->m_faceTex.GetResTex(charaName).IsValid()) {
+            MuObject* face = task->m_modelPtr2[0];
+            face->changeMaterialTex(face->m_resMdl.GetResMat("Face03").ptr()->m_id, charaName, &task->m_faceTex);
+            face = task->m_modelPtr2[1];
+            face->changeMaterialTex(face->m_resMdl.GetResMat("Face03").ptr()->m_id, charaName, &task->m_faceTex);
+        }
+        ec->setMdlFrame(mount->m_effect16948, 0.0f, 0x11);
+        ec->setMdlFrame(task->m_effect1AFE8, 0.0f, 0x11);
+    }
+    task->m_winList.list_sort(-1, -1);
+    for (int i = 0; i < 64; i++) {
+        task->m_texMgr.un_regist(&mount->m_texHandle[i]);
+    }
+    // The textures that are still loaded first, so that they are not thrown away.
+    for (int i = 0; i < 64; i++) {
+        if (task->m_texMgr.isRegist(&getSealRecord(getSeal(&mount->m_figures[mount->m_curFigure], i))->m_key)) {
+            mount->m_texHandle[i] =
+                task->m_texMgr.regist(&getSealRecord(getSeal(&mount->m_figures[mount->m_curFigure], i))->m_key);
+            mount->m_texState[i] = 1;
+        } else {
+            mount->m_texState[i] = 0;
+        }
+    }
+    for (int i = 0; i < 64; i++) {
+        if (mount->m_texState[i] == 0) {
+            const muAdvSealRecord* rec = getSealRecord(getSeal(&mount->m_figures[mount->m_curFigure], i));
+            if (rec != NULL) {
+                mount->m_texHandle[i] = task->m_texMgr.regist(&rec->m_key);
+                mount->m_texState[i] = 1;
+            }
+        }
+    }
+    fn_27_2D1944(mount);
+    if (mount->m_curIdx >= 2) {
+        return mount->getNearestSeal();
+    }
+    return mount->m_curIdx;
+}
+
+// Moves the cursor to the next sticker or button in a direction (1 left, 2 right, 4 up, 8 down).
+// Returns false when the cursor leaves the window.
+extern "C" bool fn_27_2D13D4(muAdvSealWinMount* mount, int* cursor, u32 dirs) {
+    muAdvSealTask* task = s_sealTask;
+    int best = -1;
+    float bestDist = 99999.9f * 99999.9f;
+    Vec2f curPos;
+    if (*cursor >= 2) {
+        muSealFigureStatus::Entry* entry = mount->getSortedSeal(*cursor - 2);
+        curPos = entry->m_pos + Vec2f(0.0f, getSealRecord(entry)->unk52 / 10.0f);
+    } else {
+        if ((dirs & 1) || (*cursor == 0 && (dirs & 4)) || (*cursor == 1 && (dirs & 8))) {
+            return *cursor != -1;
+        }
+        if (dirs & 2) {
+            if (*cursor == 0 && task->m_padKind == 1) {
+                return *cursor != -1;
+            }
+            if (mount->m_figures[mount->m_curFigure].m_status.m_num == 0) {
+                *cursor = -1;
+                return false;
+            }
+        }
+        fn_27_2CA964(task, &curPos.m_x, &curPos.m_y, *cursor);
+    }
+    for (int i = mount->m_figures[mount->m_curFigure].m_status.m_num + 1; i >= 0; i--) {
+        if (i == *cursor) {
+            continue;
+        }
+        if (i < 2 && best >= 2 && *cursor < 2) {
+            continue;
+        }
+        Vec2f pos;
+        if (static_cast<u32>(i) <= 1) {
+            fn_27_2CA964(task, &pos.m_x, &pos.m_y, i);
+        } else if (i >= 2) {
+            muSealFigureStatus::Entry* entry = mount->getSortedSeal(i - 2);
+            pos = entry->m_pos + Vec2f(0.0f, getSealRecord(entry)->unk52 / 10.0f);
+        } else {
+            continue;
+        }
+        pos.m_x -= curPos.m_x;
+        pos.m_y -= curPos.m_y;
+        if (dirs & 0xC) {
+            if (*cursor >= 2 && nw4r::ut::Abs(pos.m_x) > nw4r::ut::Abs(pos.m_y)) {
+                continue;
+            }
+            if ((dirs & 4) && pos.m_y > 0.0f) {
+                continue;
+            }
+            if ((dirs & 8) && pos.m_y < 0.0f) {
+                continue;
+            }
+        }
+        if (dirs & 3) {
+            if (*cursor >= 2 && nw4r::ut::Abs(pos.m_x) < nw4r::ut::Abs(pos.m_y)) {
+                continue;
+            }
+            if ((dirs & 1) && pos.m_x > 0.0f) {
+                continue;
+            }
+            if ((dirs & 2) && pos.m_x < 0.0f) {
+                continue;
+            }
+        }
+        float dist = pos.m_x * pos.m_x + pos.m_y * pos.m_y;
+        if (dist <= 0.01f) {
+            if (((best == -1 || i > best) && i < *cursor && ((dirs & 1) || (dirs & 8))) ||
+                ((best == -1 || i < best) && i > *cursor && ((dirs & 2) || (dirs & 4)))) {
+                bestDist = dist;
+                best = i;
+            }
+        } else if (nw4r::ut::Abs(bestDist - dist) < 0.01f) {
+            if (((best == -1 || i > best) && ((dirs & 1) || (dirs & 8))) ||
+                ((best == -1 || i < best) && ((dirs & 2) || (dirs & 4)))) {
+                bestDist = dist;
+                best = i;
+            }
+        } else if (bestDist > dist) {
+            bestDist = dist;
+            best = i;
+        }
+    }
+    if (best == -1) {
+        if (dirs & 2) {
+            *cursor = -1;
+        } else if (*cursor >= 2) {
+            if (dirs & 4) {
+                *cursor = 0;
+            } else if (dirs & 8) {
+                *cursor = 1;
+            } else if (dirs & 1) {
+                if (curPos.m_y >= 0.0f) {
+                    *cursor = 0;
+                } else {
+                    *cursor = 1;
+                }
+            }
+        }
+    } else {
+        *cursor = best;
+    }
+    return *cursor != -1;
+}
+
+// Gives a sticker its texture, or the small one of the archive while that is loading.
+inline void muAdvSealWinMount::setSealTex(int slot, const muAdvSealRecord* rec) {
+    extern char lbl_27_data_7B470[0xE];
+    extern char lbl_27_data_7B480[0xE];
+    ecMgr* ec = g_ecMgr;
+    muAdvSealTask* task = s_sealTask;
+    if (m_texState[slot] != 0) {
+        if (task->m_texMgr.isLoaded(m_texHandle[slot])) {
+            fn_80060A18(ec, m_sealEffect[slot], lbl_27_data_7B470, 0, task->m_texMgr.getTex(m_texHandle[slot]), 0);
+            fn_80060A18(ec, m_sealEffect[slot], lbl_27_data_7B480, 0, task->m_texMgr.getTex(m_texHandle[slot]), 0);
+            m_texState[slot] = 0;
+        } else if (m_texState[slot] != 2 && rec != NULL) {
+            set_preview(m_sealEffect[slot], rec, &task->m_unk678);
+            m_texState[slot] = 2;
+        }
+    }
+}
+
+// Shows the pasted stickers of the current figure.
+extern "C" void fn_27_2D1944(muAdvSealWinMount* mount) {
+    ecMgr* ec = g_ecMgr;
+    int i;
+    for (i = 0; i < 64; i++) {
+        setEffectHidden(ec, mount->m_sealEffect[i], 1);
+    }
+    for (i = 0; i < mount->m_figures[mount->m_curFigure].m_status.m_num; i++) {
+        int slot = mount->m_figures[mount->m_curFigure].m_orderY[i];
+        muSealFigureStatus::Entry* entry = getSeal(&mount->m_figures[mount->m_curFigure], slot);
+        const muAdvSealRecord* rec = getSealRecord(entry);
+        if (rec != NULL) {
+            mount->setSealTex(slot, rec);
+            Vec3f pos(entry->m_pos.m_x, entry->m_pos.m_y, 4.0f);
+            ec->setPos(mount->m_sealEffect[slot], &pos);
+            Vec3f scale(rec->m_width / 10.0f, rec->m_height / 10.0f, 1.0f);
+            ec->setScl(mount->m_sealEffect[slot], &scale);
+            muAdvSealFigure* figure = &mount->m_figures[mount->m_curFigure];
+            ec->setMdlAnmIdx(mount->m_sealEffect[slot], (figure->m_status.m_slotFlags[figure->m_orderY[i]] & 0xF) == 0 ? 0 : 2, 0x10);
+            setEffectHidden(ec, mount->m_sealEffect[slot], 0);
+            ec->setMdlAnmIdx(mount->m_sealEffect[slot], 0, 1);
+        } else {
+            setEffectHidden(ec, mount->m_sealEffect[slot], 1);
+        }
+    }
+}
+
+struct muAdvSealSides {
+    float m_offset[4][2];
+};
+static muAdvSealSides s_sealSides = { { { 0.0f, 0.05f }, { -0.05f, 0.0f }, { 0.0f, -0.05f }, { 0.05f, 0.0f } } };
+
+// The place of a sticker slot in the cursor order, -1 when it is not there.
+static inline int findSortedSlot(const muAdvSealFigure* figure, int slot) {
+    for (int i = 0; i < figure->m_status.m_num; i++) {
+        if (slot == figure->getSortedSlot(i)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static inline void setMuObjVisible(MuObject* muObj, u8 visible) {
+    nw4r::g3d::ScnMdlSimple* obj = muObj->m_scnMdl;
+    if (obj != NULL) {
+        u32 hidden = visible == 0;
+        setScnObjHidden(obj, hidden);
+    }
+}
+
+// The cursor position of the n-th sticker from the left.
+static inline int findSlotX(const muAdvSealFigure* figure, int n) {
+    for (u32 i = 0; i < 64; i++) {
+        if (figure->m_orderX[n] == figure->getSortedSlot(i)) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+// Puts the marks at the four sides of the sticker with the cursor index n.
+static inline void setFrame(muAdvSealWinMount* mount, int n) {
+    if (n >= 2) {
+        ecMgr* ec = g_ecMgr;
+        muSealFigureStatus::Entry* entry = mount->getSortedSeal(n - 2);
+        const muAdvSealRecord* rec = getSealRecord(entry);
+        muAdvSealSides sides = s_sealSides;
+        for (u32 i = 0; i < 4; i++) {
+            Vec3f pos(entry->m_pos.m_x + rec->m_width * sides.m_offset[i][0],
+                      entry->m_pos.m_y + rec->m_height * sides.m_offset[i][1], 4.0f);
+            ec->setPos(mount->m_frameEffect[i], &pos);
+            setEffectHidden(ec, mount->m_frameEffect[i], 0);
+        }
+    }
+}
+
+// Takes the sticker under the cursor off its place, to be moved (n = its cursor index).
+static inline void holdSeal(muAdvSealWinMount* mount, int n) {
+    muAdvSealTask* task = s_sealTask;
+    if (mount->unk16780 < 0) {
+        muAdvSealFigure* figure = &mount->m_figures[mount->m_curFigure];
+        muAdvSealTask::set_info_anm((figure->m_status.m_slotFlags[figure->getSortedSlot(n - 2)] & 0xF) == 0 ? 1 : 2);
+    }
+    ecMgr* ec = g_ecMgr;
+    int slot = mount->m_figures[mount->m_curFigure].getSortedSlot(n - 2);
+    mount->unk168F2 = 0xFF;
+    ec->setMdlAnmIdx(mount->m_sealEffect[slot], 0, 1);
+    muAdvSealFigure* figure = &mount->m_figures[mount->m_curFigure];
+    slot = figure->getSortedSlot(n - 2);
+    figure->m_status.m_slotFlags[slot] |= 0x80;
+    s_sealTask->m_heldPos = figure->m_status.m_entries[slot].m_pos;
+    figure->m_status.calcEff();
+    mount->m_state = 1;
+    mount->m_stateFrame = 40;
+    mount->unk16788 = 0;
+    task->unk6A6 = 0;
+    setMuObjVisible(*task->m_modelPtr1, task->unk6A6);
+}
+
+// Enters the figure window: on the button or on the rightmost sticker, or with the sticker that is held.
+extern "C" void fn_27_2CE9A4(muAdvSealWinMount* mount) {
+    if (mount->unk16780 < 0) {
+        int cur = mount->m_curIdx;
+        mount->unk16788 = 0;
+        mount->unk1678C = 0.0f;
+        mount->unk167A0 = Vec2f(0.0f, 0.0f);
+        mount->m_curIdx = -1;
+        if (cur == 0) {
+            fn_27_2CEF48(mount, 0, 0, false);
+        } else if (cur == 1) {
+            fn_27_2CEF48(mount, 1, 0, false);
+        } else {
+            muAdvSealFigure* figure = &mount->m_figures[mount->m_curFigure];
+            if (figure->m_status.m_num == 0) {
+                fn_27_2CEF48(mount, 1, 0, false);
+            } else {
+                fn_27_2CEF48(mount, findSlotX(figure, figure->m_status.m_num - 1) + 2, 0, false);
+            }
+        }
+        return;
+    }
+    mount->unk16788 = 2;
+    mount->unk1678C = 1.0f;
+    fn_27_2CEF48(mount, findSortedSlot(&mount->m_figures[mount->m_curFigure], mount->unk16780) + 2, 0, true);
+    holdSeal(mount, mount->m_curIdx);
+    setFrame(mount, mount->m_curIdx);
+}
+
+// The sticker data of an id, NULL when the list does not have it.
+static inline const u32* findSealData(muAdvSealTask* task, u32 id) {
+    for (u32 i = 0; i < task->m_winList.m_numItems; i++) {
+        const u32* data = task->m_winList.m_items[i].m_data;
+        if (*data == id) {
+            return data;
+        }
+    }
+    return NULL;
+}
+
+// Adds a sticker to the figure and returns its slot, -1 when it has no room for it.
+static inline int addFigureSeal(muAdvSealFigure* figure, const u32* data, const Vec2f& pos) {
+    int slot = figure->m_status.add(reinterpret_cast<muSealFigureStatus::Seal*>(const_cast<u32*>(data)), pos);
+    if (slot >= 0) {
+        figure->m_status.m_slotFlags[slot] = 0;
+        fn_27_2D5104(figure);
+        figure->m_pasteOrder[figure->m_status.m_num - 1] = slot;
+        figure->m_status.muSealFigureWork::calcEff();
+    }
+    return slot;
+}
+
+// Pastes the sticker `id` on the figure, in the middle or (isRandom) near another one, and holds it. Fails when the figure
+// has no room for it or the list has none left.
+extern "C" bool fn_27_2CFE48(muAdvSealWinMount* mount, u32 id, int isRandom) {
+    Vec2f place;
+    if (isRandom != 0) {
+        int num = mount->m_figures[mount->m_curFigure].m_status.m_num;
+        if (num <= 0) {
+            float angle = 6.2831855f * randf();
+            place.m_x = sin(angle);
+            place.m_y = cos(angle);
+            place.m_x *= 2.0f;
+            place.m_y *= 2.0f;
+        } else {
+            int n = num * randf();
+            muAdvSealFigure* figure = &mount->m_figures[mount->m_curFigure];
+            if (n >= figure->m_status.m_num) {
+                n = 0;
+            }
+            place = getSeal(figure, figure->m_orderY[n])->m_pos;
+        }
+    } else {
+        place = Vec2f(0.0f, 0.0f);
+    }
+    muAdvSealFigure* target = &mount->m_figures[mount->m_curFigure];
+    int slot = addFigureSeal(target, findSealData(s_sealTask, id), place);
+    if (slot >= 0) {
+        muSealFigureStatus::Entry* entry = getSeal(&mount->m_figures[mount->m_curFigure], slot);
+        const muAdvSealRecord* rec = getSealRecord(entry);
+        muAdvSealTask* task = s_sealTask;
+        if (rec != NULL) {
+            if (task->m_winList.add_seal_num(id, -1)) {
+                ecMgr* ec = g_ecMgr;
+                task->m_texMgr.un_regist(&mount->m_texHandle[slot]);
+                mount->m_texHandle[slot] = task->m_texMgr.regist(&rec->m_key);
+                mount->m_texState[slot] = 1;
+                mount->setSealTex(slot, rec);
+                Vec3f pos(entry->m_pos.m_x, entry->m_pos.m_y, 4.0f);
+                ec->setPos(mount->m_sealEffect[slot], &pos);
+                Vec3f scale(rec->m_width / 10.0f, rec->m_height / 10.0f, 1.0f);
+                ec->setScl(mount->m_sealEffect[slot], &scale);
+                mount->unk168F2 = 3;
+                ec->setMdlAnmIdx(mount->m_sealEffect[slot], 3, 0x10);
+                ec->setMdlAnmIdx(mount->m_sealEffect[slot], 0, 1);
+                setEffectHidden(ec, mount->m_sealEffect[slot], 0);
+                mount->unk16780 = slot;
+                mount->m_heldTimer = isRandom != 0 ? 120 : 0;
+                return true;
+            }
+            if (isRandom == 0) {
+                g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
+            }
+        }
+        removeFigureSeal(&mount->m_figures[mount->m_curFigure], slot);
+    }
+    return false;
+}
+
+// main, unnamed: ScnGroup::Construct
+extern "C" nw4r::g3d::G3dObj* fn_801AB6CC(MEMAllocator* allocator, u32* size, int capacity);
+
+static u8 s_unk732C; // HYPOTHESIS: a flag of the menu that is cleared with it
+
+muAdvSealTask::muAdvSealTask(gfArchive* arc)
+    : gfTask("muAdvSeal", gfTask::Category_Menu, 15, 8, true),
+      unk40(0),
+      unk668(0),
+      unk66C(0),
+      m_faceTex(static_cast<void*>(NULL)),
+      m_unk674(NULL),
+      m_unk678(NULL),
+      m_unk67C(NULL) {
+    unk1AF1C = 0;
+    m_archive = arc;
+    unk1AF18 = NULL;
+    unk6A4 = 0;
+    s_unk732C = 0;
+    unk6A5 = 0;
+    m_resultState = 0;
+    m_resultTimer = 0;
+    unk45 = 1;
+    m_camera = CameraController::getInstance();
+    unk668 = 0;
+    m_group = fn_801AB6CC(gfHeapManager::getMEMAllocator(Heaps::MenuInstance), NULL, 0x100);
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, static_cast<nw4r::g3d::ScnMdl*>(m_group));
+    muObjProcessTask* objProcess = muObjProcessTask::create(Heaps::MenuInstance);
+    m_objProcess = objProcess;
+    objProcess->m_objs = m_models;
+    objProcess->m_count = 11;
+    // BYTES: counted down; a plain loop up to 11 is unrolled.
+    int num = 11;
+    for (int i = 0; num-- != 0; i++) {
+        m_models[i] = NULL;
+    }
+    m_modelPtr0 = &m_models[0];
+    m_modelPtr1 = &m_models[8];
+    m_modelPtr2 = &m_models[9];
+    m_sealList = new (Heaps::MenuInstance) tySealListDataManager(true);
+    unk50 = 0;
+    unk4C = 0;
+    unk1AF1C = 0;
+    unk1AF20 = 0;
+    unk1AF24 = NULL;
+    m_nameMsg = MuMsg::create(1, Heaps::MenuInstance, 0x2B);
+    m_nameMsg->allocMsgBuf(0x100, 1);
+    m_effMsg = MuMsg::create(1, Heaps::MenuInstance, 0x2B);
+    m_effMsg->allocMsgBuf(0x100, 13);
+    m_countMsg = MuMsg::create(1, Heaps::MenuInstance, 0x2B);
+    m_countMsg->allocMsgBuf(0x100, 1);
+    m_helpMsg = MuMsg::create(3, Heaps::MenuInstance, 0x2B);
+    m_helpMsg->allocMsgBuf(0x100, 48);
+    unk69C = 0;
+    unk698 = 0;
+    unk694 = 0;
 }

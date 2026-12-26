@@ -126,7 +126,7 @@ __dt__35wnArticleSubPool<13wnPopoIceShot,1>Fv = .text:0x00005520; // type:functi
 __dt__137wnArticlePool<13wnPopoIceBerg,1,101wnArticleHierarchy<12wnPopoRubber,1,62wnArticleHierarchy<17wnPopoIceBergWind,1,18soInstancePoolRoot>>>Fv = .text:0x00005580; // type:function size:0x78
 __dt__35wnArticleSubPool<13wnPopoIceBerg,1>Fv = .text:0x000055F8; // type:function size:0x60
 __dt__32wnArticleHolder<13wnPopoIceBerg>Fv = .text:0x00005658; // type:function size:0x60
-fn_105_56B8 = .text:0x000056B8; // type:function size:0x44C
+__dt__13wnPopoIceBergFv = .text:0x000056B8; // type:function size:0x44C
 __dt__96wnArticlePool<12wnPopoRubber,1,62wnArticleHierarchy<17wnPopoIceBergWind,1,18soInstancePoolRoot>>Fv = .text:0x00005B04; // type:function size:0x70
 __dt__34wnArticleSubPool<12wnPopoRubber,1>Fv = .text:0x00005B74; // type:function size:0x60
 __dt__31wnArticleHolder<12wnPopoRubber>Fv = .text:0x00005BD4; // type:function size:0x60
@@ -264,7 +264,7 @@ notifyEventChangeSituation__6ftPopoF13SituationKind13SituationKindP16soModuleAcc
 getInstance__16ftPopoTransactorFv = .text:0x0000B02C; // type:function size:0x70
 getPartner__6ftPopoFv = .text:0x0000B09C; // type:function size:0x9C
 fn_105_B138 = .text:0x0000B138; // type:function size:0xC18
-__ct__19soMotionChangeParamFiffUcUcbUc = .text:0x0000BD50; // type:function size:0x20
+__ct__19soMotionChangeParamFiffbbbb = .text:0x0000BD50; // type:function size:0x20
 __ct__5Vec2fFff = .text:0x0000BD70; // type:function size:0xC
 notifyEventChangeMotion__6ftPopoFiiPvP16soModuleAccesser = .text:0x0000BD7C; // type:function size:0x198
 notifyEventChangeMotion__21soMotionEventObserverFiiPvP16soModuleAccesser = .text:0x0000BF14; // type:function size:0x4

@@ -425,9 +425,9 @@ char* muCollection::FileInfo::copyFileName(Heaps::HeapType heap) const {
     if (m_count == 0) {
         return 0;
     }
-    u32 total = 0;
     const char** it;
     const char** names = (const char**)gfHeapManager::alloc(heap, m_count * sizeof(char*));
+    u32 total = 0;
     it = names;
     for (u32 i = 0; i < m_count; i++) {
         *it = (char*)m_names.unk0 + total;

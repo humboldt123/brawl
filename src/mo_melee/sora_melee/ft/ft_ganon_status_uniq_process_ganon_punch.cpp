@@ -89,43 +89,46 @@ static void applyPunchEnd(soModuleAccesser* moduleAccesser) {
     }
 }
 
+// BYTES: a float absolute value through an inline function (as in ft_captain_status_uniq_process_falcon_punch.cpp).
+static inline float absInline(float x) { return __fabsf(x); }
+
 static void updateAirSpeed(soModuleAccesser* moduleAccesser) {
-    soWorkManageModule& work = moduleAccesser->getWorkManageModule();
-    if (work.isFlag(0x22000012) && !work.isFlag(0x22000013)) {
+    soWorkManageModule& workManage = moduleAccesser->getWorkManageModule();
+    if (workManage.isFlag(0x22000012) && !workManage.isFlag(0x22000013)) {
         soKineticModule& kinetic = moduleAccesser->getKineticModule();
         soKineticEnergyNormal& normal = dynamic_cast<soKineticEnergyNormal&>(*kinetic.getEnergy(3));
         ftKineticEnergyGravity& gravity = dynamic_cast<ftKineticEnergyGravity&>(*kinetic.getEnergy(1));
         kinetic.changeKinetic(0, moduleAccesser);
-        float stick = moduleAccesser->getControllerModule().getStickY();
-        float maxStick = moduleAccesser->getConstantFloatKirby(0xfa1);
-        float minStick = moduleAccesser->getConstantFloatKirby(0xfa0);
-        float stickScale = moduleAccesser->getConstantFloatKirby(0xfa2);
-        float mag = fabs(stick);
-        if (mag > maxStick) {
-            mag = maxStick;
+        float stickY = moduleAccesser->getControllerModule().getStickY();
+        float tiltMax = moduleAccesser->getConstantFloatKirby(0xfa1);
+        float tiltMin = moduleAccesser->getConstantFloatKirby(0xfa0);
+        float angleMax = moduleAccesser->getConstantFloatKirby(0xfa2);
+        float tilt = absInline(stickY);
+        if (tilt > tiltMax) {
+            tilt = tiltMax;
         }
-        float t = mag - minStick;
-        if (t < 0.0f) {
-            t = 0.0f;
+        float range;
+        float amount = tilt - tiltMin;
+        if (amount < 0.0f) {
+            amount = 0.0f;
         }
-        if (stick < 0.0f) {
-            t = -t;
+        if (stickY < 0.0f) {
+            amount = -amount;
         }
-        float angle = 0.5f * ((t * stickScale) / (maxStick - minStick));
+        range = tiltMax - tiltMin;
+        float angle = 0.017453292f * (amount * angleMax / range); // degrees to radians
         float lr = moduleAccesser->getPostureModule().getLr();
-        float speedScale = moduleAccesser->getConstantFloatKirby(0xfa3);
-        float c = cos(angle);
-        Vec2f brake(0.0f, 0.0f);
-        Vec2f speed(c * speedScale * lr, 0.0f * speedScale);
-        normal.setSpeed(&speed);
-        normal.m_speedLimit.m_x = speed.m_x;
-        normal.m_speedLimit.m_y = speed.m_y;
-        normal.setStableSpeed(&speed);
-        normal.setBrake(&brake);
+        float speed = moduleAccesser->getConstantFloatKirby(0xfa3);
+        Vec2f horizontal(cosf(angle), 0.0f);
+        horizontal *= speed;
+        horizontal.m_x *= lr;
+        normal.m_speed = horizontal;
+        normal.m_speedLimit = horizontal;
+        normal.m_speedTarget = horizontal;
+        normal.m_brake = Vec2f(0.0f, 0.0f);
         normal.enable();
-        float s = sin(angle);
-        gravity.m_speedY = speedScale * s;
-        work.onFlag(0x22000013);
+        gravity.m_speedY = speed * sinf(angle);
+        workManage.onFlag(0x22000013);
     }
 }
 

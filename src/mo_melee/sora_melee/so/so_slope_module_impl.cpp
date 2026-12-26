@@ -1,15 +1,25 @@
+#define SO_PHYSICS_MODULE_IMPL_FULL
 #include <so/ground/so_ground_module_impl.h>
 #include <so/model/so_model_module_impl.h>
 #include <so/posture/so_posture_module_impl.h>
+#include <mt/mt_vector.h>
+#include <so/link/so_link_module_impl.h>
+#include <so/physics/so_physics_module_impl.h>
 #include <so/situation/so_situation_module_impl.h>
 #include <so/slope/so_slope_module_impl.h>
 #include <so/so_module_accesser.h>
 
 // Slope module: tilts the fighter's top (and left/right/part) joints to the angle of the ground it stands on.
 
-// TODO(wave10): 86%. The original destroys the status parameter array through the element destructor (fn_27_ACEE4,
-// so soSlopeStatusParam has an inline empty destructor) and expands the empty soSlopeModule destructor; both are inline
-// in the original header (shared header change, not done here).
+// BYTES: two external constants stand first in the unit's constant pool, ahead of the literals of the functions.
+// HYPOTHESIS: names. A ground line shorter than the first takes the mean slope of its neighbors if that differs by more
+// than the second angle.
+extern const float g_slopeShortLineLength = 5.0f;
+extern const float g_slopeNeighborAngleDiff = 10.0f;
+
+// BYTES: the original expands the empty base destructor here; the out-of-line copy is in so_null.cpp.
+inline soSlopeModule::~soSlopeModule() { }
+
 soSlopeModuleImpl::~soSlopeModuleImpl() { }
 
 // Resets the module: no slope status, no queued change, flat ground.
@@ -17,13 +27,17 @@ void soSlopeModuleImpl::activate() {
     setStatus(0, 0, false);
     changeStatus();
     m_slopeAngle = 0.0f;
-    m_topAngle[0] = m_topAngle[1] = 0;
-    m_leftAngle[0] = m_leftAngle[1] = 0;
-    m_rightAngle[0] = m_rightAngle[1] = 0;
-    m_partAngle = 0;
-    m_0x6C = 0xFFFF;
+    m_interpolation[Interpolation_Top].m_frameNum = m_interpolation[Interpolation_Top].m_restFrame = 0;
+    m_interpolation[Interpolation_Left].m_frameNum = m_interpolation[Interpolation_Left].m_restFrame = 0;
+    m_interpolation[Interpolation_Right].m_frameNum = m_interpolation[Interpolation_Right].m_restFrame = 0;
+    m_lineChangeFrameNum = 0;
+    m_groundLineId = 0xFFFF;
     setTopAngleUnlimit(false);
     m_statusParamArrayVector.clear();
+}
+
+void soSlopeModuleImpl::setTopAngleUnlimit(bool isUnlimit) {
+    m_isTopAngleUnlimit = isUnlimit;
 }
 
 // Queues a status change; it is applied by changeStatus(). Statuses the module was told to ignore are dropped.
@@ -44,18 +58,36 @@ void soSlopeModuleImpl::changeStatus() {
         u32 prevStatus = m_status.m_mask;
         m_status.m_mask = param.m_status.m_mask;
         if (param.m_0x8 == true) {
-            m_partAngle = param.m_0x4;
+            m_lineChangeFrameNum = param.m_0x4;
         } else {
             if ((m_status.m_mask & soSlopeStatusParam::STATUS_MASK_TOP) != (prevStatus & soSlopeStatusParam::STATUS_MASK_TOP))
-                m_topAngle[0] = m_topAngle[1] = param.m_0x4;
+                m_interpolation[Interpolation_Top].m_frameNum = m_interpolation[Interpolation_Top].m_restFrame = param.m_0x4;
             if ((m_status.m_mask & soSlopeStatusParam::STATUS_MASK_L) != (prevStatus & soSlopeStatusParam::STATUS_MASK_L))
-                m_leftAngle[0] = m_leftAngle[1] = param.m_0x4;
+                m_interpolation[Interpolation_Left].m_frameNum = m_interpolation[Interpolation_Left].m_restFrame = param.m_0x4;
             if ((m_status.m_mask & soSlopeStatusParam::STATUS_MASK_R) != (prevStatus & soSlopeStatusParam::STATUS_MASK_R))
-                m_rightAngle[0] = m_rightAngle[1] = param.m_0x4;
-            m_partAngle = 0;
+                m_interpolation[Interpolation_Right].m_frameNum = m_interpolation[Interpolation_Right].m_restFrame = param.m_0x4;
+            m_lineChangeFrameNum = 0;
         }
         m_statusParamArrayVector.clear();
     }
+}
+
+// Tilts the top (or part) node by the slope angle.
+inline void soSlopeModuleImpl::rotateTopNode() {
+    int node;
+    if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_PART) {
+        node = m_partNode;
+    } else {
+        node = 0;
+    }
+    Vec3f rotate = m_moduleAccesser->getModelModule().getNodeRotate(node);
+    // HYPOTHESIS: byte 0x7c selects tilting around X (scaled by the model's facing) instead of around Z.
+    if (m_0x7C == 0) {
+        rotate.m_x = m_slopeAngle * m_moduleAccesser->getPostureModule().getRotYLr() / 90.0f;
+    } else {
+        rotate.m_z = -m_slopeAngle;
+    }
+    m_moduleAccesser->getModelModule().setNodeRotate(node, &rotate);
 }
 
 // Tilts the model's top (or part) node to the slope while the fighter stands on the ground.
@@ -66,22 +98,186 @@ void soSlopeModuleImpl::updateModelTopAngle() {
         return;
     if (m_slopeAngle == 0.0f)
         return;
-    int node;
-    if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_PART)
-        node = m_partNode;
-    else
-        node = 0;
-    Vec3f rotate = m_moduleAccesser->getModelModule().getNodeRotate(node);
-    // HYPOTHESIS: byte 0x7c selects tilting around X (scaled by the model's facing) instead of around Z.
-    if (m_0x7C == 0)
-        rotate.m_x = m_slopeAngle * m_moduleAccesser->getPostureModule().getRotYLr() / 57.29578f;
-    else
-        rotate.m_z = -m_slopeAngle;
-    m_moduleAccesser->getModelModule().setNodeRotate(node, &rotate);
+    rotateTopNode();
 }
 
-void soSlopeModuleImpl::setTopAngleUnlimit(bool isUnlimit) {
-    m_isTopAngleUnlimit = isUnlimit;
+// The direction along the ground line, pointing to the side of the node.
+static inline Vec3f getGroundTangent(const Vec3f& normal, bool isLeft) {
+    Vec3f tangent;
+    if (isLeft == true) {
+        tangent.m_x = -normal.m_y;
+        tangent.m_y = normal.m_x;
+    } else {
+        tangent.m_x = normal.m_y;
+        tangent.m_y = -normal.m_x;
+    }
+    tangent.m_z = 0.0f;
+    return tangent;
+}
+
+static inline soPhysicsModule& getPhysicsModule(soModuleAccesser* moduleAccesser) {
+    return *static_cast<soPhysicsModule*>(moduleAccesser->m_enumerationStart->m_physicsModule);
+}
+
+// The position of a leg's heel (0) or toe (1).
+inline Vec3f soSlopeModuleImpl::getIkEndNodePos(int ikId, int index) {
+    const char* nodeName = getPhysicsModule(m_moduleAccesser).getIKEndNodeName(ikId, index);
+    soModelModule& modelModule = m_moduleAccesser->getModelModule();
+    return modelModule.getNodeGlobalPosition(modelModule.getNodeId(nodeName), false);
+}
+
+// Turns the top node to the slope of the ground and puts the feet on it with the leg IK.
+void soSlopeModuleImpl::update(bool isStep) {
+    // While linked, take the slope of the link parent.
+    if (m_moduleAccesser->getLinkModule().chkAttribute(-1, static_cast<soLinkConnection::Attribute>(5))) {
+        if (m_moduleAccesser->getLinkModule().getLinkSlopeStatus(-1).m_mask & soSlopeStatusParam::STATUS_MASK_TOP) {
+            Vec3f rotate;
+            if (m_moduleAccesser->getLinkModule().getLinkSlopeRotation(-1, &rotate) == true) {
+                m_moduleAccesser->getModelModule().setNodeRotate(0, &rotate);
+            }
+            return;
+        }
+    }
+    if (isStep == true) {
+        changeStatus();
+        for (int i = 0; i < 3; i++) {
+            if (m_interpolation[i].m_restFrame > 0) {
+                m_interpolation[i].m_restFrame--;
+                if (m_interpolation[i].m_restFrame <= 0) {
+                    m_interpolation[i].m_frameNum = 0;
+                }
+            }
+        }
+    }
+    if (m_moduleAccesser->getSituationModule().getKind() == 0 && m_moduleAccesser->getGroundModule().isTouch(8, 0) == true) {
+        float angle = 0.0f;
+        if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_TOP) {
+            Vec2f normal = m_moduleAccesser->getGroundModule().getTouchNormal(8, 0);
+            u32 lineId = m_moduleAccesser->getGroundModule().getDownLineId(0);
+            angle = 57.29578f * atan2f(normal.m_x, normal.m_y);
+            // On a short line, take the mean slope of the two neighboring lines if it differs much.
+            if (m_moduleAccesser->getGroundModule().getTouchLength(static_cast<grCollStatus::TouchMask>(8), 0) < g_slopeShortLineLength) {
+                float neighborAngle = 0.0f;
+                if (m_moduleAccesser->getGroundModule().getTouchNextNormal(true, &normal, static_cast<grCollStatus::TouchMask>(8), 0) == true) {
+                    neighborAngle = 57.29578f * atan2f(normal.m_x, normal.m_y);
+                }
+                if (m_moduleAccesser->getGroundModule().getTouchNextNormal(false, &normal, static_cast<grCollStatus::TouchMask>(8), 0) == true) {
+                    neighborAngle = 0.5f * (neighborAngle + 57.29578f * atan2f(normal.m_x, normal.m_y));
+                }
+                if ((float)__fabs(angle - neighborAngle) > g_slopeNeighborAngleDiff) {
+                    angle = neighborAngle;
+                }
+            }
+            if (!m_isTopAngleUnlimit) {
+                if (angle > m_topAngleLimit) {
+                    angle = m_topAngleLimit;
+                } else if (angle < -m_topAngleLimit) {
+                    angle = -m_topAngleLimit;
+                }
+            }
+            bool isLineChange = m_lineChangeFrameNum > m_interpolation[Interpolation_Top].m_restFrame;
+            if (isLineChange) {
+                isLineChange = m_groundLineId != 0xffff;
+            }
+            if (isLineChange) {
+                isLineChange = lineId != m_groundLineId;
+            }
+            if (isLineChange) {
+                m_interpolation[Interpolation_Top].m_frameNum = m_interpolation[Interpolation_Top].m_restFrame = m_lineChangeFrameNum;
+            }
+            m_groundLineId = lineId;
+        } else {
+            m_groundLineId = 0xffff;
+        }
+        m_slopeAngle += (angle - m_slopeAngle) / (1.0f + m_interpolation[Interpolation_Top].m_restFrame);
+    } else {
+        m_slopeAngle = 0.0f;
+        m_interpolation[Interpolation_Top].m_frameNum = m_interpolation[Interpolation_Top].m_restFrame = 0;
+        m_interpolation[Interpolation_Left].m_frameNum = m_interpolation[Interpolation_Left].m_restFrame = 0;
+        m_interpolation[Interpolation_Right].m_frameNum = m_interpolation[Interpolation_Right].m_restFrame = 0;
+        getPhysicsModule(m_moduleAccesser).setIK(m_leftIkId, 0.0f);
+        getPhysicsModule(m_moduleAccesser).setIK(m_rightIkId, 0.0f);
+        m_groundLineId = 0xffff;
+    }
+
+    if (0.0f != m_slopeAngle) {
+        rotateTopNode();
+    }
+
+    if (m_moduleAccesser->getSituationModule().getKind() == 0 && m_moduleAccesser->getGroundModule().isTouch(8, 0) == true) {
+        if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_LR) {
+            Vec3f pos = m_moduleAccesser->getPostureModule().getPos();
+            soModelModule& modelModule = m_moduleAccesser->getModelModule();
+            Vec3f transNPos = modelModule.getNodeGlobalPosition(modelModule.getTransNNodeId(), false);
+            Vec3f normal(m_moduleAccesser->getGroundModule().getTouchNormal(8, 0), 0.0f);
+            Vec3f toePos;
+            Vec3f toeGroundPos;
+            Vec3f heelGroundPos;
+            Vec3f heelPos;
+            Vec3f tangent;
+            Vec3f footNormal;
+            if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_L) {
+                toePos = getIkEndNodePos(m_leftIkId, 1);
+                heelPos = getIkEndNodePos(m_leftIkId, 0);
+                toeGroundPos.m_x = toePos.m_x;
+                heelGroundPos.m_x = heelPos.m_x;
+                if (!m_moduleAccesser->getGroundModule().getDownCorrectPos(&toeGroundPos, &footNormal, 0)) {
+                    tangent = getGroundTangent(normal, toePos.m_x < pos.m_x);
+                    footNormal = normal;
+                    toeGroundPos.m_y = pos.m_y + tangent.m_y * ((toePos.m_x - pos.m_x) / tangent.m_x);
+                    heelGroundPos.m_y = pos.m_y + tangent.m_y * ((heelPos.m_x - pos.m_x) / tangent.m_x);
+                } else {
+                    Vec3f heelNormal;
+                    if (!m_moduleAccesser->getGroundModule().getDownCorrectPos(&heelGroundPos, &heelNormal, 0)) {
+                        tangent = getGroundTangent(normal, heelPos.m_x < pos.m_x);
+                        heelGroundPos.m_y = pos.m_y + tangent.m_y * ((heelPos.m_x - pos.m_x) / tangent.m_x);
+                    }
+                }
+                toePos.m_y = toeGroundPos.m_y + (toePos.m_y - pos.m_y);
+                heelPos.m_y = heelGroundPos.m_y + (heelPos.m_y - pos.m_y);
+                getPhysicsModule(m_moduleAccesser).setIKTargetPos(m_leftIkId, &toePos, &heelPos, &transNPos);
+                getPhysicsModule(m_moduleAccesser).setIKNormal(m_leftIkId, &footNormal);
+            }
+            if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_R) {
+                toePos = getIkEndNodePos(m_rightIkId, 1);
+                heelPos = getIkEndNodePos(m_rightIkId, 0);
+                toeGroundPos.m_x = toePos.m_x;
+                heelGroundPos.m_x = heelPos.m_x;
+                if (!m_moduleAccesser->getGroundModule().getDownCorrectPos(&toeGroundPos, &footNormal, 0)) {
+                    tangent = getGroundTangent(normal, toePos.m_x < pos.m_x);
+                    footNormal = normal;
+                    toeGroundPos.m_y = pos.m_y + tangent.m_y * ((toePos.m_x - pos.m_x) / tangent.m_x);
+                    heelGroundPos.m_y = pos.m_y + tangent.m_y * ((heelPos.m_x - pos.m_x) / tangent.m_x);
+                } else {
+                    Vec3f heelNormal;
+                    if (!m_moduleAccesser->getGroundModule().getDownCorrectPos(&heelGroundPos, &heelNormal, 0)) {
+                        tangent = getGroundTangent(normal, heelPos.m_x < pos.m_x);
+                        heelGroundPos.m_y = pos.m_y + tangent.m_y * ((heelPos.m_x - pos.m_x) / tangent.m_x);
+                    }
+                }
+                toePos.m_y = toeGroundPos.m_y + (toePos.m_y - pos.m_y);
+                heelPos.m_y = heelGroundPos.m_y + (heelPos.m_y - pos.m_y);
+                getPhysicsModule(m_moduleAccesser).setIKTargetPos(m_rightIkId, &toePos, &heelPos, &transNPos);
+                getPhysicsModule(m_moduleAccesser).setIKNormal(m_rightIkId, &footNormal);
+            }
+        }
+        float rate = 0.0f;
+        if (m_interpolation[Interpolation_Left].m_frameNum > 0) {
+            rate = (float)m_interpolation[Interpolation_Left].m_restFrame / (float)m_interpolation[Interpolation_Left].m_frameNum;
+        }
+        if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_L) {
+            rate = 1.0f - rate;
+        }
+        getPhysicsModule(m_moduleAccesser).setIK(m_leftIkId, rate);
+        rate = 0.0f;
+        if (m_interpolation[Interpolation_Right].m_frameNum > 0) {
+            rate = (float)m_interpolation[Interpolation_Right].m_restFrame / (float)m_interpolation[Interpolation_Right].m_frameNum;
+        }
+        if (m_status.m_mask & soSlopeStatusParam::STATUS_MASK_R) {
+            rate = 1.0f - rate;
+        }
+        getPhysicsModule(m_moduleAccesser).setIK(m_rightIkId, rate);
+    }
 }
 
 bool soSlopeModuleImpl::isObserv(char kind) {
@@ -103,7 +299,7 @@ struct soSlopeStatusDataView {
 void soSlopeModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (reinterpret_cast<const soSlopeStatusDataView*>(statusData)->m_followsSlope == 0) {
         setStatus(0, 0, false);
-        m_partAngle = 0;
+        m_lineChangeFrameNum = 0;
         setTopAngleUnlimit(false);
     }
 }
@@ -143,7 +339,7 @@ extern "C" u8 lbl_27_data_16100[];
 extern "C" void* __vt__21soStatusEventObserver[];
 extern "C" void* __vt__22soAnimCmdEventObserver[];
 extern "C" void fn_27_AE448(void*);
-extern "C" void fn_27_ACEE4(void*);
+extern "C" void __dt__18soSlopeStatusParamFv(void*);
 extern "C" void __construct_array(void*, void (*)(void*), void (*)(void*), unsigned long, int);
 extern "C" void* __ct__17soSlopeModuleImplFP16soModuleAccesserfiib(void* self, Owner* owner, int a2, int a3, s8 a4, float f) {
  u8* s = (u8*)self;
@@ -172,23 +368,13 @@ extern "C" void* __ct__17soSlopeModuleImplFP16soModuleAccesserfiib(void* self, O
  *(void**)(s + 0x34) = lbl_27_data_16100;
  *(void**)(s + 0x38) = lbl_27_data_16100 + 0x48;
  *(u32*)(s + 0x3c) &= 0x1ffffff;
- __construct_array(s + 0x40, fn_27_AE448, fn_27_ACEE4, 0xc, 1);
+ __construct_array(s + 0x40, fn_27_AE448, __dt__18soSlopeStatusParamFv, 0xc, 1);
  *(float*)(s + 0x70) = f;
  *(int*)(s + 0x6c) = 0xffff;
  *(int*)(s + 0x74) = -1;
  *(int*)(s + 0x78) = 0;
  s[0x7c] = a4;
  return self;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_ACEE4 {
-extern "C" void* fn_27_ACEE4(void* ptr, s32 size) {
-    if (ptr != nullptr && size > 0) {
-        operator delete(ptr);
-    }
-    return ptr;
 }
 }
 

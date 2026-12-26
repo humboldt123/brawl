@@ -81,7 +81,7 @@ public:
     wnSnakeRgb6Bullet(s32 articleId, const wnArticleBuildInfo& info, const wnSnakeRgb6BulletData* data);
     virtual ~wnSnakeRgb6Bullet() { }
     // HYPOTHESIS: name and the pointer parameters (muzzle position, aimed point).
-    void activate(int founderTaskId, int finalResourceId, int team, Vec3f* shootPos, Vec3f* target);
+    void activate(int founderTaskId, int finalResourceId, int team, const Vec3f* shootPos, Vec3f* target);
     virtual void onDeactivate();
     virtual void updateNodeSRT();
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,

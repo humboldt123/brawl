@@ -251,7 +251,6 @@ extern "C" void* g_muWifiInterfaceTask;
 
 s32 fn_801DEDC4(OSMutex* m);
 void fn_8014A828(void* param);
-void fn_8014B9B4(void* p);
 int fn_801400EC(void* p);
 int fn_80149910(void* p);
 void fn_80146574(void* p);
@@ -276,7 +275,7 @@ void fn_80146950(void* arg0) {
             if (g_NtMatchingStatus >= 5) gUnk805a03d8 = 3;
             break;
         case 4: {
-            fn_8014B9B4(lbl_805A0434);
+            static_cast<NtMatching*>(static_cast<void*>(lbl_805A0434))->watchTask();
             fn_801400EC(lbl_805A0390);
             if (lbl_805A03E8 == 0) {
                 char* addr = (char*)lbl_805A0434 + 0x34ac;
@@ -290,7 +289,7 @@ void fn_80146950(void* arg0) {
             break;
         }
         case 6: {
-            fn_8014B9B4(lbl_805A0434);
+            static_cast<NtMatching*>(static_cast<void*>(lbl_805A0434))->watchTask();
             fn_801400EC(lbl_805A0390);
             if (lbl_805A03E8 == 0 && g_NtMatchingStatus == 5) {
                 gUnk805a03d8 = 3;

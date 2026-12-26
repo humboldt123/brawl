@@ -662,7 +662,7 @@ void ftNess::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* modul
         case 0x6c:
             switch (event->kind) {
             case 0x83f:
-                moduleAccesser->getStopModule().setHitStopFrame(*reinterpret_cast<u32*>(&event->value.m_x), *reinterpret_cast<u8*>(&event->value.m_y));
+                moduleAccesser->getStopModule().setHitStopFrame(*reinterpret_cast<u32*>(&event->value.m_x), *reinterpret_cast<bool*>(&event->value.m_y));
                 break;
             case 0x840:
                 if (moduleAccesser->getGroundModule().isTouch((grCollStatus::TouchMask)8, 0)) {

@@ -2,6 +2,9 @@
 #include <so/posture/so_posture_module_simple.h>
 #include <so/so_heap_module.h>
 #include <so/so_module_accesser.h>
+#include <so/so_value_accesser.h>
+#include <ac/ac_anim_cmd_impl.h>
+#include <cm/cm_camera_controller.h>
 #include <st/stage.h>
 #include <gf/gf_camera.h>
 #include <mt/mt_matrix.h>
@@ -161,8 +164,8 @@ void soCameraModuleImpl::renderDebug() {
     renderDebugClip();
 }
 
-void soCameraModuleImpl::zoomIn(short frame, u32 index, Vec2f* pos, float zoom) {
-    m_cameraSubjectArray->at(index).zoomIn(frame, *pos, zoom);
+void soCameraModuleImpl::zoomIn(int frame, u32 index, Vec2f pos, float zoom) {
+    m_cameraSubjectArray->at(index).zoomIn(frame, pos, zoom);
 }
 
 void soCameraModuleImpl::zoomOut() {
@@ -334,31 +337,6 @@ extern "C" void fn_27_B2248(Self* self, int* arg1) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_B2B64 {
-struct Pair {
-    u32 a;
-    u32 b;
-};
-
-struct Inner {
-    virtual void vf0();
-    virtual void* vf1(u32 x, float y);
-};
-
-struct Outer {
-    char pad[0x18];
-    Inner* m_inner;
-};
-
-extern "C" void zoomIn__15soCameraSubjectFs5Vec2ff(void* obj, float f, u32 a, Pair* p);
-
-extern "C" void fn_27_B2B64(Outer* self, u32 a, u32 b, const Pair* p, float f) {
-    Pair tmp = *p;
-    void* ret = self->m_inner->vf1(b, f);
-    zoomIn__15soCameraSubjectFs5Vec2ff(ret, f, a, &tmp);
-}
-}
 
 // TODO: clean up, give variables real names
 namespace jj_B2C90 {
@@ -451,314 +429,115 @@ extern "C" void fn_27_B302C(soCallbackOwner* __restrict self, Vec4* out, u32 arg
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_B31A4 {
-
-
-struct Vec3 {
-    float x, y, z;
-
-    Vec3() {}
-    Vec3(float c, float b, float a) : x(a), y(b), z(c) {}
-};
-
-struct Vec4 {
-    float x, y, z, w;
-};
-
-struct Matrix {
-    float m[3][4];
-};
-
-struct Entry {
-    void* p;
-    float x, y, z, w;
-};
-
-struct List {
-    Entry* items;
-    unsigned int count;
-};
-
-struct Obj {
-    char pad[8];
-
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual Vec3 get(void*, const Vec3*, int, int);
-    virtual void v40();
-    virtual void v41();
-    virtual void matrix(void*, Matrix*, int);
-};
-
-struct Link {
-    char pad[4];
-    Obj* obj;
-};
-
-struct Holder {
-    char pad[0xd8];
-    Link* link;
-};
-
-struct Mgr {
-    char pad0[0x10];
-    Holder* holder;
-    char pad1[0xc];
-    List* list;
-};
-
-extern "C" {
-extern const float lbl_27_rodata_DC0[];
-void* getCameraInternal__16CameraControllerFv(void*);
-void getScalingFactor__FP6MatrixP5Vec3f(const Matrix*, Vec3*);
-unsigned int isClipIn__8gfCameraFPCQ28gfCamera10ClipSphere(void*, Vec4*, float, float);
+// Sets the sphere's center and radius (arguments right to left, as the original loads them).
+static inline void setClipSphere(gfCamera::ClipSphere* clipSphere, float x, float y, float z, float radius) {
+    clipSphere->center.m_x = x;
+    clipSphere->center.m_y = y;
+    clipSphere->center.m_z = z;
+    clipSphere->radius = radius;
 }
 
-extern "C" int fn_27_B31A4(Mgr* self, int mode) {
-    const float* k = lbl_27_rodata_DC0;
-    Entry* e;
-    int off;
-    unsigned int count;
-    void* mgr;
-    unsigned int i;
-    List* list = self->list;
+void getScalingFactor(Matrix* matrix, Vec3f* scale);
 
-    if (!list)
-        return 1;
-
-    count = list->count;
-    if (!mode) {
-        mgr = gfCameraManager::getManager();
+// True if one of the clip spheres touches the view of the main (or the controller's internal) camera.
+bool soCameraModuleImpl::isClipIn(bool isInternal) {
+    if (m_cameraClipSphereSet == NULL) {
+        return true;
+    }
+    const soCameraClipSphere* sphere;
+    int offset; // MATCH-ONLY: stepped beside i; indexing the elements swaps the registers of the element and the offset
+    u32 num = m_cameraClipSphereSet->m_size;
+    gfCamera* camera;
+    u32 i;
+    if (isInternal == false) {
+        camera = gfCameraManager::getManager()->getCamera(0);
     } else {
-        CameraController* cam = CameraController::getInstance();
-        mgr = getCameraInternal__16CameraControllerFv(cam);
+        camera = CameraController::getInstance()->getCameraInternal();
     }
-
-    float min;
-    float eps;
-    eps = k[1];
-    i = 0;
-    min = k[2];
-    off = 0;
-
-    for (; i < count; off += 0x14, i++) {
-        e = (Entry*)((char*)self->list->items + off);
-        Matrix mat;
-        Vec4 p;
-        Vec3 d;
-        float vz = e->z;
-        float vy = e->y;
-        float vx = e->x;
-        Vec3 pos = self->holder->link->obj->get(
-            e->p, &Vec3(vz, vy, vx), 0, 0);
-        float radius = e->w;
-        self->holder->link->obj->matrix(e->p, &mat, 0);
-        getScalingFactor__FP6MatrixP5Vec3f(&mat, &d);
-
-        float len2 = d.z * d.z + (d.x * d.x + d.y * d.y);
-        float len;
-        if ((float)(double)nw4r::math::FAbs(len2) <= eps)
-            len = k[0];
-        else
-            len = len2 * rsqrtf(len2);
-
-        radius *= len;
-        if (radius < min)
-            radius = min;
-
-        float z = pos.z;
-        float y = pos.y;
-        float x = pos.x;
-        p.y = y;
-        p.x = x;
-        p.z = z;
-        p.w = radius;
-
-        if (isClipIn__8gfCameraFPCQ28gfCamera10ClipSphere(mgr, &p, z, y) == 1U)
-            return 1;
+    for (i = 0, offset = 0; i < num; offset += 0x14, i++) {
+        nw4r::math::MTX34 nodeMtx; // BYTES: the original keeps the matrix without running Matrix's constructor
+        gfCamera::ClipSphere clipSphere;
+        Vec3f scaling;
+        sphere = reinterpret_cast<const soCameraClipSphere*>(reinterpret_cast<const char*>(m_cameraClipSphereSet->m_elements) + offset);
+        float offsetZ = sphere->m_offset.m_z;
+        float offsetY = sphere->m_offset.m_y;
+        float offsetX = sphere->m_offset.m_x;
+        Vec3f center = m_moduleAccesser->getModelModule().getNodeGlobalPosition(sphere->m_nodeId, &Vec3f(offsetX, offsetY, offsetZ), false, false);
+        float radius = sphere->m_radius;
+        m_moduleAccesser->getModelModule().getNodeGlobalMtx(sphere->m_nodeId, reinterpret_cast<Matrix*>(&nodeMtx), false);
+        getScalingFactor(reinterpret_cast<Matrix*>(&nodeMtx), &scaling);
+        float lengthSquared = scaling.m_z * scaling.m_z + (scaling.m_x * scaling.m_x + scaling.m_y * scaling.m_y);
+        float length;
+        if ((float)__fabs(lengthSquared) <= 1.17549435e-38f) {
+            length = 0.0f;
+        } else {
+            length = lengthSquared * rsqrtf(lengthSquared);
+        }
+        radius *= length;
+        if (radius < 0.00001f) {
+            radius = 0.00001f;
+        }
+        float z = center.m_z;
+        float y = center.m_y;
+        clipSphere.center.m_x = center.m_x;
+        clipSphere.center.m_y = y;
+        clipSphere.center.m_z = z;
+        clipSphere.radius = radius;
+        if (camera->isClipIn(&clipSphere) == true) {
+            return true;
+        }
     }
-
-    return 0;
-}
+    return false;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_B3398 {
-struct Vec3 {
-    float x, y, z;
-    Vec3() {}
-    Vec3(float c, float b, float a) : x(a), y(b), z(c) {}
-};
-
-struct Vec4 { float x, y, z, w; };
-struct Matrix { float m[3][4]; };
-struct Entry { void* p; float x, y, z, w; };
-struct List { Entry* items; unsigned int count; };
-
-struct Obj {
-    char pad[8];
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual Vec3 get(void*, const Vec3*, int, int);
-    virtual void v40();
-    virtual void v41();
-    virtual void matrix(void*, Matrix*, int);
-};
-
-struct Link { char pad[4]; Obj* obj; };
-struct Holder { char pad[0xd8]; Link* link; };
-struct Mgr {
-    char pad0[0x10];
-    Holder* holder;
-    char pad1[0xc];
-    List* list;
-};
-
-typedef Vec3 (*Fn9C)(void*, void*, const Vec3*, int, int);
-typedef void (*FnA8)(void*, void*, Matrix*, int);
-
-extern "C" {
-extern const float lbl_27_rodata_DC0[];
-void* getManager__15gfCameraManagerFv(Mgr*);
-void* getInstance__16CameraControllerFv();
-void* getCameraInternal__16CameraControllerFv(void*);
-void getScalingFactor__FP6MatrixP5Vec3f(const Matrix*, Vec3*);
-float rsqrtf__Ff(float);
-unsigned int isClipInAll__8gfCameraFPCQ28gfCamera10ClipSphere(void*, Vec4*, float, float);
-}
-
-extern "C" int fn_27_B3398(Mgr* self, int mode) {
-    const float* k = lbl_27_rodata_DC0;
-    Entry* e;
-    int off;
-    unsigned int count;
-    void* mgr;
-    unsigned int i;
-    List* list = self->list;
-
-    if (!list) return 1;
-
-    count = list->count;
-    if (!mode) {
-        mgr = getManager__15gfCameraManagerFv(self);
+bool soCameraModuleImpl::isClipInAll(bool isInternal) {
+    if (m_cameraClipSphereSet == NULL) {
+        return true;
+    }
+    const soCameraClipSphere* sphere;
+    int offset; // MATCH-ONLY: stepped beside i; indexing the elements swaps the registers of the element and the offset
+    u32 num = m_cameraClipSphereSet->m_size;
+    gfCamera* camera;
+    u32 i;
+    if (isInternal == false) {
+        camera = gfCameraManager::getManager()->getCamera(0);
     } else {
-        void* cam = getInstance__16CameraControllerFv();
-        mgr = getCameraInternal__16CameraControllerFv(cam);
+        camera = CameraController::getInstance()->getCameraInternal();
     }
-
-    float min;
-    float eps;
-    eps = k[1];
-    i = 0;
-    min = k[2];
-    off = 0;
-
-    for (; i < count; off += 0x14, i++) {
-        e = (Entry*)((char*)self->list->items + off);
-        Matrix mat;
-        Vec4 p;
-        Vec3 d;
-        float vz = e->z;
-        float vy = e->y;
-        float vx = e->x;
-        Vec3 pos = self->holder->link->obj->get(
-            e->p, &Vec3(vz, vy, vx), 0, 0);
-        float radius = e->w;
-        self->holder->link->obj->matrix(e->p, &mat, 0);
-        getScalingFactor__FP6MatrixP5Vec3f(&mat, &d);
-
-        float len2 = d.z * d.z + (d.x * d.x + d.y * d.y);
-        float len;
-        if ((float)__fabs(len2) <= eps) len = k[0];
-        else len = len2 * rsqrtf__Ff(len2);
-
-        radius *= len;
-        if (radius < min) radius = min;
-
-        float z = pos.z;
-        float y = pos.y;
-        float x = pos.x;
-        p.y = y;
-        p.x = x;
-        p.z = z;
-        p.w = radius;
-
-        if (isClipInAll__8gfCameraFPCQ28gfCamera10ClipSphere(mgr, &p, z, y) == 1U) return 1;
+    for (i = 0, offset = 0; i < num; offset += 0x14, i++) {
+        nw4r::math::MTX34 nodeMtx; // BYTES: the original keeps the matrix without running Matrix's constructor
+        gfCamera::ClipSphere clipSphere;
+        Vec3f scaling;
+        sphere = reinterpret_cast<const soCameraClipSphere*>(reinterpret_cast<const char*>(m_cameraClipSphereSet->m_elements) + offset);
+        float offsetZ = sphere->m_offset.m_z;
+        float offsetY = sphere->m_offset.m_y;
+        float offsetX = sphere->m_offset.m_x;
+        Vec3f center = m_moduleAccesser->getModelModule().getNodeGlobalPosition(sphere->m_nodeId, &Vec3f(offsetX, offsetY, offsetZ), false, false);
+        float radius = sphere->m_radius;
+        m_moduleAccesser->getModelModule().getNodeGlobalMtx(sphere->m_nodeId, reinterpret_cast<Matrix*>(&nodeMtx), false);
+        getScalingFactor(reinterpret_cast<Matrix*>(&nodeMtx), &scaling);
+        float lengthSquared = scaling.m_z * scaling.m_z + (scaling.m_x * scaling.m_x + scaling.m_y * scaling.m_y);
+        float length;
+        if ((float)__fabs(lengthSquared) <= 1.17549435e-38f) {
+            length = 0.0f;
+        } else {
+            length = lengthSquared * rsqrtf(lengthSquared);
+        }
+        radius *= length;
+        if (radius < 0.00001f) {
+            radius = 0.00001f;
+        }
+        float z = center.m_z;
+        float y = center.m_y;
+        clipSphere.center.m_x = center.m_x;
+        clipSphere.center.m_y = y;
+        clipSphere.center.m_z = z;
+        clipSphere.radius = radius;
+        if (camera->isClipInAll(&clipSphere) == true) {
+            return true;
+        }
     }
-
     return 0;
-}
 }
 
 // TODO: clean up, give variables real names
@@ -921,55 +700,178 @@ extern "C" void fn_27_B3968(Work* __restrict work, const void* value, unsigned i
 
 void getScalingFactor(Matrix* matrix, Vec3f* scale);
 
-// BYTES: the clip sphere as renderDebugClip reads it (the sora_melee view of the header keeps it opaque).
-struct soCameraClipSphereView {
-    int m_nodeId;
-    Vec3f m_offset;
-    float m_radius;
-};
+// BYTES: two external colors (R, G, B, A) sit between the literals of the clip tests and those of the anim cmds.
+// HYPOTHESIS: names; the removed debug drawing used them.
+extern const GXColor g_cameraClipSphereColor = {0x80, 0xc0, 0x40, 0x80};
+extern const GXColor g_cameraClipSphereLineColor = {0x40, 0x60, 0x20, 0x80};
 
 // Walks the clip spheres and works out each one's world center and scaled radius for the debug draw; the drawing itself
 // is gone from the retail build, which leaves the calculation.
-// TODO(wave10): 91%. The original orders the offset, center, scaling, sphere and matrix locals the other way round on the stack.
+// TODO: 52 lines differ: the original keeps every field of clipSphere and three more copies of its center on the stack
+// (the arguments of the removed drawing).
 void soCameraModuleImpl::renderDebugClip() {
+    const soCameraClipSphere* sphere;
     if (m_cameraClipSphereSet != NULL && m_cameraClipSphereSet->m_elements != NULL && m_cameraClipSphereSet->m_size != 0) {
         gfCameraManager::getManager();
-        for (u32 i = 0; i < m_cameraClipSphereSet->m_size; i++) {
-            soCameraClipSphereView* sphere = reinterpret_cast<soCameraClipSphereView*>(m_cameraClipSphereSet->m_elements) + i;
-            Vec3f offset(sphere->m_offset.m_x, sphere->m_offset.m_y, sphere->m_offset.m_z);
-            Vec3f center = m_moduleAccesser->getModelModule().getNodeGlobalPosition(sphere->m_nodeId, &offset, false, false);
-            float radius = sphere->m_radius;
-            nw4r::math::MTX34 nodeMtx; // BYTES: the original keeps the matrix without running Matrix's constructor
-            m_moduleAccesser->getModelModule().getNodeGlobalMtx(sphere->m_nodeId, reinterpret_cast<Matrix*>(&nodeMtx), false);
-            Vec3f scaling;
-            getScalingFactor(reinterpret_cast<Matrix*>(&nodeMtx), &scaling);
-            float lengthSquared = scaling.m_z * scaling.m_z + scaling.m_x * scaling.m_x + scaling.m_y * scaling.m_y;
-            // MATCH-ONLY: the length of the scaling vector expanded in place with the original fabs double temporary.
-            double absolute = __fabs(lengthSquared);
-            float magnitude = absolute;
-            float scale;
-            if (magnitude <= 1.17549435e-38f) {
-                scale = 0.0f;
-            } else {
-                scale = lengthSquared * rsqrtf(lengthSquared);
-            }
-            radius = radius * scale;
-            if (radius < 0.00001f) {
-                radius = 0.00001f;
-            }
-            gfCamera::ClipSphere clipSphere;
-            clipSphere.center = center;
-            clipSphere.radius = radius;
+u32 num = m_cameraClipSphereSet->m_size;
+        for (u32 i = 0; i < num; i++) {
+        nw4r::math::MTX34 nodeMtx; // BYTES: the original keeps the matrix without running Matrix's constructor
+        gfCamera::ClipSphere clipSphere;
+        Vec3f scaling;
+        sphere = &m_cameraClipSphereSet->m_elements[i];
+        float offsetZ = sphere->m_offset.m_z;
+        float offsetY = sphere->m_offset.m_y;
+        float offsetX = sphere->m_offset.m_x;
+        Vec3f center = m_moduleAccesser->getModelModule().getNodeGlobalPosition(sphere->m_nodeId, &Vec3f(offsetX, offsetY, offsetZ), false, false);
+        float radius = sphere->m_radius;
+        m_moduleAccesser->getModelModule().getNodeGlobalMtx(sphere->m_nodeId, reinterpret_cast<Matrix*>(&nodeMtx), false);
+        getScalingFactor(reinterpret_cast<Matrix*>(&nodeMtx), &scaling);
+        float lengthSquared = scaling.m_z * scaling.m_z + (scaling.m_x * scaling.m_x + scaling.m_y * scaling.m_y);
+        float length;
+        if ((float)__fabs(lengthSquared) <= 1.17549435e-38f) {
+            length = 0.0f;
+        } else {
+            length = lengthSquared * rsqrtf(lengthSquared);
+        }
+        radius *= length;
+        if (radius < 0.00001f) {
+            radius = 0.00001f;
+        }
+        setClipSphere(&clipSphere, center.m_x, center.m_y, center.m_z, radius);
         }
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_B4688 {
-extern "C" void fn_27_B3A60(void*);
-
-extern "C" void fn_27_B4688(void* self) {
-    fn_27_B3A60(reinterpret_cast<u8*>(self) - 0x4);
-}
+// HYPOTHESIS: name. The argument count of an anim cmd, read through the list's interface like acGetCmdArg reads its elements.
+template <typename List>
+static inline s32 getCmdArgNum(const List& args) {
+    return args.size();
 }
 
+// Camera anim cmds (group 0x1A).
+bool soCameraModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 0xe) {
+        return false;
+    }
+    if (soCameraModuleSimple::notifyEventAnimCmd(acmd, moduleAccesser, unk3) == true) {
+        return true;
+    }
+    switch (acmd->getType()) {
+    case 1:
+        resetCameraRange(0);
+        return true;
+    case 2: {
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        Vec3f offset(0.0f, 0.0f, 0.0f);
+        offset.m_x = acGetCmdArg(argList, 0).getFloatData();
+        offset.m_y = acGetCmdArg(argList, 1).getFloatData();
+        if (getCmdArgNum(argList) >= 3) {
+            offset.m_z = acGetCmdArg(argList, 2).getFloatData();
+        }
+        // The fourth argument turns off the mirroring by the facing direction.
+        bool isMirror = true;
+        if (getCmdArgNum(argList) >= 4) {
+            isMirror = acGetCmdArg(argList, 3).getBoolData();
+        }
+        if (isMirror == true) {
+            int lr = m_moduleAccesser->getPostureModule().getLr() < 0.0f ? -1 : 1;
+            offset.m_x *= lr;
+        }
+        addCameraRangeOffset(&offset, 0);
+        return true;
+    }
+    case 3: {
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        Rect2D rect;
+        rect.m_left = acGetCmdArg(argList, 1).getFloatData();
+        rect.m_right = acGetCmdArg(argList, 0).getFloatData();
+        rect.m_up = acGetCmdArg(argList, 2).getFloatData();
+        rect.m_down = acGetCmdArg(argList, 3).getFloatData();
+        addCameraRangeRect(&rect, 0);
+        return true;
+    }
+    case 4: {
+        int index = 0;
+        int frame;
+        acCmdArg frameArg;
+        acmd->getArg(&frameArg, 0);
+        if (frameArg.getArgType() == 5) {
+            frame = soValueAccesser::getValueInt(moduleAccesser, frameArg.getValueIndexData(), 0);
+        } else {
+            frame = frameArg.getIntData();
+        }
+        acCmdArg indexArg;
+        if (acmd->getArg(&indexArg, 1) == true && indexArg.getArgType() == 0) {
+            index = indexArg.getIntData();
+        }
+        float zoom = 1.0f;
+        acCmdArg zoomArg;
+        if (acmd->getArg(&zoomArg, 2) == true && zoomArg.getArgType() == 1) {
+            zoom = zoomArg.getFloatData();
+        }
+        Vec2f rotation(0.0f, 0.0f);
+        if (acmd->getArgNum() > 3) {
+            acCmdArg xArg;
+            if (acmd->getArg(&xArg, 3) == true && xArg.getArgType() == 1) {
+                rotation.m_x = 0.017453292f * xArg.getFloatData();
+            }
+            acCmdArg yArg;
+            if (acmd->getArg(&yArg, 4) == true && yArg.getArgType() == 1) {
+                rotation.m_y = 0.017453292f * yArg.getFloatData();
+            }
+        }
+        zoomIn(frame, index, rotation, zoom);
+        return true;
+    }
+    case 6: {
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        bool isEnable = acGetCmdArg(argList, 0).getBoolData();
+        int index = -1;
+        if (getCmdArgNum(argList) > 1) {
+            if (acGetCmdArg(argList, 1).getArgType() == 5) {
+                index = soValueAccesser::getValueInt(moduleAccesser, acGetCmdArg(argList, 1).getValueIndexData(), 0);
+            } else if (acGetCmdArg(argList, 1).getArgType() == 0) {
+                index = acGetCmdArg(argList, 1).getIntData();
+            } else {
+                return true;
+            }
+        }
+        setEnableCamera(isEnable, index);
+        return true;
+    }
+    case 7: {
+        acCmdArg arg;
+        acmd->getArg(&arg, 0);
+        if (arg.getArgType() != 3) {
+            return true;
+        }
+        setWhole(arg.getBoolData());
+        return true;
+    }
+    case 8:
+        zoomOut();
+        return true;
+    case 9:
+        resetAll();
+        return true;
+    case 11:
+        if (CameraController::getInstance() != NULL) {
+            CameraController::getInstance()->setDisableZoomStart();
+        }
+        return true;
+    case 12:
+        if (CameraController::getInstance() != NULL) {
+            CameraController::getInstance()->setDisableZoomEnd();
+        }
+        return true;
+    case 13:
+        unRegistCamera(0);
+        return true;
+    default:
+        return false;
+    }
+}

@@ -214,6 +214,75 @@ grCollision* stMelee::createCollisionSelf(stCollisionWork* collisionWork, Ground
     return collision;
 }
 
+// Fills the wind data with the character wind of the stage parameters, blowing over the whole playing field, and starts the
+// trigger that watches it. False when the stage has no such wind (or memory runs out).
+bool stMelee::createWind2ndOnly() {
+    stParam* param = m_stageParam;
+    if (param == NULL) {
+        return false;
+    }
+    if (!param->m_characterWindEnabled) {
+        return false;
+    }
+    stPositions* positions = m_stagePositions;
+    if (positions == NULL) {
+        return false;
+    }
+    m_wind2ndData = new (Heaps::StageInstance) grGimmickWindData2nd;
+    if (m_wind2ndData == NULL) {
+        return false;
+    }
+    Vec3f center;
+    Rect2D deadRange;
+    if (positions != NULL) {
+        positions->getCameraCenter(&center);
+        positions->getDeadRange(&deadRange);
+    } else {
+        center.m_x = 0.0f;
+        center.m_y = 0.0f;
+        center.m_z = 0.0f;
+        deadRange.m_up = 1000.0f;
+        deadRange.m_down = -1000.0f;
+        deadRange.m_right = -1000.0f;
+        deadRange.m_left = 1000.0f;
+    }
+    memset(m_wind2ndData, 0, sizeof(grGimmickWindData2nd));
+    m_wind2ndData->m_pos = center;
+    m_wind2ndData->m_speed = param->m_windStrength;
+    m_wind2ndData->m_vector = param->m_horizontalWindRotation;
+    m_wind2ndData->m_60 = param->m_verticalWindRotation;
+    m_wind2ndData->m_64 = param->_216;
+    m_wind2ndData->m_68 = param->_220;
+    m_wind2ndData->m_72 = param->_224;
+    stGimmickAreaData* area = &m_wind2ndData->m_areaData;
+    area->m_offsetPos.m_x = 0.0f;
+    area->m_offsetPos.m_y = 0.0f;
+    float left = deadRange.m_left;
+    float right = deadRange.m_right;
+    left = __fabsf(left);
+    right = __fabsf(right);
+    if (left > right) {
+        area->m_range.m_x = 500.0f + 2.0f * left;
+    } else {
+        area->m_range.m_x = 500.0f + 2.0f * right;
+    }
+    float up = deadRange.m_up;
+    float down = deadRange.m_down;
+    up = __fabsf(up);
+    down = __fabsf(down);
+    if (up > down) {
+        area->m_range.m_y = 500.0f + 2.0f * up;
+    } else {
+        area->m_range.m_y = 500.0f + 2.0f * down;
+    }
+    m_wind2ndTrigger = g_stTriggerMng->createTrigger(Gimmick::Area_Wind_2nd, -1);
+    if (m_wind2ndTrigger == NULL) {
+        return false;
+    }
+    m_wind2ndTrigger->setWindTrigger(m_wind2ndData);
+    return true;
+}
+
 void stMelee::updateWind2ndOnly() {
     if (m_wind2ndTrigger && m_wind2ndData) {
         m_wind2ndTrigger->setWindParam(m_wind2ndData, 0);

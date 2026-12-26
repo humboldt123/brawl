@@ -135,7 +135,7 @@ void soAnimObj::create(const nw4r::g3d::ResFile& resFile, const nw4r::g3d::ResMd
     }
 }
 
-void soAnimObj::setAnimObj(float startFrame, float rate, nw4r::g3d::ResFile resFile, nw4r::g3d::ResMdl resMdl, Heaps::HeapType heapType, u8 loopFlag, u8 reverseFlag, const char* animationName) {
+void soAnimObj::setAnimObj(float startFrame, float rate, nw4r::g3d::ResFile resFile, nw4r::g3d::ResMdl resMdl, Heaps::HeapType heapType, bool loopFlag, bool reverseFlag, const char* animationName) {
     create(nw4r::g3d::ResFile(resFile), nw4r::g3d::ResMdl(resMdl), heapType, animationName);
     m_rate = rate;
     m_loopFlag = loopFlag;

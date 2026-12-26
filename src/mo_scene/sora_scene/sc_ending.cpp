@@ -14,7 +14,6 @@
 
 // Starts the read of a pack into the archive (main module).
 // TODO: clean up - name it as a gfArchive member.
-extern "C" int fn_800151FC(gfArchive* archive, const char* path, int heap, int unk1, int unk2, int unk3);
 
 scEnding* scEnding::create() {
     return new (Heaps::GlobalMode) scEnding();
@@ -158,7 +157,7 @@ s32 scEnding::process() {
             if (gfSceneManager::getInstance()->m_memoryLayout >= 100) {
                 index = gfSceneManager::getInstance()->m_memoryLayout;
             }
-            fn_800151FC(m_archive, m_paths[index], Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest(m_paths[index], Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             if (gfSceneManager::getInstance()->m_memoryLayout < 100) {
                 m_movie->load(movieNo);
             }

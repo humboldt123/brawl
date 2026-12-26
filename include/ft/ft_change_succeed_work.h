@@ -65,7 +65,7 @@ public:
     u8 unkB4;
     int unkB8;
     int unkBC;
-    u8 unkC0;
+    bool unkC0;
     int unkC4;
     int unkC8;
     int unkCC[4];

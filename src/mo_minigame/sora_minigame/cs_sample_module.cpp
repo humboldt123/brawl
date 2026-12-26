@@ -21,7 +21,6 @@
 #include <ph/ph_container.h>
 
 extern "C" void fn_802CB484(hkCollisionDispatcher*);
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 extern "C" void fn_8009DEE8();
 extern IfCoinShooter* lbl_805A0310;
 
@@ -392,7 +391,7 @@ csSampleModule::csSampleModule() {
     m_shooter->m_sndGroup = g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0x71), 0x1B, false);
     m_shooter->m_unk46 = 0;
     m_shooter->m_archive = new (Heaps::MenuResource) gfArchive();
-    fn_800151FC(m_shooter->m_archive, "/minigame/coinshooter/cs_pack.pac", Heaps::MenuInstance, 0, 0, 0xFF);
+    m_shooter->m_archive->readFileRequest("/minigame/coinshooter/cs_pack.pac", Heaps::MenuInstance, 0, false, (Heaps::HeapType)0xFF);
     m_shooter->m_unk40 = 0;
     m_shooter->m_unk42 = 0;
 }

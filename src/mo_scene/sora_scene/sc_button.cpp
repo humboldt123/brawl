@@ -102,11 +102,11 @@ s32 scButton::process() {
                 if (m_work->m_isPractice != isPractice) {
                     m_work->m_isPractice = isPractice;
                     if (isPractice) {
-                        static_cast<scButtonLoader*>(m_loaderPlayers[0])->startPractice();
+                        reinterpret_cast<scButtonLoader*>(m_loaderPlayers[0])->startPractice();
                         OSReport("unlockEntity()\n");
                         manager->setContNo(entryId, m_work->m_contNo);
                     } else {
-                        static_cast<scButtonLoader*>(m_loaderPlayers[0])->pausePractice();
+                        reinterpret_cast<scButtonLoader*>(m_loaderPlayers[0])->pausePractice();
                         OSReport("lockEntity()\n");
                     }
                 }

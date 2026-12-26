@@ -395,7 +395,7 @@ public:
     wnSnakeRgb6Bullet(s32 articleId, const wnArticleBuildInfo& info, const wnSnakeRgb6BulletData* data);
     virtual ~wnSnakeRgb6Bullet() { }
     // sora_melee fn_27_3B5B50. HYPOTHESIS: name and the pointer parameters (muzzle position, aimed point).
-    void activate(int founderTaskId, int finalResourceId, int team, Vec3f* shootPos, Vec3f* target);
+    void activate(int founderTaskId, int finalResourceId, int team, const Vec3f* shootPos, Vec3f* target);
 };
 static_assert(sizeof(wnSnakeRgb6Bullet) == 0x1FA4, "wnSnakeRgb6Bullet layout is wrong!");
 
