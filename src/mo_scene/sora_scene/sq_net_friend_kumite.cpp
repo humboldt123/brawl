@@ -2,6 +2,7 @@
 #include <gf/gf_scene.h>
 #include <gm/gm_global.h>
 #include <sq/sq_net_friend_kumite.h>
+#include <sc/sc_memory_change.h>
 #include <sr/sr_common.h>
 #include <types.h>
 
@@ -229,7 +230,7 @@ extern int g_muWifiInterfaceTask;
 extern LoaderMgr* g_stLoaderManager;
 void gmInitGlobalModeMelee__FP17gmGlobalModeMelee(void*);
 void getAIDName__19muWifiInterfaceTaskFUlPw(int,u8,u16*);
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int,int);
 void fn_8010F960(u16,void*,void*,int);
 u8 fn_1_383C0();
@@ -268,7 +269,7 @@ extern "C" void fn_1_38E98() {
             cursor[0x99] = sel[0xb9];
             cursor[0xa3] = sel[0xc3];
             int color = sel[0xbd];
-            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(cursor[0x98]);
+            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(cursor[0x98]);
             int file;
             if (kind == 0x28) file = 0;
             else file = getFighterColorFileNo__6muMenuFii(kind, color);
@@ -348,10 +349,9 @@ void getLocalPlayersOnamae__19muWifiInterfaceTaskFiPwPUc(int,int,u16*,u8*);
 void getAIDName__19muWifiInterfaceTaskFUlPw(int,u8,u16*);
 u8 getPlayerArea__19muWifiInterfaceTaskFiPUc(int,int,u8*);
 void OSReport(const char*, ...);
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int,int);
 void fn_8010F960(u16,void*,void*,int);
-void fn_1_32F8();
 void fn_1_3D2D8();
 }
 static inline void setMode(Mode* mode, int kind, int time, bool flag1, bool flag2) {
@@ -431,7 +431,7 @@ extern "C" void fn_1_390F8() {
                 OSReport("_player[%d].pKind %d   infoArea[%d] valid.\n",i,cursor[0x99],fn_800CB8F0(task,i));
                 cursor[0x98]=fn_800CB4AC(task,i);
                 u8 color=fn_800CB568(task,i);
-                int kind=exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(cursor[0x98]);
+                int kind=exchangeGmCharacterKind2MuSelchkind__6muMenuFi(cursor[0x98]);
                 int file;
                 if (kind==0x28) file=0;
                 else file=getFighterColorFileNo__6muMenuFii(kind,color);
@@ -461,7 +461,7 @@ extern "C" void fn_1_390F8() {
     }
     mode->flags.f9mid=2;
     fn_8010F960(mode->f1a,base+0x1c,base+0x5c,var20);
-    fn_1_32F8();
+    scMemoryChange::resolveNetworkCharacter();
     fn_1_3D2D8();
 }
 }

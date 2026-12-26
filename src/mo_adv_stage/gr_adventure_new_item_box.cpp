@@ -6,21 +6,69 @@
 #define SO_COLLISION_HIT_DATA_FLAG_WORD // startup fills the flag word of the hit sphere
 #define YK_DATA_INLINE_CTOR // the ykData / ykDataGroup constructors are inline in this REL
 #define SO_COLLISION_GROUP_ALIGNED
-#include <gr/gr_calc_world_callback.h>
-#include <gf/gf_model.h>
-#include <gm/gm_global.h>
-#include <gr/gr_adventure_new_item_box_unk8.h>
-#include <gr/gr_yakumono.h>
-#include <it/it_gen_archive.h>
-#include <it/it_manager.h>
-#include <snd/snd_system.h>
-#include <so/so_set.h>
-#include <st/st_trigger.h>
-#include <types.h>
-#include <yk/yk_normal.h>
+#define YK_STAGE_NO_BIND_TAIL // BYTES: this REL's soDamageTransactorNull vtable stops at checkDownDamage
+#define IP_NULL_INPUT_CONT_NO // BYTES: this REL's null input vtable has the contact query (see ip/ip_null.h)
+#define GR_UNIT_CLASS_FIRST // BYTES: the stage class is defined before the so/yk classes (their weak vtables and RTTI come first in .data)
+#define SO_ARRAY_VECTOR_CTORS_FIRST // BYTES: weak order of the vector members (see so_array.h)
+#define SO_ARRAY_VECTOR_NATIVE // BYTES: native declaration order of the array overriders
+#define SO_ARRAY_NULL_IN_CLASS // BYTES: the null array's members come out before the vectors' (see so_array.h)
+#define SO_COLLISION_ATTACK_BUILD_CONFIG_CTOR_OUT_OF_CLASS // BYTES: weak order of the attack-object arrays (see so_collision_attack_module_impl.h)
+#define SO_EVENT_OBSERVER_PRIVATE_OUT_OF_CLASS // BYTES: the event unit wrappers' RTTI come with the template instances (see so_event_presenter.h)
+#define SO_COLLISION_ATTACK_OBSERVER_ADD_LATE // BYTES: ... the attack observer's one last of all
 
-// MATCH-ONLY: the "effect_locator" of the inline setGimmickEffectID; the string lives with another unit of the REL.
-extern const char lbl_40_data_6380[];
+#define SO_COLLISION_HIT_BUILD_CONFIG_CTOR_OUT_OF_CLASS
+#define YK_DAMAGE_ARRAY_TOP_LEVEL
+#define SO_DAMAGE_IMPLICIT_DTOR
+
+// BYTES: the original declares these two array templates first: the template sweep then emits the array base
+// destructors (referenced only by their vtables) with the other destructors, template by template.
+template <class T> class soArrayFixed;
+template <class T> class soArrayContractible;
+
+#include <types.h>
+template <u32 N> struct ykDamageArray;
+#include <gf/gf_task.h>
+#include <so/so_array.h>
+
+// MATCH-ONLY: never called. The original instantiates these array classes first, in this order: their RTTI follow the
+// vector instances in .data in reverse order, and the isEmpty copies of the fixed arrays come out in the same order.
+class soCollisionGroup;
+class soCollisionHitPart;
+class soCollisionHitGroup;
+class soCollisionAttackPart;
+class soCollisionAttackAbsolute;
+class clTarget;
+class soDamage;
+inline s32 instantiateGroupArray(soArray<soCollisionGroup>* array) { return array->size(); }
+inline s32 instantiateHitPartArray(soArray<soCollisionHitPart>* array) { return array->size(); }
+inline s32 instantiateHitGroupArray(soArray<soCollisionHitGroup>* array) { return array->size(); }
+inline s32 instantiateTargetArray(soArray<clTarget>* array) { return array->size(); }
+#include <so/collision/so_collision_hit_part.h> // BYTES: the hit part (its target vector) between the hit and attack arrays
+inline s32 instantiatePartArray(soArray<soCollisionAttackPart>* array) { return array->size(); }
+inline s32 instantiateAbsoluteArray(soArrayNull<soCollisionAttackAbsolute>* array) { return static_cast<soArray<soCollisionAttackAbsolute>*>(array)->size(); }
+#include <so/collision/so_collision_attack_part.h> // BYTES: ... the attack part (its target vector) before the damage array
+inline s32 instantiateDamageArray(soArray<soDamage>* array) { return array->size(); }
+
+// BYTES: the so classes in the original's definition order (their RTTI and vtables are placed in reverse order)
+#include <so/event/so_event_system.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <ip/input.h>
+#include <ip/ip_null.h>
+#include <so/link/so_link_event_presenter.h>
+#include <so/stageobject.h>
+#include <so/damage/so_damage_transactor_actor.h>
+#include <so/damage/so_damage_transactor_null.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/so_module_accesser.h>
+#include <yk/yakumono.h>
+// MATCH-ONLY: never called. The event unit's RTTI name follows the anim command observer's in .data.
+inline soEventUnit* toEventUnit(soEventObserver<soAnimCmdEventObserver>* observer) { return dynamic_cast<soEventUnit*>(observer); }
+#include <gr/gr_calc_world_callback.h>
+#include <gr/gr_gimmick.h>
+#include <gr/gr_yakumono.h>
+#include <so/collision/templates/so_collision_hit_data.h>
+#include <so/so_set.h>
+#include <yk/yk_data.h>
 
 // HYPOTHESIS: the record of the item box (sora_adv_stage map: grAdventureNewItemBox); only what the box reads is named.
 struct grAdventureNewItemBoxData {
@@ -78,22 +126,6 @@ public:
     virtual void onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo);
     virtual bool adventureEventGetItem(int genParamId, stTriggerData* triggerData);
     virtual void setVisibilityByClipping(u32 isVisible);
-    // HYPOTHESIS: the map names it grGimmick::setGimmickEffectID; declared here because our grGimmick lacks it.
-    void setGimmickEffectID(u32 index, int efId, u32 repeatFrame, u16 nodeIndex, Vec2f offsetPos = Vec2f(0.0f, 0.0f),
-                            float scale = 1.0f) {
-        if (efId > 0) {
-            m_effects[index].m_id = efId;
-            m_effects[index].m_repeatFrame = repeatFrame;
-            if (nodeIndex == 0) {
-                m_effects[index].m_nodeIndex = getNodeIndex(0, lbl_40_data_6380);
-            } else {
-                m_effects[index].m_nodeIndex = nodeIndex;
-            }
-            m_effects[index].m_endFrame = 0;
-            m_effects[index].m_offsetPos = offsetPos;
-            m_effects[index].m_scale = scale;
-        }
-    }
     void requestBreak();
     void phaseWait(float deltaFrame);
     void phaseShakeUp(float deltaFrame);
@@ -103,6 +135,20 @@ public:
     void phaseEnd(float deltaFrame);
 };
 static_assert(sizeof(grAdventureNewItemBox) == 0x1B8, "Class is wrong size!");
+#include <gr/gr_calc_world_callback.h>
+#include <gf/gf_model.h>
+#include <gm/gm_global.h>
+#include <gr/gr_adventure_new_item_box_unk8.h>
+#include <gr/gr_yakumono.h>
+#include <sora_adv_stage/gr_gimmick_block.h>
+#include <it/it_gen_archive.h>
+#include <it/it_manager.h>
+#include <snd/snd_system.h>
+#include <so/so_set.h>
+#include <st/st_trigger.h>
+#include <types.h>
+#include <yk/yk_normal.h>
+
 
 grAdventureNewItemBox* grAdventureNewItemBox::create(s16 mdlIndex, const char* taskName) {
     grAdventureNewItemBox* box = new (Heaps::StageInstance) grAdventureNewItemBox(taskName);
@@ -202,9 +248,9 @@ void grAdventureNewItemBox::startup(gfArchive* data, u32 unk1, gfSceneRoot::Laye
     createEffectVisibleProductionForExcel(&simpleEffectData, &visibleProductionIndex, m_visibleProductions);
     createEffectWork(1);
     if (!m_isHeart) {
-        setGimmickEffectID(0, 0x1030027, 0, 0);
+        setBlockEffect(this, 0, 0x1030027);
     } else {
-        setGimmickEffectID(0, 0x1030029, 0, 0);
+        setBlockEffect(this, 0, 0x1030029);
     }
 }
 

@@ -4,7 +4,7 @@
 #pragma once
 struct soEffectContinual;
 struct soEffectTime;
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS) || defined(IT_ITEM_OBSERVER_CTORS)
 class efScreenHandle;
 #endif
 
@@ -35,7 +35,13 @@ public:
     virtual void deactivate();
     virtual void begin();
     virtual void update(bool);
+#if defined(SO_EFFECT_NATIVE_PARAMS) && !defined(SO_EFFECT_COMMON_LIST)
+    // BYTES: the dummy fighter reads the position it passes on ahead of stores to its own descriptor, which it does only through a
+    // const pointer. The owning unit (SO_EFFECT_COMMON_LIST) keeps the parameter types of its symbol.
+    virtual u32 req(EfID effectID, const Vec3f* pos, const Vec3f* rot, float scale, u32, int);
+#else
     virtual u32 req(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32, int);
+#endif
     virtual u32 req2D(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32);
     virtual u32 req(EfID effectID, int, Vec3f* pos, Vec3f* rot, float scale, Vec3f* posRange, Vec3f* rotRange, bool, u32);
 #ifdef SO_EFFECT_NATIVE_PARAMS
@@ -73,7 +79,11 @@ public:
     virtual void kill(int, bool, bool);
     virtual void killKind(int effectKind, bool, bool);
     virtual void killAll(u32, bool, bool);
+#ifdef SO_EFFECT_NATIVE_PARAMS
+    virtual int reqAfterImage(int nodeID1, int nodeID2, int, int, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#else
     virtual int reqAfterImage(int nodeID1, int nodeID2, int, short, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#endif
     virtual bool removeAfterImage(int, int);
     virtual void removeAllAfterImage(u32, int);
     virtual void setPos(int, Vec3f* pos);
@@ -81,7 +91,11 @@ public:
     virtual void setScale(int, Vec3f* scale);
     virtual bool isExistEffect(int);
     virtual void setVisible(int, bool);
+#ifdef IT_ITEM_OBSERVER_CTORS // MATCH-ONLY: BaseItem passes its u8 on without turning it into a bool
+    virtual void setWhole(int);
+#else
     virtual void setWhole(bool);
+#endif
     virtual void reqPause(bool);
 #ifdef FT_FIGHTER_FIELDS
     // HYPOTHESIS: Fighter supplies a screen color, interpolation frames and blend flags.
@@ -114,7 +128,7 @@ static_assert(sizeof(soEffectModule) == 8, "Class is wrong size!");
 #endif
 
 class soEffectModuleImpl : public soEffectModule, public soAnimCmdEventObserver, public soStatusEventObserver, public soModelEventObserver, public soCollisionAttackEventObserver, public soCollisionShieldEventObserver {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_EFFECT_NATIVE_PARAMS) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soEffectModuleImpl(soModuleAccesser* acc, soArray<soEffectContinual>* continuals, void* nodeData, soArray<u32>* u32s, soArray<soEffectTime>* times, void* emitData, soEventObserverRegistrationDesc* regDesc, void* commonData, int n, void* screenData, soArray<efScreenHandle>* screens);
 #ifdef FT_MODULE_BUILDER
@@ -204,7 +218,11 @@ public:
     virtual void deactivate();
     virtual void begin();
     virtual void update(bool);
+#if defined(SO_EFFECT_NATIVE_PARAMS) && !defined(SO_EFFECT_COMMON_LIST)
+    virtual u32 req(EfID effectID, const Vec3f* pos, const Vec3f* rot, float scale, u32, int);
+#else
     virtual u32 req(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32, int);
+#endif
     virtual u32 req2D(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32);
     virtual u32 req(EfID effectID, int, Vec3f* pos, Vec3f* rot, float scale, Vec3f* posRange, Vec3f* rotRange, bool, u32);
 #ifdef SO_EFFECT_NATIVE_PARAMS
@@ -239,7 +257,11 @@ public:
     virtual void kill(int, bool, bool);
     virtual void killKind(int effectKind, bool, bool);
     virtual void killAll(u32, bool, bool);
+#ifdef SO_EFFECT_NATIVE_PARAMS
+    virtual int reqAfterImage(int nodeID1, int nodeID2, int, int, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#else
     virtual int reqAfterImage(int nodeID1, int nodeID2, int, short, Vec3f*, Vec3f*, u32, EfID effectId, int, Vec3f* pos, Vec3f*, float scale, u8, u8, float);
+#endif
     virtual bool removeAfterImage(int, int);
     virtual void removeAllAfterImage(u32, int);
     virtual void setPos(int, Vec3f* pos);
@@ -247,7 +269,11 @@ public:
     virtual void setScale(int, Vec3f* scale);
     virtual bool isExistEffect(int);
     virtual void setVisible(int, bool);
+#ifdef IT_ITEM_OBSERVER_CTORS // MATCH-ONLY: BaseItem passes its u8 on without turning it into a bool
+    virtual void setWhole(int);
+#else
     virtual void setWhole(bool);
+#endif
     virtual void reqPause(bool);
 #ifdef FT_FIGHTER_FIELDS
     virtual void fillScreen(int index, u32 frames, GXColor* color, int, int flags);
@@ -272,9 +298,16 @@ public:
     virtual void setShieldEffect(int);
     virtual void ignoreScaleZ(bool);
 
+#ifndef SO_EFFECT_NATIVE_PARAMS
+    // BYTES: the owning unit's vtable keeps soCollisionShieldEventObserver's copy (no slot of its own).
     virtual bool notifyEventCollisionShieldCheck();
+#endif
     virtual void notifyEventDestructInstance(soModuleAccesser* moduleAccesser);
+#ifdef SO_EFFECT_NATIVE_PARAMS
+    virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3);
+#else
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
+#endif
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
 #ifdef SO_EFFECT_NATIVE_PARAMS

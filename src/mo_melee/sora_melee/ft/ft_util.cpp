@@ -809,6 +809,19 @@ void ftUtil::setWaterDiveEffect(soModuleAccesser* acc, Vec3f* position) {
     }
 }
 
+// HYPOTHESIS: inline setters in the original (their arguments are evaluated from right to left).
+static inline void setVec2(Vec2f* v, float x, float y) {
+    v->m_x = x;
+    v->m_y = y;
+}
+
+static inline void setSegment(clSegment2D* segment, float x0, float y0, float x1, float y1) {
+    segment->m_p0Pos.m_x = x0;
+    segment->m_p0Pos.m_y = y0;
+    segment->m_p1Pos.m_x = x1;
+    segment->m_p1Pos.m_y = y1;
+}
+
 bool ftUtil::calcWaterSurfacePos(soModuleAccesser* acc, Vec3f* pos, Vec2f* out) {
     float half = 100.0f;
     u32 nodeId = acc->getModelModule().getCorrectNodeId(0x12D);
@@ -821,23 +834,14 @@ bool ftUtil::calcWaterSurfacePos(soModuleAccesser* acc, Vec3f* pos, Vec2f* out) 
     dir.normalize();
     clSegment2D line;
     clSegment2D water;
-    float dy = dir.m_y * half;
-    float dx = dir.m_x * half;
-    water.m_p0Pos.m_x = node.m_x - half;
-    line.m_p1Pos.m_y = node.m_y + dy;
-    line.m_p0Pos.m_y = end.m_y - dy;
-    line.m_p0Pos.m_x = end.m_x - dx;
-    line.m_p1Pos.m_x = node.m_x + dx;
-    water.m_p1Pos.m_x = node.m_x + half;
-    water.m_p0Pos.m_y = pos->m_y;
-    water.m_p1Pos.m_y = pos->m_y;
+    setSegment(&line, end.m_x - dir.m_x * half, end.m_y - dir.m_y * half, node.m_x + dir.m_x * half, node.m_y + dir.m_y * half);
+    setSegment(&water, node.m_x - half, pos->m_y, node.m_x + half, pos->m_y);
     Vec2f hit;
-    int crossed = clSegment2D::checkIntersect2(&line, &water, &hit);
-    if (crossed != 0) {
-        out->m_x = hit.m_x;
-        out->m_y = pos->m_y;
+    if (clSegment2D::checkIntersect2(&line, &water, &hit)) {
+        setVec2(out, hit.m_x, pos->m_y);
+        return true;
     }
-    return crossed != 0;
+    return false;
 }
 
 

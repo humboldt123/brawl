@@ -1,3 +1,4 @@
+#define WN_ANIMCMD_SUB_BUILDER_LATE // BYTES: the weak anim cmd sub builder constructor is emitted after the module builders
 #define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: the builder destructors expand the empty param customize module destructor
 #define WN_PARAM_ACCESSER_INLINE_DTOR // BYTES: the empty soParamAccesser base destructor is inlined in sora_melee
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
@@ -36,6 +37,10 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 // Registers the Fox Blaster article class (kind 30) in the class info table during static initialization.
 wnClassInfoImpl<30, wnFoxBlaster, wnFoxBlasterData> g_wnFoxBlasterClassInfo;
 
+// BYTES: the original emits the weapon builder destructor right after the article constructor, before the destructors it
+// calls (the explicit instantiation fixes its point of instantiation, as in the Zero Suit paralyzer unit).
+template wnWeaponBuilder<wnFoxBlasterModuleAccesserBuildConfig>::~wnWeaponBuilder();
+
 wnFoxBlaster::wnFoxBlaster(s32 articleId, const wnArticleBuildInfo& info, const wnFoxBlasterData* data) :
     wnWeaponBuilder<wnFoxBlasterModuleAccesserBuildConfig>(
         "FoxBlaster", articleId, info,
@@ -47,19 +52,6 @@ wnFoxBlaster::wnFoxBlaster(s32 articleId, const wnArticleBuildInfo& info, const 
     Weapon::deactivate(false);
 }
 
-// The Blaster is the first article of the module with three model event observers and with three motions, so its unit
-// keeps the weak constructors of those two module builders.
-template soInsideEventManageModuleBuilder<
-    wnFoxBlasterModuleAccesserBuildConfig::InsideEventManageModuleBuildConfig,
-    wnFoxBlasterModuleAccesserBuildConfig::InsideEventManageModuleTypes>::soInsideEventManageModuleBuilder();
-// BYTES: the original addresses each singleton's destructor-chain record by its own address; with data pooling the
-// records share one hoisted .bss anchor register. The pragma applies where the template is instantiated.
-#pragma push
-#pragma pool_data off
-template soMotionModuleBuilder<
-    wnFoxBlasterModuleAccesserBuildConfig::MotionModuleBuildConfig>::soMotionModuleBuilder(soModuleAccesser*, void*);
-#pragma pop
-
 // BYTES: the .text order of the original unit is the article constructor (with its weak copies: the weapon builder
 // destructor and the builder destructors it calls), the parameter accesser destructor, getModuleAccesser, the module
 // accesser builder constructor, then the article members; MWCC emits weak copies in definition order.
@@ -67,6 +59,18 @@ inline wnFoxBlasterParamAccesser::~wnFoxBlasterParamAccesser() { }
 
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnFoxBlasterModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
+
+// BYTES: the animation command sub builder constructor follows the module builders in the original .text order.
+typedef wnFoxBlasterModuleAccesserBuildConfig FbBC;
+template <>
+wnAnimCmdModuleSubBuilder<FbBC::AnimCmdModuleSubBuildConfig>::wnAnimCmdModuleSubBuilder(
+    soModuleAccesser* acc, const soModuleAccesserBuildData& bd) :
+    m_unit0(acc, bd.getAnimCmdData(0, 0), bd.getAnimCmdData(0, 1), bd.getAnimCmdData(0, 2)),
+    m_unit1(acc, bd.getAnimCmdData(1, 0), bd.getAnimCmdData(1, 1), bd.getAnimCmdData(1, 2)),
+    m_unit2(acc, bd.getAnimCmdData(2, 0), bd.getAnimCmdData(2, 1), bd.getAnimCmdData(2, 2)),
+    m_unit3(acc, bd.getAnimCmdData(3, 0), bd.getAnimCmdData(3, 1), bd.getAnimCmdData(3, 2)),
+    m_unit4(acc),
+    m_unit5(acc, bd.getAnimCmdData(5, 0), bd.getAnimCmdData(5, 1), bd.getAnimCmdData(5, 2)) { }
 
 void wnFoxBlaster::activate(int founderTaskId, u32 mdlResId, u32 texResId, bool unk1, bool unk2, int team) {
     Vec3f origin(0.0f, 0.0f, 0.0f);

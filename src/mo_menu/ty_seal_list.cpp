@@ -11,6 +11,55 @@
 #include <revolution/OS/OSError.h>
 #include <gf/gf_pad_system.h>
 #include <gf/gf_pad_status.h>
+#include <gf/gf_application.h>
+#include <gf/gf_keep_fb.h>
+#include <snd/snd_bgm.h>
+#include <snd/snd_system.h>
+#include <mu/mu_menuroot.h>
+#include <mu/mu_object.h>
+#define TY_SEAL_LIST_TASK_IMPL
+#include <ty/ty_seal_listmng.h>
+#include <nw4r/g3d/g3d_scnmdl.h>
+#include <nw4r/g3d/g3d_scnmdlexpand.h>
+#include <gf/gf_model.h>
+#include <mu/mu_menu_controller.h>
+#include <string.h>
+
+// The animations of the models of the sticker list.
+MuAnimNameData lbl_2_data_13B0[2] = {
+    {0.0f, 9.0f, 0, "MenSealSel_TopN__0", 3},
+    {10.0f, 19.0f, 0, "MenSealSel_TopN__0", 3},
+};
+MuAnimNameData lbl_2_data_13F8[2] = {
+    {0.0f, 30.0f, 0, "MenSealSelcursor_TopN__0", 0x10},
+    {0.0f, 0.0f, 0, "MenSealSelcursor_TopN__0", 0x11},
+};
+MuAnimNameData lbl_2_data_1438[5] = {
+    {0.0f, 19.0f, 0, "MenSealPanel_TopN__0", 1},
+    {20.0f, 39.0f, 0, "MenSealPanel_TopN__0", 1},
+    {1.0f, 5.0f, 0, "MenSealPanel_TopN__0", 0x10},
+    {6.0f, 10.0f, 0, "MenSealPanel_TopN__0", 0x10},
+    {0.0f, 0.0f, 0, "MenSealPanel_TopN__0", 0x17},
+};
+MuAnimNameData lbl_2_data_14D0[2] = {
+    {0.0f, 9.0f, 0, "MenSealPage1_TopN__0", 1},
+    {0.0f, 9.0f, 0, "MenSealPage2_TopN__0", 1},
+};
+MuAnimNameData lbl_2_data_1510[2] = {
+    {0.0f, 30.0f, 0, "MenSealNew_TopN__0", 0x10},
+    {0.0f, 0.0f, 0, "MenSealNew_TopN__0", 0x12},
+};
+MuAnimNameData lbl_2_data_154C = {0.0f, 30.0f, 1, "MenSealLine_TopN__0", 0x10};
+MuAnimNameData lbl_2_data_1578 = {0.0f, 0.0f, 0, "InfStockface_TopN__0", 4};
+MuAnimNameData lbl_2_data_15A0 = {0.0f, 0.0f, 0, "MenSealSeal_TopN__0", 0x10};
+MuAnimNameData lbl_2_data_15C8 = {0.0f, 0.0f, 0, "MenSealRare_TopN__0", 2};
+MuAnimNameData lbl_2_data_15F4 = {0.0f, 30.0f, 1, "MenSealCursor_TopN__0", 0x11};
+
+extern const char* lbl_2_data_16C8[4];
+
+// The outlines of the stickers that are already placed on the page: 100 points for each of the 32 stickers.
+float* lbl_2_bss_40;
+
 // TODO: clean up, give variables real names
 namespace jj_EEBC {
 inline void clearWords(int* p, int* e) { do { *p=0; ++p; } while (p<e); }
@@ -25,14 +74,11 @@ void* create__8MenuRootFPCciPCc(const char*, int, const char*);
 void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
 void* __ct__21tySealListDataManagerFb(void*, int);
 MuMsg* create__5MuMsgFUlQ25Heaps8HeapTypeUl(unsigned long, HeapType, unsigned long);
-extern const char lbl_2_data_1608[], lbl_2_data_1618[];
 extern char lbl_2_data_18E8[];
-extern const char* lbl_2_data_16C8[];
-extern void* lbl_2_bss_40;
 void* __ct__14tySealListTaskFv(void* self) {
     const char** files;
     char* b=(char*)self;
-    __ct__6gfTaskFPCcQ26gfTask8Categoryiib(self,lbl_2_data_1608,0x12,0xe,6,true);
+    __ct__6gfTaskFPCcQ26gfTask8Categoryiib(self,"tySealListTask",0x12,0xe,6,true);
     *(int*)(b+0x44)=0; *(void**)(b+0x3c)=lbl_2_data_18E8;
     *(int*)(b+0x48)=0; *(int*)(b+0x58)=0; b[0x5c]=0;
     fn_800B96E8(b+0x60,0xff);
@@ -88,7 +134,7 @@ void* __ct__14tySealListTaskFv(void* self) {
     }
     char* p=(char*)create__16muObjProcessTaskFQ25Heaps8HeapType(0x2a);
     *(void**)(b+0x52c4)=p; *(void**)(p+0x40)=b+0x5168; *(int*)(p+0x44)=0x55;
-    *(void**)(b+0x40)=create__8MenuRootFPCciPCc(lbl_2_data_1608,0x55,lbl_2_data_1618);
+    *(void**)(b+0x40)=create__8MenuRootFPCciPCc("tySealListTask",0x55,"/menu/defaultcamera/FigureList.brres");
     void* obj=__nw__FUlQ25Heaps8HeapType(0x3eb4,0x2a);
     if(obj) obj=__ct__21tySealListDataManagerFb(obj,1);
     *(void**)(b+0x4c)=obj;
@@ -163,11 +209,19 @@ void* __ct__14tySealListTaskFv(void* self) {
     *(MuMsg**)(b+0x52d0)=msg; msg->allocMsgBuf(0x80,3);
     fn_800B96E8(b+0x60,0xf0);
     CameraController::getInstance()->changeInput(CameraController::MenuFixed);
-    lbl_2_bss_40=gfHeapManager::alloc((HeapType)0x2a,0x6400);
+    lbl_2_bss_40=(float*)gfHeapManager::alloc((HeapType)0x2a,0x6400);
     return self;
 }
 }
 }
+
+// The files that the constructor loads.
+const char* lbl_2_data_16C8[4] = {
+    "/menu/collection/Seal.brres",
+    "/menu/common/StockFaceTex.brres",
+    "/toy/seal/ty_seal_name_list.msbin",
+    "/toy/seal/ty_seal_ext_list.msbin",
+};
 
 // TODO: clean up, give variables real names
 namespace jj_FB18 {
@@ -185,7 +239,6 @@ void __dt__14gfFileIOHandleFv(void*, int);
 void __dt__6gfTaskFv(void*, int);
 void __dl__FPv(void*);
 extern char lbl_2_data_18E8[];
-extern void* lbl_2_bss_40;
 }
 
 class gfPad5CProbe {
@@ -287,294 +340,31 @@ void* __dt__14tySealListTaskFv(void* self, int arg1) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_10EC0 {
-
-extern "C" {
-extern char lbl_2_data_1398[];
-extern char* lbl_2_data_878[];
-
-int numberPrint__14tySealListTaskFv(void* self, char* out, unsigned int value, int width) {
-    char buffer[128];
-    const char* formats = lbl_2_data_1398;
-    int digits;
-    unsigned int place;
-    int result;
-    unsigned int i;
-    unsigned int count;
-    result = 0;
-    place = 1;
-
-    sprintf(out, formats + 0x408);
-    digits = 0;
-
-loop:
-    if (value >= place) {
-        unsigned int next = place * 10;
-        result = sprintf(buffer, formats + 0x40c,
-                         lbl_2_data_878[(value % next) / place], out);
-        sprintf(out, formats + 0x414, buffer);
-        place = next;
-        digits++;
-        goto loop;
-    }
-
-    if (digits < width) {
-        count = width - digits;
-        for (i = 0; i < count; i++) {
-            result = sprintf(buffer, formats + 0x40c, lbl_2_data_878[11], out);
-            sprintf(out, formats + 0x414, buffer);
-        }
-    }
-
-    return result;
-}
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_114FC {
-class MuMsg;
-
-struct Sub {
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual void f3();
-    virtual void f4();
-    virtual void f5();
-    virtual void f6();
-    virtual void f7();
-    virtual void f8();
-    virtual void f9();
-    virtual void f10();
-    virtual void f11();
-    virtual void f12();
-    virtual void f13(void* a);
-};
-
-struct Mid {
-    char pad[0x48];
-    Sub* sub;
-};
-
-struct Arg {
-    char pad[0xc];
-    void* val;
-};
-
-struct Self {
-    char pad0[0x40];
-    Mid* mid;
-    char pad44[0x517c - 0x44];
-    Arg* a517c[5];
-    char pad5190[0x5198 - 0x5190];
-    Arg* a5198;
-    Arg* a519c[8];
-    Arg* a51bc[32];
-    Arg* a523c[32];
-    Sub* s52bc;
-    char pad52c0[0x52c8 - 0x52c0];
-    MuMsg* msg52c8;
-    char pad52cc[4];
-    MuMsg* msg52d0;
-    char pad52d4[4];
-    void* buf52d8[32];
-    char pad5358[0x5414 - 0x5358];
-    unsigned char flag5414;
-};
-
-extern "C" void printf__5MuMsgFUlPCce(MuMsg*, unsigned long, const char*, ...);
-extern "C" void free__13gfHeapManagerFPv(void*);
-extern "C" char lbl_2_data_17A0[];
-
-extern "C" void clearSealPage__14tySealListTaskFv(Self* self) {
-    int i;
-    for (i = 6; i < 10; i++) {
-        printf__5MuMsgFUlPCce(self->msg52c8, i, lbl_2_data_17A0);
-    }
-    printf__5MuMsgFUlPCce(self->msg52d0, 1, lbl_2_data_17A0);
-    printf__5MuMsgFUlPCce(self->msg52d0, 2, lbl_2_data_17A0);
-    for (i = 0; i < 5; i++) {
-        self->s52bc->f13(self->a517c[i]->val);
-    }
-    for (i = 0; i < 32; i++) {
-        self->mid->sub->f13(self->a51bc[i]->val);
-        if (self->buf52d8[i]) {
-            free__13gfHeapManagerFPv(self->buf52d8[i]);
-            self->buf52d8[i] = 0;
-        }
-        self->mid->sub->f13(self->a523c[i]->val);
-    }
-    for (i = 0; i < 8; i++) {
-        self->mid->sub->f13(self->a519c[i]->val);
-    }
-    self->mid->sub->f13(self->a5198->val);
-    printf__5MuMsgFUlPCce(self->msg52d0, 0, lbl_2_data_17A0);
-    self->flag5414 = 0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_116AC {
-extern "C" u32 getSealList__21tySealListDataManagerFUlUlPPv(s32*, u32, u32, s32*);
-extern "C" char lbl_2_data_17BC[];
-extern "C" char lbl_2_data_17C8[];
-struct Entry { char pad[8]; const char* name; };
-struct Object {
- char pad0[0x4c]; s32* source; char pad50[0xb8]; u32 index;
- Entry* entries[0xc3a]; u32 ids[0x3e8]; u32 counts[0x478];
- u8 flags[0x20]; gfFileIOHandle handles[0x20]; u8 loaded;
-};
-extern "C" void loadPage__14tySealListTaskFv(Object* obj) {
- char path[64];
- if (obj->loaded) { OSReport(lbl_2_data_17BC); return; }
- getSealList__21tySealListDataManagerFUlUlPPv(obj->source, 0x20, obj->ids[obj->index], (s32*)obj->entries);
- unsigned n = 0;
- unsigned j;
- unsigned k = 0;
- for (; n < 2; n++) {
-  for (j = 0; j < obj->counts[obj->index + n]; j++) {
-   sprintf(path, lbl_2_data_17C8, obj->entries[k]->name);
-   obj->handles[k].readRequest(path, (HeapType)0x2b, 0, 0);
-   obj->flags[k] = 0;
-   k++;
-  }
- }
- obj->loaded = 1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_12C6C {
-
-extern "C" void fn_800B9984(void*);
-
-struct MenuMain {
-    char padding[0x68];
-    unsigned int current;
-    unsigned int unknown;
-    unsigned int pressed;
-};
-
-extern "C" void ctrlSetup__14tySealListTaskFv(MenuMain* self, gfPadStatus* output) {
-    fn_800B9984((char*)self + 0x60);
-    output->m_buttonsPressedThisFrame2.bits |= self->pressed;
-    output->m_buttonsCurrentFrame2.bits |= self->current;
-
-    for (int i = 0; i < 8; ++i) {
-        gfPadStatus status;
-        g_gfPadSystem->getSysPadStatus(i, &status);
-        if (status.m_error < 0)
-            continue;
-
-        switch (status.m_controllerType) {
-        case gfPadType::WIIMOTE:
-            if (status.m_buttonsCurrentFrame2.bits & 0x400000) {
-                output->m_buttonsCurrentFrame2.bits = 0;
-                output->m_buttonsPressedThisFrame2.bits = 0;
-
-                if (status.m_buttonsPressedThisFrame.bits & 0x200)
-                    output->m_buttonsPressedThisFrame.bits ^= 0x200;
-
-                if ((status.m_buttonsPressedThisFrame2.bits & 0x10000) ||
-                    (status.m_buttonsPressedThisFrame2.bits & 1)) {
-                    output->m_buttonsPressedThisFrame2.bits |= 0x40;
-                } else if ((status.m_buttonsPressedThisFrame2.bits & 0x20000) ||
-                           (status.m_buttonsPressedThisFrame2.bits & 2)) {
-                    output->m_buttonsPressedThisFrame2.bits |= 0x20;
-                }
-
-                if ((status.m_buttonsCurrentFrame2.bits & 0x10000) ||
-                    (status.m_buttonsCurrentFrame2.bits & 1)) {
-                    output->m_buttonsCurrentFrame2.bits |= 0x40;
-                } else if ((status.m_buttonsCurrentFrame2.bits & 0x20000) ||
-                           (status.m_buttonsCurrentFrame2.bits & 2)) {
-                    output->m_buttonsCurrentFrame2.bits |= 0x20;
-                }
-            }
-            break;
-
-        case gfPadType::NUNCHUK:
-            if (status.m_buttonsCurrentFrame2.bits & 0x40000)
-                output->m_buttonsPressedThisFrame2.bits &= ~0x400;
-
-            if ((status.m_buttonsPressedThisFrame2.bits & 0x10000) ||
-                (status.m_buttonsPressedThisFrame2.bits & 0x80000)) {
-                output->m_buttonsPressedThisFrame2.bits |= 0x40;
-            } else if ((status.m_buttonsPressedThisFrame2.bits & 0x20000) ||
-                       (status.m_buttonsPressedThisFrame2.bits & 0x1000)) {
-                output->m_buttonsPressedThisFrame2.bits |= 0x20;
-            }
-
-            if ((status.m_buttonsCurrentFrame2.bits & 0x10000) ||
-                (status.m_buttonsCurrentFrame2.bits & 0x80000)) {
-                output->m_buttonsCurrentFrame2.bits |= 0x40;
-            } else if ((status.m_buttonsCurrentFrame2.bits & 0x20000) ||
-                       (status.m_buttonsCurrentFrame2.bits & 0x1000)) {
-                output->m_buttonsCurrentFrame2.bits |= 0x20;
-            }
-            break;
-        }
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_12E60 {
-
-struct MenuMain {
-    char pad0[0x108];
-    int unk108;
-    char pad10C[0x200];
-    unsigned int unk30C;
-    unsigned char b310;
-    char pad311[0x5164 - 0x311];
-    unsigned char b5164;
-};
-
-extern "C" void ctrlSetup__14tySealListTaskFv(MenuMain* self, gfPadStatus* output);
-
-extern "C" int isSkipOff__14tySealListTaskFv(MenuMain* self) {
-    gfPadStatus status;
-    if (self->b5164 == 0) {
-        return 0;
-    }
-    g_gfPadSystem->getSysPadStatus(0xF0, &status);
-    ctrlSetup__14tySealListTaskFv(self, &status);
-    int v = self->unk108;
-    if (v == 0) {
-        goto ret1;
-    }
-    if (self->b310 != 0 && self->unk30C <= (unsigned)(v + 2)) {
-    ret1:
-        return 1;
-    }
-    if (status.m_buttonsCurrentFrame2.bits & 0x20) {
-        return 0;
-    }
-    if (status.m_buttonsCurrentFrame2.bits & 0x40) {
-        return 0;
-    }
-    if (status.m_buttonsCurrentFrame2.bits & 0x400) {
-        return 0;
-    }
-    return (status.m_buttonsCurrentFrame2.bits & 0x800) == 0;
-}
-}
-
-#include <gf/gf_application.h>
-#include <gf/gf_keep_fb.h>
-#include <snd/snd_bgm.h>
-#include <snd/snd_system.h>
-#include <mu/mu_menuroot.h>
-#include <mu/mu_object.h>
-#define TY_SEAL_LIST_TASK_IMPL
-#include <ty/ty_seal_listmng.h>
-#include <nw4r/g3d/g3d_scnmdl.h>
-
 // HYPOTHESIS: expand the opaque task storage from ty/ty_seal_list.h locally.
 // The page offsets and counts have 1000 entries each. Two pages share the 32 models.
+// HYPOTHESIS: the name of the record. The manager keeps the same records (tySealListDataManager::unk0).
+struct tySealData {
+    u32 unk0;
+    u32 unk4;
+    const char* unk8; // 0x08 the file name of the picture
+    u32 unkC;       // 0x0C the line of the sticker's name in the message data
+    u8 unk10[0x18];
+    u8 unk28;       // 0x28 HYPOTHESIS: 1 for a rare sticker
+    u8 unk29[3];
+    u32 unk2C;      // 0x2C the line of the sticker's effect in the message data
+    float unk30;    // 0x30 the strength of the effect
+    float unk34;    // 0x34
+    u8 unk38[0x18];
+    s16 unk50;      // 0x50 HYPOTHESIS: the center of the picture, in tenths
+    s16 unk52;
+    s16 unk54;      // 0x54 HYPOTHESIS: the size of the picture, in tenths
+    s16 unk56;
+    u8 unk58[4];
+    u32 unk5C;      // 0x5C the number of points of the outline
+    Vec2f* unk60;   // 0x60 the outline
+};
+static_assert(sizeof(tySealData) == 0x64, "Struct is the wrong size!");
+
 class tySealListTask : public gfTask {
 public:
     MenuRoot* unk40;
@@ -585,15 +375,10 @@ public:
     u32 unk54;
     u32 unk58;
     u8 unk5C;
-    u8 unk5D[0x108 - 0x5D];
+    muMenuController unk60;
     s32 unk108;
-    struct {
-        u8 unk0[0x52];
-        s16 unk52;
-        s16 unk54;
-        s16 unk56;
-    }* unk10C[32];
-    u8 unk18C[0x30C - 0x18C];
+    tySealData* unk10C[32];
+    Vec3f unk18C[32];
     u32 unk30C;
     u8 unk310;
     Vec3f unk314[1000];
@@ -606,14 +391,24 @@ public:
     float unk515C;
     u32 unk5160;
     u8 unk5164;
-    MuObject* unk5168;
-    MuObject* unk516C;
-    MuObject* unk5170[10];
-    MuObject* unk5198;
-    MuObject* unk519C[8];
-    MuObject* unk51BC[32];
-    MuObject* unk523C[32];
-    u8 unk52BC[0xC];
+    union {
+        MuObject* unk5168_0[0x55]; // all the models of the screen
+        struct {
+            MuObject* unk5168;
+            MuObject* unk516C;
+            MuObject* unk5170[2];
+            MuObject* unk5178;
+            MuObject* unk517C[5];
+            MuObject* unk5190;
+            MuObject* unk5194;
+            MuObject* unk5198;
+            MuObject* unk519C[8];
+            MuObject* unk51BC[32];
+            MuObject* unk523C[32];
+        };
+    };
+    nw4r::g3d::ScnMdlExpand* unk52BC[2];
+    muObjProcessTask* unk52C4;
     MuMsg* unk52C8;
     u32 unk52CC;
     MuMsg* unk52D0;
@@ -637,6 +432,8 @@ public:
     void calcSetPage();
     void initMdlData();
     void drawSealData();
+    int numberPrint(char* out, u32 value, int width);
+    void ctrlSetup(gfPadStatus* output);
     u32 isSkipOff();
     void loadPage();
     void clearSealPage();
@@ -645,13 +442,11 @@ public:
 };
 static_assert(sizeof(tySealListTask) == 0x5418, "Class is the wrong size!");
 
-extern "C" MuAnimNameData lbl_2_data_154C;
-extern "C" MuAnimNameData lbl_2_data_15F4;
-extern "C" const char lbl_2_data_17B0[];
-
 void tySealListTask::processAnim() {
     u32 i;
-    char* names = jj_10EC0::lbl_2_data_1398;
+    struct {
+        u32 i;
+    } loop;
     switch (unk44) {
     case 0:
         if (!unk5360) {
@@ -692,12 +487,12 @@ void tySealListTask::processAnim() {
         lbl_805A01D8->m_category = 45;
         break;
     case 1:
-        if (unk5170[8]->m_modelAnim->getFrame() == 9.0f) {
+        if (unk5190->m_modelAnim->getFrame() == 9.0f) {
             unk44 = 2;
-            unk516C->getRect3D(&unk5134, names + 0x340, names + 0x348);
-            unk516C->getRect3D(&unk5144, names + 0x350, names + 0x358);
+            unk516C->getRect3D(&unk5134, "colL0", "colR0");
+            unk516C->getRect3D(&unk5144, "colL1", "colR1");
             Vec3f pos;
-            unk516C->getPos(&pos, names + 0x340);
+            unk516C->getPos(&pos, "colL0");
             unk5154 = pos.m_z;
             unk5158 = unk5134.m_right - unk5134.m_left;
             unk515C = unk5134.m_up - unk5134.m_down;
@@ -707,7 +502,7 @@ void tySealListTask::processAnim() {
         calcSort();
         break;
     case 3:
-        if (unk5170[8]->m_modelAnim->getFrame() == 19.0f) {
+        if (unk5190->m_modelAnim->getFrame() == 19.0f) {
             unk44 = 11;
             g_gfApplication->unkD0.startKeepScreen();
         }
@@ -724,19 +519,22 @@ void tySealListTask::processAnim() {
                     return;
                 }
                 unk5374[i] = true;
-                u32 index = i;
+                struct {
+                    u32 index;
+                } work;
+                work.index = i;
                 unk52D8[i] = nw4r::g3d::ResFile(unk5394[i].getBuffer());
                 nw4r::g3d::ResFile::Init(&unk52D8[i]);
                 unk5394[i].release();
                 Vec3f scale(unk10C[i]->unk54 / 10.0f, unk10C[i]->unk56 / 10.0f, 1.0f);
                 unk51BC[i]->setObjScale(&scale);
                 if (!unk52D8[i].IsValid()) {
-                    index = 0;
+                    work.index = 0;
                 } else {
-                    unk51BC[i]->changeMaterialTex(names + 0x360, 0, &unk52D8[i]);
-                    unk51BC[i]->changeMaterialTex(names + 0x36C, 0, &unk52D8[i]);
+                    unk51BC[i]->changeMaterialTex("lambert86", 0, &unk52D8[i]);
+                    unk51BC[i]->changeMaterialTex("lambert163", 0, &unk52D8[i]);
                 }
-                unk5374[index] = true;
+                unk5374[work.index] = true;
             }
         }
         unk44 = 6;
@@ -775,7 +573,7 @@ void tySealListTask::processAnim() {
     }
     case 7:
         if (unk516C->m_modelAnim->getFrame() == 30.0f) {
-            unk5170[8]->setAnimName((MuAnimNameData*)(names + 0x18), false);
+            unk5190->setAnimName(&lbl_2_data_13B0[0], false);
         } else if (unk516C->m_modelAnim->getFrame() == 39.0f) {
             unk44 = 2;
         }
@@ -794,7 +592,7 @@ void tySealListTask::processAnim() {
             } else {
                 unk44 = 5;
             }
-            OSReport(names + 0x378, unk5164);
+            OSReport("PageRight Skip[%d]\n", unk5164);
             unk40->scene->Remove(unk5170[0]->m_scnMdl);
         }
         break;
@@ -812,22 +610,18 @@ void tySealListTask::processAnim() {
             } else {
                 unk44 = 5;
             }
-            OSReport(names + 0x38C, unk5164);
+            OSReport("PageLeft  Skip[%d]\n", unk5164);
             unk40->scene->Remove(unk5170[1]->m_scnMdl);
         }
         break;
     }
 }
 
-extern "C" MuAnimNameData lbl_2_data_13B0[];
-extern "C" MuAnimNameData lbl_2_data_1438[];
-extern "C" MuAnimNameData lbl_2_data_14D0[];
-
 void tySealListTask::calcSort() {
     gfPadStatus pad;
     int modes[6] = {6, 1, 2, 7, 4, 5};
     g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    jj_12C6C::ctrlSetup__14tySealListTaskFv((jj_12C6C::MenuMain*)this, &pad);
+    ctrlSetup(&pad);
     if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) ||
         (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
         if (modes[unk58] != 5) {
@@ -860,7 +654,7 @@ void tySealListTask::calcSort() {
             } else {
                 unk516C->setFrameVisible(1.0f);
             }
-            unk5170[8]->setAnimName(&lbl_2_data_13B0[1], false);
+            unk5190->setAnimName(&lbl_2_data_13B0[1], false);
             unk516C->setAnimName(lbl_2_data_1438, false);
             unk44 = 4;
             g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
@@ -881,12 +675,12 @@ void tySealListTask::calcSort() {
     } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
         if (unk58) {
             g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
-            unk5170[9]->setFrameNode(--unk58);
+            unk5194->setFrameNode(--unk58);
         }
     } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
         if (unk58 < 5) {
             g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
-            unk5170[9]->setFrameNode(++unk58);
+            unk5194->setFrameNode(++unk58);
         }
     }
 }
@@ -894,7 +688,7 @@ void tySealListTask::calcSort() {
 void tySealListTask::calcSeal() {
     gfPadStatus pad;
     g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    jj_12C6C::ctrlSetup__14tySealListTaskFv((jj_12C6C::MenuMain*)this, &pad);
+    ctrlSetup(&pad);
     if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
         g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
         unk516C->setAnimName(&lbl_2_data_1438[1], false);
@@ -923,16 +717,19 @@ void tySealListTask::calcSeal() {
         if ((u32)unk108 >= 2) {
             clearSealPage();
             unk108 -= 2;
-            u32 best = 0;
-            u32 i;
+            struct {
+                u32 i;
+                u32 best;
+            } search;
+            search.best = search.i = 0;
             float right = unk314[unk31F4[unk108]].m_x;
-            for (i = 1; i < unk4194[unk108] + unk4194[unk108 + 1]; i++) {
-                if (right < unk314[unk31F4[unk108] + i].m_x) {
-                    right = unk314[unk31F4[unk108] + i].m_x;
-                    best = i;
+            for (search.i = 1; search.i < unk4194[unk108] + unk4194[unk108 + 1]; search.i++) {
+                if (right < unk314[unk31F4[unk108] + search.i].m_x) {
+                    right = unk314[unk31F4[unk108] + search.i].m_x;
+                    search.best = search.i;
                 }
             }
-            unk54 = best;
+            unk54 = search.best;
             unk5164 = true;
             unk40->scene->Insert(unk40->scene->sceneItemsCount, unk5170[1]->m_scnMdl);
             unk5170[1]->setAnimName(&lbl_2_data_14D0[1], false);
@@ -953,16 +750,19 @@ void tySealListTask::calcSeal() {
             if (!selectSeal(2) && (u32)unk108 >= 2) {
                 clearSealPage();
                 unk108 -= 2;
-                u32 best = 0;
-                u32 i;
+                struct {
+                    u32 i;
+                    u32 best;
+                } search;
+                search.best = search.i = 0;
                 float right = unk314[unk31F4[unk108]].m_x;
-                for (i = 1; i < unk4194[unk108] + unk4194[unk108 + 1]; i++) {
-                    if (right < unk314[unk31F4[unk108] + i].m_x) {
-                        right = unk314[unk31F4[unk108] + i].m_x;
-                        best = i;
+                for (search.i = 1; search.i < unk4194[unk108] + unk4194[unk108 + 1]; search.i++) {
+                    if (right < unk314[unk31F4[unk108] + search.i].m_x) {
+                        right = unk314[unk31F4[unk108] + search.i].m_x;
+                        search.best = search.i;
                     }
                 }
-                unk54 = best;
+                unk54 = search.best;
                 loadPage();
                 unk40->scene->Insert(unk40->scene->sceneItemsCount, unk5170[1]->m_scnMdl);
                 unk5170[1]->setAnimName(&lbl_2_data_14D0[1], false);
@@ -988,9 +788,10 @@ void tySealListTask::calcSeal() {
 }
 
 bool tySealListTask::selectSeal(int direction) {
-    u32 best = 0;
+    MuObject* selected;
     Vec2f axis, delta, origin;
     u32 count = unk4194[unk108] + unk4194[unk108 + 1];
+    u32 best = 0;
     bool first = true;
     float bestScore;
     origin.m_y = unk314[unk54 + unk31F4[unk108]].m_y;
@@ -999,9 +800,12 @@ bool tySealListTask::selectSeal(int direction) {
         if (i == unk54) {
             continue;
         }
-        const Vec3f& pos = unk314[i + unk31F4[unk108]];
-        pos.xy()->sub(&origin, &delta);
-        float distance = 0.5f * delta.length();
+        float y = unk314[i + unk31F4[unk108]].m_y;
+        float x = unk314[i + unk31F4[unk108]].m_x;
+        delta.m_x = x - origin.m_x;
+        delta.m_y = y - origin.m_y;
+        float distance = delta.length();
+        distance *= 0.5f;
         delta.normalize();
         switch (direction) {
         case 0:
@@ -1067,15 +871,15 @@ bool tySealListTask::selectSeal(int direction) {
             } else {
                 float score = (delta.m_x * axis.m_x + delta.m_y * axis.m_y) / distance;
                 if (score > bestScore) {
-                    bestScore = score;
                     best = i;
+                    bestScore = score;
                 }
             }
             break;
         }
     }
     if (!first) {
-        MuObject* selected = unk51BC[unk54];
+        selected = unk51BC[unk54];
         selected->m_scnMdl->SetPriorityDrawOpa(19);
         selected->m_scnMdl->SetPriorityDrawXlu(19);
         unk54 = best;
@@ -1084,6 +888,123 @@ bool tySealListTask::selectSeal(int direction) {
         return true;
     }
     return false;
+}
+
+// muMenu helpers of main.dol whose symbols take three ints; the callers set only the first (as the matched units do)
+extern "C" bool isCharUsable__6muMenuFiii(int muCharKind);
+extern "C" int exchangeGmCharacterKindToMuCharKind__6muMenuFiii(int gmCharacterKind);
+extern "C" const char* lbl_2_data_878[]; // the full-width digits, the slash (10) and the space (11) of ty_fig_table.cpp
+
+void tySealListTask::drawSealData() {
+    char text[0x100];
+    char name[0x40];
+    char total[0x20];
+    char node[8];
+    int length;
+    numberPrint(text, unk54 + unk31F4[unk108] + 1, 4);
+    numberPrint(total, unk5160, -1);
+    sprintf(text, "%s%s%s", text, lbl_2_data_878[10], total);
+    unk52D0->printf(0, text);
+    unk52C8->printIndex(6, unk10C[unk54]->unkC, unk52D0->getBinary());
+    if (unk10C[unk54]->unk34 == 0.0f) {
+        unk52C8->printIndex(7, unk10C[unk54]->unk2C, NULL);
+    } else {
+        memset(text, 0, sizeof(text));
+        const char* message = unk52C8->getMsgData(unk10C[unk54]->unk2C, &length);
+        memcpy(text, message, length);
+        int size = sprintf(text, "%s %d", text, (int)unk10C[unk54]->unk30);
+        unk52C8->printData(7, text, size);
+    }
+    sprintf(text, "%d", unk4C->unk14[unk4C->unk7E4[unk54 + unk31F4[unk108]]]);
+    unk52C8->printf(8, text);
+
+    struct {
+        MuObject* object;
+    } work;
+    int priority;
+    u32 j;
+    u32 count = unk4C->getPutCharaNum(unk10C[unk54]->unk0);
+    if (count <= 5) {
+        u32 i = 0;
+        u32 shown = 0;
+        for (; i < count; i++) {
+            int kind = unk4C->getPutCharaNo(unk10C[unk54]->unk0, i);
+            if (isCharUsable__6muMenuFiii(exchangeGmCharacterKindToMuCharKind__6muMenuFiii(kind))) {
+                sprintf(node, "pos%02d", shown + 2);
+                unk52BC[0]->PushBack(unk517C[shown]->m_scnMdl, node);
+                work.object = unk517C[shown];
+                priority = i + 19;
+                work.object->m_scnMdl->SetPriorityDrawOpa(priority);
+                work.object->m_scnMdl->SetPriorityDrawXlu(priority);
+                u32 frame;
+                if (kind == 0x1D) {
+                    frame = 0x10F;
+                } else {
+                    float number = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(kind)) * 10 + 1;
+                    frame = number;
+                }
+                sprintf(name, "InfStc.%03d", frame);
+                work.object = unk517C[shown];
+                work.object->changeMaterialTex(work.object->m_resMdl.GetResMat("yesno_lambert87").ptr()->m_id, name, &unk5358);
+                shown++;
+            }
+        }
+        for (; shown < 5; shown++) {
+            unk52BC[0]->Remove(unk517C[shown]->m_scnMdl);
+        }
+        unk52C8->printIndex(9, 0x62, NULL);
+    } else {
+        for (j = 0; j < 5; j++) {
+            unk52BC[0]->Remove(unk517C[j]->m_scnMdl);
+        }
+        unk52C8->printf(9, "");
+    }
+    numberPrint(text, unk108 + 1, -1);
+    unk52D0->printf(1, text);
+    numberPrint(text, unk108 + 2, -1);
+    unk52D0->printf(2, text);
+    setLineMdl();
+    unk4C->unk2724[unk4C->unk7E4[unk54 + unk31F4[unk108]]] = false;
+    unk523C[unk54]->setFrameVisible(0.0f);
+    if (unk10C[unk54]->unk28 == 1) {
+        unk5178->setFrameVisible(1.0f);
+    } else {
+        unk5178->setFrameVisible(0.0f);
+    }
+}
+
+int tySealListTask::numberPrint(char* out, u32 value, int width) {
+    char buffer[128];
+    int digits;
+    u32 place;
+    int result;
+    u32 i;
+    u32 count;
+    result = 0;
+    place = 1;
+
+    sprintf(out, "");
+    digits = 0;
+
+loop:
+    if (value >= place) {
+        u32 next = place * 10;
+        result = sprintf(buffer, "%s%s", lbl_2_data_878[(value % next) / place], out);
+        sprintf(out, "%s", buffer);
+        place = next;
+        digits++;
+        goto loop;
+    }
+
+    if (digits < width) {
+        count = width - digits;
+        for (i = 0; i < count; i++) {
+            result = sprintf(buffer, "%s%s", lbl_2_data_878[11], out);
+            sprintf(out, "%s", buffer);
+        }
+    }
+
+    return result;
 }
 
 void tySealListTask::drawSealPage() {
@@ -1130,7 +1051,7 @@ void tySealListTask::setLineMdl() {
     };
     Vec3f pos;
     for (u32 i = 0; i < 8; i++) {
-        unk519C[i]->changeMaterialTex(lbl_2_data_17B0, 0, &unk52D8[unk54]);
+        unk519C[i]->changeMaterialTex("lambert164", 0, &unk52D8[unk54]);
         pos.set(unk10C[unk54]->unk54 / 10.0f, unk10C[unk54]->unk56 / 10.0f, 1.0f);
         unk519C[i]->setObjScale(&pos);
         pos.set(offsets[i][0], offsets[i][1], offsets[i][2]);
@@ -1143,4 +1064,518 @@ void tySealListTask::setLineMdl() {
     MuObject* selected = unk51BC[unk54];
     selected->m_scnMdl->SetPriorityDrawOpa(21);
     selected->m_scnMdl->SetPriorityDrawXlu(21);
+}
+
+void tySealListTask::clearSealPage() {
+    int i;
+    for (i = 6; i < 10; i++) {
+        unk52C8->printf(i, "");
+    }
+    unk52D0->printf(1, "");
+    unk52D0->printf(2, "");
+    for (i = 0; i < 5; i++) {
+        unk52BC[0]->Remove(unk517C[i]->m_scnMdl);
+    }
+    for (i = 0; i < 32; i++) {
+        unk40->scene->Remove(unk51BC[i]->m_scnMdl);
+        if (unk52D8[i].IsValid()) {
+            gfHeapManager::free(unk52D8[i].ptr());
+            unk52D8[i] = nw4r::g3d::ResFile();
+        }
+        unk40->scene->Remove(unk523C[i]->m_scnMdl);
+    }
+    for (i = 0; i < 8; i++) {
+        unk40->scene->Remove(unk519C[i]->m_scnMdl);
+    }
+    unk40->scene->Remove(unk5198->m_scnMdl);
+    unk52D0->printf(0, "");
+    unk5414 = false;
+}
+
+void tySealListTask::loadPage() {
+    char path[64];
+    if (unk5414) {
+        OSReport("load skip\n");
+        return;
+    }
+    unk4C->getSealList(32, unk31F4[unk108], (void**)unk10C);
+    u32 n = 0;
+    u32 j;
+    u32 k = 0;
+    for (; n < 2; n++) {
+        for (j = 0; j < unk4194[unk108 + n]; j++) {
+            sprintf(path, "/toy/seal/%s", unk10C[k]->unk8);
+            unk5394[k].readRequest(path, Heaps::MenuResource, 0, 0);
+            unk5374[k] = false;
+            k++;
+        }
+    }
+    unk5414 = true;
+}
+
+// Places the next stickers on two pages. Each sticker starts right of the one before, moves up and left until it touches
+// another outline, and starts a new row when it does not fit.
+// Places the next stickers on two pages. Each one starts to the right of the one before and moves up and left until it touches
+// the outline of another one; when it does not fit, it starts a new row at the left edge.
+// MATCH-ONLY: a loop counter inside an anonymous struct takes the registers that the counter of an inlined function gets.
+void tySealListTask::calcSetPage() {
+    u32 begin;
+    u32 first;
+    u32 start = unk31F4[unk30C];
+    u32 total = start;
+    unk4C->getSealList(32, start, (void**)unk10C);
+    u32 index = 0;
+    for (u32 page = 0; page < 2; page++) {
+        first = index;
+        begin = index;
+        tySealData* record = unk10C[index];
+        unk18C[index].set(record->unk50 / 10.0f, unk515C - record->unk52 / 10.0f, unk5154);
+        float left = record->unk60[0].m_x;
+        for (u32 i = 1; i < record->unk5C; i++) {
+            if (left > record->unk60[i].m_x) {
+                left = record->unk60[i].m_x;
+            }
+        }
+        unk18C[index].m_x -= record->unk50 / 10.0f + left;
+        float top = record->unk60[0].m_y;
+        for (u32 i = 1; i < record->unk5C; i++) {
+            if (top < record->unk60[i].m_y) {
+                top = record->unk60[i].m_y;
+            }
+        }
+        unk18C[index].m_y += record->unk52 / 10.0f - top;
+        Vec3f pos;
+        Vec3f cursor;
+        cursor.set(record->unk50 / 10.0f + unk18C[index].m_x, unk515C, 0.0f);
+        float right = record->unk50 / 10.0f + unk18C[index].m_x;
+        float bottom = unk18C[index].m_y - record->unk52 / 10.0f;
+        for (u32 i = 0; i < record->unk5C; i++) {
+            lbl_2_bss_40[index * 200 + i * 2] = unk18C[index].m_x + record->unk60[i].m_x;
+            lbl_2_bss_40[index * 200 + i * 2 + 1] = unk18C[index].m_y + record->unk60[i].m_y;
+        }
+        index++;
+        total++;
+        u32 count = 0;
+        while (true) {
+            count++;
+            if (total >= unk5160) {
+                break;
+            }
+            record = unk10C[index];
+            pos.set(cursor.m_x + record->unk50 / 10.0f + 3.0f, cursor.m_y - record->unk52 / 10.0f - 3.0f, unk5154);
+            {
+                Vec3f next = pos;
+                next.m_y += 3.5f;
+                goto test1;
+            move1:
+                pos.m_y = next.m_y;
+                next.m_y += 3.5f;
+            test1:
+                bool inside = next.m_y <= unk515C - record->unk52 / 10.0f;
+                if (inside) {
+                    Vec2f outline[100];
+                    struct {
+                        u32 i;
+                    } loop;
+                    for (loop.i = 0; loop.i < record->unk5C; loop.i++) {
+                        outline[loop.i].m_x = next.m_x + record->unk60[loop.i].m_x;
+                        outline[loop.i].m_y = next.m_y + record->unk60[loop.i].m_y;
+                    }
+                    bool isFree;
+                    for (u32 i = begin; i < index; i++) {
+                        if (isPuttingOn(outline, record->unk5C, (Vec2f*)&lbl_2_bss_40[i * 200], unk10C[i]->unk5C, true)) {
+                            isFree = false;
+                            goto checked1;
+                        }
+                    }
+                    isFree = true;
+                checked1:
+                    if (isFree) {
+                        goto move1;
+                    }
+                }
+            }
+            {
+                Vec3f next = pos;
+                next.m_x -= 3.5f;
+                goto test2;
+            move2:
+                pos.m_x = next.m_x;
+                next.m_x -= 3.5f;
+            test2:
+                bool inside = next.m_x >= record->unk50 / 10.0f;
+                if (inside) {
+                    Vec2f outline[100];
+                    struct {
+                        u32 i;
+                    } loop;
+                    for (loop.i = 0; loop.i < record->unk5C; loop.i++) {
+                        outline[loop.i].m_x = next.m_x + record->unk60[loop.i].m_x;
+                        outline[loop.i].m_y = next.m_y + record->unk60[loop.i].m_y;
+                    }
+                    bool isFree;
+                    for (u32 i = begin; i < index; i++) {
+                        if (isPuttingOn(outline, record->unk5C, (Vec2f*)&lbl_2_bss_40[i * 200], unk10C[i]->unk5C, true)) {
+                            isFree = false;
+                            goto checked2;
+                        }
+                    }
+                    isFree = true;
+                checked2:
+                    if (isFree) {
+                        goto move2;
+                    }
+                }
+            }
+            float edge = record->unk60[0].m_x;
+            for (u32 i = 1; i < record->unk5C; i++) {
+                if (edge < record->unk60[i].m_x) {
+                    edge = record->unk60[i].m_x;
+                }
+            }
+            if (pos.m_x + edge >= unk5158) {
+                pos.set(record->unk50 / 10.0f, bottom - record->unk52 / 10.0f - 3.0f, unk5154);
+                float left = record->unk60[0].m_x;
+                for (u32 i = 1; i < record->unk5C; i++) {
+                    if (left > record->unk60[i].m_x) {
+                        left = record->unk60[i].m_x;
+                    }
+                }
+                pos.m_x -= record->unk50 / 10.0f + left;
+                float top = record->unk60[0].m_y;
+                for (u32 i = 1; i < record->unk5C; i++) {
+                    if (top < record->unk60[i].m_y) {
+                        top = record->unk60[i].m_y;
+                    }
+                }
+                pos.m_y += record->unk52 / 10.0f - top;
+                float low = record->unk60[0].m_y;
+                for (u32 i = 1; i < record->unk5C; i++) {
+                    if (low > record->unk60[i].m_y) {
+                        low = record->unk60[i].m_y;
+                    }
+                }
+                if (pos.m_y + low <= 0.0f) {
+                    bool found;
+                    {
+                        Vec3f next = pos;
+                        next.m_x += 3.5f;
+                        goto test3;
+                    move3:
+                        Vec2f outline[100];
+                        struct {
+                            u32 i;
+                        } loop;
+                        for (loop.i = 0; loop.i < record->unk5C; loop.i++) {
+                            outline[loop.i].m_x = next.m_x + record->unk60[loop.i].m_x;
+                            outline[loop.i].m_y = next.m_y + record->unk60[loop.i].m_y;
+                        }
+                        bool isFree;
+                        for (u32 i = begin; i < index; i++) {
+                            if (isPuttingOn(outline, record->unk5C, (Vec2f*)&lbl_2_bss_40[i * 200], unk10C[i]->unk5C, true)) {
+                                isFree = false;
+                                goto checked3;
+                            }
+                        }
+                        isFree = true;
+                    checked3:
+                        if (isFree) {
+                            float low = record->unk60[0].m_y;
+                            for (u32 i = 1; i < record->unk5C; i++) {
+                                if (low > record->unk60[i].m_y) {
+                                    low = record->unk60[i].m_y;
+                                }
+                            }
+                            if (!(next.m_y + low <= 0.0f)) {
+                                found = true;
+                                goto searched;
+                            }
+                        }
+                        next.m_x += 3.5f;
+                    test3:
+                        float edge = record->unk60[0].m_x;
+                        for (u32 i = 1; i < record->unk5C; i++) {
+                            if (edge < record->unk60[i].m_x) {
+                                edge = record->unk60[i].m_x;
+                            }
+                        }
+                        if (!(next.m_x + edge >= unk5158)) {
+                            goto move3;
+                        }
+                        found = false;
+                    }
+                searched:
+                    if (!found) {
+                        break;
+                    }
+                }
+                {
+                    Vec3f next = pos;
+                    next.m_y += 3.5f;
+                    goto test4;
+                move4:
+                    pos.m_y = next.m_y;
+                    next.m_y += 3.5f;
+                test4:
+                    bool inside = next.m_y <= unk515C - record->unk52 / 10.0f;
+                    if (inside) {
+                        Vec2f outline[100];
+                        struct {
+                            u32 i;
+                        } loop;
+                        for (loop.i = 0; loop.i < record->unk5C; loop.i++) {
+                            outline[loop.i].m_x = next.m_x + record->unk60[loop.i].m_x;
+                            outline[loop.i].m_y = next.m_y + record->unk60[loop.i].m_y;
+                        }
+                        bool isFree;
+                        for (u32 i = begin; i < index; i++) {
+                            if (isPuttingOn(outline, record->unk5C, (Vec2f*)&lbl_2_bss_40[i * 200], unk10C[i]->unk5C, true)) {
+                                isFree = false;
+                                goto checked4;
+                            }
+                        }
+                        isFree = true;
+                    checked4:
+                        if (isFree) {
+                            goto move4;
+                        }
+                    }
+                }
+                cursor.m_y = bottom;
+            } else {
+                float low = record->unk60[0].m_y;
+                for (u32 i = 1; i < record->unk5C; i++) {
+                    if (low > record->unk60[i].m_y) {
+                        low = record->unk60[i].m_y;
+                    }
+                }
+                if (pos.m_y + low <= 0.0f) {
+                    break;
+                }
+            }
+            cursor.m_x = pos.m_x + record->unk50 / 10.0f;
+            if (right < cursor.m_x) {
+                right = cursor.m_x;
+            }
+            if (bottom > pos.m_y - record->unk52 / 10.0f) {
+                bottom = pos.m_y - record->unk52 / 10.0f;
+            }
+            unk18C[index].set(pos.m_x, pos.m_y, pos.m_z);
+            for (u32 i = 0; i < record->unk5C; i++) {
+                lbl_2_bss_40[index * 200 + i * 2] = unk18C[index].m_x + record->unk60[i].m_x;
+                lbl_2_bss_40[index * 200 + i * 2 + 1] = unk18C[index].m_y + record->unk60[i].m_y;
+            }
+            index++;
+            total++;
+        }
+        unk4194[unk30C] = count;
+        OSReport("PageNum[%d]\n", count);
+        OSReport("\n");
+        float marginX = 0.0f;
+        float marginY = 0.0f;
+        if (right < unk5158) {
+            marginX = (unk5158 - right) / 2.0f;
+        }
+        if (bottom > 0.0f) {
+            marginY = bottom;
+            marginY *= 0.5f;
+        }
+        for (u32 i = 0; i < count; i++) {
+            unk314[start + i] = unk18C[first + i];
+            unk314[start + i].m_x += marginX + (&unk5134)[page].m_left;
+            unk314[start + i].m_y += (&unk5134)[page].m_up - unk515C - marginY;
+        }
+        start += count;
+        unk30C++;
+        unk31F4[unk30C] = start;
+        if (unk5160 <= total) {
+            break;
+        }
+    }
+    if (unk5160 <= unk31F4[unk30C]) {
+        unk310 = true;
+    } else {
+        unk310 = false;
+    }
+}
+
+void tySealListTask::initMdlData() {
+    u32 i;
+    unk5168 = MuObject::create(&unk52D4, "MenSealBg_TopN", 0x10, NULL, Heaps::MenuInstance);
+    unk516C = MuObject::create(&unk52D4, "MenSealPanel_TopN", 0x11, NULL, Heaps::MenuInstance);
+    unk5170[0] = MuObject::create(&unk52D4, "MenSealPage1_TopN", 0x12, NULL, Heaps::MenuInstance);
+    unk5170[1] = MuObject::create(&unk52D4, "MenSealPage2_TopN", 0x12, NULL, Heaps::MenuInstance);
+    unk5178 = MuObject::create(&unk52D4, "MenSealRare_TopN", 0x13, NULL, Heaps::MenuInstance);
+    for (u32 i = 0; i < 5; i++) {
+        unk517C[i] = MuObject::create(&unk52D4, "InfStockface_TopN", 0x13, &unk5358, Heaps::MenuInstance);
+    }
+    unk5190 = MuObject::create(&unk52D4, "MenSealSel_TopN", 0x18, NULL, Heaps::MenuInstance);
+    unk5194 = MuObject::create(&unk52D4, "MenSealSelcursor_TopN", 0x19, NULL, Heaps::MenuInstance);
+    unk5198 = MuObject::create(&unk52D4, "MenSealCursor_TopN", 0x17, NULL, Heaps::MenuInstance);
+    for (u32 i = 0; i < 8; i++) {
+        unk519C[i] = MuObject::create(&unk52D4, "MenSealLine_TopN", 0x14, NULL, Heaps::MenuInstance);
+    }
+    for (u32 i = 0; i < 32; i++) {
+        unk51BC[i] = MuObject::create(&unk52D4, "MenSealSeal_TopN", 0x13, NULL, Heaps::MenuInstance);
+        unk523C[i] = MuObject::create(&unk52D4, "MenSealNew_TopN", 0x16, NULL, Heaps::MenuInstance);
+    }
+
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuResource);
+    int capacities[2] = {12, 1};
+    int parents[2] = {1, 10};
+    u32 size;
+    for (u32 i = 0; i < 2; i++) {
+        unk52BC[i] = nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, capacities[i], unk5168_0[parents[i]]->m_scnMdl);
+    }
+    unk52BC[1]->PushBack(unk5194->m_scnMdl, "pos00");
+    unk52BC[0]->PushBack(unk5178->m_scnMdl, "pos20");
+    unk40->scene->Insert(unk40->scene->sceneItemsCount, unk5168->m_scnMdl);
+    unk40->scene->Insert(unk40->scene->sceneItemsCount, unk52BC[0]);
+    unk40->scene->Insert(unk40->scene->sceneItemsCount, unk52BC[1]);
+
+    unk5190->setAnimName(&lbl_2_data_13B0[0], false);
+    unk5194->setAnimName(&lbl_2_data_13F8[1], false);
+    unk5194->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
+    unk5194->setAnimName(&lbl_2_data_13F8[0], false);
+    unk516C->setAnimName(&lbl_2_data_1438[4], false);
+    unk516C->setUpdateRateFlg(0.0f, 0x17);
+    unk5178->setAnimName(&lbl_2_data_15C8, false);
+    unk5178->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+    for (i = 0; i < 32; i++) {
+        unk51BC[i]->setAnimName(&lbl_2_data_15A0, false);
+        unk51BC[i]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
+    }
+    for (i = 0; i < 32; i++) {
+        unk523C[i]->setAnimName(&lbl_2_data_1510[1], false);
+        unk523C[i]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+        unk523C[i]->setAnimName(&lbl_2_data_1510[0], false);
+    }
+    for (i = 0; i < 5; i++) {
+        unk517C[i]->setAnimName(&lbl_2_data_1578, false);
+    }
+
+    for (i = 0; i <= 5; i++) {
+        unk52C8->attachScnMdlSimple(i, unk5194->m_sceneModel, i, 0.0625f);
+        unk52C8->setAlignMode(i, MuMsg::Align_Center);
+        unk52C8->setFontColor(i, 0, 0, 0, 0xFF);
+        unk52C8->setFontWidthModeAuto(i);
+        unk52C8->printIndex(i, i + 0x5C, NULL);
+    }
+    unk52C8->attachScnMdlSimple(6, unk516C->m_sceneModel, 1, 1.0f / 14.0f);
+    unk52C8->setAlignMode(6, MuMsg::Align_Left);
+    unk52C8->setFontColor(6, 0x16, 0x5B, 0x16, 0xFF);
+    unk52C8->setFontWidthModeAuto(6);
+    unk52C8->attachScnMdlSimple(7, unk516C->m_sceneModel, 2, 0.0625f);
+    unk52C8->setAlignMode(7, MuMsg::Align_Left);
+    unk52C8->setFontColor(7, 0x16, 0x5B, 0x16, 0xFF);
+    unk52C8->setFontWidthModeAuto(7);
+    unk52C8->attachScnMdlSimple(8, unk516C->m_sceneModel, 5, 0.0625f);
+    unk52C8->setAlignMode(8, MuMsg::Align_Right);
+    unk52C8->setFontColor(8, 0, 0, 0, 0xFF);
+    unk52C8->setFontWidthModeAuto(8);
+    unk52C8->attachScnMdlSimple(9, unk516C->m_sceneModel, 6, 0.0625f);
+    unk52C8->setAlignMode(9, MuMsg::Align_Center);
+    unk52C8->setFontColor(9, 0x2D, 0x3D, 0x2E, 0xFF);
+    unk52C8->setFontWidthModeAuto(9);
+    unk52D0->attachScnMdlSimple(0, unk516C->m_sceneModel, 0, 0.0625f);
+    unk52D0->setAlignMode(0, MuMsg::Align_Right);
+    unk52D0->setFontColor(0, 0xBE, 0x78, 0x5C, 0xFF);
+    unk52D0->setFontType(0, 1);
+    unk52D0->setFontWidthModeAuto(0);
+    for (i = 1; i < 3; i++) {
+        unk52D0->attachScnMdlSimple(i, unk516C->m_sceneModel, i + 2, 1.0f / 14.0f);
+        unk52D0->setAlignMode(i, MuMsg::Align_Center);
+        unk52D0->setFontColor(i, 0x94, 0x94, 0x94, 0xFF);
+        unk52D0->setFontType(i, 1);
+        unk52D0->setFontWidthModeAuto(i);
+    }
+}
+
+void tySealListTask::ctrlSetup(gfPadStatus* output) {
+    fn_800B9984(&unk60);
+    output->m_buttonsPressedThisFrame2.bits |= unk60.m_trigger;
+    output->m_buttonsCurrentFrame2.bits |= unk60.m_held;
+
+    for (int i = 0; i < 8; ++i) {
+        gfPadStatus status;
+        g_gfPadSystem->getSysPadStatus(i, &status);
+        if (status.m_error < 0)
+            continue;
+
+        switch (status.m_controllerType) {
+        case gfPadType::WIIMOTE:
+            if (status.m_buttonsCurrentFrame2.bits & 0x400000) {
+                output->m_buttonsCurrentFrame2.bits = 0;
+                output->m_buttonsPressedThisFrame2.bits = 0;
+
+                if (status.m_buttonsPressedThisFrame.bits & 0x200)
+                    output->m_buttonsPressedThisFrame.bits ^= 0x200;
+
+                if ((status.m_buttonsPressedThisFrame2.bits & 0x10000) ||
+                    (status.m_buttonsPressedThisFrame2.bits & 1)) {
+                    output->m_buttonsPressedThisFrame2.bits |= 0x40;
+                } else if ((status.m_buttonsPressedThisFrame2.bits & 0x20000) ||
+                           (status.m_buttonsPressedThisFrame2.bits & 2)) {
+                    output->m_buttonsPressedThisFrame2.bits |= 0x20;
+                }
+
+                if ((status.m_buttonsCurrentFrame2.bits & 0x10000) ||
+                    (status.m_buttonsCurrentFrame2.bits & 1)) {
+                    output->m_buttonsCurrentFrame2.bits |= 0x40;
+                } else if ((status.m_buttonsCurrentFrame2.bits & 0x20000) ||
+                           (status.m_buttonsCurrentFrame2.bits & 2)) {
+                    output->m_buttonsCurrentFrame2.bits |= 0x20;
+                }
+            }
+            break;
+
+        case gfPadType::NUNCHUK:
+            if (status.m_buttonsCurrentFrame2.bits & 0x40000)
+                output->m_buttonsPressedThisFrame2.bits &= ~0x400;
+
+            if ((status.m_buttonsPressedThisFrame2.bits & 0x10000) ||
+                (status.m_buttonsPressedThisFrame2.bits & 0x80000)) {
+                output->m_buttonsPressedThisFrame2.bits |= 0x40;
+            } else if ((status.m_buttonsPressedThisFrame2.bits & 0x20000) ||
+                       (status.m_buttonsPressedThisFrame2.bits & 0x1000)) {
+                output->m_buttonsPressedThisFrame2.bits |= 0x20;
+            }
+
+            if ((status.m_buttonsCurrentFrame2.bits & 0x10000) ||
+                (status.m_buttonsCurrentFrame2.bits & 0x80000)) {
+                output->m_buttonsCurrentFrame2.bits |= 0x40;
+            } else if ((status.m_buttonsCurrentFrame2.bits & 0x20000) ||
+                       (status.m_buttonsCurrentFrame2.bits & 0x1000)) {
+                output->m_buttonsCurrentFrame2.bits |= 0x20;
+            }
+            break;
+        }
+    }
+}
+
+u32 tySealListTask::isSkipOff() {
+    gfPadStatus status;
+    if (unk5164 == 0) {
+        return 0;
+    }
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status);
+    int v = unk108;
+    if (v == 0) {
+        goto ret1;
+    }
+    if (unk310 != 0 && unk30C <= (unsigned)(v + 2)) {
+    ret1:
+        return 1;
+    }
+    if (status.m_buttonsCurrentFrame2.bits & 0x20) {
+        return 0;
+    }
+    if (status.m_buttonsCurrentFrame2.bits & 0x40) {
+        return 0;
+    }
+    if (status.m_buttonsCurrentFrame2.bits & 0x400) {
+        return 0;
+    }
+    return (status.m_buttonsCurrentFrame2.bits & 0x800) == 0;
 }

@@ -50,26 +50,65 @@ public:
 #include <wn/captain/wn_captain_blue_falcon.h>
 #include <wn/captain/wn_captain_final_bg.h>
 
-typedef wnArticleHierarchy<wnCaptainFinalBg, 1, soInstancePoolRoot> ftCaptainFinalBgPool;
-typedef wnArticleHierarchy<wnCaptainBlueFalcon, 1, ftCaptainFinalBgPool> ftCaptainBlueFalconPool;
+// The pools and the mediator under the original's names (RTTI): one soInstancePool level per article id over the kind info of the
+// owner (category 0, the fighter kind).
+typedef soKindInfoGeneric<0, Fighter_Captain> ftCaptainArticleKindInfo;
+typedef soInstancePoolInfo<wnCaptainBlueFalcon, 1, wnInstanceHolder, soIntToType<0> > ftCaptainBlueFalconInfo;
+typedef soInstancePoolInfo<wnCaptainFinalBg, 1, wnInstanceHolder, soIntToType<1> > ftCaptainFinalBgInfo;
+typedef soTypeList<ftCaptainFinalBgInfo, soTypeListNullType> ftCaptainArticleList1;
+typedef soTypeList<ftCaptainBlueFalconInfo, ftCaptainArticleList1> ftCaptainArticleList;
 
-class ftCaptainArticleMediator : public soArticleMediator {
-    ftCaptainBlueFalconPool m_pools;
-    u8 m_autoRecycle;
-    // The slot members (wnArticleSlot*, wn/wn_article_pool.h) read the pool chain.
-    WN_ARTICLE_SLOT_FRIENDS
+// The hierarchy below each level and the level itself.
+typedef soLineHierarchy<ftCaptainArticleList1, soInstancePool, soInstancePoolRoot, ftCaptainArticleKindInfo, 1> ftCaptainFinalBgPool;
+typedef soLineHierarchy<ftCaptainArticleList, soInstancePool, soInstancePoolRoot, ftCaptainArticleKindInfo, 0> ftCaptainBlueFalconPool;
+typedef soInstancePool<ftCaptainBlueFalconInfo, ftCaptainFinalBgPool, ftCaptainArticleKindInfo, 0> ftCaptainBlueFalconLevel;
+typedef soInstancePool<ftCaptainFinalBgInfo, soInstancePoolRoot, ftCaptainArticleKindInfo, 1> ftCaptainFinalBgLevel;
+
+// The founders of the slots, from the RTTI string.
+class ftCaptain;
+typedef soArticleMediatorAssignmentInfo<ftCaptain, soArticleMediatorAssignmentNull> ftCaptainArticleAssignment;
+typedef soTypeList<ftCaptainArticleAssignment, soTypeList<ftCaptainArticleAssignment, soTypeListNullType > > ftCaptainArticleAssignmentList;
+
+template <class PoolList, class AssignmentList, class KindInfo, class Extra>
+class soArticleMediatorImpl;
+
+// BYTES: the form for this article list stays a template, so that its members come out in the template sweep.
+template <class AssignmentList, class KindInfo, class Extra>
+class soArticleMediatorImpl<ftCaptainArticleList, AssignmentList, KindInfo, Extra> : public soArticleMediator {
 public:
-    ftCaptainArticleMediator(soModuleAccesser* acc) : soArticleMediator(acc), m_pools(acc), m_autoRecycle(false) { }
-    virtual ~ftCaptainArticleMediator();
+    // Public: the slot functions (wnArticleSlot*, wn/wn_article_pool.h) read the pool chain, and MWCC does not take
+    // WN_ARTICLE_SLOT_FRIENDS in a class template.
+    ftCaptainBlueFalconPool m_pools;
+private:
+    u8 m_autoRecycle;
+public:
+    soArticleMediatorImpl(soModuleAccesser* acc) : soArticleMediator(acc), m_pools(acc), m_autoRecycle(false) { }
+    virtual ~soArticleMediatorImpl() { }
+    // Declared in the order of their code (the vtable order comes from the bases).
+    // BYTES, link order: member templates; MWCC emits the pools' weak lookups innermost level first through them.
+    template <class Pool>
+    bool isGeneratableSlot(const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotIsGeneratable<Pool>(this, slot, level);
+    }
+    template <class Pool>
+    s32 getActiveNumSlot(const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotActiveNum<Pool, wnArticleSlotCounter>(this, slot, level);
+    }
+    template <class W>
+    bool shootSlot(soArticle* article, const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotShoot<W>(article, slot, level);
+    }
     virtual soArticle* generate(s32 articleId, soModuleAccesser* acc);
+    virtual bool isGeneratable(soModuleAccesser* acc, s32 articleId);
+    virtual s32 getActiveNum(soModuleAccesser* acc, s32 articleId);
+    virtual s32 getGenerateMaxNum(s32 articleId);
     virtual bool shoot(soModuleAccesser* acc, soArticle* article);
+    virtual void deactivate();
     virtual s32 getMediateNum();
     virtual void setAutoRecycle(bool enabled);
-    virtual void deactivate();
-    virtual s32 getGenerateMaxNum(s32 articleId);
-    virtual s32 getActiveNum(soModuleAccesser* acc, s32 articleId);
-    virtual bool isGeneratable(soModuleAccesser* acc, s32 articleId);
 };
+typedef soArticleMediatorImpl<ftCaptainArticleList, ftCaptainArticleAssignmentList, ftCaptainArticleKindInfo, soTypeListNullType>
+    ftCaptainArticleMediator;
 
 // The lists of the module live in sora_melee (only declared here).
 FT_DOL_ARRAY_VECTOR(soArticle*, 5);

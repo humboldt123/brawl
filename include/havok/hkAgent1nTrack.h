@@ -65,5 +65,7 @@ struct hkAgent3ProcessInput : hkAgent3Input {
 
 // HYPOTHESIS: hkAgent1nMachine_Process (map name): runs the track's agents on the sorted hit keys (all kept agents
 // when hitList is null) and adds/removes agents for keys that appeared/disappeared.
+#ifndef HK_AGENT1N_MACHINE_DEFINES_PROCESS // hkAgent1nMachine.cpp declares it with the real parameter types
 extern "C" void fn_802FCCF0(hkAgent1nTrack* track, hkAgent3ProcessInput* input, const hkShapeCollection* collection,
                             const u32* hitList, int numHits, void* output);
+#endif

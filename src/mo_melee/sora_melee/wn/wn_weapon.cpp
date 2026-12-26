@@ -1,4 +1,8 @@
-#define MT_VEC3F_SCALE_FRESH_REGS
+#define SO_VISIBILITY_WHOLE_BOOL
+#define MT_VEC3F_OPERATOR_MUL_FRESH_REGS
+#define MT_VEC3F_SCALE_XY_IN_PLACE
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_RESULT_FIRST
 #define SO_EVENT_OBSERVER_MANAGE_S16
 #define MT_VEC3F_MUL_INLINE
 #define WN_ARTICLE_ANIMCMD_INT
@@ -57,13 +61,13 @@ extern "C" {
 extern char lbl_27_data_BBD0[];
 extern char lbl_27_data_3AD0[];
 extern char lbl_27_data_BA78[];
-extern char lbl_27_data_3F80[];
+extern char __RTTI__20soCollisionHitModule[];
 void* __dynamic_cast(void* object, int offset, void* source, void* target, int flag);
 }
 #define g_wnRttiAttackModule lbl_27_data_BBD0
 #define g_wnRttiNullAttackModule lbl_27_data_3AD0
 #define g_wnRttiHitModule lbl_27_data_BA78
-#define g_wnRttiNullHitModule lbl_27_data_3F80
+#define g_wnRttiNullHitModule __RTTI__20soCollisionHitModule
 static void* wnDynamicCast(void* module, void* source, void* target) {
     return __dynamic_cast(module, 0, source, target, 0);
 }
@@ -177,7 +181,7 @@ void Weapon::activate(wnActivateDesc* desc) {
                 static_cast<wnGlowModuleIface*>(wnModuleAt(m_moduleAccesser, 0xC8))->setWhole(linkIndex);
             }
         }
-        if (m_moduleAccesser->getModelModule().isEnvMap() == true) {
+        if (m_moduleAccesser->getModelModule().isAddEnvMapMat() == true) {
             m_moduleAccesser->getLinkModule().setAttribute(3, static_cast<soLinkConnection::Attribute>(0xB), true);
             if (m_moduleAccesser->getLinkModule().isParentEnableEnvMap(3) == true) {
                 m_moduleAccesser->getModelModule().switchEnvMap(true);
@@ -195,7 +199,7 @@ void Weapon::activate(wnActivateDesc* desc) {
     unkA4Bit7 = 0;
     m_isInhaled = 0;
     m_keepOnReflectLimit = 0;
-    initialize();
+    updateLogAttackInfo();
     if (wnInfo::isFinal(m_subKind) == true) {
         g_wnFinalArticleCount++;
     }
@@ -294,17 +298,17 @@ void Weapon::deactivateArticle() {
 
 void Weapon::initialize() {
     if (m_moduleAccesser->getStatusModule().isNull() == false) {
-        soStatusEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soStatusEventObserver&>(*this), -1);
+        soStatusEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soStatusEventObserver&>(*this), -1);
     }
     if (m_moduleAccesser->getAnimCmdModule().getInterpreterNum() > 0) {
-        soAnimCmdEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soAnimCmdEventObserver&>(*this), -1);
+        soAnimCmdEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soAnimCmdEventObserver&>(*this), -1);
     }
-    soLinkEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soLinkEventObserver&>(*this), -1);
+    soLinkEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soLinkEventObserver&>(*this), -1);
     if (wnDynamicCast(wnModuleAt(m_moduleAccesser, 0x1C), g_wnRttiAttackModule, g_wnRttiNullAttackModule) == NULL) {
-        soCollisionAttackEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soCollisionAttackEventObserver&>(*this), -1);
+        soCollisionAttackEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soCollisionAttackEventObserver&>(*this), -1);
     }
     if (wnDynamicCast(wnModuleAt(m_moduleAccesser, 0x20), g_wnRttiHitModule, g_wnRttiNullHitModule) == NULL) {
-        soCollisionHitEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soCollisionHitEventObserver&>(*this), -1);
+        soCollisionHitEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soCollisionHitEventObserver&>(*this), -1);
     }
     soEventPresenter<soArticleEventObserver>::setManageId(getEventManageId(m_moduleAccesser));
     m_moduleAccesser->getCameraModule().setup();
@@ -446,11 +450,11 @@ void Weapon::changeStatus(int statusKind) {
     m_moduleAccesser->getStatusModule().changeStatusRequest(statusKind, m_moduleAccesser);
 }
 
-void Weapon::setVisibilityWhole(u8 visibility) {
+void Weapon::setVisibilityWhole(bool visibility) {
     m_moduleAccesser->getVisibilityModule().setWhole(visibility);
 }
 
-void Weapon::setVisibility(int index, u8 visibility) {
+void Weapon::setVisibility(int index, int visibility) {
     m_moduleAccesser->getVisibilityModule().set(index, visibility);
 }
 
@@ -664,12 +668,12 @@ static const float lbl_27_rodata_2780[4] = {0.3846154f, 14.0f, 0.05f, 80.0f};
 static const float lbl_27_rodata_2790[2] = {5.0f, 1.5f};
 static const float lbl_27_rodata_2798[1] = {30.0f};
 
-void Weapon::setHitStop(float power, int allowSdi, float minFrame) {
+void Weapon::setHitStop(float power, bool allowSdi, float minFrame) {
     int frames = soStopModuleImpl::calcHitStopFrame(power, lbl_27_rodata_2780[0], lbl_27_rodata_2790[0], minFrame, lbl_27_rodata_2798[0]);
     m_moduleAccesser->getStopModule().setHitStopFrame(frames, allowSdi);
 }
 
-void Weapon::setLogAttackInfo(soLogAttackInfo* logAttackInfo) {
+void Weapon::setLogAttackInfo(soLogAttackInfo* __restrict logAttackInfo) {
     m_moduleAccesser->getWorkManageModule().setInt(logAttackInfo->_0, Weapon_Work_Int_Log_Attack_Info0);
     m_moduleAccesser->getWorkManageModule().setInt(logAttackInfo->_4, Weapon_Work_Int_Log_Attack_Info1);
 }

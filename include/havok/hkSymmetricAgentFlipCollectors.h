@@ -33,7 +33,7 @@ struct hkSymmetricAgentFlipPointCollectorBase {
     HK_DECLARE_SIZED_DELETE(0x1d)
     hkSymmetricAgentFlipPointCollectorBase() : unk4(HK_REAL_MAX) {}
     virtual ~hkSymmetricAgentFlipPointCollectorBase() {}
-    virtual void addCdPoint(hkCdPoint* point) = 0; // 0x0C HYPOTHESIS (the dtor is slot 0x08)
+    virtual void addCdPoint(const hkCdPoint* point) = 0; // 0x0C HYPOTHESIS (the dtor is slot 0x08)
     float unk4; // 0x04 HYPOTHESIS: early-out distance
 };
 
@@ -48,7 +48,7 @@ struct hkSymmetricAgentFlipCollector : hkSymmetricAgentFlipPointCollectorBase {
     }
     // Hands the point on as seen from the other body: moved along the normal by the distance, normal reversed,
     // bodies swapped; then takes over the wrapped collector's early-out distance.
-    virtual void addCdPoint(hkCdPoint* point);
+    virtual void addCdPoint(const hkCdPoint* point);
 };
 
 // Linear casts (0x30 bytes). Layout from the symmetric linearCast wrappers: the early-out distance starts at
@@ -57,7 +57,7 @@ struct hkSymmetricAgentFlipCastCollector : hkCdPointCollector {
     hkSymmetricAgentFlipCastCollector(const hkVector4& path, void* collector)
         : m_path(path), m_collector((hkCdPointCollector*)collector) {}
     // As the closest-point flip, the point moved along the cast path by the distance.
-    virtual void addCdPoint(hkCdPoint* point);
+    virtual void addCdPoint(const hkCdPoint* point);
 
     hkVector4 m_path;                // 0x10
     hkCdPointCollector* m_collector; // 0x20

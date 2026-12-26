@@ -7,7 +7,21 @@ Sections:
 	.bss        type:bss align:8
 
 mo_menu/mu_stage_edit_ui.cpp:
-	.text       start:0x00000000 end:0x00014BD8
+	.text       start:0x00000000 end:0x00011AF4
+	.rodata     start:0x00000000 end:0x000002D8
+	.data       start:0x00000000 end:0x00000600
+	.bss        start:0x00000008 end:0x00000010
+
+mo_menu/mu_stage_edit_data_manager.cpp:
+	.text       start:0x00011AF4 end:0x000120C4
+	.rodata     start:0x000002D8 end:0x000002F8
+	.data       start:0x00000600 end:0x00000660
+
+mo_menu/mu_stage_edit_select_task.cpp:
+	.text       start:0x000120C4 end:0x00014BD8
+	.rodata     start:0x000002F8 end:0x00000354
+	.data       start:0x00000660 end:0x00000E30
+	.bss        start:0x00000010 end:0x000001D8
 
 mo_menu/mo_menu.cpp:
 	.text       start:0x00014BD8 end:0x00014C74

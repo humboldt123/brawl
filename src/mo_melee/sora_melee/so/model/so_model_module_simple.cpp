@@ -186,7 +186,7 @@ bool soModelModuleSimple::isEnvMap() { return false; }
 bool soModelModuleSimple::isAddEnvMapMat() { return false; }
 void soModelModuleSimple::setVirtualNodeUpdate(u32 virtualNodeIndex, bool) { }
 void soModelModuleSimple::initVirtualNode(int, u32, u32, void*, Matrix*) { }
-void soModelModuleSimple::changeMaterialTex(soResourceModule*, const char* resMat, const char* resPlt, nw4r::g3d::ResFile) { }
+void soModelModuleSimple::changeMaterialTex(soResourceModule*, const char* resMat, const char* resPlt, nw4r::g3d::ResFileData*) { }
 void soModelModuleSimple::renderNodeAxis(u32 nodeIndex, float) { }
 void soModelModuleSimple::setNodeVisibility(u32 nodeId, bool visibility, bool) { }
 void soModelModuleSimple::setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility, bool) { }
@@ -225,7 +225,7 @@ void soModelModuleSimple::activate() { }
 void soModelModuleSimple::deactivate() { }
 void soModelModuleSimple::destructInstance() { }
 void soModelModuleSimple::constructInstance(gfSceneRoot::LayerType, u32 flags,
-        bool, s8, nw4r::g3d::ResFile, const char*, const char*, s16 mdlResId,
+        bool, u32, void*, const char*, const char*, u32 mdlResId,
         void*, u8 loupeNo, int priorityDrawXlu) { }
 void soModelModuleSimple::clearSetUpMtx() { }
 void soModelModuleSimple::setUpSkinningMtx() { }

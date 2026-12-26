@@ -150,10 +150,15 @@ public:
 
     // The constructor lives in the shell's own unit.
     wnSnakeTrenchMortarBullet(s32 articleId, const wnArticleBuildInfo& info, const wnSnakeTrenchMortarBulletData* data);
+#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_UNIT
     virtual ~wnSnakeTrenchMortarBullet() { }
+#else
+    // The launcher destroys each pooled shell through the same out-of-line destructor.
+    virtual ~wnSnakeTrenchMortarBullet() __attribute__((never_inline)) { }
+#endif
     // HYPOTHESIS: parameter meanings; the mortar's generate hands the founder, the etc resource id, the team, the muzzle
     // position and direction, and the two floats the mortar keeps (+0x7CE0, +0x7CE4). The body is in the shell's unit.
-    void activate(int founderTaskId, int etcResourceId, int team, Vec3f* pos, Vec3f* dir, float unk1, float unk2);
+    void activate(int founderTaskId, int etcResourceId, int team, const Vec3f* pos, const Vec3f* dir, float unk1, float unk2);
     virtual void updateNodeSRT();
     virtual void processHit();
     virtual void processCollision();

@@ -1,3 +1,6 @@
+#ifdef SO_ACC_FWD // the unit defines the object classes before the module headers
+class soModuleAccesser;
+#else
 // Local BrawlHeaders shadow: expose Kirby-aware fighter constants used by neutral specials.
 #pragma once
 
@@ -485,4 +488,5 @@ template <class BC>
 class soModuleAccesserBuilder {
     BC t;
 };
+#endif
 #endif

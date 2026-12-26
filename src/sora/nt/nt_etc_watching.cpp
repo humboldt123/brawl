@@ -550,7 +550,7 @@ public:
 struct Class_80466494_base { char pad[0x8]; };
 class Class_80466494 : public Class_80466494_base {
 public:
-    virtual void fn_801B48D8();
+    virtual void __dt__Q34nw4r3g3d24ScnGroupExGatherSelectorFv();
 };
 
 struct Class_80466B80_base { char pad[0x8]; };

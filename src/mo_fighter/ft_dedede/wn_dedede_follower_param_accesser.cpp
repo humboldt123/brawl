@@ -1,19 +1,15 @@
-#define IP_INPUT_BUTTON_RAW
-#define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
-#define WN_WEAPON_BUILDER
-#define WN_ARTICLE_NATIVE_BUILDERS
-#define WN_SHARED_ARRAYS_1
-#define WN_ARTICLE_ANIMCMD_INT
-#define FT_REL_LINK_EXTERN
-#define MT_VEC2F_CTOR_NOINLINE
-#define IP_NULL_STICK_ZERO_FIELDS
-#define SO_ARRAY_CONTRACTIBLE_DTORS_NOINLINE
+#include <types.h>
+
+// The accesser template is declared before the array templates: the compiler emits the pending members of class
+// templates last-declared-first, and the native unit has the table's destructors before the accesser's
+// getParamIndefinite.
+template <s32 FloatBase, s32 NumFloats, s32 IntBase, s32 NumInts, s32 IndefiniteBase, s32 NumIndefinites>
+class wnExtendParamAccesser;
+
 #define WN_EXTEND_PARAM_ACCESSER_NOINLINE
-#define WN_BUILD_DATA_INLINE_DTOR // BYTES: this unit owns the weak copy of the build data destructor
-#define WN_PARAM_ACCESSER_INLINE_DTOR
+#define SO_ARRAY_CONTRACTIBLE_TABLE_OUT_OF_CLASS
+#define SO_NULLABLE_INLINE_CTOR
 #define SO_PARAM_ACCESSER_DTOR_NEVER_INLINE // this unit owns the weak copy of the empty accesser base destructor
-#define SO_NULLABLE_INLINE_CTOR // BYTES: the accesser constructor takes the inline body of soNullable(bool)
-#include <wn/wn_module_accesser_builder.h>
 #include <wn/dedede/wn_dedede_follower_param_accesser.h>
 #include <so/so_module_accesser.h>
 
@@ -45,58 +41,58 @@ float wnDededeFollowerParamAccesser::getParamFloat(soModuleAccesser* acc, s32 id
         u32 variation = acc->getWorkManageModule().getInt(0x10000005);
         switch (id) {
         case 0xFA9:
-            result = m_common.at(variation).unk0;
+            result = getCommon().at(variation).unk0;
             break;
         case 0xFAA:
-            result = m_common.at(variation).unk4;
+            result = getCommon().at(variation).unk4;
             break;
         case 0xFAB:
-            result = m_common.at(variation).unkC;
+            result = getCommon().at(variation).unkC;
             break;
         case 0xFAC:
-            result = m_common.at(variation).unk24;
+            result = getCommon().at(variation).unk24;
             break;
         case 0xFAD:
-            result = m_common.at(variation).unk28;
+            result = getCommon().at(variation).unk28;
             break;
         case 0xFAE:
-            result = m_common.at(variation).unk2C;
+            result = getCommon().at(variation).unk2C;
             break;
         case 0xFAF:
-            result = m_common.at(variation).unk30;
+            result = getCommon().at(variation).unk30;
             break;
         case 0xFB0:
-            result = m_common.at(variation).unk34;
+            result = getCommon().at(variation).unk34;
             break;
         case 0xFB1:
-            result = m_common.at(variation).unk38;
+            result = getCommon().at(variation).unk38;
             break;
         case 0xFB2:
-            result = m_common.at(variation).unk3C;
+            result = getCommon().at(variation).unk3C;
             break;
         case 0xFB3:
-            result = m_common.at(variation).unk40;
+            result = getCommon().at(variation).unk40;
             break;
         case 0xFB4:
-            result = m_common.at(variation).unk44;
+            result = getCommon().at(variation).unk44;
             break;
         case 0xFB5:
-            result = m_common.at(variation).unk48;
+            result = getCommon().at(variation).unk48;
             break;
         case 0xFB6:
-            result = m_common.at(variation).unk4C;
+            result = getCommon().at(variation).unk4C;
             break;
         case 0xFB7:
-            result = m_common.at(variation).unk50;
+            result = getCommon().at(variation).unk50;
             break;
         case 0xFB8:
-            result = m_common.at(variation).unk54;
+            result = getCommon().at(variation).unk54;
             break;
         case 0xFB9:
-            result = m_common.at(variation).unk5C;
+            result = getCommon().at(variation).unk5C;
             break;
         case 0xFBA:
-            result = m_common.at(variation).unk60;
+            result = getCommon().at(variation).unk60;
             break;
         default:
             result = 0.0f;
@@ -114,31 +110,31 @@ s32 wnDededeFollowerParamAccesser::getParamInt(soModuleAccesser* acc, s32 id, s3
         u32 variation = acc->getWorkManageModule().getInt(0x10000005);
         switch (id) {
         case 0x5DC7:
-            result = m_common.at(variation).unk8;
+            result = getCommon().at(variation).unk8;
             break;
         case 0x5DC8:
-            result = m_common.at(variation).unk10;
+            result = getCommon().at(variation).unk10;
             break;
         case 0x5DC9:
-            result = m_common.at(variation).unk14;
+            result = getCommon().at(variation).unk14;
             break;
         case 0x5DCA:
-            result = m_common.at(variation).unk18;
+            result = getCommon().at(variation).unk18;
             break;
         case 0x5DCB:
-            result = m_common.at(variation).unk1C;
+            result = getCommon().at(variation).unk1C;
             break;
         case 0x5DCC:
-            result = m_common.at(variation).unk20;
+            result = getCommon().at(variation).unk20;
             break;
         case 0x5DCD:
-            result = m_common.at(variation).unk58;
+            result = getCommon().at(variation).unk58;
             break;
         case 0x5DCE:
-            result = m_common.at(variation).unk64;
+            result = getCommon().at(variation).unk64;
             break;
         case 0x5DCF:
-            result = m_common.at(variation).unk68;
+            result = getCommon().at(variation).unk68;
             break;
         default:
             result = 0;

@@ -1,29 +1,9 @@
 #pragma once
 
 #include <StaticAssert.h>
-#include <gr/gr_yakumono.h>
+#include <gr/gr_yakumono_switch.h>
 #include <so/collision/so_collision_hit_part.h>
 #include <types.h>
-
-// HYPOTHESIS: The switch base of the Subspace switches (sora_melee gr_yakumono_switch.o, not decompiled yet). Only the
-// layout and the virtuals it adds to grYakumono are declared.
-class grYakumonoSwitch : public grYakumono {
-protected:
-    u32 unk150;          // 0x150
-    int m_switchState;   // 0x154, HYPOTHESIS: 1 while the switch is on
-    float m_onTimer;     // 0x158
-    void* m_switchData;  // 0x15C
-
-public:
-    grYakumonoSwitch(bool* isOn, const char* taskName);
-    virtual ~grYakumonoSwitch();
-    virtual void update(float deltaFrame);
-    virtual void setInitializeFlag();
-    virtual void judgeTriggerState();
-    virtual void setOn(int isTrigger);
-    virtual void setOff(int isTrigger);
-};
-static_assert(sizeof(grYakumonoSwitch) == 0x160, "Class is wrong size!");
 
 // HYPOTHESIS: The type name is from the sora_adv_stage map (createGimmickFunc<25grGimmickAttackSwitchData, ...>); only the
 // word whose address onDamage passes on is placed.

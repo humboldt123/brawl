@@ -2,7 +2,7 @@
 #include <ft/ft_status_uniq_process_gimmick.h>
 #include <so/so_module_accesser.h>
 
-inline soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, u8 a, u8 b, bool c, u8 d) :
+inline soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, bool a, bool b, bool c, bool d) :
     m_kind(kind), m_frame(frame), m_rate(rate), _12(a), _13(b), _14(c), _15(d) { }
 
 void ftStatusUniqProcessGimmickLadder::initLadderEnd(soModuleAccesser* moduleAccesser, soGimmickLadderEventArgs* info) {
@@ -16,6 +16,15 @@ void ftStatusUniqProcessGimmickLadder::initLadderEnd(soModuleAccesser* moduleAcc
     moduleAccesser->getWorkManageModule().setFloat(info->m_upperNodePos.m_y, 0x21000007);
     moduleAccesser->getWorkManageModule().setFloat(pos.m_x, 0x21000008);
     moduleAccesser->getWorkManageModule().setFloat(pos.m_y, 0x21000009);
+}
+
+// TODO: clean up, give variables real names
+namespace jj_177E80 {
+extern "C" void adjustLadderMovement__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserff(void*, void*, float, float);
+
+extern "C" void execLadderEnd__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserP24soGimmickLadderEventArgs(void* a, void* b, float* c) {
+    adjustLadderMovement__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserff(a, b, c[2], c[3]);
+}
 }
 
 void ftStatusUniqProcessGimmickLadder::fixPosLadderEnd(soModuleAccesser* moduleAccesser, soGimmickLadderEventArgs* info) {
@@ -37,16 +46,6 @@ void ftStatusUniqProcessGimmickLadder::fixPosLadderEnd(soModuleAccesser* moduleA
 }
 
 // TODO: clean up, give variables real names
-namespace jj_177E80 {
-extern "C" void adjustLadderMovement__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserff(void*, void*, float, float);
-
-extern "C" void execLadderEnd__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserP24soGimmickLadderEventArgs(void* a, void* b, float* c) {
-    adjustLadderMovement__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserff(a, b, c[2], c[3]);
-}
-}
-
-// TODO: clean up, give variables real names
 namespace jj_178030 {
 extern "C" void exitLadderEnd__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesser(void) {}
 }
-

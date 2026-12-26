@@ -9,9 +9,9 @@
 #include <so/work/so_work_manage_module_impl.h>
 #include <types.h>
 
-// grCollStatus::getOttottoRecoveryPos (main DOL, getOttottoRecoveryPos__12grCollStatusFP5Vec3ff): writes the position the fighter is put back at when it
+// grCollStatus::getOttottoRecoveryPos (main DOL, getOttottoRecoveryPos__12grCollStatusCFP5Vec3ff): writes the position the fighter is put back at when it
 // starts teetering on a ledge. The BrawlHeaders class cannot be extended, so it is called through its symbol.
-extern "C" void getOttottoRecoveryPos__12grCollStatusFP5Vec3ff(grCollStatus* collStatus, Vec3f* out, float rate);
+extern "C" void getOttottoRecoveryPos__12grCollStatusCFP5Vec3ff(grCollStatus* collStatus, Vec3f* out, float rate);
 
 // Teetering on the edge of a platform (statuses 0x7C start and 0x7D wait).
 class ftStatusUniqProcessOttotto : public soStatusUniqProcess {
@@ -32,7 +32,7 @@ void ftStatusUniqProcessOttotto::initStatus(soModuleAccesser* moduleAccesser) {
         if (!moduleAccesser->getGroundModule().getConditionChecker()->isConditionNoCliffStop(moduleAccesser)) {
             Vec3f pos = moduleAccesser->getPostureModule().getPos();
             Vec3f recovery;
-            getOttottoRecoveryPos__12grCollStatusFP5Vec3ff(moduleAccesser->getGroundModule().getCollStatus(0), &recovery, 1.6f);
+            getOttottoRecoveryPos__12grCollStatusCFP5Vec3ff(moduleAccesser->getGroundModule().getCollStatus(0), &recovery, 1.6f);
             pos.m_x = recovery.m_x;
             pos.m_y = recovery.m_y;
             moduleAccesser->getPostureModule().setPos(&pos);

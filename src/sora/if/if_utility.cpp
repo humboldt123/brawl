@@ -271,7 +271,7 @@ void removeExist__6utListFP10utListNode(void*, void*);
 
 extern char lbl_8045C41C[];
 extern char lbl_8045C4BC[];
-extern char lbl_8045B4B8[];
+extern char __vt__Q27utility8AutoFile[];
 extern char lbl_8049E550[];
 extern char* g_gfApplication;
 extern char* g_gfSceneRoot;
@@ -308,7 +308,7 @@ void* fn_800FB8BC(void* self, int arg1) {
                 *(signed char*)(s + 0x74) = 0;
 
                 if ((void*)(s + 0x5C) != 0) {
-                    *(void**)(s + 0x68) = lbl_8045B4B8;
+                    *(void**)(s + 0x68) = __vt__Q27utility8AutoFile;
 
                     if (*(unsigned char*)(s + 0x70) != 0) {
                         if (isReady__14gfFileIOHandleCFv(s + 0x6C)) {

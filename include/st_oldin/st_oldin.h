@@ -53,8 +53,7 @@ struct stOldinSeq {
     int m_tag;
     int m_line;
 
-    stOldinSeq(int tag) : m_tag(tag), m_line(0) { }
-    stOldinSeq(int tag, int line) : m_tag(tag), m_line(line) { }
+    stOldinSeq(const int& tag = 0, int line = 0) : m_tag(tag), m_line(line) { }
 };
 
 // The numbers the stage is tuned with. HYPOTHESIS: names follow the use in the stage functions.
@@ -167,7 +166,7 @@ public:
     virtual bool isBamperVector() { return true; }
     virtual GXColor getFinalTechniqColor() { return nw4r::ut::Color(0x14000496); }
 
-    void LordBullboStart(Matrix* matrix, bool full);
+    void LordBullboStart(const Matrix* matrix, bool full);
     void LordBullboUpdate(float deltaFrame);
     void KingBlublinUpdate(float deltaFrame);
     void BulblinUpdate(float deltaFrame);

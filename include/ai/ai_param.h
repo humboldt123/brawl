@@ -12,9 +12,11 @@ struct tag_AI_ATK_DATA {
     char unk2[2];
     u16 m_firstFrame; // 0x04: HYPOTHESIS: first frame the attack can hit (aiStat::update)
     u16 m_lastFrame;  // 0x06: HYPOTHESIS: last frame the attack can hit
-    char unk8[4];
-    float m_unkC;     // 0x0C: HYPOTHESIS: the reach of the attack
-    char unk10[8];
+    // 0x08-0x17: HYPOTHESIS: the box that the attack covers, from the character's position, x along its facing.
+    float m_nearX;    // 0x08
+    float m_unkC;     // 0x0C: its far side: the reach of the attack
+    float m_bottomY;  // 0x10
+    float m_topY;     // 0x14
 };
 
 // ATKD block header followed by its entries.
@@ -181,11 +183,14 @@ public:
     // HYPOTHESIS: the last argument is unused.
     u16 get_act_list_id(int list, u8* hold, u8* mode, u8* param, bool unk);
     u16 enum_act_list_id(int list, int n); // HYPOTHESIS: the n-th enabled action of an action list (0 = none)
+    // Whether condition `kind` holds for the character and its target. HYPOTHESIS: the parameter types and names (the
+    // name comes from the class::method census).
+    int chk_situation(u8 kind, aiChrIdx* chr, aiChrIdx* targetIdx);
     int select_situation(int start, int end, aiChrIdx* chr, aiChrIdx* target); // HYPOTHESIS: parameter types from chk_situation's use
 
     // Picks the next action for the situation. HYPOTHESIS: parameter names and types (aiInput::md_return passes the CPU
     // type's flags m_unk116 and whether the CPU type is 0x1A).
-    u16 select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 flags, aiAct* act, int unk);
+    u32 select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 flags, aiAct* act, int unk);
 
     static bool check_revision(char* data);
     static float get_down_atk_r(aiChrIdx* chr);

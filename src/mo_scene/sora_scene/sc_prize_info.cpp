@@ -12,6 +12,7 @@
 #include <mu/mu_menuroot.h>
 #include <mu/mu_prize_wnd.h>
 #include <nw4r/g3d/g3d_resfile.h>
+#include <sc/sc_prize_info.h>
 #include <sr/sr_common.h>
 #include <string.h>
 #include <types.h>
@@ -28,22 +29,6 @@ struct scPrizeEntry {
 };
 static scPrizeEntry s_prizeHidden(0xFF, 0);
 static scPrizeEntry s_prizeShown(0xFF, 1);
-
-// A file of the menu that is read when the scene starts (the handle is the only thing it holds).
-struct scNetFileHandle : gfFileIOHandle {
-    scNetFileHandle() { m_request = NULL; }
-};
-
-// A prize that the scene was told to show (12 bytes): what kind of prize it is (0 and 1 are the figures and stickers named by a
-// 16-bit number, 2 carries a flag next to the number, 3 and 4 are named by a plain number).
-struct scPrizeListEntry {
-    int m_kind;
-    union {
-        u16 m_shortId;
-        int m_id;
-    };
-    u8 m_flag;
-};
 
 // HYPOTHESIS: the entry that the prize window takes (muPrizeWndEntry has the same four words), written the way each kind needs it.
 struct scPrizeWndEntry {
@@ -63,52 +48,12 @@ struct scPrizeWndEntry {
 extern "C" void fn_800C1B20(muPrizeWndTask* task, scPrizeWndEntry* entry);
 extern "C" void fn_800C07D0(muPrizeWndTask* task);
 
-// The scene of the prize information (module sora_scene): reads the files of the prize window, makes the scene root and leaves
-// the window itself to a task that the scene makes later.
-class scPrizeInfo : public muMenu {
-public:
-    u8 m_unk350[0x35C - 0x350];
-    int m_step;                         // 0x35C 0: waits for the files, 2: makes the window, 3: waits until it is over
-    MenuRoot* m_root;                   // 0x360
-    void* m_buf364;                     // 0x364 the buffers of the menu
-    void* m_buf368;
-    gfTask* m_task;                     // 0x36C the prize window
-    int m_unk370;
-    u8 m_unk374[0xC0];                  // 0x374
-    scNetFileHandle m_files[3];         // 0x434 the files of the menu (the last one is the camera)
-    u8 m_unk440;
-    int m_unk444;
-    s16 m_unk448;
-    s16 m_unk44A;
-    int m_unk44C;
-    int m_unk450;
-    int m_unk454;
-
-    scPrizeInfo();
-    static scPrizeInfo* create();
-    virtual void start();
-    virtual s32 process();
-    virtual s32 exit();
-    // Fills the window with the prizes.
-    void setupPrizes();
-    // Tells whether all the files are read.
-    bool isAllReady() {
-        for (int i = 0; i < 3; i++) {
-            if (!m_files[i].isReady()) {
-                return false;
-            }
-        }
-        return true;
-    }
-};
-static_assert(sizeof(scPrizeInfo) == 0x458, "Class is wrong size!");
-
 scPrizeInfo* scPrizeInfo::create() {
     return new (Heaps::GlobalMode) scPrizeInfo();
 }
 
 scPrizeInfo::scPrizeInfo()
-    : muMenu("scPrizeInfo"), m_step(0), m_root(NULL), m_buf364(NULL), m_buf368(NULL), m_task(NULL), m_unk370(0) {
+    : muMenu("scPrizeInfo"), m_step(0), m_root(NULL), m_buf364(NULL), m_buf368(NULL), m_task(NULL), m_numPrizes(0) {
     m_unk440 = 0;
     m_unk444 = 0;
     m_unk448 = 1;
@@ -117,7 +62,7 @@ scPrizeInfo::scPrizeInfo()
     m_unk450 = 9;
     m_unk454 = 0;
     m_buf364 = NULL;
-    memset(m_unk374, 0, sizeof(m_unk374));
+    memset(m_prizes, 0, sizeof(m_prizes));
 }
 
 void scPrizeInfo::start() {
@@ -160,8 +105,8 @@ s32 scPrizeInfo::exit() {
 // TODO(match): 83.6%, the code is the same but the saved registers rotate: the target keeps the list pointer and the index in r30/r31
 // (this in r29, the kinds 0..4 in r24..r28); ours puts this in r31.
 void scPrizeInfo::setupPrizes() {
-    scPrizeListEntry* prizes = reinterpret_cast<scPrizeListEntry*>(m_unk374);
-    for (int i = 0; i < m_unk370; i++, prizes++) {
+    scPrizeListEntry* prizes = m_prizes;
+    for (int i = 0; i < m_numPrizes; i++, prizes++) {
         switch (prizes->m_kind) {
         case 0: {
             muPrizeWndTask* task = static_cast<muPrizeWndTask*>(m_task);

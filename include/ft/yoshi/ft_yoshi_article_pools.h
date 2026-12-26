@@ -76,7 +76,9 @@ typedef soInstancePool<ftYoshiStarInfo, soLineInvertHierarchy<ftYoshiArticleList
 // HYPOTHESIS: soArticleMediatorImpl<type list of the pools, founder>: the original takes more arguments.
 template <class PoolList, class Founder>
 class soArticleMediatorImpl : public soArticleMediator {
+public: // the slot members of ft_yoshi.cpp read the pools
     ftYoshiArticlePools m_pools;
+private:
     u8 m_autoRecycle;
 public:
     soArticleMediatorImpl(soModuleAccesser* acc) : soArticleMediator(acc), m_pools(acc), m_autoRecycle(false) { }

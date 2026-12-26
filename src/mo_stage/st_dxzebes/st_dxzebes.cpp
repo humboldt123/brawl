@@ -1,3 +1,6 @@
+// BYTES: grWEUpdate is the only function of this unit that adds vectors; its sums load both left halves first.
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
 #include <cm/cm_camera_controller.h>
 #include <cm/cm_quake.h>
 #include <ec/ec_mgr.h>
@@ -186,38 +189,35 @@ void stDxZebes::createObj() {
     addGround(grMadein::create(0xD, "", "ashitar3", Heaps::StageInstance));
 
     // The acid hurts fighters that touch it.
-    Vec3f attackPos;
-    attackPos.m_y = 0.0f;
-    attackPos.m_x = 600.0f;
-    attackPos.m_z = 0.0f;
+    Vec3f attackPos(600.0f, 0.0f, 0.0f);
     grMadein* acidAttack = grMadein::create(0xF, "", "acid attack", Heaps::StageInstance);
     addGround(acidAttack);
     acidAttack->setAttack(15.0f, &attackPos);
     acidAttack->setAttackPreset(grMadein::Attack_Overwrite);
     soCollisionAttackData* attack = acidAttack->getOverwriteAttackData();
-    attack->m_power = 0xE;
-    attack->m_size = 16.0f;
-    attack->m_vector = 90;
     attack->m_reactionEffect = 0x23;
     attack->m_reactionFix = 0;
     attack->m_reactionAdd = 110;
+    attack->m_power = 0xE;
+    attack->m_vector = 90;
+    attack->m_nodeIndex = 0;
+    attack->m_size = 16.0f;
     attack->m_offsetPos.m_x = attackPos.m_x;
     attack->m_offsetPos.m_y = attackPos.m_y;
     attack->m_offsetPos.m_z = attackPos.m_z;
-    attack->m_nodeIndex = 0;
     attack->m_attribute = soCollisionAttackData::Attribute_Fire;
     attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_targetLr = 0;
-    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
     attack->m_noScale = 0;
     attack->m_soundLevel = soCollisionAttackData::Sound_Level_Medium;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Fire;
+    attack->m_isDirect = 0;
+    attack->m_targetLr = 0;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_isShieldable = 0;
     attack->m_isReflectable = 0;
     attack->m_isAbsorbable = 0;
-    attack->m_isDirect = 0;
     attack->m_serialHitFrame = 60;
     attack->m_isInvalidInvincible = 0;
     attack->m_isInvalidXlu = 0;
@@ -283,9 +283,11 @@ void stDxZebes::createObj() {
         shaft->m_calcWorldCallBack.m_nodeCallbackDatas[2].m_flags = 0x10;
     }
 
+    Ground* ground;
+    u32 i = 0;
     u32 groundNum = getGroundNum();
-    for (u32 i = 0; i != groundNum; i++) {
-        Ground* ground = getGround(i);
+    for (; i != groundNum; i++) {
+        ground = getGround(i);
         if (ground != NULL) {
             ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
             static_cast<grMadein*>(ground)->initializeEntity();
@@ -374,8 +376,8 @@ void stDxZebes::update(float deltaFrame) {
                 black.g = 0;
                 black.b = 0;
                 black.a = 0xFF;
-                m_flagFade = false;
                 m_fadeTimer = 480.0f;
+                m_flagFade = false;
                 GXColor fill = black;
                 int handle = g_efScreen->requestFill(60.0f, 0, 0, &fill);
                 reinterpret_cast<u8&>(m_screenHandle) = (u32)handle >> 24;
@@ -391,18 +393,15 @@ void stDxZebes::update(float deltaFrame) {
 
     // The cells follow their ground models; a cell that was hit pops.
     for (int i = 0; i < 20; i++) {
+        Vec3f pos(m_cells[i].m_x, m_cells[i].m_y, 0.0f);
         Vec3f scale;
-        Vec3f pos;
-        pos.m_x = m_cells[i].m_x;
-        pos.m_y = m_cells[i].m_y;
-        pos.m_z = 0.0f;
         float size = 0.85f * m_cells[i].m_size;
         scale.m_x = size;
         scale.m_y = size;
         scale.m_z = size;
         m_cells[i].m_ground->setScale(&scale);
         m_cells[i].m_ground->setPos(&pos);
-        if (m_cells[i].m_ground->isHit() == 1 && m_cells[i].m_state == 1 && i != 0 && i != 6) {
+        if (m_cells[i].m_ground->isHit() == 1u && m_cells[i].m_state == 1 && i != 0 && i != 6) {
             m_cells[i].m_state = 2;
             m_cellDelay = 120;
             m_cells[i].m_targetSize = 0.001f;
@@ -419,7 +418,8 @@ void stDxZebes::update(float deltaFrame) {
             hitSpeed.m_x = *reinterpret_cast<float*>(hitInfo + 0x30);
             hitSpeed.m_y = *reinterpret_cast<float*>(hitInfo + 0x34);
             u8* hitInfo2 = *reinterpret_cast<u8**>(reinterpret_cast<u8*>(ZEBES_GROUND(0xC + i)) + 0x160);
-            m_shaft[i].m_strength += *reinterpret_cast<float*>(hitInfo2 + 0x28);
+            float power = *reinterpret_cast<float*>(hitInfo2 + 0x28);
+            m_shaft[i].m_strength += power;
             if (hitSpeed.m_x > 0.0f) {
                 m_shaft[i].m_velocity = 0.5f + hitSpeed.m_x;
             } else {
@@ -432,8 +432,10 @@ void stDxZebes::update(float deltaFrame) {
     updateBirdman(deltaFrame);
 
     // The platform with the acid attack follows the acid.
-    Vec3f acidPos = ZEBES_GROUND(0)->getPos();
-    Vec3f attackPos(-300.0f, acidPos.m_y - 75.0f, acidPos.m_z);
+    Vec3f attackPos;
+    attackPos = ZEBES_GROUND(0)->getPos();
+    attackPos.m_x = -300.0f;
+    attackPos.m_y += -75.0f;
     ZEBES_GROUND(0xB)->setPos(&attackPos);
 
     Vec3f nodePos(0.0f, 0.0f, 0.0f);
@@ -602,15 +604,17 @@ bool stDxZebes::grZebesCellUpdateOne(int index) {
 
 // Moves all cells: the chain keeps its links together, the floating ones push each other apart.
 bool stDxZebes::grZebesCellUpdate() {
+    int i;
     bool result = false;
-    for (int i = 0; i < 20; i++) {
+    int j;
+    for (i = 0; i < 20; i++) {
         if (m_cells[i].m_state != 0) {
             if (grZebesCellUpdateOne(i)) {
                 result = true;
             }
         }
     }
-    for (int i = 0; i < 20; i++) {
+    for (i = 0; i < 20; i++) {
         if (m_cells[i].m_state != 0) {
             m_cells[i].m_velX = 0.0f;
             m_cells[i].m_velY = -0.1f;
@@ -618,20 +622,21 @@ bool stDxZebes::grZebesCellUpdate() {
     }
 
     // The chain: every link is pulled towards its neighbours.
-    for (int i = 0; i < 7; i++) {
+    for (i = 0; i < 7; i++) {
         if (m_cells[i].m_state == 1 || m_cells[i].m_state == 4) {
             int links = 0;
             if (i != 0 && i != 6) {
                 float pullX = 0.0f;
                 float pullY = 0.0f;
+                j = i + 1;
                 stDxZebesCell* previous = &m_cells[i - 1];
                 if (previous->m_state != 0) {
                     float dx = previous->m_x - m_cells[i].m_x;
                     float dy = previous->m_y - m_cells[i].m_y;
                     float distance = mtSqrtf(dx * dx + dy * dy);
                     if (distance > 3.5f) {
-                        float directionX = dx / distance;
                         float excess = distance - 3.5f;
+                        float directionX = dx / distance;
                         float directionY = dy / distance;
                         if (excess > 0.4f) {
                             excess = 0.4f;
@@ -641,14 +646,14 @@ bool stDxZebes::grZebesCellUpdate() {
                     }
                     links = 1;
                 }
-                stDxZebesCell* next = &m_cells[i + 1];
+                stDxZebesCell* next = &m_cells[j];
                 if (next->m_state != 0) {
                     float dx = next->m_x - m_cells[i].m_x;
                     float dy = next->m_y - m_cells[i].m_y;
                     float distance = mtSqrtf(dx * dx + dy * dy);
                     if (distance > 3.5f) {
-                        float directionX = dx / distance;
                         float excess = distance - 3.5f;
+                        float directionX = dx / distance;
                         float directionY = dy / distance;
                         if (excess > 0.4f) {
                             excess = 0.4f;
@@ -669,9 +674,9 @@ bool stDxZebes::grZebesCellUpdate() {
     }
 
     // Cells push each other away when they are too close.
-    for (int i = 0; i < 19; i++) {
+    for (i = 0; i < 19; i++) {
         if (m_cells[i].m_state != 0) {
-            for (int j = i + 1; j < 20; j++) {
+            for (j = i + 1; j < 20; j++) {
                 if (m_cells[j].m_state != 0) {
                     float dx = m_cells[j].m_x - m_cells[i].m_x;
                     float dy = m_cells[j].m_y - m_cells[i].m_y;
@@ -686,11 +691,13 @@ bool stDxZebes::grZebesCellUpdate() {
                         distance = 0.001f;
                     }
                     if (distance < near) {
-                        float push = ((near / distance) - 1.0f) * 0.5f;
+                        float pushX;
+                        float pushY;
+                        float push = ((near / distance) - 1.0f) / 2.0f;
                         push *= 0.9f;
                         if (i >= 7) {
-                            float pushY = -dy * push;
-                            float pushX = -dx * push;
+                            pushX = -dx * push;
+                            pushY = -dy * push;
                             if (pushY < 0.0f) {
                                 pushY = 0.0f;
                             }
@@ -698,8 +705,8 @@ bool stDxZebes::grZebesCellUpdate() {
                             m_cells[i].m_velY += pushY;
                         }
                         if (j >= 7) {
-                            float pushY = dy * push;
-                            float pushX = dx * push;
+                            pushX = dx * push;
+                            pushY = dy * push;
                             if (pushY < 0.0f) {
                                 pushY = 0.0f;
                             }
@@ -709,12 +716,16 @@ bool stDxZebes::grZebesCellUpdate() {
                     } else if (!(distance < mid) && distance < far) {
                         float pull = 0.02f / distance;
                         if (i >= 7) {
-                            m_cells[i].m_velX += dx * pull;
-                            m_cells[i].m_velY += dy * pull;
+                            float pullX = dx * pull;
+                            float pullY = dy * pull;
+                            m_cells[i].m_velX += pullX;
+                            m_cells[i].m_velY += pullY;
                         }
                         if (j >= 7) {
-                            m_cells[j].m_velX += -dx * pull;
-                            m_cells[j].m_velY += -dy * pull;
+                            float pullX = -dx * pull;
+                            float pullY = -dy * pull;
+                            m_cells[j].m_velX += pullX;
+                            m_cells[j].m_velY += pullY;
                         }
                     }
                 }
@@ -723,7 +734,7 @@ bool stDxZebes::grZebesCellUpdate() {
     }
 
     // Move the cells, keep them inside the box and slow them down.
-    for (int i = 0; i < 20; i++) {
+    for (i = 0; i < 20; i++) {
         if (m_cells[i].m_state != 0) {
             if (i == 0) {
                 m_cells[i].m_velX = 0.0f;
@@ -736,8 +747,8 @@ bool stDxZebes::grZebesCellUpdate() {
                 m_cells[i].m_x = m_bounds[3].m_x;
                 m_cells[i].m_y = m_bounds[3].m_y;
             } else {
-                float newY = m_cells[i].m_y + m_cells[i].m_velY;
                 float newX = m_cells[i].m_x + m_cells[i].m_velX;
+                float newY = m_cells[i].m_y + m_cells[i].m_velY;
                 if (newY < m_bounds[0].m_y && newX < m_bounds[0].m_x) {
                     if (m_cells[i].m_y >= m_bounds[0].m_y) {
                         newY = m_bounds[0].m_y;
@@ -806,13 +817,14 @@ void stDxZebes::grZebesCellRebirth() {
 
 // Sets up the box the cells live in and the first 16 cells, then lets them settle.
 void stDxZebes::grZebesCellInit() {
+    float sizes[7] = {1.0f, 1.1f, 1.0f, 1.2f, 1.1f, 1.0f, 1.0f};
+    int i;
     m_cellDelay = 0;
     m_mapState = 0;
     m_cellRespawnTimer = 0;
-    for (int i = 0; i < 20; i++) {
+    for (i = 0; i < 20; i++) {
         m_cells[i].m_state = 0;
     }
-    float sizes[7] = {1.0f, 1.1f, 1.0f, 1.2f, 1.1f, 1.0f, 1.0f};
     Vec3f p0(7.59f, 2.5f, 0.0f);
     Vec3f p1(24.05f, 2.2f, 0.0f);
     Vec3f p2(8.2f, -4.55f, 0.0f);
@@ -821,28 +833,28 @@ void stDxZebes::grZebesCellInit() {
     m_bounds[3] = p3;
     m_bounds[0] = p0;
     m_bounds[1] = p1;
-    m_bounds[2].m_x = p2.m_x * 1.07f;
-    m_bounds[2].m_y = p2.m_y * 1.07f;
-    m_bounds[3].m_x = p3.m_x * 1.07f;
-    m_bounds[3].m_y = p3.m_y * 1.07f;
-    m_bounds[0].m_x = p0.m_x * 1.07f;
-    m_bounds[0].m_y = p0.m_y * 1.07f;
-    m_bounds[1].m_x = p1.m_x * 1.07f;
-    m_bounds[1].m_y = p1.m_y * 1.07f;
-    float stepX = (m_bounds[3].m_x - m_bounds[2].m_x) / 6.0f;
-    float stepY = (m_bounds[3].m_y - m_bounds[2].m_y) / 6.0f;
-    for (int i = 0; i < 7; i++) {
-        grZebesCellAdd(i, m_bounds[2].m_x + stepX * (float)i, m_bounds[2].m_y + stepY * (float)i, sizes[i], 1);
+    m_bounds[2].m_x *= 1.07f;
+    m_bounds[2].m_y *= 1.07f;
+    m_bounds[3].m_x *= 1.07f;
+    m_bounds[3].m_y *= 1.07f;
+    m_bounds[0].m_x *= 1.07f;
+    m_bounds[0].m_y *= 1.07f;
+    m_bounds[1].m_x *= 1.07f;
+    m_bounds[1].m_y *= 1.07f;
+    float startX = m_bounds[2].m_x;
+    float startY = m_bounds[2].m_y;
+    float spanX = m_bounds[3].m_x - startX;
+    float spanY = m_bounds[3].m_y - startY;
+    for (i = 0; i < 7; i++) {
+        grZebesCellAdd(i, startX + spanX / 6.0f * (float)i, startY + spanY / 6.0f * (float)i, sizes[i], 1);
         if (i == 0 || i == 6) {
             m_cells[i].m_ground->setVisibility(0);
         }
     }
-    float left = m_bounds[2].m_x;
-    float width = m_bounds[1].m_x - left;
+    float innerX = 3.5f + m_bounds[2].m_x;
     float bottom = m_bounds[2].m_y;
+    float innerW = m_bounds[1].m_x - m_bounds[2].m_x - 7.0f;
     float height = m_bounds[1].m_y - bottom;
-    float innerX = 3.5f + left;
-    float innerW = width - 7.0f;
     grZebesCellAdd(7, innerX + 0.5f * innerW, bottom + 0.5f * height, 1.0f, 1);
     grZebesCellAdd(8, innerX + 0.2f * innerW, bottom + 0.8f * height, 1.2f, 1);
     grZebesCellAdd(9, innerX + 0.8f * innerW, bottom + 0.2f * height, 1.1f, 1);
@@ -852,7 +864,7 @@ void stDxZebes::grZebesCellInit() {
     grZebesCellAdd(13, innerX + 0.5f * innerW, bottom + 0.9f * height, 1.3f, 1);
     grZebesCellAdd(14, innerX + 0.6f * innerW, bottom + height, 1.1f, 1);
     grZebesCellAdd(15, innerX + 0.2f * innerW, bottom + height, 1.0f, 1);
-    for (int i = 0; i < 100; i++) {
+    for (i = 0; i < 100; i++) {
         grZebesCellUpdate();
     }
 }
@@ -1112,6 +1124,7 @@ void stDxZebes::grZebesWaterProc() {
 void stDxZebes::grZebesMapProc() {
     grZebesShaftUpdate(9, &m_shaft[0], 2, 0xC);
     grZebesShaftUpdate(0xA, &m_shaft[1], 4, 0xD);
+    grCollision* collision;
     int shaftState = m_shaft[0].m_state;
     if (m_lastShaftState != shaftState) {
         m_lastShaftState = shaftState;
@@ -1192,6 +1205,9 @@ void stDxZebes::grZebesMapProc() {
     }
 
     // While the organism is whole its body is solid: the top of the cells makes the surface of the collision.
+    // MATCH-ONLY: nothing reads these two corners (the values grZebesCellInit gives m_bounds), but the original stores them.
+    Vec3f corner2(8.2f, -4.55f, 0.0f);
+    Vec3f corner0(7.59f, 2.5f, 0.0f);
     if (m_mapState == 0) {
         float cellWidth = (m_bounds[1].m_x - m_bounds[0].m_x) / 5.0f;
         float top[6];
@@ -1202,8 +1218,8 @@ void stDxZebes::grZebesMapProc() {
         for (int i = 0; i < 20; i++) {
             if (m_cells[i].m_state == 1) {
                 float relative = m_cells[i].m_x - m_bounds[0].m_x;
-                float surface = m_cells[i].m_y + 1.8f * m_cells[i].m_size;
                 float lower = relative - 0.9f;
+                float surface = m_cells[i].m_y + 1.8f * m_cells[i].m_size;
                 float upper = 0.9f + relative;
                 int bucket = (int)(0.5f + lower / cellWidth);
                 if (bucket > 5) {
@@ -1227,10 +1243,12 @@ void stDxZebes::grZebesMapProc() {
                 }
             }
         }
-        edge[0] = 9.19023f;
-        top[0] = 1.3000501f;
-        edge[5] = 24.77157f;
-        top[5] = 1.2914901f;
+        Vec3f first(9.19023f, 1.3000501f, 0.0f);
+        Vec3f last(24.77157f, 1.2914901f, 0.0f);
+        edge[0] = first.m_x;
+        top[0] = first.m_y;
+        edge[5] = last.m_x;
+        top[5] = last.m_y;
         for (int i = 0; i < 5; i++) {
             if (i != 0) {
                 if (top[i] < top[i + 1] - cellWidth) {
@@ -1244,7 +1262,7 @@ void stDxZebes::grZebesMapProc() {
             }
         }
         ZEBES_GROUND(0xE)->setEnableCollisionStatus(true);
-        grCollision* collision = ZEBES_GROUND(0xE)->m_collision;
+        collision = ZEBES_GROUND(0xE)->m_collision;
         grCollisionJoint* joint = collision->getJoint(0);
         joint->m_0x54_6 = joint->m_0x54_4 = true;
         float* vertices = reinterpret_cast<float*>(collision->getJoint(0)->m_vtxDatas);
@@ -1286,31 +1304,33 @@ void stDxZebes::grZebesBGProc() {
 
 // Places the effects of a line where its segments cross the height of the acid; returns how many do.
 int stDxZebes::grWEUpdate(float height, stDxZebesAcidLine* line, Vec3f* offset) {
+    int i;
     int active = 0;
     Vec3f* source = line->m_source;
     Vec3f* destination = line->m_points;
-    for (int i = 0; i < line->m_count; i++) {
+    for (i = 0; i < line->m_count; i++) {
         destination[0] = source[0] + *offset;
         destination[1] = source[1] + *offset;
         source += 2;
         destination += 2;
     }
-    Vec3f* points = line->m_points;
-    for (int i = 0; i < line->m_count; i++, points += 2) {
-        Vec3f* a = &points[0];
-        Vec3f* b = &points[1];
+    destination = line->m_points;
+    for (i = 0; i < line->m_count; i++, destination += 2) {
+        Vec3f* a = &destination[0];
+        Vec3f* b = &destination[1];
         if (!((a->m_y > height && b->m_y > height) || (a->m_y < height && b->m_y < height))) {
             Vec3f pos;
             float delta = b->m_y - a->m_y;
-            if (__fabsf(delta) > 0.0001f) {
+            float length = __fabsf(delta);
+            if (length > 0.0001f) {
                 float t = (height - a->m_y) / delta;
-                pos.m_y = height;
                 pos.m_x = a->m_x + t * (b->m_x - a->m_x);
+                pos.m_y = height;
                 pos.m_z = a->m_z + t * (b->m_z - a->m_z);
             } else {
                 float t = randf();
-                pos.m_y = height;
                 pos.m_x = a->m_x + t * (b->m_x - a->m_x);
+                pos.m_y = height;
                 pos.m_z = a->m_z + t * (b->m_z - a->m_z);
             }
             if (line->m_effects[i] == (u32)-1) {

@@ -46,10 +46,10 @@ static inline void grEarthLotCreateStageItem(itManager* items, itGenId genId, Ve
 // square root, and zero for a vector of nothing).
 static inline float grEarthVecLength(Vec3f* v) {
     float lengthSq = v->m_z * v->m_z + v->m_x * v->m_x + v->m_y * v->m_y;
-    if (1.17549435e-38f < __fabsf(lengthSq)) {
-        return lengthSq * rsqrtf(lengthSq);
+    if (__fabsf(lengthSq) <= 1.17549435e-38f) {
+        return 0.0f;
     }
-    return 0.0f;
+    return lengthSq * rsqrtf(lengthSq);
 }
 
 // sora_melee functions that have no names yet.

@@ -1,4 +1,6 @@
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
+#define MT_VEC3F_ADD_FRESH_REGS // BYTES: register order of the vector sums, see mt_vector.h
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
 #define YK_STAGE_FULL // ... and the ones of the hit objects with an attack module and an event observer
 #define YK_CLTARGET_4_FIRST // the clTarget constructor writes the second member first in this REL
@@ -161,22 +163,22 @@ void grEarthOniyon::updateMove(float deltaFrame) {
             setVisibility(1);
             break;
         case 0x11:
-            if (getMotionFrame(0) < m_frameCount) {
-                if (m_frameCount - 250.0f <= getMotionFrame(0) && m_motion == 7 && m_seHandle < 0) {
+            if (getMotionFrame(0) >= m_frameCount) {
+                if (m_motion != 0) {
+                    setMotion(0, false, &m_frameCount);
                     Vec3f pos;
                     getNodePosition(&pos, m_unk1, 3);
                     m_snd.setPos(&pos);
-                    m_seHandle = m_snd.playSE(static_cast<SndID>(0x1CCA), 0, 0, -1);
+                    m_seHandle = m_snd.playSE(static_cast<SndID>(0x1CCB), 0, 0, -1);
+                } else {
+                    m_state = 0x12;
+                    m_fallSpeed = 0.0f;
                 }
-            } else if (m_motion == 0) {
-                m_state = 0x12;
-                m_fallSpeed = 0.0f;
-            } else {
-                setMotion(0, false, &m_frameCount);
+            } else if (getMotionFrame(0) >= m_frameCount - 250.0f && m_motion == 7 && m_seHandle < 0) {
                 Vec3f pos;
                 getNodePosition(&pos, m_unk1, 3);
                 m_snd.setPos(&pos);
-                m_seHandle = m_snd.playSE(static_cast<SndID>(0x1CCB), 0, 0, -1);
+                m_seHandle = m_snd.playSE(static_cast<SndID>(0x1CCA), 0, 0, -1);
             }
             break;
         case 0x12: {
@@ -202,37 +204,13 @@ void grEarthOniyon::updateMove(float deltaFrame) {
                 if (m_yakumono != NULL) {
                     m_yakumono->setHitStatus(0, 0, 0);
                 }
-                if (m_frameCount <= getMotionFrame(0)) {
+                if (getMotionFrame(0) >= m_frameCount) {
                     if (m_motion == 0) {
                         setMotion(1, false, &m_frameCount);
                     } else if (m_motion != 2) {
                         setMotion(2, true, &m_frameCount);
                     }
                 }
-            }
-            break;
-        case 0x14: {
-            if (m_hp == 0.0f) {
-                setMotion(6, false, &m_frameCount);
-            } else {
-                setMotion(5, false, &m_frameCount);
-            }
-            Vec3f pos;
-            getNodePosition(&pos, m_unk1, 3);
-            m_snd.setPos(&pos);
-            m_seHandle = m_snd.playSE(static_cast<SndID>(0x1CCD), 0, 0, -1);
-            m_posBase.m_x = m_posLeaf.m_x + m_posOffset.m_x;
-            m_posBase.m_y = m_posLeaf.m_y + m_posOffset.m_y;
-            m_posBase.m_z = m_posLeaf.m_z + m_posOffset.m_z;
-            m_posOffset.m_x = 0.0f;
-            m_posOffset.m_y = 0.0f;
-            m_posOffset.m_z = 0.0f;
-            m_state = 0x15;
-            break;
-        }
-        case 0x15:
-            if (m_frameCount <= getMotionFrame(0)) {
-                m_state = 0;
             }
             break;
         case 0x16:
@@ -249,58 +227,88 @@ void grEarthOniyon::updateMove(float deltaFrame) {
                 }
                 switch (m_itemStep) {
                 case 0:
-                    m_itemStep = m_itemStep + 1;
                     m_itemTimer = randf() * 2.0f + 3.0f;
+                    m_itemStep = m_itemStep + 1;
                     break;
                 case 1:
-                    if (m_itemTimer <= 0.0f) {
-                        makeItem();
-                        m_itemTimer = randf() * 2.0f + 3.0f;
-                        if (m_itemKind == 1) {
-                            m_itemStep = 0xFF;
-                        } else {
-                            m_itemStep = m_itemStep + 1;
-                        }
+                    if (m_itemTimer > 0.0f) {
+                        break;
+                    }
+                    makeItem();
+                    m_itemTimer = randf() * 2.0f + 3.0f;
+                    if (m_itemKind == 1) {
+                        m_itemStep = 0xFF;
+                    } else {
+                        m_itemStep = m_itemStep + 1;
                     }
                     break;
                 case 2:
-                    if (m_itemTimer <= 0.0f) {
-                        makeItem();
-                        m_itemTimer = randf() * 2.0f + 3.0f;
-                        if (m_itemKind == 2) {
-                            m_itemStep = 0xFF;
-                        } else {
-                            m_itemStep = m_itemStep + 1;
-                        }
+                    if (m_itemTimer > 0.0f) {
+                        break;
+                    }
+                    makeItem();
+                    m_itemTimer = randf() * 2.0f + 3.0f;
+                    if (m_itemKind == 2) {
+                        m_itemStep = 0xFF;
+                    } else {
+                        m_itemStep = m_itemStep + 1;
                     }
                     break;
                 case 3:
-                    if (m_itemTimer <= 0.0f) {
-                        makeItem();
-                        m_itemTimer = randf() * 2.0f + 3.0f;
-                        if (m_itemKind == 3) {
-                            m_itemStep = 0xFF;
-                        } else {
-                            m_itemStep = m_itemStep + 1;
-                        }
+                    if (m_itemTimer > 0.0f) {
+                        break;
+                    }
+                    makeItem();
+                    m_itemTimer = randf() * 2.0f + 3.0f;
+                    if (m_itemKind == 3) {
+                        m_itemStep = 0xFF;
+                    } else {
+                        m_itemStep = m_itemStep + 1;
                     }
                     break;
                 case 4:
-                    if (m_itemTimer <= 0.0f) {
-                        makeItem();
-                        m_itemTimer = randf() * 2.0f + 3.0f;
-                        if (m_itemKind == 4) {
-                            m_itemStep = 0xFF;
-                        } else {
-                            m_itemStep = m_itemStep + 1;
-                        }
+                    if (m_itemTimer > 0.0f) {
+                        break;
+                    }
+                    makeItem();
+                    m_itemTimer = randf() * 2.0f + 3.0f;
+                    if (m_itemKind == 4) {
+                        m_itemStep = 0xFF;
+                    } else {
+                        m_itemStep = m_itemStep + 1;
                     }
                     break;
                 }
-                if (m_frameCount <= getMotionFrame(0)) {
+                if (getMotionFrame(0) >= m_frameCount) {
                     setMotion(2, true, &m_frameCount);
                     m_state = 0x13;
                 }
+            }
+            break;
+        case 0x14: {
+            if (m_hp == 0.0f) {
+                setMotion(6, false, &m_frameCount);
+            } else {
+                setMotion(5, false, &m_frameCount);
+            }
+            Vec3f pos;
+            getNodePosition(&pos, m_unk1, 3);
+            m_snd.setPos(&pos);
+            m_seHandle = m_snd.playSE(static_cast<SndID>(0x1CCD), 0, 0, -1);
+            // MATCH-ONLY: the address of the temporary, the original copies the sum by floats.
+            const Vec3f* base = &(m_posLeaf + m_posOffset);
+            m_posBase.m_x = base->m_x;
+            m_posBase.m_y = base->m_y;
+            m_posBase.m_z = base->m_z;
+            m_posOffset.m_x = 0.0f;
+            m_posOffset.m_y = 0.0f;
+            m_posOffset.m_z = 0.0f;
+            m_state = 0x15;
+            break;
+        }
+        case 0x15:
+            if (getMotionFrame(0) >= m_frameCount) {
+                m_state = 0;
             }
             break;
         }
@@ -323,14 +331,22 @@ void grEarthOniyon::updateCallBack(float deltaFrame) {
                 scnMdl->m_nodeIndex = calcWorldCallBack->m_nodeCallbackDatas[0].m_nodeIndex;
             }
             Vec3f pos;
-            if (m_state == 0x17 || m_state == 0x13) {
-                pos.m_x = m_posLeaf.m_x + m_posOffset.m_x;
-                pos.m_y = m_posLeaf.m_y + m_posOffset.m_y;
-                pos.m_z = m_posLeaf.m_z + m_posOffset.m_z;
-            } else {
-                pos.m_x = m_posBase.m_x + m_posOffset.m_x;
-                pos.m_y = m_posBase.m_y + m_posOffset.m_y;
-                pos.m_z = m_posBase.m_z + m_posOffset.m_z;
+            switch (m_state) {
+            case 0x13:
+            case 0x17: {
+                Vec3f sum = m_posLeaf + m_posOffset;
+                pos.m_x = sum.m_x;
+                pos.m_y = sum.m_y;
+                pos.m_z = sum.m_z;
+                break;
+            }
+            default: {
+                Vec3f sum = m_posBase + m_posOffset;
+                pos.m_x = sum.m_x;
+                pos.m_y = sum.m_y;
+                pos.m_z = sum.m_z;
+            }
+                break;
             }
             grNodeCallbackData* data = calcWorldCallBack->m_nodeCallbackDatas;
             data->m_pos.m_x = pos.m_x;
@@ -356,10 +372,15 @@ void grEarthOniyon::setHit() {
 
     float sine;
     float cosine;
+    float radius = 10.0f;
     mtSinCosf(-2.0943952f, &sine, &cosine);
-    m_hitData->m_startOffsetPos.m_x = 10.0f * sine;
-    m_hitData->m_startOffsetPos.m_y = -4.0f;
-    m_hitData->m_startOffsetPos.m_z = 10.0f * cosine;
+    Vec3f offset;
+    offset.m_x = radius * sine;
+    offset.m_y = -4.0f;
+    offset.m_z = radius * cosine;
+    m_hitData->m_startOffsetPos.m_x = offset.m_x;
+    m_hitData->m_startOffsetPos.m_y = offset.m_y;
+    m_hitData->m_startOffsetPos.m_z = offset.m_z;
     m_hitData->m_endOffsetPos.m_x = 0.0f;
     m_hitData->m_endOffsetPos.m_y = 0.0f;
     m_hitData->m_endOffsetPos.m_z = 0.0f;
@@ -369,13 +390,12 @@ void grEarthOniyon::setHit() {
     m_hitSimple->m_height = soCollisionHitData::Height_Low;
     m_hitSimple->m_nodeIndex = 3;
 
-    soSet<soCollisionHitData::Simple>* set = m_hitSet;
-    set->m_elements = m_hitSimple;
-    set->m_size = 1;
+    m_hitSet->m_elements = m_hitSimple;
+    m_hitSet->m_size = 1;
     m_dataGroup->m_hitDataSimpleSet = m_hitSet;
     m_dataGroup->m_hitGroupIndex = 0;
-    m_data->m_dataGroups = m_dataGroup;
     m_data->m_dataGroupNum = 1;
+    m_data->m_dataGroups = m_dataGroup;
 
     ykInitInfo info = { 0, 0, 0x10, 0, 0 };
     info.m_ground = this;
@@ -387,8 +407,6 @@ void grEarthOniyon::setHit() {
                      soCollisionHitModuleBuildConfig<soCollision::Category_Gimmick, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
         Config;
     Config* yakumono = new (Heaps::StageInstance) Config(&info);
-    yakumono->postInitialize();
-    yakumono->activate(&pos, -1.0f, 0.0f);
     setYakumono(yakumono);
 }
 
@@ -614,7 +632,8 @@ bool grEarthOniyon::isTakeOff() {
 
 // A pellet that hits the oniyon takes some of its life: the oniyon leaves when none is left, and an item (a pellet of the
 // stage) that hits it makes the items.
-void grEarthOniyon::onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo) {
+// MATCH-ONLY: __restrict, the original loads the damage before it saves the registers.
+void grEarthOniyon::onDamage(int index, soDamage* __restrict damage, soDamageAttackerInfo* attackerInfo) {
     float amount = damage->unk4;
     m_yakumono->getDamage();
     m_hp = m_hp - amount;
@@ -643,10 +662,10 @@ void grEarthOniyon::onDamage(int index, soDamage* damage, soDamageAttackerInfo* 
 // The color of the oniyon is chosen by the weights of the stage (the one that was shown last is less likely) and the colors
 // of the model are changed to it.
 u8 grEarthOniyon::selectColor(int lastColor) {
-    stEarthData* data = static_cast<stEarthData*>(getStageData());
     u8 color;
+    stEarthData* data = static_cast<stEarthData*>(getStageData());
     if (data == NULL) {
-        color = 0;
+        return 0;
     } else {
         float weight0 = data->unk54;
         float weight1 = data->unk58;
@@ -663,55 +682,74 @@ u8 grEarthOniyon::selectColor(int lastColor) {
             break;
         }
         float value = (weight2 + (weight0 + weight1)) * randf();
-        if (weight0 <= value) {
-            if (weight0 + weight1 <= value) {
-                color = 2;
-            } else {
-                color = 1;
-            }
-        } else {
+        if (value < weight0) {
             color = 0;
+        } else if (value < weight0 + weight1) {
+            color = 1;
+        } else {
+            color = 2;
         }
+        nw4r::g3d::ResMdl model;
         nw4r::g3d::ResMat mat;
         nw4r::g3d::ResMatTevColor tev;
-        GXColor tevColor;
         nw4r::g3d::ScnMdl* scnMdl = m_sceneModels[0];
-        if (scnMdl != NULL) {
-            nw4r::g3d::ResMdl model = scnMdl->m_resMdl;
-            if (model.IsValid()) {
-                mat = model.GetResMat("body");
-                if (mat.IsValid()) {
-                    nw4r::g3d::ScnMdl::CopiedMatAccess access(scnMdl, mat.ptr()->m_id);
-                    tev = access.GetResMatTevColor(false);
-                    if (tev.IsValid()) {
-                        if (color == 1) {
-                            tevColor.r = 0x00;
-                            tevColor.g = 0x00;
-                            tevColor.b = 0x80;
-                            tevColor.a = 0xFF;
-                        } else if (color == 0) {
-                            tevColor.r = 0x80;
-                            tevColor.g = 0x00;
-                            tevColor.b = 0x00;
-                            tevColor.a = 0xFF;
-                        } else {
-                            if (2 < color) {
-                                return color;
-                            }
-                            tevColor.r = 0x80;
-                            tevColor.g = 0x64;
-                            tevColor.b = 0x00;
-                            tevColor.a = 0xFF;
-                        }
-                        tev.GXSetTevColor(GX_TEVREG1, tevColor);
-                        tev.GXSetTevColor(GX_TEVREG2, tevColor);
-                        tev.DCStore(false);
-                        mat.DCStore(false);
-                        m_color = color;
-                    }
-                }
-            }
+        GXColor tevColor0 = nw4r::ut::Color(0xFFFFFFFF);
+        GXColor tevColor1 = nw4r::ut::Color(0xFFFFFFFF);
+        if (scnMdl == NULL) {
+            return color;
         }
+        model = scnMdl->m_resMdl;
+        if (!model.IsValid()) {
+            return color;
+        }
+        mat = model.GetResMat("body");
+        if (!mat.IsValid()) {
+            return color;
+        }
+        nw4r::g3d::ScnMdl::CopiedMatAccess access(scnMdl, mat.ptr()->m_id);
+        tev = access.GetResMatTevColor(false);
+        if (!tev.IsValid()) {
+            return color;
+        }
+        switch (color) {
+        case 0:
+            tevColor0.r = 0x80;
+            tevColor0.g = 0x00;
+            tevColor0.b = 0x00;
+            tevColor0.a = 0xFF;
+            tevColor1.r = 0x80;
+            tevColor1.g = 0x00;
+            tevColor1.b = 0x00;
+            tevColor1.a = 0xFF;
+            break;
+        case 1:
+            tevColor0.r = 0x00;
+            tevColor0.g = 0x00;
+            tevColor0.b = 0x80;
+            tevColor0.a = 0xFF;
+            tevColor1.r = 0x00;
+            tevColor1.g = 0x00;
+            tevColor1.b = 0x80;
+            tevColor1.a = 0xFF;
+            break;
+        case 2:
+            tevColor0.r = 0x80;
+            tevColor0.g = 0x64;
+            tevColor0.b = 0x00;
+            tevColor0.a = 0xFF;
+            tevColor1.r = 0x80;
+            tevColor1.g = 0x64;
+            tevColor1.b = 0x00;
+            tevColor1.a = 0xFF;
+            break;
+        default:
+            return color;
+        }
+        tev.GXSetTevColor(GX_TEVREG0, tevColor0);
+        tev.GXSetTevColor(GX_TEVREG1, tevColor1);
+        tev.DCStore(false);
+        mat.DCStore(false);
+        m_color = color;
     }
     return color;
 }

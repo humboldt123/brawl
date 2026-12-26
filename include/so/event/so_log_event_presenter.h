@@ -35,6 +35,7 @@ public:
 class soLogEventPresenter {
 public:
     void notifyLogEventCollisionHit(float damage, int attackerTaskId, int defenderId, int unk);
+    void notifyLogEventDead(int entryId1, int entryId2, int unk1, int unk2);
 };
 #endif
 

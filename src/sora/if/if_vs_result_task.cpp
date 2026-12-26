@@ -40,72 +40,84 @@
 // HYPOTHESIS: the names of the animations that initMdlData formats with sprintf ("<node name>__<n>"). The animation
 // tables below point at these 36 buffers (9 rows for each of the four players' rows, 0x20 bytes each); the splits
 // give this unit only the first buffer, the other 35 are part of the same array in the original.
-char lbl_8049E0D0[4][9][0x20] __attribute__((aligned(8)));
+char lbl_8049E0D0[4][9][0x20];
 
 // HYPOTHESIS: the tables of animations that MuObject::setAnimName gets. m_frame is where the animation starts, unk4
 // the frame it ends at (19: the panel opens, 230: it plays through, 29: it closes, 9: spare), m_flags which kinds of
 // animation are driven (see MuObject::setFrameFlg: 1 chr, 2 vis, 4 tex pattern, 8 srt, 0x10 color). They are not
 // const: initMdlData patches the flags of the player rows.
 // Panel (rows 0..8) | HitNum (9..17) | the four player rows (18..53)
-MuAnimNameData lbl_8045A530[54] = {
-    {0.0f, 19.0f, 0, "InfResultPanel_TopN__0", 0x1B},
-    {0.0f, 230.0f, 0, "InfResultPanel_TopN__1", 0x1B},
-    {0.0f, 29.0f, 0, "InfResultPanel_TopN__2", 0x1B},
-    {0.0f, 9.0f, 0, NULL, 0},
-    {0.0f, 9.0f, 0, NULL, 0},
-    {0.0f, 9.0f, 0, NULL, 0},
-    {0.0f, 9.0f, 0, NULL, 0},
-    {0.0f, 9.0f, 0, NULL, 0},
-    {0.0f, 9.0f, 0, NULL, 0},
-    {0.0f, 0.0f, 0, "InfResultHitnum_TopN__0", 4},
-    {0.0f, 230.0f, 0, NULL, 0},
-    {0.0f, 29.0f, 0, "InfResultHitnum_TopN__2", 0x13},
-    {0.0f, 9.0f, 0, "InfResultHitnum_TopN__3", 0x13},
-    {0.0f, 9.0f, 0, "InfResultHitnum_TopN__4", 0x13},
-    {0.0f, 9.0f, 0, "InfResultHitnum_TopN__5", 0x13},
-    {0.0f, 9.0f, 0, "InfResultHitnum_TopN__6", 0x13},
-    {0.0f, 9.0f, 0, "InfResultHitnum_TopN__7", 0x13},
-    {0.0f, 9.0f, 0, "InfResultHitnum_TopN__8", 0x13},
+MuAnimNameData lbl_8045A530[6][9] = {
+    {
+        {0.0f, 19.0f, 0, "InfResultPanel_TopN__0", 0x1B},
+        {0.0f, 230.0f, 0, "InfResultPanel_TopN__1", 0x1B},
+        {0.0f, 29.0f, 0, "InfResultPanel_TopN__2", 0x1B},
+        {0.0f, 9.0f, 0, NULL, 0},
+        {0.0f, 9.0f, 0, NULL, 0},
+        {0.0f, 9.0f, 0, NULL, 0},
+        {0.0f, 9.0f, 0, NULL, 0},
+        {0.0f, 9.0f, 0, NULL, 0},
+        {0.0f, 9.0f, 0, NULL, 0},
+    },
+    {
+        {0.0f, 0.0f, 0, "InfResultHitnum_TopN__0", 4},
+        {0.0f, 230.0f, 0, NULL, 0},
+        {0.0f, 29.0f, 0, "InfResultHitnum_TopN__2", 0x13},
+        {0.0f, 9.0f, 0, "InfResultHitnum_TopN__3", 0x13},
+        {0.0f, 9.0f, 0, "InfResultHitnum_TopN__4", 0x13},
+        {0.0f, 9.0f, 0, "InfResultHitnum_TopN__5", 0x13},
+        {0.0f, 9.0f, 0, "InfResultHitnum_TopN__6", 0x13},
+        {0.0f, 9.0f, 0, "InfResultHitnum_TopN__7", 0x13},
+        {0.0f, 9.0f, 0, "InfResultHitnum_TopN__8", 0x13},
+    },
     // row of player 0
-    {0.0f, 19.0f, 0, lbl_8049E0D0[0][0], 0x17},
-    {0.0f, 230.0f, 0, lbl_8049E0D0[0][1], 3},
-    {0.0f, 29.0f, 0, lbl_8049E0D0[0][2], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[0][3], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[0][4], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[0][5], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[0][6], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[0][7], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[0][8], 3},
+    {
+        {0.0f, 19.0f, 0, lbl_8049E0D0[0][0], 0x17},
+        {0.0f, 230.0f, 0, lbl_8049E0D0[0][1], 3},
+        {0.0f, 29.0f, 0, lbl_8049E0D0[0][2], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[0][3], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[0][4], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[0][5], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[0][6], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[0][7], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[0][8], 3},
+    },
     // row of player 1
-    {0.0f, 19.0f, 0, lbl_8049E0D0[1][0], 0x17},
-    {0.0f, 230.0f, 0, lbl_8049E0D0[1][1], 3},
-    {0.0f, 29.0f, 0, lbl_8049E0D0[1][2], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[1][3], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[1][4], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[1][5], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[1][6], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[1][7], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[1][8], 3},
+    {
+        {0.0f, 19.0f, 0, lbl_8049E0D0[1][0], 0x17},
+        {0.0f, 230.0f, 0, lbl_8049E0D0[1][1], 3},
+        {0.0f, 29.0f, 0, lbl_8049E0D0[1][2], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[1][3], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[1][4], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[1][5], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[1][6], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[1][7], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[1][8], 3},
+    },
     // row of player 2
-    {0.0f, 19.0f, 0, lbl_8049E0D0[2][0], 0x17},
-    {0.0f, 230.0f, 0, lbl_8049E0D0[2][1], 3},
-    {0.0f, 29.0f, 0, lbl_8049E0D0[2][2], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[2][3], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[2][4], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[2][5], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[2][6], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[2][7], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[2][8], 3},
+    {
+        {0.0f, 19.0f, 0, lbl_8049E0D0[2][0], 0x17},
+        {0.0f, 230.0f, 0, lbl_8049E0D0[2][1], 3},
+        {0.0f, 29.0f, 0, lbl_8049E0D0[2][2], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[2][3], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[2][4], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[2][5], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[2][6], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[2][7], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[2][8], 3},
+    },
     // row of player 3
-    {0.0f, 19.0f, 0, lbl_8049E0D0[3][0], 0x17},
-    {0.0f, 230.0f, 0, lbl_8049E0D0[3][1], 3},
-    {0.0f, 29.0f, 0, lbl_8049E0D0[3][2], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[3][3], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[3][4], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[3][5], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[3][6], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[3][7], 3},
-    {0.0f, 9.0f, 0, lbl_8049E0D0[3][8], 3},
+    {
+        {0.0f, 19.0f, 0, lbl_8049E0D0[3][0], 0x17},
+        {0.0f, 230.0f, 0, lbl_8049E0D0[3][1], 3},
+        {0.0f, 29.0f, 0, lbl_8049E0D0[3][2], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[3][3], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[3][4], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[3][5], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[3][6], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[3][7], 3},
+        {0.0f, 9.0f, 0, lbl_8049E0D0[3][8], 3},
+    },
 };
 
 // The controller icon of a player: the animation plays a minute at frame 59, then stops at frame 0.
@@ -124,12 +136,6 @@ MuAnimNameData lbl_8045A9C0[1] = {
 // MATCH-ONLY: the shadow header declares the rule as an enum bit field, the code reads the plain byte.
 static inline u8 getGameRule(const gmResultInfo* info) {
     return reinterpret_cast<const u8*>(info)[1];
-}
-
-// MATCH-ONLY: loadResource computes the record's address before the byte load; the plain member read
-// (info.m_characterKind, also through a local pointer to the records) folds the 0x24 into the load.
-static inline u8 getCharacterKind(const gmPlayerResultInfo& info) {
-    return *reinterpret_cast<const u8*>(&info);
 }
 
 // HYPOTHESIS: the table of the strings that the numbers are printed from (digits 0-9, then "+", "-", ... ":" and a
@@ -238,7 +244,8 @@ ifVsResultTask::ifVsResultTask()
 }
 
 void ifVsResultTask::loadResource(gfArchive* archive) {
-    gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
+    // MATCH-ONLY: the comma stands for an inline getter of the original (it only changes the register that the pointer gets).
+    gmResultInfo* resultInfo = (0, g_GameGlobal->m_resultInfo);
     m_archive = archive;
     if (archive == NULL) {
         if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
@@ -261,11 +268,14 @@ void ifVsResultTask::loadResource(gfArchive* archive) {
     }
 
     // The bust of each character: a player that plays the same character as an earlier one shares its file.
-    for (u32 i = 0; i < PlayerMax; i++) {
+    const gmPlayerResultInfo* info = resultInfo->m_playersResultInfo;
+    for (u32 i = 0; i < PlayerMax; i++, info++) {
+        u32 j;
         bool unique = true;
         if (m_playerState[i] != 3) {
-            for (u32 j = 0; j < i; j++) {
-                if (m_playerState[j] != 3 && getCharacterKind(resultInfo->m_playersResultInfo[i]) == getCharacterKind(resultInfo->m_playersResultInfo[j])) {
+            
+            for (j = 0; j < i; j++) {
+                if (m_playerState[j] != 3 && info->m_characterKind == resultInfo->m_playersResultInfo[j].m_characterKind) {
                     m_bustHandle[i] = j;
                     unique = false;
                     break;
@@ -273,7 +283,7 @@ void ifVsResultTask::loadResource(gfArchive* archive) {
             }
             if (unique) {
                 char path[0x40];
-                int stock = muMenu::exchangeGmCharacterKind2MuStockchkind(getCharacterKind(resultInfo->m_playersResultInfo[i]));
+                int stock = muMenu::exchangeGmCharacterKind2MuStockchkind(info->m_characterKind);
                 // HYPOTHESIS: the number of the bust file (MenSelchrFaceB%03d.brres)
                 sprintf(path, "/menu/common/char_bust_tex/MenSelchrFaceB%03d.brres",
                         (u32)((float)(muMenu::exchangeGmCharacterKind2Something(stock) * 10 + 1) - 1.0f));
@@ -322,18 +332,19 @@ void ifVsResultTask::printHitPanel(int player) {
         m_msg->setFontColor(slot + 6, 0x90, 0xC9, 0xEB, 0xFF);
         printHitNum(slot + 6, info->m_coins, true);
     } else {
-        s32 selfDestructPenalty = resultInfo->m_suicidePenalty;
-        u32 fallsOnly = info->m_deadCount - info->m_suicideCount;
-        s32 selfDestructs = -(info->m_suicideCount * selfDestructPenalty);
+        u16 suicides = info->m_suicideCount;
+        u32 total;
+        s32 selfDestructs = -(suicides * resultInfo->m_suicidePenalty);
+        u32 fallsOnly = info->m_deadCount - suicides;
         printHitNum(slot + 3, info->m_koCount, true);
         printHitNum(slot + 4, fallsOnly, false);
         printHitNum(slot + 5, selfDestructs, false);
         if (getGameRule(resultInfo) == 0) {
-            kos = info->m_koCount;
-            deaths = fallsOnly + selfDestructs;
-            if (kos < deaths) {
+            u32 kos = info->m_koCount;
+            total = fallsOnly + selfDestructs;
+            if (kos < total) {
                 m_msg->setFontColor(slot + 6, 0xD2, 0x9F, 0x9F, 0xFF);
-                printHitNum(slot + 6, deaths - kos, false);
+                printHitNum(slot + 6, total - kos, false);
             } else {
                 m_msg->setFontColor(slot + 6, 0x90, 0xC9, 0xEB, 0xFF);
                 printHitNum(slot + 6, kos - fallsOnly - selfDestructs, true);
@@ -413,36 +424,13 @@ extern "C" void OSReport(const char* msg, ...);
 
 
 // HYPOTHESIS: map names muWifiCntWndTask::create / setCounter, muWifiInterfaceTask::setContinueNextGame /
-// isReadyNextGame, IfSnapSaveTask::getState and gfSceneRoot::layerUpdateFrame.
+// isReadyNextGame and gfSceneRoot::layerUpdateFrame.
 extern "C" muWifiCntWndTask* fn_800DA15C(int kind, nw4r::g3d::ResFile* resFile, nw4r::g3d::ScnMdlExpand* expand, const char* node,
                                         int drawPriority, int heap, int heap2);
 extern "C" void fn_800D1ADC(muWifiInterfaceTask* task, bool next);
 extern "C" bool fn_800D1BC8(muWifiInterfaceTask* task);
-extern "C" int fn_800F2894(IfSnapSaveTask* task);
 
-// The frame of the animation that colors the mark of a player's row: the number of the player for a human, 9 for a CPU,
-// the team color in the team battles (+10 for a CPU).
-static inline float getRowColorFrame(const ifVsResultTask* task, int player) {
-    float frame;
-    int state = task->m_playerState[player];
-    gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
-    if (state == 3) {
-        frame = 0.0f;
-    } else if (!resultInfo->m_isTeams) {
-        if (state == 0) {
-            frame = 1.0f + static_cast<float>(static_cast<u32>(player));
-        } else {
-            frame = 9.0f;
-        }
-    } else {
-        const float teamFrames[3] = {1.0f, 2.0f, 4.0f};
-        frame = teamFrames[resultInfo->m_playersResultInfo[player].m_teamNo];
-        if (state != 0) {
-            frame += 10.0f;
-        }
-    }
-    return frame;
-}
+static inline float getRowColorFrame(ifVsResultTask* task, u32 player);
 
 // The frame of the icon of the controller type of a pad (GameCube, Classic, Wii Remote, Nunchuk, other).
 static inline float getControllerIconFrame(const gfPadStatus& pad) {
@@ -471,6 +459,17 @@ static inline float getControllerIconFrame(const gfPadStatus& pad) {
     return frame;
 }
 
+namespace {
+// Shows the icon of the pad on the controller object.
+inline void setControllerIcon(MuObject* object, const gfPadStatus& pad) {
+    float frame = getControllerIconFrame(pad);
+    if (frame >= 0.0f) {
+        object->setFrameFlg(frame, 4);
+    }
+}
+
+}  // namespace
+
 // The color animation of a row stops at the frame (it is picked, not played).
 #define SET_ROW_COLOR(task, index, frame)                                                   \
     do {                                                                                      \
@@ -478,11 +477,6 @@ static inline float getControllerIconFrame(const gfPadStatus& pad) {
         (task)->m_objects[index]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);        \
     } while (0)
 
-// MATCH-ONLY: the controller number (+1, 0 for none) and the rumble setting of a player of the result are read as bytes
-// at a scaled offset from the result: the member reads (m_controllerNo, m_unk5) strength-reduce the loops' addresses.
-static inline u8 getResultPadNo(const gmResultInfo* info, int player) {
-    return reinterpret_cast<const u8*>(info)[0x28 + player * 0x2AC];
-}
 static inline u8 getResultRumble(const gmResultInfo* info, int player) {
     return reinterpret_cast<const u8*>(info)[0x29 + player * 0x2AC];
 }
@@ -508,7 +502,9 @@ static inline bool controlWifiPlayers(ifVsResultTask* task) {
 }
 
 void ifVsResultTask::processAnim() {
-    gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
+    // MATCH-ONLY: the comma stands for an inline getter of the original (it only changes the register that the pointer gets).
+    gmResultInfo* resultInfo = (0, g_GameGlobal->m_resultInfo);
+    int i;
     gfPadStatus pad;
     g_gfPadSystem->getSysPadStatus(GF_PAD_SYSTEM_GET_ALL_PADS, &pad);
     pad.clamp();
@@ -516,7 +512,7 @@ void ifVsResultTask::processAnim() {
     switch (m_state) {
     case State_Load: {
         soundProcess();
-        for (int i = 0; i < FileHandleCount; i++) {
+        for (i = 0; i < FileHandleCount; i++) {
             if (m_fileLoaded[i] == 0 && m_fileHandles[i].m_request != NULL) {
                 if (!m_fileHandles[i].isReady()) {
                     return;
@@ -558,7 +554,7 @@ void ifVsResultTask::processAnim() {
         nw4r::g3d::ResFile::Init(&m_resFiles.m_noticeWnd);
         nw4r::g3d::ResFile::Init(&m_resFiles.m_wifiCount);
         nw4r::g3d::ResFile::Init(&m_resFiles.m_snapSave);
-        for (int i = 0; i < PlayerMax; i++) {
+        for (i = 0; i < PlayerMax; i++) {
             if (m_playerState[i] != 3) {
                 m_resFiles.m_busts[i] = nw4r::g3d::ResFile(m_fileHandles[8 + m_bustHandle[i]].getBuffer());
                 nw4r::g3d::ResFile::Init(&m_resFiles.m_busts[i]);
@@ -576,13 +572,13 @@ void ifVsResultTask::processAnim() {
             break;
         }
         m_soundStep = 0;
+        gmResultInfo* resultInfo2 = g_GameGlobal->m_resultInfo;
         const int bgmIds[] = {
             0x283D, 0x283E, 0x283F, 0x2840, 0x2854, 0x2841, 0x2842, 0x2843, 0x2844, 0x2845, 0x2846, 0x2847, 0x2848,
             0x2849, 0x284A, 0x284B, 0x284C, 0x284C, 0x284C, 0x284D, 0x284E, 0x284F, 0x2850, 0x2851, 0x2852, 0x2853,
             0x2855, 0x2856, 0x2857, 0x2858, 0x2858, 0x2858, 0x2858, 0x2858, 0x2858, 0x2859, 0x285A, 0x285B, 0x285C,
             0x285D, 0x2860, 0x2843, 0x2861, 0x2862, 0x2848, 0x2851, 0,      0,      0,      0,      0,
         };
-        gmResultInfo* resultInfo2 = g_GameGlobal->m_resultInfo;
         if (resultInfo2->m_decisionKind == gmResultInfo::Decision_NoContest) {
             m_bgmHandle = -1;
             m_soundStep = 2;
@@ -594,7 +590,7 @@ void ifVsResultTask::processAnim() {
         }
         // the winner's controller rumbles
         if (m_unkC1 & (1 << m_winnerPlayer)) {
-            int padNo = getResultPadNo(resultInfo, m_winnerPlayer);
+            int padNo = resultInfo->m_playersResultInfo[m_winnerPlayer].m_controllerNo;
             if (padNo > 0) {
                 int rumble = getResultRumble(resultInfo, m_winnerPlayer);
                 if (rumble == 0x78) {
@@ -610,12 +606,12 @@ void ifVsResultTask::processAnim() {
         if (m_objects[Obj_Panel]->m_modelAnim->getFrame() == 19.0f) {
             m_state = State_Intro;
             m_unk70 = 1;
-            m_objects[Obj_Panel]->setAnimName(&lbl_8045A530[1], true);
+            m_objects[Obj_Panel]->setAnimName(&lbl_8045A530[0][1], true);
             if (resultInfo->m_decisionKind == gmResultInfo::Decision_NoContest) {
                 m_objects[Obj_Panel]->changeTexPatAnimN("InfResultPanel_TopN__0");
             }
-            for (int i = 0; i < PlayerMax; i++) {
-                m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[9 * (i + 2) + 1], true);
+            for (i = 0; i < PlayerMax; i++) {
+                m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[i + 2][1], true);
                 switch (m_playerState[i]) {
                 case 0:
                     SET_ROW_COLOR(this, Obj_PlayerPanel + i, getRowColorFrame(this, i));
@@ -640,9 +636,9 @@ void ifVsResultTask::processAnim() {
                 setWinnerName();
             }
             m_state = State_Wait;
-            m_objects[Obj_Panel]->setFrameFlg(230.0f, lbl_8045A530[1].m_flags);
-            for (int i = 0; i < PlayerMax; i++) {
-                m_objects[Obj_PlayerPanel + i]->setFrameFlg(230.0f, lbl_8045A530[9 * (i + 2) + 1].m_flags);
+            m_objects[Obj_Panel]->setFrameFlg(230.0f, lbl_8045A530[0][1].m_flags);
+            for (i = 0; i < PlayerMax; i++) {
+                m_objects[Obj_PlayerPanel + i]->setFrameFlg(230.0f, lbl_8045A530[i + 2][1].m_flags);
             }
         } else if (m_objects[Obj_Panel]->m_modelAnim->getFrame() == 230.0f) {
             m_state = State_Wait;
@@ -653,19 +649,17 @@ void ifVsResultTask::processAnim() {
         soundProcess();
         m_unk74++;
         if (m_unk74 >= 0x78) {
-            for (int i = 0; i < PlayerMax; i++) {
-                int padNo = getResultPadNo(resultInfo, i);
-                if ((m_unkC1 & (1 << i)) && padNo > 0) {
+            gmResultInfo* info = g_GameGlobal->m_resultInfo;
+            for (i = 0; i < PlayerMax; i++) {
+                int padNo;
+                if ((m_unkC1 & (1 << i)) && (padNo = info->m_playersResultInfo[i].m_controllerNo) > 0) {
                     gfPadStatus padStatus;
                     g_gfPadSystem->getSysPadStatus(padNo - 1, &padStatus);
-                    float frame = getControllerIconFrame(padStatus);
-                    if (frame >= 0.0f) {
-                        m_objects[Obj_Contl + i]->setFrameFlg(frame, 4);
-                    }
+                    setControllerIcon(m_objects[Obj_Contl + i], padStatus);
                 }
             }
             if (m_unk74 == 0x78) {
-                for (int i = 0; i < PlayerMax; i++) {
+                for (i = 0; i < PlayerMax; i++) {
                     if (m_unkC1 & (1 << i)) {
                         m_objects[Obj_Contl + i]->setAnimName(&lbl_8045A980[0], false);
                     }
@@ -675,11 +669,11 @@ void ifVsResultTask::processAnim() {
         if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) || (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
             g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
             m_state = State_Main;
-            m_objects[Obj_Panel]->setAnimName(&lbl_8045A530[2], true);
+            m_objects[Obj_Panel]->setAnimName(&lbl_8045A530[0][2], true);
             m_objects[Obj_HitNum]->changeAnimN(0, 0x13, true, false);
-            for (int i = 0; i < PlayerMax; i++) {
+            for (i = 0; i < PlayerMax; i++) {
                 printHitPanel(i);
-                m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[9 * (i + 2) + 2], true);
+                m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[i + 2][2], true);
                 switch (m_playerState[i]) {
                 case 0:
                     SET_ROW_COLOR(this, Obj_PlayerPanel + i, getRowColorFrame(this, i));
@@ -691,17 +685,15 @@ void ifVsResultTask::processAnim() {
                 if (m_unkC1 & (1 << i)) {
                     m_objects[Obj_Contl + i]->setAnimName(&lbl_8045A980[1], false);
                 }
-                int replayPadNo = getResultPadNo(resultInfo, i);
-                if (m_unk444C && (m_unkC1 & (1 << i)) && replayPadNo > 0) {
+                int port;
+                gmResultInfo* info = g_GameGlobal->m_resultInfo;
+                if (m_unk444C && (m_unkC1 & (1 << i)) && (port = info->m_playersResultInfo[i].m_controllerNo) > 0) {
                     // the replay save icon of the player's controller
-                    m_expands[1 + i]->PushBack(m_objects[Obj_Replay + i]->getSceneModel(), "pos02");
+                    m_expands[1 + i]->PushBack(m_objects[Obj_Replay + i]->m_scnMdl, "pos02");
                     m_objects[Obj_Replay + i]->changeAnimN(0, 4, false, false);
-                    gfPadStatus padStatus;
-                    g_gfPadSystem->getSysPadStatus(replayPadNo - 1, &padStatus);
-                    float frame = getControllerIconFrame(padStatus);
-                    if (frame >= 0.0f) {
-                        m_objects[Obj_Replay + i]->setFrameFlg(frame, 4);
-                    }
+                    gfPadStatus replayPad;
+                    g_gfPadSystem->getSysPadStatus(port - 1, &replayPad);
+                    setControllerIcon(m_objects[Obj_Replay + i], replayPad);
                 }
             }
         }
@@ -710,12 +702,12 @@ void ifVsResultTask::processAnim() {
     case State_Main: {
         soundProcess();
         subPanelControl();
-        for (int i = 0; i < PlayerMax; i++) {
+        for (i = 0; i < PlayerMax; i++) {
             subPlayerControl(i);
         }
         if (m_cntWnd == NULL) {
             u8 done = 0;
-            for (int i = 0; i < PlayerMax; i++) {
+            for (i = 0; i < PlayerMax; i++) {
                 if (m_unk48[i] == 3 && m_unk78[i] > 9) {
                     done |= 1 << i;
                 }
@@ -782,7 +774,7 @@ void ifVsResultTask::processAnim() {
     }
     case State_ReplaySave: {
         soundProcess();
-        if (fn_800F2894(m_replaySaveTask) != 0) {
+        if (m_replaySaveTask->getState() != 0) {
             if (m_noticeGroup != NULL) {
                 m_noticeGroup->Destroy();
                 m_noticeGroup = NULL;
@@ -830,18 +822,16 @@ void ifVsResultTask::processAnim() {
     // players had answered no.
     int state = m_state;
     if (((state >= 1 && state <= 12) || state <= 5) && m_cntWnd != NULL) {
-        int timer = m_timer;
-        if (timer > 0) {
-            timer = timer - 1;
-            m_timer = timer;
-            m_cntWnd->setCounter((timer + 0x3B) / 0x3C, 0);
-            if (timer < 0x12D && timer == timer / 0x3C * 0x3C) {
+        if (m_timer > 0) {
+            m_timer--;
+            m_cntWnd->setCounter((m_timer + 59) / 60, 0);
+            if (m_timer <= 300 && m_timer % 60 == 0) {
                 g_sndSystem->playSE(static_cast<SndID>(10), -1, 0, 0, -1);
             }
         }
         if (m_timer == 0) {
+            m_timer--;
             int step = m_state;
-            m_timer = -1;
             if (step >= 3 && step <= 4) {
                 if (m_unk668) {
                     OSReport("ResultTimeOut NextStep:if_ResCom_WifiNextPre\n");
@@ -888,39 +878,6 @@ extern "C" const char* fn_800AFA8C(int idx);
 // HYPOTHESIS: the Wifi counter window; only gfTask::exit is used here
 
 // HYPOTHESIS: the heap object of the replay save, only its virtual destructor (vptr at 0x8) is used here
-// HYPOTHESIS: the list at gfSceneRoot+0x450 (a pointer to an object that counts its entries at +0xE4 and removes one
-// through its 13th virtual function); the destructor drains it.
-struct gfSceneRootEntryList {
-    virtual void unk0();
-    virtual void unk1();
-    virtual void unk2();
-    virtual void unk3();
-    virtual void unk4();
-    virtual void unk5();
-    virtual void unk6();
-    virtual void unk7();
-    virtual void unk8();
-    virtual void unk9();
-    virtual void unk10();
-    virtual void unk11();
-    virtual void removeEntry(int index);
-    char _4[0xE4 - 4];  // HYPOTHESIS: filler up to the count
-    int m_count;
-
-    void removeLast() {
-        int count = m_count;
-        if (count != 0) {
-            removeEntry(count - 1);
-        }
-    }
-
-    void removeAll() {
-        while (m_count != 0) {
-            removeLast();
-        }
-    }
-};
-
 // Plays the voice of the result headline and prints the name of the winner (the character, the team or "no contest").
 void ifVsResultTask::setWinnerName() {
     gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
@@ -944,8 +901,7 @@ static void freeFile(gfFileIOHandle* handle) {
 
 ifVsResultTask::~ifVsResultTask() {
     g_gfSceneRoot->removeInfoCamResAnm();
-    gfSceneRootEntryList* list = *reinterpret_cast<gfSceneRootEntryList**>(reinterpret_cast<u8*>(g_gfSceneRoot) + 0x450);
-    list->removeAll();
+    g_gfSceneRoot->unk38C[gfSceneRoot::Layer_Info].unk4->Clear();
     g_gfSceneRoot->setClearDepthBufferState(gfSceneRoot::Layer_Info, false);
     if (m_noticeGroup) {
         m_noticeGroup->Destroy();
@@ -1030,6 +986,259 @@ static inline u32 playerInfoWord(const gmPlayerResultInfo& info, int offset) {
     return *reinterpret_cast<const u32*>(reinterpret_cast<const u8*>(&info) + offset);
 }
 
+// HYPOTHESIS: the animations of the result screen (the object lbl_8045A530 of if_vs_result_task.cpp:
+// six groups of nine rows because the code indexes it by group): group 0 is the panel, 1 the hit numbers and
+// 2 + player the rows of the four players.
+// HYPOTHESIS: the two animations of the controller icon (0x8045A980)
+
+namespace {
+
+// Replaces the texture of a row by the dummy texture.
+inline void clearRowTexture(MuObject* row) {
+    const char* name = "InfResultDammytex";
+    const char* material = "dammyMat";
+    row->changeMaterialTex(row->m_resMdl.GetResMat(material)->m_id, name, NULL);
+}
+
+// The first of the objects of the table of a player in m_objects: the 11 rows (Spos), then the 55 text lines (Stockface).
+inline int getPlayerBlock(int player) {
+    return ifVsResultTask::Obj_PlayerBlock + ifVsResultTask::Obj_PlayerBlockSize * player;
+}
+
+// Empties the rows of the table of a player (the dummy texture, and the text lines back to the first frame).
+inline void clearRows(ifVsResultTask* task, int player) {
+    int block = getPlayerBlock(player);
+    int lines = ifVsResultTask::Obj_PlayerBlock + 11 + ifVsResultTask::Obj_PlayerBlockSize * player;
+    for (int row = 0; row < 11; row++) {
+        clearRowTexture(task->m_objects[block + row]);
+        for (u32 line = 0; line < 5; line++) {
+            task->m_objects[lines + row * 5 + line]->setFrameTex(0.0f);
+        }
+    }
+}
+
+// Puts the rows of the table under each other, 2.5 apart, and shifts them by the scroll position (200 per row).
+inline void placeRows(ifVsResultTask* task, int player, u32 scroll) {
+    int block = getPlayerBlock(player);
+    for (u32 row = 0; row < 11; row++) {
+        Vec3f pos;
+        task->m_objects[block + row]->getPos(&pos, "InfResultSpos_TopN");
+        pos.m_y = -2.5f * (float)row + 2.5f * (float)(scroll % 200) / 200.0f;
+        task->m_objects[block + row]->setTrans(&pos);
+    }
+}
+
+}  // namespace
+
+// Puts the rows of the player (and of the players that have no turn) back into the standby position: the scroll
+// state is cleared, the row plays its standby animation, the numbers are blanked and the textures are reset.
+void ifVsResultTask::jumpStandby(int player, bool flag) {
+    u8 done = 0;
+    m_unk78[player] = 0;
+    m_unk88[player] = 0;
+    m_unk98[player] = 0;
+    m_unk68[player] = 0;
+    if (m_unkC1 & (1 << player)) {
+        m_objects[Obj_Contl + player]->setAnimName(&lbl_8045A980[1], false);
+    }
+    for (int i = 0; i < PlayerMax; i++) {
+        if (i == player || (m_playerState[i] == 3 && m_unk48[i] != 3)) {
+            m_unk78[i] = 0;
+            m_unk88[i] = 0;
+            m_unk98[i] = 0;
+            m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[i + 2][7], true);
+            if (flag) {
+                m_objects[Obj_PlayerPanel + i]->setFrameFlg(9.0f, lbl_8045A530[i + 2][7].m_flags);
+                m_objects[Obj_PlayerPanel + i]->setUpdateRateFlg(0.0f, lbl_8045A530[i + 2][7].m_flags);
+            }
+            m_unk48[i] = 3;
+            for (int k = 0; k < 4; k++) {
+                m_msg->printf(3 + 4 * i + k, "");
+            }
+        }
+        if ((m_unkC1 & (1 << i)) && m_unk48[i] == 3) {
+            done |= 1 << i;
+        }
+    }
+    if (m_unkC1 == done) {
+        for (int i = 0; i < PlayerMax; i++) {
+            if ((1 << i) & (m_unkC2 | m_unkC3)) {
+                m_unk78[i] = 0;
+                m_unk88[i] = 0;
+                m_unk98[i] = 0;
+                m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[i + 2][7], true);
+                m_objects[Obj_PlayerPanel + i]->setFrameFlg(9.0f, lbl_8045A530[i + 2][7].m_flags);
+                m_objects[Obj_PlayerPanel + i]->setUpdateRateFlg(0.0f, lbl_8045A530[i + 2][7].m_flags);
+                m_unk48[i] = 3;
+                for (int k = 0; k < 4; k++) {
+                    m_msg->printf(3 + 4 * i + k, "");
+                }
+                clearRows(this, i);
+                placeRows(this, i, 0);
+            }
+        }
+    }
+}
+
+// Steps the rows of the player back to the step before (m_unk58 counts down and m_unk48 takes the old value); going
+// back from step 0 (the first detail view) to the overview also resets the rows of the players that have no controller.
+void ifVsResultTask::backStep(int player) {
+    bool speedUp = false;
+    if (m_unk48[player] == 3 && m_unk58[player] != 2) {
+        speedUp = true;
+    }
+    switch (m_unk58[player]) {
+    case 0: {
+        m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[player + 2][4], true);
+        u8 ready = 1 << player;
+        u8 controllers = m_unkC1;
+        for (int i = 0; i < PlayerMax; i++) {
+            if ((controllers & (1 << i)) && m_unk48[i] == 0) {
+                ready |= 1 << i;
+            }
+        }
+        if (controllers == ready) {
+            for (int i = 0; i < PlayerMax; i++) {
+                if (!(m_unkC1 & (1 << i)) && m_unk48[i] != 0) {
+                    if ((1 << i) & (m_unkC2 | m_unkC3)) {
+                        clearRows(this, i);
+                        placeRows(this, i, 0);
+                    }
+                    m_unk48[i] = 0;
+                    m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[i + 2][4], true);
+                    if (((1 << i) & (m_unkC2 | m_unkC3)) && m_unk48[i] != 1) {
+                        m_objects[Obj_PlayerPanel + i]->setFrameFlg(9.0f, lbl_8045A530[i + 2][4].m_flags);
+                        m_objects[Obj_PlayerPanel + i]->setUpdateRateFlg(0.0f, lbl_8045A530[i + 2][4].m_flags);
+                    }
+                    m_unk78[i] = 0;
+                    m_unk88[i] = 0;
+                    m_unk98[i] = 0;
+                    m_unk68[i] = 0;
+                    m_unkC4[i] = 0;
+                }
+            }
+        }
+        break;
+    }
+    case 1:
+        m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[player + 2][6], true);
+        break;
+    case 2:
+        m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[player + 2][8], true);
+        break;
+    }
+    if (speedUp) {
+        m_objects[Obj_PlayerPanel + player]->setFrameFlg(9.0f, lbl_8045A530[player + 2][4].m_flags);
+        m_objects[Obj_PlayerPanel + player]->setUpdateRateFlg(0.0f, lbl_8045A530[player + 2][4].m_flags);
+    }
+    if (m_unkC1 & (1 << player)) {
+        m_objects[Obj_Contl + player]->setAnimName(&lbl_8045A980[1], false);
+    }
+    m_unk48[player] = m_unk58[player];
+    m_unk58[player]--;
+    m_unk78[player] = 0;
+    m_unk88[player] = 0;
+    m_unk98[player] = 0;
+    m_unk68[player] = 0;
+    // MATCH-ONLY: the highest step of the players that are in the game is computed but not used
+    int highest = 0;
+    for (int i = 0; i < PlayerMax; i++) {
+        int page = m_unk48[i];
+        if (m_playerState[i] != 3 && page != 3 && highest < page) {
+            highest = page;
+        }
+    }
+}
+
+// HYPOTHESIS: a byte of the per-player lists that the table shows: the character (+0x34, +0xFC) and the color
+// (+0x98, +0x160) of up to 100 fighters in each of two lists, counted by the words at +0x1C4 and +0x1C8.
+static inline u8 playerInfoByte(const gmPlayerResultInfo& info, int offset) {
+    return *(reinterpret_cast<const u8*>(&info) + offset);
+}
+
+// Shows eleven lines of the table of the player from the line `line` on: the headings, the two lists of fighters
+// (the icons go into the Stockface nodes) and the texts that storeTexExt2 drew into m_texObjs.
+void ifVsResultTask::drawExt1(int player, int line) {
+    int block = Obj_PlayerBlock + Obj_PlayerBlockSize * player;
+    int lines = Obj_PlayerBlock + 11 + Obj_PlayerBlockSize * player;
+    const gmPlayerResultInfo& info = g_GameGlobal->m_resultInfo->m_playersResultInfo[player];
+    u32 first = playerInfoWord(info, 0x1C4);
+    u32 second = playerInfoWord(info, 0x1C8);
+    if (first > 100) {
+        first = 100;
+    }
+    u32 firstLines;
+    if (first % 5 == 0) {
+        if (first == 0) {
+            firstLines = 1;
+        } else {
+            firstLines = first / 5;
+        }
+    } else {
+        firstLines = first / 5 + 1;
+    }
+    if (second > 100) {
+        second = 100;
+    }
+    u32 secondLines;
+    if (second % 5 == 0) {
+        if (second == 0) {
+            secondLines = 1;
+        } else {
+            secondLines = second / 5;
+        }
+    } else {
+        secondLines = second / 5 + 1;
+    }
+    for (int i = 0; i < 11; i++) {
+        for (u32 k = 0; k < 5; k++) {
+            m_objects[lines + 5 * i + k]->setFrameTex(0.0f);
+        }
+        if (line == 0) {
+            m_objects[block]->changeMaterialTex("dammyMat", &(&m_texObjs[player * TexObjsPerPlayer])[0].m_texObj);
+        } else if (line >= 1 && line < firstLines + 1) {
+            if (first == 0) {
+                m_objects[block + i]->changeMaterialTex("dammyMat", &(&m_texObjs[player * TexObjsPerPlayer])[1].m_texObj);
+            } else {
+                clearRowTexture(m_objects[block + i]);
+                for (u32 k = 0; k < 5; k++) {
+                    u32 index = (line - 1) * 5 + k;
+                    if (index >= first || index >= 100) {
+                        break;
+                    }
+                    int icon = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(info.m_koTargets[index]));
+                    u32 frame = info.m_koCauses[index] + static_cast<u32>(static_cast<float>(icon * 10 + 1));
+                    m_objects[lines + 5 * i + k]->setFrameTex(static_cast<float>(frame));
+                }
+            }
+        } else if (line == firstLines + 1) {
+            m_objects[block + i]->changeMaterialTex("dammyMat", &(&m_texObjs[player * TexObjsPerPlayer])[2].m_texObj);
+        } else if (line >= firstLines + 2 && line < secondLines + firstLines + 2) {
+            if (second == 0) {
+                m_objects[block + i]->changeMaterialTex("dammyMat", &(&m_texObjs[player * TexObjsPerPlayer])[3].m_texObj);
+            } else {
+                clearRowTexture(m_objects[block + i]);
+                for (u32 k = 0; k < 5; k++) {
+                    u32 index = (line - (firstLines + 2)) * 5 + k;
+                    if (index >= second || index >= 100) {
+                        break;
+                    }
+                    int icon = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(info.m_deadTargets[index]));
+                    u32 frame = info.m_deadCauses[index] + static_cast<u32>(static_cast<float>(icon * 10 + 1));
+                    m_objects[lines + 5 * i + k]->setFrameTex(static_cast<float>(frame));
+                }
+            }
+        } else if (line == secondLines + firstLines + 2) {
+            m_objects[block + i]->changeMaterialTex("dammyMat", &(&m_texObjs[player * TexObjsPerPlayer])[4].m_texObj);
+        } else if (line == secondLines + firstLines + 3) {
+            m_objects[block + i]->changeMaterialTex("dammyMat", &(&m_texObjs[player * TexObjsPerPlayer])[5].m_texObj);
+        } else {
+            clearRowTexture(m_objects[block + i]);
+        }
+        line++;
+    }
+}
+
 // The number of lines of the table of a player: both lists (an empty list still takes one line) and four fixed lines.
 int ifVsResultTask::lineCalcExt1(int player) {
     const gmPlayerResultInfo& info = g_GameGlobal->m_resultInfo->m_playersResultInfo[player];
@@ -1108,265 +1317,27 @@ float ifVsResultTask::getMarkColAnimFrame(int player, bool plus) {
     return frame;
 }
 
-// Writes a text (message data of size bytes) into the message buffer at pos, for the table that storeTexExt2 draws.
-void ifVsResultTask::storeMessageData(float scale, Message* message, const void* data, int size, const float* pos, bool shadow) {
-    message->changeMsgBuf(-1);
-    message->clearMsgBuf();
-    message->setCallProjection(0);
-    message->setWindow(pos[0], pos[1] - 16.0f, 128.0f + pos[0], 16.0f + pos[1]);
-    message->setFixedWidth(-1.0f);
-    if (shadow) {
-        message->setDrawFlag(2, 3);
-    } else {
-        message->setDrawFlag(0, 0x303);
-    }
-    message->setWidthModeAuto(1);
-    message->setScale(scale);
-    message->setColor(-1);
-    message->setColor2(-1);
-    message->write(data, size);
-    message->printMsgBuf(static_cast<FontData::FONT_RESOURCE>(9));
-}
-
-// HYPOTHESIS: the animations of the result screen (the object lbl_8045A530[54] of if_vs_result_task.cpp, seen here as
-// six groups of nine rows because the code indexes it by group): group 0 is the panel, 1 the hit numbers and
-// 2 + player the rows of the four players.
-// HYPOTHESIS: the two animations of the controller icon (0x8045A980)
-
-// Puts the rows of the player (and of the players that have no turn) back into the standby position: the scroll
-// state is cleared, the row plays its standby animation, the numbers are blanked and the textures are reset.
-void ifVsResultTask::jumpStandby(int player, bool flag) {
-    m_unk78[player] = 0;
-    m_unk88[player] = 0;
-    m_unk98[player] = 0;
-    m_unk68[player] = 0;
-    if (m_unkC1 & (1 << player)) {
-        m_objects[Obj_Contl + player]->setAnimName(&lbl_8045A980[1], false);
-    }
-    u8 done = 0;
-    for (int i = 0; i < PlayerMax; i++) {
-        if (i == player || (m_playerState[i] == 3 && m_unk48[i] != 3)) {
-            m_unk78[i] = 0;
-            m_unk88[i] = 0;
-            m_unk98[i] = 0;
-            m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[9 * (i + 2) + 7], true);
-            if (flag) {
-                m_objects[Obj_PlayerPanel + i]->setFrameFlg(9.0f, lbl_8045A530[9 * (i + 2) + 7].m_flags);
-                m_objects[Obj_PlayerPanel + i]->setUpdateRateFlg(0.0f, lbl_8045A530[9 * (i + 2) + 7].m_flags);
-            }
-            m_unk48[i] = 3;
-            for (int k = 0; k < 4; k++) {
-                m_msg->printf(3 + 4 * i + k, "");
-            }
-        }
-        if ((m_unkC1 & (1 << i)) && m_unk48[i] == 3) {
-            done |= 1 << i;
-        }
-    }
-    if (m_unkC1 == done) {
-        for (int i = 0; i < PlayerMax; i++) {
-            if ((1 << i) & (m_unkC2 | m_unkC3)) {
-                m_unk78[i] = 0;
-                m_unk88[i] = 0;
-                m_unk98[i] = 0;
-                m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[9 * (i + 2) + 7], true);
-                m_objects[Obj_PlayerPanel + i]->setFrameFlg(9.0f, lbl_8045A530[9 * (i + 2) + 7].m_flags);
-                m_objects[Obj_PlayerPanel + i]->setUpdateRateFlg(0.0f, lbl_8045A530[9 * (i + 2) + 7].m_flags);
-                m_unk48[i] = 3;
-                for (int k = 0; k < 4; k++) {
-                    m_msg->printf(3 + 4 * i + k, "");
-                }
-                // the rows go back to the dummy texture
-                int block = Obj_PlayerBlock + Obj_PlayerBlockSize * i;
-                for (int j = 0; j < 11; j++) {
-                    MuObject* spos = m_objects[block + j];
-                    spos->changeMaterialTex(spos->m_resMdl.GetResMat("dammyMat")->m_id, "InfResultDammytex", NULL);
-                    for (u32 k = 0; k < 5; k++) {
-                        m_objects[block + 11 + 5 * j + k]->setFrameTex(0.0f);
-                    }
-                }
-                // and are lined up again below each other
-                for (u32 j = 0; j < 11; j++) {
-                    Vec3f pos;
-                    m_objects[block + j]->getPos(&pos, "InfResultSpos_TopN");
-                    pos.m_y = -2.5f * static_cast<float>(j) + 0.0f;
-                    m_objects[block + j]->setTrans(&pos);
-                }
-            }
-        }
-    }
-}
-
-// Steps the rows of the player back to the step before (m_unk58 counts down and m_unk48 takes the old value); going
-// back from step 0 (the first detail view) to the overview also resets the rows of the players that have no controller.
-void ifVsResultTask::backStep(int player) {
-    bool speedUp = false;
-    if (m_unk48[player] == 3 && m_unk58[player] != 2) {
-        speedUp = true;
-    }
-    switch (m_unk58[player]) {
-    case 0: {
-        m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[9 * (player + 2) + 4], true);
-        u8 ready = 1 << player;
-        u8 controllers = m_unkC1;
-        for (int i = 0; i < PlayerMax; i++) {
-            if ((controllers & (1 << i)) && m_unk48[i] == 0) {
-                ready |= 1 << i;
-            }
-        }
-        if (controllers == ready) {
-            for (int i = 0; i < PlayerMax; i++) {
-                if (!(m_unkC1 & (1 << i)) && m_unk48[i] != 0) {
-                    if ((1 << i) & (m_unkC2 | m_unkC3)) {
-                        int block = Obj_PlayerBlock + Obj_PlayerBlockSize * i;
-                        for (int j = 0; j < 11; j++) {
-                            MuObject* spos = m_objects[block + j];
-                            spos->changeMaterialTex(spos->m_resMdl.GetResMat("dammyMat")->m_id, "InfResultDammytex", NULL);
-                            for (u32 k = 0; k < 5; k++) {
-                                m_objects[block + 11 + 5 * j + k]->setFrameTex(0.0f);
-                            }
-                        }
-                        for (u32 j = 0; j < 11; j++) {
-                            Vec3f pos;
-                            m_objects[block + j]->getPos(&pos, "InfResultSpos_TopN");
-                            pos.m_y = -2.5f * static_cast<float>(j) + 0.0f;
-                            m_objects[block + j]->setTrans(&pos);
-                        }
-                    }
-                    m_unk48[i] = 0;
-                    m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[9 * (i + 2) + 4], true);
-                    if (((1 << i) & (m_unkC2 | m_unkC3)) && m_unk48[i] != 1) {
-                        m_objects[Obj_PlayerPanel + i]->setFrameFlg(9.0f, lbl_8045A530[9 * (i + 2) + 4].m_flags);
-                        m_objects[Obj_PlayerPanel + i]->setUpdateRateFlg(0.0f, lbl_8045A530[9 * (i + 2) + 4].m_flags);
-                    }
-                    m_unk78[i] = 0;
-                    m_unk88[i] = 0;
-                    m_unk98[i] = 0;
-                    m_unk68[i] = 0;
-                    m_unkC4[i] = 0;
-                }
-            }
-        }
-        break;
-    }
-    case 1:
-        m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[9 * (player + 2) + 6], true);
-        break;
-    case 2:
-        m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[9 * (player + 2) + 8], true);
-        break;
-    }
-    if (speedUp) {
-        m_objects[Obj_PlayerPanel + player]->setFrameFlg(9.0f, lbl_8045A530[9 * (player + 2) + 4].m_flags);
-        m_objects[Obj_PlayerPanel + player]->setUpdateRateFlg(0.0f, lbl_8045A530[9 * (player + 2) + 4].m_flags);
-    }
-    if (m_unkC1 & (1 << player)) {
-        m_objects[Obj_Contl + player]->setAnimName(&lbl_8045A980[1], false);
-    }
-    m_unk48[player] = m_unk58[player];
-    m_unk58[player]--;
-    m_unk78[player] = 0;
-    m_unk88[player] = 0;
-    m_unk98[player] = 0;
-    m_unk68[player] = 0;
-    // MATCH-ONLY: the highest step of the players that are in the game is computed but not used
-    int highest = 0;
-    for (int i = 0; i < PlayerMax; i++) {
-        if (m_playerState[i] != 3 && m_unk48[i] != 3 && highest < m_unk48[i]) {
-            highest = m_unk48[i];
-        }
-    }
-}
-
-// HYPOTHESIS: a byte of the per-player lists that the table shows: the character (+0x34, +0xFC) and the color
-// (+0x98, +0x160) of up to 100 fighters in each of two lists, counted by the words at +0x1C4 and +0x1C8.
-static inline u8 playerInfoByte(const gmPlayerResultInfo& info, int offset) {
-    return *(reinterpret_cast<const u8*>(&info) + offset);
-}
-
-// The number of lines that a list of count (at most 100) fighters takes in the table (five per line, an empty list takes one).
-static inline u32 listLineCount(u32 count) {
-    u32 lines;
-    if (count % 5 == 0) {
-        if (count == 0) {
-            lines = 1;
+// The frame of the animation that colors the mark of a player's row: the number of the player for a human, 9 for a CPU,
+// the team color in the team battles (+10 for a CPU).
+static inline float getRowColorFrame(ifVsResultTask* task, u32 player) {
+    float frame;
+    gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
+    if (task->m_playerState[player] == 3) {
+        frame = 0.0f;
+    } else if (!resultInfo->m_isTeams) {
+        if (task->m_playerState[player] == 0) {
+            frame = 1.0f + static_cast<float>(static_cast<u32>(player));
         } else {
-            lines = count / 5;
+            frame = 9.0f;
         }
     } else {
-        lines = count / 5 + 1;
-    }
-    return lines;
-}
-
-// The frame of the stock icon texture of a fighter of a list: ten per character, then the color.
-static inline float stockIconFrame(const gmPlayerResultInfo& info, int characterOffset, int colorOffset, u32 index) {
-    int icon = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(playerInfoByte(info, characterOffset + index)));
-    u32 first = static_cast<u32>(static_cast<float>(icon * 10 + 1));
-    return static_cast<float>(static_cast<u32>(playerInfoByte(info, colorOffset + index)) + first);
-}
-
-// Shows eleven lines of the table of the player from the line `line` on: the headings, the two lists of fighters
-// (the icons go into the Stockface nodes) and the texts that storeTexExt2 drew into m_texObjs.
-void ifVsResultTask::drawExt1(int player, int line) {
-    const gmPlayerResultInfo& info = g_GameGlobal->m_resultInfo->m_playersResultInfo[player];
-    u32 first = playerInfoWord(info, 0x1C4);
-    u32 second = playerInfoWord(info, 0x1C8);
-    if (first > 100) {
-        first = 100;
-    }
-    u32 firstLines = listLineCount(first);
-    if (second > 100) {
-        second = 100;
-    }
-    u32 secondLines = listLineCount(second);
-    u32 secondEnd = firstLines + secondLines + 2;
-    msTexObj* texObjs = &m_texObjs[player * TexObjsPerPlayer];
-    int block = Obj_PlayerBlock + Obj_PlayerBlockSize * player;
-    int lineFirst = line * 5;
-    for (int i = 0; i < 11; i++, line++, lineFirst += 5) {
-        MuObject* spos = m_objects[block + i];
-        for (u32 k = 0; k < 5; k++) {
-            m_objects[block + 11 + 5 * i + k]->setFrameTex(0.0f);
-        }
-        if (line == 0) {
-            m_objects[block]->changeMaterialTex("dammyMat", &texObjs[0].m_texObj);
-        } else if (line >= 1 && line < firstLines + 1) {
-            if (first == 0) {
-                spos->changeMaterialTex("dammyMat", &texObjs[1].m_texObj);
-            } else {
-                spos->changeMaterialTex(spos->m_resMdl.GetResMat("dammyMat")->m_id, "InfResultDammytex", NULL);
-                u32 index = lineFirst - 5;
-                for (u32 k = 0; k < 5; k++, index++) {
-                    if (index >= first || index > 99) {
-                        break;
-                    }
-                    m_objects[block + 11 + 5 * i + k]->setFrameTex(stockIconFrame(info, 0x34, 0x98, index));
-                }
-            }
-        } else if (line == firstLines + 1) {
-            spos->changeMaterialTex("dammyMat", &texObjs[2].m_texObj);
-        } else if (line >= firstLines + 2 && line < secondEnd) {
-            if (second == 0) {
-                spos->changeMaterialTex("dammyMat", &texObjs[3].m_texObj);
-            } else {
-                spos->changeMaterialTex(spos->m_resMdl.GetResMat("dammyMat")->m_id, "InfResultDammytex", NULL);
-                u32 index = (line - (firstLines + 2)) * 5;
-                for (u32 k = 0; k < 5; k++, index++) {
-                    if (index >= second || index > 99) {
-                        break;
-                    }
-                    m_objects[block + 11 + 5 * i + k]->setFrameTex(stockIconFrame(info, 0xFC, 0x160, index));
-                }
-            }
-        } else if (line == secondEnd) {
-            spos->changeMaterialTex("dammyMat", &texObjs[4].m_texObj);
-        } else if (line == secondEnd + 1) {
-            spos->changeMaterialTex("dammyMat", &texObjs[5].m_texObj);
-        } else {
-            spos->changeMaterialTex(spos->m_resMdl.GetResMat("dammyMat")->m_id, "InfResultDammytex", NULL);
+        const float teamFrames[3] = {1.0f, 2.0f, 4.0f};
+        frame = teamFrames[resultInfo->m_playersResultInfo[player].m_teamNo];
+        if (task->m_playerState[player] != 0) {
+            frame += 10.0f;
         }
     }
+    return frame;
 }
 
 // Writes the heading text with the number index of the message file into the buffer of the message, at pos.
@@ -1523,6 +1494,26 @@ u32 ifVsResultTask::storeTexExt2(int player, bool store) {
     return count;
 }
 
+// Writes a text (message data of size bytes) into the message buffer at pos, for the table that storeTexExt2 draws.
+void ifVsResultTask::storeMessageData(float scale, Message* message, const void* data, int size, const float* pos, bool shadow) {
+    message->changeMsgBuf(-1);
+    message->clearMsgBuf();
+    message->setCallProjection(0);
+    message->setWindow(pos[0], pos[1] - 16.0f, 128.0f + pos[0], 16.0f + pos[1]);
+    message->setFixedWidth(-1.0f);
+    if (shadow) {
+        message->setDrawFlag(2, 3);
+    } else {
+        message->setDrawFlag(0, 0x303);
+    }
+    message->setWidthModeAuto(1);
+    message->setScale(scale);
+    message->setColor(-1);
+    message->setColor2(-1);
+    message->write(data, size);
+    message->printMsgBuf(static_cast<FontData::FONT_RESOURCE>(9));
+}
+
 // ---- 0x800E9878-0x800EB0E4 ----
 
 // Unit c of the temporary split of if_vs_result_task: initMdlData (0x800E9878).
@@ -1544,29 +1535,6 @@ extern "C" int fn_800AF6F0(int stock);
 
 // The bytes of gmResultInfo that the header hides.
 
-// HYPOTHESIS: the frame of the color animation of a player's row: 1..4 for the player number (free for all), 9 for a cpu,
-// the team color 1, 2 or 4 (+10 for a cpu) in a team match.
-static inline float getPanelColorFrame(gmResultInfo* info, int state, u32 playerNo) {
-    if (state == 3) {
-        return 0.0f;
-    }
-    float frame;
-    if (info->m_isTeams == 0) {
-        if (state == 0) {
-            frame = 1.0f + (float)playerNo;
-        } else {
-            frame = 9.0f;
-        }
-    } else {
-        float teamFrame[3] = { 1.0f, 2.0f, 4.0f };
-        frame = teamFrame[reinterpret_cast<u8*>(info)[0x2A + playerNo * 0x2AC]];
-        if (state != 0) {
-            frame += 10.0f;
-        }
-    }
-    return frame;
-}
-
 static inline void copySequenceName(char* dst, const char* src) {
     dst[0] = 0;
     strcat(dst, src);
@@ -1576,7 +1544,8 @@ static inline void copySequenceName(char* dst, const char* src) {
 static inline bool isQuMeleeSequence() {
     char sequence[0x44];
     copySequenceName(sequence, gfSceneManager::getInstance()->m_currentSequence->m_sequenceName);
-    return strcmp(sequence, "sqQuMelee") == 0;
+    const char* name = "sqQuMelee";  // MATCH-ONLY: the named pointer is loaded before the buffer
+    return strcmp(sequence, name) == 0;
 }
 
 // Builds everything the result screen shows, once its files are bound: the model nodes of the panel, the winner mark, the
@@ -1585,8 +1554,10 @@ static inline bool isQuMeleeSequence() {
 // panel; the camera of the screen; the texts (title, rule and limit, the names of the players and the counters); and
 // finally the tables of the players, drawn into textures through storeTexExt2 with a screen sized camera.
 void ifVsResultTask::initMdlData() {
-    gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
+    // MATCH-ONLY: the comma stands for an inline getter of the original (it only changes the register that the pointer gets).
+    gmResultInfo* resultInfo = (0, g_GameGlobal->m_resultInfo);
 
+    u32 groupSize;
     // the rank of each team
     u8 teamRank[3];
     if (resultInfo->m_isTeams == 1) {
@@ -1598,7 +1569,6 @@ void ifVsResultTask::initMdlData() {
     // The objects of the screen: the panel, the mark of the winner, the hit numbers and the MVP.
     int firstController = -1;
     char nodeName[0x40];
-    char pos[0x20];
     m_objects[Obj_Panel] = MuObject::create(&m_resFiles[0], "InfResultPanel_TopN", 0x10, NULL, Heaps::MenuInstance);
     if (resultInfo->m_decisionKind == gmResultInfo::Decision_NoContest) {
         m_objects[Obj_Mark] = MuObject::create(&m_resFiles[0], "InfResultMarkNocon_TopN", 0x11, NULL, Heaps::MenuInstance);
@@ -1612,30 +1582,25 @@ void ifVsResultTask::initMdlData() {
         for (int i = 0; i < PlayerMax; i++) {
             if (m_unkC1 & (1 << i)) {
                 m_objects[Obj_Replay + i] = MuObject::create(&m_resFiles[0], "InfResultReplay_TopN", 0x1D, NULL, Heaps::MenuInstance);
-                Vec3f pos;
-                pos.m_x = 2.0f;
-                pos.m_y = 0.0f;
-                pos.m_z = 0.0f;
-                m_objects[Obj_Replay + i]->setTrans(&pos);
+                m_objects[Obj_Replay + i]->setTrans(&Vec3f(2.0f, 0.0f, 0.0f));
             }
         }
     }
 
     // The row of every player (a player that is not there gets the empty row), with the bust, the stock mark, the controller
     // icon and the nodes of the table.
-    MuAnimNameData* group = lbl_8045A530;
-    for (int i = 0; i < PlayerMax; i++, group += 9) {
+    for (int i = 0; i < PlayerMax; i++) {
         if (m_playerState[i] == 3) {
             sprintf(nodeName, "InfResultRank5_TopN");
-            group[18].m_flags = 5;
-            group[19].m_flags = 1;
-            group[20].m_flags = 1;
-            group[21].m_flags = 1;
-            group[22].m_flags = 1;
-            group[23].m_flags = 1;
-            group[24].m_flags = 1;
-            group[25].m_flags = 1;
-            group[26].m_flags = 1;
+            lbl_8045A530[i + 2][0].m_flags = 5;
+            lbl_8045A530[i + 2][1].m_flags = 1;
+            lbl_8045A530[i + 2][2].m_flags = 1;
+            lbl_8045A530[i + 2][3].m_flags = 1;
+            lbl_8045A530[i + 2][4].m_flags = 1;
+            lbl_8045A530[i + 2][5].m_flags = 1;
+            lbl_8045A530[i + 2][6].m_flags = 1;
+            lbl_8045A530[i + 2][7].m_flags = 1;
+            lbl_8045A530[i + 2][8].m_flags = 1;
         } else {
             gmPlayerResultInfo* player = &resultInfo->m_playersResultInfo[i];
             u8* playerBytes = reinterpret_cast<u8*>(player);
@@ -1648,19 +1613,20 @@ void ifVsResultTask::initMdlData() {
             } else {
                 sprintf(nodeName, "InfResultRank%d_TopN", teamRank[player->m_teamNo] + 1);
             }
-            group[18].m_flags = 0x17;
-            group[19].m_flags = 3;
-            group[20].m_flags = 3;
-            group[21].m_flags = 3;
-            group[22].m_flags = 3;
-            group[23].m_flags = 3;
-            group[24].m_flags = 3;
-            group[25].m_flags = 3;
-            group[26].m_flags = 3;
+            lbl_8045A530[i + 2][0].m_flags = 0x17;
+            lbl_8045A530[i + 2][1].m_flags = 3;
+            lbl_8045A530[i + 2][2].m_flags = 3;
+            lbl_8045A530[i + 2][3].m_flags = 3;
+            lbl_8045A530[i + 2][4].m_flags = 3;
+            lbl_8045A530[i + 2][5].m_flags = 3;
+            lbl_8045A530[i + 2][6].m_flags = 3;
+            lbl_8045A530[i + 2][7].m_flags = 3;
+            lbl_8045A530[i + 2][8].m_flags = 3;
             m_objects[Obj_Charb + i] = MuObject::create(&m_resFiles[0], "InfResultCharb_TopN", 0x18, NULL, Heaps::MenuInstance);
             // The bust of the character: charBM00 and charBM01 take the texture of the file of the player.
             char bust[0x20];
-            sprintf(bust, "MenSelchrFaceB.%03d", playerBytes[3] + (int)(float)(muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(playerBytes[0])) * 10 + 1));
+            float bustNo = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(playerBytes[0])) * 10 + 1;
+            sprintf(bust, "MenSelchrFaceB.%03d", playerBytes[3] + static_cast<int>(bustNo));
             MuObject* charb = m_objects[Obj_Charb + i];
             charb->changeMaterialTex(charb->m_resMdl.GetResMat("charBM00")->m_id, bust, &m_resFiles[1] + i);
             charb = m_objects[Obj_Charb + i];
@@ -1678,7 +1644,7 @@ void ifVsResultTask::initMdlData() {
                 m_objects[Obj_PlayerBlock + i * Obj_PlayerBlockSize + k] = MuObject::create(&m_resFiles[0], "InfResultSpos_TopN", 0x1A, NULL, Heaps::MenuInstance);
             }
             for (int k = 0; k < 55; k++) {
-                m_objects[Obj_PlayerBlock + i * Obj_PlayerBlockSize + 11 + k] = MuObject::create(&m_resFiles[0], "InfStockface_TopN", 0x1B, &m_resFiles[5], Heaps::MenuInstance);
+                m_objects[Obj_PlayerBlock + i * Obj_PlayerBlockSize + 11 + k] = MuObject::create(&m_resFiles[0], "InfStockface_TopN", 0x1B, &m_resFiles.m_stockFace, Heaps::MenuInstance);
             }
         }
         m_objects[Obj_PlayerPanel + i] = MuObject::create(&m_resFiles[0], nodeName, 0x16 - i, NULL, Heaps::MenuInstance);
@@ -1699,12 +1665,12 @@ void ifVsResultTask::initMdlData() {
 
     // The groups of the model nodes: m_expands[0] holds the panel, [1..4] the rows of the players, [5 + 11 * n + k] the
     // positions of the table of the player n.
+    u32 g;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-    u32 groupSize;
     // HYPOTHESIS: local tables; the originals are const data that the function copies to the stack where it uses them.
     const int constructFlags[5] = { 0x36, 5, 5, 5, 5 };   // the capacity of the groups (the panel, the four player rows)
     const int groupObject[5] = { 0, 8, 9, 10, 11 };       // the object of m_objects that each group is made for
-    for (u32 g = 0; g <= 4; g++) {
+    for (g = 0; g <= 4; g++) {
         m_expands[g] = nw4r::g3d::ScnMdlExpand::Construct(allocator, &groupSize, constructFlags[g], m_objects[groupObject[g]]->m_scnMdl);
     }
     for (u32 i = 0; i < PlayerMax; i++) {
@@ -1720,6 +1686,7 @@ void ifVsResultTask::initMdlData() {
     }
 
     // The nodes the models hang on (the bones pos00 ..).
+    char pos[0x20];
     m_expands[0]->PushBack(m_objects[Obj_Mark]->m_scnMdl, "pos00");
     for (u32 i = 0; i < PlayerMax; i++) {
         sprintf(pos, "pos%02d", i + 1);
@@ -1786,7 +1753,7 @@ void ifVsResultTask::initMdlData() {
         hitFrame = 2.0f;
         rowFrame = hitFrame;
     }
-    m_objects[Obj_Panel]->setAnimName(&lbl_8045A530[0], true);
+    m_objects[Obj_Panel]->setAnimName(&lbl_8045A530[0][0], true);
     if (resultInfo->m_decisionKind == gmResultInfo::Decision_NoContest) {
         m_objects[Obj_Mark]->setFrameMatCol(9.0f);
     } else {
@@ -1796,14 +1763,16 @@ void ifVsResultTask::initMdlData() {
     m_objects[Obj_HitNum]->setFrameTex(hitFrame);
 
     for (u32 i = 0; i < PlayerMax; i++) {
-        m_objects[Obj_PlayerPanel + i]->setAnimName(&(&lbl_8045A530[9 * i])[18], true);
+        m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[i + 2][0], true);
         m_objects[Obj_PlayerPanel + i]->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
         m_objects[Obj_PlayerPanel + i]->setFrameTex(rowFrame);
         float markFrame = getMarkColAnimFrame(i, false);
         switch (m_playerState[i]) {
+        case 3:
+            break;
         case 0:
             m_objects[Obj_PlayerMark + i]->setFrameMatCol(markFrame);
-            m_objects[Obj_PlayerPanel + i]->setFrameMatCol(getPanelColorFrame(g_GameGlobal->m_resultInfo, m_playerState[i], i));
+            m_objects[Obj_PlayerPanel + i]->setFrameMatCol(getRowColorFrame(this, i));
             m_objects[Obj_PlayerPanel + i]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
             if (m_unkC1 & (1 << i)) {
                 m_objects[Obj_Contl + i]->setAnimName(&lbl_8045A980[1], true);
@@ -1811,10 +1780,8 @@ void ifVsResultTask::initMdlData() {
             break;
         case 1:
             m_objects[Obj_PlayerMark + i]->setFrameMatCol(markFrame);
-            m_objects[Obj_PlayerPanel + i]->setFrameMatCol(getPanelColorFrame(g_GameGlobal->m_resultInfo, m_playerState[i], i));
+            m_objects[Obj_PlayerPanel + i]->setFrameMatCol(getRowColorFrame(this, i));
             m_objects[Obj_PlayerPanel + i]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
-            break;
-        case 2:
             break;
         }
         if (m_playerState[i] != 3) {
@@ -1826,7 +1793,7 @@ void ifVsResultTask::initMdlData() {
     m_objects[Obj_Mvp]->changeAnimN(0, 0x13, true, false);
 
     // The names of the players and of the winner.
-    const u8 fontColor[15] = { 0xFF, 0xA9, 0xA7, 0xA2, 0xB4, 0xFF, 0xFF, 0xEA, 0x81, 0xA0, 0xE5, 0x8B, 0xBB, 0xBB, 0xBB };
+    const u8 fontColor[5][3] = { { 0xFF, 0xA9, 0xA7 }, { 0xA2, 0xB4, 0xFF }, { 0xFF, 0xEA, 0x81 }, { 0xA0, 0xE5, 0x8B }, { 0xBB, 0xBB, 0xBB } };
     m_msgName = MuMsg::create(2, Heaps::MenuInstance, 0x2B);
     m_msgName->allocMsgBuf(0x80, 6);
     m_msgName->attachScnMdlSimple(0, m_objects[Obj_Panel]->m_sceneModel, 0, 1.0f / 6.0f);
@@ -1847,12 +1814,11 @@ void ifVsResultTask::initMdlData() {
             if (m_playerState[i] == 0) {
                 gmPlayerResultInfo* player = &g_GameGlobal->m_resultInfo->m_playersResultInfo[i];
                 if (resultInfo->m_isTeams == 0) {
-                    const u8* rgb = &fontColor[3 * i];
-                    m_msgName->setFontColor(2 + i, rgb[0], rgb[1], rgb[2], 0xFF);
+                    m_msgName->setFontColor(2 + i, fontColor[i][0], fontColor[i][1], fontColor[i][2], 0xFF);
                 } else {
                     const int teamColor[3] = { 0, 1, 3 };
-                    int color = teamColor[player->m_teamNo] * 3;
-                    m_msgName->setFontColor(2 + i, fontColor[color], fontColor[color + 1], fontColor[color + 2], 0xFF);
+                    int color = teamColor[player->m_teamNo];
+                    m_msgName->setFontColor(2 + i, fontColor[color][0], fontColor[color][1], fontColor[color][2], 0xFF);
                 }
                 // The name that the player typed in: the player of the match whose number is this player's.
                 const gmPlayerInitData* init = NULL;
@@ -1871,7 +1837,7 @@ void ifVsResultTask::initMdlData() {
                     m_msgName->printf(2 + i, "%s%s", lbl_8045B674[13], lbl_8045B674[1 + i]);
                 }
             } else {
-                m_msgName->setFontColor(2 + i, fontColor[12], fontColor[13], fontColor[14], 0xFF);
+                m_msgName->setFontColor(2 + i, fontColor[4][0], fontColor[4][1], fontColor[4][2], 0xFF);
                 m_msgName->printf(2 + i, lbl_8045B674[14]);
                 m_msgName->setWindowRectVisible(2 + i, true);
             }
@@ -1898,11 +1864,9 @@ void ifVsResultTask::initMdlData() {
     default: {
         if (isQuMeleeSequence()) {
             // HYPOTHESIS: the title of the result of sqQuMelee depends on a flag (byte 2) of the tournament data.
-            u32 index = 0x2E;
-            if (reinterpret_cast<u8*>(g_GameGlobal->m_tournamentData)[2] == 0) {
-                index = 0x2F;
-            }
-            m_msg->printIndex(0, index);
+            // MATCH-ONLY: enumerators keep the branch of the ?: (plain ints become arithmetic). HYPOTHESIS: the names.
+            enum { Title = 0x2E, TitleOther = 0x2F };
+            m_msg->printIndex(0, reinterpret_cast<u8*>(g_GameGlobal->m_tournamentData)[2] == 0 ? TitleOther : Title);
         } else if (resultInfo->m_isTeams == 1) {
             m_msg->printIndex(0, 1);
         } else if (resultInfo->m_isTournament) {
@@ -1968,8 +1932,8 @@ void ifVsResultTask::initMdlData() {
 
     // The counters of the players: the knock outs, falls, ... and the points.
     for (int i = 0; i < PlayerMax; i++) {
-        u32 channel = 3 + 4 * i;
         if (m_playerState[i] != 3) {
+            int channel = 3 + 4 * i;
             if (getGameRule(resultInfo) == Game_Rule_Coin || m_unkD4) {
                 m_msg->attachScnMdlSimple(channel, m_objects[Obj_HitNum]->m_sceneModel, 0x10 + i, 0.0625f);
                 m_msg->setAlignMode(channel, MuMsg::Align_Right);
@@ -2046,11 +2010,6 @@ extern "C" void OSReport(const char* msg, ...);
 // HYPOTHESIS: the stand-ins of functions that are not named yet (the map names are in the comments).
 // ScnGroup constructor (the group that the notice window and the replay save window are drawn in)
 extern "C" nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, u32 capacity);
-// IfSnapSaveTask::create for a replay
-extern "C" IfSnapSaveTask* fn_800F18C4(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
-                                       nw4r::g3d::ScnGroup* scnGroup, int drawPriority, nteFileDataReplay* data,
-                                       int unkA4, Heaps::HeapType heap, Heaps::HeapType heap2,
-                                       Heaps::HeapType dataHeap);
 
 
 
@@ -2194,14 +2153,6 @@ inline bool hasBit(int mask, int index) {
     return (mask & (1 << index)) != 0;
 }
 
-// Shows the icon of the pad on the controller object.
-inline void setControllerIcon(MuObject* object, const gfPadStatus& pad) {
-    float frame = getControllerIconFrame(pad);
-    if (frame >= 0.0f) {
-        object->setFrameFlg(frame, 4);
-    }
-}
-
 // HYPOTHESIS: the button that asks for the replay save: Z on GameCube and Nunchuk, ZL/ZR on the Classic Controller, the
 // X-ish button (0x400) on the Wii remote.
 inline u32 isReplaySaveButton(const gfPadStatus& pad) {
@@ -2221,47 +2172,14 @@ inline ifVsResultTask::PlayerNodes* getPlayerNodes(ifVsResultTask* task, int pla
         &task->m_objects[ifVsResultTask::Obj_PlayerBlock + ifVsResultTask::Obj_PlayerBlockSize * player]);
 }
 
-// Replaces the texture of a row by the dummy texture.
-inline void clearRowTexture(MuObject* row) {
-    row->changeMaterialTex(row->m_resMdl.GetResMat("dammyMat")->m_id, "InfResultDammytex", NULL);
-}
-
-// The first of the objects of the table of a player in m_objects: the 11 rows (Spos), then the 55 text lines (Stockface).
-inline int getPlayerBlock(int player) {
-    return ifVsResultTask::Obj_PlayerBlock + ifVsResultTask::Obj_PlayerBlockSize * player;
-}
-
-// Empties the rows of the table of a player (the dummy texture, and the text lines back to the first frame).
-inline void clearRows(ifVsResultTask* task, int player) {
-    int block = getPlayerBlock(player);
-    int lines = ifVsResultTask::Obj_PlayerBlock + 11 + ifVsResultTask::Obj_PlayerBlockSize * player;
-    for (int row = 0; row < 11; row++) {
-        clearRowTexture(task->m_objects[block + row]);
-        for (u32 line = 0; line < 5; line++) {
-            task->m_objects[lines + row * 5 + line]->setFrameTex(0.0f);
-        }
-    }
-}
-
-// Puts the rows of the table under each other, 2.5 apart, and shifts them by offset.
-inline void placeRows(ifVsResultTask* task, int player, float offset) {
-    int block = getPlayerBlock(player);
-    for (u32 row = 0; row < 11; row++) {
-        Vec3f pos;
-        task->m_objects[block + row]->getPos(&pos, "InfResultSpos_TopN");
-        pos.m_y = -2.5f * (float)row + offset;
-        task->m_objects[block + row]->setTrans(&pos);
-    }
-}
-
 // The rows of the table with the textures of the first line down (the lines are stored in m_texObjs).
-inline void showTexRows(ifVsResultTask* task, int player, u32 line) {
-    typedef msTexObj TexObjRow[ifVsResultTask::TexObjsPerPlayer];
-    TexObjRow* texObjs = reinterpret_cast<TexObjRow*>(task->m_texObjs);
+inline void showTexRows(ifVsResultTask* task, int player, u32 first) {
+    u32 line = first;
+    msTexObj* texObjs = &task->m_texObjs[player * ifVsResultTask::TexObjsPerPlayer];
     int block = getPlayerBlock(player);
     for (int row = 0; row < 11; row++) {
         if (line < task->m_texCount[player]) {
-            task->m_objects[block + row]->changeMaterialTex("dammyMat", &texObjs[player][line].m_texObj);
+            task->m_objects[block + row]->changeMaterialTex("dammyMat", &texObjs[line].m_texObj);
             line++;
         } else {
             clearRowTexture(task->m_objects[block + row]);
@@ -2279,26 +2197,15 @@ void ifVsResultTask::subPlayerControl(int player) {
     gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
     u32 action = 2;  // 2: nothing happened, 0: A was pressed, 1: follow the other players
 
-    int active0 = 0;
-    if (m_playerState[0] != 0) {
-        active0 = 1;
-    }
-    int active01 = 0;
-    if (active0 && m_playerState[1] != 0) {
-        active01 = 1;
-    }
-    int active012 = 0;
-    if (active01 && m_playerState[2] != 0) {
-        active012 = 1;
-    }
-    int allPlayers = 0;
-    if (active012 && m_playerState[3] != 0) {
-        allPlayers = 1;
+    bool allPlayers = true;
+    for (int i = 0; i < PlayerMax; i++) {
+        allPlayers = allPlayers && m_playerState[i] != 0;
     }
 
-    int bit = 1 << player;
+    int scroll;
+    u32 oldPos;
     int padIndex = -1;
-    if (m_unkC1 & bit) {
+    if (m_unkC1 & (1 << player)) {
         padIndex = resultInfo->m_playersResultInfo[player].m_controllerNo - 1;
     } else if (m_playerState[player] == 1 && allPlayers) {
         padIndex = GF_PAD_SYSTEM_GET_ALL_PADS;
@@ -2327,9 +2234,9 @@ void ifVsResultTask::subPlayerControl(int player) {
             void* buffer;
             ipSwitch::getInstance()->m_keyRecorder->getBufferData(&buffer, &size);
             m_replayData->setData(buffer, size);
-            m_replaySaveTask = fn_800F18C4(&m_resFiles[9], &m_resFiles[7], m_wifiMsgData, m_noticeGroup, 0x1E,
-                                           m_replayData, 0, Heaps::HeapType(0x2A), Heaps::HeapType(0x2A),
-                                           Heaps::HeapType(0xFF));
+            m_replaySaveTask = IfSnapSaveTask::create(&m_resFiles[9], &m_resFiles[7], m_wifiMsgData, m_noticeGroup,
+                                                      0x1E, m_replayData, 0, Heaps::HeapType(0x2A),
+                                                      Heaps::HeapType(0x2A), Heaps::HeapType(0xFF));
             m_state = State_ReplaySave;
         }
     }
@@ -2340,7 +2247,7 @@ void ifVsResultTask::subPlayerControl(int player) {
             break;
         }
         m_unk78[player]++;
-        if (m_unkC1 & bit) {
+        if (m_unkC1 & (1 << player)) {
             if (m_unk78[player] >= 120) {
                 MuObject** contl = &m_objects[Obj_Contl + player];
                 setControllerIcon(*contl, pad);
@@ -2349,8 +2256,8 @@ void ifVsResultTask::subPlayerControl(int player) {
                 }
             }
             int port;
-            if (m_unk444C && (m_unkC1 & bit) &&
-                (port = g_GameGlobal->m_resultInfo->m_playersResultInfo[player].m_controllerNo) > 0) {
+            gmResultInfo* info = g_GameGlobal->m_resultInfo;
+            if (m_unk444C && (m_unkC1 & (1 << player)) && (port = info->m_playersResultInfo[player].m_controllerNo) > 0) {
                 {
                     MuObject** replay = &m_objects[Obj_Replay + player];
                     m_expands[1 + player]->PushBack((*replay)->m_scnMdl, "pos02");
@@ -2374,7 +2281,7 @@ void ifVsResultTask::subPlayerControl(int player) {
             g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
             m_objects[Obj_HitNum]->setFrameFlg(30.0f, 0x13);
             m_unk6C = 1;
-        } else if ((bit & (m_unkC2 | m_unkC3)) && m_unkC4[player] == 0) {
+        } else if (((1 << player) & (m_unkC2 | m_unkC3)) && m_unkC4[player] == 0) {
             // the CPUs and the players without a controller follow the first player that went on
             for (int i = 0; i < PlayerMax; i++) {
                 if ((m_unkC1 & (1 << i)) && m_unk48[i] != 0) {
@@ -2388,11 +2295,11 @@ void ifVsResultTask::subPlayerControl(int player) {
             m_unk78[player] = 0;
             m_unk58[player] = 0;
             m_unk68[player] = 0;
-            if (m_unkC1 & bit) {
+            if (m_unkC1 & (1 << player)) {
                 m_objects[Obj_Contl + player]->setAnimName(&lbl_8045A980[1], false);
             }
             m_unk48[player] = 1;
-            m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[(player + 2) * 9 + 3], true);
+            m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[player + 2][3], true);
             for (int i = 0; i < PlayerMax; i++) {
                 m_msg->printf(3 + player * 4 + i, "");
             }
@@ -2401,13 +2308,13 @@ void ifVsResultTask::subPlayerControl(int player) {
                     m_unk68[i] = 0;
                     m_unk78[i] = 0;
                     m_unk48[i] = 3;
-                    m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[(i + 2) * 9 + 7], true);
+                    m_objects[Obj_PlayerPanel + i]->setAnimName(&lbl_8045A530[i + 2][7], true);
                 }
             }
             m_objects[Obj_PlayerMark + player]->setFrameMatCol(getMarkColAnimFrame(player, true));
         
         } else {
-            if (((m_unkC1 & bit) && pad.m_error != gfPadError::NONE) || (pad.m_buttonsPressedThisFrame.bits & 0x1000) ||
+            if (((m_unkC1 & (1 << player)) && pad.m_error != gfPadError::NONE) || (pad.m_buttonsPressedThisFrame.bits & 0x1000) ||
                 m_unk66A) {
                 g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
                 jumpStandby(player, true);
@@ -2430,7 +2337,7 @@ void ifVsResultTask::subPlayerControl(int player) {
             break;
         }
         m_unk78[player]++;
-        if (m_unkC1 & bit) {
+        if (m_unkC1 & (1 << player)) {
             if (m_unk78[player] >= 120) {
                 MuObject** contl = &m_objects[Obj_Contl + player];
                 setControllerIcon(*contl, pad);
@@ -2439,8 +2346,8 @@ void ifVsResultTask::subPlayerControl(int player) {
                 }
             }
             int port;
-            if (m_unk444C && (m_unkC1 & bit) &&
-                (port = g_GameGlobal->m_resultInfo->m_playersResultInfo[player].m_controllerNo) > 0) {
+            gmResultInfo* info = g_GameGlobal->m_resultInfo;
+            if (m_unk444C && (m_unkC1 & (1 << player)) && (port = info->m_playersResultInfo[player].m_controllerNo) > 0) {
                 {
                     MuObject** replay = &m_objects[Obj_Replay + player];
                     m_expands[1 + player]->PushBack((*replay)->m_scnMdl, "pos02");
@@ -2458,6 +2365,7 @@ void ifVsResultTask::subPlayerControl(int player) {
         }
 
         scrollPad1 = *(const PadWords*)&pad;
+        u32 oldPos;
         int scroll = calcScrollLv((const gfPadStatus*)&scrollPad1);
         if (scroll != 0) {
             m_unkC4[player] = 3;
@@ -2480,7 +2388,7 @@ void ifVsResultTask::subPlayerControl(int player) {
         }
 
         if (scroll != 0) {
-            u32 oldPos = m_unk88[player];
+            oldPos = m_unk88[player];
             u32 newPos = scroll + oldPos;
             if ((int)newPos < 0 || (u32)lineCalcExt1(player) <= 10) {
                 m_unk88[player] = 0;
@@ -2491,14 +2399,7 @@ void ifVsResultTask::subPlayerControl(int player) {
             }
 
             if (oldPos != m_unk88[player]) {
-                int block = getPlayerBlock(player);
-                u32 rem = m_unk88[player] % 200;
-                for (u32 row = 0; row < 11; row++) {
-                    Vec3f pos;
-                    m_objects[block + row]->getPos(&pos, "InfResultSpos_TopN");
-                    pos.m_y = -2.5f * (float)row + 2.5f * (float)rem / 200.0f;
-                    m_objects[block + row]->setTrans(&pos);
-                }
+                placeRows(this, player, m_unk88[player]);
                 if (scroll > 0 && oldPos % 200 > m_unk88[player] % 200) {
                     m_unk98[player]++;
                     drawExt1(player, m_unk98[player]);
@@ -2526,24 +2427,24 @@ void ifVsResultTask::subPlayerControl(int player) {
             m_unk88[player] = 0;
             m_unk98[player] = 0;
             m_unk58[player] = 1;
-            if (m_unkC1 & bit) {
+            if (m_unkC1 & (1 << player)) {
                 m_objects[Obj_Contl + player]->setAnimName(&lbl_8045A980[1], false);
             }
             m_unk48[player] = 2;
-            m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[(player + 2) * 9 + 5], true);
+            m_objects[Obj_PlayerPanel + player]->setAnimName(&lbl_8045A530[player + 2][5], true);
             clearRows(this, player);
-            placeRows(this, player, 0.0f);
+            placeRows(this, player, 0);
         } else {
             if (pad.m_buttonsPressedThisFrame.bits & 0x200) {
                 g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
                 clearRows(this, player);
-                placeRows(this, player, 0.0f);
+                placeRows(this, player, 0);
                 backStep(player);
-            } else if (((m_unkC1 & bit) && pad.m_error != gfPadError::NONE) ||
+            } else if (((m_unkC1 & (1 << player)) && pad.m_error != gfPadError::NONE) ||
                        (pad.m_buttonsPressedThisFrame.bits & 0x1000) || m_unk66A) {
                 g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
                 clearRows(this, player);
-                placeRows(this, player, 0.0f);
+                placeRows(this, player, 0);
                 jumpStandby(player, true);
                 m_unk58[player] = 1;
             }
@@ -2555,7 +2456,7 @@ void ifVsResultTask::subPlayerControl(int player) {
             break;
         }
         m_unk78[player]++;
-        if (m_unkC1 & bit) {
+        if (m_unkC1 & (1 << player)) {
             if (m_unk78[player] >= 120) {
                 MuObject** contl = &m_objects[Obj_Contl + player];
                 setControllerIcon(*contl, pad);
@@ -2564,8 +2465,8 @@ void ifVsResultTask::subPlayerControl(int player) {
                 }
             }
             int port;
-            if (m_unk444C && (m_unkC1 & bit) &&
-                (port = g_GameGlobal->m_resultInfo->m_playersResultInfo[player].m_controllerNo) > 0) {
+            gmResultInfo* info = g_GameGlobal->m_resultInfo;
+            if (m_unk444C && (m_unkC1 & (1 << player)) && (port = info->m_playersResultInfo[player].m_controllerNo) > 0) {
                 {
                     MuObject** replay = &m_objects[Obj_Replay + player];
                     m_expands[1 + player]->PushBack((*replay)->m_scnMdl, "pos02");
@@ -2583,7 +2484,7 @@ void ifVsResultTask::subPlayerControl(int player) {
         }
 
         scrollPad2 = *(const PadWords*)&pad;
-        int scroll = calcScrollLv((const gfPadStatus*)&scrollPad2);
+        scroll = calcScrollLv((const gfPadStatus*)&scrollPad2);
         if (scroll != 0) {
             m_unkC4[player] = 3;
         }
@@ -2605,7 +2506,7 @@ void ifVsResultTask::subPlayerControl(int player) {
         }
 
         if (scroll != 0) {
-            u32 oldPos = m_unk88[player];
+            oldPos = m_unk88[player];
             u32 newPos = scroll + oldPos;
             if ((int)newPos < 0) {
                 m_unk88[player] = 0;
@@ -2616,14 +2517,7 @@ void ifVsResultTask::subPlayerControl(int player) {
             }
 
             if (oldPos != m_unk88[player]) {
-                int block = getPlayerBlock(player);
-                u32 rem = m_unk88[player] % 200;
-                for (u32 row = 0; row < 11; row++) {
-                    Vec3f pos;
-                    m_objects[block + row]->getPos(&pos, "InfResultSpos_TopN");
-                    pos.m_y = -2.5f * (float)row + 2.5f * (float)rem / 200.0f;
-                    m_objects[block + row]->setTrans(&pos);
-                }
+                placeRows(this, player, m_unk88[player]);
                 if (scroll > 0 && oldPos % 200 > m_unk88[player] % 200) {
                     m_unk98[player]++;
                     showTexRows(this, player, m_unk98[player]);
@@ -2649,19 +2543,19 @@ void ifVsResultTask::subPlayerControl(int player) {
             jumpStandby(player, false);
             m_unk58[player] = 2;
             clearRows(this, player);
-            placeRows(this, player, 0.0f);
+            placeRows(this, player, 0);
         } else {
-            if (((m_unkC1 & bit) && pad.m_error != gfPadError::NONE) || (pad.m_buttonsPressedThisFrame.bits & 0x1000) ||
+            if (((m_unkC1 & (1 << player)) && pad.m_error != gfPadError::NONE) || (pad.m_buttonsPressedThisFrame.bits & 0x1000) ||
                 m_unk66A) {
                 g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
                 clearRows(this, player);
-                placeRows(this, player, 0.0f);
+                placeRows(this, player, 0);
                 jumpStandby(player, false);
                 m_unk58[player] = 2;
             } else if (pad.m_buttonsPressedThisFrame.bits & 0x200) {
                 g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
                 clearRows(this, player);
-                placeRows(this, player, 0.0f);
+                placeRows(this, player, 0);
                 backStep(player);
             }
         }
@@ -2740,250 +2634,3 @@ void ifVsResultTask::subPlayerControl(int player) {
     }
     }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_800E60E4 {
-extern "C" void printHitNum__14ifVsResultTaskFiUlb(u8*, u32, u32, s32);
-extern "C" void printTime__14ifVsResultTaskFiUlb(u8*, u32, s32, s32);
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_800E60E4(u8* self, s32 index) {
-    s32 line = index * 4;
-    u8* player;
-    u8* result = (u8*)g_GameGlobal->m_resultInfo;
-    u32 kills;
-    if (*(s32*)(self + 0xA8 + line) == 3) return;
-    player = result + index * 0x2AC;
-    if (self[0xD4]) {
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 3, *(u32*)(player + 0x34), 1);
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 4, *(u32*)(player + 0x38), 0);
-        u32 deaths = *(u32*)(player + 0x38);
-        kills = *(u32*)(player + 0x34);
-        if (kills < deaths) {
-            (*(MuMsg**)(self + 0x650))->setFontColor(line + 6, 0xD2, 0x9F, 0x9F, 0xFF);
-            printHitNum__14ifVsResultTaskFiUlb(self, line + 6, deaths - kills, 0);
-        } else {
-            (*(MuMsg**)(self + 0x650))->setFontColor(line + 6, 0x90, 0xC9, 0xEB, 0xFF);
-            printHitNum__14ifVsResultTaskFiUlb(self, line + 6, kills - deaths, 1);
-        }
-    } else if (result[1] == 2) {
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 3, *(u32*)(player + 0x50), 1);
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 4, *(u32*)(player + 0x50) - *(u32*)(player + 0x4C), 0);
-        (*(MuMsg**)(self + 0x650))->setFontColor(line + 6, 0x90, 0xC9, 0xEB, 0xFF);
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 6, *(u32*)(player + 0x4C), 1);
-    } else {
-        u16 suicides = *(u16*)(player + 0x3C);
-        u32 total;
-        s32 penalty = -(suicides * (s8)result[3]);
-        u32 deaths = *(u32*)(player + 0x38) - suicides;
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 3, *(u32*)(player + 0x34), 1);
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 4, deaths, 0);
-        printHitNum__14ifVsResultTaskFiUlb(self, line + 5, penalty, 0);
-        if (result[1] == 0) {
-            u32 kills = *(u32*)(player + 0x34);
-            total = deaths + penalty;
-            if (kills < total) {
-                (*(MuMsg**)(self + 0x650))->setFontColor(line + 6, 0xD2, 0x9F, 0x9F, 0xFF);
-                printHitNum__14ifVsResultTaskFiUlb(self, line + 6, total - kills, 0);
-            } else {
-                (*(MuMsg**)(self + 0x650))->setFontColor(line + 6, 0x90, 0xC9, 0xEB, 0xFF);
-                printHitNum__14ifVsResultTaskFiUlb(self, line + 6, kills - deaths - penalty, 1);
-            }
-        } else if ((s8)player[0x2E] > 0 || result[0x1378] == 9) {
-            printTime__14ifVsResultTaskFiUlb(self, line + 6, 0, 0);
-        } else {
-            printTime__14ifVsResultTaskFiUlb(self, line + 6, *(s32*)(player + 0x278), 1);
-        }
-    }
-}
-}
-
-namespace jj_800E7CA8 {
-extern "C" {
-void removeInfoCamResAnm__11gfSceneRootFv(void*);
-void setClearDepthBufferState__11gfSceneRootFQ211gfSceneRoot9LayerTypeb(void*, int, unsigned int);
-void __dt__5MuMsgFv(void*, int);
-void __destroy_arr(void*, void (*)(void*, int), unsigned long, unsigned long);
-void __dt__14gfFileIOHandleFv(void*, int);
-void __dt__8msTexObjFv(void*, int);
-void __dt__6gfTaskFv(void*, int);
-void __dl__FPv(void*);
-extern char lbl_8045AF08[];
-extern void* g_gfSceneRoot;
-}
-class Class_8042B6D0 {
-public:
-virtual void fn_8004805C();
-virtual void fn_8004781C();
-virtual void __dt__9ScnMdlModFv();
-virtual void fn_8004810C();
-virtual void fn_800480DC();
-virtual void ForEach__Q34nw4r3g3d7ScnLeafFPFPQ34nw4r3g3d6ScnObjPv_Q44nw4r3g3d6ScnObj13ForEachResultPvb();
-virtual void SetScnObjOption__Q34nw4r3g3d6ScnMdlFUlUl();
-virtual void GetScnObjOption__Q34nw4r3g3d6ScnMdlCFUlPUl();
-virtual void GetValueForSortOpa__Q34nw4r3g3d6ScnObjCFv();
-virtual void GetValueForSortXlu__Q34nw4r3g3d6ScnObjCFv();
-virtual void CalcWorldMtx__Q34nw4r3g3d7ScnLeafFPCQ34nw4r4math5MTX34PUl();
-virtual void SetAnmObj__Q34nw4r3g3d6ScnMdlFPQ34nw4r3g3d6AnmObjQ44nw4r3g3d12ScnMdlSimple10AnmObjType();
-virtual void RemoveAnmObj__Q34nw4r3g3d6ScnMdlFPQ34nw4r3g3d6AnmObj(int);
-char pad[0xE0];
-int count;
-};
-struct Class_80454F64_base { char pad[8]; };
-class Class_80454F64 : public Class_80454F64_base {
-public:
-virtual void __dt__15cmPhotoCallBackFv(int);
-};
-struct ModelBase { char pad[0x5C]; };
-class Model : public ModelBase {
-public:
-virtual void destroy(int);
-};
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void* fn_800E7CA8(void* self, int arg1) {
-char* s = (char*)self;
-if (self != 0) {
-*(void**)(s + 0x3C) = lbl_8045AF08;
-removeInfoCamResAnm__11gfSceneRootFv(g_gfSceneRoot);
-{
-Class_8042B6D0* o = *(Class_8042B6D0**)((char*)g_gfSceneRoot + 0x450);
-while (o->count != 0) {
-if (o->count != 0) o->RemoveAnmObj__Q34nw4r3g3d6ScnMdlFPQ34nw4r3g3d6AnmObj(o->count - 1);
-}
-}
-setClearDepthBufferState__11gfSceneRootFQ211gfSceneRoot9LayerTypeb(g_gfSceneRoot, 8, 0);
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(nw4r::g3d::G3dObj**)(s + 0x658) != 0) {
-(*(nw4r::g3d::G3dObj**)(s + 0x658))->Destroy();
-*(void**)(s + 0x658) = 0;
-}
-{
-Class_80454F64* o = *(Class_80454F64**)(s + 0x4458);
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (o != 0) {
-if (o != 0) o->__dt__15cmPhotoCallBackFv(1);
-*(void**)(s + 0x4458) = 0;
-}
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(gfTask**)(s + 0x4454) != 0) {
-(*(gfTask**)(s + 0x4454))->exit();
-*(void**)(s + 0x4454) = 0;
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(nw4r::g3d::G3dObj**)(s + 0x658) != 0) {
-(*(nw4r::g3d::G3dObj**)(s + 0x658))->Destroy();
-*(void**)(s + 0x658) = 0;
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(gfTask**)(s + 0x65C) != 0) {
-(*(gfTask**)(s + 0x65C))->exit();
-*(void**)(s + 0x65C) = 0;
-}
-{
-char* p = s;
-unsigned int i = 0;
-do {
-nw4r::g3d::G3dObj* o = *(nw4r::g3d::G3dObj**)(p + 0x578);
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (o != 0) {
-o->Destroy();
-*(void**)(p + 0x578) = 0;
-}
-i++;
-p += 4;
-} while (i < 0x35);
-}
-{
-unsigned int i = 0;
-char* p = s;
-do {
-Model* o = *(Model**)(p + 0xE8);
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (o != 0) {
-if (o != 0) o->destroy(1);
-*(void**)(p + 0xE8) = 0;
-}
-i++;
-p += 4;
-} while (i < 0x124);
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(int*)(s + 0x4498) == 0) {
-if (*(int*)(s + 0x688) != 0) {
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x4468))->getBuffer());
-((gfFileIOHandle*)(s + 0x4468))->release();
-*(int*)(s + 0x688) = 0;
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(int*)(s + 0x670) != 0) {
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x446C))->getBuffer());
-((gfFileIOHandle*)(s + 0x446C))->release();
-*(int*)(s + 0x670) = 0;
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(int*)(s + 0x684) != 0) {
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x4470))->getBuffer());
-((gfFileIOHandle*)(s + 0x4470))->release();
-*(int*)(s + 0x684) = 0;
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(int*)(s + 0x68C) != 0) {
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x4474))->getBuffer());
-((gfFileIOHandle*)(s + 0x4474))->release();
-*(int*)(s + 0x68C) = 0;
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(int*)(s + 0x690) != 0) {
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x4478))->getBuffer());
-((gfFileIOHandle*)(s + 0x4478))->release();
-*(int*)(s + 0x690) = 0;
-}
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(int*)(s + 0x694) != 0) {
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x447C))->getBuffer());
-((gfFileIOHandle*)(s + 0x447C))->release();
-*(int*)(s + 0x694) = 0;
-}
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x4484))->getBuffer());
-((gfFileIOHandle*)(s + 0x4484))->release();
-gfHeapManager::free(((gfFileIOHandle*)(s + 0x4480))->getBuffer());
-((gfFileIOHandle*)(s + 0x4480))->release();
-}
-{
-gfFileIOHandle* q;
-char* p = s;
-unsigned int i = 0;
-do {
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (*(int*)(p + 0x4488) != 0) {
-q = (gfFileIOHandle*)((unsigned int)s + (i + 8) * 4 + 0x4468);
-gfHeapManager::free(q->getBuffer());
-q->release();
-}
-i++;
-*(int*)(p + 0x674) = 0;
-p += 4;
-} while (i < 4);
-}
-__dt__5MuMsgFv(*(void**)(s + 0x650), 1);
-__dt__5MuMsgFv(*(void**)(s + 0x654), 1);
-(*(gfTask**)(s + 0x64C))->exit();
-{
-gfTask* t = *(gfTask**)(s + 0x660);
-*(void**)(s + 0x64C) = 0;
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-if (t != 0) {
-t->exit();
-*(void**)(s + 0x660) = 0;
-}
-}
-__destroy_arr(s + 0x4468, __dt__14gfFileIOHandleFv, 4, 0xC);
-__destroy_arr(s + 0x698, __dt__8msTexObjFv, 0x44, 0xE8);
-__dt__6gfTaskFv(s, 0);
-if (arg1 > 0) __dl__FPv(s);
-}
-return self;
-}
-}
-

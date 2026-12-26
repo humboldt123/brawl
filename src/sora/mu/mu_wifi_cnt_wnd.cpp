@@ -105,11 +105,11 @@ extern "C" void fn_800DA6E8(void) {}
 namespace jj_800DA9CC {
 class Class_804664C0 {
 public:
-    virtual void fn_801B4A50();
-    virtual void fn_801B45A0();
-    virtual void fn_801B4918();
-    virtual void fn_801B4AE8();
-    virtual void fn_801B4AB8();
+    virtual void IsDerivedFrom__Q34nw4r3g3d10ScnGroupExCFQ44nw4r3g3d6G3dObj7TypeObj();
+    virtual void G3dProc__Q34nw4r3g3d10ScnGroupExFUlUlPv();
+    virtual void __dt__Q34nw4r3g3d10ScnGroupExFv();
+    virtual void GetTypeObj__Q34nw4r3g3d10ScnGroupExCFv();
+    virtual void GetTypeName__Q34nw4r3g3d10ScnGroupExCFv();
     virtual void ForEach__Q34nw4r3g3d8ScnGroupFPFPQ34nw4r3g3d6ScnObjPv_Q44nw4r3g3d6ScnObj13ForEachResultPvb();
     virtual void SetScnObjOption__Q34nw4r3g3d6ScnObjFUlUl();
     virtual void GetScnObjOption__Q34nw4r3g3d6ScnObjCFUlPUl();

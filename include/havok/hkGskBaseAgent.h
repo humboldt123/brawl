@@ -5,6 +5,7 @@
 #include <havok/hkGskCache.h>
 
 struct hkContactMgr;
+struct hkGsk;
 
 // Base of the GSK collision agents (GJK/separating-axis pair agents). Object size 0x30; hkGskfAgent is 0x80. The constructor takes the two collision bodies
 // and the contact manager, which is stored in the 0x08 word inherited from hkCollisionAgent.
@@ -22,6 +23,9 @@ struct hkGskBaseAgent : hkIterativeLinearCastAgent {
     float unk2C;          // 0x2C
 
     hkGskBaseAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkContactMgr* contactMgr);
+    // The separating plane of the solver's simplex at the transforms of the two bodies (map name).
+    static void calcSeparatingNormal(const hkCdBody& bodyA, const hkCdBody& bodyB, hkGsk& gsk, hkReal tolerance,
+                                     hkVector4& separatingNormalOut);
     // hkGskBaseAgent.o, not written yet; the collector is an hkCdBodyPairCollector (hkCdPointCollector below).
     static void staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                       void* collector);

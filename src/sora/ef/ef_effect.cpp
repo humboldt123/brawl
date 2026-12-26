@@ -80,8 +80,8 @@ void efEffect::getWorldMatrix(Matrix* out) {
     }
 }
 
-extern "C" unsigned char lbl_8040ABC0[0x18];
-extern "C" unsigned char lbl_8040AC08[0x18];
+extern "C" unsigned char TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple[0x18];
+extern "C" unsigned char TYPE_NAME__Q34nw4r3g3d12ScnMdlExpand[0x18];
 // nw4r::g3d::ScnObj::GetMtx (the map name; no declaration in the local headers)
 extern "C" bool GetMtx__Q34nw4r3g3d6ScnObjCFQ44nw4r3g3d6ScnObj13ScnObjMtxTypePQ34nw4r4math5MTX34(const nw4r::g3d::ScnObj* self, int type, Matrix* out);
 
@@ -117,7 +117,7 @@ void efEffect::getParentWorldMatrix(Matrix* out) {
     } else {
         bool isSimple = false;
         if (parent != NULL) {
-            int* typeObj = (int*)lbl_8040ABC0;
+            int* typeObj = (int*)TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple;
             if (parent->IsDerivedFrom((int*)&typeObj)) {
                 isSimple = true;
             }
@@ -129,7 +129,7 @@ void efEffect::getParentWorldMatrix(Matrix* out) {
             bool isModel = false;
             parent = m_parent;
             if (parent != NULL) {
-                int* typeObj = (int*)lbl_8040AC08;
+                int* typeObj = (int*)TYPE_NAME__Q34nw4r3g3d12ScnMdlExpand;
                 if (parent->IsDerivedFrom((int*)&typeObj)) {
                     isModel = true;
                 }

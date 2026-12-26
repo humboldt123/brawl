@@ -1,3 +1,4 @@
+#define FT_KIRBY_SOUND_ID_EXCHANGER_DTOR // the order of the weak destructors
 #include <snd/snd_system.h>
 #include <ft/ft_sound_id_exchanger_impl.h>
 #include <so/so_module_accesser.h>
@@ -9,7 +10,6 @@
 // HYPOTHESIS: per-kind voice sound groups, shared with ftDataProvider (fighter kind and Kirby copy kind).
 extern "C" const int lbl_27_rodata_1C60[];
 extern "C" const int lbl_27_rodata_1D3C[];
-// HYPOTHESIS: returns whether the sound id belongs to the sound group (main.dol sound system).
 
 struct ftStepLandingSoundId {
     int step;
@@ -21,9 +21,6 @@ static const ftStepLandingSoundId s_stepLandingSoundIds[] = {
     { 0xD1, 0xD4 },
     { 0xD2, 0xD5 },
 };
-
-ftSoundIdExchangerImpl g_ftSoundIdExchangerImpl;
-ftKirbySoundIdExchangerImpl g_ftKirbySoundIdExchangerImpl;
 
 bool ftSoundIdExchangerImpl::isVoiceId(int sndID, soModuleAccesser* moduleAccesser) {
     return sndSystem::isVoice(lbl_27_rodata_1C60[moduleAccesser->getStageObject().soGetSubKind()], sndID);
@@ -73,3 +70,6 @@ int ftSoundIdExchangerImpl::getLandingId(int landingId, soModuleAccesser* module
     }
     return landingId;
 }
+
+ftSoundIdExchangerImpl g_ftSoundIdExchangerImpl;
+ftKirbySoundIdExchangerImpl g_ftKirbySoundIdExchangerImpl;

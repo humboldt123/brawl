@@ -8,13 +8,15 @@
 #define MT_VEC3F_SCALE_FRESH_REGS 2
 #include <nw4r/g3d/g3d_resmdl.h>
 #include <gf/gf_application.h>
+#include <gf/gf_slow_manager.h>
+#include <gm/gm_global.h>
 #include <nw4r/math/math_types.h>
 #include <nw4r/ut/ut_algorithm.h>
 #include <mt/mt_common.h>
 #include <math.h>
 #include <types.h>
 // Brawl physics wrapper translation unit ph_2ndary_controller.o (main.dol 0x8008AC5C-0x80095FC4).
-// ph2ndaryMain is not decompiled yet. Functions in address order with their map names:
+// Functions in address order with their map names:
 //   0x8008AC5C   140  __ct
 //   0x8008ACE8   124  __dt
 //   0x8008AD64   300  copy2ndaryMatrix
@@ -77,7 +79,7 @@ extern "C" void fn_8003ECA0(Matrix* mtx, float x, float y, float z);
 
 extern u8 lbl_8059DC08;
 extern u8 lbl_8059DC09;
-extern phInterface* lbl_8049DEC8[];
+extern phInterface* lbl_8049DEC8[9];
 
 // ph2ndary2Controller: pair of ph2ndaryController objects created through phInterface.
 ph2ndary2Controller::ph2ndary2Controller(void* a, void* b) {
@@ -123,8 +125,656 @@ ph2ndaryController::ph2ndaryController(void* owner, int a, int b)
     PSMTXIdentity(m_vectorMtx2);
 }
 
-void ph2ndaryController::calacCallBackTimingCFor2ndary(int a, int b, int c, int d) {
-    ph2ndaryMain(a, b, d, 0, -1, c);
+void ph2ndaryController::calacCallBackTimingCFor2ndary(int matrices, int scnMdl, int divisor, int a) {
+    ph2ndaryMain((nw4r::math::MTX34*)matrices, (nw4r::g3d::ScnMdl*)scnMdl, a, 0, -1, divisor);
+}
+
+extern "C" void fn_8003E5B4(Matrix* mtx);
+extern "C" void fn_80082130(ph2ndaryLine* line);
+extern "C" void fn_8008674C(ph2ndaryWorld* self, const Vec2f* a, const Vec2f* b);
+extern "C" int fn_8008270C(ph2ndaryWorld* self, int id, const int* index, const f32* gravity, int arg4, bool arg5, int arg6,
+                           int arg7, u8 arg8, u8 arg9, u8 arg10, u8 arg11, u8 otherGroup, int otherId, u8 arg14, u8 arg15);
+extern u8 lbl_8059DBF8;
+extern u8 lbl_8059DBF9;
+static inline bool isNan(f32 value) {
+    u32 bits = *(u32*)&value;
+    bool result = false;
+    if (((bits >> 23) & 255) == 255 && (bits & 0x7fffff) != 0)
+        result = true;
+    return result;
+}
+static inline bool matrixIsNan(const nw4r::math::MTX34& matrix) {
+    bool result = isNan(matrix._00);
+    result = result || isNan(matrix._01);
+    result = result || isNan(matrix._02);
+    result = result || isNan(matrix._03);
+    result = result || isNan(matrix._10);
+    result = result || isNan(matrix._11);
+    result = result || isNan(matrix._12);
+    result = result || isNan(matrix._13);
+    result = result || isNan(matrix._20);
+    result = result || isNan(matrix._21);
+    result = result || isNan(matrix._22);
+    result = result || isNan(matrix._23);
+    return result;
+}
+
+// One frame of the secondary motion: takes the node matrices over, moves the lines and writes them back. Not exact: the
+// loop under unk0E is an inline function of the original (name unknown; written out here, its counter and the stack slot
+// of its ResMdl copy differ), and one unreachable branch before case 0 of the unk41 switch is missing.
+void ph2ndaryController::ph2ndaryMain(nw4r::math::MTX34* matrices, nw4r::g3d::ScnMdl* scnMdl, int a, u8 useOther,
+    int otherId, int divisor) {
+    using namespace nw4r::math;
+    Matrix own(true);
+    MTX34 root;
+    MTX34 moved;
+    MTX34 moveSource;
+    MTX34 source;
+    MTX34 normalized;
+    MTX34 scaled;
+    MTX34 hideSource;
+    MTX34 hideNormalized;
+    MTX34 hideScaled;
+    MTX34 line;
+    MTX34 awakeSource;
+    MTX34 awakeNormalized;
+    MTX34 awakeScaled;
+    MTX34 ownPlaced;
+    MTX34 placed;
+    MTX34 hidePlaced;
+    MTX34 childPlaced;
+    MTX34 siblingPlaced;
+    MTX34 lastPlaced;
+    MTX34 sleepSource;
+    MTX34 awakePlaced;
+    VEC3 offset;
+    VEC3 center;
+    VEC3 move;
+    VEC3 scale;
+    VEC3 hideScale;
+    VEC3 awakeScale;
+    nw4r::g3d::ResMdl resMdl = scnMdl->m_resMdl;
+    unk10 = 0;
+    unk1C = 1; // MATCH-ONLY: dead store, keeps the constant 1 in a register from here on
+    unk18 = 1.0f;
+    unk1C = 0;
+    if (gfSlowManager::getSlowRate() != 1) {
+        unk10 = 1;
+        if (g_GameGlobal->isPrevJustGameFrame() == 1) {
+            unk1C = 1;
+        } else if (g_GameGlobal->isJustGameFrame() == 1) {
+            unk1C = 0;
+        } else {
+            unk1C = 2;
+        }
+        unk18 = 1.0f / (f32)gfSlowManager::getSlowRate();
+        f32 frame = g_GameGlobal->getGameFrame();
+        frame - (f32)(int)frame; // MATCH-ONLY: unused, the original keeps its stack slot (operationExecute stores this value)
+    }
+    if (divisor != 0 && divisor != 1) {
+        unk10 = 1;
+        unk18 = unk18 / (f32)divisor;
+    }
+    if (unk20 && !m_sleep && !m_awake) {
+        if (!unk0F) {
+            unk24 = (lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0)
+                        ->addConstraintArray(this, &lbl_8059DBF8);
+            unk0F = 1;
+        }
+        {
+            (lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0)->unk50 = unkE9;
+            ph2ndaryWorld* world =
+                lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0;
+            if (divisor > 1) {
+                world->unk4CValue = divisor;
+            } else {
+                world->unk4CValue = 1;
+            }
+        }
+        if (!unk0D) {
+            initCallBack(matrices, resMdl);
+            unk0D = 1;
+        }
+        if (unk57 == 5) {
+            return;
+        }
+        if (unk57 == 2) {
+            (void)unk18; // MATCH-ONLY: keeps this branch apart from the return
+            return;
+        }
+        if (g_gfApplication->unkED & 1) {
+            if (unk57 == 7) {
+                int i = 0;
+                if (m_lines.getSize() > 0) {
+                    for (; i < m_lines.getSize(); i++) {
+                        nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[i]->m_id);
+                        matrices[node.IsValid() ? node.ptr()->m_id : 0] = m_lines[i]->unkDC;
+                    }
+                }
+                return;
+            }
+            if (unk0E) {
+                nw4r::g3d::ResMdl model = resMdl;
+                int i = 0;
+                if (m_lines.getSize() > 0) {
+                    for (; i < m_lines.getSize(); i++) {
+                        nw4r::g3d::ResNode node = model.GetResNode(m_lines[i]->m_id);
+                        u32 index = node.IsValid() ? node.ptr()->m_id : 0;
+                        m_lines[i]->unkDC = matrices[index];
+                        m_lines[i]->updateMatrixForMyPosture();
+                        m_lines[i]->unk4C = m_lines[i]->unk34;
+                        m_lines[i]->unk58 = m_lines[i]->unk40;
+                    }
+                }
+                unk0E = 0;
+            }
+            if (m_active && unk55) {
+                offset.x = m_weaponScale * m_lines[0]->unk88;
+                offset.y = 0.0f;
+                offset.z = 0.0f;
+                if (unk56) {
+                    Vec3fScale((Vec3f*)&offset, (const Vec3f*)&offset, -1.0f);
+                }
+                if (unk54) {
+                    m_lines[0]->unkDC._03 = m_lines[1]->unk40.x;
+                    m_lines[0]->unkDC._13 = m_lines[1]->unk40.y;
+                    m_lines[0]->unkDC._23 = 0.0f;
+                    (lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0)->unk39 = 0;
+                    unk54 = 0;
+                }
+                m_lines[0]->unk34.x = m_lines[0]->unkDC._03;
+                if (m_lines.getSize() == 9 && m_lines[0]->unk1F0 == 0x65) {
+                    m_lines[0]->unk34.y = 0.3f + m_lines[0]->unkDC._13;
+                } else {
+                    m_lines[0]->unk34.y = m_lines[0]->unkDC._13;
+                }
+                m_lines[0]->unk34.z = 0.0f;
+                m_lines[0]->unk40 = m_lines[0]->unk34 + offset;
+            }
+            int i = 0;
+            if (m_lines.getSize() > 0) {
+                for (; i < m_lines.getSize(); i++) {
+                    nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[i]->m_id);
+                    u32 index = node.IsValid() ? node.ptr()->m_id : 0;
+                    if (!m_active) {
+                        MTX34* mtx = &matrices[index];
+                        m_lines[i]->unk13C = *mtx;
+                        m_lines[i]->updateMatrixForMotion(mtx);
+                        m_lines[i]->unk16C = *mtx;
+                        fn_80082130(m_lines[i]);
+                    } else {
+                        m_lines[i]->unk70.x = m_weaponScale;
+                        m_lines[i]->unk70.y = m_weaponScale;
+                        m_lines[i]->unk70.z = m_weaponScale;
+                        m_lines[i]->unk80 = m_lines[i]->unk88 * m_lines[i]->unk70.y;
+                        m_lines[i]->unk84 = m_lines[i]->unk88 * m_lines[i]->unk70.y;
+                    }
+                    if (m_active == 0 || m_active >= 2 ||
+                        (m_active == 1 && (unk57 == 0 || unk57 == 4 || unk57 == 9 || unk57 == 10))) {
+                        f32 time = 0.0f;
+                        f32 duration = time;
+                        if (unk20 == 2) {
+                            time = m_lines[i]->unkD0;
+                            duration = m_lines[i]->unkD4;
+                        }
+                        if ((unk38 == 0 && 0.0f == m_lines[i]->unkB0) || (unk20 == 2 && time >= duration / 2.0f) ||
+                            (unk38 == 1 && 0.0f == m_lines[i]->unkB0 && m_lines[i]->m_array.m_size == 0)) {
+                            if (m_active) {
+                                if (!m_lines[i]->m_block) {
+                                    if ((m_active == 1 && unk57 == 4) || (m_active == 2 && unk41 == 1)) {
+                                        MTX34* mtx = &matrices[index];
+                                        static_cast<MTX34&>(own) = m_lines[i]->unkDC;
+                                        const MTX34& rotation = own;
+                                        ownPlaced = rotation;
+                                        ownPlaced._03 = mtx->_03;
+                                        ownPlaced._13 = mtx->_13;
+                                        ownPlaced._23 = mtx->_23;
+                                        m_lines[i]->unkDC = ownPlaced;
+                                        m_lines[i]->updateMatrixForMyPosture();
+                                        (void)own._00; // MATCH-ONLY: keeps the copy of the whole matrix
+                                    } else {
+                                        m_lines[i]->unkDC = matrices[index];
+                                        m_lines[i]->updateMatrixForMyPosture();
+                                    }
+                                } else if (0.0f == m_lines[i]->unkB0) {
+                                    m_lines[i]->unkDC = m_lines[i - 1]->unkDC;
+                                    m_lines[i]->updateMatrixForMyPosture();
+                                }
+                            } else {
+                                m_lines[i]->unkDC = matrices[index];
+                                m_lines[i]->updateMatrixForMyPosture();
+                            }
+                        }
+                    }
+                }
+            }
+            phInterface* interface = lbl_8049DEC8[0];
+            ph2ndaryWorld* world = interface->m_2ndaryWorld ? interface->m_2ndaryWorld : 0;
+            center.x = 0.0f;
+            center.y = 0.0f;
+            center.z = 0.0f;
+            f32 range;
+            if (m_active) {
+                center = m_lines[0]->unk40;
+                range = 45.0f;
+            } else {
+                nw4r::g3d::ResNode node = resMdl.GetResNode((u32)unk28);
+                root = matrices[node.IsValid() ? node.ptr()->m_id : 0];
+                center = VEC3(root._03, root._13, root._23);
+                range = 25.0f;
+            }
+            f32 left = center.x - range;
+            f32 bottom = center.y - range;
+            f32 right = center.x + range;
+            f32 top = center.y + range;
+            fn_8008674C(world, &Vec2f(left, bottom), &Vec2f(right, top));
+            switch (m_active) {
+            case 1:
+                switch (unk57) {
+                case 0:
+                    lastNodeMove();
+                    break;
+                case 9: {
+                    Vec2f first(m_vectorMtx1[0][3], m_vectorMtx1[1][3]);
+                    Vec2f second(m_vectorMtx2[0][3], m_vectorMtx2[1][3]);
+                    m_flags = world->isCollisionBetweenPoints(&first, &second);
+                    if (m_active == 1) {
+                        pos2MoveSub(1);
+                    } else if (m_active == 2) {
+                        if (!unk41) {
+                            unkE8 = 1;
+                            pos2MoveSub(1);
+                        }
+                    } else {
+                        pos2MoveSub(0);
+                    }
+                    break;
+                }
+                case 10:
+                    (void)unk18; // MATCH-ONLY: keeps the empty case
+                    break;
+                }
+                break;
+            case 2:
+                switch (unk41) {
+                case 0: {
+                    Vec2f first(m_vectorMtx1[0][3], m_vectorMtx1[1][3]);
+                    Vec2f second(m_vectorMtx2[0][3], m_vectorMtx2[1][3]);
+                    m_flags = world->isCollisionBetweenPoints(&first, &second);
+                    if (m_active == 1) {
+                        pos2MoveSub(1);
+                    } else if (m_active == 2) {
+                        if (!unk41) {
+                            unkE8 = 1;
+                            pos2MoveSub(1);
+                        }
+                    } else {
+                        pos2MoveSub(0);
+                    }
+                    break;
+                }
+                case 1: {
+                    Vec2f first(m_vectorMtx1[0][3], m_vectorMtx1[1][3]);
+                    Vec2f second(m_vectorMtx2[0][3], m_vectorMtx2[1][3]);
+                    m_flags = world->isCollisionBetweenPoints(&first, &second);
+                    pos2Connect();
+                    break;
+                }
+                }
+                break;
+            }
+            if (!m_active) {
+                unk59 = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, unk38 == 0, 0, 0, unk5B, unk20, m_waver,
+                                    unk55, useOther, otherId, unk64, m_active);
+            } else if (m_active == 1 && !unk57 && unk59 != 3 && unk43) {
+                u8 result = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, unk38 == 0, m_active, (u8)(unk30 -
+                                    unk43), unk5B, unk20, m_waver, unk55, useOther, otherId, unk64, m_active);
+                if (result % 10 != 0) {
+                    move.x = m_lines[unk30]->unk4C.x - m_lines[unk30]->unk34.x;
+                    move.y = 0.0f;
+                    move.z = 0.0f;
+                    {
+                        int i = 0;
+                        for (; i < unk43; i++) {
+                            moveSource = m_lines[unk30 - i]->unkDC;
+                            PSMTXTransApply(moveSource, moved, move.x, move.y, move.z);
+                            m_lines[unk30 - i]->unkDC = moved;
+                            ph2ndaryLine* line = m_lines[unk30 - i];
+                            line->unk34 += move;
+                            line->unk40 += move;
+                            line->unk1C += move;
+                            line->unk28 += move;
+                        }
+                    }
+                }
+                unk59 = result;
+            } else if (m_active == 1 && (unk57 == 4 || unk57 == 10)) {
+                unk59 = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, 0, 0, 0, unk5B, unk20, m_waver, unk55,
+                                    useOther, otherId, unk64, m_active);
+            } else if (m_active == 1 && unk57 == 6) {
+                unk59 = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, unk56, 0, 1, unk5B, unk20, m_waver, unk55,
+                                    useOther, otherId, unk64, m_active);
+            } else if (m_active == 2 && unk41 == 1) {
+                unk59 = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, 0, 3, 0, 0, unk20, m_waver, unk55, useOther,
+                                    otherId, unk64, m_active);
+            } else if ((m_active == 2 && unk41 < 1) || (m_active == 1 && unk57 == 9)) {
+                unk59 = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, 0, m_active, 0, 0, unk20, m_waver, unk55,
+                                    useOther, otherId, unk64, m_active);
+            } else if (m_active == 1 && unk57 != 6) {
+                unk59 = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, unk38 == 0, m_active, (u8)(unk30 - unk43),
+                                    unk5B, unk20, m_waver, unk55, useOther, otherId, unk64, m_active);
+            } else {
+                unk59 = fn_8008270C(world, unk24, &unk2C, &m_gravity, a, unk38 == 0, 0, 0, unk5B, unk20, m_waver,
+                                    unk55, useOther, otherId, unk64, m_active);
+            }
+            unk0C = 1;
+        }
+        int i = 0;
+        if (m_lines.getSize() > 0) {
+            for (; i < m_lines.getSize(); i++) {
+                nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[i]->m_id);
+                u32 index = node.IsValid() ? node.ptr()->m_id : 0;
+                MTX34* mtx;
+                if (!m_active) {
+                    const MTX34& result = m_lines[i]->unkDC;
+                    if (matrixIsNan(result)) {
+                        continue;
+                    }
+                    matrices[index] = result;
+                    mtx = &matrices[index];
+                } else {
+                    scale = m_lines[i]->unk70;
+                    source = m_lines[i]->unkDC;
+                    ((Matrix*)&source)->copy((Matrix*)&normalized);
+                    fn_8003E5B4((Matrix*)&normalized);
+                    scaled = normalized;
+                    PSMTXScaleApply(scaled, scaled, scale.x, scale.y, scale.z);
+                    mtx = &matrices[index];
+                    placed = scaled;
+                    placed._03 = source._03;
+                    placed._13 = source._13;
+                    placed._23 = source._23;
+                    *mtx = placed;
+                }
+                if (m_lines.getSize() == 9 && (m_lines[7]->unk1F0 == 0x67 || m_lines[1]->unk1F0 == 0x67)) {
+                    bool visible = true;
+                    if (m_active != 2) {
+                        if ((int)unk57 != 6) {
+                            if (unk42 > m_lines.getSize()) {
+                                continue;
+                            }
+                            if (m_active == 1 && !unk57 && 0.0f != unk50) {
+                                if (i < m_lines.getSize() - unk43 - 2) {
+                                    visible = false;
+                                }
+                            } else {
+                                if (i < m_lines.getSize() - unk43 - 1) {
+                                    visible = false;
+                                }
+                            }
+                            if (visible && m_lines[i]->m_winding) {
+                                visible = false;
+                            }
+                        } else {
+                            if (m_lines[i]->m_block && 0.0f == m_lines[i]->unkB0) {
+                                visible = false;
+                            }
+                            if (visible && i != 0 && m_lines[i - 1]->m_winding) {
+                                visible = false;
+                            }
+                        }
+                    }
+                    if (!visible) {
+                        Matrix* own = &Matrix(true);
+                        ((Matrix*)mtx)->copy(own);
+                        VEC3* size = &VEC3();
+                        Vec3f* factor = &Vec3f();
+                        getScalingFactor(own, factor);
+                        *(Vec3f*)size = *factor;
+                        hideScale.x = hideScale.y = hideScale.z = 0.001f;
+                        hideSource = m_lines[i]->unkDC;
+                        ((Matrix*)&hideSource)->copy((Matrix*)&hideNormalized);
+                        fn_8003E5B4((Matrix*)&hideNormalized);
+                        hideScaled = hideNormalized;
+                        PSMTXScaleApply(hideScaled, hideScaled, hideScale.x, hideScale.y, hideScale.z);
+                        hidePlaced = hideScaled;
+                        hidePlaced._03 = hideSource._03;
+                        hidePlaced._13 = hideSource._13;
+                        hidePlaced._23 = hideSource._23;
+                        *mtx = hidePlaced;
+                    }
+                }
+                if (m_active && m_waver) {
+                    line = *mtx;
+                    nw4r::g3d::ResNode parent = resMdl.GetResNode(m_lines[i]->m_id);
+                    if (parent.IsValid()) {
+                        nw4r::g3d::ResNode child = parent.GetChildNode();
+                        if (child.IsValid()) {
+                            u32 id = child.IsValid() ? child.ptr()->m_id : 0;
+                            int j;
+                            for (j = i + 1; j < m_lines.getSize(); j++) {
+                                nw4r::g3d::ResNode other = resMdl.GetResNode(m_lines[j]->m_id);
+                                if (id == (other.IsValid() ? other.ptr()->m_id : 0)) {
+                                    break;
+                                }
+                            }
+                            if (j == m_lines.getSize()) {
+                                childPlaced = matrices[id];
+                                childPlaced._03 = line._03;
+                                childPlaced._13 = line._13;
+                                childPlaced._23 = line._23;
+                                matrices[id] = childPlaced;
+                            }
+                            while ((child = child.GetNextSibling()).IsValid()) {
+                                u32 siblingId = child.IsValid() ? child.ptr()->m_id : 0;
+                                for (j = i + 1; j < m_lines.getSize(); j++) {
+                                    nw4r::g3d::ResNode other = resMdl.GetResNode(m_lines[j]->m_id);
+                                    if (siblingId == (other.IsValid() ? other.ptr()->m_id : 0)) {
+                                        break;
+                                    }
+                                }
+                                if (j == m_lines.getSize()) {
+                                    siblingPlaced = matrices[siblingId];
+                                    siblingPlaced._03 = line._03;
+                                    siblingPlaced._13 = line._13;
+                                    siblingPlaced._23 = line._23;
+                                    matrices[siblingId] = siblingPlaced;
+                                }
+                            }
+                        }
+                        if (i == m_lines.getSize() - 1) {
+                            nw4r::g3d::ResNode first = parent.GetChildNode();
+                            if (first.IsValid()) {
+                                nw4r::g3d::ResNode sibling = first.GetNextSibling();
+                                if (sibling.IsValid()) {
+                                    u32 id = sibling.IsValid() ? sibling.ptr()->m_id : 0;
+                                    lastPlaced = matrices[id];
+                                    lastPlaced._03 = line._03;
+                                    lastPlaced._13 = line._13;
+                                    lastPlaced._23 = line._23;
+                                    matrices[id] = lastPlaced;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (!unk20 && !unk55 && m_active == 1) {
+        setLastNodeHit(matrices, resMdl);
+    }
+    if (unk20 && (m_sleep || m_awake)) {
+        phInterface* interface = lbl_8049DEC8[0];
+        ph2ndaryWorld* world = interface->m_2ndaryWorld ? interface->m_2ndaryWorld : 0;
+        if (m_sleep) {
+            int i = 0;
+            if (unkCC.getSize() > 0) {
+                for (; i < unkCC.getSize(); i++) {
+                    int line = unkCC[i];
+                    nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[line]->m_id);
+                    u32 index = node.IsValid() ? node.ptr()->m_id : 0;
+                    world->operationExecuteSleep(m_lines[line], &(sleepSource = matrices[index]), m_sleepFlags[i]);
+                    m_sleepFlags[i] = 0;
+                }
+            }
+        } else if (m_awake) {
+            call1Line(matrices, resMdl, m_awakeIndex, divisor);
+        }
+        if (m_sleep) {
+            int i = 0;
+            if (m_lines.getSize() > 0) {
+                for (; i < m_lines.getSize(); i++) {
+                    nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[i]->m_id);
+                    matrices[node.IsValid() ? node.ptr()->m_id : 0] = m_lines[i]->unkDC;
+                }
+            }
+        } else {
+            int first = m_awakeIndex;
+            int last = m_lines.getSize() - 1;
+            int j = first;
+            for (; j < m_lines.getSize(); j++) {
+                if (m_lines[j]->m_array.m_size == 0) {
+                    last = j;
+                    break;
+                }
+            }
+            int i = m_awakeIndex;
+            if (i <= last) {
+                for (; i <= last; i++) {
+                    nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[i]->m_id);
+                    u32 index = node.IsValid() ? node.ptr()->m_id : 0;
+                    if (!m_active) {
+                        matrices[index] = m_lines[i]->unkDC;
+                    } else {
+                        awakeScale = m_lines[i]->unk70;
+                        awakeSource = m_lines[i]->unkDC;
+                        ((Matrix*)&awakeSource)->copy((Matrix*)&awakeNormalized);
+                        fn_8003E5B4((Matrix*)&awakeNormalized);
+                        awakeScaled = awakeNormalized;
+                        PSMTXScaleApply(awakeScaled, awakeScaled, awakeScale.x, awakeScale.y, awakeScale.z);
+                        awakePlaced = awakeScaled;
+                        awakePlaced._03 = awakeSource._03;
+                        awakePlaced._13 = awakeSource._13;
+                        awakePlaced._23 = awakeSource._23;
+                        matrices[index] = awakePlaced;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Moves only the lines from first to the next line without links (the awake part, see setAwake).
+void ph2ndaryController::call1Line(nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl, int first, int divisor) {
+    if (!unk0F) {
+        unk24 = (lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0)
+                    ->addConstraintArray(this, &lbl_8059DBF9);
+        unk0F = 1;
+    }
+    (lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0)->unk50 = unkE9;
+    ph2ndaryWorld* world = lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0;
+    if (divisor > 1) {
+        world->unk4CValue = divisor;
+    } else {
+        world->unk4CValue = 1;
+    }
+    if (!unk0D) {
+        initCallBack(matrices, resMdl);
+        unk0D = 1;
+    }
+    if (g_gfApplication->unkED & 1) {
+        int i;
+        int last = m_lines.getSize() - 1;
+        for (int j = first; j < m_lines.getSize(); j++) {
+            if (m_lines[j]->m_array.m_size == 0) {
+                last = j;
+                break;
+            }
+        }
+        if (unk0E) {
+            i = first;
+            if (first <= last) {
+                for (; i <= last; i++) {
+                    nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[i]->m_id);
+                    u32 index = node.IsValid() ? node.ptr()->m_id : 0;
+                    m_lines[i]->unkDC = matrices[index];
+                    m_lines[i]->updateMatrixForMyPosture();
+                }
+            }
+        }
+        int k = first;
+        if (first <= last) {
+            for (; k <= last; k++) {
+                nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[k]->m_id);
+                u32 index = node.IsValid() ? node.ptr()->m_id : 0;
+                m_lines[k]->unk13C = matrices[index];
+                m_lines[k]->updateMatrixForMotion(&matrices[index]);
+                m_lines[k]->unk16C = matrices[index];
+                fn_80082130(m_lines[k]);
+                f32 time = 0.0f;
+                f32 duration = time;
+                if (unk20 == 2) {
+                    time = m_lines[k]->unkD0;
+                    duration = m_lines[k]->unkD4;
+                }
+                if ((unk38 == 0 && 0.0f == m_lines[k]->unkB0) || (unk20 == 2 && time >= duration / 2.0f) ||
+                    (unk38 == 1 && 0.0f == m_lines[k]->unkB0 && m_lines[k]->m_array.m_size == 0)) {
+                    m_lines[k]->unkDC = matrices[index];
+                    m_lines[k]->updateMatrixForMyPosture();
+                }
+            }
+        }
+        phInterface* interface = lbl_8049DEC8[0];
+        ph2ndaryWorld* world = interface->m_2ndaryWorld ? interface->m_2ndaryWorld : 0;
+        f32 left, right, top, bottom;
+        bottom = 0.0f;
+        top = bottom;
+        right = bottom;
+        left = bottom;
+        bool found = false;
+        for (int j = last; j >= first; j--) {
+            nw4r::math::VEC3 position;
+            position.x = m_lines[j]->unk34.x;
+            position.y = m_lines[j]->unk34.y;
+            position.z = m_lines[j]->unk34.z;
+            if (!found) {
+                right = position.x;
+                found = true;
+                left = position.x;
+                bottom = position.y;
+                top = position.y;
+            } else {
+                if (position.x < left) {
+                    left = position.x;
+                } else if (right < position.x) {
+                    right = position.x;
+                }
+                if (position.y < bottom) {
+                    bottom = position.y;
+                } else if (top < position.y) {
+                    top = position.y;
+                }
+            }
+        }
+        fn_8008674C(world, &Vec2f(left, top), &Vec2f(right, bottom));
+        ph2ndaryLine* body;
+        if (unk2C == -1) {
+            body = nullptr;
+        } else {
+            body = m_lines[unk2C];
+            nw4r::math::MTX34 matrix;
+            nw4r::math::VEC3 scale;
+            Vec3f factor;
+            ((Matrix*)&body->unkDC)->copy((Matrix*)&matrix);
+            getScalingFactor((Matrix*)&matrix, &factor);
+            scale.x = factor.m_x;
+            scale.y = factor.m_y;
+            scale.z = factor.m_z;
+            body->unk70 = scale;
+        }
+        world->operationAwakeExecute(m_lines[first], body, &m_gravity, 0, unk38 == 0, 0, 0, 0, unk20, 0, 0, 0, 0, unk64, 0);
+    }
 }
 
 int ph2ndaryController::get2ndaryLastNode(u32* nodes, nw4r::g3d::ResMdl resMdl) {
@@ -346,6 +996,7 @@ int ph2ndary2Controller::get2ndaryUndispNode(u32* nodes, nw4r::g3d::ResMdl resMd
 
 int ph2ndary2Controller::get2ndaryUndispNodeSamus(ph2ndaryController* controller, int index, int count, u32* nodes,
                                                   nw4r::g3d::ResMdl resMdl) {
+    int total = 0; total += count;
     nw4r::g3d::ResNode node = resMdl.GetResNode(index < controller->m_lines.getSize()
         ? controller->m_lines[index]->m_id
         : controller->m_lines[controller->m_lines.getSize() - 1]->m_id);
@@ -363,9 +1014,8 @@ int ph2ndary2Controller::get2ndaryUndispNodeSamus(ph2ndaryController* controller
                 }
             }
             if (i == controller->m_lines.getSize()) {
-                nodes[count++] = child.GetID();
+                nodes[total++] = child.GetID();
             }
-            u32* out = &nodes[count];
             while ((child = child.GetNextSibling()).IsValid()) {
                 u32 siblingId = child.IsValid() ? child.ptr()->m_id : 0;
                 for (i = index + 1; i < controller->m_lines.getSize(); i++) {
@@ -377,8 +1027,8 @@ int ph2ndary2Controller::get2ndaryUndispNodeSamus(ph2ndaryController* controller
                     }
                 }
                 if (i == controller->m_lines.getSize()) {
-                    *out++ = child.GetID();
-                    count++;
+                    nodes[total] = child.GetID();
+                    total++;
                 }
             }
         }
@@ -387,15 +1037,65 @@ int ph2ndary2Controller::get2ndaryUndispNodeSamus(ph2ndaryController* controller
             if (first.IsValid()) {
                 nw4r::g3d::ResNode sibling = first.GetNextSibling();
                 if (sibling.IsValid()) {
-                    nodes[count++] = sibling.GetID();
+                    nodes[total++] = sibling.GetID();
                 }
             }
         }
     }
-    return count;
+    return total;
 }
 
 extern u8 lbl_8059DC00;
+extern u8 lbl_8059DBFA;
+extern const f32 lbl_8059DBFC;
+extern "C" void fn_80086694(ph2ndaryWorld* self, const nw4r::math::VEC3* position, const f32* radius);
+extern "C" int fn_80086AC0(ph2ndaryWorld* self, ph2ndaryLine* line, u8 weaponType);
+
+// Puts the last line at its node and looks for a collision there: unk59 becomes 2 for a side hit, 1 for a ground hit.
+void ph2ndaryController::setLastNodeHit(nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl) {
+    unk59 = 0;
+    if (!unk0F) {
+        ph2ndaryWorld* world = lbl_8049DEC8[0]->m_2ndaryWorld;
+        unk24 = (world ? world : 0)->addConstraintArray(this, &lbl_8059DBFA);
+        unk0F = 1;
+    }
+    if (!unk0D) {
+        initCallBack(matrices, resMdl);
+        unk0D = 1;
+    }
+    int last = m_lines.getSize() - 1;
+    ph2ndaryWorld* world = lbl_8049DEC8[0]->m_2ndaryWorld ? lbl_8049DEC8[0]->m_2ndaryWorld : 0;
+    nw4r::g3d::ResNode node = resMdl.GetResNode(m_lines[last]->m_id);
+    nw4r::math::MTX34* mtx = &matrices[node.IsValid() ? node.ptr()->m_id : 0];
+    m_lines[last]->unkDC = *mtx;
+    nw4r::math::MTX34 matrix = *mtx;
+    if (!matrixIsNan(matrix)) {
+        nw4r::math::VEC3 position;
+        Vec2f hitPos;
+        position.x = matrix._03;
+        position.y = matrix._13;
+        position.z = matrix._23;
+        m_lines[last]->unk34 = position;
+        m_lines[last]->unk40 = position;
+        ph2ndaryLine* line = m_lines[last];
+        line->unk58 = position;
+        fn_80086694(world, &position, &lbl_8059DBFC);
+        m_lines[last]->unk34.x += m_lines[last]->unk80 / 2.0f;
+        m_lines[last]->unk40.x -= m_lines[last]->unk80 / 2.0f;
+        m_lines[last]->unk58.x -= m_lines[last]->unk80 / 2.0f;
+        line = m_lines[last];
+        int side = world->checkCollisionHit(line, unk5B, &hitPos);
+        int hit = fn_80086AC0(world, line, m_active);
+        if (side) {
+            hit = 1;
+        }
+        if (side) {
+            unk59 = 2;
+        } else if (hit) {
+            unk59 = 1;
+        }
+    }
+}
 
 void ph2ndaryController::initCallBack(const nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl) {
     for (int i = 0; i < m_lines.getSize(); i++) {
@@ -1752,376 +2452,6 @@ extern "C" void fn_80091F28(Object* self) {
 }
 
 // TODO: clean up, give variables real names
-namespace jj_8008EB3C {
-
-struct Entry {
-    f32 f[12];
-};
-
-struct Vec3 {
-    f32 x;
-    f32 y;
-    f32 z;
-};
-
-struct Obj {
-    char _0[0x34];
-    Vec3 v34;
-    Vec3 v40;
-    char _4C[0xC];
-    Vec3 v58;
-    char _64[0x1C];
-    f32 f80;
-    char _84[0x58];
-    Entry ent;
-    char _10C[0x94];
-    u32 m1A0;
-};
-
-struct Self {
-    Obj** objs;
-    u32 count;
-    char _08[0x5];
-    u8 flagD;
-    char _0E[0x1];
-    u8 flagF;
-    char _10[0x14];
-    void* f24;
-    char _28[0x18];
-    u8 b40;
-    char _41[0x18];
-    u8 b59;
-    char _5A[0x1];
-    u8 b5B;
-};
-
-struct Mgr {
-    char _0[0x58];
-    void* m58;
-};
-
-struct GlobalMgrRef {
-    Mgr* ptr;
-    char _4[0x1C];
-};
-
-struct ResNodeData {
-    char _0[0x10];
-    s32 n10;
-};
-
-extern "C" GlobalMgrRef lbl_8049DEC8;
-extern "C" char lbl_8059DBFA;
-extern "C" char lbl_8059DBFC;
-extern "C" const f32 lbl_805A1C98;
-
-extern "C" {
-void* addConstraintArray__13ph2ndaryWorldFPvPCUc(void* mgr, Self* self, char* name);
-void initCallBack__18ph2ndaryControllerFPCQ34nw4r4math5MTX34Q34nw4r3g3d6ResMdl(Self* self, Entry* arr, u32* p);
-void fn_80086694(void* mgr, Vec3* v, char* name, Obj* o, f32 a, f32 b);
-s32 fn_80086AC0(void* mgr, Obj* o, u8 b);
-ResNodeData* GetResNode__Q34nw4r3g3d6ResMdlCFUl(const nw4r::g3d::ResMdl* mdl, u32 idx);
-}
-
-// TODO: clean up, give variables real names
-static inline void* getMgr() {
-    void* m = lbl_8049DEC8.ptr->m58;
-    return m ? m : 0;
-}
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-static inline bool isNaNf(f32& x) {
-    u32 b = *(u32*)&x;
-    return ((b >> 23) & 0xFF) == 0xFF && (b & 0x7FFFFF) != 0;
-}
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_8008EB3C(Self* self, Entry* arr, nw4r::g3d::ResMdl* mdl) {
-    self->b59 = 0;
-    if (self->flagF == 0) {
-        self->f24 = addConstraintArray__13ph2ndaryWorldFPvPCUc(getMgr(), self, &lbl_8059DBFA);
-        self->flagF = 1;
-    }
-    if (self->flagD == 0) {
-        u32 mtmp = *(u32*)mdl;
-        initCallBack__18ph2ndaryControllerFPCQ34nw4r4math5MTX34Q34nw4r3g3d6ResMdl(self, arr, &mtmp);
-        self->flagD = 1;
-    }
-    s32 i = (s32)self->count - 1;
-    void* mgr = getMgr();
-    ResNodeData* node = GetResNode__Q34nw4r3g3d6ResMdlCFUl(mdl, self->objs[i]->m1A0);
-    s32 n = node ? node->n10 : 0;
-    Entry* e = arr + n;
-    self->objs[i]->ent = *e;
-    Entry tmp = *e;
-
-    f32 t11, t10, t9, t8, t7, t6, t5, t4, t3, t2, t1, t0;
-    bool bad = false;
-    if (!bad) bad = isNaNf(t0 = tmp.f[0]);
-    if (!bad) bad = isNaNf(t1 = tmp.f[1]);
-    if (!bad) bad = isNaNf(t2 = tmp.f[2]);
-    if (!bad) bad = isNaNf(t3 = tmp.f[3]);
-    if (!bad) bad = isNaNf(t4 = tmp.f[4]);
-    if (!bad) bad = isNaNf(t5 = tmp.f[5]);
-    if (!bad) bad = isNaNf(t6 = tmp.f[6]);
-    if (!bad) bad = isNaNf(t7 = tmp.f[7]);
-    if (!bad) bad = isNaNf(t8 = tmp.f[8]);
-    if (!bad) bad = isNaNf(t9 = tmp.f[9]);
-    if (!bad) bad = isNaNf(t10 = tmp.f[10]);
-    if (!bad) bad = isNaNf(t11 = tmp.f[11]);
-
-    if (!bad) {
-        Vec3 p;
-        f32 sp40[2];
-        p.x = tmp.f[3];
-        p.y = tmp.f[7];
-        p.z = tmp.f[11];
-        self->objs[i]->v34 = p;
-        self->objs[i]->v40 = p;
-        Obj* o2 = self->objs[i];
-        o2->v58 = p;
-        fn_80086694(mgr, &p, &lbl_8059DBFC, o2, tmp.f[7], tmp.f[3]);
-        f32 s1 = self->objs[i]->f80;
-        self->objs[i]->v34.x = self->objs[i]->v34.x + s1 * lbl_805A1C98;
-        f32 s2 = self->objs[i]->f80;
-        self->objs[i]->v40.x = self->objs[i]->v40.x - s2 * lbl_805A1C98;
-        f32 s3 = self->objs[i]->f80;
-        f32 q = s3 * lbl_805A1C98;
-        self->objs[i]->v58.x = self->objs[i]->v58.x - q;
-        Obj* o = self->objs[i];
-        s32 r29 = ((ph2ndaryWorld*)mgr)->checkCollisionHit((ph2ndaryLine*)o, self->b5B, (Vec2f*)sp40);
-        s32 r3 = fn_80086AC0(mgr, o, self->b40);
-        if (r29 != 0) r3 = 1;
-        if (r29 != 0) {
-            self->b59 = 2;
-        } else if (r3 != 0) {
-            self->b59 = 1;
-        }
-    }
-}
-}
-
-namespace jj_8008D8B0 {
-
-struct Matrix { u32 v[12]; };
-struct Position { float x, y, z; };
-struct Vec2 { float x, y; };
-
-struct Node {
-    char p0[0x34];
-    Position pos;
-    char p40[0x30];
-    Position result;
-    char p7c[0x34];
-    float b0;
-    char pb4[0x1c];
-    float d0, d4;
-    char pd8[4];
-    Matrix dc;
-    char p10c[0x30];
-    Matrix m13c, m16c;
-    char p19c[4];
-    u32 index;
-    char p1a4[0x5c];
-    int end;
-};
-
-struct Self {
-    Node** nodes;
-    int count;
-    char p8[5];
-    u8 initModel, reset, init;
-    char p10[0x10];
-    u8 mode;
-    char p21[3];
-    int handle;
-    char p28[4];
-    int selected;
-    char p30[8];
-    int state;
-    char p3c[0x28];
-    u8 flag;
-    char p65[0x84];
-    u8 value;
-};
-
-struct Context {
-    char pad[0x4c];
-    int count;
-    u8 flag;
-};
-
-struct Global {
-    char pad[0x58];
-    Context* ctx;
-};
-
-extern "C" Global* lbl_8049DEC8[9];
-extern "C" char lbl_8059DBF9;
-extern "C" const float lbl_805A1C98, lbl_805A1CA8;
-
-extern "C" int addConstraintArray__13ph2ndaryWorldFPvPCUc(Context*, Self*, char*);
-extern "C" void initCallBack__18ph2ndaryControllerFPCQ34nw4r4math5MTX34Q34nw4r3g3d6ResMdl(Self*, Matrix*, nw4r::g3d::ResMdl*);
-extern "C" void updateMatrixForMyPosture__12ph2ndaryLineFv(Node*);
-extern "C" void updateMatrixForMotion__12ph2ndaryLineFPCQ34nw4r4math5MTX34(Node*, Matrix*);
-extern "C" void fn_80082130(Node*);
-extern "C" void fn_8008674C(Context*, Vec2*, Vec2*);
-extern "C" void copy__6MatrixCFP6Matrix(Matrix*, Matrix*);
-extern "C" void getScalingFactor__FP6MatrixP5Vec3f(Matrix*, Position*);
-extern "C" void operationAwakeExecute__13ph2ndaryWorldFP12ph2ndaryLineP12ph2ndaryLinePCfiiiiUcUcUcUcUciUcUc(
-    Context*, Node*, Node*, void*, int, bool, int, int,
-    int, int, int, int, int, int, int, int);
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_8008D8B0(
-    Self* self, Matrix* matrices, nw4r::g3d::ResMdl* model,
-    int start, int count)
-{
-    if (!self->init) {
-        Context* ctx = lbl_8049DEC8[0]->ctx;
-        self->handle = addConstraintArray__13ph2ndaryWorldFPvPCUc(ctx ? ctx : 0, self, &lbl_8059DBF9);
-        self->init = 1;
-    }
-
-    Context* ctx = lbl_8049DEC8[0]->ctx;
-    (ctx ? ctx : 0)->flag = self->value;
-
-    ctx = lbl_8049DEC8[0]->ctx;
-    ctx = ctx ? ctx : 0;
-    if (count > 1)
-        ctx->count = count;
-    else
-        ctx->count = 1;
-
-    if (!self->initModel) {
-        nw4r::g3d::ResMdl local = *model;
-        initCallBack__18ph2ndaryControllerFPCQ34nw4r4math5MTX34Q34nw4r3g3d6ResMdl(self, matrices, &local);
-        self->initModel = 1;
-    }
-
-    if (((u8*)g_gfApplication)[0xed] & 1) {
-        int i;
-        int offset = start * 4;
-        int end = self->count - 1;
-        for (int j = start; j < self->count; ++j) {
-            if (self->nodes[j]->end == 0) {
-                end = j;
-                break;
-            }
-        }
-
-        if (self->reset) {
-            i = start;
-            if (start <= end) {
-                for (; i <= end; ++i) {
-                    nw4r::g3d::ResNodeData* data =
-                        model->GetResNode(self->nodes[i]->index).ptr();
-                    u32 id = data ? *(u32*)((char*)data + 0x10) : 0;
-                    self->nodes[i]->dc = matrices[id];
-                    updateMatrixForMyPosture__12ph2ndaryLineFv(self->nodes[i]);
-                }
-            }
-        }
-
-        count = start;
-        if (start <= end) {
-            for (; count <= end; ++count) {
-                nw4r::g3d::ResNodeData* data =
-                    model->GetResNode(self->nodes[count]->index).ptr();
-                u32 id = data ? *(u32*)((char*)data + 0x10) : 0;
-                Matrix* m = &matrices[id];
-
-                self->nodes[count]->m13c = *m;
-                updateMatrixForMotion__12ph2ndaryLineFPCQ34nw4r4math5MTX34(self->nodes[count], m);
-                self->nodes[count]->m16c = *m;
-                fn_80082130(self->nodes[count]);
-
-                float a = lbl_805A1CA8;
-                float b = a;
-                if (self->mode == 2) {
-                    a = self->nodes[count]->d0;
-                    b = self->nodes[count]->d4;
-                }
-
-                if ((self->state == 0 &&
-                     lbl_805A1CA8 == self->nodes[count]->b0) ||
-                    (self->mode == 2 && a >= b * lbl_805A1C98) ||
-                    (self->state == 1 &&
-                     lbl_805A1CA8 == self->nodes[count]->b0 &&
-                     self->nodes[count]->end == 0)) {
-                    self->nodes[count]->dc = *m;
-                    updateMatrixForMyPosture__12ph2ndaryLineFv(self->nodes[count]);
-                }
-            }
-        }
-
-        Context* context = lbl_8049DEC8[0]->ctx;
-        context = context ? context : 0;
-
-        float minx, maxx, maxy, miny;
-        miny = lbl_805A1CA8;
-        maxy = miny;
-        maxx = miny;
-        minx = miny;
-        int first = 0;
-
-        for (int j = end; j >= start; --j) {
-            Position pos = {
-                self->nodes[j]->pos.x,
-                self->nodes[j]->pos.y,
-                self->nodes[j]->pos.z
-            };
-            if (!first) {
-                maxx = pos.x;
-                first = 1;
-                minx = pos.x;
-                miny = pos.y;
-                maxy = pos.y;
-            } else {
-                if (pos.x < minx)
-                    minx = pos.x;
-                else if (maxx < pos.x)
-                    maxx = pos.x;
-
-                if (pos.y < miny)
-                    miny = pos.y;
-                else if (maxy < pos.y)
-                    maxy = pos.y;
-            }
-        }
-
-        Vec2 lo, hi;
-        hi.x = maxx;
-        hi.y = miny;
-        lo.x = minx;
-        lo.y = maxy;
-        fn_8008674C(context, &lo, &hi);
-
-        Node* selected;
-        if (self->selected == -1) {
-            selected = 0;
-        } else {
-            selected = self->nodes[self->selected];
-            Matrix tmp;
-            Position copy;
-            Position out;
-            copy__6MatrixCFP6Matrix(&selected->dc, &tmp);
-            getScalingFactor__FP6MatrixP5Vec3f(&tmp, &out);
-            copy.x = out.x;
-            copy.y = out.y;
-            copy.z = out.z;
-            selected->result = copy;
-        }
-
-        operationAwakeExecute__13ph2ndaryWorldFP12ph2ndaryLineP12ph2ndaryLinePCfiiiiUcUcUcUcUciUcUc(
-            context, *(Node**)((char*)self->nodes + offset),
-            selected, (char*)self + 0x3c,
-            0, self->state == 0, 0, 0, 0, self->mode,
-            0, 0, 0, 0, self->flag, 0);
-    }
-}
-}
-
 namespace jj_8008F3E0 {
 
 struct Node {

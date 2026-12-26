@@ -130,6 +130,85 @@ bool gfMii::initialize2(void* arc) {
 
 void gfMii::processUpdate() { }
 
+// Draws the faces of the Miis that are waiting and keeps them as textures.
+void gfMii::renderXlu() {
+    if (m_state != 3) {
+        return;
+    }
+    bool isCreating = false;
+    if (m_myMiiCreate.m_isActive || m_friendMiiCreate.m_isActive) {
+        isCreating = true;
+    }
+    if (!isCreating && m_myMiiCreate.m_models.m_count == 0 &&
+        m_friendMiiCreate.m_models.m_count == 0)
+    {
+        return;
+    }
+    OSGetTime();
+    _clearZBuffer();
+    u16 left = m_maxMiis;
+    if (m_myMiiCreate.m_isActive) {
+        _createMyMiiCandidate(&m_myMiiCreate);
+        _clearZBuffer();
+    }
+    gfMiiModelArray* models = &m_myMiiCreate.m_models;
+    if (models->m_count != 0) {
+        u16 num = _renderTexture(models, &m_myMiiTextures, left);
+        // takes the finished Miis out of the array
+        for (u16 i = 0; i < num; i++) {
+            if (models->m_models[i].m_buffer != NULL) {
+                gfHeapManager::free(models->m_models[i].m_buffer);
+                models->m_models[i].m_buffer = NULL;
+            }
+        }
+        gfMiiModel* to = models->m_models;
+        gfMiiModel* from = &models->m_models[num];
+        u16 rest = models->m_count - num;
+        for (u16 i = 0; i < rest; i++) {
+            memcpy(to++, from++, sizeof(gfMiiModel));
+        }
+        for (u16 i = rest; i < models->m_capacity; i++) {
+            models->m_models[i].m_buffer = NULL;
+        }
+        models->m_count = rest;
+        left -= num;
+        if (models->m_count == 0 && !m_myMiiCreate.m_isActive) {
+            m_myMiiCreate.m_models.release();
+        }
+    }
+    if (left != 0) {
+        if (m_friendMiiCreate.m_isActive) {
+            _createFriendMii(&m_friendMiiCreate);
+            _clearZBuffer();
+        }
+        gfMiiModelArray* models = &m_friendMiiCreate.m_models;
+        if (models->m_count != 0) {
+            u16 num = _renderTexture(models, &m_friendMiiTextures, left);
+            for (u16 i = 0; i < num; i++) {
+                if (models->m_models[i].m_buffer != NULL) {
+                    gfHeapManager::free(models->m_models[i].m_buffer);
+                }
+            }
+            gfMiiModel* to = models->m_models;
+            gfMiiModel* from = &models->m_models[num];
+            u16 rest = models->m_count - num;
+            for (u16 i = 0; i < rest; i++) {
+                memcpy(to++, from++, sizeof(gfMiiModel));
+            }
+            for (u16 i = rest; i < models->m_capacity; i++) {
+                models->m_models[i].m_buffer = NULL;
+            }
+            models->m_count = rest;
+            if (rest == 0 && !m_friendMiiCreate.m_isActive) {
+                m_friendMiiCreate.m_models.release();
+                gfMiiReleaseFriendData(&m_friendMiiData);
+            }
+        }
+    }
+    _clearZBuffer();
+    OSGetTime();
+}
+
 bool gfMii::createMyMiiCandidate() {
     u16 num = RFLGetAvailableOfficialDataNum();
     if (num == 0) {

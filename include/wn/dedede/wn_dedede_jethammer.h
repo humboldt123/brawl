@@ -5,7 +5,7 @@
 
 #include <wn/wn_weapon_builder.h>
 
-WN_STATUS_PROC_VECTOR_ARG_CTOR(10);
+SO_DECLARE_STATUS_PROC_VECTOR(10, (s32));
 
 // The static data block of the article (read by its wnModuleAccesserBuildData).
 // HYPOTHESIS: layout of the untouched part.
@@ -35,25 +35,6 @@ public:
         StatusModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 10, 0, 0, 1, 14, 0, 0, 1, 14, 0, 0, 1, 14, 0, 0>
         AnimCmdModuleSubBuildConfig;
-};
-
-// The hammer has no kinetic module, so its builder adds no kinetic energies (the generic builder adds a movement and a
-// rotation energy).
-template <>
-class wnWeaponBuilder<wnDededeJethammerModuleAccesserBuildConfig> : public Weapon {
-protected:
-    wnModuleAccesserBuilder<wnDededeJethammerModuleAccesserBuildConfig> m_modules; // +0xCC
-public:
-    wnWeaponBuilder(const char* name, s32 articleId, const wnArticleBuildInfo& info, const wnModuleAccesserBuildData& bd,
-                    bool weaponFlag = true) :
-        Weapon(name, bd.m_kind, bd.m_data, articleId, &info, this->m_modules.getModuleAccesser(), weaponFlag),
-        m_modules(this, bd) {
-        Weapon::initialize();
-    }
-    virtual ~wnWeaponBuilder() { }
-    virtual void deactivateDescendantForce() {
-        wnDeactivateArticleDescendants(this->m_modules.m_generateArticleBuilder);
-    }
 };
 
 // The status process shared by the hammer's statuses (wn_dedede_jethammer_status_uniq_process.cpp): it spawns the hammer's

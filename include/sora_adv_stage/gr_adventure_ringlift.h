@@ -2,8 +2,8 @@
 
 #include <StaticAssert.h>
 #include <gr/gr_gimmick_motion_path.h>
-#include <sora_adv_stage/gr_adventure_move_ground.h>
 #include <sora_adv_stage/gr_adventure_notify_gimmick_trigger_status.h>
+#include <sora_adv_stage/gr_adventure_move_ground.h>
 #include <types.h>
 
 // HYPOTHESIS: The type name is from the sora_adv_stage map (createGimmickFunc<23grAdventureRingLiftData, ...>); only the motion

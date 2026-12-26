@@ -69,7 +69,7 @@ template soStatusModuleBuilder<SfBC::StatusModuleBuildConfig>::soStatusModuleBui
 wnClassInfoImpl<74, wnPokeFushigisouSeed, wnPokeFushigisouSeedData> g_wnPokeFushigisouSeedClassInfo;
 
 // Launches the seed straight up at the given speed; the kind flag selects the Kirby variant of the effect.
-void wnPokeFushigisouSeed::activate(int founderTaskId, int team, Vec3f* position, int unk, int kind, float lr, float speed) {
+void wnPokeFushigisouSeed::activate(int founderTaskId, int team, const Vec3f* position, int unk, bool kind, float lr, float speed) {
     wnActivateDesc desc(founderTaskId, 0xFFFF, 0xFFFF, 0xFFFF, -1, -1, 0, 0, *position, lr, team, 0, 5, 0x80, 0, 0x35F, 0);
     desc.flagsHigh = 1;
     desc.flagsMidHigh = 0;

@@ -18,6 +18,7 @@
 #define WN_KINETIC_GENERIC_BUILDER
 #define WN_DAMAGE_ACTOR_INTERFACE
 #include <ft/builder/ft_dol_array_list.h>
+FT_DOL_ARRAY_VECTOR(soStatusUniqProcess*, 305); // the status builder calls the sora_melee constructor of the process table
 FT_DOL_ARRAY_VECTOR(soLinkConnection, 9);
 FT_DOL_ARRAY_VECTOR(soStatusUniqProcess*, 19);
 FT_DOL_ARRAY_VECTOR(soCollisionHitPart, 4);
@@ -47,7 +48,6 @@ inline bool StageObject::isTreadPassive() { return false; }
 
 #undef WN_ARTICLE_NATIVE_BUILDERS
 #pragma dont_inline on
-template soArrayVector<soStatusUniqProcess*, 305>::~soArrayVector();
 template <class Mediator>
 soSelectInstanceHolder<Mediator, soArticleMediatorNull>::~soSelectInstanceHolder() { }
 template soSelectInstanceHolder<ftWarioArticleMediator, soArticleMediatorNull>::~soSelectInstanceHolder();
@@ -57,6 +57,8 @@ template soSelectInstanceHolder<ftWarioArticleMediator, soArticleMediatorNull>::
 
 inline soControllerModuleLinkRef::~soControllerModuleLinkRef() { }
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// The mediator teardown calls its interface's destructor.
+soArticleMediator::~soArticleMediator() { }
 
 #pragma dont_inline on
 ftWarioUnk8::ftWarioUnk8(int a, int b) : unk0(a), unk4(b) { }
@@ -526,7 +528,6 @@ void* fn_110_41B4(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator de
 void* __dt__6soTeamFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* __dt__20soResourceIdAccesserFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_110_4FB4(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* __dt__17soArticleMediatorFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_110_5034(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_110_5074(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 

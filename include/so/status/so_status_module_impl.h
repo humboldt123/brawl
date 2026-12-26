@@ -121,7 +121,7 @@ public:
     soStatusCollisionLogCopy m_collisionLog;               // +0x80
     void succeedStatusWork(const soStatusData* statusData);
 
-#if defined(FT_MODULE_BUILDER) || defined(SO_STATUS_MODULE_IMPL_DEFINE_CTOR)
+#if defined(FT_MODULE_BUILDER) || defined(SO_STATUS_MODULE_IMPL_DEFINE_CTOR) || defined(IT_ITEM_OBSERVER_CTORS)
     // constructor lives in sora_melee; parameter types are HYPOTHESES from the builder (soStatusModuleBuilder)
     soStatusModuleImpl(soModuleAccesser* moduleAccesser, soArrayContractibleTable<const soStatusData>* statusTable,
                        soArray<soStatusUniqProcess*>* uniqProcs, soGeneralWorkAbstract* generalWork,

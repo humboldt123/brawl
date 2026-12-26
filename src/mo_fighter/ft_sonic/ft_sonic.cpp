@@ -13,11 +13,59 @@
 #define WN_KINETIC_GENERIC_BUILDER
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_NOINLINE_SEARCH_BUILDER
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR
 #define MT_VEC2F_FROM_VEC3_CTOR_NOINLINE
 #define MT_VEC2F_ASSIGN_NOINLINE
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO
 #include <ft/builder/ft_dol_array_list.h>
+// This module's animation command table calls the sora_melee copy of the vector teardown.
+template <> soArrayVector<ftAnimCmdConvPtr, 295>::~soArrayVector();
 #include <ft/ft_class_info_impl.h>
+#include <ft/ft_fighter_builder.h>
+// The articles' inside-event builder teardown calls the sora_melee instances of these observer lists (as in
+// ft_zelda_article_pools.h).
+template <> class soEventUnitWithWorkArea<soStatusEventObserver, 16> : public soEventUnitImpl<soStatusEventObserver> {
+    soInstanceManagerFullPropertyVector<soStatusEventObserver*, 16> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soStatusEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soAnimCmdEventObserver, 32> : public soEventUnitImpl<soAnimCmdEventObserver> {
+    soInstanceManagerFullPropertyVector<soAnimCmdEventObserver*, 32> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soAnimCmdEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soGimmickEventObserver, 8> : public soEventUnitImpl<soGimmickEventObserver> {
+    soInstanceManagerFullPropertyVector<soGimmickEventObserver*, 8> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soGimmickEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soModelEventObserver, 5> : public soEventUnitImpl<soModelEventObserver> {
+    soInstanceManagerFullPropertyVector<soModelEventObserver*, 5> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soModelEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soAnimCmdEventObserver, 33> : public soEventUnitImpl<soAnimCmdEventObserver> {
+    soInstanceManagerFullPropertyVector<soAnimCmdEventObserver*, 33> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soAnimCmdEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soStatusEventObserver, 17> : public soEventUnitImpl<soStatusEventObserver> {
+    soInstanceManagerFullPropertyVector<soStatusEventObserver*, 17> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soStatusEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
 #include <ft/sonic/ft_sonic.h>
 #include <ft/sonic/ft_sonic_extend_param_accesser.h>
 #include <ft/sonic/ft_sonic_transactor.h>
@@ -40,6 +88,9 @@
 #include <ft/ft_resource_id_accesser_impl.h>
 #include <so/so_kinetic_energy_normal.h>
 
+// BYTES: the teardown of the articles expands these empty destructors down to the base call.
+inline soControllerModuleLinkRef::~soControllerModuleLinkRef() { }
+inline wnKineticEnergyGravity::~wnKineticEnergyGravity() { }
 #undef WN_ARTICLE_NATIVE_BUILDERS
 #define FT_BC ftSonicBuildConfig
 #include <ft/builder/ft_builder_noinline.h>
@@ -147,7 +198,7 @@ void ftSonic::processUpdate() {
     }
 }
 
-void ftSonic::onSetMetal(bool metal) {
+void ftSonic::onSetMetal(bool metal, float health, int frames) {
     if (metal == true) {
         soEffectModule& effect = m_moduleAccesser->getEffectModule();
         int kind = soValueAccesser::getValueInt(m_moduleAccesser, 0x10000036, 0) + 0x30000a;
@@ -192,7 +243,9 @@ void ftSonic::notifyEventCollisionAttackFighter(soCollisionLog* collisionLog, so
         StageObject* stageObj = dynamic_cast<StageObject*>(task);
         if (stageObj != NULL) {
             if (stageObj->soGetKind() == 3) {
-            } else if (m_moduleAccesser->getStatusModule().getStatusKind() == 0x11e) {
+                return;
+            }
+            if (m_moduleAccesser->getStatusModule().getStatusKind() == 0x11e) {
                 m_moduleAccesser->getWorkManageModule().onFlag(0x22000011);
             }
         }
@@ -289,45 +342,17 @@ void ftSonic::notifyEventChangeMotion(int motionKind, int prevMotionKind, void* 
 // ---- the article holders --------------------------------------------------------------------------------------------
 // What the constructor of one of the articles is given: the kind record of the owner (kind 0, sub kind Sonic, copied into
 // the descriptor), the heap module and the data block of the fighter kind.
-// HYPOTHESIS: the original builds these in the holder constructor itself.
-struct ftSonicArticleDataTag {
-    bool m_unused;
-    bool m_resourceGroup;
-    ftSonicArticleDataTag() : m_unused(false), m_resourceGroup(false) { }
-};
-
 struct ftSonicArticleKind : wnArticleKindInfo {
     ftSonicArticleKind() {
         kind = 0;
         subKind = Fighter_Sonic;
     }
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
 };
 
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument (the copy lives in the frame of the caller).
-struct ftSonicArticleBuildInfo : wnArticleBuildInfo {
-    ftSonicArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
-    }
-};
-
-template <class W> struct ftSonicArticleTraits;
-#define FT_SONIC_TRAITS(W, DATA, ID, GETTER) \
-    template <> struct ftSonicArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftSonicArticleDataTag tag; \
-            return static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(Fighter_Sonic, &tag.m_resourceGroup)); \
-        } \
-    };
-
-FT_SONIC_TRAITS(wnSonicGimmickJump, wnSonicGimmickJumpData, 0, getWeaponData129)
-FT_SONIC_TRAITS(wnSonicSuperSonic, wnSonicSuperSonicData, 1, getWeaponData130)
-
-// Every article of the fighter is built by this constructor from the data of the fighter kind.
-template <class W>
-wnArticleHolder<W>::wnArticleHolder(soModuleAccesser* acc) : soInstancePoolRoot(acc),
-    m_instance(ftSonicArticleTraits<W>::ArticleId, ftSonicArticleBuildInfo(ftSonicArticleKind(), static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)), ftSonicArticleTraits<W>::getData()) { }
+#include <ft/builder/ft_builder_article.h>
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnSonicGimmickJump, const wnSonicGimmickJumpData, 0, ftSonicArticleKind, getWeaponData129)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnSonicSuperSonic, const wnSonicSuperSonicData, 1, ftSonicArticleKind, getWeaponData130)
 
 // ---- the articles of Sonic and their mediator ---------------------------------------------------------------------------
 

@@ -6,6 +6,9 @@
 #include <wn/wn_weapon_builder.h>
 #include <wn/snake/wn_snake_status_builder.h>
 #include <wn/wn_article_pool.h>
+#ifdef WN_SNAKE_NIKITA_LAUNCHER_TU
+#include <wn/wn_article_pool_lazy.h>
+#endif
 #include <wn/weapon.h>
 #include <so/controller/so_controller_module_link_ref.h>
 #include <wn/wn_kinetic_energy_gravity.h>
@@ -66,7 +69,7 @@ public:
         CollisionAttackModuleBuildConfig;
     typedef soCollisionHitModuleBuildConfig<soCollision::Category_Fighter, 1, 1, soCollisionHitModuleImpl, 0x3FF, true>
         CollisionHitModuleBuildConfig;
-    typedef soCollisionSearchModuleBuilder<soCollisionSearchModuleBuildConfigWeapon<soCollisionSearchModuleImpl> >
+    typedef soCollisionSearchModuleBuilder<soCollisionSearchModuleBuildConfig<soCollisionSearchModuleImpl> >
         CollisionSearchModuleBuilder;
     typedef wnDamageModuleBuildConfig<soDamageModuleImpl, 1, soSingletonHolder<soDamageTransactorNull>, soSingletonHolder<soDamageEffectorNull> >
         DamageModuleBuildConfig;
@@ -115,11 +118,13 @@ public:
     wnKineticEnergyGravity m_energyGravity;    // +0x254C: kinetic energy 3
 
     wnSnakeNikitaMissile(s32 articleId, const wnArticleBuildInfo& info, const wnSnakeNikitaMissileData* data);
+#ifdef WN_WEAPON_NO_COMMON_ENERGIES // the launcher's own unit
+    virtual ~wnSnakeNikitaMissile() { } // written out: its weak copy follows the pool that calls it first
+#endif
     void setAutonomy();
     // HYPOTHESIS: parameter names (the launcher passes its node position and a 90 degree yaw).
     void activate(int founderTaskId, int resourceId, int team, Vec3f pos, Vec3f rot);
     virtual void updateNodeSRT();
-    virtual void notifyEventOnDamage(soDamage* damage, bool, soModuleAccesser* moduleAccesser);
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
     virtual void processCollision();
@@ -127,6 +132,7 @@ public:
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog,
                                             soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionSearchCheck();
+    virtual void notifyEventOnDamage(soDamage* damage, bool, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
 };
 
@@ -138,28 +144,13 @@ struct wnSnakeNikitaData {
     s32 m_resGroupNo;
 };
 
-// The mediator of the launcher's article manage module: one pool of two missiles (map: soArticleMediatorImpl over
-// soInstancePoolInfo<wnSnakeNikitaMissile, 2, wnInstanceHolder, soIntToType<0> >, kind info soKindInfoGeneric<2, 28>).
-// HYPOTHESIS: wrapper names (the pool templates of wn/wn_article_pool.h).
-typedef wnArticleHierarchy<wnSnakeNikitaMissile, 2, soInstancePoolRoot> wnSnakeNikitaMissilePool;
-class wnSnakeNikitaMediator : public soArticleMediator {
-    wnSnakeNikitaMissilePool m_pools; // +0x8
-    u8 m_autoRecycle;                 // +0x4AE0
-    WN_ARTICLE_SLOT_FRIENDS
-public:
-    wnSnakeNikitaMediator(soModuleAccesser* acc) : soArticleMediator(acc), m_pools(acc), m_autoRecycle(false) { }
-    virtual ~wnSnakeNikitaMediator() { }
-    virtual soArticle* generate(s32 articleId, soModuleAccesser* acc);
-    virtual bool shoot(soModuleAccesser* acc, soArticle* article);
-    virtual s32 getMediateNum();
-    virtual void setAutoRecycle(bool enabled);
-    virtual void deactivate();
-    virtual s32 getGenerateMaxNum(s32 articleId);
-    virtual s32 getActiveNum(soModuleAccesser*, s32 articleId);
-    virtual bool isGeneratable(soModuleAccesser*, s32 articleId);
-};
+// The launcher owns no movement energies. Its article pools and module storage are only spelled out in the launcher's own
+// translation unit (WN_SNAKE_NIKITA_LAUNCHER_TU): elsewhere the weak builder teardown they bring changes the missile builder.
+#ifdef WN_SNAKE_NIKITA_LAUNCHER_TU
+// The launcher's article manage module: one pool of two missiles (wn/wn_article_pool_lazy.h).
+class wnSnakeNikita;
 FT_DOL_ARRAY_VECTOR(soArticle*, 2);
-typedef wnArticleManageModuleBuilder<wnSnakeNikitaMediator, 2> wnSnakeNikitaArticleManageModuleBuilder;
+WN_ARTICLE_POOL_LAZY(wnSnakeNikita, wnSnakeNikitaMissile, 2, wnSnakeNikita, 28);
 
 // One status (no kinetic module follows, so no tail word as in the F.L.U.D.D. status builder): the builder shared with
 // the C4 switch (wn/snake/wn_snake_status_builder.h).
@@ -187,9 +178,7 @@ public:
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 1, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0> AnimCmdModuleSubBuildConfig;
 };
 
-// The launcher owns no movement energies. Its module storage is only spelled out in the launcher's own translation
-// unit (WN_SNAKE_NIKITA_LAUNCHER_TU): elsewhere the weak builder teardown it brings changes the missile builder.
-#ifdef WN_SNAKE_NIKITA_LAUNCHER_TU
+#ifndef WN_WEAPON_NO_COMMON_ENERGIES // the launcher's own unit takes the generic builder (wn/wn_module_accesser_builder.h)
 template <>
 class wnWeaponBuilder<wnSnakeNikitaModuleAccesserBuildConfig> : public Weapon {
 protected:
@@ -198,12 +187,13 @@ protected:
     u32 m_modulesPad;
 public:
     wnWeaponBuilder(const char* name, s32 articleId, const wnArticleBuildInfo& info, const wnModuleAccesserBuildData& bd) :
-        Weapon(name, bd.m_kind, bd.m_data, articleId, &info, m_modules.getModuleAccesser(), true), m_modules(this, bd) {
+        Weapon(name, bd.m_kind, bd.m_data, articleId, &info, this->m_modules.getModuleAccesser(), true), m_modules(this, bd) {
         Weapon::initialize();
     }
     virtual ~wnWeaponBuilder() { }
     virtual void deactivateDescendantForce() { wnDeactivateArticleDescendants(m_modules.m_generateArticleBuilder); }
 };
+#endif
 #else
 template <>
 class wnWeaponBuilder<wnSnakeNikitaModuleAccesserBuildConfig> : public Weapon {
@@ -217,6 +207,9 @@ public:
 class wnSnakeNikita : public wnWeaponBuilder<wnSnakeNikitaModuleAccesserBuildConfig> {
 public:
     wnSnakeNikita(s32 articleId, const wnArticleBuildInfo& info, const wnSnakeNikitaData* data);
+#ifdef WN_WEAPON_NO_COMMON_ENERGIES // the launcher's own unit
+    virtual ~wnSnakeNikita() { } // written out: the teardown follows the constructor from the outermost builder inwards
+#endif
     void activate(int founderTaskId, int resourceId, int team, float lr);
     static bool activeArticle(wnSnakeNikitaMissile* missile, soModuleAccesser* acc);
     virtual void notifyArticleEventRemove(int unk1, int* unk2);

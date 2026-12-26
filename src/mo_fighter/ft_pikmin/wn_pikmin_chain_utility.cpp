@@ -6,6 +6,8 @@
 #include <wn/pikmin/wn_pikmin_chain_utility.h>
 #include <wn/wn_lasso_status_view.h>
 
+const float g_wnPikminChainLengthPerPikmin = 10.0f;
+
 class wnPikminChainVisibleEvent : public soLinkEventArgs {
 public:
     int m_count;

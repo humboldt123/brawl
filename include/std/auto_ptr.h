@@ -8,6 +8,11 @@ public:
     ~auto_ptr() { delete unk0; }
     T* get() const { return unk0; }
     T* operator->() const { return unk0; }
+    T* release() {
+        T* pointer = unk0;
+        unk0 = 0;
+        return pointer;
+    }
     void reset(T* pointer) {
         if (unk0 != pointer) {
             delete unk0;

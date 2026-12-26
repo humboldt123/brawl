@@ -92,12 +92,6 @@ extern "C" void* dtor_8008080C(void* p, s32 flags) {
     return p;
 }
 
-inline phContainerArray::~phContainerArray() {
-    if (mustDeallocate()) {
-        hkThreadMemory::s_instance->deallocateChunk(m_data, (m_capacityAndFlags & 0x3fffffff) * 4, 0x15);
-    }
-}
-
 phContainer::~phContainer() {
 }
 
@@ -123,7 +117,9 @@ void phContainer::relAll() {
     unk4->removeReference();
 }
 
-phStreamReader::~phStreamReader() {
+// TODO: clean up, give variables real names
+namespace jj_80080A64 {
+extern "C" void calcStatistics__18hkReferencedObjectCFP21hkStatisticsCollector(void) {}
 }
 
 hkBool phStreamReader::isOk() const {
@@ -141,8 +137,11 @@ int phStreamReader::read(void* buf, int nbytes) {
     return 0;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_80080A64 {
-extern "C" void calcStatistics__18hkReferencedObjectCFP21hkStatisticsCollector(void) {}
+phStreamReader::~phStreamReader() {
 }
 
+inline phContainerArray::~phContainerArray() {
+    if (mustDeallocate()) {
+        hkThreadMemory::s_instance->deallocateChunk(m_data, (m_capacityAndFlags & 0x3fffffff) * 4, 0x15);
+    }
+}

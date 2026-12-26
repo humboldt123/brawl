@@ -199,6 +199,7 @@ public:
     void prepareCopyAbility(int copyKind);
     void disposeCopyAbility(int copyKind);
     void disposeCopyAbilityAll();
+    ftKirbyCopyAbilityModule(soModuleAccesser* moduleAccesser);
     ~ftKirbyCopyAbilityModule();
 };
 #endif

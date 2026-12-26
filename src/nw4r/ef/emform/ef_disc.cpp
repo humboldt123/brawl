@@ -1,3 +1,7 @@
+// BYTES: the compiler knows here that sqrt has no side effects: the emitter's random seed stays in a register across
+// the call. HYPOTHESIS: the attribute; it only takes effect when this declaration comes before the nw4r headers.
+extern "C" double sqrt(double x) __attribute__((const));
+
 #include <nw4r/ef.h>
 
 #include <cmath>

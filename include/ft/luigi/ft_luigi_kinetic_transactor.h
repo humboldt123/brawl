@@ -2,10 +2,11 @@
 
 #include <mt/mt_vector.h>
 #include <ft/ft_kinetic_energy.h>
+#include <ft/builder/ft_builder_kinetic.h>
 
 class soModuleAccesser;
 
-class ftLuigiKineticTransactor {
+class ftLuigiKineticTransactor : public ftKineticTransactor {
 public:
     static void changeKinetic(int mode, void* pools, soModuleAccesser* moduleAccesser);
     static void changeKineticSub(bool* result, void* pools, Vec2f* speed, soModuleAccesser* moduleAccesser);
@@ -17,17 +18,7 @@ public:
     static void changeKineticSub6(bool* result, void* pools, Vec2f* speed, soModuleAccesser* moduleAccesser);
     static void changeKineticSub7(bool* result, void* pools, Vec2f* speed, soModuleAccesser* moduleAccesser);
 
-    template <typename E>
-    static void updateEnergy(E* energy, soModuleAccesser* moduleAccesser) {
-        if (energy->isEnable() != true) {
-            return;
-        }
-        if (energy->isSuspend()) {
-            return;
-        }
-        energy->updateEnergy(moduleAccesser);
-    }
-
-    static void updateEnergy(ftKineticEnergyMotion* energy, soModuleAccesser* moduleAccesser);
-    static void updateEnergy(ftKineticEnergyController* energy, soModuleAccesser* moduleAccesser);
+    using ftKineticTransactor::updateEnergy; // every other energy
+    static void updateEnergy(ftKineticEnergyStop* energy, soModuleAccesser* moduleAccesser);
+    static void updateEnergy(ftKineticEnergyGravity* energy, soModuleAccesser* moduleAccesser);
 };

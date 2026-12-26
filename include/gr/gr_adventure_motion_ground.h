@@ -47,9 +47,9 @@ struct grGimmickMotionGroundData {
 static_assert(sizeof(grGimmickMotionGroundData) == 0x1E4, "Class is wrong size!");
 
 // HYPOTHESIS: the layout that the inline constructors of these st_trigger_actor_common.o callbacks fill (class names
-// from the sora_melee map and the RTTI of their vtables).
-class stActTriggerMotionBind : public stTriggerCB {
-    u32 unk8;
+// from the sora_melee map and the RTTI of their vtables). unk8 comes from the stActTriggerFrameCBZero base: the original
+// stores it before the vtable, as the callbacks of st_trigger_actor_common.h do.
+class stActTriggerMotionBind : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
     grGimmick* m_gimmick;  // 0xC
     u32 unk10;
     u8 unk14;
@@ -59,7 +59,6 @@ class stActTriggerMotionBind : public stTriggerCB {
 
 public:
     stActTriggerMotionBind(grGimmick* gimmick, float motionRatio) {
-        unk8 = 0;
         m_gimmick = gimmick;
         unk10 = 0;
         unk14 = 1;
@@ -71,8 +70,7 @@ public:
 };
 static_assert(sizeof(stActTriggerMotionBind) == 0x24, "Class is wrong size!");
 
-class stActTriggerMotionStop : public stTriggerCB {
-    u32 unk8;
+class stActTriggerMotionStop : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
     grGimmick* m_gimmick;  // 0xC
     u32 unk10;
     u8 unk14;
@@ -81,7 +79,6 @@ class stActTriggerMotionStop : public stTriggerCB {
 
 public:
     stActTriggerMotionStop(grGimmick* gimmick, float motionRatio) {
-        unk8 = 0;
         m_gimmick = gimmick;
         unk10 = 0;
         unk14 = 1;

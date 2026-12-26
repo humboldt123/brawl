@@ -5,6 +5,7 @@
 
 #include <StaticAssert.h>
 #include <st/operator/st_operator.h>
+#include <st/operator/st_operator_sequence.h>
 #include <types.h>
 
 class stOperatorNetwork : public stOperator {
@@ -46,8 +47,7 @@ public:
     int unk60;
     int unk64;
     int unk68;
-    int unk6C;
-    int unk70;
+    stOperatorSequence m_sequence; // 0x6C HYPOTHESIS: the progress of isPreparedLoadStageEveryone
 
     stOperatorNetworkMelee();
     virtual void processBegin();

@@ -13,6 +13,7 @@ public:
         Entry_Obj = 41,             // the switch icon in m_objs
     };
 
+    muProcOptDeflick(MuObject** objs, nw4r::g3d::G3dObj** mdls) : muProcMenu(objs, mdls) { }
     virtual ~muProcOptDeflick() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

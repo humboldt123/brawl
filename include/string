@@ -1,0 +1,342 @@
+#ifndef MSL_CPP_STRING_H
+#define MSL_CPP_STRING_H
+
+// The part of the MSL C++ string that the game uses (built without exceptions: an error is printed and aborts).
+// The member names substr, reserve and do_replace are from the sora map.
+
+#include <algorithm>
+#include <iterator>
+#include <stl/internal/file_io.h>
+#include <string.h>
+#include <types.h>
+
+extern "C" {
+struct FILE;
+extern u8 __files[4][0x50]; // HYPOTHESIS: the standard streams, 0x50 bytes each (stderr is the third)
+int fprintf(FILE* file, const char* format, ...);
+void abort();
+}
+
+namespace std {
+
+inline void __msl_error(const char* message) {
+    fprintf(reinterpret_cast<FILE*>(__files[2]), message);
+    abort();
+}
+
+template <class C>
+struct char_traits {
+    static size_t length(const C* s) { return strlen(s); }
+    static void assign(C& to, const C& from) { to = from; }
+};
+
+// HYPOTHESIS: the name; every range the string takes is a plain pointer range.
+template <class T>
+inline random_access_iterator_tag iteratorCategory(T*) {
+    random_access_iterator_tag tag;
+    return tag;
+}
+
+template <class T>
+inline long countRange(const T* first, const T* last) {
+    return last - first;
+}
+
+template <class T>
+inline void copyRange(const T* first, const T* last, T* to) {
+    memmove(to, first, last - first);
+}
+
+template <class T>
+class allocator {
+public:
+    T* allocate(size_t count) {
+        T* p = static_cast<T*>(::operator new(count * sizeof(T)));
+        if (p == 0) {
+            __msl_error("Memory allocation failure");
+        }
+        return p;
+    }
+    void deallocate(T* p) { ::operator delete(p); }
+};
+
+template <class C, class Traits = char_traits<C>, class Allocator = allocator<C> >
+class basic_string {
+public:
+    typedef size_t size_type;
+    static const size_type npos = 0xFFFFFFFF;
+
+private:
+    // Text of up to 10 characters is held in place, longer text on the heap.
+    struct LongText {
+        u32 m_isLong : 1;
+        u32 m_capacity : 31;
+        size_type m_size;
+        C* m_data;
+    };
+    enum { ShortCapacity = sizeof(LongText) - 1 };
+    struct ShortText {
+        u8 m_isLong : 1;
+        u8 m_size : 7;
+        C m_data[ShortCapacity];
+    };
+    struct RawText {
+        u32 m_words[3];
+    };
+    union {
+        LongText m_long;
+        ShortText m_short;
+        RawText m_raw;
+    };
+
+    void zero() {
+        for (u32 i = 0; i < 3; i++) {
+            m_raw.m_words[i] = 0;
+        }
+    }
+    bool isLong() const { return m_long.m_isLong; }
+    static size_type align(size_type n) { return (n + 15) & ~15; }
+    static size_type recommend(size_type n) { return n + 1 > ShortCapacity ? align(n + 1) : ShortCapacity; }
+
+public:
+    basic_string() { zero(); }
+    basic_string(const C* s) {
+        zero();
+        size_type length = Traits::length(s);
+        reserve(length);
+        do_replace(0, 0, s, s + length, iteratorCategory(s));
+    }
+    basic_string(const basic_string& s, size_type pos, size_type n) {
+        zero();
+        size_type size = s.size();
+        reserve(pos <= size ? min(n, size - pos) : 0);
+        assign(s, pos, n);
+    }
+    ~basic_string() {
+        if (isLong()) {
+            Allocator().deallocate(m_long.m_data);
+        }
+    }
+
+    size_type max_size() const { return 0x7FFFFFFE; }
+    size_type size() const { size_type size;
+        if (isLong() == false) {
+            size = m_short.m_size;
+        } else {
+            size = m_long.m_size;
+        }
+        return size; }
+    const C* data() const { return isLong() ? m_long.m_data : m_short.m_data; }
+    const C* c_str() const { return data(); }
+
+    void reserve(size_type capacity);
+
+    basic_string& assign(const basic_string& s, size_type pos, size_type n);
+
+    size_type rfind(C c, size_type pos = npos) const {
+        const C* text;
+        size_type start = pos;
+        size_type size;
+        if (!isLong()) {
+            text = m_short.m_data;
+            size = m_short.m_size;
+        } else {
+            text = m_long.m_data;
+            size = m_long.m_size;
+        }
+        if (size != 0) {
+            size--;
+            if (size < start) {
+                start = size;
+            }
+            for (const C* p = text + start;; --p) {
+                if (*p == c) {
+                    return p - text;
+                }
+                if (p <= text) {
+                    break;
+                }
+            }
+        }
+        return npos;
+    }
+    size_type find(C c, size_type pos = 0) const {
+        size_type size;
+        const C* text;
+        if (!isLong()) {
+            text = m_short.m_data;
+            size = m_short.m_size;
+        } else {
+            text = m_long.m_data;
+            size = m_long.m_size;
+        }
+        if (pos < size) {
+            const C* end = text + size;
+            for (const C* p = text + pos; p < end; ++p) {
+                if (*p == c) {
+                    return p - text;
+                }
+            }
+        }
+        return npos;
+    }
+
+    basic_string substr(size_type pos = 0, size_type n = npos) const { return basic_string(*this, pos, n); }
+
+    template <class Iterator>
+    basic_string& do_replace(size_type pos, size_type n, Iterator first, Iterator last, random_access_iterator_tag tag);
+};
+
+template <class C, class Traits, class Allocator>
+basic_string<C, Traits, Allocator>& basic_string<C, Traits, Allocator>::assign(const basic_string& s, size_type pos, size_type n) {
+    const C* text;
+    size_type size;
+    if (!s.isLong()) {
+        text = s.m_short.m_data;
+        size = s.m_short.m_size;
+    } else {
+        text = s.m_long.m_data;
+        size = s.m_long.m_size;
+    }
+    if (pos > size) {
+        __msl_error("basic_string: out_of_range");
+    }
+    text += pos;
+    n = min(n, size - pos);
+    return do_replace(0, 0, text, text + n, iteratorCategory(text));
+}
+
+template <class C, class Traits, class Allocator>
+void basic_string<C, Traits, Allocator>::reserve(size_type capacity) {
+    if (capacity > max_size()) {
+        __msl_error("basic_string::reserve length_error");
+    }
+    bool wasLong = m_long.m_isLong;
+    size_type oldCapacity;
+    size_type size;
+    if (!wasLong) {
+        size = m_short.m_size;
+        oldCapacity = ShortCapacity;
+    } else {
+        size = m_long.m_size;
+        oldCapacity = m_long.m_capacity;
+    }
+    if (capacity < size) {
+        capacity = size;
+    }
+    capacity = recommend(capacity);
+    if (capacity != oldCapacity) {
+        C* newText;
+        C* oldText;
+        bool nowLong;
+        if (capacity == ShortCapacity) {
+            oldText = m_long.m_data;
+            newText = m_short.m_data;
+            nowLong = false;
+        } else {
+            if (capacity > oldCapacity) {
+                newText = Allocator().allocate(capacity);
+            } else {
+                newText = Allocator().allocate(capacity);
+                if (newText == 0) {
+                    return;
+                }
+            }
+            nowLong = true;
+            if (wasLong) {
+                oldText = m_long.m_data;
+            } else {
+                oldText = m_short.m_data;
+            }
+        }
+        memmove(newText, oldText, size);
+        newText[size] = C();
+        if (wasLong) {
+            Allocator().deallocate(oldText);
+        }
+        m_long.m_isLong = nowLong;
+        if (!nowLong) {
+            m_short.m_size = size;
+        } else {
+            m_long.m_data = newText;
+            m_long.m_size = size;
+            m_long.m_capacity = capacity;
+        }
+    }
+}
+
+template <class C, class Traits, class Allocator>
+template <class Iterator>
+basic_string<C, Traits, Allocator>& basic_string<C, Traits, Allocator>::do_replace(size_type pos, size_type n, Iterator first, Iterator last, random_access_iterator_tag tag) {
+    bool wasLong = m_long.m_isLong;
+    size_type kept;
+    C* text;
+    size_type size;
+    size_type capacity;
+    if (!wasLong) {
+        size = m_short.m_size;
+        text = m_short.m_data;
+        capacity = ShortCapacity;
+    } else {
+        text = m_long.m_data;
+        capacity = m_long.m_capacity;
+        size = m_long.m_size;
+    }
+    if (pos > size) {
+        __msl_error("basic_string: out_of_range");
+    }
+    size_type removed = min(n, size - pos);
+    size_type added = countRange(first, last);
+    if (added > max_size() || (kept = size - removed) > max_size() - added) {
+        __msl_error("basic_string: length_error");
+    }
+    size_type newSize = added + kept;
+    size_type tail = size - (pos + removed);
+    if (newSize >= capacity) {
+        size_type newCapacity = align(capacity);
+        while (newCapacity < newSize + 1) {
+            newCapacity = align(newCapacity * 2);
+        }
+        C* newText = Allocator().allocate(newCapacity);
+        if (pos != 0) {
+            memcpy(newText, text, pos);
+        }
+        copyRange(first, last, newText + pos);
+        if (tail != 0) {
+            memcpy(newText + pos + added, text + pos + removed, tail);
+        }
+        Traits::assign(newText[newSize], C());
+        if (wasLong) {
+            Allocator().deallocate(text);
+        } else {
+            m_long.m_isLong = true;
+        }
+        m_long.m_data = newText;
+        m_long.m_size = newSize;
+        m_long.m_capacity = newCapacity;
+    } else {
+        basic_string copy;
+        // the new text is a part of this string that the move of the tail would overwrite
+        if (tail != 0 && text + pos + added < last && last <= text + size) {
+            copy.do_replace(0, copy.size(), first, last, iteratorCategory(first));
+            first = copy.data();
+        }
+        if (tail != 0) {
+            memmove(text + pos + added, text + pos + removed, tail);
+        }
+        memmove(text + pos, first, added);
+        Traits::assign(text[newSize], C());
+        if (!wasLong) {
+            m_short.m_size = newSize;
+        } else {
+            m_long.m_size = newSize;
+        }
+    }
+    return *this;
+}
+
+typedef basic_string<char> string;
+
+} // namespace std
+
+#endif

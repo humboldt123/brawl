@@ -103,11 +103,13 @@ public:
     virtual ~Message();
 
     msTagProcessor m_tagProc; // 0xa4
+#ifndef MS_TAG_PROCESSOR_RUBY // these words are the end of msTagProcessor (ms_tag_processor.h)
     GXColor m_1b4;        // 0x1b4
     float m_1b8;
     float m_1bc;
     int m_1c0;
     u8 m_1c4;
+#endif
     void (*m_1c8)();
     void (*m_1cc)();
     MsgBuf* m_cur;   // 0x1d0

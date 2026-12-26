@@ -27,23 +27,27 @@ void grDxBigBlueCourseLoop::processAnim() {
     }
 }
 
+// HYPOTHESIS: an inline comparison of node indices (the original loads the joint's index before it asks for the node's).
+static inline bool dxbigblueIsNode(u32 node, u32 jointNode) {
+    return jointNode == node;
+}
+
 // Finds the two collisions of the loop.
-// TODO(match): 88%. The original reads joint->m_nodeIndex into a saved register BEFORE the virtual getNodeIndex call (and keeps
-// the joint count in r29, the index in r30 as u32); every spelling tried (operand swap, casts, a local) loads it after the call.
 void grDxBigBlueCourseLoop::updateJoint(float deltaFrame) {
     if (m_jointStart == NULL) {
         grCollision* collision = m_collision;
         if (collision != NULL) {
+            u32 i;
             u16 jointLen = collision->m_jointLen;
-            for (u16 i = 0; i != jointLen; i++) {
+            for (i = 0; i != jointLen; i++) {
                 grCollisionJoint* joint = collision->getJoint(i);
                 if (joint != NULL) {
                     if (joint->m_ground == this && joint->_0x4E == 0) {
-                        if (m_jointStart == NULL && (u32)joint->m_nodeIndex == getNodeIndex(0, "LoopStartN")) {
+                        if (m_jointStart == NULL && dxbigblueIsNode(getNodeIndex(0, "LoopStartN"), joint->m_nodeIndex)) {
                             joint->m_0x56_7 = true;
                             dxbigblueJointDisable(joint);
                             m_jointStart = joint;
-                        } else if (m_jointEnd == NULL && (u32)joint->m_nodeIndex == getNodeIndex(0, "LoopEndN")) {
+                        } else if (m_jointEnd == NULL && dxbigblueIsNode(getNodeIndex(0, "LoopEndN"), joint->m_nodeIndex)) {
                             joint->m_0x56_7 = true;
                             dxbigblueJointDisable(joint);
                             m_jointEnd = joint;

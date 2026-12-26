@@ -94,7 +94,6 @@ struct IfWifiprMngrHandles {
 extern "C" muWifiCntWndTask* fn_800DA15C(int kind, nw4r::g3d::ResFile* resFile, nw4r::g3d::ScnMdlExpand* expand, const char* node,
                                          int priority, int heap, int heap2);
 extern "C" void fn_800FD448(s32 unk);
-extern "C" void fn_800FD8E0(s32 unk);
 extern "C" s32 fn_800FBFDC();
 // muNoticeWndTask::create (the map name); mu_notice_wnd.h calls it by this stand-in name.
 extern "C" muNoticeWndTask* fn_800BF048(int kind, const char* text, int size, nw4r::g3d::ResFile* resFile, void* scnRoot, int unk14,
@@ -411,7 +410,7 @@ void IfWifiprMngr::startMelee() {
 void IfWifiprMngr::main() {
     fn_800FD448(unk18);
     for (s32 i = 0; i < 7; i++) {
-        fn_800FD8E0(unk1C[i]);
+        m_players[i]->main();
     }
     if (unk38->unk1C != 0 && fn_800FBFDC() == 4) {
         unk50 = 1;

@@ -295,7 +295,9 @@ static_assert(sizeof(grMetalgearAttack) == 0x17C, "Class is wrong size!");
 // HYPOTHESIS: inline helpers of the original (a tolerance test and a clamp that the grounds of the stage share).
 static inline bool metalgearIsNearZero(float value) {
     bool result = false;
-    if ((float)fabs(value) < 1e-5f) {
+    double absValue = fabs(value);
+    float a = absValue;
+    if (a < 1e-5f) {
         result = true;
     }
     return result;

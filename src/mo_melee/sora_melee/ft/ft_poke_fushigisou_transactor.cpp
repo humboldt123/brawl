@@ -10,20 +10,20 @@
 class wnPokeFushigisouSeed : public Weapon {
 public:
     // HYPOTHESIS: argument meanings.
-    void activate(int founderTaskId, int team, Vec3f* pos, int unk, int kind, float lr, float speed);
+    void activate(int founderTaskId, int team, const Vec3f* pos, int unk, bool kind, float lr, float speed);
 };
 
 ftPokeFushigisouTransactor::ftPokeFushigisouTransactor() { }
 ftPokeFushigisouTransactor::~ftPokeFushigisouTransactor() { }
 
-// The seed is the only article the transactor starts (kind 1 for Kirby's copy).
+// The seed is the only article the transactor starts (kind true for Kirby's copy).
 bool ftPokeFushigisouTransactor::activeArticle(soArticle* article, soModuleAccesser* acc) {
     wnPokeFushigisouSeed* seed = dynamic_cast<wnPokeFushigisouSeed*>(article);
-    return activeArticle1(seed, acc, 1);
+    return activeArticle1(seed, acc, true);
 }
 
 // The seed leaves the mouth node (Kirby's own node for the copy), raised by the height constant, on the stage plane.
-bool ftPokeFushigisouTransactor::activeArticle1(wnPokeFushigisouSeed* weapon, soModuleAccesser* acc, int kind) {
+bool ftPokeFushigisouTransactor::activeArticle1(wnPokeFushigisouSeed* weapon, soModuleAccesser* acc, bool kind) {
     float speed = acc->getConstantFloatKirby(0xfa0);
     float lr = acc->getPostureModule().getLr();
     Vec3f pos;

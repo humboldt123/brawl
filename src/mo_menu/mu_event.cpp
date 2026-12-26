@@ -31,8 +31,8 @@ extern "C" nw4r::g3d::G3dObj* Construct__Q34nw4r3g3d12ScnMdlExpandFP12MEMAllocat
 extern "C" void PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(void* expand, void* object, const char* name);
 // The archive: the resource of a node of the pack (archive, index)
 extern "C" void* fn_800B03F0(gfArchive* archive, int index);
-// muMenu::exchangeGmCharacterKind2MuSelchkind: the symbol takes three integers, the menu gives one
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+// muMenu::exchangeGmCharacterKind2MuSelchkind(int)
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 // The module of the scenes: the setting of the fighter of the event (sequence, setting) and two functions that the event uses
 extern "C" bool fn_1_385C(int a);
 // The random numbers of main.dol: an integer from 0 up to the argument
@@ -295,7 +295,7 @@ static inline void dispPlayerName(muEventTask* task, int player, int name) {
 }
 
 void muEventTask::initDisp() {
-    int mode = m_mode;
+    int const& mode = static_cast<int>(m_mode);
     m_group->Insert(m_group->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_objects[0]->m_sceneModel));
     initPanel(mode);
     m_group->Insert(m_group->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_scnMdls[0]));
@@ -311,9 +311,10 @@ void muEventTask::initDisp() {
     if (m_mode == 1) {
         dispPadType(1, true);
     }
-    MuObject* arrow = m_objects[2];
+    MuObject* const& arrow = static_cast<MuObject*>(m_objects[2]);
     arrow->setFrameNode(sArrowFrames[0]);
-    arrow->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
+    float rate = 0.0f;
+    arrow->m_modelAnim->m_anmObjChrRes->SetUpdateRate(rate);
     m_arrowDir = 0;
     lbl_805A01D8->playBGM(0x2A, 0, 0);
 }
@@ -680,27 +681,21 @@ void muEventTask::pasteThumb(int pos, int mode) {
 }
 
 // Shows the best score of the level of the event under the cursor.
-static inline void showHighScore(muEventTask* task, int level) {
-    const muEventEntry* entry = &task->m_lists[task->m_mode].m_entries[task->m_cursor];
+static inline void showHighScore(muEventTask* task, int cursor, int mode, int level) {
+    const muEventEntry* entry = &task->m_lists[mode].m_entries[cursor];
     char buffer[0x80];
     bool hasScore;
     u32 score;
     if (level != 3) {
-        const muEventLevel* result = &task->m_records[task->m_mode][task->m_cursor].m_levels[level];
-        hasScore = result->m_cleared;
-        score = result->m_score;
+        hasScore = task->m_records[mode][cursor].m_levels[level].m_cleared;
+        score = task->m_records[mode][cursor].m_levels[level].m_score;
     } else {
-        hasScore = false;
         score = 0;
+        hasScore = false;
     }
-    int length = task->makeHighScoreMsgData(buffer, hasScore, score, task->m_mode, entry->m_isTime);
+    int length = task->makeHighScoreMsgData(buffer, hasScore, score, mode, entry->m_isTime);
     task->m_msg->printData(1, buffer, length);
-    float frame;
-    if (level == 3) {
-        frame = 0.0f;
-    } else {
-        frame = static_cast<float>(level + 1);
-    }
+    float frame = level == 3 ? 0.0f : static_cast<float>(level + 1);
     task->m_objects[0x54]->setFrameVisible(frame);
 }
 
@@ -726,7 +721,7 @@ void muEventTask::setCurEventListPos(int pos, int mode) {
     if (level == 3) {
         level = 3;
     }
-    showHighScore(this, level);
+    showHighScore(this, pos, mode, level);
     int stock;
     float frame;
     if (entry->m_kind1P != 0x28) {
@@ -932,7 +927,7 @@ void muEventTask::mainStepSelectLevelInit(muEventTask* task) {
     task->m_group->Insert(task->m_group->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(task->m_objects[0x10]->m_sceneModel));
     task->m_objects[0x10]->setFrameNode(static_cast<float>(task->m_level));
     task->m_objects[1]->setFrameVisible(0.0f);
-    showHighScore(task, task->m_level);
+    showHighScore(task, task->m_cursor, task->m_mode, task->m_level);
 }
 
 int muEventTask::mainStepSelectLevelMain(muEventTask* task) {
@@ -948,7 +943,7 @@ int muEventTask::mainStepSelectLevelMain(muEventTask* task) {
         }
         g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
         task->m_objects[0x10]->setFrameNode(static_cast<float>(task->m_level));
-        showHighScore(task, task->m_level);
+        showHighScore(task, task->m_cursor, task->m_mode, task->m_level);
     }
     if (buttons & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
         if (task->m_level > 0) {
@@ -961,7 +956,7 @@ int muEventTask::mainStepSelectLevelMain(muEventTask* task) {
         }
         g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
         task->m_objects[0x10]->setFrameNode(static_cast<float>(task->m_level));
-        showHighScore(task, task->m_level);
+        showHighScore(task, task->m_cursor, task->m_mode, task->m_level);
     }
     gfPadStatus pad = getMergedPadStatus(task);
     if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) != 0) {
@@ -1005,7 +1000,7 @@ void muEventTask::mainStepDecidedInit(muEventTask* task) {
             }
             fighter->m_kind = kind;
             u8 costume = fighter->m_costume;
-            int selchk = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+            int selchk = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
             int color;
             if (selchk == 0x28) {
                 color = 0;

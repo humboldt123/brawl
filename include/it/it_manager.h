@@ -15,17 +15,58 @@
 
 // HYPOTHESIS: the startup archive description is seven words (set once by setStartupArchive).
 struct itItemStartupArchive {
+#if defined(SC_MELEE_FULL) || defined(IT_MANAGER_IMPL)
+    gfArchive* m_archives[5];
+    void* m_data;
+    u32 m_size;
+    itItemStartupArchive() { }
+    itItemStartupArchive(gfArchive* archive0, gfArchive* archive1, gfArchive* archive2, gfArchive* archive3, gfArchive* archive4,
+                         void* data, u32 size) {
+        m_archives[0] = archive0;
+        m_archives[1] = archive1;
+        m_archives[2] = archive2;
+        m_archives[3] = archive3;
+        m_archives[4] = archive4;
+        m_data = data;
+        m_size = size;
+    }
+#else
     int words[7];
+#endif
 };
 // HYPOTHESIS: sora_melee .bss 0x6A38, written by itManager::setStartupArchive.
 extern itItemStartupArchive lbl_27_bss_6A38;
+
+#ifdef IT_MANAGER_IMPL
+extern u32 lbl_27_data_74198;
+extern u32 lbl_27_data_7419C;
+#endif
 
 class itManager : public gfTask, public soDisposeInstanceEventObserver {
 public:
     struct ItemSwitch {
         std::bitset<NUM_IT_KINDS> m_itemSwitch;
 
+#ifdef IT_MANAGER_IMPL
+        // BYTES: the manager's own copy clears the six words from two zero constants instead of calling __memfill.
+        ItemSwitch() {
+            u32* words = reinterpret_cast<u32*>(this);
+            words[0] = lbl_27_data_74198;
+            words[1] = lbl_27_data_74198;
+            words[2] = lbl_27_data_74198;
+            words[3] = lbl_27_data_74198;
+            words[4] = lbl_27_data_74198;
+            words[5] = lbl_27_data_74198;
+            words[0] = lbl_27_data_7419C;
+            words[1] = lbl_27_data_7419C;
+            words[2] = lbl_27_data_7419C;
+            words[3] = lbl_27_data_7419C;
+            words[4] = lbl_27_data_7419C;
+            words[5] = lbl_27_data_7419C;
+        }
+#else
         ItemSwitch() : m_itemSwitch(0) { }
+#endif
         ItemSwitch(bool val) : m_itemSwitch(val) { }
     };
 
@@ -34,7 +75,21 @@ public:
         itKind m_kind : 16;
     };
 
-    char _76[116];
+    int unk4C; // HYPOTHESIS: the manager's state (3 and 4: being torn down, no more loading)
+    int unk50;
+    int unk54;
+#ifdef IT_MANAGER_IMPL
+    // HYPOTHESIS: the common item parameters, copied out of the common item archive.
+    struct {
+        float unk0[10];
+        float unk28[3][2];
+        int unk40[9];
+    } unk58;
+#else
+    char _88[100];
+#endif
+    bool unkBC;
+    bool unkBD;
     u32 m_frameCount;
     int m_numItems;
     soArrayList<itArchive*, 128> m_itArchiveArrayList;
@@ -43,15 +98,19 @@ public:
     soArrayList<BaseItem*, 64> m_itemArrayList;
     soArrayList<BaseItem*, 64> m_itemArrayList2;
     soArrayList<BaseItem*, 64> m_itemArrayList3;
-#ifdef ST_ADVENTURE2_IMPL
-    char _4080[24];
+    int unkFF0;
+    u8 unkFF4;
+    u8 unkFF5;
+    char _4086[2];
+    char _4088[16];
     u8 m_unk1008; // HYPOTHESIS: cleared by stAdventure2's constructor on one step
-#else
-    char _4080[25];
-#endif
     u8 m_itemNums[NUM_IT_KINDS];
     char _4283[1];
+#ifdef IT_MANAGER_IMPL
+    itKind m_nextAssistKind;
+#else
     ItemInfo m_nextAssistInfo; // Note: Just uses itKind in vanilla
+#endif
     int m_numAssists;
     int m_preloadAssistTimer;
     soArrayList<ItemInfo, 12> m_pokemonInfoArrayList; // Note: Just uses itKind in vanilla
@@ -64,11 +123,33 @@ public:
     float m_itemLotRates[NUM_IT_KINDS];
     int m_crateVariation;
     int m_smashBallDropTimer;
+#ifdef IT_MANAGER_IMPL
+    float unk1484; // HYPOTHESIS: how far the Smash Ball lottery has ramped up (0 to 1)
+    u32 unk1488;
+#else
     char _5252[8];
+#endif
     int m_smashBallDropFrame1;
     int m_smashBallDropFrame2;
     union {
         char _5268[28];
+#ifdef IT_MANAGER_IMPL
+        struct {
+            u32 unk1494;
+            u32 unk1498;
+            bool unk149C;
+            bool _0x149D;
+            bool unk149E;
+            bool unk149F;
+            bool unk14A0;
+            bool unk14A1;
+            bool unk14A2;
+            bool unk14A3;
+            int unk14A4;
+            int unk14A8;
+            bool unk14AC;
+        };
+#endif
         struct {
             char _5268_pad[9];
             bool m_0x149D; // HYPOTHESIS: 0x149D; set, the item archives skip the stage's own item packs
@@ -76,7 +157,12 @@ public:
     };
     itGenParam::Level m_genLevel;
     bool m_needsToProcess;
+#ifdef IT_MANAGER_IMPL
+    bool unk14B5;
+    char _5302[2];
+#else
     char _5301[3];
+#endif
     void* m_figureManager;
     char _5308[4];
 
@@ -93,6 +179,8 @@ public:
     virtual void processFixPosition();
     virtual void processDebug();
     virtual void renderDebug();
+    itManager();
+    static void create();
     virtual ~itManager();
 
     virtual void notifyDisposeInstance(bool, int, int taskId);
@@ -110,7 +198,7 @@ public:
     itArchive* getItemKindArchive(int kind, int variation);
     bool preloadPokemon(int kind);
     int getItemKindArchiveRefBrresItKind(int kind, bool unk);
-    u8 getItemKindArchiveGroup(int kind, u8 group);
+    int getItemKindArchiveGroup(int kind, int variation);
     void finish();
     void removeItemAfter(int kind, u32 variation, int lotKind, int lotCreateKind);
     int checkCreatableItem(int kind, u32 variation, bool force);
@@ -134,13 +222,13 @@ public:
     BaseItem* getItemFromAreaId(int areaId);
     bool isCompItemKindArchiveFromGenArchive(itGenSheetKind sheet);
     itArchive* preloadItemKindArchive(itKind kind, u32 variation, itArchive::Type archiveType, bool);
-    itGenSheetKind getRandBasicItemSheet();
+    itGenSheetKind getRandBasicItemSheet() const;
     int lotCreateItem(soArray<BaseItem*>* items, itGenSheetKind sheet, itGenId genId, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
     bool isSmashPlate(u32 taskId);
     int lotCreateItem(itGenSheetKind sheet, itGenId genId, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
     int safeLotCreateItem(itGenSheetKind sheet, itGenId genId, Vec3f* safePos, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
     int safeLotCreateItem(soArray<BaseItem*>* items, itGenSheetKind sheet, itGenId genId, Vec3f* safePos, Vec3f* pos, int createOwnerTaskId, int ownerTaskId, itKind kind);
-    ItemKind getLotOneItemKind(itGenSheetKind* sheetKind, itGenId genKind, ItemSwitch* itemSwitch = NULL, bool unk = false);
+    ItemKind getLotOneItemKind(itGenSheetKind sheetKind, itGenId genKind, ItemSwitch* itemSwitch = NULL, bool unk = false) const;
     BaseItem* createItem(Vec3f* safePos, Vec3f* pos, float lr, itKind kind, u32 variation = 0, int createOwnerTaskId = -1,
                          soResourceModule* resourceModule = NULL, u8 groupNo = 0, int brresId = 0xffff,
                          int texResIndex = 0, int texResId = 0xffff);
@@ -151,7 +239,7 @@ public:
                          u8 groupNo = 0, int brresId = 0xffff, int texResIndex = 0, int texResId = 0xffff);
     BaseItem* createBaseItem(Vec3f* safePos, Vec3f* pos, float lr, itKind kind, u32 variation, int createOwnerTaskId, int ownerTaskId, soResourceModule*, u8 groupNo, int brresId, int texResIndex, int texResId, int teamNo);
     BaseItem* createItemInstance(itCreate* create);
-    int createMoney(char* unk1, Vec3f *pos, Vec2f *unk2, u32 amount, u32 unk4, u32 unk5);
+    int createMoney(int createOwnerTaskId, Vec3f* pos, const Vec2f* speed, int amountToDrop, bool isPickable, bool isOnlyBill);
     u32 getItemNum(itKind kind);
     u32 getItemNum(itKind kind, int variation, int taskId, int);
     BaseItem* getItemFromInstanceId(int instanceId);
@@ -184,7 +272,7 @@ public:
     void removeItemAll();
     BaseItem* findLowPriorityItemInstance();
 
-    int getItemKindArchiveId(int kind);
+    int getItemKindArchiveId(int kind, u32 variation);
     void setExistDragoonParts(int part, int exist);
     int createManaphyHeart(Vec3f* pos, int createOwnerTaskId, int targetTaskId);
 
@@ -194,8 +282,8 @@ public:
 
     float getLotValue(float base, int kind);
 
-    ItemKind getLotKirbyNormalItemKind();
-    ItemKind getLotKirbyTabemonoItemKind();
+    ItemKind getLotKirbyNormalItemKind() const;
+    ItemKind getLotKirbyTabemonoItemKind() const;
 
     itCustomizerInterface* getCustomizer(int kind);
 

@@ -16,7 +16,7 @@ struct hkClosestCdPointCollector : hkCdPointCollector {
         m_earlyOutDistance = HK_REAL_MAX;
     }
     virtual ~hkClosestCdPointCollector() {}
-    virtual void addCdPoint(hkCdPoint* point); // HYPOTHESIS: name from the map
+    virtual void addCdPoint(const hkCdPoint* point); // HYPOTHESIS: name from the map
 
     hkBool hasHit() const {
         return m_rootA != 0;

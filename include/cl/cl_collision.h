@@ -32,7 +32,7 @@ public:
     virtual Vec3f getCenterPos() = 0;
     virtual void setHitPosCenter() = 0;
     virtual bool check(newCollision* other, int useTargetMask) = 0;
-    virtual void display() = 0;
+    virtual void display(nw4r::math::_MTX34* view, const GXColor* innerColor, const GXColor* outerColor) = 0;
     virtual void updateBBox(float* bbox) = 0; // grows the box (min xyz, max xyz) around the shape
 
     bool checkTarget(newCollision* other, int useTargetMask) __attribute__((never_inline));
@@ -53,7 +53,7 @@ public:
     virtual Vec3f getCenterPos();
     virtual void setHitPosCenter();
     virtual bool check(newCollision* other, int useTargetMask);
-    virtual void display();
+    virtual void display(nw4r::math::_MTX34* view, const GXColor* innerColor, const GXColor* outerColor);
     virtual void updateBBox(float* bbox);
 
     bool chkCapsuleSameScale(float radius, clCapsule* other);
@@ -73,7 +73,7 @@ public:
     virtual Vec3f getCenterPos();
     virtual void setHitPosCenter();
     virtual bool check(newCollision* other, int useTargetMask);
-    virtual void display();
+    virtual void display(nw4r::math::_MTX34* view, const GXColor* innerColor, const GXColor* outerColor);
     virtual void updateBBox(float* bbox);
 
     bool chkSphere(clSphere* other);

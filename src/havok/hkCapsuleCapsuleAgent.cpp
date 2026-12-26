@@ -11,6 +11,7 @@
 //   0x802ABC84  1672  processCollision
 
 #include <havok/hkCapsuleCapsuleAgent.h>
+#include <havok/hkVector4Util.h>
 #include <havok/hkShapeType.h>
 #include <havok/hkCollisionDispatcher.h>
 #include <havok/hkCapsuleShape.h>
@@ -59,35 +60,6 @@ extern "C" const char lbl_8040FC20[]; // "TtCapsCaps" "Et"
 extern "C" char lbl_8048699C[];       // "TtCapsCaps"
 extern "C" char lbl_8059EF60[3];      // "Et"
 
-// Havok's hkTransform assignment: all four columns are read before any is written.
-static inline void hkCapsuleCapsuleAgent_copyTransform(hkTransform& out, const hkTransform& t) {
-    hkVector4 c0, c1, c2, tr;
-    c0.x = t.m_rotation.m_col0.x; c0.y = t.m_rotation.m_col0.y; c0.z = t.m_rotation.m_col0.z; c0.w = t.m_rotation.m_col0.w;
-    c1.x = t.m_rotation.m_col1.x; c1.y = t.m_rotation.m_col1.y; c1.z = t.m_rotation.m_col1.z; c1.w = t.m_rotation.m_col1.w;
-    c2.x = t.m_rotation.m_col2.x; c2.y = t.m_rotation.m_col2.y; c2.z = t.m_rotation.m_col2.z; c2.w = t.m_rotation.m_col2.w;
-    tr.x = t.m_translation.x; tr.y = t.m_translation.y; tr.z = t.m_translation.z; tr.w = t.m_translation.w;
-    out.m_rotation.m_col0.x = c0.x; out.m_rotation.m_col0.y = c0.y; out.m_rotation.m_col0.z = c0.z; out.m_rotation.m_col0.w = c0.w;
-    out.m_rotation.m_col1.x = c1.x; out.m_rotation.m_col1.y = c1.y; out.m_rotation.m_col1.z = c1.z; out.m_rotation.m_col1.w = c1.w;
-    out.m_rotation.m_col2.x = c2.x; out.m_rotation.m_col2.y = c2.y; out.m_rotation.m_col2.z = c2.z; out.m_rotation.m_col2.w = c2.w;
-    out.m_translation.x = tr.x; out.m_translation.y = tr.y; out.m_translation.z = tr.z; out.m_translation.w = tr.w;
-}
-
-// Havok's hkVector4Util::transformPoints: out[i] = t * in[i] through a copy of the transform (w cleared).
-static inline void hkCapsuleCapsuleAgent_transformPoints(const hkTransform& t, const hkVector4* in, int n, hkVector4* out) {
-    hkTransform unaliased;
-    hkCapsuleCapsuleAgent_copyTransform(unaliased, t);
-    for (int i = 0; i < n; i++) {
-        hkVector4& o = out[i];
-        hkReal z = in[i].z;
-        hkReal y = in[i].y;
-        hkReal x = in[i].x;
-        o.x = unaliased.m_translation.x + (x * unaliased.m_rotation.m_col0.x + y * unaliased.m_rotation.m_col1.x + z * unaliased.m_rotation.m_col2.x);
-        o.y = unaliased.m_translation.y + (x * unaliased.m_rotation.m_col0.y + y * unaliased.m_rotation.m_col1.y + z * unaliased.m_rotation.m_col2.y);
-        o.z = unaliased.m_translation.z + (x * unaliased.m_rotation.m_col0.z + y * unaliased.m_rotation.m_col1.z + z * unaliased.m_rotation.m_col2.z);
-        o.w = 0.0f;
-    }
-}
-
 // The closest points of the two capsule axes in world space (hkResult: HK_SUCCESS when they are within the
 // tolerance). TODO: clean up -- the aligned dummy stands in for Havok's aligned vector locals (copy propagation off).
 static inline hkResult hkCapsuleCapsuleAgent_getClosestPoint(const hkCdBody& bodyA, const hkCdBody& bodyB, const hkCollisionInput& input, hkContactPoint& contact) {
@@ -96,9 +68,9 @@ static inline hkResult hkCapsuleCapsuleAgent_getClosestPoint(const hkCdBody& bod
     const hkCapsuleShape* capsA = (const hkCapsuleShape*)bodyA.getShape();
     const hkCapsuleShape* capsB = (const hkCapsuleShape*)bodyB.getShape();
     hkVector4 posA[2];
-    hkCapsuleCapsuleAgent_transformPoints(tA, &capsA->m_vertexA, 2, posA);
+    hkVector4Util::transformPoints(tA, &capsA->m_vertexA, 2, posA);
     hkVector4 posB[2];
-    hkCapsuleCapsuleAgent_transformPoints(bodyB.getTransform(), &capsB->m_vertexA, 2, posB);
+    hkVector4Util::transformPoints(bodyB.getTransform(), &capsB->m_vertexA, 2, posB);
     hkReal tol = input.getTolerance();
     hkReal rB = capsB->m_radius;
     hkReal rA = capsA->m_radius;
@@ -134,9 +106,9 @@ void hkCapsuleCapsuleAgent::staticGetPenetrations(const hkCdBody& bodyA, const h
     const hkCapsuleShape* capsA = (const hkCapsuleShape*)bodyA.getShape();
     const hkCapsuleShape* capsB = (const hkCapsuleShape*)bodyB.getShape();
     hkVector4 posA[2];
-    hkCapsuleCapsuleAgent_transformPoints(bodyA.getTransform(), &capsA->m_vertexA, 2, posA);
+    hkVector4Util::transformPoints(bodyA.getTransform(), &capsA->m_vertexA, 2, posA);
     hkVector4 posB[2];
-    hkCapsuleCapsuleAgent_transformPoints(bodyB.getTransform(), &capsB->m_vertexA, 2, posB);
+    hkVector4Util::transformPoints(bodyB.getTransform(), &capsB->m_vertexA, 2, posB);
     hkVector4 dA;
     dA.setSub4(posA[1], posA[0]);
     hkVector4 dB;
@@ -164,9 +136,9 @@ static inline void hkCapsuleCapsuleAgent_getManifold(const hkCdBody& bodyA, cons
     const hkCapsuleShape* capsA = (const hkCapsuleShape*)bodyA.getShape();
     const hkCapsuleShape* capsB = (const hkCapsuleShape*)bodyB.getShape();
     hkVector4 posA[2];
-    hkCapsuleCapsuleAgent_transformPoints(tA, &capsA->m_vertexA, 2, posA);
+    hkVector4Util::transformPoints(tA, &capsA->m_vertexA, 2, posA);
     hkVector4 posB[2];
-    hkCapsuleCapsuleAgent_transformPoints(bodyB.getTransform(), &capsB->m_vertexA, 2, posB);
+    hkVector4Util::transformPoints(bodyB.getTransform(), &capsB->m_vertexA, 2, posB);
     hkReal rB = capsB->m_radius;
     hkReal rA = capsA->m_radius;
     hkCollideCapsuleUtilManifoldCapsVsCaps(posA, rA, posB, rB, points);

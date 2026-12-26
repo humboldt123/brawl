@@ -24,6 +24,26 @@ public:
 
 extern char g_soTeamModuleNullArg[];
 
+#ifdef FT_LINK_ORDER
+// BYTES, link order: every fighter emits this constructor ahead of the other builders, whose constructors are template
+// instances: the original has it as a specialization for the fighter team.
+template <typename BC>
+class soTeamModuleBuilder;
+template <>
+class soTeamModuleBuilder<soTeamModuleBuildConfig<ftTeam, soTeamModuleImpl> > {
+    u32 m_unk0;
+    ftTeam m_team;                 // +0x4
+    ftTeamIndirect m_teamIndirect; // +0x18
+    soTeamModuleImpl m_module;     // +0x30
+public:
+    static int getEntryId(soModuleAccesser* acc) { return dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId; }
+    soTeamModuleBuilder(s32 team, soModuleAccesser* acc) __attribute__((never_inline)) :
+        m_team(getEntryId(acc)),
+        m_teamIndirect(getEntryId(acc)),
+        m_module(&m_team, &m_team, &m_teamIndirect, acc, g_soTeamModuleNullArg) { }
+    soTeamModuleImpl* getModule() { return &m_module; }
+};
+#else
 template <typename BC>
 class soTeamModuleBuilder {
     u32 m_unk0;
@@ -33,11 +53,17 @@ class soTeamModuleBuilder {
 public:
     static int getEntryId(soModuleAccesser* acc) { return dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId; }
     soTeamModuleBuilder(s32 team, soModuleAccesser* acc) :
+#ifdef FT_POKETRAINER_AREA_CONFIG // BYTES: the trainer's unit reads the first entry ID without the accessor
+        m_team(dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId),
+        m_teamIndirect(dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId),
+#else
         m_team(getEntryId(acc)),
         m_teamIndirect(getEntryId(acc)),
+#endif
         m_module(&m_team, &m_team, &m_teamIndirect, acc, g_soTeamModuleNullArg) { }
     soTeamModuleImpl* getModule() { return &m_module; }
 };
+#endif
 
 ////////////////////////////////////////
 // soAreaModuleBuilder (0x374 bytes): fn_106_6BD8 (ctor) / fn_106_2F08 (dtor). The area module is at +0x10.
@@ -91,7 +117,7 @@ class soAreaModuleBuilder<soAreaModuleBuildConfig<NumInstances, NumLogs, Checker
 public:
     soAreaModuleBuilder(soModuleAccesser* acc, u8 areaCategory, soEventObserverRegistrationDesc* regDesc) :
         m_module(acc, areaCategory, &m_instances, &m_contactLogs, &m_checker, &getNullArray<soAreaWind>(), regDesc, -1),
-        m_checker(), m_contactLogs(0), m_instances() { }
+        m_checker(), m_contactLogs(), m_instances() { }
     void* getModule() { return &m_module; }
 };
 #endif

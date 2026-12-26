@@ -12,7 +12,8 @@
 #include <so/collision/so_collision_attack_data.h>
 
 class soModuleAccesser;
-struct soCollisionShieldPartUnit;
+class newCollision;
+class soModelModule;
 
 class soCollisionAttackPart {
     friend class soCollisionAttackModuleImpl;
@@ -34,7 +35,7 @@ class soCollisionAttackPart {
 #endif
 
 public:
-#ifdef YK_STAGE_INLINE // emitted inline in the stage RELs (status and group index stay uninitialized)
+#if defined(YK_STAGE_INLINE) && !defined(SO_COLLISION_PART_ELEMENT_CTOR) // emitted inline in the stage RELs (status and group index stay uninitialized)
     soCollisionAttackPart() : m_attackData() { }
 #else
     soCollisionAttackPart();
@@ -46,7 +47,8 @@ public:
     void setTargetCategory(soCollision::CategoryMask categoryMask);
     void set(newCollision* collision);
     // HYPOTHESIS: name and parameters (the linker map leaves this one unnamed); modelled on soCollisionSearchPart::update.
-    bool update(float scale, soModuleAccesser* moduleAccesser, soCollisionShieldPartUnit* unit, int situation, u32 lr,
+    bool update(float scale, soModelModule* modelModule, newCollision* collision, int situation, u32 lr,
                 Vec3f* startPos, Vec3f* endPos);
+    void initPos(soModelModule* modelModule, newCollision* collision, float scale);
 };
 static_assert(sizeof(soCollisionAttackPart) == 0x90, "Class is wrong size!");

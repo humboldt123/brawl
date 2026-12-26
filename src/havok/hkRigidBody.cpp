@@ -37,6 +37,7 @@
 #include <havok/hkString.h>
 #include <havok/hkEntityCallbackUtil.h>
 #include <havok/hkRigidBodyDeactivator.h>
+#include <havok/hkSpatialRigidBodyDeactivator.h>
 #include <havok/hkWorldOperationQueue.h>
 #include <havok/hkWorldCallbackUtil.h>
 #include <havok/hkSimulation.h>
@@ -51,6 +52,9 @@ void hkRigidBody::cleanupLoadedObjecthkRigidBody(void* p) {
     ((hkRigidBody*)p)->~hkRigidBody();
 }
 
+hkStaticTypeInfo hkRigidBodyTypeInfo("hkRigidBody", hkRigidBody::finishLoadedObjecthkRigidBody, hkRigidBody::cleanupLoadedObjecthkRigidBody,
+                                      hkRigidBody::getVtablehkRigidBody());
+
 #pragma push
 #pragma auto_inline off
 const void* hkRigidBody::getVtablehkRigidBody() {
@@ -61,95 +65,6 @@ const void* hkRigidBody::getVtablehkRigidBody() {
     return *(const void**)buf;
 }
 #pragma pop
-
-hkMotionState* hkRigidBody::getMotionState() {
-    return &getMotion()->m_motionState;
-}
-
-#pragma push
-#pragma auto_inline off // MATCH-ONLY: kept out of line for fn_802E3284, which calls it
-void hkRigidBody::setDeactivator(hkEntityDeactivator* deactivator) {
-    hkEntity::setDeactivator(deactivator);
-}
-#pragma pop
-
-// After a teleport: the body's agents are reset and it is put through the broad phase again; an inactive body
-// either wakes up or tells the world listeners that it moved.
-void hkRigidBody::updateBroadphaseAndResetCollisionInformationOfWarpedBody() {
-    hkWorld* world = m_world;
-    if (world) {
-        if (world->areCriticalOperationsLocked()) {
-            hkWorldOperationRecord op;
-            op.m_type = hkWorldOperation::UPDATE_MOVED_BODY_INFO;
-            op.m_object = this;
-            world->queueOperation(&op);
-            return;
-        }
-        world->lockCriticalOperations();
-        hkEntity* entity = this;
-        world->m_simulation->resetCollisionInformationForEntities(&entity, 1, world, false);
-        if (m_collidable.m_shape) {
-            hkSimulation::collideEntitiesBroadPhaseDiscrete(&entity, 1, world);
-        }
-        if (!(bool)isActive()) {
-            if ((bool)world->m_unkB6 && !(bool)isFixed()) {
-                activate();
-            }
-            hkWorldCallbackUtil::fireInactiveEntityMoved(world, this);
-        }
-        world->unlockAndAttemptToExecutePendingOperations();
-    }
-}
-
-void hkRigidBody::setPosition(const hkVector4& position) {
-    getMotion()->setPosition(position);
-    updateBroadphaseAndResetCollisionInformationOfWarpedBody();
-}
-
-void hkRigidBody::setPositionAndRotation(const hkVector4& position, const hkQuaternion& rotation) {
-    getMotion()->setPositionAndRotation(position, rotation);
-    updateBroadphaseAndResetCollisionInformationOfWarpedBody();
-}
-
-void hkRigidBody::setTransform(const hkTransform& transform) {
-    getMotion()->setTransform(transform);
-    updateBroadphaseAndResetCollisionInformationOfWarpedBody();
-}
-
-// While the world is locked the change is queued as an operation (kind 4); otherwise it is applied directly.
-void hkRigidBody::setMotionType(u8 motionType, u8 a, u8 b) {
-    if (m_world != 0 && m_world->m_lockCount != 0) {
-        struct {
-            u8 kind;            // 0x00 HYPOTHESIS: operation kind 4 (motion type change)
-            u8 pad[3];
-            hkRigidBody* body;  // 0x04
-            u8 motionType;      // 0x08
-            u8 a;               // 0x09
-            u8 b;               // 0x0A
-        } op;
-        op.kind = 4;
-        op.body = this;
-        op.motionType = motionType;
-        op.a = a;
-        op.b = b;
-        m_world->queueOperation(&op);
-    } else {
-        hkWorldOperationUtil::setRigidBodyMotionType(this, motionType, a, b);
-    }
-}
-
-void hkRigidBody::setMass(hkReal mass) {
-    getMotion()->setMass(mass);
-}
-
-void hkRigidBody::setCenterOfMassLocal(const hkVector4& com) {
-    getMotion()->setCenterOfMassInLocal(com);
-    hkVector4 info;
-    updateCachedShapeInfo(m_collidable.m_shape, &info);
-}
-
-static hkStaticTypeInfo hkRigidBodyTypeInfo("hkRigidBody", hkRigidBody::finishLoadedObjecthkRigidBody, hkRigidBody::cleanupLoadedObjecthkRigidBody,
-                                      hkRigidBody::getVtablehkRigidBody());
 
 // Shape from https://github.com/jj-link/brawl src/havok/fn_802E2378.cpp.
 // hkCollidable::estimateAllowedPenetrationDepth (inline copy): 0.2 * the smallest extent below 0.5, else 0.1.
@@ -170,7 +85,6 @@ extern "C" void fn_802E2378(char* collidable, hkReal currentDepth, const float* 
     *(float*)(collidable + 0x20) = 0.1f;
 }
 #pragma pop
-
 
 // BYTES: the square root estimate goes through a double here (the hkVector4::length3 form gives other registers).
 static inline hkReal hkRigidBody_length3(const hkVector4& v) {
@@ -325,6 +239,8 @@ hkRigidBody::hkRigidBody(const hkRigidBodyCinfo& info) : hkEntity(info.m_shape) 
     m_material.m_restitution = restitution;
 }
 
+hkRigidBody::~hkRigidBody() {}
+
 void hkRigidBody::getCinfo(hkRigidBodyCinfo& info) const {
     info.m_autoRemoveLevel = m_autoRemoveLevel;
     info.m_processContactCallbackDelay = m_processContactCallbackDelay;
@@ -351,6 +267,70 @@ void hkRigidBody::getCinfo(hkRigidBodyCinfo& info) const {
     info.m_collisionFilterInfo = m_collidable.m_broadPhaseHandle.m_collisionFilterInfo;
     info.m_allowedPenetrationDepth = m_collidable.m_allowedPenetrationDepth;
     info.m_qualityType = (hkRigidBodyCinfo::QualityType)m_collidable.m_broadPhaseHandle.m_objectQualityType;
+}
+
+hkMotionState* hkRigidBody::getMotionState() {
+    return &getMotion()->m_motionState;
+}
+
+#pragma push
+#pragma auto_inline off // MATCH-ONLY: kept out of line for setDeactivator(int), which calls it
+void hkRigidBody::setDeactivator(hkEntityDeactivator* deactivator) {
+    hkEntity::setDeactivator(deactivator);
+}
+#pragma pop
+
+hkRigidBody* hkRigidBody::clone() const {
+    hkRigidBodyCinfo info;
+    getCinfo(info);
+    hkRigidBody* body = new hkRigidBody(info);
+
+    // the motion state, velocities and deactivation data come along as raw bytes
+    hkString::memCpy16(&body->m_motion, &m_motion, sizeof(hkMaxSizeMotion) / 16);
+    if (m_motion.m_savedMotion) {
+        body->m_motion.m_savedMotion = new hkMaxSizeMotion();
+        hkString::memCpy16(body->m_motion.m_savedMotion, m_motion.m_savedMotion, sizeof(hkMaxSizeMotion) / 16);
+    }
+    body->m_collidable.m_motion = (hkMotion*)body->getMotionState();
+    // TODO: clean up (hkArray::operator= written out; the member call colours the copy loop differently).
+    {
+        hkArray<hkProperty>& d = body->m_properties;
+        const hkArray<hkProperty>& o = m_properties;
+        if ((d.m_capacityAndFlags & hkArrayBase::CAPACITY_MASK) < o.m_size) {
+            if (d.mustDeallocate()) {
+                hkThreadMemory::s_instance->deallocateChunk(d.m_data, (d.m_capacityAndFlags & hkArrayBase::CAPACITY_MASK) * sizeof(hkProperty), 0x15);
+            }
+            d.m_data = hkThreadMemory::s_instance->allocateChunk(o.m_size * sizeof(hkProperty), 0x15);
+            d.m_capacityAndFlags = o.m_size | (d.m_capacityAndFlags & hkArrayBase::FORCE_SIGN_FLAG);
+        }
+        d.m_size = o.m_size;
+        hkArray_copy<hkProperty>((hkProperty*)d.m_data, (const hkProperty*)o.m_data, d.m_size);
+    }
+    body->m_name = m_name;
+    body->m_userData = m_userData;
+    return body;
+}
+
+// While the world is locked the change is queued as an operation (kind 4); otherwise it is applied directly.
+void hkRigidBody::setMotionType(u8 motionType, u8 a, u8 b) {
+    if (m_world != 0 && m_world->m_lockCount != 0) {
+        struct {
+            u8 kind;            // 0x00 HYPOTHESIS: operation kind 4 (motion type change)
+            u8 pad[3];
+            hkRigidBody* body;  // 0x04
+            u8 motionType;      // 0x08
+            u8 a;               // 0x09
+            u8 b;               // 0x0A
+        } op;
+        op.kind = 4;
+        op.body = this;
+        op.motionType = motionType;
+        op.a = a;
+        op.b = b;
+        m_world->queueOperation(&op);
+    } else {
+        hkWorldOperationUtil::setRigidBodyMotionType(this, motionType, a, b);
+    }
 }
 
 bool hkRigidBody::setShape(hkShape* shape) {
@@ -402,81 +382,77 @@ bool hkRigidBody::setShape(hkShape* shape) {
     return true;
 }
 
-hkRigidBody* hkRigidBody::clone() const {
-    hkRigidBodyCinfo info;
-    getCinfo(info);
-    hkRigidBody* body = new hkRigidBody(info);
-
-    // the motion state, velocities and deactivation data come along as raw bytes
-    hkString::memCpy16(&body->m_motion, &m_motion, sizeof(hkMaxSizeMotion) / 16);
-    if (m_motion.m_savedMotion) {
-        body->m_motion.m_savedMotion = new hkMaxSizeMotion();
-        hkString::memCpy16(body->m_motion.m_savedMotion, m_motion.m_savedMotion, sizeof(hkMaxSizeMotion) / 16);
-    }
-    body->m_collidable.m_motion = (hkMotion*)body->getMotionState();
-    // TODO: clean up (hkArray::operator= written out; the member call colours the copy loop differently).
-    {
-        hkArray<hkProperty>& d = body->m_properties;
-        const hkArray<hkProperty>& o = m_properties;
-        if ((d.m_capacityAndFlags & hkArrayBase::CAPACITY_MASK) < o.m_size) {
-            if (d.mustDeallocate()) {
-                hkThreadMemory::s_instance->deallocateChunk(d.m_data, (d.m_capacityAndFlags & hkArrayBase::CAPACITY_MASK) * sizeof(hkProperty), 0x15);
-            }
-            d.m_data = hkThreadMemory::s_instance->allocateChunk(o.m_size * sizeof(hkProperty), 0x15);
-            d.m_capacityAndFlags = o.m_size | (d.m_capacityAndFlags & hkArrayBase::FORCE_SIGN_FLAG);
-        }
-        d.m_size = o.m_size;
-        hkArray_copy<hkProperty>((hkProperty*)d.m_data, (const hkProperty*)o.m_data, d.m_size);
-    }
-    body->m_name = m_name;
-    body->m_userData = m_userData;
-    return body;
+void hkRigidBody::setCenterOfMassLocal(const hkVector4& com) {
+    getMotion()->setCenterOfMassInLocal(com);
+    hkVector4 info;
+    updateCachedShapeInfo(m_collidable.m_shape, &info);
 }
 
-// TODO: cleanup (shape from jj-link/brawl fn_802E3284)
-// fn_802E3284: body from https://github.com/jj-link/brawl src/havok/fn_802E3284.cpp (namespaced; callees rebound to our C++ names).
-#include <types.h>
-#include <havok/hkRigidBody.h>
-#include <havok/hkSpatialRigidBodyDeactivator.h>
-namespace jj_fn_802E3284 {
-class Class_80487F38 {
-public:
-    virtual void fn_802E3814(int);
-    virtual void fn_80080A64();
-    virtual void fn_802E3958();
-    virtual void fn_802E3A90();
-    virtual int fn_802E3950();
-    unsigned short size;
-    short refs;
-};
-class SoHeapAllocator {
-public:
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual void f3();
-    virtual Class_80487F38* alloc(int, int);
-};
-struct Owner {
-    char pad[0x68];
-    Class_80487F38* object;
-};
-extern "C" char lbl_80532FF0[16];
-extern "C" void fn_802E3284(Owner* self, int kind) {
-    if (self->object == 0 || kind != self->object->fn_802E3950()) {
-        switch (kind) {
-        case 1:
-            ((hkRigidBody*)(self))->setDeactivator((hkEntityDeactivator*)((Class_80487F38*)lbl_80532FF0));
+// The shared deactivator that never lets a body sleep.
+// HYPOTHESIS: an hkFakeRigidBodyDeactivator (vtable pointer and reference count only).
+extern "C" char lbl_80532FF0[];
+
+#pragma push
+#pragma auto_inline off
+void hkRigidBody::setDeactivator(int type) {
+    if (m_deactivator == 0 || type != ((hkRigidBodyDeactivator*)m_deactivator)->getRigidBodyDeactivatorType()) {
+        switch (type) {
+        case hkRigidBodyDeactivator::DEACTIVATOR_NEVER:
+            setDeactivator((hkEntityDeactivator*)lbl_80532FF0);
             break;
-        case 2:
-            Class_80487F38* p = (Class_80487F38*)new hkSpatialRigidBodyDeactivator();
-            ((hkRigidBody*)(self))->setDeactivator((hkEntityDeactivator*)(p));
-            if (p->size != 0) {
-                if (--p->refs == 0 && p != 0)
-                    p->fn_802E3814(1);
-            }
+        case hkRigidBodyDeactivator::DEACTIVATOR_SPATIAL:
+            hkEntityDeactivator* deactivator = new hkSpatialRigidBodyDeactivator();
+            setDeactivator(deactivator);
+            deactivator->removeReference();
             break;
         }
     }
 }
-} // namespace jj_fn_802E3284
+#pragma pop
+
+// After a teleport: the body's agents are reset and it is put through the broad phase again; an inactive body
+// either wakes up or tells the world listeners that it moved.
+void hkRigidBody::updateBroadphaseAndResetCollisionInformationOfWarpedBody() {
+    hkWorld* world = m_world;
+    if (world) {
+        if (world->areCriticalOperationsLocked()) {
+            hkWorldOperationRecord op;
+            op.m_type = hkWorldOperation::UPDATE_MOVED_BODY_INFO;
+            op.m_object = this;
+            world->queueOperation(&op);
+            return;
+        }
+        world->lockCriticalOperations();
+        hkEntity* entity = this;
+        world->m_simulation->resetCollisionInformationForEntities(&entity, 1, world, false);
+        if (m_collidable.m_shape) {
+            hkSimulation::collideEntitiesBroadPhaseDiscrete(&entity, 1, world);
+        }
+        if (!(bool)isActive()) {
+            if ((bool)world->m_unkB6 && !(bool)isFixed()) {
+                activate();
+            }
+            hkWorldCallbackUtil::fireInactiveEntityMoved(world, this);
+        }
+        world->unlockAndAttemptToExecutePendingOperations();
+    }
+}
+
+void hkRigidBody::setPosition(const hkVector4& position) {
+    getMotion()->setPosition(position);
+    updateBroadphaseAndResetCollisionInformationOfWarpedBody();
+}
+
+void hkRigidBody::setPositionAndRotation(const hkVector4& position, const hkQuaternion& rotation) {
+    getMotion()->setPositionAndRotation(position, rotation);
+    updateBroadphaseAndResetCollisionInformationOfWarpedBody();
+}
+
+void hkRigidBody::setTransform(const hkTransform& transform) {
+    getMotion()->setTransform(transform);
+    updateBroadphaseAndResetCollisionInformationOfWarpedBody();
+}
+
+void hkRigidBody::setMass(hkReal mass) {
+    getMotion()->setMass(mass);
+}

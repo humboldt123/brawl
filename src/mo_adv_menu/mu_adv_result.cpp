@@ -205,11 +205,10 @@ void muAdvResultTask::initMsg() {
 }
 
 // Puts the three lists (stickers, trophies and music) into the list of names.
-// MATCH-ONLY: the three category names (Shift-JIS and "BGM") sit behind separate data symbols after the vtable in the
-// original; they are read from the original's labels.
-extern const char lbl_34_data_110[];
-extern const char lbl_34_data_11C[];
-extern const char lbl_34_data_124[];
+// The names of the three categories (trophies, stickers, music), in mu_adv_result_data.cpp.
+extern char g_muAdvResultCategoryNameFigure[];
+extern char g_muAdvResultCategoryNameSeal[];
+extern char g_muAdvResultCategoryNameBgm[];
 
 void muAdvResultTask::listDisp() {
     // MATCH-ONLY: the unit's float pool holds 0.0f and 1.0f before the constants of controllProc.
@@ -219,7 +218,7 @@ void muAdvResultTask::listDisp() {
         m_lists[0]->rewind();
         for (u32 i = 0; i < static_cast<u32>(m_lists[0]->getCount()); i++) {
             u32 id = m_lists[0]->getId();
-            m_listDisp->add(id, 1, m_listDisp->unk3A4, 0x400, &m_listDisp->unk13A4, lbl_34_data_110);
+            m_listDisp->add(id, 1, m_listDisp->unk3A4, 0x400, &m_listDisp->unk13A4, g_muAdvResultCategoryNameFigure);
             m_lists[0]->next();
         }
     }
@@ -227,7 +226,7 @@ void muAdvResultTask::listDisp() {
         m_lists[1]->rewind();
         for (u32 i = 0; i < static_cast<u32>(m_lists[1]->getCount()); i++) {
             u32 id = m_lists[1]->getId();
-            m_listDisp->add(id, 1, m_listDisp->unk13A6, 0x400, &m_listDisp->unk23A6, lbl_34_data_11C);
+            m_listDisp->add(id, 1, m_listDisp->unk13A6, 0x400, &m_listDisp->unk23A6, g_muAdvResultCategoryNameSeal);
             m_lists[1]->next();
         }
     }
@@ -235,7 +234,7 @@ void muAdvResultTask::listDisp() {
         m_lists[2]->rewind();
         for (u32 i = 0; i < static_cast<u32>(m_lists[2]->getCount()); i++) {
             u32 id = m_lists[2]->getId();
-            m_listDisp->add(id, 1, m_listDisp->unk23A8, 0x100, &m_listDisp->unk27A8, lbl_34_data_124);
+            m_listDisp->add(id, 1, m_listDisp->unk23A8, 0x100, &m_listDisp->unk27A8, g_muAdvResultCategoryNameBgm);
             m_lists[2]->next();
         }
     }
@@ -291,6 +290,12 @@ void muAdvResultTask::controllProc() {
     }
 }
 
+// The models: the panel (slot 0) and the coins (slots 1 ... 31)
+static const muAdvResultModel sModels[] = {
+    {"MenAdvResult0000_TopN", 0, 0, 0x10},
+    {"MenAdvResult0010_TopN", 1, 0x1F, 0x11},
+};
+
 // Creates the models of the table; they are stored in the slots of the task and start with the animation "__0".
 void muAdvResultTask::createObjResFile(const muAdvResultModel* models, int count, nw4r::g3d::ResFile* resFile) {
     int num;
@@ -321,11 +326,6 @@ void muAdvResultTask::mainStepLoadInit(muAdvResultTask* task) { }
 
 // Waits for the files and the menu sound, then binds the camera and creates the models.
 int muAdvResultTask::mainStepLoadMain(muAdvResultTask* task) {
-    // The models: the panel (slot 0) and the coins (slots 1 ... 31)
-    static const muAdvResultModel sModels[] = {
-        {"MenAdvResult0000_TopN", 0, 0, 0x10},
-        {"MenAdvResult0010_TopN", 1, 0x1F, 0x11},
-    };
     if (!task->m_loader->isLoaded()) {
         return task->m_step;
     }
@@ -558,5 +558,24 @@ struct muAdvResultUnusedPair {
     int m_b;
     muAdvResultUnusedPair(int a, int b) : m_a(a), m_b(b) { }
 };
+// BYTES: eight bytes of .bss come before the two objects and no code of the module reads them;
+// the module's force_active list in config.yml keeps them.
+int g_muAdvResultUnusedWords[2];
 static muAdvResultUnusedPair sUnused0(0xFF, 0);
 static muAdvResultUnusedPair sUnused1(0xFF, 1);
+
+// The values of the falling coins. No code reads them (muAdvResultTask::dropCoinStartOne and dropCoinMainOne use
+// literals), so the module's force_active list in config.yml keeps them.
+// HYPOTHESIS: the names follow the use of the same values in those two functions.
+extern const float g_muAdvResultCoinGravity = 0.1f;
+extern const float g_muAdvResultCoinBottomY = -33.0f;
+extern const float g_muAdvResultCoinSoundStopY = -13.0f;
+extern const float g_muAdvResultCoinStartY = 33.0f;
+extern const float g_muAdvResultCoinStartXMin = 0.0f;
+extern const float g_muAdvResultCoinStartXMax = 24.0f;
+extern const float g_muAdvResultCoinSpeedXMin = -0.5f;
+extern const float g_muAdvResultCoinSpeedXMax = 0.5f;
+extern const float g_muAdvResultCoinSpinMin = -0.34906584f;
+extern const float g_muAdvResultCoinSpinMax = 0.34906584f;
+extern const int g_muAdvResultUnk28 = 2;
+extern const u32 g_muAdvResultUnk2C = 0x552800;

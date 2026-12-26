@@ -1,3 +1,4 @@
+#include <gf/gf_archive.h>
 #include <types.h>
 
 #include <cm/cm_camera_controller.h>
@@ -18,7 +19,6 @@
 #include <mu/mu_soft_list.h>
 
 // main.dol function with no name yet: gfArchive::readFileRequest(path, heap, offset, size, archive id) (see mu_figure_get)
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 
 // The panel: 0 comes in (frames 0 ... 9), 1 stands, 2 the frame of its visibility animation.
 static MuAnimNameData sPanelAnims[3] = {
@@ -63,7 +63,7 @@ muSoftListTask::muSoftListTask() : gfTask("muSoftListTask", Category_Info, 0xE, 
     m_isMenuRootLoaded = false;
     m_resFile = nw4r::g3d::ResFile();
     m_archive = new (Heaps::MenuResource) gfArchive();
-    fn_800151FC(m_archive, "/menu/soft_list/Soft.pac", Heaps::MenuResource, 0, 0, 0xFF);
+    m_archive->readFileRequest("/menu/soft_list/Soft.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
     m_msg = MuMsg::create(1, Heaps::MenuInstance, Heaps::MenuResource);
     m_msg->allocMsgBuf(0x400, 0x18);
     fn_800B96E8(&m_controller, 0xF0);

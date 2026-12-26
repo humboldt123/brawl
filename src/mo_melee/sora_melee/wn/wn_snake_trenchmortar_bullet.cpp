@@ -1,3 +1,6 @@
+#define MT_VEC3F_ADD_CONST // activate adds to the const muzzle position
+#define MT_VEC3F_ADD_FRESH_REGS // BYTES: the start position's sums (see mt_vector.h)
+#define MT_VEC3F_SCALE_XY_IN_PLACE // BYTES: the offset's x/y half is scaled in place (see mt_vector.h)
 #define MT_VEC3F_MUL_INLINE // MATCH-ONLY: activate scales the muzzle offset with the inline paired-single multiply.
 #define WN_SNAKE_TRENCHMORTAR_BULLET_UNIT // the shell's own unit: the real class and its builders
 #define WN_ANIMCMD_RESET_MODE_BOX
@@ -69,11 +72,10 @@ wnSnakeTrenchMortarBullet::wnSnakeTrenchMortarBullet(s32 articleId, const wnArti
 // random horizontal speed and a vertical speed blended between the two parameter ends by the mortar's charge value, and
 // spins on its own.
 // TODO(wave10): 92%. The original keeps a dead stack copy of the muzzle position and needs one saved register less.
-void wnSnakeTrenchMortarBullet::activate(int founderTaskId, int etcResourceId, int team, Vec3f* pos, Vec3f* dir, float lr, float charge) {
+void wnSnakeTrenchMortarBullet::activate(int founderTaskId, int etcResourceId, int team, const Vec3f* pos, const Vec3f* dir, float lr, float charge) {
     unk220C = *dir;
     unk222C = charge;
-    Vec3f muzzle = *pos;
-    wnActivateDesc desc(founderTaskId, etcResourceId, etcResourceId, etcResourceId, -1, -1, 0, 0, muzzle, lr, team, 0, 2, 0x80, 0, 0x35F, 0);
+    wnActivateDesc desc(founderTaskId, etcResourceId, etcResourceId, etcResourceId, -1, -1, 0, 0, Vec3f(*pos), lr, team, 0, 2, 0x80, 0, 0x35F, 0);
     desc.flagsHigh = 1;
     desc.flagsMidHigh = 0;
     desc.flagsMidLow = 1;
@@ -86,8 +88,7 @@ void wnSnakeTrenchMortarBullet::activate(int founderTaskId, int etcResourceId, i
     }
     float scale = m_moduleAccesser->getPostureModule().getScale();
     Vec3fScale(&offset, &offset, scale);
-    Vec3f start = *pos + offset;
-    m_moduleAccesser->getPostureModule().setPos(&start);
+    m_moduleAccesser->getPostureModule().setPos(&(*pos + offset));
     m_moduleAccesser->getWorkManageModule().setInt(m_param->m_life, 0x10000005);
     m_moduleAccesser->getStatusModule().changeStatusForce(0, m_moduleAccesser);
     wnKineticEnergyNormal* normal = dynamic_cast<wnKineticEnergyNormal*>(m_moduleAccesser->getKineticModule().getEnergy(0));

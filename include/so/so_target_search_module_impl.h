@@ -30,9 +30,9 @@ public:
     virtual void update();
     virtual void rayCheckCacheInit();
     virtual bool rayCheckCacheCheck(const Vec3f* start, const Vec3f* end, Vec3f* hitPos, Vec3f* hitNormal, u8 kind,
-                                    u8 flag);
+                                    bool isHit);
     virtual void rayCheckCacheSet(const Vec3f* start, const Vec3f* end, const Vec3f* hitPos, const Vec3f* hitNormal,
-                                  u8 kind, u8 flag);
+                                  u8 kind, bool isHit);
 
     u8 m_resetIntervalRequest;                               // 0x1E
     soModuleAccesser* m_moduleAccesser;                      // 0x20

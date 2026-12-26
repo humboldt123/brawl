@@ -209,7 +209,7 @@ static inline void hkGetPointVelocity(const hkEntity* entity, const hkVelocityAc
                                       hkVector4& velOut) {
     hkVector4 rel;
     rel.setSub4(p, acc->unk40);
-    velOut.setCrossLegacy(((hkEntity*)entity)->getMotion()->m_angularVelocity, rel);
+    velOut.setCross(((hkEntity*)entity)->getMotion()->m_angularVelocity, rel);
     velOut.add4(((hkEntity*)entity)->getMotion()->m_linearVelocity);
 }
 

@@ -265,10 +265,10 @@ bool wnPikachuCloud::isDropGround() {
 
 // HYPOTHESIS: the hit effect starts at the position of Pikachu (the first parent of the cloud).
 void wnPikachuCloud::call_pikachu_hit_effect() {
-    Vec3f posCopy;
-    Vec3f pos = m_moduleAccesser->getLinkModule().getParentModelNodeGlobalPosition(3, static_cast<u32>(0), true);
-    posCopy = pos;
-    call_effect(&posCopy, static_cast<EfID>(0x80006));
+    Vec3f pos;
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    pos = moduleAccesser->getLinkModule().getParentModelNodeGlobalPosition(3, static_cast<u32>(0), true);
+    call_effect(&pos, static_cast<EfID>(0x80006));
 }
 
 void wnPikachuCloud::call_ground_hit_effect(Vec3f* position) {

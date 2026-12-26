@@ -9,6 +9,12 @@ class gfTask;
 class MuObject;
 namespace nw4r { namespace g3d { class ScnGroup; } }
 
+// HYPOTHESIS: the state of a place that a photo can be saved to (compare IfSnapSaveMedia of the save window).
+struct IfAdvPauseMedia {
+    s32 m_status; // 0x00 0 when it can be used
+    u32 m_free;   // 0x04 the free blocks
+};
+
 class IfAdvPause {
 public:
     u8 unk0;
@@ -26,10 +32,7 @@ public:
     nw4r::g3d::ResFile unk10C;
     nw4r::g3d::ScnGroup* unk110;
     s32 unk114;
-    s32 unk118;
-    u32 unk11C;
-    s32 unk120;
-    u32 unk124;
+    IfAdvPauseMedia m_media[2]; // 0x118
     u8 unk128;
     IfSnapSaveTask* unk12C;
     s32 unk130;
@@ -38,7 +41,7 @@ public:
     void* unk13C;
     s32 unk140;
     u8 unk144;
-    u8 unk145;
+    bool unk145;
     u8 unk146;
     u8 unk147;
 
@@ -53,6 +56,18 @@ public:
     void createObjResFile(const void* nodeInfo, s32 nodeCount, nw4r::g3d::ResFile* resFile);
     void photoStepNoneInit();
     void photoStepCameraMoveInit();
+    s32 photoStepCameraMoveMain();
+    int topMenuMain(int* out);
     void photoStepSnapSaveInit();
     s32 photoStepSnapSaveMain();
+
+    // HYPOTHESIS: inline helpers of the unit; the names are not in the map.
+    void updateSubMediaState();
+    void updateMediaFreeState();
+    int isMediaReady(int media);
+    void openNotice(int msgId);
+    void closeNotice();
+    int selectNotice();
+    void photoMain();
+    bool isReset();
 };

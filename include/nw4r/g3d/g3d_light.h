@@ -22,6 +22,9 @@ public:
     void InitLightPos(f32 x, f32 y, f32 z);
     void InitLightDir(f32 nx, f32 ny, f32 nz);
     void GetLightColor(GXColor* pColor) const;
+#ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
+    void Enable() { mFlag |= FLAG_ENABLE_LIGHT; }
+#endif
     void Disable() { mFlag &= ~FLAG_ENABLE_LIGHT; }
 
 private:

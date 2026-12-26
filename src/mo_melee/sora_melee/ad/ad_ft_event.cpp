@@ -1,14 +1,21 @@
+
+#define ST_ADVENTURE2_IMPL // the 64-bit play time, the 0x607 flag bits and the arguments of the adventure Stage calls
+#define SQ_ADVENTURE_IMPL  // the bit sets of the adventure data
+
 #include <ad/ad_ft_event.h>
 #include <ft/ft_manager.h>
+#include <ft/ft_owner.h>
 #include <gm/gm_global.h>
 #include <gm/gm_global_record.h>
 #include <if/if_adv_gauge.h>
 #include <if/if_adv_mngr.h>
 #include <if/if_mngr.h>
 #include <if/if_player.h>
+#include <revolution/OS/OSTime.h>
 #include <snd/snd_system.h>
 #include <so/damage/so_damage.h>
 #include <sr/sr_common.h>
+#include <st/operator/st_operator_fighter_rebirth.h>
 #include <st/operator/st_operator_info.h>
 #include <st/stage.h>
 #include <types.h>
@@ -74,10 +81,84 @@ inline int getSealGroup(int charaKind) {
 }
 
 inline bool isAdvModeNoStarWarp(gmAdvData* adv) {
-    if (adv != NULL && (adv->m_mode == 1 || adv->m_mode == 2 || adv->m_mode == 3)) {
+    if (adv != NULL && !(adv->m_mode != 1 && adv->m_mode != 2 && adv->m_mode != 3)) {
         return true;
     }
     return false;
+}
+
+// Puts a fighter in front of the last three fallen fighters (a fighter of the same seal group replaces its entry).
+inline void pushSeal(int kind) {
+    s8* kinds = g_GameGlobal->m_advData->unk4925;
+    int group = getSealGroup(kind);
+    int firstGroup = getSealGroup(kinds[0]);
+    int secondGroup = getSealGroup(kinds[1]);
+    if (firstGroup == group) {
+        kinds[0] = kind;
+    } else if (secondGroup == group) {
+        kinds[1] = kinds[0];
+        kinds[0] = kind;
+    } else {
+        kinds[2] = kinds[1];
+        kinds[1] = kinds[0];
+        kinds[0] = kind;
+    }
+}
+
+inline gmAdvData* getAdvData() { return g_GameGlobal->m_advData; }
+
+// Adds the time since the last update to the play time of the adventure (as adAutoSave::init and mu_adv_saveload).
+inline void updatePlayTime() {
+    gmAdvData* timeData = g_GameGlobal->m_advData;
+    if (!timeData->m_flags.m_unk1 && !timeData->m_flags.m_unk0) {
+        s64 playTicks;
+        s64 totalTicks;
+        s64 playElapsed;
+        s64 totalElapsed;
+        gmAdvData* advData;
+        playTicks = timeData->m_playTicks;
+        totalTicks = timeData->m_totalTicks;
+        s64 now = OSGetTime();
+        advData = getAdvData();
+        playElapsed = now - advData->m_playStamp;
+        totalElapsed = now - advData->m_totalStamp;
+        playElapsed -= playElapsed % (OS_TIME_SPEED / 60);
+        totalElapsed -= totalElapsed % (OS_TIME_SPEED / 60);
+        if (!advData->m_flags.m_unk3) {
+            totalElapsed = 0;
+        }
+        totalElapsed += playElapsed;
+        playTicks += playElapsed;
+        totalTicks += totalElapsed;
+        s64 limit = (s64)OS_TIME_SPEED * 3599999;
+        if (playTicks > limit) {
+            playTicks = limit;
+        }
+        if (totalTicks > limit) {
+            totalTicks = limit;
+        }
+        advData->m_playTicks = playTicks;
+        g_GameGlobal->m_advData->m_totalTicks = totalTicks;
+        g_GameGlobal->m_advData->m_playFrames += playElapsed / (OS_TIME_SPEED / 60);
+        g_GameGlobal->m_advData->m_playFramesTotal += totalElapsed / (OS_TIME_SPEED / 60);
+        if (g_GameGlobal->m_advData->m_playFrames > 2159996400U) {
+            g_GameGlobal->m_advData->m_playFrames = 2159996400U;
+        }
+        if (g_GameGlobal->m_advData->m_playFramesTotal > 2159996400U) {
+            g_GameGlobal->m_advData->m_playFramesTotal = 2159996400U;
+        }
+        gmAdvData* stamps = g_GameGlobal->m_advData;
+        stamps->m_playStamp = OSGetTime();
+        stamps = g_GameGlobal->m_advData;
+        stamps->m_totalStamp = OSGetTime();
+    }
+}
+inline void removePartner() {
+    if (g_GameGlobal->m_advData->m_flags.m_unk3) {
+        updatePlayTime();
+        g_GameGlobal->m_advData->m_flags.m_unk3 = false;
+    }
+    g_GameGlobal->m_advData->unk606_7 = false;
 }
 
 } // namespace
@@ -135,7 +216,7 @@ void adFtEvent::notifyEventOutsideDeadArea(int entryId, soGroundUtil::DeadAreaCh
     if (g_Stage->isCameraLocked()) {
         return;
     }
-    ftManager* manager = g_ftManager;
+    const ftManager* manager = g_ftManager;
     if (!manager->isFighterActivate(manager->getEntryId(0), -1)) {
         *out = true;
         return;
@@ -143,8 +224,159 @@ void adFtEvent::notifyEventOutsideDeadArea(int entryId, soGroundUtil::DeadAreaCh
     if (isAdvModeNoStarWarp(g_GameGlobal->m_advData)) {
         return;
     }
-    if (g_Stage->helperStarWarp() == 1) {
+    if (g_Stage->helperStarWarp(true) == true) {
         *out = true;
+    }
+}
+
+void adFtEvent::notifyEventDead(int entryId, int deadCount, Fighter::Dead::Reason deadReason, int respawnFrames) {
+    gmAdvData* adv = getAdvData();
+    gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
+    bool rebirth = false;
+    int playerNo = g_ftManager->getPlayerNo(entryId);
+    if (g_IfAdvMngr != NULL) {
+        g_IfAdvMngr->m_players[playerNo]->setDamageState(2);
+    }
+    if (g_IfMngr != NULL) {
+        g_IfMngr->m_ifPlayers[g_IfMngr->unk68[playerNo]]->setDamageState(2);
+    }
+    if (adv->m_flags.m_unk1) {
+        if (g_IfMngr != NULL) {
+            g_IfMngr->m_ifPlayers[playerNo]->updateStockCoin(adv->unk5FA);
+        }
+    }
+    if (adv->unk5FA == 1) {
+        IfAdvMngr* mngr = g_IfAdvMngr;
+        if (mngr != NULL) {
+            mngr->unk48_40 = false;
+            if (mngr->m_gauge != NULL) {
+                if (mngr->unk48_40 == true) {
+                    mngr->m_gauge->addPressStart(IfPlayer::getPlayerLocator());
+                } else {
+                    mngr->m_gauge->removePressStart(IfPlayer::getPlayerLocator());
+                }
+            }
+        }
+    }
+    if (playerNo == 2 || playerNo == 3) {
+        if (m_condition->m_playersInitData[playerNo].m_stockCount != 0) {
+            m_condition->m_playersInitData[playerNo].m_stockCount--;
+        }
+        int stock = m_condition->m_playersInitData[playerNo].m_stockCount;
+        int dispStock = stock;
+        if (stock < 0) {
+            dispStock = 0;
+        }
+        if (g_IfAdvMngr != NULL) {
+            g_IfAdvMngr->m_players[playerNo]->updateStockCoin(dispStock);
+        }
+        if (g_IfMngr != NULL) {
+            g_IfMngr->m_ifPlayers[playerNo]->updateStockCoin(dispStock);
+        }
+        if (stock != 0) {
+            rebirth = true;
+        } else {
+            switch (playerNo) {
+            case 2: adv->unk607_20 = true; break;
+            case 3: adv->unk607_10 = true; break;
+            }
+        }
+    } else {
+        if (g_ftManager->isValidEntryId(entryId)) {
+            pushSeal(static_cast<u8>(g_ftManager->getResultFighterGmKind(entryId)));
+            s8 kind = g_ftManager->getResultFighterGmKind(entryId);
+            s8 from = -1;
+            int to = -1;
+            int num = adv->m_charList.m_num;
+            if (kind == 14) {
+                from = 15;
+                to = 14;
+            } else if (kind == 15) {
+                from = 14;
+                to = 15;
+            } else if (kind == 4) {
+                from = 3;
+                to = 4;
+            } else if (kind == 31 || kind == 33 || kind == 29) {
+                for (int i = 0; i < num; i++) {
+                    s8 listKind = adv->m_charList.m_kinds[i];
+                    if (listKind == 31 || listKind == 33 || listKind == 29) {
+                        from = listKind;
+                        break;
+                    }
+                }
+                if (kind == 31) {
+                    to = 31;
+                    if (adv->unk4898[29]) {
+                        to = 29;
+                    }
+                    if (adv->unk4898[33]) {
+                        to = 33;
+                    }
+                } else if (kind == 33) {
+                    to = 33;
+                    if (adv->unk4898[31]) {
+                        to = 31;
+                    }
+                    if (adv->unk4898[29]) {
+                        to = 29;
+                    }
+                } else {
+                    to = 29;
+                    if (adv->unk4898[33]) {
+                        to = 33;
+                    }
+                    if (adv->unk4898[31]) {
+                        to = 31;
+                    }
+                }
+            }
+            if (to >= 0 && from >= 0) {
+                for (int i = 0; i < num; i++) {
+                    if (from == adv->m_charList.m_kinds[i]) {
+                        adv->m_charList.m_kinds[i] = to;
+                    }
+                }
+            }
+        } else {
+            pushSeal(melee->m_playersInitData[playerNo].m_characterKind);
+        }
+        adv->m_isNanaDead[playerNo] = false;
+        if (adv->unk5FA < 0) {
+            rebirth = true;
+        } else if (adv->unk5FA == 0) {
+            switch (playerNo) {
+            case 0:
+                adv->unk606_6 = true;
+                g_Stage->initializeFighterAttackRatio(1, 1.0f);
+                adv->m_flags.m_unk5 = true;
+                break;
+            case 1:
+                adv->unk606_5 = true;
+                g_Stage->initializeFighterAttackRatio(0, 1.0f);
+                break;
+            }
+            if (adv->unk606_5 == true) {
+                int partnerEntryId = g_ftManager->getEntryId(0);
+                if (partnerEntryId != -1) {
+                    g_ftManager->getOwner(partnerEntryId)->setGlowAttackAdd(0);
+                }
+                if (!adv->m_flags.m_unk0) {
+                    removePartner();
+                }
+            }
+        } else {
+            rebirth = true;
+        }
+    }
+    if (rebirth) {
+        if (m_operatorRebirths != NULL) {
+            m_operatorRebirths[playerNo]->m_rebirthFrames = respawnFrames;
+            m_operatorRebirths[playerNo]->startOperator();
+        }
+    }
+    if (adv->m_flags.m_unk0 == true) {
+        g_sndSystem->playSE(static_cast<SndID>(0x20), -1, 0, 0, -1);
     }
 }
 

@@ -65,7 +65,8 @@ struct stDxZebesAcidLine {
     Vec3f* m_source;          // 0x00
     Vec3f m_points[20];       // 0x04
     int m_count;              // 0xF4
-    u32 m_effects[10];        // 0xF8
+    // MATCH-ONLY: volatile, because every use in the original reads the handle from memory again.
+    volatile u32 m_effects[10]; // 0xF8
 };
 static_assert(sizeof(stDxZebesAcidLine) == 0x120, "Class is wrong size!");
 

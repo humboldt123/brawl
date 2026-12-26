@@ -4,8 +4,10 @@
 // accessors. Not for units that include ft/builder/ft_dol_types.h, which declares an opaque soCatchModuleImpl.
 
 #include <StaticAssert.h>
+#include <so/catch/so_catch_manager.h>
 #include <so/catch/so_catch_module.h>
 #include <so/collision/so_collision_catch_event_presenter.h>
+#include <so/collision/so_collision_log.h>
 #include <types.h>
 
 class soModuleAccesser;
@@ -17,10 +19,8 @@ public:
     int m_node2;                        // 0x18
     float unk1C;                        // 0x1C
     int m_kind;                         // 0x20: the constructor's second argument
-    u8 unk24[0x2C];                     // 0x24
-    void* unk50;                        // 0x50: the constructor stores the module itself
-    float unk54;                        // 0x54: initInfo resets it to the largest float
-    u8 unk58[0x8];                      // 0x58
+    soCollisionLog m_log;               // 0x24: the closest catch notified this frame
+    soCatchCheckNode m_checkNode;       // 0x50: its m_order is the distance of m_log
     bool m_sendCutEvent;                // 0x60
     bool m_catchFlag;                   // 0x61
 
@@ -38,10 +38,12 @@ public:
     // HYPOTHESIS: parameter lists of the cling and check slots are not verified.
     virtual void updatePosCling();
     virtual void updateLRCling();
-    virtual void clingCut();
+    virtual void clingCut(bool);
     virtual bool checkDamage();
-    virtual void setSendCutEvent(bool sendCutEvent);
-    virtual void check();
+    virtual void setSendCutEvent(bool sendCutEvent) { m_sendCutEvent = sendCutEvent; }
+    virtual bool check();
+    virtual void catchCut(bool, bool);
+    virtual void notifyEventCollisionCatch(float order, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
     // Runs the catch check of the module (soCatchManager::processCatch calls it in check order).
     void checkOrder();
 };

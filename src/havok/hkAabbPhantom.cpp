@@ -22,10 +22,6 @@
 #include <havok/hkThreadMemory.h>
 #include <havok/hkMonitorStream.h>
 
-hkAabbPhantom::hkAabbPhantom(const hkAabb& aabb, u32 collisionFilterInfo) : hkPhantom(0) {
-    m_aabb = aabb;
-    m_collidable.m_broadPhaseHandle.m_collisionFilterInfo = collisionFilterInfo;
-}
 
 // The arrays are rebuilt empty by their default constructors (hkPhantom's two, then this class's one after the vtable
 // store).
@@ -53,6 +49,10 @@ const void* hkAabbPhantom::getVtablehkAabbPhantom() {
     new (buf) hkAabbPhantom(flag);
     return *(const void**)buf;
 }
+hkAabbPhantom::hkAabbPhantom(const hkAabb& aabb, u32 collisionFilterInfo) : hkPhantom(0) {
+    m_aabb = aabb;
+    m_collidable.m_broadPhaseHandle.m_collisionFilterInfo = collisionFilterInfo;
+}
 
 
 hkAabbPhantom::~hkAabbPhantom() {
@@ -67,6 +67,11 @@ void hkAabbPhantom::setAabb(const hkAabb& aabb) {
     }
     m_aabb = aabb;
     HK_TIMER_END();
+}
+
+// HYPOTHESIS: type id 0 (same as hkShape's invalid type).
+int hkAabbPhantom::getType() const {
+    return 0;
 }
 
 // The listener arrays (hkPhantom) and the property array (hkWorldObject) are copied with hkArray::operator=.
@@ -89,11 +94,6 @@ hkPhantom* hkAabbPhantom::clone() const {
         hkArray_copy<hkProperty>((hkProperty*)d.m_data, (const hkProperty*)o.m_data, d.m_size);
     }
     return phantom;
-}
-
-// HYPOTHESIS: type id 0 (same as hkShape's invalid type).
-int hkAabbPhantom::getType() const {
-    return 0;
 }
 
 void hkAabbPhantom::calcAabb(hkAabb& out) {
@@ -187,9 +187,3 @@ void hkAabbPhantom::deallocateInternalArrays() {
     hkPhantom::deallocateInternalArrays();
 }
 
-void hkAabbPhantom::updateShapeCollectionFilter() {
-}
-
-hkMotion* hkAabbPhantom::getMotionState() const {
-    return 0;
-}

@@ -39,4 +39,10 @@ struct hkCdBody {
     // The same word seen as the body's motion state (map name hkCdBody__getMotionState).
     const struct hkMotionState* getMotionState() const { return (const struct hkMotionState*)m_motion; }
     const hkShape* getShape() const { return m_shape; }
+    // HYPOTHESIS: the names setShape and getShapeKey (public Havok SDK; the map has no out-of-line copies).
+    u32 getShapeKey() const { return m_shapeKey; }
+    void setShape(const hkShape* shape, u32 key) {
+        m_shape = (hkShape*)shape;
+        m_shapeKey = key;
+    }
 };

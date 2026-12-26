@@ -19,7 +19,55 @@
 
 #include <wn/wn_article_pool.h>
 
-#ifndef WN_ARTICLE_POOL_LAZY_SINGLE_ONLY // a unit with only single-article pools (WN_ARTICLE_POOL_LAZY_SINGLE below): MWCC
+#ifdef WN_ARTICLE_POOL_LAZY_GENERIC_SUBS
+// Opt-in, for a unit with the generic kinetic mediator (wn/wn_kinetic_mediator_impl.h; its sub pool template has no
+// single-instance form): every sub pool, the last one too, comes from one template over an empty end of the chain. The
+// instance lookup is defined outside the class, so its weak copy comes after the mediator's members.
+template <class E>
+class wnArticlePoolLazyEnd {
+    u32 m_terminal;
+public:
+    wnArticlePoolLazyEnd(soModuleAccesser*) { }
+    E* getInstanceAt(s32) { return NULL; }
+    template <class Predicate>
+    E* find(Predicate&) { return NULL; }
+};
+template <class Info, class KindInfo, int N>
+struct wnArticlePoolLazyPrev {
+    typedef soInstancePoolSub<typename Info::PrevInfo, KindInfo> Type;
+};
+template <class Info, class KindInfo>
+struct wnArticlePoolLazyPrev<Info, KindInfo, 1> {
+    typedef wnArticlePoolLazyEnd<typename Info::Type> Type;
+};
+template <class Info, int Kind>
+class soInstancePoolSub<Info, soKindInfoGeneric<2, Kind> > {
+    typedef soKindInfoGeneric<2, Kind> KindInfo;
+    typedef typename Info::Type E;
+public:
+    virtual ~soInstancePoolSub() WN_ARTICLE_POOL_LAZY_DTOR_ATTR { }
+private:
+    typename wnArticlePoolLazyPrev<Info, KindInfo, Info::Count>::Type m_next;
+    typename Info::template HolderOf<KindInfo>::Type m_holder;
+public:
+    soInstancePoolSub(soModuleAccesser* acc) : m_next(acc), m_holder(acc) { }
+    typename Info::Type* getInstanceAt(s32 index);
+    template <class Predicate>
+    E* find(Predicate& predicate) {
+        if (predicate(&static_cast<soArticle&>(*m_holder.getEnergy())) == true) {
+            return m_holder.getEnergy();
+        }
+        return m_next.find(predicate);
+    }
+};
+template <class Info, int Kind>
+typename Info::Type* soInstancePoolSub<Info, soKindInfoGeneric<2, Kind> >::getInstanceAt(s32 index) {
+    if (index == Info::Count - 1) {
+        return m_holder.getEnergy();
+    }
+    return m_next.getInstanceAt(index);
+}
+#elif !defined(WN_ARTICLE_POOL_LAZY_SINGLE_ONLY) // a unit with only single-article pools (WN_ARTICLE_POOL_LAZY_SINGLE below): MWCC
                                         // cannot order the two partial specializations of the sub pool
 // The sub pool of N articles: the sub pool of the first N - 1, then the holder of the Nth. Only pools of the article
 // kind info soKindInfoGeneric<2, K> match; the kinetic energy pools of the same unit keep the generic templates.
@@ -65,6 +113,9 @@ public:
 #endif
 // The last sub pool owns only the empty tail word, then its holder. An explicit specialization (WN_ARTICLE_POOL_LAZY), since
 // the single-instance sub pool of ft/builder/ft_builder_kinetic.h would match the entry too.
+#ifdef WN_ARTICLE_POOL_LAZY_GENERIC_SUBS
+#define WN_ARTICLE_SUB_POOL_LAST(Article, Init, KindInfo)
+#else
 #define WN_ARTICLE_SUB_POOL_LAST(Article, Init, KindInfo)                                                \
     template <>                                                                                           \
     class soInstancePoolSub<soInstancePoolInfo<Article, 1, wnInstanceHolder, Init>, KindInfo> {           \
@@ -89,6 +140,7 @@ public:
             return NULL;                                                                                  \
         }                                                                                                 \
     };
+#endif
 
 // WN_ARTICLE_POOL_LAZY_OWN_POOL (opt-in): a unit built with the generic kinetic mediator (wn/wn_kinetic_mediator_impl.h,
 // whose soInstancePool walks energies and has no search) gives the article pool level its own form: the same layout
@@ -263,12 +315,16 @@ s32 soArticleMediatorImpl<PoolTL, AssignTL, KindInfo, Extra>::getMediateNum() { 
 template <class PoolTL, class AssignTL, class KindInfo, class Extra>
 void soArticleMediatorImpl<PoolTL, AssignTL, KindInfo, Extra>::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }
 
+// WN_ARTICLE_POOL_LAZY_LIST_SIZE (opt-in): the capacity of the module's article and observer lists.
+#ifndef WN_ARTICLE_POOL_LAZY_LIST_SIZE
+#define WN_ARTICLE_POOL_LAZY_LIST_SIZE 1
+#endif
 // HYPOTHESIS: source spelling: the config over the mediator and the builder over the config.
 template <class Mediator>
 class soGenerateArticleManageModuleBuildConfig {
 public:
     typedef Mediator MediatorType;
-    enum { ArticleCount = 1 };
+    enum { ArticleCount = WN_ARTICLE_POOL_LAZY_LIST_SIZE };
 };
 template <class Mediator>
 class soSelectInstanceHolder<Mediator, soArticleMediatorNull> {

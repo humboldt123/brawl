@@ -1,7 +1,11 @@
 #include <ai/ai_act.h>
+#include <ai/ai_cl_block.h>
 #include <ai/ai_ip_buf.h>
+#include <ai/ai_mgr.h>
 #include <ai/ai_param.h>
+#include <ai/ai_stat.h>
 #include <mt/mt_prng.h>
+#include <nw4r/ut/ut_algorithm.h>
 
 // aiParam: reads the per-character AI tuning (sizes, jump reach, attack flags).
 
@@ -37,7 +41,7 @@ aiParam::aiParam() {
 // the rank < 40 overrides and the per-stage adjustments. HYPOTHESIS: the meaning of the blended fields.
 void aiParam::par_work_update() {
     aiParData* par = m_par;
-    int rank = m_rank;
+    const s8& rank = m_rank;
     float r = 0.01f * rank;
     float rl = 1.0f - r;
     m_workF14[0] = par->m_hiF10[0] * r + par->m_loF70[0] * rl;
@@ -80,22 +84,23 @@ void aiParam::par_work_update() {
         break;
     }
     par = m_par;
-    m_workB44[0] = par->m_loB78[0] * (1.0f - r) + par->m_hiB18[0] * r;
-    m_workB44[1] = par->m_loB78[1] * (1.0f - r) + par->m_hiB18[1] * r;
-    m_workB44[2] = par->m_loB78[2] * (1.0f - r) + par->m_hiB18[2] * r;
-    m_workB44[3] = par->m_loB78[3] * (1.0f - r) + par->m_hiB18[3] * r;
-    m_reactBase = par->m_loB78[4] * (1.0f - r) + par->m_hiB18[4] * r;
-    m_reactRand = par->m_loB78[5] * (1.0f - r) + par->m_hiB18[5] * r;
-    m_reactExtra = par->m_loB78[6] * (1.0f - r) + par->m_hiB18[6] * r;
-    m_reactExtraRate = par->m_loB78[7] * (1.0f - r) + par->m_hiB18[7] * r;
-    m_workB4C[0] = par->m_loB88[0] * (1.0f - r) + par->m_hiB28[0] * r;
-    m_workB4C[1] = par->m_loB88[1] * (1.0f - r) + par->m_hiB28[1] * r;
-    m_workB4C[2] = par->m_loB88[2] * (1.0f - r) + par->m_hiB28[2] * r;
-    m_workB4C[3] = par->m_loB88[3] * (1.0f - r) + par->m_hiB28[3] * r;
-    m_workB4C[4] = par->m_loB9C[0] * (1.0f - r) + par->m_hiB3C[0] * r;
-    m_workB4C[5] = par->m_loB9C[1] * (1.0f - r) + par->m_hiB3C[1] * r;
-    m_workB4C[6] = par->m_loB9C[2] * (1.0f - r) + par->m_hiB3C[2] * r;
-    m_workB4C[7] = par->m_loB9C[3] * (1.0f - r) + par->m_hiB3C[3] * r;
+    float inv = 1.0f - r;
+    m_workB44[0] = par->m_loB78[0] * inv + par->m_hiB18[0] * r;
+    m_workB44[1] = par->m_loB78[1] * inv + par->m_hiB18[1] * r;
+    m_workB44[2] = par->m_loB78[2] * inv + par->m_hiB18[2] * r;
+    m_workB44[3] = par->m_loB78[3] * inv + par->m_hiB18[3] * r;
+    m_reactBase = par->m_loB78[4] * inv + par->m_hiB18[4] * r;
+    m_reactRand = par->m_loB78[5] * inv + par->m_hiB18[5] * r;
+    m_reactExtra = par->m_loB78[6] * inv + par->m_hiB18[6] * r;
+    m_reactExtraRate = par->m_loB78[7] * inv + par->m_hiB18[7] * r;
+    m_workB4C[0] = par->m_loB88[0] * inv + par->m_hiB28[0] * r;
+    m_workB4C[1] = par->m_loB88[1] * inv + par->m_hiB28[1] * r;
+    m_workB4C[2] = par->m_loB88[2] * inv + par->m_hiB28[2] * r;
+    m_workB4C[3] = par->m_loB88[3] * inv + par->m_hiB28[3] * r;
+    m_workB4C[4] = par->m_loB9C[0] * inv + par->m_hiB3C[0] * r;
+    m_workB4C[5] = par->m_loB9C[1] * inv + par->m_hiB3C[1] * r;
+    m_workB4C[6] = par->m_loB9C[2] * inv + par->m_hiB3C[2] * r;
+    m_workB4C[7] = par->m_loB9C[3] * inv + par->m_hiB3C[3] * r;
     m_targetNearRate = par->m_hiTargetB[0] * r + par->m_loTargetB[0] * rl;
     m_targetDamageRate = par->m_hiTargetB[1] * r + par->m_loTargetB[1] * rl;
     m_targetLowDamageRate = par->m_hiTargetB[2] * r + par->m_loTargetB[2] * rl;
@@ -134,14 +139,11 @@ void aiParam::setRank(int rank, u32 force, int update) {
     }
 }
 
-// HYPOTHESIS: whether action `id` is unusable now (own state, target, flags); still unnamed, defined below.
-extern "C" s32 fn_27_21E9BC(aiStat* stat, aiParam* param, aiChrIdx* target, int id, u32 flags, aiAct* act);
-
 // Picks an action: a situation entry of the situation kind is chosen with select_situation; a single action is
 // taken with the chance of its rank-weighted ratio, otherwise one of up to 64 actions is drawn by ratio. If none is
 // left the next entries are tried; then the action is adjusted for the CPU level, the stage edges and the state.
 // HYPOTHESIS: the meaning of the action ids and of the stat flags.
-u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 flags, aiAct* act, int unk) {
+u32 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 flags, aiAct* act, int unk) {
     aiStat* stat = aiMgr::get_aiStat(chr);
     if (!aiChrIdx::IsValid(target)) {
         return 0x10;
@@ -169,18 +171,19 @@ u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 f
         sit = select_situation(start, end, chr, target);
         u8* entry = (u8*)m_par + m_par->m_situationList[sit];
         if (entry[3] <= 1) {
-            id = *(u16*)(entry + 8);
-            switch (id) {
+            u16 actId = *(u16*)(entry + 8);
+            switch (actId) {
             case 0x1080:
                 if (!(flags & 2)) {
-                    id = 0x2050;
+                    actId = 0x2050;
                 }
                 break;
             }
             s8 rank = m_rank;
             float roll = 100.0f * randf();
-            if (!(((tag_AI_PAR_ACT*)(entry + 4))->getRatio(rank, 0.01f * rank * act->fn_27_210FE0(id)) >= roll &&
-                  fn_27_21E9BC(stat, this, target, id, flags, act) == 0)) {
+            if (((tag_AI_PAR_ACT*)(entry + 4))->getRatio(rank, 0.01f * rank * act->getSelActRatioRate(actId)) >= roll && stat->ai_chk_useless_action(this, target, actId, flags, act) == 0) {
+                id = actId;
+            } else {
                 id = 0;
             }
         } else {
@@ -197,11 +200,11 @@ u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 f
                     }
                     break;
                 }
-                if (fn_27_21E9BC(stat, this, target, actId, flags, act) != 0) {
+                if (stat->ai_chk_useless_action(this, target, actId, flags, act) != 0) {
                     ratios[i] = 0;
                 } else {
                     s8 rank = m_rank;
-                    ratios[i] = ((tag_AI_PAR_ACT*)(entry + 4 + i * 6))->getRatio(rank, 0.01f * rank * act->fn_27_210FE0(actId));
+                    ratios[i] = ((tag_AI_PAR_ACT*)(entry + 4 + i * 6))->getRatio(rank, 0.01f * rank * act->getSelActRatioRate(actId));
                     total += ratios[i];
                 }
             }
@@ -239,18 +242,10 @@ u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 f
         float dir = id == 0x71 ? stat->m_lr : -stat->m_lr;
         if (dir > 0.0f) {
             if (stat->m_pos.m_x > g_aiMgr->m_areaRight - 40.0f) {
-                if (id == 0x71) {
-                    id = 0x72;
-                } else {
-                    id = 0x71;
-                }
+                id = id == 0x71 ? 0x72 : 0x71;
             }
         } else if (stat->m_pos.m_x < 40.0f + g_aiMgr->m_areaLeft) {
-            if (id == 0x71) {
-                id = 0x72;
-            } else {
-                id = 0x71;
-            }
+            id = id == 0x71 ? 0x72 : 0x71;
         }
     } else if (stat->m_flags & 0x100) {
         if (id == 0x2050) {
@@ -268,9 +263,6 @@ u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 f
     }
     return id;
 }
-
-// HYPOTHESIS: aiParam::chk_situation (condition id, own and target character), still unnamed.
-extern "C" int fn_27_21E24C(aiParam*, u8, aiChrIdx*, aiChrIdx*);
 
 int aiParam::select_situation(int start, int end, aiChrIdx* chr, aiChrIdx* target) {
     int i;
@@ -291,7 +283,7 @@ int aiParam::select_situation(int start, int end, aiChrIdx* chr, aiChrIdx* targe
         int result;
         u8 flags;
         for (u32 j = 0; j < 2; j++) {
-            result = fn_27_21E24C(this, entry[j], chr, target);
+            result = chk_situation(entry[j], chr, target);
             if (j == 0) {
                 flags = entry[2];
                 if (flags & 1) {
@@ -397,553 +389,431 @@ float aiParam::get_height(aiChrIdx* chr) {
     return par->m_height * scale;
 }
 
-#include <ai/ai_mgr.h>
-#include <nw4r/ut/ut_algorithm.h>
-// TODO: clean up, give variables real names
-namespace jj_21E24C {
-
-struct Environment {
-    float f00, f04, f08, f0C;
-    char pad10[8];
-    float f18, f1C, f20, f24, f28;
-};
-
-struct FighterState {
-    char pad00[0x50];
-    unsigned int flags;
-    char pad54[8];
-    Vec3f position;
-    float f68, f6C;
-    char pad70[0x10];
-    float f80, f84;
-    char pad88[0x18];
-    float fA0;
-    char padA4[4];
-    short sA8;
-    char padAA[2];
-    int action;
-    char padB0[0xC];
-    Environment* environment;
-    char padC0[0xFA];
-    unsigned char status;
-};
-
-struct Parameters {
-    char pad00[0x14];
-    float f14, f18;
-    char pad1C[4];
-    float f20, f24;
-};
-
-extern "C" {
-FighterState* get_aiStat__5aiMgrFPC8aiChrIdx(s8*);
-int chk_over_ground__6aiStatFv(FighterState*);
-int chk_over_ground1__6aiStatFP8aiChrIdx(FighterState*, s8*);
-int chk_chr_stat__6aiStatFUli(FighterState*, unsigned int, int);
-float get_range__6aiStatFfP8aiChrIdx(FighterState*, s8*, float);
-float get_distance__6aiStatFfP8aiChrIdx(FighterState*, s8*, float);
-float get_range_floor__6aiStatFfP5Vec3f(FighterState*, Vec3f*, float);
-int chk_goto_blk__5aiMgrFP9AiClBlockP9AiClBlockifff(aiMgr*, Environment*, Environment*, int, float, float, float);
-int chkChildOptionMd__5aiMgrFi(aiMgr*, int);
-int fn_27_21E24C(Parameters*, unsigned int, s8*, s8*);
-}
-
-extern "C" int fn_27_21E24C(
-    Parameters* p, unsigned int kind, s8* selfId, s8* targetId) {
-    FighterState* self = get_aiStat__5aiMgrFPC8aiChrIdx(selfId);
+// Whether condition `kind` of a situation entry (or of a script's if command) holds for the character and its target.
+// HYPOTHESIS: the meaning of the conditions.
+int aiParam::chk_situation(u8 kind, aiChrIdx* chr, aiChrIdx* targetIdx) {
+    aiStat* stat = aiMgr::get_aiStat(chr);
     int result = 0;
-    FighterState* target = get_aiStat__5aiMgrFPC8aiChrIdx(targetId);
-    Vec3f position = target->position;
-    float x = get_range__6aiStatFfP8aiChrIdx(self, targetId, 0.0f);
-    float y = get_distance__6aiStatFfP8aiChrIdx(self, targetId, 0.0f);
-
+    aiStat* target = aiMgr::get_aiStat(targetIdx);
+    Vec3f pos = target->m_pos;
+    float range = stat->get_range(0.0f, targetIdx);
+    float distance = stat->get_distance(0.0f, targetIdx);
     switch (kind) {
-    case 0:
-        result = 1;
-        break;
-
-    case 1:
-        if (chk_over_ground__6aiStatFv(target) == 0 && target->status != 8) {
-            Environment* e = self->environment;
-            if (!(target->position.m_x > 10.0f + e->f18) ||
-                !(target->position.m_x < e->f20 - 10.0f) ||
-                !(target->position.m_y < e->f28 - 10.0f))
-                result = 1;
-        }
-        break;
-
-    case 2: {
-        float dy = position.m_y - self->position.m_y;
-        if (dy > 1.0f) {
-            if (dy > 30.0f && dy < 80.0f)
-                result = 1;
-            else if (dy > 15.0f && (target->flags & 1) && target->status == 5)
-                result = 1;
-            else if (target->environment != self->environment) {
-                if (!(target->flags & 1))
+        case 0:
+            result = 1;
+            break;
+        case 1:
+            if (target->chk_over_ground() == 0 && target->m_situation != 8) {
+                AiClBlock* floor = stat->m_floor;
+                if (!(target->m_pos.m_x > 10.0f + floor->m_edgeL.m_x) || !(target->m_pos.m_x < floor->m_edgeR.m_x - 10.0f) ||
+                    !(target->m_pos.m_y < floor->m_top - 10.0f)) {
                     result = 1;
-                else if (*(int*)((char*)g_aiMgr + 0x370) == 5 &&
-                         position.m_y > 90.0f)
-                    result = 1;
+                }
             }
-        }
-        break;
-    }
-
-    case 3:
-        if (!(self->flags & 1) &&
-            target->environment != self->environment &&
-            position.m_y - self->position.m_y < -5.0f &&
-            chk_over_ground__6aiStatFv(target) != 0 &&
-            (*(int*)((char*)g_aiMgr + 0x370) != 5 ||
-             !(self->position.m_y > 90.0f))) {
-            if (position.m_y - self->position.m_y < -18.0f)
-                result = 1;
-            else if (!(target->flags & 1)) {
-                float height = p->f20 * (0.2f + 0.8f * self->f6C);
-                float width = p->f24 * (0.2f + 0.8f * self->f68);
-                if (chk_goto_blk__5aiMgrFP9AiClBlockP9AiClBlockifff(
-                        g_aiMgr, self->environment, target->environment, -1,
-                        self->position.m_x, width, height))
+            break;
+        case 2: {
+            float height = pos.m_y - stat->m_pos.m_y;
+            if (height > 1.0f) {
+                if (height > 30.0f && height < 80.0f) {
                     result = 1;
+                } else if (height > 15.0f && (target->m_flags & 1) && target->m_situation == 5) {
+                    result = 1;
+                } else if (target->m_floor != stat->m_floor) {
+                    if (!(target->m_flags & 1)) {
+                        result = 1;
+                    } else if (g_aiMgr->m_stageKind == Stages::MarioPast && pos.m_y > 90.0f) {
+                        result = 1;
+                    }
+                }
             }
-        }
-        break;
-
-    case 4:
-        if (x >= p->f14)
-            result = 1;
-        break;
-
-    case 5:
-        if (x < p->f14 && x >= p->f18)
-            result = 1;
-        break;
-
-    case 6:
-        if (x < p->f18 && x >= 0.0f)
-            result = 1;
-        break;
-
-    case 19: {
-        float range = p->f18;
-        if (x < 0.5f * range && x >= 0.0f)
-            result = 1;
-        break;
-    }
-
-    case 20: {
-        float range = p->f18;
-        if (nw4r::ut::Abs(x) < 0.5f * range)
-            result = 1;
-        break;
-    }
-
-    case 7:
-        if (x < 0.0f)
-            result = 1;
-        break;
-
-    case 8:
-        if (y >= p->f14)
-            result = 1;
-        break;
-
-    case 23: {
-        float range = p->f18;
-        if (y < 0.5f * range)
-            result = 1;
-        break;
-    }
-
-    case 9:
-        if (self->environment == target->environment)
-            result = 1;
-        break;
-
-    case 10:
-        if (target->status == 4 || target->status == 6)
-            result = 1;
-        break;
-
-    case 26:
-        if (target->status == 5)
-            result = 1;
-        break;
-
-    case 27:
-        if (target->status == 14)
-            result = 1;
-        break;
-
-    case 11:
-        if (self->sA8 > 0 && self->status != 14)
-            result = 1;
-        break;
-
-    case 12:
-        if (self->action == 0 &&
-            chk_chr_stat__6aiStatFUli(self, 1, -1) == 0 &&
-            chk_over_ground__6aiStatFv(self) == 0 &&
-            self->status != 14)
-            result = 1;
-        break;
-
-    case 13:
-        if (self->flags & 4)
-            result = 1;
-        break;
-
-    case 14:
-        switch (self->action) {
-        case 29:
-        case 30:
-        case 31:
-            if (chk_chr_stat__6aiStatFUli(self, 1, -1))
-                result = 1;
             break;
         }
-        break;
-
-    case 15:
-        if (chk_chr_stat__6aiStatFUli(self, 1, 27) == 0)
-            result = 1;
-        break;
-
-    case 16:
-        switch (self->action) {
+        case 3:
+            if (!(stat->m_flags & 1) && target->m_floor != stat->m_floor && pos.m_y - stat->m_pos.m_y < -5.0f &&
+                target->chk_over_ground() != 0 && (g_aiMgr->m_stageKind != Stages::MarioPast || !(stat->m_pos.m_y > 90.0f))) {
+                if (pos.m_y - stat->m_pos.m_y < -18.0f) {
+                    result = 1;
+                } else if (!(target->m_flags & 1)) {
+                    float height = m_workF14[3] * (0.2f + 0.8f * stat->m_scale.m_y);
+                    float width = m_workF14[4] * (0.2f + 0.8f * stat->m_scale.m_x);
+                    if (g_aiMgr->chk_goto_blk(stat->m_floor, target->m_floor, stat->m_pos.m_x, width, height, -1)) {
+                        result = 1;
+                    }
+                }
+            }
+            break;
+        case 4:
+            if (range >= m_workF14[0]) {
+                result = 1;
+            }
+            break;
+        case 5:
+            if (range < m_workF14[0] && range >= m_workF14[1]) {
+                result = 1;
+            }
+            break;
+        case 6:
+            if (range < m_workF14[1] && range >= 0.0f) {
+                result = 1;
+            }
+            break;
+        case 19: {
+            float nearRange = m_workF14[1];
+            if (range < 0.5f * nearRange && range >= 0.0f) {
+                result = 1;
+            }
+            break;
+        }
+        case 20: {
+            float nearRange = m_workF14[1];
+            if (nw4r::ut::Abs(range) < 0.5f * nearRange) {
+                result = 1;
+            }
+            break;
+        }
+        case 7:
+            if (range < 0.0f) {
+                result = 1;
+            }
+            break;
+        case 8:
+            if (distance >= m_workF14[0]) {
+                result = 1;
+            }
+            break;
+        case 23: {
+            float nearRange = m_workF14[1];
+            if (distance < 0.5f * nearRange) {
+                result = 1;
+            }
+            break;
+        }
+        case 9:
+            if (stat->m_floor == target->m_floor) {
+                result = 1;
+            }
+            break;
+        case 10:
+            if (target->m_situation == 4 || target->m_situation == 6) {
+                result = 1;
+            }
+            break;
+        case 26:
+            if (target->m_situation == 5) {
+                result = 1;
+            }
+            break;
+        case 27:
+            if (target->m_situation == 14) {
+                result = 1;
+            }
+            break;
+        case 11:
+            if (stat->m_unkA8 > 0 && stat->m_situation != 14) {
+                result = 1;
+            }
+            break;
+        case 12:
+            if (stat->m_chrKind == 0 && !stat->chk_chr_stat(1, -1) && stat->chk_over_ground() == 0 && stat->m_situation != 14) {
+                result = 1;
+            }
+            break;
+        case 13:
+            if (stat->m_flags & 4) {
+                result = 1;
+            }
+            break;
+        case 14:
+            switch (stat->m_chrKind) {
+                case 29:
+                case 30:
+                case 31:
+                    if (stat->chk_chr_stat(1, -1)) {
+                        result = 1;
+                    }
+                    break;
+            }
+            break;
+        case 15:
+            if (!stat->chk_chr_stat(1, 27)) {
+                result = 1;
+            }
+            break;
+        case 16:
+            switch (stat->m_chrKind) {
+                case 22:
+                    if (!stat->chk_chr_stat(1, -1)) {
+                        result = 1;
+                    }
+                    break;
+                case 23:
+                    if (!stat->chk_chr_stat(1, -1)) {
+                        result = 1;
+                    }
+                    break;
+                case 29:
+                    if (!stat->chk_chr_stat(2, -1)) {
+                        result = 1;
+                    }
+                    break;
+            }
+            break;
+        case 17:
+            if ((stat->m_flags & 1) && stat->m_speed.m_y < 0.0f) {
+                result = 1;
+            }
+            break;
+        case 18:
+            if (stat->m_flags & 1) {
+                result = 1;
+            }
+            break;
+        case 21:
+            if (stat->chk_over_ground1(chr) == 0) {
+                float floorRange = stat->get_range_floor(stat->m_lr, &stat->m_pos);
+                if (floorRange > -35.0f && floorRange < -10.0f) {
+                    AiClBlock* floor = stat->m_floor;
+                    if (stat->m_pos.m_y > floor->m_max.m_y - 10.0f &&
+                        ((stat->m_pos.m_x < floor->m_min.m_x && stat->m_speed.m_x > -0.5f) ||
+                         (stat->m_pos.m_x > floor->m_max.m_x && stat->m_speed.m_x < 0.5f))) {
+                        result = 1;
+                    }
+                }
+            }
+            break;
         case 22:
-            if (chk_chr_stat__6aiStatFUli(self, 1, -1) == 0)
+            if (stat->chk_chr_stat(1, 12)) {
                 result = 1;
+            }
             break;
-        case 23:
-            if (chk_chr_stat__6aiStatFUli(self, 1, -1) == 0)
+        case 24:
+            if (chk_situation(18, chr, targetIdx) == 0 && chk_situation(1, chr, targetIdx) == 0 &&
+                chk_situation(4, chr, targetIdx) == 0 && chk_situation(2, chr, targetIdx) != 0 &&
+                chk_situation(9, chr, targetIdx) != 0) {
                 result = 1;
+            }
+            break;
+        case 25:
+            if (stat->chk_chr_stat(8, 46)) {
+                result = 1;
+            }
+            break;
+        case 28:
+            if (g_aiMgr->chkChildOptionMd(chr->m_idx)) {
+                result = 1;
+            }
             break;
         case 29:
-            if (chk_chr_stat__6aiStatFUli(self, 2, -1) == 0)
+            if (!stat->chk_chr_stat(4, 27)) {
                 result = 1;
-            break;
-        }
-        break;
-
-    case 17:
-        if ((self->flags & 1) && self->f84 < 0.0f)
-            result = 1;
-        break;
-
-    case 18:
-        if (self->flags & 1)
-            result = 1;
-        break;
-
-    case 21:
-        if (chk_over_ground1__6aiStatFP8aiChrIdx(self, selfId) == 0) {
-            float value = get_range_floor__6aiStatFfP5Vec3f(self, &self->position, self->fA0);
-            if (value > -35.0f && value < -10.0f) {
-                Environment* e = self->environment;
-                if (self->position.m_y > e->f0C - 10.0f &&
-                    ((self->position.m_x < e->f00 && self->f80 > -0.5f) ||
-                     (self->position.m_x > e->f08 && self->f80 < 0.5f)))
-                    result = 1;
             }
-        }
-        break;
-
-    case 22:
-        if (chk_chr_stat__6aiStatFUli(self, 1, 12))
-            result = 1;
-        break;
-
-    case 24:
-        if (fn_27_21E24C(p, 18, selfId, targetId) == 0 &&
-            fn_27_21E24C(p, 1, selfId, targetId) == 0 &&
-            fn_27_21E24C(p, 4, selfId, targetId) == 0 &&
-            fn_27_21E24C(p, 2, selfId, targetId) != 0 &&
-            fn_27_21E24C(p, 9, selfId, targetId) != 0)
-            result = 1;
-        break;
-
-    case 25:
-        if (chk_chr_stat__6aiStatFUli(self, 8, 46))
-            result = 1;
-        break;
-
-    case 28:
-        if (chkChildOptionMd__5aiMgrFi(g_aiMgr, *selfId))
-            result = 1;
-        break;
-
-    case 29:
-        if (chk_chr_stat__6aiStatFUli(self, 4, 27) == 0)
-            result = 1;
-        break;
+            break;
     }
-
     return result;
 }
-}
 
-// TODO: clean up, give variables real names
-namespace jj_21E9BC {
-
-typedef struct FState {
-    u8 pad0[0x50];
-    u32 unk50;
-    u8 pad54[0x8];
-    f32 unk5C;
-    f32 unk60;
-    u8 pad64[0x44];
-    s16 unkA8;
-    u8 padAA[0x2];
-    s32 unkAC;
-    u8 padB0[0x4];
-    s32 unkB4;
-    u8 padB8[0x4];
-    void* unkBC;
-    u8 padC0[0x1C];
-    f32 unkDC;
-    u8 padE0[0xDA];
-    u8 unk1BA;
-} FState;
-
-extern "C" {
-FState* get_aiStat__5aiMgrFPC8aiChrIdx(s8* fighterId);
-s32 IsPlayer__8aiChrIdxFPC8aiChrIdx(s8* fighterId);
-s32 chk_over_ground__6aiStatFv(FState* st);
-s32 chk_chr_stat__6aiStatFUli(FState* st, u32 a, s32 b);
-f32 get_range__6aiStatFfP8aiChrIdx(FState* st, s8* id, f32 f);
-f32 get_lr_tgt__6aiStatFP8aiChrIdx(FState* st, s8* id);
-f32 get_range_floor__6aiStatFfP5Vec3f(FState* st, void* vec, f32 f);
-u16 enum_act_list_id__7aiParamFii(void* a, s32 b, s32 c);
-}
-
-extern "C" s32 fn_27_21E9BC(FState* p, void* arg1, s8* arg2, s32 script, u32 flags, void* arg5) {
-    FState* s;
-    f32 f31;
-    f32 t;
-    f32* bc;
-    u32 f50;
-    u8 b8;
-
-    s = get_aiStat__5aiMgrFPC8aiChrIdx(arg2);
-
+// Whether action `id` makes no sense now (own state, target, the CPU type's flags). act may be NULL.
+// HYPOTHESIS: the parameter names and the meaning of the flags and of the action ids.
+int aiStat::ai_chk_useless_action(aiParam* param, aiChrIdx* targetIdx, int id, u32 flags, aiAct* act) {
+    aiStat* target = aiMgr::get_aiStat(targetIdx);
     if (!(flags & 1)) {
-        switch (script & 0x7FF0) {
-        case 0x1090:
-            return 1;
+        switch (id & 0x7FF0) {
+            case 0x1090:
+                return 1;
         }
     }
-    if (flags & 2) goto L_EA9C;
-    if ((u32)script == 0x603B) {
-        if (p->unkAC == 0x1D || p->unkAC == 0x1E || p->unkAC == 0x1F) goto L_EAE8;
-    }
-    if (((u32)script & 0xF000) == 0x1000 || ((u32)script & 0xF000) == 0x6000) return 1;
-    switch (script & 0x7FF0) {
-    case 0x2020:
-    case 0x2030:
-    case 0x3030:
-        return 1;
-    }
-    goto L_EAE8;
-
-L_EA9C:
-    if (flags & 4) goto L_EAC8;
-    switch (script & 0x7FF0) {
-    case 0x1070:
-    case 0x1080:
-        return 1;
-    }
-L_EAC8:
-    if (flags & 0x10) goto L_EAE8;
-    switch (script & 0x7FF0) {
-    case 0x1050:
-        return 1;
-    }
-
-L_EAE8:
-    if (flags & 8) goto L_EB08;
-    switch (script & 0x7FF0) {
-    case 0x1070:
-        return 1;
-    }
-
-L_EB08:
-    if (p->unkA8 > 0) goto L_EB44;
-    switch (script & 0x7FF0) {
-    case 0x50:
-    case 0x80:
-    case 0x1070:
-        return 1;
-    }
-
-L_EB44:
-    if (flags & 0x20) {
-        if (!(p->unkDC < 20.0f)) {
-            b8 = s->unk1BA;
-            if (b8 != 9 && (u8)(b8 + 0xFC) > 1) goto L_EB90;
-        }
-    }
-    switch (script & 0x7FF0) {
-    case 0x3020:
-        return 1;
-    }
-
-L_EB90:
-    if (flags & 0x200) goto L_EBB0;
-    switch (script & 0x7FF0) {
-    case 0x70:
-        return 1;
-    }
-
-L_EBB0:
-    f50 = p->unk50;
-    if ((f50 & 0x80) || (f50 & 0x100)) {
-        switch (script) {
-        case 0x21:
-        case 0x31:
-        case 0x55:
-        case 0x1040:
-        case 0x1050:
-        case 0x10D0:
-        case 0x3030:
-            return 1;
-        }
-    }
-
-    if (f50 & 1) {
-        switch (script & 0x7FF0) {
-        case 0x20:
-        case 0x30:
-        case 0x40:
-        case 0x70:
-        case 0x10A0:
-        case 0x3010:
-        case 0x3020:
-        case 0x3030:
-        case 0x3040:
-        case 0x3050:
-            return 1;
-        }
-    }
-
-L_ECAC:
-    if (chk_over_ground__6aiStatFv(p) == 0) {
-        switch (script) {
-        case 0x10A0:
-            return 1;
-        case 0x1140:
-            if (p->unkA8 < 1) return 1;
-            break;
-        case 0x2020:
-            bc = (f32*)p->unkBC;
-            if (p->unk5C < bc[0]) {
-                if (p->unk60 < 10.0f + bc[1]) return 1;
-            } else {
-                if (p->unk60 < 10.0f + bc[3]) return 1;
-            }
-            break;
-        }
-    }
-
-    if (chk_over_ground__6aiStatFv(s) == 0) {
-        switch (script) {
-        case 0x80:
-            return 1;
-        }
-    }
-    if (s->unkB4 == 0xBE) {
-        if (((u32)script & 0xF000) == 0x1000) return 1;
-        switch (script & 0x7FF0) {
-        case 0x50:
-            return 1;
-        }
-    }
-    if (chk_chr_stat__6aiStatFUli(p, 2, 0x12) != 0) {
-        switch (script) {
-        case 0x1140:
-        case 0x10A0:
-            return 1;
-        }
-    }
-    if (IsPlayer__8aiChrIdxFPC8aiChrIdx(arg2) == 0) {
-        switch (script) {
-        case 0x3080:
-        case 0x10F0:
-        case 0x1060:
-        case 0x30B0:
-        case 0x3090:
-            return 1;
-        }
-        if (*(s32*)((u8*)g_aiMgr + 0x370) == 0x1C) {
-            switch (script) {
-            case 0x3020:
-            case 0x1110:
-            case 0x10A0:
-            case 0x71:
-            case 0x72:
-            case 0x3010:
-            case 0x1160:
-            case 0x3050:
-            case 0x3040:
-            case 0x3030:
-            case 0x30A0:
-            case 0x3060:
+    if (!(flags & 2)) {
+        if (!((u32)id == 0x603B && (m_chrKind == 29 || m_chrKind == 30 || m_chrKind == 31))) {
+            if (((u32)id & 0xF000) == 0x1000 || ((u32)id & 0xF000) == 0x6000) {
                 return 1;
             }
+            switch (id & 0x7FF0) {
+                case 0x2020:
+                case 0x2030:
+                case 0x3030:
+                    return 1;
+            }
+        }
+    } else {
+        if (!(flags & 4)) {
+            switch (id & 0x7FF0) {
+                case 0x1070:
+                case 0x1080:
+                    return 1;
+            }
+        }
+        if (!(flags & 0x10)) {
+            switch (id & 0x7FF0) {
+                case 0x1050:
+                    return 1;
+            }
         }
     }
-
-    switch (script) {
-    case 0x21:
-    case 0x31:
-        goto L_EF80;
-    case 0x22:
-    case 0x32:
-        goto L_EF34;
-    case 0x10F0:
-        goto L_EFB0;
-    case 0x3030:
-        goto L_F010;
-    case 0x3060:
-        goto L_F024;
-    default:
-        goto L_F038;
+    if (!(flags & 8)) {
+        switch (id & 0x7FF0) {
+            case 0x1070:
+                return 1;
+        }
     }
-
-L_EF34:
-    f31 = *(f32*)((u8*)arg1 + 0x18);
-    t = get_range__6aiStatFfP8aiChrIdx(p, arg2, 0.0f);
-    if (t > f31) goto L_F038;
-    f31 = *(f32*)((u8*)arg1 + 0x18);
-    t = get_range_floor__6aiStatFfP5Vec3f(p, (u8*)p + 0x5C, -get_lr_tgt__6aiStatFP8aiChrIdx(p, arg2));
-    if (t < f31) return 1;
-    goto L_F038;
-
-L_EF80:
-    f31 = *(f32*)((u8*)arg1 + 0x14);
-    t = get_range_floor__6aiStatFfP5Vec3f(p, (u8*)p + 0x5C, -get_lr_tgt__6aiStatFP8aiChrIdx(p, arg2));
-    if (t < f31) return 1;
-    goto L_F038;
-
-L_EFB0:
-    if (!(s->unk50 & 0x20000)) {
-        if (s->unk1BA != 6 || enum_act_list_id__7aiParamFii(arg1, 9, 0) == 0) return 1;
+    if (m_unkA8 <= 0) {
+        switch (id & 0x7FF0) {
+            case 0x50:
+            case 0x80:
+            case 0x1070:
+                return 1;
+        }
     }
-    if (arg5 == 0) goto L_F038;
-    if ((u32)script == *(u16*)((u8*)arg5 + 0x78) || (u32)script == *(u16*)((u8*)arg5 + 0x7C)) return 1;
-    goto L_F038;
-
-L_F010:
-    if (p->unk50 & 4) return 1;
-    goto L_F038;
-
-L_F024:
-    if (p->unkB4 == 0x49) return 1;
-
-L_F038:
+    if (!(flags & 0x20) || m_unkDC < 20.0f || target->m_situation == 9 || target->m_situation == 4 || target->m_situation == 5) {
+        switch (id & 0x7FF0) {
+            case 0x3020:
+                return 1;
+        }
+    }
+    if (!(flags & 0x200)) {
+        switch (id & 0x7FF0) {
+            case 0x70:
+                return 1;
+        }
+    }
+    if ((m_flags & 0x80) || (m_flags & 0x100)) {
+        switch (id) {
+            case 0x21:
+            case 0x31:
+            case 0x55:
+            case 0x1040:
+            case 0x1050:
+            case 0x10D0:
+            case 0x3030:
+                return 1;
+        }
+    }
+    if (m_flags & 1) {
+        switch (id & 0x7FF0) {
+            case 0x20:
+            case 0x30:
+            case 0x40:
+            case 0x70:
+            case 0x10A0:
+            case 0x3010:
+            case 0x3020:
+            case 0x3030:
+            case 0x3040:
+            case 0x3050:
+                return 1;
+        }
+    }
+    if (chk_over_ground() == 0) {
+        switch (id) {
+            case 0x10A0:
+                return 1;
+            case 0x1140:
+                if (m_unkA8 < 1) {
+                    return 1;
+                }
+                break;
+            case 0x2020: {
+                AiClBlock* floor = m_floor;
+                if (m_pos.m_x < floor->m_min.m_x) {
+                    if (m_pos.m_y < 10.0f + floor->m_min.m_y) {
+                        return 1;
+                    }
+                } else if (m_pos.m_y < 10.0f + floor->m_max.m_y) {
+                    return 1;
+                }
+                break;
+            }
+        }
+    }
+    if (target->chk_over_ground() == 0) {
+        switch (id) {
+            case 0x80:
+                return 1;
+        }
+    }
+    if (target->m_status == 0xBE) {
+        if (((u32)id & 0xF000) == 0x1000) {
+            return 1;
+        }
+        switch (id & 0x7FF0) {
+            case 0x50:
+                return 1;
+        }
+    }
+    if (chk_chr_stat(2, 18)) {
+        switch (id) {
+            case 0x1140:
+            case 0x10A0:
+                return 1;
+        }
+    }
+    if (!aiChrIdx::IsPlayer(targetIdx)) {
+        switch (id) {
+            case 0x3080:
+            case 0x10F0:
+            case 0x1060:
+            case 0x30B0:
+            case 0x3090:
+                return 1;
+        }
+        if (g_aiMgr->m_stageKind == Stages::WarioWare) {
+            switch (id) {
+                case 0x3020:
+                case 0x1110:
+                case 0x10A0:
+                case 0x71:
+                case 0x72:
+                case 0x3010:
+                case 0x1160:
+                case 0x3050:
+                case 0x3040:
+                case 0x3030:
+                case 0x30A0:
+                case 0x3060:
+                    return 1;
+            }
+        }
+    }
+    switch (id) {
+        case 0x22:
+        case 0x32: {
+            // BYTES: each range is read before the call it is compared with.
+            float range = param->m_workF14[1];
+            if (!(get_range(0.0f, targetIdx) > range)) {
+                range = param->m_workF14[1];
+                if (get_range_floor(-get_lr_tgt(targetIdx), &m_pos) < range) {
+                    return 1;
+                }
+            }
+            break;
+        }
+        case 0x21:
+        case 0x31: {
+            float range = param->m_workF14[0];
+            if (get_range_floor(-get_lr_tgt(targetIdx), &m_pos) < range) {
+                return 1;
+            }
+            break;
+        }
+        case 0x10F0:
+            if (!(target->m_flags & 0x20000) && (target->m_situation != 6 || param->enum_act_list_id(9, 0) == 0)) {
+                return 1;
+            }
+            if (act != NULL && ((u32)id == act->m_id || (u32)id == act->m_prevId)) {
+                return 1;
+            }
+            break;
+        case 0x3030:
+            if (m_flags & 4) {
+                return 1;
+            }
+            break;
+        case 0x3060:
+            if (m_status == 0x49) {
+                return 1;
+            }
+            break;
+    }
     return 0;
-}
 }
 
 float aiParam::get_air_high(aiChrIdx* chr) {
@@ -1290,7 +1160,8 @@ aiIpBuf::aiIpBuf() {
     m_index = 0;
 }
 
-void aiIpBuf::update(Vec2f* stick, u32* button) {
+// MATCH-ONLY: __restrict lets the loads move across the stores as in the original (the map name has no const).
+void aiIpBuf::update(Vec2f* __restrict stick, u32* __restrict button) {
     m_index++;
     if (m_index >= 16) {
         m_index = 0;

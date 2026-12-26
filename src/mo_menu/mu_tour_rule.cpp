@@ -1,3 +1,4 @@
+#define MU_SELCHAR_UNIT_DECLS // the byte of the rule is read whole (gmSetRule::m_ruleByte)
 #include <gf/gf_application.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_pad_system.h>
@@ -105,18 +106,11 @@ static MuAnimNameData sAnimStageMode[2] = {
     {0.0f, 9.0f, 0, "MenTrnRule0070_TopN__1", 1},
 };
 
-// The files the menu reads. HYPOTHESIS: the original reads this table through a .data template of its own (a local
-// initializer); a static of the file is the stand-in that keeps the table out of .rodata.
-static const char* sFileNames[8] = {
-        "/menu/common/StockFaceTex.brres",
-        "/menu/msg/sel_char.msbin",
-        "/menu/msg/tour_rule.msbin",
-        "/menu/msg/stage_name.msbin",
-        "/menu/msg/name_remote.msbin",
-        "/menu/common/name_entry.brres",
-        "/menu/common/CharaFaceTex.brres",
-        "/menu/cmnwindow/wifi_notice_wnd.brres",
-    };
+// HYPOTHESIS: the table is a struct that the constructor copies; its strings come after those of the constructor.
+struct lbl_3_data_658_t {
+    const char* m_names[8];
+};
+extern lbl_3_data_658_t lbl_3_data_658;
 
 // The indexes of the objects of the task: the slots of the fighters have one object each.
 enum {
@@ -147,23 +141,6 @@ enum {
     OBJ_STAGE_ICON = 0xC2,      // the icon of the stage
 };
 
-// Copies the text of a message to the end of a buffer, and returns the length of the buffer then.
-static int appendMsg(MuMsg* msg, char* buffer, int length, u32 msgNo) {
-    int size;
-    const char* text = msg->getMsgData(msgNo, &size);
-    memcpy(buffer + length, text, size);
-    return length + size;
-}
-
-// Writes the name of a slot: the text of the kind ("Player", "CPU") and the number with two digits.
-static void makeSlotName(MuMsg* msg, muTourSlot* slot, u32 kindMsgNo, u32 number) {
-    char* name = slot->m_name;
-    memset(name, 0, 0x15);
-    int length = appendMsg(msg, name, 0, kindMsgNo);
-    length = appendMsg(msg, name, length, number / 10 + 0x2B);
-    appendMsg(msg, name, length, number % 10 + 0x2B);
-}
-
 // The number of the icon of the first costume of a fighter in the file of the icons.
 static inline u32 getStockIconBase(int character) {
     int number = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeMuSelchkind2MuStockchkind(character));
@@ -184,7 +161,7 @@ static inline u32 countPads() {
 }
 
 // Puts the icon of a costume of a fighter on a model: the face texture of the stock icon.
-static void setStockIcon(MuObject* object, int character, int color, nw4r::g3d::ResFile* icons) {
+static void setStockIcon(MuObject* object, int character, u8 color, nw4r::g3d::ResFile* icons) {
     u32 base;
     if (character >= 0x28) {
         base = 0;
@@ -194,61 +171,36 @@ static void setStockIcon(MuObject* object, int character, int color, nw4r::g3d::
     }
     char name[64];
     sprintf(name, "InfStc.%03d", base + color);
-    object->changeMaterialTex(object->m_resMdl.GetResMat("lambert87")->m_id, name, icons);
+    const char* matName = "lambert87";
+    nw4r::g3d::ResMat mat = object->m_resMdl.GetResMat(matName);
+    object->changeMaterialTex(mat->m_id, name, icons);
 }
 
-muTourRuleTask::muTourRuleTask(int mode) : gfTask("muTourRuleTask", Category_Info, 14, 6, true) {
-    m_state = 0;
-    m_result = 0;
-    m_timer = 0;
-    m_edited = 0;
-    m_nameDone = 0;
-    m_resRuleA = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_resRuleB = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_table = NULL;
-    m_padWarning = false;
-    m_resC = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_resNameEntry = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_resD = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_resWifiWnd = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_resCharaFace = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_resStockFace = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_playersPerMatch = 0;
-    m_sizeIndex = 0;
-    m_entrants = 0;
-    m_cursor = 0;
-    m_transition = false;
-    m_ctrlPad = 0;
-    m_panel = NULL;
-    m_ruleTask = NULL;
-    m_charCursor = 0;
-    m_slotCursor = 0;
-    m_cpuLevel = 9;
-    m_onPaging = false;
-    m_onCpuLevel = false;
-    m_hasCpu = false;
-    m_cpuAnim = 0;
-    m_padCount = 0;
-    m_nameWnd = NULL;
-    m_handicap = 0;
-    m_handicapTop = 0;
-    m_page = 0;
-    m_pageY = 0.0f;
-    m_pageMoving = false;
-    m_charColumns = 0;
-    m_charScroll = 0;
-    m_charScrollX = 0.0f;
-    m_charScrollMoving = false;
-    m_charGridCursor = 0;
-    m_selChar = 0x29;
-    m_stageMode = 0;
-    m_confirmSel = 0;
-    m_archiveA = NULL;
-    m_archiveB = NULL;
-    m_mode = mode;
-    m_colorShown = false;
-    unk2C_b1 = false;
+static inline void setStockIcon(muTourRuleTask* task, int character, u8 color, u8 index) {
+    setStockIcon(task->m_objs[OBJ_COLOR_ICONS + index], character, color, &task->m_resStockFace);
+}
 
+// HYPOTHESIS: the requests are in an inlined function.
+static inline void readRequest(muTourRuleTask* task) {
+    lbl_3_data_658_t files = lbl_3_data_658;
+    for (u32 i = 0; i < 8; i++) {
+        task->m_files[i].readRequest(files.m_names[i], Heaps::MenuResource, 0, 0);
+    }
+}
+
+muTourRuleTask::muTourRuleTask(int mode)
+    : gfTask("muTourRuleTask", Category_Info, 14, 6, true),
+      m_state(0), m_result(0), m_timer(0), m_edited(0), m_nameDone(0), m_resRuleA(static_cast<void*>(NULL)),
+      m_resRuleB(static_cast<void*>(NULL)), m_table(NULL), m_padWarning(false), m_resC(static_cast<void*>(NULL)),
+      m_resNameEntry(static_cast<void*>(NULL)), m_resD(static_cast<void*>(NULL)), m_resWifiWnd(static_cast<void*>(NULL)),
+      m_resCharaFace(static_cast<void*>(NULL)), m_resStockFace(static_cast<void*>(NULL)), m_playersPerMatch(0),
+      m_sizeIndex(0), m_entrants(0), m_cursor(0), m_transition(false), m_ctrlPad(0), m_panel(NULL), m_ruleTask(NULL),
+      m_charCursor(0), m_slotCursor(0), m_cpuLevel(9), m_onPaging(false), m_onCpuLevel(false), m_hasCpu(false), m_cpuAnim(0),
+      m_padCount(0), m_nameWnd(NULL), m_handicap(0), m_handicapTop(0), m_page(0), m_pageY(0.0f), m_pageMoving(false),
+      m_charColumns(0), m_charScroll(0), m_charScrollX(0.0f), m_charScrollMoving(false), m_charGridCursor(0),
+      m_selChar(0x29), m_stageMode(0), m_confirmSel(0), m_archiveA(NULL), m_archiveB(NULL), m_mode(mode),
+      m_colorShown(false) {
+    unk2C_b1 = false;
     m_root = MenuRoot::create("TourMeleeTask", 300, "/menu/defaultcamera/CharacterSelect.brres");
     m_edited = getTourData()->m_edited;
     m_ctrlPad = getTourData()->m_ctrlPad;
@@ -264,7 +216,7 @@ muTourRuleTask::muTourRuleTask(int mode) : gfTask("muTourRuleTask", Category_Inf
     static const int sCharKinds[0x23] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 29, 30, 15,
                                          16, 17, 18, 19, 20, 21, 22, 27, 23, 28, 24, 25, 31, 32, 33, 26, 34};
     m_charCount = 0;
-    for (int i = 0; i < 0x23; i++) {
+    for (u32 i = 0; i < 0x23; i++) {
         int kind = sCharKinds[i];
         if (gmCheckChKindUseEnable(static_cast<gmCharacterKind>(exchangeMuCharKindToGmCharacterKind__6muMenuFiii(kind))) == true) {
             m_charList[m_charCount] = kind;
@@ -274,28 +226,25 @@ muTourRuleTask::muTourRuleTask(int mode) : gfTask("muTourRuleTask", Category_Inf
     m_charList[m_charCount] = 0x23;
     m_charCount++;
 
-    m_objProc = muObjProcessTask::create(Heaps::MenuInstance);
-    m_objProc->m_objs = m_objs;
-    m_objProc->m_count = 0xC3;
+    muObjProcessTask* objProc = muObjProcessTask::create(Heaps::MenuInstance);
+    m_objProc = objProc;
+    objProc->m_objs = m_objs;
+    objProc->m_count = 0xC3;
     for (int i = 0; i < 0xC3; i++) {
         m_objs[i] = NULL;
     }
     for (int i = 0; i < 0x28; i++) {
         m_mdls[i] = NULL;
     }
+    m_resRuleA = nw4r::g3d::ResFile(static_cast<void*>(NULL));
+    m_resRuleB = nw4r::g3d::ResFile(static_cast<void*>(NULL));
     for (int i = 0; i < 11; i++) {
         m_loaded[i] = false;
     }
 
     m_archiveA = new (Heaps::MenuResource) gfArchive;
     m_archiveB = new (Heaps::MenuResource) gfArchive;
-    const char* files[8] = {
-        sFileNames[0], sFileNames[1], sFileNames[2], sFileNames[3],
-        sFileNames[4], sFileNames[5], sFileNames[6], sFileNames[7],
-    };
-    for (int i = 0; i < 8; i++) {
-        m_files[i].readRequest(files[i], Heaps::MenuResource, 0, 0);
-    }
+    readRequest(this);
     fn_800151FC(m_archiveA, "/menu/tournament/TourRule.pac", Heaps::MenuResource, 0, 0, 0xFF);
     fn_800151FC(m_archiveB, "/menu/main/MenuRule.pac", Heaps::MenuResource, 0, 0, 0xFF);
     muMenu::loadMenuSound();
@@ -316,50 +265,62 @@ muTourRuleTask::muTourRuleTask(int mode) : gfTask("muTourRuleTask", Category_Inf
 
     // The time of a match is one minute at least when the matches are not played with stocks.
     gmSetRule* rule = g_GameGlobal->m_setRule;
-    if (rule->m_rule != 1 && rule->m_timeMinutes == 0) {
+    if (rule->m_ruleByte != 1 && rule->m_timeMinutes == 0) {
         rule->m_timeMinutes = 1;
     }
 }
+
+lbl_3_data_658_t lbl_3_data_658 = {
+    "/menu/common/StockFaceTex.brres",
+    "/menu/msg/sel_char.msbin",
+    "/menu/msg/tour_rule.msbin",
+    "/menu/msg/stage_name.msbin",
+    "/menu/msg/name_remote.msbin",
+    "/menu/common/name_entry.brres",
+    "/menu/common/CharaFaceTex.brres",
+    "/menu/cmnwindow/wifi_notice_wnd.brres",
+};
 
 // Puts the models of a screen of the rules in the groups they belong to.
 void muTourRuleTask::pushbackPanel(int mode) {
     switch (mode) {
     case 1:
-        tourClearGroup(m_mdls[0]);
+        m_mdls[0]->Clear();
         tourPushBack(m_mdls[0], m_objs[2]->m_scnMdl, "pos02");
         tourPushBack(m_mdls[0], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[1]), "pos00");
         break;
     case 2:
-        tourClearGroup(m_mdls[0]);
-        tourClearGroup(m_mdls[1]);
+        m_mdls[0]->Clear();
+        m_mdls[2]->Clear();
         tourPushBack(m_mdls[0], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_table->m_group), "pos01");
         tourPushBack(m_mdls[0], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[1]), "pos00");
         break;
     case 3:
-        tourClearGroup(m_mdls[0]);
+        m_mdls[0]->Clear();
         m_table->setTableData(m_playersPerMatch, m_sizeIndex);
-        tourPushBack(m_mdls[1], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_table->m_group), "pos00");
-        tourPushBack(m_mdls[0], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[1]), "pos02");
+        tourPushBack(m_mdls[2], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_table->m_group), "pos00");
+        tourPushBack(m_mdls[0], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[2]), "pos02");
         tourPushBack(m_mdls[0], m_objs[OBJ_CONFIRM]->m_scnMdl, "pos00");
         break;
     }
 }
 
 // The slots of the models of the scene (the groups) are cleared and filled again in a few places.
-static void resetSlotModels(muTourRuleTask* task) {
-    for (int i = 0; i < 0x20; i++) {
-        nw4r::g3d::ScnMdl* face = task->m_objs[OBJ_SLOT_FACE + i]->m_scnMdl;
-        nw4r::g3d::ScnMdl* icon = task->m_objs[OBJ_SLOT_ICON + i]->m_scnMdl;
-        nw4r::g3d::ScnMdl* handicap = task->m_objs[OBJ_SLOT_HANDICAP + i]->m_scnMdl;
-        nw4r::g3d::ScnGroup* group = task->m_mdls[8 + i];
-        group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(face));
-        group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(icon));
-        group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(handicap));
-        if (task->m_slots[i].m_kind < 2 && task->m_slots[i].m_kind >= 0) {
-            tourPushBack(group, face, "pos00");
-            tourPushBack(group, icon, "pos01");
-            tourPushBack(group, handicap, "pos02");
-        }
+static inline void resetSlotModels(muTourRuleTask* task, int slot) {
+    nw4r::g3d::ScnMdl *handicap, *icon, *face;
+    face = task->m_objs[OBJ_SLOT_FACE + slot]->m_scnMdl;
+    icon = task->m_objs[OBJ_SLOT_ICON + slot]->m_scnMdl;
+    handicap = task->m_objs[OBJ_SLOT_HANDICAP + slot]->m_scnMdl;
+    task->m_mdls[8 + slot]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(face));
+    task->m_mdls[8 + slot]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(icon));
+    task->m_mdls[8 + slot]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(handicap));
+    switch (task->m_slots[slot].m_kind) {
+    case 0:
+    case 1:
+        tourPushBack(task->m_mdls[8 + slot], face, "pos00");
+        tourPushBack(task->m_mdls[8 + slot], icon, "pos01");
+        tourPushBack(task->m_mdls[8 + slot], handicap, "pos02");
+        break;
     }
 }
 
@@ -369,35 +330,53 @@ static inline void hideWarning(muTourRuleTask* task) {
     task->m_padWarning = false;
 }
 
+// Writes the name of a slot: the text of the kind ("Player", "CPU") and the number with two digits.
+static inline void makeSlotName(muTourRuleTask* task, char* name, u32 kindMsgNo, int number) {
+    memset(name, 0, 0x15);
+    int length = 0;
+    int size;
+    const char* text = task->m_msg->getMsgData(kindMsgNo, &size);
+    memcpy(name + length, text, size);
+    length += size;
+    text = task->m_msg->getMsgData(number / 10 + 0x2B, &size);
+    memcpy(name + length, text, size);
+    length += size;
+    text = task->m_msg->getMsgData(number % 10 + 0x2B, &size);
+    memcpy(name + length, text, size);
+}
+
 // The main function of the menu: every state of the menu reads the pads and moves on when it should.
-// MATCH-ONLY: the (int) casts on m_cursor keep the signed compares of this function (m_cursor is a u32 for the others).
-// TODO: clean up once the real type of m_cursor is known.
 void muTourRuleTask::processAnim() {
-    nw4r::g3d::ScnGroup* scene = m_root->scene;
+    u8 i;
+    bool moved;
+    bool extra;
+    int newKind;
     if (m_transition && m_state != State_Load && m_state != State_Setup) {
         // A screen is changing: when its animation is over the next one is drawn.
         if (m_objs[OBJ_TITLE]->m_modelAnim->getFrame() >= 5.0f) {
             switch (m_state) {
-            case State_Confirm:
-                drawSelectConf(true);
-                break;
-            case State_SelectPlayers:
-                if (m_playersPerMatch == 2) {
+            case State_SelectPlayers: {
+                u32 players = m_playersPerMatch;
+                if (players == 2) {
                     m_objs[OBJ_PLAYERS]->setFrameVisible(2.0f);
-                } else if (m_playersPerMatch == 4) {
+                } else if (players == 4) {
                     m_objs[OBJ_PLAYERS]->setFrameVisible(1.0f);
                 } else {
                     m_objs[OBJ_PLAYERS]->setFrameVisible(3.0f);
                 }
-                m_objs[OBJ_ENTRANTS]->setFrameFlg((float)(u32)m_playersPerMatch, 6);
+                m_objs[OBJ_ENTRANTS]->setFrameFlg((float)players, 6);
                 m_objs[2]->setAnimName(&sAnimPlayers[m_playersPerMatch - 2], true);
                 pushbackPanel(1);
                 m_msg->printIndex(0, 0);
                 m_msg->printIndex(1, 0x12);
                 m_objs[2]->setFrameFlg(5.0f, 3);
                 break;
+            }
             case State_SelectEntrants:
                 drawSelectTotalPlayer(true);
+                break;
+            case State_Confirm:
+                drawSelectConf(true);
                 break;
             case State_ConfirmBack:
                 drawSelectConf(true);
@@ -409,49 +388,49 @@ void muTourRuleTask::processAnim() {
     } else {
         if (m_state == State_ConfirmBack && m_objs[OBJ_TITLE]->m_modelAnim->getUpdateRate() == 0.0f) {
             m_state = State_Confirm;
-            scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[4]));
+            tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[4]));
         } else if (m_state == State_StageMode && m_objs[OBJ_TITLE]->m_modelAnim->getUpdateRate() == 0.0f) {
             m_state = State_ResumeOpen;
-            scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[4]));
+            tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[4]));
         } else if (m_state == State_StageModeBack && m_objs[OBJ_RULE_CONFIRM]->m_modelAnim->getUpdateRate() == 0.0f) {
             m_state = State_ResumeOpen;
-            scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[3]));
-            scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_RULE_CONFIRM]->m_scnMdl));
+            tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[3]));
+            tourDetach(m_root, m_objs[OBJ_RULE_CONFIRM]->m_scnMdl);
             m_mdls[3]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_table->m_group));
         }
 
         // The pads: the buttons of the Wii Remote and the Nunchuk are made to look like the ones of the GameCube pad.
         gfPadStatus pads[8];
-        bool moved = false;
-        bool extra = false;
+        gfPadStatus status;
+        moved = false;
+        extra = false;
         for (int i = 0; i < 8; i++) {
             g_gfPadSystem->getSysPadStatus(i, &pads[i]);
             if (pads[i].m_error >= 0) {
-                u32* pressedBits = &pads[i].m_buttonsPressedThisFrame.bits;
-                if (pads[i].m_controllerType == gfPadType::NUNCHUK) {
-                    u32 pressed = *pressedBits;
-                    *pressedBits = pressed & ~0xC00;
-                    if (pressed & 0x10000) {
-                        *pressedBits |= PAD_Y;
-                    } else if (pressed & 0x20000) {
-                        *pressedBits |= PAD_X;
+                const gfPadStatus& pad = pads[i];
+                switch (pads[i].m_controllerType) {
+                case 2:
+                    if (pad.m_buttonsPressedThisFrame.bits & 0x200000) {
+                        pads[i].m_buttonsPressedThisFrame.bits |= PAD_X;
+                    } else if (pad.m_buttonsPressedThisFrame.bits & 0x400000) {
+                        pads[i].m_buttonsPressedThisFrame.bits |= PAD_Y;
                     }
-                } else if (pads[i].m_controllerType < 3 && pads[i].m_controllerType > 1) {
-                    if (*pressedBits & 0x200000) {
-                        *pressedBits |= PAD_X;
-                    } else if (*pressedBits & 0x400000) {
-                        *pressedBits |= PAD_Y;
+                    break;
+                case gfPadType::NUNCHUK:
+                    pads[i].m_buttonsPressedThisFrame.bits &= ~(PAD_X | PAD_Y);
+                    if (pads[i].m_buttonsPressedThisFrame.bits & 0x10000) {
+                        pads[i].m_buttonsPressedThisFrame.bits |= PAD_Y;
+                    } else if (pads[i].m_buttonsPressedThisFrame.bits & 0x20000) {
+                        pads[i].m_buttonsPressedThisFrame.bits |= PAD_X;
                     }
+                    break;
                 }
             }
         }
-        gfPadStatus status;
         gfPadSystem::merge(pads, 8, &status);
         status.clamp();
         fn_800B9984(&m_ctrl);
-        status.m_buttonsPressedThisFrame2.bits |= *reinterpret_cast<u32*>(reinterpret_cast<char*>(&m_ctrl) + 0x10);
-        u32 pressed = status.m_buttonsPressedThisFrame.bits;
-        u32 repeat = status.m_buttonsPressedThisFrame2.bits;
+        status.m_buttonsPressedThisFrame2.bits |= m_ctrl.m_trigger;
         if (m_state != State_Load && m_state != State_Setup) {
             setEntryButton();
         }
@@ -459,7 +438,7 @@ void muTourRuleTask::processAnim() {
         switch (m_state) {
         case State_Load: {
             if (!m_loaded[10]) {
-                if (*(reinterpret_cast<char*>(m_root) + 0x1A4) == 0) {
+                if (!m_root->m_isLoaded) {
                     break;
                 }
                 changeInput__16CameraControllerFQ216CameraController4Kind(getInstance__16CameraControllerFv(), 9);
@@ -519,6 +498,56 @@ void muTourRuleTask::processAnim() {
             if (m_table->isLoadEnd()) {
                 m_table->clearTable(1);
                 switch (m_mode) {
+                case Mode_New: {
+                    tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
+                    m_state = State_SelectPlayers;
+                    u32 players = m_playersPerMatch;
+                    if (players == 2) {
+                        m_objs[OBJ_PLAYERS]->setFrameVisible(2.0f);
+                    } else if (players == 4) {
+                        m_objs[OBJ_PLAYERS]->setFrameVisible(1.0f);
+                    } else {
+                        m_objs[OBJ_PLAYERS]->setFrameVisible(3.0f);
+                    }
+                    m_objs[OBJ_ENTRANTS]->setFrameFlg((float)players, 6);
+                    m_objs[2]->setAnimName(&sAnimPlayers[m_playersPerMatch - 2], true);
+                    pushbackPanel(1);
+                    m_msg->printIndex(0, 0);
+                    m_msg->printIndex(1, 0x12);
+                    m_objs[2]->setFrameFlg(5.0f, 3);
+                    // Nobody takes part yet.
+                    for (int i = 0; i < 32; i++) {
+                        muTourData* data = getTourData();
+                        data->m_entrants[i].m_kind = 0;
+                        data->m_entrants[i].m_character = 0x29;
+                        data->m_entrants[i].m_color = 0;
+                        data->m_entrants[i].m_handicap = 0;
+                        data->m_entrants[i].m_slot = -1;
+                    }
+                    g_sndSystem->playSEwithFixEffect(static_cast<SndID>(0x1FF0), 1.0f, 1.0f);
+                    break;
+                }
+                case Mode_Edit:
+                    tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
+                    m_state = State_StageMode;
+                    m_stageMode = 2;
+                    tourPushBack(m_mdls[0], m_objs[OBJ_STAGE_MODE]->m_scnMdl, "pos03");
+                    m_objs[OBJ_TITLE]->setFrameVisible(4.0f);
+                    m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[3], true);
+                    m_objs[OBJ_TITLE]->setFrameNode(9.0f);
+                    setGlobalData();
+                    for (u32 i = 0; i < (u32)m_entrants; i++) {
+                        m_slots[i].m_character = getTourData()->m_entrants[i].m_pickedCharacter;
+                        if (m_slots[i].m_character == 0x29) {
+                            m_slots[i].m_color = 0;
+                        }
+                    }
+                    m_table->setTableData(m_playersPerMatch, m_sizeIndex);
+                    setWarning();
+                    m_msg->setAlignMode(1, MuMsg::Align_Center);
+                    m_msg->printIndex(1, m_stageMode + 0x1F);
+                    m_objs[OBJ_STAGE_MODE]->setFrameNode((float)(u32)m_stageMode);
+                    break;
                 case Mode_Resume:
                     setGlobalData();
                     m_table->setTableData(m_playersPerMatch, m_sizeIndex);
@@ -534,64 +563,12 @@ void muTourRuleTask::processAnim() {
                     m_objs[OBJ_STAGE_MODE]->setFrameNode((float)(u32)m_stageMode);
                     drawAllConf();
                     break;
-                case Mode_New:
-                    scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
-                    m_state = State_SelectPlayers;
-                    if (m_playersPerMatch == 2) {
-                        m_objs[OBJ_PLAYERS]->setFrameVisible(2.0f);
-                    } else if (m_playersPerMatch == 4) {
-                        m_objs[OBJ_PLAYERS]->setFrameVisible(1.0f);
-                    } else {
-                        m_objs[OBJ_PLAYERS]->setFrameVisible(3.0f);
-                    }
-                    m_objs[OBJ_ENTRANTS]->setFrameFlg((float)(u32)m_playersPerMatch, 6);
-                    m_objs[2]->setAnimName(&sAnimPlayers[m_playersPerMatch - 2], true);
-                    pushbackPanel(1);
-                    m_msg->printIndex(0, 0);
-                    m_msg->printIndex(1, 0x12);
-                    m_objs[2]->setFrameFlg(5.0f, 3);
-                    {
-                        // Nobody takes part yet.
-                        muTourData* data = getTourData();
-                        for (int i = 0; i < 32; i++) {
-                            muTourEntrant* entrant = &data->m_entrants[i];
-                            entrant->m_kind = 0;
-                            entrant->m_character = 0x29;
-                            entrant->m_color = 0;
-                            entrant->m_handicap = 0;
-                            entrant->m_slot = -1;
-                        }
-                    }
-                    g_sndSystem->playSEwithFixEffect(static_cast<SndID>(0x1FF0), 1.0f, 1.0f);
-                    break;
-                case Mode_Edit:
-                    scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
-                    m_state = State_StageMode;
-                    m_stageMode = 2;
-                    tourPushBack(m_mdls[0], m_objs[OBJ_STAGE_MODE]->m_scnMdl, "pos03");
-                    m_objs[OBJ_TITLE]->setFrameVisible(4.0f);
-                    m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[3], true);
-                    m_objs[OBJ_TITLE]->setFrameNode(9.0f);
-                    setGlobalData();
-                    for (u32 i = 0; i < (u32)m_entrants; i++) {
-                        u8 picked = getTourData()->m_entrants[i].m_pickedCharacter;
-                        m_slots[i].m_character = picked;
-                        if (picked == 0x29) {
-                            m_slots[i].m_color = 0;
-                        }
-                    }
-                    m_table->setTableData(m_playersPerMatch, m_sizeIndex);
-                    setWarning();
-                    m_msg->setAlignMode(1, MuMsg::Align_Center);
-                    m_msg->printIndex(1, m_stageMode + 0x1F);
-                    m_objs[OBJ_STAGE_MODE]->setFrameNode((float)(u32)m_stageMode);
-                    break;
                 case Mode_Rules:
                     setGlobalData();
+                    muTourData* data = getTourData();
                     for (u32 i = 0; i < (u32)m_entrants; i++) {
-                        u8 picked = getTourData()->m_entrants[i].m_pickedCharacter;
-                        m_slots[i].m_character = picked;
-                        if (picked == 0x29) {
+                        m_slots[i].m_character = data->m_entrants[i].m_pickedCharacter;
+                        if (m_slots[i].m_character == 0x29) {
                             m_slots[i].m_color = 0;
                         }
                     }
@@ -614,23 +591,23 @@ void muTourRuleTask::processAnim() {
             break;
         }
         case State_SelectPlayers:
-            if (repeat & PAD_LEFT) {
-                if (m_playersPerMatch > 2) {
+            if (status.m_buttonsPressedThisFrame2.bits & PAD_LEFT) {
+                if ((u32)m_playersPerMatch > 2) {
                     moved = true;
                     m_playersPerMatch--;
                 }
-            } else if (repeat & PAD_RIGHT) {
-                if (m_playersPerMatch < 4) {
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_RIGHT) {
+                if ((u32)m_playersPerMatch < 4) {
                     moved = true;
                     m_playersPerMatch++;
                 }
-            } else if (pressed & PAD_A) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
                 g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
                 m_sizeIndex = 0;
                 m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[1], true);
                 m_transition = true;
                 m_state = State_SelectEntrants;
-            } else if (pressed & PAD_B) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
                 g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
                 m_result = Result_Back;
                 m_state = State_Leave;
@@ -638,37 +615,38 @@ void muTourRuleTask::processAnim() {
             }
             if (moved) {
                 g_sndSystem->playSE(static_cast<SndID>(0x25), -1, 0, 0, -1);
-                if (m_playersPerMatch == 2) {
+                u32 players = m_playersPerMatch;
+                if (players == 2) {
                     m_objs[OBJ_PLAYERS]->setFrameVisible(2.0f);
-                } else if (m_playersPerMatch == 4) {
+                } else if (players == 4) {
                     m_objs[OBJ_PLAYERS]->setFrameVisible(1.0f);
                 } else {
                     m_objs[OBJ_PLAYERS]->setFrameVisible(3.0f);
                 }
-                m_objs[OBJ_ENTRANTS]->setFrameFlg((float)(u32)m_playersPerMatch, 6);
+                m_objs[OBJ_ENTRANTS]->setFrameFlg((float)players, 6);
                 m_objs[2]->setAnimName(&sAnimPlayers[m_playersPerMatch - 2], true);
                 m_edited = 0;
             }
             break;
         case State_SelectEntrants: {
             const u32 lastSize[3] = {6, 7, 8};
-            if (repeat & PAD_LEFT) {
+            if (status.m_buttonsPressedThisFrame2.bits & PAD_LEFT) {
                 if (m_sizeIndex != 0) {
                     moved = true;
                     m_sizeIndex--;
                 }
-            } else if (repeat & PAD_RIGHT) {
-                if ((u32)m_sizeIndex < lastSize[m_playersPerMatch - 2]) {
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_RIGHT) {
+                if ((u32)m_sizeIndex < (lastSize - 2)[m_playersPerMatch]) {
                     moved = true;
                     m_sizeIndex++;
                 }
-            } else if (pressed & PAD_A) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
                 g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
                 m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[1], true);
                 m_transition = true;
                 m_state = State_Confirm;
                 m_cursor = 1;
-            } else if (pressed & PAD_B) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
                 g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
                 m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[1], true);
                 m_transition = true;
@@ -682,23 +660,29 @@ void muTourRuleTask::processAnim() {
             break;
         }
         case State_Confirm:
-            if ((repeat & PAD_UP) && (int)m_cursor == 1) {
+            if ((status.m_buttonsPressedThisFrame2.bits & PAD_UP) && m_cursor == 1) {
                 moved = true;
                 m_cursor = 0;
-            } else if ((repeat & PAD_DOWN) && (int)m_cursor == 0) {
+            } else if ((status.m_buttonsPressedThisFrame2.bits & PAD_DOWN) && m_cursor == 0) {
                 moved = true;
                 m_cursor = 1;
-            } else if (pressed & PAD_A) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
                 g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-                if ((int)m_cursor == 0) {
+                if (m_cursor == 0) {
                     // The rules of the matches are set in the menu of the rules.
                     m_state = State_RuleMenu;
-                    muRuleTask* rule = new (Heaps::MenuInstance) muRuleTask(scene, m_archiveB, static_cast<muPanelCtrlTask*>(m_panel), 1, 0x17);
+                    nw4r::g3d::ScnGroup* scene;
+                    gfArchive* archive;
+                    muPanelCtrlTask* panel;
+                    panel = static_cast<muPanelCtrlTask*>(m_panel);
+                    archive = m_archiveB;
+                    scene = m_root->scene;
+                    muRuleTask* rule = new (Heaps::MenuInstance) muRuleTask(scene, archive, panel, 1, 0x17);
                     rule->init();
                     m_ruleTask = rule;
-                    scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[0]->m_scnMdl));
-                    scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
-                    scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_OPTION]->m_scnMdl));
+                    tourDetach(m_root, m_objs[0]->m_scnMdl);
+                    tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
+                    tourAttach(m_root, m_objs[OBJ_OPTION]->m_scnMdl);
                     if (m_padWarning) {
                         hideWarning(this);
                         break;
@@ -720,16 +704,19 @@ void muTourRuleTask::processAnim() {
                     m_page = 0;
                     m_pageY = 0.0f;
                     m_pageMoving = false;
-                    Vec3f origin(0.0f, 0.0f, 0.0f);
+                    Vec3f origin;
+                    origin.m_x = origin.m_y = origin.m_z = 0.0f;
                     m_objs[OBJ_PAGE_COUNT]->setTrans(&origin);
-                    resetSlotModels(this);
+                    for (int i = 0; i < 0x20; i++) {
+                        resetSlotModels(this, i);
+                    }
                     drawSelectName(1, 1, true);
                     if (m_padWarning) {
                         hideWarning(this);
                         break;
                     }
                 }
-            } else if (pressed & PAD_B) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
                 g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
                 m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[1], true);
                 m_transition = true;
@@ -760,319 +747,105 @@ void muTourRuleTask::processAnim() {
                 m_ruleTask->removeObj();
                 m_ruleTask->exit();
                 m_ruleTask = NULL;
-                scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_OPTION]->m_scnMdl));
-                scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[0]->m_scnMdl));
-                scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
+                tourDetach(m_root, m_objs[OBJ_OPTION]->m_scnMdl);
+                tourAttach(m_root, m_objs[0]->m_scnMdl);
+                tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
                 m_state = State_Confirm;
                 drawSelectConf(true);
             }
             break;
         case State_SelectFighters: {
+            int kind;
             int dir = 0;
             u8 onPaging = m_onPaging;
             u8 onCpuLevel = m_onCpuLevel;
-            if (pressed & PAD_X) {
+            if (status.m_buttonsPressedThisFrame.bits & PAD_X) {
                 dir = 1;
-            } else if (pressed & PAD_Y) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_Y) {
                 dir = -1;
             }
-            if (repeat & PAD_LEFT) {
-                if (!onCpuLevel) {
-                    if (!onPaging) {
-                        if ((int)m_cursor == 0) {
-                            if (m_slotCursor > 3) {
-                                u32 slot = m_slotCursor - 4;
-                                m_slotCursor = slot;
-                                moved = true;
-                                m_cursor = 2;
-                                if ((slot >> 2) < (u32)m_page) {
-                                    m_page--;
-                                    m_pageMoving = true;
-                                    m_pageY = (float)(u32)m_page * -25.5f;
-                                }
-                            }
-                        } else {
-                            moved = true;
-                            m_cursor--;
-                        }
+            if (status.m_buttonsPressedThisFrame2.bits & PAD_LEFT) {
+                if (m_onCpuLevel) {
+                    if (m_cpuLevel != 0) {
+                        moved = true;
+                        m_cpuLevel--;
                     }
-                } else if (m_cpuLevel != 0) {
-                    moved = true;
-                    m_cpuLevel--;
+                } else if (!m_onPaging) {
+                    if (m_cursor == 0) {
+                        if ((u32)m_slotCursor >= 4) {
+                            m_slotCursor -= 4;
+                            moved = true;
+                            m_cursor = 2;
+                            if ((u32)m_slotCursor / 4 < (u32)m_page) {
+                                m_page--;
+                                m_pageMoving = true;
+                                m_pageY = -25.5f * (float)(u32)m_page;
+                            }
+                        }
+                    } else {
+                        moved = true;
+                        m_cursor--;
+                    }
                 }
-            } else if (repeat & PAD_RIGHT) {
-                if (!onCpuLevel) {
-                    if (!onPaging) {
-                        if ((int)m_cursor == 2) {
-                            u32 slot = m_slotCursor + 4;
-                            if (slot < (u32)m_entrants) {
-                                m_slotCursor = slot;
-                                u32 page = m_page + 1;
-                                moved = true;
-                                m_cursor = 0;
-                                if (page < (slot >> 2)) {
-                                    m_pageMoving = true;
-                                    m_page = page;
-                                    m_pageY = (float)(u32)page * -25.5f;
-                                }
-                            }
-                        } else {
-                            moved = true;
-                            m_cursor++;
-                        }
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_RIGHT) {
+                if (m_onCpuLevel) {
+                    if ((u32)m_cpuLevel < 9) {
+                        moved = true;
+                        m_cpuLevel++;
                     }
-                } else if (m_cpuLevel < 9) {
-                    moved = true;
-                    m_cpuLevel++;
+                } else if (!m_onPaging) {
+                    if (m_cursor == 2) {
+                        if ((u32)m_slotCursor + 4 < (u32)m_entrants) {
+                            m_slotCursor += 4;
+                            moved = true;
+                            m_cursor = 0;
+                            if ((u32)m_slotCursor / 4 > (u32)m_page + 1) {
+                                m_pageMoving = true;
+                                m_page++;
+                                m_pageY = -25.5f * (float)(u32)m_page;
+                            }
+                        }
+                    } else {
+                        moved = true;
+                        m_cursor++;
+                    }
                 }
-            } else if (repeat & PAD_UP) {
-                if (!onPaging) {
-                    if (!onCpuLevel) {
-                        if ((m_slotCursor & 3) == 0) {
-                            if (m_hasCpu) {
-                                moved = true;
-                                m_onCpuLevel = true;
-                            }
-                        } else {
-                            moved = true;
-                            m_slotCursor--;
-                        }
-                    }
-                } else {
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_UP) {
+                if (m_onPaging) {
                     moved = true;
                     m_onPaging = false;
-                }
-            } else if (repeat & PAD_DOWN) {
-                if (!onCpuLevel) {
-                    if (!onPaging) {
-                        u32 slot = m_slotCursor;
-                        if ((slot & 3) == 3 || slot == (u32)(m_entrants - 1)) {
-                            moved = true;
-                            m_onPaging = true;
-                        } else {
-                            moved = true;
-                            m_slotCursor = slot + 1;
-                        }
-                    }
-                } else {
-                    moved = true;
-                    m_onCpuLevel = false;
-                }
-            } else if (pressed & 0x1000) {
-                if (!onCpuLevel) {
-                    if (!onPaging) {
+                } else if (!m_onCpuLevel) {
+                    if ((m_slotCursor & 3) != 0) {
                         moved = true;
-                        m_onPaging = true;
-                    } else {
-                        // Start on the buttons: the way the stages are picked.
-                        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-                        m_state = State_StageMode;
-                        m_stageMode = 0;
-                        tourPushBack(m_mdls[0], m_objs[OBJ_STAGE_MODE]->m_scnMdl, "pos03");
-                        m_objs[OBJ_TITLE]->setFrameVisible(4.0f);
-                        m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[3], true);
-                        m_objs[OBJ_PAGING]->setAnimName(&sAnimPaging[1], true);
-                        m_msg->setAlignMode(1, MuMsg::Align_Center);
-                        m_msg->printIndex(1, m_stageMode + 0x1F);
-                        m_objs[OBJ_STAGE_MODE]->setFrameNode((float)(u32)m_stageMode);
-                        if (m_cpuAnim == 1) {
-                            m_cpuAnim = 0;
-                            m_objs[OBJ_CPU_LEVEL]->setAnimName(&sAnimCpuLevel[1], true);
-                        }
+                        m_slotCursor--;
+                    } else if (m_hasCpu) {
+                        m_onCpuLevel = true;
+                        moved = true;
                     }
-                } else {
-                    m_onCpuLevel = false;
+                }
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_DOWN) {
+                if (m_onCpuLevel) {
                     moved = true;
+                    m_onCpuLevel = false;
+                } else if (!m_onPaging) {
+                    if (((u32)m_slotCursor & 3) == 3 || (u32)m_slotCursor == m_entrants - 1) {
+                        m_onPaging = true;
+                        moved = true;
+                    } else {
+                        moved = true;
+                        m_slotCursor++;
+                    }
+                }
+            } else if (status.m_buttonsPressedThisFrame.bits & 0x1000) {
+                if (m_onCpuLevel) {
+                    m_onCpuLevel = false;
                     m_onPaging = true;
-                }
-            } else if (dir != 0) {
-                // X and Y change the costume of the fighter, or the kind of the slot.
-                if (!onPaging && !onCpuLevel) {
-                    muTourSlot* slot = &m_slots[m_slotCursor];
-                    if ((int)m_cursor == 1) {
-                        if (slot->m_character != 0x29 && slot->m_kind != 2) {
-                            int count = getNumCharColor__6muMenuFiii(slot->m_character);
-                            g_sndSystem->playSE(static_cast<SndID>(0x23), -1, 0, 0, -1);
-                            if (dir == 1) {
-                                slot->m_color = (slot->m_color + 1) % count;
-                            } else {
-                                u8 color = slot->m_color;
-                                if (color == 0) {
-                                    color = count;
-                                }
-                                slot->m_color = color - 1;
-                            }
-                            if (slot->m_character == 0x29 || slot->m_kind == 2) {
-                                drawColorIcon(0x29, 0);
-                            } else {
-                                drawColorIcon(slot->m_character, slot->m_color);
-                            }
-                            setPlayerWindow(m_slotCursor);
-                        }
-                    } else if ((int)m_cursor == 0) {
-                        u32 humans = 0;
-                        for (u32 i = 0; (i & 0xFF) < (u32)m_entrants; i++) {
-                            if (m_slots[i & 0xFF].m_kind == 0) {
-                                humans++;
-                            }
-                        }
-                        int kind = slot->m_kind;
-                        if (humans < 2 && kind == 0) {
-                            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
-                        } else {
-                            u32 newKind;
-                            if (kind == 1) {
-                                newKind = (dir == 1) ? 2 : 0;
-                            } else if (kind < 1 || kind > 2) {
-                                newKind = (dir == 1) ? 1 : 2;
-                            } else {
-                                newKind = (dir == 1) ? 0 : 1;
-                            }
-                            slot->m_kind = newKind;
-                            moved = true;
-                            extra = true;
-                            nw4r::g3d::ScnMdl* face = m_objs[OBJ_SLOT_FACE + m_slotCursor]->m_scnMdl;
-                            nw4r::g3d::ScnMdl* icon = m_objs[OBJ_SLOT_ICON + m_slotCursor]->m_scnMdl;
-                            nw4r::g3d::ScnMdl* handicap = m_objs[OBJ_SLOT_HANDICAP + m_slotCursor]->m_scnMdl;
-                            nw4r::g3d::ScnGroup* group = m_mdls[8 + m_slotCursor];
-                            group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(face));
-                            group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(icon));
-                            group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(handicap));
-                            if (m_slots[m_slotCursor].m_kind < 2 && m_slots[m_slotCursor].m_kind >= 0) {
-                                tourPushBack(group, face, "pos00");
-                                tourPushBack(group, icon, "pos01");
-                                tourPushBack(group, handicap, "pos02");
-                            }
-                            // A slot that was not named by the player gets the first free number of its new kind.
-                            if (m_slots[m_slotCursor].m_named == 0) {
-                                if (newKind == 1) {
-                                    for (u8 number = 0; number < (u32)m_entrants; number++) {
-                                        u32 other;
-                                        for (other = 0; (other & 0xFF) < (u32)m_entrants; other++) {
-                                            muTourSlot* s = &m_slots[other & 0xFF];
-                                            if (s->m_kind == 1 && s->m_named == 0 && number == s->m_index && (other & 0xFF) != (u32)m_slotCursor) {
-                                                break;
-                                            }
-                                        }
-                                        if ((other & 0xFF) == (u32)m_entrants) {
-                                            makeSlotName(m_msg, &m_slots[m_slotCursor], 0xD, number + 1);
-                                            m_slots[m_slotCursor].m_index = number;
-                                            break;
-                                        }
-                                    }
-                                } else if (kind == 1) {
-                                    for (u8 number = 0; number < (u32)m_entrants; number++) {
-                                        u32 other;
-                                        for (other = 0; (other & 0xFF) < (u32)m_entrants; other++) {
-                                            muTourSlot* s = &m_slots[other & 0xFF];
-                                            if (s->m_kind != 1 && s->m_named == 0 && number == s->m_index && (other & 0xFF) != (u32)m_slotCursor) {
-                                                break;
-                                            }
-                                        }
-                                        if ((other & 0xFF) == (u32)m_entrants) {
-                                            makeSlotName(m_msg, &m_slots[m_slotCursor], 0xC, number + 1);
-                                            m_slots[m_slotCursor].m_index = number;
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                            // More players than controllers: the notice is shown.
-                            if (newKind == 0 && (u32)m_padCount < (u32)m_playersPerMatch) {
-                                u32 count = 0;
-                                for (u32 i = 0; (i & 0xFF) < (u32)m_entrants; i++) {
-                                    if (m_slots[i & 0xFF].m_kind == 0) {
-                                        count++;
-                                        if ((u32)m_padCount < count) {
-                                            m_state = State_Warning;
-                                            m_objs[OBJ_WARNING]->setAnimName(&sAnimWarning[0], true);
-                                            m_padWarning = true;
-                                            m_timer = 0;
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                            m_hasCpu = false;
-                            for (u32 i = 0; (i & 0xFF) < (u32)m_entrants; i++) {
-                                if (m_slots[i & 0xFF].m_kind == 1) {
-                                    m_hasCpu = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (pressed & PAD_A) {
-                if (!onPaging) {
-                    if (!onCpuLevel && m_slots[m_slotCursor].m_kind != 2) {
-                        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-                        muTourSlot* slot = &m_slots[m_slotCursor];
-                        if ((int)m_cursor == 1) {
-                            // The fighter and costume of the slot
-                            m_state = State_SelectChar;
-                            m_selChar = slot->m_character;
-                            m_selColor = slot->m_color;
-                            if (slot->m_character == 0x29) {
-                                m_charGridCursor = m_charCursor;
-                                int kind = m_charList[m_charCursor];
-                                if (kind == 0x23) {
-                                    m_selChar = 0x29;
-                                } else {
-                                    m_selChar = exchangeMuCharKindToMuSelchkind__6muMenuFiii(kind);
-                                }
-                            } else {
-                                m_charGridCursor = 0;
-                                for (u32 i = 0; i < (u32)m_charCount - 1; i++) {
-                                    if (m_charList[i] == exchangeMuSelchkindToMuCharKind__6muMenuFiii(slot->m_character)) {
-                                        m_charGridCursor = i;
-                                        break;
-                                    }
-                                }
-                            }
-                            u32 column = m_charGridCursor % m_charColumns;
-                            if ((int)(column - m_charScroll) < 0xB) {
-                                if (column < (u32)m_charScroll) {
-                                    m_charScroll = column;
-                                    m_charScrollMoving = true;
-                                    m_charScrollX = (float)(u32)column * -5.6f;
-                                }
-                            } else {
-                                m_charScroll = column - 10;
-                                m_charScrollMoving = true;
-                                m_charScrollX = (float)(u32)(column - 10) * -5.6f;
-                            }
-                            m_objs[OBJ_COLOR_CURSOR + 1]->setFrameVisible(0.0f);
-                            m_objs[OBJ_SLOT_CURSOR]->setFrameVisible(4.0f);
-                            drawSelectChar();
-                        } else if ((int)m_cursor == 0) {
-                            // The name: the window where a name is picked opens.
-                            m_state = State_NameWindow;
-                            m_nameWnd = muNameTask::create(scene, 3, &m_resC, &m_resNameEntry, 0xF0, 0x34, NULL, NULL, &m_resD,
-                                                           m_files[4].getBuffer(), &m_resWifiWnd);
-                            for (u32 i = 0; i < (u32)m_entrants; i++) {
-                                if ((u32)m_slotCursor != i) {
-                                    m_nameWnd->disableSelectName(m_slots[i].m_nameTag);
-                                }
-                            }
-                            m_msg->printIndex(1, 0x1A);
-                        } else if ((int)m_cursor == 2) {
-                            // The handicap
-                            m_state = State_Handicap;
-                            u32 value = m_slots[m_slotCursor].m_handicap / 10;
-                            m_handicap = value;
-                            m_handicapTop = value;
-                            if (value > 0x1A) {
-                                m_handicapTop = 0x1A;
-                            }
-                            m_objs[OBJ_HANDICAP_WND]->setAnimName(&sAnimHandicap[0], true);
-                            scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[5]));
-                            drawHandiWindow();
-                            m_msg->printIndex(1, 0x1D);
-                        }
-                    }
+                    moved = true;
+                } else if (!m_onPaging) {
+                    m_onPaging = true;
+                    moved = true;
                 } else {
-                    // A on the buttons: the way the stages are picked.
+                    // Start on the buttons: the way the stages are picked.
                     g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
                     m_state = State_StageMode;
                     m_stageMode = 0;
@@ -1088,7 +861,208 @@ void muTourRuleTask::processAnim() {
                         m_objs[OBJ_CPU_LEVEL]->setAnimName(&sAnimCpuLevel[1], true);
                     }
                 }
-            } else if (pressed & PAD_B) {
+            } else if (dir != 0) {
+                // X and Y change the costume of the fighter, or the kind of the slot.
+                if (!m_onPaging && !m_onCpuLevel) {
+                    switch (m_cursor) {
+                    case 0: {
+                        u32 humans = 0;
+                        for (i = 0; i < (u32)m_entrants; i++) {
+                            if (m_slots[i].m_kind == 0) {
+                                humans++;
+                            }
+                        }
+                        kind = m_slots[m_slotCursor].m_kind;
+                        if (humans <= 1 && kind == 0) {
+                            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
+                        } else {
+                            switch (kind) {
+                            case 0:
+                            default:
+                                newKind = 2;
+                                if (dir == 1) {
+                                    newKind = 1;
+                                }
+                                break;
+                            case 1:
+                                newKind = 0;
+                                if (dir == 1) {
+                                    newKind = 2;
+                                }
+                                break;
+                            case 2:
+                                newKind = (dir == 1) ? 0 : 1;
+                                break;
+                            }
+                            m_slots[m_slotCursor].m_kind = newKind;
+                            moved = true;
+                            extra = true;
+                            resetSlotModels(this, m_slotCursor);
+                            // A slot that was not named by the player gets the first free number of its new kind.
+                            if (m_slots[m_slotCursor].m_named == 0) {
+                                if (newKind == 1) {
+                                    for (u8 number = 0; number < (u32)m_entrants; number++) {
+                                        u8 other;
+                                        for (other = 0; other < (u32)m_entrants; other++) {
+                                            if (m_slots[other].m_kind == 1 && m_slots[other].m_named == 0 && number == m_slots[other].m_index &&
+                                                other != (u32)m_slotCursor) {
+                                                break;
+                                            }
+                                        }
+                                        if (other == (u32)m_entrants) {
+                                            makeSlotName(this, m_slots[m_slotCursor].m_name, 0xD, number + 1);
+                                            m_slots[m_slotCursor].m_index = number;
+                                            break;
+                                        }
+                                    }
+                                } else if (kind == 1) {
+                                    for (u8 number = 0; number < (u32)m_entrants; number++) {
+                                        u8 other;
+                                        for (other = 0; other < (u32)m_entrants; other++) {
+                                            if (m_slots[other].m_kind != 1 && m_slots[other].m_named == 0 && number == m_slots[other].m_index &&
+                                                other != (u32)m_slotCursor) {
+                                                break;
+                                            }
+                                        }
+                                        if (other == (u32)m_entrants) {
+                                            makeSlotName(this, m_slots[m_slotCursor].m_name, 0xC, number + 1);
+                                            m_slots[m_slotCursor].m_index = number;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            // More players than controllers: the notice is shown.
+                            if (newKind == 0 && (u32)m_padCount < (u32)m_playersPerMatch) {
+                                u32 count = 0;
+                                for (i = 0; i < (u32)m_entrants; i++) {
+                                    if (m_slots[i].m_kind == 0) {
+                                        count++;
+                                        if (count > (u32)m_padCount) {
+                                            m_state = State_Warning;
+                                            m_objs[OBJ_WARNING]->setAnimName(&sAnimWarning[0], true);
+                                            m_padWarning = true;
+                                            m_timer = 0;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            m_hasCpu = false;
+                            for (i = 0; i < (u32)m_entrants; i++) {
+                                if (m_slots[i].m_kind == 1) {
+                                    m_hasCpu = true;
+                                    break;
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    case 1:
+                        if (m_slots[m_slotCursor].m_character != 0x29 && m_slots[m_slotCursor].m_kind != 2) {
+                            int count = getNumCharColor__6muMenuFiii(m_slots[m_slotCursor].m_character);
+                            g_sndSystem->playSE(static_cast<SndID>(0x23), -1, 0, 0, -1);
+                            if (dir == 1) {
+                                m_slots[m_slotCursor].m_color = (m_slots[m_slotCursor].m_color + 1) % count;
+                            } else {
+                                m_slots[m_slotCursor].m_color = (m_slots[m_slotCursor].m_color == 0) ? count - 1 : m_slots[m_slotCursor].m_color - 1;
+                            }
+                            if (m_slots[m_slotCursor].m_character == 0x29 || m_slots[m_slotCursor].m_kind == 2) {
+                                drawColorIcon(0x29, 0);
+                            } else {
+                                drawColorIcon(m_slots[m_slotCursor].m_character, m_slots[m_slotCursor].m_color);
+                            }
+                            setPlayerWindow(m_slotCursor);
+                        }
+                        break;
+                    }
+                }
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
+                if (m_onPaging) {
+                    // A on the buttons: the way the stages are picked.
+                    g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+                    m_state = State_StageMode;
+                    m_stageMode = 0;
+                    tourPushBack(m_mdls[0], m_objs[OBJ_STAGE_MODE]->m_scnMdl, "pos03");
+                    m_objs[OBJ_TITLE]->setFrameVisible(4.0f);
+                    m_objs[OBJ_TITLE]->setAnimName(&sAnimMain[3], true);
+                    m_objs[OBJ_PAGING]->setAnimName(&sAnimPaging[1], true);
+                    m_msg->setAlignMode(1, MuMsg::Align_Center);
+                    m_msg->printIndex(1, m_stageMode + 0x1F);
+                    m_objs[OBJ_STAGE_MODE]->setFrameNode((float)(u32)m_stageMode);
+                    if (m_cpuAnim == 1) {
+                        m_cpuAnim = 0;
+                        m_objs[OBJ_CPU_LEVEL]->setAnimName(&sAnimCpuLevel[1], true);
+                    }
+                } else if (!m_onCpuLevel && m_slots[m_slotCursor].m_kind != 2) {
+                    g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+                    switch (m_cursor) {
+                    case 0: {
+                        // The name: the window where a name is picked opens.
+                        m_state = State_NameWindow;
+                        nw4r::g3d::ScnGroup* scene = m_root->scene;
+                        m_nameWnd = muNameTask::create(scene, 3, &m_resC, &m_resNameEntry, 0xF0, 0x34, NULL, NULL, &m_resD,
+                                                       m_files[4].getBuffer(), &m_resWifiWnd);
+                        for (u32 i = 0; i < (u32)m_entrants; i++) {
+                            if ((u32)m_slotCursor != i) {
+                                m_nameWnd->disableSelectName(m_slots[i].m_nameTag);
+                            }
+                        }
+                        m_msg->printIndex(1, 0x1A);
+                        break;
+                    }
+                    case 1: {
+                        // The fighter and costume of the slot
+                        m_state = State_SelectChar;
+                        m_selChar = m_slots[m_slotCursor].m_character;
+                        m_selColor = m_slots[m_slotCursor].m_color;
+                        if (m_slots[m_slotCursor].m_character == 0x29) {
+                            m_charGridCursor = m_charCursor;
+                            if (m_charList[m_charGridCursor] == 0x23) {
+                                m_selChar = 0x29;
+                            } else {
+                                m_selChar = exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[m_charGridCursor]);
+                            }
+                        } else {
+                            m_charGridCursor = 0;
+                            for (u32 i = 0; i < (u32)m_charCount - 1; i++) {
+                                if (m_charList[i] == exchangeMuSelchkindToMuCharKind__6muMenuFiii(m_slots[m_slotCursor].m_character)) {
+                                    m_charGridCursor = i;
+                                    break;
+                                }
+                            }
+                        }
+                        u32 column = (u32)m_charGridCursor % (u32)m_charColumns;
+                        if ((int)(column - m_charScroll) >= 0xB) {
+                            m_charScroll = column - 10;
+                            m_charScrollMoving = true;
+                            m_charScrollX = -5.6f * (float)(u32)m_charScroll;
+                        } else if (column < (u32)m_charScroll) {
+                            m_charScroll = column;
+                            m_charScrollMoving = true;
+                            m_charScrollX = -5.6f * (float)(u32)m_charScroll;
+                        }
+                        m_objs[OBJ_COLOR_CURSOR + 1]->setFrameVisible(0.0f);
+                        m_objs[OBJ_SLOT_CURSOR]->setFrameVisible(4.0f);
+                        drawSelectChar();
+                        break;
+                    }
+                    case 2:
+                        // The handicap
+                        m_state = State_Handicap;
+                        m_handicap = m_slots[m_slotCursor].m_handicap / 10;
+                        m_handicapTop = m_handicap;
+                        if ((u32)m_handicapTop > 0x1A) {
+                            m_handicapTop = 0x1A;
+                        }
+                        m_objs[OBJ_HANDICAP_WND]->setAnimName(&sAnimHandicap[0], true);
+                        tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[5]));
+                        drawHandiWindow();
+                        m_msg->printIndex(1, 0x1D);
+                        break;
+                    }
+                }
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
                 g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
                 m_cursor = 1;
                 m_transition = true;
@@ -1102,12 +1076,15 @@ void muTourRuleTask::processAnim() {
             }
 
             if (moved || extra) {
-                g_sndSystem->playSE(static_cast<SndID>(extra ? 0x23 : 0), -1, 0, 0, -1);
+                if (!extra) {
+                    g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+                } else {
+                    g_sndSystem->playSE(static_cast<SndID>(0x23), -1, 0, 0, -1);
+                }
                 drawSelectName(onPaging, onCpuLevel, false);
-            } else if ((int)m_cursor == 1) {
-                muTourSlot* slot = &m_slots[m_slotCursor];
-                int option = charSelOption(slot->m_character);
-                if (option != slot->m_character) {
+            } else if (m_cursor == 1) {
+                int option = charSelOption(m_slots[m_slotCursor].m_character);
+                if (option != m_slots[m_slotCursor].m_character) {
                     g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
                     m_slots[m_slotCursor].m_color = 0;
                     m_slots[m_slotCursor].m_character = option;
@@ -1115,19 +1092,22 @@ void muTourRuleTask::processAnim() {
                     setPlayerWindow(m_slotCursor);
                 }
             }
-            if (m_pageMoving) {
-                MuObject* pageObj = m_objs[OBJ_PAGE_COUNT];
+            if (m_pageMoving == true) {
+                MuObject* object = m_objs[OBJ_PAGE_COUNT];
                 float target = m_pageY;
+                bool moving = true;
                 Vec3f pos;
-                tourGetTrans(pageObj, &pos);
-                pos.m_x = pos.m_x + (target - pos.m_x) * 0.25f;
-                bool keepMoving = 0.05f <= fabsf(target - pos.m_x);
-                if (!keepMoving) {
+                tourGetTrans(object, &pos);
+                float x = pos.m_x + (target - pos.m_x) * 0.25f;
+                if ((float)__fabs(target - x) < 0.05f) {
                     pos.m_x = target;
+                    moving = false;
+                } else {
+                    pos.m_x = x;
                 }
-                pageObj->setTrans(&pos);
-                m_pageMoving = keepMoving;
-                if (!keepMoving) {
+                object->setTrans(&pos);
+                m_pageMoving = moving;
+                if (!moving) {
                     m_pageY = 0.0f;
                 }
             }
@@ -1135,12 +1115,12 @@ void muTourRuleTask::processAnim() {
             u32 pads = countPads();
             if (pads < (u32)m_padCount && pads < (u32)m_playersPerMatch) {
                 u32 humans = 0;
-                for (int i = m_entrants; i != 0; i--) {
-                    if (m_slots[m_entrants - i].m_kind == 0) {
+                for (u32 i = 0; i < (u32)m_entrants; i++) {
+                    if (m_slots[i].m_kind == 0) {
                         humans++;
                     }
                 }
-                if (pads < humans) {
+                if (humans > pads) {
                     m_state = State_Warning;
                     m_objs[OBJ_WARNING]->setAnimName(&sAnimWarning[0], true);
                     m_padWarning = true;
@@ -1150,33 +1130,6 @@ void muTourRuleTask::processAnim() {
             m_padCount = pads;
             break;
         }
-        case State_Warning:
-            m_timer++;
-            if (m_timer > 0x14) {
-                pressed &= ~0x800000;
-                repeat &= ~0x800000;
-                if (pressed != 0 || repeat != 0) {
-                    m_padWarning = false;
-                }
-                u32 pads = countPads();
-                if ((u32)m_padCount < pads) {
-                    u32 humans = 0;
-                    for (int i = m_entrants; i != 0; i--) {
-                        if (m_slots[m_entrants - i].m_kind == 0) {
-                            humans++;
-                        }
-                    }
-                    if (humans <= pads || (u32)m_playersPerMatch <= pads) {
-                        m_padWarning = false;
-                    }
-                }
-                if (!m_padWarning) {
-                    m_state = State_SelectFighters;
-                    m_objs[OBJ_WARNING]->setAnimName(&sAnimWarning[1], true);
-                }
-                m_padCount = pads;
-            }
-            break;
         case State_NameWindow:
             switch (m_nameWnd->m_resultKind) {
             case 1:
@@ -1206,168 +1159,20 @@ void muTourRuleTask::processAnim() {
                 break;
             }
             break;
-        case State_SelectChar:
-            if (pressed & PAD_X) {
-                // X and Y: the costume
-            }
-            {
-                int dir = 0;
-                if (pressed & PAD_X) {
-                    dir = 1;
-                } else if (pressed & PAD_Y) {
-                    dir = -1;
-                }
-                if (repeat & PAD_LEFT) {
-                    // one fighter to the left (up the first row, the last of the second row)
-                    u32 columns = m_charColumns;
-                    moved = true;
-                    u32 cursor = m_charGridCursor;
-                    if (cursor == (cursor / columns) * columns) {
-                        if (cursor < columns) {
-                            m_charGridCursor = columns - 1;
-                        } else {
-                            m_charGridCursor = m_charCount - 1;
-                        }
-                        u32 column = m_charGridCursor % m_charColumns;
-                        if (column > 0xB) {
-                            m_charScroll = column - 10;
-                            m_charScrollMoving = true;
-                            m_charScrollX = (float)(u32)(column - 10) * -5.6f;
-                        }
-                    } else {
-                        cursor--;
-                        m_charGridCursor = cursor;
-                        if (cursor - (cursor / columns) * columns < (u32)m_charScroll) {
-                            m_charScroll--;
-                            m_charScrollMoving = true;
-                            m_charScrollX = (float)(u32)m_charScroll * -5.6f;
-                        }
-                    }
-                } else if (repeat & PAD_RIGHT) {
-                    u32 columns = m_charColumns;
-                    moved = true;
-                    u32 cursor = m_charGridCursor;
-                    if ((cursor - (cursor / columns) * columns) < columns - 1 && cursor + 1 < (u32)m_charCount) {
-                        m_charGridCursor = cursor + 1;
-                        u32 column = (cursor + 1) - ((cursor + 1) / columns) * columns;
-                        if ((int)(column - m_charScroll) > 10) {
-                            m_charScroll++;
-                            m_charScrollMoving = true;
-                            m_charScrollX = (float)(u32)m_charScroll * -5.6f;
-                        }
-                    } else {
-                        if (cursor < columns) {
-                            m_charGridCursor = 0;
-                        } else {
-                            m_charGridCursor = columns;
-                        }
-                        if (m_charScroll != 0) {
-                            m_charScroll = 0;
-                            m_charScrollMoving = true;
-                            m_charScrollX = 0.0f;
-                        }
-                    }
-                } else if (repeat & PAD_UP) {
-                    if ((u32)m_charGridCursor >= (u32)m_charColumns) {
-                        moved = true;
-                        m_charGridCursor -= m_charColumns;
-                    }
-                } else if (repeat & PAD_DOWN) {
-                    if ((u32)m_charGridCursor < (u32)m_charColumns) {
-                        u32 below = m_charGridCursor + m_charColumns;
-                        if (below < (u32)m_charCount) {
-                            m_charGridCursor = below;
-                            moved = true;
-                        }
-                    }
-                } else if (dir == 0) {
-                    if (pressed & PAD_A) {
-                        m_edited = 1;
-                        m_charCursor = m_charGridCursor;
-                        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-                        m_state = State_SelectFighters;
-                        m_slots[m_slotCursor].m_character = m_selChar;
-                        m_slots[m_slotCursor].m_color = m_selColor;
-                        m_objs[OBJ_COLOR_CURSOR + 1]->setFrameVisible(1.0f);
-                        m_mdls[7]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_CHAR_CURSOR]->m_scnMdl));
-                        m_objs[OBJ_SLOT_CURSOR]->setFrameVisible(2.0f);
-                        drawSelectName(m_onPaging, m_onCpuLevel, false);
-                    } else if (pressed & PAD_B) {
-                        m_charCursor = m_charGridCursor;
-                        g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
-                        m_state = State_SelectFighters;
-                        setPlayerWindow(m_slotCursor);
-                        drawColorIcon(m_slots[m_slotCursor].m_character, m_slots[m_slotCursor].m_color);
-                        m_objs[OBJ_COLOR_CURSOR + 1]->setFrameVisible(1.0f);
-                        m_mdls[7]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_CHAR_CURSOR]->m_scnMdl));
-                        m_objs[OBJ_SLOT_CURSOR]->setFrameVisible(2.0f);
-                        drawSelectName(m_onPaging, m_onCpuLevel, false);
-                    }
-                } else if (m_selChar != 0x29) {
-                    int count = getNumCharColor__6muMenuFiii(m_selChar);
-                    g_sndSystem->playSE(static_cast<SndID>(0x23), -1, 0, 0, -1);
-                    if (dir == 1) {
-                        m_selColor = (m_selColor + 1) % count;
-                    } else {
-                        u8 color = m_selColor;
-                        if (color == 0) {
-                            color = count;
-                        }
-                        m_selColor = color - 1;
-                    }
-                    drawSelectChar();
-                }
-                if (moved) {
-                    g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                    m_selColor = 0;
-                    int kind = m_charList[m_charGridCursor];
-                    if (kind == 0x23) {
-                        m_selChar = 0x29;
-                    } else {
-                        m_selChar = exchangeMuCharKindToMuSelchkind__6muMenuFiii(kind);
-                    }
-                    drawSelectChar();
-                } else {
-                    int option = charSelOption(m_selChar);
-                    if (m_selChar != option) {
-                        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                        m_selChar = option;
-                        m_selColor = 0;
-                        drawSelectChar();
-                    }
-                }
-                if (m_charScrollMoving) {
-                    MuObject* frame = m_objs[14];
-                    float target = m_charScrollX;
-                    Vec3f pos;
-                    tourGetTrans(frame, &pos);
-                    pos.m_x = pos.m_x + (target - pos.m_x) * 0.25f;
-                    bool keepMoving = 0.05f <= fabsf(target - pos.m_x);
-                    if (!keepMoving) {
-                        pos.m_x = target;
-                    }
-                    frame->setTrans(&pos);
-                    m_charScrollMoving = keepMoving;
-                    if (!keepMoving) {
-                        m_charScrollX = 0.0f;
-                    }
-                }
-            }
-            break;
         case State_Handicap:
-            if ((repeat & PAD_UP) && m_handicap != 0) {
+            if ((status.m_buttonsPressedThisFrame2.bits & PAD_UP) && m_handicap != 0) {
                 m_handicap--;
                 moved = true;
                 if ((u32)m_handicap < (u32)m_handicapTop) {
                     m_handicapTop = m_handicap;
                 }
-            } else if ((repeat & PAD_DOWN) && (u32)m_handicap <= 0x1D) {
+            } else if ((status.m_buttonsPressedThisFrame2.bits & PAD_DOWN) && (u32)m_handicap < 0x1E) {
                 m_handicap++;
                 moved = true;
-                if ((u32)m_handicapTop + 5 <= (u32)m_handicap) {
+                if ((u32)m_handicap >= (u32)m_handicapTop + 5) {
                     m_handicapTop = m_handicap - 4;
                 }
-            } else if (pressed & PAD_A) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
                 g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
                 m_objs[OBJ_HANDICAP_WND]->setAnimName(&sAnimHandicap[1], true);
                 m_state = State_HandicapEnd;
@@ -1375,7 +1180,7 @@ void muTourRuleTask::processAnim() {
                 setPlayerWindow(m_slotCursor);
                 m_edited = 1;
                 m_msg->printIndex(1, 0x18);
-            } else if (pressed & PAD_B) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
                 g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
                 m_objs[OBJ_HANDICAP_WND]->setAnimName(&sAnimHandicap[1], true);
                 m_state = State_HandicapEnd;
@@ -1387,39 +1192,208 @@ void muTourRuleTask::processAnim() {
             }
             break;
         case State_HandicapEnd:
-            if (m_objs[OBJ_HANDICAP_WND]->m_modelAnim->getUpdateRate() == 0.0f) {
-                scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[5]));
+            if (m_objs[OBJ_HANDICAP_WND]->m_modelAnim->m_anmObjChrRes->GetUpdateRate() == 0.0f) {
+                tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[5]));
                 m_state = State_SelectFighters;
+            }
+            break;
+        case State_SelectChar: {
+            int dir = 0;
+            if (status.m_buttonsPressedThisFrame.bits & PAD_X) {
+                dir = 1;
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_Y) {
+                dir = -1;
+            }
+            if (status.m_buttonsPressedThisFrame2.bits & PAD_LEFT) {
+                // one fighter to the left (up the first row, the last of the second row)
+                moved = true;
+                if ((u32)m_charGridCursor % (u32)m_charColumns != 0) {
+                    m_charGridCursor--;
+                    if ((u32)m_charGridCursor % (u32)m_charColumns < (u32)m_charScroll) {
+                        m_charScroll--;
+                        m_charScrollMoving = true;
+                        m_charScrollX = -5.6f * (float)(u32)m_charScroll;
+                    }
+                } else {
+                    if ((u32)m_charGridCursor < (u32)m_charColumns) {
+                        m_charGridCursor = m_charColumns - 1;
+                    } else {
+                        m_charGridCursor = m_charCount - 1;
+                    }
+                    u32 column = (u32)m_charGridCursor % (u32)m_charColumns;
+                    if (column > 0xB) {
+                        m_charScroll = column - 10;
+                        m_charScrollMoving = true;
+                        m_charScrollX = -5.6f * (float)(u32)m_charScroll;
+                    }
+                }
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_RIGHT) {
+                moved = true;
+                if ((u32)m_charGridCursor % (u32)m_charColumns < (u32)m_charColumns - 1 && (u32)m_charGridCursor + 1 < (u32)m_charCount) {
+                    m_charGridCursor++;
+                    if ((u32)m_charGridCursor % (u32)m_charColumns - (u32)m_charScroll >= 0xB) {
+                        m_charScroll++;
+                        m_charScrollMoving = true;
+                        m_charScrollX = -5.6f * (float)(u32)m_charScroll;
+                    }
+                } else {
+                    if ((u32)m_charGridCursor < (u32)m_charColumns) {
+                        m_charGridCursor = 0;
+                    } else {
+                        m_charGridCursor = m_charColumns;
+                    }
+                    if (m_charScroll != 0) {
+                        m_charScroll = 0;
+                        m_charScrollMoving = true;
+                        m_charScrollX = -5.6f * (float)(u32)m_charScroll;
+                    }
+                }
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_UP) {
+                if ((u32)m_charGridCursor >= (u32)m_charColumns) {
+                    moved = true;
+                    m_charGridCursor -= m_charColumns;
+                }
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_DOWN) {
+                if ((u32)m_charGridCursor < (u32)m_charColumns) {
+                    if ((u32)m_charGridCursor + (u32)m_charColumns < (u32)m_charCount) {
+                        m_charGridCursor += m_charColumns;
+                        moved = true;
+                    }
+                }
+            } else if (dir != 0) {
+                if (m_selChar != 0x29) {
+                    int count = getNumCharColor__6muMenuFiii(m_selChar);
+                    g_sndSystem->playSE(static_cast<SndID>(0x23), -1, 0, 0, -1);
+                    if (dir == 1) {
+                        m_selColor = (m_selColor + 1) % count;
+                    } else {
+                        m_selColor = (m_selColor == 0) ? count - 1 : m_selColor - 1;
+                    }
+                    drawSelectChar();
+                }
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
+                m_edited = 1;
+                m_charCursor = m_charGridCursor;
+                g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+                m_state = State_SelectFighters;
+                m_slots[m_slotCursor].m_character = m_selChar;
+                m_slots[m_slotCursor].m_color = m_selColor;
+                m_objs[OBJ_COLOR_CURSOR + 1]->setFrameVisible(1.0f);
+                m_mdls[7]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_CHAR_CURSOR]->m_scnMdl));
+                m_objs[OBJ_SLOT_CURSOR]->setFrameVisible(2.0f);
+                drawSelectName(m_onPaging, m_onCpuLevel, false);
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
+                m_charCursor = m_charGridCursor;
+                g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
+                m_state = State_SelectFighters;
+                setPlayerWindow(m_slotCursor);
+                drawColorIcon(m_slots[m_slotCursor].m_character, m_slots[m_slotCursor].m_color);
+                m_objs[OBJ_COLOR_CURSOR + 1]->setFrameVisible(1.0f);
+                m_mdls[7]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_CHAR_CURSOR]->m_scnMdl));
+                m_objs[OBJ_SLOT_CURSOR]->setFrameVisible(2.0f);
+                drawSelectName(m_onPaging, m_onCpuLevel, false);
+            }
+            if (moved) {
+                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+                m_selColor = 0;
+                if (m_charList[m_charGridCursor] == 0x23) {
+                    m_selChar = 0x29;
+                } else {
+                    m_selChar = exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[m_charGridCursor]);
+                }
+                drawSelectChar();
+            } else {
+                int option = charSelOption(m_selChar);
+                if (m_selChar != option) {
+                    g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+                    m_selChar = option;
+                    m_selColor = 0;
+                    drawSelectChar();
+                }
+            }
+            if (m_charScrollMoving == true) {
+                MuObject* object = m_objs[14];
+                float target = m_charScrollX;
+                bool moving = true;
+                Vec3f pos;
+                tourGetTrans(object, &pos);
+                float x = pos.m_x + (target - pos.m_x) * 0.25f;
+                if ((float)__fabs(target - x) < 0.05f) {
+                    pos.m_x = target;
+                    moving = false;
+                } else {
+                    pos.m_x = x;
+                }
+                object->setTrans(&pos);
+                m_charScrollMoving = moving;
+                if (!moving) {
+                    m_charScrollX = 0.0f;
+                }
+            }
+            break;
+        }
+        case State_Warning:
+            m_timer++;
+            if ((u32)m_timer > 0x14) {
+                status.m_buttonsPressedThisFrame.bits &= ~0x800000;
+                status.m_buttonsPressedThisFrame2.bits &= ~0x800000;
+                if (status.m_buttonsPressedThisFrame.bits != 0 || status.m_buttonsPressedThisFrame2.bits != 0) {
+                    m_padWarning = false;
+                }
+                u32 pads = countPads();
+                if (pads > (u32)m_padCount) {
+                    u32 humans = 0;
+                    for (u32 i = 0; i < (u32)m_entrants; i++) {
+                        if (m_slots[i].m_kind == 0) {
+                            humans++;
+                        }
+                    }
+                    if (humans <= pads || (u32)m_playersPerMatch <= pads) {
+                        m_padWarning = false;
+                    }
+                }
+                if (!m_padWarning) {
+                    m_state = State_SelectFighters;
+                    m_objs[OBJ_WARNING]->setAnimName(&sAnimWarning[1], true);
+                }
+                m_padCount = pads;
             }
             break;
         case State_ResumeOpen:
         case State_StageMode:
         case State_StageModeBack:
-            if ((repeat & PAD_UP) && m_stageMode != 0) {
-                moved = true;
-                m_stageMode--;
-            } else if (repeat & PAD_DOWN) {
-                u32 last = g_GameGlobal->checkHideMenuRandomStageSW() ? 3 : 2;
+            if (status.m_buttonsPressedThisFrame2.bits & PAD_UP) {
+                if (m_stageMode != 0) {
+                    moved = true;
+                    m_stageMode--;
+                }
+            } else if (status.m_buttonsPressedThisFrame2.bits & PAD_DOWN) {
+                u32 last = 3;
+                if (!g_GameGlobal->checkHideMenuRandomStageSW()) {
+                    last = 2;
+                }
                 if ((u32)m_stageMode < last) {
                     moved = true;
                     m_stageMode++;
                 }
-            } else if (pressed & PAD_A) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
                 if (m_state == State_StageMode) {
                     m_state = State_ResumeOpen;
-                    scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[4]));
+                    tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[4]));
                 }
                 m_state = State_Finish;
                 g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-            } else if (pressed & PAD_B) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
                 // Back to the slots of the fighters.
                 if (m_state == State_StageModeBack) {
                     m_state = State_ResumeOpen;
-                    scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[3]));
-                    scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_RULE_CONFIRM]->m_scnMdl));
+                    tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[3]));
+                    tourDetach(m_root, m_objs[OBJ_RULE_CONFIRM]->m_scnMdl);
                     m_mdls[3]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_table->m_group));
                 }
-                resetSlotModels(this);
+                for (int i = 0; i < 0x20; i++) {
+                    resetSlotModels(this, i);
+                }
                 g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
                 m_padCount = countPads();
                 m_mdls[0]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_STAGE_MODE]->m_scnMdl));
@@ -1439,9 +1413,9 @@ void muTourRuleTask::processAnim() {
                 m_ruleTask->removeObj();
                 m_ruleTask->exit();
                 m_ruleTask = NULL;
-                scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_OPTION]->m_scnMdl));
-                scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[0]->m_scnMdl));
-                scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
+                tourDetach(m_root, m_objs[OBJ_OPTION]->m_scnMdl);
+                tourAttach(m_root, m_objs[0]->m_scnMdl);
+                tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
                 m_state = State_StageMode;
                 m_msg->setAlignMode(1, MuMsg::Align_Center);
                 m_msg->printIndex(1, m_stageMode + 0x1F);
@@ -1458,40 +1432,49 @@ void muTourRuleTask::processAnim() {
             data->m_sizeIndex = m_sizeIndex;
             data->m_stageMode = m_stageMode;
             data->m_cpuLevel = m_cpuLevel;
-            if (m_stageMode != 3) {
+            if ((u32)m_stageMode != 3) {
                 setupTournament();
             }
-            if (m_stageMode == 2) {
+            switch (m_stageMode) {
+            case 0:
+            case 1:
+                m_state = State_Resume;
+                m_confirmSel = 1;
+                drawAllConf();
+                break;
+            case 2:
                 m_result = Result_Resume;
                 m_state = State_Leave;
                 startKeepScreen__17gfKeepFrameBufferFv(getFrameKeeper());
-            } else if (m_stageMode < 2) {
-                if (m_stageMode >= 0) {
-                    m_state = State_Resume;
-                    m_confirmSel = 1;
-                    drawAllConf();
-                }
-            } else if (m_stageMode < 4) {
+                break;
+            case 3:
                 m_state = State_StageRuleMenu;
-                muRuleTask* rule = new (Heaps::MenuInstance) muRuleTask(scene, m_archiveB, static_cast<muPanelCtrlTask*>(m_panel), 4, 0x17);
+                nw4r::g3d::ScnGroup* scene;
+                gfArchive* archive;
+                muPanelCtrlTask* panel;
+                panel = static_cast<muPanelCtrlTask*>(m_panel);
+                archive = m_archiveB;
+                scene = m_root->scene;
+                muRuleTask* rule = new (Heaps::MenuInstance) muRuleTask(scene, archive, panel, 4, 0x17);
                 rule->init();
                 m_ruleTask = rule;
-                scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[0]->m_scnMdl));
-                scene->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
-                scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_OPTION]->m_scnMdl));
+                tourDetach(m_root, m_objs[0]->m_scnMdl);
+                tourDetach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
+                tourAttach(m_root, m_objs[OBJ_OPTION]->m_scnMdl);
+                break;
             }
             break;
         }
         case State_Resume:
-            if ((repeat & PAD_UP) && m_confirmSel == 1) {
+            if ((status.m_buttonsPressedThisFrame2.bits & PAD_UP) && (u32)m_confirmSel == 1) {
                 m_confirmSel = 0;
                 g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
                 m_objs[OBJ_RULE_CONFIRM]->changeClrAnimNIf("MenTrnRule0044_TopN__0");
-            } else if ((repeat & PAD_DOWN) && m_confirmSel == 0) {
+            } else if ((status.m_buttonsPressedThisFrame2.bits & PAD_DOWN) && m_confirmSel == 0) {
                 m_confirmSel = 1;
                 g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
                 m_objs[OBJ_RULE_CONFIRM]->changeClrAnimNIf("MenTrnRule0044_TopN__1");
-            } else if (pressed & PAD_A) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_A) {
                 g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
                 if (m_confirmSel == 0) {
                     m_result = Result_Start;
@@ -1499,29 +1482,27 @@ void muTourRuleTask::processAnim() {
                     startKeepScreen__17gfKeepFrameBufferFv(getFrameKeeper());
                 } else {
                     m_state = State_StageModeBack;
-                    scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
+                    tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
                     m_objs[OBJ_RULE_CONFIRM]->setAnimName(&sAnimConfirm[1], true);
                     m_objs[OBJ_STAGE_ICON]->setAnimName(&sAnimStageMode[1], true);
                     muTourData* data = getTourData();
                     for (u32 i = 0; i < (u32)m_entrants; i++) {
-                        u8 picked = data->m_entrants[i].m_pickedCharacter;
-                        m_slots[i].m_character = picked;
-                        if (picked == 0x29) {
+                        m_slots[i].m_character = data->m_entrants[i].m_pickedCharacter;
+                        if (m_slots[i].m_character == 0x29) {
                             m_slots[i].m_color = 0;
                         }
                     }
                 }
-            } else if (pressed & PAD_B) {
+            } else if (status.m_buttonsPressedThisFrame.bits & PAD_B) {
                 g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
                 m_state = State_StageModeBack;
-                scene->Insert(scene->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(m_mdls[0]));
+                tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[0]));
                 m_objs[OBJ_RULE_CONFIRM]->setAnimName(&sAnimConfirm[1], true);
                 m_objs[OBJ_STAGE_ICON]->setAnimName(&sAnimStageMode[1], true);
                 muTourData* data = getTourData();
                 for (u32 i = 0; i < (u32)m_entrants; i++) {
-                    u8 picked = data->m_entrants[i].m_pickedCharacter;
-                    m_slots[i].m_character = picked;
-                    if (picked == 0x29) {
+                    m_slots[i].m_character = data->m_entrants[i].m_pickedCharacter;
+                    if (m_slots[i].m_character == 0x29) {
                         m_slots[i].m_color = 0;
                     }
                 }
@@ -1618,7 +1599,7 @@ void muTourRuleTask::drawSelectTotalPlayer(bool first) {
 
 // The texts of the screen of the rules and the start of the tournament.
 void muTourRuleTask::drawSelectConf(bool first) {
-    const int sizes[3][9] = {
+    const u32 sizes[3][9] = {
         {4, 6, 8, 12, 16, 24, 32, 0, 0},
         {6, 9, 12, 15, 18, 21, 27, 30, 0},
         {8, 12, 16, 16, 20, 24, 28, 32, 32},
@@ -1627,68 +1608,110 @@ void muTourRuleTask::drawSelectConf(bool first) {
     m_msg->printIndex(0, m_cursor + 2);
     m_msg->setAlignMode(1, MuMsg::Align_Center);
     m_msg->printIndex(1, m_cursor + 0x14);
-    if (!first) {
-        return;
-    }
-    pushbackPanel(3);
+    if (first) {
+        const char* msg;
+        int size;
+        pushbackPanel(3);
 
-    // "N fighters in a match"
-    int length = 0;
-    char buffer[0x80];
-    memset(buffer, 0, sizeof(buffer));
-    int players = m_playersPerMatch;
-    if (players >= 10) {
-        length = appendMsg(m_msg, buffer, 0, players / 10 + 0x2B);
-    }
-    length = appendMsg(m_msg, buffer, length, players % 10 + 0x2B);
-    length = appendMsg(m_msg, buffer, length, 4);
-    tourPrintData(m_msg, 2, buffer, length);
+        {
+            // "N fighters in a match"
+            u32 players = m_playersPerMatch;
+            int length = 0;
+            int size;
+            char buffer[0x80];
+            memset(buffer, 0, sizeof(buffer));
+            if (players >= 10) {
+                msg = m_msg->getMsgData((int)players / 10 + 0x2B, &size);
+                memcpy(buffer, msg, size);
+                length = size;
+            }
+            msg = m_msg->getMsgData((int)players % 10 + 0x2B, &size);
+            memcpy(buffer + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(4, &size);
+            memcpy(buffer + length, msg, size);
+            length += size;
+            tourPrintData(m_msg, 2, buffer, length);
+        }
+        {
+            // "N fighters take part"
+            u32 entrants = (sizes - 2)[m_playersPerMatch][m_sizeIndex];
+            int length = 0;
+            int size;
+            char buffer[0x80];
+            memset(buffer, 0, sizeof(buffer));
+            if (entrants >= 10) {
+                msg = m_msg->getMsgData((int)entrants / 10 + 0x2B, &size);
+                memcpy(buffer, msg, size);
+                length = size;
+            }
+            msg = m_msg->getMsgData((int)entrants % 10 + 0x2B, &size);
+            memcpy(buffer + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(5, &size);
+            memcpy(buffer + length, msg, size);
+            length += size;
+            tourPrintData(m_msg, 3, buffer, length);
+        }
 
-    // "N fighters take part"
-    length = 0;
-    char buffer2[0x80];
-    memset(buffer2, 0, sizeof(buffer2));
-    int size = sizes[m_playersPerMatch - 2][m_sizeIndex];
-    if (size >= 10) {
-        length = appendMsg(m_msg, buffer2, 0, size / 10 + 0x2B);
+        // The rules of the matches: the time, or the number of stocks.
+        gmSetRule* rule = g_GameGlobal->m_setRule;
+        int length = 0;
+        char rules[0x100];
+        memset(rules, 0, sizeof(rules));
+        switch (rule->m_ruleByte) {
+        case 0:
+            if (rule->m_timeMinutes >= 10) {
+                msg = m_msg->getMsgData((int)rule->m_timeMinutes / 10 + 0x2B, &size);
+                memcpy(rules, msg, size);
+                length = size;
+            }
+            msg = m_msg->getMsgData((int)rule->m_timeMinutes % 10 + 0x2B, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(0x35, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(6, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            break;
+        case 1:
+            if (rule->m_stockCount >= 10) {
+                msg = m_msg->getMsgData((int)rule->m_stockCount / 10 + 0x2B, &size);
+                memcpy(rules, msg, size);
+                length = size;
+            }
+            msg = m_msg->getMsgData((int)rule->m_stockCount % 10 + 0x2B, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(0x36, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(7, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            break;
+        case 2:
+            if (rule->m_timeMinutes >= 10) {
+                msg = m_msg->getMsgData((int)rule->m_timeMinutes / 10 + 0x2B, &size);
+                memcpy(rules, msg, size);
+                length = size;
+            }
+            msg = m_msg->getMsgData((int)rule->m_timeMinutes % 10 + 0x2B, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(0x35, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            msg = m_msg->getMsgData(8, &size);
+            memcpy(rules + length, msg, size);
+            length += size;
+            break;
+        }
+        tourPrintData(m_msg, 4, rules, length);
+        setWarning();
     }
-    length = appendMsg(m_msg, buffer2, length, size % 10 + 0x2B);
-    length = appendMsg(m_msg, buffer2, length, 5);
-    tourPrintData(m_msg, 3, buffer2, length);
-
-    // The rules of the matches: the time, or the number of stocks.
-    length = 0;
-    char rules[0x100];
-    memset(rules, 0, sizeof(rules));
-    gmSetRule* rule = g_GameGlobal->m_setRule;
-    switch (rule->m_rule) {
-    case 0:
-        if (rule->m_timeMinutes >= 10) {
-            length = appendMsg(m_msg, rules, 0, rule->m_timeMinutes / 10 + 0x2B);
-        }
-        length = appendMsg(m_msg, rules, length, rule->m_timeMinutes % 10 + 0x2B);
-        length = appendMsg(m_msg, rules, length, 0x35);
-        length = appendMsg(m_msg, rules, length, 6);
-        break;
-    case 1:
-        if (rule->m_stockCount >= 10) {
-            length = appendMsg(m_msg, rules, 0, rule->m_stockCount / 10 + 0x2B);
-        }
-        length = appendMsg(m_msg, rules, length, rule->m_stockCount % 10 + 0x2B);
-        length = appendMsg(m_msg, rules, length, 0x36);
-        length = appendMsg(m_msg, rules, length, 7);
-        break;
-    case 2:
-        if (rule->m_timeMinutes >= 10) {
-            length = appendMsg(m_msg, rules, 0, rule->m_timeMinutes / 10 + 0x2B);
-        }
-        length = appendMsg(m_msg, rules, length, rule->m_timeMinutes % 10 + 0x2B);
-        length = appendMsg(m_msg, rules, length, 0x35);
-        length = appendMsg(m_msg, rules, length, 8);
-        break;
-    }
-    tourPrintData(m_msg, 4, rules, length);
-    setWarning();
 }
 
 // Shows the slots of the fighters (the ones of the page), the cursor and the texts of the screen. The two flags say which part
@@ -1697,10 +1720,10 @@ void muTourRuleTask::drawSelectConf(bool first) {
 void muTourRuleTask::drawSelectName(u8 onPaging, u8 onCpuLevel, bool first) {
     if (first) {
         m_objs[OBJ_PAGE_COUNT]->setFrameFlg((float)(((m_entrants - 1) >> 2) + 1), 3);
-        tourClearGroup(m_mdls[0]);
-        tourClearGroup(m_mdls[2]);
+        m_mdls[0]->Clear();
+        m_mdls[2]->Clear();
         tourAttach(m_root, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[4]));
-        tourClearGroup(m_mdls[6]);
+        m_mdls[6]->Clear();
         for (u32 i = 0; i < (u32)m_entrants; i++) {
             setPlayerWindow(i);
             char node[16];
@@ -1709,11 +1732,11 @@ void muTourRuleTask::drawSelectName(u8 onPaging, u8 onCpuLevel, bool first) {
         }
         m_msg->setAlignMode(1, MuMsg::Align_Left);
         m_msg->printf(0, "");
-        m_objs[2]->setFrameVisible(2.0f);
+        m_objs[1]->setFrameVisible(2.0f);
         if (m_state >= State_ResumeOpen && m_state <= State_StageModeBack) {
-            m_objs[2]->setAnimName(&sAnimMain[4], true);
+            m_objs[1]->setAnimName(&sAnimMain[4], true);
         } else {
-            m_objs[2]->setAnimName(&sAnimMain[2], true);
+            m_objs[1]->setAnimName(&sAnimMain[2], true);
         }
         m_objs[OBJ_PAGING]->setAnimName(&sAnimPaging[0], true);
     }
@@ -1729,101 +1752,106 @@ void muTourRuleTask::drawSelectName(u8 onPaging, u8 onCpuLevel, bool first) {
     setPlayerWindow(m_slotCursor);
 
     // The costumes of the fighter of the slot.
-    if (!m_onCpuLevel && !m_onPaging) {
-        muTourSlot* slot = &m_slots[m_slotCursor];
-        if (m_cursor == 1) {
-            if (slot->m_character == 0x29 || slot->m_kind == 2) {
-                m_colorShown = false;
-                drawColorIcon(0x29, 0);
-            } else {
-                m_colorShown = true;
-                drawColorIcon(slot->m_character, slot->m_color);
-            }
-            m_msg->printf(7, "");
-        } else if (m_cursor == 0) {
-            m_colorShown = true;
-            m_msg->printIndex(7, 0x10);
-            for (u32 i = 0; i < 9; i++) {
-                m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_ICONS + i]->m_scnMdl));
-            }
-            m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_CURSOR]->m_scnMdl));
-        } else if (m_cursor < 3) {
-            m_colorShown = false;
-            m_msg->printf(7, "");
-            for (u32 i = 0; i < 9; i++) {
-                m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_ICONS + i]->m_scnMdl));
-            }
-            m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_CURSOR]->m_scnMdl));
-        }
-    } else {
+    if (m_onCpuLevel || m_onPaging) {
         m_colorShown = false;
         m_msg->printf(7, "");
         for (u32 i = 0; i < 9; i++) {
             m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_ICONS + i]->m_scnMdl));
         }
         m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_CURSOR]->m_scnMdl));
+    } else {
+        switch (m_cursor) {
+        case 0:
+            m_colorShown = true;
+            m_msg->printIndex(7, 0x10);
+            for (u32 i = 0; i < 9; i++) {
+                m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_ICONS + i]->m_scnMdl));
+            }
+            m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_CURSOR]->m_scnMdl));
+            break;
+        case 1:
+            if (m_slots[m_slotCursor].m_character == 0x29 || m_slots[m_slotCursor].m_kind == 2) {
+                m_colorShown = false;
+                drawColorIcon(0x29, 0);
+            } else {
+                m_colorShown = true;
+                drawColorIcon(m_slots[m_slotCursor].m_character, m_slots[m_slotCursor].m_color);
+            }
+            m_msg->printf(7, "");
+            break;
+        case 2:
+            m_colorShown = false;
+            m_msg->printf(7, "");
+            for (u32 i = 0; i < 9; i++) {
+                m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_ICONS + i]->m_scnMdl));
+            }
+            m_mdls[4]->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_objs[OBJ_COLOR_CURSOR]->m_scnMdl));
+            break;
+        }
     }
 
     // The level of the CPU shows up when a CPU takes part.
-    if (!m_hasCpu) {
-        if (m_cpuAnim == 1) {
-            m_cpuAnim = 2;
-            m_objs[OBJ_CPU_LEVEL]->setAnimName(&sAnimCpuLevel[1], true);
-        } else if (m_cpuAnim == 2 && m_objs[OBJ_CPU_LEVEL]->m_modelAnim->getUpdateRate() == 0.0f) {
-            tourAttach(m_root, m_objs[OBJ_CPU_LEVEL]->m_scnMdl);
-            m_cpuAnim = 0;
-        }
-    } else {
+    if (m_hasCpu) {
         if (m_cpuAnim != 1) {
             m_cpuAnim = 1;
             tourAttach(m_root, m_objs[OBJ_CPU_LEVEL]->m_scnMdl);
             m_objs[OBJ_CPU_LEVEL]->setAnimName(&sAnimCpuLevel[0], true);
         }
         if (m_onCpuLevel != onCpuLevel) {
-            if (m_onCpuLevel == 0) {
-                m_objs[OBJ_CPU_LEVEL]->changeClrAnimNIf("MenTrnRule0050_TopN__0");
-            } else {
+            if (m_onCpuLevel) {
                 m_objs[OBJ_CPU_LEVEL]->changeClrAnimNIf("MenTrnRule0050_TopN__2");
+            } else {
+                m_objs[OBJ_CPU_LEVEL]->changeClrAnimNIf("MenTrnRule0050_TopN__0");
             }
         }
         float frame = 0.0f;
         if (m_cpuLevel != 0) {
-            frame = 1.0f;
+            frame += 1.0f;
         }
-        if (m_cpuLevel < 9) {
+        if ((u32)m_cpuLevel < 9) {
             frame += 2.0f;
         }
         m_objs[OBJ_CPU_LEVEL]->setFrameVisible(frame);
         m_msg->printIndex(8, 0x11);
-        if (m_cpuLevel == 9) {
-            m_msg->printf(9, "");
-        } else {
+        if ((u32)m_cpuLevel != 9) {
             m_msg->printIndex(9, m_cpuLevel + 0x2C);
+        } else {
+            m_msg->printf(9, "");
         }
         m_msgCpu->printIndex(0, getCpLevelMessageId__6muMenuFiii(m_cpuLevel));
+    } else {
+        if (m_cpuAnim == 1) {
+            m_cpuAnim = 2;
+            m_objs[OBJ_CPU_LEVEL]->setAnimName(&sAnimCpuLevel[1], true);
+        } else if (m_cpuAnim == 2 && 0.0f == m_objs[OBJ_CPU_LEVEL]->m_modelAnim->getUpdateRate()) {
+            tourAttach(m_root, m_objs[OBJ_CPU_LEVEL]->m_scnMdl);
+            m_cpuAnim = 0;
+        }
     }
 
     // The buttons that change the page.
     if (m_onPaging != onPaging) {
-        if (m_onPaging == 0) {
-            m_objs[OBJ_PAGING]->changeClrAnimNIf("MenTrnRule0040_TopN__0");
-        } else {
+        if (m_onPaging) {
             m_objs[OBJ_PAGING]->changeClrAnimNIf("MenTrnRule0040_TopN__2");
+        } else {
+            m_objs[OBJ_PAGING]->changeClrAnimNIf("MenTrnRule0040_TopN__0");
         }
     }
-    float pagingFrame = 0.0f;
+    float frame = 0.0f;
     if (m_page != 0) {
-        pagingFrame = 1.0f;
+        frame += 1.0f;
     }
     if ((u32)((m_page + 1) * 4 + 4) < (u32)m_entrants) {
-        pagingFrame += 2.0f;
+        frame += 2.0f;
     }
-    m_objs[OBJ_PAGING]->setFrameVisible(pagingFrame);
+    m_objs[OBJ_PAGING]->setFrameVisible(frame);
 
     // The help text.
     if (m_onPaging) {
         m_msg->printIndex(1, 0x1E);
-    } else if (!m_onCpuLevel) {
+    } else if (m_onCpuLevel) {
+        m_msg->printIndex(1, 0x19);
+    } else {
         switch (m_cursor) {
         case 0:
             m_msg->printIndex(1, 0x16);
@@ -1835,54 +1863,58 @@ void muTourRuleTask::drawSelectName(u8 onPaging, u8 onCpuLevel, bool first) {
             m_msg->printIndex(1, 0x18);
             break;
         }
-    } else {
-        m_msg->printIndex(1, 0x19);
     }
 }
 
 // The slots of the fighters get their start values: the controllers that are plugged in come first as players, the other
 // slots are CPUs (when there are less controllers than fighters in a match), or all of them are players.
 void muTourRuleTask::initPlayerData() {
+    u8 i;
     u32 pads = countPads();
     if (pads < (u32)m_playersPerMatch) {
         m_hasCpu = true;
-        for (u8 i = 0; i < pads; i++) {
-            muTourSlot* slot = &m_slots[i];
-            slot->m_kind = 0;
-            slot->m_nameTag = 0x78;
-            slot->m_index = i;
-            slot->m_character = 0x29;
-            slot->m_color = 0;
-            slot->m_handicap = 0;
-            slot->m_named = 0;
-            makeSlotName(m_msg, slot, 0xC, i + 1);
+        for (i = 0; i < pads; i++) {
+            m_slots[i].m_kind = 0;
+            m_slots[i].m_nameTag = 0x78;
+            m_slots[i].m_index = i;
+            m_slots[i].m_character = 0x29;
+            m_slots[i].m_color = 0;
+            m_slots[i].m_handicap = 0;
+            m_slots[i].m_named = 0;
+            makeSlotName(this, m_slots[i].m_name, 0xC, i + 1);
         }
         u8 number = 1;
-        for (u32 i = pads & 0xFF; i < (u32)m_entrants; i++) {
-            muTourSlot* slot = &m_slots[i];
-            slot->m_kind = 1;
-            slot->m_nameTag = 0x78;
-            slot->m_index = number - 1;
-            slot->m_character = 0x29;
-            slot->m_color = 0;
-            slot->m_handicap = 0;
-            slot->m_named = 0;
-            makeSlotName(m_msg, slot, 0xD, number);
-            number++;
+        for (i = pads; i < (u32)m_entrants; i++, number++) {
+            m_slots[i].m_kind = 1;
+            m_slots[i].m_nameTag = 0x78;
+            m_slots[i].m_index = number - 1;
+            m_slots[i].m_character = 0x29;
+            m_slots[i].m_color = 0;
+            m_slots[i].m_handicap = 0;
+            m_slots[i].m_named = 0;
+            makeSlotName(this, m_slots[i].m_name, 0xD, number);
         }
     } else {
         m_hasCpu = false;
-        for (u8 i = 0; i < (u32)m_entrants; i++) {
-            muTourSlot* slot = &m_slots[i];
-            slot->m_kind = 0;
-            slot->m_nameTag = 0x78;
-            slot->m_index = i;
-            slot->m_character = 0x29;
-            slot->m_color = 0;
-            slot->m_handicap = 0;
-            slot->m_named = 0;
-            makeSlotName(m_msg, slot, 0xC, i + 1);
+        for (i = 0; i < (u32)m_entrants; i++) {
+            m_slots[i].m_kind = 0;
+            m_slots[i].m_nameTag = 0x78;
+            m_slots[i].m_index = i;
+            m_slots[i].m_character = 0x29;
+            m_slots[i].m_color = 0;
+            m_slots[i].m_handicap = 0;
+            m_slots[i].m_named = 0;
+            makeSlotName(this, m_slots[i].m_name, 0xC, i + 1);
         }
+    }
+}
+
+// Puts the icon of the first costume of a fighter on a face, whose frames are the stock icons.
+__declspec(weak) void setStockIcon(MuObject* face, int character) {
+    if (character >= 0x28) {
+        face->setFrameTex(501.0f);
+    } else {
+        face->setFrameTex((float)getStockIconBase(character));
     }
 }
 
@@ -1909,13 +1941,7 @@ void muTourRuleTask::setPlayerWindow(int slot) {
         break;
     }
 
-    MuObject* face = m_slotObjs[1][slot];
-    if (m_slots[slot].m_character >= 0x28) {
-        face->setFrameTex(501.0f);
-    } else {
-        int number = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeMuSelchkind2MuStockchkind(m_slots[slot].m_character));
-        face->setFrameTex((float)(u32)(float)(number * 10 + 1));
-    }
+    setStockIcon(m_slotObjs[1][slot], m_slots[slot].m_character);
     setStockIcon(m_slotObjs[2][slot], m_slots[slot].m_character, m_slots[slot].m_color, &m_resStockFace);
     if (m_slots[slot].m_character == 0x29 || m_slots[slot].m_kind == 2) {
         m_slotObjs[0][slot]->setFrameMatCol(20.0f);
@@ -1927,20 +1953,30 @@ void muTourRuleTask::setPlayerWindow(int slot) {
 
 // The list of the handicaps (five lines, in tens of percent), with the line of the cursor dark.
 void muTourRuleTask::drawHandiWindow() {
-    u32 value = m_handicapTop * 10;
     u32 selected = m_handicap - m_handicapTop;
-    for (u32 row = 0; (int)row < 5; row++, value += 10) {
+    u32 value = m_handicapTop * 10;
+    for (int row = 0; row < 5; row++, value += 10) {
+        const char* msg;
+        int size;
+        int length = 0;
         char buffer[0x40];
         memset(buffer, 0, sizeof(buffer));
-        int length = 0;
-        if (value > 99) {
-            length = appendMsg(m_msg, buffer, 0, value / 100 + 0x2B);
+        if (value >= 100) {
+            msg = m_msg->getMsgData((int)value / 100 + 0x2B, &size);
+            memcpy(buffer, msg, size);
+            length = size;
         }
-        if (value > 9) {
-            length = appendMsg(m_msg, buffer, length, (value % 100) / 10 + 0x2B);
+        if (value >= 10) {
+            msg = m_msg->getMsgData((int)(value % 100) / 10 + 0x2B, &size);
+            memcpy(buffer + length, msg, size);
+            length += size;
         }
-        length = appendMsg(m_msg, buffer, length, value % 10 + 0x2B);
-        length = appendMsg(m_msg, buffer, length, 0x37);
+        msg = m_msg->getMsgData((int)value % 10 + 0x2B, &size);
+        memcpy(buffer + length, msg, size);
+        length += size;
+        msg = m_msg->getMsgData(0x37, &size);
+        memcpy(buffer + length, msg, size);
+        length += size;
         if (selected == row) {
             m_msgSlot->setFontColor(row, 0x19, 0x19, 0x19, 0xFF);
         } else {
@@ -1951,7 +1987,7 @@ void muTourRuleTask::drawHandiWindow() {
     m_objs[OBJ_HANDICAP_LIST]->setFrameNode((float)selected);
     if (m_handicap == 0) {
         m_objs[OBJ_HANDICAP_LIST]->setFrameVisible(1.0f);
-    } else if (m_handicap == 0x1E) {
+    } else if ((u32)m_handicap == 0x1E) {
         m_objs[OBJ_HANDICAP_LIST]->setFrameVisible(2.0f);
     } else {
         m_objs[OBJ_HANDICAP_LIST]->setFrameVisible(3.0f);
@@ -1973,31 +2009,71 @@ void muTourRuleTask::drawSelectChar() {
         m_slotObjs[0][m_slotCursor]->setFrameMatCol(20.0f);
         m_colorShown = false;
     } else {
-        m_slotObjs[0][m_slotCursor]->setFrameMatCol((float)(u8)getCharColor__6muMenuFiii(m_selChar, m_selColor));
+        u8 color = getCharColor__6muMenuFiii(m_selChar, m_selColor);
+        m_slotObjs[0][m_slotCursor]->setFrameMatCol((float)color);
         m_colorShown = true;
     }
-    MuObject* face = m_slotObjs[1][m_slotCursor];
-    if (m_selChar >= 0x28) {
-        face->setFrameTex(501.0f);
-    } else {
-        int number = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeMuSelchkind2MuStockchkind(m_selChar));
-        face->setFrameTex((float)(u32)(float)(number * 10 + 1));
-    }
+    setStockIcon(m_slotObjs[1][m_slotCursor], m_selChar);
     setStockIcon(m_slotObjs[2][m_slotCursor], m_selChar, m_selColor, &m_resStockFace);
     drawColorIcon(m_selChar, m_selColor);
 
     // "<name of the fighter>"
     char text[0x100];
     memset(text, 0, sizeof(text));
-    int length = appendMsg(m_msg, text, 0, 0x1B);
+    const char* msg;
+    int size;
+    int end;
+    msg = m_msg->getMsgData(0x1B, &size);
+    memcpy(text, msg, size);
+    const int& length = (int)size;
     if (m_selChar == 0x29) {
-        length = appendMsg(m_msg, text, length, 0xE);
+        msg = m_msg->getMsgData(0xE, &size);
+        memcpy(text + length, msg, size);
+        end = length + size;
     } else {
         int stock = muMenu::exchangeMuSelchkind2MuStockchkind(m_selChar);
-        length = sprintf(text, "%s%s", text, exchangeMuStockchkind2MuCharName__6muMenuFi(stock));
+        end = sprintf(text, "%s%s", text, exchangeMuStockchkind2MuCharName__6muMenuFi(stock));
     }
-    length = appendMsg(m_msg, text, length, 0x1C);
-    tourPrintData(m_msg, 1, text, length);
+    msg = m_msg->getMsgData(0x1C, &size);
+    memcpy(text + end, msg, size);
+    tourPrintData(m_msg, 1, text, end + size);
+}
+
+// HYPOTHESIS: every row of icons is drawn by an inlined function of its own.
+static inline void drawColorIcon(muTourRuleTask* task, char* node, int character, u8 color, int count) {
+    for (u8 i = 0; i < count; i++) {
+        setStockIcon(task, character, i, i);
+        sprintf(node, "pos%02d", i + 2);
+        tourPushBack(task->m_mdls[4], task->m_objs[OBJ_COLOR_ICONS + i]->m_scnMdl, node);
+        if (i == color) {
+            tourPushBack(task->m_mdls[4], task->m_objs[OBJ_COLOR_CURSOR]->m_scnMdl, node);
+        }
+    }
+}
+
+static inline void drawColorIcon(muTourRuleTask* task, char* node, int character, u8 color, u8 first, int number) {
+    u8 index;
+    u8 i = first;
+    index = number;
+    for (; i < getNumCharColor__6muMenuFiii(character); i++, index++) {
+        setStockIcon(task, character, i, index);
+        sprintf(node, "pos%02d", index + 2);
+        tourPushBack(task->m_mdls[4], task->m_objs[OBJ_COLOR_ICONS + index]->m_scnMdl, node);
+        if (i == color) {
+            tourPushBack(task->m_mdls[4], task->m_objs[OBJ_COLOR_CURSOR]->m_scnMdl, node);
+        }
+    }
+}
+
+static inline void drawColorIcon(muTourRuleTask* task, char* node, int character, u8 color) {
+    for (u8 i = 0; i < getNumCharColor__6muMenuFiii(character); i++) {
+        setStockIcon(task, character, i, i);
+        sprintf(node, "pos%02d", i + 2);
+        tourPushBack(task->m_mdls[4], task->m_objs[OBJ_COLOR_ICONS + i]->m_scnMdl, node);
+        if (i == color) {
+            tourPushBack(task->m_mdls[4], task->m_objs[OBJ_COLOR_CURSOR]->m_scnMdl, node);
+        }
+    }
 }
 
 // Shows the costumes of a fighter in a row of icons, and the cursor on the costume that is on.
@@ -2009,38 +2085,16 @@ void muTourRuleTask::drawColorIcon(int character, u8 color) {
     if (character == 0x29) {
         return;
     }
+    char node[8];
     if (character == 0x15) {
         // One of the three trainers of the Pokemon Trainer has six costumes, the others have the other ones
-        u32 first = 0;
-        u32 last = 6;
-        if (color >= 6) {
-            first = 6;
-            last = getNumCharColor__6muMenuFiii(0x15);
-        }
-        u32 index = 0;
-        for (u32 costume = first; (u8)costume < (u8)last; costume++, index++) {
-            MuObject* icon = m_objs[OBJ_COLOR_ICONS + (index & 0xFF)];
-            char name[64];
-            sprintf(name, "InfStc.%03d", getStockIconBase(0x15) + (costume & 0xFF));
-            icon->changeMaterialTex(icon->m_resMdl.GetResMat("lambert87")->m_id, name, &m_resStockFace);
-            char node[8];
-            sprintf(node, "pos%02d", (index & 0xFF) + 2);
-            tourPushBack(m_mdls[4], icon->m_scnMdl, node);
-            if ((costume & 0xFF) == color) {
-                tourPushBack(m_mdls[4], m_objs[OBJ_COLOR_CURSOR]->m_scnMdl, node);
-            }
+        if ((int)color < 6) {
+            ::drawColorIcon(this, node, character, color, 6);
+        } else {
+            ::drawColorIcon(this, node, character, color, 6, 0);
         }
     } else {
-        for (u32 costume = 0; (int)(costume & 0xFF) < getNumCharColor__6muMenuFiii(character); costume++) {
-            MuObject* icon = m_objs[OBJ_COLOR_ICONS + (costume & 0xFF)];
-            setStockIcon(icon, character, costume & 0xFF, &m_resStockFace);
-            char node[8];
-            sprintf(node, "pos%02d", (costume & 0xFF) + 2);
-            tourPushBack(m_mdls[4], icon->m_scnMdl, node);
-            if ((costume & 0xFF) == color) {
-                tourPushBack(m_mdls[4], m_objs[OBJ_COLOR_CURSOR]->m_scnMdl, node);
-            }
-        }
+        ::drawColorIcon(this, node, character, color);
     }
 }
 
@@ -2102,8 +2156,9 @@ void muTourRuleTask::setWarning() {
     memset(text, 0, sizeof(text));
     const char* msg = m_msg->getMsgData(9, &size);
     memcpy(text, msg, size);
-    text[size] = '\n';
-    int length = size + 1;
+    int length = size;
+    text[length] = '\n';
+    length++;
     msg = m_msg->getMsgData(10, &size);
     memcpy(text + length, msg, size);
     length += size;
@@ -2128,50 +2183,84 @@ void muTourRuleTask::drawAllConf() {
     m_objs[OBJ_RULE_CONFIRM]->changeClrAnimNIf(m_confirmSel == 0 ? "MenTrnRule0044_TopN__0" : "MenTrnRule0044_TopN__1");
 
     // The rules of the matches
+    gmSetRule* rule = g_GameGlobal->m_setRule;
+    const char* msg;
+    int size;
     int length = 0;
     char text[0x40];
     memset(text, 0, sizeof(text));
-    gmSetRule* rule = g_GameGlobal->m_setRule;
-    if (rule->m_rule == 1) {
-        m_msg->printIndex(0xE, 7);
-        if (rule->m_stockCount > 9) {
-            length = appendMsg(m_msg, text, 0, rule->m_stockCount / 10 + 0x2B);
-        }
-        length = appendMsg(m_msg, text, length, rule->m_stockCount % 10 + 0x2B);
-        length = appendMsg(m_msg, text, length, 0x36);
-    } else if (rule->m_rule == 0) {
+    switch (rule->m_ruleByte) {
+    case 0:
         m_msg->printIndex(0xE, 6);
-        if (rule->m_timeMinutes > 9) {
-            length = appendMsg(m_msg, text, 0, rule->m_timeMinutes / 10 + 0x2B);
+        if (rule->m_timeMinutes >= 10) {
+            msg = m_msg->getMsgData((int)rule->m_timeMinutes / 10 + 0x2B, &size);
+            memcpy(text, msg, size);
+            length = size;
         }
-        length = appendMsg(m_msg, text, length, rule->m_timeMinutes % 10 + 0x2B);
-        length = appendMsg(m_msg, text, length, 0x35);
-    } else if (rule->m_rule < 3) {
+        msg = m_msg->getMsgData((int)rule->m_timeMinutes % 10 + 0x2B, &size);
+        memcpy(text + length, msg, size);
+        length += size;
+        msg = m_msg->getMsgData(0x35, &size);
+        memcpy(text + length, msg, size);
+        length += size;
+        break;
+    case 1:
+        m_msg->printIndex(0xE, 7);
+        if (rule->m_stockCount >= 10) {
+            msg = m_msg->getMsgData((int)rule->m_stockCount / 10 + 0x2B, &size);
+            memcpy(text, msg, size);
+            length = size;
+        }
+        msg = m_msg->getMsgData((int)rule->m_stockCount % 10 + 0x2B, &size);
+        memcpy(text + length, msg, size);
+        length += size;
+        msg = m_msg->getMsgData(0x36, &size);
+        memcpy(text + length, msg, size);
+        length += size;
+        break;
+    case 2:
         m_msg->printIndex(0xE, 8);
-        if (rule->m_timeMinutes > 9) {
-            length = appendMsg(m_msg, text, 0, rule->m_timeMinutes / 10 + 0x2B);
+        if (rule->m_timeMinutes >= 10) {
+            msg = m_msg->getMsgData((int)rule->m_timeMinutes / 10 + 0x2B, &size);
+            memcpy(text, msg, size);
+            length = size;
         }
-        length = appendMsg(m_msg, text, length, rule->m_timeMinutes % 10 + 0x2B);
-        length = appendMsg(m_msg, text, length, 0x35);
+        msg = m_msg->getMsgData((int)rule->m_timeMinutes % 10 + 0x2B, &size);
+        memcpy(text + length, msg, size);
+        length += size;
+        msg = m_msg->getMsgData(0x35, &size);
+        memcpy(text + length, msg, size);
+        length += size;
+        break;
     }
     tourPrintData(m_msg, 0xF, text, length);
     m_msg->printIndex(0x10, 0x27);
 
     // The way the stages are picked
-    muTourData* data = getTourData();
-    MuObject* icon = m_objs[OBJ_STAGE_ICON];
-    int matId;
-    if (data->m_stageMode == 1) {
+    switch (getTourData()->m_stageMode) {
+    case 1:
         m_msg->printIndex(0x11, 0x29);
-        matId = icon->m_resMdl.GetResMat("iconM")->m_id;
-        icon->changeMaterialTex(matId, "MenSelmapIcon.60", NULL);
-    } else if (data->m_stageMode == 0) {
+        {
+            MuObject* icon = m_objs[OBJ_STAGE_ICON];
+            const char* name = "MenSelmapIcon.60";
+            const char* matName = "iconM";
+            nw4r::g3d::ResMat mat = icon->m_resMdl.GetResMat(matName);
+            icon->changeMaterialTex(mat->m_id, name, NULL);
+        }
+        break;
+    case 0:
         m_msg->printIndex(0x11, 0x28);
-        matId = icon->m_resMdl.GetResMat("iconM")->m_id;
-        icon->changeMaterialTex(matId, "MenSelmapIcon.61", NULL);
-    } else if (data->m_stageMode < 3) {
+        {
+            MuObject* icon = m_objs[OBJ_STAGE_ICON];
+            const char* name = "MenSelmapIcon.61";
+            const char* matName = "iconM";
+            nw4r::g3d::ResMat mat = icon->m_resMdl.GetResMat(matName);
+            icon->changeMaterialTex(mat->m_id, name, NULL);
+        }
+        break;
+    case 2: {
         int frame;
-        if (data->m_stageFlag == 1) {
+        if (getTourData()->m_stageFlag == 1) {
             frame = 0x3E;
         } else {
             int stageKind = exchangeSrStageKindToMuStageKind__6muMenuFiii(*reinterpret_cast<u16*>(reinterpret_cast<char*>(g_GameGlobal->m_selStageData) + 0x22));
@@ -2180,8 +2269,12 @@ void muTourRuleTask::drawAllConf() {
         }
         char name[32];
         sprintf(name, "MenSelmapIcon.%02d", frame);
-        matId = icon->m_resMdl.GetResMat("iconM")->m_id;
-        icon->changeMaterialTex(matId, name, NULL);
+        MuObject* icon = m_objs[OBJ_STAGE_ICON];
+        const char* matName = "iconM";
+        nw4r::g3d::ResMat mat = icon->m_resMdl.GetResMat(matName);
+        icon->changeMaterialTex(mat->m_id, name, NULL);
+        break;
+    }
     }
     m_msg->printIndex(0x12, 0x2A);
 }
@@ -2219,36 +2312,29 @@ void muTourRuleTask::setGlobalData() {
     }
 }
 
+// HYPOTHESIS: an inlined creator like muNameTask::create.
+static inline muTourPanelCtrlTask* create(MuObject* object, void* arg) {
+    return new (Heaps::MenuInstance) muTourPanelCtrlTask(object, arg);
+}
 
 // Makes the models of the menu, puts the texts on them and gets the groups of the scene ready.
 void muTourRuleTask::initMdlData() {
-    // The number of the model of each object (MenTrnRule<number>_TopN), the draw priorities of the later ones and the colors
-    // of the texts of the screen.
     const int modelNo[19] = {0, 1, 10, 11, 30, 31, 32, 33, 41, 42, 40, 50, 51, 53, 54, 55, 57, 58, 56};
-    const int priority[9] = {0x1D, 0x12, 0x13, 0x1F, 0x11, 0x1F, 0x12, 0x1F, 0x1C};
-    const u8 textColor[19][3] = {
-        {200, 200, 200}, {232, 232, 232}, {10, 80, 160}, {10, 80, 160}, {0, 0, 0}, {255, 255, 255}, {95, 108, 168},
-        {95, 108, 168}, {255, 255, 255}, {255, 255, 255}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0},
-        {10, 80, 160}, {10, 80, 160}, {10, 80, 160}, {10, 80, 160}, {10, 80, 160},
-    };
-    // The objects that are the base of every group (see below) and how many models the group takes.
-    const int groupCapacity[8] = {6, 1, 1, 1, 12, 1, 0x21, 0x26};
-    const int groupBase[40] = {1, 4, 3, 0xC2, 0xA, 8, 0xC, 0xE};
 
     m_objs[0] = MuObject::create(&m_resRuleA, "MenTrnRule0000_TopN", 0x10, NULL, Heaps::MenuInstance);
     m_objs[1] = MuObject::create(&m_resRuleA, "MenTrnRule0001_TopN", 0x11, NULL, Heaps::MenuInstance);
-    for (int i = 2; i < 8; i++) {
-        char name[16];
+    char name[64];
+    for (int i = 2; i <= 7; i++) {
         sprintf(name, "MenTrnRule%04d_TopN", modelNo[i]);
         m_objs[i] = MuObject::create(&m_resRuleA, name, 0x12, NULL, Heaps::MenuInstance);
     }
-    nw4r::g3d::ScnMdl* warning = m_objs[OBJ_WARNING]->m_scnMdl;
-    warning->SetPriorityDrawOpa(0x20);
-    warning->SetPriorityDrawXlu(0x20);
+    MuObject* warning = m_objs[OBJ_WARNING];
+    warning->m_scnMdl->SetPriorityDrawOpa(0x20);
+    warning->m_scnMdl->SetPriorityDrawXlu(0x20);
     m_objs[OBJ_HANDICAP_WND] = MuObject::create(&m_resC, "MenTrnRule0041_TopN", 0x20, NULL, Heaps::MenuInstance);
     m_objs[OBJ_HANDICAP_LIST] = MuObject::create(&m_resC, "MenTrnRule0042_TopN", 0x21, NULL, Heaps::MenuInstance);
-    for (int i = 10; i < 19; i++) {
-        char name[16];
+    const int priority[9] = {0x1D, 0x12, 0x13, 0x1F, 0x11, 0x1F, 0x12, 0x1F, 0x1C};
+    for (int i = 10; i <= 18; i++) {
         sprintf(name, "MenTrnRule%04d_TopN", modelNo[i]);
         m_objs[i] = MuObject::create(&m_resRuleA, name, priority[i - 10], NULL, Heaps::MenuInstance);
     }
@@ -2261,16 +2347,11 @@ void muTourRuleTask::initMdlData() {
 
     // The faces of the fighters in the picker
     for (u32 i = 0; i < (u32)m_charCount; i++) {
-        MuObject* face = MuObject::create(&m_resRuleA, "MenTrnFace0000_TopN", 0x15, &m_resCharaFace, Heaps::MenuInstance);
-        m_objs[OBJ_CHAR_FACES + i] = face;
-        face->changeTexPatAnimNIf("MenTrnFace0000_TopN__0");
-        face->setUpdateRateFlg(0.0f, 4);
-        int selchk = exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[i]);
-        if (selchk < 0x28) {
-            face->setFrameTex((float)getStockIconBase(selchk));
-        } else {
-            face->setFrameTex(501.0f);
-        }
+        m_objs[OBJ_CHAR_FACES + i] =
+            MuObject::create(&m_resRuleA, "MenTrnFace0000_TopN", 0x15, &m_resCharaFace, Heaps::MenuInstance);
+        m_objs[OBJ_CHAR_FACES + i]->changeTexPatAnimNIf("MenTrnFace0000_TopN__0");
+        m_objs[OBJ_CHAR_FACES + i]->setUpdateRateFlg(0.0f, 4);
+        setStockIcon(m_objs[OBJ_CHAR_FACES + i], exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[i]));
     }
     for (int i = 0; i < 9; i++) {
         m_objs[OBJ_COLOR_ICONS + i] = MuObject::create(&m_resRuleA, "MenTrnFace0001_TopN", 0x1E, &m_resStockFace, Heaps::MenuInstance);
@@ -2291,7 +2372,7 @@ void muTourRuleTask::initMdlData() {
     m_msg->attachScnMdlSimple(7, m_objs[OBJ_PAGING]->m_sceneModel, 1, 1.0f / 18.0f);
     m_msg->attachScnMdlSimple(8, m_objs[OBJ_CPU_LEVEL]->m_sceneModel, 0, 1.0f / 18.0f);
     m_msg->attachScnMdlSimple(9, m_objs[OBJ_CPU_LEVEL]->m_sceneModel, 1, 1.0f / 18.0f);
-    for (u32 i = 0; i < 4; i++) {
+    for (int i = 0; i < 4; i++) {
         m_msg->attachScnMdlSimple(i + 10, m_objs[OBJ_STAGE_MODE]->m_sceneModel, i, 1.0f / 16.0f);
         m_msg->setAlignMode(i + 10, MuMsg::Align_Center);
         m_msg->setFontWidthModeAuto(i + 10);
@@ -2306,7 +2387,12 @@ void muTourRuleTask::initMdlData() {
     }
     m_msg->attachScnMdlSimple(0x12, m_objs[OBJ_RULE_CONFIRM]->m_sceneModel, 0, 1.0f / 16.0f);
     m_msg->setAlignMode(0x12, MuMsg::Align_Left);
-    for (u32 i = 0; i < 0x13; i++) {
+    const u8 textColor[19][3] = {
+        {200, 200, 200}, {232, 232, 232}, {10, 80, 160}, {10, 80, 160}, {0, 0, 0}, {255, 255, 255}, {95, 108, 168},
+        {95, 108, 168}, {255, 255, 255}, {255, 255, 255}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0},
+        {10, 80, 160}, {10, 80, 160}, {10, 80, 160}, {10, 80, 160}, {10, 80, 160},
+    };
+    for (int i = 0; i < 0x13; i++) {
         m_msg->setAlignMode(i, MuMsg::Align_Center);
         m_msg->setFontWidthModeAuto(i);
         m_msg->setFontColor(i, textColor[i][0], textColor[i][1], textColor[i][2], 0xFF);
@@ -2316,7 +2402,7 @@ void muTourRuleTask::initMdlData() {
 
     // The texts of the slots (the names, then the handicaps), and the text of the level of the CPU
     m_msgSlot->setMsgData(*reinterpret_cast<void**>(reinterpret_cast<char*>(m_msg) + 4));
-    for (u32 i = 0; i < 5; i++) {
+    for (int i = 0; i < 5; i++) {
         m_msgSlot->attachScnMdlSimple(i, m_objs[OBJ_HANDICAP_LIST]->m_sceneModel, i, 1.0f / 16.0f);
         m_msgSlot->setAlignMode(i, MuMsg::Align_Center);
         m_msgSlot->setFontWidthModeAuto(i);
@@ -2336,24 +2422,24 @@ void muTourRuleTask::initMdlData() {
     m_msgCpu->setFontColor(0, 0xFF, 0xFF, 0xFF, 0xFF);
 
     // The balloon of the help
-    muTourPanelCtrlTask* panel = new (Heaps::MenuInstance) muTourPanelCtrlTask(m_objs[OBJ_OPTION], NULL);
+    muTourPanelCtrlTask* panel = create(m_objs[OBJ_OPTION], NULL);
     panel->init();
     m_panel = panel;
 
-    // The groups of the models: each takes the models that are shown together.
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
+    const int groupCapacity[8] = {6, 1, 1, 1, 12, 1, 0x21, 0x26};
+    const int groupBase[40] = {1, 4, 3, 0xC2, 0xA, 8, 0xC, 0xE};
+    u32 size;
     for (int i = 0; i < 8; i++) {
-        u32 size;
         m_mdls[i] = (nw4r::g3d::ScnGroup*)Construct__Q34nw4r3g3d12ScnMdlExpandFP12MEMAllocatorPUliPQ34nw4r3g3d6ScnMdl(
             allocator, &size, groupCapacity[i], m_objs[groupBase[i]]->m_scnMdl);
     }
     for (int i = 0; i < 0x20; i++) {
-        u32 size;
         m_mdls[8 + i] = (nw4r::g3d::ScnGroup*)Construct__Q34nw4r3g3d12ScnMdlExpandFP12MEMAllocatorPUliPQ34nw4r3g3d6ScnMdl(
             allocator, &size, 4, m_objs[OBJ_SLOT_FRAME + i]->m_scnMdl);
     }
     tourPushBack(m_mdls[1], m_objs[5]->m_scnMdl, "pos00");
-    tourPushBack(m_mdls[3], m_objs[9]->m_scnMdl, "pos00");
+    tourPushBack(m_mdls[5], m_objs[9]->m_scnMdl, "pos00");
     tourAttach(m_root, m_objs[0]->m_scnMdl);
     tourAttach(m_root, m_objs[7]->m_scnMdl);
 
@@ -2390,8 +2476,9 @@ void muTourRuleTask::initMdlData() {
     m_objs[OBJ_SLOT_CURSOR]->changeClrAnimNIf("MenTrnRule0053_TopN__0");
     m_objs[OBJ_SLOT_CURSOR]->changeVisAnimNIf("MenTrnRule0053_TopN__0");
     m_objs[OBJ_SLOT_CURSOR]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
-    m_objs[OBJ_SLOT_CURSOR]->m_scnMdl->SetPriorityDrawOpa(0x1F);
-    m_objs[OBJ_SLOT_CURSOR]->m_scnMdl->SetPriorityDrawXlu(0x1F);
+    MuObject* cursor = m_objs[OBJ_SLOT_CURSOR];
+    cursor->m_scnMdl->SetPriorityDrawOpa(0x1F);
+    cursor->m_scnMdl->SetPriorityDrawXlu(0x1F);
 
     for (int i = 0; i < 0x20; i++) {
         m_objs[OBJ_SLOT_FACE + i]->changeTexPatAnimNIf("MenTrnFace0000_TopN__0");
@@ -2403,18 +2490,7 @@ void muTourRuleTask::initMdlData() {
         m_objs[OBJ_SLOT_FRAME + i]->setFrameTex((float)(i + 1));
         m_objs[OBJ_SLOT_HANDICAP + i]->changeTexPatAnimNIf("MenTrnRule0059_TopN__0");
         m_objs[OBJ_SLOT_HANDICAP + i]->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
-        nw4r::g3d::ScnMdl* face = m_objs[OBJ_SLOT_FACE + i]->m_scnMdl;
-        nw4r::g3d::ScnMdl* icon = m_objs[OBJ_SLOT_ICON + i]->m_scnMdl;
-        nw4r::g3d::ScnMdl* handicap = m_objs[OBJ_SLOT_HANDICAP + i]->m_scnMdl;
-        nw4r::g3d::ScnGroup* group = m_mdls[8 + i];
-        group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(face));
-        group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(icon));
-        group->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(handicap));
-        if (m_slots[i].m_kind < 2 && m_slots[i].m_kind >= 0) {
-            tourPushBack(group, face, "pos00");
-            tourPushBack(group, icon, "pos01");
-            tourPushBack(group, handicap, "pos02");
-        }
+        resetSlotModels(this, i);
     }
 
     m_objs[OBJ_COLOR_CURSOR + 1]->changeVisAnimNIf("MenTrnRule0056_TopN__0");
@@ -2422,11 +2498,11 @@ void muTourRuleTask::initMdlData() {
     m_objs[OBJ_COLOR_CURSOR + 1]->setFrameVisible(1.0f);
     m_objs[OBJ_CHAR_FRAME]->changeNodeAnimNIf("MenTrnRule0054_TopN__0");
     m_objs[OBJ_CHAR_FRAME]->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
-    if (m_charCount < 0x13) {
+    if ((u32)m_charCount < 0x13) {
         m_objs[OBJ_CHAR_FRAME]->setFrameNode(0.0f);
-    } else if (m_charCount < 0x15) {
+    } else if ((u32)m_charCount < 0x15) {
         m_objs[OBJ_CHAR_FRAME]->setFrameNode(1.0f);
-    } else if (m_charCount < 0x17) {
+    } else if ((u32)m_charCount < 0x17) {
         m_objs[OBJ_CHAR_FRAME]->setFrameNode(2.0f);
     } else {
         m_objs[OBJ_CHAR_FRAME]->setFrameNode(3.0f);
@@ -2434,42 +2510,28 @@ void muTourRuleTask::initMdlData() {
     m_objs[OBJ_CHAR_CURSOR]->changeClrAnimNIf("MenTrnRule0055_TopN__0");
 
     // The picker puts the fighters in two rows: the even ones in the first row.
-    if ((m_charCount & 1) == 1) {
-        m_charColumns = (m_charCount >> 1) + 1;
+    if (((u32)m_charCount & 1) == 1) {
+        m_charColumns = ((u32)m_charCount >> 1) + 1;
     } else {
-        m_charColumns = m_charCount >> 1;
+        m_charColumns = (u32)m_charCount >> 1;
     }
-    u32 column = 0;
-    int node = 0;
-    for (; column < (u32)m_charColumns; column++, node += 2) {
-        char name[16];
-        sprintf(name, "pos%02d", node);
-        tourPushBack(m_mdls[7], m_objs[OBJ_CHAR_FACES + column]->m_scnMdl, name);
-        int selchk = exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[column]);
-        if (selchk < 0x28) {
-            m_objs[OBJ_CHAR_FACES + column]->setFrameTex((float)getStockIconBase(selchk));
-        } else {
-            m_objs[OBJ_CHAR_FACES + column]->setFrameTex(501.0f);
-        }
+    char nodeName[16];
+    for (u32 column = 0; column < (u32)m_charColumns; column++) {
+        sprintf(nodeName, "pos%02d", column * 2);
+        tourPushBack(m_mdls[7], m_objs[OBJ_CHAR_FACES + column]->m_scnMdl, nodeName);
+        setStockIcon(m_objs[OBJ_CHAR_FACES + column], exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[column]));
     }
-    for (; column < (u32)(m_charCount - 1); column++) {
-        char name[16];
-        sprintf(name, "pos%02d", (column - m_charColumns) * 2 + 1);
-        tourPushBack(m_mdls[7], m_objs[OBJ_CHAR_FACES + column]->m_scnMdl, name);
-        int selchk = exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[column]);
-        if (selchk < 0x28) {
-            m_objs[OBJ_CHAR_FACES + column]->setFrameTex((float)getStockIconBase(selchk));
-        } else {
-            m_objs[OBJ_CHAR_FACES + column]->setFrameTex(501.0f);
-        }
+    for (u32 i = m_charColumns; i < (u32)(m_charCount - 1); i++) {
+        sprintf(nodeName, "pos%02d", (i - m_charColumns) * 2 + 1);
+        tourPushBack(m_mdls[7], m_objs[OBJ_CHAR_FACES + i]->m_scnMdl, nodeName);
+        setStockIcon(m_objs[OBJ_CHAR_FACES + i], exchangeMuCharKindToMuSelchkind__6muMenuFiii(m_charList[i]));
     }
-    char name[16];
-    sprintf(name, "pos%02d", (m_charCount - m_charColumns) * 2 - 1);
-    tourPushBack(m_mdls[7], m_objs[OBJ_CHAR_FACES + m_charCount - 1]->m_scnMdl, name);
-    m_objs[OBJ_CHAR_FACES + m_charCount - 1]->setFrameTex(501.0f);
+    sprintf(nodeName, "pos%02d", (m_charCount - m_charColumns) * 2 - 1);
+    tourPushBack(m_mdls[7], m_objs[OBJ_CHAR_FACES - 1 + (u32)m_charCount]->m_scnMdl, nodeName);
+    m_objs[OBJ_CHAR_FACES - 1 + (u32)m_charCount]->setFrameTex(501.0f);
 
-    tourPushBack(m_mdls[4], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[5]), "pos00");
-    tourPushBack(m_mdls[4], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[6]), "pos01");
+    tourPushBack(m_mdls[4], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[6]), "pos00");
+    tourPushBack(m_mdls[4], reinterpret_cast<nw4r::g3d::ScnMdl*>(m_mdls[7]), "pos01");
     tourPushBack(m_mdls[4], m_objs[OBJ_COLOR_CURSOR + 1]->m_scnMdl, "pos01");
     m_objs[OBJ_STAGE_MODE]->changeAnimN(0, 3, false, false);
     m_objs[OBJ_STAGE_MODE]->changeAnimN(0, 0x10, true, false);

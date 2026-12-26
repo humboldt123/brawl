@@ -2,6 +2,8 @@
 #include <cm/cm_subject.h>
 #include <nw4r/ut.h>
 #include <cm/cm_camera_controller.h>
+#include <gf/gf_camera.h>
+#include <math.h>
 #include <sr/sr_common.h>
 
 cmSubjectList lbl_8049DEDC;
@@ -142,6 +144,31 @@ void cmSubject::updateDispStatus() {
     } else {
         m_isLoupeTarget = 0;
     }
+}
+
+// The debug outline of the subject: the scaled camera range, the range and the target range.
+// The line calls are compiled out of the game; only the corners are left.
+void cmSubject::draw(float scale) {
+    Vec3f corners[5];
+    gfCameraManager::getManager();
+    gfCameraManager::getManager()->m_cameras[0].setGX();
+    if ((float)fabs(scale - 1.0f) > 0.00001f) {
+        corners[0] = Vec3f(m_pos.m_x + m_range.m_left * scale, m_pos.m_y + m_range.m_up * scale, 0.0f);
+        corners[1] = Vec3f(m_pos.m_x + m_range.m_left * scale, m_pos.m_y + m_range.m_down * scale, 0.0f);
+        corners[2] = Vec3f(m_pos.m_x + m_range.m_right * scale, m_pos.m_y + m_range.m_down * scale, 0.0f);
+        corners[3] = Vec3f(m_pos.m_x + m_range.m_right * scale, m_pos.m_y + m_range.m_up * scale, 0.0f);
+        corners[4] = corners[0];
+    }
+    corners[0] = Vec3f(m_pos.m_x + m_range.m_left, m_pos.m_y + m_range.m_up, 0.0f);
+    corners[1] = Vec3f(m_pos.m_x + m_range.m_left, m_pos.m_y + m_range.m_down, 0.0f);
+    corners[2] = Vec3f(m_pos.m_x + m_range.m_right, m_pos.m_y + m_range.m_down, 0.0f);
+    corners[3] = Vec3f(m_pos.m_x + m_range.m_right, m_pos.m_y + m_range.m_up, 0.0f);
+    corners[4] = corners[0];
+    corners[0] = Vec3f(m_pos.m_x + m_60.m_left, m_pos.m_y + m_60.m_up, 0.0f);
+    corners[1] = Vec3f(m_pos.m_x + m_60.m_left, m_pos.m_y + m_60.m_down, 0.0f);
+    corners[2] = Vec3f(m_pos.m_x + m_60.m_right, m_pos.m_y + m_60.m_down, 0.0f);
+    corners[3] = Vec3f(m_pos.m_x + m_60.m_right, m_pos.m_y + m_60.m_up, 0.0f);
+    corners[4] = corners[0];
 }
 
 // TODO: clean up, give variables real names

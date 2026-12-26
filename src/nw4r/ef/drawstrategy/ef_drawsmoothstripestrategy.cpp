@@ -1,7 +1,7 @@
 #include <revolution/GX/GXGeometry.h>
 #include <nw4r/math/math_types.h>
 #include <types.h>
-// nw4r ef_drawsmoothstripestrategy.cpp (main.dol 0x8017E24C-0x80182760). Partially reconstructed.
+// nw4r ef_drawsmoothstripestrategy.cpp (main.dol 0x8017E24C-0x80182760).
 #include <nw4r/ef.h>
 
 
@@ -460,6 +460,73 @@ void DrawSmoothStripeStrategy::DrawSectionEnd_BSpline(const Vertex& rV0,
     }
 }
 
+// The three weights of a uniform quadratic B-spline
+static inline math::VEC3 CalcBSplineWeight(f32 t) {
+    f32 t2 = t * t;
+    return math::VEC3(0.5f + (0.5f * t2 - t), 0.5f + (-1.0f * t2 + t), 0.5f * t2);
+}
+
+static inline DrawSmoothStripeStrategy::VertexTube
+CalcBSplineVertexTube(const math::VEC3& rWeight, const DrawSmoothStripeStrategy::VertexTube& rV0,
+                      const DrawSmoothStripeStrategy::VertexTube& rV1,
+                      const DrawSmoothStripeStrategy::VertexTube& rV2) {
+    DrawSmoothStripeStrategy::VertexTube vertex;
+    vertex.mCenter = rV0.mCenter * rWeight.x + rV1.mCenter * rWeight.y + rV2.mCenter * rWeight.z;
+    vertex.mX = rV0.mX * rWeight.x + rV1.mX * rWeight.y + rV2.mX * rWeight.z;
+    vertex.mZ = rV0.mZ * rWeight.x + rV1.mZ * rWeight.y + rV2.mZ * rWeight.z;
+    vertex.mTexCoord = rV0.mTexCoord * rWeight.x + rV1.mTexCoord * rWeight.y + rV2.mTexCoord * rWeight.z;
+    return vertex;
+}
+
+static inline void SendTubePosition(const DrawSmoothStripeStrategy::VertexTube& rVertex, f32 sin, f32 cos) {
+    GXPosition(rVertex.mX * cos + rVertex.mZ * sin + rVertex.mCenter);
+}
+
+// Sends one tube vertex: a point of the cross section's ellipse, and its texture coordinate if there is one.
+static inline void SendTubeVertex(const DrawSmoothStripeStrategy::VertexTube& rVertex, f32 sin, f32 cos, int param,
+                                  f32 step, int i) {
+    SendTubePosition(rVertex, sin, cos);
+    if (param & 1) {
+        GXTexCoord2f32(step * i, rVertex.mTexCoord);
+    }
+}
+
+void DrawSmoothStripeStrategy::DrawSectionTube_BSpline(int numDiv, int option, const VertexTube& rV0,
+                                                       const VertexTube& rV1, const VertexTube& rV2, int param,
+                                                       const Trigonometric* pTrig) {
+    f32 step = 1.0f / (f32)numDiv;
+    f32 texStep = 1.0f / (f32)option;
+
+    math::VEC3 weight = CalcBSplineWeight(0.0f);
+    VertexTube prev;
+    VertexTube cur = CalcBSplineVertexTube(weight, rV0, rV1, rV2);
+
+    for (int div = 1; div <= numDiv; div++) {
+        prev = cur;
+        f32 t = div * step;
+        weight = CalcBSplineWeight(t);
+        cur = CalcBSplineVertexTube(weight, rV0, rV1, rV2);
+
+        GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT0, option * 2 + 2);
+
+        if (param & 4) {
+            for (int i = 0; i <= option; i++) {
+                f32 sin = pTrig[i].mSin;
+                f32 cos = pTrig[i].mCos;
+                SendTubeVertex(prev, sin, cos, param, texStep, i);
+                SendTubeVertex(cur, sin, cos, param, texStep, i);
+            }
+        } else {
+            for (int i = 0; i <= option; i++) {
+                f32 sin = pTrig[i].mSin;
+                f32 cos = pTrig[i].mCos;
+                SendTubeVertex(cur, sin, cos, param, texStep, i);
+                SendTubeVertex(prev, sin, cos, param, texStep, i);
+            }
+        }
+    }
+}
+
 void DrawSmoothStripeStrategy::DrawSmoothStripeTube_BSpline_ConnectNone(
     AheadContextStripe* pContext, int numDiv, int param) {
 
@@ -714,6 +781,169 @@ void DrawSmoothStripeStrategy::DrawSmoothStripeTube_BSpline_ConnectEmitter(
                             pContext->mTrigonometric);
 }
 
+// Builds the matrix that takes a stripe's cross section to a particle, and keeps the section's axis for the next one.
+static inline void CalcParticleMtx(math::MTX34* pMtx, DrawSmoothStripeStrategy::AheadContextStripe* pContext, int param,
+                                   Particle* pParticle, math::VEC3* pAxisY) {
+    f32 sqMag;
+    math::VEC3 axisZ;
+    math::VEC3 axisX;
+
+    if (!(param & 2)) {
+        math::VEC3Cross(&axisX, pAxisY, &pParticle->mPrevAxis);
+    } else {
+        math::VEC3Cross(&axisX, pAxisY, &pContext->mScreenAxisZ);
+    }
+
+    sqMag = math::VEC3Dot(&axisX, &axisX);
+    if (!NormalizeBySqMag(&axisX, sqMag)) {
+        axisX = pContext->mEmitterAxisX;
+    }
+
+    math::VEC3Cross(&axisZ, &axisX, pAxisY);
+    sqMag = math::VEC3Dot(&axisZ, &axisZ);
+    NormalizeBySqMag(&axisZ, sqMag);
+
+    pParticle->mPrevAxis = axisZ;
+
+    const math::VEC3& rPos = pParticle->mParameter.mPosition;
+    f32 b23 = rPos.z, b22 = axisZ.z, b21 = pAxisY->z, b20 = axisX.z;
+    f32 b13 = rPos.y, b12 = axisZ.y, b11 = pAxisY->y, b10 = axisX.y;
+    f32 b03 = rPos.x, b02 = axisZ.x, b01 = pAxisY->x, b00 = axisX.x;
+    pMtx->_01 = b01;
+    pMtx->_00 = b00;
+    pMtx->_02 = b02;
+    pMtx->_03 = b03;
+    pMtx->_10 = b10;
+    pMtx->_11 = b11;
+    pMtx->_12 = b12;
+    pMtx->_13 = b13;
+    pMtx->_20 = b20;
+    pMtx->_21 = b21;
+    pMtx->_22 = b22;
+    pMtx->_23 = b23;
+}
+
+// Keeps a particle's cross-section axis up to date without drawing it.
+static inline void UpdateParticleAxis(DrawSmoothStripeStrategy::AheadContextStripe* pContext, int param,
+                                      Particle* pParticle, math::VEC3* pAxisY) {
+    math::MTX34 mtx;
+    CalcParticleMtx(&mtx, pContext, param, pParticle, pAxisY);
+}
+
+// Draws one flat ribbon, joined at its ends as the emitter asks.
+static inline void DrawSmoothStripe(DrawSmoothStripeStrategy* pStrategy,
+                                    DrawSmoothStripeStrategy::AheadContextStripe* pContext, int numDiv, int param,
+                                    const math::VEC3& rVertex0, const math::VEC3& rVertex1) {
+    switch (pContext->mCommon.mParticleManager->mResource->GetEmitterDrawSetting()->typeOption2 & 7) {
+    case EmitterDrawSetting::ASSIST_ST_NORMAL:
+    default:
+        pStrategy->DrawSmoothStripe_BSpline_ConnectNone(pContext, numDiv, param, rVertex0, rVertex1);
+        break;
+    case EmitterDrawSetting::ASSIST_ST_CROSS:
+        pStrategy->DrawSmoothStripe_BSpline_ConnectRing(pContext, numDiv, param, rVertex0, rVertex1);
+        break;
+    case EmitterDrawSetting::ASSIST_ST_BILLBOARD:
+        pStrategy->DrawSmoothStripe_BSpline_ConnectEmitter(pContext, numDiv, param, rVertex0, rVertex1);
+        break;
+    }
+}
+
+void DrawSmoothStripeStrategy::Draw(const DrawInfo& rInfo, ParticleManager* pManager) {
+    int count = pManager->mActivityList.mNumActive;
+    const EmitterDrawSetting& rSetting = *pManager->mResource->GetEmitterDrawSetting();
+
+    if (count == 0) {
+        return;
+    }
+
+    AheadContextStripe context(*rInfo.GetViewMtx(), pManager);
+
+    // Particles that have not been drawn yet carry an axis component above 1.
+    math::VEC3 initialAxis = GetInitialPrevAxis(rSetting, context);
+    for (Particle* pIt = GetYoungestParticle(pManager); pIt != NULL; pIt = GetElderParticle(pManager, pIt)) {
+        if (pIt->mPrevAxis.x <= 1.0f) {
+            break;
+        }
+        pIt->mPrevAxis = initialAxis;
+    }
+
+    int param = (rSetting.typeOption == EmitterDrawSetting::ASSIST_ST_BILLBOARD ? 2 : 0) | ((rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER) != 0 ? 4 : 0);
+    int assist = rSetting.typeOption2 & 7;
+    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
+
+    if ((assist == EmitterDrawSetting::ASSIST_ST_CROSS && count < 3) ||
+        (assist == EmitterDrawSetting::ASSIST_ST_NORMAL && count < 2)) {
+        // Too few particles for a stripe: only keep their axes up to date.
+        CalcAheadFuncStripe pCalcAhead = reinterpret_cast<CalcAheadFuncStripe>(GetCalcAheadFunc(pManager));
+        GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
+        GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
+
+        for (Particle* pIt = pGetFirst(pManager); pIt != NULL; pIt = pGetNext(pManager, pIt)) {
+            math::VEC3 axisY;
+            pCalcAhead(&axisY, &context, pIt);
+            UpdateParticleAxis(&context, param, pIt, &axisY);
+        }
+        return;
+    }
+
+    const EmitterDrawSetting& rManagerSetting = *pManager->mResource->GetEmitterDrawSetting();
+    InitTexture(rManagerSetting);
+    InitTev(rManagerSetting, rInfo);
+    InitColor(pManager, rManagerSetting, rInfo);
+
+    GXEnableTexOffsets(GX_TEXCOORD0, TRUE, TRUE);
+
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    if (mNumTexmap > 0) {
+        GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+    }
+
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+    GXSetCurrentMtx(GX_PNMTX0);
+
+    param |= mNumTexmap != 0;
+
+    math::MTX34 posMtx;
+    math::MTX34Mult(&posMtx, rInfo.GetViewMtx(), &context.mCommon.mParticleManagerMtx);
+    GXLoadPosMtxImm(posMtx, GX_PNMTX0);
+
+    if (param & 2) {
+        math::MTX34 inverse;
+        if (math::MTX34Inv(&inverse, &posMtx)) {
+            context.mScreenAxisZ = math::VEC3(inverse._02, inverse._12, inverse._22);
+        } else {
+            context.mScreenAxisZ = math::VEC3(0.0f, 0.0f, 1.0f);
+        }
+    }
+
+    Particle* pFirst = GetGetFirstDrawParticleFunc(rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER)(pManager);
+    SetupGP(pFirst, rSetting, rInfo, true, false);
+
+    int numDiv = rSetting.typeOption1;
+    if (numDiv == 0) {
+        numDiv = 1;
+    }
+
+    static const math::VEC3 xAxis(1.0f, 0.0f, 0.0f);
+    static const math::VEC3 xAxisNeg(-1.0f, 0.0f, 0.0f);
+    static const math::VEC3 zAxis(0.0f, 0.0f, 1.0f);
+    static const math::VEC3 zAxisNeg(0.0f, 0.0f, -1.0f);
+
+    switch (rSetting.typeOption) {
+    default:
+        DrawSmoothStripe(this, &context, numDiv, param, xAxis, xAxisNeg);
+        if (rSetting.typeOption == EmitterDrawSetting::ASSIST_ST_CROSS) {
+            DrawSmoothStripe(this, &context, numDiv, param, zAxis, zAxisNeg);
+        }
+        break;
+    case EmitterDrawSetting::ASSIST_ST_TUBE:
+        DrawSmoothStripeTube(&context, numDiv, param);
+        break;
+    }
+}
+
 } // namespace ef
 } // namespace nw4r
 
@@ -788,7 +1018,7 @@ struct Node {
 };
 
 // TODO: clean up, give variables real names
-extern "C" void fn_801811DC(void* a0, Node* a1, int a2, int a3) {
+extern "C" void DrawSmoothStripeTube__Q34nw4r2ef24DrawSmoothStripeStrategyFPQ44nw4r2ef24DrawSmoothStripeStrategy18AheadContextStripeii(void* a0, Node* a1, int a2, int a3) {
     Inner* in = a1->obj->inner;
     int n = in->count;
 

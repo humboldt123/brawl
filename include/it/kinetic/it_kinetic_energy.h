@@ -111,6 +111,16 @@ public:
         m_speed.m_y = y;
     }
     virtual Vec3f getRotation() const { return Vec3f(0.0f, 0.0f, 0.0f); }
+#ifdef IT_KINETIC_ENERGY3F_CLEAR_CHAIN
+    // HYPOTHESIS: overload, as the one-argument one of itKineticEnergyGravity: the normal motion resets the 3D speed and
+    // builds a rotation that is not used.
+    void resetEnergy(const Vec3f& speed, const Vec3f&) { m_speed = speed; }
+    // HYPOTHESIS: overload that resets the planar speed only.
+    void resetEnergy(const Vec2f& speed) {
+        m_speed.m_x = speed.m_x;
+        m_speed.m_y = speed.m_y;
+    }
+#endif
 #ifdef IT_KINETIC_ENERGY3F_CLEAR_CHAIN // BYTES: the original stores Z, Y then X straight into the member
     virtual void clearSpeed() { m_speed.m_x = m_speed.m_y = m_speed.m_z = 0.0f; }
 #else
@@ -176,6 +186,10 @@ public:
     virtual ~itKineticEnergyGravity() { }
     // HYPOTHESIS: the only argument is the new vertical speed (stored as is).
     virtual void resetEnergy(float speed) { m_speed = speed; }
+#ifdef IT_KINETIC_ENERGY3F_CLEAR_CHAIN
+    // HYPOTHESIS: overload, as the one of itKineticEnergy3f.
+    void resetEnergy(const Vec2f& speed) { m_speed = speed.m_y; }
+#endif
     // HYPOTHESIS: parameter order, as itKineticEnergy::updateEnergy(soModuleAccesser*, float).
     virtual void updateEnergy(soModuleAccesser* moduleAccesser, float rate);
 

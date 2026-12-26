@@ -106,6 +106,7 @@ public:
     grCollisionJoint* getJoint(u32 nodeIndex);
     grCollisionLine* getLine(u16 index);
     grCollisionLine* getLine1(u16 index);
+    grCollisionLine* getLine1(u32 index); // HYPOTHESIS: every original caller passes the index without a u16 conversion
     grCollisionLine* getRightLine(grCollisionLine* line);
     grCollisionLine* getLeftLine(grCollisionLine* line);
     grCollisionJoint* getJointByLineId(u32 lineIndex);

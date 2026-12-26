@@ -282,29 +282,38 @@ void grEarthLeaf::getPos(Vec3f* pos, int mode) {
         pos->m_y = 0.0f;
         pos->m_z = 0.0f;
         bool valid;
-        if (m_unk1 == 0xFFFFFFFF || m_nodeIndex == -1) {
-            valid = false;
-        } else {
+        if (m_unk1 != 0xFFFFFFFF && static_cast<u32>(m_nodeIndex) != 0xFFFFFFFF) {
             valid = true;
+        } else {
+            valid = false;
         }
         if (valid) {
             nw4r::g3d::ScnMdlSimple* scnMdl = reinterpret_cast<nw4r::g3d::ScnMdlSimple*>(m_sceneModels[m_unk1]);
             if (scnMdl != NULL) {
-                Matrix mtx;
+                nw4r::math::MTX34 mtx;
                 if (scnMdl->GetScnMtxPos(&mtx, nw4r::g3d::ScnObj::MTX_WORLD, m_nodeIndex)) {
                     Vec3f zero;
                     zero.m_x = 0.0f;
                     zero.m_y = 0.0f;
                     zero.m_z = 0.0f;
                     Vec3f world;
-                    mtx.mulPos(&zero, &world);
-                    pos->m_x = world.m_x;
-                    pos->m_y = world.m_y;
-                    pos->m_z = world.m_z;
-                    if (mode == 1) {
-                        pos->m_x = world.m_x - m_posOffsetWork->m_x;
-                        pos->m_y = world.m_y - m_posOffsetWork->m_y;
-                        pos->m_z = world.m_z - m_posOffsetWork->m_z;
+                    // BYTES: the original calls Matrix::mulPos on the MTX34 it filled, without constructing a Matrix.
+                    reinterpret_cast<Matrix*>(&mtx)->mulPos(&zero, &world);
+                    float x;
+                    float y;
+                    float z;
+                    // MATCH-ONLY: temporaries read z, y, x to reproduce the original copy order.
+                    z = world.m_z;
+                    y = world.m_y;
+                    x = world.m_x;
+                    pos->m_x = x;
+                    pos->m_y = y;
+                    pos->m_z = z;
+                    // BYTES: the original compares the mode unsigned.
+                    if (static_cast<u32>(mode) == 1) {
+                        pos->m_x = x - m_posOffsetWork->m_x;
+                        pos->m_y = y - m_posOffsetWork->m_y;
+                        pos->m_z = z - m_posOffsetWork->m_z;
                     }
                 }
             }
@@ -348,11 +357,11 @@ void grEarthLeaf::getPosPellet(float rate, Vec3f* pos) {
         if (rate < 0.0f) {
             rate = 0.0f;
         }
-        if (1.0f < rate) {
+        if (rate > 1.0f) {
             rate = 1.0f;
         }
-        Vec3f start;
         Vec3f end;
+        Vec3f start;
         switch (m_type) {
         case 1:
             getNodePosition(&start, 0, "ashibaPelletCP1");
@@ -370,21 +379,20 @@ void grEarthLeaf::getPosPellet(float rate, Vec3f* pos) {
             return;
         }
         Vec3f dir;
-        dir.m_x = end.m_x - start.m_x;
-        dir.m_y = end.m_y - start.m_y;
-        dir.m_z = end.m_z - start.m_z;
+        dir = end - start;
         float length = grEarthVecLength(&dir);
         float distance = rate * length;
         dir.normalize();
-        start.m_x = start.m_x + dir.m_x * distance;
-        start.m_y = start.m_y + dir.m_y * distance;
-        start.m_z = start.m_z + dir.m_z * distance;
-        pos->m_x = start.m_x;
-        pos->m_y = start.m_y;
-        pos->m_z = start.m_z;
-        pos->m_x = start.m_x + m_posOffsetWork->m_x;
-        pos->m_y = start.m_y + m_posOffsetWork->m_y;
-        pos->m_z = (start.m_z + m_posOffsetWork->m_z) - 10.0f;
+        dir.m_x *= distance;
+        dir.m_y *= distance;
+        dir.m_z *= distance;
+        Vec3f place = start + dir;
+        pos->m_x = place.m_x;
+        pos->m_y = place.m_y;
+        pos->m_z = place.m_z;
+        pos->m_x = place.m_x + m_posOffsetWork->m_x;
+        pos->m_y = place.m_y + m_posOffsetWork->m_y;
+        pos->m_z = (place.m_z + m_posOffsetWork->m_z) - 10.0f;
     }
 }
 

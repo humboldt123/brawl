@@ -21,23 +21,7 @@ soShakeModuleImpl::soShakeModuleImpl(soModuleAccesser* moduleAccesser, soArray<s
     }
 }
 
-static inline Vec2f getShakeOffset(const soShakeTerm& term, float lr) {
-    Vec2f offset;
-    offset = term.m_data->unk0[term.m_step];
-    return !term.m_flag ? Vec2f(offset.m_x * lr, offset.m_y) :
-        Vec2f(term.m_offset.m_y * (offset.m_x * lr),
-              offset.m_y + -term.m_offset.m_x * (offset.m_x * lr));
-}
-
-bool soShakeModuleImpl::getOffset(Vec2f* offset) {
-    if (isShake() == true) {
-        float lr = m_moduleAccesser->getPostureModule().getLr();
-        if (0.0f == lr) lr = 1.0f;
-        *offset = getShakeOffset(m_terms->at(m_kind), lr);
-        return true;
-    }
-    return soShakeModuleSimple::getOffset(offset);
-}
+soShakeModuleImpl::~soShakeModuleImpl() { }
 
 void soShakeModuleImpl::activate() {
     stop();
@@ -112,6 +96,24 @@ void soShakeModuleImpl::update(bool) {
     }
 }
 
+static inline Vec2f getShakeOffset(const soShakeTerm& term, float lr) {
+    Vec2f offset;
+    offset = term.m_data->unk0[term.m_step];
+    return !term.m_flag ? Vec2f(offset.m_x * lr, offset.m_y) :
+        Vec2f(term.m_offset.m_y * (offset.m_x * lr),
+              offset.m_y + -term.m_offset.m_x * (offset.m_x * lr));
+}
+
+bool soShakeModuleImpl::getOffset(Vec2f* offset) {
+    if (isShake() == true) {
+        float lr = m_moduleAccesser->getPostureModule().getLr();
+        if (0.0f == lr) lr = 1.0f;
+        *offset = getShakeOffset(m_terms->at(m_kind), lr);
+        return true;
+    }
+    return soShakeModuleSimple::getOffset(offset);
+}
+
 bool soShakeModuleImpl::isObserv(char group) {
     return group == 0x1D;
 }
@@ -156,6 +158,3 @@ bool soShakeModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* mo
     }
     return false;
 }
-
-soShakeModuleImpl::~soShakeModuleImpl() { }
-

@@ -23,7 +23,8 @@ struct soCollisionSearchData {
     u32 m_unk14a : 4;    // 0x14
     u32 m_unk14b : 4;
     u32 m_unk14c : 1;
-    u32 m_unk14d : 17;
+    u32 m_logLife : 16;  // frames a logged hit stays in the past log
+    u32 m_isNoTeam : 1;  // HYPOTHESIS: the 0/1 argument after the log life
     u32 m_unk14e : 1;
     u32 m_unk14f : 1;
     u32 m_unk14g : 4;

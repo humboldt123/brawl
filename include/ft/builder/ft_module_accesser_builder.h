@@ -289,8 +289,12 @@ public:
             (void*)&m_heapModuleBuilder,
             (soParamCustomizeModule*)&m_paramCustomizeModuleBuilder,
             (void*)m_glowModuleBuilder.getModule()),
+#if defined(FT_LINK_ORDER) || defined(FT_POKETRAINER_HIT_CATEGORY)
+        m_heapModuleBuilder(fbd.getInstanceHeap(), fbd.getNWModelInstanceHeap(), fbd.getNWMotionInstanceHeap(), fbd.getHeapSlotNo()),
+#else
         // MATCH-ONLY: the comma operator and the pass-through give the two queries the original's saved registers.
         m_heapModuleBuilder(fbd.getInstanceHeap(), ((void)0, fbd.getNWModelInstanceHeap()), fbd.getNWMotionInstanceHeap(), ftPassT(fbd.getHeapSlotNo())),
+#endif
         m_paramCustomizeModuleBuilder(&m_moduleAccsr),
         m_resourceModuleBuilder(
             fbd.getMdlResId(),
@@ -354,7 +358,11 @@ public:
     // The article (weapon) construction from its build data; defined in wn/wn_module_accesser_builder.h.
     soModuleAccesserBuilder(StageObject* owner, const wnModuleAccesserBuildData& bd) WN_ACCESSER_BUILDER_CTOR_ATTR;
 
+#ifdef FT_POKETRAINER_HIT_CATEGORY
+    ~soModuleAccesserBuilder() __attribute__((never_inline)) { } // BYTES: the Pokemon Trainer's destructor calls it
+#else
     ~soModuleAccesserBuilder() { }
+#endif
     soModuleAccesser* getModuleAccesser() { return &m_moduleAccsr; }
 };
 
@@ -371,7 +379,12 @@ public:
     ftModuleAccesserBuilder(const ftFighterBuildData& fbd, StageObject* owner) :
         soModuleAccesserBuilder<BC>(fbd, owner),
         unkTable((const soStatusData*)fbd.getFtData()->uniqStatusData, UniqueStatusCount),
-        unkAnimCmdModuleSubBuilder(&this->m_moduleAccsr, fbd, CommonStatusCount, UniqueStatusCount) {
+#ifdef FT_POKETRAINER_HIT_CATEGORY
+        unkAnimCmdModuleSubBuilder(this->getModuleAccesser(), fbd,
+#else
+        unkAnimCmdModuleSubBuilder(&this->m_moduleAccsr, fbd,
+#endif
+        CommonStatusCount, UniqueStatusCount) {
         this->m_moduleAccsr.getStatusModule().connectStatusDataList(&unkTable);
         // Apply fighter-specific area dimensions before registering the areas.
         soSet<soAreaData>* areas = static_cast<soSet<soAreaData>*>(

@@ -11,54 +11,9 @@ grHitCircleObserverTeam::~grHitCircleObserverTeam() {
     clear();
 }
 
-void grHitCircleObserverTeam::enableHitCircle(bool isEnable, u32 id) {
-    m_current = m_start;
-    bool anyEnabled = false;
-    for (u32 i = 0, count = m_count; i < count; i++) {
-        grHitCircleData* circle = m_current->m_data;
-        if (id == circle->m_id) {
-            circle->m_isEnable = isEnable;
-        }
-        if (m_current->m_data->m_isEnable) {
-            anyEnabled = true;
-        }
-        m_current = m_current->m_next;
-    }
-    m_isEnable = anyEnabled;
-}
-
-void grHitCircleObserverTeam::enableHitCircle(bool isEnable) {
-    m_current = m_start;
-    u32 count = m_count;
-    for (u32 i = 0; i < count; i++) {
-        m_current->m_data->m_isEnable = isEnable;
-        m_current = m_current->m_next;
-    }
-    m_isEnable = isEnable;
-}
-
-void grHitCircleObserverTeam::setPos(Vec2f* pos, u32 id) {
-    m_current = m_start;
-    for (u32 i = 0, count = m_count; i < count; i++) {
-        grHitCircleData* circle = m_current->m_data;
-        if (id == circle->m_id) {
-            float y;
-            float x;
-            x = pos->m_x;
-            y = pos->m_y;
-            circle->m_pos.m_x = x;
-            circle->m_pos.m_y = y;
-            return;
-        }
-        m_current = m_current->m_next;
-    }
-}
-
 // TODO: clean up, give variables real names
 namespace jj_2720E8 {
 extern "C" void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-extern const float lbl_27_rodata_4488;
-extern const float lbl_27_rodata_448C;
 
 struct V2 {
     float x, y;
@@ -77,8 +32,8 @@ struct Elem {
     u8 h;
     Elem() {
         a = 0;
-        p = V2(lbl_27_rodata_4488, lbl_27_rodata_4488);
-        d = lbl_27_rodata_448C;
+        p = V2(0.0f, 0.0f);
+        d = 7.0f;
         e = -1;
         f = 0;
         g = -1;
@@ -128,3 +83,45 @@ extern "C" void fn_27_2720E8(List* self, const Elem& src) {
 }
 }
 
+void grHitCircleObserverTeam::enableHitCircle(bool isEnable, u32 id) {
+    m_current = m_start;
+    bool anyEnabled = false;
+    for (u32 i = 0, count = m_count; i < count; i++) {
+        grHitCircleData* circle = m_current->m_data;
+        if (id == circle->m_id) {
+            circle->m_isEnable = isEnable;
+        }
+        if (m_current->m_data->m_isEnable) {
+            anyEnabled = true;
+        }
+        m_current = m_current->m_next;
+    }
+    m_isEnable = anyEnabled;
+}
+
+void grHitCircleObserverTeam::enableHitCircle(bool isEnable) {
+    m_current = m_start;
+    u32 count = m_count;
+    for (u32 i = 0; i < count; i++) {
+        m_current->m_data->m_isEnable = isEnable;
+        m_current = m_current->m_next;
+    }
+    m_isEnable = isEnable;
+}
+
+void grHitCircleObserverTeam::setPos(Vec2f* pos, u32 id) {
+    m_current = m_start;
+    for (u32 i = 0, count = m_count; i < count; i++) {
+        grHitCircleData* circle = m_current->m_data;
+        if (id == circle->m_id) {
+            float y;
+            float x;
+            x = pos->m_x;
+            y = pos->m_y;
+            circle->m_pos.m_x = x;
+            circle->m_pos.m_y = y;
+            return;
+        }
+        m_current = m_current->m_next;
+    }
+}

@@ -119,7 +119,7 @@ void itArchive::procWait() {
     m_40--;
 }
 
-bool itArchive::isComp() {
+bool itArchive::isComp() const {
     if (m_40 < 0) {
         return true;
     }
@@ -181,11 +181,11 @@ void* itArchive::getAllParam(int index, u32 archiveId) {
 }
 
 void* itArchive::getPublicData(const char* name) {
-    int archiveId = itManager::getInstance()->getItemKindArchiveId(m_itKind);
+    int archiveId = itManager::getInstance()->getItemKindArchiveId(m_itKind, m_itVariation);
     return soArchiveDb::getManager(2)->getPublicAddress(m_paramId, name, 0, 0, archiveId);
 }
 
-nw4r::g3d::ResFileData* itArchive::getResFileFromId(ARCNodeType type, u32 fileIndex, u32 groupId) {
+nw4r::g3d::ResFileData* itArchive::getResFileFromId(ARCNodeType type, u32 fileIndex, u32 groupId) const {
     u32 brresId = m_brresId;
     if (brresId != 0xFFFF) {
         return soArchiveDb::getManager(2)->getResFileFromId(brresId, type, fileIndex, groupId, -1);

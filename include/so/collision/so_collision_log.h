@@ -22,16 +22,28 @@ public:
 #ifdef SO_COLLISION_MANAGER_IMPL
     ~soCollisionLog();
 #endif
+#ifdef SO_ATTACK_PLAIN_OFFSET
+    // BYTES: the damage module copies a log memberwise: these three and the position as words, and no tail byte.
+    int _0;
+    int _4;
+    int _8; // HYPOTHESIS: the id of the collision group (soCollision.cpp writes it)
+#else
     char _spacer[12];
+#endif
     int m_taskId;
-#ifdef SO_COLLISION_MANAGER_IMPL
+#if defined(SO_COLLISION_MANAGER_IMPL) || defined(SO_ATTACK_PLAIN_OFFSET)
     // BYTES: the log pool has no per-element constructor. Vec3f's default constructor is nontrivial.
     float m_pos[3];
 #else
     Vec3f m_pos;
 #endif
+#ifdef SO_ATTACK_PLAIN_OFFSET
+    u16 m_life; // BYTES: copied with lhz
+    u16 m_30;
+#else
     short m_life;
     short m_30;
+#endif
     s8 m_teamNo;
     // HYPOTHESIS: what the collision touched: 0 a hurtbox, 1 a target with its own reaction frame, 2 a shield, 3 a
     // reflector (every reader compares it unsigned).
@@ -45,7 +57,9 @@ public:
     char _40;
     bool _41; // HYPOTHESIS: a flag (soSoundModuleImpl tests it against true)
     char _42;
+#ifndef SO_ATTACK_PLAIN_OFFSET
     char _43[1];
+#endif
 
 }; // size 44
 #endif

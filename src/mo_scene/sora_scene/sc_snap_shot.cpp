@@ -2,24 +2,15 @@
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_scene.h>
 #include <gf/gf_task.h>
-#include <if/if_utility.h>
 #include <memory.h>
 #include <mu/mu_menuroot.h>
 #include <mu/mu_object.h>
+#include <mu/mu_snap_shot.h>
 #include <sc/sc_snap_shot.h>
 #include <snd/snd_bgm.h>
 #include <snd/snd_system.h>
 #include <sr/sr_common.h>
 #include <types.h>
-
-// The viewer of sora_menu_snap_shot.rel (declared in full in mu/mu_snap_shot.h, which has its own view of the scene).
-class muSnapShotTask : public utility::StandardMenu {
-public:
-    static muSnapShotTask* create(scSnapShot* scene);
-};
-
-// Gives the object process of the menu the objects it updates. sora_menu_snap_shot.rel imports it by this name.
-extern "C" void fn_1_7A94(scSnapShot* scene, MuObject** objs, int num);
 
 scSnapShot* scSnapShot::create() {
     return new (Heaps::GlobalMode) scSnapShot("scSnapShot");
@@ -63,8 +54,8 @@ s32 scSnapShot::exit() {
     return 0;
 }
 
-extern "C" void fn_1_7A94(scSnapShot* scene, MuObject** objs, int num) {
-    muObjProcessTask* objProcess = scene->m_work->m_objProcess;
+void scSnapShot::setMotionObj(MuObject** objs, int num) {
+    muObjProcessTask* objProcess = m_work->m_objProcess;
     objProcess->m_objs = objs;
     objProcess->m_count = num;
 }

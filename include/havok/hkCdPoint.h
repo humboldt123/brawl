@@ -21,7 +21,7 @@ struct hkCdPointCollector {
     HK_DECLARE_SIZED_DELETE(0x1d)
     hkCdPointCollector() : m_earlyOutDistance(HK_REAL_MAX) {}
     virtual ~hkCdPointCollector() {}
-    virtual void addCdPoint(hkCdPoint* point) = 0; // HYPOTHESIS: name from the map
+    virtual void addCdPoint(const hkCdPoint* point) = 0; // HYPOTHESIS: name from the map
 
     // 0x04 (the closest-point collectors keep their best distance here). BYTES: hkSimdReal, the aligned typedef:
     // constructing a collector stores a value of that type, which turns copy propagation off in the function (the

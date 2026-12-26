@@ -8,6 +8,7 @@
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_shutdown_manager.h>
 #include <gm/gm_global.h>
+#include <gm/gm_stage_edit_data.h>
 #include <if/if_snap_save.h>
 #include <memory.h>
 #include <mu/mu_msg.h>
@@ -141,11 +142,11 @@ IfSnapSaveTask* IfSnapSaveTask::create(nw4r::g3d::ResFile* resFile, nw4r::g3d::R
     return task;
 }
 
-// HYPOTHESIS: IfSnapSaveTask::create for a replay (0x800F18C4, still fn_: IfMngr calls it by that name).
-extern "C" IfSnapSaveTask* fn_800F18C4(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
-                                       nw4r::g3d::ScnGroup* scnGroup, int drawPriority, IfSnapSaveFileData* data,
-                                       void* unkA4, Heaps::HeapType heap, Heaps::HeapType heap2,
-                                       Heaps::HeapType dataHeap) {
+// HYPOTHESIS: the one for a file that exists already.
+IfSnapSaveTask* IfSnapSaveTask::create(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
+                                       nw4r::g3d::ScnGroup* scnGroup, int drawPriority, void* fileData, void* unkA4,
+                                       Heaps::HeapType heap, Heaps::HeapType heap2, Heaps::HeapType dataHeap) {
+    IfSnapSaveFileData* data = static_cast<IfSnapSaveFileData*>(fileData);
     static const u8 kinds[4] = { 0xFF, 0, 1, 2 };
     IfSnapSaveTask* task = new (heap) IfSnapSaveTask();
     Heaps::HeapType sectionHeap = dataHeap;
@@ -433,13 +434,12 @@ void IfSnapSaveTask::printMediaStatus(u32 msgIndex, u32 lineIndex, s32 status, u
     }
 }
 
-// HYPOTHESIS: IfSnapSaveTask::getState (0x800F2894, still fn_: IfMngr calls it by that name).
-extern "C" s32 fn_800F2894(IfSnapSaveTask* task) {
-    if (task->m_step != 0) {
+s32 IfSnapSaveTask::getState() {
+    if (m_step != 0) {
         return 0;
     }
-    if (fn_800C39D8(task->m_collection)) {
-        return task->m_result;
+    if (fn_800C39D8(m_collection)) {
+        return m_result;
     }
     return 0;
 }
@@ -690,6 +690,92 @@ void IfSnapSaveTask::photoStepSavingInit(IfSnapSaveTask* task) {
     task->unk98 = 0;
     task->m_scanEnable = false;
     g_gfShutdownManager.unkD = false;
+}
+
+// HYPOTHESIS: returns the data block of a save section (nt_etc_checkdata.o).
+extern "C" u32 fn_80153810(nteSection* section);
+void gmAddStageEditCount(u32 count);
+// BYTES: the key is passed by value in the symbol, but the original hands over the record's own key without a copy.
+extern "C" void overwriteIf1000__12muCollectionFQ212muCollection7FileKeyii(muCollection* collection,
+                                                                          const muCollection::FileKey* key, int size,
+                                                                          int unk);
+
+// The save step: the confirmed snapshot, replay or stage is written through the collection (an edited stage that was
+// already saved is overwritten), and the result of the request picks the next step.
+s32 IfSnapSaveTask::photoStepSavingMain(IfSnapSaveTask* task) {
+    gmStageEditData* stageEdit;
+    bool isSaved;
+    u32 data;
+    u32 size;
+    switch (task->unk98) {
+    case 0:
+        if (g_gfHomeMenu->setBan(1, 5) && task->m_collection->m_busy == 0) {
+            if (task->unkD8 != 0) {
+                gmStageEditData* stageEdit = g_GameGlobal->m_stageEditData;
+                stageEdit->m_isNew = (task->unk68 == 0) == (stageEdit->m_cursor == 0);
+                task->unkD8 = stageEdit->m_isNew;
+            }
+            data = fn_80153810(&task->m_section);
+            size = task->m_section.getSize();
+            if (task->unkD8 != 0) {
+                overwriteIf1000__12muCollectionFQ212muCollection7FileKeyii(
+                    task->m_collection,
+                    reinterpret_cast<muCollection::FileKey*>(&g_GameGlobal->m_stageEditData->m_cursor), data, size);
+            } else {
+                // HYPOTHESIS: the arguments are the drive, the data and its size (see mu/mu_collection.h).
+                task->m_collection->write(reinterpret_cast<void*>(task->unk68 != 0), data, size);
+            }
+            task->unk98 = 1;
+        }
+        break;
+    case 1:
+        if (task->m_collection->m_busy == 0) {
+            stageEdit = g_GameGlobal->m_stageEditData;
+            isSaved = task->m_collection->m_result == 0;
+            if (task->unkD8 != 0 && isSaved) {
+                task->m_collection->erase(*reinterpret_cast<muCollection::FileKey*>(&stageEdit->m_cursor));
+                task->unk98 = 2;
+            } else {
+                task->m_scanEnable = true;
+                task->unk98 = 3;
+            }
+            if (isSaved || task->m_collection->m_result == 1) {
+                if (task->m_kind == 2 && task->unkD8 == 0) {
+                    gmAddStageEditCount(1);
+                }
+                if (isSaved) {
+                    stageEdit->m_isNew = true;
+                    task->unkD8 = 1;
+                    stageEdit->m_cursor = task->unk68 != 0;
+                    strcpy(stageEdit->m_name, task->m_collection->m_fileName.m_name);
+                }
+            } else {
+                stageEdit->m_isNew = false;
+                task->unkD8 = 0;
+            }
+        }
+        break;
+    case 2:
+        if (task->m_collection->m_busy == 0) {
+            task->m_scanEnable = true;
+            task->unk98 = 3;
+        }
+        break;
+    }
+    if (task->unk98 != 3) {
+        return task->m_step;
+    }
+    if (task->m_cursorState == 8 || task->m_cursorState == 3) {
+        return task->m_step;
+    }
+    task->m_scnGroup->Remove(task->m_objects[5]->m_sceneModel);
+    task->m_msg->printf(3, "");
+    if (task->m_collection->m_result != 0 && task->m_collection->m_result != 1) {
+        g_gfHomeMenu->setBan(0, 5);
+        g_gfShutdownManager.unkD = true;
+        return 5;
+    }
+    return 10;
 }
 
 void IfSnapSaveTask::photoStepDoneInit(IfSnapSaveTask* task) {
@@ -1128,3 +1214,115 @@ extern "C" int fn_800F227C(void* self, char* out, int value, int flag) {
 }
 }
 
+// The message line of the panel of each media.
+static const u8 s_mediaMsgTbl[2] = { 2, 1 };
+
+static inline void playMenuSE(int id) {
+    g_sndSystem->playSE((SndID)id, -1, 0, 0, -1);
+}
+
+// HYPOTHESIS: inline functions in the original (both step functions below have a copy of them).
+static inline bool isMediaEnough(IfSnapSaveTask* task, const IfSnapSaveMedia& media) {
+    u32 blocks = (task->m_section.getSize() + 0x1FFFF) / 0x20000;
+    bool enough = false;
+    if (media.m_status == 1 && media.m_free >= blocks) {
+        enough = true;
+    }
+    return enough;
+}
+
+// Shows the state of a media: the mark of a media that can not be used and the text of its free size.
+static inline void updateMediaPanel(IfSnapSaveTask* task, int index) {
+    IfSnapSaveMedia media = task->m_media[index];
+    u32 blocks = (task->m_section.getSize() + 0x1FFFF) / 0x20000;
+    bool enough = false;
+    if (media.m_status == 1 && media.m_free >= blocks) {
+        enough = true;
+    }
+    nw4r::g3d::ScnGroup* expand = task->m_expand;
+    MuObject* obj = task->m_objects[s_errorTbl[index].m_objIndex];
+    int disabled = !enough;
+    expand->Remove(obj->m_sceneModel);
+    if (disabled) {
+        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(expand, obj->m_sceneModel, s_errorTbl[index].m_nodeName);
+        obj->setFrameVisible(disabled == 1 ? 0.0f : 1.0f);
+    }
+    if (media.m_status != 0) {
+        task->printMediaStatus(s_mediaMsgTbl[index], index, media.m_status, media.m_free);
+    } else {
+        task->m_msg->printf(s_mediaMsgTbl[index], "");
+    }
+}
+
+s32 IfSnapSaveTask::photoStepSelectMediaMain(IfSnapSaveTask* task) {
+    int i;
+    int cursor = 5;
+    if (task->unk68 == 1) {
+        cursor = 0;
+    }
+    for (i = 0; i < 2; i++) {
+        updateMediaPanel(task, i);
+    }
+    jj_800F2AEC::PadCopy pad(*(jj_800F2AEC::PadCopy*)&jj_800F2AEC::getRaw());
+    int direction = jj_800F2AEC::getDirection();
+    if (direction == 3 && task->unk68 == 1) {
+        playMenuSE(0);
+        cursor = 5;
+        task->unk68 = 0;
+    }
+    if (direction == 4 && task->unk68 == 0) {
+        playMenuSE(0);
+        cursor = 0;
+        task->unk68 = 1;
+    }
+    task->mediaCursorStateInit(cursor);
+    if ((pad.words[3] & GF_PAD_BUTTON_BIT_A) && task->m_media[task->unk68].m_status != 0) {
+        if (isMediaEnough(task, task->m_media[task->unk68])) {
+            playMenuSE(1);
+            return 7;
+        }
+        playMenuSE(3);
+        return 6;
+    }
+    if (pad.words[3] & GF_PAD_BUTTON_BIT_B) {
+        playMenuSE(2);
+        task->m_result = 2;
+        return 11;
+    }
+    return task->m_step;
+}
+
+s32 IfSnapSaveTask::photoStepConfirmMain(IfSnapSaveTask* task) {
+    int media = task->unk68;
+    updateMediaPanel(task, media);
+    jj_800F2AEC::PadCopy pad(*(jj_800F2AEC::PadCopy*)&jj_800F2AEC::getRaw());
+    int direction = jj_800F2AEC::getDirection();
+    if (direction == 3 && task->m_stepWork.m_flag) {
+        playMenuSE(0);
+        task->m_stepWork.m_flag = false;
+        task->m_objects[2]->setFrameNode(1.0f);
+    }
+    if (direction == 4 && !task->m_stepWork.m_flag) {
+        playMenuSE(0);
+        task->m_stepWork.m_flag = true;
+        task->m_objects[2]->setFrameNode(0.0f);
+    }
+    if (pad.words[3] & GF_PAD_BUTTON_BIT_A) {
+        int step;
+        if (task->m_stepWork.m_flag) {
+            playMenuSE(1);
+            step = 9;
+        } else {
+            playMenuSE(2);
+            step = 5;
+        }
+        task->m_scnGroup->Remove(task->m_objects[2]->m_sceneModel);
+        return step;
+    }
+    if (pad.words[3] & GF_PAD_BUTTON_BIT_B) {
+        playMenuSE(2);
+        task->m_scnGroup->Remove(task->m_objects[2]->m_sceneModel);
+        return 5;
+    }
+    return task->m_step;
+}

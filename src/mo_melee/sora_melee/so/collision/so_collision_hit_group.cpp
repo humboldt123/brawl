@@ -4,6 +4,25 @@
 #include <so/model/so_model_module_simple.h>
 #include <types.h>
 
+
+// HYPOTHESIS: name and parameters (the linker map leaves this one unnamed). It is the group's per-frame update: it
+// stores the pose, re-initialises the logs and updates every part.
+void soCollisionUpdateGroupSituation(soCollision* collision, float posX, float posY, u32 groupIndex, u8 situation);
+
+// HYPOTHESIS: the larger of the whole-group status and the global status (fn_27_428E0 below is the same body).
+static inline int soCollisionHitGroupTotalStatus(soCollisionHitGroup* group) {
+    int total = 0;
+    int whole = group->m_whole;
+    if (whole > total) {
+        total = whole;
+    }
+    int global = group->m_global;
+    if (global > total) {
+        total = global;
+    }
+    return total;
+}
+
 soCollisionHitGroup::soCollisionHitGroup() {
     m_index = -1;
     m_partStart = 0;
@@ -13,149 +32,6 @@ soCollisionHitGroup::soCollisionHitGroup() {
 }
 
 soCollisionHitGroup::~soCollisionHitGroup() { }
-
-void soCollisionHitGroup::init() {
-    m_partStart = -1;
-    m_partSize = 0;
-    m_index = 0;
-}
-
-void soCollisionHitGroup::resetStatusAll(soArray<soCollisionHitPart>* parts) {
-    if (m_51 == 1) {
-        for (int i = 0; i < m_partSize; i++) {
-            soCollisionHitPart& part = parts->at(m_partStart + i);
-            part.m_status = part.unk4;
-        }
-        m_51 = 0;
-    }
-}
-
-void soCollisionHitGroup::setStatus(soArray<soCollisionHitPart>* parts, u32 index, int status) {
-    parts->at(m_partStart + index).m_status = status;
-    m_51 = 1;
-}
-
-void soCollisionHitGroup::setStatusNode(soArray<soCollisionHitPart>* parts, int nodeIndex, int status) {
-    for (int i = 0; i < m_partSize; i++) {
-        if (parts->at(m_partStart + i).m_hitData.m_nodeIndex == nodeIndex) {
-            parts->at(m_partStart + i).m_status = status;
-            m_51 = 1;
-            return;
-        }
-    }
-}
-
-void soCollisionHitGroup::setStatusNodeDefault(soArray<soCollisionHitPart>* parts, int nodeIndex, int status) {
-    for (int i = 0; i < m_partSize; i++) {
-        if (parts->at(m_partStart + i).m_hitData.m_nodeIndex == nodeIndex) {
-            parts->at(m_partStart + i).unk4 = status;
-            m_51 = 1;
-            return;
-        }
-    }
-}
-
-void soCollisionHitGroup::setStatusAll(soArray<soCollisionHitPart>* parts, int status) {
-    for (int i = 0; i < m_partSize; i++) {
-        parts->at(m_partStart + i).m_status = status;
-    }
-    m_51 = 1;
-}
-
-void soCollisionHitGroup::setWhole(int whole) {
-    m_whole = whole;
-}
-
-int soCollisionHitGroup::getWhole() {
-    return m_whole;
-}
-
-void soCollisionHitGroup::resetStatusGlobal() {
-    if (m_49 == true || m_xluFrameGlobal != 0) {
-        m_global = 2;
-    } else if (m_50 == true || m_invincibleFrameGlobal != 0) {
-        m_global = 1;
-    } else {
-        m_global = 0;
-    }
-}
-
-void soCollisionHitGroup::setXluGlobal() {
-    m_49 = true;
-    resetStatusGlobal();
-}
-
-void soCollisionHitGroup::cancelXluGlobal() {
-    m_49 = false;
-    resetStatusGlobal();
-}
-
-void soCollisionHitGroup::setXluFrameGlobal(int xluFrameGlobal) {
-    m_xluFrameGlobal = xluFrameGlobal;
-    resetStatusGlobal();
-}
-
-void soCollisionHitGroup::setInvincibleGlobal() {
-    m_50 = true;
-    resetStatusGlobal();
-}
-
-void soCollisionHitGroup::cancelInvincibleGlobal() {
-    m_50 = false;
-    resetStatusGlobal();
-}
-
-void soCollisionHitGroup::setInvincibleFrameGlobal(int invincibleFrameGlobal, bool override) {
-    if (override == true) {
-        m_invincibleFrameGlobal = invincibleFrameGlobal;
-    } else if (m_invincibleFrameGlobal < invincibleFrameGlobal) {
-        m_invincibleFrameGlobal = invincibleFrameGlobal;
-    }
-    resetStatusGlobal();
-}
-
-void soCollisionHitGroup::updateStatusGlobal() {
-    if (m_xluFrameGlobal > 0) {
-        m_xluFrameGlobal--;
-        if (m_xluFrameGlobal == 0) {
-            resetStatusGlobal();
-        }
-    }
-    if (m_invincibleFrameGlobal > 0) {
-        m_invincibleFrameGlobal--;
-        if (m_invincibleFrameGlobal == 0) {
-            resetStatusGlobal();
-        }
-    }
-}
-
-int soCollisionHitGroup::getGlobal() {
-    return m_global;
-}
-
-int soCollisionHitGroup::getPartStatus(soArray<soCollisionHitPart>* parts, u32 index) {
-    return parts->at(m_partStart + index).m_status;
-}
-
-void soCollisionHitGroup::initMultiSituation() {
-    m_multiSituation = 0;
-}
-
-void soCollisionHitGroup::setMultiSituation(SituationKind situation) {
-    m_multiSituation = 1 << soCollision::getSituation(situation);
-}
-
-void soCollisionHitGroup::setOpponentCategory(soArray<soCollisionHitPart>* parts, u32 categoryMask, bool enable) {
-    for (int i = 0; i < m_partSize; i++) {
-        parts->at(m_partStart + i).setOpponentCategory(categoryMask, enable);
-    }
-}
-
-void soCollisionHitGroup::setSelfCategory(soArray<soCollisionHitPart>* parts, soCollision::Category category) {
-    for (int i = 0; i < m_partSize; i++) {
-        parts->at(m_partStart + i).setSelfCategory(category);
-    }
-}
 
 void soCollisionHitGroup::reset(soCollision* collision, soArray<soCollisionHitPart>* parts, float posX, float scale, float lr, SituationKind situation) {
     m_posX = posX;
@@ -182,20 +58,10 @@ void soCollisionHitGroup::reset(soCollision* collision, soArray<soCollisionHitPa
     }
 }
 
-void soCollisionHitGroup::set(soArray<soCollisionHitPart>* parts, u32 index, soCollisionHitData* data) {
-    parts->at(m_partStart + index).setData(data);
-}
-
-void soCollisionHitGroup::set(soArray<soCollisionHitPart>* parts, soSet<soCollisionHitData>* data) {
-    for (int i = 0; i < (int)data->m_size; i++) {
-        parts->at(m_partStart + i).setData(&data->m_elements[i]);
-    }
-}
-
-void soCollisionHitGroup::setCheckCatch(soArray<soCollisionHitPart>* parts, bool checkCatch) {
-    for (int i = 0; i < m_partSize; i++) {
-        parts->at(m_partStart + i).setCheckCatch(checkCatch);
-    }
+void soCollisionHitGroup::init() {
+    m_partStart = -1;
+    m_partSize = 0;
+    m_index = 0;
 }
 
 // TODO: clean up, give variables real names
@@ -293,6 +159,26 @@ extern "C" s32 fn_27_41CF8(Self* self, s32 a1, VObj* obj, Hdr* hdr, s32 a4, s32 
 }
 }
 
+void soCollisionHitGroup::resetStatusAll(soArray<soCollisionHitPart>* parts) {
+    if (m_51 == 1) {
+        for (int i = 0; i < m_partSize; i++) {
+            soCollisionHitPart& part = parts->at(m_partStart + i);
+            part.m_status = part.unk4;
+        }
+        m_51 = 0;
+    }
+}
+
+void soCollisionHitGroup::set(soArray<soCollisionHitPart>* parts, u32 index, soCollisionHitData* data) {
+    parts->at(m_partStart + index).setData(data);
+}
+
+void soCollisionHitGroup::set(soArray<soCollisionHitPart>* parts, soSet<soCollisionHitData>* data) {
+    for (int i = 0; i < (int)data->m_size; i++) {
+        parts->at(m_partStart + i).setData(&data->m_elements[i]);
+    }
+}
+
 // TODO: clean up, give variables real names
 namespace jj_41F7C {
 struct Obj {
@@ -355,6 +241,52 @@ extern "C" void fn_27_41F7C(Src* src, Obj* obj, Desc* desc) {
 }
 }
 
+void soCollisionHitGroup::setStatus(soArray<soCollisionHitPart>* parts, u32 index, int status) {
+    parts->at(m_partStart + index).m_status = status;
+    m_51 = 1;
+}
+
+void soCollisionHitGroup::setStatusNode(soArray<soCollisionHitPart>* parts, int nodeIndex, int status) {
+    for (int i = 0; i < m_partSize; i++) {
+        if (parts->at(m_partStart + i).m_hitData.m_nodeIndex == nodeIndex) {
+            parts->at(m_partStart + i).m_status = status;
+            m_51 = 1;
+            return;
+        }
+    }
+}
+
+void soCollisionHitGroup::setStatusNodeDefault(soArray<soCollisionHitPart>* parts, int nodeIndex, int status) {
+    for (int i = 0; i < m_partSize; i++) {
+        if (parts->at(m_partStart + i).m_hitData.m_nodeIndex == nodeIndex) {
+            parts->at(m_partStart + i).unk4 = status;
+            m_51 = 1;
+            return;
+        }
+    }
+}
+
+void soCollisionHitGroup::setStatusAll(soArray<soCollisionHitPart>* parts, int status) {
+    for (int i = 0; i < m_partSize; i++) {
+        parts->at(m_partStart + i).m_status = status;
+    }
+    m_51 = 1;
+}
+
+void soCollisionHitGroup::setWhole(int whole) {
+    m_whole = whole;
+}
+
+int soCollisionHitGroup::getWhole() {
+    return m_whole;
+}
+
+void soCollisionHitGroup::setCheckCatch(soArray<soCollisionHitPart>* parts, bool checkCatch) {
+    for (int i = 0; i < m_partSize; i++) {
+        parts->at(m_partStart + i).setCheckCatch(checkCatch);
+    }
+}
+
 // TODO: clean up, give variables real names
 namespace jj_42348 {
 struct R { char pad[0x24]; unsigned int a:11; unsigned int b:2; unsigned int c:19; };
@@ -363,26 +295,6 @@ struct A { char pad[4]; short off; };
 extern "C" unsigned int fn_27_42348(const A* a, const B* b, int i) {
     return b->get(a->off + i).b;
 }
-}
-
-// HYPOTHESIS: name and parameters (the linker map leaves this one unnamed). It is the group's per-frame update: it
-// stores the pose, re-initialises the logs and updates every part. The fourth argument is the model module, which
-// the part updates take where their declaration says soModuleAccesser; the collision primitive goes where it says
-// soCollisionShieldPartUnit (HYPOTHESIS: both declarations are loose, as in soCollisionHitGroup::reset above).
-void soCollisionUpdateGroupSituation(soCollision* collision, float posX, float posY, u32 groupIndex, u8 situation);
-
-// HYPOTHESIS: the larger of the whole-group status and the global status (fn_27_428E0 below is the same body).
-static inline int soCollisionHitGroupTotalStatus(soCollisionHitGroup* group) {
-    int total = 0;
-    int whole = group->m_whole;
-    if (whole > total) {
-        total = whole;
-    }
-    int global = group->m_global;
-    if (global > total) {
-        total = global;
-    }
-    return total;
 }
 
 extern "C" bool fn_27_4238C(soCollisionHitGroup* group, soCollision* collision, soArray<soCollisionHitPart>* parts,
@@ -414,7 +326,7 @@ extern "C" bool fn_27_4238C(soCollisionHitGroup* group, soCollision* collision, 
             }
             for (int i = 0; i < group->m_partSize; i++) {
                 soCollisionHitPart& part = parts->at(group->m_partStart + i);
-                if (part.update(reinterpret_cast<soModuleAccesser*>(modelModule), reinterpret_cast<soCollisionShieldPartUnit*>(collision->getCollision(i, group->m_index)), status, situation,
+                if (part.update(modelModule, collision->getCollision(i, group->m_index), status, situation,
                                 group->m_globalOffset, group->m_multiSituation, group->m_scale) == true) {
                     updated = true;
                 }
@@ -426,9 +338,96 @@ extern "C" bool fn_27_4238C(soCollisionHitGroup* group, soCollision* collision, 
     return false;
 }
 
+void soCollisionHitGroup::resetStatusGlobal() {
+    if (m_49 == true || m_xluFrameGlobal != 0) {
+        m_global = 2;
+    } else if (m_50 == true || m_invincibleFrameGlobal != 0) {
+        m_global = 1;
+    } else {
+        m_global = 0;
+    }
+}
+
+void soCollisionHitGroup::setXluGlobal() {
+    m_49 = true;
+    resetStatusGlobal();
+}
+
+void soCollisionHitGroup::cancelXluGlobal() {
+    m_49 = false;
+    resetStatusGlobal();
+}
+
+void soCollisionHitGroup::setXluFrameGlobal(int xluFrameGlobal) {
+    m_xluFrameGlobal = xluFrameGlobal;
+    resetStatusGlobal();
+}
+
+void soCollisionHitGroup::setInvincibleGlobal() {
+    m_50 = true;
+    resetStatusGlobal();
+}
+
+void soCollisionHitGroup::cancelInvincibleGlobal() {
+    m_50 = false;
+    resetStatusGlobal();
+}
+
+void soCollisionHitGroup::setInvincibleFrameGlobal(int invincibleFrameGlobal, bool override) {
+    if (override == true) {
+        m_invincibleFrameGlobal = invincibleFrameGlobal;
+    } else if (m_invincibleFrameGlobal < invincibleFrameGlobal) {
+        m_invincibleFrameGlobal = invincibleFrameGlobal;
+    }
+    resetStatusGlobal();
+}
+
+void soCollisionHitGroup::updateStatusGlobal() {
+    if (m_xluFrameGlobal > 0) {
+        m_xluFrameGlobal--;
+        if (m_xluFrameGlobal == 0) {
+            resetStatusGlobal();
+        }
+    }
+    if (m_invincibleFrameGlobal > 0) {
+        m_invincibleFrameGlobal--;
+        if (m_invincibleFrameGlobal == 0) {
+            resetStatusGlobal();
+        }
+    }
+}
+
+int soCollisionHitGroup::getGlobal() {
+    return m_global;
+}
+
+int soCollisionHitGroup::getPartStatus(soArray<soCollisionHitPart>* parts, u32 index) {
+    return parts->at(m_partStart + index).m_status;
+}
+
 // HYPOTHESIS: name (the linker map leaves it unnamed); soCollisionHitModuleImpl::getTotalStatus returns it.
 extern "C" int fn_27_428E0(soCollisionHitGroup* group) {
     return soCollisionHitGroupTotalStatus(group);
+}
+
+void soCollisionHitGroup::setMultiSituation(SituationKind situation) {
+    m_multiSituation = 1 << soCollision::getSituation(situation);
+}
+
+void soCollisionHitGroup::initMultiSituation() {
+    m_multiSituation = 0;
+}
+
+void soCollisionHitGroup::setOpponentCategory(soArray<soCollisionHitPart>* parts, u32 categoryMask, bool enable) {
+    for (int i = 0; i < m_partSize; i++) {
+        parts->at(m_partStart + i).setOpponentCategory(categoryMask, enable);
+    }
+}
+
+void soCollisionHitGroup::setSelfCategory(soArray<soCollisionHitPart>* parts, soCollision::Category category) {
+    for (int i = 0; i < m_partSize; i++) {
+        parts->at(m_partStart + i).setSelfCategory(category);
+    }
 }
 
 // TODO: clean up, give variables real names
@@ -456,4 +455,3 @@ extern "C" Result getCenterPos__19soCollisionHitGroupFP11soCollisionUs(const u32
     return getCollision__11soCollisionCFUlUl(work, value, *index)->get();
 }
 }
-

@@ -16,8 +16,9 @@
 #include <wn/wn_activate_desc.h>
 #include <wn/wn_lasso_status_view.h>
 
-// HYPOTHESIS: a data word of the REL (the node the vine model is attached with).
-extern u32 lbl_116_data_C088;
+// HYPOTHESIS: the model node the vine attaches to; -1 means none. A writable file static: the original keeps it in this
+// unit's .data (C088) ahead of the article's name string, and activate() reads it.
+static u32 s_attachNodeId = 0xFFFFFFFF;
 
 // The status unique processes of the vine: all are the lasso ones of sora_melee (wn_lasso_status_uniq_process_*.cpp).
 extern soStatusUniqProcess g_wnLassoStatusUniqProcessMotionShoot;
@@ -66,7 +67,7 @@ void wnPokeFushigisouVine::activate(int founderTaskId, int resourceId, int unkC,
     Weapon::activate(&desc);
     m_moduleAccesser->getKineticModule().changeKinetic(2, m_moduleAccesser);
     if (attach == true) {
-        u32 nodeId = lbl_116_data_C088;
+        u32 nodeId = s_attachNodeId;
         wnLassoGetAltStatus(m_moduleAccesser)
             ->unk18Attach(m_moduleAccesser->getResourceModule().getResourceIdAccesser()->getBinResId(), 10, nodeId, nodeId, 11, 0,
                           0, -1);

@@ -1,3 +1,11 @@
+#include <types.h>
+
+// The compiler emits the pending members of class templates last-declared-first. The native unit has the kinetic mediator,
+// then the accesser, then the weapon builder, so the last two are declared up front in the opposite order.
+template <class BuildConfig> class wnWeaponBuilder;
+template <s32 FloatBase, s32 NumFloats, s32 IntBase, s32 NumInts, s32 IndefiniteBase, s32 NumIndefinites>
+class wnExtendParamAccesser;
+
 #define WN_WEAPON_NO_COMMON_ENERGIES
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
@@ -7,6 +15,8 @@
 #define WN_KINETIC_GENERIC_BUILDER
 #define WN_KINETIC_NORMAL_HOLDER_DEFAULT
 #define WN_KINETIC_NORMAL_EXTERN
+#define WN_KINETIC_MEDIATOR_OUT_OF_CLASS // the native unit has the mediator (text and vtable) after the other weak classes
+#define WN_CONTROLLER_NULL_ARRAYS_FN // BYTES: .bss order, the clatter singleton precedes the controller one
 #define WN_DAMAGE_EFFECTOR_NULL_EXTERN
 #define MT_VEC2F_ASSIGN_NOINLINE
 #define MT_VEC3F_CTOR_NOINLINE

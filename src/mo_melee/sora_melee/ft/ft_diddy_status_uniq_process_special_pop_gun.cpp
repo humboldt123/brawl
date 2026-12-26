@@ -56,6 +56,7 @@ void ftDiddyStatusUniqProcessSpecialPopGun::initStatus(soModuleAccesser* moduleA
     }
     }
 }
+
 void ftDiddyStatusUniqProcessSpecialPopGun::execStatus(soModuleAccesser* moduleAccesser) {
     int status = g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(
         0, moduleAccesser->getStatusModule().getStatusKind(), moduleAccesser, true);
@@ -68,6 +69,7 @@ void ftDiddyStatusUniqProcessSpecialPopGun::execStatus(soModuleAccesser* moduleA
         break;
     }
 }
+
 void ftDiddyStatusUniqProcessSpecialPopGun::execFixPos(soModuleAccesser* moduleAccesser) {
     int status = g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(
         0, moduleAccesser->getStatusModule().getStatusKind(), moduleAccesser, true);
@@ -118,6 +120,15 @@ void ftDiddyStatusUniqProcessSpecialPopGun::execFixPos(soModuleAccesser* moduleA
         break;
     }
 }
+
+// TODO: clean up, give variables real names
+namespace jj_364D34 {
+extern "C" float fn_27_364D34(float x)
+{
+    return __fabsf(x);
+}
+}
+
 void ftDiddyStatusUniqProcessSpecialPopGun::execStop(soModuleAccesser* moduleAccesser) {}
 void ftDiddyStatusUniqProcessSpecialPopGun::exitStatus(soModuleAccesser* moduleAccesser, int nextStatus) {
     int status = g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(
@@ -139,11 +150,3 @@ void ftDiddyStatusUniqProcessSpecialPopGun::exitStatus(soModuleAccesser* moduleA
 }
 
 ftDiddyStatusUniqProcessSpecialPopGun g_ftDiddyStatusUniqProcessSpecialPopGun;
-
-// TODO: clean up, give variables real names
-namespace jj_364D34 {
-extern "C" float fn_27_364D34(float x)
-{
-    return __fabsf(x);
-}
-}

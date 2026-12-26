@@ -38,10 +38,6 @@ public:
     bool isLandWeightAtLeast(float weight) { return m_304 >= weight; }
 };
 
-static inline grCruiseMadein* cruiseGround(stDxCruise* stage, int index) {
-    return static_cast<grCruiseMadein*>(stage->getGround(index));
-}
-
 static inline float stCruiseJitter(float base, float amplitude, float scale) {
     return base + (amplitude - scale * randf());
 }
@@ -193,9 +189,14 @@ void stDxCruise::createObj() {
 }
 
 void stDxCruise::update(float deltaFrame) {
+    int block;
+    gmGlobalModeMelee* melee;
+    int entryId;
+    int carpet;
+    int route;
     if (m_unk1008 == 1) {
         if (m_speedInit == 0) {
-            gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
+            melee = g_GameGlobal->m_modeMelee;
             if (melee == NULL) {
                 return;
             }
@@ -226,7 +227,7 @@ void stDxCruise::update(float deltaFrame) {
     for (int i = 0; i < 17; i++) {
         switch (m_blockEvent[i].getPhase()) {
             case 0:
-                if (cruiseGround(this, i + 14)->isLandWeightAtLeast(30.0f) == true) {
+                if (static_cast<grCruiseMadein*>(getGround(i + 14))->isLandWeightAtLeast(30.0f) == true) {
                     m_blockEvent[i].setPhase(1);
                     m_blockEvent[i].m_manualFramesLeft = 0.0f;
                 }
@@ -246,10 +247,11 @@ void stDxCruise::update(float deltaFrame) {
                     m_blockSpeed[i] = -2.0f;
                 }
                 m_blockHeight[i] += deltaFrame * m_blockSpeed[i];
-                int block = i + 14;
+                block = i + 14;
                 Vec3f pos;
                 pos = static_cast<grGimmick*>(getGround(block))->getPos();
-                if (pos.m_y <= 2.0f * *reinterpret_cast<float*>(reinterpret_cast<u8*>(CameraController::getInstance()) + 0x154)) {
+                CameraController* camera = CameraController::getInstance();
+                if (pos.m_y <= 2.0f * camera->m_stageCameraBounds.m_down) {
                     m_blockEvent[i].setPhase(3);
                     static_cast<grMadein*>(getGround(block))->endEntity();
                     getGround(block)->setEnableCollisionStatus(false);
@@ -264,19 +266,21 @@ void stDxCruise::update(float deltaFrame) {
                 }
                 break;
             case 4: {
-                int block = i + 14;
+                block = i + 14;
                 static_cast<grMadein*>(getGround(block))->startEntity();
                 getGround(block)->setEnableCollisionStatus(true);
                 m_blockEvent[i].setPhase(5);
             }
                 // FALL-THROUGH
             case 5: {
-                int block = i + 14;
                 m_blockHeight[i] = 0.0f;
                 m_blockEvent[i].m_manualFramesLeft += deltaFrame;
-                if (m_blockEvent[i].m_manualFramesLeft - (float)((int)(m_blockEvent[i].m_manualFramesLeft / 10.0f) * 10) < 3.0f) {
+                float rest = m_blockEvent[i].m_manualFramesLeft - (float)((int)(m_blockEvent[i].m_manualFramesLeft / 10.0f) * 10);
+                if (rest < 3.0f) {
+                    block = i + 14;
                     getGround(block)->setVisibility(0);
                 } else {
+                    block = i + 14;
                     getGround(block)->setVisibility(1);
                 }
                 if (m_blockEvent[i].m_manualFramesLeft > 120.0f) {
@@ -291,24 +295,25 @@ void stDxCruise::update(float deltaFrame) {
     for (int i = 0; i < 3; i++) {
         switch (m_carpetEvent[i].getPhase()) {
             case 0:
-                if (cruiseGround(this, i + 6)->isLandWeightAtLeast(1.0f) == true) {
+                if (static_cast<grCruiseMadein*>(getGround(i + 6))->isLandWeightAtLeast(1.0f) == true) {
                     reinterpret_cast<grMadein*>(getGround(i + 2))->pauseEntity(false);
                     m_carpetEvent[i].setPhase(1);
                 } else {
                     reinterpret_cast<grMadein*>(getGround(i + 2))->pauseEntity(true);
                 }
                 break;
-            case 1:
-                if (static_cast<grMadein*>(getGround(i + 2))->isEndEntity() == true) {
+            case 1: {
+                route = i + 2;
+                if (static_cast<grMadein*>(getGround(route))->isEndEntity() == true) {
                     m_carpetEvent[i].setPhase(2);
                     m_carpetEvent[i].m_manualFramesLeft = 0.0f;
                 }
-                if (cruiseGround(this, i + 6)->isLandWeightAtLeast(1.0f) == true) {
-                    reinterpret_cast<grMadein*>(getGround(i + 2))->pauseEntity(false);
+                if (static_cast<grCruiseMadein*>(getGround(i + 6))->isLandWeightAtLeast(1.0f) == true) {
+                    reinterpret_cast<grMadein*>(getGround(route))->pauseEntity(false);
                     m_carpetFlag[i] = 1;
                     m_carpetEvent[i].m_manualFramesLeft = 0.0f;
                 } else {
-                    reinterpret_cast<grMadein*>(getGround(i + 2))->pauseEntity(true);
+                    reinterpret_cast<grMadein*>(getGround(route))->pauseEntity(true);
                     m_carpetEvent[i].m_manualFramesLeft += deltaFrame;
                     if (m_carpetEvent[i].m_manualFramesLeft > 200.0f) {
                         m_carpetEvent[i].setPhase(2);
@@ -316,21 +321,23 @@ void stDxCruise::update(float deltaFrame) {
                     }
                 }
                 break;
+            }
             case 2:
                 if (static_cast<grMadein*>(getGround(i + 2))->isEndEntity() == false) {
-                    int carpet = i + 6;
-                    if (cruiseGround(this, carpet)->isLandWeightAtLeast(1.0f) == true) {
+                    carpet = i + 6;
+                    if (static_cast<grCruiseMadein*>(getGround(carpet))->isLandWeightAtLeast(1.0f) == true) {
                         getGround(carpet)->setVisibility(1);
                         m_carpetEvent[i].setPhase(1);
                         break;
                     }
                 }
                 {
-                    int carpet = i + 6;
                     m_carpetEvent[i].m_manualFramesLeft += deltaFrame;
                     if (m_carpetEvent[i].m_manualFramesLeft - (float)((int)(m_carpetEvent[i].m_manualFramesLeft / 10.0f) * 10) < 4.0f) {
+                        carpet = i + 6;
                         getGround(carpet)->setVisibility(0);
                     } else {
+                        carpet = i + 6;
                         getGround(carpet)->setVisibility(1);
                     }
                     if (m_carpetEvent[i].m_manualFramesLeft > 120.0f) {
@@ -345,7 +352,7 @@ void stDxCruise::update(float deltaFrame) {
             case 3:
                 m_carpetEvent[i].m_manualFramesLeft += deltaFrame;
                 if (m_carpetEvent[i].m_manualFramesLeft > 200.0f) {
-                    int route = i + 2;
+                    route = i + 2;
                     static_cast<grMadein*>(getGround(route))->endEntity();
                     static_cast<grMadein*>(getGround(route))->startEntity();
                     reinterpret_cast<grMadein*>(getGround(route))->pauseEntity(true);
@@ -355,7 +362,7 @@ void stDxCruise::update(float deltaFrame) {
                 }
                 break;
             case 4: {
-                int carpet = i + 6;
+                carpet = i + 6;
                 getGround(carpet)->setEnableCollisionStatus(true);
                 static_cast<grMadein*>(getGround(carpet))->startEntityAutoLoop();
                 m_carpetEvent[i].setPhase(0);
@@ -370,7 +377,6 @@ void stDxCruise::update(float deltaFrame) {
     static_cast<grGimmick*>(getGround(2))->setPos(&pos);
     static_cast<grGimmick*>(getGround(3))->setPos(&pos);
     static_cast<grGimmick*>(getGround(4))->setPos(&pos);
-    static_cast<grGimmick*>(getGround(5))->setPos(&pos);
     getGround(5)->updateG3dProcCalcWorld();
     getGround(5)->getNodePosition(&pos, 0, "SeesawN");
     static_cast<grGimmick*>(getGround(9))->setPos(&pos);
@@ -378,13 +384,14 @@ void stDxCruise::update(float deltaFrame) {
     static_cast<grGimmick*>(getGround(11))->setPos(&pos);
     static_cast<grGimmick*>(getGround(12))->setPos(&pos);
     // Fighters standing on the seesaw tip it towards the heavier side.
-    if (cruiseGround(this, 11)->isLandWeightAtLeast(1.0f) == true) {
+    if (static_cast<grCruiseMadein*>(getGround(11))->isLandWeightAtLeast(1.0f) == true) {
         int instance = 0;
-        int entryId = g_ftManager->getEntryIdFromTaskId(cruiseGround(this, 11)->getLanderTaskId(), &instance);
+        entryId = g_ftManager->getEntryIdFromTaskId(static_cast<grCruiseMadein*>(getGround(11))->getLanderTaskId(), &instance);
         Vec3f fighterPos;
         if (entryId != -1) {
             if (getPlayerPositionEntryId(entryId, &fighterPos)) {
-                Vec3f seesawPos = static_cast<grGimmick*>(getGround(9))->getPos();
+                Vec3f seesawPos;
+                seesawPos = static_cast<grGimmick*>(getGround(9))->getPos();
                 float distance = mtSqrtf((seesawPos.m_x - fighterPos.m_x) * (seesawPos.m_x - fighterPos.m_x)
                                          + (seesawPos.m_y - fighterPos.m_y) * (seesawPos.m_y - fighterPos.m_y));
                 if (distance >= 4.0f) {
@@ -394,13 +401,14 @@ void stDxCruise::update(float deltaFrame) {
             }
         }
     }
-    if (cruiseGround(this, 10)->isLandWeightAtLeast(1.0f) == true) {
+    if (static_cast<grCruiseMadein*>(getGround(10))->isLandWeightAtLeast(1.0f) == true) {
         int instance = 0;
-        int entryId = g_ftManager->getEntryIdFromTaskId(cruiseGround(this, 10)->getLanderTaskId(), &instance);
+        entryId = g_ftManager->getEntryIdFromTaskId(static_cast<grCruiseMadein*>(getGround(10))->getLanderTaskId(), &instance);
         Vec3f fighterPos;
         if (entryId != -1) {
             if (getPlayerPositionEntryId(entryId, &fighterPos)) {
-                Vec3f seesawPos = static_cast<grGimmick*>(getGround(9))->getPos();
+                Vec3f seesawPos;
+                seesawPos = static_cast<grGimmick*>(getGround(9))->getPos();
                 float distance = mtSqrtf((seesawPos.m_x - fighterPos.m_x) * (seesawPos.m_x - fighterPos.m_x)
                                          + (seesawPos.m_y - fighterPos.m_y) * (seesawPos.m_y - fighterPos.m_y));
                 if (distance >= 4.0f) {
@@ -491,37 +499,36 @@ void stDxCruise::updateAI(float deltaFrame) {
         CameraController* camera = CameraController::getInstance();
         Vec3f cornerB;
         Vec3f cornerA;
-        cornerA.m_x = camera->unk158;
-        cornerA.m_y = camera->unk160;
-        cornerA.m_z = 0.0f;
-        cornerB.m_x = camera->unk15C;
-        cornerB.m_y = camera->unk164;
-        cornerB.m_z = 0.0f;
+        cornerA.set(camera->unk158, camera->unk160, 0.0f);
+        cornerB.set(camera->unk15C, camera->unk164, 0.0f);
         Vec2f zoneMax;
         float frame = ground->getMotionFrame(0);
         Vec2f zoneMin;
         if (frame > 1800.0f && frame < 2450.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, (frame - 1800.0f) / 400.0f);
+            float t = (frame - 1800.0f) / 400.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMax.m_x = cornerB.m_x;
-            zoneMax.m_y = cornerB.m_y;
             zoneMin.m_x = cornerB.m_x - s * (0.4f * (cornerB.m_x - cornerA.m_x));
             zoneMin.m_y = cornerB.m_y + 0.5f * (cornerA.m_y - cornerB.m_y);
+            zoneMax.m_y = cornerB.m_y;
             m_dangerZone[0] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[0], false, false);
         } else if (m_dangerZone[0] != -1) {
             g_aiMgr->delDangerZone(m_dangerZone[0]);
             m_dangerZone[0] = -1;
         }
         if (frame > 2900.0f && frame < 3000.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, (frame - 2900.0f) / 100.0f);
+            float t = (frame - 2900.0f) / 100.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
-            zoneMax.m_y = cornerB.m_y;
-            zoneMax.m_x = cornerA.m_x + s * (0.2f * (cornerB.m_x - cornerA.m_x));
             zoneMin.m_y = cornerA.m_y;
+            zoneMax.m_x = cornerA.m_x + s * (0.2f * (cornerB.m_x - cornerA.m_x));
+            zoneMax.m_y = cornerB.m_y;
             m_dangerZone[1] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[1], false, false);
         } else if (frame >= 3000.0f && frame < 4100.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, 1.0f - (frame - 3000.0f) / 1000.0f);
+            float t = 1.0f - (frame - 3000.0f) / 1000.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMin.m_y = cornerA.m_y;
@@ -529,7 +536,8 @@ void stDxCruise::updateAI(float deltaFrame) {
             zoneMax.m_y = cornerB.m_y;
             m_dangerZone[1] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[1], false, false);
         } else if (frame >= 4100.0f && frame < 4400.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, 1.0f - (frame - 4100.0f) / 100.0f);
+            float t = 1.0f - (frame - 4100.0f) / 100.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMin.m_y = cornerA.m_y;
@@ -537,7 +545,8 @@ void stDxCruise::updateAI(float deltaFrame) {
             zoneMax.m_y = cornerB.m_y;
             m_dangerZone[1] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[1], false, false);
         } else if (frame >= 4400.0f && frame < 5200.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, (frame - 4400.0f) / 300.0f);
+            float t = (frame - 4400.0f) / 300.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMin.m_y = cornerA.m_y;
@@ -545,7 +554,8 @@ void stDxCruise::updateAI(float deltaFrame) {
             zoneMax.m_y = cornerB.m_y;
             m_dangerZone[1] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[1], false, false);
         } else if (frame >= 5200.0f && frame < 7000.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, (frame - 5200.0f) / 100.0f);
+            float t = (frame - 5200.0f) / 100.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMin.m_y = cornerA.m_y;
@@ -557,23 +567,26 @@ void stDxCruise::updateAI(float deltaFrame) {
             m_dangerZone[1] = -1;
         }
         if (frame > 2000.0f && frame < 3000.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, (frame - 2000.0f) / 500.0f);
+            float t = (frame - 2000.0f) / 500.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMax.m_y = cornerB.m_y;
-            zoneMax.m_x = cornerB.m_x;
             zoneMin.m_y = cornerB.m_y + s * (0.3f * (cornerA.m_y - cornerB.m_y));
+            zoneMax.m_x = cornerB.m_x;
             m_dangerZone[2] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[2], false, false);
         } else if (frame >= 3000.0f && frame < 3600.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, 1.0f - (frame - 3000.0f) / 150.0f);
+            float t = 1.0f - (frame - 3000.0f) / 150.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMax.m_y = cornerB.m_y;
-            zoneMax.m_x = cornerB.m_x;
             zoneMin.m_y = cornerB.m_y + s * (0.3f * (cornerA.m_y - cornerB.m_y));
+            zoneMax.m_x = cornerB.m_x;
             m_dangerZone[2] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[2], false, false);
         } else if (frame > 6800.0f && frame < 6970.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, (frame - 6800.0f) / 60.0f);
+            float t = (frame - 6800.0f) / 60.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMin.m_y = cornerA.m_y;
@@ -581,7 +594,8 @@ void stDxCruise::updateAI(float deltaFrame) {
             zoneMax.m_y = cornerA.m_y - s * (0.5f * (cornerA.m_y - cornerB.m_y));
             m_dangerZone[2] = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone[2], false, false);
         } else if (frame > 6970.0f && frame < 7070.0f) {
-            float t = stCruiseClamp(0.0f, 1.0f, 1.0f - (frame - 6970.0f) / 100.0f);
+            float t = 1.0f - (frame - 6970.0f) / 100.0f;
+            t = stCruiseClamp(0.0f, 1.0f, t);
             float s = nw4r::math::SinIdx((u16)(16384.0f * t));
             zoneMin.m_x = cornerA.m_x;
             zoneMin.m_y = cornerA.m_y;

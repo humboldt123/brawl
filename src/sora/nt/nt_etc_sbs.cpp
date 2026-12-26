@@ -8,8 +8,6 @@
 #include <revolution/OS/OSTime.h>
 #include <string.h>
 
-// HYPOTHESIS: untyped placeholders for the zero-initialized .bss of this unit, sizes and order from the original layout.
-unsigned char lbl_8049ECF8[0x10] __attribute__((aligned(8))) = { 0 };
 // gfMutex is identified by the global object's registered destructor.
 class gfMutex {
 public:
@@ -17,10 +15,15 @@ public:
     ~gfMutex();
     OSMutex m_mutex;
 };
+
 gfMutex lbl_8049ED08 __attribute__((aligned(8)));
 
-// HYPOTHESIS: leading .data block; nothing in these functions reads it, but it is the string-pool base.
-char lbl_80461390[0x6C] = "SeBQcoBRMEYxbDhcvtAQ0001079d0000520f10000000069107d7smashbrosxwii";
+// HYPOTHESIS: leading strings of .data; nothing in these functions reads them, but the first one is the string-pool base.
+char lbl_80461390[] = "SeBQcoBRMEYxbDhcvtAQ0001079d0000520f10000000069107d7smashbrosxwii";
+char g_nteSBSTestPath[] = "/web/custom/test.asp";
+char g_nteSBSFileName[] = "nt_etc_sbs.cpp";
+
+extern OSMutex lbl_8049EC30;
 
 extern s32 lbl_805A03EC;
 extern s32 lbl_805A03F0;
@@ -28,6 +31,8 @@ extern s32 lbl_805A03F4;
 
 extern "C" int SBS_Init(const char* gameName, int gameId, const char* secretKey, DWCAccUserData* userData, int param);
 extern "C" void SBS_ShutdownAsync();
+extern "C" s32 SBS_Process(void);
+extern "C" void DWC_ShutdownGHTTP(void);
 extern "C" int SBS_GetWatchingDataAsync(void* buf, int size, DWCDate* date, DWCTime* time);
 extern "C" int SBS_GetWinCountAsync(void* out);
 extern "C" void SBS_CancelRequest();
@@ -233,6 +238,93 @@ int nteSBS::getErrorCode(u32 kind) {
     return result;
 }
 
+// HYPOTHESIS: the values follow the debug strings: SBS_PROCESS_NOT_INITIALIZED is what SBS_Process gives after the shutdown.
+enum {
+    SBS_PROCESS_COMPLETE = 0,
+    SBS_PROCESS_BUSY = 2,
+    SBS_PROCESS_NOT_INITIALIZED = 4,
+};
+
+// Runs the current request of the SBS library and reports its end to the listeners.
+void nteSBS::processDefault() {
+    s32 errorType;
+    s32 errorCode;
+    if (unk40 == 1) {
+        s32 result = 0;
+        if (OSTryLockMutex(&lbl_8049EC30) != 0) {
+            s32 process;
+            {
+                nteSBSLock lock(&lbl_8049ED08.m_mutex);
+                process = SBS_Process();
+            }
+            OSUnlockMutex(&lbl_8049EC30);
+
+            switch (unk44) {
+            case 3:
+                if (process == SBS_PROCESS_NOT_INITIALIZED) {
+                    OSReport("nteSBS::processDefault() SBS_Process()==SBS_PROCESS_NOT_INITIALIZED\n");
+                    OSReport("nteSBS::processDefault() Call DWC_ShutdownGHTTP()\n");
+                    DWC_ShutdownGHTTP();
+                    _fInitialized = false;
+                    OSReport("nteSBS::processDefault() SBS_ShutdownAsync() Complete\n");
+                    break;
+                }
+                return;
+            case 1:
+            case 2:
+            case 4:
+                switch (process) {
+                case SBS_PROCESS_COMPLETE:
+                case SBS_PROCESS_NOT_INITIALIZED: break;
+                case SBS_PROCESS_BUSY: return;
+                case 3: result = 2; break;
+                case 9: result = 4; break;
+                case 10: result = 5; break;
+                case 11: result = 6; break;
+                case 5: result = 7; break;
+                case 6: result = 8; break;
+                case 7: result = 9; break;
+                case 8: result = 10; break;
+                default: result = 3; break;
+                }
+                break;
+            default:
+                break;
+            }
+
+            unk54 = unk44;
+            if (result != 0) {
+                OSReport("result[%d]\n", result);
+                unk58 = result;
+            }
+            OSReport("_endCurrentProc\n");
+            unk44 = 0;
+            unk40 = 0;
+            if (result == 2) {
+                s32 hasError = 0;
+                if (unk5C != 0) {
+                    hasError = lbl_805A03EC;
+                    errorCode = -lbl_805A03F0;
+                    errorType = lbl_805A03F4;
+                }
+                if (hasError == 0)
+                    hasError = DWC_GetLastErrorEx(&errorCode, &errorType);
+                if (hasError != 0) {
+                    if (unk50) {
+                        if (errorCode < 0)
+                            errorCode = -errorCode;
+                        unk50->showError(errorCode, errorType);
+                    }
+                    if (unk5C == 0)
+                        DWC_ClearError();
+                }
+            }
+            if (unk4C)
+                unk4C->notifySBSEndProc(unk54, unk58);
+        }
+    }
+}
+
 s64 nteSBS::cnvTime(DWCDate* date, DWCTime* time) {
     OSCalendarTime cal;
     cal.sec = time->sec;
@@ -310,121 +402,3 @@ bool nteSBS::upload(int kind, const void* data, int size) {
 }
 
 nteSBS::~nteSBS() {}
-
-// TODO: clean up, give variables real names
-namespace jj_80152338 {
-
-struct Callback {
-    virtual void f1(s32 type, s32 error);
-};
-
-struct Self {
-    unsigned char pad_00[0x40];
-    s32 state40;
-    s32 state44;
-    u8 flag48;
-    unsigned char pad_49[3];
-    Callback* cb4C;
-    Callback* cb50;
-    s32 field54;
-    s32 field58;
-    u8 flag5c;
-};
-
-struct Guard {
-    OSMutex* mutex;
-    unsigned char flag : 8;
-};
-
-extern "C" {
-extern OSMutex lbl_8049EC30;
-extern OSMutex lbl_8049ED08;
-extern s32 lbl_805A03EC;
-extern s32 lbl_805A03F0;
-extern s32 lbl_805A03F4;
-extern char lbl_80461390[];
-
-s32 SBS_Process(void);
-void DWC_ShutdownGHTTP(void);
-}
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_80152338(Self* self) {
-    char* base = lbl_80461390;
-    s32 errorType;
-    s32 errorCode;
-    if (self->state40 == 1) {
-        s32 r28 = 0;
-        if (OSTryLockMutex(&lbl_8049EC30) != 0) {
-            Guard guard;
-            Guard* p = &guard;
-            p->flag = 1;
-            p->mutex = &lbl_8049ED08;
-            if (p->flag != 0) OSLockMutex(p->mutex);
-            s32 r30 = SBS_Process();
-            if (p->flag != 0) OSUnlockMutex(p->mutex);
-            OSUnlockMutex(&lbl_8049EC30);
-
-            switch (self->state44) {
-            case 3:
-                if (r30 == 4) {
-                    OSReport(base + 0x16C);
-                    OSReport(base + 0x1B4);
-                    DWC_ShutdownGHTTP();
-                    self->flag48 = 0;
-                    OSReport(base + 0x1E8);
-                    break;
-                }
-                return;
-            case 1:
-            case 2:
-            case 4:
-                switch (r30) {
-                case 0:
-                case 4: break;
-                case 2: return;
-                case 3: r28 = 2; break;
-                case 9: r28 = 4; break;
-                case 10: r28 = 5; break;
-                case 11: r28 = 6; break;
-                case 5: r28 = 7; break;
-                case 6: r28 = 8; break;
-                case 7: r28 = 9; break;
-                case 8: r28 = 10; break;
-                default: r28 = 3; break;
-                }
-                break;
-            default:
-                break;
-            }
-
-            self->field54 = self->state44;
-            if (r28 != 0) {
-                OSReport(base + 0x220, r28);
-                self->field58 = r28;
-            }
-            OSReport(base + 0x22C);
-            self->state44 = 0;
-            self->state40 = 0;
-            if (r28 == 2) {
-                s32 r3v = 0;
-                if (self->flag5c != 0) {
-                    r3v = lbl_805A03EC;
-                    errorCode = -lbl_805A03F0;
-                    errorType = lbl_805A03F4;
-                }
-                if (r3v == 0) r3v = DWC_GetLastErrorEx(&errorCode, &errorType);
-                if (r3v != 0) {
-                    if (self->cb50 != 0) {
-                        if (errorCode < 0) errorCode = -errorCode;
-                        self->cb50->f1(errorCode, errorType);
-                    }
-                    if (self->flag5c == 0) DWC_ClearError();
-                }
-            }
-            if (self->cb4C != 0) self->cb4C->f1(self->field54, self->field58);
-        }
-    }
-}
-}
-

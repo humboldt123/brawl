@@ -22,6 +22,8 @@ public:
     virtual ~wnPokeTrainerMBall();
     // HYPOTHESIS: activation parameter types follow the trainer's article callback.
     void activate(int founderTaskId, int parentTaskId, u32 mdlResId, int kind, bool changeRequested, Vec3f* pos);
+    // HYPOTHESIS: parameter names; the types and their order follow the call in ftPokeTrainer::shootArticle.
+    void shoot(Vec3f from, Vec3f to, Vec3f nextFrom, Vec3f nextTo, bool isFinal, bool unk6, float scale);
     // HYPOTHESIS: field grouping follows copies; field meanings remain unknown.
     class BallInfo {
     public:
@@ -46,6 +48,7 @@ class wnPokeTrainerFinal : public Weapon {
 public:
     wnPokeTrainerFinal(s32 articleId, const wnArticleBuildInfo& info, const wnPokeTrainerFinalData* data);
     virtual ~wnPokeTrainerFinal();
+    void activate(int founderTaskId, int ownerTaskId, int kind, int resourceId, u32 anmResId, int team, const Vec3f* pos, float lr);
     Vec3f getFinalPokemonPos(int index);
 };
 static_assert(sizeof(wnPokeTrainerFinal) == 0x2070, "Final Smash article extent");

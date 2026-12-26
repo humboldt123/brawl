@@ -75,6 +75,7 @@ class wnKirbyPikmin : public wnWeaponBuilder<wnKirbyPikminModuleAccesserBuildCon
 public:
     wnKirbyPikmin(s32 articleId, const wnArticleBuildInfo& info, const wnKirbyPikminData* data);
     virtual ~wnKirbyPikmin();
+    virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
     bool reflectRequest(Vec2f* speedMul, Vec2f* accelMul);
     void shoot(Vec3f* position, float lr);

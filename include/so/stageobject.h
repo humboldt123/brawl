@@ -12,7 +12,9 @@ class soModuleAccesser;
 #else
 #include <so/so_module_accesser.h>
 #endif
+#ifndef SO_ACC_FWD
 #include <so/event/so_gimmick_event_presenter.h>
+#endif
 #include <so/link/so_link_event_presenter.h>
 #include <so/so_null.h>
 #if defined(YK_STAGE_FULL) || defined(WN_WEAPON_BUILDER) || defined(FT_INPUT_UNIT)

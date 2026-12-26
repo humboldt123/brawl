@@ -1,5 +1,9 @@
 #define MT_VEC3F_SUB_FRESH_REGS
 #define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_RESULT_FIRST
+#define MT_VEC3F_SCALE_XY_IN_PLACE
+// The set-off kind of the Great Fox shots is written as two separate bits.
+#define SO_COLLISION_ATTACK_DATA_SETOFF_BITS
 #include <cm/cm_camera_controller.h>
 #include <ec/ec_mgr.h>
 #include <gf/gf_3d_scene.h>
@@ -34,25 +38,29 @@ extern "C" void fn_8003F074(Matrix* mtx, float x, float y, float z);
 
 stClassInfoImpl<Stages::DxCorneria, stDxCorneria> stDxCorneria::bss_loc_14;
 
-// The values the stage is tuned with, preceded by the word the coroutine tag of the falling Great Fox starts with.
-struct stDxCorneriaStatics {
-    int m_noTag;
-    stDxCorneriaParam m_param;
-};
-static stDxCorneriaStatics sStatics = {
-    0,
-    {30.0f,  180.0f, 0.002f, 0.1f, 20.0f,  20.0f,   1200.0f, 1200.0f, 180.0f, 0.5f,   160.0f, 160.0f,
-     8,      12,     100.0f, 600.0f, 600.0f, 960.0f, 1800.0f, 0.15f,   {4, 2, 1, 1, 1, 1}, 120.0f,
-     0.2f,   0.5f,   16,     8,      8,      4,      0,       2.0f},
+// The tag the coroutine of the falling Great Fox starts with; the original keeps it in the data section.
+#pragma explicit_zero_data on
+static int sNoTag = 0;
+#pragma explicit_zero_data reset
+
+// The values the stage is tuned with.
+static stDxCorneriaParam sParam = {
+    30.0f,  180.0f, 0.002f, 0.1f, 20.0f,  20.0f,   1200.0f, 1200.0f, 180.0f, 0.5f,   160.0f, 160.0f,
+    8,      12,     100.0f, 600.0f, 600.0f, 960.0f, 1800.0f, 0.15f,   {4, 2, 1, 1, 1, 1}, 120.0f,
+    0.2f,   0.5f,   16,     8,      8,      4,      0,       2.0f,
 };
 
+// MATCH-ONLY: keeps the stage name an ordinary object of the data section although the constructor is inlined.
+static char sStageName[] = "stDxCorneria";
 
 // The coroutine markers of the falling Great Fox (see NEWPORK_SAVE in st_newpork.cpp).
-#define CORNERIA_SAVE(seq, lineNumber)       \
-    do {                                     \
-        static int sTag = 1;                 \
-        (seq).m_tag = sTag;                  \
-        (seq).m_line = (lineNumber);         \
+// MATCH-ONLY: volatile keeps the order of the stores: the fall's height, the marker, the line.
+#define CORNERIA_SAVE(seq, lineNumber)          \
+    do {                                        \
+        static volatile int sTag = 1;           \
+        volatile stDxCorneriaSeq& save = (seq); \
+        save.m_tag = sTag;                      \
+        save.m_line = (lineNumber);             \
     } while (0)
 
 // The power of a shot of the Great Fox: the big one (charged) and the small one.
@@ -63,39 +71,6 @@ static Vec3f sBeamGPos(-104.0f, 0.0f, 0.0f);
 static Vec3f sCanonPos(16.0f, 0.0f, 0.0f);
 static Vec3f sCanonPosSpare;
 static snd3DGenerator sBeamSound;
-
-// MATCH-ONLY: the original scales vectors in place with paired singles (inline asm in the shared vector code).
-// MATCH-ONLY: the beam adds its step with the default register order of Vec3fAdd, while this unit defines
-// MT_VEC3F_ADD_FRESH_REGS for its other adds (GetArwingTarget). TODO: clean up (one spelling of the add for the unit).
-static inline void corneriaAddVec3f(register Vec3f* out, register const Vec3f* lhs, register const Vec3f* rhs) {
-    register f32 fr3, fr2, fr1, fr0;
-    // clang-format off
-    asm {
-        psq_l  fr0, Vec3f.m_x(lhs), 0, 0
-        psq_l  fr2, Vec3f.m_x(rhs), 0, 0
-        psq_l  fr1, Vec3f.m_z(lhs), 1, 0
-        psq_l  fr3, Vec3f.m_z(rhs), 1, 0
-        ps_add fr0, fr0, fr2
-        ps_add fr1, fr1, fr3
-        psq_st fr0, Vec3f.m_x(out), 0, 0
-        psq_st fr1, Vec3f.m_z(out), 1, 0
-    }
-    // clang-format on
-}
-
-static inline void corneriaScaleVec3f(register Vec3f* v, register float c) {
-    register float fr1, fr0;
-    // clang-format off
-    asm {
-        psq_l    fr0, Vec3f.m_x(v), 0, 0
-        psq_l    fr1, Vec3f.m_z(v), 1, 0
-        ps_muls0 fr0, fr0, c
-        ps_muls0 fr1, fr1, c
-        psq_st   fr0, Vec3f.m_x(v), 0, 0
-        psq_st   fr1, Vec3f.m_z(v), 1, 0
-    }
-    // clang-format on
-}
 
 // Which of the three stretches the terrain's animation (and so the stage) is in, `offset` frames ahead.
 static inline int terrainPhase(grDxCorneria* terrain, int offset) {
@@ -128,7 +103,7 @@ static inline float corneriaMax(float value, float lo) {
 }
 
 // The constructor is inlined into create() (and into the class info's create()).
-inline stDxCorneria::stDxCorneria() : stMelee("stDxCorneria", Stages::DxCorneria), m_seq(sStatics.m_noTag) {
+inline stDxCorneria::stDxCorneria() : stMelee(sStageName, Stages::DxCorneria), m_seq(sNoTag) {
     m_appearTask = NULL;
     m_appearing = 0;
     m_appearKind = 0;
@@ -155,7 +130,7 @@ bool stDxCorneria::loading() {
 #define CORNERIA_SETUP(ground)                                                \
     addGround(ground);                                                        \
     (ground)->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);              \
-    (ground)->setStageData(m_param)
+    (ground)->setStageData(param)
 
 void stDxCorneria::createObj() {
     CameraController* camera = CameraController::getInstance();
@@ -163,7 +138,8 @@ void stDxCorneria::createObj() {
     *reinterpret_cast<float*>(reinterpret_cast<u8*>(camera) + 0x190) = 1.308997f;
     testStageParamInit(m_fileData, 10);
     testStageDataInit(m_fileData, 0x14, 0x8C);
-    m_param = &sStatics.m_param;
+    stDxCorneriaParam* param = &sParam;
+    m_param = param;
 
     m_terrain = grDxCorneria::create(0, "", "grDxCorneriaTerrain");
     if (m_terrain != NULL) {
@@ -194,23 +170,23 @@ void stDxCorneria::createObj() {
         m_greatFox->setNodeVisibility(true, 0, m_gunNormalNode, false, false);
         m_greatFox->setNodeCollision(true, 0, (u16)m_gunNormalNode, false);
         m_greatFox->setNodeVisibility(false, 0, m_gunCrashNode, false, false);
-    }
 
-    m_greatFoxHit = grDxCorneria::create(9, "", "grDxCorneriaGreatFoxHit");
-    if (m_greatFoxHit != NULL) {
-        CORNERIA_SETUP(m_greatFoxHit);
-        Vec3f hitStart(6.0f, 0.0f, 0.0f);
-        Vec3f hitEnd(10.0f, 0.0f, 0.0f);
-        m_greatFoxHit->setHitPoint(7.0f, &hitStart, &hitEnd, true, 0);
-        m_greatFoxHit->initializeEntity();
-        m_greatFoxHit->startEntity();
-    }
+        m_greatFoxHit = grDxCorneria::create(9, "", "grDxCorneriaGreatFoxHit");
+        if (m_greatFoxHit != NULL) {
+            CORNERIA_SETUP(m_greatFoxHit);
+            Vec3f hitStart(6.0f, 0.0f, 0.0f);
+            Vec3f hitEnd(10.0f, 0.0f, 0.0f);
+            m_greatFoxHit->setHitPoint(7.0f, &hitStart, &hitEnd, true, 0);
+            m_greatFoxHit->initializeEntity();
+            m_greatFoxHit->startEntity();
+        }
 
-    m_greatFoxAttack = grDxCorneria::create(9, "", "grDxCorneriaGreatFoxHit");
-    if (m_greatFoxAttack != NULL) {
-        CORNERIA_SETUP(m_greatFoxAttack);
-        setGFoxCanonAttack(m_greatFoxAttack);
-        m_greatFoxAttack->initializeEntity();
+        m_greatFoxAttack = grDxCorneria::create(9, "", "grDxCorneriaGreatFoxHit");
+        if (m_greatFoxAttack != NULL) {
+            CORNERIA_SETUP(m_greatFoxAttack);
+            setGFoxCanonAttack(m_greatFoxAttack);
+            m_greatFoxAttack->initializeEntity();
+        }
     }
 
     m_arwing = grDxCorneria::create(3, "", "grDxCorneriaArwing");
@@ -231,7 +207,7 @@ void stDxCorneria::createObj() {
         m_wolfen->setEnableCollisionStatus(false);
         m_wolfen->switchToMatrix();
         createCollision(m_fileData, 4, m_wolfen);
-        m_wolfenBeamNode[0] = m_wolfenBeamNode[1] = m_wolfen->getNodeIndex(0, "WolfenBeamN");
+        m_wolfenBeamNode[1] = m_wolfenBeamNode[0] = m_wolfen->getNodeIndex(0, "WolfenBeamN");
     }
 
     m_arwingMotionA = grDxCorneria::create(5, "", "grDxCorneriaArwingMotionA");
@@ -268,33 +244,35 @@ void stDxCorneria::createObj() {
             m_beamA[i].m_ground = mesh;
             m_beamA[i].m_hit = hit;
             if (mesh != NULL) {
+                Vec3f hitPos;
+                Vec3f groundPos;
+                grNodeCallbackData* data;
                 mesh->endEntity();
-                mesh->setVisibility(0);
-                mesh->setEnableCollisionStatus(false);
-                mesh->switchToMatrix();
-                grNodeCallbackData* data = mesh->m_calcWorldCallBack.m_nodeCallbackDatas;
-                data->m_matrix.setIdentity();
-                Vec3f parked(-1000.0f, 0.0f, 0.0f);
-                data->m_matrix.m[0][3] = parked.m_x;
-                data->m_matrix.m[1][3] = parked.m_y;
-                data->m_matrix.m[2][3] = parked.m_z;
-                hit->endEntity();
-                hit->switchToMatrix();
-                data = hit->m_calcWorldCallBack.m_nodeCallbackDatas;
-                data->m_matrix.setIdentity();
-                data->m_matrix.m[0][3] = parked.m_x;
-                data->m_matrix.m[1][3] = parked.m_y;
-                data->m_matrix.m[2][3] = parked.m_z;
+                m_beamA[i].m_ground->setVisibility(0);
+                m_beamA[i].m_ground->setEnableCollisionStatus(false);
+                m_beamA[i].m_ground->switchToMatrix();
+                m_beamA[i].m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix.setIdentity();
+                groundPos.set(-1000.0f, 0.0f, 0.0f);
+                data = m_beamA[i].m_ground->m_calcWorldCallBack.m_nodeCallbackDatas;
+                data->m_matrix.m[0][3] = groundPos.m_x;
+                data->m_matrix.m[1][3] = groundPos.m_y;
+                data->m_matrix.m[2][3] = groundPos.m_z;
+                m_beamA[i].m_hit->endEntity();
+                m_beamA[i].m_hit->switchToMatrix();
+                m_beamA[i].m_hit->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix.setIdentity();
+                hitPos.set(-1000.0f, 0.0f, 0.0f);
+                data = m_beamA[i].m_hit->m_calcWorldCallBack.m_nodeCallbackDatas;
+                data->m_matrix.m[0][3] = hitPos.m_x;
+                data->m_matrix.m[1][3] = hitPos.m_y;
+                data->m_matrix.m[2][3] = hitPos.m_z;
             }
             m_beamA[i].m_state = 0;
         }
     }
 
     // The shots of the Great Fox.
-    m_beamGCount = (m_param->m_cannonShotsMax > m_param->m_cannonShotsMin) ? m_param->m_cannonShotsMax : m_param->m_cannonShotsMin;
-    if (m_beamGCount > 0x20) {
-        m_beamGCount = 0x20;
-    }
+    int shots = param->m_cannonShotsMin > param->m_cannonShotsMax ? param->m_cannonShotsMin : param->m_cannonShotsMax;
+    m_beamGCount = shots < 0x20 ? shots : 0x20;
     for (int i = 0; i < m_beamGCount; i++) {
         grDxCorneria* mesh = grDxCorneria::create(8, "", "grDxCorneriaBeamG");
         if (mesh != NULL) {
@@ -313,23 +291,27 @@ void stDxCorneria::createObj() {
             m_beamG[i].m_ground = mesh;
             m_beamG[i].m_hit = hit;
             if (mesh != NULL) {
+                Vec3f hitPos;
+                Vec3f groundPos;
+                grNodeCallbackData* data;
                 mesh->endEntity();
-                mesh->setVisibility(0);
-                mesh->setEnableCollisionStatus(false);
-                mesh->switchToMatrix();
-                grNodeCallbackData* data = mesh->m_calcWorldCallBack.m_nodeCallbackDatas;
-                data->m_matrix.setIdentity();
-                Vec3f parked(-1000.0f, 0.0f, 0.0f);
-                data->m_matrix.m[0][3] = parked.m_x;
-                data->m_matrix.m[1][3] = parked.m_y;
-                data->m_matrix.m[2][3] = parked.m_z;
-                hit->endEntity();
-                hit->switchToMatrix();
-                data = hit->m_calcWorldCallBack.m_nodeCallbackDatas;
-                data->m_matrix.setIdentity();
-                data->m_matrix.m[0][3] = parked.m_x;
-                data->m_matrix.m[1][3] = parked.m_y;
-                data->m_matrix.m[2][3] = parked.m_z;
+                m_beamG[i].m_ground->setVisibility(0);
+                m_beamG[i].m_ground->setEnableCollisionStatus(false);
+                m_beamG[i].m_ground->switchToMatrix();
+                m_beamG[i].m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix.setIdentity();
+                groundPos.set(-1000.0f, 0.0f, 0.0f);
+                data = m_beamG[i].m_ground->m_calcWorldCallBack.m_nodeCallbackDatas;
+                data->m_matrix.m[0][3] = groundPos.m_x;
+                data->m_matrix.m[1][3] = groundPos.m_y;
+                data->m_matrix.m[2][3] = groundPos.m_z;
+                m_beamG[i].m_hit->endEntity();
+                m_beamG[i].m_hit->switchToMatrix();
+                m_beamG[i].m_hit->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix.setIdentity();
+                hitPos.set(-1000.0f, 0.0f, 0.0f);
+                data = m_beamG[i].m_hit->m_calcWorldCallBack.m_nodeCallbackDatas;
+                data->m_matrix.m[0][3] = hitPos.m_x;
+                data->m_matrix.m[1][3] = hitPos.m_y;
+                data->m_matrix.m[2][3] = hitPos.m_z;
             }
             m_beamG[i].m_state = 0;
         }
@@ -370,16 +352,18 @@ void stDxCorneria::createObj() {
     m_greatFox->setNodeVisibility(false, 0, m_gunCrashNode, false, false);
     m_cannonState = 0;
     m_cannonSide = 0;
-    m_cannonTimer = m_param->m_cannonWaitMin + (m_param->m_cannonWaitMax - m_param->m_cannonWaitMin) * (corneriaRand(1.0f));
+    m_cannonTimer = m_param->m_cannonWaitMin +
+        (m_param->m_cannonWaitMax - m_param->m_cannonWaitMin) * (corneriaRand(1.0f));
     m_arwingIsWolfen = 0;
     m_arwingActive = NULL;
-    m_arwingTimer = m_param->m_arwingFirstMin + (m_param->m_arwingFirstMax - m_param->m_arwingFirstMin) * (corneriaRand(1.0f));
+    m_arwingTimer = m_param->m_arwingFirstMin +
+        (m_param->m_arwingFirstMax - m_param->m_arwingFirstMin) * (corneriaRand(1.0f));
     m_splashAActive = false;
-    m_splashBActive = false;
     m_arwingRoll = 0.0f;
+    m_splashBActive = false;
     m_splashAEffect = 0;
     m_splashBEffect = 0;
-    m_seq.m_tag = sStatics.m_noTag;
+    m_seq.m_tag = sNoTag;
     m_seq.m_line = 0;
     m_fallTime = 0.0f;
     m_fallSpeed = 0.0f;
@@ -402,7 +386,7 @@ void stDxCorneria::createObj() {
     m_startCounter = 0;
     initPosPokeTrainer(4, 1);
     loadStageAttrParam(m_fileData, 30);
-    m_appearTask = IfFoxSmashAppearTask::create(m_fileData);
+    m_appearTask = IfDxFoxSmashAppearTask::create(m_fileData);
 }
 
 void stDxCorneria::update(float deltaFrame) {
@@ -441,22 +425,49 @@ void stDxCorneria::update(float deltaFrame) {
     }
 }
 
+// Fills the first free slot of a beam list.
+static inline void startBeam(u32 node, int power, Vec3f* target, bool fromArwing, bool reflectable,
+                             stDxCorneriaBeam* slots, int count) {
+    for (int i = 0; i < count; i++, slots++) {
+        const stDxCorneriaBeam* view = slots;
+        if (view->m_state == 0) {
+            stDxCorneriaBeam* slot = slots;
+            if (slot->m_state == 0) {
+                slot->m_state = 1;
+                slot->m_node = node;
+                slot->m_power = power;
+                if (target != NULL) {
+                    slot->m_target = *target;
+                    slot->m_aimed = true;
+                } else {
+                    slot->m_aimed = false;
+                }
+                slot->m_fromArwing = fromArwing;
+                slot->m_reflectable = reflectable;
+                slot->m_homing = true;
+            }
+            break;
+        }
+    }
+}
+
 // The cannon of the Great Fox: it waits, charges at both sides, fires a series of shots and starts over; once its
 // armor was shot to pieces it blows up.
 void stDxCorneria::GFoxCanonUpdate(float deltaFrame) {
     Matrix nodeMtx(true);
     m_greatFox->getNodeMatrix(&nodeMtx, 0, m_chargeNode[0]);
-    Vec3f cannonPos(nodeMtx.m[0][3], nodeMtx.m[1][3], nodeMtx.m[2][3]);
+    Vec3f cannonPos = nodeMtx.getTranslation();
     if (m_cannonState < 5) {
         Vec3f hitPos = cannonPos;
-        hitPos.m_y += 4.0f;
         hitPos.m_z = 0.0f;
+        hitPos.m_y += 4.0f;
         m_greatFoxHit->setPos(&hitPos);
         m_greatFoxAttack->setPos(&hitPos);
         if (m_cannonState == 0) {
-            if (m_greatFoxHit->isHit() == 1) {
+            if (m_greatFoxHit->isHit()) {
                 u8* hitInfo = *reinterpret_cast<u8**>(reinterpret_cast<u8*>(m_greatFoxHit) + 0x160);
-                m_cannonHp -= *reinterpret_cast<float*>(hitInfo + 0x28);
+                float damage = *reinterpret_cast<float*>(hitInfo + 0x28);
+                m_cannonHp -= damage;
                 // MATCH-ONLY: the hit flag is cleared with a byte access like the original.
                 reinterpret_cast<u8*>(m_greatFoxHit)[0x16C] &= ~0x10;
                 if (m_cannonHp <= 0.0f) {
@@ -470,8 +481,8 @@ void stDxCorneria::GFoxCanonUpdate(float deltaFrame) {
     switch (m_cannonState) {
         case 0:
             if (m_cannonTimer <= 0.0f) {
-                m_cannonState = 1;
                 int side = 1;
+                m_cannonState = 1;
                 if (corneriaRand(1.0f) <= m_param->m_cannonSideChance) {
                     side = 0;
                 }
@@ -514,10 +525,16 @@ void stDxCorneria::GFoxCanonUpdate(float deltaFrame) {
             if (m_cannonTimer <= 0.0f) {
                 m_cannonState = 3;
             }
-            Vec3f rectA = cannonPos;
-            Vec3f rectB = cannonPos;
-            rectA += Vec3f(1.0f, -3.0f, 0.0f);
-            rectB += Vec3f(-200.0f, 10.0f, 0.0f);
+            Vec3f rectA;
+            Vec3f rectB;
+            rectA.m_x = cannonPos.m_x;
+            rectA.m_y = cannonPos.m_y;
+            rectA.m_z = cannonPos.m_z;
+            Vec3fAdd(&rectA, &rectA, &Vec3f(1.0f, -3.0f, 0.0f));
+            rectB.m_x = cannonPos.m_x;
+            rectB.m_y = cannonPos.m_y;
+            rectB.m_z = cannonPos.m_z;
+            Vec3fAdd(&rectB, &rectB, &Vec3f(-200.0f, 10.0f, 0.0f));
             rectB.m_z *= -1.0f;
             if (checkRectInAnyPlayer(&rectA, &rectB)) {
                 m_cannonState = 3;
@@ -527,31 +544,18 @@ void stDxCorneria::GFoxCanonUpdate(float deltaFrame) {
         case 3: {
             m_cannonShots--;
             int shooter = m_cannonShots & 1;
-            int power = sShotPower[m_cannonSide];
-            u32 node = m_chargeNode[shooter];
-            stDxCorneriaBeam* slot = m_beamG;
-            for (int i = 0; i < m_beamGCount; i++, slot++) {
-                if (slot->m_state == 0) {
-                    slot->m_state = 1;
-                    slot->m_node = node;
-                    slot->m_power = power;
-                    slot->m_aimed = false;
-                    slot->m_fromArwing = true;
-                    slot->m_reflectable = true;
-                    slot->m_homing = true;
-                    break;
-                }
-            }
+            startBeam(m_chargeNode[shooter], sShotPower[m_cannonSide], NULL, true, true, m_beamG, m_beamGCount);
             u32 effect = g_ecMgr->setEffect(ef_ptc_stg_dx_corneria_hassya);
-            g_ecMgr->setParent(effect, m_greatFox->m_sceneModels[0], (u16)node, false);
-            m_soundCannon.playSE((SndID)(snd_se_stage_Corneria_shot2 - (m_cannonSide == 0)), -1, 0, -1);
+            g_ecMgr->setParent(effect, m_greatFox->m_sceneModels[0], (u16)m_chargeNode[shooter], false);
+            m_soundCannon.playSE(static_cast<SndID>(m_cannonSide == 0 ? 0x1dc0 : 0x1dc1), -1, 0, -1);
             if (m_cannonShots > 0) {
                 m_cannonState = 4;
                 m_cannonTimer = 8.0f;
             } else {
                 m_cannonState = 0;
                 m_cannonSide = 0;
-                m_cannonTimer = m_param->m_cannonWaitMin + (m_param->m_cannonWaitMax - m_param->m_cannonWaitMin) * (corneriaRand(1.0f));
+                m_cannonTimer = m_param->m_cannonWaitMin +
+                    (m_param->m_cannonWaitMax - m_param->m_cannonWaitMin) * (corneriaRand(1.0f));
             }
             break;
         }
@@ -573,6 +577,8 @@ void stDxCorneria::GFoxCanonUpdate(float deltaFrame) {
             m_soundCannon.playSE((SndID)0x51, -1, 0, -1);
             break;
         }
+        case 6:
+            break;
     }
 }
 
@@ -605,27 +611,6 @@ void stDxCorneria::ArwingAttackStart() {
     m_arwingRollTimer = 2.0f;
 }
 
-// Fills the first free slot of a beam list.
-static inline void startBeam(stDxCorneriaBeam* slots, int count, u32 node, int power, Vec3f* target, bool fromArwing, bool reflectable) {
-    for (int i = 0; i < count; i++, slots++) {
-        if (slots->m_state == 0) {
-            slots->m_state = 1;
-            slots->m_node = node;
-            slots->m_power = power;
-            if (target != NULL) {
-                slots->m_target = *target;
-                slots->m_aimed = true;
-            } else {
-                slots->m_aimed = false;
-            }
-            slots->m_fromArwing = fromArwing;
-            slots->m_reflectable = reflectable;
-            slots->m_homing = true;
-            break;
-        }
-    }
-}
-
 // The flight of the flyer: follows the motion's node, plays its sounds, rolls and shoots.
 void stDxCorneria::ArwingAttackUpdate(float deltaFrame) {
     m_arwingTimer -= deltaFrame;
@@ -638,15 +623,19 @@ void stDxCorneria::ArwingAttackUpdate(float deltaFrame) {
             m_arwingMotionGround = NULL;
             m_arwingActive->endEntity();
             m_arwingActive = NULL;
-            m_arwingTimer = m_param->m_arwingWaitMin + (m_param->m_arwingWaitMax - m_param->m_arwingWaitMin) * (corneriaRand(1.0f));
+            m_arwingTimer = m_param->m_arwingWaitMin +
+                (m_param->m_arwingWaitMax - m_param->m_arwingWaitMin) * (corneriaRand(1.0f));
         } else {
             Matrix nodeMtx(true);
             m_arwingMotionGround->getNodeMatrix(&nodeMtx, 0, m_arwingMotionNode);
-            Vec3f soundPos(nodeMtx.m[0][3], nodeMtx.m[1][3] + 10.0f, nodeMtx.m[2][3]);
+            Vec3f soundPos = nodeMtx.getTranslation();
+            soundPos.m_y += 10.0f;
             nodeMtx.m[1][3] = soundPos.m_y;
+            nodeMtx.m[2][3] = soundPos.m_z;
             m_soundArwing.setPos(&soundPos);
             if (m_soundArwingA == 0) {
-                m_soundArwingA = m_soundArwing.playSE((SndID)(snd_se_stage_Corneria_arwincome2 - (m_arwingKind == 0)), -1, 0, -1);
+                m_soundArwingA =
+                    m_soundArwing.playSE(static_cast<SndID>(m_arwingKind == 0 ? 0x1dbb : 0x1dbc), -1, 0, -1);
             }
             if (m_soundArwingB == 0) {
                 gfModelAnimation* anim = m_arwingMotionGround->m_modelAnims[0];
@@ -666,11 +655,9 @@ void stDxCorneria::ArwingAttackUpdate(float deltaFrame) {
             }
             if (m_arwingRoll != 0.0f) {
                 if (m_arwingRoll < 0.0f) {
-                    float next = m_arwingRoll + 0.31415927f * deltaFrame;
-                    m_arwingRoll = nw4r::math::FSelect(0.0f - next, next, 0.0f);
+                    m_arwingRoll = corneriaMin(0.0f, m_arwingRoll + 0.31415927f * deltaFrame);
                 } else {
-                    float next = m_arwingRoll - 0.31415927f * deltaFrame;
-                    m_arwingRoll = nw4r::math::FSelect(next - 0.0f, next, 0.0f);
+                    m_arwingRoll = corneriaMax(0.0f, m_arwingRoll - 0.31415927f * deltaFrame);
                 }
                 Matrix rotation(true);
                 rotation.setIdentity();
@@ -689,7 +676,7 @@ void stDxCorneria::ArwingAttackUpdate(float deltaFrame) {
                 if ((u32)pick >= (u32)shots) {
                     pick = shots;
                 }
-                if (pick == 1) {
+                if ((u32)pick == 1) {
                     bool fired = false;
                     Vec3f target;
                     Vec3f* targetPtr = NULL;
@@ -705,10 +692,11 @@ void stDxCorneria::ArwingAttackUpdate(float deltaFrame) {
                     }
                     if (fired) {
                         if (m_arwingIsWolfen == 0) {
-                            startBeam(m_beamA, m_beamACount, m_arwingBeamNode[0], 6, targetPtr, m_arwingKind == 0, true);
-                            startBeam(m_beamA, m_beamACount, m_arwingBeamNode[1], 6, targetPtr, m_arwingKind == 0, m_arwingKind == 1);
+                            startBeam(m_arwingBeamNode[0], 6, targetPtr, m_arwingKind == 0, true, m_beamA, m_beamACount);
+                            startBeam(m_arwingBeamNode[1], 6, targetPtr, m_arwingKind == 0, m_arwingKind == 1, m_beamA,
+                                      m_beamACount);
                         } else {
-                            startBeam(m_beamA, m_beamACount, m_wolfenBeamNode[0], 6, targetPtr, m_arwingKind == 0, true);
+                            startBeam(m_wolfenBeamNode[0], 6, targetPtr, m_arwingKind == 0, true, m_beamA, m_beamACount);
                         }
                     }
                 } else if (m_arwingKind == 0) {
@@ -716,7 +704,7 @@ void stDxCorneria::ArwingAttackUpdate(float deltaFrame) {
                     if ((u32)roll >= 0xF) {
                         roll = 0xF;
                     }
-                    if (roll == 1) {
+                    if ((u32)roll == 1) {
                         int direction = randi(8);
                         if ((u32)direction >= 7) {
                             direction = 7;
@@ -751,7 +739,7 @@ bool stDxCorneria::GetArwingTarget(Vec3f* target) {
                 if (bestDot <= dot) {
                     bestDot = dot;
                     found = true;
-                    corneriaScaleVec3f(&offset, 1000.0f);
+                    Vec3fScale(&offset, &offset, 1000.0f);
                     *target = playerPos + offset;
                 }
             }
@@ -764,67 +752,86 @@ bool stDxCorneria::GetArwingTarget(Vec3f* target) {
 void stDxCorneria::WaterSplashUpdate() {
     Matrix mtx(true);
     m_terrain->getNodeMatrix(&mtx, 0, m_waterHighNode);
-    Vec3f water(mtx.m[0][3], mtx.m[1][3], mtx.m[2][3]);
+    Vec3f water = mtx.getTranslation();
     Vec3f pointsA[3];
     Vec3f pointsB[2];
     for (int i = 0; i < 3; i++) {
+        Matrix mtx(true);
         m_greatFox->getNodeMatrix(&mtx, 0, m_splashANode[i]);
         pointsA[i].m_x = mtx.m[0][3];
         pointsA[i].m_y = mtx.m[1][3];
         pointsA[i].m_z = mtx.m[2][3];
     }
     for (int i = 0; i < 2; i++) {
+        Matrix mtx(true);
         m_greatFox->getNodeMatrix(&mtx, 0, m_splashBNode[i]);
-        pointsB[i].m_x = mtx.m[0][3];
-        pointsB[i].m_y = mtx.m[1][3];
-        pointsB[i].m_z = mtx.m[2][3];
+        float z = mtx.m[2][3];
+        float y = mtx.m[1][3];
+        float x = mtx.m[0][3];
+        pointsB[i].set(x, y, z);
     }
 
-    bool inWater;
-    Vec3f splash;
-    if (pointsA[0].m_y < water.m_y) {
-        inWater = true;
-        splash = pointsA[0];
-    } else {
-        inWater = false;
-        for (int i = 0; i < 2; i++) {
-            if (pointsA[i + 1].m_y < water.m_y) {
-                inWater = true;
-                float t = (water.m_y - pointsA[i].m_y) / (pointsA[i + 1].m_y - pointsA[i].m_y);
-                Vec3f delta = pointsA[i + 1] - pointsA[i];
-                corneriaScaleVec3f(&delta, t);
-                splash = delta + pointsA[i];
-                break;
+    Vec3f splashA;
+    Vec3f splashB;
+    bool inWaterA;
+    bool inWaterB;
+    {
+        Vec3f level = water;
+        Vec3f* points = pointsA;
+        if (points[0].m_y < level.m_y) {
+            inWaterA = true;
+            splashA = points[0];
+        } else {
+            for (int i = 0; i < 2; i++) {
+                if (points[i + 1].m_y < level.m_y) {
+                    inWaterA = true;
+                    float t = (level.m_y - points[i].m_y) / (points[i + 1].m_y - points[i].m_y);
+                    splashA = points[i + 1] - points[i];
+                    Vec3fScale(&splashA, &splashA, t);
+                    Vec3fAdd(&splashA, &splashA, &points[i]);
+                    goto foundA;
+                }
             }
+            inWaterA = false;
         }
     }
+foundA:
     if (m_splashAActive) {
-        if (!inWater) {
+        if (!inWaterA) {
             g_ecMgr->endEffect(m_splashAEffect);
             m_splashAEffect = 0;
         } else {
-            g_ecMgr->setPos(m_splashAEffect, &splash);
+            g_ecMgr->setPos(m_splashAEffect, &splashA);
         }
-    } else if (inWater) {
+    } else if (inWaterA == true) {
         m_splashAEffect = g_ecMgr->setEffect(ef_ptc_stg_dx_corneria_shibuki);
-        g_ecMgr->setPos(m_splashAEffect, &splash);
+        g_ecMgr->setPos(m_splashAEffect, &splashA);
     }
-    m_splashAActive = inWater;
+    m_splashAActive = inWaterA;
 
-    if (pointsB[0].m_y < water.m_y) {
-        inWater = true;
-        splash = pointsB[0];
-    } else if (pointsB[1].m_y < water.m_y) {
-        inWater = true;
-        float t = (water.m_y - pointsB[0].m_y) / (pointsB[1].m_y - pointsB[0].m_y);
-        Vec3f delta = pointsB[1] - pointsB[0];
-        corneriaScaleVec3f(&delta, t);
-        splash = delta + pointsB[0];
-    } else {
-        inWater = false;
+    {
+        Vec3f level = water;
+        Vec3f* points = pointsB;
+        if (points[0].m_y < level.m_y) {
+            inWaterB = true;
+            splashB = points[0];
+        } else {
+            for (int i = 0; i < 1; i++) {
+                if (points[i + 1].m_y < level.m_y) {
+                    inWaterB = true;
+                    float t = (level.m_y - points[i].m_y) / (points[i + 1].m_y - points[i].m_y);
+                    splashB = points[i + 1] - points[i];
+                    Vec3fScale(&splashB, &splashB, t);
+                    Vec3fAdd(&splashB, &splashB, &points[i]);
+                    goto foundB;
+                }
+            }
+            inWaterB = false;
+        }
     }
+foundB:
     if (m_splashBActive) {
-        if (!inWater) {
+        if (!inWaterB) {
             g_ecMgr->endEffect(m_splashBEffect);
             m_splashBEffect = 0;
             if (m_soundSplashHandle >= 0) {
@@ -832,21 +839,23 @@ void stDxCorneria::WaterSplashUpdate() {
             }
             m_soundSplashHandle = -1;
         } else {
-            g_ecMgr->setPos(m_splashBEffect, &splash);
-            m_soundSplash.setPos(&splash);
+            g_ecMgr->setPos(m_splashBEffect, &splashB);
+            m_soundSplash.setPos(&splashB);
         }
-    } else if (inWater) {
+    } else if (inWaterB == true) {
         m_splashBEffect = g_ecMgr->setEffect(ef_ptc_stg_dx_corneria_shibuki);
-        g_ecMgr->setPos(m_splashBEffect, &splash);
-        m_soundSplash.setPos(&splash);
+        g_ecMgr->setPos(m_splashBEffect, &splashB);
+        m_soundSplash.setPos(&splashB);
         m_soundSplashHandle = m_soundSplash.playSE(snd_se_stage_Corneria_hikouon2, -1, 0, -1);
     }
-    m_splashBActive = inWater;
+    m_splashBActive = inWaterB;
 }
 
 // One slot of the beams: starts the beam at its node, lets it fly along its direction and ends it.
 void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
     switch (m_state) {
+        case 0:
+            break;
         case 1:
             m_ground->startEntity();
             m_ground->setVisibility(1);
@@ -885,11 +894,10 @@ void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
         case 4: {
         fly:
             m_timer += deltaFrame;
-            grNodeCallbackData* data = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas;
             if (m_homing) {
-                Vec3f pos(data->m_matrix.m[0][3], data->m_matrix.m[1][3], data->m_matrix.m[2][3]);
+                Vec3f pos = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getTranslation();
                 if (-20.0f <= pos.m_z && pos.m_z <= 20.0f) {
-                    Matrix inverse = data->m_matrix;
+                    Matrix inverse = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
                     fn_8003E5B4(&inverse);
                     Vec3f direction;
                     inverse.mulVec(&sBeamAPos, &direction);
@@ -905,8 +913,12 @@ void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
                 }
             }
             if (m_timer <= 300.0f && m_hit->m_hit) {
-                fn_8003F074(&data->m_matrix, m_hit->m_angle, 0.0f, 0.0f);
-                Vec3f effectPos(data->m_matrix.m[0][3], data->m_matrix.m[1][3], 0.0f);
+                // MATCH-ONLY: the address of a temporary puts the vector where the original stack frame has it.
+                const Vec3f* move = &Vec3f(m_hit->m_angle, 0.0f, 0.0f);
+                fn_8003F074(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix,
+                            move->m_x, move->m_y, move->m_z);
+                Vec3f effectPos = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getTranslation();
+                effectPos.m_z = 0.0f;
                 u32 effect = g_ecMgr->setEffect((EfID)0x18);
                 g_ecMgr->setPos(effect, &effectPos);
                 m_timer = 10000.0f;
@@ -917,68 +929,76 @@ void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
                 m_ground->endEntity();
                 m_ground->setVisibility(0);
                 m_state = 0;
-                Vec3f parked(-1000.0f, 0.0f, 0.0f);
-                data = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas;
-                data->m_matrix.m[0][3] = parked.m_x;
-                data->m_matrix.m[1][3] = parked.m_y;
-                data->m_matrix.m[2][3] = parked.m_z;
+                const Vec3f* parkedA = &Vec3f(-1000.0f, 0.0f, 0.0f);
+                Matrix& groundMtx = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
+                groundMtx.m[0][3] = parkedA->m_x;
+                groundMtx.m[1][3] = parkedA->m_y;
+                groundMtx.m[2][3] = parkedA->m_z;
                 m_hit->endEntity();
-                data = m_hit->m_calcWorldCallBack.m_nodeCallbackDatas;
-                data->m_matrix.m[0][3] = parked.m_x;
-                data->m_matrix.m[1][3] = parked.m_y;
-                data->m_matrix.m[2][3] = parked.m_z;
+                const Vec3f* parkedB = &Vec3f(-1000.0f, 0.0f, 0.0f);
+                Matrix& hitMtx = m_hit->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
+                hitMtx.m[0][3] = parkedB->m_x;
+                hitMtx.m[1][3] = parkedB->m_y;
+                hitMtx.m[2][3] = parkedB->m_z;
                 break;
             }
             if (m_fromArwing) {
                 if (m_hit->m_reflected) {
                     m_hit->m_reflected = false;
-                    fn_8003F074(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix, m_hit->m_angle, 0.0f, 0.0f);
-                    fn_8003EBF4(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix, 3.1415927f);
+                    const Vec3f* move = &Vec3f(m_hit->m_angle, 0.0f, 0.0f);
+                    fn_8003F074(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix,
+                                move->m_x, move->m_y, move->m_z);
+                    fn_8003EBF4(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix, 3.1415927f);
                     m_timer = 0.0f;
                 } else {
-                    fn_8003F074(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix, -6.0f, 0.0f, 0.0f);
+                    const Vec3f* move = &Vec3f(-6.0f, 0.0f, 0.0f);
+                    fn_8003F074(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix,
+                                move->m_x, move->m_y, move->m_z);
                 }
-                Matrix* groundMtx = &m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix;
-                Matrix* hitMtx = &m_hit->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix;
-                float x = groundMtx->m[0][3];
-                float y = groundMtx->m[1][3];
-                hitMtx->m[0][3] = x;
-                hitMtx->m[1][3] = y;
-                hitMtx->m[2][3] = 0.0f;
+                Vec3f pos = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getTranslation();
+                pos.m_z = 0.0f;
+                Matrix& hitMtx = m_hit->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
+                hitMtx.m[0][3] = pos.m_x;
+                hitMtx.m[1][3] = pos.m_y;
+                hitMtx.m[2][3] = pos.m_z;
             } else {
                 if (m_state == 3) {
-                    Matrix inverse(true);
                     if (m_aimed) {
-                        Vec3f pos(data->m_matrix.m[0][3], data->m_matrix.m[1][3], data->m_matrix.m[2][3]);
+                        Vec3f pos = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getTranslation();
                         m_direction = m_target - pos;
-                        if (1.0f < m_direction.lengthSq()) {
+                        float distanceSq = m_direction.m_x * m_direction.m_x + m_direction.m_y * m_direction.m_y
+                                           + m_direction.m_z * m_direction.m_z;
+                        if (1.0f < distanceSq) {
                             m_direction.normalize();
-                            corneriaScaleVec3f(&m_direction, 6.0f);
+                            Vec3fScale(&m_direction, &m_direction, 6.0f);
                         } else {
-                            inverse = data->m_matrix;
+                            Matrix inverse = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
                             fn_8003E5B4(&inverse);
-                            Vec3f forward(-6.0f, 0.0f, 0.0f);
-                            inverse.mulVec(&forward, &m_direction);
+                            inverse.mulVec(&Vec3f(-6.0f, 0.0f, 0.0f), &m_direction);
                         }
                     } else {
-                        inverse = data->m_matrix;
+                        Matrix inverse = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
                         fn_8003E5B4(&inverse);
-                        Vec3f forward(-6.0f, 0.0f, 0.0f);
-                        inverse.mulVec(&forward, &m_direction);
+                        inverse.mulVec(&Vec3f(-6.0f, 0.0f, 0.0f), &m_direction);
                     }
                 }
-                Vec3f step(m_direction.m_x, m_direction.m_y, m_direction.m_z);
-                corneriaScaleVec3f(&step, deltaFrame);
-                step.m_x *= m_hit->m_scale;
-                Vec3f pos(data->m_matrix.m[0][3], data->m_matrix.m[1][3], data->m_matrix.m[2][3]);
-                corneriaAddVec3f(&pos, &pos, &step);
-                data->m_matrix.m[0][3] = pos.m_x;
-                data->m_matrix.m[1][3] = pos.m_y;
-                data->m_matrix.m[2][3] = pos.m_z;
-                data = m_hit->m_calcWorldCallBack.m_nodeCallbackDatas;
-                data->m_matrix.m[0][3] = pos.m_x;
-                data->m_matrix.m[1][3] = pos.m_y;
-                data->m_matrix.m[2][3] = pos.m_z;
+                Vec3f pos = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getTranslation();
+                Vec3f step;
+                step.m_x = m_direction.m_x;
+                step.m_y = m_direction.m_y;
+                step.m_z = m_direction.m_z;
+                float scale = m_hit->m_scale;
+                Vec3fScale(&step, &step, deltaFrame);
+                step.m_x *= scale;
+                Vec3fAdd(&pos, &pos, &step);
+                Matrix& groundMtx = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
+                groundMtx.m[0][3] = pos.m_x;
+                groundMtx.m[1][3] = pos.m_y;
+                groundMtx.m[2][3] = pos.m_z;
+                Matrix& hitMtx = m_hit->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix;
+                hitMtx.m[0][3] = pos.m_x;
+                hitMtx.m[1][3] = pos.m_y;
+                hitMtx.m[2][3] = pos.m_z;
             }
             m_state = 4;
             break;
@@ -1004,65 +1024,62 @@ bool stDxCorneria::checkRectInAnyPlayer(Vec3f* a, Vec3f* b) {
 
 // The Great Fox dives into the water and comes back up: a coroutine like the planks of New Pork City.
 void stDxCorneria::GFoxFallUpdate(float deltaFrame) {
+    volatile float& height = m_fallHeight; // MATCH-ONLY: see CORNERIA_SAVE
     switch (m_seq.m_line) {
         case 0:
             CORNERIA_SAVE(m_seq, 0x742);
             // FALL-THROUGH
         case 0x742:
-        case 0x74D:
-        again:
-            if (terrainPhase(m_terrain, 0) != 1) {
-                CORNERIA_SAVE(m_seq, 0x74D);
-                return;
-            }
-            // FALL-THROUGH
-        case 0x753:
-            if (terrainPhase(m_terrain, 0) != 0) {
-                CORNERIA_SAVE(m_seq, 0x753);
-                return;
-            }
-            // FALL-THROUGH
-        case 0x759:
-            if (terrainPhase(m_terrain, 200) != 2) {
-                CORNERIA_SAVE(m_seq, 0x759);
-                return;
-            }
-            if (randi(3) != 0) {
-                OSReport("GFox Fall Skip...\n");
-                goto again;
-            }
-            m_fallSpeed = 0.0f;
-            m_fallTime = 0.0f;
-            // FALL-THROUGH
-        case 0x782:
-            if (m_fallTime < 900.0f) {
-                float t = m_fallSpeed / 0.005f;
-                float brake = m_fallSpeed * t + (-0.0025f * t) * t;
-                m_fallTime = m_fallTime + deltaFrame;
-                if (m_fallHeight - -230.0f > brake) {
-                    m_fallSpeed = corneriaMin(m_fallSpeed + 0.005f * deltaFrame, 3.0f);
-                } else {
-                    m_fallSpeed = corneriaMax(m_fallSpeed - 0.005f * deltaFrame, 0.005f);
+            while (true) {
+                while (terrainPhase(m_terrain, 0) != 1) {
+                    CORNERIA_SAVE(m_seq, 0x74D);
+                    return;
+        case 0x74D:;
                 }
-                m_fallHeight = corneriaMax(m_fallHeight - m_fallSpeed * deltaFrame, -230.0f);
-                CORNERIA_SAVE(m_seq, 0x782);
-                return;
-            }
-            // FALL-THROUGH
-        case 0x79A:
-            if (0.0f > m_fallHeight) {
-                float t = m_fallSpeed / 0.005f;
-                float brake = m_fallSpeed * t + (-0.0025f * t) * t;
-                if (-m_fallHeight > brake) {
-                    m_fallSpeed = corneriaMin(m_fallSpeed + 0.005f * deltaFrame, 3.0f);
-                } else {
-                    m_fallSpeed = corneriaMax(m_fallSpeed - 0.005f * deltaFrame, 0.005f);
+                while (terrainPhase(m_terrain, 0) != 0) {
+                    CORNERIA_SAVE(m_seq, 0x753);
+                    return;
+        case 0x753:;
                 }
-                m_fallHeight = corneriaMin(m_fallHeight + m_fallSpeed * deltaFrame, 0.0f);
-                CORNERIA_SAVE(m_seq, 0x79A);
-                return;
+                while (terrainPhase(m_terrain, 200) != 2) {
+                    CORNERIA_SAVE(m_seq, 0x759);
+                    return;
+        case 0x759:;
+                }
+                if (randi(3) != 0) {
+                    OSReport("GFox Fall Skip...\n");
+                    continue;
+                }
+                m_fallTime = 0.0f;
+                m_fallSpeed = 0.0f;
+                while (m_fallTime < 900.0f) {
+                    m_fallTime = m_fallTime + deltaFrame;
+                    float t = m_fallSpeed / 0.005f;
+                    float brake = m_fallSpeed * t + (-0.0025f * t) * t;
+                    if (m_fallHeight - -230.0f > brake) {
+                        m_fallSpeed = corneriaMin(m_fallSpeed + 0.005f * deltaFrame, 3.0f);
+                    } else {
+                        m_fallSpeed = corneriaMax(m_fallSpeed - 0.005f * deltaFrame, 0.005f);
+                    }
+                    height = corneriaMax(m_fallHeight - m_fallSpeed * deltaFrame, -230.0f);
+                    CORNERIA_SAVE(m_seq, 0x782);
+                    return;
+        case 0x782:;
+                }
+                while (0.0f > m_fallHeight) {
+                    float t = m_fallSpeed / 0.005f;
+                    float brake = m_fallSpeed * t + (-0.0025f * t) * t;
+                    if (-m_fallHeight > brake) {
+                        m_fallSpeed = corneriaMin(m_fallSpeed + 0.005f * deltaFrame, 3.0f);
+                    } else {
+                        m_fallSpeed = corneriaMax(m_fallSpeed - 0.005f * deltaFrame, 0.005f);
+                    }
+                    height = corneriaMin(m_fallHeight + m_fallSpeed * deltaFrame, 0.0f);
+                    CORNERIA_SAVE(m_seq, 0x79A);
+                    return;
+        case 0x79A:;
+                }
             }
-            goto again;
     }
 }
 
@@ -1076,12 +1093,10 @@ void stDxCorneria::GFoxUpdate(float deltaFrame) {
     }
     m_swayTimer -= deltaFrame;
     m_swaySpeedX += m_swayAccelX * deltaFrame;
+    m_swaySpeedX = corneriaMax(-m_param->m_swaySpeedLimit, corneriaMin(m_param->m_swaySpeedLimit, m_swaySpeedX));
     m_swaySpeedY += m_swayAccelY * deltaFrame;
-    m_swaySpeedX = nw4r::math::FSelect(m_param->m_swaySpeedLimit - m_swaySpeedX, m_swaySpeedX, m_param->m_swaySpeedLimit);
-    m_swaySpeedX = nw4r::math::FSelect(-m_param->m_swaySpeedLimit - m_swaySpeedX, -m_param->m_swaySpeedLimit, m_swaySpeedX);
+    m_swaySpeedY = corneriaMax(-m_param->m_swaySpeedLimit, corneriaMin(m_param->m_swaySpeedLimit, m_swaySpeedY));
     m_swayX += m_swaySpeedX * deltaFrame;
-    m_swaySpeedY = nw4r::math::FSelect(m_param->m_swaySpeedLimit - m_swaySpeedY, m_swaySpeedY, m_param->m_swaySpeedLimit);
-    m_swaySpeedY = nw4r::math::FSelect(-m_param->m_swaySpeedLimit - m_swaySpeedY, -m_param->m_swaySpeedLimit, m_swaySpeedY);
     m_swayY += m_swaySpeedY * deltaFrame;
     if (m_swayX > m_param->m_swayLimitX) {
         m_swayAccelX = -m_param->m_swayAccel;
@@ -1095,95 +1110,70 @@ void stDxCorneria::GFoxUpdate(float deltaFrame) {
     }
     Matrix mtx(true);
     m_greatFox->getNodeMatrix(&mtx, 0, m_nullNode);
-    Vec3f pos(mtx.m[0][3], mtx.m[1][3], mtx.m[2][3]);
+    Vec3f pos = mtx.getTranslation();
     m_soundBase.setPos(&pos);
     if (m_soundBaseHandle == 0) {
         m_soundBaseHandle = m_soundBase.playSE(snd_se_stage_Corneria_hikouon, -1, 0, -1);
     }
 }
 
+// HYPOTHESIS: the tuning of the sway of the Pokemon Trainer's base: shortest / longest wait, acceleration, speed limit
+// and the area it stays in (without an Arwing over it and with one).
+static float sBaseWaitMin = 30.0f;
+static float sBaseWaitMax = 180.0f;
+static float sBaseAccel = 0.005f;
+static float sBaseSpeedLimit = 0.4f;
+static float sBaseMinX[2] = {-100.0f, -100.0f};
+static float sBaseMinY[2] = {20.0f, -10.0f};
+static float sBaseMaxX[2] = {100.0f, 100.0f};
+static float sBaseMaxY[2] = {70.0f, 20.0f};
+
 // The base of the Pokemon Trainer sways the same way; the trainer positions follow its nodes.
 void stDxCorneria::PTBaseUpdate(float deltaFrame) {
-    // HYPOTHESIS: the tuning of the sway of the Pokemon Trainer's base: shortest/longest wait, acceleration, speed limit.
-    static float sBaseParams[13] = {30.0f, 180.0f, 0.005f, 0.4f, 0.0f, -100.0f, -100.0f, 20.0f, -10.0f, 100.0f, 100.0f, 70.0f, 20.0f};
     if (m_baseTimer <= 0.0f) {
-        float range = sBaseParams[1] - sBaseParams[0];
-        m_baseTimer = sBaseParams[0] + range * randf();
-        m_baseAccelX = sBaseParams[2] * (1.0f - 2.0f * randf());
-        m_baseAccelY = sBaseParams[2] * (1.0f - 2.0f * randf());
+        float range = sBaseWaitMax - sBaseWaitMin;
+        m_baseTimer = sBaseWaitMin + range * randf();
+        m_baseAccelX = sBaseAccel * (1.0f - 2.0f * randf());
+        m_baseAccelY = sBaseAccel * (1.0f - 2.0f * randf());
     }
     m_baseTimer -= deltaFrame;
     m_baseSpeedX += m_baseAccelX * deltaFrame;
+    m_baseSpeedX = corneriaMax(-sBaseSpeedLimit, corneriaMin(sBaseSpeedLimit, m_baseSpeedX));
     m_baseSpeedY += m_baseAccelY * deltaFrame;
-    m_baseSpeedX = nw4r::math::FSelect(sBaseParams[3] - m_baseSpeedX, m_baseSpeedX, sBaseParams[3]);
-    m_baseSpeedX = nw4r::math::FSelect(-sBaseParams[3] - m_baseSpeedX, -sBaseParams[3], m_baseSpeedX);
+    m_baseSpeedY = corneriaMax(-sBaseSpeedLimit, corneriaMin(sBaseSpeedLimit, m_baseSpeedY));
     m_baseX += m_baseSpeedX * deltaFrame;
-    m_baseSpeedY = nw4r::math::FSelect(sBaseParams[3] - m_baseSpeedY, m_baseSpeedY, sBaseParams[3]);
-    m_baseSpeedY = nw4r::math::FSelect(-sBaseParams[3] - m_baseSpeedY, -sBaseParams[3], m_baseSpeedY);
     m_baseY += m_baseSpeedY * deltaFrame;
     int mode = 0;
-    if (m_arwingKind != 0 && m_arwingKind == 1) {
+    int kind = m_arwingKind;
+    if (kind != 0 && kind == 1) {
         mode = 1;
     }
-    if (m_baseX > sBaseParams[9 + mode]) {
-        m_baseAccelX = -sBaseParams[3];
-    } else if (m_baseX < sBaseParams[5 + mode]) {
-        m_baseAccelX = sBaseParams[3];
+    if (m_baseX > sBaseMaxX[mode]) {
+        m_baseAccelX = -sBaseAccel;
+    } else if (m_baseX < sBaseMinX[mode]) {
+        m_baseAccelX = sBaseAccel;
     }
-    if (m_baseY > sBaseParams[11 + mode]) {
-        m_baseAccelY = -sBaseParams[3];
-    } else if (m_baseY < sBaseParams[7 + mode]) {
-        m_baseAccelY = sBaseParams[3];
+    if (m_baseY > sBaseMaxY[mode]) {
+        m_baseAccelY = -sBaseAccel;
+    } else if (m_baseY < sBaseMinY[mode]) {
+        m_baseAccelY = sBaseAccel;
     }
     if (m_trainerBase != NULL) {
         grNodeCallbackData* data = m_trainerBase->m_calcWorldCallBack.m_nodeCallbackDatas;
-        data->m_matrix.m[0][3] = m_baseX;
-        data->m_matrix.m[1][3] = m_baseY;
-        data->m_matrix.m[2][3] = -150.0f;
+        Vec3f pos(m_baseX, m_baseY, -150.0f);
+        data->m_matrix.m[0][3] = pos.m_x;
+        data->m_matrix.m[1][3] = pos.m_y;
+        data->m_matrix.m[2][3] = pos.m_z;
         for (int i = 0; i < 4; i++) {
             Matrix mtx(true);
             m_trainerBase->getNodeMatrix(&mtx, 0, m_trainerNode[i]);
-            m_pokeTrainerPos[i].m_x = mtx.m[0][3];
-            m_pokeTrainerPos[i].m_y = mtx.m[1][3];
-            m_pokeTrainerPos[i].m_z = mtx.m[2][3];
+            float z = mtx.m[2][3];
+            float y = mtx.m[1][3];
+            float x = mtx.m[0][3];
+            m_pokeTrainerPos[i].set(x, y, z);
         }
     }
 }
-
-// MATCH-ONLY: a word based view of the bit fields of soCollisionAttackData (from +0x30), used only by setBeamGAttack:
-// the typed members give the same instructions with r4/r5/r0 permuted (0.18% worse); the original stores the word
-// once right after clearing the node index, which neither form reproduces.
-struct stDxCorneriaAttackBits {
-    u32 m_nodeIndex : 9;
-    u32 m_targetCategory : 10;
-    u32 m_targetSituation : 3;
-    u32 m_targetLr : 1;
-    u32 m_targetPart : 4;
-    u32 m_attribute : 5;
-    u32 m_soundLevel : 2;
-    u32 m_soundAttribute : 5;
-    u32 m_setOffKind : 2;
-    u32 m_noScale : 1;
-    u32 m_isShieldable : 1;
-    u32 m_isReflectable : 1;
-    u32 m_isAbsorbable : 1;
-    u32 m_subShield : 9;
-    u32 _34 : 10;
-    u32 m_serialHitFrame : 16;
-    u32 m_isDirect : 1;
-    u32 m_isInvalidInvincible : 1;
-    u32 m_isInvalidXlu : 1;
-    u32 m_lrCheck : 3;
-    u32 m_isCatch : 1;
-    u32 m_noTeam : 1;
-    u32 m_noHitStop : 1;
-    u32 m_noEffect : 1;
-    u32 m_noTransaction : 1;
-    u32 m_region : 5;
-    u32 m_shapeType : 1;
-    u32 m_isDeath100 : 1;
-    u32 _3C : 30;
-};
 
 // The hit box of an Arwing's beam.
 void stDxCorneria::setBeamAAttack(grDxCorneriaBeam* beam) {
@@ -1192,11 +1182,6 @@ void stDxCorneria::setBeamAAttack(grDxCorneriaBeam* beam) {
     soCollisionAttackData* attack = beam->getOverwriteAttackData();
     attack->m_nodeIndex = 0;
     attack->m_power = 6;
-    attack->m_attribute = 0;
-    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
-    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_targetLr = 0;
-    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_vector = 10;
     attack->m_reactionEffect = 25;
     attack->m_reactionFix = 0;
@@ -1205,14 +1190,19 @@ void stDxCorneria::setBeamAAttack(grDxCorneriaBeam* beam) {
     attack->m_offsetPos.m_x = sBeamAPos.m_x;
     attack->m_offsetPos.m_y = sBeamAPos.m_y;
     attack->m_offsetPos.m_z = sBeamAPos.m_z;
+    attack->m_attribute = 0;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
     attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
     attack->m_soundLevel = 0;
     attack->m_soundAttribute = 1;
     attack->m_noScale = 0;
+    attack->m_isDirect = 0;
+    attack->m_targetLr = 0;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_isShieldable = 1;
     attack->m_isReflectable = 1;
     attack->m_isAbsorbable = 1;
-    attack->m_isDirect = 0;
     attack->m_serialHitFrame = 16;
     attack->m_isInvalidInvincible = 0;
     attack->m_isInvalidXlu = 0;
@@ -1229,17 +1219,11 @@ void stDxCorneria::setBeamAAttack(grDxCorneriaBeam* beam) {
 // The hit box of a shot of the Great Fox.
 void stDxCorneria::setBeamGAttack(grDxCorneriaBeam* beam) {
     beam->setAttack(2.0f, &sBeamGPos);
-    beam->m_reflectable = false;
     beam->m_angle = 1.5f * sBeamGPos.m_x;
+    beam->m_reflectable = false;
     soCollisionAttackData* attack = beam->getOverwriteAttackData();
-    stDxCorneriaAttackBits* bits = reinterpret_cast<stDxCorneriaAttackBits*>(reinterpret_cast<u8*>(attack) + 0x30);
-    bits->m_nodeIndex = 0;
-    bits->m_attribute = soCollisionAttackData::Attribute_Electric;
-    bits->m_targetSituation = 7;
+    attack->m_nodeIndex = 0;
     attack->m_power = 30;
-    bits->m_targetCategory = 0x3FF;
-    bits->m_targetLr = 0;
-    bits->m_targetPart = 0xF;
     attack->m_vector = 10;
     attack->m_reactionEffect = 80;
     attack->m_reactionFix = 0;
@@ -1248,24 +1232,30 @@ void stDxCorneria::setBeamGAttack(grDxCorneriaBeam* beam) {
     attack->m_offsetPos.m_x = sBeamGPos.m_x;
     attack->m_offsetPos.m_y = sBeamGPos.m_y;
     attack->m_offsetPos.m_z = sBeamGPos.m_z;
-    bits->m_setOffKind = soCollisionAttackData::SetOff_Thru;
-    bits->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
-    bits->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Fire;
-    bits->m_noScale = 0;
-    bits->m_isShieldable = 1;
-    bits->m_isReflectable = 1;
-    bits->m_isAbsorbable = 1;
-    bits->m_isDirect = 0;
-    bits->m_serialHitFrame = 16;
-    bits->m_isInvalidInvincible = 0;
-    bits->m_isInvalidXlu = 0;
-    bits->m_lrCheck = 0;
-    bits->m_isCatch = 0;
-    bits->m_noTeam = 0;
-    bits->m_noHitStop = 1;
-    bits->m_noEffect = 0;
-    bits->m_noTransaction = 0;
-    bits->m_shapeType = soCollision::Shape_Capsule;
+    attack->m_attribute = soCollisionAttackData::Attribute_Electric;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
+    attack->m_setOffOn = 1;
+    attack->m_setOffThru = 0;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+    attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Fire;
+    attack->m_noScale = 0;
+    attack->m_isDirect = 0;
+    attack->m_targetLr = 0;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
+    attack->m_isShieldable = 1;
+    attack->m_isReflectable = 1;
+    attack->m_isAbsorbable = 1;
+    attack->m_serialHitFrame = 16;
+    attack->m_isInvalidInvincible = 0;
+    attack->m_isInvalidXlu = 0;
+    attack->m_lrCheck = 0;
+    attack->m_isCatch = 0;
+    attack->m_noTeam = 0;
+    attack->m_noHitStop = 1;
+    attack->m_noEffect = 0;
+    attack->m_noTransaction = 0;
+    attack->m_shapeType = soCollision::Shape_Capsule;
     beam->setAttackPreset(grMadein::Attack_Overwrite);
 }
 
@@ -1275,11 +1265,6 @@ void stDxCorneria::setGFoxCanonAttack(grDxCorneria* ground) {
     soCollisionAttackData* attack = ground->getOverwriteAttackData();
     attack->m_nodeIndex = 0;
     attack->m_power = 30;
-    attack->m_attribute = soCollisionAttackData::Attribute_Electric;
-    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
-    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_targetLr = 0;
-    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_vector = 10;
     attack->m_reactionEffect = 80;
     attack->m_reactionFix = 0;
@@ -1288,14 +1273,19 @@ void stDxCorneria::setGFoxCanonAttack(grDxCorneria* ground) {
     attack->m_offsetPos.m_x = sCanonPos.m_x;
     attack->m_offsetPos.m_y = sCanonPos.m_y;
     attack->m_offsetPos.m_z = sCanonPos.m_z;
+    attack->m_attribute = soCollisionAttackData::Attribute_Electric;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
     attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
     attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Fire;
     attack->m_noScale = 0;
+    attack->m_isDirect = 0;
+    attack->m_targetLr = 0;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_isShieldable = 1;
     attack->m_isReflectable = 0;
     attack->m_isAbsorbable = 0;
-    attack->m_isDirect = 0;
     attack->m_serialHitFrame = 16;
     attack->m_isInvalidInvincible = 0;
     attack->m_isInvalidXlu = 0;
@@ -1352,57 +1342,4 @@ void stDxCorneria::forceStopAppear() {
 
 IfSmashAppearTask* stDxCorneria::getAppearTask() {
     return m_appearTask;
-}
-
-grDxCorneria* grDxCorneria::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
-    grDxCorneria* ground = new (Heaps::StageInstance) grDxCorneria(taskName);
-    if (ground != NULL) {
-        ground->setMdlIndex(mdlIndex);
-        ground->m_heapType = Heaps::StageInstance;
-        ground->makeCalcuCallback(1, Heaps::StageInstance);
-        ground->setCalcuCallbackRoot(7);
-    }
-    return ground;
-}
-
-grDxCorneria::~grDxCorneria() { }
-
-grDxCorneriaBeam* grDxCorneriaBeam::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
-    grDxCorneriaBeam* ground = new (Heaps::StageInstance) grDxCorneriaBeam(taskName);
-    if (ground != NULL) {
-        ground->setMdlIndex(mdlIndex);
-        ground->m_heapType = Heaps::StageInstance;
-        ground->makeCalcuCallback(1, Heaps::StageInstance);
-        ground->setCalcuCallbackRoot(7);
-    }
-    return ground;
-}
-
-grDxCorneriaBeam::~grDxCorneriaBeam() { }
-
-// A fighter's hit changes the team of the beam: the beam is reflected back at the one who shot it.
-void grDxCorneriaBeam::resetBeam() {
-    if (m_yakumono != NULL) {
-        m_yakumono->setTeam(16);
-    }
-    m_reflected = false;
-    m_scale = 1.0f;
-    m_hit = false;
-}
-
-void grDxCorneriaBeam::onInflict(const soCollisionLog* collisionLog, u32 flags, float power) {
-    Yakumono* yakumono = m_yakumono;
-    if (yakumono != NULL) {
-        if (flags & 8) {
-            int oldTeam = yakumono->getTeam();
-            yakumono->setTeam(collisionLog->m_teamNo);
-            m_reflected = true;
-            float scale = m_scale;
-            scale *= -1.0f;
-            m_scale = scale;
-            OSReport("change team no %d->%d forward:%1.1f\n", oldTeam, collisionLog->m_teamNo, scale);
-        } else if (m_reflectable) {
-            m_hit = true;
-        }
-    }
 }

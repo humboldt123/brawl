@@ -1,3 +1,4 @@
+#define FT_PARAM_CUSTOMIZE_BUILDER_DTOR_NOINLINE // BYTES: this unit owns the weak copy of the articles' builder destructor (0x4B98)
 // TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO
 #define FT_ARTICLE_MEDIATOR_DTOR_INLINE
@@ -10,6 +11,8 @@
 #define FT_PIKACHU_SELECT_HOLDER_NAME
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR
 #define FT_PIKACHU_WEAPON_MOTION_DTOR
+#define FT_PARAM_CUSTOMIZE_BUILDER_DTOR_NOINLINE
+#define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: the builder teardown expands the empty module destructor
 #define WN_ARTICLE_BUILDER_DTORS
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
@@ -17,8 +20,8 @@
 #define FT_WEAK_KEPT_OBSERVERS
 // The article headers define the rotational-energy destructor inline. This unit emits it out of line.
 #define FT_ROT_ENERGY_DTOR_OUT_OF_LINE
-// The cloud's command-thread builder destructor is a separate function in this unit.
-#define FT_ANIMCMD_SUB_DTOR_NOINLINE
+// The teardowns of the one-command builders (bolts, jolts, cloud) are functions of this unit; the vortex expands its own.
+#define WN_ANIMCMD_SUB_DTOR_LATE
 #include <ft/builder/ft_dol_array_list.h>
 #include <ft/ft_class_info_impl.h>
 #include <ft/fighter.h>
@@ -115,59 +118,23 @@ bool ftPikachu::activeArticle(wnPikachuThunderJolt* weapon, soModuleAccesser* ac
 // ---- the article holders --------------------------------------------------------------------------------------------
 // What the constructor of one of the articles is given: the kind record of the owner (kind 0, sub kind Pikachu, copied into the
 // descriptor), the heap module and the data block of the fighter kind.
-// HYPOTHESIS: the original builds these in the holder constructor itself.
-struct ftPikachuArticleDataTag {
-    bool m_unused;
-    bool m_resourceGroup;
-    ftPikachuArticleDataTag() : m_unused(false), m_resourceGroup(false) { }
-};
-
 struct ftPikachuArticleKind : wnArticleKindInfo {
     ftPikachuArticleKind() {
         kind = 0;
         subKind = Fighter_Pikachu;
     }
-};
-
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument (the copy lives in the frame of the caller).
-struct ftPikachuArticleBuildInfo : wnArticleBuildInfo {
-    ftPikachuArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
-    }
+    s32 getSubKind() const { return subKind; }
 };
 
 // The data blocks of the articles come from the common data accessor of sora_melee (only declared here).
 extern "C" void* fn_27_148050(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
 extern "C" void* fn_27_1480CC(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
 
-template <class W> struct ftPikachuArticleTraits;
-#define FT_PIKACHU_TRAITS(W, DATA, ID, GETTER) \
-    template <> struct ftPikachuArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftPikachuArticleDataTag tag; \
-            return static_cast<const DATA*>(GETTER(&g_ftCommonDataAccesser, Fighter_Pikachu, &tag.m_resourceGroup)); \
-        } \
-    };
-#define FT_PIKACHU_TRAITS_MEMBER(W, DATA, ID, GETTER) \
-    template <> struct ftPikachuArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftPikachuArticleDataTag tag; \
-            return static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(Fighter_Pikachu, &tag.m_resourceGroup)); \
-        } \
-    };
-
-FT_PIKACHU_TRAITS(wnPikachuThunderJolt, wnPikachuThunderJoltData, 0, fn_27_148050)
-FT_PIKACHU_TRAITS_MEMBER(wnPikachuCloud, wnPikachuCloudData, 1, getWeaponData<wnPikachuCloudData>)
-FT_PIKACHU_TRAITS_MEMBER(wnPikachuVortex, wnPikachuVortexData, 2, getWeaponData<wnPikachuVortexData>)
-FT_PIKACHU_TRAITS(wnPikachuThunder, wnPikachuThunderData, 3, fn_27_1480CC)
-
-// Every article of the fighter is built by this constructor from the data of the fighter kind.
-template <class W>
-wnArticleHolder<W>::wnArticleHolder(soModuleAccesser* acc) : soInstancePoolRoot(acc),
-    m_instance(ftPikachuArticleTraits<W>::ArticleId, ftPikachuArticleBuildInfo(ftPikachuArticleKind(), static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)), ftPikachuArticleTraits<W>::getData()) { }
+#include <ft/builder/ft_builder_article.h>
+FT_DEFINE_ARTICLE_HOLDER(, wnPikachuThunderJolt, wnPikachuThunderJoltData, 0, ftPikachuArticleKind, fn_27_148050)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(, wnPikachuCloud, const wnPikachuCloudData, 1, ftPikachuArticleKind, getWeaponData<wnPikachuCloudData>)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnPikachuVortex, const wnPikachuVortexData, 2, ftPikachuArticleKind, getWeaponData<wnPikachuVortexData>)
+FT_DEFINE_ARTICLE_HOLDER(, wnPikachuThunder, wnPikachuThunderData, 3, ftPikachuArticleKind, fn_27_1480CC)
 
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 
@@ -242,6 +209,7 @@ public:
 typedef soStatusModuleBuilder<wnStatusModuleBuildConfig<1, soGeneralWorkBuildConfig<2, 2, 1>, 1, soTransitionModuleBuildConfig<wnStatusTransitionTypeList> > > ftPikachuWeaponStatusBuilder;
 template void ftBuilderDtorUse<ftPikachuWeaponStatusBuilder>(ftPikachuWeaponStatusBuilder*);
 typedef soMotionModuleBuilder<soMotionModuleBuildConfig<1, soMotionModuleImpl, 0, 0, soTransitionModuleBuildConfig<wnMotionTransitionTypeList>, soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> > > ftPikachuWeaponMotionBuilder;
+// BYTES: the unit owns the weak motion builder destructor, and it is emitted in this place in the original.
 template <u32 DataNum, typename T, typename TransitionConfig>
 __declspec(weak) soMotionModuleBuilder<soMotionModuleBuildConfig<DataNum, T, 0, 0, TransitionConfig, soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> > >::~soMotionModuleBuilder() { }
 template void ftBuilderDtorUse<ftPikachuWeaponMotionBuilder>(ftPikachuWeaponMotionBuilder*);
@@ -252,11 +220,6 @@ template void ftBuilderDtorUse<ftPikachuWeaponAttackBuilder>(ftPikachuWeaponAtta
 typedef soInsideEventManageModuleBuilder<soInsideEventManageModuleBuildConfig<16, 32, 4, 2, 4, 4, 4, 4, 2, 4, 4, 4, 4, 4, 1, 1, 0, 0, 0, wnInsideEventManageModuleTypes>, wnInsideEventManageModuleTypes> ftPikachuWeaponInsideEventBuilder;
 template void ftBuilderDtorUse<ftPikachuWeaponInsideEventBuilder>(ftPikachuWeaponInsideEventBuilder*);
 #pragma dont_inline off
-
-// Instantiated with inlining enabled so the kind record is stored before the article data call.
-template wnArticleHolder<wnPikachuThunderJolt>::wnArticleHolder(soModuleAccesser*);
-template wnArticleHolder<wnPikachuCloud>::wnArticleHolder(soModuleAccesser*);
-template wnArticleHolder<wnPikachuThunder>::wnArticleHolder(soModuleAccesser*);
 
 // The article sound builder destroys only the module. The generator teardown is empty and has to inline.
 inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
@@ -616,3 +579,7 @@ void* fn_98_4B58(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator del
 void* fn_98_4DA0(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_98_4DE0(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 } // extern "C"
+
+// The teardowns of the one-command builders, defined after every use: the articles call them.
+template <>
+__declspec(weak) ftPikachuArticleAnimCmdSubBuilder::~wnAnimCmdModuleSubBuilder() { }

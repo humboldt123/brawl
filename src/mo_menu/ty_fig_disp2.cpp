@@ -1,9 +1,19 @@
+// MATCH-ONLY: the vectors of this unit are copied by the implicit assignment (words); see mt_vector.h.
+#define MT_VEC2F_IMPLICIT_ASSIGN
+#define MT_VEC2F_SET_INLINE
+// MATCH-ONLY: register variables of the paired-single add and scale of prepareFigMdl.
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_RESULT_FIRST
+#define MT_VEC3F_SCALE_FRESH_REGS
+#define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST
+#define MT_VEC3F_IMPLICIT_ASSIGN
 #include <cm/cm_camera_controller.h>
 #include <cm/cm_controller_photo.h>
 #include <gf/gf_application.h>
 #include <gf/gf_file_io_handle.h>
 #include <gf/gf_task.h>
 #include <gm/gm_global.h>
+#include <if/if_snap_save.h>
 #include <memory.h>
 #include <mt/mt_matrix.h>
 #include <mu/mu_file_io_handle.h>
@@ -16,6 +26,7 @@
 #include <nw4r/g3d/g3d_scnmdlexpand.h>
 #include <stdio.h>
 #include <ty/ty_fig_listmng.h>
+#include <ty/ty_fig_table.h>
 #include <types.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_camera.h>
@@ -81,13 +92,16 @@ public:
     nw4r::g3d::ResFile unkC4[4];
     MuMsg* m_msg;                           // 0xD4
     tyFigListDataManager* m_list;           // 0xD8
-    u8 m_unkDC[0xE8 - 0xDC];
+    void* unkDC;                            // HYPOTHESIS: the messages and the file that the table gets
+    void* unkE0;
+    u8 m_unkE4[0xE8 - 0xE4];
     MuObject* unkE8[32];                    // 0xE8 backgrounds, trophies (4), stands (8), icons (13)
     nw4r::g3d::ScnMdlExpand* unk168[4];
     nw4r::g3d::ScnMdlExpand* unk178;
     nw4r::g3d::ScnMdlExpand* unk17C;
     nw4r::g3d::ScnMdlExpand* unk180;
-    u8 m_unk184[0x18C - 0x184];
+    tyFigTableTask* unk184;                 // the table of the trophies
+    u8 m_unk188[0x18C - 0x188];
     nw4r::g3d::ScnGroup* unk18C;
     muMenuController unk190;
     int unk238;                             // HYPOTHESIS: the step
@@ -95,7 +109,8 @@ public:
     int unk240;
     int m_figSlot;                          // 0x244
     int m_figIndex;                         // 0x248
-    u8 m_unk24C[0x254 - 0x24C];
+    int unk24C;                             // HYPOTHESIS: the order of the table
+    u8 m_unk250[0x254 - 0x250];
     int unk254;
     u8 unk258;
     u8 unk259;
@@ -1240,33 +1255,37 @@ void tyFigDisp2Task::setFigSlotIconCursorState(int slot, bool isOn) {
         frame += 1.0f;
     }
     unkE8[slot + 13]->setFrameVisible(frame);
-    MuObject* cursor = unkE8[17];
-    m_scene->removeMdlLayer2(cursor->m_sceneModel);
+    struct { MuObject* cursor; } work;
+    work.cursor = unkE8[17];
+    m_scene->removeMdlLayer2(work.cursor->m_sceneModel);
     if (isOn && unk4C[slot].unk0) {
-        m_scene->addMdlLayer2(cursor->m_sceneModel);
+        m_scene->addMdlLayer2(work.cursor->m_sceneModel);
         float x;
         float z;
         Vec3f pos;
         Vec3f objScale;
         Vec3f trans;
         x = unk4C[slot].unk8;
-        trans = unkE8[slot + 4]->m_trans;
+        trans.m_x = unkE8[slot + 4]->m_trans.m_x;
+        trans.m_y = unkE8[slot + 4]->m_trans.m_y;
+        trans.m_z = unkE8[slot + 4]->m_trans.m_z;
         z = unk4C[slot].unkC;
         float y = trans.m_y;
         pos.m_x = x;
         pos.m_y = y;
         pos.m_z = z;
-        cursor->setTrans(&pos);
+        work.cursor->setTrans(&pos);
         const Matrix& node = getFigStandNodeMatrix(slot);
         Matrix mtx(true);
         mtx = node;
         Vec3f scale;
         getScalingFactor(&mtx, &scale);
-        float size = scale.m_x * m_list->m_data[unk4C[slot].unk0 ? unk4C[slot].unk4 : -1].unk38;
+        tyFigListData* data = &m_list->m_data[unk4C[slot].unk0 ? unk4C[slot].unk4 : -1];
+        float size = data->unk38 * scale.m_x;
         objScale.m_x = size;
         objScale.m_y = 1.0f;
         objScale.m_z = size;
-        cursor->setObjScale(&objScale);
+        work.cursor->setObjScale(&objScale);
     }
 }
 
@@ -1338,10 +1357,11 @@ void tyFigDisp2Task::figureBlinkMain() {
         dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController);
     gfCamera* camera = &controller->getCameraManager()->m_cameras[0];
     bool isShown[4];
+    int i;
     if ((u32)unk238 <= 1) {
         return;
     }
-    for (int i = 0; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         isShown[i] = false;
         if (unk4C[i].unk0) {
             if (unk2EC[i] <= 0) {
@@ -1355,21 +1375,29 @@ void tyFigDisp2Task::figureBlinkMain() {
         }
     }
     Vec3f center;
-    center = camera->m_centerPos;
-    Vec2f centerXZ(center.m_x, center.m_z);
-    for (int i = 0; i < 4; i++) {
+    center.m_x = camera->m_centerPos.m_x;
+    center.m_y = camera->m_centerPos.m_y;
+    center.m_z = camera->m_centerPos.m_z;
+    Vec2f posXZ;
+    Vec2f centerXZ;
+    centerXZ.m_x = center.m_x;
+    centerXZ.m_y = center.m_z;
+    for (i = 0; i < 4; i++) {
         if (isShown[i]) {
             Vec3f pos;
             Vec3f trans;
-            trans = unkE8[i + 4]->m_trans;
-            float x = unk4C[i].unk8;
-            float z = unk4C[i].unkC;
-            pos.m_x = x;
-            pos.m_z = z;
+            pos.m_x = unk4C[i].unk8;
+            pos.m_z = unk4C[i].unkC;
+            trans.m_x = unkE8[i + 4]->m_trans.m_x;
+            trans.m_y = unkE8[i + 4]->m_trans.m_y;
+            trans.m_z = unkE8[i + 4]->m_trans.m_z;
             pos.m_y = trans.m_y;
             if (pos.m_y <= center.m_y && 20.0f + pos.m_y >= center.m_y) {
-                Vec2f posXZ(pos.m_x, pos.m_z);
-                Vec2f diff(posXZ.m_x - centerXZ.m_x, posXZ.m_y - centerXZ.m_y);
+                posXZ.m_x = pos.m_x;
+                posXZ.m_y = pos.m_z;
+                Vec2f diff;
+                diff.m_x = posXZ.m_x - centerXZ.m_x;
+                diff.m_y = posXZ.m_y - centerXZ.m_y;
                 float square = diff.lengthSq();
                 float distance;
                 if ((float)__fabs(square) <= 1.17549435e-38f) {
@@ -1383,11 +1411,12 @@ void tyFigDisp2Task::figureBlinkMain() {
             }
         }
     }
-    for (int i = 0; i < 4; i++) {
-        nw4r::g3d::ScnMdlExpand* group = unk168[i];
-        m_scene->removeMdlLayer2((nw4r::g3d::ScnMdl*)group);
+    for (i = 0; i < 4; i++) {
+        struct { nw4r::g3d::ScnMdlExpand* group; } work;
+        work.group = unk168[i];
+        m_scene->removeMdlLayer2((nw4r::g3d::ScnMdl*)work.group);
         if (isShown[i]) {
-            m_scene->addMdlLayer2((nw4r::g3d::ScnMdl*)group);
+            m_scene->addMdlLayer2((nw4r::g3d::ScnMdl*)work.group);
         }
     }
 }
@@ -1434,12 +1463,22 @@ void tyFigDisp2Task::prepareFigMdl(int slot, int figId, nw4r::g3d::ResFile* resF
 void tyFigDisp2Task::appearFig(int slot, int figId, nw4r::g3d::ResFile* resFile) {
     prepareFigMdl(slot, figId, resFile);
     float x;
+    float y;
+    float step;
+    float posX;
     float z;
-    Matrix mtx(true);
-    mtx = getFigStandNodeMatrix(slot);
+    Vec3f pos;
     Vec3f scale;
+    Matrix mtx(true);
+    const Matrix& stand = getFigStandNodeMatrix(slot);
+    mtx = stand;
     getScalingFactor(&mtx, &scale);
-    float step = 6.965f * (m_list->m_data[unk4C[slot].unk0 ? unk4C[slot].unk4 : -1].unk38 * scale.m_x);
+    const tyFigDisp2Task* self = this;
+    tyFigListData* entries = m_list->m_data;
+    int selected = self->unk4C[slot].unk0 ? self->unk4C[slot].unk4 : -1;
+    float scaleX = scale.m_x;
+    float width = entries[selected].unk38;
+    step = 6.965f * (width * scaleX);
     float left, top, right, bottom;
     getCollisionArea(&left, &top, &right, &bottom);
     for (z = 0.0f; z < bottom - step; z += step) {
@@ -1450,25 +1489,40 @@ void tyFigDisp2Task::appearFig(int slot, int figId, nw4r::g3d::ResFile* resFile)
             break;
         }
     }
-    float y = getCorrectFigY(slot, x, z);
-    float posX = x;
-    MuObject* figure = unkE8[slot + 4];
-    Matrix node(true);
-    node = getFigStandNodeMatrix(slot);
-    Vec3f origin(0.0f, 0.0f, 0.0f);
-    Vec3f offset;
-    node.mulPos(&origin, &offset);
-    Vec3f trans(posX + offset.m_x, 1.5f + (y + offset.m_y), z + offset.m_z);
-    figure->setTrans(&trans);
-    unk4C[slot].unk8 = posX;
-    unk4C[slot].unkC = z;
-    Vec3f rot(0.0f, 0.0f, 0.0f);
-    unkE8[slot + 4]->setObjRotate(&rot);
-    unk4C[slot].unk10 = 0.0f;
-    Vec3f pos(x, y, z);
+    y = getCorrectFigY(slot, x, z);
+    // MATCH-ONLY: the two locals live in a struct, which gives them the registers of an inlined function's locals.
+    struct {
+        MuObject* figure;
+        unk4C_t* figPos;
+    } work;
+    {
+        posX = x;
+        work.figure = unkE8[slot + 4];
+        const Matrix& stand = getFigStandNodeMatrix(slot);
+        Matrix node(true);
+        node = stand;
+        const Vec3f& origin = Vec3f(0.0f, 0.0f, 0.0f);
+        Vec3f trans;
+        Vec3f offset;
+        node.mulPos(&origin, &offset);
+        trans.m_z = z + offset.m_z;
+        trans.m_y = 1.5f + (y + offset.m_y);
+        trans.m_x = posX + offset.m_x;
+        work.figure->setTrans(&trans);
+        work.figPos = &unk4C[slot];
+        work.figPos->unk8 = posX;
+        work.figPos->unkC = z;
+    }
+    {
+        Vec3f rot(0.0f, 0.0f, 0.0f);
+        unkE8[(u32)(slot + 4)]->setObjRotate(&rot);
+        work.figPos->unk10 = 0.0f;
+    }
+    pos.m_x = x;
+    pos.m_y = y;
+    pos.m_z = z;
     dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController)->setFigPosList(slot, &pos);
 }
-
 
 int tyFigDisp2Task::findFigAppearPosX(float* result, int index, float value) {
     Vec3f position;
@@ -1510,9 +1564,14 @@ Matrix tyFigDisp2Task::getFigStandNodeMatrix(int slot) {
     Matrix mtx(true);
     MuObject* figure = unkE8[slot + 4];
     Vec3f rot;
-    rot = figure->unk48;
     Vec3f scale;
-    scale = figure->getObjScale();
+    rot.m_x = figure->unk48.m_x;
+    rot.m_y = figure->unk48.m_y;
+    rot.m_z = figure->unk48.m_z;
+    const Vec3f& objScale = figure->getObjScale();
+    scale.m_x = objScale.m_x;
+    scale.m_y = objScale.m_y;
+    scale.m_z = objScale.m_z;
     mtx.setSRT(scale, rot, Vec3f(0.0f, 0.0f, 0.0f));
     Matrix node(true);
     node = figure->getNodeMatrix("TopN");
@@ -1600,35 +1659,62 @@ float tyFigDisp2Task::getRotControl() {
 int tyFigDisp2Task::correctFig(Vec3f* outPos, int slot, float x, float z) {
     int isCorrected = 0;
     Vec3f pos(x, 0.0f, z);
-    Matrix mtx(true);
-    mtx = getFigStandNodeMatrix(slot);
+    Vec3f other;
+    Vec3f push;
+    Vec3f diff;
     Vec3f scale;
+    Vec3f otherScale;
+    Vec3f disp;
+    Matrix mtx(true);
+    const Matrix& node = getFigStandNodeMatrix(slot);
+    mtx = node;
     getScalingFactor(&mtx, &scale);
-    float size = 6.965f * (m_list->m_data[unk4C[slot].unk0 ? unk4C[slot].unk4 : -1].unk38 * scale.m_x);
-    Vec3f other(0.0f, 0.0f, 0.0f);
+    tyFigListData* data = &m_list->m_data[unk4C[slot].unk0 ? unk4C[slot].unk4 : -1];
+    float size = 6.965f * (data->unk38 * scale.m_x);
+    other.m_z = 0.0f;
+    other.m_y = 0.0f;
+    other.m_x = 0.0f;
     for (int i = 0; i < 4; i++) {
         if (i != slot && unk4C[i].unk0) {
             other.m_x = unk4C[i].unk8;
             other.m_z = unk4C[i].unkC;
             Matrix otherMtx(true);
             otherMtx = getFigStandNodeMatrix(i);
-            Vec3f otherScale;
             getScalingFactor(&otherMtx, &otherScale);
-            float otherSize = 6.965f * (m_list->m_data[unk4C[i].unk0 ? unk4C[i].unk4 : -1].unk38 * otherScale.m_x);
-            float distance = pos.distance(&other);
-            float minDistance = size + otherSize;
-            if (distance < minDistance) {
-                Vec3f push;
-                if (distance > 0.0f) {
-                    float rate = (minDistance - distance) / distance;
-                    Vec3f diff = pos - other;
-                    push = Vec3f(diff.m_x * rate, diff.m_y * rate, diff.m_z * rate);
-                } else {
-                    push = Vec3f(minDistance, 0.0f, 0.0f);
-                }
-                pos += push;
-                isCorrected = 1;
+            tyFigListData* otherData = &m_list->m_data[unk4C[i].unk0 ? unk4C[i].unk4 : -1];
+            float otherSize = 6.965f * (otherData->unk38 * otherScale.m_x);
+            Vec3fSub(&disp, &pos, &other);
+            float square = disp.m_z * disp.m_z + (disp.m_x * disp.m_x + disp.m_y * disp.m_y);
+            float distance;
+            if ((float)__fabs(square) <= 1.17549435e-38f) {
+                distance = 0.0f;
+            } else {
+                distance = square * rsqrtf(square);
             }
+            float minDistance = size + otherSize;
+            if (distance >= minDistance) {
+                continue;
+            }
+            if (distance > 0.0f) {
+                const float& rate = (minDistance - distance) / distance;
+                Vec3fSub(&diff, &pos, &other);
+                float diffY, diffX, diffZ, pushZ;
+                diffX = diff.m_x;
+                diffY = diff.m_y;
+                diffZ = diff.m_z;
+                diffX *= rate;
+                diffY *= rate;
+                pushZ = diffZ * rate;
+                push.m_x = diffX;
+                push.m_y = diffY;
+                push.m_z = pushZ;
+            } else {
+                push.m_x = minDistance;
+                push.m_y = 0.0f;
+                push.m_z = 0.0f;
+            }
+            Vec3fAdd(&pos, &pos, &push);
+            isCorrected = 1;
         }
     }
     float left, top, right, bottom;
@@ -1652,7 +1738,9 @@ int tyFigDisp2Task::correctFig(Vec3f* outPos, int slot, float x, float z) {
         isCorrected = 1;
     }
     if (isCorrected) {
-        *outPos = pos;
+        outPos->m_x = pos.m_x;
+        outPos->m_y = pos.m_y;
+        outPos->m_z = pos.m_z;
     }
     return isCorrected;
 }
@@ -1680,7 +1768,7 @@ public:
 namespace jj_B048 {
 
 extern "C" void* GetResVtxPos__Q34nw4r3g3d6ResMdlCFi(void* handle, int index);
-extern "C" s32 GetResVtxPosNumEntries__Q34nw4r3g3d6ResMdlCFv(void* handle, void* obj);
+extern "C" s32 GetResVtxPosNumEntries__Q34nw4r3g3d6ResMdlCFv(void* handle);
 }
 
 s32 tyFigDisp2Task::getCollisionArea(f32* arg1, f32* arg2, f32* arg3, f32* arg4) {
@@ -1700,7 +1788,7 @@ s32 tyFigDisp2Task::getCollisionArea(f32* arg1, f32* arg2, f32* arg3, f32* arg4)
     p = *(char**)(base + 0xE8);
     obj = *(char**)(p + 0x10);
     sp8 = *(void**)(obj + 0xE8);
-    count = jj_B048::GetResVtxPosNumEntries__Q34nw4r3g3d6ResMdlCFv(&sp8, obj);
+    count = jj_B048::GetResVtxPosNumEntries__Q34nw4r3g3d6ResMdlCFv(&sp8);
     if (count == 0) {
         return 0;
     }
@@ -1732,19 +1820,20 @@ s32 tyFigDisp2Task::getCollisionArea(f32* arg1, f32* arg2, f32* arg3, f32* arg4)
 }
 
 float tyFigDisp2Task::getCorrectFigY(int slot, float x, float z) {
+    float squareSize;
+    Vec2f edge;
+    Vec2f normal;
+    Vec2f target(x, z);
     nw4r::g3d::ResMdl mdl(NULL);
     nw4r::g3d::ResVtxPos vtx(NULL);
-    const Vec3f* positions;
-    u8 stride;
     GXCompCnt compCnt;
     GXCompType compType;
+    const Vec3f* positions;
     u8 frac = 0;
+    u8 stride;
     float height = -10000.0f;
-    Vec2f target(x, z);
-    Vec2f normal;
-    Vec2f edge;
     mdl = unkE8[unk2BC + 2]->m_sceneModel->m_resMdl;
-    u32 count = jj_B048::GetResVtxPosNumEntries__Q34nw4r3g3d6ResMdlCFv(&mdl, NULL);
+    u32 count = jj_B048::GetResVtxPosNumEntries__Q34nw4r3g3d6ResMdlCFv(&mdl);
     if (count == 0) {
         return 0.0f;
     }
@@ -1752,23 +1841,23 @@ float tyFigDisp2Task::getCorrectFigY(int slot, float x, float z) {
         vtx.m_data = (nw4r::g3d::ResVtxPosData*)jj_B048::GetResVtxPos__Q34nw4r3g3d6ResMdlCFi(&mdl, i);
         vtx.GetVtxAttrFmt(&compCnt, &compType, &frac);
         vtx.GetArray((const void**)&positions, &stride);
-        if (height >= positions->m_y) {
+        const Vec3f* first = positions;
+        if (height >= first->m_y) {
             continue;
         }
         positions++;
         int j;
         for (j = 1; j < vtx.m_data->numPos - 1; j++) {
-            const Vec3f* previous = positions - 1;
             const Vec3f* next = positions + 1;
-            normal = Vec2f(-(target.m_y - previous->m_z), target.m_x - previous->m_x);
-            edge = Vec2f(positions->m_x - previous->m_x, positions->m_z - previous->m_z);
-            if (edge.m_x * normal.m_x + edge.m_y * normal.m_y <= 0.0f) {
-                normal = Vec2f(-(target.m_y - positions->m_z), target.m_x - positions->m_x);
-                edge = Vec2f(next->m_x - positions->m_x, next->m_z - positions->m_z);
-                if (edge.m_x * normal.m_x + edge.m_y * normal.m_y <= 0.0f) {
-                    normal = Vec2f(-(target.m_y - next->m_z), target.m_x - next->m_x);
-                    edge = Vec2f(previous->m_x - next->m_x, previous->m_z - next->m_z);
-                    if (edge.m_x * normal.m_x + edge.m_y * normal.m_y <= 0.0f) {
+            edge.set(positions->m_x - first->m_x, positions->m_z - first->m_z);
+            normal.set(-(target.m_y - first->m_z), target.m_x - first->m_x);
+            if (!(edge.m_x * normal.m_x + edge.m_y * normal.m_y > 0.0f)) {
+                edge.set(next->m_x - positions->m_x, next->m_z - positions->m_z);
+                normal.set(-(target.m_y - positions->m_z), target.m_x - positions->m_x);
+                if (!(edge.m_x * normal.m_x + edge.m_y * normal.m_y > 0.0f)) {
+                    edge.set(first->m_x - next->m_x, first->m_z - next->m_z);
+                    normal.set(-(target.m_y - next->m_z), target.m_x - next->m_x);
+                    if (!(edge.m_x * normal.m_x + edge.m_y * normal.m_y > 0.0f)) {
                         break;
                     }
                 }
@@ -1783,8 +1872,9 @@ float tyFigDisp2Task::getCorrectFigY(int slot, float x, float z) {
     mtx = getFigStandNodeMatrix(slot);
     Vec3f scale;
     getScalingFactor(&mtx, &scale);
-    float size = 6.965f * (m_list->m_data[unk4C[slot].unk0 ? unk4C[slot].unk4 : -1].unk38 * scale.m_x);
-    float squareSize = size * size;
+    tyFigListData* data = &m_list->m_data[unk4C[slot].unk0 ? unk4C[slot].unk4 : -1];
+    float size = 6.965f * (data->unk38 * scale.m_x);
+    squareSize = size * size;
     for (u32 i = 0; i < count; i++) {
         vtx.m_data = (nw4r::g3d::ResVtxPosData*)jj_B048::GetResVtxPos__Q34nw4r3g3d6ResMdlCFi(&mdl, i);
         vtx.GetArray((const void**)&positions, &stride);
@@ -1794,7 +1884,9 @@ float tyFigDisp2Task::getCorrectFigY(int slot, float x, float z) {
         int j;
         for (j = 0; j < vtx.m_data->numPos; j++) {
             Vec2f position(positions->m_x, positions->m_z);
-            Vec2f diff(target.m_x - position.m_x, target.m_y - position.m_y);
+            Vec2f diff;
+            diff.m_x = target.m_x - position.m_x;
+            diff.m_y = target.m_y - position.m_y;
             if (diff.lengthSq() < squareSize) {
                 break;
             }
@@ -1807,8 +1899,8 @@ float tyFigDisp2Task::getCorrectFigY(int slot, float x, float z) {
     for (u32 i = 0; i < count; i++) {
         vtx.m_data = (nw4r::g3d::ResVtxPosData*)jj_B048::GetResVtxPos__Q34nw4r3g3d6ResMdlCFi(&mdl, i);
         vtx.GetArray((const void**)&positions, &stride);
-        const Vec3f* previous = positions;
-        if (height >= previous->m_y) {
+        const Vec3f* first = positions;
+        if (height >= first->m_y) {
             continue;
         }
         positions++;
@@ -1817,20 +1909,18 @@ float tyFigDisp2Task::getCorrectFigY(int slot, float x, float z) {
             const Vec3f* next = positions + 1;
             float length;
             float distance;
-            edge.m_y = positions->m_z - previous->m_z;
-            edge.m_x = positions->m_x - previous->m_x;
+            edge.m_y = positions->m_z - first->m_z;
+            edge.m_x = positions->m_x - first->m_x;
             length = edge.length();
             if (length > 0.0f) {
-                float rate = 1.0f / length;
-                edge.m_x *= rate;
-                edge.m_y *= rate;
-                normal.m_x = target.m_x - previous->m_x;
-                normal.m_y = target.m_y - previous->m_z;
+                edge.scale(1.0f / length, &edge);
+                normal.set(target.m_x - first->m_x, target.m_y - first->m_z);
                 distance = edge.m_x * normal.m_x + edge.m_y * normal.m_y;
                 if (distance >= 0.0f && distance <= length) {
-                    edge.m_x *= distance;
-                    edge.m_y *= distance;
-                    Vec2f diff(normal.m_x - edge.m_x, normal.m_y - edge.m_y);
+                    edge.scale(distance, &edge);
+                    Vec2f diff;
+                    diff.m_x = normal.m_x - edge.m_x;
+                    diff.m_y = normal.m_y - edge.m_y;
                     if (diff.lengthSq() < squareSize) {
                         break;
                     }
@@ -1840,42 +1930,37 @@ float tyFigDisp2Task::getCorrectFigY(int slot, float x, float z) {
             edge.m_x = next->m_x - positions->m_x;
             length = edge.length();
             if (length > 0.0f) {
-                float rate = 1.0f / length;
-                edge.m_x *= rate;
-                edge.m_y *= rate;
-                normal.m_x = target.m_x - positions->m_x;
-                normal.m_y = target.m_y - positions->m_z;
+                edge.scale(1.0f / length, &edge);
+                normal.set(target.m_x - positions->m_x, target.m_y - positions->m_z);
                 distance = edge.m_x * normal.m_x + edge.m_y * normal.m_y;
                 if (distance >= 0.0f && distance <= length) {
-                    edge.m_x *= distance;
-                    edge.m_y *= distance;
-                    Vec2f diff(normal.m_x - edge.m_x, normal.m_y - edge.m_y);
+                    edge.scale(distance, &edge);
+                    Vec2f diff;
+                    diff.m_x = normal.m_x - edge.m_x;
+                    diff.m_y = normal.m_y - edge.m_y;
                     if (diff.lengthSq() < squareSize) {
                         break;
                     }
                 }
             }
-            edge.m_y = previous->m_z - next->m_z;
-            edge.m_x = previous->m_x - next->m_x;
+            edge.m_y = first->m_z - next->m_z;
+            edge.m_x = first->m_x - next->m_x;
             length = edge.length();
             if (length > 0.0f) {
-                float rate = 1.0f / length;
-                edge.m_x *= rate;
-                edge.m_y *= rate;
-                normal.m_x = target.m_x - next->m_x;
-                normal.m_y = target.m_y - next->m_z;
+                edge.scale(1.0f / length, &edge);
+                normal.set(target.m_x - next->m_x, target.m_y - next->m_z);
                 distance = edge.m_x * normal.m_x + edge.m_y * normal.m_y;
                 if (distance >= 0.0f && distance <= length) {
-                    edge.m_x *= distance;
-                    edge.m_y *= distance;
-                    Vec2f diff(normal.m_x - edge.m_x, normal.m_y - edge.m_y);
+                    edge.scale(distance, &edge);
+                    Vec2f diff;
+                    diff.m_x = normal.m_x - edge.m_x;
+                    diff.m_y = normal.m_y - edge.m_y;
                     if (diff.lengthSq() < squareSize) {
                         break;
                     }
                 }
             }
             positions = next;
-            previous = next;
         }
         if (j < vtx.m_data->numPos - 1) {
             height = positions->m_y;
@@ -1954,7 +2039,8 @@ void tyFigDisp2Task::setPhotoHelpVisible(int flag)
     }
 }
 
-static const u32 lbl_2_rodata_3A0[8] = { 0x200, 0x200, 0x40, 0x400, 0x10, 0xC000, 0x200000, 0x200000 };
+static const u32 lbl_2_rodata_3A0[4] = { 0x200, 0x200, 0x40, 0x400 };
+static const u32 lbl_2_rodata_3B0[4] = { 0x10, 0xC000, 0x200000, 0x200000 };
 
 // TODO: clean up, give variables real names
 namespace jj_BA2C {
@@ -2141,8 +2227,9 @@ int tyFigDisp2Task::mainStepInitialFigLoadMain(tyFigDisp2Task* task) {
     task->m_scene->addMdlLayer8((nw4r::g3d::ScnMdl*)task->unk178);
     task->changeBG(task->unk254, &task->unkA0);
     task->m_scene->addMdlLayer8((nw4r::g3d::ScnMdl*)task->m_scnGroup);
-    for (int i = 0; i < 4; i++) {
-        task->unkE8[i + 8]->setAnimIdx(lbl_2_data_127C, false);
+    struct { int i; } count;
+    for (count.i = 0; count.i < 4; count.i++) {
+        task->unkE8[count.i + 8]->setAnimIdx(lbl_2_data_127C, false);
     }
     for (int i = 0; i < 4; i++) {
         if (task->unk4C[i].unk0) {
@@ -2171,7 +2258,7 @@ int tyFigDisp2Task::mainStepInitialFigLoadMain(tyFigDisp2Task* task) {
             figPos->unkC = z;
             angle = task->unk4C[i].unk10;
             Vec3f rot(0.0f, angle, 0.0f);
-            (*(MuObject**)((char*)task + (i + 4) * 4 + 0xE8))->setObjRotate(&rot);
+            task->unkE8[(u32)(i + 4)]->setObjRotate(&rot);
             task->unk4C[i].unk10 = angle;
         }
     }
@@ -2400,112 +2487,23 @@ int tyFigDisp2Task::mainStepSelCommandMain(tyFigDisp2Task* task) {
     return step;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_C8C0 {
-extern "C" {
-void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-void* __ct__14tyFigTableTaskFv(void*, void*, int, int, int);
-void drawListPage__14tyFigTableTaskFv(void*);
-void setFigureData__14tyFigTableTaskFv(void*, unsigned int, int);
-void removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(void*, void*);
-}
-
-struct Class_728_base {
-    char pad[0x3c];
-};
-
-class Class_728 : public Class_728_base {
-public:
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot20();
-    virtual void slot21();
-    char pad[0x1CC];
-    unsigned short owned[1];
-};
-
-struct Entry {
-    unsigned char flag;
-    char pad1[3];
-    unsigned int idx;
-    char pad2[0xC];
-};
-
-struct Self {
-    char pad0[0x40];
-    void* f40;
-    char pad44[0x4C - 0x44];
-    Entry entries[4];
-    char padA0[0xA4 - 0x9C];
-    char sub0A4[0xD8 - 0xA4];
-    int fD8;
-    int fDC;
-    int fE0;
-    char padE4[0x178 - 0xE4];
-    void* f178;
-    char pad17C[0x184 - 0x17C];
-    Class_728* f184;
-    char pad188[0x248 - 0x188];
-    unsigned int f248;
-    int f24C;
-};
-}
-
+// Opens the table of the trophies; the ones that already stand on the screen are not offered again.
 void tyFigDisp2Task::mainStepInFigListInit(tyFigDisp2Task* task) {
-    using namespace jj_C8C0;
-    int dc;
-    int e0;
-    int d8;
-    d8 = ((Self*)task)->fD8;
-    e0 = ((Self*)task)->fE0;
-    dc = ((Self*)task)->fDC;
-    Class_728* obj = (Class_728*)__nw__FUlQ25Heaps8HeapType(0x720, 0x2A);
-    if (obj != 0) {
-        obj = (Class_728*)__ct__14tyFigTableTaskFv(obj, ((Self*)task)->sub0A4, dc, e0, d8);
-    }
-    obj->slot21();
-    ((Self*)task)->f184 = obj;
-    Entry* e = ((Self*)task)->entries;
-    char* p = (char*)task;
+    task->unk184 = tyFigTableTask::create(&task->unkA4, task->unkDC, task->unkE0, task->m_list);
     for (int i = 0; i < 4; i++) {
-        unsigned int idx;
-        if ((e->flag >> 7) & 1) {
-            idx = *(unsigned int*)(p + 0x50);
-        } else {
-            idx = 0xFFFFFFFF;
-        }
-        if (idx != 0xFFFFFFFF) {
-            Class_728* o = ((Self*)task)->f184;
-            if (o->owned[idx] != 0) {
-                o->owned[idx] = o->owned[idx] - 1;
-                drawListPage__14tyFigTableTaskFv(o);
+        u32 id = task->unk4C[i].unk0 ? task->unk4C[i].unk4 : 0xFFFFFFFF;
+        if (id != 0xFFFFFFFF) {
+            tyFigTableTask* shown = task->unk184;
+            if (shown->unk20C[id] != 0) {
+                shown->unk20C[id]--;
+                shown->drawListPage();
             }
         }
-        e++;
-        p += 0x14;
     }
-    if (((Self*)task)->f248 != 0xFFFFFFFF) {
-        setFigureData__14tyFigTableTaskFv(((Self*)task)->f184, ((Self*)task)->f248, ((Self*)task)->f24C);
+    if (task->m_figIndex != 0xFFFFFFFF) {
+        task->unk184->setFigureData(task->m_figIndex, task->unk24C);
     }
-    removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(((Self*)task)->f40, ((Self*)task)->f178);
+    task->m_scene->removeMdlLayer8((nw4r::g3d::ScnMdl*)task->unk178);
 }
 
 // TODO: clean up, give variables real names
@@ -2645,41 +2643,71 @@ void tyFigDisp2Task::mainStepMoveFigInit(tyFigDisp2Task* task) {
 
 int tyFigDisp2Task::mainStepMoveFigMain(tyFigDisp2Task* task) {
     float speed = 0.05235988f;
-    cmPhotoController* controller =
-        dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController);
+    // MATCH-ONLY: the locals live in a struct, which gives them the registers of an inlined function's locals.
+    struct {
+        cmPhotoController* controller;
+        int slot;
+        MuObject* figure;
+    } work;
+    work.controller = dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController);
     gfPadStatus status;
-    jj_DC58::copyPadStatus(status, jj_DC58::getSysPad());
+    // MATCH-ONLY: the struct around the pad status makes the first copy a copy of words, as a return value is.
+    struct {
+        gfPadStatus status;
+    } pad, sysPad;
+    g_gfPadSystem->getSysPadStatus(0xF0, &sysPad.status);
+    pad = sysPad;
+    status = pad.status;
     float stickX;
     float stickY;
-    task->getStick(&stickX, &stickY);
-    int slot = task->m_figSlot;
-    float x = task->unk4C[slot].unk8 + stickX;
-    float z = task->unk4C[slot].unkC - stickY;
+    float angle;
+    float x;
+    float y;
+    float z;
     Vec3f corrected;
-    if (task->correctFig(&corrected, slot, x, z)) {
+    Vec3f figPos;
+    Vec3f cursorPos;
+    task->getStick(&stickX, &stickY);
+    work.slot = task->m_figSlot;
+    x = task->unk4C[work.slot].unk8;
+    z = task->unk4C[work.slot].unkC;
+    x += stickX;
+    z -= stickY;
+    if (task->correctFig(&corrected, work.slot, x, z)) {
         x = corrected.m_x;
         z = corrected.m_z;
     }
-    float y = task->getCorrectFigY(slot, x, z);
-    MuObject* figure = task->unkE8[slot + 4];
-    Matrix mtx(true);
-    mtx = task->getFigStandNodeMatrix(slot);
-    Vec3f offset;
-    const Vec3f& origin = Vec3f(0.0f, 0.0f, 0.0f);
-    mtx.mulPos(&origin, &offset);
-    Vec3f trans(x + offset.m_x, 1.5f + (y + offset.m_y), z + offset.m_z);
-    figure->setTrans(&trans);
-    task->unk4C[slot].unk8 = x;
-    task->unk4C[slot].unkC = z;
-    controller->unk64_0 = x;
-    controller->unk68 = z;
-    Vec3f figPos(x, y, z);
-    controller->setFigPosList(slot, &figPos);
-    Vec3f cursorPos(x, y, z);
+    y = task->getCorrectFigY(work.slot, x, z);
+    {
+        work.figure = task->unkE8[work.slot + 4];
+        const Matrix& stand = task->getFigStandNodeMatrix(work.slot);
+        Matrix node(true);
+        node = stand;
+        const Vec3f& origin = Vec3f(0.0f, 0.0f, 0.0f);
+        Vec3f trans;
+        Vec3f offset;
+        node.mulPos(&origin, &offset);
+        trans.m_z = z + offset.m_z;
+        trans.m_y = 1.5f + (y + offset.m_y);
+        trans.m_x = x + offset.m_x;
+        work.figure->setTrans(&trans);
+        unk4C_t* place = &task->unk4C[work.slot];
+        place->unk8 = x;
+        place->unkC = z;
+    }
+    work.controller->unk64_0 = x;
+    work.controller->unk68 = z;
+    figPos.m_x = x;
+    figPos.m_y = y;
+    figPos.m_z = z;
+    work.controller->setFigPosList(work.slot, &figPos);
+    cursorPos.m_x = x;
+    cursorPos.m_y = y;
+    cursorPos.m_z = z;
     task->unkE8[18]->setTrans(&cursorPos);
     {
-        MuObject* arrow = task->unkE8[22];
         bool isPushed = stickX > 0.0f;
+        MuObject* arrow = task->unkE8[22];
         if (isPushed) {
             if (0.0f == arrow->m_modelAnim->m_anmObjChrRes->GetUpdateRate()) {
                 arrow->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
@@ -2690,8 +2718,8 @@ int tyFigDisp2Task::mainStepMoveFigMain(tyFigDisp2Task* task) {
         }
     }
     {
-        MuObject* arrow = task->unkE8[20];
         bool isPushed = stickX < 0.0f;
+        MuObject* arrow = task->unkE8[20];
         if (isPushed) {
             if (0.0f == arrow->m_modelAnim->m_anmObjChrRes->GetUpdateRate()) {
                 arrow->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
@@ -2702,8 +2730,8 @@ int tyFigDisp2Task::mainStepMoveFigMain(tyFigDisp2Task* task) {
         }
     }
     {
-        MuObject* arrow = task->unkE8[21];
         bool isPushed = stickY > 0.0f;
+        MuObject* arrow = task->unkE8[21];
         if (isPushed) {
             if (0.0f == arrow->m_modelAnim->m_anmObjChrRes->GetUpdateRate()) {
                 arrow->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
@@ -2714,8 +2742,8 @@ int tyFigDisp2Task::mainStepMoveFigMain(tyFigDisp2Task* task) {
         }
     }
     {
-        MuObject* arrow = task->unkE8[19];
         bool isPushed = stickY < 0.0f;
+        MuObject* arrow = task->unkE8[19];
         if (isPushed) {
             if (0.0f == arrow->m_modelAnim->m_anmObjChrRes->GetUpdateRate()) {
                 arrow->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
@@ -2725,8 +2753,9 @@ int tyFigDisp2Task::mainStepMoveFigMain(tyFigDisp2Task* task) {
             arrow->setFrameNode(0.0f);
         }
     }
-    float angle = task->unk4C[task->m_figSlot].unk10;
-    angle -= task->getRotControl() * speed;
+    angle = task->unk4C[task->m_figSlot].unk10;
+    float turn = task->getRotControl();
+    angle -= turn * speed;
     if (angle > 3.1415927f) {
         angle -= 6.2831855f;
     }
@@ -2739,7 +2768,8 @@ int tyFigDisp2Task::mainStepMoveFigMain(tyFigDisp2Task* task) {
     task->unk4C[turned].unk10 = angle;
     if (status.m_buttonsPressedThisFrame.bits & 0x1300) {
         g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
-        dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController)->unkC = 0;
+        cmPhotoController* photo = dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController);
+        photo->unkC = 0;
         task->m_scene->removeMdlLayer6((nw4r::g3d::ScnMdl*)task->unk17C);
         return 3;
     }
@@ -2785,7 +2815,10 @@ int tyFigDisp2Task::mainStepClearFigMain(tyFigDisp2Task* task) {
     int figId;
     u32 pressed;
     int slot;
-    cmPhotoController* controller =
+    cmPhotoController* controller;
+    // MATCH-ONLY: the structs around single locals (menu, work) order the registers.
+    struct { int buttons; } menu;
+    controller =
         dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController);
     fn_800A8C18(controller, 1);
     int figNo = controller->unk28_0.unk18;
@@ -2795,12 +2828,12 @@ int tyFigDisp2Task::mainStepClearFigMain(tyFigDisp2Task* task) {
         }
         task->unk2FC = figNo;
     }
-    int buttons = task->unk190.m_trigger;
+    menu.buttons = task->unk190.m_trigger;
     gfPadStatus status;
-    jj_DC58::copyPadStatus(status, jj_DC58::getSysPad());
+    status = g_gfPadSystem->getSysPadStatus(0xF0);
     slot = task->m_figSlot;
-    if (buttons & 2) {
-        int next = slot;
+    if (menu.buttons & 2) {
+        int next = task->m_figSlot;
         do {
             next++;
             if (next >= 4) {
@@ -2829,7 +2862,7 @@ int tyFigDisp2Task::mainStepClearFigMain(tyFigDisp2Task* task) {
             }
         }
     }
-    if (buttons & 1) {
+    if (menu.buttons & 1) {
         int next = slot;
         do {
             next--;
@@ -2869,10 +2902,11 @@ int tyFigDisp2Task::mainStepClearFigMain(tyFigDisp2Task* task) {
             fn_800A709C(controller, -1);
             task->unk2FC = none;
         }
-        nw4r::g3d::ScnMdlExpand* group = task->unk168[slot];
-        task->m_scene->removeMdlLayer2((nw4r::g3d::ScnMdl*)group);
-        group->Remove(task->unkE8[slot + 8]->m_sceneModel);
-        group->Destroy();
+        struct { nw4r::g3d::ScnMdlExpand* group; } work;
+        work.group = task->unk168[slot];
+        task->m_scene->removeMdlLayer2((nw4r::g3d::ScnMdl*)work.group);
+        work.group->Remove(task->unkE8[slot + 8]->m_sceneModel);
+        work.group->Destroy();
         task->unk168[slot] = NULL;
         delete task->unkE8[slot + 4];
         task->unkE8[slot + 4] = NULL;
@@ -3152,28 +3186,22 @@ int tyFigDisp2Task::mainStepLoadBGMain(tyFigDisp2Task* task) {
     nw4r::g3d::ResFile::Init(&resFile);
     task->changeBG(task->m_bgNo, &resFile);
     task->m_handle.release();
-    for (int i = 0; i < 4; i++) {
-        if (task->unk4C[i].unk0) {
+    struct { int i; } loop;
+    for (loop.i = 0; loop.i < 4; loop.i++) {
+        if (task->unk4C[loop.i].unk0) {
             float z;
             float x;
-            x = task->unk4C[i].unk8;
-            z = task->unk4C[i].unkC;
-            float y = task->getCorrectFigY(i, x, z);
-            MuObject* const& figure = (MuObject*)task->unkE8[i + 4];
+            x = task->unk4C[loop.i].unk8;
+            z = task->unk4C[loop.i].unkC;
+            float y = task->getCorrectFigY(loop.i, x, z);
+            struct { MuObject* figure; } work; work.figure = task->unkE8[loop.i + 4];
             Matrix mtx(true);
-            mtx = task->getFigStandNodeMatrix(i);
+            mtx = task->getFigStandNodeMatrix(loop.i);
             Vec3f offset;
-            Vec3f trans;
-            const Vec3f& origin = Vec3f(0.0f, 0.0f, 0.0f);
-            mtx.mulPos(&origin, &offset);
-            float transZ = z + offset.m_z;
-            float transY = 1.5f + (y + offset.m_y);
-            float transX = x + offset.m_x;
-            trans.m_z = transZ;
-            trans.m_x = transX;
-            trans.m_y = transY;
-            figure->setTrans(&trans);
-            unk4C_t* figPos = &task->unk4C[i];
+            mtx.mulPos(&Vec3f(0.0f, 0.0f, 0.0f), &offset);
+            Vec3f trans(x + offset.m_x, 1.5f + (y + offset.m_y), z + offset.m_z);
+            work.figure->setTrans(&trans);
+            unk4C_t* figPos = &task->unk4C[loop.i];
             figPos->unk8 = x;
             figPos->unkC = z;
         }
@@ -3285,28 +3313,27 @@ void tyFigDisp2Task::mainStepAimInit(tyFigDisp2Task* task) {
     task->m_scene->removeMdlLayer8((nw4r::g3d::ScnMdl*)task->unk178);
     task->unk259 = 1;
     task->setPhotoHelpVisible(1);
-    for (int i = 0; i < 4; i++) {
-        task->unkE8[i + 8]->setAnimIdx(lbl_2_data_127C, false);
+    struct { int i; } count;
+    for (count.i = 0; count.i < 4; count.i++) {
+        task->unkE8[count.i + 8]->setAnimIdx(lbl_2_data_127C, false);
     }
-    for (int i = 0; i < 4; i++) {
-        if (task->unk4C[i].unk0) {
+    struct { int i; } loop;
+    for (loop.i = 0; loop.i < 4; loop.i++) {
+        if (task->unk4C[loop.i].unk0) {
             float z;
             float x;
-            x = task->unk4C[i].unk8;
-            z = task->unk4C[i].unkC;
-            float y = task->getCorrectFigY(i, x, z);
-            MuObject* const& figure = (MuObject*)task->unkE8[i + 4];
+            x = task->unk4C[loop.i].unk8;
+            z = task->unk4C[loop.i].unkC;
+            float y = task->getCorrectFigY(loop.i, x, z);
+            struct { MuObject* figure; } work;
+            work.figure = task->unkE8[loop.i + 4];
             Matrix mtx(true);
-            mtx = task->getFigStandNodeMatrix(i);
+            mtx = task->getFigStandNodeMatrix(loop.i);
             Vec3f offset;
-            Vec3f trans;
-            const Vec3f& origin = Vec3f(0.0f, 0.0f, 0.0f);
-            mtx.mulPos(&origin, &offset);
-            trans.m_z = z + offset.m_z;
-            trans.m_x = x + offset.m_x;
-            trans.m_y = 1.5f + (y + offset.m_y);
-            figure->setTrans(&trans);
-            unk4C_t* figPos = &task->unk4C[i];
+            mtx.mulPos(&Vec3f(0.0f, 0.0f, 0.0f), &offset);
+            Vec3f trans(x + offset.m_x, 1.5f + (y + offset.m_y), z + offset.m_z);
+            work.figure->setTrans(&trans);
+            unk4C_t* figPos = &task->unk4C[loop.i];
             figPos->unk8 = x;
             figPos->unkC = z;
         }
@@ -3314,17 +3341,23 @@ void tyFigDisp2Task::mainStepAimInit(tyFigDisp2Task* task) {
     cmPhotoController* photo =
         dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController);
     if (task->unk2E8) {
-        photo->restore((const cmPhotoController::unk28_t&)task->unk2C0);
+        photo->restore(task->unk2C0);
     }
     task->unk2FC = controller->unk28_0.unk18;
 }
 
 int tyFigDisp2Task::mainStepAimMain(tyFigDisp2Task* task) {
-    cmPhotoController* controller =
+    // MATCH-ONLY: the structs around single locals (here and below) order the registers.
+    struct { cmPhotoController* controller; } camera;
+    camera.controller =
         dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController);
-    gfPadStatus status = jj_DC58::getSysPad();
-    fn_800A8C18(controller, 0);
-    int figNo = controller->unk28_0.unk18;
+    struct {
+        gfPadStatus status;
+    } pad, sysPad;
+    g_gfPadSystem->getSysPadStatus(0xF0, &sysPad.status);
+    pad = sysPad;
+    fn_800A8C18(camera.controller, 0);
+    int figNo = camera.controller->unk28_0.unk18;
     if (task->unk2FC != figNo) {
         if (figNo >= 0) {
             task->unk2EC[figNo] = 30;
@@ -3333,12 +3366,11 @@ int tyFigDisp2Task::mainStepAimMain(tyFigDisp2Task* task) {
     }
     bool isHelpPressed;
     {
-        const u32* masks = lbl_2_rodata_3A0;
         for (int i = 0; i < 8; i++) {
             gfPadStatus padStatus;
             g_gfPadSystem->getSysPadStatus(i, &padStatus);
             if (padStatus.m_error == gfPadError::NONE &&
-                (padStatus.m_buttonsPressedThisFrame.bits & masks[padStatus.m_controllerType])) {
+                (padStatus.m_buttonsPressedThisFrame.bits & lbl_2_rodata_3A0[padStatus.m_controllerType])) {
                 isHelpPressed = true;
                 goto isHelpPressed_end;
             }
@@ -3347,77 +3379,99 @@ int tyFigDisp2Task::mainStepAimMain(tyFigDisp2Task* task) {
     }
 isHelpPressed_end:
     if (isHelpPressed) {
-        task->unk259 = task->unk259 == 0;
-        MuAnimIdxData* anim = &lbl_2_data_127C[task->unk259 ? 2 : 1];
-        for (int i = 0; i < 4; i++) {
-            task->unkE8[i + 8]->setAnimIdx(anim, false);
+        // MATCH-ONLY: enum constants keep the branch of the ternary below.
+        // HYPOTHESIS: the names of the two animation indices.
+        enum {
+            Help_Anim_Hide = 1,
+            Help_Anim_Show = 2
+        };
+        int isVisible = task->unk259 == 0;
+        task->unk259 = isVisible;
+        MuAnimIdxData* anim = &lbl_2_data_127C[isVisible ? Help_Anim_Show : Help_Anim_Hide];
+        struct { int i; } count;
+        for (count.i = 0; count.i < 4; count.i++) {
+            task->unkE8[count.i + 8]->setAnimIdx(anim, false);
         }
-        for (int i = 0; i < 4; i++) {
-            if (task->unk4C[i].unk0) {
-                float x = task->unk4C[i].unk8;
-                float z = task->unk4C[i].unkC;
-                float y = task->getCorrectFigY(i, x, z);
-                MuObject* const& figure = (MuObject*)task->unkE8[i + 4];
+        struct { int i; } loop;
+        for (loop.i = 0; loop.i < 4; loop.i++) {
+            if (task->unk4C[loop.i].unk0) {
+                float z;
+                float x;
+                x = task->unk4C[loop.i].unk8;
+                z = task->unk4C[loop.i].unkC;
+                float y = task->getCorrectFigY(loop.i, x, z);
+                struct { MuObject* figure; } work;
+                work.figure = task->unkE8[loop.i + 4];
                 Matrix mtx(true);
-                mtx = task->getFigStandNodeMatrix(i);
+                const Matrix& stand = task->getFigStandNodeMatrix(loop.i);
+                mtx = stand;
                 Vec3f offset;
                 Vec3f trans;
                 const Vec3f& origin = Vec3f(0.0f, 0.0f, 0.0f);
                 mtx.mulPos(&origin, &offset);
                 trans.m_z = z + offset.m_z;
+                float transY = 1.5f + (y + offset.m_y);
                 trans.m_x = x + offset.m_x;
-                trans.m_y = 1.5f + (y + offset.m_y);
-                figure->setTrans(&trans);
-                unk4C_t* figPos = &task->unk4C[i];
+                trans.m_y = transY;
+                work.figure->setTrans(&trans);
+                unk4C_t* figPos = &task->unk4C[loop.i];
                 figPos->unk8 = x;
                 figPos->unkC = z;
             }
         }
-        task->setPhotoHelpVisible(task->unk259);
     }
-    if (status.m_buttonsPressedThisFrame.bits & 0x1000) {
-        memset(&status, 0, sizeof(status));
-        controller->updateControl(&status, false);
+    task->setPhotoHelpVisible(task->unk259);
+    if (pad.status.m_buttonsPressedThisFrame.bits & 0x1000) {
+        memset(&pad.status, 0, sizeof(pad.status));
+        camera.controller->updateControl(&pad.status, false);
         task->setPhotoHelpVisible(0);
         task->m_scene->addMdlLayer8((nw4r::g3d::ScnMdl*)task->unk178);
         task->unk259 = 1;
-        for (int i = 0; i < 4; i++) {
-            task->unkE8[i + 8]->setAnimIdx(lbl_2_data_127C, false);
+        struct { int i; } count;
+        for (count.i = 0; count.i < 4; count.i++) {
+            task->unkE8[count.i + 8]->setAnimIdx(lbl_2_data_127C, false);
         }
-        for (int i = 0; i < 4; i++) {
-            if (task->unk4C[i].unk0) {
-                float x = task->unk4C[i].unk8;
-                float z = task->unk4C[i].unkC;
-                float y = task->getCorrectFigY(i, x, z);
-                MuObject* const& figure = (MuObject*)task->unkE8[i + 4];
+        struct { MuObject* figure; } work;
+        work.figure = NULL; // MATCH-ONLY: dead, orders the registers of the loop.
+        struct { int i; } loop;
+        for (loop.i = 0; loop.i < 4; loop.i++) {
+            if (task->unk4C[loop.i].unk0) {
+                float z;
+                float x;
+                x = task->unk4C[loop.i].unk8;
+                z = task->unk4C[loop.i].unkC;
+                float y = task->getCorrectFigY(loop.i, x, z);
+                work.figure = task->unkE8[loop.i + 4];
                 Matrix mtx(true);
-                mtx = task->getFigStandNodeMatrix(i);
+                const Matrix& stand = task->getFigStandNodeMatrix(loop.i);
+                mtx = stand;
                 Vec3f offset;
                 Vec3f trans;
                 const Vec3f& origin = Vec3f(0.0f, 0.0f, 0.0f);
                 mtx.mulPos(&origin, &offset);
                 trans.m_z = z + offset.m_z;
+                float transY = 1.5f + (y + offset.m_y);
                 trans.m_x = x + offset.m_x;
-                trans.m_y = 1.5f + (y + offset.m_y);
-                figure->setTrans(&trans);
-                unk4C_t* figPos = &task->unk4C[i];
+                trans.m_y = transY;
+                work.figure->setTrans(&trans);
+                unk4C_t* figPos = &task->unk4C[loop.i];
                 figPos->unk8 = x;
                 figPos->unkC = z;
             }
         }
         g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
-        task->unk2C0 = dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController)->store();
+        const cmPhotoController::unk28_t& state = dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController)->store();
+        task->unk2C0 = state;
         task->unk2E8 = 1;
         return 3;
     }
     bool isShutterPressed;
     {
-        const u32* masks = lbl_2_rodata_3A0 + 4;
         for (int i = 0; i < 8; i++) {
             gfPadStatus padStatus;
             g_gfPadSystem->getSysPadStatus(i, &padStatus);
             if (padStatus.m_error == gfPadError::NONE &&
-                (padStatus.m_buttonsPressedThisFrame.bits & masks[padStatus.m_controllerType])) {
+                (padStatus.m_buttonsPressedThisFrame.bits & lbl_2_rodata_3B0[padStatus.m_controllerType])) {
                 isShutterPressed = true;
                 goto isShutterPressed_end;
             }
@@ -3430,10 +3484,11 @@ isShutterPressed_end:
         task->unk2EC[1] = 0;
         task->unk2EC[2] = 0;
         task->unk2EC[3] = 0;
-        memset(controller->unk14, 0, sizeof(controller->unk14));
+        memset(camera.controller->unk14, 0, sizeof(camera.controller->unk14));
         task->setPhotoHelpVisible(0);
         g_sndSystem->playSE((SndID)4, -1, 0, 0, -1);
-        task->unk2C0 = dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController)->store();
+        const cmPhotoController::unk28_t& state = dynamic_cast<cmPhotoController*>(CameraController::getInstance()->m_currentController)->store();
+        task->unk2C0 = state;
         task->unk2E8 = 1;
         return 15;
     }
@@ -3459,7 +3514,6 @@ void tyFigDisp2Task::mainStepSnapSaveInit(tyFigDisp2Task* task) {
 // TODO: clean up, give variables real names
 namespace jj_ECF4 {
 extern "C" {
-int fn_800F2894(void*);
 void exit__6gfTaskFv(void*);
 void removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(void*, void*);
 }
@@ -3469,7 +3523,7 @@ int tyFigDisp2Task::mainStepSnapSaveMain(tyFigDisp2Task* task) {
     using namespace jj_ECF4;
     void* self = (void*)task;
     void* ptr = *(void**)((unsigned char*)self + 0x188);
-    if (fn_800F2894(ptr)) {
+    if (static_cast<IfSnapSaveTask*>(ptr)->getState()) {
         exit__6gfTaskFv(ptr);
         *(void**)((unsigned char*)self + 0x188) = 0;
         removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(*(void**)((unsigned char*)self + 0x40), *(void**)((unsigned char*)self + 0x18c));

@@ -7,18 +7,15 @@
 #include <wn/pikmin/wn_pikmin_pikmin_utility.h>
 
 extern "C" {
-// HYPOTHESIS: soGeneralTermDisideModuleImpl::checkEstablishSub and soGeneralTerm::getArg (sora_melee map),
-// called by their REL names until they are recovered there.
-bool fn_27_77A88(soGeneralTermDisideModuleImpl* module, int termId, soGeneralTerm* term,
-                 soModuleAccesser* moduleAccesser, u32* returnWord, soGeneralTermCache* cache);
-acCmdArg fn_27_778CC(soGeneralTerm* term, int index);
+// HYPOTHESIS: soGeneralTerm::getArg (sora_melee map), called by its symbol until it is declared as a member.
+acCmdArg getArg__13soGeneralTermCFi(soGeneralTerm* term, int index);
 }
 
 bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(int termId, soGeneralTerm* term,
                                                                   soModuleAccesser* moduleAccesser,
                                                                   u32* returnWord, soGeneralTermCache* cache) {
     if (termId <= 9999) {
-        return fn_27_77A88(this, termId, term, moduleAccesser, returnWord, cache);
+        return soGeneralTermDisideModuleImpl::checkEstablishSub(termId, term, moduleAccesser, returnWord, cache);
     }
     switch (termId) {
     case 10000:
@@ -38,7 +35,7 @@ bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(int termId, so
 bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(const soIntToType<10000>&, soGeneralTerm* term,
                                                                   soModuleAccesser* moduleAccesser) {
     float dist = 0.0f; // MATCH-ONLY: the dead float initializer keeps the paired-single save of f31.
-    acCmdArg arg = fn_27_778CC(term, 0);
+    acCmdArg arg = getArg__13soGeneralTermCFi(term, 0);
     acCmdArg* p = &arg; // MATCH-ONLY: keeps the argument address in a saved register.
     if (p->getArgType() == 1) {
         dist = p->getFloatData();
@@ -47,7 +44,7 @@ bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(const soIntToT
     }
     int mode = 3;
     if (term->m_animCmdTable.size() - 1 >= 2) {
-        mode = fn_27_778CC(term, 1).getIntData();
+        mode = getArg__13soGeneralTermCFi(term, 1).getIntData();
     }
     return wnPikminPikminUtility::getTargetDist(moduleAccesser, mode) >= dist;
 }
@@ -55,7 +52,7 @@ bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(const soIntToT
 bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(const soIntToType<10001>&, soGeneralTerm* term,
                                                                   soModuleAccesser* moduleAccesser) {
     float dist = 0.0f; // MATCH-ONLY: the dead float initializer keeps the paired-single save of f31.
-    acCmdArg arg = fn_27_778CC(term, 0);
+    acCmdArg arg = getArg__13soGeneralTermCFi(term, 0);
     acCmdArg* p = &arg; // MATCH-ONLY: keeps the argument address in a saved register.
     if (p->getArgType() == 1) {
         dist = p->getFloatData();
@@ -64,7 +61,7 @@ bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(const soIntToT
     }
     int mode = 3;
     if (term->m_animCmdTable.size() - 1 >= 2) {
-        mode = fn_27_778CC(term, 1).getIntData();
+        mode = getArg__13soGeneralTermCFi(term, 1).getIntData();
     }
     return wnPikminPikminUtility::getOwnerDist(moduleAccesser, mode) >= dist;
 }
@@ -87,7 +84,7 @@ bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(const soIntToT
 
 bool wnPikminPikminGeneralTermDecideModuleImpl::checkEstablishSub(const soIntToType<10004>&, soGeneralTerm* term,
                                                                   soModuleAccesser* moduleAccesser) {
-    u32 mask = fn_27_778CC(term, 0).getIntData();
+    u32 mask = getArg__13soGeneralTermCFi(term, 0).getIntData();
     u32 flags = moduleAccesser->getWorkManageModule().getInt(0x10000011);
     return (flags & mask) != 0;
 }

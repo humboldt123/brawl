@@ -24,8 +24,7 @@ struct hkAabbPhantom : hkPhantom {
     virtual hkPhantom* clone() const;
     virtual void removeOverlappingCollidable(hkCollidable* collidable);
     virtual void calcStatistics(hkStatisticsCollector* collector) const;
-    virtual void updateShapeCollectionFilter();
-    virtual hkMotion* getMotionState() const;
+    virtual hkMotion* getMotionState() const { return 0; }
     void deallocateInternalArrays();
     void setAabb(const hkAabb& aabb);
 };

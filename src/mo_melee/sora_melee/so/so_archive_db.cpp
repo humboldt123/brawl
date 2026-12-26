@@ -11,8 +11,6 @@ u32 reqLoad__16utArchiveManagerFPCcQ25Heaps8HeapTypeUliiUlP22utArchiveEventObser
 u32 fn_8004570C(utArchiveManager* manager, void* data, int size, Heaps::HeapType heap);
 // utArchiveManager::unload
 void fn_80045E64(utArchiveManager* manager, u32 resourceId);
-// utArchiveManager::cancel
-void fn_800461D4(utArchiveManager* manager, u32 resourceId);
 }
 
 // HYPOTHESIS: the archive manager table; dtk's 0x18-byte object also covers the manager count and the Processer.
@@ -48,7 +46,7 @@ void soArchiveItem::unload(int cancel) {
         if (cancel == 0) {
             fn_80045E64(lbl_27_bss_120[m_index], m_resourceId);
         } else {
-            fn_800461D4(lbl_27_bss_120[m_index], m_resourceId);
+            lbl_27_bss_120[m_index]->cancel(m_resourceId);
         }
         m_resourceId = 0xFFFF;
     }
@@ -131,4 +129,16 @@ bool soArchiveDb::create(u32 index, u32 size) {
         s_managerCount++;
     }
     return true;
+}
+
+void soArchiveDb::release(u32 index) {
+    if (lbl_27_bss_120[index] != nullptr) {
+        delete lbl_27_bss_120[index];
+        lbl_27_bss_120[index] = nullptr;
+        s_managerCount--;
+        if (s_managerCount == 0 && s_processer != nullptr) {
+            s_processer->exit();
+            s_processer = nullptr;
+        }
+    }
 }

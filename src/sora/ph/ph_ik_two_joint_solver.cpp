@@ -286,9 +286,9 @@ extern "C" void fn_80098E14(phIkTwoJointSolver* self, hkPose* pose) {
         phIkNormalize3(legDir);
         toeDir.setSub4(toe, end);
         phIkNormalize3(toeDir);
-        side.setCrossLegacy(toeDir, legDir);
+        side.setCross(toeDir, legDir);
         phIkNormalize3(side);
-        up.setCrossLegacy(legDir, side);
+        up.setCross(legDir, side);
         phIkNormalize3(up);
         eye = up;
     } else {

@@ -13,6 +13,7 @@ struct soLinkEventArgs {
     friend class soCaptureModuleImpl;
     friend class wnPokeLizardonRock;
     friend class soPostureModuleImpl;
+    friend class soLinkConnectionServer;
     // HYPOTHESIS: Dedede constructs the shared link event directly.
     friend class ftDedede;
     friend class ftDededeTransactor;
@@ -23,6 +24,9 @@ struct soLinkEventArgs {
 #endif
     int m_eventKind;
     bool _0x4;
+#ifdef IT_ITEM_OBSERVER_CTORS
+    bool unk5; // 0x5 BaseItem::notifyEventLink reads it for event 0x37
+#endif
 protected:
     inline soLinkEventArgs(int eventKind) : m_eventKind(eventKind), _0x4(false) {}
 };

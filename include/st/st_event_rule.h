@@ -72,6 +72,7 @@ public:
 
     u32 unk10;
     int unk14;
+    int unk18; // HYPOTHESIS: only the size of the allocation (scMelee::startEvent) shows it
 };
 
 class stEventRuleEvent40 : public stEventRule {

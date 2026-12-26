@@ -440,9 +440,10 @@ void grVillageGuest::updateCallBack(float deltaFrame) {
             }
             if (m_posWork != NULL) {
                 grNodeCallbackData* data = calcWorldCallBack->m_nodeCallbackDatas;
-                data->m_pos.m_x = m_posWork->m_x + m_offset.m_x;
-                data->m_pos.m_y = m_posWork->m_y + m_offset.m_y;
-                data->m_pos.m_z = m_posWork->m_z + m_offset.m_z;
+                Vec3f pos = *m_posWork + m_offset;
+                data->m_pos.m_x = pos.m_x;
+                data->m_pos.m_y = pos.m_y;
+                data->m_pos.m_z = pos.m_z;
                 data = calcWorldCallBack->m_nodeCallbackDatas;
                 data->m_rot.m_x = m_rot.m_x;
                 data->m_rot.m_y = m_rot.m_y;
@@ -451,17 +452,16 @@ void grVillageGuest::updateCallBack(float deltaFrame) {
                     calcWorldCallBack->m_numNodeCallbackData = 2;
                     data = &calcWorldCallBack->m_nodeCallbackDatas[1];
                     bool near = false;
-                    float dx = m_rotHead.m_x - data->m_rot.m_x;
-                    float dy = m_rotHead.m_y - data->m_rot.m_y;
-                    float dz = m_rotHead.m_z - data->m_rot.m_z;
-                    if (villageNearZero(dx) && villageNearZero(dy) && villageNearZero(dz)) {
+                    Vec3f diff;
+                    diff = m_rotHead - data->m_rot;
+                    if (villageNearZero(diff.m_x) && villageNearZero(diff.m_y) && villageNearZero(diff.m_z)) {
                         near = true;
                     }
                     if (!near) {
                         data = &calcWorldCallBack->m_nodeCallbackDatas[1];
-                        data->m_rot.m_x += dx * 0.125f;
-                        data->m_rot.m_y += dy * 0.125f;
-                        data->m_rot.m_z += dz * 0.125f;
+                        data->m_rot.m_x += diff.m_x * 0.125f;
+                        data->m_rot.m_y += diff.m_y * 0.125f;
+                        data->m_rot.m_z += diff.m_z * 0.125f;
                         if (data->m_rot.m_x > 30.0f) {
                             data->m_rot.m_x = 30.0f;
                         }
@@ -955,31 +955,44 @@ void grVillageGuestFuta::updateActive(float deltaFrame) {
         m_state = 1;
         // fall through
     case 1:
-        if (*m_sceneWork < 2) {
+        switch (*m_sceneWork) {
+        case 0:
+        case 1:
             setMotionCommon(8, true, true, &m_frameCount);
             setMotionFrame(m_frameCount * randf(), 0);
             setEye(2);
             m_state = 10;
-        } else if (*m_stateSubWork == 5) {
-            setMotionCommon(9, true, true, &m_frameCount);
-            m_state = 8;
-            m_rot.m_y = 90.0f;
-        } else if (*m_stateWork == 1) {
-            setMotionCommon(1, true, true, &m_frameCount);
-            setMotionFrame(m_frameCount * randf(), 0);
-            m_state = 7;
-        } else {
-            setMotionCommon(0, true, true, &m_frameCount);
-            setMotionFrame(m_frameCount * randf(), 0);
-            m_state = 4;
-            m_timer = randf() * 600.0f + 600.0f;
+            break;
+        default:
+            switch (*m_stateSubWork) {
+            case 5:
+                setMotionCommon(9, true, true, &m_frameCount);
+                m_state = 8;
+                m_rot.m_y = 90.0f;
+                break;
+            default:
+                if (*m_stateWork == 1) {
+                    setMotionCommon(1, true, true, &m_frameCount);
+                    setMotionFrame(m_frameCount * randf(), 0);
+                    m_state = 7;
+                } else {
+                    setMotionCommon(0, true, true, &m_frameCount);
+                    setMotionFrame(m_frameCount * randf(), 0);
+                    m_state = 4;
+                    m_timer = randf() * 600.0f + 600.0f;
+                }
+                break;
+            }
+            break;
         }
+        break;
+    case 8:
+        m_offset.m_y = -2.1f;
         break;
     case 4:
         updateActiveDetails(deltaFrame);
         break;
-    case 8:
-        m_offset.m_y = -2.1f;
+    case 10:
         break;
     }
 }

@@ -38,8 +38,8 @@ struct hkRagdollConstraintData : hkConstraintData {
 
     virtual ~hkRagdollConstraintData();
 
-    void getConstraintInfo(hkConstraintInfo* info);
-    void getRuntimeInfo(void* unusedA, hkConstraintRuntimeInfo* out);
+    virtual void getConstraintInfo(hkConstraintInfo* info); // vtable slot 0x28
+    virtual void getRuntimeInfo(hkBool wantRuntime, hkConstraintRuntimeInfo& infoOut) const;
     hkBool isValid() const;
     void getConstraintFrameA(hkMatrix3* out) const;
     void getConstraintFrameB(hkMatrix3* out) const;

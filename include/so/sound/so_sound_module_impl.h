@@ -72,7 +72,11 @@ public:
     virtual void setSEVol(int handle, float volume, int); // HYPOTHESIS: order from the argument evaluation in Ike Quick Draw.
     virtual float getSEVol(int);
     virtual void setSEPitch(float);
+#ifdef FT_FIGHTER_FIELDS
+    virtual void setSEPitch(u32, float); // HYPOTHESIS: the callers in Fighter load a float constant (lfs).
+#else
     virtual void setSEPitch(u32, double);
+#endif
     virtual float getSEPitch();
     virtual void stopSE(int, int);
     virtual void stopSEHandle(int, int);
@@ -88,7 +92,7 @@ public:
 static_assert(sizeof(soSoundModule) == 4, "Class is wrong size!");
 
 class soSoundModuleImpl : public soSoundModule, public soStatusEventObserver, public soAnimCmdEventObserver, public soCollisionHitEventObserver, public soSituationEventObserver {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soSoundModuleImpl(soModuleAccesser* acc, soSound3dGeneratorAccesser* gen, soSoundIdExchanger* exchanger, bool b1, bool b2, soEventObserverRegistrationDesc* regDesc);
 #ifdef FT_MODULE_BUILDER
@@ -127,7 +131,11 @@ public:
     virtual void setSEVol(int handle, float volume, int); // HYPOTHESIS: order from the argument evaluation in Ike Quick Draw.
     virtual float getSEVol(int);
     virtual void setSEPitch(float);
+#ifdef FT_FIGHTER_FIELDS
+    virtual void setSEPitch(u32, float); // HYPOTHESIS: the callers in Fighter load a float constant (lfs).
+#else
     virtual void setSEPitch(u32, double);
+#endif
     virtual float getSEPitch();
     virtual void stopSE(int, int);
     virtual void stopSEHandle(int, int);

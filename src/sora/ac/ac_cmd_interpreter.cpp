@@ -37,7 +37,7 @@ const static SystemCmdFunc SystemCmdFuncTable[25] = {
 };
 
 acCmdInterpreter::acCmdInterpreter(soArrayVector<acCmdInterpreterStackData, 8>* stk,
-        s32 mode, acAnimCmdConv* initCmd, const u8* resetMode, float fixedTimeStep) :
+        s32 mode, float fixedTimeStep, acAnimCmdConv* initCmd, const u8* resetMode) :
     m_fixedTimeStep(fixedTimeStep),
     m_lastTimeStep(-1.0f),
     m_currentCmd(initCmd),

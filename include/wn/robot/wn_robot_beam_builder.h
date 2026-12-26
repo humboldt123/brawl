@@ -2,8 +2,10 @@
 
 // Build configuration of R.O.B.'s Robo Beam, for the unit that owns its constructor (wn_robot_beam.cpp defines
 // WN_ROBOT_BEAM_BUILDER). Other units see the opaque storage of wnRobotBeam in wn_robot_beam.h.
-// HYPOTHESIS: the motion count, from the sibling articles' configurations.
+// The original constructors call the module builders by name (template arguments included), which confirms the
+// configurations below.
 #include <wn/wn_module_accesser_builder.h>
+#include <wn/zelda/wn_zelda_lighting_bow.h> // the sora_melee article unit mode (WN_ZELDA_LIGHTING_BOW_UNIT)
 
 class wnRobotBeamModuleAccesserBuildConfig : public wnCommonBuildConfig {
 public:
@@ -23,4 +25,19 @@ public:
         soTransitionModuleBuildConfig<wnStatusTransitionTypeList> > StatusModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0>
         AnimCmdModuleSubBuildConfig;
+    typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
 };
+
+// The generic builder's member layout, spelled out so that the constructor can be defined by hand in the unit
+// (wn/zelda/wn_zelda_lighting_bow_builder_ctor.h).
+template <>
+class soModuleAccesserBuilder<wnRobotBeamModuleAccesserBuildConfig> : public utUnCopyable {
+public:
+    typedef wnRobotBeamModuleAccesserBuildConfig BC;
+    WN_ZELDA_LIGHTING_BOW_BUILDER_MEMBERS
+
+    soModuleAccesserBuilder(StageObject* owner, const wnModuleAccesserBuildData& bd);
+    ~soModuleAccesserBuilder();
+    soModuleAccesser* getModuleAccesser(); // BYTES: defined in wn_zelda_lighting_bow_builder_ctor.h (emission order)
+};
+static_assert(sizeof(soModuleAccesserBuilder<wnRobotBeamModuleAccesserBuildConfig>) == 0x1924, "Robo Beam module builder extent");

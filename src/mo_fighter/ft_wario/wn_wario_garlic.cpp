@@ -4,6 +4,7 @@
 #define WN_ARTICLE_ANIMCMD_INT
 #define FT_REL_LINK_EXTERN
 #define MT_VEC3F_CTOR_NOINLINE
+#define SO_KINETIC_MEDIATOR_NULL_UPDATE_REVERSED // BYTES: link order, the three energy updates come out in declaration order
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/wario/wn_wario_garlic.h>
 #include <wn/wn_activate_desc.h>
@@ -32,6 +33,3 @@ void wnWarioGarlic::activate(int founderTaskId, int resourceId, int team) {
     desc.flag4DBit6 = 0;
     Weapon::activate(&desc);
 }
-
-// TODO(link): the original deduplicated several tiny weak functions that our object still emits as separate fn_ copies,
-// and the destructor chain comes out in a different order.

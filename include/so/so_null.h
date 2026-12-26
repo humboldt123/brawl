@@ -18,6 +18,22 @@ class soNull {
 #endif
 };
 
+// SO_NULL_BASE_PRIVATE (opt-in, the units that emit a module interface's type information): soNull never appears in an
+// original base list, and MWCC leaves private bases out of it. The class layout is the same either way.
+#ifdef SO_NULL_BASE_PRIVATE
+#define SO_NULL_BASE_ACCESS private
+#else
+#define SO_NULL_BASE_ACCESS public
+#endif
+
+// SO_MODULE_PURE (opt-in, the units that define an interface's destructor and with it emit its vtable): the
+// other slots of the original interface vtables are 0.
+#ifdef SO_MODULE_PURE
+#define SO_INTERFACE_PURE = 0
+#else
+#define SO_INTERFACE_PURE
+#endif
+
 class soNullableInterface {
 public:
     virtual bool isNull() const = 0;

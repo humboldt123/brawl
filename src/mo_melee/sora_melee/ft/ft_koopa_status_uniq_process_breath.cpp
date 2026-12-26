@@ -48,8 +48,6 @@ void ftKoopaStatusUniqProcessBreath::initStatus(soModuleAccesser* moduleAccesser
     }
 }
 
-void ftKoopaStatusUniqProcessBreath::exitStatus(soModuleAccesser* moduleAccesser, int) { }
-
 void ftKoopaStatusUniqProcessBreath::execStatus(soModuleAccesser* moduleAccesser) {
     int phase = moduleAccesser->getWorkManageModule().getInt(0x20000002);
     if (phase != moduleAccesser->getWorkManageModule().getInt(0x20000003)) {
@@ -125,3 +123,5 @@ void ftKoopaStatusUniqProcessBreath::execStatus(soModuleAccesser* moduleAccesser
     }
     }
 }
+
+void ftKoopaStatusUniqProcessBreath::exitStatus(soModuleAccesser* moduleAccesser, int) { }

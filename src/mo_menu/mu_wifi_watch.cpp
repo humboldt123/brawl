@@ -298,8 +298,8 @@ extern const muWatchStep lbl_15_rodata_138[13];
 
 // muMenu::exchange... functions (the arguments after the first one are not set by the caller)
 extern "C" int exchangeSrStageKindToMuStageKind__6muMenuFiii(int stageKind);
-extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(int kind);
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFi(int kind);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 extern "C" int getNumCharColor__6muMenuFiii(int kind);
 extern "C" float getStageFrameNo__6muMenuFiii(int stageKind);
 extern "C" int exchangeMuStageKindToMsgID__6muMenuFiii(int stageKind);
@@ -717,21 +717,22 @@ bool muWifiWatchTask::dropCoinMainOne(WatchNode* node) {
 }
 
 void muWifiWatchTask::fn_15_1424(int num) {
-    MuObject* obj;
+    // MATCH-ONLY: the one-element arrays only give the locals the registers of the original.
+    MuObject* obj[1];
     int digit;
     nw4r::g3d::ScnMdlExpand* group = m_group190[0];
-    int value;
-    for (int i = 0; i < 4; i++) {
-        group->Remove(m_obj4C[1 + i]->m_sceneModel);
+    for (digit = 0; digit < 4; digit++) {
+        group->Remove(m_obj4C[1 + digit]->m_sceneModel);
     }
+    int value;
     value = num > 0 ? num : 0;
     value = value < 9999 ? value : 9999;
     for (digit = 0; digit < 4 && (value > 0 || digit == 0); digit++) {
-        obj = m_obj4C[1 + digit];
+        obj[0] = m_obj4C[1 + digit];
         char name[8];
         sprintf(name, "pos%02d", digit + 1);
-        group->PushBack(obj->m_sceneModel, name);
-        obj->setFrameTex(value % 10);
+        group->PushBack(obj[0]->m_sceneModel, name);
+        obj[0]->setFrameTex(value % 10);
         value /= 10;
     }
 }
@@ -803,11 +804,15 @@ static void unkInline11(MuObject* obj, const char* mat, const char* tex, nw4r::g
 }
 
 void muWifiWatchTask::sealScrollMain() {
-    MuObject* obj;
-    int no;
-    nw4r::g3d::ScnMdlExpand* group = m_group190[3];
-    MuObject* base = m_obj4C[48];
+    // MATCH-ONLY: the one-element arrays, the comma expression and the shared counter only give the registers of the original.
+    MuObject* base[1];
+    MuObject* hidden[1];
     int wrapped;
+    int no;
+    nw4r::g3d::ScnMdlExpand* group;
+    MuObject* obj[1];
+    base[0] = m_obj4C[48];
+    group = (0, m_group190[3]);
     unk954 += 0.5f;
     if (unk954 >= 6.0f) {
         unk954 -= 6.0f;
@@ -819,22 +824,22 @@ void muWifiWatchTask::sealScrollMain() {
     for (int i = 0; i < 31; i++) {
         sprintf(name, "pos%02d", i);
         Vec3f pos;
-        base->getPos(&pos, name);
+        base[0]->getPos(&pos, name);
         float left = unk950 - unk954;
         pos.m_x = left + 6.0f * i;
-        base->setPos(&pos, name);
+        base[0]->setPos(&pos, name);
     }
     if (wrapped) {
-        for (int i = 0; i < 31; i++) {
-            if (unk958[i] != 0xFF) {
-                MuObject* hidden = m_obj4C[49 + i];
-                group->Remove(hidden->m_sceneModel);
-                if (unk958[i] != 0) {
-                    unk958[i]--;
-                    sprintf(name, "pos%02d", unk958[i]);
-                    group->PushBack(hidden->m_sceneModel, name);
+        for (wrapped = 0; wrapped < 31; wrapped++) {
+            if (unk958[wrapped] != 0xFF) {
+                hidden[0] = m_obj4C[49 + wrapped];
+                group->Remove(hidden[0]->m_sceneModel);
+                if (unk958[wrapped] != 0) {
+                    unk958[wrapped]--;
+                    sprintf(name, "pos%02d", unk958[wrapped]);
+                    group->PushBack(hidden[0]->m_sceneModel, name);
                 } else {
-                    unk958[i] = 0xFF;
+                    unk958[wrapped] = 0xFF;
                 }
             }
         }
@@ -855,24 +860,24 @@ void muWifiWatchTask::sealScrollMain() {
                 }
             }
             if (no < 31) {
-                obj = m_obj4C[49 + no];
+                obj[0] = m_obj4C[49 + no];
                 char texName[128];
                 // MATCH-ONLY: volatile, the original reads the name again for each use.
                 const char* volatile* seal = static_cast<const char* volatile*>(unk978->getSealDataId(id));
                 u32 length = strlen(seal[2]) - 6;
                 strncpy(texName, seal[2], length);
                 texName[length] = '\0';
-                unkInline11(obj, "lambert156", texName, unk40);
+                unkInline11(obj[0], "lambert156", texName, unk40);
                 nw4r::g3d::ResTex tex = unk40->GetResTex(texName);
                 Vec3f scale(0.1f * tex->m_width, 0.1f * tex->m_height, 1.0f);
-                obj->setObjScale(&scale);
+                obj[0]->setObjScale(&scale);
                 if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
                     unk958[no] = 15;
                 } else {
                     unk958[no] = 13;
                 }
                 sprintf(name, "pos%02d", unk958[no]);
-                group->PushBack(obj->m_sceneModel, name);
+                group->PushBack(obj[0]->m_sceneModel, name);
             }
         }
     }
@@ -946,12 +951,12 @@ void muWifiWatchTask::downloadMain() {
 }
 
 inline int colorCount(int kind) {
-    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     return m == 0x28 ? 1 : getNumCharColor__6muMenuFiii(m);
 }
 
 inline int colorFile(int kind, int col) {
-    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     return m == 0x28 ? 0 : muMenu::getFighterColorFileNo(m, col);
 }
 
@@ -964,7 +969,7 @@ void muWifiWatchTask::preLoadFightersByReplayDataProperty(Copy5C* match) {
         int col;
         int i;
         for (i = 0; i < match->unk8; i++, player++) {
-            kind = exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(player->unk4);
+            kind = exchangeMuSelchkind2GmCharacterKind__6muMenuFi(player->unk4);
             if (kind != 0x3E) {
                 col = player->unk8;
                 int c;
@@ -999,7 +1004,7 @@ void muWifiWatchTask::updateNextReplayDataProperty() {
             entry = stageData + i;
             if (entry[0x19] != 3) {
                 output->unk0 = i;
-                output->unk4 = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(entry[4]);
+                output->unk4 = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(entry[4]);
                 ++count;
                 output->unk8 = entry[0x0B];
                 output->m_team = entry[0x12];
@@ -1187,21 +1192,24 @@ static void unkInline6(muWifiWatchTask* task, int index, bool visible) {
 }
 
 void muWifiWatchTask::dispNumBetCoin(int num) {
-    MuObject* obj;
     int digit;
-    nw4r::g3d::ScnMdlExpand* group = m_group190[2];
-    int value;
-    for (int i = 0; i < 3; i++) {
-        group->Remove(m_obj4C[13 + i]->m_sceneModel);
+    nw4r::g3d::ScnMdlExpand* group;
+    // MATCH-ONLY: the one-element arrays only give the locals the registers of the original.
+    MuObject* obj[1];
+    group = m_group190[2];
+    int i[1];
+    for (i[0] = 0; i[0] < 3; i[0]++) {
+        group->Remove(m_obj4C[13 + i[0]]->m_sceneModel);
     }
+    int value;
     value = num > 0 ? num : 0;
     value = value < 999 ? value : 999;
     for (digit = 0; digit < 3 && (value > 0 || digit == 0); digit++) {
-        obj = m_obj4C[13 + digit];
+        obj[0] = m_obj4C[13 + digit];
         char name[8];
         sprintf(name, "pos%02d", digit);
-        group->PushBack(obj->m_sceneModel, name);
-        obj->setFrameTex(value % 10);
+        group->PushBack(obj[0]->m_sceneModel, name);
+        obj[0]->setFrameTex(value % 10);
         value /= 10;
     }
 }
@@ -1405,9 +1413,8 @@ static inline int unkInline24() {
     return neutral;
 }
 
-static int lbl_15_bss_18;
-
 int muWifiWatchTask::mainStepBet(muWifiWatchTask* task) {
+    static int lbl_15_bss_18;
     gfPadStatus pad;
     u32 up;
     u32 pressed;
@@ -1641,19 +1648,25 @@ int muWifiWatchTask::mainStepBet(muWifiWatchTask* task) {
         task->m_obj4C[10]->setFrameTex(frame);
         int num;
         if (cursor != 0) {
-            nw4r::g3d::ScnMdlExpand* group = task->m_group190[1];
-            MuObject* obj = task->m_obj4C[11];
-            nw4r::g3d::ScnMdlExpand* coin = task->m_group190[2];
-            group->Remove(obj->m_sceneModel);
-            group->Remove(coin);
+            // MATCH-ONLY: the array and the comma expressions only give the registers of the original.
+            nw4r::g3d::ScnMdlExpand* group[1];
+            MuObject* obj[1];
+            nw4r::g3d::ScnMdlExpand* coin;
+            group[0] = task->m_group190[1];
+            obj[0] = (0, task->m_obj4C[11]);
+            coin = (0, task->m_group190[2]);
+            group[0]->Remove(obj[0]->m_sceneModel);
+            group[0]->Remove(coin);
             char name[8];
             sprintf(name, "pos%02d", cursor);
-            group->PushBack(obj->m_sceneModel, name);
-            group->PushBack(coin, name);
+            group[0]->PushBack(obj[0]->m_sceneModel, name);
+            group[0]->PushBack(coin, name);
             num = task->unk50C - (task->unk514 == 0 ? 0 : task->unk520);
         } else {
-            nw4r::g3d::ScnMdlExpand* group = task->m_group190[1];
-            nw4r::g3d::ScnMdlExpand* coin = task->m_group190[2];
+            nw4r::g3d::ScnMdlExpand* coin;
+            nw4r::g3d::ScnMdlExpand* group;
+            coin = (0, task->m_group190[2]);
+            group = task->m_group190[1];
             group->Remove(task->m_obj4C[11]->m_sceneModel);
             group->Remove(coin);
             num = task->unk50C;
@@ -1979,7 +1992,8 @@ void muWifiWatchTask::initStepNextBattle(muWifiWatchTask* task) {
 }
 
 int muWifiWatchTask::mainStepNextBattle(muWifiWatchTask* task) {
-    nw4r::g3d::ScnMdlExpand* coin;
+    // MATCH-ONLY: the one-element arrays only give the locals the registers of the original.
+    nw4r::g3d::ScnMdlExpand* coin[1];
     nw4r::g3d::ScnMdlExpand* group;
     int ret;
     if (--task->m_unkD54 < 0) {
@@ -1997,13 +2011,14 @@ int muWifiWatchTask::mainStepNextBattle(muWifiWatchTask* task) {
             ret = 9;
             break;
         }
-        for (int i = 0; i < 4; i++) {
-            unkInline6(task, i, false);
+        int i[1];
+        for (i[0] = 0; i[0] < 4; i[0]++) {
+            unkInline6(task, i[0], false);
         }
         group = task->m_group190[1];
-        coin = task->m_group190[2];
+        coin[0] = task->m_group190[2];
         group->Remove(task->m_obj4C[11]->m_sceneModel);
-        group->Remove(coin);
+        group->Remove(coin[0]);
     } else {
         if (task->m_unkD54 == 4) {
             g_sndSystem->playSE(static_cast<SndID>(0x1EFD), -1, 0, 0, -1);

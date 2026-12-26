@@ -95,7 +95,7 @@ hkBool hkSpatialRigidBodyDeactivator::shouldDeactivateLowFrequency(hkEntity* ent
     return false;
 }
 
-static hkStaticTypeInfo hkSpatialRigidBodyDeactivatorTypeInfo("hkSpatialRigidBodyDeactivator",
+hkStaticTypeInfo hkSpatialRigidBodyDeactivatorTypeInfo("hkSpatialRigidBodyDeactivator",
     hkSpatialRigidBodyDeactivator::finishLoadedObjecthkSpatialRigidBodyDeactivator,
     hkSpatialRigidBodyDeactivator::cleanupLoadedObjecthkSpatialRigidBodyDeactivator,
     hkSpatialRigidBodyDeactivator::getVtablehkSpatialRigidBodyDeactivator());

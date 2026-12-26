@@ -1,4 +1,8 @@
 #define MT_VEC3F_SCALE_XY_IN_PLACE
+#define MT_VEC3F_MUL_INLINE
+#define MT_VEC3F_OPERATOR_MUL_FRESH_REGS
+#define WN_ARTICLE_ANIMCMD_INT // the anim cmd observer's last parameter is int, so notifyEventAnimCmd overrides it
+#define NW4R_G3D_RES_TLUT_OBJ_DATA // palettes of the color indexed textures
 #define SO_EVENT_PRESENTER_CHECK_MANAGE_ID_ONLY
 #define SO_MODEL_LOUPE_NO_UNSIGNED // getLoupeNo returns the loupe number unsigned
 #define SO_LINK_MODULE_SEND_ENV_MAP_TASK_ID // switchEnvMap passes the task id to the link module
@@ -33,6 +37,8 @@
 #include <so/so_dispose_instance_manager.h>
 #include <so/so_heap_module_impl.h>
 #include <so/so_module_accesser.h>
+#include <so/so_value_accesser.h>
+#include <so/work/so_work_manage_module_impl.h>
 #include <so/so_world.h>
 #include <so/stageobject.h>
 #include <so/templates/so_array_value_soDisposeInstanceTerm.h>
@@ -49,23 +55,12 @@ extern "C" void* GXGetTexObjData(const GXTexObj* texture); // as in mu_stage_edi
 // meanings, read from the calls below: `flags` is the per-node mark array, `scales` the per-node scale array.
 extern "C" void fn_800471A4(nw4r::g3d::ScnMdl* mdl, int, int, s8* flags, Vec3f* scales, int, int, int);
 extern "C" void fn_800479A8(nw4r::g3d::ScnMdl* mdl, s8* flags);
-extern "C" void fn_80047560(nw4r::g3d::ScnMdl* mdl); // HYPOTHESIS: computes the skinning matrices of the model
 extern "C" bool fn_80047C0C(s8* flags, u32 nodeId);
 extern "C" void fn_8004765C(nw4r::g3d::ScnMdl* shadowMdl, nw4r::g3d::ScnMdl* mdl, void* shadowNode, u32 numNodes);
-extern "C" nw4r::g3d::ScnMdl* fn_80047FCC(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
                                          nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
                                          nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 extern "C" void fn_8001A194(int, const Vec3f* axes, const Vec3f* pos); // HYPOTHESIS: debug axis render
-extern "C" void* fn_8018D310(const nw4r::g3d::ResFile* resFile, const char* name); // ResPltt lookup (st_croll.cpp)
-extern "C" void* fn_801AFF94(nw4r::g3d::ScnMdl::CopiedMatAccess* acc, bool);
-extern "C" void* fn_80190DC8(void* resPltt, int);
-extern "C" bool fn_80192A44(const nw4r::g3d::ResTex* tex, void** data, u16* width, u16* height, int* format, float* minLod,
-                            float* maxLod, u8* mipmap);
-extern "C" bool fn_80192B00(const nw4r::g3d::ResTex* tex, void** data, u16* width, u16* height, int* format, float* minLod,
-                            float* maxLod, u8* mipmap);
 nw4r::g3d::ResTexObj CopiedMatAccess_GetResTexObj(nw4r::g3d::ScnMdl::CopiedMatAccess* acc, bool);
 void getScalingFactor(Matrix* matrix, Vec3f* scale);
 
@@ -145,8 +140,8 @@ soModelModuleImpl::~soModelModuleImpl() {
     }
 }
 
-void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, bool p3, s8 kind, nw4r::g3d::ResFile resFile,
-                                          const char* refFBTexName, const char* envMapMatName, s16 mdlResId,
+void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, bool p3, u32 kind, void* resFile,
+                                          const char* refFBTexName, const char* envMapMatName, u32 mdlResId,
                                           void* shadowNode, u8 loupeNo, int priorityDrawXlu) {
     if (m_scnMdl != NULL) {
         return;
@@ -174,8 +169,9 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
                     gfHeapManager::getMEMAllocator(m_moduleAccesser->getHeapModule().getNWModelInstanceHeap());
                 u32 size = 0;
                 nw4r::g3d::ScnMdl* shadowScnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, shadowMdl, 0x40, 1, fn_801B0A28);
+                void (*setCondition)(nw4r::g3d::ScnObj*) = soModelModuleScnObjCallback::SetCallbackCondition;
                 shadowScnMdl->m_callback = &m_scnObjCallback;
-                soModelModuleScnObjCallback::SetCallbackCondition(shadowScnMdl);
+                setCondition(shadowScnMdl);
                 m_shadowScnMdl = shadowScnMdl;
                 m_shadowNode = shadowNode;
                 g_gfSceneRoot->addEventNotify(&m_sceneRootEvent);
@@ -189,7 +185,9 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
     } else if (m_instanceKind == InstanceKind_Default) {
         {
             // HYPOTHESIS: lbl_27_rodata_80 is the built-in default model resource.
-            extern const u8 lbl_27_rodata_80[];
+            // BYTES: 32-byte aligned; that switches off MWCC's constant propagation in this function (the setters below are
+            // called through pointers).
+            extern const u8 lbl_27_rodata_80[] __attribute__((aligned(32)));
             nw4r::g3d::ResFile defaultFile(const_cast<u8*>(lbl_27_rodata_80));
             nw4r::g3d::ResMdl defaultMdl = defaultFile.GetResMdl(0);
             MEMAllocator* allocator =
@@ -198,9 +196,11 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
             nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, defaultMdl, 0, 1, fn_801B0A28);
             g_gfSceneRoot->add(lt, scnMdl);
             scnMdl->m_calcWorldCallBack = reinterpret_cast<nw4r::g3d::ICalcWorldCallBack*>(&m_calcWorldCallback); // the g3d header names the interface ICalcWorldCallBack, the so/model shadow ICalcWorldCallback
-            soModelModuleCalcWorldCallback::SetCallbackCondition(scnMdl);
+            void (*setCalc)(nw4r::g3d::ScnMdlSimple*) = soModelModuleCalcWorldCallback::SetCallbackCondition;
+            setCalc(scnMdl);
             scnMdl->m_callback = &m_scnObjCallback;
-            soModelModuleScnObjCallback::SetCallbackCondition(scnMdl);
+            void (*setObj)(nw4r::g3d::ScnObj*) = soModelModuleScnObjCallback::SetCallbackCondition;
+            setObj(scnMdl);
             m_scnMdl = scnMdl;
             m_layerType = lt;
         }
@@ -216,8 +216,8 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
     clearSetUpMtx();
 
     soInstanceManagerFullProperty<soModelEventObserver*>* observers = getObserverList();
-    for (int i = 0; i < observers->size(); i++) {
-        observers->at(i)->notifyEventConstructInstance(p3, m_moduleAccesser);
+    for (int i = 0; i < static_cast<int>(observers->size()); i++) {
+        observers->atIndex(i)->notifyEventConstructInstance(p3, m_moduleAccesser);
     }
 }
 
@@ -343,20 +343,22 @@ nw4r::g3d::ScnMdl* soModelModuleImpl::getScnMdl(bool shadow) const {
 }
 
 void soModelModuleImpl::constructScnMdl(soResourceModule* resource, gfSceneRoot::LayerType lt, u32 flags,
-                                        nw4r::g3d::ResFile resFile, const char* refFBTexName, const char* envMapMatName,
-                                        s16 mdlResId) {
+                                        void* resFile, const char* refFBTexName, const char* envMapMatName,
+                                        u32 mdlResId) {
     nw4r::g3d::ResFile mdlFile = resource->getMdlFile(resource->getResourceIdAccesser()->getMdlResIndex(), mdlResId);
     mdlFile.Release();
     nw4r::g3d::ResMdl mdl = mdlFile.GetResMdl(0);
     nw4r::g3d::ResFile::Init(&mdlFile);
-    if (resFile.ptr() != NULL) {
-        nw4r::g3d::ResFile::Init(&resFile);
-        mdlFile.Bind(resFile);
+    if (resFile != NULL) {
+        nw4r::g3d::ResFile file(resFile);
+        nw4r::g3d::ResFile::Init(&file);
+        mdlFile.Bind(file);
     }
 
+    nw4r::g3d::ResFileData* texFileData = resource->getTexFile(resource->getResourceIdAccesser()->getTexResIndex(), mdlResId).ptr();
     nw4r::g3d::ResTex refFBTex;
-    nw4r::g3d::ResFile texFile = resource->getTexFile(resource->getResourceIdAccesser()->getTexResIndex(), mdlResId);
-    if (texFile.ptr() != NULL) {
+    if (texFileData != NULL) {
+        nw4r::g3d::ResFile texFile(texFileData);
         nw4r::g3d::ResFile::Init(&texFile);
         mdlFile.Bind(texFile);
         if (refFBTexName != NULL) {
@@ -372,13 +374,18 @@ void soModelModuleImpl::constructScnMdl(soResourceModule* resource, gfSceneRoot:
             // The last material is the environment-map material when its name ends in "_<envMapMatName>"; the
             // environment-mapped copies of the materials are the first half of the material list.
             nw4r::g3d::ResMat lastMat = mdl.GetResMat(numMats - 1);
-            const char* name = lastMat.ptr()->m_name != 0 ? reinterpret_cast<const char*>(lastMat.ptr()) + lastMat.ptr()->m_name : NULL;
+            const char* name = reinterpret_cast<const char*>(lastMat.ptr());
+            if (lastMat.ptr()->m_name != 0) {
+                name += lastMat.ptr()->m_name;
+            } else {
+                name = NULL;
+            }
             const char* suffix = strrchr(name, '_');
             if (suffix != NULL && strcmp(suffix + 1, envMapMatName) == 0) {
                 mdl.ptr()->m_needTexMtxArray = true;
                 m_isAddEnvMapMat = true;
                 nw4r::g3d::ResMdl mdl2 = mdl;
-                u32 half = mdl2.GetResMatNumEntries() >> 1;
+                int half = mdl2.GetResMatNumEntries() >> 1;
                 for (u32 i = 0; i < 2; i++) {
                     soModelDrawByteCode* code = reinterpret_cast<soModelDrawByteCode*>(mdl2.GetResByteCode(g_drawByteCodeNames[i]));
                     if (code != NULL && code->getMatId() >= half) {
@@ -392,8 +399,9 @@ void soModelModuleImpl::constructScnMdl(soResourceModule* resource, gfSceneRoot:
         }
     }
 
+    u8* texData = NULL;
     u32 size = 0;
-    nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, mdl, flags, 1, fn_80047FCC);
+    nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, mdl, flags, 1, ScnMdlMod::NewScnMdlMod);
     unkC0 = 1;
     g_gfSceneRoot->add(lt, scnMdl);
     scnMdl->m_calcWorldCallBack = reinterpret_cast<nw4r::g3d::ICalcWorldCallBack*>(&m_calcWorldCallback); // the g3d header names the interface ICalcWorldCallBack, the so/model shadow ICalcWorldCallback
@@ -403,7 +411,6 @@ void soModelModuleImpl::constructScnMdl(soResourceModule* resource, gfSceneRoot:
 
     if (refFBTex.ptr() != NULL) {
         // Point every texture object that samples the reference-framebuffer texture at the copy-EFB texture.
-        u8* texData = NULL;
         if (refFBTex.ptr()->m_dataOffset != 0) {
             texData = reinterpret_cast<u8*>(refFBTex.ptr()) + refFBTex.ptr()->m_dataOffset;
         }
@@ -754,7 +761,7 @@ void soModelModuleImpl::setUpMtx(u32* nodeIds, s32 numNodeIds) {
 
 void soModelModuleImpl::setUpSkinningMtx() {
     if (m_scnMdl != NULL) {
-        fn_80047560(m_scnMdl);
+        reinterpret_cast<ScnMdlMod*>(m_scnMdl)->CalcSkinning_LC();
     }
 }
 
@@ -840,15 +847,7 @@ soModelNodeSetUp* soModelModuleImpl::getNodeSetUp(u32 nodeId) {
 void soModelModuleImpl::setNodeSRT(u32 nodeId, Vec3f* scale, Vec3f* rot, Vec3f* xlate) {
     soModelNodeSetUp* nodeSetUp = getNodeSetUp(nodeId);
     nodeSetUp->m_nodeId = nodeId;
-    Vec3f* nodeScale;
-    Vec3f scaledScale;
-    if (nodeId == 0) {
-        Vec3fScale(&scaledScale, scale, m_scale);
-        nodeScale = &scaledScale;
-    } else {
-        nodeScale = scale;
-    }
-    Vec3f newScale = *nodeScale;
+    Vec3f newScale = nodeId == 0 ? *scale * m_scale : *scale;
     if (m_setUpState >= SetUpState_Begin && nodeSetUp->m_flag == soModelNodeSetUp::Flag_All &&
         nodeSetUp->m_translate.m_x == xlate->m_x && nodeSetUp->m_translate.m_y == xlate->m_y &&
         nodeSetUp->m_translate.m_z == xlate->m_z && nodeSetUp->m_rotate.m_x == rot->m_x &&
@@ -857,17 +856,26 @@ void soModelModuleImpl::setNodeSRT(u32 nodeId, Vec3f* scale, Vec3f* rot, Vec3f* 
         nodeSetUp->m_scale.m_z == newScale.m_z) {
         return;
     }
-    // HYPOTHESIS: copied member by member here; the record's operator= reads x and y before writing, which this
-    // function does not.
-    nodeSetUp->m_scale.m_x = newScale.m_x;
-    nodeSetUp->m_scale.m_y = newScale.m_y;
-    nodeSetUp->m_scale.m_z = newScale.m_z;
-    nodeSetUp->m_rotate.m_x = rot->m_x;
-    nodeSetUp->m_rotate.m_y = rot->m_y;
-    nodeSetUp->m_rotate.m_z = rot->m_z;
-    nodeSetUp->m_translate.m_x = xlate->m_x;
-    nodeSetUp->m_translate.m_y = xlate->m_y;
-    nodeSetUp->m_translate.m_z = xlate->m_z;
+    // BYTES: every component is read before the previous one is written, also from one vector to the next; three uses
+    // of the record's operator= keep the first read of a vector behind the last write of the one before.
+    float scaleX = newScale.m_x;
+    float scaleY = newScale.m_y;
+    nodeSetUp->m_scale.m_x = scaleX;
+    float scaleZ = newScale.m_z;
+    nodeSetUp->m_scale.m_y = scaleY;
+    float rotX = rot->m_x;
+    nodeSetUp->m_scale.m_z = scaleZ;
+    float rotY = rot->m_y;
+    nodeSetUp->m_rotate.m_x = rotX;
+    float rotZ = rot->m_z;
+    nodeSetUp->m_rotate.m_y = rotY;
+    float xlateX = xlate->m_x;
+    nodeSetUp->m_rotate.m_z = rotZ;
+    float xlateY = xlate->m_y;
+    nodeSetUp->m_translate.m_x = xlateX;
+    float xlateZ = xlate->m_z;
+    nodeSetUp->m_translate.m_y = xlateY;
+    nodeSetUp->m_translate.m_z = xlateZ;
     nodeSetUp->m_flag = soModelNodeSetUp::Flag_All;
     clearSetUpMtx();
 }
@@ -884,9 +892,7 @@ void soModelModuleImpl::setNodeScale(u32 nodeId, Vec3f* scale) {
     soModelNodeSetUp* nodeSetUp = getNodeSetUp(nodeId);
     nodeSetUp->m_nodeId = nodeId;
     if (nodeId == 0) {
-        Vec3f scaledScale;
-        Vec3fScale(&scaledScale, scale, m_scale);
-        nodeSetUp->m_scale = scaledScale;
+        nodeSetUp->m_scale = *scale * m_scale;
     } else {
         nodeSetUp->m_scale = *scale;
     }
@@ -1218,7 +1224,231 @@ void soModelModuleImpl::renderNodeAxis(u32 nodeId, float length) {
 }
 
 bool soModelModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int p3) {
-    // TODO: 0x23B0 bytes, the model anim-command interpreter (module 0x3: node SRT, visibility, scale, env map, ...).
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 0xf) {
+        return false;
+    }
+    switch (acmd->getType()) {
+    case 0: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        // BYTES: the list is counted through its base class; a direct args.size() is inlined.
+        if (static_cast<const soArrayContractible<const acCmdArgConv>&>(args).size() == 0) {
+            resetLayerType(static_cast<gfSceneRoot::LayerType>(2));
+        } else if (static_cast<const soArrayContractible<const acCmdArgConv>&>(args).size() == 1) {
+            int layerType;
+            if (acGetCmdArg(args, 0).getArgType() == 0) {
+                layerType = acGetCmdArg(args, 0).getIntData();
+            } else if (acGetCmdArg(args, 0).getArgType() == 5) {
+                layerType = soValueAccesser::getValueInt(moduleAccesser, acGetCmdArg(args, 0).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            resetLayerType(static_cast<gfSceneRoot::LayerType>(layerType));
+        } else {
+            return true;
+        }
+        return true;
+    }
+    case 1:
+    case 2:
+    case 3:
+    case 4: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        u32 nodeId = acGetCmdArg(args, 0).getIntData();
+        Vec3f rotate = getNodeRotate(nodeId);
+        if (acmd->getType() == 1) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                rotate.m_x = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                rotate.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (acGetCmdArg(args, 2).getArgType() == 1) {
+                rotate.m_y = acGetCmdArg(args, 2).getFloatData();
+            } else if (acGetCmdArg(args, 2).getArgType() == 5) {
+                rotate.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 2).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (acGetCmdArg(args, 3).getArgType() == 1) {
+                rotate.m_z = acGetCmdArg(args, 3).getFloatData();
+            } else if (acGetCmdArg(args, 3).getArgType() == 5) {
+                rotate.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 3).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else if (acmd->getType() == 2) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                rotate.m_x = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                rotate.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else if (acmd->getType() == 3) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                rotate.m_y = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                rotate.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                rotate.m_z = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                rotate.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        }
+        setNodeRotate(nodeId, &rotate);
+        return true;
+    }
+    case 11:
+    case 12:
+    case 13:
+    case 14: {
+        // The one-component commands test the numbers of the rotation commands here (as in the original), so 12 to 14 all set z.
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        u32 nodeId = acGetCmdArg(args, 0).getIntData();
+        Vec3f translate = getNodeTranslate(nodeId);
+        if (acmd->getType() == 11) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                translate.m_x = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                translate.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (acGetCmdArg(args, 2).getArgType() == 1) {
+                translate.m_y = acGetCmdArg(args, 2).getFloatData();
+            } else if (acGetCmdArg(args, 2).getArgType() == 5) {
+                translate.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 2).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (acGetCmdArg(args, 3).getArgType() == 1) {
+                translate.m_z = acGetCmdArg(args, 3).getFloatData();
+            } else if (acGetCmdArg(args, 3).getArgType() == 5) {
+                translate.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 3).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else if (acmd->getType() == 2) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                translate.m_x = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                translate.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else if (acmd->getType() == 3) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                translate.m_y = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                translate.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                translate.m_z = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                translate.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        }
+        setNodeTranslate(nodeId, &translate);
+        return true;
+    }
+    case 6:
+    case 7:
+    case 8:
+    case 9: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        u32 nodeId = acGetCmdArg(args, 0).getIntData();
+        Vec3f scale = getNodeScale(nodeId);
+        if (acmd->getType() == 6) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                scale.m_x = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                scale.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (acGetCmdArg(args, 2).getArgType() == 1) {
+                scale.m_y = acGetCmdArg(args, 2).getFloatData();
+            } else if (acGetCmdArg(args, 2).getArgType() == 5) {
+                scale.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 2).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (acGetCmdArg(args, 3).getArgType() == 1) {
+                scale.m_z = acGetCmdArg(args, 3).getFloatData();
+            } else if (acGetCmdArg(args, 3).getArgType() == 5) {
+                scale.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 3).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else if (acmd->getType() == 7) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                scale.m_x = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                scale.m_x = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else if (acmd->getType() == 8) {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                scale.m_y = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                scale.m_y = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        } else {
+            if (acGetCmdArg(args, 1).getArgType() == 1) {
+                scale.m_z = acGetCmdArg(args, 1).getFloatData();
+            } else if (acGetCmdArg(args, 1).getArgType() == 5) {
+                scale.m_z = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args, 1).getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        }
+        setNodeScale(nodeId, &scale);
+        return true;
+    }
+    case 5: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        if (acGetCmdArg(args, 0).getArgType() != 0) {
+            return true;
+        }
+        setTransNNodeId(acGetCmdArg(args, 0).getIntData());
+        return true;
+    }
+    case 10: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        u32 nodeId = acGetCmdArg(args, 0).getIntData();
+        if (nodeId == -1) {
+            return true;
+        }
+        int workX = acGetCmdArg(args, 1).getValueIndexData();
+        int workY = acGetCmdArg(args, 2).getValueIndexData();
+        int workZ = acGetCmdArg(args, 3).getValueIndexData();
+        Vec3f pos = getNodeGlobalPosition(nodeId, false);
+        soWorkManageModule& workManageModule = m_moduleAccesser->getWorkManageModule();
+        workManageModule.setFloat(pos.m_x, workX);
+        workManageModule.setFloat(pos.m_y, workY);
+        workManageModule.setFloat(pos.m_z, workZ);
+        return true;
+    }
+    }
     return false;
 }
 
@@ -1231,8 +1461,54 @@ void soModelModuleImpl::setTransNNodeId(int nodeId) {
 }
 
 void soModelModuleImpl::changeMaterialTex(soResourceModule* resource, const char* resMat, const char* resTex,
-                                          nw4r::g3d::ResFile resFile) {
-    // TODO: 0x25C bytes, replaces the material's first texture object with resTex (CI textures load their palette).
+                                          nw4r::g3d::ResFileData* resFile) {
+    nw4r::g3d::ResMdl resMdl = m_scnMdl->m_resMdl;
+    nw4r::g3d::ScnMdl::CopiedMatAccess matAccess(m_scnMdl, resMdl.GetResMat(resMat)->m_id);
+    nw4r::g3d::ResTexObj resTexObj = CopiedMatAccess_GetResTexObj(&matAccess, false);
+    GXTexObj* texObj = resTexObj.GetTexObj(GX_TEXMAP0);
+    nw4r::g3d::ResFile texFile;
+    if (resFile != NULL) {
+        texFile = resFile;
+    } else {
+        texFile = resource->getTexFile(resource->getResourceIdAccesser()->getTexResIndex(), 0xFFFF);
+    }
+    nw4r::g3d::ResFile::Init(&texFile);
+    nw4r::g3d::ResTex tex = texFile.GetResTex(resTex);
+    if (tex.ptr()->m_flags & 1) {
+        nw4r::g3d::ResPltt pltt = texFile.GetResPltt(resTex);
+        nw4r::g3d::ResTlutObj resTlutObj = matAccess.GetResTlutObj(false);
+        GXTlutObj* tlutObj = resTlutObj.GetTlut(GX_TLUT0);
+        GXBool mipmap;
+        float maxLod;
+        float minLod;
+        GXCITexFmt format;
+        u16 height;
+        u16 width;
+        void* data;
+        tex.GetTexObjCIParam(&data, &width, &height, &format, &minLod, &maxLod, &mipmap);
+        const nw4r::g3d::ResPlttData& plttData = pltt.ref();
+        u16 numEntries = plttData.m_numEntries;
+        void* colors = plttData.m_dataOffset != 0 ? reinterpret_cast<u8*>(pltt.ptr()) + plttData.m_dataOffset : NULL;
+        GXInitTlutObj(tlutObj, colors, static_cast<GXTlutFmt>(plttData.m_format), numEntries);
+        GXLoadTlut(tlutObj, GX_TLUT0);
+        GXInitTexObjCI(texObj, data, width, height, static_cast<GXTexFmt>(format), GX_CLAMP, GX_CLAMP, mipmap, 0);
+        GXLoadTexObj(texObj, GX_TEXMAP0);
+        matAccess.GetResTlutObj(false);
+        CopiedMatAccess_GetResTexObj(&matAccess, false);
+    } else {
+        GXBool mipmap;
+        float maxLod;
+        float minLod;
+        GXTexFmt format;
+        u16 height;
+        u16 width;
+        void* data;
+        tex.GetTexObjParam(&data, &width, &height, &format, &minLod, &maxLod, &mipmap);
+        GXTexWrapMode wrapS = GXGetTexObjWrapS(texObj);
+        GXTexWrapMode wrapT = GXGetTexObjWrapT(texObj);
+        GXInitTexObj(texObj, data, width, height, format, wrapS, wrapT, mipmap);
+        CopiedMatAccess_GetResTexObj(&matAccess, false);
+    }
 }
 
 void soModelModuleImpl::initVirtualNode(int index, u32 start, u32 end, void* info, Matrix* mtxs) {
@@ -1339,13 +1615,3 @@ u8 soModelModuleImpl::getLoupeNo() {
 void soModelEventObserver::notifyEventConstructInstance(bool, soModuleAccesser*) {}
 void soModelEventObserver::notifyEventDestructInstance(soModuleAccesser*) {}
 template class soArrayContractibleTable<const acCmdArgConv>;
-
-// TODO: clean up, give variables real names
-namespace jj_E250 {
-extern "C" void notifyEventAnimCmd__17soModelModuleImplFP9acAnimCmdP16soModuleAccesseri(void*);
-
-extern "C" void notifyEventAnimCmd__22soAnimCmdEventObserverFP9acAnimCmdP16soModuleAccesserl(void* self) {
-    notifyEventAnimCmd__17soModelModuleImplFP9acAnimCmdP16soModuleAccesseri(reinterpret_cast<u8*>(self) - 0x14);
-}
-}
-

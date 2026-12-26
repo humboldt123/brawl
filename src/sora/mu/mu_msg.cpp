@@ -98,7 +98,7 @@ public:
 
 MuMsgFontMngr g_MuMsgFontMngr;
 
-u8 MuMsgFontMngr::loadFont(u32 flags, int heapType, int watch) {
+u8 MuMsgFontMngr::loadFont(u32 flags, int heapType, bool watch) {
     if (m_locked == 1) {
         return 0;
     }

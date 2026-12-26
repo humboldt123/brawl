@@ -7,6 +7,14 @@
 // sndBgmRateSystem::stopBGM (the map name); src/mo_stage/st_madein/st_madein.cpp calls it by this stand-in name.
 extern "C" void fn_800790FC(void* system, int a);
 
+stOperatorBgm::stOperatorBgm() :
+    stOperator("StOperatorBgm"), unk4C(0), unk50(-1), unk54(0), unk58(60), m_isRequestPlay(false),
+    m_isRequestStop(false), m_isSuddenDeath(false), unk60(0) {
+    m_state = 0;
+}
+
+stOperatorBgm::~stOperatorBgm() { }
+
 void stOperatorBgm::processBegin() {
     switch (m_state) {
     case 0:
@@ -121,14 +129,6 @@ void stOperatorBgm::processBegin() {
         break;
     }
 }
-
-stOperatorBgm::stOperatorBgm() :
-    stOperator("StOperatorBgm"), unk4C(0), unk50(-1), unk54(0), unk58(60), m_isRequestPlay(false),
-    m_isRequestStop(false), m_isSuddenDeath(false), unk60(0) {
-    m_state = 0;
-}
-
-stOperatorBgm::~stOperatorBgm() { }
 
 bool stOperatorBgm::isReady() {
     if (m_state == 3) {

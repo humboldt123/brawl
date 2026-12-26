@@ -146,8 +146,9 @@ void grDonkeyFireBall::updateMoveX(float deltaFrame) {
     if (data != NULL) {
         Vec3f diff;
         diff = m_posTgt - m_pos;
-        float speed = diff.m_x;
-        if (speed != 0.0f) {
+        float speed;
+        if (diff.m_x != 0.0f) {
+            speed = diff.m_x;
             switch (m_dir) {
             case 0:
             case 1:
@@ -157,7 +158,7 @@ void grDonkeyFireBall::updateMoveX(float deltaFrame) {
                 speed = data[18];
                 break;
             }
-            if (diff.m_x > 0.0f && speed < diff.m_x) {
+            if (diff.m_x > 0.0f && diff.m_x > speed) {
                 diff.m_x = speed * deltaFrame;
             }
             if (diff.m_x < 0.0f && diff.m_x < -speed) {
@@ -185,8 +186,9 @@ void grDonkeyFireBall::updateMoveY(float deltaFrame) {
     if (data != NULL) {
         Vec3f diff;
         diff = m_posTgt - m_pos;
-        float speed = diff.m_x;
+        float speed;
         if (diff.m_y != 0.0f) {
+            speed = diff.m_x;
             switch (m_dir) {
             case 0:
             case 1:
@@ -196,7 +198,7 @@ void grDonkeyFireBall::updateMoveY(float deltaFrame) {
                 speed = data[18];
                 break;
             }
-            if (diff.m_y > 0.0f && speed < diff.m_y) {
+            if (diff.m_y > 0.0f && diff.m_y > speed) {
                 diff.m_y = speed * deltaFrame;
             }
             if (diff.m_y < 0.0f && diff.m_y < -speed) {

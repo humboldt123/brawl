@@ -37,7 +37,24 @@ void null_ct8(void* p) { new (p) soArrayNull<soModelVirtualNode >(); }
 soControllerClatter::soControllerClatter() { }
 void null_ct9(void* p) { new (p) soArrayNull<soControllerClatter >(); }
 void null_ct10(void* p) { new (p) soArrayNull<soInterpolation<Vec3f> >(); }
-void null_ct11(void* p) { new (p) soArrayNull<acCmdInterpreterStackData>(); }
 #pragma dont_inline reset
 
-template class soArrayNull<acCmdInterpreterStackData>;
+// One line per member, in the order the original emits them.
+template acCmdInterpreterStackData& soArrayNull<acCmdInterpreterStackData>::at(s32);
+template const acCmdInterpreterStackData& soArrayNull<acCmdInterpreterStackData>::at(s32) const;
+template s32 soArrayNull<acCmdInterpreterStackData>::size() const;
+template void soArrayNull<acCmdInterpreterStackData>::shift();
+template void soArrayNull<acCmdInterpreterStackData>::pop();
+template void soArrayNull<acCmdInterpreterStackData>::clear();
+template void soArrayNull<acCmdInterpreterStackData>::unshift(const acCmdInterpreterStackData&);
+template void soArrayNull<acCmdInterpreterStackData>::push(const acCmdInterpreterStackData&);
+template void soArrayNull<acCmdInterpreterStackData>::insert(s32, const acCmdInterpreterStackData&);
+template void soArrayNull<acCmdInterpreterStackData>::erase(s32);
+template s32 soArrayNull<acCmdInterpreterStackData>::capacity() const;
+template bool soArrayNull<acCmdInterpreterStackData>::isFull() const;
+template void soArrayNull<acCmdInterpreterStackData>::set(s32, const acCmdInterpreterStackData&, s32);
+template bool soArrayNull<acCmdInterpreterStackData>::isNull() const;
+
+#pragma dont_inline on
+void null_ct11(void* p) { new (p) soArrayNull<acCmdInterpreterStackData>(); }
+#pragma dont_inline reset

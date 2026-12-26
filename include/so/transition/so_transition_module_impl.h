@@ -14,9 +14,13 @@ public:
 
     // BYTES: out-of-line copy constructor (so_general_term.cpp); defined elsewhere in the REL.
     soGeneralTerm(const soGeneralTerm& other);
+#ifdef SO_MOTION_MODULE_IMPL_PART2_UNIT
+    explicit soGeneralTerm(const soArrayContractibleTable<acCmdArgConv>& args) : m_animCmdTable(args) { }
+#endif
 #ifdef SO_TEMPLATE_WEAK_775AC
     // HYPOTHESIS: names. The argument list is the anim cmd table without its first element (the term word).
-    acCmdArg getArg(int index) const;
+    // The map name of the REL function is unknown here, so it keeps its placeholder; checkEstablishSub calls it out of line.
+    acCmdArg getArg(int index) const __attribute__((never_inline));
     soArrayContractibleTable<acCmdArgConv> getArgList() const;
     acCmdArgTermData getTermData() const;
     soGeneralTerm& operator=(const soGeneralTerm& other) {
@@ -38,7 +42,7 @@ class soGeneralTermManager
 public:
     soGeneralTerm* m_generalTerms;
     s16* m_indices;
-    u16 _unk08;
+    s16 m_freeIndex; // first free entry (-1: none); the free entries are linked through m_indices
     s16 m_numGeneralTerms;
     // Same as m_generalTerms?
     soGeneralTerm* m_generalTerms2;
@@ -46,9 +50,15 @@ public:
     s16* m_indices2;
 
 #ifdef SO_GENERAL_TERM_MANAGER_IMPL // needs Heaps (memory.h), which this header does not include
-    soGeneralTermManager() : m_generalTerms(NULL), m_indices(NULL), _unk08(0), m_numGeneralTerms(-1) { }
+    soGeneralTermManager() : m_generalTerms(NULL), m_indices(NULL), m_freeIndex(0), m_numGeneralTerms(-1) { }
     ~soGeneralTermManager() { }
     void initialize(int num, Heaps::HeapType heapType);
+#endif
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // HYPOTHESIS: names. The terms of one transition form a list through m_indices; the free ones hang off m_freeIndex.
+    bool isValidIndex(s16 index) const;
+    s16 allocate(s16 listIndex);
+    void release(s16 index);
 #endif
 };
 static_assert(sizeof(soGeneralTermManager) == 0x14, "Class is wrong size!");
@@ -110,6 +120,8 @@ public:
 #else
     ~soTransitionInfo(); // BYTES: out of line in the fighter RELs (ft_builder_noinline.h)
 #endif
+#elif defined(IT_ITEM_OBSERVER_CTORS)
+    soTransitionInfo() : m_groupId(-1), m_unitId(-1), _unk08(0) { }
 #endif
 };
 static_assert(sizeof(soTransitionInfo) == 0xC, "Class is wrong size!");
@@ -148,11 +160,20 @@ public:
         operator soAttributeFlag() { return soAttributeFlag(m_mask); }
     };
 
+#ifdef SO_MOTION_MODULE_IMPL_UNIT
+    // The default term enables its high bit while retaining the other flag bits.
+    soTransitionTerm() : m_flags(1), m_targetKind(0), m_generalTermIndex(-1) { }
+    u8 m_flags : 1;
+    u8 : 7;
+#else
     u8 m_flags;
     u8 _pad01;
+#endif
     u16 m_targetKind;
     s16 m_generalTermIndex;
+#ifndef SO_MOTION_MODULE_IMPL_UNIT // six bytes: the locals of the motion module sit at 4-byte offsets
     u8 _pad06[2];
+#endif
 
 #ifdef SO_TRANSITION_TERM_GROUP_UNIT
     soTransitionTerm() { }
@@ -167,7 +188,11 @@ public:
     void addGeneralTerm(soGeneralTerm* termIn);
     void clearGeneralTerm();
 };
+#ifdef SO_MOTION_MODULE_IMPL_UNIT
+static_assert(sizeof(soTransitionTerm) == 0x6, "Class is wrong size!");
+#else
 static_assert(sizeof(soTransitionTerm) == 0x8, "Class is wrong size!");
+#endif
 
 class soTransitionTermGroup {
 public:
@@ -176,11 +201,11 @@ public:
     soInstanceManagerFullPropertyEccentric<soTransitionTerm> m_transitionTermInstanceManager;
     int m_unitID;
 
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
     // constructor / destructor live in sora_melee
     soTransitionTermGroup();
     soTransitionTermGroup(soArray<soInstanceUnitFullProperty<soTransitionTerm> >* terms);
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(IT_ITEM_OBSERVER_CTORS)
     ~soTransitionTermGroup();
 #endif
 #endif
@@ -222,7 +247,12 @@ public:
     virtual void addGeneralTerm(int groupID, int unitID, soGeneralTerm* term);
     virtual void addGeneralTermLastTerm(int groupID, soGeneralTerm* term);
     virtual void clearTransitionTermAll(int groupID);
+#ifdef SO_STATUS_MODULE_IMPL_DEFINE_CTOR
+    // BYTES: soStatusModuleImpl forwards the const list it gets from the anim cmd without a copy and returns the result as is.
+    virtual bool notifyEventAnimCmd(int commandType, soArrayContractibleTable<const acCmdArgConv> commandArgList, u8* option, soModuleAccesser* accesser);
+#else
     virtual int notifyEventAnimCmd(int commandType, soArrayContractibleTable<acCmdArgConv> commandArgList, u8* option, soModuleAccesser* accesser);
+#endif
     virtual soTransitionInfo* getLastTransitionInfo();
     virtual ~soTransitionModule() { }
 };
@@ -232,13 +262,13 @@ public:
     soArray<soTransitionTermGroup>* m_transitionTermGroupArray;
     int m_groupID;
     soTransitionInfo m_transitionInfo;
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
     // inlined into the builders
 #if defined(FT_BUILDER_HELPERS_WEAK)
     // BYTES: opt-in (Fox, Falco, Wolf): a weak copy inside the builder's destructor tree, as in the original.
     soTransitionModuleImpl(soArray<soTransitionTermGroup>* groups) __attribute__((never_inline)) :
         m_transitionTermGroupArray(groups), m_groupID(0), m_transitionInfo(true) { }
-#elif defined(WN_TRANSITION_CTOR_INLINE)
+#elif defined(WN_TRANSITION_CTOR_INLINE) || defined(IT_ITEM_OBSERVER_CTORS)
     // BYTES: units whose builder expands the transition setup need these field stores in the owning constructor.
     soTransitionModuleImpl(soArray<soTransitionTermGroup>* groups) :
         m_transitionTermGroupArray(groups), m_groupID(0), m_transitionInfo() { }
@@ -261,7 +291,12 @@ public:
     virtual void addGeneralTerm(int groupID, int unitID, soGeneralTerm* term);
     virtual void addGeneralTermLastTerm(int groupID, soGeneralTerm* term);
     virtual void clearTransitionTermAll(int groupID);
+#ifdef SO_STATUS_MODULE_IMPL_DEFINE_CTOR
+    // BYTES: soStatusModuleImpl forwards the const list it gets from the anim cmd without a copy and returns the result as is.
+    virtual bool notifyEventAnimCmd(int commandType, soArrayContractibleTable<const acCmdArgConv> commandArgList, u8* option, soModuleAccesser* accesser);
+#else
     virtual int notifyEventAnimCmd(int commandType, soArrayContractibleTable<acCmdArgConv> commandArgList, u8* option, soModuleAccesser* accesser);
+#endif
 #ifdef SO_TRANSITION_LAST_INFO_INLINE
     // Opt-in per unit (the Enemy): the vtable of its soTransitionModuleEntity points at a weak copy of this accessor,
     // so the original header defined it inline (sora_melee's so_transition_module_impl.cpp defines it out of line).
@@ -269,10 +304,29 @@ public:
 #else
     virtual soTransitionInfo* getLastTransitionInfo();
 #endif
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(IT_ITEM_OBSERVER_CTORS)
     virtual ~soTransitionModuleImpl() { }
 #else
     virtual ~soTransitionModuleImpl();
 #endif
 };
 static_assert(sizeof(soTransitionModuleImpl) == 0x18, "Class is wrong size!");
+
+#ifdef IT_ITEM_OBSERVER_CTORS
+// The transition module followed by its GroupNum term groups of TermCap terms each (the same class as in
+// em/em_enemy_modules.h, which cannot be included here; opt-in for it_item.cpp).
+template <int TermCap, int GroupNum>
+class soTransitionModuleEntity : public soTransitionModuleImpl {
+    soArrayVector<soTransitionTermGroup, GroupNum> m_groups;                                // +0x18
+    soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, TermCap> m_terms[GroupNum]; // +0x38
+public:
+    soTransitionModuleEntity() : soTransitionModuleImpl(&m_groups) {
+        for (u32 i = 0; i < GroupNum; i++) {
+            soTransitionTermGroup group(&m_terms[i]);
+            soArray<soTransitionTermGroup>* groups = &m_groups;
+            groups->push(group);
+        }
+    }
+    virtual ~soTransitionModuleEntity() { }
+};
+#endif

@@ -5,19 +5,13 @@
 #include <gf/gf_task.h>
 #include <mt/mt_vector.h>
 #include <mu/menu.h>
+#include <mu/mu_menuroot.h>
 #include <mu/mu_msg.h>
 #include <mu/mu_object.h>
 #include <mv/mv_movie_player.h>
 #include <nw4r/g3d/g3d_resfile.h>
+#include <nw4r/math/math_types.h>
 #include <types.h>
-
-// The root of a group of models that the menu draws. HYPOTHESIS: the name; it is the same class as the roots of the other
-// menus (the shared headers call it MenuRoot but lack the type of the group).
-class muAdvStaffRoot : public gfTask {
-public:
-    char m_unk40[8];
-    void* scene;                    // 0x48 the group of models
-};
 
 // The header of the staff roll data (the excel data of the staff roll in the pack). HYPOTHESIS: the names follow how the
 // task uses the fields.
@@ -64,10 +58,10 @@ struct muAdvStaffText {
 
 // A move of a camera from one place to another over a number of frames.
 struct muAdvStaffCamera {
-    Vec3f m_cur;                    // 0x00 where the camera is
+    nw4r::math::VEC3 m_cur;         // 0x00 where the camera is
     bool m_active;                  // 0x0C the camera is moving
-    Vec3f m_from;                   // 0x10
-    Vec3f m_to;                     // 0x1C
+    nw4r::math::VEC3 m_from;        // 0x10
+    nw4r::math::VEC3 m_to;          // 0x1C
     int m_total;                    // 0x28 how many frames the move takes
     int m_count;                    // 0x2C how many frames it took already
 };
@@ -85,9 +79,9 @@ public:
     gfFileIOHandle m_handleTexts;         // 0x44 the texts
     gfFileIOHandle m_handleExcel;         // 0x48 the excel data
     nw4r::g3d::ResFile m_resFile;           // 0x4C
-    muAdvStaffRoot* m_objectRoot;                 // 0x50
-    muAdvStaffRoot* m_movieRoot;                  // 0x54
-    muAdvStaffRoot* m_textRoot;                   // 0x58
+    MenuRoot* m_objectRoot;                 // 0x50
+    MenuRoot* m_movieRoot;                  // 0x54
+    MenuRoot* m_textRoot;                   // 0x58
     MuObject* m_movie;                      // 0x5C
     MuObject* m_logos[2];                   // 0x60 the logos of the engine makers
     MuObject* m_allRights;                  // 0x68

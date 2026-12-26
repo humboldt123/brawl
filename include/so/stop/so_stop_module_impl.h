@@ -12,7 +12,11 @@ public:
     virtual void setSpecialStop(u32 duration);
     virtual ~soStopModule();
     virtual void activate();
+#ifdef FT_FIGHTER_FIELDS
+    virtual void end(); // HYPOTHESIS: Fighter::onStart passes no argument, and the callee ignores it
+#else
     virtual void end(s32);
+#endif
     virtual void setHitStop(float frame, int unk); // HYPOTHESIS: parameters (callers pass a frame count and 0); the callee is empty
     virtual void cancelHitStop();
     virtual void setOtherStop(u32 duration);
@@ -25,7 +29,7 @@ public:
     virtual void update();
     virtual s32 getHitStopFrame();
     virtual s32 getHitStopRealFrame();
-    virtual void setHitStopFrame(u32 duration, int allowSDI);
+    virtual void setHitStopFrame(u32 duration, bool allowSDI);
     virtual void setHitStopFrameFix(s32);
 };
 static_assert(sizeof(soStopModule) == 0x4, "Class is wrong size!");
@@ -66,7 +70,7 @@ public:
     virtual void update();
     virtual s32 getHitStopFrame();
     virtual s32 getHitStopRealFrame() { return m_hitStopRealFrame; }
-    virtual void setHitStopFrame(u32 duration, int allowSDI);
+    virtual void setHitStopFrame(u32 duration, bool allowSDI);
     virtual void setHitStopFrameFix(s32);
 
     virtual bool isObserv(char unk1);

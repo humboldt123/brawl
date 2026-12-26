@@ -1,8 +1,3 @@
-// TODO(link): every function is exact; the test link differs only in the ORDER of the weak template functions. The original emits
-// soCollisionAttackPart::soCollisionAttackPart(), clTarget's constructor/destructor, soArrayFixed<soCollisionAttackPart>::isEmpty()
-// and soArrayNull<soCollisionAttackAbsolute>'s destructor after the ykNoHitNormal<> members (we emit them right after setHit, as
-// in-class inline bodies); a scratch test that defined soCollisionAttackPart's constructor at the end of the unit moved it behind
-// setMotion, so the fix is to give these inline bodies a late out-of-line definition behind an opt-in macro (shared headers).
 #define YK_STAGE_FULL
 #define IP_NULL_INPUT_CONT_NO
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
@@ -10,6 +5,47 @@
 #define SO_COLLISION_GROUP_ALIGNED // the hit object embeds soArrayVector<soCollisionGroup, 1> with 4-byte aligned elements
 #define SO_COLLISION_GROUP_MEMBERWISE // BYTES: the array instantiations copy the group member by member
 #define SO_COLLISION_GROUP_MEMBERWISE_PAIRS // BYTES: the original copies eight word pairs of the group as two-word aggregates
+#define GR_UNIT_CLASS_FIRST // BYTES: the stage class is defined before the so/yk classes (their weak vtables and RTTI come first in .data)
+#define SO_ARRAY_VECTOR_CTORS_FIRST // BYTES: weak order of the vector members (see so_array.h)
+#define SO_ARRAY_VECTOR_NATIVE // BYTES: native declaration order of the array overriders
+#define SO_ARRAY_NULL_IN_CLASS // BYTES: the null array's members come out before the vectors' (see so_array.h)
+#define SO_COLLISION_ATTACK_BUILD_CONFIG_CTOR_OUT_OF_CLASS // BYTES: weak order of the attack-object arrays (see so_collision_attack_module_impl.h)
+#define SO_EVENT_OBSERVER_PRIVATE_OUT_OF_CLASS // BYTES: the event unit wrappers' RTTI come with the template instances (see so_event_presenter.h)
+#define SO_COLLISION_ATTACK_OBSERVER_ADD_LATE // BYTES: ... the attack observer's one last of all
+
+// BYTES: the original declares these two array templates first: the template sweep then emits the array base
+// destructors (referenced only by their vtables) with the other destructors, template by template.
+template <class T> class soArrayFixed;
+template <class T> class soArrayContractible;
+
+#include <types.h>
+#include <st_pirates/gr_pirates_ship.h>
+#include <so/so_array.h>
+
+// MATCH-ONLY: never called. The original instantiates these array classes first, in this order: their RTTI follow the
+// vector instances in .data in reverse order, and the isEmpty copies of the fixed arrays come out in the same order.
+class soCollisionGroup;
+class soCollisionAttackPart;
+class soCollisionAttackAbsolute;
+class clTarget;
+inline s32 instantiateGroupArray(soArray<soCollisionGroup>* array) { return array->size(); }
+inline s32 instantiatePartArray(soArray<soCollisionAttackPart>* array) { return array->size(); }
+inline s32 instantiateAbsoluteArray(soArrayNull<soCollisionAttackAbsolute>* array) { return static_cast<soArray<soCollisionAttackAbsolute>*>(array)->size(); }
+inline s32 instantiateTargetArray(soArray<clTarget>* array) { return array->size(); }
+
+// BYTES: the so classes in the original's definition order (their RTTI and vtables are placed in reverse order)
+#include <so/event/so_event_system.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <ip/input.h>
+#include <ip/ip_null.h>
+#include <so/link/so_link_event_presenter.h>
+#include <so/stageobject.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/so_module_accesser.h>
+#include <yk/yakumono.h>
+// MATCH-ONLY: never called. The event unit's RTTI name follows the anim command observer's in .data.
+inline soEventUnit* toEventUnit(soEventObserver<soAnimCmdEventObserver>* observer) { return dynamic_cast<soEventUnit*>(observer); }
+
 #include <ef/ef_id.h>
 #include <gr/gr_calc_world_callback.h>
 #include <st_pirates/gr_pirates_ship.h>
@@ -467,6 +503,10 @@ void grPiratesShip::setHit() {
     typedef soCollisionAttackModuleBuildConfig<soCollision::Category_Gimmick, 1, 0, soCollisionAttackModuleImpl, 1, false, true> Config;
     ykNoHitNormal<Config>* yakumono = new (Heaps::StageInstance) ykNoHitNormal<Config>(&info);
     setYakumono(yakumono);
+    if (false) {
+        // MATCH-ONLY: zero code; the absolute attack part destructor is first used here (weak copy order, as in grIceYama)
+        soCollisionAttackAbsolute absolute;
+    }
 }
 
 // The hull hurts fighters it hits: a ball of 20 units around the bow, enabled once.
@@ -503,33 +543,6 @@ void grPiratesShip::setMotion(u32 animId, bool loop, bool force, float* frameCou
             PIRATES_BIND_COLOR(animId, model, modelAnim)
             break;,
         unk198 = 0; unk1A0 = 0;)
-}
-
-// TODO: clean up, give variables real names
-namespace jj_7490 {
-extern "C" void fn_52_7490(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_7494 {
-extern "C" void fn_52_7494(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_7498 {
-extern "C" void fn_52_7498(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_74AC {
-extern "C" void fn_52_74AC(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_7530 {
-extern "C" s32 fn_52_7530(void) {
-    return 0x1;
-}
 }
 
 // TODO: clean up - this only reproduces the loop of the inlined soArrayVectorAbstract<soCollisionAttackPart>::set without its guard;

@@ -228,7 +228,7 @@ bool mlFtEvent::isInfoManager() {
 mlFtEvent::mlFtEvent() : ftOutsideEventObserver(-1, 0) {
     if (m_sendID <= -1) {
         soEventManageModule* module = &g_ftManager->m_eventManageModule;
-        addObserverSubS16(module->getManageId(), this, -1);
+        addObserverSubS16(module->getManageId(), *this, -1);
     }
     m_condition = g_GameGlobal->m_modeMelee;
     m_operatorInfo = NULL;
@@ -371,6 +371,20 @@ void mlFtEvent::notifyEventOnInput(int entryId) {
             static_cast<stMadein*>(g_Stage)->m_unk954[playerNo & 3] = 0;
         }
     }
+}
+
+inline mlFtEventTraining::mlFtEventTraining() {
+    m_damage = 0;
+    unk40 = 0;
+    unk44 = 0;
+    gmCharacterKind charKind = static_cast<gmCharacterKind>(m_condition->m_playersInitData[0].m_characterKind);
+    unk48 = g_GameGlobal->getGlobalRecordCharaNumDatap(stOperatorRule::exchangeGmCharacterKindToMuCharKind(charKind));
+    unk4C = unk48->unkC8;
+}
+
+// HYPOTHESIS: the training observer's create(); the map has no name for it.
+extern "C" mlFtEventTraining* fn_27_27EB3C() {
+    return new (Heaps::StageInstance) mlFtEventTraining();
 }
 
 mlFtEventTraining::~mlFtEventTraining() {

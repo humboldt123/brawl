@@ -114,14 +114,14 @@ soStatusModuleImpl::~soStatusModuleImpl() { }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_8A14;
-extern soStatusUniqProcess lbl_119_bss_264;
-extern soStatusUniqProcess lbl_119_bss_244;
-extern soStatusUniqProcess lbl_119_bss_254;
-extern soStatusUniqProcess lbl_119_bss_274;
-extern soStatusUniqProcess lbl_27_bss_8A24;
-extern soStatusUniqProcess lbl_27_bss_8A34;
-extern soStatusUniqProcess lbl_27_bss_8A44;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNStart;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialLw;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessFinal;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNLoop;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNEnd;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNEndMax;
 }
 
 ftIkeExtendParamAccesser g_ftIkeExtendParamAccesser;
@@ -144,27 +144,27 @@ ftIke::ftIke(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_Ike)) {
     // Register the status processes in action order.
     soStatusUniqProcess* processes[21];
-    processes[0] = &lbl_27_bss_8A14;
-    processes[1] = &lbl_119_bss_264;
-    processes[2] = &lbl_119_bss_244;
-    processes[3] = &lbl_119_bss_254;
-    processes[4] = &lbl_119_bss_274;
-    processes[5] = &lbl_27_bss_8A24;
-    processes[6] = &lbl_27_bss_8A34;
-    processes[7] = &lbl_27_bss_8A44;
-    processes[8] = &lbl_119_bss_264;
-    processes[9] = &lbl_119_bss_264;
-    processes[10] = &lbl_119_bss_264;
-    processes[11] = &lbl_119_bss_264;
-    processes[12] = &lbl_119_bss_244;
-    processes[13] = &lbl_119_bss_244;
-    processes[14] = &lbl_119_bss_244;
-    processes[15] = &lbl_119_bss_254;
-    processes[16] = &lbl_119_bss_274;
-    processes[17] = &lbl_119_bss_274;
-    processes[18] = &lbl_119_bss_274;
-    processes[19] = &lbl_119_bss_274;
-    processes[20] = &lbl_119_bss_274;
+    processes[0] = &g_ftIkeStatusUniqProcessSpecialNStart;
+    processes[1] = &g_ftIkeStatusUniqProcessSpecialS;
+    processes[2] = &g_ftIkeStatusUniqProcessSpecialHi;
+    processes[3] = &g_ftIkeStatusUniqProcessSpecialLw;
+    processes[4] = &g_ftIkeStatusUniqProcessFinal;
+    processes[5] = &g_ftIkeStatusUniqProcessSpecialNLoop;
+    processes[6] = &g_ftIkeStatusUniqProcessSpecialNEnd;
+    processes[7] = &g_ftIkeStatusUniqProcessSpecialNEndMax;
+    processes[8] = &g_ftIkeStatusUniqProcessSpecialS;
+    processes[9] = &g_ftIkeStatusUniqProcessSpecialS;
+    processes[10] = &g_ftIkeStatusUniqProcessSpecialS;
+    processes[11] = &g_ftIkeStatusUniqProcessSpecialS;
+    processes[12] = &g_ftIkeStatusUniqProcessSpecialHi;
+    processes[13] = &g_ftIkeStatusUniqProcessSpecialHi;
+    processes[14] = &g_ftIkeStatusUniqProcessSpecialHi;
+    processes[15] = &g_ftIkeStatusUniqProcessSpecialLw;
+    processes[16] = &g_ftIkeStatusUniqProcessFinal;
+    processes[17] = &g_ftIkeStatusUniqProcessFinal;
+    processes[18] = &g_ftIkeStatusUniqProcessFinal;
+    processes[19] = &g_ftIkeStatusUniqProcessFinal;
+    processes[20] = &g_ftIkeStatusUniqProcessFinal;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 21);
     // HYPOTHESIS: the common data record points at a sphere (node index, centre, radius) that is installed as the
     // fighter's shield shape group 1 (Ike's Aether/Counter shield bubble).
@@ -197,8 +197,9 @@ bool ftIke::activeArticle(wnIkeSword* weapon, soModuleAccesser* acc) {
     soWorkManageModule& work = acc->getWorkManageModule();
     soSituationModule& situation = acc->getSituationModule();
     soPostureModule& posture = acc->getPostureModule();
+    const char* nodeName = "SwordN";
     soModelModule& model = acc->getModelModule();
-    Vec3f pos = model.getNodeGlobalPosition(model.getNodeId("SwordN"), false);
+    Vec3f pos = model.getNodeGlobalPosition(model.getNodeId(nodeName), false);
     soTeamModule& teamModule = acc->getTeamModule();
     soResourceModule& resources = acc->getResourceModule();
     int founderTaskId = acc->getStageObject().m_taskId;
@@ -210,45 +211,16 @@ bool ftIke::activeArticle(wnIkeSword* weapon, soModuleAccesser* acc) {
 // ---- the article holders --------------------------------------------------------------------------------------------
 // What the constructor of one of the articles is given: the kind record of the owner (kind 0, sub kind Ike, copied into the
 // descriptor), the heap module and the data block of the fighter kind.
-// HYPOTHESIS: the original builds these in the holder constructor itself.
-struct ftIkeArticleDataTag {
-    bool m_unused;
-    bool m_resourceGroup;
-    ftIkeArticleDataTag() : m_unused(false), m_resourceGroup(false) { }
-};
-
 struct ftIkeArticleKind : wnArticleKindInfo {
     ftIkeArticleKind() {
         kind = 0;
         subKind = Fighter_Ike;
     }
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
 };
 
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument (the copy lives in the frame of the caller).
-struct ftIkeArticleBuildInfo : wnArticleBuildInfo {
-    ftIkeArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
-    }
-};
-
-
-template <class W> struct ftIkeArticleTraits;
-#define FT_IKE_TRAITS(W, DATA, ID, GETTER) \
-    template <> struct ftIkeArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftIkeArticleDataTag tag; \
-            return static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(Fighter_Ike, &tag.m_resourceGroup)); \
-        } \
-    };
-
-FT_IKE_TRAITS(wnIkeSword, wnIkeSwordData, 0, getWeaponData<wnIkeSwordData>)
-
-// Every article of the fighter is built by this constructor from the data of the fighter kind.
-template <class W>
-wnArticleHolder<W>::wnArticleHolder(soModuleAccesser* acc) : soInstancePoolRoot(acc),
-    m_instance(ftIkeArticleTraits<W>::ArticleId, ftIkeArticleBuildInfo(ftIkeArticleKind(), static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)), ftIkeArticleTraits<W>::getData()) { }
+#include <ft/builder/ft_builder_article.h>
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnIkeSword, const wnIkeSwordData, 0, ftIkeArticleKind, getWeaponData<wnIkeSwordData>)
 
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 

@@ -1,9 +1,12 @@
 // MATCH-ONLY: reuse the native vector-add register form used by the bike utilities.
 #define MT_VEC3F_BIKE_UTILITY_OPERATORS
-#define MT_VEC3F_SUB_COMPACT
+#define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST
+#define MT_VEC3F_SCALE_FRESH_REGS 2
+#define MT_VEC3F_ADD_RHS_RESULT_XY_FIRST
 #define MT_VEC3F_MUL_INLINE
 #include <ai/ai_weapon.h>
 #include <ai/ai_mgr.h>
+#include <ai/ai_param.h>
 #include <ai/ai_stat.h>
 #include <cm/cm_camera_controller.h>
 #include <gf/gf_camera.h>
@@ -22,6 +25,7 @@
 #include <so/work/so_work_manage_module_impl.h>
 #include <gf/gf_memory_util.h>
 #include <math.h>
+#include <st_madein/st_madein.h>
 #include <mt/mt_common.h>
 
 namespace aiweapon {
@@ -291,9 +295,9 @@ void aiWeaponMgr::update_core(StageObject* object, s8 type, int kind, u8* stale,
     if (type != 4) flags |= 8;
     switch (type) {
     case 2: {
-        char* madein = aiMgr::getMadeinAiData(false);
+        stMadeinAiData* madein = aiMgr::getMadeinAiData(false);
         if (madein != NULL) {
-            switch (madein[2]) {
+            switch (madein->m_game) {
             case 3: return;
             }
             flags &= ~0x10;
@@ -352,13 +356,13 @@ void aiWeaponMgr::update_core(StageObject* object, s8 type, int kind, u8* stale,
 
 // Reuse only a previously occupied, still-pending record with this object ID.
 // Otherwise allocate an inactive slot and seed both samples at the spawn point.
-void aiWeaponMgr::update_core2(Vec3f* pos, float radius, s8 team, s8 ownerPlayer,
+void aiWeaponMgr::update_core2(const Vec3f* pos, float radius, s8 team, s8 ownerPlayer,
                                s8 type, s8 aiPriority, int kind, u8* stale, u32 objId,
                                u32 flags, int constraintParentId, u32 itemFlags) {
     aiWeapon* weapon = m_weapons;
-    int index = 0;
+    int index;
     if (m_previousCount > 0) {
-        for (; index < 64; index++, weapon++) {
+        for (index = 0; index < 64; index++, weapon++) {
             if (stale[index] && weapon->m_objId == objId) break;
         }
     }
@@ -384,7 +388,10 @@ void aiWeaponMgr::update_core2(Vec3f* pos, float radius, s8 team, s8 ownerPlayer
         m_count++;
     } else {
         CameraController* camera = CameraController::getInstance();
-        Vec3f delta = *pos - weapon->m_pos;
+        Vec3f delta;
+        Vec3f difference;
+        Vec3fSub(&difference, pos, &weapon->m_pos);
+        delta = difference;
         // Stop refreshing an object beyond the camera limit while it travels
         // farther out. Leaving it pending lets update() retire it this frame.
         if (pos->m_x + radius < camera->unk158) {
@@ -397,15 +404,22 @@ void aiWeaponMgr::update_core2(Vec3f* pos, float radius, s8 team, s8 ownerPlayer
         } else if (pos->m_y - radius > camera->unk160 && delta.m_y > 0.0f) {
             return;
         }
-        if (type == 0) {
+        switch (type) {
+        case 0:
             // HYPOTHESIS: identities of these article kinds remain unresolved.
             // Preserve the near-stationary kind-0x29 expansion and kind-0x2A override.
-            if (kind == 0x2A) {
+            switch (kind) {
+            case 0x29:
+                if (radius < 0.01f &&
+                    delta.m_z * delta.m_z + (delta.m_x * delta.m_x + delta.m_y * delta.m_y) < 0.1f) {
+                    radius = 29.26f;
+                }
+                break;
+            case 0x2A:
                 radius = 29.26f;
-            } else if (kind == 0x29 && radius < 0.01f &&
-                       delta.m_z * delta.m_z + (delta.m_x * delta.m_x + delta.m_y * delta.m_y) < 0.1f) {
-                radius = 29.26f;
+                break;
             }
+            break;
         }
         weapon->update(type, pos, radius, team, flags);
         stale[index] = 0;
@@ -608,7 +622,7 @@ aiWeapon* aiWeaponMgr::enum_searched() {
     return NULL;
 }
 
-aiWeapon* aiWeaponMgr::near_searched(Vec2f* pos) {
+aiWeapon* aiWeaponMgr::near_searched(Vec3f* pos) {
     aiWeapon* nearest = NULL;
     float nearestDist = 9999979520.0f;
     for (;;) {
@@ -642,19 +656,22 @@ aiWeapon* aiWeaponMgr::getWeapon(u32 objId) {
 
 // Motion samples are taken every 16 updates. Stable acceleration uses the
 // per-frame model; irregular motion falls back to the longer sampled average.
-void aiWeapon::update(int type, Vec3f* pos, float radius, s8 team, u16 flags) {
-    Vec3f displacement = *pos - m_pos;
-    // Saved here; below this becomes the previous-minus-current acceleration.
+void aiWeapon::update(int type, const Vec3f* pos, float radius, s8 team, u32 flags) {
+    // Holds the old acceleration first; below it becomes the previous-minus-current acceleration.
     Vec3f accelerationChange = m_acceleration;
+    Vec3f displacement;
+    Vec3fSub(&displacement, pos, &m_pos);
     m_acceleration = m_velocity;
     m_velocity = displacement;
-    m_acceleration = m_velocity - m_acceleration;
+    Vec3f acceleration;
+    Vec3fSub(&acceleration, &m_velocity, &m_acceleration);
     m_type = type;
     m_radius = radius;
     m_team = team;
+    m_acceleration = acceleration;
     m_pos = *pos;
-    float distanceSq = displacement.m_z * displacement.m_z +
-                       (displacement.m_x * displacement.m_x + displacement.m_y * displacement.m_y);
+    float distanceSq = m_velocity.m_z * m_velocity.m_z +
+                       (m_velocity.m_x * m_velocity.m_x + m_velocity.m_y * m_velocity.m_y);
     double absolute = __fabs(distanceSq);
     float magnitude = absolute;
     float speed;
@@ -665,14 +682,14 @@ void aiWeapon::update(int type, Vec3f* pos, float radius, s8 team, u16 flags) {
     }
     Vec3fSub(&accelerationChange, &accelerationChange, &m_acceleration);
     m_speed = speed;
-    m_flags = (m_flags & ~0x76) | flags;
+    m_flags = (m_flags & ~0x76) | (u16)flags;
     m_floorBlk = 0;
     float changeSq = accelerationChange.m_z * accelerationChange.m_z +
                      (accelerationChange.m_x * accelerationChange.m_x + accelerationChange.m_y * accelerationChange.m_y);
     if (changeSq < 0.001f) {
         m_flags |= 2;
     } else {
-        Vec2f direction(m_velocity.m_x, m_velocity.m_y);
+        Vec2f direction = m_velocity;
         direction.normalize();
         if (direction.m_y < 0.01f && accelerationChange.m_x < 0.01f) {
             m_flags |= 2;
@@ -682,10 +699,17 @@ void aiWeapon::update(int type, Vec3f* pos, float radius, s8 team, u16 flags) {
     }
     // HYPOTHESIS: this weapon kind is deliberately forced to sampled motion;
     // its gameplay identity has not yet been corroborated here.
-    if (type == 0 && m_kind == 0x63) {
-        m_flags &= ~2;
+    switch (type) {
+    case 0:
+        switch (m_kind) {
+        case 0x63:
+            m_flags &= ~2;
+            break;
+        }
+        break;
     }
-    if (--m_sampleFrames <= 0) {
+    m_sampleFrames--;
+    if (m_sampleFrames <= 0) {
         m_oldSamplePos = m_samplePos;
         m_samplePos = *pos;
         m_sampleFrames = 16;
@@ -721,93 +745,123 @@ int aiWeapon::predict(const Vec3f* pos, float radius, int frames) {
 // queries are the CPU's approximation, rather than the collision engine.
 int aiWeapon::predict_core(Vec3f* pos, float radius, int frames) {
     int motion = 0;
-    float radiusX = radius;
+    float extentX;
     if (m_velocity.m_x * (pos->m_x - m_pos.m_x) <= 0.0f) {
-        radiusX = radius * 0.3f;
+        extentX = 0.3f * radius;
+    } else {
+        extentX = radius;
     }
-    float radiusY = radius;
+    float extentY;
     if (m_velocity.m_y * (pos->m_y - m_pos.m_y) <= 0.0f) {
-        radiusY = radius * 0.3f;
+        extentY = 0.3f * radius;
+    } else {
+        extentY = radius;
     }
-    float weaponRadius = m_radius * 0.7f;
-    radiusX += weaponRadius;
+    float weaponRadius = 0.7f * m_radius;
+    float radiusX = extentX + weaponRadius;
     radius += weaponRadius;
-    radiusY += weaponRadius;
-    if (pos->m_x - radiusX <= m_pos.m_x && m_pos.m_x <= pos->m_x + radiusX &&
-        pos->m_y - radiusY <= m_pos.m_y && m_pos.m_y <= pos->m_y + radiusY) {
+    float radiusY = extentY + weaponRadius;
+    if (pos->m_x - radiusX <= m_pos.m_x && pos->m_x + radiusX >= m_pos.m_x &&
+        pos->m_y - radiusY <= m_pos.m_y && pos->m_y + radiusY >= m_pos.m_y) {
         return 0;
     }
 
-    Vec2f velocity;
     Vec2f start;
     Vec2f end;
+    Vec2f velocity;
     if ((m_flags & 2) != 0) {
-        velocity.m_x = m_velocity.m_x;
-        velocity.m_y = m_velocity.m_y;
-        float halfFrameSq = (float(frames) + 0.5f) * (float(frames) + 0.5f);
-        float accelSq = m_acceleration.m_z * m_acceleration.m_z +
-                        (m_acceleration.m_x * m_acceleration.m_x + m_acceleration.m_y * m_acceleration.m_y);
-        // The native inverse branch also selects this path for unordered input.
-        if (!(accelSq < 0.00001f)) {
-            motion = 1;
-            float accel = m_acceleration.m_x;
-            float speed = m_velocity.m_x;
-            float x = m_pos.m_x;
-            if (speed * accel >= 0.0f) {
-                start.m_x = x;
-                end.m_x = x + speed * float(frames) + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-            } else {
-                float turn = __fabsf(speed / accel);
-                start.m_x = x + speed * turn + (0.5f * ((turn + 0.5f) * (accel * (turn + 0.5f))) - 0.125f * accel);
-                if (turn < float(frames) * 0.5f) {
-                    end.m_x = x + speed * float(frames) + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                } else {
-                    end.m_x = x;
-                }
-                motion = 2;
-            }
-            accel = m_acceleration.m_y;
-            speed = m_velocity.m_y;
-            float y = m_pos.m_y;
-            if (speed * accel >= 0.0f) {
-                start.m_y = y;
-                end.m_y = y + speed * float(frames) + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-            } else {
-                float turn = __fabsf(speed / accel);
-                start.m_y = y + speed * turn + (0.5f * ((turn + 0.5f) * (accel * (turn + 0.5f))) - 0.125f * accel);
-                if (turn < float(frames) * 0.5f) {
-                    end.m_y = y + speed * float(frames) + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                } else {
-                    end.m_y = y;
-                }
-                motion = 2;
-            }
-        } else {
-            start.m_x = m_pos.m_x;
-            start.m_y = m_pos.m_y;
-            Vec3f travel;
-            Vec3fScale(&travel, &m_velocity, float(frames));
+        float halfFrameSq = (0.5f + frames) * (0.5f + frames);
+        velocity = *m_velocity.xy();
+        const Vec3f& acceleration = m_acceleration;
+        float accelSq = acceleration.m_z * acceleration.m_z +
+                        (acceleration.m_x * acceleration.m_x + acceleration.m_y * acceleration.m_y);
+        if (accelSq < 0.00001f) {
+            start = *m_pos.xy();
             Vec3f future;
+            Vec3f travel;
+            Vec3fScale(&travel, &m_velocity, frames);
             Vec3fAdd(&future, &m_pos, &travel);
-            end.m_x = future.m_x;
-            end.m_y = future.m_y;
+            end = *future.xy();
+        } else {
+            motion = 1;
+            // MATCH-ONLY: both axes are written out with a flag and pointers; the original is probably one inlined helper.
+            {
+                float origin;
+                float speed;
+                float accel = m_acceleration.m_x;
+                speed = m_velocity.m_x;
+                origin = m_pos.m_x;
+                float time = frames;
+                float* first = &start.m_x;
+                float* last = &end.m_x;
+                bool turns;
+                if (speed * accel >= 0.0f) {
+                    *first = origin;
+                    *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+                    turns = false;
+                } else {
+                    float turn = __fabsf(speed / accel);
+                    *first = origin + speed * turn +
+                                (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
+                    if (turn < 0.5f * time) {
+                        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+                    } else {
+                        *last = origin;
+                    }
+                    turns = true;
+                }
+                if (turns) {
+                    motion = 2;
+                }
+            }
+            {
+                float origin;
+                float speed;
+                float accel = m_acceleration.m_y;
+                speed = m_velocity.m_y;
+                origin = m_pos.m_y;
+                float time = frames;
+                float* first = &start.m_y;
+                float* last = &end.m_y;
+                bool turns;
+                if (speed * accel >= 0.0f) {
+                    *first = origin;
+                    *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+                    turns = false;
+                } else {
+                    float turn = __fabsf(speed / accel);
+                    *first = origin + speed * turn +
+                                (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
+                    if (turn < 0.5f * time) {
+                        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+                    } else {
+                        *last = origin;
+                    }
+                    turns = true;
+                }
+                if (turns) {
+                    motion = 2;
+                }
+            }
         }
     } else {
-        if (m_updates == 0) {
+        if (m_updates != 0) {
+            Vec3f average;
+            Vec3f displacement;
+            Vec3fSub(&displacement, &m_pos, &m_oldSamplePos);
+            float span = 16 + (m_updates < 16 ? 0 : 16) - m_sampleFrames;
+            Vec3fScale(&average, &displacement, 1.0f / span);
+            velocity = *average.xy();
+            start = *m_pos.xy();
+            float travelX = velocity.m_x * frames;
+            float travelY = velocity.m_y * frames;
+            // MATCH-ONLY: the original copies the step through a second temporary.
+            const Vec2f& travel = Vec2f(Vec2f(travelX, travelY));
+            end.m_x = start.m_x + travel.m_x;
+            end.m_y = start.m_y + travel.m_y;
+        } else {
             return -1;
         }
-        start.m_x = m_pos.m_x;
-        start.m_y = m_pos.m_y;
-        Vec3f displacement;
-        Vec3fSub(&displacement, &m_pos, &m_oldSamplePos);
-        int sampleSpan = (m_updates < 16 ? 16 : 32) - m_sampleFrames;
-        Vec3f average;
-        Vec3fScale(&average, &displacement, 1.0f / float(sampleSpan));
-        Vec2f travel(average.m_x * float(frames), average.m_y * float(frames));
-        end.m_x = start.m_x + travel.m_x;
-        end.m_y = start.m_y + travel.m_y;
-        velocity.m_x = average.m_x;
-        velocity.m_y = average.m_y;
     }
 
     // Reject only when both endpoints lie strictly outside the same edge.
@@ -817,12 +871,14 @@ int aiWeapon::predict_core(Vec3f* pos, float radius, int frames) {
         ((pos->m_y + radiusY < start.m_y) && (pos->m_y + radiusY < end.m_y))) {
         return -1;
     }
-    if (motion >= 1 && motion < 3) {
+    switch (motion) {
+    case 1:
+    case 2: {
         float xEntry0, xExit0, xEntry1, xExit1;
         float yEntry0, yExit0, yEntry1, yExit1;
         if (!aiweapon::calc_acc(pos->m_x, velocity.m_x, m_acceleration.m_x, radius, m_pos.m_x,
                                 &xEntry0, &xExit0, &xEntry1, &xExit1)) {
-            if (!(pos->m_x - radiusX <= m_pos.m_x && m_pos.m_x <= pos->m_x + radiusX)) {
+            if (!(pos->m_x - radiusX <= m_pos.m_x && pos->m_x + radiusX >= m_pos.m_x)) {
                 return -1;
             }
             xEntry0 = 0.0f;
@@ -832,7 +888,7 @@ int aiWeapon::predict_core(Vec3f* pos, float radius, int frames) {
         }
         if (!aiweapon::calc_acc(pos->m_y, velocity.m_y, m_acceleration.m_y, radius, m_pos.m_y,
                                 &yEntry0, &yExit0, &yEntry1, &yExit1)) {
-            if (!(pos->m_y - radiusY <= m_pos.m_y && m_pos.m_y <= pos->m_y + radiusY)) {
+            if (!(pos->m_y - radiusY <= m_pos.m_y && pos->m_y + radiusY >= m_pos.m_y)) {
                 return -1;
             }
             yEntry0 = 0.0f;
@@ -852,49 +908,51 @@ int aiWeapon::predict_core(Vec3f* pos, float radius, int frames) {
         }
         if (xEntry0 <= float(frames) && xExit0 >= 0.0f) {
             if (xEntry0 < 0.0f) xEntry0 = 0.0f;
-            if (yEntry0 <= xExit0 && xEntry0 <= yExit0) {
-                return int(xEntry0 - yEntry0 >= 0.0f ? xEntry0 : yEntry0);
+            if (yEntry0 <= xExit0 && yExit0 >= xEntry0) {
+                return nw4r::math::FSelect(xEntry0 - yEntry0, xEntry0, yEntry0);
             }
-            if (yEntry1 <= xExit0 && xEntry0 <= yExit1) {
-                return int(xEntry0 - yEntry1 >= 0.0f ? xEntry0 : yEntry1);
+            if (yEntry1 <= xExit0 && yExit1 >= xEntry0) {
+                return nw4r::math::FSelect(xEntry0 - yEntry1, xEntry0, yEntry1);
             }
         }
         if (xEntry1 <= float(frames) && xExit1 >= 0.0f) {
             if (xEntry1 < 0.0f) xEntry1 = 0.0f;
-            if (yEntry0 <= xExit1 && xEntry1 <= yExit0) {
-                return int(xEntry1 - yEntry0 >= 0.0f ? xEntry1 : yEntry0);
+            if (yEntry0 <= xExit1 && yExit0 >= xEntry1) {
+                return nw4r::math::FSelect(xEntry1 - yEntry0, xEntry1, yEntry0);
             }
-            if (yEntry1 <= xExit1 && xEntry1 <= yExit1) {
-                return int(xEntry1 - yEntry1 >= 0.0f ? xEntry1 : yEntry1);
+            if (yEntry1 <= xExit1 && yExit1 >= xEntry1) {
+                return nw4r::math::FSelect(xEntry1 - yEntry1, xEntry1, yEntry1);
             }
         }
-        return -1;
+        break;
     }
-
-    Vec3fSub(pos, pos, &m_pos);
-    if (__fabsf(velocity.m_x) > 0.001f) {
-        if (velocity.m_x < 0.0f) {
-            velocity.m_x *= -1.0f;
-            pos->m_x *= -1.0f;
+    default:
+        Vec3fSub(pos, pos, &m_pos);
+        if (nw4r::math::FAbs(velocity.m_x) > 0.001f) {
+            if (velocity.m_x < 0.0f) {
+                pos->m_x *= -1.0f;
+                velocity.m_x *= -1.0f;
+            }
+            float time = (pos->m_x - radiusX) / velocity.m_x;
+            float y = velocity.m_y * time;
+            // Native X entry test uses the X extent on both coordinates.
+            if (y >= pos->m_y - radiusX && y <= pos->m_y + radiusX) {
+                return int(time);
+            }
         }
-        float time = (pos->m_x - radiusX) / velocity.m_x;
-        float y = velocity.m_y * time;
-        // Native X entry test uses the X extent on both coordinates.
-        if (pos->m_y - radiusX <= y && y <= pos->m_y + radiusX) {
-            return int(time);
+        if (nw4r::math::FAbs(velocity.m_y) > 0.001f) {
+            if (velocity.m_y < 0.0f) {
+                pos->m_y *= -1.0f;
+                velocity.m_y *= -1.0f;
+            }
+            float time = (pos->m_y - radiusY) / velocity.m_y;
+            float x = velocity.m_x * time;
+            // The corresponding Y entry test uses the Y extent on both coordinates.
+            if (x >= pos->m_x - radiusY && x <= pos->m_x + radiusY) {
+                return int(time);
+            }
         }
-    }
-    if (__fabsf(velocity.m_y) > 0.001f) {
-        if (velocity.m_y < 0.0f) {
-            velocity.m_y *= -1.0f;
-            pos->m_y *= -1.0f;
-        }
-        float time = (pos->m_y - radiusY) / velocity.m_y;
-        float x = velocity.m_x * time;
-        // The corresponding Y entry test uses the Y extent on both coordinates.
-        if (pos->m_x - radiusY <= x && x <= pos->m_x + radiusY) {
-            return int(time);
-        }
+        break;
     }
     return -1;
 }
@@ -968,4 +1026,629 @@ int calc_acc(float target, float velocity, float acceleration, float radius, flo
     }
     return 0;
 }
+}
+
+// Register the danger zones of this frame: live items, projectiles, the running Final Smash and the stage's hazards.
+void aiWeaponMgr::prepare() {
+    Vec2f p1;
+    Vec2f p2;
+    Vec2f mergedP1;
+    Vec2f mergedP2;
+    aiMgr* mgr = g_aiMgr;
+    int i;
+    BaseItem* item;
+    int zone;
+    bool merged = false;
+    int mergedTeam = -1;
+    gfTaskScheduler* scheduler = gfTaskScheduler::getInstance();
+    g_aiMgr->clearDangerZone(1);
+    for (i = 0; i < itManager::getInstance()->m_itemArrayList.size(); i++) {
+        item = itManager::getInstance()->getSafeItemFromIndex(i);
+        if (item == NULL) continue;
+        if (item == NULL) continue;
+        if (item->isConstraint(false)) continue;
+        soModuleAccesser* accesser = soExternalValueAccesser::getModuleAccesser(item);
+        soCollisionAttackModule& attack = accesser->getCollisionAttackModule();
+        zone = -1;
+        Vec3f pos;
+        switch (item->m_kind) {
+        case Item_SmartBomb:
+            if (attack.isAttack(0, false)) {
+                pos = soExternalValueAccesser::getPrevRoughPos(item);
+                p1.m_x = pos.m_x - 60.0f;
+                p2.m_x = pos.m_x + 60.0f;
+                p1.m_y = pos.m_y - 60.0f;
+                p2.m_y = pos.m_y + 60.0f;
+                zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            }
+            break;
+        case Item_SensorBomb:
+        case Item_Unira:
+            if (!item->isPickUp()) {
+                pos = soExternalValueAccesser::getPrevRoughPos(item);
+                float width = 10.0f;
+                float up = 15.0f;
+                p1.m_x = pos.m_x - width;
+                p2.m_x = pos.m_x + width;
+                p2.m_y = pos.m_y + up;
+                p1.m_y = pos.m_y - 5.0f;
+                zone = mgr->setDangerZone(&p1, &p2, -1, true, 0x16);
+                if (item->m_kind == Item_SensorBomb) continue;
+            }
+            break;
+        case Item_Bombhei:
+        case Item_Deku: {
+            float limit = item->m_kind == Item_Deku ? 180 : 240;
+            if (item->getParamInt(BaseItem::Instance::Work::Int_Counter) >= 0 &&
+                item->getParamInt(BaseItem::Instance::Work::Int_Counter) <= limit) {
+                pos = soExternalValueAccesser::getPrevRoughPos(item);
+                p1.m_x = pos.m_x - 25.0f;
+                p2.m_x = pos.m_x + 25.0f;
+                p1.m_y = pos.m_y - 25.0f;
+                p2.m_y = pos.m_y + 25.0f;
+                zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            }
+            break;
+        }
+        case Item_Assist_Excitebike:
+        case Item_Assist_War_Tank:
+        case Item_Assist_Jugem_Togezo:
+            pos = soExternalValueAccesser::getPrevRoughPos(item);
+            p1.m_x = pos.m_x - 20.0f;
+            p2.m_x = pos.m_x + 20.0f;
+            if (accesser->getPostureModule().getLr() > 0.0f) {
+                p2.m_x += 50.0f;
+            } else {
+                p1.m_x -= 50.0f;
+            }
+            p1.m_y = pos.m_y - 20.0f;
+            p2.m_y = pos.m_y + 20.0f;
+            if (!merged) {
+                mergedP1.m_x = p1.m_x;
+                mergedP2.m_x = p2.m_x;
+                mergedP1.m_y = p1.m_y;
+                mergedP2.m_y = p2.m_y;
+                mergedTeam = item->getTeamNo();
+                merged = true;
+            } else {
+                if (mergedP1.m_x > p1.m_x) {
+                    mergedP1.m_x = p1.m_x;
+                }
+                if (mergedP2.m_x < p2.m_x) {
+                    mergedP2.m_x = p2.m_x;
+                }
+                if (mergedP1.m_y > p1.m_y) {
+                    mergedP1.m_y = p1.m_y;
+                }
+                if (mergedP2.m_y < p2.m_y) {
+                    mergedP2.m_y = p2.m_y;
+                }
+                if (mergedTeam >= 0 && mergedTeam != item->getTeamNo()) {
+                    mergedTeam = -1;
+                }
+            }
+            continue;
+        case Item_Pokemon_Deoxys:
+        case Item_Pokemon_Houou:
+        case Item_Pokemon_Kabigon: {
+            pos = soExternalValueAccesser::getPrevRoughPos(item);
+            float width = 50.0f;
+            switch (item->m_kind) {
+            case Item_Pokemon_Houou:
+                width = 60.0f;
+                break;
+            }
+            p1.m_x = pos.m_x - width;
+            p2.m_x = pos.m_x + width;
+            p1.m_y = g_aiMgr->m_areaBottom;
+            p2.m_y = pos.m_y + 50.0f;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        }
+        case Item_Pokemon_Chicorita:
+        case Item_Pokemon_Hitodeman:
+        case Item_Pokemon_Kyogre:
+        case Item_Pokemon_Nyarth:
+        case Item_Pokemon_Pochama:
+        case Item_Pokemon_Suicune:
+        case Item_Assist_Cyborg:
+        case Item_Assist_Goroh:
+        case Item_Assist_Joe:
+        case Item_Assist_HammerBros:
+        case Item_Assist_Kururi:
+        case Item_Assist_LittleMac:
+        case Item_Assist_Robin:
+        case Item_Assist_Saki:
+        case Item_Assist_Stafy:
+        case Item_Assist_Wright:
+            pos = soExternalValueAccesser::getPrevRoughPos(item);
+            p1.m_x = pos.m_x - 20.0f;
+            p2.m_x = pos.m_x + 20.0f;
+            switch (item->m_kind) {
+            case Item_Pokemon_Suicune:
+            case Item_Assist_Robin:
+                if (accesser->getPostureModule().getLr() > 0.0f) {
+                    p2.m_x = g_aiMgr->m_areaRight;
+                } else {
+                    p1.m_x = g_aiMgr->m_areaLeft;
+                }
+                break;
+            case Item_Assist_Wright: {
+                float offset = 27.0f * accesser->getPostureModule().getLr();
+                p1.m_x = pos.m_x - 30.0f + offset;
+                p2.m_x = pos.m_x + 30.0f + offset;
+                break;
+            }
+            default: {
+                float reach = 100.0f;
+                switch (item->m_kind) {
+                case Item_Pokemon_Hitodeman:
+                    reach = 200.0f;
+                    break;
+                case Item_Pokemon_Pochama:
+                case Item_Assist_Cyborg:
+                case Item_Assist_Goroh:
+                    reach = 70.0f;
+                    break;
+                case Item_Assist_Joe:
+                case Item_Assist_HammerBros:
+                case Item_Assist_Kururi:
+                case Item_Assist_LittleMac:
+                case Item_Assist_Stafy:
+                    reach = 50.0f;
+                    break;
+                }
+                if (accesser->getPostureModule().getLr() > 0.0f) {
+                    p2.m_x += reach;
+                } else {
+                    p1.m_x -= reach;
+                }
+                break;
+            }
+            }
+            switch (item->m_kind) {
+            case Item_Pokemon_Kyogre:
+            case Item_Pokemon_Nyarth:
+                p1.m_y = pos.m_y - 30.0f;
+                p2.m_y = pos.m_y + 30.0f;
+                break;
+            case Item_Assist_HammerBros:
+                p1.m_y = g_aiMgr->m_areaBottom;
+                p2.m_y = pos.m_y + 50.0f;
+                break;
+            case Item_Assist_Wright:
+                p1.m_y = pos.m_y - 20.0f;
+                p2.m_y = g_aiMgr->m_areaTop;
+                break;
+            default:
+                p1.m_y = pos.m_y - 20.0f;
+                p2.m_y = pos.m_y + 20.0f;
+                break;
+            }
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        case Item_Pokemon_Achamo:
+        case Item_Pokemon_Fire:
+        case Item_Pokemon_Kireihana:
+        case Item_Pokemon_Lugia:
+        case Item_Pokemon_Togepy:
+        case Item_Pokemon_Sonans:
+        case Item_Assist_Barbara: {
+            pos = soExternalValueAccesser::getPrevRoughPos(item);
+            float size = 50.0f;
+            switch (item->m_kind) {
+            case Item_Pokemon_Kireihana:
+            case Item_Pokemon_Sonans:
+                size = 30.0f;
+                break;
+            case Item_Pokemon_Lugia:
+            case Item_Pokemon_Togepy:
+                size = 70.0f;
+                break;
+            }
+            p1.m_x = pos.m_x - size;
+            p2.m_x = pos.m_x + size;
+            p1.m_y = pos.m_y - size;
+            p2.m_y = pos.m_y + size;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        }
+        case Item_Pokemon_Groudon:
+        case Item_Pokemon_Gokulin:
+        case Item_Pokemon_Manyula:
+        case Item_Pokemon_Metagross:
+        case Item_Assist_Waluigi: {
+            pos = soExternalValueAccesser::getPrevRoughPos(item);
+            float width = 70.0f;
+            float height = 20.0f;
+            switch (item->m_kind) {
+            case Item_Pokemon_Gokulin:
+            case Item_Assist_Waluigi:
+                width = 40.0f;
+                break;
+            case Item_Pokemon_Groudon:
+                height = width = 60.0f;
+                break;
+            case Item_Pokemon_Metagross:
+                height = 40.0f;
+                break;
+            }
+            p1.m_x = pos.m_x - width;
+            p2.m_x = pos.m_x + width;
+            p2.m_y = pos.m_y + height;
+            p1.m_y = pos.m_y - 10.0f;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        }
+        case Item_Pokemon_Entei:
+            pos = soExternalValueAccesser::getPrevRoughPos(item);
+            p1.m_x = pos.m_x - 40.0f;
+            p2.m_x = pos.m_x + 40.0f;
+            p1.m_y = pos.m_y - 40.0f;
+            p2.m_y = pos.m_y + 150.0f;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        case Item_Pokemon_Marumine:
+            pos = soExternalValueAccesser::getPrevRoughPos(item);
+            p1.m_x = pos.m_x - 30.0f;
+            p2.m_x = pos.m_x + 30.0f;
+            p1.m_y = pos.m_y - 30.0f;
+            p2.m_y = pos.m_y + 30.0f;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        }
+        if (zone >= 0) {
+            mgr->setDangerTeam(zone, item->getTeamNo());
+            switch (item->m_kind) {
+            case Item_Pokemon_Chicorita:
+            case Item_Pokemon_Hitodeman:
+            case Item_Pokemon_Kyogre:
+            case Item_Pokemon_Manyula:
+            case Item_Pokemon_Metagross:
+            case Item_Pokemon_Nyarth:
+            case Item_Pokemon_Pochama:
+            case Item_Pokemon_Suicune:
+            case Item_Assist_Robin:
+            case Item_Assist_Waluigi:
+                mgr->setDangerAttr(zone, 2);
+                break;
+            }
+        }
+    }
+    for (i = 0;; i++) {
+        gfTask* task = scheduler->getTask(gfTask::Category_Weapon, i);
+        if (task == NULL) break;
+        if (!task->isAlive()) continue;
+        Weapon* weapon = dynamic_cast<Weapon*>(task);
+        StageObject* object = dynamic_cast<StageObject*>(task);
+        if (weapon == NULL || object == NULL) continue;
+        soModuleAccesser* accesser = soExternalValueAccesser::getModuleAccesser(object);
+        int zone;
+        Vec3f pos;
+        // HYPOTHESIS: the article kinds' gameplay names are not yet verified.
+        switch (weapon->getSubKind()) {
+        case 0x16:
+            pos = soExternalValueAccesser::getPrevRoughPos(object);
+            {
+                float size = 5.0f;
+                p1.m_x = pos.m_x - size;
+                p2.m_x = pos.m_x + size;
+                p2.m_y = pos.m_y + size;
+                p1.m_y = pos.m_y - size;
+                mgr->setDangerZone(&p1, &p2, -1, true, 0x16);
+            }
+            continue;
+        case 0x82: {
+            soModelModule& model = accesser->getModelModule();
+            float scale = soExternalValueAccesser::getScl(object);
+            float size;
+            pos = model.getNodeGlobalPosition(2, false);
+            size = 73.0f * scale;
+            p1.m_x = pos.m_x - size - 20.0f * scale;
+            p1.m_y = pos.m_y - size;
+            p2.m_x = pos.m_x + size + 10.0f * scale;
+            p2.m_y = pos.m_y + size + 45.0f * scale;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0x1A);
+            mgr->setDangerTeam(zone, accesser->getTeamModule().getTeam()->getNo());
+            pos = model.getNodeGlobalPosition(7, false);
+            size = 78.0f * scale;
+            p1.m_x = pos.m_x - size - 50.0f * scale;
+            p1.m_y = pos.m_y - size;
+            p2.m_x = pos.m_x + size + 50.0f * scale;
+            p2.m_y = pos.m_y + size + 2.0f * scale;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0x1A);
+            mgr->setDangerTeam(zone, accesser->getTeamModule().getTeam()->getNo());
+            pos = model.getNodeGlobalPosition(6, false);
+            size = 73.0f * scale;
+            p1.m_x = pos.m_x - size - 100.0f * scale;
+            p1.m_y = pos.m_y - size;
+            p2.m_x = pos.m_x + size + 100.0f * scale;
+            p2.m_y = pos.m_y + size + 2.0f * scale;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0x1A);
+            mgr->setDangerTeam(zone, accesser->getTeamModule().getTeam()->getNo());
+            pos = model.getNodeGlobalPosition(0u, false);
+            size = 63.0f * scale;
+            p1.m_x = pos.m_x - size - 140.0f * scale;
+            p1.m_y = pos.m_y - size;
+            p2.m_x = pos.m_x + size + 145.0f * scale;
+            p2.m_y = pos.m_y + size + 2.0f * scale;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0x1A);
+            mgr->setDangerTeam(zone, accesser->getTeamModule().getTeam()->getNo());
+            continue;
+        }
+        case 0x74: {
+            pos = soExternalValueAccesser::getPrevRoughPos(object);
+            float size = 80.0f * soExternalValueAccesser::getScl(object);
+            p1.m_x = pos.m_x - size;
+            p2.m_x = pos.m_x + size;
+            p1.m_y = pos.m_y - size;
+            p2.m_y = pos.m_y + size;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            mgr->setDangerAttr(zone, 0x12);
+            break;
+        }
+        case 0x81: {
+            float size = 70.0f * soExternalValueAccesser::getScl(object);
+            p1.m_x = -size;
+            p2.m_x = size;
+            p1.m_y = g_aiMgr->m_areaBottom;
+            p2.m_y = g_aiMgr->m_areaTop;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        }
+        case 0x33: {
+            aiStat* stat = aiMgr::get_aiStatFinal();
+            if (stat == NULL || stat->m_chrKind != Fighter_Dedede) continue;
+            if (stat->m_team != accesser->getTeamModule().getTeam()->getNo()) continue;
+            pos = soExternalValueAccesser::getPrevRoughPos(object);
+            p1.m_x = pos.m_x - 20.0f;
+            p2.m_x = pos.m_x + 20.0f;
+            if (accesser->getPostureModule().getLr() > 0.0f) {
+                p2.m_x += 50.0f;
+            } else {
+                p1.m_x -= 50.0f;
+            }
+            p1.m_y = pos.m_y - 20.0f;
+            p2.m_y = pos.m_y + 20.0f;
+            if (!merged) {
+                mergedP1.m_x = p1.m_x;
+                mergedP2.m_x = p2.m_x;
+                mergedP1.m_y = p1.m_y;
+                mergedP2.m_y = p2.m_y;
+                mergedTeam = stat->m_team;
+                merged = true;
+            } else {
+                if (mergedP1.m_x > p1.m_x) {
+                    mergedP1.m_x = p1.m_x;
+                }
+                if (mergedP2.m_x < p2.m_x) {
+                    mergedP2.m_x = p2.m_x;
+                }
+                if (mergedP1.m_y > p1.m_y) {
+                    mergedP1.m_y = p1.m_y;
+                }
+                if (mergedP2.m_y < p2.m_y) {
+                    mergedP2.m_y = p2.m_y;
+                }
+                if (mergedTeam >= 0 && mergedTeam != stat->m_team) {
+                    mergedTeam = -1;
+                }
+            }
+            continue;
+        }
+        default:
+            continue;
+        }
+        if (zone >= 0) {
+            mgr->setDangerTeam(zone, accesser->getTeamModule().getTeam()->getNo());
+        }
+    }
+    aiStat* stat = aiMgr::get_aiStatFinal();
+    if (stat != NULL) {
+        int zone = -1;
+        switch (stat->m_chrKind) {
+        case Fighter_Link:
+        case Fighter_ToonLink:
+            if (stat->chk_chr_stat(2, -1)) {
+                float size = 25.0f * stat->m_scale.m_x;
+                float offset = 18.0f * stat->m_lr * stat->m_scale.m_x;
+                if (stat->m_lr > 0.0f) {
+                    p1.m_x = stat->m_center.m_x - size + offset;
+                    p2.m_x = stat->m_center.m_x + 2.0f * size + offset;
+                } else {
+                    p1.m_x = stat->m_center.m_x - 2.0f * size + offset;
+                    p2.m_x = stat->m_center.m_x + size + offset;
+                }
+                p1.m_y = stat->m_center.m_y - 0.7f * size;
+                p2.m_y = stat->m_center.m_y + 0.7f * size;
+                zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+                break;
+            }
+        case Fighter_Mario:
+        case Fighter_Samus:
+        case Fighter_Captain:
+        case Fighter_Zelda:
+        case Fighter_Sheik:
+        case Fighter_Marth:
+        case Fighter_MetaKnight:
+        case Fighter_PokeLizardon:
+        case Fighter_PokeZenigame:
+        case Fighter_PokeFushigisou:
+        case Fighter_Ike: {
+            bool isFree = stat->chk_stat_gr_free() || stat->chk_stat_air_free();
+            if (!isFree) break;
+            if (stat->m_lr > 0.0f) {
+                float width = 8.0f + aiParam::get_width(&stat->m_chrIdx);
+                p1.m_x = stat->m_center.m_x + width;
+            } else {
+                float width = 8.0f + aiParam::get_width(&stat->m_chrIdx);
+                p2.m_x = stat->m_center.m_x - width;
+            }
+            switch (stat->m_chrKind) {
+            case Fighter_Mario:
+            case Fighter_Samus:
+            case Fighter_Zelda:
+            case Fighter_Sheik:
+            case Fighter_PokeLizardon:
+            case Fighter_PokeZenigame:
+            case Fighter_PokeFushigisou:
+                if (stat->m_lr > 0.0f) {
+                    p2.m_x = g_aiMgr->m_areaRight;
+                } else {
+                    p1.m_x = g_aiMgr->m_areaLeft;
+                }
+                break;
+            default: {
+                float reach = 140.0f * stat->m_scale.m_x;
+                switch (stat->m_chrKind) {
+                case Fighter_Captain:
+                case Fighter_MetaKnight:
+                case Fighter_Ike:
+                    reach = 80.0f * stat->m_scale.m_x;
+                    break;
+                }
+                if (stat->m_lr > 0.0f) {
+                    p2.m_x = stat->m_center.m_x + reach;
+                } else {
+                    p1.m_x = stat->m_center.m_x - reach;
+                }
+                break;
+            }
+            }
+            switch (stat->m_chrKind) {
+            case Fighter_Mario:
+            case Fighter_Samus:
+                p1.m_y = stat->m_center.m_y - 20.0f * stat->m_scale.m_y;
+                p2.m_y = stat->m_center.m_y + 20.0f * stat->m_scale.m_y;
+                break;
+            case Fighter_PokeLizardon:
+            case Fighter_PokeZenigame:
+            case Fighter_PokeFushigisou:
+                p1.m_y = stat->m_pos.m_y - 10.0f * stat->m_scale.m_y;
+                p2.m_y = stat->m_pos.m_y + 30.0f * stat->m_scale.m_y;
+                break;
+            default:
+                p1.m_y = stat->m_pos.m_y - 10.0f * stat->m_scale.m_y;
+                p2.m_y = stat->m_pos.m_y + 20.0f * stat->m_scale.m_y;
+                break;
+            }
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        }
+        case Fighter_Donkey:
+        case Fighter_Fox:
+        case Fighter_Falco:
+        case Fighter_Wolf:
+            if (stat->m_flags & 0x800) {
+                switch (stat->m_chrKind) {
+                case Fighter_Donkey: {
+                    float size = 60.0f * stat->m_scale.m_x;
+                    p1.m_x = stat->m_center.m_x - size;
+                    p2.m_x = stat->m_center.m_x + size;
+                    p1.m_y = stat->m_center.m_y - size;
+                    p2.m_y = stat->m_center.m_y + size;
+                    break;
+                }
+                default: {
+                    float size = 80.0f * stat->m_scale.m_x;
+                    p1.m_x = stat->m_center.m_x - size;
+                    p2.m_x = stat->m_center.m_x + size;
+                    p1.m_y = stat->m_center.m_y - 10.0f * stat->m_scale.m_y;
+                    p2.m_y = stat->m_center.m_y + 30.0f * stat->m_scale.m_y;
+                    break;
+                }
+                }
+                zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            }
+            break;
+        case Fighter_GameWatch:
+            if (stat->chk_chr_stat(2, -1)) {
+                float size = 60.0f * stat->m_scale.m_x;
+                p1.m_x = stat->m_center.m_x - size;
+                p2.m_x = stat->m_center.m_x + size;
+                p1.m_y = stat->m_center.m_y - 10.0f * stat->m_scale.m_y;
+                p2.m_y = stat->m_center.m_y + 70.0f * stat->m_scale.m_y;
+                zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            }
+            break;
+        case Fighter_Kirby:
+        case Fighter_Luigi:
+        case Fighter_Peach:
+        case Fighter_SZeroSuit: {
+            float size = 70.0f * stat->m_scale.m_x;
+            switch (stat->m_chrKind) {
+            case Fighter_SZeroSuit:
+                size = 60.0f * stat->m_scale.m_x;
+                break;
+            }
+            p1.m_x = stat->m_center.m_x - size;
+            p2.m_x = stat->m_center.m_x + size;
+            p1.m_y = stat->m_center.m_y - size;
+            p2.m_y = stat->m_center.m_y + size;
+            zone = mgr->setDangerZone(&p1, &p2, -1, true, 0);
+            break;
+        }
+        }
+        if (zone >= 0) {
+            mgr->setDangerTeam(zone, stat->m_team);
+            switch (stat->m_chrKind) {
+            case Fighter_Fox:
+            case Fighter_Luigi:
+            case Fighter_Peach:
+            case Fighter_GameWatch:
+            case Fighter_Falco:
+            case Fighter_Wolf:
+                mgr->setDangerAttr(zone, 2);
+                break;
+            }
+        }
+    }
+    switch (g_aiMgr->m_stageKind) {
+    case 0x08:
+        for (i = 0;; i++) {
+            gfTask* task = scheduler->getTask(gfTask::Category_Ground, i);
+            if (task == NULL) break;
+            if (!task->isAlive()) continue;
+            StageObject* object = dynamic_cast<StageObject*>(task);
+            if (object == NULL) continue;
+            soCollisionAttackModule& attack =
+                soExternalValueAccesser::getModuleAccesser(object)->getCollisionAttackModule();
+            if (!attack.isAttack(0, false)) continue;
+            Vec3f pos = soExternalValueAccesser::getPrevRoughPos(object);
+            if (pos.m_y < g_aiMgr->m_areaTop && pos.m_y > g_aiMgr->m_areaBottom) {
+                if (attack.getPower(0, false) < 12.0f) {
+                    p1.m_x = pos.m_x - 15.0f;
+                    p2.m_x = pos.m_x + 15.0f;
+                    p1.m_y = pos.m_y - 30.0f;
+                    p2.m_y = pos.m_y + 30.0f;
+                } else {
+                    float size = 5.0f + attack.getSize(0);
+                    p1.m_x = pos.m_x - size;
+                    p2.m_x = pos.m_x + size;
+                    p1.m_y = pos.m_y - 45.0f;
+                    p2.m_y = pos.m_y + size;
+                }
+                mgr->setDangerZone(&p1, &p2, -1, true, 4);
+            }
+        }
+        break;
+    case 0x24:
+        for (i = 0;; i++) {
+            gfTask* task = scheduler->getTask(gfTask::Category_Ground, i);
+            if (task == NULL) break;
+            if (!task->isAlive()) continue;
+            StageObject* object = dynamic_cast<StageObject*>(task);
+            if (object == NULL) continue;
+            if (soExternalValueAccesser::getModuleAccesser(object)->getCollisionAttackModule().isAttack(0, false)) {
+                g_aiMgr->m_unk386 = 1;
+                break;
+            }
+        }
+        break;
+    }
+    if (merged) {
+        int zone = mgr->setDangerZone(&mergedP1, &mergedP2, -1, true, 0);
+        mgr->setDangerTeam(zone, mergedTeam);
+        mgr->setDangerAttr(zone, 2);
+    }
 }

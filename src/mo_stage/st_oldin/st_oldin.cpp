@@ -27,22 +27,13 @@
 #include <st_oldin/st_oldin.h>
 
 // Unnamed helpers the stage calls directly (see st_dxcorneria.cpp for the grMadein ones).
-// efScreen: ends a fill requested with requestFill (HYPOTHESIS: fades it out over `frames`).
-extern "C" void fn_8005E3C8(efScreen* screen, efScreenHandle* handle, float frames);
 // Matrix helpers of sora/mt (see mt_matrix.cpp).
 extern "C" void fn_8003F074(Matrix* mtx, float x, float y, float z);
 
 stClassInfoImpl<Stages::Oldin, stOldin> stOldin::bss_loc_14;
 
-// The values the stage is tuned with, preceded by the word the coroutine tags of the stage start with.
-struct stOldinStatics {
-    int m_noTag;
-    stOldinParam m_param;
-};
-static stOldinStatics sStatics = {
-    0,
-    {900.0f, 600.0f, 1200.0f, 0.6666667f, 180.0f, {5.0f, 2.0f, 2.0f, 1.0f}, 75.0f, 20.0f, 900.0f, 1200.0f},
-};
+// The values the stage is tuned with.
+static stOldinParam sParam = {900.0f, 600.0f, 1200.0f, 0.6666667f, 180.0f, {5.0f, 2.0f, 2.0f, 1.0f}, 75.0f, 20.0f, 900.0f, 1200.0f};
 
 // The native code reads the translation of a node matrix z, y, x (the registers of the three values then run upwards from z).
 #define OLDIN_VEC3F_FROM_MTX(name, mtx)    \
@@ -51,23 +42,32 @@ static stOldinStatics sStatics = {
     float name##X = (mtx).m[0][3];         \
     Vec3f name(name##X, name##Y, name##Z)
 
-// The coroutine markers of the enemies and the bridge (see NEWPORK_SAVE in st_newpork.cpp). The marker of the last
-// state of a coroutine has the value 2.
-#define OLDIN_SAVE(seq, lineNumber, tagValue) \
-    {                                         \
-        static int sTag = (tagValue);         \
-        (seq).m_tag = sTag;                   \
-        (seq).m_line = (lineNumber);          \
+// The same for a vector that was declared before.
+#define OLDIN_SET_VEC3F_FROM_MTX(name, mtx) \
+    {                                       \
+        float z = (mtx).m[2][3];            \
+        float y = (mtx).m[1][3];            \
+        float x = (mtx).m[0][3];            \
+        (name).m_x = x;                     \
+        (name).m_y = y;                     \
+        (name).m_z = z;                     \
     }
 
+// The coroutine markers of the enemies and the bridge (see NEWPORK_SAVE in st_newpork.cpp). The marker of the last
+// state of a coroutine has the value 2.
+#define OLDIN_SAVE(seq, lineNumber, tagValue) (seq) = stOldinSeq((tagValue), (lineNumber));
+
 // Parks a ground far below the stage (its first node matrix is moved to (0, -1000, 0)).
-#define OLDIN_PARK(ground)                                                          \
-    {                                                                               \
-        Vec3f parked(0.0f, -1000.0f, 0.0f);                                         \
-        grNodeCallbackData* data = (ground)->m_calcWorldCallBack.m_nodeCallbackDatas; \
-        data->m_matrix.m[0][3] = parked.m_x;                                        \
-        data->m_matrix.m[1][3] = parked.m_y;                                        \
-        data->m_matrix.m[2][3] = parked.m_z;                                        \
+// MATCH-ONLY: every park has a position of its own; the grounds that are parked together declare theirs in reverse order.
+#define OLDIN_PARK(ground, pos)                                                         \
+    {                                                                                   \
+        (pos).m_x = 0.0f;                                                               \
+        (pos).m_y = -1000.0f;                                                           \
+        (pos).m_z = 0.0f;                                                               \
+        Matrix& nodeMtx = (ground)->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix;  \
+        nodeMtx.m[0][3] = (pos).m_x;                                                    \
+        nodeMtx.m[1][3] = (pos).m_y;                                                    \
+        nodeMtx.m[2][3] = (pos).m_z;                                                    \
     }
 
 // Restarts the first motion of a ground at a given frame.
@@ -84,10 +84,10 @@ stOldin* stOldin::create() {
 }
 
 stOldin::stOldin()
-    : stMelee("stOldin", Stages::Oldin), m_lordSeq(sStatics.m_noTag), m_kingMtx(true), m_lordMtx(true),
-      m_lordNodeMtx(true), m_lordSubject(0, 1), m_kingSeq(sStatics.m_noTag), m_bulblinSeq(sStatics.m_noTag),
-      m_bulblinMtx(true), m_bulblinNodeMtx(true), m_taruSeq(sStatics.m_noTag), m_taruSubject(0, 1),
-      m_bridgeSeq(sStatics.m_noTag), m_portalSubject(0, 1), m_bridgeSubject(0, 1) {
+    : stMelee("stOldin", Stages::Oldin), m_lordSeq(), m_kingMtx(true), m_lordMtx(true),
+      m_lordNodeMtx(true), m_lordSubject(0, 1), m_kingSeq(), m_bulblinSeq(),
+      m_bulblinMtx(true), m_bulblinNodeMtx(true), m_taruSeq(), m_taruSubject(0, 1),
+      m_bridgeSeq(), m_portalSubject(0, 1), m_bridgeSubject(0, 1) {
     reinterpret_cast<s8&>(m_screenHandle) = -1;
     m_param = NULL;
     m_ground = NULL;
@@ -172,7 +172,7 @@ bool stOldin::loading() {
 void stOldin::createObj() {
     testStageParamInit(m_fileData, 10);
     testStageDataInit(m_fileData, 0x14, 0x34);
-    m_param = &sStatics.m_param;
+    m_param = &sParam;
 
     m_ground = grOldin::create(0, "", "grOldinGround");
     if (m_ground != NULL) {
@@ -358,37 +358,45 @@ void stOldin::createObj() {
     m_portalSubject.clear();
     m_bridgeSubject.clear();
 
-    m_kingSeq.m_tag = sStatics.m_noTag;
-    m_kingSeq.m_line = 0;
+    m_kingSeq = stOldinSeq();
     m_kingSide = 1;
     m_kingLastSide = 0;
-    m_lordActive = 0;
-    m_lordBullbo->setVisibility(0);
-    m_lordBullbo->setEnableCollisionStatus(false);
-    OLDIN_PARK(m_lordBullbo);
-    OLDIN_PARK(m_lordBullboHit);
-    m_lordBullboHit->endEntity();
-    m_kingBulblin->setVisibility(0);
-    m_kingBulblin->setEnableCollisionStatus(false);
-    OLDIN_PARK(m_kingBulblin);
-    OLDIN_PARK(m_kingBulblinHit);
-    m_kingBulblinHit->endEntity();
-    m_lordSubject.m_state = 1;
-    m_bulblinActive = 0;
-    m_bulblinLanded = 0;
-    m_bulblin->setVisibility(0);
-    m_bulblin->setEnableCollisionStatus(false);
-    OLDIN_PARK(m_bulblin);
-    OLDIN_PARK(m_bulblinHit);
-    m_bulblinHit->endEntity();
-    m_bulblinHp = m_param->m_bulblinHp;
-    m_bulblinHits = 0;
-    m_taruActive = 0;
-    m_taru->setVisibility(0);
-    m_taru->setEnableCollisionStatus(false);
-    OLDIN_PARK(m_taru);
-    OLDIN_PARK(m_taruAttack);
-    m_taruSubject.m_state = 1;
+    {
+        Vec3f kingHitPos, kingPos, lordHitPos, lordPos;
+        m_lordActive = 0;
+        m_lordBullbo->setVisibility(0);
+        m_lordBullbo->setEnableCollisionStatus(false);
+        OLDIN_PARK(m_lordBullbo, lordPos);
+        OLDIN_PARK(m_lordBullboHit, lordHitPos);
+        m_lordBullboHit->endEntity();
+        m_kingBulblin->setVisibility(0);
+        m_kingBulblin->setEnableCollisionStatus(false);
+        OLDIN_PARK(m_kingBulblin, kingPos);
+        OLDIN_PARK(m_kingBulblinHit, kingHitPos);
+        m_kingBulblinHit->endEntity();
+        m_lordSubject.m_state = 1;
+    }
+    {
+        Vec3f bulblinHitPos, bulblinPos;
+        m_bulblinActive = 0;
+        m_bulblinLanded = 0;
+        m_bulblin->setVisibility(0);
+        m_bulblin->setEnableCollisionStatus(false);
+        OLDIN_PARK(m_bulblin, bulblinPos);
+        OLDIN_PARK(m_bulblinHit, bulblinHitPos);
+        m_bulblinHit->endEntity();
+        m_bulblinHp = m_param->m_bulblinHp;
+        m_bulblinHits = 0;
+    }
+    {
+        Vec3f taruAttackPos, taruPos;
+        m_taruActive = 0;
+        m_taru->setVisibility(0);
+        m_taru->setEnableCollisionStatus(false);
+        OLDIN_PARK(m_taru, taruPos);
+        OLDIN_PARK(m_taruAttack, taruAttackPos);
+        m_taruSubject.m_state = 1;
+    }
     m_bridgeActive = 0;
     m_bridge->startEntity();
     m_bridge->setEnableCollisionStatus(true);
@@ -425,15 +433,16 @@ void stOldin::update(float deltaFrame) {
 }
 
 // Lord Bullbo rides in with King Bulblin on his back; `full` is false when the ride is only restarted.
-void stOldin::LordBullboStart(Matrix* matrix, bool full) {
+void stOldin::LordBullboStart(const Matrix* matrix, bool full) {
     if (full) {
         m_lordActive = 1;
-        m_lordSeq.m_tag = sStatics.m_noTag;
-        m_lordSeq.m_line = 0;
+        m_lordSeq = stOldinSeq();
         m_lordBullboHit->startEntity();
         m_kingBulblinHit->startEntity();
         m_lordTimer = 0.0f;
-        m_soundLordTimer = 180.0f + (20.0f - 40.0f * randf());
+        float rnd = 40.0f * randf();
+        rnd = 20.0f - rnd;
+        m_soundLordTimer = 180.0f + rnd;
         m_soundLordRoar = 0;
         m_soundLordRumble = playSeBasic(snd_se_stage_Oldin_rumble, 0.0f);
     }
@@ -467,7 +476,9 @@ void stOldin::LordBullboUpdate(float deltaFrame) {
     if (m_lordActive) {
         m_soundLordTimer -= deltaFrame;
         if (m_soundLordTimer <= 0.0f) {
-            m_soundLordTimer = 180.0f + (20.0f - 40.0f * randf());
+            float rnd = 40.0f * randf();
+            rnd = 20.0f - rnd;
+            m_soundLordTimer = 180.0f + rnd;
             m_soundLordRoar = 0;
             int index = randi(3);
             if ((u32)index >= 2) {
@@ -508,18 +519,20 @@ void stOldin::LordBullboUpdate(float deltaFrame) {
                 highCorner.m_y += highSize.m_y;
                 g_aiMgr->setDangerZone(&lowCorner, &highCorner, -1, false, false);
 
+                // MATCH-ONLY: the locals of the barrel throw come after the ones of the rest of the state, which are declared here.
+                Vec3f barrelPos, quakePos, kingHitPos;
                 Matrix lordHitMtx = m_lordNodeMtx;
+                Matrix kingHitMtx(true);
                 fn_8003F074(&lordHitMtx, m_lordHitOffset.m_x, m_lordHitOffset.m_y, m_lordHitOffset.m_z);
                 m_lordBullboHit->setMatrix(&lordHitMtx, false);
 
                 // King Bulblin throws a barrel when he is about to pass the middle of the stage.
                 if (m_barrel == 1 && m_taruActive == 0) {
-                    OLDIN_VEC3F_FROM_MTX(barrelPos, m_lordNodeMtx);
+                    OLDIN_SET_VEC3F_FROM_MTX(barrelPos, m_lordNodeMtx);
                     if ((m_kingSide == 1 && -140.0f <= barrelPos.m_x && barrelPos.m_x <= -40.0f) ||
                         (m_kingSide == 0 && 40.0f <= barrelPos.m_x && barrelPos.m_x <= 140.0f)) {
                         m_taruActive = 1;
-                        m_taruSeq.m_tag = sStatics.m_noTag;
-                        m_taruSeq.m_line = 0;
+                        m_taruSeq = stOldinSeq();
                         Matrix taruMtx = m_lordNodeMtx;
                         Vec3f taruPos(taruMtx.m[0][3], 0.0f, taruMtx.m[2][3]);
                         taruMtx.m[0][3] = taruPos.m_x;
@@ -532,7 +545,7 @@ void stOldin::LordBullboUpdate(float deltaFrame) {
                 }
 
                 m_kingBulblin->setMatrix(&m_lordNodeMtx, false);
-                Matrix kingHitMtx = m_lordNodeMtx;
+                kingHitMtx = m_lordNodeMtx;
                 fn_8003F074(&kingHitMtx, m_kingHitOffset.m_x, m_kingHitOffset.m_y, m_kingHitOffset.m_z);
                 m_kingBulblinHit->setMatrix(&kingHitMtx, false);
 
@@ -543,7 +556,7 @@ void stOldin::LordBullboUpdate(float deltaFrame) {
                     m_lordHits = 1;
                     m_kingBulblin->setMotion(1);
                     OLDIN_SET_FRAME(m_kingBulblin, 0.0f);
-                    OLDIN_PARK(m_kingBulblinHit);
+                    OLDIN_PARK(m_kingBulblinHit, kingHitPos);
                     m_kingBulblinHit->endEntity();
                     m_lordBullboHit->endEntity();
                     m_lordTimer = 120.0f;
@@ -557,29 +570,30 @@ void stOldin::LordBullboUpdate(float deltaFrame) {
                     if (anim != NULL) {
                         float last = (float)anim->getFrameCount();
                         if (anim->getFrame() >= last) {
-                            if ((u32)(++m_lordHits) > 1) {
+                            if ((u32)(++m_lordHits) <= 1) {
+                                anim->setFrame(0.0f);
+                            } else {
                                 m_lordHits = 0;
                                 m_kingBulblin->setMotion(0);
                                 m_kingBulblin->startEntityAutoLoop();
                                 OLDIN_SET_FRAME(m_kingBulblin, 0.0f);
-                            } else {
-                                anim->setFrame(0.0f);
                             }
+                        }
+                    }
+
+                    if (0.0f < m_lordTimer) {
+                        m_lordTimer -= deltaFrame;
+                        if (m_lordTimer <= 0.0f) {
+                            m_lordTimer = 0.0f;
+                            m_kingBulblinHit->startEntity();
+                            m_lordBullboHit->startEntity();
                         }
                     }
                 }
 
-                if (0.0f < m_lordTimer) {
-                    m_lordTimer -= deltaFrame;
-                    if (m_lordTimer <= 0.0f) {
-                        m_lordTimer = 0.0f;
-                        m_kingBulblinHit->startEntity();
-                        m_lordBullboHit->startEntity();
-                    }
-                }
-
-                OLDIN_VEC3F_FROM_MTX(quakePos, m_lordNodeMtx);
-                if (__fabsf(quakePos.m_x) < 455.0f) {
+                OLDIN_SET_VEC3F_FROM_MTX(quakePos, m_lordNodeMtx);
+                float distance = __fabs(quakePos.m_x);
+                if (distance < 455.0f) {
                     gfModelAnimation* anim = m_lordBullbo->m_modelAnims[0];
                     if (anim != NULL) {
                         float frame = anim->getFrame();
@@ -599,18 +613,21 @@ void stOldin::LordBullboUpdate(float deltaFrame) {
                     OLDIN_SAVE(m_lordSeq, 0x38D, 1);
                 } else {
                     // Lord Bullbo left the stage.
-                    m_lordActive = 0;
-                    m_lordBullbo->setVisibility(0);
-                    m_lordBullbo->setEnableCollisionStatus(false);
-                    OLDIN_PARK(m_lordBullbo);
-                    OLDIN_PARK(m_lordBullboHit);
-                    m_lordBullboHit->endEntity();
-                    m_kingBulblin->setVisibility(0);
-                    m_kingBulblin->setEnableCollisionStatus(false);
-                    OLDIN_PARK(m_kingBulblin);
-                    OLDIN_PARK(m_kingBulblinHit);
-                    m_kingBulblinHit->endEntity();
-                    m_lordSubject.m_state = 1;
+                    {
+                        Vec3f kingHitPos, kingPos, lordHitPos, lordPos;
+                        m_lordActive = 0;
+                        m_lordBullbo->setVisibility(0);
+                        m_lordBullbo->setEnableCollisionStatus(false);
+                        OLDIN_PARK(m_lordBullbo, lordPos);
+                        OLDIN_PARK(m_lordBullboHit, lordHitPos);
+                        m_lordBullboHit->endEntity();
+                        m_kingBulblin->setVisibility(0);
+                        m_kingBulblin->setEnableCollisionStatus(false);
+                        OLDIN_PARK(m_kingBulblin, kingPos);
+                        OLDIN_PARK(m_kingBulblinHit, kingHitPos);
+                        m_kingBulblinHit->endEntity();
+                        m_lordSubject.m_state = 1;
+                    }
                     stopSeBasic(m_soundLordRumble, 0.5f);
                     OLDIN_SAVE(m_lordSeq, 0x398, 2);
                 }
@@ -630,8 +647,13 @@ void stOldin::KingBlublinUpdate(float deltaFrame) {
             case 0x3AB:
                 m_kingTimer = m_param->m_kingStartWait;
             wait:
-                if (m_param->m_kingChance < 1.0f * randf()) {
-                    goto bridge;
+                {
+                    float rnd = randf();
+                    float range = 1.0f;
+                    rnd = range * rnd;
+                    if (m_param->m_kingChance < rnd) {
+                        goto bridge;
+                    }
                 }
                 // FALL-THROUGH
             case 0x3BF:
@@ -663,7 +685,10 @@ void stOldin::KingBlublinUpdate(float deltaFrame) {
                     m_kingSide = (m_kingSide == 0);
                 } else {
                     m_kingLastSide = m_kingSide;
-                    m_kingSide = (1.0f * randf() <= 0.5f);
+                    float rnd = randf();
+                    float range = 1.0f;
+                    rnd = range * rnd;
+                    m_kingSide = (rnd <= 0.5f);
                 }
                 playSeBasic(snd_se_stage_Oldin_horn, m_kingSide ? 0.75f : -0.75f);
                 // FALL-THROUGH
@@ -716,8 +741,7 @@ void stOldin::KingBlublinUpdate(float deltaFrame) {
                     m_bulblinMtx = m_kingMtx;
                     m_bulblinNodeMtx = m_kingMtx;
                     m_bulblinActive = 1;
-                    m_bulblinSeq.m_tag = sStatics.m_noTag;
-                    m_bulblinSeq.m_line = 0;
+                    m_bulblinSeq = stOldinSeq();
                     m_bulblin->startEntity();
                     m_bulblin->setVisibility(1);
                     m_bulblinHit->startEntity();
@@ -767,7 +791,7 @@ void stOldin::BulblinUpdate(float deltaFrame) {
                 return;
             case 0x4DB:
                 OLDIN_SAVE(m_bulblinSeq, 0x4DC, 1);
-                // FALL-THROUGH
+                return;
             case 0x4DC:
             case 0x52A:
             walk:
@@ -777,9 +801,9 @@ void stOldin::BulblinUpdate(float deltaFrame) {
                     goto hurt;
                 } else {
                     OLDIN_VEC3F_FROM_MTX(probe, m_bulblinNodeMtx);
-                    if (-100.0f <= probe.m_y && -208.0 <= probe.m_x && probe.m_x <= 200.0f) {
+                    if (-100.0f <= probe.m_y && -200.0 <= probe.m_x && probe.m_x <= 200.0f) {
+                        probe.m_y += 2.0f;
                         probe.m_z = 0.0f;
-                        probe.m_y = probe.m_y + 2.0f;
                         Vec3f direction(0.0f, -10.0f, 0.0f);
                         Vec3f hitPos;
                         Vec3f hitNormal;
@@ -803,12 +827,14 @@ void stOldin::BulblinUpdate(float deltaFrame) {
                 m_bulblinHit->setMatrix(&m_bulblinNodeMtx, false);
                 {
                     OLDIN_VEC3F_FROM_MTX(pos, m_bulblinNodeMtx);
-                    if (__fabsf(pos.m_x) < 455.0f) {
+                    double wide = __fabs(pos.m_x);
+                    float distance = wide;
+                    if (distance < 455.0f) {
                         gfModelAnimation* anim = m_bulblin->m_modelAnims[0];
                         if (anim != NULL) {
-                            float last = (float)anim->getFrameCount();
-                            if (anim->getFrame() >= last) {
-                                m_bulblinMtx = m_bulblinNodeMtx;
+                            if (anim->getFrame() >= (float)anim->getFrameCount()) {
+                                // The walk restarts from where the Bulblin is now (both matrices are set, like on a new ride).
+                                m_bulblinNodeMtx = m_bulblinMtx = m_bulblinNodeMtx;
                                 m_bulblinHit->startEntity();
                                 m_bulblin->setMatrix(&m_bulblinMtx, false);
                                 m_bulblin->setMotion(0);
@@ -846,9 +872,9 @@ void stOldin::BulblinUpdate(float deltaFrame) {
             case 0x55B: {
                 gfModelAnimation* anim = m_bulblin->m_modelAnims[0];
                 if (anim != NULL) {
-                    float last = (float)anim->getFrameCount();
-                    if (anim->getFrame() >= last) {
-                        m_bulblinMtx = m_bulblinNodeMtx;
+                    if (anim->getFrame() >= (float)anim->getFrameCount()) {
+                        // The walk restarts from where the Bulblin is now (both matrices are set, like on a new ride).
+                        m_bulblinNodeMtx = m_bulblinMtx = m_bulblinNodeMtx;
                         m_bulblinHit->startEntity();
                         m_bulblin->setMatrix(&m_bulblinMtx, false);
                         m_bulblin->setMotion(0);
@@ -902,8 +928,7 @@ void stOldin::BulblinUpdate(float deltaFrame) {
                 m_bulblin->setMatrix(&m_bulblinNodeMtx, false);
                 gfModelAnimation* anim = m_bulblin->m_modelAnims[0];
                 if (anim != NULL) {
-                    float last = (float)anim->getFrameCount();
-                    if (anim->getFrame() >= last) {
+                    if (anim->getFrame() >= (float)anim->getFrameCount()) {
                         goto landed;
                     }
                 }
@@ -936,15 +961,18 @@ void stOldin::BulblinUpdate(float deltaFrame) {
                 return;
             }
             despawn:
-                m_bulblinActive = 0;
-                m_bulblinLanded = 0;
-                m_bulblin->setVisibility(0);
-                m_bulblin->setEnableCollisionStatus(false);
-                OLDIN_PARK(m_bulblin);
-                OLDIN_PARK(m_bulblinHit);
-                m_bulblinHit->endEntity();
-                m_bulblinHp = m_param->m_bulblinHp;
-                m_bulblinHits = 0;
+                {
+                    Vec3f bulblinHitPos, bulblinPos;
+                    m_bulblinActive = 0;
+                    m_bulblinLanded = 0;
+                    m_bulblin->setVisibility(0);
+                    m_bulblin->setEnableCollisionStatus(false);
+                    OLDIN_PARK(m_bulblin, bulblinPos);
+                    OLDIN_PARK(m_bulblinHit, bulblinHitPos);
+                    m_bulblinHit->endEntity();
+                    m_bulblinHp = m_param->m_bulblinHp;
+                    m_bulblinHits = 0;
+                }
                 OLDIN_SAVE(m_bulblinSeq, 0x5D2, 2);
                 break;
         }
@@ -954,9 +982,7 @@ void stOldin::BulblinUpdate(float deltaFrame) {
 // The barrel King Bulblin throws: it flies, drops and explodes on the bridge, which starts to break.
 void stOldin::TaruUpdate(float deltaFrame) {
     if (m_taruActive) {
-        Vec2f dangerHigh(40.0f, 70.0f);
-        Vec2f dangerLow(-40.0f, -40.0f);
-        g_aiMgr->setDangerZone(&dangerHigh, &dangerLow, -1, false, false);
+        g_aiMgr->setDangerZone(&Vec2f(40.0f, 70.0f), &Vec2f(-40.0f, -40.0f), -1, false, false);
         switch (m_taruSeq.m_line) {
             case 0:
                 OLDIN_SAVE(m_taruSeq, 0x5FE, 1);
@@ -965,9 +991,9 @@ void stOldin::TaruUpdate(float deltaFrame) {
                 OLDIN_SAVE(m_taruSeq, 0x5FF, 1);
                 return;
             case 0x5FF:
+                m_taruTimer = 120.0f + 60.0f * randf();
                 m_soundTaruThrow = -1;
                 m_soundTaruDrop = -1;
-                m_taruTimer = 120.0f + 60.0f * randf();
                 m_taru->setVisibility(1);
                 m_taruThrown = 0;
                 m_taruSubject.m_state = 0;
@@ -1026,10 +1052,10 @@ void stOldin::TaruUpdate(float deltaFrame) {
                     mtx.m[1][3] = mtx.m[1][3] - 10.0f;
                     m_taruAttack->setMatrix(&mtx, false);
                     m_taru->setVisibility(0);
-                    OLDIN_PARK(m_taru);
+                    Vec3f taruPos;
+                    OLDIN_PARK(m_taru, taruPos);
                     m_bridgeActive = 1;
-                    m_bridgeSeq.m_tag = sStatics.m_noTag;
-                    m_bridgeSeq.m_line = 0;
+                    m_bridgeSeq = stOldinSeq();
                     playSeBasic(snd_se_stage_Oldin_bridge_crash, 0.0f);
                     m_taruTimer = 8.0f;
                 }
@@ -1040,12 +1066,15 @@ void stOldin::TaruUpdate(float deltaFrame) {
                     OLDIN_SAVE(m_taruSeq, 0x660, 1);
                     return;
                 }
-                m_taruActive = 0;
-                m_taru->setVisibility(0);
-                m_taru->setEnableCollisionStatus(false);
-                OLDIN_PARK(m_taru);
-                OLDIN_PARK(m_taruAttack);
-                m_taruSubject.m_state = 1;
+                {
+                    Vec3f taruAttackPos, taruPos;
+                    m_taruActive = 0;
+                    m_taru->setVisibility(0);
+                    m_taru->setEnableCollisionStatus(false);
+                    OLDIN_PARK(m_taru, taruPos);
+                    OLDIN_PARK(m_taruAttack, taruAttackPos);
+                    m_taruSubject.m_state = 1;
+                }
                 OLDIN_SAVE(m_taruSeq, 0x663, 2);
                 break;
         }
@@ -1077,7 +1106,8 @@ void stOldin::BridgeUpdate(float deltaFrame) {
             case 0x6A9: {
                 Matrix mtx(true);
                 m_bridge->getNodeMatrix(&mtx, 0, m_bridgeNode[0]);
-                Vec3f pos(mtx.m[0][3] - 40.0f, mtx.m[1][3], mtx.m[2][3]);
+                OLDIN_VEC3F_FROM_MTX(pos, mtx);
+                pos.m_x -= 40.0f;
                 g_ecMgr->setEffect(ef_ptc_stg_oldin_hashi_crash_1, &pos);
                 OLDIN_SAVE(m_bridgeSeq, 0x6B3, 1);
                 return;
@@ -1139,9 +1169,7 @@ void stOldin::BridgeUpdate(float deltaFrame) {
                 m_portalSubject.m_state = 0;
                 m_portalSubject.m_stateB = 0;
                 GXColor black;
-                black.r = 0;
-                black.g = 0;
-                black.b = 0;
+                black.r = black.g = black.b = 0;
                 black.a = 0x50;
                 GXColor fill = black;
                 int handle = g_efScreen->requestFill(60.0f, 0, 0x80, &fill);
@@ -1165,7 +1193,7 @@ void stOldin::BridgeUpdate(float deltaFrame) {
                 m_bridge->getNodeMatrix(&mtx, 0, m_bridgeNode[2]);
                 OLDIN_VEC3F_FROM_MTX(pos, mtx);
                 g_ecMgr->setEffect(ef_ptc_stg_oldin_hukkatu, &pos);
-                m_portalSubject.m_state = 0;
+                m_bridgeSubject.m_state = 0;
                 m_bridgeTimer = 119.0f;
             }
                 // FALL-THROUGH
@@ -1205,7 +1233,7 @@ void stOldin::BridgeUpdate(float deltaFrame) {
                 }
                 {
                     efScreenHandle handle = m_screenHandle;
-                    fn_8005E3C8(g_efScreen, &handle, 60.0f);
+                    g_efScreen->cancelFill(&handle, 60.0f);
                 }
                 m_bridgeActive = 0;
                 m_bridge->startEntity();
@@ -1237,11 +1265,6 @@ void stOldin::setLordBullboAttack(Vec3f* offset) {
     soCollisionAttackData* attack = m_lordBullboHit->getOverwriteAttackData();
     attack->m_nodeIndex = 0;
     attack->m_power = 15;
-    attack->m_attribute = soCollisionAttackData::Attribute_Cutup;
-    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
-    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_targetLr = 0;
-    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_vector = 35;
     attack->m_reactionEffect = 40;
     attack->m_reactionFix = 0;
@@ -1250,14 +1273,19 @@ void stOldin::setLordBullboAttack(Vec3f* offset) {
     attack->m_offsetPos.m_x = offset->m_x;
     attack->m_offsetPos.m_y = offset->m_y;
     attack->m_offsetPos.m_z = offset->m_z;
+    attack->m_attribute = soCollisionAttackData::Attribute_Cutup;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
+    attack->m_targetLr = 0;
     attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_isDirect = 0;
     attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Kick;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_noScale = 0;
     attack->m_isShieldable = 1;
     attack->m_isReflectable = 0;
     attack->m_isAbsorbable = 0;
-    attack->m_isDirect = 0;
     attack->m_serialHitFrame = 90;
     attack->m_isInvalidInvincible = 0;
     attack->m_isInvalidXlu = 0;
@@ -1277,11 +1305,6 @@ void stOldin::setTaruAttack(Vec3f* offset) {
     soCollisionAttackData* attack = m_taruAttack->getOverwriteAttackData();
     attack->m_nodeIndex = 0;
     attack->m_power = 30;
-    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
-    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
-    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_targetLr = 0;
-    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_vector = 362;
     attack->m_reactionEffect = 50;
     attack->m_reactionFix = 0;
@@ -1290,14 +1313,19 @@ void stOldin::setTaruAttack(Vec3f* offset) {
     attack->m_offsetPos.m_x = offset->m_x;
     attack->m_offsetPos.m_y = offset->m_y;
     attack->m_offsetPos.m_z = offset->m_z;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
+    attack->m_targetLr = 0;
     attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_isDirect = 0;
     attack->m_soundLevel = soCollisionAttackData::Sound_Level_Small;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_None;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_noScale = 0;
     attack->m_isShieldable = 1;
     attack->m_isReflectable = 0;
     attack->m_isAbsorbable = 0;
-    attack->m_isDirect = 0;
     attack->m_serialHitFrame = 60;
     attack->m_isInvalidInvincible = 0;
     attack->m_isInvalidXlu = 0;
@@ -1318,11 +1346,6 @@ void stOldin::setBridgeAttack() {
     soCollisionAttackData* attack = m_bridgeAttack->getOverwriteAttackData();
     attack->m_nodeIndex = 0;
     attack->m_power = 0;
-    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
-    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
-    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_targetLr = 0;
-    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_vector = 90;
     attack->m_reactionEffect = 50;
     attack->m_reactionFix = 100;
@@ -1331,14 +1354,19 @@ void stOldin::setBridgeAttack() {
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
+    attack->m_targetLr = 0;
     attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_isDirect = 0;
     attack->m_soundLevel = soCollisionAttackData::Sound_Level_Small;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_None;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_noScale = 0;
     attack->m_isShieldable = 0;
     attack->m_isReflectable = 0;
     attack->m_isAbsorbable = 0;
-    attack->m_isDirect = 0;
     attack->m_serialHitFrame = 60;
     attack->m_isInvalidInvincible = 1;
     attack->m_isInvalidXlu = 1;

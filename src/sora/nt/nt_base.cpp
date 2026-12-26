@@ -184,9 +184,7 @@ extern "C" void fn_801473A0(void) {
     lbl_805A03D0 = 0;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_80146E44 {
-
+// The four mutexes from lbl_8049EC30 on.
 struct NtMutexes {
     OSMutex m0;
     OSMutex m1;
@@ -194,43 +192,16 @@ struct NtMutexes {
     OSMutex m3;
 };
 
-extern "C" NtMutexes lbl_8049EC30;
-extern "C" OSCond lbl_805A03C8;
-extern "C" signed char lbl_805A03D0;
-extern "C" s32 lbl_805A03D4;
-extern "C" unsigned char lbl_805A0418[8];
-extern "C" s32 gUnk805a03d8;
-extern "C" s32 g_NtMatchingStatus;
-extern "C" s32 lbl_805A03E0;
-extern "C" unsigned char lbl_805A03E4;
-extern "C" s32 lbl_805A03FC;
-extern "C" s32 lbl_805A0400;
-extern "C" s32 lbl_805A0404;
-extern "C" unsigned char lbl_805A0408;
-extern "C" unsigned char lbl_805A0409;
-extern "C" unsigned char lbl_805A0410[4];
-extern "C" unsigned char lbl_805A0414;
-extern "C" unsigned char lbl_805A0415;
 extern "C" unsigned char lbl_8059E742;
 extern "C" unsigned char lbl_8059E743;
 extern "C" unsigned char lbl_8059E744;
 extern "C" unsigned char lbl_8059E745;
-extern "C" s32 g_NtAIDBitmap;
-extern "C" s32 lbl_805A03E8;
-extern "C" s32 lbl_805A03EC;
-extern "C" s32 lbl_805A03F0;
-extern "C" s32 lbl_805A03F4;
-extern "C" s32 lbl_805A0428;
-extern "C" mtRand lbl_805A0420;
-
-extern "C" {
-void init__6mtRandFl(mtRand*, u32);
-}
+extern "C" NtMutexes lbl_8049EC30;
+extern "C" void init__6mtRandFl(mtRand*, u32);
 
 #pragma push
 #pragma opt_propagation off
-// TODO: clean up, give variables real names
-extern "C" void fn_80146E44(void) {
+void NtBase::clearWork() {
     NtMutexes* base = &lbl_8049EC30;
     OSMutex NtMutexes::*first = &NtMutexes::m0;
     lbl_805A03D0 = 0;
@@ -261,9 +232,8 @@ extern "C" void fn_80146E44(void) {
     lbl_805A03EC = 0;
     lbl_805A03F0 = 0;
     lbl_805A03F4 = 0;
-    lbl_805A0428 = 0;
+    lbl_805A0428[0] = 0;
     init__6mtRandFl(&lbl_805A0420, OSGetTick());
 }
 #pragma pop
-}
 

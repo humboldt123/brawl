@@ -121,7 +121,8 @@ void ftLinkStatusUniqProcessFinal::execFixPos(soModuleAccesser* moduleAccesser) 
         data.m_unk14b = 1;
         data.m_unk14c = 0;
         data.m_unk14e = 1;
-        data.m_unk14d = 0;
+        data.m_logLife = 0;
+        data.m_isNoTeam = 0;
         data.m_unk14e = 1;
         data.m_unk14f = 0;
         moduleAccesser->getCollisionSearchModule().set(0, 0, &data);

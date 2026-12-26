@@ -39,7 +39,7 @@ public:
 static_assert(sizeof(soWorkManageModule) == 8, "Class is wrong size!");
 
 class soWorkManageModuleImpl : public soWorkManageModule, public soLockable, public soAnimCmdEventObserver {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soWorkManageModuleImpl(soModuleAccesser* acc, void* paramAccesser);
 #ifdef FT_MODULE_BUILDER
@@ -82,11 +82,11 @@ public:
     virtual bool isObserv(char unk1);
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
 
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(IT_ITEM_OBSERVER_CTORS)
     char m_unkPad[4]; // HYPOTHESIS: sizeof(soWorkManageModuleImpl) is 0x34 in the REL builder
 #endif
 };
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(IT_ITEM_OBSERVER_CTORS)
 static_assert(sizeof(soWorkManageModuleImpl) == 52, "Class is wrong size!");
 #else
 static_assert(sizeof(soWorkManageModuleImpl) == 48, "Class is wrong size!");

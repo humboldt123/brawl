@@ -9,7 +9,7 @@ public:
     virtual void setUpMtxFinal();
     virtual void setUpSkinningMtx();
     virtual void clearSetUpMtx();
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, s8, nw4r::g3d::ResFile, const char*, const char*, s16 mdlResId, void*, u8 loupeNo, int priorityDrawXlu);
+    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32 kind, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo, int priorityDrawXlu);
     virtual void destructInstance();
     virtual void activate();
     virtual void deactivate();
@@ -75,11 +75,7 @@ public:
     virtual void setNodeVisibility(u32 nodeId, bool visibility, bool);
     virtual void setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility);
     virtual void setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility, bool);
-#ifdef SO_MODEL_CHANGE_MATERIAL_TEX_DATA
     virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFileData*);
-#else
-    virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFile);
-#endif
     virtual void initVirtualNode(int, u32, u32, void*, Matrix*);
     virtual void setVirtualNodeUpdate(u32 virtualNodeIndex, bool);
     virtual bool isAddEnvMapMat();

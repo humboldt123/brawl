@@ -13,6 +13,7 @@ class soArchiveDb {
 public:
     static utArchiveManager* getManager(u32 index);
     static bool create(u32 index, u32 size);
+    static void release(u32 index);
 
     // The task that drives every created archive manager (created with the first manager).
     class Processer : public gfTask {

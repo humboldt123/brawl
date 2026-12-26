@@ -7,6 +7,25 @@
 #include <gm/gm_global_mode_melee.h>
 #include <types.h>
 
+#ifdef MU_SELCHAR_UNIT_DECLS
+// HYPOTHESIS: a player (0x5C bytes) and an area (4 bytes) of gmSelCharData as blocks that start at the data itself (0x0);
+// both have no name in the maps.
+struct unk0Player {
+    u8 _padK;
+    u8 m_state;                 // 0x1
+    u8 _padL[0x3];
+    u8 m_colorFileNo;           // 0x5
+    u8 _padM[0x5];
+    u8 m_teamNo;                // 0xB
+    u8 _padN[0x50];
+};
+struct unk0Area {
+    u8 _padI[0x2];
+    u8 m_charKind;              // 0x2
+    u8 _padJ;
+};
+#endif
+
 struct gmSelCharData {
     union {
         struct {
@@ -57,6 +76,10 @@ struct gmSelCharData {
                 u16 m_unk2;             // 0x2
             } m_areas[7];               // 0x0A
         };
+        // HYPOTHESIS: the data as blocks of the size of a player (the players are the blocks from 2 on), and as blocks of
+        // the size of an area (the areas start in the middle of block 2). muSelectStageTask::dispMelee walks both.
+        unk0Player m_playerBlocks[2];
+        unk0Area m_areaBlocks[2];
 #endif
     };
     gmPlayerInitData m_playersInitData[MAX_PLAYERS];

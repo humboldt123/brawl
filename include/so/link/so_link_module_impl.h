@@ -388,6 +388,7 @@ public:
     // The layout of the sora_melee link units (verified against the constructor and the accessors).
     StageObject* getOwner();
     void onUnlink(int id);
+    void onNotifyEvent(soLinkModuleImpl* sender, soLinkEventArgs* args, int linkNo);
 
     utList m_nodes;                           // 0x14: the child ends linked to this module
     utList m_parents;                         // 0x20: the parent ends this module is linked to

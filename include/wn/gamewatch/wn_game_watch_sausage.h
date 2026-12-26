@@ -14,13 +14,14 @@ struct wnGameWatchSausageSpeed {
     float m_rotSpeed;
 };
 
-// The parameter record reached through the article data +0x34: one float, two ints, then the launch table.
+// The parameter record reached through the article data +0x34: one float, two ints, then the launch table and its length.
 // HYPOTHESIS: meaning of the scalar parameters.
 struct wnGameWatchSausageParam {
     float unk0;
     s32 unk4;
     s32 unk8;
     const wnGameWatchSausageSpeed* m_speeds; // +0xC
+    u32 m_speedNum;                          // +0x10
 };
 
 #ifdef WN_WEAPON_BUILDER

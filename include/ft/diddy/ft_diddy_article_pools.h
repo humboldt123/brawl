@@ -15,16 +15,56 @@ struct wnDiddyBarrelData;
 struct wnDiddyPeanutsData;
 struct wnDiddyExplosionData;
 
-// The peanut popgun (the class is in sora_melee). Opaque shell: the full class is a weapon builder that cannot coexist with this unit.
-class wnDiddyGun : public Weapon {
-    u8 m_unreconstructed[0x1CB4 - sizeof(Weapon)];
+// The popgun's observer lists call their shared sora_melee destructors (as in ft_snake_article_pools.h).
+template <> class soEventUnitWithWorkArea<soStatusEventObserver, 16> : public soEventUnitImpl<soStatusEventObserver> {
+    soInstanceManagerFullPropertyVector<soStatusEventObserver*, 16> m_observerList;
 public:
-    wnDiddyGun(s32 articleId, const wnArticleBuildInfo& info, const wnDiddyGunData* data);
-    virtual ~wnDiddyGun();
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soStatusEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
 };
+template <> class soEventUnitWithWorkArea<soAnimCmdEventObserver, 32> : public soEventUnitImpl<soAnimCmdEventObserver> {
+    soInstanceManagerFullPropertyVector<soAnimCmdEventObserver*, 32> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soAnimCmdEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soLinkEventObserver, 2> : public soEventUnitImpl<soLinkEventObserver> {
+    soInstanceManagerFullPropertyVector<soLinkEventObserver*, 2> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soLinkEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soModelEventObserver, 5> : public soEventUnitImpl<soModelEventObserver> {
+    soInstanceManagerFullPropertyVector<soModelEventObserver*, 5> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soModelEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soArticleEventObserver, 2> : public soEventUnitImpl<soArticleEventObserver> {
+    soInstanceManagerFullPropertyVector<soArticleEventObserver*, 2> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soArticleEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+
+// The peanut popgun: the complete type, because this unit keeps a weak copy of its teardown.
+#define WN_WEAPON_BUILDER
+#define WN_ARTICLE_NATIVE_BUILDERS
+#define WN_SHARED_ARRAYS_1
+#define WN_WEAPON_NO_COMMON_ENERGIES // no kinetic module, so the weapon builder adds no energies
+#define WN_DIDDY_GUN_FIGHTER_TU
+#include <wn/wn_module_accesser_builder.h>
+FT_DOL_ARRAY_VECTOR(soStatusUniqProcess*, 3); // the popgun's status list is torn down by sora_melee's copy
+#include <wn/diddy/wn_diddy_gun.h>
+#undef WN_ARTICLE_NATIVE_BUILDERS // the fighter's own builders keep their out-of-line teardown (ft/builder/ft_builder_noinline.h)
 static_assert(sizeof(wnDiddyGun) == 0x1CB4, "wnDiddyGun layout is wrong!");
 
-// The barrel rocket (the class is in the REL, wn_diddy_barrel). Opaque shell for the same reason.
+// The barrel rocket (the class is in the REL, wn_diddy_barrel). Opaque shell: this unit only calls the full class.
 class wnDiddyBarrel : public Weapon {
     u8 m_unreconstructed[0x25F0 - sizeof(Weapon)];
 public:

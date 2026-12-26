@@ -67,14 +67,6 @@ void wnSamusCShotStatusUniqProcess::initStatus(soModuleAccesser* moduleAccesser)
     }
 }
 
-// Kills the effect whose id is held in work int 0x10000006, unless the next status is in 1..8.
-void wnSamusCShotStatusUniqProcess::exitStatus(soModuleAccesser* moduleAccesser, int nextStatus) {
-    if (nextStatus >= 9 || nextStatus < 1) {
-        int effectId = moduleAccesser->getWorkManageModule().getInt(0x10000006);
-        moduleAccesser->getEffectModule().kill(effectId, true, true);
-    }
-}
-
 void wnSamusCShotStatusUniqProcess::execFixPos(soModuleAccesser* moduleAccesser) {
     int status = moduleAccesser->getStatusModule().getStatusKind();
     ecMgr* effectManager;
@@ -96,5 +88,13 @@ void wnSamusCShotStatusUniqProcess::execFixPos(soModuleAccesser* moduleAccesser)
     switch (status) {
     case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8:
         moduleAccesser->getGroundModule().setCorrect(soGroundShapeImpl::Correct_Air, 0);
+    }
+}
+
+// Kills the effect whose id is held in work int 0x10000006, unless the next status is in 1..8.
+void wnSamusCShotStatusUniqProcess::exitStatus(soModuleAccesser* moduleAccesser, int nextStatus) {
+    if (nextStatus >= 9 || nextStatus < 1) {
+        int effectId = moduleAccesser->getWorkManageModule().getInt(0x10000006);
+        moduleAccesser->getEffectModule().kill(effectId, true, true);
     }
 }

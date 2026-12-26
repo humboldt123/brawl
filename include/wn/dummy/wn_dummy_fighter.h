@@ -8,10 +8,13 @@ struct wnDummyFighterData;
 struct wnArticleBuildInfo;
 
 #ifdef WN_DUMMY_FIGHTER_FULL_BUILDER
+#include <ft/ft_change_succeed_work.h>
 #include <so/situation/so_situation_event_presenter.h>
 // The shared null instances of the modules the dummy fighter does without (each null selection is an empty member).
 extern char lbl_27_bss_304[]; // model
 extern char lbl_27_bss_458[]; // link
+extern char lbl_27_bss_500[]; // general term decide
+extern char lbl_27_bss_518[]; // switch decide
 struct wnDummyFighterNoModelConfig { };
 struct wnDummyFighterNoLinkConfig { };
 struct wnDummyFighterNoMotionConfig { };
@@ -99,17 +102,24 @@ public:
     typedef soReflectModuleBuildConfigNull ReflectModuleBuildConfig;
     typedef soGlowModuleBuildConfigNull GlowModuleBuildConfig;
     typedef wnDummyFighterNoAnimCmdSubConfig AnimCmdModuleSubBuildConfig;
+    // The other articles of sora_melee are handed lbl_27_bss_170 and lbl_27_bss_188 in these two slots.
+    static void* getGeneralTermDecideModule() { return lbl_27_bss_500; }
+    static void* getSwitchDecideModule() { return lbl_27_bss_518; }
 };
 
-// HYPOTHESIS: the two blocks of kinetic settings (situation 0 and the other one) are four pairs of floats each.
+// HYPOTHESIS: one block of kinetic settings for situation 0 and one for the other situations.
 class wnDummyFighter : public wnWeaponBuilder<wnDummyFighterModuleAccesserBuildConfig>, public soSituationEventObserver {
 public:
-    float m_settingsGround[4][2]; // 0x9A8
-    float m_settingsAir[4][2];    // 0x9C8
-    s32 m_unk9E8;                 // 0x9E8
+    wnDummyFighterKineticSettingData m_settingsGround; // 0x9A8
+    wnDummyFighterKineticSettingData m_settingsAir;    // 0x9C8
+    s32 m_unk9E8;                                      // 0x9E8
     wnDummyFighter(s32 articleId, const wnArticleBuildInfo& info, const wnDummyFighterData* data);
     virtual ~wnDummyFighter() { }
     virtual void deactivate(bool unk);
+    // placeholder name: starts the dummy fighter in the place of a transforming fighter
+    void fn_27_1E3C78(const Vec3f* pos, const Vec2f* speed, const wnDummyFighterKineticSettingData* settingsGround,
+                      const wnDummyFighterKineticSettingData* settingsAir, int effectId, int slowMag, int wholeSlowMag,
+                      float scale, float lr);
     virtual void processFixPosition();
     virtual void notifyEventChangeSituation(SituationKind kind, SituationKind prevKind, soModuleAccesser* moduleAccesser);
 };

@@ -45,7 +45,13 @@ public:
     // HYPOTHESIS: interface/method spelling. Native playback calls the first
     // virtual slot with a byte command and halfword argument, stopping at the
     // first observer that returns nonzero. No callback lifetime is owned here.
+#ifdef SC_MELEE_FULL
+    // The map names the virtual notify_SyncCommand (and the run-time type information of its classes calls the base
+    // IKeyRecord_SyncCommandCallback).
+    struct CallBack { virtual bool notify_SyncCommand(u8 command, u16 value) = 0; };
+#else
     struct CallBack { virtual int process(u8 command, u16 value) = 0; };
+#endif
     struct SyncCommand { u8 command; u8 unk1; u16 value; };
 
     int m_mode;

@@ -15,6 +15,16 @@ namespace nw4r {
     namespace g3d {
 
         struct DrawResMdlReplacement;
+
+#ifdef NW4R_G3D_RES_GEN_MODE
+        // Opt-in per unit (mu_adv_game_over.cpp): the GEN_MODE block of a material (as in ogws' g3d_resmat.h).
+        class ResGenMode : public ResCommon<GenModeData> {
+        public:
+            inline ResGenMode(void* data) : ResCommon(data) {}
+
+            void GXSetCullMode(GXCullMode mode);
+        };
+#endif
         // TODO ScnMdlSimple and all subsequent classes
         class ScnMdl : public ScnMdlSimple {
         private:
@@ -32,7 +42,23 @@ namespace nw4r {
             public:
                 CopiedMatAccess(ScnMdl* scnMdl, u32 matID);
                 ResMatTevColor GetResMatTevColor(bool sync);
+#ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
+                ResMatMisc GetResMatMisc(bool markDirty);
+                ResGenMode GetResGenMode(bool markDirty);
+#endif
                 ResTexObj GetResTexObjEx();
+#ifdef NW4R_G3D_RES_TLUT_OBJ_DATA
+                ResTlutObj GetResTlutObj(bool markDirty); // opt-in, see g3d_resmat.h
+#endif
+                // Added locally (ogws' CopiedMatAccess): the movie material setup.
+                class ResGenMode GetResGenModeEx();
+                class ResMatMisc GetResMatMiscEx();
+                ResMatTevColor GetResMatTevColorEx();
+                class ResMatTexCoordGen GetResMatTexCoordGenEx();
+                class ResMatPix GetResMatPixEx();
+                ResTexSrt GetResTexSrtEx();
+                class ResTev GetResTevEx();
+                void GetResMatIndMtxAndScaleEx();
             };
 
             class CopiedVisAccess {

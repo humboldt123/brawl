@@ -20,7 +20,11 @@ struct soAnimCmdArgList {
     // Doesn't appear to be used deliberately, though is sometimes zeroed by functions which zero m_errorOnValueFetch by stw'ing to it.
     u8 _unk15[0x3];
 
+#ifdef AC_CMD_ARG_LIST_NONCONST
+    soAnimCmdArgList(soModuleAccesser* moduleAccesserIn, const soArrayContractibleTable<acCmdArgConv>& argListIn)
+#else
     soAnimCmdArgList(soModuleAccesser* moduleAccesserIn, const soArrayContractibleTable<const acCmdArgConv>& argListIn)
+#endif
         : m_argList(argListIn), m_moduleAccesser(moduleAccesserIn), m_errorOnValueFetch(0) { }
 
     // The destructor is the implicit one: a declared inline one is emitted with the constructor's weak copies, ahead

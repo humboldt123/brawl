@@ -20,7 +20,6 @@
 
 extern "C" {
 Stage* fn_27_221A24(srStageKind stageKind);
-u32 fn_80015530(gfArchive* archive, const char* path, void* buffer, int unk);
 void fn_8005EA4C(ecMgr* mgr, int resourceId, void* data, u32 size, int unk1, int unk2);
 void fn_8005EB68(ecMgr* mgr, int resourceId);
 void fn_80060B1C(ecMgr* mgr, u32 group, u32 mask);
@@ -282,7 +281,7 @@ void stLoaderStage::processBegin() {
         m_heapCursor = buffer;
         m_readBuffer = buffer + freeSize - fileSize;
         m_archive->m_Heap = gfHeapManager::getHeap(Heaps::StageResource);
-        if (fn_80015530(m_archive, m_fileName, m_readBuffer, 0) == 1) {
+        if (m_archive->readFileRequestWithCheck(m_fileName, m_readBuffer, 0) == 1) {
             m_secondaryArchive = new (Heaps::StageResource) gfArchive;
             m_fileArchive = new (Heaps::StageResource) gfArchive;
             m_effectArchive = new (Heaps::StageResource) gfArchive;

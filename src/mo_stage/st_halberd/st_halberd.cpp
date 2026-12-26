@@ -414,40 +414,36 @@ void stHalberd::updateActive(float deltaFrame) {
             m_state = 2;
             break;
         case 2:
-            if (720.0f - data->unk1C <= m_frame) {
+            if (m_frame >= 720.0f - data->unk1C) {
                 m_warning = 0;
                 m_state = 3;
             }
             break;
         case 3: {
-            if (720.0f <= m_frame && m_frame <= 850.0f) {
+            if (m_frame >= 720.0f && m_frame <= 850.0f) {
                 if (m_stageParam == NULL) {
                     return;
                 }
+                stParam::Unk228* param = &m_stageParam->unk228[0];
+                if (param == NULL) {
+                    return;
+                }
+                float high;
+                float low;
                 float rate = (m_frame - 720.0f) / 130.0f;
-                if (rate < 0.0f) {
-                    rate = 0.0f;
-                }
-                if (rate > 1.0f) {
-                    rate = 1.0f;
-                }
-                float sine = nw4r::math::SinFIdx(static_cast<float>(static_cast<s16>(static_cast<int>(rate * 16384.0f))) * (1.0f / 256.0f));
-                g_sndSystem->setEffectVol(0, 1, m_stageParam->m_effectVol * 0.01f * (1.0f - sine));
+                low = 0.0f;
+                high = 1.0f;
+                float result = nw4r::math::FSelect(rate - low, rate, low);
+                float const& over = result - high;
+                rate = nw4r::math::FSelect(over, high, result);
+                float sine = nw4r::math::SinFIdx(nw4r::math::U16ToF32(static_cast<u16>(static_cast<int>(16384.0f * rate))) * (1.0f / 256.0f));
+                float level = 1.0f - sine;
+                g_sndSystem->setEffectVol(0, 1, 0.01f * param->m_effectVol * level);
             }
-            if (m_frame < 5100.0f) {
-                if (5030.0f <= m_frame && m_posState == 0) {
-                    void* posData = m_fileData->getData(Data_Type_Model, 0x65, 0xFFFE);
-                    if (posData != NULL) {
-                        nw4r::g3d::ResFile posFile(posData);
-                        m_stagePositions->loadPositionData(&posFile);
-                    }
-                    updateStagePositions();
-                    m_posState = 1;
-                }
-            } else {
+            if (m_frame >= 5100.0f) {
                 m_frame -= 5100.0f;
-                m_motion = 3;
                 m_frameNext = data->mainPlatformTimerMin + (data->mainPlatformTimerMax - data->mainPlatformTimerMin) * randf();
+                m_motion = 3;
                 if (m_shotSide == 1) {
                     m_shotTimer = data->unk00 + (data->unk04 - data->unk00) * randf();
                     m_shotSide = 0;
@@ -455,19 +451,42 @@ void stHalberd::updateActive(float deltaFrame) {
                     m_shotTimer = data->hazardTimerMin + (data->hazardTimerMax - data->hazardTimerMin) * randf();
                 }
                 m_state = 4;
+            } else if (m_frame >= 5030.0f && m_posState == 0) {
+                void* posData = m_fileData->getData(Data_Type_Model, 0x65, 0xFFFE);
+                if (posData != NULL) {
+                    nw4r::g3d::ResFile posFile(posData);
+                    m_stagePositions->loadPositionData(&posFile);
+                }
+                updateStagePositions();
+                m_posState = 1;
             }
             break;
         }
         case 4:
             if (m_shotKind == 0x15) {
-                if (m_frame < m_frameNext) {
-                    float timer = m_shotTimer;
+                if (m_frame >= m_frameNext) {
+                    m_frame = 0.0f;
+                    m_motion = 4;
+                    m_warning = 1;
+                    registScnAnim(static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, 0, 0xFFFE)), 1);
+                    g_gfSceneRoot->setCurrentFrame(m_frame);
+                    if (m_posState == 1) {
+                        void* posData = m_fileData->getData(Data_Type_Model, 0x66, 0xFFFE);
+                        if (posData != NULL) {
+                            nw4r::g3d::ResFile posFile(posData);
+                            m_stagePositions->loadPositionData(&posFile);
+                        }
+                        updateStagePositions();
+                        m_posState = 2;
+                    }
+                    m_state = 5;
+                } else {
                     m_shotTimer -= deltaFrame;
                     if (m_shotTimer < 0.0f) {
                         m_shotTimer = 0.0f;
                     }
                     m_subject.m_state = 1;
-                    if (m_shotTimer == 0.0f) {
+                    if (0.0f == m_shotTimer) {
                         if (m_shotQueue[1] == 0x15 && m_shotQueue[2] == 0x15) {
                             float roll = randf();
                             if (roll < 1.0f / 6.0f) {
@@ -509,44 +528,27 @@ void stHalberd::updateActive(float deltaFrame) {
                         m_shotTimer = data->hazardTimerMin + (data->hazardTimerMax - data->hazardTimerMin) * randf();
                         halberdDisableSubject(&m_subject);
                         Rect2D range;
-                        range.m_left = -25.0f;
-                        range.m_right = 25.0f;
                         range.m_up = 50.0f;
                         range.m_down = 0.0f;
+                        range.m_left = -25.0f;
+                        range.m_right = 25.0f;
                         Vec3f pos(0.0f, 50.0f, 0.0f);
                         m_subject.setPos(&pos);
-                        m_subject.m_range = range;
+                        m_subject.m_60 = range;
                     }
-                    (void)timer;
-                } else {
-                    m_motion = 4;
-                    m_frame = 0.0f;
-                    m_warning = 1;
-                    registScnAnim(static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, 0, 0xFFFE)), 1);
-                    g_gfSceneRoot->setCurrentFrame(m_frame);
-                    if (m_posState == 1) {
-                        void* posData = m_fileData->getData(Data_Type_Model, 0x66, 0xFFFE);
-                        if (posData != NULL) {
-                            nw4r::g3d::ResFile posFile(posData);
-                            m_stagePositions->loadPositionData(&posFile);
-                        }
-                        updateStagePositions();
-                        m_posState = 2;
-                    }
-                    m_state = 5;
                 }
             }
             break;
         case 5:
-            if (1200.0f - data->unk1C <= m_frame) {
+            if (m_frame >= 1200.0f - data->unk1C) {
                 m_state = 6;
             }
             break;
         case 6:
-            if (1200.0f <= m_frame) {
-                m_warning = 0x15;
+            if (m_frame >= 1200.0f) {
                 m_motion = 2;
-                m_frame = (m_frame - 1200.0f) + 1121.0f;
+                m_warning = 0x15;
+                m_frame = 1121.0f + (m_frame - 1200.0f);
                 registScnAnim(static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, 0, 0xFFFE)), 0);
                 g_gfSceneRoot->setCurrentFrame(m_frame);
                 if (m_posState == 2) {
@@ -950,12 +952,14 @@ void stHalberd::updateArmPos(float deltaFrame) {
         dir.m_x *= len;
         dir.m_y *= len;
         dir.m_z *= len;
-        Vec3f hand(shoulder.m_x + dir.m_x, shoulder.m_y + dir.m_y, shoulder.m_z + dir.m_z);
+        Vec3f hand;
+        hand = shoulder + dir;
         for (u8 i = 0; i < 1; i++) {
         mtx(&m_mtxHand[i])->setIdentity();
     }
         mtx(&m_mtxHand[0])->setTrans(hand.m_x, hand.m_y, hand.m_z);
-        Vec3f whole(hand.m_x - shoulder.m_x, hand.m_y - shoulder.m_y, hand.m_z - shoulder.m_z);
+        Vec3f whole;
+        whole = hand - shoulder;
         float dist = whole.length();
         float step = (dist - 10.0f) / 13.0f;
         float sag = 275.0f - (dist - 10.0f);
@@ -968,7 +972,8 @@ void stHalberd::updateArmPos(float deltaFrame) {
         Vec3f prev(shoulder.m_x, shoulder.m_y, shoulder.m_z);
         for (u8 i = 0; i < 12; i++) {
             int n = i + 1;
-            Vec3f along(hand.m_x - shoulder.m_x, hand.m_y - shoulder.m_y, hand.m_z - shoulder.m_z);
+            Vec3f along;
+            along = hand - shoulder;
             float reach = step * n;
             along.normalize();
             along.m_x *= reach;
@@ -976,14 +981,16 @@ void stHalberd::updateArmPos(float deltaFrame) {
             along.m_z *= reach;
             float frac = static_cast<float>(n) / 13.0f;
             int idx = static_cast<int>(32768.0f * frac);
-            Vec3f point(shoulder.m_x + along.m_x, shoulder.m_y + along.m_y, shoulder.m_z + along.m_z);
+            Vec3f point;
+            point = shoulder + along;
             float sine = nw4r::math::SinFIdx(static_cast<float>(static_cast<s16>(idx)) * (1.0f / 256.0f));
             point.m_y = (shoulder.m_y + sag * sine) + (hand.m_y - shoulder.m_y) * frac;
             Matrix* joint = mtx(&m_mtxJoint[i]);
             joint->setIdentity();
             joint->setTrans(point.m_x, point.m_y, point.m_z);
             mtx(&m_mtx[6])->mul(joint, joint);
-            Vec3f seg(point.m_x - prev.m_x, point.m_y - prev.m_y, point.m_z - prev.m_z);
+            Vec3f seg;
+            seg = point - prev;
             float segLen = seg.length();
             Vec3f scale(1.0f, 1.0f, segLen / 22.0f);
             seg.normalize();
@@ -1004,7 +1011,8 @@ void stHalberd::updateArmPos(float deltaFrame) {
             mtx(&m_mtx[6])->mul(bone, bone);
             prev = point;
         }
-        Vec3f seg(hand.m_x - prev.m_x, hand.m_y - prev.m_y, hand.m_z - prev.m_z);
+        Vec3f seg;
+        seg = hand - prev;
         float segLen = seg.length();
         Vec3f scale(1.0f, 1.0f, segLen / 22.0f);
         seg.normalize();

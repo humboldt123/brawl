@@ -11,8 +11,8 @@
 // The parameter block of the article. HYPOTHESIS: meaning of the fields.
 struct wnDededeStarmissileParam {
     float unk0;  // speed
-    float unk4;  // rotation speed
-    float unk8;
+    float unk4;  // speed lost every frame while flying
+    float unk8;  // spin added every frame while flying
     float unkC;  // rhombus upper extent
     float unk10; // rhombus lower extent
     float unk14; // rhombus half width
@@ -26,7 +26,8 @@ struct wnDededeStarmissileData {
     const wnDededeStarmissileParam* m_param; // +0x34
 };
 
-// Units that only start the article (ftDededeTransactor) define WN_DEDEDE_STARMISSILE_ACTIVATE_ONLY and see this shell.
+// Units that only start the article (ftDededeTransactor) or read its data (the status process) define
+// WN_DEDEDE_STARMISSILE_ACTIVATE_ONLY and see this shell.
 #ifdef WN_DEDEDE_STARMISSILE_ACTIVATE_ONLY
 struct wnArticleBuildInfo;
 class wnDededeStarmissile : public Weapon {
@@ -37,6 +38,7 @@ public:
     virtual ~wnDededeStarmissile();
     // HYPOTHESIS: parameter names beyond the position and facing. A nonzero mode keeps the previous speed.
     void activate(int founderTaskId, int resourceId, int team, const Vec3f* position, float lr, float unk, int unk2, int mode);
+    const wnDededeStarmissileData* getData();
 };
 #else
 class wnDededeStarmissileModuleAccesserBuildConfig : public wnCommonBuildConfig {

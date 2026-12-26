@@ -25,4 +25,18 @@ struct hkContactPoint {
     hkReal calculateRhs(struct hkContactPointProperties* props, int* unused, hkReal distance, hkReal deltaTime) const;
     // Added by the hkCollideCapsuleUtil unit: writes the w component of the normal (the contact distance).
     void setDistance(hkReal distance);
+
+    // Turns the point to the swapped body order: it moves along the normal to the other body's surface, then the normal
+    // is negated. HYPOTHESIS: the name (always inlined). BYTES: the distance is an hkSimdReal, which turns copy
+    // propagation off in the functions that inline this.
+    void flip() {
+        hkSimdReal distance = m_normal.w;
+        hkVector4 offset;
+        offset.setAll(distance);
+        m_position.x += m_normal.x * offset.x;
+        m_position.y += m_normal.y * offset.y;
+        m_position.z += m_normal.z * offset.z;
+        m_position.w += m_normal.w * offset.w;
+        m_normal.setNeg3(m_normal);
+    }
 };

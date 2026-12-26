@@ -25,6 +25,38 @@
 #define MT_VEC3F_CTOR_NOINLINE
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/zelda/wn_zelda_lighting_bow.h>
+#include <wn/wn_kinetic_mediator_impl.h>
+
+typedef soInstancePoolInfo<soKineticEnergyNormal, 1, soKineticEnergyHolder, soKineticEnergyInitInfo<0, 1> >
+    wnPopoIceShotKineticEnergyPoolInfo;
+
+// BYTES: the ice shot mediator's loops expand the energy lookup, as the Kinopio spore's (the generic pool of
+// wn_kinetic_mediator_impl.h keeps it a separate function for the other articles). Same members, destructor and holder walk.
+template <>
+class soInstancePoolSub<wnPopoIceShotKineticEnergyPoolInfo, soTypeListNullType> {
+    typedef wnPopoIceShotKineticEnergyPoolInfo Info;
+    typedef Info::HolderOf<soTypeListNullType>::Type Holder;
+public:
+    virtual ~soInstancePoolSub() { }
+private:
+    soInstancePoolSubNull<Info::Type> m_next;
+    Holder m_holder;
+public:
+    soInstancePoolSub(soModuleAccesser* acc) : m_holder(acc) { }
+    Info::Type* getEnergy() { return m_holder.getEnergy(); }
+    Info::Type* getInstanceAt(int index) {
+        if (index == 0) return m_holder.getEnergy();
+        return 0;
+    }
+    template <typename Helper>
+    int forEachHolderModuleAccesser(Helper helper, soModuleAccesser* acc) __attribute__((never_inline)) {
+        Info::Type* energy = m_holder.getEnergy();
+        if ((helper.m_flag.m_mask & Holder::Attribute) && energy->isEnable() == true && !energy->isSuspend())
+            Helper::TransactorType::updateEnergy(energy, acc);
+        return m_next.forEachHolderModuleAccesser(helper, acc);
+    }
+};
+
 #include <wn/popo/wn_popo_ice_shot.h>
 #include <wn/wn_activate_desc.h>
 #include <wn/wn_class_info_impl.h>
@@ -340,72 +372,3 @@ void wnPopoIceShot::notifyEventCollisionAttack(float power, const soCollisionLog
         }
     }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_34CA68 {
-extern "C" void fn_27_34CF20(void*, void*);
-extern "C" void checkClearSpeed__23soKineticTransactHelperFP15soKineticEnergy(void*);
-
-extern "C" void fn_27_34CA68(void* object, void* arg) {
-    fn_27_34CF20(arg, static_cast<char*>(object) + 4);
-    checkClearSpeed__23soKineticTransactHelperFP15soKineticEnergy(static_cast<char*>(object) + 0x14);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_34CAA4 {
-struct Data {
-    unsigned char pad[5];
-    unsigned char active : 1;
-    unsigned char rest : 7;
-    unsigned char state;
-};
-extern "C" void fn_27_34D3FC(Data*, int);
-extern "C" void fn_27_34CAA4(void* self, int arg) {
-    Data* data = (Data*)((char*)self + 0x14);
-    if ((bool)data->active == true && data->state == 0)
-        fn_27_34D3FC(data, arg);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_34CB38 {
-
-namespace {
-class SoElement {
-public:
-    virtual void slot0();
-    virtual void slot1(void*);
-    virtual void slot2();
-    virtual void slot3();
-    unsigned char reserved;
-    soEnable enabled;
-    unsigned char suspension;
-};
-
-class SoContainer {
-public:
-    virtual void slot0();
-    virtual SoElement*** slot1(int);
-    virtual void slot2();
-    virtual int slot3();
-};
-}
-
-extern "C" void fn_27_34CB38(void*, SoContainer* container, void* arg) {
-    for (int i = 0; i < container->slot3(); ++i) {
-        SoElement* element = **container->slot1(i);
-        unsigned int enabled = element->enabled.isEnable();
-        unsigned int suspension;
-
-        if (enabled && (suspension = element->suspension) != 1) {
-            if (enabled == true && suspension == 0) {
-                if (enabled == true && suspension == 0) {
-                    element->slot1(arg);
-                }
-            }
-        }
-    }
-}
-}
-

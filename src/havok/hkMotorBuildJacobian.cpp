@@ -118,13 +118,13 @@ extern "C" void fn_80295374(const hkVector4& dir, const hkVector4& pivot, const 
     jac->m_linear0 = dir;
     relA.setSub4(pivot, bodyA->unk40);
     relB.setSub4(pivot, bodyB->unk40);
-    crossA.setCrossLegacy(relA, dir);
+    crossA.setCross(relA, dir);
     if (bodyA->m_matrixIsIdentity) {
         jac->m_angular[0] = crossA;
     } else {
         jac->m_angular[0]._setRotatedDir(hkCoreFromWorld(bodyA), crossA);
     }
-    crossB.setCrossLegacy(dir, relB);
+    crossB.setCross(dir, relB);
     if (bodyB->m_matrixIsIdentity) {
         jac->m_angular[1] = crossB;
     } else {

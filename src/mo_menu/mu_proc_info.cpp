@@ -19,6 +19,7 @@ static MuAnimIdxData sInfoPanelAnims[2] = {
     { 0.0f, 19.0f, 0, 0, 0x9 },
     { 20.0f, 39.0f, 0, 0, 0x9 },
 };
+
 static MuAnimIdxData sInfoArrowAnims[2] = {
     { 0.0f, 9.0f, 0, 0, 0x1 },
     { 10.0f, 19.0f, 0, 0, 0x1 },
@@ -113,94 +114,13 @@ void muProcInfo::dispPage(int top) {
     m_objs[Obj_Arrow]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
 }
 
-int muProcInfo::proc() {
-    int result = 0;
-    switch (m_unk664) {
-    case 0: {
-        // The window comes in; the cursor can move as soon as it is open
-        if (m_panelState != Panel_Opening) {
-            m_unk664 = 2;
-        }
-        u32 pad = padUpdate();
-        if (moveCursor(pad)) {
-            setPanelState(Panel_Open);
-            result = 4;
-            m_unk664 = 2;
-        }
-        if (pad & Pad_Cancel) {
-            setPanelState(Panel_Closing);
-            m_unk664 = 3;
-            result = 1;
-            m_result = Code_Back;
-        }
-        break;
-    }
-    case 1:
-        if (m_panelState != Panel_Opening) {
-            m_unk664 = 2;
-        }
-        break;
-    case 2: {
-        u32 pad = padUpdate();
-        moveCursor(pad);
-        if (pad & Pad_Cancel) {
-            setPanelState(Panel_Closing);
-            m_result = Code_Back;
-            result = 1;
-            m_unk664 = 3;
-        }
-        break;
-    }
-    case 3:
-        // The window goes out
-        if (m_panelState == Panel_Closed) {
-            result = 3;
-        }
-        break;
-    }
-
-    switch (m_panelState) {
-    case Panel_Closed:
-        break;
-    case Panel_Opening:
-        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 9.0f &&
-            m_objs[Obj_Panel]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 19.0f) {
-            setPanelState(Panel_Open);
-        }
-        break;
-    case Panel_Open:
-        break;
-    case Panel_Closing:
-        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 19.0f &&
-            m_objs[Obj_Panel]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 39.0f) {
-            setPanelState(Panel_Closed);
-        }
-        break;
-    }
-
-    // The flash of the arrow that was pressed ends
-    switch (m_arrowState) {
-    case Arrow_None:
-        break;
-    case Arrow_Up:
-        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->GetFrame() >= 5.0f && m_arrowState != Arrow_None) {
-            m_objs[Obj_Arrow]->setFrameMatCol(0.0f);
-            m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
-            m_arrowState = Arrow_None;
-        }
-        break;
-    case Arrow_Down:
-        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->GetFrame() >= 10.0f && m_arrowState != Arrow_None) {
-            m_objs[Obj_Arrow]->setFrameMatCol(0.0f);
-            m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
-            m_arrowState = Arrow_None;
-        }
-        break;
-    }
-    return result;
-}
-
 void muProcInfo::setPanelState(int state) {
+    // MATCH-ONLY: mentions proc's window times first; the original pools 9, 19, 39, 5, 10 before moveCursor's 6.
+    (void)9.0f;
+    (void)19.0f;
+    (void)39.0f;
+    (void)5.0f;
+    (void)10.0f;
     if (state != m_panelState) {
         MuObject* arrow;
         MuObject* panel;
@@ -316,6 +236,93 @@ int muProcInfo::moveCursor(u32 pad) {
         g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
     }
     return moved;
+}
+
+int muProcInfo::proc() {
+    int result = 0;
+    switch (m_unk664) {
+    case 0: {
+        // The window comes in; the cursor can move as soon as it is open
+        if (m_panelState != Panel_Opening) {
+            m_unk664 = 2;
+        }
+        u32 pad = padUpdate();
+        if (moveCursor(pad)) {
+            setPanelState(Panel_Open);
+            result = 4;
+            m_unk664 = 2;
+        }
+        if (pad & Pad_Cancel) {
+            setPanelState(Panel_Closing);
+            m_unk664 = 3;
+            result = 1;
+            m_result = Code_Back;
+        }
+        break;
+    }
+    case 1:
+        if (m_panelState != Panel_Opening) {
+            m_unk664 = 2;
+        }
+        break;
+    case 2: {
+        u32 pad = padUpdate();
+        moveCursor(pad);
+        if (pad & Pad_Cancel) {
+            setPanelState(Panel_Closing);
+            m_result = Code_Back;
+            result = 1;
+            m_unk664 = 3;
+        }
+        break;
+    }
+    case 3:
+        // The window goes out
+        if (m_panelState == Panel_Closed) {
+            result = 3;
+        }
+        break;
+    }
+
+    switch (m_panelState) {
+    case Panel_Closed:
+        break;
+    case Panel_Opening:
+        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 9.0f &&
+            m_objs[Obj_Panel]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 19.0f) {
+            setPanelState(Panel_Open);
+        }
+        break;
+    case Panel_Open:
+        break;
+    case Panel_Closing:
+        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 19.0f &&
+            m_objs[Obj_Panel]->m_modelAnim->m_anmObjChrRes->GetFrame() >= 39.0f) {
+            setPanelState(Panel_Closed);
+        }
+        break;
+    }
+
+    // The flash of the arrow that was pressed ends
+    switch (m_arrowState) {
+    case Arrow_None:
+        break;
+    case Arrow_Up:
+        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->GetFrame() >= 5.0f && m_arrowState != Arrow_None) {
+            m_objs[Obj_Arrow]->setFrameMatCol(0.0f);
+            m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
+            m_arrowState = Arrow_None;
+        }
+        break;
+    case Arrow_Down:
+        if (m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->GetFrame() >= 10.0f && m_arrowState != Arrow_None) {
+            m_objs[Obj_Arrow]->setFrameMatCol(0.0f);
+            m_objs[Obj_Arrow]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
+            m_arrowState = Arrow_None;
+        }
+        break;
+    }
+    return result;
 }
 
 // Sorts the notices by the date they arrived, the oldest first; notices of the same date keep their number order.

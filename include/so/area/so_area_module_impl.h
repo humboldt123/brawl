@@ -12,7 +12,11 @@
 #include <so/situation/so_situation_event_presenter.h>
 #include <gf/gf_area.h>
 #include <mt/mt_vector.h>
+#ifdef SO_ACC_FWD // the fighter units define soAreaModule before the area event classes (ft/builder/ft_class_order.h)
+struct stMovementData;
+#else
 #include <st/st_area_manager.h>
+#endif
 #include <so/so_null.h>
 #include <so/so_array.h>
 #include <GX/GXTypes.h>
@@ -32,10 +36,17 @@ struct soAreaContactLog {
     int unk8;
     u8 m_category;  // 0x0C soAreaData::Category of the owner of the other area
     u8 unkD;
+#ifdef SO_AREA_MODULE_IMPL_FULL
+    s8 unkE;    // HYPOTHESIS: height of the other area above this one, clamped to a byte
+    u8 unkF;
+    float unk10; // HYPOTHESIS: offset between the centres of the two areas
+    float unk14;
+#else
     u8 unkE;
     u8 unkF;
     int unk10;
     int unk14;
+#endif
 };
 static_assert(sizeof(soAreaContactLog) == 0x18, "Class is wrong size!");
 
@@ -65,7 +76,12 @@ public:
     virtual void addArea(soSet<soAreaData>*);
     virtual void setWhole(bool);
     virtual gfArea::Group getGroup(u32 index);
+#ifdef SO_TERRITORY_MODULE_IMPL_UNIT
+    // BYTES: setEnable forwards its int flag unchanged through this slot.
+    virtual void enableArea(int, int, int);
+#else
     virtual void enableArea(int, bool, int);
+#endif
     virtual bool isEnableArea(int);
     virtual void resetArea(int);
     virtual void setAreaTargetGroupMask(u32 index, u32 mask);
@@ -86,6 +102,11 @@ public:
     virtual void eraseWind(int);
     virtual void createWind(u32, u32, stMovementData*);
 };
+
+#ifdef SO_ACC_FWD
+#include <gf/gf_area_event_reciver.h>
+#include <st/st_area_manager.h>
+#endif
 
 class soAreaModuleImpl : public soAreaModule, public gfAreaEventReciver, public soAnimCmdEventObserver, public soStatusEventObserver, public soSituationEventObserver {
     friend class ftAreaModuleImpl;

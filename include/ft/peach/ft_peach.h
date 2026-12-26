@@ -30,7 +30,7 @@ typedef soCollisionSearchModuleBuilder<soCollisionSearchModuleBuildConfig<soColl
 
 // HYPOTHESIS: this fighter has its own kinetic transactor (updateEnergy and changeKinetic)
 FT_KINETIC_TRANSACTOR(ftPeachKineticTransactor);
-typedef soKineticModuleBuildConfigMediator<soKineticModuleGenericImpl, ftKineticMediatorImplT<ftPeachKineticTransactor> > ftPeachKineticModuleBuildConfig;
+typedef soKineticModuleBuildConfigMediator<soKineticModuleGenericImpl, FT_KINETIC_MEDIATOR_SPEED_T(ftPeachKineticTransactor, ftPeachKineticTransactor, ftKineticTransactor, soKineticTransactHelper) > ftPeachKineticModuleBuildConfig;
 
 // HYPOTHESIS: soGenerateArticleManageModuleBuilder (the article pools). Only the fighter unit builds the real pools; the other
 // units of the REL see an opaque block of the same size.
@@ -73,12 +73,14 @@ public:
             Heaps::HeapType nwMotionInstHeap);
     // The hooks the article mediator calls to start an article of the pool (HYPOTHESIS: names follow the module map).
     static bool activeArticle(wnPeachKassar* weapon, soModuleAccesser* acc);
-    virtual ~ftPeach();
     void endFinalRequest();
     virtual void onEndFinal();
     virtual void onDeactivate();
     virtual void photoMoved();
     virtual void photoExit();
+    // BYTES: inline and after the photo callbacks: the original emits it among the vtable's weak copies, the destructor tree of
+    // the builder right after the constructor, and its photo thunk before theirs.
+    virtual ~ftPeach() { }
     void** getExtendParam();
     virtual void processUpdate();
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);

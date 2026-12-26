@@ -9,8 +9,12 @@
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
 #define FT_TEAM_TYPED_INTERFACE
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR // BYTES: the kinetic module builder destructor inlines the null mediator's
+#define SO_SOUND_3D_GENERATOR_ACCESSER_INLINE_DTOR // BYTES: the article sound builder destructor expands the empty generator teardown
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO // BYTES: the module's copy of soKineticEnergyNormal::getRotation writes three float zeros
 #include <ft/builder/ft_dol_array_list.h>
+// This module's animation command table calls the sora_melee copy of the vector teardown.
+template <> soArrayVector<ftAnimCmdConvPtr, 284>::~soArrayVector();
 #include <ft/ft_reflector_group.h>
 #include <so/so_module_hyp.h>
 #include <ft/ft_class_info_impl.h>
@@ -34,15 +38,20 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #endif
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// Weak copies of the empty base destructors (as in ft_captain.cpp); the article units call both.
+#pragma dont_inline on
+soTeam::~soTeam() { }
+soResourceIdAccesser::~soResourceIdAccesser() { }
+#pragma dont_inline off
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_7DD4;
-extern soStatusUniqProcess lbl_104_bss_194;
-extern soStatusUniqProcess lbl_104_bss_1A4;
-extern soStatusUniqProcess lbl_104_bss_1D4;
-extern soStatusUniqProcess lbl_104_bss_1E4;
-extern soStatusUniqProcess lbl_104_bss_1B4;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialLw;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessFinal;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialHi2;
 }
 extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialHi3;
 
@@ -64,14 +73,14 @@ ftZelda::ftZelda(s32 entryId,
     unk18675(0) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[10] = {0};
-    processes[0] = &lbl_27_bss_7DD4;
-    processes[1] = &lbl_104_bss_194;
-    processes[2] = &lbl_104_bss_1A4;
-    processes[3] = &lbl_104_bss_1D4;
-    processes[4] = &lbl_104_bss_1E4;
-    processes[7] = &lbl_104_bss_1B4;
+    processes[0] = &g_ftZeldaStatusUniqProcessSpecialN;
+    processes[1] = &g_ftZeldaStatusUniqProcessSpecialS;
+    processes[2] = &g_ftZeldaStatusUniqProcessSpecialHi;
+    processes[3] = &g_ftZeldaStatusUniqProcessSpecialLw;
+    processes[4] = &g_ftZeldaStatusUniqProcessFinal;
+    processes[7] = &g_ftZeldaStatusUniqProcessSpecialHi2;
     processes[8] = &g_ftZeldaStatusUniqProcessSpecialHi3;
-    processes[9] = &lbl_104_bss_1D4;
+    processes[9] = &g_ftZeldaStatusUniqProcessSpecialLw;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 10);
     // The reflector (Nayru's Love): build the reflector group from the common data record (+0x90) and install it as group 2.
     void* reflectorRecord = *reinterpret_cast<void**>(reinterpret_cast<u8*>(m_data) + 0x90);
@@ -143,6 +152,13 @@ FT_DEFINE_ARTICLE_HOLDER_MEMBER(, wnZeldaDeinS, const wnZeldaDeinSData, 1, ftZel
 FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnZeldaLightingBow, const wnZeldaLightingBowData, 2, ftZeldaArticleKind, getWeaponData<wnZeldaLightingBowData>)
 FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnZeldaLightingBowArrow, const wnZeldaLightingBowArrowData, 3, ftZeldaArticleKind, getWeaponData<wnZeldaLightingBowArrowData>)
 
+// This module's copies of the empty article teardowns are expanded in place.
+inline soControllerModuleLinkRef::~soControllerModuleLinkRef() { }
+inline wnZeldaLightingBowParamAccesser::~wnZeldaLightingBowParamAccesser() { }
+inline wnZeldaLightingBowArrowParamAccesser::~wnZeldaLightingBowArrowParamAccesser() { }
+inline wnZeldaLightingBow::~wnZeldaLightingBow() { }
+inline wnZeldaLightingBowArrow::~wnZeldaLightingBowArrow() { }
+
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 
 // The native ownership chain calls these destructors out of line.
@@ -167,8 +183,6 @@ wnArticleManageModuleBuilder<Mediator, N>::wnArticleManageModuleBuilder(soModule
 template wnSelectedArticleMediator<ftZeldaArticleMediator>::~wnSelectedArticleMediator();
 template wnArticleManageModuleBuilder<ftZeldaArticleMediator, 5>::~wnArticleManageModuleBuilder();
 template wnArticleManageModuleBuilder<ftZeldaArticleMediator, 5>::wnArticleManageModuleBuilder(soModuleAccesser*);
-inline wnZeldaLightingBow::~wnZeldaLightingBow() { }
-inline wnZeldaLightingBowArrow::~wnZeldaLightingBowArrow() { }
 ftZeldaArticleMediator::~ftZeldaArticleMediator() { }
 #pragma dont_inline off
 
@@ -478,8 +492,6 @@ void* fn_104_3D10(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator de
 void* fn_104_3E0C(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_104_3EE8(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_104_421C(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_104_4618(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_104_4978(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_104_49B8(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_104_6AD0(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 
@@ -523,7 +535,9 @@ void fn_104_BFA8(void* p) { return ((ftZeldaVirtualSlots*)p)->slot20(); }
 
 // The empty parameter-accesser base destructor is out of line in the fighter RELs (FT_PARAM_ACCESSER_TYPED_DTOR); the
 // article destructors in this REL call this copy.
+#pragma dont_inline on // BYTES: the article destructors call this empty one out of line
 soParamAccesser::~soParamAccesser() { }
+#pragma dont_inline off
 
 // BYTES: the original keeps a weak copy of this empty destructor that ftZeldaArticleMediator's destructor calls; the inline
 // header form (FT_ARTICLE_MEDIATOR_DTOR_INLINE) would inline it there, so it is defined out of line here.

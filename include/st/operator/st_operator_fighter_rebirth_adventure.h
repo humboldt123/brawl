@@ -8,7 +8,7 @@ public:
     u8 unk54;
     int unk58;
     int unk5C; // the frames since the last star warp (signed: compared with cmpwi)
-    u32 unk60;
+    int unk60; // frames waited after the request
     u8 unk64;
 
     stOperatorFighterRebirthAdventure();

@@ -6,7 +6,7 @@
 
 struct ChrAnmResult;
 // HYPOTHESIS: a game helper that reads the scale of an animation result (main, the symbol takes a global ChrAnmResult)
-void ChrAnmResult_GetScale(const ChrAnmResult* result, Vec3f* scale);
+extern "C" void GetScale__Q34nw4r3g3d12ChrAnmResultCFPQ34nw4r4math4VEC3(const ChrAnmResult* result, Vec3f* scale);
 
 grCalcWorldCallBack::grCalcWorldCallBack() {
     m_index = 0;
@@ -92,7 +92,7 @@ void grCalcWorldCallBack::ExecCallbackA(nw4r::g3d::ChrAnmResult* result, nw4r::g
         }
         if (m_nodeCallbackDatas[m_index].m_flags & 0x40) {
             nw4r::math::VEC3 scale;
-            ChrAnmResult_GetScale(reinterpret_cast<ChrAnmResult*>(result), reinterpret_cast<Vec3f*>(&scale));
+            GetScale__Q34nw4r3g3d12ChrAnmResultCFPQ34nw4r4math4VEC3(reinterpret_cast<ChrAnmResult*>(result), reinterpret_cast<Vec3f*>(&scale));
             scale = scale + *reinterpret_cast<nw4r::math::VEC3*>(&m_nodeCallbackDatas[m_index].m_offsetScale);
             result->SetScale(&scale);
         }

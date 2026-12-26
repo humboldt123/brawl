@@ -52,8 +52,8 @@ void wnZeldaDeinStatusUniqProcessMove::execStatus(soModuleAccesser* a) {
         Vec2f speed;
         speed.m_x = f28 * static_cast<float>(cos(base + t));
         speed.m_y = f28 * static_cast<float>(sin(base + t));
-        wnZeldaDeinKineticEnergyView& energy =
-            dynamic_cast<wnZeldaDeinKineticEnergyView&>(*kinetic.getEnergy(0));
+        wnKineticEnergyNormal& energy =
+            dynamic_cast<wnKineticEnergyNormal&>(*kinetic.getEnergy(0));
         energy.m_speed = speed;
     }
     float tt = work.getFloat(0x21000001);

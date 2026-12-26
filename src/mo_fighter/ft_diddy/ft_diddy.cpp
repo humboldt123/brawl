@@ -10,6 +10,28 @@
 #define FT_PARAM_ACCESSER_TYPED_DTOR
 #define FT_TEAM_TYPED_INTERFACE
 #define FT_KINETIC_IMPL_DTOR_INLINE
+#include <so/so_instance_manager.h>
+class soAnimCmdControlUnit;
+// MATCH-ONLY: the native control-unit manager retains its empty base teardown
+// call. Specialize this owner so kinetic managers keep their existing inlining.
+template <>
+class soInstanceManagerFullProperty<soAnimCmdControlUnit> : public soInstanceManager<soAnimCmdControlUnit>,
+                                      public soInstanceManagerPriorityPolicy<soAnimCmdControlUnit>,
+                                      public soInstanceManagerAttributePolicy<soAnimCmdControlUnit> {
+public:
+    // UBFIX: There should have been a virtual dtor in the base class
+    ~soInstanceManagerFullProperty() __attribute__((never_inline)) { }
+    virtual s32 add(soAnimCmdControlUnit& p1, s32 p2) {
+        return add(p1, p2, soAttributeFlag(), -1);
+    }
+
+    virtual s32 add(soAnimCmdControlUnit&, s32, soAttributeFlag, s16) = 0;
+    virtual u32 capacity() = 0;
+    virtual soAnimCmdControlUnit& atIndexFast(s32 index) { return this->at(index); }
+    virtual soInstanceUnitFullProperty<soAnimCmdControlUnit>& atUnitIndexFast(s32 index) = 0;
+    virtual s32 getIndex(s32 index) const = 0;
+};
+
 #include <ft/builder/ft_dol_array_list.h>
 #include <ft/ft_class_info_impl.h>
 #include <ft/diddy/ft_diddy.h>
@@ -19,6 +41,9 @@
 #include <so/so_value_accesser.h>
 #include <ft/diddy/ft_diddy_transactor.h>
 #include <ft/ft_owner.h>
+#define SO_CATCH_MODULE_CLING_SLOTS // clingCut and setSendCutEvent
+#include <so/catch/so_catch_module.h>
+#include <so/capture/so_link_event_capture.h>
 #include <math.h>
 
 #define FT_BC ftDiddyBuildConfig
@@ -31,14 +56,14 @@ extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialSCling;
 extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialBanana;
 extern "C" {
 extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialPopGun;
-extern soStatusUniqProcess lbl_115_bss_254;
-extern soStatusUniqProcess lbl_115_bss_2B4;
-extern soStatusUniqProcess lbl_115_bss_324;
-extern soStatusUniqProcess lbl_115_bss_264;
-extern soStatusUniqProcess lbl_115_bss_304;
-extern soStatusUniqProcess lbl_115_bss_2C4;
-extern soStatusUniqProcess lbl_115_bss_2E4;
-extern soStatusUniqProcess lbl_115_bss_2D4;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialMonkeyFlip;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialBarrelJet;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessFinal;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialMonkeyFlipStick;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialSThrow;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialBarrelJetCharge;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialBarrelJetDamage;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialBarrelJetJump;
 }
 
 ftDiddyExtendParamAccesser g_ftDiddyExtendParamAccesser;
@@ -58,34 +83,37 @@ ftDiddy::ftDiddy(s32 entryId,
     // Register the status processes in action order.
     soStatusUniqProcess* processes[29] = {0};
     processes[0] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
-    processes[1] = &lbl_115_bss_254;
-    processes[2] = &lbl_115_bss_2B4;
+    processes[1] = &g_ftDiddyStatusUniqProcessSpecialMonkeyFlip;
+    processes[2] = &g_ftDiddyStatusUniqProcessSpecialBarrelJet;
     processes[3] = &g_ftDiddyStatusUniqProcessSpecialBanana;
-    processes[4] = &lbl_115_bss_324;
+    processes[4] = &g_ftDiddyStatusUniqProcessFinal;
     processes[5] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
     processes[6] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
     processes[7] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
     processes[8] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
-    processes[9] = &lbl_115_bss_254;
-    processes[10] = &lbl_115_bss_264;
+    processes[9] = &g_ftDiddyStatusUniqProcessSpecialMonkeyFlip;
+    processes[10] = &g_ftDiddyStatusUniqProcessSpecialMonkeyFlipStick;
     processes[12] = &g_ftDiddyStatusUniqProcessSpecialSCling;
-    processes[13] = &lbl_115_bss_304;
-    processes[14] = &lbl_115_bss_304;
-    processes[15] = &lbl_115_bss_304;
-    processes[16] = &lbl_115_bss_304;
-    processes[19] = &lbl_115_bss_2C4;
-    processes[20] = &lbl_115_bss_2E4;
-    processes[21] = &lbl_115_bss_2D4;
-    processes[22] = &lbl_115_bss_2E4;
-    processes[23] = &lbl_115_bss_2B4;
-    processes[24] = &lbl_115_bss_2D4;
+    processes[13] = &g_ftDiddyStatusUniqProcessSpecialSThrow;
+    processes[14] = &g_ftDiddyStatusUniqProcessSpecialSThrow;
+    processes[15] = &g_ftDiddyStatusUniqProcessSpecialSThrow;
+    processes[16] = &g_ftDiddyStatusUniqProcessSpecialSThrow;
+    processes[19] = &g_ftDiddyStatusUniqProcessSpecialBarrelJetCharge;
+    processes[20] = &g_ftDiddyStatusUniqProcessSpecialBarrelJetDamage;
+    processes[21] = &g_ftDiddyStatusUniqProcessSpecialBarrelJetJump;
+    processes[22] = &g_ftDiddyStatusUniqProcessSpecialBarrelJetDamage;
+    processes[23] = &g_ftDiddyStatusUniqProcessSpecialBarrelJet;
+    processes[24] = &g_ftDiddyStatusUniqProcessSpecialBarrelJetJump;
     processes[25] = &g_ftDiddyStatusUniqProcessSpecialBanana;
-    processes[26] = &lbl_115_bss_324;
-    processes[27] = &lbl_115_bss_324;
-    processes[28] = &lbl_115_bss_324;
+    processes[26] = &g_ftDiddyStatusUniqProcessFinal;
+    processes[27] = &g_ftDiddyStatusUniqProcessFinal;
+    processes[28] = &g_ftDiddyStatusUniqProcessFinal;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 29);
     getPhysicsModule(m_moduleAccesser).unk54(0);
 }
+
+// The popgun's sound builder inlines this empty destructor (same form as ft_snake.cpp).
+inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 
 // Shared-class destructors and accessors that this module emits itself (same pattern as ft_marth.cpp).
 #pragma dont_inline on
@@ -180,14 +208,17 @@ bool ftDiddy::activeArticle1(wnDiddyBarrel* weapon, soModuleAccesser* acc) {
     soModelModule* model = &acc->getModelModule();
     pos = model->getNodeGlobalPosition(model->getNodeId(nodeName), false);
     pos.m_z = acc->getGroundModule().getZ();
+    int founderTaskId;
     bool unk5;
     int mode = acc->getWorkManageModule().getInt(0x20000002);
     if (mode == 0) {
         unk5 = false;
+        float cosine;
+        float sine;
         float angle = 0.017453292f * acc->getWorkManageModule().getFloat(0x21000005);
-        float cosine = cos(angle);
+        cosine = cos(angle);
         speed.m_x = lr * (cosine * soValueAccesser::getConstantFloat(acc, 0xfaf, 0));
-        float sine = sin(angle);
+        sine = sin(angle);
         speed.m_y = sine * soValueAccesser::getConstantFloat(acc, 0xfaf, 0);
         rot = acc->getWorkManageModule().getInt(0x20000000);
     } else if (mode == 1) {
@@ -199,8 +230,9 @@ bool ftDiddy::activeArticle1(wnDiddyBarrel* weapon, soModuleAccesser* acc) {
     } else {
         unk5 = true;
     }
-    int founderTaskId = acc->getStageObject().m_taskId;
-    weapon->activate(founderTaskId, acc->getResourceModule().getResourceIdAccesser()->getEtcResId(),
+    soResourceModule& resources = acc->getResourceModule();
+    founderTaskId = acc->getStageObject().m_taskId;
+    weapon->activate(founderTaskId, resources.getResourceIdAccesser()->getEtcResId(),
                      acc->getTeamModule().getTeam()->getNo(), lr, &pos, &speed, rot, unk5);
     return false;
 }
@@ -261,6 +293,60 @@ bool ftDiddy::activeArticle2(wnDiddyPeanuts* weapon, soModuleAccesser* acc) {
     int founderTaskId = acc->getStageObject().m_taskId;
     weapon->activate(founderTaskId, resources.getResourceIdAccesser()->getEtcResId(), acc->getTeamModule().getTeam()->getNo(), lr, &pos, &speed);
     return false;
+}
+
+// Events from the fighter Diddy clings to with the Monkey Flip.
+// HYPOTHESIS: capture status 0xd6 is the clung state; statuses 0x11b/0x124 are the flip (0x11e starts the cling) and
+// 0x11f/0x121 the cling itself. Events 0x24 and 0xe both let go of the victim; 0xe also drops Diddy into status 0xe.
+void ftDiddy::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObject, int unk4) {
+    switch (eventInfo->m_eventKind) {
+    case 8:
+        if (static_cast<soLinkEventCapture*>(eventInfo)->m_status == 0xd6) {
+            if (m_moduleAccesser->getStatusModule().getStatusKind() == 0x11b ||
+                m_moduleAccesser->getStatusModule().getStatusKind() == 0x124) {
+                m_moduleAccesser->getStatusModule().changeStatusRequest(0x11e, m_moduleAccesser);
+                eventInfo->_0x4 = true;
+                static_cast<soLinkEventCapture*>(eventInfo)->m_constraint = false;
+                static_cast<soCatchModule*>(m_moduleAccesser->m_enumerationStart->m_catchModule)->setCatch(stageObject->m_taskId);
+                return;
+            }
+        }
+        break;
+    case 0x24:
+        if (m_moduleAccesser->getStatusModule().getStatusKind() == 0x11f ||
+            m_moduleAccesser->getStatusModule().getStatusKind() == 0x121) {
+            Vec3f rot = m_moduleAccesser->getPostureModule().getRot(0);
+            m_moduleAccesser->getLinkModule().adjustModelConstraintPosture(&Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f));
+            m_moduleAccesser->getPostureModule().setRot(&rot, 0);
+            m_moduleAccesser->getPostureModule().initRotYLr();
+            m_moduleAccesser->getStageObject().updateNodeSRT();
+            static_cast<soCatchModule*>(m_moduleAccesser->m_enumerationStart->m_catchModule)->setSendCutEvent(false);
+            static_cast<soCatchModule*>(m_moduleAccesser->m_enumerationStart->m_catchModule)->clingCut(false);
+            return;
+        }
+        break;
+    case 0xe:
+        if (m_moduleAccesser->getStatusModule().getStatusKind() == 0x11f ||
+            m_moduleAccesser->getStatusModule().getStatusKind() == 0x121) {
+            Vec3f rot = m_moduleAccesser->getPostureModule().getRot(0);
+            m_moduleAccesser->getLinkModule().adjustModelConstraintPosture(&Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f));
+            m_moduleAccesser->getPostureModule().setRot(&rot, 0);
+            m_moduleAccesser->getPostureModule().initRotYLr();
+            m_moduleAccesser->getStageObject().updateNodeSRT();
+            static_cast<soCatchModule*>(m_moduleAccesser->m_enumerationStart->m_catchModule)->setSendCutEvent(false);
+            static_cast<soCatchModule*>(m_moduleAccesser->m_enumerationStart->m_catchModule)->clingCut(false);
+            m_moduleAccesser->getStatusModule().changeStatusRequest(0xe, m_moduleAccesser);
+        }
+        break;
+    }
+    Fighter::notifyEventLink(eventInfo, moduleAccesser, stageObject, unk4);
+}
+
+// HYPOTHESIS: a motion whose data has flag 8 set makes the physics module run its slot 0x4c with 1 (as R.O.B.).
+void ftDiddy::notifyEventChangeMotion(int motionKind, int prevMotionKind, void* motionData, soModuleAccesser* moduleAccesser) {
+    if (static_cast<u8*>(motionData)[1] & 0x8) {
+        getPhysicsModule(m_moduleAccesser).unk4C(1);
+    }
 }
 
 // ---- the article holders --------------------------------------------------------------------------------------------
@@ -477,7 +563,6 @@ extern "C" {
 
 u8 fn_115_672C(u8* p) { return *(u8*)(p + 0x4); }
 void fn_115_8734() {}
-void fn_115_9A18() {}
 void fn_115_9A1C() {}
 int fn_115_9B48() { return 0x0; }
 void fn_115_9D5C() {}
@@ -631,21 +716,4 @@ void ftDiddy::processUpdate() {
     Fighter::processUpdate();
 }
 
-// TODO: clean up, give variables real names
-namespace jj_D968 {
-extern "C" void fn_115_950C(void*);
-
-extern "C" void fn_115_D968(void* self) {
-    fn_115_950C(reinterpret_cast<u8*>(self) - 0x54);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_DA40 {
-extern "C" void fn_115_99EC(void*);
-
-extern "C" void fn_115_DA40(void* self) {
-    fn_115_99EC(reinterpret_cast<u8*>(self) - 0xdc);
-}
-}
 

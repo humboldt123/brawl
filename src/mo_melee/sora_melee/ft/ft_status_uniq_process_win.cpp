@@ -3,6 +3,7 @@
 #include <ft/ft_manager.h>
 #include <ft/ft_owner.h>
 #include <ft/ft_resource_id_accesser_impl.h>
+#include <ft/ft_status_uniq_process_win.h>
 #include <so/article/so_generate_article_manage_module.h>
 #include <so/posture/so_posture_module_impl.h>
 #include <so/resource/so_resource_module_impl.h>
@@ -25,19 +26,6 @@ public:
         bool unk0, bool unk1, const Vec3f& position, s32 unk2, s32 unk3,
         s32 unk4, bool unk5, bool unk6, s32 unk7, s32 unk8, bool unk9,
         s32 unk10, s32 unk11, bool unk12);
-};
-
-// HYPOTHESIS: the victory pose process; a fighter's result model can come with an extra article (the cape / wings / pack
-// that stays on the winner), which is generated on entry and removed again on exit.
-class ftStatusUniqProcessWin : public soStatusUniqProcess {
-public:
-    virtual ~ftStatusUniqProcessWin() { }
-    virtual void initStatus(soModuleAccesser* moduleAccesser);
-    virtual void exitStatus(soModuleAccesser* moduleAccesser, int nextStatusKind);
-    virtual void execStatus(soModuleAccesser* moduleAccesser);
-
-    void generateArticleWin(soModuleAccesser* moduleAccesser, int articleId, int index);
-    void removeArticleWin(soModuleAccesser* moduleAccesser, int articleId);
 };
 
 ftStatusUniqProcessWin g_ftStatusUniqProcessWin;

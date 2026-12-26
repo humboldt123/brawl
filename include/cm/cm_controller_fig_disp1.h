@@ -42,6 +42,8 @@ private:
     u32 unk3C;
 public:
     cmFigDisp1Controller();
+    // HYPOTHESIS: 0 while the camera stands still (tyFigDisp1Task picks the sound of the move by it).
+    u32 getMoveKind() const { return unk3C; }
     // HYPOTHESIS: the parameter is the displayed object's width (the constructor passes 26.0f).
     void setCamParamByObjWidth(float width);
     static void getControl(Control* output, cmFigDisp1Controller* self);

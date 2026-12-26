@@ -152,6 +152,12 @@ public:
     void releaseEffect();
     bool enumEffectResourceId(int unk1, u32* unk2);
     bool isExistEffect();
+#ifdef GF_ARCHIVE_PATHS
+    // The directory of a path (with the slash) and the file name without the extension.
+    // Opt-in, for the units that include <string>: the declarations crash MWCC in the Pokemon Trainer units.
+    static std::string getPath(const char* path);
+    static std::string getName(const char* path);
+#endif
     void setupEntry(gfArchiveEntryArray* array, gfArchiveFileHeader* header);
     // HYPOTHESIS: map name gfArchive::readFileRequestWithCheck (fn_80015530); heap is a pool pointer for the file image.
     bool readFileRequestWithCheck(const char* path, void* heap, int cached);

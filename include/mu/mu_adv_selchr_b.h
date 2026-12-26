@@ -144,13 +144,13 @@ public:
     // do not stay on it.
     bool isFree(int pos, int player);
 
-    static void stepAppearInit(muAdvSelchrBTask* task);
-    static int stepAppearMain(muAdvSelchrBTask* task);
-    static void stepSelectInit(muAdvSelchrBTask* task);
-    static int stepSelectMain(muAdvSelchrBTask* task);
-    static void stepResultInit(muAdvSelchrBTask* task);
-    static int stepResultMain(muAdvSelchrBTask* task);
-    static void stepEndInit(muAdvSelchrBTask* task);
-    static int stepEndMain(muAdvSelchrBTask* task);
+    static void mainStepAppearInit(muAdvSelchrBTask* task);
+    static int mainStepAppearMain(muAdvSelchrBTask* task);
+    static void mainStepSelectInit(muAdvSelchrBTask* task);
+    static int mainStepSelectMain(muAdvSelchrBTask* task);
+    static void mainStepSelectedInit(muAdvSelchrBTask* task);
+    static int mainStepSelectedMain(muAdvSelchrBTask* task);
+    static void mainStepZombieInit(muAdvSelchrBTask* task);
+    static int mainStepZombieMain(muAdvSelchrBTask* task);
 };
 static_assert(sizeof(muAdvSelchrBTask) == 0x36C, "Class is wrong size!");

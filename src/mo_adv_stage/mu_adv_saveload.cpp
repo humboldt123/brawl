@@ -62,7 +62,8 @@ struct muVCTrialName {
     }
     // The name with a number appended.
     friend muVCTrialName operator+(muVCTrialName name, const int& no) {
-        sprintf(name.m_str + strlen(name.m_str), "%d", no);
+        char* end = name.m_str + strlen(name.m_str);
+        sprintf(end, "%d", no);
         return name;
     }
 };
@@ -699,16 +700,6 @@ void muAdvSaveLoadTask::loadResource() {
 }
 
 
-// The message data and the group that the task is given.
-static inline char* getMsgBuffer(gfFileIOHandle& f) {
-    char* p = (char*)f.getBuffer();
-    return p;
-}
-static inline void* getGroup(nw4r::g3d::ScnGroup* g) {
-    void* p = g;
-    return p;
-}
-
 void muAdvSaveLoadTask::createModel() {
     muVCTrialName<33> pos("pos0");
     unk143C = 0x10;
@@ -738,10 +729,11 @@ void muAdvSaveLoadTask::createModel() {
         object = box.unk0.get();
         setTexPatAnim(object, 0);
         box.unk0->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
-        box.unkB8.reset(createExpand(unk1AC, 4, box.unk0->m_sceneModel));
+        nw4r::g3d::ScnMdlExpand* expand = createExpand(unk1AC, 4, box.unk0->m_sceneModel);
+        box.unkB8.reset(expand);
         {
             muVCTrialName<33> node = pos + (int)i;
-            unk157C->PushBack(box.unkB8.get(), node.m_str);
+            unk157C->PushBack(expand, node.m_str);
         }
 
         box.unk4.reset(createObject(&unk14E4, "MenAdvSave0003_TopN", unk143C, unk1B0));
@@ -764,17 +756,20 @@ void muAdvSaveLoadTask::createModel() {
         object = box.unk8.get();
         setTexSrtAnim(object, 0);
 
-        box.unkC.reset(createObject(&unk14E4, "MenAdvSave0005_TopN", unk143C, unk1B0));
+        // MATCH-ONLY: the two names are constant references: only the one of the loop below is kept in a register.
+        const char* const& mdlName = "MenAdvSave0005_TopN";
+        box.unkC.reset(MuObject::create(&unk14E4, mdlName, unk143C, NULL, unk1B0));
         object = box.unkC.get();
         setNodeAnim(object, 0);
         box.unkC->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
-        box.unkBC.reset(createExpand(unk1AC, 42, box.unkC->m_sceneModel));
+        expand = createExpand(unk1AC, 42, box.unkC->m_sceneModel);
+        box.unkBC.reset(expand);
         {
             muVCTrialName<33> node = pos + 2;
-            box.unkB8->PushBack(box.unkBC.get(), node.m_str);
+            box.unkB8->PushBack(expand, node.m_str);
         }
         for (u32 j = 0; j < 42; j++) {
-            const char* name = "MenAdvSave0006_TopN";
+            const char* const& name = "MenAdvSave0006_TopN";
             std::auto_ptr<MuObject>* face = &box.unk10[j];
             face->reset(MuObject::create(&unk14E4, name, unk143C++, NULL, unk1B0));
         }
@@ -799,7 +794,8 @@ void muAdvSaveLoadTask::createModel() {
     unk1880 = resMdl.GetResNode("upN");
     unk1884 = resMdl.GetResNode("downN");
 
-    unk1B4.reset(new (unk1AC) muRecorder(1, unk1448, unk147C, getMsgBuffer(unk1548.m_handle), getGroup(unk1560.get()), 0x20,
+    // MATCH-ONLY: the comma expression sets the register of the message data.
+    unk1B4.reset(new (unk1AC) muRecorder(1, unk1448, unk147C, (0, unk1548.m_handle.getBuffer()), unk1560.get(), 0x20,
                                          unk1AC, unk1B0, 0, fn_800BA3D8(&m_controller), "muRecorder"));
     initMsg();
     updatePanel();
@@ -1246,14 +1242,14 @@ void muAdvSaveLoadTask::updateScroll() {
 
 extern const float lbl_40_rodata_B38[2];
 
-static inline muVCTrialName<17> getFaceNode(int no) {
-    const char* prefix = "pos";
+static inline muVCTrialName<17> getFaceNode(const char* const& prefix, int no) {
     const char* zero = no < 10 ? "0" : "";
     return muVCTrialName<17>(prefix) + zero + no;
 }
 
 void muAdvSaveLoadTask::updatePanel() {
     muVCTrialName<33> pos("pos0");
+    SaveBox* boxes;
     int cursor = unk1414;
     float whole;
     float rest = modff(unk1434, &whole);
@@ -1270,7 +1266,7 @@ void muAdvSaveLoadTask::updatePanel() {
         unk157C->PushBack(unk1570->m_sceneModel, node.m_str);
     }
 
-    SaveBox* boxes = unk1580;
+    boxes = unk1580;
     for (int i = 0; i < count; i++) {
         const SlotInfo& info = unk1C0[top + i];
         SaveBox& box = boxes[i];
@@ -1305,7 +1301,7 @@ void muAdvSaveLoadTask::updatePanel() {
             for (int j = 0; j < info.m_count; j++) {
                 std::auto_ptr<MuObject>* face = &box.unk10[j];
                 (*face)->changeMaterialTex("Char_Face_Mat", info.m_list[j] + 1, &unk14B0);
-                muVCTrialName<17> node = getFaceNode(j);
+                muVCTrialName<17> node = getFaceNode("pos", j);
                 box.unkBC->PushBack((*face)->m_sceneModel, node.m_str);
             }
             dispMsg(info, i, rest);

@@ -14,8 +14,6 @@
 
 extern "C" {
 
-// HYPOTHESIS: soArchiveDb::remove(index), the counterpart of soArchiveDb::create (it destroys manager `index`).
-void fn_27_6FDE0(u32 index);
 // HYPOTHESIS: the index of the area instance `areaId` of an object (-1 if it has none).
 int fn_27_8CC68(StageObject* object, int areaId);
 // HYPOTHESIS: utArchiveManager's registration of an archive; returns its resource id.
@@ -52,7 +50,7 @@ void emManager::create(u32 enemyEntryNum, u32 archiveEntryNum, u8 primidFaceType
     if (g_emManager == NULL) {
         delete[] enemyEntries;
         delete[] archiveEntries;
-        fn_27_6FDE0(1);
+        soArchiveDb::release(1);
     }
 }
 
@@ -94,7 +92,7 @@ emManager::~emManager() {
     removeArchiveAll();
     delete[] m_enemyEntries;
     delete[] m_archiveEntries;
-    fn_27_6FDE0(1);
+    soArchiveDb::release(1);
     m_enemyEntryNum = 0;
     m_enemyEntries = NULL;
     m_nextEnemyCreateId = 0;

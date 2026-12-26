@@ -50,11 +50,18 @@ void grPlanktonFlower::update(float deltaFrame) {
 // The flower is closed (state 0 / 1) until its leaves have been hit often enough, opens (4) for a while and closes (6) again
 // when the time (the parameter of the stage) is over. While it is open the camera looks at it, and the sound of the stage
 // fades in and out with it.
+// HYPOTHESIS: an inline clamp (the original keeps the value of the first select in its own register).
+static inline float grPlanktonClamp(float value, float low, float high) {
+    value = nw4r::math::FSelect(value - low, value, low);
+    return nw4r::math::FSelect(value - high, high, value);
+}
+
 void grPlanktonFlower::updateScale(float deltaFrame) {
+    stPlanktonData* data;
     if (m_leaf == NULL) {
         return;
     }
-    stPlanktonData* data = static_cast<stPlanktonData*>(getStageData());
+    data = static_cast<stPlanktonData*>(getStageData());
     if (data == NULL) {
         return;
     }
@@ -85,9 +92,9 @@ void grPlanktonFlower::updateScale(float deltaFrame) {
         }
         m_subject.m_state = 0;
         m_subject.m_stateB = 0;
+        Rect2D range;
         Vec3f pos;
         getNodePosition(&pos, 0, m_nodeIndex);
-        Rect2D range;
         range.m_up = 25.0f;
         range.m_down = -25.0f;
         range.m_left = -25.0f;
@@ -106,29 +113,28 @@ void grPlanktonFlower::updateScale(float deltaFrame) {
             playSEOpen();
             m_effectTimer = 75.0f;
         }
-        {
-            u8 sound = m_soundState;
-            m_timer = data->unk28;
-            if (sound != 4) {
-                if (sound < 4) {
-                    if (sound != 1 && sound == 0) {
-                        m_soundTimer = 15.0f;
-                    }
-                } else if (sound == 6) {
-                    m_soundTimer = 0.0f;
-                }
-            }
+        m_timer = data->unk28;
+        switch (m_soundState) {
+        // MATCH-ONLY: the empty cases give the original's compare tree.
+        case 1:
+        case 4:
+            break;
+        case 0:
+            m_soundTimer = 15.0f;
+            break;
+        case 6:
+            m_soundTimer = 0.0f;
+            break;
         }
         m_soundState = 4;
         m_state = 6;
-        break;
+        // fall through: no branch between the two cases in the original
     case 6:
         if (isOpen() == 1) {
             m_state = 4;
         } else {
             float rate = m_timer / data->unk28;
-            rate = nw4r::math::FSelect(rate - 0.001f, rate, 0.001f);
-            rate = nw4r::math::FSelect(rate - 1.0f, 1.0f, rate);
+            rate = grPlanktonClamp(rate, 0.001f, 1.0f);
             m_scale.m_x = rate;
             m_scale.m_y = rate;
             m_scale.m_z = rate;
@@ -136,30 +142,36 @@ void grPlanktonFlower::updateScale(float deltaFrame) {
                 m_state = 0;
             }
             if (rate <= 0.5f && m_soundState == 1) {
-                float half = data->unk28;
+                float halfTime = 0.5f * data->unk28;
                 m_soundState = 6;
-                m_soundTimer = half * 0.5f;
+                m_soundTimer = halfTime;
             }
         }
         break;
     }
-    u8 sound = m_soundState;
-    if (sound == 4) {
+    switch (m_soundState) {
+    case 4: {
         float rate = 1.0f - m_soundTimer / 15.0f;
-        rate = nw4r::math::FSelect(rate - 0.0f, rate, 0.0f);
-        rate = nw4r::math::FSelect(rate - 1.0f, 1.0f, rate);
+        rate = grPlanktonClamp(rate, 0.0f, 1.0f);
         g_sndSystem->setEffectVol(0, 0, rate);
         if (rate == 1.0f) {
             m_soundState = 1;
         }
-    } else if (sound > 3 && sound == 6) {
-        float rate = m_soundTimer / (data->unk28 * 0.5f);
-        rate = nw4r::math::FSelect(rate - 0.0f, rate, 0.0f);
-        rate = nw4r::math::FSelect(rate - 1.0f, 1.0f, rate);
+        break;
+    }
+    case 6: {
+        float rate = m_soundTimer / (0.5f * data->unk28);
+        rate = grPlanktonClamp(rate, 0.0f, 1.0f);
         g_sndSystem->setEffectVol(0, 0, rate);
         if (rate == 0.0f) {
             m_soundState = 0;
         }
+        break;
+    }
+    // MATCH-ONLY: the empty cases give the original's compare tree.
+    case 1:
+    case 2:
+        break;
     }
 }
 

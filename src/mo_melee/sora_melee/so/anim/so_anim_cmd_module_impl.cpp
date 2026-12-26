@@ -165,9 +165,10 @@ void soAnimCmdModuleImpl::resetInterpreter(const soArray<soAnimCmdAddressPackCon
             for (i = 0; i < packNum; i++) {
                 arr.at(i)->m_animCmdInterpreter->resetInterpreter(packs->at(i), moduleAccesser, 0.0f);
             }
-            if (arrNum - packNum > 0) {
-                s32 end = packNum + (arrNum - packNum);
-                for (; i < end; i++) {
+            s32 restNum = arrNum - packNum;
+            if (restNum > 0) {
+                arrNum = packNum + restNum;
+                for (; i < arrNum; i++) {
                     arr.at(i)->m_animCmdInterpreter->resetInterpreter(static_cast<const acAnimCmdConv*>(nullptr), moduleAccesser, 1, 0.0f);
                 }
             }

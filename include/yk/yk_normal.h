@@ -13,7 +13,7 @@
 
 // sora_melee's null module singletons (names unknown).
 extern u8 lbl_27_bss_384[];
-extern u8 lbl_27_bss_5FF4[];
+extern u8 g_ykDamageEffectorImpl[];
 
 // The null damage transactor (so/damage/so_damage_transactor_null.h) answers "no reaction".
 
@@ -72,10 +72,18 @@ class ykDamageModuleBuilder {
 
 public:
     ykDamageModuleBuilder(soModuleAccesser* moduleAccesser, void* unk, soEventObserverRegistrationDesc* registrationDesc)
-        : m_damageArray(N, 0), m_damageModule(moduleAccesser, &m_damageArray.m_vector, unk, getNullTransactor(), registrationDesc) { }
+        : m_damageArray(N, 0),
+#ifdef YK_DAMAGE_NULL_TRANSACTOR_SHARED
+          // BYTES: the original REL has one null transactor for every array size (opt-in, for units with more than one damage slot).
+          m_damageModule(moduleAccesser, &m_damageArray.m_vector, unk, ykDamageModuleBuilder<1>::getNullTransactor(), registrationDesc) { }
+#else
+          m_damageModule(moduleAccesser, &m_damageArray.m_vector, unk, getNullTransactor(), registrationDesc) { }
+#endif
     ykDamageModuleImpl* getModule() { return &m_damageModule; }
 
+#ifndef YK_DAMAGE_NULL_TRANSACTOR_SHARED
 private:
+#endif
     static soDamageTransactor* getNullTransactor() {
         static soDamageTransactorNull sNull;
         return &sNull;
@@ -112,7 +120,7 @@ public:
                    lbl_27_bss_598, lbl_27_bss_444),
           m_hitConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                       ykGetObserverRegistrationDesc()),
-          m_damageBuilder(&moduleAccesser, lbl_27_bss_5FF4, ykGetObserverRegistrationDesc()) {
+          m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()) {
         postInitialize();
         activate(info->m_pos, -1.0f, 0.0f);
     }
@@ -128,7 +136,7 @@ ykNormal<soCollisionAttackModuleBuildConfigNull, soCollisionHitModuleBuildConfig
                lbl_27_bss_598, lbl_27_bss_444),
       m_hitConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                   ykGetObserverRegistrationDesc()),
-      m_damageBuilder(&moduleAccesser, lbl_27_bss_5FF4, ykGetObserverRegistrationDesc()) {
+      m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()) {
     postInitialize();
     activate(info->m_pos, -1.0f, 0.0f);
 }
@@ -157,7 +165,7 @@ public:
                       ykGetObserverRegistrationDesc()),
           m_hitConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                       ykGetObserverRegistrationDesc()),
-          m_damageBuilder(&moduleAccesser, lbl_27_bss_5FF4, ykGetObserverRegistrationDesc()) {
+          m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()) {
         postInitialize();
         activate(info->m_pos, -1.0f, 0.0f);
     }

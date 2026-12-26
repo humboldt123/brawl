@@ -115,6 +115,10 @@ void hkBoxBoxAgent::staticGetClosestPoints(const hkCdBody& bodyA, const hkCdBody
     HK_TIMER_END();
 }
 
+void hkBoxBoxAgent::getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
+    staticGetClosestPoints(unk0, unk1, unk2, unk3);
+}
+
 void hkBoxBoxAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                           void* collector) {
     HK_TIMER_BEGIN_DECL("BoxBox");
@@ -138,10 +142,6 @@ void hkBoxBoxAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody&
     HK_TIMER_END();
 }
 
-void hkBoxBoxAgent::getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    staticGetClosestPoints(unk0, unk1, unk2, unk3);
-}
-
 void hkBoxBoxAgent::getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
     staticGetPenetrations(unk0, unk1, unk2, unk3);
 }
@@ -150,4 +150,3 @@ void hkBoxBoxAgent::getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, 
 namespace jj_802A1D78 {
 extern "C" void updateShapeCollectionFilter__16hkCollisionAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInput(void) {}
 }
-

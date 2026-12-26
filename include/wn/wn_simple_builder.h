@@ -215,8 +215,8 @@ public:
     // Disabled motion cache: no per-animation objects are owned.
     struct EmptyCache { } m_cache;
     soMotionModuleImpl m_module;
-#ifdef WN_SIMPLE_UNIT
-    soMotionModuleBuilder(soModuleAccesser*, void*);
+#ifdef WN_SIMPLE_UNIT // BYTES: the article constructor calls it out of line
+    soMotionModuleBuilder(soModuleAccesser*, void*) __attribute__((never_inline));
 #else
     soMotionModuleBuilder(soModuleAccesser*, void*);
 #endif
@@ -242,7 +242,11 @@ class soPostureModuleBuilder<soPostureModuleBuildConfig<0,soPostureModuleSimple>
     public soArraySelectHolder<0,soArrayVector<soInterpolation<Vec3f>,0>,soArrayNull<soInterpolation<Vec3f> > > {
 public:
     soPostureModuleSimple m_module;
+#ifdef WN_SIMPLE_UNIT // BYTES: as the motion builder
+    soPostureModuleBuilder(soModuleAccesser*, soEventObserverRegistrationDesc*) __attribute__((never_inline));
+#else
     soPostureModuleBuilder(soModuleAccesser*,soEventObserverRegistrationDesc*);
+#endif
     ~soPostureModuleBuilder() { }
 };
 #endif
@@ -256,7 +260,11 @@ public:
     soTeamImpl m_primary;
     soTeamImpl m_secondary;
     soTeamModuleImpl m_module;
+#ifdef WN_SIMPLE_UNIT // BYTES: as the motion builder
+    soTeamModuleBuilder(s32, soModuleAccesser*) __attribute__((never_inline));
+#else
     soTeamModuleBuilder(s32,soModuleAccesser*);
+#endif
     ~soTeamModuleBuilder() { }
 };
 #endif

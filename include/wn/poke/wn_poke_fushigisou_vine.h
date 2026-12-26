@@ -54,6 +54,52 @@ struct wnPokeFushigisouVineModuleAccesserBuildConfig : wnCommonBuildConfig {
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 9, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0> AnimCmdModuleSubBuildConfig;
 };
 
+#ifdef WN_POKE_FUSHIGISOU_FIGHTER_TU
+// The article unit builds the vine with WN_STATUS_NO_TAIL and WN_WEAPON_NO_COMMON_ENERGIES unit-wide. Ivysaur's own unit
+// keeps the tail word and the common energies for the other articles, so it specializes just this configuration (as
+// wn/fox/wn_fox_illusion.h does).
+template <>
+class soStatusModuleBuilder<wnPokeFushigisouVineModuleAccesserBuildConfig::StatusModuleBuildConfig> {
+    typedef wnPokeFushigisouVineModuleAccesserBuildConfig::StatusModuleBuildConfig BC;
+    soArrayContractibleTable<const soStatusData> m_statusTable;
+    soGeneralWorkBuilder<BC::GeneralWorkBuildConfig> m_generalWorkBuilder;
+    soTransitionModuleBuilder<BC::TransitionBuildConfig> m_transitionBuilder;
+    soArraySelectHolder<1, soArrayVector<soStatusUniqProcess*, 9>, soSingletonHolder<soArrayNull<soStatusUniqProcess*> > > m_uniqProcs;
+    soArrayQueueImpl<soArrayVector<s32, 1> > m_changeRequests;
+    soStatusModuleImpl m_module;
+public:
+    soStatusModuleBuilder(soModuleAccesser* acc, const soStatusData* statusData, void* preCheckData) :
+        m_statusTable(statusData, 9),
+        m_generalWorkBuilder(),
+        m_transitionBuilder(),
+        m_uniqProcs(),
+        m_changeRequests(-1),
+        m_module(acc, &m_statusTable, (soArray<soStatusUniqProcess*>*)m_uniqProcs.get(), m_generalWorkBuilder.getModule(),
+                 m_transitionBuilder.getModule(), &m_changeRequests, preCheckData, 9, 1) { }
+    soStatusModule* getModule() { return &m_module; }
+};
+
+template <>
+class wnWeaponBuilder<wnPokeFushigisouVineModuleAccesserBuildConfig> : public Weapon {
+protected:
+    wnModuleAccesserBuilder<wnPokeFushigisouVineModuleAccesserBuildConfig> m_modules;
+    u32 m_modulesPad;
+public:
+    // A member template so the module builders are not instantiated in this unit, which never constructs the vine itself.
+    template <class BuildData>
+    wnWeaponBuilder(const char* name, s32 articleId, const wnArticleBuildInfo& info, const BuildData& bd,
+                    bool weaponFlag = true) :
+        Weapon(name, bd.m_kind, bd.m_data, articleId, &info, this->m_modules.getModuleAccesser(), weaponFlag),
+        m_modules(this, bd) {
+        Weapon::initialize();
+    }
+    virtual ~wnWeaponBuilder() { }
+    virtual void deactivateDescendantForce() {
+        wnDeactivateArticleDescendants(this->m_modules.m_generateArticleBuilder);
+    }
+};
+#endif
+
 class wnPokeFushigisouVine : public wnWeaponBuilder<wnPokeFushigisouVineModuleAccesserBuildConfig> {
 public:
     const wnPokeFushigisouVineParam* m_param;          // +0x1F48

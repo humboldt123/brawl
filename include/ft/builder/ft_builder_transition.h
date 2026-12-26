@@ -24,7 +24,7 @@ class soArrayPool : public Base {
     soArrayVector<typename Base::ElementType, N::value> m_array;
 public:
     enum { Depth = Base::Depth + 1 };
-#ifdef WN_MARIO_FIREBALL_UNIT
+#if defined(WN_MARIO_FIREBALL_UNIT) || defined(FT_POKETRAINER_MOTION) // the trainer default-constructs the term arrays as well
     soArrayPool() : m_array() { }
 #else
     soArrayPool() : m_array(0) { }
@@ -109,7 +109,7 @@ class soTransitionModuleBuilder {
     soJagArray<soInstanceUnitFullProperty<soTransitionTerm>, typename BC::TypeList> m_termArrays;
     soTransitionModuleImpl m_module;
 public:
-#ifdef WN_MARIO_FIREBALL_UNIT
+#if defined(WN_MARIO_FIREBALL_UNIT) || defined(FT_POKETRAINER_MOTION)
     soTransitionModuleBuilder() : m_groups(), m_termArrays(), m_module(&m_groups) {
 #else
     soTransitionModuleBuilder() : m_groups(0), m_termArrays(), m_module(&m_groups) {
@@ -121,7 +121,7 @@ public:
         }
     }
 #ifdef FT_PIKMIN_FULL_ARTICLES
-    ~soTransitionModuleBuilder() __attribute__((never_inline)) { } // BYTES: the Pikmin fighter unit calls it out of line
+    ~soTransitionModuleBuilder(); // the Pikmin fighter unit defines it: most instantiations stay out of line
 #endif
     soTransitionModule* getModule() { return &m_module; }
 };

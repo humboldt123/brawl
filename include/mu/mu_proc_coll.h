@@ -17,6 +17,7 @@ public:
         Entry_ObjBase = 22,         // the first object of the icons in m_objs
     };
 
+    muProcColl(MuObject** objs, nw4r::g3d::G3dObj** mdls) : muProcMenu(objs, mdls) { m_itemCount = Entry_Count; }
     virtual ~muProcColl() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

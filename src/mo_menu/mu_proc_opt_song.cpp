@@ -158,11 +158,11 @@ void muProcOptSong::init(nw4r::g3d::ScnGroup* group, int from) {
     muSelectStageTask::Param param;
     param.m_mode = 2;
     param.m_group = group;
-    param.m_unk18 = 0x20;
-    param.m_msgData = m_selStageMsgData;
-    param.m_unk30 = NULL;
-    param.m_unk34 = NULL;
-    param.m_data1 = NULL;
+    param.m_drawPriority = 0x20;
+    param.m_resFile = m_selStageMsgData;
+    param.m_editResFile = NULL;
+    param.m_thumbResFile = NULL;
+    param.m_playedStages = NULL;
     m_selStage = muSelectStageTask::create(&param);
     m_panel->changeProcess1(0x19, 0x46);
     m_objs[Obj_Scroll]->changeAnimN(0, 0x17, false, false);

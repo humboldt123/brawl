@@ -7,12 +7,45 @@
 #define SO_COLLISION_GROUP_ALIGNED // the hit object embeds soArrayVector<soCollisionGroup, 1> with 4-byte aligned elements
 #define SO_COLLISION_GROUP_MEMBERWISE // ... and copies the group member by member
 
+#define GR_UNIT_CLASS_FIRST // BYTES: the stage class is defined before the so/yk classes (their weak vtables and RTTI come first in .data)
+#define SO_ARRAY_VECTOR_CTORS_FIRST // BYTES: weak order of the vector members (see so_array.h)
+#define SO_ARRAY_NULL_IN_CLASS // BYTES: the null array's members come out before the vectors' (see so_array.h)
+#define SO_COLLISION_ATTACK_BUILD_CONFIG_CTOR_OUT_OF_CLASS // BYTES: weak order of the attack-object arrays (see so_collision_attack_module_impl.h)
+#define SO_EVENT_OBSERVER_PRIVATE_OUT_OF_CLASS // BYTES: the event unit wrappers' RTTI come with the template instances (see so_event_presenter.h)
+#define SO_COLLISION_ATTACK_OBSERVER_ADD_LATE // BYTES: ... the attack observer's one last of all
 
-// TODO(link): every function is exact and the linked .text/.data sizes equal the original's (the Input vtable comes with
-// IP_NULL_INPUT_CONT_NO). What differs is the ORDER: in .text the inline virtuals of soArrayVector<soCollisionAttackPart, 18>
-// (ours emits size() first, the original dtor, getTopIndex, ... size, atFastAbstractSub, setSize) and in .data the Yakumono/
-// StageObject/IpNull RTTI group (original: between the ykNoHitNormal vtable and this class's vtable; ours: after it, with the
-// soArrayVector vtables before it).
+// BYTES: the original declares these two array templates first: the template sweep then emits the array base
+// destructors (referenced only by their vtables) with the other destructors, template by template.
+template <class T> class soArrayFixed;
+template <class T> class soArrayContractible;
+
+#include <types.h>
+#include <st_norfair/gr_norfair.h>
+#include <so/so_array.h>
+
+// MATCH-ONLY: never called. The original instantiates these array classes first, in this order: their RTTI follow the
+// vector instances in .data in reverse order, and the isEmpty copies of the fixed arrays come out in the same order.
+class soCollisionGroup;
+class soCollisionAttackPart;
+class soCollisionAttackAbsolute;
+class clTarget;
+inline s32 instantiateGroupArray(soArray<soCollisionGroup>* array) { return array->size(); }
+inline s32 instantiatePartArray(soArray<soCollisionAttackPart>* array) { return array->size(); }
+inline s32 instantiateAbsoluteArray(soArrayNull<soCollisionAttackAbsolute>* array) { return static_cast<soArray<soCollisionAttackAbsolute>*>(array)->size(); }
+inline s32 instantiateTargetArray(soArray<clTarget>* array) { return array->size(); }
+
+// BYTES: the so classes in the original's definition order (their RTTI and vtables are placed in reverse order)
+#include <so/event/so_event_system.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <ip/input.h>
+#include <ip/ip_null.h>
+#include <so/link/so_link_event_presenter.h>
+#include <so/stageobject.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/so_module_accesser.h>
+#include <yk/yakumono.h>
+// MATCH-ONLY: never called. The event unit's RTTI name follows the anim command observer's in .data.
+inline soEventUnit* toEventUnit(soEventObserver<soAnimCmdEventObserver>* observer) { return dynamic_cast<soEventUnit*>(observer); }
 #include <ai/ai_mgr.h>
 #include <gf/gf_camera.h>
 #include <gf/gf_model.h>
@@ -24,10 +57,7 @@
 #include <snd/snd_system.h>
 #include <types.h>
 #include <yk/yk_no_hit_normal.h>
-
-// MATCH-ONLY: the original completes soArrayVector<soCollisionAttackPart, 18> before the grNorfairMagma class (its vtable and RTTI come
-// out after the ground's); naming the type ahead of the stage header reproduces that .data order. Emits no code or data.
-enum { kAttackPartsBeforeStage = sizeof(soArrayVector<soCollisionAttackPart, 18>) };
+#include <st_norfair/st_norfair.h> // BYTES: after the yk headers (GR_UNIT_CLASS_FIRST: gr_norfair.h no longer includes it)
 #include <st_norfair/gr_norfair.h>
 
 

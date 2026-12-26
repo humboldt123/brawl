@@ -13,6 +13,9 @@ public:
     void setPlayerWiFiStateAccept(int playerNo);
     void setPlayerWiFiStateSelChar(int playerNo);
     void setPlayerWiFiStateSelStage(int playerNo);
+    void setPlayerWiFiStatePractice(int playerNo);
+    void setPlayerWiFiStateEscape(int playerNo);
+    void setPlayerWiFiStateMelee(int playerNo);
     void setDlgDWCErrorCode(int code);
     void openJoinFriendDlg(const wchar_t* name);
 };

@@ -9,7 +9,7 @@
 #define SO_COLLISION_GROUP_MEMBERWISE_PAIRS // BYTES: the original copies eight word pairs of the group as two-word aggregates
 
 
-// TODO(link): updateYakumono, setHit and setAttack are not exact (97.9 / 94.3 / 75.3 percent), and the exact weak
+// TODO(link): setHit and setAttack are not exact (94.3 / 75.3 percent), and the exact weak
 // soArrayFixed isNull stubs and soArray destructors are folded by the original linker (identical-code folding), so .text
 // is 0x1C and .data 0x40 away from the original.
 #include <cm/cm_quake.h>
@@ -22,9 +22,6 @@
 #include <yk/yk_normal.h>
 
 #include <st_dxgreens/gr_dxgreens.h>
-
-// Yakumono::deactivate, Yakumono::clearAttack and Yakumono::getDamage (sora_melee, unnamed)
-extern "C" void fn_27_263750(Yakumono* yakumono);
 
 // MATCH-ONLY: a flag of the Yakumono the gimmick switches on after creating it
 struct dxgreensYakumonoFlags {
@@ -135,7 +132,7 @@ void grDxGreensBlockPos::updateYakumono(float deltaFrame) {
                     break;
                 case 7:
                     if (m_attackOn[column * 5 + row] == 1) {
-                        fn_27_263750(m_yakumonoAttack);
+                        m_yakumonoAttack->clearAttack(row + column * 5);
                         m_attackOn[column * 5 + row] = 0;
                     }
                     break;

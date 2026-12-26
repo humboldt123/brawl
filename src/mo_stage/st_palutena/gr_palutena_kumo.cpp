@@ -333,13 +333,16 @@ void grPalutenaAshibaKumoD::updateLanding(float deltaFrame) {
         m_landTimer = 0.0f;
     }
     switch (m_landState) {
+    // MATCH-ONLY: the empty case gives the original's compare tree.
+    case 0:
+        break;
     case 1: {
         m_landTime = m_landTime + deltaFrame;
-        float rate = m_landTime * 0.125f;
+        float rate = 0.125f * m_landTime;
         if (rate < 0.0f) {
             rate = 0.0f;
         }
-        if (1.0f < rate) {
+        if (rate > 1.0f) {
             rate = 1.0f;
         }
         if (rate == 1.0f) {
@@ -355,7 +358,7 @@ void grPalutenaAshibaKumoD::updateLanding(float deltaFrame) {
         if (rate < 0.0f) {
             rate = 0.0f;
         }
-        if (1.0f < rate) {
+        if (rate > 1.0f) {
             rate = 1.0f;
         }
         if (rate == 1.0f) {
@@ -368,7 +371,7 @@ void grPalutenaAshibaKumoD::updateLanding(float deltaFrame) {
     }
     if (m_landTimer == 0.0f) {
         m_landing.m_y = m_landing.m_y + deltaFrame * 0.025f;
-        if (0.0f < m_landing.m_y) {
+        if (m_landing.m_y > 0.0f) {
             m_landing.m_y = 0.0f;
         }
     }

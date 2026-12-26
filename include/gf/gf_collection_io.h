@@ -5,6 +5,7 @@
 #include <gf/gf_task.h>
 #include <gf/gf_thread.h>
 #include <sr/sr_common.h>
+#include <string.h>
 #include <types.h>
 
 class gfCollectionIO;
@@ -86,9 +87,9 @@ public:
     int m_sdChangeCount;         // 0x190
 
     gfCollectionIO(Heaps::HeapType heap);
+    virtual void processDefault();
     virtual ~gfCollectionIO();
     virtual void run();
-    virtual void processDefault();
 
     bool isDropReady();
     static void getBasePathVF(int fileType, char* path);
@@ -124,11 +125,13 @@ public:
             // bytes; the members of the derived classes still start in the tail padding at 0x54).
             s64 m_time;             // 0x00 the time of the file
             u8 m_type;              // 0x08
-            u8 _pad9[0x1E - 0x9];
+            u8 _pad9;
+            wchar_t m_unkA[0xA];    // 0x0A cleared by gfCollectionIO::_processSummary
             wchar_t m_name[0x19];   // 0x1E
         };
     };
 
+    gfCollSummaryCommon() { memset(unk0, 0, sizeof(unk0)); }
     virtual ~gfCollSummaryCommon() { }
 };
 
@@ -146,21 +149,47 @@ public:
     };
     void* unk80;
 
+    gfCollSummaryStageEdit() { memset(unk54, 0, sizeof(unk54) + sizeof(unk80)); }
     virtual ~gfCollSummaryStageEdit();
 };
 
 class gfCollSummaryReplay : public gfCollSummaryCommon {
 public:
-    u8 unk54[0x70];
+    union {
+        u8 unk54[0x70];
+        // HYPOTHESIS: copied from the rules of the recorded match and from its stage by gfCollectionIO::_processSummary.
+        struct {
+            u8 m_gameMode;              // 0x54
+            u8 m_numPlayers;            // 0x55
+            u8 m_characterKinds[4];     // 0x56
+            u8 m_playerStates[4];       // 0x5A
+            u8 m_colorFileNos[4];       // 0x5E
+            wchar_t m_playerNames[4][6]; // 0x62
+            u8 m_level;                 // 0x92
+            u16 m_stageKind;            // 0x94
+            u16 _pad96;
+            wchar_t m_stageComment[0x12]; // 0x98 the rest is of the edited stage
+            u8 m_stageUnkBC;            // 0xBC
+            u32 m_stageImageSize;       // 0xC0
+        };
+    };
     void* unkC4;
 
+    gfCollSummaryReplay() { memset(unk54, 0, sizeof(unk54) + sizeof(unkC4)); }
     virtual ~gfCollSummaryReplay();
 };
 
 class gfCollSummarySnapShot : public gfCollSummaryCommon {
 public:
-    u8 unk54[0x8];
+    union {
+        u8 unk54[0x8];
+        struct {
+            u8 m_kind;              // 0x54
+            u32 m_imageSize;        // 0x58 the size of the image at unk5C
+        };
+    };
     void* unk5C;
 
+    gfCollSummarySnapShot() { memset(unk54, 0, sizeof(unk54) + sizeof(unk5C)); }
     virtual ~gfCollSummarySnapShot();
 };

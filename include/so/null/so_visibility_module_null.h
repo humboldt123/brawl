@@ -14,6 +14,6 @@ public:
     virtual void hideAll();
     virtual void setWhole(u8);
     virtual u8 getWhole();
-    virtual bool isVisible();
+    virtual bool isVisible() const;
     virtual int get(u32);
 };

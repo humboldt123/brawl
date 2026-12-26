@@ -67,7 +67,7 @@ public:
     cmStageParam* unk138;
     void* unk13C;
     void* unk140;
-    char unk144[0x18];
+    cmViewRange m_viewRange; // 0x144 HYPOTHESIS: the view range that update used last
     Rect2D unk15C;
     Rect2D unk16C;
     float unk17C;
@@ -88,7 +88,7 @@ public:
     // HYPOTHESIS: tuning values are floats; range and shift-state layouts remain unresolved.
     void setCameraParam(const float* param);
     void normalUpdate(void* range, cmCameraParam* param, void* state, float aspect, float rate);
-    void getAtShiftNormal(cmCameraParam* param, void* range, float rate);
+    void getAtShiftNormal(cmCameraParam* param, const void* range, float rate);
     void getEyeShiftNormal(cmCameraParam* param, void* state, float rate);
     void correctRangeEyeAt(Vec3f* eye, Vec3f* at, Rect2D* range, float fovy, float aspect, float xScale, float yScale);
     float getXZAngle(const Range* range);
@@ -99,8 +99,21 @@ public:
     // HYPOTHESIS: parameter types; the map names only the function. Writes the world rectangle the camera sees on
     // the z = 0 plane; false when no corner ray reaches it.
     static bool getViewRangeRect(Rect2D* rect, gfCamera* camera);
+    void updateInternal(float deltaFrame);
+    // HYPOTHESIS: parameter types; the map names only the function. Finds the camera that shows the given targets when a
+    // stage starts.
+    void calcStageStartCamPosTarget(Vec3f* eye, Vec3f* pos, float* fov, u32 count, const Vec3f* positions, const Rect2D* ranges);
+    inline float getStageFovy();
+    inline void getFixedCamera(Vec3f* eye, Vec3f* pos, float* fov, float scale);
+    inline void getCenterCamera(Vec3f* eye, Vec3f* pos, float* fov, float distance, float angle, float scale);
+    inline Vec3f getUserRot();
+    inline void blendUserOffset(Vec3f* shift, Vec3f* rot, float deltaFrame);
+    inline void getStageBounds(Rect2D* bounds);
+    inline void updateTarget(cmViewRange* range, cmCameraParam* param, float aspect, float xScale, float yScale);
     void updateMeleeFix(float p1);
     void resetDevilOffset();
+    // HYPOTHESIS: the parameter is a number of frames (update adds the frame time divided by it to the blend).
+    void setOffsetCompFrame(float frame);
     void accDevilOffset(Vec2f*);
     // HYPOTHESIS: sets the camera offset of the scripted camera (a rotation offset and a position offset); only the Pikmin
     // final smash article calls it.

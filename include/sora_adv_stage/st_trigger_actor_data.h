@@ -204,11 +204,12 @@ public:
     virtual void updateBegin();
     void deleteEnemyClipping(stActTriggerEnemyPopSlot* slot);
     int createEnemy(int slot, int param);
-    void updateCallBack();
+    void updateCallBack(u32 createId, u32 message);
     bool isEnemyCreateBlank(u16 id);
     int enemyCreateMessage(u16 id, int param);
     bool isEnemyCreate();
     void setCreateEnemyEffect(stActTriggerEnemyPopSlot* slot);
 
     inline int searchBlankSlot(stActTriggerEnemyPopData* data);
+    inline int searchSlot(u32 createId);
 };

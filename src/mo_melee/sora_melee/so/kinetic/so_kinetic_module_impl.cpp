@@ -1,9 +1,13 @@
 // soKineticModuleImpl (from getSumSpeed3f on; the constructor and the first methods are in so_kinetic_module_impl_87084.cpp).
-// TODO: notifyEventAnimCmd (the kinetic anim cmds) is not decompiled yet.
 #define SO_KINETIC_MODULE_IMPL_CTOR_2
+#define SO_VALUE_ACCESSER_8B574
+#define SO_ANIM_CMD_ARG_LIST_FLOAT
+#define AC_CMD_ARG_LIST_NONCONST
+#include <so/anim/so_anim_cmd_arg_list.h>
 #include <so/kinetic/so_kinetic_module_impl.h>
 #include <so/so_module_accesser.h>
 #include <so/so_instance_manager.h>
+#include <so/so_value_accesser.h>
 #include <types.h>
 
 // Runs fn on every energy of the manager up to index last (clamped to the manager's size).
@@ -13,7 +17,9 @@ static inline void forEachEnergyCall(soInstanceManagerFullProperty<T*>*& manager
     if ((int)manager->size() <= last) {
         last = manager->size() - 1;
     }
-    for (int i = first; i <= last; i++) {
+    // MATCH-ONLY: the reference gives the bound the register before the index.
+    const int& end = last;
+    for (int i = first; i <= end; i++) {
         T* energy = manager->atIndex(i);
         if (energy != NULL) {
             (energy->*fn)();
@@ -26,10 +32,6 @@ static inline void forEachEnergy(soInstanceManagerFullProperty<T*>*& manager, vo
     forEachEnergyCall(manager, fn, 0, manager->size() - 1);
 }
 
-// TODO: clean up: still unnamed soValueAccesser helper (asks the object's value accesser whether its speed may be
-// cleared).
-extern "C" bool fn_27_8C964(soModuleAccesser* moduleAccesser);
-
 // TODO: clean up: MATCH-ONLY public view of soKineticModuleImpl for the free helper below; make the helper a member
 // once so/kinetic/so_kinetic_module_impl.h can change without upsetting the Pokemon Trainer units (compiler ICE).
 struct soKineticModuleImplView {
@@ -38,19 +40,6 @@ struct soKineticModuleImplView {
     int m_kineticType;
     soModuleAccesser* m_moduleAccesser;
 };
-
-// HYPOTHESIS: name; clears the speed of the energies of the attribute (clearSpeedAll passes every attribute).
-void soKineticModuleImplClearSpeed(soKineticModuleImpl* module, soKineticEnergy::AttributeFlag flag) {
-    soKineticModuleImplView* view = (soKineticModuleImplView*)module;
-    if (fn_27_8C964(view->m_moduleAccesser)) {
-        soArrayVector<soKineticEnergy**, 24> energies;
-        view->m_kineticEnergyInstanceManager->getAttributeArray(soAttributeFlag(flag.m_mask), energies);
-        int num = energies.size();
-        for (int i = 0; i < num; i++) {
-            (*energies.at(i))->clearSpeed();
-        }
-    }
-}
 
 Vec3f soKineticModuleImpl::getSumSpeed3f(soKineticEnergy::AttributeFlag flag) {
     Vec3f sum(0.0f, 0.0f, 0.0f);
@@ -104,6 +93,19 @@ Vec3f soKineticModuleImpl::getSumRotation(soKineticEnergy::AttributeFlag flag) {
         }
     }
     return sum;
+}
+
+// HYPOTHESIS: name; clears the speed of the energies of the attribute (clearSpeedAll passes every attribute).
+void soKineticModuleImplClearSpeed(soKineticModuleImpl* module, soKineticEnergy::AttributeFlag flag) {
+    soKineticModuleImplView* view = (soKineticModuleImplView*)module;
+    if (soValueAccesser::isEnableSpeedOperation(view->m_moduleAccesser)) {
+        soArrayVector<soKineticEnergy**, 24> energies;
+        view->m_kineticEnergyInstanceManager->getAttributeArray(soAttributeFlag(flag.m_mask), energies);
+        int num = energies.size();
+        for (int i = 0; i < num; i++) {
+            (*energies.at(i))->clearSpeed();
+        }
+    }
 }
 
 void soKineticModuleImpl::clearSpeedAll() {
@@ -176,4 +178,160 @@ void soKineticModuleImpl::reflectAccel(Vec3f* accel, soKineticEnergy::AttributeF
 
 bool soKineticModuleImpl::isObserv(char group) {
     return group == 0xE;
+}
+
+bool soKineticModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 12) {
+        return false;
+    }
+    switch (acmd->getType()) {
+    case 0: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        int kineticType;
+        if (arg.getArgType() == 0) {
+            kineticType = arg.getIntData();
+        } else if (arg.getArgType() == 5) {
+            kineticType = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        changeKinetic(kineticType, m_moduleAccesser);
+        return true;
+    }
+    case 1: {
+        // MATCH-ONLY: the detour over the base class orders the registers of the inlined list copy.
+        soAnimCmdArgList args(m_moduleAccesser, static_cast<const soArrayContractibleTable<acCmdArgConv>&>(
+                                                    static_cast<const soArrayFixed<acCmdArgConv>&>(acmd->getArgList())));
+        float z = 0.0f;
+        if (args.m_argList.argList.size() >= 3) {
+            z = args.getFloat(2);
+        }
+        addSpeed(&Vec3f(args.getFloat(0), args.getFloat(1), z), moduleAccesser);
+        return true;
+    }
+    case 2:
+    case 3: {
+        acCmdArg arg;
+        if (acmd->isArgEmpty() == true) {
+            soKineticModuleImplClearSpeed(this, soKineticEnergy::AttributeFlag(-1));
+            return true;
+        }
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        if (acmd->getType() == 2) {
+            if (!m_kineticEnergyInstanceManager->isContain(arg.getIntData())) {
+                return true;
+            }
+            m_kineticEnergyInstanceManager->at(arg.getIntData())->clearSpeed();
+        } else {
+            soKineticModuleImplClearSpeed(this, soKineticEnergy::AttributeFlag(arg.getIntData()));
+        }
+        return true;
+    }
+    case 8: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        float z = 0.0f;
+        // BYTES: the size is read with virtual calls, through the base class.
+        if (static_cast<const soArrayFixed<acCmdArgConv>&>(args).size() >= 3) {
+            acCmdArg zArg = acGetCmdArg(args, 2);
+            z = zArg.getFloatData();
+            if (static_cast<const soArrayFixed<acCmdArgConv>&>(args).size() >= 4) {
+                acCmdArg attributeArg = acGetCmdArg(args, 3);
+                soKineticModuleImplClearSpeed(this, soKineticEnergy::AttributeFlag(attributeArg.getIntData()));
+            } else {
+                soKineticModuleImplClearSpeed(this, soKineticEnergy::AttributeFlag(-1));
+            }
+        } else {
+            soKineticModuleImplClearSpeed(this, soKineticEnergy::AttributeFlag(-1));
+        }
+        acCmdArg xArg = acGetCmdArg(args, 0);
+        float x = xArg.getFloatData();
+        acCmdArg yArg = acGetCmdArg(args, 1);
+        addSpeed(&Vec3f(x, yArg.getFloatData(), z), moduleAccesser);
+        return true;
+    }
+    case 4:
+    case 5:
+    case 6:
+    case 7: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        int index = arg.getIntData();
+        switch (acmd->getType()) {
+        case 4:
+            if (!m_kineticEnergyInstanceManager->isContain(index)) {
+                return true;
+            }
+            m_kineticEnergyInstanceManager->at(index)->enable();
+            return true;
+        case 5:
+            if (!m_kineticEnergyInstanceManager->isContain(index)) {
+                return true;
+            }
+            m_kineticEnergyInstanceManager->at(index)->disable();
+            return true;
+        case 6:
+            if (index != -1) {
+                if (!m_kineticEnergyInstanceManager->isContain(index)) {
+                    return true;
+                }
+                m_kineticEnergyInstanceManager->at(index)->suspend();
+            } else {
+                suspendEnergyAll();
+            }
+            return true;
+        case 7:
+            if (index != -1) {
+                if (!m_kineticEnergyInstanceManager->isContain(index)) {
+                    return true;
+                }
+                m_kineticEnergyInstanceManager->at(index)->resume();
+            } else {
+                resumeEnergyAll();
+            }
+            return true;
+        }
+        return true;
+    }
+    case 9:
+    case 10: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0) || arg.getArgType() != 0) {
+            return true;
+        }
+        int index = arg.getIntData();
+        if (!m_kineticEnergyInstanceManager->isContain(index)) {
+            return true;
+        }
+        if (acmd->getType() == 9) {
+            m_kineticEnergyInstanceManager->at(index)->onConsiderGroundFriction();
+        } else {
+            m_kineticEnergyInstanceManager->at(index)->offConsiderGroundFriction();
+        }
+        return true;
+    }
+    case 11: {
+        acCmdArg considerArg;
+        if (!acmd->getArg(&considerArg, 0) || considerArg.getArgType() != 3) {
+            return true;
+        }
+        acCmdArg attributeArg;
+        if (!acmd->getArg(&attributeArg, 1) || attributeArg.getArgType() != 0) {
+            return true;
+        }
+        setConsiderGroundFriction(considerArg.getBoolData(), soKineticEnergy::AttributeFlag(attributeArg.getIntData()));
+        return true;
+    }
+    }
+    return false;
 }

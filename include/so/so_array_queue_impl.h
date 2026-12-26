@@ -69,4 +69,13 @@ public:
         soArray<E>* array = &m_vector;
         array->capacity();
     }
+#ifdef IT_ITEM_OBSERVER_CTORS
+    // BaseItem's constructor passes a third argument that the constructor ignores.
+    template <class E>
+    soArrayQueueImpl(s32 size, const E& initial, s32)
+        : soArrayQueue<typename soArrayQueueElement<V>::type>(&m_vector), m_vector(size, initial, 0) {
+        soArray<E>* array = &m_vector;
+        array->capacity();
+    }
+#endif
 };

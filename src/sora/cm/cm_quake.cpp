@@ -381,7 +381,7 @@ inline void zeroRange(int* begin, int* end) {
     do { *p = 0; ++p; } while (p < end);
 }
 
-extern "C" int fn_8009E23C() {
+extern "C" int cmGetQuakeAmplitude__Fv() {
     if (lbl_805A0280 == 0) {
         Obj* obj = (Obj*)__nw__FUlQ25Heaps8HeapType(0x274, 1);
         if (obj != 0) {

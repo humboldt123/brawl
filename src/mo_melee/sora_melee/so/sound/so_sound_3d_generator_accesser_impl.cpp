@@ -32,7 +32,9 @@ soSound3dGeneratorAccesserImpl::soSound3dGeneratorAccesserImpl() {
     m_generatorInstance.initialize();
 }
 
-void soSound3dGeneratorAccesserImpl::activate(Vec3f* pos) {
+// BYTES: the position is not written through (the original's parameter may be a const pointer, which our shared header
+// does not declare).
+void soSound3dGeneratorAccesserImpl::activate(Vec3f* __restrict pos) {
     allocateInstance(&m_generatorInstance, pos);
 }
 
@@ -46,38 +48,5 @@ soSound3dGeneratorAccesser::GeneratorInstance* soSound3dGeneratorAccesserImpl::g
 
 soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 
-// TODO: clean up, give variables real names
-namespace jj_57FE8 {
-struct Vec3f {
-    float x, y, z;
-};
 
-struct snd3DGenerator;
-
-struct SoundHandle {
-    unsigned int unknown;
-    int index;
-    snd3DGenerator* generator;
-};
-
-extern "C" {
-extern unsigned char lbl_27_bss_D0[0x18];
-
-int allocateGenerator__14soSoundManagerFv(void*);
-snd3DGenerator* getGenerator__14soSoundManagerFi(void*, int);
-void setPos__14snd3DGeneratorFP5Vec3f(snd3DGenerator*, Vec3f*);
-
-void fn_27_57FE8(SoundHandle* self, const Vec3f* position) {
-    if (self->index == -1) {
-        int index = allocateGenerator__14soSoundManagerFv(lbl_27_bss_D0);
-        if (index != -1) {
-            self->generator = getGenerator__14soSoundManagerFi(lbl_27_bss_D0, index);
-            self->index = index;
-            Vec3f local = *position;
-            setPos__14snd3DGeneratorFP5Vec3f(self->generator, &local);
-        }
-    }
-}
-}
-}
 

@@ -9,6 +9,9 @@
 template <class T>
 class soInstanceManagerFixed : public soNullable {
 public:
+#ifdef WN_EM_SIMPLE_PROPERTY_COPY
+    soInstanceManagerFixed(bool isNull) : soNullable(isNull) { }
+#endif
 #ifdef EM_ENEMY_BUILDER
     // The Enemy constructor expands the managers it builds; their base calls soNullable(false) of sora_melee.
     soInstanceManagerFixed() : soNullable(false) { }
@@ -29,6 +32,9 @@ public:
 template <class T>
 class soInstanceManager : public soInstanceManagerFixed<T> {
 public:
+#ifdef WN_EM_SIMPLE_PROPERTY_COPY
+    soInstanceManager() : soInstanceManagerFixed<T>(false) { }
+#endif
     virtual s32 add(T&, s32) = 0;
     virtual void erase(s32) = 0;
     virtual void clear() = 0;
@@ -270,7 +276,11 @@ class soInstanceManagerFullPropertyVector : public soInstanceManagerFullProperty
     }
 public:
     soInstanceManagerFullPropertyVector() : m_unk1(false) { }
+#ifdef IT_ITEM_OBSERVER_CTORS // it_item.cpp calls the copy of sora_melee
+    soInstanceManagerFullPropertyVector(bool p1);
+#else
     soInstanceManagerFullPropertyVector(bool p1) : m_unk1(p1) { }
+#endif
     ~soInstanceManagerFullPropertyVector() { }
 
     virtual T& at(s32 id) {

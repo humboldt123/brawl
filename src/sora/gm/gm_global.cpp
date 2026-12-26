@@ -89,16 +89,24 @@ struct AdvLevelView {
 struct AdvSlotView {
     s32 m_id;
     u8 m_value;
+    AdvSlotView() : m_id(-1), m_value(0xFF) { }
 };
 struct AdvFlagView {
     u8 m_flag;
     s32 m_id;
+    AdvFlagView() : m_flag(0), m_id(-1) { }
 };
 struct AdvPairView {
-    u32 m_a;
-    u32 m_b;
+    u32 m_values[2];
+    AdvPairView() {
+        for (int i = 0; i < 2; i++) {
+            m_values[i] = sAdvDefaultCreate;
+        }
+    }
 };
+// Its constructor runs when the singleton is made.
 struct gmAdvDataView {
+    gmAdvDataView() : unk48F8(0) { }
     AdvLevelView m_levels[34];  // 0x000
     char _2A8[0xC];             // 0x2A8
     u8 unk2B4;
@@ -124,54 +132,14 @@ struct gmAdvDataView {
     u32 unk628;
     u32 unk62C;
     char _630[0x4268];
-    union {
-        u32 unk4898[24];        // 0x4898
-        struct {
-            u32 m_head[4];
-            AdvPairView m_pairs[10];
-        };
-    };
+    AdvPairView unk4898;        // 0x4898
+    AdvPairView unk48A0;        // 0x48A0
+    AdvPairView unk48A8[10];    // 0x48A8
     u32 unk48F8;
     char _48FC[0x14];
     u8 unk4910[0x18];           // 0x4910
     AdvFlagView m_flags[2];     // 0x4928
     char _4938[0x20];
-};
-
-// The range fills of the Adventure save data constructor (the slots and the flags). The bounds are parameters, so the
-// compiler builds the unrolled loop with its run-time count check.
-static inline void initSlotRange(AdvSlotView* first, AdvSlotView* last) {
-    for (AdvSlotView* p = first; p < last; p++) {
-        p->m_id = -1;
-        p->m_value = 0xFF;
-    }
-}
-
-static inline void initFlagRange(AdvFlagView* first, AdvFlagView* last) {
-    for (AdvFlagView* p = first; p < last; p++) {
-        p->m_flag = 0;
-        p->m_id = -1;
-    }
-}
-
-// The constructor of the Adventure save data, run when the singleton is made.
-struct gmAdvDataInit : gmAdvDataView {
-    gmAdvDataInit() {
-        m_slots[0].m_id = -1;
-        m_slots[0].m_value = 0xFF;
-        initSlotRange(&m_slots[1], &m_slots[99]);
-        for (int i = 0; i < 4; i++) {
-            m_head[i] = sAdvDefaultCreate;
-        }
-        for (int i = 0; i < 10; i++) {
-            m_pairs[i].m_a = sAdvDefaultCreate;
-            m_pairs[i].m_b = sAdvDefaultCreate;
-        }
-        unk48F8 = 0;
-        m_flags[0].m_flag = 0;
-        m_flags[0].m_id = -1;
-        initFlagRange(&m_flags[1], &m_flags[2]);
-    }
 };
 
 // HYPOTHESIS: the tail of gmMeleeInitData that gmInitGlobalModeMelee leaves alone and init resets afterwards.
@@ -230,7 +198,7 @@ void GameGlobal::create() {
     g_GameGlobal->m_nameRecords = static_cast<gmGlobalRecord::NameData*>(
         operator new(120 * sizeof(gmGlobalRecord::NameData), Heaps::GameGlobal));
     g_GameGlobal->m_tournamentData = new (Heaps::GameGlobal) gmTournamentData;
-    g_GameGlobal->m_advData = reinterpret_cast<gmAdvData*>(new (Heaps::GameGlobal) gmAdvDataInit);
+    g_GameGlobal->m_advData = reinterpret_cast<gmAdvData*>(new (Heaps::GameGlobal) gmAdvDataView);
     g_GameGlobal->m_nteData = new (Heaps::GameGlobal) nteGlobalData;
     g_GameGlobal->unk38 = static_cast<u8*>(operator new(0x20, Heaps::GameGlobal));
     g_GameGlobal->m_corps = new (Heaps::GameGlobal) gmGlobalCorps;
@@ -293,7 +261,7 @@ void GameGlobal::init() {
     frame->unk9 = 1;
 
     // The video options start from what the console is set to: no deflicker filter in progressive mode.
-    u32 deflicker = !lbl_805A0098->m_progressive;
+    u32 const& deflicker = !lbl_805A0098->m_progressive;
     lbl_805A0098->setDeflicker(deflicker);
     m_record->m_menuData.m_deflicker = deflicker == 1;
     m_record->m_menuData.m_volBalance = 50;
@@ -377,8 +345,9 @@ void GameGlobal::init() {
     adv->unk62C = 0;
     adv->unk624 = -1;
     adv->unk628 = 0;
+    // BYTES: the twelve pairs from 0x4898 are cleared as one run of 24 words.
     for (int i = 0; i < 24; i++) {
-        adv->unk4898[i] = sAdvDefaultInit;
+        adv->unk4898.m_values[i] = sAdvDefaultInit;
     }
     adv->unk48F8 = 0;
     for (int i = 0; i < 34; i++) {
@@ -696,8 +665,8 @@ static inline void gmResetBit(u32* bits, int bit) {
 // HYPOTHESIS: fills the result record with fixed placeholder values (settings of the running melee, then the same
 // made-up KO lists, ranks and counters for each of the seven players), the way the result screen can be shown without a match.
 void GameGlobal::initResultInfoData() {
-    gmMeleeInitData* melee = &m_modeMelee->m_meleeInitData;
     u8 order[4] = { 0, 1, 2, 3 }; // HYPOTHESIS: indexed by the player number, although the loop below runs over seven players
+    gmMeleeInitData* melee = &m_modeMelee->m_meleeInitData;
 
     // MATCH-ONLY: the header declares the rule as an enum bit field (gmAddDiagramResultCommon reads it with lwz and a
     // signed extract); this writer stores the plain byte, as ifVsResultTask's getGameRule reads it.
@@ -711,14 +680,11 @@ void GameGlobal::initResultInfoData() {
     m_resultInfo->m_unk10 = 1;
     m_resultInfo->m_unk11 = 2;
     m_resultInfo->m_unk12 = 2;
-    if (order[0] == 0) {
-        m_resultInfo->m_unk13 = 0;
-    } else if (order[1] == 0) {
-        m_resultInfo->m_unk13 = 1;
-    } else if (order[2] == 0) {
-        m_resultInfo->m_unk13 = 2;
-    } else if (order[3] == 0) {
-        m_resultInfo->m_unk13 = 3;
+    for (u8 i = 0; i < 4; i++) {
+        if (order[i] == 0) {
+            m_resultInfo->m_unk13 = i;
+            break;
+        }
     }
     m_resultInfo->m_unk1A = 0;
     m_resultInfo->m_unk1368 = 0;
@@ -728,8 +694,8 @@ void GameGlobal::initResultInfoData() {
     m_resultInfo->m_decisionKind = gmResultInfo::Decision_Timeup;
 
     for (u8 i = 0; i < 7; i++) {
-        gmPlayerInitData* init = &m_modeMelee->m_playersInitData[i];
         gmPlayerResultInfo* player = &m_resultInfo->m_playersResultInfo[i];
+        gmPlayerInitData* init = &m_modeMelee->m_playersInitData[i];
         player->m_characterKind = init->m_characterKind;
         player->m_state = init->m_state;
         player->m_colorFileIdx = init->m_colorFileNo;
@@ -743,7 +709,7 @@ void GameGlobal::initResultInfoData() {
         player->m_rank = order[i];
         player->m_koCount = 20 - i;
         player->m_deadCount = 25 + i;
-        player->m_suicideCount = 2 * i + 27;
+        player->m_suicideCount = i + player->m_deadCount + 2;
         player->m_pickupCoins = 300 - i;
         player->m_lostCoins = 4 * i;
         for (u32 j = 0; j < player->m_koCount; j++) {
@@ -1309,7 +1275,7 @@ void GameGlobal::setSaveData(const void* data) {
 
     // the "has been seen" bit of every hidden fighter starts clear
     for (int i = 0; i < 14; i++) {
-        int bit = i * 3;
+        int bit = static_cast<long>(i) * 3; // MATCH-ONLY: the conversion keeps the product of every unrolled step
         gmResetBit(g_GameGlobal->getCharaAppFlag(), bit);
     }
 }

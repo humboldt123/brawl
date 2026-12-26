@@ -45,6 +45,11 @@ public:
     MuMsg* m_msg;                   // 0x67C
     void* m_msgData;                // 0x680 the message file of the screen
 
+    muProcMovieAdv(MuObject** objs, nw4r::g3d::G3dObj** mdls, void* msgData) : muProcMenu(objs, mdls) {
+        m_cursor = 0;
+        m_top = 0;
+        m_msgData = msgData;
+    }
     virtual ~muProcMovieAdv() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

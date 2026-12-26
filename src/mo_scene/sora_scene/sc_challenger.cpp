@@ -9,7 +9,6 @@
 #include <string.h>
 #include <types.h>
 
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 
 class muMenu {
 public:
@@ -82,7 +81,7 @@ s32 scChallenger::process() {
         m_archive = new (Heaps::MenuInstance) gfArchive;
         m_task = muChallengerApproachTask::create();
         m_task->initialize(m_index);
-        fn_800151FC(m_archive, m_paths[m_index], Heaps::MenuResource, 0, 0, 0xFF);
+        m_archive->readFileRequest(m_paths[m_index], Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
         muMenu::loadMenuSound();
         m_step = 1;
         break;

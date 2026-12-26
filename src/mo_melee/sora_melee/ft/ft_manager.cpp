@@ -52,8 +52,8 @@ void ftManager::quitGame() {
     unk6e_04 = false;
 }
 
-int ftManager::addSlot() {
-    return g_ftSlotManager->addSlot();
+int ftManager::addSlot(int characterKind, int colorFileNo, int resId, u32 playerId) {
+    return g_ftSlotManager->addSlot(characterKind, colorFileNo, resId, playerId);
 }
 
 bool ftManager::isUseCompressedMode() const {
@@ -117,8 +117,8 @@ void ftManager::removeResourceAll() {
     }
 }
 
-void ftManager::set2PGamesHeapLayout(int layout) {
-    g_ftSlotManager->set2PGamesFlexHeapLayout(layout);
+void ftManager::set2PGamesHeapLayout() {
+    g_ftSlotManager->set2PGamesFlexHeapLayout();
 }
 
 bool ftManager::isValidEntryId(int entryId) const {
@@ -154,11 +154,12 @@ int ftManager::getEntryId(int playerNo) const {
 
 // With heart swap the score goes to the partner entry.
 int ftManager::getScoreEntryId(int entryId) const {
-    if (m_entryManager->getEntity(entryId)->m_heartSwapEntryId != -1) {
-        return m_entryManager->getEntity(entryId)->m_heartSwapEntryId;
-    } else {
-        return entryId;
+    ftEntry* entry = m_entryManager->getEntity(entryId);
+    if (entry->m_heartSwapEntryId != -1) {
+        entry = m_entryManager->getEntity(entryId);
+        return entry->m_heartSwapEntryId;
     }
+    return entryId;
 }
 
 int ftManager::getEntryIdFromAreaId(int areaId, int* instanceIndex) const {
@@ -177,7 +178,7 @@ bool ftManager::isReadyKirbyCopyResource(int entryId, int kirbyKind) const {
 
 bool ftManager::isReadyFinalResource(int entryId) const {
     ftEntry* entry = m_entryManager->getEntity(entryId);
-    return g_ftSlotManager->m_slots[entry->m_slotIndex].isReady();
+    return g_ftSlotManager->m_slots[entry->m_slotIndex].isReadyRemove();
 }
 
 // With heart swap in a stock match, a defeated fighter's stock may be spent by the swap partner instead.
@@ -528,8 +529,8 @@ void ftManager::exitFighter(int slotIndex, int unk) {
     }
 }
 
-void ftManager::setTemporaryCamera(int entryId, float unk1, int unk2, int unk3, int unk4) {
-    m_entryManager->getEntity(entryId)->setTemporaryCamera(unk1, unk2, unk3, unk4);
+void ftManager::setTemporaryCamera(int entryId, Rect2D* range, Vec3f* pos, float lr, int frame) {
+    m_entryManager->getEntity(entryId)->setTemporaryCamera(lr, range, pos, frame);
 }
 
 void ftManager::setInterporateTemporaryCamera(int entryId, float unk1, float unk2, int unk3, int unk4) {
@@ -595,8 +596,8 @@ int ftManager::getDragoonVariation(int entryId, int index) {
     return m_entryManager->getEntity(entryId)->getDragoonVariation(index, true);
 }
 
-void ftManager::setHeartSwap(int entryId1, int entryId2) {
-    m_entryManager->startSwap(entryId1, entryId2);
+void ftManager::setHeartSwap(Vec3f* pos, float radius, int frame) {
+    m_entryManager->startSwap(pos, radius, frame);
 }
 
 // True while hearts are swapped.
@@ -684,7 +685,7 @@ void ftManager::notifyDrawDone() {
 }
 
 // HYPOTHESIS: selects the parameter pattern (0 or 1) the data lookups use; written by setMode and setParamPattern.
-extern int g_ftParamPattern;
+extern int g_soValueVariation;
 // Whether the Pokemon Trainer stamina system is used; setMode sets it for versus (mode 0) and clears it for adventure (mode 1).
 extern u8 g_ftPokemonStaminaSystem;
 
@@ -761,13 +762,11 @@ void ftManager::notifyEventPikminFinalAttack(float unk1, int unk2) {
 void ftManager::setDead(int entryId, int unk1, int unk2) {
     ftEntry* entry = m_entryManager->getEntity(entryId);
     int reportedEntryId = entryId;
-    int ownerEntryId = entryId;
     bool skipRespawn = false;
-    if (entry->m_heartSwapEntryId != -1) {
-        ownerEntryId = entry->m_heartSwapEntryId;
-    }
-    ftEntry* ownerEntry = m_entryManager->getEntity(ownerEntryId);
-    ftOwner* owner = ownerEntry->m_owner;
+    // MATCH-ONLY: the references put these values ahead of the manager in the register order.
+    int const& ownerEntryId = entry->m_heartSwapEntryId != -1 ? static_cast<int>(entry->m_heartSwapEntryId) : entryId;
+    ftEntry* const& ownerEntry = static_cast<ftEntry*>(m_entryManager->getEntity(ownerEntryId));
+    ftOwner* const& owner = static_cast<ftOwner*>(ownerEntry->m_owner);
     owner->setDeadCount(owner->getDeadCount() + 1);
     bool isStamina = m_isStamina;
     if (isStamina == true || m_gameRule == 1) {
@@ -837,10 +836,10 @@ void ftManager::setDefault() {
 void ftManager::setParamPattern(int pattern) {
     switch (pattern) {
     case 0:
-        g_ftParamPattern = 0;
+        g_soValueVariation = 0;
         break;
     case 1:
-        g_ftParamPattern = 1;
+        g_soValueVariation = 1;
         break;
     }
     m_paramPattern = pattern;
@@ -946,25 +945,7 @@ void ftManager::setTimerSlow(int inflictingEntryId, bool setStatus, int slowStre
 // winner gets a beat count against the loser's player number. Hearts swapped entries are credited to their partners.
 void ftManager::setBeat(int losingEntryId, int winningEntryId) {
     if (losingEntryId == winningEntryId) {
-        int ownerEntryId = losingEntryId;
-        int partnerId = m_entryManager->getEntity(losingEntryId)->m_heartSwapEntryId;
-        if (partnerId != -1) {
-            ownerEntryId = partnerId;
-        }
-        bool redirected;
-        // While a Final Smash is running the self-destruct counts as a beat by the Final Smash owner.
-        if (m_finalStatus == 1 && losingEntryId != m_finalEntryId) {
-            setBeat(losingEntryId, m_finalEntryId);
-            redirected = true;
-        } else {
-            redirected = false;
-        }
-        if (redirected == false) {
-            ftOwner* owner = m_entryManager->getEntity(ownerEntryId)->m_owner;
-            owner->setSuicideCount(owner->getSuicideCount() + 1);
-            ftOutsideEventPresenter presenter(m_eventManageModule.getManageId(), losingEntryId);
-            presenter.notifyOutsideEventSuicide(ownerEntryId);
-        }
+        setSuicide(losingEntryId);
     } else {
         ftEntry* winningEntry = m_entryManager->getEntity(winningEntryId);
         if (winningEntry->unkF != 7) {
@@ -972,10 +953,7 @@ void ftManager::setBeat(int losingEntryId, int winningEntryId) {
             if (winningEntry->m_heartSwapEntryId != -1) {
                 winningEntryId = winningEntry->m_heartSwapEntryId;
             }
-            int loserId = losingEntryId;
-            if (losingEntry->m_heartSwapEntryId != -1) {
-                loserId = losingEntry->m_heartSwapEntryId;
-            }
+            int loserId = losingEntry->m_heartSwapEntryId != -1 ? losingEntry->m_heartSwapEntryId : losingEntryId;
             int loserPlayerNo = m_entryManager->getEntity(loserId)->m_playerNo;
             ftOwner* owner = m_entryManager->getEntity(winningEntryId)->m_owner;
             owner->setBeatCount(loserPlayerNo, owner->getBeatCount(loserPlayerNo) + 1);
@@ -989,6 +967,9 @@ void ftManager::setBeat(int losingEntryId, int winningEntryId) {
     }
 }
 
+// MATCH-ONLY: the original inlines this function into setBeat; the automatic limit is too small for it here.
+#pragma push
+#pragma inline_max_auto_size(200)
 // A fighter destroyed itself. Hearts swapped entries are credited to their partner; while a Final Smash is running
 // the self-destruct counts as a beat by the Final Smash owner instead.
 void ftManager::setSuicide(int entryId) {
@@ -1008,6 +989,8 @@ void ftManager::setSuicide(int entryId) {
         presenter.notifyOutsideEventSuicide(ownerEntryId);
     }
 }
+
+#pragma pop
 
 void soDisposeInstanceEventObserver::addObserver(short param1, s8 param2) {
     addObserverSub(param1, this, param2);
@@ -1063,7 +1046,7 @@ void soLogEventObserver::addObserver(short, s8 param2) {
 void ftManager::setMode(int mode) {
     switch (mode) {
     case 0:
-        g_ftParamPattern = 0;
+        g_soValueVariation = 0;
         m_paramPattern = 0;
         unk7c = true;
         unk6c_80 = true;
@@ -1076,7 +1059,7 @@ void ftManager::setMode(int mode) {
         g_ftPokemonStaminaSystem = true;
         break;
     case 1:
-        g_ftParamPattern = 1;
+        g_soValueVariation = 1;
         m_paramPattern = 1;
         unk7c = false;
         unk6c_80 = true;
@@ -1324,9 +1307,10 @@ void ftManager::processUpdate() {
     if (g_GameGlobal->isJustGameFrame() == true) {
         if (unk6c_10 == true) {
             int count = getEntries(this).size();
+            ftInputController* controller;
             for (int i = 0; i < count; i++) {
                 ftEntry* entry = getEntries(this).at(i);
-                ftInputController* controller = entry->m_input->getInput();
+                controller = entry->m_input->getInput();
                 u64 buttons1;
                 u64 buttons0;
                 buttons0 = controller->getButtons0();
@@ -1337,8 +1321,9 @@ void ftManager::processUpdate() {
                     u64 buttons0b;
                     buttons0b = controller->getButtons0();
                     buttons1b = controller->getButtons1();
-                    owner = entry->m_owner;
-                    owner->setController(controller->getControllerKind(), &buttons1b, &buttons0b);
+                    // MATCH-ONLY: the reference gives the reloaded owner the register of the original.
+                    ftOwner* const& reloadedOwner = static_cast<ftOwner*>(entry->m_owner);
+                    reloadedOwner->setController(controller->getControllerKind(), &buttons1b, &buttons0b);
                     // MATCH-ONLY: the manage id is fetched before the entry id is read.
                     s16 manageId = m_eventManageModule.getManageId();
                     ftOutsideEventPresenter presenter(manageId, entry->m_entryId);
@@ -1442,11 +1427,11 @@ void ftManager::getCameraRange(int characterKind, float lr, float scale, Vec3f* 
 // TODO: clean up, give variables real names
 namespace jj_109760 {
 extern "C" {
-int fn_27_119124(void*, int);
+int pushEntity__14ftEntryManagerFi(void*, int);
 int getEntity__14ftEntryManagerFUl(void*, unsigned);
 unsigned char convertKind__16ftKindConversionF15gmCharacterKindP6ftKind(int, int*);
 int fn_27_12131C(void*, int, int, int, int, int, int);
-int fn_27_1132A4(int, int, int*, void*, int, int, void*);
+int init__7ftEntryFUcPC6ftKindPC12ftEntryParamiQ25Heaps8HeapType(int, int, int*, void*, int, int, void*);
 int getChKindNameString__Fi(int);
 void OSReport(const char*, ...);
 extern unsigned char lbl_27_rodata_12B0[];
@@ -1462,7 +1447,7 @@ int fn_27_109760(char* self, char* a) {
     int f = 0;
     int t = *(int*)(a + 8);
     if (t >= 0x2e && t <= 0x31) f = 1;
-    int id = fn_27_119124(*(void**)(self + 0x154), f == 0);
+    int id = pushEntity__14ftEntryManagerFi(*(void**)(self + 0x154), f == 0);
     if (id == -1) return -1;
     int ent = getEntity__14ftEntryManagerFUl(*(void**)(self + 0x154), id);
     unsigned char r = convertKind__16ftKindConversionF15gmCharacterKindP6ftKind(*(int*)(a + 8), sp);
@@ -1477,7 +1462,7 @@ int fn_27_109760(char* self, char* a) {
     if (s == -1) OSReport(lbl_27_data_26134, *(int*)(a + 4));
     char* sl = (char*)g_ftSlotManager->slots + s * 0x4d4;
     sl[0x159]++;
-    fn_27_1132A4(ent, r, sp, a, s, *(int*)(sl + 0x164), sl);
+    init__7ftEntryFUcPC6ftKindPC12ftEntryParamiQ25Heaps8HeapType(ent, r, sp, a, s, *(int*)(sl + 0x164), sl);
     int t2 = *(int*)(a + 8);
     OSReport(lbl_27_data_26168, id, t2, getChKindNameString__Fi(t2), *(unsigned char*)(a + 0x20), s);
     return id;
@@ -1485,24 +1470,23 @@ int fn_27_109760(char* self, char* a) {
 }
 }
 
-extern "C" void fn_27_1135B4(ftEntry* entry); // ftEntry::preExit (name from the map, not yet in symbols)
-extern "C" void fn_27_1137D4(ftEntry* entry); // ftEntry::exit
 extern const char lbl_27_data_26100[]; // "ftManager::removeEntry : EntryId:%08x \n"
 
 // HYPOTHESIS: the entry leaves the slot (one entry less on it, flag byte 0x10 marks it) and, if asked, the slot itself is
 // removed; the manager then waits for the drawing to finish.
 void ftManager::removeEntry(u32 entryId, u32 removeSlotToo) {
-    ftEntry* entry = m_entryManager->getEntity(entryId);
-    fn_27_1135B4(entry);
+    ftEntry& entry = *m_entryManager->getEntity(entryId);
+    entry.preExit();
     ftOutsideEventPresenter presenter(m_eventManageModule.getManageId(), entryId);
     presenter.notifyOutsideEventRemoveEntry();
-    ftSlot& slot = g_ftSlotManager->m_slots[entry->m_slotIndex];
-    slot.m_isUnused = 0x10;
-    slot._0x159[0] -= 1;
+    // MATCH-ONLY: the reference gives the slot pointer the register of the original.
+    ftSlot* const& slot = &g_ftSlotManager->m_slots[entry.m_slotIndex];
+    slot->m_isUnused = 0x10;
+    slot->_0x159[0] -= 1;
     if (removeSlotToo == 1) {
-        g_ftSlotManager->removeSlot(entry->m_slotIndex);
+        g_ftSlotManager->removeSlot(entry.m_slotIndex);
     }
-    fn_27_1137D4(entry);
+    entry.exit();
     m_isWaitingDraw = true;
     unk6b = 0x10;
     OSReport(lbl_27_data_26100, entryId);

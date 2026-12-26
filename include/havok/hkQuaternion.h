@@ -9,7 +9,12 @@ struct hkQuaternion {
     hkQuaternion() {}
     hkQuaternion(hkReal x, hkReal y, hkReal z, hkReal w) { m_vec.set(x, y, z, w); }
     // Out of line (hkSimulation.o): rotation by angle around axis.
+#ifdef HK_QUATERNION_AXIS_ANGLE_INLINE
+    // BYTES: opt-in; the coin of the coin shooter calls setAxisAngle directly, with the constructor expanded in place.
+    hkQuaternion(const hkVector4& axis, hkReal angle) { setAxisAngle(axis, angle); }
+#else
     hkQuaternion(const hkVector4& axis, hkReal angle);
+#endif
 
     void setIdentity() { m_vec.set(0.0f, 0.0f, 0.0f, 1.0f); }
     void setAxisAngle(const hkVector4& axis, hkReal angle);

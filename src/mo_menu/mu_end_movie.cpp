@@ -17,7 +17,6 @@
 // main.dol functions with names that the shared headers do not declare.
 // MuObject::getNode(name) and ResNode::SetRotate(x, y, z)
 extern "C" void* getNode__8MuObjectFPCc(MuObject* object, const char* name);
-extern "C" void ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(void* node, float x, float y, float z);
 // MuObject::changeMaterialTex(material name, texture number, texture file)
 extern "C" void changeMaterialTex__8MuObjectFPCciPQ34nw4r3g3d7ResFile(MuObject* object, const char* material, int texture,
                                                                      nw4r::g3d::ResFile* resFile);
@@ -193,9 +192,9 @@ void muEndMovieTask::createData(gfArchive* archive) {
     m_object = MuObject::create(&m_resFileModel, "MenAdvChrCmn1000_TopN", 1, NULL, Heaps::MenuInstance);
     node = getNode__8MuObjectFPCc(m_object, "dammy");
     if (wide == 0) {
-        ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(&node, 0.65853655f, 0.6724138f, 1.0f);
+        SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.65853655f, 0.6724138f, 1.0f);
     } else {
-        ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(&node, 0.8780488f, 0.8965517f, 1.0f);
+        SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.8780488f, 0.8965517f, 1.0f);
     }
     m_player->setScnMdl(m_object->m_sceneModel, 0);
     m_player->play();

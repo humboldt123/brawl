@@ -20,12 +20,64 @@ extern stOperatorRuleCharacterKindEntry lbl_27_data_4EDEC[];
 extern u32 lbl_27_data_4EDD8;
 }
 
+#include <ip/ip_switch.h>
+// TODO: clean up, give variables real names
+namespace jj_247D98 {
+extern "C" {
+extern const char lbl_27_data_4EDDC[];
+extern const char lbl_27_data_4EF40[];
+extern void* lbl_27_data_4EDD8;
+extern void* g_sndSystem;
+
+void __ct__10stOperatorFPCc(void* self, const char* name);
+
+void* __ct__14stOperatorRuleFv(void* self) {
+    char* p = (char*)self;
+    char* snd;
+    int cnt;
+
+    __ct__10stOperatorFPCc(self, lbl_27_data_4EDDC);
+    *(const void**)(p + 0x3C) = lbl_27_data_4EF40;
+    *(int*)(p + 0x48) = 0;
+    *(int*)(p + 0x4C) = 0;
+    *(int*)(p + 0x50) = 0;
+    *(int*)(p + 0x54) = 0;
+    *(unsigned char*)(p + 0x74) = 0;
+    *(unsigned char*)(p + 0x75) = 0;
+    *(unsigned char*)(p + 0x76) = 0;
+    snd = (char*)g_sndSystem;
+    cnt = (unsigned short)(*(int*)(snd + 0x6E8) + 1);
+    *(int*)(snd + 0x6E8) = cnt;
+    *(int*)(p + 0xAC) = cnt;
+    *(unsigned int*)(p + 0xB0) = 0xFF439EB2;
+    *(void**)(p + 0xB4) = lbl_27_data_4EDD8;
+    *(int*)(p + 0xB8) = 0;
+    *(unsigned char*)(p + 0xBD) = 0;
+    *(unsigned char*)(p + 0xBE) = 0;
+    *(int*)(p + 0x58) = 0;
+    *(int*)(p + 0x5C) = 0;
+    *(int*)(p + 0x60) = 0;
+    *(int*)(p + 0x64) = 0;
+    *(int*)(p + 0x68) = 0;
+    *(int*)(p + 0x6C) = 0;
+    *(int*)(p + 0x70) = 0;
+    return self;
+}
+}
+}
+
 stOperatorRule::~stOperatorRule() { }
 
 void stOperatorRule::processBegin() { }
 
 bool stOperatorRule::isEnd() {
     return false;
+}
+
+void stOperatorRule::startOperator() {
+    if (unk54) {
+        unk54->notifyEventStartGame();
+    }
 }
 
 bool stOperatorRule::isSuddenDeath() {
@@ -40,9 +92,46 @@ bool stOperatorRule::notifyEventDead(int entryId, u32 playerIndex, int) {
     return true;
 }
 
+void stOperatorRule::notifyEventBeat(u32 playerIndex1, u32 playerIndex2) {
+    if (m_condition->m_meleeInitData.m_0x3_2 && g_IfMngr) {
+        if (m_condition->m_meleeInitData.m_isTeams == true &&
+            (u8)m_condition->m_playersInitData[playerIndex1].m_teamNo ==
+                (u8)m_condition->m_playersInitData[playerIndex2].m_teamNo) {
+            g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex1].m_playerId]->setScoreVary(-1);
+            g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex2].m_playerId]->setScoreVary(-1);
+            return;
+        } else {
+            g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex1].m_playerId]->setScoreVary(1);
+        }
+        g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex2].m_playerId]->setScoreVary(-1);
+    }
+}
+
+void stOperatorRule::notifyEventStartStage() {
+    unk78 = 0;
+    memset(unk7C, 0, sizeof(unk7C));
+    memset(unk8C, 0, sizeof(unk8C));
+    checkDispCorps();
+    if (unk54) {
+        unk54->notifyEventStartStage();
+    }
+}
+
 void stOperatorRule::notifyEventSetupCorps() { }
 
 void stOperatorRule::nortifyNetworkOtherNodeExit() { }
+
+void stOperatorRule::notifyEventYoshiEgg() {
+    if (unk54) {
+        unk54->notifyEventYoshiEgg();
+    }
+}
+
+void stOperatorRule::notifyEventPikminBloom() {
+    if (unk54) {
+        unk54->notifyEventPikminBloom();
+    }
+}
 
 u32 stOperatorRule::exchangeGmCharacterKindToMuCharKind(gmCharacterKind kind) {
     bool valid = false;
@@ -64,59 +153,6 @@ u32 stOperatorRule::exchangeGmCharacterKind2FigureId(gmCharacterKind kind) {
         return lbl_27_data_4EDEC[kind].m_figureId;
     }
     return 0;
-}
-
-bool stOperatorRule::canSaveReplay() {
-    return !unk75;
-}
-
-void stOperatorRule::startSaveReplay() {
-    unkB4 = lbl_27_data_4EDD8;
-    unkB8 = 0;
-    unkBC = false;
-}
-
-void stOperatorRule::notifyEventBeat(u32 playerIndex1, u32 playerIndex2) {
-    if (m_condition->m_meleeInitData.m_0x3_2 && g_IfMngr) {
-        if (m_condition->m_meleeInitData.m_isTeams == true &&
-            (u8)m_condition->m_playersInitData[playerIndex1].m_teamNo ==
-                (u8)m_condition->m_playersInitData[playerIndex2].m_teamNo) {
-            g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex1].m_playerId]->setScoreVary(-1);
-            g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex2].m_playerId]->setScoreVary(-1);
-            return;
-        } else {
-            g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex1].m_playerId]->setScoreVary(1);
-        }
-        g_IfMngr->m_ifPlayers[m_condition->m_playersInitData[playerIndex2].m_playerId]->setScoreVary(-1);
-    }
-}
-
-void stOperatorRule::startOperator() {
-    if (unk54) {
-        unk54->notifyEventStartGame();
-    }
-}
-
-void stOperatorRule::notifyEventStartStage() {
-    unk78 = 0;
-    memset(unk7C, 0, sizeof(unk7C));
-    memset(unk8C, 0, sizeof(unk8C));
-    checkDispCorps();
-    if (unk54) {
-        unk54->notifyEventStartStage();
-    }
-}
-
-void stOperatorRule::notifyEventYoshiEgg() {
-    if (unk54) {
-        unk54->notifyEventYoshiEgg();
-    }
-}
-
-void stOperatorRule::notifyEventPikminBloom() {
-    if (unk54) {
-        unk54->notifyEventPikminBloom();
-    }
 }
 
 void stOperatorRule::updateRealtimeHandi(gmResultInfo* result, float deltaFrame) {
@@ -190,52 +226,6 @@ void stOperatorRule::updateRealtimeHandi(gmResultInfo* result, float deltaFrame)
             }
         }
     }
-}
-
-#include <ip/ip_switch.h>
-// TODO: clean up, give variables real names
-namespace jj_247D98 {
-extern "C" {
-extern const char lbl_27_data_4EDDC[];
-extern const char lbl_27_data_4EF40[];
-extern void* lbl_27_data_4EDD8;
-extern void* g_sndSystem;
-
-void __ct__10stOperatorFPCc(void* self, const char* name);
-
-void* __ct__14stOperatorRuleFv(void* self) {
-    char* p = (char*)self;
-    char* snd;
-    int cnt;
-
-    __ct__10stOperatorFPCc(self, lbl_27_data_4EDDC);
-    *(const void**)(p + 0x3C) = lbl_27_data_4EF40;
-    *(int*)(p + 0x48) = 0;
-    *(int*)(p + 0x4C) = 0;
-    *(int*)(p + 0x50) = 0;
-    *(int*)(p + 0x54) = 0;
-    *(unsigned char*)(p + 0x74) = 0;
-    *(unsigned char*)(p + 0x75) = 0;
-    *(unsigned char*)(p + 0x76) = 0;
-    snd = (char*)g_sndSystem;
-    cnt = (unsigned short)(*(int*)(snd + 0x6E8) + 1);
-    *(int*)(snd + 0x6E8) = cnt;
-    *(int*)(p + 0xAC) = cnt;
-    *(unsigned int*)(p + 0xB0) = 0xFF439EB2;
-    *(void**)(p + 0xB4) = lbl_27_data_4EDD8;
-    *(int*)(p + 0xB8) = 0;
-    *(unsigned char*)(p + 0xBD) = 0;
-    *(unsigned char*)(p + 0xBE) = 0;
-    *(int*)(p + 0x58) = 0;
-    *(int*)(p + 0x5C) = 0;
-    *(int*)(p + 0x60) = 0;
-    *(int*)(p + 0x64) = 0;
-    *(int*)(p + 0x68) = 0;
-    *(int*)(p + 0x6C) = 0;
-    *(int*)(p + 0x70) = 0;
-    return self;
-}
-}
 }
 
 // TODO: clean up, give variables real names
@@ -326,6 +316,16 @@ extern "C" void checkDispCorps__14stOperatorRuleFv(Object* self) {
         }
     }
 }
+}
+
+bool stOperatorRule::canSaveReplay() {
+    return !unk75;
+}
+
+void stOperatorRule::startSaveReplay() {
+    unkB4 = lbl_27_data_4EDD8;
+    unkB8 = 0;
+    unkBC = false;
 }
 
 // TODO: clean up, give variables real names
@@ -611,6 +611,6 @@ block_87:
 
 // TODO: clean up, give variables real names
 namespace jj_248C60 {
-extern "C" void fn_27_248C60(void) {}
+// The linker kept the copy of this empty inline function here (st_operator_network.h).
+extern "C" void stopControllerAsync__17stOperatorNetworkFi(void) {}
 }
-

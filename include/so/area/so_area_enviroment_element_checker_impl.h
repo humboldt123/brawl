@@ -9,7 +9,7 @@
 
 class soModuleAccesser;
 
-class soAreaEnviromentElementChecker : public soNull, public soNullable {
+class soAreaEnviromentElementChecker : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
     virtual ~soAreaEnviromentElementChecker() {}
     virtual void check(soModuleAccesser*);

@@ -29,12 +29,12 @@
 #include <havok/hkKeyframedRigidMotion.h>
 #include <havok/hkRegistry.h>
 
-static hkMotionTypeInfo s_hkKeyframedRigidMotionTypeInfo("hkKeyframedRigidMotion",
+hkMotionTypeInfo hkKeyframedRigidMotionTypeInfo("hkKeyframedRigidMotion",
     hkKeyframedRigidMotion::finishLoadedObjecthkKeyframedRigidMotion,
     hkKeyframedRigidMotion::cleanupLoadedObjecthkKeyframedRigidMotion,
     hkKeyframedRigidMotion::getVtablehkKeyframedRigidMotion());
 
-static hkMotionTypeInfo s_hkMaxSizeMotionTypeInfo("hkMaxSizeMotion",
+hkMotionTypeInfo hkMaxSizeMotionTypeInfo("hkMaxSizeMotion",
     hkKeyframedRigidMotion::finishLoadedObjecthkMaxSizeMotion,
     hkKeyframedRigidMotion::cleanupLoadedObjecthkMaxSizeMotion,
     hkKeyframedRigidMotion::getVtablehkMaxSizeMotion());

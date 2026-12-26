@@ -18,5 +18,7 @@ struct soGeneralFlag {
 #endif
 #ifdef IT_GENERAL_FLAG_DTOR
     ~soGeneralFlag();
+#elif defined(SO_GENERAL_FLAG_DTOR_INLINE)
+    ~soGeneralFlag() { }
 #endif
 };

@@ -2,9 +2,53 @@
 #include <so/motion/so_motion_anim_obj_cache_module_impl.h>
 #include <so/so_array.h>
 
-soMotionAnimObjCacheModuleImpl::soMotionAnimObjCacheModuleImpl(
-    soArray<soMotionAnimObjCacheUnit<nw4r::g3d::AnmObjChrRes> >* units) {
-    m_units = units;
+typedef soMotionAnimObjCacheUnit<nw4r::g3d::AnmObjChrRes> soMotionAnimChrCacheUnit;
+
+// Orders the cached animations by motion kind.
+// TODO: clean up: the map has it as soMotionAnimObjCacheUnit::compare; ft/builder/ft_dol_types.h declares the class.
+extern "C" int fn_27_23334(const soMotionAnimChrCacheUnit& unit, const soMotionAnimChrCacheUnit& other);
+
+namespace soArrayUtility {
+// Index of the element equal to the key, or -(insertion index + 1) when the array does not have it.
+template <class T, class Compare>
+s32 binarySearchSub(const T& key, const soArrayFixed<T>& array, Compare compare, s32 first, s32 last) {
+    s32 middle = first + (last - first) / 2;
+    int order = compare(key, array.at(middle));
+    if (order == 0) {
+        return middle;
+    }
+    if (first == last) {
+        return -(first + 1);
+    }
+    if (order > 0) {
+        return binarySearchSub(key, array, compare, middle + 1, last);
+    }
+    return binarySearchSub(key, array, compare, first, middle);
+}
+
+template <class T, class Compare>
+inline s32 binarySearch(const T& key, const soArrayFixed<T>& array, Compare compare) {
+    if (array.isEmpty() == true) {
+        return -1;
+    }
+    s32 last = array.size() - 1;
+    return binarySearchSub(key, array, compare, 0, last);
+}
+}
+
+nw4r::g3d::AnmObjChrRes* soMotionAnimObjCacheModuleImpl::getCacheAnimChr(s32 kind) {
+    if (m_units->isEmpty() == true) {
+        return NULL;
+    }
+    soMotionAnimChrCacheUnit key;
+    key.m_animObj = NULL;
+    key.m_kind = kind;
+    key.m_size = 0;
+    s32 index = soArrayUtility::binarySearch(key, *m_units, fn_27_23334);
+    if (index < 0) {
+        return NULL;
+    }
+    return m_units->at(index).m_animObj;
 }
 
 bool soMotionAnimObjCacheModuleImpl::setCacheAnimChr(s32 kind, nw4r::g3d::AnmObjChrRes* animObj, s32 cacheSize) {
@@ -21,6 +65,14 @@ bool soMotionAnimObjCacheModuleImpl::setCacheAnimChr(s32 kind, nw4r::g3d::AnmObj
     unit.m_size = cacheSize;
     m_units->insert(index, unit);
     return true;
+}
+
+bool soMotionAnimObjCacheModuleImpl::isContainAnimChr(s32 kind) {
+    soMotionAnimChrCacheUnit key;
+    key.m_animObj = NULL;
+    key.m_kind = kind;
+    key.m_size = 0;
+    return soArrayUtility::binarySearch(key, *m_units, fn_27_23334) >= 0;
 }
 
 s32 soMotionAnimObjCacheModuleImpl::getCacheSize() {
@@ -41,21 +93,9 @@ void soMotionAnimObjCacheModuleImpl::destroyAnimChrAll() {
     m_units->clear();
 }
 
-// TODO: clean up, give variables real names
-namespace jj_21D70 {
-class soVirtBase {
-public:
-    virtual void vf0();
-    virtual void vf1();
-    virtual void vf2();
-    virtual bool vf3();
-};
-
-extern "C" {
-bool fn_27_21D70(soVirtBase* p) {
-    return !p->vf3();
-}
-}
+soMotionAnimObjCacheModuleImpl::soMotionAnimObjCacheModuleImpl(
+    soArray<soMotionAnimObjCacheUnit<nw4r::g3d::AnmObjChrRes> >* units) {
+    m_units = units;
 }
 
 // TODO: clean up, give variables real names
@@ -91,51 +131,11 @@ extern "C" s32 fn_27_22AA0(void) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_22AA8 {
-class SearchSource {
-public:
-    virtual void slot0();
-    virtual void slot1();
-    virtual void* getAt(int index);
-};
-
-typedef int (*CompareFn)(void*, void*);
-
-extern "C" int fn_27_22AA8(void* ctx, SearchSource* src, CompareFn cmp, int lo, int hi) {
-    int mid = lo + (hi - lo) / 2;
-    int c = cmp(ctx, src->getAt(mid));
-    if (c == 0) {
-        return mid;
-    }
-    if (lo == hi) {
-        return -(lo + 1);
-    }
-    if (c > 0) {
-        return fn_27_22AA8(ctx, src, cmp, mid + 1, hi);
-    }
-    return fn_27_22AA8(ctx, src, cmp, lo, mid);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_23334 {
-typedef int s32;
-
-struct FnObj {
-    s32 pad;
-    s32 val;
-};
-
-extern "C" {
-int fn_27_23334(const FnObj* a, const FnObj* b) {
-    s32 x = a->val >> 16;
-    s32 y = b->val >> 16;
-    if (x == y) {
+extern "C" int fn_27_23334(const soMotionAnimChrCacheUnit& unit, const soMotionAnimChrCacheUnit& other) {
+    s32 kind = unit.m_kind;
+    s32 otherKind = other.m_kind;
+    if (kind == otherKind) {
         return 0;
     }
-    return x > y ? 1 : -1;
+    return kind > otherKind ? 1 : -1;
 }
-}
-}
-

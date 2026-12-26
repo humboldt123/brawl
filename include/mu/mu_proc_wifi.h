@@ -24,6 +24,7 @@ public:
     muWifiCnctWndTask* m_wifiWnd;   // 0x66C the connection window while it is open
     bool m_showExtra;               // 0x670 the third icon is shown
 
+    muProcWifi(MuObject** objs, nw4r::g3d::G3dObj** mdls) : muProcMenu(objs, mdls) { m_itemCount = Entry_Count; }
     virtual ~muProcWifi() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

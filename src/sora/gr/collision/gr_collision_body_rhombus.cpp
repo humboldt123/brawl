@@ -1,3 +1,4 @@
+#define GR_COLL_LINE_MATERIAL_BYTE
 #include <gr/collision/gr_collision.h>
 #include <gr/collision/gr_collision_collection.h>
 #include <gr/collision/gr_collision_joint.h>
@@ -9,9 +10,21 @@
 
 // ===== cluster R1 =====
 
+// BYTES: paired-single asm (see mt/mt_ps_minmax.h); this minimum selects into the difference's register.
+static inline float psMinInPlace(register float a, register float b) {
+    register float diff;
+    // clang-format off
+    asm {
+        ps_sub diff, a, b
+        ps_sel diff, diff, b, a
+    }
+    // clang-format on
+    return diff;
+}
+
 // BYTES: paired-single asm (see mt/mt_ps_minmax.h); unlike its segmentBounds, the original subtracts once per bound.
 static inline void segmentMinMax(register const clSegment2D* segment, register Vec2f* lo, register Vec2f* hi) {
-    register float p0, p1, diffMin, diffMax, minPair, maxPair;
+    register float diffMin, diffMax, p0, p1, minPair, maxPair;
     // clang-format off
     asm {
         psq_l p0, 0(segment), 0, 0
@@ -34,7 +47,7 @@ static inline void setEdge(clSegment2D* edge, const Vec2f& from, const Vec2f& to
 }
 
 // 0 when the segment misses the rhombus; else the edges of the rhombus the segment crosses, or 0x10 when the whole segment is inside.
-u8 grCollisionTestRhombus::checkIntersect(clRhombus2D* rhombus, clSegment2D* segment) {
+u8 grCollisionTestRhombus::checkIntersect(const clRhombus2D* rhombus, const clSegment2D* segment) {
     u32 result = 0;
     Vec2f lo;
     Vec2f hi;
@@ -82,6 +95,23 @@ static inline bool hasLine(const grCollisionLineWork* lineWork) {
     return valid;
 }
 
+// The line work has a line, a joint and a collision (two-stage check: the line search results of the corner variants).
+static inline bool isValidLineWork(const grCollisionLineWork& lw) {
+    bool stage2 = false;
+    bool stage1 = false;
+    stage1 = lw.m_collisionLine != NULL && lw.m_collisionJoint != NULL;
+    if (stage1 && lw.m_collision != NULL) {
+        stage2 = true;
+    }
+    return stage2;
+}
+
+// MATCH-ONLY: the absolute value goes through a double local (one more register than __fabsf).
+inline float fabsf(float x) {
+    double absolute = __fabs(x);
+    return absolute;
+}
+
 void grCollisionTestRhombus::resetWork() {
     grCollisionTest::resetWork();
     m_unk2b8->set(*m_collStatus->m_prevCollShape);
@@ -89,13 +119,12 @@ void grCollisionTestRhombus::resetWork() {
     m_unk2c0->set(*m_collStatus->m_currentCollShape);
     m_unk2c4->set(*m_unk2c0);
     m_unk2E4 = m_unk2bc->getCenterPos();
-    Vec2f center = m_shape3.m_rhombus.m_centerPos;
-    Vec2f diff = center - m_shape1.m_rhombus.m_centerPos;
-    m_cornerOffsetLeft = m_shape3.m_rhombus.m_leftPos - center;
-    m_cornerOffsetRight = m_shape3.m_rhombus.m_rightPos - center;
-    m_cornerOffsetUp = m_shape3.m_rhombus.m_upPos - center;
-    m_cornerOffsetDown = m_shape3.m_rhombus.m_downPos - center;
+    m_cornerOffsetLeft = m_shape3.m_rhombus.m_leftPos - m_shape3.m_rhombus.m_centerPos;
+    m_cornerOffsetRight = m_shape3.m_rhombus.m_rightPos - m_shape3.m_rhombus.m_centerPos;
+    m_cornerOffsetUp = m_shape3.m_rhombus.m_upPos - m_shape3.m_rhombus.m_centerPos;
+    m_cornerOffsetDown = m_shape3.m_rhombus.m_downPos - m_shape3.m_rhombus.m_centerPos;
     m_unkE = 0;
+    Vec2f diff = m_shape3.m_rhombus.m_centerPos - m_shape1.m_rhombus.m_centerPos;
     m_moveVec = diff;
     if (diff.m_x > 0.00001f) {
         m_unkE |= DIR_RIGHT;
@@ -109,40 +138,48 @@ void grCollisionTestRhombus::resetWork() {
     if (diff.m_y < -0.00001f) {
         m_unkE |= DIR_DOWN;
     }
-    bool mostlyHorizontal = false;
     m_unk47C = 0;
-    Vec2f step = (m_shape2.m_rhombus.m_centerPos - m_shape1.m_rhombus.m_centerPos) - m_collStatus->m_touchLineSpeed;
+    bool mostlyHorizontal = false;
+    Vec2f step = m_shape2.m_rhombus.m_centerPos - m_shape1.m_rhombus.m_centerPos;
+    step = step - m_collStatus->m_touchLineSpeed;
     if (m_collStatus->m_tracerType) {
-        if ((float)__fabs(step.m_y) <= 0.00001f || (float)__fabs(step.m_x / step.m_y) > 1.0f) {
+        if (fabsf(step.m_y) > 0.00001f) {
+            if (fabsf(step.m_x / step.m_y) > 1.0f) {
+                mostlyHorizontal = true;
+            }
+        } else {
             mostlyHorizontal = true;
         }
     } else if (m_collStatus->m_setting != grCollStatus::Setting_Ground) {
-        bool done = false;
-        if (m_collStatus->m_setting == grCollStatus::Setting_Cliff) {
-            Vec2f down(m_shape1.m_rhombus.m_downPos.m_x, m_shape1.m_rhombus.m_downPos.m_y);
-            grCollisionLineWork& cliff = m_collStatus->m_collLineWorkArray[8];
-            if (hasLine(&cliff)) {
-                clSegment2D segment;
-                cliff.m_collision->getSegment(&segment, cliff.m_collisionLine);
-                Vec2f end;
-                if (m_unk20 == 1) {
-                    end = Vec2f(segment.m_p0Pos.m_x, segment.m_p0Pos.m_y);
-                } else {
-                    end = Vec2f(segment.m_p1Pos.m_x, segment.m_p1Pos.m_y);
-                }
-                if ((float)__fabs(down.m_x - end.m_x) < 2.0f && (float)__fabs(down.m_y - end.m_y) < 1.0f) {
-                    mostlyHorizontal = true;
-                    done = true;
+        do {
+            if (m_collStatus->m_setting == grCollStatus::Setting_Cliff) {
+                grCollisionLineWork& cliff = m_collStatus->m_collLineWorkArray[8];
+                Vec2f down;
+                down.m_x = m_shape1.m_rhombus.m_downPos.m_x;
+                down.m_y = m_shape1.m_rhombus.m_downPos.m_y;
+                if (isValidLineWork(cliff)) {
+                    clSegment2D segment;
+                    cliff.m_collision->getSegment(&segment, cliff.m_collisionLine);
+                    Vec2f end;
+                    if (m_unk20 == 1) {
+                        end = segment.m_p0Pos;
+                    } else {
+                        end = segment.m_p1Pos;
+                    }
+                    Vec2f offset;
+                    offset = down - end;
+                    if (fabsf(offset.m_x) < 2.0f && fabsf(offset.m_y) < 1.0f) {
+                        mostlyHorizontal = true;
+                        break;
+                    }
                 }
             }
-        }
-        if (!done) {
-            if ((float)__fabs(step.m_y) < 0.05f && (float)__fabs(step.m_x) > 0.4f) {
+            if (fabsf(step.m_y) < 0.05f && fabsf(step.m_x) > 0.4f) {
                 mostlyHorizontal = true;
-            } else if ((float)__fabs(step.m_y) > 0.00001f && (float)__fabs(step.m_x) > 0.5f && (float)__fabs(step.m_x / step.m_y) > 1.0f) {
+            } else if (fabsf(step.m_y) > 0.00001f && fabsf(step.m_x) > 0.5f && fabsf(step.m_x / step.m_y) > 1.0f) {
                 mostlyHorizontal = true;
             }
-        }
+        } while (false);
     }
     if (mostlyHorizontal) {
         m_unk47C = 1;
@@ -172,10 +209,7 @@ static inline bool isUnmovedAny(const grCollisionTestRhombus* test, u16 vtx) { r
 
 // A line work whose line, joint and collision are all set, whose joint is active and whose collision is enabled.
 static inline bool isActiveLineWork(grCollisionLineWork* lineWork) {
-    bool valid = false;
-    if (lineWork->m_collisionLine != NULL && lineWork->m_collisionJoint != NULL && lineWork->m_collision != NULL) {
-        valid = true;
-    }
+    bool valid = lineWork->m_collisionLine != NULL && lineWork->m_collisionJoint != NULL && lineWork->m_collision != NULL;
     bool active;
     if (valid && lineWork->m_collisionJoint->m_0x54_4 && lineWork->m_collision->m_isEnabled) {
         active = true;
@@ -185,6 +219,69 @@ static inline bool isActiveLineWork(grCollisionLineWork* lineWork) {
     return active;
 }
 
+// The same check on a line work's three pointers.
+static inline bool isActiveLineWork(grCollisionLine* line, grCollisionJoint* joint, grCollision* collision) {
+    bool valid = line != NULL && joint != NULL && collision != NULL;
+    bool active;
+    if (valid && joint->m_0x54_4 && collision->m_isEnabled) {
+        active = true;
+    } else {
+        active = false;
+    }
+    return active;
+}
+
+// Same line (the pointer form of the comparison below).
+static inline bool isSameLine(const grCollisionLine* a, const grCollisionLine* b) {
+    bool same = false;
+    if (a == b) {
+        same = true;
+    }
+    return same;
+}
+
+// Two line works are the same when they stand for the same line.
+static inline bool operator==(const grCollisionLineWork& a, const grCollisionLineWork& b) {
+    bool same = false;
+    if (a.m_collisionLine == b.m_collisionLine) {
+        same = true;
+    }
+    return same;
+}
+
+static inline bool operator!=(const grCollisionLineWork& a, const grCollisionLineWork& b) {
+    bool different = true;
+    if (a == b) {
+        different = false;
+    }
+    return different;
+}
+
+// The line work has a line, a joint and a collision (the two-stage check of getPrev / getNext callers).
+static inline bool isValidLineWork(grCollisionLineWork* lw) {
+    bool stage2 = false;
+    bool stage1 = false;
+    if (lw->m_collisionLine != NULL && lw->m_collisionJoint != NULL) {
+        stage1 = true;
+    }
+    if (stage1 && lw->m_collision != NULL) {
+        stage2 = true;
+    }
+    return stage2;
+}
+
+// The line work is valid and its joint and its collision are enabled.
+static inline bool isEnabledLineWork(grCollisionLineWork* lw) {
+    bool enabled;
+    if (isValidLineWork(lw) && lw->m_collisionJoint->m_0x54_4 && lw->m_collision->m_isEnabled) {
+        enabled = true;
+    } else {
+        enabled = false;
+    }
+    return enabled;
+}
+
+// One of the collected line works. BYTES: read through an inlined accessor; its result is coloured above the loop's offset.
 // Drops the ignore-list entries the rhombus has left behind and adds the floors it is about to cross from below.
 // For every collected floor: if the rhombus' down corner x is within the floor's x range, then the corner either crossed
 // the floor (then the floor is remembered as ignored, unless a wall-type neighbour makes it a dead end) or moved clear of it.
@@ -196,7 +293,7 @@ void grCollisionTestRhombus::updateIgnoreLine() {
     Vec2f projected;
     u16 num = m_collection->m_lineWorks.m_num;
     for (u32 i = 0; i < num; i++) {
-        work = m_collection->m_lineWorks.m_works + i;
+        work = &m_collection->m_lineWorks[i];
         lineWork = *work;
         if (isActiveLineWork(&lineWork) && lineIsUnder(&lineWork)) {
             grCollSegmentEx segment;
@@ -232,38 +329,34 @@ void grCollisionTestRhombus::calcSpace(const Vec2f* pos, Vec2f* outSpace) {
     u16 mask = createCheckMaskStatic();
     clAABBox2D* area = (clAABBox2D*)m_collection;
     float top = area->m_unk4 - 0.01f;
+    float bottom;
     float left = area->m_unk1 + 0.01f;
     float right = area->m_unk3 - 0.01f;
-    float bottom;
     if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
-        Vec2f groundPos = m_unk2bc->getDownPos();
-        bottom = groundPos.m_y;
+        bottom = m_unk2bc->getDownPos().m_y;
     } else {
         bottom = area->m_unk2 + 0.01f;
     }
     float centerX = m_unk2E4.m_x;
-    Vec2f centerPos = m_unk2bc->getCenterPos();
-    float centerY = centerPos.m_y;
-    Vec2f downPos = m_unk2bc->getDownPos();
-    float downY = downPos.m_y;
-    Vec2f topPos = m_unk2bc->getTopPos();
-    float topY = topPos.m_y;
-    Vec2f leftPos = m_unk2bc->getLeftPos();
-    Vec2f rightPos = m_unk2bc->getRightPos();
-    grCollisionLineWork neighbor;
+    float centerY = m_unk2bc->getCenterPos().m_y;
+    float downY = m_unk2bc->getDownPos().m_y;
+    float topY = m_unk2bc->getTopPos().m_y;
+    float leftX = m_unk2bc->getLeftPos().m_x;   // not used
+    float rightX = m_unk2bc->getRightPos().m_x; // not used
     grCollisionLineWork lineWork;
+    grCollisionLineWork neighbor;
     grCollisionLine* groundLine = m_touch[3].m_lineWork.m_collisionLine;
-    bool onGround = m_collStatus->m_setting == grCollStatus::Setting_Ground;
-    if (onGround) {
-        onGround = isActiveLineWork(&m_touch[3].m_lineWork);
-    }
+    grCollisionJoint* groundJoint = m_touch[3].m_lineWork.m_collisionJoint;
+    grCollision* groundCollision = m_touch[3].m_lineWork.m_collision;
+    bool onGround = m_collStatus->m_setting == grCollStatus::Setting_Ground && isActiveLineWork(groundLine, groundJoint, groundCollision);
     for (u32 i = 0; i < num; i++) {
         lineWork = m_collection->m_lineWorks.m_works[i];
-        if ((mask & lineWork.m_collisionLine->m_unkE) != 0 && lineWork.m_unkC == 0 &&
+        if ((lineWork.m_collisionLine->m_unkE & mask) != 0 && lineWork.m_unkC == 0 &&
             (!lineWork.m_collisionLine->m_isUnder || fn_80137114(m_collStatus, &lineWork) == 0)) {
             clSegment2D segment;
             lineWork.m_collision->getSegment(&segment, lineWork.m_collisionLine);
             grCollisionLine* line = lineWork.m_collisionLine;
+            clSegment2D edge;
             Vec2f projected;
             if (line->m_isUpper) {
                 if (segment.m_p1Pos.m_x <= centerX && centerX <= segment.m_p0Pos.m_x && segment.projectionX(*pos, projected) &&
@@ -273,72 +366,74 @@ void grCollisionTestRhombus::calcSpace(const Vec2f* pos, Vec2f* outSpace) {
             } else if (line->m_isUnder) {
                 if (segment.m_p0Pos.m_x <= centerX && centerX <= segment.m_p1Pos.m_x && segment.projectionX(*pos, projected) &&
                     bottom < projected.m_y && projected.m_y < centerY) {
-                    m_unk31C = lineWork;
                     bottom = projected.m_y;
+                    m_unk31C = lineWork;
                 }
             } else if (line->m_isLeft) {
                 if (onGround) {
-                    if (lineWork.getPrev(&neighbor) && isActiveLineWork(&neighbor) && neighbor.m_collisionLine == groundLine) {
+                    if (lineWork.getPrev(&neighbor) && isEnabledLineWork(&neighbor) && isSameLine(neighbor.m_collisionLine, groundLine)) {
                         continue;
                     }
-                    if (lineWork.getPrevNoVLink(&neighbor) && isActiveLineWork(&neighbor) && neighbor.m_collisionLine == groundLine) {
+                    if (lineWork.getPrevNoVLink(&neighbor) && isEnabledLineWork(&neighbor) &&
+                        isSameLine(neighbor.m_collisionLine, groundLine)) {
                         continue;
                     }
                 }
-                if (centerY < segment.m_p1Pos.m_y || segment.m_p0Pos.m_y < centerY) {
-                    if (centerX <= segment.m_p0Pos.m_x || segment.m_p0Pos.m_y < downY || centerY < segment.m_p0Pos.m_y) {
-                        if (segment.m_p1Pos.m_x < centerX && centerY <= segment.m_p1Pos.m_y && segment.m_p1Pos.m_y <= topY) {
-                            clSegment2D edge(m_shape1.m_rhombus.m_leftPos, m_shape1.m_rhombus.m_upPos);
-                            if (edge.projectionY(segment.m_p1Pos, projected)) {
-                                float x = m_shape1.m_rhombus.m_leftPos.m_x + (segment.m_p1Pos.m_x - projected.m_x);
-                                if (left < x && x < centerX) {
-                                    left = x;
-                                }
-                            }
-                        }
-                    } else {
-                        clSegment2D edge(m_shape1.m_rhombus.m_leftPos, m_shape1.m_rhombus.m_downPos);
-                        if (edge.projectionY(segment.m_p0Pos, projected)) {
-                            float x = m_shape1.m_rhombus.m_leftPos.m_x + (segment.m_p0Pos.m_x - projected.m_x);
-                            if (left < x && x < centerX) {
-                                left = x;
-                            }
+                if (segment.m_p1Pos.m_y <= centerY && centerY <= segment.m_p0Pos.m_y) {
+                    if (segment.projectionY(*pos, projected) && left < projected.m_x && projected.m_x < centerX) {
+                        left = projected.m_x;
+                    }
+                } else if (segment.m_p0Pos.m_x < centerX && downY <= segment.m_p0Pos.m_y && segment.m_p0Pos.m_y <= centerY) {
+                    edge.m_p0Pos = m_shape1.m_rhombus.m_leftPos;
+                    edge.m_p1Pos = m_shape1.m_rhombus.m_downPos;
+                    if (edge.projectionY(segment.m_p0Pos, projected)) {
+                        float x = m_shape1.m_rhombus.m_leftPos.m_x + (segment.m_p0Pos.m_x - projected.m_x);
+                        if (left < x && x < centerX) {
+                            left = x;
                         }
                     }
-                } else if (segment.projectionY(*pos, projected) && left < projected.m_x && projected.m_x < centerX) {
-                    left = projected.m_x;
+                } else if (segment.m_p1Pos.m_x < centerX && centerY <= segment.m_p1Pos.m_y && segment.m_p1Pos.m_y <= topY) {
+                    edge.m_p0Pos = m_shape1.m_rhombus.m_leftPos;
+                    edge.m_p1Pos = m_shape1.m_rhombus.m_upPos;
+                    if (edge.projectionY(segment.m_p1Pos, projected)) {
+                        float x = m_shape1.m_rhombus.m_leftPos.m_x + (segment.m_p1Pos.m_x - projected.m_x);
+                        if (left < x && x < centerX) {
+                            left = x;
+                        }
+                    }
                 }
             } else if (line->m_isRight) {
                 if (onGround) {
-                    if (lineWork.getNext(&neighbor) && isActiveLineWork(&neighbor) && neighbor.m_collisionLine == groundLine) {
+                    if (lineWork.getNext(&neighbor) && isEnabledLineWork(&neighbor) && isSameLine(neighbor.m_collisionLine, groundLine)) {
                         continue;
                     }
-                    if (lineWork.getNextNoVLink(&neighbor) && isActiveLineWork(&neighbor) && neighbor.m_collisionLine == groundLine) {
+                    if (lineWork.getNextNoVLink(&neighbor) && isEnabledLineWork(&neighbor) &&
+                        isSameLine(neighbor.m_collisionLine, groundLine)) {
                         continue;
                     }
                 }
-                if (centerY < segment.m_p0Pos.m_y || segment.m_p1Pos.m_y < centerY) {
-                    if (segment.m_p1Pos.m_x <= centerX || segment.m_p1Pos.m_y < downY || centerY < segment.m_p1Pos.m_y) {
-                        if (centerX < segment.m_p0Pos.m_x && centerY <= segment.m_p0Pos.m_y && segment.m_p0Pos.m_y <= topY) {
-                            clSegment2D edge(m_shape1.m_rhombus.m_rightPos, m_shape1.m_rhombus.m_upPos);
-                            if (edge.projectionY(segment.m_p0Pos, projected)) {
-                                float x = m_shape1.m_rhombus.m_rightPos.m_x + (segment.m_p0Pos.m_x - projected.m_x);
-                                if (centerX < x && x < right) {
-                                    right = x;
-                                }
-                            }
-                        }
-                    } else {
-                        clSegment2D edge(m_shape1.m_rhombus.m_rightPos, m_shape1.m_rhombus.m_downPos);
-                        if (edge.projectionY(segment.m_p1Pos, projected)) {
-                            float x = m_shape1.m_rhombus.m_rightPos.m_x + (segment.m_p1Pos.m_x - projected.m_x);
-                            if (centerX < x && x < right) {
-                                right = x;
-                            }
+                if (segment.m_p0Pos.m_y <= centerY && centerY <= segment.m_p1Pos.m_y) {
+                    if (segment.projectionY(*pos, projected) && centerX < projected.m_x && projected.m_x < right) {
+                        right = projected.m_x;
+                    }
+                } else if (centerX < segment.m_p1Pos.m_x && downY <= segment.m_p1Pos.m_y && segment.m_p1Pos.m_y <= centerY) {
+                    edge.m_p0Pos = m_shape1.m_rhombus.m_rightPos;
+                    edge.m_p1Pos = m_shape1.m_rhombus.m_downPos;
+                    if (edge.projectionY(segment.m_p1Pos, projected)) {
+                        float x = m_shape1.m_rhombus.m_rightPos.m_x + (segment.m_p1Pos.m_x - projected.m_x);
+                        if (centerX < x && x < right) {
+                            right = x;
                         }
                     }
-                } else if (segment.projectionY(*pos, projected) && centerX < projected.m_x && projected.m_x < right) {
-                    right = projected.m_x;
+                } else if (centerX < segment.m_p0Pos.m_x && centerY <= segment.m_p0Pos.m_y && segment.m_p0Pos.m_y <= topY) {
+                    edge.m_p0Pos = m_shape1.m_rhombus.m_rightPos;
+                    edge.m_p1Pos = m_shape1.m_rhombus.m_upPos;
+                    if (edge.projectionY(segment.m_p0Pos, projected)) {
+                        float x = m_shape1.m_rhombus.m_rightPos.m_x + (segment.m_p0Pos.m_x - projected.m_x);
+                        if (centerX < x && x < right) {
+                            right = x;
+                        }
+                    }
                 }
             }
         }
@@ -482,7 +577,8 @@ void grCollisionTestRhombus::testStaticCorrectionSetup() {
 
 // The static (no sweep) correction of the rhombus against one line: finds out which edges of the rhombus the line crosses
 // (checkIntersect) and lets the matching direction function push the rhombus out of the line. Returns 1 when it was moved.
-int grCollisionTestRhombus::testStaticCorrection(grCollisionLineWork* lineWork) {
+int grCollisionTestRhombus::testStaticCorrection(const grCollisionLineWork* lineWork) {
+    clRhombus2D* rhombus = &m_shape1.m_rhombus;
     grCollSegmentEx segment;
     grCollSegmentEx preSegment;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
@@ -491,21 +587,21 @@ int grCollisionTestRhombus::testStaticCorrection(grCollisionLineWork* lineWork) 
     grCollisionLineWork next;
     lineWork->getPrev(&prev);
     lineWork->getNext(&next);
-    u8 hitInfo = 0;
-    int moved = 0;
+    Vec2f projected;
+    u32 hitInfo = 0;
+    u32 moved = 0;
     bool ignored = true;
-    if (isIgnoreLine(lineWork) != 1) {
+    if (isIgnoreLine(lineWork) != 1u) {
         ignored = false;
-        hitInfo = checkIntersect(&m_shape1.m_rhombus, &segment.m_segment);
+        hitInfo = checkIntersect(rhombus, &segment.m_segment);
         if (hitInfo != 0) {
-            grCollisionLine* line = lineWork->m_collisionLine;
-            if (line->m_isRight && !(lineWork->m_unkC & 2)) {
+            if (lineWork->m_collisionLine->m_isRight && !(lineWork->m_unkC & 2)) {
                 moved = testStaticRight(lineWork, hitInfo);
-            } else if (line->m_isLeft && !(lineWork->m_unkC & 1)) {
+            } else if (lineWork->m_collisionLine->m_isLeft && !(lineWork->m_unkC & 1)) {
                 moved = testStaticLeft(lineWork, hitInfo);
-            } else if (line->m_isUpper && !(lineWork->m_unkC & 4)) {
+            } else if (lineWork->m_collisionLine->m_isUpper && !(lineWork->m_unkC & 4)) {
                 moved = testStaticUp(lineWork, hitInfo);
-            } else if (line->m_isUnder && !(lineWork->m_unkC & 8)) {
+            } else if (lineWork->m_collisionLine->m_isUnder && !(lineWork->m_unkC & 8)) {
                 moved = testStaticDown(lineWork, hitInfo);
             }
         }
@@ -516,13 +612,14 @@ int grCollisionTestRhombus::testStaticCorrection(grCollisionLineWork* lineWork) 
         grCollisionLineWork below;
         grCollisionLineWork neighbor;
         bool ignore = true;
-        if (!lineWork->getPosXDownLine(m_shape1.m_rhombus.m_downPos.m_x, &below)) {
+        if (!lineWork->getPosXDownLine(rhombus->m_downPos.m_x, &below)) {
             ignore = false;
-        } else if (lineWork->m_collisionLine == below.m_collisionLine) {
+        } else if (*lineWork != below) {
+            ignore = false;
+        } else {
             clSegment2D belowSegment;
             below.m_collision->getSegment(&belowSegment, below.m_collisionLine);
-            Vec2f projected;
-            if (belowSegment.projectionX(m_shape1.m_rhombus.m_downPos, projected) && projected.m_y < m_shape1.m_rhombus.m_downPos.m_y) {
+            if (belowSegment.projectionX(rhombus->m_downPos, projected) && rhombus->m_downPos.m_y > projected.m_y) {
                 ignore = false;
             }
             if (lineWork->getLeftDownLine(&below) && below.getPrev(&neighbor)) {
@@ -530,8 +627,6 @@ int grCollisionTestRhombus::testStaticCorrection(grCollisionLineWork* lineWork) 
             } else if (lineWork->getRightDownLine(&below) && below.getNext(&neighbor)) {
                 ignore = false;
             }
-        } else {
-            ignore = false;
         }
         if (ignore) {
             fn_80137074(m_collStatus, lineWork);
@@ -542,53 +637,47 @@ int grCollisionTestRhombus::testStaticCorrection(grCollisionLineWork* lineWork) 
     if (hitInfo == 0 && lineWork->m_collisionLine->m_isUpper) {
         clSegment2D line;
         clSegment2D trace;
+        Vec2f push;
         lineWork->m_collision->getSegmentTrace(&line, &trace, lineWork->m_collisionLine);
-        Vec2f up = m_shape1.m_rhombus.m_upPos;
-        if (line.m_p1Pos.m_x <= up.m_x && up.m_x <= line.m_p0Pos.m_x) {
-            Vec2f projected;
-            if (line.projectionX(up, projected) && projected.m_y <= up.m_y) {
-                bool crossed = false;
-                if (up.m_x < trace.m_p1Pos.m_x || trace.m_p0Pos.m_x < up.m_x) {
-                    if (trace.m_p1Pos.m_x <= up.m_x) {
-                        if (up.m_y < trace.m_p0Pos.m_y) {
-                            crossed = true;
-                        }
-                    } else if (up.m_y < trace.m_p1Pos.m_y) {
-                        crossed = true;
-                    }
-                } else {
-                    Vec2f traceProjected;
-                    if (trace.projectionX(up, traceProjected) && up.m_y <= traceProjected.m_y) {
-                        crossed = true;
-                    }
+        Vec2f up = rhombus->m_upPos;
+        if (line.m_p1Pos.m_x <= up.m_x && up.m_x <= line.m_p0Pos.m_x && line.projectionX(up, projected) && projected.m_y <= up.m_y) {
+            bool crossed = false;
+            if (trace.m_p1Pos.m_x <= up.m_x && up.m_x <= trace.m_p0Pos.m_x) {
+                Vec2f traceProjected;
+                if (trace.projectionX(up, traceProjected) && traceProjected.m_y >= up.m_y) {
+                    crossed = true;
                 }
-                if (crossed) {
-                    Vec2f push;
-                    push = (projected - m_shape1.m_rhombus.m_upPos) + Vec2f(0.0f, -0.01f);
-                    if (push.m_y < 0.0f) {
-                        m_shape1.m_rhombus.move(push);
-                        bool record = false;
-                        if (!(m_unk2CA & SIDE_UP)) {
-                            record = true;
-                        } else if (m_shape1.m_rhombus.m_upPos.m_y < m_unk2EC.m_y) {
-                            record = true;
-                        }
-                        if (record) {
-                            moved = 1;
-                            m_unk2CA |= SIDE_UP;
-                            m_unk2EC = m_shape1.m_rhombus.m_upPos;
-                            m_unk30C = *lineWork;
-                        }
+            } else if (up.m_x < trace.m_p1Pos.m_x) {
+                if (trace.m_p1Pos.m_y > up.m_y) {
+                    crossed = true;
+                }
+            } else if (trace.m_p0Pos.m_y > up.m_y) {
+                crossed = true;
+            }
+            if (crossed) {
+                push = (projected - rhombus->m_upPos) + Vec2f(0.0f, -0.01f);
+                if (push.m_y < 0.0f) {
+                    rhombus->move(push);
+                    bool record = false;
+                    if (!m_sides2CA.m_up) {
+                        record = true;
+                    } else if (m_unk2EC.m_y > rhombus->m_upPos.m_y) {
+                        record = true;
+                    }
+                    if (record) {
+                        moved = 1;
+                        m_sides2CA.m_up = true;
+                        m_unk2EC = rhombus->m_upPos;
+                        m_unk30C = *lineWork;
                     }
                 }
             }
         }
     }
     if (moved != 1 && lineWork->m_collisionLine->m_isUnder && !(lineWork->m_unkC & 8)) {
-        grCollStatus::Setting setting = m_collStatus->m_setting;
-        if (setting == grCollStatus::Setting_Ground && lineWork->m_collisionLine == m_touch[3].m_lineWork.m_collisionLine) {
+        if (m_collStatus->m_setting == grCollStatus::Setting_Ground && *lineWork == m_touch[3].m_lineWork) {
             fn_801371D8(m_collStatus, lineWork);
-        } else if (!ignored && (setting != grCollStatus::Setting_Ground || lineWork->m_collisionLine != m_unk224.m_collisionLine) &&
+        } else if (!ignored && !(m_collStatus->m_setting == grCollStatus::Setting_Ground && *lineWork == m_unk224) &&
                    testStaticChangeDownLineCheck(lineWork) != 0) {
             moved = 1;
         }
@@ -599,189 +688,184 @@ int grCollisionTestRhombus::testStaticCorrection(grCollisionLineWork* lineWork) 
 // Pushes the right corner (and with it the rhombus) out of a wall line on its right. flags = checkIntersect's result.
 // The wall is tested at the right corner first, then (for an inner neighbour floor / ceiling) at the down / up corners.
 // Returns 1 when the rhombus was moved.
-int grCollisionTestRhombus::testStaticRight(grCollisionLineWork* lineWork, u8 flags) {
+int grCollisionTestRhombus::testStaticRight(const grCollisionLineWork* lineWork, u8 flags) {
+    clRhombus2D* rhombus = &m_shape1.m_rhombus;
+    int moved = 0;
+    grCollSegmentEx other;
+    grCollSegmentEx wall;
+    grCollSegmentEx edge;
     grCollisionLineWork prev;
     grCollisionLineWork next;
-    int moved = 0;
-    clRhombus2D* rhombus = &m_shape1.m_rhombus;
-    lineWork->getPrev(&prev);
-    lineWork->getNext(&next);
-    grCollSegmentEx wall;
-    lineWork->m_collision->getSegment(&wall, lineWork->m_collisionLine, 0);
     Vec2f projected;
     Vec2f push;
-    if (wall.m_segment.m_p0Pos.m_y <= rhombus->m_rightPos.m_y && rhombus->m_rightPos.m_y <= wall.m_segment.m_p1Pos.m_y &&
-        wall.m_segment.projectionY(rhombus->m_rightPos, projected)) {
-        bool hit = false;
-        if (m_unk2E4.m_x < projected.m_x) {
-            hit = true;
-        } else {
-            clSegment2D pre;
-            lineWork->m_collision->getPreSegment(&pre, lineWork->m_collisionLine);
-            if (rhombus->m_rightPos.m_y < pre.m_p0Pos.m_y || pre.m_p1Pos.m_y < rhombus->m_rightPos.m_y) {
-                if (pre.m_p0Pos.m_y <= rhombus->m_rightPos.m_y) {
-                    if (rhombus->m_rightPos.m_x < pre.m_p1Pos.m_x) {
+    lineWork->getPrev(&prev);
+    lineWork->getNext(&next);
+    lineWork->m_collision->getSegment(&wall, lineWork->m_collisionLine, 0);
+    {
+        Vec2f* right = &rhombus->m_rightPos;
+        if (wall.m_segment.m_p0Pos.m_y <= rhombus->m_rightPos.m_y && rhombus->m_rightPos.m_y <= wall.m_segment.m_p1Pos.m_y &&
+            wall.m_segment.projectionY(*right, projected)) {
+            bool hit = false;
+            if (m_unk2E4.m_x < projected.m_x) {
+                hit = true;
+            } else {
+                clSegment2D pre;
+                lineWork->m_collision->getPreSegment(&pre, lineWork->m_collisionLine);
+                if (pre.m_p0Pos.m_y <= right->m_y && right->m_y <= pre.m_p1Pos.m_y) {
+                    Vec2f preProjected;
+                    if (pre.projectionY(*right, preProjected) && right->m_x < preProjected.m_x) {
                         hit = true;
                     }
-                } else if (rhombus->m_rightPos.m_x < pre.m_p0Pos.m_x) {
-                    hit = true;
-                }
-            } else {
-                Vec2f preProjected;
-                if (pre.projectionY(rhombus->m_rightPos, preProjected) && rhombus->m_rightPos.m_x < preProjected.m_x) {
+                } else if (pre.m_p0Pos.m_y > right->m_y) {
+                    if (right->m_x < pre.m_p0Pos.m_x) {
+                        hit = true;
+                    }
+                } else if (right->m_x < pre.m_p1Pos.m_x) {
                     hit = true;
                 }
             }
-        }
-        if (hit) {
-            push = (projected - rhombus->m_rightPos) + Vec2f(-0.01f, 0.0f);
-            if (push.m_x < 0.0f) {
-                rhombus->move(push);
-                moved = 1;
-                if (m_unk2CA & SIDE_RIGHT) {
-                    if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
+            if (hit) {
+                push = (projected - rhombus->m_rightPos) + Vec2f(-0.01f, 0.0f);
+                if (push.m_x < 0.0f) {
+                    rhombus->move(push);
+                    moved = 1;
+                    if (!m_sides2CA.m_right) {
+                        m_sides2CA.m_right = true;
+                        m_unk304 = rhombus->m_rightPos;
+                        updateTouchLine(2, lineWork, 1.0f);
+                    } else if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
                         m_unk304 = rhombus->m_rightPos;
                         updateTouchLine(2, lineWork, 1.0f);
                     }
-                } else {
-                    m_unk2CA |= SIDE_RIGHT;
-                    m_unk304 = rhombus->m_rightPos;
-                    updateTouchLine(2, lineWork, 1.0f);
                 }
             }
         }
     }
-    if (wall.m_segment.projectionY(rhombus->m_centerPos, projected) && projected.m_x <= psMin(rhombus->m_centerPos.m_x, m_unk2E4.m_x)) {
+    if (wall.m_segment.projectionY(rhombus->m_centerPos, projected) &&
+        projected.m_x <= psMinInPlace(rhombus->m_centerPos.m_x, m_unk2E4.m_x)) {
         return moved;
     }
     // the wall's lower end continues into a floor on the next line: slide the right corner along the edge down corner -> right corner
-    if (isActiveLineWork(&next) && lineIsUnder(&next) && rhombus->m_downPos.m_y <= wall.m_segment.m_p1Pos.m_y &&
-        wall.m_segment.m_p1Pos.m_y <= rhombus->m_rightPos.m_y) {
-        clSegment2D edge(rhombus->m_downPos, rhombus->m_rightPos);
-        bool hit = false;
-        if (rhombus->m_rightPos.m_y < wall.m_segment.m_p1Pos.m_y || !edge.projectionY(wall.m_segment.m_p1Pos, projected)) {
-            if (wall.m_segment.projectionY(rhombus->m_rightPos, projected)) {
+    if (isActiveLineWork(&next) && lineIsUnder(&next)) {
+        Vec2f* const& right = &rhombus->m_rightPos;
+        float cornerY = wall.m_segment.m_p1Pos.m_y;
+        if (rhombus->m_downPos.m_y <= cornerY && cornerY <= right->m_y) {
+            bool hit = false;
+            edge.m_segment.m_p0Pos = rhombus->m_downPos;
+            edge.m_segment.m_p1Pos = *right;
+            if (cornerY <= right->m_y && edge.m_segment.projectionY(wall.m_segment.m_p1Pos, projected)) {
                 hit = true;
-                push = (projected - rhombus->m_rightPos) + Vec2f(-0.01f, 0.0f);
+                push = (wall.m_segment.m_p1Pos - projected) + Vec2f(-0.01f, 0.0f);
+            } else if (wall.m_segment.projectionY(*right, projected)) {
+                hit = true;
+                push = (projected - *right) + Vec2f(-0.01f, 0.0f);
             }
-        } else {
-            hit = true;
-            push = (wall.m_segment.m_p1Pos - projected) + Vec2f(-0.01f, 0.0f);
-        }
-        if (hit && push.m_x < 0.0f) {
-            rhombus->move(push);
-            moved = 1;
-            if (m_unk2CA & SIDE_RIGHT) {
-                if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
+            if (hit && push.m_x < 0.0f) {
+                rhombus->move(push);
+                moved = 1;
+                if (!m_sides2CA.m_right) {
+                    m_sides2CA.m_right = true;
+                    m_unk304 = rhombus->m_rightPos;
+                } else if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
                     m_unk304 = rhombus->m_rightPos;
                 }
-            } else {
-                m_unk2CA |= SIDE_RIGHT;
-                m_unk304 = rhombus->m_rightPos;
             }
         }
     }
     // the wall's upper end continues into a ceiling on the previous line: same along the edge right corner -> up corner
     if (isActiveLineWork(&prev) && lineIsUpper(&prev)) {
-        clSegment2D edge(rhombus->m_rightPos, rhombus->m_upPos);
-        if (rhombus->m_rightPos.m_y <= wall.m_segment.m_p0Pos.m_y && wall.m_segment.m_p0Pos.m_y <= rhombus->m_upPos.m_y) {
+        Vec2f* right = &rhombus->m_rightPos;
+        edge.m_segment.m_p0Pos = rhombus->m_rightPos;
+        edge.m_segment.m_p1Pos = rhombus->m_upPos;
+        float cornerY = wall.m_segment.m_p0Pos.m_y;
+        if (rhombus->m_rightPos.m_y <= cornerY && cornerY <= rhombus->m_upPos.m_y) {
             bool hit = false;
-            if (wall.m_segment.m_p0Pos.m_y < rhombus->m_rightPos.m_y || !edge.projectionY(wall.m_segment.m_p0Pos, projected)) {
-                if (wall.m_segment.projectionY(rhombus->m_rightPos, projected)) {
-                    hit = true;
-                    push = (projected - rhombus->m_rightPos) + Vec2f(-0.01f, 0.0f);
-                }
-            } else {
+            if (rhombus->m_rightPos.m_y <= cornerY && edge.m_segment.projectionY(wall.m_segment.m_p0Pos, projected)) {
                 hit = true;
                 push = (wall.m_segment.m_p0Pos - projected) + Vec2f(-0.01f, 0.0f);
+            } else if (wall.m_segment.projectionY(*right, projected)) {
+                hit = true;
+                push = (projected - *right) + Vec2f(-0.01f, 0.0f);
             }
             if (hit && push.m_x < 0.0f) {
                 rhombus->move(push);
                 moved = 1;
-                if (m_unk2CA & SIDE_RIGHT) {
-                    if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
-                        m_unk304 = rhombus->m_rightPos;
-                    }
-                } else {
-                    m_unk2CA |= SIDE_RIGHT;
+                if (!m_sides2CA.m_right) {
+                    m_unk304 = rhombus->m_rightPos;
+                    m_sides2CA.m_right = true;
+                } else if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
                     m_unk304 = rhombus->m_rightPos;
                 }
             }
         }
     }
-    if (flags & 1) {
-        // the next line is a ceiling: the up corner must not end up beyond the wall, nor above the ceiling
-        if (isActiveLineWork(&next) && lineIsUpper(&next)) {
-            if (wall.m_segment.projectionY(rhombus->m_upPos, projected)) {
-                push = (projected - rhombus->m_upPos) + Vec2f(-0.01f, 0.0f);
-                if (push.m_x < 0.0f) {
-                    rhombus->move(push);
-                    moved = 1;
-                    if (m_unk2CA & SIDE_RIGHT) {
-                        if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
-                            m_unk304 = rhombus->m_rightPos;
-                        }
-                    } else {
-                        m_unk304 = rhombus->m_rightPos;
-                    }
-                    m_unk2CA |= SIDE_RIGHT;
+    // the next line is a ceiling: the up corner must not end up beyond the wall, nor above the ceiling
+    if ((flags & 1) && isActiveLineWork(&next) && lineIsUpper(&next)) {
+        Vec2f* up = &rhombus->m_upPos;
+        if (wall.m_segment.projectionY(*up, projected)) {
+            push = (projected - *up) + Vec2f(-0.01f, 0.0f);
+            if (push.m_x < 0.0f) {
+                rhombus->move(push);
+                moved = 1;
+                if (!m_sides2CA.m_right) {
+                    m_unk304 = rhombus->m_rightPos;
+                } else if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
+                    m_unk304 = rhombus->m_rightPos;
                 }
+                m_sides2CA.m_right = true;
             }
-            grCollSegmentEx ceiling;
-            next.m_collision->getSegment(&ceiling, next.m_collisionLine, 0);
-            if (ceiling.m_segment.m_p1Pos.m_x <= rhombus->m_upPos.m_x && ceiling.m_segment.projectionX(rhombus->m_upPos, projected)) {
-                push = (projected - rhombus->m_upPos) + Vec2f(0.0f, -0.01f);
-                if (push.m_y < 0.0f) {
-                    rhombus->move(push);
-                    moved = 1;
-                    if (!(m_unk2CA & SIDE_UP)) {
-                        m_unk2EC = rhombus->m_upPos;
-                        m_unk30C = *lineWork;
-                    } else if (rhombus->m_upPos.m_y < m_unk2EC.m_y) {
-                        m_unk2EC = rhombus->m_upPos;
-                        m_unk30C = *lineWork;
-                    }
-                    m_unk2CA |= SIDE_UP;
+        }
+        next.m_collision->getSegment(&other, next.m_collisionLine, 0);
+        if (other.m_segment.m_p1Pos.m_x <= up->m_x && other.m_segment.projectionX(*up, projected)) {
+            push = (projected - *up) + Vec2f(0.0f, -0.01f);
+            if (push.m_y < 0.0f) {
+                rhombus->move(push);
+                moved = 1;
+                if (!m_sides2CA.m_up) {
+                    m_unk2EC = *up;
+                    m_unk30C = *lineWork;
+                } else if (m_unk2EC.m_y > up->m_y) {
+                    m_unk2EC = *up;
+                    m_unk30C = *lineWork;
                 }
+                m_sides2CA.m_up = true;
             }
         }
     }
     // the wall's previous line is a floor the rhombus can stand on: keep the down corner above it
-    if (isActiveLineWork(&prev) && lineIsUnder(&prev) && (prev.m_collisionLine->m_unkE & m_exclusiveLineAttr) == 0 &&
+    if (isEnabledLineWork(&prev) && lineIsUnder(&prev) && (prev.m_collisionLine->m_unk10 & m_exclusiveLineAttr) == 0 &&
         fn_80137114(m_collStatus, &prev) == 0) {
-        grCollSegmentEx floor;
-        prev.m_collision->getSegment(&floor, prev.m_collisionLine, 0);
-        if (floor.m_segment.projectionX(rhombus->m_centerPos, projected) && projected.m_y < rhombus->m_centerPos.m_y) {
-            if (wall.m_segment.projectionY(rhombus->m_downPos, projected) && rhombus->m_leftPos.m_x < projected.m_x) {
-                push = (projected - rhombus->m_downPos) + Vec2f(-0.01f, 0.0f);
+        Vec2f* down = &rhombus->m_downPos;
+        prev.m_collision->getSegment(&other, prev.m_collisionLine, 0);
+        if (other.m_segment.projectionX(rhombus->m_centerPos, projected) && rhombus->m_centerPos.m_y > projected.m_y) {
+            if (wall.m_segment.projectionY(*down, projected) && rhombus->m_leftPos.m_x < projected.m_x) {
+                push = (projected - *down) + Vec2f(-0.01f, 0.0f);
                 if (push.m_x < 0.0f) {
                     rhombus->move(push);
                     moved = 1;
-                    if (m_unk2CA & SIDE_RIGHT) {
-                        if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
-                            m_unk304 = rhombus->m_rightPos;
-                        }
-                    } else {
-                        m_unk2CA |= SIDE_RIGHT;
+                    if (!m_sides2CA.m_right) {
+                        m_sides2CA.m_right = true;
+                        m_unk304 = rhombus->m_rightPos;
+                    } else if (rhombus->m_rightPos.m_x < m_unk304.m_x) {
                         m_unk304 = rhombus->m_rightPos;
                     }
                 }
             }
-            if (floor.m_segment.m_p0Pos.m_x <= rhombus->m_downPos.m_x && floor.m_segment.projectionX(rhombus->m_downPos, projected)) {
-                push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
-                if (0.0f < push.m_y) {
-                    push.m_x = (floor.m_segment.m_p1Pos.m_x - rhombus->m_downPos.m_x) - 0.01f;
-                    if (0.0f < push.m_x) {
+            if (other.m_segment.m_p0Pos.m_x <= down->m_x && other.m_segment.projectionX(*down, projected)) {
+                push = (projected - *down) + Vec2f(0.0f, 0.01f);
+                if (push.m_y > 0.0f) {
+                    push.m_x = (other.m_segment.m_p1Pos.m_x - down->m_x) - 0.01f;
+                    if (push.m_x > 0.0f) {
                         push.m_x = 0.0f;
                     }
                     rhombus->move(push);
                     moved = 1;
-                    if (!(m_unk2CA & SIDE_DOWN)) {
-                        m_unk2CA |= SIDE_DOWN;
-                        m_unk2F4 = rhombus->m_downPos;
+                    if (!m_sides2CA.m_down) {
+                        m_sides2CA.m_down = true;
+                        m_unk2F4 = *down;
                         m_unk31C = prev;
-                    } else if (m_unk2F4.m_y < rhombus->m_downPos.m_y) {
-                        m_unk2F4 = rhombus->m_downPos;
+                    } else if (m_unk2F4.m_y < down->m_y) {
+                        m_unk2F4 = *down;
                         m_unk31C = prev;
                     }
                 }
@@ -793,188 +877,192 @@ int grCollisionTestRhombus::testStaticRight(grCollisionLineWork* lineWork, u8 fl
 
 // Mirror image of testStaticRight for a wall line on the left of the rhombus: pushes the left corner out of it (the prev / next
 // roles of the neighbours are swapped). flags = checkIntersect's result (bit 3 is tested). Returns 1 when the rhombus was moved.
-int grCollisionTestRhombus::testStaticLeft(grCollisionLineWork* lineWork, u8 flags) {
+int grCollisionTestRhombus::testStaticLeft(const grCollisionLineWork* lineWork, u8 flags) {
+    clRhombus2D* rhombus = &m_shape1.m_rhombus;
+    int moved = 0;
+    grCollSegmentEx other;
+    grCollSegmentEx wall;
+    grCollSegmentEx edge;
+    grCollSegmentEx pre;
     grCollisionLineWork prev;
     grCollisionLineWork next;
-    int moved = 0;
-    clRhombus2D* rhombus = &m_shape1.m_rhombus;
-    lineWork->getPrev(&prev);
-    lineWork->getNext(&next);
-    grCollSegmentEx wall;
-    lineWork->m_collision->getSegment(&wall, lineWork->m_collisionLine, 0);
     Vec2f projected;
     Vec2f push;
-    if (wall.m_segment.m_p1Pos.m_y <= rhombus->m_leftPos.m_y && rhombus->m_leftPos.m_y <= wall.m_segment.m_p0Pos.m_y &&
-        wall.m_segment.projectionY(rhombus->m_leftPos, projected)) {
-        bool hit = false;
-        if (m_unk2E4.m_x <= projected.m_x) {
-            grCollSegmentEx pre;
-            lineWork->m_collision->getPreSegment1(&pre, lineWork->m_collisionLine, 0);
-            if (pre.m_segment.m_p0Pos.m_y < rhombus->m_leftPos.m_y || rhombus->m_leftPos.m_y < pre.m_segment.m_p1Pos.m_y) {
-                if (rhombus->m_leftPos.m_y <= pre.m_segment.m_p0Pos.m_y) {
-                    if (pre.m_segment.m_p1Pos.m_x < rhombus->m_leftPos.m_x) {
+    lineWork->getPrev(&prev);
+    lineWork->getNext(&next);
+    lineWork->m_collision->getSegment(&wall, lineWork->m_collisionLine, 0);
+    {
+        Vec2f* left = &rhombus->m_leftPos;
+        if (wall.m_segment.m_p1Pos.m_y <= rhombus->m_leftPos.m_y && rhombus->m_leftPos.m_y <= wall.m_segment.m_p0Pos.m_y &&
+            wall.m_segment.projectionY(*left, projected)) {
+            bool hit = false;
+            if (projected.m_x < m_unk2E4.m_x) {
+                hit = true;
+            } else {
+                lineWork->m_collision->getPreSegment1(&pre, lineWork->m_collisionLine, 0);
+                if (pre.m_segment.m_p0Pos.m_y >= left->m_y && left->m_y >= pre.m_segment.m_p1Pos.m_y) {
+                    Vec2f preProjected;
+                    if (pre.m_segment.projectionY(*left, preProjected) && preProjected.m_x < left->m_x) {
                         hit = true;
                     }
-                } else if (pre.m_segment.m_p0Pos.m_x < rhombus->m_leftPos.m_x) {
-                    hit = true;
-                }
-            } else {
-                Vec2f preProjected;
-                if (pre.m_segment.projectionY(rhombus->m_leftPos, preProjected) && preProjected.m_x < rhombus->m_leftPos.m_x) {
+                } else if (pre.m_segment.m_p0Pos.m_y < left->m_y) {
+                    if (pre.m_segment.m_p0Pos.m_x < left->m_x) {
+                        hit = true;
+                    }
+                } else if (pre.m_segment.m_p1Pos.m_x < left->m_x) {
                     hit = true;
                 }
             }
-        } else {
-            hit = true;
-        }
-        if (hit) {
-            push = (projected - rhombus->m_leftPos) + Vec2f(0.01f, 0.0f);
-            if (0.0f < push.m_x) {
-                rhombus->move(push);
-                moved = 1;
-                if (!(m_unk2CA & SIDE_LEFT)) {
-                    m_unk2CA |= SIDE_LEFT;
-                    m_unk2FC = rhombus->m_leftPos;
-                    updateTouchLine(1, lineWork, 1.0f);
-                } else if (m_unk2FC.m_x < rhombus->m_leftPos.m_x) {
-                    m_unk2FC = rhombus->m_leftPos;
-                    updateTouchLine(1, lineWork, 1.0f);
+            if (hit) {
+                push = (projected - *left) + Vec2f(0.01f, 0.0f);
+                if (push.m_x > 0.0f) {
+                    rhombus->move(push);
+                    moved = 1;
+                    if (!m_sides2CA.m_left) {
+                        m_sides2CA.m_left = true;
+                        m_unk2FC = rhombus->m_leftPos;
+                        updateTouchLine(1, lineWork, 1.0f);
+                    } else if (m_unk2FC.m_x < rhombus->m_leftPos.m_x) {
+                        m_unk2FC = rhombus->m_leftPos;
+                        updateTouchLine(1, lineWork, 1.0f);
+                    }
                 }
             }
         }
     }
-    if (wall.m_segment.projectionY(rhombus->m_centerPos, projected) && psMax(rhombus->m_centerPos.m_x, m_unk2E4.m_x) <= projected.m_x) {
+    if (wall.m_segment.projectionY(rhombus->m_centerPos, projected) &&
+        psMax(rhombus->m_centerPos.m_x, m_unk2E4.m_x) <= projected.m_x) {
         return moved;
     }
     // the wall's upper end continues into a floor on the previous line: slide the left corner along the edge down -> left corner
-    if (isActiveLineWork(&prev) && lineIsUnder(&prev) && rhombus->m_downPos.m_y <= wall.m_segment.m_p0Pos.m_y &&
-        wall.m_segment.m_p0Pos.m_y <= rhombus->m_leftPos.m_y) {
-        clSegment2D edge(rhombus->m_downPos, rhombus->m_leftPos);
-        bool hit = false;
-        if (rhombus->m_leftPos.m_y < wall.m_segment.m_p0Pos.m_y || !edge.projectionY(wall.m_segment.m_p0Pos, projected)) {
-            if (wall.m_segment.projectionY(rhombus->m_leftPos, projected)) {
+    if (isActiveLineWork(&prev) && lineIsUnder(&prev)) {
+        Vec2f* left = &rhombus->m_leftPos;
+        float cornerY = wall.m_segment.m_p0Pos.m_y;
+        if (rhombus->m_downPos.m_y <= cornerY && cornerY <= left->m_y) {
+            bool hit = false;
+            edge.m_segment.m_p0Pos = rhombus->m_downPos;
+            edge.m_segment.m_p1Pos = *left;
+            if (cornerY <= left->m_y && edge.m_segment.projectionY(wall.m_segment.m_p0Pos, projected)) {
                 hit = true;
-                push = (projected - rhombus->m_leftPos) + Vec2f(0.01f, 0.0f);
+                push = (wall.m_segment.m_p0Pos - projected) + Vec2f(0.01f, 0.0f);
+            } else if (wall.m_segment.projectionY(*left, projected)) {
+                hit = true;
+                push = (projected - *left) + Vec2f(0.01f, 0.0f);
             }
-        } else {
-            hit = true;
-            push = (wall.m_segment.m_p0Pos - projected) + Vec2f(0.01f, 0.0f);
-        }
-        if (hit && 0.0f < push.m_x) {
-            rhombus->move(push);
-            moved = 1;
-            if (!(m_unk2CA & SIDE_LEFT)) {
-                m_unk2FC = rhombus->m_leftPos;
-                m_unk2CA |= SIDE_LEFT;
-            } else if (m_unk2FC.m_x < rhombus->m_leftPos.m_x) {
-                m_unk2FC = rhombus->m_leftPos;
+            if (hit & (push.m_x > 0.0f)) {
+                rhombus->move(push);
+                moved = 1;
+                if (!m_sides2CA.m_left) {
+                    m_unk2FC = rhombus->m_leftPos;
+                    m_sides2CA.m_left = true;
+                } else if (rhombus->m_leftPos.m_x > m_unk2FC.m_x) {
+                    m_unk2FC = rhombus->m_leftPos;
+                }
             }
         }
     }
     // the wall's lower end continues into a ceiling on the next line: same along the edge left corner -> up corner
     if (isActiveLineWork(&next) && lineIsUpper(&next)) {
-        clSegment2D edge(rhombus->m_leftPos, rhombus->m_upPos);
-        if (rhombus->m_leftPos.m_y <= wall.m_segment.m_p1Pos.m_y && wall.m_segment.m_p1Pos.m_y <= rhombus->m_upPos.m_y) {
-            bool hit = false;
-            if (wall.m_segment.m_p1Pos.m_y < rhombus->m_leftPos.m_y || !edge.projectionY(wall.m_segment.m_p1Pos, projected)) {
-                if (wall.m_segment.projectionY(rhombus->m_leftPos, projected)) {
-                    hit = true;
-                    push = (projected - rhombus->m_leftPos) + Vec2f(0.01f, 0.0f);
-                    if (0.0f < push.m_x) {
-                        rhombus->move(push);
-                        moved = 1;
-                        if (!(m_unk2CA & SIDE_LEFT)) {
-                            m_unk2FC = rhombus->m_leftPos;
-                        } else if (rhombus->m_leftPos.m_x < m_unk2FC.m_x) {
-                            m_unk2FC = rhombus->m_leftPos;
-                        }
-                        m_unk2CA |= SIDE_LEFT;
-                    }
-                }
-            } else {
+        Vec2f* left = &rhombus->m_leftPos;
+        edge.m_segment.m_p0Pos = rhombus->m_leftPos;
+        edge.m_segment.m_p1Pos = rhombus->m_upPos;
+        float cornerY = wall.m_segment.m_p1Pos.m_y;
+        if (rhombus->m_leftPos.m_y <= cornerY && cornerY <= rhombus->m_upPos.m_y) {
+            if (rhombus->m_leftPos.m_y <= cornerY && edge.m_segment.projectionY(wall.m_segment.m_p1Pos, projected)) {
                 push = (wall.m_segment.m_p1Pos - projected) + Vec2f(0.01f, 0.0f);
-                if (0.0f < push.m_x) {
+                if (push.m_x > 0.0f) {
                     rhombus->move(push);
                     moved = 1;
-                    if (!(m_unk2CA & SIDE_LEFT)) {
+                    if (!m_sides2CA.m_left) {
+                        m_unk2FC = rhombus->m_leftPos;
+                    } else if (rhombus->m_leftPos.m_x > m_unk2FC.m_x) {
+                        m_unk2FC = rhombus->m_leftPos;
+                    }
+                    m_sides2CA.m_left = true;
+                }
+            } else if (wall.m_segment.projectionY(*left, projected)) {
+                push = (projected - *left) + Vec2f(0.01f, 0.0f);
+                if (push.m_x > 0.0f) {
+                    rhombus->move(push);
+                    moved = 1;
+                    // BYTES: this branch keeps the smaller x, unlike every other place that updates m_unk2FC
+                    if (!m_sides2CA.m_left) {
                         m_unk2FC = rhombus->m_leftPos;
                     } else if (rhombus->m_leftPos.m_x < m_unk2FC.m_x) {
                         m_unk2FC = rhombus->m_leftPos;
                     }
-                    m_unk2CA |= SIDE_LEFT;
+                    m_sides2CA.m_left = true;
                 }
             }
         }
     }
-    if (flags & 8) {
-        // the previous line is a ceiling: the up corner must not end up beyond the wall, nor above the ceiling
-        if (isActiveLineWork(&prev) && lineIsUpper(&prev)) {
-            if (wall.m_segment.projectionY(rhombus->m_upPos, projected)) {
-                push = (projected - rhombus->m_upPos) + Vec2f(0.01f, 0.0f);
-                if (0.0f < push.m_x) {
-                    rhombus->move(push);
-                    moved = 1;
-                    if (!(m_unk2CA & SIDE_LEFT)) {
-                        m_unk2FC = rhombus->m_leftPos;
-                    } else if (m_unk2FC.m_x < rhombus->m_leftPos.m_x) {
-                        m_unk2FC = rhombus->m_leftPos;
-                    }
-                    m_unk2CA |= SIDE_LEFT;
+    // the previous line is a ceiling: the up corner must not end up beyond the wall, nor above the ceiling
+    if ((flags & 8) && isActiveLineWork(&prev) && lineIsUpper(&prev)) {
+        Vec2f* up = &rhombus->m_upPos;
+        if (wall.m_segment.projectionY(*up, projected)) {
+            push = (projected - *up) + Vec2f(0.01f, 0.0f);
+            if (push.m_x > 0.0f) {
+                rhombus->move(push);
+                moved = 1;
+                if (!m_sides2CA.m_left) {
+                    m_unk2FC = rhombus->m_leftPos;
+                } else if (m_unk2FC.m_x < rhombus->m_leftPos.m_x) {
+                    m_unk2FC = rhombus->m_leftPos;
                 }
+                m_sides2CA.m_left = true;
             }
-            grCollSegmentEx ceiling;
-            prev.m_collision->getSegment(&ceiling, prev.m_collisionLine, 0);
-            if (rhombus->m_upPos.m_x <= ceiling.m_segment.m_p0Pos.m_x && ceiling.m_segment.projectionX(rhombus->m_upPos, projected)) {
-                push = (projected - rhombus->m_upPos) + Vec2f(0.0f, -0.01f);
-                if (push.m_y < 0.0f) {
-                    rhombus->move(push);
-                    moved = 1;
-                    if (!(m_unk2CA & SIDE_UP)) {
-                        m_unk2EC = rhombus->m_upPos;
-                        m_unk30C = *lineWork;
-                    } else if (rhombus->m_upPos.m_y < m_unk2EC.m_y) {
-                        m_unk2EC = rhombus->m_upPos;
-                        m_unk30C = *lineWork;
-                    }
-                    m_unk2CA |= SIDE_UP;
+        }
+        prev.m_collision->getSegment(&other, prev.m_collisionLine, 0);
+        if (up->m_x <= other.m_segment.m_p0Pos.m_x && other.m_segment.projectionX(*up, projected)) {
+            push = (projected - *up) + Vec2f(0.0f, -0.01f);
+            if (push.m_y < 0.0f) {
+                rhombus->move(push);
+                moved = 1;
+                if (!m_sides2CA.m_up) {
+                    m_unk2EC = *up;
+                    m_unk30C = *lineWork;
+                } else if (m_unk2EC.m_y > up->m_y) {
+                    m_unk2EC = *up;
+                    m_unk30C = *lineWork;
                 }
+                m_sides2CA.m_up = true;
             }
         }
     }
     // the next line is a floor the rhombus can stand on: keep the down corner above it
-    if (isActiveLineWork(&next) && lineIsUnder(&next) && (next.m_collisionLine->m_unkE & m_exclusiveLineAttr) == 0 &&
+    if (isEnabledLineWork(&next) && lineIsUnder(&next) && (next.m_collisionLine->m_unk10 & m_exclusiveLineAttr) == 0 &&
         fn_80137114(m_collStatus, &next) == 0) {
-        grCollSegmentEx floor;
-        next.m_collision->getSegment(&floor, next.m_collisionLine, 0);
-        if (floor.m_segment.projectionX(rhombus->m_centerPos, projected) && projected.m_y < rhombus->m_centerPos.m_y) {
-            if (wall.m_segment.projectionY(rhombus->m_downPos, projected) && projected.m_x < rhombus->m_rightPos.m_x) {
-                push = (projected - rhombus->m_downPos) + Vec2f(0.01f, 0.0f);
-                if (0.0f < push.m_x) {
+        Vec2f* down = &rhombus->m_downPos;
+        next.m_collision->getSegment(&other, next.m_collisionLine, 0);
+        if (other.m_segment.projectionX(rhombus->m_centerPos, projected) && rhombus->m_centerPos.m_y > projected.m_y) {
+            if (wall.m_segment.projectionY(*down, projected) && projected.m_x < rhombus->m_rightPos.m_x) {
+                push = (projected - *down) + Vec2f(0.01f, 0.0f);
+                if (push.m_x > 0.0f) {
                     rhombus->move(push);
                     moved = 1;
-                    if (!(m_unk2CA & SIDE_LEFT)) {
-                        m_unk2CA |= SIDE_LEFT;
+                    if (!m_sides2CA.m_left) {
+                        m_sides2CA.m_left = true;
                         m_unk2FC = rhombus->m_leftPos;
                     } else if (m_unk2FC.m_x < rhombus->m_leftPos.m_x) {
                         m_unk2FC = rhombus->m_leftPos;
                     }
                 }
             }
-            if (rhombus->m_downPos.m_x <= floor.m_segment.m_p1Pos.m_x && floor.m_segment.projectionX(rhombus->m_downPos, projected)) {
-                push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
-                if (0.0f < push.m_y) {
-                    push.m_x = (floor.m_segment.m_p0Pos.m_x - rhombus->m_downPos.m_x) + 0.01f;
+            if (down->m_x <= other.m_segment.m_p1Pos.m_x && other.m_segment.projectionX(*down, projected)) {
+                push = (projected - *down) + Vec2f(0.0f, 0.01f);
+                if (push.m_y > 0.0f) {
+                    push.m_x = (other.m_segment.m_p0Pos.m_x - down->m_x) + 0.01f;
                     if (push.m_x < 0.0f) {
                         push.m_x = 0.0f;
                     }
                     rhombus->move(push);
                     moved = 1;
-                    if (!(m_unk2CA & SIDE_DOWN)) {
-                        m_unk2CA |= SIDE_DOWN;
-                        m_unk2F4 = rhombus->m_downPos;
+                    if (!m_sides2CA.m_down) {
+                        m_sides2CA.m_down = true;
+                        m_unk2F4 = *down;
                         m_unk31C = next;
-                    } else if (m_unk2F4.m_y < rhombus->m_downPos.m_y) {
-                        m_unk2F4 = rhombus->m_downPos;
+                    } else if (m_unk2F4.m_y < down->m_y) {
+                        m_unk2F4 = *down;
                         m_unk31C = next;
                     }
                 }
@@ -987,7 +1075,7 @@ int grCollisionTestRhombus::testStaticLeft(grCollisionLineWork* lineWork, u8 fla
 // Pushes the up corner out of a ceiling line (when the rhombus did not pass through it from above). flags is not read.
 // While in the air (and not in the last-correction pass) a ceiling that moved over the corner this frame also counts.
 // Returns 1 when the rhombus was moved.
-int grCollisionTestRhombus::testStaticUp(grCollisionLineWork* __restrict lineWork, u8 flags) {
+int grCollisionTestRhombus::testStaticUp(const grCollisionLineWork* lineWork, u8 flags) {
     clRhombus2D* rhombus = &m_shape1.m_rhombus;
     int moved = 0;
     Vec2f& up = rhombus->m_upPos;
@@ -1012,8 +1100,8 @@ int grCollisionTestRhombus::testStaticUp(grCollisionLineWork* __restrict lineWor
                 if (push.m_y > 0.0f) {
                     rhombus->move(push);
                     moved = 1;
-                    if (!((grCollSideBits*)&m_unk2CA)->m_up) {
-                        ((grCollSideBits*)&m_unk2CA)->m_up = true;
+                    if (!m_sides2CA.m_up) {
+                        m_sides2CA.m_up = true;
                         m_unk2EC = rhombus->m_upPos;
                         m_unk30C = *lineWork;
                     } else if (m_unk2EC.m_y > up.m_y) {
@@ -1050,13 +1138,13 @@ int grCollisionTestRhombus::testStaticUp(grCollisionLineWork* __restrict lineWor
                 rhombus->move(push);
                 moved = 1;
                 bool record = false;
-                if (!((grCollSideBits*)&m_unk2CA)->m_up) {
+                if (!m_sides2CA.m_up) {
                     record = true;
                 } else if (m_unk2EC.m_y > rhombus->m_upPos.m_y) {
                     record = true;
                 }
                 if (record) {
-                    ((grCollSideBits*)&m_unk2CA)->m_up = true;
+                    m_sides2CA.m_up = true;
                     m_unk2EC = rhombus->m_upPos;
                     m_unk30C = *lineWork;
                 }
@@ -1070,64 +1158,65 @@ int grCollisionTestRhombus::testStaticUp(grCollisionLineWork* __restrict lineWor
 // 1) while not in the last-correction pass: the floor just reached the corner from below (swept by the corner since last frame);
 // 2) otherwise the floor directly below the saved (pre-correction) down corner; 3) in the last-correction pass: a floor the
 // previous down corner was above; 4) on the ground with a wall-side hit: the floor under the corner between its neighbours.
-int grCollisionTestRhombus::testStaticDown(grCollisionLineWork* lineWork, u8 flags) {
-    int moved = 0;
+int grCollisionTestRhombus::testStaticDown(const grCollisionLineWork* lineWork, u8 flags) {
     clRhombus2D* rhombus = &m_shape1.m_rhombus;
+    int moved = 0;
     grCollSegmentEx wall;
     grCollSegmentEx pre;
     lineWork->m_collision->getSegment(&wall, lineWork->m_collisionLine, 0);
     lineWork->m_collision->getPreSegment1(&pre, lineWork->m_collisionLine, 0);
+    Vec2f* down = &rhombus->m_downPos;
     Vec2f projected;
     Vec2f push;
+    Vec2f prevProjected;
     grCollisionLineWork neighbor;
     grCollisionLineWork found;
     if (!m_unkC_6) {
         bool reach = false;
-        if (!wall.m_segment.projectionX(rhombus->m_downPos, projected) || rhombus->m_downPos.m_y - 0.01f <= projected.m_y) {
+        if (!wall.m_segment.projectionX(*down, projected) || !(projected.m_y < rhombus->m_downPos.m_y - 0.01f)) {
             bool unchanged = false;
             if (wall.m_segment.m_p0Pos.m_x == pre.m_segment.m_p0Pos.m_x && wall.m_segment.m_p0Pos.m_y == pre.m_segment.m_p0Pos.m_y &&
                 wall.m_segment.m_p1Pos.m_x == pre.m_segment.m_p1Pos.m_x && wall.m_segment.m_p1Pos.m_y == pre.m_segment.m_p1Pos.m_y) {
                 unchanged = true;
             }
             if (unchanged) {
-                if (wall.m_segment.m_p0Pos.m_x <= rhombus->m_downPos.m_x && rhombus->m_downPos.m_x <= wall.m_segment.m_p1Pos.m_x &&
-                    wall.m_segment.projectionX(rhombus->m_downPos, projected) && (float)__fabs(rhombus->m_downPos.m_y - projected.m_y) <= 0.02f) {
+                float downX = rhombus->m_downPos.m_x;
+                if (wall.m_segment.m_p0Pos.m_x <= downX && downX <= wall.m_segment.m_p1Pos.m_x &&
+                    wall.m_segment.projectionX(*down, projected) && (float)__fabs(down->m_y - projected.m_y) <= 0.02f) {
                     reach = true;
                 }
             } else {
                 clQuad2D quad;
                 quad.set(pre.m_segment, wall.m_segment);
-                if (!quad.checkInclude(rhombus->m_downPos)) {
+                if (quad.checkInclude(*down)) {
+                    reach = true;
+                } else {
                     float downX = rhombus->m_downPos.m_x;
                     float downY = rhombus->m_downPos.m_y;
                     Vec2f below;
                     if (wall.m_segment.m_p0Pos.m_x <= downX && downX <= wall.m_segment.m_p1Pos.m_x &&
-                        wall.m_segment.projectionX(rhombus->m_downPos, below) && downY - 0.01f <= below.m_y) {
+                        wall.m_segment.projectionX(*down, below) && downY - 0.01f <= below.m_y) {
                         Vec2f preProjected;
-                        if (downX < pre.m_segment.m_p0Pos.m_x || pre.m_segment.m_p1Pos.m_x < downX) {
-                            if (pre.m_segment.m_p0Pos.m_x <= downX) {
-                                if (downY < pre.m_segment.m_p1Pos.m_y) {
-                                    grCollisionLineWork edgeNext;
-                                    if (lineWork->getNext(&edgeNext) && edgeNext.m_collisionLine->m_isLeft) {
-                                        reach = true;
-                                    }
-                                } else {
-                                    reach = true;
-                                }
-                            } else if (downY < pre.m_segment.m_p0Pos.m_y) {
+                        if (pre.m_segment.m_p0Pos.m_x <= downX && downX <= pre.m_segment.m_p1Pos.m_x) {
+                            if (pre.m_segment.projectionX(*down, preProjected) && preProjected.m_y <= downY) {
+                                reach = true;
+                            } else if (below.m_y < rhombus->m_centerPos.m_y) {
+                                reach = true;
+                            }
+                        } else if (downX < pre.m_segment.m_p0Pos.m_x) {
+                            if (pre.m_segment.m_p0Pos.m_y <= downY) {
+                                reach = true;
+                            } else {
                                 grCollisionLineWork edgePrev;
                                 if (lineWork->getPrev(&edgePrev) && edgePrev.m_collisionLine->m_isRight) {
                                     reach = true;
                                 }
-                            } else {
-                                reach = true;
                             }
+                        } else if (pre.m_segment.m_p1Pos.m_y <= downY) {
+                            reach = true;
                         } else {
-                            if (!pre.m_segment.projectionX(rhombus->m_downPos, preProjected) || downY < preProjected.m_y) {
-                                if (below.m_y < rhombus->m_centerPos.m_y) {
-                                    reach = true;
-                                }
-                            } else {
+                            grCollisionLineWork edgeNext;
+                            if (lineWork->getNext(&edgeNext) && edgeNext.m_collisionLine->m_isLeft) {
                                 reach = true;
                             }
                         }
@@ -1140,96 +1229,87 @@ int grCollisionTestRhombus::testStaticDown(grCollisionLineWork* lineWork, u8 fla
                             }
                         }
                     }
-                } else {
-                    reach = true;
                 }
             }
         }
-        if (reach && wall.m_segment.projectionX(rhombus->m_downPos, projected) && projected.m_y < m_unk2EC.m_y - 0.01f) {
-            push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
-            if (0.0f < push.m_y) {
+        if (reach && wall.m_segment.projectionX(*down, projected) && projected.m_y < m_unk2EC.m_y - 0.01f) {
+            push = (projected - *down) + Vec2f(0.0f, 0.01f);
+            if (push.m_y > 0.0f) {
                 rhombus->move(push);
                 moved = 1;
-                if (!(m_unk2CA & SIDE_DOWN)) {
-                    m_unk2CA |= SIDE_DOWN;
+                if (!m_sides2CA.m_down) {
+                    m_sides2CA.m_down = true;
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
-                } else if (m_unk2F4.m_y < rhombus->m_downPos.m_y) {
+                } else if (m_unk2F4.m_y < down->m_y) {
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
                 }
             }
         }
     }
-    if (moved == 0 && wall.m_segment.m_p0Pos.m_x <= rhombus->m_downPos.m_x && rhombus->m_downPos.m_x <= wall.m_segment.m_p1Pos.m_x &&
-        wall.m_segment.projectionX(rhombus->m_downPos, projected) && rhombus->m_downPos.m_y < projected.m_y &&
+    if (moved == 0 && wall.m_segment.m_p0Pos.m_x <= down->m_x && down->m_x <= wall.m_segment.m_p1Pos.m_x &&
+        wall.m_segment.projectionX(*down, projected) && rhombus->m_downPos.m_y < projected.m_y &&
         lineWork->getPosXDownLine(m_savedRhombus.m_downPos.m_x, &found)) {
         clSegment2D foundSegment;
         found.m_collision->getSegment(&foundSegment, found.m_collisionLine);
         Vec2f foundProjected;
         if (foundSegment.projectionX(m_savedRhombus.m_downPos, foundProjected) && foundProjected.m_y < m_savedRhombus.m_downPos.m_y) {
-            push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
-            if (0.0f < push.m_y) {
+            push = (projected - *down) + Vec2f(0.0f, 0.01f);
+            if (push.m_y > 0.0f) {
                 rhombus->move(push);
                 moved = 1;
-                if (!(m_unk2CA & SIDE_DOWN)) {
-                    m_unk2CA |= SIDE_DOWN;
+                if (!m_sides2CA.m_down) {
+                    m_sides2CA.m_down = true;
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
-                } else if (m_unk2F4.m_y < rhombus->m_downPos.m_y) {
+                } else if (m_unk2F4.m_y < down->m_y) {
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
                 }
             }
         }
     }
-    if (m_unkC_6 && !(rhombus->m_downPos.m_x < wall.m_segment.m_p0Pos.m_x || wall.m_segment.m_p1Pos.m_x < rhombus->m_downPos.m_x) &&
-        wall.m_segment.projectionX(rhombus->m_downPos, projected) && rhombus->m_downPos.m_y < projected.m_y) {
-        Vec2f prevDown = m_shape0.m_rhombus.m_downPos;
+    if (m_unkC_6 && wall.m_segment.m_p0Pos.m_x <= down->m_x && down->m_x <= wall.m_segment.m_p1Pos.m_x &&
+        wall.m_segment.projectionX(*down, projected) && down->m_y < projected.m_y) {
         bool reach = false;
-        bool slide = false;
-        if (wall.m_segment.m_p0Pos.m_x <= prevDown.m_x) {
-            if (prevDown.m_x <= wall.m_segment.m_p1Pos.m_x) {
-                Vec2f prevProjected;
-                if (wall.m_segment.projectionX(prevDown, prevProjected) && prevProjected.m_y < prevDown.m_y) {
+        Vec2f prevDown = m_shape0.m_rhombus.m_downPos;
+        do {
+            if (prevDown.m_x < wall.m_segment.m_p0Pos.m_x) {
+                if (wall.m_segment.m_p0Pos.m_y < prevDown.m_y) {
                     reach = true;
-                } else {
-                    slide = true;
+                    break;
                 }
-            } else if (prevDown.m_y <= wall.m_segment.m_p1Pos.m_y) {
-                slide = true;
-            } else {
+            } else if (wall.m_segment.m_p1Pos.m_x < prevDown.m_x) {
+                if (wall.m_segment.m_p1Pos.m_y < prevDown.m_y) {
+                    reach = true;
+                    break;
+                }
+            } else if (wall.m_segment.projectionX(prevDown, prevProjected) && prevProjected.m_y < prevDown.m_y) {
                 reach = true;
+                break;
             }
-        } else if (prevDown.m_y <= wall.m_segment.m_p0Pos.m_y) {
-            slide = true;
-        } else {
-            reach = true;
-        }
-        if (slide) {
-            if (projected.m_y <= rhombus->m_centerPos.m_y) {
+            if (!(rhombus->m_centerPos.m_y < projected.m_y)) {
                 grCollisionLineWork edge;
                 if (!lineWork->m_collisionLine->m_isThroughable) {
                     reach = true;
-                } else if (!lineWork->getPrev(&edge) || !edge.m_collisionLine->m_isRight) {
-                    if (lineWork->getNext(&edge) && edge.m_collisionLine->m_isRight) {
-                        reach = true;
-                    }
-                } else {
+                } else if (lineWork->getPrev(&edge) && edge.m_collisionLine->m_isRight) {
+                    reach = true;
+                } else if (lineWork->getNext(&edge) && edge.m_collisionLine->m_isRight) {
                     reach = true;
                 }
             }
-        }
+        } while (0);
         if (reach) {
-            push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
-            if (0.0f < push.m_y) {
+            push = (projected - *down) + Vec2f(0.0f, 0.01f);
+            if (push.m_y > 0.0f) {
                 rhombus->move(push);
                 moved = 1;
-                if (!(m_unk2CA & SIDE_DOWN)) {
-                    m_unk2CA |= SIDE_DOWN;
+                if (!m_sides2CA.m_down) {
+                    m_sides2CA.m_down = true;
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
-                } else if (m_unk2F4.m_y < rhombus->m_downPos.m_y) {
+                } else if (m_unk2F4.m_y < down->m_y) {
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
                 }
@@ -1237,32 +1317,30 @@ int grCollisionTestRhombus::testStaticDown(grCollisionLineWork* lineWork, u8 fla
         }
     }
     if (m_collStatus->m_setting == grCollStatus::Setting_Ground && (flags & (DIR_RIGHT | DIR_UP)) != 0) {
-        float minX = wall.m_segment.m_p0Pos.m_x;
-        float maxX = wall.m_segment.m_p1Pos.m_x;
+        Vec2f left = wall.m_segment.m_p0Pos;
+        Vec2f right = wall.m_segment.m_p1Pos;
+        grCollSegmentEx side;
         lineWork->getPrev(&neighbor);
-        if (isActiveLineWork(&neighbor) && neighbor.m_collisionLine->m_isUnder) {
-            grCollSegmentEx side;
+        if (isEnabledLineWork(&neighbor) && lineIsUnder(&neighbor)) {
             neighbor.m_collision->getSegment(&side, neighbor.m_collisionLine, 0);
-            minX = side.m_segment.m_p1Pos.m_x;
+            left = side.m_segment.m_p1Pos;
         }
         lineWork->getNext(&neighbor);
-        if (isActiveLineWork(&neighbor) && neighbor.m_collisionLine->m_isUnder) {
-            grCollSegmentEx side;
+        if (isEnabledLineWork(&neighbor) && lineIsUnder(&neighbor)) {
             neighbor.m_collision->getSegment(&side, neighbor.m_collisionLine, 0);
-            maxX = side.m_segment.m_p0Pos.m_x;
+            right = side.m_segment.m_p0Pos;
         }
-        float limit = psMin(rhombus->m_downPos.m_y + 1.0f, rhombus->m_centerPos.m_y);
-        if (minX <= rhombus->m_downPos.m_x && rhombus->m_downPos.m_x <= maxX && wall.m_segment.projectionX(rhombus->m_downPos, projected) &&
-            projected.m_y < limit) {
-            push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
-            if (0.0f < push.m_y) {
+        float limit = psMinInPlace(rhombus->m_centerPos.m_y, 1.0f + down->m_y);
+        if (left.m_x <= down->m_x && down->m_x <= right.m_x && wall.m_segment.projectionX(*down, projected) && projected.m_y < limit) {
+            push = (projected - *down) + Vec2f(0.0f, 0.01f);
+            if (push.m_y > 0.0f) {
                 rhombus->move(push);
                 moved = 1;
-                if (!(m_unk2CA & SIDE_DOWN)) {
-                    m_unk2CA |= SIDE_DOWN;
+                if (!m_sides2CA.m_down) {
+                    m_sides2CA.m_down = true;
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
-                } else if (m_unk2F4.m_y < rhombus->m_downPos.m_y) {
+                } else if (m_unk2F4.m_y < down->m_y) {
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
                 }
@@ -1276,36 +1354,44 @@ int grCollisionTestRhombus::testStaticDown(grCollisionLineWork* lineWork, u8 fla
 // Called for a floor the down corner stands near after a line change: lets the rhombus follow a floor that moved up to the down
 // corner (the quad between the line's previous and current position), or while in the air / on the ground re-seats the corner on
 // the floor. Returns 1 when the rhombus was moved.
-int grCollisionTestRhombus::testStaticChangeDownLineCheck(grCollisionLineWork* lineWork) {
-    int moved = 0;
+int grCollisionTestRhombus::testStaticChangeDownLineCheck(const grCollisionLineWork* lineWork) {
     clRhombus2D* rhombus = &m_shape1.m_rhombus;
+    clRhombus2D* target = &m_shape2.m_rhombus;
+    int moved = 0;
     grCollSegmentEx wall;
     grCollSegmentEx pre;
+    Vec2f push;
     lineWork->m_collision->getSegment(&wall, lineWork->m_collisionLine, 0);
     lineWork->m_collision->getPreSegment1(&pre, lineWork->m_collisionLine, 0);
-    Vec2f startMove = wall.m_segment.m_p0Pos - pre.m_segment.m_p0Pos;
-    Vec2f endMove = wall.m_segment.m_p1Pos - pre.m_segment.m_p1Pos;
-    u8 lineMoved = 1.1920929e-07f < startMove.m_x * startMove.m_x + startMove.m_y * startMove.m_y;
-    if (1.1920929e-07f < endMove.m_x * endMove.m_x + endMove.m_y * endMove.m_y) {
+    Vec2f* down = &rhombus->m_downPos;
+    Vec2f startMove;
+    Vec2f endMove;
+    startMove = wall.m_segment.m_p0Pos - pre.m_segment.m_p0Pos;
+    endMove = wall.m_segment.m_p1Pos - pre.m_segment.m_p1Pos;
+    int lineMoved = 0;
+    if (startMove.m_x * startMove.m_x + startMove.m_y * startMove.m_y > 1.1920929e-07f) {
+        lineMoved |= 1;
+    }
+    if (endMove.m_x * endMove.m_x + endMove.m_y * endMove.m_y > 1.1920929e-07f) {
         lineMoved |= 8;
     }
-    Vec2f shapeMove = m_shape2.m_rhombus.m_downPos - m_shape1.m_rhombus.m_downPos;
-    Vec2f projected;
-    Vec2f push;
+    Vec2f shapeMove = target->m_downPos - rhombus->m_downPos;
     if (lineMoved != 0) {
         clQuad2D quad(pre.m_segment, wall.m_segment);
-        if (quad.checkInclude(rhombus->m_downPos)) {
+        if (quad.checkInclude(*down)) {
             Vec2f preProjected;
-            pre.m_segment.projectionX(rhombus->m_downPos, preProjected);
-            wall.m_segment.projectionX(rhombus->m_downPos, projected);
-            if (rhombus->m_downPos.m_y <= psMax(preProjected.m_y, projected.m_y) &&
-                rhombus->m_downPos.m_y + shapeMove.m_y <= projected.m_y && wall.m_segment.m_p0Pos.m_x <= projected.m_x &&
-                projected.m_x <= wall.m_segment.m_p1Pos.m_x) {
-                push = projected - rhombus->m_downPos;
-                rhombus->move(push);
-                m_shape2.m_rhombus.move(push);
+            Vec2f projected;
+            pre.m_segment.projectionX(*down, preProjected);
+            wall.m_segment.projectionX(*down, projected);
+            float preY = preProjected.m_y;
+            float y = projected.m_y;
+            if (down->m_y <= psMax(preY, y) && y >= down->m_y + shapeMove.m_y &&
+                wall.m_segment.m_p0Pos.m_x <= projected.m_x && projected.m_x <= wall.m_segment.m_p1Pos.m_x) {
+                Vec2f follow = projected - *down;
+                rhombus->move(follow);
+                target->move(follow);
                 moved = 1;
-                m_unk2CA |= SIDE_DOWN;
+                m_sides2CA.m_down = true;
                 m_unk2F4 = rhombus->m_downPos;
                 m_unk31C = *lineWork;
                 updateTouchLine(3, lineWork, 1.0f);
@@ -1313,37 +1399,37 @@ int grCollisionTestRhombus::testStaticChangeDownLineCheck(grCollisionLineWork* l
         }
     }
     if (!m_unkC_6) {
-        grCollStatus::Setting setting = m_collStatus->m_setting;
-        if (setting == grCollStatus::Setting_Air) {
-            wall.m_segment.projectionX(rhombus->m_downPos, projected);
-            if (wall.m_segment.m_p0Pos.m_x <= rhombus->m_downPos.m_x && rhombus->m_downPos.m_x <= wall.m_segment.m_p1Pos.m_x &&
+        Vec2f projected;
+        if (m_collStatus->m_setting == grCollStatus::Setting_Air) {
+            wall.m_segment.projectionX(*down, projected);
+            if (wall.m_segment.m_p0Pos.m_x <= down->m_x && down->m_x <= wall.m_segment.m_p1Pos.m_x &&
                 projected.m_y < m_savedRhombus.m_downPos.m_y && rhombus->m_downPos.m_y < projected.m_y) {
-                push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
-                if (0.0f < push.m_y) {
+                push = (projected - *down) + Vec2f(0.0f, 0.01f);
+                if (push.m_y > 0.0f) {
                     rhombus->move(push);
                     moved = 1;
-                    m_unk2CA |= SIDE_DOWN;
+                    m_sides2CA.m_down = true;
                     m_unk2F4 = rhombus->m_downPos;
                     m_unk31C = *lineWork;
                     updateTouchLine(3, lineWork, 1.0f);
                 }
             }
-        } else if (setting == grCollStatus::Setting_Ground) {
+        } else if (m_collStatus->m_setting == grCollStatus::Setting_Ground) {
             if (isActiveLineWork(&m_unk224)) {
-                wall.m_segment.projectionX(rhombus->m_downPos, projected);
-                if (wall.m_segment.m_p0Pos.m_x <= rhombus->m_downPos.m_x && rhombus->m_downPos.m_x <= wall.m_segment.m_p1Pos.m_x) {
+                wall.m_segment.projectionX(*down, projected);
+                if (wall.m_segment.m_p0Pos.m_x <= down->m_x && down->m_x <= wall.m_segment.m_p1Pos.m_x) {
                     clSegment2D groundSegment;
                     clSegment2D groundTrace;
                     m_unk224.m_collision->getSegmentTrace(&groundSegment, &groundTrace, m_unk224.m_collisionLine);
                     Vec2f groundProjected;
                     Vec2f traceProjected;
-                    groundSegment.projectionX(rhombus->m_downPos, groundProjected);
-                    groundTrace.projectionX(rhombus->m_downPos, traceProjected);
-                    if (projected.m_y <= traceProjected.m_y && groundProjected.m_y < projected.m_y) {
-                        push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
+                    groundSegment.projectionX(*down, groundProjected);
+                    groundTrace.projectionX(*down, traceProjected);
+                    if (projected.m_y <= traceProjected.m_y && projected.m_y > groundProjected.m_y) {
+                        push = (projected - *down) + Vec2f(0.0f, 0.01f);
                         rhombus->move(push);
                         moved = 1;
-                        m_unk2CA |= SIDE_DOWN;
+                        m_sides2CA.m_down = true;
                         m_unk2F4 = rhombus->m_downPos;
                         m_unk31C = *lineWork;
                         updateTouchLine(3, lineWork, 1.0f);
@@ -1357,7 +1443,7 @@ int grCollisionTestRhombus::testStaticChangeDownLineCheck(grCollisionLineWork* l
 
 // The last static correction pass: if the line crosses the rhombus (getIntersectInfo: 3 = right edges, 0xc = left, 9 = up, 6 = down)
 // and is the matching wall / ceiling / floor type, move the rhombus by the missing amount. Returns whether the line crosses it.
-int grCollisionTestRhombus::testStaticCorrectionLast(grCollisionLineWork* __restrict lineWork) {
+int grCollisionTestRhombus::testStaticCorrectionLast(const grCollisionLineWork* lineWork) {
     clRhombus2D* rhombus = &m_shape1.m_rhombus;
     grCollSegmentEx wall;
     lineWork->m_collision->getSegment(&wall, lineWork->m_collisionLine, 0);
@@ -1373,27 +1459,27 @@ int grCollisionTestRhombus::testStaticCorrectionLast(grCollisionLineWork* __rest
                 if (wall.m_segment.projectionY(rhombus->m_rightPos, projected)) {
                     push = (projected - rhombus->m_rightPos) + Vec2f(-0.01f, 0.0f);
                     rhombus->move(push);
-                    m_unk2CA |= SIDE_RIGHT;
+                    m_sides2CA.m_right = true;
                 }
             } else if (line->m_isLeft && info == 0xc) {
                 if (wall.m_segment.projectionY(rhombus->m_leftPos, projected)) {
                     push = (projected - rhombus->m_leftPos) + Vec2f(0.01f, 0.0f);
                     rhombus->move(push);
-                    m_unk2CA |= SIDE_LEFT;
+                    m_sides2CA.m_left = true;
                 }
             } else if (line->m_isUpper && info == 9) {
                 // HYPOTHESIS: the projection point is the left corner (as in the original), the push is measured at the up corner
                 if (wall.m_segment.projectionX(rhombus->m_leftPos, projected)) {
                     push = (projected - rhombus->m_upPos) + Vec2f(0.0f, -0.01f);
                     rhombus->move(push);
-                    m_unk2CA |= SIDE_UP;
+                    m_sides2CA.m_up = true;
                     m_unk30C = *lineWork;
                 }
             } else if (line->m_isUnder && info == 6) {
                 if (wall.m_segment.projectionX(rhombus->m_leftPos, projected)) {
                     push = (projected - rhombus->m_downPos) + Vec2f(0.0f, 0.01f);
                     rhombus->move(push);
-                    m_unk2CA |= SIDE_DOWN;
+                    m_sides2CA.m_down = true;
                 }
             }
         }
@@ -1404,17 +1490,6 @@ int grCollisionTestRhombus::testStaticCorrectionLast(grCollisionLineWork* __rest
 
 // ===== cluster R2 =====
 
-// BYTES: paired-single asm (see mt/mt_ps_minmax.h); this minimum selects into the difference's register.
-static inline float psMinInPlace(register float a, register float b) {
-    register float diff;
-    // clang-format off
-    asm {
-        ps_sub diff, a, b
-        ps_sel diff, diff, b, a
-    }
-    // clang-format on
-    return diff;
-}
 
 // HYPOTHESIS: the fsel based clamp helper (same shape as the one in gr_collision_body.cpp).
 // MATCH-ONLY: inline fsel with a separate register for each step (nw4r::math::FSelect keeps the value in place).
@@ -1431,29 +1506,6 @@ static inline float clampFloat(register float value, register float low, registe
     return result;
 }
 
-// The line work has a line, a joint and a collision (the two-stage check of getPrev / getNext callers).
-static inline bool isValidLineWork(grCollisionLineWork* lw) {
-    bool stage2 = false;
-    bool stage1 = false;
-    if (lw->m_collisionLine != NULL && lw->m_collisionJoint != NULL) {
-        stage1 = true;
-    }
-    if (stage1 && lw->m_collision != NULL) {
-        stage2 = true;
-    }
-    return stage2;
-}
-
-// The line work is valid and its joint and its collision are enabled.
-static inline bool isEnabledLineWork(grCollisionLineWork* lw) {
-    bool enabled;
-    if (isValidLineWork(lw) && lw->m_collisionJoint->m_0x54_4 && lw->m_collision->m_isEnabled) {
-        enabled = true;
-    } else {
-        enabled = false;
-    }
-    return enabled;
-}
 
 // The single-flag form of the same check (testCollisionNotMove and the sliding-line selector).
 static inline bool isActiveLineWorkR2(grCollisionLineWork* lw) {
@@ -1484,7 +1536,7 @@ static inline bool isActiveGiven(grCollisionLineWork* lw, bool valid) {
 // Does the rhombus' upper corner, moving from m_shape1 to m_shape2, hit the line (a floor-less line seen from below)?
 // rate = in/out: the lowest rate of a hit so far. The corner itself is swept against the line; then the neighbour lines
 // that continue to the left / right are tested with the point where the line ends above the corner.
-int grCollisionTestRhombus::testUp(grCollisionLineWork* __restrict lineWork, float* rate) {
+int grCollisionTestRhombus::testUp(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* cur;
     int hit = 0;
     grCollSegmentEx segment;
@@ -1502,10 +1554,9 @@ int grCollisionTestRhombus::testUp(grCollisionLineWork* __restrict lineWork, flo
         if (hit > 0) {
             updateTouchLine(0, lineWork, t);
             *rate = psMinInPlace(*rate, t);
-            grCollisionLineWork* __restrict lw = lineWork;
-            m_unk30C = *lw;
             m_hitDirs |= DIR_UP;
-            m_unk2CA |= SIDE_UP;
+            m_sides2CA.m_up = true;
+            m_unk30C = *lineWork;
         }
         grCollSegmentEx nextSegment;
         grCollisionLineWork next;
@@ -1525,7 +1576,7 @@ int grCollisionTestRhombus::testUp(grCollisionLineWork* __restrict lineWork, flo
                         updateTouchLine(0, lineWork, t);
                         *rate = psMinInPlace(*rate, t);
                         m_hitDirs |= DIR_UP;
-                        m_unk2CA |= SIDE_UP;
+                        m_sides2CA.m_up = true;
                     }
                 }
             }
@@ -1540,7 +1591,7 @@ int grCollisionTestRhombus::testUp(grCollisionLineWork* __restrict lineWork, flo
                         updateTouchLine(0, lineWork, t);
                         *rate = psMinInPlace(*rate, t);
                         m_hitDirs |= DIR_UP;
-                        m_unk2CA |= SIDE_UP;
+                        m_sides2CA.m_up = true;
                     }
                 }
             }
@@ -1553,7 +1604,7 @@ int grCollisionTestRhombus::testUp(grCollisionLineWork* __restrict lineWork, flo
 // Does the rhombus' lower corner, moving from m_shape1 to m_shape2, land on the line from above? When it does not hit the line
 // itself, the line is tested as the end of a floor the corner is about to leave: if the corner moves along the floor onto the
 // line's continuation the line is put on the pre-ignore list (it is walked over, not collided with).
-int grCollisionTestRhombus::testDown(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testDown(const grCollisionLineWork* lineWork, float* rate) {
     int hit = 0;
     u32 ignore = 0;
     grCollSegmentEx segment;
@@ -1572,7 +1623,7 @@ int grCollisionTestRhombus::testDown(grCollisionLineWork* lineWork, float* rate)
             updateTouchLine(3, lineWork, t);
             *rate = psMinInPlace(*rate, t);
             m_hitDirs |= DIR_DOWN;
-            m_unk2CA |= SIDE_DOWN;
+            m_sides2CA.m_down = true;
         } else if (segment.m_segment.m_p0Pos.m_x <= to.m_x && to.m_x <= segment.m_segment.m_p1Pos.m_x &&
                    segment.m_segment.projectionX(to, proj) && to.m_y < proj.m_y) {
             grCollisionLineWork edge;
@@ -1628,7 +1679,7 @@ int grCollisionTestRhombus::testDown(grCollisionLineWork* lineWork, float* rate)
 // When the wall's centre is on the right of the rhombus nothing else is tested. Otherwise the neighbour lines that continue
 // the wall above (a ceiling) and below (a floor) are tested with the upper / lower corner, and then the corner is swept
 // against the wall again from the position the corner was pushed to.
-int grCollisionTestRhombus::testLeft(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testLeft(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* cur;
     int hit = 0;
     grCollSegmentEx segment;
@@ -1647,7 +1698,7 @@ int grCollisionTestRhombus::testLeft(grCollisionLineWork* lineWork, float* rate)
             updateTouchLine(1, lineWork, t);
             *rate = psMinInPlace(*rate, t);
             m_hitDirs |= DIR_LEFT;
-            m_unk2CA |= SIDE_LEFT;
+            m_sides2CA.m_left = true;
         }
     }
     Vec2f centerOnLine;
@@ -1671,13 +1722,13 @@ int grCollisionTestRhombus::testLeft(grCollisionLineWork* lineWork, float* rate)
                 updateTouchLine(0, &prev, t);
                 *rate = psMinInPlace(*rate, t);
                 m_hitDirs |= DIR_UP;
-                m_unk2CA |= SIDE_UP;
+                m_sides2CA.m_up = true;
                 hit = testMovePtToSeg(&from, &dir, &segment.m_segment, &t);
                 if (hit > 0) {
                     updateTouchLine(1, lineWork, t);
                     *rate = psMinInPlace(*rate, t);
                     m_hitDirs |= DIR_LEFT;
-                    m_unk2CA |= SIDE_LEFT;
+                    m_sides2CA.m_left = true;
                 }
             }
         }
@@ -1687,7 +1738,7 @@ int grCollisionTestRhombus::testLeft(grCollisionLineWork* lineWork, float* rate)
         grCollisionLineWork next;
         Vec2f onLine;
         lineWork->getNext(&next);
-        if (isEnabledLineWork(&next) && lineIsUnder(&next) && (*(u16*)((u8*)next.m_collisionLine + 0x10) & m_exclusiveLineAttr) == 0 &&
+        if (isEnabledLineWork(&next) && lineIsUnder(&next) && (next.m_collisionLine->m_unk10 & m_exclusiveLineAttr) == 0 &&
             !fn_80137114(m_collStatus, &next)) {
             from = cur->m_downPos;
             to = m_shape2.m_rhombus.m_downPos;
@@ -1700,13 +1751,13 @@ int grCollisionTestRhombus::testLeft(grCollisionLineWork* lineWork, float* rate)
                 updateTouchLine(3, &next, t);
                 *rate = psMinInPlace(*rate, t);
                 m_hitDirs |= DIR_LEFT;
-                m_unk2CA |= SIDE_DOWN;
+                m_sides2CA.m_down = true;
                 hit = testMovePtToSeg(&from, &dir, &segment.m_segment, &t);
                 if (hit > 0) {
                     updateTouchLine(1, lineWork, t);
                     *rate = psMinInPlace(*rate, t);
                     m_hitDirs |= DIR_LEFT;
-                    m_unk2CA |= SIDE_LEFT;
+                    m_sides2CA.m_left = true;
                 }
             }
         }
@@ -1719,7 +1770,7 @@ int grCollisionTestRhombus::testLeft(grCollisionLineWork* lineWork, float* rate)
             updateTouchLine(1, lineWork, t);
             *rate = psMinInPlace(*rate, t);
             m_hitDirs |= DIR_LEFT;
-            m_unk2CA |= SIDE_LEFT;
+            m_sides2CA.m_left = true;
         }
     }
     return hit > 0;
@@ -1728,7 +1779,7 @@ int grCollisionTestRhombus::testLeft(grCollisionLineWork* lineWork, float* rate)
 // Does the rhombus' right corner, moving from m_shape1 to m_shape2, hit the line (a wall seen from its left side)? The
 // mirror image of testLeft: when the wall's centre is on the left of the rhombus nothing else is tested, otherwise the
 // neighbour lines above (next) and below (previous) the wall are tested with the upper / lower corner.
-int grCollisionTestRhombus::testRight(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testRight(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* cur;
     int hit = 0;
     grCollSegmentEx segment;
@@ -1747,7 +1798,7 @@ int grCollisionTestRhombus::testRight(grCollisionLineWork* lineWork, float* rate
             updateTouchLine(2, lineWork, t);
             *rate = psMinInPlace(*rate, t);
             m_hitDirs |= DIR_RIGHT;
-            m_unk2CA |= SIDE_RIGHT;
+            m_sides2CA.m_right = true;
         }
     }
     Vec2f centerOnLine;
@@ -1771,13 +1822,13 @@ int grCollisionTestRhombus::testRight(grCollisionLineWork* lineWork, float* rate
                 updateTouchLine(0, &next, t);
                 *rate = psMinInPlace(*rate, t);
                 m_hitDirs |= DIR_UP;
-                m_unk2CA |= SIDE_UP;
+                m_sides2CA.m_up = true;
                 hit = testMovePtToSeg(&from, &dir, &segment.m_segment, &t);
                 if (hit > 0) {
                     updateTouchLine(2, lineWork, t);
                     *rate = psMinInPlace(*rate, t);
                     m_hitDirs |= DIR_RIGHT;
-                    m_unk2CA |= SIDE_RIGHT;
+                    m_sides2CA.m_right = true;
                 }
             }
         }
@@ -1787,7 +1838,7 @@ int grCollisionTestRhombus::testRight(grCollisionLineWork* lineWork, float* rate
         grCollisionLineWork prev;
         Vec2f onLine;
         lineWork->getPrev(&prev);
-        if (isEnabledLineWork(&prev) && lineIsUnder(&prev) && (*(u16*)((u8*)prev.m_collisionLine + 0x10) & m_exclusiveLineAttr) == 0 &&
+        if (isEnabledLineWork(&prev) && lineIsUnder(&prev) && (prev.m_collisionLine->m_unk10 & m_exclusiveLineAttr) == 0 &&
             !fn_80137114(m_collStatus, &prev)) {
             from = cur->m_downPos;
             to = m_shape2.m_rhombus.m_downPos;
@@ -1800,13 +1851,13 @@ int grCollisionTestRhombus::testRight(grCollisionLineWork* lineWork, float* rate
                 updateTouchLine(3, &prev, t);
                 *rate = psMinInPlace(*rate, t);
                 m_hitDirs |= DIR_RIGHT;
-                m_unk2CA |= SIDE_DOWN;
+                m_sides2CA.m_down = true;
                 hit = testMovePtToSeg(&from, &dir, &segment.m_segment, &t);
                 if (hit > 0) {
                     updateTouchLine(2, lineWork, t);
                     *rate = psMinInPlace(*rate, t);
                     m_hitDirs |= DIR_RIGHT;
-                    m_unk2CA |= SIDE_RIGHT;
+                    m_sides2CA.m_right = true;
                 }
             }
         }
@@ -1820,7 +1871,7 @@ int grCollisionTestRhombus::testRight(grCollisionLineWork* lineWork, float* rate
             updateTouchLine(2, lineWork, t);
             *rate = psMinInPlace(*rate, t);
             m_hitDirs |= DIR_RIGHT;
-            m_unk2CA |= SIDE_RIGHT;
+            m_sides2CA.m_right = true;
         }
     }
     return hit > 0;
@@ -1881,7 +1932,7 @@ void grCollisionTestRhombus::testCollisionSetup() {
 // upper corner, a floor with the lower corner), skipping the sides the line work masks out (m_unkC). A corner (a floor with an
 // attached ceiling, a ceiling with an attached floor) and every wall are also tested as a sliding line. Returns whether
 // any side hit the line.
-int grCollisionTestRhombus::testCollisionNotMove(grCollisionLineWork* lineWork) {
+int grCollisionTestRhombus::testCollisionNotMove(const grCollisionLineWork* lineWork) {
     grCollSegmentEx segment;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
     if (isIgnoreLine(lineWork)) {
@@ -1934,7 +1985,7 @@ int grCollisionTestRhombus::testCollisionNotMove(grCollisionLineWork* lineWork) 
 // HYPOTHESIS: chooses the sliding direction of a wall (or a floor / ceiling with an attached wall): along X (the rhombus mostly
 // moves horizontally and the line has an attached floor / ceiling the move can slide on) or along Y, then runs the matching
 // variant for the line's type. Always returns 1.
-int grCollisionTestRhombus::testCollisionNotMoveSlatingLine(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionNotMoveSlatingLine(const grCollisionLineWork* lineWork, float* rate) {
     u8 horizontal = 0;
     int moveX = 0;
     if (m_collStatus->m_setting != 1) {
@@ -1942,34 +1993,27 @@ int grCollisionTestRhombus::testCollisionNotMoveSlatingLine(grCollisionLineWork*
     }
     if (horizontal) {
         grCollisionLineWork next;
-        bool valid = false;
         grCollisionLineWork prev;
         grCollisionLine* line = lineWork->m_collisionLine;
         if (line->m_isRight) {
             grCollisionLineWork rightNext;
             lineWork->getNext(&rightNext);
-            if (rightNext.m_collisionLine != NULL && rightNext.m_collisionJoint != NULL && rightNext.m_collision != NULL) {
-                valid = true;
-            }
-            if (isActiveGiven(&rightNext, valid) && lineIsUnder(&rightNext)) {
+            if (isEnabledLineWork(&rightNext) && lineIsUnder(&rightNext)) {
                 moveX = 1;
             } else {
                 lineWork->getPrev(&prev);
-                if (isActiveLineWorkR2(&prev) && lineIsUpper(&prev)) {
+                if (isEnabledLineWork(&prev) && lineIsUpper(&prev)) {
                     moveX = 1;
                 }
             }
         } else if (line->m_isLeft) {
             grCollisionLineWork leftPrev;
             lineWork->getPrev(&leftPrev);
-            if (leftPrev.m_collisionLine != NULL && leftPrev.m_collisionJoint != NULL && leftPrev.m_collision != NULL) {
-                valid = true;
-            }
-            if (isActiveGiven(&leftPrev, valid) && lineIsUnder(&leftPrev)) {
+            if (isEnabledLineWork(&leftPrev) && lineIsUnder(&leftPrev)) {
                 moveX = 1;
             } else {
                 lineWork->getNext(&next);
-                if (isActiveLineWorkR2(&next) && lineIsUpper(&next)) {
+                if (isEnabledLineWork(&next) && lineIsUpper(&next)) {
                     moveX = 1;
                 }
             }
@@ -2066,16 +2110,11 @@ static inline bool isActiveLineWorkStaged(const grCollisionLineWork& lw) {
     return active;
 }
 
-// HYPOTHESIS: the segment of a line as the corner variants fetch it (the four-argument getSegment, extra word 0).
-static inline void fetchSegment(grCollSegmentEx* out, grCollisionLineWork* lw) {
-    lw->m_collision->getSegment(out, lw->m_collisionLine, 0);
-}
-
 
 // 0x8012CFA0: dispatches to the two corner sweeps of the right line (neighbour lines checked for type and corner state).
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRight(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRight(const grCollisionLineWork* lineWork, float* rate) {
     grCollSegmentEx unused;
-    fetchSegment(&unused, lineWork);
+    lineWork->m_collision->getSegment(&unused, lineWork->m_collisionLine, 0);
     bool valid = false;
     grCollisionLineWork prev;
     grCollisionLineWork next;
@@ -2118,7 +2157,7 @@ int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRight(grCollisionLi
 }
 
 // 0x8012D1A8: dispatches to the two corner sweeps of the left line (neighbour lines checked for type and corner state).
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeft(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeft(const grCollisionLineWork* lineWork, float* rate) {
     bool valid = false;
     grCollisionLineWork prev;
     grCollisionLineWork next;
@@ -2177,7 +2216,7 @@ static inline void setCornerPair(grCollSegmentEx& pair, const Vec2f& first, cons
 }
 
 // 0x8012D39C: sweeps the down/right corner pair; the neighbour line is next.
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightDown(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightDown(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx seg;
@@ -2189,7 +2228,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightDown(grCollis
     Vec2f foot;
     Vec2f move;
     lineWork->getNext(&next);
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     setCornerPair(from, m_shape1.m_rhombus.m_downPos, m_shape1.m_rhombus.m_rightPos);
     setCornerPair(to, rhombus2->m_downPos, rhombus2->m_rightPos);
     if (isSamePos(from.m_segment.m_p0Pos, to.m_segment.m_p0Pos)) {
@@ -2216,11 +2255,11 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightDown(grCollis
         }
     } else {
         const Vec2f& corner = to.m_segment.m_p0Pos;
-        fetchSegment(&nextSeg, &next);
+        next.m_collision->getSegment(&nextSeg, next.m_collisionLine, 0);
         if (nextSeg.m_segment.m_p1Pos.m_x < corner.m_x) {
             next.getPosXDownLine(corner.m_x, &search);
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&nextSeg, &search);
+                search.m_collision->getSegment(&nextSeg, search.m_collisionLine, 0);
             }
         }
         if (corner.m_x < nextSeg.m_segment.m_p1Pos.m_x &&
@@ -2242,7 +2281,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightDown(grCollis
 }
 
 // 0x8012D7D8: sweeps the up/right corner pair; the neighbour line is prev.
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightUp(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightUp(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx seg;
@@ -2254,7 +2293,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightUp(grCollisio
     Vec2f foot;
     Vec2f move;
     lineWork->getPrev(&next);
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     setCornerPair(from, m_shape1.m_rhombus.m_upPos, m_shape1.m_rhombus.m_rightPos);
     setCornerPair(to, rhombus2->m_upPos, rhombus2->m_rightPos);
     if (isSamePos(from.m_segment.m_p0Pos, to.m_segment.m_p0Pos)) {
@@ -2281,11 +2320,11 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightUp(grCollisio
         }
     } else {
         const Vec2f& corner = to.m_segment.m_p0Pos;
-        fetchSegment(&nextSeg, &next);
+        next.m_collision->getSegment(&nextSeg, next.m_collisionLine, 0);
         if (nextSeg.m_segment.m_p0Pos.m_x < corner.m_x) {
             next.getPosXUpLine(corner.m_x, &search);
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&nextSeg, &search);
+                search.m_collision->getSegment(&nextSeg, search.m_collisionLine, 0);
             }
         }
         if (corner.m_x < nextSeg.m_segment.m_p0Pos.m_x &&
@@ -2306,7 +2345,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXRightUp(grCollisio
 }
 
 // 0x8012DC08: sweeps the down/left corner pair; the neighbour line is prev.
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftDown(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftDown(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx seg;
@@ -2318,7 +2357,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftDown(grCollisi
     Vec2f foot;
     Vec2f move;
     lineWork->getPrev(&next);
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     setCornerPair(from, m_shape1.m_rhombus.m_downPos, m_shape1.m_rhombus.m_leftPos);
     setCornerPair(to, rhombus2->m_downPos, rhombus2->m_leftPos);
     if (isSamePos(from.m_segment.m_p0Pos, to.m_segment.m_p0Pos)) {
@@ -2345,11 +2384,11 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftDown(grCollisi
         }
     } else {
         const Vec2f& corner = to.m_segment.m_p0Pos;
-        fetchSegment(&nextSeg, &next);
+        next.m_collision->getSegment(&nextSeg, next.m_collisionLine, 0);
         if (corner.m_x < nextSeg.m_segment.m_p0Pos.m_x) {
             next.getPosXDownLine(corner.m_x, &search);
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&nextSeg, &search);
+                search.m_collision->getSegment(&nextSeg, search.m_collisionLine, 0);
             }
         }
         if (nextSeg.m_segment.m_p0Pos.m_x < corner.m_x &&
@@ -2371,7 +2410,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftDown(grCollisi
 }
 
 // 0x8012E044: sweeps the up/left corner pair; the neighbour line is next.
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftUp(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftUp(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx seg;
@@ -2383,7 +2422,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftUp(grCollision
     Vec2f foot;
     Vec2f move;
     lineWork->getNext(&next);
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     setCornerPair(from, m_shape1.m_rhombus.m_upPos, m_shape1.m_rhombus.m_leftPos);
     setCornerPair(to, rhombus2->m_upPos, rhombus2->m_leftPos);
     if (isSamePos(from.m_segment.m_p0Pos, to.m_segment.m_p0Pos)) {
@@ -2410,11 +2449,11 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftUp(grCollision
         }
     } else {
         const Vec2f& corner = to.m_segment.m_p0Pos;
-        fetchSegment(&nextSeg, &next);
+        next.m_collision->getSegment(&nextSeg, next.m_collisionLine, 0);
         if (corner.m_x < nextSeg.m_segment.m_p1Pos.m_x) {
             next.getPosXUpLine(corner.m_x, &search);
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&nextSeg, &search);
+                search.m_collision->getSegment(&nextSeg, search.m_collisionLine, 0);
             }
         }
         if (nextSeg.m_segment.m_p1Pos.m_x < corner.m_x &&
@@ -2435,9 +2474,9 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXLeftUp(grCollision
 }
 
 // 0x8012E474: dispatches to the two corner sweeps of the up line (neighbour lines checked for type and corner state).
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUp(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUp(const grCollisionLineWork* lineWork, float* rate) {
     grCollSegmentEx unused;
-    fetchSegment(&unused, lineWork);
+    lineWork->m_collision->getSegment(&unused, lineWork->m_collisionLine, 0);
     bool valid = false;
     grCollisionLineWork prev;
     grCollisionLineWork next;
@@ -2480,7 +2519,7 @@ int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUp(grCollisionLineW
 }
 
 // 0x8012E67C: sweeps the up/right corner pair against the line itself (no neighbour line).
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpRight(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpRight(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx seg;
@@ -2489,7 +2528,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpRight(grCollisio
     grCollisionLineWork search;
     Vec2f foot;
     Vec2f move;
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     setCornerPair(from, m_shape1.m_rhombus.m_upPos, m_shape1.m_rhombus.m_rightPos);
     setCornerPair(to, rhombus2->m_upPos, rhombus2->m_rightPos);
     if (isSamePos(from.m_segment.m_p0Pos, to.m_segment.m_p0Pos)) {
@@ -2521,7 +2560,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpRight(grCollisio
             usable = true;
         } else if (lineWork->getPosXUpLine(to.m_segment.m_p0Pos.m_x, &search)) {
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&seg, &search);
+                search.m_collision->getSegment(&seg, search.m_collisionLine, 0);
                 usable = true;
             }
         }
@@ -2540,7 +2579,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpRight(grCollisio
 }
 
 // 0x8012E9FC: sweeps the up/left corner pair against the line itself (no neighbour line).
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpLeft(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpLeft(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx seg;
@@ -2549,7 +2588,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpLeft(grCollision
     grCollisionLineWork search;
     Vec2f foot;
     Vec2f move;
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     setCornerPair(from, m_shape1.m_rhombus.m_upPos, m_shape1.m_rhombus.m_leftPos);
     setCornerPair(to, rhombus2->m_upPos, rhombus2->m_leftPos);
     if (isSamePos(from.m_segment.m_p0Pos, to.m_segment.m_p0Pos)) {
@@ -2581,7 +2620,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpLeft(grCollision
             usable = true;
         } else if (lineWork->getPosXUpLine(to.m_segment.m_p0Pos.m_x, &search)) {
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&seg, &search);
+                search.m_collision->getSegment(&seg, search.m_collisionLine, 0);
                 usable = true;
             }
         }
@@ -2600,9 +2639,9 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXUpLeft(grCollision
 }
 
 // 0x8012ED7C: dispatches to the two corner sweeps of the down line (neighbour lines checked for type and corner state).
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDown(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDown(const grCollisionLineWork* lineWork, float* rate) {
     grCollSegmentEx unused;
-    fetchSegment(&unused, lineWork);
+    lineWork->m_collision->getSegment(&unused, lineWork->m_collisionLine, 0);
     bool valid = false;
     grCollisionLineWork prev;
     grCollisionLineWork next;
@@ -2645,7 +2684,7 @@ int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDown(grCollisionLin
 }
 
 // 0x8012EF84: sweeps the down/right corner pair against the line itself (no neighbour line).
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownRight(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownRight(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     bool hit = false;
     clQuad2D quad;
@@ -2656,7 +2695,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownRight(grCollis
     grCollisionLineWork prev;
     Vec2f foot;
     Vec2f move;
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     lineWork->getPrev(&prev);
     from.m_segment.m_p0Pos = m_shape1.m_rhombus.m_downPos;
     from.m_segment.m_p1Pos = m_shape1.m_rhombus.m_rightPos;
@@ -2700,7 +2739,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownRight(grCollis
             usable = true;
         } else if (lineWork->getPosXDownLine(to.m_segment.m_p0Pos.m_x, &search)) {
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&seg, &search);
+                search.m_collision->getSegment(&seg, search.m_collisionLine, 0);
                 usable = true;
             }
         }
@@ -2719,7 +2758,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownRight(grCollis
 }
 
 // 0x8012F32C: sweeps the down/left corner pair against the line itself (no neighbour line).
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownLeft(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownLeft(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx seg;
@@ -2728,7 +2767,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownLeft(grCollisi
     grCollisionLineWork search;
     Vec2f foot;
     Vec2f move;
-    fetchSegment(&seg, lineWork);
+    lineWork->m_collision->getSegment(&seg, lineWork->m_collisionLine, 0);
     setCornerPair(from, m_shape1.m_rhombus.m_downPos, m_shape1.m_rhombus.m_leftPos);
     setCornerPair(to, rhombus2->m_downPos, rhombus2->m_leftPos);
     if (isSamePos(from.m_segment.m_p0Pos, to.m_segment.m_p0Pos)) {
@@ -2760,7 +2799,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveXDownLeft(grCollisi
             usable = true;
         } else if (lineWork->getPosXDownLine(to.m_segment.m_p0Pos.m_x, &search)) {
             if (isActiveLineWorkStaged(search)) {
-                fetchSegment(&seg, &search);
+                search.m_collision->getSegment(&seg, search.m_collisionLine, 0);
                 usable = true;
             }
         }
@@ -2800,17 +2839,6 @@ static inline bool isEnabledNeighbor(const grCollisionLineWork& lw) {
     return false;
 }
 
-// The line work has a line, a joint and a collision (two-stage check: the line search results of the corner variants).
-static inline bool isValidLineWork(const grCollisionLineWork& lw) {
-    bool stage2 = false;
-    bool stage1 = false;
-    stage1 = lw.m_collisionLine != NULL && lw.m_collisionJoint != NULL;
-    if (stage1 && lw.m_collision != NULL) {
-        stage2 = true;
-    }
-    return stage2;
-}
-
 // The line work found by a line search is valid and its joint and its collision are enabled.
 static inline bool isEnabledLineWork(const grCollisionLineWork& lw) {
     bool enabled;
@@ -2830,7 +2858,7 @@ static inline bool isEnabledLineWork(const grCollisionLineWork& lw) {
 #define NEIGHBOR_ENABLED(lw) \
     (lw.m_collisionLine != NULL && lw.m_collisionJoint != NULL && lw.m_collision != NULL)
 
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYRight(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYRight(const grCollisionLineWork* lineWork, float* rate) {
     grCollSegmentEx segment;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
     bool valid = false;
@@ -2860,7 +2888,7 @@ int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYRight(grCollisionLi
     return 1;
 }
 
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYLeft(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYLeft(const grCollisionLineWork* lineWork, float* rate) {
     grCollSegmentEx segment;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
     bool valid = false;
@@ -2890,7 +2918,7 @@ int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYLeft(grCollisionLin
     return 1;
 }
 
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUp(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUp(const grCollisionLineWork* lineWork, float* rate) {
     if (!(m_hitDirs & (DIR_RIGHT | DIR_UP))) {
         bool valid = false;
         grCollisionLineWork next;
@@ -2928,7 +2956,7 @@ int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUp(grCollisionLineW
     return 1;
 }
 
-int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDown(grCollisionLineWork* lineWork, float* rate) {
+int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDown(const grCollisionLineWork* lineWork, float* rate) {
     grCollSegmentEx segment;
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0);
     bool valid = false;
@@ -2980,7 +3008,7 @@ int grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDown(grCollisionLin
 
 // Down corner pair against the line.
 #define MOVE_SLATING_Y_DOWN(NAME, SIDE_CORNER, SIDE_END, FAR_END, MARGIN, PUSHED, SEARCH, TOUCH_ID, NEXT_FIRST, NEXT_LATER) \
-void grCollisionTestRhombus::NAME(grCollisionLineWork* lineWork, float* rate) { \
+void grCollisionTestRhombus::NAME(const grCollisionLineWork* lineWork, float* rate) { \
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus; \
     clQuad2D quad; \
     NEXT_FIRST \
@@ -3035,12 +3063,13 @@ void grCollisionTestRhombus::NAME(grCollisionLineWork* lineWork, float* rate) { 
 
 // Up corner pair against the line. Unlike the Down pair the line is first followed to its next segment when it ends below the corner,
 // and the fallback pushes the corner onto the end of the line.
-#define MOVE_SLATING_Y_UP(NAME, SIDE_CORNER, SIDE_END, FAR_END, MARGIN, PUSHED, SEARCH, TOUCH_ID) \
-void grCollisionTestRhombus::NAME(grCollisionLineWork* lineWork, float* rate) { \
+#define MOVE_SLATING_Y_UP(NAME, SIDE_CORNER, SIDE_END, FAR_END, MARGIN, PUSHED, SEARCH, TOUCH_ID, HIT_BEFORE_NEXT, HIT_AFTER_NEXT) \
+void grCollisionTestRhombus::NAME(const grCollisionLineWork* lineWork, float* rate) { \
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus; \
     clQuad2D quad; \
+    HIT_BEFORE_NEXT \
     grCollisionLineWork next; \
-    int hit = 0; \
+    HIT_AFTER_NEXT \
     grCollSegmentEx segment; \
     lineWork->m_collision->getSegment(&segment, lineWork->m_collisionLine, 0); \
     grCollSegmentEx from; \
@@ -3087,16 +3116,16 @@ void grCollisionTestRhombus::NAME(grCollisionLineWork* lineWork, float* rate) { 
 }
 
 MOVE_SLATING_Y_DOWN(testCollisionMoveSlatingLineMoveYRightDown, m_rightPos, m_p1Pos, m_p0Pos, -0.01f, <, getPosYRightLine, 7, , grCollisionLineWork next; int hit = 0;)
-MOVE_SLATING_Y_UP(testCollisionMoveSlatingLineMoveYRightUp, m_rightPos, m_p1Pos, m_p0Pos, -0.01f, <, getPosYRightLine, 5)
+MOVE_SLATING_Y_UP(testCollisionMoveSlatingLineMoveYRightUp, m_rightPos, m_p1Pos, m_p0Pos, -0.01f, <, getPosYRightLine, 5, , int hit = 0;)
 MOVE_SLATING_Y_DOWN(testCollisionMoveSlatingLineMoveYLeftDown, m_leftPos, m_p0Pos, m_p1Pos, 0.01f, >, getPosYLeftLine, 6, grCollisionLineWork next; int hit = 0;, )
-MOVE_SLATING_Y_UP(testCollisionMoveSlatingLineMoveYLeftUp, m_leftPos, m_p0Pos, m_p1Pos, 0.01f, >, getPosYLeftLine, 4)
+MOVE_SLATING_Y_UP(testCollisionMoveSlatingLineMoveYLeftUp, m_leftPos, m_p0Pos, m_p1Pos, 0.01f, >, getPosYLeftLine, 4, int hit = 0;, )
 
 // 0x80132000: a 4-byte tail branch (the compound test of the rhombus is the plain not-moving test).
-int grCollisionTestRhombus::testCollisionCompound(grCollisionLineWork* lineWork) {
+int grCollisionTestRhombus::testCollisionCompound(const grCollisionLineWork* lineWork) {
     return grCollisionTestRhombus::testCollisionNotMove(lineWork);
 }
 
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUpRight(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUpRight(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx segment;
@@ -3162,7 +3191,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUpRight(grCollisio
     }
 }
 
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUpLeft(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUpLeft(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx segment;
@@ -3230,7 +3259,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYUpLeft(grCollision
     }
 }
 
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDownRight(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDownRight(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx segment;
@@ -3301,7 +3330,7 @@ void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDownRight(grCollis
     }
 }
 
-void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDownLeft(grCollisionLineWork* lineWork, float* rate) {
+void grCollisionTestRhombus::testCollisionMoveSlatingLineMoveYDownLeft(const grCollisionLineWork* lineWork, float* rate) {
     clRhombus2D* rhombus2 = &m_shape2.m_rhombus;
     clQuad2D quad;
     grCollSegmentEx segment;

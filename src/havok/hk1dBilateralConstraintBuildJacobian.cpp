@@ -132,7 +132,7 @@ static inline void hk1dLinearBilateralImpl(const hk1dLinearBilateralInfo& info, 
     hkJacobianSchema* schema = out.m_jacobianSchemas;
     const hkVector4& dof = info.m_constrainedDofW;
     hkReal tau = in.m_tau;
-    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivotA, info.m_pivotA, dof, bodyA, bodyB, setCrossLegacy);
+    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivotA, info.m_pivotA, dof, bodyA, bodyB);
     // TODO: clean up: an unused pivot difference (pivotA - pivotA) the target computes and spills.
     hkVector4 unused;
     HK_1LIN2ANG_GET_DIAG(diag, jac, bodyA, bodyB);
@@ -161,7 +161,7 @@ static inline void hk1dLinearFrictionImpl(const hk1dLinearFrictionInfo& info, co
     const hkVelocityAccumulator* bodyA = in.m_bodyA;
     const hkVelocityAccumulator* bodyB = in.m_bodyB;
     hkReal tau = in.m_tau;
-    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivot, info.m_pivot, info.m_constrainedDofW, bodyA, bodyB, setCrossLegacy);
+    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivot, info.m_pivot, info.m_constrainedDofW, bodyA, bodyB);
     HK_1LIN2ANG_GET_DIAG(diag, jac, bodyA, bodyB);
     jac->m_angular[1].w = diag;
     jac->m_angular[0].w = tau / diag;
@@ -205,7 +205,7 @@ static inline void hk1dLinearBilateralUserTauImpl(const hk1dLinearBilateralUserT
     const hkVelocityAccumulator* bodyB = in.m_bodyB;
     hk1Lin2AngJacobianRow* jac = (hk1Lin2AngJacobianRow*)(hkJacobianElement*)out.m_jacobians;
     hk1dLinearUserTauSchemaData* schema = (hk1dLinearUserTauSchemaData*)(hkJacobianSchema*)out.m_jacobianSchemas;
-    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivotA, info.m_pivotB, info.m_constrainedDofW, bodyA, bodyB, setCross);
+    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivotA, info.m_pivotB, info.m_constrainedDofW, bodyA, bodyB);
     HK_1LIN2ANG_GET_DIAG(diag, jac, bodyA, bodyB);
     hkVector4 sep;
     jac->m_angular[1].w = diag;
@@ -236,7 +236,7 @@ static inline void hk1dLinearLimitImpl(const hk1dLinearLimitInfo& info, const hk
     const hkVelocityAccumulator* bodyA = in.m_bodyA;
     const hkVelocityAccumulator* bodyB = in.m_bodyB;
     hk1Lin2AngJacobianRow* jac = (hk1Lin2AngJacobianRow*)(hkJacobianElement*)out.m_jacobians;
-    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivotA, info.m_pivotB, info.m_constrainedDofW, bodyA, bodyB, setCrossLegacy);
+    HK_1LIN2ANG_SET_JACOBIAN(jac, info.m_pivotA, info.m_pivotB, info.m_constrainedDofW, bodyA, bodyB);
     HK_1LIN2ANG_GET_DIAG(diag, jac, bodyA, bodyB);
     hkVector4 sep;
     jac->m_angular[1].w = diag;

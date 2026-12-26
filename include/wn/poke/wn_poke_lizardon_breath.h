@@ -4,12 +4,16 @@
 #include <wn/weapon.h>
 #pragma dont_inline off // it/it_gen_archive.h (reached through weapon.h) leaves dont_inline on for everything
 
-#ifdef WN_POKE_LIZARDON_BREATH_BUILD
+// WN_POKE_LIZARDON_FIGHTER_TU: Lizardon's own unit keeps a weak copy of the destructor, so it needs the complete class.
+#if defined(WN_POKE_LIZARDON_BREATH_BUILD) || defined(WN_POKE_LIZARDON_FIGHTER_TU)
 #include <wn/wn_weapon_builder.h>
+#ifndef WN_POKE_LIZARDON_FIGHTER_TU
 // BYTES: the sora_melee unit mode of the module accesser builder is shared with the Light Bow (wn/zelda/wn_zelda_lighting_bow.h).
 #define WN_ZELDA_LIGHTING_BOW_UNIT
 #include <wn/zelda/wn_zelda_lighting_bow.h>
+#endif
 #include <wn/wn_anim_cmd_full_property.h>
+#include <wn/wn_anim_cmd_null_stack.h>
 #include <wn/wn_inside_event_all_units.h>
 
 // HYPOTHESIS: same layout as the Bowser breath parameter block.
@@ -37,12 +41,12 @@ class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<0, 1, 1, 0, 0,
     soAnimCmdAddressPackArraySeparate m_pack; // +0x14
     soAnimCmdInterpreter m_interpreter;       // +0x30
 public:
-    soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2) :
+    soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2, const ftResetSlot& slot = ftResetSlot()) :
         m_table((const acAnimCmdConv**)data0, BC::Capacity),
         m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
         m_interpreter(ftGetManageId(acc),
-                      (soArrayVector<acCmdInterpreterStackData, 8>*)soSingletonHolder<soArrayNull<acCmdInterpreterStackData> >::getInstance(),
-                      BC::UnitId, BC::InterpMode, 1.0f, ftAddressOf((u8)0)) {
+                      ftNullStackWithReset<acCmdInterpreterStackData>(slot, 0),
+                      BC::UnitId, BC::InterpMode, 1.0f, &slot.value) {
         soAttributeFlag attr(BC::AttrMask);
         soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
         acc->getAnimCmdModule().registInterpreter(unit, attr);
@@ -50,7 +54,11 @@ public:
     ~soAnimCmdControlUnitBuilder() { }
 };
 
+#ifdef WN_POKE_LIZARDON_FIGHTER_TU
+#include <wn/wn_effect_module_builder_null_arrays.h>
+#else
 #include <wn/poke/wn_poke_effect_module_builder.h>
+#endif
 
 // HYPOTHESIS: the status module owns no unique process list (it hands in the null array), no work bank and no transitions.
 typedef wnStatusModuleBuildConfig<1, soGeneralWorkBuildConfigNull, 1, soTransitionModuleBuildConfigNull> wnPokeLizardonBreathStatusBuildConfig;
@@ -63,6 +71,9 @@ class soStatusModuleBuilder<wnPokeLizardonBreathStatusBuildConfig> {
     soSingletonHolder<soArrayNull<soStatusUniqProcess*> > m_uniqProcs;
     soArrayQueueImpl<soArrayVector<s32, 1> > m_changeRequests;
     soStatusModuleImpl m_module;
+#ifdef WN_POKE_LIZARDON_FIGHTER_TU
+    u32 unkD4; // BYTES: room of the two decide module builders, which this unit's module accesser builder does not list
+#endif
 public:
     soStatusModuleBuilder(soModuleAccesser* acc, const soStatusData* statusData, void* preCheckData) :
         m_statusTable(statusData, BC::DataCount),
@@ -86,7 +97,9 @@ public:
     typedef soResourceModuleBuildConfigNull ResourceModuleBuildConfig;
     typedef soGroundModuleBuildConfig<1, soGroundModuleImpl> GroundModuleBuildConfig;
     typedef soGlowModuleBuildConfig<soGlowModuleSimple> GlowModuleBuildConfig;
+#ifndef WN_POKE_LIZARDON_FIGHTER_TU // the fighter unit keeps the common configuration's builder
     typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
+#endif
     typedef soCollisionAttackModuleBuildConfig<soCollision::Category_Fighter, 1, 0, soCollisionAttackModuleImpl, 1, false, true>
         CollisionAttackModuleBuildConfig;
     typedef soCollisionHitModuleBuildConfigNull CollisionHitModuleBuildConfig;
@@ -97,11 +110,16 @@ public:
     typedef soGeneralWorkBuildConfig<11, 7, 1> GeneralWorkBuildConfig;
     typedef wnPokeLizardonBreathStatusBuildConfig StatusModuleBuildConfig;
     typedef wnKineticModuleBuildConfigSized<wnKineticModuleImpl, soKineticMediatorNull, 2> KineticModuleBuildConfig;
+#ifdef WN_POKE_LIZARDON_FIGHTER_TU // all three articles of the fighter unit tear down through one builder destructor
+    typedef wnEffectModuleBuildConfig<0, 0, 0, 1, -1, soEffectModuleImpl> EffectModuleBuildConfig;
+#else
     typedef wnEffectModuleBuildConfig<0, 1, 0, 0, -1, soEffectModuleImpl> EffectModuleBuildConfig;
+#endif
     typedef wnAnimCmdModuleSubBuildConfigFullProperty<1, 1, 0, 0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 2, 1, 1, 0, 0, 2>
         AnimCmdModuleSubBuildConfig;
 };
 
+#ifndef WN_POKE_LIZARDON_FIGHTER_TU
 template <>
 class soModuleAccesserBuilder<wnPokeLizardonBreathModuleAccesserBuildConfig> : public utUnCopyable {
 public:
@@ -112,6 +130,7 @@ public:
     ~soModuleAccesserBuilder();
     soModuleAccesser* getModuleAccesser();
 };
+#endif
 
 class wnPokeLizardonBreath : public wnWeaponBuilder<wnPokeLizardonBreathModuleAccesserBuildConfig> {
 public:

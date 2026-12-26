@@ -49,6 +49,7 @@ struct hkEntity : hkWorldObject {
     static void* operator new(unsigned long, void* p) { return p; } // the loaded-object constructors
     // Out of line in hkEntity.o (hkRigidBody's destructor calls it).
     virtual ~hkEntity();
+    void calcStatistics(hkStatisticsCollector* collector) const; // virtual (hkReferencedObject slot 0x0C)
 
     // Loaded-object support (static init registration).
     static void finishLoadedObjecthkEntity(void* p);

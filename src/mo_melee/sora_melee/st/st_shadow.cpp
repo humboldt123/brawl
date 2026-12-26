@@ -4,6 +4,8 @@
 #include <st/stage.h>
 #include <types.h>
 #include <gr/collision/gr_collision.h>
+#include <gr/collision/gr_collision_joint.h>
+#include <mt/mt_ps_minmax.h>
 #include <gr/collision/gr_collision_test_types.h>
 
 stShadow::ShadowObject::ShadowObject() : unk1c(0xFFFF) { }
@@ -12,7 +14,7 @@ void stShadow::eraseShadowObject(nw4r::g3d::ScnMdl* model) {
     ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead());
     while (object) {
         ShadowObject* next = static_cast<ShadowObject*>(object->m_next);
-        if (object->unk8 == reinterpret_cast<u32>(model)) {
+        if (object->unk8 == (u32)model) {
             unk84.remove(object);
             unk90.addTail(object);
             break;
@@ -402,9 +404,15 @@ extern "C" void fn_27_228FD8(State* self, Model* model)
 }
 
 
-// HYPOTHESIS: stShadow::registGroundInfo (registers the shadow materials of every model of a ground); Ground::startup
-// still calls it under the fn_ name. Not exact (instruction order); kept because it is what emits the weak
-// Ground::getModelCount that the original object defines here.
+namespace nw4r { namespace g3d {
+struct ResDicData;
+class ResDic : public ResCommon<ResDicData> {
+public:
+    explicit ResDic(void* data) : ResCommon<ResDicData>(data) {}
+    void* operator[](const char*) const;
+};
+} }
+
 namespace jj_228C74 {
 struct GroundInfo {
     u8 collisionCheck : 1;
@@ -426,40 +434,35 @@ struct UserData {
     u32 size;
 };
 
-struct Dic {
-    void* data;
-};
-
 extern "C" UserData* GetResUserData__Q34nw4r3g3d6ResMatFv(nw4r::g3d::ResMat*);
-extern "C" UserDataEntry* __vc__Q34nw4r3g3d6ResDicCFPCc(Dic*, const char*);
 extern "C" s32 fn_27_228DF4(stShadow* shadow, GroundInfo* info);
 
+// Ground::startup registers the shadow materials of each model here.
 extern "C" s32 fn_27_228C74(stShadow* shadow, Ground* ground) {
-    s32 registered = 0;
     u32 modelCount = ground->getModelCount();
+    void* dicData;
+    s32 registered = 0;
     for (u32 i = 0; i < modelCount; i++) {
         nw4r::g3d::ResMdl mdl(*(void**)((u8*)ground->m_sceneModels[i] + 0xE8));
         for (u32 j = 0; j < mdl.GetResMatNumEntries(); j++) {
             nw4r::g3d::ResMat mat = mdl.GetResMat(j);
             UserData* userData = GetResUserData__Q34nw4r3g3d6ResMatFv(&mat);
             if (userData != NULL) {
-                void* dicData = userData + 1;
-                Dic dic;
-                dic.data = dicData;
-                UserDataEntry* entry = __vc__Q34nw4r3g3d6ResDicCFPCc(&dic, "shadow");
+                dicData = userData + 1;
+                const char* name = "shadow";
+                UserDataEntry* entry = (UserDataEntry*)nw4r::g3d::ResDic(dicData)[name];
                 if (entry != NULL) {
                     s32* value = entry->dataOffset != 0 ? (s32*)((u8*)entry + entry->dataOffset) : NULL;
                     s32 texIndex = *value;
                     if (texIndex >= 0) {
                         GroundInfo info;
                         info.ground = ground;
-                        info.used = 0;
                         info.modelIndex = i;
                         info.matIndex = j;
                         info.texIndex = texIndex;
-                        Dic checkDic;
-                        checkDic.data = dicData;
-                        if (__vc__Q34nw4r3g3d6ResDicCFPCc(&checkDic, "shadow_collision_check") != NULL) {
+                        info.used = 0;
+                        const char* check = "shadow_collision_check";
+                        if (nw4r::g3d::ResDic(dicData)[check] != NULL) {
                             info.collisionCheck = 1;
                         } else {
                             info.collisionCheck = 0;
@@ -473,4 +476,67 @@ extern "C" s32 fn_27_228C74(stShadow* shadow, Ground* ground) {
     }
     return registered;
 }
+}
+
+extern "C" u32 fn_80111C70(grCollision*, grCollisionLine*);
+extern const float lbl_27_rodata_3708[];
+
+// HYPOTHESIS: find the highest eligible floor beneath this shadow and remember its ground and model.
+int stShadow::fn_27_229644(ShadowObject* object) {
+    // BYTES: the original loads the bounds and height limits from one constant pool base.
+    const float* values = lbl_27_rodata_3708;
+    float top = values[5]; // 0.1
+    float best = values[4]; // -2000
+    float radius = object->unk18;
+    clAABBox2D bounds;
+    bounds.m_unk2 = object->unk10 - values[6]; // 110
+    bounds.m_unk4 = object->unk10 + top;
+    bounds.m_unk1 = object->unkC - radius;
+    bounds.m_unk3 = object->unkC + radius;
+    object->unk1c = 0xFFFF;
+    u32 other = object->unk30 & 1;
+
+    // The global list links each grCollision at its m_next field, at offset 0x30.
+    typedef nw4r::ut::LinkList<nw4r::ut::LinkListNode, 0> grCollisionNodeList;
+    grCollisionNodeList* const& list = (grCollisionNodeList*)&g_grCollisionList;
+    for (grCollisionNodeList::Iterator it = list->GetBeginIter(); it != list->GetEndIter(); ++it) {
+        u32 jointCount;
+        grCollisionJoint* joint;
+        grCollision* collision = (grCollision*)((u8*)&*it - 0x30);
+        if (!collision->m_isEnabled || (u32)collision == object->unk28)
+            continue;
+        jointCount = collision->m_jointLen;
+        float x = object->unkC;
+        float y = object->unk10;
+        for (u32 i = 0; i < jointCount; ++i) {
+            joint = collision->getJoint(i);
+            if (!joint->m_0x54_6 || !bounds.checkIntersect1(joint->m_aabBox))
+                continue;
+            u32 j;
+            u32 lineCount = joint->m_lineLen;
+            for (j = 0; j < lineCount; ++j) {
+                grCollisionLine* line = joint->getLine(j);
+                if (!line->m_isUnder || (other && !line->m_isTargetOther))
+                    continue;
+                grCollSegmentEx segment;
+                collision->getSegment(&segment, line, 0);
+                Vec2f& a = segment.m_segment.m_p0Pos;
+                Vec2f& b = segment.m_segment.m_p1Pos;
+                if (bounds.m_unk2 > psMax(a.m_y, b.m_y))
+                    continue;
+                if (a.m_x < x && x <= b.m_x) {
+                    float height = a.m_y + (b.m_y - a.m_y) * ((x - a.m_x) / (b.m_x - a.m_x));
+                    if (values[3] + y > height && height > best) { // 5 units above the object
+                        object->unk1c = fn_80111C70(collision, line);
+                        best = height;
+                        if (joint->m_ground) {
+                            object->unk20 = joint->m_ground;
+                            object->unk24 = joint->_0x4E;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return 0;
 }

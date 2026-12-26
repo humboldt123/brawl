@@ -34,7 +34,7 @@ static inline void setDirectInfo(soDamageAttackerInfo* info, StageObject* attack
     info->m_directSoSubKind = attacker->soGetSubKind();
 }
 
-static inline void setIndirectInfo(soDamageAttackerInfo* info, Fighter* fighter) {
+static void setIndirectInfo(soDamageAttackerInfo* info, Fighter* fighter) {
     info->m_indirectTaskId = fighter->m_taskId;
     info->m_indirectTaskCategory = fighter->m_taskCategory;
     info->m_indirectSoKind = fighter->soGetKind();

@@ -17,6 +17,7 @@ public:
         Entry_BackCode = 4,         // the code of the Vault screen
     };
 
+    muProcFigure(MuObject** objs, nw4r::g3d::G3dObj** mdls) : muProcMenu(objs, mdls) { m_itemCount = Entry_Count; }
     virtual ~muProcFigure() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

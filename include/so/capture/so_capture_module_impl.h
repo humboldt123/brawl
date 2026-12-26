@@ -29,23 +29,16 @@ public:
     int m_node2;                        // 0x1C
     float unk20;                        // 0x20
     int m_motionOffset;                 // 0x24
-    float unk28;                        // 0x28
+    float m_captureDamage;              // 0x28: damage taken while captured
     bool m_sendCutEvent;                // 0x2C
-    u8 unk2D;                           // 0x2D
+    bool m_constraint;                  // 0x2D
     bool m_isThrown;                    // 0x2E
     bool m_updatePos;                   // 0x2F
     bool m_isReaction;                  // 0x30
-    u8 unk31;                           // 0x31
+    bool m_isDamageCut;                 // 0x31: damage broke the throw
     bool m_ignoreCatching;              // 0x32
 
     soCaptureModuleImpl(soModuleAccesser* moduleAccesser);
-    Vec2f getNodeOffset(bool);
-    virtual void captureCut(bool, bool constrained);
-    bool checkDamage(int);
-    bool checkDamageThrown();
-    void thrown();
-    void updatePosThrown();
-    void updateLRThrown();
     virtual ~soCaptureModuleImpl();
     virtual void activate();
     virtual void deactivate();
@@ -54,8 +47,18 @@ public:
     virtual bool isCapture();
     virtual int getCatchTaskId();
     virtual bool capture(int taskId, int status, bool constrain);
-    virtual bool check(StageObject* target, int, int);
+    virtual Vec2f getNodeOffset(bool global);
     virtual float getCatchPosY();
+    virtual void captureCut(bool cut, bool constrained);
+    virtual bool checkDamage(int status);
+    virtual bool checkDamageThrown();
+    virtual void thrown();
+    virtual bool isThrown();
+    virtual void updatePosThrown();
+    virtual void updateLRThrown();
+    virtual void thrownCut(bool constrained);
+    virtual bool check(StageObject* target, int, int);
+    virtual void setSendCutEvent(bool sendCutEvent);
     // The slots after soCaptureModule's, in table order.
     virtual void setCatchNode(int node);
     virtual void setUpdatePos(bool updatePos);

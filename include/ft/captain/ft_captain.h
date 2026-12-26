@@ -51,7 +51,7 @@ public:
     }
 };
 
-typedef soKineticModuleBuildConfigMediator<soKineticModuleGenericImpl, ftKineticMediatorImplT<ftCaptainKineticTransactor> > ftCaptainKineticModuleBuildConfig;
+typedef soKineticModuleBuildConfigMediator<soKineticModuleGenericImpl, FT_KINETIC_MEDIATOR_SPEED_T(ftCaptainKineticTransactor, ftCaptainKineticTransactor, ftKineticTransactor, ftKineticTransactHelper) > ftCaptainKineticModuleBuildConfig;
 
 class ftCaptainBuildConfig : public ftCommonBuildConfig {
 public:
@@ -81,11 +81,13 @@ public:
             Heaps::HeapType instHeap,
             Heaps::HeapType nwModelInstHeap,
             Heaps::HeapType nwMotionInstHeap);
-    virtual ~ftCaptain();
+    // BYTES: inline; the original emits it among the vtable's weak copies, and the destructor tree of the builder right after
+    // the constructor.
+    virtual ~ftCaptain() { }
     static float* getFalconKickParam();
     virtual void processUpdate();
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
-    virtual void notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventCollisionAttackFighter(float power, soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObj, int unk4);
     // The hooks the article mediator calls to start an article of the pool (HYPOTHESIS: names follow the module map).

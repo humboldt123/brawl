@@ -4,39 +4,6 @@
 #include <so/so_module_accesser.h>
 #include <so/so_value_accesser.h>
 
-// TODO: the position, status and hit-target queries (getHipPos, getCursorPos, the down-wait / smash-hold status
-// tests that sora_enemy calls by their REL names, getHitTarget...).
-
-soDamageModule* ftExternalValueAccesser::getDamageModule(Fighter* fighter) {
-    return &soExternalValueAccesser::getModuleAccesser(fighter)->getDamageModule();
-}
-
-soCollisionHitModule* ftExternalValueAccesser::getsoCollisionHitModule(Fighter* fighter) {
-    return &soExternalValueAccesser::getModuleAccesser(fighter)->getCollisionHitModule();
-}
-
-float ftExternalValueAccesser::getWeight(Fighter* fighter) {
-    return soValueAccesser::getConstantFloat(soExternalValueAccesser::getModuleAccesser(fighter), 0xbe1, 0);
-}
-
-// HYPOTHESIS: the cheer reaction (how strongly the audience reacts to the fighter) is a work float.
-float ftExternalValueAccesser::getReactionCheer(Fighter* fighter) {
-    return soExternalValueAccesser::getModuleAccesser(fighter)->getWorkManageModule().getFloat(0x1100000E);
-}
-
-int ftExternalValueAccesser::getMetroidNodeId() {
-    return 0xc9;
-}
-
-int ftExternalValueAccesser::getNodeIdFromHitNo(u8 hitNo) {
-    return hitNo + 0xcb;
-}
-
-// The audience table hangs off the common fighter data (word 0x40).
-u32* ftExternalValueAccesser::getAudienceData() {
-    return *reinterpret_cast<u32**>(&g_ftCommonData.dataCommon->unk40[0]);
-}
-
 // TODO: clean up, give variables real names
 namespace jj_14D19C {
 struct Vec3 {
@@ -172,7 +139,6 @@ struct Access {
 
 extern "C" Access* getModuleAccesser__23soExternalValueAccesserFP11StageObject(Fighter*);
 extern "C" float getConstantFloat__15soValueAccesserFP16soModuleAccesserUlUl(Access*, unsigned long, unsigned long);
-extern const float lbl_27_rodata_18E8;
 
 static inline Vec2 down(Ground* g) {
     Vec2 r = g->getDownPos(0);
@@ -188,7 +154,7 @@ extern "C" Vec3 getCursorPos__23ftExternalValueAccesserFP7Fighter(Fighter* fight
         s = k * s;
         if (acc->modules->kinetic->getSituation() == 1) {
             pos = acc->modules->posture->getPos2();
-            pos.y += lbl_27_rodata_18E8 * s;
+            pos.y += 2.0f * s;
         } else if (acc->modules->work->isFlag(0x12000038) == 1) {
             float a, b, c, d;
             acc->modules->ground->getRange(&a, &b, &c, &d, 0);
@@ -281,6 +247,21 @@ extern "C" void fn_27_14D418(void* self, void* arg) {
 }
 }
 
+// TODO: the position, status and hit-target queries (getHipPos, getCursorPos, the down-wait / smash-hold status
+// tests that sora_enemy calls by their REL names, getHitTarget...).
+
+soDamageModule* ftExternalValueAccesser::getDamageModule(Fighter* fighter) {
+    return &soExternalValueAccesser::getModuleAccesser(fighter)->getDamageModule();
+}
+
+soCollisionHitModule* ftExternalValueAccesser::getsoCollisionHitModule(Fighter* fighter) {
+    return &soExternalValueAccesser::getModuleAccesser(fighter)->getCollisionHitModule();
+}
+
+float ftExternalValueAccesser::getWeight(Fighter* fighter) {
+    return soValueAccesser::getConstantFloat(soExternalValueAccesser::getModuleAccesser(fighter), 0xbe1, 0);
+}
+
 // TODO: clean up, give variables real names
 namespace jj_14D4E4 {
 typedef unsigned int u32;
@@ -326,6 +307,10 @@ extern "C" u32 fn_27_14D4E4(void* self) {
 }
 }
 
+int ftExternalValueAccesser::getMetroidNodeId() {
+    return 0xc9;
+}
+
 // TODO: clean up, give variables real names
 namespace jj_14D530 {
 extern "C" unsigned int fn_27_14D530(unsigned int x)
@@ -363,16 +348,22 @@ no:
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_14D594 {
-extern "C" {
-void* getParamCommon__20ftCommonDataAccesserCFv(const void* self);
-extern unsigned char g_ftCommonDataAccesser[];
+int ftExternalValueAccesser::getNodeIdFromHitNo(u8 hitNo) {
+    return hitNo + 0xcb;
+}
 
-void* setFinal__7ftEntryFb() {
-    return *(void**)((unsigned char*)getParamCommon__20ftCommonDataAccesserCFv(g_ftCommonDataAccesser) + 0x234);
+int ftExternalValueAccesser::getNoDiscretionFinalCount() {
+    return g_ftCommonDataAccesser.getParamCommon()->noDiscretionFinalCount;
 }
+
+// HYPOTHESIS: the cheer reaction (how strongly the audience reacts to the fighter) is a work float.
+float ftExternalValueAccesser::getReactionCheer(Fighter* fighter) {
+    return soExternalValueAccesser::getModuleAccesser(fighter)->getWorkManageModule().getFloat(0x1100000E);
 }
+
+// The audience table hangs off the common fighter data (word 0x40).
+u32* ftExternalValueAccesser::getAudienceData() {
+    return *reinterpret_cast<u32**>(&g_ftCommonData.dataCommon->unk40[0]);
 }
 
 // TODO: clean up, give variables real names
@@ -621,4 +612,3 @@ extern "C" int fn_27_14D74C(Object_vptr_3c* obj) {
     return ((Access*)soExternalValueAccesser::getModuleAccesser((StageObject*)obj))->modules->m20->slot34(0) == 0;
 }
 }
-

@@ -51,6 +51,7 @@ inline const nw4r::math::VEC2& SoraCharacterRoll::TargetCursor::getScreenPositio
 inline int SoraCharacterRoll::ResultInfo::getGameCoinNum() const {
     return m_coinNum;
 }
+
 #pragma dont_inline reset
 
 
@@ -62,6 +63,7 @@ inline int SoraCharacterRoll::ResultInfo::getGameCoinNum() const {
 // GameGlobal::getCharaAppFlag() / getAssistAppFlag(): bit sets of the fighters / assist trophies that appeared
 // gmAddCoin(): adds coins to the coins of the player
 extern "C" void fn_80051440(int coins);
+
 // efScreen::cancelFill(frames, handle)
 // TODO: clean up: the screen fill handles are kept as u8 here (efScreen::cancelFill takes an efScreenHandle*).
 // ScnGroup::Construct(allocator, size, capacity)
@@ -80,6 +82,7 @@ class sndBgmRateSystem {
 public:
     void stopBGM(int frames);
 };
+
 extern sndBgmRateSystem* lbl_805A01D8;
 
 // ----- the names that scroll by -----
@@ -92,6 +95,7 @@ struct CrollKindInfo {
     int m_count;                    // how many entries the list can have
     const char** m_names;           // the names (credits) of the entries
 };
+
 static CrollKindInfo sKindInfo[5] = {
     {47, sFighterNames}, {28, sAssistNames}, {32, sPokemonNames}, {4, sItemNames}, {630, sTrophyNames},
 };
@@ -106,7 +110,9 @@ static u8 sRollFighterId[48] = {
 // The fighters that share one slot of the select screen (Pokemon Trainer's three, the Ice Climbers, Zero Suit Samus and
 // Sheik...): when one of the family is chosen the whole family is listed in the roll.
 static int sFamilyZelda[2] = {0x0D, 0x0E};
+
 static int sFamilyPopo[2] = {0x03, 0x17};
+
 static int sFamilyTrainer[4] = {0x1B, 0x1C, 0x1D, 0x1E};
 
 // How many coins the shots are worth, by the difficulty (0 - 4).
@@ -122,6 +128,7 @@ struct CrollRowLayout {
     float m_scalePicture;
     float m_scaleText;
 };
+
 static CrollRowLayout sRowLayout[5] = {
     {2, -85.0f, 105.0f, 36.0f, 0.2f, 0.24000001f}, {2, -85.0f, 105.0f, 30.0f, 0.2f, 0.24000001f},
     {3, -90.0f, 65.0f, 24.0f, 0.2f, 0.2f},         {3, -95.0f, 70.0f, 24.0f, 0.2f, 0.2f},
@@ -134,15 +141,151 @@ static const char* sDigitMaterials[10] = {
     "NumCoin1", "NumCoin2", "NumCoin3", "NumCoin4",
 };
 
-// The speed of the roll at the start of each list (the roll gets faster as it goes).
-static float sScrollSpeed[7] = {-1.3f, -1.3f, -1.4f, -1.5f, -1.6f, -1.7f, -3.0f};
-
-// The names of the pictures of the lists.
-static const char* sResTexFormat[5] = {
-    "ChrRollFighter.%02d", "ChrRollAssist.%02d", "ChrRollPokemon.%02d", "ChrRollItem.%02d", "ChrRollFigure.%02d",
-};
 extern int sKindCount[5];
-static int sKindFirstBit[5] = {0, 47, 75, 107, 111};
+extern int sKindFirstBit[5];
+
+// ----- the stage -----
+
+stCharacterRoll* stCharacterRoll::create() {
+    return new (Heaps::StageInstance) stCharacterRoll();
+}
+
+bool stCharacterRoll::isEnd() {
+    return m_state == 4;
+}
+
+stCharacterRoll::stCharacterRoll() : stMelee("stCharacterRoll", Stages::CharacterRoll) {
+    m_resFile = nw4r::g3d::ResFile(static_cast<void*>(NULL));
+    m_anmCamera = nw4r::g3d::ResAnmCamera();
+    m_scnGroup = NULL;
+    m_scnProc = NULL;
+    m_grWorld = NULL;
+    m_fillId = -1;
+    m_state = 0;
+    m_isSkip = 0;
+    m_panelState = 0;
+    m_cursor = NULL;
+    m_pictures = NULL;
+    m_texts = NULL;
+    m_panels = NULL;
+    m_result = NULL;
+    m_numShown = 0;
+    m_unk224 = 0;
+    m_numPanels = 0;
+}
+
+// The fill of the screen that the result requested is taken back when it goes away.
+inline SoraCharacterRoll::ResultInfo::~ResultInfo() {
+    if ((m_flags & 2) != 0) {
+        efScreenHandle id = m_fillHandle;
+        g_efScreen->cancelFill(&id, 0.0f);
+        m_flags &= ~2;
+    }
+}
+
+// ----- the result of the minigame -----
+
+
+// Shows the digits of the result (0 - 9, 10 = nothing, 11 = the empty slot) in the ten digit slots of the result screen: the
+// hits (3), the entries that were on the roll (3) and the coins (4), without leading zeros. The last `numSpinning` digits
+// still spin (they are random); all slots are empty when it is negative.
+inline void SoraCharacterRoll::ResultInfo::setDigits(int numSpinning) {
+    int digits[10];
+    int numEntries = m_numEntries;
+    int hits = m_hits;
+    int coinNum = m_coinNum;
+    if (numSpinning < 0) {
+        for (int i = 0; i < 10; i++) {
+            digits[i] = 11;
+        }
+    } else {
+        digits[0] = (hits >= 100) ? (hits / 100) % 10 : 10;
+        digits[1] = (hits >= 10) ? (hits / 10) % 10 : 10;
+        digits[2] = (hits >= 0) ? hits % 10 : 10;
+        digits[3] = (numEntries >= 100) ? (numEntries / 100) % 10 : 10;
+        digits[4] = (numEntries >= 10) ? (numEntries / 10) % 10 : 10;
+        digits[5] = (numEntries >= 0) ? numEntries % 10 : 10;
+        digits[6] = (coinNum >= 1000) ? (coinNum / 1000) % 10 : 10;
+        digits[7] = (coinNum >= 100) ? (coinNum / 100) % 10 : 10;
+        digits[8] = (coinNum >= 10) ? (coinNum / 10) % 10 : 10;
+        digits[9] = (coinNum >= 0) ? coinNum % 10 : 10;
+        if (numSpinning > 10) {
+            numSpinning = 10;
+        }
+        for (int i = 10 - numSpinning; i < 10; i++) {
+            digits[i] = rand() % 10;
+        }
+    }
+    for (int i = 0; i < 10; i++) {
+        nw4r::g3d::ResTexObjData* tex = m_matTex[i].ptr();
+        nw4r::g3d::ResTlutObjData* clr = m_matClr[i].ptr();
+        if (tex != NULL && clr != NULL) {
+            tex->m_texObjs[0] = m_digitTex[digits[i]];
+            clr->m_tlutObjs[0] = m_digitTlut[digits[i]];
+        }
+    }
+}
+
+// Requests the fade to black of the result screen, once.
+inline void SoraCharacterRoll::ResultInfo::fadeOut(float frames) {
+    if ((m_flags & 2) == 0) {
+        m_flags |= 2;
+        GXColor color;
+        color.r = color.g = color.b = 0;
+        color.a = 0xFF;
+        GXColor black = color;
+        m_fillId = (u32)g_efScreen->requestFill(frames, 8, 0xF0, &black) >> 24;
+    }
+}
+
+stCharacterRoll::~stCharacterRoll() {
+    if (m_panels != NULL) {
+        delete[] m_panels;
+        m_panels = NULL;
+    }
+    if (m_pictures != NULL) {
+        delete[] m_pictures;
+        m_pictures = NULL;
+    }
+    if (m_texts != NULL) {
+        delete[] m_texts;
+        m_texts = NULL;
+    }
+    if (m_cursor != NULL) {
+        delete m_cursor;
+        m_cursor = NULL;
+    }
+    if (m_result != NULL) {
+        delete m_result;
+        m_result = NULL;
+    }
+    if (m_scnProc != NULL) {
+        reinterpret_cast<nw4r::g3d::G3dObj*>(m_scnProc)->Destroy();
+        m_scnProc = NULL;
+    }
+    if (m_scnGroup != NULL) {
+        m_scnGroup->Destroy();
+        m_scnGroup = NULL;
+    }
+    releaseArchive();
+    setSkipMode(false);
+}
+
+SoraCharacterRoll::CharacterPanel::~CharacterPanel() {
+}
+
+bool stCharacterRoll::loading() {
+    return true;
+}
+
+static inline float crollScreenH(u8* cam) {
+    return *reinterpret_cast<float*>(cam + 0x120);
+}
+
+// The size of the screen in the units of the cursor.
+static inline float crollScreenW(u8* cam) {
+    return *reinterpret_cast<float*>(cam + 0x11C);
+}
 
 // ----- small helpers -----
 
@@ -150,51 +293,574 @@ static int sKindFirstBit[5] = {0, 47, 75, 107, 111};
 static inline u8* crollCamera() {
     return reinterpret_cast<u8*>(gfCameraManager::getManager());
 }
+
 static inline Vec3f* crollCamPos(u8* cam) {
     return reinterpret_cast<Vec3f*>(cam + 0x6C);
 }
+
 static inline Vec3f* crollCamDir(u8* cam) {
     return reinterpret_cast<Vec3f*>(cam + 0x78);
 }
+
 static inline float crollCamDepth(u8* cam) {
     return *reinterpret_cast<float*>(cam + 0xCC);
 }
+
 static inline u8* crollMenuBytes() {
     return reinterpret_cast<u8*>(g_GameGlobal->getGlobalRecordMenuDatap());
 }
+
 static inline u8* crollResultBytes() {
     return reinterpret_cast<u8*>(g_GameGlobal->m_resultInfo);
 }
 
-// The size of the screen in the units of the cursor.
-static inline float crollScreenW(u8* cam) {
-    return *reinterpret_cast<float*>(cam + 0x11C);
-}
-static inline float crollScreenH(u8* cam) {
-    return *reinterpret_cast<float*>(cam + 0x120);
-}
+// MATCH-ONLY: createObj reads its tables and names through one pooled .data base but every number through its own symbol.
+extern const float lbl_90_rodata_0;  // 0.0f
+
+extern const float lbl_90_rodata_8;  // 16.0f
+
+extern const float lbl_90_rodata_C;  // 0.5f
+
+extern const float lbl_90_rodata_10; // 1.0f
+
+extern const float lbl_90_rodata_14; // 0.75f
+
+extern const float lbl_90_rodata_18; // 0.00018248174f
+
+extern const float lbl_90_rodata_1C; // 0.00390625f
+// MATCH-ONLY: these names stand behind the vtables in the original and are not read through the pooled base.
+extern const char lbl_90_data_2E40[]; // "coin40_120"
+extern const char lbl_90_data_2E4C[]; // "coin40_120"
+extern const char lbl_90_data_2E58[]; // "ResultNumD"
+extern const char lbl_90_data_2E64[]; // "ResultNumN"
+extern const char lbl_90_data_2E70[]; // "ResultNum%d"
 
 // The matrix of a model that hangs in front of the camera: it looks the way the camera looks, is 1/256 as big and sits
 // where the camera looks at, at a distance of the depth of the camera.
-static void crollPlaceInFrontOfCamera(grMadein* model) {
-    u8* cam = crollCamera();
-    Vec3f* pos = crollCamPos(cam);
-    Vec3f* dir = crollCamDir(cam);
-    float scale = crollCamDepth(cam) * 0.00390625f;
-    Vec3f target;
-    target.m_x = pos->m_x + dir->m_x * scale;
-    target.m_y = pos->m_y + dir->m_y * scale;
-    target.m_z = pos->m_z + dir->m_z * scale;
-    Mtx rotation;
-    Mtx result;
-    PSMTXCopy(*reinterpret_cast<Mtx*>(cam + 0x30), rotation);
-    PSMTXScaleApply(rotation, result, 0.00390625f, 0.00390625f, 0.00390625f);
-    result[0][3] = target.m_x;
-    result[1][3] = target.m_y;
-    result[2][3] = target.m_z;
-    model->setMatrix(reinterpret_cast<Matrix*>(result), true);
+static inline void crollPlaceInFrontOfCamera(grMadein* const& model) {
+    const gfCamera* camera = &gfCameraManager::getManager()->m_cameras[0];
+    nw4r::math::VEC3 pos;
+    pos.x = camera->m_centerPos.m_x;
+    pos.y = camera->m_centerPos.m_y;
+    pos.z = camera->m_centerPos.m_z;
+    nw4r::math::VEC3 dir;
+    dir.x = camera->m_direction.m_x;
+    dir.y = camera->m_direction.m_y;
+    dir.z = camera->m_direction.m_z;
+    float depth = camera->unkCC;
+    nw4r::math::VEC3 trans;
+    trans = pos + dir * (lbl_90_rodata_1C * depth);
+    nw4r::math::_MTX34 inverseView = camera->m_inverseViewMatrix;
+    nw4r::math::VEC3 scale(lbl_90_rodata_1C, lbl_90_rodata_1C, lbl_90_rodata_1C);
+    nw4r::math::MTX34 mtx;
+    PSMTXScaleApply(inverseView.m, mtx, scale.x, scale.y, scale.z);
+    mtx._03 = trans.x;
+    mtx._13 = trans.y;
+    mtx._23 = trans.z;
+    model->setMatrix(reinterpret_cast<Matrix*>(&mtx), true);
 }
 
+// Plays a motion of the cursor model once (loop == false) or for ever (loop == true), unless it plays already.
+inline void SoraCharacterRoll::TargetCursor::playMotion(int index, bool loop) {
+    grMadein* cursor = m_cursor;
+    if (cursor != NULL && (m_motion != index || (m_flags & Flag_Motion) == 0)) {
+        m_motion = index;
+        m_flags |= Flag_Motion;
+        cursor->setMotion(index);
+        if (loop) {
+            cursor->startEntityAutoLoop();
+        } else {
+            cursor->startEntity();
+        }
+    }
+}
+
+// The cursor stays inside the screen with a margin of 16 and starts in the middle of it.
+inline SoraCharacterRoll::TargetCursor::TargetCursor(grMadein* cursor, grMadein* beamL, grMadein* beamR)
+    : m_cursor(cursor), m_charge(lbl_90_rodata_0), m_beamCount(0), m_motion(-1), m_flags(0) {
+    m_beamL = beamL;
+    m_beamR = beamR;
+    const gfCamera* camera = &gfCameraManager::getManager()->m_cameras[0];
+    float viewport[6] = { camera->m_viewportX, camera->m_viewportY, camera->m_viewportWidth, camera->m_viewportHeight,
+                          camera->m_viewportNear, camera->m_viewportFar };
+    nw4r::math::VEC2 screenMin(lbl_90_rodata_8, lbl_90_rodata_8);
+    nw4r::math::VEC2 screenMax(viewport[2] - lbl_90_rodata_8, viewport[3] - lbl_90_rodata_8);
+    nw4r::math::VEC2 half(lbl_90_rodata_C * screenMax.x, lbl_90_rodata_C * screenMax.y);
+    nw4r::math::VEC2 center = half;
+    m_screenMin = screenMin;
+    m_screenMax = screenMax;
+    m_screenPos = center;
+    if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
+        m_speed = lbl_90_rodata_10;
+    } else {
+        m_speed = lbl_90_rodata_14;
+    }
+}
+
+// ----- textures of the stage file -----
+
+// Whether the texture uses a palette (color indexed format).
+static inline bool crollIsCIFmt(const nw4r::g3d::ResTex& tex) {
+    return (*reinterpret_cast<const u32*>(reinterpret_cast<const u8*>(tex.ptr()) + 0x18) & 1) != 0;
+}
+
+// Fills a texture object from a texture of the stage file.
+static void crollInitTexObj(GXTexObj* obj, const nw4r::g3d::ResTex& tex) {
+    GXBool mipmap;
+    u16 width;
+    u16 height;
+    void* data;
+    GXCITexFmt ciFormat;
+    GXTexFmt format;
+    float minLod;
+    float maxLod;
+    if (crollIsCIFmt(tex)) {
+        tex.GetTexObjCIParam(&data, &width, &height, &ciFormat, &minLod, &maxLod, &mipmap);
+        GXInitTexObjCI(obj, data, width, height, static_cast<GXTexFmt>(ciFormat), GX_CLAMP, GX_CLAMP, mipmap, 0);
+    } else {
+        tex.GetTexObjParam(&data, &width, &height, &format, &minLod, &maxLod, &mipmap);
+        GXInitTexObj(obj, data, width, height, format, GX_CLAMP, GX_CLAMP, mipmap);
+    }
+    if (mipmap != 0) {
+        GXInitTexObjLOD(obj, GX_LIN_MIP_NEAR, GX_LINEAR, minLod, maxLod, 0.0f, 0, 0, GX_ANISO_1);
+    } else {
+        GXInitTexObjLOD(obj, GX_LINEAR, GX_LINEAR, minLod, maxLod, 0.0f, 0, 0, GX_ANISO_1);
+    }
+}
+
+// Fills a palette object from the palette of a texture.
+static void crollInitTlutObj(GXTlutObj* obj, const nw4r::g3d::ResPltt& pltt) {
+    const nw4r::g3d::ResPlttData& data = pltt.ref();
+    u16 num = data.m_numEntries;
+    GXTlutFmt format = static_cast<GXTlutFmt>(data.m_format);
+    void* colors;
+    if (data.m_dataOffset != 0) {
+        colors = reinterpret_cast<u8*>(pltt.ptr()) + data.m_dataOffset;
+    } else {
+        colors = NULL;
+    }
+    GXInitTlutObj(obj, colors, format, num);
+}
+
+inline SoraCharacterRoll::ResultInfo::ResultInfo(grMadein* model, int numEntries)
+    : m_model(model), m_flags(0), m_numEntries(numEntries), m_hits(0), m_score(0), m_coinNum(0), m_state(0), m_timer(lbl_90_rodata_0) {
+    for (int i = 0; i < 16; i++) {
+        m_coinPool.m_used[i] = 0;
+    }
+    m_coinPool.m_count = 0;
+    m_fillId = -1;
+    crollPlaceInFrontOfCamera(m_model);
+    fadeOut(lbl_90_rodata_0);
+}
+
+#pragma pool_data on
+// Builds the stage: the models (background, cursor, beams, result screen), the camera, the cursor, the panels and the draw
+// object that draws the roll.
+// MATCH-ONLY: the pool_data pragma around this function; its tables are read through one pooled base in the original.
+void stCharacterRoll::createObj() {
+    memset(&m_numTotal, 0, 0xFC);
+    gmResultInfo* resultInfo = g_GameGlobal->m_resultInfo;
+    int numPlayers = 0;
+    for (int i = 0; i < 2; i++) {
+        const gmPlayerResultInfo& player = resultInfo->m_playersResultInfo[i];
+        if (numPlayers > 0 && player.m_state != 0) {
+            continue;
+        }
+        int kind = player.m_characterKind;
+        if ((kind < 0 || kind > 0x2D) && numPlayers > 0) {
+            continue;
+        }
+        m_players[numPlayers] = kind;
+        int controllerNo = player.m_controllerNo;
+        m_fighterNo[numPlayers] = (controllerNo == 0) ? 0 : controllerNo - 1;
+        numPlayers++;
+    }
+    m_numPlayers = numPlayers;
+    testStageParamInit(m_fileData, 10);
+
+    m_grWorld = grMadein::create(0, "", "grCharaRollWorldModel", Heaps::StageInstance);
+    if (m_grWorld != NULL) {
+        addGround(m_grWorld);
+        m_grWorld->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grWorld->initializeEntity();
+        m_grWorld->startEntityAutoLoop();
+    }
+    m_grTarget = grMadein::create(1, "", "grCharaRollTargetModel", Heaps::StageInstance);
+    if (m_grTarget != NULL) {
+        addGround(m_grTarget);
+        m_grTarget->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grTarget->initializeEntity();
+        m_grTarget->switchToMatrix();
+    }
+    m_grBeamL = grMadein::create(2, "", "grCharaRollBeamLModel", Heaps::StageInstance);
+    if (m_grBeamL != NULL) {
+        addGround(m_grBeamL);
+        m_grBeamL->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grBeamL->initializeEntity();
+        m_grBeamL->switchToMatrix();
+    }
+    m_grBeamR = grMadein::create(3, "", "grCharaRollBeamRModel", Heaps::StageInstance);
+    if (m_grBeamR != NULL) {
+        addGround(m_grBeamR);
+        m_grBeamR->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grBeamR->initializeEntity();
+        m_grBeamR->switchToMatrix();
+    }
+    m_grResult = grMadein::create(4, "", "grResultModel", Heaps::StageInstance);
+    if (m_grResult != NULL) {
+        addGround(m_grResult);
+        m_grResult->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grResult->initializeEntity();
+        m_grResult->switchToMatrix();
+    }
+
+    m_resFile = nw4r::g3d::ResFile(m_fileData->getData(Data_Type_Tex, 0, 0xFFFE));
+    initCameraParam();
+    // the camera animation of the stage file (there is one for each of the two screen shapes)
+    nw4r::g3d::ResFileData* sceneData =
+        static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, static_cast<u16>(!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen), 0xFFFE));
+    registScnAnim(sceneData, 0);
+    g_cmAIController->unk94_10 = false;
+    nw4r::g3d::ResFile sceneFile(sceneData);
+    nw4r::g3d::ResAnmScn anmScn = sceneFile.GetResAnmScn(0);
+    if (HasResAnmCamera__Q34nw4r3g3d9ResAnmScnCFv(&anmScn)) {
+        m_anmCamera = GetResAnmCamera__Q34nw4r3g3d9ResAnmScnCFi(&anmScn, 0);
+        setSceneCamera();
+    }
+    m_cameraInput = -1;
+
+    m_cursor = new (Heaps::StageInstance) SoraCharacterRoll::TargetCursor(m_grTarget, m_grBeamL, m_grBeamR);
+
+    // The panels: a picture and a name for every entry that is shown, and the five titles.
+    int numShown = initResTexFlags();
+    m_numShown = numShown;
+    if (numShown > 0) {
+        m_numPanels = numShown + 5;
+        m_pictures = new (Heaps::StageInstance) SoraCharacterRoll::CharacterPanel[numShown];
+        m_texts = new (Heaps::StageInstance) SoraCharacterRoll::NamePanel[m_numPanels];
+        m_panels = new (Heaps::StageInstance) SoraCharacterRoll::MovePanel[m_numPanels];
+        m_panelState = 1;
+    }
+    float scale = (m_scrollStart - m_scrollEnd) * lbl_90_rodata_18;
+    scale = nw4r::math::FSelect(scale - lbl_90_rodata_C, scale, lbl_90_rodata_C);
+    m_scrollScale = nw4r::math::FSelect(scale - lbl_90_rodata_10, lbl_90_rodata_10, scale);
+
+    // The result screen: the digits are textures that are put into the materials of the model.
+    SoraCharacterRoll::ResultInfo* info = new (Heaps::StageInstance) SoraCharacterRoll::ResultInfo(m_grResult, m_numShown);
+    m_result = info;
+    for (int i = 0; i < 12; i++) {
+        char name[0x20];
+        if (i < 10) {
+            sprintf(name, lbl_90_data_2E70, i);
+        } else if (i == 10) {
+            sprintf(name, lbl_90_data_2E64);
+        } else {
+            sprintf(name, lbl_90_data_2E58);
+        }
+        nw4r::g3d::ResTex tex = m_resFile.GetResTex(name);
+        nw4r::g3d::ResPltt pltt = m_resFile.GetResPltt(name);
+        crollInitTexObj(&info->m_digitTex[i], tex);
+        crollInitTlutObj(&info->m_digitTlut[i], pltt);
+    }
+    u8* modelObject = **reinterpret_cast<u8***>(reinterpret_cast<u8*>(info->m_model) + 0x44);
+    nw4r::g3d::ResMdl resMdl(*reinterpret_cast<void**>(modelObject + 0xE8));
+    for (int i = 0; i < 10; i++) {
+        nw4r::g3d::ResMat mat = resMdl.GetResMat(sDigitMaterials[i]);
+        info->m_matTex[i] = nw4r::g3d::ResCommon<nw4r::g3d::ResTexObjData>(reinterpret_cast<u8*>(mat.ptr()) + 0x3C);
+        info->m_matClr[i] = nw4r::g3d::ResCommon<nw4r::g3d::ResTlutObjData>(reinterpret_cast<u8*>(mat.ptr()) + 0x140);
+    }
+    nw4r::g3d::ResTex coinTex = m_resFile.GetResTex(lbl_90_data_2E4C);
+    nw4r::g3d::ResPltt coinPltt = m_resFile.GetResPltt(lbl_90_data_2E40);
+    crollInitTexObj(&info->m_coinTex, coinTex);
+    crollInitTlutObj(&info->m_coinTlut, coinPltt);
+
+    // The draw object that draws the roll.
+    m_scnGroup = static_cast<nw4r::g3d::G3dObj*>(fn_801AB6CC(gfHeapManager::getMEMAllocator(Heaps::StageInstance), NULL, 1));
+    g_gfSceneRoot->add(static_cast<gfSceneRoot::LayerType>(2), reinterpret_cast<nw4r::g3d::ScnMdl*>(m_scnGroup));
+    m_scnProc = nw4r::g3d::ScnProc::Construct(gfHeapManager::getMEMAllocator(Heaps::StageInstance), NULL, scnProcCallback, false, true);
+    m_scnProc->SetUserData(this);
+    nw4r::g3d::ScnGroup* group = reinterpret_cast<nw4r::g3d::ScnGroup*>(m_scnGroup);
+    group->Insert(group->Size(), m_scnProc);
+}
+
+#pragma pool_data off
+SoraCharacterRoll::NamePanel::NamePanel() : m_name(NULL) {
+}
+
+// ----- the panels that move along with the roll -----
+
+SoraCharacterRoll::MovePanel::MovePanel() {
+    m_picture = NULL;
+    m_text = NULL;
+    m_flagsStart = 0;
+    m_flags = 0;
+    m_hitDistance = 3.4028235e+38f;
+    m_isHit = false;
+    m_flashTimer = 0.0f;
+}
+
+SoraCharacterRoll::NamePanel::~NamePanel() {
+    if (m_tex.m_buffer != NULL) {
+        m_tex.freeTexObj();
+    }
+}
+
+void SoraCharacterRoll::TargetCursor::on() {
+    if ((m_flags & Flag_On) == 0) {
+        grMadein* cursor = m_cursor;
+        if (cursor != NULL) {
+            if (m_motion != 0 || (m_flags & Flag_Motion) == 0) {
+                m_motion = 0;
+                m_flags |= Flag_Motion;
+                cursor->setMotion(0);
+                cursor->startEntityAutoLoop();
+            }
+        }
+        if (m_beamL != NULL && (m_flags & Flag_BeamL) != 0) {
+            m_flags &= ~Flag_BeamL;
+            m_beamL->endEntity();
+        }
+        if (m_beamR != NULL && (m_flags & Flag_BeamR) != 0) {
+            m_flags &= ~Flag_BeamR;
+            m_beamR->endEntity();
+        }
+        m_flags |= Flag_On;
+    }
+    m_charge = 100.0f;
+}
+
+void SoraCharacterRoll::ResultInfo::reset() {
+    m_hits = 0;
+    m_score = 0;
+    m_coinNum = 0;
+    m_timer = 0.0f;
+    m_state = 0;
+    setDigits(-1);
+    for (int i = 0; i < 16; i++) {
+        m_coinPool.m_used[i] = 0;
+    }
+    m_coinPool.m_count = 0;
+    if ((m_flags & 1) != 0) {
+        m_flags &= ~1;
+        if (m_model != NULL) {
+            m_model->endEntity();
+        }
+    }
+    fadeOut(0.0f);
+}
+
+void SoraCharacterRoll::ResultInfo::start() {
+    if ((m_flags & 2) != 0) {
+        u8 id = m_fillId;
+        g_efScreen->cancelFill(reinterpret_cast<efScreenHandle*>(&id), 30.0f);
+        m_flags &= ~2;
+    }
+}
+
+// Fast forward on / off: the roll scrolls four times as fast and the screen is darkened.
+inline void stCharacterRoll::setSkipMode(bool isSkip) {
+    // HYPOTHESIS: the flag is normalized to 1 before it is compared
+    if (isSkip) {
+        isSkip = true;
+    }
+    int skip = isSkip;
+    if (m_isSkip != skip) {
+        m_isSkip = skip;
+        if (skip == 0) {
+            u8 id = m_fillId;
+            g_efScreen->cancelFill(reinterpret_cast<efScreenHandle*>(&id), 10.0f);
+        } else {
+            GXColor tmp;
+            tmp.b = 0;
+            tmp.g = 0;
+            tmp.r = 0;
+
+            tmp.a = 0x80;
+            GXColor dark = tmp;
+
+            m_fillId = (u32)g_efScreen->requestFill(10.0f, 4, 0x80, &dark) >> 24;
+        }
+    }
+}
+
+// Puts the camera of the stage where the camera animation of the stage file has it.
+// MATCH-ONLY: the unit's literal pool is not reproduced in the source yet; these constants are read from the original's
+// data labels.
+extern const float lbl_90_rodata_28; // -1.3f
+
+extern const float lbl_90_rodata_34; // 0.017453292f
+
+void stCharacterRoll::setSceneCamera() {
+    gfCameraManager* manager = gfCameraManager::getManager();
+    u8* cam = reinterpret_cast<u8*>(manager);
+    g_cmAIController->unk94_10 = false;
+    if (manager != NULL) {
+        if (m_anmCamera.IsValid()) {
+            nw4r::g3d::CameraAnmResult result;
+            m_anmCamera.GetAnmResult(&result, 0.0f);
+            u16* flags = reinterpret_cast<u16*>(cam + 0xFA);
+            if ((m_anmCamera.ref().m_flags & 1) == 0) {
+                *reinterpret_cast<u16*>(cam + 0xF8) = 0x22;
+                nw4r::math::VEC2 target;
+                target.x = result.m_targetX;
+                target.y = result.m_targetY;
+                *(float*)(cam + 0xC0) = target.x;
+                *(float*)(cam + 0xC4) = target.y;
+            } else {
+                *reinterpret_cast<u16*>(cam + 0xF8) = 0x43;
+                *reinterpret_cast<float*>(cam + 0x60) = result.m_targetX;
+                *reinterpret_cast<float*>(cam + 0x64) = result.m_targetY;
+                *reinterpret_cast<float*>(cam + 0x68) = result.m_targetZ;
+                u16 old = *flags;
+                *flags = old | 2;
+                *reinterpret_cast<float*>(cam + 0xC8) = -result.m_twist;
+                *flags = old | 0x42;
+            }
+            *reinterpret_cast<float*>(cam + 0x6C) = result.m_posX;
+            *reinterpret_cast<float*>(cam + 0x70) = result.m_posY;
+            *reinterpret_cast<float*>(cam + 0x74) = result.m_posZ;
+            *reinterpret_cast<float*>(cam + 0xDC) = result.m_near;
+            *reinterpret_cast<float*>(cam + 0xE0) = result.m_far;
+            *(float*)(cam + 0xD0) = lbl_90_rodata_34 * result.m_fovy;
+            *reinterpret_cast<float*>(cam + 0xD4) = 1.0f;
+            reinterpret_cast<gfCamera*>(cam)->calc();
+        }
+    }
+}
+
+// The speed of the roll at the start of each list (the roll gets faster as it goes).
+static float sScrollSpeed[7] = {-1.3f, -1.3f, -1.4f, -1.5f, -1.6f, -1.7f, -3.0f};
+
+#pragma dont_inline on
+// The speed of the roll depends on where it is: it is faster in the later lists (the speed between two lists is blended).
+void stCharacterRoll::ctrlScroll(float deltaFrame) {
+    float pos = m_scroll.y;
+    int list;
+    for (list = 5; list > 1; list--) {
+        if (pos <= m_scrollKey[list]) {
+            break;
+        }
+    }
+
+    float rate = (m_scroll.y - m_scrollKey[list]) / (m_scrollKey[list + 1] - m_scrollKey[list]);
+    float speed = sScrollSpeed[list] + rate * (sScrollSpeed[list + 1] - sScrollSpeed[list]);
+
+    m_scrollSpeed = speed;
+    float step = deltaFrame * (speed * m_scrollScale);
+    if (m_isSkip != 0) {
+        step *= 4.0f;
+
+    }
+    m_scroll.y = m_scroll.y + step;
+}
+
+#pragma dont_inline reset
+static int crollCameraInput(CameraController* controller);
+
+#pragma dont_inline on
+// The state machine of the roll: 0 = set up, 1 = start, 2 = the roll plays, 3 = the result, 4 = over.
+void stCharacterRoll::update(float deltaFrame) {
+    gfPadStatus pad;
+    gfPadStatus::gfPadGetSysStatus(0xF0, &pad);
+    int previous = m_cameraInput;
+    int input = crollCameraInput(CameraController::getInstance());
+    if (previous != input) {
+        m_cameraInput = input;
+        if (input == 2) {
+            setSceneCamera();
+        }
+    }
+    nw4r::math::QUAT quat;
+    SoraCharacterRoll::TargetCursor::getScreenQuat(quat);
+    nw4r::math::QUATToMTX34(&m_mtxCursor, &quat);
+
+    switch (m_state) {
+    case 0:
+        m_scroll = nw4r::math::VEC3(0.0f, m_scrollStart + 60.0f, 0.0f);
+        m_unk308 = 0;
+        m_scrollSpeed = lbl_90_rodata_28;
+        m_result->reset();
+        if (m_panelState == 2) {
+            m_state = 1;
+        }
+        break;
+    case 1: {
+        m_cursor->on();
+        m_result->start();
+        m_state = 2;
+        nw4r::math::VEC3 scroll(m_scroll);
+        ctrlScroll(0.0f);
+        for (int i = 0; i < m_numPanels; i++) {
+            m_panels[i].update(0.0f, scroll, m_mtxCursor, m_result);
+        }
+        break;
+    }
+    case 2:
+        if (m_panelState == 2) {
+            m_panelState = 3;
+        }
+        if (pad.bitcheckEdgeOn(0x181000)) {
+            setSkipMode((m_isSkip + 1U) & 1);
+        }
+        ctrlScroll(deltaFrame);
+        if (m_panelState == 3) {
+            nw4r::math::VEC3 scroll(m_scroll);
+            // the panel that the ray hits first is the target
+            float nearest = 3.4028235e+38f;
+            u32 target = 0xFFFFFFFF;
+            for (int i = 0; i < m_numPanels; i++) {
+                if (m_panels[i].m_isHit) {
+                    float distance = m_panels[i].m_hitDistance;
+                    if (distance < nearest) {
+                        nearest = distance;
+                        target = i;
+                    }
+                }
+            }
+            if (static_cast<int>(target) >= 0 && m_cursor->isShoot()) {
+                m_panels[target].m_flags |= SoraCharacterRoll::MovePanel::Flag_Shot;
+            }
+            for (int i = 0; i < m_numPanels; i++) {
+                m_panels[i].update(deltaFrame, scroll, m_mtxCursor, m_result);
+            }
+            m_cursor->onTarget(static_cast<int>(target) >= 0);
+            m_cursor->update(deltaFrame, pad);
+            m_result->updateCoin(deltaFrame);
+        }
+        if (m_scroll.y < m_scrollEnd - 240.0f) {
+            setSkipMode(false);
+            m_state = 3;
+            m_result->on();
+        }
+        break;
+    case 3:
+        m_cursor->update(deltaFrame, pad);
+        m_result->updateCoin(deltaFrame);
+        if (m_result->update(deltaFrame, pad)) {
+            fn_80051440(m_result->getGameCoinNum() * 10);
+            m_state = 4;
+        }
+        break;
+    case 4:
+        break;
+    }
+}
+
+// ----- small functions of the classes that the original calls instead of inlining -----
+
+// MATCH-ONLY: the pragma keeps the compiler from inlining them.
+
+// The pad of the system (a copy of what the pad system has read).
+int gfPadStatus::gfPadGetSysStatus(int index, gfPadStatus* dest) {
+    return g_gfPadSystem->getSysPadStatus(index, dest);
+}
+
+// The input of the camera controller (the kind of the camera that is on).
+static int crollCameraInput(CameraController* controller) {
+    return *reinterpret_cast<int*>(reinterpret_cast<u8*>(controller) + 0x40);
+}
+
+#pragma dont_inline reset
 // The rotation that turns the vector `from` to the vector `to` (both are normalized here). HYPOTHESIS: this is
 // nw4r::math::QUATMakeVectorRotation, which main.dol does not export under that name.
 static inline void crollMakeVectorRotation(nw4r::math::QUAT* quat, const nw4r::math::VEC3& from, const nw4r::math::VEC3& to) {
@@ -240,28 +906,183 @@ void SoraCharacterRoll::TargetCursor::getScreenQuat(nw4r::math::QUAT& quat) {
     crollMakeVectorRotation(&quat, nw4r::math::VEC3(0.0f, 0.0f, -1.0f), to);
 }
 
-void SoraCharacterRoll::TargetCursor::on() {
-    if ((m_flags & Flag_On) == 0) {
-        grMadein* cursor = m_cursor;
-        if (cursor != NULL) {
-            if (m_motion != 0 || (m_flags & Flag_Motion) == 0) {
-                m_motion = 0;
-                m_flags |= Flag_Motion;
-                cursor->setMotion(0);
-                cursor->startEntityAutoLoop();
-            }
+// Moves a panel along with the roll, places its picture and its name, and reacts to a shot.
+void SoraCharacterRoll::MovePanel::update(float deltaFrame, const nw4r::math::VEC3& scroll, const nw4r::math::MTX34& cameraRot,
+                                          ResultInfo* result) {
+    if ((m_flags & (Flag_FlashPicture | Flag_FlashText)) != 0) {
+        m_flashTimer += deltaFrame;
+        if (m_flashTimer >= 15.0f) {
+            m_flags &= ~(Flag_FlashPicture | Flag_FlashText);
         }
-        if (m_beamL != NULL && (m_flags & Flag_BeamL) != 0) {
-            m_flags &= ~Flag_BeamL;
-            m_beamL->endEntity();
-        }
-        if (m_beamR != NULL && (m_flags & Flag_BeamR) != 0) {
-            m_flags &= ~Flag_BeamR;
-            m_beamR->endEntity();
-        }
-        m_flags |= Flag_On;
     }
-    m_charge = 100.0f;
+    m_pos.x = m_x;
+    m_pos.y = m_y;
+    m_pos.z = 0.0f;
+    m_pos -= scroll;
+
+    // The trophies float down the roll in a wobble.
+    if ((m_flags & Flag_FallStep) != 0) {
+        m_floatPhase += m_floatSpeed * deltaFrame;
+    }
+    if ((m_flags & Flag_Fall) != 0) {
+        float phaseX = m_floatPhase;
+        float phaseZ = 0.7f * phaseX;
+        phaseX -= floorf(phaseX);
+        phaseZ -= floorf(phaseZ);
+        m_pos.x += m_floatAmplitudeX * static_cast<float>(sin(6.2831855f * phaseX));
+        m_pos.z += m_floatAmplitudeZ * static_cast<float>(cos(6.2831855f * phaseZ));
+        if (m_pos.y >= -200.0f) {
+            m_flags |= Flag_FallStep;
+        }
+    }
+
+    // The matrices of the picture and the name: the rotation of the camera (so that they face it), the scale and the place.
+    nw4r::math::VEC3 placePicture = m_pos + m_offsetPicture;
+    nw4r::math::VEC3 placeText = m_pos + m_offsetText;
+    nw4r::math::VEC3 scalePicture(m_scalePicture, m_scalePicture, m_scalePicture);
+    PSMTXScaleApply(cameraRot, m_mtxPicture, scalePicture.x, scalePicture.y, scalePicture.z);
+    PSMTXTransApply(m_mtxPicture, m_mtxPicture, placePicture.x, placePicture.y, placePicture.z);
+    nw4r::math::VEC3 scaleText(m_scaleText * m_scaleTextWidth, m_scaleText, m_scaleText);
+    PSMTXScaleApply(cameraRot, m_mtxText, scaleText.x, scaleText.y, scaleText.z);
+    PSMTXTransApply(m_mtxText, m_mtxText, placeText.x, placeText.y, placeText.z);
+
+    // The panel was shot.
+    if ((m_flags & Flag_Shot) != 0) {
+        Vec3f rot(0.3926991f * (randf() - 0.5f), 0.3926991f * (randf() - 0.5f), 0.0f);
+        Vec3f effectScale;
+        HitPlace hitPos = m_hitPos;
+        Vec3f scaleHit;
+        Vec3f scaleHitName;
+        switch (m_flags & (Flag_Hit | Flag_HitName)) {
+        case Flag_Hit: {
+            // the picture was hit: it shakes and flashes, and the name dims
+            m_flags &= ~(Flag_HitPicture | Flag_HitText);
+            nw4r::math::VEC3 axis;
+            nw4r::math::VEC3 forward;
+            nw4r::math::VEC3 local;
+            float speed = 0.2f;
+            float hitY = m_hitLocal.y;
+            float hitX = 1.2f * m_hitLocal.x;
+            local.x = hitX;
+            local.y = hitY;
+            local.z = 0.0f;
+            forward.x = 0.0f;
+            forward.y = 0.0f;
+            forward.z = -1.0f;
+            if (nw4r::math::VEC3LenSq(&local) < 0.000001f) {
+                local.x = 1.0f;
+            }
+            PSVECCrossProduct(local, forward, axis);
+            PSVECNormalize(axis, axis);
+            m_shakeAxis = axis;
+            m_shakeAngle = m_shakeAnglePrev = 0.0f;
+            m_shakeSpeed = speed;
+            m_flags |= Flag_Shake;
+            m_text->m_color = 0x404040FF;
+            m_flags |= Flag_FlashPicture;
+            float scale = 1.2f * m_scaleText;
+            scaleHit.m_x = scale;
+            scaleHit.m_y = scale;
+            scaleHit.m_z = scale;
+            effectScale = scaleHit;
+            ecMgr* manager = g_ecMgr;
+            EfID effect = static_cast<EfID>(0x1330002);
+            if (m_kind <= 1) {
+                effect = static_cast<EfID>(0x1330001);
+            }
+            manager->setEffect(effect, &hitPos.m_vec, &rot, &effectScale);
+            g_sndSystem->playSE(static_cast<SndID>(0x1F02), -1, 0, 0, -1);
+            g_sndSystem->playSE(static_cast<SndID>(0x1FC5), -1, 0, 0, -1);
+            result->m_hits += 1;
+            result->m_score += 2;
+            float coinScale = 1.2f * m_scaleText;
+            int i = 0;
+            ResultInfo::CoinPool* pool = &result->m_coinPool;
+            // MATCH-ONLY: the spawn code is written out here and below; the original most likely has one inline for both.
+            for (; i < 2; i++) {
+                ResultInfo::Coin* coin = pool->allocCoin();
+                if (coin == NULL) {
+                    break;
+                }
+                coin->m_age = 0.0f;
+                coin->m_life = 60.0f + 120.0f * randf();
+                coin->m_pos = hitPos.m_pos + nw4r::math::VEC3(4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f));
+                coin->m_angle = 3.1415927f * randf();
+                coin->m_frame = randf();
+                coin->m_vel.x = 6.4f * (randf() - 0.5f);
+                coin->m_vel.y = 6.4f * (0.2f + randf());
+                coin->m_vel.z = 6.4f * (randf() - 0.5f);
+                coin->m_spin = 0.2f * (randf() - 0.5f);
+                coin->m_frameSpeed = 0.033333335f + 0.13333334f * randf();
+                coin->m_scale = coinScale;
+            }
+            break;
+        }
+        case Flag_HitName: {
+            // the name was hit: it turns red and the picture dims
+            m_flags &= ~(Flag_HitPicture | Flag_HitText);
+            m_picture->m_color = 0x404040FF;
+            m_text->m_color = 0xFF8080FF;
+            float scale = m_scaleText;
+            m_flags |= Flag_FlashText;
+            scaleHitName.m_x = scale;
+            scaleHitName.m_y = scale;
+            scaleHitName.m_z = scale;
+            effectScale = scaleHitName;
+            ecMgr* manager = g_ecMgr;
+            EfID effect = static_cast<EfID>(0x1330004);
+            if (m_kind <= 1) {
+                effect = static_cast<EfID>(0x1330003);
+            }
+            manager->setEffect(effect, &hitPos.m_vec, &rot, &effectScale);
+            g_sndSystem->playSE(static_cast<SndID>(0x1F02), -1, 0, 0, -1);
+            g_sndSystem->playSE(static_cast<SndID>(0x1FC5), -1, 0, 0, -1);
+            result->m_hits += 1;
+            result->m_score += 1;
+            float coinScale = m_scaleText;
+            int i = 0;
+            ResultInfo::CoinPool* pool = &result->m_coinPool;
+            // MATCH-ONLY: a loop that runs once (the count of the shared spawn code is 1 here)
+            for (; i < 1; i++) {
+                ResultInfo::Coin* coin = pool->allocCoin();
+                if (coin == NULL) {
+                    break;
+                }
+                coin->m_age = 0.0f;
+                coin->m_life = 60.0f + 120.0f * randf();
+                coin->m_pos = hitPos.m_pos + nw4r::math::VEC3(4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f));
+                coin->m_angle = 3.1415927f * randf();
+                coin->m_frame = randf();
+                coin->m_vel.x = 6.4f * (randf() - 0.5f);
+                coin->m_vel.y = 6.4f * (0.2f + randf());
+                coin->m_vel.z = 6.4f * (randf() - 0.5f);
+                coin->m_spin = 0.2f * (randf() - 0.5f);
+                coin->m_frameSpeed = 0.033333335f + 0.13333334f * randf();
+                coin->m_scale = coinScale;
+            }
+            break;
+        }
+        }
+        m_flags &= ~Flag_Shot;
+    }
+
+    // The shake after a hit: the picture turns back and forth around the axis, slower and slower.
+    if ((m_flags & Flag_Shake) != 0) {
+        m_shakeAnglePrev = m_shakeAngle;
+        m_shakeAngle += m_shakeSpeed * deltaFrame;
+        if (m_shakeAngle >= 1.0f) {
+            float whole = floor(m_shakeAngle);
+            m_shakeAngle -= whole;
+            m_shakeAnglePrev -= whole;
+        }
+        m_shakeSpeed -= 0.02f * m_shakeSpeed * deltaFrame;
+        if (m_shakeSpeed < 0.01f) {
+            m_shakeSpeed = 0.01f;
+        }
+        if (m_shakeSpeed <= 0.02f && m_shakeAngle >= 0.98f) {
+            m_flags &= ~Flag_Shake;
+        }
+    }
 }
 
 void SoraCharacterRoll::TargetCursor::onTarget(bool isOnTarget) {
@@ -363,7 +1184,9 @@ void SoraCharacterRoll::TargetCursor::update(float deltaFrame, gfPadStatus& pad)
     if ((m_flags & Flag_Motion) != 0) {
         gfCamera* camera = gfCameraManager::getManager()->getCamera(0);
         nw4r::math::VEC3 pos(camera->m_centerPos.m_x, camera->m_centerPos.m_y, camera->m_centerPos.m_z);
-        nw4r::math::VEC3 target = pos + m_direction * 100.0f;
+        nw4r::math::VEC3 offset;
+        offset = m_direction * 100.0f;
+        nw4r::math::VEC3 target = pos + offset;
         nw4r::math::QUAT quat;
         getScreenQuat(quat);
         Mtx rotation;
@@ -448,110 +1271,12 @@ void SoraCharacterRoll::TargetCursor::update(float deltaFrame, gfPadStatus& pad)
     }
 }
 
-// Plays a motion of the cursor model once (loop == false) or for ever (loop == true), unless it plays already.
-inline void SoraCharacterRoll::TargetCursor::playMotion(int index, bool loop) {
-    grMadein* cursor = m_cursor;
-    if (cursor != NULL && (m_motion != index || (m_flags & Flag_Motion) == 0)) {
-        m_motion = index;
-        m_flags |= Flag_Motion;
-        cursor->setMotion(index);
-        if (loop) {
-            cursor->startEntityAutoLoop();
-        } else {
-            cursor->startEntity();
-        }
-    }
-}
-
-// ----- the result of the minigame -----
-
-inline SoraCharacterRoll::ResultInfo::ResultInfo(grMadein* model, int numEntries)
-    : m_model(model), m_flags(0), m_numEntries(numEntries), m_hits(0), m_score(0), m_coinNum(0), m_state(0), m_timer(0.0f) {
-    for (int i = 0; i < 10; i++) {
-        m_matTex[i] = NULL;
-    }
-    for (int i = 0; i < 10; i++) {
-        m_matClr[i] = NULL;
-    }
-    for (int i = 0; i < 16; i++) {
-        m_coinPool.m_used[i] = 0;
-    }
-    m_coinPool.m_count = 0;
-    m_fillId = 0xFF;
-}
-
-// Shows the digits (0 - 9, 10 = nothing, 11 = the empty slot) in the ten digit slots of the result screen.
-inline void SoraCharacterRoll::ResultInfo::setDigits(const int* digits) {
-    for (int i = 0; i < 10; i++) {
-        nw4r::g3d::ResTlutObjData* clr = static_cast<nw4r::g3d::ResTlutObjData*>(m_matClr[i]);
-        nw4r::g3d::ResTexObjData* tex = static_cast<nw4r::g3d::ResTexObjData*>(m_matTex[i]);
-        if (tex != NULL && clr != NULL) {
-            tex->m_texObjs[0] = m_digitTex[digits[i]];
-            clr->m_tlutObjs[0] = m_digitTlut[digits[i]];
-        }
-    }
-}
-
-// Requests the fade to black of the result screen, once.
-inline void SoraCharacterRoll::ResultInfo::fadeOut(float frames) {
-    if ((m_flags & 2) == 0) {
-        m_flags |= 2;
-        GXColor color;
-        color.r = color.g = color.b = 0;
-        color.a = 0xFF;
-        GXColor black = color;
-        m_fillId = (u32)g_efScreen->requestFill(frames, 8, 0xF0, &black) >> 24;
-    }
-}
-
-void SoraCharacterRoll::ResultInfo::reset() {
-    m_hits = 0;
-    m_score = 0;
-    m_coinNum = 0;
-    m_timer = 0.0f;
-    m_state = 0;
-    int digits[10];
-    for (int i = 0; i < 10; i++) {
-        digits[i] = 11;
-    }
-    setDigits(digits);
-    for (int i = 0; i < 16; i++) {
-        m_coinPool.m_used[i] = 0;
-    }
-    m_coinPool.m_count = 0;
-    if ((m_flags & 1) != 0) {
-        m_flags &= ~1;
-        if (m_model != NULL) {
-            m_model->endEntity();
-        }
-    }
-    fadeOut(0.0f);
-}
-
-void SoraCharacterRoll::ResultInfo::start() {
-    if ((m_flags & 2) != 0) {
-        u8 id = m_fillId;
-        g_efScreen->cancelFill(reinterpret_cast<efScreenHandle*>(&id), 30.0f);
-        m_flags &= ~2;
-    }
-}
-
-void SoraCharacterRoll::ResultInfo::on() {
-    if ((m_flags & 1) == 0) {
-        m_flags |= 1;
-        if (m_model != NULL) {
-            m_model->startEntity();
-        }
-        m_timer = 0.0f;
-    }
-}
-
 inline SoraCharacterRoll::ResultInfo::Coin* SoraCharacterRoll::ResultInfo::CoinPool::allocCoin() {
     if (m_count >= CoinMax) {
         return NULL;
     }
-    u32 unused;
     int word;
+    u32 unused;
     for (word = 0; word < 16; word++) {
         unused = ~m_used[word];
         if (unused != 0) {
@@ -580,8 +1305,8 @@ inline void SoraCharacterRoll::ResultInfo::freeCoin(int index) {
 
 // Throws coins: they fly up in random directions from places near `base`, spin, and fade away.
 inline void SoraCharacterRoll::ResultInfo::spawnCoin(const nw4r::math::VEC3& base, float scale, int count) {
-    int i = 0;
     CoinPool* pool = &m_coinPool;
+    int i = 0;
     for (; i < count; i++) {
         Coin* coin = pool->allocCoin();
         if (coin == NULL) {
@@ -660,21 +1385,13 @@ void SoraCharacterRoll::ResultInfo::updateCoin(float deltaFrame) {
     m_coinPool.update(deltaFrame);
 }
 
-// The digits of a number in `places` slots: leading zeros are left out (10 = no digit).
-static inline void crollMakeDigits(int* out, int value, int places) {
-    int divisor = 1;
-    for (int i = 1; i < places; i++) {
-        divisor *= 10;
-    }
-    for (int i = 0; i < places; i++) {
-        if (i < places - 1 && value < divisor) {
-            out[i] = 10;
-        } else if (i == places - 1 && value < 0) {
-            out[i] = 10;
-        } else {
-            out[i] = (value / divisor) % 10;
+void SoraCharacterRoll::ResultInfo::on() {
+    if ((m_flags & 1) == 0) {
+        m_flags |= 1;
+        if (m_model != NULL) {
+            m_model->startEntity();
         }
-        divisor /= 10;
+        m_timer = 0.0f;
     }
 }
 
@@ -685,17 +1402,12 @@ bool SoraCharacterRoll::ResultInfo::update(float deltaFrame, gfPadStatus& pad) {
     if ((m_flags & 1) == 0) {
         return false;
     }
-    bool isOver = false;
     crollPlaceInFrontOfCamera(m_model);
-    int state = m_state;
+    bool isOver = false;
     m_timer += deltaFrame;
-    int digits[10];
-    switch (state) {
+    switch (m_state) {
     case 0:
-        for (int i = 0; i < 10; i++) {
-            digits[i] = 11;
-        }
-        setDigits(digits);
+        setDigits(-1);
         m_state++;
         break;
     case 1:
@@ -707,35 +1419,38 @@ bool SoraCharacterRoll::ResultInfo::update(float deltaFrame, gfPadStatus& pad) {
         if (m_timer >= 144.0f) {
             m_state++;
             m_coinsThrown = 0;
-            int level = 0;
+            u32 level = 0;
             if (g_GameGlobal->m_modeMelee != NULL) {
-                level = reinterpret_cast<u8*>(g_GameGlobal->m_modeMelee)[0xE] >> 5;
-                if (level > 4) {
+                level = g_GameGlobal->m_modeMelee->m_meleeInitData.m_level;
+                if (level >= 5) {
                     level = 0;
                 }
             }
-            m_coinNum = static_cast<int>(ceil(m_score * sCoinRate[level]));
+            m_coinNum = static_cast<int>(ceilf(m_score * sCoinRate[level]));
         }
         break;
     case 3: {
-        float half = m_timer * 0.5f;
-        float step = deltaFrame * 0.5f;
-        if (step + (half - floor(half)) >= 1.0f) {
+        float rate = 0.5f;
+        // MATCH-ONLY: the references give the registers of inline parameters
+        const float& timer = m_timer * rate;
+        const float& delta = deltaFrame * rate;
+        bool isTick = delta + (timer - floorf(timer)) >= 1.0f;
+        if (isTick) {
             g_sndSystem->playSE(static_cast<SndID>(0x25), -1, 0, 0, -1);
         }
-        for (int i = 0; i < 10; i++) {
-            digits[i] = rand() % 10;
-        }
-        setDigits(digits);
+        setDigits(10);
         if (m_timer >= 156.0f) {
             m_state++;
         }
         break;
     }
     case 4: {
-        float half = m_timer * 0.5f;
-        float step = deltaFrame * 0.5f;
-        if (step + (half - floor(half)) >= 1.0f) {
+        float rate = 0.5f;
+        // MATCH-ONLY: the references give the registers of inline parameters
+        const float& timer = m_timer * rate;
+        const float& delta = deltaFrame * rate;
+        bool isTick = delta + (timer - floorf(timer)) >= 1.0f;
+        if (isTick) {
             g_sndSystem->playSE(static_cast<SndID>(0x25), -1, 0, 0, -1);
         }
         int locked = static_cast<int>((1.0f - (m_timer - 156.0f) * 0.011904762f) * 10.0f);
@@ -743,31 +1458,16 @@ bool SoraCharacterRoll::ResultInfo::update(float deltaFrame, gfPadStatus& pad) {
             locked = 0;
             m_state++;
             if (m_coinNum > 10) {
-                if (m_coinNum < 101) {
+                if (m_coinNum <= 100) {
                     g_sndSystem->playSE(static_cast<SndID>(0x1F03), -1, 0, 0, -1);
-                } else if (m_coinNum < 300) {
+                } else if (m_coinNum <= 299) {
                     g_sndSystem->playSE(static_cast<SndID>(0x1F04), -1, 0, 0, -1);
                 } else {
                     g_sndSystem->playSE(static_cast<SndID>(0x1F05), -1, 0, 0, -1);
                 }
             }
         }
-        if (locked < 0) {
-            for (int i = 0; i < 10; i++) {
-                digits[i] = 11;
-            }
-        } else {
-            crollMakeDigits(&digits[0], m_hits, 3);
-            crollMakeDigits(&digits[3], m_numEntries, 3);
-            crollMakeDigits(&digits[6], m_coinNum, 4);
-            if (locked > 10) {
-                locked = 10;
-            }
-            for (int i = 10 - locked; i < 10; i++) {
-                digits[i] = rand() % 10;
-            }
-        }
-        setDigits(digits);
+        setDigits(locked);
         break;
     }
     case 5: {
@@ -776,18 +1476,22 @@ bool SoraCharacterRoll::ResultInfo::update(float deltaFrame, gfPadStatus& pad) {
             spawn.x = 0.0f;
             spawn.y = -65.0f;
             spawn.z = -100.0f;
-            if (m_coinNum < 11) {
-                float t = m_timer * 0.14285715f;
-                float d = deltaFrame * 0.14285715f;
-                if (d + (t - floor(t)) >= 1.0f) {
+            if (m_coinNum <= 10) {
+                float rate = 0.14285715f;
+        // MATCH-ONLY: the references give the registers of inline parameters
+        const float& timer = m_timer * rate;
+        const float& delta = deltaFrame * rate;
+        bool isTick = delta + (timer - floorf(timer)) >= 1.0f;
+        if (isTick) {
                     m_coinsThrown++;
                     g_sndSystem->playSE(static_cast<SndID>(0x1FC5), -1, 0, 0, -1);
                     spawnCoin(spawn, 0.3f, 1);
                 }
             } else {
-                int count = m_coinNum - m_coinsThrown;
-                if (count > 5) {
-                    count = 5;
+                int left = m_coinNum - m_coinsThrown;
+                int count = 5;
+                if (left < 5) {
+                    count = left;
                 }
                 m_coinsThrown += count;
                 for (int i = 0; i < count; i++) {
@@ -822,351 +1526,108 @@ bool SoraCharacterRoll::ResultInfo::update(float deltaFrame, gfPadStatus& pad) {
     return isOver;
 }
 
-// Draws the coins as sprites that face the camera.
-inline void SoraCharacterRoll::ResultInfo::CoinPool::drawCoin(GXTexObj* tex, GXTlutObj* tlut) {
-    int remaining = m_count;
-    if (remaining <= 0) {
+void stCharacterRoll::renderOpa() {
+    if (m_panelState == 1) {
+        setupPanel(m_pictures, m_texts, m_panels);
+        m_panelState = 2;
+    }
+}
+
+void stCharacterRoll::scnProcCallback(nw4r::g3d::ScnProc* proc, bool opa) {
+    stCharacterRoll* stage = static_cast<stCharacterRoll*>(proc->GetUserData());
+    stage->scnProc(proc, opa);
+}
+
+#pragma dont_inline on
+// Draws the roll (the pictures, the coins and the names) after the models of the stage.
+void stCharacterRoll::scnProc(nw4r::g3d::ScnProc* proc, bool opa) {
+    if (m_state != 2 && m_state != 3) {
         return;
     }
-    nw4r::math::_MTX34 view;
-    nw4r::math::MTX34 facing;
-    // BYTES: the matrix of the camera is copied twice
-    nw4r::math::_MTX34 viewCopy = gfCameraManager::getManager()->m_cameras[0].m_viewMatrix;
-    view = viewCopy;
-    nw4r::math::QUAT quat;
-    TargetCursor::getScreenQuat(quat);
-    PSMTXQuat(facing, reinterpret_cast<const Quaternion*>(&quat));
-    GXLoadTlut(tlut, GX_TLUT0);
-    GXLoadTexObj(tex, GX_TEXMAP0);
-    nw4r::math::VEC3 axis(0.0f, 0.0f, 1.0f);
-    int word = 0;
-    int base = 0;
-    for (; word < 16; word++, base += 32) {
-        u32 used = m_used[word];
-        if (used != 0) {
-            for (int bit = 0; bit < 32 && used != 0; bit++, used >>= 1) {
-                if ((used & 1) != 0) {
-                    Coin* coin = &m_coins[base + bit];
-                    // the coin starts to fade out in the middle of its life
-                    float fade = 2.0f * (coin->m_age / coin->m_life) - 1.0f;
-                    u32 color;
-                    if (fade <= 0.0f) {
-                        color = 0xFFFFFFFF;
-                    } else {
-                        if (fade > 1.0f) {
-                            fade = 1.0f;
-                        }
-                        color = static_cast<u32>(255.0f * (1.0f - fade)) | 0xFFFFFF00;
-                    }
-                    nw4r::math::MTX34 spin;
-                    nw4r::math::MTX34RotAxisFIdx(&spin, &axis, 40.743664f * coin->m_angle);
-                    nw4r::math::VEC3 scale(coin->m_scale, coin->m_scale, coin->m_scale);
-                    PSMTXScaleApply(spin, spin, scale.x, scale.y, scale.z);
-                    PSMTXConcat(spin, facing, spin);
-                    spin._03 = coin->m_pos.x;
-                    spin._13 = coin->m_pos.y;
-                    spin._23 = coin->m_pos.z;
-                    PSMTXConcat(view.mtx, spin, spin);
-                    GXLoadPosMtxImm(spin, GX_PNMTX0);
-                    GXSetCurrentMtx(GX_PNMTX0);
-                    // one of the 12 x 10 frames of the sprite sheet
-                    float frame = coin->m_frame;
-                    float whole = floor(frame);
-                    int frameNo = static_cast<int>(120.0f * (frame - whole));
-                    int bottom, t, right, s;
-                    s = (frameNo % 12) * 0x500;
-                    t = (frameNo / 12) * 0x500;
-                    right = s + 0x500;
-                    bottom = t + 0x500;
-                    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
-                    GXPosition3s16(-24, 24, 0);
-                    GXColor1u32(color);
-                    GXTexCoord2s16(s, t);
-                    GXPosition3s16(24, 24, 0);
-                    GXColor1u32(color);
-                    GXTexCoord2s16(right, t);
-                    GXPosition3s16(24, -24, 0);
-                    GXColor1u32(color);
-                    GXTexCoord2s16(right, bottom);
-                    GXPosition3s16(-24, -24, 0);
-                    GXColor1u32(color);
-                    GXTexCoord2s16(s, bottom);
-                    remaining--;
-                    if (remaining <= 0) {
-                        return;
-                    }
+    {
+        if (opa != true) {
+            gfCamera* camera = gfCameraManager::getManager()->getCamera(0);
+            camera->setGX();
+            SoraCharacterRoll::CharacterPanel::beforeRender();
+            SoraCharacterRoll::HitCheckLine line(camera, m_cursor->getScreenPosition(), 3000.0f, 16.0f);
+            if (m_state == 2 && m_panelState == 3) {
+                for (int i = 0; i < m_numPanels; i++) {
+                    m_panels[i].setGXPanel(line);
+                }
+            }
+            m_result->drawCoin();
+            if (m_state == 2 && m_panelState == 3) {
+                SoraCharacterRoll::StRollTexObj::setupGX();
+                GXSetZMode(1, GX_LEQUAL, 0);
+                for (int i = 0; i < m_numPanels; i++) {
+                    m_panels[i].setGXText(line);
                 }
             }
         }
     }
 }
 
-void SoraCharacterRoll::ResultInfo::drawCoin() {
-    m_coinPool.drawCoin(&m_coinTex, &m_coinTlut);
+#pragma dont_inline reset
+// The state of the GX for the pictures (drawn with 16 bit positions and texture coordinates).
+void SoraCharacterRoll::CharacterPanel::beforeRender() {
+    GXInvalidateVtxCache();
+    GXInvalidateTexAll();
+    GXSetCullMode(GX_CULL_BACK);
+    GXSetZMode(1, GX_LEQUAL, 1);
+    GXSetZCompLoc(0);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+    GXSetAlphaCompare(GX_GREATER, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetColorUpdate(1);
+    GXColor color;
+    color.r = 0;
+    color.g = 0;
+    color.b = 0;
+    color.a = 0;
+    GXSetFog(GX_FOG_NONE, color, 0.0f, 10000.0f, 1.0f, 10000.0f);
+    GXClearVtxDesc();
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_S16, 0);
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_U16, 14);
+    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX_IDENT, 0, GX_DUALMTX_IDENT);
+    GXSetNumTevStages(1);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+    GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
+    GXSetNumIndStages(0);
+    GXSetTevDirect(GX_TEVSTAGE0);
+    GXSetNumChans(1);
+    GXSetChanCtrl(GX_COLOR0A0, 0, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+    GXSetChanCtrl(GX_COLOR1A1, 0, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+    color.r = 0;
+    color.g = 0;
+    color.b = 0;
+    color.a = 0xFF;
+    GXSetChanMatColor(GX_COLOR0A0, color);
+    color.r = 0;
+    color.g = 0;
+    color.b = 0;
+    color.a = 0xFF;
+    GXSetChanAmbColor(GX_COLOR0A0, color);
 }
 
+// ----- the pieces of the panels -----
 
-// ----- textures of the stage file -----
-
-// Whether the texture uses a palette (color indexed format).
-static inline bool crollIsCIFmt(const nw4r::g3d::ResTex& tex) {
-    return (*reinterpret_cast<const u32*>(reinterpret_cast<const u8*>(tex.ptr()) + 0x18) & 1) != 0;
-}
-
-// Fills a texture object from a texture of the stage file.
-static void crollInitTexObj(GXTexObj* obj, const nw4r::g3d::ResTex& tex) {
-    GXBool mipmap;
-    u16 width;
-    u16 height;
-    void* data;
-    GXCITexFmt ciFormat;
-    GXTexFmt format;
-    float minLod;
-    float maxLod;
-    if (crollIsCIFmt(tex)) {
-        tex.GetTexObjCIParam(&data, &width, &height, &ciFormat, &minLod, &maxLod, &mipmap);
-        GXInitTexObjCI(obj, data, width, height, static_cast<GXTexFmt>(ciFormat), GX_CLAMP, GX_CLAMP, mipmap, 0);
-    } else {
-        tex.GetTexObjParam(&data, &width, &height, &format, &minLod, &maxLod, &mipmap);
-        GXInitTexObj(obj, data, width, height, format, GX_CLAMP, GX_CLAMP, mipmap);
-    }
-    if (mipmap != 0) {
-        GXInitTexObjLOD(obj, GX_LIN_MIP_NEAR, GX_LINEAR, minLod, maxLod, 0.0f, 0, 0, GX_ANISO_1);
-    } else {
-        GXInitTexObjLOD(obj, GX_LINEAR, GX_LINEAR, minLod, maxLod, 0.0f, 0, 0, GX_ANISO_1);
-    }
-}
-
-// Fills a palette object from the palette of a texture.
-static void crollInitTlutObj(GXTlutObj* obj, const nw4r::g3d::ResPltt& pltt) {
-    const nw4r::g3d::ResPlttData& data = pltt.ref();
-    u16 num = data.m_numEntries;
-    GXTlutFmt format = static_cast<GXTlutFmt>(data.m_format);
-    GXInitTlutObj(obj, data.m_dataOffset != 0 ? reinterpret_cast<u8*>(pltt.ptr()) + data.m_dataOffset
-                                               : NULL, format, num);
-}
-
-// ----- the panels that move along with the roll -----
-
-SoraCharacterRoll::MovePanel::MovePanel() {
-    m_picture = NULL;
-    m_text = NULL;
-    m_flagsStart = 0;
-    m_flags = 0;
-    m_hitDistance = 3.4028235e+38f;
-    m_isHit = false;
-    m_flashTimer = 0.0f;
-}
-
-// Sets a panel up: where it starts on the roll and how big its picture and its name are. `category` is the list the entry
-// belongs to, `index` its row-wise number within the list (-1 = the title of a list, -2 = the space at the end of one).
-void SoraCharacterRoll::MovePanel::start(float y, int category, int index, CharacterPanel* picture, NamePanel* text) {
-    m_kind = category;
-    m_text = text;
-    m_picture = picture;
-    PSMTXIdentity(m_mtxPicture);
-    PSMTXIdentity(m_mtxText);
-    m_offsetPicture = m_offsetText = nw4r::math::VEC3(0.0f, 0.0f, 0.0f);
-    m_scaleTextWidth = 1.0f;
-    m_scaleText = 1.0f;
-    m_scalePicture = 1.0f;
-    m_flags = 0;
-    m_shakeAxis = nw4r::math::VEC3(0.0f, 0.0f, 1.0f);
-    m_flashTimer = 0.0f;
-    m_shakeAngle = 0.0f;
-    m_shakeAnglePrev = 0.0f;
-    // a name that is wider than the roll is squeezed
-    if (text != NULL && (index == -1 || category == 0) && static_cast<float>(static_cast<int>(text->m_width)) > 295.0f) {
-        m_scaleTextWidth = 295.0f / static_cast<float>(static_cast<int>(text->m_width));
-    }
-    if (index < 0) {
-        switch (index) {
-        case -2:
-            m_scalePicture = 0.2f;
-            m_scaleText = 0.3f;
-            m_x = 0.0f;
-            m_y = y;
-            break;
-        case -1:
-            m_scalePicture = 0.3f;
-            m_scaleText = 0.3f;
-            m_x = 0.0f;
-            m_y = y;
-            break;
-        }
-    } else {
-        const CrollRowLayout& layout = sRowLayout[category];
-        m_scalePicture = layout.m_scalePicture;
-        m_scaleText = layout.m_scaleText;
-        m_x = layout.m_x + layout.m_dx * static_cast<float>(index % layout.m_columns);
-        m_y = y;
-    }
-    if (index >= -1) {
-        // the name sits to the right of the picture
-        m_offsetText.x += 2.0f + (m_scalePicture * (0.5f * static_cast<float>(picture->m_width)) +
-                                    (m_scaleText * m_scaleTextWidth) * (0.5f * static_cast<float>(text->m_width)));
-        m_flags |= Flag_HitPicture | Flag_HitText;
-        if (category == 4) {
-            // the trophies float
-            m_flags |= Flag_Fall;
-            m_floatPhase = 5.0f * randf();
-            m_floatSpeed = 1.0f / (60.0f * (4.5f + 1.5f * randf()));
-            m_floatAmplitudeX = 30.0f + 40.0f * (randf() - 0.5f);
-            m_floatAmplitudeZ = 40.0f + 40.0f * (randf() - 0.5f);
-            m_x += 60.0f * (randf() - 0.5f);
-            float minX = -110.0f;
-            float maxX = 45.0f;
-            if (((crollMenuBytes()[0x28] >> 7) & 1) == 0) {
-                minX *= 0.75f;
-                maxX *= 0.75f;
-            }
-            if (m_x - m_floatAmplitudeX < minX) {
-                m_x = minX + m_floatAmplitudeX;
-            } else if (m_x + m_floatAmplitudeX > maxX) {
-                m_x = maxX - m_floatAmplitudeX;
-            }
-        }
-    }
-    m_flagsStart = m_flags;
-}
-
-// Moves a panel along with the roll, places its picture and its name, and reacts to a shot.
-void SoraCharacterRoll::MovePanel::update(float deltaFrame, const nw4r::math::VEC3& scroll, const nw4r::math::MTX34& cameraRot,
-                                          ResultInfo* result) {
-    if ((m_flags & (Flag_FlashPicture | Flag_FlashText)) != 0) {
-        m_flashTimer += deltaFrame;
-        if (m_flashTimer >= 15.0f) {
-            m_flags &= ~(Flag_FlashPicture | Flag_FlashText);
-        }
-    }
-    m_pos.x = m_x;
-    m_pos.y = m_y;
-    m_pos.z = 0.0f;
-    m_pos -= scroll;
-
-    // The trophies float down the roll in a wobble.
-    if ((m_flags & Flag_FallStep) != 0) {
-        m_floatPhase += m_floatSpeed * deltaFrame;
-    }
-    if ((m_flags & Flag_Fall) != 0) {
-        float phaseX = m_floatPhase;
-        float phaseZ = 0.7f * phaseX;
-        phaseX -= static_cast<float>(floor(phaseX));
-        phaseZ -= static_cast<float>(floor(phaseZ));
-        m_pos.x += m_floatAmplitudeX * static_cast<float>(sin(6.2831855f * phaseX));
-        m_pos.z += m_floatAmplitudeZ * static_cast<float>(cos(6.2831855f * phaseZ));
-        if (m_pos.y >= -200.0f) {
-            m_flags |= Flag_FallStep;
-        }
-    }
-
-    // The matrices of the picture and the name: the rotation of the camera (so that they face it), the scale and the place.
-    nw4r::math::VEC3 placePicture = m_pos + m_offsetPicture;
-    nw4r::math::VEC3 placeText = m_pos + m_offsetText;
-    nw4r::math::VEC3 scalePicture(m_scalePicture, m_scalePicture, m_scalePicture);
-    PSMTXScaleApply(cameraRot, m_mtxPicture, scalePicture.x, scalePicture.y, scalePicture.z);
-    PSMTXTransApply(m_mtxPicture, m_mtxPicture, placePicture.x, placePicture.y, placePicture.z);
-    nw4r::math::VEC3 scaleText(m_scaleText * m_scaleTextWidth, m_scaleText, m_scaleText);
-    PSMTXScaleApply(cameraRot, m_mtxText, scaleText.x, scaleText.y, scaleText.z);
-    PSMTXTransApply(m_mtxText, m_mtxText, placeText.x, placeText.y, placeText.z);
-
-    // The panel was shot.
-    if ((m_flags & Flag_Shot) != 0) {
-        Vec3f rot(0.3926991f * (randf() - 0.5f), 0.3926991f * (randf() - 0.5f), 0.0f);
-        Vec3f effectScale;
-        HitPlace hitPos = m_hitPos;
-        Vec3f scaleHit;
-        Vec3f scaleHitName;
-        switch (m_flags & (Flag_Hit | Flag_HitName)) {
-        case Flag_Hit: {
-            // the picture was hit: it shakes and flashes, and the name dims
-            m_flags &= ~(Flag_HitPicture | Flag_HitText);
-            nw4r::math::VEC3 axis;
-            nw4r::math::VEC3 forward;
-            nw4r::math::VEC3 local;
-            float speed = 0.2f;
-            float hitY = m_hitLocal.y;
-            float hitX = 1.2f * m_hitLocal.x;
-            local.x = hitX;
-            local.y = hitY;
-            local.z = 0.0f;
-            forward.x = 0.0f;
-            forward.y = 0.0f;
-            forward.z = -1.0f;
-            if (nw4r::math::VEC3LenSq(&local) < 0.000001f) {
-                local.x = 1.0f;
-            }
-            PSVECCrossProduct(local, forward, axis);
-            PSVECNormalize(axis, axis);
-            m_shakeAxis = axis;
-            m_shakeAngle = m_shakeAnglePrev = 0.0f;
-            m_shakeSpeed = speed;
-            m_flags |= Flag_Shake;
-            m_text->m_color = 0x404040FF;
-            m_flags |= Flag_FlashPicture;
-            float scale = 1.2f * m_scaleText;
-            scaleHit.m_x = scale;
-            scaleHit.m_y = scale;
-            scaleHit.m_z = scale;
-            effectScale = scaleHit;
-            ecMgr* manager = g_ecMgr;
-            EfID effect = static_cast<EfID>(0x1330002);
-            if (m_kind <= 1) {
-                effect = static_cast<EfID>(0x1330001);
-            }
-            manager->setEffect(effect, &hitPos.m_vec, &rot, &effectScale);
-            g_sndSystem->playSE(static_cast<SndID>(0x1F02), -1, 0, 0, -1);
-            g_sndSystem->playSE(static_cast<SndID>(0x1FC5), -1, 0, 0, -1);
-            result->m_hits += 1;
-            result->m_score += 2;
-            result->spawnCoin(hitPos.m_pos, 1.2f * m_scaleText, 2);
-            break;
-        }
-        case Flag_HitName: {
-            // the name was hit: it turns red and the picture dims
-            m_flags &= ~(Flag_HitPicture | Flag_HitText);
-            m_picture->m_color = 0x404040FF;
-            m_text->m_color = 0xFF8080FF;
-            float scale = m_scaleText;
-            m_flags |= Flag_FlashText;
-            scaleHitName.m_x = scale;
-            scaleHitName.m_y = scale;
-            scaleHitName.m_z = scale;
-            effectScale = scaleHitName;
-            ecMgr* manager = g_ecMgr;
-            EfID effect = static_cast<EfID>(0x1330004);
-            if (m_kind <= 1) {
-                effect = static_cast<EfID>(0x1330003);
-            }
-            manager->setEffect(effect, &hitPos.m_vec, &rot, &effectScale);
-            g_sndSystem->playSE(static_cast<SndID>(0x1F02), -1, 0, 0, -1);
-            g_sndSystem->playSE(static_cast<SndID>(0x1FC5), -1, 0, 0, -1);
-            result->m_hits += 1;
-            result->m_score += 1;
-            result->spawnCoin(hitPos.m_pos, m_scaleText, 1);
-            break;
-        }
-        }
-        m_flags &= ~Flag_Shot;
-    }
-
-    // The shake after a hit: the picture turns back and forth around the axis, slower and slower.
-    if ((m_flags & Flag_Shake) != 0) {
-        m_shakeAnglePrev = m_shakeAngle;
-        m_shakeAngle += m_shakeSpeed * deltaFrame;
-        if (m_shakeAngle >= 1.0f) {
-            float whole = floor(m_shakeAngle);
-            m_shakeAngle -= whole;
-            m_shakeAnglePrev -= whole;
-        }
-        m_shakeSpeed -= 0.02f * m_shakeSpeed * deltaFrame;
-        if (m_shakeSpeed < 0.01f) {
-            m_shakeSpeed = 0.01f;
-        }
-        if (m_shakeSpeed <= 0.02f && m_shakeAngle >= 0.98f) {
-            m_flags &= ~Flag_Shake;
-        }
-    }
+// The ray through the cursor: it starts at the camera and ends `length` away.
+SoraCharacterRoll::HitCheckLine::HitCheckLine(const gfCamera* camera, const nw4r::math::VEC2& screenPos, float length, float radius) {
+    nw4r::math::_MTX34 view = camera->m_viewMatrix;
+    m_viewMtx = view;
+    m_origin.x = camera->m_centerPos.m_x;
+    m_origin.y = camera->m_centerPos.m_y;
+    m_origin.z = camera->m_centerPos.m_z;
+    const_cast<gfCamera*>(camera)->getScreenPosition2WorldVector(&m_dir, screenPos.x, screenPos.y);
+    nw4r::math::VEC3Normalize(&m_direction, &m_direction);
+    m_end = m_origin + m_direction * length;
+    m_screenPos = screenPos;
+    m_radius = radius;
+    m_length = length;
 }
 
 // ----- the hit test and the drawing of the panels -----
@@ -1178,8 +1639,8 @@ static inline bool crollHitPanel(const Mtx panelMtx, const SoraCharacterRoll::Hi
                           nw4r::math::VEC2* local) {
     Mtx inverse;
     PSMTXInverse(panelMtx, inverse);
-    nw4r::math::VEC3 from;
     nw4r::math::VEC3 to;
+    nw4r::math::VEC3 from;
     PSMTXMultVec(inverse, line.m_origin, from);
     PSMTXMultVec(inverse, line.m_end, to);
     nw4r::math::VEC3 dir;
@@ -1192,6 +1653,7 @@ static inline bool crollHitPanel(const Mtx panelMtx, const SoraCharacterRoll::Hi
         return false;
     }
     nw4r::math::VEC3 hit = from + dir * t;
+    float radius = line.m_radius;
     float outX = static_cast<float>(fabs(hit.x)) - 0.5f * width;
     float outY = static_cast<float>(fabs(hit.y)) - 0.5f * height;
     if (outX < 0.0f) {
@@ -1200,7 +1662,7 @@ static inline bool crollHitPanel(const Mtx panelMtx, const SoraCharacterRoll::Hi
     if (outY < 0.0f) {
         outY = 0.0f;
     }
-    if (outX * outX + outY * outY > line.m_radius * line.m_radius) {
+    if (outX * outX + outY * outY > radius * radius) {
         return false;
     }
     *along = t;
@@ -1439,6 +1901,117 @@ void SoraCharacterRoll::MovePanel::setGXPanel(HitCheckLine& line) {
     }
 }
 
+// Draws the coins as sprites that face the camera.
+inline void SoraCharacterRoll::ResultInfo::CoinPool::drawCoin(GXTexObj* tex, GXTlutObj* tlut) {
+    int remaining = m_count;
+    if (remaining <= 0) {
+        return;
+    }
+    nw4r::math::_MTX34 view;
+    nw4r::math::MTX34 facing;
+    // BYTES: the matrix of the camera is copied twice
+    nw4r::math::_MTX34 viewCopy = gfCameraManager::getManager()->m_cameras[0].m_viewMatrix;
+    view = viewCopy;
+    nw4r::math::QUAT quat;
+    TargetCursor::getScreenQuat(quat);
+    PSMTXQuat(facing, reinterpret_cast<const Quaternion*>(&quat));
+    GXLoadTlut(tlut, GX_TLUT0);
+    GXLoadTexObj(tex, GX_TEXMAP0);
+    nw4r::math::VEC3 axis(0.0f, 0.0f, 1.0f);
+    int word = 0;
+    int base = 0;
+    for (; word < 16; word++, base += 32) {
+        u32 used = m_used[word];
+        if (used != 0) {
+            for (int bit = 0; bit < 32 && used != 0; bit++, used >>= 1) {
+                if ((used & 1) != 0) {
+                    Coin* coin = &m_coins[base + bit];
+                    // the coin starts to fade out in the middle of its life
+                    float fade = 2.0f * (coin->m_age / coin->m_life) - 1.0f;
+                    u32 color;
+                    if (fade <= 0.0f) {
+                        color = 0xFFFFFFFF;
+                    } else {
+                        if (fade > 1.0f) {
+                            fade = 1.0f;
+                        }
+                        color = static_cast<u32>(255.0f * (1.0f - fade)) | 0xFFFFFF00;
+                    }
+                    nw4r::math::MTX34 spin;
+                    nw4r::math::MTX34RotAxisFIdx(&spin, &axis, 40.743664f * coin->m_angle);
+                    nw4r::math::VEC3 scale(coin->m_scale, coin->m_scale, coin->m_scale);
+                    PSMTXScaleApply(spin, spin, scale.x, scale.y, scale.z);
+                    PSMTXConcat(spin, facing, spin);
+                    spin._03 = coin->m_pos.x;
+                    spin._13 = coin->m_pos.y;
+                    spin._23 = coin->m_pos.z;
+                    PSMTXConcat(view.mtx, spin, spin);
+                    GXLoadPosMtxImm(spin, GX_PNMTX0);
+                    GXSetCurrentMtx(GX_PNMTX0);
+                    // one of the 12 x 10 frames of the sprite sheet
+                    float frame = coin->m_frame;
+                    float whole = floor(frame);
+                    int frameNo = static_cast<int>(120.0f * (frame - whole));
+                    int bottom, t, right, s;
+                    s = (frameNo % 12) * 0x500;
+                    t = (frameNo / 12) * 0x500;
+                    right = s + 0x500;
+                    bottom = t + 0x500;
+                    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
+                    GXPosition3s16(-24, 24, 0);
+                    GXColor1u32(color);
+                    GXTexCoord2s16(s, t);
+                    GXPosition3s16(24, 24, 0);
+                    GXColor1u32(color);
+                    GXTexCoord2s16(right, t);
+                    GXPosition3s16(24, -24, 0);
+                    GXColor1u32(color);
+                    GXTexCoord2s16(right, bottom);
+                    GXPosition3s16(-24, -24, 0);
+                    GXColor1u32(color);
+                    GXTexCoord2s16(s, bottom);
+                    remaining--;
+                    if (remaining <= 0) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
+void SoraCharacterRoll::ResultInfo::drawCoin() {
+    m_coinPool.drawCoin(&m_coinTex, &m_coinTlut);
+}
+
+// The state of the GX for the names (drawn with float positions and 15 bit texture coordinates).
+void SoraCharacterRoll::StRollTexObj::setupGX() {
+    static nw4r::ut::Color sFogColor(0);
+    GXColor fogColor = sFogColor;
+    GXSetFog(GX_FOG_NONE, fogColor, 0.0f, 0.0f, 0.0f, 0.0f);
+    GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
+    GXSetZTexture(GX_ZT_DISABLE, GX_TF_Z8, 0);
+    GXSetNumChans(1);
+    GXSetChanCtrl(GX_COLOR0A0, 0, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+    GXSetChanCtrl(GX_COLOR1A1, 0, GX_SRC_REG, GX_SRC_REG, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX_IDENT, 0, GX_DUALMTX_IDENT);
+    GXSetNumIndStages(0);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
+    GXSetNumTevStages(1);
+    GXSetTevDirect(GX_TEVSTAGE0);
+    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+    GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_U16, 15);
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+}
+
 // Draws the name of the panel (a name that was hit flashes: it is drawn once more, bigger and fading).
 void SoraCharacterRoll::MovePanel::setGXText(HitCheckLine& line) {
     if (m_text != NULL) {
@@ -1477,247 +2050,18 @@ void SoraCharacterRoll::MovePanel::setGXText(HitCheckLine& line) {
     }
 }
 
-// ----- the pieces of the panels -----
-
-// The ray through the cursor: it starts at the camera and ends `length` away.
-SoraCharacterRoll::HitCheckLine::HitCheckLine(const gfCamera* camera, const nw4r::math::VEC2& screenPos, float length, float radius) {
-    nw4r::math::_MTX34 view = camera->m_viewMatrix;
-    m_viewMtx = view;
-    m_origin.x = camera->m_centerPos.m_x;
-    m_origin.y = camera->m_centerPos.m_y;
-    m_origin.z = camera->m_centerPos.m_z;
-    const_cast<gfCamera*>(camera)->getScreenPosition2WorldVector(&m_dir, screenPos.x, screenPos.y);
-    nw4r::math::VEC3Normalize(&m_direction, &m_direction);
-    m_end = m_origin + m_direction * length;
-    m_screenPos = screenPos;
-    m_radius = radius;
-    m_length = length;
-}
-
-// Sets up the texture of a picture of the stage file (a texture, and its palette when it has one).
-void SoraCharacterRoll::CharacterPanel::setup(int kind, int index, int order, bool isCharacter, const nw4r::g3d::ResTex& tex,
-                                              const nw4r::g3d::ResPltt& pltt) {
-    m_kind = kind;
-    m_index = index;
-    m_order = order;
-    m_isCharacter = isCharacter;
-    m_hasTex = tex.IsValid();
-    m_color = 0xFFFFFFFF;
-    if (m_hasTex) {
-        crollInitTexObj(&m_texObj, tex);
-        if (m_kind != 4) {
-            m_width = GXGetTexObjWidth(&m_texObj);
-            m_height = GXGetTexObjHeight(&m_texObj);
-        } else {
-            m_width = 0x40;
-            m_height = 0x40;
-        }
-        m_hasTlut = crollIsCIFmt(tex);
-        if (m_hasTlut) {
-            crollInitTlutObj(&m_tlutObj, pltt);
-        }
-    } else {
-        m_width = 0;
-        m_height = 0;
-        m_hasTlut = 0;
-    }
-}
-
-// The state of the GX for the pictures (drawn with 16 bit positions and texture coordinates).
-void SoraCharacterRoll::CharacterPanel::beforeRender() {
-    GXInvalidateVtxCache();
-    GXInvalidateTexAll();
-    GXSetCullMode(GX_CULL_BACK);
-    GXSetZMode(1, GX_LEQUAL, 1);
-    GXSetZCompLoc(0);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
-    GXSetAlphaCompare(GX_GREATER, 0, GX_AOP_AND, GX_ALWAYS, 0);
-    GXSetColorUpdate(1);
-    GXColor color;
-    color.r = 0;
-    color.g = 0;
-    color.b = 0;
-    color.a = 0;
-    GXSetFog(GX_FOG_NONE, color, 0.0f, 10000.0f, 1.0f, 10000.0f);
-    GXClearVtxDesc();
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_S16, 0);
-    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
-    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_U16, 14);
-    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX_IDENT, 0, GX_DUALMTX_IDENT);
-    GXSetNumTevStages(1);
-    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
-    GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
-    GXSetNumIndStages(0);
-    GXSetTevDirect(GX_TEVSTAGE0);
-    GXSetNumChans(1);
-    GXSetChanCtrl(GX_COLOR0A0, 0, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
-    GXSetChanCtrl(GX_COLOR1A1, 0, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
-    color.r = 0;
-    color.g = 0;
-    color.b = 0;
-    color.a = 0xFF;
-    GXSetChanMatColor(GX_COLOR0A0, color);
-    color.r = 0;
-    color.g = 0;
-    color.b = 0;
-    color.a = 0xFF;
-    GXSetChanAmbColor(GX_COLOR0A0, color);
-}
-
-// The state of the GX for the names (drawn with float positions and 15 bit texture coordinates).
-void SoraCharacterRoll::StRollTexObj::setupGX() {
-    static nw4r::ut::Color sFogColor(0);
-    GXColor fogColor = sFogColor;
-    GXSetFog(GX_FOG_NONE, fogColor, 0.0f, 0.0f, 0.0f, 0.0f);
-    GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
-    GXSetZTexture(GX_ZT_DISABLE, GX_TF_Z8, 0);
-    GXSetNumChans(1);
-    GXSetChanCtrl(GX_COLOR0A0, 0, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
-    GXSetChanCtrl(GX_COLOR1A1, 0, GX_SRC_REG, GX_SRC_REG, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX_IDENT, 0, GX_DUALMTX_IDENT);
-    GXSetNumIndStages(0);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
-    GXSetNumTevStages(1);
-    GXSetTevDirect(GX_TEVSTAGE0);
-    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
-    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
-    GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
-    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_U16, 15);
-    GXClearVtxDesc();
-    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
-    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
-    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
-}
-
-// A 2D camera over the whole screen (640 x 480) that the names are printed with.
-static void crollSetup2DCamera(gfCamera* camera) {
-    camera->init();
-    camera->m_projectionType = gfCamera::Projection_Orthogonal;
-    camera->m_viewportX = 0.0f;
-    camera->m_viewportY = 0.0f;
-    camera->m_viewportWidth = 640.0f;
-    camera->m_viewportHeight = 480.0f;
-    camera->m_viewportNear = 0.0f;
-    camera->m_viewportFar = 0.999999f;
-    camera->m_scissorX = 0;
-    camera->m_scissorY = 0;
-    camera->m_scissorWidth = 640;
-    camera->m_scissorHeight = 480;
-    camera->setGX();
-}
-
-// ----- the name texts -----
-
-SoraCharacterRoll::NamePanelGen::NamePanelGen() {
-    m_writer = NULL;
-    m_rect[0] = 0.0f;
-    m_rect[1] = 0.0f;
-    m_rect[2] = 0.0f;
-    m_rect[3] = 0.0f;
-}
-
-SoraCharacterRoll::NamePanelGen::~NamePanelGen() {
-    if (m_writer != NULL) {
-        delete static_cast<Message*>(m_writer);
-        m_writer = NULL;
-    }
-}
-
-// Creates the writer that prints the names.
-void SoraCharacterRoll::NamePanelGen::setup() {
-    if (m_writer != NULL) {
-        // HYPOTHESIS: a delete helper with its own null check (the target tests the pointer twice)
-        Message* writer = static_cast<Message*>(m_writer);
-        if (writer != NULL) {
-            delete writer;
-            m_writer = NULL;
-        }
-    }
-    m_writer = new
- (Heaps::StageInstance) Message(0x400, Heaps::StageInstance);
-    SetFontResource(static_cast<Message*>(m_writer), 1);
-    static_cast<Message*>(m_writer)->changeMsgBuf(-1);
-    static_cast<Message*>(m_writer)->clearMsgBuf();
-    static_cast<Message*>(m_writer)->setFixedWidth(-1.0f);
-    static_cast<Message*>(m_writer)->setCallProjection(0);
-
-    m_count = 0;
-    m_rect[0] = 0.0f;
-    m_rect[1] = 0.0f;
-    m_rect[2] = 0.0f;
-    m_rect[3] = 0.0f;
-}
-
-// Erases what the writer printed on the frame buffer.
-void SoraCharacterRoll::NamePanelGen::clearBuffer() {
-    static_cast<Message*>(m_writer)->clearMsgBuf();
-    if (m_count > 0) {
-        gfCamera camera;
-        crollSetup2DCamera(&camera);
-        Message::drawBoxLine(0xFF, 0, 0, m_rect[0], m_rect[1], m_rect[2], m_rect[3], 0.0f);
-    }
-}
-
-SoraCharacterRoll::NamePanel::NamePanel() : m_name(NULL) {
-}
-
-SoraCharacterRoll::NamePanel::~NamePanel() {
-    if (m_tex.m_buffer != NULL) {
-        m_tex.freeTexObj();
-    }
-}
-
-// Prints a name with the writer and copies it from the frame buffer into the texture of the panel.
-void SoraCharacterRoll::NamePanel::setup(NamePanelGen& gen, const char* name, int kind, u32 color) {
-    StRollTexObj& tex = m_tex;
-    if (name != NULL && name[0] != '\0') {
-        static_cast<Message*>(gen.m_writer)->clearMsgBuf();
-        static_cast<Message*>(gen.m_writer)->setFixedWidth(-1.0f);
-        static_cast<Message*>(gen.m_writer)->writeString(name);
-        float rect[4];
-        rect[0] = 0.0f;
-        rect[1] = 0.0f;
-        rect[2] = 0.0f;
-        rect[3] = 0.0f;
-        static_cast<Message*>(gen.m_writer)->getPrintRect(rect, static_cast<Message*>(gen.m_writer)->m_cur->m_data);
-        if (gen.m_count == 0) {
-            gen.m_rect[0] = rect[0];
-            gen.m_rect[1] = rect[1];
-            gen.m_rect[2] = rect[2];
-            gen.m_rect[3] = rect[3];
-        } else {
-            gen.m_rect[0] = psMin(rect[0], gen.m_rect[0]);
-            gen.m_rect[1] = psMin(rect[1], gen.m_rect[1]);
-            gen.m_rect[2] = psMax(rect[2], gen.m_rect[2]);
-            gen.m_rect[3] = psMax(rect[3], gen.m_rect[3]);
-        }
-        gen.m_count++;
-        gfCamera camera;
-        crollSetup2DCamera(&camera);
-        Message::drawBoxLine(0xFF, 0, 0, rect[0], rect[1], rect[2], rect[3], 0.0f);
-        static_cast<Message*>(gen.m_writer)->changeMsgBuf(-1);
-        static_cast<Message*>(gen.m_writer)->printMsgBuf(static_cast<FontData::FONT_RESOURCE>(9));
-        tex.copyTexObjFromEFB(rect[0], rect[1], rect[2], rect[3], GX_TF_RGB5A3, Heaps::MenuResource, false);
-    }
-    m_kind = kind;
-    m_width = m_tex.m_width;
-    m_height = m_tex.m_height;
-    m_color = color;
-    m_name = name;
-}
-
 // ----- the lists of the roll -----
 
 static int getCRollFighterId(u32 index);
+
 static int getCRollFighter_SelectNum(int fighterId, int** family);
+
 static int check_same_id(int id, int count, int* ids);
+
+// The names of the pictures of the lists.
+static const char* sResTexFormat[5] = {
+    "ChrRollFighter.%02d", "ChrRollAssist.%02d", "ChrRollPokemon.%02d", "ChrRollItem.%02d", "ChrRollFigure.%02d",
+};
 
 // The name of the picture of an entry of a list in the stage file; false when there is no such entry.
 bool stCharacterRoll::getResTexName(char* dest, int kind, int index) {
@@ -1728,19 +2072,6 @@ bool stCharacterRoll::getResTexName(char* dest, int kind, int index) {
     sprintf(dest, sResTexFormat[kind], kind != 4 ? index + 1 : index / 256 + 1);
 
     return true;
-}
-
-// Whether the entry of a list is shown (its bit is set in the bit set of initResTexFlags). HYPOTHESIS: the range check of
-// the original compares the kind with the number of entries (not the index), which is always true.
-bool stCharacterRoll::isResTexEnable(int kind, int index) {
-    // HYPOTHESIS: the second test compares the kind (not the index) with the count, as the original does
-    if (static_cast<u32>(kind) >= 5 || static_cast<u32>(kind) >= static_cast<u32>(sKindCount[kind])) {
-
-        return false;
-    }
-    int bit = index + sKindFirstBit[kind];
-    return (m_shown[bit / 32] & (1 << (bit & 31))) != 0;
-
 }
 
 // Sets up the bit set of the entries that are shown: an entry is shown when it has a picture and a name, and when the
@@ -1977,16 +2308,35 @@ int stCharacterRoll::initResTexFlags() {
     return total;
 }
 
+// How many entries every list of the roll has.
+
+// Whether the entry of a list is shown (its bit is set in the bit set of initResTexFlags). HYPOTHESIS: the range check of
+// the original compares the kind with the number of entries (not the index), which is always true.
+bool stCharacterRoll::isResTexEnable(int kind, int index) {
+    // HYPOTHESIS: the second test compares the kind (not the index) with the count, as the original does
+    if (static_cast<u32>(kind) >= 5 || static_cast<u32>(kind) >= static_cast<u32>(sKindCount[kind])) {
+
+        return false;
+    }
+    int bit = index + sKindFirstBit[kind];
+    return (m_shown[bit / 32] & (1 << (bit & 31))) != 0;
+
+}
+
 // MATCH-ONLY: the original calls the small texture helpers here instead of inlining them.
-#pragma dont_inline on
 // MATCH-ONLY: the literals are read from the original's data labels, so that only the tables use the pooled base.
-extern const float lbl_90_rodata_0;   // 0.0f
 extern const float lbl_90_rodata_24;  // 60.0f
+
 extern const float lbl_90_rodata_30;  // 30.0f
+
 extern const float lbl_90_rodata_94;  // 90.0f
+
 extern const float lbl_90_rodata_C4;  // 130.0f
+
 extern const float lbl_90_rodata_124; // 54.0f
-#pragma pool_data on // BYTES: the tables of the roll are read through one pooled .data base here.
+
+#pragma dont_inline on
+#pragma pool_data on
 // Builds the panels of the roll: the fighters the players chose come first, then every list with its title; the pictures
 // and the names are the ones that are shown, in the order of the lists.
 void stCharacterRoll::setupPanel(SoraCharacterRoll::CharacterPanel* pictures, SoraCharacterRoll::NamePanel* texts,
@@ -2092,14 +2442,56 @@ void stCharacterRoll::setupPanel(SoraCharacterRoll::CharacterPanel* pictures, So
     m_scrollEnd2 = y;
     gen.clearBuffer();
 }
-#pragma pool_data off
-
-// How many entries every list of the roll has.
-int sKindCount[5] = {47, 28, 32, 4, 630};
 
 #pragma dont_inline reset
-// MATCH-ONLY: the original calls these three instead of inlining them.
+#pragma pool_data off
+// ----- the name texts -----
+
+int sKindCount[5] = {47, 28, 32, 4, 630};
+int sKindFirstBit[5] = {0, 47, 75, 107, 111};
+
+SoraCharacterRoll::NamePanelGen::NamePanelGen() {
+    m_writer = NULL;
+    m_rect[0] = 0.0f;
+    m_rect[1] = 0.0f;
+    m_rect[2] = 0.0f;
+    m_rect[3] = 0.0f;
+}
+
+SoraCharacterRoll::NamePanelGen::~NamePanelGen() {
+    if (m_writer != NULL) {
+        delete static_cast<Message*>(m_writer);
+        m_writer = NULL;
+    }
+}
+
+// Creates the writer that prints the names.
+void SoraCharacterRoll::NamePanelGen::setup() {
+    if (m_writer != NULL) {
+        // HYPOTHESIS: a delete helper with its own null check (the target tests the pointer twice)
+        Message* writer = static_cast<Message*>(m_writer);
+        if (writer != NULL) {
+            delete writer;
+            m_writer = NULL;
+        }
+    }
+    m_writer = new
+ (Heaps::StageInstance) Message(0x400, Heaps::StageInstance);
+    SetFontResource(static_cast<Message*>(m_writer), 1);
+    static_cast<Message*>(m_writer)->changeMsgBuf(-1);
+    static_cast<Message*>(m_writer)->clearMsgBuf();
+    static_cast<Message*>(m_writer)->setFixedWidth(-1.0f);
+    static_cast<Message*>(m_writer)->setCallProjection(0);
+
+    m_count = 0;
+    m_rect[0] = 0.0f;
+    m_rect[1] = 0.0f;
+    m_rect[2] = 0.0f;
+    m_rect[3] = 0.0f;
+}
+
 #pragma dont_inline on
+// MATCH-ONLY: the original calls these three instead of inlining them.
 // Which fighter picture belongs to a character of the player's selection (0 for the characters outside the table).
 static int getCRollFighterId(u32 index) {
     if (index >= 0x2E) {
@@ -2108,9 +2500,9 @@ static int getCRollFighterId(u32 index) {
     return sRollFighterId[index];
 }
 
+#pragma pool_data on
 // How many fighters share the entry of the roll with the given fighter (Ice Climbers, Zelda / Sheik, the three
 // Pokemon of the trainer); `family` points at their numbers.
-#pragma pool_data on // BYTES: this one reads its three family arrays through one pooled .data base.
 static int getCRollFighter_SelectNum(int fighterId, int** family) {
     switch (fighterId) {
     case 0xD:
@@ -2131,6 +2523,7 @@ static int getCRollFighter_SelectNum(int fighterId, int** family) {
     return 1;
 
 }
+
 #pragma pool_data off
 
 // 1 when the id is not in the list yet.
@@ -2145,507 +2538,173 @@ static int check_same_id(int id, int count, int* ids) {
     }
     return 1;
 }
+
 #pragma dont_inline reset
-
-// ----- the stage -----
-
-stCharacterRoll* stCharacterRoll::create() {
-    return new (Heaps::StageInstance) stCharacterRoll();
-}
-
-static int crollCameraInput(CameraController* controller);
-
-stCharacterRoll::stCharacterRoll() : stMelee("stCharacterRoll", Stages::CharacterRoll) {
-    m_resFile = nw4r::g3d::ResFile(static_cast<void*>(NULL));
-    m_anmCamera = nw4r::g3d::ResAnmCamera();
-    m_scnGroup = NULL;
-    m_scnProc = NULL;
-    m_grWorld = NULL;
-    m_fillId = -1;
-    m_state = 0;
-    m_isSkip = 0;
-    m_panelState = 0;
-    m_cursor = NULL;
-    m_pictures = NULL;
-    m_texts = NULL;
-    m_panels = NULL;
-    m_result = NULL;
-    m_numShown = 0;
-    m_unk224 = 0;
-    m_numPanels = 0;
-}
-
-// The fill of the screen that the result requested is taken back when it goes away.
-inline SoraCharacterRoll::ResultInfo::~ResultInfo() {
-    if ((m_flags & 2) != 0) {
-        efScreenHandle id = m_fillHandle;
-        g_efScreen->cancelFill(&id, 0.0f);
-        m_flags &= ~2;
-    }
-}
-
-// Fast forward on / off: the roll scrolls four times as fast and the screen is darkened.
-inline void stCharacterRoll::setSkipMode(bool isSkip) {
-    // HYPOTHESIS: the flag is normalized to 1 before it is compared
-    if (isSkip) {
-        isSkip = true;
-    }
-    int skip = isSkip;
-    if (m_isSkip != skip) {
-        m_isSkip = skip;
-        if (skip == 0) {
-            u8 id = m_fillId;
-            g_efScreen->cancelFill(reinterpret_cast<efScreenHandle*>(&id), 10.0f);
+// Sets up the texture of a picture of the stage file (a texture, and its palette when it has one).
+void SoraCharacterRoll::CharacterPanel::setup(int kind, int index, int order, bool isCharacter, const nw4r::g3d::ResTex& tex,
+                                              const nw4r::g3d::ResPltt& pltt) {
+    m_kind = kind;
+    m_index = index;
+    m_order = order;
+    m_isCharacter = isCharacter;
+    m_hasTex = tex.IsValid();
+    m_color = 0xFFFFFFFF;
+    if (m_hasTex) {
+        crollInitTexObj(&m_texObj, tex);
+        if (m_kind != 4) {
+            m_width = GXGetTexObjWidth(&m_texObj);
+            m_height = GXGetTexObjHeight(&m_texObj);
         } else {
-            GXColor tmp;
-            tmp.b = 0;
-            tmp.g = 0;
-            tmp.r = 0;
-
-            tmp.a = 0x80;
-            GXColor dark = tmp;
-
-            m_fillId = (u32)g_efScreen->requestFill(10.0f, 4, 0x80, &dark) >> 24;
+            m_width = 0x40;
+            m_height = 0x40;
         }
-    }
-}
-
-stCharacterRoll::~stCharacterRoll() {
-    if (m_panels != NULL) {
-        delete[] m_panels;
-        m_panels = NULL;
-    }
-    if (m_pictures != NULL) {
-        delete[] m_pictures;
-        m_pictures = NULL;
-    }
-    if (m_texts != NULL) {
-        delete[] m_texts;
-        m_texts = NULL;
-    }
-    if (m_cursor != NULL) {
-        delete m_cursor;
-        m_cursor = NULL;
-    }
-    if (m_result != NULL) {
-        delete m_result;
-        m_result = NULL;
-    }
-    if (m_scnProc != NULL) {
-        reinterpret_cast<nw4r::g3d::G3dObj*>(m_scnProc)->Destroy();
-        m_scnProc = NULL;
-    }
-    if (m_scnGroup != NULL) {
-        m_scnGroup->Destroy();
-        m_scnGroup = NULL;
-    }
-    releaseArchive();
-    setSkipMode(false);
-}
-
-bool stCharacterRoll::loading() {
-    return true;
-}
-
-bool stCharacterRoll::isEnd() {
-    return m_state == 4;
-}
-
-void stCharacterRoll::renderOpa() {
-    if (m_panelState == 1) {
-        setupPanel(m_pictures, m_texts, m_panels);
-        m_panelState = 2;
-    }
-}
-
-// Puts the camera of the stage where the camera animation of the stage file has it.
-// MATCH-ONLY: the unit's literal pool is not reproduced in the source yet; these constants are read from the original's
-// data labels.
-extern const float lbl_90_rodata_28; // -1.3f
-extern const float lbl_90_rodata_34; // 0.017453292f
-
-void stCharacterRoll::setSceneCamera() {
-    gfCameraManager* manager = gfCameraManager::getManager();
-    u8* cam = reinterpret_cast<u8*>(manager);
-    g_cmAIController->unk94_10 = false;
-    if (manager != NULL) {
-        if (m_anmCamera.IsValid()) {
-            nw4r::g3d::CameraAnmResult result;
-            m_anmCamera.GetAnmResult(&result, 0.0f);
-            u16* flags = reinterpret_cast<u16*>(cam + 0xFA);
-            if ((m_anmCamera.ref().m_flags & 1) == 0) {
-                *reinterpret_cast<u16*>(cam + 0xF8) = 0x22;
-                nw4r::math::VEC2 target;
-                target.x = result.m_targetX;
-                target.y = result.m_targetY;
-                *(float*)(cam + 0xC0) = target.x;
-                *(float*)(cam + 0xC4) = target.y;
-            } else {
-                *reinterpret_cast<u16*>(cam + 0xF8) = 0x43;
-                *reinterpret_cast<float*>(cam + 0x60) = result.m_targetX;
-                *reinterpret_cast<float*>(cam + 0x64) = result.m_targetY;
-                *reinterpret_cast<float*>(cam + 0x68) = result.m_targetZ;
-                u16 old = *flags;
-                *flags = old | 2;
-                *reinterpret_cast<float*>(cam + 0xC8) = -result.m_twist;
-                *flags = old | 0x42;
-            }
-            *reinterpret_cast<float*>(cam + 0x6C) = result.m_posX;
-            *reinterpret_cast<float*>(cam + 0x70) = result.m_posY;
-            *reinterpret_cast<float*>(cam + 0x74) = result.m_posZ;
-            *reinterpret_cast<float*>(cam + 0xDC) = result.m_near;
-            *reinterpret_cast<float*>(cam + 0xE0) = result.m_far;
-            *(float*)(cam + 0xD0) = lbl_90_rodata_34 * result.m_fovy;
-            *reinterpret_cast<float*>(cam + 0xD4) = 1.0f;
-            reinterpret_cast<gfCamera*>(cam)->calc();
+        m_hasTlut = crollIsCIFmt(tex);
+        if (m_hasTlut) {
+            crollInitTlutObj(&m_tlutObj, pltt);
         }
+    } else {
+        m_width = 0;
+        m_height = 0;
+        m_hasTlut = 0;
     }
 }
 
-// The speed of the roll depends on where it is: it is faster in the later lists (the speed between two lists is blended).
-#pragma dont_inline on
-void stCharacterRoll::ctrlScroll(float deltaFrame) {
-    float pos = m_scroll.y;
-    int list;
-    for (list = 5; list > 1; list--) {
-        if (pos <= m_scrollKey[list]) {
+// A 2D camera over the whole screen (640 x 480) that the names are printed with.
+static void crollSetup2DCamera(gfCamera* camera) {
+    camera->init();
+    camera->m_projectionType = gfCamera::Projection_Orthogonal;
+    camera->m_viewportX = 0.0f;
+    camera->m_viewportY = 0.0f;
+    camera->m_viewportWidth = 640.0f;
+    camera->m_viewportHeight = 480.0f;
+    camera->m_viewportNear = 0.0f;
+    camera->m_viewportFar = 0.999999f;
+    camera->m_scissorX = 0;
+    camera->m_scissorY = 0;
+    camera->m_scissorWidth = 640;
+    camera->m_scissorHeight = 480;
+    camera->setGX();
+}
+
+// Prints a name with the writer and copies it from the frame buffer into the texture of the panel.
+void SoraCharacterRoll::NamePanel::setup(NamePanelGen& gen, const char* name, int kind, u32 color) {
+    StRollTexObj& tex = m_tex;
+    if (name != NULL && name[0] != '\0') {
+        static_cast<Message*>(gen.m_writer)->clearMsgBuf();
+        static_cast<Message*>(gen.m_writer)->setFixedWidth(-1.0f);
+        static_cast<Message*>(gen.m_writer)->writeString(name);
+        float rect[4];
+        rect[0] = 0.0f;
+        rect[1] = 0.0f;
+        rect[2] = 0.0f;
+        rect[3] = 0.0f;
+        static_cast<Message*>(gen.m_writer)->getPrintRect(rect, static_cast<Message*>(gen.m_writer)->m_cur->m_data);
+        if (gen.m_count == 0) {
+            gen.m_rect[0] = rect[0];
+            gen.m_rect[1] = rect[1];
+            gen.m_rect[2] = rect[2];
+            gen.m_rect[3] = rect[3];
+        } else {
+            gen.m_rect[0] = psMin(rect[0], gen.m_rect[0]);
+            gen.m_rect[1] = psMin(rect[1], gen.m_rect[1]);
+            gen.m_rect[2] = psMax(rect[2], gen.m_rect[2]);
+            gen.m_rect[3] = psMax(rect[3], gen.m_rect[3]);
+        }
+        gen.m_count++;
+        gfCamera camera;
+        crollSetup2DCamera(&camera);
+        Message::drawBoxLine(0xFF, 0, 0, rect[0], rect[1], rect[2], rect[3], 0.0f);
+        static_cast<Message*>(gen.m_writer)->changeMsgBuf(-1);
+        static_cast<Message*>(gen.m_writer)->printMsgBuf(static_cast<FontData::FONT_RESOURCE>(9));
+        tex.copyTexObjFromEFB(rect[0], rect[1], rect[2], rect[3], GX_TF_RGB5A3, Heaps::MenuResource, false);
+    }
+    m_kind = kind;
+    m_width = m_tex.m_width;
+    m_height = m_tex.m_height;
+    m_color = color;
+    m_name = name;
+}
+
+// Sets a panel up: where it starts on the roll and how big its picture and its name are. `category` is the list the entry
+// belongs to, `index` its row-wise number within the list (-1 = the title of a list, -2 = the space at the end of one).
+void SoraCharacterRoll::MovePanel::start(float y, int category, int index, CharacterPanel* picture, NamePanel* text) {
+    m_kind = category;
+    m_text = text;
+    m_picture = picture;
+    PSMTXIdentity(m_mtxPicture);
+    PSMTXIdentity(m_mtxText);
+    m_offsetPicture = m_offsetText = nw4r::math::VEC3(0.0f, 0.0f, 0.0f);
+    m_scaleTextWidth = 1.0f;
+    m_scaleText = 1.0f;
+    m_scalePicture = 1.0f;
+    m_flags = 0;
+    m_shakeAxis = nw4r::math::VEC3(0.0f, 0.0f, 1.0f);
+    m_flashTimer = 0.0f;
+    m_shakeAngle = 0.0f;
+    m_shakeAnglePrev = 0.0f;
+    // a name that is wider than the roll is squeezed
+    if (text != NULL && (index == -1 || category == 0) && static_cast<float>(static_cast<int>(text->m_width)) > 295.0f) {
+        m_scaleTextWidth = 295.0f / static_cast<float>(static_cast<int>(text->m_width));
+    }
+    if (index < 0) {
+        switch (index) {
+        case -2:
+            m_scalePicture = 0.2f;
+            m_scaleText = 0.3f;
+            m_x = 0.0f;
+            m_y = y;
+            break;
+        case -1:
+            m_scalePicture = 0.3f;
+            m_scaleText = 0.3f;
+            m_x = 0.0f;
+            m_y = y;
             break;
         }
-    }
-
-    float rate = (m_scroll.y - m_scrollKey[list]) / (m_scrollKey[list + 1] - m_scrollKey[list]);
-    float speed = sScrollSpeed[list] + rate * (sScrollSpeed[list + 1] - sScrollSpeed[list]);
-
-    m_scrollSpeed = speed;
-    float step = deltaFrame * (speed * m_scrollScale);
-    if (m_isSkip != 0) {
-        step *= 4.0f;
-
-    }
-    m_scroll.y = m_scroll.y + step;
-}
-
-#pragma dont_inline reset
-void stCharacterRoll::scnProcCallback(nw4r::g3d::ScnProc* proc, bool opa) {
-    stCharacterRoll* stage = static_cast<stCharacterRoll*>(proc->GetUserData());
-    stage->scnProc(proc, opa);
-}
-
-#pragma dont_inline on
-// Draws the roll (the pictures, the coins and the names) after the models of the stage.
-void stCharacterRoll::scnProc(nw4r::g3d::ScnProc* proc, bool opa) {
-    if (m_state != 2 && m_state != 3) {
-        return;
-    }
-    {
-        if (opa != true) {
-            gfCamera* camera = gfCameraManager::getManager()->getCamera(0);
-            camera->setGX();
-            SoraCharacterRoll::CharacterPanel::beforeRender();
-            SoraCharacterRoll::HitCheckLine line(camera, m_cursor->getScreenPosition(), 3000.0f, 16.0f);
-            if (m_state == 2 && m_panelState == 3) {
-                for (int i = 0; i < m_numPanels; i++) {
-                    m_panels[i].setGXPanel(line);
-                }
-            }
-            m_result->drawCoin();
-            if (m_state == 2 && m_panelState == 3) {
-                SoraCharacterRoll::StRollTexObj::setupGX();
-                GXSetZMode(1, GX_LEQUAL, 0);
-                for (int i = 0; i < m_numPanels; i++) {
-                    m_panels[i].setGXText(line);
-                }
-            }
-        }
-    }
-}
-
-// The state machine of the roll: 0 = set up, 1 = start, 2 = the roll plays, 3 = the result, 4 = over.
-void stCharacterRoll::update(float deltaFrame) {
-    gfPadStatus pad;
-    gfPadStatus::gfPadGetSysStatus(0xF0, &pad);
-    int previous = m_cameraInput;
-    int input = crollCameraInput(CameraController::getInstance());
-    if (previous != input) {
-        m_cameraInput = input;
-        if (input == 2) {
-            setSceneCamera();
-        }
-    }
-    nw4r::math::QUAT quat;
-    SoraCharacterRoll::TargetCursor::getScreenQuat(quat);
-    nw4r::math::QUATToMTX34(&m_mtxCursor, &quat);
-
-    switch (m_state) {
-    case 0:
-        m_scroll = nw4r::math::VEC3(0.0f, m_scrollStart + 60.0f, 0.0f);
-        m_unk308 = 0;
-        m_scrollSpeed = lbl_90_rodata_28;
-        m_result->reset();
-        if (m_panelState == 2) {
-            m_state = 1;
-        }
-        break;
-    case 1: {
-        m_cursor->on();
-        m_result->start();
-        m_state = 2;
-        nw4r::math::VEC3 scroll(m_scroll);
-        ctrlScroll(0.0f);
-        for (int i = 0; i < m_numPanels; i++) {
-            m_panels[i].update(0.0f, scroll, m_mtxCursor, m_result);
-        }
-        break;
-    }
-    case 2:
-        if (m_panelState == 2) {
-            m_panelState = 3;
-        }
-        if (pad.bitcheckEdgeOn(0x181000)) {
-            setSkipMode((m_isSkip + 1U) & 1);
-        }
-        ctrlScroll(deltaFrame);
-        if (m_panelState == 3) {
-            nw4r::math::VEC3 scroll(m_scroll);
-            // the panel that the ray hits first is the target
-            float nearest = 3.4028235e+38f;
-            u32 target = 0xFFFFFFFF;
-            for (int i = 0; i < m_numPanels; i++) {
-                if (m_panels[i].m_isHit) {
-                    float distance = m_panels[i].m_hitDistance;
-                    if (distance < nearest) {
-                        nearest = distance;
-                        target = i;
-                    }
-                }
-            }
-            if (static_cast<int>(target) >= 0 && m_cursor->isShoot()) {
-                m_panels[target].m_flags |= SoraCharacterRoll::MovePanel::Flag_Shot;
-            }
-            for (int i = 0; i < m_numPanels; i++) {
-                m_panels[i].update(deltaFrame, scroll, m_mtxCursor, m_result);
-            }
-            m_cursor->onTarget(static_cast<int>(target) >= 0);
-            m_cursor->update(deltaFrame, pad);
-            m_result->updateCoin(deltaFrame);
-        }
-        if (m_scroll.y < m_scrollEnd - 240.0f) {
-            setSkipMode(false);
-            m_state = 3;
-            m_result->on();
-        }
-        break;
-    case 3:
-        m_cursor->update(deltaFrame, pad);
-        m_result->updateCoin(deltaFrame);
-        if (m_result->update(deltaFrame, pad)) {
-            fn_80051440(m_result->getGameCoinNum() * 10);
-            m_state = 4;
-        }
-        break;
-    case 4:
-        break;
-    }
-}
-
-#pragma dont_inline reset
-// Builds the stage: the models (background, cursor, beams, result screen), the camera, the cursor, the panels and the draw
-// object that draws the roll.
-// MATCH-ONLY: createObj scores better with pooled data addressing (see the pool_data off at the top of the unit).
-// TODO: clean up once the unit's pool_data setting is understood.
-#pragma pool_data on
-void stCharacterRoll::createObj() {
-    memset(&m_numTotal, 0, 0xFC);
-    u8* result = crollResultBytes();
-    m_players[0] = result[0x24];
-    m_fighterNo0 = (result[0x28] != 0) ? result[0x28] - 1 : 0;
-    int numPlayers = 1;
-    if (result[0x2D1] == 0 && result[0x2D0] < 0x2E) {
-        m_players[1] = result[0x2D0];
-        numPlayers = 2;
-        m_fighterNo1 = (result[0x2D4] != 0) ? result[0x2D4] - 1 : 0;
-    }
-    m_numPlayers = numPlayers;
-    testStageParamInit(m_fileData, 10);
-
-    grMadein* ground = grMadein::create(0, "", "grCharaRollWorldModel", Heaps::StageInstance);
-    m_grWorld = ground;
-    if (ground != NULL) {
-        addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->startEntityAutoLoop();
-    }
-    ground = grMadein::create(1, "", "grCharaRollTargetModel", Heaps::StageInstance);
-    m_grTarget = ground;
-    if (ground != NULL) {
-        addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
-    }
-    ground = grMadein::create(2, "", "grCharaRollBeamLModel", Heaps::StageInstance);
-    m_grBeamL = ground;
-    if (ground != NULL) {
-        addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
-    }
-    ground = grMadein::create(3, "", "grCharaRollBeamRModel", Heaps::StageInstance);
-    m_grBeamR = ground;
-    if (ground != NULL) {
-        addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
-    }
-    ground = grMadein::create(4, "", "grResultModel", Heaps::StageInstance);
-    m_grResult = ground;
-    if (ground != NULL) {
-        addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
-    }
-
-    m_resFile = nw4r::g3d::ResFile(m_fileData->getData(Data_Type_Tex, 0, 0xFFFE));
-    initCameraParam();
-    u8* menu = crollMenuBytes();
-    // the camera animation of the stage file (there is one for each of the two screen shapes)
-    nw4r::g3d::ResFileData* sceneData =
-        static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, (menu[0x28] >> 7) == 0, 0xFFFE));
-    registScnAnim(sceneData, 0);
-    g_cmAIController->unk94_10 = false;
-    nw4r::g3d::ResFile sceneFile(sceneData);
-    nw4r::g3d::ResAnmScn anmScn = sceneFile.GetResAnmScn(0);
-    if (HasResAnmCamera__Q34nw4r3g3d9ResAnmScnCFv(&anmScn)) {
-        m_anmCamera = GetResAnmCamera__Q34nw4r3g3d9ResAnmScnCFi(&anmScn, 0);
-        setSceneCamera();
-    }
-    m_cameraInput = -1;
-
-    // The cursor stays inside the screen with a margin of 16 and starts in the middle of it.
-    SoraCharacterRoll::TargetCursor* cursor =
-        new (Heaps::StageInstance) SoraCharacterRoll::TargetCursor(m_grTarget, m_grBeamL, m_grBeamR);
-    u8* cam = crollCamera();
-    float screenW = crollScreenW(cam);
-    float screenH = crollScreenH(cam);
-    cursor->m_screenMin.x = 16.0f;
-    cursor->m_screenMin.y = 16.0f;
-    cursor->m_screenMax.x = screenW - 16.0f;
-    cursor->m_screenMax.y = screenH - 16.0f;
-    cursor->m_screenPos.x = (screenW - 16.0f) * 0.5f;
-    cursor->m_screenPos.y = (screenH - 16.0f) * 0.5f;
-    if (static_cast<s8>(crollMenuBytes()[0x28]) < 0) {
-        cursor->m_speed = 0.75f;
     } else {
-        cursor->m_speed = 1.0f;
+        const CrollRowLayout& layout = sRowLayout[category];
+        m_scalePicture = layout.m_scalePicture;
+        m_scaleText = layout.m_scaleText;
+        m_x = layout.m_x + layout.m_dx * static_cast<float>(index % layout.m_columns);
+        m_y = y;
     }
-    m_cursor = cursor;
-
-    // The panels: a picture and a name for every entry that is shown, and the five titles.
-    int numShown = initResTexFlags();
-    m_numShown = numShown;
-    if (numShown > 0) {
-        m_numPanels = numShown + 5;
-        m_pictures = new (Heaps::StageInstance) SoraCharacterRoll::CharacterPanel[numShown];
-        m_texts = new (Heaps::StageInstance) SoraCharacterRoll::NamePanel[m_numPanels];
-        m_panels = new (Heaps::StageInstance) SoraCharacterRoll::MovePanel[m_numPanels];
-        m_panelState = 1;
-    }
-    float scale = (m_scrollStart - m_scrollEnd) * 0.00018248174f;
-    if (scale - 0.5f < 0.0f) {
-        scale = 0.5f;
-    }
-    float limit = 1.0f;
-    if (scale - 1.0f < 0.0f) {
-        limit = scale;
-    }
-    m_scrollScale = limit;
-
-    // The result screen: the digits are textures that are put into the materials of the model.
-    SoraCharacterRoll::ResultInfo* info = new (Heaps::StageInstance) SoraCharacterRoll::ResultInfo(m_grResult, m_numShown);
-    crollPlaceInFrontOfCamera(info->m_model);
-    if ((info->m_flags & 2) == 0) {
-        info->m_flags |= 2;
-        GXColor black = {0, 0, 0, 0xFF};
-        info->m_fillId = (u32)g_efScreen->requestFill(0.0f, 8, 0xF0, &black) >> 24;
-    }
-    m_result = info;
-    for (int i = 0; i < 12; i++) {
-        char name[0x20];
-        if (i < 10) {
-            sprintf(name, "ResultNum%d", i);
-        } else if (i == 10) {
-            sprintf(name, "ResultNumN");
-        } else {
-            sprintf(name, "ResultNumD");
+    if (index >= -1) {
+        // the name sits to the right of the picture
+        float half = 0.5f;
+        m_offsetText.x += 2.0f + (m_scalePicture * (half * static_cast<float>(picture->m_width)) + (m_scaleText * m_scaleTextWidth) * (half * static_cast<float>(text->m_width)));
+        m_flags |= Flag_HitPicture | Flag_HitText;
+        if (category == 4) {
+            // the trophies float
+            m_flags |= Flag_Fall;
+            m_floatPhase = 5.0f * randf();
+            m_floatSpeed = 1.0f / (60.0f * (4.5f + 1.5f * randf()));
+            m_floatAmplitudeX = 30.0f + 40.0f * (randf() - 0.5f);
+            m_floatAmplitudeZ = 40.0f + 40.0f * (randf() - 0.5f);
+            m_x += 60.0f * (randf() - 0.5f);
+            float minX = -110.0f;
+            float maxX = 45.0f;
+            if (((crollMenuBytes()[0x28] >> 7) & 1) == 0) {
+                minX *= 0.75f;
+                maxX *= 0.75f;
+            }
+            if (m_x - m_floatAmplitudeX < minX) {
+                m_x = minX + m_floatAmplitudeX;
+            } else if (m_x + m_floatAmplitudeX > maxX) {
+                m_x = maxX - m_floatAmplitudeX;
+            }
         }
-        nw4r::g3d::ResTex tex = m_resFile.GetResTex(name);
-        nw4r::g3d::ResPltt pltt = m_resFile.GetResPltt(name);
-        crollInitTexObj(&info->m_digitTex[i], tex);
-        crollInitTlutObj(&info->m_digitTlut[i], pltt);
     }
-    u8* modelObject = **reinterpret_cast<u8***>(reinterpret_cast<u8*>(info->m_model) + 0x44);
-    nw4r::g3d::ResMdl resMdl(*reinterpret_cast<void**>(modelObject + 0xE8));
-    for (int i = 0; i < 10; i++) {
-        nw4r::g3d::ResMat mat = resMdl.GetResMat(sDigitMaterials[i]);
-        info->m_matTex[i] = reinterpret_cast<u8*>(mat.ptr()) + 0x3C;
-        info->m_matClr[i] = reinterpret_cast<u8*>(mat.ptr()) + 0x140;
-    }
-    nw4r::g3d::ResTex coinTex = m_resFile.GetResTex("coin40_120");
-    nw4r::g3d::ResPltt coinPltt = m_resFile.GetResPltt("coin40_120");
-    crollInitTexObj(&info->m_coinTex, coinTex);
-    crollInitTlutObj(&info->m_coinTlut, coinPltt);
-
-    // The draw object that draws the roll.
-    m_scnGroup = static_cast<nw4r::g3d::G3dObj*>(fn_801AB6CC(gfHeapManager::getMEMAllocator(Heaps::StageInstance), NULL, 1));
-    g_gfSceneRoot->add(static_cast<gfSceneRoot::LayerType>(2), reinterpret_cast<nw4r::g3d::ScnMdl*>(m_scnGroup));
-    nw4r::g3d::ScnProc* proc =
-        nw4r::g3d::ScnProc::Construct(gfHeapManager::getMEMAllocator(Heaps::StageInstance), NULL, scnProcCallback, false, true);
-    m_scnProc = proc;
-    proc->SetUserData(this);
-    nw4r::g3d::ScnGroup* group = reinterpret_cast<nw4r::g3d::ScnGroup*>(m_scnGroup);
-    group->Insert(reinterpret_cast<int*>(group)[0x39], proc);
+    m_flagsStart = m_flags;
 }
-#pragma pool_data off
+
+// Erases what the writer printed on the frame buffer.
+void SoraCharacterRoll::NamePanelGen::clearBuffer() {
+    static_cast<Message*>(m_writer)->clearMsgBuf();
+    if (m_count > 0) {
+        gfCamera camera;
+        crollSetup2DCamera(&camera);
+        Message::drawBoxLine(0xFF, 0, 0, m_rect[0], m_rect[1], m_rect[2], m_rect[3], 0.0f);
+    }
+}
 
 stClassInfoImpl<Stages::CharacterRoll, stCharacterRoll> stCharacterRoll::bss_loc_14;
-
-// ----- small functions of the classes that the original calls instead of inlining -----
-
-// MATCH-ONLY: the pragma keeps the compiler from inlining them.
-#pragma dont_inline on
-
-// The pad of the system (a copy of what the pad system has read).
-int gfPadStatus::gfPadGetSysStatus(int index, gfPadStatus* dest) {
-    return g_gfPadSystem->getSysPadStatus(index, dest);
-}
-
-// The input of the camera controller (the kind of the camera that is on).
-static int crollCameraInput(CameraController* controller) {
-    return *reinterpret_cast<int*>(reinterpret_cast<u8*>(controller) + 0x40);
-}
-#pragma dont_inline reset
-
-SoraCharacterRoll::CharacterPanel::~CharacterPanel() {
-}
-
-// TODO: clean up, give variables real names
-namespace jj_12F4 {
-struct Inner {
-    int pad[6];
-    unsigned int flags;
-};
-
-struct Outer {
-    Inner *inner;
-};
-
-extern "C" unsigned int fn_90_12F4(Outer *o)
-{
-    return o->inner->flags & 1;
-}
-}
-

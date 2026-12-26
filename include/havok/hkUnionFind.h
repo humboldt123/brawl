@@ -17,7 +17,24 @@ struct hkLocalBuffer {
     }
 
     hkLocalBuffer(int size) {
-        m_data = (T*)hkThreadMemory::s_instance->allocateStack(size * sizeof(T));
+        // hkThreadMemory::allocateStack written out.
+        // MATCH-ONLY: a call of it colours the size and the new top the other way round in hk3AxisSweep's castRay and
+        // castAabb; the declaration order here is the target's.
+        void* data;
+        char* p;
+        char* next;
+        int nbytes __attribute__((aligned(4)));
+        hkThreadMemory* memory = hkThreadMemory::s_instance;
+        nbytes = (size * sizeof(T) + 0x10) & ~0xF;
+        p = memory->m_stackTop;
+        next = p + nbytes;
+        if (next <= memory->m_stackEnd) {
+            memory->m_stackTop = next;
+            data = p;
+        } else {
+            data = memory->onStackOverflow(nbytes);
+        }
+        m_data = (T*)data;
     }
     ~hkLocalBuffer() {
         hkThreadMemory::s_instance->deallocateStack(m_data);

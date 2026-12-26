@@ -50,7 +50,8 @@ public:
     // Indices of m_objects. HYPOTHESIS: the names follow how moveCharCursor and dispNumber use them.
     enum Obj {
         Obj_Face = 13,              // the faces of the members of a team, from its m_top on
-        Obj_Cursor = 0x36,          // the cursor of each player (two)
+        Obj_Cursor = 0x36,          // the cursor of each player
+        Obj_Cursor2 = 0x37,
         Obj_Number1 = 0x38,         // the numbers that show the order of the picks of the first player (40)
         Obj_Number2 = 0x60,         // the same for the second player
     };

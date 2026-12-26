@@ -44,7 +44,7 @@ public:
 #endif
 
     acCmdInterpreter(soArrayVector<acCmdInterpreterStackData, 8>* stk,
-        s32 mode, acAnimCmdConv* initCmd, const u8* resetMode, float fixedTimeStep);
+        s32 mode, float fixedTimeStep, acAnimCmdConv* initCmd, const u8* resetMode);
     ~acCmdInterpreter();
 
     virtual bool dispatchCmdIf(const acAnimCmd* cmd) { return true; }

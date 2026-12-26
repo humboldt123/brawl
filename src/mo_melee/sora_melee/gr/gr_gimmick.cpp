@@ -132,12 +132,12 @@ struct SimpleSoundData {
     u16 repeatFrame;
 };
 
-extern "C" grVisibleProduction* fn_27_271170(grGimmick* owner, const SimpleSoundData* data);
+extern "C" grVisibleProduction* create__30grVisibleProductionSoundEffectFP9grGimmickPQ29grGimmick16SimpleEffectData(grGimmick* owner, const SimpleSoundData* data);
 
 extern "C" void createSoundEffectVisibleProductionForExcel__9grGimmickFUlUlUl(
     grGimmick* owner, const SimpleSoundData* data, const u32* index, grVisibleProduction** outputs) {
     if (data->id != 0xFFFFFFFFUL) {
-        outputs[*index] = fn_27_271170(owner, data);
+        outputs[*index] = create__30grVisibleProductionSoundEffectFP9grGimmickPQ29grGimmick16SimpleEffectData(owner, data);
     }
 }
 }
@@ -835,7 +835,7 @@ void grGimmick::setMaterialAlpha(const char* name, u32 alpha) {
 // BYTES: ykDynamicCastScnMdl with the check's result in a flag of its own (the flag gets the lower register).
 static inline nw4r::g3d::ScnMdl* grDynamicCastScnMdl(nw4r::g3d::ScnMdl* obj) {
     bool isScnMdl = false;
-    if (obj != NULL && ykIsDerivedFrom(obj, ykTypeObj(lbl_8040ABD8))) {
+    if (obj != NULL && ykIsDerivedFrom(obj, ykTypeObj(TYPE_NAME__Q34nw4r3g3d6ScnMdl))) {
         isScnMdl = true;
     }
     if (isScnMdl) {

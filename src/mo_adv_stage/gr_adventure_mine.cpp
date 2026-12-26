@@ -10,7 +10,7 @@
 // "effect_locator" as the very last 0x10 bytes of its .data (after the RTTI blob at 0xC018), unreferenced. Ours has no such
 // copy; a literal in startup lands in front of the statics instead and moves every .data object by 0x10.
 
-grAdventureMine* grAdventureMine::create(int mdlIndex, const char* taskName) {
+grAdventureMine* grAdventureMine::create(s16 mdlIndex, const char* taskName) {
     grAdventureMine* mine = new (Heaps::StageInstance) grAdventureMine(taskName);
     if (mine != NULL) {
         mine->setMdlIndex(mdlIndex);

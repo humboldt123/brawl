@@ -52,7 +52,12 @@ public:
     virtual void setLightDir(float, float, bool) = 0;                    // 0x3C
     virtual void offLight(bool) = 0;                                     // 0x40
     virtual void setPri(u32, bool) = 0;                                  // 0x44
+#ifdef FT_FIGHTER_FIELDS
+    // HYPOTHESIS: by reference (Fighter::postInitialize passes a table entry without a copy); the map name has the plain type.
+    virtual void setSubColor(const GXColor& color, char enabled) = 0;           // 0x48
+#else
     virtual void setSubColor(GXColor color, char enabled) = 0;           // 0x48
+#endif
 #ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
     virtual u8 isEnableSubColor() = 0;                                   // 0x4C (the unit returns the flag byte unconverted)
 #else
@@ -134,7 +139,12 @@ public:
     virtual void setLightDir(float, float, bool);
     virtual void offLight(bool);
     virtual void setPri(u32, bool);
+#ifdef FT_FIGHTER_FIELDS
+    // HYPOTHESIS: by reference (Fighter::postInitialize passes a table entry without a copy); the map name has the plain type.
+    virtual void setSubColor(const GXColor& color, char enabled);
+#else
     virtual void setSubColor(GXColor color, char enabled);
+#endif
 #ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
     virtual u8 isEnableSubColor();
 #else
@@ -156,6 +166,9 @@ public:
 static_assert(0x154 == sizeof(soColorBlendModuleImpl), "Class is wrong size!");
 
 class soColorBlendModuleNull: public soColorBlendModule {
+#ifdef IT_ITEM_OBSERVER_CTORS
+public:
+#endif
     virtual ~soColorBlendModuleNull();
     virtual void activate();
     virtual void deactivate();
@@ -171,7 +184,12 @@ class soColorBlendModuleNull: public soColorBlendModule {
     virtual void setLightDir();
     virtual void offLight(bool);
     virtual void setPri();
+#ifdef FT_FIGHTER_FIELDS
+    // HYPOTHESIS: by reference (Fighter::postInitialize passes a table entry without a copy); the map name has the plain type.
+    virtual void setSubColor(const GXColor& color, char enabled);
+#else
     virtual void setSubColor(GXColor color, char enabled);
+#endif
 #ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
     virtual u8 isEnableSubColor();
 #else
@@ -185,5 +203,9 @@ class soColorBlendModuleNull: public soColorBlendModule {
     virtual s8 getLightSet();
 #endif
 
+#ifdef IT_ITEM_OBSERVER_CTORS
+    static soColorBlendModuleNull* getNullInstance();
+#else
     soColorBlendModuleNull* getNullInstance();
+#endif
 };

@@ -35,7 +35,7 @@ void hkCollideTriangleUtil::setupClosestPointTriangleCache(const hkVector4* tri,
     cache->y = cc * inv;
     cache->z = ac * inv;
     hkVector4 n;
-    n.setCrossLegacy(a, c);
+    n.setCross(a, c);
     hkReal len = 1.0f / hkCollideTriangleUtil_sqrtInv(n.lengthSquared3());
     cache->w = 1.0f / len;
 }
@@ -57,7 +57,7 @@ void hkCollideTriangleUtil::setupPointTriangleDistanceCache(const hkVector4* tri
     hkVector4 e1;
     e1.setSub4(triangle[1], triangle[0]);
     hkVector4 normal;
-    normal.setCrossLegacy(e2, e0);
+    normal.setCross(e2, e0);
     hkVector4 lenSq;
     lenSq.x = e2.lengthSquared3();
     lenSq.y = e0.lengthSquared3();

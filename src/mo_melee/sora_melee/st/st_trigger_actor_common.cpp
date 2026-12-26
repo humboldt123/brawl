@@ -7,39 +7,6 @@ stActTriggerFrameExcelCB::stActTriggerFrameExcelCB(grGimmickFrameTriggerData* da
     m_trigger = g_stTriggerMng->createTrigger(Gimmick::Area_None, &data->unk10);
 }
 
-stActTriggerFrameExcelCB::~stActTriggerFrameExcelCB() { }
-
-stActTriggerMotionBind::~stActTriggerMotionBind() { }
-
-stActTriggerMotionStop::~stActTriggerMotionStop() { }
-
-void stActTriggerMotionPathMoveStart::userProc() {
-    unkC->startMove(unk10);
-}
-
-void stActTriggerMotionPathMoveStop::userProc() {
-    unkC->setFrameUpdate(0.0f);
-}
-
-void stActTriggerMotionStop::userProc() {
-    m_gimmick->setMotionRatio(0.0f);
-}
-
-void stActTriggerGroundValid::userProc() {
-    unk10->setValidAttachedEffect(unkC);
-    if (unkC == true) {
-        unk10->setMotionFrame(0.0f, 0);
-    }
-}
-
-void stActTriggerGfAreaValid::userProc() {
-    if (unkC) {
-        unk10->m_isDrawFill = true;
-    } else {
-        unk10->m_isDrawFill = false;
-    }
-}
-
 void stActTriggerFrameExcelCB::userProc() {
     float x = m_data->unk0.m_x;
     if (x > 0.0f) {
@@ -70,8 +37,6 @@ void stActTriggerFrameExcelCB::userProc() {
 
 stActTriggerFrameCB::stActTriggerFrameCB(stActTriggerFrameCBData* data) : unkC(0.0f), unk10(data) { }
 
-stActTriggerFrameCB::~stActTriggerFrameCB() { }
-
 void stActTriggerFrameCB::userProc() {
     if (unkC >= unk10->unk0) {
         g_stTriggerMng->setTriggerFlag(&unk10->unk8);
@@ -88,6 +53,14 @@ void stActTriggerFrameCB::userProc() {
     }
     float delta = g_stGameFrame.m_frameDelta;
     unkC += delta;
+}
+
+void stActTriggerMotionPathMoveStart::userProc() {
+    unkC->startMove(unk10);
+}
+
+void stActTriggerMotionPathMoveStop::userProc() {
+    unkC->setFrameUpdate(0.0f);
 }
 
 void stActTriggerMotionBind::userProc() {
@@ -113,3 +86,30 @@ void stActTriggerMotionBind::userProc() {
     m_gimmick->m_modelAnims[0]->setFrame(unk1C);
     m_gimmick->setMotionRatio(m_motionRatio);
 }
+
+void stActTriggerMotionStop::userProc() {
+    m_gimmick->setMotionRatio(0.0f);
+}
+
+void stActTriggerGroundValid::userProc() {
+    unk10->setValidAttachedEffect(unkC);
+    if (unkC == true) {
+        unk10->setMotionFrame(0.0f, 0);
+    }
+}
+
+void stActTriggerGfAreaValid::userProc() {
+    if (unkC) {
+        unk10->m_isDrawFill = true;
+    } else {
+        unk10->m_isDrawFill = false;
+    }
+}
+
+stActTriggerMotionStop::~stActTriggerMotionStop() { }
+
+stActTriggerMotionBind::~stActTriggerMotionBind() { }
+
+stActTriggerFrameCB::~stActTriggerFrameCB() { }
+
+stActTriggerFrameExcelCB::~stActTriggerFrameExcelCB() { }

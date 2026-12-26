@@ -10,7 +10,7 @@
 #include <types.h>
 
 // HYPOTHESIS: unk8 comes from the stActTriggerFrameCBZero base: grGimmick stores it before the vtable of these callbacks.
-class stActTriggerMotionPathMoveStart : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerMotionPathMoveStart : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     grGimmickMotionPath* unkC;
     float unk10;
@@ -19,7 +19,7 @@ public:
     virtual void userProc();
 };
 
-class stActTriggerMotionPathMoveStop : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerMotionPathMoveStop : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     grGimmickMotionPath* unkC;
 
@@ -27,7 +27,7 @@ public:
     virtual void userProc();
 };
 
-class stActTriggerGroundValid : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerGroundValid : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     bool unkC;
     char _spacerD[3];
@@ -39,7 +39,7 @@ public:
 
 // HYPOTHESIS: unk8 comes from the stActTriggerFrameCBZero base (stObsTriggerTriBeltConveyorCB's constructor
 // stores it before the vtable).
-class stActTriggerGfAreaValid : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerGfAreaValid : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     bool unkC;
     char _spacerD[3];
@@ -69,7 +69,7 @@ struct stActTriggerFrameCBData {
     };
 };
 
-class stActTriggerFrameCB : public stTriggerCB, public stActTriggerFrameCBZero {
+class stActTriggerFrameCB : public stTriggerCB ST_TRIGGER_CB_ZERO_BASE {
 public:
     float unkC;
     stActTriggerFrameCBData* unk10;

@@ -20,11 +20,8 @@
 #include <types.h>
 
 extern "C" {
-// HYPOTHESIS: soGeneralTermDisideModuleImpl::checkEstablishSub and soGeneralTerm::getArg (sora_melee map),
-// called by their REL names until they are recovered there.
-bool fn_27_77A88(soGeneralTermDisideModuleImpl* module, int termId, soGeneralTerm* term, soModuleAccesser* moduleAccesser,
-                 u32* returnWord, soGeneralTermCache* cache);
-acCmdArg fn_27_778CC(soGeneralTerm* term, int index);
+// HYPOTHESIS: soGeneralTerm::getArg (sora_melee map), called by its symbol until it is declared as a member.
+acCmdArg getArg__13soGeneralTermCFi(soGeneralTerm* term, int index);
 
 // Rotates the vector by the rotation part of the matrix (main binary).
 
@@ -83,7 +80,7 @@ static const s32 CmdArgType_ValueIndex = 5;
 
 // An argument of the term (the acCmdArg getters stay out of line in this unit, as in the original).
 // MATCH-ONLY: a macro, because an inline function returning the argument adds one more copy of it on the stack.
-#define getTermArg(term, index) fn_27_778CC(term, index)
+#define getTermArg(term, index) getArg__13soGeneralTermCFi(term, index)
 
 // Read an argument that is either a plain value or a variable (a value index the enemy's value accesser resolves).
 // BYTES: statement macros, because the original expands these reads in place (see enemy.cpp).
@@ -156,7 +153,7 @@ emGeneralTermDisideModuleImpl::~emGeneralTermDisideModuleImpl() { }
 bool emGeneralTermDisideModuleImpl::checkEstablishSub(int termId, soGeneralTerm* term, soModuleAccesser* moduleAccesser,
                                                       u32* returnWord, soGeneralTermCache* cache) {
     if (termId <= 9999) {
-        return fn_27_77A88(this, termId, term, moduleAccesser, returnWord, cache);
+        return soGeneralTermDisideModuleImpl::checkEstablishSub(termId, term, moduleAccesser, returnWord, cache);
     }
     // HYPOTHESIS: the table also counts the term itself, so the number of arguments is one less.
     int argNum = term->m_animCmdTable.size() - 1;

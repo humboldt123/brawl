@@ -11,19 +11,12 @@ public:
     int m_damageBonus;
     int m_timeBonus;
     int m_leftTime;
-    int m_brokenTargetCount;
+    u32 m_brokenTargetCount;
     u32 m_level;
-    union {
-        struct {
-            u8 m_numPlayers;
-            char _0x271[23];
-        };
-        struct {
-            char unk270[20];
-            // HYPOTHESIS: count incremented by notifyEventDead.
-            int unk284;
-        };
-    };
+    int m_entryNum;      // 0x270: the number of players
+    int m_entryPlayers[4]; // 0x274: their player numbers
+    // HYPOTHESIS: count incremented by notifyEventDead.
+    int unk284;
     bool m_isComplete;
     char _0x289[3];
 
@@ -37,5 +30,6 @@ public:
     virtual bool checkExtraRule();
     virtual void decisionExtraRule();
     virtual void calcHighScore();
+    void addEntryPlayer(int player); // HYPOTHESIS: an inline of notifyEventStartStage
 };
 static_assert(sizeof(stOperatorRuleTargetBreak) == 0x28c, "Class is wrong size!");

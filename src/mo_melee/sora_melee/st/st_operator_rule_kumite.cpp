@@ -8,75 +8,11 @@ stOperatorRuleKumite::stOperatorRuleKumite(u8 arg) : stOperatorRuleMelee(arg) { 
 
 stOperatorRuleKumite::~stOperatorRuleKumite() { }
 
-bool stOperatorRuleKumite::isSuddenDeath() {
-    return false;
-}
-
-void stOperatorRuleKumite::calcScore() {
-    setNormalResultInfo();
-}
-
 void stOperatorRuleKumite::notifyEventSetupCorps() {
     if (m_condition->m_meleeInitData.m_corpsKind >= 5 &&
         m_condition->m_meleeInitData.m_corpsKind <= 10) {
         initCorpsRule(g_GameGlobal->m_corps);
     }
-}
-
-bool stOperatorRuleKumite::notifyEventDead(int entryId, u32 playerIndex, int arg) {
-    if (m_condition->m_playersInitData[playerIndex].m_state == 1 &&
-        m_condition->m_playersInitData[playerIndex].m_characterKind < 0x2E) {
-        g_sndSystem->playSE(static_cast<SndID>(0x1B), -1, 0, 0, -1);
-    }
-    return stOperatorRuleMelee::notifyEventDead(entryId, playerIndex, arg);
-}
-
-void stOperatorRuleKumite::createRandomMyCharaList(u32 characterKind) {
-    int i;
-    int last = unk260 - 1;
-    for (i = 0; i < unk260; i++) {
-        int index = randi(last);
-        u8 value = unk268[i];
-        unk268[i] = unk268[index];
-        unk268[index] = value;
-    }
-    if (unk268[0] == characterKind) {
-        u8 value = unk268[0];
-        unk268[0] = unk268[1];
-        unk268[1] = value;
-    }
-    for (int i = 0; i < unk260; i++) {
-        switch (unk268[i]) {
-        case 3:
-        case 4: {
-            gmCharacterKind value = randi(99) < 50 ? Character_Samus : Character_ZeroSuitSamus;
-            unk268[i] = value;
-            break;
-        }
-        case 14:
-        case 15: {
-            gmCharacterKind value = randi(99) < 50 ? Character_Zelda : Character_Sheik;
-            unk268[i] = value;
-            break;
-        }
-        case 29:
-        case 30:
-        case 31:
-        case 32:
-        case 33:
-        case 34:
-            int value = randi(99);
-            if (value < 33) {
-                unk268[i] = 29;
-            } else if (value < 66) {
-                unk268[i] = 31;
-            } else {
-                unk268[i] = 33;
-            }
-            break;
-        }
-    }
-    unk264 = 0;
 }
 
 #include <if/if_mngr.h>
@@ -129,7 +65,7 @@ struct Obj {
 extern "C" void fn_27_2498DC(Obj* p);
 extern "C" void createRandomMyCharaList__20stOperatorRuleKumiteFUl(Obj* p, int v);
 extern "C" int gmCheckCharaAccept__FUxi(int a, int b, int bit);
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 extern "C" int getNumCharColor__6muMenuFiii(int kind);
 extern "C" s32 lbl_27_data_52980[];
 
@@ -148,7 +84,7 @@ extern "C" void fn_27_253194(Obj* self) {
     if (self->w2a8 == self->w2ac) {
         s32 n;
         s32 v = self->w2b0;
-        s32 k = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(self->w2a8);
+        s32 k = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(self->w2a8);
         s32 c = (k == 0x28) ? 1 : getNumCharColor__6muMenuFiii(k);
         s32 b4;
         s32 cur = self->w2b0;
@@ -164,12 +100,12 @@ extern "C" void fn_27_253194(Obj* self) {
         self->w2b0 = v;
         self->w2b4 = b;
     } else {
-        s32 k = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(self->w2a8);
+        s32 k = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(self->w2a8);
         s32 c = (k == 0x28) ? 1 : getNumCharColor__6muMenuFiii(k);
         s32 n = self->w2b0 + 1;
         self->w2b0 = (n >= c) ? 0 : n;
         if (self->w2ac != 0x3E) {
-            s32 k2 = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(self->w2ac);
+            s32 k2 = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(self->w2ac);
             s32 c2 = (k2 == 0x28) ? 1 : getNumCharColor__6muMenuFiii(k2);
             s32 m = self->w2b4 + 1;
             self->w2b4 = (m >= c2) ? 0 : m;
@@ -221,6 +157,14 @@ extern "C" void fn_27_253194(Obj* self) {
         break;
     }
 }
+}
+
+bool stOperatorRuleKumite::notifyEventDead(int entryId, u32 playerIndex, int arg) {
+    if (m_condition->m_playersInitData[playerIndex].m_state == 1 &&
+        m_condition->m_playersInitData[playerIndex].m_characterKind < 0x2E) {
+        g_sndSystem->playSE(static_cast<SndID>(0x1B), -1, 0, 0, -1);
+    }
+    return stOperatorRuleMelee::notifyEventDead(entryId, playerIndex, arg);
 }
 
 // TODO: clean up, give variables real names
@@ -284,7 +228,7 @@ extern "C" int fn_27_253604(Obj* self, unsigned char* out1, unsigned char* out2)
 
 // TODO: clean up, give variables real names
 namespace jj_253724 {
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 extern "C" int getFighterColorFileNo__6muMenuFii(int kind, int costume);
 extern "C" s32 randi__Fl(long range);
 extern "C" void createRandomMyCharaList__20stOperatorRuleKumiteFUl(void *self, u32 arg1);
@@ -398,7 +342,7 @@ extern "C" void fn_27_253724(MuFnObj *self, Obj *obj, u8 kind, u8 costume, s8 ar
     o->b4 = 1;
     o->bB = 1;
 
-    sel = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    sel = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     o->b5 = (sel == 0x28) ? 0 : getFighterColorFileNo__6muMenuFii(sel, costume);
     o->b6 = costume;
     o->b1E = e->b4;
@@ -430,6 +374,14 @@ extern "C" void fn_27_253724(MuFnObj *self, Obj *obj, u8 kind, u8 costume, s8 ar
         }
     }
 }
+}
+
+bool stOperatorRuleKumite::isSuddenDeath() {
+    return false;
+}
+
+void stOperatorRuleKumite::calcScore() {
+    setNormalResultInfo();
 }
 
 // TODO: clean up, give variables real names
@@ -838,3 +790,50 @@ void fn_27_253888(Self* self) {
 }
 }
 
+void stOperatorRuleKumite::createRandomMyCharaList(u32 characterKind) {
+    int i;
+    int last = unk260 - 1;
+    for (i = 0; i < unk260; i++) {
+        int index = randi(last);
+        u8 value = unk268[i];
+        unk268[i] = unk268[index];
+        unk268[index] = value;
+    }
+    if (unk268[0] == characterKind) {
+        u8 value = unk268[0];
+        unk268[0] = unk268[1];
+        unk268[1] = value;
+    }
+    for (int i = 0; i < unk260; i++) {
+        switch (unk268[i]) {
+        case 3:
+        case 4: {
+            gmCharacterKind value = randi(99) < 50 ? Character_Samus : Character_ZeroSuitSamus;
+            unk268[i] = value;
+            break;
+        }
+        case 14:
+        case 15: {
+            gmCharacterKind value = randi(99) < 50 ? Character_Zelda : Character_Sheik;
+            unk268[i] = value;
+            break;
+        }
+        case 29:
+        case 30:
+        case 31:
+        case 32:
+        case 33:
+        case 34:
+            int value = randi(99);
+            if (value < 33) {
+                unk268[i] = 29;
+            } else if (value < 66) {
+                unk268[i] = 31;
+            } else {
+                unk268[i] = 33;
+            }
+            break;
+        }
+    }
+    unk264 = 0;
+}

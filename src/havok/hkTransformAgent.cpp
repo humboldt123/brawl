@@ -315,47 +315,31 @@ void hkFlagCdBodyPairCollector::addCdBodyPair(hkCdBody* bodyA, hkCdBody* bodyB) 
     m_hit = 1;
 }
 
-// TODO: clean up: scalar copy in reverse declaration order and hoisted body loads give the target's schedule.
 // Inline distance getter (hkContactPoint::getDistance is out of line in this build); the call form loads the
 // operands in the target order.
 static inline hkReal hkTransformAgent_dist(const hkContactPoint& cp) { return cp.m_normal.w; }
 
-void hkClosestCdPointCollector::addCdPoint(hkCdPoint* point) {
+void hkClosestCdPointCollector::addCdPoint(const hkCdPoint* point) {
     if (m_rootA != 0 && !(hkTransformAgent_dist(point->m_contact) < hkTransformAgent_dist(m_point))) {
         return;
     }
-    const hkContactPoint& cp = point->m_contact;
-    hkReal nw, nz, ny, nx, pw, pz, py, px;
-    px = cp.m_position.x;
-    py = cp.m_position.y;
-    pz = cp.m_position.z;
-    pw = cp.m_position.w;
-    nx = cp.m_normal.x;
-    ny = cp.m_normal.y;
-    nz = cp.m_normal.z;
-    nw = cp.m_normal.w;
-    m_point.m_position.x = px;
+    m_point = point->m_contact;
     const hkCdBody* rootA = point->m_cdBodyA;
-    m_point.m_position.y = py;
-    m_point.m_position.z = pz;
-    m_point.m_position.w = pw;
-    m_point.m_normal.set(nx, ny, nz, nw);
     for (; rootA->m_parent != 0; rootA = rootA->m_parent) {
     }
     m_rootA = rootA;
-    const hkCdBody* rootB = point->m_cdBodyB;
     m_shapeKeyA = point->m_cdBodyA->m_shapeKey;
+    const hkCdBody* rootB = point->m_cdBodyB;
     for (; rootB->m_parent != 0; rootB = rootB->m_parent) {
     }
     m_rootB = rootB;
-    hkReal distance = point->m_contact.m_normal.w;
     m_shapeKeyB = point->m_cdBodyB->m_shapeKey;
-    m_earlyOutDistance = distance;
+    m_earlyOutDistance = point->m_contact.m_normal.w;
 }
 
 // TODO: clean up: hkSimdReal dist turns copy propagation off (the materialised m_hit test); the scalar copy declared
 // in reverse order gives the target's register numbering.
-void hkSimpleClosestContactCollector::addCdPoint(hkCdPoint* point) {
+void hkSimpleClosestContactCollector::addCdPoint(const hkCdPoint* point) {
     if (m_hit && !(hkTransformAgent_dist(point->m_contact) < hkTransformAgent_dist(m_point))) {
         return;
     }

@@ -38,7 +38,7 @@ public:
     int getItKind();
     // HYPOTHESIS: source parameter order/types; register use and the registry
     // caller establish type, position, extent, team and incoming flag bits.
-    void update(int type, Vec3f* pos, float radius, s8 team, u16 flags);
+    void update(int type, const Vec3f* pos, float radius, s8 team, u32 flags);
     // Returns predicted frames until contact, or -1. The core mutates its
     // position argument; the public entry point makes a private copy first.
     int predict(const Vec3f* pos, float radius, int frames);
@@ -82,7 +82,7 @@ public:
     // MATCH-ONLY: preserve the native out-of-line classifier call boundary.
     void update_core(StageObject* object, s8 type, int kind, u8* stale,
                      u32 objId, int constraintParentId) __attribute__((never_inline));
-    void update_core2(Vec3f* pos, float radius, s8 team, s8 ownerPlayer,
+    void update_core2(const Vec3f* pos, float radius, s8 team, s8 ownerPlayer,
                       s8 type, s8 aiPriority, int kind, u8* stale, u32 objId,
                       u32 flags, int constraintParentId, u32 itemFlags);
     // Each search replaces the pending result bitset and resets enumeration.
@@ -97,7 +97,7 @@ public:
                          Vec3f* pos, float radius, s8 excludedTeam);
     // MATCH-ONLY: native callers consume the result set through this entry point.
     aiWeapon* enum_searched() __attribute__((never_inline));
-    aiWeapon* near_searched(Vec2f* pos);
+    aiWeapon* near_searched(Vec3f* pos);
     aiWeapon* getWeapon(u32 objId);
 };
 static_assert(sizeof(aiWeaponMgr) == 0x1920, "Class is wrong size!");

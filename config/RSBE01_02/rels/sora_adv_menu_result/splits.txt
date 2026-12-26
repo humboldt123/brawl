@@ -10,8 +10,11 @@ mo_adv_menu/mu_adv_result.cpp:
 	.text       start:0x00000000 end:0x000016B4
 	.ctors      start:0x00000000 end:0x00000004
 	.rodata     start:0x00000000 end:0x000000EC
-	.data       start:0x00000000 end:0x00000128
+	.data       start:0x00000000 end:0x00000110
 	.bss        start:0x00000000 end:0x00000018
+
+mo_adv_menu/mu_adv_result_data.cpp:
+	.data       start:0x00000110 end:0x00000128
 
 mo_adv_menu/mo_adv_menu.cpp:
 	.text       start:0x000016B4 end:0x00001750

@@ -1,4 +1,5 @@
 #pragma force_active off
+#define SO_COLLISION_PART_ELEMENT_CTOR
 #define YK_STAGE_INLINE
 #include <revolution/gx.h>
 #include <so/so_array.h>
@@ -7,6 +8,8 @@
 
 typedef soCollisionSearchPart VelaElm;
 typedef soArrayVector<VelaElm, 1> VelaVec;
+
+soCollisionSearchPart::soCollisionSearchPart() { }
 
 // TODO: clean up -- MATCH-ONLY helpers that force the vector constructor and destructor out of line into this unit; they
 // should disappear once the owner of the vector (the search module) is decompiled.

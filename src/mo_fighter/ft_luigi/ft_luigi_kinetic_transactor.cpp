@@ -193,7 +193,7 @@ void ftLuigiKineticTransactor::changeKineticSub7(bool*, void* pools, Vec2f* spee
     gravity.m_fallSpeedMax = soValueAccesser::getConstantFloat(moduleAccesser, 0xFC6, 0);
 }
 
-void ftLuigiKineticTransactor::updateEnergy(ftKineticEnergyMotion* energy, soModuleAccesser* moduleAccesser) {
+void ftLuigiKineticTransactor::updateEnergy(ftKineticEnergyStop* energy, soModuleAccesser* moduleAccesser) {
     switch (moduleAccesser->getKineticModule().getKineticType()) {
     case 0x66:
         if (moduleAccesser->getWorkManageModule().isFlag(0x22000014) == true) {
@@ -204,7 +204,7 @@ void ftLuigiKineticTransactor::updateEnergy(ftKineticEnergyMotion* energy, soMod
     energy->updateEnergy(moduleAccesser);
 }
 
-void ftLuigiKineticTransactor::updateEnergy(ftKineticEnergyController* energy, soModuleAccesser* moduleAccesser) {
+void ftLuigiKineticTransactor::updateEnergy(ftKineticEnergyGravity* energy, soModuleAccesser* moduleAccesser) {
     switch (moduleAccesser->getKineticModule().getKineticType()) {
     case 0x6A: {
         float addSpeedY = moduleAccesser->getWorkManageModule().getFloat(0x21000005);
@@ -215,13 +215,13 @@ void ftLuigiKineticTransactor::updateEnergy(ftKineticEnergyController* energy, s
             if (speed.m_y > speedLimit) {
                 speed.m_y = soValueAccesser::getConstantFloat(moduleAccesser, 0xFC2, 0);
             }
-            energy->m_speed.m_y = speed.m_y;
+            energy->m_speedY = speed.m_y;
         }
         break;
     }
     case 0x66:
         if (moduleAccesser->getWorkManageModule().isFlag(0x22000014) == true) {
-            energy->m_accel.m_x = -soValueAccesser::getConstantFloat(moduleAccesser, 0xFB8, 0);
+            energy->m_gravity = -soValueAccesser::getConstantFloat(moduleAccesser, 0xFB8, 0);
         }
         break;
     }

@@ -1,4 +1,8 @@
 #define MT_VEC3F_MUL_INLINE
+// BYTES: createInvalidCameraClippingSphere is exact only with all three (each alone leaves other paired-single registers).
+#define MT_VEC3F_OPERATOR_MUL_FRESH_REGS
+#define MT_VEC3F_SUB_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS
 #define SO_DAMAGE_STAGE_CTOR_OUT_OF_LINE // BYTES: the damage constructor is compiled after the unit's own functions (its 1.0 ends the pool)
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
 #define YK_STAGE_FULL // ... and the ones of the stage RELs that also hold the damage module
@@ -272,8 +276,6 @@ static inline float blockMngLength(Vec3f& v) {
     return lengthSquared * rsqrtf(lengthSquared);
 }
 
-// TODO(match): 97.97%. Only the paired-single registers (f0/f1/f3 vs f5/f3/f2) of the max - min and min + diff * radius
-// steps differ; moving the declarations or merging the temporaries changes the frame, the permuter reached 16.75 from 18.75.
 void grAdventureBlockMng::createInvalidCameraClippingSphere() {
     Vec3f max(0.0f, 0.0f, 0.0f);
     Vec3f min(0.0f, 0.0f, 0.0f);
@@ -333,18 +335,3 @@ soDamage::soDamage() {
     unk68 = 1.0f;
     unk74 = unk74 & ~0x1F;
 }
-
-// TODO: clean up, give variables real names
-namespace jj_21F08 {
-struct grBase {
-    virtual void unk0();
-    virtual void unk1();
-    virtual void unk2();
-    virtual int unk3();
-};
-
-extern "C" bool fn_40_21F08(grBase* obj) {
-    return !obj->unk3();
-}
-}
-

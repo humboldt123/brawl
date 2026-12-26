@@ -136,6 +136,10 @@ struct grCollisionLine {
     };
 
     // 16
+#ifdef GR_COLL_LINE_MATERIAL_BYTE
+    union {
+        struct {
+#endif
     bool m_noAttach : 1;
     bool m_isHangL : 1;
     bool m_isHangR : 1;
@@ -155,5 +159,11 @@ struct grCollisionLine {
 
     // 18
     char _pad[2];
+#ifdef GR_COLL_LINE_MATERIAL_BYTE
+        };
+        // 16
+        u16 m_unk10; // HYPOTHESIS: the flags above and the material as one halfword; the collision tests mask it with m_exclusiveLineAttr
+    };
+#endif
 };
 static_assert(sizeof(grCollisionLine) == 20, "Class is wrong size!");

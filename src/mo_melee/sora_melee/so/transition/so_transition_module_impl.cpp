@@ -135,18 +135,15 @@ int soTransitionModuleImpl::notifyEventAnimCmd(int commandType, soArrayContracti
             return 1;
         }
         acShiftCmdArg(args);
+        u16 attr = *option;
         soTransitionTerm term;
         term.m_flags |= 0x80;
         term.m_targetKind = value;
         term.m_generalTermIndex = -1;
-        u16 attr = *option;
         addTerm(groupID, &term, unitID, kind, &attr);
         addGeneralTermLastTerm(groupID, (soGeneralTerm*) &args);
         return 1;
     }
-    case 4:
-        addGeneralTermLastTerm(-1, (soGeneralTerm*) &args);
-        return 1;
     case 5: {
         const acCmdArg& arg6 = acGetCmdArg(args, 0);
         s32 groupID = arg6.getIntData();
@@ -157,6 +154,9 @@ int soTransitionModuleImpl::notifyEventAnimCmd(int commandType, soArrayContracti
         addGeneralTerm(groupID, unitID, (soGeneralTerm*) &args);
         return 1;
     }
+    case 4:
+        addGeneralTermLastTerm(-1, (soGeneralTerm*) &args);
+        return 1;
     case 6:
     case 7:
     case 8:
@@ -177,11 +177,11 @@ int soTransitionModuleImpl::notifyEventAnimCmd(int commandType, soArrayContracti
     case 10:
     case 11:
         {
-            s32 groupID = acGetCmdArg(args, 0).getIntData();
+            const acCmdArg& arg9 = acGetCmdArg(args, 0);
             if (commandType == 10) {
-                enableTermGroup(groupID);
+                enableTermGroup(arg9.getIntData());
             } else {
-                unableTermGroup(groupID);
+                unableTermGroup(arg9.getIntData());
             }
         }
         return 1;

@@ -63,6 +63,9 @@ public:
         };
     };
 
+#if defined(SO_AREA_MODULE_IMPL_FULL) || defined(IT_CUSTOMIZER_BOOL_HOOKS)
+    soAreaInstance(); // out of line in so_area_instance.o; opt-in, as other units see no constructor
+#endif
     virtual ~soAreaInstance();
 
     void setOwnerId(int ownerId);

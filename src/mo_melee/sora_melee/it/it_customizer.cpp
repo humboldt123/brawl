@@ -16,7 +16,6 @@
 #define IT_CUSTOMIZER_BOOL_HOOKS // the hooks below return values, see it/item.h
 #define IT_KINETIC_MODULE_IMPL_FULL // the Warp Star calls clearSpeed with the module accesser
 #define IT_SEND_TOUCH_MESSAGE_U8 // the Team Healer switches on the touch result
-#define SO_MODEL_CHANGE_MATERIAL_TEX_DATA // the trophy hook passes the texture archive as a plain pointer
 #include <it/item.h>
 #include <it/kinetic/it_kinetic_module_impl.h>
 #include <math.h>
@@ -86,7 +85,7 @@ public:
 class itKatanaAnaCustomizer : public itCustomizer<itKatanaAnaCustomizer> {
 public:
     virtual ~itKatanaAnaCustomizer();
-    virtual bool onSearchTarget(BaseItem* item, int* taskId, Vec3f pos, int);
+    virtual bool onSearchTarget(BaseItem* item, int* taskId, Vec3f* pos, int);
 };
 
 class itSonansCustomizer : public itCustomizer<itSonansCustomizer> {
@@ -202,7 +201,7 @@ public:
     virtual ~itSpringCustomizer();
     virtual void onDestruct(BaseItem* item);
     virtual bool onProcessFixPosition(BaseItem* item);
-    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool onNotifyEventCollisionSearchCheck(BaseItem* item, int searchHitTaskId, u8 searchHitCollisionIndex, Vec3f* searchHitPos);
     virtual void onNotifyEventGimmick(BaseItem* item, soGimmickEventArgs* eventInfo, int* taskId);
     virtual bool onHave(BaseItem* item, int);
@@ -211,7 +210,7 @@ public:
 class itWarioBikeCustomizer : public itCustomizer<itWarioBikeCustomizer> {
 public:
     virtual ~itWarioBikeCustomizer();
-    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void onNotifyEventLink(BaseItem* item, void* unk1, soModuleAccesser* moduleAccesser, StageObject*, int unk4);
     virtual bool onRemoveModelConstraint(BaseItem* item, int);
     virtual itParam::KineticFlag getKineticFlags(BaseItem* item);
@@ -220,7 +219,7 @@ public:
 class itChewingCustomizer : public itCustomizer<itChewingCustomizer> {
 public:
     virtual ~itChewingCustomizer();
-    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool onNotifyEventCollisionSearch(BaseItem* item, const soCollisionLog* collisionLog);
     virtual bool onNotifyEventCollisionSearchCheck(BaseItem* item, int searchHitTaskId, u8 searchHitCollisionIndex, Vec3f* searchHitPos);
     virtual bool onHave(BaseItem* item, int);
@@ -232,7 +231,7 @@ class itSmokeScreenCustomizer : public itCustomizer<itSmokeScreenCustomizer> {
 public:
     virtual ~itSmokeScreenCustomizer();
     virtual void onReset(BaseItem* item);
-    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool onNotifyEventCollisionSearch(BaseItem* item, const soCollisionLog* collisionLog);
     virtual bool onNotifyEventCollisionSearchCheck(BaseItem* item, int searchHitTaskId, u8 searchHitCollisionIndex, Vec3f* searchHitPos);
     virtual bool onReflect(BaseItem* item);
@@ -249,7 +248,7 @@ class itMetroidCustomizer : public itCustomizer<itMetroidCustomizer> {
 public:
     virtual ~itMetroidCustomizer();
     virtual bool onProcessFixPosition(BaseItem* item);
-    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool onNotifyEventCollisionSearch(BaseItem* item, const soCollisionLog* collisionLog);
     virtual bool onNotifyEventCollisionSearchCheck(BaseItem* item, int searchHitTaskId, u8 searchHitCollisionIndex, Vec3f* searchHitPos);
     virtual bool onHave(BaseItem* item, int);
@@ -328,7 +327,7 @@ public:
     virtual ~itCurryShotCustomizer();
     virtual void onReset(BaseItem* item);
     virtual void onUpdateKinetic(BaseItem* item);
-    virtual void onThrowAttack(BaseItem* item, float, float* lr, Vec3f*, Vec3f*, float* powerMulStatus, bool*);
+    virtual void onThrowAttack(BaseItem* item, float* lr, Vec3f* speed, Vec3f* spin, float* powerMulStatus, bool*);
 };
 
 class itHammerCustomizer : public itCustomizer<itHammerCustomizer> {
@@ -404,7 +403,7 @@ public:
     virtual ~itGokulinCustomizer();
     virtual void onDestruct(BaseItem* item);
     virtual bool onProcessFixPosition(BaseItem* item);
-    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void onNotifyEventLink(BaseItem* item, void* unk1, soModuleAccesser* moduleAccesser, StageObject*, int unk4);
     virtual bool onEnumFighter(BaseItem* item, Fighter* fighter);
 };
@@ -498,7 +497,7 @@ public:
 class itShadowCustomizer : public itCustomizer<itShadowCustomizer> {
 public:
     virtual ~itShadowCustomizer();
-    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool onNotifyEventAnimCmd(BaseItem* item, acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
 };
 
@@ -829,22 +828,19 @@ bool itSmashBallCustomizer::onNotifyEventAnimCmd(BaseItem* item, acAnimCmd* acmd
     return false;
 }
 
-// TODO: clean up - placeholder name of BaseItem's target search (it_item.cpp has not decompiled it yet).
-extern "C" bool fn_27_287890(BaseItem* item, int* taskId, Vec3f* pos, int);
-
 // Search kind 8 aims at the point mirrored through the owner item.
-bool itKatanaAnaCustomizer::onSearchTarget(BaseItem* item, int* taskId, Vec3f pos, int kind) {
+bool itKatanaAnaCustomizer::onSearchTarget(BaseItem* item, int* taskId, Vec3f* pos, int kind) {
     if (kind == 8) {
         gfTask* task = gfTask::getTask(item->m_createOwnerTaskId);
         BaseItem* owner = task != NULL ? dynamic_cast<BaseItem*>(task) : NULL;
         if (owner == NULL) {
             return false;
         }
-        if (fn_27_287890(owner, taskId, &pos, 0)) {
+        if (owner->searchTarget(taskId, pos, 0)) {
             Vec3f ownerPos = soExternalValueAccesser::getPos(owner);
-            pos.m_x = pos.m_x - (ownerPos.m_x - pos.m_x);
-            pos.m_y = ownerPos.m_y;
-            pos.m_z = ownerPos.m_z;
+            pos->m_x = pos->m_x - (ownerPos.m_x - pos->m_x);
+            pos->m_y = ownerPos.m_y;
+            pos->m_z = ownerPos.m_z;
             return true;
         }
     }
@@ -1602,7 +1598,7 @@ struct itSpringTopEventArgs : public soGimmickSpringEventArgs {
 };
 
 // Entering status 9 or 0xC, or status 6 from 8 or 0xB, shoots whoever stands on the spring.
-void itSpringCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void itSpringCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (statusKind == 9 || statusKind == 0xC || (statusKind == 6 && (prevStatusKind == 8 || prevStatusKind == 0xB))) {
         itSpringTopEventArgs args(Gimmick::Spring_Event_Shoot);
         Vec3f rot = item->m_moduleAccesser->getPostureModule().getRot(0);
@@ -1705,7 +1701,7 @@ void itWarioBikeCustomizer::onNotifyEventLink(BaseItem* item, void* unk1, soModu
     }
 }
 
-void itWarioBikeCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void itWarioBikeCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     soGroundModule* ground = &item->m_moduleAccesser->getGroundModule();
     ground->setShapeFlag(static_cast<soGroundShapeImpl::ShapeFlagId>(8), true, 0);
     if (prevStatusKind == 2 && statusKind != 2 && statusKind != 6) {
@@ -1718,7 +1714,7 @@ void itWarioBikeCustomizer::onNotifyEventChangeStatus(BaseItem* item, int status
 bool itChewingCustomizer::onHave(BaseItem* item, int) { return !itWork(item).isFlag(0x12000009); }
 
 // Shown again when the status changes to 2 (except from statuses 2 and 6).
-void itChewingCustomizer::onNotifyEventChangeStatus(BaseItem* item, int prevStatus, int status, soStatusData*, soModuleAccesser*) {
+void itChewingCustomizer::onNotifyEventChangeStatus(BaseItem* item, int prevStatus, int status, const soStatusData*, soModuleAccesser*) {
     if (prevStatus == 2) {
         return;
     }
@@ -1807,7 +1803,7 @@ bool itChewingCustomizer::onReflect(BaseItem* item) {
     return false;
 }
 
-void itSmokeScreenCustomizer::onNotifyEventChangeStatus(BaseItem* item, int prevStatus, int status, soStatusData*, soModuleAccesser*) {
+void itSmokeScreenCustomizer::onNotifyEventChangeStatus(BaseItem* item, int prevStatus, int status, const soStatusData*, soModuleAccesser*) {
     if (prevStatus == 2) {
         return;
     }
@@ -1886,7 +1882,7 @@ bool itMetroidCustomizer::onNotifyEventCollisionSearchCheck(BaseItem* item, int 
 }
 
 // Entering status 2 while linked to node 3 sets the link attribute 7 off.
-void itMetroidCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void itMetroidCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (statusKind == 2 && item->m_moduleAccesser->getLinkModule().isLink(3)) {
         item->m_moduleAccesser->getLinkModule().setAttribute(3, static_cast<soLinkConnection::Attribute>(7), false);
     }
@@ -2207,7 +2203,7 @@ void itCurryShotCustomizer::onReset(BaseItem* item) {
 
 // The thrown curry is scaled by a random factor of its param range, then its speed direction is handed to the
 // kinetic module (0 on every other axis) and the speed is cleared.
-void itCurryShotCustomizer::onThrowAttack(BaseItem* item, float, float*, Vec3f* speed, Vec3f*, float*, bool*) {
+void itCurryShotCustomizer::onThrowAttack(BaseItem* item, float*, Vec3f* speed, Vec3f*, float*, bool*) {
     float speedMin = item->getParamFloat(0x12F2);
     float speedMax = item->getParamFloat(0x12F3);
     float scale = speedMin + (speedMax - speedMin) * randf();
@@ -2218,7 +2214,7 @@ void itCurryShotCustomizer::onThrowAttack(BaseItem* item, float, float*, Vec3f* 
     Vec3fScale(&dir, &dir, item->getParamFloat(0x12F4));
     Vec3f zero(0.0f, 0.0f, 0.0f);
     Vec3f minusOne(-1.0f, -1.0f, -1.0f);
-    kinetic.fn_27_2B986C(speed, &minusOne, &zero, &zero, &dir, item->m_moduleAccesser);
+    kinetic.setAIMoveEnergy(speed, &minusOne, &zero, &zero, &dir, item->m_moduleAccesser);
     speed->m_z = 0.0f;
     speed->m_y = 0.0f;
     speed->m_x = 0.0f;
@@ -2380,12 +2376,13 @@ bool itGreenShellCustomizer::onProcessFixPosition(BaseItem* item) {
     itKineticModuleImpl& kinetic = dynamic_cast<itKineticModuleImpl&>(item->m_moduleAccesser->getKineticModule());
     soPostureModule* posture = &item->m_moduleAccesser->getPostureModule();
     Vec2f speed = kinetic.getSumSpeed(soKineticEnergy::AttributeFlag(1));
-    float absSpeed = (float)fabs(speed.m_x);
+    double absX = __fabs(speed.m_x);
+    float absSpeed = absX;
     Vec3f rot(0.0f, 0.0f, 0.0f);
     if (absSpeed > 0.08f) {
         rot.m_y = 10.0f * speed.m_x;
     }
-    kinetic.setAIRotEnergy(&rot, Vec3f(0.0f, 0.0f, 0.0f), item->getModuleAccesser());
+    kinetic.setAIRotEnergy(&rot, &Vec3f(0.0f, 0.0f, 0.0f), item->getModuleAccesser());
     float slideSpeed = 0.0f;
     switch (item->m_kind) {
     case Item_GreenShell:
@@ -2655,7 +2652,7 @@ static inline void itGokulinRelease(soModuleAccesser* moduleAccesser) {
 
 // Status 0xA (stuck to someone) marks its link 4 and clears the float work 0x11000003; other statuses release the
 // holder unless flag 0x12000002 is set.
-void itGokulinCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void itGokulinCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (statusKind == 0xA) {
         if (moduleAccesser->getLinkModule().isLink(4) == true) {
             moduleAccesser->getLinkModule().setAttribute(4, static_cast<soLinkConnection::Attribute>(4), true);
@@ -2869,6 +2866,29 @@ void itCBoxCustomizer::onAction(BaseItem* item, u32 action, float rate) {
 
 void itManaphyCustomizer::onDestruct(BaseItem* item) { }
 
+// Manaphy's Heart Swap: once the use status (9) raises flag 0, swaps the hearts of the fighters around it, once (flag 1).
+bool itManaphyCustomizer::onProcessFixPosition(BaseItem* item) {
+    if (!soSlow::getInstance()->isAdjust()) {
+        return true;
+    }
+    if (item->getEmbeddedModuleAccesser().getStatusModule().getStatusKind() != 9) {
+        return true;
+    }
+    soWorkManageModule* work = &itWork(item);
+    if (work->isFlag(BaseItem::Instance::Work::Flag_Value_2)) {
+        return true;
+    }
+    if (work->isFlag(BaseItem::Instance::Work::Flag_Value_1)) {
+        Vec3f itemPos = item->m_moduleAccesser->getPostureModule().getPos();
+        Vec2f pos(itemPos.m_x, itemPos.m_y);
+        ftManager* manager = g_ftManager;
+        // HYPOTHESIS: setHeartSwap only reads x and y (the map names its parameter Vec3f*).
+        manager->setHeartSwap(reinterpret_cast<Vec3f*>(&pos), item->getParamFloat(0x2710), item->getParamFloat(0x2711));
+        work->onFlag(BaseItem::Instance::Work::Flag_Value_2);
+    }
+    return true;
+}
+
 // Keeps the item at or above the height of param 0x403.
 bool itJeffCustomizer::onProcessFixPosition(BaseItem* item) {
     float minY = item->getParamFloat(0x403);
@@ -2932,7 +2952,7 @@ void itLittlemacCustomizer::onNotifyEventCollisionAttackCheck(BaseItem* item, in
 int itSlowCustomizer::onResult(BaseItem* item) { return itWork(item).getInt(0x10000000); }
 
 // Status 0xB plays the 2D effect 0xCC0003.
-void itShadowCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+void itShadowCustomizer::onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
     if (statusKind == 0xB) {
         Vec3f pos;
         Vec3f rot;

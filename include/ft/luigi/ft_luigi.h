@@ -2,6 +2,7 @@
 
 #include <ft/ft_common_data_accesser.h>
 #include <ft/ft_fighter_builder.h>
+#include <ft/luigi/ft_luigi_kinetic_transactor.h>
 #include <sr/sr_common.h>
 #include <types.h>
 
@@ -33,8 +34,11 @@ typedef ftLuigiArticleManageModuleBuilder ftLuigiGenerateArticleManageModuleBuil
 typedef ftOpaqueGenerateArticleManageModuleBuilder<0x6000, Fighter_Luigi> ftLuigiGenerateArticleManageModuleBuilder;
 #endif
 
+typedef soKineticModuleBuildConfigMediator<soKineticModuleGenericImpl, FT_KINETIC_MEDIATOR_SPEED_T(ftLuigiKineticTransactor, ftLuigiKineticTransactor, ftKineticTransactor, soKineticTransactHelper) > ftLuigiKineticModuleBuildConfig;
+
 class ftLuigiBuildConfig : public ftCommonBuildConfig {
 public:
+    typedef ftLuigiKineticModuleBuildConfig KineticModuleBuildConfig;
     typedef ftLuigiInsideEventManageModuleBuildConfig InsideEventManageModuleBuildConfig;
     typedef ftLuigiHeapModuleBuildConfig HeapModuleBuildConfig;
     typedef ftLuigiParamCustomizeModuleBuildConfig ParamCustomizeModuleBuildConfig;
@@ -62,7 +66,9 @@ public:
             Heaps::HeapType instHeap,
             Heaps::HeapType nwModelInstHeap,
             Heaps::HeapType nwMotionInstHeap);
-    virtual ~ftLuigi();
+    // BYTES: inline; the original emits it among the vtable's weak copies, and the destructor tree of the builder right after
+    // the constructor.
+    virtual ~ftLuigi() { }
     virtual void onStart(int startKind);
     virtual void notifyEventChangeSituation(SituationKind kind, SituationKind prevKind, soModuleAccesser* moduleAccesser);
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObj, int unk4);
