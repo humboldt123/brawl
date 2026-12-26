@@ -17,7 +17,9 @@
 #include <math.h>
 #include <snd/snd_bgm.h>
 #include <gf/gf_heap_manager.h>
+#include <gf/gf_3d_scene.h>
 #include <gf/gf_model.h>
+#include <ty/ty_fig_listmng.h>
 #include <nw4r/g3d/g3d_scnmdlexpand.h>
 
 // Function bodies below are taken from https://github.com/jj-link/brawl.
@@ -37,7 +39,7 @@ IfRewardListTask::IfRewardListTask(const Param* param, Heaps::HeapType msgHeap, 
         unkF8 = param->m_dialogKind;
     }
     unk2C_b1 = false;
-    unk48.init(param->m_padMask);
+    fn_800B96E8(&unk48, param->m_padMask);
     unk24C.request("/toy/figdisp/figdisp.pac", m_figHeap, 0);
     if (m_figNames != NULL) {
         unk348.unlink();
@@ -56,45 +58,8 @@ IfRewardListTask::IfRewardListTask(const Param* param, Heaps::HeapType msgHeap, 
     }
 }
 
-IfRewardListTask::Panel::Panel() {
-}
-
-IfRewardListTask::Panel::~Panel() {
-}
-
-void IfRewardListTask::detachDialogMsg() {
-    if (unk340.get() != NULL) {
-        for (int message = 0; message < 2; ++message) {
-            unk340->detachMuObject(unk268.get());
-        }
-    }
-}
-
 // nw4r::g3d::ScnGroup::Construct (no name in the symbols yet).
 extern "C" nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, u32 capacity);
-// muMenuController::main (the map name); include/mu/mu_menu_controller.h calls it by this stand-in name.
-extern "C" void fn_800B9984(muMenuController* controller);
-
-void IfRewardListTask::processDefault() {
-    if (!unk101) {
-        if (!utility::Loader::isLoadFinish()) {
-            return;
-        }
-        createModel();
-        initMsg();
-        unk101 = true;
-    }
-    fn_800B9984(&unk48);
-    controllProc();
-    if (unk100) {
-        updateScroll();
-    }
-}
-
-char lbl_8059E468[6] = "pos00";
-char lbl_8059E470[8] = "";
-extern const float lbl_805A26A0;
-
 // HYPOTHESIS: an inline function in the original (the registers of the loops show it).
 inline void IfRewardListTask::detachPanelMsg() {
     for (u32 i = 0; i < 3; i++) {
@@ -148,7 +113,7 @@ void IfRewardListTask::createModel() {
     unk264->Insert(unk264->Size(), unk270.get());
 
     unk26C.reset(MuObject::create(&unk144, (unk102 + "0021_TopN").m_str, unkF4++, NULL, Heaps::MenuInstance));
-    unk270->PushBack(unk26C->m_sceneModel, lbl_8059E468);
+    unk270->PushBack(unk26C->m_sceneModel, "pos00");
     changeVisAnim(unk26C.get(), 0);
     unk26C->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
 
@@ -156,7 +121,7 @@ void IfRewardListTask::createModel() {
         Panel& panel = unk274[i];
         panel.unk0.reset(MuObject::create(&unk144, (unk102 + "0022_TopN").m_str, unkF4, NULL, Heaps::MenuInstance));
         panel.unk14.reset(createExpand(panel.unk0.get(), 2));
-        unk270->PushBack(panel.unk14.get(), lbl_8059E468);
+        unk270->PushBack(panel.unk14.get(), "pos00");
         panel.unk4.reset(MuObject::create(&unk144, (unk102 + "0025_TopN").m_str, unkF4 + 1, NULL, Heaps::MenuInstance));
         int priority = i + unkF4 + 2;
         panel.unk8.reset(MuObject::create(&unk144, (unk102 + "0026_TopN").m_str, priority, NULL, Heaps::MenuInstance));
@@ -207,128 +172,40 @@ void IfRewardListTask::initMsg() {
     }
 }
 
+void IfRewardListTask::detachDialogMsg() {
+    if (unk340.get() != NULL) {
+        for (int message = 0; message < 2; ++message) {
+            unk340->detachMuObject(unk268.get());
+        }
+    }
+}
+
+// muMenuController::main (the map name); include/mu/mu_menu_controller.h calls it by this stand-in name.
+extern "C" void fn_800B9984(muMenuController* controller);
+
+void IfRewardListTask::processDefault() {
+    if (!unk101) {
+        if (!utility::Loader::isLoadFinish()) {
+            return;
+        }
+        createModel();
+        initMsg();
+        unk101 = true;
+    }
+    fn_800B9984(&unk48);
+    controllProc();
+    if (unk100) {
+        updateScroll();
+    }
+}
+
 // Reads the input of a menu controller (no name in the symbols yet).
 extern "C" gfPadStatus fn_800B9F90(void* controller, int flag);
 
-namespace jj_800F9A14 {
-
-extern const f32 lbl_805A2678;
-extern const f32 lbl_805A2680;
-extern const f32 lbl_805A2684;
-extern const f32 lbl_805A2688;
-extern const f32 lbl_805A268C;
-extern const f32 lbl_805A2690;
-
-struct Self {
-    char _0x0[0x48];
-    char m_input[0x8];
-    int m_50;
-    char _0x54[0x4];
-    int m_58;
-    char _0x5c[0x9c];
-    int m_state;
-    f32 m_fc;
-    u8 m_flags;
-    char _0x101[0x167];
-    MuObject* m_mu;
-    char _0x26c[0x1138];
-    u16 m_13a4;
-    char _0x13a6[0x1404];
-    u16 m_27aa;
-};
-
-static inline f32 lowerClamp(f32 value, f32 lo) {
-    return nw4r::math::FSelect(value - lo, value, lo);
-}
-
-// TODO: clean up, give variables real names
-extern "C" int fn_800F9A14(Self* self) {
-    gfPadStatus in = fn_800B9F90(self->m_input, 0);
-
-    if (self->m_state != 0) {
-        if (in.m_buttonsPressedThisFrame.bits & 0x100) {
-            g_sndSystem->playSE((SndID)(((self->m_flags >> 6) & 1) ? 0x13 : 1), -1, 0, 0, -1);
-            return 1;
-        }
-        if (in.m_buttonsPressedThisFrame.bits & 0x200) {
-            g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
-            g_sndSystem->playSE((SndID)6, -1, 0, 0, -1);
-            switch (self->m_state) {
-            case 0:
-                break;
-            case 1:
-                if ((self->m_flags >> 6) & 1) {
-                    g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
-                }
-                /* fallthrough */
-            case 2:
-                self->m_flags = (u8)(self->m_flags & ~0x40);
-                self->m_mu->setFrameMatCol(lbl_805A2680);
-                break;
-            }
-            return 1;
-        }
-    }
-
-    if (self->m_58 & 1) {
-        switch (self->m_state) {
-        case 0:
-            break;
-        case 1:
-            if (((u32)((self->m_flags >> 6) & 1)) != 1) {
-                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
-            }
-            /* fallthrough */
-        case 2:
-            self->m_flags = (u8)(self->m_flags | 0x40);
-            self->m_mu->setFrameMatCol(lbl_805A2678);
-            break;
-        }
-    } else if (self->m_58 & 2) {
-        switch (self->m_state) {
-        case 0:
-            break;
-        case 1:
-            if ((self->m_flags >> 6) & 1) {
-                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
-            }
-            /* fallthrough */
-        case 2:
-            self->m_flags = (u8)(self->m_flags & ~0x40);
-            self->m_mu->setFrameMatCol(lbl_805A2680);
-            break;
-        }
-    } else if (!(self->m_50 & 3)) {
-        f32 speed;
-        if (in.m_buttonsCurrentFrame2.bits & 8) {
-            speed = lbl_805A2684;
-        } else if (in.m_buttonsCurrentFrame2.bits & 4) {
-            speed = lbl_805A2688;
-        } else {
-            speed = utility::adjustStick(in.m_stickY, lbl_805A2678, lbl_805A2680);
-        }
-        f32 old = self->m_fc;
-        f32 next = old + lbl_805A268C * speed;
-        f32 limit = (f32)self->m_27aa - lbl_805A2690;
-        self->m_fc = nw4r::math::FSelect(next - limit, limit, next);
-
-        f32 lo = (self->m_13a4 != 0) ? lbl_805A2684 : lbl_805A2678;
-        self->m_fc = lowerClamp(self->m_fc, lo);
-        if ((s32)old != (s32)self->m_fc) {
-            g_sndSystem->playSE((SndID)7, -1, 0, 0, -1);
-        }
-    }
-    return 0;
-}
-}
-
-#include <gf/gf_3d_scene.h>
-#include <stdio.h>
 // HYPOTHESIS: inline helper, see changeClrAnim.
 static inline void changeNodeAnim(MuObject* object, int no) {
     IfRewardListTask::Name name(getMdlName(object));
-    IfRewardListTask::Name separated = name;
-    separated += "__";
+    IfRewardListTask::Name separated = name.separated();
     IfRewardListTask::Name numbered = separated;
     numbered += no;
     IfRewardListTask::Name anim = numbered;
@@ -371,7 +248,7 @@ void IfRewardListTask::controllProc() {
         }
         break;
     case 317:
-        if (jj_800F9A14::fn_800F9A14(reinterpret_cast<jj_800F9A14::Self*>(this))) {
+        if (procInput()) {
             changeNodeAnim(unk268.get(), 1);
             unkF0 = 324;
         }
@@ -386,11 +263,90 @@ void IfRewardListTask::controllProc() {
     }
 }
 
-#include <ty/ty_fig_listmng.h>
+// HYPOTHESIS: the scroll position does not go below the first line of the list.
+static inline f32 clampLower(f32 value, f32 lo) {
+    return nw4r::math::FSelect(value - lo, value, lo);
+}
 
-char lbl_8045BF8C[21] = "MenCollDisply01.%03d";
-char lbl_8045BFA4[17] = "Figure_Dammy_Mat";
-char lbl_8045BFB8[15] = "Seal_Sammy_Mat";
+// Reads the pads: closes the list (returns TRUE) or scrolls it. HYPOTHESIS: the name (the map has none for 0x800F9A14).
+BOOL IfRewardListTask::procInput() {
+    gfPadStatus in = fn_800B9F90(&unk48, 0);
+
+    if (unkF8 != 0) {
+        if (in.m_buttonsPressedThisFrame.bits & 0x100) {
+            g_sndSystem->playSE((SndID)(unk100_6 ? 0x13 : 1), -1, 0, 0, -1);
+            return TRUE;
+        }
+        if (in.m_buttonsPressedThisFrame.bits & 0x200) {
+            g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
+            g_sndSystem->playSE((SndID)6, -1, 0, 0, -1);
+            switch (unkF8) {
+            case 0:
+                break;
+            case 1:
+                if (unk100_6) {
+                    g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                }
+                /* fallthrough */
+            case 2:
+                unk100_6 = false;
+                unk268->setFrameMatCol(1.0f);
+                break;
+            }
+            return TRUE;
+        }
+    }
+
+    if (unk48.m_trigger & 1) {
+        switch (unkF8) {
+        case 0:
+            break;
+        case 1:
+            if (unk100_6 != 1) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            }
+            /* fallthrough */
+        case 2:
+            unk100_6 = true;
+            unk268->setFrameMatCol(0.0f);
+            break;
+        }
+    } else if (unk48.m_trigger & 2) {
+        switch (unkF8) {
+        case 0:
+            break;
+        case 1:
+            if (unk100_6) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            }
+            /* fallthrough */
+        case 2:
+            unk100_6 = false;
+            unk268->setFrameMatCol(1.0f);
+            break;
+        }
+    } else if (!(unk48.m_held & 3)) {
+        f32 speed;
+        if (in.m_buttonsCurrentFrame2.bits & 8) {
+            speed = 0.5f;
+        } else if (in.m_buttonsCurrentFrame2.bits & 4) {
+            speed = -0.5f;
+        } else {
+            speed = utility::adjustStick(in.m_stickY, 0.0f, 1.0f);
+        }
+        f32 old = unkFC;
+        f32 next = old + -0.25f * speed;
+        f32 limit = (f32)unk27AA - 6.0f;
+        unkFC = nw4r::math::FSelect(next - limit, limit, next);
+
+        f32 lo = (unk13A4 != 0) ? 0.5f : 0.0f;
+        unkFC = clampLower(unkFC, lo);
+        if ((s32)old != (s32)unkFC) {
+            g_sndSystem->playSE((SndID)7, -1, 0, 0, -1);
+        }
+    }
+    return FALSE;
+}
 
 // Shows the picture and the name of a figure on a panel of the list (or takes them off it).
 void IfRewardListTask::dispFigure(u32 index, u32 id, bool disp) {
@@ -404,22 +360,22 @@ void IfRewardListTask::dispFigure(u32 index, u32 id, bool disp) {
             nw4r::g3d::ResFile res = unk14C[file];
             if (res.ptr() != NULL) {
                 char name[0x40];
-                sprintf(name, lbl_8045BF8C, texIdx);
+                sprintf(name, "MenCollDisply01.%03d", texIdx);
                 const nw4r::g3d::ResTexData* tex = res.GetResTex(name).ptr();
                 if (tex != NULL) {
                     Vec3f scale = Vec3f(tex->m_width, tex->m_height, 10.0f) * 0.1f;
                     panel.unk8->setObjScale(&scale);
                     MuObject* obj = panel.unk8.get();
-                    obj->changeMaterialTex(obj->m_resMdl.GetResMat(lbl_8045BFA4)->m_id, name, &res);
-                    panel.unk14->PushBack(panel.unk8->m_sceneModel, lbl_8059E468);
-                    panel.unk14->PushBack(panel.unk4->m_sceneModel, lbl_8059E468);
+                    obj->changeMaterialTex(obj->m_resMdl.GetResMat("Figure_Dammy_Mat")->m_id, name, &res);
+                    panel.unk14->PushBack(panel.unk8->m_sceneModel, "pos00");
+                    panel.unk14->PushBack(panel.unk4->m_sceneModel, "pos00");
                 }
             }
         }
     } else {
         panel.unk8->m_sceneModel->DetachFromParent();
         panel.unk4->m_sceneModel->DetachFromParent();
-        unk334[0]->printf(index, lbl_8059E470);
+        unk334[0]->printf(index, "");
     }
 }
 
@@ -438,49 +394,16 @@ void IfRewardListTask::dispSeal(u32 index, u32 id, bool disp) {
                     Vec3f scale = Vec3f(tex->m_width, tex->m_height, 10.0f) * 0.1f;
                     panel.unkC->setObjScale(&scale);
                     MuObject* obj = panel.unkC.get();
-                    obj->changeMaterialTex(obj->m_resMdl.GetResMat(lbl_8045BFB8)->m_id, name, &unk148);
-                    panel.unk14->PushBack(panel.unkC->m_sceneModel, lbl_8059E468);
+                    obj->changeMaterialTex(obj->m_resMdl.GetResMat("Seal_Sammy_Mat")->m_id, name, &unk148);
+                    panel.unk14->PushBack(panel.unkC->m_sceneModel, "pos00");
                     unk334[1]->printIndex(index, *reinterpret_cast<u32*>(data + 0xC), NULL);
                 }
             }
         }
     } else {
         panel.unkC->m_sceneModel->DetachFromParent();
-        unk334[1]->printf(index, lbl_8059E470);
+        unk334[1]->printf(index, "");
     }
-}
-
-// HYPOTHESIS: the scroll position does not go below the first line of the list.
-static inline f32 clampLower(f32 value, f32 lo) {
-    return nw4r::math::FSelect(value - lo, value, lo);
-}
-
-// Opens the list at its top.
-void IfRewardListTask::show() {
-    if (!unk100) {
-        unk100 = true;
-        f32 limit = (f32)unk27AA - 6.0f;
-        f32 scroll = 0.0f;
-        unkFC = nw4r::math::FSelect(scroll - limit, limit, scroll);
-        f32 lo = 0.0f;
-        if (unk13A4 != 0) {
-            lo = 0.5f;
-        }
-        unkFC = clampLower(unkFC, lo);
-    }
-}
-
-// HYPOTHESIS: how many things a list holds.
-bool IfRewardListTask::isLoadFinish() {
-    bool sealLoaded = false;
-    if (unk101 && unk3A0->isLoadFinish()) {
-        sealLoaded = true;
-    }
-    bool figureLoaded = false;
-    if (sealLoaded && unk39C->isLoadFinish()) {
-        figureLoaded = true;
-    }
-    return figureLoaded;
 }
 
 static inline int getNum(const IfRewardListTask::Entry* list, const u16* count) {
@@ -489,43 +412,6 @@ static inline int getNum(const IfRewardListTask::Entry* list, const u16* count) 
         num += list[i].m_num;
     }
     return num;
-}
-
-// Adds what was got to one of the lists and counts the lines of the list again.
-void IfRewardListTask::add(u32 id, int num, Entry* list, u32 max, u16* count, const char* title) {
-    if (max == *count) {
-        return;
-    }
-    u32 i;
-    for (i = 0; i < *count; i++) {
-        if (id == list[i].m_id) {
-            break;
-        }
-    }
-    if (i >= *count) {
-        list[*count].m_id = id;
-        list[*count].m_num = 0;
-        (*count)++;
-    }
-    list[i].m_num += num;
-
-    unk27AA = 0;
-    if (unk13A4 != 0) {
-        unk27AA = 1;
-        unk27AA += getNum(unk3A4, &unk13A4);
-    }
-    if (unk23A6 != 0) {
-        if (unk27AA != 0) {
-            unk27AA++;
-        }
-        unk27AA += getNum(unk13A6, &unk23A6);
-    }
-    if (unk27A8 != 0) {
-        if (unk27AA != 0) {
-            unk27AA++;
-        }
-        unk27AA += getNum(unk23A8, &unk27A8);
-    }
 }
 
 // Shows the title of a song on a panel of the list.
@@ -607,5 +493,70 @@ void IfRewardListTask::updateScroll() {
             }
             dispBgm(this, row++, unk23A8[i].m_id);
         }
+    }
+}
+
+// Opens the list at its top.
+void IfRewardListTask::show() {
+    if (!unk100) {
+        unk100 = true;
+        f32 limit = (f32)unk27AA - 6.0f;
+        f32 scroll = 0.0f;
+        unkFC = nw4r::math::FSelect(scroll - limit, limit, scroll);
+        f32 lo = 0.0f;
+        if (unk13A4 != 0) {
+            lo = 0.5f;
+        }
+        unkFC = clampLower(unkFC, lo);
+    }
+}
+
+// HYPOTHESIS: how many things a list holds.
+bool IfRewardListTask::isLoadFinish() const {
+    bool sealLoaded = false;
+    if (unk101 && unk3A0->isLoadFinish()) {
+        sealLoaded = true;
+    }
+    bool figureLoaded = false;
+    if (sealLoaded && unk39C->isLoadFinish()) {
+        figureLoaded = true;
+    }
+    return figureLoaded;
+}
+
+// Adds what was got to one of the lists and counts the lines of the list again.
+void IfRewardListTask::add(u32 id, int num, Entry* list, u32 max, u16* count, const char* title) {
+    if (max == *count) {
+        return;
+    }
+    u32 i;
+    for (i = 0; i < *count; i++) {
+        if (id == list[i].m_id) {
+            break;
+        }
+    }
+    if (i >= *count) {
+        list[*count].m_id = id;
+        list[*count].m_num = 0;
+        (*count)++;
+    }
+    list[i].m_num += num;
+
+    unk27AA = 0;
+    if (unk13A4 != 0) {
+        unk27AA = 1;
+        unk27AA += getNum(unk3A4, &unk13A4);
+    }
+    if (unk23A6 != 0) {
+        if (unk27AA != 0) {
+            unk27AA++;
+        }
+        unk27AA += getNum(unk13A6, &unk23A6);
+    }
+    if (unk27A8 != 0) {
+        if (unk27AA != 0) {
+            unk27AA++;
+        }
+        unk27AA += getNum(unk23A8, &unk27A8);
     }
 }
