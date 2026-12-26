@@ -19,6 +19,7 @@
 #define WN_ARTICLE_ANIMCMD_INT // BYTES: the builder vtable takes Weapon's int-index notifyEventAnimCmd thunk (@72@), as in the original
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
+#define WN_SITUATION_BUILDER_GENERIC // BYTES: the situation module builder is emitted in turn with the other module builders
 #define WN_LINK_BOW_ARROW_FULL_BUILDER
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/zelda/wn_zelda_lighting_bow.h>
@@ -68,10 +69,6 @@ wnLinkBowArrow::wnLinkBowArrow(s32 articleId, const wnArticleBuildInfo& info, co
     Weapon::deactivate(false);
 }
 
-// TODO(link): every function is exact; the weak function order matches the original except that the Situation module builder
-// getter and constructor are emitted before the Motion module builder's here and after it in the original (the situation
-// builder is an explicit specialization with in-class inline members, wn/zelda/wn_zelda_lighting_bow.h; defining its members
-// after the include moves them behind the status builder instead).
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnLinkBowArrowModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 template <>

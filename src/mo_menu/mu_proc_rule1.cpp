@@ -1,17 +1,16 @@
+#define GM_SET_RULE_WHOLE_BYTE // the rule screen reads and writes the byte of the rule whole
 #include <gf/gf_application.h>
 #include <gm/gm_common.h>
 #include <gm/gm_global.h>
+#include <gm/gm_set_rule.h>
 #include <memory.h>
+#include <nw4r/g3d/g3d_scnmdlexpand.h>
 #include <nw4r/g3d/g3d_scnobj.h>
 #include <snd/snd_system.h>
 #include <string.h>
 #include <types.h>
 
 #include <mu/mu_proc_rule1.h>
-
-// main.dol functions with names that the shared headers do not declare.
-// nw4r::g3d::ScnMdlExpand::PushBack(object, node name): attaches the object to the node of the model
-extern "C" void PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(void* scnMdl, void* object, const char* name);
 
 // The animations of each entry of the screen (the entry of the cursor and the others), one row for each icon.
 // HYPOTHESIS: the six animations of a row are: 0 the entry the cursor is on appears, 1 an entry appears or waits, 2 the
@@ -32,14 +31,6 @@ static MuAnimNameData sAnims[8][6] = {
         { 0.0f, 119.0f, 0, "MenMainIcon0122_TopN__4", 0x11 },
         { 0.0f, 29.0f, 0, "MenMainIcon0122_TopN__3", 0x11 },
         { 0.0f, 19.0f, 0, "MenMainIcon0122_TopN__1", 0x11 },
-    },
-    {
-        { 0.0f, 9.0f, 0, "MenMainIcon0123_TopN__2", 0x11 },
-        { 0.0f, 9.0f, 0, "MenMainIcon0123_TopN__0", 0x11 },
-        { 0.0f, 59.0f, 1, "MenMainIcon0123_TopN__5", 0x11 },
-        { 0.0f, 119.0f, 0, "MenMainIcon0123_TopN__4", 0x11 },
-        { 0.0f, 29.0f, 0, "MenMainIcon0123_TopN__3", 0x11 },
-        { 0.0f, 19.0f, 0, "MenMainIcon0123_TopN__1", 0x11 },
     },
     {
         { 0.0f, 9.0f, 0, "MenMainIcon0124_TopN__2", 0x11 },
@@ -81,20 +72,44 @@ static MuAnimNameData sAnims[8][6] = {
         { 0.0f, 29.0f, 0, "MenMainIcon0128_TopN__3", 0x11 },
         { 0.0f, 19.0f, 0, "MenMainIcon0128_TopN__1", 0x11 },
     },
+    {
+        { 0.0f, 9.0f, 0, "MenMainIcon0123_TopN__2", 0x11 },
+        { 0.0f, 9.0f, 0, "MenMainIcon0123_TopN__0", 0x11 },
+        { 0.0f, 59.0f, 1, "MenMainIcon0123_TopN__5", 0x11 },
+        { 0.0f, 119.0f, 0, "MenMainIcon0123_TopN__4", 0x11 },
+        { 0.0f, 29.0f, 0, "MenMainIcon0123_TopN__3", 0x11 },
+        { 0.0f, 19.0f, 0, "MenMainIcon0123_TopN__1", 0x11 },
+    },
 };
 
 // The icon (the object of m_objs) of each entry of the cursor. When the rule is the stock, the time entry uses another icon.
 static u8 sEntryObjsTime[8] = { 0, 1, 2, 3, 4, 5, 6, 0 };
 static u8 sEntryObjsStock[8] = { 0, 7, 2, 3, 4, 5, 6, 0 };
 
+// Puts an object on a node of a model that has room for objects.
+static inline void attachToModel(nw4r::g3d::G3dObj* model, MuObject* object, const char* nodeName) {
+    reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(model)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(object->m_sceneModel), nodeName);
+}
+
 // Takes an object off the node of a model that has room for objects (ScnMdlExpand, a group of the scene).
 static inline void removeFromModel(nw4r::g3d::G3dObj* model, MuObject* object) {
     reinterpret_cast<nw4r::g3d::ScnGroup*>(model)->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(object->m_sceneModel));
 }
 
+// Draws an object after the ones that have a lower priority.
+static inline void setDrawPriority(MuObject* object, int priority) {
+    object->m_scnMdl->SetPriorityDrawOpa(priority);
+    object->m_scnMdl->SetPriorityDrawXlu(priority);
+}
+
 // The settings of the game that the screen shows and changes.
-static inline u8* getRuleBytes() {
-    return reinterpret_cast<u8*>(g_GameGlobal->m_setRule);
+static inline gmSetRule* getSetRule() {
+    return g_GameGlobal->m_setRule;
+}
+
+// Gives an entry that is not lit the priority of the screen again.
+inline void muProcRule1::resetDrawPriority(int index) {
+    setDrawPriority(m_objs[index], m_priority);
 }
 
 muProcRule1::muProcRule1(MuObject** objs, nw4r::g3d::G3dObj** mdls, int mode, int priority) : muProcMenu(objs, mdls) {
@@ -109,10 +124,8 @@ muProcRule1::muProcRule1(MuObject** objs, nw4r::g3d::G3dObj** mdls, int mode, in
 }
 
 void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
-    // MATCH-ONLY: the one-element arrays and the comma expressions only give the registers of the original.
-    int priority[1];
     m_group = group;
-    u8* setting = getRuleBytes();
+    gmSetRule* setting = getSetRule();
     for (int i = 0; i < Entry_Count; i++) {
         m_enabled[i] = true;
     }
@@ -122,12 +135,12 @@ void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
         m_enabled[Entry_Stage] = false;
     }
     if (m_mode == 6) {
-        if (setting[0x18] == 2) {
+        if (setting->m_spMeleeSetting1 == 2) {
             m_enabled[Entry_Rule] = false;
             m_enabled[Entry_Time] = false;
             m_enabled[Entry_Handicap] = false;
         }
-        if (setting[0x18] == 1) {
+        if (setting->m_spMeleeSetting1 == 1) {
             m_enabled[Entry_Handicap] = false;
         }
     }
@@ -141,8 +154,8 @@ void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
         m_unk664 = 0;
         m_cursor = 0;
         m_side = 0;
-        if (m_mode == 1 && setting[2] != 1 && setting[3] == 0) {
-            setting[3] = 1;
+        if (m_mode == 1 && setting->m_ruleByte != 1 && setting->m_timeMinutes == 0) {
+            setting->m_timeMinutes = 1;
         }
         while (!m_enabled[m_cursor]) {
             if (m_cursor == Entry_Stage) {
@@ -173,7 +186,7 @@ void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
         break;
     }
 
-    switch (setting[2]) {
+    switch (setting->m_ruleByte) {
     case 0:
         m_rule = 0;
         break;
@@ -184,7 +197,7 @@ void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
         m_rule = 2;
         break;
     }
-    switch (setting[5]) {
+    switch (setting->m_handicap) {
     case 0:
         m_handicap = 0;
         break;
@@ -195,10 +208,10 @@ void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
         m_handicap = 1;
         break;
     }
-    m_time = setting[3];
-    m_damage = setting[6];
-    m_stage = setting[7];
-    m_stock = setting[4];
+    m_time = setting->m_timeMinutes;
+    m_damage = setting->m_damageRatio;
+    m_stage = setting->m_stageChoice;
+    m_stock = setting->m_stockCount;
     m_unk672 = 0;
     u8* entryObjs = m_rule != 1 ? sEntryObjsTime : sEntryObjsStock;
 
@@ -223,13 +236,13 @@ void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
         setAnimFrame(7, 9.0f, 0x11);
     }
     if (m_time == 0) {
-        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[0x11]->m_sceneModel, "num3N");
+        attachToModel(m_mdls[0], m_objs[0x11], "num3N");
     } else {
-        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[8]->m_sceneModel, "num5N");
-        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[9]->m_sceneModel, "num4N");
-        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[0x10]->m_sceneModel, "num3N");
-        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[10]->m_sceneModel, "num2N");
-        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[11]->m_sceneModel, "num1N");
+        attachToModel(m_mdls[0], m_objs[8], "num5N");
+        attachToModel(m_mdls[0], m_objs[9], "num4N");
+        attachToModel(m_mdls[0], m_objs[0x10], "num3N");
+        attachToModel(m_mdls[0], m_objs[10], "num2N");
+        attachToModel(m_mdls[0], m_objs[11], "num1N");
     }
 
     // The numbers are shown dark until the cursor goes to them
@@ -247,11 +260,7 @@ void muProcRule1::init(nw4r::g3d::ScnGroup* group, int from) {
     for (int i = 0; i < Entry_Count; i++) {
         if (i == m_cursor) {
             m_objs[entryObjs[i]]->setAnimName(&sAnims[entryObjs[i]][0], true);
-            MuObject* object;
-            priority[0] = m_priority + 1;
-            object = (0, m_objs[entryObjs[i]]);
-            object->m_scnMdl->SetPriorityDrawOpa(priority[0]);
-            object->m_scnMdl->SetPriorityDrawXlu(priority[0]);
+            setDrawPriority(m_objs[entryObjs[i]], m_priority + 1);
         } else {
             m_objs[entryObjs[i]]->setAnimName(&sAnims[entryObjs[i]][1], true);
         }
@@ -468,9 +477,6 @@ void muProcRule1::exit() {
 }
 
 bool muProcRule1::selectProc(int dir) {
-    // MATCH-ONLY: the one-element arrays and the comma expressions only give the registers of the original.
-    int num[1];
-    int priority;
     u16 oldCursor = m_cursor;
     u8 oldValue = m_values[m_cursor];
     u16 digits[5] = { 8, 9, 0x10, 0xA, 0xB };
@@ -589,10 +595,10 @@ bool muProcRule1::selectProc(int dir) {
                     }
                     if (m_time == 0) {
                         if (m_mode != 1) {
-                            for (num[0] = 0; num[0] < 5; num[0]++) {
-                                removeFromModel(m_mdls[0], m_objs[digits[num[0]]]);
+                            for (int i = 0; i < 5; i++) {
+                                removeFromModel(m_mdls[0], m_objs[digits[i]]);
                             }
-                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[0x11]->m_sceneModel, "num3N");
+                            attachToModel(m_mdls[0], m_objs[0x11], "num3N");
                             setAnimFrame(0x11, 1.0f, 0x12);
                         } else {
                             if (step == 1) {
@@ -606,13 +612,13 @@ bool muProcRule1::selectProc(int dir) {
                     } else {
                         if (oldTime == 0) {
                             removeFromModel(m_mdls[0], m_objs[0x11]);
-                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[8]->m_sceneModel, "num5N");
-                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[9]->m_sceneModel, "num4N");
-                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[0x10]->m_sceneModel, "num3N");
-                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[10]->m_sceneModel, "num2N");
-                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[0], m_objs[11]->m_sceneModel, "num1N");
-                            for (num[0] = 0; num[0] < 5; num[0]++) {
-                                setAnimFrame(digits[num[0]], 1.0f, 0x12);
+                            attachToModel(m_mdls[0], m_objs[8], "num5N");
+                            attachToModel(m_mdls[0], m_objs[9], "num4N");
+                            attachToModel(m_mdls[0], m_objs[0x10], "num3N");
+                            attachToModel(m_mdls[0], m_objs[10], "num2N");
+                            attachToModel(m_mdls[0], m_objs[11], "num1N");
+                            for (int i = 0; i < 5; i++) {
+                                setAnimFrame(digits[i], 1.0f, 0x12);
                             }
                         }
                         setAnimFrame(8, (float)(m_time / 10), 4);
@@ -754,123 +760,43 @@ bool muProcRule1::selectProc(int dir) {
             m_objs[entryObjs[oldCursor]]->setAnimName(&sAnims[entryObjs[oldCursor]][1], true);
             m_objs[entryObjs[oldCursor]]->m_animNameData = NULL;
             setAnimFrame(entryObjs[oldCursor], 9.0f, 0x11);
-            {
-                MuObject* object[1];
-                priority = (0, m_priority);
-                object[0] = m_objs[entryObjs[oldCursor]];
-                object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-            }
+            resetDrawPriority(entryObjs[oldCursor]);
             if (oldCursor == Entry_Time) {
                 for (int i = 0; i < 5; i++) {
                     setAnimFrame(digits[i], 0.0f, 0x10);
-                    MuObject* object[1];
-                    priority = (0, m_priority + 2);
-                    object[0] = m_objs[digits[i]];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
+                    setDrawPriority(m_objs[digits[i]], m_priority + 2);
                 }
                 setAnimFrame(0x11, 0.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 2);
-                    object[0] = m_objs[0x11];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0x11], m_priority + 2);
                 setAnimFrame(0xC, 0.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 2);
-                    object[0] = m_objs[0xC];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xC], m_priority + 2);
                 setAnimFrame(0xD, 0.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 2);
-                    object[0] = m_objs[0xD];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xD], m_priority + 2);
             } else if (oldCursor == Entry_Damage) {
                 setAnimFrame(0xE, 0.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 2);
-                    object[0] = m_objs[0xE];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xE], m_priority + 2);
                 setAnimFrame(0xF, 0.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 2);
-                    object[0] = m_objs[0xF];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xF], m_priority + 2);
             }
             // The entry the cursor went to is lit
             m_objs[entryObjs[m_cursor]]->setAnimName(&sAnims[entryObjs[m_cursor]][3], true);
-            {
-                MuObject* object[1];
-                priority = (0, m_priority + 1);
-                object[0] = m_objs[entryObjs[m_cursor]];
-                object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-            }
+            setDrawPriority(m_objs[entryObjs[m_cursor]], m_priority + 1);
             if (m_cursor == Entry_Time) {
                 for (int i = 0; i < 5; i++) {
                     setAnimFrame(digits[i], 1.0f, 0x10);
-                    MuObject* object[1];
-                    priority = (0, m_priority + 3);
-                    object[0] = m_objs[digits[i]];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
+                    setDrawPriority(m_objs[digits[i]], m_priority + 3);
                 }
                 setAnimFrame(0x11, 1.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 3);
-                    object[0] = m_objs[0x11];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0x11], m_priority + 3);
                 setAnimFrame(0xC, 1.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 3);
-                    object[0] = m_objs[0xC];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xC], m_priority + 3);
                 setAnimFrame(0xD, 1.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 3);
-                    object[0] = m_objs[0xD];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xD], m_priority + 3);
             } else if (m_cursor == Entry_Damage) {
                 setAnimFrame(0xE, 1.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 3);
-                    object[0] = m_objs[0xE];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xE], m_priority + 3);
                 setAnimFrame(0xF, 1.0f, 0x10);
-                {
-                    MuObject* object[1];
-                    priority = (0, m_priority + 3);
-                    object[0] = m_objs[0xF];
-                    object[0]->m_scnMdl->SetPriorityDrawOpa(priority);
-                    object[0]->m_scnMdl->SetPriorityDrawXlu(priority);
-                }
+                setDrawPriority(m_objs[0xF], m_priority + 3);
             }
             g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
         }
@@ -936,35 +862,35 @@ void muProcRule1::setMessage() {
 }
 
 void muProcRule1::setRule() {
-    u8* setting = getRuleBytes();
+    gmSetRule* setting = getSetRule();
     switch (m_rule) {
     case 0:
-        setting[2] = 0;
+        setting->m_ruleByte = 0;
         break;
     case 2:
-        setting[2] = 2;
+        setting->m_ruleByte = 2;
         break;
     case 1:
-        setting[2] = 1;
+        setting->m_ruleByte = 1;
         break;
     }
     bool handicapChanged = false;
     switch (m_handicap) {
     case 0:
-        if (setting[5] != 0) {
-            setting[5] = 0;
+        if (setting->m_handicap != 0) {
+            setting->m_handicap = 0;
             handicapChanged = true;
         }
         break;
     case 1:
-        if (setting[5] != 2) {
-            setting[5] = 2;
+        if (setting->m_handicap != 2) {
+            setting->m_handicap = 2;
             handicapChanged = true;
         }
         break;
     case 2:
-        if (setting[5] != 1) {
-            setting[5] = 1;
+        if (setting->m_handicap != 1) {
+            setting->m_handicap = 1;
             handicapChanged = true;
         }
         break;
@@ -972,10 +898,10 @@ void muProcRule1::setRule() {
     if (handicapChanged) {
         gmResetHandiSetting();
     }
-    setting[3] = m_time;
-    setting[6] = m_damage;
-    setting[7] = m_stage;
-    setting[4] = m_stock;
+    setting->m_timeMinutes = m_time;
+    setting->m_damageRatio = m_damage;
+    setting->m_stageChoice = m_stage;
+    setting->m_stockCount = m_stock;
 }
 
 void muProcRule1::playSE_CursorMove() {

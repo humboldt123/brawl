@@ -444,7 +444,7 @@ modules:
   hash: 86e22c8fb2b4f8bc692a4010714b3b3c544be6cb
   splits: config/RSBE01_02/rels/st_dxrcruise/splits.txt
   symbols: config/RSBE01_02/rels/st_dxrcruise/symbols.txt
-  force_active: [HomeBtnIcon]
+  force_active: [create__10stDxCruiseFv, HomeBtnIcon]
 - object: files/module/st_dxbigblue.rel
   hash: 5695b3367d19f8cc98c2a6582c0cd3fd34c20f74
   splits: config/RSBE01_02/rels/st_dxbigblue/splits.txt

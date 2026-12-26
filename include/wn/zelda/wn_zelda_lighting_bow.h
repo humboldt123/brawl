@@ -103,9 +103,15 @@ public:
 // that the constructor can be defined by hand (wn_zelda_lighting_bow_builder_ctor.h).
 // BYTES: the sora_melee article units construct the situation module builder with the module accesser first (the fighter
 // RELs pass the unit id first, see ft/builder/ft_module_builders.h). Same type, so the symbols keep their names.
+#ifdef WN_SITUATION_BUILDER_GENERIC // BYTES: a real template member set, emitted with the other module builders (Link's bow arrow)
+template <class Impl>
+class soSituationModuleBuilder<soSituationModuleBuildConfig<Impl> > {
+    Impl m_module;
+#else
 template <>
 class soSituationModuleBuilder<soSituationModuleBuildConfig<soSituationModuleImpl> > {
     soSituationModuleImpl m_module;
+#endif
 public:
     soSituationModuleBuilder(soModuleAccesser* acc, s16 unitId, soEventObserverRegistrationDesc* regDesc) :
         m_module(unitId, acc, regDesc) { }

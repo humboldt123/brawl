@@ -6,7 +6,13 @@
 #include <wn/wn_extend_param_accesser.h>
 
 FT_DOL_ARRAY_VECTOR(soCollisionAttackPart, 4);
+#ifdef WN_BOOMERANG_LAZY_STATUS_HOLDER
+// The article unit itself uses the class template's holder (instantiated on use, which places its destructor after the
+// transition builder's), with the size-word vector constructor (as wn_link_boomerang.h).
+SO_DECLARE_STATUS_PROC_VECTOR(4, (s32));
+#else
 WN_STATUS_PROC_VECTOR_ARG_CTOR(4);
+#endif
 
 // The parameter block of the sword (one float parameter, id 4000).
 // HYPOTHESIS: meaning of the parameter.
@@ -73,9 +79,15 @@ private:
     wnIkeSwordParamAccesser m_paramAccesser; // +0x22D4
 public:
     wnIkeSword(s32 articleId, const wnArticleBuildInfo& info, const wnIkeSwordData* data);
+#ifdef WN_IKE_SWORD_DTOR_EXTERNAL
+    // Defined in wn_ike_sword.cpp, after the constructor.
+    virtual ~wnIkeSword();
+#else
     virtual ~wnIkeSword() { }
+#endif
     // HYPOTHESIS: signature of toShoot (three points of the sword's arc, a frame count and the spin angle).
     void toShoot(Vec3f* start, Vec3f* mid, Vec3f* end, int frames, float lr, float angle);
+    void activate(int founderTaskId, int resourceId, int team, Vec3f* pos, float lr, int holdKind, bool thrown, bool unk14);
 #ifdef WN_IKE_SWORD_ATTACK_CHECK
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
 #endif
