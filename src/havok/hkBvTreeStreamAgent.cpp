@@ -226,9 +226,9 @@ hkBvTreeStreamAgent* hkBvTreeStreamAgent::createShapeBvAgent(const hkCdBody& bod
 void hkBvTreeStreamAgent::registerAgent(void* dispatcher) {
     hkAgentFuncs reg;
     reg.create = (hkAgentFunc)&hkBvTreeStreamAgent::createBvTreeShapeAgent;
-    reg.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetPenetrations;
-    reg.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetClosestPoints;
-    reg.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticLinearCast;
+    reg.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetPenetrations;
+    reg.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetClosestPoints;
+    reg.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticLinearCast;
     reg.symmetricA = true;
     reg.symmetricB = true;
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&reg, HK_SHAPE_BV_TREE, HK_SHAPE_CONVEX);
@@ -246,9 +246,9 @@ void hkBvTreeStreamAgent::registerAgent(void* dispatcher) {
 void hkBvTreeStreamAgent::registerConvexListAgent(void* dispatcher) {
     hkAgentFuncs reg;
     reg.create = (hkAgentFunc)&hkBvTreeStreamAgent::createBvTreeShapeAgent;
-    reg.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetPenetrations;
-    reg.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetClosestPoints;
-    reg.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticLinearCast;
+    reg.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetPenetrations;
+    reg.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetClosestPoints;
+    reg.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticLinearCast;
     reg.symmetricA = true;
     reg.symmetricB = true;
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&reg, HK_SHAPE_BV_TREE, HK_SHAPE_CONVEX_LIST);
@@ -266,9 +266,9 @@ void hkBvTreeStreamAgent::registerConvexListAgent(void* dispatcher) {
 void hkBvTreeStreamAgent::registerMultiRayAgent(void* dispatcher) {
     hkAgentFuncs regAB;
     regAB.create = (hkAgentFunc)&hkBvTreeStreamAgent::createBvTreeShapeAgent;
-    regAB.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetPenetrations;
-    regAB.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetClosestPoints;
-    regAB.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticLinearCast;
+    regAB.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetPenetrations;
+    regAB.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetClosestPoints;
+    regAB.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticLinearCast;
     regAB.symmetricA = true;
     regAB.symmetricB = true;
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&regAB, HK_SHAPE_BV_TREE, HK_SHAPE_MULTI_RAY);

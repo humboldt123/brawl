@@ -32,26 +32,3 @@ struct hkHeightFieldAgent : hkCollisionAgent {
     static void staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target);
     static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };
-
-// HYPOTHESIS: symmetric variant of hkHeightFieldAgent. The class name is the map name
-// (hkSymmetricAgentLinearCast<hkHeightFieldAgent>). Each wrapper swaps the first two pair arguments.
-struct hkSymmetricAgentLinearCast_18hkHeightFieldAgent : hkHeightFieldAgent {
-    hkSymmetricAgentLinearCast_18hkHeightFieldAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                                    hkContactMgr* contactMgr)
-        : hkHeightFieldAgent(bodyA, bodyB, input, contactMgr) {}
-    virtual void getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target);
-    static void staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target);
-    virtual void getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target);
-    static void staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target);
-    virtual void updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c);
-    virtual void processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d);
-    static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-};
-
-// HYPOTHESIS: hkSymmetricAgent<hkHeightFieldAgent> (map name); only its linear cast is written.
-struct hkSymmetricAgent_18hkHeightFieldAgent_ : hkSymmetricAgentLinearCast_18hkHeightFieldAgent {
-    hkSymmetricAgent_18hkHeightFieldAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                           hkContactMgr* contactMgr)
-        : hkSymmetricAgentLinearCast_18hkHeightFieldAgent(bodyA, bodyB, input, contactMgr) {}
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-};

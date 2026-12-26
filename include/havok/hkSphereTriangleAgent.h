@@ -3,6 +3,7 @@
 #include <havok/hkIterativeLinearCastAgent.h>
 #include <havok/hkCdBody.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
+#include <havok/hkBvAgent.h>
 
 struct hkCollisionDispatcher;
 struct hkCollisionInput;
@@ -36,20 +37,4 @@ struct hkSphereTriangleAgent : hkIterativeLinearCastAgent {
     // Destructor of the symmetric triangle agent; defined in hkSphereTriangleAgent.cpp.
     static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) __attribute__((never_inline));
     static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-};
-
-// Flipped (symmetric) variant; the class name follows the symbol names (see hkSphereBoxAgent.h).
-struct hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_ : hkSphereTriangleAgent {
-    hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_(const hkCdBody& triangleBody, hkContactMgr* contactMgr)
-        : hkSphereTriangleAgent(triangleBody, contactMgr) {}
-
-    virtual void getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void updateShapeCollectionFilter() {}
-    static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-    virtual ~hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_();
-
-    static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d);
 };

@@ -56,6 +56,8 @@ struct hkSymmetricAgentLinearCast : T {
     // (hkBvAgent.cpp) do not instantiate it for agents without a four-argument constructor.
     template <class A, class B, class C, class D>
     hkSymmetricAgentLinearCast(A& a, B& b, C& c, D d) : T(a, b, c, d) {}
+    template <class A, class D>
+    hkSymmetricAgentLinearCast(A& a, D d) : T(a, d) {}
     template <class D>
     hkSymmetricAgentLinearCast(D d) : T(d) {}
 

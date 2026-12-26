@@ -46,7 +46,7 @@ struct hkCollisionAgent : hkReferencedObject {
     virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d); // 0x18
     virtual void processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d);                                // 0x1C
     virtual void cleanup();                                                                  // 0x20
-    virtual void updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c);                     // 0x24
+    virtual void updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {} // 0x24
     virtual void invalidateTim(void* arg);                                                   // 0x28
     virtual void warpTime(float t0, float t1, void* arg);                                    // 0x2C
     virtual void removePoint(u16 key);                                                       // 0x30

@@ -2,6 +2,7 @@
 
 #include <havok/hkIterativeLinearCastAgent.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
+#include <havok/hkBvAgent.h>
 
 struct hkCollisionDispatcher;
 
@@ -30,24 +31,4 @@ struct hkSphereBoxAgent : hkIterativeLinearCastAgent {
 
     static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) __attribute__((never_inline));
     static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-};
-
-// Flipped (symmetric) variant of the box agent: the shapes are swapped and the collector is wrapped
-// (see hkSymmetricAgentFlipCollectors.h). The class name follows the symbol names, which flattens the
-// template argument (hkSymmetricAgentLinearCast<hkSphereBoxAgent>). HYPOTHESIS: the base is the box agent.
-// processCollision, staticLinearCast and the destructor are not written yet.
-struct hkSymmetricAgentLinearCast_16hkSphereBoxAgent_ : hkSphereBoxAgent {
-    hkSymmetricAgentLinearCast_16hkSphereBoxAgent_(hkContactMgr* contactMgr) : hkSphereBoxAgent(contactMgr) {}
-
-    // The first out-of-line virtual (getPenetrations) is the key function, which puts the vtable in this unit.
-    virtual void getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    // Destructor defined in hkSphereCapsuleAgent.cpp (map places it there).
-    static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-    virtual ~hkSymmetricAgentLinearCast_16hkSphereBoxAgent_();
-    virtual void updateShapeCollectionFilter() {}
-
-    static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d);
 };

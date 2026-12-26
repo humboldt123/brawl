@@ -21,7 +21,6 @@
 #include <havok/hkSphereBoxAgent.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
-#include <havok/hkSymmetricAgentProcessCollision.h>
 #include <havok/hkShapeType.h>
 #include <havok/hkCollisionDispatcher.h>
 #include <havok/hkCdBodyPairCollector.h>
@@ -29,15 +28,16 @@
 #include <havok/hkSphereShape.h>
 #include <havok/hkBoxShape.h>
 #include <havok/hkTransform.h>
+#include <havok/hkSymmetricAgentProcessCollision.h>
 
 // Stand-in for the symmetric linear cast (staticLinearCast, not written yet).
 // Stand-in for hkIterativeLinearCastAgent::staticLinearCast (other unit).
 void hkSphereBoxAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs box;
     box.create = (hkAgentFunc)createSphereBoxAgent;
-    box.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::staticGetPenetrations;
-    box.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::staticGetClosestPoints;
-    box.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::staticLinearCast;
+    box.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkSphereBoxAgent>::staticGetPenetrations;
+    box.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkSphereBoxAgent>::staticGetClosestPoints;
+    box.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkSphereBoxAgent>::staticLinearCast;
     box.symmetricA = 1;
     box.symmetricB = 0;
     dispatcher->registerCollisionAgent(&box, HK_SHAPE_BOX, HK_SHAPE_SPHERE);
@@ -57,7 +57,7 @@ hkSphereBoxAgent* hkSphereBoxAgent::createBoxSphereAgent(void* unk0, void* unk1,
 }
 
 hkSphereBoxAgent* hkSphereBoxAgent::createSphereBoxAgent(void* unk0, void* unk1, void* unk2, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgentLinearCast_16hkSphereBoxAgent_(contactMgr);
+    return new hkSymmetricAgentLinearCast<hkSphereBoxAgent>(contactMgr);
 }
 
 void hkSphereBoxAgent::cleanup() {
@@ -70,27 +70,6 @@ void hkSphereBoxAgent::cleanup() {
 
 void hkSphereBoxAgent::getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
     staticGetPenetrations(unk0, unk1, unk2, unk3);
-}
-
-// Symmetric wrappers: the shapes are swapped and the collector is replaced by a flipping collector on the stack.
-void hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkSphereBoxAgent::getPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkSphereBoxAgent::staticGetPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkSphereBoxAgent::getClosestPoints(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkSphereBoxAgent::staticGetClosestPoints(unk1, unk0, unk2, &flip);
 }
 
 #include <havok/hkCdPoint.h>
@@ -276,23 +255,4 @@ void hkSphereBoxAgent::staticGetPenetrations(const hkCdBody& unk0, const hkCdBod
         ((hkCdBodyPairCollector*)unk3)->addCdBodyPair(unk0, unk1);
     }
     HK_TIMER_END();
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-void hkSymmetricAgentLinearCast_16hkSphereBoxAgent_::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkSymmetricAgent_processCollision<hkSphereBoxAgent>(this, a, b, c, d);
 }

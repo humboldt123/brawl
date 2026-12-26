@@ -7,6 +7,7 @@
 #include <havok/hkShapeContainer.h>
 #include <havok/hkQuaternion.h>
 #include <havok/hkTransform.h>
+#include <havok/hkBvAgent.h>
 
 struct hkCdBody;
 struct hkCollisionInput;
@@ -60,32 +61,4 @@ struct hkTransformAgent : hkCollisionAgent {
     static void staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                       void* target);
     virtual void updateShapeCollectionFilter(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2);
-};
-
-// HYPOTHESIS: the symmetric (shape-swapped) variant hkSymmetricAgent<hkTransformAgent> (map name
-// hkSymmetricAgent_16hkTransformAgent_).
-struct hkSymmetricAgent_16hkTransformAgent_ : hkTransformAgent {
-    hkSymmetricAgent_16hkTransformAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                         hkContactMgr* mgr)
-        : hkTransformAgent(bodyB, bodyA, input, mgr) {}
-    virtual ~hkSymmetricAgent_16hkTransformAgent_();
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-};
-
-// HYPOTHESIS: hkSymmetricAgentLinearCast<hkTransformAgent>. The wrappers swap the two shapes and
-// replace the collector by a flipping collector on the stack (same scheme as hkSphereBoxAgent).
-struct hkSymmetricAgentLinearCast_16hkTransformAgent_ : hkSymmetricAgent_16hkTransformAgent_ {
-    hkSymmetricAgentLinearCast_16hkTransformAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB,
-                                                   hkCollisionInput& input, hkContactMgr* mgr)
-        : hkSymmetricAgent_16hkTransformAgent_(bodyA, bodyB, input, mgr) {}
-    virtual ~hkSymmetricAgentLinearCast_16hkTransformAgent_();
-
-    virtual void getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void updateShapeCollectionFilter(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2);
-
-    static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    static void staticLinearCast(const hkCdBody& unk0, const hkCdBody& unk1, hkLinearCastCollisionInput& unk2, void* unk3, void* unk4);
-    virtual void processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d);
 };
