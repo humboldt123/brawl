@@ -7574,7 +7574,7 @@ config.libs = [
         "host": False,
         "objects": [
             Object(NonMatching, "mo_stage/st_dxcorneria/st_dxcorneria.cpp"),
-            Object(NonMatching, "mo_stage/st_dxcorneria/gr_dxcorneria.cpp"),
+            Object(Matching, "mo_stage/st_dxcorneria/gr_dxcorneria.cpp"),
         ],
     },
     {
@@ -7945,7 +7945,7 @@ config.libs = [
         "objects": [
             Object(NonMatching, "mo_stage/st_metalgear/st_metalgear.cpp"),
             Object(Matching, "mo_stage/st_metalgear/gr_metalgear.cpp"),
-            Object(NonMatching, "mo_stage/st_metalgear/gr_metalgear_metalgear.cpp"),
+            Object(Matching, "mo_stage/st_metalgear/gr_metalgear_metalgear.cpp"),
             Object(Matching, "mo_stage/st_metalgear/gr_metalgear_main_bg.cpp"),
             Object(NonMatching, "mo_stage/st_metalgear/gr_metalgear_wall.cpp"),
             Object(Matching, "mo_stage/st_metalgear/gr_metalgear_search.cpp"),

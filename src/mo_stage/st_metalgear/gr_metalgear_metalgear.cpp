@@ -167,6 +167,15 @@ static inline void metalgearSetSeData(StSeUtil::UnkStruct* data, SndID id, float
     data->unkC = unkC;
 }
 
+grMetalgearGekko* grMetalgearGekko::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
+    grMetalgearGekko* ground = new (Heaps::StageInstance) grMetalgearGekko(taskName);
+    if (ground != NULL) {
+        ground->setMdlIndex(mdlIndex);
+        ground->setTgtNode(tgtNodeName);
+    }
+    return ground;
+}
+
 grMetalgearGekko::grMetalgearGekko(const char* taskName) : grMetalgearMetalgear(taskName) {
     m_posStart.m_x = 0.0f;
     m_posStart.m_y = 0.0f;
@@ -209,15 +218,6 @@ grMetalgearGekko::grMetalgearGekko(const char* taskName) : grMetalgearMetalgear(
     m_sePlayer.registSeq(2, &m_seData[11], 3, Heaps::StageInstance);
     m_sePlayer.registSeq(3, &m_seData[14], 6, Heaps::StageInstance);
     m_sePlayer.registSeq(4, &m_seData[20], 2, Heaps::StageInstance);
-}
-
-grMetalgearGekko* grMetalgearGekko::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
-    grMetalgearGekko* ground = new (Heaps::StageInstance) grMetalgearGekko(taskName);
-    if (ground != NULL) {
-        ground->setMdlIndex(mdlIndex);
-        ground->setTgtNode(tgtNodeName);
-    }
-    return ground;
 }
 
 grMetalgearGekko::~grMetalgearGekko() {
@@ -594,15 +594,6 @@ bool grMetalgearGekko::isEnableTgt() {
     return true;
 }
 
-grMetalgearRay::grMetalgearRay(const char* taskName) : grMetalgearMetalgear(taskName) {
-    m_seIds[0] = static_cast<SndID>(0x1D0D);
-    metalgearSetSeData(&m_seData[0], static_cast<SndID>(0x1D0D), 98.0f, 0.0f);
-    metalgearSetSeData(&m_seData[1], static_cast<SndID>(0x1D0D), 98.0f, 0.0f);
-    m_sePlayer.registId(m_seIds, 1);
-    m_sePlayer.registSeq(0, &m_seData[0], 1, Heaps::StageInstance);
-    m_sePlayer.registSeq(1, &m_seData[1], 1, Heaps::StageInstance);
-}
-
 grMetalgearRay* grMetalgearRay::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
     grMetalgearRay* ground = new (Heaps::StageInstance) grMetalgearRay(taskName);
     if (ground != NULL) {
@@ -610,6 +601,15 @@ grMetalgearRay* grMetalgearRay::create(int mdlIndex, const char* tgtNodeName, co
         ground->setTgtNode(tgtNodeName);
     }
     return ground;
+}
+
+grMetalgearRay::grMetalgearRay(const char* taskName) : grMetalgearMetalgear(taskName) {
+    m_seIds[0] = static_cast<SndID>(0x1D0D);
+    metalgearSetSeData(&m_seData[0], static_cast<SndID>(0x1D0D), 98.0f, 0.0f);
+    metalgearSetSeData(&m_seData[1], static_cast<SndID>(0x1D0D), 98.0f, 0.0f);
+    m_sePlayer.registId(m_seIds, 1);
+    m_sePlayer.registSeq(0, &m_seData[0], 1, Heaps::StageInstance);
+    m_sePlayer.registSeq(1, &m_seData[1], 1, Heaps::StageInstance);
 }
 
 grMetalgearRay::~grMetalgearRay() {
@@ -752,6 +752,15 @@ void grMetalgearRay::updateActive(float deltaFrame) {
     }
 }
 
+grMetalgearRex* grMetalgearRex::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
+    grMetalgearRex* ground = new (Heaps::StageInstance) grMetalgearRex(taskName);
+    if (ground != NULL) {
+        ground->setMdlIndex(mdlIndex);
+        ground->setTgtNode(tgtNodeName);
+    }
+    return ground;
+}
+
 grMetalgearRex::grMetalgearRex(const char* taskName) : grMetalgearMetalgear(taskName) {
     m_seIds[0] = static_cast<SndID>(0x1D05);
     m_seIds[1] = static_cast<SndID>(0x1D06);
@@ -802,15 +811,6 @@ grMetalgearRex::grMetalgearRex(const char* taskName) : grMetalgearMetalgear(task
     m_sePlayer.registSeq(2, &m_seData[7], 9, Heaps::StageInstance);
     m_sePlayer.registSeq(3, &m_seData[16], 7, Heaps::StageInstance);
     m_sePlayer.registSeq(4, &m_seData[23], 10, Heaps::StageInstance);
-}
-
-grMetalgearRex* grMetalgearRex::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
-    grMetalgearRex* ground = new (Heaps::StageInstance) grMetalgearRex(taskName);
-    if (ground != NULL) {
-        ground->setMdlIndex(mdlIndex);
-        ground->setTgtNode(tgtNodeName);
-    }
-    return ground;
 }
 
 grMetalgearRex::~grMetalgearRex() {
