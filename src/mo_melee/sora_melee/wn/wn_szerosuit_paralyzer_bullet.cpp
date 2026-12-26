@@ -39,6 +39,10 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 // Registers the Zero Suit paralyzer bullet article class (kind 64) in the class info table during static initialization.
 wnClassInfoImpl<64, wnSZerosuitParalyzerBullet, wnSZerosuitParalyzerBulletData> g_wnSZerosuitParalyzerBulletClassInfo;
 
+// The module accesser builder destructor is defined ahead of its first caller, so the status module builder destructor it
+// calls follows the weapon builder destructor, as in the original.
+inline soModuleAccesserBuilder<wnSZerosuitParalyzerBulletModuleAccesserBuildConfig>::~soModuleAccesserBuilder() { }
+
 // BYTES: the original emits the weapon builder destructor right after the article constructor, before the destructors it
 // calls (the explicit instantiation fixes its point of instantiation, as in the Peach Toad unit).
 template wnWeaponBuilder<wnSZerosuitParalyzerBulletModuleAccesserBuildConfig>::~wnWeaponBuilder();
@@ -55,10 +59,9 @@ wnSZerosuitParalyzerBullet::wnSZerosuitParalyzerBullet(s32 articleId, const wnAr
     Weapon::deactivate(false);
 }
 
-// TODO(link): every function is exact and the weak function order matches the original except the status module builder
-// destructor (0x18C): the original emits it right after the weapon builder destructor, here it follows the status constructor.
 inline wnSZerosuitParalyzerBulletParamAccesser::~wnSZerosuitParalyzerBulletParamAccesser() { }
 
+#define WN_ARTICLE_BUILDER_DTOR_IN_CLASS // the destructor is defined above
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnSZerosuitParalyzerBulletModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 template <>
