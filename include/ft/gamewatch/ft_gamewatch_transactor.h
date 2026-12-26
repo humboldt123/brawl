@@ -1,13 +1,14 @@
 #pragma once
 
-#include <ft/ft_transactor.h>
+#include <ft/kirby/ft_kirby_copy_ability_process.h>
 #include <types.h>
 
+class soArticle;
 class soModuleAccesser;
 class wnGameWatchSausage;
 
 // Game & Watch's per-fighter helper (the code is in sora_melee): starts the sausage article.
-class ftGameWatchTransactor : public ftTransactor {
+class ftGameWatchTransactor : public ftKirbyCopyAbilityProcess {
 public:
     ftGameWatchTransactor();
     virtual ~ftGameWatchTransactor();
