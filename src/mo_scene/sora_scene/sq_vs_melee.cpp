@@ -1,9 +1,12 @@
+#define GF_SEQUENCE_PURE_VIRTUALS // opt-in: see include/gf/gf_scene.h
 #include <gf/gf_scene.h>
 #include <gm/gm_global.h>
 #include <gm/gm_result_info.h>
+#include <sq/sq_prize_check.h>
 #include <sq/sq_vs_melee.h>
 #include <sr/sr_common.h>
 #include <types.h>
+#include <sq/sq_global.h>
 
 
 // HYPOTHESIS: the first byte of the melee data (the mode of the melee) as the select screen left it; setNext gives it back
@@ -172,7 +175,7 @@ void sqVsMelee::setNext() {
             if (winner == 1) {
                 fn_80056E68();
             }
-            unk14->setNextSequence("sqPrizeCheck", winner != 1);
+            unk14->setNextSequence("sqPrizeCheck", winner == 1 ? sqPrizeCheck::Start_VsMeleeChallenger : sqPrizeCheck::Start_VsMelee);
             break;
         }
         case 15:
@@ -295,11 +298,9 @@ extern "C" void fn_1_21940(void*, int stage) {
 // absent): the lowest rank wins, then the lowest second rank breaks the tie. Copies the init data of that player to the
 // spare record of the global data and stores its controller number - 1 in the rule data (offset 0x24).
 // Returns 0 when no human player took part.
-// TODO(match): about 91%. The original keeps the melee data and the result in r4/r5 and the loop pointers in r6/r7 (ours the
-// other way round).
 extern "C" u32 fn_1_21AF0() {
-    gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
-    gmResultInfo* result = g_GameGlobal->m_resultInfo;
+    gmGlobalModeMelee* melee = sqGetModeMelee(g_GameGlobal);
+    gmResultInfo* result = sqGetResultInfo(g_GameGlobal);
     int humans = 0;
     int bestRank = -1;
     int bestRankB = -1;
@@ -334,7 +335,7 @@ extern "C" u32 fn_1_21AF0() {
         }
     }
     *g_GameGlobal->unkC = melee->m_playersInitData[winner];
-    *(s32*)((char*)g_GameGlobal->m_setRule + 0x24) = (s32)((u8)melee->m_playersInitData[winner].m_controllerNo - 1);
+    sqGetSetRule(g_GameGlobal)->m_ctrlNamePlayerNo = ((u8)melee->m_playersInitData[winner].m_controllerNo - 1);
     return 1;
 }
 }

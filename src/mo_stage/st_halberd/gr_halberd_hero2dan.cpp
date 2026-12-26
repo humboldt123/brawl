@@ -202,24 +202,22 @@ void grHalberdHero2Dan::updateCallBack(float deltaFrame) {
                 scnMdl->m_nodeIndex = calcWorldCallBack->m_nodeCallbackDatas[0].m_nodeIndex;
             }
             grNodeCallbackData* data = calcWorldCallBack->m_nodeCallbackDatas;
-            bool zero = false;
             data->m_pos.m_x = m_pos.m_x;
             data->m_pos.m_y = m_pos.m_y;
             data->m_pos.m_z = m_pos.m_z;
-            Vec3f camera(m_subject.m_pos.m_x, m_subject.m_pos.m_y, m_subject.m_pos.m_z);
-            Vec3f diff(m_pos.m_x - camera.m_x, m_pos.m_y - camera.m_y, m_pos.m_z - camera.m_z);
-            if (fabsf(diff.m_x) < 1e-5f && fabsf(diff.m_y) < 1e-5f && fabsf(diff.m_z) < 1e-5f) {
-                zero = true;
-            }
-            if (!zero) {
-                float length = grHalberdLength(diff.m_z, diff.m_x, diff.m_y) * 0.25f;
+            Vec3f camera;
+            camera.m_x = m_subject.m_pos.m_x;
+            camera.m_y = m_subject.m_pos.m_y;
+            camera.m_z = m_subject.m_pos.m_z;
+            Vec3f diff;
+            diff = m_pos - camera;
+            if (!grHalberdIsZero(diff)) {
+                float length = grHalberdLength(diff) * 0.25f;
                 diff.normalize();
                 diff.m_x *= length;
                 diff.m_y *= length;
                 diff.m_z *= length;
-                camera.m_x += diff.m_x;
-                camera.m_y += diff.m_y;
-                camera.m_z += diff.m_z;
+                camera = camera + diff;
                 m_subject.setPos(&camera);
                 m_subject.m_stateB = 0;
             }
@@ -319,16 +317,8 @@ void grHalberdHero2Dan::setAttack(int index) {
     offset.m_x = 0.0f;
     offset.m_y = 0.0f;
     offset.m_z = 0.0f;
-    if (index == 1) {
-        setAttackGimmickDetails(&attack, 30.0f, 1.0f, 1.0f, 1.0f,
-            20, &offset, 361, 50, 0, 78, m_nodeIndex,
-            0x3FF, 7, false, 15,
-            soCollisionAttackData::Attribute_Fire, soCollisionAttackData::Sound_Level_Large,
-            soCollisionAttackData::Sound_Attribute_Fire,
-            false, false, false, true, false, false, 0, 60,
-            false, false, false, soCollisionAttackData::Lr_Check_Pos,
-            false, false, false, false, false, soCollisionAttackData::Region_None, false);
-    } else if (index < 1 && index >= 0) {
+    switch (index) {
+    case 0:
         setAttackGimmickDetails(&attack, 15.0f, 1.0f, 1.0f, 1.0f,
             10, &offset, 45, 60, 10, 78, m_nodeIndex,
             0x3FF, 7, false, 15,
@@ -337,6 +327,17 @@ void grHalberdHero2Dan::setAttack(int index) {
             false, false, false, true, false, false, 0, 15,
             false, false, false, soCollisionAttackData::Lr_Check_Pos,
             false, false, false, false, false, soCollisionAttackData::Region_None, false);
+        break;
+    case 1:
+        setAttackGimmickDetails(&attack, 30.0f, 1.0f, 1.0f, 1.0f,
+            20, &offset, 361, 50, 0, 78, m_nodeIndex,
+            0x3FF, 7, false, 15,
+            soCollisionAttackData::Attribute_Fire, soCollisionAttackData::Sound_Level_Large,
+            soCollisionAttackData::Sound_Attribute_Fire,
+            false, false, false, true, false, false, 0, 60,
+            false, false, false, soCollisionAttackData::Lr_Check_Pos,
+            false, false, false, false, false, soCollisionAttackData::Region_None, false);
+        break;
     }
     m_yakumono->setAttack(index, 0, &attack);
 }

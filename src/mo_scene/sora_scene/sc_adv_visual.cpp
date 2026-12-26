@@ -1,59 +1,8 @@
-#define SQ_ADVENTURE_IMPL   // opt-in: the adventure data has the library's bit sets
-#define ST_ADVENTURE2_IMPL  // opt-in: the adventure data has 64-bit times, and GameGlobal::getGlobalVsMeleeCondition
+#define SQ_ADVENTURE_IMPL
+#define ST_ADVENTURE2_IMPL
 #include <types.h>
 
-extern "C" int fprintf(void* file, const char* format, ...);
-extern "C" void abort();
-extern "C" char __files[];
-
-// The library's bitset with the members this unit uses (the same copy as in sq_adventure.cpp).
-namespace std {
-    inline void __msl_error(const char* message) {
-        fprintf(__files + 0xA0, message);
-        abort();
-    }
-
-    template <size_t N>
-    class __bitset_base {
-    public:
-        bool test(size_t pos) const {
-            size_t i = pos / (sizeof(size_t) * 8);
-            size_t mask = 1 << (pos % (sizeof(size_t) * 8));
-            return data[i] & mask;
-        }
-
-    private:
-        size_t data[N];
-    };
-
-    template <size_t N>
-    class bitset : private __bitset_base<(N - 1) / (sizeof(size_t) * 8) + 1> {
-    public:
-        typedef __bitset_base<(N - 1) / (sizeof(size_t) * 8) + 1> base;
-
-        class reference {
-            friend class bitset;
-
-        public:
-            operator bool() const { return ptr->test(index); }
-
-        private:
-            reference(bitset* p, size_t i) : ptr(p), index(i) { }
-
-            bitset* ptr;
-            size_t index;
-        };
-
-        reference operator[](size_t pos) { return reference(this, pos); }
-
-        bool test(size_t pos) const {
-            if (pos >= N) {
-                __msl_error("index out of range of bitset::test");
-            }
-            return base::test(pos);
-        }
-    };
-}
+#include <sq/sq_bitset.h>
 
 #include <ad/ad_visual.h>
 #include <gf/gf_3d_scene.h>
@@ -62,92 +11,122 @@ namespace std {
 #include <gf/gf_file_io_handle.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_keep_fb.h>
-#include <gf/gf_model.h>
+#include <gf/gf_pad_status.h>
 #include <gf/gf_pad_system.h>
 #include <gf/gf_scene.h>
 #include <gf/gf_task.h>
 #include <gm/gm_common.h>
 #include <gm/gm_global.h>
-#include <gm/gm_global_mode_melee.h>
 #include <mu/mu_adv_selchr_b.h>
 #include <mu/mu_adv_selchr_c.h>
 #include <mu/mu_adv_telop.h>
 #include <mu/mu_object.h>
-#include <nw4r/g3d/g3d_anmscn.h>
-#include <revolution/CX/CXCompression.h>
+#include <nw4r/g3d/g3d_resfile.h>
+#include <revolution/CX.h>
 #include <revolution/OS/OSCache.h>
 #include <revolution/OS/OSTime.h>
 #include <snd/snd_system.h>
+#include <sq/sq_setup.h>
 #include <string.h>
+#include <sq/sq_global.h>
 
-// The menu kind of a fighter, the fighter of a menu kind, and the colour file of one of its costumes.
-class muMenu {
-public:
-    // BYTES: the symbols take three integers, the callers give one (as in sq_adventure.cpp).
-    static int exchangeGmCharacterKind2MuSelchkind(int kind);
-    static int exchangeMuSelchkind2GmCharacterKind(int selchKind);
-    static int getFighterColorFileNo(int selchKind, int costume);
-};
+// scMemoryChange::isPreloadCharacter
+extern "C" bool fn_1_385C(bool wait);
 
-// The parameters of a movie (file 10 of movie/param/<jp or us>/<movie>.pac): its captions and its music.
-// As in mu/mu_proc_movie_player.h, which this unit cannot include (it brings the class muMenu of mu/menu.h); only this
-// unit uses m_unk64 and m_unk69.
-struct muMovieTelopData {
+// The settings of a movie (the first entry of its file in movie/param).
+// HYPOTHESIS: the names follow how the scene uses the fields.
+struct scAdvVisualMovieInfo {
+    // A caption that is shown over the movie.
     struct Telop {
-        u32 m_start;                // 0x0 the frame of the movie the caption comes at
-        int m_fadeIn;               // 0x4 half the frames of the fade in
-        u32 m_length;               // 0x8 the frames from m_start to the start of the fade out
-        int m_fadeOut;              // 0xC half the frames of the fade out
+        u32 m_startFrame;       // 0x0
+        int m_fadeIn;           // 0x4 in frames of the movie (half the frames of the menu)
+        int m_hold;             // 0x8
+        int m_fadeOut;          // 0xC
     };
 
-    u8 m_unk0[0x18];
-    Telop m_telops[4];              // 0x18
-    u32 m_bgmId;                    // 0x58
-    int m_bgmFrame;                 // 0x5C the frame of the movie the music starts at
-    u32 m_bgmStart;                 // 0x60
-    int m_unk64;                    // 0x64 the fade of the music at the end of the scene (sndSystem::stopBGM)
-    bool m_hasBgm;                  // 0x68
-    bool m_unk69;                   // 0x69 the music stops at the end of the scene
-    u8 m_bgmVolume;                 // 0x6A in hundredths
-    u8 m_movieVolume;               // 0x6B
+    u8 m_unk00[0x18];
+    Telop m_telops[4];          // 0x18
+    int m_bgmId;                // 0x58
+    int m_bgmStartFrame;        // 0x5C
+    int m_bgmFade;              // 0x60
+    int m_stopBgmFade;          // 0x64
+    bool m_hasBgm;              // 0x68
+    bool m_isStopBgm;           // 0x69 the music is stopped when the scene ends
+    u8 m_bgmVolume;             // 0x6A in percent
+    u8 m_volume;                // 0x6B of the movie
 };
 
-// The movie scene of the adventure mode (module sora_scene): it plays a movie on a model with its captions and its music
-// (START pauses it, A ends it in the pause). Then the players pick their characters, if the parameters ask for it.
-// HYPOTHESIS: the names of the members follow muProcMoviePlayer, which plays the same movies, and the tasks they are for.
+// What the scene gives to the character select menu of type C.
+// HYPOTHESIS: the menu declares its parameter as seven words.
+struct scAdvVisualSelchrCParam {
+    int m_mask;                 // 0x00
+    int m_kind;                 // 0x04
+    u8 m_unk08[2];
+    bool m_isDifferentLayout;   // 0x0A
+    u8 m_unk0B;
+    int m_pad1;                 // 0x0C
+    int m_pad2;                 // 0x10
+    int m_unk14;
+    void* m_result;             // 0x18
+};
+static_assert(sizeof(scAdvVisualSelchrCParam) == 0x1C, "Class is wrong size!");
+
+// The movie scene of the adventure mode (module sora_scene): it plays the cut scenes (sora_adv_menu_visual.rel) and the
+// character select steps between them (sora_adv_menu_telop.rel).
+// HYPOTHESIS: the member names follow how process uses them.
 class scAdvVisual : public gfScene {
 public:
-    // The block that the sequence copies into the scene (in brackets: what the constructor sets).
-    struct Param {
-        int m_unk0;                 // 0x00 the movie (a GmMovieID) [5]
-        int m_unk4;                 // 0x04 the character selection after the movie: 0 none, 1 type B, 2 type C [0]
-        int m_unk8;                 // 0x08 the pad of the first player [0]
-        int m_unkC;                 // 0x0C the pad of the second player [1]
-        int m_unk10;                // 0x10 the mode of type B [0]
-        int m_unk14;                // 0x14 the first word of the parameters of type C [0x3F]
-        int m_unk18;                // 0x18 the second one [1]
-        bool m_unk1C;               // 0x1C without a selection: type B shows the characters that were picked before
-        bool m_unk1D;               // 0x1D the players get the first character of the list then
+    // Which menu follows the movie.
+    enum SelcharType {
+        Selchar_None = 0,
+        Selchar_B = 1,
+        Selchar_C = 2,
     };
 
-    Param m_param;                  // 0x08
-    int m_step;                     // 0x28 the step of process
-    u32 m_totalFrame;               // 0x2C
-    muAdvSelchrCResult* m_result;   // 0x30 where both types store what the players picked
-    muAdvSelchrBTask* m_task34;     // 0x34
-    muAdvSelchrCTask* m_task38;     // 0x38
-    muAdvTelopTask* m_task3C;       // 0x3C the caption that is shown
-    gfFileIOHandle* m_handles;      // 0x40 [0] the models, [1] the camera, [2] the parameters of the movie
-    int m_unk44;                    // 0x44
-    MuObject* m_object48;           // 0x48 the model the movie is drawn on
-    MuObject* m_object4C;           // 0x4C the model that is shown in the pause
-    void* m_buffer;                 // 0x50 the unpacked archive with the parameters of the movie
-    gfArchive* m_archive;           // 0x54
-    muMovieTelopData* m_telopData;  // 0x58
-    int m_telopNo;                  // 0x5C the caption that comes next
-    bool m_screenShown;             // 0x60 the model of the movie is in the scene
-    bool m_bgmStarted;              // 0x61
-    bool m_unk62;                   // 0x62 the characters are picked: step 6 waits until they are loaded
+    enum Step {
+        Step_Load = 0,
+        Step_Create = 1,
+        Step_WaitMovie = 2,
+        Step_Start = 3,
+        Step_Play = 4,
+        Step_Pause = 5,
+        Step_Selchar = 6,
+        Step_NoSelchar = 7,
+        Step_End = 8,
+    };
+
+    // The movie parameters the constructor sets (0x8..0x20).
+    struct Param {
+        int m_movieId;          // 0x08 (5)
+        int m_selcharType;      // 0x0C
+        int m_pad1;             // 0x10 the pad of the first player
+        int m_pad2;             // 0x14
+        int m_modeB;            // 0x18 the mode of the menu of type B
+        int m_maskC;            // 0x1C the first two parameters of the menu of type C (0x3F, 1)
+        int m_kindC;            // 0x20
+    };
+
+    Param m_param;              // 0x08
+    bool m_isShowMember;        // 0x24 the result of the picks is shown after a movie without a menu
+    bool m_isSetPlayer;         // 0x25 the first fighter of the team becomes the fighter of the players
+    u8 m_unk26[2];
+    int m_step;                 // 0x28
+    int m_frameCount;           // 0x2C how many frames the movie has
+    muAdvSelchrBResult* m_result; // 0x30 the picks of the menu
+    muAdvSelchrBTask* m_selcharB; // 0x34
+    muAdvSelchrCTask* m_selcharC; // 0x38
+    muAdvTelopTask* m_telop;    // 0x3C
+    gfFileIOHandle* m_handles;  // 0x40 the models, the camera and the settings of the movie
+    int m_unk44;
+    MuObject* m_screen;         // 0x48 the model that shows the movie
+    MuObject* m_pauseObject;    // 0x4C the model of the pause
+    void* m_buffer;             // 0x50
+    gfArchive* m_archive;       // 0x54
+    scAdvVisualMovieInfo* m_movieInfo; // 0x58
+    int m_telopIndex;           // 0x5C the caption that is next
+    bool m_isShowScreen;        // 0x60
+    bool m_isStartBgm;          // 0x61
+    bool m_isSelected;          // 0x62 the players picked their characters
 
     scAdvVisual();
     static scAdvVisual* create();
@@ -158,33 +137,23 @@ public:
     void setup();
     void load();
     void setCharaseleStep();
-    bool isLoading();
 };
 static_assert(sizeof(scAdvVisual) == 0x64, "Class is wrong size!");
-
-// scMemoryChange::isPreloadCharacter in the map; sc_memory_change.cpp defines it by its address.
-extern "C" bool fn_1_385C(bool wait);
-
-// The movie. HYPOTHESIS: a variable of this unit, no other one uses it (its .bss is not split).
-extern adVisual* lbl_1_bss_1790;
-
-// The picture of the pause model for each controller (gfPadType::PadType).
-extern const u8 lbl_1_rodata_9C8[4];
 
 scAdvVisual* scAdvVisual::create() {
     return new (Heaps::GlobalMode) scAdvVisual();
 }
 
 scAdvVisual::scAdvVisual()
-    : gfScene("scAdvVisual"), m_step(0), m_result(NULL), m_task34(NULL), m_task38(NULL), m_task3C(NULL), m_handles(NULL),
-      m_unk44(0), m_object48(NULL), m_object4C(NULL) {
-    m_param.m_unk0 = 5;
-    m_param.m_unk4 = 0;
-    m_param.m_unk8 = 0;
-    m_param.m_unkC = 1;
-    m_param.m_unk10 = 0;
-    m_param.m_unk14 = 0x3F;
-    m_param.m_unk18 = 1;
+    : gfScene("scAdvVisual"), m_step(Step_Load), m_result(NULL), m_selcharB(NULL), m_selcharC(NULL), m_telop(NULL), m_handles(NULL),
+      m_unk44(0), m_screen(NULL), m_pauseObject(NULL) {
+    m_param.m_movieId = 5;
+    m_param.m_selcharType = 0;
+    m_param.m_pad1 = 0;
+    m_param.m_pad2 = 1;
+    m_param.m_modeB = 0;
+    m_param.m_maskC = 0x3F;
+    m_param.m_kindC = 1;
 }
 
 void scAdvVisual::setModule() {
@@ -193,57 +162,64 @@ void scAdvVisual::setModule() {
 }
 
 void scAdvVisual::start() {
-    m_step = 0;
-    m_screenShown = false;
-    m_bgmStarted = false;
+    m_step = Step_Load;
+    m_isShowScreen = false;
+    m_isStartBgm = false;
     g_sndSystem->stopBGM(0);
     load();
 }
 
-// Makes the model of the movie (scaled for the shape of the screen), the model of the pause and the camera, unpacks the
-// parameters of the movie and prepares its music (as muProcMoviePlayer::setup).
+// The movie task of the module (sora_scene bss 0x1790).
+extern adVisual* lbl_1_bss_1790;
+
+// The frame of the pause model for each type of controller.
+extern const u8 scAdvVisualPauseFrames[8];
+
+// Creates the models and unpacks the settings of the movie once the files are loaded.
 void scAdvVisual::setup() {
-    nw4r::g3d::ResFile chr(m_handles[0].getBuffer());
-    nw4r::g3d::ResFile::Init(&chr);
-    m_object48 = MuObject::create(&chr, "MenAdvChrCmn1000_TopN", 1, NULL, Heaps::MenuInstance);
-    m_object4C = MuObject::create(&chr, "MenAdvChrCmn1001_TopN", 2, NULL, Heaps::MenuInstance);
-    nw4r::g3d::ResNode node = m_object48->getNode("dammy");
+    nw4r::g3d::ResFile resFile(m_handles[0].getBuffer());
+    nw4r::g3d::ResFile::Init(&resFile);
+    m_screen = MuObject::create(&resFile, "MenAdvChrCmn1000_TopN", 1, NULL, Heaps::MenuInstance);
+    m_pauseObject = MuObject::create(&resFile, "MenAdvChrCmn1001_TopN", 2, NULL, Heaps::MenuInstance);
+    nw4r::g3d::ResNode node = m_screen->getNode("dammy");
     if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
         ResNode_SetRotate(&node, 0.677116f, 0.6753247f, 1.0f);
     } else {
         ResNode_SetRotate(&node, 0.9028213f, 0.9004329f, 1.0f);
     }
-    m_object4C->changeAnimN(0, 0x15, false, false);
+    m_pauseObject->changeAnimN(0, 0x15, false, false);
     gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(m_param.m_unk8, &pad);
-    m_object4C->setFrameTex(lbl_1_rodata_9C8[pad.m_controllerType]);
+    g_gfPadSystem->getSysPadStatus(m_param.m_pad1, &pad);
+    m_pauseObject->setFrameTex(scAdvVisualPauseFrames[pad.m_controllerType]);
 
-    nw4r::g3d::ResFile camera(m_handles[1].getBuffer());
-    nw4r::g3d::ResFile::Init(&camera);
-    nw4r::g3d::ResAnmScn anmScn;
-    anmScn = camera.GetResAnmScn(0);
-    anmScn.Bind();
-    g_gfSceneRoot->setInfoCamResAnm(&anmScn);
+    nw4r::g3d::ResFile cameraFile(m_handles[1].getBuffer());
+    nw4r::g3d::ResFile::Init(&cameraFile);
+    nw4r::g3d::ResAnmScn camera;
+    camera = cameraFile.GetResAnmScn(0);
+    camera.Bind(camera);
+    g_gfSceneRoot->setInfoCamResAnm(&camera);
 
-    void* packed = m_handles[2].getBuffer();
-    m_handles[2].getSize();    // HYPOTHESIS: the packed size was read for a check that is gone; the call is in the original
+    const void* packed = m_handles[2].getBuffer();
+    m_handles[2].getSize();
     u32 size = CXGetUncompressedSize(packed);
     m_buffer = gfHeapManager::alloc(Heaps::MenuResource, size);
-    CXUncompressLZ(packed, m_buffer);
+    CXUncompressLZ(const_cast<void*>(packed), m_buffer);
     DCFlushRange(m_buffer, size);
     m_archive = new (Heaps::MenuInstance) gfArchive();
     m_archive->setFileImage(m_buffer, size, Heaps::MenuResource);
-    m_telopData = static_cast<muMovieTelopData*>(m_archive->getData(Data_Type_Misc, 10, 0xFFFE));
-    if (m_telopData != NULL && m_telopData->m_hasBgm) {
-        g_sndSystem->prepareBGM(m_telopData->m_bgmId, 1);
+    m_movieInfo =
+        static_cast<scAdvVisualMovieInfo*>(m_archive->getData(Data_Type_Misc, 10, 0xFFFE));
+    if (m_movieInfo != NULL && m_movieInfo->m_hasBgm) {
+        g_sndSystem->prepareBGM(m_movieInfo->m_bgmId, 1);
     }
     g_gfApplication->unkD0.endKeepScreen();
 }
 
-// Starts to read the files (as muProcMoviePlayer::load).
+// Loads the models, the camera and the settings of the movie.
 void scAdvVisual::load() {
-    char path[64] = "movie/param/";
-    char ext[8] = ".pac";
+    char paramPath[0x40] = "movie/param/";
+    char movieName[0x20];
+    char extension[8] = ".pac";
     m_handles = new (Heaps::MenuInstance) gfFileIOHandle[3];
     m_handles[0].readRequest("menu/adventure/visual.brres", Heaps::MenuResource, 0, 0);
     if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
@@ -251,89 +227,86 @@ void scAdvVisual::load() {
     } else {
         m_handles[1].readRequest("menu/defaultcamera/AdvMovieWide.brres", Heaps::MenuResource, 0, 0);
     }
-    char name[32];
-    gmGetMovieFileNameNoPath(name, static_cast<GmMovieID>(m_param.m_unk0));
+    gmGetMovieFileNameNoPath(movieName, (GmMovieID)m_param.m_movieId);
     if (g_GameGlobal->getLanguage() == 0) {
-        strcat(path, "jp/");
+        strcat(paramPath, "jp/");
     } else {
-        strcat(path, "us/");
+        strcat(paramPath, "us/");
     }
-    strcat(path, name);
-    strcat(path, ext);
-    m_handles[2].readRequest(path, Heaps::MenuResource, 0, 0);
+    strcat(paramPath, movieName);
+    strcat(paramPath, extension);
+    m_handles[2].readRequest(paramPath, Heaps::MenuResource, 0, 0);
 }
 
-// The movie is over: starts the character selection (step 6), or ends the scene if there is none (step 7).
+static inline void scAdvVisualSetColor(gmPlayerInitData* player, int costume) {
+    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(player->m_characterKind);
+    player->m_colorFileNo = selchKind == 0x28 ? 0 : muMenu::getFighterColorFileNo(selchKind, costume);
+    player->m_colorNo = costume;
+}
+
+// The movie is over: starts the menu where the players pick their characters, if there is one.
 void scAdvVisual::setCharaseleStep() {
-    if (m_task3C != NULL) {
-        m_task3C->kill();
+    if (m_telop != NULL) {
+        m_telop->kill();
     }
-    if (m_param.m_unk4 != 0) {
+    if (m_param.m_selcharType != Selchar_None) {
         lbl_1_bss_1790->setLastFrame();
-        if (m_param.m_unk4 == 1) {
+        if (m_param.m_selcharType == Selchar_B) {
             muAdvSelchrBTaskParam param;
-            param.m_mode = m_param.m_unk10;
-            param.m_pad1 = m_param.m_unk8;
-            param.m_pad2 = m_param.m_unkC;
+            param.m_mode = m_param.m_modeB;
+            param.m_pad1 = m_param.m_pad1;
+            param.m_pad2 = m_param.m_pad2;
             param.m_result = m_result;
-            m_task34 = muAdvSelchrBTask::create(&param, Heaps::MenuInstance, Heaps::MenuResource);
-        } else if (m_param.m_unk4 == 2) {
-            // The words and flags that muAdvSelchrCTask::initProc reads.
-            u32 param[7] = { 0, 0, 0, 0, 0, 0, 0 };
-            param[0] = m_param.m_unk14;
-            param[1] = m_param.m_unk18;
-            param[3] = m_param.m_unk8;
-            param[4] = m_param.m_unkC;
-            *static_cast<muAdvSelchrCResult**>(static_cast<void*>(&param[6])) = m_result;
+            m_selcharB = muAdvSelchrBTask::create(&param, Heaps::MenuInstance, Heaps::MenuResource);
+        } else if (m_param.m_selcharType == Selchar_C) {
+            scAdvVisualSelchrCParam param = { 0 };
+            param.m_mask = m_param.m_maskC;
+            param.m_kind = m_param.m_kindC;
+            param.m_pad1 = m_param.m_pad1;
+            param.m_pad2 = m_param.m_pad2;
+            param.m_result = m_result;
             if (gfSceneManager::getInstance()->m_memoryLayout == 2) {
-                static_cast<bool*>(static_cast<void*>(&param[2]))[2] = true;
+                param.m_isDifferentLayout = true;
             }
-            m_task38 = muAdvSelchrCTask::create(param, Heaps::MenuInstance, Heaps::MenuResource);
+            m_selcharC = muAdvSelchrCTask::create(reinterpret_cast<u32*>(&param), Heaps::MenuInstance, Heaps::MenuResource);
         }
-        m_step = 6;
-    } else if (m_param.m_unk1C) {
-        if (m_param.m_unk1D) {
+        m_step = Step_Selchar;
+    } else if (m_isShowMember) {
+        if (m_isSetPlayer) {
             gmAdvData* advData = g_GameGlobal->m_advData;
-            gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
-            melee->m_playersInitData[0].m_characterKind = advData->m_charList.m_kinds[0];
-            melee->m_playersInitData[0].m_state = 0;
-            int selchKind = muMenu::exchangeGmCharacterKind2MuSelchkind(melee->m_playersInitData[0].m_characterKind);
-            melee->m_playersInitData[0].m_colorFileNo =
-                selchKind == muAdvSelchrCTask::CharKind_None ? 0 : muMenu::getFighterColorFileNo(selchKind, 0);
-            melee->m_playersInitData[0].m_colorNo = 0;
+            gmGlobalModeMelee* mode = g_GameGlobal->m_modeMelee;
+            mode->m_playersInitData[0].m_characterKind = advData->m_charList.m_kinds[0];
+            mode->m_playersInitData[0].m_state = 0;
+            scAdvVisualSetColor(&mode->m_playersInitData[0], 0);
             if (advData->m_flags.m_unk2) {
-                melee->m_playersInitData[1].m_characterKind = advData->m_charList.m_kinds[0];
-                melee->m_playersInitData[1].m_state = 0;
-                int selchKind = muMenu::exchangeGmCharacterKind2MuSelchkind(melee->m_playersInitData[1].m_characterKind);
-                melee->m_playersInitData[1].m_colorFileNo =
-                    selchKind == muAdvSelchrCTask::CharKind_None ? 0 : muMenu::getFighterColorFileNo(selchKind, 1);
-                melee->m_playersInitData[1].m_colorNo = 1;
+                mode->m_playersInitData[1].m_characterKind = advData->m_charList.m_kinds[0];
+                mode->m_playersInitData[1].m_state = 0;
+                scAdvVisualSetColor(&mode->m_playersInitData[1], 1);
             }
         }
-        m_param.m_unk10 = 0xFFFF;
+        m_param.m_modeB = 0xFFFF;
         muAdvSelchrBTaskParam param;
-        param.m_mode = m_param.m_unk10;
-        param.m_pad1 = m_param.m_unk8;
-        param.m_pad2 = m_param.m_unkC;
+        param.m_mode = m_param.m_modeB;
+        param.m_pad1 = m_param.m_pad1;
+        param.m_pad2 = m_param.m_pad2;
         param.m_result = m_result;
-        m_task34 = muAdvSelchrBTask::create(&param, Heaps::MenuInstance, Heaps::MenuResource);
-        m_unk62 = true;
-        m_step = 6;
+        m_selcharB = muAdvSelchrBTask::create(&param, Heaps::MenuInstance, Heaps::MenuResource);
+        m_isSelected = true;
+        m_step = Step_Selchar;
     } else {
-        m_step = 7;
+        m_step = Step_NoSelchar;
     }
-    if (m_telopData != NULL && m_telopData->m_hasBgm && !m_bgmStarted) {
-        g_sndSystem->setBGMVol(false, 0.01f * m_telopData->m_bgmVolume);
-        g_sndSystem->startBGM(m_telopData->m_bgmId, m_telopData->m_bgmStart);
-        m_bgmStarted = true;
+    if (m_movieInfo != NULL && m_movieInfo->m_hasBgm && !m_isStartBgm) {
+        g_sndSystem->setBGMVol(false, m_movieInfo->m_bgmVolume * 0.01f);
+        g_sndSystem->startBGM(m_movieInfo->m_bgmId, m_movieInfo->m_bgmFade);
+        m_isStartBgm = true;
     }
 }
 
-// Whether a file is still being read (as muProcMoviePlayer::isLoading).
-inline bool scAdvVisual::isLoading() {
+static inline bool scAdvVisualIsLoading(scAdvVisual* scene) {
     for (int i = 0; i < 3; i++) {
-        if (m_handles[i].isReady()) {
-            m_handles[i].getReturnStatus();
+        if (scene->m_handles[i].isReady()) {
+            scene->m_handles[i].getReturnStatus();
         } else {
             return true;
         }
@@ -341,15 +314,23 @@ inline bool scAdvVisual::isLoading() {
     return false;
 }
 
-// Adds the time since the last update to the play time of the adventure (as adAutoSave::init, and as the same helper of
-// mu_adv_saveload.cpp).
-static inline void updatePlayTime() {
-    gmAdvData* adv = g_GameGlobal->m_advData;
-    if (!adv->m_flags.m_unk1 && !adv->m_flags.m_unk0) {
-        // BYTES: declared in this order, for the registers.
-        s64 totalElapsed, playElapsed, totalTicks, playTicks;
-        playTicks = adv->m_playTicks;
-        totalTicks = adv->m_totalTicks;
+// HYPOTHESIS: inlines of the adventure data; the names follow adAutoSave::init, which has the same code.
+static inline void scAdvVisualResetPlayTime() {
+    gmAdvData* playData = g_GameGlobal->m_advData;
+    playData->m_playStamp = OSGetTime();
+    gmAdvData* totalData = g_GameGlobal->m_advData;
+    totalData->m_totalStamp = OSGetTime();
+}
+
+static inline void scAdvVisualUpdatePlayTime() {
+    gmAdvData* advData = g_GameGlobal->m_advData;
+    if (!advData->m_flags.m_unk1 && !advData->m_flags.m_unk0) {
+        s64 totalElapsed;
+        s64 playElapsed;
+        s64 totalTicks;
+        s64 playTicks;
+        playTicks = advData->m_playTicks;
+        totalTicks = advData->m_totalTicks;
         s64 now = OSGetTime();
         playElapsed = now - g_GameGlobal->m_advData->m_playStamp;
         totalElapsed = now - g_GameGlobal->m_advData->m_totalStamp;
@@ -361,12 +342,11 @@ static inline void updatePlayTime() {
         totalElapsed += playElapsed;
         playTicks += playElapsed;
         totalTicks += totalElapsed;
-        s64 limit = (s64)OS_TIME_SPEED * 3599999;
-        if (playTicks > limit) {
-            playTicks = limit;
+        if (playTicks > OS_SEC_TO_TICKS((s64)3599999)) {
+            playTicks = OS_SEC_TO_TICKS((s64)3599999);
         }
-        if (totalTicks > limit) {
-            totalTicks = limit;
+        if (totalTicks > OS_SEC_TO_TICKS((s64)3599999)) {
+            totalTicks = OS_SEC_TO_TICKS((s64)3599999);
         }
         g_GameGlobal->m_advData->m_playTicks = playTicks;
         g_GameGlobal->m_advData->m_totalTicks = totalTicks;
@@ -378,252 +358,229 @@ static inline void updatePlayTime() {
         if (g_GameGlobal->m_advData->m_playFramesTotal > 2159996400U) {
             g_GameGlobal->m_advData->m_playFramesTotal = 2159996400U;
         }
-        gmAdvData* stamps = g_GameGlobal->m_advData;
-        stamps->m_playStamp = OSGetTime();
-        stamps = g_GameGlobal->m_advData;
-        stamps->m_totalStamp = OSGetTime();
+        scAdvVisualResetPlayTime();
     }
 }
 
 s32 scAdvVisual::process() {
     gfPadStatus pad;
+    g_gfPadSystem->getSysPadStatus(m_param.m_pad1, &pad);
     int frame;
-    g_gfPadSystem->getSysPadStatus(m_param.m_unk8, &pad);
-    if (m_step >= 4 && lbl_1_bss_1790 != NULL) {
+    if (m_step >= Step_Play && lbl_1_bss_1790 != NULL) {
         frame = lbl_1_bss_1790->m_frame;
-        if (frame >= 0 && !m_screenShown) {
-            g_gfSceneRoot->add(gfSceneRoot::Layer_Info, m_object48->m_sceneModel);
-            m_screenShown = true;
+        if (frame >= 0 && !m_isShowScreen) {
+            g_gfSceneRoot->add(gfSceneRoot::Layer_Info, m_screen->m_sceneModel);
+            m_isShowScreen = true;
         }
     } else {
         frame = -1;
     }
     switch (m_step) {
-    case 0:    // the files are read
-        if (!isLoading()) {
+    case Step_Load:
+        if (!scAdvVisualIsLoading(this)) {
             setup();
-            m_step = 1;
+            m_step = Step_Create;
         }
         break;
-    case 1:    // the music of the movie is prepared, then the movie is opened
-        if (m_telopData != NULL && m_telopData->m_hasBgm && !g_sndSystem->isPreparedBGM(m_telopData->m_bgmId)) {
-            break;
-        }
-        {
-            char path[32];
-            gmGetMovieFileName(path, static_cast<GmMovieID>(m_param.m_unk0));
-            lbl_1_bss_1790 = new (Heaps::MenuInstance) adVisual;
-            lbl_1_bss_1790->setMovieFilename(path);
-            lbl_1_bss_1790->setScnMdl(m_object48->m_sceneModel, 0);
-            m_step = 2;
+    case Step_Create:
+        if (m_movieInfo == NULL || !m_movieInfo->m_hasBgm || g_sndSystem->isPreparedBGM(m_movieInfo->m_bgmId)) {
+            char movieName[0x20];
+            gmGetMovieFileName(movieName, (GmMovieID)m_param.m_movieId);
+            lbl_1_bss_1790 = new (Heaps::MenuInstance) adVisual();
+            lbl_1_bss_1790->setMovieFilename(movieName);
+            lbl_1_bss_1790->setScnMdl(m_screen->m_sceneModel, 0);
+            m_step = Step_WaitMovie;
         }
         break;
-    case 2:    // waits until the movie can play
+    case Step_WaitMovie:
         if (lbl_1_bss_1790->m_state == adVisual::State_Ready) {
-            m_totalFrame = lbl_1_bss_1790->m_frameCount;
-            m_step = 3;
+            m_frameCount = lbl_1_bss_1790->m_frameCount;
+            m_step = Step_Start;
         }
         break;
-    case 3:    // starts the movie
-        if (m_telopData != NULL) {
-            lbl_1_bss_1790->setVolume(m_telopData->m_movieVolume);
+    case Step_Start:
+        if (m_movieInfo != NULL) {
+            lbl_1_bss_1790->setVolume(m_movieInfo->m_volume);
         }
         if (lbl_1_bss_1790->playStart()) {
-            m_step = 4;
-            m_unk62 = false;
+            m_step = Step_Play;
+            m_isSelected = false;
         }
-        m_telopNo = 0;
+        m_telopIndex = 0;
         break;
-    case 4:    // the movie plays
-        if (frame >= 0 && frame >= m_totalFrame - 1) {
+    case Step_Play:
+        if (frame >= 0 && (u32)frame >= (u32)(m_frameCount - 1)) {
             setCharaseleStep();
-        } else if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Start) {
-            updatePlayTime();
-            m_step = 5;
+        } else if (pad.m_buttonsPressedThisFrame.bits & 0x1000) {
+            scAdvVisualUpdatePlayTime();
+            m_step = Step_Pause;
             lbl_1_bss_1790->setPause();
-            if (m_task3C != NULL) {
-                m_task3C->setPaused(true);
+            if (m_telop != NULL) {
+                m_telop->setPaused(true);
             }
-            g_gfSceneRoot->remove(m_object4C->m_sceneModel);
-            g_gfSceneRoot->add(gfSceneRoot::Layer_Info, m_object4C->m_sceneModel);
-            m_object4C->setFrameNode(0.0f);
-            m_object4C->setFrameMatCol(0.0f);
-            m_object4C->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
-            m_object4C->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(1.0f);
+            g_gfSceneRoot->remove(m_pauseObject->m_sceneModel);
+            g_gfSceneRoot->add(gfSceneRoot::Layer_Info, m_pauseObject->m_sceneModel);
+            m_pauseObject->setFrameNode(0.0f);
+            m_pauseObject->setFrameMatCol(0.0f);
+            m_pauseObject->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
+            m_pauseObject->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(1.0f);
         }
-        if (m_telopNo < 4 && m_telopData != NULL) {
-            if (frame >= 0 && frame >= m_telopData->m_telops[m_telopNo].m_start) {
-                if (m_task3C == NULL) {
+        if (m_telopIndex < 4 && m_movieInfo != NULL) {
+            if (frame >= 0 && (u32)frame >= m_movieInfo->m_telops[m_telopIndex].m_startFrame) {
+                if (m_telop == NULL) {
                     muAdvTelopParam param;
-                    param.m_texIndex = m_telopNo;
-                    param.m_hold = m_telopData->m_telops[m_telopNo].m_start + m_telopData->m_telops[m_telopNo].m_length;
-                    param.m_fadeIn = m_telopData->m_telops[m_telopNo].m_fadeIn * 2;
-                    param.m_fadeOut = m_telopData->m_telops[m_telopNo].m_fadeOut * 2;
+                    param.m_texIndex = m_telopIndex;
+                    param.m_hold = m_movieInfo->m_telops[m_telopIndex].m_startFrame + m_movieInfo->m_telops[m_telopIndex].m_hold;
+                    param.m_fadeIn = m_movieInfo->m_telops[m_telopIndex].m_fadeIn * 2;
+                    param.m_fadeOut = m_movieInfo->m_telops[m_telopIndex].m_fadeOut * 2;
                     param.m_archive = m_archive;
-                    m_task3C = muAdvTelopTask::create(&param);
+                    m_telop = muAdvTelopTask::create(&param);
                 }
-                m_telopNo++;
+                m_telopIndex++;
             }
-            if (m_task3C != NULL) {
-                m_task3C->m_frame = frame;
+            if (m_telop != NULL) {
+                m_telop->m_frame = frame;
             }
         }
-        if (m_telopData != NULL && frame >= m_telopData->m_bgmFrame) {
-            // BYTES: the data is tested a second time.
-            if (m_telopData != NULL && m_telopData->m_hasBgm && !m_bgmStarted) {
-                g_sndSystem->setBGMVol(false, 0.01f * m_telopData->m_bgmVolume);
-                g_sndSystem->startBGM(m_telopData->m_bgmId, m_telopData->m_bgmStart);
-                m_bgmStarted = true;
+        if (m_movieInfo != NULL && frame >= m_movieInfo->m_bgmStartFrame) {
+            if (m_movieInfo != NULL && m_movieInfo->m_hasBgm && !m_isStartBgm) {
+                g_sndSystem->setBGMVol(false, m_movieInfo->m_bgmVolume * 0.01f);
+                g_sndSystem->startBGM(m_movieInfo->m_bgmId, m_movieInfo->m_bgmFade);
+                m_isStartBgm = true;
             }
         }
         break;
-    case 5: {  // the pause
-        gfPadStatus status;
-        g_gfPadSystem->getSysPadStatus(m_param.m_unk8, &status);
-        m_object4C->setFrameTex(lbl_1_rodata_9C8[status.m_controllerType]);
+    case Step_Pause: {
+        gfPadStatus typePad;
+        g_gfPadSystem->getSysPadStatus(m_param.m_pad1, &typePad);
+        m_pauseObject->setFrameTex(scAdvVisualPauseFrames[typePad.m_controllerType]);
         g_gfSceneRoot->layerUpdateFrame(gfSceneRoot::Layer_Info);
-        if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Start) {
-            gmAdvData* stamps = g_GameGlobal->m_advData;
-            stamps->m_playStamp = OSGetTime();
-            stamps = g_GameGlobal->m_advData;
-            stamps->m_totalStamp = OSGetTime();
-            m_step = 4;
-            if (m_task3C != NULL) {
-                m_task3C->setPaused(false);
+        if (pad.m_buttonsPressedThisFrame.bits & 0x1000) {
+            scAdvVisualResetPlayTime();
+            m_step = Step_Play;
+            if (m_telop != NULL) {
+                m_telop->setPaused(false);
             }
             lbl_1_bss_1790->resetPause();
-        } else if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::A) {
-            g_gfSceneRoot->remove(m_object4C->m_sceneModel);
-            gmAdvData* stamps = g_GameGlobal->m_advData;
-            stamps->m_playStamp = OSGetTime();
-            stamps = g_GameGlobal->m_advData;
-            stamps->m_totalStamp = OSGetTime();
+        } else if (pad.m_buttonsPressedThisFrame.bits & 0x100) {
+            g_gfSceneRoot->remove(m_pauseObject->m_sceneModel);
+            scAdvVisualResetPlayTime();
             setCharaseleStep();
         }
-        if (m_step != 5) {
-            g_gfSceneRoot->remove(m_object4C->m_sceneModel);
+        if (m_step != Step_Pause) {
+            g_gfSceneRoot->remove(m_pauseObject->m_sceneModel);
         }
         break;
     }
-    case 6: {  // the players pick their characters
-        bool selected = false;
-        if (m_task34 != NULL) {
-            if (m_task34->m_state == 0) {
+    case Step_Selchar: {
+        bool isDecided = false;
+        if (m_selcharB != NULL) {
+            if (m_selcharB->m_state == 0) {
                 break;
             }
-            if (m_unk62) {
+            if (m_isSelected) {
                 if (fn_1_385C(false)) {
-                    m_step = 8;
+                    m_step = Step_End;
                 }
-            } else if (m_task34->isSelected()) {
-                m_unk62 = selected = true;
+            } else if (m_selcharB->isSelected()) {
+                isDecided = true;
+                m_isSelected = true;
             }
         }
-        if (m_task38 != NULL) {
-            if (m_task38->m_state == 0) {
+        if (m_selcharC != NULL) {
+            if (m_selcharC->m_state == 0) {
                 break;
             }
-            if (m_unk62) {
+            if (m_isSelected) {
                 if (fn_1_385C(false)) {
-                    m_step = 8;
+                    m_step = Step_End;
                 }
-            } else if (m_task38->isSelected()) {
-                m_unk62 = selected = true;
+            } else if (m_selcharC->isSelected()) {
+                isDecided = true;
+                m_isSelected = true;
             }
         }
-        if (selected) {
-            gmAdvData* advData = g_GameGlobal->m_advData;
-            gmGlobalModeMelee* melee = g_GameGlobal->getGlobalVsMeleeCondition();
-            if (m_result->m_kind[0] != muAdvSelchrCTask::CharKind_None) {
+        if (isDecided) {
+            gmAdvData* advData = sqGetAdvData(g_GameGlobal);
+            gmGlobalModeMelee* mode = sqGetModeMelee(g_GameGlobal);
+            if (m_result->m_kind[0] != 0x28) {
                 int kind;
-                if (m_result->m_kind[0] == muAdvSelchrCTask::CharKind_PokeTrainer) {
-                    kind = Character_PokeZenigame_Trainer;
-                    if (advData->unk4898[Character_PokeLizardon_Trainer]) {
-                        kind = Character_PokeLizardon_Trainer;
+                if (m_result->m_kind[0] == 0x1B) {
+                    kind = 0x1F;
+                    if (advData->unk4898[0x1D]) {
+                        kind = 0x1D;
                     }
                 } else {
-                    kind = muMenu::exchangeMuSelchkind2GmCharacterKind(m_result->m_kind[0]);
+                    kind = exchangeMuSelchkind2GmCharacterKind__6muMenuFi(m_result->m_kind[0]);
                 }
-                melee->m_playersInitData[0].m_characterKind = kind;
-                melee->m_playersInitData[0].m_state = 0;
-                int selchKind = muMenu::exchangeGmCharacterKind2MuSelchkind(melee->m_playersInitData[0].m_characterKind);
-                melee->m_playersInitData[0].m_colorFileNo =
-                    selchKind == muAdvSelchrCTask::CharKind_None ? 0 : muMenu::getFighterColorFileNo(selchKind, 0);
-                melee->m_playersInitData[0].m_colorNo = 0;
+                mode->m_playersInitData[0].m_characterKind = kind;
+                mode->m_playersInitData[0].m_state = 0;
+                scAdvVisualSetColor(&mode->m_playersInitData[0], 0);
             }
-            if (m_result->m_kind2 != muAdvSelchrCTask::CharKind_None) {
+            if (m_result->m_unk54 != 0x28) {
                 int kind;
-                if (m_result->m_kind2 == muAdvSelchrCTask::CharKind_PokeTrainer) {
-                    kind = Character_PokeZenigame_Trainer;
-                    if (advData->unk4898[Character_PokeLizardon_Trainer]) {
-                        kind = Character_PokeLizardon_Trainer;
+                if (m_result->m_unk54 == 0x1B) {
+                    kind = 0x1F;
+                    if (advData->unk4898[0x1D]) {
+                        kind = 0x1D;
                     }
                 } else {
-                    kind = muMenu::exchangeMuSelchkind2GmCharacterKind(m_result->m_kind2);
+                    kind = exchangeMuSelchkind2GmCharacterKind__6muMenuFi(m_result->m_unk54);
                 }
-                melee->m_playersInitData[1].m_characterKind = kind;
-                melee->m_playersInitData[1].m_state = 0;
-                if (melee->m_playersInitData[0].m_state != 3 &&
-                    melee->m_playersInitData[0].m_characterKind == melee->m_playersInitData[1].m_characterKind) {
-                    int selchKind = muMenu::exchangeGmCharacterKind2MuSelchkind(melee->m_playersInitData[1].m_characterKind);
-                    melee->m_playersInitData[1].m_colorFileNo =
-                        selchKind == muAdvSelchrCTask::CharKind_None ? 0 : muMenu::getFighterColorFileNo(selchKind, 1);
-                    melee->m_playersInitData[1].m_colorNo = 1;
+                mode->m_playersInitData[1].m_characterKind = kind;
+                mode->m_playersInitData[1].m_state = 0;
+                if (mode->m_playersInitData[0].m_state != 3 &&
+                    mode->m_playersInitData[0].m_characterKind == mode->m_playersInitData[1].m_characterKind) {
+                    scAdvVisualSetColor(&mode->m_playersInitData[1], 1);
                 } else {
-                    int selchKind = muMenu::exchangeGmCharacterKind2MuSelchkind(melee->m_playersInitData[1].m_characterKind);
-                    melee->m_playersInitData[1].m_colorFileNo =
-                        selchKind == muAdvSelchrCTask::CharKind_None ? 0 : muMenu::getFighterColorFileNo(selchKind, 0);
-                    melee->m_playersInitData[1].m_colorNo = 0;
+                    scAdvVisualSetColor(&mode->m_playersInitData[1], 0);
                 }
             }
         }
-        if (m_step == 6 && !m_unk62) {
-            // Z (HYPOTHESIS: 0x400000 is a button of the Wii Remote) plays the movie again.
-            bool replay = false;
+        if (m_step == Step_Selchar && !m_isSelected) {
+            bool isReplay = false;
             if (pad.m_controllerType == gfPadType::WIIMOTE) {
                 if (pad.m_buttonsPressedThisFrame.bits & 0x400000) {
-                    replay = true;
+                    isReplay = true;
                 }
-            } else {
-                if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Z) {
-                    replay = true;
-                }
+            } else if (pad.m_buttonsPressedThisFrame.bits & 0x10) {
+                isReplay = true;
             }
-            if (replay) {
-                if (m_task34 != NULL) {
-                    m_task34->exit();
-                    m_task34 = NULL;
+            if (isReplay) {
+                if (m_selcharB != NULL) {
+                    m_selcharB->exit();
+                    m_selcharB = NULL;
                 }
-                if (m_task38 != NULL) {
-                    m_task38->exit();
-                    m_task38 = NULL;
+                if (m_selcharC != NULL) {
+                    m_selcharC->exit();
+                    m_selcharC = NULL;
                 }
-                g_gfSceneRoot->remove(m_object48->m_sceneModel);
-                m_screenShown = false;
+                g_gfSceneRoot->remove(m_screen->m_sceneModel);
+                m_isShowScreen = false;
                 lbl_1_bss_1790->exit();
                 lbl_1_bss_1790 = NULL;
-                m_bgmStarted = false;
-                m_telopNo = 0;
+                m_isStartBgm = false;
+                m_telopIndex = 0;
                 g_sndSystem->stopBGM(0);
-                if (m_telopData != NULL && m_telopData->m_hasBgm) {
-                    g_sndSystem->prepareBGM(m_telopData->m_bgmId, 1);
+                if (m_movieInfo != NULL && m_movieInfo->m_hasBgm) {
+                    g_sndSystem->prepareBGM(m_movieInfo->m_bgmId, 1);
                 }
-                m_step = 1;
+                m_step = Step_Create;
             }
         }
         break;
     }
-    case 7:
-        m_step = 8;
+    case Step_NoSelchar:
+        m_step = Step_End;
         break;
     }
-    if (m_task3C != NULL && !m_task3C->isAlive()) {
-        m_task3C->exit();
-        m_task3C = NULL;
+    if (m_telop != NULL && !m_telop->isAlive()) {
+        m_telop->exit();
+        m_telop = NULL;
     }
-    if (m_step == 8) {
-        if (m_telopData != NULL && m_telopData->m_unk69) {
-            g_sndSystem->stopBGM(m_telopData->m_unk64);
+    if (m_step == Step_End) {
+        if (m_movieInfo != NULL && m_movieInfo->m_isStopBgm) {
+            g_sndSystem->stopBGM(m_movieInfo->m_stopBgmFade);
         }
         gfSceneManager* manager = gfSceneManager::getInstance();
         manager->unk1 = 0;
@@ -645,26 +602,26 @@ s32 scAdvVisual::exit() {
         delete[] m_handles;
         m_handles = NULL;
     }
-    if (m_object48 != NULL) {
-        delete m_object48;
-        m_object48 = NULL;
+    if (m_screen != NULL) {
+        delete m_screen;
+        m_screen = NULL;
     }
-    if (m_object4C != NULL) {
-        delete m_object4C;
-        m_object4C = NULL;
+    if (m_pauseObject != NULL) {
+        delete m_pauseObject;
+        m_pauseObject = NULL;
     }
     g_gfSceneRoot->removeInfoCamResAnm();
-    if (m_task34 != NULL) {
-        m_task34->exit();
-        m_task34 = NULL;
+    if (m_selcharB != NULL) {
+        m_selcharB->exit();
+        m_selcharB = NULL;
     }
-    if (m_task38 != NULL) {
-        m_task38->exit();
-        m_task38 = NULL;
+    if (m_selcharC != NULL) {
+        m_selcharC->exit();
+        m_selcharC = NULL;
     }
-    if (m_task3C != NULL) {
-        m_task3C->exit();
-        m_task3C = NULL;
+    if (m_telop != NULL) {
+        m_telop->exit();
+        m_telop = NULL;
     }
     if (m_archive != NULL) {
         delete m_archive;
@@ -678,5 +635,4 @@ s32 scAdvVisual::exit() {
     return 0;
 }
 
-// BYTES: the table comes after the constants of the functions.
-const u8 lbl_1_rodata_9C8[4] = { 0, 2, 3, 1 };
+extern const u8 scAdvVisualPauseFrames[8] = { 0, 2, 3, 1, 0, 0, 0, 0 };

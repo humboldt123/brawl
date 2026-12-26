@@ -129,7 +129,11 @@ public:
     u32 m_stockCount;       // 0x08 the limit of the stock rule
     u16 m_stageKind;        // 0x0C HYPOTHESIS: the stage that was played (its play count is bumped by gmSetMeleeResult)
     u8 m_isTournament : 1; // 0xE HYPOTHESIS: a tournament match (ifVsResultTask)
-    u8 : 7;
+    // HYPOTHESIS: the bonuses of the all-star mode (sqSingleAllstar::setNext).
+    u8 m_isNoDamage : 1;
+    u8 m_isNoContinue : 1;
+    u8 m_unkE_4 : 1; // set with m_isNoContinue
+    u8 : 4;
     u8 m_numWinners;
     u8 m_unk10;
     u8 m_unk11;

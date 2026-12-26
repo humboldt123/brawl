@@ -9,6 +9,7 @@
 #include <gr/gr_yakumono.h>
 #include <sora_adv_stage/gr_adventure_door.h>
 #include <sora_adv_stage/gr_adventure_door_bomb_factory.h>
+#include <sora_adv_stage/gr_adventure_enemy_creator.h>
 #include <sora_adv_stage/gr_adventure_move_attack_ground.h>
 #include <sora_adv_stage/gr_adventure_notify_gimmick_trigger_status.h>
 #include <st/st_trigger.h>
@@ -33,14 +34,6 @@ public:
 class grAdventurKingStatue : public grAdventureMoveAttackGround {
 public:
     static grAdventurKingStatue* create(s16 mdlIndex, const char* taskName);
-};
-
-struct grAdventureEnemyCreatorData {
-    u8 _0[0x78];
-    float m_baseCount; // 0x78
-    u8 m_mdlIndex;     // 0x7C
-    u8 _7D[0x13];
-    s16 m_scaledCount; // 0x90
 };
 
 struct grGimmickFinalData {

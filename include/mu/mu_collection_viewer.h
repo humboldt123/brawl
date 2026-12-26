@@ -269,8 +269,8 @@ public:
     virtual void unk_6AE8();
     virtual void openMediaMenu(int attach, int second);                                                       // 0x6E28
     virtual void beginCopy(int flag);                                                           // 0x71E0
-    virtual void controlCopyReady();                                                    // 0x72B8
-    virtual void controlCopying();                                                      // 0x73B4
+    virtual void controlCopyReady(int isCopy);                                                    // 0x72B8
+    virtual void controlCopying(int isCopy);                                                      // 0x73B4
     virtual void controlCopyReport();                                                   // 0x74D0
     virtual void endCopy();                                                             // 0x7274
     virtual void dispMediaMenuSelect(int selected);                                                 // 0x6E80

@@ -29,6 +29,17 @@ public:
         int m_coinDrawPrio;                 // 0x1C the priority of the coin (the number of the area is added)
         int m_effDrawPrio;                  // 0x20
         int m_cursorDrawPrio;               // 0x24
+
+        InitData() {
+            m_playerArea = nullptr;
+            m_hand = nullptr;
+            m_resFile = nullptr;
+            m_scnGroup = nullptr;
+            m_nodeFrame = 0;
+            m_cursorDrawPrio = 0;
+            m_coinDrawPrio = 0;
+            m_effDrawPrio = 0;
+        }
     };
 
     enum Obj {

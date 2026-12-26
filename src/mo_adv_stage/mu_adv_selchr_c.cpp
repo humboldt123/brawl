@@ -1,3 +1,5 @@
+#define SQ_ADVENTURE_IMPL // the character sets of gmAdvData as std::bitset
+#include <sq/sq_bitset.h>
 #include <mu/mu_adv_selchr_c.h>
 #include <stdio.h>
 #include <string.h>
@@ -24,6 +26,8 @@ extern const u8 lbl_40_rodata_A18[];
 
 // muMenu::exchangeMuSelchkind2GmCharacterKind(int, int, int): the menu passes only the kind.
 extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(int kind);
+// muMenu::exchangeGmCharacterKind2MuSelchkind(int, int, int): the same the other way.
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
 
 // The init and main function of each step.
 static const muAdvSelchrCTask::StepFunc sStepFuncs[muAdvSelchrCTask::Step_Count] = {
@@ -174,6 +178,142 @@ void muAdvSelchrCTask::restoreResult() {
     m_players[1].m_count = m_result->m_count2;
     getCharTeam(&index, m_result->m_cursorKind2);
     m_players[1].m_cursor = index;
+}
+// HYPOTHESIS: the static inlines below. The menu kind of the index-th character of a set (CharKind_None: there are fewer).
+static inline int getTeamMemberKind(const gmAdvData* adv, int team, int index) {
+    int i;
+    int count = 0;
+    for (i = 0; i < 50; i++) {
+        if (adv->unk48A8[team].test(i)) {
+            if (count == index) {
+                return exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(i);
+            }
+            count++;
+        }
+    }
+    return muAdvSelchrCTask::CharKind_None;
+}
+// The same for the characters that have joined.
+static inline int getOpenMemberKind(const gmAdvData* adv, int index) {
+    int i;
+    int count = 0;
+    for (i = 0; i < 50; i++) {
+        if (adv->unk4898.test(i)) {
+            if (count == index) {
+                return exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(i);
+            }
+            count++;
+        }
+    }
+    return muAdvSelchrCTask::CharKind_None;
+}
+// The bit of each form of the characters that change form (0: another character).
+static inline int getPokeTrainerFlag(int kind) {
+    return kind == 0x1C ? 1 : kind == 0x1D ? 2 : kind == 0x1E ? 4 : 0;
+}
+static inline int getZeldaFlag(int kind) {
+    return kind == muAdvSelchrCTask::CharKind_Zelda ? 1 : kind == 0xF ? 2 : 0;
+}
+static inline int getSamusFlag(int kind) {
+    return kind == muAdvSelchrCTask::CharKind_Samus ? 1 : kind == 4 ? 2 : 0;
+}
+// Makes the teams of the menu. param[0] has a bit for each team of the adventure data that the menu shows; 0x400 puts all
+// of them in one list, and 0 lists every character that has joined.
+void muAdvSelchrCTask::setMenuData(const u32* param) {
+    int numTeams = 0;
+    bool pokeTrainerSeen = false;
+    bool zeldaSeen = false;
+    bool samusSeen = false;
+    if (param[0] != 0) {
+        for (int team = 0; team < 10; team++) {
+            if (param[0] & (1 << team)) {
+                for (int i = 0; i < 40; i++) {
+                    int kind = getTeamMemberKind(g_GameGlobal->m_advData, team, i);
+                    if (kind == CharKind_None) {
+                        break;
+                    }
+                    unkC2C |= getPokeTrainerFlag(kind);
+                    unkC2D |= getZeldaFlag(kind);
+                    unkC2E |= getSamusFlag(kind);
+                }
+            }
+        }
+        int count = 0;
+        for (int team = 0; team < 10; team++) {
+            if (param[0] & (1 << team)) {
+                if (param[0] & 0x400) {
+                    m_teams[numTeams].m_id = 0;
+                } else {
+                    m_teams[numTeams].m_id = team;
+                    count = 0;
+                }
+                for (int i = 0; i < 40; i++) {
+                    int kind = getTeamMemberKind(g_GameGlobal->m_advData, team, i);
+                    if (kind == CharKind_None) {
+                        break;
+                    }
+                    kind = normalizeCharKind(kind, &pokeTrainerSeen, &zeldaSeen, &samusSeen);
+                    if (kind != CharKind_None) {
+                        m_teams[numTeams].m_members[count] = kind;
+                        count++;
+                    }
+                }
+                if (!(param[0] & 0x400) && count > 0) {
+                    m_teams[numTeams].m_count = count;
+                    numTeams++;
+                }
+            }
+        }
+        if ((param[0] & 0x400) && count > 0) {
+            m_teams[numTeams].m_count = count;
+            numTeams++;
+        }
+        m_numTeams = numTeams;
+    } else {
+        for (int i = 0; i < 40; i++) {
+            int kind = getOpenMemberKind(g_GameGlobal->m_advData, i);
+            if (kind == CharKind_None) {
+                break;
+            }
+            unkC2C |= getPokeTrainerFlag(kind);
+            unkC2D |= getZeldaFlag(kind);
+            unkC2E |= getSamusFlag(kind);
+        }
+        m_teams[0].m_id = 0;
+        int count = 0;
+        for (int i = 0; i < 40; i++) {
+            int kind = getOpenMemberKind(g_GameGlobal->m_advData, i);
+            if (kind == CharKind_None) {
+                break;
+            }
+            kind = normalizeCharKind(kind, &pokeTrainerSeen, &zeldaSeen, &samusSeen);
+            if (kind != CharKind_None) {
+                m_teams[0].m_members[count] = kind;
+                count++;
+            }
+        }
+        if (count > 0) {
+            m_teams[0].m_count = count;
+            numTeams = 1;
+        }
+        m_numTeams = numTeams;
+    }
+    if (unkC2D == 2) {
+        m_zeldaKind = 0xF;
+    } else {
+        m_zeldaKind = CharKind_Zelda;
+    }
+    if (unkC2E == 2) {
+        m_samusKind = 4;
+    } else {
+        m_samusKind = CharKind_Samus;
+    }
+    if (m_numTeams <= 0) {
+        m_teams[0].m_id = 0;
+        m_teams[0].m_members[0] = 0;
+        m_teams[0].m_count = 1;
+        m_numTeams = 1;
+    }
 }
 // The trainer and the three Pokemon, Zelda and Sheik, Samus and Zero Suit Samus each take one entry: the first of a
 // group keeps the group's first kind, the next ones of the same group give CharKind_None.

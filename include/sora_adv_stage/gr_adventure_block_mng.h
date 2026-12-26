@@ -30,7 +30,8 @@ struct grAdventureBlockMngData {
     float m_hitSize;        // 0x18
     s8 m_hitShape;          // 0x1C
     u8 m_collFlags;         // 0x1D, bit 0: keep the block collision joint as it is
-    u8 unk1E[0xB];
+    u8 m_attribute;         // 0x1E, the attack attributes the hit data accepts
+    u8 unk1F[0xA];
     u8 m_blockMdlIndex;     // 0x29
     u8 m_noSave;            // 0x2A, HYPOTHESIS: 1 when the broken blocks are not kept in the initialize info
     u8 m_situationODD;      // 0x2B

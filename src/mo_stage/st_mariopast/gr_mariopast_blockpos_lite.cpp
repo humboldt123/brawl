@@ -45,7 +45,14 @@ struct mariopastJointView {
 // MATCH-ONLY: the first bits of the byte at 0xF of a collision line
 struct mariopastLineView {
     u8 _pad[0xF];
-    u8 m_flags;
+    union {
+        u8 m_flags;
+        struct {
+            u8 : 6;
+            u8 m_isKept : 1; // HYPOTHESIS: the line keeps its collision
+            u8 : 1;
+        };
+    };
 };
 
 grMarioPastBlockPosLite::grMarioPastBlockPosLite(const char* taskName) : grYakumono(taskName), m_mtx(true) {
@@ -504,18 +511,21 @@ void grMarioPastBlockPosLite::makeItem(stMarioPastBlockDt* block) {
 
 // A ? block that is hidden has no collision on the lines until it was hit; this switches the lines of the block on or off.
 void grMarioPastBlockPosLite::setHatenaHideBlockCollision(u32 index, int on) {
-    if (m_joints != NULL && index < m_num) {
-        grCollisionJoint* joint = reinterpret_cast<grCollisionJoint*>(reinterpret_cast<u8*>(m_joints) + index * 0x60);
-        // HYPOTHESIS: the line count of a joint is the halfword at +2 (not named in the header).
-        u16 lineNum = *reinterpret_cast<u16*>(reinterpret_cast<u8*>(joint) + 2);
-        for (u32 i = 0; i < lineNum; i++) {
-            mariopastLineView* line = reinterpret_cast<mariopastLineView*>(joint->getLine(i));
-            if (line != NULL) {
-                if (on == 0) {
-                    line->m_flags |= 0x10;
-                } else if (((line->m_flags >> 1) & 1) == 0) {
-                    line->m_flags &= 0xEF;
+    if (m_joints == NULL || index >= m_num) {
+        return;
+    }
+    grCollisionJoint* joint = reinterpret_cast<grCollisionJoint*>(reinterpret_cast<u8*>(m_joints) + index * 0x60);
+    // HYPOTHESIS: the line count of a joint is the halfword at +2 (not named in the header).
+    u16 lineNum = *reinterpret_cast<u16*>(reinterpret_cast<u8*>(joint) + 2);
+    for (u32 i = 0; i < lineNum; i++) {
+        mariopastLineView* line = reinterpret_cast<mariopastLineView*>(joint->getLine(i));
+        if (line != NULL) {
+            if (on != 0) {
+                if (!line->m_isKept) {
+                    line->m_flags &= ~0x10;
                 }
+            } else {
+                line->m_flags |= 0x10;
             }
         }
     }

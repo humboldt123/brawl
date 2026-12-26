@@ -12,11 +12,6 @@ grAdventureBreakFloor* grAdventureBreakFloor::create(s16 mdlIndex, const char* t
 
 grAdventureBreakFloor::~grAdventureBreakFloor() { }
 
-// BYTES: the "effect_locator" node name. The original's inline set-up helper keeps it in a weak @STRING group that the
-// linker shares between the stage units (this one reads the copy that sits in gr_adventure_block_mng's .data); naming
-// the shared string here gives the same relocation without a second copy in this unit.
-extern "C" const char lbl_40_data_4BF0[];
-
 // The sound and effect slot set-ups that the melee gimmicks share (an id of 0 or less leaves the slot unused).
 inline void setSoundEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset) {
     if (data->m_id > 0) {
@@ -34,7 +29,7 @@ inline void setEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGround
         gimmick->m_effects[index].m_id = data->m_id;
         gimmick->m_effects[index].m_repeatFrame = data->m_repeatFrame;
         if (data->m_nodeIndex == 0) {
-            gimmick->m_effects[index].m_nodeIndex = gimmick->getNodeIndex(0, lbl_40_data_4BF0);
+            gimmick->m_effects[index].m_nodeIndex = gimmick->getNodeIndex(0, "effect_locator");
         } else {
             gimmick->m_effects[index].m_nodeIndex = data->m_nodeIndex;
         }

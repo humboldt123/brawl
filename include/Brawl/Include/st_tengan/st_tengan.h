@@ -63,9 +63,7 @@ class stTengan : public stMelee {
     grTenganEvent eventRandomCall;
     grTenganEvent eventSonicWaveCall;
     Vec3f posDialga;
-    float unke40;
-    float unke44;
-    float unke48;
+    Vec3f m_posLaser; // HYPOTHESIS: where the laser is charged and fired from
     u32 unke4c;
     u32 unke50;
     u8 m_legendEventActive;
@@ -87,13 +85,9 @@ class stTengan : public stMelee {
     u8 unkeb8;
     u8 unkeb9;
     u8 unkeba;
-    float unkebc;
-    float unkec0;
-    float unkec4;
+    Vec3f m_posSonic; // HYPOTHESIS: where the sonic wave is emitted
     u8 unkec8;
-    float unkecc;
-    float unked0;
-    float unked4;
+    Vec3f m_rotSonic; // HYPOTHESIS: the sway of the sonic wave models
     float unked8;
     u32 m_boomerangEffectHandle;
     s32 m_auraSoundHandle;

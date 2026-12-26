@@ -1,4 +1,10 @@
+// BYTES: both functions of this unit that read three or more constants address each one by itself.
+#pragma pool_data off
+#define HK_ARRAY_ASSIGN_TEST_IN_PLACE
+#define HK_VECTOR4_XYZ_CTOR
+#define SORA_MINIGAME_HK_RIGID_BODY_VIRTUAL_CLONE
 #include <types.h>
+#include <nw4r/g3d/g3d_scnmdl.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_model.h>
 #include <gf/gf_3d_scene.h>
@@ -9,7 +15,11 @@
 #include <ph/ph_world.h>
 #include <ph/ph_actor.h>
 
-extern "C" void fn_801B0A28();
+extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
+                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
+                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
+// The setter of the world's collision filter (as declared in ph_Interface.cpp).
+extern "C" void fn_802EFD3C(hkWorld* world, hkCollisionFilter* filter, hkBool runUpdate, int updateMode, int collectionMode);
 
 class csElementInterface {
 public:
@@ -115,6 +125,7 @@ public:
     virtual void afterOperation();
     virtual void applyDestroy();
     void makeNewCoin();
+    inline void addListeners(hkRigidBody* rigidBody);
 };
 
 csCoin::csCoin() {
@@ -133,6 +144,44 @@ csCoin::~csCoin() {
 void csCoin::afterOperation() {
     lbl_20_bss_8->m_module->m_world->m_hkWorld->lock();
     lbl_20_bss_8->m_module->m_world->m_hkWorld->unlock();
+}
+
+inline void csCoin::addListeners(hkRigidBody* rigidBody) {
+    rigidBody->addCollisionListener(static_cast<hkCollisionListener*>(&static_cast<phCollisionEvent&>(*this)));
+    phCollisionEvent* event = &static_cast<phCollisionEvent&>(*this);
+    rigidBody->addEntityListener(event);
+}
+
+// Makes the model and a copy of the first coin's body, and puts the coin above the field.
+void csCoin::makeNewCoin() {
+    hkArray<csCoin*> coins;
+    csCoinshooter* shooter = lbl_20_bss_8;
+    coins = shooter->m_coins;
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
+    u32 size;
+    m_scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, shooter->m_coinResMdl, 0, 1, fn_801B0A28);
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_scnMdl);
+    m_rigidBody = coins[0]->m_rigidBody->clone();
+    coins[0]->m_rigidBody->m_world->addEntity(m_rigidBody, 1);
+    addListeners(m_rigidBody);
+    csCoinshooter* game = lbl_20_bss_8;
+    hkVector4 velocity;
+    hkSimdReal x = 0.0f; // MATCH-ONLY: an aligned local keeps the copy of the array above from being unrolled another way
+    hkVector4 position(x, 4.2f, 100.0f);
+    m_rigidBody->setPosition(position);
+    m_rigidBody->getMotion()->m_motionState.m_linearDamping = 0.001f;
+    m_rigidBody->getMotion()->m_motionState.m_angularDamping = 0.001f;
+    velocity.set(0.0f, 0.0f, 0.0f, 1.0f);
+    m_rigidBody->setLinearVelocity(velocity);
+    velocity.set(0.0f, 0.0f, 0.0f, 1.0f);
+    m_rigidBody->setAngularVelocity(velocity);
+    m_rigidBody->m_collidable.m_broadPhaseHandle.m_collisionFilterInfo = 1;
+    game->m_groupFilter.disableCollisionsBetween(1, 2);
+    fn_802EFD3C(m_rigidBody->m_world, &game->m_groupFilter, true, 0, 1);
+    m_unk3C = 0;
+    m_unk3E = 0;
+    m_unk3F = 0;
+    m_unk3D = 0;
 }
 
 void csCoin::applyDestroy() {

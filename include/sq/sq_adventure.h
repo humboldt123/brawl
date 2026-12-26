@@ -32,8 +32,10 @@ public:
     virtual void exit();
     // HYPOTHESIS: a static helper, the scene object is not used.
     static void calculateClearPercent();
+    void setAdventureConditionSpecial();
     void setAdventureMeleeCondition();
     void setSelChar();
+    void restartStcok();
     void setTeamMember(int step);
     void setFigureTeamMember();
     void setHideTeamMember();

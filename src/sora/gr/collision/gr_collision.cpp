@@ -786,10 +786,16 @@ void grCollision::calcLineVector(grCollisionLineWork* work, const Vec2f& pos, Ve
 }
 
 void grCollision::initWorkVtxPos(u16 index, Vec2f* pos) {
+    float y; // MATCH-ONLY: y declared first and *pos read once, to reproduce the original load order.
+    float x;
+    x = pos->m_x;
+    y = pos->m_y;
     grCollVtxPair* pair = &((grCollVtxPair*)m_vtxPositions)[index];
-    pair->prev = *pos;
+    pair->prev.m_x = x;
+    pair->prev.m_y = y;
     pair = &((grCollVtxPair*)m_vtxPositions)[index];
-    pair->pos = *pos;
+    pair->pos.m_x = x;
+    pair->pos.m_y = y;
 }
 
 void grCollision::setWorkVtxPos(u16 index, Vec2f* pos) {

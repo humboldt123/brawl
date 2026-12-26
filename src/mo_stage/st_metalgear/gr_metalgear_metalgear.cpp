@@ -520,9 +520,7 @@ void grMetalgearGekko::selectTgt() {
     do {
         Vec3f* pos = m_posWork;
         Vec3f dir;
-        dir.m_x = pos->m_x - m_posEnd.m_x;
-        dir.m_y = pos->m_y - m_posEnd.m_y;
-        dir.m_z = pos->m_z - m_posEnd.m_z;
+        dir = *pos - m_posEnd;
         Vec3f dirNorm = dir;
         dirNorm.normalize();
         float angle = nw4r::math::Atan2FIdx(dirNorm.m_x, dirNorm.m_z) * 1.40625f;
@@ -535,9 +533,7 @@ void grMetalgearGekko::selectTgt() {
         m_posEnd.m_x = m_posEnd.m_x + length * sine;
         m_posEnd.m_z = m_posEnd.m_z + length * cosine;
         Vec3f diff;
-        diff.m_x = m_posEnd.m_x - pos->m_x;
-        diff.m_y = m_posEnd.m_y - pos->m_y;
-        diff.m_z = m_posEnd.m_z - pos->m_z;
+        diff = m_posEnd - *pos;
         if (metalgearIsNearZero(diff.m_x) && metalgearIsNearZero(diff.m_y) && metalgearIsNearZero(diff.m_z)) {
             near = true;
         }
@@ -550,9 +546,7 @@ void grMetalgearGekko::selectTgt() {
                 dirNorm.m_z = dirNorm.m_z * 100.0f;
                 pos = m_posWork;
                 Vec3f end;
-                end.m_x = pos->m_x + dirNorm.m_x;
-                end.m_y = pos->m_y + dirNorm.m_y;
-                end.m_z = pos->m_z + dirNorm.m_z;
+                end = *pos + dirNorm;
                 m_posEnd.m_x = end.m_x;
                 m_posEnd.m_y = end.m_y;
                 m_posEnd.m_z = end.m_z;

@@ -9,6 +9,7 @@
 #include <sq/sq_net_friend_homerun.h>
 #include <sr/sr_common.h>
 #include <types.h>
+#include <sq/sq_global.h>
 
 
 sqNetFriendHomerun* sqNetFriendHomerun::create() {
@@ -201,8 +202,8 @@ extern "C" u8 fn_1_383C0();
 extern "C" void fn_8010F960(u16, void*, void*, int);
 
 extern "C" void fn_1_39BB0(char*) {
-    gmGlobalModeMelee* mode = g_GameGlobal->m_modeMelee;
-    gmSelCharData* sel = g_GameGlobal->m_selCharData;
+    gmGlobalModeMelee* mode = sqGetModeMelee(g_GameGlobal);
+    gmSelCharData* sel = sqGetSelCharData(g_GameGlobal);
     g_GameGlobal->getGlobalRecordMenuDatap();
     gmInitGlobalModeMelee(mode);
     gmMeleeInitData& init = mode->m_meleeInitData;

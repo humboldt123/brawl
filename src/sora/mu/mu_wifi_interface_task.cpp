@@ -4129,7 +4129,7 @@ extern "C" const u8* fn_800D2088(muWifiInterfaceTask* self, int index, u8* out) 
     return out;
 }
 
-u8 muWifiInterfaceTask::getFriendStatusWiFiStatus(int index) {
+int muWifiInterfaceTask::getFriendStatusWiFiStatus(int index) {
     return ntFriendInfo::getInstance()->unk0->unk5B3[index].unk8[0x4D];
 }
 

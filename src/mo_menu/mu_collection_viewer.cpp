@@ -9,6 +9,7 @@
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_homemenu.h>
 #include <gf/gf_shutdown_manager.h>
+#include <gm/gm_global.h>
 #include <revolution/OS/OSTime.h>
 #include <snd/snd_system.h>
 
@@ -1405,18 +1406,39 @@ struct Unk1C8Base {
     muCollection::Summary::Decoded m_decoded;       // 0x00
     std::auto_ptr<gfCollSummaryCommon> m_info;      // 0x0C
     void* m_jpegInfo;                               // 0x10
+
+    // Takes the picture and the summary over from the other one.
+    Unk1C8Base& operator=(const Unk1C8Base& other) {
+        m_decoded = other.m_decoded;
+        // HYPOTHESIS: std::auto_ptr has no release() here, so the pointer is taken out by hand.
+        gfCollSummaryCommon** source = reinterpret_cast<gfCollSummaryCommon**>(const_cast<std::auto_ptr<gfCollSummaryCommon>*>(&other.m_info));
+        gfCollSummaryCommon* info = *source;
+        *source = 0;
+        m_info.reset(info);
+        m_jpegInfo = other.m_jpegInfo;
+        return *this;
+    }
 };
 
 struct Unk1C8Value : Unk1C8Base {
-    bool m_unk14;                                   // 0x14
+    bool m_unk14;                                   // 0x14 HYPOTHESIS: the summary was read
+
+    Unk1C8Value() {
+        m_info.reset(0);
+        m_decoded.m_pixels.reset(0);
+        m_jpegInfo = 0;
+        m_unk14 = false;
+    }
 };
 
 struct Unk1C8 {
+    static bool isDifferent(const char* a, const char* b) { return strcmp(a, b) != 0; }
     struct Name : muCollectionFileName {
-        void clear() {
+        void init(const char* name) {
             m_name[0] = 0;
-            strcat(m_name, "");
+            strcat(m_name, name);
         }
+        void clear() { init(""); }
     };
     struct Entry {
         Name m_name;                                // 0x00
@@ -1424,6 +1446,13 @@ struct Unk1C8 {
         u8 m_value[sizeof(Unk1C8Value) + 8];        // 0x48 the value is at the next multiple of 8
 
         Unk1C8Value* value() { return (Unk1C8Value*)(((u32)m_value + 7) & ~7); }
+        bool isUsed() const {
+            bool used = false;
+            if (m_hash < 61 && isDifferent(m_name.m_name, "")) {
+                used = true;
+            }
+            return used;
+        }
         void erase() {
             m_name.clear();
             value()->~Unk1C8Value();
@@ -1431,8 +1460,74 @@ struct Unk1C8 {
         }
     };
 
+    // A place in the table. HYPOTHESIS: the names of the fields follow from how two of them are compared.
+    struct Iterator {
+        Entry* m_end;                               // 0x0
+        Entry* m_entry;                             // 0x4
+
+        Iterator(Entry* end, Entry* entry) : m_end(end), m_entry(entry) { }
+        bool operator==(const Iterator& other) const { return m_entry == other.m_entry; }
+        Unk1C8Value* operator->() const { return m_entry->value(); }
+        // The next entry that is used.
+        Iterator& operator++() {
+            do {
+                m_entry++;
+            } while (m_entry != m_end && !m_entry->isUsed());
+            return *this;
+        }
+    };
+
     Entry m_entries[62];                            // 0x0000
     u32 m_num;                                      // 0x1930
+
+    static bool isEqual(const char* a, const char* b) { return strcmp(a, b) == 0; }
+    // 61 is the number of an entry that is not used, so the numbers of the names are below it.
+    static u32 getHash(const char* name) {
+        u32 hash = 0;
+        for (; *name != 0; name++) {
+            hash = *name + hash * 137;
+        }
+        return hash % 61;
+    }
+    u32 findUnused(u32 hash) const {
+        u32 i;
+        u32 index;
+        for (i = 0; i < 62; i++) {
+            index = (hash + i) % 62;
+            if (isEqual(m_entries[index].m_name.m_name, "")) {
+                break;
+            }
+        }
+        return index;
+    }
+    // HYPOTHESIS: the first entry is stepped over, as in the original, so it is never found this way.
+    Iterator begin() {
+        Iterator it(&m_entries[62], &m_entries[0]);
+        ++it;
+        return it;
+    }
+    void erase(Iterator it) {
+        m_num--;
+        it.m_entry->m_name.clear();
+        it->~Unk1C8Value();
+    }
+    bool isMissing(const Iterator& it) { return it == end() || !it->m_unk14; }
+    Iterator end() { return Iterator(&m_entries[62], &m_entries[62]); }
+    Iterator find(const char* name) { return find(name, getHash(name)); }
+    Iterator find(const muCollectionFileName& name) { return find(name.m_name); }
+    Iterator find(const char* name, u32 hash) {
+        for (u32 i = 0; i < 62; i++) {
+            Entry* entry = &m_entries[(hash + i) % 62];
+            u32 entryHash = entry->m_hash;
+            if (entryHash == 61 && isEqual(entry->m_name.m_name, "")) {
+                break;
+            }
+            if (entryHash == hash && isEqual(entry->m_name.m_name, name)) {
+                return Iterator(&m_entries[62], entry);
+            }
+        }
+        return end();
+    }
 };
 
 // The empty string is an argument: the compiler keeps its address in a register for the loop.
@@ -2810,7 +2905,7 @@ int setBan__10gfHomeMenuFUlUl(void*, u32, u32);
 void copy__12muCollectionFiQ212muCollection8FileName(Manager*, u32, const MenuResult&);
 void move__12muCollectionFiQ212muCollection8FileName(Manager*, u32, const MenuResult&);
 
-void controlCopyReady__18muCollectionViewerFv(Viewer* self, int flag) {
+void controlCopyReady__18muCollectionViewerFi(Viewer* self, int flag) {
     if (setBan__10gfHomeMenuFUlUl(g_gfHomeMenu, 1, 5) &&
         self->data->manager->state == 0) {
         g_gfShutdownManager[0xD] = 0;
@@ -2964,7 +3059,7 @@ extern void* g_sndSystem;
 int setBan__10gfHomeMenuFUlUl(void*, u32, u32);
 void playSE__9sndSystemF5SndIDiiii(void*, int, int, int, int, int);
 
-void controlCopying__18muCollectionViewerFv(Viewer* self, int flag) {
+void controlCopying__18muCollectionViewerFi(Viewer* self, int flag) {
     if (self->data->manager->state != 0) {
         return;
     }
@@ -3507,5 +3602,754 @@ extern "C" void slidePicCore__18muCollectionViewerFv(muCollectionViewer* self, i
         }
         g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         self->unk_3194(next, num);
+    }
+}
+
+// The number of a file among the files of its medium (-1: it is not there).
+extern "C" int changeMedia__18muCollectionViewerFv(const muCollectionViewer* self, const muCollection::FileKey* key) {
+    const muCollectionViewer::Media* media = &self->m_work->m_media[key->m_drive];
+    const muCollectionName name(key->m_name);
+    const char* fileName = media->m_names;
+    u32 num = media->m_numPic;
+    for (u32 i = 0; i < num; i++) {
+        if (Unk1C8::isEqual(name.m_str, fileName)) {
+            return i;
+        }
+        fileName += strlen(fileName) + 1;
+    }
+    return -1;
+}
+
+// Looks up the summary of the file that is shown (0 while it is not read). Returns false when the medium has no files.
+extern "C" bool checkBackgroundLoading__18muCollectionViewerFv(muCollectionViewer* self, Unk1C8Value** summary) {
+    *summary = nullptr;
+    if (self->muCollectionViewer::getNumPic(self->m_work->m_curMedia) == 0) {
+        return false;
+    }
+    const muCollectionFileName& name = self->getFileHandle(self->getCurFileID());
+    Unk1C8* summaries = reinterpret_cast<Unk1C8*>(self->m_work->m_unk1C8);
+    Unk1C8::Iterator it = summaries->find(name.m_name);
+    if (it == summaries->end()) {
+        return true;
+    }
+    if (!it->m_unk14) {
+        return true;
+    }
+    *summary = it.operator->();
+    return true;
+}
+
+// The summary of a file; a file that is not in the table gets a new entry.
+// BYTES: getSummary calls it, it is not inlined there.
+extern "C" Unk1C8Value* fn_6_8180(Unk1C8* summaries, const muCollectionFileName& name) __attribute__((never_inline));
+extern "C" Unk1C8Value* fn_6_8180(Unk1C8* summaries, const muCollectionFileName& name) {
+    u32 hash = Unk1C8::getHash(name.m_name);
+    Unk1C8::Iterator it = summaries->find(name.m_name, hash);
+    if (!(it == summaries->end())) {
+        return it.operator->();
+    }
+    u32 index = summaries->findUnused(hash);
+    summaries->m_num++;
+    Unk1C8::Entry* entry = &summaries->m_entries[index];
+    entry->m_name.init(name.m_name);
+    entry->m_hash = hash;
+    Unk1C8Value* value = entry->value();
+    new (value) Unk1C8Value;
+    return value;
+}
+
+// Message::getPrintIndexData(data, index, text, size)
+extern "C" void getPrintIndexData__7MessageFPvUlPPcPUl(void* data, u32 index, char** text, u32* size);
+
+// muCollection::read(drive, name).
+// BYTES: the caller passes the address of the name that unk_2FC8 returned and does not copy it, as it would for a name by value.
+extern "C" void read__12muCollectionFiQ212muCollection8FileName(muCollection* collection, int drive, const muCollection::FileName& name);
+
+// The text of a notice: the data and how much of it is used.
+struct NoticeText {
+    char m_data[0x200];
+    int m_size;                                     // 0x200
+
+    NoticeText() : m_size(0) { }
+    void append(const char* text, u32 size) {
+        int used = m_size;
+        memcpy(m_data + used, text, size);
+        m_size = used + size;
+    }
+    void appendMsg(void* msgData, u32 index) {
+        char* text;
+        u32 size;
+        getPrintIndexData__7MessageFPvUlPPcPUl(msgData, index, &text, &size);
+        append(text, size);
+    }
+};
+
+// Opens a notice with one button in place of the one that is open.
+static inline void openNotice(muCollectionViewer* self, const char* text, int size) {
+    muNoticeWndTask* wnd = fn_800BF048(0, text, size, reinterpret_cast<nw4r::g3d::ResFile*>(self->m_work->m_unk0D0), self->getScnRoot(), 26,
+                                       0, 42, 43, 0, 0, 240);
+    muCollectionViewer::Work* work = self->m_work;
+    if (work->m_wnd != nullptr) {
+        work->m_wnd->exit();
+    }
+    work->m_wnd = wnd;
+    self->m_work->m_state = 1;
+}
+
+// Before a file is sent: waits for its summary, then reads the file. A file without a summary gets a notice.
+extern "C" void controlSendReady__18muCollectionViewerFv(muCollectionViewer* self) {
+    Unk1C8Value* summary;
+    if (!checkBackgroundLoading__18muCollectionViewerFv(self, &summary)) {
+        self->setPanelStateCore(8, 1);
+        self->m_work->m_state = 30;
+    } else if (summary != nullptr) {
+        if (summary->m_info.get() == nullptr) {
+            NoticeText notice;
+            notice.appendMsg(self->m_work->m_msgFile[2].m_handle.getBuffer(), 58);
+            openNotice(self, notice.m_data, notice.m_size);
+            self->setPanelStateCore(8, 1);
+            self->m_work->m_state = 2;
+            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
+        } else if (static_cast<muCollection*>(self->m_work->m_collection)->m_busy == 0) {
+            read__12muCollectionFiQ212muCollection8FileName(static_cast<muCollection*>(self->m_work->m_collection), self->m_work->m_curMedia,
+                                                            self->unk_2FC8());
+            self->m_work->m_state = 32;
+        }
+    }
+}
+
+// The same before a file is contributed.
+extern "C" void controlContributeReady__18muCollectionViewerFv(muCollectionViewer* self) {
+    Unk1C8Value* summary;
+    if (!checkBackgroundLoading__18muCollectionViewerFv(self, &summary)) {
+        self->setPanelStateCore(9, 1);
+        self->m_work->m_state = 34;
+    } else if (summary != nullptr) {
+        if (summary->m_info.get() == nullptr) {
+            NoticeText notice;
+            notice.appendMsg(self->m_work->m_msgFile[2].m_handle.getBuffer(), 58);
+            openNotice(self, notice.m_data, notice.m_size);
+            self->setPanelStateCore(9, 1);
+            self->m_work->m_state = 3;
+        } else if (static_cast<muCollection*>(self->m_work->m_collection)->m_busy == 0) {
+            read__12muCollectionFiQ212muCollection8FileName(static_cast<muCollection*>(self->m_work->m_collection), self->m_work->m_curMedia,
+                                                            self->unk_2FC8());
+            self->m_work->m_state = 36;
+        }
+    }
+}
+
+// Turns a mark on or off: it hangs on its node of the panel while it is on and for the frames that are left after that.
+static inline void setMark(muCollectionViewer::Unk1C04* mark, bool on, nw4r::g3d::ScnMdlExpand* panel, const char* nodeName) {
+    mark->m_on = on;
+    mark->m_object->m_sceneModel->DetachFromParent();
+    if (on || mark->m_count > 0) {
+        panel->PushBack(mark->m_object->m_sceneModel, nodeName);
+    }
+}
+
+// Shows on the panels which commands the file that is shown does not allow (the marks are on for those).
+// HYPOTHESIS: the names of the locals follow how the flags are combined; what each mark looks like is not known.
+void muCollectionViewer::unk_323C(int media) {
+    int id = getCurFileID();
+    bool noFile = true;
+    bool noCopy = true;
+    bool noSend = true;
+    bool noContribute = true;
+    if (id >= 0) {
+        const muCollectionFileName& name = getFileHandle(id);
+        Unk1C8* summaries = reinterpret_cast<Unk1C8*>(m_work->m_unk1C8);
+        Unk1C8::Iterator it = summaries->find(name.m_name);
+        if (!(it == summaries->end())) {
+            Unk1C8Value* summary = it.operator->();
+            if (summary->m_unk14) {
+                gfCollSummaryCommon* info = summary->m_info.get();
+                if (info != nullptr) {
+                    if (info->m_type != 2) {
+                        noContribute = false;
+                        noSend = false;
+                        noCopy = false;
+                        noFile = false;
+                    }
+                } else {
+                    noFile = false;
+                }
+            }
+        }
+    }
+    nw4r::g3d::ScnMdlExpand* menu = m_work->m_unk184[0];
+    muCollection::FileInfo* shown = &static_cast<muCollection*>(m_work->m_collection)->m_drives[media];
+    bool noErase = false;
+    if (noFile || id < 0 || shown->m_count == 0) {
+        noErase = true;
+    }
+    setMark(&m_work->m_unk1C04[0], noErase, menu, "pos10");
+    bool sendOff = false;
+    if (noSend || noErase) {
+        sendOff = true;
+    }
+    setMark(&m_work->m_unk1C04[5], sendOff, menu, "pos13");
+    noContribute = noContribute || noErase;
+    if (!m_work->m_flag1C74) {
+        noContribute = false;
+    }
+    setMark(&m_work->m_unk1C04[6], noContribute, menu, "pos14");
+    setMark(&m_work->m_unk1C04[1], !static_cast<muCollection*>(m_work->m_collection)->m_drives[m_work->m_curMedia == 0].unk0,
+            m_work->m_unk184[0], "pos12");
+    bool copyOff = noCopy || m_work->m_unk1C04[0].m_on || m_work->m_unk1C04[1].m_on;
+    int menuNo = 2;
+    if (media == 0) {
+        menuNo = 1;
+    }
+    nw4r::g3d::ScnMdlExpand* mediaMenu = m_work->m_unk184[menuNo];
+    setMark(&m_work->m_unk1C04[2], copyOff, mediaMenu, "pos00");
+    setMark(&m_work->m_unk1C04[3], copyOff, mediaMenu, "pos01");
+    int other = m_work->m_curMedia == 0;
+    muCollection::FileInfo* drive = &static_cast<muCollection*>(m_work->m_collection)->m_drives[other];
+    bool otherOff = false;
+    if (getNumPanel(other) == 0 || !drive->unk0) {
+        otherOff = true;
+    }
+    setMark(&m_work->m_unk1C04[4], otherOff, mediaMenu, "pos02");
+}
+
+extern "C" void changeMaterialTex__8MuObjectFPCcPvUsUs(MuObject* object, const char* name, void* pixels, u16 width, u16 height);
+extern "C" void fn_6_28E0(muCollectionViewer* self);
+
+// Shows the seven panels around a file: its number and its picture, or a sign for why there is none.
+void muCollectionViewer::unk_2528(int index, int media) {
+    u32 numPanel = getNumPanel(media);
+    int panel = 0;
+    int fileNo = index - 3;
+    if (fileNo < 0) {
+        panel = -fileNo;
+        fileNo = 0;
+    }
+    for (; panel < 7 && fileNo < numPanel; panel++, fileNo++) {
+        MuObject* object = m_work->m_objs[12 + panel];
+        int no = fileNo;
+        if (m_work->m_extraPanel) {
+            no--;
+        }
+        if (m_work->m_extraPanel && no < 0) {
+            m_work->m_msg->printf(panel + 3, "");
+            object->setFrameVisible(6.0f);
+            continue;
+        }
+        m_work->m_msg->printf(panel + 3, "%d", no + 1);
+        const muCollectionFileName& name = getFileHandle(no);
+        Unk1C8* summaries = reinterpret_cast<Unk1C8*>(m_work->m_unk1C8);
+        Unk1C8::Iterator it = summaries->find(name.m_name);
+        if (it == summaries->end()) {
+            object->setFrameVisible(3.0f);
+            continue;
+        }
+        Unk1C8Value* summary = it.operator->();
+        if (!summary->m_unk14) {
+            object->setFrameVisible(3.0f);
+        } else if (summary->m_info.get() == nullptr) {
+            object->setFrameVisible(4.0f);
+        } else if (summary->m_jpegInfo != nullptr) {
+            // HYPOTHESIS: the first byte tells which of the two shapes the picture has.
+            int frame = 1;
+            if (*static_cast<u8*>(summary->m_jpegInfo) != 0) {
+                frame = 2;
+            }
+            object->setFrameVisible(frame);
+            changeMaterialTex__8MuObjectFPCcPvUsUs(object, reinterpret_cast<const char*>(m_work->m_media[1].m_unk0C), summary->m_decoded.m_pixels.unk0,
+                                                   summary->m_decoded.m_width, summary->m_decoded.m_height);
+        } else if (!dispThumbnail(object, summary)) {
+            object->setFrameVisible(0.0f);
+        }
+    }
+    int cur = unk_1B40();
+    unk_3194(cur, getNumPanel(m_work->m_curMedia));
+    fn_6_28E0(this);
+    unk_323C(media);
+}
+
+// The two windows of the viewer (Work::m_unk1D00).
+struct ViewerWnds {
+    gfTask* m_sendWnd;                              // 0x0
+    gfTask* m_contributeWnd;                        // 0x4
+};
+
+static inline ViewerWnds* getWnds(muCollectionViewer::Work* work) {
+    return reinterpret_cast<ViewerWnds*>(work->m_unk1D00);
+}
+
+// The collection task while it is locked for the contribute window (Work::m_unk1CE8).
+static inline void** getLockedIO(muCollectionViewer::Work* work) {
+    return reinterpret_cast<void**>(work->m_unk1CE8);
+}
+
+static inline void resetTask(gfTask** slot, gfTask* task) {
+    if (*slot != nullptr) {
+        (*slot)->exit();
+    }
+    *slot = task;
+}
+
+// The steps of the two windows. HYPOTHESIS: the names, from the values that end them.
+struct SendWnd : gfTask {
+    enum { Step_End = 15 };
+    u8 m_unk40[0x124 - 0x40];
+    int m_step;                                     // 0x124
+};
+
+struct ContributeWnd : gfTask {
+    enum { Step_End = 13 };
+    u8 m_unk40[0x128 - 0x40];
+    int m_step;                                     // 0x128
+};
+
+extern "C" gfTask* create__20muCollectXchgWndTaskFv(void* io, void* xchgRes, void* xchgMsg, void* msg, void* noticeRes, void* scnRoot,
+                                                    int drawPrio);
+extern "C" gfTask* fn_6_A3B4(void* io, void* xchgRes, void* nameEntryRes, void* unkRes, void* xchgMsg, void* msg, void* noticeRes,
+                             void* scnRoot, int drawPrio);
+
+// Runs the step of the menu, unless the panels move.
+void muCollectionViewer::controlProc() {
+    Work* work = m_work;
+    // States 2 to 5 are the ones of the moving panels.
+    int panelState = work->m_panelState;
+    if (panelState == 0 || panelState == 2 || panelState == 3 || panelState == 4 || panelState == 5) {
+        return;
+    }
+    switch (work->m_state) {
+    case 0:
+        controlPicSelect();
+        break;
+    case 1:
+        controlWaitForDialog(0);
+        break;
+    case 2:
+        controlWaitForDialog(30);
+        break;
+    case 3:
+        controlWaitForDialog(34);
+        break;
+    case 4:
+        controlLoadStart();
+        break;
+    case 5:
+        controlLoading();
+        break;
+    case 6:
+        controlLoadFinish();
+        break;
+    case 7:
+        controlErase();
+        break;
+    case 8:
+        unk_6AE8();
+        break;
+    case 9:
+        controlEraseConfirm();
+        break;
+    case 18:
+        controlEraseReady();
+        break;
+    case 19:
+        controlErasing();
+        break;
+    case 20:
+        controlEraseReport();
+        break;
+    case 10:
+        controlMediaMenu();
+        break;
+    case 11:
+        controlCopyReady(1);
+        break;
+    case 12:
+        controlCopying(1);
+        break;
+    case 13:
+        controlCopyReport();
+        break;
+    case 14:
+        controlCopyReady(0);
+        break;
+    case 15:
+        controlCopying(0);
+        break;
+    case 16:
+        controlCopyReport();
+        break;
+    case 17:
+        controlMediaCheck();
+        break;
+    case 30:
+        controlSend();
+        break;
+    case 31:
+        controlSendReady__18muCollectionViewerFv(this);
+        break;
+    case 32: {
+        muCollection* collection = static_cast<muCollection*>(work->m_collection);
+        if (collection->m_busy == 0) {
+            if (collection->m_result != 0) {
+                setPanelStateCore(8, 1);
+                m_work->m_state = 30;
+            } else {
+                void* msg = work->m_msgFile[2].m_handle.getBuffer();
+                void* xchgMsg = m_work->m_msgFile[3].m_handle.getBuffer();
+                Work* res = m_work;
+                void* scnRoot = getScnRoot();
+                gfTask* wnd = create__20muCollectXchgWndTaskFv(static_cast<muCollection*>(res->m_collection)->lock(), res->m_unk034, xchgMsg, msg,
+                                                               res->m_unk0D0, scnRoot, 26);
+                resetTask(&getWnds(m_work)->m_sendWnd, wnd);
+                m_work->m_state = 33;
+            }
+        }
+        break;
+    }
+    case 33:
+        if (static_cast<SendWnd*>(getWnds(work)->m_sendWnd)->m_step == SendWnd::Step_End) {
+            resetTask(&getWnds(work)->m_sendWnd, nullptr);
+            static_cast<muCollection*>(m_work->m_collection)->unlock();
+            setPanelStateCore(8, 1);
+            m_work->m_state = 30;
+        }
+        break;
+    case 34:
+        controlContribute();
+        break;
+    case 35:
+        controlContributeReady__18muCollectionViewerFv(this);
+        break;
+    case 36: {
+        muCollection* collection = static_cast<muCollection*>(work->m_collection);
+        if (collection->m_busy == 0) {
+            if (collection->m_result != 0) {
+                setPanelStateCore(9, 1);
+                m_work->m_state = 34;
+            } else if (*getLockedIO(work) == nullptr) {
+                void* io = collection->lock();
+                *getLockedIO(m_work) = io;
+                m_work->m_state = 37;
+            }
+        }
+        break;
+    }
+    case 37:
+        if (g_gfHomeMenu->setBan(1, 6)) {
+            void* msg = m_work->m_msgFile[2].m_handle.getBuffer();
+            void* xchgMsg = m_work->m_msgFile[3].m_handle.getBuffer();
+            Work* res = m_work;
+            gfTask* wnd = fn_6_A3B4(*getLockedIO(res), res->m_unk034, res->m_unk068, &res->m_unk09C, xchgMsg, msg, res->m_unk0D0, getScnRoot(), 26);
+            resetTask(&getWnds(m_work)->m_contributeWnd, wnd);
+            m_work->m_state = 38;
+        }
+        break;
+    case 38:
+        if (static_cast<ContributeWnd*>(getWnds(work)->m_contributeWnd)->m_step == ContributeWnd::Step_End) {
+            g_gfHomeMenu->setBan(0, 6);
+            resetTask(&getWnds(m_work)->m_contributeWnd, nullptr);
+            static_cast<muCollection*>(m_work->m_collection)->unlock();
+            *getLockedIO(m_work) = nullptr;
+            setPanelStateCore(9, 1);
+            m_work->m_state = 34;
+        }
+        break;
+    case 21:
+        controlBrowsing();
+        break;
+    case 22:
+        controlBrowsingLoading();
+        break;
+    case 23:
+        controlPopUpStart();
+        break;
+    case 24:
+        controlPopUp();
+        break;
+    case 25:
+        controlPopUpCheckStart();
+        break;
+    case 26:
+        controlPopUpChecking();
+        break;
+    case 27:
+        controlNewDataStart();
+        break;
+    case 28:
+        controlNewData();
+        break;
+    case 29:
+        controlNewDataExit();
+        break;
+    }
+}
+
+// Message::utf16to8(utf8, utf16)
+extern "C" void utf16to8__7MessageFPcPCw(char* utf8, const wchar_t* utf16);
+
+static inline void appendMsg(muCollectionMsgBuf* buf, void* msgData, u32 index) {
+    char* text;
+    u32 size;
+    getPrintIndexData__7MessageFPvUlPPcPUl(msgData, index, &text, &size);
+    buf->append(text, size);
+}
+
+// HYPOTHESIS: strings of 24, 32 and 128 characters; the sizes follow from the places on the stack.
+struct OwnerName {
+    char m_str[0x19];
+
+    OwnerName(const char* str) {
+        m_str[0] = 0;
+        strcat(m_str, str);
+    }
+};
+
+struct OwnerLabel {
+    char m_str[0x21];
+
+    OwnerLabel(const char* str) {
+        m_str[0] = 0;
+        strcat(m_str, str);
+    }
+};
+
+struct OwnerText {
+    char m_str[0x81];
+
+    OwnerText(const char* str) {
+        m_str[0] = 0;
+        strcat(m_str, str);
+    }
+};
+
+static inline int getNumber(const char* digits) {
+    return (digits[1] - '0') + (digits[0] - '0') * 10;
+}
+
+// Shows the date and the owner of the file that is shown.
+extern "C" void fn_6_28E0(muCollectionViewer* self) {
+    self->m_work->m_msg->printf(0, "");
+    self->m_work->m_msg->printf(2, "");
+    self->erasePreviewCore();
+    muCollectionMsgBuf buf;
+    buf.m_size = 0;
+    int id = self->getCurFileID();
+    if (id < 0) {
+        // HYPOTHESIS: the original also passes the text, as it does to getMineLabel; the function is declared without a parameter.
+        self->getNewLabel();
+    } else {
+        const muCollectionFileName& name = self->getFileHandle(id);
+        muCollectionViewer::Work* work = self->m_work;
+        Unk1C8* summaries = reinterpret_cast<Unk1C8*>(work->m_unk1C8);
+        Unk1C8::Iterator it = summaries->find(name);
+        if (!(it == summaries->end())) {
+            Unk1C8Value* summary = it.operator->();
+            if (summary->m_unk14) {
+                gfCollSummaryCommon* info = summary->m_info.get();
+                if (info != nullptr) {
+                    void* msgData = work->m_msgFile[2].m_handle.getBuffer();
+                    int type = info->m_type;
+                    switch (type) {
+                    case 0:
+                        self->getMineLabel(&buf);
+                        break;
+                    case 1: {
+                        wchar_t wideOwner[6];
+                        memcpy(wideOwner, info->m_name, 10);
+                        wideOwner[5] = 0;
+                        char utf8Owner[0x18];
+                        utf16to8__7MessageFPcPCw(utf8Owner, wideOwner);
+                        OwnerName owner(utf8Owner);
+                        OwnerLabel label(owner.m_str);
+                        if (Unk1C8::isEqual(label.m_str, "")) {
+                            appendMsg(&buf, msgData, 36);
+                        } else {
+                            OwnerText text(label.m_str);
+                            buf.append(text.m_str, strlen(text.m_str));
+                        }
+                        break;
+                    }
+                    case 2:
+                        appendMsg(&buf, msgData, 37);
+                        break;
+                    case 3:
+                        appendMsg(&buf, msgData, 35);
+                        break;
+                    }
+                    // The name of a file holds its date (two letters, then year, month, day, a letter, hour and minute).
+                    // HYPOTHESIS: a month of 00 stands for no date.
+                    OSCalendarTime date;
+                    if (name.m_name[5] == '0' && name.m_name[6] == '0') {
+                        if (type == 3) {
+                            date.year = 2008;
+                            date.month = 0;
+                            date.mday = 1;
+                            date.hour = 0;
+                            date.min = 0;
+                        } else {
+                            OSTicksToCalendarTime(info->m_time, &date);
+                        }
+                    } else {
+                        date.year = 2000 + getNumber(&name.m_name[3]);
+                        date.month = getNumber(&name.m_name[5]) - 1;
+                        date.mday = getNumber(&name.m_name[7]);
+                        date.hour = getNumber(&name.m_name[10]);
+                        date.min = getNumber(&name.m_name[12]);
+                    }
+                    if (g_GameGlobal->getLanguage() == 0) {
+                        self->m_work->m_msg->printf(0, "%4d/%2d/%2d %2d:%02d", date.year, date.month + 1, date.mday, date.hour, date.min);
+                    } else {
+                        self->m_work->m_msg->printf(0, "%2d/%2d/%4d %2d:%02d", date.month + 1, date.mday, date.year, date.hour, date.min);
+                    }
+                    self->dispPreviewCore(info);
+                }
+            }
+        }
+    }
+    self->m_work->m_msg->printData(2, buf.m_data, buf.m_size);
+}
+
+extern "C" Unk1C8Base fn_6_49E4(muCollection* collection);
+extern "C" void readSummary__12muCollectionFiQ212muCollection8FileName(muCollection* collection, int drive, const muCollectionFileName& name);
+
+// The summaries of the viewer and the name of the file that is read at the moment ("": none). Work::m_unk1C8.
+struct SummaryCache {
+    Unk1C8 m_map;                                   // 0x0000
+    Unk1C8::Name m_reading;                         // 0x1934
+};
+
+struct SummaryRequest {
+    char m_name[0x41];                              // 0x00
+    int m_max;                                      // 0x44 how many summaries are kept
+
+    SummaryRequest(int max) : m_max(max) {
+        m_name[0] = 0;
+        strcat(m_name, "");
+    }
+    muCollectionFileName& getName() { return *reinterpret_cast<muCollectionFileName*>(m_name); }
+};
+
+static inline bool canErase(const Unk1C8::Iterator& it, const Unk1C8::Iterator& wanted) {
+    return it.m_entry != wanted.m_entry && it->m_unk14;
+}
+
+static inline int getDistance(int a, int b) {
+    int distance = a - b;
+    return distance < 0 ? -distance : distance;
+}
+
+// Reads the summaries of the files around the one that is shown, one after the other. When the table is full, the one that is
+// farthest away is thrown out.
+void muCollectionViewer::getSummary() {
+    Work* work = m_work;
+    if (work->m_exitRequest == 1) {
+        return;
+    }
+    muCollection* collection = static_cast<muCollection*>(work->m_collection);
+    if (collection->m_busy != 0) {
+        return;
+    }
+    SummaryCache* cache = reinterpret_cast<SummaryCache*>(work->m_unk1C8);
+    if (Unk1C8::isEqual(cache->m_reading.m_name, "")) {
+        if (work->m_cancelErase) {
+            collection->scan(1, 1, 0);
+            m_work->m_cancelErase = false;
+            return;
+        }
+        int numOther = getNumPic(work->m_curMedia == 0);
+        m_work->m_msg->printf(11, "%d", numOther);
+        if (getNumPic(m_work->m_curMedia) == 0) {
+            return;
+        }
+        int panelState = m_work->m_panelState;
+        if (panelState == 2) {
+            return;
+        }
+        if (panelState == 3) {
+            return;
+        }
+        if (panelState == 4) {
+            return;
+        }
+        if (panelState == 5) {
+            return;
+        }
+        int id = getCurFileID();
+        int cur = id > 0 ? id : 0;
+        int num = getNumPic(m_work->m_curMedia);
+        Unk1C8* map = &reinterpret_cast<SummaryCache*>(m_work->m_unk1C8)->m_map;
+        SummaryRequest request(m_work->m_unk1CF8);
+        int range = num / 2;
+        int maxRange = (request.m_max - 2) / 2;
+        if (maxRange < range) {
+            range = maxRange;
+        }
+        for (int i = 0; i <= range; i++) {
+            int offset = -i;
+            for (int side = 0; side < 2; side++) {
+                muCollectionFileName name = getFileHandle((offset + (num + cur)) % num);
+                Unk1C8::Iterator it = map->find(name);
+                bool isMissing = map->isMissing(it);
+                if (isMissing) {
+                    request.getName() = name;
+                    break;
+                }
+                if (offset == 0) {
+                    break;
+                }
+                offset = i;
+            }
+            if (Unk1C8::isDifferent(request.m_name, "")) {
+                break;
+            }
+        }
+        if (Unk1C8::isDifferent(request.m_name, "")) {
+            if (map->m_num >= request.m_max) {
+                const char* names = m_work->m_media[m_work->m_curMedia].m_names;
+                Unk1C8::Iterator it = map->begin();
+                Unk1C8::Iterator farthest = it;
+                int maxDistance = 0;
+                for (; !(it == map->end()); ++it) {
+                    const char* fileName = names;
+                    int no;
+                    for (no = 0; no < num; no++) {
+                        if (Unk1C8::isEqual(it.m_entry->m_name.m_name, fileName)) {
+                            break;
+                        }
+                        fileName += strlen(fileName) + 1;
+                    }
+                    if (no >= num) {
+                        maxDistance = num;
+                        farthest = it;
+                    } else {
+                        int distance = getDistance(no, cur);
+                        int around = getDistance(num, distance);
+                        if (distance < around) {
+                            around = distance;
+                        }
+                        if (around > maxDistance) {
+                            maxDistance = around;
+                            farthest = it;
+                        }
+                    }
+                }
+                Unk1C8::Iterator wanted = map->find(request.getName());
+                if (!canErase(farthest, wanted)) {
+                    return;
+                }
+                map->erase(farthest);
+                unk_2528(m_work->m_numFiles, m_work->m_curMedia);
+            }
+            if (!fn_6_8180(map, request.getName())->m_unk14) {
+                readSummary__12muCollectionFiQ212muCollection8FileName(static_cast<muCollection*>(m_work->m_collection), m_work->m_curMedia,
+                                                                       request.getName());
+                reinterpret_cast<SummaryCache*>(m_work->m_unk1C8)->m_reading.init(request.m_name);
+            }
+        }
+    } else {
+        Unk1C8Value* summary = fn_6_8180(&cache->m_map, cache->m_reading);
+        static_cast<Unk1C8Base&>(*summary) = fn_6_49E4(static_cast<muCollection*>(m_work->m_collection));
+        summary->m_unk14 = true;
+        reinterpret_cast<SummaryCache*>(m_work->m_unk1C8)->m_reading.clear();
+        unk_2528(m_work->m_numFiles, m_work->m_curMedia);
     }
 }

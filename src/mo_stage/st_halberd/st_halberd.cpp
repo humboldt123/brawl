@@ -950,12 +950,14 @@ void stHalberd::updateArmPos(float deltaFrame) {
         dir.m_x *= len;
         dir.m_y *= len;
         dir.m_z *= len;
-        Vec3f hand(shoulder.m_x + dir.m_x, shoulder.m_y + dir.m_y, shoulder.m_z + dir.m_z);
+        Vec3f hand;
+        hand = shoulder + dir;
         for (u8 i = 0; i < 1; i++) {
         mtx(&m_mtxHand[i])->setIdentity();
     }
         mtx(&m_mtxHand[0])->setTrans(hand.m_x, hand.m_y, hand.m_z);
-        Vec3f whole(hand.m_x - shoulder.m_x, hand.m_y - shoulder.m_y, hand.m_z - shoulder.m_z);
+        Vec3f whole;
+        whole = hand - shoulder;
         float dist = whole.length();
         float step = (dist - 10.0f) / 13.0f;
         float sag = 275.0f - (dist - 10.0f);
@@ -968,7 +970,8 @@ void stHalberd::updateArmPos(float deltaFrame) {
         Vec3f prev(shoulder.m_x, shoulder.m_y, shoulder.m_z);
         for (u8 i = 0; i < 12; i++) {
             int n = i + 1;
-            Vec3f along(hand.m_x - shoulder.m_x, hand.m_y - shoulder.m_y, hand.m_z - shoulder.m_z);
+            Vec3f along;
+            along = hand - shoulder;
             float reach = step * n;
             along.normalize();
             along.m_x *= reach;
@@ -976,14 +979,16 @@ void stHalberd::updateArmPos(float deltaFrame) {
             along.m_z *= reach;
             float frac = static_cast<float>(n) / 13.0f;
             int idx = static_cast<int>(32768.0f * frac);
-            Vec3f point(shoulder.m_x + along.m_x, shoulder.m_y + along.m_y, shoulder.m_z + along.m_z);
+            Vec3f point;
+            point = shoulder + along;
             float sine = nw4r::math::SinFIdx(static_cast<float>(static_cast<s16>(idx)) * (1.0f / 256.0f));
             point.m_y = (shoulder.m_y + sag * sine) + (hand.m_y - shoulder.m_y) * frac;
             Matrix* joint = mtx(&m_mtxJoint[i]);
             joint->setIdentity();
             joint->setTrans(point.m_x, point.m_y, point.m_z);
             mtx(&m_mtx[6])->mul(joint, joint);
-            Vec3f seg(point.m_x - prev.m_x, point.m_y - prev.m_y, point.m_z - prev.m_z);
+            Vec3f seg;
+            seg = point - prev;
             float segLen = seg.length();
             Vec3f scale(1.0f, 1.0f, segLen / 22.0f);
             seg.normalize();
@@ -1004,7 +1009,8 @@ void stHalberd::updateArmPos(float deltaFrame) {
             mtx(&m_mtx[6])->mul(bone, bone);
             prev = point;
         }
-        Vec3f seg(hand.m_x - prev.m_x, hand.m_y - prev.m_y, hand.m_z - prev.m_z);
+        Vec3f seg;
+        seg = hand - prev;
         float segLen = seg.length();
         Vec3f scale(1.0f, 1.0f, segLen / 22.0f);
         seg.normalize();

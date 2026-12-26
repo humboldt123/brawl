@@ -1,3 +1,4 @@
+#define GF_SEQUENCE_PURE_VIRTUALS // opt-in: see include/gf/gf_scene.h
 #include <gf/gf_scene.h>
 #include <gm/gm_global.h>
 #include <mu/menu.h>

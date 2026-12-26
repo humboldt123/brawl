@@ -92,13 +92,13 @@ mo_adv_stage/gr_adventure_barrel_cannon.cpp:
 	.text       start:0x0001A610 end:0x0001C014
 	.ctors      start:0x00000028 end:0x0000002C
 	.rodata     start:0x00000280 end:0x000002D0
-	.data       start:0x000046B0 end:0x00004BF0
+	.data       start:0x000046B0 end:0x00004C00
 	.bss        start:0x00000B58 end:0x00000C88
 
 mo_adv_stage/gr_adventure_block_mng.cpp:
 	.text       start:0x0001C014 end:0x000220F8
 	.rodata     start:0x000002D0 end:0x00000300
-	.data       start:0x00004BF0 end:0x00005CD0
+	.data       start:0x00004C00 end:0x00005CD0
 	.bss        start:0x00000C88 end:0x00000CB8
 
 mo_adv_stage/gr_adventure_block_pos_sympathetic.cpp:

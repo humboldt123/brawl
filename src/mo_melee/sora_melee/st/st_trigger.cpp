@@ -114,7 +114,8 @@ extern "C" {
 // Names come from the module map only by address.
 u32 fn_27_263AD0(Yakumono* yakumono, int index);
 void fn_27_263A48(Yakumono* yakumono, bool sleep);
-int fn_40_13340(stTriggerEnemyCreator* creator, u32 createId, int message);
+// HYPOTHESIS: the list holds stActTriggerEnemyPop objects, seen here through stTriggerEnemyCreator.
+int updateCallBack__20stActTriggerEnemyPopFUlUl(stTriggerEnemyCreator* creator, u32 createId, int message);
 bool fn_40_13840(stTriggerEnemyCreator* creator);
 int fn_40_138F0(stTriggerEnemyCreator* creator, int kindId, void* desc);
 bool fn_40_F8E0(stTriggerItemCreator* creator, u32 genId, void* result);
@@ -308,7 +309,7 @@ void stTriggerMng::enemyMessageCallback(u32 createId, int message) {
     stTriggerMng* manager = g_stTriggerMng;
     if (manager != NULL) {
         for (u32 i = 0; i < manager->m_enemyCreateNum; i++) {
-            fn_40_13340(manager->m_enemyCreateList[i], createId, message);
+            updateCallBack__20stActTriggerEnemyPopFUlUl(manager->m_enemyCreateList[i], createId, message);
         }
     }
 }

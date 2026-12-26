@@ -572,6 +572,7 @@ extern "C" int isSkipOff__14tySealListTaskFv(MenuMain* self) {
 #define TY_SEAL_LIST_TASK_IMPL
 #include <ty/ty_seal_listmng.h>
 #include <nw4r/g3d/g3d_scnmdl.h>
+#include <nw4r/g3d/g3d_scnmdlexpand.h>
 
 // HYPOTHESIS: expand the opaque task storage from ty/ty_seal_list.h locally.
 // The page offsets and counts have 1000 entries each. Two pages share the 32 models.
@@ -587,8 +588,18 @@ public:
     u8 unk5C;
     u8 unk5D[0x108 - 0x5D];
     s32 unk108;
+    // HYPOTHESIS: the record that tySealListDataManager::getSealDataId returns.
     struct {
-        u8 unk0[0x52];
+        u32 unk0;               // the id that the data manager takes
+        u8 unk4[8];
+        u32 unkC;               // the line of the name in the message file of unk52D0
+        u8 unk10[0x18];
+        u8 unk28;
+        u8 unk29[3];
+        u32 unk2C;              // the line of the effect in the message file of unk52C8
+        float unk30;            // the number that is added to that line
+        float unk34;            // 0: the line is shown without the number
+        u8 unk38[0x1A];
         s16 unk52;
         s16 unk54;
         s16 unk56;
@@ -613,7 +624,8 @@ public:
     MuObject* unk519C[8];
     MuObject* unk51BC[32];
     MuObject* unk523C[32];
-    u8 unk52BC[0xC];
+    nw4r::g3d::ScnMdlExpand* unk52BC[2];
+    u8 unk52C4[4];
     MuMsg* unk52C8;
     u32 unk52CC;
     MuMsg* unk52D0;
@@ -648,6 +660,10 @@ static_assert(sizeof(tySealListTask) == 0x5418, "Class is the wrong size!");
 extern "C" MuAnimNameData lbl_2_data_154C;
 extern "C" MuAnimNameData lbl_2_data_15F4;
 extern "C" const char lbl_2_data_17B0[];
+
+// BYTES: these are called with one argument; the mangled names have three.
+extern "C" int exchangeGmCharacterKindToMuCharKind__6muMenuFiii(int kind);
+extern "C" bool isCharUsable__6muMenuFiii(int kind);
 
 void tySealListTask::processAnim() {
     u32 i;
@@ -987,10 +1003,15 @@ void tySealListTask::calcSeal() {
     }
 }
 
+static inline void setDrawPriority(MuObject* object, int priority) {
+    object->m_scnMdl->SetPriorityDrawOpa(priority);
+    object->m_scnMdl->SetPriorityDrawXlu(priority);
+}
+
 bool tySealListTask::selectSeal(int direction) {
-    u32 best = 0;
-    Vec2f axis, delta, origin;
+    Vec2f axis, origin;
     u32 count = unk4194[unk108] + unk4194[unk108 + 1];
+    u32 best = 0;
     bool first = true;
     float bestScore;
     origin.m_y = unk314[unk54 + unk31F4[unk108]].m_y;
@@ -1000,8 +1021,8 @@ bool tySealListTask::selectSeal(int direction) {
             continue;
         }
         const Vec3f& pos = unk314[i + unk31F4[unk108]];
-        pos.xy()->sub(&origin, &delta);
-        float distance = 0.5f * delta.length();
+        Vec2f delta(pos.m_x - origin.m_x, pos.m_y - origin.m_y);
+        float distance = delta.length() / 2.0f;
         delta.normalize();
         switch (direction) {
         case 0:
@@ -1067,23 +1088,98 @@ bool tySealListTask::selectSeal(int direction) {
             } else {
                 float score = (delta.m_x * axis.m_x + delta.m_y * axis.m_y) / distance;
                 if (score > bestScore) {
-                    bestScore = score;
                     best = i;
+                    bestScore = score;
                 }
             }
             break;
         }
     }
     if (!first) {
-        MuObject* selected = unk51BC[unk54];
-        selected->m_scnMdl->SetPriorityDrawOpa(19);
-        selected->m_scnMdl->SetPriorityDrawXlu(19);
+        setDrawPriority(unk51BC[unk54], 19);
         unk54 = best;
         drawSealData();
         g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         return true;
     }
     return false;
+}
+
+// Shows the texts of the selected sticker: its number, name, effect, how many there are, who can use it, and the page numbers.
+void tySealListTask::drawSealData() {
+    char text[256];
+    char texName[64];
+    char total[32];
+    char node[8];
+    int length;
+
+    jj_10EC0::numberPrint__14tySealListTaskFv(this, text, unk54 + unk31F4[unk108] + 1, 4);
+    jj_10EC0::numberPrint__14tySealListTaskFv(this, total, unk5160, -1);
+    sprintf(text, "%s%s%s", text, jj_10EC0::lbl_2_data_878[10], total);
+    unk52D0->printf(0, text);
+    unk52C8->printIndex(6, unk10C[unk54]->unkC, unk52D0->getBinary());
+
+    if (0.0f == unk10C[unk54]->unk34) {
+        unk52C8->printIndex(7, unk10C[unk54]->unk2C);
+    } else {
+        memset(text, 0, sizeof(text));
+        const char* line = unk52C8->getMsgData(unk10C[unk54]->unk2C, &length);
+        memcpy(text, line, length);
+        int size = sprintf(text, "%s %d", text, (int)unk10C[unk54]->unk30);
+        unk52C8->printData(7, text, size);
+    }
+
+    sprintf(text, "%d", unk4C->unk14[unk4C->unk7E4[unk54 + unk31F4[unk108]]]);
+    unk52C8->printf(8, text);
+
+    u32 numChara = unk4C->getPutCharaNum(unk10C[unk54]->unk0);
+    if (numChara <= 5) {
+        u32 shown = 0;
+        for (u32 i = 0; i < numChara; i++) {
+            int chara = unk4C->getPutCharaNo(unk10C[unk54]->unk0, i);
+            if (isCharUsable__6muMenuFiii(exchangeGmCharacterKindToMuCharKind__6muMenuFiii(chara))) {
+                sprintf(node, "pos%02d", shown + 2);
+                unk52BC[0]->PushBack(unk5170[i + 3]->m_scnMdl, node);
+                MuObject* stock = unk5170[i + 3];
+                u32 priority = i + 19;
+                stock->m_scnMdl->SetPriorityDrawOpa(priority);
+                stock->m_scnMdl->SetPriorityDrawXlu(priority);
+                int frame;
+                if (chara == 29) {
+                    frame = 271;
+                } else {
+                    frame = (u32)(float)(muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeGmCharacterKind2MuStockchkind(chara)) * 10 + 1);
+                }
+                sprintf(texName, "InfStc.%03d", frame);
+                MuObject* icon = unk5170[i + 3];
+                icon->changeMaterialTex(icon->m_resMdl.GetResMat("yesno_lambert87")->m_id, texName, &unk5358);
+                shown++;
+            }
+        }
+        for (; shown < 5; shown++) {
+            unk52BC[0]->Remove(unk5170[shown + 3]->m_scnMdl);
+        }
+        unk52C8->printIndex(9, 98);
+    } else {
+        for (u32 i = 0; i < 5; i++) {
+            unk52BC[0]->Remove(unk5170[i + 3]->m_scnMdl);
+        }
+        unk52C8->printf(9, "");
+    }
+
+    jj_10EC0::numberPrint__14tySealListTaskFv(this, text, unk108 + 1, -1);
+    unk52D0->printf(1, text);
+    jj_10EC0::numberPrint__14tySealListTaskFv(this, text, unk108 + 2, -1);
+    unk52D0->printf(2, text);
+    setLineMdl();
+
+    unk4C->unk2724[unk4C->unk7E4[unk54 + unk31F4[unk108]]] = false;
+    unk523C[unk54]->setFrameVisible(0.0f);
+    if (unk10C[unk54]->unk28 == 1) {
+        unk5170[2]->setFrameVisible(1.0f);
+    } else {
+        unk5170[2]->setFrameVisible(0.0f);
+    }
 }
 
 void tySealListTask::drawSealPage() {
@@ -1143,4 +1239,105 @@ void tySealListTask::setLineMdl() {
     MuObject* selected = unk51BC[unk54];
     selected->m_scnMdl->SetPriorityDrawOpa(21);
     selected->m_scnMdl->SetPriorityDrawXlu(21);
+}
+
+// The animation names that initMdlData sets.
+extern "C" MuAnimNameData lbl_2_data_13F8[];
+extern "C" MuAnimNameData lbl_2_data_1510[];
+extern "C" MuAnimNameData lbl_2_data_1578;
+extern "C" MuAnimNameData lbl_2_data_158C[];
+extern "C" MuAnimNameData lbl_2_data_15B4[];
+
+// Makes the models of the list, and sets up their animations and the lines of the texts.
+void tySealListTask::initMdlData() {
+    u32 i;
+    unk5168 = MuObject::create(&unk52D4, "MenSealBg_TopN", 16, nullptr, Heaps::MenuInstance);
+    unk516C = MuObject::create(&unk52D4, "MenSealPanel_TopN", 17, nullptr, Heaps::MenuInstance);
+    unk5170[0] = MuObject::create(&unk52D4, "MenSealPage1_TopN", 18, nullptr, Heaps::MenuInstance);
+    unk5170[1] = MuObject::create(&unk52D4, "MenSealPage2_TopN", 18, nullptr, Heaps::MenuInstance);
+    unk5170[2] = MuObject::create(&unk52D4, "MenSealRare_TopN", 19, nullptr, Heaps::MenuInstance);
+    for (i = 0; i < 5; i++) {
+        unk5170[i + 3] = MuObject::create(&unk52D4, "InfStockface_TopN", 19, &unk5358, Heaps::MenuInstance);
+    }
+    unk5170[8] = MuObject::create(&unk52D4, "MenSealSel_TopN", 24, nullptr, Heaps::MenuInstance);
+    unk5170[9] = MuObject::create(&unk52D4, "MenSealSelcursor_TopN", 25, nullptr, Heaps::MenuInstance);
+    unk5198 = MuObject::create(&unk52D4, "MenSealCursor_TopN", 23, nullptr, Heaps::MenuInstance);
+    for (i = 0; i < 8; i++) {
+        unk519C[i] = MuObject::create(&unk52D4, "MenSealLine_TopN", 20, nullptr, Heaps::MenuInstance);
+    }
+    for (i = 0; i < 32; i++) {
+        unk51BC[i] = MuObject::create(&unk52D4, "MenSealSeal_TopN", 19, nullptr, Heaps::MenuInstance);
+        unk523C[i] = MuObject::create(&unk52D4, "MenSealNew_TopN", 22, nullptr, Heaps::MenuInstance);
+    }
+
+    // The models that others are attached to: the panel (unk516C) and the window of the order (unk5170[8]).
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuResource);
+    int capacities[2] = { 12, 1 };
+    int models[2] = { 1, 10 };
+    for (i = 0; i < 2; i++) {
+        u32 size;
+        unk52BC[i] = nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, capacities[i], (&unk5168)[models[i]]->m_scnMdl);
+    }
+    unk52BC[1]->PushBack(unk5170[9]->m_scnMdl, "pos00");
+    unk52BC[0]->PushBack(unk5170[2]->m_scnMdl, "pos20");
+    unk40->scene->Insert(unk40->scene->sceneItemsCount, unk5168->m_scnMdl);
+    unk40->scene->Insert(unk40->scene->sceneItemsCount, unk52BC[0]);
+    unk40->scene->Insert(unk40->scene->sceneItemsCount, unk52BC[1]);
+
+    unk5170[8]->setAnimName(&lbl_2_data_13B0[0], false);
+    unk5170[9]->setAnimName(&lbl_2_data_13F8[1], false);
+    unk5170[9]->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
+    unk5170[9]->setAnimName(&lbl_2_data_13F8[0], false);
+    unk516C->setAnimName(&lbl_2_data_1438[4], false);
+    unk516C->setUpdateRateFlg(0.0f, 0x17);
+    unk5170[2]->setAnimName(&lbl_2_data_15B4[1], false);
+    unk5170[2]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+    for (i = 0; i < 32; i++) {
+        unk51BC[i]->setAnimName(&lbl_2_data_158C[1], false);
+        unk51BC[i]->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
+    }
+    for (i = 0; i < 32; i++) {
+        unk523C[i]->setAnimName(&lbl_2_data_1510[1], false);
+        unk523C[i]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+        unk523C[i]->setAnimName(&lbl_2_data_1510[0], false);
+    }
+    for (i = 0; i < 5; i++) {
+        unk5170[i + 3]->setAnimName(&lbl_2_data_1578, false);
+    }
+
+    for (i = 0; i <= 5; i++) {
+        unk52C8->attachScnMdlSimple(i, unk5170[9]->m_sceneModel, i, 1.0f / 16.0f);
+        unk52C8->setAlignMode(i, MuMsg::Align_Center);
+        unk52C8->setFontColor(i, 0, 0, 0, 255);
+        unk52C8->setFontWidthModeAuto(i);
+        unk52C8->printIndex(i, i + 92);
+    }
+    unk52C8->attachScnMdlSimple(6, unk516C->m_sceneModel, 1, 1.0f / 14.0f);
+    unk52C8->setAlignMode(6, MuMsg::Align_Left);
+    unk52C8->setFontColor(6, 22, 91, 22, 255);
+    unk52C8->setFontWidthModeAuto(6);
+    unk52C8->attachScnMdlSimple(7, unk516C->m_sceneModel, 2, 1.0f / 16.0f);
+    unk52C8->setAlignMode(7, MuMsg::Align_Left);
+    unk52C8->setFontColor(7, 22, 91, 22, 255);
+    unk52C8->setFontWidthModeAuto(7);
+    unk52C8->attachScnMdlSimple(8, unk516C->m_sceneModel, 5, 1.0f / 16.0f);
+    unk52C8->setAlignMode(8, MuMsg::Align_Right);
+    unk52C8->setFontColor(8, 0, 0, 0, 255);
+    unk52C8->setFontWidthModeAuto(8);
+    unk52C8->attachScnMdlSimple(9, unk516C->m_sceneModel, 6, 1.0f / 16.0f);
+    unk52C8->setAlignMode(9, MuMsg::Align_Center);
+    unk52C8->setFontColor(9, 45, 61, 46, 255);
+    unk52C8->setFontWidthModeAuto(9);
+    unk52D0->attachScnMdlSimple(0, unk516C->m_sceneModel, 0, 1.0f / 16.0f);
+    unk52D0->setAlignMode(0, MuMsg::Align_Right);
+    unk52D0->setFontColor(0, 190, 120, 92, 255);
+    unk52D0->setFontType(0, 1);
+    unk52D0->setFontWidthModeAuto(0);
+    for (i = 1; i < 3; i++) {
+        unk52D0->attachScnMdlSimple(i, unk516C->m_sceneModel, i + 2, 1.0f / 14.0f);
+        unk52D0->setAlignMode(i, MuMsg::Align_Center);
+        unk52D0->setFontColor(i, 148, 148, 148, 255);
+        unk52D0->setFontType(i, 1);
+        unk52D0->setFontWidthModeAuto(i);
+    }
 }

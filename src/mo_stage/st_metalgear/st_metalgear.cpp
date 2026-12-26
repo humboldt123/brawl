@@ -480,18 +480,17 @@ void stMetalgear::update(float deltaFrame) {
     updateSearch(deltaFrame);
 }
 
+// HYPOTHESIS: an inline setter of a position (the original reads both values before it stores them).
+static inline void metalgearSetPos(Vec3f& pos, float x, float y, float z) {
+    pos.m_x = x;
+    pos.m_y = y;
+    pos.m_z = z;
+}
+
 void stMetalgear::updateLimit() {
     CameraController* camera = CameraController::getInstance();
-    Vec3f rangeMin;
-    rangeMin.m_x = camera->unk158;
-    rangeMin.m_y = camera->unk160;
-    rangeMin.m_z = 0.0f;
-    m_cameraRange[0] = rangeMin;
-    Vec3f rangeMax;
-    rangeMax.m_x = camera->unk15C;
-    rangeMax.m_y = camera->unk164;
-    rangeMax.m_z = 0.0f;
-    m_cameraRange[1] = rangeMax;
+    metalgearSetPos(m_cameraRange[0], camera->unk158, camera->unk160, 0.0f);
+    metalgearSetPos(m_cameraRange[1], camera->unk15C, camera->unk164, 0.0f);
 }
 
 // The metalgear is chosen once: a time that it waits to come (and one that it stays), then it leaves when the fighters
@@ -760,13 +759,14 @@ bool stMetalgear::isMetalgear() {
         memset(playerNo, 0, 4);
         memset(unk33, 0, 4);
         memset(damage, 0, 8);
-        u8 count = 0;
         u8 valid = 0;
-        for (u32 i = 0; i < 4; i++) {
-            int entryId = g_ftManager->getEntryId(i & 0xFF);
+        u8 count = 0;
+        u8 i;
+        for (i = 0; i < 4; i++) {
+            int entryId = g_ftManager->getEntryId(i);
             if (g_ftManager->isValidEntryId(entryId)) {
                 stMetalgearResultView* info =
-                    &reinterpret_cast<stMetalgearResultView*>(resultInfo)[melee->m_playersInitData[i & 0xFF].m_playerNo];
+                    &reinterpret_cast<stMetalgearResultView*>(resultInfo)[melee->m_playersInitData[i].m_playerNo];
                 Fighter* fighter = g_ftManager->getFighter(entryId, -1);
                 if (fighter != NULL && info->unk2E == 1) {
                     playerNo[count] = i;
@@ -810,7 +810,8 @@ bool stMetalgear::isMetalgear() {
         }
         return false;
     }
-    default:
+    // MATCH-ONLY: the empty case gives the original's compare tree.
+    case 0:
         break;
     }
     if (getFrameRuleTime() == 0.0f) {
@@ -871,39 +872,34 @@ bool stMetalgear::startAppear() {
             out++;
         }
     }
-    bool result;
-    if (foundSnake) {
-        if (count == 0) {
-            result = false;
-        } else {
-            u32 last = count - 1;
-            for (int n = 0; n < 0x20; n++) {
-                u32 a = randi(count);
-                if (a >= last) {
-                    a = last;
-                }
-                u32 b = randi(count);
-                if (b >= last) {
-                    b = last;
-                }
-                int tmp = ids[a];
-                ids[a] = ids[b];
-                ids[b] = tmp;
-            }
-            if (ids[0] == 0x29) {
-                result = false;
-            } else {
-                if (m_appearTask != NULL) {
-                    m_appearTask->start(ids[0]);
-                }
-                m_appearStarted = 1;
-                result = true;
-            }
-        }
-    } else {
-        result = false;
+    if (!foundSnake) {
+        return false;
     }
-    return result;
+    if (count == 0) {
+        return false;
+    }
+    u32 last = count - 1;
+    for (int n = 0; n < 0x20; n++) {
+        u32 a = randi(count);
+        if (a >= last) {
+            a = last;
+        }
+        u32 b = randi(count);
+        if (b >= last) {
+            b = last;
+        }
+        int tmp = ids[a];
+        ids[a] = ids[b];
+        ids[b] = tmp;
+    }
+    if (ids[0] == 0x29) {
+        return false;
+    }
+    if (m_appearTask != NULL) {
+        m_appearTask->start(ids[0]);
+    }
+    m_appearStarted = 1;
+    return true;
 }
 
 void stMetalgear::endAppear() {

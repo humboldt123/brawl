@@ -39,7 +39,7 @@ int muSelCharTask::getSelCharType() {
 }
 
 // The handicap setting of the rules.
-u8 muSelCharTask::getGlobalHandiType() {
+int muSelCharTask::getGlobalHandiType() {
     return g_GameGlobal->m_setRule->m_handicap;
 }
 
@@ -459,6 +459,84 @@ u8 muSelCharTask::isEntried2P() {
     return m_isEntried2P;
 }
 
+// HYPOTHESIS: 6 and 15 are the two kinds of the Target Test.
+static inline bool isSelCharTypeTarget(int type) {
+    bool isTarget;
+    if (type == 6 || type == 15) {
+        isTarget = true;
+    } else {
+        isTarget = false;
+    }
+    return isTarget;
+}
+
+static inline bool isSelCharTypeKumite(int type) {
+    bool isKumite;
+    if (type == 9 || type == 13) {
+        isKumite = true;
+    } else {
+        isKumite = false;
+    }
+    return isKumite;
+}
+
+static inline bool isSelCharTypeHomerun(int type) {
+    bool isHomerun;
+    if (type == 8 || type == 14) {
+        isHomerun = true;
+    } else {
+        isHomerun = false;
+    }
+    return isHomerun;
+}
+
+// Creates the texts of the screen: the rule, the kind of the Multi-Man Brawl, the five lines of the high scores and the message of
+// the Wi-Fi modes.
+void muSelCharTask::initMsg(void* msgData) {
+    MuMsg* msg = MuMsg::create(3, Heaps::MenuInstance, Heaps::MenuResource);
+    m_highScoreMsg = msg;
+    msg->allocMsgBuf(0x100, 8);
+    msg->setMsgData(msgData);
+    u32 bone;
+    switch (getRuleDispType()) {
+    case 0:
+        bone = 0;
+        break;
+    case 1:
+        bone = 2;
+        break;
+    case 3:
+        bone = 1;
+        break;
+    default:
+        bone = 0;
+        break;
+    }
+    msg->attachScnMdlSimple(0, m_objs[Obj_Rule]->m_sceneModel, bone, 0.0625f);
+    int type = getSelCharType();
+    if (getSelCharTypeGroup(type) == 1 || isSelCharTypeTarget(type) || isSelCharTypeKumite(type) || isSelCharTypeHomerun(type)) {
+        MuObject* highScore = m_objs[176];
+        float fontSize = 1.0f / 24.0f;
+        u32 line;
+        int i;
+        for (i = 0; i < 5; i++) {
+            line = i + 2;
+            msg->attachScnMdlSimple(line, highScore->m_sceneModel, i, fontSize);
+            msg->setFontColor(line, 106, 106, 106, 255);
+            msg->setAlignMode(line, MuMsg::Align_Right);
+            msg->setFontWidthModeFixed(line, 22.0f);
+            msg->setHSpace(line, 2.0f);
+            msg->setFontType(line, 0);
+        }
+        if (isSelCharTypeKumite(getSelCharType())) {
+            msg->attachScnMdlSimple(1, m_objs[Obj_KumiteRule]->m_sceneModel, 0, 0.0625f);
+        }
+    }
+    if (isSelCharTypeOnline(getSelCharType())) {
+        msg->attachScnMdlSimple(7, m_objs[187]->m_sceneModel, 0, 0.0625f);
+    }
+}
+
 muSelCharCoin* muSelCharTask::getCoin(int areaIdx) {
     return m_selCharPlayerAreas[areaIdx]->m_selCharCoin;
 }
@@ -517,60 +595,6 @@ void muSelCharCBCalcWorld::ExecCallback_CALC_WORLD(nw4r::g3d::ScnObj::Timing tim
     }
 }
 
-// Which part of the screen a height is in.
-int muSelCharTask::getScreenArea(Vec2f pos) {
-    if (pos.m_y >= 16.0f) {
-        return 0;
-    }
-    if (pos.m_y < -5.4f) {
-        return 2;
-    }
-    return 1;
-}
-
-void muSelCharTask::setReadyButtonDecided() {
-    m_objs[Obj_ReadyButton]->changeAnimN(3, 0x11, true, false);
-}
-
-void muSelCharTask::clickHomerunRule() {
-    m_objs[Obj_HomerunRule]->changeAnimN(3, 1, true, false);
-}
-
-void muSelCharTask::clickKumiteRule() {
-    m_objs[Obj_KumiteRule]->changeAnimN(3, 1, true, false);
-}
-
-// Clears the five lines of the high score.
-void muSelCharTask::eraseAllHighScore() {
-    for (int i = 0; i < 5; i++) {
-        m_highScoreMsg->printf(i + 2, "");
-    }
-}
-
-// Called out of line from the total high-score screen.
-#pragma dont_inline on
-void muSelCharTask::eraseHighScore(u32 msgIndex) {
-    m_highScoreMsg->printf(msgIndex, "");
-}
-#pragma dont_inline reset
-
-// Takes the picture of one of the two characters of a pair off the high score.
-// Called out of line from the pair high-score screens.
-#pragma dont_inline on
-void muSelCharTask::eraseHighScorePairChar(int pairIdx) {
-    static const int sPairCharObj[] = { 178, 179 };
-    m_highScoreExpand->Remove(m_objs[sPairCharObj[pairIdx]]->m_sceneModel);
-}
-#pragma dont_inline reset
-
-void muSelCharTask::addObj(int obj) {
-    m_scnGroup->Insert(m_scnGroup->sceneItemsCount, m_objs[obj]->m_sceneModel);
-}
-
-void muSelCharTask::removeObj(int obj) {
-    m_scnGroup->Remove(m_objs[obj]->m_sceneModel);
-}
-
 // The area of the player whose hand holds the number of a rule (-1: none).
 int muSelCharTask::findRuleNumHoldPlayer() {
     for (int i = 0; i < m_numPlayerAreas; i++) {
@@ -581,133 +605,6 @@ int muSelCharTask::findRuleNumHoldPlayer() {
     return -1;
 }
 
-// Lets the rules screen take the controls (or not).
-void muSelCharTask::setRuleControlEnable(u8 enable) {
-    m_ruleControlEnable = enable;
-    if (m_ruleTask) {
-        m_ruleTask->setCtrlFlg(enable ? 0xFF : 0);
-    }
-}
-
-// The place of a character in the list of the screen (-1: not on the screen). The characters that share a picture (the two
-// forms of a character, the Pokemon Trainer and his Pokemon) are found by the first of them.
-int muSelCharTask::getCharListIdx(int charKind) {
-    int i;
-    int idx = -1;
-    for (i = 0; i < m_charListNum; i++) {
-        int kind = m_charList[i];
-        switch (charKind) {
-        case 3:
-        case 4:
-            if (kind == 3) {
-                idx = i;
-            }
-            break;
-        case 14:
-        case 15:
-            if (kind == 14) {
-                idx = i;
-            }
-            break;
-        case 27:
-        case 28:
-        case 29:
-        case 30:
-            if (kind == 27) {
-                idx = i;
-            }
-            break;
-        default:
-            if (kind == charKind) {
-                idx = i;
-            }
-            break;
-        }
-        if (idx >= 0) {
-            break;
-        }
-    }
-    return idx;
-}
-
-// The center of the picture of a character.
-bool muSelCharTask::getFacePos(Vec2f* pos, int charKind) {
-    Rect2D rect;
-    if (!getFaceRect(&rect, charKind)) {
-        return false;
-    }
-    pos->m_x = (rect.m_right + rect.m_left) / 2.0f;
-    pos->m_y = (rect.m_down + rect.m_up) / 2.0f;
-    return true;
-}
-
-// The corners of the picture of a character.
-bool muSelCharTask::getFaceRect(Rect2D* rect, int charKind) {
-    int idx = getCharListIdx(charKind);
-    if (idx < 0) {
-        return false;
-    }
-    m_objs[Obj_FaceBase + idx]->getRect3D(rect, "colL", "colR");
-    return true;
-}
-
-// Puts the cursor (the number of a player on a coin) on the picture of a character.
-void muSelCharTask::setCursor(int charKind, MuObject* cursor) {
-    cursor->m_sceneModel->DetachFromParent();
-    int idx = getCharListIdx(charKind);
-    if (idx >= 0) {
-        m_expands[Expand_FaceBase + idx]->PushBack(cursor->m_sceneModel, "rotN");
-    }
-}
-
-void muSelCharTask::dispCanceled() {
-    MuObject* obj = m_objs[2];
-    obj->setFrameMatCol(15.0f);
-    obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
-}
-
-void muSelCharTask::setReadyButtonPointed(u8 pointed) {
-    if (m_readyButtonPointed != pointed) {
-        if (m_readyState == 2) {
-            m_objs[Obj_ReadyButton]->changeAnimN(pointed ? 2 : 1, 0x11, true, false);
-        }
-        m_readyButtonPointed = pointed;
-    }
-}
-
-void muSelCharTask::setVisibleDiff(bool visible) {
-    m_scnGroup->Remove(m_diffExpand);
-    if (visible) {
-        m_scnGroup->Insert(m_scnGroup->sceneItemsCount, m_diffExpand);
-    }
-}
-
-void muSelCharTask::setVisibleStock(bool visible) {
-    m_scnGroup->Remove(m_stockExpand);
-    if (visible) {
-        m_scnGroup->Insert(m_scnGroup->sceneItemsCount, m_stockExpand);
-    }
-}
-
-// The level of the computers: the arrows only when there is more than one level.
-void muSelCharTask::initDiffObj() {
-    nw4r::g3d::ScnMdlExpand* expand = m_diffExpand;
-    if (m_maxDiff > 1) {
-        expand->PushBack(m_objs[Obj_DiffUp]->m_sceneModel, "pos00");
-        expand->PushBack(m_objs[Obj_DiffDown]->m_sceneModel, "pos01");
-    }
-    m_objs[Obj_DiffLevel]->setFrameVisible(m_maxDiff);
-    if (getSelCharType() == 7) {
-        m_objs[Obj_DiffLevel]->setFrameTex(1.0f);
-    }
-}
-
-void muSelCharTask::initStockObj() {
-    nw4r::g3d::ScnMdlExpand* expand = m_stockExpand;
-    expand->PushBack(m_objs[Obj_StockUp]->m_sceneModel, "pos00");
-    expand->PushBack(m_objs[Obj_StockDown]->m_sceneModel, "pos01");
-}
-
 // HYPOTHESIS: the priorities of the coins are read and not used (the order is not changed any more).
 void muSelCharTask::arrangeCoinPrio(int areaIdx) {
     for (int i = 0; i < m_numPlayerAreas; i++) {
@@ -715,37 +612,6 @@ void muSelCharTask::arrangeCoinPrio(int areaIdx) {
             m_selCharPlayerAreas[i]->m_selCharCoin->getCoinDrawPrio();
         }
     }
-}
-
-// Whether a character is shown on the screen: 0 not at all, 1 as a picture that cannot be picked yet, 2 normally.
-// HYPOTHESIS: the meaning of the values and of the flag (it skips the test of the unlocked characters).
-int muSelCharTask::getCharApparState(int selchKind, bool refer) {
-    int charKind = exchangeMuSelchkindToMuCharKind__6muMenuFiii(selchKind);
-    if (!refer && !isCharUsable__6muMenuFiii(charKind)) {
-        return 0;
-    }
-    if (!isCharRefered__6muMenuFiii(charKind)) {
-        return 1;
-    }
-    return 2;
-}
-
-// The longest time of a battle in minutes (the shortest is 1 minute for kinds 1 and 0x12, 0 for no limit otherwise).
-int muSelCharTask::getRuleTimeMax() {
-    int max = 99;
-    if (getSelCharType() == 0x12) {
-        max = 60;
-    }
-    return max;
-}
-
-int muSelCharTask::getRuleTimeMin() {
-    switch (getSelCharType()) {
-    case 1:
-    case 0x12:
-        return 1;
-    }
-    return 0;
 }
 
 extern const int lbl_10_rodata_178[3];
@@ -775,61 +641,12 @@ void muSelCharTask::updateCharHighScore(int line, int selchKind, int difficulty)
     }
 }
 
-static const muSelCharTypeData sSelCharTypeData[] = {
-    { 0x0004, 1, 1, 0x10, 0, 0x0000, -1 },
-    { 0x0004, 5, 5, 0x10, 0, 0x0000, 8262 },
-    { 0x0004, 3, 3, 0x10, 0, 0x0000, 8262 },
-    { 0x0004, 1, 1, 0x10, 0, 0x0000, -1 },
-    { 0x00B4, 1, 1, 0x40, 1, 0x0000, 8240 },
-    { 0x00B4, 2, 14, 0x40, 2, 0x0000, 8241 },
-    { 0x00B4, 12, 13, 0x40, 3, 0x0000, 8243 },
-    { 0x00B4, 6, 7, 0x40, 4, 0x0000, 8245 },
-    { 0x00B4, 8, 9, 0x40, 5, 0x0000, 8246 },
-    { 0x00B4, 10, 11, 0x40, 6, 0x0000, 8262 },
-    { 0x00B4, 5, 5, 0x40, 12, 0x0000, 8244 },
-    { 0x00B4, 3, 4, 0x40, 0, 0x0000, 8262 },
-    { 0x0004, 1, 1, 0x30, 0, 0x0000, -1 },
-    { 0x00B7, 6, 6, 0x40, 6, 0x0000, 8262 },
-    { 0x00B7, 7, 7, 0x40, 5, 0x0000, 8246 },
-    { 0x00B7, 5, 5, 0x40, 3, 0x0000, 8243 },
-    { 0x00B7, 1, 1, 0x20, 0, 0x0000, 8247 },
-    { 0x00B7, 2, 2, 0x20, 0, 0x0000, 8248 },
-    { 0x00B7, 3, 3, 0x00, 0, 0x0000, 8262 },
-};
-
-const muSelCharTypeData* muSelCharTask::getSelCharTypeData(int selCharType) {
-    return &sSelCharTypeData[selCharType];
-}
-
-// The high score of a kind of the select screen; the Multi-Man Brawl (kinds 9 and 13) has one for each of its kinds.
-int muSelCharTask::getSelCharTypeHighScoreKind(int selCharType) {
-    static const u8 sKumiteHighScoreKind[] = { 6, 7, 8, 9, 10, 11 };
-    if (selCharType == 9 || selCharType == 13) {
-        return sKumiteHighScoreKind[m_kumiteType];
-    }
-    return getSelCharTypeData(selCharType)->m_highScoreKind;
-}
-
 int muSelCharHand::getMode(int* arg) {
     if (arg) {
         *arg = m_modeArg;
     }
     return m_mode;
 }
-
-extern const u8 lbl_10_rodata_2C8[0x28];
-
-void muSelCharTask::createWifiModel(nw4r::g3d::ResFile* resFile) {
-    createObjResFile(lbl_10_rodata_2C8, 5, resFile, nullptr, false);
-}
-
-extern MuAnimIdxData lbl_10_data_610[5][2];
-
-void muSelCharTask::dispDiffLevel(int level, bool enabled) {
-    lbl_10_data_610[level][!enabled].m_flags = 1;
-    m_objs[Obj_DiffLevel]->setAnimIdx(&lbl_10_data_610[level][!enabled], false);
-}
-
 
 muSelCharTask::muSelCharTask() :
     gfTask("muSelCharTask", Category_Menu, 0xF, 8, true), unk40(0), m_texResFile(nullptr), unk68(nullptr),
@@ -902,57 +719,6 @@ void muSelCharTask::sendSystemAllCharKind() {
     }
 }
 
-int muSelCharTask::getRuleDispType() {
-    int dispType = (getSelCharTypeData(getSelCharType())->m_unk4 >> 5) & 7;
-    if (m_unk5D0) {
-        dispType = 3;
-    }
-    if (getSelCharType() == 12 && isWifiGameMaster()) {
-        dispType = 0;
-    }
-    return dispType;
-}
-
-int muSelCharTask::getCollKindPlayerArea(Rect2D* rect, int* areaIdx, Vec2f* pos, int handAreaIdx) {
-    for (int i = 0; i < m_numPlayerAreas; i++) {
-        // HYPOTHESIS: the area takes the rectangle, the point and the area of the hand; its header still guesses other types.
-        int collKind = m_selCharPlayerAreas[i]->getCollKind((Vec2f*)rect, (int*)pos, (float*)handAreaIdx);
-        if (collKind) {
-            *areaIdx = i;
-            return collKind;
-        }
-    }
-    return 0;
-}
-
-void muSelCharTask::setRuleNumHoldCursorVisible(bool visible) {
-    MuObject* obj = m_objs[Obj_RuleNumHold];
-    m_scnGroup->Remove(obj->m_sceneModel);
-    if (visible) {
-        m_scnGroup->Insert(m_scnGroup->sceneItemsCount, obj->m_sceneModel);
-        obj->setFrameMatCol(0.0f);
-        obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(1.0f);
-    }
-}
-
-void muSelCharTask::setFaceIconMotion(int faceIdx, int motion) {
-    static MuAnimNameData sMotions[] = {
-        { 10.0f, 10.0f, 0, NULL, 0x11 },
-        { 0.0f, 9.0f, 0, NULL, 1 },
-        { 10.0f, 30.0f, 0, NULL, 0x10 },
-        { 10.0f, 20.0f, 0, NULL, 1 },
-    };
-    MuObject* obj = m_objs[Obj_FaceBase + faceIdx];
-    char animName[64];
-    const nw4r::g3d::ResMdlData* mdl = obj->m_resMdl.ptr();
-    strcpy(animName, mdl->m_toName != 0 ? reinterpret_cast<const char*>(mdl) + mdl->m_toName : NULL);
-    strcat(animName, "__0");
-    sMotions[motion].m_name = animName;
-    obj->setAnimName(&sMotions[motion], false);
-    obj->m_scnMdl->SetPriorityDrawOpa(0x49);
-    obj->m_scnMdl->SetPriorityDrawXlu(0x49);
-}
-
 int muSelCharTask::findFreeWiiControllerNo() {
     gfPadStatus status;
     for (int controller = 4; controller < 8; controller++) {
@@ -970,16 +736,6 @@ int muSelCharTask::findFreeWiiControllerNo() {
         }
     }
     return -1;
-}
-
-void muSelCharTask::dispWifiPrompt(u32 message) {
-    MuObject* obj = m_objs[187];
-    m_highScoreMsg->printIndex(7, message, NULL);
-    m_scnGroup->Remove(obj->m_sceneModel);
-    m_scnGroup->Insert(m_scnGroup->sceneItemsCount, obj->m_sceneModel);
-    obj->setFrameNode(0.0f);
-    obj->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
-    g_sndSystem->playSE((SndID)0x1EF3, -1, 0, 0, -1);
 }
 
 // Asks whether the player of the name joins the Wi-Fi battle.
@@ -1068,93 +824,6 @@ void muSelCharTask::wifiProc(int areaIdx) {
     }
 }
 
-int muSelCharTask::getCollCharKind(Vec2f* pos) {
-    for (int faceIdx = 0; faceIdx < m_charListNum; faceIdx++) {
-        Rect2D rect;
-        m_objs[Obj_FaceBase + faceIdx]->getRect3D(&rect, "colL", "colR");
-        if (rect.m_left <= pos->m_x && rect.m_right >= pos->m_x &&
-            rect.m_down <= pos->m_y && rect.m_up >= pos->m_y) {
-            return m_charList[faceIdx];
-        }
-    }
-    return 0x28;
-}
-
-void muSelCharTask::dispHighScoreDiffLevel(int level) {
-    MuObject* obj = m_objs[177];
-    nw4r::g3d::ScnMdlExpand* expand;
-    const char* node;
-    if (getSelCharType() == 7) {
-        expand = m_highScoreExpand;
-        node = "pos04";
-    } else {
-        expand = m_diffExpand;
-        node = "pos02";
-    }
-    expand->Remove(obj->m_sceneModel);
-    if (level >= 0) {
-        obj->setFrameVisible(level + 1);
-        expand->PushBack(obj->m_sceneModel, node);
-    }
-}
-
-extern char lbl_10_data_6E8[8];
-
-// Called out of line from the pair high-score screens.
-#pragma dont_inline on
-void muSelCharTask::setHighScoreStyle(int style) {
-    MuObject* object;
-    nw4r::g3d::ScnMdlExpand* expand = m_highScoreExpand;
-    object = m_objs[176];
-    m_scnGroup->Remove(expand);
-    if (style != 0) {
-        float frame = (float)style - 1.0f;
-        object->setFrameVisible(frame);
-        object->setFrameNode(frame);
-        m_scnGroup->Insert(m_scnGroup->sceneItemsCount, expand);
-    }
-}
-#pragma dont_inline reset
-
-void muSelCharTask::dispNumStock(int count, bool enabled) {
-    int index;
-    nw4r::g3d::ScnMdlExpand* expand = m_stockExpand;
-    lbl_10_data_610[count - 1][!enabled].m_flags = 3;
-    m_objs[167]->setAnimIdx(&lbl_10_data_610[count - 1][!enabled], false);
-    for (index = 0; index < 5; index++) {
-        expand->Remove(m_objs[168 + index]->m_sceneModel);
-    }
-    char node[8];
-    for (index = 0; index < count; index++) {
-        sprintf(node, lbl_10_data_6E8, index + 2);
-        expand->PushBack(m_objs[168 + index]->m_sceneModel, node);
-    }
-}
-
-int muSelCharTask::strcatHighScoreUnit(char* text, int capacity, int kind) {
-    int message = -1;
-    switch (kind) {
-    case 2:
-        if (g_GameGlobal->getLanguage() == 1) message = 26;
-        else message = 25;
-        break;
-    case 3: message = 27; break;
-    case 5: message = 28; break;
-    case 6: message = 29; break;
-    case 4: message = 30; break;
-    }
-    int length = strlen(text);
-    if (message >= 0) {
-        int size;
-        const char* unit = m_highScoreMsg->getMsgData(message, &size);
-        memcpy(text + length, unit, size);
-        length += size;
-        text[length] = 0;
-        length++;
-    }
-    return length;
-}
-
 int muSelCharTask::isWifiGameMaster() {
     u8 aid;
     muWifiInterfaceTask& wifi = *g_muWifiInterfaceTask;
@@ -1233,30 +902,6 @@ bool muSelCharTask::canWifiEntry() {
         }
     }
     return canEntry;
-}
-
-extern const u32 lbl_10_rodata_4F8[6];
-
-void muSelCharTask::dispKumiteRule(int type) {
-    int motion = 0;
-    m_highScoreMsg->printIndex(1, lbl_10_rodata_4F8[type], NULL);
-    int selCharType = getSelCharType();
-    int group;
-    if (isSelCharTypeIn(selCharType, 0, 4)) {
-        group = 0;
-    } else if (isSelCharTypeIn(selCharType, 4, 12)) {
-        group = 1;
-    } else {
-        bool inGroup = isSelCharTypeIn(selCharType, 12, 16);
-        group = 3;
-        if (inGroup) {
-            group = 2;
-        }
-    }
-    if (group == 2 && !isWifiGameMaster()) {
-        motion = 4;
-    }
-    m_objs[Obj_KumiteRule]->changeAnimN(motion, 0x10, false, false);
 }
 
 void muSelCharTask::wifiEntryPlayer() {
@@ -1399,45 +1044,6 @@ void muSelCharTask::setRuleNumStock(int count) {
     }
 }
 
-extern const u8 lbl_10_rodata_4F0[4][2];
-
-void muSelCharTask::appearHomerunRule() {
-    int rule = m_homerunRule;
-    int disabled = 0;
-    int type = getSelCharType();
-    int group;
-    if (isSelCharTypeIn(type, 0, 4)) group = 0;
-    else if (isSelCharTypeIn(type, 4, 12)) group = 1;
-    else {
-        bool inGroup = isSelCharTypeIn(type, 12, 16);
-        group = 3;
-        if (inGroup) group = 2;
-    }
-    if (group == 2 && !isWifiGameMaster()) disabled = 1;
-    int motion;
-    if (rule == 0) motion = lbl_10_rodata_4F0[disabled][0];
-    else motion = lbl_10_rodata_4F0[disabled][1];
-    m_objs[Obj_HomerunRule]->changeAnimN(motion, 0x10, false, false);
-    MuObject* object = m_objs[Obj_HomerunRule];
-    object->changeAnimN(2, 1, true, false);
-    m_scnGroup->Insert(m_scnGroup->sceneItemsCount, object->m_sceneModel);
-}
-
-// The rule button of the Multi-Man Brawl and the name of its kind. It cannot be touched on a Wi-Fi machine that does not
-// choose the rules.
-void muSelCharTask::appearKumiteRule() {
-    int type = m_kumiteType;
-    int motion = 0;
-    m_highScoreMsg->printIndex(1, lbl_10_rodata_4F8[type], NULL);
-    if (getSelCharTypeGroup(getSelCharType()) == 2 && !isWifiGameMaster()) {
-        motion = 4;
-    }
-    m_objs[Obj_KumiteRule]->changeAnimN(motion, 0x10, false, false);
-    MuObject* object = m_objs[Obj_KumiteRule];
-    object->changeAnimN(2, 1, true, false);
-    m_scnGroup->Insert(m_scnGroup->sceneItemsCount, object->m_sceneModel);
-}
-
 extern const u8 lbl_10_rodata_118[8];
 
 int muSelCharTask::bButtonHoldProc() {
@@ -1465,43 +1071,6 @@ int muSelCharTask::bButtonHoldProc() {
     if (count >= 30) return player;
     return -1;
 }
-
-extern const u8 lbl_10_rodata_4E0[4];
-extern const u8 lbl_10_rodata_4E8[4][2];
-
-void muSelCharTask::setReadyState(int state) {
-    MuObject* object = m_objs[Obj_ReadyButton];
-    m_scnGroup->Remove(object->m_sceneModel);
-    if (state != 0) {
-        m_scnGroup->Insert(m_scnGroup->sceneItemsCount, object->m_sceneModel);
-        object->changeAnimN(state != 1, 0x11, true, false);
-    }
-    u32 motion = lbl_10_rodata_4E0[state];
-    object = m_objs[1];
-    int type = getSelCharType();
-    int group;
-    if (isSelCharTypeIn(type, 0, 4)) group = 0;
-    else if (isSelCharTypeIn(type, 4, 12)) group = 1;
-    else {
-        bool inGroup = isSelCharTypeIn(type, 12, 16);
-        group = 3;
-        if (inGroup) group = 2;
-    }
-    int animation;
-    bool play;
-    if (motion <= 1) {
-        animation = lbl_10_rodata_4E8[group][0];
-        play = motion == 1;
-    } else {
-        animation = lbl_10_rodata_4E8[group][1];
-        play = true;
-    }
-    object->changeAnimN(animation, 0x18, play, false);
-    m_readyState = state;
-}
-
-extern const u8 lbl_10_rodata_4F0[4][2];
-extern const u8 lbl_10_rodata_4E8[4][2];
 
 void muSelCharTask::assignTeam() {
     int count = 0;
@@ -1541,27 +1110,6 @@ void muSelCharTask::assignTeam() {
             assignedTeam++;
         }
     }
-}
-
-void muSelCharTask::dispHomerunRule(int rule) {
-    int mode = 0;
-    int selCharType = getSelCharType();
-    int group;
-    if (isSelCharTypeIn(selCharType, 0, 4)) {
-        group = 0;
-    } else if (isSelCharTypeIn(selCharType, 4, 12)) {
-        group = 1;
-    } else {
-        bool inGroup = isSelCharTypeIn(selCharType, 12, 16);
-        group = 3;
-        if (inGroup) {
-            group = 2;
-        }
-    }
-    if (group == 2 && !isWifiGameMaster()) {
-        mode = 1;
-    }
-    m_objs[Obj_HomerunRule]->changeAnimN(rule == 0 ? lbl_10_rodata_4F0[mode][0] : lbl_10_rodata_4F0[mode][1], 0x10, false, false);
 }
 
 bool muSelCharTask::isWifiMode() {
@@ -1613,31 +1161,6 @@ void muSelCharTask::setRuleNumToGlobal() {
         rule->m_stockCount = m_ruleNumStock;
     } else {
         rule->m_timeMinutes = unk5D8;
-    }
-}
-
-extern const u8 lbl_10_rodata_2F4[16];
-void ScnObj_EnableCallbackTiming(nw4r::g3d::ScnObj* obj, u32 timing);
-void ScnObj_EnableCallbackExecOp(nw4r::g3d::ScnObj* obj, u32 op);
-
-// Puts the world-matrix callback in front of the callback on each listed model.
-void muSelCharTask::bindCalcWorldFlag() {
-    nw4r::g3d::ScnMdl* model;
-    for (int index = 0; index < 15; ++index) {
-        int obj;
-        if (index >= 0 && index < 15) {
-            obj = lbl_10_rodata_2F4[index];
-        } else {
-            obj = Obj_Num;
-        }
-        MuObject* object = m_objs[obj];
-        if (object) {
-            model = object->getSceneModel();
-            m_calcWorldCBs[index].m_next = model->m_callback;
-            model->m_callback = &m_calcWorldCBs[index];
-            ScnObj_EnableCallbackExecOp(model, 4);
-            ScnObj_EnableCallbackTiming(model, 1);
-        }
     }
 }
 
@@ -1719,21 +1242,6 @@ void muSelCharTask::dispPairHighScore() {
     }
 }
 
-// Marks a character as seen and takes the "not seen" picture off its icon.
-void muSelCharTask::setReferFlag(int selchKind) {
-    int referred = isCharRefered__6muMenuFiii(exchangeMuSelchkindToMuCharKind__6muMenuFiii(selchKind));
-    int state = 1;
-    if (referred != 0) {
-        state = 2;
-    }
-    if (state != 2) {
-        setCharRefered__6muMenuFiii(exchangeMuSelchkindToMuCharKind__6muMenuFiii(selchKind));
-        int idx = getCharListIdx(selchKind);
-        // HYPOTHESIS: 0x70 is the first "not seen" picture; expand 1 holds those pictures.
-        m_expands[1]->Remove(m_objs[idx + 0x70]->m_sceneModel);
-    }
-}
-
 bool muSelCharTask::closeWifiDlg() {
     if (unk60C != nullptr) {
         unk60C->exit();
@@ -1750,22 +1258,6 @@ bool muSelCharTask::closeWifiDlg() {
         return true;
     }
     return false;
-}
-
-void muSelCharTask::faceIconMain() {
-    // BYTES: a cursor stepped by one pointer keeps the picture in r31 and the cursor in r30.
-    MuObject* icon;
-    muSelCharTask* cursor = this;
-    int i = 0;
-    while (i < m_charListNum) {
-        icon = cursor->m_objs[Obj_FaceBase];
-        if (icon->m_modelAnim->m_anmObjChrRes->GetUpdateRate() <= 0.0f) {
-            icon->m_scnMdl->SetPriorityDrawOpa(i + 0x17);
-            icon->m_scnMdl->SetPriorityDrawXlu(i + 0x17);
-        }
-        cursor = reinterpret_cast<muSelCharTask*>(reinterpret_cast<char*>(cursor) + 4);
-        i++;
-    }
 }
 
 sndSystem* sndSystem::getInstance() {
@@ -1790,53 +1282,6 @@ int gfPadStatus::isButtonAOnEdge() {
 
 int gfPadStatus::isButtonAOnRepeat() {
     return (m_buttonsPressedThisFrame2.bits >> 8) & 1;
-}
-
-void muSelCharTask::removeCursor(MuObject* cursor) {
-    cursor->m_sceneModel->DetachFromParent();
-}
-
-void muSelCharTask::readyStateMain() {
-    if (m_readyState == 1) {
-        MuObject* object = m_objs[Obj_ReadyButton];
-        if (object->isNodeAnimFinished()) {
-            m_readyState = 2;
-            object->changeAnimN(m_readyButtonPointed ? 2 : 1, 0x11, true, false);
-            object = m_objs[1];
-            int selCharType = getSelCharType();
-            int group;
-            if (isSelCharTypeIn(selCharType, 0, 4)) {
-                group = 0;
-            } else if (isSelCharTypeIn(selCharType, 4, 12)) {
-                group = 1;
-            } else {
-                bool inGroup = isSelCharTypeIn(selCharType, 12, 16);
-                group = 3;
-                if (inGroup) {
-                    group = 2;
-                }
-            }
-            object->changeAnimN(lbl_10_rodata_4E8[group][1], 0x18, true, false);
-        }
-    }
-}
-
-void muSelCharTask::setVisibleAllPlayersHandi(bool visible) {
-    for (int i = 0; i < m_numPlayerAreas; i++) {
-        m_selCharPlayerAreas[i]->setHandiVisible(visible);
-    }
-    if (!visible) {
-        int i;
-        int arg;
-        int* modeArg = &arg;
-        for (i = 0; i < m_numPlayerAreas; i++) {
-            // HYPOTHESIS: mode 5 is the one that opens the handicap list.
-            if (getHand(i)->getMode(modeArg) == 5) {
-                getHand(i)->setMode(0, 0);
-                m_selCharPlayerAreas[arg]->closeHandiList();
-            }
-        }
-    }
 }
 
 // HYPOTHESIS: the style of the total high score for each kind of high score, in rows of six bytes.
@@ -1887,65 +1332,8 @@ void muSelCharTask::decideCharKind(int areaIdx, int charKind) {
     area->sendSystemCharKind();
 }
 
-extern const int lbl_10_rodata_304[9];
-
-// The pictures of the stocks of the character (none for the random character and for no character).
-void muSelCharTask::setStockCharKind(int charKind, int color) {
-    float frame;
-    if (charKind == 0x28 || charKind == 0x29) {
-        frame = 1.0f;
-    } else {
-        const char* matName = "dammyMat";
-        for (int i = 0; i < 5; i++) {
-            char texName[16];
-            float texNo = muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeMuSelchkind2MuStockchkind(charKind)) * 10 + 1;
-            sprintf(texName, "InfStc.%03d", color + (int)texNo);
-            MuObject* obj = m_objs[168 + i];
-            nw4r::g3d::ResFile* texFile = m_texResFile;
-            nw4r::g3d::ResMat mat = obj->m_resMdl.GetResMat(matName);
-            obj->changeMaterialTex(mat.ptr()->m_id, texName, texFile);
-        }
-        frame = 0.0f;
-    }
-    for (int i = 0; i < 5; i++) {
-        m_objs[168 + i]->setFrameVisible(frame);
-    }
-}
-
-int muSelCharTask::getFaceSize() {
-    const int* tbl = lbl_10_rodata_304;
-    int num = m_charListNum;
-    int i;
-    for (i = 0; i < 9; i++) {
-        if (tbl[i] >= num) {
-            break;
-        }
-    }
-    return i;
-}
-
 extern "C" int fn_800C9F14(muWifiInterfaceTask* self, int index);
 extern "C" int getTeamColor__19muWifiInterfaceTaskFi(muWifiInterfaceTask* self, int index);
-
-bool muSelCharTask::canTeamBattle() {
-    int selCharType = getSelCharType();
-    if (!((getSelCharTypeData(selCharType)->m_unk4 >> 4) & 1)) {
-        return false;
-    }
-    if (getSelCharTypeGroup(selCharType) == 2) {
-        if (!isWifiGameMaster()) {
-            return false;
-        }
-        muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
-        for (int i = 0; i < m_numPlayerAreas; i++) {
-            int state = fn_800C9F14(wifi, i);
-            if ((state == 2 || state == 3) && getTeamColor__19muWifiInterfaceTaskFi(wifi, i) == 3) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
 
 muSelCharTask::~muSelCharTask() {
     if (unk60C != nullptr) {
@@ -2629,7 +2017,6 @@ namespace jj_2DC0 {
 extern "C" {
 s32 fn_801AB6CC(void*, s32, s32);
 s32 getFaceSize__13muSelCharTaskFv(void*);
-s32 create__19muSelCharPlayerAreaFPv(void*);
 void sendSystemCharKind__19muSelCharPlayerAreaFv(s32);
 s32 getNodeID__8MuObjectFPCc(s32, char*);
 void PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjUl(s32, s32, s32);
@@ -2856,7 +2243,8 @@ extern "C" void fn_10_2DC0(char* self, s32 arg1, s32* __restrict arg2, s32 arg3)
     }
 
     SelArrays* arrays = (SelArrays*)self;
-    arrays->objects[arg1] = create__19muSelCharPlayerAreaFPv(&p.w10);
+    arrays->objects[arg1] =
+        reinterpret_cast<s32>(muSelCharPlayerArea::create(reinterpret_cast<const muSelCharPlayerArea::InitData*>(&p.w10)));
     sprintf(buf, lbl_10_data_18,
             *(s32*)(self + 0x648) == 2 ? arg1 + 5 : arg1 + 1);
     PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjUl(*(s32*)(self + 0x430), model, getNodeID__8MuObjectFPCc(*(s32*)(self + 0x168), buf));
@@ -2870,13 +2258,12 @@ extern "C" void fn_10_2DC0(char* self, s32 arg1, s32* __restrict arg2, s32 arg3)
 // TODO: clean up, give variables real names
 namespace jj_4374 {
 
-
 extern "C" {
 int getSelCharTypeHighScoreKind__13muSelCharTaskFi(void*, int);
 void setHighScoreStyle__13muSelCharTaskFi(void*, int);
 int getCharHighScore__13muSelCharTaskFiiPiPi(void*, int, int, int, int);
 void dispHighScoreDiffLevel__13muSelCharTaskFi(void*, int);
-void fn_10_1046C(void*, int, int, unsigned char);
+void dispHighScorePairChar__13muSelCharTaskFiii(void*, int, int, unsigned char);
 void eraseHighScorePairChar__13muSelCharTaskFi(void*, int);
 void updateCharHighScore__13muSelCharTaskFiii(void*, int, int, int);
 extern const unsigned char lbl_10_rodata_128[];
@@ -2957,8 +2344,8 @@ extern "C" void fn_10_4374(muSelCharTask* self) {
                     int result = self->getPairHighScore(*(int*)((char*)self + 0x5e0), &a, &b, &out1);
                     self->dispHighScore(4, result, a);
                     if (out1.m_valid) {
-                        fn_10_1046C(self, 0, out1.m_charKind0, out1.m_color0);
-                        fn_10_1046C(self, 1, out1.m_charKind1, out1.m_color1);
+                        dispHighScorePairChar__13muSelCharTaskFiii(self, 0, out1.m_charKind0, out1.m_color0);
+                        dispHighScorePairChar__13muSelCharTaskFiii(self, 1, out1.m_charKind1, out1.m_color1);
                     } else {
                         eraseHighScorePairChar__13muSelCharTaskFi(self, 0);
                         eraseHighScorePairChar__13muSelCharTaskFi(self, 1);
@@ -2980,8 +2367,8 @@ extern "C" void fn_10_4374(muSelCharTask* self) {
                 self->dispHighScore(4, result, c);
                 dispHighScoreDiffLevel__13muSelCharTaskFi(self, d);
                 if (out2.m_valid) {
-                    fn_10_1046C(self, 0, out2.m_charKind0, out2.m_color0);
-                    fn_10_1046C(self, 1, out2.m_charKind1, out2.m_color1);
+                    dispHighScorePairChar__13muSelCharTaskFiii(self, 0, out2.m_charKind0, out2.m_color0);
+                    dispHighScorePairChar__13muSelCharTaskFiii(self, 1, out2.m_charKind1, out2.m_color1);
                 } else {
                     eraseHighScorePairChar__13muSelCharTaskFi(self, 0);
                     eraseHighScorePairChar__13muSelCharTaskFi(self, 1);
@@ -3163,7 +2550,6 @@ extern "C" void setState__13muSelCharTaskFiii(char* self, int state, signed char
 // TODO: clean up, give variables real names
 namespace jj_5368 {
 
-
 struct WifiTask {
     char pad[0xFCA];
     u8 flags;
@@ -3237,18 +2623,18 @@ void removeObj__13muSelCharTaskFi(void*, int);
 int canWifiEntry__13muSelCharTaskFv(void*);
 void addObj__13muSelCharTaskFi(void*, int);
 int fn_800D4EF0(void*, s32*, u8*, s32*);
-void fn_10_C7E0(void*);
+void dispRule__13muSelCharTaskFv(void*);
 int getSelCharGameRule__19muWifiInterfaceTaskFPvb(void*, u8*, int);
 void dispKumiteRule__13muSelCharTaskFi(void*, int);
 void eraseAllHighScore__13muSelCharTaskFv(void*);
 void setHighScoreStyle__13muSelCharTaskFi(void*, int);
 void dispHighScoreDiffLevel__13muSelCharTaskFi(void*, int);
-void fn_10_1046C(void*, int, s32, u8);
+void dispHighScorePairChar__13muSelCharTaskFiii(void*, int, s32, u8);
 void eraseHighScorePairChar__13muSelCharTaskFi(void*, int);
 void dispHomerunRule__13muSelCharTaskFi(void*, int);
 void fn_10_4374(void*);
 void dispDiffLevel__13muSelCharTaskFib(void*, int, int);
-void fn_10_C4C8(void*, int);
+void setMeleeKind__13muSelCharTaskFb(void*, int);
 int memcmp(const void*, const void*, unsigned long);
 void setSelCharGameRule__19muWifiInterfaceTaskFPCvb(void*, void*, u32);
 void setVisibleAllPlayersHandi__13muSelCharTaskFb(void*, int);
@@ -3480,8 +2866,8 @@ extern "C" void wifiMain__13muSelCharTaskFv(SelCharTaskState* self) {
         dispHighScoreDiffLevel__13muSelCharTaskFi(self, value28);
 
         if (args.m_valid != 0) {
-            fn_10_1046C(self, 0, args.m_charKind0, args.m_color0);
-            fn_10_1046C(self, 1, args.m_charKind1, args.m_color1);
+            dispHighScorePairChar__13muSelCharTaskFiii(self, 0, args.m_charKind0, args.m_color0);
+            dispHighScorePairChar__13muSelCharTaskFiii(self, 1, args.m_charKind1, args.m_color1);
         } else {
             eraseHighScorePairChar__13muSelCharTaskFi(self, 0);
             eraseHighScorePairChar__13muSelCharTaskFi(self, 1);
@@ -3505,7 +2891,7 @@ extern "C" void wifiMain__13muSelCharTaskFv(SelCharTaskState* self) {
     default:
         result = (((u8*)&value44)[0] >> 2) & 3;
         if ((result != 0) != self->value5C8)
-            fn_10_C4C8(self, result != 0);
+            setMeleeKind__13muSelCharTaskFb(self, result != 0);
 
         self->value5D4 = (((u8*)&value44)[0] >> 6) & 3;
         SYNC_PACKET();
@@ -3516,7 +2902,7 @@ extern "C" void wifiMain__13muSelCharTaskFv(SelCharTaskState* self) {
         self->value5DC = ((u8*)&value44)[3];
         SYNC_PACKET();
 
-        fn_10_C7E0(self);
+        dispRule__13muSelCharTaskFv(self);
         result = (((u8*)&value44)[0] >> 4) & 3;
         if (result != self->value5CC) {
             setVisibleAllPlayersHandi__13muSelCharTaskFb(self, result == 2);
@@ -3657,7 +3043,6 @@ extern "C" void fn_10_6914(Menu* self, int port) {
 // TODO: clean up, give variables real names
 namespace jj_6C84 {
 
-
 struct Vec2 {
     float x;
     float y;
@@ -3749,11 +3134,11 @@ namespace jj_6FFC {
 extern "C" {
 s32 isPushedUnusedControllerStartButton__13muSelCharTaskFv(void);
 void changeEntryModeToNormalMode__19muSelCharPlayerAreaFi(void* a, s32 b);
-void fn_10_C4C8(void* self, u8 v);
+void setMeleeKind__13muSelCharTaskFb(void* self, u8 v);
 void appearHomerunRule__13muSelCharTaskFv(void* self);
 void eraseAllHighScore__13muSelCharTaskFv(void* self);
 void setHighScoreStyle__13muSelCharTaskFi(void* self, s32 v);
-void fn_10_1046C(void* self, s32 idx, s32 a, u8 b);
+void dispHighScorePairChar__13muSelCharTaskFiii(void* self, s32 idx, s32 a, u8 b);
 void eraseHighScorePairChar__13muSelCharTaskFi(void* self, s32 idx);
 void dispHighScoreDiffLevel__13muSelCharTaskFi(void* self, s32 v);
 void fn_10_95B8(void* self, s32 slot, s32 v);
@@ -3762,8 +3147,6 @@ s32 isColorIncButtonPushed__19muSelCharPlayerAreaFv(void* a);
 s32 isColorDecButtonPushed__19muSelCharPlayerAreaFv(void* a);
 s32 getCoinNo__13muSelCharCoinFv(void* a);
 s32 getScreenArea__13muSelCharHandFv(void* a);
-void fn_10_16FB8(void* a);
-void fn_10_17300(void* a);
 void incCharColorNo__19muSelCharPlayerAreaFv(void* a);
 void decCharColorNo__19muSelCharPlayerAreaFv(void* a);
 void sendSystemCharKind__19muSelCharPlayerAreaFv(void* a);
@@ -3821,7 +3204,7 @@ extern "C" void fn_10_6FFC(muSelCharTask* self, s32 slot) {
             playSE__9sndSystemF5SndIDiiii(g_sndSystem, 0x1EEF, -1, 0, 0, -1);
             playSE__9sndSystemF5SndIDiiii(g_sndSystem, 0x26, -1, 0, 0, -1);
             *((u8*)self + 0x5FC) = 1;
-            fn_10_C4C8(self, *((u8*)self + 0x5C8));
+            setMeleeKind__13muSelCharTaskFb(self, *((u8*)self + 0x5C8));
             s32 s0 = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
             s32 f0;
             if (s0 == 8 || s0 == 0xE) {
@@ -3837,8 +3220,8 @@ extern "C" void fn_10_6FFC(muSelCharTask* self, s32 slot) {
             s32 r = self->getPairHighScore(*(s32*)((u8*)self + 0x5E0), &sp8, &spC, &out);
             self->dispHighScore(4, r, sp8);
             if (out.m_valid != 0) {
-                fn_10_1046C(self, 0, out.m_charKind0, out.m_color0);
-                fn_10_1046C(self, 1, out.m_charKind1, out.m_color1);
+                dispHighScorePairChar__13muSelCharTaskFiii(self, 0, out.m_charKind0, out.m_color0);
+                dispHighScorePairChar__13muSelCharTaskFiii(self, 1, out.m_charKind1, out.m_color1);
             } else {
                 eraseHighScorePairChar__13muSelCharTaskFi(self, 0);
                 eraseHighScorePairChar__13muSelCharTaskFi(self, 1);
@@ -3891,9 +3274,9 @@ extern "C" void fn_10_6FFC(muSelCharTask* self, s32 slot) {
                 n = *(s32*)(var3 + 0x1B0);
                 a2 = (u8*)self->m_selCharPlayerAreas[n];
                 if (r27 != 0) {
-                    fn_10_16FB8(a2);
+                    reinterpret_cast<muSelCharPlayerArea*>(a2)->incTeamColor();
                 } else {
-                    fn_10_17300(a2);
+                    reinterpret_cast<muSelCharPlayerArea*>(a2)->decTeamColor();
                 }
                 state = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
                 if (state >= 0 && state < 4) {
@@ -4012,7 +3395,6 @@ end_lbl:
 
 // TODO: clean up, give variables real names
 namespace jj_95B8 {
-
 
 extern "C" void setPlayerKind__19muSelCharPlayerAreaFi(void*, int);
 extern "C" void setNameNo__19muSelCharPlayerAreaFi(void*, int);
@@ -4186,607 +3568,92 @@ int fn_10_AA74(void* self) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_C060 {
-
-extern "C" {
-extern char lbl_10_rodata_248[];
-extern char lbl_10_rodata_2B8[];
-void createObjResFile__13muSelCharTaskFPCviPQ34nw4r3g3d7ResFilePQ34nw4r3g3d7ResFileb(void* self, void* entries, int count, void* resourceFile, void* otherResource, int flag);
-}
-
-struct RodataEntry {
-    unsigned char first;
-    unsigned char begin;
-    unsigned char end;
-    unsigned char argument;
-};
-
-extern "C" void fn_10_C060(char* self, void* resourceFile) {
-    int begin;
-    int first;
-    RodataEntry* entry;
-    void* allocator;
-    int count;
-    int j;
-    int i;
-
-    createObjResFile__13muSelCharTaskFPCviPQ34nw4r3g3d7ResFilePQ34nw4r3g3d7ResFileb(self, lbl_10_rodata_248, 0xE, resourceFile, NULL, 0);
-    allocator = gfHeapManager::getMEMAllocator((Heaps::HeapType)0x2A);
-    entry = (RodataEntry*)lbl_10_rodata_2B8;
-    for (i = 0; i < 3; i++, entry++) {
-        count = entry->end - entry->begin;
-        if (count <= 0) {
-            count = 1;
-        }
-        first = entry->first;
-        j = 0;
-        begin = *((unsigned char*)entry + 1);
-        for (; j < count; j++) {
-            void* model = nw4r::g3d::ScnMdl::Construct(
-                allocator, NULL, entry->argument,
-                *(void**)(*(char**)(self + (first + j) * 4 + 0x13C) + 0x10));
-            *(void**)(self + (begin + j) * 4 + 0x42C) = model;
-        }
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_C154 {
-struct MuObject {
-    char pad[0x14];
-    void* animation;
-};
-
-struct Entry {
-    const char* name;
-    unsigned char first, last, argument, pad;
-};
-
-struct Menu {
-    char pad[0x13C];
-    MuObject* objects[1];
-};
-
-extern "C" {
-extern char lbl_10_data_558[];
-extern const float lbl_10_rodata_2F0;
-
-void* create__8MuObjectFPQ34nw4r3g3d7ResFilePCciPQ34nw4r3g3d7ResFileQ25Heaps8HeapType(
-    void*, const char*, int, void*, int);
-void changeAnimN__8MuObjectFPCc(void*, const char*);
-void setUpdateRate__16gfModelAnimationFf(void*, float);
-char* strcpy(char*, const char*);
-char* strcat(char*, const char*);
-}
-
-extern "C" void createObjResFile__13muSelCharTaskFPCviPQ34nw4r3g3d7ResFilePQ34nw4r3g3d7ResFileb(Menu* self, Entry* entries, int count,
-                           void* resourceFile, void* otherResource, int flag) {
-    int num;
-    int i = 0;
-    int j;
-    Entry* entry = entries;
-    MuObject* object;
-    const char* name;
-    char animationName[0x40];
-
-    while (i < count) {
-        num = 1;
-        if (entry->first < entry->last)
-            num = entry->last - entry->first;
-
-        j = 0;
-        while (j < num) {
-            object = (MuObject*)create__8MuObjectFPQ34nw4r3g3d7ResFilePCciPQ34nw4r3g3d7ResFileQ25Heaps8HeapType(
-                resourceFile, entry->name,
-                flag ? entry->argument + j : entry->argument,
-                otherResource, 0x2A);
-            name = entry->name;
-            self->objects[entry->first + j] = object;
-            strcpy(animationName, name);
-            strcat(animationName, lbl_10_data_558);
-            changeAnimN__8MuObjectFPCc(object, animationName);
-            if (object->animation)
-                setUpdateRate__16gfModelAnimationFf(object->animation, lbl_10_rodata_2F0);
-            ++j;
-        }
-        ++i;
-        ++entry;
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_D0D8 {
-
-struct SelCharState {
-    char pad000[0x5d4];
-    s32 m_5d4;
-    s32 m_5d8;
-    s32 m_5dc;
-};
-
-extern "C" {
-int isWifiGameMaster__13muSelCharTaskFv(void* self);
-void sendWifiGameRule__13muSelCharTaskFbb(SelCharState* self, s32 a, u32 b);
-void fn_10_CEEC(SelCharState* self, s32 v);
-}
-
-extern "C" void fn_10_D0D8(SelCharState* self) {
-    s32 idx;
-
-    if (self->m_5d4 == 1) {
-        int state;
-        int result;
-        s32 v;
-        v = self->m_5dc + 1;
-        if (v > 0x63) {
-            v = 1;
-        }
-        self->m_5dc = v;
-        idx = v;
-
-        state = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
-        if (state >= 0 && state < 4) result = 1; else result = 0;
-        if (result != 0) {
-            result = 0;
-        } else {
-            if (state >= 4 && state < 0xc) result = 1; else result = 0;
-            if (result != 0) {
-                result = 1;
-            } else {
-                int r0_4;
-                if (state >= 0xc && state < 0x10) r0_4 = 1; else r0_4 = 0;
-                result = 3;
-                if (r0_4 != 0) result = 2;
-            }
-        }
-        if (result == 2) {
-            if (isWifiGameMaster__13muSelCharTaskFv(self) != 0) {
-                sendWifiGameRule__13muSelCharTaskFbb(self, 0, 1);
-            }
-        }
+// Whether the list of the names of an area is open.
+static inline bool isNameListOpen(muSelCharPlayerArea* area) {
+    bool isOpen;
+    if (area->m_chrList.m_isOpen != MuSelctChrList::State_Closed && area->m_chrList.m_kind == MuSelctChrList::Kind_Name) {
+        isOpen = true;
     } else {
-        int state;
-        int result;
-        int limit;
-        int st;
-        s32 v;
-        limit = 0x63;
-        st = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
-        if (st == 0x12) limit = 0x3c;
-        v = self->m_5d8 + 1;
-        if (v > limit) {
-            switch (st) {
-            case 1:
-            case 0x12:
-                v = 1;
-                break;
-            default:
-                v = 0;
-                break;
+        isOpen = false;
+    }
+    return isOpen;
+}
+
+// An area changed its name: the open lists of the other areas give the old name free and lock the new one. The solo and versus
+// modes only.
+static inline void changeDisableName(muSelCharTask* task, int areaIdx, int oldName, muSelCharPlayerArea* area) {
+    if (muSelCharTask::isSelCharTypeIn(muSelCharTask::getSelCharType(), 0, 4)) {
+        int newName = area->m_nameId;
+        if (oldName != newName) {
+            for (int i = 0; i < task->m_numPlayerAreas; i++) {
+                if (i == areaIdx) {
+                    continue;
+                }
+                muSelCharPlayerArea* other = task->m_selCharPlayerAreas[i];
+                if (isNameListOpen(other)) {
+                    if (oldName >= 0) {
+                        other->delDisableNameList(oldName);
+                    }
+                    if (newName >= 0) {
+                        other->addDisableNameList(newName);
+                    }
+                }
             }
         }
-        self->m_5d8 = v;
-        idx = v;
+    }
+}
 
-        state = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
-        if (state >= 0 && state < 4) result = 1; else result = 0;
-        if (result != 0) {
-            result = 0;
-        } else {
-            if (state >= 4 && state < 0xc) result = 1; else result = 0;
-            if (result != 0) {
-                result = 1;
-            } else {
-                int r0_5;
-                if (state >= 0xc && state < 0x10) r0_5 = 1; else r0_5 = 0;
-                result = 3;
-                if (r0_5 != 0) result = 2;
-            }
+// The hand of an area works on a list or on the keyboard of the names.
+void muSelCharTask::handModeProc(int areaIdx) {
+    muSelCharPlayerArea* area = m_selCharPlayerAreas[areaIdx];
+    int controllerNo = area->m_controllerNo;
+    muSelCharHand* hand = area->m_selCharHand;
+    int listArea;
+    int* listAreaPtr = &listArea;
+    if (controllerNo < 0) {
+        return;
+    }
+    gfPadStatus pad;
+    g_gfPadSystem->getSysPadStatus(controllerNo, &pad);
+    // HYPOTHESIS: the lists take the buttons of the menu controller under the type of a pad.
+    const gfPadStatus* repeatPad = reinterpret_cast<const gfPadStatus*>(&area->m_menuController);
+    switch (hand->getMode(listAreaPtr)) {
+    case 5:
+        if (m_selCharPlayerAreas[listArea]->handiListMain(&pad, repeatPad)) {
+            hand->setMode(muSelCharHand::Mode_Normal, 0);
+        }
+        break;
+    case 6:
+        if (m_selCharPlayerAreas[listArea]->cpLevelListMain(&pad, repeatPad)) {
+            hand->setMode(muSelCharHand::Mode_Normal, 0);
+        }
+        break;
+    case 7: {
+        muSelCharPlayerArea* target = m_selCharPlayerAreas[listArea];
+        int oldName = target->m_nameId;
+        int result = target->nameListMain(&pad, repeatPad);
+        if (result == 1) {
+            hand->setMode(muSelCharHand::Mode_Normal, 0);
+            changeDisableName(this, areaIdx, oldName, target);
         }
         if (result == 2) {
-            if (isWifiGameMaster__13muSelCharTaskFv(self) != 0) {
-                sendWifiGameRule__13muSelCharTaskFbb(self, 0, 1);
-            }
+            m_selCharPlayerAreas[listArea]->openNameEntry();
+            hand->setMode(8, listArea);
+            g_sndSystem->playSE(static_cast<SndID>(5), -1, 0, 0, -1);
         }
+        break;
     }
-    fn_10_CEEC(self, idx);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_D30C {
-
-struct SelCharState {
-    char pad[0x5d4];
-    s32 m_5d4;
-    s32 m_5d8;
-    s32 m_5dc;
-};
-
-extern "C" {
-int isWifiGameMaster__13muSelCharTaskFv(void*);
-void sendWifiGameRule__13muSelCharTaskFbb(SelCharState*, s32, u32);
-void fn_10_CEEC(SelCharState*, s32);
-}
-
-static inline void updateIndex(s32 index, SelCharState* self) {
-    fn_10_CEEC(self, index);
-}
-
-extern "C" void fn_10_D30C(SelCharState* arg) {
-        int state2;
-    s32 idx;
-    SelCharState* self = arg;
-
-    if (self->m_5d4 == 1) {
-        int state;
-        int result;
-        s32 v;
-
-        v = self->m_5dc - 1;
-        if (v < 1)
-            v = 0x63;
-        idx = v;
-        self->m_5dc = idx;
-
-        state = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
-        if (state >= 0 && state < 4)
-            result = 1;
-        else
-            result = 0;
-
-        if (result != 0) {
-            result = 0;
-        } else {
-            if (state >= 4 && state < 0xc)
-                result = 1;
-            else
-                result = 0;
-
-            if (result != 0) {
-                result = 1;
-            } else {
-                int r0_4;
-                if (state >= 0xc && state < 0x10)
-                    r0_4 = 1;
-                else
-                    r0_4 = 0;
-                result = 3;
-                if (r0_4 != 0)
-                    result = 2;
-            }
+    case 8: {
+        muSelCharPlayerArea* target = m_selCharPlayerAreas[listArea];
+        int oldName = target->m_nameId;
+        if (target->nameEntryMain(controllerNo, &pad, repeatPad)) {
+            g_sndSystem->playSE(static_cast<SndID>(6), -1, 0, 0, -1);
+            hand->setMode(muSelCharHand::Mode_Normal, 0);
+            changeDisableName(this, areaIdx, oldName, target);
         }
-
-        if (result == 2) {
-            if (isWifiGameMaster__13muSelCharTaskFv(self) != 0)
-                sendWifiGameRule__13muSelCharTaskFbb(self, 0, 1);
-        }
-    } else {
-        int flag;
-        int state1 = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
-        s32 v;
-
-        switch (state1) {
-        case 1:
-        case 0x12:
-            flag = 1;
-            break;
-        default:
-            flag = 0;
-            break;
-        }
-
-        v = self->m_5d8 - 1;
-        if (v < flag) {
-            v = 0x63;
-            if (state1 == 0x12)
-                v = 0x3c;
-        }
-        idx = v;
-        self->m_5d8 = idx;
-
-        state2 = ((unsigned char*)g_GameGlobal->m_selCharData)[4];
-        int result;
-        if (state2 >= 0 && state2 < 4)
-            result = 1;
-        else
-            result = 0;
-
-        if (result != 0) {
-            result = 0;
-        } else {
-            if (state2 >= 4 && state2 < 0xc)
-                result = 1;
-            else
-                result = 0;
-
-            if (result != 0) {
-                result = 1;
-            } else {
-                int r0_4;
-                if (state2 >= 0xc && state2 < 0x10)
-                    r0_4 = 1;
-                else
-                    r0_4 = 0;
-                result = 3;
-                if (r0_4 != 0)
-                    result = 2;
-            }
-        }
-
-        if (result == 2) {
-            if (isWifiGameMaster__13muSelCharTaskFv(self) != 0)
-                sendWifiGameRule__13muSelCharTaskFbb(self, 0, 1);
-        }
+        break;
     }
-
-    updateIndex(idx, self);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_FEDC {
-
-
-extern "C" {
-unsigned int getCharHighScore__13muSelCharTaskFiiPiPi(void*, int, int, int, int);
-unsigned int strcatHighScoreUnit__13muSelCharTaskFPcii(void*, char*, unsigned int, int);
-void printData__5MuMsgFUlPCvi(void*, unsigned long, char*, unsigned long);
-
-extern char lbl_10_data_1C8[];
-extern float lbl_10_rodata_454;
-extern float lbl_10_rodata_510;
-
-void dispHighScore__13muSelCharTaskFiii(
-    void* self, int index, unsigned int score, int type
-) {
-    const char* fmt = lbl_10_data_1C8;
-    char buf[64];
-    int len = 0;
-    int i;
-    int a = 0, b = 0, c = 0, d = 0;
-
-    if (index == 3 && type == 1) {
-        for (i = 0; i < 35; i++) {
-            unsigned int v = getCharHighScore__13muSelCharTaskFiiPiPi(
-                self, i, *(int*)((char*)self + 0x5e0), 0, 0
-            );
-            unsigned int h, m, s, f;
-
-            if (v < 21600000U) {
-                h = v / 216000;
-                v %= 216000;
-                m = v / 3600;
-                v %= 3600;
-                s = v / 60;
-                v %= 60;
-                f = v * 100 / 60;
-            } else {
-                h = 99;
-                m = 59;
-                s = 59;
-                f = 99;
-            }
-
-            a += h;
-            b += m;
-            c += s;
-            d += f;
-        }
-
-        c += d / 100;
-        d %= 100;
-        b += c / 60;
-        c %= 60;
-        a += b / 60;
-        b %= 60;
-
-        if (a >= 100) {
-            a = 99;
-            b = 59;
-            c = 59;
-            d = 99;
-        }
-
-        if (a > 0)
-            len = sprintf(buf, fmt + 0x540, a);
-
-        if (a > 0)
-            len += sprintf(buf + len, fmt + 0x548, b);
-        else
-            len += sprintf(buf + len, fmt + 0x540, b);
-
-        sprintf(buf + len, fmt + 0x550, c, d);
-    } else {
-        switch (type) {
-        case 1: {
-            int m, s, f, h;
-            if (score < 21600000U) {
-                unsigned int v = score;
-                h = v / 216000;
-                v %= 216000;
-                m = v / 3600;
-                v %= 3600;
-                s = v / 60;
-                v %= 60;
-                f = v * 100 / 60;
-            } else {
-                h = 99;
-                m = 59;
-                s = 59;
-                f = 99;
-            }
-
-            if (h > 0)
-                len = sprintf(buf, fmt + 0x540, h);
-
-            if (h > 0)
-                len += sprintf(buf + len, fmt + 0x548, m);
-            else
-                len += sprintf(buf + len, fmt + 0x540, m);
-
-            sprintf(buf + len, fmt + 0x550, s, f);
-            break;
-        }
-
-        case 2: {
-            float v = (float)score / lbl_10_rodata_454;
-            if (v > lbl_10_rodata_510)
-                v = lbl_10_rodata_510;
-            sprintf(buf, fmt + 0x55c, v);
-            break;
-        }
-
-        case 4:
-            if (score > 999)
-                score = 999;
-            sprintf(buf, fmt + 0x564, score);
-            break;
-
-        default:
-            if (score > 999999999U)
-                score = 999999999U;
-            sprintf(buf, fmt + 0x564, score);
-            break;
-        }
     }
-
-    printData__5MuMsgFUlPCvi(
-        *(void**)((char*)self + 0x5c4),
-        index,
-        buf,
-        strcatHighScoreUnit__13muSelCharTaskFPcii(self, buf, 64, type)
-    );
-}
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_105D8 {
-extern "C" {
-void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-void* __ct__22muSelcharPanelCtrlTaskFP8MuObjectPv(void*, void*, void*);
-void* __ct__10muRuleTaskFPQ34nw4r3g3d8ScnGroupP9gfArchiveP15muPanelCtrlTaskii(void*, void*, void*, void*, unsigned int, int);
-void changeAnimN__8MuObjectFiUlbb(void*, int, int, int, int);
-void setRuleNumToGlobal__13muSelCharTaskFv(void*);
-void setCtrlFlg__10muRuleTaskFUc(void*, unsigned char);
-void* getHand__13muSelCharTaskFi(void*, int);
-void* getCoin__13muSelCharTaskFi(void*, int);
-void setBanVisible__13muSelCharHandFb(void*, int);
-void setBanVisible__13muSelCharCoinFb(void*, int);
-extern const unsigned char lbl_10_rodata_520[];
-}
-
-struct Resource {
-    char pad[0x10];
-    void* data;
-};
-
-struct Manager {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void call(void*, void*);
-
-    char pad[0xe0];
-    void* data;
-};
-
-struct gfTask_base {
-    char pad[0x3c];
-};
-
-class gfTask : public gfTask_base {
-public:
-    virtual void slot0();
-    virtual void processBegin();
-    virtual void slot2();
-    virtual void processUpdate();
-    virtual void processPreMapCorrection();
-    virtual void processMapCorrection();
-    virtual void processFixPosition();
-    virtual void processPreCollision();
-    virtual void processCollision();
-    virtual void processCatch();
-    virtual void processHit();
-    virtual void processCamera();
-    virtual void processFixCamera();
-    virtual void processEffect();
-    virtual void processGameProc();
-    virtual void processEnd();
-    virtual void renderPre();
-    virtual void renderOpa();
-    virtual void renderXlu();
-    virtual void processDebug();
-    virtual void renderDebug();
-    virtual void init();
-};
-
-struct Self {
-    char pad0[0x6c];
-    Manager* manager;
-    char pad1[0x358];
-    Resource* resource;
-    char pad2[0x258];
-    void* other;
-    gfTask* first;
-    gfTask* second;
-    int state;
-    unsigned char flag;
-    char pad3[0x13];
-    int count;
-};
-
-extern "C" void fn_10_105D8(Self* self, int index) {
-    Manager* c;
-    void* b;
-    gfTask* a;
-    Resource* res;
-    gfTask* first;
-    gfTask* second;
-    int i;
-    unsigned int value;
-
-    res = self->resource;
-    self->manager->call(self->manager->data, res->data);
-    changeAnimN__8MuObjectFiUlbb(res, 0, 0x11, 1, 0);
-
-    first = (gfTask*)__nw__FUlQ25Heaps8HeapType(0x54, 0x2a);
-    if (first)
-        first = (gfTask*)__ct__22muSelcharPanelCtrlTaskFP8MuObjectPv(first, res, 0);
-    first->init();
-    self->first = first;
-    setRuleNumToGlobal__13muSelCharTaskFv(self);
-
-    value = lbl_10_rodata_520[index];
-    a = self->first;
-    b = self->other;
-    c = self->manager;
-
-    second = (gfTask*)__nw__FUlQ25Heaps8HeapType(0x29c, 0x2a);
-    if (second)
-        second = (gfTask*)__ct__10muRuleTaskFPQ34nw4r3g3d8ScnGroupP9gfArchiveP15muPanelCtrlTaskii(second, c, b, a, value, 0x6a);
-    second->init();
-    self->second = second;
-    self->state = 1;
-    setCtrlFlg__10muRuleTaskFUc(second, (unsigned char)(-(self->flag != 0)));
-
-    for (i = 0; i < self->count; i++) {
-        setBanVisible__13muSelCharHandFb(getHand__13muSelCharTaskFi(self, i), 1);
-        setBanVisible__13muSelCharCoinFb(getCoin__13muSelCharTaskFi(self, i), 1);
-    }
-}
 }
 
 // The A button over the pictures of the characters: the hand puts its coin down, or takes the coin under it.

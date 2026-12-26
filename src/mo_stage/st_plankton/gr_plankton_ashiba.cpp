@@ -122,17 +122,17 @@ void grPlanktonAshiba::update(float deltaFrame) {
 // Makes the hit object of the leaf: one capsule along the leaf (from the node of the leaf to the node of the line), once.
 void grPlanktonAshiba::updateYakumono(float deltaFrame) {
     if (m_hasYakumono != 1) {
-        // BYTES: raw storage (no element construction, no array cookie), like grEarthPelletFlower::setHit.
-        m_hitData = reinterpret_cast<soCollisionHitData*>(new (Heaps::StageInstance) u8[sizeof(soCollisionHitData)]);
-        m_hitSimple = reinterpret_cast<soCollisionHitData::Simple*>(new (Heaps::StageInstance) u8[sizeof(soCollisionHitData::Simple)]);
-        m_hitSet = reinterpret_cast<soSet<soCollisionHitData::Simple>*>(new (Heaps::StageInstance) u8[sizeof(soSet<soCollisionHitData::Simple>)]);
+        m_hitData = new (Heaps::StageInstance) soCollisionHitData;
+        m_hitSimple = new (Heaps::StageInstance) soCollisionHitData::Simple;
+        m_hitSet = new (Heaps::StageInstance) soSet<soCollisionHitData::Simple>;
         m_dataGroup = new (Heaps::StageInstance) ykDataGroup;
         m_data = new (Heaps::StageInstance) ykData;
         Vec3f leafPos;
         Vec3f linePos;
         getNodePosition(&leafPos, 0, m_nodeLeaf);
         getNodePosition(&linePos, 0, m_nodeLine);
-        Vec3f diff = leafPos - linePos;
+        Vec3f diff;
+        diff = leafPos - linePos;
         m_hitData->m_startOffsetPos.m_x = 0.0f;
         m_hitData->m_startOffsetPos.m_y = 0.0f;
         m_hitData->m_startOffsetPos.m_z = 0.0f;
@@ -145,18 +145,17 @@ void grPlanktonAshiba::updateYakumono(float deltaFrame) {
         // implicit soCollisionHitSphere assignment, see so/collision/templates/so_collision_hit_part.h), which needs
         // the aggregate Vec3f copy (MT_VEC3F_IMPLICIT_ASSIGN), but the other Vec3f assignments of this unit are float-
         // wise.
-        u32* srcWords = reinterpret_cast<u32*>(m_hitData);
-        u32* dstWords = reinterpret_cast<u32*>(m_hitSimple);
+        soCollisionHitData::Simple* simple = m_hitSimple;
+        soCollisionHitData* hit = m_hitData;
         struct F3 { float x, y, z; };
         struct F6 { F3 a, b; };
-        *reinterpret_cast<F6*>(dstWords) = *reinterpret_cast<F6*>(srcWords);
-        m_hitSimple->m_size = m_hitData->m_size;
-        reinterpret_cast<u8*>(m_hitSimple)[0x1C] = reinterpret_cast<u8*>(m_hitData)[0x1C];
+        *reinterpret_cast<F6*>(simple) = *reinterpret_cast<F6*>(hit);
+        simple->m_size = hit->m_size;
+        reinterpret_cast<u8*>(simple)[0x1C] = reinterpret_cast<u8*>(hit)[0x1C];
         m_hitSimple->m_height = soCollisionHitData::Height_Low;
         m_hitSimple->m_nodeIndex = 0;
-        soSet<soCollisionHitData::Simple>* set = m_hitSet;
-        set->m_elements = m_hitSimple;
-        set->m_size = 1;
+        m_hitSet->m_elements = m_hitSimple;
+        m_hitSet->m_size = 1;
         m_dataGroup->m_hitDataSimpleSet = m_hitSet;
         m_dataGroup->m_hitGroupIndex = 0;
         m_data->m_dataGroups = m_dataGroup;
@@ -169,7 +168,7 @@ void grPlanktonAshiba::updateYakumono(float deltaFrame) {
         info.m_pos = &pos;
         info.m_work = m_data;
         typedef ykNormal<soCollisionAttackModuleBuildConfigNull,
-                         soCollisionHitModuleBuildConfig<soCollision::Category_Gimmick, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
+                         soCollisionHitModuleBuildConfig<soCollision::Category_Wall, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
             Config;
         Config* yakumono = new (Heaps::StageInstance) Config(&info);
         setYakumono(yakumono);

@@ -1,3 +1,4 @@
+#define GF_SEQUENCE_PURE_VIRTUALS // opt-in: see include/gf/gf_scene.h
 #define MU_SELCHAR_UNIT_DECLS
 #include <gf/gf_application.h>
 #include <gf/gf_scene.h>
@@ -12,6 +13,7 @@
 #include <sr/sr_common.h>
 #include <revolution/OS/OSError.h>
 #include <types.h>
+#include <sq/sq_global.h>
 
 
 sqNetAnyOkiraku* sqNetAnyOkiraku::create() {
@@ -70,7 +72,7 @@ void sqNetAnyOkiraku::setNext() {
         default: {
             g_gfApplication->unk110[0] = 0;
             gmRuleBackupForNet();
-            gmSetRule* rule = g_GameGlobal->m_setRule;
+            gmSetRule* rule = sqGetSetRule(g_GameGlobal);
             again = 1;
             rule->m_ruleByte = 0;
             rule->m_timeMinutes = 2;
@@ -89,9 +91,9 @@ void sqNetAnyOkiraku::setNext() {
         case 1: {
             fn_1_3D2D8();
             mgr->setNextScene("scSelctCharacter", 0);
-            g_GameGlobal->m_selCharData->_5[3] = 0; // HYPOTHESIS: byte 8 of the select data, no member yet
-            g_GameGlobal->m_selCharData->m_selCharType = 0x10;
-            gmSelCharData* head = g_GameGlobal->m_selCharData;
+            sqGetSelCharData(g_GameGlobal)->_5[3] = 0; // HYPOTHESIS: byte 8 of the select data, no member yet
+            sqGetSelCharData(g_GameGlobal)->m_selCharType = 0x10;
+            gmSelCharData* head = sqGetSelCharData(g_GameGlobal);
             head->_0[0] = gmGetMenuDecisionPad() + 1;
             unk8 = 2;
             break;
@@ -118,7 +120,7 @@ void sqNetAnyOkiraku::setNext() {
             break;
         case 3:
             mgr->setNextScene("scSelStage", 1);
-            g_GameGlobal->m_selCharData->m_selCharType = 0x10;
+            sqGetSelCharData(g_GameGlobal)->m_selCharType = 0x10;
             unk8 = 4;
             break;
         case 4:
@@ -138,8 +140,8 @@ void sqNetAnyOkiraku::setNext() {
             again = 1;
             break;
         case 5: {
-            gmGlobalModeMelee* mode = g_GameGlobal->m_modeMelee;
-            gmSelCharData* sel = g_GameGlobal->m_selCharData;
+            gmGlobalModeMelee* mode = sqGetModeMelee(g_GameGlobal);
+            gmSelCharData* sel = sqGetSelCharData(g_GameGlobal);
             gmGlobalRecord::MenuData* record = g_GameGlobal->getGlobalRecordMenuDatap();
             gmInitGlobalModeMelee__FP17gmGlobalModeMelee(mode);
             gmMeleeInitData& init = mode->m_meleeInitData;
@@ -223,7 +225,7 @@ void sqNetAnyOkiraku::setNext() {
             break;
         case 8: {
             muWifiInterfaceTask* task = g_muWifiInterfaceTask;
-            gmGlobalModeMelee* mode = g_GameGlobal->m_modeMelee;
+            gmGlobalModeMelee* mode = sqGetModeMelee(g_GameGlobal);
             if (task == 0) {
                 unk8 = 0x11;
                 again = 1;
@@ -331,8 +333,8 @@ void sqNetAnyOkiraku::setNext() {
             }
             break;
         case 11: {
-            gmGlobalModeMelee* mode = g_GameGlobal->m_modeMelee;
-            gmResultInfo* result = g_GameGlobal->m_resultInfo;
+            gmGlobalModeMelee* mode = sqGetModeMelee(g_GameGlobal);
+            gmResultInfo* result = sqGetResultInfo(g_GameGlobal);
             again = 1;
             mode->m_meleeInitData.m_gameMode = 0x20;
             mode->m_meleeInitData.m_stageKind = 0x28;
@@ -342,7 +344,7 @@ void sqNetAnyOkiraku::setNext() {
             m_afterState = 0xC;
             m_memoryLayout = 3;
             if (mode->m_meleeInitData.m_gameRule == 1) {
-                result->m_stockCount = g_GameGlobal->m_setRule->m_stockCount;
+                result->m_stockCount = sqGetSetRule(g_GameGlobal)->m_stockCount;
             }
             gmMeleeDest(false, true);
             gmAddOnlineAnybodyTimeCount(result->m_framesElapsed / 60);

@@ -149,24 +149,24 @@ struct soGimmickBarrelEventArgs_ShootTrigger : soGimmickBarrelEventArgs {
     inline soGimmickBarrelEventArgs_ShootTrigger() : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Shoot_Trigger, 0, Vec3f(0.0, 0.0, 0.0), NULL) {};
 };
 struct soGimmickBarrelEventArgs_Shoot: soGimmickBarrelEventArgs {
-    //inline soGimmickBarrelEventArgs_Shoot() : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Shoot, 0, Vec3f(0.0, 0.0, 0.0), NULL) {};
+    inline soGimmickBarrelEventArgs_Shoot() : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Shoot, 0, Vec3f(0.0f, 0.0f, 0.0f)) {};
     inline soGimmickBarrelEventArgs_Shoot(Vec3f pos, soCollisionAttackData* attackData, float rot) : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Shoot, 0, pos, attackData, rot) {};
 };
 struct soGimmickBarrelEventArgs_SetSpeed : soGimmickBarrelEventArgs {
-    //inline soGimmickBarrelEventArgs_SetSpeed() : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Set_Speed, 0, Vec3f(0.0, 0.0, 0.0), NULL) {};
+    inline soGimmickBarrelEventArgs_SetSpeed() : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Set_Speed, 0, Vec3f(0.0f, 0.0f, 0.0f)) {};
     inline soGimmickBarrelEventArgs_SetSpeed(float rot, float shootSpeed, float shootTimerSpeed, float shootAngleOffset, float shootStunTimerSpeed) : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Set_Speed, 0, Vec3f(0.0, 0.0, 0.0), NULL, rot, shootSpeed, shootTimerSpeed, shootAngleOffset, shootStunTimerSpeed) {};
 };
 struct soGimmickBarrelEventArgs_SetPath : soGimmickBarrelEventArgs {
-    inline soGimmickBarrelEventArgs_SetPath(Vec3f pos) : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Set_Path, 0, pos, NULL) {};
+    inline soGimmickBarrelEventArgs_SetPath(const Vec3f& pos) : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Set_Path, 0, pos) {};
 };
 struct soGimmickBarrelEventArgs_EndPath : soGimmickBarrelEventArgs {
-    inline soGimmickBarrelEventArgs_EndPath() : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_End_Path, 0, Vec3f(0.0, 0.0, 0.0), NULL) {};
+    inline soGimmickBarrelEventArgs_EndPath(const Vec3f& pos) : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_End_Path, 0, pos) {};
 };
 struct soGimmickBarrelEventArgs_Break : soGimmickBarrelEventArgs {
     inline soGimmickBarrelEventArgs_Break() : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Break, 0, Vec3f(0.0, 0.0, 0.0), NULL) {};
 };
 struct soGimmickBarrelEventArgs_Pos : soGimmickBarrelEventArgs {
-    inline soGimmickBarrelEventArgs_Pos(Vec3f pos) : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Pos, 0, pos, NULL) {};
+    inline soGimmickBarrelEventArgs_Pos(const Vec3f& pos) : soGimmickBarrelEventArgs(Gimmick::Barrel_Event_Pos, 0, pos) {};
 };
 
 struct soGimmickElevatorEventArgs_On : soGimmickEventArgs {
@@ -185,7 +185,7 @@ struct soGimmickTruckEventArgs : soGimmickEventArgs {
     Vec3f m_pos;
     Vec2f m_stick;
 protected:
-    inline soGimmickTruckEventArgs(Gimmick::EventKind eventKind, int sendID, Vec3f pos) : soGimmickEventArgs(eventKind, sendID), m_pos(pos) {};
+    inline soGimmickTruckEventArgs(Gimmick::EventKind eventKind, int sendID, const Vec3f& pos) : soGimmickEventArgs(eventKind, sendID), m_pos(pos) {};
     inline soGimmickTruckEventArgs(Gimmick::EventKind eventKind, int sendID, Vec3f pos, Vec2f stick) : soGimmickEventArgs(eventKind, sendID), m_pos(pos), m_stick(stick) {};
 };
 struct soGimmickTruckEventArgs_In : soGimmickTruckEventArgs {
@@ -201,7 +201,7 @@ struct soGimmickTruckEventArgs_StartRun : soGimmickTruckEventArgs {
     inline soGimmickTruckEventArgs_StartRun() : soGimmickTruckEventArgs(Gimmick::Truck_Event_Start_Run, 0, Vec3f(0, 0, 0)) {};
 };
 struct soGimmickTruckEventArgs_Pos : soGimmickTruckEventArgs {
-    inline soGimmickTruckEventArgs_Pos(Vec3f pos) : soGimmickTruckEventArgs(Gimmick::Truck_Event_Pos, 0, pos) {};
+    inline soGimmickTruckEventArgs_Pos(const Vec3f& pos) : soGimmickTruckEventArgs(Gimmick::Truck_Event_Pos, 0, pos) {};
 };
 struct soGimmickTruckEventArgs_Crash : soGimmickTruckEventArgs {
     inline soGimmickTruckEventArgs_Crash() :  soGimmickTruckEventArgs(Gimmick::Truck_Event_Crash, 0, Vec3f(0, 0, 0)) {};

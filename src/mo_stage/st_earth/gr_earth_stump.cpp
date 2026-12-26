@@ -40,20 +40,19 @@ void grEarthStump::updateJoint(float deltaFrame) {
         if (collision != NULL) {
             u16 count = collision->m_jointLen;
             u32 index = 0;
-            grCollisionJoint* joint = reinterpret_cast<grCollisionJoint*>(this);
             while (index != count) {
-                joint = collision->getJoint(index);
+                grCollisionJoint* joint = collision->getJoint(index);
                 if (joint == NULL) {
                     return;
                 }
-                if (reinterpret_cast<Ground*>(joint->m_ground) == this && joint->_0x4E == 0
-                    && joint->m_nodeIndex == getNodeIndex(0, "stageKirikabu")) {
-                    break;
+                if (reinterpret_cast<Ground*>(joint->m_ground) == this && joint->_0x4E == 0) {
+                    u32 nodeIndex = joint->m_nodeIndex;
+                    if (nodeIndex == getNodeIndex(0, "stageKirikabu")) {
+                        m_joint = joint;
+                        break;
+                    }
                 }
                 index++;
-            }
-            if (index != count) {
-                m_joint = joint;
             }
         }
     }
@@ -83,25 +82,26 @@ void grEarthStump::getPosPellet(float rate, Vec3f* pos) {
         if (rate < 0.0f) {
             rate = 0.0f;
         }
-        if (1.0f < rate) {
+        if (rate > 1.0f) {
             rate = 1.0f;
         }
-        Vec3f start;
         Vec3f end;
+        Vec3f start;
         getNodePosition(&start, 0, "taibokuPelletP1");
         getNodePosition(&end, 0, "taibokuPelletP2");
         Vec3f dir;
-        dir.m_x = end.m_x - start.m_x;
-        dir.m_y = end.m_y - start.m_y;
-        dir.m_z = end.m_z - start.m_z;
+        dir = end - start;
         float length = grEarthVecLength(&dir);
         float distance = rate * length;
         dir.normalize();
-        start.m_z = start.m_z + dir.m_z * distance;
-        pos->m_z = start.m_z;
-        pos->m_x = start.m_x + dir.m_x * distance;
-        pos->m_y = start.m_y + dir.m_y * distance;
-        pos->m_z = start.m_z - 10.0f;
+        dir.m_x *= distance;
+        dir.m_y *= distance;
+        dir.m_z *= distance;
+        Vec3f place = start + dir;
+        pos->m_z = place.m_z;
+        pos->m_x = place.m_x;
+        pos->m_y = place.m_y;
+        pos->m_z = place.m_z - 10.0f;
     }
 }
 

@@ -1477,9 +1477,9 @@ inline void createGimmickEnemyCreator(stAdventure2* stage, grAdventureEnemyCreat
     grAdventureEnemyCreator* ground = grAdventureEnemyCreator::create(data->m_mdlIndex, s_grAdventureEnemyCreatorName);
     stAdventure2StageParam* param = stage->m_advStageParam;
     if (param != NULL) {
-        data->m_scaledCount = data->m_baseCount * param->m_enemyCreatorScale[GmGetAdventureGameLevel()];
+        data->m_hp = data->m_baseHp * param->m_enemyCreatorScale[GmGetAdventureGameLevel()];
     } else {
-        data->m_scaledCount = data->m_baseCount;
+        data->m_hp = data->m_baseHp;
     }
     if (ground != NULL) {
         stage->addGround(ground);

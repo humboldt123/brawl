@@ -65,6 +65,13 @@ public:
         int m_drawPrio;                         // 0x08
         Vec2f m_pos;                            // 0x0C where the hand starts
         muSelCharPlayerArea* m_playerArea;      // 0x14
+
+        InitData() {
+            m_playerArea = nullptr;
+            m_resFile = nullptr;
+            m_scnGroup = nullptr;
+            m_drawPrio = 0;
+        }
     };
 
     static muSelCharHand* create(InitData* data);

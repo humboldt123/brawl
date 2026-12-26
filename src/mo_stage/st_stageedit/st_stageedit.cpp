@@ -24,12 +24,9 @@
 
 // Unnamed helpers of other modules the stage calls directly.
 extern "C" {
-// grCollision members (main): updateLinkVirtual1, getLine1.
+// grCollision members (main): updateLinkVirtual1.
 void fn_8011135C(grCollision* collision, grCollision* target);
-grCollisionLine* fn_80111B60(grCollision* collision, u16 index);
 
-// sora_melee: grCollision::createHeap(Stage*, grCollData*, Ground*, int, int)
-grCollision* fn_27_2753FC(Stage* stage, grCollData* data, Ground* ground, int unk1, int heap);
 // stAreaManager: the singleton, its constructor, initMng and eraseAll
 extern stAreaManager* lbl_27_bss_5780;
 }
@@ -45,7 +42,19 @@ static inline void stEditSetStartPos(Vec3f& dst, float x, float y) {
 struct stEditLineView {
     char _0[0xE];
     u16 m_sides;      // 0x0E
-    u8 m_flags;       // 0x10 bit 0x80 clear for lines that cannot be hung from
+    u8 m_canHang : 1; // 0x10 bit 0x80 clear for lines that cannot be hung from
+    u8 m_unk10 : 7;
+};
+// HYPOTHESIS: the sides of a line as named bits (the original sets them in the low byte of a local).
+union stEditSideMask {
+    u16 m_value;
+    struct {
+        u16 m_unk0 : 12;
+        u16 m_right : 1;
+        u16 m_left : 1;
+        u16 m_bottom : 1;
+        u16 m_top : 1;
+    } m_bits;
 };
 struct stEditLineView2 {
     char _0[0xF];
@@ -96,34 +105,34 @@ static inline u32 stEditCell(const u32* mask, u32 x, u32 y, u32 width, u32 heigh
 // neighbour merged into. HYPOTHESIS: meaning
 static inline u32 stEditSolidSides(u32 desc) {
     u32 sides = 0;
-    u32 category = (desc >> 10) & 3;
-    u32 type = (desc >> 6) & 0xF;
-    if (category == 3) {
-        if (type == 5) {
+    // BYTES: the signed switch gives the original's cmpwi compare tree.
+    switch ((int)((desc >> 10) & 3)) {
+    case 0:
+        switch ((int)((desc >> 6) & 0xF)) {
+        case 4:
+            sides = 2;
+            break;
+        case 5:
             sides = 0xF;
-        }
-    } else if (category < 3 && category == 0) {
-        if (type != 8) {
-            if (type < 8) {
-                if (type == 5) {
-                    sides = 0xF;
-                    return sides;
-                }
-                if (type < 5) {
-                    if (type > 3) {
-                        sides = 2;
-                    }
-                    return sides;
-                }
-            } else if (type > 9) {
-                return sides;
-            }
+            break;
+        case 6:
+        case 7:
+        case 9:
             if (((desc >> 5) & 1) == 0) {
                 sides = 6;
             } else {
                 sides = 10;
             }
+            break;
         }
+        break;
+    case 3:
+        switch ((int)((desc >> 6) & 0xF)) {
+        case 5:
+            sides = 0xF;
+            break;
+        }
+        break;
     }
     return sides;
 }
@@ -360,7 +369,7 @@ void stEdit::createObj() {
         static_cast<grMadein*>(static_cast<Ground*>(pokeBase))->initializeEntity();
         grCollData* collData = new (Heaps::StageResource) grCollData;
         testCollDataInit(m_fileData, collData, 9999);
-        grCollision* collision = fn_27_2753FC(this, collData, pokeBase, 1, Heaps::StageInstance);
+        grCollision* collision = grCollision::createHeap(this, collData, pokeBase, 1, Heaps::StageInstance);
         m_pokeTrainerBaseColl = collision;
         setCollision(collision);
         collision->setVLinkClearStatus(false);
@@ -388,43 +397,34 @@ static u16 sCategoryModelBase[4] = {0, 400, 700, 900};
 // Width and height in cells of the three sizes of the grid.
 static u8 sGridSize[4][2] = {{10, 8}, {14, 11}, {18, 14}, {0, 0}};
 
+// HYPOTHESIS: an inline setter of a position (the original reloads the array once for each point).
+static inline void stEditSetPos(Vec3f& point, float x, float y, float z) {
+    point.m_x = x;
+    point.m_y = y;
+    point.m_z = z;
+}
+
 void stEdit::setPokeTrainerBasePos(Vec3f* pos) {
     if (m_pokeTrainerBase != NULL) {
         m_pokeTrainerBase->setPos(pos);
         m_pokeTrainerBase->updateG3dProcCalcWorldForce();
     }
-    Vec3f* points = m_pokeTrainerPos;
-    if (points != NULL) {
+    if (m_pokeTrainerPos != NULL) {
         float left = pos->m_x - 15.0f;
+        float z = 10.0f + pos->m_z;
         float y = pos->m_y;
-        float right = pos->m_x + 15.0f;
-        float z = pos->m_z + 10.0f;
-        points[0].m_x = left;
-        points[0].m_y = y;
-        points[0].m_z = z;
-        m_pokeTrainerPos[1].m_x = right;
-        m_pokeTrainerPos[1].m_y = y;
-        m_pokeTrainerPos[1].m_z = z;
-        z = z - 6.6666665f;
-        m_pokeTrainerPos[2].m_x = left;
-        m_pokeTrainerPos[2].m_y = y;
-        m_pokeTrainerPos[2].m_z = z;
-        m_pokeTrainerPos[3].m_x = right;
-        m_pokeTrainerPos[3].m_y = y;
-        m_pokeTrainerPos[3].m_z = z;
-        z = z - 6.6666665f;
-        m_pokeTrainerPos[4].m_x = left;
-        m_pokeTrainerPos[4].m_y = y;
-        m_pokeTrainerPos[4].m_z = z;
-        m_pokeTrainerPos[5].m_x = right;
-        m_pokeTrainerPos[5].m_y = y;
-        m_pokeTrainerPos[5].m_z = z;
-        m_pokeTrainerPos[6].m_x = left;
-        m_pokeTrainerPos[6].m_y = y;
-        m_pokeTrainerPos[6].m_z = z - 6.6666665f;
-        m_pokeTrainerPos[7].m_x = right;
-        m_pokeTrainerPos[7].m_y = y;
-        m_pokeTrainerPos[7].m_z = z - 6.6666665f;
+        float right = 15.0f + pos->m_x;
+        stEditSetPos(m_pokeTrainerPos[0], left, y, z);
+        stEditSetPos(m_pokeTrainerPos[1], right, y, z);
+        z -= 6.6666665f;
+        stEditSetPos(m_pokeTrainerPos[2], left, y, z);
+        stEditSetPos(m_pokeTrainerPos[3], right, y, z);
+        z -= 6.6666665f;
+        stEditSetPos(m_pokeTrainerPos[4], left, y, z);
+        stEditSetPos(m_pokeTrainerPos[5], right, y, z);
+        z -= 6.6666665f;
+        stEditSetPos(m_pokeTrainerPos[6], left, y, z);
+        stEditSetPos(m_pokeTrainerPos[7], right, y, z);
     }
 }
 
@@ -479,9 +479,10 @@ static const u32 sLedgeSides[8] = {4, 8, 0xA, 0xA, 8, 4, 5, 5};
 u32 stEdit::getModeFlag_NoHang(u32 flags, u32* block, u32* mask, u32 width, u32 height) {
     u32 desc = *block;
     u32 blockWidth = (desc >> 21) & 7;
+    u32 blockHeight = (desc >> 18) & 7;
     u32 top = stEditBlockRow(desc);
-    int left = stEditBlockCol(desc) - ((int)blockWidth >> 1);
-    top = top - ((int)((desc >> 18) & 7) >> 1);
+    int left = stEditBlockCol(desc) - (int)blockWidth / 2;
+    top = top - (int)blockHeight / 2;
     u32 neighbour;
     for (int i = 0; i < 4; i++) {
         u32 x = left + sLedgeOffset[i][0];
@@ -902,7 +903,7 @@ grCollision* stEdit::createCollisionEdit(gfArchive* archive, u32 flags, u32 inde
         return NULL;
     }
     testCollDataInit(archive, data, index);
-    collision = fn_27_2753FC(this, data, ground, 1, Heaps::StageInstance);
+    collision = grCollision::createHeap(this, data, ground, 1, Heaps::StageInstance);
     setCollision(collision);
     delete data;
     if (collision != NULL && (flags & 0x380) != 0) {
@@ -924,7 +925,7 @@ grCollision* stEdit::createCollisionEdit(gfArchive* archive, u32 flags, u32 inde
                         stEditLineView2* kind = reinterpret_cast<stEditLineView2*>(line);
                         if (((hidden & 0x2000) != 0 && ((kind->m_kind >> 3) & 1) != 0) ||
                             ((hidden & 0x4000) != 0 && ((kind->m_kind >> 2) & 1) != 0)) {
-                            reinterpret_cast<stEditLineView*>(line)->m_flags &= 0x7F;
+                            reinterpret_cast<stEditLineView*>(line)->m_canHang = 0;
                         }
                     }
                 }
@@ -932,19 +933,24 @@ grCollision* stEdit::createCollisionEdit(gfArchive* archive, u32 flags, u32 inde
         }
     }
     if (disabledSides != 0) {
-        u16 sides = (disabledSides & 1) != 0;
+        stEditSideMask mask;
+        mask.m_value = 0;
+        if ((disabledSides & 1) != 0) {
+            mask.m_bits.m_top = 1;
+        }
         if ((disabledSides & 2) != 0) {
-            sides |= 2;
+            mask.m_bits.m_bottom = 1;
         }
         if ((disabledSides & 4) != 0) {
-            sides |= 8;
+            mask.m_bits.m_right = 1;
         }
         if ((disabledSides & 8) != 0) {
-            sides |= 4;
+            mask.m_bits.m_left = 1;
         }
+        u16 sides = mask.m_value;
         u16 lines = reinterpret_cast<stEditCollisionView*>(collision)->m_lineCount;
         for (u32 i = 0; i < lines; i++) {
-            stEditLineView* line = reinterpret_cast<stEditLineView*>(fn_80111B60(collision, i));
+            stEditLineView* line = reinterpret_cast<stEditLineView*>(collision->getLine1(i));
             if ((line->m_sides & sides) != 0) {
                 line->m_sides = 0;
             }
@@ -953,7 +959,7 @@ grCollision* stEdit::createCollisionEdit(gfArchive* archive, u32 flags, u32 inde
     if (collision != NULL && (flags & 0x400) != 0) {
         u16 lines = reinterpret_cast<stEditCollisionView*>(collision)->m_lineCount;
         for (u32 i = 0; i < lines; i++) {
-            stEditLineView* line = reinterpret_cast<stEditLineView*>(fn_80111B60(collision, i));
+            stEditLineView* line = reinterpret_cast<stEditLineView*>(collision->getLine1(i));
             *reinterpret_cast<u8*>(&line->m_sides) |= 2;
         }
     }
@@ -963,72 +969,73 @@ grCollision* stEdit::createCollisionEdit(gfArchive* archive, u32 flags, u32 inde
 u32 stEdit::checkCollisionDisableLine(u32* block) {
     u32 desc = *block;
     u32 sides = stEditSolidSides(desc);
-    u32 result;
     if (sides == 0) {
-        result = 0;
-    } else {
-        desc = *block;
-        u32 blockWidth = (desc >> 21) & 7;
-        u32 blockHeight = (desc >> 18) & 7;
-        u32 row = stEditBlockRow(desc);
-        result = 0;
-        u32 left = stEditBlockCol(desc) - ((int)blockWidth >> 1);
-        row = row - ((int)blockHeight >> 1);
-        for (int side = 0; side < 4; side++) {
-            u32 bit = 1 << side;
-            if ((sides & bit) != 0) {
-                u32 x;
-                u32 y;
-                int stepX;
-                int stepY;
-                u32 count;
-                if (side == 2) {
-                    x = left - 1;
-                    stepX = 0;
-                    stepY = 1;
-                    count = blockHeight;
-                    y = row;
-                } else if (side < 2) {
-                    if (side == 0) {
-                        stepX = 1;
-                        stepY = 0;
-                        count = blockWidth;
-                        y = row - 1;
-                        x = left;
-                    } else if (side > -1) {
-                        stepX = 1;
-                        stepY = 0;
-                        count = blockWidth;
-                        y = row + blockHeight;
-                        x = left;
-                    }
-                } else if (side < 4) {
-                    stepX = 0;
-                    stepY = 1;
-                    count = blockHeight;
-                    y = row;
-                    x = left + blockWidth;
+        return 0;
+    }
+    desc = *block;
+    u32 blockWidth = (desc >> 21) & 7;
+    u32 blockHeight = (desc >> 18) & 7;
+    u32 row = stEditBlockRow(desc);
+    u32 left = stEditBlockCol(desc) - (int)blockWidth / 2;
+    row = row - (int)blockHeight / 2;
+    u32 result = 0;
+    for (int side = 0; side < 4; side++) {
+        u32 bit = 1 << side;
+        if ((sides & bit) != 0) {
+            u32 x;
+            u32 y;
+            int stepX;
+            int stepY;
+            u32 count;
+            switch (side) {
+            case 0:
+                stepX = 1;
+                stepY = 0;
+                count = blockWidth;
+                y = row - 1;
+                x = left;
+                break;
+            case 1:
+                stepX = 1;
+                stepY = 0;
+                count = blockWidth;
+                y = row + blockHeight;
+                x = left;
+                break;
+            case 2:
+                x = left - 1;
+                stepX = 0;
+                stepY = 1;
+                count = blockHeight;
+                y = row;
+                break;
+            case 3:
+                stepX = 0;
+                stepY = 1;
+                count = blockHeight;
+                y = row;
+                x = left + blockWidth;
+                break;
+            }
+            u32 opposite = bit >> 1;
+            if ((bit & 5) != 0) {
+                opposite = bit << 1;
+            }
+            u32 matched = 0;
+            for (u32 n = count; (int)n > 0; n--) {
+                u32 neighbour;
+                if (!getBlockAt(x, y, &neighbour)) {
+                    break;
                 }
-                u32 opposite = bit >> 1;
-                if ((bit & 5) != 0) {
-                    opposite = bit << 1;
+                if ((stEditSolidSides(neighbour) & opposite) == 0) {
+                    break;
                 }
-                u32 matched = 0;
-                for (u32 n = count; (int)n > 0; n--) {
-                    u32 neighbour;
-                    if (!getBlockAt(x, y, &neighbour)) {
-                        break;
-                    }
-                    if ((stEditSolidSides(neighbour) & opposite) == 0) {
-                        break;
-                    }
-                    x += stepX;
-                    y += stepY;
-                    matched++;
-                }
-                if (matched == count) {
-                    result |= bit;
-                }
+                x += stepX;
+                y += stepY;
+                matched++;
+            }
+            if (matched == count) {
+                result |= bit;
             }
         }
     }
@@ -1397,22 +1404,20 @@ bool stEdit::createNormalBlock(stEditBlock* block, u32 flags, int mdlIndex, Vec3
         gfModelAnimation* animation = ground->m_modelAnims[0];
         if (animation != NULL) {
             u32 frames = animation->getFrameCount();
-            if (frames > 59) {
+            if (frames >= 60) {
                 int cell = block->m_desc >> 24;
-                int sum = cell + (cell / 18) * -17;
+                int sum = cell % 18 + cell / 18;
                 int steps = frames / 60;
                 animation->setFrame((float)((sum - (sum / steps) * steps) * 60));
             }
         }
     }
-    if ((flags & 0x800) == 0) {
-        ground->setPos(pos);
-    } else {
-        Vec3f lowered;
-        lowered.m_x = pos->m_x;
-        lowered.m_y = pos->m_y;
-        lowered.m_z = pos->m_z + -25.0f;
+    if ((flags & 0x800) != 0) {
+        Vec3f lowered = *pos;
+        lowered.m_z = lowered.m_z + -25.0f;
         ground->setPos(&lowered);
+    } else {
+        ground->setPos(pos);
     }
     ground->setScale(scale);
     ground->updateG3dProcCalcWorldForce();
@@ -1443,8 +1448,10 @@ bool stEdit::createBeltconvBlock(stEditBlock* block, u32 flags, int mdlIndex, Ve
         data->m_pos = *pos;
         data->m_speed = (float)width * 0.12f;
         data->m_isRight = (desc >> 5) & 1;
-        data->m_areaData.m_offsetPos = Vec2f(0.0f, 0.0f);
-        data->m_areaData.m_range = Vec2f((float)width * 20.0f, 10.0f);
+        data->m_areaData.m_offsetPos.m_x = 0.0f;
+        data->m_areaData.m_offsetPos.m_y = 0.0f;
+        data->m_areaData.m_range.m_x = (float)width * 20.0f;
+        data->m_areaData.m_range.m_y = 10.0f;
         stTrigger* trigger = g_stTriggerMng->createTrigger((Gimmick::AreaKind)0xE, -1);
         stObsTriggerSquareBeltConveyorCB* callback = trigger->setBeltConveyorTrigger(data);
         block->m_trigger = callback;

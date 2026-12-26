@@ -76,6 +76,10 @@ s32 muAdvGameOverTask::getSelection() const {
 #include <string.h>
 #include <stdio.h>
 #include <gf/gf_pad_system.h>
+#include <gf/gf_heap_manager.h>
+#include <gf/gf_scene.h>
+#include <gf/gf_model.h>
+#include <if/if_reward_list_task.h>
 // TODO: clean up, give variables real names
 namespace jj_44 {
 
@@ -977,10 +981,10 @@ char* strcpy(char*, const char*);
 char* strcat(char*, const char*);
 }
 
-extern "C" void fn_33_24E4(void* self, Entry* entries, int count, void* resFile) {
+extern "C" void fn_33_24E4(void* self, const Entry* entries, int count, void* resFile) {
     char buf[64];
     int n;
-    Entry* entry = entries;
+    const Entry* entry = entries;
     void* obj;
     int i;
     int j;
@@ -1004,6 +1008,107 @@ extern "C" void fn_33_24E4(void* self, Entry* entries, int count, void* resFile)
         }
     }
 }
+}
+
+// The models that createObjResFile makes: the menu, the stickers, the frames of the trophies and the trophies.
+static const jj_24E4::Entry s_dropModels[4] = {
+    { "MenAdvOver0000_TopN", 0, 0, 8 },
+    { "MenAdvOver0010_TopN", 1, 11, 9 },
+    { "MenAdvOver0011_TopN", 11, 21, 9 },
+    { "MenAdvOver0012_TopN", 21, 31, 9 },
+};
+
+extern "C" u32 GetResGenModeEx__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFv(nw4r::g3d::ScnMdl::CopiedMatAccess* access);
+extern "C" void GXSetCullMode__Q34nw4r3g3d10ResGenModeF11_GXCullMode(u32* genMode, int mode);
+
+// HYPOTHESIS: the record's original type name is unknown.
+struct muAdvGameOverSealData {
+    u32 unk0;
+    u32 unk4;
+    const char* m_texName; // 0x8
+};
+
+// The stickers, the trophies and the trophies on stands are attached to the menu model, which then starts its animation.
+void muAdvGameOverTask::mainStepDataSetInit() {
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
+    jj_24E4::fn_33_24E4(this, s_dropModels, 4, &m_resFile);
+    m_group = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, 30, m_mainObj->m_sceneModel);
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_group));
+
+    char figTexName[0x40];
+    char texName[0x40];
+    char nodeName[12];
+    const char* matName;
+    int sealNo = 0;
+    if (m_sealNum > 0) {
+        matName = "Seal_Dammy_Mat";
+        for (; sealNo < m_sealNum; sealNo++) {
+            sprintf(nodeName, "pos%02d", sealNo + 10);
+            m_group->PushBack(m_sealObjs[sealNo]->m_sceneModel, nodeName);
+            // the file name without its extension
+            strcpy(texName, static_cast<muAdvGameOverSealData*>(unk280->getSealDataId(m_sealIds[sealNo]))->m_texName);
+            texName[strlen(texName) - 6] = '\0';
+            sprintf(figTexName, "%s", static_cast<muAdvGameOverSealData*>(unk280->getSealDataId(m_sealIds[sealNo]))->m_texName);
+            strcpy(texName, figTexName);
+            texName[strlen(texName) - 6] = '\0';
+            MuObject* seal = m_sealObjs[sealNo];
+            seal->changeMaterialTex(seal->m_resMdl.GetResMat(matName).ptr()->m_id, texName, &m_sealResFile);
+            // both sides of every material are drawn
+            nw4r::g3d::ScnMdl* scnMdl = m_sealObjs[sealNo]->m_scnMdl;
+            nw4r::g3d::ResMdl mdl = scnMdl->m_resMdl;
+            u32 count = mdl.GetResMatNumEntries();
+            for (u32 j = 0; j < count; j++) {
+                nw4r::g3d::ScnMdl::CopiedMatAccess access(scnMdl, mdl.GetResMat(j).ptr()->m_id);
+                u32 genMode = GetResGenModeEx__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFv(&access);
+                GXSetCullMode__Q34nw4r3g3d10ResGenModeF11_GXCullMode(&genMode, 0);
+            }
+        }
+    }
+    int figNo = 0;
+    if (m_figNum > 0) {
+        matName = "a_Figure_Dammy_Mat";
+        for (; figNo < m_figNum; figNo++) {
+            m_figGroups[figNo] = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, 1, m_figFrames[figNo]->m_sceneModel);
+            m_figGroups[figNo]->PushBack(m_figObjs[figNo]->m_sceneModel, "stand2");
+            sprintf(nodeName, "pos%02d", figNo + 20);
+            m_group->PushBack(m_figGroups[figNo], nodeName);
+            unk27C->getBilTexNameFigId(m_figIds[figNo], texName);
+            nw4r::g3d::ResFile texFile = m_rewardListTask->unk14C[m_figIds[figNo] / 10];
+            nw4r::g3d::ResFile::Init(&texFile);
+            texFile.Bind();
+            nw4r::g3d::ResTex tex = texFile.GetResTex(texName);
+            Vec3f scale(0.1f * tex.ptr()->m_width, 0.1f * tex.ptr()->m_height, 1.0f);
+            m_figObjs[figNo]->setObjScale(&scale);
+            MuObject* fig = m_figObjs[figNo];
+            fig->changeMaterialTex(fig->m_resMdl.GetResMat(matName).ptr()->m_id, texName, &texFile);
+            // both sides of every material are drawn
+            nw4r::g3d::ScnMdl* scnMdl = m_figObjs[figNo]->m_scnMdl;
+            nw4r::g3d::ResMdl mdl = scnMdl->m_resMdl;
+            u32 count = mdl.GetResMatNumEntries();
+            for (u32 j = 0; j < count; j++) {
+                nw4r::g3d::ScnMdl::CopiedMatAccess access(scnMdl, mdl.GetResMat(j).ptr()->m_id);
+                u32 genMode = GetResGenModeEx__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFv(&access);
+                GXSetCullMode__Q34nw4r3g3d10ResGenModeF11_GXCullMode(&genMode, 0);
+            }
+        }
+    }
+    for (int i = 0; i < m_clearFigNum; i++) {
+        m_clearFigs[i] = MuObject::create(&m_clearFigFiles[i], 9, NULL, 0, Heaps::MenuInstance);
+        m_stands[i] = MuObject::create(&m_standResFile, 9, NULL, 0, Heaps::MenuInstance);
+        m_standGroups[i] = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, 1, m_stands[i]->m_sceneModel);
+        m_standGroups[i]->PushBack(m_clearFigs[i]->m_sceneModel, "StandN");
+        sprintf(nodeName, "pos%02d", i);
+        m_group->PushBack(m_standGroups[i], nodeName);
+    }
+
+    MuObject* mainObj = m_mainObj;
+    unk3DC = 0;
+    char animName[0x20];
+    sprintf(animName, "MenAdvOver0000_TopN__%d", 0);
+    mainObj->changeAnimN(animName);
+    mainObj->setFrame(0.0f);
+    mainObj->m_modelAnim->setUpdateRate(1.0f);
+    unk3E0 = mainObj->getNodeAnimLength() - 1;
 }
 
 // TODO: clean up, give variables real names

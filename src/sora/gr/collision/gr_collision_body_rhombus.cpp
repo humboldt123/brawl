@@ -27,10 +27,14 @@ static inline void segmentMinMax(register const clSegment2D* segment, register V
 }
 
 static inline void setEdge(clSegment2D* edge, const Vec2f& from, const Vec2f& to) {
-    edge->m_p0Pos.m_x = from.m_x;
-    edge->m_p0Pos.m_y = from.m_y;
-    edge->m_p1Pos.m_x = to.m_x;
-    edge->m_p1Pos.m_y = to.m_y;
+    float x0 = from.m_x;
+    float y0 = from.m_y;
+    float x1 = to.m_x;
+    float y1 = to.m_y;
+    edge->m_p0Pos.m_x = x0;
+    edge->m_p0Pos.m_y = y0;
+    edge->m_p1Pos.m_x = x1;
+    edge->m_p1Pos.m_y = y1;
 }
 
 // 0 when the segment misses the rhombus; else the edges of the rhombus the segment crosses, or 0x10 when the whole segment is inside.
@@ -1386,8 +1390,8 @@ int grCollisionTestRhombus::testStaticCorrectionLast(grCollisionLineWork* __rest
                 if (wall.m_segment.projectionX(rhombus->m_leftPos, projected)) {
                     push = (projected - rhombus->m_upPos) + Vec2f(0.0f, -0.01f);
                     rhombus->move(push);
-                    m_unk2CA |= SIDE_UP;
                     m_unk30C = *lineWork;
+                    m_unk2CA |= SIDE_UP;
                 }
             } else if (line->m_isUnder && info == 6) {
                 if (wall.m_segment.projectionX(rhombus->m_leftPos, projected)) {
@@ -2068,7 +2072,8 @@ static inline bool isActiveLineWorkStaged(const grCollisionLineWork& lw) {
 
 // HYPOTHESIS: the segment of a line as the corner variants fetch it (the four-argument getSegment, extra word 0).
 static inline void fetchSegment(grCollSegmentEx* out, grCollisionLineWork* lw) {
-    lw->m_collision->getSegment(out, lw->m_collisionLine, 0);
+    grCollisionLine* line = lw->m_collisionLine;
+    lw->m_collision->getSegment(out, line, 0);
 }
 
 

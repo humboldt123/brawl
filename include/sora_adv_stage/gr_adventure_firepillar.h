@@ -8,9 +8,18 @@
 
 // HYPOTHESIS: gimmick data struct name from sora_adv_stage.map (createGimmickFunc<23grGimmickFirePillarData, ...>).
 struct grGimmickFirePillarData : public grGimmickMotionAttackGroundData {
-    u8 unk23C[0x11];
-    u8 unk24D;
+    u8 unk23C[4];
+    Vec2f m_pos;                              // 0x240
+    float m_rotZ;                             // 0x248
+    u8 m_animKind;                            // 0x24C, which pair of start and stop motions the pillar uses
+    u8 unk24D;                                // 0x24D
+    float m_stopFrame;                        // 0x250, frames without fire
+    float m_startFrame;                       // 0x254, frames of fire (0: until the trigger stops it)
+    stTriggerData m_pathTrigger;              // 0x258
+    grGimmickMotionPathData m_motionPathData; // 0x25C
+    float m_pathMotionRatios[15];             // 0x264, one per adventure difficulty level
 };
+static_assert(sizeof(grGimmickFirePillarData) == 0x2A0, "Class is wrong size!");
 
 // HYPOTHESIS: the adventure fire pillar, an attacking motion ground switched by a trigger (sora_adv_stage gr_adventure_firepillar.o).
 class grAdventureFirePillar : public grAdventureMotionAttackGround, public grAdventureNotifyGimmickTriggerStatus {

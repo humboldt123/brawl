@@ -629,7 +629,7 @@ public:
     // HYPOTHESIS: 1 while the disconnection runs, then 2 done.
     int getDisconnectResult(int* errorIndex);
     void putMyFriendStatusName(const wchar_t* name);
-    static u64 getUserID();
+    u64 getUserID();
     bool disconnect();
     bool isPlayerAssignRecieved();
     bool isEqualServerGameMode();
@@ -683,7 +683,7 @@ public:
     bool requestApproval(int playerArea);
     u8 getMyFriendStatusIcon();
     u8 getFriendStatusIcon(int index);
-    u8 getFriendStatusWiFiStatus(int index);
+    int getFriendStatusWiFiStatus(int index);
     u8 getFriendStatusRoundTripTime(int index);
     u64 getMyRFLID();
     void endMatching();

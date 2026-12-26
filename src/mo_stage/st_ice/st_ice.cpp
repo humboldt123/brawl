@@ -675,41 +675,42 @@ void stIce::updateIce(float deltaFrame) {
 // go below it.
 void stIce::updateWater(float deltaFrame) {
     if (m_triggerWater != NULL && m_waterData != NULL && m_stageData != NULL) {
-        Matrix* mtx = reinterpret_cast<Matrix*>(m_mtxGimmick[4]);
-        float waterX = mtx->m[0][3];
-        float waterY = mtx->m[1][3];
+        // HYPOTHESIS: the places of nodes 8 and 10 are read here and not used.
+        Vec3f posWater = reinterpret_cast<Matrix*>(m_mtxGimmick[4])->getTranslation();
+        Vec3f pos8 = reinterpret_cast<Matrix*>(m_mtxGimmick[8])->getTranslation();
+        Vec3f pos10 = reinterpret_cast<Matrix*>(m_mtxGimmick[10])->getTranslation();
         float prev = m_waterPrev;
-        m_waterData->m_swimHeight = waterY;
-        m_waterData->m_speed = (waterX - prev) * 0.25f;
+        m_waterData->m_swimHeight = posWater.m_y;
+        m_waterData->m_speed = (posWater.m_x - prev) * 0.25f;
         grGimmickWaterData* water = m_waterData;
         water->m_areaData.m_range.m_x = (m_posLimit[1].m_x - m_posLimit[0].m_x) + 500.0f;
-        float height = (waterY - m_posLimit[1].m_y) + 50.0f;
+        float height = (posWater.m_y - m_posLimit[1].m_y) + 50.0f;
         water->m_areaData.m_range.m_y = height;
         water->m_areaData.m_offsetPos.m_x = 0.0f;
-        water->m_areaData.m_offsetPos.m_y = waterY - height * 0.5f;
+        water->m_areaData.m_offsetPos.m_y = posWater.m_y - height * 0.5f;
         m_triggerWater->setWaterParam(m_waterData);
         Vec2f corner1;
         Vec2f corner2;
         corner1.m_x = m_posLimit[0].m_x;
-        m_waterPrev = waterX;
-        corner1.m_y = waterY;
+        m_waterPrev = posWater.m_x;
+        corner1.m_y = posWater.m_y;
         corner2.m_x = m_posLimit[1].m_x;
         corner2.m_y = m_posLimit[1].m_y;
-        if (waterY < corner2.m_y) {
+        if (posWater.m_y < corner2.m_y) {
             corner1.m_y = corner2.m_y;
         }
         m_dangerZone = g_aiMgr->setDangerZone(&corner1, &corner2, m_dangerZone, 0, 0);
         float tilt = 0.0f;
         Rect2D range = *reinterpret_cast<Rect2D*>(reinterpret_cast<u8*>(CameraController::getInstance()) + 0x148);
-        if (range.m_down < waterY) {
-            range.m_down = waterY;
+        if (range.m_down < posWater.m_y) {
+            range.m_down = posWater.m_y;
             cmStageParam* param = &CameraController::getInstance()->m_stageCameraParam;
             if (param != NULL) {
                 float cosine = nw4r::math::CosFIdx(10.666667f);
                 float sine = nw4r::math::SinFIdx(10.666667f);
                 range.m_down = range.m_down - param->m_verticalRotationFactor * (sine / cosine) * 0.5f;
             }
-            tilt = waterY - range.m_down;
+            tilt = posWater.m_y - range.m_down;
         }
         CameraController::getInstance()->setCameraRange(&range);
         *reinterpret_cast<float*>(reinterpret_cast<u8*>(CameraController::getInstance()) + 0x18C) = tilt;
@@ -731,100 +732,109 @@ void stIce::updateFish(float deltaFrame) {
     if (timer < 0.0f) {
         m_fishTimer = 0.0f;
     }
-    u8 state = m_fishState;
-    if (state != 2) {
-        if (state < 2) {
-            if (state == 0) {
-                if (m_part == 3 && m_fishTimer == 0.0f) {
-                    int entries[9];
-                    memset(entries, 0, 0x24);
-                    grGimmickWaterData* water = m_waterData;
-                    Rect2D rect;
-                    rect.m_left = water->m_areaData.m_offsetPos.m_x - water->m_areaData.m_range.m_x * 0.5f;
-                    rect.m_right = water->m_areaData.m_offsetPos.m_x + water->m_areaData.m_range.m_x * 0.5f;
-                    rect.m_up = water->m_areaData.m_offsetPos.m_y + water->m_areaData.m_range.m_y * 0.5f;
-                    rect.m_down = water->m_areaData.m_offsetPos.m_y - water->m_areaData.m_range.m_y * 0.5f;
-                    int count = enumIncludeEntryId__9ftManagerCFi(g_ftManager, &rect, entries, 0, 1);
-                    if (0 < count) {
-                        m_fishState = 1;
+    switch (m_fishState) {
+    case 0:
+        if (m_part == 3 && m_fishTimer == 0.0f) {
+            int entries[9];
+            memset(entries, 0, 0x24);
+            grGimmickWaterData* water = m_waterData;
+            Rect2D rect;
+            rect.m_left = water->m_areaData.m_offsetPos.m_x - water->m_areaData.m_range.m_x * 0.5f;
+            rect.m_right = water->m_areaData.m_offsetPos.m_x + water->m_areaData.m_range.m_x * 0.5f;
+            rect.m_up = water->m_areaData.m_offsetPos.m_y + water->m_areaData.m_range.m_y * 0.5f;
+            rect.m_down = water->m_areaData.m_offsetPos.m_y - water->m_areaData.m_range.m_y * 0.5f;
+            int count = enumIncludeEntryId__9ftManagerCFi(g_ftManager, &rect, entries, 0, 1);
+            if (0 < count) {
+                m_fishState = 1;
+            }
+        }
+        break;
+    case 1:
+        if (m_part == 3) {
+            if (randf() > data->unk88) {
+                float random = randf();
+                m_fishState = 0;
+                m_fishTimer = data->unk80 + (data->unk84 - data->unk80) * random;
+            } else {
+                u32 count = 0;
+                int found[4];
+                memset(found, -1, sizeof(found));
+                Vec3f posWater = reinterpret_cast<Matrix*>(m_mtxGimmick[4])->getTranslation();
+                Vec3f pos8 = reinterpret_cast<Matrix*>(m_mtxGimmick[8])->getTranslation();
+                Vec3f pos10 = reinterpret_cast<Matrix*>(m_mtxGimmick[10])->getTranslation();
+                int* slot = found;
+                for (int i = 0; i < 4; i++) {
+                    Vec3f playerPos;
+                    if (getPlayerPosition(i, &playerPos) == 1 && playerPos.m_y < posWater.m_y &&
+                        (playerPos.m_x < pos8.m_x || pos10.m_x < playerPos.m_x)) {
+                        *slot = i;
+                        slot++;
+                        count++;
                     }
                 }
-            } else if (m_part == 3) {
-                if (randf() <= data->unk88) {
-                    u32 count = 0;
-                    int found[4];
-                    memset(found, -1, sizeof(found));
-                    float waterY = reinterpret_cast<Matrix*>(m_mtxGimmick[4])->m[1][3];
-                    float left = reinterpret_cast<Matrix*>(m_mtxGimmick[8])->m[0][3];
-                    float right = reinterpret_cast<Matrix*>(m_mtxGimmick[10])->m[0][3];
-                    int* slot = found;
-                    for (int i = 0; i < 4; i++) {
-                        Vec3f playerPos;
-                        if (getPlayerPosition(i, &playerPos) == 1 && playerPos.m_y < waterY &&
-                            (playerPos.m_x < left || right < playerPos.m_x)) {
-                            *slot = i;
-                            slot++;
-                            count++;
-                        }
-                    }
-                    if (count == 0) {
-                        float random = randf();
-                        m_fishState = 0;
-                        m_fishTimer = data->unk80 + (data->unk84 - data->unk80) * random;
-                    } else {
-                        float random = randf();
-                        int pick = (int)(random * (float)count);
-                        if (pick < 0) {
-                            pick = 0;
-                        }
-                        u32 chosen = count - 1;
-                        if (pick < (int)(count - 1)) {
-                            chosen = pick;
-                        }
-                        int fighter = found[chosen];
-                        m_fishIndex = fighter;
-                        Vec3f target;
-                        getPlayerPosition(fighter, &target);
-                        m_posFishX[0] = target.m_x;
-                        m_posFishX[1] = target.m_y;
-                        m_posFishX[2] = target.m_z;
-                        m_fishStateWork = 5;
-                        m_fishState = 3;
-                    }
-                } else {
+                if (count == 0) {
                     float random = randf();
                     m_fishState = 0;
                     m_fishTimer = data->unk80 + (data->unk84 - data->unk80) * random;
-                }
-            }
-        } else if (state < 4) {
-            if (m_fishIndex != -1) {
-                float left = reinterpret_cast<Matrix*>(m_mtxGimmick[8])->m[0][3];
-                float right = reinterpret_cast<Matrix*>(m_mtxGimmick[10])->m[0][3];
-                Vec3f target;
-                if (!getPlayerPosition(m_fishIndex, &target)) {
-                    m_fishIndex = -1;
-                }
-                m_posFishX[0] = target.m_x;
-                m_posFishX[1] = target.m_y;
-                m_posFishX[2] = target.m_z;
-                float x = m_posFishX[0];
-                if (left < x && x < right) {
-                    if (right - x <= x - left) {
-                        m_posFishX[0] = right;
-                    } else {
-                        m_posFishX[0] = left;
+                } else {
+                    float random = randf();
+                    int pick = (int)(random * (float)count);
+                    if (pick < 0) {
+                        pick = 0;
                     }
+                    u32 chosen = count - 1;
+                    if (pick < (int)(count - 1)) {
+                        chosen = pick;
+                    }
+                    int fighter = found[chosen];
+                    m_fishIndex = fighter;
+                    Vec3f target;
+                    getPlayerPosition(fighter, &target);
+                    m_posFishX[0] = target.m_x;
+                    m_posFishX[1] = target.m_y;
+                    m_posFishX[2] = target.m_z;
+                    m_fishStateWork = 5;
+                    m_fishState = 3;
                 }
-            }
-            if (m_fishStateWork != 5) {
-                float random = randf();
-                m_fishIndex = -1;
-                m_fishState = 0;
-                m_fishTimer = data->unk80 + (data->unk84 - data->unk80) * random;
             }
         }
+        break;
+    // MATCH-ONLY: the empty case gives the original's compare tree.
+    case 2:
+        break;
+    case 3:
+        if (m_fishIndex != -1) {
+            Vec3f pos8 = reinterpret_cast<Matrix*>(m_mtxGimmick[8])->getTranslation();
+            Vec3f pos10 = reinterpret_cast<Matrix*>(m_mtxGimmick[10])->getTranslation();
+            Vec3f target;
+            if (!getPlayerPosition(m_fishIndex, &target)) {
+                m_fishIndex = -1;
+            }
+            m_posFishX[0] = target.m_x;
+            m_posFishX[1] = target.m_y;
+            m_posFishX[2] = target.m_z;
+            float x = m_posFishX[0];
+            if (pos8.m_x < x && x < pos10.m_x) {
+                if (pos10.m_x - x <= x - pos8.m_x) {
+                    m_posFishX[0] = pos10.m_x;
+                } else {
+                    m_posFishX[0] = pos8.m_x;
+                }
+            }
+        }
+        if (m_fishStateWork != 5) {
+            float random = randf();
+            m_fishIndex = -1;
+            m_fishState = 0;
+            m_fishTimer = data->unk80 + (data->unk84 - data->unk80) * random;
+        }
+        break;
     }
+}
+
+// HYPOTHESIS: an inline zero test of a vector (each part gets its own flag in the original).
+static inline bool grIceIsZero(const Vec3f& v) {
+    return __fabs(v.m_x) < 1e-05f && __fabs(v.m_y) < 1e-05f && __fabs(v.m_z) < 1e-05f;
 }
 
 // The vegetables: after the wait one drops at a place on the line the stage gives (if no fighter is near it the chance is
@@ -843,82 +853,78 @@ void stIce::updateYasai(float deltaFrame) {
     if (timer < 0.0f) {
         m_yasaiTimer = 0.0f;
     }
-    u8 state = m_yasaiState;
-    if (state != 2) {
-        if (state < 2) {
-            gmMeleeInitData* melee = &g_GameGlobal->m_modeMelee->m_meleeInitData;
-            if (state == 0) {
-                if (g_GameGlobal->m_modeMelee != NULL) {
-                    if (melee->m_gameMode == 4) {
-                        m_yasaiState = 8;
+    gmMeleeInitData* melee;
+    switch (m_yasaiState) {
+    case 0:
+        melee = &g_GameGlobal->m_modeMelee->m_meleeInitData;
+        if (g_GameGlobal->m_modeMelee != NULL) {
+            if (melee->m_gameMode == 4) {
+                m_yasaiState = 8;
+            } else {
+                float kind = randf() * 10.0f;
+                m_yasaiKind = (u8)(int)kind;
+                float random = randf();
+                float high = data->foodSpawnMax;
+                float low = data->foodSpawnMin;
+                m_yasaiState = 1;
+                m_yasaiTimer = low + (high - low) * random;
+            }
+        }
+        break;
+    case 1:
+        melee = &g_GameGlobal->m_modeMelee->m_meleeInitData;
+        if (m_yasaiTimer == 0.0f && g_GameGlobal->m_modeMelee != NULL) {
+            if (melee->m_itemFrequency == 0 || !fn_8005136C(Item_Stage_Yasai)) {
+                m_yasaiState = 3;
+            } else {
+                u8 count = getItemPosCount();
+                if (count != 0) {
+                    float random = randf();
+                    int index = (int)((float)count * random);
+                    Vec3f pos;
+                    Vec3f start;
+                    Vec3f end;
+                    getItemPos(&start, &end, index & 0xFF);
+                    Vec3f dir;
+                    dir = start - end;
+                    if (grIceIsZero(dir)) {
+                        pos.m_x = start.m_x;
+                        pos.m_y = start.m_y;
+                        pos.m_z = start.m_z;
                     } else {
-                        float kind = randf() * 10.0f;
-                        m_yasaiKind = (u8)(int)kind;
-                        float random = randf();
-                        float high = data->foodSpawnMax;
-                        float low = data->foodSpawnMin;
-                        m_yasaiState = 1;
-                        m_yasaiTimer = low + (high - low) * random;
+                        float length = grIceVecLength(&dir);
+                        dir.normalize();
+                        float factor = length * randf();
+                        dir.m_x = dir.m_x * factor;
+                        dir.m_y = dir.m_y * factor;
+                        dir.m_z = dir.m_z * factor;
+                        pos = end + dir;
                     }
-                }
-            } else if (m_yasaiTimer == 0.0f && g_GameGlobal->m_modeMelee != NULL) {
-                // BYTES: this unit reads the item frequency unsigned (lbz without extsb); the village, crayon and Mario Bros. units read
-                // it signed, so the stages disagree on its signedness and the cast keeps this unit's load.
-                if ((u8)melee->m_itemFrequency == 0 || !fn_8005136C(Item_Stage_Yasai)) {
-                    m_yasaiState = 3;
-                } else {
-                    u8 count = getItemPosCount();
-                    if (count != 0) {
-                        float random = randf();
-                        u32 index = (u32)((float)count * random);
-                        Vec3f start;
-                        Vec3f end;
-                        getItemPos(&start, &end, index & 0xFF);
-                        Vec3f dir;
-                        bool same = false;
-                        dir.m_x = start.m_x - end.m_x;
-                        dir.m_y = start.m_y - end.m_y;
-                        dir.m_z = start.m_z - end.m_z;
-                        if (__fabs(dir.m_x) < 1e-05f && __fabs(dir.m_y) < 1e-05f && __fabs(dir.m_z) < 1e-05f) {
-                            same = true;
-                        }
-                        Vec3f pos;
-                        if (same) {
-                            pos.m_x = start.m_x;
-                            pos.m_y = start.m_y;
-                            pos.m_z = start.m_z;
-                        } else {
-                            float length = grIceVecLength(&dir);
-                            dir.normalize();
-                            float factor = length * randf();
-                            dir.m_x = dir.m_x * factor;
-                            dir.m_y = dir.m_y * factor;
-                            dir.m_z = dir.m_z * factor;
-                            pos.m_x = end.m_x + dir.m_x;
-                            pos.m_y = end.m_y + dir.m_y;
-                            pos.m_z = end.m_z + dir.m_z;
-                        }
-                        if (g_ftManager->searchNearFighter(&pos, 0.0f, data->unk68, -1, 0) == NULL) {
-                            if (randf() < data->foodSpawnChance * data->unk64) {
-                                BaseItem* item = items->createItem(Item_Stage_Yasai, m_yasaiKind, -1, NULL, 0, 0xFFFF, 0, 0xFFFF);
-                                if (item != NULL) {
-                                    item->warp(&pos);
-                                    m_yasaiState = 3;
-                                }
-                            }
-                        } else if (randf() < data->foodSpawnChance) {
+                    if (g_ftManager->searchNearFighter(&pos, 0.0f, data->unk68, -1, 0) == NULL) {
+                        if (randf() < data->foodSpawnChance * data->unk64) {
                             BaseItem* item = items->createItem(Item_Stage_Yasai, m_yasaiKind, -1, NULL, 0, 0xFFFF, 0, 0xFFFF);
                             if (item != NULL) {
                                 item->warp(&pos);
                                 m_yasaiState = 3;
                             }
                         }
+                    } else if (randf() < data->foodSpawnChance) {
+                        BaseItem* item = items->createItem(Item_Stage_Yasai, m_yasaiKind, -1, NULL, 0, 0xFFFF, 0, 0xFFFF);
+                        if (item != NULL) {
+                            item->warp(&pos);
+                            m_yasaiState = 3;
+                        }
                     }
                 }
             }
-        } else if (state < 4) {
-            m_yasaiState = 0;
         }
+        break;
+    // MATCH-ONLY: the empty case gives the original's compare tree.
+    case 2:
+        break;
+    case 3:
+        m_yasaiState = 0;
+        break;
     }
 }
 

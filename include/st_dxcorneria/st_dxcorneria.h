@@ -61,7 +61,8 @@ public:
     virtual ~grDxCorneriaBeam();
 
     virtual void onInflict(const soCollisionLog* collisionLog, u32 flags, float power);
-    void resetBeam();
+    // BYTES: the flight update of the beam calls this out of line.
+    void resetBeam() __attribute__((never_inline));
 
     static grDxCorneriaBeam* create(int mdlIndex, const char* tgtNodeName, const char* taskName) __attribute__((never_inline));
 };

@@ -30,11 +30,11 @@ void grAdventureMoveCircleAttackGround::startup(gfArchive* data, u32 unk1, gfSce
     motionPathInfo.m_archive = data;
     motionPathInfo.m_motionPathData = &unk164Path->m_motionPathData;
     motionPathInfo.m_0xc = unk164Path->m_defaultSE;
-    motionPathInfo.m_0x10 = unk164Path->m_moveSE;
-    motionPathInfo.m_0x14 = unk164Path->m_endSE;
+    motionPathInfo.m_0x10 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk164Path->m_moveSE);
+    motionPathInfo.m_0x14 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk164Path->m_endSE);
     motionPathInfo.m_0x18 = unk164Path->m_defaultEffect;
-    motionPathInfo.m_0x1c = unk164Path->m_moveEffect;
-    motionPathInfo.m_0x20 = unk164Path->m_endEffect;
+    motionPathInfo.m_0x1c = reinterpret_cast<grGimmick::SimpleEffectData*>(unk164Path->m_moveEffect);
+    motionPathInfo.m_0x20 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk164Path->m_endEffect);
     createAttachMotionPath(&motionPathInfo, &unk164->unk1E4, sPathLocator);
     Vec2f pos(getPos());
     float radius = unk164->unk24C;

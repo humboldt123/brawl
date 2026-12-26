@@ -37,7 +37,7 @@ enum TeamBattleType { // custom
 // and notes when the world matrices were computed.
 class muSelCharCBCalcWorld : public nw4r::g3d::IScnObjCallback {
 public:
-    bool m_calcWorldDone : 1;                   // 0x04 HYPOTHESIS: set after the world matrices of timing C
+    u8 m_calcWorldDone : 1;                    // 0x04 HYPOTHESIS: set after the world matrices of timing C
     nw4r::g3d::IScnObjCallback* m_next;         // 0x08 the callback that is called first
 
     muSelCharCBCalcWorld();
@@ -59,7 +59,7 @@ struct muSelCharTypeData {
     u8 m_unk4;              // 0x04
     u8 m_highScoreKind;     // 0x05 the high score that the screen shows
     u16 m_unk6;             // 0x06
-    int m_msgNo;            // 0x08 the message of the title (-1: none)
+    u32 m_msgNo;            // 0x08 the message of the title (-1: none)
 };
 static_assert(sizeof(muSelCharTypeData) == 0xC, "Wrong size for class!");
 
@@ -84,8 +84,17 @@ public:
     int m_charList[50];                         // 0x70 the kinds of the characters of the screen, in their order
     int m_charListNum;                          // 0x138
     enum {
+        Obj_Title = 4,          // the title of a battle
+        Obj_Rule = 5,           // the rule of a battle, its arrow, the two digits of its number and their unit
+        Obj_RuleArrow = 6,
+        Obj_RuleNumOnes = 7,
+        Obj_RuleNumTens = 8,
+        Obj_RuleUnit = 9,
         Obj_FaceBase = 12,      // the pictures of the characters (one per line of m_charList)
+        Obj_FaceShadowBase = 62, // HYPOTHESIS: the shadows of the pictures
+        Obj_FaceNewBase = 112,  // the marks of the characters that were not seen yet
         Obj_ReadyButton = 162,  // the button that starts the battle
+        Obj_RuleBase = 163,     // what the menu of the rules opens on
         Obj_DiffLevel = 164,    // the level of the computers of the solo modes
         Obj_DiffDown = 165,     // HYPOTHESIS: the two arrows of the level
         Obj_DiffUp = 166,
@@ -268,12 +277,12 @@ public:
     void initProc(void* data);
     void wifiMain();
     void mainRule();
-    void faceIconMain() __attribute__((never_inline));
+    void faceIconMain();
     void selectingMain();
     void setToGlobal();
     void setState(int state, int argument, int extra);
     // Closes the Wi-Fi dialog when one is open. Returns whether a dialog was closed.
-    bool closeWifiDlg() __attribute__((never_inline));
+    bool closeWifiDlg();
     // HYPOTHESIS: classification shared by the menu-mode checks.
     static inline int getSelCharTypeGroup(int type) {
         if (isSelCharTypeIn(type, 0, 4)) return 0;
@@ -313,22 +322,13 @@ public:
     int getQueueMeleeDropRule();
     int getDifficulty();
     u8 isEntried2P();
-#ifdef MU_SELCHAR_UNIT_DECLS
-    muSelCharCoin* getCoin(int areaIdx) __attribute__((never_inline));
-    muSelCharHand* getHand(int areaIdx) __attribute__((never_inline));
-#else
     muSelCharCoin* getCoin(int areaIdx);
     muSelCharHand* getHand(int areaIdx);
-#endif
     int getRuleTaskState();
     void setDifficulty(int difficulty);
     u8 isTeamBattleTouch();
     int getMaxDiff();
-    void setReadyButtonDecided()
-#ifdef MU_SELCHAR_UNIT_DECLS
-        __attribute__((never_inline))
-#endif
-        ;
+    void setReadyButtonDecided();
     void clickHomerunRule();
     void clickKumiteRule();
     void eraseAllHighScore();
@@ -337,16 +337,12 @@ public:
     void addObj(int obj);
     void removeObj(int obj);
     void removeCursor(MuObject* cursor);
-    void setRuleControlEnable(u8 enable) __attribute__((never_inline));
+    void setRuleControlEnable(u8 enable);
     int findRuleNumHoldPlayer();
     int getCharListIdx(int charKind);
     bool getFacePos(Vec2f* pos, int charKind);
     bool getFaceRect(Rect2D* rect, int charKind);
-    void setCursor(int charKind, MuObject* cursor)
-#ifdef MU_SELCHAR_UNIT_DECLS
-        __attribute__((never_inline))
-#endif
-        ;
+    void setCursor(int charKind, MuObject* cursor);
     void dispCanceled();
     void setReadyButtonPointed(u8 pointed);
     void setVisibleDiff(bool visible);
@@ -354,30 +350,20 @@ public:
     void initDiffObj();
     void initStockObj();
     // BYTES: its callers pass the area of the coin; the function does not read it.
-    void arrangeCoinPrio(int areaIdx)
-#ifdef MU_SELCHAR_UNIT_DECLS
-        __attribute__((never_inline))
-#endif
-        ;
+    void arrangeCoinPrio(int areaIdx) __attribute__((never_inline));
     int getCharApparState(int selchKind, bool refer);
     // The kind of the select screen (versus, a solo mode ...), from the global select data.
     static int getSelCharType();
     static const muSelCharTypeData* getSelCharTypeData(int selCharType);
 #ifdef MU_SELCHAR_UNIT_DECLS
     // HYPOTHESIS: the original returns an int here (the callers do not extend it).
-    int getSelCharTypeHighScoreKind(int selCharType) __attribute__((never_inline));
+    int getSelCharTypeHighScoreKind(int selCharType);
 #else
     u8 getSelCharTypeHighScoreKind(int selCharType);
 #endif
-    static u8 getGlobalHandiType();
-#ifdef MU_SELCHAR_UNIT_DECLS
-    // MATCH-ONLY: getDefaultRuleFromGlobal calls them out of line.
-    int getRuleTimeMax() __attribute__((never_inline));
-    int getRuleTimeMin() __attribute__((never_inline));
-#else
+    int getGlobalHandiType();
     int getRuleTimeMax();
     int getRuleTimeMin();
-#endif
     void dispHighScore(int, int, int);
     void dispHighScorePairChar(int pairIdx, int charKind, int color);
     int getOnlinePairHighScore(int* style, int* level, muSelCharScorePair* pair);
@@ -393,17 +379,9 @@ public:
     void dispPairHighScore();
     int getRuleDispType();
     // An integer: a bool return normalizes the 0/1 result a second time.
-    int isWifiGameMaster() __attribute__((never_inline));
-#ifdef MU_SELCHAR_UNIT_DECLS
-    void setRuleNumToGlobal() __attribute__((never_inline));
-#else
+    int isWifiGameMaster();
     void setRuleNumToGlobal();
-#endif
-    void setReferFlag(int selchKind)
-#ifdef MU_SELCHAR_UNIT_DECLS
-        __attribute__((never_inline))
-#endif
-        ;
+    void setReferFlag(int selchKind);
     void bindCalcWorldFlag();
     int getCollKindPlayerArea(Rect2D* rect, int* areaIdx, Vec2f* pos, int handAreaIdx);
     // What of the screen a point is on (0: nothing), and its rectangle.
@@ -411,20 +389,12 @@ public:
     // The area of the coin that lies under a point (-1: none), for the hand of an area.
     int getCollCoin(Rect2D* rect, Vec2f* pos, int handAreaIdx);
     void setRuleNumHoldCursorVisible(bool visible);
-    void setFaceIconMotion(int faceIdx, int motion)
-#ifdef MU_SELCHAR_UNIT_DECLS
-        __attribute__((never_inline))
-#endif
-        ;
+    void setFaceIconMotion(int faceIdx, int motion);
     int findFreeWiiControllerNo();
     void dispWifiPrompt(u32 message);
-    int getCollCharKind(Vec2f* pos)
-#ifdef MU_SELCHAR_UNIT_DECLS
-        __attribute__((never_inline))
-#endif
-        ;
+    int getCollCharKind(Vec2f* pos);
     // Out of line on the pair high-score screens. The body still inlines getSelCharType.
-    void dispHighScoreDiffLevel(int level) __attribute__((never_inline));
+    void dispHighScoreDiffLevel(int level);
     int isPushedUnusedControllerStartButton();
     bool canWifiEntry();
     void wifiEntryPlayer();
@@ -447,6 +417,12 @@ public:
     bool isSameChar(int charKind1, int charKind2);
     void changeToRule(int mode);
     void dispRuleNum(int num);
+    void createCommonModel(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* faceResFile);
+    void createSingleModel(nw4r::g3d::ResFile* resFile);
+    void setMeleeKind(bool isTeam);
+    void dispRule();
+    void dispFaceIcon();
+    void initMsg(void* msgData);
     void handModeProc(int areaIdx);
     void buttonProcInAllArea(int areaIdx, gfPadStatus* pad);
     void buttonProcInFaceArea(int areaIdx, gfPadStatus* pad);

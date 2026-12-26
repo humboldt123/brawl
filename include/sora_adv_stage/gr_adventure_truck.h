@@ -2,68 +2,70 @@
 
 #include <StaticAssert.h>
 #include <gr/gr_yakumono.h>
+#include <mt/mt_vector.h>
+#include <so/area/so_area_module_impl.h>
+#include <sora_adv_stage/gr_adventure_move_ground.h>
 #include <st/st_trigger.h>
 #include <types.h>
+#include <yk/yakumono.h>
 
-// HYPOTHESIS: the type name is from the sora_adv_stage map (createGimmickFunc<18grGimmickTruckData, ...>); only the
-// trigger that setInitializeFlag reads is named.
-struct grGimmickTruckData {
-    union {
-        u8 unk0[0x1E0];
-        struct {
-            float unk0_float;
-            u8 unk4[0x1DC];
-        };
-#ifdef ST_ADVENTURE2_IMPL
-        struct {
-            u8 _pad44[0x44];
-            u8 m_mdlIndex;
-        };
-#endif
-    };
-    stTriggerData m_validTrigger; // 0x1E0
-    u8 unk1E4[8];
-    grGimmick::AttackData unk1EC;
-    u8 unk244[0x2C];
-    stTriggerData unk270;
-    Vec2f unk274;
+// HYPOTHESIS: the attack data with one word more than grGimmick::AttackData holds here (the crash copies 0x5C bytes, like
+// the mine manager and the king statue).
+struct grAdventureTruckAttackData {
+    grGimmick::AttackData m_attackData; // 0x0
+    u32 unk58;                          // 0x58
 };
 
-// HYPOTHESIS: the adventure mine truck (sora_adv_stage gr_adventure_truck.o); only the members its constructor clears are listed.
+// HYPOTHESIS: the type name is from the sora_adv_stage map (createGimmickFunc<18grGimmickTruckData, ...>); the record starts
+// like the one of the moving ground (the truck reads its path, speeds, sound, effect and valid-trigger fields at the same
+// offsets).
+struct grGimmickTruckData : public grAdventureMoveGroundData {
+    grGimmick::AttackData m_attackData; // 0x1EC, the attack of the running truck
+    u8 unk244[0x1C];
+    Vec2f m_areaOffset;                 // 0x260
+    Vec2f m_areaRange;                  // 0x268
+    stTriggerData m_startTrigger;       // 0x270, set when the truck starts
+    Vec2f m_cameraOffset;               // 0x274
+};
+static_assert(sizeof(grGimmickTruckData) == 0x27C, "Class is wrong size!");
+
+// HYPOTHESIS: the adventure mine truck (sora_adv_stage gr_adventure_truck.o); the names of its members.
 class grAdventureTruck : public grYakumono {
 protected:
-    grGimmickTruckData* m_data; // 0x150
-    u32 unk154;      // 0x154, HYPOTHESIS: the scene model index used for the attached effect
-    u8 unk158;       // 0x158
-    float unk15C;    // 0x15C
-    u8 unk160[0xC];  // 0x160
-    float unk16C;    // 0x16C
-    u8 unk170;       // 0x170
-    u8 unk171[0x43]; // 0x171
-    u32 unk1B4;      // 0x1B4
-    u32 unk1B8;      // 0x1B8
-    u32 unk1BC;      // 0x1BC
-    u8 unk1C0;       // 0x1C0
+    grGimmickTruckData* m_data;      // 0x150
+    u32 m_modelIndex;                // 0x154, the scene model shown: 0 the truck, 1 the wreck
+    u8 m_state;                      // 0x158, 0 empty, 1 boarded, 2 running, 3 crashed, 4 wreck
+    float m_timer;                   // 0x15C, frames in the state
+    Vec3f m_lidRot;                  // 0x160
+    float unk16C;                    // 0x16C
+    u8 m_isLidOpening;               // 0x170
+    Vec3f m_pathRot;                 // 0x174
+    Vec3f m_pathPos;                 // 0x180
+    soAreaData m_areaData;           // 0x18C
+    soSet<soAreaData> m_areaDataSet; // 0x1AC
+    ykAreaData m_ykData;             // 0x1B4
+    u8 m_riderNum;                   // 0x1C0
 
 public:
-    grAdventureTruck(const char* taskName) : grYakumono(taskName) {
-        m_data = NULL;
-        unk154 = 0;
-        unk158 = 0;
-        unk15C = 0.0f;
-        unk16C = 1.0f;
-        unk170 = 1;
-        unk1B4 = 0;
-        unk1B8 = 0;
-        unk1C0 = 0;
+    grAdventureTruck(const char* taskName)
+        : grYakumono(taskName), m_data(NULL), m_modelIndex(0), m_state(0), m_timer(0.0f), unk16C(1.0f), m_isLidOpening(1),
+          m_riderNum(0) {
         m_transparencySettings = 0;
     }
     virtual ~grAdventureTruck();
+    virtual void processFixPosition();
+    virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
+    virtual void update(float deltaFrame);
     virtual void setInitializeFlag();
     virtual void setVisibilityByClipping(u32 visible);
     virtual void setVisibilityAttachedEffect(u32 visible);
-    void startTruck();
     virtual void onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId);
+    void startupSoundEffect();
+    void startTruck();
+    void presentPosEvent();
+    void presentStartRunEvent();
+    void presentCrashEvent();
+    void setCrashAttack();
 
     static grAdventureTruck* create(s16 mdlIndex, const char* taskName);
 };

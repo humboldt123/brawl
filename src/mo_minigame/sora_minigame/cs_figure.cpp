@@ -37,7 +37,11 @@ extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl,
                                          nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 extern "C" void fn_80052704(u16 id, int num);
 extern "C" u32 fn_8005F7FC(ecMgr* mgr, EfID effectId, u32 resourceId, const Vec3f* pos, const Vec3f* rot, const Vec3f* scale);
-extern "C" int fn_20_2AF4(); // csWorld::getEnemyKillCount
+// The world of the game (cs_world.cpp).
+class csWorld {
+public:
+    static int getEnemyKillCount();
+};
 u32 gmLotFigureForCoinshooter();
 extern IfCoinShooter* lbl_805A0310;
 void ScnMdl_SetNodeMtx(nw4r::g3d::ScnMdl* scnMdl, u32 node, const Matrix* mtx);
@@ -71,8 +75,6 @@ SafePtr<T>::~SafePtr() {
     m_ptr = NULL;
 }
 }
-
-template class utility::SafePtr<IfFigureLoader::Entry>;
 
 class csFigure;
 class csEnemy;
@@ -167,45 +169,47 @@ struct csCoinshooterView {
 extern csCoinshooterView* lbl_20_bss_8;
 extern float lbl_20_data_460[5][7][6];
 
-class csElementInterface {
+class csElement {
 public:
-    virtual ~csElementInterface() { }
-    virtual void beginOperation() = 0;
-    virtual void afterOperation() = 0;
-    virtual void debugDraw() = 0;
-};
-
-class csElement : public csElementInterface {
-public:
-    u8 m_isActive; // 0x04
-
     csElement();
     csElement(int group);
     virtual ~csElement();
+    virtual void beginOperation() = 0;
+    virtual void afterOperation() = 0;
+    virtual void debugDraw() = 0;
+
+    u8 m_isActive; // 0x04 (the vtable pointer comes first because the virtuals are declared before the member)
 };
 
-// HYPOTHESIS: Havok listener interfaces and phCollisionEvent base of csArticle (offsets +0x18 and +0x1C).
+struct hkContactPointAddedEvent;
+struct hkContactPointConfirmedEvent;
+struct hkContactPointRemovedEvent;
+struct hkContactProcessEvent;
+
 class hkCollisionListener {
 public:
-    virtual void contactPointAdded();
-    virtual void contactPointConfirmed();
-    virtual void contactPointRemoved();
-    virtual void contactProcess();
+    virtual void contactPointAddedCallback(hkContactPointAddedEvent& event) = 0;
+    virtual void contactPointConfirmedCallback(hkContactPointConfirmedEvent& event) = 0;
+    virtual void contactPointRemovedCallback(hkContactPointRemovedEvent& event) = 0;
+    virtual void contactProcessCallback(hkContactProcessEvent& event) = 0;
     virtual ~hkCollisionListener() { }
 };
 
 class hkEntityListener {
 public:
     virtual ~hkEntityListener() { }
-    virtual void entityAddedCallback();
-    virtual void entityRemovedCallback();
-    virtual void entityShapeSetCallback();
-    virtual void entityDeletedCallback();
-    virtual void applyDestroy();
+    virtual void entityAddedCallback(hkEntity* entity);
+    virtual void entityRemovedCallback(hkEntity* entity);
+    virtual void entityShapeSetCallback(hkEntity* entity);
+    virtual void entityDeletedCallback(hkEntity* entity);
 };
 
 class phCollisionEvent : public hkCollisionListener, public hkEntityListener {
 public:
+    virtual void contactPointAddedCallback(hkContactPointAddedEvent& event);
+    virtual void contactPointConfirmedCallback(hkContactPointConfirmedEvent& event);
+    virtual void contactPointRemovedCallback(hkContactPointRemovedEvent& event);
+    virtual void contactProcessCallback(hkContactProcessEvent& event);
     virtual ~phCollisionEvent() { }
 };
 
@@ -215,6 +219,10 @@ public:
 
     csArticle();
     virtual ~csArticle();
+    virtual void beginOperation();
+    virtual void afterOperation();
+    virtual void debugDraw();
+    virtual void applyDestroy();
 };
 
 class csCoin : public csArticle {
@@ -607,21 +615,26 @@ void csFigure::afterOperation() {
     lbl_20_bss_8->m_physicsWorld->m_inner->m_world->unlock();
 }
 
-
-void csFigure::applyDestroy() {
-    if (m_unk2C != NULL) {
-        m_unk2C->Destroy();
-        m_unk2C = NULL;
+void csPathArticle::checkBonusFire(const Vec3f* pos, bool hit) {
+    csCoinshooterView* view = lbl_20_bss_8;
+    if (hit) {
+        if (view->m_unk46 != 0) {
+            g_sndSystem->playSE((SndID)0x1EC7, -1, 0, 0, -1);
+        }
+        IfCoinShooterLabel label;
+        label.create(IfCoinShooterLabel::Type_3, 0, 0);
+        label.setPos(pos);
     }
-    if (m_unk30 != NULL) {
-        m_unk30->Destroy();
-        m_unk30 = NULL;
+    if (view->m_unk124 >= view->m_unk120) {
+        view->m_unk384 = view->m_unk46 != 0 ? g_sndSystem->playSE((SndID)0x1EC5, -1, 0, 0, -1) : 0;
+        view->m_unk64 = 1;
+        view->m_unk378 = view->m_unk37C;
+        view->m_unk374.create(IfCoinShooterLabel::Type_6, 0, 0);
+        view->m_unk124 -= view->m_unk120;
     }
-    if (m_unk28 != NULL) {
-        m_unk28->Destroy();
-        m_unk28 = NULL;
-    }
+    lbl_805A0310->m_bonusTarget = view->m_unk124;
 }
+
 
 void csFigure::setFigureModel() {
     nw4r::g3d::ResFile resFile = lbl_20_bss_8->m_figEntries[m_unk68].m_entry->m_resFile;
@@ -760,6 +773,24 @@ void csFigure::setNewFigure() {
         m_unk50 = figures[0]->m_unk50;
     }
     view->m_unk33C[m_unk68] = 1;
+}
+
+// The only copy of this destructor in the module; the constructor of csCoinshooter refers to it.
+template class utility::SafePtr<IfFigureLoader::Entry>;
+
+void csFigure::applyDestroy() {
+    if (m_unk2C != NULL) {
+        m_unk2C->Destroy();
+        m_unk2C = NULL;
+    }
+    if (m_unk30 != NULL) {
+        m_unk30->Destroy();
+        m_unk30 = NULL;
+    }
+    if (m_unk28 != NULL) {
+        m_unk28->Destroy();
+        m_unk28 = NULL;
+    }
 }
 
 void csEnemy::beginOperation() {
@@ -917,13 +948,6 @@ void csEnemy::afterOperation() {
 }
 
 
-void csEnemy::applyDestroy() {
-    if (m_unk28 != NULL) {
-        m_unk28->Destroy();
-        m_unk28 = NULL;
-    }
-}
-
 void csEnemy::setEnemyModel() {
     csCoinshooterView* view = lbl_20_bss_8;
     m_unk2C = view->m_enemyModels[m_unk50][m_unk58];
@@ -1009,18 +1033,18 @@ void csEnemy::hitCoinCheck() {
             m_unk40 -= hitNum;
             if (m_unk40 <= 0) {
                 s32 seHandle = view->m_unk46 != 0 ? g_sndSystem->playSE((SndID)0x1EC0, -1, 0, 0, -1) : 0;
-                switch (fn_20_2AF4()) {
+                switch (csWorld::getEnemyKillCount()) { // the pitch goes up a major scale
                     case 0:
-                        g_sndSystem->setPitch(seHandle, 0.66742f);
+                        g_sndSystem->setPitch(seHandle, 0.66741991f);
                         break;
                     case 1:
-                        g_sndSystem->setPitch(seHandle, 0.749154f);
+                        g_sndSystem->setPitch(seHandle, 0.74915355f);
                         break;
                     case 2:
-                        g_sndSystem->setPitch(seHandle, 0.840896f);
+                        g_sndSystem->setPitch(seHandle, 0.84089643f);
                         break;
                     case 3:
-                        g_sndSystem->setPitch(seHandle, 0.890899f);
+                        g_sndSystem->setPitch(seHandle, 0.8908987f);
                         break;
                     case 4:
                         g_sndSystem->setPitch(seHandle, 1.0f);
@@ -1029,11 +1053,11 @@ void csEnemy::hitCoinCheck() {
                         g_sndSystem->setPitch(seHandle, 1.122462f);
                         break;
                     case 6:
-                        g_sndSystem->setPitch(seHandle, 1.259921f);
+                        g_sndSystem->setPitch(seHandle, 1.2599211f);
                         break;
                     case 7:
                     default:
-                        g_sndSystem->setPitch(seHandle, 1.414214f);
+                        g_sndSystem->setPitch(seHandle, 1.4142135f);
                         break;
                 }
                 m_unk70 = fn_8005F7FC(g_ecMgr, ef_ptc_coinshooter_zako_bakuhatu, 0x131, &m_pos, &effectRot, &effectScale);
@@ -1075,24 +1099,11 @@ void csEnemy::hitCoinCheck() {
     }
 }
 
-void csPathArticle::checkBonusFire(const Vec3f* pos, bool hit) {
-    csCoinshooterView* view = lbl_20_bss_8;
-    if (hit) {
-        if (view->m_unk46 != 0) {
-            g_sndSystem->playSE((SndID)0x1EC7, -1, 0, 0, -1);
-        }
-        IfCoinShooterLabel label;
-        label.create(IfCoinShooterLabel::Type_3, 0, 0);
-        label.setPos(pos);
+void csEnemy::applyDestroy() {
+    if (m_unk28 != NULL) {
+        m_unk28->Destroy();
+        m_unk28 = NULL;
     }
-    if (view->m_unk124 >= view->m_unk120) {
-        view->m_unk384 = view->m_unk46 != 0 ? g_sndSystem->playSE((SndID)0x1EC5, -1, 0, 0, -1) : 0;
-        view->m_unk64 = 1;
-        view->m_unk378 = view->m_unk37C;
-        view->m_unk374.create(IfCoinShooterLabel::Type_6, 0, 0);
-        view->m_unk124 -= view->m_unk120;
-    }
-    lbl_805A0310->m_bonusTarget = view->m_unk124;
 }
 
 void csMissile::beginOperation() {

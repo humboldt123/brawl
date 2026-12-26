@@ -124,7 +124,8 @@ public:
             };
             u8 _pad3408[0x24];
 #else
-            u8 _pad3408[0x28];
+            u32 unk3408; // HYPOTHESIS: the number of friends in the display order (unk52)
+            u8 _pad340C[0x24];
 #endif
             int unk3430;
             int unk3434;

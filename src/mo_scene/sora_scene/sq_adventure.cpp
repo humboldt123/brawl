@@ -1,139 +1,18 @@
+#define GF_SEQUENCE_PURE_VIRTUALS // opt-in: see include/gf/gf_scene.h
 #define SQ_ADVENTURE_IMPL
 #include <types.h>
 
-extern "C" int fprintf(void* file, const char* format, ...);
-extern "C" void abort();
-extern "C" char __files[];
-
-// The library's bitset, as in include/sibling/MSL_C++/include/bitset (that copy needs headers this unit cannot reach).
-namespace std {
-    template <class OutputIt, class Size, class T>
-    inline OutputIt fill_n(OutputIt first, Size count, const T& value) {
-        for (; count > 0; count--, first++) {
-            *first = value;
-        }
-        return first;
-    }
-
-    inline void __msl_error(const char* message) {
-        fprintf(__files + 0xA0, message);
-        abort();
-    }
-
-    template <size_t N>
-    class __bitset_base {
-    public:
-        void set(size_t pos, bool val) {
-            size_t i = pos / (sizeof(size_t) * 8);
-            size_t mask = 1 << (pos % (sizeof(size_t) * 8));
-            if (val) {
-                data[i] |= mask;
-            } else {
-                data[i] &= ~mask;
-            }
-        }
-        void reset() { fill_n(data, N, 0); }
-        void reset(size_t pos) {
-            size_t i = pos / (sizeof(size_t) * 8);
-            data[i] &= ~(1 << ((int)pos & (sizeof(size_t) * 8 - 1)));
-        }
-        bool test(size_t pos) const {
-            size_t i = pos / (sizeof(size_t) * 8);
-            size_t mask = 1 << (pos % (sizeof(size_t) * 8));
-            return data[i] & mask;
-        }
-        bool any() const {
-            for (int i = 0; i < N; i++) {
-                if (data[i] != 0) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-    private:
-        size_t data[N];
-    };
-
-    template <>
-    class __bitset_base<1> {
-    public:
-        void set(size_t pos, bool val) {
-            size_t mask = 1UL << pos;
-            if (val) {
-                data |= mask;
-            } else {
-                data &= ~mask;
-            }
-        }
-        void reset() { data = 0; }
-        void reset(size_t pos) { data &= ~(1UL << pos); }
-        bool test(size_t pos) const { return data & (1UL << pos); }
-        bool any() const { return data != 0; }
-
-    private:
-        size_t data;
-    };
-
-    template <size_t N>
-    class bitset : private __bitset_base<(N - 1) / (sizeof(size_t) * 8) + 1> {
-    public:
-        typedef __bitset_base<(N - 1) / (sizeof(size_t) * 8) + 1> base;
-
-        class reference {
-            friend class bitset;
-
-        public:
-            reference& operator=(bool val) {
-                ptr->set(index, val);
-                return *this;
-            }
-            operator bool() const { return ptr->test(index); }
-
-        private:
-            reference(bitset* p, size_t i) : ptr(p), index(i) { }
-
-            bitset* ptr;
-            size_t index;
-        };
-
-        reference operator[](size_t pos) { return reference(this, pos); }
-
-        bitset<N>& set(size_t pos, bool val = true) {
-            if (pos >= N) {
-                __msl_error("index out of range of bitset::set");
-            }
-            base::set(pos, val);
-            return *this;
-        }
-        bitset<N>& reset() {
-            base::reset();
-            return *this;
-        }
-        bitset<N>& reset(size_t pos) {
-            if (pos >= N) {
-                __msl_error("index out of range of bitset::reset");
-            }
-            base::reset(pos);
-            return *this;
-        }
-        bool test(size_t pos) const {
-            if (pos >= N) {
-                __msl_error("index out of range of bitset::test");
-            }
-            return base::test(pos);
-        }
-        bool any() const { return base::any(); }
-    };
-}
+#include <sq/sq_bitset.h>
 
 #include <ad/ad_keep_manager.h>
 #include <gf/gf_scene.h>
 #include <gm/gm_common.h>
 #include <gm/gm_global.h>
 #include <mu/mu_adv_selchr_c.h>
+#include <sq/sq_adv_list.h>
 #include <sq/sq_adventure.h>
 #include <sr/sr_common.h>
+#include <sq/sq_global.h>
 
 sqAdventure* sqAdventure::create() {
     return new (Heaps::GlobalMode) sqAdventure("sqAdventure");
@@ -214,7 +93,7 @@ void sqAdventure::start() {
         g_GameGlobal->m_advData->unk5FA = 0;
         g_GameGlobal->m_advData->_5FB = 0;
         for (int i = 0; i < 99; i++) {
-            gmAdvData::Slot& slot = g_GameGlobal->m_advData->m_slots[i];
+            gmAdvData::Slot& slot = sqGetAdvData(g_GameGlobal)->m_slots[i];
             slot.m_id = -1;
             slot.m_value = 0xFF;
         }
@@ -289,6 +168,142 @@ void sqAdventure::exit() {
         unk28 = NULL;
     }
     g_GameGlobal->m_modeMelee->m_meleeInitData.m_0x5a_4 = false;
+}
+
+extern int lbl_1_bss_1A4C;
+
+// What a step of the adventure that starts a stage points to.
+// HYPOTHESIS: the names follow how restartStcok uses the fields.
+struct sqAdventureStage {
+    u32 m_stageId;              // 0x0
+    u8 m_stockCount;            // 0x4 the stocks besides the fighters of the list
+    u8 m_easyStockCount;        // 0x5 more stocks on the lower difficulty levels
+};
+
+// Adds a stock without a fighter to the end of the list.
+static inline void sqAddAdvStock() {
+    gmAdvData* advData = g_GameGlobal->m_advData;
+    if ((s8)advData->unk5FA < 98) {
+        advData->m_slots[(s8)advData->unk5FA].m_id = 1;
+        advData->m_slots[(s8)advData->unk5FA].m_value = 0xFF;
+        advData->unk5FA++;
+    }
+}
+
+// The difficulty level after the continues, which make it easier by up to five levels.
+static inline u8 sqGetAdvDifficulty() {
+    gmAdvData* advData = g_GameGlobal->m_advData;
+    int level = advData->m_difficultyLevel - advData->unk4916;
+    if (level < advData->m_difficultyLevel - 5) {
+        level = advData->m_difficultyLevel - 5;
+    }
+    if (level < 0) {
+        level = 0;
+    }
+    if (level > 14) {
+        level = 14;
+    }
+    return level;
+}
+
+// The stage of a step.
+static inline const sqAdventureStage* sqGetAdvStage(int step) {
+    return reinterpret_cast<const sqAdventureStage*>(lbl_1_rodata_1378[step].unk4p);
+}
+
+// Whether the place of the map was cleared before (HYPOTHESIS: the kinds 3 and 4 of a place).
+static inline bool sqIsAdvStageCleared() {
+    int stage = lbl_1_bss_1A4C;
+    if (stage > 33) {
+        stage = 33;
+    }
+    return static_cast<u32>(g_GameGlobal->m_advData->m_levels[stage].m_kind - 3) <= 1;
+}
+
+// Sets the parts of the adventure that only some stages have: the rival that joins as an opponent, the character
+// to rescue and the fighters that wait on a stage.
+// HYPOTHESIS: the roles of _2B6 and _4922 follow the characters that are written to them.
+void sqAdventure::setAdventureConditionSpecial() {
+    gmGlobalModeMelee* mode = sqGetModeMelee(g_GameGlobal);
+    gmAdvData* advData = sqGetAdvData(g_GameGlobal);
+    advData->_2B6[0] = -1;
+    u32 stageId = sqGetAdvStage(unk10)->m_stageId;
+    if ((stageId == 0x10010100 || stageId == 0x10010200) && !advData->m_flags.m_unk2) {
+        u8 kind = advData->unk2B9[1];
+        if (!sqIsAdvStageCleared()) {
+            if (stageId == 0x10010100) {
+                if (mode->m_playersInitData[0].m_characterKind == 2) {
+                    kind = 5;
+                } else {
+                    kind = 2;
+                }
+            } else if (stageId == 0x10010200) {
+                kind = mode->m_playersInitData[0].m_characterKind == 0 ? 0x19 : 0;
+            }
+            sqAddAdvStock();
+        } else if (advData->unk2B4 <= 1) {
+            kind = advData->unk2B9[0];
+        }
+        advData->_2B6[0] = kind;
+        const u8 cpuRanks[15] = { 90, 90, 90, 80, 80, 80, 70, 70, 70, 60, 60, 60, 50, 50, 50 };
+        const u16 glowAttacks[15] = { 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12 };
+        const u16 glowDefenses[15] = { 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 };
+        const float attackReactionMuls[15] = { 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f };
+        const float damageReactionMuls[15] = { 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f };
+        u8 difficulty = sqGetAdvDifficulty();
+        mode->m_playersInitData[1].m_cpuType = 0;
+        mode->m_playersInitData[1].m_cpuRank = cpuRanks[difficulty];
+        mode->m_playersInitData[1].m_glowAttack = glowAttacks[difficulty];
+        mode->m_playersInitData[1].m_glowDefense = glowDefenses[difficulty];
+        mode->m_playersInitData[1].m_attackReactionMul = attackReactionMuls[difficulty];
+        mode->m_playersInitData[1].m_damageReactionMul = damageReactionMuls[difficulty];
+    }
+    advData->_2B6[1] = -1;
+    if (sqGetAdvStage(unk10)->m_stageId == 0x01000100) {
+        if (!sqIsAdvStageCleared()) {
+            if (mode->m_playersInitData[0].m_characterKind == 0) {
+                advData->_2B6[1] = 6;
+            } else {
+                advData->_2B6[1] = 0;
+            }
+        } else if ((advData->_607[0] >> 2) & 1) {
+            advData->_2B6[1] = 6;
+        } else {
+            advData->_2B6[1] = 0;
+        }
+    }
+    if (sqGetAdvStage(unk10)->m_stageId == 0x1F010100) {
+        if (!sqIsAdvStageCleared()) {
+            if (mode->m_playersInitData[0].m_characterKind == 0x24) {
+                advData->_2B6[1] = 0x18;
+            } else {
+                advData->_2B6[1] = 0x24;
+            }
+        } else if (advData->_607[0] & 1) {
+            advData->_2B6[1] = 0x24;
+        } else {
+            advData->_2B6[1] = 0x18;
+        }
+    }
+    if (sqGetAdvStage(unk10)->m_stageId == 0x16000300 || sqGetAdvStage(unk10)->m_stageId == 0x16010100) {
+        if (!sqIsAdvStageCleared()) {
+            advData->unk4898.set(33);
+        }
+    }
+    advData->_4922[0] = -1;
+    advData->_4922[1] = -1;
+    if (sqGetAdvStage(unk10)->m_stageId == 0x16010100 && sqIsAdvStageCleared()) {
+        for (int i = 0; i < advData->m_charList.m_num; i++) {
+            int kind = advData->m_charList.m_kinds[i];
+            if (kind == 0x1F || kind == 0x21 || kind == 0x1D) {
+                advData->_4922[0] = 2;
+            }
+        }
+    }
+    if (sqGetAdvStage(unk10)->m_stageId == 0x1C010100) {
+        advData->_4922[0] = 3;
+        advData->_4922[1] = 3;
+    }
 }
 
 extern int lbl_1_bss_1A50[4];
@@ -425,15 +440,15 @@ void sqAdventure::setSelChar() {
         advData->m_charList._2[i] = -1;
     }
     for (int i = 0; i < 2; i++) {
-        g_GameGlobal->m_advData->_4922[i] = -1;
+        sqGetAdvData(g_GameGlobal)->_4922[i] = -1;
     }
     for (int i = 0; i < 0x27; i++) {
         ((s8*)advData->m_charList.m_kinds)[i] = -1;
     }
-    g_GameGlobal->m_advData->unk5FA = 0;
-    g_GameGlobal->m_advData->_5FB = 0;
+    sqGetAdvData(g_GameGlobal)->unk5FA = 0;
+    sqGetAdvData(g_GameGlobal)->_5FB = 0;
     for (int i = 0; i < 99; i++) {
-        gmAdvData::Slot& slot = g_GameGlobal->m_advData->m_slots[i];
+        gmAdvData::Slot& slot = sqGetAdvData(g_GameGlobal)->m_slots[i];
         slot.m_id = -1;
         slot.m_value = 0xFF;
     }
@@ -442,7 +457,7 @@ void sqAdventure::setSelChar() {
     advData->_607[0] |= 0x30;
     int kind;
     if (unk24->m_kind[0] == 0x1B) {
-        gmAdvData* advData = g_GameGlobal->m_advData;
+        gmAdvData* advData = sqGetAdvData(g_GameGlobal);
         if (advData->unk4898[0x1D]) {
             kind = 0x1D;
         } else if (advData->unk4898[0x21]) {
@@ -454,7 +469,7 @@ void sqAdventure::setSelChar() {
         kind = muMenu::exchangeMuSelchkind2GmCharacterKind(unk24->m_kind[0]);
     }
     {
-        gmAdvData* advData = g_GameGlobal->m_advData;
+        gmAdvData* advData = sqGetAdvData(g_GameGlobal);
         gmAdvData::CharList* list = &advData->m_charList;
         u8 num = list->m_num;
         list->m_kinds[num] = kind;
@@ -466,7 +481,7 @@ void sqAdventure::setSelChar() {
     }
     if (unk24->m_kind2 != 0x28) {
         if (unk24->m_kind2 == 0x1B) {
-            gmAdvData* advData = g_GameGlobal->m_advData;
+            gmAdvData* advData = sqGetAdvData(g_GameGlobal);
             if (advData->unk4898[0x1D]) {
                 kind = 0x1D;
             } else if (advData->unk4898[0x21]) {
@@ -478,7 +493,7 @@ void sqAdventure::setSelChar() {
             kind = muMenu::exchangeMuSelchkind2GmCharacterKind(unk24->m_kind2);
         }
         if (unk24->m_kind[0] != unk24->m_kind2) {
-            gmAdvData* advData = g_GameGlobal->m_advData;
+            gmAdvData* advData = sqGetAdvData(g_GameGlobal);
             gmAdvData::CharList* list = &advData->m_charList;
             u8 num = list->m_num;
             list->m_kinds[num] = kind;
@@ -494,7 +509,7 @@ void sqAdventure::setSelChar() {
     }
     for (int i = 1; i < unk24->m_count; i++) {
         if (unk24->m_kind[i] == 0x1B) {
-            gmAdvData* advData = g_GameGlobal->m_advData;
+            gmAdvData* advData = sqGetAdvData(g_GameGlobal);
             if (advData->unk4898[0x1D]) {
                 kind = 0x1D;
             } else if (advData->unk4898[0x21]) {
@@ -505,7 +520,7 @@ void sqAdventure::setSelChar() {
         } else {
             kind = muMenu::exchangeMuSelchkind2GmCharacterKind(unk24->m_kind[i]);
         }
-        gmAdvData* advData = g_GameGlobal->m_advData;
+        gmAdvData* advData = sqGetAdvData(g_GameGlobal);
         gmAdvData::CharList* list = &advData->m_charList;
         u8 num = list->m_num;
         list->m_kinds[num] = kind;
@@ -519,13 +534,56 @@ void sqAdventure::setSelChar() {
 
 // HYPOTHESIS: the teams of the mode: a member is the fighter (low byte) and its team (high byte); 0x8000 takes the
 // fighter out, 0x4000 clears every team and 0xFFFF ends a step.
+// Fills the stocks again: the fighters of the list, then the stocks of the stage.
+void sqAdventure::restartStcok() {
+    gmAdvData::CharList* list = &sqGetAdvData(g_GameGlobal)->m_charList;
+    list->m_index = 0;
+    sqGetAdvData(g_GameGlobal)->unk5FA = 0;
+    sqGetAdvData(g_GameGlobal)->_5FB = 0;
+    for (int i = 0; i < 99; i++) {
+        gmAdvData::Slot& slot = sqGetAdvData(g_GameGlobal)->m_slots[i];
+        slot.m_id = -1;
+        slot.m_value = 0xFF;
+    }
+    int num = list->m_num;
+    list->m_num = 0;
+    for (int i = 0; i < num; i++) {
+        sqAddAdvFighter(list->m_kinds[i]);
+    }
+    if (!sqIsAdvStageCleared()) {
+        int stockCount = sqGetAdvStage(unk10)->m_stockCount;
+        for (int i = 0; i < stockCount; i++) {
+            sqAddAdvStock();
+        }
+        if (sqGetAdvDifficulty() <= 8) {
+            stockCount = sqGetAdvStage(unk10)->m_easyStockCount;
+            for (int i = 0; i < stockCount; i++) {
+                sqAddAdvStock();
+            }
+        }
+    } else {
+        // The stage was cleared before.
+        int stockCount = 4;
+        if (lbl_1_bss_1A4C + 1 == 11) {
+            stockCount = 2;
+        }
+        if (sqGetAdvStage(unk10)->m_stageId == 0x10020100) {
+            stockCount = 4;
+        }
+        stockCount -= list->m_num;
+        for (int i = 0; i < stockCount; i++) {
+            sqAddAdvStock();
+        }
+    }
+}
+
 extern const u16 lbl_1_rodata_2098[];
 
 void sqAdventure::setTeamMember(int step) {
     if (step >= 31) {
         step = 30;
     }
-    gmAdvData* advData = g_GameGlobal->m_advData;
+    gmAdvData* advData = sqGetAdvData(g_GameGlobal);
     advData->unk4898.reset();
     advData->unk48F8.reset();
     for (int team = 0; team < 10; team++) {
@@ -752,37 +810,12 @@ void gmSetChKindUseEnable__F15gmCharacterKind(int);
 void gmSetBGMIDUseEnable__FUl(int);
 void gmSetRecSealRareBit__FUc(int);
 void setClearGetterOpen__Fi(int);
-int fprintf(void*, const char*, ...);
-void abort();
-extern char __files[];
 }
-
-extern char lbl_1_data_62D0[];
 
 struct IdList {
     unsigned char bytes[14];
 };
 extern IdList lbl_1_rodata_22C8;
-
-struct BitPosition {
-    unsigned int* bits;
-    unsigned int index;
-};
-
-static inline bool testBitValue(BitPosition pos)
-{
-    if (pos.index >= 0x33) {
-        fprintf(__files + 0xA0, lbl_1_data_62D0);
-        abort();
-    }
-    return (pos.bits[pos.index / 32] & (1U << (pos.index % 32))) != 0;
-}
-
-static inline bool testBit(unsigned int* bits, unsigned int index)
-{
-    BitPosition pos = { bits, index };
-    return testBitValue(pos);
-}
 
 extern "C" void fn_1_326E0()
 {
@@ -793,7 +826,7 @@ extern "C" void fn_1_326E0()
     unsigned int* other = getStageAppFlag__10GameGlobalFv(g_GameGlobal);
 
     for (unsigned int i = 0; i < 0x33; ++i) {
-        if (testBit((unsigned int*)(adventure + 0x4898), i)) {
+        if ((*(std::bitset<0x33>*)(adventure + 0x4898))[i]) {
             flags[2 + i / 32] |= 1U << (i % 32);
         }
     }

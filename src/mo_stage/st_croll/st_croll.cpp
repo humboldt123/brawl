@@ -162,9 +162,6 @@ static inline float crollCamDepth(u8* cam) {
 static inline u8* crollMenuBytes() {
     return reinterpret_cast<u8*>(g_GameGlobal->getGlobalRecordMenuDatap());
 }
-static inline u8* crollResultBytes() {
-    return reinterpret_cast<u8*>(g_GameGlobal->m_resultInfo);
-}
 
 // The size of the screen in the units of the cursor.
 static inline float crollScreenW(u8* cam) {
@@ -176,19 +173,19 @@ static inline float crollScreenH(u8* cam) {
 
 // The matrix of a model that hangs in front of the camera: it looks the way the camera looks, is 1/256 as big and sits
 // where the camera looks at, at a distance of the depth of the camera.
-static void crollPlaceInFrontOfCamera(grMadein* model) {
+static inline void crollPlaceInFrontOfCamera(grMadein* model) {
     u8* cam = crollCamera();
+    float scale = crollCamDepth(cam) * 0.00390625f;
     Vec3f* pos = crollCamPos(cam);
     Vec3f* dir = crollCamDir(cam);
-    float scale = crollCamDepth(cam) * 0.00390625f;
     Vec3f target;
     target.m_x = pos->m_x + dir->m_x * scale;
     target.m_y = pos->m_y + dir->m_y * scale;
     target.m_z = pos->m_z + dir->m_z * scale;
-    Mtx rotation;
+    Matrix rotation = *reinterpret_cast<Matrix*>(cam + 0x30);
+    Vec3f shrink(0.00390625f, 0.00390625f, 0.00390625f);
     Mtx result;
-    PSMTXCopy(*reinterpret_cast<Mtx*>(cam + 0x30), rotation);
-    PSMTXScaleApply(rotation, result, 0.00390625f, 0.00390625f, 0.00390625f);
+    PSMTXScaleApply(rotation.m, result, shrink.m_x, shrink.m_y, shrink.m_z);
     result[0][3] = target.m_x;
     result[1][3] = target.m_y;
     result[2][3] = target.m_z;
@@ -467,11 +464,12 @@ inline void SoraCharacterRoll::TargetCursor::playMotion(int index, bool loop) {
 
 inline SoraCharacterRoll::ResultInfo::ResultInfo(grMadein* model, int numEntries)
     : m_model(model), m_flags(0), m_numEntries(numEntries), m_hits(0), m_score(0), m_coinNum(0), m_state(0), m_timer(0.0f) {
-    for (int i = 0; i < 10; i++) {
-        m_matTex[i] = NULL;
+    // BYTES: the original unrolls these as pointer walks (an indexed loop unrolls differently).
+    for (void** p = m_matTex; p < m_matTex + 10; p++) {
+        *p = NULL;
     }
-    for (int i = 0; i < 10; i++) {
-        m_matClr[i] = NULL;
+    for (void** p = m_matClr; p < m_matClr + 10; p++) {
+        *p = NULL;
     }
     for (int i = 0; i < 16; i++) {
         m_coinPool.m_used[i] = 0;
@@ -2456,14 +2454,22 @@ void stCharacterRoll::update(float deltaFrame) {
 #pragma pool_data on
 void stCharacterRoll::createObj() {
     memset(&m_numTotal, 0, 0xFC);
-    u8* result = crollResultBytes();
-    m_players[0] = result[0x24];
-    m_fighterNo0 = (result[0x28] != 0) ? result[0x28] - 1 : 0;
-    int numPlayers = 1;
-    if (result[0x2D1] == 0 && result[0x2D0] < 0x2E) {
-        m_players[1] = result[0x2D0];
-        numPlayers = 2;
-        m_fighterNo1 = (result[0x2D4] != 0) ? result[0x2D4] - 1 : 0;
+    gmResultInfo* result = g_GameGlobal->m_resultInfo;
+    // The first player is always taken; the second if it took part and has a fighter of the roster.
+    // HYPOTHESIS: the number kept per player is the controller's (the field is 1 based).
+    int numPlayers = 0;
+    for (int i = 0; i < 2; i++) {
+        gmPlayerResultInfo& record = result->m_playersResultInfo[i];
+        if (numPlayers > 0 && record.m_state != 0) {
+            continue;
+        }
+        int kind = record.m_characterKind;
+        if ((kind < 0 || kind > 0x2D) && numPlayers > 0) {
+            continue;
+        }
+        m_players[numPlayers] = kind;
+        m_fighterNo[numPlayers] = (record.m_controllerNo == 0) ? 0 : record.m_controllerNo - 1;
+        numPlayers++;
     }
     m_numPlayers = numPlayers;
     testStageParamInit(m_fileData, 10);
@@ -2472,41 +2478,41 @@ void stCharacterRoll::createObj() {
     m_grWorld = ground;
     if (ground != NULL) {
         addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->startEntityAutoLoop();
+        m_grWorld->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grWorld->initializeEntity();
+        m_grWorld->startEntityAutoLoop();
     }
     ground = grMadein::create(1, "", "grCharaRollTargetModel", Heaps::StageInstance);
     m_grTarget = ground;
     if (ground != NULL) {
         addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
+        m_grTarget->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grTarget->initializeEntity();
+        m_grTarget->switchToMatrix();
     }
     ground = grMadein::create(2, "", "grCharaRollBeamLModel", Heaps::StageInstance);
     m_grBeamL = ground;
     if (ground != NULL) {
         addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
+        m_grBeamL->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grBeamL->initializeEntity();
+        m_grBeamL->switchToMatrix();
     }
     ground = grMadein::create(3, "", "grCharaRollBeamRModel", Heaps::StageInstance);
     m_grBeamR = ground;
     if (ground != NULL) {
         addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
+        m_grBeamR->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grBeamR->initializeEntity();
+        m_grBeamR->switchToMatrix();
     }
     ground = grMadein::create(4, "", "grResultModel", Heaps::StageInstance);
     m_grResult = ground;
     if (ground != NULL) {
         addGround(ground);
-        ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-        ground->initializeEntity();
-        ground->switchToMatrix();
+        m_grResult->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        m_grResult->initializeEntity();
+        m_grResult->switchToMatrix();
     }
 
     m_resFile = nw4r::g3d::ResFile(m_fileData->getData(Data_Type_Tex, 0, 0xFFFE));
@@ -2514,7 +2520,7 @@ void stCharacterRoll::createObj() {
     u8* menu = crollMenuBytes();
     // the camera animation of the stage file (there is one for each of the two screen shapes)
     nw4r::g3d::ResFileData* sceneData =
-        static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, (menu[0x28] >> 7) == 0, 0xFFFE));
+        static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, ((menu[0x28] >> 7) & 1) == 0, 0xFFFE));
     registScnAnim(sceneData, 0);
     g_cmAIController->unk94_10 = false;
     nw4r::g3d::ResFile sceneFile(sceneData);
@@ -2535,12 +2541,11 @@ void stCharacterRoll::createObj() {
     cursor->m_screenMin.y = 16.0f;
     cursor->m_screenMax.x = screenW - 16.0f;
     cursor->m_screenMax.y = screenH - 16.0f;
-    cursor->m_screenPos.x = (screenW - 16.0f) * 0.5f;
-    cursor->m_screenPos.y = (screenH - 16.0f) * 0.5f;
-    if (static_cast<s8>(crollMenuBytes()[0x28]) < 0) {
-        cursor->m_speed = 0.75f;
-    } else {
+    cursor->m_screenPos = nw4r::math::VEC2((screenW - 16.0f) * 0.5f, (screenH - 16.0f) * 0.5f);
+    if (((crollMenuBytes()[0x28] >> 7) & 1) == 0) {
         cursor->m_speed = 1.0f;
+    } else {
+        cursor->m_speed = 0.75f;
     }
     m_cursor = cursor;
 
@@ -2555,14 +2560,8 @@ void stCharacterRoll::createObj() {
         m_panelState = 1;
     }
     float scale = (m_scrollStart - m_scrollEnd) * 0.00018248174f;
-    if (scale - 0.5f < 0.0f) {
-        scale = 0.5f;
-    }
-    float limit = 1.0f;
-    if (scale - 1.0f < 0.0f) {
-        limit = scale;
-    }
-    m_scrollScale = limit;
+    scale = nw4r::math::FSelect(scale - 0.5f, scale, 0.5f);
+    m_scrollScale = nw4r::math::FSelect(scale - 1.0f, 1.0f, scale);
 
     // The result screen: the digits are textures that are put into the materials of the model.
     SoraCharacterRoll::ResultInfo* info = new (Heaps::StageInstance) SoraCharacterRoll::ResultInfo(m_grResult, m_numShown);

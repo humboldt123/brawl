@@ -373,8 +373,7 @@ public:
     float m_scrollSpeed;                        // 0x30C
     int m_cameraInput;                          // 0x310
     int m_numPlayers;                           // 0x314
-    int m_fighterNo0;                           // 0x318
-    int m_fighterNo1;                           // 0x31C
+    int m_fighterNo[2];                         // 0x318
     int m_players[2];                           // 0x320
 
 public:

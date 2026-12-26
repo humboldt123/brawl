@@ -48,7 +48,9 @@ inline void setBlockSoundEffect(grGimmick* gimmick, int index, int soundId, Vec2
     }
 }
 
-inline void setBlockEffect(grGimmick* gimmick, int index, int effectId, Vec2f offset = Vec2f(0.0f, 0.0f)) {
+// BYTES: the index is unsigned (grAdventureShutter::startup folds the constant part of i + 5 into the slot offset; an int
+// index multiplies at run time).
+inline void setBlockEffect(grGimmick* gimmick, u32 index, int effectId, Vec2f offset = Vec2f(0.0f, 0.0f)) {
     if (effectId > 0) {
         gimmick->m_effects[index].m_id = effectId;
         gimmick->m_effects[index].m_repeatFrame = 0;

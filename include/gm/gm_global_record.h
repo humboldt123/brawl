@@ -725,7 +725,8 @@ struct gmAdvData {
             u8 unk607_40 : 1;
             u8 unk607_20 : 1;
             u8 unk607_10 : 1;
-            u8 unk607_lo : 4;
+            u8 unk607_8 : 1; // set when Zelda is to be rescued from the boss (0: Peach)
+            u8 unk607_lo : 3;
             char _608[4];
 #else
             char _607[5];

@@ -454,7 +454,7 @@ void stDxCorneria::GFoxCanonUpdate(float deltaFrame) {
         m_greatFoxHit->setPos(&hitPos);
         m_greatFoxAttack->setPos(&hitPos);
         if (m_cannonState == 0) {
-            if (m_greatFoxHit->isHit() == 1) {
+            if (m_greatFoxHit->isHit()) {
                 u8* hitInfo = *reinterpret_cast<u8**>(reinterpret_cast<u8*>(m_greatFoxHit) + 0x160);
                 m_cannonHp -= *reinterpret_cast<float*>(hitInfo + 0x28);
                 // MATCH-ONLY: the hit flag is cleared with a byte access like the original.
@@ -555,6 +555,8 @@ void stDxCorneria::GFoxCanonUpdate(float deltaFrame) {
             }
             break;
         }
+        case 6:
+            break;
         case 4:
             if (m_cannonTimer <= 0.0f) {
                 m_cannonState = 3;
@@ -760,6 +762,26 @@ bool stDxCorneria::GetArwingTarget(Vec3f* target) {
     return found;
 }
 
+// HYPOTHESIS: an inline search for where a line of points first goes below the water (the original copies the water point
+// and runs the same code for both lines).
+static inline bool corneriaFindSplash(Vec3f* points, int count, Vec3f water, Vec3f* splash) {
+    if (points[0].m_y < water.m_y) {
+        *splash = points[0];
+        return true;
+    }
+    for (int i = 0; i < count - 1; i++) {
+        if (points[i + 1].m_y < water.m_y) {
+            float t = (water.m_y - points[i].m_y) / (points[i + 1].m_y - points[i].m_y);
+            Vec3f delta = points[i + 1] - points[i];
+            *splash = delta;
+            corneriaScaleVec3f(splash, t);
+            *splash = *splash + points[i];
+            return true;
+        }
+    }
+    return false;
+}
+
 // The splashes at both sides of the Great Fox: an effect appears where the line between two nodes crosses the water.
 void stDxCorneria::WaterSplashUpdate() {
     Matrix mtx(true);
@@ -768,36 +790,22 @@ void stDxCorneria::WaterSplashUpdate() {
     Vec3f pointsA[3];
     Vec3f pointsB[2];
     for (int i = 0; i < 3; i++) {
+        Matrix mtx(true);
         m_greatFox->getNodeMatrix(&mtx, 0, m_splashANode[i]);
         pointsA[i].m_x = mtx.m[0][3];
         pointsA[i].m_y = mtx.m[1][3];
         pointsA[i].m_z = mtx.m[2][3];
     }
     for (int i = 0; i < 2; i++) {
+        Matrix mtx(true);
         m_greatFox->getNodeMatrix(&mtx, 0, m_splashBNode[i]);
         pointsB[i].m_x = mtx.m[0][3];
         pointsB[i].m_y = mtx.m[1][3];
         pointsB[i].m_z = mtx.m[2][3];
     }
 
-    bool inWater;
     Vec3f splash;
-    if (pointsA[0].m_y < water.m_y) {
-        inWater = true;
-        splash = pointsA[0];
-    } else {
-        inWater = false;
-        for (int i = 0; i < 2; i++) {
-            if (pointsA[i + 1].m_y < water.m_y) {
-                inWater = true;
-                float t = (water.m_y - pointsA[i].m_y) / (pointsA[i + 1].m_y - pointsA[i].m_y);
-                Vec3f delta = pointsA[i + 1] - pointsA[i];
-                corneriaScaleVec3f(&delta, t);
-                splash = delta + pointsA[i];
-                break;
-            }
-        }
-    }
+    bool inWater = corneriaFindSplash(pointsA, 3, water, &splash);
     if (m_splashAActive) {
         if (!inWater) {
             g_ecMgr->endEffect(m_splashAEffect);
@@ -811,18 +819,7 @@ void stDxCorneria::WaterSplashUpdate() {
     }
     m_splashAActive = inWater;
 
-    if (pointsB[0].m_y < water.m_y) {
-        inWater = true;
-        splash = pointsB[0];
-    } else if (pointsB[1].m_y < water.m_y) {
-        inWater = true;
-        float t = (water.m_y - pointsB[0].m_y) / (pointsB[1].m_y - pointsB[0].m_y);
-        Vec3f delta = pointsB[1] - pointsB[0];
-        corneriaScaleVec3f(&delta, t);
-        splash = delta + pointsB[0];
-    } else {
-        inWater = false;
-    }
+    inWater = corneriaFindSplash(pointsB, 2, water, &splash);
     if (m_splashBActive) {
         if (!inWater) {
             g_ecMgr->endEffect(m_splashBEffect);
@@ -847,6 +844,8 @@ void stDxCorneria::WaterSplashUpdate() {
 // One slot of the beams: starts the beam at its node, lets it fly along its direction and ends it.
 void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
     switch (m_state) {
+        case 0:
+            break;
         case 1:
             m_ground->startEntity();
             m_ground->setVisibility(1);
@@ -905,8 +904,9 @@ void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
                 }
             }
             if (m_timer <= 300.0f && m_hit->m_hit) {
-                fn_8003F074(&data->m_matrix, m_hit->m_angle, 0.0f, 0.0f);
-                Vec3f effectPos(data->m_matrix.m[0][3], data->m_matrix.m[1][3], 0.0f);
+                fn_8003F074(&m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix, m_hit->m_angle, 0.0f, 0.0f);
+                grNodeCallbackData* turned = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas;
+                Vec3f effectPos(turned->m_matrix.m[0][3], turned->m_matrix.m[1][3], 0.0f);
                 u32 effect = g_ecMgr->setEffect((EfID)0x18);
                 g_ecMgr->setPos(effect, &effectPos);
                 m_timer = 10000.0f;
@@ -940,8 +940,8 @@ void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
                 }
                 Matrix* groundMtx = &m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix;
                 Matrix* hitMtx = &m_hit->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix;
-                float x = groundMtx->m[0][3];
                 float y = groundMtx->m[1][3];
+                float x = groundMtx->m[0][3];
                 hitMtx->m[0][3] = x;
                 hitMtx->m[1][3] = y;
                 hitMtx->m[2][3] = 0.0f;
@@ -951,17 +951,17 @@ void stDxCorneriaBeam::update(float deltaFrame, grMadein* source) {
                     if (m_aimed) {
                         Vec3f pos(data->m_matrix.m[0][3], data->m_matrix.m[1][3], data->m_matrix.m[2][3]);
                         m_direction = m_target - pos;
-                        if (1.0f < m_direction.lengthSq()) {
+                        if (1.0f < m_direction.m_x * m_direction.m_x + m_direction.m_y * m_direction.m_y + m_direction.m_z * m_direction.m_z) {
                             m_direction.normalize();
                             corneriaScaleVec3f(&m_direction, 6.0f);
                         } else {
-                            inverse = data->m_matrix;
+                            inverse = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix;
                             fn_8003E5B4(&inverse);
                             Vec3f forward(-6.0f, 0.0f, 0.0f);
                             inverse.mulVec(&forward, &m_direction);
                         }
                     } else {
-                        inverse = data->m_matrix;
+                        inverse = m_ground->m_calcWorldCallBack.m_nodeCallbackDatas->m_matrix;
                         fn_8003E5B4(&inverse);
                         Vec3f forward(-6.0f, 0.0f, 0.0f);
                         inverse.mulVec(&forward, &m_direction);
@@ -1009,23 +1009,23 @@ void stDxCorneria::GFoxFallUpdate(float deltaFrame) {
             CORNERIA_SAVE(m_seq, 0x742);
             // FALL-THROUGH
         case 0x742:
-        case 0x74D:
         again:
-            if (terrainPhase(m_terrain, 0) != 1) {
+            // BYTES: each wait resumes inside its loop, so the case labels sit in the loop bodies (the coroutine style of the
+            // stage's sequences).
+            while (terrainPhase(m_terrain, 0) != 1) {
                 CORNERIA_SAVE(m_seq, 0x74D);
                 return;
+        case 0x74D:;
             }
-            // FALL-THROUGH
-        case 0x753:
-            if (terrainPhase(m_terrain, 0) != 0) {
+            while (terrainPhase(m_terrain, 0) != 0) {
                 CORNERIA_SAVE(m_seq, 0x753);
                 return;
+        case 0x753:;
             }
-            // FALL-THROUGH
-        case 0x759:
-            if (terrainPhase(m_terrain, 200) != 2) {
+            while (terrainPhase(m_terrain, 200) != 2) {
                 CORNERIA_SAVE(m_seq, 0x759);
                 return;
+        case 0x759:;
             }
             if (randi(3) != 0) {
                 OSReport("GFox Fall Skip...\n");
@@ -1034,8 +1034,7 @@ void stDxCorneria::GFoxFallUpdate(float deltaFrame) {
             m_fallSpeed = 0.0f;
             m_fallTime = 0.0f;
             // FALL-THROUGH
-        case 0x782:
-            if (m_fallTime < 900.0f) {
+            while (m_fallTime < 900.0f) {
                 float t = m_fallSpeed / 0.005f;
                 float brake = m_fallSpeed * t + (-0.0025f * t) * t;
                 m_fallTime = m_fallTime + deltaFrame;
@@ -1047,10 +1046,9 @@ void stDxCorneria::GFoxFallUpdate(float deltaFrame) {
                 m_fallHeight = corneriaMax(m_fallHeight - m_fallSpeed * deltaFrame, -230.0f);
                 CORNERIA_SAVE(m_seq, 0x782);
                 return;
+        case 0x782:;
             }
-            // FALL-THROUGH
-        case 0x79A:
-            if (0.0f > m_fallHeight) {
+            while (0.0f > m_fallHeight) {
                 float t = m_fallSpeed / 0.005f;
                 float brake = m_fallSpeed * t + (-0.0025f * t) * t;
                 if (-m_fallHeight > brake) {
@@ -1061,9 +1059,16 @@ void stDxCorneria::GFoxFallUpdate(float deltaFrame) {
                 m_fallHeight = corneriaMin(m_fallHeight + m_fallSpeed * deltaFrame, 0.0f);
                 CORNERIA_SAVE(m_seq, 0x79A);
                 return;
+        case 0x79A:;
             }
             goto again;
     }
+}
+
+// HYPOTHESIS: an inline that limits a speed to [-limit, limit] (the original stores the result once).
+static inline float dxCorneriaLimit(float value, float limit) {
+    float upper = nw4r::math::FSelect(limit - value, value, limit);
+    return nw4r::math::FSelect(-limit - upper, -limit, upper);
 }
 
 // The Great Fox sways: a random acceleration pushes it around inside a box.
@@ -1077,11 +1082,9 @@ void stDxCorneria::GFoxUpdate(float deltaFrame) {
     m_swayTimer -= deltaFrame;
     m_swaySpeedX += m_swayAccelX * deltaFrame;
     m_swaySpeedY += m_swayAccelY * deltaFrame;
-    m_swaySpeedX = nw4r::math::FSelect(m_param->m_swaySpeedLimit - m_swaySpeedX, m_swaySpeedX, m_param->m_swaySpeedLimit);
-    m_swaySpeedX = nw4r::math::FSelect(-m_param->m_swaySpeedLimit - m_swaySpeedX, -m_param->m_swaySpeedLimit, m_swaySpeedX);
+    m_swaySpeedX = dxCorneriaLimit(m_swaySpeedX, m_param->m_swaySpeedLimit);
     m_swayX += m_swaySpeedX * deltaFrame;
-    m_swaySpeedY = nw4r::math::FSelect(m_param->m_swaySpeedLimit - m_swaySpeedY, m_swaySpeedY, m_param->m_swaySpeedLimit);
-    m_swaySpeedY = nw4r::math::FSelect(-m_param->m_swaySpeedLimit - m_swaySpeedY, -m_param->m_swaySpeedLimit, m_swaySpeedY);
+    m_swaySpeedY = dxCorneriaLimit(m_swaySpeedY, m_param->m_swaySpeedLimit);
     m_swayY += m_swaySpeedY * deltaFrame;
     if (m_swayX > m_param->m_swayLimitX) {
         m_swayAccelX = -m_param->m_swayAccel;
@@ -1192,7 +1195,6 @@ void stDxCorneria::setBeamAAttack(grDxCorneriaBeam* beam) {
     soCollisionAttackData* attack = beam->getOverwriteAttackData();
     attack->m_nodeIndex = 0;
     attack->m_power = 6;
-    attack->m_attribute = 0;
     attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
     attack->m_targetLr = 0;
@@ -1205,6 +1207,7 @@ void stDxCorneria::setBeamAAttack(grDxCorneriaBeam* beam) {
     attack->m_offsetPos.m_x = sBeamAPos.m_x;
     attack->m_offsetPos.m_y = sBeamAPos.m_y;
     attack->m_offsetPos.m_z = sBeamAPos.m_z;
+    attack->m_attribute = 0;
     attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
     attack->m_soundLevel = 0;
     attack->m_soundAttribute = 1;
@@ -1234,7 +1237,6 @@ void stDxCorneria::setBeamGAttack(grDxCorneriaBeam* beam) {
     soCollisionAttackData* attack = beam->getOverwriteAttackData();
     stDxCorneriaAttackBits* bits = reinterpret_cast<stDxCorneriaAttackBits*>(reinterpret_cast<u8*>(attack) + 0x30);
     bits->m_nodeIndex = 0;
-    bits->m_attribute = soCollisionAttackData::Attribute_Electric;
     bits->m_targetSituation = 7;
     attack->m_power = 30;
     bits->m_targetCategory = 0x3FF;
@@ -1248,6 +1250,7 @@ void stDxCorneria::setBeamGAttack(grDxCorneriaBeam* beam) {
     attack->m_offsetPos.m_x = sBeamGPos.m_x;
     attack->m_offsetPos.m_y = sBeamGPos.m_y;
     attack->m_offsetPos.m_z = sBeamGPos.m_z;
+    bits->m_attribute = soCollisionAttackData::Attribute_Electric;
     bits->m_setOffKind = soCollisionAttackData::SetOff_Thru;
     bits->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
     bits->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Fire;

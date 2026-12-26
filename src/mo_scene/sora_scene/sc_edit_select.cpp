@@ -16,8 +16,6 @@
 #include <string.h>
 #include <types.h>
 
-// muStageEditSelectTask::create(scEditSelect*) of sora_menu_edit.rel (not named there yet).
-extern "C" muStageEditSelectTask* fn_5_1210C(scEditSelect* scene);
 // The nteSection functions of main.dol (constructor, setSection, extractData, destructor), as in mu_replay.cpp.
 extern "C" void fn_80153488(nteSection* section);
 extern "C" void fn_80153504(nteSection* section, int index);
@@ -37,7 +35,7 @@ void scEditSelect::start() {
     m_work = static_cast<Work*>(gfHeapManager::alloc(Heaps::MenuInstance, sizeof(Work)));
     m_work->m_root = MenuRoot::create("StageEditSelectTask", 0x27, "/menu/defaultcamera/CharacterSelect.brres");
     m_work->m_objProcess = muObjProcessTask::create(Heaps::MenuInstance);
-    m_work->m_task = fn_5_1210C(this);
+    m_work->m_task = muStageEditSelectTask::create(this);
     CameraController::getInstance()->changeInput(CameraController::MenuFixed);
 }
 

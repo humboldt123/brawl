@@ -63,6 +63,13 @@ struct hkArray : hkArrayBase {
         m_size = 0;
         m_capacityAndFlags = DONT_DEALLOCATE_FLAG;
     }
+    // Allocates the storage for n elements at once (csCoinshooter makes its lists with a count of 0). HYPOTHESIS: the
+    // elements are not initialised.
+    explicit hkArray(int n) {
+        m_data = hkThreadMemory::s_instance->allocateChunk(n * sizeof(T), 0x15);
+        m_size = n;
+        m_capacityAndFlags = n;
+    }
     // Wraps caller-owned storage (never deallocated).
     hkArray(T* ptr, int size, int capacity) {
         m_data = ptr;

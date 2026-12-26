@@ -1912,3 +1912,12 @@ Method used for `soModelModuleImpl` (sora_melee 0x77DC-0xE268, `include/so/model
 - **Locals that only hold a value for one call: dropping the local can fix the load order.** internalAddJacobianElements
   95.3 -> 98.1 by reading `ci->m_unk04`/`m_unk08` at each use instead of through entityA/entityB locals and by
   writing expandOne out (the target stores the first member before forming the element address). **LOW**
+
+## Scene sequences, menu screens and the coin shooter (wave 13)
+
+- **Registers of a sequence function (`sq_*`, `sc_*`) are right in number but wrong in order, and it reads `g_GameGlobal->m_xxx`:** read the block through an inline getter that takes the `GameGlobal*` (`include/sq/sq_global.h`) instead of naming the member at each use. The inlined parameter is what changes the numbering. It made seven functions exact (`setupKumite`, `setupChallenger`, `setupMelee`, `setMeleeStart`, `scAdvVisual::process` and two more) and raised about ten others.
+- **An `sq_*` unit has every function exact but its `.data` does not link:** define `GF_SEQUENCE_PURE_VIRTUALS` before the includes. The base vtable of the sequence has pure virtual entries in those units (`include/gf/gf_scene.h`).
+- **The same constant (`0.0f`, `1.0f`, the int-to-float double) appears twice in one unit's `.rodata`:** the "unit" is two or more source files. The functions that use the second copy, and the jump in their pool base, give the cut. `mu_selchar`, `mu_selchar_player_area`, the friend list and the stage editor each split this way, and two of the new units linked at once.
+- **Pool offsets drift through a large menu unit:** put the functions in the original address order before working on single functions; `.rodata` follows the order of the definitions. A local `static` table of an inline helper lands in `.data` at the point where the helper is defined.
+- **A bounds-checked bit test that keeps the bit set's address and the index as a pair in memory is `std::bitset<N>::operator[]`, not `test()`:** `reference` holds both. In `sq_adventure` `test(i)` gives 95.87% and `bits[i]` is exact.
+- **Every constant of a function is addressed by itself although it uses three or more:** `#pragma pool_data off` for the unit (`cs_coin`).

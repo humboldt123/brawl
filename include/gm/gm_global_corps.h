@@ -27,7 +27,14 @@ public:
     u8 _1;                                   // 0x02
     s8 m_numFightersInCurrentStage;          // 0x03
     u8 m_isAllStarList;                      // 0x04: 1 while the list is an all-star setup not converted yet
-    u8 m_flags;                              // 0x05: 0x40 set by the conversion
+    union {
+        u8 m_flags;                          // 0x05: 0x40 set by the conversion
+        struct {
+            u8 m_flag5_7 : 1;                // HYPOTHESIS: set for the match of an all-star stage
+            u8 m_flag5_6 : 1;                // the bit of the conversion
+            u8 : 6;
+        };
+    };
     char _6[0x04];                           // 0x06
     u8 m_characterKind;                      // 0x0A: fighter, cpu and reactions shared by the whole corps
     u8 m_cpuType;                            // 0x0B
