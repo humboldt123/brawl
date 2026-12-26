@@ -29,6 +29,10 @@ public:
         return *this;
     }
 #endif
+#if defined(SO_GENERAL_TERM_GET_ARG) && !defined(SO_TEMPLATE_WEAK_775AC)
+    // ft_general_term_decide_module_impl.cpp reads the term arguments through the same out-of-line accessor.
+    acCmdArg getArg(int index) const;
+#endif
 #ifdef SO_GENERAL_TERM_MANAGER_IMPL
     // BYTES: the pool constructs and destroys its terms (so_general_term_manager.cpp); other units only copy them.
     soGeneralTerm() { }

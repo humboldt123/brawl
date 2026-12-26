@@ -5017,6 +5017,13 @@ mo_melee/sora_melee/ft/ft_damage_transactor_impl.cpp:
 	.text       start:0x00151770 end:0x001524F0
 	.ctors      start:0x00000084 end:0x00000088
 
+mo_melee/sora_melee/ft/ft_general_term_decide_module_impl.cpp:
+	.text       start:0x001524F0 end:0x00153E94
+	.ctors      start:0x00000088 end:0x0000008C
+	.rodata     start:0x00001E88 end:0x00001F08
+	.data       start:0x0002DA20 end:0x0002DAD8
+	.bss        start:0x000046B0 end:0x000046C8
+
 mo_melee/sora_melee/ft/ft_switch_decide_module_impl.cpp:
 	.text       start:0x00153E94 end:0x00154088
 	.ctors      start:0x0000008C end:0x00000090
