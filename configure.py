@@ -3790,6 +3790,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/so/so_instance_manager_fixed_is_empty_soAnimCmdControlUnit.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_instance_manager_fixed_is_empty_soEventUnit.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/event/so_event_manage_module_impl.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/so/event/so_event_system.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_instance_manager_fixed_is_empty_soEventManager.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_template_weak_8FA24.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_instance_manager_fixed_is_empty_soKineticEnergy.cpp"),

@@ -835,6 +835,11 @@ mo_melee/sora_melee/so/event/so_event_manage_module_impl.cpp:
 	.text       start:0x0008EBF0 end:0x0008F064
 	.data       start:0x00013CF0 end:0x00013D90
 
+mo_melee/sora_melee/so/event/so_event_system.cpp:
+	.text       start:0x0008F064 end:0x0008F9F0
+	.data       start:0x00013D90 end:0x000142A8
+	.bss        start:0x00001BA0 end:0x00002B70
+
 mo_melee/sora_melee/so/so_instance_manager_fixed_is_empty_soEventManager.cpp:
 	.text       start:0x0008F9F0 end:0x0008FA24
 
