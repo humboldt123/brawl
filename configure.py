@@ -2021,7 +2021,7 @@ config.libs = [
         "cflags": cflags_fighter,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_fighter/ft_kirby/wn_kirby_final_cutter.cpp"),
+            Object(Matching, "mo_fighter/ft_kirby/wn_kirby_final_cutter.cpp"),
             Object(Matching, "mo_fighter/ft_kirby/wn_kirby_final_cutter_status_uniq_process_regular.cpp"),
             Object(NonMatching, "mo_fighter/ft_kirby/wn_kirby_hammer.cpp"),
             Object(Matching, "mo_fighter/ft_kirby/wn_kirby_starmissile.cpp"),
