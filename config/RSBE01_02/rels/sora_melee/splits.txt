@@ -11677,7 +11677,7 @@ mo_melee/sora_melee/wn/wn_damage_effector_impl.cpp:
 	.text       start:0x001DD48C end:0x001DD668
 	.ctors      start:0x00000264 end:0x00000268
 	.data       start:0x00045B30 end:0x00045BA8
-	.bss        start:0x000050B8 end:0x000050C4
+	.bss        start:0x000050B8 end:0x000050D0
 
 mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_shoot.cpp:
 	.text       start:0x001DD668 end:0x001DD900

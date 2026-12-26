@@ -3064,7 +3064,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/wn/wn_kinetic_energy_gravity.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_module_accesser_build_data.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_value_accesser.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/wn/wn_damage_effector_impl.cpp"),
+            Object(Matching, "mo_melee/sora_melee/wn/wn_damage_effector_impl.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_shoot.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_rewind.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_pull.cpp"),

@@ -63,10 +63,11 @@ public:
 // Opt-in (WN_DAMAGE_EFFECTOR_NULL_EXTERN): the shared instance (a sora_melee object) that some article
 // builders pass to their damage module. Other units instantiate the generic holder and emit their own copy.
 #ifdef WN_DAMAGE_EFFECTOR_NULL_EXTERN
-extern soDamageEffectorNull g_soDamageEffectorNull;
+class wnDamageEffectorImpl;
+extern wnDamageEffectorImpl g_wnDamageEffectorImpl; // the weapon effector (wn/wn_damage_effector_impl.h), not a null one
 template <typename T> class soSingletonHolder;
 template <> class soSingletonHolder<soDamageEffectorNull> {
 public:
-    static soDamageEffectorNull* getInstance() { return &g_soDamageEffectorNull; }
+    static soDamageEffectorNull* getInstance() { return reinterpret_cast<soDamageEffectorNull*>(&g_wnDamageEffectorImpl); }
 };
 #endif
