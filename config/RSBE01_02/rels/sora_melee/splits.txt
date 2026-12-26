@@ -454,6 +454,9 @@ mo_melee/sora_melee/so/so_array_base_soArrayFixed_50soInstanceUnitFullProperty_P
 mo_melee/sora_melee/so/so_array_base_soArrayFixed_30soInstanceUnit_P11soEventUnit_552EC.cpp:
 	.text       start:0x000552EC end:0x00055320
 
+mo_melee/sora_melee/so/so_template_weak_55320.cpp:
+	.text       start:0x00055320 end:0x000557FC
+
 mo_melee/sora_melee/so/so_array_vector_thunks_30soInstanceUnit_P11soEventUnit_255.cpp:
 	.text       start:0x000557FC end:0x0005582C
 
