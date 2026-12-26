@@ -8,17 +8,24 @@
 
 // NOTE: shadows the BrawlHeaders copy to model the layout of soCollisionShieldData.
 struct soCollisionShieldData {
+#ifdef FT_FIGHTER_FIELDS
+    Vec3f m_startOffsetPos;
+    Vec3f m_endOffsetPos;
+#else
     // MATCH-ONLY: stored as plain words (a struct copy uses lwz/stw); read as two Vec3f.
     u32 m_offset0, m_offset1, m_offset2, m_offset3, m_offset4, m_offset5;
+#endif
     // (struct copy tested with various member layouts)
     float m_size;
     u32 m_nodeIndex : 9;
     u32 m_shapeType : 1; // HYPOTHESIS: same meaning as the bit after the node index in soCollisionHitData
     u32 _1c_rest : 22;
 
+#ifndef FT_FIGHTER_FIELDS
     float offset(int i) { return ((float*)&m_offset0)[i]; }
     // The six words are two Vec3f-style triples (start, end).
     void setOffset(int i, float value) { ((float*)&m_offset0)[i] = value; }
+#endif
 };
 static_assert(sizeof(soCollisionShieldData) == 0x20, "Class is wrong size!");
 
@@ -45,7 +52,17 @@ static_assert(sizeof(soCollisionShieldGroupData) == 0xC, "Shield group descripto
 
 struct soCollisionReflectorGroupData {
     soSet<soCollisionShieldData> m_shieldDataSet;
+#ifdef FT_FIGHTER_FIELDS
+    // The reflector values follow the shield set inline (soCollisionShieldGroup::add reads them there).
+    float m_attackMul;
+    float m_speedMul;
+    float m_attackLimit;
+    float m_lifeMul;
+    u32 m_isNoMBall : 1;
+    u32 _18_rest : 31;
+#else
     soCollisionReflectorData* m_reflectorData;
+#endif
 };
 
 class soCollisionShieldPart;

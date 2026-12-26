@@ -198,7 +198,7 @@ void ftSonic::processUpdate() {
     }
 }
 
-void ftSonic::onSetMetal(bool metal) {
+void ftSonic::onSetMetal(bool metal, float health, int frames) {
     if (metal == true) {
         soEffectModule& effect = m_moduleAccesser->getEffectModule();
         int kind = soValueAccesser::getValueInt(m_moduleAccesser, 0x10000036, 0) + 0x30000a;

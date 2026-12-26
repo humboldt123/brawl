@@ -25,6 +25,7 @@
 #include <so/work/so_work_manage_module_impl.h>
 #include <gf/gf_memory_util.h>
 #include <math.h>
+#include <st_madein/st_madein.h>
 #include <mt/mt_common.h>
 
 namespace aiweapon {
@@ -294,9 +295,9 @@ void aiWeaponMgr::update_core(StageObject* object, s8 type, int kind, u8* stale,
     if (type != 4) flags |= 8;
     switch (type) {
     case 2: {
-        char* madein = aiMgr::getMadeinAiData(false);
+        stMadeinAiData* madein = aiMgr::getMadeinAiData(false);
         if (madein != NULL) {
-            switch (madein[2]) {
+            switch (madein->m_game) {
             case 3: return;
             }
             flags &= ~0x10;
@@ -621,7 +622,7 @@ aiWeapon* aiWeaponMgr::enum_searched() {
     return NULL;
 }
 
-aiWeapon* aiWeaponMgr::near_searched(Vec2f* pos) {
+aiWeapon* aiWeaponMgr::near_searched(Vec3f* pos) {
     aiWeapon* nearest = NULL;
     float nearestDist = 9999979520.0f;
     for (;;) {

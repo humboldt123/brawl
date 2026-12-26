@@ -356,9 +356,10 @@ void stAdventureMenuSavepoint::updateCharaSelPhase() {
         break;
     }
     case 2: {
+        // MATCH-ONLY: the comma forms keep the loader in the register of the original.
         stLoaderPlayer* loader;
         int state;
-        loader = g_stLoaderManager->m_loaderPlayers[0];
+        loader = (0, g_stLoaderManager->m_loaderPlayers[0]);
         if (loader == NULL) {
             state = 0;
         } else if (loader->isEmpty()) {
@@ -372,7 +373,7 @@ void stAdventureMenuSavepoint::updateCharaSelPhase() {
             g_stLoaderManager->m_loaderPlayers[0]->entryEntity();
         }
         if (isTwoPlayer) {
-            loader = g_stLoaderManager->m_loaderPlayers[1];
+            loader = (0, g_stLoaderManager->m_loaderPlayers[1]);
             if (loader == NULL) {
                 state = 0;
             } else if (loader->isEmpty()) {
@@ -386,7 +387,7 @@ void stAdventureMenuSavepoint::updateCharaSelPhase() {
                 g_stLoaderManager->m_loaderPlayers[1]->entryEntity();
             }
         }
-        loader = g_stLoaderManager->m_loaderPlayers[0];
+        loader = (0, g_stLoaderManager->m_loaderPlayers[0]);
         if (loader == NULL) {
             state = 0;
         } else if (loader->isEmpty()) {
@@ -397,7 +398,7 @@ void stAdventureMenuSavepoint::updateCharaSelPhase() {
             state = loader->isEntity() ? 4 : 3;
         }
         if (static_cast<u8>(state) == 4) {
-            if (!isTwoPlayer || static_cast<u8>((loader = g_stLoaderManager->m_loaderPlayers[1]) == NULL ? 0
+            if (!isTwoPlayer || static_cast<u8>((loader = (0, g_stLoaderManager->m_loaderPlayers[1])) == NULL ? 0
                                                 : loader->isEmpty()                                      ? 1
                                                 : !loader->isLoad()                                      ? 2
                                                 : loader->isEntity()                                     ? 4
@@ -414,34 +415,38 @@ void stAdventureMenuSavepoint::updateCharaSelPhase() {
     }
 }
 
+// MATCH-ONLY: the one-element arrays, the comma forms and the enum constants give the locals of the blocks the
+// registers of the inlined functions of the original (their names are unknown).
 void stAdventureMenuSavepoint::setSelChar() {
     gmAdvData* advData = g_GameGlobal->m_advData;
     if (m_unk54.m_count == 0) {
         return;
     }
-    u8 zombieNum = 0;
+    u8 count[1];
+    count[0] = 0;
     for (int i = 0; i < static_cast<s8>(advData->unk5FA); i++) {
         if (advData->m_slots[i].m_id == 1) {
-            zombieNum++;
+            count[0]++;
         }
     }
+    u8 zombieNum = count[0];
     if (g_IfAdvMngr != NULL) {
         while (g_IfAdvMngr->removeStock(0, 0) != 0x3E) {
         }
     }
     {
-        gmAdvData* adv = g_GameGlobal->m_advData;
-        adv->unk606_6 = false;
-        if (adv->unk606_7 == true) {
-            adv->unk606_5 = false;
+        gmAdvData* advB = g_GameGlobal->m_advData;
+        advB->unk606_6 = false;
+        if (advB->unk606_7 == true) {
+            advB->unk606_5 = false;
         } else {
-            adv->unk606_5 = true;
+            advB->unk606_5 = true;
         }
-        adv->unk607_20 = true;
-        adv->unk607_10 = true;
+        advB->unk607_20 = true;
+        advB->unk607_10 = true;
     }
     {
-        gmAdvData::CharList* list = &g_GameGlobal->m_advData->m_charList;
+        gmAdvData::CharList* list = (0, &g_GameGlobal->m_advData->m_charList);
         list->m_num = 0;
         list->m_index = 0;
         list->_2[0] = -1;
@@ -449,41 +454,58 @@ void stAdventureMenuSavepoint::setSelChar() {
         list->_2[2] = -1;
         g_GameGlobal->m_advData->_4922[0] = -1;
         g_GameGlobal->m_advData->_4922[1] = -1;
-        for (int i = 0; i < 0x27; i++) {
-            list->m_kinds[i] = -1;
+        int i[1];
+        for (i[0] = 0; i[0] < 0x27; i[0]++) {
+            list->m_kinds[i[0]] = -1;
         }
     }
     g_GameGlobal->m_advData->unk5FA = 0;
     g_GameGlobal->m_advData->_5FB = 0;
-    for (int i = 0; i < 99; i++) {
-        gmAdvData::Slot* slot = &g_GameGlobal->m_advData->m_slots[i];
+    {
+    const int& none = 0xFF;
+    int i[1];
+    for (i[0] = 0; i[0] < 99; i[0]++) {
+        gmAdvData::Slot* slot = &g_GameGlobal->m_advData->m_slots[i[0]];
         slot->m_id = -1;
-        slot->m_value = 0xFF;
+        slot->m_value = none;
+    }
     }
     {
-        int kind = m_unk54.m_kind[0] == muAdvSelchrCTask::CharKind_PokeTrainer ? 0x1D : m_unk54.m_gmKind[0];
-        gmAdvData* adv = g_GameGlobal->m_advData;
-        gmAdvData::CharList* list = &adv->m_charList;
+        int kind;
+        if (m_unk54.m_kind[0] == muAdvSelchrCTask::CharKind_PokeTrainer) {
+            kind = 0x1D;
+        } else {
+            kind = m_unk54.m_gmKind[0];
+        }
+        gmAdvData* adv[1];
+        adv[0] = g_GameGlobal->m_advData;
+        gmAdvData::CharList* list = (0, &adv[0]->m_charList);
         list->m_kinds[list->m_num++] = kind;
-        adv->m_slots[static_cast<s8>(adv->unk5FA)].m_id = 0;
-        adv->m_slots[static_cast<s8>(adv->unk5FA)].m_value = kind;
-        adv->unk5FA++;
-        adv->_5FB++;
+        adv[0]->m_slots[static_cast<s8>(adv[0]->unk5FA)].m_id = 0;
+        adv[0]->m_slots[static_cast<s8>(adv[0]->unk5FA)].m_value = kind;
+        adv[0]->unk5FA++;
+        adv[0]->_5FB++;
     }
     if (m_unk54.m_kind2 != muAdvSelchrCTask::CharKind_None && m_unk54.m_kind[0] != m_unk54.m_kind2) {
-        int kind = m_unk54.m_kind2 == muAdvSelchrCTask::CharKind_PokeTrainer ? 0x1D : m_unk54.m_gmKind2;
-        gmAdvData* adv = g_GameGlobal->m_advData;
-        gmAdvData::CharList* list = &adv->m_charList;
+        int kind;
+        if (m_unk54.m_kind2 == muAdvSelchrCTask::CharKind_PokeTrainer) {
+            kind = 0x1D;
+        } else {
+            kind = m_unk54.m_gmKind2;
+        }
+        gmAdvData* adv[1];
+        adv[0] = g_GameGlobal->m_advData;
+        gmAdvData::CharList* list = (0, &adv[0]->m_charList);
         list->m_kinds[list->m_num++] = kind;
-        adv->m_slots[static_cast<s8>(adv->unk5FA)].m_id = 0;
-        adv->m_slots[static_cast<s8>(adv->unk5FA)].m_value = kind;
-        adv->unk5FA++;
-        adv->_5FB++;
+        adv[0]->m_slots[static_cast<s8>(adv[0]->unk5FA)].m_id = 0;
+        adv[0]->m_slots[static_cast<s8>(adv[0]->unk5FA)].m_value = kind;
+        adv[0]->unk5FA++;
+        adv[0]->_5FB++;
     }
     for (int i = 1; i < m_unk54.m_count; i++) {
         int kind = m_unk54.m_kind[i] == muAdvSelchrCTask::CharKind_PokeTrainer ? 0x1D : m_unk54.m_gmKind[i];
         gmAdvData* adv = g_GameGlobal->m_advData;
-        gmAdvData::CharList* list = &adv->m_charList;
+        gmAdvData::CharList* list = (0, &adv->m_charList);
         list->m_kinds[list->m_num++] = kind;
         adv->m_slots[static_cast<s8>(adv->unk5FA)].m_id = 0;
         adv->m_slots[static_cast<s8>(adv->unk5FA)].m_value = kind;
@@ -508,8 +530,10 @@ void stAdventureMenuSavepoint::setSelChar() {
         gmAdvData::CharList* list = &g_GameGlobal->m_advData->m_charList;
         list->m_index = list->m_index >= list->m_num ? 0 : list->m_index;
         if (g_GameGlobal->m_advData->unk606_7) {
-            const int& none = 0x23;
-            if (none == getCharKindSlot(list->m_kinds[static_cast<const u8&>(list->m_index)])) {
+            int kind[1];
+            kind[0] = list->m_kinds[static_cast<const u8&>(list->m_index)];
+            gmCharacterKind none = static_cast<gmCharacterKind>(0x23);
+            if (none == getCharKindSlot(kind[0])) {
                 u8 next = list->m_index + 1;
                 list->m_index = next >= list->m_num ? 0 : next;
             }
@@ -517,25 +541,27 @@ void stAdventureMenuSavepoint::setSelChar() {
         list->m_index++;
     }
     {
-        gmAdvData* adv = g_GameGlobal->m_advData;
+        gmAdvData* adv = (0, g_GameGlobal->m_advData);
         if (static_cast<s8>(adv->unk5FA) > 0) {
-            for (int i = 0; i < static_cast<s8>(adv->unk5FA) - 1; i++) {
-                adv->m_slots[i].m_id = adv->m_slots[i + 1].m_id;
-                adv->m_slots[i].m_value = adv->m_slots[i + 1].m_value;
+            int i[1];
+            for (i[0] = 0; i[0] < static_cast<s8>(adv->unk5FA) - 1; i[0]++) {
+                adv->m_slots[i[0]].m_id = adv->m_slots[i[0] + 1].m_id;
+                adv->m_slots[i[0]].m_value = adv->m_slots[i[0] + 1].m_value;
             }
-            int last = static_cast<s8>(adv->unk5FA) - 1;
-            adv->m_slots[last].m_id = -1;
-            adv->m_slots[last].m_value = 0xFF;
+            gmAdvData::Slot* slot = &adv->m_slots[static_cast<s8>(adv->unk5FA) - 1];
+            slot->m_id = -1;
+            slot->m_value = 0xFF;
             adv->unk5FA--;
         }
     }
     if (advData->unk606_7) {
         {
-            gmAdvData::CharList* list = &g_GameGlobal->m_advData->m_charList;
+            gmAdvData::CharList* list = (0, &g_GameGlobal->m_advData->m_charList);
             list->m_index = list->m_index >= list->m_num ? 0 : list->m_index;
             if (g_GameGlobal->m_advData->unk606_7) {
-                const int& none = 0x23;
-                if (none == getCharKindSlot(list->m_kinds[static_cast<const u8&>(list->m_index)])) {
+                int kind = list->m_kinds[static_cast<const u8&>(list->m_index)];
+                gmCharacterKind none = static_cast<gmCharacterKind>(0x23);
+                if (none == getCharKindSlot(kind)) {
                     u8 next = list->m_index + 1;
                     list->m_index = next >= list->m_num ? 0 : next;
                 }
@@ -543,15 +569,16 @@ void stAdventureMenuSavepoint::setSelChar() {
             list->m_index++;
         }
         {
-            gmAdvData* adv = g_GameGlobal->m_advData;
+            gmAdvData* adv = (0, g_GameGlobal->m_advData);
             if (static_cast<s8>(adv->unk5FA) > 0) {
-                for (int i = 0; i < static_cast<s8>(adv->unk5FA) - 1; i++) {
-                    adv->m_slots[i].m_id = adv->m_slots[i + 1].m_id;
-                    adv->m_slots[i].m_value = adv->m_slots[i + 1].m_value;
+                int i[1];
+                for (i[0] = 0; i[0] < static_cast<s8>(adv->unk5FA) - 1; i[0]++) {
+                    adv->m_slots[i[0]].m_id = adv->m_slots[i[0] + 1].m_id;
+                    adv->m_slots[i[0]].m_value = adv->m_slots[i[0] + 1].m_value;
                 }
-                int last = static_cast<s8>(adv->unk5FA) - 1;
-                adv->m_slots[last].m_id = -1;
-                adv->m_slots[last].m_value = 0xFF;
+                gmAdvData::Slot* slot = &adv->m_slots[static_cast<s8>(adv->unk5FA) - 1];
+                slot->m_id = -1;
+                slot->m_value = 0xFF;
                 adv->unk5FA--;
             }
         }
@@ -612,7 +639,8 @@ void stAdventureMenuSavepoint::stockReset() {
     }
     int listNum = advData->m_charList.m_num;
     if (advData->unk606_7 && advData->unk606_5) {
-        int index = advData->m_charList.m_index - 1;
+        int index = advData->m_charList.m_index;
+        index--;
         if (index < 0) {
             index = listNum - 1;
         }

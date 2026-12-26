@@ -56,7 +56,11 @@ template <u32 N, class M>
 class soPostureModuleBuilder<soPostureModuleBuildConfig<N, M> > : public soArraySelectHolder<1, soArrayVector<soInterpolation<Vec3f>, N>, soArrayNull<soInterpolation<Vec3f> > > {
     M m_postureModule;
 public:
-    soPostureModuleBuilder(soModuleAccesser* acc, soEventObserverRegistrationDesc* registrationDesc) :
+    soPostureModuleBuilder(soModuleAccesser* acc, soEventObserverRegistrationDesc* registrationDesc)
+#ifdef WN_FOX_LAND_MASTER_UNIT
+        __attribute__((never_inline)) // BYTES: the Landmaster constructor calls it
+#endif
+        :
         soArraySelectHolder<1, soArrayVector<soInterpolation<Vec3f>, N>, soArrayNull<soInterpolation<Vec3f> > >(N, 0),
         m_postureModule(acc, this->get(), registrationDesc) {
         this->getModule()->initRot();
@@ -461,7 +465,7 @@ class soLinkModuleBuilder {
     typename BC::ModuleType m_linkModule;
 public:
     soLinkModuleBuilder(soModuleAccesser* acc)
-#ifdef WN_SIMPLE_UNIT
+#if defined(WN_SIMPLE_UNIT) || defined(WN_FOX_LAND_MASTER_UNIT)
         __attribute__((never_inline))
 #endif
         : m_connections(BC::ConnectionCap, 0), m_linkModule(acc, &m_connections) { }

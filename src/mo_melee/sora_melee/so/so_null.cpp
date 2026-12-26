@@ -1774,10 +1774,10 @@ u32 soArticle::getFounderTaskId() { return -1; }
 int soArticle::getOwnerDeactiveTreatType() { return 0; }
 void soArticle::deactivateDescendantForce() { }
 void soArticle::setSituationKind(SituationKind) { }
-void soArticle::action(int) { }
+void soArticle::action(int, float) { }
 void soArticle::set2nd(u8) { }
-void soArticle::setVisibility(int, u8) { }
-void soArticle::setVisibilityWhole(u8) { }
+void soArticle::setVisibility(int, int) { }
+void soArticle::setVisibilityWhole(bool) { }
 void soArticle::changeStatus(int) { }
 void soArticle::setRate(float) { }
 void soArticle::setFrame(float) { }

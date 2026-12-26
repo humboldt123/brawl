@@ -35,10 +35,10 @@ struct muAdvSelchrBMenuBits {
 
 // The init and main function of each step.
 static const muAdvSelchrBTask::StepFunc sStepFuncs[muAdvSelchrBTask::Step_Count] = {
-    {muAdvSelchrBTask::stepAppearInit, muAdvSelchrBTask::stepAppearMain},
-    {muAdvSelchrBTask::stepSelectInit, muAdvSelchrBTask::stepSelectMain},
-    {muAdvSelchrBTask::stepResultInit, muAdvSelchrBTask::stepResultMain},
-    {muAdvSelchrBTask::stepEndInit, muAdvSelchrBTask::stepEndMain},
+    {muAdvSelchrBTask::mainStepAppearInit, muAdvSelchrBTask::mainStepAppearMain},
+    {muAdvSelchrBTask::mainStepSelectInit, muAdvSelchrBTask::mainStepSelectMain},
+    {muAdvSelchrBTask::mainStepSelectedInit, muAdvSelchrBTask::mainStepSelectedMain},
+    {muAdvSelchrBTask::mainStepZombieInit, muAdvSelchrBTask::mainStepZombieMain},
 };
 
 // A list of the characters of the file of the lists: how many characters each player picks and the characters.
@@ -240,8 +240,10 @@ void muAdvSelchrBTask::startSelChar() {
     }
 
     g_gfSceneRoot->add(gfSceneRoot::Layer_Info, m_objects[1]->m_sceneModel);
-    for (i = 0; i < 10; i++) {
-        m_objects[14 + i]->setFrameMatCol(1.0f);
+    // MATCH-ONLY: the counter is a one-element array (the registers of the loop).
+    int n[1];
+    for (n[0] = 0; n[0] < 10; n[0]++) {
+        m_objects[14 + n[0]]->setFrameMatCol(1.0f);
     }
     gfPadStatus status;
     status = getPadStatus(&m_players[0].m_controller);
@@ -353,6 +355,7 @@ static inline bool isLoadFinished(const muAdvSelchrBTask::FileHandle* handles) {
 }
 
 void muAdvSelchrBTask::processDefault() {
+    int i;
     if (!m_loaded) {
         if (!isLoadFinished(m_handles)) {
             return;
@@ -364,7 +367,7 @@ void muAdvSelchrBTask::processDefault() {
             m_step = Step_Result;
         }
     }
-    for (int i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         fn_800B9984(&m_players[i].m_controller);
     }
     if (m_stepPrev != m_step) {
@@ -376,7 +379,7 @@ void muAdvSelchrBTask::processDefault() {
     if (sStepFuncs[m_step].m_main != NULL) {
         m_step = sStepFuncs[m_step].m_main(this);
     }
-    for (int i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         if (hasPad(i)) {
             moveOneCursorMain(i);
         }
@@ -480,7 +483,7 @@ int muAdvSelchrBTask::getNotNumberingPos() {
 // Moves the cursor of the player, picks the character that the cursor is on and takes the last pick back.
 void muAdvSelchrBTask::selectMain(int player) {
     int cursor = m_players[player].m_cursor;
-    int pos = cursor;
+    int pos = m_players[player].m_cursor;
     gfPadStatus status;
     status = getPadStatus(&m_players[player].m_controller);
     if (m_players[player].m_pickedCount < m_maxPick[player]) {
@@ -656,14 +659,14 @@ void muAdvSelchrBTask::storeResult() {
     }
 }
 
-void muAdvSelchrBTask::stepAppearInit(muAdvSelchrBTask* task) {
+void muAdvSelchrBTask::mainStepAppearInit(muAdvSelchrBTask* task) {
     MuObject* object = task->m_objects[1];
     object->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
     object->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(1.0f);
 }
 
 // Waits for the animation of the frame.
-int muAdvSelchrBTask::stepAppearMain(muAdvSelchrBTask* task) {
+int muAdvSelchrBTask::mainStepAppearMain(muAdvSelchrBTask* task) {
     MuObject* object = task->m_objects[1];
     if (object->isNodeAnimFinished() && object->isClrAnimFinished()) {
         return Step_Select;
@@ -672,18 +675,19 @@ int muAdvSelchrBTask::stepAppearMain(muAdvSelchrBTask* task) {
 }
 
 // Puts the models of the cursors in the scene, where the cursors are, and shows the names.
-void muAdvSelchrBTask::stepSelectInit(muAdvSelchrBTask* task) {
+void muAdvSelchrBTask::mainStepSelectInit(muAdvSelchrBTask* task) {
     for (int i = 0; i < 2; i++) {
         if (task->hasPad(i)) {
             g_gfSceneRoot->add(gfSceneRoot::Layer_Info, task->m_objects[2 + i]->m_sceneModel);
             MuObject* cursor = task->m_objects[2 + i];
+            int no = task->m_players[i].m_cursor;
             Vec3f pos;
             pos = *getTrans(cursor);
-            Vec2f charPos = task->m_chars[task->m_players[i].m_cursor].getPos();
+            Vec2f charPos = task->m_chars[no].getPos();
             pos.m_x = charPos.m_x;
             pos.m_y = charPos.m_y;
             cursor->setTrans(&pos);
-            showName(task, i, task->m_players[i].m_cursor);
+            showName(task, i, no);
         }
     }
     if (task->hasPad(1) && task->m_maxPick[1] <= 0) {
@@ -695,7 +699,7 @@ void muAdvSelchrBTask::stepSelectInit(muAdvSelchrBTask* task) {
 }
 
 // Runs the cursors of the players; the step ends when all the picks are made.
-int muAdvSelchrBTask::stepSelectMain(muAdvSelchrBTask* task) {
+int muAdvSelchrBTask::mainStepSelectMain(muAdvSelchrBTask* task) {
     for (int i = 0; i < 10; i++) {
         task->m_objects[14 + i]->setFrameMatCol(1.0f);
     }
@@ -726,7 +730,7 @@ int muAdvSelchrBTask::stepSelectMain(muAdvSelchrBTask* task) {
 }
 
 // Stores the result and shows the frame of the result.
-void muAdvSelchrBTask::stepResultInit(muAdvSelchrBTask* task) {
+void muAdvSelchrBTask::mainStepSelectedInit(muAdvSelchrBTask* task) {
     const char* name = "MenAdvChrB0000_TopN__1";
     task->storeResult();
     MuObject* object = task->m_objects[1];
@@ -738,7 +742,7 @@ void muAdvSelchrBTask::stepResultInit(muAdvSelchrBTask* task) {
 }
 
 // Waits 120 frames.
-int muAdvSelchrBTask::stepResultMain(muAdvSelchrBTask* task) {
+int muAdvSelchrBTask::mainStepSelectedMain(muAdvSelchrBTask* task) {
     task->m_timer++;
     if (task->m_timer >= 0x78) {
         task->m_state = 2;
@@ -747,9 +751,9 @@ int muAdvSelchrBTask::stepResultMain(muAdvSelchrBTask* task) {
     return task->m_step;
 }
 
-void muAdvSelchrBTask::stepEndInit(muAdvSelchrBTask* task) { }
+void muAdvSelchrBTask::mainStepZombieInit(muAdvSelchrBTask* task) { }
 
-int muAdvSelchrBTask::stepEndMain(muAdvSelchrBTask* task) {
+int muAdvSelchrBTask::mainStepZombieMain(muAdvSelchrBTask* task) {
     return task->m_step;
 }
 

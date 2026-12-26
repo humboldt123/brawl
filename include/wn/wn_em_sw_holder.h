@@ -53,10 +53,10 @@ public:
     virtual int getOwnerDeactiveTreatType();
     virtual void deactivateDescendantForce();
     virtual void setSituationKind(SituationKind);
-    virtual void action(int);
+    virtual void action(int, float);
     virtual void set2nd(u8);
-    virtual void setVisibility(int, u8);
-    virtual void setVisibilityWhole(u8);
+    virtual void setVisibility(int, int);
+    virtual void setVisibilityWhole(bool);
     virtual void changeStatus(int);
     virtual void setRate(float);
     virtual void setFrame(float);

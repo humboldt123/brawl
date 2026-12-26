@@ -1,6 +1,11 @@
 // BYTES: aiMgr registers with the fighter manager's event module through the s16 manage id that getManageId returns,
 // which the original re-extends at every use (the same registration as mlFtEvent's constructor).
 #define SO_EVENT_OBSERVER_MANAGE_S16
+// BYTES: update_cl_blocks copies the vectors of its records word by word and reads the line material as a byte.
+#define MT_VEC2F_IMPLICIT_ASSIGN
+#define GR_COLL_LINE_MATERIAL_BYTE
+// BYTES: chk_goto_blk has the box of a danger zone built in place.
+#define MT_AABB2D_CORNER_CTOR
 #include <ai/ai_cl_block.h>
 #include <ai/ai_enemy.h>
 #include <ai/ai_input.h>
@@ -26,6 +31,7 @@
 #include <revolution/OS.h>
 #include <types.h>
 #include <mt/mt_ps_minmax.h>
+#include <st/operator/st_operator_appearance_fighter.h>
 
 // The CPU player AI manager (aiMgr) and its helpers. HYPOTHESIS: the member names follow how the functions use them.
 
@@ -212,10 +218,10 @@ void aiMgr::CrearWork() {
         m_dangerAttr[i++] = 0;
     }
     m_numDangerZones = 0;
-    m_unk104 = 0;
-    m_unk110 = 0;
-    m_unk11C = 0;
-    m_unk128 = 0;
+    int record = 0;
+    while (record < 4) {
+        m_unk104[record++].m_unk0 = 0;
+    }
     m_unk344 = 1;
     m_unk35C = 0;
     m_unk35A = 0;
@@ -388,17 +394,1512 @@ void aiMgr::processBegin() {
 }
 
 void aiMgr::renderDebug() {
-    // MATCH-ONLY: the missing update_cl_blocks follows this function in the original literal pool.
-    (void)(50.0f, 0.01f, 12.0f, 45.0f, 55.0f, 30.0f, 10.0f, 2.0f);
-    (void)(80.0f, -100.0f, 38.0f, 40.0f, 0.0001f, 1.0f, 20.0f, 28.5f);
-    (void)(8.5f, 11.0f, -0.1f, 0.1f, 1.1754944e-38f, 75.0f, 120.0f, 60.0f);
-    (void)(15.0f, 0.5f, -55.0f, -14.0f, 14.0f, -70.0f, 70.0f, -50.0f);
-    (void)(22.0f, 35.0f, -39.0f, 39.0f, -54.0f, 54.0f, -1.0f, 200.0f);
-    (void)(400.0f, 150.0f, 160.0f, 1.5f, -88.0f, -90.0f, 44.0f, 46.0f);
-    (void)(10000.0f, -74.0f, -76.0f, 85.0f, -85.0f, 1e-07f, 0.3f, -0.3f);
 }
 
 bool aiChkSegmentCross(const Vec2f* a, const Vec2f* b, const Vec2f* c, const Vec2f* d, Vec2f* cross);
+bool aiChkJointCross(tag_AiClJointList* list, tag_AiClJointList* other, const Vec2f* min, const Vec2f* max);
+
+inline clAABBox2D::clAABBox2D(const Vec2f& a, const Vec2f& b) {
+    float minX = psMinInPlace(a.m_x, b.m_x);
+    float minY = psMinInPlace(a.m_y, b.m_y);
+    m_unk1 = minX;
+    m_unk2 = minY;
+    float maxX = psMaxInPlace(a.m_x, b.m_x);
+    float maxY = psMaxInPlace(a.m_y, b.m_y);
+    m_unk3 = maxX;
+    m_unk4 = maxY;
+}
+
+
+// The squared distance between two points. HYPOTHESIS: an inline of the original as in gr_collision_manager.cpp (name from
+// there): the difference vector is a local of the call, not a temporary of the caller.
+static inline float vectorLengthSq(const Vec2f& a, const Vec2f& b) {
+    Vec2f diff;
+    diff.m_x = a.m_x - b.m_x;
+    diff.m_y = a.m_y - b.m_y;
+    return diff.lengthSq();
+}
+
+namespace nw4r {
+namespace ut {
+namespace {
+// The float versions of the nw4r templates. HYPOTHESIS: from the fsel in update_cl_blocks (the templates compare and branch).
+template <> inline float Min<float>(float t1, float t2) { return nw4r::math::FSelect(t1 - t2, t2, t1); }
+template <> inline float Max<float>(float t1, float t2) { return nw4r::math::FSelect(t1 - t2, t1, t2); }
+} // namespace
+} // namespace ut
+} // namespace nw4r
+
+// Rebuilds the floor blocks from the lines of the stage collision: collects one work entry per run of linked floor
+// lines, splits the entries at the danger zones and at the places that a stage needs, marks the hazards of the
+// stage, and joins the entries that touch into m_blocks. Returns 0 while there is no usable block.
+int aiMgr::update_cl_blocks() {
+    // MATCH-ONLY: here and in the blocks below, the order of the declarations and the separate variables of the scan
+    // (jointList, scan, lineIndex) and of the last loop (entry) give the original's registers.
+    grCollisionJoint* joint;
+    u32 numLines;
+    u32 i;
+    tag_AiClJointList* list;
+    grCollisionLine** linePtr;
+    // HYPOTHESIS: the work entry of one run of lines; the layout follows the original's 0x34-byte records.
+    struct {
+        Vec2f m_min;               // 0x00: the bounds
+        Vec2f m_max;               // 0x08
+        Vec2f m_left;              // 0x10: the ends of the walkable surface
+        Vec2f m_right;             // 0x18
+        u8 m_teamMask;             // 0x20: AiClBlock::m_teamMask
+        u8 m_kind;                 // 0x21: 0 = no floor, 1 = level, 2 = slope, 3 = mixed
+        u8 m_joined;               // 0x22: 1 = already part of another block
+        u32 m_flags;               // 0x24: AiClBlock::m_flags
+        tag_AiClJointList* m_list; // 0x28
+        u32 m_id;                  // 0x2C: the id and line of the joint list of the previous update
+        grCollisionLine* m_line;   // 0x30
+    } *scan;
+    tag_AiClJointList* jointList;
+    u32 lineIndex;
+    __typeof__(scan) works, work, other;
+    // HYPOTHESIS: where a block was in the previous update.
+    struct {
+        Vec2f m_center;            // 0x0
+        u32 m_key[2];              // 0x8: see AiClBlock::chk_key
+    } *olds, *old;
+
+    Stage* stage = g_Stage;
+    __typeof__(works) entry;
+    AiClBlock* block;
+    int num;
+    clAABBox2D box;
+    works = static_cast<__typeof__(works)>(gfHeapManager::alloc(Heaps::Tmp, m_maxJointLists * sizeof(*works)));
+    m_unk358 = m_unk35A = m_unk35C = 0;
+    if (works == NULL) {
+        return 0;
+    }
+    if (static_cast<u32>(m_unk344) > 0xF0000000) {
+        m_unk344 = 1;
+        m_unk354 = 0;
+    } else {
+        work = works;
+        tag_AiClJointList* list = m_jointLists;
+        for (i = 0; i < m_unk354; i++, list++, work++) {
+            work->m_id = list->m_id;
+            work->m_line = list->m_line;
+        }
+    }
+
+    {
+        jointList = m_jointLists;
+        scan = works;
+        u32 numJoints;
+        int noLedgeL;
+        int noLedgeR;
+        u32 j;
+        int pass;
+        int c;
+        bool found;
+        int count;
+        grCollisionLine** lines = static_cast<grCollisionLine**>(gfHeapManager::calloc(Heaps::Tmp, 0x500));
+        for (pass = 0; pass < 2; pass++) {
+            found = false;
+            count = 0;
+            if (lines != NULL) {
+                // MATCH-ONLY: (0, ...) stands for an inline call of the original; without it the result is copied twice.
+                Rect2D range = pass == 0 ? CameraController::getInstance()->m_unk158 : *(0, stage->getAIRange());
+                switch (m_stageKind) {
+                    case Stages::MushroomyKingdom: {
+                        const Vec2f& b = Vec2f(range.m_right - 5.0f, 50.0f + range.m_up);
+                        const Vec2f& a = Vec2f(range.m_left + 5.0f, range.m_down + 5.0f);
+                        float minX = psMinInPlace(a.m_x, b.m_x);
+                        float minY = psMinInPlace(a.m_y, b.m_y);
+                        box.m_unk1 = minX;
+                        box.m_unk2 = minY;
+                        float maxX = psMaxInPlace(a.m_x, b.m_x);
+                        float maxY = psMaxInPlace(a.m_y, b.m_y);
+                        box.m_unk3 = maxX;
+                        box.m_unk4 = maxY;
+                        break;
+                    }
+                    default: {
+                        const Vec2f& b = Vec2f(range.m_right - 5.0f, range.m_up - 5.0f);
+                        const Vec2f& a = Vec2f(range.m_left + 5.0f, range.m_down + 5.0f);
+                        float minX = psMinInPlace(a.m_x, b.m_x);
+                        float minY = psMinInPlace(a.m_y, b.m_y);
+                        box.m_unk1 = minX;
+                        box.m_unk2 = minY;
+                        float maxX = psMaxInPlace(a.m_x, b.m_x);
+                        float maxY = psMaxInPlace(a.m_y, b.m_y);
+                        box.m_unk3 = maxX;
+                        box.m_unk4 = maxY;
+                        break;
+                    }
+                }
+                for (c = stage->getCollisionNum() - 1; c >= 0; c--) {
+                    grCollision* coll = stage->getCollision(c);
+                    if (coll != NULL && coll->m_isEnabled && box.checkIntersect1(coll->m_aabBox)) {
+                        numJoints = coll->m_jointLen;
+                        for (j = 0; j < numJoints; j++) {
+                            joint = coll->getJoint(j);
+                            if (joint->m_0x54_4 && box.checkIntersect1(joint->m_aabBox)) {
+                                numLines = joint->m_lineLen;
+                                if (numLines != 0 && numLines <= 0x100) {
+                                    gfMemFill(lines, 0, numLines * 5);
+                                    for (u32 k = 0; k < numLines; k++) {
+                                        lines[k] = joint->getLine(k);
+                                    }
+                                    noLedgeL = joint->m_0x52 & 0x2000;
+                                    noLedgeR = joint->m_0x52 & 0x4000;
+                                    for (lineIndex = 0, linePtr = lines; lineIndex < numLines; linePtr++, lineIndex++) {
+                                        grCollisionLine* line = *linePtr;
+                                        bool right = false;
+                                        if (line != NULL && (line->m_unkE & 0x10) && count < m_maxJointLists) {
+                                            scan->m_min.m_x = scan->m_min.m_y = scan->m_max.m_x = scan->m_max.m_y = 0.0f;
+                                            scan->m_kind = 0;
+                                            const grCollisionJoint& flags = *joint;
+                                            scan->m_flags = (flags.m_0x54_1 ? 1 : 0) | (joint->m_0x55_3 ? 0x1000 : 0) | (flags.m_0x55_4 ? 0x2000 : 0);
+                                            scan->m_left = Vec2f(99999.9f, 99999.9f);
+                                            scan->m_right = Vec2f(-99999.9f, 99999.9f);
+                                            scan->m_joined = 0;
+                                            scan->m_teamMask = 0;
+                                            scan->m_list = jointList;
+                                            jointList->m_collJoint = joint;
+                                            jointList->m_collision = grCollisionHandle(&coll->m_index);
+                                            jointList->m_next = NULL;
+                                            jointList->m_line = line;
+                                            const bool under = line->m_isUnder;
+                                            const bool throughable = line->m_isThroughable;
+                                            bool edit = line->m_isEdit;
+                                            while (true) {
+                                                if (!right || line != *linePtr) {
+                                                    if (line->m_isUpper == true) {
+                                                        scan->m_flags |= 4;
+                                                    }
+                                                    if (line->m_isLeft == true) {
+                                                        scan->m_flags |= 8;
+                                                    }
+                                                    if (line->m_isRight == true) {
+                                                        scan->m_flags |= 0x10;
+                                                    }
+                                                    if (line->m_isUnder == true) {
+                                                        scan->m_flags |= 2;
+                                                        if (line->m_isThroughable) {
+                                                            scan->m_flags |= 0x20;
+                                                        }
+                                                        if (line->m_isEdit) {
+                                                            scan->m_flags |= 0x20000;
+                                                        }
+                                                    }
+                                                    switch (line->m_materialType) {
+                                                        case grCollisionLine::Material_Damage1:
+                                                        case grCollisionLine::Material_Damage2:
+                                                        case grCollisionLine::Material_Damage3:
+                                                            scan->m_flags |= 0x11000;
+                                                            break;
+                                                    }
+                                                    grCollSegmentEx seg;
+                                                    Vec2f min;
+                                                    Vec2f max;
+                                                    Vec2f left;
+                                                    Vec2f rightEnd;
+                                                    coll->getSegment(&seg, line, 0);
+                                                    if (seg.m_segment.m_p0Pos.m_x <= seg.m_segment.m_p1Pos.m_x) {
+                                                        min.m_x = seg.m_segment.m_p0Pos.m_x;
+                                                        max.m_x = seg.m_segment.m_p1Pos.m_x;
+                                                        left = seg.m_segment.m_p0Pos;
+                                                        rightEnd = seg.m_segment.m_p1Pos;
+                                                    } else {
+                                                        min.m_x = seg.m_segment.m_p1Pos.m_x;
+                                                        max.m_x = seg.m_segment.m_p0Pos.m_x;
+                                                        rightEnd = seg.m_segment.m_p0Pos;
+                                                        left = seg.m_segment.m_p1Pos;
+                                                    }
+                                                    if (seg.m_segment.m_p0Pos.m_y <= seg.m_segment.m_p1Pos.m_y) {
+                                                        min.m_y = seg.m_segment.m_p0Pos.m_y;
+                                                        max.m_y = seg.m_segment.m_p1Pos.m_y;
+                                                    } else {
+                                                        min.m_y = seg.m_segment.m_p1Pos.m_y;
+                                                        max.m_y = seg.m_segment.m_p0Pos.m_y;
+                                                    }
+                                                    if (scan->m_kind == 0) {
+                                                        scan->m_min = min;
+                                                        scan->m_max = max;
+                                                        scan->m_kind = 1;
+                                                        if (line->m_isUnder == true) {
+                                                            scan->m_kind = max.m_y - min.m_y < 0.01f ? 1 : 2;
+                                                            scan->m_left = left;
+                                                            scan->m_right = rightEnd;
+                                                        }
+                                                    } else {
+                                                        if (scan->m_min.m_x > min.m_x) {
+                                                            scan->m_min.m_x = min.m_x;
+                                                        }
+                                                        if (scan->m_min.m_y > min.m_y) {
+                                                            scan->m_min.m_y = min.m_y;
+                                                        }
+                                                        if (scan->m_max.m_x < max.m_x) {
+                                                            scan->m_max.m_x = max.m_x;
+                                                        }
+                                                        if (scan->m_max.m_y < max.m_y) {
+                                                            scan->m_max.m_y = max.m_y;
+                                                        }
+                                                        if (line->m_isUnder == true) {
+                                                            if (max.m_y - min.m_y < 0.01f) {
+                                                                if (scan->m_kind == 1) {
+                                                                    if (__fabsf(scan->m_min.m_y - max.m_y) >= 0.01f) {
+                                                                        scan->m_kind = 3;
+                                                                    }
+                                                                } else {
+                                                                    scan->m_kind = 3;
+                                                                }
+                                                            } else {
+                                                                scan->m_kind = 3;
+                                                            }
+                                                            if (scan->m_left.m_x > left.m_x) {
+                                                                scan->m_left = left;
+                                                            }
+                                                            if (scan->m_right.m_x < rightEnd.m_x) {
+                                                                scan->m_right = rightEnd;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                if (!right) {
+                                                    jointList->m_leftLine = line;
+                                                    line = coll->getLeftLine(line);
+                                                } else {
+                                                    jointList->m_rightLine = line;
+                                                    line = coll->getRightLine(line);
+                                                }
+                                                if (line != NULL) {
+                                                    if (line == *linePtr) {
+                                                        line = NULL;
+                                                    } else if (line->m_isUnder == true) {
+                                                        if (!under || throughable != line->m_isThroughable || edit != line->m_isEdit) {
+                                                            line = NULL;
+                                                        }
+                                                    } else if (under) {
+                                                        line = NULL;
+                                                    }
+                                                    if (line != NULL) {
+                                                        // Takes the line out of the jointList; a line of another run ends the walk.
+                                                        bool taken;
+                                                        u32 m;
+                                                        grCollisionLine** it;
+                                                        for (m = 0, it = lines; m < numLines; it++, m++) {
+                                                            if (line == *it) {
+                                                                lines[m] = NULL;
+                                                                break;
+                                                            }
+                                                        }
+                                                        taken = m < numLines ? true : false;
+                                                        if (!taken) {
+                                                            line = NULL;
+                                                        }
+                                                    }
+                                                }
+                                                if (line == NULL) {
+                                                    if (right) {
+                                                        break;
+                                                    }
+                                                    line = *linePtr;
+                                                    right = true;
+                                                }
+                                            }
+                                            if (!(scan->m_max.m_x - scan->m_min.m_x < 0.01f && scan->m_max.m_y - scan->m_min.m_y < 0.01f) &&
+                                                !(scan->m_min.m_x >= box.m_unk3) && !(scan->m_max.m_x <= box.m_unk1) &&
+                                                !(scan->m_min.m_y >= box.m_unk4) && !(scan->m_max.m_y <= box.m_unk2) &&
+                                                (m_stageKind != Stages::MushroomyKingdom || (scan->m_flags & 0x2002) != 0x2000))
+                                            {
+                                                u32 m;
+                                                for (m = 0; m < m_unk354; m++) {
+                                                    if (works[m].m_line == jointList->m_line) {
+                                                        break;
+                                                    }
+                                                }
+                                                if (m < m_unk354) {
+                                                    jointList->m_id = works[m].m_id;
+                                                } else {
+                                                    jointList->m_id = m_unk344;
+                                                    m_unk344++;
+                                                }
+                                                if (!noLedgeL && jointList->m_leftLine->m_isHangR) {
+                                                    scan->m_flags |= 0x40;
+                                                }
+                                                if (!noLedgeR && jointList->m_rightLine->m_isHangL) {
+                                                    scan->m_flags |= 0x80;
+                                                }
+                                                if (scan->m_flags & 2) {
+                                                    found = true;
+                                                }
+                                                count++;
+                                                scan++;
+                                                jointList++;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (found == true) {
+                    break;
+                }
+            }
+        }
+        m_unk354 = count;
+        if (lines != NULL) {
+            gfHeapManager::free(lines);
+        }
+    }
+
+    num = m_unk354;
+    switch (m_stageKind) {
+        case Stages::RumbleFalls: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if (work->m_flags & 4) {
+                    Vec2f size = work->m_max - work->m_min;
+                    if (size.m_x > 12.0f) {
+                        if (size.m_x > 45.0f && size.m_x < 55.0f && size.m_y < 30.0f) {
+                            setDangerZone(&Vec2f(work->m_min.m_x - 2.0f, work->m_min.m_y - 30.0f),
+                                          &Vec2f(2.0f + work->m_max.m_x, work->m_max.m_y - 10.0f), -1, true, 0xC);
+                        } else if (size.m_x > 80.0f && size.m_y > 50.0f && work->m_min.m_x < -100.0f) {
+                            setDangerZone(&Vec2f(2.0f + work->m_min.m_x, work->m_min.m_y - 30.0f),
+                                          &Vec2f(work->m_max.m_x, 10.0f + work->m_max.m_y), -1, true, 0xC);
+                        }
+                        if (size.m_x > 38.0f && size.m_x < 40.0f && size.m_y > 12.0f) {
+                            setDangerZone(&Vec2f(2.0f + work->m_min.m_x, work->m_min.m_y - 30.0f),
+                                          &Vec2f(work->m_max.m_x - 2.0f, 10.0f + work->m_max.m_y), -1, true, 0xC);
+                        } else {
+                            setDangerZone(&Vec2f(2.0f + work->m_min.m_x, work->m_min.m_y - 30.0f),
+                                          &Vec2f(work->m_max.m_x - 2.0f, work->m_max.m_y - 10.0f), -1, true, 0xC);
+                        }
+                    }
+                }
+            }
+            break;
+        }
+    }
+
+    if (m_numDangerZones) {
+        // Cuts the floors at the sides of the dynamic zones; the second round takes only the pieces of the first one.
+        __typeof__(works) firstNew;
+        __typeof__(works) work;
+        u32 first;
+        int round;
+        aiDangerZone* zone;
+        u32 z;
+        u32 end;
+        int pieces;
+        int c;
+        __typeof__(works) prev;
+        __typeof__(works) newWork;
+        first = num;
+        newWork = works + num;
+        firstNew = newWork;
+        for (round = 0; round < 2; round++) {
+            end = num;
+            zone = &m_dangerZone[8];
+            for (z = 8; z < NumDangerZones; z++, zone++) {
+                if (m_dangerAttr[z]) {
+                    if (round == 0) {
+                        work = works;
+                        i = 0;
+                    } else {
+                        i = first;
+                        work = firstNew;
+                    }
+                    for (; i < end; i++, work++) {
+                        if (!(work->m_flags & 2) || work->m_max.m_x - work->m_min.m_x < 0.0001f) {
+                            continue;
+                        }
+                        if (work->m_min.m_x >= 1.0f + zone->m_maxX || work->m_max.m_x <= zone->m_minX - 1.0f ||
+                            work->m_min.m_y >= zone->m_maxY || work->m_max.m_y <= zone->m_minY)
+                        {
+                            continue;
+                        }
+                        if (work->m_min.m_x >= zone->m_minX - 1.0f && work->m_max.m_x <= 1.0f + zone->m_maxX) {
+                            continue;
+                        }
+                        switch (work->m_kind) {
+                            case 1:
+                            case 2: {
+                                Vec2f diff = work->m_right - work->m_left;
+                                float end2;
+                                float oldRight = work->m_right.m_x;
+                                float cut;
+                                if (zone->m_minX - 1.0f >= work->m_min.m_x && 1.0f + zone->m_maxX <= work->m_max.m_x) {
+                                    pieces = 2;
+                                    cut = zone->m_minX - 1.0f;
+                                    end2 = 1.0f + zone->m_maxX;
+                                } else {
+                                    pieces = 1;
+                                    if (zone->m_minX >= work->m_min.m_x) {
+                                        cut = zone->m_minX - 1.0f;
+                                    } else {
+                                        cut = 1.0f + zone->m_maxX;
+                                    }
+                                    end2 = oldRight;
+                                }
+                                work->m_right.m_x = cut;
+                                work->m_right.m_y = work->m_left.m_y + diff.m_y * ((cut - work->m_left.m_x) / diff.m_x);
+                                work->m_min.m_x = work->m_left.m_x;
+                                work->m_min.m_y = nw4r::ut::Min(work->m_left.m_y, work->m_right.m_y);
+                                work->m_max.m_x = work->m_right.m_x;
+                                work->m_max.m_y = nw4r::ut::Max(work->m_left.m_y, work->m_right.m_y);
+                                work->m_flags |= 0x80400;
+                                prev = work;
+                                for (c = 0; c < pieces; c++) {
+                                    if (num < m_maxJointLists) {
+                                        *newWork = *work;
+                                        newWork->m_left = prev->m_right;
+                                        if (c == 0) {
+                                            newWork->m_right.m_x = end2;
+                                            newWork->m_right.m_y = work->m_left.m_y + diff.m_y * ((end2 - work->m_left.m_x) / diff.m_x);
+                                        } else {
+                                            newWork->m_right.m_x = oldRight;
+                                            newWork->m_right.m_y = work->m_left.m_y + diff.m_y * ((oldRight - work->m_left.m_x) / diff.m_x);
+                                        }
+                                        newWork->m_min.m_x = newWork->m_left.m_x;
+                                        newWork->m_min.m_y = nw4r::ut::Min(newWork->m_left.m_y, newWork->m_right.m_y);
+                                        newWork->m_max.m_x = newWork->m_right.m_x;
+                                        newWork->m_max.m_y = nw4r::ut::Max(newWork->m_left.m_y, newWork->m_right.m_y);
+                                        newWork->m_flags |= 0x40400;
+                                        if (c < pieces - 1) {
+                                            newWork->m_flags |= 0x80000;
+                                        }
+                                        prev = newWork;
+                                        newWork++;
+                                        num++;
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    switch (m_stageKind) {
+        case Stages::MushroomyKingdom: {
+            // Sorts the solid floors into rows; a floor right below another one of its row is not used.
+            s8 counts[9] = {0};
+            __typeof__(works) rows[9][48];
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 0x2002) == 0x2002 && work->m_left.m_y > 20.0f) {
+                    int row;
+                    for (row = 0; row < 8; row++) {
+                        if (work->m_left.m_y < 28.5f + 8.5f * row) {
+                            break;
+                        }
+                    }
+                    if (counts[row] < 48) {
+                        rows[row][counts[row]++] = work;
+                    }
+                }
+            }
+            work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 0x2002) == 0x2002) {
+                    int row;
+                    for (row = 0; row < 9; row++) {
+                        if (work->m_left.m_y < 20.0f + 8.5f * row) {
+                            break;
+                        }
+                    }
+                    if (row < 9) {
+                        for (int k = 0; k < counts[row]; k++) {
+                            other = rows[row][k];
+                            if ((other->m_flags & 0x2000) == 0x2000) {
+                                float dy = other->m_min.m_y - work->m_min.m_y;
+                                if (!(dy < 1.0f) && !(dy > 11.0f)) {
+                                    float dx = other->m_min.m_x - work->m_min.m_x;
+                                    if (dx > -0.1f && dx < 0.1f) {
+                                        work->m_flags &= ~2;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::Builder: {
+            // Cuts the floors where walls stand on them.
+            __typeof__(works) newWork;
+            u32 i;
+            __typeof__(works) work;
+            u32 end;
+            int cuts;
+            int j;
+            int side;
+            __typeof__(works) other;
+            end = num;
+            work = works;
+            newWork = works + num;
+            for (i = 0; i < end; i++, work++) {
+                if (!(work->m_flags & 2)) {
+                    continue;
+                }
+                switch (work->m_kind) {
+                    case 1:
+                    case 2: {
+                        float xs[16];
+                        cuts = 0;
+                        Vec2f left = work->m_left;
+                        Vec2f right = work->m_right;
+                        Vec2f dir = right - left;
+                        if (!(dir.m_x < 11.0f)) {
+                            float slope = dir.m_y / dir.m_x;
+                            left.m_x += 1.0f;
+                            right.m_x -= 1.0f;
+                            other = works;
+                            for (j = 0; j < m_unk354; j++, other++) {
+                                if (!(other->m_flags & 0x18)) {
+                                    continue;
+                                }
+                                if (other->m_min.m_x < left.m_x && other->m_max.m_x > right.m_x &&
+                                    other->m_min.m_y - 10.0f < work->m_min.m_y && other->m_max.m_y - 1.0f > work->m_max.m_y)
+                                {
+                                    break;
+                                }
+                                clSegment2D wall;
+                                wall.m_p0Pos = other->m_min;
+                                wall.m_p1Pos = other->m_max;
+                                wall.m_p1Pos.m_x = other->m_min.m_x;
+                                wall.m_p0Pos.m_y -= 10.0f;
+                                wall.m_p1Pos.m_y -= 1.0f;
+                                for (side = 0; side < 2; side++) {
+                                    Vec2f cross;
+                                    if (aiChkSegmentCross(&left, &right, &wall.m_p0Pos, &wall.m_p1Pos, &cross)) {
+                                        int k;
+                                        for (k = 0; k < cuts; k++) {
+                                            if (nw4r::math::FAbs(xs[k] - cross.m_x) < 1.0f) {
+                                                break;
+                                            }
+                                        }
+                                        if (k < cuts) {
+                                            continue;
+                                        }
+                                        cuts++;
+                                        xs[k] = cross.m_x;
+                                        if (cuts >= sizeof(xs) / sizeof(xs[0])) {
+                                            break;
+                                        }
+                                    }
+                                    wall.m_p0Pos.m_x = wall.m_p1Pos.m_x = other->m_max.m_x;
+                                }
+                                if (cuts >= sizeof(xs) / sizeof(xs[0])) {
+                                    break;
+                                }
+                            }
+                            if (j < m_unk354) {
+                                work->m_flags &= ~2;
+                            } else if (cuts > 0) {
+                                left.m_x -= 1.0f;
+                                right.m_x += 1.0f;
+                                for (int a = 0; a < cuts - 1; a++) {
+                                    for (int b = a + 1; b < cuts; b++) {
+                                        if (xs[a] < xs[b]) {
+                                            float t = xs[a];
+                                            xs[a] = xs[b];
+                                            xs[b] = t;
+                                        }
+                                    }
+                                }
+                                for (int k = 0; k < cuts; k++) {
+                                    if (num >= m_maxJointLists) {
+                                        break;
+                                    }
+                                    *newWork = *work;
+                                    newWork->m_left.m_x = xs[k];
+                                    newWork->m_left.m_y = left.m_y + slope * (xs[k] - left.m_x);
+                                    newWork->m_right = right;
+                                    newWork->m_min.m_x = newWork->m_left.m_x;
+                                    newWork->m_max.m_x = newWork->m_right.m_x;
+                                    if (newWork->m_left.m_y < newWork->m_right.m_y) {
+                                        newWork->m_min.m_y = newWork->m_left.m_y;
+                                        newWork->m_max.m_y = newWork->m_right.m_y;
+                                    } else {
+                                        newWork->m_min.m_y = newWork->m_right.m_y;
+                                        newWork->m_max.m_y = newWork->m_left.m_y;
+                                    }
+                                    newWork->m_flags |= 0x40400;
+                                    if (k > 0) {
+                                        newWork->m_flags |= 0x80000;
+                                    }
+                                    right = newWork->m_left;
+                                    num++;
+                                    newWork++;
+                                }
+                                work->m_right = right;
+                                work->m_min.m_x = work->m_left.m_x;
+                                work->m_max.m_x = work->m_right.m_x;
+                                if (work->m_left.m_y < work->m_right.m_y) {
+                                    work->m_min.m_y = work->m_left.m_y;
+                                    work->m_max.m_y = work->m_right.m_y;
+                                } else {
+                                    work->m_min.m_y = work->m_right.m_y;
+                                    work->m_max.m_y = work->m_left.m_y;
+                                }
+                                work->m_flags |= 0x80400;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+    }
+
+    switch (m_stageKind) {
+        case Stages::MushroomyKingdom:
+        case Stages::MarioCircuit:
+        case Stages::_75m:
+        case Stages::FlatZone2:
+        case Stages::MarioBros:
+        case Stages::BridgeOfEldin:
+        case Stages::Builder: {
+            // Cuts the long floors into pieces of equal length.
+            __typeof__(works) work;
+            int cuts;
+            int c;
+            u32 end;
+            __typeof__(works) newWork;
+            end = num;
+            work = works;
+            newWork = works + num;
+            for (i = 0; i < end; i++, work++) {
+                if (!(work->m_flags & 2)) {
+                    continue;
+                }
+                switch (work->m_kind) {
+                    case 1:
+                    case 2: {
+                        Vec2f diff = work->m_right - work->m_left;
+                        cuts = diff.length() / (m_stageKind == Stages::MarioBros ? 75.0f : 120.0f);
+                        if (cuts >= 1) {
+                            float rate = 1.0f / (cuts + 1);
+                            diff *= rate;
+                            work->m_right = work->m_left + diff;
+                            work->m_min.m_x = work->m_left.m_x;
+                            work->m_min.m_y = nw4r::ut::Min(work->m_left.m_y, work->m_right.m_y);
+                            work->m_max.m_x = work->m_right.m_x;
+                            work->m_max.m_y = nw4r::ut::Max(work->m_left.m_y, work->m_right.m_y);
+                            work->m_flags |= 0x80400;
+                            if (m_stageKind == Stages::BridgeOfEldin) {
+                                work->m_flags |= 0x40000;
+                            }
+                            __typeof__(works) prev = work;
+                            for (c = 0; c < cuts; c++) {
+                                if (prev->m_right.m_x >= box.m_unk3) {
+                                    break;
+                                }
+                                if (num < m_maxJointLists) {
+                                    *newWork = *work;
+                                    newWork->m_left = prev->m_right;
+                                    newWork->m_right = newWork->m_left + diff;
+                                    newWork->m_min.m_x = newWork->m_left.m_x;
+                                    newWork->m_min.m_y = nw4r::ut::Min(newWork->m_left.m_y, newWork->m_right.m_y);
+                                    newWork->m_max.m_x = newWork->m_right.m_x;
+                                    newWork->m_max.m_y = nw4r::ut::Max(newWork->m_left.m_y, newWork->m_right.m_y);
+                                    newWork->m_flags |= 0x40400;
+                                    if (c < cuts - 1) {
+                                        newWork->m_flags |= 0x80000;
+                                    }
+                                    prev = newWork;
+                                    newWork++;
+                                    num++;
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::SpearPillar:
+        case Stages::CastleSiege:
+        case Stages::WarioWare: {
+            // Takes the middle out of the wide floors (or the part that the micro-game asks for).
+            stMadeinAiData* game = getMadeinAiData(false);
+            __typeof__(works) work;
+            int c;
+            __typeof__(works) prev;
+            u32 end;
+            __typeof__(works) newWork;
+            end = num;
+            work = works;
+            newWork = works + num;
+            for (i = 0; i < end; i++, work++) {
+                if (!(work->m_flags & 2)) {
+                    continue;
+                }
+                switch (work->m_kind) {
+                    case 1:
+                    case 2: {
+                        float cutL = -40.0f;
+                        float cutR = 40.0f;
+                        if (!(work->m_right.m_x - work->m_left.m_x < 120.0f)) {
+                            if (game != NULL) {
+                                switch (game->m_game) {
+                                    case 1:
+                                        cutL = game->m_single.m_x - 60.0f;
+                                        cutR = 60.0f + game->m_single.m_x;
+                                        break;
+                                    case 2:
+                                        cutL = game->m_single.m_x - 12.0f;
+                                        cutR = 12.0f + game->m_single.m_x;
+                                        break;
+                                    case 3: {
+                                        cutL = 15.0f + (game->m_single.m_x - 0.5f * game->m_single.m_z);
+                                        cutR = (game->m_single.m_x + 0.5f * game->m_single.m_z) - 15.0f;
+                                        break;
+                                    }
+                                }
+                            } else {
+                                switch (m_stageKind) {
+                                    case Stages::CastleSiege:
+                                        cutL = -55.0f;
+                                        cutR = 55.0f;
+                                        break;
+                                    case Stages::WarioWare: {
+                                        stMadeinAiData* next = getMadeinAiData(true);
+                                        if (next != NULL && next->m_game == 3) {
+                                            cutL = -14.0f;
+                                            cutR = 14.0f;
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
+                            float oldRight = work->m_right.m_x;
+                            work->m_right.m_x = cutL;
+                            work->m_min.m_x = work->m_left.m_x;
+                            work->m_min.m_y = nw4r::ut::Min(work->m_left.m_y, work->m_right.m_y);
+                            work->m_max.m_x = work->m_right.m_x;
+                            work->m_max.m_y = nw4r::ut::Max(work->m_left.m_y, work->m_right.m_y);
+                            work->m_flags |= 0x80400;
+                            prev = work;
+                            for (c = 0; c < 2; c++) {
+                                if (num < m_maxJointLists) {
+                                    *newWork = *work;
+                                    newWork->m_left = prev->m_right;
+                                    newWork->m_right.m_x = c == 0 ? cutR : oldRight;
+                                    newWork->m_min.m_x = newWork->m_left.m_x;
+                                    newWork->m_min.m_y = nw4r::ut::Min(newWork->m_left.m_y, newWork->m_right.m_y);
+                                    newWork->m_max.m_x = newWork->m_right.m_x;
+                                    newWork->m_max.m_y = nw4r::ut::Max(newWork->m_left.m_y, newWork->m_right.m_y);
+                                    newWork->m_flags |= 0x40400;
+                                    if (c < 1) {
+                                        newWork->m_flags |= 0x80000;
+                                    }
+                                    prev = newWork;
+                                    newWork++;
+                                    num++;
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::Norfair: {
+            // Cuts the floors around the capsule.
+            Stage* st = g_Stage;
+            if (static_cast<u8>(st->getZoneState()) != 4) {
+                Vec3f zonePos;
+                st->getZonePos(&zonePos);
+                __typeof__(works) work;
+                int c;
+                __typeof__(works) prev;
+                u32 end;
+                __typeof__(works) newWork;
+                end = num;
+                work = works;
+                newWork = works + num;
+                for (i = 0; i < end; i++, work++) {
+                    if (!(work->m_flags & 2)) {
+                        continue;
+                    }
+                    switch (work->m_kind) {
+                        case 1:
+                        case 2: {
+                            float cutL = zonePos.m_x - 11.0f;
+                            float cutR = 11.0f + zonePos.m_x;
+                            if (!(work->m_right.m_x < cutL) && !(work->m_left.m_x > cutR)) {
+                                float oldRight = work->m_right.m_x;
+                                work->m_right.m_x = cutL;
+                                work->m_min.m_x = work->m_left.m_x;
+                                work->m_min.m_y = nw4r::ut::Min(work->m_left.m_y, work->m_right.m_y);
+                                work->m_max.m_x = work->m_right.m_x;
+                                work->m_max.m_y = nw4r::ut::Max(work->m_left.m_y, work->m_right.m_y);
+                                work->m_flags |= 0x80400;
+                                prev = work;
+                                for (c = 0; c < 2; c++) {
+                                    if (num < m_maxJointLists) {
+                                        *newWork = *work;
+                                        newWork->m_left = prev->m_right;
+                                        newWork->m_right.m_x = c == 0 ? cutR : oldRight;
+                                        newWork->m_min.m_x = newWork->m_left.m_x;
+                                        newWork->m_min.m_y = nw4r::ut::Min(newWork->m_left.m_y, newWork->m_right.m_y);
+                                        newWork->m_max.m_x = newWork->m_right.m_x;
+                                        newWork->m_max.m_y = nw4r::ut::Max(newWork->m_left.m_y, newWork->m_right.m_y);
+                                        newWork->m_flags |= 0x40400;
+                                        if (c < 1) {
+                                            newWork->m_flags |= 0x80000;
+                                        }
+                                        prev = newWork;
+                                        newWork++;
+                                        num++;
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::ShadowMoses: {
+            // Cuts the ground floor at the two towers.
+            float cutL = -70.0f;
+            float cutR = 70.0f;
+            __typeof__(works) work;
+            int c;
+            __typeof__(works) prev;
+            u32 end;
+            __typeof__(works) newWork;
+            end = num;
+            work = works;
+            newWork = works + num;
+            for (i = 0; i < end; i++, work++) {
+                if (!(work->m_flags & 2)) {
+                    continue;
+                }
+                if (!(work->m_left.m_x > cutL - 10.0f) && !(work->m_right.m_x < 10.0f + cutR)) {
+                    float oldRightX = work->m_right.m_x;
+                    float oldRightY = work->m_right.m_y;
+                    work->m_right.m_x = cutL;
+                    work->m_right.m_y = work->m_min.m_y;
+                    work->m_min.m_x = work->m_left.m_x;
+                    work->m_max.m_x = work->m_right.m_x;
+                    work->m_max.m_y = nw4r::ut::Max(work->m_left.m_y, work->m_right.m_y);
+                    work->m_flags |= 0x80400;
+                    prev = work;
+                    for (c = 0; c < 2; c++) {
+                        if (num < m_maxJointLists) {
+                            *newWork = *work;
+                            newWork->m_left = prev->m_right;
+                            if (c == 0) {
+                                newWork->m_right.m_x = cutR;
+                                newWork->m_right.m_y = newWork->m_min.m_y;
+                            } else {
+                                newWork->m_right.m_x = oldRightX;
+                                newWork->m_right.m_y = oldRightY;
+                            }
+                            newWork->m_min.m_x = newWork->m_left.m_x;
+                            newWork->m_min.m_y = nw4r::ut::Min(newWork->m_left.m_y, newWork->m_right.m_y);
+                            newWork->m_max.m_x = newWork->m_right.m_x;
+                            newWork->m_max.m_y = nw4r::ut::Max(newWork->m_left.m_y, newWork->m_right.m_y);
+                            newWork->m_flags |= 0x40400;
+                            if (c < 1) {
+                                newWork->m_flags |= 0x80000;
+                            }
+                            prev = newWork;
+                            newWork++;
+                            num++;
+                        }
+                    }
+                }
+            }
+            break;
+        }
+    }
+
+    // The hazards of each stage: 0x1000 = never go there, 0x800 = dangerous for the teams of m_teamMask.
+    switch (m_stageKind) {
+        case Stages::MushroomyKingdom: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && work->m_right.m_x < -40.0f) {
+                    work->m_flags |= 0x1000;
+                }
+            }
+            break;
+        }
+        case Stages::RumbleFalls: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && work->m_left.m_y < -50.0f && work->m_right.m_y < -50.0f) {
+                    work->m_flags |= 0x1000;
+                }
+            }
+            break;
+        }
+        case Stages::Norfair: {
+            Stage* st = g_Stage;
+            if (static_cast<u8>(st->getZoneState()) != 4) {
+                Vec3f zonePos;
+                st->getZonePos(&zonePos);
+                __typeof__(works) work = works;
+                for (i = 0; i < num; i++, work++) {
+                    if ((work->m_flags & 2) && (zonePos.m_x < work->m_left.m_x || zonePos.m_x > work->m_right.m_x)) {
+                        if (__fabsf(work->m_left.m_y - zonePos.m_y) < 10.0f &&
+                            __fabsf(0.5f * (work->m_left.m_x + work->m_right.m_x) - zonePos.m_x) < 40.0f)
+                        {
+                            work->m_flags |= 0x800;
+                            work->m_teamMask = 0xFF;
+                        } else {
+                            work->m_flags |= 0x1000;
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::Brinstar: {
+            float acid = 30.0f + g_Stage->getAcidHeight();
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && work->m_min.m_y < 40.0f && work->m_min.m_y < acid) {
+                    if (work->m_min.m_y > acid - 22.0f) {
+                        work->m_flags |= 0x800;
+                        work->m_teamMask = 0xFF;
+                    } else {
+                        work->m_flags |= 0x1000;
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::RainbowCruise: {
+            CameraController* camera = CameraController::getInstance();
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if (work->m_flags & 2) {
+                    if (work->m_right.m_x < 35.0f + camera->unk158 || work->m_left.m_x > camera->unk15C - 35.0f ||
+                        work->m_min.m_y < 30.0f + camera->unk164 || work->m_max.m_y > camera->unk160 - 50.0f)
+                    {
+                        work->m_flags |= 0x1000;
+                    } else if (work->m_max.m_x - work->m_min.m_x < 12.0f && work->m_min.m_y < 50.0f) {
+                        work->m_flags |= 0x800;
+                        work->m_teamMask = 0xFF;
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::WarioWare: {
+            stMadeinAiData* game = getMadeinAiData(false);
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if (work->m_flags & 2) {
+                    if (game == NULL) {
+                        stMadeinAiData* next = getMadeinAiData(true);
+                        if (next != NULL && next->m_game == 3) {
+                            if (work->m_right.m_x < 0.0f || work->m_left.m_x > 0.0f) {
+                                work->m_flags |= 0x1000;
+                            }
+                        } else {
+                            if ((work->m_left.m_x < -39.0f && work->m_right.m_x < -39.0f) ||
+                                (work->m_left.m_x > 39.0f && work->m_right.m_x > 39.0f))
+                            {
+                                work->m_flags |= 0x1000;
+                            }
+                        }
+                    } else {
+                        switch (game->m_game) {
+                            case 0:
+                                if (game->m_single.m_flag0) {
+                                    if (!game->m_single.m_flag2) {
+                                        if (work->m_left.m_x < 0.0f) {
+                                            work->m_flags |= 0x1000;
+                                        }
+                                    } else {
+                                        if (work->m_right.m_x > 0.0f) {
+                                            work->m_flags |= 0x1000;
+                                        }
+                                    }
+                                }
+                                break;
+                            case 1:
+                            {
+                                float x = game->m_single.m_x;
+                                if (work->m_left.m_x < x && work->m_right.m_x > x) {
+                                    work->m_flags |= 0x1000;
+                                }
+                                break;
+                            }
+                            case 2:
+                            {
+                                float x = game->m_single.m_x;
+                                if (work->m_right.m_x < x || work->m_left.m_x > x) {
+                                    work->m_flags |= 0x1000;
+                                }
+                                break;
+                            }
+                            case 3:
+                            {
+                                float x = game->m_single.m_x;
+                                if (work->m_right.m_x < x || work->m_left.m_x > x) {
+                                    work->m_flags |= 0x1000;
+                                }
+                                break;
+                            }
+                            case 7:
+                                if ((work->m_left.m_x < 0.0f && work->m_right.m_x < 0.0f) ||
+                                    (work->m_left.m_x > 0.0f && work->m_right.m_x > 0.0f))
+                                {
+                                    work->m_flags |= 0x1000;
+                                }
+                                break;
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::CastleSiege: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && (work->m_right.m_x < -54.0f || work->m_left.m_x > 54.0f) &&
+                    (work->m_right.m_y > 1.0f || work->m_right.m_y < -1.0f))
+                {
+                    work->m_flags |= 0x1000;
+                }
+            }
+            break;
+        }
+        case Stages::Corneria:
+        case Stages::BigBlue: {
+            CameraController* camera = CameraController::getInstance();
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if (work->m_flags & 2) {
+                    if (m_stageKind == Stages::BigBlue && work->m_right.m_x - work->m_left.m_x > 200.0f) {
+                        work->m_flags &= ~2;
+                    } else if (work->m_right.m_x < 80.0f + camera->unk158 || work->m_left.m_x > camera->unk15C - 80.0f ||
+                               work->m_min.m_y < 30.0f + camera->unk164 || work->m_max.m_y > camera->unk160 - 50.0f)
+                    {
+                        work->m_flags |= 0x1000;
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::Summit: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && work->m_right.m_x - work->m_left.m_x > 400.0f) {
+                    work->m_flags &= ~2;
+                }
+            }
+            break;
+        }
+        case Stages::_75m: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if (work->m_flags & 2) {
+                    if (work->m_left.m_y < 15.0f) {
+                        work->m_flags &= ~2;
+                    } else if (work->m_left.m_y > 150.0f) {
+                        if (work->m_left.m_x < -100.0f || work->m_left.m_y > 160.0f) {
+                            work->m_flags |= 0x1000;
+                        } else {
+                            work->m_flags |= 0x800;
+                            work->m_teamMask = 0xFF;
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::PokemonStadium2: {
+            __typeof__(works) work;
+            gfAreaManager* areaMgr = lbl_8059FF90;
+            work = works;
+            for (i = 0; i < num; i++, work++) {
+                if (work->m_flags & 2) {
+                    Vec3f center(0.5f * (work->m_min.m_x + work->m_max.m_x), 0.5f * (work->m_min.m_y + work->m_max.m_y), 0.0f);
+                    if (areaMgr->testPosInclude(0x1B, center)) {
+                        work->m_flags |= 0x4800;
+                        work->m_teamMask = 0xFF;
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::Onett: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && work->m_min.m_y > 0.5f && work->m_min.m_y < 1.5f &&
+                    ((work->m_min.m_x < -88.0f && work->m_min.m_x > -90.0f) || (work->m_min.m_x > 44.0f && work->m_min.m_x < 46.0f)))
+                {
+                    work->m_flags &= ~2;
+                }
+            }
+            // A car on the road.
+            aiWeaponMgr* weaponMgr = g_aiMgr->m_weaponMgr;
+            if (weaponMgr->search_gimmic(&Vec3f(0.0f, 0.0f, 0.0f), 10000.0f) > 0) {
+                aiWeapon* weapon = weaponMgr->near_searched(&Vec3f(0.0f, 0.0f, 0.0f));
+                CameraController* camera = CameraController::getInstance();
+                if (weapon->m_pos.m_x > camera->unk158) {
+                    work = works;
+                    for (i = 0; i < num; i++, work++) {
+                        if ((work->m_flags & 2) && work->m_min.m_y < 1.0f) {
+                            work->m_flags |= 0x4800;
+                            work->m_teamMask = 0xFF;
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case Stages::PokemonStadium: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && work->m_min.m_y > 0.5f && work->m_min.m_y < 1.5f &&
+                    work->m_min.m_x < -74.0f && work->m_min.m_x > -76.0f)
+                {
+                    work->m_flags &= ~2;
+                }
+            }
+            break;
+        }
+        case Stages::MarioBros: {
+            __typeof__(works) work = works;
+            for (i = 0; i < num; i++, work++) {
+                if ((work->m_flags & 2) && work->m_left.m_y > 30.0f && work->m_left.m_y < 40.0f &&
+                    (work->m_left.m_x > 85.0f || work->m_right.m_x < -85.0f))
+                {
+                    work->m_flags |= 0x4800;
+                    work->m_teamMask = 0xFF;
+                }
+            }
+            break;
+        }
+    }
+
+    // Clips the floors at the sides of the camera scan.
+    {
+        CameraController* camera = CameraController::getInstance();
+        __typeof__(works) work = works;
+        for (i = 0; i < num; i++, work++) {
+            switch (work->m_kind) {
+                case 1:
+                    if (work->m_left.m_x < camera->unk158 && work->m_right.m_x > camera->unk158) {
+                        work->m_left.m_x = work->m_min.m_x = camera->unk158;
+                    }
+                    if (work->m_left.m_x < camera->unk15C && work->m_right.m_x > camera->unk15C) {
+                        work->m_right.m_x = work->m_max.m_x = camera->unk15C;
+                    }
+                    break;
+                case 2:
+                    if (work->m_left.m_x < camera->unk158 && work->m_right.m_x > camera->unk158) {
+                        Vec2f diff = work->m_right - work->m_left;
+                        work->m_left.m_x = camera->unk158;
+                        work->m_left.m_y += (camera->unk158 - work->m_left.m_x) * (diff.m_y / diff.m_x);
+                        work->m_min.m_x = work->m_left.m_x;
+                        if (diff.m_y > 0.0f) {
+                            work->m_min.m_y = work->m_left.m_y;
+                        } else {
+                            work->m_max.m_y = work->m_left.m_y;
+                        }
+                    }
+                    if (work->m_left.m_x < camera->unk15C && work->m_right.m_x > camera->unk15C) {
+                        Vec2f diff = work->m_left - work->m_right;
+                        work->m_right.m_x = camera->unk15C;
+                        work->m_right.m_y += (camera->unk15C - work->m_right.m_x) * (diff.m_y / diff.m_x);
+                        work->m_max.m_x = work->m_right.m_x;
+                        if (diff.m_y > 0.0f) {
+                            work->m_min.m_y = work->m_right.m_y;
+                        } else {
+                            work->m_max.m_y = work->m_right.m_y;
+                        }
+                    }
+                    break;
+                case 3:
+                    switch (m_stageKind) {
+                        case Stages::Onett:
+                            if (work->m_left.m_x < camera->unk158 && work->m_right.m_x > camera->unk158) {
+                                work->m_left.m_x = work->m_min.m_x = camera->unk158;
+                            }
+                            if (work->m_left.m_x < camera->unk15C && work->m_right.m_x > camera->unk15C) {
+                                work->m_right.m_x = work->m_max.m_x = camera->unk15C;
+                            }
+                            break;
+                    }
+                    break;
+            }
+        }
+    }
+
+    if (m_numDangerZones) {
+        __typeof__(works) work;
+        aiDangerZone* zone;
+        u32 z;
+        zone = m_dangerZone;
+        for (z = 0; z < NumDangerZones; z++, zone++) {
+            if (m_dangerAttr[z]) {
+                work = works;
+                for (i = 0; i < num; i++, work++) {
+                    if ((work->m_flags & 2) && !(work->m_max.m_x < zone->m_minX) && !(work->m_min.m_x > zone->m_maxX) &&
+                        !(work->m_max.m_y < zone->m_minY) && !(work->m_min.m_y > zone->m_maxY))
+                    {
+                        if (m_dangerAttr[z] & 8) {
+                            work->m_flags |= 0x1000;
+                        } else {
+                            work->m_flags |= 0x800;
+                        }
+                        if (zone->m_team >= 0 && zone->m_team < 8) {
+                            work->m_teamMask |= static_cast<u8>(~(1 << zone->m_team));
+                        } else {
+                            work->m_teamMask = 0xFF;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Joins the entries that touch into blocks; the move of a block since the last update becomes its speed.
+    do {
+        CameraController* camera;
+        __typeof__(old) olds;
+        int numOld;
+        tag_AiClJointList* list;
+        u32 j;
+        __typeof__(works) other;
+        tag_AiClJointList* l;
+        int k;
+        __typeof__(olds) old;
+        numOld = m_numBlocks;
+        olds = NULL;
+        camera = CameraController::getInstance();
+        if (m_numBlocks != 0) {
+            olds = static_cast<__typeof__(olds)>(gfHeapManager::alloc(Heaps::Tmp, m_maxJointLists * sizeof(*olds)));
+            if (olds == NULL) {
+                break;
+            }
+            AiClBlock* block = m_blocks;
+            __typeof__(olds) old = olds;
+            for (i = 0; i < m_numBlocks; i++, block++, old++) {
+                old->m_key[0] = block->m_joint->m_id;
+                old->m_key[1] = block->m_unk48;
+                old->m_center = (block->m_min + block->m_max) * 0.5f;
+            }
+        }
+        m_numBlocks = 0;
+        entry = works;
+        for (i = 0; i < num; i++, entry++) {
+            list = entry->m_list;
+            if (entry->m_joined == 0 && (entry->m_flags & 0x1E) &&
+                (!(entry->m_flags & 2) || !(entry->m_max.m_x - entry->m_min.m_x < 0.0001f)) && m_numBlocks < m_maxBlocks)
+            {
+                block = &m_blocks[m_numBlocks];
+                block->m_joint = list;
+                block->m_unk48 = list->m_id;
+                if (i >= m_unk354) {
+                    block->m_unk48 += i - m_unk354 + 1;
+                }
+                block->unk3F = entry->m_kind;
+                block->m_teamMask = entry->m_teamMask;
+                block->m_flags = entry->m_flags;
+                block->m_box.m_unk1 = entry->m_min.m_x;
+                block->m_box.m_unk2 = entry->m_min.m_y;
+                block->m_box.m_unk3 = entry->m_max.m_x;
+                block->m_box.m_unk4 = entry->m_max.m_y;
+                block->m_edgeL = entry->m_left;
+                block->m_edgeR = entry->m_right;
+                block->m_top = entry->m_min.m_y;
+                block->m_bottom = entry->m_max.m_y;
+                block->m_via = NULL;
+                if (entry->m_flags & 2) {
+                    j = i + 1;
+                    other = &works[j];
+                    for (; j < m_unk354; j++, other++) {
+                        if (other->m_joined != 0 || !(other->m_flags & 2) || (other->m_flags & 0x23020) != (entry->m_flags & 0x23020)) {
+                            continue;
+                        }
+                        if (entry->m_flags & 0x800) {
+                            if (!(other->m_flags & 0x800)) {
+                                continue;
+                            }
+                            if (entry->m_teamMask == other->m_teamMask) {
+                            } else {
+                                continue;
+                            }
+                        } else if (other->m_flags & 0x800) {
+                            continue;
+                        }
+                        switch (m_stageKind) {
+                            case Stages::WarioWare:
+                                continue;
+                            case Stages::Skyworld:
+                                if (block->m_box.m_unk3 + 0.5f < other->m_min.m_x || block->m_box.m_unk1 - 0.5f > other->m_max.m_x ||
+                                    block->m_box.m_unk4 + 5.0f < other->m_min.m_y || block->m_box.m_unk2 - 5.0f > other->m_max.m_y)
+                                {
+                                    continue;
+                                }
+                                break;
+                            case Stages::GreenGreens:
+                                const bool a = entry->m_right.m_x - entry->m_left.m_x < 15.0f;
+                                const bool b = other->m_right.m_x - other->m_left.m_x < 15.0f;
+                                if (a != b) {
+                                    continue;
+                                }
+                            default: {
+                                if (block->m_box.m_unk3 + 0.5f < other->m_min.m_x || block->m_box.m_unk1 - 0.5f > other->m_max.m_x ||
+                                    block->m_box.m_unk4 + 0.5f < other->m_min.m_y || block->m_box.m_unk2 - 0.5f > other->m_max.m_y)
+                                {
+                                    continue;
+                                }
+                                if (vectorLengthSq(block->m_edgeL, other->m_right) < 0.01f) {
+                                    break;
+                                }
+                                if (vectorLengthSq(block->m_edgeR, other->m_left) < 0.01f) {
+                                    break;
+                                }
+                                for (l = entry->m_list; l != NULL; l = l->m_next) {
+                                    if (aiChkJointCross(l, other->m_list, &other->m_min, &other->m_max)) {
+                                        break;
+                                    }
+                                }
+                                if (l == NULL) {
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                        list->m_next = other->m_list;
+                        block->m_unk48 += list->m_next->m_id;
+                        list = list->m_next;
+                        other->m_joined = 1;
+                        block->unk3F = 3;
+                        block->m_flags |= other->m_flags;
+                        if (block->m_box.m_unk1 > other->m_min.m_x) {
+                            block->m_box.m_unk1 = other->m_min.m_x;
+                        }
+                        if (block->m_box.m_unk2 > other->m_min.m_y) {
+                            block->m_box.m_unk2 = block->m_top = other->m_min.m_y;
+                        }
+                        if (block->m_box.m_unk3 < other->m_max.m_x) {
+                            block->m_box.m_unk3 = other->m_max.m_x;
+                        }
+                        if (block->m_box.m_unk4 < other->m_max.m_y) {
+                            block->m_box.m_unk4 = block->m_bottom = other->m_max.m_y;
+                        }
+                        if (block->m_edgeL.m_x > other->m_left.m_x) {
+                            block->m_edgeL = other->m_left;
+                        }
+                        if (block->m_edgeR.m_x < other->m_right.m_x) {
+                            block->m_edgeR = other->m_right;
+                        }
+                        j = i;
+                        other = &works[i];
+                    }
+                    if ((block->m_box.m_unk1 < camera->unk158 && block->m_box.m_unk3 < camera->unk158) ||
+                        (block->m_box.m_unk1 > camera->unk15C && block->m_box.m_unk3 > camera->unk15C) ||
+                        (block->m_box.m_unk2 < camera->unk164 && block->m_box.m_unk4 < camera->unk164))
+                    {
+                        block->m_flags &= ~2;
+                    }
+                }
+                old = olds;
+                for (k = numOld; k > 0; k--, old++) {
+                    if (block->chk_key(old->m_key) == true) {
+                        break;
+                    }
+                }
+                block->m_flags &= ~0x8000;
+                if (k > 0) {
+                    const Vec2f* move = &((block->m_min + block->m_max) * 0.5f - old->m_center);
+                    block->m_unk10 = move->m_x;
+                    block->m_unk14 = move->m_y;
+                    if (move->m_x * move->m_x + move->m_y * move->m_y > 1e-07f) {
+                        block->m_flags |= 0x8000;
+                        switch (m_stageKind) {
+                            case Stages::MushroomyKingdom:
+                                if (block->m_unk14 > 0.3f && block->m_bottom > 60.0f) {
+                                    block->m_flags |= 0x1000;
+                                } else if (block->m_unk14 < -0.3f && block->m_top < 30.0f) {
+                                    block->m_flags |= 0x1000;
+                                }
+                                break;
+                        }
+                    }
+                } else {
+                    const Vec2f* zero = &Vec2f(0.0f, 0.0f);
+                    block->m_unk10 = zero->m_x;
+                    block->m_unk14 = zero->m_y;
+                }
+                m_numBlocks++;
+            }
+        }
+        if (olds != NULL) {
+            gfHeapManager::free(olds);
+        }
+    } while (false);
+
+    // Counts the blocks and looks for walls at their ends.
+    {
+        AiClBlock* block = m_blocks;
+        CameraController* camera = CameraController::getInstance();
+        for (i = 0; i < m_numBlocks; i++, block++) {
+            if (block->m_flags & 2) {
+                m_unk358++;
+                if (block->m_flags & 0x1000) {
+                    m_unk35C++;
+                } else if (block->m_flags & 0x800) {
+                    m_unk35A++;
+                }
+                if (block->m_edgeL.m_x <= 20.0f + camera->unk158) {
+                    block->m_wallTopL = block->m_edgeL.m_y;
+                } else {
+                    AiClBlock* wall = chk_cl_cross2(&Vec2f(5.0f + block->m_edgeL.m_x, 1.0f + block->m_edgeL.m_y),
+                                                    &Vec2f(block->m_edgeL.m_x - 1.0f, 1.0f + block->m_edgeL.m_y), 8, NULL, NULL);
+                    if (wall == NULL) {
+                        block->m_flags |= 0x100;
+                        block->m_wallTopL = -99999.9f;
+                    } else {
+                        block->m_wallTopL = wall->m_box.m_unk4;
+                    }
+                }
+                if (block->m_edgeR.m_x >= camera->unk15C - 20.0f) {
+                    block->m_wallTopR = block->m_edgeR.m_y;
+                } else {
+                    AiClBlock* wall = chk_cl_cross2(&Vec2f(block->m_edgeR.m_x - 5.0f, 1.0f + block->m_edgeR.m_y),
+                                                    &Vec2f(1.0f + block->m_edgeR.m_x, 1.0f + block->m_edgeR.m_y), 0x10, NULL, NULL);
+                    if (wall == NULL) {
+                        block->m_flags |= 0x200;
+                        block->m_wallTopR = -99999.9f;
+                    } else {
+                        block->m_wallTopR = wall->m_box.m_unk4;
+                    }
+                }
+            }
+        }
+    }
+    if (works != NULL) {
+        gfHeapManager::free(works);
+    }
+    for (i = 0; i < m_numBlocks; i++) {
+        if (m_blocks[i].m_flags & 2) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 // The next line of a joint walk: left from m_line to m_leftLine, then right from m_line to m_rightLine, then NULL.
 // HYPOTHESIS: an inline of the original (every branch ends in the same assignment).
@@ -1487,19 +2988,27 @@ bool aiMgr::chk_goto_blk(AiClBlock* to, AiClBlock* from, float x, float width, f
         clSegment2D way;
         bool check = true;
         if (lr > 0) {
-            float y0 = to->m_edgeR.m_y;
-            float x1 = 3.0f + from->m_edgeL.m_x;
-            float y1 = from->m_edgeL.m_y;
-            float x0 = to->m_edgeR.m_x - 3.0f;
+            float x0;
+            float y0;
+            float x1;
+            float y1;
+            x1 = 3.0f + from->m_edgeL.m_x;
+            y1 = from->m_edgeL.m_y;
+            y0 = to->m_edgeR.m_y;
+            x0 = to->m_edgeR.m_x - 3.0f;
             way.m_p0Pos.m_x = x0;
             way.m_p0Pos.m_y = y0;
             way.m_p1Pos.m_x = x1;
             way.m_p1Pos.m_y = y1;
         } else {
-            float y0 = to->m_edgeL.m_y;
-            float x1 = from->m_edgeR.m_x - 3.0f;
-            float y1 = from->m_edgeR.m_y;
-            float x0 = 3.0f + to->m_edgeL.m_x;
+            float x0;
+            float y0;
+            float x1;
+            float y1;
+            x1 = from->m_edgeR.m_x - 3.0f;
+            y1 = from->m_edgeR.m_y;
+            y0 = to->m_edgeL.m_y;
+            x0 = 3.0f + to->m_edgeL.m_x;
             way.m_p0Pos.m_x = x0;
             way.m_p0Pos.m_y = y0;
             way.m_p1Pos.m_x = x1;
@@ -1523,15 +3032,7 @@ bool aiMgr::chk_goto_blk(AiClBlock* to, AiClBlock* from, float x, float width, f
                 if (m_dangerAttr[i] == 0 || (m_dangerAttr[i] & 4)) {
                     continue;
                 }
-                clAABBox2D box;
-                float minX = psMin(zone->m_minX, zone->m_maxX);
-                float minY = psMin(zone->m_minY, zone->m_maxY);
-                box.m_unk1 = minX;
-                box.m_unk2 = minY;
-                float maxX = psMax(zone->m_minX, zone->m_maxX);
-                float maxY = psMax(zone->m_minY, zone->m_maxY);
-                box.m_unk3 = maxX;
-                box.m_unk4 = maxY;
+                clAABBox2D box(zone->m_min, zone->m_max);
                 if (box.checkIntersect(way)) {
                     return false;
                 }
@@ -1543,15 +3044,7 @@ bool aiMgr::chk_goto_blk(AiClBlock* to, AiClBlock* from, float x, float width, f
                     if (m_dangerAttr[i] == 0) {
                         continue;
                     }
-                    clAABBox2D box;
-                    float minX = psMin(zone->m_minX, zone->m_maxX);
-                    float minY = psMin(zone->m_minY, zone->m_maxY);
-                    box.m_unk1 = minX;
-                    box.m_unk2 = minY;
-                    float maxX = psMax(zone->m_minX, zone->m_maxX);
-                    float maxY = psMax(zone->m_minY, zone->m_maxY);
-                    box.m_unk3 = maxX;
-                    box.m_unk4 = maxY;
+                    clAABBox2D box(zone->m_min, zone->m_max);
                     if (box.checkIntersect(way)) {
                         return false;
                     }
@@ -1938,7 +3431,7 @@ void aiMgr::regist_ai_child(int player, aiInput* input, int chrKind) {
     }
 }
 
-void aiMgr::removePlayer(aiChrIdx* idx) {
+void aiMgr::removePlayer(const aiChrIdx* idx) {
     if (aiChrIdx::IsPlayer(idx)) {
         removeTgtRefer(aiChrIdx::GetPlayerNo(idx), 0);
         int slot = idx->m_idx;
@@ -2222,13 +3715,13 @@ bool aiMgr::chkDangerZone(Vec2f* pos, int team, u8 attr) {
     return false;
 }
 
-char* aiMgr::getMadeinAiData(bool includePreparation) {
+stMadeinAiData* aiMgr::getMadeinAiData(bool includePreparation) {
     if (g_aiMgr->m_stageKind == Stages::Madein && g_Stage != NULL) {
         stMadeinAiData* data = static_cast<stMadeinAiData*>(g_Stage->getMadeinAiData());
         // The stage sets +1 while the microgame is running; +0 exposes its
         // preparation phase only to callers that request it.
         if (data != NULL && (data->m_unk1 != 0 || (includePreparation && data->m_active != 0))) {
-            return reinterpret_cast<char*>(data);
+            return data;
         }
     }
     return NULL;

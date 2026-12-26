@@ -875,7 +875,8 @@ class soTeamModuleBuilder<soTeamModuleBuildConfig<soTeamImpl, soTeamModuleImpl> 
     soTeamModuleImpl m_module;
 public:
     soTeamModuleBuilder(s32 team, soModuleAccesser* acc)
-#ifdef WN_DUMMY_FIGHTER_FULL_BUILDER // BYTES: the dummy fighter calls the team builder constructor out of line
+// BYTES: the dummy fighter and the Landmaster call the team builder constructor out of line
+#if defined(WN_DUMMY_FIGHTER_FULL_BUILDER) || defined(WN_FOX_LAND_MASTER_UNIT)
         __attribute__((never_inline))
 #endif
         :
@@ -1317,6 +1318,20 @@ public:
 #endif
     soTransitionModule* getModule() { return (soTransitionModule*)m_moduleBytes; }
 };
+// The Poke Ball's own type list, which says soIntToType<1>: its builders are not the soIntToType<4> ones of the Fox Blaster.
+template <>
+class soTransitionModuleBuilder<soTransitionModuleBuildConfig<soTypeList<soIntToType<1>, soTypeListNullType> > > {
+    soArrayVector<soTransitionTermGroup, 1> m_groups;
+    soJagArray<soInstanceUnitFullProperty<soTransitionTerm>, soTypeList<soIntToType<1>, soTypeListNullType> > m_termArrays;
+    u8 m_moduleBytes[0x18];
+public:
+    soTransitionModuleBuilder() : m_groups(0) {
+        soTransitionTermGroup group(m_termArrays.getArrayAt(0));
+        m_groups.push(group);
+    }
+    ~soTransitionModuleBuilder() { }
+    soTransitionModule* getModule() { return (soTransitionModule*)m_moduleBytes; }
+};
 #endif
 #endif
 
@@ -1499,7 +1514,12 @@ public:
         __attribute__((always_inline))
 #endif
         :
-        soModuleAccesserBuilder<BC>(owner, bd), m_animCmdSubBuilder(&this->m_moduleAccsr, bd) { }
+        soModuleAccesserBuilder<BC>(owner, bd),
+#ifdef WN_FOX_LAND_MASTER_UNIT
+        m_animCmdSubBuilder(this->getModuleAccesser(), bd) { } // MATCH-ONLY: keeps the accesser's address in a register
+#else
+        m_animCmdSubBuilder(&this->m_moduleAccsr, bd) { }
+#endif
 #ifdef WN_MODULE_ACCESSER_BUILDER_DTOR_OUT_OF_LINE // BYTES: opt-in, the weapon builder destructor calls this one out of line
     ~wnModuleAccesserBuilder() __attribute__((never_inline)) { }
 #else

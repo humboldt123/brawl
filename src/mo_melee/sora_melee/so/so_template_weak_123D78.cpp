@@ -29,7 +29,7 @@ void fn_27_116CCC(ftEntry* entry, u32 a, u32 b);
 extern const u8 lbl_27_rodata_1E18[];
 
 // HYPOTHESIS: the inline that builds one CPU-capable controller (the arguments are evaluated before the allocation).
-static inline aiInput* createInput(u32 contNo, int entryId, int player, int kind, s8 state, aiInput* parent, Heaps::HeapType heap) {
+static inline aiInput* createInput(u32 contNo, int entryId, int player, int kind, int state, aiInput* parent, Heaps::HeapType heap) {
     return new (heap) aiInput(contNo, entryId, player, kind, state, parent, heap);
 }
 

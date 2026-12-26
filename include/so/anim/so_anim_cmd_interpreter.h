@@ -25,7 +25,7 @@ public:
         __attribute__((never_inline))
 #endif
         :
-        acCmdInterpreter(stack, mode, nullptr, resetMode, fixedTimeStep),
+        acCmdInterpreter(stack, mode, fixedTimeStep, nullptr, resetMode),
 #if defined(WN_MARIO_FIREBALL_UNIT) && !defined(WN_ANIMCMD_PRESENTER_LOCAL_STORE) // the Mario fireball opts back in
         soEventPresenter<soAnimCmdEventObserver>(manageId, 5),
 #else

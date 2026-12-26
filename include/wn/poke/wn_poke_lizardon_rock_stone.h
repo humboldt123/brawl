@@ -11,6 +11,7 @@ struct wnPokeLizardonRockStoneData;
 #ifdef WN_WEAPON_BUILDER
 #include <wn/wn_kinetic_energy_normal.h>
 #include <so/so_kinetic_energy_rot_normal.h>
+#include <wn/wn_anim_cmd_null_stack.h>
 
 struct wnPokeLizardonRockStoneData {
     s32 m_resGroupNo;
@@ -20,22 +21,6 @@ struct wnPokeLizardonRockStoneData {
 // thread 0); the uniq thread is as in the default.
 // HYPOTHESIS: thread 0 of this article owns no interpreter stack (it hands the null array in), so no storage is left between
 // the table word and the address pack.
-// BYTES: native stores thread 0's reset-mode byte after the address pack and before the null stack's guarded
-// getInstance, then passes its address as the last interpreter argument. MWCC evaluates statement-bearing inline arguments
-// left to right, so the store has to ride on argument 2; the slot itself is a defaulted temporary of the builder's
-// constructor (a by-value slot leaves a copy, a defaulted `*ftAddressOf` reference stores at the inline entry, and a
-// member or base holding the byte changes the destructor chain).
-struct ftResetSlot {
-    mutable u8 value;
-    ftResetSlot() { }
-};
-// A template (not a full specialization) so the null stack's guarded singleton is laid out where the stone's constructor
-// first uses it, as in the original.
-template <class S>
-inline soArrayVector<acCmdInterpreterStackData, 8>* ftNullStackWithReset(const ftResetSlot& slot, u8 value) {
-    slot.value = value;
-    return (soArrayVector<acCmdInterpreterStackData, 8>*)soSingletonHolder<soArrayNull<S> >::getInstance();
-}
 template <int Id>
 class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<Id, 1, 2, 0, 0, 0, 0, 0> > {
     typedef soAnimCmdControlUnitBuildConfig<Id, 1, 2, 0, 0, 0, 0, 0> BC;

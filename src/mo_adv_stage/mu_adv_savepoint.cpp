@@ -54,7 +54,6 @@ void fn_800B96E8(void*, int);
 void* fn_801AB6CC(void*, void*, int);
 void startSavePointMenu__9IfAdvMngrFv(void*);
 int getStepType__10IfAdvRadarFv(int*);
-int fn_8010ECB8(int);
 }
 class Object_vptr_0 {
 public:
@@ -220,10 +219,10 @@ extern "C" void* fn_40_47EB8(char* p, const Arguments* a) {
         p[0x54] = 1;
         p[0x78] = 1;
         p[0x9c] = 1;
-        p[0xc0] = fn_8010ECB8(1);
-        p[0xe4] = fn_8010ECB8(2);
-        p[0x108] = fn_8010ECB8(3);
-        p[0x12c] = fn_8010ECB8(4);
+        p[0xc0] = IfAdvRadar::isWarpRoomOpened(1);
+        p[0xe4] = IfAdvRadar::isWarpRoomOpened(2);
+        p[0x108] = IfAdvRadar::isWarpRoomOpened(3);
+        p[0x12c] = IfAdvRadar::isWarpRoomOpened(4);
     } else {
         p[0x54] = 1;
         p[0x78] = 1;

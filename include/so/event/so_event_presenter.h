@@ -598,8 +598,15 @@ class soEventPresenter {
 
     // The constructor's lookup: caches the list of a registered manager.
     bool lookupObserverList() {
+#ifdef SO_EVENT_PRESENTER_LOOKUP_ONE_MANAGE_ID
+        // MATCH-ONLY (opt-in, Kirby's hammer): both tests share one read of the manage ID.
+        const s16 manageId = m_manageID;
+        if (manageId <= -1 || !soEventSystem::getInstance()->getInstanceManager().isContain(manageId))
+            return false;
+#else
         if (m_manageID <= -1 || !checkManageId())
             return false;
+#endif
         if (soEventSystem::getInstance()->getManager(m_manageID)->getObserverCapacity(m_unitID) == 0) {
             m_obsrvrList = nullptr;
             return false;

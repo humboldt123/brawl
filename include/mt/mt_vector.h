@@ -358,7 +358,11 @@ public:
 
     // True when all three components are finite numbers (the map's name); defined by the unit that uses it
     // (wnem_proc_common.cpp), which calls it out of line.
+#ifdef FT_FIGHTER_FIELDS
+    bool testNormal(); // Fighter's unit expands it in place.
+#else
     bool testNormal() __attribute__((never_inline));
+#endif
 
     Vec3f operator+(const Vec3f& v)
 #ifdef MT_VEC3F_ADD_CONST

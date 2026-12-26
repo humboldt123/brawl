@@ -25,7 +25,12 @@ struct ftData {
     u8 unk8[0xC]; // HYPOTHESIS: possibly the attribute, SSE attribute and misc-section pointers (matches the moveset header order at 0x8/0xC/0x10)
     ftStatusData* statusData;
     void* uniqStatusData; // 0x18: character-specific soStatusData table, UniqueStatusCount entries
+#ifdef FT_FIGHTER_FIELDS
+    u8 unk1C[4]; // HYPOTHESIS: possibly the unknown-7 table pointer (0x1C in the moveset header order)
+    soSet<void*>* unk20; // HYPOTHESIS: anim-cmd tables that Fighter::postInitialize runs once
+#else
     u8 unk1C[8]; // HYPOTHESIS: possibly the unknown-7 table and the action interrupt table pointers (0x1C/0x20 in the moveset header order)
+#endif
     void* uniqActionEntryScripts; // 0x24: per-status entry anim-cmd table that follows the common one
     void* uniqActionExitScripts; // 0x28: per-status exit anim-cmd table that follows the common one
     ftPreCheckAnimCmdData* preCheckAnimCmdData;
@@ -34,10 +39,14 @@ struct ftData {
     void* subactionSfxScripts;   // 0x38: threads 3 and 7
     void* subactionOtherScripts; // 0x3C: threads 4 and 8
 #ifdef FT_FIGHTER_FIELDS
-    u8 unk40[0x8];
+    void* unk40; // HYPOTHESIS: virtual node data (passed to soModelModule::initVirtualNode)
+    void* unk44; // HYPOTHESIS: virtual node data of the hit collisions
     void* unk48; // HYPOTHESIS: model extra data passed to soModelModule::constructInstance
-    // HYPOTHESIS: node sets indexed by item hold kind, used by Fighter::attachItemHoldAnim.
-    int* itemHoldNodeSets;
+    struct {
+        int itemHoldNodeSets[4]; // HYPOTHESIS: node sets indexed by item hold kind, used by Fighter::attachItemHoldAnim.
+        int unk10; // HYPOTHESIS: number of partial cancel nodes
+        int* unk14; // HYPOTHESIS: partial cancel nodes (Fighter::postInitialize)
+    }* unk4C;
 #else
     u8 unk40[0x10]; // HYPOTHESIS: possibly two bone-float tables and two bone-reference tables (0x40..0x4C in the moveset header order)
 #endif
@@ -54,10 +63,18 @@ struct ftData {
         };
 #ifdef FT_FIGHTER_FIELDS
         struct {
-            u8 unk58_ft[0x14];
+            // HYPOTHESIS: transition terms that Fighter::postInitialize clears, and the anim-cmd table it runs after that.
+            struct {
+                int* unk0;
+                int unk4;
+                void* unk8;
+            }* unk58_ft;
+            void* unk5C; // HYPOTHESIS: virtual node data of the third set (optional)
+            u8 unk60_ft[0xC];
             void* unk6C; // HYPOTHESIS: physics module setup data
             void* unk70; // HYPOTHESIS: physics module setup data
             u32 unk74;   // HYPOTHESIS: model constructInstance flags
+            int unk78;   // HYPOTHESIS: shared anim object kind
         };
 #endif
     };
@@ -124,7 +141,11 @@ struct ftDataCommon {
             u8 unk40[8];
         };
     };
+#ifdef FT_FIGHTER_FIELDS
+    const GXColor* subColors; // HYPOTHESIS: indexed by ftOwner::getFighterSubColor
+#else
     GXColor subColors;
+#endif
     ftEffectCommonData* effectCommonData;
     ftEffectScreenData* effectScreenData;
     ftIkData* ikData;
@@ -239,7 +260,7 @@ struct ftStatusFlagData {
     u32 unk0_26 : 1; // HYPOTHESIS: Fighter::notifyEventChangeStatus resets physics when clear
     u32 : 1;
     u32 noTread : 1;
-    u32 : 1;
+    u32 unk0_29 : 1; // HYPOTHESIS: Fighter::dropItemCheck never drops the held item in these statuses
     u32 unk0_30 : 1; // HYPOTHESIS: Fighter::isEnableWarp rejects status when set
     u32 : 1;
     u32 unk4_0 : 1; // HYPOTHESIS: Fighter::isHeartSwapEnableCondition rejects status when set

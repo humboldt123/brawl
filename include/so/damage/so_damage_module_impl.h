@@ -65,7 +65,11 @@ public:
     virtual void clearDamageLog();
     virtual void getAttackerInfo(soDamageAttackerInfo* attackerInfo);
     virtual soDamageAttackerInfo* getAttackerInfo();
+#ifdef FT_FIGHTER_FIELDS
+    virtual void restoreAttackerInfo(const soDamageAttackerInfo* attackerInfo); // HYPOTHESIS: const, see Fighter::changeSucceedCore
+#else
     virtual void restoreAttackerInfo(soDamageAttackerInfo* attackerInfo);
+#endif
     virtual void clearAttackerInfo();
     virtual soDamageEffector* getEffector();
     virtual soDamageTransactor* getTransactor();

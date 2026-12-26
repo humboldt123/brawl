@@ -7,7 +7,7 @@
 #include <mt/mt_vector.h>
 
 class MuObject;
-namespace nw4r { namespace g3d { class ScnGroup; } }
+namespace nw4r { namespace g3d { class ScnGroup; class ScnProc; } }
 
 class IfAdvRadarData {
 public:
@@ -27,16 +27,37 @@ struct IfAdvRadarScale {
     float m_depth;
 };
 
-// HYPOTHESIS: one point of the radar map lines (the table at IfAdvRadar::unk3E8 has a size per point in unk3EC, so the
-// points are reached through that stride): the id, the position and flags (draw joins points that have the flags).
+// HYPOTHESIS: a room of the radar map (IfAdvRadar::unk3DC): the global flag that shows its marker, and
+// the position of the marker.
+struct IfAdvRadarRoom {
+    u16 m_flag;
+    u8 unk2[2];
+    Vec2f m_pos;         // 0x04
+};
+
+// HYPOTHESIS: one point of the radar map lines (IfAdvRadar::unk3E8): the id, the position and flags (draw joins points
+// that have the flags).
 struct IfAdvRadarPoint {
-    u16 m_id;
-    u8 unk2[6];
+    u16 m_id;            // 0x00 the global flag that opens the point (0xFFFF: none)
+    u8 unk2;             // 0x02
+    u8 unk3;             // 0x03 HYPOTHESIS: the kind of the marker (0: PauseAdvRvl0050, else PauseAdvRvl0101)
+    u32 m_step;          // 0x04 the step the point stands for
     Vec2f m_pos;         // 0x08
     u8 unk10[4];
-    u8 m_flag80 : 1; // 0x14
-    u8 m_flag40 : 1;
+    bool m_flag80 : 1;   // 0x14
+    bool m_flag40 : 1;
     u8 m_flags : 6;
+};
+
+// HYPOTHESIS: a table of the radar file; the size of an entry is in the file.
+template <class T>
+struct IfAdvRadarTable {
+    u8* m_data;
+    u32 m_stride;
+    u32 m_num;
+
+    IfAdvRadarTable() : m_data(NULL), m_stride(0), m_num(0) { }
+    T* operator[](u32 i) const { return reinterpret_cast<T*>(m_data + m_stride * i); }
 };
 
 class IfAdvRadar {
@@ -45,14 +66,17 @@ public:
     ~IfAdvRadar();
     static IfAdvRadar* create(IfAdvRadarData* data, int mode);
     static void destroy();
+    void createModel();
     void refresh();
     void setPlayerNum(int count);
     static int getStepType();
+    static bool isWarpRoomOpened(u32 room);
     void show();
     void hide();
     void setPlayerPos(int player, Vec3f* pos);
     // HYPOTHESIS: the name is from the map (IfAdvRadar::draw); it draws the map lines with GX.
     void draw();
+    static void drawProc(nw4r::g3d::ScnProc* proc, bool opa);
 
     // HYPOTHESIS: fields follow constructor stores and player-model accesses.
     void* unk0;
@@ -64,15 +88,9 @@ public:
     std::auto_ptr<MuObject> unk154[160];
     u32 unk3D4;
     IfAdvRadarScale* unk3D8;
-    u32 unk3DC;
-    u32 unk3E0;
-    u32 unk3E4;
-    u8* unk3E8;
-    u32 unk3EC;
-    u32 unk3F0;
-    u32 unk3F4;
-    u32 unk3F8;
-    u32 unk3FC;
+    IfAdvRadarTable<IfAdvRadarRoom> unk3DC;
+    IfAdvRadarTable<IfAdvRadarPoint> unk3E8;
+    IfAdvRadarTable<Vec2f> unk3F4; // HYPOTHESIS: the origin of the map of each step
     float unk400;
     float unk404;
     u8 unk408_7 : 1;

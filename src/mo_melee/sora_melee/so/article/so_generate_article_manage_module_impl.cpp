@@ -1,6 +1,7 @@
 #define SO_ARTICLE_EVENT_OBSERVER_FULL
 #define SO_ARTICLE_EVENT_OBSERVER_ACCESSER
 #define SO_GENERATE_ARTICLE_MANAGE_MODULE_DTOR_INLINE
+#define SO_VISIBILITY_WHOLE_BOOL
 #define SO_EVENT_OBSERVER_CHECK_ORDER
 #include <revolution/OS/OSError.h>
 #include <so/article/so_article.h>
@@ -365,9 +366,7 @@ bool soGenerateArticleManageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soMo
         if (isExist(articleId)) {
             for (int i = 0; i < m_articles->size(); i++) {
                 if (m_articles->at(i) != NULL && articleId == m_articles->at(i)->getArticleId()) {
-                    // HYPOTHESIS: the original passes value as a second argument, action(int, float); so_article.h
-                    // declares action(int) only, so value stays unused here and the function cannot match yet.
-                    m_articles->at(i)->action(action);
+                    m_articles->at(i)->action(action, value);
                 }
             }
         }
@@ -502,7 +501,6 @@ bool soGenerateArticleManageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soMo
             soArrayVector<soArticle*, 24> articles;
             getArticleList(&articles, articleId, 0);
             for (int i = 0; i < articles.size(); i++) {
-                // HYPOTHESIS: the original does not narrow the second argument (an int, u8 in so_article.h).
                 articles.at(i)->setVisibility(index, visible);
             }
         }
@@ -615,7 +613,7 @@ soArticle* soGenerateArticleManageModuleImpl::generate(int articleId, void* logA
     return article;
 }
 
-void soGenerateArticleManageModuleImpl::setVisibilityWhole(int articleId, u8 visible, int selector) {
+void soGenerateArticleManageModuleImpl::setVisibilityWhole(int articleId, bool visible, int selector) {
     if (isExist(articleId)) {
         soArrayVector<soArticle*, 24> articles;
         getArticleList(&articles, articleId, selector);

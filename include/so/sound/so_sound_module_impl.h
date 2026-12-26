@@ -72,7 +72,11 @@ public:
     virtual void setSEVol(int handle, float volume, int); // HYPOTHESIS: order from the argument evaluation in Ike Quick Draw.
     virtual float getSEVol(int);
     virtual void setSEPitch(float);
+#ifdef FT_FIGHTER_FIELDS
+    virtual void setSEPitch(u32, float); // HYPOTHESIS: the callers in Fighter load a float constant (lfs).
+#else
     virtual void setSEPitch(u32, double);
+#endif
     virtual float getSEPitch();
     virtual void stopSE(int, int);
     virtual void stopSEHandle(int, int);
@@ -127,7 +131,11 @@ public:
     virtual void setSEVol(int handle, float volume, int); // HYPOTHESIS: order from the argument evaluation in Ike Quick Draw.
     virtual float getSEVol(int);
     virtual void setSEPitch(float);
+#ifdef FT_FIGHTER_FIELDS
+    virtual void setSEPitch(u32, float); // HYPOTHESIS: the callers in Fighter load a float constant (lfs).
+#else
     virtual void setSEPitch(u32, double);
+#endif
     virtual float getSEPitch();
     virtual void stopSE(int, int);
     virtual void stopSEHandle(int, int);

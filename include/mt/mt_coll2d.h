@@ -18,6 +18,12 @@ public:
     float m_unk3;
     float m_unk4;
 
+#ifdef MT_AABB2D_CORNER_CTOR // Opt-in: aiMgr::chk_goto_blk builds its box in place from two corners.
+    clAABBox2D() { }
+    // HYPOTHESIS: the box around the two corners a and b (compare clLine2DBase and clQuad2D, which are built from pairs too).
+    clAABBox2D(const Vec2f& a, const Vec2f& b);
+#endif
+
     // HYPOTHESIS: true when other lies inside this box; parameter types from register use.
     bool checkInclude(const clAABBox2D& other) const;
     // True when the point lies inside this box (edges included).

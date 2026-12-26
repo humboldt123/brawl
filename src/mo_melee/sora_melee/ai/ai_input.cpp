@@ -18,7 +18,7 @@
 #include <st/stage.h>
 #include <st_madein/st_madein.h>
 
-aiInput::aiInput(u32 contNo, int unk2C, int player, int ftKind, s8 state, aiInput* parent, Heaps::HeapType heap)
+aiInput::aiInput(u32 contNo, int unk2C, int player, int ftKind, int state, aiInput* parent, Heaps::HeapType heap)
     : IpHuman(contNo) {
     m_unk2C = unk2C;
     m_ftKind = ftKind;
@@ -56,10 +56,7 @@ aiInput::aiInput(u32 contNo, int unk2C, int player, int ftKind, s8 state, aiInpu
         } else {
             current = mgr->m_chrState[player];
         }
-        if (current == -1) {
-            current = state;
-        }
-        mgr->set_ai_player(player, current, this, ftKind);
+        mgr->set_ai_player(player, current == -1 ? state : current, this, ftKind);
     } else {
         parent->m_child = this;
         aiSystemPar* systemPar = (aiSystemPar*)aiMgr::getAiSystemPar();
@@ -286,7 +283,7 @@ void aiInput::update() {
     } else {
         ipPadButton button(0);
         Vec2f stick(0.0f, 0.0f);
-        stMadeinAiData* game = (stMadeinAiData*)aiMgr::getMadeinAiData(false);
+        stMadeinAiData* game = aiMgr::getMadeinAiData(false);
         lbl_27_bss_5520 = 0;
         if (m_md != 4 && (stat->m_situation == 4 || stat->m_situation == 6 || stat->m_status == 0xBE)) {
             m_unk62 = 0;
@@ -3281,7 +3278,7 @@ int aiInput::danger_check(Vec2f* stick, ipPadButton* button) {
                 case 0x33: {
                     aiWeaponMgr* weaponMgr = g_aiMgr->m_weaponMgr;
                     if (weaponMgr->search_gimmic(&stat->m_pos, 100.0f) > 0) {
-                        aiWeapon* gimmick = weaponMgr->near_searched((Vec2f*)&stat->m_pos);
+                        aiWeapon* gimmick = weaponMgr->near_searched(&stat->m_pos);
                         float dx = gimmick->m_pos.m_x - stat->m_pos.m_x;
                         if (__fabsf(dx) < 30.0f || gimmick->m_velocity.m_x * dx < 0.0f) {
                             switch (g_aiMgr->m_stageKind) {

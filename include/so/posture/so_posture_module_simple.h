@@ -28,7 +28,11 @@ class soPostureModule : public soNullable {
 public:
     virtual ~soPostureModule() { }
     virtual void init(Vec3f* pos, float lr);
+#ifdef FT_FIGHTER_FIELDS
+    virtual void initPos(const Vec3f* pos); // HYPOTHESIS: const, Fighter::changeSucceedCore passes a const block
+#else
     virtual void initPos(Vec3f* pos);
+#endif
     virtual Vec3f getPos() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setPos(Vec3f* pos);
     virtual Vec3f getPrevPos() SO_POSTURE_MODULE_GETTER_CONST;

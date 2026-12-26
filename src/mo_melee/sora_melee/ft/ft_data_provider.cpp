@@ -332,7 +332,8 @@ void ftDataProvider::reqItem(ftKind kind) {
 
 extern const u8 lbl_27_rodata_1E18[]; // flags of each fighter kind; bit 1 = has a final smash file, bit 4 = has a MotionEtc file
 
-bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u32 p5, srHeapType heap, bool p7, bool p8) {
+bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u8 p5, srHeapType heap, bool p7, bool p8) {
+    // MATCH-ONLY: the (0, ...) around the first free task of five cases gives the pointer the register of the original.
     ftDataTaskResource* newTask;
     switch (resourceType) {
     case Resource_Module: {
@@ -349,7 +350,7 @@ bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u32 p5, 
             OSReport("#load fighter overlay kind:%d heap:%d \n", kind, heap);
             gfModuleManager::LoadRequestResult result;
             gfModuleManager::loadModuleRequest(&result, g_gfModuleManager, moduleName, heap, true, false);
-            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            ftDataTaskResource* freeTask = (0, static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U)));
             freeTask->init(NULL, kind, 0xFF, resourceType, 0xFF, 0xFF, p8, heap, 3, -1, false);
             m_freeTaskList.remove(freeTask);
             m_compTaskList.addTail(freeTask);
@@ -361,7 +362,7 @@ bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u32 p5, 
         if (task != NULL) {
             task->m_ref.m_count++;
         } else {
-            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            ftDataTaskResource* freeTask = (0, static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U)));
             char path[64];
             if (kind == 0x36) {
                 sprintf(path, "/fighter/mariod/FitMarioD.pac");
@@ -384,7 +385,7 @@ bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u32 p5, 
             if (task != NULL) {
                 task->m_ref.m_count++;
             } else {
-                ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+                ftDataTaskResource* freeTask = (0, static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U)));
                 freeTask->init("/fighter/poketrainer/FitPokeTrainerEff.pac", -1, 0xFF, resourceType, 0xFF, 0xFF, p8, Heaps::FighterEffect, 3, -1, false);
                 m_freeTaskList.remove(freeTask);
                 m_activeTaskList.addTail(freeTask);
@@ -415,7 +416,7 @@ bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u32 p5, 
             }
             int handle = g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(lbl_27_rodata_1C60[soundKind]), heapLevel, true);
             OSReport("load fighter sound kind:%d ret:%x\n", soundKind, handle);
-            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            ftDataTaskResource* freeTask = (0, static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U)));
             freeTask->init(NULL, kind, 0xFF, resourceType, 0xFF, 0xFF, p8, heap, 3, handle, false);
             m_freeTaskList.remove(freeTask);
             m_compTaskList.addTail(freeTask);
@@ -611,7 +612,7 @@ bool ftDataProvider::req(ftKind kind, int p2, int p3, int resourceType, u32 p5, 
         if (task != NULL) {
             task->m_ref.m_count++;
         } else {
-            ftDataTaskResource* freeTask = static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U));
+            ftDataTaskResource* freeTask = (0, static_cast<ftDataTaskResource*>(m_freeTaskList.getNode(0U)));
             char path[64];
             sprintf(path, "/fighter/%s", s_kirbyPaths[kind]);
             freeTask->init(path, kind, 0xFF, resourceType, 0xFF, 0xFF, p8, heap, 3, -1, false);
@@ -1069,7 +1070,7 @@ bool ftDataProvider::isFinishMask(ftKind kind, int p2, int p3, u32 mask, u32 p5,
     return true;
 }
 
-u32 ftDataProvider::reqMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, srHeapType heap, bool p7, bool p8) {
+u32 ftDataProvider::reqMask(ftKind kind, int p2, int p3, u32 mask, u8 p5, srHeapType heap, bool p7, bool p8) {
     u32 requested = 0;
     if (mask & 0x1) {
         if (req(kind, p2, p3, 0, p5, heap, p7, p8) == true) {

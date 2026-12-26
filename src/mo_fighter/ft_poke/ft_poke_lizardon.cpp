@@ -1,9 +1,25 @@
 // TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
+#define FT_POOL_ROOT_NONPOLYMORPHIC
+#define SO_GENERAL_WORK_BOUNDED_CLEAR
+#define SO_INSTANCE_MANAGER_FULL_PROPERTY_DTOR_OUT_OF_LINE
+#define FT_SOUND_GENERATOR_DTOR_NOINLINE
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR
+#define FT_TEAM_TYPED_INTERFACE
 #define SO_ARRAY_SPLIT_VECTOR_CTOR
 #define FT_POKELIZARDON_ARTICLE_POOLS
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
+#include <so/event/so_event_presenter.h>
+class ftEntryEventObserver;
+// MATCH-ONLY: the entry presenter's lookup is the one its constructor uses (soEventPresenter::lookupObserverList), not the shared
+// updateObserverList body.
+template <>
+bool soEventPresenter<ftEntryEventObserver>::updateObserverList() { return lookupObserverList(); }
 #include <ft/builder/ft_dol_array_list.h>
+// The 281-entry command list and the 16-entry hit part list are sora_melee instances (declared here, so no other unit is affected).
+template <> soArrayVector<ftAnimCmdConvPtr, 281>::~soArrayVector();
+FT_DOL_ARRAY_VECTOR(soCollisionHitPart, 16);
+FT_DOL_ARRAY_VECTOR(soInstanceUnitFullProperty<soKineticEnergy*>, 2);
 #include <ft/ft_class_info_impl.h>
 #include <ft/poke/ft_poke_lizardon.h>
 #include <ft/poke/ft_poke_lizardon_extend_param_accesser.h>
@@ -22,11 +38,8 @@ ftPokeLizardonExtendParamAccesser g_ftPokeLizardonExtendParamAccesser;
 
 ftClassInfoImpl<Fighter_PokeLizardon, ftPokeLizardon> g_ftClassInfoPokeLizardon;
 
-// HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
-extern "C" {
-extern soStatusUniqProcess lbl_27_bss_82D4;
-extern soStatusUniqProcess lbl_116_bss_16C;
-}
+extern soStatusUniqProcess g_ftPokeLizardonStatusUniqProcessBreath;
+extern soStatusUniqProcess g_ftPokeLizardonStatusUniqProcessCrushRock;
 
 // HYPOTHESIS: the damage module of this fighter is the actor module; the constructor sets two (kind, value) pairs in it (the
 // field names are unknown).
@@ -38,6 +51,9 @@ public:
     int unkB4;
     float unkB8;
 };
+
+// The rock's sound builder inlines this empty destructor (same form as ft_diddy.cpp).
+inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 
 ftPokeLizardon::ftPokeLizardon(s32 entryId,
                  Heaps::HeapType instHeap,
@@ -53,8 +69,8 @@ ftPokeLizardon::ftPokeLizardon(s32 entryId,
     m_eventManage(entryId, m_moduleAccesser, &m_stamina),
     m_unk17FD8(false) {
     soStatusUniqProcess* processes[7] = {0};
-    processes[0] = &lbl_27_bss_82D4;
-    processes[1] = &lbl_116_bss_16C;
+    processes[0] = &g_ftPokeLizardonStatusUniqProcessBreath;
+    processes[1] = &g_ftPokeLizardonStatusUniqProcessCrushRock;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 7);
 
     ftPokeLizardonDamageActorView& damage = dynamic_cast<ftPokeLizardonDamageActorView&>(m_moduleAccesser->getDamageModule());
@@ -242,12 +258,6 @@ bool ftPokeLizardonArticleMediator::shoot(soModuleAccesser* acc, soArticle* arti
 }
 
 
-// HYPOTHESIS: parameter types of the sora_melee Lizardon transactor helpers (unnamed there; the trailing names are the module map's).
-extern "C" {
-void fn_27_368D00(ftPokeLizardonTransactor* transactor, soModuleAccesser* moduleAccesser);            // ftPokeLizardonTransactor::initTransact
-void fn_27_368DAC(ftPokeLizardonTransactor* transactor, soModuleAccesser* moduleAccesser);            // ftPokeLizardonTransactor::processUpdateTransact
-}
-
 // HYPOTHESIS: the motion data of the motion change; bit 3 of its second byte asks for the wing partial animations.
 struct ftPokeLizardonMotionDataView {
     u8 unk0;
@@ -259,7 +269,7 @@ struct ftPokeLizardonLinkEvent : soLinkEventArgs {
 };
 
 void ftPokeLizardon::onActivate() {
-    fn_27_368988(&m_stamina, fn_27_112BEC(getOwner()));
+    m_stamina.activate(fn_27_112BEC(getOwner()));
     m_eventManage.activate();
 }
 
@@ -269,18 +279,19 @@ void ftPokeLizardon::onDeactivate() {
 
 void ftPokeLizardon::onStart(int startKind) {
     soModuleAccesser* acc = m_moduleAccesser;
-    fn_27_368D00(ftPokeLizardonTransactor::getInstance(), acc);
+    ftPokeLizardonTransactor::getInstance()->initTransact(acc);
     Fighter::onStart(startKind);
     m_eventManage.notifyEventPokemonStart(m_taskId);
     if (startKind != 6 && startKind != 7) {
-        fn_27_3689A4(&m_stamina);
+        m_stamina.initStamina();
     }
     float stamina = m_stamina.unkC;
     acc->getWorkManageModule().setFloat(stamina, 0x11000013);
     float staminaMax = m_stamina.unk14;
     acc->getWorkManageModule().setFloat(staminaMax, 0x11000014);
     if (!getOwner()->getSpycloak()) {
-        acc->getEffectModule().reqFollow(static_cast<EfID>(0x1e0001), 0x14, &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f, true, 0x10, 0, -1);
+        soEffectModule* const effect = &acc->getEffectModule();
+        effect->reqFollow(static_cast<EfID>(0x1e0001), 0x14, &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f, true, 0x10, 0, -1);
     }
 }
 
@@ -298,9 +309,9 @@ void ftPokeLizardon::change(void* work, int kind) {
 
 void ftPokeLizardon::processUpdate() {
     Fighter::processUpdate();
-    fn_27_368DAC(ftPokeLizardonTransactor::getInstance(), m_moduleAccesser);
+    ftPokeLizardonTransactor::getInstance()->processUpdateTransact(m_moduleAccesser);
     if (soSlow::getInstance()->isEstimate() == true) {
-        fn_27_368B30(&m_stamina);
+        m_stamina.update();
     }
 }
 
@@ -313,7 +324,7 @@ void ftPokeLizardon::notifyEventStopRumble(int kind) {
 }
 
 void ftPokeLizardon::onDeadEnd() {
-    fn_27_368AE8(&m_stamina);
+    m_stamina.incStaminaDead();
     Fighter::onDeadEnd();
 }
 
@@ -322,7 +333,7 @@ void ftPokeLizardon::notifyEventChangeStatus(int statusKind, int prevStatusKind,
     case 0x24: case 0x25: case 0x26: case 0x27: case 0x28: case 0x29: case 0x2a:
     case 0x2d: case 0x30: case 0x33:
     case 0x112: case 0x113: case 0x114:
-        fn_27_368AAC(&m_stamina);
+        m_stamina.decStaminaAttack();
         break;
     case 0x117:
         m_eventManage.notifyEventPokemonCollect();
@@ -499,105 +510,17 @@ int fn_116_D994() { return 0x0; }
 // Deleting-destructor wrappers and trivial delete helpers of this translation unit.
 extern "C" {
 
-void* fn_116_3320(void* p, s16 flags);
-void* fn_116_3468(void* p, s16 flags);
-void* __dt__23wnPokeLizardonRockStoneFv(void* p, s16 flags);
-void* __dt__18wnPokeLizardonRockFv(void* p, s16 flags);
-void* fn_116_32C4(void* p, s16 flags);
-void* fn_116_3254(void* p, s16 flags);
-void* fn_116_53D8(void* p, s16 flags);
-void* fn_116_4150(void* p, s16 flags);
-void* fn_116_4CE8(void* p, s16 flags);
-void* fn_116_45E8(void* p, s16 flags);
-void* fn_116_4E4C(void* p, s16 flags);
-void* fn_116_4EB8(void* p, s16 flags);
-void* fn_116_3408(void* p, s16 flags);
 
-void* fn_27_63EBC(void* p, s16 flags);
-void* fn_27_5C674(void* p, s16 flags);
-void* fn_27_6880C(void* p, s16 flags);
 void* fn_27_1988E4(void* p, s16 flags);
 void __dt__15soKineticEnergyFv(void* p, s16 flags);
-void __dt__16soStopModuleImplFv(void* p, s16 flags);
 
 // Plain delete helpers: delete the object when the flag is positive.
 #pragma dont_inline on
 void* fn_116_1E04(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_116_3C04(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_116_3E10(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_116_4CE8(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_116_53D8(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_116_5418(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_116_5458(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_116_4150(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 
 #pragma dont_inline reset
 
 // Destructor wrappers: destroy the subobject(s), then delete when the flag is positive.
-void* fn_116_3254(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_32C4((u8*)p + 0x8, -1);
-        fn_116_53D8(p, 0);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_31F8(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3254(p, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_32C4(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3320(p, 0);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_3408(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3468((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_44AC(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3408((u8*)p + 0x8, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_4D28(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_45E8((u8*)p + 0x8, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_4DEC(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_4E4C((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_5378(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_4EB8((u8*)p + 0x8, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_6B20(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_4150(p, 0);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
 void* fn_116_6DB0(void* p, s16 flags) {
     if (p != 0) {
         fn_27_1988E4(p, -1);
@@ -612,13 +535,6 @@ void* __dt__24soKineticEnergyRotNormalFv(void* p, s16 flags) {
     }
     return p;
 }
-void* fn_116_C120(void* p, s16 flags) {
-    if (p != 0) {
-        __dt__15soKineticEnergyFv(p, 0);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
 
 }
 
@@ -626,9 +542,7 @@ void* fn_116_C120(void* p, s16 flags) {
 extern "C" {
 
 void* fn_116_B938(void* p, int flags);
-void* fn_116_DB98(void* p, s16 flags) { return fn_116_53D8((u8*)p - 0x4, flags); }
 void* fn_116_DBA0(void* p, int flags) { return fn_116_B938((u8*)p - 0x4, flags); }
-void* fn_116_DBA8(void* p, s16 flags) { return fn_116_3254((u8*)p - 0x4, flags); }
 
 bool fn_116_DBB8(u8* p, acAnimCmd* a, soModuleAccesser* m, int u) { return ((Fighter*)((u8*)p - 0x48))->Fighter::notifyEventAnimCmd(a, m, u); }
 // Non-inline Fighter::isObserv symbol (the header body is inline, so the member call cannot be used here)
@@ -666,134 +580,7 @@ void fn_116_DCE8(u8* p, soDamage* d, soModuleAccesser* m) { ((Fighter*)((u8*)p -
 // Destructor chains of the soInstancePool / soArticleMediator subobjects: each step destroys one subobject, then deletes when the flag is positive.
 extern "C" {
 
-void* __dt__23wnPokeLizardonRockStoneFv(void* p, s16 flags);
-void* __dt__18wnPokeLizardonRockFv(void* p, s16 flags);
-void* fn_116_4E4C(void* p, s16 flags);
-void* fn_116_457C(void* p, s16 flags);
-void* fn_116_4D88(void* p, s16 flags);
-void* fn_116_3408(void* p, s16 flags);
-void* fn_116_4368(void* p, s16 flags);
-void* fn_116_43D4(void* p, s16 flags);
-void* fn_116_4440(void* p, s16 flags);
-void* fn_116_44AC(void* p, s16 flags);
-void* fn_116_45E8(void* p, s16 flags);
-void* fn_116_4D28(void* p, s16 flags);
-void* fn_116_4EB8(void* p, s16 flags);
-void* fn_116_52A0(void* p, s16 flags);
-void* fn_116_530C(void* p, s16 flags);
-void* fn_116_5378(void* p, s16 flags);
-void* fn_116_339C(void* p, s16 flags);
-void* fn_116_450C(void* p, s16 flags);
-void* fn_116_38F0(void* p, s16 flags);
-void __dt__20soAnimCmdInterpreterFv(void* p, s16 flags);
-void __dt__20soResourceModuleImplFv(void* p, s16 flags);
-void* fn_116_4CE8(void* p, s16 flags);
 
-void* fn_116_4EB8(void* p, s16 flags) {
-    if (p != 0) {
-        __dt__23wnPokeLizardonRockStoneFv((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_45E8(void* p, s16 flags) {
-    if (p != 0) {
-        __dt__18wnPokeLizardonRockFv((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_4D88(void* p, s16 flags) {
-    if (p != 0) {
-        if (p != 0) {
-            fn_116_4E4C((u8*)p + 0x4, -1);
-        }
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_450C(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_457C((u8*)p + 0x5B98, -1);
-        fn_116_4D88(p, 0);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_339C(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3408((u8*)p + 0x5958, -1);
-        fn_116_4368((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_4368(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3408((u8*)p + 0x4304, -1);
-        fn_116_43D4((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_43D4(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3408((u8*)p + 0x2CB0, -1);
-        fn_116_4440((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_4440(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_3408((u8*)p + 0x165C, -1);
-        fn_116_44AC((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_457C(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_45E8((u8*)p + 0x18FC, -1);
-        fn_116_4D28((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_4E4C(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_4EB8((u8*)p + 0x44B4, -1);
-        fn_116_52A0((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_52A0(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_4EB8((u8*)p + 0x2DD0, -1);
-        fn_116_530C((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_530C(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_4EB8((u8*)p + 0x16EC, -1);
-        fn_116_5378((u8*)p + 0x4, -1);
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
-void* fn_116_3320(void* p, s16 flags) {
-    if (p != 0) {
-        fn_116_339C((u8*)p + 0x8D84, -1);
-        if (p != 0) {
-            fn_116_450C(p, 0);
-        }
-        if (flags > 0) { ::operator delete(p); }
-    }
-    return p;
-}
 
 // Remaining tail-call thunks into module-27 functions and a plain setter.
 void fn_116_BC60(u8* p, u8 v) { *(u8*)(p + 0xFD34) = v; }
@@ -961,53 +748,12 @@ extern "C" void fn_116_DD08(void* self) {
 // Status teardown destroys its owned change-request queue before observers.
 #pragma dont_inline on
 template soArrayVector<s32, 8>::~soArrayVector();
+soTeam::~soTeam() { }
 #pragma dont_inline off
+ftKineticEnergyController::~ftKineticEnergyController() { }
 soStatusModuleImpl::~soStatusModuleImpl() { }
 
-// Builder and base destructors the rock's destructor (0x4648, still missing here) calls out of line: the original keeps
-// their weak copies in this unit. BYTES: this helper only exists to emit them until that destructor is decompiled.
-#include <ft/builder/ft_builder_misc.h>
-#include <so/shake/so_shake_module_simple.h>
-#include <so/stop/so_stop_module_impl.h>
-#include <ft/builder/ft_module_builders.h>
-#include <wn/samus/wn_szerosuit_stack_vector.h>
-// The article reflect module builder (as in wn_module_accesser_builder.h, which needs an article unit's setup).
-FT_DOL_POLY_BEGIN(soReflectModuleImpl, 0x40);
-FT_DOL_POLY_END;
-template <s32 Kind, typename T>
-class soReflectModuleBuildConfig {
-public:
-    typedef T ModuleType;
-};
-template <s32 Kind, typename T>
-class soReflectModuleBuilder<soReflectModuleBuildConfig<Kind, T> > {
-    T m_module;
-public:
-    ~soReflectModuleBuilder() { }
-};
 #pragma dont_inline on
-extern "C" void ftPokeLizardonRockBuilderDtors(
-    soGlowModuleBuilder<soGlowModuleBuildConfig<soGlowModuleSimple> >* glow,
-    soSlowModuleBuilder<soSlowModuleBuildConfig<soSlowModuleSimple> >* slow,
-    soShakeModuleBuilder<soShakeModuleBuildConfig<0, soShakeModuleSimple> >* shake,
-    soStopModuleBuilder<soStopModuleBuildConfig<soStopModuleImpl> >* stop,
-    soParamCustomizeModuleBuilder<soParamCustomizeModuleBuildConfig<soParamCustomizeModuleImpl> >* param,
-    soResourceModuleBuilder<soResourceModuleBuildConfig<0, soResourceIdAccesserImpl, soResourceModuleImpl> >* resource,
-    soArraySelectHolder<1, soArrayVector<acCmdInterpreterStackData, 2>, soSingletonHolder<soArrayNull<acCmdInterpreterStackData> > >* stack,
-    soTeam* team,
-    soAnimCmdControlUnitBuilderUniq<soAnimCmdControlUnitBuildConfigUniq<4, 2> >* uniq,
-    soReflectModuleBuilder<soReflectModuleBuildConfig<0, soReflectModuleImpl> >* reflect) {
-    uniq->~soAnimCmdControlUnitBuilderUniq();
-    reflect->~soReflectModuleBuilder();
-    glow->~soGlowModuleBuilder();
-    slow->~soSlowModuleBuilder();
-    shake->~soShakeModuleBuilder();
-    stop->~soStopModuleBuilder();
-    param->~soParamCustomizeModuleBuilder();
-    resource->~soResourceModuleBuilder();
-    stack->~soArraySelectHolder();
-    team->~soTeam();
-}
 soResourceIdAccesser::~soResourceIdAccesser() { }
 #pragma dont_inline off
 soArticleMediator::~soArticleMediator() { }

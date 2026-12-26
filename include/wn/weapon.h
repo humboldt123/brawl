@@ -97,8 +97,8 @@ public:
     virtual void setFrame(float);
     virtual void setRate(float);
     virtual void changeStatus(int statusKind);
-    virtual void setVisibilityWhole(u8);
-    virtual void setVisibility(int, u8);
+    virtual void setVisibilityWhole(bool);
+    virtual void setVisibility(int, int);
     virtual void set2nd(u8);
     virtual void setSituationKind(SituationKind);
     virtual bool isConstraint(bool);

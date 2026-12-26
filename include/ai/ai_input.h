@@ -93,7 +93,7 @@ public:
 
     // HYPOTHESIS: the parameter names follow how the constructor uses them; parent is the main character's controller
     // when this one controls the sub-character (Nana).
-    aiInput(u32 contNo, int unk2C, int player, int ftKind, s8 state, aiInput* parent, Heaps::HeapType heap);
+    aiInput(u32 contNo, int unk2C, int player, int ftKind, int state, aiInput* parent, Heaps::HeapType heap);
     virtual ~aiInput();
     virtual void update();
     virtual Vec2f getStickMain() const;

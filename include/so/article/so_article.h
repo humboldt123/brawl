@@ -83,13 +83,13 @@ public:
     virtual void setFrame(float frame);
     virtual void setRate(float rate);
     virtual void changeStatus(int statusKind);
-    virtual void setVisibilityWhole(u8);
-    virtual void setVisibility(int, u8);
+    virtual void setVisibilityWhole(bool);
+    virtual void setVisibility(int, int);
     virtual void set2nd(u8);
 #ifdef WN_WEAPON_BUILDER // inline in the article RELs (weak copies)
-    virtual void action(int) { }
+    virtual void action(int, float) { }
 #else
-    virtual void action(int);
+    virtual void action(int, float);
 #endif
     virtual void setSituationKind(SituationKind);
     virtual bool isConstraint(bool);

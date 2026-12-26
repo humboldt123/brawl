@@ -11,6 +11,6 @@ public:
     // HYPOTHESIS: the screen-effect interpreter has no fixed time step (-1.0f) and no reset mode.
     soAnimCmdInterpreterEffect(soArrayVector<acCmdInterpreterStackData, 8>* stack, soEffectScreen* effectScreen,
         const soGeneralFlag<u8>& resetMode = soGeneralFlag<u8>(0)) :
-        acCmdInterpreter(stack, 1, 0, &resetMode.flag, -1.0f), m_effectScreen(effectScreen) { }
+        acCmdInterpreter(stack, 1, -1.0f, 0, &resetMode.flag), m_effectScreen(effectScreen) { }
     virtual void interpretNotSystemCmd();
 };

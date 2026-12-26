@@ -482,7 +482,8 @@ void aiAct::update(Vec2f* stick, ipPadButton* button) {
                     u8 param;
                     get_c_req_id(m_unk7A, NULL, NULL, &param);
                     m_unk0[cmd->m_args[0]] = (s8)param + get_script_value(cmd->m_args[1], 0);
-                    if (m_unk0[cmd->m_args[0]] < 0.2f) {
+                    // MATCH-ONLY: the (0, ...) gives the limit the float register of the original.
+                    if (m_unk0[cmd->m_args[0]] < (0, 0.2f)) {
                         m_unk0[cmd->m_args[0]] = 0.2f;
                     }
                     break;
@@ -2594,7 +2595,7 @@ float aiAct::getSelActRatioRate(u16 id) {
         }
         switch (g_aiMgr->m_stageKind) {
             case 0x1C: {
-                stMadeinAiData* data = static_cast<stMadeinAiData*>(static_cast<void*>(aiMgr::getMadeinAiData(false)));
+                stMadeinAiData* data = aiMgr::getMadeinAiData(false);
                 if (data != NULL) {
                     switch (data->m_game) {
                         case 0:
@@ -4523,8 +4524,7 @@ void aiAct::act_m_stroll(Vec2f* stick, ipPadButton* button) {
         } else {
             stick->m_x = m_lr;
         }
-        void* data = aiMgr::getMadeinAiData(true);
-        stMadeinAiData* madein = static_cast<stMadeinAiData*>(data);
+        stMadeinAiData* madein = aiMgr::getMadeinAiData(true);
         if (madein != NULL) {
             switch (madein->m_game) {
                 case 2:

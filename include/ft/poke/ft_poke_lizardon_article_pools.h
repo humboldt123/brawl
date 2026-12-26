@@ -6,10 +6,48 @@
 
 #include <wn/wn_article_pool.h>
 #include <wn/wn_article_build_info.h>
-#include <wn/poke/wn_poke_lizardon_breath.h>
-#include <wn/poke/wn_poke_lizardon_rock_stone.h>
 #include <wn/weapon.h>
 #pragma dont_inline off // it/it_gen_archive.h (reached through weapon.h) leaves dont_inline on for everything parsed after it
+
+#ifdef FT_POKELIZARDON_ARTICLE_POOLS // Lizardon's own unit keeps weak copies of its articles' destructors, so it needs the complete classes
+// The articles' observer lists call their shared destructors (as in ft_fox_article_pools.h).
+#define FT_POKELIZARDON_EVENT_UNIT(Observer, Count)                                                                              \
+    template <> class soEventUnitWithWorkArea<Observer, Count> : public soEventUnitImpl<Observer> {                              \
+        soInstanceManagerFullPropertyVector<Observer*, Count> m_observerList;                                                    \
+    public:                                                                                                                      \
+        soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<Observer>(managerId, eventId) { }                  \
+        virtual ~soEventUnitWithWorkArea();                                                                                      \
+        virtual u32 getObserverNum() const { return m_observerList.size(); }                                                     \
+    }
+FT_POKELIZARDON_EVENT_UNIT(soStatusEventObserver, 11);
+FT_POKELIZARDON_EVENT_UNIT(soAnimCmdEventObserver, 17);
+FT_POKELIZARDON_EVENT_UNIT(soAnimCmdEventObserver, 18);
+FT_POKELIZARDON_EVENT_UNIT(soAnimCmdEventObserver, 20);
+FT_POKELIZARDON_EVENT_UNIT(soLinkEventObserver, 1);
+FT_POKELIZARDON_EVENT_UNIT(soLinkEventObserver, 2);
+FT_POKELIZARDON_EVENT_UNIT(soCollisionHitEventObserver, 2);
+FT_POKELIZARDON_EVENT_UNIT(soCollisionAttackEventObserver, 2);
+FT_POKELIZARDON_EVENT_UNIT(soArticleEventObserver, 1);
+FT_POKELIZARDON_EVENT_UNIT(soCollisionShieldEventObserver, 1);
+FT_POKELIZARDON_EVENT_UNIT(soTurnEventObserver, 7);
+FT_POKELIZARDON_EVENT_UNIT(soTurnEventObserver, 8);
+#undef FT_POKELIZARDON_EVENT_UNIT
+
+#define WN_WEAPON_BUILDER
+#define WN_ARTICLE_NATIVE_BUILDERS
+#define WN_SHARED_ARRAYS_1
+#define WN_POKE_LIZARDON_FIGHTER_TU
+#include <wn/wn_module_accesser_builder.h>
+#include <wn/samus/wn_szerosuit_stack_vector.h>
+FT_DOL_ARRAY_VECTOR(soModelNodeSetUp, 1);
+#include <wn/poke/wn_poke_lizardon_breath.h>
+#include <wn/poke/wn_poke_lizardon_rock.h>
+#include <wn/poke/wn_poke_lizardon_rock_stone.h>
+#undef WN_ARTICLE_NATIVE_BUILDERS // the fighter's own builders keep their out-of-line teardown (ft/builder/ft_builder_noinline.h)
+#else
+#include <wn/poke/wn_poke_lizardon_breath.h>
+#include <wn/poke/wn_poke_lizardon_rock_stone.h>
+#endif
 
 class Vec3f;
 class wnPokeLizardonRockStone;

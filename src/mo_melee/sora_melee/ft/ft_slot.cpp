@@ -722,7 +722,7 @@ void ftSlotManager::process() {
 namespace jj_11F698 {
 struct Entry { s32 a; s32 b; s32 c; char pad[0x24]; };
 extern "C" {
-s32 reqMask__14ftDataProviderF6ftKindiiUlUlQ25Heaps8HeapTypebb(s32, s32, s32, s32, s32, u8, s32, s32, s32);
+s32 reqMask__14ftDataProviderF6ftKindiiUlUcQ25Heaps8HeapTypebb(s32, s32, s32, s32, s32, u8, s32, s32, s32);
 extern s32 g_ftDataProvider;
 void fn_27_11F698(u8* self, s32 a1, s32 a2, void* a3, s32 a4) {
     u8 i;
@@ -741,10 +741,10 @@ void fn_27_11F698(u8* self, s32 a1, s32 a2, void* a3, s32 a4) {
                 if (mask != 0) {
                     t = mask & 0x600;
                     if (t != 0) {
-                        res = reqMask__14ftDataProviderF6ftKindiiUlUlQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), *(s32*)(self + 0x174), t, self[0x15B], (s32)a3 + 0x20, *(s32*)(self + 0x168), 0);
+                        res = reqMask__14ftDataProviderF6ftKindiiUlUcQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), *(s32*)(self + 0x174), t, self[0x15B], (s32)a3 + 0x20, *(s32*)(self + 0x168), 0);
                     }
                     if (mask & 0x800) {
-                        res |= reqMask__14ftDataProviderF6ftKindiiUlUlQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), a1, 0x800, self[0x15B], *(s32*)(self + a4 * 0x14 + 0x490), *(s32*)(self + 0x168), 1);
+                        res |= reqMask__14ftDataProviderF6ftKindiiUlUcQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), a1, 0x800, self[0x15B], *(s32*)(self + a4 * 0x14 + 0x490), *(s32*)(self + 0x168), 1);
                     }
                     (*(Entry*)(self + 0x330 + off)).b |= res;
                 }
@@ -775,10 +775,10 @@ void fn_27_11F698(u8* self, s32 a1, s32 a2, void* a3, s32 a4) {
                 if (mask != 0) {
                     t = mask & 0x600;
                     if (t != 0) {
-                        res = reqMask__14ftDataProviderF6ftKindiiUlUlQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), *(s32*)(self + 0x174), t, self[0x15B], (s32)a3 + 0x20, *(s32*)(self + 0x168), 0);
+                        res = reqMask__14ftDataProviderF6ftKindiiUlUcQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), *(s32*)(self + 0x174), t, self[0x15B], (s32)a3 + 0x20, *(s32*)(self + 0x168), 0);
                     }
                     if (mask & 0x800) {
-                        res |= reqMask__14ftDataProviderF6ftKindiiUlUlQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), a1, 0x800, self[0x15B], *(s32*)(self + a4 * 0x14 + 0x490), *(s32*)(self + 0x168), 1);
+                        res |= reqMask__14ftDataProviderF6ftKindiiUlUcQ25Heaps8HeapTypebb(g_ftDataProvider, a2, *(s32*)(self + 0x174), a1, 0x800, self[0x15B], *(s32*)(self + a4 * 0x14 + 0x490), *(s32*)(self + 0x168), 1);
                     }
                     (*(Entry*)(self + 0x330 + off)).b |= res;
                 }

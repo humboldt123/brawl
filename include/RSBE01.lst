@@ -3012,13 +3012,16 @@ CC008000:WGPIPE
 8010CF88:create__10IfAdvRadarFP14IfAdvRadarDatai
 8010D00C:destroy__10IfAdvRadarFv
 8010D0F0:__ct__10IfAdvRadarFP14IfAdvRadarDatai
+8010D21C:createModel__10IfAdvRadarFv
 8010DE64:refresh__10IfAdvRadarFv
 8010EB0C:setPlayerPos__10IfAdvRadarFiP5Vec3f
 8010EB9C:setPlayerNum__10IfAdvRadarFi
 8010EC6C:getStepType__10IfAdvRadarFv
+8010ECB8:isWarpRoomOpened__10IfAdvRadarFUl
 8010ED14:show__10IfAdvRadarFv
 8010ED7C:hide__10IfAdvRadarFv
 8010EDA8:draw__10IfAdvRadarFv
+8010EFCC:drawProc__10IfAdvRadarFPQ34nw4r3g3d7ScnProcb
 8010EFD4:__ct__9IfStgeditFv
 8010EFF8:__dt__9IfStgeditFv
 8010F088:createModel__9IfStgeditFPQ34nw4r3g3d7ResFile
@@ -3357,7 +3360,7 @@ CC008000:WGPIPE
 80138F20:get_Line2_point__10grCollConvFUsPsPs
 80139220:grCollConvCollMakeLine__10grCollConvFv
 80139570:relocation__21grFixedPathCollectionFv
-80139658:__ct__16acCmdInterpreterFP44soArrayVector<25acCmdInterpreterStackData,8>lP13acAnimCmdConvPCUcf
+80139658:__ct__16acCmdInterpreterFP44soArrayVector<25acCmdInterpreterStackData,8>lfP13acAnimCmdConvPCUc
 801396C8:__dt__13acAnimCmdImplFv
 80139708:__dt__16acCmdInterpreterFv
 80139748:interpretCmd__16acCmdInterpreterFf
@@ -20931,10 +20934,10 @@ CC008000:WGPIPE
 27,1,7F884:getOwnerDeactiveTreatType__9soArticleFv
 27,1,7F88C:deactivateDescendantForce__9soArticleFv
 27,1,7F890:setSituationKind__9soArticleF13SituationKind
-27,1,7F894:action__9soArticleFi
+27,1,7F894:action__9soArticleFif
 27,1,7F898:set2nd__9soArticleFUc
-27,1,7F89C:setVisibility__9soArticleFiUc
-27,1,7F8A0:setVisibilityWhole__9soArticleFUc
+27,1,7F89C:setVisibility__9soArticleFii
+27,1,7F8A0:setVisibilityWhole__9soArticleFb
 27,1,7F8A4:changeStatus__9soArticleFi
 27,1,7F8A8:setRate__9soArticleFf
 27,1,7F8AC:setFrame__9soArticleFf
@@ -22329,7 +22332,7 @@ CC008000:WGPIPE
 27,1,942B4:setFrame__33soGenerateArticleManageModuleImplFif
 27,1,943C4:setRate__33soGenerateArticleManageModuleImplFif
 27,1,944D4:changeStatus__33soGenerateArticleManageModuleImplFiii
-27,1,94748:setVisibilityWhole__33soGenerateArticleManageModuleImplFiUci
+27,1,94748:setVisibilityWhole__33soGenerateArticleManageModuleImplFibi
 27,1,9483C:set2nd__33soGenerateArticleManageModuleImplFiUci
 27,1,94930:setSituationKind__33soGenerateArticleManageModuleImplFi13SituationKind
 27,1,94A40:removeExistTaskId__33soGenerateArticleManageModuleImplFi
@@ -27292,7 +27295,7 @@ CC008000:WGPIPE
 27,1,135148:isObserv__7FighterFc
 27,1,13515C:playEatSE__7FighterFv
 27,1,135160:notifyEventCollisionAttack__7FighterFfPC14soCollisionLogP16soModuleAccesser
-27,1,135464:notifyEventCollisionAttackFighter__7FighterFP14soCollisionLogP16soModuleAccesser
+27,1,135464:notifyEventCollisionAttackFighter__7FighterFfPC14soCollisionLogP16soModuleAccesser
 27,1,135468:notifyEventCollisionAttackCheck__7FighterFUl
 27,1,135848:notifyEventCollisionShield__7FighterFP23soCollisionAttackModulefP14soCollisionLogiffP16soModuleAccesser
 27,1,135A54:notifyEventCollisionShieldSearch__7FighterFP23soCollisionSearchModuleP14soCollisionLogUlP16soModuleAccesser
@@ -27317,7 +27320,7 @@ CC008000:WGPIPE
 27,1,137EA4:fixedScaling__7FighterFbiiif
 27,1,138458:setSlow__7FighterFbiib
 27,1,1386FC:setMetal__7FighterFbfi
-27,1,1388FC:onSetMetal__7FighterFb
+27,1,1388FC:onSetMetal__7FighterFbfi
 27,1,138900:setCurry__7FighterFbi
 27,1,138CBC:setHammer__7FighterFbi
 27,1,138F64:setSuperStar__7FighterFbib
@@ -27456,7 +27459,7 @@ CC008000:WGPIPE
 27,1,141648:__dt__14ftDataProviderFv
 27,1,14178C:reqCommon__14ftDataProviderFUlUli
 27,1,14184C:searchTask__14ftDataProviderF6ftKindiiiUl
-27,1,141954:req__14ftDataProviderF6ftKindiiiUlQ25Heaps8HeapTypebb
+27,1,141954:req__14ftDataProviderF6ftKindiiiUcQ25Heaps8HeapTypebb
 27,1,143B14:getInstance__15gfModuleManagerFv
 27,1,143B20:getSoundGroupId__6ftInfoFi
 27,1,143B34:getInstance__6ftInfoFv
@@ -27465,7 +27468,7 @@ CC008000:WGPIPE
 27,1,143E28:reqItem__14ftDataProviderF6ftKind
 27,1,143EFC:comp__14ftDataProviderFPQ214ftDataProvider18ftDataTaskResource
 27,1,144130:remove__14ftDataProviderF6ftKindiiiUcb
-27,1,1444C4:reqMask__14ftDataProviderF6ftKindiiUlUlQ25Heaps8HeapTypebb
+27,1,1444C4:reqMask__14ftDataProviderF6ftKindiiUlUcQ25Heaps8HeapTypebb
 27,1,1448C0:isFinishMask__14ftDataProviderF6ftKindiiUlUlUl
 27,1,144C74:removeMask__14ftDataProviderF6ftKindiiUlUcb
 27,1,144F24:getBinData__14ftDataProviderFii6ftKindiiPi
@@ -33049,8 +33052,8 @@ CC008000:WGPIPE
 27,1,1DA4FC:setFrame__6WeaponFf
 27,1,1DA518:setRate__6WeaponFf
 27,1,1DA534:changeStatus__6WeaponFi
-27,1,1DA550:setVisibilityWhole__6WeaponFUc
-27,1,1DA56C:setVisibility__6WeaponFiUc
+27,1,1DA550:setVisibilityWhole__6WeaponFb
+27,1,1DA56C:setVisibility__6WeaponFii
 27,1,1DA588:set2nd__6WeaponFUc
 27,1,1DA5A4:setSituationKind__6WeaponF13SituationKind
 27,1,1DA5C4:isConstraint__6WeaponFb
@@ -33499,7 +33502,7 @@ CC008000:WGPIPE
 27,1,1F1B68:setCpuRank__5aiMgrFii
 27,1,1F1C1C:getCpuRank__5aiMgrFi
 27,1,1F1C5C:regist_ai_child__5aiMgrFiP7aiInputi
-27,1,1F1CD0:removePlayer__5aiMgrFP8aiChrIdx
+27,1,1F1CD0:removePlayer__5aiMgrFPC8aiChrIdx
 27,1,1F1E90:chkIpHumanUpdate__5aiMgrFP8aiChrIdx
 27,1,1F1F58:get_aiStat__5aiMgrFPC8aiChrIdx
 27,1,1F2054:get_aiStatFinal__5aiMgrFv
@@ -33528,7 +33531,7 @@ CC008000:WGPIPE
 27,1,1F2E20:chk_fl_danger__9AiClBlockFi
 27,1,1F2E60:chkChildOptionMd__5aiMgrFi
 27,1,1F2FB0:exec__11chkAreaProcFP6gfArea
-27,1,1F329C:__ct__7aiInputFUliiiScP7aiInputQ25Heaps8HeapType
+27,1,1F329C:__ct__7aiInputFUliiiiP7aiInputQ25Heaps8HeapType
 27,1,1F3520:__dt__7aiInputFv
 27,1,1F35E4:changeFtKind__7aiInputFi
 27,1,1F3664:pacRegist__7aiInputFPviii
@@ -33650,7 +33653,7 @@ CC008000:WGPIPE
 27,1,218ED0:search_gimmic__11aiWeaponMgrFP5Vec3ff
 27,1,21900C:search_item__11aiWeaponMgrFi
 27,1,219188:enum_searched__11aiWeaponMgrFv
-27,1,219220:near_searched__11aiWeaponMgrFP5Vec2f
+27,1,219220:near_searched__11aiWeaponMgrFP5Vec3f
 27,1,2192CC:getWeapon__11aiWeaponMgrFUl
 27,1,219364:update__8aiWeaponFiPC5Vec3ffScUl
 27,1,21962C:predict__8aiWeaponFPC5Vec3ffi
@@ -35567,8 +35570,8 @@ CC008000:WGPIPE
 27,1,284EFC:getArticleEventManageId__8BaseItemFv
 27,1,284F0C:changeMotion__8BaseItemFib
 27,1,284FB0:changeStatus__8BaseItemFi
-27,1,284FC8:setVisibilityWhole__8BaseItemFUc
-27,1,28509C:setVisibilityWholeForce__8BaseItemFUc
+27,1,284FC8:setVisibilityWhole__8BaseItemFb
+27,1,28509C:setVisibilityWholeForce__8BaseItemFb
 27,1,285150:getVisibilityWhole__8BaseItemFv
 27,1,285160:setSituationKind__8BaseItemF13SituationKind
 27,1,285174:isConstraint__8BaseItemFb
@@ -35667,7 +35670,7 @@ CC008000:WGPIPE
 27,1,28C884:getParamFloat__8BaseItemFUl
 27,1,28CCF0:getParamInt__8BaseItemFUl
 27,1,28D07C:appear__8BaseItemFP5Vec3fif
-27,1,28D46C:appear1__8BaseItemFfP5Vec3f
+27,1,28D46C:appear1__8BaseItemFP5Vec3ff
 27,1,28D7D4:linkOwner__8BaseItemFii
 27,1,28D7E4:unlinkOwner__8BaseItemFi
 27,1,28D84C:have__8BaseItemFiii
@@ -35694,7 +35697,7 @@ CC008000:WGPIPE
 27,1,28E91C:isInhaled__8BaseItemFv
 27,1,28E968:getStartInhaledPos__8BaseItemFv
 27,1,28EA08:getInhaledCount__8BaseItemFv
-27,1,28EA20:inhaled__8BaseItemFfP5Vec3f
+27,1,28EA20:inhaled__8BaseItemFP5Vec3ff
 27,1,28ECF4:requestLost__8BaseItemFv
 27,1,28ED10:born__8BaseItemFv
 27,1,28ED2C:getLotCreateItKind__8BaseItemFv
@@ -35720,7 +35723,7 @@ CC008000:WGPIPE
 27,1,28F96C:setOwnerScale__8BaseItemFf
 27,1,28F9BC:updateOwnerScale__8BaseItemFP8BaseItem
 27,1,28FB1C:getLinkOwnerScale__8BaseItemFv
-27,1,28FBF0:action__8BaseItemFUlf
+27,1,28FBF0:action__8BaseItemFif
 27,1,28FC10:onAction__21itCustomizerInterfaceFP8BaseItemUlf
 27,1,28FC14:getResult__8BaseItemFv
 27,1,28FC2C:onResult__21itCustomizerInterfaceFP8BaseItem
@@ -38519,7 +38522,7 @@ CC008000:WGPIPE
 27,1,37978C:__dt__81wnInstanceHolder<18wnPokeTrainerMBall,23soKindInfoGeneric<0,28>,14soIntToType<0>>Fv
 27,1,3797E8:__dt__18wnPokeTrainerMBallFv
 27,1,379C2C:__dt__72soCameraModuleBuilder<47soCameraModuleBuildConfig<18soCameraModuleImpl>>Fv
-27,1,379CAC:__dt__240soMotionModuleBuilder<214soMotionModuleBuildConfig<3,18soMotionModuleImpl,0,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<4>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<0,30soMotionAnimObjCacheModuleNull>>>Fv
+27,1,379CAC:__dt__240soMotionModuleBuilder<214soMotionModuleBuildConfig<3,18soMotionModuleImpl,0,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<1>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<0,30soMotionAnimObjCacheModuleNull>>>Fv
 27,1,37A1A4:__dt__145soInstancePool<78soInstancePoolInfo<18wnPokeTrainerFinal,1,16wnInstanceHolder,14soIntToType<1>>,18soInstancePoolRoot,23soKindInfoGeneric<0,28>,1>Fv
 27,1,37A210:__dt__125soInstancePoolSub<78soInstancePoolInfo<18wnPokeTrainerFinal,1,16wnInstanceHolder,14soIntToType<1>>,23soKindInfoGeneric<0,28>>Fv
 27,1,37A274:__dt__81wnInstanceHolder<18wnPokeTrainerFinal,23soKindInfoGeneric<0,28>,14soIntToType<1>>Fv
@@ -38764,21 +38767,30 @@ CC008000:WGPIPE
 27,1,38A8D0:__ct__70soModuleAccesserBuilder<43wnPokeTrainerMBallModuleAccesserBuildConfig>FP11StageObjectRC25wnModuleAccesserBuildData
 27,1,38B430:__ct__186soInsideEventManageModuleBuilder<113soInsideEventManageModuleBuildConfig<11,19,0,1,0,0,2,4,1,0,1,0,0,0,0,0,0,7,0,33wnAllInsideEventManageModuleTypes>,33wnAllInsideEventManageModuleTypes>Fv
 27,1,38B65C:getModule__73soModelModuleBuilder<49soModelModuleBuildConfig<7,0,17soModelModuleImpl>>Fv
+27,1,38B664:getModule__240soMotionModuleBuilder<214soMotionModuleBuildConfig<3,18soMotionModuleImpl,0,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<1>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<0,30soMotionAnimObjCacheModuleNull>>>Fv
 27,1,38B66C:getModule__71soLinkModuleBuilder<48soLinkModuleBuildConfigCap<6,16soLinkModuleImpl>>Fv
 27,1,38B674:getModule__72soCameraModuleBuilder<47soCameraModuleBuildConfig<18soCameraModuleImpl>>Fv
 27,1,38B67C:getModule__178soStatusModuleBuilder<152wnStatusModuleBuildConfigNoUniq<9,28soGeneralWorkBuildConfigNull,9,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<2>,18soTypeListNullType>>>>Fv
 27,1,38B684:getModule__186soInsideEventManageModuleBuilder<113soInsideEventManageModuleBuildConfig<11,19,0,1,0,0,2,4,1,0,1,0,0,0,0,0,0,7,0,33wnAllInsideEventManageModuleTypes>,33wnAllInsideEventManageModuleTypes>Fv
 27,1,38B68C:__ct__73soModelModuleBuilder<49soModelModuleBuildConfig<7,0,17soModelModuleImpl>>FP16soModuleAccesserfPvP31soEventObserverRegistrationDesc
+27,1,38B778:__ct__240soMotionModuleBuilder<214soMotionModuleBuildConfig<3,18soMotionModuleImpl,0,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<1>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<0,30soMotionAnimObjCacheModuleNull>>>FP16soModuleAccesserPv
 27,1,38BA1C:__ct__71soLinkModuleBuilder<48soLinkModuleBuildConfigCap<6,16soLinkModuleImpl>>FP16soModuleAccesser
 27,1,38BAA0:__ct__178soStatusModuleBuilder<152wnStatusModuleBuildConfigNoUniq<9,28soGeneralWorkBuildConfigNull,9,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<2>,18soTypeListNullType>>>>FP16soModuleAccesserPC12soStatusDataPv
 27,1,38BD64:__ct__56soGeneralWorkBuilder<32soGeneralWorkBuildConfig<11,1,1>>Fv
 27,1,38BDEC:getWork__56soGeneralWorkBuilder<32soGeneralWorkBuildConfig<11,1,1>>Fv
+27,1,38BDF4:__ct__111wnAnimCmdModuleSubBuilder<82wnAnimCmdModuleSubBuildConfigFullProperty<1,9,0,0,2,1,3,0,0,0,1,3,0,0,2,1,3,0,0,3>>FP16soModuleAccesserRC25soModuleAccesserBuildData
 27,1,38D210:activate__18wnPokeTrainerMBallFiiUlibP5Vec3f
 27,1,38D554:onDeactivate__18wnPokeTrainerMBallFv
+27,1,38D5E8:shoot__18wnPokeTrainerMBallF5Vec3f5Vec3f5Vec3f5Vec3fbbf
 27,1,38DAA0:notifyEventChangeStatus__18wnPokeTrainerMBallFiiPC12soStatusDataP16soModuleAccesser
+27,1,38DAA4:_calcOrbit__FfPC5Vec3fPC5Vec3fffff
 27,1,38DC40:processUpdate__18wnPokeTrainerMBallFv
 27,1,38DCE4:processFixPosition__18wnPokeTrainerMBallFv
+27,1,38DDBC:updateRebirth__18wnPokeTrainerMBallFv
+27,1,38E0A8:updateInfo__18wnPokeTrainerMBallFv
+27,1,38E55C:updateInfoFixPosition__18wnPokeTrainerMBallFv
 27,1,38E954:updateNodeSRT__18wnPokeTrainerMBallFv
+27,1,38EC98:notifyEventLink__18wnPokeTrainerMBallFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti
 27,1,38EEF4:getParamFloat__41wnExtendParamAccesser<3999,9,23999,7,0,0>FP16soModuleAccesserll
 27,1,38EF14:getParamInt__41wnExtendParamAccesser<3999,9,23999,7,0,0>FP16soModuleAccesserll
 27,1,38EF34:getParamIndefinite__41wnExtendParamAccesser<3999,9,23999,7,0,0>FP16soModuleAccesserll
@@ -41759,14 +41771,14 @@ CC008000:WGPIPE
 29,1,1120:selectMain__16muAdvSelchrBTaskFi
 29,1,1F38:getNextPos__16muAdvSelchrBTaskFii
 29,1,21F0:storeResult__16muAdvSelchrBTaskFv
-29,1,230C:stepAppearInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
-29,1,2378:stepAppearMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
-29,1,23D8:stepSelectInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
-29,1,266C:stepSelectMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
-29,1,2AD0:stepResultInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
-29,1,2B74:stepResultMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
-29,1,2BA0:stepEndInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
-29,1,2BA4:stepEndMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,230C:mainStepAppearInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,2378:mainStepAppearMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,23D8:mainStepSelectInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,266C:mainStepSelectMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,2AD0:mainStepSelectedInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,2B74:mainStepSelectedMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,2BA0:mainStepZombieInit__16muAdvSelchrBTaskFP16muAdvSelchrBTask
+29,1,2BA4:mainStepZombieMain__16muAdvSelchrBTaskFP16muAdvSelchrBTask
 29,1,2BAC:isSelected__16muAdvSelchrBTaskFv
 29,1,2BD4:_prolog
 29,1,2C1C:_epilog
@@ -44630,10 +44642,10 @@ CC008000:WGPIPE
 41,1,2D494:getOwnerDeactiveTreatType__12wnemSwHolderFv
 41,1,2D49C:deactivateDescendantForce__12wnemSwHolderFv
 41,1,2D4A0:setSituationKind__12wnemSwHolderF13SituationKind
-41,1,2D4A4:action__12wnemSwHolderFi
+41,1,2D4A4:action__12wnemSwHolderFif
 41,1,2D4A8:set2nd__12wnemSwHolderFUc
-41,1,2D4AC:setVisibility__12wnemSwHolderFiUc
-41,1,2D4B0:setVisibilityWhole__12wnemSwHolderFUc
+41,1,2D4AC:setVisibility__12wnemSwHolderFii
+41,1,2D4B0:setVisibilityWhole__12wnemSwHolderFb
 41,1,2D4B4:changeStatus__12wnemSwHolderFi
 41,1,2D4B8:setRate__12wnemSwHolderFf
 41,1,2D4BC:setFrame__12wnemSwHolderFf
@@ -62490,7 +62502,7 @@ CC008000:WGPIPE
 91,1,100C0:__dt__6IpNullFv
 91,1,10100:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 91,1,10104:intrudeLogAttackInfo__9soArticleFv
-91,1,10108:action__9soArticleFi
+91,1,10108:action__9soArticleFif
 91,1,1010C:onDeactivate__6WeaponFv
 91,1,10110:soGetSubKind__6WeaponFv
 91,1,10118:soGetKind__6WeaponFv
@@ -63419,7 +63431,7 @@ CC008000:WGPIPE
 92,1,12840:__dt__6IpNullFv
 92,1,12880:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 92,1,12884:intrudeLogAttackInfo__9soArticleFv
-92,1,12888:action__9soArticleFi
+92,1,12888:action__9soArticleFif
 92,1,1288C:onDeactivate__6WeaponFv
 92,1,12890:soGetSubKind__6WeaponFv
 92,1,12898:soGetKind__6WeaponFv
@@ -64329,7 +64341,7 @@ CC008000:WGPIPE
 93,1,14584:__dt__6IpNullFv
 93,1,145C4:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 93,1,145C8:intrudeLogAttackInfo__9soArticleFv
-93,1,145CC:action__9soArticleFi
+93,1,145CC:action__9soArticleFif
 93,1,145D0:onDeactivate__6WeaponFv
 93,1,145D4:soGetSubKind__6WeaponFv
 93,1,145DC:soGetKind__6WeaponFv
@@ -65383,7 +65395,7 @@ CC008000:WGPIPE
 94,1,1D868:__dt__6IpNullFv
 94,1,1D8A8:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 94,1,1D8AC:intrudeLogAttackInfo__9soArticleFv
-94,1,1D8B0:action__9soArticleFi
+94,1,1D8B0:action__9soArticleFif
 94,1,1D8B4:onDeactivate__6WeaponFv
 94,1,1D8B8:soGetSubKind__6WeaponFv
 94,1,1D8C0:soGetKind__6WeaponFv
@@ -66338,7 +66350,7 @@ CC008000:WGPIPE
 95,1,173C4:__dt__6IpNullFv
 95,1,17404:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 95,1,17408:intrudeLogAttackInfo__9soArticleFv
-95,1,1740C:action__9soArticleFi
+95,1,1740C:action__9soArticleFif
 95,1,17410:onDeactivate__6WeaponFv
 95,1,17414:soGetSubKind__6WeaponFv
 95,1,1741C:soGetKind__6WeaponFv
@@ -67573,7 +67585,7 @@ CC008000:WGPIPE
 96,1,23ADC:__dt__6IpNullFv
 96,1,23B1C:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 96,1,23B20:intrudeLogAttackInfo__9soArticleFv
-96,1,23B24:action__9soArticleFi
+96,1,23B24:action__9soArticleFif
 96,1,23B28:onDeactivate__6WeaponFv
 96,1,23B2C:soGetSubKind__6WeaponFv
 96,1,23B34:soGetKind__6WeaponFv
@@ -68505,7 +68517,7 @@ CC008000:WGPIPE
 97,1,10A6C:__dt__6IpNullFv
 97,1,10AAC:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 97,1,10AB0:intrudeLogAttackInfo__9soArticleFv
-97,1,10AB4:action__9soArticleFi
+97,1,10AB4:action__9soArticleFif
 97,1,10AB8:onDeactivate__6WeaponFv
 97,1,10ABC:soGetSubKind__6WeaponFv
 97,1,10AC4:soGetKind__6WeaponFv
@@ -69300,7 +69312,7 @@ CC008000:WGPIPE
 98,1,14C44:__dt__6IpNullFv
 98,1,14C84:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 98,1,14C88:intrudeLogAttackInfo__9soArticleFv
-98,1,14C8C:action__9soArticleFi
+98,1,14C8C:action__9soArticleFif
 98,1,14C90:soGetSubKind__6WeaponFv
 98,1,14C98:soGetKind__6WeaponFv
 98,1,14CA0:onDeactivate__6WeaponFv
@@ -70185,7 +70197,7 @@ CC008000:WGPIPE
 99,1,107DC:__dt__6IpNullFv
 99,1,1081C:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 99,1,10820:intrudeLogAttackInfo__9soArticleFv
-99,1,10824:action__9soArticleFi
+99,1,10824:action__9soArticleFif
 99,1,10828:soGetSubKind__6WeaponFv
 99,1,10830:soGetKind__6WeaponFv
 99,1,10838:onDeactivate__6WeaponFv
@@ -71032,7 +71044,7 @@ CC008000:WGPIPE
 100,1,131EC:__dt__6IpNullFv
 100,1,1322C:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 100,1,13230:intrudeLogAttackInfo__9soArticleFv
-100,1,13234:action__9soArticleFi
+100,1,13234:action__9soArticleFif
 100,1,13238:onDeactivate__6WeaponFv
 100,1,1323C:soGetSubKind__6WeaponFv
 100,1,13244:soGetKind__6WeaponFv
@@ -71948,7 +71960,7 @@ CC008000:WGPIPE
 101,1,15DAC:__dt__6IpNullFv
 101,1,15DEC:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 101,1,15DF0:intrudeLogAttackInfo__9soArticleFv
-101,1,15DF4:action__9soArticleFi
+101,1,15DF4:action__9soArticleFif
 101,1,15DF8:onDeactivate__6WeaponFv
 101,1,15DFC:soGetSubKind__6WeaponFv
 101,1,15E04:soGetKind__6WeaponFv
@@ -73139,7 +73151,7 @@ CC008000:WGPIPE
 102,1,1BDA8:__dt__6IpNullFv
 102,1,1BDE8:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 102,1,1BDEC:intrudeLogAttackInfo__9soArticleFv
-102,1,1BDF0:action__9soArticleFi
+102,1,1BDF0:action__9soArticleFif
 102,1,1BDF4:onDeactivate__6WeaponFv
 102,1,1BDF8:soGetSubKind__6WeaponFv
 102,1,1BE00:soGetKind__6WeaponFv
@@ -73987,7 +73999,7 @@ CC008000:WGPIPE
 103,1,13150:__dt__6IpNullFv
 103,1,13190:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 103,1,13194:intrudeLogAttackInfo__9soArticleFv
-103,1,13198:action__9soArticleFi
+103,1,13198:action__9soArticleFif
 103,1,1319C:onDeactivate__6WeaponFv
 103,1,131A0:soGetSubKind__6WeaponFv
 103,1,131A8:soGetKind__6WeaponFv
@@ -74770,7 +74782,7 @@ CC008000:WGPIPE
 104,1,12788:__dt__6IpNullFv
 104,1,127C8:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 104,1,127CC:intrudeLogAttackInfo__9soArticleFv
-104,1,127D0:action__9soArticleFi
+104,1,127D0:action__9soArticleFif
 104,1,127D4:onDeactivate__6WeaponFv
 104,1,127D8:soGetSubKind__6WeaponFv
 104,1,127E0:soGetKind__6WeaponFv
@@ -75942,7 +75954,7 @@ CC008000:WGPIPE
 105,1,1828C:__dt__6IpNullFv
 105,1,182CC:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 105,1,182D0:intrudeLogAttackInfo__9soArticleFv
-105,1,182D4:action__9soArticleFi
+105,1,182D4:action__9soArticleFif
 105,1,182D8:onDeactivate__6WeaponFv
 105,1,182DC:soGetSubKind__6WeaponFv
 105,1,182E4:soGetKind__6WeaponFv
@@ -77607,7 +77619,7 @@ CC008000:WGPIPE
 107,1,16614:__dt__6IpNullFv
 107,1,16654:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 107,1,16658:intrudeLogAttackInfo__9soArticleFv
-107,1,1665C:action__9soArticleFi
+107,1,1665C:action__9soArticleFif
 107,1,16660:onDeactivate__6WeaponFv
 107,1,16664:soGetSubKind__6WeaponFv
 107,1,1666C:soGetKind__6WeaponFv
@@ -78570,7 +78582,7 @@ CC008000:WGPIPE
 108,1,10A3C:__dt__6IpNullFv
 108,1,10A7C:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 108,1,10A80:intrudeLogAttackInfo__9soArticleFv
-108,1,10A84:action__9soArticleFi
+108,1,10A84:action__9soArticleFif
 108,1,10A88:onDeactivate__6WeaponFv
 108,1,10A8C:soGetSubKind__6WeaponFv
 108,1,10A94:soGetKind__6WeaponFv
@@ -79352,7 +79364,7 @@ CC008000:WGPIPE
 109,1,11620:__dt__6IpNullFv
 109,1,11660:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 109,1,11664:intrudeLogAttackInfo__9soArticleFv
-109,1,11668:action__9soArticleFi
+109,1,11668:action__9soArticleFif
 109,1,1166C:onDeactivate__6WeaponFv
 109,1,11670:soGetSubKind__6WeaponFv
 109,1,11678:soGetKind__6WeaponFv
@@ -80286,7 +80298,7 @@ CC008000:WGPIPE
 110,1,12A34:__dt__6IpNullFv
 110,1,12A74:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 110,1,12A78:intrudeLogAttackInfo__9soArticleFv
-110,1,12A7C:action__9soArticleFi
+110,1,12A7C:action__9soArticleFif
 110,1,12A80:onDeactivate__6WeaponFv
 110,1,12A84:soGetSubKind__6WeaponFv
 110,1,12A8C:soGetKind__6WeaponFv
@@ -81409,7 +81421,7 @@ CC008000:WGPIPE
 111,1,10D04:__dt__6IpNullFv
 111,1,10D44:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 111,1,10D48:intrudeLogAttackInfo__9soArticleFv
-111,1,10D4C:action__9soArticleFi
+111,1,10D4C:action__9soArticleFif
 111,1,10D50:onDeactivate__6WeaponFv
 111,1,10D54:soGetSubKind__6WeaponFv
 111,1,10D5C:soGetKind__6WeaponFv
@@ -82201,7 +82213,7 @@ CC008000:WGPIPE
 112,1,111F4:__dt__6IpNullFv
 112,1,11234:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 112,1,11238:intrudeLogAttackInfo__9soArticleFv
-112,1,1123C:action__9soArticleFi
+112,1,1123C:action__9soArticleFif
 112,1,11240:onDeactivate__6WeaponFv
 112,1,11244:soGetSubKind__6WeaponFv
 112,1,1124C:soGetKind__6WeaponFv
@@ -83393,7 +83405,7 @@ CC008000:WGPIPE
 113,1,1BD0C:__dt__6IpNullFv
 113,1,1BD4C:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 113,1,1BD50:intrudeLogAttackInfo__9soArticleFv
-113,1,1BD54:action__9soArticleFi
+113,1,1BD54:action__9soArticleFif
 113,1,1BD58:soGetSubKind__6WeaponFv
 113,1,1BD60:soGetKind__6WeaponFv
 113,1,1BD68:notifyEventAddDamage__21soDamageEventObserverFP8soDamageP16soModuleAccesser
@@ -84795,7 +84807,7 @@ CC008000:WGPIPE
 114,1,158FC:__dt__6IpNullFv
 114,1,1593C:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 114,1,15940:intrudeLogAttackInfo__9soArticleFv
-114,1,15944:action__9soArticleFi
+114,1,15944:action__9soArticleFif
 114,1,15948:onDeactivate__6WeaponFv
 114,1,1594C:soGetSubKind__6WeaponFv
 114,1,15954:soGetKind__6WeaponFv
@@ -85908,7 +85920,7 @@ CC008000:WGPIPE
 115,1,170B4:__dt__6IpNullFv
 115,1,170F4:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 115,1,170F8:intrudeLogAttackInfo__9soArticleFv
-115,1,170FC:action__9soArticleFi
+115,1,170FC:action__9soArticleFif
 115,1,17100:soGetSubKind__6WeaponFv
 115,1,17108:soGetKind__6WeaponFv
 115,1,17110:onDeactivate__6WeaponFv
@@ -86346,7 +86358,7 @@ CC008000:WGPIPE
 116,1,26AC:__dt__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<2,64,477,0,0,1,0,8>>Fv
 116,1,2738:__dt__81soAnimCmdControlUnitBuilder<50soAnimCmdControlUnitBuildConfig<1,2,477,0,0,1,0,8>>Fv
 116,1,27C4:__dt__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildConfigDisguise<0,1,281,281,0,1,0,8>>Fv
-116,1,285C:__dt__115soArraySelectHolder<1,36soArrayVector<PC13acAni
+116,1,285C:__dt__115soArraySelectHolder<1,36soArrayVector<PC13acAnimCmdConv,281>,51soSingletonHolder<30soArrayNull<PC13acAnimCmdConv>>>Fv
 116,1,28B8:__dt__52soModuleAccesserBuilder<25ftPokeLizardonBuildConfig>Fv
 116,1,2B58:__dt__66soGlowModuleBuilder<43soGlowModuleBuildConfig<16ftGlowModuleImpl>>Fv
 116,1,2BB4:__dt__66soSlowModuleBuilder<43soSlowModuleBuildConfig<16soSlowModuleImpl>>Fv
@@ -86364,11 +86376,13 @@ CC008000:WGPIPE
 116,1,30B8:__dt__90soArraySelectHolder<1,33soArrayVector<14efScreenHandle,1>,29soArrayNull<14efScreenHandle>>Fv
 116,1,3114:__dt__86soArraySelectHolder<1,31soArrayVector<12soEffectTime,1>,27soArrayNull<12soEffectTime>>Fv
 116,1,3170:__dt__63wnArticleManageModuleBuilder<29ftPokeLizardonArticleMediator,5>Fv
+116,1,31F8:__dt__58wnSelectedArticleMediator<29ftPokeLizardonArticleMediator>Fv
 116,1,3254:__dt__29ftPokeLizardonArticleMediatorFv
 116,1,32C4:__dt__161wnArticleHierarchy<20wnPokeLizardonBreath,5,113wnArticleHierarchy<18wnPokeLizardonRock,2,68wnArticleHierarchy<23wnPokeLizardonRockStone,4,18soInstancePoolRoot>>>Fv
 116,1,3320:__dt__156wnArticlePool<20wnPokeLizardonBreath,5,113wnArticleHierarchy<18wnPokeLizardonRock,2,68wnArticleHierarchy<23wnPokeLizardonRockStone,4,18soInstancePoolRoot>>>Fv
 116,1,339C:__dt__42wnArticleSubPool<20wnPokeLizardonBreath,5>Fv
 116,1,3408:__dt__39wnArticleHolder<20wnPokeLizardonBreath>Fv
+116,1,3468:__dt__20wnPokeLizardonBreathFv
 116,1,37E8:__dt__24soKineticEnergyRotNormalFv
 116,1,3844:__dt__15soKineticEnergyFv
 116,1,3884:__dt__75soAnimCmdControlUnitBuilderUniq<40soAnimCmdControlUnitBuildConfigUniq<4,2>>Fv
@@ -86380,12 +86394,12 @@ CC008000:WGPIPE
 116,1,3ACC:__dt__19soGeneralWorkSimpleFv
 116,1,3B28:__dt__21soGeneralWorkAbstractFv
 116,1,3B68:__dt__106soKineticModuleBuilder<80wnKineticModuleBuildConfigSized<19wnKineticModuleImpl,21soKineticMediatorNull,2>>Fv
-116,1,3C04:__dt__55soInstanceManagerFullProperty<P21soStatusEventObserver>Fv
+116,1,3C04:__dt__49soInstanceManagerFullProperty<P15soKineticEnergy>Fv
 116,1,3C44:__dt__19soKineticModuleImplFv
 116,1,3CA4:__dt__18soStatusModuleImplFv
 116,1,3D28:__dt__38soArrayQueueImpl<18soArrayVector<l,1>>Fv
 116,1,3D88:__dt__77soAnimCmdModuleBuilder<51soAnimCmdModuleBuildConfig<6,19soAnimCmdModuleImpl>>Fv
-116,1,3E10:__dt__18ftFighterBuildDataFv
+116,1,3E10:__dt__53soInstanceManagerFullProperty<20soAnimCmdControlUnit>Fv
 116,1,3E50:__dt__19soAnimCmdModuleImplFv
 116,1,3EBC:__dt__84soWorkManageModuleBuilder<55soWorkManageModuleBuildConfig<22soWorkManageModuleImpl>>Fv
 116,1,3F18:__dt__71soLinkModuleBuilder<48soLinkModuleBuildConfigCap<5,16soLinkModuleImpl>>Fv
@@ -86414,6 +86428,7 @@ CC008000:WGPIPE
 116,1,4C70:__dt__107soResourceModuleBuilder<80soResourceModuleBuildConfig<0,24soResourceIdAccesserImpl,20soResourceModuleImpl>>Fv
 116,1,4CE8:__dt__20soResourceIdAccesserFv
 116,1,4D28:__dt__40wnArticleSubPool<18wnPokeLizardonRock,1>Fv
+116,1,4D88:__dt__68wnArticleHierarchy<23wnPokeLizardonRockStone,4,18soInstancePoolRoot>Fv
 116,1,4DEC:__dt__63wnArticlePool<23wnPokeLizardonRockStone,4,18soInstancePoolRoot>Fv
 116,1,4E4C:__dt__45wnArticleSubPool<23wnPokeLizardonRockStone,4>Fv
 116,1,4EB8:__dt__42wnArticleHolder<23wnPokeLizardonRockStone>Fv
@@ -86475,6 +86490,7 @@ CC008000:WGPIPE
 116,1,69C4:__dt__111soCollisionAttackModuleBuilder<77soCollisionAttackModuleBuildConfig<0,5,2,27soCollisionAttackModuleImpl,5,1,1>>Fv
 116,1,6A48:__dt__74soTeamModuleBuilder<51soTeamModuleBuildConfig<6ftTeam,16soTeamModuleImpl>>Fv
 116,1,6AC0:__dt__14ftTeamIndirectFv
+116,1,6B20:__dt__6ftTeamFv
 116,1,6B7C:__dt__242soMotionModuleBuilder<216soMotionModuleBuildConfig<477,18soMotionModuleImpl,3,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<8>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<5,30soMotionAnimObjCacheModuleImpl>>>Fv
 116,1,6C30:__dt__110soMotionAnimObjCacheModuleBuilder<73soMotionAnimObjCacheModuleBuildConfig<5,30soMotionAnimObjCacheModuleImpl>>Fv
 116,1,6C9C:__dt__83soArraySelectHolder<1,19soArrayVector<Ul,5>,36soSingletonHolder<15soArrayNull<Ul>>>Fv
@@ -86693,6 +86709,7 @@ CC008000:WGPIPE
 116,1,BFF0:__dt__99soKineticEnergyHolder<22ftKineticEnergyGravity,18soTypeListNullType,28soKineticEnergyInitInfo<1,1>>Fv
 116,1,C050:__dt__144soInstancePoolSub<101soInstancePoolInfo<22ftKineticEnergyGravity,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<1,1>>,18soTypeListNullType>Fv
 116,1,C0B0:__dt__370soInstancePool<101soInstancePoolInfo<22ftKineticEnergyGravity,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<1,1>>,223soLineInvertHierarchy<136soTypeList<100soInstancePoolInfo<21ftKineticEnergyMotion,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<0,1>>,18soTypeListNullType>,14soInstancePool,18soInstancePoolRoot,18soTypeListNullType,0>,18soTypeListNullType,1>Fv
+116,1,C120:__dt__25ftKineticEnergyControllerFv
 116,1,C180:__dt__102soKineticEnergyHolder<25ftKineticEnergyController,18soTypeListNullType,28soKineticEnergyInitInfo<2,1>>Fv
 116,1,C1E0:__dt__147soInstancePoolSub<104soInstancePoolInfo<25ftKineticEnergyController,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<2,1>>,18soTypeListNullType>Fv
 116,1,C240:__dt__493soInstancePool<104soInstancePoolInfo<25ftKineticEnergyController,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<2,1>>,343soLineInvertHierarchy<256soTypeList<100soInstancePoolInfo<21ftKineticEnergyMotion,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<0,1>>,137soTypeList<101soInstancePoolInfo<22ftKineticEnergyGravity,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<1,1>>,18soTypeListNullType>>,14soInstancePool,18soInstancePoolRoot,18soTypeListNullType,1>,18soTypeListNullType,2>Fv
@@ -86843,7 +86860,7 @@ CC008000:WGPIPE
 116,1,112D4:__dt__6IpNullFv
 116,1,11314:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 116,1,11318:intrudeLogAttackInfo__9soArticleFv
-116,1,1131C:action__9soArticleFi
+116,1,1131C:action__9soArticleFif
 116,1,11320:onDeactivate__6WeaponFv
 116,1,11324:soGetSubKind__6WeaponFv
 116,1,1132C:soGetKind__6WeaponFv
@@ -88039,7 +88056,7 @@ CC008000:WGPIPE
 117,1,1529C:__dt__6IpNullFv
 117,1,152DC:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 117,1,152E0:intrudeLogAttackInfo__9soArticleFv
-117,1,152E4:action__9soArticleFi
+117,1,152E4:action__9soArticleFif
 117,1,152E8:onDeactivate__6WeaponFv
 117,1,152EC:soGetKind__6WeaponFv
 117,1,152F4:getAttackPowerMulArticle__26soParamCustomizeModuleImplFv
@@ -89164,7 +89181,7 @@ CC008000:WGPIPE
 118,1,13B24:__dt__6IpNullFv
 118,1,13B64:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 118,1,13B68:intrudeLogAttackInfo__9soArticleFv
-118,1,13B6C:action__9soArticleFi
+118,1,13B6C:action__9soArticleFif
 118,1,13B70:onDeactivate__6WeaponFv
 118,1,13B74:soGetSubKind__6WeaponFv
 118,1,13B7C:soGetKind__6WeaponFv
@@ -89983,7 +90000,7 @@ CC008000:WGPIPE
 119,1,13374:__dt__6IpNullFv
 119,1,133B4:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 119,1,133B8:intrudeLogAttackInfo__9soArticleFv
-119,1,133BC:action__9soArticleFi
+119,1,133BC:action__9soArticleFif
 119,1,133C0:onDeactivate__6WeaponFv
 119,1,133C4:soGetSubKind__6WeaponFv
 119,1,133CC:soGetKind__6WeaponFv
@@ -90777,7 +90794,7 @@ CC008000:WGPIPE
 120,1,13A88:__dt__6IpNullFv
 120,1,13AC8:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 120,1,13ACC:intrudeLogAttackInfo__9soArticleFv
-120,1,13AD0:action__9soArticleFi
+120,1,13AD0:action__9soArticleFif
 120,1,13AD4:soGetSubKind__6WeaponFv
 120,1,13ADC:soGetKind__6WeaponFv
 120,1,13AE4:onDeactivate__6WeaponFv
@@ -91671,7 +91688,7 @@ CC008000:WGPIPE
 121,1,145D0:__dt__6IpNullFv
 121,1,14610:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 121,1,14614:intrudeLogAttackInfo__9soArticleFv
-121,1,14618:action__9soArticleFi
+121,1,14618:action__9soArticleFif
 121,1,1461C:onDeactivate__6WeaponFv
 121,1,14620:soGetSubKind__6WeaponFv
 121,1,14628:soGetKind__6WeaponFv
@@ -92657,7 +92674,7 @@ CC008000:WGPIPE
 122,1,18C9C:__dt__6IpNullFv
 122,1,18CDC:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 122,1,18CE0:intrudeLogAttackInfo__9soArticleFv
-122,1,18CE4:action__9soArticleFi
+122,1,18CE4:action__9soArticleFif
 122,1,18CE8:onDeactivate__6WeaponFv
 122,1,18CEC:soGetSubKind__6WeaponFv
 122,1,18CF4:soGetKind__6WeaponFv
@@ -93349,7 +93366,7 @@ CC008000:WGPIPE
 123,1,9944:notifyEventChangeSituation__7ftSonicF13SituationKind13SituationKindP16soModuleAccesser
 123,1,9A60:analyzeSeal__7ftSonicFPv
 123,1,9AC4:notifyEventOnDamage__7ftSonicFP8soDamagebP16soModuleAccesser
-123,1,9B28:onSetMetal__7ftSonicFb
+123,1,9B28:onSetMetal__7ftSonicFbfi
 123,1,9B94:notifyEventChangeMotion__7ftSonicFiiPvP16soModuleAccesser
 123,1,9BC0:notifyEventChangeMotion__21soMotionEventObserverFiiPvP16soModuleAccesser
 123,1,9BC4:getTerritoryParam__25soModuleAccesserBuildDataCFv
@@ -93669,7 +93686,7 @@ CC008000:WGPIPE
 123,1,13E78:__dt__6IpNullFv
 123,1,13EB8:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 123,1,13EBC:intrudeLogAttackInfo__9soArticleFv
-123,1,13EC0:action__9soArticleFi
+123,1,13EC0:action__9soArticleFif
 123,1,13EC4:soGetSubKind__6WeaponFv
 123,1,13ECC:soGetKind__6WeaponFv
 123,1,13ED4:notifyEventGimmick__22soGimmickEventObserverFP18soGimmickEventArgsPi
@@ -95070,7 +95087,7 @@ CC008000:WGPIPE
 125,1,10984:__dt__6IpNullFv
 125,1,109C4:notifyEventChangeCollisionHit__27soCollisionHitEventObserverFiP16soModuleAccesser
 125,1,109C8:intrudeLogAttackInfo__9soArticleFv
-125,1,109CC:action__9soArticleFi
+125,1,109CC:action__9soArticleFif
 125,1,109D0:onDeactivate__6WeaponFv
 125,1,109D4:soGetSubKind__6WeaponFv
 125,1,109DC:soGetKind__6WeaponFv

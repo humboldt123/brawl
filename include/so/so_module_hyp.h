@@ -156,7 +156,11 @@ struct soCatchModuleHyp {
 #endif
     virtual void initInfo();
     virtual void unk1C();
+#ifdef FT_FIGHTER_FIELDS
+    virtual bool unk20(); // HYPOTHESIS: something is caught (processFixPosition tests it with the capture module's unk1C)
+#else
     virtual void unk20();
+#endif
     virtual void unk24();
     virtual void unk28();
     virtual void unk2C();

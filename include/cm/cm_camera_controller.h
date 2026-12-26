@@ -60,10 +60,15 @@ public:
     Rect2D m_stageCameraRange; // 0x128
     Rect2D m_stageDeadRange; // 0x138
     Rect2D m_stageCameraBounds; // 0x148 (HYPOTHESIS: left/right/up/down of the stage camera limit)
-    float unk158;
-    float unk15C;
-    float unk160;
-    float unk164;
+    union {
+        struct {
+            float unk158;
+            float unk15C;
+            float unk160;
+            float unk164;
+        };
+        Rect2D m_unk158; // BYTES: aiMgr::update_cl_blocks copies the four values as one rectangle (left, right, up, down)
+    };
     union {
         char unk168[36];
         struct {

@@ -460,7 +460,7 @@ void ftKirbyStatusUniqProcessFinal::execFixPosItemCallingAll(soModuleAccesser* m
                 curvePos = getCurvePosition(&startPos, &midPos, &targetPos, rate);
                 straightPos = getStraightPosition(&startPos, &targetPos, rate);
                 curvePos.m_z = straightPos.m_z;
-                item->inhaled(1.0f, &curvePos);
+                item->inhaled(&curvePos, 1.0f);
                 if (item->getParam(itValueAccesser::ParamInt(0x5bce)) & 0xc00) {
                     float scale = item->getParam(itValueAccesser::ParamFloat(0xd71));
                     float newScale = scale + rate * (0.5f - scale);
@@ -480,7 +480,7 @@ void ftKirbyStatusUniqProcessFinal::execFixPosItemCallingAll(soModuleAccesser* m
                 }
             } else if (callingTick) {
                 curvePos = soExternalValueAccesser::getPos(item);
-                item->inhaled(1.0f, &curvePos);
+                item->inhaled(&curvePos, 1.0f);
                 callingTick = false;
             }
         }
@@ -787,7 +787,7 @@ void ftKirbyStatusUniqProcessFinal::execFixPosDownNabe(soModuleAccesser* moduleA
                             speed.m_y = soValueAccesser::getConstantFloat(moduleAccesser, 0xfc0, 0);
                             speed.m_z = 0.0f;
                             item->warp(&pos);
-                            item->appear1(0.8f, &Vec3f(speed));
+                            item->appear1(&Vec3f(speed), 0.8f);
                             soLinkModule& link = moduleAccesser->getLinkModule();
                             soEffectModule& effect = moduleAccesser->getEffectModule();
                             effect.req(EfID(0xe60008), &link.getParentModelNodeGlobalPosition(6, u32(0), false), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f, 0, -1);

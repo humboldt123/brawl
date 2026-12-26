@@ -1,3 +1,4 @@
+#define SO_VISIBILITY_WHOLE_BOOL
 #define MT_VEC3F_SCALE_FRESH_REGS
 #define SO_EVENT_OBSERVER_MANAGE_S16
 #define MT_VEC3F_MUL_INLINE
@@ -446,11 +447,11 @@ void Weapon::changeStatus(int statusKind) {
     m_moduleAccesser->getStatusModule().changeStatusRequest(statusKind, m_moduleAccesser);
 }
 
-void Weapon::setVisibilityWhole(u8 visibility) {
+void Weapon::setVisibilityWhole(bool visibility) {
     m_moduleAccesser->getVisibilityModule().setWhole(visibility);
 }
 
-void Weapon::setVisibility(int index, u8 visibility) {
+void Weapon::setVisibility(int index, int visibility) {
     m_moduleAccesser->getVisibilityModule().set(index, visibility);
 }
 

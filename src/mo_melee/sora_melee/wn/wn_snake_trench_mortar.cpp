@@ -1,3 +1,4 @@
+#define SO_VISIBILITY_WHOLE_BOOL
 #define SO_EVENT_OBSERVER_DTOR_INLINE
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: the muzzle direction is copied as an aggregate (word moves), see mt_vector.h
 #define SO_ARTICLE_EVENT_OBSERVER_FULL // BYTES: the 16-byte article event observer with its out-of-line constructor (so/article/so_article.h)

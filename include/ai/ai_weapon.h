@@ -97,7 +97,7 @@ public:
                          Vec3f* pos, float radius, s8 excludedTeam);
     // MATCH-ONLY: native callers consume the result set through this entry point.
     aiWeapon* enum_searched() __attribute__((never_inline));
-    aiWeapon* near_searched(Vec2f* pos);
+    aiWeapon* near_searched(Vec3f* pos);
     aiWeapon* getWeapon(u32 objId);
 };
 static_assert(sizeof(aiWeaponMgr) == 0x1920, "Class is wrong size!");

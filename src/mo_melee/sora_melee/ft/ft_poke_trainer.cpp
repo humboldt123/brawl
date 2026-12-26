@@ -548,11 +548,7 @@ struct ftPokeTrainerRawPos {
     int z;
 };
 
-struct ftPokeTrainerPosEvent : soLinkEventArgs {
-    Vec3f m_pos;
-    ftPokeTrainerPosEvent(int kind) : soLinkEventArgs(kind) { }
-    ftPokeTrainerPosEvent(int kind, const Vec3f& pos) : soLinkEventArgs(kind), m_pos(pos) { }
-};
+#include <ft/poke/ft_poke_trainer_pos_event.h>
 
 // Event kinds sent to the Pokemon through the link module (nodes).
 struct ftPokeTrainerLinkEvent : soLinkEventArgs {
@@ -1232,7 +1228,7 @@ template bool soArticleMediatorImpl<ftPokeTrainerArticleList, ftPokeTrainer>::sh
 template <u32 DataNum, typename T, typename TransitionConfig>
 soMotionModuleBuilder<soMotionModuleBuildConfig<DataNum, T, 0, 1, TransitionConfig, soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> > >::~soMotionModuleBuilder() { }
 
-typedef soMotionModuleBuildConfig<3, soMotionModuleImpl, 0, 1, soTransitionModuleBuildConfig<wnMotionTransitionTypeList>, soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> > ftPokeTrainerMBallMotionConfig;
+typedef soMotionModuleBuildConfig<3, soMotionModuleImpl, 0, 1, soTransitionModuleBuildConfig<soTypeList<soIntToType<1>, soTypeListNullType> >, soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> > ftPokeTrainerMBallMotionConfig;
 typedef soMotionModuleBuildConfig<19, soMotionModuleImpl, 0, 1, soTransitionModuleBuildConfig<wnMotionTransitionTypeList>, soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> > ftPokeTrainerFinalMotionConfig;
 template soMotionModuleBuilder<ftPokeTrainerMBallMotionConfig>::~soMotionModuleBuilder();
 // HYPOTHESIS: the Final Smash motion list is the same shape with 19 entries. The map truncates its transition argument.

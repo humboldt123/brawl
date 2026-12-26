@@ -12,16 +12,19 @@ class soDamage;
 // HYPOTHESIS: meaning of the fields.
 struct wnFoxLandMasterParam {
     float unk0; // horizontal acceleration per unit of stick on the ground
-    u8 unk4[0x4];
+    float unk4;
     float unk8; // horizontal deceleration on the ground without stick input
     float unkC; // horizontal acceleration per unit of stick in the air
-    u8 unk10[0x4];
+    float unk10;
     float unk14; // horizontal deceleration in the air without stick input
-    u8 unk18[0xC];
+    float unk18;
+    float unk1C;
+    s32 unk20;
     float unk24; // speed below which the tread attacks are cleared in status 1
     float unk28; // tread attack power per unit of speed in status 1
     float unk2C; // vertical speed threshold of the tread attacks in the air statuses
-    u8 unk30[0x8];
+    s32 unk30;
+    float unk34;
     float unk38; // frames of the life counter per unit of scale (HYPOTHESIS)
     float unk3C; // life counter reduction per unit of (1 + scale)
     float unk40; // scales the attack power of a collision hit
@@ -29,21 +32,21 @@ struct wnFoxLandMasterParam {
     float unk48; // speed at or above which motion 10 starts
     float unk4C; // speed at or above which motion 9 starts
     s32 unk50;   // work int 0x10000006 level at or below which effect 0 starts
-    u8 unk54[0x4];
+    s32 unk54;
     float unk58; // upper bound of work float 0x11000001
     float unk5C; // vertical speed added at the jump while work flag 0x12000003 is set
     float unk60; // vertical speed added at the jump otherwise, while falling
     float unk64; // horizontal speed limit at the jump
     float unk68; // vertical speed above which the jump clamps it
     float unk6C; // gravity added in the air while the vertical speed is at most unk74 (status 0x23, HYPOTHESIS)
-    u8 unk70[4];
+    s32 unk70;
     float unk74;
     float unk78;
-    u8 unk7C[4];
+    float unk7C;
     float unk80; // horizontal speed limit in the air
     float unk84; // gravity of the Landmaster kinetic mode 0x23
     float unk88; // falling speed limit
-    u8 unk8C[4];
+    float unk8C;
     float unk90; // work float 0x11000001 increase per frame outside status 6
     float unk94; // vertical speed threshold of the faster decrease in status 6
     float unk98; // faster decrease of work float 0x11000001
@@ -140,7 +143,7 @@ public:
     virtual ~wnFoxLandMasterGroundModuleImpl();
     // The ground-module unit owns the constructor and this method (it moves the collision's vertices with the node).
     void updateVtxFromNode(u32 mode);
-#ifdef WN_FOX_LAND_MASTER_GROUND_UNIT
+#if defined(WN_FOX_LAND_MASTER_GROUND_UNIT) || defined(WN_FOX_LAND_MASTER_UNIT)
     // HYPOTHESIS: the table that makes the collision vertices follow model nodes (two entry lists, one per facing).
     struct VtxNode {
         u32 m_vtxIndex;
@@ -166,9 +169,13 @@ struct wnFoxLandMasterData {
     s32 m_resGroupNo;
     u8 unk4[0x30];
     const wnFoxLandMasterParam* m_param; // +0x34
-    u32 m_hitData;                       // +0x38
-    u32 unk3C;
-    u32 unk40;
+    void* m_virtualNodeData;             // +0x38
+    soSet<soCollisionHitData>* m_hitData; // +0x3C
+#if defined(WN_FOX_LAND_MASTER_GROUND_UNIT) || defined(WN_FOX_LAND_MASTER_UNIT)
+    const wnFoxLandMasterGroundModuleImpl::VtxNodeData* m_vtxNodeData; // +0x40
+#else
+    const void* m_vtxNodeData; // +0x40
+#endif
     s32 unk44;
     s32 unk48;
     s32 unk4C;
@@ -179,19 +186,56 @@ public:
     explicit wnFoxLandMasterParamAccesser(const wnFoxLandMasterParam* param) :
         wnExtendParamAccesser<3999, 45, 23999, 5, 0, 0>(33) {
         // Float slots skip the five integer parameters (0x20, 0x30, 0x50, 0x54, 0x70).
-        static const u16 kFloatOff[45] = {
-            0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C, 0x24, 0x28, 0x2C, 0x34, 0x38, 0x3C, 0x40, 0x44, 0x48, 0x4C,
-            0x58, 0x5C, 0x60, 0x64, 0x68, 0x6C, 0x74, 0x78, 0x7C, 0x80, 0x84, 0x88, 0x8C, 0x90, 0x94, 0x98, 0x9C, 0xA0,
-            0xA4, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8, 0xBC, 0xC0, 0xC4
-        };
-        for (int i = 0; i < 45; ++i) {
-            m_floats[i] = reinterpret_cast<const float*>(reinterpret_cast<const u8*>(param) + kFloatOff[i]);
-        }
-        m_ints[0] = reinterpret_cast<const s32*>(reinterpret_cast<const u8*>(param) + 0x20);
-        m_ints[1] = reinterpret_cast<const s32*>(reinterpret_cast<const u8*>(param) + 0x30);
-        m_ints[2] = reinterpret_cast<const s32*>(reinterpret_cast<const u8*>(param) + 0x50);
-        m_ints[3] = reinterpret_cast<const s32*>(reinterpret_cast<const u8*>(param) + 0x54);
-        m_ints[4] = reinterpret_cast<const s32*>(reinterpret_cast<const u8*>(param) + 0x70);
+        m_floats[0] = &param->unk0;
+        m_floats[1] = &param->unk4;
+        m_floats[2] = &param->unk8;
+        m_floats[3] = &param->unkC;
+        m_floats[4] = &param->unk10;
+        m_floats[5] = &param->unk14;
+        m_floats[6] = &param->unk18;
+        m_floats[7] = &param->unk1C;
+        m_floats[8] = &param->unk24;
+        m_floats[9] = &param->unk28;
+        m_floats[10] = &param->unk2C;
+        m_floats[11] = &param->unk34;
+        m_floats[12] = &param->unk38;
+        m_floats[13] = &param->unk3C;
+        m_floats[14] = &param->unk40;
+        m_floats[15] = &param->unk44;
+        m_floats[16] = &param->unk48;
+        m_floats[17] = &param->unk4C;
+        m_floats[18] = &param->unk58;
+        m_floats[19] = &param->unk5C;
+        m_floats[20] = &param->unk60;
+        m_floats[21] = &param->unk64;
+        m_floats[22] = &param->unk68;
+        m_floats[23] = &param->unk6C;
+        m_floats[24] = &param->unk74;
+        m_floats[25] = &param->unk78;
+        m_floats[26] = &param->unk7C;
+        m_floats[27] = &param->unk80;
+        m_floats[28] = &param->unk84;
+        m_floats[29] = &param->unk88;
+        m_floats[30] = &param->unk8C;
+        m_floats[31] = &param->unk90;
+        m_floats[32] = &param->unk94;
+        m_floats[33] = &param->unk98;
+        m_floats[34] = &param->unk9C;
+        m_floats[35] = &param->unkA0;
+        m_floats[36] = &param->unkA4;
+        m_floats[37] = &param->unkA8;
+        m_floats[38] = &param->unkAC;
+        m_floats[39] = &param->unkB0;
+        m_floats[40] = &param->unkB4;
+        m_floats[41] = &param->unkB8;
+        m_floats[42] = &param->unkBC;
+        m_floats[43] = &param->unkC0;
+        m_floats[44] = &param->unkC4;
+        m_ints[0] = &param->unk20;
+        m_ints[1] = &param->unk30;
+        m_ints[2] = &param->unk50;
+        m_ints[3] = &param->unk54;
+        m_ints[4] = &param->unk70;
     }
 #ifdef WN_FOX_LAND_MASTER_UNIT
     virtual ~wnFoxLandMasterParamAccesser();
@@ -249,23 +293,42 @@ template <>
 class wnInstanceHolder<wnFoxLandMasterShell, wnFoxLandMasterShellKindInfo, soIntToType<0> > {
 public:
     virtual ~wnInstanceHolder() { }
-    // HYPOTHESIS: the owner's kind pair sits at the end of Weapon, and the shell data is the fighter's weapon record.
+    // Built from the owner's kind pair and heap module, and the shell data of the owner's fighter kind.
+#ifdef WN_FOX_LAND_MASTER_UNIT
+    wnInstanceHolder(soModuleAccesser* acc) :
+        m_instance(0,
+                   wnArticleBuildInfo(reinterpret_cast<const wnArticleKindInfo*>(
+                                          &dynamic_cast<Weapon&>(acc->getStageObject()).getKindInfo()),
+                                      &acc->getHeapModule()),
+                   g_ftCommonDataAccesser.getWeaponData<wnFoxLandMasterShellData>(
+                       ownerFighterKind(dynamic_cast<Weapon&>(acc->getStageObject())), &DataFlag(false).value)) { }
+#else
+    // BYTES: the fighter units need the body too: its casts place Weapon's type information in their .data.
     wnInstanceHolder(soModuleAccesser* acc) : m_instance(0, shellInfo(acc), shellData(acc)) { }
+#endif
     wnFoxLandMasterShell* getEnergy() { return &m_instance; }
 private:
+#ifndef WN_FOX_LAND_MASTER_UNIT
     static wnArticleBuildInfo shellInfo(soModuleAccesser* acc) {
-        Weapon* owner = &dynamic_cast<Weapon&>(*acc->m_stageObject);
+        Weapon* owner = &dynamic_cast<Weapon&>(acc->getStageObject());
         wnArticleBuildInfo info;
-        info.kindInfo = reinterpret_cast<const wnArticleKindInfo*>(reinterpret_cast<u8*>(owner) + 0xC4);
-        info.heapModule = static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule);
+        info.kindInfo = reinterpret_cast<const wnArticleKindInfo*>(&owner->getKindInfo());
+        info.heapModule = &acc->getHeapModule();
         return info;
     }
     static const wnFoxLandMasterShellData* shellData(soModuleAccesser* acc) {
-        Weapon* owner = &dynamic_cast<Weapon&>(*acc->m_stageObject);
+        Weapon* owner = &dynamic_cast<Weapon&>(acc->getStageObject());
         bool resourceGroup = false;
-        return g_ftCommonDataAccesser.getWeaponData<wnFoxLandMasterShellData>(
-            *reinterpret_cast<const s32*>(reinterpret_cast<u8*>(owner) + 0xC8), &resourceGroup);
+        return g_ftCommonDataAccesser.getWeaponData<wnFoxLandMasterShellData>(owner->getKindInfo().subKind, &resourceGroup);
     }
+#endif
+    // HYPOTHESIS: a one-byte object built for the call, as in the Toad's spore holder (wn/peach/wn_peach_kinopio.h).
+    struct DataFlag {
+        bool value;
+        DataFlag(bool v) : value(v) { }
+    };
+    // BYTES: by value, so the kind is read right after the first cast.
+    static s32 ownerFighterKind(const Weapon& weapon) { return weapon.getKindInfo().subKind; }
     wnFoxLandMasterShell m_instance;
 };
 
@@ -294,17 +357,15 @@ typedef soArticleMediatorImpl<wnFoxLandMasterShellPoolList, soTypeListNullType, 
                               soTypeListNullType>
     wnFoxLandMasterArticleMediator;
 
-#ifndef WN_FOX_LAND_MASTER_UNIT
 // HYPOTHESIS: the builder keeps the mediator in a soSelectInstanceHolder (as the Kinopio and Wario units model it).
-template <>
-class soSelectInstanceHolder<wnFoxLandMasterArticleMediator, soArticleMediatorNull> {
-    wnFoxLandMasterArticleMediator m_mediator;
+template <class Mediator>
+class soSelectInstanceHolder<Mediator, soArticleMediatorNull> {
+    Mediator m_mediator;
 public:
     soSelectInstanceHolder(soModuleAccesser* acc) : m_mediator(acc) { }
     ~soSelectInstanceHolder() { }
     soArticleMediator* getMediator() { return &m_mediator; }
 };
-#endif
 
 // HYPOTHESIS: source spelling. The module map names soGenerateArticleManageModuleBuilder over this config, and the
 // config's argument is the article mediator. The module keeps a list of two article slots for the one shell.
@@ -319,32 +380,18 @@ template <class BC>
 class soGenerateArticleManageModuleBuilder {
     soArrayVector<soArticle*, BC::ArticleCount> m_articles;
     soArrayVector<soArticleEventObserver, BC::ArticleCount> m_observers;
-#ifndef WN_FOX_LAND_MASTER_UNIT
     // The fighter unit's teardown tests the holder and then the mediator for null (two checks on one address), as
     // the Kinopio builder does; the map's config argument is longer than the mediator type alone.
     soSelectInstanceHolder<typename BC::MediatorType, soArticleMediatorNull> m_mediator;
-#else
-    typename BC::MediatorType m_mediator;
-#endif
     soGenerateArticleManageModuleImpl m_module;
 public:
-#ifndef WN_FOX_LAND_MASTER_UNIT
     soGenerateArticleManageModuleBuilder(soModuleAccesser* acc) :
         m_articles(0), m_observers(BC::ArticleCount, 0), m_mediator(acc),
         m_module(acc, &m_articles, m_mediator.getMediator(), &m_observers) { }
-#else
-    soGenerateArticleManageModuleBuilder(soModuleAccesser* acc) :
-        m_articles(0), m_observers(BC::ArticleCount, 0), m_mediator(acc),
-        m_module(acc, &m_articles, &m_mediator, &m_observers) { }
-#endif
     // BYTES: the weapon builder destructor calls this one out of line.
     ~soGenerateArticleManageModuleBuilder() WN_FOX_LAND_MASTER_UNIT_OUTLINE { }
     void* getModule() { return &m_module; }
-#ifndef WN_FOX_LAND_MASTER_UNIT
     soArticleMediator* getMediator() { return m_mediator.getMediator(); }
-#else
-    soArticleMediator* getMediator() { return &m_mediator; }
-#endif
 };
 
 typedef soGenerateArticleManageModuleBuildConfig<wnFoxLandMasterArticleMediator> wnFoxLandMasterArticleBuildConfig;
@@ -459,8 +506,7 @@ public:
                                          soModuleAccesser* moduleAccesser);
 private:
     wnFoxLandMasterParamAccesser m_paramAccesser; // +0x4874
-    // HYPOTHESIS: the constructor hands this storage to a module. It is not constructed on its own.
-    u8 m_tail[0x1B0];
+    nw4r::math::MTX34 m_virtualNodeMtx[9]; // +0x4964: the model module's virtual nodes (not constructed)
 };
 
 static_assert(sizeof(wnWeaponBuilder<wnFoxLandMasterModuleAccesserBuildConfig>) == 0x4864,

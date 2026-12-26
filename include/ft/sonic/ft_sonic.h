@@ -80,7 +80,7 @@ public:
     virtual void notifyEventChangeSituation(SituationKind kind, SituationKind prevKind, soModuleAccesser* moduleAccesser);
     virtual void analyzeSeal(void* seal);
     virtual void notifyEventOnDamage(soDamage* damage, bool unk, soModuleAccesser* moduleAccesser);
-    virtual void onSetMetal(bool metal);
+    virtual void onSetMetal(bool metal, float health, int frames);
     virtual void notifyEventChangeMotion(int motionKind, int prevMotionKind, void* motionData, soModuleAccesser* moduleAccesser);
     // The hooks the article mediator calls to start an article of the pool (HYPOTHESIS: names follow the module map).
     static bool activeArticle(wnSonicGimmickJump* weapon, soModuleAccesser* acc);

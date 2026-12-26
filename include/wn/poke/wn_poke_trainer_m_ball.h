@@ -6,6 +6,7 @@
 #include <wn/wn_weapon_builder.h>
 #include <wn/wn_extend_param_accesser.h>
 #include <wn/wn_anim_cmd_full_property.h>
+#include <wn/wn_anim_cmd_null_stack.h>
 #include <wn/wn_inside_event_all_units.h>
 #include <wn/zelda/wn_szerosuit_status_builder.h>
 #include <so/so_array.h>
@@ -73,17 +74,39 @@ class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<1, 2, 3, 0, 0,
     u32 unk10;                                                                       // +0x10
     soAnimCmdAddressPackArraySeparate m_pack;                                        // +0x14
     soAnimCmdInterpreter m_interpreter;                                              // +0x30
-    static soArrayNull<acCmdInterpreterStackData>* getNullStack() {
-        return soSingletonHolder<soArrayNull<acCmdInterpreterStackData> >::getInstance();
-    }
 public:
-    soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2) :
+    soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2, const ftResetSlot& slot = ftResetSlot()) :
         m_table((const acAnimCmdConv**)data0, BC::Capacity),
         m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
                (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
         m_interpreter(ftGetManageId(acc),
-                      ftInterpreterStack(getNullStack()),
-                      BC::UnitId, BC::InterpMode, 1.0f, ftAddressOf((u8)0)) {
+                      ftNullStackWithReset<acCmdInterpreterStackData>(slot, 0),
+                      BC::UnitId, BC::InterpMode, 1.0f, &slot.value) {
+        soAttributeFlag attr(BC::AttrMask);
+        soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
+        acc->getAnimCmdModule().registInterpreter(unit, attr);
+    }
+    ~soAnimCmdControlUnitBuilder() { }
+};
+
+// BYTES: the reset-mode slot of thread 0 is a defaulted temporary as well: MWCC gives such temporaries the higher stack slots, in thread
+// order, and the inlined box of the general builder would come after the slot of the stackless thread 1.
+template <>
+class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<0, 1, 9, 0, 0, 0, 0, 2> > {
+    typedef soAnimCmdControlUnitBuildConfig<0, 1, 9, 0, 0, 0, 0, 2> BC;
+    typedef soArrayVector<acCmdInterpreterStackData, BC::StackCapacity> StackT;
+    soAnimCmdFirstMember<soArrayContractibleTable<const acAnimCmdConv*> > m_table;                       // +0
+    u32 unk10;                                                                                             // +0x10
+    soArraySelectHolder<1, StackT, soSingletonHolder<soArrayNull<acCmdInterpreterStackData> > > m_stack; // +0x14
+    soAnimCmdAddressPackArraySeparate m_pack;
+    soAnimCmdInterpreter m_interpreter;
+public:
+    soAnimCmdControlUnitBuilder(soModuleAccesser* acc, void* data0, void* data1, void* data2, const ftResetSlot& slot = ftResetSlot()) :
+        m_table((const acAnimCmdConv**)data0, BC::Capacity),
+        m_stack(),
+        m_pack(&m_table.m_member, (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull,
+               (soArrayFixed<const acAnimCmdConv*>*)g_soAnimCmdAddrArrayNull),
+        m_interpreter(ftGetManageId(acc), ftInterpreterStack(m_stack.get()), BC::UnitId, BC::InterpMode, 1.0f, (slot.value = 0, &slot.value)) {
         soAttributeFlag attr(BC::AttrMask);
         soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
         acc->getAnimCmdModule().registInterpreter(unit, attr);
@@ -97,7 +120,7 @@ public:
         InsideEventManageModuleBuildConfig;
     typedef wnAllInsideEventManageModuleTypes InsideEventManageModuleTypes;
     typedef soModelModuleBuildConfig<7, 0, soModelModuleImpl> ModelModuleBuildConfig;
-    typedef soMotionModuleBuildConfig<3, soMotionModuleImpl, 0, 1, soTransitionModuleBuildConfig<wnMotionTransitionTypeList>,
+    typedef soMotionModuleBuildConfig<3, soMotionModuleImpl, 0, 1, soTransitionModuleBuildConfig<soTypeList<soIntToType<1>, soTypeListNullType> >,
                                       soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> >
         MotionModuleBuildConfig;
     typedef soCollisionAttackModuleBuildConfigNull CollisionAttackModuleBuildConfig;
@@ -130,32 +153,29 @@ public:
 
 class wnPokeTrainerMBall : public wnWeaponBuilder<wnPokeTrainerMBallModuleAccesserBuildConfig> {
 public:
-    // HYPOTHESIS: field grouping follows copies; field meanings remain unknown.
+    // HYPOTHESIS: the field meanings follow the uses in this unit.
     class BallInfo {
     public:
-        struct { u32 unk0, unk4; } unk0;
-        u32 unk8;
-        struct { u32 unk0, unk4; } unkc;
-        u32 unk14;
+        Vec3f unk0;  // +0x0: where the orbit starts
+        Vec3f unkc;  // +0xC: the target position (updateRebirth)
         Vec3f unk18; // +0x18: the node position (updateNodeSRT)
         Vec3f unk24; // +0x24: the node rotation (updateNodeSRT)
         u32 unk30;
         u32 unk34;
-        float unk38;
+        float unk38; // +0x38: the progress along the orbit, 0 to 1
     };
     class ParticleInfo {
     public:
-        struct { u32 unk0, unk4; } unk0;
-        u32 unk8;
+        Vec3f unk0;  // +0x0: where the orbit starts
         Vec3f unkc;  // +0xC: the node position (updateNodeSRT)
         Vec3f unk18; // +0x18: the node rotation (updateNodeSRT)
-        float unk24;
-        u32 unk28;
-        u32 unk2c;
-        u32 unk30;
-        u32 unk34;
+        float unk24; // +0x24: the horizontal offset of the orbit
+        int unk28;   // +0x28: the frame counter (updateInfo)
+        int unk2c;
+        int unk30;   // +0x30: the effect handle
+        int unk34;   // +0x34: the link event that asks the trainer for the end position
         u32 unk38;
-        float unk3c;
+        float unk3c; // +0x3C: the progress along the orbit, 0 to 1
     };
 private:
     const wnPokeTrainerMBallParam* m_param;           // +0x17D8
@@ -171,6 +191,10 @@ public:
     virtual void onDeactivate();
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData,
                                          soModuleAccesser* moduleAccesser);
+    virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObject, int unk4);
+    void activate(int founderTaskId, int linkTaskId, u32 resourceId, int state, bool unk5, Vec3f* pos);
+    // The caller copies the four vectors. HYPOTHESIS: the position of the float parameter.
+    void shoot(Vec3f pos, Vec3f startPos, Vec3f secondPos, Vec3f secondStartPos, bool isSecond, bool unk6, float scale);
     void updateInfo();
     void updateInfoFixPosition();
     void updateRebirth();

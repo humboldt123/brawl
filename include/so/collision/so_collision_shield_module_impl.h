@@ -37,7 +37,11 @@ public:
 	virtual bool isShield(u32, u32 collisionShieldGroupIndex) SO_INTERFACE_PURE;
 	virtual void setStatus(u32, u32, u32) SO_INTERFACE_PURE;
 	virtual void setStatusAll(u32, u32) SO_INTERFACE_PURE;
+#ifdef FT_FIGHTER_FIELDS
+	virtual bool isTurn(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE; // BYTES: notifyEventCollisionAttack compares the result unmasked
+#else
 	virtual u8 isTurn(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE;
+#endif
 	virtual u8 isFront(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE;
 	virtual bool isHop(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE;
 	virtual float getHopAngle(u32 collisionShieldGroupIndex) const SO_INTERFACE_PURE;
@@ -121,7 +125,11 @@ public:
 	virtual bool isShield(u32, u32 collisionShieldGroupIndex);
 	virtual void setStatus(u32, u32 status, u32 collisionShieldGroupIndex);
 	virtual void setStatusAll(u32 status, u32 collisionShieldGroupIndex);
+#ifdef FT_FIGHTER_FIELDS
+	virtual bool isTurn(u32 collisionShieldGroupIndex) const; // BYTES: notifyEventCollisionAttack compares the result unmasked
+#else
 	virtual u8 isTurn(u32 collisionShieldGroupIndex) const;
+#endif
 	virtual u8 isFront(u32 collisionShieldGroupIndex) const;
 	virtual bool isHop(u32 collisionShieldGroupIndex) const;
 	virtual float getHopAngle(u32 collisionShieldGroupIndex) const;

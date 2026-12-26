@@ -12,6 +12,7 @@
 #define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: the builder destructors expand the empty param customize module destructor
 #define WN_PARAM_ACCESSER_INLINE_DTOR // BYTES: the article destructor expands the empty soParamAccesser base destructor
 #define WN_FOX_LAND_MASTER_UNIT
+#define SO_DAMAGE_OBSERVER_GENERIC_BASE // BYTES: the constructor expands the damage observer base
 #define WN_ANIMCMD_UNIT5_SELECT
 #define WN_WEAPON_NO_COMMON_ENERGIES
 #define WN_WEAPON_BUILDER
@@ -38,6 +39,7 @@
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/fox/wn_fox_blaster.h>
 #include <wn/fox/wn_fox_land_master.h>
+#include <wn/fox/wn_fox_land_master_status_uniq_process_common.h>
 #include <wn/wn_extend_param_accesser.h>
 #include <so/so_module_accesser.h>
 #include <so/link/so_link_module_impl.h>
@@ -58,20 +60,6 @@
 #include <types.h>
 
 
-
-// BYTES: the article destructor expands the damage observer base (it deregisters from the event manager).
-static inline void removeDamageObserver(soEventObserver<soDamageEventObserver>* observer, s16 manageId) {
-    if (soEventSystem::getInstance()->getInstanceManager().isContain(manageId) == true) {
-        soEventSystem::getInstance()->getManager(observer->m_manageID)->eraseObserver(observer->m_unitID, observer->m_sendID);
-    }
-    observer->m_sendID = -1;
-    observer->m_manageID = -1;
-}
-template <>
-inline soEventObserver<soDamageEventObserver>::~soEventObserver() {
-    removeDamageObserver(this, m_manageID);
-}
-inline soDamageEventObserver::~soDamageEventObserver() { }
 
 // BYTES: the builder destructors expand these empty base destructors to nothing.
 inline soTeam::~soTeam() { }
@@ -287,13 +275,24 @@ void wnWeaponBuilder<wnFoxLandMasterModuleAccesserBuildConfig>::deactivateDescen
     wnDeactivateArticleDescendants(m_modules.m_generateArticleBuilder);
 }
 
+// TODO: same operations as the original; the parameter accesser's pointers and the status table differ in registers and
+// order. The original keeps the zero stores of uniqProcs[4] to [9], MWCC removes all but the last one here.
 wnFoxLandMaster::wnFoxLandMaster(s32 articleId, const wnArticleBuildInfo& info, const wnFoxLandMasterData* data) :
     wnWeaponBuilder<wnFoxLandMasterModuleAccesserBuildConfig>(
         "FoxLandMaster", articleId, info,
         wnModuleAccesserBuildData(33, data, info.getHeapModule()->getInstanceHeap(), static_cast<Heaps::HeapType>(0x1F),
                                   info.getHeapModule()->getNWMotionInstanceHeap(), static_cast<u8>(data->m_resGroupNo), -1,
                                   &m_paramAccesser, 0, 0, data->unk4C, 0, 0, data->unk44, data->unk48)),
+    soDamageEventObserver(static_cast<soEventManager&>(m_moduleAccesser->getEventManageModule()).getManageId(), -1),
     m_param(data->m_param), m_paramAccesser(data->m_param) {
+    soStatusUniqProcess* uniqProcs[10] = { };
+    for (int i = 0; i < 9; i++) {
+        uniqProcs[i] = &g_wnFoxLandMasterStatusUniqProcessCommon;
+    }
+    m_moduleAccesser->getStatusModule().addRangeUniqProc(uniqProcs, 10);
+    m_moduleAccesser->getModelModule().initVirtualNode(0, 200, 9, data->m_virtualNodeData, static_cast<Matrix*>(m_virtualNodeMtx));
+    m_moduleAccesser->getCollisionHitModule().add(data->m_hitData, 0);
+    dynamic_cast<wnFoxLandMasterGroundModuleImpl&>(m_moduleAccesser->getGroundModule()).setGrColIndexData(data->m_vtxNodeData);
     Weapon::deactivate(false);
 }
 
@@ -312,9 +311,6 @@ public:
     StageObject* m_stageObject;
 };
 
-// TODO: only the float literal addressing differs. The original reads all literals through one pool base register. The
-// `static const` offset table in wnFoxLandMasterParamAccesser's constructor (wn_fox_land_master.h) switches the literal
-// pooling off for the whole file; with written-out assignments there this function matches.
 // HYPOTHESIS: the fourth parameter is the heap type of the ground collision (it is passed straight to
 // constructGrCollision); the header's older name for it was `life`.
 void wnFoxLandMaster::activate(int founderTaskId, int resourceId, int team, Vec3f* __restrict pos, float lr, float scale,

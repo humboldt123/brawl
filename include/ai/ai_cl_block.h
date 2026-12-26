@@ -28,7 +28,13 @@ static_assert(sizeof(tag_AiClJointList) == 0x20, "Class is wrong size!");
 // One floor segment of the stage as the CPU AI sees it (the AI keeps an array of these in aiMgr).
 // HYPOTHESIS: layout recovered from the aiMgr block searches only.
 struct AiClBlock {
-    clAABBox2D m_box;   // 0x00: the bounds of the block (min x, min y, max x, max y)
+    union {
+        clAABBox2D m_box; // 0x00: the bounds of the block (min x, min y, max x, max y)
+        struct {
+            Vec2f m_min;  // 0x00: the same as two corners
+            Vec2f m_max;  // 0x08
+        };
+    };
     float m_unk10;      // 0x10: HYPOTHESIS: a horizontal speed (aiInput::md_chase_sub compares it with aiStat::m_speed)
     float m_unk14;      // 0x14: HYPOTHESIS: a vertical speed or slope (aiStat::set_floor_info tests < -0.01)
     Vec2f m_edgeL;      // 0x18: left end of the walkable surface

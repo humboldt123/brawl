@@ -46,7 +46,7 @@ void aiEnemyMgr::update() {
     }
 
     if (g_aiMgr->m_stageKind == Stages::Madein) {
-        stMadeinAiData* data = reinterpret_cast<stMadeinAiData*>(aiMgr::getMadeinAiData(false));
+        stMadeinAiData* data = aiMgr::getMadeinAiData(false);
         if (data != NULL) {
             switch (data->m_game) {
             case 6: // Narase: the three party crackers.

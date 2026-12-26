@@ -19,6 +19,7 @@ class IpHuman;
 class grCollision;
 class grCollisionJoint;
 class grCollisionLine;
+struct stMadeinAiData;
 
 // One row of the AI "refer" parameter table (0x36 rows of 0x20 bytes).
 // Field names follow the aiParam getters that read them.
@@ -50,10 +51,18 @@ struct aiChrIdx {
 
 // One danger zone: an axis-aligned box that the CPUs avoid (see aiMgr::setDangerZone).
 struct aiDangerZone {
-    float m_minX;
-    float m_minY;
-    float m_maxX;
-    float m_maxY;
+    union {
+        struct {
+            float m_minX;
+            float m_minY;
+            float m_maxX;
+            float m_maxY;
+        };
+        struct {
+            Vec2f m_min;
+            Vec2f m_max;
+        };
+    };
     int m_team;            // -1 = no team (set when the zone is registered, see setDangerTeam)
 };
 static_assert(sizeof(aiDangerZone) == 0x14, "Class is wrong size!");
@@ -82,14 +91,11 @@ public:
     aiStat* m_stat;                     // 0xF8: the aiStat of each character slot (NumChrs, plus one for the enemies)
     aiWeaponMgr* m_weaponMgr;           // 0xFC
     aiEnemyMgr* m_enemyMgr;             // 0x100
-    u8 m_unk104;                        // 0x104: the four records of 0xC bytes whose first byte CrearWork clears
-    char unk105[0xB];
-    u8 m_unk110;                        // 0x110
-    char unk111[0xB];
-    u8 m_unk11C;                        // 0x11C
-    char unk11D[0xB];
-    u8 m_unk128;                        // 0x128
-    char unk129[0xB];
+    // 0x104: HYPOTHESIS: four records of 0xC bytes; CrearWork clears their first byte in a loop.
+    struct {
+        u8 m_unk0;
+        char unk1[0xB];
+    } m_unk104[4];
     void* m_unk134;                     // 0x134: the third part of the common AI pac (pacCmnRegist); cleared by the constructor
     aiReferPar* m_referPar;             // 0x138: the 0x36 rows of the refer parameter table
     void* m_systemPar;                  // 0x13C: aiSystemPar
@@ -186,10 +192,10 @@ public:
     static bool isReady();
     static bool isReadyUpdate();
     static bool isSmallMap();
-    static char* getMadeinAiData(bool includePreparation);
+    static stMadeinAiData* getMadeinAiData(bool includePreparation);
     static aiStat* get_aiStat(const aiChrIdx* idx);
     static aiStat* get_aiStatFinal(); // BYTES: aiInput::update calls it without loading the manager
-    void removePlayer(aiChrIdx* idx);
+    void removePlayer(const aiChrIdx* idx);
     static void setAdventureMd(u32 md);
 
     int getCpuType(int player);

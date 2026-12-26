@@ -1426,7 +1426,7 @@ public:
             u8 unk138_7 : 1;
 #ifdef FT_FIGHTER_FIELDS
             u8 unk139_0 : 1; // HYPOTHESIS: enables the damage rumble notification.
-            u8 unk139_1 : 1; // HYPOTHESIS: skips ground crush check for one frame in checkDead.
+            u8 unk139_1 : 1; // HYPOTHESIS: counts as crushed by the ground in the next checkDead.
             u8 : 6;
             u8 unk13A[2];
 #else
@@ -1436,25 +1436,13 @@ public:
     };
     ftOutsideEventPresenter m_outsideEventPresenter;
 #ifdef FT_FIGHTER_FIELDS
-    // HYPOTHESIS: bones whose animation a held item's partial motion cancels, with one factor per axis; filled by
-    // postInitialize and handed to the motion module.
-    struct PartialCancelNode {
-        int m_nodeId;
-        float m_rateX;
-        float m_rateY;
-        float m_rateZ;
-        void setRate(float x, float y, float z) {
-            m_rateX = x;
-            m_rateY = y;
-            m_rateZ = z;
-        }
-    };
-    struct PartialCancelNodeSet {
-        int m_count;
-        PartialCancelNode* m_nodes;
-    };
-    PartialCancelNode m_partialCancelNodes[4]; // 0x14C
-    PartialCancelNodeSet m_partialCancelNodeSet; // 0x18C
+    // HYPOTHESIS: partial cancel nodes of the motion module and the offset of each (filled by postInitialize).
+    struct {
+        int unk0;
+        Vec3f unk4;
+    } unk14C[4];
+    int unk18C; // number of entries of unk14C; the motion module gets the address of this pair
+    void* unk190;
 #else
     char _332[72];
 #endif
@@ -1580,7 +1568,7 @@ public:
 #endif
     virtual void touchItem(soLinkTouchItemEventArgs*);
     virtual bool setMetal(bool setStatus, float health, int unk3);
-    virtual void onSetMetal(bool);
+    virtual void onSetMetal(bool setStatus, float health, int frames); // HYPOTHESIS: setMetal forwards all three arguments
 #ifdef FT_MODULE_BUILDER
     virtual void onHitReflector(soModuleAccesser* moduleAccesser, bool) { }
 #else
@@ -1610,6 +1598,9 @@ public:
     virtual void notifyEventCollisionAttackFighter(float, soCollisionLog*, soModuleAccesser*) { }
 #elif defined(FT_MODULE_BUILDER)
     virtual void notifyEventCollisionAttackFighter(soCollisionLog*, soModuleAccesser*) { }
+#elif defined(FT_FIGHTER_FIELDS)
+    // HYPOTHESIS: notifyEventCollisionAttack forwards its power, log and accesser.
+    virtual void notifyEventCollisionAttackFighter(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
 #else
     virtual void notifyEventCollisionAttackFighter(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
 #endif

@@ -171,13 +171,13 @@ void wnemSwHolder::deactivateDescendantForce() { }
 
 void wnemSwHolder::setSituationKind(SituationKind) { }
 
-void wnemSwHolder::action(int) { }
+void wnemSwHolder::action(int, float) { }
 
 void wnemSwHolder::set2nd(u8) { }
 
-void wnemSwHolder::setVisibility(int, u8) { }
+void wnemSwHolder::setVisibility(int, int) { }
 
-void wnemSwHolder::setVisibilityWhole(u8) { }
+void wnemSwHolder::setVisibilityWhole(bool) { }
 
 void wnemSwHolder::changeStatus(int) { }
 
