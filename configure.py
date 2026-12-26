@@ -3295,7 +3295,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/ft/ft_dedede_status_uniq_process_special_nspit.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_dedede_status_uniq_process_special_neat.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_dedede_status_uniq_process_special_nswallow.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/wn/wn_dedede_starmissile.cpp", cflags=cflags_rel + ["-DFT_MODULE_BUILDER"]),
+            Object(Matching, "mo_melee/sora_melee/wn/wn_dedede_starmissile.cpp", cflags=cflags_rel + ["-DFT_MODULE_BUILDER"]),
             Object(Matching, "mo_melee/sora_melee/wn/wn_dedede_starmissile_status_uniq_process.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ft/ft_lucario_status_uniq_process_special_n.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_lucario_aura_ball.cpp", cflags=cflags_rel + ["-DFT_MODULE_BUILDER"]),
