@@ -1,9 +1,20 @@
 // BYTES: the unit's own classes are defined ahead of every other header (class definition order decides the order of the
 // vtables and RTTI in .data: the five status vtables follow the article and module classes' in the original).
+#define SO_CONTROLLER_MODULE_BEFORE_ANIMCMD
 #include <ft/samus/ft_samus_status_uniq_process_special_n.h>
-#include <ft/ft_common_data_accesser.h>
+#include <so/so_null.h>
+#include <so/kinetic/so_kinetic_energy.h>
+#include <gf/gf_task.h>
+#include <so/controller/so_controller_module_impl.h>
+#include <so/status/so_status_event_presenter.h>
+#include <so/turn/so_turn_event_presenter.h>
 #include <ft/ft_controller_module_impl.h>
+#define SO_ACC_FWD
 #include <ft/ft_kinetic_energy.h>
+#undef SO_ACC_FWD
+#include <so/collision/so_collision_hit_event_presenter.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <ft/ft_common_data_accesser.h>
 #include <ft/kirby/ft_kirby_copy_ability_id_converter.h>
 #include <ft/samus/ft_samus_data.h>
 #include <so/article/so_generate_article_manage_module.h>

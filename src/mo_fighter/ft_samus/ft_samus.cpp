@@ -100,11 +100,11 @@ ftClassInfoImpl<Fighter_Samus, ftSamus> g_ftClassInfoSamus;
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the repeated ones are the null placeholders of the
 // unused status ranges.
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_75C4;
-extern soStatusUniqProcess lbl_27_bss_75E4;
-extern soStatusUniqProcess lbl_27_bss_75F4;
-extern soStatusUniqProcess lbl_27_bss_75D4;
-extern soStatusUniqProcess lbl_27_bss_7604;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialNStart;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialNHold;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialNFire;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialAirNStart;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialAirNFire;
 }
 
 // ---- the article holders --------------------------------------------------------------------------------------------
@@ -143,11 +143,11 @@ ftSamus::ftSamus(s32 entryId,
     processes[1] = &g_ftSamusStatusUniqProcessSpecialS;
     processes[2] = &g_ftSamusStatusUniqProcessSpecialHi;
     processes[4] = &g_ftSamusStatusUniqProcessFinal;
-    processes[5] = &lbl_27_bss_75C4;
-    processes[6] = &lbl_27_bss_75E4;
-    processes[8] = &lbl_27_bss_75F4;
-    processes[9] = &lbl_27_bss_75D4;
-    processes[10] = &lbl_27_bss_7604;
+    processes[5] = &g_ftSamusStatusUniqProcessSpecialNStart;
+    processes[6] = &g_ftSamusStatusUniqProcessSpecialNHold;
+    processes[8] = &g_ftSamusStatusUniqProcessSpecialNFire;
+    processes[9] = &g_ftSamusStatusUniqProcessSpecialAirNStart;
+    processes[10] = &g_ftSamusStatusUniqProcessSpecialAirNFire;
     processes[11] = &g_ftSamusStatusUniqProcessSpecialGroundLw;
     processes[12] = &g_ftSamusStatusUniqProcessSpecialAirLw;
     processes[14] = &g_ftSamusStatusUniqProcessSpecialGroundLw;

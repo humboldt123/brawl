@@ -83,11 +83,11 @@ ftClassInfoImpl<Fighter_Kirby, ftKirby> g_ftClassInfoKirby;
 extern "C" {
 extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialNAttack;
 extern soStatusUniqProcess g_ftLinkStatusUniqProcessSpecialBow;
-extern soStatusUniqProcess lbl_27_bss_75C4;
-extern soStatusUniqProcess lbl_27_bss_75D4;
-extern soStatusUniqProcess lbl_27_bss_75E4;
-extern soStatusUniqProcess lbl_27_bss_75F4;
-extern soStatusUniqProcess lbl_27_bss_7604;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialNStart;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialAirNStart;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialNHold;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialNFire;
+extern soStatusUniqProcess g_ftSamusStatusUniqProcessSpecialAirNFire;
 extern soStatusUniqProcess g_ftYoshiStatusUniqProcessSpecialNSwallow;
 extern soStatusUniqProcess g_ftPikachuStatusUniqProcessSpecialThunderJolt;
 extern soStatusUniqProcess g_ftLucasStatusUniqProcessSpecialN;
@@ -291,11 +291,11 @@ ftKirby::ftKirby(s32 entryId,
     processes[153] = &g_ftLucarioStatusUniqProcessSpecialN;
     processes[154] = &g_ftLucarioStatusUniqProcessSpecialN;
     processes[155] = &g_ftLucarioStatusUniqProcessSpecialN;
-    processes[157] = &lbl_27_bss_75C4;
-    processes[158] = &lbl_27_bss_75E4;
-    processes[160] = &lbl_27_bss_75F4;
-    processes[161] = &lbl_27_bss_75D4;
-    processes[162] = &lbl_27_bss_7604;
+    processes[157] = &g_ftSamusStatusUniqProcessSpecialNStart;
+    processes[158] = &g_ftSamusStatusUniqProcessSpecialNHold;
+    processes[160] = &g_ftSamusStatusUniqProcessSpecialNFire;
+    processes[161] = &g_ftSamusStatusUniqProcessSpecialAirNStart;
+    processes[162] = &g_ftSamusStatusUniqProcessSpecialAirNFire;
     processes[163] = &g_ftKoopaStatusUniqProcessBreath;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 174);
 
