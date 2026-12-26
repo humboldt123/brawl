@@ -32,10 +32,17 @@ struct soAreaContactLog {
     int unk8;
     u8 m_category;  // 0x0C soAreaData::Category of the owner of the other area
     u8 unkD;
+#ifdef SO_AREA_MODULE_IMPL_FULL
+    s8 unkE;    // HYPOTHESIS: height of the other area above this one, clamped to a byte
+    u8 unkF;
+    float unk10; // HYPOTHESIS: offset between the centres of the two areas
+    float unk14;
+#else
     u8 unkE;
     u8 unkF;
     int unk10;
     int unk14;
+#endif
 };
 static_assert(sizeof(soAreaContactLog) == 0x18, "Class is wrong size!");
 
@@ -65,7 +72,12 @@ public:
     virtual void addArea(soSet<soAreaData>*);
     virtual void setWhole(bool);
     virtual gfArea::Group getGroup(u32 index);
+#ifdef SO_TERRITORY_MODULE_IMPL_UNIT
+    // BYTES: setEnable forwards its int flag unchanged through this slot.
+    virtual void enableArea(int, int, int);
+#else
     virtual void enableArea(int, bool, int);
+#endif
     virtual bool isEnableArea(int);
     virtual void resetArea(int);
     virtual void setAreaTargetGroupMask(u32 index, u32 mask);

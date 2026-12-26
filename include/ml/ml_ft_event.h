@@ -6,6 +6,7 @@
 #include <gm/gm_global_record.h>
 
 class gmGlobalModeMelee;
+class stOperatorFighterRebirth;
 class stOperatorInfo;
 class stOperatorRule;
 
@@ -13,7 +14,9 @@ class mlFtEvent : public ftOutsideEventObserver {
 public:
     // HYPOTHESIS: the match settings, set from g_GameGlobal->m_modeMelee and by setCondition.
     gmGlobalModeMelee* m_condition;
-    char unk10[0x1C];
+    // The operators that bring a fallen fighter back, per player (adFtEvent::notifyEventDead sets their time and starts
+    // them).
+    stOperatorFighterRebirth* m_operatorRebirths[MAX_PLAYERS];
     // HYPOTHESIS: the match operators that receive the cursor/loupe states and the knockouts.
     stOperatorInfo* m_operatorInfo;
     stOperatorRule* m_operatorRule;

@@ -22,4 +22,7 @@ struct hkMotionState {
 
     void initMotionState(const hkVector4& position, const hkQuaternion& rotation);
     const hkTransform& getTransform() const { return m_transform; }
+#ifdef HK_CALC_TIM_INFO_ACCESSORS // opt-in with hkSweptTransformUtil::calcTimInfo (map name, 0x80313514)
+    const hkSweptTransform& getSweptTransform() const { return m_sweptTransform; }
+#endif
 };

@@ -643,7 +643,11 @@ public:
     void fn_800D8AAC();
     // isReceivedRuleMasterRule in the map; mangled name unknown.
     bool fn_800D8D60();
+#if defined(MU_SELCHAR_UNIT_DECLS) && !defined(MU_WIFI_INTERFACE_TASK_INTERNAL)
+    int getTeamColor(int index); // BYTES: the callers compare the full word
+#else
     u8 getTeamColor(int index);
+#endif
     u8 getAssignedTeamColor(int index);
     u8 getAssignedCpuLevel(int index);
     u8 getAssignedHomerunRule();
@@ -702,6 +706,8 @@ public:
     wchar_t* getMyShortComment(int index, wchar_t* comment);
     // HYPOTHESIS: argument and result types follow the original register accesses.
     int getNetworkErrorLevel();
+    int getMeleeMenuSeq(int playerAreaNo); // the menu step of the player in the area
+    int isCloseMatching();
     int _getNetworkErrorLevel();
     int selectRandomNetCharKind(u64 accepted);
     bool isCompleteCloseMatchingAllNode();

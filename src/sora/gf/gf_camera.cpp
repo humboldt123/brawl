@@ -1,6 +1,7 @@
 #define MT_VEC3F_SCALE_FRESH_REGS
 #define MT_VEC3F_MUL_INLINE
 #include <gf/gf_camera.h>
+#include <gf/gf_draw.h>
 #include <gf/gf_heap_manager.h>
 #include <gm/gm_global.h>
 #include <mt/mt_matrix.h>
@@ -62,7 +63,7 @@ static inline float cameraVectorLength(const Vec3f& v) {
 
 // The transform mask names the supplied inputs. Derive the missing camera basis and angles.
 void gfCamera::calc() {
-    u16 flags = m_transformFlag.m_mask;
+    int flags = m_transformFlag.m_mask;
     if (!(flags & 4)) {
         if (flags & 0x20) {
             Vec3f forward(0.0f, 0.0f, -1.0f);
@@ -77,15 +78,27 @@ void gfCamera::calc() {
             flags |= 4;
         }
     }
-    if (!(flags & 2)) m_centerPos = m_targetPos - m_direction * unkCC;
-    if (!(flags & 1)) m_targetPos = m_centerPos + m_direction * unkCC;
-    if (!(flags & 0x80)) { Vec3f delta = m_targetPos - m_centerPos; unkCC = cameraVectorLength(delta); }
+    if (!(flags & 2)) {
+        m_centerPos = m_targetPos - m_direction * unkCC;
+        flags |= 2;
+    }
+    if (!(flags & 1)) {
+        m_targetPos = m_centerPos + m_direction * unkCC;
+        flags |= 1;
+    }
+    if (!(flags & 0x80)) {
+        Vec3f delta;
+        delta = m_targetPos - m_centerPos;
+        unkCC = cameraVectorLength(delta);
+        flags |= 0x80;
+    }
     if (!(flags & 0x20)) {
         float value = m_direction.m_y / cameraVectorLength(m_direction);
         if (value > 1.0f) value = 1.0f;
         if (value < -1.0f) value = -1.0f;
         m_rot.m_x = asin(value);
         m_rot.m_y = atan2(-m_direction.m_x, -m_direction.m_z);
+        flags |= 0x20;
     }
     if (!(flags & 0x10)) {
         if (flags & 8) {
@@ -102,11 +115,13 @@ void gfCamera::calc() {
             rotation.mulVec(&right, &m_0x90);
             m_0x90.normalize();
         }
+        flags |= 0x10;
     }
     if (!(flags & 8)) {
         m_up.m_x = m_0x90.m_y * m_direction.m_z - m_0x90.m_z * m_direction.m_y;
         m_up.m_y = m_0x90.m_z * m_direction.m_x - m_0x90.m_x * m_direction.m_z;
         m_up.m_z = m_0x90.m_x * m_direction.m_y - m_0x90.m_y * m_direction.m_x;
+        flags |= 8;
     }
     if (!(flags & 0x40)) {
         Vec3f right(1.0f, 0.0f, 0.0f);
@@ -248,13 +263,42 @@ void gfCamera::setFromNwCameraAllParam(nw4r::g3d::Camera* camera) {
     m_aspect = camera->ref().projAspect;
 }
 
+// Draws the target position as an axis cross: y green, x red, z blue.
+void gfCamera::renderDebug() {
+    Matrix view(true);
+    nw4r::math::_MTX34& viewData = view;
+    viewData = m_viewMatrix;
+    Vec3f target;
+    target = m_targetPos;
+    setGX();
+    gfDrawSetVtxPosColorPrimEnvironment();
+    GXSetZMode(1, GX_LEQUAL, 1);
+    GXLoadPosMtxImm(view.m, GX_PNMTX0);
+    GXSetCurrentMtx(GX_PNMTX0);
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+    float size = 10.0f;
+    Vec3f position = target;
+    GXBegin(GX_LINES, GX_VTXFMT1, 6);
+    WGPIPE.f = position.m_x; WGPIPE.f = position.m_y + size; WGPIPE.f = position.m_z; WGPIPE.ui = 0x00FF00FF;
+    WGPIPE.f = position.m_x; WGPIPE.f = position.m_y - size; WGPIPE.f = position.m_z; WGPIPE.ui = 0x00FF00FF;
+    WGPIPE.f = position.m_x + size; WGPIPE.f = position.m_y; WGPIPE.f = position.m_z; WGPIPE.ui = 0xFF0000FF;
+    WGPIPE.f = position.m_x - size; WGPIPE.f = position.m_y; WGPIPE.f = position.m_z; WGPIPE.ui = 0xFF0000FF;
+    WGPIPE.f = position.m_x; WGPIPE.f = position.m_y; WGPIPE.f = position.m_z + size; WGPIPE.ui = 0x0000FFFF;
+    WGPIPE.f = position.m_x; WGPIPE.f = position.m_y; WGPIPE.f = position.m_z - size; WGPIPE.ui = 0x0000FFFF;
+}
+
 void gfCamera::calcProjection3Dto2D(Vec3f* world, Vec2f* screen) {
     Mtx44 projection, transposed;
     if (m_projectionType == Projection_Perspective) C_MTXPerspective(projection, m_fovY * 57.29578f, m_aspect, m_near, m_far);
     else C_MTXOrtho(projection, 224.0f, -224.0f, -320.0f, 320.0f, m_near, m_far);
     fn_8003F898(projection, transposed);
     Matrix view(reinterpret_cast<Matrix*>(m_view));
-    struct Position4 { float x, y, z, w; } position = {world->m_x, world->m_y, world->m_z, 1.0f};
+    struct Position4 { float x, y, z, w; } position;
+    position.x = world->m_x; position.y = world->m_y; position.z = world->m_z; position.w = 1.0f;
     view.mulPos(reinterpret_cast<const Vec3f*>(&position), reinterpret_cast<Vec3f*>(&position));
     float invW = 1.0f / (transposed[0][3] * position.x + transposed[1][3] * position.y + transposed[2][3] * position.z + transposed[3][3]);
     screen->m_x = ((transposed[0][0] * position.x + transposed[1][0] * position.y + transposed[2][0] * position.z + transposed[3][0]) * invW + 1.0f) * 0.5f * m_viewportWidth;
@@ -267,15 +311,18 @@ bool gfCamera::isClipIn(const ClipSphere* sphere) {
     Vec3f position(sphere->center.m_x, sphere->center.m_y, sphere->center.m_z), viewPosition;
     bool inside = false;
     reinterpret_cast<Matrix*>(m_view)->mulPos(&position, &viewPosition);
-    float x, depth, tanX, tanY, secY, radius;
-    double depthWide = __fabs(viewPosition.m_z);
-    double xWide = __fabs(viewPosition.m_x);
+    double depthWide, xWide;
+    float x, depth, tanX, tanY, secY, radius, secX;
+    xWide = __fabs(viewPosition.m_x);
+    depthWide = __fabs(viewPosition.m_z);
     tanX = m_tanHalfFovX;
+    secX = m_secHalfFovX;
     radius = sphere->radius;
     depth = depthWide;
-    tanY = m_tanHalfFovY; secY = m_secHalfFovY;
+    tanY = m_tanHalfFovY;
+    secY = m_secHalfFovY;
     x = xWide;
-    if (!(tanX * depth + radius * m_secHalfFovX < x)) {
+    if (!(tanX * depth + radius * secX < x)) {
         double yWide = __fabs(viewPosition.m_y);
         float y = yWide;
         if (!(tanY * depth + radius * secY < y)) inside = true;
@@ -286,18 +333,24 @@ bool gfCamera::isClipInAll(const ClipSphere* sphere) {
     Vec3f position(sphere->center.m_x, sphere->center.m_y, sphere->center.m_z), viewPosition;
     bool inside = false;
     reinterpret_cast<Matrix*>(m_view)->mulPos(&position, &viewPosition);
-    float x, depth, tanX, tanY, secY, radius;
-    double depthWide = __fabs(viewPosition.m_z);
-    double xWide = __fabs(viewPosition.m_x);
-    tanX = m_tanHalfFovX;
+    float margin, x, y, viewX, viewY, depth, tanX, tanY, secY, radius, secX;
+    const double& depthWide = __fabs(viewPosition.m_z);
+    viewX = viewPosition.m_x;
+    double xWide = __fabs(viewX);
+    secX = m_secHalfFovX;
     radius = sphere->radius;
+    tanX = m_tanHalfFovX;
     depth = depthWide;
-    tanY = m_tanHalfFovY; secY = m_secHalfFovY;
     x = xWide;
-    if (!(radius * m_secHalfFovX + x >= tanX * depth)) {
-        double yWide = __fabs(viewPosition.m_y);
-        float y = yWide;
-        if (!(radius * secY + y >= tanY * depth)) inside = true;
+    tanY = m_tanHalfFovY;
+    secY = m_secHalfFovY;
+    margin = radius * secX;
+    if (!(margin + x >= tanX * depth)) {
+        viewY = viewPosition.m_y;
+        double yWide = __fabs(viewY);
+        y = yWide;
+        margin = radius * secY;
+        if (!(margin + y >= tanY * depth)) inside = true;
     }
     return inside;
 }
@@ -305,15 +358,18 @@ u8 gfCamera::getClipOutStatus(const ClipSphere* sphere) {
     Vec3f position(sphere->center.m_x, sphere->center.m_y, sphere->center.m_z), viewPosition;
     reinterpret_cast<Matrix*>(m_view)->mulPos(&position, &viewPosition);
     u8 result = 0;
-    float x, depth, tanX, tanY, secY, radius;
-    double depthWide = __fabs(viewPosition.m_z);
-    double xWide = __fabs(viewPosition.m_x);
+    double depthWide, xWide;
+    float x, depth, tanX, tanY, secY, radius, secX;
+    xWide = __fabs(viewPosition.m_x);
+    depthWide = __fabs(viewPosition.m_z);
     tanX = m_tanHalfFovX;
+    secX = m_secHalfFovX;
     radius = sphere->radius;
     depth = depthWide;
-    tanY = m_tanHalfFovY; secY = m_secHalfFovY;
+    tanY = m_tanHalfFovY;
+    secY = m_secHalfFovY;
     x = xWide;
-    if (tanX * depth + radius * m_secHalfFovX < x) result |= 1;
+    if (tanX * depth + radius * secX < x) result |= 1;
     double yWide = __fabs(viewPosition.m_y);
     float y = yWide;
     if (tanY * depth + radius * secY < y) result |= 2;
@@ -340,7 +396,7 @@ gfCameraManager* gfCameraManager::getManager() {
 gfCameraManager::gfCameraManager() {
     // Publish before init(): camera initialization itself queries the manager.
     lbl_8059FFC0 = this;
-    if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) setAspectRatio(0);
+    if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen == 1) setAspectRatio(0);
     else setAspectRatio(1);
     for (int i = 0; i < 6; ++i) m_cameras[i].init();
     m_cameras[4].m_projectionType = gfCamera::Projection_Orthogonal;
@@ -353,7 +409,27 @@ void gfCameraManager::setAspectRatio(int mode) {
     m_aspectCorrection = lbl_805A0098->aspectCorrection;
     m_aspectRatio = aspect;
     float effective = aspect * lbl_805A0098->aspectCorrection;
-    m_cameras[0].m_aspect = effective; m_cameras[1].m_aspect = effective;
-    m_cameras[2].m_aspect = effective; m_cameras[3].m_aspect = effective;
-    m_cameras[4].m_aspect = effective; m_cameras[5].m_aspect = effective;
+    for (int i = 0; i < 6; ++i) m_cameras[i].m_aspect = effective;
+}
+// Map name: gfProjection. Projects a world position to 640x480 screen coordinates, origin at the top left.
+extern "C" void fn_8001A194(int index, const Vec3f* world, Vec3f* screen) {
+    gfCamera* camera = &gfCameraManager::getManager()->m_cameras[index];
+    Mtx44 projection, transposed;
+    if (camera->m_projectionType == gfCamera::Projection_Perspective)
+        C_MTXPerspective(projection, 57.29578f * camera->m_fovY, camera->m_aspect, camera->m_near, camera->m_far);
+    else C_MTXOrtho(projection, 224.0f, -224.0f, -320.0f, 320.0f, camera->m_near, camera->m_far);
+    fn_8003F898(projection, transposed);
+    Matrix view(true);
+    nw4r::math::_MTX34& viewData = view;
+    viewData = camera->m_viewMatrix;
+    Vec3f position(world->m_x, world->m_y, world->m_z);
+    view.mulPos(&position, &position);
+    float clipX = transposed[0][0] * position.m_x + transposed[1][0] * position.m_y + transposed[2][0] * position.m_z + transposed[3][0];
+    float clipY = transposed[0][1] * position.m_x + transposed[1][1] * position.m_y + transposed[2][1] * position.m_z + transposed[3][1];
+    float clipZ = transposed[0][2] * position.m_x + transposed[1][2] * position.m_y + transposed[2][2] * position.m_z + transposed[3][2];
+    float clipW = transposed[0][3] * position.m_x + transposed[1][3] * position.m_y + transposed[2][3] * position.m_z + transposed[3][3];
+    float invW = 1.0f / clipW;
+    screen->m_x = (clipX * invW + 1.0f) * 320.0f;
+    screen->m_y = (1.0f - clipY * invW) * 240.0f;
+    screen->m_z = clipZ * invW;
 }

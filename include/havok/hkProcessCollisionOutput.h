@@ -3,6 +3,9 @@
 #include <havok/hkContactPoint.h>
 #include <havok/hkGskCache.h>
 #include <havok/hkCdPoint.h>
+#ifdef HK_TOI_INFO_BLOCK_COPY
+#include <havok/hkContactPointMaterial.h>
+#endif
 
 struct hkAgentEntry;
 
@@ -27,10 +30,14 @@ struct hkProcessCollisionData {
         hkReal unk24;             // 0x3034 not identified
         hkGskCache m_gskCache;    // 0x3038
         // 0x3044 properties of the impact, copied into the time-of-impact event. HYPOTHESIS: the names.
+#ifdef HK_TOI_INFO_BLOCK_COPY // opt-in: one record, which a copy of the whole info moves as two words
+        hkContactPointMaterial m_properties; // 0x3044
+#else
         u32 m_properties;         // 0x3044
         u16 m_propertiesB;        // 0x3048
         u8 m_propertiesC;         // 0x304A
         u8 m_propertiesD;         // 0x304B
+#endif
     };
 
     // Potential contacts (0x3050). HYPOTHESIS: the names; the agent3 process functions append the first of the
@@ -41,9 +48,12 @@ struct hkProcessCollisionData {
         hkAgentEntry* m_agentEntry;       // 0x04
         void* m_agentData;                // 0x08
     };
+    // The buffer itself is a local of hkAgent1nMachine_Process (0x1008 bytes), which welds the collected points.
     struct PotentialInfo {
         ContactRef* m_firstFreePotentialContact;             // 0x00
         hkProcessCdPoint** m_firstFreeRepresentativeContact; // 0x04
+        hkProcessCdPoint* m_representativeContacts[256];     // 0x08
+        ContactRef m_potentialContacts[256];                 // 0x408
     };
 
     hkProcessCdPoint* m_firstFreeContactPoint; // 0x0000

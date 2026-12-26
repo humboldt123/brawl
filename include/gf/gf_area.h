@@ -59,6 +59,24 @@ public:
     u32 m_id;
     u32 m_teamId;
     ShapeType m_shapeType;
+#ifdef SO_AREA_MODULE_IMPL_FULL
+    // The area module reads the category of the owner as a signed bit field of the whole word.
+    union {
+        struct {
+            u8 m_isDrawFill : 1;
+            u8 m_unk1C_6 : 1;
+            u8 m_isNoDraw : 1;
+            u8 m_isRegist : 1;
+            u8 m_unk1C_lo : 4;
+            u8 m_group;
+            char _0x1E[2];
+        };
+        struct {
+            int _0x1C : 24;
+            int m_category : 8; // soAreaData::Category
+        };
+    };
+#else
     // HYPOTHESIS: flag meanings from the constructor, debug drawing and registration.
     u8 m_isDrawFill : 1;
     u8 m_unk1C_6 : 1;
@@ -67,6 +85,7 @@ public:
     u8 m_unk1C_lo : 4;
     u8 m_group;
     char _0x1E[2];
+#endif
     Vec2f m_pos;
     gfAreaEventReciver* m_eventReciver;
     clAABBox2D m_aabBox;

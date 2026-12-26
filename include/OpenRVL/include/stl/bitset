@@ -3,6 +3,11 @@
 
 #include <types.h>
 #include <MEM.h>
+#ifdef SQ_ADVENTURE_IMPL
+extern "C" int fprintf(void* file, const char* format, ...);
+extern "C" void abort();
+extern "C" char __files[]; // stderr is the third file, 0x50 bytes each
+#endif
 
 template <size_t N>
 struct bit_width {
@@ -54,7 +59,40 @@ namespace std {
         bitset<N> operator<<(size_t pos) const;
         bitset<N> operator>>(size_t pos) const;
 
+#ifdef SQ_ADVENTURE_IMPL
+        // Opt-in for the units that index a bit set (the call goes through the library's reference class).
+        class reference {
+            friend class bitset;
+
+        public:
+            operator bool() const { return m_set->test(m_pos); }
+
+        private:
+            reference(bitset* set, size_t pos) : m_set(set), m_pos(pos) { }
+
+            bitset* m_set;
+            size_t m_pos;
+        };
+        reference operator[](size_t pos) { return reference(this, pos); }
+#endif
     };
+
+#ifdef SQ_ADVENTURE_IMPL
+    inline void __msl_error(const char* const message) {
+        fprintf(__files + 0xA0, message);
+        abort();
+    }
+
+    template <size_t N>
+    bool bitset<N>::test(size_t pos) const {
+        if (pos >= N) {
+            __msl_error("index out of range of bitset::test");
+        }
+        size_t i = pos / (sizeof(size_t) * 8);
+        size_t mask = 1 << (pos % (sizeof(size_t) * 8));
+        return m_bits[i] & mask;
+    }
+#endif
 
     template <size_t N>
     bitset<N> operator&(const bitset<N>& lhs, const bitset<N>& rhs);

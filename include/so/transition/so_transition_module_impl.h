@@ -14,6 +14,9 @@ public:
 
     // BYTES: out-of-line copy constructor (so_general_term.cpp); defined elsewhere in the REL.
     soGeneralTerm(const soGeneralTerm& other);
+#ifdef SO_MOTION_MODULE_IMPL_PART2_UNIT
+    explicit soGeneralTerm(const soArrayContractibleTable<acCmdArgConv>& args) : m_animCmdTable(args) { }
+#endif
 #ifdef SO_TEMPLATE_WEAK_775AC
     // HYPOTHESIS: names. The argument list is the anim cmd table without its first element (the term word).
     acCmdArg getArg(int index) const;
@@ -148,8 +151,15 @@ public:
         operator soAttributeFlag() { return soAttributeFlag(m_mask); }
     };
 
+#ifdef SO_MOTION_MODULE_IMPL_PART2_UNIT
+    // The default term enables its high bit while retaining the other flag bits.
+    soTransitionTerm() : m_flags(1), m_targetKind(0), m_generalTermIndex(-1) { }
+    u8 m_flags : 1;
+    u8 : 7;
+#else
     u8 m_flags;
     u8 _pad01;
+#endif
     u16 m_targetKind;
     s16 m_generalTermIndex;
     u8 _pad06[2];

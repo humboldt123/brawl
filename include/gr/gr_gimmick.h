@@ -21,10 +21,11 @@ struct grGimmickMotionPathData {
 
     float m_motionRatio;
     char m_index;
-    PathMode m_pathMode : 8;
 #ifdef GR_GIMMICK_PATH_DATA_MDL_INDEX_U8
+    u8 m_pathMode; // BYTES: a PathMode; grYakumonoPunchSlider::update compares the plain byte
     u8 m_mdlIndex; // opt-in (sora_melee gr_gimmick.cpp): createAttachMotionPath reads the index as unsigned
 #else
+    PathMode m_pathMode : 8;
     char m_mdlIndex;
 #endif
     char m_7;

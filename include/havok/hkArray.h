@@ -240,7 +240,12 @@ struct hkArray : hkArrayBase {
         ((T*)m_data)[m_size++] = t;
     }
     void pushBack(const T& t) {
+#ifdef HK_ARRAY_PUSH_BACK_CAPACITY_IN_LOCAL // MATCH-ONLY: opt-in; the aligned local only makes hkArray<hkMassElement>::pushBack compile with copy propagation off
+        int capacity __attribute__((aligned(4))) = getCapacity();
+        if (m_size == capacity) {
+#else
         if (m_size == getCapacity()) {
+#endif
             hkArrayUtil::_reserveMore(this, sizeof(T));
         }
         ((T*)m_data)[m_size++] = t;

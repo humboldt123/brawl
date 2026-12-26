@@ -32,13 +32,12 @@ void fn_8003ECA0(Matrix* mtx, float x, float y, float z);
 }
 void getScalingFactor(Matrix* mtx, Vec3f* scale);
 
-#pragma scheduling 603
 void Matrix::setIdentity() {
     register Matrix* self = this;
     register f32 zero = 0.0f;
     register f32 one = 1.0f;
     register f32 rowA, rowB;
-    asm {
+    asm volatile {
         ps_merge00 rowA, one, zero
         ps_merge00 rowB, zero, one
         psq_st rowA, 0(self), 0, 0
@@ -49,7 +48,6 @@ void Matrix::setIdentity() {
         psq_st rowA, 40(self), 0, 0
     }
 }
-#pragma scheduling reset
 
 asm void Matrix::copy(Matrix* dst) const {
     nofralloc
@@ -149,19 +147,18 @@ asm void Matrix::mulPos(const Vec3f* src, Vec3f* dst) const {
 }
 
 // quaternion -> rotation matrix
-#pragma scheduling 603
 extern "C" void fn_8003E4C0(Matrix* mtx, const Quatf* q) {
     float x = q->x;
     float y = q->y;
     float z = q->z;
     float w = q->w;
-    float xx = x * x;
     float xy = x * y;
     float xz = x * z;
     float yz = y * z;
     float wx = w * x;
     float wy = w * y;
     float wz = w * z;
+    float xx = x * x;
     float yy = y * y;
     float zz = z * z;
     mtx->setIdentity();
@@ -175,7 +172,6 @@ extern "C" void fn_8003E4C0(Matrix* mtx, const Quatf* q) {
     mtx->m[2][1] = 2.0f * (yz + wx);
     mtx->m[2][2] = 1.0f - 2.0f * (xx + yy);
 }
-#pragma scheduling reset
 
 // normalize the three basis vectors (columns)
 extern "C" void fn_8003E5B4(Matrix* mtx) {
@@ -219,7 +215,6 @@ asm void Matrix::scale(const Vec3f* scale, Matrix* out) const {
     blr
 }
 
-#pragma scheduling 603
 void Matrix::setRotateX(float angle) {
     float s = sin(angle);
     float c = cos(angle);
@@ -229,9 +224,7 @@ void Matrix::setRotateX(float angle) {
     m[2][1] = s;
     m[2][2] = c;
 }
-#pragma scheduling reset
 
-#pragma scheduling 603
 void Matrix::setRotateY(float angle) {
     float s = sin(angle);
     float c = cos(angle);
@@ -241,9 +234,7 @@ void Matrix::setRotateY(float angle) {
     m[2][0] = -s;
     m[2][2] = c;
 }
-#pragma scheduling reset
 
-#pragma scheduling 603
 void Matrix::setRotateZ(float angle) {
     float s = sin(angle);
     float c = cos(angle);
@@ -253,7 +244,6 @@ void Matrix::setRotateZ(float angle) {
     m[1][0] = s;
     m[1][1] = c;
 }
-#pragma scheduling reset
 
 void Matrix::rot(const Vec3f* angles) {
     Matrix rotation(true);
@@ -261,29 +251,23 @@ void Matrix::rot(const Vec3f* angles) {
     this->mul(&rotation, this);
 }
 
-#pragma scheduling 603
 extern "C" void fn_8003EA9C(Matrix* mtx, float angle) {
     Matrix rot(true);
     rot.setRotateX(angle);
     mtx->mul(&rot, mtx);
 }
-#pragma scheduling reset
 
-#pragma scheduling 603
 void Matrix::rotY(float angle) {
     Matrix rot(true);
     rot.setRotateY(angle);
     this->mul(&rot, this);
 }
-#pragma scheduling reset
 
-#pragma scheduling 603
 extern "C" void fn_8003EBF4(Matrix* mtx, float angle) {
     Matrix rot(true);
     rot.setRotateZ(angle);
     mtx->mul(&rot, mtx);
 }
-#pragma scheduling reset
 
 // euler angles -> rotation matrix
 extern "C" void fn_8003ECA0(Matrix* mtx, float x, float y, float z) {
@@ -320,14 +304,12 @@ void Matrix::getRotate(Vec3f* outRot) {
     }
 }
 
-#pragma scheduling 603
 void Matrix::setTrans(float x, float y, float z) {
     setIdentity();
     m[0][3] = x;
     m[1][3] = y;
     m[2][3] = z;
 }
-#pragma scheduling reset
 
 extern "C" void fn_8003F074(Matrix* mtx, float x, float y, float z) {
     mtx->m[0][3] = mtx->m[0][3] + (mtx->m[0][2] * z + (mtx->m[0][0] * x + mtx->m[0][1] * y));

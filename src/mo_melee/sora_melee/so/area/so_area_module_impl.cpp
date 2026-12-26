@@ -2,9 +2,18 @@
 #define SO_SITUATION_OBSERVER_CTOR_INLINE
 #include <so/area/so_area_module_impl.h>
 #include <so/area/so_area_instance.h>
+#include <ac/ac_anim_cmd_impl.h>
+#include <math.h>
+#include <mt/mt_vector.h>
+#include <nw4r/math/math_arithmetic.h>
+#include <revolution/OS/OSError.h>
+#include <so/so_heap_module.h>
 #include <so/so_module_accesser.h>
+#include <so/so_value_accesser.h>
+#include <so/stageobject.h>
 #include <types.h>
 
+extern "C" void fn_27_A6A54(soAreaInstance* inst, const Vec2f& pos, u8 category, soAreaData* data, HeapType heap, gfAreaEventReciver& reciver);
 extern "C" void fn_27_A6C80(soAreaInstance* inst, soModuleAccesser* moduleAccesser);
 extern "C" u8 fn_27_A75A4(soAreaInstance* inst);
 
@@ -45,6 +54,52 @@ soAreaModuleImpl::soAreaModuleImpl(
 
 soAreaModuleImpl::~soAreaModuleImpl() {
     clean();
+}
+
+void soAreaModuleImpl::setup(soSet<soAreaData>* dataSet) {
+    int i;
+    int num = dataSet->size();
+    Vec3f posture = m_moduleAccesser->getPostureModule().getPos();
+    Vec2f pos(posture.m_x, posture.m_y);
+    for (i = 0; i < num; i++) {
+        soHeapModule* const& heapModule = &m_moduleAccesser->getHeapModule();
+        soAreaInstance* const& inst = &m_areaInstanceArray->at(i);
+        HeapType heap = heapModule->getInstanceHeap();
+        fn_27_A6A54(inst, pos, m_category, &dataSet->elements()[i], heap, *this);
+    }
+    if (num > 1) {
+        u32 teamId = m_areaInstanceArray->at(0).getTeamId();
+        for (int i = 1; i < num; i++) {
+            m_areaInstanceArray->at(i).setTeamId(teamId);
+        }
+    }
+    int windNum = m_areaWindArray->size();
+    for (int j = 0; j < windNum; j++) {
+        m_areaWindArray->at(j).m_areaIndex = -1;
+    }
+}
+
+void soAreaModuleImpl::addArea(soSet<soAreaData>* dataSet) {
+    Vec3f posture = m_moduleAccesser->getPostureModule().getPos();
+    for (int i = 0; i < dataSet->size(); i++) {
+        m_areaInstanceArray->push(soAreaInstance());
+        soHeapModule* const& heapModule = &m_moduleAccesser->getHeapModule();
+        Vec2f pos(posture.m_x, posture.m_y);
+        int index = m_areaInstanceArray->size() - 1;
+        soAreaInstance* const& inst = &m_areaInstanceArray->at(index);
+        HeapType heap = heapModule->getInstanceHeap();
+        fn_27_A6A54(inst, pos, m_category, &dataSet->elements()[i], heap, *this);
+    }
+    if (m_areaInstanceArray->size() > 1) {
+        u32 const& teamId = m_areaInstanceArray->at(0).getTeamId();
+        for (int i = 1; i < m_areaInstanceArray->size(); i++) {
+            m_areaInstanceArray->at(i).setTeamId(teamId);
+        }
+    }
+    int windNum = m_areaWindArray->size();
+    for (int j = 0; j < windNum; j++) {
+        m_areaWindArray->at(j).m_areaIndex = -1;
+    }
 }
 
 void soAreaModuleImpl::enableArea(int index, bool enable, int frame) {
@@ -500,5 +555,351 @@ void soAreaModuleImpl::notifyEventChangeSituation(SituationKind kind, SituationK
                 enableArea(i, kind == 2, -1);
             }
         }
+    }
+}
+
+void soAreaModuleImpl::reciveEvent(gfArea* area, gfArea* other) {
+    int capacity = m_areaContactLogArray->capacity();
+    int size = m_areaContactLogArray->size();
+    if (size < capacity) {
+        int index = getAreaIndexFromId(area->m_id);
+        if (bool(m_areaInstanceArray->at(index).m_isEnable) == true) {
+            float x = 0.5f * ((other->m_aabBox.m_unk1 + other->m_aabBox.m_unk3) - (area->m_aabBox.m_unk1 + area->m_aabBox.m_unk3));
+            float y = 0.5f * ((other->m_aabBox.m_unk2 + other->m_aabBox.m_unk4) - (area->m_aabBox.m_unk2 + area->m_aabBox.m_unk4));
+            float height = other->m_aabBox.m_unk2 - area->m_aabBox.m_unk2;
+            float hi = 127.0f;
+            float lo = -128.0f;
+            height = nw4r::math::FSelect(height - lo, height, lo);
+            height = nw4r::math::FSelect(height - hi, hi, height);
+            s8 category = other->m_category;
+            u8 group = other->m_group;
+            int ownerId = other->m_ownerId;
+            int areaId = other->m_id;
+            soAreaContactLog log = { 0 };
+            log.m_area = index;
+            log.m_areaId = areaId;
+            log.unk8 = ownerId;
+            log.m_category = category;
+            log.unkD = group;
+            log.unk10 = x;
+            log.unk14 = y;
+            log.unkE = height;
+            m_areaContactLogArray->push(log);
+        }
+    } else if (!m_logOverThrough) {
+        OSReport("Area Log Capacity Over [%s], size=%d, capacity=%d\n", m_moduleAccesser->m_stageObject->m_taskName, size, capacity);
+    }
+}
+
+bool soAreaModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, soAnimCmdEventS32 unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 9) {
+        return false;
+    }
+    int type = acmd->getType();
+    switch (type) {
+    case 0:
+    case 1: {
+        int areaIndex;
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        if (arg.getArgType() == 0) {
+            areaIndex = arg.getIntData();
+        } else if (arg.getArgType() == 5) {
+            areaIndex = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        if (type == 0) {
+            int frame = -1;
+            acCmdArg frameArg;
+            if (acmd->getArg(&frameArg, 1) == true && frameArg.getArgType() == 0) {
+                frame = frameArg.getIntData();
+            }
+            enableArea(areaIndex, true, frame);
+        } else {
+            enableArea(areaIndex, false, -1);
+        }
+        return true;
+    }
+    case 2:
+    case 3:
+    case 7:
+    case 8: {
+        int windIndex;
+        int areaIndex;
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        acCmdArg windArg = acGetCmdArg(argList, 0);
+        if (windArg.getArgType() == 0) {
+            windIndex = windArg.getIntData();
+        } else if (windArg.getArgType() == 5) {
+            windIndex = soValueAccesser::getValueInt(moduleAccesser, windArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        acShiftCmdArg(argList);
+        acCmdArg arg = acGetCmdArg(argList, 0);
+        if (type == 2 || type == 3) {
+            if (arg.getArgType() == 0) {
+                areaIndex = arg.getIntData();
+            } else if (arg.getArgType() == 5) {
+                areaIndex = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            arg = acGetCmdArg(argList, 0);
+        } else {
+            areaIndex = windIndex + m_0x40;
+        }
+        int unk = 0;
+        u16 gimmickKind = 0xC;
+        float speedAdd;
+        float unkCAdd;
+        float unk10Add;
+        float speed = 0.0f;
+        float vector = 0.0f;
+        float unkC = 0.0f;
+        float unk10 = 0.0f;
+        float unk14 = 0.0f;
+        float lr = moduleAccesser->getPostureModule().getLr();
+        if (type == 2 || type == 7 || type == 8) {
+            if (arg.getArgType() == 1) {
+                speed = arg.getFloatData();
+            } else {
+                speed = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            }
+            acShiftCmdArg(argList);
+            acCmdArg vectorArg = acGetCmdArg(argList, 0);
+            if (type == 8) {
+                if (vectorArg.getArgType() == 1) {
+                    unk14 = vectorArg.getFloatData();
+                } else {
+                    unk14 = soValueAccesser::getValueFloat(moduleAccesser, vectorArg.getValueIndexData(), 0);
+                }
+                vector = 361.0f;
+            } else {
+                if (vectorArg.getArgType() == 1) {
+                    vector = vectorArg.getFloatData();
+                } else {
+                    vector = soValueAccesser::getValueFloat(moduleAccesser, vectorArg.getValueIndexData(), 0);
+                }
+            }
+            acShiftCmdArg(argList);
+            acCmdArg unkCArg = acGetCmdArg(argList, 0);
+            if (unkCArg.getArgType() == 1) {
+                unkC = unkCArg.getFloatData();
+            } else {
+                unkC = soValueAccesser::getValueFloat(moduleAccesser, unkCArg.getValueIndexData(), 0);
+            }
+            acShiftCmdArg(argList);
+            acCmdArg unk10Arg = acGetCmdArg(argList, 0);
+            if (unk10Arg.getArgType() == 1) {
+                unk10 = unk10Arg.getFloatData();
+            } else {
+                unk10 = soValueAccesser::getValueFloat(moduleAccesser, unk10Arg.getValueIndexData(), 0);
+            }
+            acShiftCmdArg(argList);
+            acCmdArg shapeArg = acGetCmdArg(argList, 0);
+            if (type == 7 || type == 8) {
+                gimmickKind = 0xD;
+                Vec2f center;
+                switch (m_areaInstanceArray->at(areaIndex).m_shapeType) {
+                case 0: {
+                    Vec2f size;
+                    center.m_x = shapeArg.getFloatData();
+                    acShiftCmdArg(argList);
+                    acCmdArg centerYArg = acGetCmdArg(argList, 0);
+                    center.m_y = centerYArg.getFloatData();
+                    acShiftCmdArg(argList);
+                    acCmdArg sizeXArg = acGetCmdArg(argList, 0);
+                    size.m_x = sizeXArg.getFloatData();
+                    acShiftCmdArg(argList);
+                    acCmdArg sizeYArg = acGetCmdArg(argList, 0);
+                    size.m_y = sizeYArg.getFloatData();
+                    acShiftCmdArg(argList);
+                    if (!argList.isEmpty()) {
+                        acCmdArg unkArg = acGetCmdArg(argList, 0);
+                        unk = unkArg.getIntData();
+                    }
+                    center.m_x *= lr;
+                    size.m_x *= lr;
+                    m_areaInstanceArray->at(areaIndex).setShape(center, size);
+                    break;
+                }
+                case 1: {
+                    float radius;
+                    center.m_x = shapeArg.getFloatData();
+                    acShiftCmdArg(argList);
+                    acCmdArg centerYArg = acGetCmdArg(argList, 0);
+                    center.m_y = centerYArg.getFloatData();
+                    acShiftCmdArg(argList);
+                    acCmdArg radiusArg = acGetCmdArg(argList, 0);
+                    radius = radiusArg.getFloatData();
+                    acShiftCmdArg(argList);
+                    if (!argList.isEmpty()) {
+                        acCmdArg unkArg = acGetCmdArg(argList, 0);
+                        unk = unkArg.getIntData();
+                    }
+                    center.m_x *= lr;
+                    m_areaInstanceArray->at(areaIndex).setShape(center, radius);
+                    break;
+                }
+                }
+            }
+        } else if (type == 3) {
+            soArrayContractibleTable<const acCmdArgConv> unusedArgList = acmd->getArgList();
+            float rate;
+            if (arg.getArgType() == 1) {
+                speed = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                speed = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            acCmdArg speedAddArg = acGetCmdArg(argList, 0);
+            if (speedAddArg.getArgType() == 1) {
+                speedAdd = speedAddArg.getFloatData();
+            } else if (speedAddArg.getArgType() == 5) {
+                speedAdd = soValueAccesser::getValueFloat(moduleAccesser, speedAddArg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            acCmdArg vectorArg = acGetCmdArg(argList, 0);
+            if (vectorArg.getArgType() == 1) {
+                vector = vectorArg.getFloatData();
+            } else if (vectorArg.getArgType() == 5) {
+                vector = soValueAccesser::getValueFloat(moduleAccesser, vectorArg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            acCmdArg unkCArg = acGetCmdArg(argList, 0);
+            if (unkCArg.getArgType() == 1) {
+                unkC = unkCArg.getFloatData();
+            } else if (unkCArg.getArgType() == 5) {
+                unkC = soValueAccesser::getValueFloat(moduleAccesser, unkCArg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            acCmdArg unkCAddArg = acGetCmdArg(argList, 0);
+            if (unkCAddArg.getArgType() == 1) {
+                unkCAdd = unkCAddArg.getFloatData();
+            } else if (unkCAddArg.getArgType() == 5) {
+                unkCAdd = soValueAccesser::getValueFloat(moduleAccesser, unkCAddArg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            acCmdArg unk10Arg = acGetCmdArg(argList, 0);
+            if (unk10Arg.getArgType() == 1) {
+                unk10 = unk10Arg.getFloatData();
+            } else if (unk10Arg.getArgType() == 5) {
+                unk10 = soValueAccesser::getValueFloat(moduleAccesser, unk10Arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            acCmdArg unk10AddArg = acGetCmdArg(argList, 0);
+            if (unk10AddArg.getArgType() == 1) {
+                unk10Add = unk10AddArg.getFloatData();
+            } else if (unk10AddArg.getArgType() == 5) {
+                unk10Add = soValueAccesser::getValueFloat(moduleAccesser, unk10AddArg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            acShiftCmdArg(argList);
+            acCmdArg rateArg = acGetCmdArg(argList, 0);
+            if (rateArg.getArgType() == 1) {
+                rate = rateArg.getFloatData();
+            } else if (rateArg.getArgType() == 5) {
+                rate = soValueAccesser::getValueInt(moduleAccesser, rateArg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            if (0.0f != speedAdd) {
+                speed += speedAdd * rate;
+            }
+            if (speed <= 0.0f) {
+                return true;
+            }
+            if (0.0f != unkCAdd) {
+                unkC += unkCAdd * rate;
+            }
+            if (unkC <= 0.0f) {
+                return true;
+            }
+            if (0.0f != unk10Add) {
+                unk10 += unk10Add * rate;
+            }
+            if (unk10 <= 0.0f) {
+                return true;
+            }
+        }
+        stMovementData data;
+        data.m_gimmickKind = gimmickKind;
+        data.m_speed = speed;
+        data.m_vector = vector;
+        data._0xC = unkC;
+        data._0x10 = unk10;
+        data._0x14 = unk14;
+        data._0x1c = unk;
+        Vec2f velocity(speed, 0.0f);
+        velocity.rot(0.017453292f * data.m_vector, &velocity);
+        velocity.m_x *= (-1.0f == lr) ? -1.0f : 1.0f;
+        data.m_vector = 57.29578f * (float)atan2(velocity.m_y, velocity.m_x);
+        createWind(windIndex, areaIndex, &data);
+        return true;
+    }
+    case 4: {
+        int windIndex;
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        if (acGetCmdArg(argList, 0).getArgType() == 0) {
+            windIndex = acGetCmdArg(argList, 0).getIntData();
+        } else if (acGetCmdArg(argList, 0).getArgType() == 5) {
+            windIndex = soValueAccesser::getValueInt(moduleAccesser, acGetCmdArg(argList, 0).getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        eraseWind(windIndex);
+        return true;
+    }
+    case 5: {
+        acCmdArg arg;
+        acmd->getArg(&arg, 0);
+        if (arg.getArgType() != 3) {
+            return true;
+        }
+        setWhole(arg.getBoolData());
+        return true;
+    }
+    case 6: {
+        int areaIndex;
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        if (arg.getArgType() == 0) {
+            areaIndex = arg.getIntData();
+        } else if (arg.getArgType() == 5) {
+            areaIndex = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        acCmdArg flagArg;
+        acmd->getArg(&flagArg, 1);
+        setCenterX0(areaIndex, flagArg.getBoolData());
+        return true;
+    }
+    default:
+        return false;
     }
 }

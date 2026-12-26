@@ -22,16 +22,36 @@ public:
 #ifdef SO_COLLISION_MANAGER_IMPL
     ~soCollisionLog();
 #endif
+#ifdef SO_LOG_PLAIN_COPY
+    // BYTES (opt-in): the damage module copies the log's head as three words, its two halves unsigned, and not the
+    // padding byte at the end.
+    int unk0;
+    int unk4;
+    int unk8;
+#else
     char _spacer[12];
+#endif
     int m_taskId;
 #ifdef SO_COLLISION_MANAGER_IMPL
     // BYTES: the log pool has no per-element constructor. Vec3f's default constructor is nontrivial.
     float m_pos[3];
+#elif defined(SO_LOG_PLAIN_COPY)
+    // BYTES: Vec3f's layout without its user assignment, so a copy moves three words.
+    struct {
+        float m_x;
+        float m_y;
+        float m_z;
+    } m_pos;
 #else
     Vec3f m_pos;
 #endif
+#ifdef SO_LOG_PLAIN_COPY
+    u16 m_life;
+    u16 m_30;
+#else
     short m_life;
     short m_30;
+#endif
     s8 m_teamNo;
     // HYPOTHESIS: what the collision touched: 0 a hurtbox, 1 a target with its own reaction frame, 2 a shield, 3 a
     // reflector (every reader compares it unsigned).
@@ -45,7 +65,9 @@ public:
     char _40;
     bool _41; // HYPOTHESIS: a flag (soSoundModuleImpl tests it against true)
     char _42;
+#ifndef SO_LOG_PLAIN_COPY
     char _43[1];
+#endif
 
 }; // size 44
 #endif

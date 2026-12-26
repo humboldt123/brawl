@@ -112,10 +112,7 @@ u16 stTriggerMng::getEnemyKindIdForEmGenerator(u32 index) {
 
 extern "C" {
 // Names come from the module map only by address.
-u32 fn_27_263AD0(Yakumono* yakumono, int index);
-void fn_27_263A48(Yakumono* yakumono, bool sleep);
-// HYPOTHESIS: the list holds stActTriggerEnemyPop objects, seen here through stTriggerEnemyCreator.
-int updateCallBack__20stActTriggerEnemyPopFUlUl(stTriggerEnemyCreator* creator, u32 createId, int message);
+int fn_40_13340(stTriggerEnemyCreator* creator, u32 createId, int message);
 bool fn_40_13840(stTriggerEnemyCreator* creator);
 int fn_40_138F0(stTriggerEnemyCreator* creator, int kindId, void* desc);
 bool fn_40_F8E0(stTriggerItemCreator* creator, u32 genId, void* result);
@@ -214,7 +211,6 @@ struct stTriggerGimmickKindEntry {
     char _padA[2];
 };
 extern stTriggerGimmickKindEntry lbl_27_data_4B8E0[];
-extern "C" u32 fn_27_263AE8(Yakumono* yakumono);
 
 static inline void setGimmickKindParam(stTriggerGimmickInfo* info) {
     stTriggerGimmickKindEntry* entry = &lbl_27_data_4B8E0[info->m_kind];
@@ -234,10 +230,10 @@ void stTriggerMng::checkGimmickInfofromAreaID(u32 areaId, stTriggerGimmickInfo* 
             setGimmickKindParam(info);
             break;
         } else if (trigger->m_yakumono != NULL) {
-            if (areaId == fn_27_263AD0(trigger->m_yakumono, 0)) {
+            if (areaId == static_cast<u32>(trigger->m_yakumono->getAreaID(0))) {
                 info->m_kind = trigger->m_gimmickAreaKind;
                 info->unk4 = trigger->m_yakumono->m_taskId;
-                info->unk8 = fn_27_263AE8(trigger->m_yakumono);
+                info->unk8 = trigger->m_yakumono->getEventManageID();
                 setGimmickKindParam(info);
                 break;
             }
@@ -248,7 +244,7 @@ void stTriggerMng::checkGimmickInfofromAreaID(u32 areaId, stTriggerGimmickInfo* 
 // HYPOTHESIS: the original compiler inlined createTrigger(AreaKind, stTriggerData*) into setTriggerFlag; this repeats its
 // body because our compiler keeps the member call.
 static inline stTrigger* createTriggerInline(stTriggerMng* manager, Gimmick::AreaKind gimmickKind,
-                                             stTriggerData* triggerData) {
+                                             const stTriggerData* triggerData) {
     stTrigger* trigger = NULL;
     int triggerId = triggerData->m_triggerId;
     if (triggerId != -1) {
@@ -256,8 +252,9 @@ static inline stTrigger* createTriggerInline(stTriggerMng* manager, Gimmick::Are
     }
     if (trigger == NULL) {
         trigger = new (Heaps::StageInstance) stTrigger(gimmickKind);
+        u8 keepKind = triggerData->m_keepKind;
         trigger->m_id = triggerId;
-        trigger->m_keepKind = triggerData->m_keepKind;
+        trigger->m_keepKind = keepKind;
         utListNode* tail;
         for (tail = manager->m_triggerList.getHead(); tail != NULL; tail = tail->m_next) {
         }
@@ -271,12 +268,13 @@ static inline stTrigger* createTriggerInline(stTriggerMng* manager, Gimmick::Are
 
 void stTriggerMng::setTriggerFlag(stTriggerData* triggerData) {
     if (triggerData->m_triggerId != 0) {
-        stTrigger* trigger = getAdvTriggerFromID(triggerData);
+        stTrigger* trigger = getAdvTriggerFromID(triggerData->m_triggerId, triggerData->m_keepKind);
         if (trigger == NULL) {
-            if (static_cast<u8>(triggerData->m_keepKind - 1) > 1) {
+            if (triggerData->m_keepKind == 1 || triggerData->m_keepKind == 2) {
+                trigger = createTriggerInline(this, Gimmick::Area_None, triggerData);
+            } else {
                 return;
             }
-            trigger = createTriggerInline(this, Gimmick::Area_None, triggerData);
         }
         if (triggerData->m_isValid) {
             if (!trigger->m_isLockValid) {
@@ -298,7 +296,7 @@ bool stTriggerMng::getTriggerFlag(stTriggerData* triggerData, bool defaultFlag) 
 void stTriggerMng::changeGimmickKindfromAreaID(u32 areaId, int kind) {
     for (stTrigger* trigger = static_cast<stTrigger*>(m_triggerList.getHead()); trigger != NULL;
          trigger = static_cast<stTrigger*>(trigger->m_next)) {
-        if (trigger->m_yakumono != NULL && areaId == fn_27_263AD0(trigger->m_yakumono, 0)) {
+        if (trigger->m_yakumono != NULL && areaId == static_cast<u32>(trigger->m_yakumono->getAreaID(0))) {
             trigger->m_gimmickAreaKind = static_cast<Gimmick::AreaKind>(kind);
             break;
         }
@@ -309,7 +307,7 @@ void stTriggerMng::enemyMessageCallback(u32 createId, int message) {
     stTriggerMng* manager = g_stTriggerMng;
     if (manager != NULL) {
         for (u32 i = 0; i < manager->m_enemyCreateNum; i++) {
-            updateCallBack__20stActTriggerEnemyPopFUlUl(manager->m_enemyCreateList[i], createId, message);
+            fn_40_13340(manager->m_enemyCreateList[i], createId, message);
         }
     }
 }
@@ -372,7 +370,7 @@ int stTriggerMng::enemyCreateMessage(int kindId, void* desc, int index) {
 
 // HYPOTHESIS: the enemy info carries the same (id, keep kind) pair as a stTriggerData; the original compares it with an
 // inline helper that takes the key by value.
-static inline bool isSameEnemyKey(stTriggerEnemyInfo* info, stTriggerData key) {
+static inline bool isSameEnemyKey(stTriggerEnemyInfo* const& info, stTriggerData key) {
     if (info->m_kindId == key.m_triggerId && info->unk7F == key.m_keepKind) {
         return true;
     }
@@ -381,8 +379,10 @@ static inline bool isSameEnemyKey(stTriggerEnemyInfo* info, stTriggerData key) {
 
 stTriggerEnemyCreator* stTriggerMng::getEnemyGenerator(stTriggerData* key) {
     for (u32 i = 0; i < m_enemyCreateNum; i++) {
-        if (m_enemyCreateList[i]->m_info != NULL) {
-            if (isSameEnemyKey(m_enemyCreateList[i]->m_info, *key)) {
+        // MATCH-ONLY: the reference gives the info pointer the last register.
+        stTriggerEnemyInfo* const& info = m_enemyCreateList[i]->m_info;
+        if (info != NULL) {
+            if (isSameEnemyKey(info, *key)) {
                 return m_enemyCreateList[i];
             }
         }
@@ -469,7 +469,7 @@ void stTriggerMng::setAllAreaSleep(bool sleep) {
         if (trigger->m_obsTriggerCB != NULL) {
             trigger->m_obsTriggerCB->setAreaSleep(sleep);
         } else if (trigger->m_yakumono != NULL) {
-            fn_27_263A48(trigger->m_yakumono, sleep);
+            trigger->m_yakumono->setAreaSleep(sleep);
         }
     }
 }
@@ -558,6 +558,7 @@ void stTriggerMng::processFixPosition() {
 }
 
 void stTriggerMng::processGameProc() {
+    stTrigger* trigger;
     {
         stTriggerCB* cb;
         stTrigger* trigger = static_cast<stTrigger*>(m_triggerList.getHead());
@@ -575,17 +576,15 @@ void stTriggerMng::processGameProc() {
             }
         }
     }
-    {
-        stTrigger* trigger = static_cast<stTrigger*>(m_triggerList.getHead());
-        if (m_isActive) {
-            for (; trigger != NULL; trigger = static_cast<stTrigger*>(trigger->m_next)) {
-                trigger->process();
-            }
+    trigger = static_cast<stTrigger*>(m_triggerList.getHead());
+    if (m_isActive) {
+        for (; trigger != NULL; trigger = static_cast<stTrigger*>(trigger->m_next)) {
+            trigger->process();
         }
     }
     {
-        stTrigger* trigger = static_cast<stTrigger*>(m_triggerList.getHead());
         stTrigger* next;
+        stTrigger* trigger = static_cast<stTrigger*>(m_triggerList.getHead());
         while (trigger != NULL) {
             next = static_cast<stTrigger*>(trigger->m_next);
             if (trigger->m_isErase) {
@@ -641,7 +640,7 @@ bool stTrigger::setAreaSleep(bool sleep) {
         return true;
     }
     if (m_yakumono != NULL) {
-        fn_27_263A48(m_yakumono, sleep);
+        m_yakumono->setAreaSleep(sleep);
         return true;
     }
     return false;
@@ -928,7 +927,7 @@ struct Owner {
 };
 
 extern "C" {
-void* fn_27_2336E8(Owner* self, int arg) {
+void* setWindTrigger__9stTriggerFP20grGimmickWindData2nd(Owner* self, int arg) {
     void* obj = __nw__FUlQ25Heaps8HeapType(0x40, 0xf);
     if (obj) {
         obj = __ct__24stObsTriggerSquareWindCBFPbP20grGimmickWindData2nd(obj, (char*)self + 0x2c, arg);
@@ -979,21 +978,6 @@ setBeltConveyorTrigger__9stTriggerFP25grGimmickBeltConveyorData(
     self->action = result;
     return result;
 }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_233ED8 {
-extern "C" void fn_27_233ED8(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_233EDC {
-extern "C" void fn_27_233EDC(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_233EE0 {
-extern "C" void fn_27_233EE0(void) {}
 }
 
 // TODO: clean up, give variables real names
@@ -1145,34 +1129,26 @@ extern "C" void fn_27_234414(Owner* self, const Vec2* a, const Vec2* b, u8 flag)
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_234660 {
-extern "C" void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
+// The callback that sets its trigger when the enemies of a trigger are dead (sora_adv_stage st_trigger_observe_adv.o).
+// TODO: clean up: share the declaration with st_trigger_observe_adv.cpp, which defines the class.
+class stObsTriggerEnemyDeadCheck : public stObsTriggerCB {
+public:
+    stTrigger* m_enemyTrigger; // 0x10
 
-struct Object {
-    unsigned int data;
-    virtual void unused();
-    virtual ~Object();
+    stObsTriggerEnemyDeadCheck(bool* flag, stTrigger* enemyTrigger);
+    virtual void userProc();
+    virtual ~stObsTriggerEnemyDeadCheck();
 };
+static_assert(sizeof(stObsTriggerEnemyDeadCheck) == 0x14, "Class is wrong size!");
 
-extern "C" Object* fn_40_DBE8(Object*, void*, unsigned int);
-
-struct Owner {
-    char pad[0x18];
-    Object* object;
-    char pad1[0x10];
-};
-
-extern "C" void fn_27_234660(Owner* self, unsigned int value) {
-    Object* object = (Object*)__nw__FUlQ25Heaps8HeapType(0x14, 0xf);
-    if (object)
-        object = fn_40_DBE8(object, (char*)self + 0x2c, value);
-
-    if (self->object)
-        delete self->object;
-
-    self->object = object;
-}
+// TODO: clean up: a stTrigger member whose name is not known; st_trigger_actor.cpp calls it by address.
+extern "C" void fn_27_234660(stTrigger* self, stTrigger* enemyTrigger) {
+    stObsTriggerEnemyDeadCheck* cb =
+        new (Heaps::StageInstance) stObsTriggerEnemyDeadCheck(&self->m_isValid, enemyTrigger);
+    if (self->m_obsTriggerCB != nullptr) {
+        delete self->m_obsTriggerCB;
+    }
+    self->m_obsTriggerCB = cb;
 }
 
 // TODO: clean up, give variables real names

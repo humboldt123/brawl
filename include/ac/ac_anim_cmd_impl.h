@@ -123,12 +123,26 @@ struct acAnimCmdConv
 // Canonical argument-list wrapper, established by Sonic SpecialSDash RTTI,
 // construction, and its out-of-line destructor at original text+0xF608.
 struct acCmdArgList {
+#ifdef AC_CMD_ARG_LIST_NONCONST
+    // Opt-in: a sora_melee unit that builds a soAnimCmdArgList (so_kinetic_module_impl) stores the vtable of the
+    // non-const table (__vt__40soArrayContractibleTable<12acCmdArgConv>), so its anim cmds return that one.
+    soArrayContractibleTable<acCmdArgConv> argList;
+#else
     soArrayContractibleTable<const acCmdArgConv> argList;
+#endif
 
     acCmdArgList() : argList() { }
+#ifdef AC_CMD_ARG_LIST_NONCONST
+    acCmdArgList(acCmdArgConv* p1, s32 p2) : argList(p1, p2) { }
+#else
     acCmdArgList(const acCmdArgConv* p1, s32 p2) : argList(p1, p2) { }
+#endif
     // soAnimCmdArgList's constructor (a weak copy in the sora_enemy link module) wraps the table it is given.
+#ifdef AC_CMD_ARG_LIST_NONCONST
+    acCmdArgList(const soArrayContractibleTable<acCmdArgConv>& list) : argList(list) { }
+#else
     acCmdArgList(const soArrayContractibleTable<const acCmdArgConv>& list) : argList(list) { }
+#endif
 
     acCmdArgList& operator=(const acCmdArgList& other) {
         if (this == &other) return *this;
@@ -148,7 +162,11 @@ public:
     virtual s8 getType() const = 0;
     virtual s32 getArgNum() const = 0;
     virtual u8 getOption() const = 0;
+#ifdef AC_CMD_ARG_LIST_NONCONST
+    virtual soArrayContractibleTable<acCmdArgConv> getArgList() = 0;
+#else
     virtual soArrayContractibleTable<const acCmdArgConv> getArgList() = 0;
+#endif
     virtual bool getArg(acCmdArg* arg, s32 index) const = 0;
     virtual const acAnimCmdConv* getCmdAddress() const = 0;
     virtual bool isArgEmpty() const = 0;
@@ -165,7 +183,11 @@ public:
     virtual s8 getType() const;
     virtual s32 getArgNum() const;
     virtual u8 getOption() const;
+#ifdef AC_CMD_ARG_LIST_NONCONST
+    virtual soArrayContractibleTable<acCmdArgConv> getArgList();
+#else
     virtual soArrayContractibleTable<const acCmdArgConv> getArgList();
+#endif
     virtual bool getArg(acCmdArg* arg, s32 index) const;
     virtual const acAnimCmdConv* getCmdAddress() const { return cmdAddr; }
     virtual bool isArgEmpty() const;
@@ -186,7 +208,11 @@ public:
     virtual s8 getType() const;
     virtual s32 getArgNum() const;
     virtual u8 getOption() const;
+#ifdef AC_CMD_ARG_LIST_NONCONST
+    virtual soArrayContractibleTable<acCmdArgConv> getArgList();
+#else
     virtual soArrayContractibleTable<const acCmdArgConv> getArgList();
+#endif
     virtual bool getArg(acCmdArg* arg, s32 index) const;
     virtual const acAnimCmdConv* getCmdAddress() const;
     virtual bool isArgEmpty() const;

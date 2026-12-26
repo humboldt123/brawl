@@ -77,7 +77,17 @@ struct hkVector4 {
         z = (hkReal)fabs(a.z);
         w = (hkReal)fabs(a.w);
     }
+#ifdef HK_SYMMETRIC_FLIP_BY_LANES
+    // BYTES: opt-in; the lane form is the image's out-of-line copy (0x802DB848) and what the inlined flips need.
+    void setNeg3(const hkVector4& a) {
+        x = -a.x;
+        y = -a.y;
+        z = -a.z;
+        w = a.w;
+    }
+#else
     void setNeg3(const hkVector4& a) { set(-a.x, -a.y, -a.z, a.w); }
+#endif
     // Lane order x..w, like its out-of-line weak copy in hkSimulation.
     void setNeg4(const hkVector4& a) {
         x = -a.x;

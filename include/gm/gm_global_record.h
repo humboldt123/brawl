@@ -701,7 +701,11 @@ struct gmAdvData {
         char _5F8[2];
         u16 unk5F8;
     };
+#if defined(ST_ADVENTURE2_IMPL) && defined(SQ_ADVENTURE_IMPL)
+    s8 unk5FA;                   // 0x5FA HYPOTHESIS: the stock count, signed (adFtEvent tests it below zero)
+#else
     u8 unk5FA;                   // 0x5FA
+#endif
     char _5FB;
     u8 unk5FC;                   // 0x5FC
     u8 m_difficultyLevel;        // 0x5FD
@@ -812,7 +816,12 @@ struct gmAdvData {
     u16 m_stageCoin;             // 0x4920: coins picked up on the stage (times 10 when added)
     char _4922[2];
     Flags m_flags;               // 0x4924
+#if defined(ST_ADVENTURE2_IMPL) && defined(SQ_ADVENTURE_IMPL)
+    // HYPOTHESIS: the kinds of the last three fallen fighters, the latest first (adFtEvent::notifyEventDead).
+    s8 unk4925[3];
+#else
     char _4925[3];
+#endif
     PadInfo m_padInfo[2];        // 0x4928
     union {
         char _4938[0x20];

@@ -97,7 +97,40 @@ void soMotionModuleImpl::addDefaultTransitionTerm(void* termsPtr, int numTerms) 
     }
 }
 
+// BYTES: both callers materialize a general term, then invoke its copy constructor.
+static soGeneralTerm fn_27_1BA08(const soTransitionTermPack& pack) __attribute__((never_inline));
+
+void soMotionModuleImpl::fn_27_1B92C(void* termsPtr, int numTerms, int groupID) {
+    soTransitionTermPack* terms = static_cast<soTransitionTermPack*>(termsPtr);
+    if (terms == NULL || numTerms <= 0) {
+        return;
+    }
+    for (int i = 0; i < numTerms; i++) {
+        soTransitionTerm term;
+        soGeneralTerm source = fn_27_1BA08(static_cast<soTransitionTermPack*>(termsPtr)[i]);
+        soGeneralTerm general(source);
+        term.addGeneralTerm(&general);
+        soAttributeFlag option(-1);
+        m_transitionModule->addTerm(groupID, &term, terms[i].unk0, -1, (u16*)&option.m_mask);
+    }
+}
+
+static soGeneralTerm fn_27_1BA08(const soTransitionTermPack& pack) {
+    return soGeneralTerm(pack.unk4);
+}
+
 soGeneralTerm::~soGeneralTerm() {}
+
+void soMotionModuleImpl::fn_27_1BA80() {
+    for (int i = 0; i < motionExt(this)->termPacks->size(); i++) {
+        soTransitionTerm term;
+        soGeneralTerm source = fn_27_1BA08(motionExt(this)->termPacks->at(i));
+        soGeneralTerm general(source);
+        term.addGeneralTerm(&general);
+        soAttributeFlag option(-1);
+        m_transitionModule->addTerm(0, &term, motionExt(this)->termPacks->at(i).unk0, -1, (u16*)&option.m_mask);
+    }
+}
 
 void soMotionModuleImpl::setShareCancelNode(int index, int nodeId) {
     if (index >= 0 && index < motionExt(this)->shareCancelNodes->size()) {
@@ -133,7 +166,7 @@ void soMotionModuleImpl::interpretCmd() {
         soAttributeFlag mainFlag(0x2);
         interpretCmdAdjustSub(mainFlag);
         soAttributeFlag partialFlag(0x20);
-        interpretCmdAdjustSubPartial(partialFlag);
+        fn_27_1C1DC(partialFlag);
     } else {
         soAttributeFlag mainFlag(0x2);
         interpretCmdSub(mainFlag, false);
@@ -164,7 +197,7 @@ void soMotionModuleImpl::interpretCmdPost() {
         interpretCmdSubPartial(flag, true);
     } else if (partialMode == 2 || adjust == true) {
         soAttributeFlag flag(0x80);
-        interpretCmdAdjustSubPartial(flag);
+        fn_27_1C1DC(flag);
     } else {
         soAttributeFlag flag(0x80);
         interpretCmdSubPartial(flag, false);
@@ -210,6 +243,31 @@ void soMotionModuleImpl::interpretCmdAdjustSub(const soAttributeFlag& attr) {
     }
     soAttributeFlag flag(attr.m_mask);
     m_moduleAccesser->getAnimCmdModule().interpretCmdAdjust(m_moduleAccesser, flag, getFrame(), endFrame);
+}
+
+void soMotionModuleImpl::fn_27_1C1DC(const soAttributeFlag& attr) {
+    s32 size = m_partialAnims->size();
+    soPartialAnim* partial;
+    for (s32 i = 0; i < size; i++) {
+        partial = &m_partialAnims->at(i);
+        if (partial->m_kind == -1) {
+            continue;
+        }
+        if (partial->m_anim.isEnd() == true) {
+            soAttributeFlag flag(attr.m_mask);
+            interpretCmdSubPartial(flag, false);
+            return;
+        }
+        // BYTES: the resource check makes a separate query before the unconditional one.
+        if (partial->m_anim.m_anmChrRes != NULL) {
+            partial->m_anim.getEndFrame(partial->m_anim.m_anmChrRes);
+        }
+        soAttributeFlag flag(attr.m_mask);
+        float endFrame = partial->m_anim.getEndFrame(partial->m_anim.m_anmChrRes);
+        float frame = partial->m_anim.m_animFrame;
+        m_moduleAccesser->getAnimCmdModule().interpretCmdAdjust(m_moduleAccesser, flag, frame, endFrame);
+        break;
+    }
 }
 
 bool soMotionModuleImpl::changeMotionRequest(soMotionChangeParam* changeParam) {
