@@ -68,14 +68,9 @@ wnSamusBomb::wnSamusBomb(s32 articleId, const wnArticleBuildInfo& info, const wn
 }
 #pragma pop
 
-// TODO(link): every function is exact and the weak function order matches the original except the Model module builder
-// constructor (0xE8): it is emitted right after the event unit constructors here, but after the module getters in the original.
-// Removing the explicit instantiation below does not change it (it then moves in front of the inside event constructor).
-// The weak builders this unit owns in the link order (the other units with the same configurations reuse them).
+// TODO(link): every function is exact and in the original order. The original unit goes on behind this split (to about 0x2EBBxx) with the
+// weak kinetic energy instance manager and event unit functions, which are still separate so_*_3 units: they have to be merged into this one.
 typedef wnSamusBombModuleAccesserBuildConfig SbBC;
-template soInsideEventManageModuleBuilder<SbBC::InsideEventManageModuleBuildConfig, SbBC::InsideEventManageModuleTypes>::soInsideEventManageModuleBuilder();
-
-template soModelModuleBuilder<SbBC::ModelModuleBuildConfig>::soModelModuleBuilder(soModuleAccesser*, float, void*, soEventObserverRegistrationDesc*);
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnSamusBombModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 template <>
