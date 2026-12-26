@@ -1677,7 +1677,7 @@ config.libs = [
             Object(NonMatching, "havok/hkVehicleFrictionSolver.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hkBoxBoxAgent.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hkBoxBoxManifold.cpp"),
-            Object(NonMatching, "havok/hkBvAgent.cpp", extra_cflags=["-Cpp_exceptions on"]),
+            Object(Matching, "havok/hkBvAgent.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkBvTreeAgent.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkMoppAgent.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkBvTreeStreamAgent.cpp", extra_cflags=["-Cpp_exceptions on"]),

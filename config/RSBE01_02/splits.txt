@@ -3499,6 +3499,9 @@ havok/hkBvAgent.cpp:
 	extab       start:0x80006844 end:0x80006A30
 	extabindex  start:0x80009C4C end:0x80009DA8
 	.text       start:0x802A1ED4 end:0x802A3A4C
+	.rodata     start:0x8040FB60 end:0x8040FB98
+	.data       start:0x80486780 end:0x804867F8
+	.sdata2     start:0x805A3ED0 end:0x805A3ED8
 
 havok/hkBvTreeAgent.cpp:
 	extab       start:0x80006A30 end:0x80006CD4
