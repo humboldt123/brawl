@@ -15,6 +15,7 @@ public:
 #ifdef GF_APPLICATION_LAYOUT
     gfKeepFrameBuffer() : m_isActive(false), m_needsUpdate(false) { lbl_805A0008 = this; }
 #endif
+    bool isActive() const { return m_isActive; }
     void endKeepScreen();
     void startKeepScreen();
     void render();

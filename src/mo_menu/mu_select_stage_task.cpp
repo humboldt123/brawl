@@ -1,3 +1,5 @@
+// BYTES: the selected button of a notice is tested as a bool.
+#define MU_NOTICE_WND_SELECTED_BOOL
 #define MU_SELCHAR_UNIT_DECLS
 
 #include <gf/gf_heap_manager.h>
@@ -52,7 +54,7 @@ extern u8 lbl_8059E742; // the console number of this machine in the online game
 extern mtRand lbl_805A0420;
 
 // BYTES: the original calls both out of line.
-extern "C" u8 fn_11_C04() __attribute__((never_inline));
+extern "C" u8 getMyAID__7NetworkFv() __attribute__((never_inline));
 extern "C" muSelectStageFileTask* fn_11_7590(int arg) __attribute__((never_inline));
 extern "C" void qsort(void* base, size_t num, size_t size, int (*compare)(const void*, const void*));
 extern "C" int editListCompare__17muSelectStageTaskFv(const void* a, const void* b);
@@ -576,7 +578,7 @@ void muSelectStageTask::initProcWithScreen(const Param* param) {
     m_pointedThumb = -1;
     if (isOnline()) {
         muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
-        u8 aid = fn_11_C04();
+        u8 aid = getMyAID__7NetworkFv();
         if (aid == 0xFF) {
             aid = 4;
         }
@@ -591,7 +593,7 @@ void muSelectStageTask::initProcWithScreen(const Param* param) {
     }
 }
 
-extern "C" u8 fn_11_C04() {
+extern "C" u8 getMyAID__7NetworkFv() {
     return lbl_8059E742;
 }
 
@@ -912,68 +914,86 @@ inline int getEditLineNum(float scroll, float* fraction) {
 }
 
 void muSelectStageTask::dispEditList(float scroll) {
+    char name[8];
+    nw4r::g3d::ScnMdlExpand* expand = m_expands[1];
     int i;
-    nw4r::g3d::ScnMdlExpand* list = m_expands[1];
     for (i = 0; i < EditLine_Num; i++) {
-        list->Remove(m_objs[Obj_EditLine + i]->m_sceneModel);
+        expand->Remove(m_objs[Obj_EditLine + i]->m_sceneModel);
     }
-    list->Remove(m_objs[Obj_ScrollUp]->m_sceneModel);
-    list->Remove(m_objs[Obj_ScrollDown]->m_sceneModel);
-    list->Remove(m_expands[2]);
-    float fraction;
-    float oldFraction;
-    int num = getEditLineNum(scroll, &fraction);
-    int first = scroll;
-    int oldNum = getEditLineNum(m_dispEditScroll, &oldFraction);
-    int oldFirst = m_dispEditScroll;
-    deleteEditFiles(oldFirst, first);
-    deleteEditFiles(first + num, oldFirst + oldNum);
+    expand->Remove(m_objs[Obj_ScrollUp]->m_sceneModel);
+    expand->Remove(m_objs[Obj_ScrollDown]->m_sceneModel);
+    expand->Remove(m_expands[2]);
+    double integral;
+    int num = 6;
+    float fraction = modf(scroll, &integral);
+    if (0.0f != fraction) {
+        num = 7;
+    }
+    int top = (int)scroll;
+    double lastIntegral;
+    int lastNum = 6;
+    float lastFraction = modf(m_dispEditScroll, &lastIntegral);
+    if (0.0f != lastFraction) {
+        lastNum = 7;
+    }
+    int lastTop = (int)m_dispEditScroll;
+    for (i = lastTop; i < top; i++) {
+        EditEntry* entry = &m_editList[i];
+        if (entry->m_file != -1) {
+            s_fileTask->deleteFileData(entry->m_file);
+            entry->m_file = -1;
+        }
+    }
+    for (i = top + num; i < lastTop + lastNum; i++) {
+        EditEntry* entry = &m_editList[i];
+        if (entry->m_file != -1) {
+            s_fileTask->deleteFileData(entry->m_file);
+            entry->m_file = -1;
+        }
+    }
     m_dispEditScroll = scroll;
     m_dispEditNum = 0;
-    EditEntry* entry = &m_editList[first];
-    for (i = 0; i < num && first < m_editNum; i++, entry++, first++) {
+    for (i = 0; i < num && top < m_editNum; i++, top++) {
+        EditEntry* entry = &m_editList[top];
         if (entry->m_file == -1) {
             entry->m_file = s_fileTask->loadFileData(entry->m_device == 1, entry->m_index);
         }
-        dispEditLineData(i, first);
-        char node[8];
-        sprintf(node, "pos%02d", i + 1);
-        list->PushBack(m_objs[Obj_EditLine + i]->m_sceneModel, node);
+        dispEditLineData(i, top);
+        sprintf(name, "pos%02d", i + 1);
+        expand->PushBack(m_objs[Obj_EditLine + i]->m_sceneModel, name);
         m_dispEditNum++;
     }
     float offset = 0.0f;
     if (fraction > 0.0f) {
         offset = 4.9f * fraction;
     }
-    MuObject* base = m_objs[Obj_EditPos];
+    MuObject* const& object = static_cast<MuObject*>(m_objs[Obj_EditPos]);
     Vec3f pos;
-    base->getPos(&pos, "pos00");
+    object->getPos(&pos, "pos00");
     pos.m_y = m_editPosY + offset;
-    base->setPos(&pos, "pos00");
-    if (m_editNum > EditLine_Visible) {
-        list->PushBack(m_expands[2], "pos08");
-        list->PushBack(m_objs[Obj_ScrollUp]->m_sceneModel, "pos09");
-        list->PushBack(m_objs[Obj_ScrollDown]->m_sceneModel, "pos10");
+    object->setPos(&pos, "pos00");
+    if (m_editNum > 6) {
+        expand->PushBack(m_expands[2], "pos08");
+        expand->PushBack(m_objs[Obj_ScrollUp]->m_sceneModel, "pos09");
+        expand->PushBack(m_objs[Obj_ScrollDown]->m_sceneModel, "pos10");
         m_canScrollUp = 1;
         m_canScrollDown = 1;
     } else {
         m_canScrollUp = 0;
         m_canScrollDown = 0;
     }
-    int lineNum = m_editNum;
-    if (lineNum > EditLine_Visible) {
-        // The scroll bar: the length for the part of the list that is seen, then the position.
-        const float barHeight = -24.0f;
-        MuObject* bar = m_objs[Obj_ScrollBar];
+    int const& count = static_cast<int>(m_editNum);
+    if (count > 6) {
+        MuObject* const& bar = static_cast<MuObject*>(m_objs[Obj_ScrollBar]);
         Vec3f barPos;
         bar->getPos(&barPos, "downN");
-        float ratio = 6.0f / lineNum;
-        barPos.m_y = -2.0f + barHeight * ratio;
+        float ratio = 6.0f / (float)count;
+        barPos.m_y = -2.0f + -24.0f * ratio;
         bar->setPos(&barPos, "downN");
         bar->getPos(&barPos, "upN");
-        float height = nw4r::math::FAbs(barHeight);
-        float barLength = height * ratio;
-        barPos.m_y = scroll / (float)(lineNum - EditLine_Visible) * -(height - barLength);
+        float length = __fabsf(-24.0f);
+        float barLength = length * ratio;
+        barPos.m_y = scroll / (float)(count - 6) * -(length - barLength);
         bar->setPos(&barPos, "upN");
     }
 }
@@ -988,8 +1008,8 @@ inline void changeThumbTex(MuObject* obj, const char* texture) {
 void muSelectStageTask::dispEditLineData(int line, int index) {
     static const float s_typeFrames[] = {0.0f, 1.0f, 2.0f, 0.0f};
     float frame = 0.0f;
-    EditEntry* entry = &m_editList[index];
-    int kind = getEditFileKind(entry);
+    EditEntry* const& entry = static_cast<EditEntry*>(&m_editList[index]);
+    int kind = getEditFileKind(&m_editList[index]);
     MuObject* obj = m_objs[Obj_EditLine + line];
     if (kind == 0) {
         OSCalendarTime time;
@@ -1082,29 +1102,28 @@ const float muSelectStageTask::s_ruleFrames[3] = {1.0f, 2.0f, 1.0f};
 // Shows the minutes or the stocks of the rule (num < 0: the sign for no limit).
 void muSelectStageTask::dispMeleeRuleNum(int num) {
     static const int s_digitObjs[] = {6, 5};
-    for (int i = 0; i < 2; i++) {
+    int i;
+    for (i = 0; i < 2; i++) {
         MuObject* obj = m_objs[s_digitObjs[i]];
         m_group->Remove(obj->m_sceneModel);
     }
     float digits[2];
-    digits[0] = -1.0f;
-    digits[1] = -1.0f;
+    digits[1] = digits[0] = -1.0f;
     if (num < 0) {
         digits[0] = digits[1] = 10.0f;
     } else {
-        for (int i = 0; i < 2 && (num > 0 || i == 0); i++) {
+        for (i = 0; i < 2 && (num > 0 || i == 0); i++) {
             digits[i] = num % 10;
             num /= 10;
         }
     }
-    for (int i = 0; i < 2; i++) {
-        if (digits[i] < 0.0f) {
-            continue;
+    for (i = 0; i < 2; i++) {
+        if (!(digits[i] < 0.0f)) {
+            MuObject* const& obj = static_cast<MuObject*>(m_objs[s_digitObjs[i]]);
+            obj->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
+            obj->setFrameTex(digits[i]);
+            m_group->Insert(m_group->Size(), obj->m_sceneModel);
         }
-        MuObject* obj = m_objs[s_digitObjs[i]];
-        obj->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
-        obj->setFrameTex(digits[i]);
-        m_group->Insert(m_group->Size(), obj->m_sceneModel);
     }
 }
 
@@ -1169,7 +1188,16 @@ void muSelectStageTask::processDefaultWithScreen() {
         } else {
             pos = m_objs[Obj_EditLine + m_pointerJump.m_index]->getGlobalPosition();
         }
-        setPointerPos(Vec2f(pos.m_x, pos.m_y));
+        {
+            const Vec2f& cursorPos = Vec2f(pos.m_x, pos.m_y);
+            MuObject* cursor = m_objs[Obj_Pointer];
+            // MATCH-ONLY: a temporary, so that it lies below the pairs.
+            Vec3f* trans = &Vec3f();
+            *trans = cursor->m_trans;
+            trans->m_x = cursorPos.m_x;
+            trans->m_y = cursorPos.m_y;
+            cursor->setTrans(trans);
+        }
         m_pointerJump.m_isRequested = 0;
     }
     if (isOnline()) {
@@ -1179,7 +1207,8 @@ void muSelectStageTask::processDefaultWithScreen() {
         updateEditList();
     }
     if (m_page == Page_Custom && m_step == Step_Selecting) {
-        m_editScroll = approachScroll(m_editScrollTarget, m_editScroll);
+        float speed = ((float)m_editScrollTarget - m_editScroll) / 10.0f;
+        m_editScroll = __fabsf(speed) > 0.001f ? m_editScroll + speed : m_editScrollTarget;
         dispEditList(m_editScroll);
     }
     switch (m_step) {
@@ -1187,21 +1216,20 @@ void muSelectStageTask::processDefaultWithScreen() {
         selectingProc();
         break;
     case Step_Leave: {
-        if (m_objs[Obj_Icon]->m_modelAnim->m_anmObjChrRes->GetUpdateRate() == 0.0f) {
+        if (0.0f == m_objs[Obj_Icon]->m_modelAnim->m_anmObjChrRes->GetUpdateRate()) {
             m_step = Step_WaitFiles;
         }
-        MuObject* back = m_objs[Obj_Back];
-        if (back != NULL) {
-            back->setFrameMatCol(15.0f);
-            back->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
+        MuObject* object = m_objs[Obj_Back];
+        if (object != NULL) {
+            object->setFrameMatCol(15.0f);
+            object->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
         }
         break;
     }
     case Step_Decided:
-        // My Music waits for the panels to leave, the other modes for the flash of the choice.
         if (m_mode == Mode_MyMusic) {
-            if (m_objs[Obj_Icon]->m_modelAnim->m_anmObjChrRes->GetUpdateRate() != 0.0f) {
-                break;
+            if (0.0f != m_objs[Obj_Icon]->m_modelAnim->m_anmObjChrRes->GetUpdateRate()) {
+                return;
             }
         } else if (!m_objs[Obj_Decide]->isClrAnimFinished()) {
             break;
@@ -1212,6 +1240,8 @@ void muSelectStageTask::processDefaultWithScreen() {
         m_step = Step_WaitFiles;
         m_decision = 1;
         break;
+    case Step_DecidedMyMusic:
+        break;
     case Step_Random:
         randomProc();
         break;
@@ -1220,7 +1250,12 @@ void muSelectStageTask::processDefaultWithScreen() {
         break;
     case Step_EditError:
         if (m_notice->m_step == 3) {
-            closeNotice();
+            if (m_notice != NULL) {
+                m_notice->exit();
+                m_notice = NULL;
+            }
+            playSE(6);
+            showPointer();
             m_step = Step_Selecting;
         }
         break;
@@ -1233,7 +1268,12 @@ void muSelectStageTask::processDefaultWithScreen() {
             } else {
                 m_step = Step_Selecting;
             }
-            closeNotice();
+            if (m_notice != NULL) {
+                m_notice->exit();
+                m_notice = NULL;
+            }
+            playSE(6);
+            showPointer();
         }
         break;
     case Step_ConfirmJoin: {
@@ -1242,11 +1282,21 @@ void muSelectStageTask::processDefaultWithScreen() {
         int player;
         if (wifi->isCancelApprovalCalled(&aid, &player) && aid == m_joinAid && player == m_joinPlayer) {
             m_step = Step_Selecting;
-            closeNotice();
+            if (m_notice != NULL) {
+                m_notice->exit();
+                m_notice = NULL;
+            }
+            playSE(6);
+            showPointer();
         } else if (m_notice->m_step == 3) {
             wifi->answerRequestedEntry(m_notice->m_selected, m_joinAid, m_joinPlayer);
             m_step = Step_Selecting;
-            closeNotice();
+            if (m_notice != NULL) {
+                m_notice->exit();
+                m_notice = NULL;
+            }
+            playSE(6);
+            showPointer();
         }
         break;
     }
@@ -1675,60 +1725,123 @@ inline void muSelectStageTask::setDecisionPad(int padNo) {
 }
 
 // Returns 1 when a stage was chosen, 2 to go back, 3 for a random stage.
+// clearCursor with another order of the locals. BYTES: buttonProc needs this one.
+static inline void clearCursorPage(muSelectStageTask* task) {
+    task->m_expands[0]->Remove(task->m_objs[muSelectStageTask::Obj_Cursor]->m_sceneModel);
+    MuObject* obj;
+    int priority;
+    int i;
+    for (i = 0; i < muSelectStageTask::EditLine_Num; i++) {
+        obj = task->m_objs[muSelectStageTask::Obj_EditLine + i];
+        if (obj != NULL) {
+            obj->setFrameVisible(0.0f);
+            priority = i + task->m_drawPriority + 12;
+            obj->m_scnMdl->SetPriorityDrawOpa(priority);
+            obj->m_scnMdl->SetPriorityDrawXlu(priority);
+        }
+    }
+}
+
 int muSelectStageTask::buttonProc() {
     int result = 0;
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(m_pointerPad, &pad);
-    if (m_canBack && (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B)) {
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(m_pointerPad, &status);
+    if (m_canBack && (status.m_buttonsPressedThisFrame.bits & 0x200)) {
         playSE(2);
         return 2;
     }
     if (m_isDragScrollBar) {
-        int isWrapped = 0;
-        int oldTarget = m_editScrollTarget;
+        bool wrapped = false;
+        u32 trigger;
+        int line = m_editScrollTarget;
         u32 pressed = m_controller.m_pressed;
-        if (m_editScrollTarget >= m_editNum - EditLine_Visible && (pressed & GF_PAD_BUTTON_BIT_DPAD_DOWN)) {
+        if (line >= m_editNum - 6 && (pressed & 4)) {
             m_editScrollTarget = 0;
-            isWrapped = 1;
+            wrapped = true;
         }
-        if (m_editScrollTarget <= 0 && (pressed & GF_PAD_BUTTON_BIT_DPAD_UP)) {
-            m_editScrollTarget = m_editNum - EditLine_Visible;
-            isWrapped = 1;
+        if (m_editScrollTarget <= 0 && (pressed & 8)) {
+            m_editScrollTarget = m_editNum - 6;
+            wrapped = true;
         }
-        if (!isWrapped) {
-            if (m_controller.m_trigger & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-                scrollPageDown();
+        if (!wrapped) {
+            trigger = m_controller.m_trigger;
+            if (trigger & 4) {
+                int last;
+                int line;
+                last = m_editNum - 6;
+                line = m_editScrollTarget + 6;
+                if (line > last) {
+                    line = last;
+                }
+                m_editScrollTarget = line;
             }
-            if (m_controller.m_trigger & GF_PAD_BUTTON_BIT_DPAD_UP) {
-                scrollPageUp();
+            if (trigger & 8) {
+                int line = m_editScrollTarget - 6;
+                if (line < 0) {
+                    line = 0;
+                }
+                m_editScrollTarget = line;
             }
         }
-        if (oldTarget != m_editScrollTarget) {
+        if (line != m_editScrollTarget) {
             playSE(7);
         }
-        if (!(pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_A) &&
-            !(pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_START)) {
+        if (!(status.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_A) && !(status.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_START)) {
             m_isDragScrollBar = 0;
             showPointer();
-            Vec3f pos;
-            Vec3f down;
-            pos = m_objs[Obj_ScrollBar]->getGlobalPosition("upN");
-            down = m_objs[Obj_ScrollBar]->getGlobalPosition("downN");
-            pos.m_y = 0.5f * (pos.m_y + down.m_y);
-            setPointerPos(Vec2f(pos.m_x, pos.m_y));
+            Vec3f top;
+            Vec3f bottom;
+            top = m_objs[Obj_ScrollBar]->getGlobalPosition("upN");
+            bottom = m_objs[Obj_ScrollBar]->getGlobalPosition("downN");
+            top.m_y = (top.m_y + bottom.m_y) / 2.0f;
+            {
+                // MATCH-ONLY: temporaries, so that they lie below the other vectors.
+                Vec3f* trans = &Vec3f();
+                Vec2f* pos = &Vec2f();
+                pos->m_x = top.m_x;
+                pos->m_y = top.m_y;
+                MuObject* cursor = m_objs[Obj_Pointer];
+                *trans = cursor->m_trans;
+                trans->m_x = pos->m_x;
+                trans->m_y = pos->m_y;
+                cursor->setTrans(trans);
+            }
         }
     }
-    if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) ||
-        (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
+    if ((status.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) || (status.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
         int padNo = m_pointerPad;
-        if (padNo == GF_PAD_SYSTEM_GET_ALL_PADS) {
-            padNo = findDecidePad();
+        if (padNo == 0xF0) {
+            int i;
+            for (i = 0; i < 8; i++) {
+                gfPadStatus status;
+                g_gfPadSystem->getSysPadStatus(i, &status);
+                if ((status.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) || (status.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
+                    padNo = i;
+                    goto found;
+                }
+            }
+            padNo = -1;
+            found:;
         }
         switch (m_pointed) {
-        case Article_PageChange:
-            m_page = getNextPage(m_page);
+        case Article_PageChange: {
+            int nextPage = m_page;
+            for (;;) {
+                nextPage++;
+                if (nextPage >= Page_Num) {
+                    nextPage = 0;
+                }
+                if ((u32)nextPage <= 1) {
+                    if (getThumbNum(nextPage) != 0) {
+                        break;
+                    }
+                } else if (m_mode == Mode_Normal && m_editNum > 0) {
+                    break;
+                }
+            }
+            m_page = nextPage;
             dispPage(m_page);
-            clearCursor();
+            clearCursorPage(this);
             m_group->Remove(m_objs[Obj_Preview]->m_sceneModel);
             m_pointedThumb = -1;
             m_pointedEdit = -1;
@@ -1736,6 +1849,7 @@ int muSelectStageTask::buttonProc() {
             result = 0;
             playSE(0x23);
             break;
+        }
         case Article_Random:
             result = 3;
             playSE(0x13);
@@ -1744,56 +1858,137 @@ int muSelectStageTask::buttonProc() {
             playSE(2);
             result = 2;
             break;
-        case Article_ScrollUp:
-            scrollLineUp();
+        case Article_ScrollUp: {
+            int line = m_editScrollTarget - 1;
+            if (line < 0) {
+                line = m_editNum - 6;
+            }
+            m_editScrollTarget = line;
             playSE(0);
             break;
-        case Article_ScrollDown:
-            scrollLineDown();
+        }
+        case Article_ScrollDown: {
+            int line = m_editScrollTarget + 1;
+            if (line > m_editNum - 6) {
+                line = 0;
+            }
+            m_editScrollTarget = line;
             playSE(0);
             break;
+        }
         case Article_ScrollBar:
             m_isDragScrollBar = 1;
             hidePointer();
             playSE(0);
             break;
-        case Article_ScrollPageUp:
-            scrollPageUp();
+        case Article_ScrollPageUp: {
+            int line = m_editScrollTarget - 6;
+            if (line < 0) {
+                line = 0;
+            }
+            m_editScrollTarget = line;
             playSE(0);
             break;
-        case Article_ScrollPageDown:
-            scrollPageDown();
+        }
+        case Article_ScrollPageDown: {
+            int last;
+            int line;
+            last = m_editNum - 6;
+            line = m_editScrollTarget + 6;
+            if (line > last) {
+                line = last;
+            }
+            m_editScrollTarget = line;
             playSE(0);
             break;
+        }
         default:
             if (m_page != Page_Custom) {
                 int index = m_pointedThumb;
                 if (index >= 0) {
-                    int stage = getThumbStage(m_page, index);
+                    int page = m_page;
+                    u8 thumb = getThumb(page, index);
+                    int stage;
+                    if (thumb == 0xFF) {
+                        stage = Stage_Custom;
+                    } else {
+                        stage = MuStageTblPage::MuStageTblAcces_GetStageKind(page, thumb);
+                    }
                     if (stage == Stage_Custom) {
                         m_selKind = Sel_CustomStages;
                     } else {
                         m_selKind = Sel_Stage;
                         m_selStage = exchangeMuStageKindToSrStageKind__6muMenuFiii(stage);
                     }
-                    if (!isPointed(m_objs[Obj_Icon + index])) {
+                    // MATCH-ONLY: temporaries, as above.
+                    Vec3f* trans = &Vec3f();
+                    *trans = m_objs[Obj_Pointer]->m_trans;
+                    Vec2f* temp = &Vec2f(trans->m_x, trans->m_y);
+                    Vec2f* cursor = &Vec2f(*temp);
+                    Vec2f* pos = &Vec2f();
+                    *pos = *cursor;
+                    if (!isObjPointed(pos, m_objs[Obj_Icon + index], -1)) {
                         m_pointerJump.m_isRequested = 1;
                         m_pointerJump.m_isEditLine = 0;
                         m_pointerJump.m_index = m_pointedThumb;
                     }
                     playSE(0x13);
-                    setDecisionPad(padNo);
+                    if (m_mode != Mode_MyMusic) {
+                        // MATCH-ONLY: startRumble written out; expanded from the helper, the player and the index swap registers.
+                        int i;
+                        gmPlayerInitData* player = g_GameGlobal->m_selCharData->m_playersInitData;
+                        for (i = 0; i < 4; i++, player++) {
+                            if (player->m_state == 0 && (u8)player->m_controllerNo - 1 == padNo) {
+                                break;
+                            }
+                        }
+                        if (i < 4) {
+                            int name = player->m_nameIndex;
+                            if (name == 0x78) {
+                                name = -1;
+                            }
+                            muMenu::startRumbleController(padNo, 10, name);
+                        }
+                    }
+                    {
+                        gfPadStatus status;
+                        g_gfPadSystem->getSysPadStatus(padNo, &status);
+                        m_altButton = getAltButton(&status);
+                    }
+                    m_padNo = padNo;
                     result = 1;
                 }
             } else if (m_pointedEdit >= 0) {
                 m_selStage = m_pointedEdit;
                 m_selKind = Sel_CustomStage;
                 playSE(0x13);
-                setDecisionPad(padNo);
+                if (m_mode != Mode_MyMusic) {
+                    // MATCH-ONLY: as above.
+                    int i;
+                    gmPlayerInitData* player = g_GameGlobal->m_selCharData->m_playersInitData;
+                    for (i = 0; i < 4; i++, player++) {
+                        if (player->m_state == 0 && (u8)player->m_controllerNo - 1 == padNo) {
+                            break;
+                        }
+                    }
+                    if (i < 4) {
+                        int name = player->m_nameIndex;
+                        if (name == 0x78) {
+                            name = -1;
+                        }
+                        muMenu::startRumbleController(padNo, 10, name);
+                    }
+                }
+                {
+                    gfPadStatus status;
+                    g_gfPadSystem->getSysPadStatus(padNo, &status);
+                    m_altButton = getAltButton(&status);
+                }
+                m_padNo = padNo;
                 result = 1;
             }
             if (result != 1) {
-                if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START) && m_mode != Mode_MyMusic) {
+                if ((status.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START) && m_mode != Mode_MyMusic) {
                     result = 3;
                     playSE(0x13);
                 } else {
@@ -1825,45 +2020,90 @@ inline float getStickSpeed(const s8& value) {
 }
 
 void muSelectStageTask::movePointer() {
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(m_pointerPad, &pad);
-    float speedX;
-    float speedY;
-    if ((pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) || (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) ||
-        (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) || (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN)) {
-        speedX = 0.0f;
-        speedY = 0.0f;
-        if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
-            speedX = 0.6f;
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(m_pointerPad, &status);
+    float x;
+    float y;
+    if ((status.m_buttonsCurrentFrame2.bits & 2) || (status.m_buttonsCurrentFrame2.bits & 1) || (status.m_buttonsCurrentFrame2.bits & 8) || (status.m_buttonsCurrentFrame2.bits & 4)) {
+        x = 0.0f;
+        y = 0.0f;
+        if (status.m_buttonsCurrentFrame2.bits & 2) {
+            x = 0.6f;
         }
-        if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
-            speedX = -0.6f;
+        if (status.m_buttonsCurrentFrame2.bits & 1) {
+            x = -0.6f;
         }
-        if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
-            speedY = 0.6f;
+        if (status.m_buttonsCurrentFrame2.bits & 8) {
+            y = 0.6f;
         }
-        if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-            speedY = -0.6f;
+        if (status.m_buttonsCurrentFrame2.bits & 4) {
+            y = -0.6f;
         }
     } else {
-        speedX = getStickSpeed(pad.m_stickX);
-        speedY = getStickSpeed(pad.m_stickY);
+        {
+            char value = status.m_stickX;
+            char size = value < 0 ? -value : value;
+            int amount = size;
+            if (amount > 0x7F) {
+                amount = 0x7F;
+            }
+            if (amount >= 30) {
+                float result = (float)(amount - 30) / 97.0f;
+                if (value < 0) {
+                    result = -result;
+                }
+                x = result;
+            } else {
+                x = 0.0f;
+            }
+        }
+        {
+            char value = status.m_stickY;
+            char size = value < 0 ? -value : value;
+            int amount = size;
+            if (amount > 0x7F) {
+                amount = 0x7F;
+            }
+            if (amount >= 30) {
+                float result = (float)(amount - 30) / 97.0f;
+                if (value < 0) {
+                    result = -result;
+                }
+                y = result;
+            } else {
+                y = 0.0f;
+            }
+        }
     }
     Vec2f pos;
-    pos = getPointerPos();
-    pos.m_x += 1.6f * speedX;
+    {
+        Vec3f trans;
+        trans = m_objs[Obj_Pointer]->m_trans;
+        const Vec2f& cursor = Vec2f(static_cast<const Vec2f&>(Vec2f(trans.m_x, trans.m_y)));
+        pos = cursor;
+    }
+    float speedX = 1.6f;
+    pos.m_x += x * speedX;
     if (pos.m_x > 30.0f) {
         pos.m_x = 30.0f;
     } else if (pos.m_x < -30.0f) {
         pos.m_x = -30.0f;
     }
-    pos.m_y += 1.6f * speedY;
+    float speedY = 1.6f;
+    pos.m_y += y * speedY;
     if (pos.m_y > 19.5f) {
         pos.m_y = 19.5f;
     } else if (pos.m_y < -19.5f) {
         pos.m_y = -19.5f;
     }
-    setPointerPos(pos);
+    {
+        Vec3f trans;
+        MuObject* cursor = m_objs[Obj_Pointer];
+        trans = cursor->m_trans;
+        trans.m_x = pos.m_x;
+        trans.m_y = pos.m_y;
+        cursor->setTrans(&trans);
+    }
 }
 
 inline void setMatColAnim(MuObject* obj, float rate) {
@@ -2018,38 +2258,52 @@ void muSelectStageTask::pointPointerEditList(int article) {
 }
 
 void muSelectStageTask::dispPreview(int article) {
-    // The picture of the panel that changes the page, for the page it leads to.
-    static const u8 s_pagePreviewFrames[] = {84, 82, 83};
     float frame = -1.0f;
     m_group->Remove(m_objs[Obj_Preview]->m_sceneModel);
-    MuObject* preview = m_objs[Obj_Preview];
-    m_group->Insert(m_group->Size(), preview->m_sceneModel);
-    if (article >= Article_Icon && article < Article_EditLine) {
-        int index = article - Article_Icon;
-        frame = getThumbFrame(m_page, index);
+    MuObject* object = m_objs[Obj_Preview];
+    m_group->Insert(m_group->Size(), object->m_sceneModel);
+    if (article >= 2 && article < 0x29) {
+        int index = article - 2;
+        u8 thumb = getThumb(m_page, index);
+        if (thumb != 0xFF) {
+            frame = getStageFrameNo__6muMenuFiii(MuStageTblPage::MuStageTblAcces_GetStageKind(m_page, thumb));
+        } else {
+            frame = 100.0f;
+        }
     } else {
         switch (article) {
-        case Article_PageChange:
-            frame = s_pagePreviewFrames[getNextPage(m_page)];
+        case Article_PageChange: {
+            static const u8 sFrames[3] = {0x54, 0x52, 0x53};
+            int nextPage = m_page;
+            for (;;) {
+                nextPage++;
+                if (nextPage >= Page_Num) {
+                    nextPage = 0;
+                }
+                if ((u32)nextPage <= 1) {
+                    if (getThumbNum(nextPage) != 0) {
+                        break;
+                    }
+                } else if (m_mode == Mode_Normal && m_editNum > 0) {
+                    break;
+                }
+            }
+            frame = sFrames[nextPage];
             break;
+        }
         case Article_Random:
             frame = 80.0f;
             break;
         case Article_Back:
-            if (m_mode == Mode_Online) {
-                frame = 85.0f;
-            } else {
-                frame = 81.0f;
-            }
+            frame = m_mode == Mode_Online ? 85.0f : 81.0f;
             break;
         }
     }
     if (frame >= 0.0f) {
-        preview->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
-        preview->setFrameTex(frame);
+        object->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
+        object->setFrameTex(frame);
     }
-    preview->setFrameVisible(0.0f);
-    preview->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+    stopVisibleAnim(object);
     if (m_mode == Mode_Normal) {
         m_msg->printf(0, "");
     }
@@ -2092,8 +2346,9 @@ int muSelectStageTask::getPointedArticle(const Vec2f* pos) {
     if (m_canBack && m_objs[Obj_Back] != NULL && isObjPointed(pos, m_objs[Obj_Back], -1)) {
         return Article_Back;
     }
+    int i;
     if (m_page != Page_Custom) {
-        for (int i = 0; (u32)i < getThumbNum(m_page); i++) {
+        for (i = 0; (u32)i < getThumbNum(m_page); i++) {
             if (isObjPointed(pos, m_objs[Obj_Icon + i], -1)) {
                 return i + Article_Icon;
             }
@@ -2120,10 +2375,11 @@ int muSelectStageTask::getPointedArticle(const Vec2f* pos) {
                 return Article_ScrollPageDown;
             }
         }
-        dynamic_cast<MenuRoot*>(gfTaskScheduler::getInstance()->getTask("SelectStageTask"))->scene->CalcWorld();
-        EditEntry* entry = &m_editList[(int)m_editScroll];
-        for (int i = 0; i < m_dispEditNum; i++, entry++) {
-            if (getEditFileKind(entry) == 0 && isObjPointed(pos, m_objs[Obj_EditLine + i], -1)) {
+        MenuRoot* root = dynamic_cast<MenuRoot*>(gfTaskScheduler::getInstance()->getTask("SelectStageTask"));
+        root->scene->CalcWorld();
+        int index = (int)m_editScroll;
+        for (i = 0; i < m_dispEditNum; i++, index++) {
+            if (getEditFileKind(&m_editList[index]) == 0 && isObjPointed(pos, m_objs[Obj_EditLine + i], -1)) {
                 return i + Article_EditLine;
             }
         }

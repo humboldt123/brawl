@@ -35,6 +35,11 @@ public:
     efScreenHandle m_screenHandle;            // 0x52
     stDestroyBossParamCommon m_param;         // 0x54
 
+#ifdef SC_MELEE_FULL
+    stOperatorDefeatBoss()
+        : stOperator("StOperatorDefeat"), m_phase(Phase_DefeatbossIdle), m_frame(0), unk50(false), unk51(false),
+          m_param(60, 60, 5.0f, 180, 240, 120) { }
+#endif
     virtual void processBegin();
     virtual ~stOperatorDefeatBoss();
 

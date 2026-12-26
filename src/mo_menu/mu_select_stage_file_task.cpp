@@ -25,14 +25,7 @@ extern "C" gfDriveState lbl_80423690;
 // gfCollectionIO::isDropReady()
 extern "C" int fn_800390C8(gfCollectionIO* io);
 
-// A section of a saved file; the functions are in the main module (constructor, setSection, destructor).
-class nteSection {
-public:
-    void* m_data;
-    int m_unk4;
-
-    void* extractData(Heaps::HeapType heap);
-};
+// nteSection: constructor, setSection and destructor (in the main module).
 extern "C" nteSection* fn_80153488(nteSection* section);
 extern "C" int fn_80153504(nteSection* section, void* data);
 extern "C" void fn_80153498(nteSection* section, int flags);

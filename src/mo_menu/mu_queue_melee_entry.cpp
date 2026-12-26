@@ -827,9 +827,7 @@ void muQueueMeleeEntryTask::processAnim() {
                     if (j < unkED4) {
                         gmPlayerInitData* initData = &g_GameGlobal->m_selCharData->m_playersInitData[j];
                         if (seat->m_character != 0x29 && seat->m_character != 0x28) {
-                            int unused0;
-                            int unused1;
-                            initData->m_characterKind = muMenu::exchangeMuSelchkind2GmCharacterKind(seat->m_character, unused0, unused1);
+                            initData->m_characterKind = muMenu::exchangeMuSelchkind2GmCharacterKind(seat->m_character);
                         } else {
                             initData->m_characterKind = 0x3E;
                         }

@@ -413,12 +413,11 @@ extern "C" void OSReport(const char* msg, ...);
 
 
 // HYPOTHESIS: map names muWifiCntWndTask::create / setCounter, muWifiInterfaceTask::setContinueNextGame /
-// isReadyNextGame, IfSnapSaveTask::getState and gfSceneRoot::layerUpdateFrame.
+// isReadyNextGame and gfSceneRoot::layerUpdateFrame.
 extern "C" muWifiCntWndTask* fn_800DA15C(int kind, nw4r::g3d::ResFile* resFile, nw4r::g3d::ScnMdlExpand* expand, const char* node,
                                         int drawPriority, int heap, int heap2);
 extern "C" void fn_800D1ADC(muWifiInterfaceTask* task, bool next);
 extern "C" bool fn_800D1BC8(muWifiInterfaceTask* task);
-extern "C" int fn_800F2894(IfSnapSaveTask* task);
 
 // The frame of the animation that colors the mark of a player's row: the number of the player for a human, 9 for a CPU,
 // the team color in the team battles (+10 for a CPU).
@@ -782,7 +781,7 @@ void ifVsResultTask::processAnim() {
     }
     case State_ReplaySave: {
         soundProcess();
-        if (fn_800F2894(m_replaySaveTask) != 0) {
+        if (m_replaySaveTask->getState() != 0) {
             if (m_noticeGroup != NULL) {
                 m_noticeGroup->Destroy();
                 m_noticeGroup = NULL;
@@ -2058,11 +2057,6 @@ extern "C" void OSReport(const char* msg, ...);
 // HYPOTHESIS: the stand-ins of functions that are not named yet (the map names are in the comments).
 // ScnGroup constructor (the group that the notice window and the replay save window are drawn in)
 extern "C" nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, u32 capacity);
-// IfSnapSaveTask::create for a replay
-extern "C" IfSnapSaveTask* fn_800F18C4(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
-                                       nw4r::g3d::ScnGroup* scnGroup, int drawPriority, nteFileDataReplay* data,
-                                       int unkA4, Heaps::HeapType heap, Heaps::HeapType heap2,
-                                       Heaps::HeapType dataHeap);
 
 
 
@@ -2339,9 +2333,9 @@ void ifVsResultTask::subPlayerControl(int player) {
             void* buffer;
             ipSwitch::getInstance()->m_keyRecorder->getBufferData(&buffer, &size);
             m_replayData->setData(buffer, size);
-            m_replaySaveTask = fn_800F18C4(&m_resFiles[9], &m_resFiles[7], m_wifiMsgData, m_noticeGroup, 0x1E,
-                                           m_replayData, 0, Heaps::HeapType(0x2A), Heaps::HeapType(0x2A),
-                                           Heaps::HeapType(0xFF));
+            m_replaySaveTask = IfSnapSaveTask::create(&m_resFiles[9], &m_resFiles[7], m_wifiMsgData, m_noticeGroup,
+                                                      0x1E, m_replayData, 0, Heaps::HeapType(0x2A),
+                                                      Heaps::HeapType(0x2A), Heaps::HeapType(0xFF));
             m_state = State_ReplaySave;
         }
     }

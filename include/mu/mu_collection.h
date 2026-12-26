@@ -54,6 +54,11 @@ public:
         FileHandle(const char* name);                   // 0x800C34D8
         // fn_800C3538 = __ct__Q212muCollection10FileHandleFPCci: the index-th name of the names that FileInfo holds.
         FileHandle(const char* names, int index);
+#ifdef MU_COLLECTION_VIEWER_UNIT_DECLS
+        // HYPOTHESIS: the menus compare names as a value (cntlzw), not as a branch on strcmp.
+        bool operator==(const char* name) const { return strcmp(m_name, name) == 0; }
+        bool operator!=(const char* name) const { return strcmp(m_name, name) != 0; }
+#endif
     };
 
     // HYPOTHESIS: a plain 0x41 byte file name, copied around as a structure.
@@ -64,6 +69,13 @@ public:
             m_name[0] = 0;
             strcat(m_name, "");
         }
+#ifdef MU_COLLECTION_VIEWER_UNIT_DECLS
+        // HYPOTHESIS: with a copy constructor a name that a function returns goes to the next function without a copy.
+        FileName(const FileName& other) {
+            m_name[0] = 0;
+            strcat(m_name, other.m_name);
+        }
+#endif
     };
 
     // HYPOTHESIS: a request key: a drive and a file name.
@@ -110,6 +122,26 @@ public:
         Decoded decodeJpeg(Heaps::HeapType heap, int unk) const;
     };
     static_assert(sizeof(Summary) == 0x18, "Class is the wrong size!");
+
+#ifdef MU_COLLECTION_VIEWER_UNIT_DECLS
+    // HYPOTHESIS: the summary (0x1EC of the collection) as getSummary moves it out, without the size. The map gives
+    // getSummary, but no name for this type.
+    struct Unk1EC {
+        Summary::Decoded m_decoded;                     // 0x00
+        std::auto_ptr<gfCollSummaryCommon> m_info;      // 0x0C
+        void* m_jpegInfo;                               // 0x10
+
+        Unk1EC() { }
+        Unk1EC& operator=(const Unk1EC& other) {
+            Unk1EC& source = (Unk1EC&)other;
+            m_decoded = source.m_decoded;
+            m_info.reset(source.m_info.release());
+            m_jpegInfo = source.m_jpegInfo;
+            return *this;
+        }
+    };
+    Unk1EC getSummary();
+#endif
 
     // The kinds of the request in m_busy (non-zero while a request runs; processDefault sets it back to 0).
     enum Busy {

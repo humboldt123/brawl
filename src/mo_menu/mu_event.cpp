@@ -31,8 +31,8 @@ extern "C" nw4r::g3d::G3dObj* Construct__Q34nw4r3g3d12ScnMdlExpandFP12MEMAllocat
 extern "C" void PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(void* expand, void* object, const char* name);
 // The archive: the resource of a node of the pack (archive, index)
 extern "C" void* fn_800B03F0(gfArchive* archive, int index);
-// muMenu::exchangeGmCharacterKind2MuSelchkind: the symbol takes three integers, the menu gives one
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+// muMenu::exchangeGmCharacterKind2MuSelchkind(int)
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 // The module of the scenes: the setting of the fighter of the event (sequence, setting) and two functions that the event uses
 extern "C" bool fn_1_385C(int a);
 // The random numbers of main.dol: an integer from 0 up to the argument
@@ -1005,7 +1005,7 @@ void muEventTask::mainStepDecidedInit(muEventTask* task) {
             }
             fighter->m_kind = kind;
             u8 costume = fighter->m_costume;
-            int selchk = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+            int selchk = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
             int color;
             if (selchk == 0x28) {
                 color = 0;

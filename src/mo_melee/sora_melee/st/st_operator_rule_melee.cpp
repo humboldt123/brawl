@@ -2098,7 +2098,7 @@ struct Menu {
     s32 f1e8;
 };
 
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 extern "C" int getFighterColorFileNo__6muMenuFii(int, int);
 
 extern "C" void fn_27_24CDE4(Menu* self, Object_vptr_3c* obj, s32 kind, s32 costume, s32 arg4, s32 flag)
@@ -2109,7 +2109,7 @@ extern "C" void fn_27_24CDE4(Menu* self, Object_vptr_3c* obj, s32 kind, s32 cost
     r->f02 = (u8)arg4;
     r->f0b = 1;
 
-    s32 m = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    s32 m = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     s32 color;
     if (m == 0x28) {
         color = 0;

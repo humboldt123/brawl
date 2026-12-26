@@ -141,7 +141,7 @@ extern "C" s32 fn_27_21E9BC(aiStat* stat, aiParam* param, aiChrIdx* target, int 
 // taken with the chance of its rank-weighted ratio, otherwise one of up to 64 actions is drawn by ratio. If none is
 // left the next entries are tried; then the action is adjusted for the CPU level, the stage edges and the state.
 // HYPOTHESIS: the meaning of the action ids and of the stat flags.
-u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 flags, aiAct* act, int unk) {
+u32 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 flags, aiAct* act, int unk) {
     aiStat* stat = aiMgr::get_aiStat(chr);
     if (!aiChrIdx::IsValid(target)) {
         return 0x10;
@@ -179,7 +179,7 @@ u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 f
             }
             s8 rank = m_rank;
             float roll = 100.0f * randf();
-            if (!(((tag_AI_PAR_ACT*)(entry + 4))->getRatio(rank, 0.01f * rank * act->fn_27_210FE0(id)) >= roll &&
+            if (!(((tag_AI_PAR_ACT*)(entry + 4))->getRatio(rank, 0.01f * rank * act->getSelActRatioRate(id)) >= roll &&
                   fn_27_21E9BC(stat, this, target, id, flags, act) == 0)) {
                 id = 0;
             }
@@ -201,7 +201,7 @@ u16 aiParam::select_action(int situation, aiChrIdx* chr, aiChrIdx* target, u16 f
                     ratios[i] = 0;
                 } else {
                     s8 rank = m_rank;
-                    ratios[i] = ((tag_AI_PAR_ACT*)(entry + 4 + i * 6))->getRatio(rank, 0.01f * rank * act->fn_27_210FE0(actId));
+                    ratios[i] = ((tag_AI_PAR_ACT*)(entry + 4 + i * 6))->getRatio(rank, 0.01f * rank * act->getSelActRatioRate(actId));
                     total += ratios[i];
                 }
             }

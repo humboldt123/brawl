@@ -142,11 +142,11 @@ IfSnapSaveTask* IfSnapSaveTask::create(nw4r::g3d::ResFile* resFile, nw4r::g3d::R
     return task;
 }
 
-// HYPOTHESIS: IfSnapSaveTask::create for a replay (0x800F18C4, still fn_: IfMngr calls it by that name).
-extern "C" IfSnapSaveTask* fn_800F18C4(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
-                                       nw4r::g3d::ScnGroup* scnGroup, int drawPriority, IfSnapSaveFileData* data,
-                                       void* unkA4, Heaps::HeapType heap, Heaps::HeapType heap2,
-                                       Heaps::HeapType dataHeap) {
+// HYPOTHESIS: the one for a file that exists already.
+IfSnapSaveTask* IfSnapSaveTask::create(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
+                                       nw4r::g3d::ScnGroup* scnGroup, int drawPriority, void* fileData, void* unkA4,
+                                       Heaps::HeapType heap, Heaps::HeapType heap2, Heaps::HeapType dataHeap) {
+    IfSnapSaveFileData* data = static_cast<IfSnapSaveFileData*>(fileData);
     static const u8 kinds[4] = { 0xFF, 0, 1, 2 };
     IfSnapSaveTask* task = new (heap) IfSnapSaveTask();
     Heaps::HeapType sectionHeap = dataHeap;
@@ -434,13 +434,12 @@ void IfSnapSaveTask::printMediaStatus(u32 msgIndex, u32 lineIndex, s32 status, u
     }
 }
 
-// HYPOTHESIS: IfSnapSaveTask::getState (0x800F2894, still fn_: IfMngr calls it by that name).
-extern "C" s32 fn_800F2894(IfSnapSaveTask* task) {
-    if (task->m_step != 0) {
+s32 IfSnapSaveTask::getState() {
+    if (m_step != 0) {
         return 0;
     }
-    if (fn_800C39D8(task->m_collection)) {
-        return task->m_result;
+    if (fn_800C39D8(m_collection)) {
+        return m_result;
     }
     return 0;
 }

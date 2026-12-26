@@ -837,7 +837,7 @@ void gfPadSystem::updateGame() {
     m_unkCounter++;
 }
 
-void gfPadSystem::maskMotor(u16 mask) {
+void gfPadSystem::maskMotor(u32 mask) {
     u32 m = m_motorMask & (u8)mask;
     if (m) {
         for (int i = 0; i < 8; i++) {

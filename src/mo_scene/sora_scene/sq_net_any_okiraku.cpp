@@ -37,7 +37,7 @@ void fn_1_3D2D8();
 void fn_1_3D450();
 void fn_1_32F8();
 void gmInitGlobalModeMelee__FP17gmGlobalModeMelee(void*);
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int, int);
 ItemFlags* gmGetItemSwitchData_NormalStage__Fi(int);
 void fn_800D88E0(muWifiInterfaceTask*, const void*, s8);
@@ -162,7 +162,7 @@ void sqNetAnyOkiraku::setNext() {
                 player->m_state = i == 0 ? source->m_state : 3;
                 player->m_teamNo = source->m_teamNo;
                 int color = source->m_colorFileNo;
-                int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(player->m_characterKind);
+                int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(player->m_characterKind);
                 int file;
                 if (kind == 0x28) file = 0;
                 else file = muMenu::getFighterColorFileNo(kind, color);
@@ -269,7 +269,7 @@ void sqNetAnyOkiraku::setNext() {
                         OSReport("_player[%d].pKind %d   infoArea[%d] valid.\n", i, player->m_state, fn_800CB8F0(task, i));
                         player->m_characterKind = fn_800CB4AC(task, i);
                         u8 color = fn_800CB568(task, i);
-                        int fighter = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(player->m_characterKind);
+                        int fighter = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(player->m_characterKind);
                         int file;
                         if (fighter == 0x28) file = 0;
                         else file = muMenu::getFighterColorFileNo(fighter, color);

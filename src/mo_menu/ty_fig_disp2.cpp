@@ -4,6 +4,7 @@
 #include <gf/gf_file_io_handle.h>
 #include <gf/gf_task.h>
 #include <gm/gm_global.h>
+#include <if/if_snap_save.h>
 #include <memory.h>
 #include <mt/mt_matrix.h>
 #include <mu/mu_file_io_handle.h>
@@ -3459,7 +3460,6 @@ void tyFigDisp2Task::mainStepSnapSaveInit(tyFigDisp2Task* task) {
 // TODO: clean up, give variables real names
 namespace jj_ECF4 {
 extern "C" {
-int fn_800F2894(void*);
 void exit__6gfTaskFv(void*);
 void removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(void*, void*);
 }
@@ -3469,7 +3469,7 @@ int tyFigDisp2Task::mainStepSnapSaveMain(tyFigDisp2Task* task) {
     using namespace jj_ECF4;
     void* self = (void*)task;
     void* ptr = *(void**)((unsigned char*)self + 0x188);
-    if (fn_800F2894(ptr)) {
+    if (static_cast<IfSnapSaveTask*>(ptr)->getState()) {
         exit__6gfTaskFv(ptr);
         *(void**)((unsigned char*)self + 0x188) = 0;
         removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(*(void**)((unsigned char*)self + 0x40), *(void**)((unsigned char*)self + 0x18c));

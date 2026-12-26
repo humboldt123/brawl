@@ -54,7 +54,7 @@ public:
     virtual void loadResource();
     virtual void createModel();
     virtual void getMineLabel(muCollectionMsgBuf* buf);
-    virtual void getNewLabel();
+    virtual void getNewLabel(muCollectionMsgBuf* buf);
     virtual u32 getCurFileID() const;
     virtual muCollectionFileName getFileHandle(int index);
     virtual void addObjCore(void* obj);

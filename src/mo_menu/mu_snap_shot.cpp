@@ -20,9 +20,8 @@ extern "C" int fn_800C39D8(void* collection);
 extern "C" void changeMaterialTex__8MuObjectFPCcPvUsUs(MuObject* object, const char* name, void* pixels, u16 width, u16 height);
 
 // Functions of the other modules, which the module calls by their offset (module 6 is sora_menu_collect_viewer).
-// muCollectionViewer::checkBackgroundLoading(summary) and muCollectionViewer::createNoticeWindow(text): the symbol names
-// of sora_menu_collect_viewer carry no parameter types (Fv), so they are reached by name with their real arguments.
-extern "C" int checkBackgroundLoading__18muCollectionViewerFv(muCollectionViewer* viewer, void** summary);
+// muCollectionViewer::createNoticeWindow(text): the symbol name of sora_menu_collect_viewer carries no parameter types
+// (Fv), so it is reached by name with its real arguments.
 extern "C" void createNoticeWindow__18muCollectionViewerFv(muCollectionViewer* viewer, void* text);
 // scSnapShot::setMotionObj(scene, objects, count) of the module sora_scene
 extern "C" void fn_1_7A94(scSnapShot* scene, MuObject** objects, int count);
@@ -52,14 +51,6 @@ struct muSnapShotJpegTemp {
     void* m_pixels;
     u32 m_width;
     u32 m_height;
-};
-
-// What the checks of the background loading give: the picture of the snapshot and what is known of it.
-// HYPOTHESIS: the names follow how the menu uses the fields.
-struct muSnapShotSummary {
-    u8 m_unk00[0xC];
-    void* m_jpeg;                   // 0x0C
-    u8* m_info;                     // 0x10 the first byte says which frame of the visibility animation is shown
 };
 
 // The byte of the menu data that holds the flags of the screen. HYPOTHESIS: the high bit says that the screen is wide.
@@ -191,16 +182,16 @@ void muSnapShotTask::controlBrowsing() {
 
 void muSnapShotTask::controlBrowsingLoading() {
     muSnapShotLabel label;
-    muSnapShotSummary* summary[2];      // MATCH-ONLY: the second word is not used, it gives the frame the same size as the original
-    if (!checkBackgroundLoading__18muCollectionViewerFv(this, reinterpret_cast<void**>(summary))) {
+    Summary* summary[2];      // MATCH-ONLY: the second word is not used, it gives the frame the same size as the original
+    if (!getCurSummary(summary)) {
         removeObjCore(m_work->m_objs[24]->m_sceneModel);
         m_work->m_state = 0;
     } else if (summary[0] != NULL) {
-        if (summary[0]->m_jpeg != NULL && summary[0]->m_info != NULL) {
+        if (summary[0]->m_info != NULL && summary[0]->m_jpegInfo != NULL) {
             MuObject* object = m_work->m_objs[24];
             float frames[4] = {0.0f, 1.0f, 0.0f, 2.0f};
             u8 bits = reinterpret_cast<muSnapShotMenuBits*>(g_GameGlobal->getGlobalRecordMenuDatap())->m_flags;
-            object->setFrameVisible(reinterpret_cast<float*>(reinterpret_cast<u8*>(frames) + ((bits >> 4) & 8))[summary[0]->m_info[0]]);
+            object->setFrameVisible(reinterpret_cast<float*>(reinterpret_cast<u8*>(frames) + ((bits >> 4) & 8))[*static_cast<const u8*>(summary[0]->m_jpegInfo)]);
             muSnapShotJpeg* jpeg = &getWork()->m_jpeg;
             jpeg->reset(NULL);
             muSnapShotJpegTemp decoded;
@@ -291,7 +282,7 @@ u32 muSnapShotTask::getCurFileID() const {
     return count < getNumPic(work->m_curMedia) ? count : 0x80000000;
 }
 
-void muSnapShotTask::getNewLabel() { }
+void muSnapShotTask::getNewLabel(muCollectionMsgBuf* buf) { }
 
 void muSnapShotTask::controlLoadFinish() { }
 

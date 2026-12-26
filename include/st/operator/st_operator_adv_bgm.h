@@ -10,6 +10,9 @@ public:
     float m_bgmVolume;
     float m_bgmPlayOffsetFrame;
 
+#ifdef SC_MELEE_FULL
+    stOperatorAdvBgm() : m_stepBgmId(-1), m_bgmVolume(1.0f), m_bgmPlayOffsetFrame(0.0f) { }
+#endif
     virtual void processBegin();
     virtual ~stOperatorAdvBgm();
 

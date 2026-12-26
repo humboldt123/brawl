@@ -206,7 +206,7 @@ void sqHomerun::setupRound() {
     fn_8010F960(init->m_stageKind, (u8*)melee + 0x1c, (u8*)melee + 0x5c, 0);
 }
 
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 extern "C" int getFighterColorFileNo__6muMenuFii(int, int);
 
 // Picks the player that has the turn in the Home-Run Contest (m_turn indexes the players that take part, in select order)
@@ -237,7 +237,7 @@ extern "C" void fn_1_34FA0(sqHomerun* self) {
         dst[0x99] = src[0xb9];
         dst[0xa3] = src[0xc3];
         costume = src[0xbd];
-        int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(character);
+        int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(character);
         dst[0x9d] = kind == 0x28 ? 0 : getFighterColorFileNo__6muMenuFii(kind, costume);
         dst[0x9e] = src[0xbd];
         dst[0xb0] = src[0xd0];
@@ -254,7 +254,7 @@ extern "C" void fn_1_34FA0(sqHomerun* self) {
 // TODO: clean up, give variables real names
 namespace jj_350F8 {
 extern "C" {
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int, int);
 void fn_1_350F8(sqHomerun*) {
     int costume;
@@ -271,7 +271,7 @@ void fn_1_350F8(sqHomerun*) {
         d[0x99] = src[0xb9];
         d[0xa3] = zero;
         costume = src[0xbd];
-        int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+        int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
         int color;
         if (m == 0x28) {
             color = 0;

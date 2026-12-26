@@ -12,6 +12,9 @@
 #include <types.h>
 
 class scAdvGameover : public gfScene {
+#ifdef SQ_ADVENTURE_IMPL
+public: // sqAdventure::setNext fills the lists
+#endif
     muAdvGameOverTask* m_task;
     bool unkC;
     adList<u32, Heaps::MenuInstance> unk10;

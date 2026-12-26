@@ -68,9 +68,7 @@ aiInput::aiInput(u32 contNo, int unk2C, int player, int ftKind, s8 state, aiInpu
         mgr->regist_ai_child(aiChrIdx::GetPlayerNo(&parent->m_chrIdx), this, ftKind);
     }
     m_act = new (heap) aiAct(this, aiMgr::get_aiStat(&m_chrIdx));
-    s8 target[16];
-    target[0] = -1;
-    m_act->act_change(0, target, 0, 0);
+    m_act->act_change(0, &aiChrIdx(), 0, 0);
     m_md = m_mdPrev = parent == NULL ? 1 : 0x79;
     m_step = 0;
     m_stepFrame = 0;
@@ -4350,7 +4348,7 @@ void aiInput::child_update(Vec2f stick, u32 button, const aiChrIdx* parentIdx, i
 // the Subspace Emissary mode, the state of the CPU and its type may replace the mode. With an action the modes 0x65 and
 // 0x66 stand for 1 and 2. HYPOTHESIS: the meaning of the modes follows the md_* handlers; force restarts the action even
 // when the mode stays the same.
-void aiInput::change_md(int mode, void* target, int act, int force) {
+void aiInput::change_md(int mode, void* target, u16 act, int force) {
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
     aiChrIdx* newTarget = static_cast<aiChrIdx*>(target);
     if (aiChrIdx::IsValid(newTarget) && newTarget->m_idx != m_chrIdx.m_idx) {
@@ -4719,7 +4717,7 @@ int aiInput::md_defend(Vec2f* stick, ipPadButton* button) {
                 change_md(0x14, &aiChrIdx(), 0, 0);
                 return 1;
             }
-            u32 act = m_par.select_action(2, &m_chrIdx, &m_target, m_unk116, m_act, m_cpuType == 0x1A);
+            u16 act = m_par.select_action(2, &m_chrIdx, &m_target, m_unk116, m_act, m_cpuType == 0x1A);
             switch (m_cpuType) {
             case 5:
                 if (act == 0x3010) {

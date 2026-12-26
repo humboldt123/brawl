@@ -454,7 +454,13 @@ public:
     virtual void* getMadeinAiData();      // TODO
     virtual bool isBamperVector();       // TODO
     virtual void getBamperVector(Vec3f*);
+#ifdef SC_MELEE_FULL
+    // HYPOTHESIS: the caller hands over a time (stOperatorReadyGo 0x4C) that the empty bodies ignore; their symbols are
+    // named without parameters, so only the melee scene opts in to this view.
+    virtual void notifyEventInfoReady(float);
+#else
     virtual void notifyEventInfoReady();                           // TODO
+#endif
     virtual void notifyEventInfoGo();                              // TODO
 #ifdef MATCHING
     virtual stDestroyBossParamCommon getDestroyBossParamCommon(u32);

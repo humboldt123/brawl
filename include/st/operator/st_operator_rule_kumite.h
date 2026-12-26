@@ -10,6 +10,9 @@ public:
     int unk260;
     int unk264;
     u8 unk268[0x40];
+#ifdef SC_MELEE_FULL
+    char _2A8[0x10]; // the melee scene allocates 0x2B8 bytes
+#endif
 
     void createRandomMyCharaList(u32);
 

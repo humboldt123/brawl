@@ -8,6 +8,7 @@
 #include <gm/gm_syssave_task.h>
 #include <memory.h>
 #include <ms/ms_message.h>
+#include <mu/mu_collect_xchg_wnd.h>
 #include <mu/mu_menu_controller.h>
 #include <mu/mu_msg.h>
 #include <mu/mu_notice_wnd.h>
@@ -25,104 +26,12 @@
 #include <string.h>
 #include <types.h>
 
-// The window of the collection viewer that sends a collection through WiiConnect24 to a friend (module
-// sora_menu_collect_viewer).
 /// Function names come from the sora_menu_collect_viewer map.
 // HYPOTHESIS: two settings of the mails that are sent (nteExchange 0x800: main.dol 0x8014E6A8 and 0x8014E6B4)
 extern "C" void fn_8014E6A8(nteExchange* exchange, void* data, int size);
 extern "C" void fn_8014E6B4(nteExchange* exchange, int a);
 // Empty function of main.dol that sits among those of ntFriendInfo (what it is the destructor of is unknown).
 extern "C" void fn_8014C960();
-
-// The callback that keeps the error of WiiConnect24 for the window.
-class muCollectXchgWndCB : public IWiiConnect24_Error {
-public:
-    int m_kind; // 0x04
-    int m_code; // 0x08
-
-    muCollectXchgWndCB() : m_kind(0), m_code(0) { }
-    virtual void notify_Error(int kind, int unk, int code);
-    virtual ~muCollectXchgWndCB();
-};
-
-// A friend of the list of the window.
-struct muCollectXchgWndFriend {
-    wchar_t m_name[11]; // 0x00
-    u8 m_selected;      // 0x16 the collection will be sent to the friend
-};
-static_assert(sizeof(muCollectXchgWndFriend) == 0x18, "Class is wrong size!");
-
-class muCollectXchgWndTask : public gfTask {
-public:
-    MuObject* m_objs[10];                   // 0x40 the models of the window: 0 the window, 2 to 8 the rows of the list, 9 the cursor
-    nw4r::g3d::ScnMdlExpand* m_expands[2];  // 0x68 the groups of the window and of the rows
-    nw4r::g3d::ScnGroup* m_scnGroup;        // 0x70
-    MuMsg* m_msg;                           // 0x74
-    void* m_msgData;                        // 0x78
-    muMenuController m_controller;          // 0x7C
-    union {
-        int m_stepResult;                   // 0x124 the step; HYPOTHESIS: what the main steps return while they wait
-        u32 m_stepIndex;                    // BYTES: the table of the steps is indexed by the unsigned view
-    };
-    int m_prevStep;                         // 0x128 the step whose init function ran last
-    muCollectXchgWndFriend m_friends[64];   // 0x12C
-    int m_numFriend;                        // 0x72C
-    nteExchange* m_exchange;                // 0x730
-    muCollectXchgWndCB m_errorHandler;      // 0x734
-    int m_topFriend;                        // 0x740 the friend in the first row of the list
-    int m_cursor;                           // 0x744 the row of the list the cursor is on
-    int m_unk748;                           // 0x748 0: the cursor is on the list, 1: on the buttons below it
-    int m_unk74C;                           // 0x74C the button the cursor is on
-    muNoticeWndTask* m_wnd;                 // 0x750
-    nw4r::g3d::ResFile* m_resFile;          // 0x754
-    int m_priority;                         // 0x758
-    int m_unk75C;                           // 0x75C
-    void* m_unk760;                         // 0x760 HYPOTHESIS: the data to send (makeAttachData)
-    int m_unk764;                           // 0x764
-    int m_unk768;                           // 0x768
-    u16 m_unk76C;                           // 0x76C
-    muWifiDataLoadTask* m_dataLoadTask;     // 0x770
-    u8 m_unk774;                            // 0x774
-    int m_msgId;                            // 0x778
-    int m_unk77C;                           // 0x77C
-    int m_unk780;                           // 0x780
-    int m_libState;                         // 0x784
-    int m_statusWait;                       // 0x788
-
-    muCollectXchgWndTask();
-    virtual void processDefault();
-    virtual ~muCollectXchgWndTask();
-
-    int selectFriendList();
-    int selectCommand();
-    void mainStepLibOpenInit();
-    int mainStepLibOpenMain();
-    void mainStepCheckStatusInit();
-    int mainStepCheckStatusMain();
-    void mainStepWrongDataInit();
-    int mainStepWrongDataMain();
-    void mainStepLoadWifiDataInit();
-    void mainStepMakeFriendListInit();
-    void mainStepAppearInit();
-    int mainStepAppearMain();
-    int mainStepNoFriendMain();
-    void mainStepSelectingInit();
-    void mainStepCancelConfirmInit();
-    int mainStepCancelConfirmMain();
-    void mainStepNoFriendInit();
-    void mainStepSendConfirmInit();
-    void mainStepSendInit();
-    void mainStepSendCompleteInit();
-    void mainStepSendOverInit();
-    int mainStepSendOverMain();
-    int mainStepSendConfirmMain();
-    int mainStepSendMain();
-    int mainStepSendCompleteMain();
-    int mainStepErrorMain();
-    void mainStepLeaveInit();
-    int mainStepLeaveMain();
-};
-static_assert(sizeof(muCollectXchgWndTask) == 0x78C, "Class is wrong size!");
 
 // The models of the window: the name, the numbers of the objects (first to last) and the draw priority.
 struct muCollectXchgWndModel {
@@ -146,15 +55,16 @@ void createObjResFile__20muCollectXchgWndTaskFv(muCollectXchgWndTask* self, cons
                                                 nw4r::g3d::ResFile* resFile, int priority, int heap);
 void initMsg__20muCollectXchgWndTaskFv(muCollectXchgWndTask* self, void* msgData, u32 heap, u32 msgHeap);
 
-// The name of the map says that the function takes nothing, but the code takes seven arguments.
-muCollectXchgWndTask* create__20muCollectXchgWndTaskFv(int unk75C, nw4r::g3d::ResFile* objResFile, void* wndMsgData, void* msgData,
-                                                       nw4r::g3d::ResFile* resFile, nw4r::g3d::ScnGroup* scnGroup, int priority) {
+}
+
+muCollectXchgWndTask* muCollectXchgWndTask::create(void* io, nw4r::g3d::ResFile* objResFile, void* wndMsgData, void* msgData,
+                                                   nw4r::g3d::ResFile* resFile, void* scnRoot, int priority) {
     int i;
     muCollectXchgWndTask* task = new (Heaps::MenuInstance) muCollectXchgWndTask();
-    task->m_scnGroup = scnGroup;
+    task->m_scnGroup = static_cast<nw4r::g3d::ScnGroup*>(scnRoot);
     task->m_resFile = resFile;
     task->m_priority = priority;
-    task->m_unk75C = unk75C;
+    task->m_unk75C = io;
     task->m_msgData = msgData;
     createObjResFile__20muCollectXchgWndTaskFv(task, lbl_6_rodata_5E0, 4, objResFile, priority, Heaps::MenuResource);
     const muCollectXchgWndExpand* expand = lbl_6_rodata_600;
@@ -187,12 +97,11 @@ muCollectXchgWndTask* create__20muCollectXchgWndTaskFv(int unk75C, nw4r::g3d::Re
     task->m_stepResult = 0;
     return task;
 }
-}
 
 muCollectXchgWndTask::muCollectXchgWndTask()
     : gfTask("MuCollectXchgWnd", Category_Menu, 0xF, 8, true), m_scnGroup(NULL), m_msg(NULL), m_msgData(NULL), m_stepResult(3),
       m_prevStep(0x10), m_numFriend(0), m_exchange(NULL), m_topFriend(0), m_cursor(0), m_unk748(0), m_unk74C(0), m_wnd(NULL),
-      m_resFile(NULL), m_unk75C(0), m_unk760(NULL), m_unk764(0), m_unk768(1), m_unk76C(0), m_dataLoadTask(NULL), m_unk774(0),
+      m_resFile(NULL), m_unk75C(NULL), m_unk760(NULL), m_unk764(0), m_unk768(1), m_unk76C(0), m_dataLoadTask(NULL), m_unk774(0),
       m_msgId(0), m_unk77C(0), m_unk780(0), m_libState(0), m_statusWait(0) {
     unk2C_b1 = false;
     for (int i = 0; i < 2; i++) {

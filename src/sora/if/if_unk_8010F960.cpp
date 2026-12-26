@@ -455,7 +455,6 @@ extern "C" void fn_80110368(unsigned char* p) {
 namespace jj_80110410 {
 
 
-extern "C" void maskMotor__11gfPadSystemFUs(gfPadSystem*, unsigned int);
 
 static inline unsigned int getMask(unsigned char* p) {
     unsigned int mask = 0;
@@ -475,9 +474,9 @@ static inline unsigned int getMask(unsigned char* p) {
 // TODO: clean up, give variables real names
 extern "C" void fn_80110410(unsigned char* p) {
     if (p != 0) {
-        maskMotor__11gfPadSystemFUs(g_gfPadSystem, getMask(p) ^ 0xFF);
+        g_gfPadSystem->maskMotor(getMask(p) ^ 0xFF);
     } else {
-        maskMotor__11gfPadSystemFUs(g_gfPadSystem, 0xFF);
+        g_gfPadSystem->maskMotor(0xFF);
     }
 }
 }
@@ -547,7 +546,6 @@ namespace jj_8011058C {
 
 extern "C" int getNameRumbleSwitch__10GameGlobalFi(GameGlobal*, int);
 extern "C" void stSetBottonConfig__FP17gmGlobalModeMelee(void*);
-extern "C" void maskMotor__11gfPadSystemFUs(gfPadSystem*, unsigned int);
 
 struct Entry {
     unsigned char pad[0x1b];
@@ -603,9 +601,9 @@ extern "C" void fn_8011058C(unsigned char* self)
     } while (i < 4);
 
     if (original)
-        maskMotor__11gfPadSystemFUs(g_gfPadSystem, getMask(base) ^ 0xff);
+        g_gfPadSystem->maskMotor(getMask(base) ^ 0xff);
     else
-        maskMotor__11gfPadSystemFUs(g_gfPadSystem, 0xff);
+        g_gfPadSystem->maskMotor(0xff);
 
     stSetBottonConfig__FP17gmGlobalModeMelee(original);
 }

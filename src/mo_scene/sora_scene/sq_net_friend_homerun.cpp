@@ -197,7 +197,7 @@ void sqNetFriendHomerun::exit() { }
 
 // Sets the melee data up for the friend Home-Run Contest (the first fighter is the local player, the other six are not
 // used): the stage, the melee flags and the name of the player. Same setup as the friend Kumite one.
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 extern "C" u8 fn_1_383C0();
 extern "C" void fn_8010F960(u16, void*, void*, int);
 
@@ -227,7 +227,7 @@ extern "C" void fn_1_39BB0(char*) {
             player->m_state = source->m_state;
             player->m_teamNo = source->m_teamNo;
             u8 color = source->m_colorFileNo;
-            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(player->m_characterKind);
+            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(player->m_characterKind);
             int file;
             if (kind == 0x28) file = 0;
             else file = muMenu::getFighterColorFileNo(kind, color);
@@ -447,7 +447,7 @@ extern Wifi* g_muWifiInterfaceTask;
 int getAssignedPlayerKind__19muWifiInterfaceTaskFi(Wifi*, int);
 int fn_800CB4AC(Wifi*, int);
 u8 fn_800CB568(Wifi*, int);
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(unsigned int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(unsigned int);
 int getFighterColorFileNo__6muMenuFii(int, int);
 int fn_800CB8F0(Wifi*, int);
 int getAssignedPlayerContNum__19muWifiInterfaceTaskFi(Wifi*, int);
@@ -487,7 +487,7 @@ void fn_1_39F9C(Scene* self) {
             cursor->players[0].character = fn_800CB4AC(wifi, i2);
             cursor->players[0].team = i2;
             next = (int*)(u32)fn_800CB568(wifi, i2);
-            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(
+            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(
                 cursor->players[0].character);
             int file;
 
@@ -554,7 +554,7 @@ void fn_1_3A1A8(Scene*) {
             cursor->players[0].character = fn_800CB4AC(wifi, i);
             cursor->players[0].team = 0;
             color = fn_800CB568(wifi, i);
-            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(cursor->players[0].character);
+            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(cursor->players[0].character);
             int file;
 
             if (kind == 0x28) {

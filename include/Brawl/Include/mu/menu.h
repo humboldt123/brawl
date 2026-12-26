@@ -237,8 +237,8 @@ public:
     static bool isCharUsable(int id);
 #endif
 #ifdef MU_MENU_EXCHANGE_GM_CHARACTER_KIND
-    static int exchangeMuSelchkind2GmCharacterKind(int id, int, int);
-    static int exchangeGmCharacterKind2MuSelchkind(int id, int, int);
+    static int exchangeMuSelchkind2GmCharacterKind(int id);
+    static int exchangeGmCharacterKind2MuSelchkind(int id);
 #endif
     static const char* exchangeMuStockchkind2MuCharName(int id);
     static int getStockFrameID(int id);

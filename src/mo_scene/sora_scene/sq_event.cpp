@@ -578,7 +578,7 @@ namespace jj_33B24 {
 extern "C" {
 struct Global { char pad[8]; char* dest; char pad2[4]; char* src; };
 extern Global* g_GameGlobal;
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int, int);
 void getNameUTF16__10GameGlobalFiPw(Global*, int, void*);
 void fn_1_33B24() {
@@ -593,7 +593,7 @@ void fn_1_33B24() {
         if (*(u8*)(s + 0xb9) == 0) {
             u8 kind = *(u8*)(s + 0xb8);
             u8 costume = *(u8*)(s + 0xbd);
-            int character = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+            int character = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
             int color = character == 0x28 ? 0 : getFighterColorFileNo__6muMenuFii(character, costume);
             *(u8*)(d + 0x99) = 0;
             *(u8*)(d + 0x98) = kind;
@@ -749,7 +749,7 @@ void setupData(u8* data, u32 size) {
 #include <sq/sq_lib.h>
 #include <mu/menu.h>
 
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 
 // sqEvent::setupFighterColor (sora_scene.map): moves the players' colors off the ones the event fighters use, recolors
 // the corps fighters the same way, and gives every player without a start point the first free one.
@@ -764,7 +764,7 @@ extern "C" void fn_1_33C08(void* self) {
                                                 static_cast<u8>(melee->m_playersInitData[i].m_colorNo), i);
                 if (color != static_cast<u8>(melee->m_playersInitData[i].m_colorNo)) {
                     melee->m_playersInitData[i].m_colorNo = color;
-                    int selKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(melee->m_playersInitData[i].m_characterKind);
+                    int selKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(melee->m_playersInitData[i].m_characterKind);
                     melee->m_playersInitData[i].m_colorFileNo =
                         selKind == 0x28 ? 0 : muMenu::getFighterColorFileNo(selKind, color);
                 }

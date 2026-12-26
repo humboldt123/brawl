@@ -18,7 +18,7 @@ namespace jj_36744 {
 
 extern "C" {
 void gmInitGlobalModeMelee__FP17gmGlobalModeMelee(void*);
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 int getFighterColorFileNo__6muMenuFii(int, int);
 }
 
@@ -118,7 +118,7 @@ void sqEdit::setNext() {
             p->kind = 0;
             p->b99 = 3;
             p->ba3 = 1;
-            int character = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(0);
+            int character = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(0);
             int color = character == 0x28
                 ? 0
                 : getFighterColorFileNo__6muMenuFii(character, 0);

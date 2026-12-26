@@ -170,7 +170,7 @@ void muSelCharTask::sendWifiGameRule(bool force, bool send) {
 }
 
 extern "C" int getNumCharColor__6muMenuFiii(int charKind);
-extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(int charKind);
+extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFi(int charKind);
 
 // Leaves the choices of the players and the rules of the screen for the battle and for the next visit.
 void muSelCharTask::setToGlobal() {
@@ -262,7 +262,7 @@ void muSelCharTask::setToGlobal() {
         if (charKind == 0x1B) {
             charKind = muSelCharPlayerArea::exchangePoke3ToGmCharKind(area->unk418);
         }
-        selCharData->m_playersInitData[i].m_characterKind = exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(charKind);
+        selCharData->m_playersInitData[i].m_characterKind = exchangeMuSelchkind2GmCharacterKind__6muMenuFi(charKind);
         if (m_isTeamBattle) {
             int teamColorNo;
             if (charKind == 0x15 && area->m_teamSet) {

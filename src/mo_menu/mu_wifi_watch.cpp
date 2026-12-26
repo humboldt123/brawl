@@ -298,8 +298,8 @@ extern const muWatchStep lbl_15_rodata_138[13];
 
 // muMenu::exchange... functions (the arguments after the first one are not set by the caller)
 extern "C" int exchangeSrStageKindToMuStageKind__6muMenuFiii(int stageKind);
-extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(int kind);
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFi(int kind);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 extern "C" int getNumCharColor__6muMenuFiii(int kind);
 extern "C" float getStageFrameNo__6muMenuFiii(int stageKind);
 extern "C" int exchangeMuStageKindToMsgID__6muMenuFiii(int stageKind);
@@ -946,12 +946,12 @@ void muWifiWatchTask::downloadMain() {
 }
 
 inline int colorCount(int kind) {
-    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     return m == 0x28 ? 1 : getNumCharColor__6muMenuFiii(m);
 }
 
 inline int colorFile(int kind, int col) {
-    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    int m = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     return m == 0x28 ? 0 : muMenu::getFighterColorFileNo(m, col);
 }
 
@@ -964,7 +964,7 @@ void muWifiWatchTask::preLoadFightersByReplayDataProperty(Copy5C* match) {
         int col;
         int i;
         for (i = 0; i < match->unk8; i++, player++) {
-            kind = exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(player->unk4);
+            kind = exchangeMuSelchkind2GmCharacterKind__6muMenuFi(player->unk4);
             if (kind != 0x3E) {
                 col = player->unk8;
                 int c;
@@ -999,7 +999,7 @@ void muWifiWatchTask::updateNextReplayDataProperty() {
             entry = stageData + i;
             if (entry[0x19] != 3) {
                 output->unk0 = i;
-                output->unk4 = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(entry[4]);
+                output->unk4 = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(entry[4]);
                 ++count;
                 output->unk8 = entry[0x0B];
                 output->m_team = entry[0x12];

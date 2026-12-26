@@ -7,6 +7,8 @@
 #include <st/se_util.h>
 #include <types.h>
 
+class stOperatorBgm;
+
 class stOperatorReadyGo : public stOperator {
 public:
     float unk48;
@@ -18,7 +20,11 @@ public:
     u8 unk54_b4 : 1;
     u8 : 4;
     stLoaderPlayer* m_loaders[7]; // 0x58
+#ifdef SC_MELEE_FULL
+    stOperatorBgm* m_operatorBgm; // 0x74
+#else
     u32 unk74;
+#endif
     StSeUtil::SeSeqInstance<2, 5> m_seSeq;
 
     stOperatorReadyGo(bool flag);

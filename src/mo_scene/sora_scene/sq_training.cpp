@@ -208,7 +208,7 @@ extern "C" {
 void gmInitGlobalModeMelee__FP17gmGlobalModeMelee(void*);
 void fn_80055760(u16, u8);
 u32* gmGetItemSwitchData_NormalStage__Fi(u16);
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 s8 getFighterColorFileNo__6muMenuFii(int, int);
 void fn_8010F960(u16, void*, void*, int);
 }
@@ -278,7 +278,7 @@ extern "C" void fn_1_363F4(char* self, int stage) {
             dst[0x98] = fighter;
             dst[0xa3] = i;
             u8 costume = src[0xbd];
-            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(fighter);
+            int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(fighter);
             s8 file;
             if (kind == 0x28) {
                 file = 0;
@@ -323,7 +323,7 @@ extern "C" void fn_1_363F4(char* self, int stage) {
     for (int i = 2; i < 4; i++) {
         fighter[0x9e] = sqGetPatchInfoColor((gmCharacterKind)fighter[0x98], fighter[0x9e], i);
         int color = fighter[0x9e];
-        int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(fighter[0x98]);
+        int kind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(fighter[0x98]);
         fighter[0x9d] = kind == 0x28 ? 0 : getFighterColorFileNo__6muMenuFii(kind, color);
         fighter += 0x5c;
     }

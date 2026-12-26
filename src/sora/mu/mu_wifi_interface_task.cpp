@@ -106,7 +106,7 @@ extern int lbl_805A03F4;
 extern mtRand lbl_805A0420;
 
 // HYPOTHESIS: these one-argument calls use the same exported names as sq_lib.cpp.
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 extern "C" int getNumCharColor__6muMenuFiii(int kind);
 
 extern s32 lbl_805A03F0;
@@ -6603,7 +6603,7 @@ u8 muWifiInterfaceTask::getFreeCharColor(int character, int count) {
     __typeof__(info->unkE4[0])* players = info->unkE4;
     int selection;
     for (u32 color = 0; (int)(u8)color <
-         ((selection = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(character)) == 0x28 ?
+         ((selection = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(character)) == 0x28 ?
           1 : getNumCharColor__6muMenuFiii(selection)); color++) {
         int player;
         for (player = 0; player < count; player++) {

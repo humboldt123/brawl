@@ -367,9 +367,7 @@ void aiMgr::clearDangerZone(int index) {
     }
 }
 
-int aiMgr::setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, bool attr) {
-    // MATCH-ONLY: through an int, or the compiler folds `attr | 1` to 1.
-    int mask = attr;
+int aiMgr::setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, u8 attr) {
     if (unk || (m_flags & 0x100) == 0) {
         int first;
         int last;
@@ -424,7 +422,7 @@ int aiMgr::setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, bool attr) {
         }
         if (m_dangerAttr[index] == 0) {
             m_numDangerZones++;
-            m_dangerAttr[index] = mask | 1;
+            m_dangerAttr[index] = attr | 1;
             zone->m_team = -1;
         }
         return index;

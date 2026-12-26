@@ -694,7 +694,11 @@ struct gmAdvData {
     Level m_levels[34];          // 0x000
     float m_unk2A8;              // 0x2A8
     u16 m_mapFlags;              // 0x2AC: the parts of the map that are shown
+#ifdef SQ_ADVENTURE_IMPL
+    int unk2B0;                  // 0x2B0 HYPOTHESIS: the last place that was chosen on the map
+#else
     char _2AE[6];
+#endif
     // HYPOTHESIS: the list of fighters the adventure lets the second player take turns with (stAdventure2::
     // startFighterEvent copies the whole block, then picks m_kinds[m_index] and advances m_index).
     struct CharList {
@@ -748,6 +752,18 @@ struct gmAdvData {
             u8 unk607_8 : 1; // set when Zelda is to be rescued from the boss (0: Peach)
             u8 unk607_lo : 3;
             char _608[4];
+#elif defined(SQ_ADVENTURE_IMPL)
+            union {
+                char _607[5];
+                struct {
+                    u8 : 4;
+                    u8 unk607_3 : 1;
+                    u8 unk607_2 : 1;
+                    u8 unk607_1 : 1;
+                    u8 unk607_0 : 1;
+                    u8 unk608[4];            // 0x608 HYPOTHESIS: how often each hidden challenger was lost to
+                };
+            };
 #else
             char _607[5];
 #endif
@@ -816,7 +832,7 @@ struct gmAdvData {
     u32 unk4898[24];             // 0x4898: four words, then ten pairs (GameGlobal's constructor)
     u32 unk48F8;                 // 0x48F8
 #endif
-#ifdef ST_ADVENTURE2_IMPL
+#if defined(ST_ADVENTURE2_IMPL) || defined(SQ_ADVENTURE_IMPL)
     u32 _48FC;
     s64 m_playTicks;             // 0x4900 HYPOTHESIS: the tick counters of adAutoSave::init
     s64 m_totalTicks;            // 0x4908
@@ -856,7 +872,7 @@ struct gmAdvData {
             u32 m_totalStampHi;     // 0x4940
             u32 m_totalStampLo;     // 0x4944
         };
-#ifdef ST_ADVENTURE2_IMPL
+#if defined(ST_ADVENTURE2_IMPL) || defined(SQ_ADVENTURE_IMPL)
         struct {
             s64 m_playStamp;        // 0x4938
             s64 m_totalStamp;       // 0x4940

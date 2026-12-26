@@ -4,6 +4,8 @@
 #include <st/operator/st_operator.h>
 #include <types.h>
 
+class stLoaderPlayer;
+
 class stOperatorAppearanceHelper : public stOperator {
 public:
     // HYPOTHESIS: names of the steps of processBegin.
@@ -16,10 +18,12 @@ public:
     };
 
     s32 m_step;               // 0x48
-    stLoaderPlayer* m_loader; // 0x4C
+    stLoaderPlayer* m_loader; // 0x4C: the player that can join later
     bool m_isEnable;          // 0x50 HYPOTHESIS: a second player may join
 
-
+#ifdef SC_MELEE_FULL
+    stOperatorAppearanceHelper() : stOperator("stOperatorAppearanceHelper"), m_step(0), m_loader(NULL), m_isEnable(true) { }
+#else
     // True once the fighter of the second player is loaded but not entered yet. HYPOTHESIS: an inline member.
     bool isReadyToEnter() {
         if (m_loader == NULL) {
@@ -36,6 +40,7 @@ public:
         }
         return true;
     }
+#endif
     void startOperator();
     void endOperator();
     virtual void processBegin();

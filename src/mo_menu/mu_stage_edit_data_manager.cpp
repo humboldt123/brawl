@@ -9,7 +9,7 @@ muStageEditDataManager::muStageEditDataManager(int size, int load)
     if (load && !unk604.m_request) {
         m_loaded = false;
         unk608 = false;
-        unk604.readRequest("/menu/collection/stageEdit.bin", Heaps::MenuResource, 0, 0);
+        unk604.readRequest("/menu/collection/stageEdit.bin", static_cast<HeapType>(0x2B), 0, 0);
     }
 }
 
@@ -36,64 +36,63 @@ bool muStageEditDataManager::isLoadFinish() {
     return true;
 }
 
-static inline const char* findWord(const char* name, const char* word) {
-    return strstr(name, word);
+// MATCH-ONLY: the inline overload of the C++ library (MSL <cstring>); the C header that the menus use does not have it.
+inline char* strstr(char* str, const char* pattern) {
+    return strstr(static_cast<const char*>(str), pattern);
 }
 
-// Reads the part table: every part goes into the list of its category and variant, and the parts of all the
-// categories follow each other in the page that lists everything.
-void muStageEditDataManager::setData(stDataContainerData* file) {
-    unk60C = stDataMultiContainer::create(file, Heaps::MenuResource);
+// Sorts the parts of the file into the tables of the categories (0 basic, 1 fixed, 2 gimmick, 3 all, 4 decoration).
+void muStageEditDataManager::setData(stDataContainerData* data) {
+    u32 i;
+    u32 j;
+    u32 n;
+    unk60C = stDataMultiContainer::create(data, Heaps::MenuResource);
     m_data = reinterpret_cast<Data*>(unk60C->getContainerData(stDataContainer::createResId("SEPD"), 0, 0));
     m_numData = unk60C->getContainerDataNum(stDataContainer::createResId("SEPD"), 0);
     u32 flags = *reinterpret_cast<u32*>(g_GameGlobal->getHideEtcAppFlag());
-    bool unlocked1 = flags & 1;
-    bool unlocked2 = (flags >> 2) & 1;
-    bool unlocked3 = (flags >> 4) & 1;
-    const char* themes[3] = {"NATURE", "FACTORY", "REMAINS"};
-    u32 i, j;
-    for (i = 0; i < NumCategories; i++) {
-        m_numParts[i] = 0;
-        m_numUnits[i] = 0;
-        m_partUnlocked[i] = 0;
+    bool unlockedA = flags & 1;
+    bool unlockedB = (flags >> 2) & 1;
+    bool unlockedC = (flags >> 4) & 1;
+    const char* looks[3] = { "NATURE", "FACTORY", "REMAINS" };
+    for (int i = 0; i < 5; i++) {
+        unk0008[i] = 0;
+        m_categoryNum[i] = 0;
+        unk5D8[i] = 0;
     }
-    memset(m_partIndex, 0, sizeof(m_partIndex));
+    memset(m_table, 0, sizeof(m_table));
     for (i = 0; i < m_numData; i++) {
-        Data* data = &m_data[i];
-        if (findWord(data->m_name, "GIMMICK") || findWord(data->m_name, themes[unk5D0])) {
-            int category = Category_All;
-            if (findWord(data->m_name, "BASIC")) category = Category_Basic;
-            else if (findWord(data->m_name, "DECO")) category = Category_Deco;
-            else if (findWord(data->m_name, "FIX")) category = Category_Fix;
-            else if (findWord(data->m_name, "GIMMICK")) category = Category_Gimmick;
-            data->m_category = category;
-            int variant = data->m_name[strlen(data->m_name) - 1] != 'L';
-            m_partIndex[category][variant][m_numUnits[category]] = i;
-            if (variant == 1) {
-                if (data->m_unlock == 0 || (data->m_unlock == 1 && unlocked1) ||
-                    (data->m_unlock == 2 && unlocked2) || (data->m_unlock == 3 && unlocked3)) {
-                    m_partUnlocked[category] |= 1LL << m_numUnits[category];
+        Data* part = &m_data[i];
+        if (strstr(part->m_name, "GIMMICK") || strstr(part->m_name, looks[unk5D0])) {
+            int category = 3;
+            if (strstr(part->m_name, "BASIC")) category = 0;
+            else if (strstr(part->m_name, "DECO")) category = 4;
+            else if (strstr(part->m_name, "FIX")) category = 1;
+            else if (strstr(part->m_name, "GIMMICK")) category = 2;
+            part->unk42 = category;
+            int right = part->m_name[strlen(part->m_name) - 1] != 'L';
+            m_table[category][right][m_categoryNum[category]] = i;
+            if (right == 1) {
+                if (part->unk24 == 0 || (part->unk24 == 1 && unlockedA) || (part->unk24 == 2 && unlockedB) || (part->unk24 == 3 && unlockedC)) {
+                    unk5D8[category] |= 1ULL << m_categoryNum[category];
                 }
-                m_numUnits[category]++;
-                m_numParts[category]++;
+                m_categoryNum[category]++;
+                unk0008[category]++;
             }
         }
     }
-    int order[4] = {Category_Basic, Category_Fix, Category_Gimmick, Category_Deco};
-    for (i = 0; i <= 3; i++) {
-        for (j = 0; j < m_numParts[order[i]]; j++) {
-            m_partIndex[Category_All][0][m_numUnits[Category_All]] = m_partIndex[order[i]][0][j];
-            m_partIndex[Category_All][1][m_numUnits[Category_All]] = m_partIndex[order[i]][1][j];
-            if ((m_partUnlocked[i] >> j) & 1) {
-                m_partUnlocked[Category_All] |= 1LL << m_numUnits[Category_All];
-            }
-            m_numUnits[Category_All]++;
-            m_numParts[Category_All]++;
+    u32 order[4] = { 0, 1, 2, 4 };
+    for (n = 0; n <= 3; n++) {
+        for (j = 0; j < unk0008[order[n]]; j++) {
+            m_table[3][0][m_categoryNum[3]] = m_table[order[n]][0][j];
+            m_table[3][1][m_categoryNum[3]] = m_table[order[n]][1][j];
+            if ((unk5D8[n] >> j) & 1) unk5D8[3] |= 1ULL << m_categoryNum[3];
+            m_categoryNum[3]++;
+            unk0008[3]++;
         }
     }
 }
 
-// BYTES: setData calls the copy in this unit out of line.
+// MATCH-ONLY: the original calls this one out of line.
 #pragma auto_inline off
 u32 stDataContainer::createResId(const char* name) {
     return *reinterpret_cast<const u32*>(name);

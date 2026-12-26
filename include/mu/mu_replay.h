@@ -5,9 +5,10 @@
 #include <mu/mu_collection_viewer.h>
 #include <ut/ut_list.h>
 
-// The scene of the replay browser (module sora_scene). HYPOTHESIS: the word at 0x360 is the position of the cursor.
+// The scene of the replay browser (module sora_scene). HYPOTHESIS: the file that the cursor was on is kept at 0x360
+// (muReplayTask::onPreCheckFinished gives it to muCollectionViewer::getFileIndex).
 struct scReplay : scCollectionScene {
-    int m_cursor;                   // 0x360
+    muCollection::FileKey m_cursor; // 0x360
 };
 
 // The information that a replay holds about the match it recorded (only what the browser reads is declared).
@@ -24,15 +25,6 @@ struct muReplayInfo {
     u16 m_stageKind;                // 0x94
     u8 m_unk96[2];
     u16 m_name[16];                 // 0x98 the name of a custom stage (UTF-16)
-};
-
-// What the collection hands out for a replay file: the information and the buffer it was read into.
-// HYPOTHESIS: the names follow how the browser uses the fields.
-struct muReplaySummary {
-    u8 m_unk00[0xC];
-    muReplayInfo* m_info;           // 0x0C
-    u8 m_unk10[4];
-    u8 m_isValid;                   // 0x14
 };
 
 // The replay data that is read from a save section. HYPOTHESIS: the object is deleted through the virtual destructor at 0x08.
@@ -71,7 +63,7 @@ public:
     virtual void createModel();
     virtual void initMsg();
     virtual void getMineLabel(muCollectionMsgBuf* buf);
-    virtual void getNewLabel();
+    virtual void getNewLabel(muCollectionMsgBuf* buf);
     virtual u32 getCurFileID() const;
     virtual muCollectionFileName getFileHandle(int index);
     virtual void addObjCore(void* obj);
