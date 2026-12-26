@@ -64,7 +64,7 @@ public:
         m_ints[0] = &param->unk0;
         m_ints[1] = &param->unk10;
     }
-    virtual ~wnLucarioAuraBallParamAccesser() { }
+    virtual ~wnLucarioAuraBallParamAccesser(); // BYTES: defined in the article unit, after the article constructor (emission order)
 };
 static_assert(sizeof(wnLucarioAuraBallParamAccesser) == 0x70, "Aura ball parameter accessor extent");
 
