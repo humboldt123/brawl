@@ -32,9 +32,10 @@ struct wnPokeLizardonBreathData {
 
 // HYPOTHESIS: thread 0 of this article owns no interpreter stack (it hands the null array in), so no storage is left between
 // the table word and the address pack.
-template <>
-class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<0, 1, 1, 0, 0, 0, 0, 0> > {
-    typedef soAnimCmdControlUnitBuildConfig<0, 1, 1, 0, 0, 0, 0, 0> BC;
+// BYTES: a template, so that the null stack singleton is instantiated with the anim cmd sub builder (the last .bss record).
+template <int Id>
+class soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<Id, 1, 1, 0, 0, 0, 0, 0> > {
+    typedef soAnimCmdControlUnitBuildConfig<Id, 1, 1, 0, 0, 0, 0, 0> BC;
     typedef soArrayContractibleTable<const acAnimCmdConv*> TableT;
     soAnimCmdFirstMember<TableT> m_table;     // +0
     u32 unk10;                                // +0x10
@@ -63,12 +64,12 @@ public:
 
 // HYPOTHESIS: the status module owns no unique process list (it hands in the null array), no work bank and no transitions.
 typedef wnStatusModuleBuildConfig<1, soGeneralWorkBuildConfigNull, 1, soTransitionModuleBuildConfigNull> wnPokeLizardonBreathStatusBuildConfig;
-template <>
-class soStatusModuleBuilder<wnPokeLizardonBreathStatusBuildConfig> {
-    typedef wnPokeLizardonBreathStatusBuildConfig BC;
+template <s32 StatusKinds>
+class soStatusModuleBuilder<wnStatusModuleBuildConfig<StatusKinds, soGeneralWorkBuildConfigNull, 1, soTransitionModuleBuildConfigNull> > {
+    typedef wnStatusModuleBuildConfig<StatusKinds, soGeneralWorkBuildConfigNull, 1, soTransitionModuleBuildConfigNull> BC;
     soArrayContractibleTable<const soStatusData> m_statusTable;
-    soGeneralWorkBuilder<BC::GeneralWorkBuildConfig> m_generalWorkBuilder;
-    soTransitionModuleBuilder<BC::TransitionBuildConfig> m_transitionBuilder;
+    soGeneralWorkBuilder<typename BC::GeneralWorkBuildConfig> m_generalWorkBuilder;
+    soTransitionModuleBuilder<typename BC::TransitionBuildConfig> m_transitionBuilder;
     soSingletonHolder<soArrayNull<soStatusUniqProcess*> > m_uniqProcs;
     soArrayQueueImpl<soArrayVector<s32, 1> > m_changeRequests;
     soStatusModuleImpl m_module;
@@ -84,6 +85,9 @@ public:
         m_changeRequests(-1),
         m_module(acc, &m_statusTable, (soArray<soStatusUniqProcess*>*)soSingletonHolder<soArrayNull<soStatusUniqProcess*> >::getInstance(),
                  m_generalWorkBuilder.getModule(), m_transitionBuilder.getModule(), &m_changeRequests, preCheckData, (s32)0, 1) { }
+#ifdef WN_ARTICLE_BUILDER_DTOR_OWNER
+    ~soStatusModuleBuilder() __attribute__((never_inline)); // BYTES: the unit defines it, where the original emits it
+#endif
     soStatusModule* getModule() { return &m_module; }
 };
 
@@ -137,7 +141,11 @@ class wnPokeLizardonBreath : public wnWeaponBuilder<wnPokeLizardonBreathModuleAc
 public:
     const wnPokeLizardonBreathParam* m_param;
     wnPokeLizardonBreath(s32 articleId, const wnArticleBuildInfo& info, const wnPokeLizardonBreathData* data);
+#ifdef WN_POKE_LIZARDON_FIGHTER_TU
     virtual ~wnPokeLizardonBreath() { }
+#else
+    virtual ~wnPokeLizardonBreath(); // BYTES: the unit defines it, where the original emits it
+#endif
     virtual void updateNodeSRT();
     virtual bool notifyEventAnimCmd(acAnimCmd* cmd, soModuleAccesser* moduleAccesser, int index);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);

@@ -13435,8 +13435,11 @@ mo_melee/sora_melee/ft/ft_poke_lizardon_status_uniq_process_breath.cpp:
 	.bss        start:0x000082C8 end:0x000082D8
 
 mo_melee/sora_melee/wn/wn_poke_lizardon_breath.cpp:
-	.text       start:0x00369AF0 end:0x0036DAC0
+	.text       start:0x00369AF0 end:0x0036DF54
 	.ctors      start:0x0000048C end:0x00000490
+	.rodata     start:0x00007B40 end:0x00007B88
+	.data       start:0x00092200 end:0x000927A0
+	.bss        start:0x000082D8 end:0x00008368
 
 mo_melee/sora_melee/ft/ft_poke_fushigisou_transactor.cpp:
 	.text       start:0x0036DF54 end:0x0036E2F8

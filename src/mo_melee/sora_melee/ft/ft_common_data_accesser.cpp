@@ -1507,13 +1507,15 @@ void* ftCommonDataAccesser::getWeaponData32(ftKind kind, bool* resourceGroup) co
     return lbl_27_bss_3210[Fighter_Pikachu].data->extendParam[7];
 }
 
-extern "C" void* fn_27_148198(const ftCommonDataAccesser*, s32 kind, bool*)
+struct wnPokeLizardonBreathData;
+template <>
+const wnPokeLizardonBreathData* ftCommonDataAccesser::getWeaponData<wnPokeLizardonBreathData>(int kind, bool* resourceGroup) const
 {
     switch (kind) {
     case Fighter_PokeLizardon:
-        return lbl_27_bss_3210[Fighter_PokeLizardon].data->extendParam[5];
+        return static_cast<const wnPokeLizardonBreathData*>(lbl_27_bss_3210[Fighter_PokeLizardon].data->extendParam[5]);
     case Fighter_Kirby:
-        return lbl_27_bss_3210[Fighter_Kirby].data->extendParam[53];
+        return static_cast<const wnPokeLizardonBreathData*>(lbl_27_bss_3210[Fighter_Kirby].data->extendParam[53]);
     default:
         return NULL;
     }

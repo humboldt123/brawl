@@ -36,6 +36,7 @@ CC008000:WGPIPE
 // Modding
 27,5,73648:g_commonSndGroupOverrideName
 27,5,736B0:g_commonSndGroupHeapLevels
+27,1,148198:getWeaponData<24wnPokeLizardonBreathData>__20ftCommonDataAccesserCFiPb_PC24wnPokeLizardonBreathData
 27,1,224AF4:getItemPac__5StageFPP9gfArchivePP9gfArchive6itKindiPP9gfArchivePP21itCustomizerInterface
 27,1,224B08:getDestroyBossParamCommon__5StageFUlii
 
@@ -38472,11 +38473,14 @@ CC008000:WGPIPE
 27,1,36BA88:__ct__111wnAnimCmdModuleSubBuilder<82wnAnimCmdModuleSubBuildConfigFullProperty<1,1,0,0,0,1,1,0,0,2,1,1,0,0,2,1,1,0,0,2>>FP16soModuleAccesserRC25soModuleAccesserBuildData
 27,1,36CEA0:activate__20wnPokeLizardonBreathFiiRC5Vec3fifffff
 27,1,36D16C:updateNodeSRT__20wnPokeLizardonBreathFv
+27,1,36D2CC:notifyEventAnimCmd__20wnPokeLizardonBreathFP9acAnimCmdP16soModuleAccesseri
 27,1,36D618:notifyEventCollisionAttackCheck__20wnPokeLizardonBreathFUl
 27,1,36D630:reflect__20wnPokeLizardonBreathFv
 27,1,36D70C:__dt__20wnPokeLizardonBreathFv
 27,1,36D998:deactivateDescendantForce__64wnWeaponBuilder<45wnPokeLizardonBreathModuleAccesserBuildConfig>Fv
 27,1,36DA44:__sinit_\wn_poke_lizardon_breath_cpp
+27,1,36DAC0:__dt__69wnClassInfoImpl<13,20wnPokeLizardonBreath,24wnPokeLizardonBreathData>Fv
+27,1,36DB34:createArray__69wnClassInfoImpl<13,20wnPokeLizardonBreath,24wnPokeLizardonBreathData>CFlllRC18wnArticleBuildInfoP13wnArticleList
 27,1,36DF54:__ct__26ftPokeFushigisouTransactorFv
 27,1,36DF64:__dt__26ftPokeFushigisouTransactorFv
 27,1,36DFA4:activeArticle__26ftPokeFushigisouTransactorFP9soArticleP16soModuleAccesser
