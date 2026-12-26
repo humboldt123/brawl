@@ -14427,6 +14427,9 @@ mo_melee/sora_melee/ft/ft_poke_trainer_status_uniq_process_run.cpp:
 mo_melee/sora_melee/ft/ft_poke_trainer_status_uniq_process_move.cpp:
 	.text       start:0x00386E00 end:0x00387034
 	.ctors      start:0x000004A8 end:0x000004AC
+	.rodata     start:0x00007C58 end:0x00007C68
+	.data       start:0x000990D8 end:0x00099150
+	.bss        start:0x00008800 end:0x00008810
 
 mo_melee/sora_melee/ft/ft_poke_trainer_general_term_decide_module_impl.cpp:
 	.text       start:0x00387034 end:0x00387594
@@ -14796,6 +14799,8 @@ mo_melee/sora_melee/wn/wn_snake_rgb6.cpp:
 mo_melee/sora_melee/ft/ft_snake_status_uniq_process_grenade.cpp:
 	.text       start:0x003BAB9C end:0x003BAEF0
 	.ctors      start:0x00000504 end:0x00000508
+	.data       start:0x000A1DE0 end:0x000A1E60
+	.bss        start:0x00008BE0 end:0x00008BF0
 
 mo_melee/sora_melee/ft/ft_snake_transactor.cpp:
 	.text       start:0x003BAEF0 end:0x003BB610
