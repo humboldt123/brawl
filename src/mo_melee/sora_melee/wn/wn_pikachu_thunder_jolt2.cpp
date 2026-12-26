@@ -134,7 +134,7 @@ struct Access { char pad[0xd8]; Modules* modules; };
 struct Object { char pad[0x60]; Access* access; char pad2[0x1f54]; int* P; };
 extern "C" {
 void activate__6WeaponFP14wnActivateDesc(void*, const Param*);
-void fn_27_327E0C(Object* object, int resource, int team, Vec3 position, int parameter, float facing) {
+void activate__21wnPikachuThunderJolt2FiiPC5Vec3fif(Object* object, int resource, int team, Vec3 position, int parameter, float facing) {
  Param p;
  p.resource=resource;
  p.team=team;

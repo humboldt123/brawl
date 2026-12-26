@@ -10,18 +10,22 @@
 
 struct wnArticleBuildInfo;
 
+// HYPOTHESIS: the parameter block of the jolt: the value of two work ints (0x10000003 and 0x10000004) and the launch.
+struct wnPikachuThunderJoltParam {
+    s32 unk0;
+    float m_angle; // +0x04
+    float m_speed; // +0x08
+};
+
 // HYPOTHESIS: the Pikachu thunder jolt article data (kind 9): the class info createArray reads the
 // resource group number (+0x00, cast to u8 for the module build data) and the parameter pointer
 // (+0x34, stored at article +0x1F90); the middle stays unreconstructed.
 struct wnPikachuThunderJoltData {
     s32 m_resGroupNo;     // 0x00
     u8 unk4[0x30];        // 0x04
-    const void* m_param;  // 0x34 HYPOTHESIS: parameter block, type unreconstructed
+    const wnPikachuThunderJoltParam* m_param;  // 0x34
 };
 
-// The generate-article-manage module builder of the jolt (soGenerateArticleManageModuleBuilder over a one-article build
-// configuration): one article slot, one observer, no mediator of its own (the shared null mediator is handed to the module).
-// It takes the place of the opaque stand-in of this size, keeping its symbol names.
 // BYTES: the builder constructor expands the one-entry observer list constructor: __construct_array over 16 byte
 // observers (the full class, SO_ARTICLE_EVENT_OBSERVER_FULL) and postInitialize.
 template <>
@@ -50,22 +54,40 @@ public:
     virtual void offFull();
 };
 
+// HYPOTHESIS: source spelling: the config over the mediator and the builder over the config, as in the other article owners.
+template <class Mediator>
+class soGenerateArticleManageModuleBuildConfig {
+public:
+    typedef Mediator MediatorType;
+    enum { ArticleCount = 1 };
+};
+
+// The jolt has no mediator of its own: the holder is empty and hands out the shared null mediator.
 template <>
-class ftOpaqueGenerateArticleManageModuleBuilder<0x6C, 9> {
-    soArrayVector<soArticle*, 1> m_articles;
-    soArrayVector<soArticleEventObserver, 1> m_observers;
-    u8 m_mediator[1]; // HYPOTHESIS: the empty mediator holder (soSelectInstanceHolder over the null mediator)
+class soSelectInstanceHolder<soArticleMediatorNull, soArticleMediatorNull> {
+public:
+    soArticleMediator* getMediator() { return soSingletonHolder<soArticleMediatorNull>::getInstance(); }
+};
+
+template <class Mediator>
+class soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfig<Mediator> > {
+    typedef soGenerateArticleManageModuleBuildConfig<Mediator> BC;
+    soArrayVector<soArticle*, BC::ArticleCount> m_articles;
+    soArrayVector<soArticleEventObserver, BC::ArticleCount> m_observers;
+    soSelectInstanceHolder<Mediator, soArticleMediatorNull> m_mediator;
     soGenerateArticleManageModuleImpl m_module;
 public:
-    ftOpaqueGenerateArticleManageModuleBuilder(soModuleAccesser* acc);
-    ~ftOpaqueGenerateArticleManageModuleBuilder() { }
+    soGenerateArticleManageModuleBuilder(soModuleAccesser* acc) :
+        m_articles(), m_observers(BC::ArticleCount, 0),
+        m_module(acc, &m_articles, m_mediator.getMediator(), &m_observers) { }
+    ~soGenerateArticleManageModuleBuilder() { }
     void* getModule() { return &m_module; }
-    soArticleMediator* getMediator() { return soSingletonHolder<soArticleMediatorNull>::getInstance(); }
+    soArticleMediator* getMediator() { return m_mediator.getMediator(); }
 };
 
 // The module set the original unit instantiates: the Mario fireball set with two changes - the
 // standalone general-work builder uses <6,1,1> (the fireball keeps the shared <7,6,1> default) and
-// the generate-article-manage module is the soArticleMedia one instead of the null builder. The
+// the generate-article-manage module holds one article instead of being the null builder. The
 // net effect is a builder 0x50 bytes larger than the Mario fireball's at every member after them.
 class wnPikachuThunderJoltModuleAccesserBuildConfig : public wnCommonBuildConfig {
 public:
@@ -93,11 +115,7 @@ public:
         StatusModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0>
         AnimCmdModuleSubBuildConfig;
-    // soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfig<soArticleMedia> >:
-    // its constructor and destructor bodies live in this unit's assembly, so the class stays behind
-    // the opaque storage of the right size (module last 0x3C bytes); the Id keeps the out-of-line
-    // constructor/destructor symbols apart from the other opaque instantiations.
-    typedef ftOpaqueGenerateArticleManageModuleBuilder<0x6C, 9> GenerateArticleManageModuleBuilder;
+    typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfig<soArticleMediatorNull> > GenerateArticleManageModuleBuilder;
 };
 
 template <>
@@ -106,7 +124,7 @@ public:
     typedef wnPikachuThunderJoltModuleAccesserBuildConfig BC;
     WN_ZELDA_LIGHTING_BOW_BUILDER_MEMBERS
 
-    soModuleAccesserBuilder(StageObject* owner, const wnModuleAccesserBuildData& bd);
+    soModuleAccesserBuilder(StageObject* owner, const wnModuleAccesserBuildData& bd) __attribute__((never_inline)); // BYTES: a call in the article constructor
     ~soModuleAccesserBuilder();
     soModuleAccesser* getModuleAccesser();
 };
@@ -114,13 +132,13 @@ public:
 // The jolt article. The shared class info placement-news it with the constructor below (the 0x3D8
 // createArray allocates the 0x1F94 extent and ends with the nine multiple-inheritance vptr writes).
 class wnPikachuThunderJolt : public wnWeaponBuilder<wnPikachuThunderJoltModuleAccesserBuildConfig> {
-    const void* m_param;  // 0x1F90
+    const wnPikachuThunderJoltParam* m_param;  // 0x1F90
 public:
     wnPikachuThunderJolt(s32 articleId, const wnArticleBuildInfo& info, const wnPikachuThunderJoltData* data);
-    virtual ~wnPikachuThunderJolt() { }
+    virtual ~wnPikachuThunderJolt();
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
     // HYPOTHESIS: argument types; kind is 3, or 0xe for Kirby's copy.
-    void activate(int founderTaskId, u32 resId, Vec3f* pos, int teamNo, int kind, float lr);
+    void activate(int founderTaskId, u32 resourceId, const Vec3f& pos, int team, int kind, float lr);
     // Starts the second stage from the jolt that owns the accesser (its position and direction).
     static bool activeArticle(class wnPikachuThunderJolt2* jolt2, soModuleAccesser* acc);
 };
