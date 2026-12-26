@@ -1,3 +1,4 @@
+#define FT_PARAM_CUSTOMIZE_BUILDER_DTOR_NOINLINE // BYTES: this unit owns the weak copy of the articles' builder destructor (0x4B98)
 // TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO
 #define FT_ARTICLE_MEDIATOR_DTOR_INLINE
