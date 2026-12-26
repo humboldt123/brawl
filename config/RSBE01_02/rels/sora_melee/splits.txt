@@ -13738,15 +13738,19 @@ mo_melee/sora_melee/wn/wn_szerosuit_paralyzer_bullet.cpp:
 	.ctors      start:0x00000390 end:0x00000394
 	.rodata     start:0x00006568 end:0x00006578
 	.data       start:0x000820F0 end:0x00082768
-	.bss        start:0x000076C8 end:0x00007704
+	.bss        start:0x000076C8 end:0x000076F8
 
 mo_melee/sora_melee/ft/ft_yoshi_status_uniq_process_special_nswallow.cpp:
 	.text       start:0x003076D8 end:0x00307E00
 	.ctors      start:0x00000394 end:0x00000398
+	.bss        start:0x000076F8 end:0x00007708
 
 mo_melee/sora_melee/wn/wn_yoshi_tamago.cpp:
 	.text       start:0x00307E00 end:0x0030BB88
 	.ctors      start:0x00000398 end:0x0000039C
+	.rodata     start:0x00006588 end:0x000065B0
+	.data       start:0x000829D0 end:0x00083010
+	.bss        start:0x00007708 end:0x00007750
 
 mo_melee/sora_melee/wn/wn_kirby_pikmin.cpp:
 	.text       start:0x0030BB88 end:0x0030F7D0

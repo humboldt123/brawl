@@ -3,6 +3,7 @@
 #define WN_MARIO_FIREBALL_UNIT // the sora_melee article unit mode shared with the Mario fireball (builders out of line)
 #define WN_ZELDA_LIGHTING_BOW_UNIT // the member layout and constructor of the module builder of this unit mode (wn/zelda/wn_zelda_lighting_bow.h)
 #define WN_WEAPON_BUILDER
+#define WN_ANIMCMD_SUB_BUILDER_LATE // BYTES: the weak anim cmd sub builder constructor is emitted after the module builders
 #define WN_ARTICLE_NATIVE_BUILDERS
 #define WN_STATUS_NO_TAIL
 #define WN_TRANSITION_CTOR_INLINE
@@ -33,6 +34,13 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 // Registers the Yoshi egg article class (kind 60) in the class info table during static initialization.
 wnClassInfoImpl<60, wnYoshiTamago, wnYoshiTamagoData> g_wnYoshiTamagoClassInfo;
 
+// BYTES: the module accesser builder destructor is defined before the article constructor, so the status and motion builder
+// destructors are emitted right after the weapon builder's. Inlining is off here so that it calls them.
+#define WN_ARTICLE_BUILDER_DTOR_IN_CLASS // the shared constructor header below leaves this destructor to the unit
+#pragma dont_inline on
+inline soModuleAccesserBuilder<wnYoshiTamagoModuleAccesserBuildConfig>::~soModuleAccesserBuilder() { }
+#pragma dont_inline reset
+
 wnYoshiTamago::wnYoshiTamago(s32 articleId, const wnArticleBuildInfo& info, const wnYoshiTamagoData* data) :
     wnWeaponBuilder<wnYoshiTamagoModuleAccesserBuildConfig>(
         "YoshiTamago", articleId, info,
@@ -43,16 +51,17 @@ wnYoshiTamago::wnYoshiTamago(s32 articleId, const wnArticleBuildInfo& info, cons
     Weapon::deactivate(false);
 }
 
-#pragma push
-#pragma pool_data off
-template soMotionModuleBuilder<
-    wnYoshiTamagoModuleAccesserBuildConfig::MotionModuleBuildConfig>::soMotionModuleBuilder(soModuleAccesser*, void*);
-#pragma pop
-template soStatusModuleBuilder<
-    wnYoshiTamagoModuleAccesserBuildConfig::StatusModuleBuildConfig>::soStatusModuleBuilder(soModuleAccesser*, const soStatusData*, void*);
-
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnYoshiTamagoModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
+template <>
+wnAnimCmdModuleSubBuilder<wnYoshiTamagoModuleAccesserBuildConfig::AnimCmdModuleSubBuildConfig>::wnAnimCmdModuleSubBuilder(
+    soModuleAccesser* acc, const soModuleAccesserBuildData& bd) :
+    m_unit0(acc, bd.getAnimCmdData(0, 0), bd.getAnimCmdData(0, 1), bd.getAnimCmdData(0, 2)),
+    m_unit1(acc, bd.getAnimCmdData(1, 0), bd.getAnimCmdData(1, 1), bd.getAnimCmdData(1, 2)),
+    m_unit2(acc, bd.getAnimCmdData(2, 0), bd.getAnimCmdData(2, 1), bd.getAnimCmdData(2, 2)),
+    m_unit3(acc, bd.getAnimCmdData(3, 0), bd.getAnimCmdData(3, 1), bd.getAnimCmdData(3, 2)),
+    m_unit4(acc),
+    m_unit5(acc, bd.getAnimCmdData(5, 0), bd.getAnimCmdData(5, 1), bd.getAnimCmdData(5, 2)) { }
 
 // Shells use a model constraint on the captured fighter. A free egg instead
 // starts at Yoshi's mouth and is given its trajectory by shoot().
