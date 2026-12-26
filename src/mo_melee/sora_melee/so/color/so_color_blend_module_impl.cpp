@@ -56,6 +56,22 @@ void soColorBlendModuleImpl::deactivate() {
     }
 }
 
+// The flash stage uses K0 as the interpolation factor.
+static inline bool isEnable(nw4r::g3d::ResMdl& resMdl, u32 i, int stage) {
+    if (stage > 0) {
+        GXTevColorArg a, b, c, d;
+        resMdl.GetResMat(i).GetResTev().GXGetTevColorIn((GXTevStageID)stage, &a, &b, &c, &d);
+        if (c == GX_CC_KONST) {
+            GXTevKColorSel sel;
+            resMdl.GetResMat(i).GetResTev().GXGetTevKColorSel((GXTevStageID)stage, &sel);
+            if (sel == GX_TEV_KCSEL_K0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 soColorBlend* soColorBlendModuleImpl::getColorBlend() {
     bool useSecond = false;
     if (m_colorBlend2.isEnable() == true) {
@@ -71,6 +87,167 @@ soColorBlend* soColorBlendModuleImpl::getColorBlend() {
         return &m_colorBlend2;
     }
     return &m_colorBlend1;
+}
+
+void soColorBlendModuleImpl::update() {
+    const s32& group = m_stopAnimCmdGroup;
+    if (m_stopAnimCmdGroup != -1 && m_moduleAccesser->getAnimCmdModule().getAnimCmdFrame(group) == true) {
+        m_colorBlend1.stop();
+    }
+    if (!m_moduleAccesser->getStopModule().isStop()) {
+        m_colorBlend1.update();
+        m_colorBlend2.update();
+    }
+}
+
+template <bool linked>
+static inline void setLight(nw4r::g3d::ScnMdl* scnMdl, u32 count, const soColorLight& light,
+                            nw4r::ut::Color* lightColor, int& unusedStages) {
+    using namespace nw4r::g3d;
+    GXColor color = light.m_color;
+    if (light.m_isLight == true) {
+        if (!linked) {
+            lightColor->Set(0, 0, 0, color.a);
+        }
+        for (u32 i = 0; i < count; ++i) {
+            ScnMdl::CopiedMatAccess mat(scnMdl, i);
+            ResMatTevColor tev = mat.GetResMatTevColor(false);
+            tev.GXSetTevKColor(GX_KCOLOR1, color);
+            tev.DCStore(false);
+        }
+        unusedStages = 1;
+    } else if (!linked) {
+        lightColor->Set(color.r, color.g, color.b, 0);
+    }
+}
+
+static inline GXColor getColor(const soColorFlash& flash) {
+    return flash.m_color;
+}
+
+template <typename T>
+static inline void SetLightSetIdx(nw4r::g3d::ScnMdl* scnMdl, T lightSet) {
+    nw4r::g3d::ResMdl resMdl = scnMdl->m_resMdl;
+    for (u32 i = 0; i < resMdl.GetResMatNumEntries(); ++i) {
+        nw4r::g3d::ScnMdl::CopiedMatAccess mat(scnMdl, i);
+        mat.GetResMatMisc(false).SetLightSetIdx((u8)lightSet);
+    }
+}
+
+void soColorBlendModuleImpl::updateMaterial() {
+    using namespace nw4r::g3d;
+    soColorBlend* blend;
+    ScnMdl* scnMdl = m_moduleAccesser->getModelModule().getScnMdl();
+    if (scnMdl == NULL) {
+        return;
+    }
+    ResMdl resMdl = scnMdl->m_resMdl;
+    int unusedStages = 2;
+    u32 count = resMdl.GetResMatNumEntries();
+    m_moduleAccesser->getModelModule().getLayerType();
+    bool linked = false;
+    blend = getColorBlend();
+    if (!blend->isEnable()) {
+        soColorBlend* parent = m_moduleAccesser->getLinkModule().getLinkColorBlend();
+        if (parent != NULL) {
+            blend = parent;
+            linked = true;
+        }
+    }
+    if (linked == true) {
+        if (blend->m_light.m_isEnable == true) {
+            ::setLight<true>(scnMdl, count, blend->m_light, NULL, unusedStages);
+        }
+        if (!unk150) {
+            s8 lightSet = m_moduleAccesser->getLinkModule().getLinkLightSet();
+            if ((u8)lightSet != 0xFF) {
+                SetLightSetIdx(scnMdl, lightSet);
+            }
+            unk150 = true;
+        }
+    } else {
+        if (blend->m_light.m_isEnable == true) {
+            nw4r::ut::Color lightColor;
+            ::setLight<false>(scnMdl, count, blend->m_light, &lightColor, unusedStages);
+            float yaw;
+            float angle0 = blend->m_light.m_light0;
+            float pitch = 0.017453292f * angle0;
+            float angle1 = blend->m_light.m_light1;
+            yaw = 0.017453292f * angle1 * m_moduleAccesser->getPostureModule().getRotYLr();
+            Vec3f dir;
+            dir.m_y = sinf(-pitch);
+            dir.m_z = -cosf(-pitch);
+            dir.m_x = dir.m_z * sinf(yaw);
+            dir.m_z *= cosf(yaw);
+            Vec3f pos;
+            pos = dir * 1.0e10f;
+            LightObj* light = m_lightResHandle.getCharacterLight();
+            light->InitLightColor(lightColor);
+            light->InitLightPos(pos.m_x, pos.m_y, pos.m_z);
+            light->Enable();
+        } else if (m_lightHandle.m_index != 0xFF) {
+            m_lightResHandle.getCharacterLight()->Disable();
+            Vec3f position = m_moduleAccesser->getPostureModule().getPos();
+            Vec2f pos;
+            pos.m_y = position.m_y;
+            pos.m_x = position.m_x;
+            int zone = g_Stage->getZoneLightSetIndex(&pos);
+            m_lightResHandle.setZoneLightSet(zone);
+        }
+        if (unk150 == true) {
+            if (m_lightHandle.m_index != 0xFF) {
+                SetLightSetIdx(scnMdl, getLightSet());
+            } else {
+                SetLightSetIdx(scnMdl, g_Stage->getDefaultLightSetIndex());
+            }
+            unk150 = false;
+        }
+    }
+    if (blend->m_flash.m_isEnable == true || m_useSubColor == 1) {
+        GXColor color;
+        if (!m_useSubColor) {
+            color = getColor(blend->m_flash);
+        } else if (!blend->m_flash.m_isEnable) {
+            color = m_subColor;
+        } else {
+            GXColor flash = blend->m_flash.m_color;
+            if (m_subColor.a == 0) {
+                color = flash;
+            } else if (flash.a == 0) {
+                color = m_subColor;
+            } else {
+                int r = m_subColor.r + flash.a * (flash.r - m_subColor.r) / 255;
+                color.r = r > 255 ? 255 : (u8)r;
+                int g = m_subColor.g + flash.a * (flash.g - m_subColor.g) / 255;
+                color.g = g > 255 ? 255 : (u8)g;
+                int b = m_subColor.b + flash.a * (flash.b - m_subColor.b) / 255;
+                color.b = b > 255 ? 255 : (u8)b;
+                color.a = 255 - (255 - m_subColor.a) * (255 - flash.a) / 255;
+            }
+        }
+        GXColor alpha;
+        alpha.r = alpha.g = alpha.b = alpha.a = color.a;
+        for (u32 i = 0; i < count; ++i) {
+            ScnMdl::CopiedMatAccess mat(scnMdl, i);
+            ResMatTevColor tev = mat.GetResMatTevColor(false);
+            tev.GXSetTevColor(GX_TEVREG2, color);
+            tev.GXSetTevKColor(GX_KCOLOR0, alpha);
+            tev.DCStore(false);
+        }
+        unusedStages = 0;
+    }
+
+    if (unusedStages != (int)unk144) {
+        for (u32 i = 0; i < count; ++i) {
+            int stages = resMdl.GetResMat(i).GetResTev().GetNumTevStages();
+            if (isEnable(resMdl, i, stages - 1) == true) {
+                ScnMdl::CopiedMatAccess mat(scnMdl, i);
+                ResGenMode mode = mat.GetResGenMode(false);
+                mode.GXSetNumTevStages(stages - unusedStages);
+            }
+        }
+        unk144 = unusedStages;
+    }
 }
 
 u8 soColorBlendModuleImpl::getLightSet() {
@@ -138,63 +315,6 @@ void soColorBlendModuleImpl::offLight(bool isSub) {
 void soColorBlendModuleImpl::setPri(u32 pri, bool isSub) {
     soColorBlend& blend = (isSub == true) ? m_colorBlend2 : m_colorBlend1;
     blend.m_priority = pri;
-}
-
-bool soColorBlendModuleImpl::isObserv(char group) {
-    return group == 0x21;
-}
-
-GXColor soColorBlendModuleImpl::getSubColor() {
-    return m_subColor;
-}
-
-u8 soColorBlendModuleImpl::isEnableSubColor() {
-    return m_useSubColor;
-}
-
-void soColorBlendModuleImpl::setSubColor(GXColor color, char enabled) {
-    m_subColor = color;
-    m_useSubColor = enabled;
-}
-
-void soColorBlendModuleImpl::update() {
-    const s32& group = m_stopAnimCmdGroup;
-    if (m_stopAnimCmdGroup != -1 && m_moduleAccesser->getAnimCmdModule().getAnimCmdFrame(group) == true) {
-        m_colorBlend1.stop();
-    }
-    if (!m_moduleAccesser->getStopModule().isStop()) {
-        m_colorBlend1.update();
-        m_colorBlend2.update();
-    }
-}
-
-void soColorBlendModuleImpl::notifyEventChangeStatus(int, int, const soStatusData* statusData, soModuleAccesser*) {
-    if (!((statusData->unkC_rest >> 3) & 1)) {
-        m_colorBlend2.stop();
-        m_colorBlend2.m_priority = 50;
-    }
-}
-
-template <typename T>
-static inline void SetLightSetIdx(nw4r::g3d::ScnMdl* scnMdl, T lightSet) {
-    nw4r::g3d::ResMdl resMdl = scnMdl->m_resMdl;
-    for (u32 i = 0; i < resMdl.GetResMatNumEntries(); ++i) {
-        nw4r::g3d::ScnMdl::CopiedMatAccess mat(scnMdl, i);
-        mat.GetResMatMisc(false).SetLightSetIdx((u8)lightSet);
-    }
-}
-
-void soColorBlendModuleImpl::notifyEventConstructInstance(bool, soModuleAccesser* moduleAccesser) {
-    if (unk151 == 1) {
-        nw4r::g3d::ScnMdl* scnMdl = moduleAccesser->getModelModule().getScnMdl();
-        if (m_lightHandle.m_index == 0xFF) {
-            // BYTES: allocLightHandle receives the model pointer in this slot.
-            gfSceneRoot* root = g_gfSceneRoot;
-            m_lightHandle = root->allocLightHandle((nw4r::g3d::LightObj*)moduleAccesser->getModelModule().getScnMdl());
-        }
-        SetLightSetIdx(scnMdl, getLightSet());
-        unk150 = false;
-    }
 }
 
 bool soColorBlendModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser*, int groupId) {
@@ -327,159 +447,39 @@ bool soColorBlendModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesse
     return false;
 }
 
-// The flash stage uses K0 as the interpolation factor.
-static inline bool isEnable(nw4r::g3d::ResMdl& resMdl, u32 i, int stage) {
-    if (stage > 0) {
-        GXTevColorArg a, b, c, d;
-        resMdl.GetResMat(i).GetResTev().GXGetTevColorIn((GXTevStageID)stage, &a, &b, &c, &d);
-        if (c == GX_CC_KONST) {
-            GXTevKColorSel sel;
-            resMdl.GetResMat(i).GetResTev().GXGetTevKColorSel((GXTevStageID)stage, &sel);
-            if (sel == GX_TEV_KCSEL_K0) {
-                return true;
-            }
-        }
-    }
-    return false;
+bool soColorBlendModuleImpl::isObserv(char group) {
+    return group == 0x21;
 }
 
-static inline GXColor getColor(const soColorFlash& flash) {
-    return flash.m_color;
-}
-
-template <bool linked>
-static inline void setLight(nw4r::g3d::ScnMdl* scnMdl, u32 count, const soColorLight& light,
-                            nw4r::ut::Color* lightColor, int& unusedStages) {
-    using namespace nw4r::g3d;
-    GXColor color = light.m_color;
-    if (light.m_isLight == true) {
-        if (!linked) {
-            lightColor->Set(0, 0, 0, color.a);
-        }
-        for (u32 i = 0; i < count; ++i) {
-            ScnMdl::CopiedMatAccess mat(scnMdl, i);
-            ResMatTevColor tev = mat.GetResMatTevColor(false);
-            tev.GXSetTevKColor(GX_KCOLOR1, color);
-            tev.DCStore(false);
-        }
-        unusedStages = 1;
-    } else if (!linked) {
-        lightColor->Set(color.r, color.g, color.b, 0);
+void soColorBlendModuleImpl::notifyEventChangeStatus(int, int, const soStatusData* statusData, soModuleAccesser*) {
+    if (!((statusData->unkC_rest >> 3) & 1)) {
+        m_colorBlend2.stop();
+        m_colorBlend2.m_priority = 50;
     }
 }
 
-void soColorBlendModuleImpl::updateMaterial() {
-    using namespace nw4r::g3d;
-    soColorBlend* blend;
-    ScnMdl* scnMdl = m_moduleAccesser->getModelModule().getScnMdl();
-    if (scnMdl == NULL) {
-        return;
+void soColorBlendModuleImpl::notifyEventConstructInstance(bool, soModuleAccesser* moduleAccesser) {
+    if (unk151 == 1) {
+        nw4r::g3d::ScnMdl* scnMdl = moduleAccesser->getModelModule().getScnMdl();
+        if (m_lightHandle.m_index == 0xFF) {
+            // BYTES: allocLightHandle receives the model pointer in this slot.
+            gfSceneRoot* root = g_gfSceneRoot;
+            m_lightHandle = root->allocLightHandle((nw4r::g3d::LightObj*)moduleAccesser->getModelModule().getScnMdl());
+        }
+        SetLightSetIdx(scnMdl, getLightSet());
+        unk150 = false;
     }
-    ResMdl resMdl = scnMdl->m_resMdl;
-    int unusedStages = 2;
-    u32 count = resMdl.GetResMatNumEntries();
-    m_moduleAccesser->getModelModule().getLayerType();
-    bool linked = false;
-    blend = getColorBlend();
-    if (!blend->isEnable()) {
-        soColorBlend* parent = m_moduleAccesser->getLinkModule().getLinkColorBlend();
-        if (parent != NULL) {
-            blend = parent;
-            linked = true;
-        }
-    }
-    if (linked == true) {
-        if (blend->m_light.m_isEnable == true) {
-            ::setLight<true>(scnMdl, count, blend->m_light, NULL, unusedStages);
-        }
-        if (!unk150) {
-            s8 lightSet = m_moduleAccesser->getLinkModule().getLinkLightSet();
-            if ((u8)lightSet != 0xFF) {
-                SetLightSetIdx(scnMdl, lightSet);
-            }
-            unk150 = true;
-        }
-    } else {
-        if (blend->m_light.m_isEnable == true) {
-            nw4r::ut::Color lightColor;
-            ::setLight<false>(scnMdl, count, blend->m_light, &lightColor, unusedStages);
-            float yaw;
-            float angle0 = blend->m_light.m_light0;
-            float pitch = 0.017453292f * angle0;
-            float angle1 = blend->m_light.m_light1;
-            yaw = 0.017453292f * angle1 * m_moduleAccesser->getPostureModule().getRotYLr();
-            Vec3f dir;
-            dir.m_y = sinf(-pitch);
-            dir.m_z = -cosf(-pitch);
-            dir.m_x = dir.m_z * sinf(yaw);
-            dir.m_z *= cosf(yaw);
-            Vec3f pos;
-            pos = dir * 1.0e10f;
-            LightObj* light = m_lightResHandle.getCharacterLight();
-            light->InitLightColor(lightColor);
-            light->InitLightPos(pos.m_x, pos.m_y, pos.m_z);
-            light->Enable();
-        } else if (m_lightHandle.m_index != 0xFF) {
-            m_lightResHandle.getCharacterLight()->Disable();
-            Vec3f position = m_moduleAccesser->getPostureModule().getPos();
-            Vec2f pos;
-            pos.m_y = position.m_y;
-            pos.m_x = position.m_x;
-            int zone = g_Stage->getZoneLightSetIndex(&pos);
-            m_lightResHandle.setZoneLightSet(zone);
-        }
-        if (unk150 == true) {
-            if (m_lightHandle.m_index != 0xFF) {
-                SetLightSetIdx(scnMdl, getLightSet());
-            } else {
-                SetLightSetIdx(scnMdl, g_Stage->getDefaultLightSetIndex());
-            }
-            unk150 = false;
-        }
-    }
-    if (blend->m_flash.m_isEnable == true || m_useSubColor == 1) {
-        GXColor color;
-        if (!m_useSubColor) {
-            color = getColor(blend->m_flash);
-        } else if (!blend->m_flash.m_isEnable) {
-            color = m_subColor;
-        } else {
-            GXColor flash = blend->m_flash.m_color;
-            if (m_subColor.a == 0) {
-                color = flash;
-            } else if (flash.a == 0) {
-                color = m_subColor;
-            } else {
-                int r = m_subColor.r + flash.a * (flash.r - m_subColor.r) / 255;
-                color.r = r > 255 ? 255 : (u8)r;
-                int g = m_subColor.g + flash.a * (flash.g - m_subColor.g) / 255;
-                color.g = g > 255 ? 255 : (u8)g;
-                int b = m_subColor.b + flash.a * (flash.b - m_subColor.b) / 255;
-                color.b = b > 255 ? 255 : (u8)b;
-                color.a = 255 - (255 - m_subColor.a) * (255 - flash.a) / 255;
-            }
-        }
-        GXColor alpha;
-        alpha.r = alpha.g = alpha.b = alpha.a = color.a;
-        for (u32 i = 0; i < count; ++i) {
-            ScnMdl::CopiedMatAccess mat(scnMdl, i);
-            ResMatTevColor tev = mat.GetResMatTevColor(false);
-            tev.GXSetTevColor(GX_TEVREG2, color);
-            tev.GXSetTevKColor(GX_KCOLOR0, alpha);
-            tev.DCStore(false);
-        }
-        unusedStages = 0;
-    }
+}
 
-    if (unusedStages != (int)unk144) {
-        for (u32 i = 0; i < count; ++i) {
-            int stages = resMdl.GetResMat(i).GetResTev().GetNumTevStages();
-            if (isEnable(resMdl, i, stages - 1) == true) {
-                ScnMdl::CopiedMatAccess mat(scnMdl, i);
-                ResGenMode mode = mat.GetResGenMode(false);
-                mode.GXSetNumTevStages(stages - unusedStages);
-            }
-        }
-        unk144 = unusedStages;
-    }
+GXColor soColorBlendModuleImpl::getSubColor() {
+    return m_subColor;
+}
+
+u8 soColorBlendModuleImpl::isEnableSubColor() {
+    return m_useSubColor;
+}
+
+void soColorBlendModuleImpl::setSubColor(GXColor color, char enabled) {
+    m_subColor = color;
+    m_useSubColor = enabled;
 }

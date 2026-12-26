@@ -23,6 +23,7 @@
 #define WN_ARTICLE_ANIMCMD_INT
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
+#define WN_ANIMCMD_SUB_BUILDER_LATE // BYTES: the weak anim cmd sub builder constructor is emitted after the module builder
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/snake/wn_snake_status_builder.h>
 #include <wn/zelda/wn_zelda_lighting_bow.h>
@@ -55,6 +56,15 @@ wnSnakeLadder::wnSnakeLadder(s32 articleId, const wnArticleBuildInfo& info, cons
 #define WN_ZELDA_BUILDER_CTOR_WEAK
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnSnakeLadderModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
+template <>
+wnAnimCmdModuleSubBuilder<wnSnakeLadderModuleAccesserBuildConfig::AnimCmdModuleSubBuildConfig>::wnAnimCmdModuleSubBuilder(
+    soModuleAccesser* acc, const soModuleAccesserBuildData& bd) :
+    m_unit0(acc, bd.getAnimCmdData(0, 0), bd.getAnimCmdData(0, 1), bd.getAnimCmdData(0, 2)),
+    m_unit1(acc, bd.getAnimCmdData(1, 0), bd.getAnimCmdData(1, 1), bd.getAnimCmdData(1, 2)),
+    m_unit2(acc, bd.getAnimCmdData(2, 0), bd.getAnimCmdData(2, 1), bd.getAnimCmdData(2, 2)),
+    m_unit3(acc, bd.getAnimCmdData(3, 0), bd.getAnimCmdData(3, 1), bd.getAnimCmdData(3, 2)),
+    m_unit4(acc),
+    m_unit5(acc, bd.getAnimCmdData(5, 0), bd.getAnimCmdData(5, 1), bd.getAnimCmdData(5, 2)) { }
 
 void wnSnakeLadder::activate(int founderTaskId, int finalResourceId) {
     Vec3f position(0.0f, 0.0f, 0.0f);

@@ -83,7 +83,7 @@ public:
     void addTask(int taskId);
 };
 // HYPOTHESIS: the manager instance.
-extern soCutInManager* lbl_27_bss_2CC8;
+extern soCutInManager* g_soCutInManager;
 
 class ftZeldaCutInTransactorFinal : public soCutInTransactor {
 public:
@@ -211,12 +211,12 @@ void ftZeldaStatusUniqProcessFinal::execStatus(soModuleAccesser* moduleAccesser)
                 if (i == rank[j]) {
                     int taskId = work.getInt(0x20000001 + j);
                     if (gfTask::getTask(taskId)->m_taskCategory == gfTask::Category_Fighter) {
-                        lbl_27_bss_2CC8->addTask(taskId);
+                        g_soCutInManager->addTask(taskId);
                     }
                 }
             }
         }
-        lbl_27_bss_2CC8->requestStart(moduleAccesser, &g_ftZeldaCutInTransactorFinal);
+        g_soCutInManager->requestStart(moduleAccesser, &g_ftZeldaCutInTransactorFinal);
     }
 }
 

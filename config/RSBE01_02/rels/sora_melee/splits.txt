@@ -782,8 +782,16 @@ mo_melee/sora_melee/so/so_external_value_accesser.cpp:
 	.data       start:0x00013A30 end:0x00013A70
 
 mo_melee/sora_melee/so/so_article_8CF80.cpp:
-	.text       start:0x0008CF80 end:0x0008D8B4
+	.text       start:0x0008CF80 end:0x0008D6EC
+	.data       start:0x00013A70 end:0x00013B08
+
+mo_melee/sora_melee/so/so_article_mediator_helper.cpp:
+	.text       start:0x0008D6EC end:0x0008D7C4
 	.ctors      start:0x00000024 end:0x00000028
+	.bss        start:0x00001B20 end:0x00001B30
+
+mo_melee/sora_melee/so/so_article_deactivate_checker.cpp:
+	.text       start:0x0008D7C4 end:0x0008D8B4
 
 mo_melee/sora_melee/so/so_general_work.cpp:
 	.text       start:0x0008D8B4 end:0x0008E230
@@ -1164,6 +1172,8 @@ mo_melee/sora_melee/so/so_param_utility.cpp:
 
 mo_melee/sora_melee/so/color/so_color_blend_module_impl.cpp:
 	.text       start:0x000BEBB4 end:0x000C0F38
+	.rodata     start:0x00000E88 end:0x00000EA8
+	.data       start:0x00017870 end:0x000179B0
 
 mo_melee/sora_melee/so/color/so_color_blend.cpp:
 	.text       start:0x000C0F38 end:0x000C10BC
@@ -1301,8 +1311,16 @@ mo_melee/sora_melee/so/so_instance_manager_thunks_Vector_soLogEventObserver_1.cp
 	.text       start:0x000C5E98 end:0x000C5EB0
 
 mo_melee/sora_melee/so/so_log_event_C5EB0.cpp:
-	.text       start:0x000C5EB0 end:0x000C6EF4
+	.text       start:0x000C5EB0 end:0x000C673C
 	.ctors      start:0x00000048 end:0x0000004C
+	.data       start:0x000185E0 end:0x00018658
+	.bss        start:0x00002CB0 end:0x00002CC8
+
+mo_melee/sora_melee/so/so_cut_in_manager.cpp:
+	.text       start:0x000C673C end:0x000C6EF4
+	.rodata     start:0x00000EF0 end:0x00000EF8
+	.data       start:0x00018658 end:0x00018830
+	.bss        start:0x00002CC8 end:0x00002CD0
 
 mo_melee/sora_melee/so/so_array_vector_destructor_u32_8.cpp:
 	.text       start:0x000C6EF4 end:0x000C6F34

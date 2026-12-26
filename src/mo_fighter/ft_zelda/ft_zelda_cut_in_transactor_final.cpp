@@ -28,7 +28,7 @@ public:
     int getTaskNum();
 };
 // HYPOTHESIS: the manager instance.
-extern soCutInManager* lbl_27_bss_2CC8;
+extern soCutInManager* g_soCutInManager;
 
 // The cut-in parameters of Zelda's and Sheik's extend parameters (the record at +0x10): the camera angle range in
 // degrees, the drift per frame and the frames each fighter is shown.
@@ -94,19 +94,19 @@ bool ftZeldaCutInTransactorFinal::processUpdate(soModuleAccesser* moduleAccesser
     }
     }
     soWorkManageModule& work = moduleAccesser->getWorkManageModule();
-    int num = lbl_27_bss_2CC8->getTaskNum();
+    int num = g_soCutInManager->getTaskNum();
     int index = work.getInt(0x2000001a);
     int wait = work.getInt(0x20000019);
     if (wait <= 0) {
         gfTask* task;
         if (index > 0) {
-            task = gfTask::getTask(lbl_27_bss_2CC8->getTaskId(index - 1));
+            task = gfTask::getTask(g_soCutInManager->getTaskId(index - 1));
             if (task != NULL && task->m_taskCategory == gfTask::Category_Fighter) {
                 soExternalValueAccesser::getCameraModule(&dynamic_cast<StageObject&>(*task))->zoomOut();
             }
         }
         if (index < num) {
-            task = gfTask::getTask(lbl_27_bss_2CC8->getTaskId(index));
+            task = gfTask::getTask(g_soCutInManager->getTaskId(index));
             if (task != NULL && task->m_taskCategory == gfTask::Category_Fighter) {
                 gfCameraManager::getManager();
                 soCameraSubject* subject = soExternalValueAccesser::getCameraModule(&dynamic_cast<StageObject&>(*task))->getSubject(0);

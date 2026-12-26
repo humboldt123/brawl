@@ -42,14 +42,6 @@ void soTerritoryModuleImpl::createAreaDataSetAll() {
                       m_territoryData[1], (bounds[2] + m_territoryData[1]) - (bounds[3] - m_territoryData[1]));
 }
 
-bool soTerritoryModuleImpl::isObserv(char unk1) {
-    return unk1 == 0x15;
-}
-
-soHyp::soTerritoryRect* soTerritoryModuleImpl::getRect() {
-    return &m_rect;
-}
-
 void soTerritoryModuleImpl::initAreaInstance() {
     soAreaModule& areas = m_moduleAccesser->getAreaModule();
     if (m_centerArea != -1) areas.enableArea(m_centerArea, false, -1);
@@ -57,10 +49,6 @@ void soTerritoryModuleImpl::initAreaInstance() {
     if (m_bottomArea != -1) areas.enableArea(m_bottomArea, false, -1);
     if (m_rightArea != -1) areas.enableArea(m_rightArea, false, -1);
     if (m_leftArea != -1) areas.enableArea(m_leftArea, false, -1);
-}
-
-void soTerritoryModuleImpl::activate() {
-    initAreaInstance();
 }
 
 static inline u32 test(int area, u32 mask, u8 active) {
@@ -177,6 +165,10 @@ void soTerritoryModuleImpl::createTerritory(int updateShape) {
     m_isCreated = true;
 }
 
+void soTerritoryModuleImpl::activate() {
+    initAreaInstance();
+}
+
 void soTerritoryModuleImpl::setEnable(int enable) {
     soAreaModule& areas = m_moduleAccesser->getAreaModule();
     if (m_centerArea != -1 && test(m_centerArea, m_territoryData[0], m_isActive) == 1) {
@@ -217,6 +209,10 @@ bool soTerritoryModuleImpl::isOutSide() {
     return checkArea(m_centerArea) != true;
 }
 
+bool soTerritoryModuleImpl::isObserv(char unk1) {
+    return unk1 == 0x15;
+}
+
 bool soTerritoryModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser*, soAnimCmdEventS32) {
     s8 group = acmd->getGroup();
     if (!isObserv(group)) {
@@ -242,4 +238,8 @@ bool soTerritoryModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser
 
 void soTerritoryModuleImpl::setRect(soHyp::soTerritoryRect* __restrict rect) {
     m_rect = *rect;
+}
+
+soHyp::soTerritoryRect* soTerritoryModuleImpl::getRect() {
+    return &m_rect;
 }

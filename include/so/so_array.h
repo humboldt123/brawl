@@ -118,6 +118,10 @@ public:
     // after every other template's, which is the order of members defined outside the class (the table's vtable is
     // first stored when this constructor is instantiated, at the end of the unit).
     soArrayContractibleTable(T* elmnts, s32 size);
+#elif defined(SO_ARRAY_CONTRACTIBLE_TABLE_DEFERRED)
+    // A unit that casts to a table and assigns a new one (soMotionDataAccesser::setData): the constructor, destructor and
+    // clear() are defined after the class, so their instances and the table's vtable come at the end of the unit.
+    soArrayContractibleTable(T* elmnts, s32 size);
 #else
     soArrayContractibleTable(T* elmnts, s32 size) : m_elements(elmnts), m_size(size) {
         if (!elmnts) {
@@ -134,6 +138,8 @@ public:
     virtual ~soArrayContractibleTable() __attribute__((never_inline)) { }
 #elif defined(SO_ARRAY_CONTRACTIBLE_TABLE_DTOR_EXTERN)
     // A unit whose original calls sora_melee's copies and emits none of its own.
+    virtual ~soArrayContractibleTable();
+#elif defined(SO_ARRAY_CONTRACTIBLE_TABLE_DEFERRED)
     virtual ~soArrayContractibleTable();
 #else
     virtual ~soArrayContractibleTable() { }
@@ -184,6 +190,9 @@ public:
         }
     }
 
+#ifdef SO_ARRAY_CONTRACTIBLE_TABLE_DEFERRED
+    virtual void clear();
+#else
     virtual void clear() {
         if (this->m_link) {
             this->m_link->clear();
@@ -191,6 +200,7 @@ public:
         m_elements = nullptr;
         m_size = 0;
     }
+#endif
 
     virtual s32 size() const {
         s32 res = m_size;
@@ -212,6 +222,27 @@ public:
         return m_elements[index];
     }
 };
+
+#ifdef SO_ARRAY_CONTRACTIBLE_TABLE_DEFERRED
+template <typename T>
+soArrayContractibleTable<T>::soArrayContractibleTable(T* elmnts, s32 size) : m_elements(elmnts), m_size(size) {
+    if (!elmnts) {
+        this->m_size = 0;
+    }
+}
+
+template <typename T>
+soArrayContractibleTable<T>::~soArrayContractibleTable() { }
+
+template <typename T>
+void soArrayContractibleTable<T>::clear() {
+    if (this->m_link) {
+        this->m_link->clear();
+    }
+    m_elements = nullptr;
+    m_size = 0;
+}
+#endif
 
 template<typename T>
 class soArrayContractibleNull : public soArrayContractible<T> {

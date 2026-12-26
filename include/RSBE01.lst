@@ -22211,7 +22211,7 @@ CC008000:WGPIPE
 27,1,8D6EC:createItem__23soArticleMediatorHelperFiii
 27,1,8D784:setArticleId__8BaseItemFi
 27,1,8D78C:castArticle__23soArticleMediatorHelperFP8BaseItem
-27,1,8D794:__sinit_\so_article_8CF80_cpp
+27,1,8D794:__sinit_\so_article_mediator_helper_cpp
 27,1,8D7C4:__ct__26soArticleDeactivateCheckerFv
 27,1,8D7D0:__dt__26soArticleDeactivateCheckerFv
 27,1,8D810:__cl__26soArticleDeactivateCheckerFP9soArticle
@@ -35215,8 +35215,8 @@ CC008000:WGPIPE
 27,1,26F4D0:reqFollow__18ykEffectModuleImplF4EfIDiP5Vec3fP5Vec3ffbUlUli
 27,1,26F4D8:reqAttachGround__18ykEffectModuleImplF4EfIDPiP5Vec3fP5Vec3ffP5Vec3fUl
 27,1,26F4E0:req2D__18ykEffectModuleImplF4EfIDP5Vec3fP5Vec3ffUl
-27,1,26F4E8:req__18ykEffectModuleImplF4EfIDiPiP5Vec3fP5Vec3ffP5Vec3fP5Vec3fbUl
-27,1,26F4F0:req__18ykEffectModuleImplF4EfIDiP5Vec3fP5Vec3ffP5Vec3fP5Vec3fbUl
+27,1,26F4E8:req__18ykEffectModuleImplF4EfIDiP5Vec3fP5Vec3ffP5Vec3fP5Vec3fbUl
+27,1,26F4F0:req__18ykEffectModuleImplF4EfIDiPiP5Vec3fP5Vec3ffP5Vec3fP5Vec3fbUl
 27,1,26F4F8:update__18ykEffectModuleImplFb
 27,1,26F4FC:begin__18ykEffectModuleImplFv
 27,1,26F500:deactivate__18ykEffectModuleImplFv

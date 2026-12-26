@@ -60,17 +60,6 @@ wnSnakeRgb6::wnSnakeRgb6(s32 articleId, const wnArticleBuildInfo& info, const wn
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnSnakeRgb6ModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 
-void wnSnakeRgb6::notifyEventChangeMotion(int motionKind, int prevMotionKind, void*, soModuleAccesser*) {
-    if (motionKind == 1) {
-        m_moduleAccesser->getLinkModule().removeModelConstraint(true);
-        constraint(-1, 10, 0);
-    }
-    if (prevMotionKind == 1) {
-        m_moduleAccesser->getLinkModule().removeModelConstraint(true);
-        constraint(-1, 0x39, 1);
-    }
-}
-
 void wnSnakeRgb6::activate(int founderTaskId, int resourceId, int team) {
     Vec3f position(0.0f, 0.0f, 0.0f);
     wnActivateDesc desc(founderTaskId, resourceId, resourceId, resourceId, -1, -1, 0, 0, position, 0.0f, team, 0, 2, 0x80, 0,
@@ -89,6 +78,17 @@ void wnSnakeRgb6::activate(int founderTaskId, int resourceId, int team) {
     m_moduleAccesser->getModelModule().resetLayerType(gfSceneRoot::Layer_Effect_Fighter);
     m_moduleAccesser->getModelModule().setScaleZ(1.0f);
     m_moduleAccesser->getEffectModule().ignoreScaleZ(true);
+}
+
+void wnSnakeRgb6::notifyEventChangeMotion(int motionKind, int prevMotionKind, void*, soModuleAccesser*) {
+    if (motionKind == 1) {
+        m_moduleAccesser->getLinkModule().removeModelConstraint(true);
+        constraint(-1, 10, 0);
+    }
+    if (prevMotionKind == 1) {
+        m_moduleAccesser->getLinkModule().removeModelConstraint(true);
+        constraint(-1, 0x39, 1);
+    }
 }
 
 void wnSnakeRgb6::processFixCamera() {

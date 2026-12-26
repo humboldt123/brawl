@@ -2358,7 +2358,7 @@ public:
     bool isPlay();
     void requestEnd();
 };
-extern soCutInManager* lbl_27_bss_2CC8;
+extern soCutInManager* g_soCutInManager;
 extern "C" void fn_80052704(u16 id, int num);
 extern "C" void fn_80052AC0(u16 id, int num);
 extern "C" void fn_80051440(u16 num);
@@ -2390,8 +2390,8 @@ void scMelee::stopGame(bool unk) {
             if (g_ftManager != NULL) {
                 g_ftManager->stopGame();
             }
-            if (lbl_27_bss_2CC8->isPlay()) {
-                lbl_27_bss_2CC8->requestEnd();
+            if (g_soCutInManager->isPlay()) {
+                g_soCutInManager->requestEnd();
             }
             g_gfApplication->clearPause();
             ipSwitch::getInstance()->m_keyRecorder->getCurrentFrameNo();
