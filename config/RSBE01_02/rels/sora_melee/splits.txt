@@ -13929,8 +13929,10 @@ mo_melee/sora_melee/ft/ft_luigi_transactor.cpp:
 	.data       start:0x00087998 end:0x00087A20
 
 mo_melee/sora_melee/wn/wn_luigi_fireball.cpp:
-	.text       start:0x00328BA8 end:0x00328E98
+	.text       start:0x00328BA8 end:0x00328EB0
 	.ctors      start:0x000003D4 end:0x000003D8
+	.data       start:0x00087A20 end:0x00087DE0
+	.bss        start:0x00007CB8 end:0x00007CD0
 
 mo_melee/sora_melee/ft/ft_captain_status_uniq_process_falcon_punch.cpp:
 	.text       start:0x00328EB0 end:0x003295D8
@@ -14743,6 +14745,9 @@ mo_melee/sora_melee/wn/wn_toon_link_bow_arrow_status_uniq_process.cpp:
 
 mo_melee/sora_melee/wn/wn_snake_rpg7.cpp:
 	.text       start:0x003AA6D8 end:0x003AC30C
+	.rodata     start:0x00007F60 end:0x00007F68
+	.data       start:0x0009E0F0 end:0x0009E738
+	.bss        start:0x00008B48 end:0x00008B58
 
 mo_melee/sora_melee/wn/wn_snake_trench_mortar.cpp:
 	.text       start:0x003AC30C end:0x003AEEEC
