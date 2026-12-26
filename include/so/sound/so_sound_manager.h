@@ -34,4 +34,4 @@ public:
 static_assert(sizeof(soSoundManager::GeneratorInstance) == 0x14, "Class is wrong size!");
 static_assert(sizeof(soSoundManager) == 0x18, "Class is wrong size!");
 
-extern soSoundManager lbl_27_bss_D0;
+extern soSoundManager g_soSoundManager;

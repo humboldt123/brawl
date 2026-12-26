@@ -1,16 +1,7 @@
 #define SO_STATUS_UNIQ_PROCESS_OUT_OF_LINE
-#include <ft/ft_status_uniq_process_damage.h>
+#include <ft/ft_status_uniq_process_down_damage.h>
 #include <so/so_module_accesser.h>
 #include <types.h>
-
-// HYPOTHESIS: class shape from the shared Down_Damage status (kind 0x54) on top of the damage base.
-class ftStatusUniqProcessDownDamage : public ftStatusUniqProcessDamage {
-public:
-    ftStatusUniqProcessDownDamage() { }
-    virtual ~ftStatusUniqProcessDownDamage() { }
-    virtual void initStatus(soModuleAccesser*);
-    virtual void execStatus(soModuleAccesser*);
-};
 
 // HYPOTHESIS: lbl_27_rodata_21E8 is 0.0f (the initial and threshold value of the work float 0x21000009).
 // HYPOTHESIS: lbl_27_rodata_21EC is the per-frame decrement applied to that work float.
