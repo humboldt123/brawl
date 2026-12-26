@@ -57,5 +57,6 @@ public:
 
     void setMessage();
     void setRule();
+    inline void resetDrawPriority(int index);
 };
 static_assert(sizeof(muProcRule1) == 0x6B0, "Class is wrong size!");

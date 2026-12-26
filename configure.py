@@ -7541,7 +7541,7 @@ config.libs = [
             Object(Matching, "mo_menu/mu_rule.cpp"),
             Object(Matching, "mo_menu/mu_panel_ctrl.cpp"),
             Object(NonMatching, "mo_menu/mu_proc_menu.cpp"),
-            Object(NonMatching, "mo_menu/mu_proc_rule1.cpp"),
+            Object(Matching, "mo_menu/mu_proc_rule1.cpp"),
             Object(NonMatching, "mo_menu/mu_proc_rule2.cpp"),
             Object(Matching, "mo_menu/mu_proc_item_switch.cpp"),
             Object(NonMatching, "mo_menu/mu_proc_stage_switch.cpp"),
@@ -7634,7 +7634,7 @@ config.libs = [
         "objects": [
             Object(NonMatching, "mo_menu/mu_word_of_song.cpp"),
             Object(NonMatching, "mo_menu/mu_fade.cpp"),
-            Object(NonMatching, "mo_menu/mu_title_sunset.cpp"),
+            Object(Matching, "mo_menu/mu_title_sunset.cpp"),
         ],
     },
     {
@@ -7941,7 +7941,7 @@ config.libs = [
         "cflags": cflags_rel,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_stage/st_dxrcruise/st_dxrcruise.cpp"),
+            Object(Matching, "mo_stage/st_dxrcruise/st_dxrcruise.cpp"),
         ],
     },
     {
@@ -8154,7 +8154,7 @@ config.libs = [
             Object(Matching, "mo_stage/st_ice/gr_ice_ice.cpp"),
             Object(Matching, "mo_stage/st_ice/gr_ice_turara.cpp"),
             Object(Matching, "mo_stage/st_ice/gr_ice_fish.cpp"),
-            Object(NonMatching, "mo_stage/st_ice/gr_ice_bear.cpp"),
+            Object(Matching, "mo_stage/st_ice/gr_ice_bear.cpp"),
         ],
     },
     {

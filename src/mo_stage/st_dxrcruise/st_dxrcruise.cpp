@@ -4,6 +4,7 @@
 #include <gf/gf_archive.h>
 #include <gm/gm_global.h>
 #include <gm/gm_lib.h>
+#include <gr/collision/gr_collision_manager.h>
 #include <gr/gr_gimmick.h>
 #include <gr/gr_madein.h>
 #include <st_tengan/gr_tengan_event.h>
@@ -19,22 +20,14 @@
 
 #include <st_dxrcruise/st_dxrcruise.h>
 
-// HYPOTHESIS: the scene-wide object at 0x805A0360 has a flag byte at +0x40 (bit 0x20) that the stage sets while it exists.
-struct stDxCruiseSceneFlags {
-    char _0[0x40];
-    u8 pad : 2;
-    u8 stageActive : 1;
-    u8 pad2 : 5;
-};
-extern stDxCruiseSceneFlags* lbl_805A0360;
+// The collision manager instance (set by grCollisionManager's constructor).
+extern grCollisionManager* lbl_805A0360;
 
-// Unnamed helpers of sora_melee the stage calls directly.
-// HYPOTHESIS: gives the position of the fighter with this entry id (false when it cannot be found)
-
-// Reads the "landed on" weight of a madein ground (grMadein::m_304 at +0x170 is protected).
+// Reads the "landed on" weight of a madein ground and turns its landing check on (the members of grMadein are protected).
 class grCruiseMadein : public grMadein {
 public:
     float getLandWeight() { return m_304; }
+    void enableLandCheck() { m_useLandCheck = true; }
     bool isLandWeightAtLeast(float weight) { return m_304 >= weight; }
 };
 
@@ -73,11 +66,11 @@ stDxCruise::stDxCruise() : stMelee("stDxCruise", Stages::DxCruise) {
     m_speedInit = 0;
     m_speedScale = 1.0f;
     m_lastMotionFrame = 0.0f;
-    lbl_805A0360->stageActive = 1;
+    lbl_805A0360->m_flags.unk_b5 = true;
 }
 
 stDxCruise::~stDxCruise() {
-    lbl_805A0360->stageActive = 0;
+    lbl_805A0360->m_flags.unk_b5 = false;
     releaseArchive();
 }
 
@@ -163,16 +156,14 @@ void stDxCruise::createObj() {
     }
     for (int i = 0; i < 3; i++) {
         reinterpret_cast<grMadein*>(getGround(i + 2))->pauseEntity(true);
-        u8* flags = reinterpret_cast<u8*>(getGround(i + 6)) + 0x16C;
-        *flags |= 1;
+        static_cast<grCruiseMadein*>(getGround(i + 6))->enableLandCheck();
         m_carpetFlag[i] = 0;
     }
     for (int i = 0; i < 17; i++) {
-        u8* flags = reinterpret_cast<u8*>(getGround(i + 14)) + 0x16C;
-        *flags |= 1;
+        static_cast<grCruiseMadein*>(getGround(i + 14))->enableLandCheck();
     }
-    *(reinterpret_cast<u8*>(getGround(10)) + 0x16C) |= 1;
-    *(reinterpret_cast<u8*>(getGround(11)) + 0x16C) |= 1;
+    static_cast<grCruiseMadein*>(getGround(10))->enableLandCheck();
+    static_cast<grCruiseMadein*>(getGround(11))->enableLandCheck();
     loadStageAttrParam(m_fileData, 30);
     initPosPokeTrainer(4, 1);
     if (!isPokemonTrainer()) {
@@ -220,7 +211,7 @@ void stDxCruise::update(float deltaFrame) {
             m_speedInit = 1;
         }
         if (m_speedInit == 1) {
-            *reinterpret_cast<float*>(reinterpret_cast<u8*>(g_GameGlobal->m_stageData) + 8) = m_speedScale;
+            g_GameGlobal->m_stageData->m_motionSubRatio = m_speedScale;
         }
     }
     // The chikuwa blocks: a block falls away once a fighter has stood on it, then flickers back in.
@@ -669,7 +660,6 @@ void stDxCruise::Seasaw() {
             } else {
                 m_settleFrames--;
                 m_seesawSpeed = m_seesawSpeed + 0.008f * -m_seesawDir;
-                // MATCH-ONLY: the magnitude goes through a local so the fabs result takes the original's register.
                 float speedMag = __fabsf(m_seesawSpeed);
                 if (speedMag <= 0.008f) {
                     m_seesawSpeed = 0.0f;
