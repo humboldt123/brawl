@@ -6756,7 +6756,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/st/st_loader_player.cpp"),
             Object(Matching, "mo_melee/sora_melee/st/st_loader.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_fox_illusion_util.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/ft/ft_ganon_status_uniq_process_ganon_punch.cpp"),
+            Object(Matching, "mo_melee/sora_melee/ft/ft_ganon_status_uniq_process_ganon_punch.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/it/it_item_thunks_297370.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_sinit_pair_21BE10.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_sinit_pair_2BC544.cpp"),

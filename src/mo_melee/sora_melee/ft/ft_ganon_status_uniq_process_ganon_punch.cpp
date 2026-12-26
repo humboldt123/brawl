@@ -7,23 +7,8 @@
 #include <so/work/so_work_manage_module_impl.h>
 #include <types.h>
 
-// TODO: clean up - the work ids below are bare numbers; name them once the Warlock Punch work layout is known.
 // HYPOTHESIS: 0x20000000 is the punch variant (0 ground, 1 air charge, 2 air), 0x20000002 the last situation,
 // 0x21000004 the facing, 0x22000012..0x22000015 one-shot flags.
-
-// MATCH-ONLY: the original inlines these members here without emitting an out-of-line copy.
-inline void soKineticEnergyNormal::setSpeed(Vec2f* speed) {
-    m_speed.m_x = speed->m_x;
-    m_speed.m_y = speed->m_y;
-}
-inline void soKineticEnergyNormal::setStableSpeed(Vec2f* speed) {
-    m_speedTarget.m_x = speed->m_x;
-    m_speedTarget.m_y = speed->m_y;
-}
-inline void soKineticEnergyNormal::setBrake(Vec2f* brake) {
-    m_brake.m_x = brake->m_x;
-    m_brake.m_y = brake->m_y;
-}
 
 static void updateAirSpeed(soModuleAccesser* moduleAccesser);
 static void applyPunchEnd(soModuleAccesser* moduleAccesser);
