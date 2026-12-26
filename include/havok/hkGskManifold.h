@@ -34,6 +34,9 @@ struct hkGskManifold {
     // 0x04 the point list (m_countC entries), followed by the two vertex id lists (u16 each). Variable length.
     hkGskManifoldEntry m_points[0];
 
+    // Empties the manifold. BYTES: the four header bytes are cleared as one word.
+    void clear() { *(u32*)this = 0; }
+
     // Size in bytes of the header plus the lists (header of 4 bytes).
     u32 getTotalSizeInBytes() const {
         int a = m_countA;

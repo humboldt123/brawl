@@ -24,11 +24,11 @@ struct hkConvexListAgent : hkPredGskfAgent {
 
     // The 0x30 sub-object (GSK manifold in GSK mode, list-agent stream data in stream mode).
     void* subObject() {
-        return &unk30;
+        return &m_manifold;
     }
     // 0x40 float of the stream-mode sub-object.
     float& streamUnk40() {
-        return *(float*)(unk34 + 0x0C);
+        return *(float*)((u8*)m_pointStorage + 0x0C);
     }
 
     // Inline like the other agents' destructors (the image has it among the weak ones, next to ~hkListAgent).

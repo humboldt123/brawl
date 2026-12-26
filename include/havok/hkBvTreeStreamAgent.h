@@ -18,8 +18,6 @@ struct hkPenetrationTarget;
 // from the third constructor argument, eight zeroed floats (the cached aabb handed to
 // hkBvTreeAgent::calcAabbAndQueryTree), the agent track at 0x30 whose storage is the single inline entry at 0x3C.
 struct hkBvTreeStreamAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     int unkC;                      // 0x0C the collision input's dispatcher (copied by the constructor)
     hkReal unk10[8];               // 0x10..0x2F zeroed by the constructor (HYPOTHESIS: two vectors)
     // The agent track of the child agents, managed by hkAgent1nMachine (see cleanup and processCollision).

@@ -61,7 +61,7 @@ void* hkPredGskAgent3::create(const hkAgent3Input& input, hkAgentEntry* entry, v
     }
     hkGskManifold* gskManifold = (hkGskManifold*)(gskCache + 1);
     entry->m_numContactPoints = 0;
-    *(u32*)gskManifold = 0; // the four header counts
+    gskManifold->clear();
     return hkAddByteOffset(agentData, (gskManifold->getTotalSizeInBytes() + sizeof(hkGskCache) + 15) & ~15);
 }
 

@@ -3543,6 +3543,9 @@ havok/hkGskfAgent.cpp:
 	extab       start:0x800073FC end:0x80007444
 	extabindex  start:0x8000A444 end:0x8000A480
 	.text       start:0x802B2870 end:0x802B3694
+	.rodata     start:0x8040FCD0 end:0x8040FCF0
+	.data       start:0x80486B68 end:0x80486BA8
+	.sdata2     start:0x805A3F40 end:0x805A3F48
 
 havok/hkPredGskfAgent.cpp:
 	extab       start:0x80007444 end:0x8000747C
@@ -4307,6 +4310,8 @@ havok/hkPredGskCylinderAgent3.cpp:
 	extab       start:0x80008794 end:0x800087D4
 	extabindex  start:0x8000B6B0 end:0x8000B6F8
 	.text       start:0x803020E0 end:0x80302C78
+	.rodata     start:0x80414230 end:0x80414270
+	.sdata2     start:0x805A45B0 end:0x805A45C0
 
 havok/hkBoxBoxCollisionDetection.cpp:
 	extab       start:0x800087D4 end:0x80008864

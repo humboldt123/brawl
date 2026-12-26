@@ -10,6 +10,10 @@
 // BYTES: the extra level keeps hkCollisionAgent's vptr store in the constructors that run in the no-dead-store mode
 // (hkGskBaseAgent).
 struct hkIterativeLinearCastAgent : hkCollisionAgent {
+    // The convex pair agents free themselves through this copy (0x802A0DA4), the others through hkCollisionAgent's.
+    HK_DECLARE_REF_ALLOCATOR(0x1d)
+    static void* operator new(unsigned long, void* where) { return where; } // placement new for the factories
+
     hkIterativeLinearCastAgent() {}
     explicit hkIterativeLinearCastAgent(int unk8Value) : hkCollisionAgent(unk8Value) {}
     virtual ~hkIterativeLinearCastAgent() {}

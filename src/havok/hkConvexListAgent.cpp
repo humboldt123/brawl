@@ -232,7 +232,7 @@ hkConvexListAgent::hkConvexListAgent(const hkCdBody& bodyA, const hkCdBody& body
         aTb.setMulInverseMul(*(const hkTransform*)bodyA.m_motion, *(const hkTransform*)bodyB.m_motion);
         m_cache.init((const hkConvexShape*)shapeA, (const hkConvexShape*)&shape, aTb);
     }
-    unk2C = -1.0f;
+    m_separatingNormal.w = -1.0f;
     unk18 = -1.0f;
 }
 
@@ -415,7 +415,7 @@ void hkConvexListAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkC
         args.d = &d;
         args.unk8 = unk8;
         args.bValue = (u32)b.m_shape;
-        fn_802FEA54(&unk30, &args);
+        fn_802FEA54(&m_manifold, &args);
     }
 }
 
@@ -521,11 +521,11 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
     hkProcessCollisionOutputBackup backup(output);
     if (m_streamMode) {
     gskMode:
-        if (unk2C > input.getTolerance()) {
-            unk2C -= timInfo.w + timInfo.dot3(*(hkVector4*)&unk20);
-            if (unk2C > input.getTolerance()) {
-                if (((hkGskManifold*)&unk30)->m_countC != 0) {
-                    hkGskManifoldUtil::hkGskManifold_cleanup((hkGskManifold*)&unk30, (hkContactMgr*)unk8);
+        if (m_separatingNormal.w > input.getTolerance()) {
+            m_separatingNormal.w -= timInfo.w + timInfo.dot3(m_separatingNormal);
+            if (m_separatingNormal.w > input.getTolerance()) {
+                if (m_manifold.m_countC != 0) {
+                    hkGskManifoldUtil::hkGskManifold_cleanup(&m_manifold, (hkContactMgr*)unk8);
                 }
                 goto end;
             }
@@ -545,11 +545,11 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
                 }
             }
         }
-        if (((hkGskManifold*)&unk30)->m_countC != 0) {
-            const hkGskManifoldEntry& point = ((hkGskManifold*)&unk30)->m_points[0];
-            int child = hkGskManifold_vertexId(*(hkGskManifold*)&unk30, point.m_vertexOffsets[point.unk0]) & 0xFF00;
+        if (m_manifold.m_countC != 0) {
+            const hkGskManifoldEntry& point = m_manifold.m_points[0];
+            int child = hkGskManifold_vertexId(m_manifold, point.m_vertexOffsets[point.unk0]) & 0xFF00;
             for (int i = point.unk0 + 1; i < point.unk0 + point.unk1; i++) {
-                int other = hkGskManifold_vertexId(*(hkGskManifold*)&unk30, point.m_vertexOffsets[i]) & 0xFF00;
+                int other = hkGskManifold_vertexId(m_manifold, point.m_vertexOffsets[i]) & 0xFF00;
                 if (child != other) {
                     goto switchToStream;
                 }
@@ -557,7 +557,7 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
             if (!(bool)unk79) {
                 const hkCollidable* rootA = (const hkCollidable*)bodyA.getRootCollidable();
                 const hkCollidable* rootB = (const hkCollidable*)bodyB.getRootCollidable();
-                if (unk2C < -(2.0f * hkConvexListAgent_min2(rootA->m_allowedPenetrationDepth,
+                if (m_separatingNormal.w < -(2.0f * hkConvexListAgent_min2(rootA->m_allowedPenetrationDepth,
                                                             rootB->m_allowedPenetrationDepth))) {
                     goto switchToStream;
                 }
@@ -578,12 +578,12 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
             gskInput.m_transformA = &bodyA.getTransform();
             gskInput.m_tolerance = input.getTolerance();
             hkVector4 position;
-            if (hkGsk::getClosestPoint(gskInput, m_cache, *(hkVector4*)&unk20, position) != HK_SUCCESS) {
+            if (hkGsk::getClosestPoint(gskInput, m_cache, m_separatingNormal, position) != HK_SUCCESS) {
                 switchToGskMode();
                 backup.restore(bodyA, bodyB, (hkContactMgr*)unk8, output);
                 goto gskMode;
             }
-            streamUnk40() = -unk2C;
+            streamUnk40() = -m_separatingNormal.w;
         }
         streamUnk40() -= hkConvexListAgent_length3(timInfo);
         hkAgent3ProcessInput in3;

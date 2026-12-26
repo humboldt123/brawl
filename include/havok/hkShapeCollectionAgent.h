@@ -17,7 +17,6 @@ struct hkShapeCollectionAgentKeyAgentPair {
 // the collection (body A) that the input's filter lets collide with body B. The agent slots take
 // (collection body, other body, hkCollisionInput, target/result) like every agent.
 struct hkShapeCollectionAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
     static void* operator new(unsigned long, void* where) { return where; } // placement new for the factories
 
     hkInplaceArray<hkShapeCollectionAgentKeyAgentPair, 4> m_agents; // 0x0C (storage for four children at 0x18)

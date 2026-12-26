@@ -26,8 +26,6 @@ struct hkContactMgr;
 // 0x08 (hkCollisionAgent::unk8) is the contact manager; 0x0C holds one contact point id per ray (0xFFFF = none),
 // with inline room for four. cleanup() removes every contact point still held.
 struct hkMultiRayConvexAgent : hkIterativeLinearCastAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     hkInplaceArray<u16, 4> m_contactPointIds; // 0x0C
 
     // HYPOTHESIS: the constructor takes the two bodies of the pair, a third value and the contact manager.

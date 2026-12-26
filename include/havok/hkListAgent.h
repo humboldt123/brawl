@@ -10,9 +10,6 @@
 // in that vtable among the overrides; removePoint, commitPotential and createZombie stay the base
 // slots. The agent track at 0x10 is what invalidateTim/warpTime/cleanup forward to (object size 0x20).
 struct hkListAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-    static void* operator new(unsigned long, void* where) { return where; } // placement new for the factories
-
     int unkC;             // 0x0C copied into the sub-object's filter call by cleanup (HYPOTHESIS)
     hkAgent1nTrack m_agentTrack; // 0x10 the child agents (hkAgent1nMachine), destroyed by the deleting destructor
 
