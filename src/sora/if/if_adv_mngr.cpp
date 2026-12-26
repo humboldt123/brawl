@@ -39,10 +39,7 @@ struct IfAdvDispInfo {
     u32 unk0[5];
 };
 
-extern "C" s32 fn_80109C88(s32 state);
-
 extern "C" {
-void fn_80109850(IfAdvPause* pause);
 IfAdvRadarData* __ct__14IfAdvRadarDataFPvPvPvPv(IfAdvRadarData* data, void* arg1, void* arg2, void* arg3, void* arg4);
 void create__10IfAdvRadarFP14IfAdvRadarDatai(IfAdvRadarData* data, int arg);
 void destroy__10IfAdvRadarFv();
@@ -521,7 +518,7 @@ s32 IfAdvMngr::main() {
     s32 result = 0;
     if (m_isPause != 0) {
         result = 0;
-        s32 state = fn_80109C88(reinterpret_cast<s32>(m_pause));
+        s32 state = m_pause->main();
         switch (state) {
         case 1:
             result = 1;
@@ -860,7 +857,7 @@ bool IfAdvMngr::removeCorps() {
 void IfAdvMngr::startPauseMenu(bool arg1, bool arg2) {
     reinterpret_cast<IfAdvPauseView*>(m_pause)->unk144 = arg1;
     reinterpret_cast<IfAdvPauseView*>(m_pause)->unk0 = arg2;
-    fn_80109850(m_pause);
+    m_pause->startPause();
     m_choice->SetChoice(1);
     m_isPause = 1;
 }

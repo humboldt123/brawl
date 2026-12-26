@@ -1,322 +1,250 @@
+// The inline constructor of gfReturnStatusCallback clears the link.
+#define GM_SYSSAVE_TASK_CPP
+
+#include <gf/gf_sys_recorder2.h>
 #include <gf/gf_task.h>
-#include <string.h>
-#include <types.h>
 #include <gm/gm_global.h>
 #include <gm/gm_syssave_task.h>
 #include <nt/nt_offline.h>
+#include <string.h>
+#include <types.h>
 
-extern "C" void* lbl_8042E8D8[3];
-extern "C" Heaps::HeapType lbl_8059CE48;
-extern "C" gmSysSave* lbl_805A00FC;
+// HYPOTHESIS: bit 5 of the byte at 0x28 of the application data says that a system save is running.
+enum { AppFlag_SysSave = 0x20 };
 
-// HYPOTHESIS: the 0x14-byte block is the gmSysSave instance; base link, vtable slot and status fields are set inline
-struct gmSysSaveObj {
-    gmSysSaveObj* unk0;
-    void* unk4;
-    s32 unk8;
-    s32 unkC;
-    u8 unk10;
-};
+static inline void setSysSaveFlag() {
+    g_GameGlobal->m_appData->_0x0[0x28] |= AppFlag_SysSave;
+}
 
-#include <sr/sr_common.h>
-// TODO: clean up, give variables real names
-namespace jj_8005A0E4 {
+static inline void clearSysSaveFlag() {
+    g_GameGlobal->m_appData->_0x0[0x28] &= ~AppFlag_SysSave;
+}
 
-extern "C" void __ct__6gfTaskFPCcQ26gfTask8Categoryiib(void*, const char*, int, int, int, bool);
-extern "C" char lbl_8042E8A8[];
-extern "C" char lbl_8042E8FC[];
-extern "C" int lbl_8059CE48;
-extern "C" gfTask* lbl_805A00F0;
-extern "C" gfTask* lbl_805A00F4;
+gmSysSaveTask* gmSysSaveTask::s_task;
+gmSysSaveTask* gmSysSaveTask::s_instance;
+static gfSysRecorder2* s_recorder;
+gmSysSave* gmSysSave::s_instance;
+static Heaps::HeapType s_heap = (Heaps::HeapType)0xFF;
 
-extern "C" gfTask* create__13gmSysSaveTaskFi(int heap) {
-    if (lbl_805A00F4) return 0;
-    ((unsigned char*)g_GameGlobal->m_appData)[0x28] |= 0x20;
-    lbl_8059CE48 = heap;
-    gfTask* t = (gfTask*)operator new(0x48, (Heaps::HeapType)heap);
-    if (t) {
-        __ct__6gfTaskFPCcQ26gfTask8Categoryiib(t, lbl_8042E8A8, 0, 14, 6, true);
-        *(char**)((char*)t + 0x3c) = lbl_8042E8FC;
-        *(int*)((char*)t + 0x40) = -1;
-        *(int*)((char*)t + 0x44) = 0;
-        lbl_805A00F0 = t;
+gmSysSaveTask::gmSysSaveTask() : gfTask("mlDebVsMCond", Category_None, 14, 6, true) {
+    m_state = State_None;
+    m_frames = 0;
+    s_task = this;
+}
+
+gmSysSaveTask* gmSysSaveTask::create(int heap) {
+    if (s_instance != NULL) {
+        return NULL;
     }
-    lbl_805A00F4 = t;
-    t->init();
-    return lbl_805A00F4;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8005A1A4 {
-struct Data28 {
-    unsigned char padding[0x28];
-    unsigned char flags;
-};
-
-extern "C" {
-extern "C" unsigned char lbl_8042E8FC[0x64];
-extern "C" int lbl_805A00F0;
-extern "C" int lbl_805A00F4;
-extern "C" Data28** g_GameGlobal;
-
-void __dl__FPv(void*);
-void __dt__6gfTaskFv(void*, int);
+    setSysSaveFlag();
+    s_heap = (Heaps::HeapType)heap;
+    s_instance = new (s_heap) gmSysSaveTask;
+    s_instance->init();
+    return s_instance;
 }
 
-struct Task {
-    unsigned char padding[0x3C];
-    void* unk3C;
-};
+gmSysSaveTask::~gmSysSaveTask() {
+    s_instance = NULL;
+    clearSysSaveFlag();
+    s_task = NULL;
+}
 
-// TODO: clean up, give variables real names
-extern "C" Task* fn_8005A1A4(Task* p, int flag) {
-    if (p) {
-        p->unk3C = lbl_8042E8FC;
-        lbl_805A00F4 = 0;
-        (*g_GameGlobal)->flags &= ~0x20;
-        lbl_805A00F0 = 0;
-        __dt__6gfTaskFv(p, 0);
-        if (flag > 0) {
-            __dl__FPv(p);
+void gmSysSaveTask::init() {
+    m_state = State_Save;
+    m_frames = 0;
+}
+
+void gmSysSaveTask::processDefault() {
+    if (gmSysSave::s_instance != NULL) {
+        if (s_recorder != NULL) {
+            gfSysRecorder2::dropInstance();
+            s_recorder = NULL;
         }
-    }
-    return p;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8005A228 {
-extern "C" void fn_8005A228(int* p)
-{
-    p[0x40 / 4] = 0;
-    p[0x44 / 4] = 0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8005A238 {
-struct Obj { char pad[0xA0]; int a0; char pad2[0x4C]; int f0; };
-struct gfTask { char pad[0x40]; int s; int c; };
-extern "C" {
-void exit__6gfTaskFv(gfTask*);
-Obj* createInstance__14gfSysRecorder2FQ25Heaps8HeapType(int);
-int isEnable__14gfSysRecorder2Fi(int);
-void dropInstance__14gfSysRecorder2Fv();
-int getBuffer__14gfSysRecorder2Fi(Obj*, int);
-int saveSystem__14gfSysRecorder2Fv(Obj*);
-void getSaveData__10GameGlobalFPv(int, int);
-}
-extern "C" int g_GameGlobal;
-extern "C" int lbl_8059CE48;
-extern "C" int lbl_805A00F0;
-extern "C" Obj* lbl_805A00F8;
-extern "C" int lbl_805A00FC;
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8005A238(gfTask* t) {
-    if (lbl_805A00FC) {
-        if (lbl_805A00F8) { dropInstance__14gfSysRecorder2Fv(); lbl_805A00F8 = 0; }
-        lbl_805A00F0 = 0;
-        exit__6gfTaskFv(t);
+        s_task = NULL;
+        exit();
         return;
     }
-    switch (t->s) {
-    case 0: {
-        if (!isEnable__14gfSysRecorder2Fi(0)) { t->s = 3; return; }
-        lbl_805A00F8 = createInstance__14gfSysRecorder2FQ25Heaps8HeapType(lbl_8059CE48);
-        if (!lbl_805A00F8) { t->s = 3; return; }
-        int r = getBuffer__14gfSysRecorder2Fi(lbl_805A00F8, 0);
-        if (!r) { t->s = 3; return; }
-        getSaveData__10GameGlobalFPv(g_GameGlobal, r);
-        if (!saveSystem__14gfSysRecorder2Fv(lbl_805A00F8)) { t->s = 3; return; }
-        t->s = 1; t->c = 0;
+    switch (m_state) {
+    case State_Save: {
+        if (!gfSysRecorder2::isEnable(0)) {
+            m_state = State_End;
+            return;
+        }
+        s_recorder = gfSysRecorder2::createInstance(s_heap);
+        if (s_recorder == NULL) {
+            m_state = State_End;
+            return;
+        }
+        void* buffer = s_recorder->getBuffer(0);
+        if (buffer == NULL) {
+            m_state = State_End;
+            return;
+        }
+        g_GameGlobal->getSaveData(buffer);
+        if (!s_recorder->saveSystem()) {
+            m_state = State_End;
+            return;
+        }
+        m_state = State_Wait;
+        m_frames = 0;
         break;
     }
-    case 1:
-        t->c++;
-        if (!lbl_805A00F8->f0) t->s = 2;
-        break;
-    case 2:
-        switch (lbl_805A00F8->a0) {
-        case 3:
-        default: t->s = 3; break;
-        case 1: t->s = 3; break;
-        case 2: t->s = 3; break;
-        case 0: t->s = 3; break;
+    case State_Wait:
+        m_frames++;
+        if (s_recorder->m_busy == 0) {
+            m_state = State_Result;
         }
         break;
-    case 3:
-        if (lbl_805A00F8) { dropInstance__14gfSysRecorder2Fv(); lbl_805A00F8 = 0; }
-        exit__6gfTaskFv(t);
+    case State_Result:
+        // Every result ends the task; a failed save is not reported.
+        switch (s_recorder->m_result) {
+        case 3:
+        default:
+            m_state = State_End;
+            break;
+        case 1:
+            m_state = State_End;
+            break;
+        case 2:
+            m_state = State_End;
+            break;
+        case 0:
+            m_state = State_End;
+            break;
+        }
+        break;
+    case State_End:
+        if (s_recorder != NULL) {
+            gfSysRecorder2::dropInstance();
+            s_recorder = NULL;
+        }
+        exit();
         break;
     }
 }
+
+inline gmSysSave::gmSysSave() {
+    m_state = State_None;
+    m_frames = 0;
+    m_isDone = false;
+}
+
+inline gmSysSave::~gmSysSave() {
+    s_instance = NULL;
+    clearSysSaveFlag();
 }
 
 gmSysSave* gmSysSave::create(Heaps::HeapType heap) {
-    g_GameGlobal->m_appData->_0x0[0x28] |= 0x20;
-    lbl_8059CE48 = heap;
-    gmSysSaveObj* obj = new (heap) gmSysSaveObj;
-    if (obj != NULL) {
-        obj->unk0 = NULL;
-        obj->unk4 = &lbl_8042E8D8;
-        obj->unk8 = -1;
-        obj->unkC = 0;
-        obj->unk10 = 0;
-    }
-    lbl_805A00FC = (gmSysSave*) obj;
-    obj->unk8 = 0;
-    obj->unkC = 0;
-    return lbl_805A00FC;
+    setSysSaveFlag();
+    s_heap = heap;
+    s_instance = new (heap) gmSysSave;
+    s_instance->init();
+    return s_instance;
 }
 
-namespace jj_8005A470 {
-
-struct Obj { char pad[0xA0]; int a0; char pad2[0x4C]; int f0; };
-struct Arg { char pad[0x8]; u32 state; int cnt; u8 flag; };
-
-extern "C" {
-void dropInstance__14gfSysRecorder2Fv();
-int isEnable__14gfSysRecorder2Fi(int);
-Obj* createInstance__14gfSysRecorder2FQ25Heaps8HeapType(int);
-int getBuffer__14gfSysRecorder2Fi(Obj*, int);
-int saveSystem__14gfSysRecorder2Fv(Obj*);
-int saveWifi__14gfSysRecorder2Fv(Obj*);
-void getSaveData__10GameGlobalFPv(int, int);
-}
-extern "C" int g_GameGlobal;
-extern "C" int lbl_8059CE48;
-extern "C" gfTask* lbl_805A00F0;
-extern "C" Obj* lbl_805A00F8;
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8005A470(Arg* arg) {
-    gfTask* t = lbl_805A00F0;
-    if (t != 0) {
-        if (lbl_805A00F8) {
-            dropInstance__14gfSysRecorder2Fv();
-            lbl_805A00F8 = 0;
+void gmSysSave::update() {
+    if (gmSysSaveTask::s_task != NULL) {
+        gmSysSaveTask* task = gmSysSaveTask::s_task;
+        if (s_recorder != NULL) {
+            gfSysRecorder2::dropInstance();
+            s_recorder = NULL;
         }
-        lbl_805A00F0 = 0;
-        t->exit();
+        gmSysSaveTask::s_task = NULL;
+        task->exit();
         return;
     }
-    u32 state = arg->state;
-    switch (state) {
-    case 0: {
-        if (!isEnable__14gfSysRecorder2Fi(0)) {
-            arg->state = 3;
+    switch (m_state) {
+    case State_SaveSystem: {
+        if (!gfSysRecorder2::isEnable(0)) {
+            m_state = State_SaveWifi;
             return;
         }
-        lbl_805A00F8 = createInstance__14gfSysRecorder2FQ25Heaps8HeapType(lbl_8059CE48);
-        if (!lbl_805A00F8) {
-            arg->state = 3;
+        s_recorder = gfSysRecorder2::createInstance(s_heap);
+        if (s_recorder == NULL) {
+            m_state = State_SaveWifi;
             return;
         }
-        int r = getBuffer__14gfSysRecorder2Fi(lbl_805A00F8, 0);
-        if (!r) {
-            arg->state = 3;
+        void* buffer = s_recorder->getBuffer(0);
+        if (buffer == NULL) {
+            m_state = State_SaveWifi;
             return;
         }
-        getSaveData__10GameGlobalFPv(g_GameGlobal, r);
-        if (!saveSystem__14gfSysRecorder2Fv(lbl_805A00F8)) {
-            arg->state = 3;
+        g_GameGlobal->getSaveData(buffer);
+        if (!s_recorder->saveSystem()) {
+            m_state = State_SaveWifi;
             return;
         }
-        arg->state = 1;
-        arg->cnt = 0;
-        return;
+        m_state = State_WaitSystem;
+        m_frames = 0;
+        break;
     }
-    case 1:
-    case 4:
-        arg->cnt++;
-        if (lbl_805A00F8->f0 == 0) {
-            if ((s32)state == 1) {
-                arg->state = 2;
+    case State_WaitSystem:
+    case State_WaitWifi:
+        m_frames++;
+        if (s_recorder->m_busy == 0) {
+            if (m_state == State_WaitSystem) {
+                m_state = State_SystemDone;
             } else {
-                arg->state = 5;
+                m_state = State_WifiDone;
             }
         }
-        return;
-    case 2:
-    case 5:
-        if ((s32)state == 2) {
-            arg->state = 3;
+        break;
+    case State_SystemDone:
+    case State_WifiDone:
+        if (m_state == State_SystemDone) {
+            m_state = State_SaveWifi;
         } else {
-            arg->state = 6;
+            m_state = State_Drop;
         }
-        return;
-    case 3:
-        if (ntFriendInfo::isSaveNeeded() != 0) {
-            if (lbl_805A00F8 == 0) {
-                lbl_805A00F8 = createInstance__14gfSysRecorder2FQ25Heaps8HeapType(lbl_8059CE48);
-                if (!lbl_805A00F8) {
-                    arg->state = 6;
+        break;
+    case State_SaveWifi:
+        if (ntFriendInfo::isSaveNeeded()) {
+            if (s_recorder == NULL) {
+                s_recorder = gfSysRecorder2::createInstance(s_heap);
+                if (s_recorder == NULL) {
+                    m_state = State_Drop;
                     return;
                 }
             }
-            int p = getBuffer__14gfSysRecorder2Fi(lbl_805A00F8, 2);
-            if (!p) {
-                arg->state = 6;
+            void* buffer = s_recorder->getBuffer(2);
+            if (buffer == NULL) {
+                m_state = State_Drop;
                 return;
             }
-            int size = ntFriendInfo::getSaveSize();
-            void* src = 0;
-            if (!ntFriendInfo::getSaveHeader(&src)) {
-                arg->state = 6;
+            u32 size = ntFriendInfo::getSaveSize();
+            void* data = NULL;
+            if (!ntFriendInfo::getSaveHeader(&data)) {
+                m_state = State_Drop;
                 return;
             }
-            memcpy((void*)p, src, size);
-            if (!saveWifi__14gfSysRecorder2Fv(lbl_805A00F8)) {
-                arg->state = 6;
+            memcpy(buffer, data, size);
+            if (!s_recorder->saveWifi()) {
+                m_state = State_Drop;
                 return;
             }
-            arg->cnt = 0;
-            arg->state = 4;
-            return;
+            m_frames = 0;
+            m_state = State_WaitWifi;
+            break;
         }
-        /* fall through */
-    case 6:
-        if (lbl_805A00F8 != 0) {
-            dropInstance__14gfSysRecorder2Fv();
-            lbl_805A00F8 = 0;
+        // fall through: nothing to save
+    case State_Drop:
+        if (s_recorder != NULL) {
+            gfSysRecorder2::dropInstance();
+            s_recorder = NULL;
         }
-        arg->state = 7;
-        return;
-    case 7:
-        arg->flag = 1;
-        return;
-    default:
-        return;
+        m_state = State_End;
+        break;
+    case State_End:
+        m_isDone = true;
+        break;
     }
 }
+
+void gmSysSave::destroy() {
+    delete s_instance;
+    s_instance = NULL;
 }
 
-namespace jj_8005A6E8 {
-extern "C" void __dl__FPv(void*);
-
-extern "C" char lbl_8042E8D8[];
-extern "C" void* g_GameGlobal;
-extern "C" int lbl_805A00FC;
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8005A6E8(void) {
-    void* temp_r3 = (void*)lbl_805A00FC;
-
-    if (temp_r3 != 0) {
-        ((int*)temp_r3)[1] = (int)lbl_8042E8D8;
-        lbl_805A00FC = 0;
-        unsigned char* appData = (unsigned char*)*(int*)g_GameGlobal;
-        appData[0x28] &= ~0x20;
-        __dl__FPv(temp_r3);
-    }
-    lbl_805A00FC = 0;
+bool gmSysSave::returnStatus() const {
+    return m_isDone;
 }
-}
-
-// TODO: clean up, give variables real names
-extern "C" u8 fn_8005A744(void* self) {
-    return *reinterpret_cast<u8*>(reinterpret_cast<u8*>(self) + 0x10);
-}
-

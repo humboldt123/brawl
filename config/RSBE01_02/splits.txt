@@ -5329,8 +5329,17 @@ FAT/pf_entry.c:
 	.sdata2     start:0x805A4AF0 end:0x805A4AF8
 
 FAT/pf_fat.c:
-	.text       start:0x803DF760 end:0x803E3610
+	.text       start:0x803DF760 end:0x803E2468
 	.rodata     start:0x8041B0E0 end:0x8041B120
+
+FAT/pf_fat12.c:
+	.text       start:0x803E2468 end:0x803E2CDC
+
+FAT/pf_fat16.c:
+	.text       start:0x803E2CDC end:0x803E3120
+
+FAT/pf_fat32.c:
+	.text       start:0x803E3120 end:0x803E3610
 
 FAT/pf_file.c:
 	.text       start:0x803E3610 end:0x803E5F58
