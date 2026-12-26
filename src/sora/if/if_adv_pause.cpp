@@ -33,15 +33,22 @@ enum PhotoButton {
 struct PhotoButtons {
     u32 m_buttons[PhotoButton_Num];
 };
-extern const PhotoButtons lbl_80409340[4];
+static const PhotoButtons s_photoButtons[4] = {
+    { 0x10, 0x200 },
+    { 0xC000, 0x200 },
+    { 0x200000, 0x400000 },
+    { 0x100, 0x40000 },
+};
 // HYPOTHESIS: the functions of the photo steps: the first one starts the step, the second one returns the next step.
 struct PhotoStep {
     void (*m_init)(IfAdvPause* pause);
     s32 (*m_main)(IfAdvPause* pause);
 };
-extern const PhotoStep lbl_80409360[3];
-// The buttons that reset the camera of the photo mode, by controller type.
-extern const u32 lbl_804093A0[4];
+static const PhotoStep s_photoSteps[3] = {
+    { IfAdvPause::photoStepNoneInit, NULL },
+    { IfAdvPause::photoStepCameraMoveInit, IfAdvPause::photoStepCameraMoveMain },
+    { IfAdvPause::photoStepSnapSaveInit, IfAdvPause::photoStepSnapSaveMain },
+};
 
 static inline gmAdvData::PadInfo getPadInfo() {
     gmAdvData* advData = g_GameGlobal->m_advData;
@@ -150,29 +157,79 @@ IfAdvPause* IfAdvPause::create(int arg1, int arg2) {
     return new (Heaps::System) IfAdvPause(arg1, arg2);
 }
 
-// IfAdvPause::startPause (the map name); the manager calls it by this stand-in name.
-extern "C" void fn_80109850(IfAdvPause* pause) {
-    pause->drawCameraGuide(0);
-    pause->unk4 = 0;
-    pause->unk18 = 0;
-    fn_800B96E8(&pause->unk20, (u8)getPadNo());
+IfAdvPause::IfAdvPause(int arg1, int arg2)
+    : unk0(0), unk4(0), unk14(0), unk18(0), unk1C(0),
+      unk108(NULL), unk128(0), unk12C(NULL), unk138(0), unk13C(NULL),
+      unk140(0), unk144(0), unk145(1) {
+    for (int i = 0; i < 3; i++) {
+        unk8[i] = 0;
+    }
+    fn_800B96E8(&unk20, 0);
+    unkC8 = 0;
+    unk0 = arg2;
+    int count = 0;
+    unk8[count++] = 0;
+    if (arg1) {
+        unk8[count++] = 1;
+    }
+    unk8[count++] = 2;
+    unk14 = count;
+    for (int i = 0; i < 7; i++) {
+        unkE8[i] = NULL;
+    }
+    unk110 = NULL;
+    m_media[0].m_status = 0;
+    m_media[0].m_free = 0;
+    m_media[1].m_status = 0;
+    m_media[1].m_free = 0;
+    unk114 = 0;
+    unk130 = 3;
+    unk134 = 0;
+}
+
+IfAdvPause::~IfAdvPause() {
+    for (int i = 0; i < 7; i++) {
+        if (unkE8[i] != NULL) {
+            delete unkE8[i];
+            unkE8[i] = NULL;
+        }
+    }
+    if (unk110 != NULL) {
+        unk110->Destroy();
+        unk110 = NULL;
+    }
+    if (unk12C != NULL) {
+        unk12C->exit();
+        unk12C = NULL;
+    }
+    if (unk138 != NULL) {
+        unk138->exit();
+        unk138 = NULL;
+    }
+}
+
+void IfAdvPause::startPause() {
+    drawCameraGuide(0);
+    unk4 = 0;
+    unk18 = 0;
+    fn_800B96E8(&unk20, (u8)getPadNo());
     CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
-    pause->unk130 = camera->m_currentControllerKind;
-    pause->unk134 = getPadNo();
-    pause->updateSubMediaState();
-    pause->updateMediaFreeState();
+    unk130 = camera->m_currentControllerKind;
+    unk134 = getPadNo();
+    updateSubMediaState();
+    updateMediaFreeState();
     float frame;
-    if (pause->isMediaReady(0) || pause->isMediaReady(1)) {
+    if (isMediaReady(0) || isMediaReady(1)) {
         frame = 0.0f;
     } else {
         frame = 1.0f;
     }
-    pause->unkE8[0]->setFrameVisible(frame);
+    unkE8[0]->setFrameVisible(frame);
     gfPadStatus status;
     status = getPadStatus();
-    pause->unk114 = 1;
-    MuObject* object = pause->unkE8[0];
-    if (pause->unk144 == 0) {
+    unk114 = 1;
+    MuObject* object = unkE8[0];
+    if (unk144 == 0) {
         object->changeNodeAnimNIf("PauseAdvNml0000_TopN__0");
     } else {
         object->changeNodeAnimNIf("PauseAdvNml0000_TopN__1");
@@ -187,8 +244,8 @@ extern "C" void fn_80109850(IfAdvPause* pause) {
         lbl_805A0348[0]->show();
     }
     g_sndSystem->playSE(static_cast<SndID>(0x22), -1, 0, 0, -1);
-    pause->unk147 = 0;
-    pause->unk145 = 1;
+    unk147 = 0;
+    unk145 = 1;
 }
 
 void IfAdvPause::exitPause() {
@@ -206,16 +263,16 @@ void IfAdvPause::exitPause() {
     }
 }
 
-inline void IfAdvPause::photoMain() {
+void IfAdvPause::photoMain() {
     gfPadStatus status;
     g_gfPadSystem->getSysPadStatus(fn_800BA3D8(&unk20), &status);
     s32 photoStep = unk114;
-    if (lbl_80409360[photoStep].m_main != NULL) {
-        unk114 = lbl_80409360[photoStep].m_main(this);
+    if (s_photoSteps[photoStep].m_main != NULL) {
+        unk114 = s_photoSteps[photoStep].m_main(this);
     }
     if (unk114 != photoStep) {
-        if (lbl_80409360[unk114].m_init != NULL) {
-            lbl_80409360[unk114].m_init(this);
+        if (s_photoSteps[unk114].m_init != NULL) {
+            s_photoSteps[unk114].m_init(this);
         }
     }
     if (unk114 == 1 && (status.m_buttonsCurrentFrame2.bits & 0x1000)) {
@@ -224,38 +281,37 @@ inline void IfAdvPause::photoMain() {
     }
 }
 
-// IfAdvPause::main (the map name); the manager calls it by this stand-in name.
-extern "C" s32 fn_80109C88(IfAdvPause* pause) {
+s32 IfAdvPause::main() {
     s32 result = 0;
-    fn_800B9984(&pause->unk20);
-    s32 step = pause->unk4;
+    fn_800B9984(&unk20);
+    s32 step = unk4;
     switch (step) {
     case 0: {
         int selection;
-        int state = pause->topMenuMain(&selection);
-        pause->unk110->Insert(pause->unk110->sceneItemsCount, pause->unkE8[0]->m_sceneModel);
-        pause->drawCameraGuide(0);
+        int state = topMenuMain(&selection);
+        unk110->Insert(unk110->sceneItemsCount, unkE8[0]->m_sceneModel);
+        drawCameraGuide(0);
         if (state == 1) {
             g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
             if (selection == 0) {
                 CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
-                pause->unk130 = camera->m_currentControllerKind;
+                unk130 = camera->m_currentControllerKind;
                 camera->changeInput(CameraController::Photo);
                 cmPhotoController* controller = dynamic_cast<cmPhotoController*>(camera->m_currentController);
                 controller->setSeamless(true);
                 fn_800A8DA8(controller, 2);
             }
-            pause->unk110->Remove(pause->unkE8[0]->m_sceneModel);
+            unk110->Remove(unkE8[0]->m_sceneModel);
             if (selection == 0) {
-                pause->unk4 = 4;
+                unk4 = 4;
             }
             if (selection == 1) {
-                pause->unk4 = 3;
-                pause->openNotice(1);
+                unk4 = 3;
+                openNotice(1);
             }
             if (selection == 2) {
-                pause->unk4 = 2;
-                pause->openNotice(2);
+                unk4 = 2;
+                openNotice(2);
             }
         }
         if (state == 2) {
@@ -264,60 +320,60 @@ extern "C" s32 fn_80109C88(IfAdvPause* pause) {
         break;
     }
     case 1: {
-        int select = pause->selectNotice();
+        int select = selectNotice();
         if (select == 4) {
-            pause->unk147 = 1;
+            unk147 = 1;
             result = 3;
             g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-            pause->closeNotice();
+            closeNotice();
         }
         if (select == 3) {
             g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-            pause->unk4 = 7;
-            pause->closeNotice();
+            unk4 = 7;
+            closeNotice();
         }
         break;
     }
     case 2: {
-        int select = pause->selectNotice();
+        int select = selectNotice();
         if (select == 4) {
             g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
-            pause->unk4 = 0;
-            pause->unk110->Insert(pause->unk110->sceneItemsCount, pause->unkE8[0]->m_sceneModel);
-            pause->closeNotice();
+            unk4 = 0;
+            unk110->Insert(unk110->sceneItemsCount, unkE8[0]->m_sceneModel);
+            closeNotice();
         }
         if (select == 3) {
             g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-            if (pause->unk0) {
-                pause->unk4 = 1;
-                pause->closeNotice();
-                pause->openNotice(0);
+            if (unk0) {
+                unk4 = 1;
+                closeNotice();
+                openNotice(0);
             } else {
-                pause->unk147 = 1;
+                unk147 = 1;
                 result = 3;
-                pause->closeNotice();
+                closeNotice();
             }
         }
         break;
     }
     case 3: {
-        int select = pause->selectNotice();
+        int select = selectNotice();
         if (select == 4) {
             g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
-            pause->unk4 = 0;
-            pause->unk110->Insert(pause->unk110->sceneItemsCount, pause->unkE8[0]->m_sceneModel);
-            pause->closeNotice();
+            unk4 = 0;
+            unk110->Insert(unk110->sceneItemsCount, unkE8[0]->m_sceneModel);
+            closeNotice();
         }
         if (select == 3) {
-            pause->unk147 = 1;
+            unk147 = 1;
             g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
             result = 2;
-            pause->closeNotice();
+            closeNotice();
         }
         break;
     }
     case 4:
-        pause->photoMain();
+        photoMain();
         break;
     case 5:
     case 6:
@@ -326,8 +382,8 @@ extern "C" s32 fn_80109C88(IfAdvPause* pause) {
         result = 4;
         break;
     }
-    if (lbl_805A0348[0] != NULL && pause->unk4 != step) {
-        if (pause->unk4 == 0) {
+    if (lbl_805A0348[0] != NULL && unk4 != step) {
+        if (unk4 == 0) {
             lbl_805A0348[0]->show();
         } else {
             lbl_805A0348[0]->hide();
@@ -385,140 +441,28 @@ int IfAdvPause::topMenuMain(int* out) {
     return 0;
 }
 
-void IfAdvPause::destroyModel() {
-    for (int i = 0; i < 7; i++) {
-        if (unkE8[i] != NULL) {
-            delete unkE8[i];
-            unkE8[i] = NULL;
-        }
-    }
-    if (unk110 != NULL) {
-        unk110->Destroy();
-        unk110 = NULL;
-    }
-}
+// HYPOTHESIS: shared model table layout follows IfStgedit's UnkModelNodeInfo.
+struct UnkModelNodeInfo {
+    const char* m_name;
+    u8 unk4;
+    u8 unk5;
+    u8 unk6;
+};
 
-IfAdvPause::IfAdvPause(int arg1, int arg2)
-    : unk0(0), unk4(0), unk14(0), unk18(0), unk1C(0),
-      unk108(NULL), unk128(0), unk12C(NULL), unk138(0), unk13C(NULL),
-      unk140(0), unk144(0), unk145(1) {
-    for (int i = 0; i < 3; i++) {
-        unk8[i] = 0;
-    }
-    fn_800B96E8(&unk20, 0);
-    unkC8 = 0;
-    unk0 = arg2;
-    int count = 0;
-    unk8[count++] = 0;
-    if (arg1) {
-        unk8[count++] = 1;
-    }
-    unk8[count++] = 2;
-    unk14 = count;
-    for (int i = 0; i < 7; i++) {
-        unkE8[i] = NULL;
-    }
-    unk110 = NULL;
-    m_media[0].m_status = 0;
-    m_media[0].m_free = 0;
-    m_media[1].m_status = 0;
-    m_media[1].m_free = 0;
-    unk114 = 0;
-    unk130 = 3;
-    unk134 = 0;
-}
+// The models of the pause menu and of the camera guides (one for each kind of controller).
+static const UnkModelNodeInfo s_menuNodes[1] = {
+    { "PauseAdvNml0000_TopN", 0, 0, 16 },
+};
+static const UnkModelNodeInfo s_guideNodes[5] = {
+    { "PauseAdvCam0000_TopN", 2, 2, 16 },
+    { "PauseAdvCam0001_TopN", 3, 3, 16 },
+    { "PauseAdvCam0002_TopN", 4, 4, 16 },
+    { "PauseAdvCam0003_TopN", 5, 5, 16 },
+    { "PauseAdvCam0004_TopN", 6, 6, 16 },
+};
 
-void IfAdvPause::photoStepNoneInit() {
-    nw4r::g3d::ScnGroup* group = unk110;
-    while (group->sceneItemsCount != 0) {
-        if (group->sceneItemsCount != 0) {
-            group->Remove((u32)(group->sceneItemsCount - 1));
-        }
-    }
-}
-
-void IfAdvPause::photoStepCameraMoveInit() {
-    updateSubMediaState();
-    updateMediaFreeState();
-    float frame;
-    if (isMediaReady(0) || isMediaReady(1)) {
-        frame = 0.0f;
-    } else {
-        frame = 1.0f;
-    }
-    unkE8[0]->setFrameVisible(frame);
-    getControllerType();
-}
-
-static inline u32 getPhotoButton(int button) {
-    int type = getControllerType();
-    if (type == 4) {
-        return 0;
-    }
-    return lbl_80409340[type].m_buttons[button];
-}
-
-static inline bool isPhotoButtonOnEdge(int button) {
-    u32 mask = getPhotoButton(button);
-    if (mask == 0) {
-        return false;
-    }
-    gfPadStatus status;
-    status = getPadStatus();
-    return (status.m_buttonsPressedThisFrame.bits & mask) != 0;
-}
-
-inline bool IfAdvPause::isReset() {
-    gfPadStatus status;
-    status = getPadStatus();
-    int type = getControllerType();
-    if (type == 4) {
-        return false;
-    }
-    u32 mask = lbl_804093A0[type];
-    if ((mask & status.m_buttonsCurrentFrame2.bits) == mask) {
-        unk128 = 1;
-        return true;
-    }
-    return false;
-}
-
-s32 IfAdvPause::photoStepCameraMoveMain() {
-    CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
-    updateSubMediaState();
-    if (isReset()) {
-        OSReport("RESET!\n");
-        return unk114;
-    }
-    cmPhotoController* controller = dynamic_cast<cmPhotoController*>(camera->m_currentController);
-    gfPadStatus status = getPadStatus();
-    controller->updateControl(&status, false);
-    if ((isMediaReady(0) || isMediaReady(1)) && isPhotoButtonOnEdge(PhotoButton_Decide)) {
-        g_sndSystem->playSE(static_cast<SndID>(4), -1, 0, 0, -1);
-        memset(controller->unk14, 0, sizeof(controller->unk14));
-        return 2;
-    }
-    if (isPhotoButtonOnEdge(PhotoButton_Guide)) {
-        unk145 = !unk145;
-    }
-    drawCameraGuide(unk145);
-    return unk114;
-}
-
-void IfAdvPause::photoStepSnapSaveInit() {
-    unk12C = IfSnapSaveTask::create(&unk104, &unk10C, unk108, unk110, 1,
-        Heaps::InfoInstance, Heaps::MenuInstance, Heaps::Network);
-    drawCameraGuide(0);
-}
-
-s32 IfAdvPause::photoStepSnapSaveMain() {
-    if (unk12C->getState() != 0) {
-        unk12C->exit();
-        unk12C = NULL;
-        return 1;
-    }
-    return unk114;
-}
+// The buttons that reset the camera of the photo mode, by controller type.
+static const u32 s_resetButtons[4] = { 0x1160, 0xD100, 0x1340, 0x11210 };
 
 void IfAdvPause::drawCameraGuide(int visible) {
     MuObject* object;
@@ -562,14 +506,6 @@ void IfAdvPause::drawCameraGuide(int visible) {
     }
 }
 
-// HYPOTHESIS: shared model table layout follows IfStgedit's UnkModelNodeInfo.
-struct UnkModelNodeInfo {
-    const char* m_name;
-    u8 unk4;
-    u8 unk5;
-    u8 unk6;
-};
-
 void IfAdvPause::createObjResFile(const void* nodeInfo, s32 nodeCount, nw4r::g3d::ResFile* resFile) {
     int num;
     int i;
@@ -595,18 +531,16 @@ void IfAdvPause::createObjResFile(const void* nodeInfo, s32 nodeCount, nw4r::g3d
     }
 }
 
-extern const UnkModelNodeInfo lbl_805A2868[1];
-extern const UnkModelNodeInfo lbl_80409378[5];
 // nw4r::g3d::ScnGroup::Construct (the map name); other files call it by this stand-in name.
 extern "C" nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, int capacity);
 
 void IfAdvPause::createModel(nw4r::g3d::ResFile* resFile1, nw4r::g3d::ResFile* resFile2) {
-    createObjResFile(lbl_805A2868, 1, resFile1);
-    createObjResFile(lbl_80409378, 5, resFile2);
+    createObjResFile(s_menuNodes, 1, resFile1);
+    createObjResFile(s_guideNodes, 5, resFile2);
     unk110 = fn_801AB6CC(gfHeapManager::getMEMAllocator(Heaps::InfoInstance), NULL, 7);
 }
 
-IfAdvPause::~IfAdvPause() {
+void IfAdvPause::destroyModel() {
     for (int i = 0; i < 7; i++) {
         if (unkE8[i] != NULL) {
             delete unkE8[i];
@@ -617,12 +551,96 @@ IfAdvPause::~IfAdvPause() {
         unk110->Destroy();
         unk110 = NULL;
     }
-    if (unk12C != NULL) {
-        unk12C->exit();
-        unk12C = NULL;
+}
+
+void IfAdvPause::photoStepNoneInit(IfAdvPause* pause) {
+    nw4r::g3d::ScnGroup* group = pause->unk110;
+    while (group->sceneItemsCount != 0) {
+        if (group->sceneItemsCount != 0) {
+            group->Remove((u32)(group->sceneItemsCount - 1));
+        }
     }
-    if (unk138 != NULL) {
-        unk138->exit();
-        unk138 = NULL;
+}
+
+void IfAdvPause::photoStepCameraMoveInit(IfAdvPause* pause) {
+    pause->updateSubMediaState();
+    pause->updateMediaFreeState();
+    float frame;
+    if (pause->isMediaReady(0) || pause->isMediaReady(1)) {
+        frame = 0.0f;
+    } else {
+        frame = 1.0f;
     }
+    pause->unkE8[0]->setFrameVisible(frame);
+    getControllerType();
+}
+
+static inline u32 getPhotoButton(int button) {
+    int type = getControllerType();
+    if (type == 4) {
+        return 0;
+    }
+    return s_photoButtons[type].m_buttons[button];
+}
+
+static inline bool isPhotoButtonOnEdge(int button) {
+    u32 mask = getPhotoButton(button);
+    if (mask == 0) {
+        return false;
+    }
+    gfPadStatus status;
+    status = getPadStatus();
+    return (status.m_buttonsPressedThisFrame.bits & mask) != 0;
+}
+
+inline bool IfAdvPause::isReset() {
+    gfPadStatus status;
+    status = getPadStatus();
+    int type = getControllerType();
+    if (type == 4) {
+        return false;
+    }
+    u32 mask = s_resetButtons[type];
+    if ((mask & status.m_buttonsCurrentFrame2.bits) == mask) {
+        unk128 = 1;
+        return true;
+    }
+    return false;
+}
+
+s32 IfAdvPause::photoStepCameraMoveMain(IfAdvPause* pause) {
+    CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
+    pause->updateSubMediaState();
+    if (pause->isReset()) {
+        OSReport("RESET!\n");
+        return pause->unk114;
+    }
+    cmPhotoController* controller = dynamic_cast<cmPhotoController*>(camera->m_currentController);
+    gfPadStatus status = getPadStatus();
+    controller->updateControl(&status, false);
+    if ((pause->isMediaReady(0) || pause->isMediaReady(1)) && isPhotoButtonOnEdge(PhotoButton_Decide)) {
+        g_sndSystem->playSE(static_cast<SndID>(4), -1, 0, 0, -1);
+        memset(controller->unk14, 0, sizeof(controller->unk14));
+        return 2;
+    }
+    if (isPhotoButtonOnEdge(PhotoButton_Guide)) {
+        pause->unk145 = !pause->unk145;
+    }
+    pause->drawCameraGuide(pause->unk145);
+    return pause->unk114;
+}
+
+void IfAdvPause::photoStepSnapSaveInit(IfAdvPause* pause) {
+    pause->unk12C = IfSnapSaveTask::create(&pause->unk104, &pause->unk10C, pause->unk108, pause->unk110, 1,
+        Heaps::InfoInstance, Heaps::MenuInstance, Heaps::Network);
+    pause->drawCameraGuide(0);
+}
+
+s32 IfAdvPause::photoStepSnapSaveMain(IfAdvPause* pause) {
+    if (pause->unk12C->getState() != 0) {
+        pause->unk12C->exit();
+        pause->unk12C = NULL;
+        return 1;
+    }
+    return pause->unk114;
 }

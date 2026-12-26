@@ -271,18 +271,12 @@ typedef struct _AXITD {
 } AXITD;
 
 // TODO: clean up - the AXVPB statics are referenced through their symbol-map names (lbl_*) instead of real static variables
-extern AXPB* lbl_805A0B28;
-#define __AXPB lbl_805A0B28
-extern AXITD* lbl_805A0B2C;
-#define __AXITD lbl_805A0B2C
-extern s32 lbl_805A0B34;
-#define __AXMaxVoices lbl_805A0B34
-extern s32 lbl_805A0B38;
-#define __AXNumVoices lbl_805A0B38
-extern u32 lbl_805A0B3C;
-#define __AXRecDspCycles lbl_805A0B3C
-extern u32 lbl_805A0B40;
-#define __AXMaxDspCycles lbl_805A0B40
+extern AXPB* __AXPB;
+extern AXITD* __AXITD;
+extern s32 __AXMaxVoices;
+extern s32 __AXNumVoices;
+extern u32 __AXRecDspCycles;
+extern u32 __AXMaxDspCycles;
 extern u32 lbl_80478160[];
 #define __AXMixCycles lbl_804780E0
 extern u32 lbl_804780E0[];

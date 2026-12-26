@@ -6,13 +6,14 @@
 #define SO_MODULE_PURE
 // The shield module's float getters, called below.
 #define SO_SHIELD_NATIVE
-// MATCH-ONLY: keeps the original local order of the checks in soEventObserver::addObserverSub.
+// BYTES: the local order of the checks in soEventObserver::addObserverSub.
 #define SO_EVENT_OBSERVER_CHECK_ORDER
+// BYTES: the vtables of the observer template come last in .data.
+#define SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS
 // BYTES: the observers' notify slots are null in the vtables this unit emits.
 #define SO_OBSERVER_PURE
 // BYTES: the observer template's virtual members are defined below the class, so their instances come after the unit's
 // own functions.
-#define SO_EVENT_OBSERVER_DTOR_EXTERN
 #define SO_EFFECT_OBSERVER_ADD_EXTERN
 #define SO_COLLISION_SEARCH_OBSERVER_INLINE_CTOR
 #include <so/reflect/so_reflect_module_impl.h>
@@ -150,14 +151,3 @@ void soReflectModuleImpl::deactivate() { }
 
 template <class T>
 void soEventObserver<T>::addObserver(s16, s8) { }
-
-template <class T>
-soEventObserver<T>::~soEventObserver() {
-    removeObserver(m_manageID);
-}
-
-// BYTES: the instances this unit uses, in the original order (left implicit, MWCC emits each addObserver first).
-template soEventObserver<soCollisionSearchEventObserver>::~soEventObserver();
-template void soEventObserver<soCollisionSearchEventObserver>::addObserver(s16, s8);
-template soEventObserver<soCollisionAttackEventObserver>::~soEventObserver();
-template void soEventObserver<soCollisionAttackEventObserver>::addObserver(s16, s8);

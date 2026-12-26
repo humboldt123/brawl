@@ -34,15 +34,16 @@
 #include <havok/hkTriangleShape.h>
 #include <havok/hkTransform.h>
 #include <havok/hkCollideTriangleUtil.h>
+#include <havok/hkSymmetricAgentProcessCollision.h>
 
 typedef hkCollideTriangleUtil::ClosestPointTriangleResult hkClosestPointTriangleResult;
 // Stand-ins for the symmetric linear cast and the linear cast of other units (staticLinearCast not written yet).
 void hkSphereTriangleAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs triangle;
     triangle.create = (hkAgentFunc)createTriangleSphereAgent;
-    triangle.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::staticGetPenetrations;
-    triangle.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::staticGetClosestPoints;
-    triangle.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::staticLinearCast;
+    triangle.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkSphereTriangleAgent>::staticGetPenetrations;
+    triangle.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkSphereTriangleAgent>::staticGetClosestPoints;
+    triangle.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkSphereTriangleAgent>::staticLinearCast;
     triangle.symmetricA = 1;
     triangle.symmetricB = 0;
     dispatcher->registerCollisionAgent(&triangle, HK_SHAPE_TRIANGLE, HK_SHAPE_SPHERE);
@@ -68,7 +69,7 @@ hkSphereTriangleAgent::hkSphereTriangleAgent(const hkCdBody& triangleBody, hkCon
 
 hkSphereTriangleAgent* hkSphereTriangleAgent::createTriangleSphereAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                                         hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_(bodyA, contactMgr);
+    return new hkSymmetricAgentLinearCast<hkSphereTriangleAgent>(bodyA, contactMgr);
 }
 
 hkSphereTriangleAgent* hkSphereTriangleAgent::createSphereTriangleAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
@@ -216,49 +217,6 @@ void hkSphereTriangleAgent::cleanup() {
     delete this;
 }
 
-// Symmetric wrappers: the shapes are swapped and the collector is replaced by a flipping collector on the stack.
-void hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkSphereTriangleAgent::getPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkSphereTriangleAgent::staticGetPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkSphereTriangleAgent::getClosestPoints(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkSphereTriangleAgent::staticGetClosestPoints(unk1, unk0, unk2, &flip);
-}
-
-hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::~hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_() {}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-#include <havok/hkSymmetricAgentProcessCollision.h>
-
-void hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkSymmetricAgent_processCollision<hkSphereTriangleAgent>(this, a, b, c, d);
-}
 
 // Shape from https://github.com/jj-link/brawl src/havok/fn_802C8E48.cpp.
 // TODO: cleanup (shape from jj-link/brawl fn_802C8E48)

@@ -1496,7 +1496,6 @@ struct ecPlttData {
     u16 m_numEntries; // 0x1C
 };
 
-nw4r::g3d::ResTexObjData* CopiedMatAccess_GetResTexObj(nw4r::g3d::ScnMdl::CopiedMatAccess* access, bool sync);
 extern "C" {
 bool GetTexObjCIParam__Q34nw4r3g3d6ResTexCFPPvPUsPUsP11_GXCITexFmtPfPfPUc(nw4r::g3d::ResTex* tex, void** image, u16* w,
                                                                            u16* h, GXTexFmt* fmt, f32* minLod,
@@ -1520,7 +1519,7 @@ void ecResource::change_tex(nw4r::g3d::ScnMdl* mdl, u32 row, const char* matName
     }
     nw4r::g3d::ResMdl resMdl = unk4[unkC->unk10[row].unk2].GetResMdl(0);
     nw4r::g3d::ScnMdl::CopiedMatAccess access(mdl, resMdl.GetResMat(matName)->m_id);
-    nw4r::g3d::ResTexObj texObj(CopiedMatAccess_GetResTexObj(&access, false));
+    nw4r::g3d::ResTexObj texObj(access.GetResTexObj(false));
     GXTexObj* obj = texObj.GetTexObj(GX_TEXMAP0);
     nw4r::g3d::ResTex tex(NULL);
     if (resFile == NULL) {
@@ -1553,7 +1552,7 @@ void ecResource::change_tex(nw4r::g3d::ScnMdl* mdl, u32 row, const char* matName
             GXInitTexObjFilter(obj, 0, 0);
         }
         GetResTlutObj__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFb(&access, false);
-        CopiedMatAccess_GetResTexObj(&access, false);
+        access.GetResTexObj(false);
     } else {
         GXBool mipmap;
         f32 maxLod;
@@ -1568,7 +1567,7 @@ void ecResource::change_tex(nw4r::g3d::ScnMdl* mdl, u32 row, const char* matName
         if (filter) {
             GXInitTexObjFilter(obj, 0, 0);
         }
-        CopiedMatAccess_GetResTexObj(&access, false);
+        access.GetResTexObj(false);
     }
 }
 
@@ -1697,9 +1696,6 @@ extern "C" void fn_80064398(ecResource* self, nw4r::g3d::ScnMdl** mdl, gfModelAn
 }
 
 extern "C" {
-nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                               nw4r::math::MTX33*, nw4r::math::MTX34*, int, int, nw4r::g3d::DrawResMdlReplacement*,
-                               u32*, int);
 }
 
 inline ecScnObjCallback::ecScnObjCallback(nw4r::g3d::ScnObj* obj) : unk4(obj) {
@@ -1741,7 +1737,7 @@ extern "C" void fn_80064920(nw4r::g3d::ScnMdl** mdl, gfModelAnimation** anim, ec
     nw4r::g3d::ResMdl resMdl = file->GetResMdl(0);
     u32 size;
     *mdl = nw4r::g3d::ScnMdl::Construct(gfHeapManager::getMEMAllocator((HeapType)heap), &size, resMdl, flags, 1,
-                                        fn_801B0A28);
+                                        nw4r::g3d::ScnMdl::NewScnMdl);
     if (*mdl == NULL) {
         return;
     }

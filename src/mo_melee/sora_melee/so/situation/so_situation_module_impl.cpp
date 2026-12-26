@@ -1,11 +1,17 @@
+// BYTES: the slots of the interface vtable this unit emits are null.
+#define SO_MODULE_PURE
+#define SO_STATUS_DATA_FIELDS
 #include <ac/ac_anim_cmd_impl.h>
 #include <so/event/so_event_manage_module_impl.h>
 #include <so/event/so_event_system.h>
 #include <so/ground/so_ground_module_impl.h>
 #include <so/situation/so_situation_module_impl.h>
+#include <so/so_common_data_accesser.h>
 #include <so/so_module_accesser.h>
 #include <so/stop/so_stop_module_impl.h>
 #include <types.h>
+
+inline soSituationModule::~soSituationModule() { }
 
 static inline s16 getStatusManageId(soModuleAccesser* acc, soEventObserverRegistrationDesc* desc) {
     if (desc->checkStatus() == true) {
@@ -25,20 +31,17 @@ soSituationModuleImpl::soSituationModuleImpl(s16 unitId, soModuleAccesser* acc, 
     soStatusEventObserver(getStatusManageId(acc, regDesc), (s8)-1),
     soAnimCmdEventObserver(getAnimCmdManageId(acc, regDesc), (s8)-1),
     soEventPresenter<soSituationEventObserver>(unitId, 8, soEventPresenterLocalStore),
-    m_moduleAccesser(acc), m_kind(Situation_Outfield), m_prevKind(Situation_Outfield), m_lastKind(Situation_Outfield)
+    m_moduleAccesser(acc), m_kind(Situation_Outfield), m_history(Situation_Outfield, Situation_Outfield)
 {
     m_isFixed = false;
     m_isKeepAir = false;
 }
 
-soSituationModule::~soSituationModule() { }
-
 soSituationModuleImpl::~soSituationModuleImpl() { }
 
 void soSituationModuleImpl::activate() {
     m_kind = Situation_Outfield;
-    m_prevKind = Situation_Outfield;
-    m_lastKind = Situation_Outfield;
+    m_history = soSituationKindHistory(Situation_Outfield, Situation_Outfield);
     m_isFixed = false;
     m_isKeepAir = false;
 }
@@ -65,9 +68,9 @@ void soSituationModuleImpl::setKind(SituationKind kind, bool fixed) {
     if (newKind == Situation_Restraint || newKind == Situation_Outfield) {
         m_isFixed = true;
     }
-    int cur = m_kind;
-    m_prevKind = m_lastKind;
-    m_lastKind = cur;
+    SituationKind cur = m_kind;
+    m_history.m_prevKind = m_history.m_lastKind;
+    m_history.m_lastKind = cur;
 }
 
 void soSituationEventObserver::notifyEventChangeSituation(SituationKind kind, SituationKind prevKind, soModuleAccesser* moduleAccesser) { }
@@ -120,12 +123,17 @@ bool soSituationModuleImpl::isObserv(char unk1) {
     return unk1 == 9;
 }
 
+void soSituationModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    setKind((SituationKind)statusData->m_situationKind, statusData->m_isFixSituation);
+    m_isKeepAir = false;
+}
+
 SituationKind soSituationModuleImpl::getPrevKind() {
-    return (SituationKind)m_prevKind;
+    return m_history.m_prevKind;
 }
 
 bool soSituationModuleImpl::isSituationChanged() {
-    return m_lastKind != m_prevKind;
+    return m_history.m_lastKind != m_history.m_prevKind;
 }
 
 void soSituationModuleImpl::setKeepAir(bool isKeepAir) {
@@ -133,46 +141,5 @@ void soSituationModuleImpl::setKeepAir(bool isKeepAir) {
 }
 
 SituationKind soSituationModuleImpl::getKind() {
-    return (SituationKind)m_kind;
+    return m_kind;
 }
-
-// TODO: clean up, give variables real names
-namespace jj_35B90 {
-typedef unsigned char u8;
-typedef unsigned int u32;
-typedef int s32;
-
-struct Object {
-    virtual void unused0();
-    virtual void unused1();
-    virtual void unused2();
-    virtual void unused3();
-    virtual void unused4();
-    virtual void unused5();
-    virtual void call(s32, u32);
-
-    u8 padding[0x34];
-    u8 flags;
-};
-
-struct Input {
-    u8 padding[0x0C];
-    s32 value;
-};
-
-extern "C" void fn_27_35B90(Object* self, void*, void*, const Input* input) {
-    s32 value = input->value;
-    self->call(value >> 28, (static_cast<u32>(value) >> 12) & 1);
-    self->flags &= ~0x40;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_35C1C {
-extern "C" void fn_27_35B90(void*);
-
-extern "C" void fn_27_35C1C(void* self) {
-    fn_27_35B90(reinterpret_cast<u8*>(self) - 0x4);
-}
-}
-

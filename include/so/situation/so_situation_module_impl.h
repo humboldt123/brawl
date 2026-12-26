@@ -8,6 +8,7 @@
 #include <so/situation/so_situation_event_presenter.h>
 #include <so/status/so_status_event_presenter.h>
 #include <so/anim/so_anim_cmd_event_presenter.h>
+#include <so/so_null.h>
 #include <types.h>
 
 class soModuleAccesser;
@@ -15,16 +16,24 @@ class soModuleAccesser;
 class soSituationModule {
 public:
     virtual ~soSituationModule();
-    virtual void activate();
-    virtual void deactivate();
-    virtual SituationKind getKind();
-    virtual SituationKind getPrevKind();
-    virtual bool isSituationChanged();
-    virtual void setKind(SituationKind kind, bool);
-    virtual void setKeepAir(bool);
-    virtual void update();
+    virtual void activate() SO_INTERFACE_PURE;
+    virtual void deactivate() SO_INTERFACE_PURE;
+    virtual SituationKind getKind() SO_INTERFACE_PURE;
+    virtual SituationKind getPrevKind() SO_INTERFACE_PURE;
+    virtual bool isSituationChanged() SO_INTERFACE_PURE;
+    virtual void setKind(SituationKind kind, bool) SO_INTERFACE_PURE;
+    virtual void setKeepAir(bool) SO_INTERFACE_PURE;
+    virtual void update() SO_INTERFACE_PURE;
 };
 static_assert(sizeof(soSituationModule) == 4, "Class is wrong size!");
+
+// HYPOTHESIS: the kinds of the last two setKind calls are one record (activate assigns it whole).
+struct soSituationKindHistory {
+    SituationKind m_prevKind;
+    SituationKind m_lastKind;
+
+    soSituationKindHistory(SituationKind prevKind, SituationKind lastKind) : m_prevKind(prevKind), m_lastKind(lastKind) { }
+};
 
 class soSituationModuleImpl : public soSituationModule, public soStatusEventObserver, public soAnimCmdEventObserver, public soEventPresenter<soSituationEventObserver> {
 public:
@@ -33,10 +42,8 @@ public:
 private:
 #endif
     soModuleAccesser* m_moduleAccesser;
-    int m_kind;
-    int m_prevKind;
-    // HYPOTHESIS: the kind as of the last setKind; getPrevKind/isSituationChanged compare it with m_prevKind.
-    int m_lastKind;
+    SituationKind m_kind;
+    soSituationKindHistory m_history;
     // HYPOTHESIS: set by setKind (its bool, or the Restraint/Outfield kinds); update leaves the kind alone while it is set.
     u8 m_isFixed : 1;
     u8 m_isKeepAir : 1;

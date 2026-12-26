@@ -636,7 +636,7 @@ extern "C" void fn_802DCE20(hkGenericConstraintData* data, const int** commands,
 extern "C" void fn_8028965C(void* dst, const void* src);
 extern "C" void* fn_802DBBB8(const void* p);
 extern "C" hkVector4* fn_802DB8A0(hkMatrix3* m, int column);
-extern "C" const hkMatrix3* fn_802DB624(const hkTransform* t);
+extern "C" const hkMatrix3* getRotation__11hkTransformCFv(const hkTransform* t);
 extern "C" hkReal fn_80295128(const void* p);
 extern "C" void fn_8029873C(void* p, hkReal v);
 extern "C" void fn_802DBB28(void* dst, const void* src);
@@ -674,13 +674,13 @@ void hkGenericConstraintData::hatchScheme(hkGenericConstraintDataScheme* scheme,
         switch (*commands) {
         case 3: {
             hkVector4* column = fn_802DB8A0(&params.m_constraintBasisW, *++commands);
-            fn_802DC6F8((float*)column, (const float*)fn_802DB624(params.m_rbA), (const float*)data);
+            fn_802DC6F8((float*)column, (const float*)getRotation__11hkTransformCFv(params.m_rbA), (const float*)data);
             data++;
             break;
         }
         case 4: {
             hkVector4* column = fn_802DB8A0(&params.m_constraintBasisW, *++commands);
-            fn_802DC6F8((float*)column, (const float*)fn_802DB624(params.m_rbB), (const float*)data);
+            fn_802DC6F8((float*)column, (const float*)getRotation__11hkTransformCFv(params.m_rbB), (const float*)data);
             data++;
             break;
         }
@@ -697,20 +697,20 @@ void hkGenericConstraintData::hatchScheme(hkGenericConstraintDataScheme* scheme,
         case 8: {
             const hkMatrix3* m = (const hkMatrix3*)data;
             data += 3;
-            params.m_basisAw.setMul(*fn_802DB624(params.m_rbA), *m);
+            params.m_basisAw.setMul(*getRotation__11hkTransformCFv(params.m_rbA), *m);
             break;
         }
         case 9: {
             const hkMatrix3* m = (const hkMatrix3*)data;
             data += 3;
-            params.m_basisBw.setMul(*fn_802DB624(params.m_rbB), *m);
+            params.m_basisBw.setMul(*getRotation__11hkTransformCFv(params.m_rbB), *m);
             break;
         }
         case 10:
-            fn_802DC834((float*)&params.m_basisAw, (const float*)fn_802DB624(params.m_rbA));
+            fn_802DC834((float*)&params.m_basisAw, (const float*)getRotation__11hkTransformCFv(params.m_rbA));
             break;
         case 11:
-            fn_802DC834((float*)&params.m_basisBw, (const float*)fn_802DB624(params.m_rbB));
+            fn_802DC834((float*)&params.m_basisBw, (const float*)getRotation__11hkTransformCFv(params.m_rbB));
             break;
         case 12:
             HK_SCHEME_COMMAND(jj_fn_802DC898::fn_802DC898)(this, &commands, &data, scheme, &params, q, out);

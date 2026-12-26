@@ -254,7 +254,7 @@ void DWCi_InitTransport(DWCTransportInfoView* info)
     s_transportInfo->sendSplitMax = 0x5B9;
 }
 
-void fn_8034E5D4(void* connection, u8* message, int size, int reliable)
+void DWCi_RecvCallback(void* connection, u8* message, int size, int reliable)
 {
     DWCTransportConnectionView* conn;
     u8 aid;
@@ -379,7 +379,7 @@ void DWCi_TransportProcess(void) {
     }
 }
 
-void fn_8034EAB8(int aid)
+void DWCi_ClearTransConnection(int aid)
 {
     if (s_transportInfo == 0) {
         return;

@@ -17,6 +17,9 @@ class soCollisionLog;
 struct soCollisionLogGroup;
 #endif
 
+class soCollisionManager;
+extern soCollisionManager* g_soCollisionManager;
+
 class soCollisionManager : public gfTask {
 #ifdef SO_COLLISION_MANAGER_IMPL
 public:
@@ -55,10 +58,7 @@ public:
     int allocateLogGroup();
     void freeLogGroup(int logGroup);
     void leaveFreeRefLogGroup(int logGroup);
-
-    static soCollisionManager* g_soCollisionManager;
 };
 static_assert(sizeof(soCollisionManager) == 0x1508, "Class is the wrong size!");
 
 // HYPOTHESIS: name of the singleton pointer as the fighter units use it (created lazily by ftManager::setMode)
-extern soCollisionManager* g_soCollisionManager;

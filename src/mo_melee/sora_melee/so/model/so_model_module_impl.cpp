@@ -57,11 +57,7 @@ extern "C" void fn_800471A4(nw4r::g3d::ScnMdl* mdl, int, int, s8* flags, Vec3f* 
 extern "C" void fn_800479A8(nw4r::g3d::ScnMdl* mdl, s8* flags);
 extern "C" bool fn_80047C0C(s8* flags, u32 nodeId);
 extern "C" void fn_8004765C(nw4r::g3d::ScnMdl* shadowMdl, nw4r::g3d::ScnMdl* mdl, void* shadowNode, u32 numNodes);
-extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 extern "C" void fn_8001A194(int, const Vec3f* axes, const Vec3f* pos); // HYPOTHESIS: debug axis render
-nw4r::g3d::ResTexObj CopiedMatAccess_GetResTexObj(nw4r::g3d::ScnMdl::CopiedMatAccess* acc, bool);
 void getScalingFactor(Matrix* matrix, Vec3f* scale);
 
 // HYPOTHESIS: the names of the three statics. The loupe index that means "no loupe", the model file index of the
@@ -168,7 +164,7 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
                 MEMAllocator* allocator =
                     gfHeapManager::getMEMAllocator(m_moduleAccesser->getHeapModule().getNWModelInstanceHeap());
                 u32 size = 0;
-                nw4r::g3d::ScnMdl* shadowScnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, shadowMdl, 0x40, 1, fn_801B0A28);
+                nw4r::g3d::ScnMdl* shadowScnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, shadowMdl, 0x40, 1, nw4r::g3d::ScnMdl::NewScnMdl);
                 void (*setCondition)(nw4r::g3d::ScnObj*) = soModelModuleScnObjCallback::SetCallbackCondition;
                 shadowScnMdl->m_callback = &m_scnObjCallback;
                 setCondition(shadowScnMdl);
@@ -193,7 +189,7 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
             MEMAllocator* allocator =
                 gfHeapManager::getMEMAllocator(m_moduleAccesser->getHeapModule().getNWModelInstanceHeap());
             u32 size = 0;
-            nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, defaultMdl, 0, 1, fn_801B0A28);
+            nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, defaultMdl, 0, 1, nw4r::g3d::ScnMdl::NewScnMdl);
             g_gfSceneRoot->add(lt, scnMdl);
             scnMdl->m_calcWorldCallBack = reinterpret_cast<nw4r::g3d::ICalcWorldCallBack*>(&m_calcWorldCallback); // the g3d header names the interface ICalcWorldCallBack, the so/model shadow ICalcWorldCallback
             void (*setCalc)(nw4r::g3d::ScnMdlSimple*) = soModelModuleCalcWorldCallback::SetCallbackCondition;
@@ -1464,7 +1460,7 @@ void soModelModuleImpl::changeMaterialTex(soResourceModule* resource, const char
                                           nw4r::g3d::ResFileData* resFile) {
     nw4r::g3d::ResMdl resMdl = m_scnMdl->m_resMdl;
     nw4r::g3d::ScnMdl::CopiedMatAccess matAccess(m_scnMdl, resMdl.GetResMat(resMat)->m_id);
-    nw4r::g3d::ResTexObj resTexObj = CopiedMatAccess_GetResTexObj(&matAccess, false);
+    nw4r::g3d::ResTexObj resTexObj = matAccess.GetResTexObj(false);
     GXTexObj* texObj = resTexObj.GetTexObj(GX_TEXMAP0);
     nw4r::g3d::ResFile texFile;
     if (resFile != NULL) {
@@ -1494,7 +1490,7 @@ void soModelModuleImpl::changeMaterialTex(soResourceModule* resource, const char
         GXInitTexObjCI(texObj, data, width, height, static_cast<GXTexFmt>(format), GX_CLAMP, GX_CLAMP, mipmap, 0);
         GXLoadTexObj(texObj, GX_TEXMAP0);
         matAccess.GetResTlutObj(false);
-        CopiedMatAccess_GetResTexObj(&matAccess, false);
+        matAccess.GetResTexObj(false);
     } else {
         GXBool mipmap;
         float maxLod;
@@ -1507,7 +1503,7 @@ void soModelModuleImpl::changeMaterialTex(soResourceModule* resource, const char
         GXTexWrapMode wrapS = GXGetTexObjWrapS(texObj);
         GXTexWrapMode wrapT = GXGetTexObjWrapT(texObj);
         GXInitTexObj(texObj, data, width, height, format, wrapS, wrapT, mipmap);
-        CopiedMatAccess_GetResTexObj(&matAccess, false);
+        matAccess.GetResTexObj(false);
     }
 }
 

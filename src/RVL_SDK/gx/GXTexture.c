@@ -414,7 +414,7 @@ u32 GXGetTexObjTlut(const GXTexObj* obj) {
     return t->tlutName;
 }
 
-void GXLoadTexObjPreLoaded(const GXTexObj* obj, GXTexRegion* region, GXTexMapID id) {
+void GXLoadTexObjPreLoaded(const GXTexObj* obj, GXTexRegion* __restrict region, GXTexMapID id) {
     __GXTexObjInt* t = (__GXTexObjInt*)obj;
     __GXTexRegionInt* r = (__GXTexRegionInt*)region;
     u32 mode0 = t->mode0;
@@ -448,8 +448,8 @@ void GXLoadTexObjPreLoaded(const GXTexObj* obj, GXTexRegion* region, GXTexMapID 
     if (!(t->flags & 2)) {
         __GXTlutRegionInt* tlr = (__GXTlutRegionInt*)(*gx->tlutRegionCallback)(t->tlutName);
 
-        SET_REG_FIELD(tlr->tlutObj.loadTlut0, 8, 24, GXTexTlutIds[id]);
-        GX_WRITE_RA_REG(tlr->tlutObj.loadTlut0);
+        SET_REG_FIELD(tlr->tlutObj.tlut, 8, 24, GXTexTlutIds[id]);
+        GX_WRITE_RA_REG(tlr->tlutObj.tlut);
     }
 
     gx->tImage0[id] = t->image0;

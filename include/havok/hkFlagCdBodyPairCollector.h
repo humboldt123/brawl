@@ -1,14 +1,18 @@
 #pragma once
 
-#include <havok/hkCdBody.h>
+#include <havok/hkCdBodyPairCollector.h>
 #include <havok/hkMemory.h>
 
-// Collector that only records that a body pair was reported.
-struct hkFlagCdBodyPairCollector {
+// Collector that only records that a body pair was reported (in m_earlyOut: one pair is enough).
+struct hkFlagCdBodyPairCollector : hkCdBodyPairCollector {
     HK_DECLARE_SIZED_DELETE(0x1d)
-    hkFlagCdBodyPairCollector() : m_hit(0) {}
+    hkFlagCdBodyPairCollector() {
+        m_earlyOut = false;
+    }
     virtual ~hkFlagCdBodyPairCollector() {}
-    virtual void addCdBodyPair(hkCdBody* bodyA, hkCdBody* bodyB); // HYPOTHESIS: parameters unused
+    virtual void addCdBodyPair(const hkCdBody& bodyA, const hkCdBody& bodyB); // 0x0C
 
-    hkBool m_hit; // 0x04
+    hkBool hasHit() const {
+        return m_earlyOut;
+    }
 };

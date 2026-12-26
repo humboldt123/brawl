@@ -48,6 +48,7 @@ class muClearGetDataManager {
 public:
     static const int BoxNum = 128;
 
+    muClearGetData* getData(u32 index) const { return &m_list[index]; }
     muClearGetData* m_list;     // 0x00 the "muClearGetDataList" symbol of the file
     u32 m_count;                // 0x04 records of the list, at most BoxNum
     // 0x08 per box: 0 not reachable yet, 1 closed box that can be hit, 2 opened (setOpenState); copy of the save record bytes

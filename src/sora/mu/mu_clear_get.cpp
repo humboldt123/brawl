@@ -40,23 +40,23 @@ struct ClearGetTexPatResult {
 };
 
 // The animations of the models (muClearGetTask::initMdlData and processAnim pick them by address). The strings of a table
-// come right before it. 
+// come right before it.
 // panel (MenClearPanel0000_TopN): 0 -> 9 plays once when the screen comes in
-static MuAnimNameData lbl_804566BC[1] = {
+static MuAnimNameData sPanelAnims[1] = {
     {0.0f, 9.0f, 0, "MenClearPanel0000_TopN__0", 3},
 };
 // boxes: [0] the closed box lights up (frame 16), [1] a box breaks (kind of box 0000), [2] a box breaks (box 0001)
-static MuAnimNameData lbl_80456718[3] = {
+static MuAnimNameData sBoxAnims[3] = {
     {0.0f, 16.0f, 0, "MenClearBox0000_TopN__0", 0x13},
     {0.0f, 30.0f, 0, "MenClearBox0000_TopN__1", 0x13},
     {0.0f, 30.0f, 0, "MenClearBox0001_TopN__0", 0x13},
 };
 // cursor: loops
-static MuAnimNameData lbl_8045676C[1] = {
+static MuAnimNameData sCursorAnims[1] = {
     {0.0f, 30.0f, 1, "MenClearCursor_TopN__0", 0x12},
 };
 // previews of the prizes: [0] and [1] the trophy, [2] and [3] the sticker, [4] CD, [5] stage, [6] and [7] hidden items
-static MuAnimNameData lbl_80456860[8] = {
+static MuAnimNameData sPrizeAnims[8] = {
     {0.0f, 180.0f, 1, "MenClearPrize0000_TopN__0", 1},
     {0.0f, 0.0f, 0, "MenClearPrize0001_TopN__0", 0x10},
     {0.0f, 180.0f, 1, "MenClearPrize0010_TopN__0", 1},
@@ -67,24 +67,24 @@ static MuAnimNameData lbl_80456860[8] = {
     {0.0f, 180.0f, 1, "MenClearPrize0050_TopN__0", 1},
 };
 // kind of the prize
-static MuAnimNameData lbl_80456918[1] = {
+static MuAnimNameData sKindAnims[1] = {
     {0.0f, 0.0f, 0, "MenClearKind_TopN__0", 4},
 };
 // yes / no window: [0] start, [1] opens, [2] closes
-static MuAnimNameData lbl_80456944[3] = {
+static MuAnimNameData sNoticeAnims[3] = {
     {0.0f, 0.0f, 0, "MenClearNotice_TopN__0", 0x10},
     {0.0f, 4.0f, 0, "MenClearNotice_TopN__0", 1},
     {5.0f, 9.0f, 0, "MenClearNotice_TopN__0", 1},
 };
 // hammers: [0] rests, [1] hits, [2] and [3] fly
-static MuAnimNameData lbl_804569E0[4] = {
+static MuAnimNameData sHammerAnims[4] = {
     {0.0f, 10.0f, 0, "MenClearHammer_TopN__0", 0x11},
     {0.0f, 30.0f, 0, "MenClearHammer_TopN__1", 0x11},
     {0.0f, 19.0f, 0, "MenClearHammer_TopN__2", 0x11},
     {0.0f, 9.0f, 0, "MenClearHammer_TopN__3", 0x11},
 };
 // the text of the prize: [0] and [1] come in
-static MuAnimNameData lbl_80456A58[2] = {
+static MuAnimNameData sGetTextAnims[2] = {
     {0.0f, 9.0f, 0, "MenClearGet_TopN__0", 1},
     {0.0f, 9.0f, 0, "MenClearGet_TopN__1", 1},
 };
@@ -384,7 +384,7 @@ void muClearGetTask::processAnim() {
                     m_hammers[m_hammerSel]->setUpdateRateFlg(0.0f, 0x11);
                     m_hammers[m_hammerSel]->setFrameFlg(0.0f, 0x11);
                     m_hammerSel = m_hammerSel - 1;
-                    m_hammers[m_hammerSel]->setAnimName(lbl_804569E0, true);
+                    m_hammers[m_hammerSel]->setAnimName(sHammerAnims, true);
                     setCursor();
                     g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
                 }
@@ -400,7 +400,7 @@ void muClearGetTask::processAnim() {
                     m_hammers[m_hammerSel]->setUpdateRateFlg(0.0f, 0x11);
                     m_hammers[m_hammerSel]->setFrameFlg(0.0f, 0x11);
                     m_hammerSel = m_hammerSel + 1;
-                    m_hammers[m_hammerSel]->setAnimName(lbl_804569E0, true);
+                    m_hammers[m_hammerSel]->setAnimName(sHammerAnims, true);
                     setCursor();
                     g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
                 }
@@ -429,7 +429,7 @@ void muClearGetTask::processAnim() {
                             releaseHammer(0);
                             m_cursorOnGrid = false;
                         } else {
-                            m_hammers[m_hammerSel]->setAnimName(lbl_804569E0, true);
+                            m_hammers[m_hammerSel]->setAnimName(sHammerAnims, true);
                             m_cursorOnGrid = false;
                             setCursor();
                         }
@@ -462,10 +462,10 @@ void muClearGetTask::processAnim() {
                     } else {
                         g_sndSystem->playSE(static_cast<SndID>(0x1ED4), -1, 0, 0, -1);
                         m_state = State_Confirm;
-                        m_notice->setAnimName(lbl_80456944 + 1, true);
+                        m_notice->setAnimName(sNoticeAnims + 1, true);
                         m_yesNo = 1;
                         m_notice->setFrameMatCol(static_cast<float>(static_cast<u32>(m_yesNo)));
-                        m_hammers[m_hammerSel]->setAnimName(lbl_804569E0 + 3, true);
+                        m_hammers[m_hammerSel]->setAnimName(sHammerAnims + 3, true);
                     }
                 } else {
                     // no hammer in hand: a CD plays or stops
@@ -556,14 +556,14 @@ void muClearGetTask::processAnim() {
         }
         if (no) {
             m_state = State_Select;
-            m_notice->setAnimName(lbl_80456944 + 2, true);
-            m_hammers[m_hammerSel]->setAnimName(lbl_804569E0, true);
+            m_notice->setAnimName(sNoticeAnims + 2, true);
+            m_hammers[m_hammerSel]->setAnimName(sHammerAnims, true);
             g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
         } else if (yes) {
-            m_notice->setAnimName(lbl_80456944 + 2, true);
+            m_notice->setAnimName(sNoticeAnims + 2, true);
             m_activePad = muMenuController::getAButtonPushedControllerID();
             m_state = State_Hit;
-            m_hammers[m_hammerSel]->setAnimName(lbl_804569E0 + 1, true);
+            m_hammers[m_hammerSel]->setAnimName(sHammerAnims + 1, true);
             if (m_hammerSel != m_hammerNum - 1) {
                 m_hammerClosing = true;
             } else {
@@ -594,17 +594,17 @@ void muClearGetTask::processAnim() {
             muMenu::startRumbleController(m_decisionPad, 0x1E, -1);
             setDrawPriority(m_boxA[box], m_boxA[box]->m_scnMdl->m_priorityDrawOpa + 1);
             if (state == 0) {
-                m_boxA[box]->setAnimName(lbl_80456718 + 1, true);
+                m_boxA[box]->setAnimName(sBoxAnims + 1, true);
             } else {
-                m_boxB[box]->setAnimName(lbl_80456718 + 2, true);
+                m_boxB[box]->setAnimName(sBoxAnims + 2, true);
             }
             setPrizeModel(box, 2);
             if (box >= 4 && m_dataMgr.m_openState[box - 4] == 0) {
-                m_boxA[box - 4]->setAnimName(lbl_80456718, true);
+                m_boxA[box - 4]->setAnimName(sBoxAnims, true);
                 setPrizeModel(box - 4, 1);
             }
             if (box + 4 < BoxNum && m_dataMgr.m_openState[box + 4] == 0) {
-                m_boxA[box + 4]->setAnimName(lbl_80456718, true);
+                m_boxA[box + 4]->setAnimName(sBoxAnims, true);
                 setPrizeModel(box + 4, 1);
             }
         }
@@ -613,7 +613,7 @@ void muClearGetTask::processAnim() {
         u32 box = m_breakQueue[0];
         if (m_hammerHeld && m_hammers[m_hammerSel]->isNodeAnimFinished()) {
             m_gridGroup->Remove(m_hammers[m_hammerSel]->m_scnMdl);
-            m_hammers[m_hammerSel]->setAnimName(lbl_804569E0, true);
+            m_hammers[m_hammerSel]->setAnimName(sHammerAnims, true);
             m_hammers[m_hammerSel]->setUpdateRateFlg(0.0f, 0x11);
             m_hammers[m_hammerSel]->setFrameFlg(0.0f, 0x11);
             m_hammerHeld = false;
@@ -639,7 +639,7 @@ void muClearGetTask::processAnim() {
             }
             printPrizeData(3);
             g_sndSystem->playSE(static_cast<SndID>(0x1ED7), -1, 0, 0, -1);
-            m_getObj->setAnimName(lbl_80456A58, true);
+            m_getObj->setAnimName(sGetTextAnims, true);
             m_state = State_Get;
             if (m_dataMgr.m_list[box].m_hasHammer != 0) {
                 m_hammerNum = m_hammerNum + 1;
@@ -659,20 +659,20 @@ void muClearGetTask::processAnim() {
             muMenu::startRumbleController(m_decisionPad, 0x1E, -1);
             setDrawPriority(m_boxA[m_breakQueue[0]], m_boxA[m_breakQueue[0]]->m_scnMdl->m_priorityDrawOpa + 1);
             if (state == 0) {
-                m_boxA[m_breakQueue[0]]->setAnimName(lbl_80456718 + 1, true);
+                m_boxA[m_breakQueue[0]]->setAnimName(sBoxAnims + 1, true);
             } else {
-                m_boxB[m_breakQueue[0]]->setAnimName(lbl_80456718 + 2, true);
+                m_boxB[m_breakQueue[0]]->setAnimName(sBoxAnims + 2, true);
             }
             setPrizeModel(m_breakQueue[0], 2);
             u32 box = m_breakQueue[0];
             u32 upper;
             if (box >= 4 && m_dataMgr.m_openState[upper = box - 4] == 0) {
-                m_boxA[box - 4]->setAnimName(lbl_80456718, true);
+                m_boxA[box - 4]->setAnimName(sBoxAnims, true);
                 setPrizeModel(m_breakQueue[0] - 4, 1);
             }
             u32 lower = m_breakQueue[0] + 4;
             if (lower < BoxNum && m_dataMgr.m_openState[lower] == 0) {
-                m_boxA[m_breakQueue[0] + 4]->setAnimName(lbl_80456718, true);
+                m_boxA[m_breakQueue[0] + 4]->setAnimName(sBoxAnims, true);
                 setPrizeModel(m_breakQueue[0] + 4, 1);
             }
         }
@@ -686,7 +686,7 @@ void muClearGetTask::processAnim() {
             pad.m_buttonsPressedThisFrame2.bits &= 0xFF7FFFFF;
             if (pad.m_buttonsPressedThisFrame.bits != 0 || pad.m_buttonsPressedThisFrame2.bits != 0) {
                 g_sndSystem->playSE(static_cast<SndID>(0x1ED8), -1, 0, 0, -1);
-                m_getObj->setAnimName(lbl_80456A58 + 1, true);
+                m_getObj->setAnimName(sGetTextAnims + 1, true);
                 for (u32 i = 0; i < m_breakCount; i++) {
                     m_breakQueue[i] = m_breakQueue[i + 1];
                 }
@@ -925,13 +925,13 @@ void muClearGetTask::releaseHammer(int mode) {
         break;
     case 2:
         index = m_hammerSel;
-        m_objs[7 + m_hammerSel]->setAnimName(lbl_804569E0, true);
+        m_objs[7 + m_hammerSel]->setAnimName(sHammerAnims, true);
         m_objs[7 + m_hammerSel]->setUpdateRateFlg(0.0f, 0x11);
         m_objs[7 + m_hammerSel]->setFrameFlg(0.0f, 0x11);
         break;
     case 1:
         index = m_hammerNum - 1;
-        m_objs[6 + m_hammerNum]->setAnimName(lbl_804569E0 + 2, true);
+        m_objs[6 + m_hammerNum]->setAnimName(sHammerAnims + 2, true);
         break;
     }
     sprintf(name, "pos%02d", m_releaseBox);
@@ -1086,7 +1086,7 @@ bool muClearGetTask::calcHammerCancel() {
     if (static_cast<float>(static_cast<u32>(m_stateFrame)) >= end) {
         switch (m_releaseMode) {
         case 0:
-            m_hammers[m_hammerSel]->setAnimName(lbl_804569E0, true);
+            m_hammers[m_hammerSel]->setAnimName(sHammerAnims, true);
             m_hammers[m_hammerSel]->setUpdateRateFlg(0.0f, 0x11);
             m_hammers[m_hammerSel]->setFrameFlg(10.0f, 0x11);
             break;
@@ -1150,7 +1150,6 @@ bool muClearGetTask::calcHammerCancel() {
 // animations and prints the fixed texts. Called by processAnim once the data and the file are there.
 void muClearGetTask::initMdlData() {
     u32 size;
-    // MATCH-ONLY: declared here for the register of the counter in the loop over the prize groups
     u32 i;
     switch (m_mode) {
     case 0:
@@ -1173,7 +1172,7 @@ void muClearGetTask::initMdlData() {
     m_kindObj = MuObject::create(&m_resFile, "MenClearKind_TopN", 0x14, NULL, Heaps::MenuInstance);
     m_getObj = MuObject::create(&m_resFile, "MenClearGet_TopN", 0x17, NULL, Heaps::MenuInstance);
     m_notice = MuObject::create(&m_resFile, "MenClearNotice_TopN", 0x17, NULL, Heaps::MenuInstance);
-    for (u32 i = 0; i < HammerMax; i++) {
+    for (i = 0; i < HammerMax; i++) {
         m_hammers[i] = MuObject::create(&m_resFile, "MenClearHammer_TopN", 0x16, NULL, Heaps::MenuInstance);
         m_hammerMarks[i] = MuObject::create(&m_resFile, "MenClearHammer_TopN", 0x16, NULL, Heaps::MenuInstance);
     }
@@ -1185,9 +1184,8 @@ void muClearGetTask::initMdlData() {
     m_previews[5] = MuObject::create(&m_resFile, "MenClearPrize0040_TopN", 0x14, NULL, Heaps::MenuInstance);
     m_previews[6] = MuObject::create(&m_resFile, "MenClearPrize0050_TopN", 0x14, NULL, Heaps::MenuInstance);
     // the box of every prize, and the models that show what is behind it
-    for (u32 i = 0; i < BoxNum; i++) {
-        // MATCH-ONLY: the reference makes MWCC treat the pointer as a temporary (register order)
-        muClearGetData* const& data = &m_dataMgr.m_list[i];
+    for (i = 0; i < BoxNum; i++) {
+        muClearGetData* data = m_dataMgr.getData(i);
         m_boxA[i] = MuObject::create(&m_resFile, "MenClearBox0000_TopN", 0x12, NULL, Heaps::MenuInstance);
         m_boxB[i] = MuObject::create(&m_resFile, "MenClearBox0001_TopN", 0x12, NULL, Heaps::MenuInstance);
         m_boxC[i] = MuObject::create(&m_resFile, "MenClearBox0002_TopN", 0x12, NULL, Heaps::MenuInstance);
@@ -1234,7 +1232,7 @@ void muClearGetTask::initMdlData() {
         }
     }
     // the hammers that are left sit in the row of hammers
-    for (u32 i = 0; i < m_hammerNum; i++) {
+    for (i = 0; i < m_hammerNum; i++) {
         char name[8];
         sprintf(name, "pos%02d", i + 95);
         m_hammerGroup->PushBack(m_hammers[i]->m_scnMdl, name);
@@ -1246,7 +1244,7 @@ void muClearGetTask::initMdlData() {
     m_menuRoot->scene->Insert(m_menuRoot->scene->sceneItemsCount, m_previewGroup);
     m_menuRoot->scene->Insert(m_menuRoot->scene->sceneItemsCount, m_gridGroup);
     // the first animations
-    m_panelTop->setAnimName(lbl_804566BC, true);
+    m_panelTop->setAnimName(sPanelAnims, true);
     m_panelTop->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
     m_panelTop->changeAnimN(0, 4, false, false);
     if (m_state != State_Intro) {
@@ -1256,24 +1254,24 @@ void muClearGetTask::initMdlData() {
     Vec3f zero;
     zero.m_z = zero.m_y = zero.m_x = 0.0f;
     m_panelGrid->setObjRotate(&zero);
-    m_cursor->setAnimName(lbl_8045676C, true);
+    m_cursor->setAnimName(sCursorAnims, true);
     m_cursor->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
     if (m_mode == 1) {
         m_cursor->setFrameVisible(2.0f);
     }
-    m_kindObj->setAnimName(lbl_80456918, true);
+    m_kindObj->setAnimName(sKindAnims, true);
     m_kindObj->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
-    m_previews[2]->setAnimName(lbl_80456860 + 3, true);
+    m_previews[2]->setAnimName(sPrizeAnims + 3, true);
     m_previews[2]->setUpdateRateFlg(0.0f, 4);
-    m_notice->setAnimName(lbl_80456944, true);
+    m_notice->setAnimName(sNoticeAnims, true);
     m_notice->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
     m_notice->setFrameMatCol(static_cast<float>(static_cast<u32>(m_yesNo)));
     u32 hammers = 0;
-    for (u32 i = 0; i < BoxNum; i++) {
+    for (i = 0; i < BoxNum; i++) {
         switch (m_dataMgr.m_list[i].m_kind) {
         case 0: {
-            m_prizeFrame[i]->setAnimName(lbl_80456860 + 2, true);
-            m_prizeItem[i]->setAnimName(lbl_80456860 + 3, true);
+            m_prizeFrame[i]->setAnimName(sPrizeAnims + 2, true);
+            m_prizeItem[i]->setAnimName(sPrizeAnims + 3, true);
             m_prizeItem[i]->setUpdateRateFlg(0.0f, 4);
             m_prizeItem[i]->setFrameFlg(static_cast<float>(m_dataMgr.m_list[i].m_reward), 4);
             nw4r::g3d::AnmObjTexPatRes* texPat = m_prizeItem[i]->m_modelAnim->m_anmObjTexPatRes;
@@ -1289,23 +1287,23 @@ void muClearGetTask::initMdlData() {
             break;
         }
         case 1: {
-            m_prizeFrame[i]->setAnimName(lbl_80456860, true);
-            m_prizeItem[i]->setAnimName(lbl_80456860 + 1, true);
+            m_prizeFrame[i]->setAnimName(sPrizeAnims, true);
+            m_prizeItem[i]->setAnimName(sPrizeAnims + 1, true);
             m_prizeItem[i]->setUpdateRateFlg(0.0f, 0x10);
             setFigCard(this, 0x219 + i, m_dataMgr.m_list[i].m_reward);
             break;
         }
         case 2:
-            m_prizeItem[i]->setAnimName(lbl_80456860 + 4, true);
+            m_prizeItem[i]->setAnimName(sPrizeAnims + 4, true);
             break;
         case 3:
-            m_prizeItem[i]->setAnimName(lbl_80456860 + 5, true);
+            m_prizeItem[i]->setAnimName(sPrizeAnims + 5, true);
             break;
         case 4:
-            m_prizeItem[i]->setAnimName(lbl_80456860 + 6, true);
+            m_prizeItem[i]->setAnimName(sPrizeAnims + 6, true);
             break;
         case 5:
-            m_prizeItem[i]->setAnimName(lbl_80456860 + 7, true);
+            m_prizeItem[i]->setAnimName(sPrizeAnims + 7, true);
             break;
         }
         if (m_dataMgr.m_list[i].m_hasHammer) {

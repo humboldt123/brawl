@@ -6,9 +6,6 @@
 #include <gf/gf_model.h>
 
 void getScalingFactor(Matrix* matrix, Vec3f* scale);
-extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 extern const float lbl_27_rodata_43C0[2];
 
 void grGimmickMotionPath::setTRS() {
@@ -259,7 +256,7 @@ void grGimmickMotionPath::loadGroundData(nw4r::g3d::ResFile resFile, u32 flags, 
         m_modelAnims = new (Heaps::StageInstance) gfModelAnimation*;
         nw4r::g3d::ResMdl resMdl = resFile.GetResMdl((u8)data->m_index);
         u32 size;
-        nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, resMdl, flags, 1, fn_801B0A28);
+        nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, resMdl, flags, 1, nw4r::g3d::ScnMdl::NewScnMdl);
         nw4r::g3d::ResMdl animMdl = resMdl;
         gfModelAnimation* modelAnim = new (Heaps::StageInstance) gfModelAnimation(&resFile, &animMdl, true, static_cast<u32>((u8)data->m_index), Heaps::StageInstance);
         modelAnim->_spacer[0] = 0;

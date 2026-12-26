@@ -12,9 +12,6 @@
 #include <nw4r/math/math_arithmetic.h>
 #include <types.h>
 
-extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 void ScnMdl_SetNodeMtx(nw4r::g3d::ScnMdl* mdl, u32 nodeId, const Matrix* mtx);
 
 muSelCharHand* muSelCharHand::create(InitData* data) {
@@ -96,7 +93,7 @@ void muSelCharHand::createHandMdlAnim(nw4r::g3d::ResFile* resFile, int drawPrio)
     nw4r::g3d::AnmObjChrRes* anim;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
     nw4r::g3d::ResMdl mdl = resFile->GetResMdl("MenSelchrCursorA_TopN");
-    m_scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, NULL, mdl, 0x10B, 1, fn_801B0A28);
+    m_scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, NULL, mdl, 0x10B, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     m_scnMdl->SetPriorityDrawOpa(drawPrio);
     m_scnMdl->SetPriorityDrawXlu(drawPrio);
     strcpy(animName, mdlName);
