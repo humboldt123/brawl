@@ -157,7 +157,6 @@ extern "C" {
 void adjustLadderMovement__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserff(void* self, void* acc, float x, float y);
 void getStickYRate__6ftUtilFP16soModuleAccesserfP5Vec2f(void* acc, Vec2* out);
 float getConstantFloat__15soValueAccesserFP16soModuleAccesserUlUl(void* acc, unsigned long id, unsigned long idx);
-extern const float lbl_27_rodata_22F0;
 }
 
 extern "C" void execLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserP24soGimmickLadderEventArgs(void* self, Accesser* acc, Arg* arg) {
@@ -187,7 +186,7 @@ extern "C" void execLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAccess
             f30 = sp8.x;
         }
     }
-    if (arg->f18 + lbl_27_rodata_22F0 < sp20.m_y) {
+    if (arg->f18 + ftStatusUniqProcessGimmickLadder::s_groundCorrectHeight < sp20.m_y) {
         acc->d8->w10->callW(0, 0);
     } else {
         acc->d8->w10->callW(1, 0);

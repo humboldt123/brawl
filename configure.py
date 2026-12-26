@@ -2972,7 +2972,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_barrel.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_door.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_catapult.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_ladder.cpp"),
+            Object(Matching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_ladder.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_ladder_loop.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_ladder_catch.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_status_uniq_process_gimmick_ladder_catch_bottom.cpp"),

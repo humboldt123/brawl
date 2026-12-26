@@ -4,6 +4,8 @@
 #include <so/turn/so_turn_module.h>
 #include <types.h>
 
+const float ftStatusUniqProcessGimmickLadder::s_groundCorrectHeight = 5.0f;
+
 void ftStatusUniqProcessGimmickLadder::correctX(soModuleAccesser* moduleAccesser, float x, int interpolate) {
     Vec3f pos = moduleAccesser->getPostureModule().getPos();
     if (interpolate == 0) {
