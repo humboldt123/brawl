@@ -2072,7 +2072,7 @@ config.libs = [
         "cflags": cflags_fighter,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_fighter/ft_link/wn_link_boomerang.cpp"),
+            Object(Matching, "mo_fighter/ft_link/wn_link_boomerang.cpp"),
             Object(Matching, "mo_fighter/ft_link/wn_link_boomerang_status_uniq_process_haved.cpp"),
             Object(Matching, "mo_fighter/ft_link/wn_link_boomerang_status_uniq_process_turn.cpp"),
             Object(Matching, "mo_fighter/ft_link/wn_link_hookshot.cpp"),
@@ -2445,7 +2445,7 @@ config.libs = [
         "cflags": cflags_fighter,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_fighter/ft_toonlink/wn_toon_link_boomerang.cpp"),
+            Object(Matching, "mo_fighter/ft_toonlink/wn_toon_link_boomerang.cpp"),
             Object(Matching, "mo_fighter/ft_toonlink/wn_toon_link_boomerang_status_uniq_process_haved.cpp"),
             Object(Matching, "mo_fighter/ft_toonlink/wn_toon_link_boomerang_status_uniq_process_turn.cpp"),
             Object(Matching, "mo_fighter/ft_toonlink/wn_toon_link_hook_shot.cpp"),

@@ -869,3 +869,11 @@ template <class PoolList, class Founder>
 void soArticleMediatorImpl<PoolList, Founder>::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }
 template s32 soArticleMediatorImpl<ftToonLinkArticleList, ftToonLink>::getMediateNum();
 template void soArticleMediatorImpl<ftToonLinkArticleList, ftToonLink>::setAutoRecycle(bool);
+
+// Stand-in for the weak soResourceIdAccesser destructor. The unit does not emit it from the class itself yet.
+extern "C" void* __dt__20soResourceIdAccesserFv(void* p, s16 flags) {
+    if (p != 0 && flags > 0) {
+        ::operator delete(p);
+    }
+    return p;
+}
