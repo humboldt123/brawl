@@ -79,6 +79,8 @@ public:
 #ifdef FT_STATUS_BUILDER_DTOR_NOINLINE
     // The unit that defines this macro instantiates the teardown of one status builder out of line (the others are inlined).
     ~soStatusModuleBuilder() { }
+#elif defined(WN_ARTICLE_BUILDER_DTOR_OWNER)
+    ~soStatusModuleBuilder() __attribute__((never_inline)); // BYTES: the unit defines it, where the original emits it
 #endif
     soStatusModule* getModule() { return &m_module; }
 };
