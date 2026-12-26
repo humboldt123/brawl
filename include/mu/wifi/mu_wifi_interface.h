@@ -216,11 +216,22 @@ struct muWifiAIDInfo {
             u8 unk55;
         };
     };
-    u8 unk56_b7 : 1;
-    u8 unk56_b6 : 1;
-    u8 unk56_b3 : 3;
-    u8 unk56_b2 : 1;
-    u8 unk56_b0 : 2;
+    union {
+        struct {
+            u8 unk56_b7 : 1;
+            u8 unk56_b6 : 1;
+            u8 unk56_b3 : 3;
+            u8 unk56_b2 : 1;
+            u8 unk56_b0 : 2;
+        };
+        // HYPOTHESIS: bit 3 tells that the console has reported its matching closed (NtMatching's network thread
+        // sets it with a plain or).
+        struct {
+            bool _pad56_b4_bool : 4;
+            bool unk56_b3_bool : 1;
+            bool _pad56_b0_bool : 3;
+        };
+    };
     union {
         char unk57[0x21];
         // HYPOTHESIS: status byte and four-byte rule packet share this region.
@@ -483,12 +494,29 @@ public:
         };
     };
 #else
-    union { char unkAE8[0x4E2]; struct { char _padAE8[0x4E1]; u8 unkFC9; }; };
-    u8 unkFCA_b7 : 1;
-    u8 unkFCA_b6 : 1;
-    u8 unkFCA_b5 : 1;
-    u8 unkFCA_b4 : 1;           // cleared after the name entry of muWifiCnctWndTask has set the name
-    u8 unkFCA_b0 : 4;
+    union {
+        char unkAE8[0x4E2];
+        struct { char _padAE8[0x4E1]; u8 unkFC9; };
+        struct {
+            char _padAE8_mode[0x4E1];
+            u8 unkFC9_b7 : 1;
+            u8 unkFC9_b0 : 7;
+        };
+    };
+    union {
+        struct {
+            u8 unkFCA_b7 : 1;
+            u8 unkFCA_b6 : 1;
+            u8 unkFCA_b5 : 1;
+            u8 unkFCA_b4 : 1;           // cleared after the name entry of muWifiCnctWndTask has set the name
+            u8 unkFCA_b0 : 4;
+        };
+        struct {
+            bool unkFCA_b7_bool : 1;
+            bool unkFCA_b6_bool : 1;
+            bool _padFCA_b0_bool : 6;
+        };
+    };
     u8 unkFCB_b7 : 1;
     u8 unkFCB_b0 : 7;
     s32 unkFCC_b24 : 8;

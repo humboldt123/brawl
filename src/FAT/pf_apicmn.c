@@ -217,8 +217,8 @@ u32 fn_803EB824(void* buf, u32 size, u32 count, PF2_FILE* file) {
 }
 
 // TODO: clean up, give variables real names
-int fn_803EB84C(s8 drv_char) {
-    return PFAPI_convertReturnValue(fn_803EA198(drv_char));
+int fn_803EB84C(s8 drv_char, PF2_DEV_INF* dev_inf) {
+    return PFAPI_convertReturnValue(fn_803EA198(drv_char, dev_inf));
 }
 
 // TODO: clean up, give variables real names

@@ -328,10 +328,12 @@ private:
     int unk1C;
     int unk20;
     int unk24;
+
+public:
+    // NtMatching's network thread reads m_restart.
     bool m_restart; // 0x28 HYPOTHESIS: disconnectAll asks netTask to match again with the same arguments
     s32 m_restartWait; // 0x2C HYPOTHESIS: frames until the restart
 
-public:
     // HYPOTHESIS: the field is the NtMatching manager, whose leading bytes hold the user data.
     union {
         NetworkUserData* m_userData;

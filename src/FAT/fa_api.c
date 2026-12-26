@@ -196,8 +196,8 @@ int FAFwrite(void* buffer, size_t size, size_t num, FAHandle* handle) {
     return fn_803EB824(buffer, size, num, handle);
 }
 
-int FAGetdev(s8 drv_char) {
-    int err = fn_803EB84C(drv_char);
+int FAGetdev(s8 drv_char, PF2_DEV_INF* dev_inf) {
+    int err = fn_803EB84C(drv_char, dev_inf);
 
     if (err != 0) {
         return -1;

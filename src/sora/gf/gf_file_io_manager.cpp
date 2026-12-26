@@ -16,16 +16,8 @@
 #include <revolution/OS/OSTime.h>
 #include <revolution/VF/d_vf.h>
 
-extern "C" void fn_8001BBB8();
 extern "C" s32 VFInitEx(void* buffer, u32 size);
 
-extern "C" int fn_8001EC10(gfFileIORequest* req);
-extern "C" int fn_8001D8E8(gfFileIORequest* req);
-extern "C" void fn_8001DD0C(gfFileIORequest* req);
-extern "C" int fn_8001F0D4(gfFileIORequest* req);
-extern "C" int fn_8001E2F8(gfFileIORequest* req);
-extern "C" int fn_8001EE94(gfFileIORequest* req);
-extern "C" int fn_8001FDDC(gfFileIORequest* req);
 extern "C" int fn_800207FC(gfFileIORequest* req);
 extern "C" void fn_80142BF0(NetworkUserData* data, int value);
 
@@ -56,7 +48,7 @@ gfFileIOManager::gfFileIOManager() : m_state(0), m_thread(NULL), m_queue1(NULL),
     g_gfFileIOManager = this;
     char homeDir[0x40];
     NANDGetHomeDir(homeDir);
-    fn_8001BBB8();
+    gfFileIO::initialize();
     if (VFIsAvailable() == 0) {
         VFInitEx(gfHeapManager::alloc(Heaps::SystemFW, 0x4000), 0x4000);
     }
@@ -229,10 +221,10 @@ void gfFileIOThread::procRequest(gfFileIORequest* req) {
             gfFileIO::writeFile(req);
             break;
         case gfFileIORequest::Del:
-            fn_8001EC10(req);
+            gfFileIO::deleteFile(req);
             break;
         case gfFileIORequest::CreateDir:
-            fn_8001D8E8(req);
+            gfFileIO::createDir(req);
             break;
         case gfFileIORequest::CreateVFSystemFile:
             gfFileIO::createVFSystemFile(req);
@@ -253,22 +245,22 @@ void gfFileIOThread::procRequest(gfFileIORequest* req) {
             gfFileIO::unmountSD(req);
             break;
         case 11:
-            fn_8001DD0C(req);
+            gfFileIO::readDir(req);
             break;
         case gfFileIORequest::CheckFile:
-            fn_8001F0D4(req);
+            gfFileIO::checkFile(req);
             break;
         case gfFileIORequest::CheckDir:
-            fn_8001E2F8(req);
+            gfFileIO::checkDir(req);
             break;
         case gfFileIORequest::CheckFreeSize:
-            fn_8001EE94(req);
+            gfFileIO::checkFreeSize(req);
             break;
         case gfFileIORequest::FindFirst:
             gfFileIO::findfirstFile(req);
             break;
         case gfFileIORequest::FindFileCount:
-            fn_8001FDDC(req);
+            gfFileIO::findFileCount(req);
             break;
         case 18:
             gfFileIO::copyToNANDCache(req);

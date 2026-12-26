@@ -1,3 +1,9 @@
+// MATCH-ONLY: register-variable forms of the paired-single vector sum and difference for isBodyUp and
+// calcAdventureMulValue; the declaration orders were found by search, not from evidence (no other function of the unit uses them).
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_OPERAND_ORDER
+#define MT_VEC3F_SUB_FRESH_REGS
+#define MT_VEC3F_SUB_FRESH_REGS_RIGHT_Z_SECOND
 #define MT_VEC3F_MUL_INLINE
 #include <ft/ft_util.h>
 #include <math.h>
@@ -444,8 +450,12 @@ float ftUtil::calcAdventureMulValue(soModuleAccesser* acc, u32 nearDistanceId, u
             if (nearDistance != 0.0f) {
                 Vec3f target = soExternalValueAccesser::getPos(g_ftManager->getFighter(entryId, -1));
                 Vec3f offset = target - acc->getPostureModule().getPos();
-                float distanceSq = offset.m_x * offset.m_x + offset.m_y * offset.m_y;
-                if (distanceSq > nearDistance * nearDistance) {
+                // BYTES: the named squares, in this order, give the native float register colouring.
+                float nearSq = nearDistance * nearDistance;
+                float ySq = offset.m_y * offset.m_y;
+                float xSq = offset.m_x * offset.m_x;
+                float distanceSq = xSq + ySq;
+                if (distanceSq > nearSq) {
                     float distance = mtSqrtf(distanceSq);
                     float farDistance = soValueAccesser::getConstantFloat(acc, farDistanceId, 0);
                     float maxMul = soValueAccesser::getConstantFloat(acc, maxMulId, 0);

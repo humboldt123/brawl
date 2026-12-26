@@ -526,6 +526,11 @@ public:
         // four loads conflict and take f0-f3 in load order (the lasso reach status: `dir = target - start` through a
         // direct call, in both initStatus and execFixPos; a reused variable let the right z load share f1).
         register f32 frZ, frXY, frRhsZ, frLhsZ, frRhsXY, frLhsXY;
+#elif defined(MT_VEC3F_SUB_FRESH_REGS) && defined(MT_VEC3F_SUB_FRESH_REGS_RIGHT_Z_SECOND)
+        // MATCH-ONLY: declaration order found by search: left XY, right Z, right XY, left Z, then the Z and XY differences
+        // (ftUtil: isBodyUp's `offset -= base` and calcAdventureMulValue's `target - pos`; this order
+        // is one of the few found that give both functions the native colouring; the default order misses isBodyUp).
+        register f32 frLhsXY, frRhsZ, frRhsXY, frLhsZ, frZ, frXY;
 #elif defined(MT_VEC3F_SUB_FRESH_REGS)
         register f32 frLhsXY, frRhsXY, frLhsZ, frRhsZ, frXY, frZ;
 #elif defined(MT_VEC3F_SUB_ASCENDING)

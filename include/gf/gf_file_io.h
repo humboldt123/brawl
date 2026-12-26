@@ -45,7 +45,8 @@ public:
     static int formatVFSystemFile(gfFileIORequest* request);
     static int mountSD(gfFileIORequest* request);
     static int unmountSD(gfFileIORequest* request);
-    static int readDir(gfFileIORequest* request);
+    // The bytes leave no return value: the status goes to the request only.
+    static void readDir(gfFileIORequest* request);
     static int readDirNAND(gfFileIORequest* request);
     static int readDirVFSub(const char* path, gfFileIORequest* request);
     static int checkFreeSize(gfFileIORequest* request);

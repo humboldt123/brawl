@@ -19,6 +19,7 @@
 #include <string.h>
 #include <types.h>
 #include <FAT/fa_api.h>
+#include <FAT/pf2.h>
 
 extern "C" int fn_803EC22C(int drive, int force);
 extern "C" s32 VFCreateDir(const char* path);
@@ -830,11 +831,16 @@ int gfFileIO::readSDFile(gfFileIORequest* request) {
     gfFileIOLock lock(&lbl_80494910.m_mutex);
     FAStat stat;
     char path[0x80];
+    char* filepath;
+    u32 length;
+    void* heap;
     bool isOpen;
+    int offset;
     int result;
-    void* heap = const_cast<void*>(request->m_heap);
-    char* filepath = request->m_pFilepath;
-    int offset = request->m_offset;
+    FAHandle* file;
+    heap = const_cast<void*>(request->m_heap);
+    filepath = request->m_pFilepath;
+    offset = request->m_offset;
     isOpen = false;
     result = 1;
     strcpy(path, &lbl_8059C598);
@@ -842,14 +848,14 @@ int gfFileIO::readSDFile(gfFileIORequest* request) {
         path[2] = 0;
     }
     strncat(path, filepath, 0x80);
-    FAHandle* file = FAFopen(path, lbl_8059C590);
+    file = FAFopen(path, lbl_8059C590);
     if (file) {
         isOpen = true;
         if (FAFstat(path, &stat) != 0) {
             FAErrnum();
             result = 1;
         } else {
-            u32 length = stat.filesize;
+            length = stat.filesize;
             if (length == 0) {
                 result = 1;
             } else if (offset != 0 && FAFseek(file, offset, 0) != 0) {
@@ -864,7 +870,6 @@ int gfFileIO::readSDFile(gfFileIORequest* request) {
                         result = 4;
                     } else {
                         u32 bytesRead = FAFread(buffer, 1, length, file);
-                        result = bytesRead;
                         if (bytesRead >= length) {
                             OSReport(lbl_80421198[0], &lbl_8059C59C, filepath, bytesRead, buffer,
                                      g_GameGlobal ? (int)g_GameGlobal->getGameFrame() : 0);
@@ -1014,69 +1019,6 @@ int gfFileIO::readDirNAND(gfFileIORequest* request) {
     }
     return result;
 }
-
-// HYPOTHESIS: lists the VF directory `path` into request->m_dest as one name per line (a name list of 128 bytes per
-// entry); the name of the map is openNANDTmpFile.
-int gfFileIO::readDirVFSub(const char* path, gfFileIORequest* request) {
-    FAEntryInfo info;
-    int result = 5;
-    int status = VFFileSearchFirst(&info, path, 0x40);
-    if (status != 0) {
-        gfNandErrorCheck(status, 0);
-        OSReport("NAND Create Dir: (%s)\n", path);
-    } else {
-        int count = 1;
-        while (status == 0) {
-            status = VFFileSearchNext(&info);
-            if (status != 0) {
-                gfNandErrorCheck(status, 0);
-                OSReport("NAND Create Dir: (%s)\n", path);
-                break;
-            }
-            count++;
-        }
-        u32 size = count << 7;
-        if (size != 0) {
-            char* names = static_cast<char*>(gfMemoryPool::alloc(const_cast<void*>(request->m_heap), size, 0x20));
-            if (names == NULL) {
-                OSReport(lbl_80421198[2], &lbl_8059C594, request->m_pFilepath, size);
-                result = 4;
-            } else {
-                request->m_dest = names;
-                status = VFFileSearchFirst(&info, path, 0x40);
-                if (status != 0) {
-                    gfNandErrorCheck(status, 0);
-                    OSReport("VF Read Dir: (%s)", path);
-                } else {
-                    const char* name = info.name[0] != 0 ? info.name : info.shortname;
-                    u32 length = strlen(name);
-                    strcpy(names, name);
-                    names += length;
-                    *names = '\n';
-                    names++;
-                    while (status == 0) {
-                        status = VFFileSearchNext(&info);
-                        if (status != 0) {
-                            gfVFErrorCheck(status);
-                            OSReport("NAND Create Dir: (%s)\n", path);
-                            break;
-                        }
-                        name = info.name[0] != 0 ? info.name : info.shortname;
-                        length = strlen(name);
-                        strcpy(names, name);
-                        names += length;
-                        *names = '\n';
-                        names++;
-                    }
-                    result = 0;
-                }
-            }
-        }
-    }
-    return result;
-}
-
-
 
 // HYPOTHESIS: checkFile(path) builds a bare request on the stack (no constructor run) with only the cached flags cleared
 int gfFileIO::checkFile(const char* filepath) {
@@ -1239,9 +1181,6 @@ namespace jj_800207FC {
 extern "C" {
 void OSReport(const char* fmt, ...);
 void OSSleepTicks(u64 ticks);
-void fn_8001B8E0(int, int);
-void fn_8001B9EC(void* dest, const char* src);
-s32 fn_8020A870(void* p);
 extern char lbl_804215C8[];
 }
 
@@ -1259,15 +1198,15 @@ extern "C" s32 fn_800207FC(u8* arg0) {
     list = *(const char***)(arg0 + 0xC);
 
     for (; i < count; i++) {
-        fn_8001B9EC(buf, *list);
+        gfFileIO::gfNANDSetTmpPath(buf, *list);
         do {
-            status = fn_8020A870(buf);
+            status = NANDDelete(buf);
             retry = 0;
             if ((u32)(status + 3) <= 1) {
                 OSSleepTicks((u64)((*(u32*)0x800000F8 >> 2) / 1000) << 4);
                 retry = 1;
             } else if (status != -0xC) {
-                fn_8001B8E0(status, 0);
+                gfFileIO::gfNandErrorCheck(status, 0);
             }
         } while (retry != 0);
 
@@ -1299,13 +1238,9 @@ struct State {
 };
 
 extern "C" {
-void fn_8001BB1C();
-void fn_8001BB8C();
-void fn_803EC154(int, void (*)(), void (*)());
 int FAInit(void* config);
 void* alloc__13gfHeapManagerFQ25Heaps8HeapTypeUl(int, unsigned long);
 void fn_803EBC54(int, int, int, State*);
-int fn_803EC094(int);
 void fn_801FC318(void*, const void*, const void*, int, int);
 
 extern State lbl_80494928;
@@ -1315,9 +1250,25 @@ extern unsigned char lbl_8059FFDC;
 extern const unsigned char lbl_805A14B0[8];
 extern const unsigned char lbl_805A14B8[8];
 
+}
+}
+
 // TODO: clean up, give variables real names
-void fn_8001BBB8() {
-    fn_803EC154(0, fn_8001BB1C, fn_8001BB8C);
+void gfFileIO::initialize() {
+    using jj_8001BBB8::FAInit;
+    using jj_8001BBB8::State;
+    using jj_8001BBB8::Work;
+    using jj_8001BBB8::alloc__13gfHeapManagerFQ25Heaps8HeapTypeUl;
+    using jj_8001BBB8::fn_801FC318;
+    using jj_8001BBB8::fn_803EBC54;
+    using jj_8001BBB8::lbl_80494928;
+    using jj_8001BBB8::lbl_80494938;
+    using jj_8001BBB8::lbl_8059C52C;
+    using jj_8001BBB8::lbl_8059FFDC;
+    using jj_8001BBB8::lbl_805A14B0;
+    using jj_8001BBB8::lbl_805A14B8;
+    // HYPOTHESIS: the callbacks take no argument here; the FA header types them with the drive letter
+    FARegistCB(0, (void (*)(s8))gfFileIO::FAInsertCallback, (void (*)(s8))gfFileIO::FAEjectCallback);
     FAInit((void*)0x10000);
 
     lbl_80494928.value = 0;
@@ -1340,7 +1291,7 @@ void fn_8001BBB8() {
         int enabled = 0;
         lbl_8059FFDC = 1;
 
-        if (fn_803EC094(0x41) == 1) {
+        if (FAIsWriteProtected('A') == 1) {
             enabled = 1;
         }
         if (enabled) {
@@ -1350,14 +1301,11 @@ void fn_8001BBB8() {
 
     fn_801FC318(lbl_80494938, lbl_805A14B0, lbl_805A14B8, 0, 2);
 }
-}
-}
 
 namespace jj_8001CFA4 {
 extern "C" {
 void OSLockMutex(void*);
 void OSUnlockMutex(void*);
-int fn_8001D134(void*);
 char* strcpy(char*, const char*);
 char* strcat(char*, const char*);
 unsigned long strlen(const char*);
@@ -1388,8 +1336,20 @@ struct Lock {
     }
 };
 
+}
+
 // TODO: clean up, give variables real names
-extern "C" int fn_8001CFA4(S* arg) {
+int gfFileIO::writeNandCacheFile(gfFileIORequest* request) {
+    using jj_8001CFA4::Lock;
+    using jj_8001CFA4::S;
+    using jj_8001CFA4::lbl_80494910;
+    using jj_8001CFA4::lbl_8059C570;
+    using jj_8001CFA4::strcat;
+    using jj_8001CFA4::strcpy;
+    using jj_8001CFA4::strlen;
+    using jj_8001CFA4::OSLockMutex;
+    using jj_8001CFA4::OSUnlockMutex;
+    S* arg = reinterpret_cast<S*>(request);
     Lock lock(lbl_80494910);
     S local;
     char buf2[0x80];
@@ -1409,7 +1369,7 @@ extern "C" int fn_8001CFA4(S* arg) {
     strcat(buf1, buf2);
     local.p = buf1;
 
-    int result = fn_8001D134(&local);
+    int result = writeNANDFile(reinterpret_cast<gfFileIORequest*>(&local));
     if (result == 0) {
         arg->c = local.c;
         arg->b = local.b;
@@ -1420,14 +1380,12 @@ extern "C" int fn_8001CFA4(S* arg) {
     lp->release();
     return result;
 }
-}
 
 namespace jj_8001FB64 {
 
 
 extern "C" {
 
-int fn_803EBE4C(void);
 extern char lbl_8042153C[];
 
 // TODO: clean up, give variables real names
@@ -1437,8 +1395,8 @@ int fn_8001FB64(const char* pattern, unsigned int dest, int unused, int size) {
     char buffer[0x444];
 
     if ((result = FAFsfirst(pattern, 0x20, (FAEntryInfo*)buffer)) != 0) {
-        if (fn_803EBE4C() != 2) {
-            fn_803EBE4C();
+        if (FAErrnum() != 2) {
+            FAErrnum();
         }
     } else {
         {
@@ -1468,8 +1426,8 @@ int fn_8001FB64(const char* pattern, unsigned int dest, int unused, int size) {
                 *(output += length) = 0;
                 ++output;
             } else {
-                if (fn_803EBE4C() != 2) {
-                    fn_803EBE4C();
+                if (FAErrnum() != 2) {
+                    FAErrnum();
                     OSReport(lbl_8042153C, pattern);
                 }
                 break;
@@ -1487,17 +1445,20 @@ namespace jj_8001D8E8 {
 extern "C" {
 unsigned int strlen(const char*);
 char* strncpy(char*, const char*, unsigned int);
-int fn_8001B7F8(const char*);
-int fn_8001DA24(char**);
-int fn_8001DC28(char**);
-int fn_8001DB34(char**);
 }
 struct A { const char* p; int a, b, c, d; unsigned r : 8; unsigned x : 8; unsigned y : 16; };
 struct B { unsigned char pad[0x15]; unsigned char x : 8; };
+}
+
 // TODO: clean up, give variables real names
-extern "C" int fn_8001D8E8(A* self) {
+int gfFileIO::createDir(gfFileIORequest* request) {
+    using jj_8001D8E8::A;
+    using jj_8001D8E8::B;
+    using jj_8001D8E8::strlen;
+    using jj_8001D8E8::strncpy;
+    A* self = reinterpret_cast<A*>(request);
     char buf[128];
-    int t = fn_8001B7F8(self->p);
+    int t = checkFSType(self->p);
     const char* s = self->p;
     unsigned int n = strlen(s);
     const char* q = s;
@@ -1518,22 +1479,18 @@ done:
     int r = 5;
     switch (t) {
     case 0: r = 5; break;
-    case 2: r = fn_8001DA24((char**)&l); break;
-    case 3: r = fn_8001DC28((char**)&l); break;
+    case 2: r = createDirNAND((gfFileIORequest*)&l); break;
+    case 3: r = createDirSD((gfFileIORequest*)&l); break;
     case 4:
         ((B*)&l)->x = ((const unsigned char*)self->p)[2] - '0';
-        r = fn_8001DB34((char**)&l);
+        r = createDirVF((gfFileIORequest*)&l);
         break;
     }
     return r;
 }
-}
 
 namespace jj_8001F84C {
 extern "C" {
-int fn_803C3DE0(int*, int, int);
-void fn_8001B9E8(void);
-int fn_803C3ED8(int*);
 extern const char lbl_80421520[];
 // TODO: clean up, give variables real names
 int fn_8001F84C(int arg0, unsigned int dest, int unused, int size) {
@@ -1542,9 +1499,9 @@ int fn_8001F84C(int arg0, unsigned int dest, int unused, int size) {
     int result;
     char* output = (char*)dest;
     result = -1;
-    status = fn_803C3DE0((int*)buffer, arg0, 0x20);
+    status = VFFileSearchFirst((FAEntryInfo*)buffer, (const char*)arg0, 0x20);
     if (status != 0) {
-        if (status != 2) fn_8001B9E8();
+        if (status != 2) gfFileIO::gfVFErrorCheck(status);
     } else {
         {
             char* name = buffer + 0x23A;
@@ -1558,7 +1515,7 @@ int fn_8001F84C(int arg0, unsigned int dest, int unused, int size) {
         }
         result = 1;
         for (; status == 0; ++result) {
-            status = fn_803C3ED8((int*)buffer);
+            status = VFFileSearchNext((FAEntryInfo*)buffer);
             if (status == 0) {
                 char* name = buffer + 0x23A;
                 if (*name == 0) name = buffer + 0x22D;
@@ -1568,7 +1525,7 @@ int fn_8001F84C(int arg0, unsigned int dest, int unused, int size) {
                 ++output;
             } else {
                 if (status != 2) {
-                    fn_8001B9E8();
+                    gfFileIO::gfVFErrorCheck(status);
                     OSReport(lbl_80421520, arg0);
                 }
                 break;
@@ -1586,9 +1543,6 @@ extern "C" {
 void OSLockMutex(void*);
 void OSUnlockMutex(void*);
 void OSReport(const char*, ...);
-void fn_8020D38C(char*);
-s32 fn_8020B5A0(char*, char*);
-s32 fn_8020B834(char*, char*);
 unsigned int strlen(const char*);
 char* strncpy(char*, const char*, unsigned int);
 char* strcat(char*, const char*);
@@ -1612,7 +1566,7 @@ extern "C" int fn_800208E8(const char* name, int arg1) {
     char buf_path[0x80];
     char buf_tmp[0x80];
     Lock lock(lbl_80494910);
-    char arg2[8];
+    NANDStatus status;
     unsigned int len = strlen(name);
     const char* p = name;
     unsigned int i;
@@ -1629,19 +1583,19 @@ copied:
     if (strncmp(buf_name, lbl_8059C57C, 4) == 0) {
         strcat(buf_path, buf_name);
     } else {
-        fn_8020D38C(buf_tmp);
+        NANDGetHomeDir(buf_tmp);
         strncpy(buf_path, buf_tmp, 0x40);
         strcat(buf_path, buf_name);
     }
-    int r = fn_8020B5A0(buf_path, arg2);
+    int r = NANDGetStatus(buf_path, &status);
     if (r != 0) {
         OSReport(lbl_804215D8, r, buf_path);
         Lock* lp = &lock;
         lp->release();
         return 0;
     }
-    arg2[7] = (char)arg1;
-    r = fn_8020B834(buf_path, arg2);
+    status.perm = arg1;
+    r = NANDSetStatus(buf_path, &status);
     if (r != 0) {
         OSReport(lbl_804215F8, r, buf_path);
         Lock* lp = &lock;
@@ -1660,14 +1614,7 @@ extern "C" {
 unsigned int strlen(const char*);
 char* strncpy(char*, const char*, int);
 void OSReport(const char*, ...);
-int fn_8001B7F8(const char*);
-int fn_8001B8E0(int, int);
 int fn_8020DA08(int*, int*);
-int fn_803EBF9C(int, void*);
-int fn_803EBE4C(void);
-int fn_803C3FD0(signed char*);
-int fn_803C3F44(void);
-int fn_8001B9E8(void);
 extern char lbl_80420FC0[];
 extern unsigned char lbl_8059C5B4;
 extern unsigned char lbl_8059C5B5;
@@ -1690,15 +1637,27 @@ struct B {
     unsigned char x : 8;
 };
 
+}
+
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" int fn_8001EE94(S* self) {
+int gfFileIO::checkFreeSize(gfFileIORequest* request) {
+    using jj_8001EE94::B;
+    using jj_8001EE94::S;
+    using jj_8001EE94::fn_8020DA08;
+    using jj_8001EE94::lbl_80420FC0;
+    using jj_8001EE94::lbl_8059C5B4;
+    using jj_8001EE94::lbl_8059C5B5;
+    using jj_8001EE94::OSReport;
+    using jj_8001EE94::strlen;
+    using jj_8001EE94::strncpy;
+    S* self = reinterpret_cast<S*>(request);
     int out2;
     int out1;
-    int data[4];
+    PF2_DEV_INF devInfo;
     S local;
     char text[128];
     char* base = lbl_80420FC0;
-    int type = fn_8001B7F8(self->p);
+    int type = gfFileIO::checkFSType(self->p);
     const char* s = self->p;
     unsigned int n = strlen(s);
     const char* q = s;
@@ -1721,7 +1680,7 @@ copied:
         status = 0x10;
         int rv = fn_8020DA08(&out1, &out2);
         if (rv != 0) {
-            fn_8001B8E0(rv, 0);
+            gfFileIO::gfNandErrorCheck(rv, 0);
             OSReport(base + 0x4F8);
         } else {
             status = 0;
@@ -1732,12 +1691,13 @@ copied:
     }
     case 3: {
         status = 0x10;
-        if (fn_803EBF9C(0x41, data) != 0) {
-            fn_803EBE4C();
+        if (FAGetdev('A', &devInfo) != 0) {
+            FAErrnum();
             OSReport(base + 0x510);
         } else {
             status = 0;
-            result = (unsigned)(data[1] * data[3] * data[2]) >> 17;
+            // free bytes in 128 KiB units
+            result = (devInfo.ecl * devInfo.spc * devInfo.bps) >> 17;
         }
         break;
     }
@@ -1748,10 +1708,9 @@ copied:
         ((B*)&local)->x = delta;
         bytes[0] = lbl_8059C5B4 + ((B*)&local)->x;
         bytes[1] = lbl_8059C5B5;
-        int rv = fn_803C3FD0(bytes);
+        int rv = VFGetDriveFreeSize((const char*)bytes);
         if (rv < 0) {
-            fn_803C3F44();
-            fn_8001B9E8();
+            gfFileIO::gfVFErrorCheck(VFGetLastError());
             OSReport(base + 0x528);
         } else {
             status = 0;
@@ -1765,7 +1724,6 @@ copied:
     ((B*)self)->x = ((B*)&local)->x;
     return status;
 }
-}
 
 namespace jj_8002035C {
 typedef unsigned int u32;
@@ -1774,10 +1732,6 @@ typedef unsigned long long u64;
 extern "C" {
 extern void OSReport(const char *, ...);
 extern void OSSleepTicks(u64);
-extern int fn_8001B8E0(int, int);
-extern void fn_8001B9EC(void *, int);
-extern int fn_8020A710(void *, int, int);
-extern int fn_8020B9BC(void *, int, int);
 extern char lbl_80420FC0[];
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
@@ -1791,18 +1745,18 @@ int fn_8002035C(int arg0, int arg1) {
     u32 q;
 
     base = lbl_80420FC0;
-    fn_8001B9EC(sp8, arg0);
+    gfFileIO::gfNANDSetTmpPath(sp8, (const char*)arg0);
     ret = 0;
     OSReport(base + 0x598, sp8);
     do {
-        r25 = fn_8020B9BC(sp8, arg1, 2);
+        r25 = NANDOpen(sp8, (NANDFileInfo*)arg1, NAND_ACCESS_WRITE);
         flag = 0;
         if ((u32)r25 + 3 <= 1) {
             q = (*(u32 *)0x800000F8 / 4) / 1000;
             OSSleepTicks((u64)q << 4);
             flag = 1;
         } else if (r25 != -0xC) {
-            fn_8001B8E0(r25, 0);
+            gfFileIO::gfNandErrorCheck(r25, 0);
         }
     } while (flag != 0);
 
@@ -1810,14 +1764,14 @@ int fn_8002035C(int arg0, int arg1) {
         ret = 1;
     } else {
         do {
-            r26 = fn_8020A710(sp8, 0x34, 2);
+            r26 = NANDCreate(sp8, NAND_PERM_RUSR | NAND_PERM_WUSR | NAND_PERM_RGRP, 2);
             flag = 0;
             if ((u32)r26 + 3 <= 1) {
                 q = (*(u32 *)0x800000F8 / 4) / 1000;
                 OSSleepTicks((u64)q << 4);
                 flag = 1;
             } else if (r26 != -0xC) {
-                fn_8001B8E0(r26, 0);
+                gfFileIO::gfNandErrorCheck(r26, 0);
             }
         } while (flag != 0);
 
@@ -1825,14 +1779,14 @@ int fn_8002035C(int arg0, int arg1) {
             OSReport(base + 0x5B0, r26);
         } else {
             do {
-                r25 = fn_8020B9BC(sp8, arg1, 2);
+                r25 = NANDOpen(sp8, (NANDFileInfo*)arg1, NAND_ACCESS_WRITE);
                 flag = 0;
                 if ((u32)r25 + 3 <= 1) {
                     q = (*(u32 *)0x800000F8 / 4) / 1000;
                     OSSleepTicks((u64)q << 4);
                     flag = 1;
                 } else if (r25 != -0xC) {
-                    fn_8001B8E0(r25, 0);
+                    gfFileIO::gfNandErrorCheck(r25, 0);
                 }
             } while (flag != 0);
 
@@ -1852,9 +1806,6 @@ namespace jj_8001FDDC {
 
 
 extern "C" {
-int fn_8001B7F8(const char*);
-int fn_8001FAD8(const char*);
-int fn_8001F7C4(const char*);
 extern OSMutex lbl_80494910;
 extern char lbl_8059C58C[4];
 extern char lbl_8059C598[4];
@@ -1897,13 +1848,22 @@ struct Lock {
     }
 };
 
+}
+
 // TODO: clean up, give variables real names
-extern "C" int fn_8001FDDC(Arg* arg) {
+int gfFileIO::findFileCount(gfFileIORequest* request) {
+    using jj_8001FDDC::Arg;
+    using jj_8001FDDC::Drive;
+    using jj_8001FDDC::Lock;
+    using jj_8001FDDC::lbl_80494910;
+    using jj_8001FDDC::lbl_8059C58C;
+    using jj_8001FDDC::lbl_8059C598;
+    Arg* arg = reinterpret_cast<Arg*>(request);
     char name[0x80];
     char path[0x80];
     Arg local;
 
-    int type = fn_8001B7F8(arg->path);
+    int type = checkFSType(arg->path);
     const char* p = arg->path;
     unsigned int len = strlen(p);
     const char* q = p;
@@ -1929,7 +1889,7 @@ done:
         if (n[0] == '/')
             path[2] = 0;
         strncat(path, n, 0x80);
-        r = fn_8001FAD8(path);
+        r = getFileNumSD(path);
         Lock* lp = &lock;
         lp->release();
         break;
@@ -1942,7 +1902,7 @@ done:
         if (n[0] == '/')
             path[2] = 0;
         strncat(path, n, 0x80);
-        r = fn_8001F7C4(path);
+        r = getFileNumVF(path);
         Lock* lp = &lock;
         lp->release();
         break;
@@ -1959,7 +1919,6 @@ done:
     arg->flags.res = result;
     return result;
 }
-}
 
 namespace jj_8001C9EC {
 
@@ -1967,10 +1926,6 @@ extern "C" {
 void OSReport(const char*, ...);
 char* strcpy(char*, const char*);
 char* strncat(char*, const char*, unsigned long);
-int fn_803C374C(const char*, const char*, int);
-int fn_803C3CB8(int);
-void fn_803C3828(int);
-void fn_803C3920(int, void*, int, unsigned int*);
 extern OSMutex lbl_80494910;
 extern char lbl_8059C58C[4];
 extern char lbl_8059C590[2];
@@ -2001,8 +1956,21 @@ struct Lock {
     }
 };
 
+}
+
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" int fn_8001C9EC(Arg* arg) {
+int gfFileIO::readVFFile(gfFileIORequest* request) {
+    using jj_8001C9EC::Arg;
+    using jj_8001C9EC::Lock;
+    using jj_8001C9EC::OSReport;
+    using jj_8001C9EC::lbl_80421198;
+    using jj_8001C9EC::lbl_80494910;
+    using jj_8001C9EC::lbl_8059C58C;
+    using jj_8001C9EC::lbl_8059C590;
+    using jj_8001C9EC::lbl_8059C594;
+    using jj_8001C9EC::strcpy;
+    using jj_8001C9EC::strncat;
+    Arg* arg = reinterpret_cast<Arg*>(request);
     Lock lock(&lbl_80494910);
     char path[0x80];
     void* p;
@@ -2012,8 +1980,8 @@ extern "C" int fn_8001C9EC(Arg* arg) {
     const char* name;
     void* pool;
     int sz;
-    int h;
-    unsigned int outSize;
+    VFFile h;
+    u32 outSize;
 
     name = arg->path;
     pool = arg->pool;
@@ -2025,10 +1993,11 @@ extern "C" int fn_8001C9EC(Arg* arg) {
     path[0] = drive + 0x42;
     if (*name == '/') path[2] = 0;
     strncat(path, name, 0x80);
-    h = fn_803C374C(name, lbl_8059C590, 0);
+    // HYPOTHESIS: the file is opened by the unprefixed name, not by the drive path built above
+    h = VFOpenFile(name, lbl_8059C590, 0);
     if (h != 0) {
         found = 1;
-        sz = fn_803C3CB8(h);
+        sz = VFGetFileSizeByFd(h);
         if (sz > 0) {
             unsigned long aligned = (sz + 0x1F) & ~0x1F;
             if (aligned != 0) {
@@ -2037,7 +2006,7 @@ extern "C" int fn_8001C9EC(Arg* arg) {
                     OSReport(lbl_80421198[2], lbl_8059C594, name, sz);
                     result = 4;
                 } else {
-                    fn_803C3920(h, p, sz, &outSize);
+                    VFReadFile(h, p, sz, &outSize);
                     if (outSize >= (unsigned int)sz) {
                         int frame;
                         if (g_GameGlobal != 0) {
@@ -2060,7 +2029,7 @@ extern "C" int fn_8001C9EC(Arg* arg) {
         }
     }
     if (found) {
-        fn_803C3828(h);
+        VFCloseFile(h);
     } else {
         OSReport(lbl_80421198[1], lbl_8059C594, name);
     }
@@ -2068,19 +2037,12 @@ extern "C" int fn_8001C9EC(Arg* arg) {
     lp->release();
     return result;
 }
-}
 
 namespace jj_8001E2F8 {
 extern "C" {
 void OSLockMutex(void*);
 void OSUnlockMutex(void*);
 void OSReport(const char*, ...);
-int fn_8001B7F8(const char*);
-int fn_8001B8E0(int, int);
-int fn_8001E510(void*, int);
-int fn_8001E630(void*);
-int fn_8020AD88(char*, int, int*);
-void fn_8020D38C(char*);
 char* strcat(char*, const char*);
 unsigned int strlen(const char*);
 int strncmp(const char*, const char*, unsigned int);
@@ -2102,9 +2064,25 @@ struct Guard {
     unsigned char flag : 8;
 };
 
+}
+
 // TODO: clean up, give variables real names
-extern "C" int fn_8001E2F8(S* self) {
-    int out;
+int gfFileIO::checkDir(gfFileIORequest* request) {
+    using jj_8001E2F8::B;
+    using jj_8001E2F8::Guard;
+    using jj_8001E2F8::S;
+    using jj_8001E2F8::lbl_80421340;
+    using jj_8001E2F8::lbl_80494910;
+    using jj_8001E2F8::lbl_8059C57C;
+    using jj_8001E2F8::OSLockMutex;
+    using jj_8001E2F8::OSReport;
+    using jj_8001E2F8::OSUnlockMutex;
+    using jj_8001E2F8::strcat;
+    using jj_8001E2F8::strlen;
+    using jj_8001E2F8::strncmp;
+    using jj_8001E2F8::strncpy;
+    S* self = reinterpret_cast<S*>(request);
+    u32 out;
     int r;
     Guard g;
     Guard* p = &g;
@@ -2112,7 +2090,7 @@ extern "C" int fn_8001E2F8(S* self) {
     char buf[128];
     char s176[128];
     char s30[128];
-    int t = fn_8001B7F8(self->p);
+    int t = gfFileIO::checkFSType(self->p);
     const char* s = self->p;
     unsigned int n = strlen(s);
     const char* q = s;
@@ -2145,13 +2123,13 @@ done:
         if (strncmp(name, lbl_8059C57C, 4) == 0) {
             strcat(s30, name);
         } else {
-            fn_8020D38C(s176);
+            NANDGetHomeDir(s176);
             strncpy(s30, s176, 0x40);
             strcat(s30, name);
         }
-        int rv = fn_8020AD88(s30, 0, &out);
+        int rv = NANDReadDir(s30, 0, &out);
         if (rv != 0) {
-            fn_8001B8E0(rv, 0);
+            gfFileIO::gfNandErrorCheck(rv, 0);
             OSReport(lbl_80421340, s30);
         } else {
             result = 0;
@@ -2161,23 +2139,24 @@ done:
         break;
     }
     case 3:
-        r = fn_8001E630(&l);
+        r = gfFileIO::checkDirSD((gfFileIORequest*)&l);
         break;
     case 4: {
         int d = ((const unsigned char*)self->p)[2] - '0';
         ((B*)&l)->x = d;
-        r = fn_8001E510(&l, d);
+        r = gfFileIO::checkDirVF((gfFileIORequest*)&l);
         break;
     }
     }
     self->r = r;
     return r;
 }
-}
+
+// map: gfFileIO::readDirVFSub (defined below under its address name)
+extern "C" int fn_8001E10C(const char* path, gfFileIORequest* request);
 
 namespace jj_8001DD0C {
 extern "C" {
-int fn_8001B7F8(const char*);
 extern OSMutex lbl_80494910;
 extern char lbl_8059C58C[4];
 extern char lbl_8059C598[4];
@@ -2191,8 +2170,6 @@ struct S {
     unsigned y : 16;
 };
 struct B { unsigned char pad[0x15]; unsigned char x : 8; };
-extern "C" int fn_8001DF68(S*);
-extern "C" int fn_8001E10C(char* path, gfFileIORequest* request);
 struct Lock {
     OSMutex* mutex;
     bool locked : 8;
@@ -2205,12 +2182,22 @@ struct Lock {
         if (locked) OSUnlockMutex(mutex);
     }
 };
+}
+
 // TODO: clean up, give variables real names
-extern "C" void fn_8001DD0C(S* self) {
+void gfFileIO::readDir(gfFileIORequest* request) {
+    using jj_8001DD0C::B;
+    using jj_8001DD0C::Lock;
+    using jj_8001DD0C::S;
+    using jj_8001DD0C::lbl_80494910;
+    using jj_8001DD0C::lbl_8059C58C;
+    using jj_8001DD0C::lbl_8059C598;
+    using jj_8001DD0C::lbl_8059C5A8;
+    S* self = reinterpret_cast<S*>(request);
     char buf[128];
     char sdPath[128];
     char vfPath[128];
-    int t = fn_8001B7F8(self->p);
+    int t = checkFSType(self->p);
     const char* s = self->p;
     unsigned int n = strlen(s);
     const char* q = s;
@@ -2234,7 +2221,7 @@ done:
     int r = 5;
     switch (t) {
     case 1: break;
-    case 2: r = fn_8001DF68(&l); break;
+    case 2: r = readDirNAND((gfFileIORequest*)&l); break;
     case 3: {
         Lock lock(&lbl_80494910);
         const char* path = l.p;
@@ -2267,17 +2254,10 @@ done:
     }
     self->r = r;
 }
-}
 
 namespace jj_8001EC10 {
 
 extern "C" {
-int fn_8001B7F8(const char*);
-void fn_8001B9E8(int);
-int fn_8020A870(const char*);
-void fn_8020D38C(char*);
-int fn_803C3A48(const char*);
-void fn_803EBE4C();
 extern OSMutex lbl_80494910;
 extern char lbl_8059C57C[5];
 extern char lbl_8059C58C[4];
@@ -2312,15 +2292,26 @@ struct Lock {
     }
 };
 
+}
+
 // TODO: clean up, give variables real names
-extern "C" int fn_8001EC10(S* self) {
+int gfFileIO::deleteFile(gfFileIORequest* request) {
+    using jj_8001EC10::B;
+    using jj_8001EC10::Lock;
+    using jj_8001EC10::S;
+    using jj_8001EC10::lbl_80421490;
+    using jj_8001EC10::lbl_80494910;
+    using jj_8001EC10::lbl_8059C57C;
+    using jj_8001EC10::lbl_8059C58C;
+    using jj_8001EC10::lbl_8059C598;
+    S* self = reinterpret_cast<S*>(request);
     char name[128];
     char tmp[128];
     char nandPath[128];
     char vfPath[128];
     char sdPath[128];
     S local;
-    int type = fn_8001B7F8(self->p);
+    int type = gfFileIO::checkFSType(self->p);
     const char* s = self->p;
     unsigned int n = strlen(s);
     const char* q = s;
@@ -2343,14 +2334,15 @@ copied:
         if (strncmp(path, lbl_8059C57C, 4) == 0) {
             strcat(nandPath, path);
         } else {
-            fn_8020D38C(tmp);
+            NANDGetHomeDir(tmp);
             strncpy(nandPath, tmp, 64);
             strcat(nandPath, path);
         }
-        type = fn_8020A870(nandPath);
+        type = NANDDelete(nandPath);
         if (type != 0 && type != -12) {
             OSReport(lbl_80421490, type, nandPath);
-            fn_8001B9E8(type);
+            // HYPOTHESIS: the NAND result goes to the VF error check here, not to gfNandErrorCheck
+            gfFileIO::gfVFErrorCheck(type);
             status = 7;
         } else {
             status = 0;
@@ -2365,9 +2357,9 @@ copied:
         vfPath[0] = ((B*)&local)->x + 'B';
         if (path[0] == '/') vfPath[2] = 0;
         strncat(vfPath, path, 128);
-        int rv = fn_803C3A48(vfPath);
+        int rv = VFDeleteFile(vfPath);
         if (rv != 0) {
-            fn_8001B9E8(rv);
+            gfFileIO::gfVFErrorCheck(rv);
             status = 7;
         } else {
             status = 0;
@@ -2380,7 +2372,7 @@ copied:
         if (path[0] == '/') sdPath[2] = 0;
         strncat(sdPath, path, 128);
         if (FARemove(sdPath) != 0) {
-            fn_803EBE4C();
+            FAErrnum();
         } else {
             status = 0;
         }
@@ -2390,18 +2382,12 @@ copied:
     self->flags.r = status;
     return status;
 }
-}
 
 namespace jj_8001F0D4 {
 extern "C" {
 unsigned int strlen(const char*);
 char* strncpy(char*, const char*, unsigned int);
 char* strcat(char*, const char*);
-int fn_8001B7F8(const char*);
-int fn_8001F390(void*);
-int fn_8001F4B0(void*);
-int fn_801F5F08(const char*);
-int fn_801F6210(int, void*);
 extern int lbl_8059C530;
 extern char* lbl_804211C0[];
 extern char lbl_8059C56C[4];
@@ -2414,13 +2400,24 @@ struct S {
     unsigned y : 16;
 };
 struct B { unsigned char pad[0x15]; unsigned char x : 8; };
+}
+
 // TODO: clean up, give variables real names
-extern "C" int fn_8001F0D4(S* self) {
+int gfFileIO::checkFile(gfFileIORequest* request) {
+    using jj_8001F0D4::S;
+    using jj_8001F0D4::B;
+    using jj_8001F0D4::lbl_804211C0;
+    using jj_8001F0D4::lbl_8059C530;
+    using jj_8001F0D4::lbl_8059C56C;
+    using jj_8001F0D4::strcat;
+    using jj_8001F0D4::strlen;
+    using jj_8001F0D4::strncpy;
+    S* self = reinterpret_cast<S*>(request);
     char name[128];
     char localized[128];
     char path[128];
-    int info[16];
-    int type = fn_8001B7F8(self->p);
+    DVDFileInfo info;
+    int type = gfFileIO::checkFSType(self->p);
     const char* s = self->p;
     unsigned int n = strlen(s);
     const char* q = s;
@@ -2457,7 +2454,7 @@ common: {
         int size;
         int length;
         const char* p = local.p;
-        fn_8001B7F8(p);
+        gfFileIO::checkFSType(p);
         unsigned int len = strlen(p);
         const char* t = p;
         for (unsigned int i = 0; i < len; i++) {
@@ -2486,26 +2483,25 @@ copied2:
         strcat(localized, lbl_8059C56C);
 localized_done:
         size = -1;
-        int file = fn_801F5F08(localized);
-        if (file < 0) file = fn_801F5F08(path);
+        int file = DVDConvertPathToEntrynum(localized);
+        if (file < 0) file = DVDConvertPathToEntrynum(path);
         if (file >= 0) {
-            fn_801F6210(file, info);
-            size = (info[13] + 31) & ~31;
+            DVDFastOpen(file, &info);
+            size = (info.size + 31) & ~31;
         }
         if (size >= 0) status = 0;
         goto done;
     }
-    nand: status = fn_8001F390(&local); goto done;
+    nand: status = gfFileIO::checkFileNAND((gfFileIORequest*)&local); goto done;
     sd: status = gfFileIO::checkFileSD((gfFileIORequest*)&local); goto done;
     vf:
         ((B*)&local)->x = ((const unsigned char*)self->p)[2] - '0';
-        status = fn_8001F4B0(&local);
+        status = gfFileIO::checkFileVF((gfFileIORequest*)&local);
         goto done;
     done:
     self->r = status;
     if (status == 0) self->b = local.b;
     return status;
-}
 }
 
 // TODO: clean up, give variables real names
@@ -2513,13 +2509,6 @@ namespace jj_8001C5D4 {
 
 extern "C" {
 void OSReport(const char*, ...);
-void fn_8001B8E0(int, int);
-int fn_8020B9BC(const char*, NANDFileInfo*, int);
-int fn_8020B0E4(NANDFileInfo*, u32*);
-int fn_8020AC38(NANDFileInfo*, int, int);
-int fn_8020AA78(NANDFileInfo*, void*, u32);
-int fn_8020BC3C(NANDFileInfo*);
-void fn_8020D38C(char*);
 int strncmp(const char*, const char*, unsigned long);
 char* strncpy(char*, const char*, unsigned long);
 char* strcat(char*, const char*);
@@ -2550,14 +2539,20 @@ inline int retryNAND(int status) {
         OSSleepTicks((s64)((OS_BUS_CLOCK_SPEED / 4) / 1000) * 16);
         retry = 1;
     } else if (status != -12) {
-        fn_8001B8E0(status, 0);
+        gfFileIO::gfNandErrorCheck(status, 0);
     }
     return retry;
 }
+}
 
 // TODO: clean up, give variables real names
-extern "C" int fn_8001C5D4(gfFileIORequest* arg) {
-    Lock lock(&lbl_80494910);
+int gfFileIO::readNANDFile(gfFileIORequest* arg) {
+    using jj_8001C5D4::Lock;
+    using jj_8001C5D4::retryNAND;
+    using jj_8001C5D4::lbl_8059C57C;
+    using jj_8001C5D4::lbl_8059C584;
+    using jj_8001C5D4::lbl_80421278;
+    Lock lock(&lbl_80494910.m_mutex);
     NANDFileInfo handle;
     char path[0x80];
     char temp[0x80];
@@ -2574,17 +2569,17 @@ extern "C" int fn_8001C5D4(gfFileIORequest* arg) {
     if (strncmp(name, lbl_8059C57C, 4) == 0) {
         strcat(path, name);
     } else {
-        fn_8020D38C(temp);
+        NANDGetHomeDir(temp);
         strncpy(path, temp, 0x40);
         strcat(path, name);
     }
     do {
-        status = fn_8020B9BC(path, &handle, 1);
+        status = NANDOpen(path, &handle, NAND_ACCESS_READ);
     } while (retryNAND(status));
     if (status == 0) {
         opened = 1;
         do {
-            status = fn_8020B0E4(&handle, &length);
+            status = NANDGetLength(&handle, &length);
         } while (retryNAND(status));
         if (status == 0) {
             if (arg->m_readLen != 0) length = arg->m_readLen;
@@ -2598,13 +2593,13 @@ extern "C" int fn_8001C5D4(gfFileIORequest* arg) {
                     }
                 }
                 if (offset != 0) {
-                    if (fn_8020AC38(&handle, offset, 0) < 0) {
-                        fn_8001B8E0(status, 0);
+                    if (NANDSeek(&handle, offset, NAND_SEEK_BEG) < 0) {
+                        gfNandErrorCheck(status, 0);
                         OSReport(lbl_80421278, offset, name);
                     }
                 }
                 do {
-                    result = fn_8020AA78(&handle, data, size);
+                    result = NANDRead(&handle, data, size);
                 } while (retryNAND(result));
                 if ((u32)result >= length) {
                     OSReport(lbl_80421198[0], lbl_8059C584, name, result, data,
@@ -2621,11 +2616,11 @@ extern "C" int fn_8001C5D4(gfFileIORequest* arg) {
             }
         }
     }
-    if (status != 0 && status != -12) fn_8001B8E0(status, 0);
+    if (status != 0 && status != -12) gfNandErrorCheck(status, 0);
     if (opened) {
         int r;
         do {
-            r = fn_8020BC3C(&handle);
+            r = NANDClose(&handle);
         } while (retryNAND(r));
     } else {
         OSReport(lbl_80421198[1], lbl_8059C584, name);
@@ -2633,7 +2628,6 @@ extern "C" int fn_8001C5D4(gfFileIORequest* arg) {
     Lock* lp = &lock;
     lp->release();
     return result;
-}
 }
 
 // TODO: clean up, give variables real names
@@ -2651,7 +2645,6 @@ struct S {
     unsigned y : 16;
 };
 struct B { unsigned char pad[0x15]; unsigned char x : 8; };
-extern "C" int fn_8001D134(void*);
 extern "C" int writeSDFile__8gfFileIOFP15gfFileIORequest(S*);
 extern "C" int writeVFFile__8gfFileIOFP15gfFileIORequest(S*);
 
@@ -2683,7 +2676,7 @@ done:
     switch (t) {
     case 0: r = 1; break;
     case 1: r = 3; break;
-    case 2: r = fn_8001D134(&l); break;
+    case 2: r = gfFileIO::writeNANDFile(reinterpret_cast<gfFileIORequest*>(&l)); break;
     case 3: r = writeSDFile__8gfFileIOFP15gfFileIORequest(&l); break;
     case 4:
         ((B*)&l)->x = ((const unsigned char*)self->p)[2] - '0';
@@ -3038,81 +3031,6 @@ localizedDone:
     return result;
 }
 
-// Writes request->m_dest (m_readLen bytes) to the NAND file named by the request, creating it when it does not exist.
-int gfFileIO::writeNANDFile(gfFileIORequest* request) {
-    gfFileIOLock lock(&lbl_80494910.m_mutex);
-    NANDFileInfo info;
-    char path[0x80];
-    char home[0x80];
-    char* filepath = request->m_pFilepath;
-    bool opened = false;
-    u32 length = request->m_readLen;
-    int result = 1;
-    int offset = request->m_offset;
-    void* buffer = request->m_dest;
-    path[0] = 0;
-    if (strncmp(filepath, &lbl_8059C57C, 4) == 0) {
-        strcat(path, filepath);
-    } else {
-        NANDGetHomeDir(home);
-        strncpy(path, home, 0x40);
-        strcat(path, filepath);
-    }
-    s32 status;
-    do {
-        status = NANDOpen(path, &info, 2);
-    } while (jj_8001C5D4::retryNAND(status));
-    if (status != 0) {
-        do {
-            status = NANDCreate(path, 0x34, 0);
-        } while (jj_8001C5D4::retryNAND(status));
-        if (status != 0) {
-            OSReport("NAND Open Failed: (%d)", status);
-            goto closeFile;
-        }
-        do {
-            status = NANDOpen(path, &info, 2);
-        } while (jj_8001C5D4::retryNAND(status));
-        if (status != 0) {
-            OSReport("NAND Open Failed: (%d)", status);
-            goto closeFile;
-        }
-    }
-    status = 0;
-    opened = true;
-    if (offset != 0) {
-        do {
-            status = NANDSeek(&info, offset, NAND_SEEK_BEG);
-        } while (jj_8001C5D4::retryNAND(status));
-        if (status < 0) {
-            OSReport("gfNANDSeek() ret=%d\n", status);
-            gfNandErrorCheck(status, 1);
-        }
-    }
-    u32 written;
-    do {
-        written = NANDWrite(&info, request->m_dest, request->m_readLen);
-    } while (jj_8001C5D4::retryNAND(written));
-    if (written < request->m_readLen) {
-        OSReport(lbl_80421198[7], &lbl_8059C584, filepath);
-        OSReport("> Return Status:%d\n", status);
-        result = 3;
-        request->m_readLen = length;
-    } else {
-        OSReport(lbl_80421198[4], &lbl_8059C584, filepath, length, buffer);
-        result = 0;
-    }
-closeFile:
-    if (opened) {
-        do {
-            status = NANDClose(&info);
-        } while (jj_8001C5D4::retryNAND(status));
-    } else {
-        OSReport(lbl_80421198[5], &lbl_8059C584, filepath);
-    }
-    return result;
-}
-
 extern "C" char lbl_80420FC0[];
 
 // HYPOTHESIS: tells a NAND call to run again after a millisecond when the device was busy, and reports other errors.
@@ -3128,8 +3046,8 @@ static inline bool nandNeedsRetry(s32 ret) {
 }
 
 // HYPOTHESIS: writes a file to the NAND, creating it first when it does not open.
-extern "C" int fn_8001D134(void* arg) {
-    gfFileIORequest* request = static_cast<gfFileIORequest*>(arg);
+// Writes request->m_dest (m_readLen bytes) to the NAND file named by the request, creating it when it does not exist.
+int gfFileIO::writeNANDFile(gfFileIORequest* request) {
     char* base = lbl_80420FC0;
     gfFileIOLock lock(&lbl_80494910.m_mutex);
     char path[0x80];
@@ -3216,13 +3134,23 @@ end:
     return result;
 }
 
+// HYPOTHESIS: the find entry as this function sizes it (frame size): 0x444 bytes, where OpenRVL's FAEntryInfo is 0x454.
+// The name offsets are FAEntryInfo's.
+struct FindEntry {
+    char _0x0[0x22D];
+    char shortname[0xD];
+    char name[0x38];
+    char unk[0x1D2];
+};
+
 // HYPOTHESIS: reads the names of the directory entries that match path, one per line, into a buffer from the heap
 // of the request.
-extern "C" int fn_8001E10C(char* path, gfFileIORequest* request) {
-    FAEntryInfo info;
+// map: gfFileIO::readDirVFSub; keeps its address name until it is exact (the constness of path is not evidenced).
+extern "C" int fn_8001E10C(const char* path, gfFileIORequest* request) {
+    FindEntry info;
     char* base = lbl_80420FC0;
     int result = 5;
-    int status = VFFileSearchFirst(&info, path, 0x40);
+    int status = VFFileSearchFirst((FAEntryInfo*)&info, path, 0x40);
     if (status != 0) {
         gfFileIO::gfNandErrorCheck(status, 0);
         OSReport(base + 0x354, path);
@@ -3230,7 +3158,7 @@ extern "C" int fn_8001E10C(char* path, gfFileIORequest* request) {
         int count = 1;
         // HYPOTHESIS: a bug of the original: both loops run only while the search fails, so only the first entry is used.
         while (status != 0) {
-            status = VFFileSearchNext(&info);
+            status = VFFileSearchNext((FAEntryInfo*)&info);
             if (status != 0) {
                 gfFileIO::gfNandErrorCheck(status, 0);
                 OSReport(base + 0x354, path);
@@ -3247,7 +3175,7 @@ extern "C" int fn_8001E10C(char* path, gfFileIORequest* request) {
                 result = 4;
             } else {
                 request->m_dest = names;
-                status = VFFileSearchFirst(&info, path, 0x40);
+                status = VFFileSearchFirst((FAEntryInfo*)&info, path, 0x40);
                 if (status != 0) {
                     gfFileIO::gfNandErrorCheck(status, 0);
                     OSReport(base + 0x36C, path);
@@ -3262,21 +3190,22 @@ extern "C" int fn_8001E10C(char* path, gfFileIORequest* request) {
                     *names = '\n';
                     names++;
                     while (status != 0) {
-                        status = VFFileSearchNext(&info);
-                        if (status != 0) {
+                        status = VFFileSearchNext((FAEntryInfo*)&info);
+                        if (status == 0) {
+                            const char* next = info.name;
+                            if (info.name[0] == 0) {
+                                next = info.shortname;
+                            }
+                            u32 nextLength = strlen(next);
+                            strcpy(names, next);
+                            names += nextLength;
+                            *names = '\n';
+                            names++;
+                        } else {
                             gfFileIO::gfVFErrorCheck(status);
                             OSReport(base + 0x354, path);
                             break;
                         }
-                        const char* next = info.name;
-                        if (info.name[0] == 0) {
-                            next = info.shortname;
-                        }
-                        u32 nextLength = strlen(next);
-                        strcpy(names, next);
-                        names += nextLength;
-                        *names = '\n';
-                        names++;
                     }
                     result = 0;
                 }

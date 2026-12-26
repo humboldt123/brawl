@@ -23,7 +23,13 @@ typedef struct PF2_DIR PF2_DIR;
 typedef struct PF2_STR PF2_STR;
 typedef struct PF2_DIR_ENT PF2_DIR_ENT;
 typedef struct PF2_ENT_ITER PF2_ENT_ITER;
-typedef struct PF2_DEV_INF PF2_DEV_INF;
+// HYPOTHESIS: device information returned by PFVOL_getdev (field names as in src/FAT/pf_volapi.c).
+typedef struct PF2_DEV_INF {
+    u32 cls; // total clusters
+    u32 ecl; // free clusters
+    u32 bps; // bytes per sector
+    u32 spc; // sectors per cluster
+} PF2_DEV_INF;
 
 // PrFile2 critical section (pf_critical): a recursive lock owned by a context
 typedef struct PF_CRITICAL {
@@ -59,7 +65,7 @@ int fn_803EB72C(const char* pattern, int attr, FAEntryInfo* dta);  // pf_fsfirst
 int fn_803EB7A0(FAEntryInfo* dta);                           // pf_fsnext
 int fn_803EB7C4(const char* path, FAStat* st);               // pf_fstat
 u32 fn_803EB824(void* buf, u32 size, u32 count, PF2_FILE* file);  // pf_fwrite
-int fn_803EB84C(s8 drv_char);                                // pf_format
+int fn_803EB84C(s8 drv_char, PF2_DEV_INF* dev_inf);         // pf_getdev
 int fn_803EB874(void* config, void* param);                  // pf_init_prfile2 (both arguments unused)
 int fn_803EB8B4(s8 drv_char);                                // pf_mount
 int fn_803EB8F8(const char* path);                           // pf_mkdir
@@ -129,7 +135,7 @@ int fn_803E5B8C(void* buf, u32 size, u32 count, PF2_FILE* file, u32* count_writt
 int PFFILE_fseek(PF2_FILE* file, s32 offset, s32 origin);
 int fn_803E5F58(PF_STR* path, PF_STR* dir_path, PF_STR* filename, u32 wildcard);  // PFPATH_DoSplitPath
 int fn_803EA188(void);                                       // PFVOL_errnum
-int fn_803EA198(s8 drv_char);                                // PFVOL_format
+int fn_803EA198(s8 drv_char, PF2_DEV_INF* dev_inf);         // PFVOL_getdev (src/FAT/pf_volapi.c)
 int fn_803EA788(s8 drv_char);                                // PFVOL_detach
 int fn_803EAE34(s8 drv_char, int* result);                   // PFVOL_mount
 void fn_803EBBD8(void);                                      // PFSYS_initializeSYS

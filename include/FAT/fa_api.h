@@ -10,7 +10,7 @@ extern "C" {
 int FAErrnum(void);
 int FAIsWriteProtected(s8 drv_char);
 int FAMkdir(const char* path);
-int FAGetdev(s8 drv_char);
+int FAGetdev(s8 drv_char, struct PF2_DEV_INF* dev_inf);
 int FAMount(s8 drv_char);
 // HYPOTHESIS: the first argument must be 0; any other value is rejected with -2.
 int FARegistCB(int mode, void (*insert_cb)(s8 drv_char), void (*eject_cb)(s8 drv_char));

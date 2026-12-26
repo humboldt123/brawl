@@ -97,7 +97,7 @@ public:
         };
         struct {
             u8 _padW0[0x3422];
-            u16 unk3422w;
+            s16 unk3422w; // HYPOTHESIS: the frames left on the watchdog of the main loop (the network thread counts it down)
             u8 _padW1[0x11C];
             u16 unk3540;
             u8 _padW2[0xA];
@@ -138,8 +138,29 @@ public:
             u8 _pad343C[0x6E];
             u8 unk34AA;
             u8 unk34AB;
-            u8 unk34AC;
+            // BYTES: an eight bit field: the network thread sets it with a bit insert and the constructor clears it
+            // with a mask.
+            u8 unk34AC : 8;
             u8 unk34AD[0x89]; // HYPOTHESIS: the status data read from the friend that is looked at
+        };
+        // HYPOTHESIS: the state of the network thread (netThread and netThreadTask, names from the sora map).
+        struct {
+            u8 _padNet0[0x94];
+            u32 unk94; // HYPOTHESIS: the ticks the last DWC_ProcessFriendsMatch took
+            u32 unk98; // HYPOTHESIS: the average of unk94 over about 120 calls
+            u8 _padNet9C[0x331C];
+            // The NtBuffer that netThread frees when it ends (NtBuffer has a constructor, so it cannot be a member of
+            // this union).
+            u8 unk33B8[0x14];
+            u8 _padNet33CC[0x58];
+            s16 unk3424;
+            u8 _padNet3426[0x16];
+            u8 unk343C; // HYPOTHESIS: the user data was made new when the thread started
+            u8 _padNet343D[0x4F];
+            int unk348C;
+            int unk3490; // HYPOTHESIS: counts the calls of netThreadTask
+            u8 _padNet3494[8];
+            int unk349C;
         };
     };
 };
