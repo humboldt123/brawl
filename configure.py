@@ -3158,7 +3158,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/gr/gr_hit_circle_subject.cpp"),
             Object(Matching, "mo_melee/sora_melee/gr/gr_adventure_move_ground.cpp"),
             Object(Matching, "mo_melee/sora_melee/gr/gr_adventure_motion_ground.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/gr/gr_gimmick_warpzone.cpp"),
+            Object(Matching, "mo_melee/sora_melee/gr/gr_gimmick_warpzone.cpp"),
             Object(Matching, "mo_melee/sora_melee/gr/gr_gimmick_catapult.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/gr/gr_madein.cpp"),
             Object(Matching, "mo_melee/sora_melee/gr/gr_stadium.cpp"),
