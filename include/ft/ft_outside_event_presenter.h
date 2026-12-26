@@ -21,6 +21,8 @@ class soModuleAccesser;
 class ftOutsideEventPresenter : public soEventPresenter<ftOutsideEventObserver> {
     int m_entryId;
 
+    inline void notifyOutsideEventOnDamage(soDamage* damage);
+
 public:
     inline ftOutsideEventPresenter(s16 manageId, int entryId);
 #ifdef FT_ENTRY_UNIT

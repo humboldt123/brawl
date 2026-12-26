@@ -54,6 +54,9 @@ public:
     // BYTES: the Enemy unit calls the sora_melee copies of the constructor and of initialize (as does the enemy AI
     // unit, which opts in with SO_EVENT_OBSERVER_CTOR_EXTERN).
     soEventObserver(s16 unitID);
+#elif defined(SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS)
+    // BYTES: both are defined below the class (opt-in, the team module unit): its vtable then comes last in .data.
+    soEventObserver(s16 unitID);
 #else
     soEventObserver(s16 unitID) {
         m_manageID = -1;
@@ -76,6 +79,8 @@ public:
 #if (defined(FT_MODULE_BUILDER) && !defined(WN_MARIO_FIREBALL_UNIT) && !defined(SO_EVENT_OBSERVER_DTOR_INLINE)) || defined(SO_EVENT_OBSERVER_DTOR_EXTERN)
     // BYTES: the fighter RELs (and the enemy turn module unit, SO_EVENT_OBSERVER_DTOR_EXTERN) call the sora_melee
     // instance; an inline body would also emit weak copies of the template's vtable and addObserver.
+    ~soEventObserver();
+#elif defined(SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS)
     ~soEventObserver();
 #else
     ~soEventObserver() {
@@ -358,6 +363,20 @@ public:
 #endif
 };
 static_assert(sizeof(soEventObserver<int>) == 0xC, "Class is wrong size!");
+#ifdef SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS
+template <typename T>
+soEventObserver<T>::soEventObserver(s16 unitID) {
+    m_manageID = -1;
+    m_unitID = unitID;
+    m_sendID = -1;
+}
+
+template <typename T>
+soEventObserver<T>::~soEventObserver() {
+    removeObserver(m_manageID);
+}
+#endif
+
 #ifdef SO_EVENT_OBSERVER_PRIVATE_OUT_OF_CLASS
 template <typename T>
 s16 soEventObserver<T>::addObserverPrivateLate(s32 manageId, T* obsvr, s8 p3) {
@@ -443,7 +462,7 @@ class soEventPresenter {
 #endif
         mgr = soEventSystem::getInstance()->getManager(m_manageID);
 #else
-#ifdef FT_OUTSIDE_EVENT_PRESENTER_UNIT
+#ifdef SO_EVENT_PRESENTER_UNIT_ID_ACCESSOR
         // BYTES (opt-in): where one notify function is inlined into another, the unit ID is read through the accessor.
         s16 uid = getPresenterUnitId();
 #else
