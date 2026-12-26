@@ -3172,7 +3172,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/ai/ai_input.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ai/ai_stat.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ai/ai_param.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/ai/ai_act_wait_220150.cpp"),
+            Object(Matching, "mo_melee/sora_melee/ai/ai_act_wait_220150.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ai/ai_act.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ai/ai_weapon.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ai/ai_enemy.cpp"),
