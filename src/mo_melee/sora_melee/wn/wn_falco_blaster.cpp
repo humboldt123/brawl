@@ -32,6 +32,10 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 // Registers the Falco Blaster article class (kind 35) in the class info table during static initialization.
 wnClassInfoImpl<35, wnFalcoBlaster, wnFalcoBlasterData> g_wnFalcoBlasterClassInfo;
 
+// BYTES: the original emits the weapon builder destructor right after the article constructor, before the destructors it
+// calls (the explicit instantiation fixes its point of instantiation, as in the Zero Suit paralyzer unit).
+template wnWeaponBuilder<wnFalcoBlasterModuleAccesserBuildConfig>::~wnWeaponBuilder();
+
 wnFalcoBlaster::wnFalcoBlaster(s32 articleId, const wnArticleBuildInfo& info, const wnFalcoBlasterData* data) :
     wnWeaponBuilder<wnFalcoBlasterModuleAccesserBuildConfig>(
         "FalcoBlaster", articleId, info,

@@ -32,6 +32,10 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 // Registers the Wolf Blaster article class (kind 38) in the class info table during static initialization.
 wnClassInfoImpl<38, wnWolfBlaster, wnWolfBlasterData> g_wnWolfBlasterClassInfo;
 
+// BYTES: the original emits the weapon builder destructor right after the article constructor, before the destructors it
+// calls (the explicit instantiation fixes its point of instantiation, as in the Zero Suit paralyzer unit).
+template wnWeaponBuilder<wnWolfBlasterModuleAccesserBuildConfig>::~wnWeaponBuilder();
+
 wnWolfBlaster::wnWolfBlaster(s32 articleId, const wnArticleBuildInfo& info, const wnWolfBlasterData* data) :
     wnWeaponBuilder<wnWolfBlasterModuleAccesserBuildConfig>(
         "WolfBlaster", articleId, info,
