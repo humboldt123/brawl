@@ -8,6 +8,7 @@ class Vec2f;
 
 class ftPurinStatusUniqProcessSpecialNStart : public soStatusUniqProcess {
 public:
+    ftPurinStatusUniqProcessSpecialNStart() { }
     void checkStartTurn(soModuleAccesser*) __attribute__((never_inline));
     virtual ~ftPurinStatusUniqProcessSpecialNStart();
     virtual void initStatus(soModuleAccesser*);

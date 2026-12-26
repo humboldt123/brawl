@@ -36,7 +36,7 @@ public:
 };
 static_assert(sizeof(ftKineticEnergyMotion) == 0x50, "Motion energy extent");
 
-#ifndef FT_KINETIC_ENERGY_CONTROLLER_LAST
+#if !defined(FT_KINETIC_ENERGY_CONTROLLER_LAST) && !defined(FT_KINETIC_ENERGY_CONTROLLER_AFTER_STOP)
 // MATCH-ONLY: declaration order keeps shared controller RTTI before motion RTTI.
 #include <ft/ft_kinetic_energy_controller.h>
 #endif
@@ -71,6 +71,11 @@ public:
     virtual ~ftKineticEnergyDamage() { }
 #endif
 };
+
+#ifdef FT_KINETIC_ENERGY_CONTROLLER_AFTER_STOP
+// BYTES: Rollout emits the type info as gravity, controller, stop, i.e. defines the controller between the other two.
+#include <ft/ft_kinetic_energy_controller.h>
+#endif
 
 // The gravity energy has its own header: a unit whose original defined it ahead of soKineticEnergyNormal (the order of
 // its type-info objects in .data shows it) includes that header first.
