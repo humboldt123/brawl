@@ -444,8 +444,8 @@ public:
     virtual void* getGimmickData() { return m_gimmickData; }
     virtual void changeNodeAnim(u32 chrIndex, u32 modelAnimIndex);
     virtual void createFadeVisibleProduction(float unk);
-    virtual void createSoundEffectVisibleProductionForExcel(u32 unk1, u32 unk2, u32 unk3);
-    virtual void createEffectVisibleProductionForExcel(SimpleEffectData* simpleEffectData, u32* visProdIndexPtr, grVisibleProduction* visProds[]);
+    virtual void createSoundEffectVisibleProductionForExcel(const SimpleEffectData* simpleSEData, const u32& visProdIndex, grVisibleProduction* visProds[]);
+    virtual void createEffectVisibleProductionForExcel(const SimpleEffectData* simpleEffectData, const u32& visProdIndex, grVisibleProduction* visProds[]);
     virtual void setSimpleEffectVisibleProduction();        // TODO
     virtual void dbDispInvalidatedByCameraClippingSphere(); // TODO
     virtual void setTransparency(u32 unk1, u32 unk2);

@@ -55,7 +55,7 @@ struct Obj {
 
 // HYPOTHESIS: this is the unit's create. The class form (new with the header's constructor) drops the store of the base
 // vtable that the original keeps, so the function stays spelled out here.
-extern "C" Obj* create__30grVisibleProductionSoundEffectFP9grGimmickPQ29grGimmick16SimpleEffectData(int arg0, const Input* arg1) {
+extern "C" Obj* create__30grVisibleProductionSoundEffectFP9grGimmickPCQ29grGimmick16SimpleEffectData(int arg0, const Input* arg1) {
     Obj* obj = (Obj*)__nw__FUlQ25Heaps8HeapType(0x3C, 15);
     if (obj) {
         *(void**)obj = __vt__19grVisibleProduction;

@@ -6,15 +6,6 @@
 #include <gf/gf_model.h>
 #include <gr/gr_visible_production_material_motion.h>
 
-// HYPOTHESIS: the start indices into the two visible-production arrays for the sound and effect productions (the
-// first objects of the unit's .data, as in grAdventureMotionGround).
-// MATCH-ONLY: the zero-initialized ones live in .data in the original, which pools all four.
-#pragma section ".data" ".data"
-__declspec(section ".data") static u32 sSEProductionIndex0 = 0;
-__declspec(section ".data") static u32 sSEProductionIndex1 = 0;
-static u32 sEffectProductionIndex0 = 4;
-static u32 sEffectProductionIndex1 = 4;
-
 grAdventureMove4Ground* grAdventureMove4Ground::create(s16 mdlIndex, const char* taskName) {
     grAdventureMove4Ground* ground = new (Heaps::StageInstance) grAdventureMove4Ground(taskName);
     if (ground != NULL) {
@@ -114,10 +105,10 @@ void grAdventureMove4Ground::startup(gfArchive* data, u32 unk1, gfSceneRoot::Lay
     }
     m_gimmickMotionPath = m_motionPaths[0];
     createIsValidTrigger(&m_data->m_validTrigger);
-    createSoundEffectVisibleProductionForExcel((u32)m_data->m_seProduction0, (u32)&sSEProductionIndex0, (u32)&m_visibleProductions[0]);
-    createSoundEffectVisibleProductionForExcel((u32)m_data->m_seProduction1, (u32)&sSEProductionIndex1, (u32)&m_visibleProductions[10]);
-    createEffectVisibleProductionForExcel(m_data->m_effectProduction0, &sEffectProductionIndex0, &m_visibleProductions[0]);
-    createEffectVisibleProductionForExcel(m_data->m_effectProduction1, &sEffectProductionIndex1, &m_visibleProductions[10]);
+    createSoundEffectVisibleProductionForExcel(m_data->m_seProduction0, 0, &m_visibleProductions[0]);
+    createSoundEffectVisibleProductionForExcel(m_data->m_seProduction1, 0, &m_visibleProductions[10]);
+    createEffectVisibleProductionForExcel(m_data->m_effectProduction0, 4, &m_visibleProductions[0]);
+    createEffectVisibleProductionForExcel(m_data->m_effectProduction1, 4, &m_visibleProductions[10]);
     if (m_data->m_productionFlags & 1) {
         u32 animIndex = m_data->m_matAnimIndex;
         m_visibleProductions[9] = grVisibleProductionMaterialMotion::create(m_sceneModels[0], m_modelAnims[0], &animIndex);

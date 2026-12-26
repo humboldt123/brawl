@@ -18,10 +18,10 @@ public:
     s32 m_soundHandle;          // 0x38
 
     // HYPOTHESIS: the sound id and start frame come from the same record as the effect productions.
-    grVisibleProductionSoundEffect(grGimmick* ground, grGimmick::SimpleEffectData* data) : m_ground(ground), m_soundId((SndID)data->m_id), m_startFrame(data->m_repeatFrame), m_pos(Vec3f(0.0f, 0.0f, 0.0f)), m_frame(0.0f), m_started(false), m_soundHandle(-1) {
+    grVisibleProductionSoundEffect(grGimmick* ground, const grGimmick::SimpleEffectData* data) : m_ground(ground), m_soundId((SndID)data->m_id), m_startFrame(data->m_repeatFrame), m_pos(Vec3f(0.0f, 0.0f, 0.0f)), m_frame(0.0f), m_started(false), m_soundHandle(-1) {
         initialize();
     }
-    static grVisibleProductionSoundEffect* create(grGimmick* ground, grGimmick::SimpleEffectData* data);
+    static grVisibleProductionSoundEffect* create(grGimmick* ground, const grGimmick::SimpleEffectData* data);
     virtual void initialize();
     virtual void remove();
     virtual void productFlowStandby();

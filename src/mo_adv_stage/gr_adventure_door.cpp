@@ -81,7 +81,7 @@ void grAdventureDoor::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType 
     setRot(&pos);
     SimpleEffectData effect;
     createSimpleEffectData(&effect, 0x103001D, "effect_locator");
-    createEffectVisibleProductionForExcel(&effect, &sEffectProductionIndex, m_visibleProductions);
+    createEffectVisibleProductionForExcel(&effect, sEffectProductionIndex, m_visibleProductions);
     createIsValidTrigger(&m_data->m_validTrigger);
     if (m_data->m_doorType == 5) {
         createEffectWork(1);

@@ -15,7 +15,6 @@ extern "C" {
     void fn_27_235514(stObsTriggerSquareWindCB* windCB, grGimmickWindData2nd* wnd, s32 p2);
 
 
-    extern char lbl_27_data_4BCF8[];
     void* __dynamic_cast(void* ptr, long vtblOffset, const void* target, const void* source, int isRef);
 
 } // extern "C"
@@ -683,7 +682,7 @@ void stTrigger::setValidCallback(gfCallBack* cb) {
         *(gfCallBack**)last = cb;
         return;
     }
-    *(gfCallBack**)((u8*)this + 0x20) = (gfCallBack*)__dynamic_cast(cb, 4, lbl_27_data_4BCF8, &__RTTI__10gfCallBack, 0);
+    *(gfCallBack**)((u8*)this + 0x20) = (gfCallBack*)__dynamic_cast(cb, 4, &__RTTI__11stTriggerCB, &__RTTI__10gfCallBack, 0);
 }
 
 void stTrigger::setKeyAreaTrigger(stGimmickAreaData* areaData, Vec2f pos) {
@@ -984,7 +983,7 @@ setBeltConveyorTrigger__9stTriggerFP25grGimmickBeltConveyorData(
 namespace jj_2340A0 {
 extern "C" void* __dynamic_cast(void*, long, const void*, const void*, short);
 extern "C" char __RTTI__20stActTriggerEnemyPop[];
-extern "C" char lbl_27_data_4BCF8[];
+extern "C" char __RTTI__11stTriggerCB[];
 extern "C" char __RTTI__10gfCallBack[];
 
 struct Node { Node* next; int pad; int type; };
@@ -994,17 +993,17 @@ extern "C" int fn_27_2340A0(Object* self) {
     Node* node = self->first;
     if (node) {
         while (node) {
-            if (node->type == 9 && !*(unsigned char*)((char*)__dynamic_cast(node, 4, __RTTI__20stActTriggerEnemyPop, lbl_27_data_4BCF8, 0) + 0xb1))
+            if (node->type == 9 && !*(unsigned char*)((char*)__dynamic_cast(node, 4, __RTTI__20stActTriggerEnemyPop, __RTTI__11stTriggerCB, 0) + 0xb1))
                 return 0;
-            node = (Node*)__dynamic_cast(node->next, 4, lbl_27_data_4BCF8, __RTTI__10gfCallBack, 0);
+            node = (Node*)__dynamic_cast(node->next, 4, __RTTI__11stTriggerCB, __RTTI__10gfCallBack, 0);
         }
     }
     node = self->second;
     if (node) {
         while (node) {
-            if (node->type == 9 && !*(unsigned char*)((char*)__dynamic_cast(node, 4, __RTTI__20stActTriggerEnemyPop, lbl_27_data_4BCF8, 0) + 0xb1))
+            if (node->type == 9 && !*(unsigned char*)((char*)__dynamic_cast(node, 4, __RTTI__20stActTriggerEnemyPop, __RTTI__11stTriggerCB, 0) + 0xb1))
                 return 0;
-            node = (Node*)__dynamic_cast(node->next, 4, lbl_27_data_4BCF8, __RTTI__10gfCallBack, 0);
+            node = (Node*)__dynamic_cast(node->next, 4, __RTTI__11stTriggerCB, __RTTI__10gfCallBack, 0);
         }
     }
     return 1;

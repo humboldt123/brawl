@@ -122,7 +122,7 @@ void grAdventureBarrelCannon::startup(gfArchive* data, u32 unk1, gfSceneRoot::La
     setBlockSoundEffect(this, 0, 0x225D);
     setBlockSoundEffect(this, 1, 0x225E);
     createSimpleEffectData(&effect, 0x1030006, "effect_locator");
-    createEffectVisibleProductionForExcel(&effect, &sEffectProductionIndex, m_visibleProductions);
+    createEffectVisibleProductionForExcel(&effect, sEffectProductionIndex, m_visibleProductions);
     makeCalcuCallback(1, Heaps::StageInstance);
     setCalcuCallbackRoot(3);
     Vec3f pos(m_data->m_pos.m_x, m_data->m_pos.m_y, 0.0f);

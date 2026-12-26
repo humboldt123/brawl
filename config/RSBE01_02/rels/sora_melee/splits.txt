@@ -11889,6 +11889,9 @@ mo_melee/sora_melee/gr/gr_adventure_move_ground.cpp:
 mo_melee/sora_melee/gr/gr_adventure_motion_ground.cpp:
 	.text       start:0x00272CF0 end:0x00274078
 	.ctors      start:0x00000310 end:0x00000314
+	.rodata     start:0x000044C8 end:0x000044D8
+	.data       start:0x00058380 end:0x00058910
+	.bss        start:0x00006150 end:0x00006280
 
 mo_melee/sora_melee/gr/gr_gimmick_warpzone.cpp:
 	.text       start:0x00274078 end:0x00274650

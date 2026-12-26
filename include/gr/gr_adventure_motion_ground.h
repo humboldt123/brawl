@@ -32,9 +32,9 @@ struct grGimmickMotionGroundData {
     u8 m_matAnimIndex;                                // 0x3F
     grAdventureMotionGroundSEData m_defaultSE[3];     // 0x40
     grAdventureMotionGroundSEData m_defaultEffect[3]; // 0x64
-    u8 m_seProduction0[0x24];                         // 0x88
+    grGimmick::SimpleEffectData m_seProduction0[3];  // 0x88
     grGimmick::SimpleEffectData m_effectProduction0[3]; // 0xAC
-    u8 m_seProduction1[0x24];                         // 0xD0
+    grGimmick::SimpleEffectData m_seProduction1[3];  // 0xD0
     grGimmick::SimpleEffectData m_effectProduction1[3]; // 0xF4
     grAdventureMotionGroundSEData m_moveSE[5];        // 0x118
     grAdventureMotionGroundSEData m_moveEffect[5];    // 0x154

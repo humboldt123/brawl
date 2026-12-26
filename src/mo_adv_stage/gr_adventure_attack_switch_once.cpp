@@ -30,7 +30,7 @@ void grAdventureAttackSwitchOnce::setSimpleEffectVisibleProduction() {
     static u32 visibleProductionIndex = 4;
     SimpleEffectData simpleEffectData;
     createSimpleEffectData(&simpleEffectData, 0x103001F, "effect_locator");
-    createEffectVisibleProductionForExcel(&simpleEffectData, &visibleProductionIndex, m_visibleProductions);
+    createEffectVisibleProductionForExcel(&simpleEffectData, visibleProductionIndex, m_visibleProductions);
 }
 
 void grAdventureAttackSwitchOnce::setInitializeFlag() {

@@ -9,6 +9,7 @@
 #include <gr/gr_gimmick_motion_path.h>
 #include <gr/gr_visible_production_effect.h>
 #include <gr/gr_visible_production_fade.h>
+#include <gr/gr_visible_production_sound_effect.h>
 #include <cm/cm_camera_controller.h>
 #include <gf/gf_camera.h>
 #include <st/st_trigger_actor_common.h>
@@ -124,27 +125,15 @@ void grGimmick::createFadeVisibleProduction(float length) {
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_26A664 {
-
-struct SimpleSoundData {
-    u32 id;
-    u16 repeatFrame;
-};
-
-extern "C" grVisibleProduction* create__30grVisibleProductionSoundEffectFP9grGimmickPQ29grGimmick16SimpleEffectData(grGimmick* owner, const SimpleSoundData* data);
-
-extern "C" void createSoundEffectVisibleProductionForExcel__9grGimmickFUlUlUl(
-    grGimmick* owner, const SimpleSoundData* data, const u32* index, grVisibleProduction** outputs) {
-    if (data->id != 0xFFFFFFFFUL) {
-        outputs[*index] = create__30grVisibleProductionSoundEffectFP9grGimmickPQ29grGimmick16SimpleEffectData(owner, data);
+void grGimmick::createSoundEffectVisibleProductionForExcel(const SimpleEffectData* simpleSEData, const u32& visProdIndex, grVisibleProduction* visProds[]) {
+    if (static_cast<u32>(simpleSEData->m_id) != 0xFFFFFFFF) {
+        visProds[visProdIndex] = grVisibleProductionSoundEffect::create(this, simpleSEData);
     }
 }
-}
 
-void grGimmick::createEffectVisibleProductionForExcel(SimpleEffectData* simpleEffectData, u32* visProdIndexPtr, grVisibleProduction* visProds[]) {
+void grGimmick::createEffectVisibleProductionForExcel(const SimpleEffectData* simpleEffectData, const u32& visProdIndex, grVisibleProduction* visProds[]) {
     if (simpleEffectData->m_id != 0) {
-        visProds[*visProdIndexPtr] = grVisibleProductionEffect::create(this, simpleEffectData);
+        visProds[visProdIndex] = grVisibleProductionEffect::create(this, simpleEffectData);
     }
 }
 
@@ -152,7 +141,7 @@ void grGimmick::setSimpleEffectVisibleProduction() {
     static u32 visibleProductionIndex = 4;
     SimpleEffectData simpleEffectData;
     createSimpleEffectData(&simpleEffectData, 0x1030006, "effect_locator");
-    createEffectVisibleProductionForExcel(&simpleEffectData, &visibleProductionIndex, m_visibleProductions);
+    createEffectVisibleProductionForExcel(&simpleEffectData, visibleProductionIndex, m_visibleProductions);
 }
 
 void grGimmick::processUpdate() {

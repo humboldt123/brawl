@@ -10,15 +10,6 @@
 #include <sora_adv_stage/gr_gimmick_block.h>
 #include <st/st_trigger_actor_common.h>
 
-// HYPOTHESIS: the start indices into the two visible-production arrays for the sound and effect productions (the
-// first objects of the unit's .data, as in grAdventureMotionGround).
-// MATCH-ONLY: the zero-initialized ones live in .data in the original, which pools all four.
-#pragma section ".data" ".data"
-__declspec(section ".data") static u32 sSEProductionIndex0 = 0;
-__declspec(section ".data") static u32 sSEProductionIndex1 = 0;
-static u32 sEffectProductionIndex0 = 4;
-static u32 sEffectProductionIndex1 = 4;
-
 grAdventureShutter* grAdventureShutter::create(s16 mdlIndex, const char* taskName) {
     grAdventureShutter* ground = new (Heaps::StageInstance) grAdventureShutter(taskName);
     if (ground != NULL) {
@@ -59,10 +50,10 @@ void grAdventureShutter::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerTy
         }
     }
     createIsValidTrigger(&m_shutterData->m_isValidTrigger);
-    createSoundEffectVisibleProductionForExcel((u32)m_shutterData->m_seProduction0, (u32)&sSEProductionIndex0, (u32)&m_visibleProductions[0]);
-    createSoundEffectVisibleProductionForExcel((u32)m_shutterData->m_seProduction1, (u32)&sSEProductionIndex1, (u32)&m_visibleProductions[10]);
-    createEffectVisibleProductionForExcel(m_shutterData->m_effectProduction0, &sEffectProductionIndex0, &m_visibleProductions[0]);
-    createEffectVisibleProductionForExcel(m_shutterData->m_effectProduction1, &sEffectProductionIndex1, &m_visibleProductions[10]);
+    createSoundEffectVisibleProductionForExcel(m_shutterData->m_seProduction0, 0, &m_visibleProductions[0]);
+    createSoundEffectVisibleProductionForExcel(m_shutterData->m_seProduction1, 0, &m_visibleProductions[10]);
+    createEffectVisibleProductionForExcel(m_shutterData->m_effectProduction0, 4, &m_visibleProductions[0]);
+    createEffectVisibleProductionForExcel(m_shutterData->m_effectProduction1, 4, &m_visibleProductions[10]);
     if (m_gimmickMotionPath != NULL && m_shutterData->m_motionTrigger.m_triggerId != 0) {
         stTrigger* trigger = g_stTriggerMng->createTrigger(Gimmick::Area_MotionPath, &m_shutterData->m_motionTrigger);
         trigger->setUnValidEdgeCallback(new (Heaps::StageInstance) stActTriggerMotionPathMoveStart(m_gimmickMotionPath, -m_shutterData->m_returnRatio));
