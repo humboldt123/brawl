@@ -124,7 +124,7 @@ void soModuleAccesser::dir_decide() {
             tilt = -tilt;
         }
         float range = tiltMax - tiltMin;
-        float angle = 0.0174533f * (tilt * getConstantFloatKirby(0xfa2) / range);
+        float angle = 0.017453292f * (tilt * getConstantFloatKirby(0xfa2) / range);
         float lr = getPostureModule().getLr();
         float speed = getConstantFloatKirby(0xfa3);
         Vec2f horizontal(cosf(angle), 0.0f);
