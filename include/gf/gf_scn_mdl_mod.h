@@ -34,6 +34,13 @@ public:
     void CalcSkinning_LC();
     virtual void G3dProc(u32 task, u32 param, void* pInfo);
     void ScnMdlMod_G3DPROC_CALC_VIEW(u32 param, const nw4r::math::MTX34* pCamera);
+#else
+    // HYPOTHESIS: a ScnMdl::NewFunc, so its callers see the base class (soModelModuleImpl passes it to ScnMdl::Construct).
+    static nw4r::g3d::ScnMdl* NewScnMdlMod(u8* pBuffer, MEMAllocator* pAllocator, nw4r::g3d::ResMdl mdl, nw4r::math::MTX34* pWorldMtxArray,
+                                           u32* pWorldMtxAttribArray, nw4r::math::MTX34* pViewPosMtxArray, nw4r::math::MTX33* pViewNrmMtxArray,
+                                           nw4r::math::MTX34* pViewTexMtxArray, int numView, int numViewMtx,
+                                           nw4r::g3d::DrawResMdlReplacement* pReplacement, u32* pMatBufferDirtyFlag, int unk);
+    void CalcSkinning_LC();
 #endif
     void EnableNodeFlag(s8* flags, u32 nodeId);
     void EnableNodeFlag(s8* flags, u32* nodeIds, int numNodeIds);

@@ -12,6 +12,7 @@ class ftKoopaTransactor : public ftKirbyCopyAbilityProcess {
 public:
     ftKoopaTransactor();
     virtual ~ftKoopaTransactor();
+    static ftKoopaTransactor* getInstance(); // HYPOTHESIS: the accessor's name; inline in the fighter's unit (its static is a weak object there)
     virtual void init(soModuleAccesser* moduleAccesser);
     virtual void exit(soModuleAccesser* moduleAccesser);
     virtual void processUpdate(soModuleAccesser* moduleAccesser);

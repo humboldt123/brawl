@@ -13,7 +13,8 @@
 #include <types.h>
 
 class soModuleAccesser;
-struct soCollisionShieldPartUnit;
+class newCollision;
+class soModelModule;
 
 struct soCollisionHitData {
     enum Height {
@@ -60,7 +61,7 @@ class soCollisionHitPart {
     soCollisionHitData m_hitData;
     soArrayVector<clTarget, 6> m_clTargetArrayVector;
     char _0x64;
-    bool m_isUpdated; // HYPOTHESIS: mirrors soCollisionShieldPartUnit::m_isUpdated
+    bool m_isUpdated; // HYPOTHESIS: mirrors newCollision::m_isActive
     char _0x66[2];
 
 public:
@@ -75,7 +76,7 @@ public:
     soCollisionHitPart(soCollision::Category selfCategory, u32 opponentCategory);
     ~soCollisionHitPart();
     // HYPOTHESIS: names and parameter meanings are guesses (the linker map leaves these two unnamed).
-    bool update(soModuleAccesser* moduleAccesser, soCollisionShieldPartUnit* unit, int minStatus, u32 situation,
+    bool update(soModelModule* modelModule, newCollision* collision, int minStatus, u32 situation,
                 u32 arg, u32 situationMask, float scale);
     int getNodeIndex();
 };

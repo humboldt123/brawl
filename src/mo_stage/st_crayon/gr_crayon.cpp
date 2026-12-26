@@ -11,7 +11,7 @@
 #include <st_crayon/gr_crayon_anim.h>
 
 // ResNode_SetScale (main, unnamed name in the SDK part of the symbols)
-extern "C" void ResNode_SetScale__FPQ34nw4r3g3d7ResNodefff(nw4r::g3d::ResNode* node, float x, float y, float z);
+extern "C" void SetRotate__Q34nw4r3g3d7ResNodeFfff(nw4r::g3d::ResNode* node, float x, float y, float z);
 
 // MATCH-ONLY: deadstripped function that makes this unit emit Ground::setMdlIndex first (as in gr_dxbigblue.cpp)
 static void emitSetMdlIndex(grCrayon* ths, s32 mdlIndex) {
@@ -107,7 +107,7 @@ void grCrayon::setRotate(Vec3f* rotate, nw4r::g3d::ScnMdl* model, u32 nodeIndex)
     if (resMdl.IsValid()) {
         node = resMdl.GetResNode(nodeIndex);
         if (node.IsValid()) {
-            ResNode_SetScale__FPQ34nw4r3g3d7ResNodefff(&node, rotate->m_x, rotate->m_y, rotate->m_z);
+            SetRotate__Q34nw4r3g3d7ResNodeFfff(&node, rotate->m_x, rotate->m_y, rotate->m_z);
         }
     }
 }

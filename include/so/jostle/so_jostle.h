@@ -38,7 +38,7 @@ public:
     // TODO: clean up - give m_0x4 a real data type (the constructor stores it from an s32 argument).
     const float* getData() const { return reinterpret_cast<const float*>(m_0x4); }
 
-    soJostle(u8 priority, s32 arg);
+    soJostle(int priority, s32 arg);
     ~soJostle();
     void reset();
     void initLog();

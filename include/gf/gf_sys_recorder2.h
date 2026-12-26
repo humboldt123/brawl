@@ -88,12 +88,7 @@ class gfSRPermitRebootCallback : public gfReturnStatusCallback {
 public:
     bool m_canReturn; // 0x08
 
-    // HYPOTHESIS: the static initializer stores the gfReturnStatusCallback vtable first, so m_next is probably
-    // cleared by a base constructor that the shared header does not have.
-    gfSRPermitRebootCallback() {
-        m_next = NULL;
-        m_canReturn = true;
-    }
+    gfSRPermitRebootCallback() : m_canReturn(true) { }
     virtual bool returnStatus() const;
 };
 static_assert(sizeof(gfSRPermitRebootCallback) == 0xC, "Class is the wrong size!");

@@ -20,7 +20,7 @@
 #include <ph/ph_world.h>
 #include <ph/ph_actor.h>
 
-extern "C" u32 gmGetCoinNum();
+u32 gmGetCoinNum();
 
 namespace utility {
 template <class T>
@@ -338,7 +338,7 @@ public:
     nw4r::g3d::ScnMdl* m_unk2EC; // 0x2EC
     u32 m_unk2F0; // 0x2F0
     u32 m_unk2F4; // 0x2F4
-    u32 m_unk2F8[3]; // 0x2F8
+    nw4r::g3d::ResMdl m_unk2F8[3]; // HYPOTHESIS: resource handles: an inline constructor clears each // 0x2F8
     u32 m_unk304; // 0x304
     u32 m_unk308; // 0x308
     u32 m_unk30C; // 0x30C
@@ -369,7 +369,7 @@ public:
     float m_unk38C; // 0x38C
     Vec3f m_unk390; // 0x390
     u32 m_unk39C; // 0x39C
-    u32 m_unk3A0[4]; // 0x3A0
+    nw4r::g3d::ResMdl m_unk3A0[4]; // HYPOTHESIS: resource handles: an inline constructor clears each // 0x3A0
     nw4r::g3d::ScnMdl* m_enemyMdls[5][6]; // 0x3B0
     u8 m_enemyFlags[5][6]; // 0x428
     gfModelAnimation* m_enemyAnims[5][6]; // 0x448
@@ -467,6 +467,56 @@ void scCoinshooterDrawDownCallback::userProc() {
     if (lbl_20_bss_8 != NULL) {
         lbl_20_bss_8->notifyDrawDone();
     }
+}
+
+// HYPOTHESIS: the values are the rules of the game (frame counts, rates and chances); setCoinParam of the module
+// replaces most of them.
+csCoinshooter::csCoinshooter()
+    : gfTask("CoinShooter", gfTask::Category_CoinShooter, 14, 13, true), m_unk40(0), m_unk41(0), m_unk42(0),
+      m_unk43(0), m_unk44(0), m_unk45(0), m_unk46(0), m_unk47(0), m_unk48(0), m_unk4C(0), m_unk50(0), m_unk54(45),
+      m_unk58(0.0f), m_unk5C(0), m_unk60(0), m_unk64(0), m_unk68(0), m_unk6C(9), m_unk70(4), m_unk74(10), m_unk78(5),
+      m_unk7C(0), m_unk80(50.0f), m_unk84(1.0f), m_unk88(0.001f), m_unk8C(3600), m_unk90(7200), m_unk94(900),
+      m_unk98(1800), m_unk9C(30), m_unkA0(300), m_unkA4(1200), m_unkA8(0), m_unkA9(0), m_unkAC(0), m_unkB0(0),
+      m_unkB4(0), m_unkB8(0), m_unkBC(300), m_unkC0(900), m_unkC4(1.5f), m_unkC8(1.1f), m_unkCC(60), m_unkD0(60),
+      m_unkD4(10), m_unkD8(8), m_unkDC(6), m_unkE0(5), m_unkE4(4), m_unkE8(3), m_unkEC(1), m_unkF0(30), m_unkF4(180),
+      m_unkF8(900), m_unkFC(2400), m_unk100(2.5f), m_unk104(2.0f), m_unk108(3), m_unk109(10), m_unk10A(5), m_unk10B(3),
+      m_unk10C(1), m_unk10D(6), m_unk10E(10), m_unk10F(10), m_unk110(60), m_unk111(2), m_unk114(20), m_unk118(10),
+      m_unk11C(30), m_unk120(100), m_unk124(0), m_unk128(1), m_unk12C(0), m_unk12D(0), m_unk12E(0), m_unk12F(0),
+      m_unk130(0), m_unk131(0), m_unk132(0), m_unk133(0), m_unk134(1), m_unk135(1), m_unk136(1), m_unk137(1),
+      m_unk138(1), m_unk139(1), m_unk13A(1), m_unk13B(1), m_unk13C(3), m_unk140(3), m_unk144(3), m_unk148(3),
+      m_unk14C(3), m_unk150(3), m_unk154(3), m_unk158(3), m_unk15C(3), m_unk160(3), m_unk164(3), m_unk168(3),
+      m_unk16C(3), m_unk170(3), m_unk174(3), m_unk178(3), m_unk17C(20), m_unk17D(45), m_unk17E(20), m_unk17F(10),
+      m_unk180(3), m_unk181(2), m_unk182(5), m_unk183(50), m_unk184(0), m_unk188(1.5f), m_unk18C(25), m_unk18D(75),
+      m_unk18E(50), m_unk190(NULL), m_unk194(NULL), m_unk198(0), m_unk19C(0), m_groupFilter(), m_unk23C(0.0f),
+      m_unk240(0), m_path2D0(NULL), m_unk2D4(0), m_unk2D8(0), m_unk2EC(NULL), m_unk2F0(0), m_unk2F4(0), m_unk304(0),
+      m_unk308(0), m_unk30C(0), m_unk310(NULL), m_unk314(0), m_unk318(0), m_unk31C(0), m_unk334(0), m_unk338(0),
+      m_unk35B(0), m_unk35C(0), m_unk35D(3), m_unk360(0), m_unk364(Vec3f(0.0f, 0.0f, 0.0f)), m_unk370(0), m_unk371(0),
+      m_unk378(0), m_unk37C(600), m_unk380(-1), m_unk384(-1), m_unk390(1.0f, 0.4f, 0.04f), m_unk39C(0), m_module(NULL),
+      m_coins(0), m_figures(0), m_enemies(0), m_missiles(0) {
+    m_unk2DC = 0;
+    m_unk2E0 = 0;
+    m_unk2E4 = 0;
+    m_unk2E8 = 0;
+    for (int i = 0; i < 3; i++) {
+        m_unk358[i] = 0;
+        m_unk33C[i] = 0;
+        m_unk340[i] = 0;
+    }
+    for (int i = 0; i < 5; i++) {
+        m_unk320[i] = 0;
+        for (int j = 0; j < 6; j++) {
+            m_enemyFlags[i][j] = 0;
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        for (int j = 0; j < 7; j++) {
+            m_paths[i][j] = NULL;
+        }
+    }
+    m_unk68 = gmGetCoinNum() / 10;
+    m_unk388 = 0;
+    m_unk38C = 0.0f;
+    g_gfApplication->m_114.add(&lbl_20_bss_18);
 }
 
 csCoinshooter::~csCoinshooter() {
@@ -704,6 +754,71 @@ void csCoinshooter::setMissile1stParam(csMissile* missile) {
         m_unk370 = m_unk10D + randi(m_unk10E - m_unk10D);
     }
     missile->setMissileFirstPosition(0);
+}
+
+// Picks the kind and the path of the next enemy and puts it at the start.
+void csCoinshooter::setEnemy1stParam(csEnemy* enemy) {
+    enemy->m_unk4C = 2;
+    if (enemy->m_kind == 4) {
+        enemy->m_kind = randi(4);
+    } else {
+        if (m_unk64 != 0) {
+            if (m_unkB4 != 0) {
+                enemy->m_kind = randi(4);
+            } else {
+                int kind = randi(7);
+                if (kind >= 5) {
+                    enemy->m_kind = 4;
+                } else {
+                    enemy->m_kind = kind;
+                }
+            }
+        } else {
+            enemy->m_kind = randi(5);
+            if (enemy->m_kind == 4 && randi(10) < 3) {
+                enemy->m_kind = randi(4);
+            }
+        }
+        enemy->m_unk60 = 1.0f;
+        if (enemy->m_kind == 4 && randi(10) < 6) {
+            enemy->m_unk60 = 2.5f;
+        }
+    }
+    enemy->m_pathIdx = randi(lbl_20_data_44C[enemy->m_kind]);
+    if (enemy->m_kind == 2 && enemy->m_pathIdx >= 3) {
+        enemy->m_unk68 = 50.0f * randf() - 25.0f;
+        enemy->m_unk6C = 0.0f;
+    } else {
+        enemy->m_unk68 = 0.0f;
+        enemy->m_unk6C = 0.0f;
+    }
+    enemy->m_unk58 = 0;
+    enemy->m_unk5C = 0.0f;
+    enemy->m_state = 0;
+    enemy->m_unk48 = static_cast<u32>(m_unkF0 + randi(m_unkF4 - m_unkF0));
+    switch (enemy->m_kind) {
+    case 0:
+        enemy->m_unk40 = m_unk12D;
+        break;
+    case 1:
+        enemy->m_unk40 = m_unk12C;
+        break;
+    case 2:
+        enemy->m_unk40 = m_unk12E;
+        break;
+    case 3:
+        enemy->m_unk40 = m_unk12F;
+        break;
+    case 4:
+        enemy->m_unk40 = 0;
+        break;
+    default:
+        enemy->m_unk40 = m_unk12C;
+        break;
+    }
+    enemy->m_pos34.m_x = 90.0f;
+    enemy->m_pos34.m_y = -100.0f;
+    enemy->m_pos34.m_z = -130.0f;
 }
 
 void csCoinshooter::restartEnemy() {

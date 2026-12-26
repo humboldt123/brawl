@@ -24,8 +24,15 @@ static inline hkReal hkVector4_sqrtInverse(hkReal x) {
         u32 bits = 0x7f800000;
         return *(hkReal*)&bits;
     }
+#ifdef HK_VECTOR4_PLAIN_OPERANDS
+    // BYTES: opt-in; the coin shooter is built without contracted operations and shows a plain subtraction from three.
+    double estimate = __frsqrte(x);
+    hkReal r = (hkReal)estimate;
+    return (0.5f * r) * (3.0f - r * (x * r));
+#else
     hkReal r = (hkReal)__frsqrte(x);
     return (0.5f * r) * -(r * (x * r) - 3.0f);
+#endif
 }
 
 // 16-byte aligned 4-float vector (x, y, z, w). Layout from the hk*Class reflection units.
@@ -36,8 +43,10 @@ struct hkVector4 {
     hkReal z; // 0x08
     hkReal w; // 0x0C
 
+#ifndef HK_VECTOR4_OUTLINE_SETMUL3
     hkVector4() {}
     hkVector4(hkReal xx, hkReal yy, hkReal zz, hkReal ww) { set(xx, yy, zz, ww); }
+#endif
 #ifdef HK_VECTOR4_XYZ_CTOR
     // HYPOTHESIS: a point constructor (w is cleared last). The aligned hkSimdReal parameter matters to the callers' code.
     hkVector4(hkSimdReal xx, hkReal yy, hkReal zz) { x = xx; y = yy; z = zz; w = 0.0f; }
@@ -77,7 +86,13 @@ struct hkVector4 {
         z = (hkReal)fabs(a.z);
         w = (hkReal)fabs(a.w);
     }
-    void setNeg3(const hkVector4& a) { set(-a.x, -a.y, -a.z, a.w); }
+    // BYTES: the lane form is the image's out-of-line copy (0x802DB848) and what the inlined flips need.
+    void setNeg3(const hkVector4& a) {
+        x = -a.x;
+        y = -a.y;
+        z = -a.z;
+        w = a.w;
+    }
     // Lane order x..w, like its out-of-line weak copy in hkSimulation.
     void setNeg4(const hkVector4& a) {
         x = -a.x;
@@ -97,18 +112,14 @@ struct hkVector4 {
         z = s * a.z;
         w = s * a.w;
     }
-    // Lane by lane, w last: the out-of-line weak copy in hkSimpleContactConstraintInfo.o.
+    // The three lanes are computed before the stores (this = a x b, w = 0). BYTES: this one body gives the out-of-line
+    // weak copy in hkSimpleContactConstraintInfo.o and the inlined copies in hkGsk, hkGskManifoldUtil,
+    // hkCollideTriangleUtil and hkContinuousGsk.
     void setCross(const hkVector4& a, const hkVector4& b) {
-        x = a.y * b.z - a.z * b.y;
-        y = a.z * b.x - a.x * b.z;
-        z = a.x * b.y - a.y * b.x;
-        w = 0.0f;
-    }
-    // TODO: clean up: the same product through set(); the near-miss callers in hkBoxMotion, hkBvTreeAgent,
-    // hkCollideTriangleUtil, hkMathUtil, hkMatrix3, hkRotation and hkTriangleShape score higher with it than with
-    // setCross. HYPOTHESIS: those callers really use another inline; the image only proves setCross above.
-    void setCrossLegacy(const hkVector4& a, const hkVector4& b) {
-        set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x, 0.0f);
+        hkReal nx = a.y * b.z - a.z * b.y;
+        hkReal ny = a.z * b.x - a.x * b.z;
+        hkReal nz = a.x * b.y - a.y * b.x;
+        set(nx, ny, nz, 0.0f);
     }
     // In place, lane order x..w (the out-of-line weak copy in hkSimpleContactConstraintInfo loads x first).
     void mul4(hkReal s) {
@@ -261,14 +272,40 @@ struct hkVector4 {
     hkSimdReal lengthSquared4() const { return dot3(*this) + w * w; }
     // 1 / (approximate reciprocal square root): the out-of-line copy in hkSimpleContactConstraintInfo.o.
     hkSimdReal length3() const { return 1.0f / hkVector4_sqrtInverse(lengthSquared3()); }
+    // 1 / length3 by the estimate and one Newton step, 0 for a zero vector. BYTES: the estimate stays a double local
+    // here (hkVector4_sqrtInverse rounds it at once). HYPOTHESIS: the name (public Havok SDK).
+    hkReal lengthInverse3() const {
+        hkReal lenSq = lengthSquared3();
+        if (lenSq) {
+            if (lenSq <= 0.0f) {
+                u32 bits = 0x7f800000;
+                return *(hkReal*)&bits;
+            }
+            double estimate = __frsqrte(lenSq);
+            hkReal r = (hkReal)estimate;
+            return (0.5f * r) * -(r * (lenSq * r) - 3.0f);
+        }
+        return 0.0f;
+    }
     // All four lanes are scaled; a zero vector stays zero (out-of-line copy in hkSimpleContactConstraintInfo.o).
     void normalize3() {
-        hkReal lenSq = lengthSquared3();
+#ifdef HK_VECTOR4_PLAIN_OPERANDS
+        // BYTES: opt-in, see hkVector4_sqrtInverse; here the estimate stays in one register.
         hkReal inv = 0.0f;
-        if (0.0f != lenSq) {
-            inv = hkVector4_sqrtInverse(lenSq);
+        hkReal lenSq = x * x + y * y + z * z;
+        if (lenSq != inv) {
+            if (lenSq <= 0.0f) {
+                u32 bits = 0x7f800000;
+                inv = *(hkReal*)&bits;
+            } else {
+                hkReal r = (hkReal)__frsqrte(lenSq);
+                inv = (0.5f * r) * (3.0f - r * (lenSq * r));
+            }
         }
         mul4(inv);
+#else
+        mul4(lengthInverse3());
+#endif
     }
 
     // Transforms by a rigid transform / rotation. Asm-verified in src/havok/hkVector4.cpp (once matched).

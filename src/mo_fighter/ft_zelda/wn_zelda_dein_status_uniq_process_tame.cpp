@@ -20,8 +20,8 @@ void wnZeldaDeinStatusUniqProcessTame::initStatus(soModuleAccesser* a) {
 }
 
 void wnZeldaDeinStatusUniqProcessTame::execStatus(soModuleAccesser* a) {
-    wnZeldaDeinKineticEnergyView& energy =
-        dynamic_cast<wnZeldaDeinKineticEnergyView&>(*a->getKineticModule().getEnergy(0));
+    wnKineticEnergyNormal& energy =
+        dynamic_cast<wnKineticEnergyNormal&>(*a->getKineticModule().getEnergy(0));
     // HYPOTHESIS: both speed components start from the rodata constant lbl_104_rodata_B0 (value unverified).
     float c = 0.0f;
     energy.m_speed = Vec2f(c, c);

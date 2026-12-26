@@ -35,7 +35,7 @@ public:
     virtual void removeItem(u32 index);
     virtual void removeAll();
     virtual void throwItem(float angle, float speed, float power, u32 index);
-    virtual void throwItem(float angle, float speed, float power, Vec2f* pos, u32 index);
+    virtual void throwItem(float angle, float speed, float power, Vec3f* offset, u32 index);
     virtual void dropItem(float, float, u32 index);
     virtual void useItem(u32 index);
     virtual void warpItem(Vec3f* pos, u32 index);

@@ -3,6 +3,10 @@
 #define SO_EVENT_OBSERVER_CTOR_EXTERN // BYTES: the search observer base calls the sora_melee constructor and initialize
 #define SO_COLLISION_SEARCH_OBSERVER_INLINE_CTOR // BYTES: the search observer's (manage id, priority) constructor is a weak copy in this unit
 #define WN_WEAPON_BUILDER
+#define SO_COLLISION_SEARCH_BUILDER_BYTE_CATEGORY // BYTES: the missile's builder hands the search category on as a byte
+#define SO_STATUS_SINGLETON_NULL_ARRAY // the status holder names the singleton null array (map name)
+#define WN_DAMAGE_TRANSACTOR_NULL_ACCESSOR // the null transactor's destructor record comes first in .bss
+#define WN_CONTROLLER_NULL_ARRAYS_FN // the clatter null array takes its .bss place before the controller one
 #define WN_SHARED_ARRAYS_1
 #define WN_ARTICLE_ANIMCMD_INT
 #define WN_KINETIC_GENERIC_BUILDER
@@ -40,16 +44,6 @@ namespace {
 struct SnakeNikitaEndEvent : soLinkEventArgs {
     explicit SnakeNikitaEndEvent(int eventKind) : soLinkEventArgs(eventKind) { }
 };
-}
-
-void wnSnakeNikitaMissile::setAutonomy() {
-    m_moduleAccesser->getWorkManageModule().onFlag(0x12000003);
-
-    if (m_moduleAccesser->getLinkModule().isLink(3) == true) {
-        // HYPOTHESIS: the enum names attribute 4 as unknown; its meaning is unverified.
-        m_moduleAccesser->getLinkModule().setAttribute(
-            3, soLinkConnection::Attribute_Reference_Parent_Unknown_4, false);
-    }
 }
 
 inline soKineticEnergyLocalNormal::soKineticEnergyLocalNormal(float angle, const Vec2f& speed, const Vec2f& accel,
@@ -393,5 +387,15 @@ void wnSnakeNikitaMissile::onDeactivate() {
             SnakeNikitaEndEvent event(0x839);
             m_moduleAccesser->getLinkModule().sendEventParents(3, event);
         }
+    }
+}
+
+void wnSnakeNikitaMissile::setAutonomy() {
+    m_moduleAccesser->getWorkManageModule().onFlag(0x12000003);
+
+    if (m_moduleAccesser->getLinkModule().isLink(3) == true) {
+        // HYPOTHESIS: the enum names attribute 4 as unknown; its meaning is unverified.
+        m_moduleAccesser->getLinkModule().setAttribute(
+            3, soLinkConnection::Attribute_Reference_Parent_Unknown_4, false);
     }
 }

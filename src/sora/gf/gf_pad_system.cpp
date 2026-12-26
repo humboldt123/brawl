@@ -137,20 +137,20 @@ void fn_801E74C8(int);
 void fn_80215E68();
 void WPADGetWorkMemorySize();
 void WPADRegisterAllocator(void* (*)(u32), u8 (*)(void*));
-void fn_80227E54();
-void fn_8022555C(int, int);
-void fn_80225570(int, float, float);
+void KPADInit();
+void KPADSetFSStickClamp(int, int);
+void KPADSetAccParam(int, float, float);
 int WPADIsDpdEnabled(int);
 void WPADControlDpd(int, int, int);
 void WPADSetConnectCallback(int, void (*)(int));
 void fn_80215FC4(PadStatusRaw*);
 void fn_80215C54(u32);
-int fn_80227728(int, KpadStatusRaw*, int);
+int KPADRead(int, KpadStatusRaw*, int);
 double fn_80400B44(float, float);
 void fn_802162A4(int, int);
 void WPADControlMotor(int, int);
-void fn_80228138(int);
-void fn_80228154(int);
+void KPADDisableDPD(int);
+void KPADEnableDPD(int);
 void WPADDisconnect(int);
 int WPADStartSimpleSync();
 void WPADSetSimpleSyncCallback(void (*)(int));
@@ -294,12 +294,12 @@ extern "C" void fn_80028B74(int chan) {
     }
     HomeMenuView* menu = (HomeMenuView*)g_gfHomeMenu;
     if (menu && isHomeMenuActive(menu)) {
-        fn_80228154(chan);
+        KPADEnableDPD(chan);
     } else {
-        fn_80228138(0);
-        fn_80228138(1);
-        fn_80228138(2);
-        fn_80228138(3);
+        KPADDisableDPD(0);
+        KPADDisableDPD(1);
+        KPADDisableDPD(2);
+        KPADDisableDPD(3);
     }
 }
 
@@ -352,10 +352,10 @@ gfPadSystem::gfPadSystem() {
     fn_80215E68();
     WPADGetWorkMemorySize();
     WPADRegisterAllocator(fn_80028808, fn_80028818);
-    fn_80227E54();
-    fn_8022555C(0, 0x7F);
+    KPADInit();
+    KPADSetFSStickClamp(0, 0x7F);
     for (int i = 0; i <= 3; i++) {
-        fn_80225570(i, 0.1f, 0.85f);
+        KPADSetAccParam(i, 0.1f, 0.85f);
     }
     if (WPADIsDpdEnabled(0)) {
         WPADControlDpd(0, 0, 0);
@@ -534,7 +534,7 @@ void gfPadSystem::updateLowWii(gfPadStatus* dest) {
     KpadStatusRaw* status = (KpadStatusRaw*)__alloca(sizeof(KpadStatusRaw) * 8);
     for (u16 i = 0; i < 4; i++) {
         gfPadStatus* pad = &dest[i];
-        int n = fn_80227728(i, status, 8);
+        int n = KPADRead(i, status, 8);
         u16* timer = &s_wiiRetryTimer[i];
         u8* count = &s_wiiRetryCount[i];
         if (n <= 0) {
@@ -837,7 +837,7 @@ void gfPadSystem::updateGame() {
     m_unkCounter++;
 }
 
-void gfPadSystem::maskMotor(u16 mask) {
+void gfPadSystem::maskMotor(u32 mask) {
     u32 m = m_motorMask & (u8)mask;
     if (m) {
         for (int i = 0; i < 8; i++) {

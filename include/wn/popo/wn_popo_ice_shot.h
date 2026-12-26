@@ -76,11 +76,16 @@ static_assert(sizeof(wnPopoIceShotParamAccesser) == 0x70, "Ice shot parameter ac
 typedef soTypeList<soInstancePoolInfo<soKineticEnergyNormal, 1, soKineticEnergyHolder, soKineticEnergyInitInfo<0, 1> >,
                    soTypeListNullType> wnPopoIceShotKineticEnergyTypeList;
 
-// HYPOTHESIS: the update helper's transactor carries no code of its own (the original updates the energy through the
-// shared energy update).
-class wnPopoIceShotKineticTransactor : public wnKineticTransactor { };
+// The ice shot's own kinetic modes (both bodies follow the article unit; not drafted yet).
+class wnPopoIceShotKineticTransactor {
+public:
+    static void changeKinetic(int kineticType, void* pools, soModuleAccesser* acc);
+    template <typename E>
+    static void updateEnergy(E* energy, soModuleAccesser* acc);
+};
 
-typedef soKineticTransactorInfo<wnKineticTransactor, wnPopoIceShotKineticTransactor, wnKineticTransactor, soKineticTransactHelper>
+// The mediator's RTTI string names the ice shot's transactor for both the change and the update.
+typedef soKineticTransactorInfo<wnPopoIceShotKineticTransactor, wnPopoIceShotKineticTransactor, wnKineticTransactor, soKineticTransactHelper>
     wnPopoIceShotKineticTransactorInfo;
 
 class wnPopoIceShotModuleAccesserBuildConfig : public wnCommonBuildConfig {

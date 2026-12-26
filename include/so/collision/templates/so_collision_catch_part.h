@@ -1,11 +1,14 @@
 #pragma once
 
 #include <StaticAssert.h>
+#include <mt/mt_vector.h>
 #include <so/collision/so_collision.h>
 #include <so/so_array.h>
 #include <types.h>
 
-struct soCollisionShieldPartUnit;
+class newCollision;
+namespace nw4r { namespace math { struct _MTX34; } }
+class soModelModule;
 
 // Layout verified by the array-copy methods and concrete-vector element stride.
 struct soCollisionCatchData {
@@ -44,7 +47,20 @@ public:
     s32 unk58;
 
 public:
+#ifdef SO_COLLISION_PART_ELEMENT_CTOR // the unit defines the out-of-line default constructor the array constructor calls
+    soCollisionCatchPart();
+#endif
+#ifdef SO_COLLISION_CATCH_PART_NATIVE // so_collision_catch_part.cpp, which defines them
+    soCollisionCatchPart(soCollision::Category category);
+    ~soCollisionCatchPart();
+#endif
     void reset();
-    void set(const soCollisionCatchData* data, soCollisionShieldPartUnit* unit);
+    void set(const soCollisionCatchData* data, newCollision* collision);
+    // HYPOTHESIS: parameters, modelled on soCollisionSearchPart. With explicit positions the shape is placed at them,
+    // otherwise at the model node.
+    bool update(soModelModule* modelModule, newCollision* collision, Vec3f* startPos, Vec3f* endPos, float scale);
+    bool renew(soModelModule* modelModule, newCollision* collision, float scale);
+    void initPos(soModelModule* modelModule, newCollision* collision, float scale);
+    void debugDisplay(nw4r::math::_MTX34* view, newCollision* collision);
 };
 static_assert(sizeof(soCollisionCatchPart) == 0x5C, "Class is wrong size!");

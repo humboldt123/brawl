@@ -30,46 +30,24 @@ static const int s_shootWalkMotionKinds[3] = { 0x153, 0x152, 0x151 };
 static const int s_shootWalkBackMotionKinds[3] = { 0x158, 0x157, 0x156 };
 
 static inline bool isShootAirStatus(soModuleAccesser* moduleAccesser, int status) {
-    bool result = false;
-    if (status == moduleAccesser->getWorkManageModule().getInt(0x20000008) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000009)) {
-        result = true;
-    }
-    return result;
+    return status == moduleAccesser->getWorkManageModule().getInt(0x20000008) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x20000009);
 }
 
 static inline bool isShootGroundStatus(soModuleAccesser* moduleAccesser, int status) {
-    bool result = false;
-    if (status == moduleAccesser->getWorkManageModule().getInt(0x20000001) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000002) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000004) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000003) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000005) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000006) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000007) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x2000000A) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x2000000B)) {
-        result = true;
-    }
-    return result;
+    return status == moduleAccesser->getWorkManageModule().getInt(0x20000001) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x20000002) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x20000004) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x20000003) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x20000005) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x20000006) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x20000007) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x2000000A) ||
+           status == moduleAccesser->getWorkManageModule().getInt(0x2000000B);
 }
 
 static inline bool isShootStatus(soModuleAccesser* moduleAccesser, int status) {
-    bool result = false;
-    if (status == moduleAccesser->getWorkManageModule().getInt(0x20000001) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000002) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000004) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000003) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000005) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000006) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000007) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x2000000A) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x2000000B) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000008) ||
-        status == moduleAccesser->getWorkManageModule().getInt(0x20000009)) {
-        result = true;
-    }
-    return result;
+    return isShootGroundStatus(moduleAccesser, status) || isShootAirStatus(moduleAccesser, status);
 }
 
 void ftStatusUniqProcessShoot::initShoot_Common(soModuleAccesser* moduleAccesser, int groundMotionKind,

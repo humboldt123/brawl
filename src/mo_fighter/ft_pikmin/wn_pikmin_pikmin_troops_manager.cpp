@@ -106,7 +106,7 @@ void wnPikminPikminTroopsManager::libertyPikminAll() {
     }
 }
 
-void wnPikminPikminTroopsManager::update(const soArrayFixed<wnPikminPikminOwnerInfo>* owners) {
+void wnPikminPikminTroopsManager::update(const soArrayFixed<wnPikminPikminOwnerInfo>* owners, soModuleAccesser*) {
     if (owners->isEmpty() == true) {
         return;
     }

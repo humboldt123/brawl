@@ -1,19 +1,16 @@
 #pragma once
 
 #include <StaticAssert.h>
+#include <gf/gf_collection_io.h>
 #include <gf/gf_file_io_handle.h>
 #include <mu/mu_collection_viewer.h>
+#include <sc/sc_replay.h>
 #include <ut/ut_list.h>
 
-// The scene of the replay browser (module sora_scene). HYPOTHESIS: the word at 0x360 is the position of the cursor.
-struct scReplay : scCollectionScene {
-    int m_cursor;                   // 0x360
-};
-
 // The information that a replay holds about the match it recorded (only what the browser reads is declared).
-// HYPOTHESIS: the names follow how the browser uses the fields.
-struct muReplayInfo {
-    u8 m_unk00[0x54];
+// HYPOTHESIS: the names follow how the browser uses the fields; the base follows from the summary of the file, whose
+// information (a gfCollSummaryCommon) the browser reads as this one.
+struct muReplayInfo : gfCollSummaryCommon {
     u8 m_gameMode;                  // 0x54 the kind of match (8: stock/time, 9 and 0x12: ..., 10 and 0x10: ...)
     u8 m_unk55;
     u8 m_charKind[4];               // 0x56 the character of each player
@@ -25,15 +22,8 @@ struct muReplayInfo {
     u8 m_unk96[2];
     u16 m_name[16];                 // 0x98 the name of a custom stage (UTF-16)
 };
-
-// What the collection hands out for a replay file: the information and the buffer it was read into.
-// HYPOTHESIS: the names follow how the browser uses the fields.
-struct muReplaySummary {
-    u8 m_unk00[0xC];
-    muReplayInfo* m_info;           // 0x0C
-    u8 m_unk10[4];
-    u8 m_isValid;                   // 0x14
-};
+static_assert(offsetof(muReplayInfo, m_gameMode) == 0x54, "Match kind offset");
+static_assert(offsetof(muReplayInfo, m_name) == 0x98, "Stage name offset");
 
 // The replay data that is read from a save section. HYPOTHESIS: the object is deleted through the virtual destructor at 0x08.
 class muReplayData {
@@ -52,7 +42,7 @@ class muReplayTask : public muCollectionViewer {
 public:
     class Work : public muCollectionViewer::Work {
     public:
-        Work();
+        Work(const char* name);
         virtual ~Work();
 
         scReplay* m_scene;                  // 0x1D0C the scene the menu belongs to
@@ -66,41 +56,25 @@ public:
     static muReplayTask* create(scReplay* scene);
 
     virtual ~muReplayTask();
-    virtual bool preLoad();
     virtual void loadResource();
     virtual void createModel();
-    virtual void initMsg();
+    virtual void initMsg(u32 num);
     virtual void getMineLabel(muCollectionMsgBuf* buf);
-    virtual void getNewLabel();
-    virtual u32 getCurFileID() const;
-    virtual muCollectionFileName getFileHandle(int index);
     virtual void addObjCore(void* obj);
     virtual void removeObjCore(void* obj);
-    virtual int getNumPic(int media) const;
-    virtual int getNumPanel(int media) const;
     virtual int dispThumbnail(MuObject* object, void* summary);
     virtual void dispPreviewCore(void* info);
     virtual void erasePreviewCore();
-    virtual void* getScnRoot();
+    virtual void* getScnRoot() const;
     virtual void setPanelStateCore(int state, int unk);
     virtual void cancelAndExit();
-    virtual void onDecided();
+    virtual void onDecided(int pad);
     virtual void controlExit();
     virtual void onPreCheckFinished();
     virtual void controlLoadStart();
     virtual void controlLoading();
     virtual void controlLoadFinish();
     virtual void onLoadFailed();
-    virtual void controlBrowsing();
-    virtual void controlBrowsingLoading();
-    virtual void controlPopUpStart();
-    virtual void controlPopUp();
-    virtual void controlPopUpCheckStart();
-    virtual void controlPopUpChecking();
-    virtual void controlNewDataStart();
-    virtual void controlNewDataChecking();
-    virtual void controlNewData();
-    virtual void controlNewDataExit();
 
     void setMelee();
     void dispPreviewStage(muReplayInfo* info);

@@ -26,6 +26,11 @@
 // Function bodies below are taken from https://github.com/jj-link/brawl.
 
 namespace hkMath {
+// Map name max2<f> (its out-of-line copy is the symbol max2f below).
+template <class T>
+inline T max2(T a, T b) {
+    return a > b ? a : b;
+}
 float max2f(float a, float b) {
     if (a > b) {
         return a;
@@ -62,46 +67,29 @@ extern "C" void fn_80292B24(int index, int channel, hkPoweredChainMotorInput_802
 }
 
 // hkPoweredChain_DisableMotorInMatrixRow_ThisConstraint (map name): for every motor axis flagged in the two-bit
-// fields, clears that column of the six rows at 0x60 in the matrix (and in the second matrix when requested) and
-// puts 1 on the diagonal of the first.
-// TODO: clean up (raw float views of the 6x4 blocks; 78.8%: the target adds the column offset to the matrix bases
-// each iteration where ours strength-reduces them to pointers)
-namespace hkPoweredChainDisableMotorThis {
-extern "C" const float lbl_805A3E00;
-extern "C" const float lbl_805A3E08;
-
-extern "C" void fn_8029211C(unsigned char* flags, signed char* both, float (*a)[4], float (*b)[4]) {
-    float* pa;
-    if (*flags != 0) {
-        float one = lbl_805A3E08;
-        float zero = lbl_805A3E00;
-        float* row = a[9];
-        for (int i = 0; i < 3; ++i, row += 4) {
-            if ((*flags >> (i << 1)) & 3) {
-                signed char b0 = *both; // read before the stores, as in the target
-                // TODO: clean up: byte-offset column pointers (the target keeps i * 4 as an index).
-                pa = (float*)((char*)a + i * 4);
-                pa[24] = zero;
-                pa[28] = zero;
-                pa[32] = zero;
-                pa[36] = zero;
-                pa[40] = zero;
-                pa[44] = zero;
-                row[i] = one;
-                if (b0) {
-                    float* pb = (float*)((char*)b + i * 4);
-                    pb[24] = zero;
-                    pb[28] = zero;
-                    pb[32] = zero;
-                    pb[36] = zero;
-                    pb[40] = zero;
-                    pb[44] = zero;
+// fields, clears that axis' row of the angular half in the matrix (and in the next constraint's matrix when there is
+// one) and puts 1 on the diagonal of the first.
+#include <havok/hkMatrix6.h>
+extern "C" void fn_8029211C(const hkPoweredChainMotorInput_80292B24& motors, hkBool hasNext, hkMatrix6& matrix,
+                            hkMatrix6& nextMatrix) {
+    if (motors.flags != 0) {
+        for (int i = 0; i < 3; i++) {
+            if ((motors.flags >> (i << 1)) & 3) {
+                hkVector4* columns = &matrix.m_m[1][0].m_col0; // the columns of blocks (1, 0) and (1, 1)
+                for (int j = 0; j < 6; j++) {
+                    columns[j](i) = 0.0f;
+                }
+                matrix.m_m[1][1].getColumn(i)(i) = 1.0f;
+                if (hasNext) {
+                    hkVector4* nextColumns = &nextMatrix.m_m[1][0].m_col0;
+                    for (int j = 0; j < 6; j++) {
+                        nextColumns[j](i) = 0.0f;
+                    }
                 }
             }
         }
     }
 }
-} // namespace hkPoweredChainDisableMotorThis
 
 // fn_802921B0: body from https://github.com/jj-link/brawl src/havok/fn_802921B0.cpp (namespaced; labels as in our symbols).
 #include <types.h>
@@ -512,31 +500,30 @@ struct Chain {
     hkPoweredChainMotorInput_80292B24* m_motors; // 0x24
     Vec8* m_velocities;                // 0x28 (entry i + 1 belongs to constraint i)
 };
-extern "C" const float lbl_805A3E00;
-extern "C" const float lbl_805A3E0C;
-
-extern "C" void fn_80293088(Chain* chain, int* constraintOut, int* axisOut, float* valueOut) {
-    Vec8 err;
+extern "C" void fn_80293088(const Chain* chain, int* constraintOut, int* axisOut, float* valueOut) {
+    const Vec8* velocities;
+    int worstConstraint;
+    int worstAxis;
+    int i;
+    i = chain->m_numConstraints - 1;
+    velocities = chain->m_velocities + 1;
+    Vec8 err __attribute__((aligned(16)));
     err.m_lin.setZero4();
     err.m_ang.setZero4();
-    float worst = lbl_805A3E00;
-    float scale = lbl_805A3E0C;
-    int worstConstraint = -1;
-    int worstAxis = -1;
-    for (int i = chain->m_numConstraints - 1; i >= 0; i--) {
-        Vec8 prod;
+    float worst = 0.0f;
+    worstConstraint = -1;
+    worstAxis = -1;
+    for (; i >= 0; i--) {
+        Vec8 prod __attribute__((aligned(16)));
         hkMatrix6SetMulV(*(hkVector8*)&prod, chain->m_entries[i].m_block, *(const hkVector8*)&err);
-        const Vec8& vel = chain->m_velocities[i + 1];
-        err.m_lin.setSub4(vel.m_lin, prod.m_lin);
-        err.m_ang.setSub4(vel.m_ang, prod.m_ang);
+        err.m_lin.setSub4(velocities[i].m_lin, prod.m_lin);
+        err.m_ang.setSub4(velocities[i].m_ang, prod.m_ang);
         for (int j = 0; j < 3; j++) {
-            hkPoweredChainMotorInput_80292B24* motor = &chain->m_motors[i];
-            if ((((int)motor->flags >> (j * 2)) & 3) == 0) {
-                float v = (&err.m_ang.x)[j];
-                hkPoweredChainMotorEntry_80292B24* e = &motor->entries[j];
-                float below = v - scale * e->a;
-                float above = scale * e->b - v;
-                float d = below > above ? below : above;
+            const hkPoweredChainMotorInput_80292B24& motor = chain->m_motors[i];
+            if (((motor.flags >> (j * 2)) & 3) == 0) {
+                const float v = err.m_ang(j);
+                const hkPoweredChainMotorEntry_80292B24& e = motor.entries[j];
+                float d = hkMath::max2<float>(v - 1.05f * e.a, -v + 1.05f * e.b);
                 if (d > worst) {
                     worst = d;
                     *valueOut = v;
@@ -547,10 +534,13 @@ extern "C" void fn_80293088(Chain* chain, int* constraintOut, int* axisOut, floa
         }
     }
     if (worstConstraint >= 0) {
-        hkPoweredChainMotorInput_80292B24* motor = &chain->m_motors[worstConstraint];
-        int state = *valueOut > motor->entries[worstAxis].a ? 1 : 3;
-        int shift = worstAxis * 2;
-        motor->flags = (u8)((motor->flags & (u8)~(3 << shift)) | (u8)((state & 3) << shift));
+        float value = *valueOut;
+        float limit = chain->m_motors[worstConstraint].entries[worstAxis].a;
+        int state = value > limit ? 1 : 3;
+        hkPoweredChainMotorInput_80292B24& motor = chain->m_motors[worstConstraint];
+        int bits = (state & 3) << (worstAxis * 2);
+        int kept = motor.flags & (u8)~(3 << (worstAxis * 2));
+        motor.flags = (u8)(kept | (u8)bits);
         *constraintOut = worstConstraint;
         *axisOut = worstAxis;
     }
@@ -560,60 +550,48 @@ extern "C" void fn_80293088(Chain* chain, int* constraintOut, int* axisOut, floa
 // hkPoweredChain_UpdateLuDecomposition (map name): redoes the forward LU pass from the constraint before `start`
 // to the end of the chain, seeded with that constraint's off-diagonal block (0x300) and its 0x180 block, or with
 // zero when starting at the first constraint.
-// HYPOTHESIS: the block meanings. TODO: clean up: the unused matrix only reproduces the target's second
-// constructor loop.
+// HYPOTHESIS: the block meanings.
 namespace hkPoweredChainUpdateLu {
-struct M3 {
-    hkVector4 m_col0;
-    hkVector4 m_col1;
-    hkVector4 m_col2;
-    M3() {}
-    void setZero() {
-        hkVector4 zero;
-        zero.setZero4();
-        m_col0 = zero;
-        m_col1 = zero;
-        m_col2 = zero;
-    }
-};
-struct M6 {
-    M3 m_m[4];
-    M6() {}
-};
 struct Entry {
     u8 unk000[0x180];
-    M6 m_block180; // 0x180
+    hkMatrix6 m_block180; // 0x180
     u8 unk240[0x300 - 0x240];
-    M6 m_block300; // 0x300
+    hkMatrix6 m_block300; // 0x300
 };
-struct Flag {
-    u8 m_value;
-};
-extern "C" void fn_80291C70(u8* arg0, u8* base, void* arg2, void* arg3, void** arg4);
+extern "C" void fn_80291C70(hkBool hasNext, Entry& entry, hkPoweredChainMotorInput_80292B24& motors, hkMatrix6& prev,
+                            hkMatrix6*& prevPtr);
 
-extern "C" void fn_802915C4(int start, int n, u8* lu, Entry* entries) {
+extern "C" void fn_802915C4(int start, int n, hkPoweredChainMotorInput_80292B24* motors, Entry* entries) {
     int i = start - 1;
     if (i < 0) {
         i = 0;
     }
-    M6 prev;
-    void* prevPtr;
+    hkMatrix6 prev __attribute__((aligned(16)));
+    hkMatrix6* prevPtr;
     if (i != 0) {
-        M6 unused;
-        Entry* e = &entries[i - 1];
-        prev = e->m_block300;
-        prevPtr = &e->m_block180;
+        // MATCH-ONLY: the unused matrix gives the target's second constructor loop, and the copy goes column by
+        // column so that the scheduler places the address of m_block180 as in the target.
+        hkMatrix6 unused __attribute__((aligned(16)));
+        prev.m_m[0][0].getColumn(0) = entries[i - 1].m_block300.m_m[0][0].getColumn(0);
+        prev.m_m[0][0].getColumn(1) = entries[i - 1].m_block300.m_m[0][0].getColumn(1);
+        prev.m_m[0][0].getColumn(2) = entries[i - 1].m_block300.m_m[0][0].getColumn(2);
+        prev.m_m[0][1].getColumn(0) = entries[i - 1].m_block300.m_m[0][1].getColumn(0);
+        prev.m_m[0][1].getColumn(1) = entries[i - 1].m_block300.m_m[0][1].getColumn(1);
+        prev.m_m[0][1].getColumn(2) = entries[i - 1].m_block300.m_m[0][1].getColumn(2);
+        prev.m_m[1][0].getColumn(0) = entries[i - 1].m_block300.m_m[1][0].getColumn(0);
+        prev.m_m[1][0].getColumn(1) = entries[i - 1].m_block300.m_m[1][0].getColumn(1);
+        prev.m_m[1][0].getColumn(2) = entries[i - 1].m_block300.m_m[1][0].getColumn(2);
+        prev.m_m[1][1].getColumn(0) = entries[i - 1].m_block300.m_m[1][1].getColumn(0);
+        prev.m_m[1][1].getColumn(1) = entries[i - 1].m_block300.m_m[1][1].getColumn(1);
+        prev.m_m[1][1].getColumn(2) = entries[i - 1].m_block300.m_m[1][1].getColumn(2);
+        prevPtr = &entries[i - 1].m_block180;
     } else {
         prevPtr = &prev;
-        prev.m_m[0].setZero();
-        prev.m_m[1].setZero();
-        prev.m_m[2].setZero();
-        prev.m_m[3].setZero();
+        prev.setZero();
     }
     for (; i < n; i++) {
-        Flag flag;
-        flag.m_value = (n - 1 - i) != 0;
-        fn_80291C70(&flag.m_value, (u8*)&entries[i], lu + i * 0x4c, &prev, &prevPtr);
+        hkPoweredChainMotorInput_80292B24& input = motors[i];
+        fn_80291C70((n - 1 - i) != 0, entries[i], input, prev, prevPtr);
     }
 }
 }
@@ -894,25 +872,27 @@ extern "C" void fn_80290594(const hkPoweredChainBuildJacobianParams* params, con
     int n = params->m_numConstraints;
     hkPoweredChainSchema* schema = (hkPoweredChainSchema*)(hkJacobianSchema*)out.m_jacobianSchemas;
     schema->m_numConstraints = n;
-    schema->unk10 = params->unk04;
-    schema->unk14 = params->unk08;
+    hkReal tau = params->unk04;
+    hkReal damping = params->unk08;
+    schema->unk10 = tau;
+    schema->unk14 = damping;
     schema->unk04 = params->unk2C;
-    schema->m_tag = 0x18080000 | ((n + 1) * 4 + n * sizeof(hkPoweredChainMotorSetup) + 0x18);
+    int size = (n + 1) * 4;
+    size += n * sizeof(hkPoweredChainMotorSetup);
+    schema->m_tag = 0x18080000 | (size + 0x18);
+    const hkPoweredChainMotorSetup* srcMotors = params->m_motors;
+    int numOffsets = n + 1;
+    // HYPOTHESIS: the original schema set-up (both copy loops included) was one inlined member function; the
+    // registers of the loops only match when they sit in an inline that takes the two source arrays.
     const int* srcOffsets = params->m_accumulatorOffsets;
-    {
-        int numOffsets = n + 1;
-        int* dst = schema->m_accumulatorOffsets;
-        for (int i = 0; i < numOffsets; i++) {
-            *dst++ = *srcOffsets++;
-        }
+    int* dstOffsets = schema->m_accumulatorOffsets;
+    for (int i = 0; i < numOffsets; i++) {
+        *dstOffsets++ = *srcOffsets++;
     }
-    {
-        const hkPoweredChainMotorSetup* srcMotors = params->m_motors;
-        hkPoweredChainMotorSetup* dst =
-            (hkPoweredChainMotorSetup*)(schema->m_accumulatorOffsets + schema->m_numConstraints + 1);
-        for (int i = 0; i < n; i++) {
-            *dst++ = *srcMotors++;
-        }
+    hkPoweredChainMotorSetup* dstMotors =
+        (hkPoweredChainMotorSetup*)(schema->m_accumulatorOffsets + schema->m_numConstraints + 1);
+    for (int i = 0; i < n; i++) {
+        *dstMotors++ = *srcMotors++;
     }
     schema->unk0C = params->unk28;
     schema->unk04 = params->unk2C;
@@ -924,7 +904,10 @@ extern "C" void fn_80290594(const hkPoweredChainBuildJacobianParams* params, con
         params->m_rows + schema->m_numConstraints * 3, schema->m_accumulatorOffsets, params->m_accumulators,
         out.m_jacobians, matrixSize);
 
-    out.m_jacobians = (hkJacobianElement*)((char*)(hkJacobianElement*)out.m_jacobians + matrixSize + (n + 1) * 32 + n * 32);
+    char* jac = (char*)(hkJacobianElement*)out.m_jacobians + matrixSize;
+    jac += (n + 1) * 32;
+    jac += n * 32;
+    out.m_jacobians = (hkJacobianElement*)jac;
     out.m_jacobianSchemas = (hkJacobianSchema*)((char*)(hkJacobianSchema*)out.m_jacobianSchemas + (schema->m_tag & 0xffff));
 }
 

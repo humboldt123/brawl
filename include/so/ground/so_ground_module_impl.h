@@ -41,7 +41,14 @@ public:
     virtual ~soGroundModule();
     virtual void setup(void*, int taskId, u8);
     virtual void clean();
+#ifdef IT_ITEM_OBSERVER_CTORS
+    // BYTES: BaseItem::reset passes a compare result for the last two flags without narrowing it, so they were declared bool.
+    virtual void constructGrCollision(int, int, Heaps::HeapType, bool, bool, bool);
+#elif defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual void constructGrCollision(int, u16, Heaps::HeapType, u8, u8, u8);
+#else
     virtual void constructGrCollision(int, int, Heaps::HeapType, u8, u8, u8);
+#endif
     virtual void activate(int taskId, Vec2f*);
     virtual void deactivate();
     virtual void relocate(Vec2f*, u32 index);
@@ -58,7 +65,13 @@ public:
     virtual soGroundShapeImpl::CorrectKind getCorrect(u32 index) const;
     virtual void setCalcLineMove(bool calcLineMove, u32 index);
     virtual void setTargetLineCategory(grCollisionLine::CategoryMask targetLineCategory, u32 index);
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    // BYTES: soGroundModuleImpl::notifyEventAnimCmd passes the converted flags through these slots without a clrlwi, so
+    // the parameters are bool (the exclusive line attribute gets a clrlwi 16: u16; the attach mask is a word).
+    virtual void setExclusiveLineAttr(u16 exclusiveLineAttr, u32 index);
+#else
     virtual void setExclusiveLineAttr(short exclusiveLineAttr, u32 index);
+#endif
     virtual void setPassableCheck(bool passableCheck, u32 index);
     virtual bool isPassableCheck(u32 index);
     virtual void setCloudThrough(bool cloudThrough, u32 index);
@@ -103,7 +116,11 @@ public:
     virtual float getTouchLength(grCollStatus::TouchMask, u32 index);
     virtual float getTouchLineRate(grCollStatus::TouchMask, u32 index);
     virtual bool getTouchNextNormal(bool getNext, Vec2f* outNormal, grCollStatus::TouchMask, u32 index);
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual void ignoreTouchLine(int touchMask, u32 index);
+#else
     virtual void ignoreTouchLine(grCollStatus::TouchMask, u32 index);
+#endif
     virtual bool isDiveDown(u32 index);
     virtual bool isCrush(float, u32 index);
     virtual bool isOnDynamicCollision(u32 index) const;
@@ -126,8 +143,18 @@ public:
     virtual Vec2f getDownMovementSpeed(u32 index);
     virtual bool getDownCorrectPos(Vec3f*, Vec3f*, u32 index) const;
     virtual float getDownFriction(u32 index);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool isCliffOver(int, u32 index);
+#else
     virtual bool isCliffOver(u8, u32 index);
+#endif
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    // BYTES: float copy into the by-value Vec2f, both loads and the member load ahead of the stores.
+    virtual bool isCliffOverPos(const Vec3f* pos, u8, u32 index) const;
+#else
     virtual bool isCliffOverPos(Vec2f* pos, u8, u32 index);
+#endif
     virtual void initRhombus(u32 index);
     virtual void modifyRhombus(float newRhombusUp, float newRhombusDown, float newRhombusWidth, u32 index);
     virtual void modifyRhombusUp(float newRhombusUp, u32 index);
@@ -149,7 +176,7 @@ public:
     virtual float getZ();
     virtual bool attachGround(u32 index);
     virtual bool isAttachable(int touchMask, u32 index) const;
-#ifdef SO_GROUND_ATTACH_WORD_MASK
+#if defined(SO_GROUND_ATTACH_WORD_MASK) || defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
     // BYTES: callers through the interface pass the word-sized touch mask from getTouchFlag unnarrowed (the C4 wall
     // stick). HYPOTHESIS: the interface declared this slot with the mask type; the implementation is attach(u8, u32).
     virtual void attach(int touchMask, u32 index);
@@ -170,7 +197,12 @@ public:
 #else
     virtual bool rayCheck(Vec3f*, Vec3f*, int* out0, Vec3f* out1, Vec3f* out2, bool);
 #endif
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual float getDistanceFromUnderGrCol(float, Vec3f*, bool);
+#else
     virtual float getDistanceFromUnderGrCol(float, Vec3f*, u8);
+#endif
     virtual grCollision* getGrCollision();
     virtual bool isEnableGrCollision();
     virtual void setGrCollisionMode(bool);
@@ -181,13 +213,33 @@ public:
     virtual void setGrCollisionFlagDefaultAll();
     virtual void renderDebug();
     virtual bool isTraced();
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canTraceStart(bool, u32, u32 index, float);
+#else
     virtual bool canTraceStart(u8, u32, u32 index, float);
+#endif
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    // BYTES: startTrace saves a float parameter before the index, so the floats do not all come last. HYPOTHESIS: the
+    // order is the argument order of the anim cmd that starts the trace.
+    virtual bool startTrace(float, float, bool, float, u32, u32 index, bool);
+#else
     virtual bool startTrace(u8, u32, u32 index, u8, float, float, float);
+#endif
     virtual Vec2f getTraceTargetVec(u32 index, float);
     virtual Vec2f getTraceTargetPosturePos(u32 index, float);
     virtual bool isTraceArrived(u32 index, float);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canIntercept(bool, u32, u32 index, float);
+#else
     virtual bool canIntercept(u8, u32, u32 index, float);
+#endif
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual bool renewTrace(bool, u32, u32 index, float, float);
+#else
     virtual bool renewTrace(u8, u32, u32 index, float, float);
+#endif
     virtual void endTrace(u32 index);
     virtual Vec2f getTraceGroundMovementSpeed();
     virtual float getTraceDistanceFromLine(u32 index);
@@ -204,7 +256,7 @@ public:
 static_assert(sizeof(soGroundModule) == 12, "Class is wrong size!");
 
 class soGroundModuleImpl : public soGroundModule, public soStatusEventObserver, public soAnimCmdEventObserver, public grCollStatusEventReceiver {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_GROUND_MODULE_IMPL_CTOR)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soGroundModuleImpl(soModuleAccesser* acc, soArray<soGroundShapeImpl>* shapes, soGroundConditionChecker* checker, soEventObserverRegistrationDesc* regDesc);
 #ifdef FT_MODULE_BUILDER
@@ -244,7 +296,14 @@ public:
     virtual ~soGroundModuleImpl();
     virtual void setup(void*, int taskId, u8);
     virtual void clean();
+#ifdef IT_ITEM_OBSERVER_CTORS
+    // BYTES: BaseItem::reset passes a compare result for the last two flags without narrowing it, so they were declared bool.
+    virtual void constructGrCollision(int, int, Heaps::HeapType, bool, bool, bool);
+#elif defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual void constructGrCollision(int, u16, Heaps::HeapType, u8, u8, u8);
+#else
     virtual void constructGrCollision(int, int, Heaps::HeapType, u8, u8, u8);
+#endif
     virtual void activate(int taskId, Vec2f*);
     virtual void deactivate();
     virtual void relocate(Vec2f*, u32 index);
@@ -261,7 +320,11 @@ public:
     virtual soGroundShapeImpl::CorrectKind getCorrect(u32 index) const;
     virtual void setCalcLineMove(bool calcLineMove, u32 index);
     virtual void setTargetLineCategory(grCollisionLine::CategoryMask targetLineCategory, u32 index);
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual void setExclusiveLineAttr(u16 exclusiveLineAttr, u32 index);
+#else
     virtual void setExclusiveLineAttr(short exclusiveLineAttr, u32 index);
+#endif
     virtual void setPassableCheck(bool passableCheck, u32 index);
     virtual bool isPassableCheck(u32 index);
     virtual void setCloudThrough(bool cloudThrough, u32 index);
@@ -306,7 +369,11 @@ public:
     virtual float getTouchLength(grCollStatus::TouchMask, u32 index);
     virtual float getTouchLineRate(grCollStatus::TouchMask, u32 index);
     virtual bool getTouchNextNormal(bool getNext, Vec2f* outNormal, grCollStatus::TouchMask, u32 index);
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual void ignoreTouchLine(int touchMask, u32 index);
+#else
     virtual void ignoreTouchLine(grCollStatus::TouchMask, u32 index);
+#endif
     virtual bool isDiveDown(u32 index);
     virtual bool isCrush(float, u32 index);
     virtual bool isOnDynamicCollision(u32 index) const;
@@ -329,8 +396,18 @@ public:
     virtual Vec2f getDownMovementSpeed(u32 index);
     virtual bool getDownCorrectPos(Vec3f*, Vec3f*, u32 index) const;
     virtual float getDownFriction(u32 index);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool isCliffOver(int, u32 index);
+#else
     virtual bool isCliffOver(u8, u32 index);
+#endif
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    // BYTES: float copy into the by-value Vec2f, both loads and the member load ahead of the stores.
+    virtual bool isCliffOverPos(const Vec3f* pos, u8, u32 index) const;
+#else
     virtual bool isCliffOverPos(Vec2f* pos, u8, u32 index);
+#endif
     virtual void initRhombus(u32 index);
     virtual void modifyRhombus(float newRhombusUp, float newRhombusDown, float newRhombusWidth, u32 index);
     virtual void modifyRhombusUp(float newRhombusUp, u32 index);
@@ -352,7 +429,11 @@ public:
     virtual float getZ();
     virtual bool attachGround(u32 index);
     virtual bool isAttachable(int touchMask, u32 index) const;
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual void attach(int touchMask, u32 index);
+#else
     virtual void attach(u8, u32 index);
+#endif
     virtual bool isAttach(u32 index) const;
     virtual void detach(u32 index);
     virtual void setAttackPoint(bool, bool, bool, bool, bool, u32 index);
@@ -362,7 +443,12 @@ public:
     virtual bool rayCheck(Vec3f*, Vec3f*, bool);
     virtual bool rayCheck(Vec3f*, Vec3f*, Vec3f* out1, Vec3f* out2, bool);
     virtual bool rayCheck(Vec3f*, Vec3f*, int* out0, Vec3f* out1, Vec3f* out2, bool);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual float getDistanceFromUnderGrCol(float, Vec3f*, bool);
+#else
     virtual float getDistanceFromUnderGrCol(float, Vec3f*, u8);
+#endif
     virtual grCollision* getGrCollision();
     virtual bool isEnableGrCollision();
     virtual void setGrCollisionMode(bool);
@@ -373,13 +459,31 @@ public:
     virtual void setGrCollisionFlagDefaultAll();
     virtual void renderDebug();
     virtual bool isTraced();
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canTraceStart(bool, u32, u32 index, float);
+#else
     virtual bool canTraceStart(u8, u32, u32 index, float);
+#endif
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual bool startTrace(float, float, bool, float, u32, u32 index, bool);
+#else
     virtual bool startTrace(u8, u32, u32 index, u8, float, float, float);
+#endif
     virtual Vec2f getTraceTargetVec(u32 index, float);
     virtual Vec2f getTraceTargetPosturePos(u32 index, float);
     virtual bool isTraceArrived(u32 index, float);
+#ifdef SO_TEMPLATE_WEAK_775AC
+    // BYTES: checkEstablishSub passes this argument through the vtable without masking it to a byte.
+    virtual bool canIntercept(bool, u32, u32 index, float);
+#else
     virtual bool canIntercept(u8, u32, u32 index, float);
+#endif
+#if defined(SO_GROUND_MODULE_IMPL_CTOR) || defined(FT_MODULE_BUILDER)
+    virtual bool renewTrace(bool, u32, u32 index, float, float);
+#else
     virtual bool renewTrace(u8, u32, u32 index, float, float);
+#endif
     virtual void endTrace(u32 index);
     virtual Vec2f getTraceGroundMovementSpeed();
     virtual float getTraceDistanceFromLine(u32 index);

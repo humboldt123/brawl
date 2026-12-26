@@ -26,9 +26,26 @@ public:
     typedef soKineticModuleBuildConfigNull KineticModuleBuildConfig;
     typedef soGlowModuleBuildConfigNull GlowModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<0, 0, 0, 0, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0> AnimCmdModuleSubBuildConfig;
+#ifdef WN_ZELDA_LIGHTING_BOW_UNIT
+    typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
+#endif
 };
 
+#ifdef WN_ZELDA_LIGHTING_BOW_UNIT // the unit that builds the article, see wn/zelda/wn_zelda_lighting_bow.h
+template <>
+class soModuleAccesserBuilder<wnSnakeRpg7ModuleAccesserBuildConfig> : public utUnCopyable {
+public:
+    typedef wnSnakeRpg7ModuleAccesserBuildConfig BC;
+    WN_ZELDA_LIGHTING_BOW_BUILDER_MEMBERS
+
+    soModuleAccesserBuilder(StageObject* owner, const wnModuleAccesserBuildData& bd);
+    ~soModuleAccesserBuilder();
+    soModuleAccesser* getModuleAccesser();
+};
+#endif
+
 // No common energies (the rocket launcher does not move on its own). Specialized for this config as the C4 switch.
+#ifndef WN_WEAPON_NO_COMMON_ENERGIES // the article unit builds it from the generic template, which then has this layout
 template <>
 class wnWeaponBuilder<wnSnakeRpg7ModuleAccesserBuildConfig> : public Weapon {
 protected:
@@ -46,6 +63,7 @@ public:
     virtual ~wnWeaponBuilder() { }
     virtual void deactivateDescendantForce() { wnDeactivateArticleDescendants(m_modules.m_generateArticleBuilder); }
 };
+#endif
 
 class wnSnakeRpg7 : public wnWeaponBuilder<wnSnakeRpg7ModuleAccesserBuildConfig> {
 public:

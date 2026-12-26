@@ -82,12 +82,11 @@ soArticleMediator::~soArticleMediator() { }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_80A4;
-extern soStatusUniqProcess lbl_111_bss_184;
-extern soStatusUniqProcess lbl_111_bss_194;
-extern soStatusUniqProcess lbl_111_bss_1C4;
-extern soStatusUniqProcess lbl_111_bss_1B4;
-extern soStatusUniqProcess lbl_111_bss_1A4;
+extern soStatusUniqProcess g_ftMetaknightStatusUniqProcessSpecialNSpin;
+extern soStatusUniqProcess g_ftMetaknightStatusUniqProcessSpecialSRush;
+extern soStatusUniqProcess g_ftMetaknightStatusUniqProcessSpecialSEnd;
+extern soStatusUniqProcess g_ftMetaknightStatusUniqProcessFinalHitWait;
+extern soStatusUniqProcess g_ftMetaknightStatusUniqProcessFinalAttackGallery;
 }
 
 ftMetaknightExtendParamAccesser g_ftMetaknightExtendParamAccesser;
@@ -106,12 +105,12 @@ ftMetaknight::ftMetaknight(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_MetaKnight)) {
     // Register the status processes in action order.
     soStatusUniqProcess* processes[16] = {0};
-    processes[5] = &lbl_27_bss_80A4;
-    processes[7] = &lbl_111_bss_184;
-    processes[8] = &lbl_111_bss_194;
-    processes[13] = &lbl_111_bss_1C4;
-    processes[14] = &lbl_111_bss_1B4;
-    processes[15] = &lbl_111_bss_1A4;
+    processes[5] = &g_ftMetaknightStatusUniqProcessSpecialNSpin;
+    processes[7] = &g_ftMetaknightStatusUniqProcessSpecialSRush;
+    processes[8] = &g_ftMetaknightStatusUniqProcessSpecialSEnd;
+    processes[13] = &g_ftMetaknightStatusUniqProcessFinalHitWait;
+    processes[14] = &g_ftMetaknightStatusUniqProcessFinalEnd;
+    processes[15] = &g_ftMetaknightStatusUniqProcessFinalAttackGallery;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 16);
 }
 
@@ -248,11 +247,15 @@ void ftMetaknightArticleMediator::setAutoRecycle(bool enabled) { m_autoRecycle =
     WN_ARTICLE_UNUSED_SLOT(16, value)
 
 // The Mantle starts at the stage object of the fighter with its team and the model and texture resources.
+// HYPOTHESIS: an inline step between the article event and the mantle; the registers of the arguments show that there is one.
+// The name is ours.
+static inline void activateMantle(wnMetaknightMantle* weapon, int founderTaskId, soResourceModule& resources, Fighter& fighter) {
+    weapon->activate(founderTaskId, resources.getResourceIdAccesser()->getMdlResId(), resources.getResourceIdAccesser()->getTexResId(), fighter.getOwner()->getTeam());
+}
+
 bool ftMetaknight::activeArticle(wnMetaknightMantle* weapon, soModuleAccesser* acc) {
     Fighter& fighter = dynamic_cast<Fighter&>(acc->getStageObject());
-    int founderTaskId = acc->getStageObject().m_taskId;
-    soResourceModule& resources = acc->getResourceModule();
-    weapon->activate(founderTaskId, resources.getResourceIdAccesser()->getMdlResId(), resources.getResourceIdAccesser()->getTexResId(), fighter.getOwner()->getTeam());
+    activateMantle(weapon, acc->getStageObject().m_taskId, acc->getResourceModule(), fighter);
     return true;
 }
 

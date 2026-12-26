@@ -857,8 +857,15 @@ void aiStat::update(int preparing) {
         set_floor_info(NULL);
         return;
     }
+    // MATCH-ONLY: the module pointers are declared here, in the order of their registers, and read directly.
     Fighter* fighter = NULL;
     soModuleAccesser* acc;
+    soWorkManageModule* work;
+    soPostureModule* posture;
+    soGroundModule* ground;
+    soItemManageModule* item;
+    soKineticModule* kinetic;
+    aiWeaponMgr* weapons;
     m_flags = 0x8000;
     m_transition = 0;
     m_chrStat = 0;
@@ -883,15 +890,15 @@ void aiStat::update(int preparing) {
         return;
     }
     acc = soExternalValueAccesser::getModuleAccesser(fighter);
-    soWorkManageModule& work = acc->getWorkManageModule();
+    work = acc->m_enumerationStart->m_workManageModule;
     m_unkB8 = m_status;
     m_status = acc->getStatusModule().getStatusKind();
     if (m_status == -1) {
         set_floor_info(NULL);
         return;
     }
-    m_unk1BD = 0;
     m_flags = 0x80000004;
+    m_unk1BD = 0;
     m_unk1BC = 0;
     m_unk1C0 = 30.0f;
     switch (m_status) {
@@ -952,8 +959,8 @@ void aiStat::update(int preparing) {
     }
     switch (m_situation) {
     case 0x14:
-        m_situation = 0x12;
         m_flags |= 0x40000;
+        m_situation = 0x12;
         break;
     case 0xa:
         if (m_status == 0x39) {
@@ -965,11 +972,11 @@ void aiStat::update(int preparing) {
         m_hitCount = 0;
     }
     m_taskId = fighter->m_taskId;
-    soPostureModule& posture = acc->getPostureModule();
-    soGroundModule& ground = acc->getGroundModule();
-    if (acc->getSituationModule().getKind() != 5) {
+    posture = acc->m_enumerationStart->m_postureModule;
+    ground = acc->m_enumerationStart->m_groundModule;
+    if (acc->m_enumerationStart->m_situationModule->getKind() != 5) {
         Vec2f move(m_pos);
-        m_pos = posture.getPos();
+        m_pos = posture->getPos();
         move.m_x = m_pos.m_x - move.m_x;
         move.m_y = m_pos.m_y - move.m_y;
         m_accel = move - m_speed;
@@ -977,21 +984,21 @@ void aiStat::update(int preparing) {
         soModelModule& model = acc->getModelModule();
         m_center = model.getNodeGlobalPosition(model.getCorrectNodeId(0x12d), false);
     }
-    float scale = posture.getScale();
+    float scale = posture->getScale();
     m_scale.m_z = scale;
     m_scale.m_y = scale;
     m_scale.m_x = scale;
-    m_lr = posture.getLr();
-    Vec2f up = ground.getUpPos(0);
-    Vec2f down = ground.getDownPos(0);
+    m_lr = posture->getLr();
+    Vec2f up = ground->getUpPos(0);
+    Vec2f down = ground->getDownPos(0);
     m_unkA4 = up.m_y - down.m_y;
-    if (ground.isTouch(1, 0)) {
+    if (ground->isTouch(1, 0)) {
         m_flags |= 0x4000000;
     }
-    if (ground.isTouch(0x52, 0)) {
+    if (ground->isTouch(0x52, 0)) {
         m_flags |= 0x8000000;
     }
-    if (ground.isTouch(0xa4, 0)) {
+    if (ground->isTouch(0xa4, 0)) {
         m_flags |= 0x10000000;
     }
     m_unkC4 = acc->getDamageModule().getDamage(0);
@@ -1004,18 +1011,18 @@ void aiStat::update(int preparing) {
     m_team = owner->getTeam();
     m_unkCC = manager->getPointTeam(entryId);
     m_unkD0 = owner->getStockCount();
-    m_unkDC = work.getFloat(0x11000003);
-    int spent = work.getInt(0x10000001);
+    m_unkDC = work->getFloat(0x11000003);
+    int spent = work->getInt(0x10000001);
     // Nana reads Popo's parameters. BYTES: the original converts the kind in an inlined switch in the argument
-    // (beq / b); the conditional gives the same order with one branch less.
+    // (beq / b); the conditional gives the same order with one branch less. It is the only difference left here.
     ftKind kind = static_cast<ftKind>(m_chrKind);
     m_unkA8 = g_ftCommonDataAccesser.getParam(kind == Fighter_Nana ? kind = Fighter_Popo : kind)->unk60 - spent;
     if (manager->unk6c_80 && fighter->unk138_loupeDamage) {
         m_flags |= 0x10000;
     }
-    soItemManageModule& item = acc->getItemManageModule();
+    item = acc->m_enumerationStart->m_itemManageModule;
     if (manager->m_isStamina) {
-        if (work.isFlag(0x12000018)) {
+        if (work->isFlag(0x12000018)) {
             m_flags |= 0x8000;
         }
     }
@@ -1025,10 +1032,10 @@ void aiStat::update(int preparing) {
     if (acc->getStopModule().isDamage()) {
         m_flags |= 0x1000000;
     }
-    if (work.isFlag(0x1200000e) || work.isFlag(0x1200000a)) {
+    if (work->isFlag(0x1200000e) || work->isFlag(0x1200000a)) {
         m_flags |= 0x100;
     }
-    switch (work.getInt(0x10000023)) {
+    switch (work->getInt(0x10000023)) {
     case 0:
         break;
     case 5:
@@ -1042,20 +1049,20 @@ void aiStat::update(int preparing) {
     if (m_status == 0xbe && (m_flags & 0x20000)) {
         m_unk1BB = 0x73;
     }
-    if (work.isFlag(0x1200000b)) {
+    if (work->isFlag(0x1200000b)) {
         m_flags |= 0x1000;
-        if (!work.isFlag(0x1200000c)) {
+        if (!work->isFlag(0x1200000c)) {
             m_flags |= 0x100;
         }
-        int count = work.getInt(0x1000001c);
+        int count = work->getInt(0x1000001c);
         if (count > 0 && count < 6) {
             m_flags |= 0x2000;
         }
     }
-    if (work.isFlag(0x12000006) && !work.isFlag(0x12000007)) {
+    if (work->isFlag(0x12000006) && !work->isFlag(0x12000007)) {
         m_flags |= 0x400;
     }
-    if (work.isFlag(0x12000016)) {
+    if (work->isFlag(0x12000016)) {
         switch (m_chrKind) {
         case 0x16:
             m_chrStat |= 1;
@@ -1072,7 +1079,7 @@ void aiStat::update(int preparing) {
     case 0x16:
     case 0x17:
     case 0x1d:
-        if (work.isFlag(0x22000014)) {
+        if (work->isFlag(0x22000014)) {
             m_flags |= 0x100000;
         }
         break;
@@ -1080,37 +1087,37 @@ void aiStat::update(int preparing) {
     m_unk1B4 = 0;
     m_unk1B0 = 0;
     m_haveItemKind = static_cast<itKind>(-1);
-    if (item.isHaveItem(0)) {
+    if (item->isHaveItem(0)) {
         m_flags |= 0x40;
-        m_haveItemKind = item.getHaveItemKind(0);
-        m_unk1B0 = item.getHaveItemTrait(0).m_mask;
-        m_unk1B4 = item.getShootItemBullet(0);
+        m_haveItemKind = item->getHaveItemKind(0);
+        m_unk1B0 = item->getHaveItemTrait(0).m_mask;
+        m_unk1B4 = item->getShootItemBullet(0);
         soItemInfo info;
-        item.getHaveItemInfo(&info, 0);
+        item->getHaveItemInfo(&info, 0);
         if (info.m_item != NULL) {
             m_unk1B8 = info.m_item->getParam(itValueAccesser::Specialized_Param_Int_AI_Pri);
         } else {
             m_unk1B8 = 1;
         }
     }
-    m_unk1A8 = item.getPickableItemKind();
-    int attachCount = item.getAttachItemCount();
+    m_unk1A8 = item->getPickableItemKind();
+    int attachCount = item->getAttachItemCount();
     for (int i = 0; i < attachCount; i++) {
         soItemInfo info;
-        item.getAttachItemInfo(&info, i);
+        item->getAttachItemInfo(&info, i);
         switch (info.m_item->m_kind) {
         case 1:
             m_flags |= 0x800000;
             break;
         }
     }
-    soKineticModule& kinetic = acc->getKineticModule();
+    kinetic = acc->m_enumerationStart->m_kineticModule;
     bool isFalling = true;
-    if (kinetic.getEnergy(2)->isEnable() && kinetic.getEnergy(2)->isSuspend() == true) {
+    if (!kinetic->getEnergy(2)->isEnable() || kinetic->getEnergy(2)->isSuspend() == true) {
         isFalling = false;
-    } else if (work.isFlag(0x22000002) == true) {
+    } else if (work->isFlag(0x22000002) == true) {
         isFalling = false;
-    } else if (kinetic.getSumSpeed(soKineticEnergy::ATTRIBUTE_MASK_MAIN).m_y >= 0.0f) {
+    } else if (kinetic->getSumSpeed(soKineticEnergy::ATTRIBUTE_MASK_MAIN).m_y >= 0.0f) {
         isFalling = false;
     }
     if (isFalling) {
@@ -1139,11 +1146,11 @@ void aiStat::update(int preparing) {
     // The fighters' own states.
     switch (static_cast<u32>(m_chrKind)) {
     case 0: {
-        if (work.isFlag(0x1200003d)) {
+        if (work->isFlag(0x1200003d)) {
             m_chrStat |= 1;
         }
         int charge = soValueAccesser::getConstantInt(acc, 0x5dc0, 0);
-        if (work.getInt(0x10000040) < charge) {
+        if (work->getInt(0x10000040) < charge) {
             m_flags &= ~4;
         }
         switch (m_status) {
@@ -1159,7 +1166,7 @@ void aiStat::update(int preparing) {
     }
     case 1: {
         const s32* param = static_cast<const s32*>(g_ftCommonDataAccesser.getData(static_cast<ftKind>(1))->extendParam[0]);
-        if (work.getInt(0x10000040) < param[0]) {
+        if (work->getInt(0x10000040) < param[0]) {
             m_flags &= ~4;
         }
         switch (m_status) {
@@ -1196,10 +1203,7 @@ void aiStat::update(int preparing) {
     case 2:
     case 41: {
         aiWeaponMgr* weapons = aiMgr::getWeaponMgr();
-        int weaponKind = 0x8d;
-        if (m_chrKind == 2) {
-            weaponKind = 3;
-        }
+        int weaponKind = m_chrKind == 2 ? 3 : 0x8d;
         if (weapons->search1(aiChrIdx::GetPlayerNo(&m_chrIdx), weaponKind) > 0) {
             m_chrStat |= 1;
         }
@@ -1237,7 +1241,7 @@ void aiStat::update(int preparing) {
             break;
         }
         const s32* param = static_cast<const s32*>(g_ftCommonDataAccesser.getData(static_cast<ftKind>(3))->extendParam[0]);
-        if (work.getInt(0x10000041) < param[0]) {
+        if (work->getInt(0x10000041) < param[0]) {
             m_flags &= ~4;
         }
         break;
@@ -1305,9 +1309,9 @@ void aiStat::update(int preparing) {
         case 0x123:
         case 0x124:
         case 0x125:
-            m_situation = 0xa;
             m_chrStat |= 1;
             m_flags |= 0x4000;
+            m_situation = 0xa;
             break;
         case 0x116:
         case 0x12e:
@@ -1318,7 +1322,7 @@ void aiStat::update(int preparing) {
             m_flags |= 0x100;
         }
         // The copied ability.
-        m_unkB0 = work.getInt(0x10000048);
+        m_unkB0 = work->getInt(0x10000048);
         switch (static_cast<u32>(m_unkB0)) {
         case 1: {
             switch (m_status) {
@@ -1328,7 +1332,7 @@ void aiStat::update(int preparing) {
                 break;
             }
             const s32* param = static_cast<const s32*>(g_ftCommonDataAccesser.getData(static_cast<ftKind>(1))->extendParam[0]);
-            if (work.getInt(0x10000040) < param[0]) {
+            if (work->getInt(0x10000040) < param[0]) {
                 m_flags &= ~4;
             }
             break;
@@ -1341,7 +1345,7 @@ void aiStat::update(int preparing) {
                 break;
             }
             const s32* param = static_cast<const s32*>(g_ftCommonDataAccesser.getParamSamusChargeShot(static_cast<ftKind>(5)));
-            if (work.getInt(0x10000041) < param[0]) {
+            if (work->getInt(0x10000041) < param[0]) {
                 m_flags &= ~4;
             }
             break;
@@ -1354,7 +1358,7 @@ void aiStat::update(int preparing) {
                 break;
             }
             const ftLucarioAuraBallParam* param = g_ftCommonDataAccesser.getLucarioAuraBallParam(5);
-            if (work.getInt(0x10000042) < param->m_chargeLevelNum) {
+            if (work->getInt(0x10000042) < param->m_chargeLevelNum) {
                 m_flags &= ~4;
             }
             break;
@@ -1385,7 +1389,7 @@ void aiStat::update(int preparing) {
                 m_flags |= 8;
                 break;
             }
-            if (!work.isFlag(0x1200003d)) {
+            if (!work->isFlag(0x1200003d)) {
                 m_flags &= ~4;
             }
             break;
@@ -1397,7 +1401,7 @@ void aiStat::update(int preparing) {
                 break;
             }
             int charge = soValueAccesser::getConstantInt(acc, 0x5dc0, 0);
-            if (work.getInt(0x10000040) < charge) {
+            if (work->getInt(0x10000040) < charge) {
                 m_flags &= ~4;
             }
             break;
@@ -1565,7 +1569,7 @@ void aiStat::update(int preparing) {
         if (m_flags & 0x400) {
             m_flags |= 0x100;
         }
-        if (work.isFlag(0x1200003e)) {
+        if (work->isFlag(0x1200003e)) {
             m_chrStat |= 2;
         }
         break;
@@ -1586,17 +1590,17 @@ void aiStat::update(int preparing) {
             m_flags |= 0x2000000;
             break;
         }
-        if (!work.isFlag(0x1200003d)) {
+        if (!work->isFlag(0x1200003d)) {
             m_flags &= ~4;
         }
         break;
     case 15:
         switch (m_status) {
         case 0x113:
-        case 0x11c:
             m_flags |= 0x30;
             break;
         case 0x119:
+        case 0x11c:
             m_chrStat |= 1;
             break;
         }
@@ -1621,7 +1625,7 @@ void aiStat::update(int preparing) {
         }
         break;
     case 18:
-        if (work.getFloat(0x11000013) > 2.5f) {
+        if (work->getFloat(0x11000013) > 2.5f) {
             m_chrStat |= 1;
         }
         if (acc->getGenerateArticleManageModule().getNum(5) > 0) {
@@ -1717,12 +1721,12 @@ void aiStat::update(int preparing) {
             m_flags |= 0x910;
             break;
         case 0x11e:
-            m_situation = 0xa;
             m_chrStat |= 2;
             m_flags |= 0x4000;
+            m_situation = 0xa;
             break;
         }
-        if (work.isFlag(0x1200003e) || work.isFlag(0x1200003f)) {
+        if (work->isFlag(0x1200003e) || work->isFlag(0x1200003f)) {
             m_chrStat |= 1;
         }
         int num = itManager::getInstance()->getItemNum(static_cast<itKind>(2), 0, fighter->m_taskId, -1);
@@ -1732,8 +1736,8 @@ void aiStat::update(int preparing) {
         break;
     }
     case 29: {
-        float limit = work.getFloat(0x11000014);
-        if (work.getFloat(0x11000013) < limit) {
+        float limit = work->getFloat(0x11000014);
+        if (work->getFloat(0x11000013) < limit) {
             m_chrStat |= 1;
         }
         break;
@@ -1751,19 +1755,19 @@ void aiStat::update(int preparing) {
             m_flags |= 8;
             break;
         }
-        float limit = work.getFloat(0x11000014);
-        if (work.getFloat(0x11000013) < limit) {
+        float limit = work->getFloat(0x11000014);
+        if (work->getFloat(0x11000013) < limit) {
             m_chrStat |= 1;
         }
         int charge = soValueAccesser::getConstantInt(acc, 0x5dc0, 0);
-        if (work.getInt(0x10000040) < charge) {
+        if (work->getInt(0x10000040) < charge) {
             m_flags &= ~4;
         }
         break;
     }
     case 31: {
-        float limit = work.getFloat(0x11000014);
-        if (work.getFloat(0x11000013) < limit) {
+        float limit = work->getFloat(0x11000014);
+        if (work->getFloat(0x11000013) < limit) {
             m_chrStat |= 1;
         }
         switch (m_status) {
@@ -1795,9 +1799,9 @@ void aiStat::update(int preparing) {
         case 0x124:
         case 0x125:
         case 0x126:
-            m_situation = 0xa;
             m_chrStat |= 1;
             m_flags |= 0x4000;
+            m_situation = 0xa;
             break;
         case 0x116:
         case 0x138:
@@ -1808,7 +1812,7 @@ void aiStat::update(int preparing) {
         break;
     case 33: {
         const s32* param = static_cast<const s32*>(g_ftCommonDataAccesser.getData(static_cast<ftKind>(0x21))->extendParam[0]);
-        if (work.getInt(0x10000042) < param[0]) {
+        if (work->getInt(0x10000042) < param[0]) {
             m_flags &= ~4;
         }
         switch (m_status) {
@@ -1848,10 +1852,10 @@ void aiStat::update(int preparing) {
             m_chrStat |= 1;
         }
         float limit = soValueAccesser::getConstantFloat(acc, 0xfcf, 0);
-        if (work.getFloat(0x11000014) < limit) {
+        if (work->getFloat(0x11000014) < limit) {
             m_flags &= ~4;
         }
-        if (work.isFlag(0x12000042)) {
+        if (work->isFlag(0x12000042)) {
             m_flags = (m_flags & ~0x400) | 0x100;
         }
         break;
@@ -1877,11 +1881,11 @@ void aiStat::update(int preparing) {
         int num = articles.getNum(0);
         if (num < articles.getGenerateMaxNum(0)) {
             const s32* param = static_cast<const s32*>(g_ftCommonDataAccesser.getData(static_cast<ftKind>(0x15))->extendParam[1]);
-            if (work.getInt(0x10000043) >= param[6]) {
+            if (work->getInt(0x10000043) >= param[6]) {
                 m_chrStat |= 1;
             }
         }
-        if (work.isFlag(0x1200003f)) {
+        if (work->isFlag(0x1200003f)) {
             m_chrStat |= 2;
         }
         break;
@@ -1905,11 +1909,11 @@ void aiStat::update(int preparing) {
         int num = articles.getNum(0);
         if (num < articles.getGenerateMaxNum(0)) {
             const s32* param = static_cast<const s32*>(g_ftCommonDataAccesser.getData(static_cast<ftKind>(0x31))->extendParam[1]);
-            if (work.getInt(0x10000043) >= param[6]) {
+            if (work->getInt(0x10000043) >= param[6]) {
                 m_chrStat |= 1;
             }
         }
-        if (work.isFlag(0x1200003f)) {
+        if (work->isFlag(0x1200003f)) {
             m_chrStat |= 2;
         }
         break;
@@ -1939,8 +1943,8 @@ void aiStat::update(int preparing) {
         }
         switch (m_status) {
         case 0x131:
-            m_situation = 0xf;
             m_chrStat |= 4;
+            m_situation = 0xf;
             break;
         case 0x117:
             m_chrStat |= 8;
@@ -1975,7 +1979,7 @@ void aiStat::update(int preparing) {
     }
 
     // The weapons and items around the character.
-    aiWeaponMgr* weapons = g_aiMgr->m_weaponMgr;
+    weapons = g_aiMgr->m_weaponMgr;
     if (!(m_flags & 0x80)) {
         if (weapons->search1(-1, 0x18) > 0) {
             while (aiWeapon* weapon = weapons->enum_searched()) {
@@ -2005,7 +2009,12 @@ void aiStat::update(int preparing) {
         }
     }
     aiInput* input = m_input;
-    int extra = randi(100) < input->m_par.m_workB4C[7] ? input->m_par.m_workB4C[6] : 0;
+    int extra;
+    if (randi(100) < input->m_par.m_workB4C[7]) {
+        extra = input->m_par.m_workB4C[6];
+    } else {
+        extra = 0;
+    }
     s16 markFrames = input->m_par.m_workB4C[4] + (extra + randi(input->m_par.m_workB4C[5] + 1));
     u8 seen[4];
     float range = m_input->m_par.m_workF14[7];
@@ -2040,9 +2049,9 @@ void aiStat::update(int preparing) {
             m_flags |= 0x100;
         }
     } else if (m_chrKind == 1 && (m_flags & 0x800)) {
-        m_sightPos.m_x = work.getInt(0x10000043);
+        m_sightPos.m_x = work->getInt(0x10000043);
     } else if (m_chrKind == 0x21 && (m_flags & 0x800)) {
-        float degrees = work.getFloat(0x21000004) - 90.0f;
+        float degrees = work->getFloat(0x21000004) - 90.0f;
         float angle = 0.017453292f * degrees;
         m_sightPos.m_x = m_lr * (-1.0f * static_cast<float>(cos(angle)));
         m_sightPos.m_y = sin(angle);
@@ -2152,8 +2161,8 @@ void aiStat::update(int preparing) {
         }
     }
     if (m_unk1BB != 0) {
-        m_unk1BB--;
         m_flags |= 0x100;
+        m_unk1BB--;
     }
 
     // HYPOTHESIS: m_unk4 is the phase of the attack (2 = before the hit, 3 = hitting, 4 = after); m_unk1BC / m_unk1BD are

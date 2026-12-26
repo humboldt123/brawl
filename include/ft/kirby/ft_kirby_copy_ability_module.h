@@ -16,6 +16,7 @@ class soCollisionAttackModule;
 class soDamage;
 class soStatusData;
 class soEventUnit;
+namespace nw4r { namespace g3d { class ScnMdl; } }
 
 // The article units of the dynamic article mediator (the code is in sora_melee: so_article_dynamic_unit.o).
 // HYPOTHESIS: layout from the copy assignment (word 0, word 3, then 20 words); the words in between are not copied.
@@ -79,6 +80,7 @@ public:
     void disposeGroup(int groupId);
     wnArticleList* getArticleArray(int groupId, int articleId);
     bool hasGroup(s32 groupId);
+    void setCurrentGroup(s32 groupId);
     void setActivateTransactor(soArticleActivateTransactor& transactor);
     void setOperateTransactor(soArticleOperateTransactor& transactor);
     int getArrayNum();
@@ -117,8 +119,8 @@ struct ftKirbyCopyAbilityWeaponInfo {
 struct ftKirbyCopyAbilityInfo {
     const ftKirbyCopyAbilityWeaponInfo* weapons;
     int count;
-    int unk8;
-    int unkC;
+    int fileIndex;
+    bool changesModel; // Kirby takes a new body model (with its motions, visibility and nodes) instead of a hat article
     const ftKirbyCopyAbilityWeaponInfo& getWeaponInfo(int index) const __attribute__((never_inline));
 };
 
@@ -136,10 +138,11 @@ class ftKirbyCopyAbilityModule : public soArticleActivateTransactor, public soAr
     soArticleDynamicMediator m_mediator;                 // +0x0C
     soArrayVector<soArticleDynamicGroup, 7> m_groups;    // +0x28
     soArrayVector<soArticleDynamicUnit, 4> m_units[7];   // +0x6C
-    s32 unkB40;
+    // Kirby's own model and animation state while a copy ability replaces them.
+    nw4r::g3d::ScnMdl* m_scnMdl;                         // +0xB40
     soModelInfo m_modelInfo;                             // +0xB44
-    s32 unkB58;
-    s32 unkB5C;
+    void* m_anmObjChrBlend;                              // +0xB58
+    void* m_animObjCacheModule;                          // +0xB5C
     s32 m_copyKind;                                      // +0xB60
 public:
     ftKirbyCopyAbilityModule(soModuleAccesser* moduleAccesser);
@@ -147,7 +150,10 @@ public:
     // HYPOTHESIS: the mediator sits in the module accesser of the owner (the module accesser reaches it through the article module).
     static const ftKirbyCopyAbilityInfo* getCopyAbilityInfo(int copyKind);
     void prepareCopyAbility(int copyKind);
+    // Puts copyKind's ability on, or takes the current one off (-1).
+    void changeCopyAbility(int copyKind, int playerNo, bool spycloak, int resetMotion);
     static int getCopyTopStatusKind(int copyKind);
+    int getCopyKind() const { return m_copyKind; }
     ftTransactor* getCopyAbilityProcess();
     void disposeCopyAbilityAll();
     void disposeCopyAbility(int copyKind);

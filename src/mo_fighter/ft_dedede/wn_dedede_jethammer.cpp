@@ -1,11 +1,11 @@
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
 #define WN_STATUS_NO_TAIL // the null kinetic builder follows the status builder directly
+#define WN_WEAPON_NO_COMMON_ENERGIES // the hammer has no kinetic module: its builder adds no kinetic energies
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
 #define WN_SHARED_ARRAYS_1
 #define WN_ARTICLE_ANIMCMD_INT
 #define FT_REL_LINK_EXTERN
-#pragma pool_data off
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/dedede/wn_dedede_jethammer.h>
 #include <wn/wn_activate_desc.h>
@@ -32,15 +32,6 @@ wnDededeJethammer::wnDededeJethammer(s32 articleId, const wnArticleBuildInfo& in
     Weapon::deactivate(false);
 }
 
-// TODO(link): the unit is exact but not linkable yet: the original emits the weak soResourceIdAccesserImpl virtual functions
-// (getBinArchiveId ... setResIdPacked) before wnWeaponBuilder<...>::deactivateDescendantForce, ours emits them after it
-// (everything else matches: sections, data, bss, relocations). Tried: out-of-class and out-of-line definitions of
-// deactivateDescendantForce, include order of the jethammer header.
-// Batch 11 probes (scratch copies only): the current object's .data already differs (the "DededeJethammer" string must
-// precede the -1/0 const-ref temporaries). Using the primary wnWeaponBuilder template (no explicit class specialization in
-// the header, WN_WEAPON_NO_COMMON_ENERGIES) fixes .data and the Impl getters' position but swaps soGeneralWorkBuilder<4,2,7>'s
-// destructor with soArraySelectHolder<..., 10>'s (from WN_STATUS_PROC_VECTOR_ARG_CTOR); adding explicit member
-// specializations of the builder ctor+dtor fixes .text but breaks the .data order again; dtor only reverses the dtor chain.
 // The original defines the destructor out of line (a global symbol) between the constructor and activate().
 wnDededeJethammer::~wnDededeJethammer() { }
 

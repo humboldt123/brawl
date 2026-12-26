@@ -35,7 +35,3 @@ void wnSnakeC4Switch::activate(int founderTaskId, int etcResourceId, int team) {
     desc.unk4DHigh = 0;
     Weapon::activate(&desc);
 }
-
-// TODO(link): the name string, the -1 word and the zero word come out in a different order. A fix needs the
-// status-builder partial specialization in wn/snake/wn_snake_status_builder.h (shared with sora_melee) and a
-// builder RTTI rename (lbl_122_data_CE00).

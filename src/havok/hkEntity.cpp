@@ -100,6 +100,20 @@ hkEntity::hkEntity(hkFinishLoadedObjectFlag flag) : hkWorldObject(flag), m_mater
     }
 }
 
+#include <havok/hkStatisticsCollector.h>
+
+// Reports the entity, its saved motion, its deactivator and the three listener arrays it owns.
+void hkEntity::calcStatistics(hkStatisticsCollector* collector) const {
+    collector->beginObject("Entity", 2, this);
+    hkWorldObject::calcStatistics(collector);
+    collector->addChildObject("SavedMotion", 4, reinterpret_cast<const hkKeyframedRigidMotion*>(&m_motion)->m_savedMotion);
+    collector->addChildObject("Deactivator", 4, m_deactivator);
+    collector->addArrayStorage("CollisionListnr", 4, m_collisionListeners, sizeof(hkCollisionListener*));
+    collector->addArrayStorage("ActLstnrPtrs", 4, m_activationListeners, sizeof(hkEntityActivationListener*));
+    collector->addArrayStorage("ListenerPtrs.", 4, m_entityListeners, sizeof(hkEntityListener*));
+    collector->endObject();
+}
+
 hkEntity::~hkEntity() {
     hkEntityCallbackUtil::fireEntityDeleted(this);
     if (m_deactivator) {
@@ -169,92 +183,6 @@ void hkEntity::deactivate() {
     }
 }
 
-int hkEntity::getNumConstraints() const {
-    return m_constraintsMaster.m_size + m_constraintsSlave.m_size;
-}
-
-hkConstraintInstance* hkEntity::getConstraint(int index) const {
-    int numMaster = m_constraintsMaster.m_size;
-    if (index < numMaster) {
-        return *(hkConstraintInstance**)((u8*)m_constraintsMaster.m_data + index * 0x24);
-    }
-    return ((hkConstraintInstance**)m_constraintsSlave.m_data)[index - numMaster];
-}
-
-hkMotionState* hkEntity::getMotionState() {
-    return 0;
-}
-
-static hkStaticTypeInfo hkEntityTypeInfo("hkEntity", hkEntity::finishLoadedObjecthkEntity, hkEntity::cleanupLoadedObjecthkEntity,
-                                      hkEntity::getVtablehkEntity());
-
-// fn_802E13DC: body from https://github.com/jj-link/brawl src/havok/fn_802E13DC.cpp (namespaced; callee rebound to our C++ name).
-#include <types.h>
-#include <havok/hkWorldObject.h>
-namespace jj_fn_802E13DC {
-
-struct Entity {
-    char pad0[0x68];
-    void* f68;
-    char pad6C[0x1A0 - 0x6C];
-    void* f1A0;
-    char pad1A4[0x1B4 - 0x1A4];
-    void* f1B4;
-    u32 f1B8;
-    u32 f1BC;
-    void* f1C0;
-    u32 f1C4;
-    u32 f1C8;
-    void* f1CC;
-    u32 f1D0;
-    u32 f1D4;
-};
-
-class Visitor {
-public:
-    virtual void slot0();
-    virtual void slot1(const char* name, int id, void* data);
-    virtual void slot2(const char* name, int size, void* value, u32 length, u32 count);
-    virtual void slot3(const char* name, int size, void* value);
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-};
-
-extern "C" {
-
-
-// TODO: cleanup (shape from jj-link/brawl fn_802E13DC)
-void fn_802E13DC(Entity* arg0, Visitor* arg1) {
-    arg1->slot1("Entity", 2, arg0);
-    ((const hkWorldObject*)(arg0))->hkWorldObject::calcStatistics((hkStatisticsCollector*)(arg1));
-    arg1->slot3("SavedMotion", 4, arg0->f1A0);
-    arg1->slot3("Deactivator", 4, arg0->f68);
-
-    u32 flags1 = arg0->f1BC;
-    const char* name1 = "CollisionListnr";
-    if (!(flags1 & 0x80000000)) {
-        arg1->slot2(name1, 4, arg0->f1B4, arg0->f1B8 * 4, flags1 * 4);
-    }
-
-    u32 flags2 = arg0->f1C8;
-    const char* name2 = "ActLstnrPtrs";
-    if (!(flags2 & 0x80000000)) {
-        arg1->slot2(name2, 4, arg0->f1C0, arg0->f1C4 * 4, flags2 * 4);
-    }
-
-    u32 flags3 = arg0->f1D4;
-    const char* name3 = "ListenerPtrs.";
-    if (!(flags3 & 0x80000000)) {
-        arg1->slot2(name3, 4, arg0->f1CC, arg0->f1D0 * 4, flags3 * 4);
-    }
-
-    arg1->slot6();
-}
-
-}
-} // namespace jj_fn_802E13DC
-
 // True when an array of listener pointers holds no listener (removed listeners leave null slots).
 template <typename T>
 static inline int hkEntity_hasListener(const hkArray<T*>& listeners) {
@@ -295,3 +223,23 @@ void hkEntity::deallocateInternalArrays() {
         m_actions.clearAndDeallocate();
     }
 }
+
+int hkEntity::getNumConstraints() const {
+    return m_constraintsMaster.m_size + m_constraintsSlave.m_size;
+}
+
+hkConstraintInstance* hkEntity::getConstraint(int index) const {
+    int numMaster = m_constraintsMaster.m_size;
+    if (index < numMaster) {
+        return *(hkConstraintInstance**)((u8*)m_constraintsMaster.m_data + index * 0x24);
+    }
+    return ((hkConstraintInstance**)m_constraintsSlave.m_data)[index - numMaster];
+}
+
+hkMotionState* hkEntity::getMotionState() {
+    return 0;
+}
+
+hkStaticTypeInfo hkEntityTypeInfo("hkEntity", hkEntity::finishLoadedObjecthkEntity, hkEntity::cleanupLoadedObjecthkEntity,
+                                      hkEntity::getVtablehkEntity());
+

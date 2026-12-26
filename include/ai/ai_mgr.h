@@ -19,6 +19,7 @@ class IpHuman;
 class grCollision;
 class grCollisionJoint;
 class grCollisionLine;
+struct stMadeinAiData;
 
 // One row of the AI "refer" parameter table (0x36 rows of 0x20 bytes).
 // Field names follow the aiParam getters that read them.
@@ -40,6 +41,7 @@ struct aiChrIdx {
     s8 m_idx;
 
     aiChrIdx() : m_idx(-1) { }
+    aiChrIdx(s8 idx) : m_idx(idx) { }
 
     static int GetPlayerNo(const aiChrIdx* idx);
     static int GetFighterNo(const aiChrIdx* idx);
@@ -49,10 +51,18 @@ struct aiChrIdx {
 
 // One danger zone: an axis-aligned box that the CPUs avoid (see aiMgr::setDangerZone).
 struct aiDangerZone {
-    float m_minX;
-    float m_minY;
-    float m_maxX;
-    float m_maxY;
+    union {
+        struct {
+            float m_minX;
+            float m_minY;
+            float m_maxX;
+            float m_maxY;
+        };
+        struct {
+            Vec2f m_min;
+            Vec2f m_max;
+        };
+    };
     int m_team;            // -1 = no team (set when the zone is registered, see setDangerTeam)
 };
 static_assert(sizeof(aiDangerZone) == 0x14, "Class is wrong size!");
@@ -81,14 +91,11 @@ public:
     aiStat* m_stat;                     // 0xF8: the aiStat of each character slot (NumChrs, plus one for the enemies)
     aiWeaponMgr* m_weaponMgr;           // 0xFC
     aiEnemyMgr* m_enemyMgr;             // 0x100
-    u8 m_unk104;                        // 0x104: the four records of 0xC bytes whose first byte CrearWork clears
-    char unk105[0xB];
-    u8 m_unk110;                        // 0x110
-    char unk111[0xB];
-    u8 m_unk11C;                        // 0x11C
-    char unk11D[0xB];
-    u8 m_unk128;                        // 0x128
-    char unk129[0xB];
+    // 0x104: HYPOTHESIS: four records of 0xC bytes; CrearWork clears their first byte in a loop.
+    struct {
+        u8 m_unk0;
+        char unk1[0xB];
+    } m_unk104[4];
     void* m_unk134;                     // 0x134: the third part of the common AI pac (pacCmnRegist); cleared by the constructor
     aiReferPar* m_referPar;             // 0x138: the 0x36 rows of the refer parameter table
     void* m_systemPar;                  // 0x13C: aiSystemPar
@@ -138,15 +145,14 @@ public:
     // Creates the manager once (it registers itself as g_aiMgr) and enables or disables it.
     static void create(int enable);
     static void setEnable(int enable);
+    // Whether the AI manager runs. BYTES: never_inline, the Pokemon Trainer's wandering module calls the weak copy.
+    static int getEnable() __attribute__((never_inline));
     static void pacCmnRegist(void* data, int size, bool owned);
     void CrearWork();
     // HYPOTHESIS: builds or refreshes the floor blocks from the stage collision; 0 while they are not ready yet.
     int update_cl_blocks();
     void setCpuType(int player, int type);
-    void setCpuRank(int player, s8 rank);
-#ifdef FT_MANAGER_LOADER_ARGS
-    void setCpuRank(int player, u8 rank); // HYPOTHESIS: the stage loader passes the rank without sign extension
-#endif
+    void setCpuRank(int player, int rank);
     void regist_ai_child(int player, aiInput* input, int chrKind);
     static void setEnablePlayer(int player, int enable, int removeRefer);
     void removeTgtRefer(int player, int onlySelf);
@@ -180,15 +186,18 @@ public:
     // the int is the team that get_via_blk2_team forwards.
     AiClBlock* get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal, int team, float f1, float f2, float distWeight);
     AiClBlock* get_via_blk2_core(AiClBlock* goal, AiClBlock* from, AiClBlock** blocks, int team, float f1, float f2, float f3);
-    bool chk_goto_blk(AiClBlock* to, AiClBlock* from, int team, float f1, float f2, float f3); // HYPOTHESIS: bool return
+    // The float arguments come before the team (the original loads the team last at every call).
+    bool chk_goto_blk(AiClBlock* to, AiClBlock* from, float f1, float f2, float f3, int team); // HYPOTHESIS: bool return
+    // The kind of way from `from` to `to` on the side lr (0 = none; negative = to the left). HYPOTHESIS: parameters.
+    s8 chk_goto_blk_core(AiClBlock* to, AiClBlock* from, float width, float height, s8 lr);
 
     static bool isReady();
     static bool isReadyUpdate();
     static bool isSmallMap();
-    static char* getMadeinAiData(bool includePreparation);
+    static stMadeinAiData* getMadeinAiData(bool includePreparation);
     static aiStat* get_aiStat(const aiChrIdx* idx);
-    aiStat* get_aiStatFinal();
-    void removePlayer(aiChrIdx* idx);
+    static aiStat* get_aiStatFinal(); // BYTES: aiInput::update calls it without loading the manager
+    void removePlayer(const aiChrIdx* idx);
     static void setAdventureMd(u32 md);
 
     int getCpuType(int player);
@@ -205,7 +214,7 @@ public:
     static void* getAiSystemPar();
     static aiReferPar* getAiReferPar(int index);
 
-    int setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, bool attr);
+    int setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, u8 attr);
     void delDangerZone(int);
     void setDangerAttr(int index, u8 attr);
     void setDangerTeam(int index, int team);
@@ -216,3 +225,7 @@ public:
 static_assert(sizeof(aiMgr) == 0x388, "Class is wrong size!");
 
 extern aiMgr* g_aiMgr;
+
+inline int aiMgr::getEnable() {
+    return g_aiMgr->m_enable;
+}

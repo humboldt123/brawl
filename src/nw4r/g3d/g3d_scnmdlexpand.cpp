@@ -174,7 +174,7 @@ void ScnMdlExpand::G3dProc(u32 task, u32 param, void* pInfo) {
             u32 childParam = param;
 
             if (nodeID != sInvalidNodeID) {
-                pChild = Begin()[i];
+                pChild = (*this)[i];
                 math::MTX34 mtx;
 
                 if (mpScnMdl != NULL) {

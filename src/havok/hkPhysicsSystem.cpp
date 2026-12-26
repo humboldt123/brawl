@@ -58,5 +58,5 @@ hkPhysicsSystem::~hkPhysicsSystem() {
     }
 }
 
-static hkStaticTypeInfo hkPhysicsSystemTypeInfo("hkPhysicsSystem", hkPhysicsSystem::finishLoadedObjecthkPhysicsSystem, hkPhysicsSystem::cleanupLoadedObjecthkPhysicsSystem,
+hkStaticTypeInfo hkPhysicsSystemTypeInfo("hkPhysicsSystem", hkPhysicsSystem::finishLoadedObjecthkPhysicsSystem, hkPhysicsSystem::cleanupLoadedObjecthkPhysicsSystem,
                                       hkPhysicsSystem::getVtablehkPhysicsSystem());

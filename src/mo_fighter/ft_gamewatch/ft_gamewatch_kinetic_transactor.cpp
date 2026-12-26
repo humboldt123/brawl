@@ -1,8 +1,9 @@
 #define MT_VEC2F_ASSIGN_NOINLINE
 #define MT_VEC3F_CTOR_NOINLINE
 #include <ft/builder/ft_dol_array_list.h>
-#include <ft/ft_kinetic_energy.h>
+#include <ft/ft_kinetic_energy_gravity.h>
 #include <ft/ft_kinetic_energy_controller.h>
+#include <ft/ft_kinetic_energy.h>
 #include <ft/gamewatch/ft_gamewatch.h>
 #include <so/so_kinetic_utility.h>
 #include <so/so_module_accesser.h>

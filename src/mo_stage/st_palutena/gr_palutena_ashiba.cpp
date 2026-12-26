@@ -240,9 +240,10 @@ void grPalutenaAshiba::updatePreBuild(float deltaFrame) {
             g_ecMgr->setParent(effect, m_sceneModels[0], kind, 0);
             m_effectDone = 1;
         }
+        float time = unk154;
         float start = data->platformRespawnFrames - data->platformStretchFrames;
-        if (!(unk154 < start)) {
-            float rate = (unk154 - start) / data->platformStretchFrames;
+        if (!(time < start)) {
+            float rate = (time - start) / data->platformStretchFrames;
             m_offset.m_x = 0.0f;
             m_offset.m_z = 0.0f;
             m_scale.m_x = 1.0f;
@@ -252,7 +253,7 @@ void grPalutenaAshiba::updatePreBuild(float deltaFrame) {
             m_offset.m_y = grown * 6.0f + -6.0f;
             *m_hpWork = data->m_hp;
             if (m_level == 0) {
-                if (m_isVisible != 1) {
+                if (!m_isVisible) {
                     setVisibility(1);
                 }
                 if (!m_isEnableCollisionStatus) {
@@ -353,9 +354,14 @@ void grPalutenaAshiba::updateCallBack(float deltaFrame) {
 
 // Builds the hit object of the platform: one hit capsule along its top (the size depends on the platform), made once.
 void grPalutenaAshiba::setHit() {
-    u32 nodeIndex = 1;
-    if (m_type == 4) {
+    u32 nodeIndex;
+    switch (m_type) {
+    case 4:
         nodeIndex = 4;
+        break;
+    default:
+        nodeIndex = 1;
+        break;
     }
     Vec3f extent;
     u32 rootNode = 0;
@@ -418,11 +424,9 @@ void grPalutenaAshiba::setHit() {
         extent.m_y = 2.5f;
         break;
     }
-    // BYTES: raw storage (no element construction, no array cookie). grEarthPelletFlower and grGWChefEtc
-    // array-construct the same types, so this unit's original allocated untyped bytes.
-    m_hitData = reinterpret_cast<soCollisionHitData*>(new (Heaps::StageInstance) u8[sizeof(soCollisionHitData)]);
-    m_hitSimple = reinterpret_cast<soCollisionHitData::Simple*>(new (Heaps::StageInstance) u8[sizeof(soCollisionHitData::Simple)]);
-    m_hitSet = reinterpret_cast<soSet<soCollisionHitData::Simple>*>(new (Heaps::StageInstance) u8[sizeof(soSet<soCollisionHitData::Simple>)]);
+    m_hitData = new (Heaps::StageInstance) soCollisionHitData;
+    m_hitSimple = new (Heaps::StageInstance) soCollisionHitData::Simple;
+    m_hitSet = new (Heaps::StageInstance) soSet<soCollisionHitData::Simple>;
     m_dataGroup = new (Heaps::StageInstance) ykDataGroup;
     m_data = new (Heaps::StageInstance) ykData;
 
@@ -451,7 +455,7 @@ void grPalutenaAshiba::setHit() {
     info.m_pos = &pos;
     info.m_work = m_data;
     typedef ykNormal<soCollisionAttackModuleBuildConfigNull,
-                     soCollisionHitModuleBuildConfig<soCollision::Category_Gimmick, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
+                     soCollisionHitModuleBuildConfig<soCollision::Category_Wall, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
         Config;
     Config* yakumono = new (Heaps::StageInstance) Config(&info);
     yakumono->setCollisionHitSelfCatagory(soCollision::Category_Floor);

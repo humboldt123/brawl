@@ -129,7 +129,7 @@ static inline void hkBallSocketBuildJacobianBody(const hkVector4& pivotA, const 
     const hkVelocityAccumulator* bodyB = in.m_bodyB;
     const hkVector4* axis = &lbl_804864F0.m_col0;
     for (int i = 0; i < 3; i++) {
-        HK_1LIN2ANG_SET_JACOBIAN(jac, pivotA, pivotB, *axis, bodyA, bodyB, setCrossLegacy);
+        HK_1LIN2ANG_SET_JACOBIAN(jac, pivotA, pivotB, *axis, bodyA, bodyB);
         HK_1LIN2ANG_GET_DIAG(diag, jac, bodyA, bodyB);
         jac->m_angular[1].w = diag;
         jac->m_angular[0].w = in.m_tau / diag;
@@ -509,12 +509,7 @@ int hkAngLimitConstraintAtom::buildJacobianFromAngLimitAtom(const hkConstraintQu
         info.m_min = m_minAngle;
         info.m_max = m_maxAngle;
         hkVector4 perpZeroErrorAxisB;
-        // MATCH-ONLY: setCross written out; the lanes' declaration order gives their registers.
-        hkReal cz, cy, cx;
-        cx = zeroErrorAxisB.y * constrainedDofB.z - zeroErrorAxisB.z * constrainedDofB.y;
-        cy = zeroErrorAxisB.z * constrainedDofB.x - zeroErrorAxisB.x * constrainedDofB.z;
-        cz = zeroErrorAxisB.x * constrainedDofB.y - zeroErrorAxisB.y * constrainedDofB.x;
-        perpZeroErrorAxisB.set(cx, cy, cz, 0.0f);
+        perpZeroErrorAxisB.setCross(zeroErrorAxisB, constrainedDofB);
         hkReal sinAngle = perpZeroErrorAxisB.dot3(zeroErrorAxisA);
         info.m_computedAngle = hkMathTypes::hkMath_atan2fApproximation(cosAngle, sinAngle);
         hkReal previousAngle = -1.0f * ((const hkReal*)(void*)in.unk44)[1];
@@ -631,8 +626,8 @@ static inline hkReal hkRagdollMotorCalcAngle(const hkVector4& axisB, const hkVec
     }
     hkRotation basis;
     basis.m_col0 = twistAxis;
-    basis.m_col1.setCrossLegacy(twistAxis, refB);
-    basis.m_col2.setCrossLegacy(basis.m_col1, twistAxis);
+    basis.m_col1.setCross(twistAxis, refB);
+    basis.m_col2.setCross(basis.m_col1, twistAxis);
     hkReal cosAngle = basis.m_col1.dot3(refOther);
     hkReal sinAngle = basis.m_col2.dot3(refOther);
     hkReal angle = hkMathTypes::hkMath_atan2fApproximation(cosAngle, sinAngle);
@@ -1003,9 +998,9 @@ int hkTwistLimitConstraintAtom::bulidJacobianFromTwistLimitAtom(const hkConstrai
     }
     hkRotation frame;
     frame.m_col0 = axis;
-    frame.m_col1.setCrossLegacy(axis, refAxisB);
+    frame.m_col1.setCross(axis, refAxisB);
     hkReal cosAngle = frame.m_col1.dot3(refAxisA);
-    frame.m_col2.setCrossLegacy(frame.m_col1, axis);
+    frame.m_col2.setCross(frame.m_col1, axis);
     hkReal sinAngle = frame.m_col2.dot3(refAxisA);
     hkReal angle = hkMathTypes::hkMath_atan2fApproximation(cosAngle, sinAngle);
     info.m_computedAngle = angle;

@@ -10,7 +10,9 @@
 #include <so/item/so_item_manage_module_impl.h>
 #include <ft/ft_entry.h>
 #include <ft/ft_outside_event_presenter.h>
+#ifndef SO_ACC_FWD
 #include <ft/ft_value_accesser.h>
+#endif
 #include <mt/mt_vector.h>
 #include <so/stageobject.h>
 #include <sr/sr_common.h>
@@ -1424,7 +1426,7 @@ public:
             u8 unk138_7 : 1;
 #ifdef FT_FIGHTER_FIELDS
             u8 unk139_0 : 1; // HYPOTHESIS: enables the damage rumble notification.
-            u8 unk139_1 : 1; // HYPOTHESIS: skips ground crush check for one frame in checkDead.
+            u8 unk139_1 : 1; // HYPOTHESIS: counts as crushed by the ground in the next checkDead.
             u8 : 6;
             u8 unk13A[2];
 #else
@@ -1433,7 +1435,17 @@ public:
         };
     };
     ftOutsideEventPresenter m_outsideEventPresenter;
+#ifdef FT_FIGHTER_FIELDS
+    // HYPOTHESIS: partial cancel nodes of the motion module and the offset of each (filled by postInitialize).
+    struct {
+        int unk0;
+        Vec3f unk4;
+    } unk14C[4];
+    int unk18C; // number of entries of unk14C; the motion module gets the address of this pair
+    void* unk190;
+#else
     char _332[72];
+#endif
 
     Fighter(s32 entryId, ftKind kind, Heaps::HeapType instHeap, soModuleAccesser* acc);
     void postInitialize();
@@ -1446,6 +1458,7 @@ public:
     virtual ~Fighter();
 
     virtual Input* getInput();
+#ifndef FT_LINK_ORDER
 #ifdef FT_MODULE_BUILDER
     virtual soKind soGetKind() { return StageObject_Fighter; }
 #else
@@ -1455,6 +1468,7 @@ public:
     virtual int soGetSubKind() { return getFtKind(); }
 #else
     virtual int soGetSubKind();
+#endif
 #endif
     virtual bool checkTransitionStatus(u32);
     virtual bool isTreadPassive();
@@ -1554,7 +1568,7 @@ public:
 #endif
     virtual void touchItem(soLinkTouchItemEventArgs*);
     virtual bool setMetal(bool setStatus, float health, int unk3);
-    virtual void onSetMetal(bool);
+    virtual void onSetMetal(bool setStatus, float health, int frames); // HYPOTHESIS: setMetal forwards all three arguments
 #ifdef FT_MODULE_BUILDER
     virtual void onHitReflector(soModuleAccesser* moduleAccesser, bool) { }
 #else
@@ -1565,6 +1579,9 @@ public:
     void activateControllerLog(bool active); // sora_melee fn_27_12AE90
     void activateController(bool active);
     void processDamageFlySe();
+    void setupGlow(); // sora_melee fn_27_13DF5C
+    void heal(float damage); // sora_melee fn_27_13C1F0
+    void fixedScaling(bool isSet, int kind, int status, int frames, float scale); // sora_melee fn_27_137EA4
     void deactivate();
     bool isAcceptFinal();
     bool isEnableWarp(); // sora_melee fn_27_13C984
@@ -1581,10 +1598,19 @@ public:
     virtual void notifyEventCollisionAttackFighter(float, soCollisionLog*, soModuleAccesser*) { }
 #elif defined(FT_MODULE_BUILDER)
     virtual void notifyEventCollisionAttackFighter(soCollisionLog*, soModuleAccesser*) { }
+#elif defined(FT_FIGHTER_FIELDS)
+    // HYPOTHESIS: notifyEventCollisionAttack forwards its power, log and accesser.
+    virtual void notifyEventCollisionAttackFighter(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
 #else
     virtual void notifyEventCollisionAttackFighter(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
 #endif
     virtual ftOwner* getOwner();
+#ifdef FT_LINK_ORDER
+    // Opt-in: the two overriders are declared next to getFtKind. BYTES, link order: MWCC emits the weak copies of a class
+    // in reverse declaration order (the vtable slots come from StageObject and do not move).
+    virtual soKind soGetKind() { return StageObject_Fighter; }
+    virtual int soGetSubKind() { return getFtKind(); }
+#endif
 #ifdef FT_MODULE_BUILDER
     virtual ftKind getFtKind() { return *(ftKind*)((u8*)this + 0x110); }
 #else
@@ -1609,7 +1635,11 @@ public:
     virtual void notifyEventChangeCollisionHit(int index, soModuleAccesser* moduleAccesser);
     virtual void notifyEventOnDamage(soDamage* damage, bool, soModuleAccesser* moduleAccesser);
     virtual void notifyEventAddDamage(soDamage* damage, soModuleAccesser* moduleAccesser);
+#ifdef FT_ENTRY_UNIT
+    virtual void setTeam(int team, int pointTeam, bool unk3);
+#else
     virtual void setTeam(int, int);
+#endif
 #ifdef FT_MODULE_BUILDER
     virtual void setVisibility(int) { }
 #else
@@ -1664,6 +1694,8 @@ public:
     virtual void* getVirtualNodeMatrixPool();
 
     void start(Vec3f* pos, float lr, float damage, int, bool);
+    void restart(Vec3f* pos, float lr, float damage, int isAdventureMain); // HYPOTHESIS: the last argument (ftEntry::restart)
+    void setAvailableFinal(bool isDiscretion);
     void setItemHoldAnim(BaseItem* item, u32 index, bool enabled);
     void setCurry(bool setStatus, int unk2);
     void setHammer(bool setStatus, int unk2);
@@ -1685,12 +1717,11 @@ public:
     void warp(Vec3f* pos, float lr, u32 showEffect);
     void setupEquipment();
 #ifdef FT_FIGHTER_FIELDS
-    void setAvailableFinal(bool isDiscretion);
     // HYPOTHESIS: zoom kind and interpolation argument follow the camera module call.
     void setZoom(bool enable, short kind, float frames);
     void dropDragoonAll();
-    void createModel(u32 resId, void* unk2);
 #endif
+    void createModel(u32 resId, void* unk2);
 };
 static_assert(sizeof(Fighter) == 404, "Class is wrong size!");
 

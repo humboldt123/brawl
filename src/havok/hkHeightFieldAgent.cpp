@@ -292,7 +292,6 @@ void hkHeightFieldAgent::staticLinearCast(const hkCdBody& bodyA, const hkCdBody&
     ray.m_maxExtraPenetration = input.unk20;
 
     hkHeightFieldRayForwardingCollector rayCollector;
-    rayCollector.m_earlyOutHitFraction = 1.0f;
     rayCollector.m_path = input.m_path;
     rayCollector.m_convexBody = &bodyA;
     rayCollector.m_collector = (hkCdPointCollector*)target;
@@ -441,7 +440,7 @@ static inline void hkHeightFieldAgent_flipContact(hkContactPoint& c) {
     c.m_normal.z = -c.m_normal.z;
 }
 
-// NONMATCHING: the time-of-impact block, as in every symmetric agent (see hkSymmetricAgentProcessCollision.h).
+// NONMATCHING: only through the inlined hkHeightFieldAgent::processCollision, which does not match yet.
 void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::processCollision(const hkCdBody& a, const hkCdBody& b,
                                                                        hkProcessCollisionInput& c, void* d) {
     hkProcessCollisionOutput* output = (hkProcessCollisionOutput*)d;

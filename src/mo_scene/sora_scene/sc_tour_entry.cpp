@@ -1,10 +1,13 @@
+#define MU_MENU_EXCHANGE_GM_CHARACTER_KIND
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_scene.h>
 #include <gf/gf_task.h>
 #include <gm/gm_global.h>
 #include <memory.h>
+#include <mu/menu.h>
 #include <mu/mu_tour_entry.h>
 #include <mu/mu_tour_table.h>
+#include <sc/sc_memory_change.h>
 #include <sr/sr_common.h>
 #include <stdio.h>
 #include <types.h>
@@ -45,40 +48,146 @@ static char* s_guestNames[32] = {
     "\xE3\x82\xB2\xE3\x82\xB9\xE3\x83\x88" "\xEF\xBC\x93" "\xEF\xBC\x92",
 };
 
-// One seat of the tournament of the game data (the part the scene fills).
-// HYPOTHESIS: the names follow how the scene fills the seats.
-struct scTourEntrySeat {
-    u8 m_kind;                          // 0x00 0: a player's
-    u8 m_unk01;
-    char m_name[0x15];                  // 0x02 the name that is shown
-    u8 m_tag;                           // 0x17 the number of the saved name (0x78: none)
-    u8 m_unk18[2];
-    u8 m_character;                     // 0x1A the fighter of the seat
-    u8 m_unk1B;
-    u8 m_costume;                       // 0x1C
-    u8 m_unk1D;
-    u16 m_unk1E;
-    int m_order;                        // 0x20 the place of the seat
-    u8 m_unk24[4];
-};
-static_assert(sizeof(scTourEntrySeat) == 0x28, "Class is wrong size!");
+// The tournament of the game data.
+static inline muTourData* getTourData() {
+    return (muTourData*)g_GameGlobal->m_tournamentData;
+}
 
-struct scTourEntryTournament {
-    u8 m_count;                         // 0x00 how many seats are used
-    u8 m_playing;                       // 0x01 how many play
-    u8 m_unk02;
-    u8 m_limit;                         // 0x03
-    u8 m_unk04[4];
-    scTourEntrySeat m_seats[32];        // 0x08
+// The seat that the winner of a match takes (its round, match and seat): [fighters in a match - 2][size of the tournament]
+// [round][match].
+static u8 s_next[3][9][4][16][3] = {
+    {
+        {
+            {{1, 0, 0}, {1, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {2, 0, 1}},
+            {{2, 0, 0}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {2, 0, 1}, {1, 1, 0}, {1, 1, 1}, {2, 1, 1}},
+            {{2, 0, 0}, {2, 1, 0}},
+            {{3, 0, 0}, {3, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}, {1, 2, 0}, {1, 2, 1}, {1, 3, 0}, {1, 3, 1}},
+            {{2, 0, 0}, {2, 0, 1}, {2, 1, 0}, {2, 1, 1}},
+            {{3, 0, 0}, {3, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}, {1, 2, 0}, {1, 2, 1}, {1, 3, 0}, {1, 3, 1},
+             {1, 4, 0}, {1, 4, 1}, {1, 5, 0}, {1, 5, 1}},
+            {{2, 0, 0}, {2, 0, 1}, {2, 1, 0}, {2, 1, 1}, {2, 2, 0}, {2, 2, 1}},
+            {{3, 0, 0}, {3, 0, 1}, {4, 0, 1}},
+            {{4, 0, 0}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}, {1, 2, 0}, {1, 2, 1}, {1, 3, 0}, {1, 3, 1},
+             {1, 4, 0}, {1, 4, 1}, {1, 5, 0}, {1, 5, 1}, {1, 6, 0}, {1, 6, 1}, {1, 7, 0}, {1, 7, 1}},
+            {{2, 0, 0}, {2, 0, 1}, {2, 1, 0}, {2, 1, 1}, {2, 2, 0}, {2, 2, 1}, {2, 3, 0}, {2, 3, 1}},
+            {{3, 0, 0}, {3, 0, 1}, {3, 1, 0}, {3, 1, 1}},
+            {{4, 0, 0}, {4, 0, 1}},
+        },
+        {
+            {{0, 0, 0}},
+        },
+        {
+            {{0, 0, 0}},
+        },
+    },
+    {
+        {
+            {{1, 0, 0}, {1, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}, {2, 0, 2}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}, {1, 2, 0}, {1, 2, 1},
+             {1, 2, 2}},
+            {{2, 0, 0}, {2, 0, 1}, {2, 0, 2}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 1, 0}, {1, 1, 1}, {1, 2, 0}, {1, 2, 1}, {1, 2, 2},
+             {1, 3, 0}, {1, 3, 1}},
+            {{2, 0, 0}, {2, 0, 1}, {2, 1, 0}, {2, 1, 1}},
+            {{3, 0, 0}, {3, 0, 1}},
+        },
+        {
+            {{0, 0, 0}},
+        },
+    },
+    {
+        {
+            {{1, 0, 0}, {1, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 0, 3}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 0, 3}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1}, {1, 2, 0}, {1, 2, 1}, {1, 3, 0}, {1, 3, 1}},
+            {{2, 0, 0}, {2, 0, 1}, {2, 0, 2}, {2, 0, 3}},
+        },
+        {
+            {{1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {1, 0, 3}, {1, 1, 0}, {1, 1, 1}, {1, 1, 2}, {1, 1, 3}},
+            {{2, 0, 0}, {2, 0, 1}},
+        },
+    },
 };
 
 // The scene of the match screen of the tournament (module sora_scene): runs the match screen of sora_menu_tour.rel and keeps
 // the table of the tournament.
+// HYPOTHESIS: the names of the members follow how the scene uses them.
 class scTourEntry : public gfScene {
 public:
     muTourEntryTask* m_task;            // 0x08
     muTourTable* m_table;               // 0x0C
-    u8 m_unk10[0x5A0 - 0x10];
+    u32 m_round;                        // 0x10 the match that is played now
+    u32 m_match;                        // 0x14
+    u32 m_seats[5][16][4];              // 0x18 which entrant takes part (-1: nobody yet): [round][match][seat]
+    bool m_tableReady;                  // 0x518 the table has loaded its files
+    int m_mode;                         // 0x51C 0: a new tournament, 1: after a match, 2: after the final
+    int m_winners[31];                  // 0x520 the winners of the matches in the order they were played
+    int m_winnerCount;                  // 0x59C
 
     scTourEntry();
     static scTourEntry* create();
@@ -86,8 +195,50 @@ public:
     virtual s32 process();
     virtual s32 exit();
     virtual void setModule();
+
+    // The fighters that have a bye are not used any more.
+    void setBye() {
+        u32 skipped = m_task->m_skipped;
+        muTourData* data = (muTourData*)g_GameGlobal->m_tournamentData;
+        int round = m_round;
+        int match = m_match;
+        for (int i = 0; i < 4; i++) {
+            if (skipped & (1 << i)) {
+                data->m_entrants[m_seats[round][match][i]].m_kind = 2;
+            }
+        }
+        m_table->setName();
+    }
+
+    void clearSeats(u32& round) {
+        for (round = 0; round < 5; round++) {
+            for (u32 i = 0; i < 64; i++) {
+                m_seats[round][0][i] = -1;
+            }
+        }
+    }
+
+    // Puts the entrants on the seats of the first round in their order.
+    void fillSeats(int* order, u32 count, u32 players, u32& match, u32& seat) {
+        for (match = 0; match < count / players; match++) {
+            for (seat = 0; seat < players; seat++) {
+                m_seats[0][match][seat] = order[match * players + seat];
+            }
+        }
+    }
+
+    void startTask(int mode, int round, int match, int roundKind, int count, int nextCount, muTourTable* table, muTourFighter* fighters,
+                   muTourFighter* nextFighters) {
+        muTourEntryTask* task = new (Heaps::MenuInstance) muTourEntryTask(mode, round, match, roundKind, count, nextCount, table, fighters, nextFighters);
+        task->init();
+        m_task = task;
+    }
 };
 static_assert(sizeof(scTourEntry) == 0x5A0, "Class is wrong size!");
+
+extern "C" u32 setEntryData__11scTourEntryFP13muTourFighterUlUl(scTourEntry* self, muTourFighter* fighters, u32 round, u32 match);
+extern "C" u32 setNextRound__11scTourEntryFPUlPUl(scTourEntry* self, u32* round, u32* match);
+extern "C" void initTableData__11scTourEntryFb(scTourEntry* self, int mode);
 
 scTourEntry* scTourEntry::create() {
     return new (Heaps::GlobalMode) scTourEntry();
@@ -96,24 +247,243 @@ scTourEntry* scTourEntry::create() {
 // Starts a new tournament (HYPOTHESIS: of 4 players in 2 rounds) with the 32 guests that are not named yet.
 scTourEntry::scTourEntry() : gfScene("scTourEntry") {
     m_table = NULL;
-    scTourEntryTournament* data = reinterpret_cast<scTourEntryTournament*>(g_GameGlobal->m_tournamentData);
+    muTourData* data = (muTourData*)g_GameGlobal->m_tournamentData;
     data->m_count = 4;
-    data->m_playing = 2;
+    data->m_playersPerMatch = 2;
     data->m_unk02 = 0;
-    data->m_limit = 3;
-    data->m_unk04[0] = 0;
-    data->m_unk04[1] = 0;
-    data->m_unk04[2] = 0;
+    data->m_unk03 = 3;
+    data->m_sizeIndex = 0;
+    data->m_stageMode = 0;
+    data->m_cpuLevel = 0;
     for (int i = 0; i < 32; i++) {
-        scTourEntrySeat* seat = &data->m_seats[i];
-        seat->m_kind = 0;
-        sprintf(seat->m_name, s_guestNames[i]);
-        seat->m_tag = 0x78;
-        seat->m_character = 0;
-        seat->m_costume = 0;
-        seat->m_unk1E = 0;
-        seat->m_order = i;
+        muTourEntrant* entrant = &data->m_entrants[i];
+        entrant->m_kind = 0;
+        sprintf(entrant->m_name, s_guestNames[i]);
+        entrant->m_nameTag = 0x78;
+        entrant->m_character = 0;
+        entrant->m_color = 0;
+        entrant->m_handicap = 0;
+        entrant->m_slot = i;
     }
+}
+
+// Shows the match screen for a match: a new one, the one after a match that was played, or the end of the tournament.
+void scTourEntry::start() {
+    muTourData* data = (muTourData*)g_GameGlobal->m_tournamentData;
+    u32 n = data->m_count;
+    u32 d = data->m_playersPerMatch;
+    muTourFighter fighters[4];
+    int order[32];
+    muTourFighter nextFighters[4];
+    u32 round;
+    u32 match;
+    muTourFighter* fighter = fighters;
+    char** name = s_guestNames;
+    int count2;
+    u32 idx = 0;
+    int nextCount;
+    u32 k;
+    u32 i;
+    u32 m;
+
+    do {
+        fighter->m_kind = 0;
+        sprintf(fighter->m_name, *name);
+        fighter->m_character = 0;
+        name++;
+        fighter->m_color = 0;
+        fighter->m_slot = idx;
+        idx++;
+        fighter++;
+    } while (idx < 4);
+
+    m_table = new (Heaps::MenuResource) muTourTable(NULL, 0x13);
+    m_tableReady = false;
+    m_mode = gfSceneManager::getInstance()->m_memoryLayout;
+    if (data->m_unk508 != 0) {
+        m_mode = 2;
+    }
+
+    switch (m_mode) {
+    case 0: {
+        clearSeats(m);
+
+        for (i = 0; i < n; i++) {
+            order[data->m_entrants[i].m_slot] = i;
+        }
+
+        fillSeats(order, n, d, i, k);
+
+        int zero = 0;
+        m_round = zero;
+        m_match = zero;
+        m_winnerCount = zero;
+        for (k = 0; k < 31; k++) {
+            m_winners[k] = -1;
+        }
+
+        int count = setEntryData__11scTourEntryFP13muTourFighterUlUl(this, fighters, m_round, m_match);
+        startTask(zero, zero, zero, zero, count, zero, m_table, fighters, NULL);
+
+        muTourData* entry = (muTourData*)g_GameGlobal->m_tournamentData;
+        for (k = 0; k < 32; k++) {
+            entry->m_entrants[k].m_unk01 = entry->m_entrants[k].m_kind;
+        }
+        break;
+    }
+
+    case 1: {
+        u32 winner = (u8)g_GameGlobal->m_resultInfo->_1B[2];
+        if (winner >= 4) {
+            winner = 0;
+        }
+
+        muTourData* now = (muTourData*)g_GameGlobal->m_tournamentData;
+        int players = now->m_playersPerMatch - 2;
+        int size = now->m_sizeIndex;
+        int nowRound = m_round;
+        int nowMatch = m_match;
+        int roundOffset = nowRound * sizeof(s_next[0][0][0]);
+        int playersOffset = players * sizeof(s_next[0]);
+        int sizeOffset = size * sizeof(s_next[0][0]);
+        int matchOffset = nowMatch * sizeof(s_next[0][0][0][0]);
+        m_seats[(s_next[0][0][0][0] + playersOffset + sizeOffset + roundOffset + matchOffset)[0]]
+               [(s_next[0][0][0][0] + playersOffset + sizeOffset + roundOffset + matchOffset)[1]]
+               [(s_next[0][0][0][0] + playersOffset + sizeOffset + roundOffset + matchOffset)[2]] =
+            m_seats[nowRound][nowMatch][winner];
+        m_winners[m_winnerCount] = m_seats[m_round][m_match][winner];
+        m_winnerCount++;
+
+        int count = setEntryData__11scTourEntryFP13muTourFighterUlUl(this, fighters, m_round, m_match);
+        round = m_round;
+        match = m_match;
+        u32 roundKind = setNextRound__11scTourEntryFPUlPUl(this, &round, &match);
+        nextCount = setEntryData__11scTourEntryFP13muTourFighterUlUl(this, nextFighters, round, match);
+        startTask(1, round, match, roundKind, count, nextCount, m_table, fighters, nextFighters);
+
+        if (roundKind == 11) {
+            data->m_unk508 = 1;
+        } else {
+            data->m_unk508 = 0;
+        }
+        break;
+    }
+
+    case 2: {
+        u32 winner = (u8)g_GameGlobal->m_resultInfo->_1B[2];
+        if (winner >= 4) {
+            winner = 0;
+        }
+
+        m_winners[m_winnerCount] = m_seats[m_round][m_match][winner];
+        m_winnerCount++;
+
+        count2 = setEntryData__11scTourEntryFP13muTourFighterUlUl(this, fighters, m_round, m_match);
+        startTask(2, m_round, m_match, 11, count2, 0, m_table, fighters, NULL);
+        data->m_unk508 = 0;
+        break;
+    }
+    }
+}
+
+
+s32 scTourEntry::process() {
+    muTourData* data = getTourData();
+    if (!m_tableReady) {
+        if (m_table->isLoadEnd()) {
+            m_tableReady = true;
+            m_table->setTableData(data->m_playersPerMatch, data->m_sizeIndex);
+            m_table->clearTable(0);
+            m_table->setName();
+            switch (m_mode) {
+            case 1:
+                initTableData__11scTourEntryFb(this, 0);
+                setNextRound__11scTourEntryFPUlPUl(this, &m_round, &m_match);
+                break;
+            case 2:
+                initTableData__11scTourEntryFb(this, 1);
+                break;
+            }
+        }
+        return 0;
+    }
+
+    int result = m_task->m_result;
+    if (result == muTourEntryTask::Result_Auto) {
+        m_task->m_result = 0;
+        result = muTourEntryTask::Result_Auto;
+    } else if (result == muTourEntryTask::Result_AutoFinal) {
+        m_task->m_result = 0;
+        result = muTourEntryTask::Result_AutoFinal;
+    }
+
+    switch (result) {
+    case muTourEntryTask::Result_Start: {
+        setBye();
+        gfSceneManager* manager = gfSceneManager::getInstance();
+        manager->unk1 = 0;
+        manager->processStep = 2;
+        break;
+    }
+    case muTourEntryTask::Result_Next: {
+        muTourData* entry = (muTourData*)g_GameGlobal->m_tournamentData;
+        for (int i = 0; i < 32; i++) {
+            entry->m_entrants[i].m_kind = entry->m_entrants[i].m_unk01;
+        }
+        gfSceneManager* manager = gfSceneManager::getInstance();
+        manager->unk1 = 2;
+        manager->processStep = 2;
+        break;
+    }
+    case muTourEntryTask::Result_End: {
+        gfSceneManager* manager = gfSceneManager::getInstance();
+        manager->unk1 = 3;
+        manager->processStep = 2;
+        break;
+    }
+    case muTourEntryTask::Result_Auto: {
+        setBye();
+        int winner = m_task->m_winner;
+        m_table->resetTablePos(true);
+        muTourData* now = (muTourData*)g_GameGlobal->m_tournamentData;
+        int players = now->m_playersPerMatch - 2;
+        int size = now->m_sizeIndex;
+        int nowRound = m_round;
+        int nowMatch = m_match;
+        int roundOffset = nowRound * sizeof(s_next[0][0][0]);
+        int playersOffset = players * sizeof(s_next[0]);
+        int sizeOffset = size * sizeof(s_next[0][0]);
+        int matchOffset = nowMatch * sizeof(s_next[0][0][0][0]);
+        m_seats[(s_next[0][0][0][0] + playersOffset + sizeOffset + roundOffset + matchOffset)[0]]
+               [(s_next[0][0][0][0] + playersOffset + sizeOffset + roundOffset + matchOffset)[1]]
+               [(s_next[0][0][0][0] + playersOffset + sizeOffset + roundOffset + matchOffset)[2]] =
+            m_seats[nowRound][nowMatch][winner];
+        m_table->winnerSetIcon(m_seats[m_round][m_match][winner], 30);
+        m_winners[m_winnerCount] = m_seats[m_round][m_match][winner];
+        m_winnerCount++;
+        u32 roundKind = setNextRound__11scTourEntryFPUlPUl(this, &m_round, &m_match);
+        muTourFighter fighters[4];
+        u32 count = setEntryData__11scTourEntryFP13muTourFighterUlUl(this, fighters, m_round, m_match);
+        m_task->setNextGame(m_round, m_match, roundKind, count, fighters);
+        if (roundKind == 11) {
+            data->m_unk508 = 1;
+        } else {
+            data->m_unk508 = 0;
+        }
+        break;
+    }
+    case muTourEntryTask::Result_AutoFinal: {
+        setBye();
+        int winner = m_task->m_winner;
+        m_table->resetTablePos(true);
+        m_table->winnerSetIcon(m_seats[m_round][m_match][winner], 30);
+        m_winners[m_winnerCount] = m_seats[m_round][m_match][winner];
+        m_winnerCount++;
+        data->m_unk508 = 0;
+        break;
+    }
+    }
+    return 0;
 }
 
 s32 scTourEntry::exit() {
@@ -124,6 +494,129 @@ s32 scTourEntry::exit() {
     return 0;
 }
 
+// Copies the fighters of a match for the match screen and has their files loaded. Returns how many there are.
+extern "C" u32 setEntryData__11scTourEntryFP13muTourFighterUlUl(scTourEntry* self, muTourFighter* fighters, u32 round, u32 match) {
+    // How many fighters a match after the first round has: [fighters in a match - 3][size of the tournament][round - 1][match].
+    u32 counts[2][9][4][4] = {
+        {
+            {{2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{3, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{2, 2, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{2, 3, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{3, 3, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{3, 3, 0, 0}, {3, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{3, 3, 3, 0}, {3, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{3, 2, 3, 2}, {2, 2, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}},
+            {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+        },
+        {
+            {{2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{3, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{4, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{2, 2, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{2, 3, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{3, 3, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{4, 3, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{2, 2, 2, 2}, {4, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {{4, 4, 0, 0}, {2, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+        },
+    };
+    // MATCH-ONLY: the loop walks the seats of the match by moving the scene pointer itself (the seats are read at their offset).
+    scTourEntry* row;
+    muTourFighter* fighter;
+    muTourData* data = getTourData();
+    u32 count;
+    if (round == 0) {
+        count = data->m_playersPerMatch;
+    } else if (data->m_playersPerMatch == 2) {
+        count = 2;
+    } else {
+        count = counts[data->m_playersPerMatch - 3][data->m_sizeIndex][round - 1][match];
+    }
+    fighter = fighters;
+    row = (scTourEntry*)((u8*)self + round * sizeof(self->m_seats[0]) + match * sizeof(self->m_seats[0][0]));
+    for (u32 i = 0; i < count; i++) {
+        muTourEntrant* entrant = &data->m_entrants[row->m_seats[0][0][0]];
+        fighter->m_kind = entrant->m_kind;
+        sprintf(fighter->m_name, entrant->m_name);
+        fighter->m_nameTag = entrant->m_nameTag;
+        fighter->m_character = entrant->m_character;
+        fighter->m_color = entrant->m_color;
+        fighter->m_slot = entrant->m_slot < 0 ? 0 : entrant->m_slot;
+        fighter->m_cpuLevel = entrant->m_cpuLevel;
+        fighter->m_handicap = entrant->m_handicap;
+        u8 kind = muMenu::exchangeMuSelchkind2GmCharacterKind(entrant->m_character);
+        u8 color = entrant->m_color;
+        int menuKind = muMenu::exchangeGmCharacterKind2MuSelchkind(kind);
+        color = menuKind == 0x28 ? 0 : muMenu::getFighterColorFileNo(menuKind, color);
+        scMemoryChange::requestPreloadCharacter(i, kind, color);
+        row = (scTourEntry*)((u32*)row + 1);
+        fighter++;
+    }
+    return count;
+}
+
+// Moves on to the next match. Returns 11 before the final, 10 before the last match of a round, else 0.
+extern "C" u32 setNextRound__11scTourEntryFPUlPUl(scTourEntry* self, u32* round, u32* match) {
+    // How many matches a round has: [fighters in a match - 2][size of the tournament][round].
+    u32 matches[3][9][5] = {
+        {
+            {2, 0, 0, 0, 0},
+            {3, 1, 0, 0, 0},
+            {4, 2, 0, 0, 0},
+            {6, 2, 2, 0, 0},
+            {8, 4, 2, 0, 0},
+            {12, 6, 3, 1, 0},
+            {16, 8, 4, 2, 0},
+            {0, 0, 0, 0, 0},
+            {0, 0, 0, 0, 0},
+        },
+        {
+            {2, 0, 0, 0, 0},
+            {3, 0, 0, 0, 0},
+            {4, 2, 0, 0, 0},
+            {5, 2, 0, 0, 0},
+            {6, 2, 0, 0, 0},
+            {7, 2, 0, 0, 0},
+            {9, 3, 0, 0, 0},
+            {10, 4, 2, 0, 0},
+            {0, 0, 0, 0, 0},
+        },
+        {
+            {2, 0, 0, 0, 0},
+            {3, 0, 0, 0, 0},
+            {4, 0, 0, 0, 0},
+            {4, 2, 0, 0, 0},
+            {5, 2, 0, 0, 0},
+            {6, 2, 0, 0, 0},
+            {7, 2, 0, 0, 0},
+            {8, 4, 0, 0, 0},
+            {8, 2, 0, 0, 0},
+        },
+    };
+    int players = ((muTourData*)g_GameGlobal->m_tournamentData)->m_playersPerMatch - 2;
+    int size = ((muTourData*)g_GameGlobal->m_tournamentData)->m_sizeIndex;
+    u32 nextRound = *round;
+    u32 nextMatch = *match;
+    ++nextMatch;
+    int result = 0;
+    u32 matchCount = matches[players][size][self->m_round];
+    if (matchCount == nextMatch) {
+        ++nextRound;
+        nextMatch = 0;
+        if (matches[players][size][nextRound] == 0) {
+            result = 11;
+        } else if (matches[players][size][nextRound + 1] == 0) {
+            result = 10;
+        }
+    } else if (matches[players][size][nextRound + 1] == 0 && nextRound != 0) {
+        result = 10;
+    }
+    *round = nextRound;
+    *match = nextMatch;
+    return result;
+}
+
 void scTourEntry::setModule() {
     setLoadModule("sora_menu_name.rel", false);
     setLoadModule("sora_menu_rule.rel", false);
@@ -131,326 +624,40 @@ void scTourEntry::setModule() {
     setLoadModule("sora_menu_tour.rel", false);
 }
 
-#include <internal/printf.h>
-// TODO: clean up, give variables real names
-namespace jj_9598 {
-
-
-struct gfTask_base {
-    char pad[0x3c];
-};
-
-class gfTask : public gfTask_base {
-public:
-    virtual void processDefault();
-    virtual void fn_1_8AE0();
-    virtual void processAnim();
-    virtual void processUpdate();
-    virtual void processPreMapCorrection();
-    virtual void processMapCorrection();
-    virtual void processFixPosition();
-    virtual void processPreCollision();
-    virtual void processCollision();
-    virtual void processCatch();
-    virtual void processHit();
-    virtual void processCamera();
-    virtual void processFixCamera();
-    virtual void processEffect();
-    virtual void processGameProc();
-    virtual void processEnd();
-    virtual void renderPre();
-    virtual void renderOpa();
-    virtual void renderXlu();
-    virtual void processDebug();
-    virtual void renderDebug();
-    virtual void init();
-};
-
-struct Sub18 {
-    char pad[0x1D];
-    u8 unk1D;
-};
-
-struct MapEnt {
-    char pad[0x20];
-    int v;
-    char pad24[4];
-};
-
-struct Header {
-    u8 count;
-    u8 divisor;
-    u8 pad2[2];
-    u8 unk4;
-    char pad5[3];
-    MapEnt elems[32];
-    u8 unk508;
-};
-
-struct Entry {
-    int a;
-    char name[0x18];
-    int b;
-    u8 c;
-    char pad[3];
-    int d;
-    int e;
-};
-
-struct Self {
-    char pad0[8];
-    gfTask* unk8;
-    void* unkC;
-    int unk10;
-    int unk14;
-    union {
-        int grid[5][16][4];
-        int fill[5 * 16 * 4];
-    };
-    u8 unk518;
-    char pad519[3];
-    int unk51C;
-    int unk520[31];
-    int unk59C;
-};
-
-extern "C" const char* lbl_1_data_2428[];
-extern "C" u8 lbl_1_data_24A8[];
-
-extern "C" void* __ct__11muTourTableFPQ34nw4r3g3d7ResFilei(void*, int, int);
-extern "C" gfTask* __ct__15muTourEntryTaskFiiiiiiP11muTourTablePC13muTourFighterPC13muTourFighter(
-    gfTask*, int, int, int, int, int, int, void*, void*, void*);
-extern "C" int fn_1_A438(void*, void*, int, int);
-extern "C" unsigned int fn_1_A5C0(void*, int*, int*);
-
-inline void startTournament(Self* self, Entry* entries, int count, int zero) {
-    gfTask* task;
-    void* resources = self->unkC;
-    task = (gfTask*)operator new(0x380, Heaps::MenuInstance);
-    if (task != 0) {
-        task = __ct__15muTourEntryTaskFiiiiiiP11muTourTablePC13muTourFighterPC13muTourFighter(task, zero, zero, zero, zero, count, zero,
-                         resources, entries, (void*)zero);
-    }
-    task->init();
-    self->unk8 = task;
-}
-
-inline void clearGrid(Self* self, u32& m) {
-    for (m = 0; m < 5; m++) {
-        for (u32 k = 0; k < 64; k++) {
-            self->fill[k] = -1;
+// Plays the matches so far again in the table.
+// HYPOTHESIS: the second argument (0 after a match, 1 after the final) is not used.
+extern "C" void initTableData__11scTourEntryFb(scTourEntry* self, int mode) {
+    u32 round;
+    u32 match;
+    u32 played = 0;
+    u32 lastPlayed = self->m_winnerCount - 1;
+    u32 last;
+    u32 count = self->m_winnerCount;
+    for (round = 0; round <= self->m_round; round++) {
+        last = round == self->m_round ? self->m_match : 15;
+        for (match = 0; match <= last; match++) {
+            int slots[4];
+            int seats = 0;
+            for (int i = 0; i < 4; i++) {
+                if (self->m_seats[round][match][i] == -1) {
+                    break;
+                }
+                slots[i] = ((muTourData*)g_GameGlobal->m_tournamentData)->m_entrants[self->m_seats[round][match][i]].m_slot;
+                seats++;
+            }
+            if (seats != 0) {
+                self->m_table->entrySet(slots, seats, 30);
+                if (played < count) {
+                    self->m_table->entryEnd();
+                }
+                if (played < count) {
+                    self->m_table->winnerSetIcon(self->m_winners[played], 30);
+                    if (played < lastPlayed) {
+                        self->m_table->winnerEnd();
+                    }
+                }
+                played++;
+            }
         }
-        self = (Self*)((char*)self + 0x100);
     }
 }
-
-inline void copyRow(Self* row, int* values, u32 base, u32 d, u32& k) {
-    for (k = 0; k < d; k++) {
-        row->fill[k] = values[base + k];
-    }
-}
-
-inline void fillRows(
-    int* values, u32 n, u32 d, u32& i, u32& k, Self* self)
-{
-    for (i = 0; i < n / d; i++) {
-        copyRow((Self*)((char*)self + i * 0x10), values, i * d, d, k);
-    }
-}
-
-extern "C" void start__11scTourEntryFv(Self* arg0) {
-    int nextMatch2;
-    void* resources2;
-    Header* hdr = (Header*)g_GameGlobal->m_tournamentData;
-    u32 n = hdr->count;
-    u32 d = hdr->divisor;
-    Entry sp148[4];
-    int sp18[32];
-    char sp98[0xB0];
-    int sp14;
-    int sp10;
-    Entry* ent = sp148;
-    const char** fmt = lbl_1_data_2428;
-    int count2;
-    gfTask* task2;
-    u32 idx = 0;
-    int r24;
-    u32 k;
-    u32 i;
-    u32 m;
-
-    do {
-        ent->a = 0;
-        sprintf(ent->name, *fmt);
-        ent->b = 0;
-        fmt++;
-        ent->c = 0;
-        ent->d = (int)idx;
-        idx++;
-        ent++;
-    } while (idx < 4);
-
-    void* p = operator new(0x10EC, (Heaps::HeapType)0x2B);
-    if (p != 0) {
-        p = __ct__11muTourTableFPQ34nw4r3g3d7ResFilei(p, 0, 0x13);
-    }
-
-    arg0->unkC = p;
-    arg0->unk518 = 0;
-    arg0->unk51C = gfSceneManager::getInstance()->m_memoryLayout;
-    if (hdr->unk508 != 0) {
-        arg0->unk51C = 2;
-    }
-
-    switch (arg0->unk51C) {
-    case 0: {
-        clearGrid(arg0, m);
-
-        for (i = 0; i < n; i++) {
-            sp18[hdr->elems[i].v] = (int)i;
-        }
-
-        fillRows(sp18, n, d, i, k, arg0);
-
-        int zero = 0;
-        arg0->unk10 = zero;
-        arg0->unk14 = zero;
-        arg0->unk59C = zero;
-        for (k = 0; k < 31; k++) {
-            arg0->unk520[k] = -1;
-        }
-
-        int r24 = fn_1_A438(arg0, sp148, arg0->unk10, arg0->unk14);
-        startTournament(arg0, sp148, r24, zero);
-
-        char* pp = (char*)g_GameGlobal->m_tournamentData;
-        for (k = 0; k < 32; k++) {
-            char* q = pp + 0x28 * k;
-            q[9] = q[8];
-        }
-        break;
-    }
-
-    case 1: {
-        u32 t = ((Sub18*)g_GameGlobal->m_resultInfo)->unk1D;
-        if (t >= 4) {
-            t = 0;
-        }
-
-        Header* current = (Header*)g_GameGlobal->m_tournamentData;
-        int size = current->divisor - 2;
-        int format = current->unk4;
-        int round = arg0->unk10;
-        int match = arg0->unk14;
-
-        int roundOffset = round * 0x30;
-        int sizeOffset = size * 0x6C0;
-        int formatOffset = format * 0xC0;
-        int matchOffset = match * 3;
-
-        arg0->grid[(lbl_1_data_24A8 + sizeOffset + formatOffset + roundOffset + matchOffset)[0]]
-                  [(lbl_1_data_24A8 + sizeOffset + formatOffset + roundOffset + matchOffset)[1]]
-                  [(lbl_1_data_24A8 + sizeOffset + formatOffset + roundOffset + matchOffset)[2]] =
-            arg0->grid[round][match][t];
-        arg0->unk520[arg0->unk59C] =
-            arg0->grid[arg0->unk10][arg0->unk14][t];
-        arg0->unk59C = arg0->unk59C + 1;
-
-        int r25 = fn_1_A438(arg0, sp148, arg0->unk10, arg0->unk14);
-        sp14 = arg0->unk10;
-        sp10 = arg0->unk14;
-        gfTask* obj;
-        int nextMatch;
-        void* v30;
-        unsigned int r23;
-        r23 = fn_1_A5C0(arg0, &sp14, &sp10);
-        r24 = fn_1_A438(arg0, sp98, sp14, sp10);
-        v30 = arg0->unkC;
-        nextMatch = sp10;
-        idx = sp14;
-
-        obj = (gfTask*)operator new(0x380, (Heaps::HeapType)0x2A);
-        if (obj != 0) {
-            obj = __ct__15muTourEntryTaskFiiiiiiP11muTourTablePC13muTourFighterPC13muTourFighter(
-                obj, 1, (int)idx, nextMatch, (int)r23,
-                r25, r24, v30, sp148, sp98);
-        }
-        obj->init();
-        arg0->unk8 = obj;
-
-        if (r23 == 0xB) {
-            hdr->unk508 = 1;
-        } else {
-            hdr->unk508 = 0;
-        }
-        break;
-    }
-
-    case 2: {
-        u32 t = ((Sub18*)g_GameGlobal->m_resultInfo)->unk1D;
-        if (t >= 4) {
-            t = 0;
-        }
-
-        arg0->unk520[arg0->unk59C] =
-            arg0->grid[arg0->unk10][arg0->unk14][t];
-        arg0->unk59C = arg0->unk59C + 1;
-
-        count2 = fn_1_A438(arg0, sp148, arg0->unk10, arg0->unk14);
-        resources2 = arg0->unkC;
-        nextMatch2 = arg0->unk14;
-        idx = arg0->unk10;
-
-        task2 = (gfTask*)operator new(0x380, (Heaps::HeapType)0x2A);
-        if (task2 != 0) {
-            task2 = __ct__15muTourEntryTaskFiiiiiiP11muTourTablePC13muTourFighterPC13muTourFighter(task2, 2, (int)idx, nextMatch2, 0xB, count2, 0, resources2, sp148, 0);
-        }
-        task2->init();
-        arg0->unk8 = task2;
-        hdr->unk508 = 0;
-        break;
-    }
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_A5C0 {
-typedef unsigned int u32;
-typedef unsigned char u8;
-
-struct Scene { char pad[0x10]; int index; };
-struct State { u8 pad; u8 mode; u8 pad2[2]; u8 stage; };
-struct GameGlobal { char pad[0x2c]; State* state; };
-
-extern "C" GameGlobal* g_GameGlobal;
-
-struct Table { u32 values[3][9][5]; };
-extern "C" const Table lbl_1_rodata_4B0;
-
-extern "C" int fn_1_A5C0(Scene* self, int* index, int* count) {
-    Table table = lbl_1_rodata_4B0;
-    int mode = g_GameGlobal->state->mode - 2;
-    int stage = g_GameGlobal->state->stage;
-    int idx = *index;
-    int cnt = *count;
-    ++cnt;
-    int result = 0;
-    u32 value = *(u32*)((char*)&table + mode * 180 + stage * 20 + self->index * 4);
-    if (value == (u32)cnt) {
-        ++idx;
-        cnt = 0;
-        if (*(u32*)((char*)&table + mode * 180 + stage * 20 + idx * 4) == 0) {
-            result = 11;
-        } else if (*(u32*)((char*)&table.values[0][0][1] + mode * 180 + stage * 20 + idx * 4) == 0) {
-            result = 10;
-        }
-    } else if (*(u32*)((char*)&table.values[0][0][1] + mode * 180 + stage * 20 + idx * 4) == 0 && idx != 0) {
-        result = 10;
-    }
-    *index = idx;
-    *count = cnt;
-    return result;
-}
-}
-

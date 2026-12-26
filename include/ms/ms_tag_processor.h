@@ -40,7 +40,11 @@ namespace ms {
         TagProcessorBase() __attribute__((never_inline));
         virtual ~TagProcessorBase() __attribute__((never_inline));
 
+#ifdef MS_TAG_PROCESSOR_RUBY
+        virtual Operation Process(u16 ch, ContextType* pCtx) __attribute__((never_inline)); // same for this one
+#else
         virtual Operation Process(u16 ch, ContextType* pCtx);
+#endif
         virtual Operation CalcRect(nw4r::ut::Rect* pRect, u16 ch, ContextType* pCtx);
         // The text writer brackets every measurement and print with these, passing its context.
         virtual void saveEnv(ContextType* pCtx);
@@ -86,6 +90,19 @@ public:
     tagStack m_stack[8];         // 0xc
     s32 m_savedStackCount;       // 0x8c
     tagStack m_savedStack[8];    // 0x90
+#ifdef MS_TAG_PROCESSOR_RUBY
+    // Opt-in (ms_tag_processor.cpp): the parameters of the text printed above other text (tag 0x0B). The other units
+    // still see these words as Message::m_1b4 .. m_1c4, which are the same bytes.
+    GXColor unk110;              // 0x110, color of the small text
+    f32 unk114;                  // 0x114, its scale relative to the text below
+    f32 unk118;                  // 0x118, its height offset relative to the font height
+    u32 unk11C;                  // 0x11c, edge flags: bit 0 for the text, bit 1 for the small text
+    u8 unk120;                   // 0x120, 0 = tag 0x0B is skipped
+#endif
 };
 static_assert(sizeof(msTagProcessor::tagStack) == 0x10, "msTagProcessor::tagStack size");
+#ifdef MS_TAG_PROCESSOR_RUBY
+static_assert(sizeof(msTagProcessor) == 0x124, "msTagProcessor size");
+#else
 static_assert(sizeof(msTagProcessor) == 0x110, "msTagProcessor size");
+#endif

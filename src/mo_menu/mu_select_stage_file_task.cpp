@@ -1,92 +1,68 @@
 #include <gf/gf_collection_io.h>
+#include <gf/gf_heap_manager.h>
+#include <gf/gf_task.h>
 #include <gm/gm_global.h>
+#include <gm/gm_stage_edit_data.h>
+#include <mu/mu_select_stage_file_task.h>
+#include <mu/mu_stage_table.h>
+#include <nt/nt_etc_file.h>
 #include <revolution/OS.h>
 #include <string.h>
-#include <gf/gf_task.h>
 #include <types.h>
 
-// The task of the stage selection that lists and loads the custom stage files (module sora_menu_sel_stage). The class is
-// only described by the members the decompiled functions touch.
-/// Function names come from the sora_menu_sel_stage map.
+// The task of the stage selection that lists and loads the custom stage files (module sora_menu_sel_stage), and the
+// table of the stages on the pages of the stage selection.
+
+// HYPOTHESIS: the state of the SD card drive that gfCollectionIO keeps (main module).
+struct gfDriveState {
+    u8 m_isReady;
+    int m_status;   // 0x4
+    int m_unk8;
+    int m_unkC;
+};
+extern "C" gfDriveState lbl_80423690;
 
 // gfCollectionIO::isDropReady()
 extern "C" int fn_800390C8(gfCollectionIO* io);
-// 0x10 bytes of the game data: the first one is non-zero while the device of the files can not be used
-extern u8 lbl_80423690[0x10];
 
-// HYPOTHESIS: one listed file (the name, then flags).
-struct muSelectStageFileInfo {
-    char m_name[0x17];
-    u8 m_delivery : 1; // 0x17
-    u8 m_flags : 7;
-};
+// nteSection: constructor, setSection and destructor (in the main module).
+extern "C" nteSection* fn_80153488(nteSection* section);
+extern "C" int fn_80153504(nteSection* section, void* data);
+extern "C" void fn_80153498(nteSection* section, int flags);
 
-// HYPOTHESIS: the list of the files of one device.
-struct muSelectStageFileList {
-    int m_revision;                  // 0x00
-    int m_numFile;                   // 0x04
-    muSelectStageFileInfo* m_files;  // 0x08
-    int m_unkC;
-};
-
-// HYPOTHESIS: the data of one stage file that is loaded.
-struct muSelectStageFileData {
-    int m_state;  // 0x00
-    int m_device; // 0x04 the device of the file (0: the NAND, 1: the SD card)
-    int m_index;  // 0x08 the index of the file in the list of the device
-    u8 m_unkC;    // 0x0C HYPOTHESIS: copied from the summary (non-zero or zero)
-    void* m_image;              // 0x10 HYPOTHESIS: the decoded image of the file
-    wchar_t m_name[6];          // 0x14
-    wchar_t m_comment[0x14];    // 0x20
-    u64 m_time;                 // 0x48 the time of the file (the original task is 0x3A0 bytes, so 8-aligned)
-    int m_type;                 // 0x50 the type byte of the summary
-    u8 m_unk54[0x58 - 0x54];
-};
-
-// HYPOTHESIS: the head of the list of one device (the list from getList starts at the revision).
-struct muSelectStageFileListHead {
-    u8 m_flags; // 0x00
-    int m_revision;
-    int m_numFile;
-    muSelectStageFileInfo* m_files;
-};
-
-class muSelectStageFileTask : public gfTask {
-public:
-    int m_state;                     // 0x40
-    int m_curData;                   // 0x44
-    muSelectStageFileListHead m_lists[2]; // 0x48 (the listed files of the NAND, then of the SD card)
-    gfCollectionIO* m_io;            // 0x68
-    u8 m_unk6C[0x70 - 0x6C];
-    muSelectStageFileData m_data[9]; // 0x70
-    int m_editDevice;                // 0x388
-    int m_editIndex;                 // 0x38C
-    int m_editState;                 // 0x390
-    u8 m_unk394[4];
-    u8 m_devNotReady;                // 0x398 HYPOTHESIS
-
-    void exit();
-    int getFileListRevesion(int device);
-    int getNumFile(int device);
-    int isDeliveryData(int device, int index);
-    const char* getFileName(int device, int index);
-    void deleteFileData(int index);
-    muSelectStageFileData* getFileData(int index);
-    int isDropReady();
-    int mainStepDevNotReady();
-    void initStepNANDListing();
-    void copyFileData(gfCollSummaryStageEdit* summary, int device, int index, muSelectStageFileData* data);
-    void initStepSDListing();
-    void deleteAllFileData();
-    void cancelAllLoadFileData();
-    void initStepLoading();
-    void initStepEditDataLoading();
-    int mainStepLoading();
-
-    muSelectStageFileList* getList(int device) {
-        return (muSelectStageFileList*)((u8*)this + 0x4C) + device;
+muSelectStageFileTask::muSelectStageFileTask()
+    : gfTask("muSelectStageFileTask", gfTask::Category_Menu, 15, 8, true),
+      m_state(State_DevNotReady),
+      m_curData(0),
+      m_io(NULL),
+      m_devNotReady(0) {
+    int maxFiles[Device_Num] = {FileMax, FileMax};
+    unk2C_b1 = false;
+    memset(m_lists, 0, sizeof(m_lists));
+    for (int i = 0; i < Device_Num; i++) {
+        m_lists[i].m_list.m_files = static_cast<muSelectStageFileInfo*>(
+            gfHeapManager::alloc(Heaps::MenuInstance, maxFiles[i] * sizeof(muSelectStageFileInfo)));
     }
-};
+    memset(m_data, 0, sizeof(m_data));
+    for (int i = 0; i < Data_Num; i++) {
+        m_data[i].m_image = gfHeapManager::alloc(Heaps::MenuInstance, ImageSize, 32);
+    }
+    memset(&m_edit, 0, sizeof(m_edit));
+    m_io = new (Heaps::MenuInstance) gfCollectionIO(Heaps::MenuInstance);
+}
+
+muSelectStageFileTask::~muSelectStageFileTask() {
+    for (int i = 0; i < Data_Num; i++) {
+        if (m_data[i].m_image != NULL) {
+            gfHeapManager::free(m_data[i].m_image);
+        }
+    }
+    for (int i = 0; i < Device_Num; i++) {
+        if (m_lists[i].m_list.m_files != NULL) {
+            gfHeapManager::free(m_lists[i].m_list.m_files);
+        }
+    }
+}
 
 void muSelectStageFileTask::exit() {
     if (m_io != NULL) {
@@ -96,59 +72,90 @@ void muSelectStageFileTask::exit() {
     gfTask::exit();
 }
 
-int muSelectStageFileTask::getFileListRevesion(int device) {
-    return getList(device)->m_revision;
+// BYTES: processDefault calls the function in the original.
+extern "C" gfDriveState* fn_11_7870() __attribute__((never_inline));
+extern "C" gfDriveState* fn_11_7870() {
+    return &lbl_80423690;
 }
 
-int muSelectStageFileTask::getNumFile(int device) {
-    return getList(device)->m_numFile;
-}
+// What a state does when it starts, and in every frame (it returns the next state).
+struct muSelectStageFileTaskStep {
+    void (*m_init)(muSelectStageFileTask* task);
+    int (*m_main)(muSelectStageFileTask* task);
+};
 
-int muSelectStageFileTask::isDeliveryData(int device, int index) {
-    return getList(device)->m_files[index].m_delivery == 1;
-}
+static const muSelectStageFileTaskStep s_steps[] = {
+    {NULL, muSelectStageFileTask::mainStepDevNotReady},
+    {muSelectStageFileTask::initStepNANDListing, muSelectStageFileTask::mainStepNANDListing},
+    {muSelectStageFileTask::initStepSDListing, muSelectStageFileTask::mainStepSDListing},
+    {muSelectStageFileTask::initStepLoading, muSelectStageFileTask::mainStepLoading},
+    {muSelectStageFileTask::initStepEditDataLoading, muSelectStageFileTask::mainStepEditDataLoading},
+    {NULL, NULL},
+};
 
-const char* muSelectStageFileTask::getFileName(int device, int index) {
-    return getList(device)->m_files[index].m_name;
-}
-
-void muSelectStageFileTask::deleteFileData(int index) {
-    if (m_data[index].m_state == 2) {
-        m_data[index].m_state = 5;
-    } else {
-        m_data[index].m_state = 0;
+inline void muSelectStageFileTask::changeState(int state) {
+    m_state = state;
+    if (s_steps[state].m_init != NULL) {
+        s_steps[state].m_init(this);
     }
 }
 
-muSelectStageFileData* muSelectStageFileTask::getFileData(int index) {
-    return &m_data[index];
-}
-
-int muSelectStageFileTask::isDropReady() {
-    if (m_state != 5) {
-        return 0;
+void muSelectStageFileTask::processDefault() {
+    // HYPOTHESIS: the card can be used while it is in the slot and no request runs on it.
+    int isReady = 0;
+    gfDriveState* drive = fn_11_7870();
+    if (drive->m_isReady != 0 && (drive->m_status == 0 || drive->m_status == 2)) {
+        isReady = 1;
     }
-    return fn_800390C8(m_io);
-}
-
-int muSelectStageFileTask::mainStepDevNotReady() {
-    if (lbl_80423690[0] != 0) {
-        return 5;
+    m_lists[Device_SD].m_isUsed = isReady;
+    int state = m_state;
+    const muSelectStageFileTaskStep* step = &s_steps[state];
+    if (step->m_main != NULL) {
+        int next = step->m_main(this);
+        if (next != state) {
+            changeState(next);
+        }
     }
-    return m_state;
-}
-
-void muSelectStageFileTask::initStepNANDListing() {
-    m_io->requestListVF(3);
-}
-
-void muSelectStageFileTask::initStepSDListing() {
-    m_io->requestListSD(3);
-}
-
-void muSelectStageFileTask::deleteAllFileData() {
-    for (int i = 0; i < 9; i++) {
-        deleteFileData(i);
+    if (m_state != State_Idle) {
+        return;
+    }
+    if (m_edit.m_state == 1) {
+        if (m_edit.m_index < 0 || m_edit.m_index >= m_lists[m_edit.m_device].m_list.m_numFile) {
+            m_edit.m_state = 0;
+            m_edit.m_error = 1;
+        } else {
+            changeState(State_EditDataLoading);
+            return;
+        }
+    }
+    if (!m_devNotReady) {
+        if (!m_lists[Device_SD].m_isUsed && m_lists[Device_SD].m_isListed == 1) {
+            muSelectStageFileListHead* list = &m_lists[Device_SD];
+            list->m_list.m_numFile = 0;
+            list->m_isListed = 0;
+            muSelectStageFileData* data = m_data;
+            for (int i = 0; i < Data_Num; i++, data++) {
+                if (data->m_device == Device_SD && data->m_state != 0) {
+                    data->m_state = 0;
+                }
+            }
+            list->m_isListed = 0;
+            list->m_list.m_revision++;
+        }
+        for (int i = 0; i < Device_Num; i++) {
+            if ((m_deviceMask & (1 << i)) && m_lists[i].m_isUsed == 1 && !m_lists[i].m_isListed) {
+                int next = i == Device_NAND ? State_NANDListing : State_SDListing;
+                changeState(next);
+                return;
+            }
+        }
+    }
+    for (int i = 0; i < Data_Num; i++) {
+        if (m_data[i].m_state == 1) {
+            m_curData = i;
+            changeState(State_Loading);
+            return;
+        }
     }
 }
 
@@ -161,15 +168,76 @@ void muSelectStageFileTask::cancelAllLoadFileData() {
     }
 }
 
-void muSelectStageFileTask::initStepLoading() {
-    muSelectStageFileData* data = &m_data[m_curData];
-    data->m_state = 2;
-    int device = data->m_device;
-    const char* name = getFileName(device, data->m_index);
-    if (device == 1) {
-        m_io->requestSummarySD(3, name);
+// Fills the list of a device with the names that follow each other in `names`; returns the number of files.
+int muSelectStageFileTask::makeFileList(int device, u32 count, const char* names) {
+    muSelectStageFileListHead* list = &m_lists[device];
+    muSelectStageFileInfo* file;
+    int num = 0;
+    u32 i;
+    int isDeliveryFound = 0;
+    for (i = 0; i < count && num < FileMax; i++) {
+        int length = strlen(names);
+        if (length <= 22) {
+            file = &list->m_list.m_files[num];
+            strcpy(file->m_name, names);
+            file->m_delivery = 0;
+            if (device == Device_NAND && !isDeliveryFound &&
+                strcmp(names, gfCollectionIO::getDeliveryFileName(3)) == 0) {
+                isDeliveryFound = 1;
+                file->m_delivery = 1;
+            }
+            num++;
+        }
+        names += length + 1;
+    }
+    return num;
+}
+
+int muSelectStageFileTask::getFileListRevesion(int device) {
+    return getList(device)->m_revision;
+}
+
+int muSelectStageFileTask::getNumFile(int device) {
+    return getList(device)->m_numFile;
+}
+
+// Slot 0 is not given out here.
+int muSelectStageFileTask::loadFileData(int device, int index) {
+    int slot;
+    muSelectStageFileData* data = &m_data[1];
+    for (slot = 1; slot < Data_Num; slot++, data++) {
+        if (data->m_state == 0) {
+            break;
+        }
+    }
+    if (slot >= Data_Num) {
+        return -1;
+    }
+    data->m_state = 1;
+    data->m_device = device;
+    data->m_index = index;
+    return slot;
+}
+
+int muSelectStageFileTask::isDeliveryData(int device, int index) {
+    return getList(device)->m_files[index].m_delivery == 1;
+}
+
+const char* muSelectStageFileTask::getFileName(int device, int index) {
+    return getList(device)->m_files[index].m_name;
+}
+
+void muSelectStageFileTask::deleteAllFileData() {
+    for (int i = 0; i < 9; i++) {
+        deleteFileData(i);
+    }
+}
+
+void muSelectStageFileTask::deleteFileData(int index) {
+    if (m_data[index].m_state == 2) {
+        m_data[index].m_state = 5;
     } else {
-        m_io->requestSummaryVF(3, name);
+        m_data[index].m_state = 0;
     }
 }
 
@@ -180,7 +248,7 @@ void muSelectStageFileTask::copyFileData(gfCollSummaryStageEdit* summary, int de
                                          muSelectStageFileData* data) {
     u8 work[0x1C00];
     OSCalendarTime time;
-    const char* name = m_lists[device].m_files[index].m_name;
+    const char* name = m_lists[device].m_list.m_files[index].m_name;
     int type = summary->m_type;
     int kind;
     if (type == 3) {
@@ -245,280 +313,94 @@ void muSelectStageFileTask::copyFileData(gfCollSummaryStageEdit* summary, int de
     data->m_type = type;
 }
 
-void muSelectStageFileTask::initStepEditDataLoading() {
-    int device = m_editDevice;
-    const char* name = getFileName(device, m_editIndex);
-    if (device == 1) {
-        m_io->requestLoadSD(3, name);
-    } else {
-        m_io->requestLoadVF(3, name);
+muSelectStageFileData* muSelectStageFileTask::getFileData(int index) {
+    return &m_data[index];
+}
+
+int muSelectStageFileTask::isDropReady() {
+    if (m_state != State_Idle) {
+        return 0;
     }
-    m_editState = 2;
+    return fn_800390C8(m_io);
 }
 
-#include <gf/gf_heap_manager.h>
-#include <string.h>
-#include <cstring>
-// TODO: clean up, give variables real names
-namespace jj_7600 {
-
-extern "C" {
-extern const char lbl_11_data_668[];
-extern char lbl_11_data_688[];
-
-struct Counts {
-    int a;
-    int b;
-};
-
-extern Counts lbl_11_rodata_248;
-
-void* __ct__6gfTaskFPCcQ26gfTask8Categoryiib(
-    void*, const char*, gfTask::Category, int, int, bool);
-void* __ct__14gfCollectionIOFQ25Heaps8HeapType(void*, int);
-}
-
-extern "C" void* __ct__21muSelectStageFileTaskFv(void* self) {
-    char* p = (char*)self;
-
-    __ct__6gfTaskFPCcQ26gfTask8Categoryiib(
-        self, lbl_11_data_668, gfTask::Category_Menu, 15, 8, true);
-
-    *(void**)(p + 0x3C) = lbl_11_data_688;
-    *(int*)(p + 0x40) = 0;
-    *(int*)(p + 0x44) = 0;
-    *(int*)(p + 0x68) = 0;
-    *(char*)(p + 0x398) = 0;
-
-    Counts counts = lbl_11_rodata_248;
-    *(unsigned char*)(p + 0x2C) &= ~2;
-    memset(p + 0x48, 0, 0x20);
-
-    int i = 0;
-    int* cur = &counts.a;
-    int offset = 0;
-    do {
-        void* ptr = gfHeapManager::alloc(
-            (Heaps::HeapType)0x2A, *cur * 0x18);
-        ++i;
-        *(void**)(p + offset + 0x54) = ptr;
-        ++cur;
-        offset += 0x10;
-    } while (i < 2);
-
-    memset(p + 0x70, 0, 0x318);
-
-    offset = 0;
-    i = 0;
-    do {
-        void* ptr = gfHeapManager::alloc(
-            (Heaps::HeapType)0x2A, 0x12C00, 0x20);
-        ++offset;
-        *(void**)(p + i + 0x80) = ptr;
-        i += 0x58;
-    } while (offset < 9);
-
-    memset(p + 0x388, 0, 0x10);
-
-    void* obj = operator new(0x194, (Heaps::HeapType)0x2A);
-    if (obj) {
-        obj = __ct__14gfCollectionIOFQ25Heaps8HeapType(obj, 0x2A);
+int muSelectStageFileTask::mainStepDevNotReady(muSelectStageFileTask* task) {
+    if (lbl_80423690.m_isReady != 0) {
+        return State_Idle;
     }
-    *(void**)(p + 0x68) = obj;
-
-    return self;
-}
+    return task->m_state;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_775C {
-typedef unsigned char u8;
-
-extern "C" {
-extern u8 lbl_11_data_688[];
-
-void free__13gfHeapManagerFPv(void*);
-void __dt__6gfTaskFv(void*, int);
-void __dl__FPv(void*);
+void muSelectStageFileTask::initStepNANDListing(muSelectStageFileTask* task) {
+    task->m_io->requestListVF(3);
 }
 
-extern "C" void* __dt__21muSelectStageFileTaskFv(u8* self, int deleting)
-{
-    if (self) {
-        *reinterpret_cast<void**>(self + 0x3C) = lbl_11_data_688;
-
-        u8* cursor = self;
-        for (int i = 0; i < 9; ++i, cursor += 0x58) {
-            void* heap = *reinterpret_cast<void**>(cursor + 0x80);
-            if (heap) {
-                free__13gfHeapManagerFPv(heap);
-            }
-        }
-
-        cursor = self;
-        for (int i = 0; i < 2; ++i, cursor += 0x10) {
-            void* heap = *reinterpret_cast<void**>(cursor + 0x54);
-            if (heap) {
-                free__13gfHeapManagerFPv(heap);
-            }
-        }
-
-        __dt__6gfTaskFv(self, 0);
-
-        if (deleting > 0) {
-            __dl__FPv(self);
-        }
-    }
-
-    return self;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_7870 {
-extern "C" unsigned char lbl_80423690[];
-
-extern "C" unsigned char* fn_11_7870() {
-    return lbl_80423690;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_7BE4 {
-extern "C" int getDeliveryFileName__14gfCollectionIOFi(int);
-extern "C" int makeFileList__21muSelectStageFileTaskFv(void* self, int type, unsigned int count, const char* strings) {
-    char* base = (char*)self + type * 16;
-    int offset;
-    char* entry;
-    int accepted;
-    unsigned int i;
-    int found;
-    accepted = 0;
-    found = 0;
-    i = 0;
-    offset = 0;
-    while (i < count && accepted < 1000) {
-        int len = strlen(strings);
-        if (len <= 22) {
-            entry = *(char**)(base + 0x54) + offset;
-            strcpy(entry, strings);
-            entry[0x17] &= ~0x80;
-            if (type == 0 && found == 0 && strcmp(strings, (const char*)getDeliveryFileName__14gfCollectionIOFi(3)) == 0) {
-                found = 1;
-                entry[0x17] |= 0x80;
-            }
-            offset += 24;
-            accepted++;
-        }
-        i++;
-        strings += len + 1;
-    }
-    return accepted;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_7CF0 {
-#pragma scheduling off
-
-typedef int s32;
-
-struct StageEntry {
-    s32 active;
-    s32 arg1;
-    s32 arg2;
-    char padding[0x4C];
-};
-
-extern "C" s32 loadFileData__21muSelectStageFileTaskFv(void* arg0, s32 arg1, s32 arg2) {
-    StageEntry* entry = (StageEntry*)((char*)arg0 + 0xC8);
-    s32 result = 1;
-
-    if (entry->active != 0) {
-        s32 active2 = (++entry)->active;
-        result = 2;
-        if (active2 != 0) {
-            s32 active3 = (++entry)->active;
-            result = 3;
-            if (active3 != 0) {
-                s32 active4 = (++entry)->active;
-                result = 4;
-                if (active4 != 0) {
-                    s32 active5 = (++entry)->active;
-                    result = 5;
-                    if (active5 != 0) {
-                        s32 active6 = (++entry)->active;
-                        result = 6;
-                        if (active6 != 0) {
-                            s32 active7 = (++entry)->active;
-                            result = 7;
-                            if (active7 != 0) {
-                                s32 active8 = (++entry)->active;
-                                result = 8;
-                                if (active8 != 0) {
-                                    result = 9;
-                                    ++entry;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (result >= 9)
-        return -1;
-
-    entry->active = 1;
-    entry->arg1 = arg1;
-    entry->arg2 = arg2;
-    return result;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_85E8 {
-extern "C" s32 MuStageTblAcces_GetForceExistFlag__14MuStageTblPageFv(void) {
-    return 0x0;
-}
-}
-
-
-// HYPOTHESIS: the stage table pages are 8 bytes (kind table pointer, stage count); each kind entry is 4 bytes with the kind first.
-#pragma scheduling on
-namespace jj_85B4 {
-struct StageTblPage {
-    const u16 (*kinds)[2];
-    u8 count;
-};
-extern "C" {
-extern const StageTblPage lbl_11_rodata_280[];
-
-u8 MuStageTblAcces_GetNumStageInPage__14MuStageTblPageFv(int page) {
-    return lbl_11_rodata_280[page].count;
-}
-
-u16 MuStageTblAcces_GetStageKind__14MuStageTblPageFv(int page, int index) {
-    return lbl_11_rodata_280[page].kinds[index][0];
-}
-}
-}
-
-extern "C" int makeFileList__21muSelectStageFileTaskFv(void* self, int type, unsigned int count, const char* strings);
-
-int muSelectStageFileTask::mainStepLoading() {
-    gfCollectionIO* io = m_io;
-    int cur = m_curData;
+int muSelectStageFileTask::mainStepNANDListing(muSelectStageFileTask* task) {
+    gfCollectionIO* io = task->m_io;
     if (!io->m_isReady) {
-        return m_state;
+        return task->m_state;
     }
-    muSelectStageFileData* data = &m_data[cur];
+    if (io->m_result == 0 && !task->m_devNotReady) {
+        // MATCH-ONLY: volatile keeps the loads of the list behind the stores.
+        volatile muSelectStageFileListHead* list = &task->m_lists[Device_NAND];
+        list->m_list.m_numFile = task->makeFileList(Device_NAND, io->m_listCount, io->m_listData);
+        list->m_isListed = 1;
+        list->m_list.m_revision++;
+    }
+    if (io->m_listData != NULL) {
+        gfHeapManager::free(io->m_listData);
+    }
+    return State_Idle;
+}
+
+void muSelectStageFileTask::initStepSDListing(muSelectStageFileTask* task) {
+    task->m_io->requestListSD(3);
+}
+
+int muSelectStageFileTask::mainStepSDListing(muSelectStageFileTask* task) {
+    // MATCH-ONLY: as in mainStepNANDListing.
+    volatile muSelectStageFileListHead* list = &task->m_lists[Device_SD];
+    gfCollectionIO* io = task->m_io;
+    if (!io->m_isReady) {
+        return task->m_state;
+    }
+    if (io->m_result == 0) {
+        if (!task->m_devNotReady) {
+            list->m_list.m_numFile = task->makeFileList(Device_SD, io->m_listCount, io->m_listData);
+            list->m_isListed = 1;
+            list->m_list.m_revision++;
+        }
+        if (io->m_listData != NULL) {
+            gfHeapManager::free(io->m_listData);
+        }
+    }
+    return State_Idle;
+}
+
+void muSelectStageFileTask::initStepLoading(muSelectStageFileTask* task) {
+    muSelectStageFileData* data = &task->m_data[task->m_curData];
+    data->m_state = 2;
+    int device = data->m_device;
+    const char* name = task->getFileName(device, data->m_index);
+    if (device == Device_SD) {
+        task->m_io->requestSummarySD(3, name);
+    } else {
+        task->m_io->requestSummaryVF(3, name);
+    }
+}
+
+int muSelectStageFileTask::mainStepLoading(muSelectStageFileTask* task) {
+    gfCollectionIO* io = task->m_io;
+    int cur = task->m_curData;
+    if (!io->m_isReady) {
+        return task->m_state;
+    }
+    muSelectStageFileData* data = &task->m_data[cur];
     int failed = 1;
     if (io->m_result == 0) {
         if (io->unkEC == 6) {
             gfCollSummaryCommon* summary = io->m_summary;
-            copyFileData(static_cast<gfCollSummaryStageEdit*>(summary), data->m_device, data->m_index, data);
+            task->copyFileData(static_cast<gfCollSummaryStageEdit*>(summary), data->m_device, data->m_index, data);
             delete summary;
             failed = 0;
         }
@@ -532,5 +414,95 @@ int muSelectStageFileTask::mainStepLoading() {
         }
         data->m_state = state;
     }
-    return 5;
+    return State_Idle;
+}
+
+void muSelectStageFileTask::initStepEditDataLoading(muSelectStageFileTask* task) {
+    int device = task->m_edit.m_device;
+    const char* name = task->getFileName(device, task->m_edit.m_index);
+    if (device == Device_SD) {
+        task->m_io->requestLoadSD(3, name);
+    } else {
+        task->m_io->requestLoadVF(3, name);
+    }
+    task->m_edit.m_state = 2;
+}
+
+int muSelectStageFileTask::mainStepEditDataLoading(muSelectStageFileTask* task) {
+    gfCollectionIO* io = task->m_io;
+    if (!io->m_isReady) {
+        return task->m_state;
+    }
+    nteSection* section;
+    int error;
+    switch (io->m_result) {
+    case 0: {
+        section = static_cast<nteSection*>(operator new(sizeof(nteSection), Heaps::MenuInstance));
+        if (section != NULL) {
+            section = fn_80153488(section);
+        }
+        fn_80153504(section, io->m_listData);
+        error = 2;
+        nteFileDataStage* stage = static_cast<nteFileDataStage*>(section->extractData(Heaps::MenuResource));
+        if (stage != NULL) {
+            // The payload follows the header of the data block.
+            const u8* data = stage->unkC + 0x34;
+            if (*reinterpret_cast<const u32*>(data) == *reinterpret_cast<const u32*>("ED01")) {
+                memcpy(g_GameGlobal->m_stageEditData, data, offsetof(gmStageEditData, m_unk2470));
+                error = 0;
+            }
+            delete stage;
+        }
+        fn_80153498(section, 1);
+        gfHeapManager::free(io->m_listData);
+        break;
+    }
+    case 6:
+        error = 2;
+        break;
+    case 4:
+    default:
+        error = 1;
+        break;
+    }
+    task->m_edit.m_error = error;
+    task->m_edit.m_state = 0;
+    return State_Idle;
+}
+
+// The stages on the pages of the stage selection, in the order of the icons.
+static MuStageTblEntry s_brawlStages[] = {
+    {0x00, 0x8000}, {0x01, 0x8000}, {0x02, 0x8000}, {0x03, 0x8000}, {0x04, 0x8000}, {0x05, 0x8000},
+    {0x07, 0x8000}, {0x09, 0x8000}, {0x08, 0x8000}, {0x0A, 0x8000}, {0x0B, 0x8000}, {0x0C, 0x8000},
+    {0x0D, 0x8000}, {0x0E, 0x8000}, {0x0F, 0x8000}, {0x10, 0x8000}, {0x11, 0x8000}, {0x14, 0x8000},
+    {0x15, 0x8000}, {0x16, 0x8000}, {0x1A, 0x8000}, {0x19, 0x8000}, {0x12, 0x8000}, {0x17, 0x8000},
+    {0x06, 0x8000}, {0x18, 0x8000}, {0x13, 0x8000}, {0x1D, 0x8000}, {0x1E, 0x8000}, {0x1B, 0x8000},
+    {0x1C, 0x8000},
+};
+
+static MuStageTblEntry s_meleeStages[] = {
+    {0x1F, 0x8000}, {0x20, 0x8000}, {0x21, 0x8000}, {0x22, 0x8000}, {0x25, 0x8000}, {0x24, 0x8000},
+    {0x23, 0x8000}, {0x26, 0x8000}, {0x27, 0x8000}, {0x28, 0x8000},
+};
+
+static MuStageTblEntry s_customStages[] = {
+    {0x01, 0x8000},
+};
+
+static const MuStageTblPage s_stagePages[] = {
+    {s_brawlStages, ARRAY_SIZE(s_brawlStages)},
+    {s_meleeStages, ARRAY_SIZE(s_meleeStages)},
+    {s_customStages, ARRAY_SIZE(s_customStages)},
+};
+
+int MuStageTblPage::MuStageTblAcces_GetNumStageInPage(int page) {
+    return s_stagePages[page].m_num;
+}
+
+int MuStageTblPage::MuStageTblAcces_GetStageKind(int page, int index) {
+    return s_stagePages[page].m_stages[index].m_stageKind;
+}
+
+int MuStageTblPage::MuStageTblAcces_GetForceExistFlag(int page, int index) {
+    return 0;
 }

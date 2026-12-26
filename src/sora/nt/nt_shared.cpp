@@ -997,7 +997,7 @@ struct Word198 {
 };
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void* fn_8013D8A8(void* arg0) {
+extern "C" void* __ct__8NtSharedFv(void* arg0) {
     char* p = (char*)arg0;
     s32 i;
 
@@ -1209,7 +1209,7 @@ static inline void resetMgr(Mgr* g) {
 }
 
 // TODO: clean up, give variables real names
-extern "C" void fn_8013DDEC(void) {
+extern "C" void init__8NtSharedFv(void) {
     lbl_805A0390->unkA8 = 0;
     resetMgr(lbl_805A0390);
 }
@@ -1672,8 +1672,9 @@ extern "C" int lbl_805A03E8;
 extern "C" u8 lbl_805A0409, lbl_8059E742;
 extern "C" char lbl_8045E018[], g_Network[];
 extern "C" const float lbl_805A2B10;
-extern void (*lbl_805A039C)(u16,u8);
-extern void (*lbl_805A03A0)(u8,u16,u8);
+// NtShared::NtStopCallback and NtExitCallback (private in network.h).
+extern "C" void (*NtStopCallback__8NtShared)(u16,u8);
+extern "C" void (*NtExitCallback__8NtShared)(u8,u16,u8);
 extern "C" {
 void netReport__FPCce(const char*, ...);
 void netMinReport__FPCce(const char*, ...);
@@ -1792,7 +1793,7 @@ extern "C" void fn_80142EB0(NtShared* self) {
                     if (self->m_closeWaitFrames == 0) {
                         netReport__FPCce(base + 0x730, self->m_closeWait);
                         if (!self->m_closeWaitFlag) {
-                            if (lbl_805A039C) lbl_805A039C(self->m_unk1BE, self->m_closeWait);
+                            if (NtStopCallback__8NtShared) NtStopCallback__8NtShared(self->m_unk1BE, self->m_closeWait);
                             clearMgr();
                         } else {
                             netReport__FPCce(base + 0x74c);
@@ -1807,7 +1808,7 @@ extern "C" void fn_80142EB0(NtShared* self) {
                     }
                     if (self->m_closeWaitFrames == 0 || count == 0) {
                     disconnect:
-                        if (lbl_805A03A0) lbl_805A03A0(lbl_8059E742, self->m_unk1BE, self->m_closeWait);
+                        if (NtExitCallback__8NtShared) NtExitCallback__8NtShared(lbl_8059E742, self->m_unk1BE, self->m_closeWait);
                         clearMgr();
                         disconnectAll__7NetworkFb(g_Network, 0);
                         if (self->m_unk1E8) netMinReport__FPCce(base + 0x768, self->m_unk1E8);

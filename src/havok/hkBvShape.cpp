@@ -37,6 +37,12 @@ hkBvShape::~hkBvShape() {
     m_boundingVolumeShape->removeReference();
 }
 
+// Not yet decompiled in this unit:
+//   0x802CE61C   132  __dt
+
+static hkStaticTypeInfo hkBvShapeTypeInfo("hkBvShape", hkBvShape::finishLoadedObjecthkBvShape, hkBvShape::cleanupLoadedObjecthkBvShape,
+                                      hkBvShape::getVtablehkBvShape());
+
 #pragma push
 #pragma auto_inline off
 const void* hkBvShape::getVtablehkBvShape() {
@@ -54,26 +60,6 @@ void hkBvShape::getAabb(const hkTransform& xf, hkReal expansion, hkAabb& out) co
 
 int hkBvShape::getType() const {
     return HK_SHAPE_BV;
-}
-
-hkShapeContainer* hkBvShape::getContainer() const {
-    return const_cast<hkSingleShapeContainer*>(&m_childContainer);
-}
-
-const hkShape* hkSingleShapeContainer::getChildShape(u32 key, ShapeBuffer& buffer) const {
-    return m_childShape;
-}
-
-int hkSingleShapeContainer::getNextKey(int key) const {
-    return -1;
-}
-
-int hkSingleShapeContainer::getFirstKey() const {
-    return 0;
-}
-
-int hkSingleShapeContainer::getNumChildShapes() const {
-    return 1;
 }
 
 hkBool hkBvShape::castRay(const hkShapeRayCastInput& input, hkShapeRayCastOutput& results) const {
@@ -100,12 +86,6 @@ void hkBvShape::castRayWithCollector(const hkShapeRayCastInput& input, const hkC
     HK_TIMER_END();
 }
 
-// Not yet decompiled in this unit:
-//   0x802CE61C   132  __dt
-
-static hkStaticTypeInfo hkBvShapeTypeInfo("hkBvShape", hkBvShape::finishLoadedObjecthkBvShape, hkBvShape::cleanupLoadedObjecthkBvShape,
-                                      hkBvShape::getVtablehkBvShape());
-
 // Statistics collector slots used by calcStatistics (vtable offsets 0x0C, 0x14 and 0x20); see hkCylinderShape.cpp.
 // Shape from https://github.com/jj-link/brawl src/havok/fn_802CEA00.cpp.
 struct hkStatisticsCollectorIface {
@@ -123,4 +103,24 @@ void hkBvShape::calcStatistics(hkStatisticsCollector* collector) const {
     ((hkStatisticsCollectorIface*)collector)->addObject("BvShape", 1, this);
     ((hkStatisticsCollectorIface*)collector)->addChildObject("Child", 1, m_childContainer.m_childShape);
     ((hkStatisticsCollectorIface*)collector)->unk20();
+}
+
+hkShapeContainer* hkBvShape::getContainer() const {
+    return const_cast<hkSingleShapeContainer*>(&m_childContainer);
+}
+
+const hkShape* hkSingleShapeContainer::getChildShape(u32 key, ShapeBuffer& buffer) const {
+    return m_childShape;
+}
+
+int hkSingleShapeContainer::getNextKey(int key) const {
+    return -1;
+}
+
+int hkSingleShapeContainer::getFirstKey() const {
+    return 0;
+}
+
+int hkSingleShapeContainer::getNumChildShapes() const {
+    return 1;
 }

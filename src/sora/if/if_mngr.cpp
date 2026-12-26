@@ -2,6 +2,7 @@
 #include <gm/gm_global.h>
 #include <gm/gm_global_mode_melee.h>
 #include <gf/gf_3d_scene.h>
+#include <if/if_snap_save.h>
 #include <if/if_wifi_intr_menu.h>
 #include <gf/gf_resource_loader.h>
 #include <gf/gf_task.h>
@@ -90,10 +91,6 @@ extern "C" void dispKumiteKills__8IfCenterFi(void* center, int kills);
 extern "C" void dispSubMsg__15muNoticeWndTaskFPCc(muNoticeWndTask* wnd, const char* text);
 // HYPOTHESIS: map names IfAdvBoss::eraseBoss
 extern "C" void fn_80109540(IfAdvBoss* boss, int index);
-// HYPOTHESIS: map names IfSnapSaveTask::create, getState
-extern "C" gfTask* fn_800F18C4(nw4r::g3d::ResFile* arg1, nw4r::g3d::ResFile* resFile, void* msgData, u32 scnRoot, int arg5,
-                               nteFileDataReplay* data, int arg7, int heap, int heap2, int heap3);
-extern "C" int fn_800F2894(gfTask* task);
 
 IfMngr* IfMngr::create() {
     return new (Heaps::System) IfMngr();
@@ -513,7 +510,7 @@ bool IfMngr::saveReplay() {
     u32 size;
     ipSwitch::getInstance()->m_keyRecorder->getBufferData(&buffer, &size);
     unkB8->setData(buffer, size);
-    unk9C = fn_800F18C4(reinterpret_cast<nw4r::g3d::ResFile*>(&unk1C[5]), reinterpret_cast<nw4r::g3d::ResFile*>(&unk1C[8]), unk90, reinterpret_cast<u32>(m_hudGroup), 0x60, unkB8, 0, Heaps::MenuInstance, Heaps::MenuInstance,
+    unk9C = IfSnapSaveTask::create(reinterpret_cast<nw4r::g3d::ResFile*>(&unk1C[5]), reinterpret_cast<nw4r::g3d::ResFile*>(&unk1C[8]), unk90, m_hudGroup, 0x60, unkB8, 0, Heaps::MenuInstance, Heaps::MenuInstance,
                         Heaps::MenuInstance);
     return true;
 }
@@ -522,7 +519,7 @@ bool IfMngr::isSaveReplayFinished(int* state) {
     if (unk9C == NULL) {
         return true;
     }
-    *state = fn_800F2894(unk9C);
+    *state = static_cast<IfSnapSaveTask*>(unk9C)->getState();
     if (*state != 0) {
         unk9C->exit();
         unk9C = NULL;

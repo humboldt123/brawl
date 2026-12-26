@@ -21,9 +21,9 @@ public:
     virtual void update() = 0;
     virtual void rayCheckCacheInit() = 0;
     virtual bool rayCheckCacheCheck(const Vec3f* start, const Vec3f* end, Vec3f* hitPos, Vec3f* hitNormal, u8 kind,
-                                    u8 flag) = 0;
+                                    bool isHit) = 0;
     virtual void rayCheckCacheSet(const Vec3f* start, const Vec3f* end, const Vec3f* hitPos, const Vec3f* hitNormal,
-                                  u8 kind, u8 flag) = 0;
+                                  u8 kind, bool isHit) = 0;
 };
 #else
     virtual ~soTargetSearchModule();

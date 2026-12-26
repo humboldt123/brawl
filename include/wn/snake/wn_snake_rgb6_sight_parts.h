@@ -50,7 +50,13 @@ public:
     typedef soCollisionHitModuleBuildConfigNull CollisionHitModuleBuildConfig;
     typedef soDamageModuleBuildConfigNull DamageModuleBuildConfig;
     typedef soLinkModuleBuildConfigCap<5, soLinkModuleImpl> LinkModuleBuildConfig;
+#ifdef WN_SNAKE_RGB6SIGHT_UNIT
+    // BYTES: in the sora_melee units of these articles the status builder ends without the tail word, as the sight's one.
+    typedef wnSnakeOneStatusBuildConfig StatusModuleBuildConfig;
+    typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
+#else
     typedef wnSnakeOneStatusMoveBuildConfig StatusModuleBuildConfig; // the common eight-energy kinetic module follows
+#endif
     typedef soGlowModuleBuildConfigNull GlowModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 1, 0, 0, 1, 5, 0, 0, 1, 5, 0, 0, 1, 5, 0, 0> AnimCmdModuleSubBuildConfig;
 };

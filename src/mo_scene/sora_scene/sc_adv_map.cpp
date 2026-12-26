@@ -1,3 +1,8 @@
+#define SQ_ADVENTURE_IMPL
+#include <types.h>
+
+#include <sq/sq_bitset.h>
+
 #include <ad/ad_keep_manager.h>
 #include <gf/gf_application.h>
 #include <gm/gm_global.h>
@@ -6,13 +11,15 @@
 #include <mu/mu_adv_name.h>
 #include <mu/mu_adv_selchr_c.h>
 #include <mu/mu_adv_selmap.h>
+#include <mu/mu_msg.h>
 #include <mu/mu_object.h>
 #include <gf/gf_keep_fb.h>
 #include <gf/gf_scene.h>
 #include <gf/gf_task.h>
 #include <sr/sr_common.h>
 #include <revolution/OS/OSError.h>
-#include <types.h>
+#include <stdio.h>
+#include <string.h>
 
 // The menu decides an item that leaves the map (the map task goes back to its wait step).
 // HYPOTHESIS: the names; the original is an inline member of the map select task.
@@ -38,7 +45,7 @@ struct scAdvMapResult {
     int m_pad1;        // 0x08
     int m_pad2;        // 0x0C
     u8 m_difficulty;   // 0x10 0xFF: not chosen yet
-    u8 m_memoryLayout; // 0x11
+    bool m_has2P; // 0x11 HYPOTHESIS: a second player takes part
 };
 
 // One stage record of the adventure save data (0x14 bytes).
@@ -90,8 +97,99 @@ public:
 };
 static_assert(sizeof(scAdvMap) == 0x50, "Class is wrong size!");
 
-// Looks for a fighter that joined the team and was not shown yet: marks it shown and keeps its kind (0x3D: none).
-// HYPOTHESIS: the names; the original is an inline of the scene (start and comerProc share it).
+// The global flag that remembers that the window of each of the fighters was shown (941 to 976).
+struct scAdvMapComerFlags {
+    u16 m_flags[36];
+};
+
+// The fighters that join the team: pairs of the character kind and the kind that the newcomer window shows.
+struct scAdvMapComers {
+    u8 m_kinds[72];
+};
+
+// HYPOTHESIS: these are defined in another unit (their data comes before the strings of this one and is not pooled with them).
+extern "C" const scAdvMapComerFlags lbl_1_data_6188;
+extern "C" const scAdvMapComers lbl_1_data_61D0;
+
+static inline u32 scAdvMapIsFlag(GameGlobal* global, u32 flag) {
+    return (global->m_advData->m_globalFlags[flag / 32] >> (flag % 32)) & 1;
+}
+
+static inline void scAdvMapSetFlag(GameGlobal* global, u32 flag) {
+    global->m_advData->m_globalFlags[flag / 32] |= 1 << (flag % 32);
+}
+
+// Looks for a fighter that joined the team and was not shown yet: marks it shown and returns its kind (0x3D: none).
+// HYPOTHESIS: the names; the original is an inline (start and comerProc share it).
+inline int scAdvMapGetNextComer() {
+    GameGlobal* global = g_GameGlobal;
+    gmAdvData* advData = global->m_advData;
+    scAdvMapComerFlags flags = lbl_1_data_6188;
+    scAdvMapComers comers = lbl_1_data_61D0;
+    for (int i = 0; i < 36; i++) {
+        if (advData->unk4898[comers.m_kinds[i * 2]]) {
+            if (!scAdvMapIsFlag(global, flags.m_flags[i])) {
+                scAdvMapSetFlag(global, flags.m_flags[i]);
+                return comers.m_kinds[i * 2 + 1];
+            }
+        }
+    }
+    return 0x3D;
+}
+
+// The pad of a player of the adventure (-1: not set).
+// HYPOTHESIS: the original is an inline of the game record; sc_adv_seal and others have the same code.
+static inline int scAdvMapGetPadNo(int player) {
+    gmAdvData::PadInfo result;
+    gmAdvData::PadInfo info;
+    gmAdvData::PadInfo none;
+    if (g_GameGlobal->m_advData != NULL) {
+        info = g_GameGlobal->m_advData->m_padInfo[player];
+    } else {
+        none.m_flag.m_isSet = false;
+        none.m_padNo = -1;
+        info = none;
+    }
+    result = info;
+    return result.m_padNo;
+}
+
+// Writes the name of a player with its label ("1P: ", "P2: " ..., by the language) in the text of the map menu, or the text
+// of the message when the name was not set (muAdvSelmapTask::showPlayerName does the same with the number of a name).
+// HYPOTHESIS: the original is an inline member of the map select task.
+inline void scAdvMapShowName(muAdvSelmapTask* task, int player, const char* name, int slot, int textNo, bool isDefault) {
+    char noName[6] = { 0x7F, 0x7E, 0x7D, 0x7C, 0x7B, 0 };
+    char label1[0x1C];
+    char label2[0x1C];
+    if (g_GameGlobal->getLanguage() == 0) {
+        sprintf(label1, "1P: ");
+        sprintf(label2, "2P: ");
+    } else {
+        sprintf(label1, "P1: ");
+        sprintf(label2, "P2: ");
+    }
+    if (isDefault) {
+        // The name that a player has before one is picked is shown without the label.
+        sprintf(label1, "");
+        sprintf(label2, "");
+    }
+    if (strcmp(noName, name) == 0) {
+        task->m_msg->printIndex(slot, textNo, NULL);
+        if (player == 1) {
+            task->m_has2P = true;
+        }
+    } else if (player == 0) {
+        strcat(label1, name);
+        task->m_msg->printf(slot, label1);
+        strcpy(task->m_name1, label1);
+    } else {
+        strcat(label2, name);
+        task->m_msg->printf(slot, label2);
+        strcpy(task->m_name2, label2);
+        task->m_has2P = true;
+    }
+}
+
 scAdvMap* scAdvMap::create() {
     return new (Heaps::GlobalMode) scAdvMap("scAdvMap");
 }
@@ -166,6 +264,85 @@ s32 scAdvMap::exit() {
     }
     g_gfApplication->unkD0.startKeepScreen();
     return 0;
+}
+
+void scAdvMap::start() {
+    m_selected = m_startNode;
+    muAdvSelmapTaskParam param = { 0, 0, 1, 0, 0, -1 };
+    param.m_unk00 = m_selected;
+    param.m_count1 = m_count1;
+    param.m_count2 = m_count2;
+    if (!m_has2P) {
+        param.m_count2 = -1;
+    }
+    if (m_result != NULL) {
+        param.m_pad1 = m_result->m_pad1;
+        param.m_pad2 = m_result->m_pad2;
+    }
+    if (gfSceneManager::getInstance()->m_memoryLayout == 1) {
+        param.m_button = 2;
+    }
+    if (gfSceneManager::getInstance()->m_memoryLayout == 2) {
+        param.m_button = 3;
+    }
+    m_selMap = muAdvSelmapTask::create(&param);
+    m_difficulty = NULL;
+    m_comerKind = scAdvMapGetNextComer();
+    if (m_comerKind == 0x3D) {
+        m_step = 1;
+    } else {
+        m_step = 0;
+        m_selMap->m_unk5E6 = true;
+    }
+    m_cursor1 = 0;
+    m_scroll1 = 0;
+    m_cursor2 = 0;
+    m_scroll2 = 0;
+    int maxScroll = g_GameGlobal->getNumName() - 4;
+    int count2 = param.m_count2;
+    int count1 = param.m_count1;
+    if (count1 >= 0) {
+        m_scroll1 = count1;
+        if (maxScroll < count1) {
+            m_scroll1 = maxScroll;
+        }
+        if (m_scroll1 < 0) {
+            m_scroll1 = 0;
+        }
+        m_cursor1 = count1 - m_scroll1;
+        if (m_cursor1 < 0) {
+            m_cursor1 = 0;
+        }
+    }
+    if (count2 >= 0) {
+        m_scroll2 = count2;
+        if (maxScroll < count2) {
+            m_scroll2 = maxScroll;
+        }
+        if (m_scroll2 < 0) {
+            m_scroll2 = 0;
+        }
+        m_cursor2 = count2 - m_scroll2;
+        if (m_cursor2 < 0) {
+            m_cursor2 = 0;
+        }
+    }
+    if (m_result != NULL) {
+        if (m_count1 >= 0) {
+            m_result->m_count1 = m_count1;
+        } else {
+            m_result->m_count1 = 0;
+        }
+        if (!m_has2P) {
+            m_result->m_count2 = 0;
+            m_result->m_has2P = false;
+        } else {
+            m_result->m_count2 = m_count2;
+            m_result->m_has2P = true;
+        }
+        m_result->m_difficulty = 0xFF;
+    }
+    adKeepManager::getInstance()->useSealInfoPrepareStart();
 }
 
 s32 scAdvMap::process() {
@@ -260,7 +437,7 @@ s32 scAdvMap::process() {
     }
     if (isEnd) {
         if (m_result != NULL) {
-            m_result->m_memoryLayout = m_selMap->m_has2P;
+            m_result->m_has2P = m_selMap->m_has2P;
         }
         gfSceneManager* manager = gfSceneManager::getInstance();
         manager->unk1 = layout;
@@ -314,7 +491,8 @@ int scAdvMap::selDiffProc() {
         case 2:
             if (index == 4 || index == 13 || index == 17 || index == 18 || index == 26) {
                 next = 4;
-            } else if (index == 30 || index == 31 || index == 32 || index == 33) {
+            } else if (!(index != 30 && index != 31 && index != 32 && index != 33)) {
+                // BYTES: with four == tests MWCC makes one range test; the original compares four times.
                 next = 6;
             } else {
                 scAdvMapResetSelMap(m_selMap);
@@ -390,6 +568,128 @@ int scAdvMap::selCharProc(u32 mask, int kind) {
     if (isEnd) {
         m_selChar->exit();
         m_selChar = NULL;
+    }
+    return next;
+}
+
+int scAdvMap::sel1PNameProc() {
+    int next = m_step;
+    bool isEnd = false;
+    if (m_name == NULL) {
+        muAdvNameTaskParam param = { 0, 0, 0, 0 };
+        param.m_pad1 = scAdvMapGetPadNo(0);
+        param.m_pad2 = scAdvMapGetPadNo(1);
+        m_name = muAdvNameTask::create(&param);
+        m_name->m_cursor[0] = m_cursor1;
+        m_name->m_scroll[0] = m_scroll1;
+    }
+    switch (m_name->m_result[0]) {
+    case 2:
+        m_cursor1 = m_name->m_cursor[0];
+        m_scroll1 = m_name->m_scroll[0];
+        m_selMap->m_unk5CC = m_cursor1;
+        m_selMap->m_count1 = m_name->m_scroll[0];
+        if (m_cursor1 == 0 && m_scroll1 == 0) {
+            scAdvMapShowName(m_selMap, 0, "PLAYER 1", 4, 0x22, true);
+        } else {
+            muAdvSelmapTask* task = m_selMap;
+            scAdvMapShowName(task, 0, m_name->m_name1, 4, 0x22, false);
+        }
+        scAdvMapResetSelMap(m_selMap);
+        next = 1;
+        isEnd = true;
+        if (m_result != NULL) {
+            m_result->m_count1 = m_cursor1 + m_scroll1;
+        }
+        break;
+    case 3:
+        scAdvMapResetSelMap(m_selMap);
+        next = 1;
+        isEnd = true;
+        break;
+    }
+    if (isEnd) {
+        m_name->exit();
+        m_name = NULL;
+    }
+    return next;
+}
+
+int scAdvMap::sel2PNameProc() {
+    int next = m_step;
+    bool isEnd = false;
+    if (m_name == NULL) {
+        muAdvNameTaskParam param = { 0, 0, 0, 1 };
+        param.m_pad2 = m_selMap->m_pad2;
+        m_name = muAdvNameTask::create(&param);
+        m_name->m_scroll[1] = m_scroll2;
+        m_name->m_cursor[1] = m_cursor2;
+    }
+    switch (m_name->m_result[1]) {
+    case 2:
+        m_cursor2 = m_name->m_cursor[1];
+        m_scroll2 = m_name->m_scroll[1];
+        m_result->m_count2 = m_cursor2;
+        m_selMap->m_unk5D0 = m_cursor2;
+        m_selMap->m_count2 = m_name->m_scroll[1];
+        if (m_cursor2 == 0 && m_scroll2 == 0) {
+            scAdvMapShowName(m_selMap, 1, "PLAYER 2", 5, 0x23, true);
+        } else {
+            muAdvSelmapTask* task = m_selMap;
+            scAdvMapShowName(task, 1, m_name->m_name2, 5, 0x23, false);
+        }
+        scAdvMapResetSelMap(m_selMap);
+        next = 1;
+        isEnd = true;
+        if (m_result != NULL) {
+            m_result->m_count2 = m_cursor2 + m_scroll2;
+            m_result->m_pad2 = m_selMap->m_pad2;
+            m_result->m_has2P = true;
+        }
+        break;
+    case 3: {
+        // The second player left.
+        muAdvSelmapTask* task = m_selMap;
+        task->m_result = 0;
+        task->m_has2P = false;
+        task->resetJoinFrame();
+        scAdvMapResetSelMap(m_selMap);
+        next = 1;
+        isEnd = true;
+        break;
+    }
+    }
+    if (isEnd) {
+        m_name->exit();
+        m_name = NULL;
+    }
+    return next;
+}
+
+// Shows the window of the fighter that joined the team, then looks for the next one.
+int scAdvMap::comerProc() {
+    int next = m_step;
+    bool isEnd = false;
+    if (m_comer == NULL) {
+        m_comer = muAdvComerTask::create();
+        m_comer->setFighter(m_comerKind);
+    }
+    if (m_comer->m_status == 5) {
+        isEnd = true;
+    }
+    if (isEnd) {
+        m_comer = NULL;
+        m_comerKind = scAdvMapGetNextComer();
+        if (m_comerKind == 0x3D) {
+            muAdvSelmapTask* task = m_selMap;
+            if (task->m_unk5E6) {
+                task->m_wait = 2;
+            }
+            next = 1;
+            task->m_unk5E6 = false;
+        } else {
+            next = 0;
+        }
     }
     return next;
 }

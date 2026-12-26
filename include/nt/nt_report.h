@@ -50,6 +50,7 @@ static_assert(sizeof(NtBuffer) == 0x14, "Class is the wrong size!");
 struct NtBase {
     NtBase() : unk4(0) { }
     virtual ~NtBase() { }
+    static void clearWork(); // name from the map
     static bool isMatchStatusOnline();
 #ifdef MU_WIFI_NETCOND_OUTLINE
     // HYPOTHESIS: this unit keeps an int-sized out-of-line copy; other units call the sora_melee definition.
@@ -58,7 +59,11 @@ struct NtBase {
     static bool isNetCondOnline();
 #endif
     static bool isParent() __attribute__((never_inline));
+#ifdef MU_WIFI_NETCOND_OUTLINE
+    static bool isParentInit() __attribute__((never_inline));
+#else
     static bool isParentInit();
+#endif
     // HYPOTHESIS: returns the total of the player counts.
     static int setSIDPlayer(u8 station, u8 count);
     const char* getErrorStr(s32 error);

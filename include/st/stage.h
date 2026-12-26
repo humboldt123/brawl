@@ -91,8 +91,8 @@ public:
     float m_horizontalWindRotation;
     float m_verticalWindRotation;
     float _216;
-    GXColor _220;
-    char _224[4];
+    float _220;
+    u32 _224;
     // HYPOTHESIS: two records of the effect settings below (Stage::setSoundParameters indexes them by its aux bus
     // counter and the block is 0x20 bytes); the plain fields of the union are the first record.
     struct Unk228 {
@@ -291,10 +291,8 @@ public:
     void testStageDataInit(gfArchive* archive, int fileIndex, int unk2);
     void initSoundParameters();
     void setSoundParameters(stParam* stpm);
-#ifndef ST_ADVENTURE2_IMPL // st_adventure2 calls these two unnamed members through extern "C" declarations of the same name.
-    void fn_27_222C9C(float* param);                  // fills the 32-float camera record that CameraParam::setParam reads
-    void fn_27_22405C(stAdventure2StageParam* param); // setSoundParameters for the adventure stage parameters
-#endif
+    void testStageInfoInit(float* param);                  // fills the 32-float camera record that CameraParam::setParam reads
+    void setSoundParameters(stAdventure2StageParam* param); // the adventure stage parameters
     void addGround(Ground* Ground);
     Ground* getGround(int index);
     u32 getGroundNum();
@@ -307,6 +305,8 @@ public:
     bool registScnAnim(nw4r::g3d::ResFileData* scnData, u32 index);
     void initPosPokeTrainer(int unk1, int unk2);
     void setStageAttackData(grGimmickDamageFloor* attackData, u32 index);
+    // HYPOTHESIS: the three original callers pass no index and the function reads none.
+    void setStageAttackData(grGimmickDamageFloor* attackData);
     // HYPOTHESIS: the compact overload consumes six integer attack parameters.
     void setStageAttackData(int* attackData);
     void removeGround(Ground*);
@@ -332,7 +332,7 @@ public:
     virtual void createObj();
     virtual void createObjPokeTrainer(gfArchive* filedata, int fileindex, const char* name, Vec3f* pokeTrainerPos, Vec3f* unk2);
     virtual int getPokeTrainerPointNum() { return 0; }
-    virtual void getPokeTrainerPointData(int* unk1, int unk2) {}
+    virtual void getPokeTrainerPointData(Vec2f* pos, int index) {}
     virtual float getPokeTrainerPositionZ() { return 0.0f; }
     virtual int getPokeTrainerDrawLayer() { return 0; }
     virtual bool isAdventureStage() { return false; }
@@ -354,7 +354,10 @@ public:
     virtual void debugCollision();
     virtual Rect2D* getAIRange() { return &m_aiRange; }
     virtual int getDefaultLightSetIndex() { return 0x14; }
-#ifdef STAGE_ZONE_LIGHT_SET_INDEX_TAKES_POSITION
+#ifdef SO_COLOR_BLEND_MODULE_IMPL_UNIT
+    // BYTES: updateMaterial passes only X and Y, which the Mansion and Kart overrides read.
+    virtual int getZoneLightSetIndex(Vec2f* position);
+#elif defined(STAGE_ZONE_LIGHT_SET_INDEX_TAKES_POSITION)
     virtual int getZoneLightSetIndex(Vec3f* position);
 #else
     virtual int getZoneLightSetIndex();
@@ -453,7 +456,13 @@ public:
     virtual void* getMadeinAiData();      // TODO
     virtual bool isBamperVector();       // TODO
     virtual void getBamperVector(Vec3f*);
+#ifdef SC_MELEE_FULL
+    // HYPOTHESIS: the caller hands over a time (stOperatorReadyGo 0x4C) that the empty bodies ignore; their symbols are
+    // named without parameters, so only the melee scene opts in to this view.
+    virtual void notifyEventInfoReady(float);
+#else
     virtual void notifyEventInfoReady();                           // TODO
+#endif
     virtual void notifyEventInfoGo();                              // TODO
 #ifdef MATCHING
     virtual stDestroyBossParamCommon getDestroyBossParamCommon(u32);

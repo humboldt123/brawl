@@ -91,7 +91,7 @@ void soStopModuleImpl::end(s32) {
     unk1C_b3 = false;
 }
 
-void soStopModuleImpl::setHitStopFrame(u32 duration, int allowSDI) {
+void soStopModuleImpl::setHitStopFrame(u32 duration, bool allowSDI) {
     if ((int)duration > 0) {
         soStopModuleImplState* s = state(this);
         s->m_isHit = true;

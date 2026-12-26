@@ -1,3 +1,6 @@
+// BYTES: soNullable derives from soNullableInterface here; the static constructor of the instance then allocates its
+// registers as the original does (as in yk_damage_effector_impl.cpp).
+#define SO_NULLABLE_INTERFACE_BASE
 #include <wn/wn_damage_effector_impl.h>
 #include <so/so_module_accesser.h>
 #include <so/so_value_accesser.h>
@@ -8,8 +11,6 @@
 // HYPOTHESIS: map name soDamageEffectorImpl::reqCommonEffectParam (static); it stays unnamed in sora_melee.
 extern "C" void fn_27_60CDC(float power, float reaction, float lr, float param0, float param1, float param2, float param3, float param4,
                             soModuleAccesser* moduleAccesser, soCollisionAttackData* attackData, soCollisionLog* collisionLog);
-
-// TODO: reqUniqEffect, reqCommonEffect and the static initializer.
 
 // The damage effector shared by the items (declared here: include/wn/wn_damage_effector_impl.h has the base class).
 class itDamageEffectorImpl : public soDamageEffectorImpl {
@@ -24,17 +25,36 @@ public:
     virtual void reqStop();
 };
 
-static inline BaseItem* getItem(soModuleAccesser* moduleAccesser) {
-    return dynamic_cast<BaseItem*>(&moduleAccesser->getStageObject());
+static inline BaseItem& getItem(soModuleAccesser* moduleAccesser) {
+    return dynamic_cast<BaseItem&>(moduleAccesser->getStageObject());
 }
 
 // HYPOTHESIS: only the item kinds 0x31 and 0x4F (read at +0x8C0 of the item) show the common damage effect, with unit
 // parameters.
 void itDamageEffectorImpl::reqCommonEffect(float power, float reaction, float lr, soModuleAccesser* moduleAccesser, soCollisionAttackData* attackData, soCollisionLog* collisionLog) {
-    BaseItem* item = getItem(moduleAccesser);
-    int kind = *reinterpret_cast<int*>(reinterpret_cast<u8*>(item) + 0x8C0);
+    int kind = getItem(moduleAccesser).m_kind;
     if (kind == 0x31 || kind == 0x4F) {
         fn_27_60CDC(power, reaction, lr, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, moduleAccesser, attackData, collisionLog);
+    }
+}
+
+// The same two items also restart animation command group 4 with a damage effect script: burning and electric (or
+// paralyzing) hits have their own scripts per level.
+void itDamageEffectorImpl::reqUniqEffect(soModuleAccesser* moduleAccesser, int level, soCollisionAttackData* attackData) {
+    int kind = getItem(moduleAccesser).m_kind;
+    if (kind == 0x31 || kind == 0x4F) {
+        switch (attackData->m_attribute) {
+            case soCollisionAttackData::Attribute_Fire:
+                moduleAccesser->getAnimCmdModule().resetInterpreter2(1.0f, 4, moduleAccesser, level + 8);
+                break;
+            case soCollisionAttackData::Attribute_Electric:
+            case soCollisionAttackData::Attribute_Paralyze:
+                moduleAccesser->getAnimCmdModule().resetInterpreter2(1.0f, 4, moduleAccesser, level + 12);
+                break;
+            default:
+                moduleAccesser->getAnimCmdModule().resetInterpreter2(1.0f, 4, moduleAccesser, 7);
+                break;
+        }
     }
 }
 
@@ -73,41 +93,5 @@ void itDamageEffectorImpl::reqDamageEffectParam(float damageAdd, float reaction,
 
 itDamageEffectorImpl::~itDamageEffectorImpl() { }
 
-
-// TODO: clean up, give variables real names
-namespace jj_2B2F3C {
-extern "C" void* __dynamic_cast(void*, long, const void*, const void*, long);
-extern "C" {
-extern unsigned int __RTTI__8BaseItem[];
-extern unsigned int __RTTI__11StageObject[];
-extern float lbl_27_rodata_5EA0;
-}
-class Class_1250 {
-public:
-    virtual void __dt__18soMotionModuleImplFv();
-    virtual void fn_27_14068();
-    virtual void fn_27_140C0();
-    virtual void fn_27_1412C();
-    virtual void fn_27_14134();
-    virtual void fn_27_14370();
-    virtual void fn_27_14A28(int, void*, unsigned int, float);
-};
-extern "C" void fn_27_2B2F3C(void*, char* obj, char* arg, char* event) {
-    int kind = *(int*)((char*)__dynamic_cast(*(void**)(obj + 8), 0x3c, __RTTI__8BaseItem, __RTTI__11StageObject, 1) + 0x8c0);
-    if (kind == 0x31 || kind == 0x4f) {
-        switch (*(unsigned int*)(event + 0x30) & 0x1f) {
-        case 5:
-            (*(Class_1250**)(*(char**)(obj + 0xd8) + 0x6c))->fn_27_14A28(4, obj, (unsigned int)(arg + 8), lbl_27_rodata_5EA0);
-            break;
-        case 3:
-        case 20:
-            (*(Class_1250**)(*(char**)(obj + 0xd8) + 0x6c))->fn_27_14A28(4, obj, (unsigned int)(arg + 12), lbl_27_rodata_5EA0);
-            break;
-        default:
-            (*(Class_1250**)(*(char**)(obj + 0xd8) + 0x6c))->fn_27_14A28(4, obj, 7, lbl_27_rodata_5EA0);
-            break;
-        }
-    }
-}
-}
-
+// HYPOTHESIS: the effector every item shares (getInstance returns it); unnamed in symbols.txt.
+itDamageEffectorImpl g_itDamageEffectorImpl;

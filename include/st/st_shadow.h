@@ -67,6 +67,7 @@ public:
     void calcAdvShadowPoints(grCollisionLineWork*, float, float, Vec2f*, u32*);
     virtual ~stShadow();
 
+    int fn_27_229644(ShadowObject*);
     void clearShadowObject();
     void eraseShadowObject(nw4r::g3d::ScnMdl*);
     // HYPOTHESIS: the integer payloads identify and configure the shadow object.

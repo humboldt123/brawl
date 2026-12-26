@@ -3,32 +3,14 @@
 #include <StaticAssert.h>
 #include <so/collision/so_collision.h>
 #include <so/collision/so_collision_shield_group.h>
+#include <so/collision/so_collision_util.h>
 #include <so/so_array.h>
 #include <so/so_module_accesser.h>
 #include <types.h>
 
-// HYPOTHESIS: per-part runtime object that the shield group hands to every
-// soCollisionShieldPart (position at +0, target array at +0x1c, "updated" flag at +0x24,
-// debug draw function table at +0x30). The real name is unknown.
-struct soCollisionShieldPartUnit {
-    Vec3f m_pos;
-    u8 _c[0x10];
-    soArray<clTarget>* m_targetArray;
-    u8 _20[4];
-    u8 m_isUpdated;
-    u8 _25[0xB];
-    // Address of a function table; slot 9 draws the debug shape (this, ?, &colorA, &colorB).
-    void (**m_debugVtable)(soCollisionShieldPartUnit*, int, const GXColor*, const GXColor*);
-};
-
-// TODO: clean up: this soCollisionUtil helper is still unnamed (see so_collision_util.cpp).
-extern "C" void fn_27_55BB8(soCollisionShieldPartUnit* unit, u32 shapeType, bool isFirst, Vec3f* startPos, Vec3f* endPos,
-                            float size);
-
-namespace soCollisionUtil {
-    void updateCollision(soModuleAccesser* moduleAccesser, soCollisionShieldPartUnit* unit, int, u32, int nodeIndex,
-                         Vec3f* startPos, Vec3f* endPos, u32, bool, float size, float scale);
-}
+class newCollision;
+class soModelModule;
+namespace nw4r { namespace math { struct _MTX34; } }
 
 // One shield (guard bubble) collision sphere/capsule.
 class soCollisionShieldPart {
@@ -37,15 +19,16 @@ public:
     soArrayVector<clTarget, 6> m_targets;
     int m_isActive;
 
-    soCollisionShieldPart(u32 category1, u32 category2);
+    // category is the owner, kind the part's own category bit (bubble, reflector or absorber).
+    soCollisionShieldPart(soCollision::Category category, int kind);
 #ifdef SO_ARRAY_ELEMENT_CTOR // MATCH-ONLY: the array unit calls an out-of-line default constructor
     soCollisionShieldPart();
 #endif
     ~soCollisionShieldPart();
-    void reset(soCollisionShieldPartUnit* unit);
+    void reset(newCollision* collision);
     void setData(soCollisionShieldData* data);
-    bool update(soModuleAccesser* moduleAccesser, soCollisionShieldPartUnit* unit, float scale);
+    bool update(soModelModule* modelModule, newCollision* collision, float scale);
     void setTargetProperty(u32 property);
-    void debugDisplay(int, soCollisionShieldPartUnit* unit);
+    void debugDisplay(nw4r::math::_MTX34* view, newCollision* collision);
 };
 static_assert(sizeof(soCollisionShieldPart) == 0x60, "Class is wrong size!");

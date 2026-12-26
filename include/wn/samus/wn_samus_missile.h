@@ -67,8 +67,21 @@ class wnSamusMissile : public wnWeaponBuilder<wnSamusMissileModuleAccesserBuildC
     const wnSamusMissileParam* m_param; // +0x1920, copied from the data block (HYPOTHESIS: not read in this unit)
 #else
 // Call-side view keeps the native extent without instantiating the builder.
+#ifdef FT_LINK_ORDER
+// The weapon builder base is a class of its own: the casts to the article emit the type information of the whole chain.
+class wnSamusMissileModuleAccesserBuildConfig;
+template <typename T> class wnWeaponBuilder;
+template <>
+class wnWeaponBuilder<wnSamusMissileModuleAccesserBuildConfig> : public Weapon {
+    u8 m_storage[0x1924 - sizeof(Weapon)];
+public:
+    virtual ~wnWeaponBuilder();
+};
+class wnSamusMissile : public wnWeaponBuilder<wnSamusMissileModuleAccesserBuildConfig> {
+#else
 class wnSamusMissile : public Weapon {
     u8 m_storage[0x1924 - sizeof(Weapon)];
+#endif
 #endif
 public:
     wnSamusMissile(s32 articleId, const wnArticleBuildInfo& info, const wnSamusMissileData* data);

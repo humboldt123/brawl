@@ -234,10 +234,3 @@ bool wnToonLinkBoomerang::notifyEventAnimCmd(acAnimCmd* cmd, soModuleAccesser* a
     }
     return false;
 }
-
-// TODO(link): the bytes link exactly, but soResourceIdAccesserImpl's destructor calls the weak base destructor at the
-// REL's .text 0x285C, which symbols.txt names __dt__26soSound3dGeneratorAccesserFv. Its callers (the resource builder
-// destructors, emitted right after the resource builder constructor) show it is __dt__20soResourceIdAccesserFv. The
-// rename needs the main unit to emit that weak copy without changing its resource builder destructors (a header
-// opt-in, even a byte-size-neutral one, crashes MWCC (10424) on ft_poke_trainer_vector_thunks_38649C.o; defining
-// it in the .cpp changes its three callers).

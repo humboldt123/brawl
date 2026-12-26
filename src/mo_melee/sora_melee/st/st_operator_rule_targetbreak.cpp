@@ -1,4 +1,10 @@
+#define MU_SELCHAR_UNIT_DECLS // opt-in: the record views of the character select screen (the target smash records)
+#include <OS/OSError.h>
+#include <gm/gm_global.h>
+#include <if/if_center.h>
 #include <if/if_mngr.h>
+#include <it/item.h>
+#include <mt/mt_prng.h>
 #include <st/operator/st_operator_rule_targetbreak.h>
 #include <st_tbreak/st_tbreak.h>
 #include <types.h>
@@ -7,18 +13,35 @@ stOperatorRuleTargetBreak::stOperatorRuleTargetBreak() : stOperatorRuleMelee(0) 
 
 stOperatorRuleTargetBreak::~stOperatorRuleTargetBreak() { }
 
-void stOperatorRuleTargetBreak::decisionExtraRule() {
-    if (m_isComplete) {
-        m_decisionKind = Decision_Complete;
-        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Complete;
-    } else {
-        m_decisionKind = Decision_Failure;
-        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Failure;
+// TODO: clean up - placeholder names. stOperatorRuleMelee::notifyEventStartStage and calcScore (sora_melee), gmLotSeal
+// (main) and the text "collection[%d] add Kind %d Variation %d\n" that the units of the module share.
+extern "C" void fn_27_2498DC(stOperatorRuleMelee* rule);
+extern "C" u16 fn_80051844(u8 kind);
+extern const char lbl_27_data_4D330[];
+
+inline void stOperatorRuleTargetBreak::addEntryPlayer(int player) {
+    if (m_condition->m_playersInitData[player].m_state != 3) {
+        m_entryPlayers[m_entryNum] = player;
+        m_entryNum++;
     }
 }
 
-bool stOperatorRuleTargetBreak::isSuddenDeath() {
-    return false;
+void stOperatorRuleTargetBreak::notifyEventStartStage() {
+    fn_27_2498DC(this);
+    m_entryNum = 0;
+    m_entryPlayers[0] = 0;
+    m_entryPlayers[1] = 0;
+    m_entryPlayers[2] = 0;
+    m_entryPlayers[3] = 0;
+    for (int i = 0; i < 4; i++) {
+        addEntryPlayer(i);
+    }
+    unk284 = 0;
+    m_isComplete = false;
+    _144[1] = 0;
+    if (m_condition->m_meleeInitData.m_gameMode == 8) {
+        _147[0] = 1;
+    }
 }
 
 void stOperatorRuleTargetBreak::updateExtraInfo() {
@@ -40,120 +63,221 @@ void stOperatorRuleTargetBreak::updateExtraInfo() {
     }
 }
 
+// The rule ends when every player is out or no target is left.
+bool stOperatorRuleTargetBreak::checkExtraRule() {
+    if (m_entryNum != 0 && m_entryNum <= unk284) {
+        return true;
+    }
+    if (g_Stage && g_Stage->m_stageKind == Stages::TargetBreak) {
+        return m_isComplete = static_cast<stTargetBreak*>(g_Stage)->m_targetsLeft == 0;
+    }
+    return false;
+}
+
+void stOperatorRuleTargetBreak::decisionExtraRule() {
+    if (m_isComplete) {
+        m_decisionKind = Decision_Complete;
+        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Complete;
+    } else {
+        m_decisionKind = Decision_Failure;
+        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Failure;
+    }
+}
+
+bool stOperatorRuleTargetBreak::isSuddenDeath() {
+    return false;
+}
+
 bool stOperatorRuleTargetBreak::notifyEventDead(int entryId, u32 playerIndex, int arg) {
     ++unk284;
     stOperatorRuleMelee::notifyEventDead(entryId, playerIndex, arg);
     return false;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_252658 {
-struct Data {
-    unsigned char pad0[0x8];
-    unsigned char field8;
-    unsigned char pad9[0x90];
-    unsigned char field99;
-    unsigned char pad9A[0x5B];
-    unsigned char fieldF5;
-    unsigned char padF6[0x5B];
-    unsigned char field151;
-    unsigned char pad152[0x5B];
-    unsigned char field1AD;
-};
-struct Obj {
-    unsigned char pad0[0x44];
-    Data* data;
-    unsigned char pad48[0x89];
-    unsigned char d1, d2, d3;
-    unsigned char padD4[0x19C];
-    int counter;
-    int arr[4];
-    int field284;
-    unsigned char field288;
-};
-extern "C" void fn_27_2498DC(Obj*);
-inline void add(Obj* self, int value) {
-    if (*((unsigned char*)self->data + 0x99 + value * 0x5c) != 3) {
-        self->arr[self->counter] = value;
-        self->counter = self->counter + 1;
-    }
-}
-extern "C" void fn_27_252658(Obj* self) {
-    fn_27_2498DC(self);
-    self->counter = 0;
-    self->arr[0] = 0;
-    self->arr[1] = 0;
-    self->arr[2] = 0;
-    self->arr[3] = 0;
-    for (int i = 0; i < 4; i++) add(self, i);
-    self->field284 = 0;
-    self->field288 = 0;
-    self->d1 = 0;
-    if (((self->data->field8 >> 2) & 0x3F) == 8u) self->d3 = 1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2528DC {
-extern "C" char* g_Stage;
-
-extern "C" {
-int fn_27_2528DC(char* self) {
-    int v = *(int*)(self + 0x270);
-    if (v != 0 && v <= *(int*)(self + 0x284)) {
-        return 1;
-    }
-    char* p = g_Stage;
-    if (p != 0 && *(int*)(p + 0x44) == 0x38) {
-        int r = (*(int*)(p + 0x358) == 0);
-        *(u8*)(self + 0x288) = r;
-        return r;
-    }
-    return 0;
-}
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2529AC {
-extern "C" void fn_27_24ADF4(void*);
-extern char* g_Stage;
-extern char* g_GameGlobal;
-
-extern "C" void fn_27_2529AC(char* self) {
-    fn_27_24ADF4(self);
-    *(int*)(self + 0x25c) = 0;
-    *(int*)(self + 0x260) = 0;
-    *(int*)(self + 0x264) = 0;
-    *(int*)(self + 0x268) = 0;
-    *(int*)(self + 0x26c) = 0;
-    char* obj = g_Stage;
-    if (obj && *(int*)(obj + 0x44) == 0x38) {
-        unsigned int mode = *(unsigned int*)(obj + 0x354);
-        int time = *(int*)(self + 0xe0);
-        *(unsigned int*)(self + 0x268) = mode;
-        *(int*)(self + 0x26c) = *(int*)(obj + 0x350);
-        *(int*)(self + 0x264) = time;
-        *(int*)(self + 0x25c) = (int)*(float*)(obj + 0x390);
-        if (mode == 10) {
-            *(int*)(self + 0x260) = time / 60;
+void stOperatorRuleTargetBreak::calcScore() {
+    setNormalResultInfo();
+    m_damageBonus = 0;
+    m_timeBonus = 0;
+    m_leftTime = 0;
+    m_brokenTargetCount = 0;
+    m_level = 0;
+    if (g_Stage && g_Stage->m_stageKind == Stages::TargetBreak) {
+        stTargetBreak* stage = static_cast<stTargetBreak*>(g_Stage);
+        m_brokenTargetCount = stage->m_hitCount;
+        m_level = stage->m_level;
+        m_leftTime = m_remainingFrameTime;
+        m_damageBonus = stage->m_damageTotal;
+        if (m_brokenTargetCount == 10) {
+            m_timeBonus = m_leftTime / 60;
         }
     }
-    if ((((unsigned int)*(unsigned char*)(*(char**)(self + 0x44) + 8) >> 2) & 0x3f) == 3) {
-        char* data = *(char**)(g_GameGlobal + 0x18);
-        int* cursor = (int*)self;
-        int i = 0;
-        while (i < *(int*)(self + 0x270)) {
-            int index = cursor[0x274 / 4];
-            ++cursor;
-            ++i;
-            char* dest = data + *(unsigned char*)(*(char**)(self + 0x44) + index * 0x5c + 0x9b) * 0x2ac;
-            *(int*)(dest + 0x264) = *(int*)(self + 0x260);
-            *(int*)(dest + 0x268) = *(int*)(self + 0x25c);
-            *(int*)(dest + 0x26c) = *(int*)(self + 0x268);
-            *(int*)(dest + 0x270) = *(int*)(self + 0x264);
+    if (m_condition->m_meleeInitData.m_gameMode == 3) {
+        gmResultInfo* result = g_GameGlobal->m_resultInfo;
+        // MATCH-ONLY: walks the rule by words, so that the index of the players gets its register after the result.
+        const int* words = reinterpret_cast<const int*>(this);
+        for (int i = 0; i < m_entryNum;) {
+            int entry = words[offsetof(stOperatorRuleTargetBreak, m_entryPlayers) / 4];
+            words++;
+            i++;
+            gmPlayerResultInfo* player = &result->m_playersResultInfo[m_condition->m_playersInitData[entry].m_playerNo];
+            player->m_unk240 = m_timeBonus;
+            player->m_unk244 = m_damageBonus;
+            player->m_unk248 = m_brokenTargetCount;
+            player->m_unk24C = m_leftTime;
         }
     }
 }
+
+// Writes an item that the player won down in the collection of the game.
+static inline void addCollection(int itemKind, u16 variation) {
+    gmStageData::ItemCollection* collection = &g_GameGlobal->m_stageData->m_itemCollection;
+    if (collection->m_num < 0x100) {
+        collection->m_kinds[collection->m_num] = itemKind;
+        collection->m_variations[collection->m_num] = variation;
+        OSReport(lbl_27_data_4D330, collection->m_num, itemKind, variation);
+        collection->m_num++;
+    }
 }
 
+// Updates the records of the level and draws the prize of a level that was cleared.
+void stOperatorRuleTargetBreak::calcHighScore() {
+    if (unk75) {
+        if (m_brokenTargetCount == 10 && g_IfMngr) {
+            IfCenter* center = static_cast<IfCenter*>(g_IfMngr->m_ifCenter);
+            if (center->m_timeDisp) {
+                center->unk178 = 0x78;
+            }
+        }
+        return;
+    }
+    OSReport("calcScore nStageLevel:%d\n", m_level);
+    OSReport("          nBrokenTargetCount:%d\n", m_brokenTargetCount);
+    OSReport("          nLeftTime:%d\n", m_leftTime);
+    OSReport("          nDamageBonus:%d\n", m_damageBonus);
+    OSReport("          nTimeBonus:%d\n", m_timeBonus);
+    if (g_Stage && g_Stage->m_stageKind == Stages::TargetBreak) {
+        stTargetBreak* stage = static_cast<stTargetBreak*>(g_Stage);
+        if (m_entryNum == 1) {
+            m_resultInfo->m_winningPlayer = 0;
+        } else {
+            int hits1 = stage->m_hitsBy[1];
+            int hits0 = stage->m_hitsBy[0];
+            if (hits0 == hits1) {
+                m_resultInfo->m_winningPlayer = randi(2);
+            } else {
+                m_resultInfo->m_winningPlayer = hits0 < hits1;
+            }
+        }
+    }
+    bool isRecord = false;
+    bool isPerfect = false;
+    if (m_entryNum == 0) {
+        OSReport("Player NONE\n");
+    } else if (m_entryNum == 1) {
+        u32 kind = exchangeGmCharacterKindToMuCharKind(
+            static_cast<gmCharacterKind>(m_condition->m_playersInitData[m_entryPlayers[0]].m_characterKind));
+        OSReport("index[0]:%d nCharKind %d\n", m_entryPlayers[0], kind);
+        gmGlobalRecord::CharaNumData::SelCharView* chara = &g_GameGlobal->getGlobalRecordCharaNumDatap(kind)->m_selCharView;
+        gmGlobalRecord::CharaNumData::TargetLevel* target = &chara->unkCC[m_level];
+        target->unk0_31 = true;
+        isPerfect = m_brokenTargetCount == 10;
+        if (isPerfect) {
+            u16 level = m_level + 1;
+            if (chara->unk9E_13 > level) {
+                level = chara->unk9E_13;
+            }
+            chara->unk9E_13 = level;
+            u32 time = m_framesElapsed;
+            if (!target->unk0_30) {
+                isRecord = true;
+                target->unk0_30 = true;
+                target->unk0_low = time;
+            } else {
+                isRecord = target->unk0_low > time;
+                if (isRecord) {
+                    target->unk0_low = time;
+                }
+            }
+            if (isRecord) {
+                OSReport("stOperatorRuleTargetBreak  new record\n");
+            }
+            OSReport("stOperatorRuleTargetBreak  record  perfect!!! %d\n", time);
+        } else {
+            if (!target->unk0_30) {
+                isRecord = m_brokenTargetCount > target->unk0_low;
+                if (isRecord) {
+                    target->unk0_low = m_brokenTargetCount;
+                }
+            }
+            if (isRecord) {
+                OSReport("stOperatorRuleTargetBreak  new record\n");
+            }
+            OSReport("stOperatorRuleTargetBreak  record  target count %d\n", m_brokenTargetCount);
+        }
+    } else {
+        gmGlobalRecord::PairRecord* record = &g_GameGlobal->m_record->m_pairRecord;
+        gmGlobalRecord::PairRecord::Target* target = &record->targets[m_level];
+        isPerfect = m_brokenTargetCount == 10;
+        if (isPerfect) {
+            u16 level = m_level + 1;
+            if (record->unk0_2 > level) {
+                level = record->unk0_2;
+            }
+            record->unk0_2 = level;
+            u32 time = m_framesElapsed;
+            if (!target->cleared) {
+                isRecord = true;
+                target->cleared = true;
+                target->score = time;
+            } else {
+                isRecord = target->score > time;
+                if (isRecord) {
+                    target->score = time;
+                }
+            }
+            if (isRecord) {
+                OSReport("stOperatorRuleTargetBreak  new record\n");
+            }
+            OSReport("stOperatorRuleTargetBreak  record  perfect!!! %d\n", time);
+        } else {
+            if (!target->cleared) {
+                isRecord = m_brokenTargetCount > target->score;
+                if (isRecord) {
+                    target->score = m_brokenTargetCount;
+                }
+            }
+            if (isRecord) {
+                OSReport("stOperatorRuleTargetBreak  new record\n");
+            }
+            OSReport("stOperatorRuleTargetBreak  record  target count %d\n", m_brokenTargetCount);
+        }
+        if (isRecord || !target->hasChars) {
+            target->chars.char0 = exchangeGmCharacterKindToMuCharKind(
+                static_cast<gmCharacterKind>(m_condition->m_playersInitData[m_entryPlayers[0]].m_characterKind));
+            target->chars.color0 = m_condition->m_playersInitData[m_entryPlayers[0]].m_colorNo;
+            target->chars.char1 = exchangeGmCharacterKindToMuCharKind(
+                static_cast<gmCharacterKind>(m_condition->m_playersInitData[m_entryPlayers[1]].m_characterKind));
+            target->chars.color1 = m_condition->m_playersInitData[m_entryPlayers[1]].m_colorNo;
+        }
+        target->hasChars = true;
+    }
+    if (m_condition->m_meleeInitData.m_gameMode == 8 && isPerfect) {
+        if (g_IfMngr) {
+            IfCenter* center = static_cast<IfCenter*>(g_IfMngr->m_ifCenter);
+            if (center->m_timeDisp) {
+                center->unk178 = 0x78;
+            }
+        }
+        // The coins of the levels.
+        const u16 coins[5] = {40, 60, 80, 100, 120};
+        if (100.0f * randf() > 5.0f) {
+            if (100.0f * randf() > 20.0f) {
+                addCollection(0xF, coins[m_level]);
+            } else {
+                addCollection(0x33, fn_80051844(m_level));
+                m_0xDE = true;
+            }
+        }
+        m_0x258 = isRecord;
+    }
+}

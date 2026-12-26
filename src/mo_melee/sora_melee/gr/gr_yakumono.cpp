@@ -127,7 +127,7 @@ public:
                          ykGetObserverRegistrationDesc()),
           m_hitConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                       ykGetObserverRegistrationDesc()),
-          m_damageBuilder(&moduleAccesser, lbl_27_bss_5FF4, ykGetObserverRegistrationDesc()),
+          m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()),
           m_areaBuilder(&moduleAccesser, soAreaData::Category_Yakumono, ykGetObserverRegistrationDesc()),
           m_eventUnit(static_cast<soEventManager&>(moduleAccesser.getEventManageModule()).getManageId(), 3) {
         soGimmickEventObserver::addObserver(

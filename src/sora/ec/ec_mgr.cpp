@@ -1696,8 +1696,8 @@ extern "C" void fn_8005F08C(Owner* self)
 
 namespace jj_800613B8 {
 
-extern "C" unsigned char lbl_8040ABC0[0x18];
-extern "C" unsigned char lbl_8040AC08[0x18];
+extern "C" unsigned char TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple[0x18];
+extern "C" unsigned char TYPE_NAME__Q34nw4r3g3d12ScnMdlExpand[0x18];
 extern "C" void GetMtx__Q34nw4r3g3d6ScnObjCFQ44nw4r3g3d6ScnObj13ScnObjMtxTypePQ34nw4r4math5MTX34(nw4r::g3d::ScnMdlSimple* self, u32 arg1, Matrix* arg2);
 extern "C" void GetScnMtxPos__Q34nw4r3g3d12ScnMdlSimpleCFPQ34nw4r4math5MTX34Q44nw4r3g3d6ScnObj13ScnObjMtxTypeUl(const nw4r::g3d::ScnMdlSimple* self, Matrix* out, u32 type, u32 arg3);
 
@@ -1713,8 +1713,8 @@ extern "C" void fn_800613B8(Matrix* arg0, nw4r::g3d::ScnMdlSimple* arg1, u32 arg
 
     bool ok = false;
     if (arg1 != NULL) {
-        void* spC = lbl_8040ABC0;
-        if (((VtblProbe*)arg1)->f0(&spC, lbl_8040ABC0)) {
+        void* spC = TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple;
+        if (((VtblProbe*)arg1)->f0(&spC, TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple)) {
             ok = true;
         }
     }
@@ -1724,8 +1724,8 @@ extern "C" void fn_800613B8(Matrix* arg0, nw4r::g3d::ScnMdlSimple* arg1, u32 arg
     } else {
         bool ok2 = false;
         if (arg1 != NULL) {
-            void* sp8 = lbl_8040AC08;
-            if (((VtblProbe*)arg1)->f0(&sp8, lbl_8040AC08)) {
+            void* sp8 = TYPE_NAME__Q34nw4r3g3d12ScnMdlExpand;
+            if (((VtblProbe*)arg1)->f0(&sp8, TYPE_NAME__Q34nw4r3g3d12ScnMdlExpand)) {
                 ok2 = true;
             }
         }

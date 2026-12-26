@@ -691,6 +691,78 @@ static void ExPPC_UnwindStack(ThrowContext* context, MWExceptionInfo* info, void
     }
 }
 
+// Restores the registers saved in the context and jumps into the handler.
+static asm void ExPPC_LongJump(register ThrowContext* context, register char* newRTOC, register char* newPC) {
+    // clang-format off
+    nofralloc
+    mr r8, newPC
+    mr r2, newRTOC
+    lwz r0, context->CR
+    mtcrf 255, r0
+    lmw r13, context->GPR[13]
+    addi r7, context, ThrowContext.FPR[14].v
+    psq_lx f14, r0, r7, 0, 0
+    lfd f14, context->FPR[14].d
+    addi r7, context, ThrowContext.FPR[15].v
+    psq_lx f15, r0, r7, 0, 0
+    lfd f15, context->FPR[15].d
+    addi r7, context, ThrowContext.FPR[16].v
+    psq_lx f16, r0, r7, 0, 0
+    lfd f16, context->FPR[16].d
+    addi r7, context, ThrowContext.FPR[17].v
+    psq_lx f17, r0, r7, 0, 0
+    lfd f17, context->FPR[17].d
+    addi r7, context, ThrowContext.FPR[18].v
+    psq_lx f18, r0, r7, 0, 0
+    lfd f18, context->FPR[18].d
+    addi r7, context, ThrowContext.FPR[19].v
+    psq_lx f19, r0, r7, 0, 0
+    lfd f19, context->FPR[19].d
+    addi r7, context, ThrowContext.FPR[20].v
+    psq_lx f20, r0, r7, 0, 0
+    lfd f20, context->FPR[20].d
+    addi r7, context, ThrowContext.FPR[21].v
+    psq_lx f21, r0, r7, 0, 0
+    lfd f21, context->FPR[21].d
+    addi r7, context, ThrowContext.FPR[22].v
+    psq_lx f22, r0, r7, 0, 0
+    lfd f22, context->FPR[22].d
+    addi r7, context, ThrowContext.FPR[23].v
+    psq_lx f23, r0, r7, 0, 0
+    lfd f23, context->FPR[23].d
+    addi r7, context, ThrowContext.FPR[24].v
+    psq_lx f24, r0, r7, 0, 0
+    lfd f24, context->FPR[24].d
+    addi r7, context, ThrowContext.FPR[25].v
+    psq_lx f25, r0, r7, 0, 0
+    lfd f25, context->FPR[25].d
+    addi r7, context, ThrowContext.FPR[26].v
+    psq_lx f26, r0, r7, 0, 0
+    lfd f26, context->FPR[26].d
+    addi r7, context, ThrowContext.FPR[27].v
+    psq_lx f27, r0, r7, 0, 0
+    lfd f27, context->FPR[27].d
+    addi r7, context, ThrowContext.FPR[28].v
+    psq_lx f28, r0, r7, 0, 0
+    lfd f28, context->FPR[28].d
+    addi r7, context, ThrowContext.FPR[29].v
+    psq_lx f29, r0, r7, 0, 0
+    lfd f29, context->FPR[29].d
+    addi r7, context, ThrowContext.FPR[30].v
+    psq_lx f30, r0, r7, 0, 0
+    lfd f30, context->FPR[30].d
+    addi r7, context, ThrowContext.FPR[31].v
+    psq_lx f31, r0, r7, 0, 0
+    lfd f31, context->FPR[31].d
+    mtlr r8
+    lwz r1, context->throwSP
+    lwz r3, context->SP
+    lwz r3, 0(r3)
+    stw r3, 0(r1)
+    blr
+    // clang-format on
+}
+
 static inline int ExPPC_IsInSpecification(char* extype, ex_specification* spec) {
     long i;
     long dummy;
@@ -702,8 +774,6 @@ static inline int ExPPC_IsInSpecification(char* extype, ex_specification* spec) 
     }
     return 0;
 }
-
-void ExPPC_LongJump(ThrowContext* context, char* newRTOC, char* newPC);
 
 static inline void ExPPC_HandleUnexpected(ThrowContext* context, MWExceptionInfo* info, ex_specification* unexp) {
     CatchInfo* catchinfo;
@@ -851,4 +921,94 @@ static void ExPPC_ThrowHandler(ThrowContext* context) {
     }
 }
 
-extern "C" void __throw(char* throwtype, void* location, void* dtor);
+#define THROW_FRAME_SIZE 0x2C0
+#define THROW_CONTEXT 0x18
+
+// Entry point of a throw expression: saves the caller's registers in a ThrowContext on the stack and
+// looks for a handler.
+extern "C" asm void __throw(char* throwtype, void* location, void* dtor) {
+    // clang-format off
+    nofralloc
+    stwu r1, -THROW_FRAME_SIZE(r1)
+    mflr r0
+    stw r0, THROW_FRAME_SIZE + 4(r1)
+    stw r3, 0x8(r1)
+    stw r4, 0xC(r1)
+    stw r5, 0x10(r1)
+    stmw r13, THROW_CONTEXT + ThrowContext.GPR[13](r1)
+    stfd f14, THROW_CONTEXT + ThrowContext.FPR[14].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[14].v
+    psq_stx f14, r0, r3, 0, 0
+    stfd f15, THROW_CONTEXT + ThrowContext.FPR[15].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[15].v
+    psq_stx f15, r0, r3, 0, 0
+    stfd f16, THROW_CONTEXT + ThrowContext.FPR[16].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[16].v
+    psq_stx f16, r0, r3, 0, 0
+    stfd f17, THROW_CONTEXT + ThrowContext.FPR[17].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[17].v
+    psq_stx f17, r0, r3, 0, 0
+    stfd f18, THROW_CONTEXT + ThrowContext.FPR[18].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[18].v
+    psq_stx f18, r0, r3, 0, 0
+    stfd f19, THROW_CONTEXT + ThrowContext.FPR[19].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[19].v
+    psq_stx f19, r0, r3, 0, 0
+    stfd f20, THROW_CONTEXT + ThrowContext.FPR[20].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[20].v
+    psq_stx f20, r0, r3, 0, 0
+    stfd f21, THROW_CONTEXT + ThrowContext.FPR[21].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[21].v
+    psq_stx f21, r0, r3, 0, 0
+    stfd f22, THROW_CONTEXT + ThrowContext.FPR[22].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[22].v
+    psq_stx f22, r0, r3, 0, 0
+    stfd f23, THROW_CONTEXT + ThrowContext.FPR[23].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[23].v
+    psq_stx f23, r0, r3, 0, 0
+    stfd f24, THROW_CONTEXT + ThrowContext.FPR[24].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[24].v
+    psq_stx f24, r0, r3, 0, 0
+    stfd f25, THROW_CONTEXT + ThrowContext.FPR[25].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[25].v
+    psq_stx f25, r0, r3, 0, 0
+    stfd f26, THROW_CONTEXT + ThrowContext.FPR[26].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[26].v
+    psq_stx f26, r0, r3, 0, 0
+    stfd f27, THROW_CONTEXT + ThrowContext.FPR[27].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[27].v
+    psq_stx f27, r0, r3, 0, 0
+    stfd f28, THROW_CONTEXT + ThrowContext.FPR[28].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[28].v
+    psq_stx f28, r0, r3, 0, 0
+    stfd f29, THROW_CONTEXT + ThrowContext.FPR[29].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[29].v
+    psq_stx f29, r0, r3, 0, 0
+    stfd f30, THROW_CONTEXT + ThrowContext.FPR[30].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[30].v
+    psq_stx f30, r0, r3, 0, 0
+    stfd f31, THROW_CONTEXT + ThrowContext.FPR[31].d(r1)
+    addi r3, r1, THROW_CONTEXT + ThrowContext.FPR[31].v
+    psq_stx f31, r0, r3, 0, 0
+    mfcr r3
+    stw r3, THROW_CONTEXT + ThrowContext.CR(r1)
+    lwz r3, 0(r1)
+    lwz r4, 4(r3)
+    stw r3, THROW_CONTEXT + ThrowContext.SP(r1)
+    stw r3, THROW_CONTEXT + ThrowContext.throwSP(r1)
+    stw r4, THROW_CONTEXT + ThrowContext.returnaddr(r1)
+    lwz r3, 0x8(r1)
+    stw r3, THROW_CONTEXT + ThrowContext.throwtype(r1)
+    lwz r3, 0xC(r1)
+    stw r3, THROW_CONTEXT + ThrowContext.location(r1)
+    lwz r3, 0x10(r1)
+    stw r3, THROW_CONTEXT + ThrowContext.dtor(r1)
+    addi r3, r1, THROW_CONTEXT
+    bl ExPPC_ThrowHandler
+    nop
+    lwz r0, THROW_FRAME_SIZE + 4(r1)
+    mtlr r0
+    addi r1, r1, THROW_FRAME_SIZE
+    blr
+    // clang-format on
+}

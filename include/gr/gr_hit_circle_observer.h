@@ -97,6 +97,9 @@ public:
     grHitCircleListNode<grHitCircleObserverGroup*>* m_current;
     u32 m_count;
     u32 m_nextId;
+#ifdef ST_ADVENTURE2_IMPL
+    bool m_54; // stAdventure2::initializeAdventure allocates 0x58 bytes and clears it; the class is 4 bytes larger than the other units see
+#endif
 
     virtual void processUpdate();
     virtual ~grHitCircleObserver();
@@ -133,11 +136,16 @@ public:
     void enableHitCircle(bool isEnable, u8 groupIndex); // HYPOTHESIS: parameter types
     void setPos(Vec2f* pos, u8 groupIndex, int team, u32 id); // HYPOTHESIS: parameter types
 #ifdef ST_ADVENTURE2_IMPL
+    grHitCircleObserver()
+        : gfTask("grHitCircleObserver", static_cast<gfTask::Category>(6), 3, 2, true), m_start(NULL), m_end(NULL),
+          m_current(NULL), m_count(0), m_nextId(0), m_54(false) { }
     static void remove() __attribute__((never_inline)); // MATCH-ONLY: the original calls its weak copy
 #endif
 };
+#ifndef ST_ADVENTURE2_IMPL
 static_assert(sizeof(grHitCircleObserver) == 0x54, "Class is wrong size!");
-#ifdef ST_ADVENTURE2_IMPL
+#else
+static_assert(sizeof(grHitCircleObserver) == 0x58, "Class is wrong size!");
 extern grHitCircleObserver* lbl_27_bss_6148;
 inline void grHitCircleObserver::remove() {
     lbl_27_bss_6148->exit();

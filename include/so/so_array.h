@@ -39,7 +39,11 @@ bool soArrayFixed<T>::isEmpty() const { return this->size() == 0; }
 #endif
 
 template<typename T>
+#ifdef IT_ITEM_OBSERVER_CTORS
+class soArrayFixedNull : public soArrayFixed<T> {
+#else
 class soArrayFixedNull : soArrayFixed<T> {
+#endif
 public:
     virtual bool isNull() const { return true; }
     virtual T& at(s32 index) {
@@ -92,7 +96,13 @@ public:
 #else
     soArrayContractibleTable(const soArrayContractibleTable& other)
         : soConnectable<soArrayContractibleTable<T> >(other), m_elements(other.m_elements), m_size(other.m_size) {
+#if defined(IT_KINETIC_MODULE_IMPL_FULL) || defined(IT_CUSTOMIZER_BOOL_HOOKS) || defined(SO_ABNORMAL_MODULE_SONULL_BASE) \
+    || defined(SO_GROUND_MODULE_IMPL_CTOR)
+        // MATCH-ONLY: the item kinetic module and the attack and ground modules' anim cmd handlers test the copied pointer.
+        if (!m_elements) {
+#else
         if (!other.m_elements) {
+#endif
             m_size = 0;
         }
     }
@@ -128,11 +138,19 @@ public:
         if (this == &other)
             return *this;
         soConnectable<soArrayContractibleTable<T> >::operator=(other);
+#if defined(SO_ARRAY_CONTRACTIBLE_TABLE_ASSIGN_PLAIN) || defined(IT_CUSTOMIZER_BOOL_HOOKS)
+        // Opt-in (wn_kirby_pikmin.cpp and BaseItem::activate): the test reads the copied pointer.
+        m_elements = other.m_elements;
+        m_size = other.m_size;
+        if (!m_elements)
+            m_size = 0;
+#else
         const bool noElements = (other.m_elements == nullptr);
         m_elements = other.m_elements;
         m_size = other.m_size;
         if (noElements)
             m_size = 0;
+#endif
         return *this;
     }
 
@@ -1072,7 +1090,7 @@ public:
 
     soArrayVector() : m_topIndex(0), m_lastIndex(0), m_size(0), m_isFull(false) { }
 #endif
-#ifdef SO_ARRAY_LIST_CTOR_FLAG
+#if defined(SO_ARRAY_LIST_CTOR_FLAG) && !defined(SO_ARRAY_SPLIT_VECTOR_CTOR) // the split form below declares the size constructor itself
     // MATCH-ONLY: the Pikmin troops manager unit calls the sora_melee constructor with a zero argument.
     soArrayVector(int flag);
 #endif

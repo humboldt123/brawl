@@ -19,16 +19,13 @@ namespace nw4r { namespace g3d { class ResFile; class ScnGroup; } }
 
 // muCollection (the collection task) and muCollectionDrive (its FileInfo) are in mu/mu_collection.h.
 
-// HYPOTHESIS: the photo data object (nt_etc_file.o) has a virtual destructor after eight bytes of data.
+// HYPOTHESIS: the common base of the data objects of nt_etc_file.o (photo, replay, stage and setting): a virtual
+// destructor after eight bytes of data.
 class nteFileDataPhotoBase {
 public:
-    union {
-        u8 unk0[0x8];
-        struct {
-            u32 unk0_word;
-            Heaps::HeapType unk4;
-        };
-    };
+    u32 unk0;
+    Heaps::HeapType unk4;
+    virtual ~nteFileDataPhotoBase() { }
 };
 class nteFileDataPhoto : public nteFileDataPhotoBase {
 public:
@@ -126,6 +123,11 @@ public:
     static IfSnapSaveTask* create(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
                                   nw4r::g3d::ScnGroup* scnGroup, int drawPriority, Heaps::HeapType heap,
                                   Heaps::HeapType heap2, Heaps::HeapType dataHeap);
+    // HYPOTHESIS: the same for a file that exists already (a replay or a stage); the callers pass different classes.
+    static IfSnapSaveTask* create(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
+                                  nw4r::g3d::ScnGroup* scnGroup, int drawPriority, void* data, void* unkA4,
+                                  Heaps::HeapType heap, Heaps::HeapType heap2, Heaps::HeapType dataHeap);
+    s32 getState();
     void initProc(int kind, nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData,
                   nw4r::g3d::ScnGroup* scnGroup, int drawPriority, Heaps::HeapType heap, Heaps::HeapType heap2,
                   Heaps::HeapType dataHeap, bool capture);

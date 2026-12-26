@@ -41,7 +41,10 @@
 //   0x802C0530     4  updateShapeCollectionFilter
 //   0x802C0534    92  __dt
 
+// MATCH-ONLY: this unit needs the other reference order in hkVector4Util::transformPoints.
+#define HK_TRANSFORM_POINTS_INPUT_FIRST
 #include <havok/hkMultiSphereAgent.h>
+#include <havok/hkVector4Util.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
 #include <havok/hkSymmetricAgentProcessCollision.h>
@@ -500,37 +503,6 @@ void hkMultiSphereTriangleAgent::cleanup() {
 
 #pragma push
 #pragma fp_contract on
-// Havok's hkTransform assignment: all four columns are read before any is written.
-static inline void hkMultiSphereTriangleAgent_copyTransform(hkTransform& out, const hkTransform& t) {
-    hkVector4 c0, c1, c2, tr;
-    c0.x = t.m_rotation.m_col0.x; c0.y = t.m_rotation.m_col0.y; c0.z = t.m_rotation.m_col0.z; c0.w = t.m_rotation.m_col0.w;
-    c1.x = t.m_rotation.m_col1.x; c1.y = t.m_rotation.m_col1.y; c1.z = t.m_rotation.m_col1.z; c1.w = t.m_rotation.m_col1.w;
-    c2.x = t.m_rotation.m_col2.x; c2.y = t.m_rotation.m_col2.y; c2.z = t.m_rotation.m_col2.z; c2.w = t.m_rotation.m_col2.w;
-    tr.x = t.m_translation.x; tr.y = t.m_translation.y; tr.z = t.m_translation.z; tr.w = t.m_translation.w;
-    out.m_rotation.m_col0.x = c0.x; out.m_rotation.m_col0.y = c0.y; out.m_rotation.m_col0.z = c0.z; out.m_rotation.m_col0.w = c0.w;
-    out.m_rotation.m_col1.x = c1.x; out.m_rotation.m_col1.y = c1.y; out.m_rotation.m_col1.z = c1.z; out.m_rotation.m_col1.w = c1.w;
-    out.m_rotation.m_col2.x = c2.x; out.m_rotation.m_col2.y = c2.y; out.m_rotation.m_col2.z = c2.z; out.m_rotation.m_col2.w = c2.w;
-    out.m_translation.x = tr.x; out.m_translation.y = tr.y; out.m_translation.z = tr.z; out.m_translation.w = tr.w;
-}
-
-// Havok's hkVector4Util::transformPoints: out[i] = t * in[i] through a copy of the transform (w cleared).
-// TODO: clean up -- the body of hkVector4::_setTransformedPos written out (the inline call gives other registers).
-static inline void hkMultiSphereTriangleAgent_transformPoints(const hkTransform& t, const hkVector4* in, int n, hkVector4* out) {
-    hkTransform unaliased;
-    hkMultiSphereTriangleAgent_copyTransform(unaliased, t);
-    for (int i = 0; n > 0; n--, i++) {
-        const hkVector4& v = in[i];
-        hkVector4& o = out[i];
-        hkReal vz = v.z;
-        hkReal vy = v.y;
-        hkReal vx = v.x;
-        o.x = unaliased.m_translation.x + (vx * unaliased.m_rotation.m_col0.x + vy * unaliased.m_rotation.m_col1.x + vz * unaliased.m_rotation.m_col2.x);
-        o.y = unaliased.m_translation.y + (vx * unaliased.m_rotation.m_col0.y + vy * unaliased.m_rotation.m_col1.y + vz * unaliased.m_rotation.m_col2.y);
-        o.z = unaliased.m_translation.z + (vx * unaliased.m_rotation.m_col0.z + vy * unaliased.m_rotation.m_col1.z + vz * unaliased.m_rotation.m_col2.z);
-        o.w = 0.0f;
-    }
-}
-
 #pragma pop
 
 // The timer names of the triangle agent are a separate string object (lbl_8040FF18: "TtMultiSphereTriangle", "Et" at
@@ -548,11 +520,11 @@ void hkMultiSphereTriangleAgent::getClosestPoints(const hkCdBody& a, const hkCdB
     const hkVector4* triVerts = &triB->m_vertexA;
     hkVector4 triVertices[3];
     const hkMultiSphereShape* msA = (const hkMultiSphereShape*)a.m_shape;
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
+    hkVector4Util::transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
     const hkVector4* localSpheres = msA->m_spheres;
     int numSpheres = msA->m_numSpheres;
     hkVector4 worldSpheres[8];
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
+    hkVector4Util::transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
     hkCdPoint event;
     event.m_cdBodyA = &a;
     event.m_cdBodyB = &b;
@@ -581,11 +553,11 @@ void hkMultiSphereTriangleAgent::staticGetClosestPoints(const hkCdBody& a, const
     const hkTriangleShape* triB = (const hkTriangleShape*)b.m_shape;
     hkVector4 triVertices[3];
     const hkVector4* triVerts = &triB->m_vertexA;
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
+    hkVector4Util::transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
     const hkVector4* localSpheres = msA->m_spheres;
     int numSpheres = msA->m_numSpheres;
     hkVector4 worldSpheres[8];
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
+    hkVector4Util::transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
     hkCdPoint event;
     event.m_cdBodyA = &a;
     event.m_cdBodyB = &b;
@@ -616,11 +588,11 @@ void hkMultiSphereTriangleAgent::getPenetrations(const hkCdBody& a, const hkCdBo
     const hkVector4* triVerts = &triB->m_vertexA;
     hkVector4 triVertices[3];
     const hkMultiSphereShape* msA = (const hkMultiSphereShape*)a.m_shape;
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
+    hkVector4Util::transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
     const hkVector4* localSpheres = msA->m_spheres;
     int numSpheres = msA->m_numSpheres;
     hkVector4 worldSpheres[8];
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
+    hkVector4Util::transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
     hkCdPoint event; // TODO: clean up -- unused; the target keeps its body stores (the query was copied from getClosestPoints)
     event.m_cdBodyA = &a;
     event.m_cdBodyB = &b;
@@ -642,11 +614,11 @@ void hkMultiSphereTriangleAgent::staticGetPenetrations(const hkCdBody& a, const 
     const hkMultiSphereShape* msA = (const hkMultiSphereShape*)a.m_shape;
     hkVector4 triVertices[3];
     const hkVector4* triVerts = &triB->m_vertexA;
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
+    hkVector4Util::transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
     const hkVector4* localSpheres = msA->m_spheres;
     int numSpheres = msA->m_numSpheres;
     hkVector4 worldSpheres[8];
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
+    hkVector4Util::transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
     hkCdPoint event; // TODO: clean up -- unused; the target keeps its body stores (the query was copied from getClosestPoints)
     event.m_cdBodyA = &a;
     event.m_cdBodyB = &b;
@@ -683,11 +655,11 @@ void hkMultiSphereTriangleAgent::processCollision(const hkCdBody& a, const hkCdB
     const hkVector4* triVerts = &triB->m_vertexA;
     hkVector4 triVertices[3];
     const hkMultiSphereShape* msA = (const hkMultiSphereShape*)a.m_shape;
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
+    hkVector4Util::transformPoints(*(const hkTransform*)b.m_motion, triVerts, 3, triVertices);
     const hkVector4* localSpheres = msA->m_spheres;
     int numSpheres = msA->m_numSpheres;
     hkVector4 worldSpheres[8];
-    hkMultiSphereTriangleAgent_transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
+    hkVector4Util::transformPoints(*(const hkTransform*)a.m_motion, localSpheres, numSpheres, worldSpheres);
     hkProcessCollisionOutput& output = *(hkProcessCollisionOutput*)out;
     const hkVector4* spherePos = worldSpheres;
     for (int i = numSpheres - 1; i >= 0; localSpheres++, spherePos++, i--) {

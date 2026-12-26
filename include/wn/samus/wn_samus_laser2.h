@@ -56,8 +56,21 @@ public:
 class wnSamusLaser2 : public wnWeaponBuilder<wnSamusLaser2ModuleAccesserBuildConfig> {
 #else
 // Call-side view keeps the native extent without instantiating the builder.
+#ifdef FT_LINK_ORDER
+// The weapon builder base is a class of its own: the casts to the article emit the type information of the whole chain.
+class wnSamusLaser2ModuleAccesserBuildConfig;
+template <typename T> class wnWeaponBuilder;
+template <>
+class wnWeaponBuilder<wnSamusLaser2ModuleAccesserBuildConfig> : public Weapon {
+    u8 m_storage[0x17C8 - sizeof(Weapon)];
+public:
+    virtual ~wnWeaponBuilder();
+};
+class wnSamusLaser2 : public wnWeaponBuilder<wnSamusLaser2ModuleAccesserBuildConfig> {
+#else
 class wnSamusLaser2 : public Weapon {
     u8 m_storage[0x17C8 - sizeof(Weapon)];
+#endif
 #endif
 public:
     wnSamusLaser2(s32 articleId, const wnArticleBuildInfo& info, const wnSamusLaser2Data* data);

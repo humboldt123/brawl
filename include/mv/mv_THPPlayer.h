@@ -1,6 +1,7 @@
 // Local BrawlHeaders shadow: typed player state and function declarations
 #pragma once
 
+#include <gf/gf_task.h>
 #include <revolution/DVD/dvd.h>
 #include <types.h>
 
@@ -89,8 +90,12 @@ extern "C" BOOL DVDClose(DVDFileInfo* fileInfo);
 extern "C" u32 VIGetNextField();
 
 void SetTHPPlayerWork(void* work);
-class movieOpen {
+// HYPOTHESIS: the task that runs while a movie is open (map class name movieOpen).
+class movieOpen : public gfTask {
 public:
+    movieOpen(const char* name) : gfTask(name, gfTask::Category_Menu, 0xE, 6, true) { }
+    virtual void processDefault();
+    virtual ~movieOpen();
     void freeMovieBuffer();
 };
 
@@ -115,5 +120,5 @@ BOOL THPPlayerPlay();
 BOOL StreamInit();
 void StreamReInit();
 BOOL THPPlayerPrepare(s32 frame, s32 flag, s32 audioTrack);
-BOOL THPPlayerSetBuffer(u8* buffer);
+extern "C" BOOL fn_8007C2E4(u8* buffer);
 u32 THPPlayerCalcNeedMemory();

@@ -30,5 +30,7 @@ public:
     virtual s32 process();
     virtual s32 exit();
     virtual void setModule();
+    // Gives the object process of the menu the objects it updates.
+    void setMotionObj(MuObject** objs, int num);
 };
 static_assert(sizeof(scSnapShot) == 0x360, "Class is wrong size!");

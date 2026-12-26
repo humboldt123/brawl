@@ -17,17 +17,8 @@ static inline void settingGround(soGroundShapeImpl* shape) {
     }
 }
 
-void soGroundShapeOperatorGround::init(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }
-
-void soGroundShapeOperatorGround::exit(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }
-
 void soGroundShapeOperatorGround::setting(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) {
     settingGround(shape);
-}
-
-void soGroundShapeOperatorGround::update(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser, int state) {
-    shape->update(moduleAccesser, state);
-    shape->enable();
 }
 
 void soGroundShapeOperatorGroundCliffStop::setting(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) {
@@ -78,3 +69,12 @@ void soGroundShapeOperatorGroundOttotto::setting(soGroundShapeImpl* shape, soMod
         }
     }
 }
+
+void soGroundShapeOperatorGround::update(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser, int state) {
+    shape->update(moduleAccesser, state);
+    shape->enable();
+}
+
+void soGroundShapeOperatorGround::exit(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }
+
+void soGroundShapeOperatorGround::init(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }

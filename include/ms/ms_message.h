@@ -39,11 +39,13 @@ public:
     void setCursorX(float);
     void setCursorY(float);
     void printf(const char* format, ...);
+    void writeString(const char* str);
 
     static u32 utf8to16(wchar_t* dst, const char* src);
     static u32 utf16to8(char* dst, const wchar_t* src);
     static int writeTagClear(char* dst);
     static char* fullToHalf(char* dst, const char* src);
+    static int halfToFull(char* dst, const char* src);
     // Adds count letters of src (from letter skip on) at the end of dst.
     static bool appendSubstr(char* dst, const char* src, int skip, int count);
     static void getPrintIndexData(void* msgbin, u32 index, char** outStr, u32* outLen);

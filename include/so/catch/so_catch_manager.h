@@ -3,6 +3,7 @@
 #include <StaticAssert.h>
 #include <gf/gf_task.h>
 #include <nw4r/ut/ut_list.h>
+#include <sr/sr_common.h>
 #include <types.h>
 
 class soCatchModuleImpl;
@@ -22,6 +23,14 @@ public:
     nw4r::ut::List m_list; // 0x40
 
     static soCatchManager* m_instance;
+
+    // The task is created by the first module that queues a check.
+    static soCatchManager* getInstance() {
+        if (m_instance == NULL) {
+            m_instance = new (Heaps::System) soCatchManager();
+        }
+        return m_instance;
+    }
 
     soCatchManager();
     virtual void processBegin();

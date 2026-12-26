@@ -27,8 +27,22 @@ public:
 
     ftEntry* getEntity(u32 entryId);
     bool isValid(int entryId);
-    void startSwap(int entryId1, int entryId2);
+    void startSwap(Vec3f* pos, float radius, int frame);
     void endSwap(bool unk);
+#ifdef FT_ENTRY_UNIT
+    void setSwap(bool isStart, int entryId1, int entryId2, bool unk, int frame);
+    int getEntryCount() { return m_entryArrayVector.size(); }
+    ftEntry* getEntry(int index) { return m_entryArrayVector.at(index); }
+    void eraseEntry(int entryId) {
+        int count = getEntryCount();
+        for (int i = 0; i < count; i++) {
+            if (entryId == getEntry(i)->m_entryId) {
+                m_entryArrayVector.erase(i);
+                return;
+            }
+        }
+    }
+#endif
     void process();
     void processHit();
     int pushEntity(int unk);

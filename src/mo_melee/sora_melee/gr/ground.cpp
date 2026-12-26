@@ -2,8 +2,6 @@
 #include <st/stage.h>
 #include <types.h>
 
-// HYPOTHESIS: grCollision::setJointStatus (main.dol, unnamed); the ground passes itself as the owner.
-extern "C" void fn_80110B98(grCollision* collision, bool enable, Ground* ground);
 // HYPOTHESIS: stShadow::removeGroundInfo (unnamed in st_shadow.cpp).
 extern "C" void fn_27_228FD8(stShadow* shadow, Ground* ground);
 
@@ -64,9 +62,9 @@ void Ground::setEnableCollisionStatus(bool enableColl) {
     grCollision* collision = m_collision;
     if (collision) {
         if (m_isEnableCollisionStatus && m_isEnableCollisionStatusByClipping) {
-            fn_80110B98(collision, true, this);
+            collision->setJointStatus(true, this);
         } else {
-            fn_80110B98(collision, false, this);
+            collision->setJointStatus(false, this);
         }
     }
 }
@@ -76,9 +74,9 @@ void Ground::setEnableCollisionStatusByClipping(bool enableColl) {
     grCollision* collision = m_collision;
     if (collision) {
         if (m_isEnableCollisionStatusByClipping && m_isEnableCollisionStatus) {
-            fn_80110B98(collision, true, this);
+            collision->setJointStatus(true, this);
         } else {
-            fn_80110B98(collision, false, this);
+            collision->setJointStatus(false, this);
         }
     }
 }
@@ -270,6 +268,38 @@ void Ground::addSceneRoot(nw4r::g3d::ScnMdl* scnMdl, int lt) {
     }
 }
 
+// HYPOTHESIS: name; inline (the object pointer keeps the register of an inlined parameter).
+static inline void releaseModelAnim(gfModelAnimation* modelAnim) {
+    if (modelAnim->m_anmObjChrRes != NULL) {
+        modelAnim->m_anmObjChrRes->Destroy();
+    }
+    if (modelAnim->m_anmObjVisRes != NULL) {
+        modelAnim->m_anmObjVisRes->Destroy();
+    }
+    if (modelAnim->m_anmObjTexPatRes != NULL) {
+        modelAnim->m_anmObjTexPatRes->Destroy();
+    }
+    if (modelAnim->m_anmObjTexSrtRes != NULL) {
+        modelAnim->m_anmObjTexSrtRes->Destroy();
+    }
+    if (modelAnim->m_anmObjMatClrRes != NULL) {
+        modelAnim->m_anmObjMatClrRes->Destroy();
+    }
+    if (modelAnim->m_anmObjShpRes != NULL) {
+        modelAnim->m_anmObjShpRes->Destroy();
+    }
+    if (modelAnim->m_resFile.ptr() != NULL && (u8)modelAnim->_spacer[0] != 0) {
+        gfHeapManager::free(modelAnim->m_resFile.ptr());
+        modelAnim->m_resFile = nw4r::g3d::ResFile();
+    }
+    modelAnim->m_anmObjChrRes = NULL;
+    modelAnim->m_anmObjVisRes = NULL;
+    modelAnim->m_anmObjTexPatRes = NULL;
+    modelAnim->m_anmObjTexSrtRes = NULL;
+    modelAnim->m_anmObjMatClrRes = NULL;
+    modelAnim->m_anmObjShpRes = NULL;
+}
+
 void Ground::unloadData() {
     if (m_sceneModels != NULL) {
         u32 numModels = m_modelAnimNum;
@@ -285,35 +315,7 @@ void Ground::unloadData() {
     if (m_modelAnims != NULL) {
         u32 numAnims = m_modelAnimNum;
         for (u32 i = 0; i != numAnims; i++) {
-            gfModelAnimation* modelAnim = m_modelAnims[i];
-            if (modelAnim->m_anmObjChrRes != NULL) {
-                modelAnim->m_anmObjChrRes->Destroy();
-            }
-            if (modelAnim->m_anmObjVisRes != NULL) {
-                modelAnim->m_anmObjVisRes->Destroy();
-            }
-            if (modelAnim->m_anmObjTexPatRes != NULL) {
-                modelAnim->m_anmObjTexPatRes->Destroy();
-            }
-            if (modelAnim->m_anmObjTexSrtRes != NULL) {
-                modelAnim->m_anmObjTexSrtRes->Destroy();
-            }
-            if (modelAnim->m_anmObjMatClrRes != NULL) {
-                modelAnim->m_anmObjMatClrRes->Destroy();
-            }
-            if (modelAnim->m_anmObjShpRes != NULL) {
-                modelAnim->m_anmObjShpRes->Destroy();
-            }
-            if (modelAnim->m_resFile.ptr() != NULL && (u8)modelAnim->_spacer[0] != 0) {
-                gfHeapManager::free(modelAnim->m_resFile.ptr());
-                modelAnim->m_resFile = nw4r::g3d::ResFile();
-            }
-            modelAnim->m_anmObjChrRes = NULL;
-            modelAnim->m_anmObjVisRes = NULL;
-            modelAnim->m_anmObjTexPatRes = NULL;
-            modelAnim->m_anmObjTexSrtRes = NULL;
-            modelAnim->m_anmObjMatClrRes = NULL;
-            modelAnim->m_anmObjShpRes = NULL;
+            releaseModelAnim(m_modelAnims[i]);
             gfHeapManager::free(m_modelAnims[i]);
             m_modelAnims[i] = NULL;
         }
@@ -326,13 +328,15 @@ void Ground::processAnim() {
     if (m_resFile.ptr() == NULL) {
         return;
     }
-    gmStageData* stageData = g_GameGlobal->m_stageData;
-    float rate = g_stGameFrame.m_frameDelta * m_motionRatio * stageData->m_motionRatio * stageData->m_motionSubRatio;
+    u32 i = 0;
+    float rate = g_stGameFrame.m_frameDelta * m_motionRatio;
+    rate *= g_GameGlobal->m_stageData->m_motionRatio;
+    rate *= g_GameGlobal->m_stageData->m_motionSubRatio;
     u32 numModels = m_modelAnimNum;
     if (m_isPauseAnim == true) {
         rate = 0.0f;
     }
-    for (u32 i = 0; i != numModels; i++) {
+    for (; i != numModels; i++) {
         m_modelAnims[i]->setUpdateRate(rate);
         if (m_noUpdateAnim == true) {
             m_sceneModels[i]->G3dProc(8, 0, 0);
@@ -382,34 +386,23 @@ void Ground::processUpdate() {
     }
 }
 
-void Ground::setVisibility(u32 visibility) {
-    if (m_resFile.ptr() == NULL) {
-        return;
-    }
-    m_isVisible = visibility;
-    u32 numModels = m_modelAnimNum;
-    if (m_isVisible) {
-        for (u32 i = 0; i < numModels; i++) {
-            m_sceneModels[i]->SetScnObjOption(0x10001, 0);
-        }
-        nw4r::g3d::ScnMdl* scnMdl = m_sceneModels[0];
+// HYPOTHESIS: names; the two halves of setVisibility, inline (the model keeps the register of an inlined parameter).
+static inline void restoreScnObjOptions(nw4r::g3d::ScnMdl* scnMdl, const u32* options) {
         if (scnMdl != NULL) {
-            scnMdl->SetScnObjOption(1, m_scnObjOptions[0]);
-            scnMdl->SetScnObjOption(2, m_scnObjOptions[1]);
-            scnMdl->SetScnObjOption(3, m_scnObjOptions[2]);
-            scnMdl->SetScnObjOption(4, m_scnObjOptions[3]);
-            scnMdl->SetScnObjOption(5, m_scnObjOptions[4]);
-            scnMdl->SetScnObjOption(6, m_scnObjOptions[5]);
-            scnMdl->SetScnObjOption(7, m_scnObjOptions[6]);
-            scnMdl->SetScnObjOption(8, m_scnObjOptions[7]);
-            scnMdl->SetScnObjOption(9, m_scnObjOptions[8]);
+            scnMdl->SetScnObjOption(1, options[0]);
+            scnMdl->SetScnObjOption(2, options[1]);
+            scnMdl->SetScnObjOption(3, options[2]);
+            scnMdl->SetScnObjOption(4, options[3]);
+            scnMdl->SetScnObjOption(5, options[4]);
+            scnMdl->SetScnObjOption(6, options[5]);
+            scnMdl->SetScnObjOption(7, options[6]);
+            scnMdl->SetScnObjOption(8, options[7]);
+            scnMdl->SetScnObjOption(9, options[8]);
             nwSMSetVisibility(scnMdl, true);
         }
-    } else {
-        for (u32 i = 0; i < numModels; i++) {
-            m_sceneModels[i]->SetScnObjOption(0x10001, 1);
-        }
-        nw4r::g3d::ScnMdl* scnMdl = m_sceneModels[0];
+}
+
+static inline void hideScnObj(nw4r::g3d::ScnMdl* scnMdl) {
         if (scnMdl != NULL) {
             nwSMSetVisibility(scnMdl, false);
             scnMdl->SetScnObjOption(1, 1);
@@ -422,6 +415,24 @@ void Ground::setVisibility(u32 visibility) {
             scnMdl->SetScnObjOption(8, 1);
             scnMdl->SetScnObjOption(9, 0);
         }
+}
+
+void Ground::setVisibility(u32 visibility) {
+    if (m_resFile.ptr() == NULL) {
+        return;
+    }
+    m_isVisible = visibility;
+    u32 numModels = m_modelAnimNum;
+    if (m_isVisible) {
+        for (u32 i = 0; i < numModels; i++) {
+            m_sceneModels[i]->SetScnObjOption(0x10001, 0);
+        }
+        restoreScnObjOptions(m_sceneModels[0], m_scnObjOptions);
+    } else {
+        for (u32 i = 0; i < numModels; i++) {
+            m_sceneModels[i]->SetScnObjOption(0x10001, 1);
+        }
+        hideScnObj(m_sceneModels[0]);
     }
 }
 
@@ -854,9 +865,9 @@ void Ground::setValid(u32 valid) {
         m_isEnableCollisionStatus = valid & 1; // the low bit goes straight into the field
         if (collision) {
             if (m_isEnableCollisionStatus && m_isEnableCollisionStatusByClipping) {
-                fn_80110B98(collision, true, this);
+                collision->setJointStatus(true, this);
             } else {
-                fn_80110B98(collision, false, this);
+                collision->setJointStatus(false, this);
             }
         }
     }
@@ -870,9 +881,9 @@ void Ground::setValidAttachedEffect(u32 valid) {
         m_isEnableCollisionStatus = valid & 1; // the low bit goes straight into the field
         if (collision) {
             if (m_isEnableCollisionStatus && m_isEnableCollisionStatusByClipping) {
-                fn_80110B98(collision, true, this);
+                collision->setJointStatus(true, this);
             } else {
-                fn_80110B98(collision, false, this);
+                collision->setJointStatus(false, this);
             }
         }
     }
@@ -909,6 +920,33 @@ extern "C" GroundResTev GetResTev__Q34nw4r3g3d6ResMatFv(nw4r::g3d::ResMat* mat);
 extern "C" GroundResGenMode GetResGenMode__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFb(nw4r::g3d::ScnMdl::CopiedMatAccess* access, bool markDirty);
 extern "C" void GXSetNumTevStages__Q34nw4r3g3d10ResGenModeFUc(GroundResGenMode* mode, u8 num);
 
+// HYPOTHESIS: name; inline.
+static inline int getNumTevStages(const nw4r::g3d::ResMdl& resMdl, u32 matId) {
+    nw4r::g3d::ResMat resMat = resMdl.GetResMat(matId);
+    return GetResTev__Q34nw4r3g3d6ResMatFv(&resMat).ref().m_numStages;
+}
+
+void Ground::setBlendColorEnable() {
+    if (m_isGr2) {
+        m_isEnableBlendColor = true;
+        if (m_sceneModels != NULL) {
+            u32 numModels = m_modelAnimNum;
+            for (u32 i = 0; i != numModels; i++) {
+                nw4r::g3d::ScnMdl* scnMdl = m_sceneModels[i];
+                nw4r::g3d::ResMdl resMdl = scnMdl->m_resMdl;
+                GroundResGenMode genMode;
+                u32 numMats = resMdl.GetResMatNumEntries();
+                for (u32 j = 0; j < numMats; j++) {
+                    int numStages = getNumTevStages(resMdl, j);
+                    nw4r::g3d::ScnMdl::CopiedMatAccess access(scnMdl, j);
+                    genMode = GetResGenMode__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFb(&access, false);
+                    GXSetNumTevStages__Q34nw4r3g3d10ResGenModeFUc(&genMode, numStages);
+                }
+            }
+        }
+    }
+}
+
 void Ground::setBlendColorDisable() {
     if (m_isGr2) {
         m_isEnableBlendColor = false;
@@ -928,6 +966,33 @@ void Ground::setBlendColorDisable() {
                         GXSetNumTevStages__Q34nw4r3g3d10ResGenModeFUc(&genMode, numStages - 1);
                     }
                 }
+            }
+        }
+    }
+}
+
+extern "C" void GXSetTevKColor__Q34nw4r3g3d14ResMatTevColorF14_GXTevKColorID8_GXColor(nw4r::g3d::ResMatTevColor* tevColor, GXTevKColorID id, GXColor color);
+
+void Ground::renderPre() {
+    if (m_isGr2 && m_isEnableBlendColor && m_sceneModels != NULL) {
+        GXColor color;
+        GXColor ratio;
+        color.r = m_blendColor.r;
+        color.g = m_blendColor.g;
+        color.b = m_blendColor.b;
+        color.a = m_blendColor.a;
+        ratio.r = ratio.g = ratio.b = ratio.a = color.a;
+        u32 numModels = m_modelAnimNum;
+        for (u32 i = 0; i != numModels; i++) {
+            nw4r::g3d::ScnMdl* scnMdl = m_sceneModels[i];
+            nw4r::g3d::ResMdl resMdl = scnMdl->m_resMdl;
+            u32 numMats = resMdl.GetResMatNumEntries();
+            for (u32 j = 0; j < numMats; j++) {
+                nw4r::g3d::ScnMdl::CopiedMatAccess access(scnMdl, j);
+                nw4r::g3d::ResMatTevColor tevColor = access.GetResMatTevColor(false);
+                tevColor.GXSetTevColor(GX_TEVREG2, color);
+                GXSetTevKColor__Q34nw4r3g3d14ResMatTevColorF14_GXTevKColorID8_GXColor(&tevColor, GX_KCOLOR0, ratio);
+                tevColor.DCStore(false);
             }
         }
     }

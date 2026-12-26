@@ -45,6 +45,9 @@ public:
     bool isNetShutdownErrorOccured();
     void resetWork();
     static void setErrorStatus(s32 error);
+    // fn_8014B9B4 and fn_8014BC30 (map names).
+    void watchTask();
+    void watchNodeMissMatch();
     bool requestSuspendMatching(bool suspend, bool wait);
 #ifdef MU_WIFI_INTERFACE_TASK_INTERNAL
     int calcWinningPercentage();
@@ -69,7 +72,8 @@ public:
             u32 unk342C;
             u8 _padState3430[0x68];
             int unk3498;
-            u8 _padState349C[8];
+            u8 _padState349C[4];
+            int unk34A0; // HYPOTHESIS: frames since resetWork
             int unk34A4;
             u8 unk34A8;
             u8 unk34A9;
@@ -124,7 +128,9 @@ public:
             };
             u8 _pad3408[0x24];
 #else
-            u8 _pad3408[0x28];
+            u32 unk3408; // HYPOTHESIS: the number of friends in the display order (unk52)
+            s32 unk340C; // HYPOTHESIS: counts the calls of the roster watch; % 64 is the friend it looks at
+            u8 _pad3410[0x20];
 #endif
             int unk3430;
             int unk3434;
@@ -132,6 +138,8 @@ public:
             u8 _pad343C[0x6E];
             u8 unk34AA;
             u8 unk34AB;
+            u8 unk34AC;
+            u8 unk34AD[0x89]; // HYPOTHESIS: the status data read from the friend that is looked at
         };
     };
 };

@@ -33,7 +33,7 @@ public:
     virtual void update(float deltaFrame);
     virtual void startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType);
 
-    static grAdventureMine* create(int mdlIndex, const char* taskName);
+    static grAdventureMine* create(s16 mdlIndex, const char* taskName);
 
     void callWarning();
     void callCancelWarning();

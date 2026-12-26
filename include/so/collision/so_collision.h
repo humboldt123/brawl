@@ -103,7 +103,7 @@ public:
     int m_indirectTeam;
     soArray<soCollisionGroup>* m_collisionGroupArray;
     int m_taskId;
-    gfTask::Category m_taskCategory : 8;
+    u8 m_taskCategory; // gfTask::Category, stored as a byte
     char _17[2];
     bool m_isNoTeam;
     char _20[4];
@@ -139,6 +139,8 @@ public:
     static Situation getSituation(int situation);
     // No map name: logs this collision's absolute hits into the other collision's groups.
     void fn_27_36DC0(soCollision* other);
+    // Tests every pair of groups of the two collisions and logs the hits on both sides.
+    void check(soCollision* other, bool isCheckNear);
 #ifdef SO_COLLISION_CTOR_DTOR
     soCollision(int taskId, gfTask::Category taskCategory, int kind, int unk4, soArray<soCollisionGroup>* collisionGroupArray, bool unk6);
     ~soCollision();

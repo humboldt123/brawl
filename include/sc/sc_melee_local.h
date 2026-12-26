@@ -21,6 +21,9 @@ extern "C" void* fn_27_27CBE0();
 // The melee mode the scenes copy from GameGlobal (the copy is a static of sc_melee.cpp).
 // TODO: clean up - the shared gmGlobalModeMelee header has a union of 8 bytes in front; this layout gives the memberwise
 // copy (3 bytes, the init data and the players) of the original.
+#ifdef SC_MELEE_FULL
+extern gmGlobalModeMelee lbl_1_bss_90;
+#else
 struct scMeleeModeCopy {
     s8 unk0;
     s8 unk1;
@@ -29,6 +32,7 @@ struct scMeleeModeCopy {
     gmPlayerInitData m_playersInitData[MAX_PLAYERS];
 };
 extern scMeleeModeCopy lbl_1_bss_90;
+#endif
 
 // The bits of a player loader the melee scenes change (byte 0x5D, bit 0x80).
 // TODO: clean up - name the field in stLoaderPlayer.

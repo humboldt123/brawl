@@ -1,3 +1,5 @@
+#define SQ_ADVENTURE_IMPL // the character sets of gmAdvData as std::bitset
+#include <sq/sq_bitset.h>
 #include <mu/mu_adv_selchr_c.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,7 +25,9 @@ extern "C" void fn_40_41368(muAdvSelchrCTask* task, int second);
 extern const u8 lbl_40_rodata_A18[];
 
 // muMenu::exchangeMuSelchkind2GmCharacterKind(int, int, int): the menu passes only the kind.
-extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(int kind);
+extern "C" int exchangeMuSelchkind2GmCharacterKind__6muMenuFi(int kind);
+// muMenu::exchangeGmCharacterKind2MuSelchkind(int, int, int): the same the other way.
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 
 // The init and main function of each step.
 static const muAdvSelchrCTask::StepFunc sStepFuncs[muAdvSelchrCTask::Step_Count] = {
@@ -174,6 +178,142 @@ void muAdvSelchrCTask::restoreResult() {
     m_players[1].m_count = m_result->m_count2;
     getCharTeam(&index, m_result->m_cursorKind2);
     m_players[1].m_cursor = index;
+}
+// HYPOTHESIS: the static inlines below. The menu kind of the index-th character of a set (CharKind_None: there are fewer).
+static inline int getTeamMemberKind(const gmAdvData* adv, int team, int index) {
+    int i;
+    int count = 0;
+    for (i = 0; i < 50; i++) {
+        if (adv->unk48A8[team].test(i)) {
+            if (count == index) {
+                return exchangeGmCharacterKind2MuSelchkind__6muMenuFi(i);
+            }
+            count++;
+        }
+    }
+    return muAdvSelchrCTask::CharKind_None;
+}
+// The same for the characters that have joined.
+static inline int getOpenMemberKind(const gmAdvData* adv, int index) {
+    int i;
+    int count = 0;
+    for (i = 0; i < 50; i++) {
+        if (adv->unk4898.test(i)) {
+            if (count == index) {
+                return exchangeGmCharacterKind2MuSelchkind__6muMenuFi(i);
+            }
+            count++;
+        }
+    }
+    return muAdvSelchrCTask::CharKind_None;
+}
+// The bit of each form of the characters that change form (0: another character).
+static inline int getPokeTrainerFlag(int kind) {
+    return kind == 0x1C ? 1 : kind == 0x1D ? 2 : kind == 0x1E ? 4 : 0;
+}
+static inline int getZeldaFlag(int kind) {
+    return kind == muAdvSelchrCTask::CharKind_Zelda ? 1 : kind == 0xF ? 2 : 0;
+}
+static inline int getSamusFlag(int kind) {
+    return kind == muAdvSelchrCTask::CharKind_Samus ? 1 : kind == 4 ? 2 : 0;
+}
+// Makes the teams of the menu. param[0] has a bit for each team of the adventure data that the menu shows; 0x400 puts all
+// of them in one list, and 0 lists every character that has joined.
+void muAdvSelchrCTask::setMenuData(const u32* param) {
+    int numTeams = 0;
+    bool pokeTrainerSeen = false;
+    bool zeldaSeen = false;
+    bool samusSeen = false;
+    if (param[0] != 0) {
+        for (int team = 0; team < 10; team++) {
+            if (param[0] & (1 << team)) {
+                for (int i = 0; i < 40; i++) {
+                    int kind = getTeamMemberKind(g_GameGlobal->m_advData, team, i);
+                    if (kind == CharKind_None) {
+                        break;
+                    }
+                    unkC2C |= getPokeTrainerFlag(kind);
+                    unkC2D |= getZeldaFlag(kind);
+                    unkC2E |= getSamusFlag(kind);
+                }
+            }
+        }
+        int count = 0;
+        for (int team = 0; team < 10; team++) {
+            if (param[0] & (1 << team)) {
+                if (param[0] & 0x400) {
+                    m_teams[numTeams].m_id = 0;
+                } else {
+                    m_teams[numTeams].m_id = team;
+                    count = 0;
+                }
+                for (int i = 0; i < 40; i++) {
+                    int kind = getTeamMemberKind(g_GameGlobal->m_advData, team, i);
+                    if (kind == CharKind_None) {
+                        break;
+                    }
+                    kind = normalizeCharKind(kind, &pokeTrainerSeen, &zeldaSeen, &samusSeen);
+                    if (kind != CharKind_None) {
+                        m_teams[numTeams].m_members[count] = kind;
+                        count++;
+                    }
+                }
+                if (!(param[0] & 0x400) && count > 0) {
+                    m_teams[numTeams].m_count = count;
+                    numTeams++;
+                }
+            }
+        }
+        if ((param[0] & 0x400) && count > 0) {
+            m_teams[numTeams].m_count = count;
+            numTeams++;
+        }
+        m_numTeams = numTeams;
+    } else {
+        for (int i = 0; i < 40; i++) {
+            int kind = getOpenMemberKind(g_GameGlobal->m_advData, i);
+            if (kind == CharKind_None) {
+                break;
+            }
+            unkC2C |= getPokeTrainerFlag(kind);
+            unkC2D |= getZeldaFlag(kind);
+            unkC2E |= getSamusFlag(kind);
+        }
+        m_teams[0].m_id = 0;
+        int count = 0;
+        for (int i = 0; i < 40; i++) {
+            int kind = getOpenMemberKind(g_GameGlobal->m_advData, i);
+            if (kind == CharKind_None) {
+                break;
+            }
+            kind = normalizeCharKind(kind, &pokeTrainerSeen, &zeldaSeen, &samusSeen);
+            if (kind != CharKind_None) {
+                m_teams[0].m_members[count] = kind;
+                count++;
+            }
+        }
+        if (count > 0) {
+            m_teams[0].m_count = count;
+            numTeams = 1;
+        }
+        m_numTeams = numTeams;
+    }
+    if (unkC2D == 2) {
+        m_zeldaKind = 0xF;
+    } else {
+        m_zeldaKind = CharKind_Zelda;
+    }
+    if (unkC2E == 2) {
+        m_samusKind = 4;
+    } else {
+        m_samusKind = CharKind_Samus;
+    }
+    if (m_numTeams <= 0) {
+        m_teams[0].m_id = 0;
+        m_teams[0].m_members[0] = 0;
+        m_teams[0].m_count = 1;
+        m_numTeams = 1;
+    }
 }
 // The trainer and the three Pokemon, Zelda and Sheik, Samus and Zero Suit Samus each take one entry: the first of a
 // group keeps the group's first kind, the next ones of the same group give CharKind_None.
@@ -345,12 +485,9 @@ int muAdvSelchrCTask::getNumFreeChar() {
 
 // Puts the cursor of the player on the face at the position.
 void muAdvSelchrCTask::moveCharCursor(int player, int pos) {
-    nw4r::g3d::ScnMdlExpand* expand = m_expands[static_cast<u32>(m_teamCurPos + 2)];
-    int index = Obj_Cursor + 1;
-    if (player == 0) {
-        index = Obj_Cursor;
-    }
-    MuObject* cursor = m_objects[index];
+    // MATCH-ONLY: the comma forms keep the two pointers in the original's registers where the function is expanded.
+    nw4r::g3d::ScnMdlExpand* expand = (0, m_expands[static_cast<u32>(m_teamCurPos + 2)]);
+    MuObject* cursor = (0, m_objects[player == 0 ? Obj_Cursor : Obj_Cursor2]);
     expand->Remove(cursor->m_sceneModel);
     char nodeName[8];
     sprintf(nodeName, "pos%02d", pos);
@@ -486,7 +623,7 @@ void muAdvSelchrCTask::storeResult() {
     for (int i = 0; i < m_players[0].m_count; i++) {
         int kind = getTeamMemberDetail(team, m_players[0].m_members[i]);
         m_result->m_kind[i] = kind;
-        m_result->m_gmKind[i] = exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(kind == CharKind_PokeTrainer ? poke : kind);
+        m_result->m_gmKind[i] = exchangeMuSelchkind2GmCharacterKind__6muMenuFi(kind == CharKind_PokeTrainer ? poke : kind);
     }
     m_result->m_count = m_players[0].m_count;
     m_result->m_count2 = m_players[1].m_count;
@@ -494,7 +631,7 @@ void muAdvSelchrCTask::storeResult() {
         int pick = m_players[1].m_count == 0 ? m_players[0].m_members[0] : m_players[1].m_members[0];
         m_result->m_kind2 = getTeamMemberDetail(team, pick);
         int kind = m_result->m_kind2;
-        m_result->m_gmKind2 = exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(kind == CharKind_PokeTrainer ? poke : kind);
+        m_result->m_gmKind2 = exchangeMuSelchkind2GmCharacterKind__6muMenuFi(kind == CharKind_PokeTrainer ? poke : kind);
         m_result->m_count2 = m_players[1].m_count;
     } else {
         m_result->m_kind2 = CharKind_None;
@@ -766,7 +903,7 @@ void muAdvSelchrCTask::initDisp() {
     pos2.m_y = -2.0f;
     pos2.m_z = 0.0f;
     m_objects[Obj_Cursor]->setPos(&pos1);
-    m_objects[Obj_Cursor + 1]->setPos(&pos1);
+    m_objects[Obj_Cursor2]->setPos(&pos1);
     m_objects[Obj_Number1]->setPos(&pos2);
     nw4r::g3d::ScnMdlExpand* expand = m_expands[0];
     expand->PushBack(m_expands[1], "pos00");
@@ -1406,8 +1543,7 @@ void muAdvSelchrCTask::mainStepSelectCharInit(muAdvSelchrCTask* task) {
     task->m_unkC20 = false;
     nw4r::g3d::ScnMdlExpand* expand = task->m_expands[1];
     int team = task->m_teamCurPos;
-    int numTeams = task->m_numTeams;
-    for (int i = 0; i < numTeams; i++) {
+    for (int i = 0; i < task->m_numTeams; i++) {
         if (i != team) {
             expand->Remove(task->m_expands[2 + i]);
         }
@@ -1423,17 +1559,13 @@ void muAdvSelchrCTask::mainStepSelectCharInit(muAdvSelchrCTask* task) {
     for (int i = 0; i < 2; i++) {
         if (task->m_players[i].m_count >= task->m_maxPick[i]) {
             nw4r::g3d::ScnMdlExpand* faces = task->m_expands[static_cast<u32>(task->m_teamCurPos + 2)];
-            int index = Obj_Cursor + 1;
-            if (i == 0) {
-                index = Obj_Cursor;
-            }
-            faces->Remove(task->m_objects[index]->m_sceneModel);
+            faces->Remove(task->m_objects[i == 0 ? Obj_Cursor : Obj_Cursor2]->m_sceneModel);
         } else {
             task->moveCharCursor(i, task->m_players[i].m_cursor);
         }
     }
     if (task->isPlayerJoined(1) && task->m_maxPick[1] <= 0) {
-        MuObject* cursor = task->m_objects[Obj_Cursor + 1];
+        MuObject* cursor = task->m_objects[Obj_Cursor2];
         cursor->changeAnimN(0, 0x11, false, false);
         cursor->setFrameNode(1.0f);
         cursor->setFrameMatCol(1.0f);
@@ -1449,10 +1581,10 @@ void muAdvSelchrCTask::mainStepSelectCharInit(muAdvSelchrCTask* task) {
         memcpy(buf, src, size);
         int pos = size;
         size = sprintf(buf + pos, "%d", rest);
-        pos += size;
+        int end = pos + size;
         src = task->m_msg->getMsgData(3, &size);
-        memcpy(buf + pos, src, size);
-        task->m_msg->printData(0, buf, pos + size);
+        memcpy(buf + end, src, size);
+        task->m_msg->printData(0, buf, end + size);
     }
 }
 
@@ -1465,11 +1597,7 @@ int muAdvSelchrCTask::mainStepSelectCharMain(muAdvSelchrCTask* task) {
             if (task->m_numTeams > 1) {
                 for (int player = 0; player < 2; player++) {
                     nw4r::g3d::ScnMdlExpand* faces = task->m_expands[static_cast<u32>(task->m_teamCurPos + 2)];
-                    int index = Obj_Cursor + 1;
-                    if (player == 0) {
-                        index = Obj_Cursor;
-                    }
-                    faces->Remove(task->m_objects[index]->m_sceneModel);
+                    faces->Remove(task->m_objects[player == 0 ? Obj_Cursor : Obj_Cursor2]->m_sceneModel);
                     for (int number = 0; number < 40; number++) {
                         task->removeNumber(player, number + 1);
                     }
@@ -1490,11 +1618,7 @@ int muAdvSelchrCTask::mainStepSelectCharMain(muAdvSelchrCTask* task) {
         if (i == 0) {
             if (task->m_players[i].m_count >= task->m_maxPick[i]) {
                 nw4r::g3d::ScnMdlExpand* faces = task->m_expands[static_cast<u32>(task->m_teamCurPos + 2)];
-                int index = Obj_Cursor + 1;
-                if (i == 0) {
-                    index = Obj_Cursor;
-                }
-                faces->Remove(task->m_objects[index]->m_sceneModel);
+                faces->Remove(task->m_objects[i == 0 ? Obj_Cursor : Obj_Cursor2]->m_sceneModel);
             } else {
                 task->moveCharCursor(i, task->m_players[i].m_cursor);
             }
@@ -1505,11 +1629,7 @@ int muAdvSelchrCTask::mainStepSelectCharMain(muAdvSelchrCTask* task) {
                 task->moveCharCursor(i, task->m_players[i].m_cursor);
             } else {
                 nw4r::g3d::ScnMdlExpand* faces = task->m_expands[static_cast<u32>(task->m_teamCurPos + 2)];
-                int index = Obj_Cursor + 1;
-                if (i == 0) {
-                    index = Obj_Cursor;
-                }
-                faces->Remove(task->m_objects[index]->m_sceneModel);
+                faces->Remove(task->m_objects[i == 0 ? Obj_Cursor : Obj_Cursor2]->m_sceneModel);
             }
         }
     }

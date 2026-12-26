@@ -22,7 +22,11 @@ public:
     u32 unk50;
     muMenuController unk54;
     int unkFC;
+#ifdef MU_NOTICE_WND_SELECTED_BOOL
+    bool m_selected;            // 0x100 HYPOTHESIS: a bool (muSelectStageTask passes it to answerRequestedEntry as it is)
+#else
     u8 m_selected;              // 0x100 the button that was chosen
+#endif
     u8 m_unk101[3];
     int m_step;                 // 0x104 the step of the window (3: it was answered)
     int unk108;

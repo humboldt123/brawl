@@ -60,20 +60,27 @@ public:
     Rect2D m_stageCameraRange; // 0x128
     Rect2D m_stageDeadRange; // 0x138
     Rect2D m_stageCameraBounds; // 0x148 (HYPOTHESIS: left/right/up/down of the stage camera limit)
-    float unk158;
-    float unk15C;
-    float unk160;
-    float unk164;
+    union {
+        struct {
+            float unk158;
+            float unk15C;
+            float unk160;
+            float unk164;
+        };
+        Rect2D m_unk158; // BYTES: aiMgr::update_cl_blocks copies the four values as one rectangle (left, right, up, down)
+    };
     union {
         char unk168[36];
         struct {
-            char unk168Pad[0x1C];
+            char unk168Pad[0x18];
+            float m_rangeScale; // 0x180 HYPOTHESIS: how much cmCameraParam::getViewRangeNormal let the subject ranges grow
             float unk184;
             int unk188;
         };
     };
     float unk18C; // HYPOTHESIS: reset to 0 by the stage camera range setup (st_fzero)
-    char unk190[20];
+    float m_zoomRotLimit; // 0x190 HYPOTHESIS: the largest tilt of the zoom camera (cmTechController::start clamps to it)
+    char unk194[16];
 
     virtual void processCamera();
     virtual void processDebug();

@@ -35,6 +35,11 @@ public:
 
 class soPhotoCallBack : public cmPhotoCallBack {
 public:
+#ifdef FT_LINK_ORDER
+    // BYTES, link order: declared again ahead of the destructor, which puts the destructor's thunk before theirs.
+    virtual void photoMoved() = 0;
+    virtual void photoExit() = 0;
+#endif
     virtual ~soPhotoCallBack() { }
     void addCallback();
     void removeCallBack();

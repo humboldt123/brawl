@@ -29,7 +29,7 @@ public:
     soArrayList<wnPikminPikmin*, 10>* getHoldPikminList();
     void reducePikminAll(const soArrayFixed<wnPikminPikminOwnerInfo>* owners);
     void libertyPikminAll();
-    void update(const soArrayFixed<wnPikminPikminOwnerInfo>* owners);
+    void update(const soArrayFixed<wnPikminPikminOwnerInfo>* owners, soModuleAccesser* moduleAccesser);
     void updateHoldPikmin(const soArrayFixed<wnPikminPikminOwnerInfo>* owners);
     const wnPikminPikminOwnerInfo& getAssignOwnerInfoSimple(wnPikminPikmin* pikmin, int index, const soArrayFixed<wnPikminPikminOwnerInfo>* owners);
     const wnPikminPikminOwnerInfo& getAssignOwnerInfoSub(int index, const soArrayFixed<wnPikminPikminOwnerInfo>* owners);

@@ -1,8 +1,10 @@
 #define MT_VEC3F_SCALE_XY_IN_PLACE // BYTES: preserve the adventure subject blend's paired-single register order.
+#define CM_ADVENTURE_CONTROLLER_IMPL
 #include <cm/cm_camera_controller.h>
 #include <cm/cm_controller_adventure.h>
 #include <cm/cm_quake.h>
 #include <math.h>
+#include <mt/mt_ps_minmax.h>
 #include <types.h>
 
 extern nw4r::ut::LinkList<cmSubject, 0> lbl_8049DEDC;
@@ -12,6 +14,11 @@ extern float lbl_805A1FA0;
 extern float lbl_805A1FD8;
 extern float lbl_805A1FBC;
 extern float lbl_805A1FDC;
+extern float lbl_805A1FCC;
+// const: the constructor's loads of these move freely past its stores.
+extern const float lbl_805A1F94;
+extern const float lbl_805A1F98;
+extern const float lbl_805A1F9C;
 }
 
 float lbl_80454DD8[8] = { 0.05f, 0.05f, 0.2f, 0.3f, 0.5f, 1.0f, 0.0f, 0.0f };
@@ -44,6 +51,30 @@ void cmAdventureController::setQuakeAtOffset() {
     Vec3f offset(scale * (ampX * (aspect * (height / halfW))),
                  scale * (ampY * (height / halfH)), 0.0f);
     camera->m_0x9C = offset;
+}
+
+cmAdventureController::cmAdventureController()
+    : unk8_mode(0), unk9_mode(0), unkA_mode(0), unkB_0(0), unkB_1(0), unkB_3(0), unkB_4(0), unkB_5(0),
+      _E(0), _F(30), _18(0.5f), _1C(120.0f), _68(0.0f), _6C(0.0f), _70(0.0f), _74(0.0f), _78(0.0f), _7C(0.0f),
+      _80(0.0f, 0.0f, 0.0f), unkA0(NULL), _A4(0.0f), _A8(0.0f), _AC(0.0f), _B0(lbl_805A1F94, lbl_805A1F94, lbl_805A1F94),
+      _BC(lbl_805A1F98, lbl_805A1F98, lbl_805A1F98), _C8(lbl_805A1F9C, lbl_805A1F9C, lbl_805A1F9C), _D4(0.05f), _D8(2.0f), _DC(200.0f), _E0(0.1f),
+      m_subject(NULL), _100(0.0f), _104(0.0f), _108(-0.5f), _10C(15), _110(0.0f, 0.0f, 0.0f),
+      m_targetInsteadFighterPosition(0.0f, 0.0f, 0.0f), _128(1.0f), _12C(0.5f), _130(Vec2f(0.0f, 0.0f)),
+      _138(0.0f, 0.0f, 0.0f), unk144(1) {
+    _20.m_x = _20.m_y = _20.m_z = 0.0f;
+    _38.m_x = _38.m_y = _38.m_z = 0.0f;
+    _2C.m_x = _2C.m_y = _2C.m_z = 0.0f;
+    _50.m_x = _50.m_y = _50.m_z = 0.0f;
+    _8C.m_x = _8C.m_y = _8C.m_z = 0.0f;
+    _5C.m_x = _5C.m_y = _5C.m_z = 0.0f;
+    _10 = 0;
+    _12 = 120;
+    _14 = 1;
+    _6C = 25.0f;
+    _70 = 25.0f;
+    _E8 = Vec2f(25.0f, 0.0f);
+    _F0 = Vec2f(25.0f, -35.0f);
+    _F8 = Vec2f(0.0f, 0.0f);
 }
 
 void cmAdventureController::setTargetWeightTable(float* table) {
@@ -102,6 +133,143 @@ void cmAdventureController::calcOtherSubjectEffect() {
     Vec3fScale(&normalizedPosition, &position, reciprocalWeight);
     _38 = normalizedPosition;
     position = normalizedPosition;
+}
+
+void cmAdventureController::correctSub(const clSegment2D& segment, Vec2f& pos, const Vec2f& halfSize) {
+    Vec2f hit;
+    float minX = psMin(segment.m_p0Pos.m_x, segment.m_p1Pos.m_x);
+    float maxX = psMax(segment.m_p0Pos.m_x, segment.m_p1Pos.m_x);
+    Vec2f normal = segment.getNormal();
+    float minY = psMin(segment.m_p0Pos.m_y, segment.m_p1Pos.m_y);
+    float maxY = psMax(segment.m_p0Pos.m_y, segment.m_p1Pos.m_y);
+
+    if (minX <= pos.m_x && pos.m_x <= maxX && segment.projectionX(pos, hit)) {
+        float top = pos.m_y + halfSize.m_y;
+        float bottom = pos.m_y - halfSize.m_y;
+        if (normal.m_y < 0.0f && pos.m_y < hit.m_y && hit.m_y < top) {
+            if (!(unk145 & 1)) {
+                if (unk145 & 2) {
+                    pos.m_y = lbl_805A1FA0 * (pos.m_y + (hit.m_y - halfSize.m_y));
+                } else {
+                    pos.m_y = hit.m_y - halfSize.m_y;
+                }
+                unk145 |= 1;
+            }
+        }
+        if (normal.m_y > 0.0f && pos.m_y > hit.m_y && hit.m_y > bottom) {
+            if (!(unk145 & 2)) {
+                if (unk145 & 1) {
+                    pos.m_y = lbl_805A1FA0 * (pos.m_y + (hit.m_y + halfSize.m_y));
+                } else {
+                    pos.m_y = hit.m_y + halfSize.m_y;
+                }
+                unk145 |= 2;
+            }
+        }
+    }
+
+    if (minY <= pos.m_y && pos.m_y <= maxY && segment.projectionY(pos, hit)) {
+        float right = pos.m_x + halfSize.m_x;
+        float left = pos.m_x - halfSize.m_x;
+        if (normal.m_x < 0.0f && left < hit.m_x && hit.m_x < right) {
+            if (!(unk145 & 4)) {
+                if (unk145 & 8) {
+                    pos.m_x = lbl_805A1FA0 * (pos.m_x + (hit.m_x - halfSize.m_x));
+                } else {
+                    pos.m_x = hit.m_x - halfSize.m_x;
+                }
+                unk145 |= 4;
+            }
+        }
+        if (normal.m_x > 0.0f && pos.m_x + halfSize.m_x > hit.m_x && hit.m_x > left) {
+            if (!(unk145 & 8)) {
+                if (unk145 & 4) {
+                    pos.m_x = lbl_805A1FA0 * (pos.m_x + (hit.m_x + halfSize.m_x));
+                } else {
+                    pos.m_x = hit.m_x + halfSize.m_x;
+                }
+                unk145 |= 8;
+            }
+        }
+    }
+}
+
+// Writes a polygon vertex's x and y; y is read first.
+static inline void setXY(float& x, float& y, const Vec3f* p) {
+    float a, b;
+    b = p->m_y;
+    a = p->m_x;
+    x = a;
+    y = b;
+}
+
+// The view box around the target, widened by the margin.
+static inline void makeViewBox(clAABBox2D* box, float left, float bottom, float right, float top) {
+    float margin = lbl_805A1FCC;
+    float bottomFinal = bottom;
+    float leftFinal = left - margin;
+    box->m_unk2 = bottomFinal;
+    box->m_unk1 = leftFinal;
+    float topFinal = margin + top;
+    box->m_unk3 = margin + right;
+    box->m_unk4 = topFinal;
+}
+
+void cmAdventureController::correct(Vec2f* arg) {
+    clAABBox2D box;
+    clAABBox2D other;
+    clSegment2D edge;
+    Vec2f pos;
+    Vec2f half;
+    float x, y;
+    float hx = lbl_805A1FA0 * unk98;
+    float hy = lbl_805A1FA0 * unk9C;
+    x = arg->m_x;
+    y = arg->m_y;
+    pos.m_x = x;
+    pos.m_y = y;
+    makeViewBox(&box, x - hx, (y - hy) - lbl_805A1FCC, x + hx, y + hy);
+    {
+        cmAdventurePolygon* poly;
+        int outerOffset;
+        int innerOffset;
+        cmAdventurePolygonCollection* mesh;
+        u32 i;
+        u32 j;
+        mesh = unkA0;
+        if (mesh) {
+            half.m_x = hx;
+            half.m_y = hy;
+            i = 0;
+            outerOffset = 0;
+            for (; i < mesh->m_count; outerOffset += 0x40, ++i) {
+                poly = (cmAdventurePolygon*)((char*)mesh->m_polygons + outerOffset);
+                setXY(other.m_unk1, other.m_unk2, &poly->m_min);
+                setXY(other.m_unk3, other.m_unk4, &poly->m_max);
+                if (box.checkIntersect1(other)) {
+                    j = 0;
+                    innerOffset = 0;
+                    for (; j < (u16)*(short*)poly; innerOffset += 0xC, ++j) {
+                        if (j == (u32)(poly->m_numVertices - 1)) {
+                            Vec3f* p;
+                            Vec3f* items = poly->m_vertices;
+                            p = (Vec3f*)((char*)items + innerOffset);
+                            setXY(edge.m_p0Pos.m_x, edge.m_p0Pos.m_y, p);
+                            setXY(edge.m_p1Pos.m_x, edge.m_p1Pos.m_y, items);
+                        } else {
+                            Vec3f* p = (Vec3f*)((char*)poly->m_vertices + innerOffset);
+                            setXY(edge.m_p0Pos.m_x, edge.m_p0Pos.m_y, p);
+                            setXY(edge.m_p1Pos.m_x, edge.m_p1Pos.m_y, p + 1);
+                        }
+                        if (box.checkIntersect(edge))
+                            correctSub(edge, pos, half);
+                    }
+                }
+            }
+            arg->m_x = pos.m_x;
+            arg->m_y = pos.m_y;
+        }
+    }
 }
 
 void cmAdventureController::correct_lockzone(Vec2f* pos) {
@@ -181,8 +349,7 @@ void cmAdventureController::initialize() {
     _1C = 120.0f;
 }
 
-// TODO: clean up, give variables real names
-extern "C" void fn_800A5F6C(void) {}
+void cmAdventureController::draw() {}
 
 // TODO: clean up, give variables real names
 namespace jj_800A59D0 {
@@ -287,110 +454,6 @@ extern "C" void fn_800A58C0(Obj* p, Vec2* input, int useOffset, float scale) {
  Vec3& value=*reinterpret_cast<Vec3*>(&pos);
  p->e=value; p->d=value; p->b=value; p->c=value; p->a=value; p->f=value; p->g=value;
  Vec3 zero={lbl_805A1F90,lbl_805A1F90,lbl_805A1F90}; p->zero=zero; p->flags |= 4;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_800A4BE4 {
-typedef unsigned short u16;
-typedef unsigned int u32;
-
-struct Vec3 { float x, y, z; };
-struct Vec2 {
-    float x, y;
-    inline void set(const Vec3* p) {
-        float a, b;
-        b = p->y;
-        a = p->x;
-        x = a;
-        y = b;
-    }
-};
-struct Box { Vec2 min, max; };
-struct Polygon {
-    u16 count;
-    u16 pad;
-    Vec3* points;
-    Vec3 min, max;
-    char rest[0x20];
-};
-struct Mesh { u32 count; Polygon* polygons; };
-struct Object { char pad[0x98]; float width, height; Mesh* mesh; };
-
-extern "C" int checkIntersect1__10clAABBox2DCFRC10clAABBox2D(Box*, Box*);
-extern "C" int checkIntersect__10clAABBox2DCFRC11clSegment2D(Box*, Box*);
-extern "C" void fn_800A46B4(Object*, Box*, Vec2*, Vec2*);
-extern "C" float lbl_805A1FA0;
-extern "C" float lbl_805A1FCC;
-
-// TODO: clean up, give variables real names
-inline void makeBox(Box* box, float left, float bottom, float right, float top) {
-    float margin = lbl_805A1FCC;
-    float bottomFinal = bottom;
-    float leftFinal = left - margin;
-    box->min.y = bottomFinal;
-    box->min.x = leftFinal;
-    float topFinal = margin + top;
-    box->max.x = margin + right;
-    box->max.y = topFinal;
-}
-
-// TODO: clean up, give variables real names
-extern "C" void fn_800A4BE4(Object* self, Vec2* arg) {
-    Box box;
-    Box other;
-    Box edge;
-    Vec2 pos;
-    Vec2 half;
-    float x, y;
-    float hx = lbl_805A1FA0 * self->width;
-    float hy = lbl_805A1FA0 * self->height;
-    x = arg->x;
-    y = arg->y;
-    pos.x = x;
-    pos.y = y;
-    makeBox(&box, x - hx, (y - hy) - lbl_805A1FCC, x + hx, y + hy);
-    {
-        Polygon* poly;
-        int outerOffset;
-        int innerOffset;
-        Mesh* mesh;
-        u32 i;
-        u32 j;
-        mesh = self->mesh;
-        if (mesh) {
-            half.x = hx;
-            half.y = hy;
-            i = 0;
-            outerOffset = 0;
-            for (; i < mesh->count; outerOffset += 0x40, ++i) {
-                poly = (Polygon*)((char*)mesh->polygons + outerOffset);
-                other.min.set(&poly->min);
-                other.max.set(&poly->max);
-                if (checkIntersect1__10clAABBox2DCFRC10clAABBox2D(&box, &other)) {
-                    j = 0;
-                    innerOffset = 0;
-                    for (; j < (u16)*(short*)poly; innerOffset += 0xC, ++j) {
-                        if (j == (u32)(poly->count - 1)) {
-                            Vec3* p;
-                            Vec3* items = poly->points;
-                            p = (Vec3*)((char*)items + innerOffset);
-                            edge.min.set(p);
-                            edge.max.set(items);
-                        } else {
-                            Vec3* p = (Vec3*)((char*)poly->points + innerOffset);
-                            edge.min.set(p);
-                            edge.max.set(p + 1);
-                        }
-                        if (checkIntersect__10clAABBox2DCFRC11clSegment2D(&box, &edge))
-                            fn_800A46B4(self, &edge, &pos, &half);
-                    }
-                }
-            }
-            arg->x = pos.x;
-            arg->y = pos.y;
-        }
-    }
 }
 }
 

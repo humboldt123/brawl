@@ -27,7 +27,7 @@ public:
     void setFrame(float p1);
     bool isEnd() const;
     bool isLooped() const;
-    void setAnimObj(float p1, float p2, nw4r::g3d::AnmObjChrRes *p3, u8 p4, u8 p5);
+    void setAnimObj(float p1, float p2, nw4r::g3d::AnmObjChrRes *p3, bool loopFlag, bool reverseFlag);
     void destroyAnimObj();
     void disableNode(u32 id);
     float getEndFrame(nw4r::g3d::AnmObjChrRes* p1) const;

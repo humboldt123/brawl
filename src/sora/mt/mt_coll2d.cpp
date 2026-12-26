@@ -1,5 +1,7 @@
 #define MT_VEC3F_MUL_INLINE
 #define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC2F_SET_INLINE
+#define MT_SEGMENT_BOUNDS_MIN_FIRST
 #include <gf/gf_camera.h>
 #include <gf/gf_draw.h>
 #include <mt/mt_coll2d.h>
@@ -21,6 +23,17 @@ static inline float vecDot(const Vec2f& a, const Vec2f& b) {
 // The normal of a segment (its direction turned 90 degrees to the left).
 static inline Vec2f segNormal(const clSegment2D& segment) {
     return Vec2f(-(segment.m_p1Pos - segment.m_p0Pos).m_y, (segment.m_p1Pos - segment.m_p0Pos).m_x);
+}
+
+// The same normal written to n.
+// BYTES: isLeftArea and the segment tests keep the stack slots of this form (the caller's vectors above the copies).
+static inline void segNormal(const clSegment2D& segment, Vec2f& n) {
+    n.set(-(segment.m_p1Pos - segment.m_p0Pos).m_y, (segment.m_p1Pos - segment.m_p0Pos).m_x);
+}
+
+// The normal turned to the right instead.
+static inline void segNormalRight(const clSegment2D& segment, Vec2f& n) {
+    n.set((segment.m_p1Pos - segment.m_p0Pos).m_y, -(segment.m_p1Pos - segment.m_p0Pos).m_x);
 }
 
 // The vector pointing the other way.
@@ -49,36 +62,42 @@ clLine2DParam::clLine2DParam(const clRay2D& ray, bool flip) {
 // Ray (pos + t * vec) against a segment; t receives the parameter of the crossing along the ray (a hit needs 0 <= t <= 1).
 bool clRay2D::checkIntersect(const clSegment2D& segment, f32* t) const {
     bool hit = false;
+    Vec2f n;
+    Vec2f m;
     Vec2f a;
     Vec2f b;
-    Vec2f n;
+    // the normal of the ray; both segment ends on the same side of the ray's line: no crossing
+    n.set(-m_vec.m_y, m_vec.m_x);
     a = segment.m_p0Pos - m_pos;
     b = segment.m_p1Pos - m_pos;
-    // the normal of the ray; both segment ends on the same side of the ray's line: no crossing
-    n.m_x = -m_vec.m_y;
-    n.m_y = m_vec.m_x;
-    if (!(vecDot(n, a) * vecDot(n, b) > 0.0f)) {
-        // the normal of the segment
-        Vec2f m;
-        m.m_x = -(segment.m_p1Pos - segment.m_p0Pos).m_y;
-        m.m_y = (segment.m_p1Pos - segment.m_p0Pos).m_x;
-        float denom = vecDot(m, m_vec);
+    float na = vecDot(n, a);
+    float nb = vecDot(n, b);
+    if (!(na * nb > 0.0f)) {
+        segNormal(segment, m);
         Vec2f w = vecNeg(a);
-        if ((float)__fabs(denom) < 1.1920929e-7f) {
+        float denom = vecDot(m_vec, m);
+        float absDenom = __fabs(denom);
+        if (absDenom < 1.1920929e-7f) {
             // parallel: hit when the segment lies in front of the ray start
-            if (!(vecDot(w, m_vec) < 0.0f)) {
-                if (!(vecDot(segment.m_p1Pos - m_pos, m_vec) < 0.0f)) {
-                    hit = true;
-                }
+            if (vecDot(w, m_vec) < 0.0f) {
+                goto end;
+            }
+            if (vecDot(segment.m_p1Pos - m_pos, m_vec) < 0.0f) {
+                goto end;
             }
         } else {
             float s = -vecDot(w, m) / denom;
             *t = s;
-            if (!(s < 0.0f) && !(s > 1.0f)) {
-                hit = true;
+            if (s < 0.0f) {
+                goto end;
+            }
+            if (s > 1.0f) {
+                goto end;
             }
         }
+        hit = true;
     }
+end:
     return hit;
 }
 
@@ -187,23 +206,24 @@ bool clSegment2D::projectionY(const Vec2f& pos, Vec2f& out) const {
 // True when the two segments cross.
 bool clSegment2D::checkIntersect(const clSegment2D* seg, const clSegment2D* other) {
     bool hit = false;
+    Vec2f n;
+    Vec2f m;
     Vec2f a;
     Vec2f b;
-    Vec2f n;
+    segNormal(*seg, n);
     a = other->m_p0Pos - seg->m_p0Pos;
     b = other->m_p1Pos - seg->m_p0Pos;
-    n.m_x = -(seg->m_p1Pos - seg->m_p0Pos).m_y;
-    n.m_y = (seg->m_p1Pos - seg->m_p0Pos).m_x;
+    float na = vecDot(n, a);
+    float nb = vecDot(n, b);
     // the ends of the other segment lie on opposite sides (or on the line) of this one ...
-    if (!(vecDot(n, a) * vecDot(n, b) > 0.0f)) {
-        Vec2f m;
-        m.m_x = -(other->m_p1Pos - other->m_p0Pos).m_y;
-        m.m_y = (other->m_p1Pos - other->m_p0Pos).m_x;
-        Vec2f c = vecNeg(a);
-        Vec2f f;
-        f = seg->m_p1Pos - other->m_p0Pos;
+    if (!(na * nb > 0.0f)) {
+        segNormal(*other, m);
+        a = vecNeg(a);
+        b = seg->m_p1Pos - other->m_p0Pos;
+        float ma = vecDot(m, a);
+        float mb = vecDot(m, b);
         // ... and the ends of this one lie on opposite sides of the other
-        if (!(vecDot(m, c) * vecDot(m, f) > 0.0f)) {
+        if (!(ma * mb > 0.0f)) {
             hit = true;
         }
     }
@@ -270,8 +290,7 @@ int clSegment2D::checkIntersect2(clSegment2D* a, clSegment2D* b, Vec2f* out) {
 // True when pos lies on the left side of the segment (looking from p0 to p1).
 bool clSegment2D::isLeftArea(const Vec2f& pos) const {
     Vec2f n;
-    n.m_x = -(m_p1Pos - m_p0Pos).m_y;
-    n.m_y = (m_p1Pos - m_p0Pos).m_x;
+    segNormal(*this, n);
     return vecDot(n, pos - m_p0Pos) > 0.00001f;
 }
 
@@ -322,21 +341,22 @@ static inline void segmentBox(register const clSegment2D* segment, register clAA
 // passes within the radius of the centre, and the line crosses the circle between p0 and p1.
 bool clCircle2D::checkIntersect(const clSegment2D& segment) const {
     bool result = false;
-    Vec2f lo;
     Vec2f hi;
-    segmentBounds(&segment, &lo, &hi);
-
+    Vec2f lo;
     Vec2f center(m_centerPos.m_x, m_centerPos.m_y);
+    segmentBounds(&segment, &lo, &hi);
     bool overlap = false;
     if (!(center.m_x + m_radius < lo.m_x) && !(center.m_x - m_radius > hi.m_x) && !(center.m_y + m_radius < lo.m_y) &&
         !(center.m_y - m_radius > hi.m_y)) {
         overlap = true;
     }
     if (overlap) {
-        Vec2f dir = Vec2f(segment.m_p1Pos.m_x - segment.m_p0Pos.m_x, segment.m_p1Pos.m_y - segment.m_p0Pos.m_y);
-        Vec2f normal(-dir.m_y, dir.m_x);
+        Vec2f dir;
+        Vec2f normal;
+        segNormal(segment, normal);
+        segVec(segment, dir);
         normal.normalize();
-        center -= segment.m_p0Pos;
+        center = center - segment.m_p0Pos;
 
         // distance of the centre from the segment's line
         float dist = normal.m_x * center.m_x + normal.m_y * center.m_y;
@@ -415,11 +435,13 @@ void clCircle2D::draw(GXColor color, float width, bool fill) const {
     u32 rgba = *reinterpret_cast<u32*>(&color);
     Vec3f vtx[18];
     vtx[0] = Vec3f(m_centerPos.m_x, m_centerPos.m_y, 0.0f);
+    Vec3f* rim = vtx;
     for (int i = 0; i < 16; i++) {
         float angle = 3.14159274f * (2.0f * (0.0625f * i));
         float y = m_centerPos.m_y + m_radius * (float)sin(angle);
         float x = m_centerPos.m_x + m_radius * (float)cos(angle);
-        vtx[i + 1] = Vec3f(x, y, 0.0f);
+        rim++;
+        *rim = Vec3f(x, y, 0.0f);
     }
     vtx[17] = vtx[1];
 
@@ -433,8 +455,13 @@ void clCircle2D::draw(GXColor color, float width, bool fill) const {
     }
     GXEnd();
     if (fill == true) {
-        // HYPOTHESIS: the native code stores this fill colour (255, 255, 255, 128) and then makes a call
-        // whose effect is gone from the shipped build; the dead stores are not reproduced yet.
+        // HYPOTHESIS: the fill colour is set up for a call whose effect is gone from the shipped build.
+        // MATCH-ONLY: volatile keeps its four byte stores.
+        volatile GXColor fillColor;
+        fillColor.r = 255;
+        fillColor.g = 255;
+        fillColor.b = 255;
+        fillColor.a = 128;
         gfCameraManager::getManager();
     }
 }
@@ -465,6 +492,12 @@ bool clAABBox2D::checkInclude(const clAABBox2D& other) const {
 // corners are first tested against the segment's line (all on one side: no crossing possible).
 bool clAABBox2D::checkIntersect(const clSegment2D& segment) const {
     bool result = false;
+    clSegment2D edge;
+    Vec2f normal;
+    Vec2f c0;
+    Vec2f c1;
+    Vec2f c2;
+    Vec2f c3;
     clAABBox2D segBox;
     segmentBox(&segment, &segBox);
 
@@ -476,37 +509,29 @@ bool clAABBox2D::checkIntersect(const clSegment2D& segment) const {
         if (checkInclude(segment.m_p0Pos) || checkInclude(segment.m_p1Pos)) {
             result = true;
         } else {
-            Vec2f dir = segment.m_p1Pos - segment.m_p0Pos;
-            Vec2f toCorner = Vec2f(m_unk1, m_unk2) - segment.m_p0Pos;
-            Vec2f normal(-dir.m_y, dir.m_x);
-            float side = normal.m_x * toCorner.m_x + normal.m_y * toCorner.m_y;
-
-            Vec2f corners[4];
-            corners[3] = Vec2f(m_unk1, m_unk2);
-            corners[2] = Vec2f(m_unk1, m_unk4);
-            corners[1] = Vec2f(m_unk3, m_unk2);
-            corners[0] = Vec2f(m_unk3, m_unk4);
-            if (side < 0.0f) {
-                normal = Vec2f(-normal.m_x, -normal.m_y);
-                side = -side;
+            c0.set(m_unk1, m_unk2);
+            c1.set(m_unk1, m_unk4);
+            c2.set(m_unk3, m_unk2);
+            c3.set(m_unk3, m_unk4);
+            segNormal(segment, normal);
+            float side0 = vecDot(normal, c0 - segment.m_p0Pos);
+            if (side0 < 0.0f) {
+                normal = vecNeg(normal);
+                side0 = -side0;
             }
-            Vec2f w2 = corners[2] - segment.m_p0Pos;
-            Vec2f w1 = corners[1] - segment.m_p0Pos;
-            Vec2f w0 = corners[0] - segment.m_p0Pos;
-            float side2 = normal.m_x * w2.m_x + normal.m_y * w2.m_y;
-            float side1 = normal.m_x * w1.m_x + normal.m_y * w1.m_y;
-            float side0 = normal.m_x * w0.m_x + normal.m_y * w0.m_y;
-            if (!(side > 0.0f && side2 > 0.0f && side1 > 0.0f && side0 > 0.0f)) {
+            float side1 = vecDot(normal, c1 - segment.m_p0Pos);
+            float side2 = vecDot(normal, c2 - segment.m_p0Pos);
+            float side3 = vecDot(normal, c3 - segment.m_p0Pos);
+            if (!(side0 > 0.0f && side1 > 0.0f && side2 > 0.0f && side3 > 0.0f)) {
                 result = true;
-                clSegment2D edge;
-                edge.m_p0Pos = corners[3];
-                edge.m_p1Pos = corners[2];
+                edge.m_p0Pos = c0;
+                edge.m_p1Pos = c1;
                 if (!clSegment2D::checkIntersect(&segment, &edge)) {
-                    edge.m_p1Pos = corners[1];
+                    edge.m_p1Pos = c2;
                     if (!clSegment2D::checkIntersect(&segment, &edge)) {
-                        edge.m_p0Pos = corners[0];
+                        edge.m_p0Pos = c3;
                         if (!clSegment2D::checkIntersect(&segment, &edge)) {
-                            edge.m_p1Pos = corners[2];
+                            edge.m_p1Pos = c1;
                             if (!clSegment2D::checkIntersect(&segment, &edge)) {
                                 result = false;
                             }
@@ -627,21 +652,6 @@ void clAABBox2D::draw(GXColor color, float width, bool fill) const {
 
 // Geometric helpers of the 2D library (inlined by the compiler into every user below; the same helpers are
 // defined in the other clusters of this file).
-// The dot product of two vectors.
-static inline float dot(const Vec2f& a, const Vec2f& b) {
-    return a.m_x * b.m_x + a.m_y * b.m_y;
-}
-
-// The vector turned 90 degrees to the left: (-y, x).
-static inline Vec2f perp(const Vec2f& v) {
-    return Vec2f(-v.m_y, v.m_x);
-}
-
-// The vector turned 90 degrees to the right: (y, -x).
-static inline Vec2f perpRight(const Vec2f& v) {
-    return Vec2f(v.m_y, -v.m_x);
-}
-
 // HYPOTHESIS: stand-ins for clAABBox2D::checkIntersect1 / checkInclude, which the original unit inlines
 // into the triangle tests (the out-of-line copies live in the box cluster).
 static inline bool boxesOverlap(const clAABBox2D& a, const clAABBox2D& b) {
@@ -668,7 +678,7 @@ static inline bool boxIncludes(const clAABBox2D& box, const Vec2f& point) {
 // The box widened by the other two vertices (ps_sub, ps_sel); the box holds the first vertex.
 // BYTES: paired-single asm, see mt/mt_ps_minmax.h.
 static inline void widenByTriangle(register const clTriangle2D* tri, register clAABBox2D* box) {
-    register float hi1, hi2, diff3, lo1, v2, lo2, diff2, diff1, lo, hi, v1, diff0;
+    register float diff1, lo1, lo2, diff3, v1, diff0, hi, lo, hi2, hi1, v2, diff2;
     // clang-format off
     asm {
         psq_l  v1, 8(tri), 0, 0
@@ -706,7 +716,9 @@ void clTriangle2D::getAABBox(clAABBox2D& aabBox) const {
 bool clTriangle2D::checkIntersect(const clAABBox2D& aabBox) const {
     bool result = false;
     clAABBox2D bounds;
-    getAABBox(bounds);
+    // MATCH-ONLY: getAABBox spelled out (same helpers, other registers when it is inlined as a member call).
+    startBox(this, &bounds);
+    widenByTriangle(this, &bounds);
     if (boxesOverlap(bounds, aabBox)) {
         result = true;
         clSegment2D edge0(m_vertices[0], m_vertices[1]);
@@ -730,15 +742,18 @@ bool clTriangle2D::checkIntersect(const clAABBox2D& aabBox) const {
 
 // True when pos is on the right of the segment (looking from p0 to p1).
 static inline bool isRightArea(const clSegment2D& seg, const Vec2f& pos) {
-    Vec2f d = seg.m_p1Pos - seg.m_p0Pos;
-    Vec2f v = pos - seg.m_p0Pos;
-    Vec2f n = perpRight(d);
-    return dot(n, v) > 0.0f;
+    Vec2f n;
+    segNormalRight(seg, n);
+    if (vecDot(n, pos - seg.m_p0Pos) > 0.00001f) {
+        return true;
+    }
+    return false;
 }
 
 bool clTriangle2D::checkIntersect1(const clCircle2D& circle) const {
     bool result = false;
     clAABBox2D bounds;
+    clSegment2D edge;
     getAABBox(bounds);
     if (bounds.checkIntersect2(circle)) {
         result = true;
@@ -756,12 +771,11 @@ bool clTriangle2D::checkIntersect1(const clCircle2D& circle) const {
                     center.m_y = y;
                     u32 inside = 0;
                     for (u32 i = 0; i < 3; i++) {
+                        edge.m_p0Pos = m_vertices[i];
                         u32 next = i + 1;
                         if (next == 3) {
                             next = 0;
                         }
-                        clSegment2D edge;
-                        edge.m_p0Pos = m_vertices[i];
                         edge.m_p1Pos = m_vertices[next];
                         if (isRightArea(edge, center)) {
                             inside++;
@@ -777,54 +791,101 @@ bool clTriangle2D::checkIntersect1(const clCircle2D& circle) const {
     return result;
 }
 
-// True when all three vertices of other are on the outer (right) side of one edge of tri: that edge separates them.
-static inline bool hasSeparatingEdge(const clTriangle2D& tri, const clTriangle2D& other) {
-    for (u32 i = 0; i < 3; i++) {
-        u32 next = i + 1;
-        if (next == 3) {
-            next = 0;
-        }
-        clSegment2D edge;
-        edge.m_p0Pos = tri.m_vertices[i];
-        edge.m_p1Pos = tri.m_vertices[next];
-        u32 outside = 0;
-        for (u32 j = 0; j < 3; j++) {
-            Vec2f e = edge.m_p1Pos - edge.m_p0Pos;
-            Vec2f d = other.m_vertices[j] - edge.m_p0Pos;
-            Vec2f n = perpRight(e);
-            if (dot(n, d) > 0.0f) {
-                outside++;
-            }
-        }
-        if (outside == 3) {
-            return true;
-        }
-    }
-    return false;
-}
-
+// Separating axis test: false when all three vertices of one triangle are on the outer (right) side of an edge of the other.
 bool clTriangle2D::checkIntersect2(const clTriangle2D& other) const {
     bool result = false;
     clAABBox2D bounds;
     clAABBox2D otherBounds;
+    clSegment2D edge;
+    u32 next;
     getAABBox(bounds);
     other.getAABBox(otherBounds);
     if (boxesOverlap(bounds, otherBounds)) {
         result = true;
-        if (hasSeparatingEdge(*this, other)) {
-            result = false;
-        } else if (hasSeparatingEdge(other, *this)) {
-            result = false;
+        for (u32 i = 0; i < 3; i++) {
+            edge.m_p0Pos = m_vertices[i];
+            next = i + 1;
+            if (next == 3) {
+                next = 0;
+            }
+            edge.m_p1Pos = m_vertices[next];
+            u32 outside = 0;
+            for (u32 j = 0; j < 3; j++) {
+                if (isRightArea(edge, other.m_vertices[j])) {
+                    outside++;
+                }
+            }
+            if (outside == 3) {
+                result = false;
+                break;
+            }
+        }
+        for (u32 i = 0; i < 3; i++) {
+            edge.m_p0Pos = other.m_vertices[i];
+            next = i + 1;
+            if (next == 3) {
+                next = 0;
+            }
+            edge.m_p1Pos = other.m_vertices[next];
+            u32 outside = 0;
+            for (u32 j = 0; j < 3; j++) {
+                if (isRightArea(edge, m_vertices[j])) {
+                    outside++;
+                }
+            }
+            if (outside == 3) {
+                result = false;
+                break;
+            }
         }
     }
     return result;
 }
 
 // HYPOTHESIS: the GX outline draw was compiled out of the shipped build; what is left is the camera setup and dead
-// stack stores of the four outline vertices (a closed line strip), which are not reproduced here yet (13% of the bytes).
+// stack stores of the four outline vertices (a closed line strip).
 void clTriangle2D::draw(GXColor color, float width, bool fill) const {
     gfCameraManager::getManager()->m_cameras[0].setGX();
+    Vec3f vtx[4];
+    vtx[0] = Vec3f(m_vertices[0].m_x, m_vertices[0].m_y, 0.0f);
+    vtx[1] = Vec3f(m_vertices[1].m_x, m_vertices[1].m_y, 0.0f);
+    vtx[2] = Vec3f(m_vertices[2].m_x, m_vertices[2].m_y, 0.0f);
+    vtx[3] = Vec3f(m_vertices[0].m_x, m_vertices[0].m_y, 0.0f);
     gfCameraManager::getManager();
+}
+
+// HYPOTHESIS: stand-in for the clLine2DParam constructor, which the original unit inlines into the quad tests
+// (the out-of-line copy lives in the ray cluster). The line runs through from and to; the distance of a point is
+// positive on the left of the direction from -> to.
+struct EdgeLine {
+    Vec2f m_normal;
+    float m_distance;
+    float distance(const Vec2f& point) const { return m_normal.m_x * point.m_x + m_normal.m_y * point.m_y + m_distance; }
+};
+// The line through a segment, from p0 to p1.
+static inline void initEdgeLine(EdgeLine& line, const clSegment2D& segment) {
+    Vec2f normal;
+    Vec2f dir = segment.m_p1Pos - segment.m_p0Pos;
+    normal.set(-dir.m_y, dir.m_x);
+    normal.normalize();
+    float dotv = normal.m_x * segment.m_p0Pos.m_x + normal.m_y * segment.m_p0Pos.m_y;
+    line.m_normal = normal;
+    line.m_distance = -dotv;
+}
+
+// The segment with its end points swapped, and the segment running from its left to its right end.
+// BYTES: a segment already in order is copied as words (copy constructor), a swapped one as floats.
+static inline clSegment2D swapEnds(const clSegment2D& segment) {
+    clSegment2D res;
+    res.m_p0Pos = segment.m_p1Pos;
+    res.m_p1Pos = segment.m_p0Pos;
+    return res;
+}
+static inline clSegment2D leftToRight(const clSegment2D& segment) {
+    if (segment.m_p0Pos.m_x < segment.m_p1Pos.m_x) {
+        return segment;
+    }
+    return swapEnds(segment);
 }
 
 clQuad2D::clQuad2D(const clSegment2D& a, const clSegment2D& b) {
@@ -832,27 +893,13 @@ clQuad2D::clQuad2D(const clSegment2D& a, const clSegment2D& b) {
 }
 
 void clQuad2D::set(const clSegment2D& a, const clSegment2D& b) {
-    clSegment2D sa;
-    if (a.m_p0Pos.m_x < a.m_p1Pos.m_x) {
-        sa = a;
-    } else {
-        sa.m_p0Pos = a.m_p1Pos;
-        sa.m_p1Pos = a.m_p0Pos;
-    }
-    clSegment2D sb;
-    if (b.m_p0Pos.m_x < b.m_p1Pos.m_x) {
-        sb = b;
-    } else {
-        sb.m_p0Pos = b.m_p1Pos;
-        sb.m_p1Pos = b.m_p0Pos;
-    }
+    clSegment2D sa = leftToRight(a);
+    clSegment2D sb = leftToRight(b);
     // the line through the first segment, with b's end points measured against it
-    Vec2f d = sa.m_p1Pos - sa.m_p0Pos;
-    Vec2f n = perp(d);
-    n.normalize();
-    float dist = -dot(n, sa.m_p0Pos);
-    float side0 = dist + dot(n, sb.m_p0Pos);
-    float side1 = dist + dot(n, sb.m_p1Pos);
+    EdgeLine line;
+    initEdgeLine(line, sa);
+    float side0 = line.distance(sb.m_p0Pos);
+    float side1 = line.distance(sb.m_p1Pos);
     if (side0 < 0.0f && side1 < 0.0f) {
         m_vertices[0] = sa.m_p0Pos;
         m_vertices[1] = sb.m_p0Pos;
@@ -877,14 +924,6 @@ void clQuad2D::set(const clSegment2D& a, const clSegment2D& b) {
 }
 
 
-// HYPOTHESIS: stand-in for the clLine2DParam constructor, which the original unit inlines into the quad tests
-// (the out-of-line copy lives in the ray cluster). The line runs through from and to; the distance of a point is
-// positive on the left of the direction from -> to.
-struct EdgeLine {
-    Vec2f m_normal;
-    float m_distance;
-    float distance(const Vec2f& point) const { return m_normal.m_x * point.m_x + m_normal.m_y * point.m_y + m_distance; }
-};
 struct EdgeRay {
     Vec2f m_pos;
     Vec2f m_vec;
@@ -1101,8 +1140,14 @@ void clRhombus2D::interpolate(const clRhombus2D& target, clRhombus2D& out, float
 }
 
 // HYPOTHESIS: like clTriangle2D::draw, the GX outline draw was compiled out; only dead stack stores of the five outline
-// vertices (up, right, down, left, up) and the camera manager access remain, which are not reproduced here yet.
+// vertices (up, left, down, right, up) and the camera manager access remain.
 void clRhombus2D::draw(GXColor color, float width, bool fill) const {
+    Vec3f vtx[5];
+    vtx[0] = Vec3f(m_upPos, 0.0f);
+    vtx[1] = Vec3f(m_leftPos, 0.0f);
+    vtx[2] = Vec3f(m_downPos, 0.0f);
+    vtx[3] = Vec3f(m_rightPos, 0.0f);
+    vtx[4] = Vec3f(m_upPos, 0.0f);
     gfCameraManager::getManager();
 }
 

@@ -19,21 +19,24 @@ void hkVtableClassRegistry::registerVtable(const void* vtable, const hkClass* kl
     m_map.insert(vtable, klass);
 }
 
+// HYPOTHESIS: the name. Registers a null-terminated list of type infos.
+static inline void registerTypeInfos(hkFinishLoadedObjectRegistry* registry, const hkTypeInfo* const* infos) {
+    for (const hkTypeInfo* const* p = infos; *p != 0; p++) {
+        registry->registerTypeInfo(*p);
+    }
+}
+
 struct hkDefaultBuiltinTypeRegistry : hkBuiltinTypeRegistry {
     hkClassNameRegistry* m_classNameRegistry;               // 0x08
     hkFinishLoadedObjectRegistry* m_finishLoadedObjectRegistry; // 0x0C
     hkVtableClassRegistry* m_vtableClassRegistry;           // 0x10
 
     hkDefaultBuiltinTypeRegistry() {
-        const hkTypeInfo* const* p;
         hkClassNameRegistry* classNames = new hkClassNameRegistry();
         m_classNameRegistry = classNames;
         classNames->registerList(hkBuiltinTypeRegistry_StaticLinkedClasses);
-        hkFinishLoadedObjectRegistry* finish = new hkFinishLoadedObjectRegistry();
-        m_finishLoadedObjectRegistry = finish;
-        for (p = hkBuiltinTypeRegistry_StaticLinkedTypeInfos; *p != 0; p++) {
-            finish->registerTypeInfo(*p);
-        }
+        m_finishLoadedObjectRegistry = new hkFinishLoadedObjectRegistry();
+        registerTypeInfos(m_finishLoadedObjectRegistry, hkBuiltinTypeRegistry_StaticLinkedTypeInfos);
         hkVtableClassRegistry* vtables = new hkVtableClassRegistry();
         m_vtableClassRegistry = vtables;
         vtables->registerList(hkBuiltinTypeRegistry_StaticLinkedTypeInfos,

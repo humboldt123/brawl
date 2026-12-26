@@ -67,4 +67,7 @@ public:
     virtual u32 getChangeSucceedOption() { return 0x7fa3; }
     // The hook the article mediator calls to start an article of the pool (HYPOTHESIS: the name follows the module map).
     static bool activeArticle(wnKoopaBreath* weapon, soModuleAccesser* acc);
+    // BYTES: declared, and inline: the original emits it among the vtable's weak copies, and the destructor tree of the builder
+    // right after the constructor.
+    virtual ~ftKoopa() { }
 };

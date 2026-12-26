@@ -63,13 +63,6 @@ hkBool hkRotation::isOrthonormal(hkReal epsilon) const {
         return false;
     }
     hkVector4 cross;
-    // TODO: clean up (cross product through hoisted locals declared z, y, x: setCrossLegacy evaluates z first)
-    hkReal cz;
-    hkReal cy;
-    hkReal cx;
-    cx = m_col0.y * m_col1.z - m_col0.z * m_col1.y;
-    cy = m_col0.z * m_col1.x - m_col0.x * m_col1.z;
-    cz = m_col0.x * m_col1.y - m_col0.y * m_col1.x;
-    cross.set(cx, cy, cz, 0.0f);
+    cross.setCross(m_col0, m_col1);
     return hkRotation_equals3(cross, m_col2, epsilon);
 }

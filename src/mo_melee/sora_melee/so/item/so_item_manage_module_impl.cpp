@@ -1,13 +1,19 @@
+#define SO_COLLISION_HIT_PRESENTER_LOOKUP
 #define SO_ITEM_MANAGE_MODULE_IMPL_CTOR
 #define SO_ITEM_MANAGE_MODULE_INLINE_DTOR
 #define SO_EVENT_PRESENTER_UPDATE_CHECK_MANAGE_ID
 #define SO_ITEM_INFO_BYTE_ATTACH_GROUP
 #define SO_ITEM_INFO_NO_PADDING
 #define IT_ITEM_VISIBILITY_CALLER_TYPES
+#define SO_ITEM_MANAGE_MODULE_INT_PICKUP
 #include <it/it_manager.h>
 #include <it/item.h>
 #include <so/item/so_item_manage_module_impl.h>
+#include <ac/ac_anim_cmd_impl.h>
+#include <so/so_value_accesser.h>
 #include <types.h>
+
+// BaseItem::throwAttack with a start position (map name BaseItem__throwAttack1); it/item.h only declares the other overload.
 
 // HYPOTHESIS: the static pair several units of this module carry (see so_sinit_pair_2BC544.cpp); its real type is unresolved.
 struct SinitPair {
@@ -22,8 +28,8 @@ SinitPair lbl_27_bss_2B90(0xFF, 1);
 // MATCH-ONLY: the presenter's cached lookup of this unit goes through the local list of lookupObserverListSub (the body of
 // soEventPresenter::lookupObserverList); the list then takes its register before the manager.
 template <>
-inline bool soEventPresenter<soItemManageEventObserver>::updateObserverList() {
-    if (m_manageID <= -1 || !checkManageId())
+inline bool soEventPresenter<soItemManageEventObserver>::updateObserverList(bool useAccessor) {
+    if (m_manageID <= -1 || !checkManageId(useAccessor))
         return false;
     if (soEventSystem::getInstance()->getManager(m_manageID)->getObserverCapacity(m_unitID) == 0) {
         m_obsrvrList = nullptr;
@@ -152,8 +158,8 @@ void soItemManageModuleImpl::check() {
     m_itemPickTransactor->check(m_itemSearch, &m_pickableItemInfo, m_moduleAccesser);
 }
 
-bool soItemManageModuleImpl::pickupItem(u8 a, u32 b, u32 c, u32 index) {
-    if ((int)a != 2) {
+bool soItemManageModuleImpl::pickupItem(int a, u32 b, u32 c, u32 index) {
+    if (a != 2) {
         if (m_itemPickTransactor->pickup(m_itemSearch, m_moduleAccesser, a, b, c, index) == true) {
             m_isSuccessPickupItem = true;
             return true;
@@ -472,10 +478,6 @@ public:
 };
 
 extern "C" {
-extern char lbl_27_data_175C8[];
-extern char __RTTI__11soEventUnit[];
-
-void* __dynamic_cast(void*, long, const void*, const void*, short);
 int isSteal__8BaseItemFv(BaseItem*);
 }
 
@@ -518,9 +520,7 @@ inline ObserverList* selectList(matching::soNullable* self) {
     if (mgr->getObserverCapacity(id2) == 0) {
         cur = 0;
     } else {
-        unit = (soEventUnitWrapper<soItemManageEventObserver>*)__dynamic_cast(
-            mgr->getEventUnit(id2), 0, lbl_27_data_175C8,
-            __RTTI__11soEventUnit, 0);
+        unit = dynamic_cast<soEventUnitWrapper<soItemManageEventObserver>*>(mgr->getEventUnit(id2));
         if (unit == 0)
             cur = 0;
         else
@@ -669,7 +669,6 @@ extern "C" void setScaleAnimation__8BaseItemFffii(void* self, int x, int y, floa
 extern "C" int getParam__8BaseItemFQ215itValueAccesser8ParamInt(void* self, int id);
 
 extern const char lbl_27_data_17528[];
-extern const float lbl_27_rodata_E68;
 
 struct Result {
     s32 kind;
@@ -728,7 +727,7 @@ extern "C" void fn_27_BAB24(Owner* self, int arg1, int arg2, float farg0)
             OSReport(lbl_27_data_17528);
             return;
         }
-        setScaleAnimation__8BaseItemFffii(self->child->slot1(arg2)->item, param, arg1, farg0, lbl_27_rodata_E68);
+        setScaleAnimation__8BaseItemFffii(self->child->slot1(arg2)->item, param, arg1, farg0, -1.0f);
     }
 }
 }
@@ -813,11 +812,6 @@ public:
     soArray<soItemInfo>* items;
 };
 }
-extern "C" {
-extern char lbl_27_data_175C8[];
-extern char __RTTI__11soEventUnit[];
-void* __dynamic_cast(void*, long, const void*, const void*, short);
-}
 
 typedef soInstanceManagerFullProperty<soItemManageEventObserver*> ObserverList;
 inline short getManageId(const matching::soNullable* self) { return self->a; }
@@ -847,7 +841,7 @@ inline ObserverList* selectList(matching::soNullable* self) {
     mgr = soEventSystem::getInstance()->getManager(self->a);
     if (mgr->getObserverCapacity(id2) == 0) cur = 0;
     else {
-        unit = (soEventUnitWrapper<soItemManageEventObserver>*)__dynamic_cast(mgr->getEventUnit(id2), 0, lbl_27_data_175C8, __RTTI__11soEventUnit, 0);
+        unit = dynamic_cast<soEventUnitWrapper<soItemManageEventObserver>*>(mgr->getEventUnit(id2));
         if (unit == 0) cur = 0;
         else cur = unit->getObserverListSub();
     }
@@ -992,8 +986,8 @@ public:
     virtual void removeItem__22soItemManageModuleImplFP8BaseItem();
     virtual void removeItem__22soItemManageModuleImplFUl();
     virtual void removeAll__22soItemManageModuleImplFv();
-    virtual void fn_27_B9918();
-    virtual void fn_27_B9D20();
+    virtual void throwItem();
+    virtual void throwItemOffset();
     virtual void dropItem__22soItemManageModuleImplFffUl();
     virtual void useItem__22soItemManageModuleImplFUl();
     virtual void warpItem__22soItemManageModuleImplFP5Vec3fUl();
@@ -1085,10 +1079,6 @@ public:
     virtual void getPickableItemTrait__22soItemManageModuleImplFv(); virtual void getPickableItemInfo__22soItemManageModuleImplCFP10soItemInfo(); virtual void removeItem__22soItemManageModuleImplFP8BaseItem(void*);
     char pad[0x2c]; short a; short b; List* cache; char pad38[8]; Module* module;
 };
-extern "C" {
-extern char lbl_27_data_175C8[], __RTTI__11soEventUnit[];
-void* __dynamic_cast(void*, long, const void*, const void*, short);
-}
 inline bool checkManageId(const Self* self) { short id = self->a; return soEventSystem::getInstance()->getInstanceManager().isContain(id); }
 inline List* selectList(Self* self) {
     short id1, id2;
@@ -1109,7 +1099,7 @@ inline List* selectList(Self* self) {
     mgr = soEventSystem::getInstance()->getManager(self->a);
     if (mgr->getObserverCapacity(id2) == 0) cur = 0;
     else {
-        unit = (Unit*)__dynamic_cast(mgr->getEventUnit(id2), 0, lbl_27_data_175C8, __RTTI__11soEventUnit, 0);
+        unit = (Unit*)dynamic_cast<soEventUnitWrapper<soItemManageEventObserver>*>(mgr->getEventUnit(id2));
         if (unit == 0) cur = 0;
         else cur = unit->list();
     }
@@ -1144,7 +1134,6 @@ extern "C" void fn_27_BBA20(void) {}
 // TODO: clean up, give variables real names
 namespace jj_BBC60 {
 extern "C" {
-extern const float lbl_27_rodata_E60[];
 void rot__5Vec2fCFfP5Vec2f(void*, float, void*);
 void fall__8BaseItemFP5Vec3ff(void*, void*, float);
 }
@@ -1185,8 +1174,8 @@ virtual void getPickableItemInfo__22soItemManageModuleImplCFP10soItemInfo();
 virtual void removeItem__22soItemManageModuleImplFP8BaseItem();
 virtual void removeItem__22soItemManageModuleImplFUl();
 virtual void removeAll__22soItemManageModuleImplFv();
-virtual void fn_27_B9918();
-virtual void fn_27_B9D20();
+virtual void throwItem();
+virtual void throwItemOffset();
 virtual void dropItem__22soItemManageModuleImplFffUl(int, float, float);
 virtual void useItem__22soItemManageModuleImplFUl();
 virtual void warpItem__22soItemManageModuleImplFP5Vec3fUl();
@@ -1218,7 +1207,6 @@ virtual void fn_27_BBC60(unsigned char, float, float);
 struct V2 { float x,y; };
 struct V3 { float x,y,z; };
 extern "C" void fn_27_BBC60(soNullable* self, unsigned kind, float angle, float speed) {
- const float* values = lbl_27_rodata_E60;
  if (kind == 255) {
    for (unsigned i=0; i<3; i++) self->fn_27_BBC60((unsigned char)i, angle, speed);
  } else if (kind == 2) {
@@ -1226,17 +1214,17 @@ extern "C" void fn_27_BBC60(soNullable* self, unsigned kind, float angle, float 
    Param p; p.kind=0x38; p.flag=0; p.value=lr;
    self->access->modules->work->set(-1, &p, 0);
    if (self->isHaveItem__22soItemManageModuleImplCFUl(0)==1 && (unsigned)(self->list38->get(0)->flags & 63)==2)
-      self->dropItem__22soItemManageModuleImplFffUl(0, values[3], values[0]);
+      self->dropItem__22soItemManageModuleImplFffUl(0, 90.0f, 0.0f);
  } else {
    int i=self->list40->count()-1;
    for (; i>=0; --i) {
      if ((self->list40->get(i)->flags & 63)==kind) {
        void* item=self->list40->get(i)->item;
        float lr=self->access->modules->posture->lr();
-       V2 v; v.x=speed; v.y=values[0];
-       rot__5Vec2fCFfP5Vec2f(&v, values[1]*angle, &v);
+       V2 v; v.x=speed; v.y=0.0f;
+       rot__5Vec2fCFfP5Vec2f(&v, 0.017453292f*angle, &v);
        self->fn_27_BB7B4(i,0,0);
-       V3 out; out.y=v.y; out.x=v.x*lr; out.z=values[0];
+       V3 out; out.y=v.y; out.x=v.x*lr; out.z=0.0f;
        fall__8BaseItemFP5Vec3ff(item,&out,lr);
      }
    }
@@ -1249,6 +1237,501 @@ namespace jj_BC3F0 {
 extern "C" s32 fn_27_BC3F0(void) {
     return 0x1;
 }
+}
+
+bool soItemManageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 0x12) {
+        return false;
+    }
+    float value3;
+    float value2;
+    float value1;
+    switch (acmd->getType()) {
+    case 0: {
+        acCmdArg kindArg;
+        if (!acmd->getArg(&kindArg, 0)) {
+            return true;
+        }
+        int argNum = acmd->getArgList().size();
+        u32 index = 0;
+        u32 unk = 0;
+        int kind;
+        u32 variation = -1;
+        if (kindArg.getArgType() == 0) {
+            kind = kindArg.getIntData();
+        } else if (kindArg.getArgType() == 5) {
+            kind = soValueAccesser::getValueInt(moduleAccesser, kindArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        if (argNum > 1) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 1)) {
+                return true;
+            }
+            index = arg.getIntData();
+            if (argNum > 2) {
+                acCmdArg arg;
+                if (!acmd->getArg(&arg, 2)) {
+                    return true;
+                }
+                if (arg.getArgType() == 0) {
+                    variation = arg.getIntData();
+                } else {
+                    return true;
+                }
+                if (argNum > 3) {
+                    acCmdArg arg;
+                    if (!acmd->getArg(&arg, 3)) {
+                        return true;
+                    }
+                    unk = arg.getIntData();
+                }
+            }
+        }
+        pickupItem(kind, variation, unk, index);
+        return true;
+    }
+    case 1: {
+        u32 index = 0;
+        acCmdArg angleArg;
+        if (!acmd->getArg(&angleArg, 0)) {
+            return true;
+        }
+        if (angleArg.getArgType() == 1) {
+            value1 = angleArg.getFloatData();
+        } else if (angleArg.getArgType() == 5) {
+            value1 = soValueAccesser::getValueFloat(moduleAccesser, angleArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        acCmdArg speedArg;
+        if (!acmd->getArg(&speedArg, 1)) {
+            return true;
+        }
+        if (speedArg.getArgType() == 1) {
+            value2 = speedArg.getFloatData();
+        } else if (speedArg.getArgType() == 5) {
+            value2 = soValueAccesser::getValueFloat(moduleAccesser, speedArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        value3 = 1.0f;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 2) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 2)) {
+                return true;
+            }
+            if (arg.getArgType() == 1) {
+                value3 = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                value3 = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            argNum = acmd->getArgList().size();
+            if (argNum > 3) {
+                acCmdArg arg;
+                if (!acmd->getArg(&arg, 3)) {
+                    return true;
+                }
+                index = arg.getIntData();
+            }
+        }
+        throwItem(value1, value2, value3, index);
+        return true;
+    }
+    case 14: {
+        Vec3f pos(0.0f, 0.0f, 0.0f);
+        u32 index = 0;
+        acCmdArg xArg;
+        if (!acmd->getArg(&xArg, 0)) {
+            return true;
+        }
+        if (xArg.getArgType() == 1) {
+            pos.m_x = xArg.getFloatData();
+        } else {
+            return true;
+        }
+        acCmdArg yArg;
+        if (!acmd->getArg(&yArg, 1)) {
+            return true;
+        }
+        if (yArg.getArgType() == 1) {
+            pos.m_y = yArg.getFloatData();
+        } else {
+            return true;
+        }
+        acCmdArg angleArg;
+        if (!acmd->getArg(&angleArg, 2)) {
+            return true;
+        }
+        if (angleArg.getArgType() == 1) {
+            value2 = angleArg.getFloatData();
+        } else if (angleArg.getArgType() == 5) {
+            value2 = soValueAccesser::getValueFloat(moduleAccesser, angleArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        acCmdArg speedArg;
+        if (!acmd->getArg(&speedArg, 3)) {
+            return true;
+        }
+        if (speedArg.getArgType() == 1) {
+            value1 = speedArg.getFloatData();
+        } else if (speedArg.getArgType() == 5) {
+            value1 = soValueAccesser::getValueFloat(moduleAccesser, speedArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        value3 = 1.0f;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 4) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 4)) {
+                return true;
+            }
+            if (arg.getArgType() == 1) {
+                value3 = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                value3 = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            argNum = acmd->getArgList().size();
+            if (argNum > 5) {
+                acCmdArg arg;
+                if (!acmd->getArg(&arg, 5)) {
+                    return true;
+                }
+                index = arg.getIntData();
+            }
+        }
+        throwItem(value2, value1, value3, &pos, index);
+        return true;
+    }
+    case 2: {
+        float angle = 90.0f;
+        float speed = 0.0f;
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 0) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 0)) {
+                return true;
+            }
+            if (arg.getArgType() == 1) {
+                angle = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                angle = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            argNum = acmd->getArgList().size();
+            if (argNum > 1) {
+                acCmdArg arg;
+                if (!acmd->getArg(&arg, 1)) {
+                    return true;
+                }
+                if (arg.getArgType() == 1) {
+                    speed = arg.getFloatData();
+                } else if (arg.getArgType() == 5) {
+                    speed = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+                } else {
+                    return true;
+                }
+                argNum = acmd->getArgList().size();
+                if (argNum > 2) {
+                    acCmdArg arg;
+                    if (!acmd->getArg(&arg, 2)) {
+                        return true;
+                    }
+                    index = arg.getIntData();
+                }
+            }
+        }
+        dropItem(angle, speed, index);
+        return true;
+    }
+    case 3: {
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 0) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 0)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        useItem(index);
+        return true;
+    }
+    case 4: {
+        acCmdArg nodeArg;
+        if (!acmd->getArg(&nodeArg, 0)) {
+            return true;
+        }
+        int unk;
+        if (nodeArg.getArgType() == 0) {
+            unk = nodeArg.getIntData();
+        } else if (nodeArg.getArgType() == 5) {
+            unk = soValueAccesser::getValueInt(moduleAccesser, nodeArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        acCmdArg scaleArg;
+        if (!acmd->getArg(&scaleArg, 1)) {
+            return true;
+        }
+        if (scaleArg.getArgType() == 1) {
+            value3 = scaleArg.getFloatData();
+        } else if (scaleArg.getArgType() == 5) {
+            value3 = soValueAccesser::getValueFloat(moduleAccesser, scaleArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 2) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 2)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        setHaveItemScaleAnim(value3, unk, index);
+        return true;
+    }
+    case 5: {
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 0) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 0)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        shootItemBullet(0, 0.0f, index);
+        return true;
+    }
+    case 6: {
+        int count;
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum < 1) {
+            return true;
+        }
+        acCmdArg countArg;
+        if (!acmd->getArg(&countArg, 0)) {
+            return true;
+        }
+        if (countArg.getArgType() == 0) {
+            count = countArg.getIntData();
+        } else if (countArg.getArgType() == 5) {
+            count = soValueAccesser::getValueInt(moduleAccesser, countArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        argNum = acmd->getArgList().size();
+        if (argNum > 1) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 1)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        shootItemBullet(count, 0.0f, index);
+        return true;
+    }
+    case 7: {
+        u32 index = 0;
+        acCmdArg speedArg;
+        if (!acmd->getArg(&speedArg, 0)) {
+            return true;
+        }
+        if (speedArg.getArgType() == 1) {
+            value3 = speedArg.getIntData();
+        } else if (speedArg.getArgType() == 5) {
+            value3 = soValueAccesser::getValueFloat(moduleAccesser, speedArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 1) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 1)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        shootItemBullet(0, value3, index);
+        return true;
+    }
+    case 8: {
+        soArrayContractibleTable<const acCmdArgConv> argList = acmd->getArgList();
+        acCmdArg kindArg = acGetCmdArg(argList, 0);
+        int kind;
+        if (kindArg.getArgType() == 5) {
+            kind = soValueAccesser::getValueInt(moduleAccesser, kindArg.getValueIndexData(), 0);
+        } else {
+            kind = kindArg.getIntData();
+        }
+        u32 variation = 0;
+        if (static_cast<const soArrayFixed<const acCmdArgConv>&>(argList).size() >= 2) {
+            acCmdArg variationArg = acGetCmdArg(argList, 1);
+            if (variationArg.getArgType() == 5) {
+                variation = soValueAccesser::getValueInt(moduleAccesser, variationArg.getValueIndexData(), 0);
+            } else {
+                variation = kindArg.getIntData();
+            }
+        }
+        haveItem((itKind)kind, variation, 0, false);
+        return true;
+    }
+    case 9: {
+        acCmdArg visibilityArg;
+        if (acmd->getArg(&visibilityArg, 0) == true) {
+            if (visibilityArg.getArgType() != 3) {
+                return true;
+            }
+        } else {
+            return true;
+        }
+        int index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 1) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 1)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        setHaveItemVisibility(visibilityArg.getBoolData(), index);
+        return true;
+    }
+    case 15: {
+        acCmdArg visibilityArg;
+        if (acmd->getArg(&visibilityArg, 0) == true) {
+            if (visibilityArg.getArgType() != 3) {
+                return true;
+            }
+        } else {
+            return true;
+        }
+        setAttachItemVisibility(visibilityArg.getBoolData(), (itParam::AttachGroup)0xFF);
+        return true;
+    }
+    case 16: {
+        acCmdArg visibilityArg;
+        if (acmd->getArg(&visibilityArg, 0) == true) {
+            if (visibilityArg.getArgType() != 3) {
+                return true;
+            }
+        } else {
+            return true;
+        }
+        acCmdArg groupArg;
+        if (!acmd->getArg(&groupArg, 1)) {
+            return true;
+        }
+        setAttachItemVisibility(visibilityArg.getBoolData(), (itParam::AttachGroup)(u8)groupArg.getIntData());
+        return true;
+    }
+    case 17: {
+        u8 group = 0xFF;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 0) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 0)) {
+                return true;
+            }
+            group = arg.getIntData();
+        }
+        dropAttachGroup((itParam::AttachGroup)group, 90.0f, 0.0f);
+        return true;
+    }
+    case 10:
+        removeAll();
+        return true;
+    case 11: {
+        acCmdArg nodeArg;
+        if (!acmd->getArg(&nodeArg, 0)) {
+            return true;
+        }
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 1) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 1)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        setHaveItemConstraintNode(nodeArg.getIntData(), index);
+        return true;
+    }
+    case 12: {
+        acCmdArg actionArg;
+        if (!acmd->getArg(&actionArg, 0)) {
+            return true;
+        }
+        int action;
+        if (actionArg.getArgType() == 0) {
+            action = actionArg.getIntData();
+        } else if (actionArg.getArgType() == 5) {
+            action = soValueAccesser::getValueInt(moduleAccesser, actionArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        float value = 1.0f;
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 1) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 1)) {
+                return true;
+            }
+            if (arg.getArgType() == 1) {
+                value = arg.getFloatData();
+            } else if (arg.getArgType() == 5) {
+                value = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+            argNum = acmd->getArgList().size();
+            if (argNum > 2) {
+                acCmdArg arg;
+                if (!acmd->getArg(&arg, 2)) {
+                    return true;
+                }
+                index = arg.getIntData();
+            }
+        }
+        setHaveItemAction(action, value, index);
+        return true;
+    }
+    case 13: {
+        u32 index = 0;
+        s32 argNum = acmd->getArgList().size();
+        if (argNum > 0) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 0)) {
+                return true;
+            }
+            index = arg.getIntData();
+        }
+        bornItem(index);
+        return true;
+    }
+    default:
+        return false;
+    }
 }
 
 // TODO: clean up, give variables real names
@@ -1271,10 +1754,10 @@ extern "C" void fn_27_BE530(void* self) {
 
 // TODO: clean up, give variables real names
 namespace jj_BE538 {
-extern "C" void fn_27_BC4E0(void*);
+extern "C" void notifyEventAnimCmd__22soItemManageModuleImplFP9acAnimCmdP16soModuleAccesseri(void*);
 
 extern "C" void fn_27_BE538(void* self) {
-    fn_27_BC4E0(reinterpret_cast<u8*>(self) - 0x20);
+    notifyEventAnimCmd__22soItemManageModuleImplFP9acAnimCmdP16soModuleAccesseri(reinterpret_cast<u8*>(self) - 0x20);
 }
 }
 
@@ -1330,6 +1813,87 @@ void soItemManageModuleImpl::shootItemBullet(u32 count, float speed, u32 index) 
         soPostureModule& posture = m_moduleAccesser->getPostureModule();
         item = m_haveItemInfoArray->at(index).m_item;
         item->shoot(count, posture.getLr(), speed);
+    }
+}
+
+// The model node an item is held by: thrown kinds use the throw node, the others one of the two hand nodes.
+static inline u32 getHoldNodeIndex(BaseItem* item, soItemNodeData* const& nodeData) {
+    if (item->getParam((itValueAccesser::ParamInt)23401) == 0) {
+        if ((item->getParam((itValueAccesser::ParamInt)23502) & 2) != 0) {
+            return nodeData->m_haveNNodeIndex_;
+        }
+        return nodeData->m_haveNNodeIndex;
+    }
+    return nodeData->m_throwNNodeIndex;
+}
+
+void soItemManageModuleImpl::throwItem(float angle, float speed, float power, u32 index) {
+    if (isHaveItem(index)) {
+        BaseItem* item;
+        BaseItem* thrownItem;
+        soInstanceManagerFullProperty<soItemManageEventObserver*>* list = getObserverList(true);
+        s32 num = list->size();
+        for (s32 i = 0; i < num; i++) {
+            // HYPOTHESIS: the observers write this result as one byte; the shared declaration still says int*.
+            bool isDrop = false;
+            u32 nodeIndex = getHoldNodeIndex(m_haveItemInfoArray->at(index).m_item, m_itemNodeData);
+            item = m_haveItemInfoArray->at(index).m_item;
+            list->atIndex(i)->notifyThrowItem(item, nodeIndex, (int*)&isDrop);
+            if (isDrop == true) {
+                dropItem(angle, speed, index);
+                return;
+            }
+        }
+        thrownItem = m_haveItemInfoArray->at(index).m_item;
+        ejectHaveItem(index, false, false);
+        float lr = m_moduleAccesser->getPostureModule().getLr();
+        Vec2f dir(speed, 0.0f);
+        dir.rot(0.017453292f * angle, &dir);
+        dir.m_x *= lr;
+        thrownItem->setVisibilityWhole(1);
+        Vec3f velocity(dir, 0.0f);
+        thrownItem->throwAttack(lr, &velocity, power);
+    }
+}
+
+// Throws the held item from an offset (in the owner's scaled, facing space) instead of from the hand.
+void soItemManageModuleImpl::throwItem(float angle, float speed, float power, Vec3f* offset, u32 index) {
+    if (isHaveItem(index)) {
+        BaseItem* item;
+        BaseItem* thrownItem;
+        soInstanceManagerFullProperty<soItemManageEventObserver*>* list = getObserverList(true);
+        s32 num = list->size();
+        for (s32 i = 0; i < num; i++) {
+            // HYPOTHESIS: the observers write this result as one byte; the shared declaration still says int*.
+            bool isDrop = false;
+            u32 nodeIndex = getHoldNodeIndex(m_haveItemInfoArray->at(index).m_item, m_itemNodeData);
+            item = m_haveItemInfoArray->at(index).m_item;
+            list->atIndex(i)->notifyThrowItem(item, nodeIndex, (int*)&isDrop);
+            if (isDrop == true) {
+                dropItem(angle, speed, index);
+                return;
+            }
+        }
+        thrownItem = m_haveItemInfoArray->at(index).m_item;
+        ejectHaveItem(index, false, false);
+        Vec3f pos = m_moduleAccesser->getPostureModule().getPos();
+        float lr = m_moduleAccesser->getPostureModule().getLr();
+        soPostureModule& posture = m_moduleAccesser->getPostureModule();
+        float scale = posture.getScale() * m_moduleAccesser->getModelModule().getScale();
+        Vec2f dir(speed, 0.0f);
+        dir.rot(0.017453292f * angle, &dir);
+        float dirX;
+        float posY; // MATCH-ONLY: declared before posX (float register order)
+        float offsetX = scale * (offset->m_x * lr);
+        dirX = dir.m_x * lr;
+        float posX = pos.m_x + offsetX;
+        posY = pos.m_y + offset->m_y * scale;
+        dir.m_x = dirX;
+        pos.m_x = posX;
+        pos.m_y = posY;
+        thrownItem->setVisibilityWhole(1);
+        Vec3f velocity(dir, 0.0f);
+        thrownItem->throwAttack(&pos, lr, &velocity, power);
     }
 }
 

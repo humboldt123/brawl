@@ -11,7 +11,13 @@ class stLoader : public gfTask {
 public:
     gmGlobalModeMelee* m_globalModeMelee;
     u8 m_state;
+#ifdef SC_MELEE_FULL
+    char _0x45;
+    bool m_unk46; // HYPOTHESIS: a request was made already (scMelee::process does not ask such a loader again)
+    char _0x47;
+#else
     char _0x45[3];
+#endif
 
     stLoader(const char* taskName);
 

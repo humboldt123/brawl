@@ -1,4 +1,5 @@
 #pragma force_active off
+#define SO_EFFECT_OBSERVER_ADD_EXTERN // BYTES: the original emits addObserver after the destructor; the four copies this range owns are instantiated in place
 #define WN_MARIO_FIREBALL_UNIT // BYTES: the fill constructor counts with a signed index and initializes the members in its initializer list
 #include <so/event/so_event_presenter.h>
 #include <so/link/so_link_event_presenter.h>
@@ -14,6 +15,9 @@
 #include <so/collision/so_collision_shield_event_presenter_reflector.h>
 #include <so/so_array.h>
 #include <new>
+
+template <class T>
+void soEventObserver<T>::addObserver(s16, s8) { }
 
 // MATCH-ONLY: the explicit specialization keeps the original's check-flag declaration order.
 #define OBSERVER_ADD_SUB(T)     template <>     void soEventObserver<T>::addObserverSub(s32 manageId, T* obsvr, s8 p3) {         bool check4 = false;         bool check3 = false;         bool check2 = false;         bool check1 = false;         s32 removeID;         s32 checkID = m_manageID;         if (m_manageID >= 0 && m_unitID >= 0)             check1 = true;         if (check1 && m_sendID > -1)             check2 = true;         if (check2 && soEventSystem::getInstance()->getInstanceManager().isContain(checkID) == true)             check3 = true;         if (check3 && soEventSystem::getInstance()->getManager(m_manageID)->getObserverCapacity(m_unitID) == 1)             check4 = true;         if (check4 == true) {             removeID = m_manageID;             removeObserver(removeID);         }         if (manageId <= -1 || m_unitID <= -1 || soEventSystem::getInstance()->getInstanceManager().isContain(manageId) == false)             return;         soEventManager* eventManager = soEventSystem::getInstance()->getManager(manageId);         if (eventManager->isNullUnit(m_unitID) != true) {             m_sendID = addObserverPrivate(manageId, obsvr, p3);             if (m_sendID > -1 && m_sendID > -1)                 m_manageID = manageId;         }     }
@@ -51,6 +55,7 @@ void vela_Link_sub(ObsLink* o, soLinkEventObserver* t) { o->addObserverSub(0, t,
 void vela_Damage_ct(void* p) { new (p) ObsDamage(0); }
 void vela_Damage_init(ObsDamage* o) { o->initialize(0, 0); }
 void vela_Damage_dt(ObsDamage* o) { delete o; }
+template void soEventObserver<soDamageEventObserver>::addObserver(s16, s8);
 void vela_Damage_sub(ObsDamage* o, soDamageEventObserver* t) { o->addObserverSub(0, t, 0); }
 void vela_Status_ct(void* p) { new (p) ObsStatus(0); }
 void vela_Status_init(ObsStatus* o) { o->initialize(0, 0); }
@@ -61,6 +66,7 @@ void vela_AnimCmd_sub(ObsAnimCmd* o, soAnimCmdEventObserver* t) { o->addObserver
 void vela_Capture_ct(void* p) { new (p) ObsCapture(0); }
 void vela_Capture_init(ObsCapture* o) { o->initialize(0, 0); }
 void vela_Capture_dt(ObsCapture* o) { delete o; }
+template void soEventObserver<soCaptureEventObserver>::addObserver(s16, s8);
 void vela_Capture_sub(ObsCapture* o, soCaptureEventObserver* t) { o->addObserverSub(0, t, 0); }
 void vela_Situation_ct(void* p) { new (p) ObsSituation(0); }
 void vela_Situation_init(ObsSituation* o) { o->initialize(0, 0); }
@@ -75,10 +81,12 @@ void vela_CollisionSearch_sub(ObsCollisionSearch* o, soCollisionSearchEventObser
 void vela_CollisionAbsorber_ct(void* p) { new (p) ObsCollisionAbsorber(0); }
 void vela_CollisionAbsorber_init(ObsCollisionAbsorber* o) { o->initialize(0, 0); }
 void vela_CollisionAbsorber_dt(ObsCollisionAbsorber* o) { delete o; }
+template void soEventObserver<soCollisionAbsorberEventObserver>::addObserver(s16, s8);
 void vela_CollisionAbsorber_sub(ObsCollisionAbsorber* o, soCollisionAbsorberEventObserver* t) { o->addObserverSub(0, t, 0); }
 void vela_CollisionReflector_ct(void* p) { new (p) ObsCollisionReflector(0); }
 void vela_CollisionReflector_init(ObsCollisionReflector* o) { o->initialize(0, 0); }
 void vela_CollisionReflector_dt(ObsCollisionReflector* o) { delete o; }
+template void soEventObserver<soCollisionReflectorEventObserver>::addObserver(s16, s8);
 void vela_CollisionReflector_sub(ObsCollisionReflector* o, soCollisionReflectorEventObserver* t) { o->addObserverSub(0, t, 0); }
 #pragma dont_inline reset
 

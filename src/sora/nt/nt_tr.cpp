@@ -1,6 +1,7 @@
 #include <string.h>
 #include <nt/nt_send.h>
 #include <revolution/OS/OSTime.h>
+#include <revolution/OS/OSHardware.h>
 #include <mu/wifi/mu_wifi_interface.h>
 #include <nt/nt_match.h>
 #include <nt/nt_net_report.h>
@@ -164,7 +165,7 @@ bool NtTr::ntTrRecvQue::stock(u8 aid, u8 type, const void* command, u32 size) {
 }
 
 void NtTr::defineBroadcastArea(void* area, u32 size0, u32 size1, u32 size2) {
-    unk20 = reinterpret_cast<u32>(area);
+    unk20 = (u32)area;
     unk24 = size0;
     unk28 = size1;
     unk2C = size2;
@@ -248,7 +249,7 @@ extern "C" void *memcpy(void *, const void *, unsigned long);
 extern "C" char lbl_8045E7E8[];
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" int fn_8014615C(char *base, int idx, char *data, int len) {
+extern "C" int fn_8014615C(char *base, int idx, const char *data, int len) {
     char *s = base + idx * 0x18;
     char *msg = lbl_8045E7E8;
     unsigned int size;
@@ -666,7 +667,7 @@ extern "C" bool fn_8014592C(NtTr* self) {
     if (lbl_805A03E8 != 0) {
         return true;
     }
-    if (!self->isSendQueueEmpty()) {
+    if (jj_80145D38::findBusy() != 4) {
         return false;
     }
     if (self->unk18 != 0) {
@@ -691,4 +692,196 @@ extern "C" bool fn_8014592C(NtTr* self) {
         return false;
     }
     return !self->unk3EBits.unk3E_b7;
+}
+
+extern char lbl_8045E7E8[];
+
+void NtTr::handleRecvName(u8 aid, const void* packet, u32 size) {
+    const char* const& messages = lbl_8045E7E8;
+    netReport(messages + 0x5AC, aid);
+    u32 payload = size - 0x10;
+    if (payload != 0x38) {
+        netReport(messages + 0x5D0, 0x38, payload);
+        return;
+    }
+    muWifiInterfaceTask* task = g_muWifiInterfaceTask;
+    muWifiAIDInfo& info = task->m_aidInfos[aid];
+    bool first = info.unk1D8Id == 0;
+    memcpy(info.unk1D8, (const u8*)packet + 0x10, 0x38);
+    if (info.unk1D8Id == 0)
+        netReport(messages + 0x5F8);
+    lbl_805A0434->searchFriendID(aid);
+    int index = task->getFriendAIDIndexAID(aid);
+    task->setFriendFlag(aid, index >= 0);
+    if (index >= 0)
+        netReport(messages + 0x618, aid, index);
+    if (((task->unkFC9 >> 7) & 1) && first)
+        task->sendInitialAIDInfo(aid);
+}
+
+extern u8 lbl_8059E741;
+extern u8 lbl_8059E745;
+extern "C" void fn_800CA7E8(muWifiInterfaceTask*, const void*);
+extern "C" void fn_800CA988(muWifiInterfaceTask*, const void*);
+
+bool NtTr::handleTrSystemCmd(u8 aid, const void* packet, u32 size) {
+    const char* const& messages = lbl_8045E7E8;
+    const u8* data = (const u8*)packet;
+    u8 type = data[4];
+    switch (type) {
+    case 15:
+        netReport(messages + 0x190, aid);
+        lbl_805A03A8->unk34 = 1;
+        lbl_805A03A8->unk38 |= 1 << aid;
+        break;
+    case 14:
+        if (lbl_8059E741 > 2)
+            netReport(messages + 0x1BC, aid);
+        jj_801454A4::fn_801454A4(aid, (int)packet, size);
+        break;
+    case 16:
+        g_muWifiInterfaceTask->resetLimitTime(0);
+        break;
+    case 18:
+        handleRecvName(aid, packet, size);
+        break;
+    case 19: {
+        netReport(messages + 0x1E0, aid);
+        if (size - 0x10 != 0xA0) {
+            netReport(messages + 0x210, 0xA0, size - 0x10);
+            break;
+        }
+        int offset;
+        int i = 0;
+        offset = 0;
+        for (; i < 4; ++i, offset += 0x28) {
+            wchar_t comment[20];
+            memcpy(comment, data + 0x10 + offset, sizeof(comment));
+            g_muWifiInterfaceTask->putShortComment(aid, i, comment);
+        }
+        break;
+    }
+    case 21: {
+        muWifiInterfaceTask* task = g_muWifiInterfaceTask;
+        netReport(messages + 0x248, aid);
+        if (aid != task->getRuleMasterAID()) {
+            netReport(messages + 0x278, task->getRuleMasterAID(), aid);
+            NtMatching::setErrorStatus(13);
+            break;
+        }
+        if (size - 0x10 != 0x24) {
+            netReport(messages + 0x2B0, 0x24, size - 0x10);
+            NtMatching::setErrorStatus(13);
+            break;
+        }
+        fn_800CA7E8(task, data + 0x10);
+        break;
+    }
+    case 22: {
+        muWifiInterfaceTask* task = g_muWifiInterfaceTask;
+        netReport(messages + 0x2D8, aid);
+        if (lbl_8059E745 != aid) {
+            netReport(messages + 0x2FC, lbl_8059E745, aid);
+            NtMatching::setErrorStatus(13);
+            break;
+        }
+        if (size - 0x10 != 0x24) {
+            netReport(messages + 0x2B0, 0x24, size - 0x10);
+            NtMatching::setErrorStatus(13);
+            break;
+        }
+        fn_800CA988(task, data + 0x10);
+        break;
+    }
+    case 24: {
+        NtTr* transport = lbl_805A03A8;
+        __typeof__(transport->unk480C[0])* status = &transport->unk480C[aid];
+        status->unk0 = 0;
+        status->unk8 = 0;
+        status->unk10 = 0;
+        status->unk14 = 0;
+        status->unk4 = 2;
+        status->unkC = 0;
+        netReport(messages + 0x328, aid, 0, 0);
+        transport->unk4808 |= 1 << aid;
+        break;
+    }
+    case 25:
+        jj_8014615C::fn_8014615C((char*)lbl_805A03A8, aid, (const char*)packet, size);
+        break;
+    case 7:
+    case 8:
+    case 9:
+    case 10:
+    case 29:
+    case 30:
+        break;
+    default:
+        if (type >= 28 && type < 31)
+            break;
+        netReport(messages + 0x354, type);
+        return false;
+    }
+    return true;
+}
+
+void netMinReport(const char*, ...);
+
+void NtTr::taskSend(u8 aid) {
+    const char* messages = lbl_8045E7E8;
+    __typeof__(unk44[0])* queue = &unk44[aid];
+    u32 now = OSGetTick();
+    for (;;) {
+        __typeof__(queue->unk1CData[0])* packet;
+        s32 read;
+        s32 write = queue->unk18;
+        read = queue->unk14;
+        if (read == write)
+            packet = NULL;
+        else
+            packet = &queue->unk1CData[read];
+        if (!packet) {
+            // NtSend's private start and end indices at 0x38 and 0x3C.
+            const s32* indices = (const s32*)g_NtSend + 0x38 / sizeof(s32);
+            u32 empty = (u32)__cntlzw(indices[1] - indices[0]) >> 5;
+            if (empty && g_muWifiInterfaceTask->needKeepAlive() &&
+                now - queue->unkE4C >= (OS_BUS_CLOCK_SPEED / 4 / 1000) * 5000)
+                jj_80145B98::fn_80145B98((jj_80145B98::NtRecv*)this, aid);
+            return;
+        }
+        if ((s32)packet->unk0 == 3) {
+            // BYTES: the dequeue path reloads the index after testing the packet state.
+            if (read != write)
+                queue->unk14 = (*(s32*)&queue->unk14 + 1) % 4;
+            continue;
+        }
+        u8* data = &packet->unk6;
+        if ((s32)packet->unk0 == 1) {
+            packet->unk0 = 2;
+            queue->unk1 = 0;
+            *(u32*)(data + 0xC) = now;
+            queue->unkC = now;
+            queue->unkE4C = now;
+            g_NtSend->pushback(aid, data, *(u16*)(data + 6));
+            return;
+        }
+        u32 last = *(u32*)(data + 0xC);
+        u32 elapsed = OSGetTick() - last;
+        if (elapsed < (OS_BUS_CLOCK_SPEED / 4 / 1000) * 80)
+            return;
+        if (now - queue->unkC > (OS_BUS_CLOCK_SPEED / 4) * 120) {
+            netReport(messages + 0x98, aid, 120);
+            netReport(messages + 0xC0, 120, aid);
+            netMinReport(messages + 0xEC, aid);
+            NtMatching::setErrorStatus(9);
+            return;
+        }
+        // The original sign-extends the retry count before comparing it against 255.
+        if ((s8)queue->unk1 < 255)
+            ++queue->unk1;
+        *(u32*)(data + 0xC) = now;
+        queue->unkE4C = now;
+        g_NtSend->pushback(aid, data, *(u16*)(data + 6));
+        return;
+    }
 }

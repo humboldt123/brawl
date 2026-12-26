@@ -143,7 +143,7 @@ typedef struct PFK_SEMAPHORE_INFO {
 } PFK_SEMAPHORE_INFO;
 
 int fn_803EC27C(u32* context);                               // get the current context (thread)
-s32 fn_803EC2F8(PFK_SEMAPHORE_INFO* info);                   // create a semaphore
+s32 pfk_create_semaphore(PFK_SEMAPHORE_INFO* info);                   // create a semaphore
 int fn_803EC394(s32 resource);                               // delete a semaphore
 int fn_803EC3D4(s32 resource);                               // lock
 int fn_803EC418(s32 resource);                               // unlock
@@ -155,8 +155,11 @@ void fn_803EBB4C(void);                                      // PFSYS_initFileLo
 int fn_803EBB58(PF_FILE* p_file);                            // PFSYS_finalizeFileLock
 
 // pf_driver
-int fn_803D79B0(PF2_VOLUME* p_vol);                          // PFDRV_mount
-int fn_803D8878(PF2_VOLUME* p_vol, const u8* param);         // PFDRV_format
+typedef struct PF2_PDM_INIT_DISK PF2_PDM_INIT_DISK;
+typedef struct PF2_PDM_DISK PF2_PDM_DISK;
+typedef struct PF2_PDM_PARTITION PF2_PDM_PARTITION;
+s32 pdm_disk_add_disk(PF2_PDM_INIT_DISK* p_init, PF2_PDM_DISK** pp_disk);                      // open a disk
+s32 pdm_part_get_partition(PF2_PDM_DISK* p_disk, u32 partition_id, PF2_PDM_PARTITION** pp_part);    // open a partition
 
 typedef struct PDM_CALLBACKS PDM_CALLBACKS;
 void PFDRV_MediaInsert(u32 part);

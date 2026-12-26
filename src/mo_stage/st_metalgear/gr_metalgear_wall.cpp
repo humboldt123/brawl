@@ -482,11 +482,9 @@ void grMetalgearWall::setHit() {
     Vec3f nodePos;
     u32 rootNode = 0;
     getNodePosition(&nodePos, 0, rootNode);
-    // BYTES: raw storage (no element construction, no array cookie). grEarthPelletFlower and grGWChefEtc
-    // array-construct the same types, so this unit's original allocated untyped bytes.
-    m_hitData = reinterpret_cast<soCollisionHitData*>(new (Heaps::StageInstance) u8[sizeof(soCollisionHitData)]);
-    m_hitSimple = reinterpret_cast<soCollisionHitData::Simple*>(new (Heaps::StageInstance) u8[sizeof(soCollisionHitData::Simple)]);
-    m_hitSet = reinterpret_cast<soSet<soCollisionHitData::Simple>*>(new (Heaps::StageInstance) u8[sizeof(soSet<soCollisionHitData::Simple>)]);
+    m_hitData = new (Heaps::StageInstance) soCollisionHitData;
+    m_hitSimple = new (Heaps::StageInstance) soCollisionHitData::Simple;
+    m_hitSet = new (Heaps::StageInstance) soSet<soCollisionHitData::Simple>;
     m_dataGroup = new (Heaps::StageInstance) ykDataGroup;
     m_data = new (Heaps::StageInstance) ykData;
 
@@ -501,13 +499,13 @@ void grMetalgearWall::setHit() {
     // MATCH-ONLY: the copy of a hit sphere to its simple form in blocks. The real form is `*simple = *hit` (the
     // implicit soCollisionHitSphere assignment, see so/collision/templates/so_collision_hit_part.h), which needs the
     // aggregate Vec3f copy (MT_VEC3F_IMPLICIT_ASSIGN), but the other Vec3f assignments of this unit are float-wise.
-    u32* srcWords = reinterpret_cast<u32*>(m_hitData);
-    u32* dstWords = reinterpret_cast<u32*>(m_hitSimple);
+    soCollisionHitData::Simple* simple = m_hitSimple;
+    soCollisionHitData* hit = m_hitData;
     struct F3 { float x, y, z; };
     struct F6 { F3 a, b; };
-    *reinterpret_cast<F6*>(dstWords) = *reinterpret_cast<F6*>(srcWords);
-    m_hitSimple->m_size = m_hitData->m_size;
-    reinterpret_cast<u8*>(m_hitSimple)[0x1C] = reinterpret_cast<u8*>(m_hitData)[0x1C];
+    *reinterpret_cast<F6*>(simple) = *reinterpret_cast<F6*>(hit);
+    simple->m_size = hit->m_size;
+    reinterpret_cast<u8*>(simple)[0x1C] = reinterpret_cast<u8*>(hit)[0x1C];
     m_hitSimple->m_height = soCollisionHitData::Height_Low;
     m_hitSimple->m_nodeIndex = 0;
     m_hitSet->m_elements = m_hitSimple;
@@ -524,7 +522,7 @@ void grMetalgearWall::setHit() {
     info.m_pos = &pos;
     info.m_work = m_data;
     typedef ykNormal<soCollisionAttackModuleBuildConfigNull,
-                     soCollisionHitModuleBuildConfig<soCollision::Category_Gimmick, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
+                     soCollisionHitModuleBuildConfig<soCollision::Category_Wall, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
         Config;
     Config* yakumono = new (Heaps::StageInstance) Config(&info);
     setYakumono(yakumono);

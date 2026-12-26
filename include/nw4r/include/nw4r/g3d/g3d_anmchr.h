@@ -25,6 +25,16 @@ namespace nw4r {
             inline ResAnmChr() : ResCommon() {}
             inline ResAnmChr(void* data) : ResCommon(data) {}
             void GetAnmResult(ChrAnmResult* pResult, u32 id, float frame) const;
+#ifdef SO_MOTION_MODULE_IMPL_UNIT
+            // The offset leads to the characters of the name; its length is the word before them.
+            ResName GetResName() const {
+                const ResAnmChrData& r = ref();
+                if (static_cast<s32>(r.m_stringOffset) != 0) {
+                    return ResName(static_cast<const u8*>(static_cast<const void*>(&r)) + r.m_stringOffset - sizeof(u32));
+                }
+                return ResName(NULL);
+            }
+#endif
         };
         static_assert(sizeof(ResAnmChr) == 4, "Class is wrong size!");
 

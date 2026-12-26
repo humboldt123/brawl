@@ -1,4 +1,5 @@
-#define MT_VEC3F_SUB_FRESH_REGS
+#define MT_VEC3F_SUB_FRESH_REGS // BYTES: register order of the vector differences, see mt_vector.h
+#define MT_VEC3F_ADD_OPERAND_ORDER_REGS // ... and of the sums
 #include <gf/gf_model.h>
 #include <gr/gr_calc_world_callback.h>
 #include <math.h>
@@ -232,51 +233,45 @@ void grMetalgearGekko::updateActive(float deltaFrame) {
     if (m_timer < 0.0f) {
         m_timer = 0.0f;
     }
+    Vec3f dir;
     switch (m_state) {
     case 0:
         setMotion(5, false, true, NULL);
         setVisibility(0);
         switch (m_number) {
-        case 0: {
-            Vec3f* pos = m_posWork;
-            float x = pos->m_x;
-            m_pos.m_x = x;
-            float y = pos->m_y;
-            m_pos.m_y = y;
-            float z = pos->m_z;
-            m_posStart.m_x = x;
-            m_posStart.m_y = y;
-            m_pos.m_z = z - 100.0f;
-            m_posStart.m_z = z - 100.0f;
-            m_posEnd.m_x = pos->m_x;
-            m_posEnd.m_y = pos->m_y;
-            m_posEnd.m_z = pos->m_z + 100.0f;
-            break;
-        }
-        case 1: {
-            Vec3f* pos = m_posWork;
-            m_pos.m_x = pos->m_x;
-            m_pos.m_y = pos->m_y;
-            m_pos.m_z = pos->m_z;
-            if (randf() < 0.5f) {
-                m_pos.m_x = m_pos.m_x + 100.0f;
-            } else {
-                m_pos.m_x = m_pos.m_x - 100.0f;
-            }
-            m_posStart.m_y = m_pos.m_y;
-            pos = m_posWork;
+        case 0:
+            m_pos.m_x = m_posWork->m_x;
+            m_pos.m_y = m_posWork->m_y;
+            m_pos.m_z = m_posWork->m_z;
+            m_pos.m_z -= 100.0f;
             m_posStart.m_x = m_pos.m_x;
+            m_posStart.m_y = m_pos.m_y;
             m_posStart.m_z = m_pos.m_z;
-            Vec3f dir;
-            dir = *pos - m_pos;
+            m_posEnd.m_x = m_posWork->m_x;
+            m_posEnd.m_y = m_posWork->m_y;
+            m_posEnd.m_z = m_posWork->m_z;
+            m_posEnd.m_z += 100.0f;
+            break;
+        case 1:
+            m_pos.m_x = m_posWork->m_x;
+            m_pos.m_y = m_posWork->m_y;
+            m_pos.m_z = m_posWork->m_z;
+            if (randf() < 0.5f) {
+                m_pos.m_x += 100.0f;
+            } else {
+                m_pos.m_x -= 100.0f;
+            }
+            m_posStart.m_x = m_pos.m_x;
+            m_posStart.m_y = m_pos.m_y;
+            m_posStart.m_z = m_pos.m_z;
+            dir = *m_posWork - m_pos;
             dir.normalize();
-            float length = randf() * 100.0f + 100.0f;
-            dir.m_x = dir.m_x * length;
-            dir.m_y = dir.m_y * length;
-            dir.m_z = dir.m_z * length;
+            float length = 100.0f + 100.0f * randf();
+            dir.m_x *= length;
+            dir.m_y *= length;
+            dir.m_z *= length;
             m_posEnd = m_pos + dir;
             break;
-        }
         }
         m_state = 1;
         break;
@@ -313,18 +308,18 @@ void grMetalgearGekko::updateActive(float deltaFrame) {
                 }
             }
         case 2: {
-            float rate = metalgearClamp(getMotionFrame(0) / 60.0f, 0.0f, 1.0f);
+            float rate = getMotionFrame(0) / 60.0f;
+            rate = metalgearClamp(rate, 0.0f, 1.0f);
             float value = 1.0f - nw4r::math::CosFIdx(NW4R_MATH_IDX_TO_FIDX(nw4r::math::U16ToF32((u16)(int)(rate * 16384.0f))));
-            Vec3f dir;
             dir = m_posEnd - m_posStart;
             float length = metalgearLength(dir);
             dir.normalize();
             length = length * value;
-            dir.m_x = dir.m_x * length;
-            dir.m_y = dir.m_y * length;
-            dir.m_z = dir.m_z * length;
+            dir.m_x *= length;
+            dir.m_y *= length;
+            dir.m_z *= length;
             m_pos = m_posStart + dir;
-            m_rot.m_y = nw4r::math::Atan2FIdx(dir.m_x, dir.m_z) * 1.40625f;
+            m_rot.m_y = nw4r::math::Atan2Deg(dir.m_x, dir.m_z);
             if (value == 1.0f) {
                 m_pos.m_x = m_posEnd.m_x;
                 m_pos.m_y = m_posEnd.m_y;
@@ -333,88 +328,79 @@ void grMetalgearGekko::updateActive(float deltaFrame) {
             break;
         }
         case 4: {
-            Vec3f dir;
             dir = m_posEnd - m_posStart;
-            float angle = nw4r::math::Atan2FIdx(dir.m_x, dir.m_z) * 1.40625f;
-            float diff = angle - m_rot.m_y;
-            if ((float)fabs(diff) <= 1.25f) {
-                if (m_motionEnd == 1) {
-                    m_rot.m_y = angle;
-                    if (isWall() == 1) {
-                        u32 next;
-                        if (randf() >= 0.5f) {
-                            next = 3;
-                        } else {
-                            next = 0;
-                        }
-                        setMotion(next, false, true, &m_frameCount);
-                        switch (next) {
-                        case 0:
-                            m_seIndex = 0;
-                            break;
-                        case 3:
-                            m_seIndex = 3;
-                            break;
-                        }
-                        if (m_seIndex != -1) {
-                            m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
-                        }
-                        m_posStart.m_x = m_pos.m_x;
-                        m_posStart.m_y = m_pos.m_y;
-                        m_posStart.m_z = m_pos.m_z;
+            float angle = nw4r::math::Atan2Deg(dir.m_x, dir.m_z);
+            if (nw4r::math::FAbs(angle - m_rot.m_y) > 1.25f) {
+                if (angle - m_rot.m_y > 0.0f) {
+                    m_rot.m_y += 1.25f;
+                }
+                if (angle - m_rot.m_y < 0.0f) {
+                    m_rot.m_y -= 1.25f;
+                }
+            } else if (m_motionEnd == 1) {
+                m_rot.m_y = angle;
+                if (isWall() == 1) {
+                    u32 next = randf() < 0.5f ? 0 : 3;
+                    setMotion(next, false, true, &m_frameCount);
+                    switch (next) {
+                    case 0:
+                        m_seIndex = 0;
+                        break;
+                    case 3:
+                        m_seIndex = 3;
+                        break;
+                    }
+                    if (m_seIndex != -1) {
+                        m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
+                    }
+                    m_posStart.m_x = m_pos.m_x;
+                    m_posStart.m_y = m_pos.m_y;
+                    m_posStart.m_z = m_pos.m_z;
+                    m_posEnd.m_x = m_pos.m_x;
+                    m_posEnd.m_y = m_pos.m_y;
+                    m_posEnd.m_z = m_pos.m_z;
+                    m_rot.m_y = 0.0f;
+                } else {
+                    float length;
+                    bool near = false;
+                    if (metalgearIsNearZero(dir.m_x) && metalgearIsNearZero(dir.m_y) && metalgearIsNearZero(dir.m_z)) {
+                        near = true;
+                    }
+                    if (near == true) {
+                        length = 0.0f;
+                    } else {
+                        length = metalgearLength(dir);
+                    }
+                    if (isEnableTgt() == 0) {
                         m_posEnd.m_x = m_pos.m_x;
                         m_posEnd.m_y = m_pos.m_y;
                         m_posEnd.m_z = m_pos.m_z;
-                        m_rot.m_y = 0.0f;
-                    } else {
-                        float length;
-                        bool near = false;
-                        if (metalgearIsNearZero(dir.m_x) && metalgearIsNearZero(dir.m_y) && metalgearIsNearZero(dir.m_z)) {
-                            near = true;
-                        }
-                        if (near) {
-                            length = 0.0f;
-                        } else {
-                            length = metalgearLength(dir);
-                        }
-                        if (isEnableTgt() == 0) {
-                            m_posEnd.m_x = m_pos.m_x;
-                            length = 0.0f;
-                            m_posEnd.m_y = m_pos.m_y;
-                            m_posEnd.m_z = m_pos.m_z;
-                            m_posStart.m_x = m_pos.m_x;
-                            m_posStart.m_y = m_pos.m_y;
-                            m_posStart.m_z = m_pos.m_z;
-                        }
-                        u32 next;
-                        if (length >= 50.0f) {
-                            next = 2;
-                        } else {
-                            next = 1;
-                            m_seHandle = -1;
-                        }
-                        setMotion(next, false, true, &m_frameCount);
-                        switch (next) {
-                        case 1:
-                            m_seIndex = 1;
-                            break;
-                        case 2:
-                            m_seIndex = 2;
-                            break;
-                        }
-                        if (m_seIndex != -1) {
-                            m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
-                        }
+                        m_posStart.m_x = m_pos.m_x;
+                        m_posStart.m_y = m_pos.m_y;
+                        m_posStart.m_z = m_pos.m_z;
+                        length = 0.0f;
                     }
-                    m_motionEnd = 0;
+                    u32 next;
+                    if (length < 50.0f) {
+                        next = 1;
+                        m_seHandle = -1;
+                    } else {
+                        next = 2;
+                    }
+                    setMotion(next, false, true, &m_frameCount);
+                    switch (next) {
+                    case 1:
+                        m_seIndex = 1;
+                        break;
+                    case 2:
+                        m_seIndex = 2;
+                        break;
+                    }
+                    if (m_seIndex != -1) {
+                        m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
+                    }
                 }
-            } else {
-                if (diff > 0.0f) {
-                    m_rot.m_y = m_rot.m_y + 1.25f;
-                }
-                if (angle - m_rot.m_y < 0.0f) {
-                    m_rot.m_y = m_rot.m_y - 1.25f;
-                }
+                m_motionEnd = 0;
             }
             break;
         }
@@ -423,35 +409,15 @@ void grMetalgearGekko::updateActive(float deltaFrame) {
     }
     if (m_motionEnd == 1) {
         switch (m_motion) {
-        case 3: {
-            m_posStart.m_y = m_pos.m_y;
-            Vec3f* pos = m_posWork;
-            m_posStart.m_x = m_pos.m_x;
-            m_posStart.m_z = m_pos.m_z;
-            m_posEnd.m_x = pos->m_x;
-            m_posEnd.m_y = pos->m_y;
-            float dx = m_posEnd.m_x - m_posStart.m_x;
-            float dy = m_posEnd.m_y - m_posStart.m_y;
-            m_posEnd.m_z = pos->m_z - 100.0f;
-            float dz = m_posEnd.m_z - m_posStart.m_z;
-            m_rot.m_y = nw4r::math::Atan2FIdx(dx, dz) * 1.40625f;
-            setMotion(2, false, true, &m_frameCount);
-            m_seIndex = 2;
-            m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
+        case 4:
             break;
-        }
         case 0:
             selectTgt();
             break;
-        case 2:
         case 1:
+        case 2:
             if (isWall() == 1) {
-                u32 next;
-                if (randf() >= 0.5f) {
-                    next = 3;
-                } else {
-                    next = 0;
-                }
+                u32 next = randf() < 0.5f ? 0 : 3;
                 setMotion(next, false, true, &m_frameCount);
                 switch (next) {
                 case 0:
@@ -475,31 +441,50 @@ void grMetalgearGekko::updateActive(float deltaFrame) {
                 selectTgt();
             }
             break;
+        case 3:
+            m_posStart.m_x = m_pos.m_x;
+            m_posStart.m_y = m_pos.m_y;
+            m_posStart.m_z = m_pos.m_z;
+            m_posEnd.m_x = m_posWork->m_x;
+            m_posEnd.m_y = m_posWork->m_y;
+            m_posEnd.m_z = m_posWork->m_z;
+            m_posEnd.m_z -= 100.0f;
+            dir = m_posEnd - m_posStart;
+            m_rot.m_y = nw4r::math::Atan2Deg(dir.m_x, dir.m_z);
+            setMotion(2, false, true, &m_frameCount);
+            m_seIndex = 2;
+            m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
+            break;
         }
     }
     if (m_seIndex != -1) {
         m_sePlayer.playFrame(m_seIndex, getMotionFrame(0));
     }
-    if (m_number == 1) {
-        Vec3f* pos = m_posWork;
-        pos[8].m_x = m_posEnd.m_x;
-        pos[8].m_y = m_posEnd.m_y;
-        pos[8].m_z = m_posEnd.m_z;
-        pos[9].m_x = m_pos.m_x;
-        pos[9].m_y = m_pos.m_y;
-        pos[9].m_z = m_pos.m_z;
-    } else if (m_number == 0) {
-        Vec3f* pos = m_posWork;
+    Vec3f* pos;
+    switch (m_number) {
+    case 0:
+        pos = m_posWork;
         pos[6].m_x = m_posEnd.m_x;
         pos[6].m_y = m_posEnd.m_y;
         pos[6].m_z = m_posEnd.m_z;
+        pos = m_posWork;
         pos[7].m_x = m_pos.m_x;
         pos[7].m_y = m_pos.m_y;
         pos[7].m_z = m_pos.m_z;
+        break;
+    case 1:
+        pos = m_posWork;
+        pos[8].m_x = m_posEnd.m_x;
+        pos[8].m_y = m_posEnd.m_y;
+        pos[8].m_z = m_posEnd.m_z;
+        pos = m_posWork;
+        pos[9].m_x = m_pos.m_x;
+        pos[9].m_y = m_pos.m_y;
+        pos[9].m_z = m_pos.m_z;
+        break;
     }
 }
 
-// The Gekko walks to a new place in front of the wall: any place near the player side that is not in the wall.
 void grMetalgearGekko::selectTgt() {
     setMotion(4, true, true, &m_frameCount);
     m_seIndex = 4;
@@ -509,54 +494,36 @@ void grMetalgearGekko::selectTgt() {
     m_posStart.m_y = m_pos.m_y;
     m_posStart.m_z = m_pos.m_z;
     if (m_motion != 0 && randf() < 0.35f) {
-        Vec3f* pos = m_posWork;
-        m_posEnd.m_x = pos->m_x;
-        m_posEnd.m_y = pos->m_y;
-        m_posEnd.m_z = pos->m_z + 100.0f;
+        m_posEnd.m_x = m_posWork->m_x;
+        m_posEnd.m_y = m_posWork->m_y;
+        m_posEnd.m_z = m_posWork->m_z;
+        m_posEnd.m_z += 100.0f;
         if (isEnableTgt() == 1) {
             return;
         }
     }
+    Vec3f dir;
     do {
-        Vec3f* pos = m_posWork;
-        Vec3f dir;
-        dir.m_x = pos->m_x - m_posEnd.m_x;
-        dir.m_y = pos->m_y - m_posEnd.m_y;
-        dir.m_z = pos->m_z - m_posEnd.m_z;
-        Vec3f dirNorm = dir;
-        dirNorm.normalize();
-        float angle = nw4r::math::Atan2FIdx(dirNorm.m_x, dirNorm.m_z) * 1.40625f;
+        dir = *m_posWork - m_posEnd;
+        dir.normalize();
+        float angle = nw4r::math::Atan2Deg(dir.m_x, dir.m_z);
         float sine;
         float cosine;
-        nw4r::math::SinCosFIdx(&sine, &cosine, 0.7111111f * ((angle - 45.0f) + 90.0f * randf()));
+        nw4r::math::SinCosDeg(&sine, &cosine, angle - 45.0f + 90.0f * randf());
         float length = 100.0f + 100.0f * randf();
+        m_posEnd.m_x += length * sine;
+        m_posEnd.m_z += length * cosine;
+        dir = m_posEnd - *m_posWork;
         bool near = false;
-        pos = m_posWork;
-        m_posEnd.m_x = m_posEnd.m_x + length * sine;
-        m_posEnd.m_z = m_posEnd.m_z + length * cosine;
-        Vec3f diff;
-        diff.m_x = m_posEnd.m_x - pos->m_x;
-        diff.m_y = m_posEnd.m_y - pos->m_y;
-        diff.m_z = m_posEnd.m_z - pos->m_z;
-        if (metalgearIsNearZero(diff.m_x) && metalgearIsNearZero(diff.m_y) && metalgearIsNearZero(diff.m_z)) {
+        if (metalgearIsNearZero(dir.m_x) && metalgearIsNearZero(dir.m_y) && metalgearIsNearZero(dir.m_z)) {
             near = true;
         }
-        dirNorm = diff;
-        if (!near) {
-            if (metalgearLength(diff) > 100.0f) {
-                dirNorm.normalize();
-                dirNorm.m_x = dirNorm.m_x * 100.0f;
-                dirNorm.m_y = dirNorm.m_y * 100.0f;
-                dirNorm.m_z = dirNorm.m_z * 100.0f;
-                pos = m_posWork;
-                Vec3f end;
-                end.m_x = pos->m_x + dirNorm.m_x;
-                end.m_y = pos->m_y + dirNorm.m_y;
-                end.m_z = pos->m_z + dirNorm.m_z;
-                m_posEnd.m_x = end.m_x;
-                m_posEnd.m_y = end.m_y;
-                m_posEnd.m_z = end.m_z;
-            }
+        if (!near && metalgearLength(dir) > 100.0f) {
+            dir.normalize();
+            dir.m_x *= 100.0f;
+            dir.m_y *= 100.0f;
+            dir.m_z *= 100.0f;
+            m_posEnd = *m_posWork + dir;
         }
     } while (isEnableTgt() == 0);
 }
@@ -689,15 +656,14 @@ void grMetalgearRay::updateActive(float deltaFrame) {
             case 0: {
                 setMotion(3, true, false, &m_frameCount);
                 frame = 0.0f;
-                float r = randf();
+                m_timer = data->unk58 + (data->unk5C - data->unk58) * randf();
                 m_motionEnd = 0;
                 m_seIndex = -1;
-                m_timer = data->unk58 + (data->unk5C - data->unk58) * r;
                 break;
             }
             case 1:
-                m_rot.m_y = m_rot.m_y + 15.0f;
-                if (m_rotNext.m_y + (float)m_turns * 15.0f <= m_rot.m_y || 60.0f <= m_rot.m_y) {
+                m_rot.m_y += 15.0f;
+                if (m_rot.m_y >= m_rotNext.m_y + (float)m_turns * 15.0f || m_rot.m_y >= 60.0f) {
                     m_rot.m_y = m_rotNext.m_y + (float)m_turns * 15.0f;
                     if (m_rot.m_y > 60.0f) {
                         m_rot.m_y = 60.0f;
@@ -708,7 +674,7 @@ void grMetalgearRay::updateActive(float deltaFrame) {
                 }
                 break;
             case 2:
-                m_rot.m_y = m_rot.m_y - 15.0f;
+                m_rot.m_y -= 15.0f;
                 if (m_rot.m_y <= m_rotNext.m_y - (float)m_turns * 15.0f || m_rot.m_y <= -60.0f) {
                     m_rot.m_y = m_rotNext.m_y - (float)m_turns * 15.0f;
                     if (m_rot.m_y < -60.0f) {
@@ -723,53 +689,34 @@ void grMetalgearRay::updateActive(float deltaFrame) {
             case 4:
             case 5:
                 if (m_motionEnd == 1) {
-                    u8 next;
-                    if (data->unk60 <= randf()) {
-                        switch (m_motion) {
-                        case 4:
-                            if (randf() < 0.3f) {
-                                next = 5;
-                            } else {
-                                next = 3;
-                            }
-                            break;
-                        case 3:
-                            if (randf() < 0.7f) {
-                                next = 4;
-                            } else {
-                                next = 5;
-                            }
-                            break;
-                        case 5:
-                            if (randf() < 0.5f) {
-                                next = 3;
-                            } else {
-                                next = 4;
-                            }
-                            break;
-                        }
-                    } else {
-                        if (m_rot.m_y < 60.0f) {
-                            if (-60.0f < m_rot.m_y) {
-                                if (randf() < data->unk64) {
-                                    next = 2;
-                                } else {
-                                    next = 1;
-                                }
-                            } else {
-                                next = 1;
-                            }
+                    if (randf() < data->unk60) {
+                        if (m_rot.m_y >= 60.0f) {
+                            motion = 2;
+                        } else if (m_rot.m_y <= -60.0f) {
+                            motion = 1;
                         } else {
-                            next = 2;
+                            motion = randf() < data->unk64 ? 2 : 1;
                         }
                         m_rotNext.m_x = m_rot.m_x;
                         m_rotNext.m_y = m_rot.m_y;
                         m_rotNext.m_z = m_rot.m_z;
                         m_turns = (int)(randf() * 2.0f + 2.0f);
+                    } else {
+                        switch (m_motion) {
+                        case 3:
+                            motion = randf() < 0.7f ? 4 : 5;
+                            break;
+                        case 4:
+                            motion = randf() < 0.3f ? 5 : 3;
+                            break;
+                        case 5:
+                            motion = randf() < 0.5f ? 3 : 4;
+                            break;
+                        }
                     }
-                    setMotion(next, true, true, &m_frameCount);
+                    setMotion(motion, true, true, &m_frameCount);
                     frame = 0.0f;
-                    switch (next) {
+                    switch (motion) {
                     case 0:
                         m_seIndex = 0;
                         break;
@@ -792,9 +739,8 @@ void grMetalgearRay::updateActive(float deltaFrame) {
                     if (m_seIndex != -1) {
                         m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
                     }
-                    float r = randf();
+                    m_timer = data->unk58 + (data->unk5C - data->unk58) * randf();
                     m_motionEnd = 0;
-                    m_timer = data->unk58 + (data->unk5C - data->unk58) * r;
                 }
                 break;
             }
@@ -912,15 +858,16 @@ void grMetalgearRex::updateActive(float deltaFrame) {
                 setMotion(3, true, false, &m_frameCount);
                 frame = 0.0f;
                 m_seIndex = 2;
-                m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), frame);
-                float r = randf();
+                if (m_seIndex != -1) {
+                    m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
+                }
+                m_timer = data->unk58 + (data->unk5C - data->unk58) * randf();
                 m_motionEnd = 0;
-                m_timer = data->unk58 + (data->unk5C - data->unk58) * r;
                 break;
             }
             case 1:
-                m_rot.m_y = m_rot.m_y + 15.0f;
-                if (m_rotNext.m_y + (float)m_turns * 15.0f <= m_rot.m_y || 60.0f <= m_rot.m_y) {
+                m_rot.m_y += 15.0f;
+                if (m_rot.m_y >= m_rotNext.m_y + (float)m_turns * 15.0f || m_rot.m_y >= 60.0f) {
                     m_rot.m_y = m_rotNext.m_y + (float)m_turns * 15.0f;
                     if (m_rot.m_y > 60.0f) {
                         m_rot.m_y = 60.0f;
@@ -928,11 +875,13 @@ void grMetalgearRex::updateActive(float deltaFrame) {
                     setMotion(3, true, false, &m_frameCount);
                     frame = 0.0f;
                     m_seIndex = 2;
-                    m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), frame);
+                    if (m_seIndex != -1) {
+                        m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
+                    }
                 }
                 break;
             case 2:
-                m_rot.m_y = m_rot.m_y - 15.0f;
+                m_rot.m_y -= 15.0f;
                 if (m_rot.m_y <= m_rotNext.m_y - (float)m_turns * 15.0f || m_rot.m_y <= -60.0f) {
                     m_rot.m_y = m_rotNext.m_y - (float)m_turns * 15.0f;
                     if (m_rot.m_y < -60.0f) {
@@ -941,60 +890,43 @@ void grMetalgearRex::updateActive(float deltaFrame) {
                     setMotion(3, true, false, &m_frameCount);
                     frame = 0.0f;
                     m_seIndex = 2;
-                    m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), frame);
+                    if (m_seIndex != -1) {
+                        m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
+                    }
                 }
                 break;
             case 3:
             case 4:
             case 5:
                 if (m_motionEnd == 1) {
-                    u8 next;
-                    if (data->unk60 <= randf()) {
-                        switch (m_motion) {
-                        case 3:
-                            if (randf() < 0.5f) {
-                                next = 4;
-                            } else {
-                                next = 5;
-                            }
-                            break;
-                        case 4:
-                            if (randf() < 0.5f) {
-                                next = 5;
-                            } else {
-                                next = 3;
-                            }
-                            break;
-                        case 5:
-                            if (randf() < 0.5f) {
-                                next = 3;
-                            } else {
-                                next = 4;
-                            }
-                            break;
-                        }
-                    } else {
-                        if (m_rot.m_y < 60.0f) {
-                            if (-60.0f < m_rot.m_y) {
-                                if (randf() < data->unk64) {
-                                    next = 2;
-                                } else {
-                                    next = 1;
-                                }
-                            } else {
-                                next = 1;
-                            }
+                    if (randf() < data->unk60) {
+                        if (m_rot.m_y >= 60.0f) {
+                            motion = 2;
+                        } else if (m_rot.m_y <= -60.0f) {
+                            motion = 1;
                         } else {
-                            next = 2;
+                            motion = randf() < data->unk64 ? 2 : 1;
                         }
                         m_rotNext.m_x = m_rot.m_x;
                         m_rotNext.m_y = m_rot.m_y;
                         m_rotNext.m_z = m_rot.m_z;
                         m_turns = (int)(randf() * 2.0f + 2.0f);
+                    } else {
+                        switch (m_motion) {
+                        case 3:
+                            motion = randf() < 0.5f ? 4 : 5;
+                            break;
+                        case 4:
+                            motion = randf() < 0.5f ? 5 : 3;
+                            break;
+                        case 5:
+                            motion = randf() < 0.5f ? 3 : 4;
+                            break;
+                        }
                     }
-                    setMotion(next, true, true, &m_frameCount);
+                    setMotion(motion, true, true, &m_frameCount);
                     frame = 0.0f;
-                    switch (next) {
+                    switch (motion) {
                     case 0:
                         m_seIndex = 0;
                         break;
@@ -1017,9 +949,8 @@ void grMetalgearRex::updateActive(float deltaFrame) {
                     if (m_seIndex != -1) {
                         m_sePlayer.playFrame(m_seIndex, getMotionFrame(0), 0.0f);
                     }
-                    float r = randf();
+                    m_timer = data->unk58 + (data->unk5C - data->unk58) * randf();
                     m_motionEnd = 0;
-                    m_timer = data->unk58 + (data->unk5C - data->unk58) * r;
                 }
                 break;
             }

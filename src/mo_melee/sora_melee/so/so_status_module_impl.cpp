@@ -78,10 +78,11 @@ u32 soStatusModuleImpl::getStatusGroundCorrect(int status) {
 }
 
 void soStatusModuleImpl::addRangeUniqProc(soStatusUniqProcess** uniqProcs, u32 numUniqProcs) {
-    if (uniqProcs != 0) {
-        for (s32 i = 0; i < (s32)numUniqProcs; i++) {
-            m_statusUniqProcessArr->push(uniqProcs[i]);
-        }
+    if (uniqProcs == 0 || (s32)numUniqProcs <= 0) {
+        return;
+    }
+    for (s32 i = 0; i < (s32)numUniqProcs; i++) {
+        m_statusUniqProcessArr->push(uniqProcs[i]);
     }
 }
 
@@ -140,13 +141,15 @@ bool soStatusModuleImpl::isCollisionAttackOccer() {
     return m_isCollisionAttackOccer;
 }
 
-bool soStatusModuleImpl::checkTransition(soModuleAccesser* moduleAccesser) {
+// MATCH-ONLY: inline gives the static cache and its guard symbols of their own instead of offsets into the unit's .bss.
+inline bool soStatusModuleImpl::checkTransition(soModuleAccesser* moduleAccesser) {
     s32 target = -1;
     moduleAccesser->getControllerModule().setPrev(0);
-    static soGeneralTermCache cache;
+    static soGeneralTermCache termCache;
+    soGeneralTermCache& cache = termCache;
     cache.clearAll();
-    u16 attr = 0;
-    bool established = m_transitionModule->checkEstablish(moduleAccesser, (u32*)&target, -1, &attr, &cache) == 1;
+    soTransitionTerm::AttributeFlag attr(0);
+    bool established = m_transitionModule->checkEstablish(moduleAccesser, (u32*)&target, -1, &attr.m_mask, &cache) == 1;
     if (established) {
         if (target <= -1) {
             return false;
@@ -160,20 +163,21 @@ bool soStatusModuleImpl::checkTransition(soModuleAccesser* moduleAccesser) {
         changeStatusRequest(target, moduleAccesser);
         return true;
     }
+    s32 status;
     s32 logNum = moduleAccesser->getControllerModule().getLogNum();
     if (logNum > 0) {
         target = -1;
         for (s32 i = logNum; i > 0; i--) {
             cache.clearController();
             moduleAccesser->getControllerModule().setPrev(i);
-            attr = 1;
-            bool loopEstablished = m_transitionModule->checkEstablish(moduleAccesser, (u32*)&target, -1, &attr, &cache) == 1;
+            soTransitionTerm::AttributeFlag attr(1);
+            bool loopEstablished = m_transitionModule->checkEstablish(moduleAccesser, (u32*)&target, -1, &attr.m_mask, &cache) == 1;
             if (loopEstablished) {
                 bool precede = true;
                 if (target <= -1) {
                     return false;
                 }
-                s32 status = m_statusKind;
+                status = m_statusKind;
                 if (status >= 0 && status < m_statusUniqProcessArr->size()) {
                     soStatusUniqProcess* proc = m_statusUniqProcessArr->at(status);
                     if (proc != 0) {
@@ -203,7 +207,7 @@ static inline acCmdArg makeCmdArg(const acCmdArgConv* conv) {
 }
 
 bool soStatusModuleImpl::notifyEventAnimCmd(acAnimCmd* animCmd, soModuleAccesser* moduleAccesser, s32 unk3) {
-    s32 group = animCmd->getGroup();
+    s8 group = animCmd->getGroup();
     if (!isObserv(group)) {
         return false;
     }
@@ -228,18 +232,25 @@ bool soStatusModuleImpl::notifyEventAnimCmd(acAnimCmd* animCmd, soModuleAccesser
     case 12:
     case 14: {
         u8 option = animCmd->getOption();
-        soArrayContractibleTable<const acCmdArgConv> args = animCmd->getArgList();
-        return m_transitionModule->notifyEventAnimCmd(kCommandKinds[animCmd->getType()], *(soArrayContractibleTable<acCmdArgConv>*)&args, &option, moduleAccesser);
+        return m_transitionModule->notifyEventAnimCmd(kCommandKinds[animCmd->getType()], animCmd->getArgList(), &option, moduleAccesser);
     }
     case 13: {
-        soArrayContractibleTable<const acCmdArgConv> args = animCmd->getArgList();
-        const soArrayFixed<const acCmdArgConv>& argBase = args;
-        acCmdArg arg2 = makeCmdArg(&argBase.at(0));
+        acCmdArg arg2 = makeCmdArg(&static_cast<const soArrayFixed<const acCmdArgConv>&>(animCmd->getArgList()).at(0));
         m_nextStatusKind = arg2.getIntData();
         return true;
     }
     }
     return false;
+}
+
+// HYPOTHESIS: the presenter side of soStatusEventObserver::notifyEventChangeStatus, inlined into changeStatus.
+static inline void notifyEventChangeStatus(soEventPresenter<soStatusEventObserver>& presenter, int statusKind, const s32& prevStatusKind,
+                                           const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    soInstanceManagerFullProperty<soStatusEventObserver*>* list = presenter.getObserverList();
+    s32 num = list->size();
+    for (s32 i = 0; i < num; i++) {
+        list->atIndex(i)->notifyEventChangeStatus(statusKind, prevStatusKind, statusData, moduleAccesser);
+    }
 }
 
 void soStatusModuleImpl::changeStatus(int status, soModuleAccesser* moduleAccesser) {
@@ -251,7 +262,7 @@ void soStatusModuleImpl::changeStatus(int status, soModuleAccesser* moduleAccess
         return;
     }
     moduleAccesser->getSlowModule().resetSkip();
-    s32 prevStatus = m_statusKind;
+    const s32 prevStatus = m_statusKind;
     s32 prevStatusKind = m_statusKind;
     if (prevStatusKind >= 0 && prevStatusKind < m_statusUniqProcessArr->size()) {
         soStatusUniqProcess* proc = m_statusUniqProcessArr->at(prevStatusKind);
@@ -259,35 +270,31 @@ void soStatusModuleImpl::changeStatus(int status, soModuleAccesser* moduleAccess
             proc->exitStatus(moduleAccesser, status);
         }
     }
-    soArray<s32>* history = *m_statusHistory;
-    if (history->isFull() == true) {
-        history->pop();
+    // MATCH-ONLY: the reference makes the compiler colour the pointer before the named locals.
+    soArray<s32>** const& history = static_cast<soArray<s32>**>(m_statusHistory);
+    if ((*history)->isFull() == true) {
+        (*history)->pop();
     }
-    history->unshift(prevStatus);
+    (*history)->unshift(prevStatus);
     m_statusKind = status;
     m_isChanged = true;
     m_transitionModule->clearTransitionTermAll(0);
     if (m_statusKind >= 0) {
-        const soStatusData& statusData = m_statusDataArr->at(status);
-        soInstanceManagerFullProperty<soStatusEventObserver*>* list = getObserverList();
-        s32 num = list->size();
-        s32 newStatus = m_statusKind;
-        for (s32 i = 0; i < num; i++) {
-            soStatusEventObserver* observer = list->atIndexFast(i);
-            observer->notifyEventChangeStatus(newStatus, prevStatus, (const soStatusData*)&statusData, moduleAccesser);
+        notifyEventChangeStatus(*this, m_statusKind, prevStatus, &m_statusDataArr->at(status), moduleAccesser);
+        succeedStatusWork(&m_statusDataArr->at(status));
+        s32 newKind = m_statusKind;
+        if (newKind >= 0 && newKind < m_statusUniqProcessArr->size()) {
+            soStatusUniqProcess* proc = m_statusUniqProcessArr->at(newKind);
+            if (proc != 0) {
+                proc->initStatus(moduleAccesser);
+            }
         }
+        m_isCollisionAttackOccer = false;
+        moduleAccesser->getAnimCmdModule().interpretCmd(moduleAccesser, soAttributeFlag(5), 0.0f);
+        checkTransition(moduleAccesser);
+    } else {
+        m_generalWork->clearWorkAll();
     }
-    succeedStatusWork(&m_statusDataArr->at(status));
-    s32 newKind = m_statusKind;
-    if (newKind >= 0 && newKind < m_statusUniqProcessArr->size()) {
-        soStatusUniqProcess* proc = m_statusUniqProcessArr->at(newKind);
-        if (proc != 0) {
-            proc->initStatus(moduleAccesser);
-        }
-    }
-    m_isCollisionAttackOccer = false;
-    moduleAccesser->getAnimCmdModule().interpretCmd(moduleAccesser, soAttributeFlag(5), 0.0f);
-    checkTransition(moduleAccesser);
 }
 
 soStatusModuleImpl::~soStatusModuleImpl() { }
@@ -487,18 +494,3 @@ void soStatusModuleImpl::processFixPosition(soModuleAccesser* moduleAccesser, bo
 void soStatusModuleImpl::changeStatusForce(int status, soModuleAccesser* moduleAccesser) {
     changeStatusSub(this, status, moduleAccesser);
 }
-
-// TODO: clean up, give variables real names
-namespace jj_73C10 {
-extern "C" {
-void __dl__FPv(void* p);
-
-void* fn_27_73C10(void* p, int n) {
-    if (p != 0 && n > 0) {
-        __dl__FPv(p);
-    }
-    return p;
-}
-}
-}
-

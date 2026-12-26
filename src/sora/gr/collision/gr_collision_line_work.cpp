@@ -26,10 +26,9 @@ void grCollCollection::reset() {
     m_lineWorks.m_num = 0;
 }
 
-// MATCH-ONLY: the original passes the unextended 32-bit loop counters to these two (every caller in the dol does), so the index
-// parameters of grCollision::getJoint / getLine1 are probably not u16; the stand-ins keep the symbols of the members.
+// MATCH-ONLY: the original passes the unextended 32-bit loop counter (every caller in the dol does), so the index parameter of
+// grCollision::getJoint is probably not u16; the stand-in keeps the symbol of the member.
 extern "C" grCollisionJoint* getJoint__11grCollisionFUl(grCollision* collision, u32 index);
-extern "C" grCollisionLine* getLine1__11grCollisionFUs(grCollision* collision, u32 index);
 
 // The componentwise minimum and maximum of two pairs, written to out (min first, then max).
 // BYTES: paired-single asm, see mt/mt_ps_minmax.h.
@@ -77,7 +76,7 @@ bool grCollCollection::addSegment(grCollision* collision) {
             u32 lineLen = joint->m_lineLen;
             if (joint->m_aabBox.checkIntersect1(m_aabb)) {
                 for (u32 index = lineStart; index < lineStart + lineLen; index++) {
-                    grCollisionLine* line = getLine1__11grCollisionFUs(collision, index);
+                    grCollisionLine* line = collision->getLine1(index);
                     u16 attr = *(u16*)((char*)line + 0x10);
                     if ((attr & m_unk10) == 0 && (line->m_unkE & categoryBits) != 0) {
                         grCollSegmentEx segment;

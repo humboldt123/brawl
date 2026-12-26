@@ -1,12 +1,26 @@
+#define NW4R_G3D_RES_GEN_MODE // opt-in: ScnMdl::CopiedMatAccess::GetResGenModeEx and ResGenMode
+
+#include <cstdio>
+#include <ef/ef_screen.h>
+#include <gf/gf_archive.h>
+#include <gf/gf_pad_system.h>
+#include <gf/gf_task.h>
+#include <gm/gm_global.h>
+#include <it/it_manager.h>
 #include <mu/adv/mu_adv_game_over.h>
 #include <mu/menu.h>
+#include <mu/mu_msg.h>
+#include <mu/mu_object.h>
 #include <mu/mu_resource_loader.h>
+#include <nw4r/g3d/g3d_obj.h>
+#include <snd/snd_system.h>
 #include <sr/sr_common.h>
+#include <stdio.h>
+#include <string.h>
 #include <ty/ty_fig_listmng.h>
 #include <ty/ty_seal_listmng.h>
 #include <types.h>
-
-// Tells whether the pack of the scene module is read (scResourceLoader of the scene module).
+#include <ut/ut_list.h>
 
 extern "C" muAdvGameOverTask* fn_33_44(muAdvGameOverTask* task,
         const muAdvGameOverTaskParam* param);
@@ -20,62 +34,6 @@ muAdvGameOverTask* muAdvGameOverTask::create(const muAdvGameOverTaskParam* param
     return task;
 }
 
-// The lists of the stickers and of the trophies are loaded.
-bool muAdvGameOverTask::preLoad() {
-    bool loaded = false;
-    if (unk280->isLoadFinish()) {
-        if (unk27C->isLoadFinish()) {
-            loaded = true;
-        }
-    }
-    return loaded;
-}
-
-bool muAdvGameOverTask::checkLoadFinish() const {
-    bool loaded = false;
-    if (unk3F4->isLoaded()) {
-        if (muMenu::isLoadFinishMenuSound()) {
-            loaded = true;
-        }
-    }
-    return loaded;
-}
-
-// What the screen was left with: the entry the cursor was on (the continue entry counts as 4 or 5 when it cannot be
-// used).
-s32 muAdvGameOverTask::getSelection() const {
-    s32 selection = unk234[unk22C];
-    if (selection == 1) {
-        if (unk1B0 == 0) {
-            selection = 5;
-        } else {
-            muAdvGameOverObj* obj = unk2BC;
-            if (obj != NULL) {
-                if (obj->unk1AC == 1) {
-                    selection = 5;
-                    if (obj->unk1B4 == 0) {
-                        selection = 4;
-                    }
-                }
-            }
-        }
-    }
-    return selection;
-}
-
-#include <gm/gm_global.h>
-#include <mu/mu_msg.h>
-#include <it/it_manager.h>
-#include <nw4r/g3d/g3d_obj.h>
-#include <gf/gf_task.h>
-#include <gf/gf_archive.h>
-#include <cstdio>
-#include <ut/ut_list.h>
-#include <mu/mu_object.h>
-#include <snd/snd_system.h>
-#include <string.h>
-#include <stdio.h>
-#include <gf/gf_pad_system.h>
 // TODO: clean up, give variables real names
 namespace jj_44 {
 
@@ -83,8 +41,6 @@ namespace jj_44 {
 typedef adList<u32, Heaps::MenuInstance> FigureList;
 
 extern "C" {
-extern char lbl_33_data_0[];
-extern char lbl_33_data_10[];
 extern char lbl_33_data_164[];
 
 void fn_33_45C(void*);
@@ -106,7 +62,7 @@ extern "C" void* fn_33_44(void* arg0, const muAdvGameOverTaskParam* args) {
     FigureList* it3;
     char* p = (char*)arg0;
 
-    __ct__Q27utility12StandardMenuFPCciQ25Heaps8HeapType(p, lbl_33_data_0, (u8)args->unk4, 0x2A);
+    __ct__Q27utility12StandardMenuFPCciQ25Heaps8HeapType(p, "muAdvGameOver", (u8)args->unk4, 0x2A);
 
     u32 heap = args->unk4;
     *(u32*)(p + 0x1AC) = 0;
@@ -139,7 +95,7 @@ extern "C" void* fn_33_44(void* arg0, const muAdvGameOverTaskParam* args) {
     *(u32*)(p + 0x3F4) = 0;
     p[0x7C] = 0;
 
-    strcat(p + 0x7C, lbl_33_data_10);
+    strcat(p + 0x7C, "/menu/defaultcamera/MenAdvOver");
     memset(p + 0x234, 0, 4);
 
     *(u32*)(p + 0x284) = 0;
@@ -321,11 +277,6 @@ void* fn_33_45C(void* self) {
 namespace jj_528 {
 typedef unsigned char u8;
 
-struct gfFileIOHandle {
-    void release();
-    ~gfFileIOHandle();
-};
-
 struct GameOverObject {
     u8 pad0[8];
     void* node;
@@ -369,11 +320,6 @@ extern "C" GameOverObject* fn_33_528(GameOverObject* self, int deleting) {
 namespace jj_5E8 {
 typedef unsigned char u8;
 typedef unsigned int u32;
-
-struct gfFileIOHandle {
-    void release();
-    ~gfFileIOHandle();
-};
 
 struct Sub {
     u8 pad0[8];
@@ -544,17 +490,26 @@ void* fn_33_708(u8* object, int deleting) {
 }
 }
 
+// The lists of the stickers and of the trophies are loaded.
+bool muAdvGameOverTask::preLoad() {
+    bool loaded = false;
+    if (unk280->isLoadFinish()) {
+        if (unk27C->isLoadFinish()) {
+            loaded = true;
+        }
+    }
+    return loaded;
+}
+
 // TODO: clean up, give variables real names
 namespace jj_9F0 {
 extern "C" {
 void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
 void* __ct__9gfArchiveFv(void*);
-void fn_1_3C68(void*, int, void*, void*, int);
+void fn_1_3C68(void*, int, const void*, void*, int);
 void clear__Q27utility8AutoFileFv(void*);
 void request__Q27utility8AutoFileFPCcQ25Heaps8HeapTypei(void*, const void*, int, int);
 void loadMenuSound__6muMenuFv(void);
-extern char lbl_33_data_30[];
-extern char lbl_33_data_4C[];
 extern utList lbl_8049E550;
 }
 struct FigMenuData { unsigned int fields[7]; bool flag1 : 1; bool flag2 : 1; bool flag3 : 1; unsigned char other : 5; };
@@ -570,14 +525,14 @@ extern "C" void fn_33_9F0(char* self) {
         fields->flag1 = false; fields->flag2 = false; fields->fields[6] = 0; fields->fields[5] = 0xFF; fields->flag3 = false;
     }
     *(void**)(self + 0x3F4) = obj;
-    fn_1_3C68(obj, 0x2A, lbl_33_data_30, *(void**)(self + 0x3F0), 0x7D000);
+    fn_1_3C68(obj, 0x2A, "menu2/sc_adv_gameover.pac", *(void**)(self + 0x3F0), 0x7D000);
     pa = self; pc = self + 0x2C0; pb = self; pd = (utListNode*)(self + 0x2C4); i = 0; zero = 0;
     for (; i < 3U; i++, pa += 4, pc += 0x34, pb += 0x34, pd = (utListNode*)((char*)pd + 0x34)) {
         if (i < *(int*)(self + 0x1C4)) {
             tyFigListDataManager* manager = *(tyFigListDataManager**)(self + 0x27C);
             unsigned int id = *(unsigned int*)(pa + 0x1B8);
             tyFigListData* data = manager->getFigDataId(id);
-            sprintf(buf, lbl_33_data_4C, data->name);
+            sprintf(buf, "/toy/fig/%s.brres", data->name);
             clear__Q27utility8AutoFileFv(pc + 0x14);
             *(int*)(pb + 0x2C0) = zero;
             *(unsigned char*)(pb + 0x2EC) = zero;
@@ -588,335 +543,371 @@ extern "C" void fn_33_9F0(char* self) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_B94 {
-extern "C" {
-extern char lbl_33_data_60[];
-extern int lbl_33_data_C0[3];
-extern char lbl_33_data_3E0[];
-extern char lbl_33_data_3E4[];
-void Init__Q34nw4r3g3d7ResFileFPv(u32* resFile);
+bool muAdvGameOverTask::checkLoadFinish() const {
+    bool loaded = false;
+    if (unk3F4->isLoaded()) {
+        if (muMenu::isLoadFinishMenuSound()) {
+            loaded = true;
+        }
+    }
+    return loaded;
 }
-struct Name { char s[65]; };
-struct Values { int v[3]; };
-// HYPOTHESIS: the names of the fields; the files that the models of the menu come from, the model, and the option that is
-// selected.
-struct Self {
-    char pad0[0x22C];
-    int selection;                  // 0x22C
-    int pad230;
-    int options[3];                 // 0x234
-    char pad240[8];
-    u32 resFile0;                   // 0x248
-    u32 resFile1;                   // 0x24C
-    u32 resFile2;                   // 0x250 (never initialised here)
-    u32 resFile3;                   // 0x254
-    u32 resFile4;                   // 0x258
-    MuObject* panel;                // 0x25C
-    char pad260[0x3F0 - 0x260];
-    gfArchive* archive;             // 0x3F0
+
+// muMenuController::getPadStatus(merge...): the pad status of the pads of the controller, merged (main.dol, no name).
+extern "C" gfPadStatus fn_800B9F90(muMenuController* controller, int unk);
+
+// What IfRewardListTask::create (main.dol, no name) makes the list of the rewards from (as in mu_adv_result.cpp).
+struct muAdvGameOverListDesc {
+    void* m_resFileMenu;                    // 0x00
+    void* m_resFileSeal;                    // 0x04
+    const char* m_name;                     // 0x08
+    int m_priority;                         // 0x0C
+    tyFigListDataManager* m_figMng;         // 0x10
+    tySealListDataManager* m_sealMng;       // 0x14
+    void* m_msgData;                        // 0x18
+    int m_unk1C;                            // 0x1C
+    u8 m_padNo;                             // 0x20
+    void* m_texts[3];                       // 0x24
+};
+extern "C" IfRewardListTask* fn_800F7CCC(muAdvGameOverListDesc* desc, Heaps::HeapType heap, Heaps::HeapType resHeap);
+
+// BYTES: the original copies these tables to its stack from .data (a local array initializer would be in .rodata).
+template <int N>
+struct muAdvGameOverWords {
+    s32 m_words[N];
 };
 
-extern "C" void fn_33_B94(Self* self) {
+// What the dialog is made from (fn_33_2AE0 copies it).
+struct muAdvSaveDialogParam {
+    s32 m_padNo;                            // 0x00
+    void* m_cameraRes;                      // 0x04
+    void* m_resFile;                        // 0x08
+    void* m_msgData;                        // 0x0C
+    s32 m_msgs[3];                          // 0x10
+    u8 m_unk1C;                             // 0x1C
+};
+extern "C" muAdvSaveDialogTask* fn_33_2AE0(const muAdvSaveDialogParam* param);
+
+// A name that is put together from a text and numbers; each step works on a copy (as in mu_vc_trial.cpp).
+template <int N>
+struct muVCTrialName {
+    char m_str[N];
+
+    muVCTrialName(const char* str) {
+        m_str[0] = '\0';
+        strcat(m_str, str);
+    }
+    // The name with the separator before the number of an animation.
+    muVCTrialName separated() const {
+        muVCTrialName name = *this;
+        strcat(name.m_str, "__");
+        return name;
+    }
+    // The name with a number appended.
+    friend muVCTrialName operator+(muVCTrialName name, const int& no) {
+        sprintf(name.m_str + strlen(name.m_str), "%d", no);
+        return name;
+    }
+};
+
+// The name of the model of an object (from the resource of the model), which the names of its animations start with.
+static inline const char* getMdlName(MuObject* object) {
+    nw4r::g3d::ResMdl mdl = object->m_resMdl;
+    const nw4r::g3d::ResMdlData& data = mdl.ref();
+    return data.m_toName != 0 ? (const char*)&data + data.m_toName : NULL;
+}
+
+// Each sets an animation of an object by its number: the name is the name of the model, the separator and the number.
+static inline void setVisAnim(MuObject* object, int no) {
+    object->changeVisAnimNIf((muVCTrialName<65>(getMdlName(object)).separated() + no).m_str);
+}
+static inline void setClrAnim(MuObject* object, int no) {
+    object->changeClrAnimNIf((muVCTrialName<65>(getMdlName(object)).separated() + no).m_str);
+}
+static inline void setNodeAnim(MuObject* object, int no) {
+    object->changeNodeAnimNIf((muVCTrialName<65>(getMdlName(object)).separated() + no).m_str);
+}
+
+extern muAdvSaveDialogParam lbl_33_data_A0;     // what openSaveDialog starts from
+extern muAdvGameOverWords<3> lbl_33_data_C0;    // the color animation of the menu for each thing that an entry does
+
+// Shows the entry that the cursor is on (the colors of the menu are its animations).
+static inline void setCursorAnim(muAdvGameOverTask* task, int cursor) {
+    MuObject* menu = task->unk25C.get();
+    muAdvGameOverWords<3> anims = lbl_33_data_C0;
+    setClrAnim(menu, anims.m_words[task->unk234[cursor]]);
+}
+
+void muAdvGameOverTask::createModel() {
     gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-    self->resFile0 = reinterpret_cast<u32>(self->archive->getData(0, static_cast<ARCNodeType>(1), 0, 0xFFFE));
-    Init__Q34nw4r3g3d7ResFileFPv(&self->resFile0);
-    self->resFile1 = reinterpret_cast<u32>(self->archive->getData(0, static_cast<ARCNodeType>(1), 1, 0xFFFE));
-    Init__Q34nw4r3g3d7ResFileFPv(&self->resFile1);
-    self->resFile2 = reinterpret_cast<u32>(self->archive->getData(0, static_cast<ARCNodeType>(1), 2, 0xFFFE));
-    self->resFile3 = reinterpret_cast<u32>(self->archive->getData(0, static_cast<ARCNodeType>(1), 3, 0xFFFE));
-    Init__Q34nw4r3g3d7ResFileFPv(&self->resFile3);
-    self->resFile4 = reinterpret_cast<u32>(self->archive->getData(0, static_cast<ARCNodeType>(1), 4, 0xFFFE));
-    Init__Q34nw4r3g3d7ResFileFPv(&self->resFile4);
-    MuObject* created = MuObject::create(reinterpret_cast<nw4r::g3d::ResFile*>(&self->resFile0), lbl_33_data_60, 10, NULL, Heaps::MenuInstance);
-    if (self->panel != created) {
-        delete self->panel;
-        self->panel = created;
-    }
-    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(self->panel->m_sceneModel));
-    MuObject* obj = self->panel;
-    Values values = *reinterpret_cast<Values*>(lbl_33_data_C0);
-    int value = values.v[self->options[0]];
-    char* mdl = *reinterpret_cast<char**>(reinterpret_cast<char*>(obj) + 8);
-    int off = *reinterpret_cast<int*>(mdl + 0x3C);
-    const char* src = off ? mdl + off : 0;
-    Name n4; Name n3; Name n2; Name n1;
-    n1.s[0] = 0;
-    strcat(n1.s, src);
-    n2 = n1;
-    strcat(n2.s, lbl_33_data_3E4);
-    n3 = n2;
-    sprintf(n3.s + strlen(n3.s), lbl_33_data_3E0, value);
-    n4 = n3;
-    obj->changeClrAnimNIf(n4.s);
-    self->selection = 0;
-    (*reinterpret_cast<float**>(reinterpret_cast<u8*>(g_GameGlobal) + 0x44))[1] = 1.0f;
-    (*reinterpret_cast<float**>(reinterpret_cast<u8*>(g_GameGlobal) + 0x44))[2] = 1.0f;
-}
+    unk248 = nw4r::g3d::ResFile(unk3F0->getData(0, static_cast<ARCNodeType>(1), 0, 0xFFFE));
+    nw4r::g3d::ResFile::Init(&unk248);
+    unk24C = nw4r::g3d::ResFile(unk3F0->getData(0, static_cast<ARCNodeType>(1), 1, 0xFFFE));
+    nw4r::g3d::ResFile::Init(&unk24C);
+    unk250 = unk3F0->getData(0, static_cast<ARCNodeType>(1), 2, 0xFFFE);
+    unk254 = nw4r::g3d::ResFile(unk3F0->getData(0, static_cast<ARCNodeType>(1), 3, 0xFFFE));
+    nw4r::g3d::ResFile::Init(&unk254);
+    unk258 = nw4r::g3d::ResFile(unk3F0->getData(0, static_cast<ARCNodeType>(1), 4, 0xFFFE));
+    nw4r::g3d::ResFile::Init(&unk258);
+    unk25C.reset(MuObject::create(&unk248, "MenAdvOver0001_TopN", 10, NULL, Heaps::MenuInstance));
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, unk25C->m_sceneModel);
+    setCursorAnim(this, 0);
+    unk22C = 0;
+    // HYPOTHESIS: the two volumes of the game record that the game over screen turns up again.
+    (*(float**)((u8*)g_GameGlobal + 0x44))[1] = 1.0f;
+    (*(float**)((u8*)g_GameGlobal + 0x44))[2] = 1.0f;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_E4C {
-extern "C" void fn_33_E50(void);
-
-extern "C" void fn_33_E4C(void) {
-    fn_33_E50();
-}
+static inline MuObject* getModel(muAdvGameOverTask* task, u32 no) {
+    return task->unk35C[no];
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1B3C {
-struct Provider {
-    virtual int m1();
-    virtual void m2();
-    virtual void m3();
-    virtual void m4();
-    virtual int m5();
-    virtual void m6();
-    virtual void m7();
-};
-
-struct Param {
-    u32 w0, w4, w8, wC, w10, w14, w18, w1C;
-    u8 port;
-    u8 pad[3];
-    void* p1;
-    void* p2;
-    void* p3;
-};
-
-struct Pair {
-    union {
-        bool flag;
-        u32 word;
-    } a;
-    u32 b;
-};
-
-struct Adv {
-    char pad[0x4928];
-    u32 a;
-    u32 b;
-};
-
-struct Global {
-    char pad[0x30];
-    Adv* adv;
-};
-
-struct Self {
-    char pad0[0x220];
-    Provider* a;
-    Provider* b;
-    Provider* c;
-    char pad1[0x248 - 0x22C];
-    u32 f248;
-    char pad2[4];
-    u32 f250;
-    u32 f254;
-    char pad3[8];
-    void* work;
-    char pad4[0x27C - 0x264];
-    u32 f27C;
-    u32 f280;
-    char pad5[0x3F0 - 0x284];
-    void* f3F0;
-};
-
-extern "C" {
-extern const Param lbl_33_rodata_18;
-extern Global* g_GameGlobal;
-extern u8 lbl_33_data_3C8[];
-extern u8 lbl_33_data_3D4[];
-extern u8 lbl_33_data_3DC[];
-void* getData__9gfArchiveFi11ARCNodeTypeiUs(void*, int, int, int, u16);
-void* fn_800F7CCC(Param*, int, int);
-void add__16IfRewardListTaskFUliPQ216IfRewardListTask5EntryUlPUsPCc(void*, int, int, void*, int, void*, void*);
-void exit__6gfTaskFv(void*);
-
-void fn_33_1B3C(Self* self) {
-    Param param = lbl_33_rodata_18;
-    param.w0 = self->f248;
-    param.w4 = self->f254;
-    param.w10 = self->f27C;
-    param.w14 = self->f280;
-    param.w18 = self->f250;
-
-    Pair fallback;
-    Pair value;
-    Pair copy;
-
-    Adv* adv = g_GameGlobal->adv;
-    if (adv) {
-        value.a.word = adv->a;
-        value.b = adv->b;
+// Starts an animation of the scene; number 2 has no animation, the screen only fades to white.
+static inline void setSceneAnim(muAdvGameOverTask* task, int no) {
+    task->unk3DC = no;
+    if (no == 2) {
+        task->unk3E4 = 20.0f;
+        GXColor white = { 0xFF, 0xFF, 0xFF, 0xFF };
+        g_efScreen->requestFill(20.0f, 8, 0, &white);
     } else {
-        fallback.a.flag = false;
-        fallback.b = -1;
-        value = fallback;
-    }
-
-    copy = value;
-    param.port = copy.b;
-    param.p1 = getData__9gfArchiveFi11ARCNodeTypeiUs(self->f3F0, 0, 1, 5, (u16)0xFFFE);
-    param.p2 = getData__9gfArchiveFi11ARCNodeTypeiUs(self->f3F0, 0, 1, 6, (u16)0xFFFE);
-    param.p3 = getData__9gfArchiveFi11ARCNodeTypeiUs(self->f3F0, 0, 1, 7, (u16)0xFFFE);
-
-    void* w = fn_800F7CCC(&param, 0x2A, 0x2B);
-    if (self->work != 0) {
-        exit__6gfTaskFv(self->work);
-    }
-    self->work = w;
-
-    if (self->a != 0) {
-        for (int i = 0; i < self->a->m1(); ) {
-            int id = self->a->m5();
-            add__16IfRewardListTaskFUliPQ216IfRewardListTask5EntryUlPUsPCc(self->work, id, 1, (char*)self->work + 0x3A4, 0x400, (char*)self->work + 0x13A4, lbl_33_data_3C8);
-            i++;
-            self->a->m7();
-        }
-    }
-    if (self->b != 0) {
-        for (int i = 0; i < self->b->m1(); ) {
-            int id = self->b->m5();
-            add__16IfRewardListTaskFUliPQ216IfRewardListTask5EntryUlPUsPCc(self->work, id, 1, (char*)self->work + 0x13A6, 0x400, (char*)self->work + 0x23A6, lbl_33_data_3D4);
-            i++;
-            self->b->m7();
-        }
-    }
-    if (self->c != 0) {
-        for (int i = 0; i < self->c->m1(); ) {
-            int id = self->c->m5();
-            add__16IfRewardListTaskFUliPQ216IfRewardListTask5EntryUlPUsPCc(self->work, id, 1, (char*)self->work + 0x23A8, 0x100, (char*)self->work + 0x27A8, lbl_33_data_3DC);
-            i++;
-            self->c->m7();
-        }
+        MuObject* object = getModel(task, 0);
+        char name[0x20];
+        sprintf(name, "MenAdvOver0000_TopN__%d", no);
+        object->changeAnimN(name);
+        object->setFrame(0.0f);
+        object->m_modelAnim->setUpdateRate(1.0f);
+        task->unk3E0 = object->getNodeAnimLength() - 1;
     }
 }
-}
+
+// The frame of the animation of the scene.
+static inline int getSceneFrame(muAdvGameOverTask* task) {
+    return task->unk35C[0]->m_modelAnim->m_anmObjChrRes->GetFrame();
 }
 
-// TODO: clean up, give variables real names
-namespace jj_2100 {
+static inline bool isSceneAnimEnd(muAdvGameOverTask* task) {
+    if (task->unk3DC == 2) {
+        task->unk3E4 -= g_GameGlobal->getGameFrameDelta();
+        if (task->unk3E4 <= 0.0f) {
+            return true;
+        }
+        return false;
+    }
+    int frame = getSceneFrame(task);
+    return frame == task->unk3E0;
+}
+
+// Opens the dialog that asks if the game is saved.
+static inline void openSaveDialog(muAdvGameOverTask* task, int msg) {
+    muAdvSaveDialogParam param = lbl_33_data_A0;
+    param.m_padNo = task->unk1B4;
+    param.m_cameraRes = task->m_cameraRes.ptr();
+    param.m_resFile = task->unk24C.ptr();
+    param.m_msgData = task->unk250;
+    param.m_msgs[0] = msg;
+    task->unk2BC.reset(fn_33_2AE0(&param));
+}
+
+// BYTES: the flag is returned in a struct; as a plain bool it gets another register.
+struct muAdvSaveDialogState {
+    bool m_isOpen;
+};
+static inline muAdvSaveDialogState getSaveDialogState(muAdvGameOverTask* task) {
+    muAdvSaveDialogState state;
+    state.m_isOpen = false;
+    if (task->unk2BC.get() != NULL && task->unk2BC->unk1AC == 0) {
+        state.m_isOpen = true;
+    }
+    return state;
+}
+
+// BYTES: read through a const view, so that getSelection() uses the same load.
+static inline bool canContinue(const muAdvGameOverTask* task) {
+    return task->unk1B0;
+}
+
+void muAdvGameOverTask::update() {
+    controllProc();
+}
+
+// HYPOTHESIS: the original is a coroutine whose states are source lines.
+void muAdvGameOverTask::controllProc() {
+    switch (unk3D8) {
+    case 0:
+        unk3D8 = 0x195;
+    case 0x195:
+        initRewardList();
+        unk3D8 = 0x19A;
+        break;
+    case 0x19A:
+        if (unk1F0 > 0 && !unk260->isLoadFinish()) {
+            break;
+        }
+        mainStepDataSetInit();
+        g_sndSystem->playBGM(0x2863, 0, true);
+        unk3D8 = 0x1A7;
+        break;
+    case 0x1A7:
+        if (!isSceneAnimEnd(this)) {
+            updateDropFigure();
+            break;
+        }
+        setVisAnim(unk25C.get(), 0);
+        unk25C->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+        unk25C->setFrameVisible(static_cast<int>(unk240 == 2));
+        setNodeAnim(unk25C.get(), 0);
+        unk230 = unk25C->getNodeAnimLength();
+        g_sndSystem->playSEwithFixEffect(static_cast<SndID>(0x1FFF), 1.0f, 1.0f);
+        unk3D8 = 0x1B9;
+        break;
+    case 0x1B9:
+        if (--unk230 > 0) {
+            break;
+        }
+    select:
+        unk3D8 = 0x1C0;
+        break;
+    case 0x1C0:
+        if (!moveCursor()) {
+            break;
+        }
+        unk3D8 = 0x1C6;
+        break;
+    case 0x1C6:
+        if (getSaveDialogState(this).m_isOpen) {
+            break;
+        }
+        if (unk2BC.get() != NULL && unk2BC->unk1B4 != 0) {
+            unk2BC.reset(NULL);
+            goto select;
+        }
+        unk2BC.reset(NULL);
+        setNodeAnim(unk25C.get(), 1);
+        unk230 = unk25C->getNodeAnimLength();
+        unk3D8 = 0x1DA;
+        break;
+    case 0x1DA:
+        if (--unk230 > 0) {
+            break;
+        }
+        if (!unk260->isLoadFinish()) {
+            break;
+        }
+        if (canContinue(this) && getSelection() != 0) {
+            if (unk220->count() + unk224->count() + unk228->count() != 0) {
+                unk260->show();
+            }
+        }
+        unk3D8 = 0x1ED;
+        break;
+    case 0x1ED:
+        if (unk260->unk100) {
+            break;
+        }
+        if (getSelection() == 0) {
+            setSceneAnim(this, 1);
+        } else if (getSelection() == 2) {
+            setSceneAnim(this, 2);
+        } else {
+            setSceneAnim(this, 3);
+            g_sndSystem->playBGM(0x2864, 0, true);
+            unk3EC = 0;
+        }
+        unk3D8 = 0x208;
+        break;
+    case 0x208:
+        if (!isSceneAnimEnd(this)) {
+            if (++unk3EC == 0x78) {
+                g_sndSystem->playSEwithFixEffect(static_cast<SndID>(0x2000), 1.0f, 1.0f);
+            }
+            if (getSelection() == 0 && getSceneFrame(this) == 0xD) {
+                g_sndSystem->playSE(static_cast<SndID>(0x228F), -1, 0, 0, -1);
+            }
+            break;
+        }
+        if (getSelection() != 1) {
+            goto end;
+        }
+        unk3EC = 0;
+        unk3D8 = 0x225;
+        break;
+    case 0x225:
+        if (++unk3EC < 0x3C) {
+            break;
+        }
+        openSaveDialog(this, 0);
+        unk3D8 = 0x22D;
+        break;
+    case 0x22D:
+        if (getSaveDialogState(this).m_isOpen) {
+            break;
+        }
+    end:
+        unk3D8 = 0x236;
+        break;
+    case 0x236:
+        if (unk3DC == 3 && isSceneAnimEnd(this)) {
+            setSceneAnim(this, 4);
+        }
+        if (isSceneAnimEnd(this)) {
+            unk1AC = 1;
+        }
+        break;
+    }
+}
+
+// The rewards are named in a list (IfRewardListTask) that is shown when the player goes on.
+// BYTES: the three kinds have their names in the data behind the vtables (Shift JIS).
 extern "C" {
-extern int lbl_33_data_C0[3];
-extern char lbl_33_data_3E0[];
-extern char lbl_33_data_3E4[];
-extern int lbl_33_data_A0[8];
-void fn_800B9F90(void*, void*, int);
-gfTask* fn_33_2AE0(void*);
-}
-struct Name { char s[65]; };
-struct Values { int v[3]; };
-struct Params { int v[8]; };
-struct Status { char pad[12]; int buttons; char rest[0x30]; };
-struct Node { char pad[0x10]; int value; };
-struct Controller {
- virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3();
- virtual void f4(); virtual void f5(); virtual void f6(); virtual void f7();
- virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11();
- virtual void f12(); virtual void f13(int); virtual void f14(); virtual void f15(int);
-};
-struct Self {
- char pad0[0x48]; int field48;
- char pad4c[0x110-0x4c]; int input;
- char pad114[0x1b0-0x114]; u8 flag; char pad1b1[3]; int field1b4;
- char pad1b8[0x21c-0x1b8]; int count;
- char pad220[0xc]; int selection; int pad230; int options[3]; int numOptions;
- char pad244[8]; int field24c; int field250; char pad254[8]; MuObject* obj;
- char pad260[0x24]; Controller* controller; char pad288[0x34]; gfTask* task;
- char pad2c0[0x9c]; Node* nodes[1];
-};
-inline int getValue(Self* self) {
- int value = self->options[self->selection];
-  if (value == 1) {
-   if (!self->flag) value = 5;
-   else if (self->task && *(int*)((char*)self->task + 0x1ac) == 1) {
-    value = 5;
-    if (*(int*)((char*)self->task + 0x1b4) == 0) value = 4;
-   }
-  }
- return value;
-}
-extern "C" int fn_33_2100(Self* self) {
- int value;
- MuObject* obj;
- int input = self->input;
- int old = self->selection;
- int selection = old;
- if ((input & 8) && old > 0) selection = old - 1;
- if ((input & 4) && selection < self->numOptions - 1) selection++;
- if (selection != old) {
-  g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
-  obj = self->obj;
-  Values values = *(Values*)lbl_33_data_C0;
-  value = values.v[self->options[selection]];
-  char* mdl = *(char**)((char*)obj + 8);
-  int off = *(int*)(mdl + 0x3c);
-  const char* src = off ? mdl + off : 0;
-  Name n4; Name n3; Name n2; Name n1;
-  n1.s[0] = 0;
-  strcat(n1.s, src);
-  n2 = n1;
-  strcat(n2.s, lbl_33_data_3E4);
-  n3 = n2;
-  sprintf(n3.s + strlen(n3.s), lbl_33_data_3E0, value);
-  n4 = n3;
-  obj->changeClrAnimNIf(n4.s);
-  self->selection = selection;
- }
- Status status;
- fn_800B9F90(&status, (char*)self + 0x100, 0);
- if (status.buttons & 0x100) {
-  int value = getValue(self);
-  if (value == 0) g_sndSystem->playSE((SndID)0x13, -1, 0, 0, -1);
-  else g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
-  if (self->options[self->selection] == 1) {
-   Params p = *(Params*)lbl_33_data_A0;
-   p.v[0] = self->field1b4;
-   p.v[1] = self->field48;
-   p.v[2] = self->field24c;
-   p.v[3] = self->field250;
-   p.v[4] = 4;
-   gfTask* task = fn_33_2AE0(&p);
-   if (self->task) self->task->exit();
-   self->task = task;
-  }
-  for (selection = 0; selection < self->count; selection++) self->controller->f13((*(Node**)((char*)self + (selection + 1) * 4 + 0x35c))->value);
-  return 1;
- }
- return 0;
-}
+extern char lbl_33_data_3C8[];
+extern char lbl_33_data_3D4[];
+extern char lbl_33_data_3DC[];
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1E6C {
-// HYPOTHESIS: the names of the fields; the task plays a sound on some frames of the animation of its model, quieter for the
-// frames of the first row of the pieces and louder for the second.
-struct Anim {
-    u8 m_unk00[0xC];
-    struct Frame {
-        virtual void m00();
-        virtual void m04();
-        virtual void m08();
-        virtual void m0C();
-        virtual void m10();
-        virtual void m14();
-        virtual float getFrame();
-    }* m_frame;                     // 0xC
-};
+void muAdvGameOverTask::initRewardList() {
+    muAdvGameOverListDesc desc = { NULL, NULL, "InfShooter", 0xC8, NULL, NULL, NULL, 2, 0, { NULL, NULL, NULL } };
+    desc.m_resFileMenu = unk248.ptr();
+    desc.m_resFileSeal = unk254.ptr();
+    desc.m_figMng = unk27C;
+    desc.m_sealMng = unk280;
+    desc.m_msgData = unk250;
 
-struct Model {
-    u8 m_unk00[0x14];
-    Anim* m_anim;                   // 0x14
-};
+    gmAdvData::PadInfo none;
+    gmAdvData::PadInfo info;
+    gmAdvData::PadInfo pad;
+    if (g_GameGlobal->m_advData) {
+        info = g_GameGlobal->m_advData->m_padInfo[0];
+    } else {
+        none.m_flag.m_isSet = false;
+        none.m_padNo = -1;
+        info = none;
+    }
+    pad = info;
+    desc.m_padNo = pad.m_padNo;
+    desc.m_texts[0] = unk3F0->getData(0, static_cast<ARCNodeType>(1), 5, 0xFFFE);
+    desc.m_texts[1] = unk3F0->getData(0, static_cast<ARCNodeType>(1), 6, 0xFFFE);
+    desc.m_texts[2] = unk3F0->getData(0, static_cast<ARCNodeType>(1), 7, 0xFFFE);
+    unk260.reset(fn_800F7CCC(&desc, Heaps::MenuInstance, Heaps::MenuResource));
 
-struct Self {
-    u8 m_unk00[0x1C4];
-    int m_unk1C4;
-    u8 m_unk1C8[0x35C - 0x1C8];
-    Model* m_model;                 // 0x35C
-};
+    if (unk220 != NULL) {
+        for (int i = 0; i < (int)unk220->count(); i++, unk220->next()) {
+            u32 id = unk220->get();
+            unk260->add(id, 1, unk260->unk3A4, 0x400, &unk260->unk13A4, lbl_33_data_3C8);
+        }
+    }
+    if (unk224 != NULL) {
+        for (int i = 0; i < (int)unk224->count(); i++, unk224->next()) {
+            u32 id = unk224->get();
+            unk260->add(id, 1, unk260->unk13A6, 0x400, &unk260->unk23A6, lbl_33_data_3D4);
+        }
+    }
+    if (unk228 != NULL) {
+        for (int i = 0; i < (int)unk228->count(); i++, unk228->next()) {
+            u32 id = unk228->get();
+            unk260->add(id, 1, unk260->unk23A8, 0x100, &unk260->unk27A8, lbl_33_data_3DC);
+        }
+    }
+}
 
 static inline void playPitched(float volume) {
     s32 handle = g_sndSystem->playSE(static_cast<SndID>(0x228F), -1, 0, 0, -1);
@@ -926,21 +917,22 @@ static inline void playPitched(float volume) {
     }
 }
 
-extern "C" void fn_33_1E6C(Self* self) {
-    int frame = static_cast<int>(self->m_model->m_anim->m_frame->getFrame());
+// Plays the sounds of the figures of the fighters that fall to the ground and hit it twice.
+void muAdvGameOverTask::updateDropFigure() {
+    int frame = getSceneFrame(this);
     if (frame == 0x8A) {
         playPitched(0.75f);
     } else if (frame == 0x9E) {
         playPitched(0.65f);
     }
-    if (self->m_unk1C4 >= 1) {
+    if (unk1C4 >= 1) {
         if (frame == 0x96) {
             playPitched(0.75f);
         } else if (frame == 0xA9) {
             playPitched(0.65f);
         }
     }
-    if (self->m_unk1C4 >= 2) {
+    if (unk1C4 >= 2) {
         if (frame == 0xA0) {
             playPitched(0.75f);
         } else if (frame == 0xB5) {
@@ -948,18 +940,80 @@ extern "C" void fn_33_1E6C(Self* self) {
         }
     }
 }
+
+muAdvSaveDialogParam lbl_33_data_A0 = { 0, NULL, NULL, NULL, { 0, 1, 2 }, 0 };
+muAdvGameOverWords<3> lbl_33_data_C0 = { { 2, 4, 3 } };
+static char lbl_33_data_CC[] = "%s"; // BYTES: the text stands here in .data, in front of those of its only user below.
+
+// Moves the cursor; true once the player has decided.
+int muAdvGameOverTask::moveCursor() {
+    int input = m_controller.m_trigger;
+    int old = unk22C;
+    int cursor = old;
+    if ((input & 8) && old > 0) {
+        cursor = old - 1;
+    }
+    if ((input & 4) && cursor < unk240 - 1) {
+        cursor++;
+    }
+    if (cursor != old) {
+        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+        setCursorAnim(this, cursor);
+        unk22C = cursor;
+    }
+    const gfPadStatus& pad = fn_800B9F90(&m_controller, 0);
+    if (pad.m_buttonsPressedThisFrame.bits & 0x100) {
+        if (getSelection() == 0) {
+            g_sndSystem->playSE(static_cast<SndID>(0x13), -1, 0, 0, -1);
+        } else {
+            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+        }
+        if (unk234[unk22C] == 1) {
+            openSaveDialog(this, 4);
+        }
+        for (int i = 0; i < unk21C; i++) {
+            unk284->Remove(getModel(this, i + 1)->m_sceneModel);
+        }
+        return 1;
+    }
+    return 0;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_24E4 {
-typedef unsigned char u8;
+// What the screen was left with: the entry the cursor was on (the quit entry counts as 4 or 5: with or without saving).
+s32 muAdvGameOverTask::getSelection() const {
+    s32 selection = unk234[unk22C];
+    if (selection == 1) {
+        if (!unk1B0) {
+            selection = 5;
+        } else {
+            muAdvSaveDialogTask* dialog = unk2BC.get();
+            if (dialog != NULL) {
+                if (dialog->unk1AC == 1) {
+                    selection = 5;
+                    if (dialog->unk1B4 == 0) {
+                        selection = 4;
+                    }
+                }
+            }
+        }
+    }
+    return selection;
+}
 
-struct Entry {
+// One kind of model of the scene: its name, the objects it is made for (all of them, or one for begin == end), and its
+// draw priority.
+struct muAdvGameOverModel {
     const char* name;
     u8 begin;
     u8 end;
     u8 kind;
 };
+
+// TODO: clean up, give variables real names
+namespace jj_24E4 {
+typedef unsigned char u8;
+
+typedef muAdvGameOverModel Entry;
 
 struct Owner {
     char pad[0x35c];
@@ -967,9 +1021,6 @@ struct Owner {
 };
 
 extern "C" {
-extern char lbl_33_data_D0[];
-extern const float lbl_33_rodata_8;
-
 void* create__8MuObjectFPQ34nw4r3g3d7ResFilePCciPQ34nw4r3g3d7ResFileQ25Heaps8HeapType(void*, const char*, int, void*, int);
 void changeAnimN__8MuObjectFPCc(void*, const char*);
 void setUpdateRate__16gfModelAnimationFf(void*, float);
@@ -977,10 +1028,10 @@ char* strcpy(char*, const char*);
 char* strcat(char*, const char*);
 }
 
-extern "C" void fn_33_24E4(void* self, Entry* entries, int count, void* resFile) {
+extern "C" void fn_33_24E4(void* self, const Entry* entries, int count, void* resFile) {
     char buf[64];
     int n;
-    Entry* entry = entries;
+    const Entry* entry = entries;
     void* obj;
     int i;
     int j;
@@ -996,94 +1047,110 @@ extern "C" void fn_33_24E4(void* self, Entry* entries, int count, void* resFile)
             const char* name = entry->name;
             ((Owner*)self)->objs[entry->begin + j] = obj;
             strcpy(buf, name);
-            strcat(buf, lbl_33_data_D0);
+            strcat(buf, "__0");
             changeAnimN__8MuObjectFPCc(obj, buf);
             if (*(void**)((char*)obj + 0x14) != 0) {
-                setUpdateRate__16gfModelAnimationFf(*(void**)((char*)obj + 0x14), lbl_33_rodata_8);
+                setUpdateRate__16gfModelAnimationFf(*(void**)((char*)obj + 0x14), 0.0f);
             }
         }
     }
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_2AB0 {
-// HYPOTHESIS: two objects of the module that are built when the module is loaded and that nothing uses; they are two
-// pairs of (0xFF, 0) and (0xFF, 1) (the same pairs as in mu_adv_result).
-struct Pair {
-    int m_a;
-    int m_b;
-    Pair(int a, int b) : m_a(a), m_b(b) { }
+// Puts a texture of a file on a material of an object.
+static inline void setMaterialTex(MuObject* object, const char* material, const char* name, nw4r::g3d::ResFile* file) {
+    object->changeMaterialTex(object->m_resMdl.GetResMat(material).ref().m_id, name, file);
+}
+
+static inline nw4r::g3d::ScnMdl* getScnMdl(MuObject* object) {
+    return object->m_scnMdl;
+}
+
+void muAdvGameOverTask::mainStepDataSetInit() {
+    static const muAdvGameOverModel models[4] = {
+        { "MenAdvOver0000_TopN", 0, 0, 8 },
+        { "MenAdvOver0010_TopN", 1, 11, 9 },
+        { "MenAdvOver0011_TopN", 11, 21, 9 },
+        { "MenAdvOver0012_TopN", 21, 31, 9 },
+    };
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
+    jj_24E4::fn_33_24E4(this, models, 4, &unk248);
+    unk284 = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, 30, unk35C[0]->m_sceneModel);
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, (nw4r::g3d::ScnMdl*)unk284);
+
+    char node[0xC];
+    char file[0x40];
+    char name[0x40];
+    // BYTES: declared out here, these two of the second loop get the registers of the original.
+    nw4r::g3d::ScnMdl* model;
+    MuObject* figure;
+    for (int i = 0; i < unk21C; i++) {
+        const char* const& material = "Seal_Dammy_Mat";
+        sprintf(node, "pos%02d", i + 10);
+        unk284->PushBack(unk35C[i + 1]->m_sceneModel, node);
+        strcpy(name, ((const char**)unk280->getSealDataId(unk1F4[i]))[2]);
+        name[strlen(name) - 6] = '\0';
+        sprintf(file, lbl_33_data_CC, ((const char**)unk280->getSealDataId(unk1F4[i]))[2]);
+        strcpy(name, file);
+        name[strlen(name) - 6] = '\0';
+        setMaterialTex(unk35C[i + 1], material, name, &unk254);
+        nw4r::g3d::ScnMdl* sealModel = getScnMdl(unk35C[i + 1]);
+        nw4r::g3d::ResMdl resMdl = sealModel->GetResMdl();
+        u32 count = resMdl.GetResMatNumEntries();
+        for (u32 j = 0; j < count; j++) {
+            nw4r::g3d::ScnMdl::CopiedMatAccess access(sealModel, resMdl.GetResMat(j).ref().m_id);
+            nw4r::g3d::ResGenMode genMode = access.GetResGenModeEx();
+            genMode.GXSetCullMode(GX_CULL_NONE);
+        }
+    }
+    for (int i = 0; i < unk1F0; i++) {
+        const char* const& material = "a_Figure_Dammy_Mat";
+        unk294[i] = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, 1, unk35C[i + 11]->m_sceneModel);
+        unk294[i]->PushBack(unk35C[i + 21]->m_sceneModel, "stand2");
+        sprintf(node, "pos%02d", i + 20);
+        unk284->PushBack(unk294[i], node);
+        unk27C->getBilTexNameFigId(unk1C8[i], name);
+        nw4r::g3d::ResFile resFile = unk260->unk14C[unk1C8[i] / 10];
+        nw4r::g3d::ResFile::Init(&resFile);
+        resFile.Bind(resFile);
+        nw4r::g3d::ResTex tex = resFile.GetResTex(name);
+        Vec3f scale(0.1f * tex.ref().m_width, 0.1f * tex.ref().m_height, 1.0f);
+        unk35C[i + 21]->setObjScale(&scale);
+        figure = unk35C[i + 21];
+        figure->changeMaterialTex(figure->m_resMdl.GetResMat(material).ref().m_id, name, &resFile);
+        model = getScnMdl(unk35C[i + 21]);
+        nw4r::g3d::ResMdl resMdl = model->GetResMdl();
+        u32 count = resMdl.GetResMatNumEntries();
+        for (u32 j = 0; j < count; j++) {
+            nw4r::g3d::ScnMdl::CopiedMatAccess access(model, resMdl.GetResMat(j).ref().m_id);
+            nw4r::g3d::ResGenMode genMode = access.GetResGenModeEx();
+            genMode.GXSetCullMode(GX_CULL_NONE);
+        }
+    }
+    for (int i = 0; i < unk1C4; i++) {
+        unk264[i] = MuObject::create(&unk2C0[i], 9, NULL, 0, Heaps::MenuInstance);
+        unk270[i] = MuObject::create(&unk258, 9, NULL, 0, Heaps::MenuInstance);
+        unk288[i] = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, 1, unk270[i]->m_sceneModel);
+        unk288[i]->PushBack(unk264[i]->m_sceneModel, "StandN");
+        sprintf(node, "pos%02d", i);
+        unk284->PushBack(unk288[i], node);
+    }
+    setSceneAnim(this, 0);
+}
+
+// HYPOTHESIS: two statics of one 8-byte type that a constructor fills (0xFF, 0 and 0xFF, 1).
+struct muAdvGameOverStatic {
+    s32 m_first;
+    s32 m_second;
+    muAdvGameOverStatic(s32 first, s32 second) : m_first(first), m_second(second) { }
 };
-extern Pair lbl_33_bss_8;
-extern Pair lbl_33_bss_10;
-
-extern "C" void fn_33_2AB0() {
-    lbl_33_bss_8 = Pair(0xFF, 0);
-    lbl_33_bss_10 = Pair(0xFF, 1);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2B24 {
-typedef unsigned char u8;
-typedef unsigned int u32;
-extern "C" {
-extern u8 lbl_33_data_3E8[];
-extern u8 lbl_33_data_420[];
-void __ct__Q27utility12StandardMenuFPCciQ25Heaps8HeapType(void* self, const char* name, int pads, int heap);
-void clear__Q27utility8AutoFileFv(void* self);
-}
-
-// The parameters that the constructor of the task copies (HYPOTHESIS: this is the constructor of muVCTrialTask).
-struct Param {
-    u32 m_pad;
-    u32 m_unk4;
-    u32 m_unk8;
-    u32 m_unkC;
-    u32 m_unk10;
-    u32 m_unk14;
-    u32 m_unk18;
-    u8 m_unk1C;
-};
-
-// HYPOTHESIS: the high bit of the byte at 0x42 of the task is a flag that the constructor clears.
-struct TaskFlags {
-    bool m_unk80 : 1;
-};
-
-// TODO(match): the registers of the two zero/param temporaries are swapped and the original loads the last three parameters
-// after the flag byte, ours hoists them (about 80%).
-extern "C" void* fn_33_2B24(void* task, void* paramData) {
-    u8* self = static_cast<u8*>(task);
-    const Param* param = static_cast<const Param*>(paramData);
-    __ct__Q27utility12StandardMenuFPCciQ25Heaps8HeapType(self, reinterpret_cast<const char*>(lbl_33_data_3E8), param->m_pad & 0xFF, 0x2B);
-    u32 unk4 = param->m_unk4;
-    *reinterpret_cast<u8**>(self + 0x3C) = lbl_33_data_420;
-    *reinterpret_cast<u32*>(self + 0x1AC) = 0;
-    *reinterpret_cast<u32*>(self + 0x1B0) = param->m_pad & 0xFF;
-    *reinterpret_cast<u32*>(self + 0x1B4) = 1;
-    *reinterpret_cast<u8*>(self + 0x1C4) = param->m_unk1C;
-    *reinterpret_cast<u32*>(self + 0x1C8) = param->m_unk8;
-    *reinterpret_cast<u32*>(self + 0x1CC) = param->m_unkC;
-    *reinterpret_cast<u32*>(self + 0x1D0) = 0;
-    *reinterpret_cast<u32*>(self + 0x1D4) = 0;
-    *reinterpret_cast<u32*>(self + 0x1D8) = 0;
-    clear__Q27utility8AutoFileFv(self + 0x5C);
-    *reinterpret_cast<u32*>(self + 0x48) = unk4;
-    *reinterpret_cast<u8*>(self + 0x74) = 0;
-    reinterpret_cast<TaskFlags*>(self + 0x42)->m_unk80 = false;
-    *reinterpret_cast<u32*>(self + 0x1B8) = param->m_unk10;
-    *reinterpret_cast<u32*>(self + 0x1BC) = param->m_unk14;
-    *reinterpret_cast<u32*>(self + 0x1C0) = param->m_unk18;
-    return self;
-}
-}
+static muAdvGameOverStatic sStaticA(0xFF, 0);
+static muAdvGameOverStatic sStaticB(0xFF, 1);
 
 // TODO: clean up, give variables real names
 namespace jj_2AE0 {
 extern "C" void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-extern "C" void* fn_33_2B24(void* obj, void* self);
+extern "C" void* fn_33_2B24(void* obj, const void* self);
 
 extern "C" void fn_33_2AE0(void* self) {
     void* p = __nw__FUlQ25Heaps8HeapType(0x1dc, 0x2a);
@@ -1091,6 +1158,45 @@ extern "C" void fn_33_2AE0(void* self) {
         fn_33_2B24(p, self);
     }
 }
+}
+
+extern "C" {
+extern u8 lbl_33_data_3E8[]; // "muAdvSave"
+extern u8 lbl_33_data_420[]; // the vtable of muAdvSaveDialogTask
+void __ct__Q27utility12StandardMenuFPCciQ25Heaps8HeapType(void* self, const char* name, int pads, int heap);
+}
+
+// Gives a resource holder a file that belongs to somebody else.
+static inline void setResFile(utility::AutoResFile& holder, nw4r::g3d::ResFile file) {
+    holder.m_file.clear();
+    static_cast<nw4r::g3d::ResFile&>(holder) = file;
+    holder.m_isInit = false;
+}
+
+// BYTES: the messages are copied word by word in this kind of loop (an indexed one is scheduled in another way).
+static inline void copyWords(s32* dst, const s32* src, int count) {
+    while (count-- > 0) {
+        *dst++ = *src++;
+    }
+}
+
+// The constructor of muAdvSaveDialogTask (still a plain function: its vtable has no name here).
+extern "C" void* fn_33_2B24(muAdvSaveDialogTask* self, const muAdvSaveDialogParam* param) {
+    __ct__Q27utility12StandardMenuFPCciQ25Heaps8HeapType(self, (const char*)lbl_33_data_3E8, (u8)param->m_padNo, 0x2B);
+    *(u8**)((u8*)self + 0x3C) = lbl_33_data_420;
+    self->unk1AC = 0;
+    self->unk1B0 = (u8)param->m_padNo;
+    self->unk1B4 = 1;
+    self->unk1C4 = param->m_unk1C;
+    self->unk1C8 = nw4r::g3d::ResFile(param->m_resFile);
+    self->unk1CC = param->m_msgData;
+    *(void**)&self->unk1D0 = NULL;
+    *(void**)&self->unk1D4 = NULL;
+    self->unk1D8 = 0;
+    setResFile(self->m_cameraRes, nw4r::g3d::ResFile(param->m_cameraRes));
+    self->m_unk42_7 = 0;
+    copyWords(self->unk1B8, param->m_msgs, 3);
+    return self;
 }
 
 // TODO: clean up, give variables real names
@@ -1137,107 +1243,53 @@ void* fn_33_2C08(u8* object, int deleting)
 }
 
 // TODO: clean up, give variables real names
-namespace jj_2CC4 {
-extern "C" {
-extern char lbl_33_data_3F4[];
-extern int lbl_33_data_408[3];
-extern int lbl_33_data_414[3];
-extern char lbl_33_data_3E0[];
-extern char lbl_33_data_3E4[];
-void* GetResMdl__Q34nw4r3g3d7ResFileCFPCc(void* resFile, const char* name);
-}
-struct Name { char s[65]; };
-struct Triple { int v[3]; };
-struct Anim {
-    u8 m_unk00[0x18];
-    struct Handler {
-        virtual void m00();
-        virtual void m04();
-        virtual void m08();
-        virtual void m0C();
-        virtual void m10();
-        virtual void m14();
-        virtual void m18();
-        virtual void m1C();
-        virtual void setValue(float value);
-    }* m_handler;                   // 0x18
-};
-// HYPOTHESIS: the names of the fields; the model of the menu and the texts that show its three numbers.
-struct Self {
-    char pad0[0x1B4];
-    int flag;                       // 0x1B4
-    int values[3];                  // 0x1B8
-    char pad1C4[4];
-    u32 resFile;                    // 0x1C8
-    void* msgData;                  // 0x1CC
-    MuObject* panel;                // 0x1D0
-    MuMsg* msg;                     // 0x1D4
-};
-
-// The name of an animation of the model: the name of the model, the separator and the number 0 (the three animations of the
-// model that this menu plays have the same name). BYTES: the original builds each name in its own stack slots (the helper is
-// not shared between the three calls), so this is a macro and not a function.
-#define MAKE_ANIM_NAME(k, object)                                                         \
-    char* mdl##k = *reinterpret_cast<char**>(reinterpret_cast<char*>(object) + 8);        \
-    int off##k = *reinterpret_cast<int*>(mdl##k + 0x3C);                                  \
-    const char* src##k = off##k ? mdl##k + off##k : 0;                                    \
-    Name n1_##k; Name n2_##k; Name n3_##k; Name n4_##k;                                   \
-    n1_##k.s[0] = 0;                                                                      \
-    strcat(n1_##k.s, src##k);                                                             \
-    n2_##k = n1_##k;                                                                      \
-    strcat(n2_##k.s, lbl_33_data_3E4);                                                    \
-    n3_##k = n2_##k;                                                                      \
-    sprintf(n3_##k.s + strlen(n3_##k.s), lbl_33_data_3E0, 0);                             \
-    n4_##k = n3_##k;
-
-extern "C" void fn_33_2CC4(Self* self) {
-    const char* modelName = lbl_33_data_3F4;
-    if (GetResMdl__Q34nw4r3g3d7ResFileCFPCc(&self->resFile, modelName)) {
-        MuObject* created = MuObject::create(reinterpret_cast<nw4r::g3d::ResFile*>(&self->resFile), modelName, 0x10, NULL, Heaps::MenuInstance);
-        if (self->panel != created) {
-            delete self->panel;
-            self->panel = created;
-        }
-        g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(self->panel->m_sceneModel));
-        MuObject* obj = self->panel;
-        MAKE_ANIM_NAME(0, obj)
-        obj->changeNodeAnimNIf(n4_0.s);
-        obj = self->panel;
-        MAKE_ANIM_NAME(1, obj)
-        obj->changeVisAnimNIf(n4_1.s);
-        obj = self->panel;
-        MAKE_ANIM_NAME(2, obj)
-        obj->changeClrAnimNIf(n4_2.s);
-        reinterpret_cast<Anim*>(self->panel->m_modelAnim)->m_handler->setValue(0.0f);
-        int flag = self->flag;
-        self->panel->setFrameMatCol(static_cast<float>(flag != 0));
-        self->flag = flag;
-        MuMsg* msg = MuMsg::create(1, Heaps::MenuInstance, Heaps::MenuResource);
-        if (self->msg != msg) {
-            delete self->msg;
-            self->msg = msg;
-        }
-        self->msg->allocMsgBuf(0x100, 3);
-        self->msg->setMsgData(self->msgData);
-        Triple parts;
-        Triple slots;
-        slots = *reinterpret_cast<Triple*>(lbl_33_data_408);
-        parts = *reinterpret_cast<Triple*>(lbl_33_data_414);
-        for (int i = 0; i < 3; i++) {
-            self->msg->attachScnMdlSimple(slots.v[i], self->panel->m_sceneModel, parts.v[i], 0.0625f);
-            self->msg->setAlignMode(slots.v[i], static_cast<MuMsg::AlignMode>(0));
-            self->msg->setFontColor(slots.v[i], 0, 0, 0, 0xFF);
-        }
-        for (int i = 0; i < 3; i++) {
-            self->msg->printIndex(i, self->values[i], NULL);
-        }
-    }
-}
-}
-
-// TODO: clean up, give variables real names
 namespace jj_2CC0 {
 extern "C" void fn_33_2CC0(void) {}
+}
+
+extern muAdvGameOverWords<3> lbl_33_data_408;   // { 0, 1, 2 }
+extern muAdvGameOverWords<3> lbl_33_data_414;   // { 0, 2, 3 }
+
+static inline void setCursor(muAdvSaveDialogTask* self, int cursor) {
+    self->unk1D0->setFrameMatCol(static_cast<int>(cursor != 0));
+    self->unk1B4 = cursor;
+}
+
+static inline void attachLines(muAdvSaveDialogTask* self, const s32* lines, const s32* nodes) {
+    for (int i = 0; i < 3; i++) {
+        self->unk1D4->attachScnMdlSimple(lines[i], self->unk1D0->m_sceneModel, nodes[i], 0.0625f);
+        self->unk1D4->setAlignMode(lines[i], MuMsg::Align_Center);
+        self->unk1D4->setFontColor(lines[i], 0, 0, 0, 0xFF);
+    }
+}
+
+static inline void printLines(muAdvSaveDialogTask* self) {
+    for (int i = 0; i < 3; i++) {
+        self->unk1D4->printIndex(i, self->unk1B8[i], NULL);
+    }
+}
+
+extern "C" void fn_33_2CC4(muAdvSaveDialogTask* self) {
+    const char* modelName = "MenAdvCmn0000_TopN";
+    if (self->unk1C8.GetResMdl(modelName).ptr() == NULL) {
+        return;
+    }
+    self->unk1D0.reset(MuObject::create(&self->unk1C8, modelName, 0x10, NULL, Heaps::MenuInstance));
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, self->unk1D0->m_sceneModel);
+    setNodeAnim(self->unk1D0.get(), 0);
+    setVisAnim(self->unk1D0.get(), 0);
+    setClrAnim(self->unk1D0.get(), 0);
+    self->unk1D0->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
+    setCursor(self, self->unk1B4);
+    self->unk1D4.reset(MuMsg::create(1, Heaps::MenuInstance, Heaps::MenuResource));
+    self->unk1D4->allocMsgBuf(0x100, 3);
+    self->unk1D4->setMsgData(self->unk1CC);
+    muAdvGameOverWords<3> nodes;
+    muAdvGameOverWords<3> lines;
+    lines = lbl_33_data_408;
+    nodes = lbl_33_data_414;
+    attachLines(self, lines.m_words, nodes.m_words);
+    printLines(self);
 }
 
 // TODO: clean up, give variables real names
@@ -1348,13 +1400,3 @@ extern "C" s32 fn_33_34C0(void) {
     return 0x1;
 }
 }
-
-
-// HYPOTHESIS: two statics of one 8-byte type that a constructor fills (0xFF, 0 and 0xFF, 1).
-struct muAdvGameOverStatic {
-    s32 m_first;
-    s32 m_second;
-    muAdvGameOverStatic(s32 first, s32 second) : m_first(first), m_second(second) { }
-};
-static muAdvGameOverStatic sStaticA(0xFF, 0);
-static muAdvGameOverStatic sStaticB(0xFF, 1);

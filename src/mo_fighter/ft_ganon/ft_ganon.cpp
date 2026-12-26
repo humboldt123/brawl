@@ -56,15 +56,15 @@ ftClassInfoImpl<Fighter_Ganon, ftGanon> g_ftClassInfoGanon;
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the two Warlock Punch
 // entries live in module 27 (sora_melee) because Kirby copies the move.
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_8004;
-extern soStatusUniqProcess lbl_27_bss_8014;
-extern soStatusUniqProcess lbl_109_bss_144;
-extern soStatusUniqProcess lbl_109_bss_154;
-extern soStatusUniqProcess lbl_109_bss_164;
-extern soStatusUniqProcess lbl_109_bss_174;
-extern soStatusUniqProcess lbl_109_bss_184;
-extern soStatusUniqProcess lbl_109_bss_194;
-extern soStatusUniqProcess lbl_109_bss_1A4;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessGanonPunch;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessGanonPunchTurn;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessSpecialHiCling;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessSpecialHiThrow;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessSpecialSCatch;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessSpecialAirSCatch;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessSpecialAirSFall;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessSpecialAirSEnd;
 extern soStatusUniqProcess g_ftGanonStatusUniqProcessFinalStart;
 extern soStatusUniqProcess g_ftGanonStatusUniqProcessFinalAttack;
 extern soStatusUniqProcess g_ftGanonStatusUniqProcessFinalEnd;
@@ -82,17 +82,17 @@ ftGanon::ftGanon(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_Ganon)) {
     // Register the status processes in action order; entries 2 and 12 have no process.
     soStatusUniqProcess* processes[16] = {0};
-    processes[0] = &lbl_27_bss_8004;
-    processes[1] = &lbl_109_bss_164;
+    processes[0] = &g_ftGanonStatusUniqProcessGanonPunch;
+    processes[1] = &g_ftGanonStatusUniqProcessSpecialS;
     processes[3] = &g_ftGanonStatusUniqProcessGanonKick;
     processes[4] = &g_ftGanonStatusUniqProcessFinalStart;
-    processes[5] = &lbl_27_bss_8014;
-    processes[6] = &lbl_109_bss_174;
-    processes[7] = &lbl_109_bss_184;
-    processes[8] = &lbl_109_bss_194;
-    processes[9] = &lbl_109_bss_1A4;
-    processes[10] = &lbl_109_bss_144;
-    processes[11] = &lbl_109_bss_154;
+    processes[5] = &g_ftGanonStatusUniqProcessGanonPunchTurn;
+    processes[6] = &g_ftGanonStatusUniqProcessSpecialSCatch;
+    processes[7] = &g_ftGanonStatusUniqProcessSpecialAirSCatch;
+    processes[8] = &g_ftGanonStatusUniqProcessSpecialAirSFall;
+    processes[9] = &g_ftGanonStatusUniqProcessSpecialAirSEnd;
+    processes[10] = &g_ftGanonStatusUniqProcessSpecialHiCling;
+    processes[11] = &g_ftGanonStatusUniqProcessSpecialHiThrow;
     processes[13] = &g_ftGanonStatusUniqProcessGanonKickEnd;
     processes[14] = &g_ftGanonStatusUniqProcessFinalAttack;
     processes[15] = &g_ftGanonStatusUniqProcessFinalEnd;

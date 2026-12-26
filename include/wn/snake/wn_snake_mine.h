@@ -141,6 +141,7 @@ enum wnSnakeMineEnergy {
     wnSnakeMine_Energy_Ground = 2, // ground movement (moves with the floor it lies on)
 };
 
+#ifndef WN_WEAPON_NO_COMMON_ENERGIES // the Nikita launcher only takes the camera and search builders above
 class wnSnakeMine : public wnWeaponBuilder<wnSnakeMineModuleAccesserBuildConfig>,
                     public soCollisionSearchEventObserver,
                     public soDamageEventObserver {
@@ -161,3 +162,4 @@ public:
     void shoot(const Vec3f& position);
 };
 static_assert(sizeof(wnSnakeMine) == 0x2884, "wnSnakeMine layout is wrong!");
+#endif

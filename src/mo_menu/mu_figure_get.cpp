@@ -1,3 +1,4 @@
+#include <gf/gf_archive.h>
 #include <gf/gf_camera.h>
 #include <gf/gf_3d_scene.h>
 #include <gf/gf_heap_manager.h>
@@ -25,7 +26,6 @@ extern "C" nw4r::g3d::G3dObj* Construct__Q34nw4r3g3d12ScnMdlExpandFP12MEMAllocat
 extern "C" void PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(void* expand, void* object, const char* name);
 // gfSceneRoot::layerUpdateFrame(layer), gfSceneRoot::removeInfoCamResAnm() and gfSceneRoot::setInfoCamResAnm(animation)
 // gfArchive::readFileRequest(path, heap, offset, size, archive id)
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 // nw4r::g3d::ResFile::GetResTex(name), GetResAnmScn(index) and ResAnmScn::Bind(animation)
 extern "C" void* GetResTex__Q34nw4r3g3d7ResFileCFPCc(const nw4r::g3d::ResFile* resFile, const char* name);
 extern "C" void* GetResAnmScn__Q34nw4r3g3d7ResFileCFi(const nw4r::g3d::ResFile* resFile, int index);
@@ -221,7 +221,7 @@ void muFigureGetTask::mainStepRequestInit(muFigureGetTask* task) {
         task->m_handles[500].readRequest("/menu/defaultcamera/FigureGetWide_0.brres", Heaps::MenuResource, 0, 0);
     }
     task->m_archive = new (Heaps::MenuInstance) gfArchive();
-    fn_800151FC(task->m_archive, "toy/figdisp/figdisp.pac", Heaps::MenuResource, 0, 0, 0xFF);
+    task->m_archive->readFileRequest("toy/figdisp/figdisp.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
     task->m_step = Step_GetResData;
 }
 

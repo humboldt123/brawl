@@ -22,7 +22,7 @@ public:
 
     // Takes a free slot for the fonts in flags and loads the ones no slot holds yet; heapType 0xFF picks the default
     // heap of each font, watch picks the watched normal font. Returns the slot.
-    u8 loadFont(u32 flags, int heapType, int watch);
+    u8 loadFont(u32 flags, int heapType, bool watch);
     // Frees the slot and removes the fonts no other slot holds.
     void unloadFont(int slot);
 };

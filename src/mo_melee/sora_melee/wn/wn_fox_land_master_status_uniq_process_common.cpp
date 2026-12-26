@@ -5,6 +5,7 @@
 #define MT_VEC3F_MUL_INLINE
 #include <so/status/so_status_module_impl.h>
 #include <wn/fox/wn_fox_land_master.h>
+#include <wn/fox/wn_fox_land_master_status_uniq_process_common.h>
 #include <so/so_module_accesser.h>
 #include <so/work/so_work_manage_module_impl.h>
 #include <so/motion/so_motion_module_impl.h>
@@ -21,21 +22,6 @@
 #include <gr/collision/gr_collision_linework.h>
 #include <math.h>
 #include <types.h>
-
-// Class shapes from the module map.
-class wnFoxLandMasterStatusUniqProcessCommon : public soStatusUniqProcess {
-public:
-    virtual ~wnFoxLandMasterStatusUniqProcessCommon() { }
-    virtual void initStatus(soModuleAccesser* moduleAccesser);
-    virtual void exitStatus(soModuleAccesser* moduleAccesser, int);
-    virtual void execStatus(soModuleAccesser* moduleAccesser);
-    virtual void execMapCorrection(soModuleAccesser* moduleAccesser);
-    virtual void execFixPos(soModuleAccesser* moduleAccesser);
-    void controllCaterpillar(soModuleAccesser* moduleAccesser);
-    void slideZFromSpeed(soModuleAccesser* moduleAccesser);
-    void vibrationYFromSpeed(soModuleAccesser* moduleAccesser);
-    void vibrationYByLanding(soModuleAccesser* moduleAccesser);
-};
 
 wnFoxLandMasterStatusUniqProcessCommon g_wnFoxLandMasterStatusUniqProcessCommon;
 

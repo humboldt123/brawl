@@ -111,8 +111,6 @@ float fn_27_60AF4(soModuleAccesser* moduleAccesser, float reaction, int attackVe
 void fn_27_60CDC(soModuleAccesser* moduleAccesser, float power, float reaction, float lr, float param0,
                  soCollisionAttackData* attackData, soCollisionLog* collisionLog, float param1, float param2,
                  float param3, float param4);
-// Map name soDamageModuleImpl::notifyEventAnimCmd.
-bool fn_27_5F8A4(soDamageModuleImpl* module, acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
 // stTriggerMng notifications of an enemy (by create id).
 }
 
@@ -1071,7 +1069,7 @@ bool emDamageModuleImpl::isObserv(char group) {
 // duration and frames), 3 turns the enemy into a figure below a strength rate.
 bool emDamageModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
     if (acmd->getGroup() != 'k') {
-        return fn_27_5F8A4(this, acmd, moduleAccesser, unk3);
+        return soDamageModuleImpl::notifyEventAnimCmd(acmd, moduleAccesser, unk3);
     }
     s8 type = acmd->getType();
     s32 argNum = acmd->getArgNum();
@@ -1274,7 +1272,7 @@ float soDamageModuleImpl::getReaction(u32 damageIndex) {
 
 void soDamageModuleImpl::updateAttackerInfo() { }
 
-bool soDamageModuleImpl::onGroundDamage() {
+bool soDamageModuleImpl::onGroundDamage(u32 damageIndex) {
     return false;
 }
 

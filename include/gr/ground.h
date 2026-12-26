@@ -189,7 +189,7 @@ public:
     void setEnableCollisionStatusByClipping(bool enableColl);
     void setVisibilityByClipping(int unk1, u32 sceneModelIndex);
     void updateG3dProcCalcWorldForce();
-#ifdef GR_YAKUMONO_UNIT
+#if defined(GR_YAKUMONO_UNIT) || defined(GR_GROUND_GET_MODEL) // the units whose object holds getModel
     nw4r::g3d::ScnMdl* getModel(u32 index) { return m_sceneModels[index]; }
 #endif
 };

@@ -2559,6 +2559,44 @@ u8 VFiPFENT_getcurrentDateTimeForEnt(u16* p_date, u16* p_time) {
     return stime.sys_ms;
 }
 
+static inline s32 pfent_iter_initialize(PF_ENT_ITER* p_iter, u32 index_start_from) {
+    u32 num_success;
+    s32 err;
+    u32 index;
+    s32 status;
+    s32 read_err;
+    u8 log2;
+
+    p_iter->p_vol = p_iter->ffd.p_vol;
+    if (p_iter->p_vol == NULL)
+        return 10;
+
+    index = p_iter->index;
+    log2 = p_iter->p_vol->bpb.log2_bytes_per_sector - 5;
+    p_iter->log2_entries_per_sector = log2;
+    p_iter->index = index_start_from;
+    p_iter->offset_mask = (1 << p_iter->log2_entries_per_sector) - 1;
+    p_iter->file_sector_index = 0xFFFFFFFF;
+
+    err = VFiPFENT_RecalcEntryIterator(p_iter, 0);
+    if (err != 0) {
+        p_iter->index = index;
+        VFiPFENT_RecalcEntryIterator(p_iter, 0);
+    } else {
+        if (p_iter->sector == 0xFFFFFFFF) {
+            status = 16;
+        } else {
+            read_err = VFiPFSEC_ReadData(p_iter->p_vol, p_iter->buf, p_iter->sector, p_iter->offset, 32, &num_success, 0);
+            status = 17;
+            if (num_success == 32)
+                status = read_err;
+        }
+        err = status != 0 ? status : 0;
+    }
+
+    return err;
+}
+
 s32 VFiPFENT_ITER_IteratorInitialize(PF_ENT_ITER* p_iter, u32 index_start_from) {
     u32 num_success;
     s32 err;
@@ -2881,6 +2919,123 @@ u32 VFiPFENT_ITER_IsAtLogicalEnd(PF_ENT_ITER* p_iter) {
             return pfent_iter_read(p_iter) != 0;
         }
         return 1;
+    }
+    return 0;
+}
+
+s32 VFiPFENT_ITER_FindCluster(PF_ENT_ITER* p_iter, PF_DIR_ENT* p_ent, u32 cluster, u32* p_is_found);
+
+// The common body of GetEntryOfPath and its pattern variant below: walks the tokens of a path from the root or the current
+// directory, finds each entry in turn and keeps the length of the path to the entry up to date, shortening it on "..".
+// wildcard: the last token may be a pattern, and no length is kept. no_look_last_token: stop before the last token.
+s32 fn_803B4910(PF_ENT_ITER* p_iter, PF_DIR_ENT* p_ent, PF_VOLUME* p_vol, PF_STR* p_path, u32 wildcard, u32 no_look_last_token) {
+    PF_STR token;
+    PF_FAT_HINT hint;
+    PF_DIR_ENT dir_ent;
+    const s8* p_pos;
+    u32 is_found;
+    u32 cluster;
+    u32 name_len;
+    s32 err;
+
+    if (VFiPFSTR_StrNCmp(p_path, (const s8*)":", 1, 1, 1) == 0) {
+        VFiPFSTR_MoveStrPos(p_path, 2);
+    }
+    if (VFiPFSTR_StrNCmp(p_path, (const s8*)"\\", 1, 0, 1) == 0 || VFiPFSTR_StrNCmp(p_path, (const s8*)"/", 1, 0, 1) == 0) {
+        err = VFiPFENT_GetRootDir(p_vol, p_ent);
+        if (err != 0) {
+            return err;
+        }
+        if ((u16)VFiPFSTR_StrNumChar(p_path, 1) == 1 && VFiPFSTR_StrNCmp(p_path, (const s8*)"", 2, 0, 1) == 0) {
+            return 0;
+        }
+    } else {
+        err = VFiPFVOL_GetCurrentDir(p_vol, p_ent);
+        if (err != 0) {
+            return err;
+        }
+    }
+
+    p_pos = VFiPFSTR_GetStrPos(p_path, 1);
+    VFiPFFAT_InitFFD(&p_iter->ffd, &hint, p_vol, &p_iter->ffd.start_cluster);
+    p_iter->ffd.start_cluster = p_ent->start_cluster;
+    VFiPFPATH_InitTokenOfPath(&token, (s8*)p_pos, VFiPFSTR_GetCodeMode(p_path));
+
+    for (err = VFiPFPATH_GetNextTokenOfPath(&token, wildcard); token.p_head != NULL; err = VFiPFPATH_GetNextTokenOfPath(&token, wildcard)) {
+        if (err != 0) {
+            return err;
+        }
+        if (no_look_last_token != 0 && VFiPFSTR_StrNCmp(&token, (const s8*)"", 2, 0, 1) == 0) {
+            break;
+        }
+        if (!(p_ent->attr & 0x10)) {
+            return 2;
+        }
+        if ((u16)VFiPFSTR_StrLen(&token) == 0) {
+            return 2;
+        }
+        p_iter->ffd.start_cluster = p_ent->start_cluster;
+        VFiPFFAT_ResetFFD(&p_iter->ffd, &p_iter->ffd.start_cluster);
+        err = pfent_iter_initialize(p_iter, 0);
+        if (err != 0) {
+            return err;
+        }
+        cluster = *p_iter->ffd.p_start_cluster;
+        name_len = 0;
+        if (VFiPFSTR_StrNCmp(&token, (const s8*)"..\\", 1, 0, 3) == 0 || VFiPFSTR_StrNCmp(&token, (const s8*)"../", 1, 0, 3) == 0 ||
+            VFiPFSTR_StrCmp(&token, (const s8*)"..") == 0) {
+            if (VFipf_strcmp((u8*)p_ent->short_name, (u8*)"..") != 0) {
+                if (p_ent->num_entry_LFNs != 0) {
+                    name_len = VFiPFPATH_GetLengthFromUnicode(p_ent->long_name) + 1;
+                } else {
+                    name_len = VFiPFPATH_GetLengthFromShortname(p_ent->short_name) + 1;
+                }
+            }
+        }
+        err = VFiPFENT_ITER_DoFindEntry(p_iter, p_ent, &token, 0x7F, 0, &is_found, 1);
+        if (err != 0) {
+            return err;
+        }
+        if (is_found == 0) {
+            err = VFiPFPATH_GetNextTokenOfPath(&token, wildcard);
+            if (err != 0) {
+                return err;
+            }
+            return (token.p_head == NULL) + 2;
+        }
+        if (wildcard == 0) {
+            if ((p_ent->attr & 0x10) && p_ent->start_cluster == 1) {
+                p_ent->path_len = 3;
+            } else if ((p_ent->attr & 0x10) && VFipf_strcmp((u8*)p_ent->short_name, (u8*)"..") == 0) {
+                if (name_len != 0) {
+                    p_ent->path_len -= name_len;
+                } else {
+                    dir_ent.start_cluster = p_ent->start_cluster;
+                    VFiPFFAT_ResetFFD(&p_iter->ffd, &dir_ent.start_cluster);
+                    err = pfent_iter_initialize(p_iter, 0);
+                    if (err != 0) {
+                        return err;
+                    }
+                    err = VFiPFENT_ITER_FindCluster(p_iter, &dir_ent, cluster, &is_found);
+                    if (err != 0) {
+                        return err;
+                    }
+                    if (is_found == 0) {
+                        return 2;
+                    }
+                    if (dir_ent.num_entry_LFNs != 0) {
+                        p_ent->path_len -= VFiPFPATH_GetLengthFromUnicode(dir_ent.long_name) + 1;
+                    } else {
+                        p_ent->path_len -= VFiPFPATH_GetLengthFromShortname(dir_ent.short_name) + 1;
+                    }
+                }
+            } else if (!(p_ent->attr & 0x10) || p_ent->short_name[0] != '.') {
+                p_ent->path_len = p_ent->path_len + (u16)VFiPFSTR_StrNumChar(&token, 1) + 1;
+                if (VFiPFSTR_StrNCmp(&token, (const s8*)"", 2, 0, 1) != 0) {
+                    p_ent->path_len -= (u16)VFiPFSTR_StrNumChar(&token, 2);
+                }
+            }
+        }
     }
     return 0;
 }
@@ -10231,6 +10386,68 @@ s32 VFiPFFILE_Cursor_Write(struct PF_FILE* p_file, u8* p_buf, u32 size, u32* p_s
     *p_size_write += size_write;
     switch (err) { case 0: break; default: return err; }
     return 0;
+}
+
+// Converts one CP932 character to Unicode; returns the combined widths (CP932 bytes, Unicode bytes). Undefined codes become
+// '_'.
+s32 VFiPFCODE_CP932_OEM2Unicode(const s8* cp932_src, u16* uc_dst) {
+    s32 i;
+    s32 j;
+    u8 cp932_lead;
+    u8 cp932_trail;
+
+    cp932_lead = cp932_src[0];
+    cp932_trail = cp932_src[1];
+
+    if (cp932_lead < 0x80) {
+        *uc_dst = cp932_lead;
+        return VFiPFCODE_Combine_Width(1, 2);
+    }
+
+    // half-width katakana
+    if (cp932_lead >= 0xA1 && cp932_lead <= 0xDF) {
+        *uc_dst = (u16)(cp932_lead + 0xFEC0);
+        return VFiPFCODE_Combine_Width(1, 2);
+    }
+
+    if (cp932_lead == 0x80 || cp932_lead == 0x85 || cp932_lead == 0x86 || cp932_lead == 0xA0 || cp932_lead == 0xEB ||
+        cp932_lead == 0xEC || (cp932_lead >= 0xEF && cp932_lead <= 0xF9) || (cp932_lead >= 0xFD && cp932_lead == 0xFF)) {
+        *uc_dst = 0x5F;
+        return VFiPFCODE_Combine_Width(1, 2);
+    }
+
+    if (cp932_trail >= 0xFD) {
+        *uc_dst = 0x5F;
+        return VFiPFCODE_Combine_Width(1, 2);
+    }
+
+    if (cp932_lead >= 0x81 && cp932_lead <= 0x84) {
+        i = cp932_lead - 0x81;
+    } else if (cp932_lead >= 0x87 && cp932_lead <= 0x9F) {
+        i = cp932_lead - 0x83;
+    } else if (cp932_lead >= 0xE0 && cp932_lead <= 0xEA) {
+        i = cp932_lead - 0xC3;
+    } else if (cp932_lead >= 0xED && cp932_lead <= 0xEE) {
+        i = cp932_lead - 0xC5;
+    } else if (cp932_lead >= 0xFA && cp932_lead <= 0xFC) {
+        i = cp932_lead - 0xD0;
+    } else {
+        *uc_dst = 0x5F;
+        return VFiPFCODE_Combine_Width(1, 2);
+    }
+
+    j = cp932_trail - 0x40;
+    if (j < 0 || j >= 189) {
+        *uc_dst = 0x5F;
+        return VFiPFCODE_Combine_Width(1, 2);
+    }
+
+    *uc_dst = lbl_804169F0[i][j];
+    if (*uc_dst == 0) {
+        *uc_dst = 0x5F;
+        return VFiPFCODE_Combine_Width(1, 2);
+    }
+    return VFiPFCODE_Combine_Width(2, 2);
 }
 
 s32 VFiPFCODE_CP932_Unicode2OEM(const u16* uc_src, s8* cp932_dst) {

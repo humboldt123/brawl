@@ -7,6 +7,62 @@
 namespace nw4r {
 namespace ef {
 
+// The info block at the end of a field animation curve, after its key, range, random and name tables.
+// HYPOTHESIS: type names, from the AC_TARGET_FIELD_ kinds that ef_res_animcurve.h lists.
+struct FieldGravity {
+    f32 unk0;        // at 0x0
+    math::VEC3 unk4; // at 0x4
+    u8 unk10;        // at 0x10
+    u8 unk11;        // at 0x11
+};
+
+struct FieldRandom {
+    f32 unk0; // at 0x0
+    f32 unk4; // at 0x4
+    u16 unk8; // at 0x8
+    u8 unkA;  // at 0xA
+    u8 unkB;  // at 0xB
+};
+
+struct FieldSpin {
+    f32 unk0;        // at 0x0
+    math::VEC3 unk4; // at 0x4
+    u8 unk10;        // at 0x10
+    u8 unk11;        // at 0x11
+    u8 unk12;        // at 0x12
+    u8 unk13;        // at 0x13
+};
+
+struct FieldMagnet {
+    f32 unk0;        // at 0x0
+    math::VEC3 unk4; // at 0x4
+    u8 unk10;        // at 0x10
+    u8 unk11;        // at 0x11
+    u8 unk12;        // at 0x12
+    u8 unk13;        // at 0x13
+};
+
+struct FieldNewton {
+    f32 unk0;        // at 0x0
+    f32 unk4;        // at 0x4
+    math::VEC3 unk8; // at 0x8
+    u8 unk14;        // at 0x14
+    u8 unk15;        // at 0x15
+    u8 unk16;        // at 0x16
+    u8 unk17;        // at 0x17
+};
+
+struct FieldVortex {
+    f32 unk0;        // at 0x0
+    f32 unk4;        // at 0x4
+    f32 unk8;        // at 0x8
+    math::VEC3 unkC; // at 0xC
+    u8 unk18;        // at 0x18
+    u8 unk19;        // at 0x19
+    u8 unk1A;        // at 0x1A
+    u8 unk1B;        // at 0x1B
+};
+
 math::MTX34 ParticleManager::smDrawMtxPMtoEM;
 math::MTX34 ParticleManager::smMtxInv;
 
@@ -154,9 +210,6 @@ void ParticleManager::Calc() {
     mtxGlbToLocNoTrans._13 = 0.0f;
     mtxGlbToLocNoTrans._23 = 0.0f;
 
-    math::MTX34 mtxLocToGlbNoTrans;
-    math::MTX34Inv(&mtxLocToGlbNoTrans, &mtxGlbToLocNoTrans);
-
     math::MTX34 mtxLocToEmNoTrans = mtxLocToEm;
     mtxLocToEmNoTrans._03 = 0.0f;
     mtxLocToEmNoTrans._13 = 0.0f;
@@ -202,7 +255,6 @@ void ParticleManager::Calc() {
 
         math::VEC3 addVel(0.0f, 0.0f, 0.0f);
         math::VEC3 addPos(0.0f, 0.0f, 0.0f);
-        math::VEC3 affect(0.0f, 0.0f, 0.0f);
 
         bool findEmitterTiming = false;
 
@@ -256,7 +308,7 @@ void ParticleManager::Calc() {
             u16 ctrl = *reinterpret_cast<u16*>(&pTrackAsHeader->curveFlag);
             u8 kind = pTrackAsHeader->kindType;
 
-            switch (ctrl >> 4) {
+            switch (ctrl >> 8) {
             case AC_TYPE_PARTICLE_U8: {
                 u8* pTarget;
 
@@ -310,6 +362,9 @@ void ParticleManager::Calc() {
                     pTarget =
                         &pIt->mParameter.mColor[COLOR_LAYER_1][COLOR_IDX_SEC].r;
                     break;
+                }
+                default: {
+                    continue;
                 }
                 }
 
@@ -395,39 +450,284 @@ void ParticleManager::Calc() {
 
                 case AC_TARGET_FIELD_SPEED: {
                     f32 speed;
+                    math::VEC3 affect;
                     AnimCurveExecuteF32(pPtclTrack, &speed, tick, seed, life);
-                    math::VEC3Scale(&affect, &affect, speed - 1.0f);
+                    math::VEC3Scale(&affect, &prevVel, speed - 1.0f);
                     addVel += affect;
                     break;
                 }
 
                 case AC_TARGET_UNK32: {
-                    // 80019ec0
-                    break;
-                }
-
-                case AC_TARGET_UNK34: {
-                    // 8001a51c
-                    break;
-                }
-
-                case AC_TARGET_UNK35: {
-                    // 8001a6f0
-                    break;
-                }
-
-                case AC_TARGET_UNK36: {
-                    // 8001a904
-                    break;
-                }
-
-                case AC_TARGET_UNK38: {
-                    // 8001a364
+                    const FieldGravity* pInfo = reinterpret_cast<FieldGravity*>(pPtclTrack + sizeof(AnimCurveHeader) + pTrackAsHeader->keyTable + pTrackAsHeader->rangeTable + pTrackAsHeader->randomTable + pTrackAsHeader->nameTable);
+                    f32 power = pInfo->unk0;
+                    AnimCurveExecuteF32(pPtclTrack, &power, tick, seed, life);
+                    math::VEC3 vec;
+                    vec.x = pInfo->unk4.x * power;
+                    vec.y = pInfo->unk4.y * power;
+                    vec.z = pInfo->unk4.z * power;
+                    if (pInfo->unk10) {
+                        math::VEC3Transform(&vec, &mtxEmToLocNoTrans, &vec);
+                    } else {
+                        math::VEC3Transform(&vec, &mtxGlbToLocNoTrans, &vec);
+                    }
+                    switch (pInfo->unk11) {
+                    case 0: {
+                        addVel += vec;
+                        break;
+                    }
+                    case 1: {
+                        addPos += vec;
+                        break;
+                    }
+                    }
                     break;
                 }
 
                 case AC_TARGET_UNK39: {
-                    // 80019fac
+                    const FieldRandom* pInfo = reinterpret_cast<FieldRandom*>(pPtclTrack + sizeof(AnimCurveHeader) + pTrackAsHeader->keyTable + pTrackAsHeader->rangeTable + pTrackAsHeader->randomTable + pTrackAsHeader->nameTable);
+                    f32 power;
+                    union {
+                        u32 word;
+                        u8 bytes[4];
+                    } hash;
+                    hash.word = (seed * 0x3F81F635 + pTrackAsHeader->randomSeed * 0x30A74193) + (0 * 0x7B929 + static_cast<u16>(tick) * 0x371097E7) + 0x4BF53;
+                    hash.bytes[2] ^= hash.bytes[3];
+                    hash.bytes[1] ^= hash.bytes[2];
+                    hash.bytes[0] ^= hash.bytes[1];
+                    if (!(pTrackAsHeader->processFlag &
+                          AnimCurveHeader::PROC_FLAG_TIMING)) {
+                        if (tick == 0) {
+                            break;
+                        }
+                        if (tick % (pInfo->unk8 + 1) != 0) {
+                            break;
+                        }
+                    } else {
+                        if (pIt->mTick != 0 && tick % (pInfo->unk8 + 1) != 0) {
+                            break;
+                        }
+                    }
+                    power = pInfo->unk0;
+                    AnimCurveExecuteF32(pPtclTrack, &power, tick, seed, life);
+                    u32 rand = hash.word;
+                    math::VEC3 vec;
+                    if (pInfo->unkA & 2) {
+                        vec.x = static_cast<s16>(rand >> 16) / 32768.0f * power;
+                        rand = rand * 0x343FD + 0x269EC3;
+                        vec.y = static_cast<s16>(rand >> 16) / 32768.0f * power;
+                        f32 z = static_cast<s16>((rand * 0x343FD + 0x269EC3) >> 16) / 32768.0f;
+                        vec.z = z * power;
+                    } else {
+                        math::VEC3 dir;
+                        if (pIt->mTick == 0) {
+                            dir.x = prevVel.x;
+                            dir.y = prevVel.y;
+                            dir.z = prevVel.z;
+                        } else {
+                            dir.x = prevDir.x;
+                            dir.y = prevDir.y;
+                            dir.z = prevDir.z;
+                        }
+                        math::VEC3Transform(&dir, &mtxLocToEmNoTrans, &dir);
+                        if (math::VEC3LenSq(&dir) < NW4R_MATH_FLT_MIN) {
+                            dir.y = 1.0f;
+                        } else {
+                            math::VEC3Normalize(&dir, &dir);
+                        }
+                        math::MTX34 mtxDir;
+                        GetDirMtxY(&mtxDir, dir);
+                        if (pInfo->unk4 != 0.0f) {
+                            f32 theta = (rand >> 16) / 65535.0f * pInfo->unk4;
+                            rand = rand * 0x343FD + 0x269EC3;
+                            f32 phi = 2.0f * (NW4R_MATH_PI * ((rand >> 16) / 65535.0f));
+                            vec.x = sinf(theta) * sinf(phi);
+                            vec.y = cosf(theta);
+                            vec.z = sinf(theta) * cosf(phi);
+                            f32 scale = ((rand * 0x343FD + 0x269EC3) >> 16) / 65535.0f;
+                            math::VEC3Scale(&vec, &vec, scale * power);
+                            math::VEC3Transform(&vec, &mtxDir, &vec);
+                        } else {
+                            vec.x = 0.0f;
+                            vec.y = static_cast<s16>(rand >> 16) / 32768.0f * power;
+                            vec.z = 0.0f;
+                            math::VEC3Transform(&vec, &mtxDir, &vec);
+                        }
+                    }
+                    math::VEC3Transform(&vec, &mtxEmToLocNoTrans, &vec);
+                    switch (pInfo->unkB) {
+                    case 0: {
+                        addVel += vec;
+                        break;
+                    }
+                    case 1: {
+                        addPos += vec;
+                        break;
+                    }
+                    }
+                    break;
+                }
+
+                case AC_TARGET_UNK38: {
+                    FieldSpin info = *reinterpret_cast<FieldSpin*>(pPtclTrack + sizeof(AnimCurveHeader) + pTrackAsHeader->keyTable + pTrackAsHeader->rangeTable + pTrackAsHeader->randomTable + pTrackAsHeader->nameTable);
+                    AnimCurveExecuteF32(pPtclTrack, &info.unk0, tick, seed, life);
+                    math::VEC3 axis;
+                    Rotation2VecY(info.unk4, &axis);
+                    math::MTX34 mtxRot;
+                    math::MTX34RotAxisRad(&mtxRot, &axis, info.unk0);
+                    math::VEC3 pos;
+                    if (info.unk10) {
+                        math::VEC3Transform(&pos, &mtxLocToEm, &prevPos);
+                    } else {
+                        math::VEC3Transform(&pos, &mtxLocToGlb, &prevPos);
+                        math::VEC3 origin(0.0f, 0.0f, 0.0f);
+                        math::VEC3Transform(&origin, &mtxEmToGlb, &origin);
+                        math::VEC3Sub(&pos, &pos, &origin);
+                    }
+                    math::VEC3 vec;
+                    math::VEC3Transform(&vec, &mtxRot, &pos);
+                    math::VEC3Sub(&vec, &vec, &pos);
+                    if (info.unk10) {
+                        math::VEC3Transform(&vec, &mtxEmToLocNoTrans, &vec);
+                    } else {
+                        math::VEC3Transform(&vec, &mtxGlbToLocNoTrans, &vec);
+                    }
+                    switch (info.unk11) {
+                    case 0: {
+                        addVel += vec;
+                        break;
+                    }
+                    case 1: {
+                        addPos += vec;
+                        break;
+                    }
+                    }
+                    break;
+                }
+
+                case AC_TARGET_UNK34: {
+                    FieldMagnet info = *reinterpret_cast<FieldMagnet*>(pPtclTrack + sizeof(AnimCurveHeader) + pTrackAsHeader->keyTable + pTrackAsHeader->rangeTable + pTrackAsHeader->randomTable + pTrackAsHeader->nameTable);
+                    AnimCurveExecuteF32(pPtclTrack, &info.unk0, tick, seed, life);
+                    math::VEC3 pos;
+                    if (info.unk10) {
+                        math::VEC3Transform(&pos, &mtxLocToEm, &prevPos);
+                    } else {
+                        math::VEC3Transform(&pos, &mtxLocToGlb, &prevPos);
+                        math::VEC3 origin(0.0f, 0.0f, 0.0f);
+                        math::VEC3Transform(&origin, &mtxEmToGlb, &origin);
+                        math::VEC3Sub(&pos, &pos, &origin);
+                    }
+                    math::VEC3 vec;
+                    math::VEC3Sub(&vec, &info.unk4, &pos);
+                    if (vec.x != 0.0f || vec.y != 0.0f || vec.z != 0.0f) {
+                        math::VEC3Normalize(&vec, &vec);
+                    }
+                    math::VEC3Scale(&vec, &vec, info.unk0);
+                    if (info.unk10) {
+                        math::VEC3Transform(&vec, &mtxEmToLocNoTrans, &vec);
+                    } else {
+                        math::VEC3Transform(&vec, &mtxGlbToLocNoTrans, &vec);
+                    }
+                    switch (info.unk11) {
+                    case 0: {
+                        addVel += vec;
+                        break;
+                    }
+                    case 1: {
+                        addPos += vec;
+                        break;
+                    }
+                    }
+                    break;
+                }
+
+                case AC_TARGET_UNK35: {
+                    FieldNewton info = *reinterpret_cast<FieldNewton*>(pPtclTrack + sizeof(AnimCurveHeader) + pTrackAsHeader->keyTable + pTrackAsHeader->rangeTable + pTrackAsHeader->randomTable + pTrackAsHeader->nameTable);
+                    AnimCurveExecuteF32(pPtclTrack, &info.unk0, tick, seed, life);
+                    math::VEC3 pos;
+                    if (info.unk14) {
+                        math::VEC3Transform(&pos, &mtxLocToEm, &prevPos);
+                    } else {
+                        math::VEC3Transform(&pos, &mtxLocToGlb, &prevPos);
+                        math::VEC3 origin(0.0f, 0.0f, 0.0f);
+                        math::VEC3Transform(&origin, &mtxEmToGlb, &origin);
+                        math::VEC3Sub(&pos, &pos, &origin);
+                    }
+                    math::VEC3 vec;
+                    math::VEC3Sub(&vec, &info.unk8, &pos);
+                    f32 distSq = math::VEC3LenSq(&vec);
+                    if (vec.x != 0.0f || vec.y != 0.0f || vec.z != 0.0f) {
+                        math::VEC3Normalize(&vec, &vec);
+                    }
+                    math::VEC3Scale(&vec, &vec, info.unk0);
+                    if (distSq > info.unk4 * info.unk4) {
+                        math::VEC3Scale(&vec, &vec, info.unk4 * info.unk4 / distSq);
+                    }
+                    if (info.unk14) {
+                        math::VEC3Transform(&vec, &mtxEmToLocNoTrans, &vec);
+                    } else {
+                        math::VEC3Transform(&vec, &mtxGlbToLocNoTrans, &vec);
+                    }
+                    switch (info.unk15) {
+                    case 0: {
+                        addVel += vec;
+                        break;
+                    }
+                    case 1: {
+                        addPos += vec;
+                        break;
+                    }
+                    }
+                    break;
+                }
+
+                case AC_TARGET_UNK36: {
+                    FieldVortex info = *reinterpret_cast<FieldVortex*>(pPtclTrack + sizeof(AnimCurveHeader) + pTrackAsHeader->keyTable + pTrackAsHeader->rangeTable + pTrackAsHeader->randomTable + pTrackAsHeader->nameTable);
+                    AnimCurveExecuteF32(pPtclTrack, &info.unk0, tick, seed, life);
+                    math::VEC3 axis;
+                    Rotation2VecY(info.unkC, &axis);
+                    math::VEC3 pos;
+                    if (info.unk18) {
+                        math::VEC3Transform(&pos, &mtxLocToEm, &prevPos);
+                    } else {
+                        math::VEC3Transform(&pos, &mtxLocToGlb, &prevPos);
+                        math::VEC3 origin(0.0f, 0.0f, 0.0f);
+                        math::VEC3Transform(&origin, &mtxEmToGlb, &origin);
+                        math::VEC3Sub(&pos, &pos, &origin);
+                    }
+                    info.unk8 *= info.unk8;
+                    math::VEC3 dir;
+                    math::VEC3Scale(&dir, &axis, math::VEC3Dot(&axis, &pos));
+                    math::VEC3Sub(&dir, &pos, &dir);
+                    f32 distSq = math::VEC3LenSq(&dir);
+                    if (distSq == 0.0f) {
+                        break;
+                    }
+                    f32 power;
+                    if (distSq >= info.unk8) {
+                        power = info.unk4;
+                    } else {
+                        power = distSq / info.unk8;
+                        power = (1.0f - power) * info.unk0 + power * info.unk4;
+                    }
+                    math::VEC3Normalize(&dir, &dir);
+                    math::VEC3 vec;
+                    math::VEC3Cross(&vec, &dir, &axis);
+                    math::VEC3Scale(&vec, &vec, power);
+                    if (info.unk18) {
+                        math::VEC3Transform(&vec, &mtxEmToLocNoTrans, &vec);
+                    } else {
+                        math::VEC3Transform(&vec, &mtxGlbToLocNoTrans, &vec);
+                    }
+                    switch (info.unk19) {
+                    case 0: {
+                        addVel += vec;
+                        break;
+                    }
+                    case 1: {
+                        addPos += vec;
+                        break;
+                    }
+                    }
                     break;
                 }
                 }
@@ -435,12 +735,15 @@ void ParticleManager::Calc() {
             }
 
             case AC_TYPE_PARTICLE_ROTATE: {
-                if (kind == AC_TARGET_12) {
+                switch (kind) {
+                case AC_TARGET_ROTATE: {
+                    f32* pTarget =
+                        reinterpret_cast<f32*>(&pIt->mParameter.mRotate);
+                    AnimCurveExecuteRotate(pPtclTrack, pTarget, tick, seed,
+                                           life);
                     break;
                 }
-
-                f32* pTarget = reinterpret_cast<f32*>(&pIt->mParameter.mRotate);
-                AnimCurveExecuteRotate(pPtclTrack, pTarget, tick, seed, life);
+                }
                 break;
             }
 
@@ -463,6 +766,10 @@ void ParticleManager::Calc() {
         }
 
         pIt->mTick++;
+
+        pIt->mParameter.mVelocity += addVel;
+        pIt->AddPosition(&addPos);
+        pIt->AddPosition(&pIt->mParameter.mVelocity);
     }
 
     mLastCalced =

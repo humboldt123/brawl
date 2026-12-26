@@ -38,7 +38,11 @@ struct soLogAttackInfo {
     int _8;
     soLogAttackInfo(); // defined out of line in ft_log_pattern_module.cpp
     soLogAttackInfo(int a, int b) : _0(a), _4(b), _8(0) { } // value of the article work variables (Weapon::getLogAttackInfo)
+#ifdef SO_ARTICLE_LOG_UNIT
+    ~soLogAttackInfo();
+#else
     ~soLogAttackInfo() { } // non-trivial: makes array construction go through __construct_array
+#endif
 };
 
 class soArticle : public soNullable, public soEventPresenter<soArticleEventObserver> {
@@ -52,12 +56,18 @@ public:
     soArticle(s16 manageId, s16 unitId) : soNullable(false), soEventPresenter<soArticleEventObserver>(manageId, unitId) { }
 #endif
     soArticle() { }
+#ifdef IT_ITEM_OBSERVER_CTORS
+    soArticle(bool isNull);
+#endif
     bool setDeactivateDescendant();
     // Non-virtual helpers of the generic article code (sora_melee).
     void setNotifyArticleEventRemove(soModuleAccesser* moduleAccesser);
     void setNotifyArticleEventEject(int unk, soModuleAccesser* moduleAccesser);
 #ifndef SO_ARTICLE_LOG_HELPER_LATE
     void updateLogAttackInfo(u32 teamOwnerId);
+#endif
+#ifndef WN_WEAPON_BUILDER // MATCH-ONLY: ahead of the virtual overload it changes the order of the weak copies in the article RELs
+    void intrudeLogAttackInfo(u32 teamOwnerId, int attackKind);
 #endif
     // TODO
 #ifdef SO_ARTICLE_DTOR_INLINE
@@ -73,13 +83,13 @@ public:
     virtual void setFrame(float frame);
     virtual void setRate(float rate);
     virtual void changeStatus(int statusKind);
-    virtual void setVisibilityWhole(u8);
-    virtual void setVisibility(int, u8);
+    virtual void setVisibilityWhole(bool);
+    virtual void setVisibility(int, int);
     virtual void set2nd(u8);
 #ifdef WN_WEAPON_BUILDER // inline in the article RELs (weak copies)
-    virtual void action(int) { }
+    virtual void action(int, float) { }
 #else
-    virtual void action(int);
+    virtual void action(int, float);
 #endif
     virtual void setSituationKind(SituationKind);
     virtual bool isConstraint(bool);
@@ -109,6 +119,9 @@ public:
 #else
     virtual void intrudeLogAttackInfo();
 #endif
+    // HYPOTHESIS: parameters. The map's name for sora_melee 0x8D5C8: the article takes over the attack log of the fighter
+    // with this task id. BYTES: declared after the virtual overload, because the first declaration of a name sets the
+    // place of its virtuals in the vtable.
     virtual float getActiveGlobalFrame();
     virtual void setAttackPowerMulPattern(float);
 };

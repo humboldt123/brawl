@@ -31,7 +31,7 @@ public:
     soEventManageModuleImpl unk8D4;
     soEventUnitWithWorkArea<soTeamEventObserver, 255> unk8E8;
 
-    void fn_27_4FE14(int logCount, int groupCount, u8 arg3, int arg4);
+    void initialize(int logCount, int groupCount, u8 arg3, int arg4);
     virtual void processCollision();
     virtual ~soCollisionManager();
 #else

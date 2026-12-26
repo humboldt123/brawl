@@ -8,6 +8,13 @@
 #include <gf/gf_file_io.h>
 #include <gf/gf_heap_manager.h>
 #include <gm/gm_global.h>
+#include <if/if_snap_save.h>
+#include <ip/ip_padrec.h>
+#include <modding.h>
+#include <nt/nt_etc_file.h>
+#include <nt/nt_etc_global.h>
+#include <sr/sr_getappname.h>
+#include <stdio.h>
 #include <nt/nt_etc_nwc24.h>
 #include <revolution/OS/OSHardware.h>
 #include <revolution/OS/OSMutex.h>
@@ -17,14 +24,19 @@
 
 // HYPOTHESIS: stand-ins for callees that are not named yet; the map gives this unit's request workers.
 // (GameGlobal::getEnableSaveLoad bit 3 enables VF save/load.)
-extern "C" int fn_8003A23C(gfCollectionIO* io, gfCollectionIO::Request* request);
+extern "C" int _processNewFileName__14gfCollectionIOFPQ214gfCollectionIO7Request(gfCollectionIO* io, gfCollectionIO::Request* request);
 extern "C" int fn_8003A6F0(gfCollectionIO* io, gfCollectionIO::Request* request);
 extern "C" int fn_8003AD48(gfCollectionIO* io, gfCollectionIO::Request* request);
 extern "C" int fn_8003B760(gfCollectionIO* io, gfCollectionIO::Request* request);
 extern "C" int fn_8003BBDC(gfCollectionIO* io, gfCollectionIO::Request* request);
-extern "C" int fn_8003C000(gfCollectionIO* io, gfCollectionIO::Request* request);
+extern "C" int _processSummary__14gfCollectionIOFPQ214gfCollectionIO7Request(gfCollectionIO* io, gfCollectionIO::Request* request);
 extern "C" int fn_8003C4E4(gfCollectionIO* io, gfCollectionIO::Request* request, gfFileIOHandle* handle, bool wait);
 extern "C" int fn_8003C934(gfCollectionIO* io, gfCollectionIO::Request* request);
+
+// nteSection: constructor, destructor and the function that sets its data (no names in the symbols yet).
+extern "C" void fn_80153488(nteSection* section);
+extern "C" void fn_80153498(nteSection* section, int flags);
+extern "C" int fn_80153504(nteSection* section, void* data);
 
 // gfMutex (name from the map) wraps one OSMutex; identified by the destructor the static init registers.
 class gfMutex {
@@ -42,6 +54,10 @@ struct gfCollectionIOTable {
 
     gfCollectionIO* m_ios[10];
 };
+
+// The folder of the data on the SD card. The headers declare it as MOD_PATCH_DIR without const;
+// it is in .rodata, so the unit has its own name for it.
+static const char s_appFolder[] = "/private/wii/app/";
 
 // HYPOTHESIS: data names are the split's labels.
 gfCIOPermitRebootCallback lbl_804976D8;
@@ -175,7 +191,7 @@ void gfCollectionIO::run() {
     m_result = -1;
     switch (m_request.m_kind) {
     case Kind_NewFileName:
-        m_result = fn_8003A23C(this, &m_request);
+        m_result = _processNewFileName__14gfCollectionIOFPQ214gfCollectionIO7Request(this, &m_request);
         break;
     case Kind_Save:
         lbl_804976D8.m_canReturn = false;
@@ -192,7 +208,7 @@ void gfCollectionIO::run() {
         m_result = fn_8003BBDC(this, &m_request);
         break;
     case Kind_Summary:
-        m_result = fn_8003C000(this, &m_request);
+        m_result = _processSummary__14gfCollectionIOFPQ214gfCollectionIO7Request(this, &m_request);
         break;
     case Kind_DriveStatus:
         m_result = fn_8003C4E4(this, &m_request, nullptr, true);
@@ -737,6 +753,310 @@ void* fn_8003C4A4(void* ptr, int flag) {
 }
 }
 
+// The magic number of the data of an edited stage.
+
+// The base name of a file by its type (al, rp or st); the paths of the two devices start with these.
+extern "C" int getCollectionVFName__14gfSysRecorder2FPc(char* path);
+
+// HYPOTHESIS: inline functions in the original; every request worker has a copy of them.
+static inline void waitReady(const gfFileIOHandle& handle) {
+    while (!handle.isReady()) {
+        OSSleepTicks(OS_MSEC_TO_TICKS(1));
+    }
+}
+
+// Mounts the virtual drive for the first user of it.
+static inline bool openVF(gfCollectionIO* io) {
+    char path[0x40];
+    OSLockMutex(lbl_8059C6D4);
+    if (lbl_805A00A8 == 0) {
+        getCollectionVFName__14gfSysRecorder2FPc(path);
+        if (io->m_vfHandle.mountVF(0, path)) {
+            waitReady(io->m_vfHandle);
+            if (io->m_vfHandle.getReturnStatus() != 0) {
+                OSUnlockMutex(lbl_8059C6D4);
+                return false;
+            }
+        }
+    }
+    lbl_805A00A8++;
+    OSUnlockMutex(lbl_8059C6D4);
+    return true;
+}
+
+static inline void closeVF(gfCollectionIO* io) {
+    OSLockMutex(lbl_8059C6D4);
+    if (lbl_805A00A8 != 0) {
+        lbl_805A00A8--;
+        if (lbl_805A00A8 == 0 && io->m_vfHandle.unmountVF(0)) {
+            waitReady(io->m_vfHandle);
+            io->m_vfHandle.getReturnStatus();
+            lbl_805A00A8 = 0;
+        }
+    }
+    OSUnlockMutex(lbl_8059C6D4);
+}
+
+static inline bool openSD(gfCollectionIO* io) {
+    OSLockMutex(lbl_8059C6D8);
+    if (lbl_805A00AA == 0 && io->m_sdHandle.mountSD()) {
+        waitReady(io->m_sdHandle);
+        if (io->m_sdHandle.getReturnStatus() != 0) {
+            OSUnlockMutex(lbl_8059C6D8);
+            return false;
+        }
+    }
+    lbl_805A00AA++;
+    OSUnlockMutex(lbl_8059C6D8);
+    return true;
+}
+
+static inline void closeSD(gfCollectionIO* io) {
+    OSLockMutex(lbl_8059C6D8);
+    if (lbl_805A00AA != 0) {
+        lbl_805A00AA--;
+        if (lbl_805A00AA == 0 && io->m_sdHandle.unmountSD()) {
+            waitReady(io->m_sdHandle);
+            io->m_sdHandle.getReturnStatus();
+            lbl_805A00AA = 0;
+        }
+    }
+    OSUnlockMutex(lbl_8059C6D8);
+}
+
+static inline void makeBasePathVF(int fileType, char* path) {
+    strcpy(path, "vf0:");
+    strcat(path, lbl_80423560[fileType]);
+}
+
+static inline void makeBasePathSD(int fileType, char* path) {
+    strcpy(path, "sd:");
+    strcat(path, s_appFolder);
+    strcat(path, srGetAppGamename());
+    strcat(path, lbl_80423560[fileType]);
+}
+
+// The file is named after its type and the time.
+static inline void makeFileName(int fileType, char* name) {
+    if (fileType < 1 || fileType > 3) {
+        name[0] = '\0';
+    } else {
+        OSCalendarTime time;
+        OSTicksToCalendarTime(OSGetTime(), &time);
+        sprintf(name, "%s_%02d%02d%02d_%02d%02d", lbl_80423550[fileType], time.year % 100, time.month + 1, time.mday,
+                time.hour, time.min);
+    }
+}
+
+// Files of the same minute get a number.
+static inline void makeFileSuffix(u8 no, char* suffix) {
+    if (no) {
+        sprintf(suffix, "(%d).bin", no);
+    } else {
+        strcpy(suffix, ".bin");
+    }
+}
+
+// gfCollectionIO::_processNewFileName (the map name): finds a file name that is not used yet.
+extern "C" int _processNewFileName__14gfCollectionIOFPQ214gfCollectionIO7Request(gfCollectionIO* io, gfCollectionIO::Request* request) {
+    int result = 1;
+    bool isVFOpen = false;
+    bool isSDOpen = false;
+    bool isLocked = request->m_device != gfCollectionIO::Device_VF;
+    if (isLocked) {
+        OSLockMutex(&lbl_80497768.m_mutex);
+    }
+    char fullPath[0x40];
+    char path[0x20];
+    char name[0x18];
+    char suffix[0x10];
+    if (request->m_device == gfCollectionIO::Device_VF) {
+        isVFOpen = openVF(io);
+        if (lbl_805A00A8 == 0) {
+            goto end;
+        }
+        makeBasePathVF(request->m_fileType, path);
+    } else {
+        isSDOpen = openSD(io);
+        if (lbl_805A00AA == 0) {
+            goto end;
+        }
+        makeBasePathSD(request->m_fileType, path);
+    }
+    makeFileName(request->m_fileType, name);
+    for (u32 i = 0; i < 100; i++) {
+        makeFileSuffix(i, suffix);
+        sprintf(fullPath, "%s/%s%s", path, name, suffix);
+        if (io->m_handle.checkFileRequest(fullPath)) {
+            waitReady(io->m_handle);
+            if (io->m_handle.getReturnStatus() == 0x11) {
+                sprintf(io->m_fileName, "%s%s", name, suffix);
+                result = 0;
+                break;
+            }
+        }
+    }
+end:
+    if (isVFOpen) {
+        closeVF(io);
+    }
+    if (isSDOpen) {
+        closeSD(io);
+    }
+    if (isLocked) {
+        // BUG: the mutex is locked a second time here; the other workers unlock it at this place. OSUnlockMutex was
+        // compiled here and does not match: the original calls OSLockMutex.
+        OSLockMutex(&lbl_80497768.m_mutex);
+    }
+    return result;
+}
+
+// The first bytes of the data of every file of the album (nteFileData*::unkC). HYPOTHESIS: the names.
+struct gfCollFileHeader {
+    wchar_t m_name[5];      // 0x00
+    wchar_t m_comment[0x14]; // 0x0A
+    u8 _pad32[2];
+};
+
+struct gfCollPhotoFile {
+    gfCollFileHeader m_header;
+    u8 m_kind;              // 0x34
+    u32 m_imageSize;        // 0x38
+    u8 m_image[1];          // 0x3C
+};
+
+// HYPOTHESIS: the data of an edited stage, as far as the summary needs it.
+struct gfCollStageData {
+    u32 m_magic;            // 0x00
+    u32 m_unk4;
+    u32 m_imageOffset;      // 0x08
+    u32 m_imageSize;        // 0x0C
+    u8 m_unk10[7];
+    u8 m_unk17;             // 0x17
+    u16 m_unk18;            // 0x18
+    u16 m_unk1A;
+    wchar_t m_comment[0x12]; // 0x1C
+};
+
+static inline void setSummaryHeader(gfCollSummaryCommon* summary, const nteFileDataReplay* file) {
+    memset(summary->m_unkA, 0, sizeof(summary->m_unkA));
+    memcpy(&summary->m_name[0], reinterpret_cast<const gfCollFileHeader*>(file->unkC)->m_name, 0xA);
+    memcpy(&summary->m_name[5], reinterpret_cast<const gfCollFileHeader*>(file->unkC)->m_comment, 0x28);
+}
+
+// gfCollectionIO::_processSummary (the map name): loads a file and keeps what the menus show of it.
+extern "C" int _processSummary__14gfCollectionIOFPQ214gfCollectionIO7Request(gfCollectionIO* io, gfCollectionIO::Request* request) {
+    int result = fn_8003AD48(io, request);
+    if (result != 0) {
+        return result;
+    }
+    result = 6;
+    if (io->m_listData != NULL) {
+        int kind;
+        nteFileDataReplay* file;
+        const gmGlobalModeMelee* melee;
+        const gfCollStageData* stage;
+        bool hasStage;
+        const gfCollPhotoFile* photo;
+        gfCollSummaryCommon* summary;
+        nteSection section;
+        summary = NULL;
+        kind = 0;
+        fn_80153488(&section);
+        if (fn_80153504(&section, io->m_listData)) {
+            // HYPOTHESIS: the photo and stage data objects have the layout of the replay data object.
+            file = static_cast<nteFileDataReplay*>(section.extractData(io->m_heap));
+            if (file != NULL) {
+                section.getWiiId();
+                nteGlobal::getWiiID();
+                section.getStateType();
+                switch (file->unk0) {
+                case 1: {
+                    photo = reinterpret_cast<const gfCollPhotoFile*>(file->unkC);
+                    if (photo->m_kind <= 1 && photo->m_imageSize == file->unk10 - 8) {
+                        gfCollSummarySnapShot* snapShot = new (io->m_heap) gfCollSummarySnapShot;
+                        summary = snapShot;
+                        setSummaryHeader(snapShot, file);
+                        snapShot->m_kind = photo->m_kind;
+                        snapShot->m_imageSize = photo->m_imageSize;
+                        snapShot->unk5C = gfHeapManager::alloc(io->m_heap, photo->m_imageSize);
+                        memcpy(snapShot->unk5C, photo->m_image, photo->m_imageSize);
+                        kind = 4;
+                    }
+                    break;
+                }
+                case 2: {
+                    const ipReplayHeader* data = reinterpret_cast<const ipReplayHeader*>(file->unkC + sizeof(gfCollFileHeader));
+                    melee = &data->baseInfo;
+                    stage =
+                        reinterpret_cast<const gfCollStageData*>(reinterpret_cast<const u8*>(data) + data->stageOffset);
+                    hasStage = data->stageSize != 0;
+                    if (ipKeyRecorder::isSafeData(data, file->unk10) && (!hasStage || stage->m_magic == *(const u32*)"ED01")) {
+                        gfCollSummaryReplay* replay = new (io->m_heap) gfCollSummaryReplay;
+                        summary = replay;
+                        setSummaryHeader(replay, file);
+                        replay->m_gameMode = melee->m_meleeInitData.m_gameMode;
+                        replay->m_numPlayers = melee->m_meleeInitData.m_numPlayers;
+                        for (u8 i = 0; i < 4; i++) {
+                            replay->m_characterKinds[i] = melee->m_playersInitData[i].m_characterKind;
+                            replay->m_playerStates[i] = melee->m_playersInitData[i].m_state;
+                            replay->m_colorFileNos[i] = melee->m_playersInitData[i].m_colorFileNo;
+                            memcpy(replay->m_playerNames[i], melee->m_playersInitData[i].m_name, sizeof(replay->m_playerNames[i]));
+                        }
+                        replay->m_level = melee->m_meleeInitData.m_level;
+                        replay->m_stageKind = melee->m_meleeInitData.m_stageKind;
+                        if (hasStage) {
+                            memcpy(replay->m_stageComment, stage->m_comment, sizeof(replay->m_stageComment));
+                            replay->m_stageComment[0x10] = stage->m_unk18;
+                            replay->m_stageUnkBC = stage->m_unk17;
+                            replay->m_stageImageSize = stage->m_imageSize;
+                            if (stage->m_imageSize != 0) {
+                                replay->unkC4 = gfHeapManager::alloc(io->m_heap, stage->m_imageSize);
+                                memcpy(replay->unkC4, reinterpret_cast<const u8*>(stage) + stage->m_imageOffset, stage->m_imageSize);
+                            }
+                        }
+                        kind = 5;
+                    }
+                    break;
+                }
+                case 3: {
+                    const gfCollStageData* stage =
+                        reinterpret_cast<const gfCollStageData*>(file->unkC + sizeof(gfCollFileHeader));
+                    if (stage->m_magic == *(const u32*)"ED01") {
+                        gfCollSummaryStageEdit* edit = new (io->m_heap) gfCollSummaryStageEdit;
+                        summary = edit;
+                        setSummaryHeader(edit, file);
+                        memcpy(edit->m_comment, stage->m_comment, sizeof(edit->m_comment));
+                        edit->m_comment[0x10] = stage->m_unk18;
+                        edit->m_unk78 = stage->m_unk17;
+                        edit->m_dataSize = stage->m_imageSize;
+                        if (stage->m_imageSize != 0) {
+                            edit->unk80 = gfHeapManager::alloc(io->m_heap, stage->m_imageSize);
+                            memcpy(edit->unk80, reinterpret_cast<const u8*>(stage) + stage->m_imageOffset, stage->m_imageSize);
+                        }
+                        kind = 6;
+                    }
+                    break;
+                }
+                }
+                delete file;
+            }
+            if (summary != NULL) {
+                summary->m_time = section.getCreated();
+                summary->m_type = section.getStateType();
+            }
+        }
+        gfHeapManager::free(io->m_listData);
+        io->m_summary = summary;
+        io->unkEC = kind;
+        if (summary != NULL) {
+            result = 0;
+        }
+        fn_80153498(&section, -1);
+    }
+    return result;
+}
+
 // TODO: clean up, give variables real names
 namespace jj_800390C8 {
 extern "C" int OSIsThreadTerminated(void* thread);
@@ -788,8 +1108,6 @@ int getCollectionVFName__14gfSysRecorder2FPc(char* buf);
 extern "C" void* g_GameGlobal;
 extern "C" OSMutex* lbl_8059C6D4;
 extern "C" u16 lbl_805A00A8;
-extern "C" char lbl_8059C6DC[5];
-extern "C" char lbl_8059C708[2];
 extern "C" const char* lbl_80423560[];
 extern "C" const char* lbl_804235B8[];
 
@@ -815,9 +1133,9 @@ extern "C" s32 fn_8003B420(u8* self, Args* arg) {
     u64 freq = *(u32*)0x800000F8 / 4;
     if (t0 + (s64)((s64)h * 3600LL * freq) < t1) {
         int idx = arg->index;
-        strcpy(path, lbl_8059C6DC);
+        strcpy(path, "vf0:");
         strcat(path, lbl_80423560[idx]);
-        strcat(path, lbl_8059C708);
+        strcat(path, "/");
         strcat(path, lbl_804235B8[arg->index]);
         OSLockMutex(lbl_8059C6D4);
         if (lbl_805A00A8 == 0 && (getCollectionVFName__14gfSysRecorder2FPc(buf), ((gfFileIOHandle*)(self + 0x4C))->mountVF(0, buf))) {
@@ -905,10 +1223,6 @@ extern "C" OSMutex* lbl_8059C6D4;
 extern "C" OSMutex* lbl_8059C6D8;
 extern "C" u16 lbl_805A00A8;
 extern "C" u16 lbl_805A00AA;
-extern "C" char lbl_8059C6DC[5];
-extern "C" char lbl_8059C6E4[4];
-extern "C" char lbl_8059C700[6];
-extern "C" char MOD_PATCH_DIR[];
 extern "C" const char* lbl_80423560[];
 
 struct Args {
@@ -955,7 +1269,7 @@ vf_inc:
         if (lbl_805A00A8 == 0) goto cleanup;
         {
             int index = arg->index;
-            strcpy(path, lbl_8059C6DC);
+            strcpy(path, "vf0:");
             strcat(path, lbl_80423560[index]);
         }
     } else {
@@ -979,8 +1293,8 @@ sd_inc:
         if (lbl_805A00AA == 0) goto cleanup;
         {
             int index = arg->index;
-            strcpy(path, lbl_8059C6E4);
-            strcat(path, MOD_PATCH_DIR);
+            strcpy(path, "sd:");
+            strcat(path, s_appFolder);
             strcat(path, srGetAppGamename());
             strcat(path, lbl_80423560[index]);
         }
@@ -1001,7 +1315,7 @@ sd_inc:
                 goto cleanup;
             }
         }
-        sprintf(buf2, lbl_8059C700, path, arg->name);
+        sprintf(buf2, "%s/%s", path, arg->name);
         if (arg->flag != 0 && ((gfFileIOHandle*)(self + 0x44))->checkFileRequest(buf2)) {
             while (!((gfFileIOHandle*)(self + 0x44))->isReady()) {
                 OSSleepTicks((*(u32*)0x800000F8 / 4) / 1000);
@@ -1098,19 +1412,12 @@ int getCollectionVFName__14gfSysRecorder2FPc(char*);
 void* __ct__11gfCryptoESPFv(void*);
 int decrypt__11gfCryptoESPFPCvUlQ25Heaps8HeapType(void*, void*, unsigned int, int);
 void* __dt__11gfCryptoESPFv(void*, int);
-void fn_80153488(void*);
-void fn_80153498(void*, int);
-int fn_80153504(void*, void*);
 int getDataType__10nteSectionFv(void*);
 }
 extern "C" OSMutex* lbl_8059C6D4;
 extern "C" OSMutex* lbl_8059C6D8;
 extern "C" u16 lbl_805A00A8;
 extern "C" u16 lbl_805A00AA;
-extern "C" char lbl_8059C6DC[5];
-extern "C" char lbl_8059C6E4[4];
-extern "C" char lbl_8059C708[2];
-extern "C" char MOD_PATCH_DIR[];
 extern "C" const char* lbl_80423560[];
 
 struct Args { int unk0; int mode; int index; char name[1]; };
@@ -1150,7 +1457,7 @@ vf_inc:
         }
         if (lbl_805A00A8 == 0) goto cleanup;
         int index = arg->index;
-        strcpy(path, lbl_8059C6DC);
+        strcpy(path, "vf0:");
         strcat(path, lbl_80423560[index]);
     } else {
         OSLockMutex(lbl_8059C6D8);
@@ -1172,12 +1479,12 @@ sd_inc:
         }
         if (lbl_805A00AA == 0) goto cleanup;
         int index = arg->index;
-        strcpy(path, lbl_8059C6E4);
-        strcat(path, MOD_PATCH_DIR);
+        strcpy(path, "sd:");
+        strcat(path, s_appFolder);
         strcat(path, srGetAppGamename());
         strcat(path, lbl_80423560[index]);
     }
-    strcat(path, lbl_8059C708);
+    strcat(path, "/");
     strcat(path, arg->name);
 
     if (((gfFileIOHandle*)(self + 0x44))->checkFileRequest(path)) {
@@ -1241,15 +1548,15 @@ sd_inc:
 thread_done:
     __dt__11gfCryptoESPFv(thread, -1);
 block_48:
-    fn_80153488(sp8);
-    if (fn_80153504(sp8, *(void**)(self + 0xE4)) == 0) {
+    fn_80153488((nteSection*)sp8);
+    if (fn_80153504((nteSection*)sp8, *(void**)(self + 0xE4)) == 0) {
         if (*(void**)(self + 0xE4) != 0) {
             gfHeapManager::free(*(void**)(self + 0xE4));
         }
         *(void**)(self + 0xE4) = 0;
         result = 6;
         *(int*)(self + 0xE8) = 0;
-        fn_80153498(sp8, -1);
+        fn_80153498((nteSection*)sp8, -1);
     } else {
         int kind = 0;
         switch (getDataType__10nteSectionFv(sp8)) {
@@ -1270,9 +1577,9 @@ block_48:
             *(void**)(self + 0xE4) = 0;
             result = 6;
             *(int*)(self + 0xE8) = 0;
-            fn_80153498(sp8, -1);
+            fn_80153498((nteSection*)sp8, -1);
         } else {
-            fn_80153498(sp8, -1);
+            fn_80153498((nteSection*)sp8, -1);
             switch (arg->index) {
             case 1:
                 *(int*)(self + 0xEC) = 1;
@@ -1333,9 +1640,6 @@ extern "C" OSMutex* lbl_8059C6D4;
 extern "C" OSMutex* lbl_8059C6D8;
 extern "C" u16 lbl_805A00A8;
 extern "C" u16 lbl_805A00AA;
-extern "C" char lbl_8059C6DC[5];
-extern "C" char lbl_8059C6E4[4];
-extern "C" char MOD_PATCH_DIR[];
 extern "C" const char* lbl_80423560[];
 extern "C" const char* lbl_80423680[];
 
@@ -1392,11 +1696,11 @@ sd_inc:
     {
         int index = arg->index;
         if (arg->mode == 0) {
-            strcpy(path, lbl_8059C6DC);
+            strcpy(path, "vf0:");
             strcat(path, lbl_80423560[index]);
         } else {
-            strcpy(path, lbl_8059C6E4);
-            strcat(path, MOD_PATCH_DIR);
+            strcpy(path, "sd:");
+            strcat(path, s_appFolder);
             strcat(path, srGetAppGamename());
             strcat(path, lbl_80423560[index]);
         }
@@ -1476,9 +1780,6 @@ extern "C" OSMutex* lbl_8059C6D4;
 extern "C" OSMutex* lbl_8059C6D8;
 extern "C" u16 lbl_805A00A8;
 extern "C" u16 lbl_805A00AA;
-extern "C" char lbl_8059C6DC[5];
-extern "C" char lbl_8059C6E4[4];
-extern "C" char MOD_PATCH_DIR[];
 extern "C" const char* lbl_80423560[];
 extern "C" const char* lbl_80423680[];
 
@@ -1539,11 +1840,11 @@ sd_inc:
     {
         int index = arg->index;
         if (arg->mode == 0) {
-            strcpy(path, lbl_8059C6DC);
+            strcpy(path, "vf0:");
             strcat(path, lbl_80423560[index]);
         } else {
-            strcpy(path, lbl_8059C6E4);
-            strcat(path, MOD_PATCH_DIR);
+            strcpy(path, "sd:");
+            strcat(path, s_appFolder);
             strcat(path, srGetAppGamename());
             strcat(path, lbl_80423560[index]);
         }
@@ -1616,8 +1917,6 @@ extern "C" OSMutex* lbl_8059C6D4;
 extern "C" OSMutex* lbl_8059C6D8;
 extern "C" u16 lbl_805A00A8;
 extern "C" u16 lbl_805A00AA;
-extern "C" char lbl_8059C714;
-extern "C" char lbl_8059C71C;
 
 struct FileState {
     u8 unk0;
@@ -1659,7 +1958,7 @@ vf_inc:
                 ok = 1;
             }
             if (ok != 0) {
-                if (arg2->checkFreeSize(&lbl_8059C714)) {
+                if (arg2->checkFreeSize("vf0:/")) {
                     while (!arg2->isReady()) {
                         OSSleepTicks((*(u32*)0x800000F8 / 4) / 1000);
                     }
@@ -1709,7 +2008,7 @@ sd_inc:
                 if (checkSDWriteProtected__8gfFileIOFv() != 0) {
                     state = 2;
                 }
-                if (arg2->checkFreeSize(&lbl_8059C71C)) {
+                if (arg2->checkFreeSize("sd:/")) {
                     while (!arg2->isReady()) {
                         OSSleepTicks((*(u32*)0x800000F8 / 4) / 1000);
                     }
@@ -1755,10 +2054,6 @@ extern "C" OSMutex* lbl_8059C6D4;
 extern "C" OSMutex* lbl_8059C6D8;
 extern "C" u16 lbl_805A00A8;
 extern "C" u16 lbl_805A00AA;
-extern "C" char lbl_8059C6DC[5];
-extern "C" char lbl_8059C6E4[4];
-extern "C" char lbl_8059C708[2];
-extern "C" char MOD_PATCH_DIR[];
 extern "C" const char* lbl_80423560[];
 
 struct Args { int unk0; int mode; int index; char name[1]; };
@@ -1788,7 +2083,7 @@ vf_inc:
         }
         if (ok == 0) return 7;
         int index = arg->index;
-        strcpy(path, lbl_8059C6DC);
+        strcpy(path, "vf0:");
         strcat(path, lbl_80423560[index]);
     } else {
         OSLockMutex(&lbl_80497768.m_mutex);
@@ -1815,12 +2110,12 @@ sd_inc:
             return 7;
         }
         int index = arg->index;
-        strcpy(path, lbl_8059C6E4);
-        strcat(path, MOD_PATCH_DIR);
+        strcpy(path, "sd:");
+        strcat(path, s_appFolder);
         strcat(path, srGetAppGamename());
         strcat(path, lbl_80423560[index]);
     }
-    strcat(path, lbl_8059C708);
+    strcat(path, "/");
     strcat(path, arg->name);
     if (((gfFileIOHandle*)(self + 0x44))->del(path)) {
         while (!((gfFileIOHandle*)(self + 0x44))->isReady()) {

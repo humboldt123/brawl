@@ -14,10 +14,12 @@ global_destructor_chain.c:
 mo_fighter/ft_gamewatch/ft_gamewatch.cpp:
 	.text       start:0x00000070 end:0x000100FC
 	.ctors      start:0x00000000 end:0x00000004
-	.rodata     start:0x00000000 end:0x00000040
+	.rodata     start:0x00000000 end:0x00000038
 
 mo_fighter/ft_gamewatch/ft_gamewatch_kinetic_transactor.cpp:
 	.text       start:0x000100FC end:0x00011AE0
+	.rodata     start:0x00000038 end:0x00000040
+	.data       start:0x00008D50 end:0x00008E70
 
 mo_fighter/ft_gamewatch/ft_gamewatch_status_uniq_process_special_s.cpp:
 	.text       start:0x00011AE0 end:0x00011E94

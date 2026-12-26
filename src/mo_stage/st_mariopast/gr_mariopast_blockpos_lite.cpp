@@ -1,3 +1,7 @@
+#define SO_DAMAGE_STAGE_CTOR_OUT_OF_LINE // BYTES: the damage constructor is not compiled with the unit's own functions
+#define MT_VEC3F_ADD_CONST
+#define MT_VEC3F_ADD_FRESH_REGS // BYTES: register order of the vector sums, see mt_vector.h
+#define GR_GROUND_GET_MODEL // Ground::getModel is in this object
 #define YK_DATA_INLINE_CTOR // the ykData / ykDataGroup constructors are inline in this REL
 #define YK_CLTARGET_4_FIRST // the clTarget constructor writes the second member first in this REL
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
@@ -13,6 +17,7 @@
 #include <gm/gm_global.h>
 #include <gm/gm_global_mode_melee.h>
 #include <gr/collision/gr_collision_joint.h>
+#include <gr/collision/gr_collision_line.h>
 #include <gr/gr_calc_world_callback.h>
 #include <it/it_manager.h>
 #include <math.h>
@@ -23,30 +28,15 @@
 #include <string.h>
 #include <yk/yk_normal.h>
 
+#include <st/stage.h>
 #include <st_mariopast/gr_mariopast.h>
 
 // Yakumono::getDamage (sora_melee, unnamed)
-// the stage that is played (sora_melee .bss)
-extern "C" Stage* lbl_27_bss_5668;
 // Matrix::setTrans (main, unnamed)
 // HYPOTHESIS: makes a texture object of a texture resource, and sets the wrap mode of it (main, unnamed)
 extern "C" void fn_8001AA88(GXTexObj* texObj, nw4r::g3d::ResTex* tex);
 extern "C" void Destroy__Q34nw4r3g3d6G3dObjFv(void* obj);
 extern "C" void fn_801F2C58(GXTexObj* texObj, int wrapS, int wrapT);
-
-// MATCH-ONLY: the flags of a joint (bytes 0x54 and 0x55 are bit fields in the header, shown here as plain bytes)
-struct mariopastJointView {
-    u8 _pad[0x54];
-    u8 m_flags54;
-    u8 m_flags55;
-    u8 m_flags56;
-};
-
-// MATCH-ONLY: the first bits of the byte at 0xF of a collision line
-struct mariopastLineView {
-    u8 _pad[0xF];
-    u8 m_flags;
-};
 
 grMarioPastBlockPosLite::grMarioPastBlockPosLite(const char* taskName) : grYakumono(taskName), m_mtx(true) {
     m_scnProc = NULL;
@@ -187,22 +177,21 @@ void grMarioPastBlockPosLite::initCollisionJoint() {
 // Groups the blocks into rows of the same height (a row is a hit group of the Yakumono), gives every block a hit sphere
 // and creates the Yakumono; its size depends on the number of blocks of the model.
 void grMarioPastBlockPosLite::initYaku() {
-    u32 num = m_num;
-    stMarioPastBlockDt* blocks = m_blocks;
-    if (num > 0 && blocks != NULL) {
+    int num = m_num;
+    stMarioPastBlockDt* block = m_blocks;
+    if (num <= 0 || block == NULL) {
+        return;
+    }
+    {
         int rowCount = 0;
         float rowY[10];
         memset(rowY, 0, sizeof(rowY));
-        stMarioPastBlockDt* block = blocks;
-        for (u32 i = 0; i != num; i++) {
-            float* p = rowY;
-            int row = 0;
-            for (int k = rowCount; k != 0; k--) {
-                if (*p - 0.1f < block->m_pos.m_y && block->m_pos.m_y < *p + 0.1f) {
+        for (int i = 0; i != num; i++) {
+            int row;
+            for (row = 0; row != rowCount; row++) {
+                if (rowY[row] - 0.1 < block->m_pos.m_y && 0.1 + rowY[row] > block->m_pos.m_y) {
                     break;
                 }
-                p++;
-                row++;
             }
             if (row == rowCount) {
                 rowCount++;
@@ -214,8 +203,8 @@ void grMarioPastBlockPosLite::initYaku() {
         m_rowNum[m_group] = rowCount;
         // BYTES: raw storage (no element construction, no array cookie). grEarthPelletFlower and grGWChefEtc
         // array-construct the same types, so this unit's original allocated untyped bytes.
-        m_hitSimple[m_group] = reinterpret_cast<soCollisionHitData::Simple*>(new (Heaps::StageInstance) u8[num * sizeof(soCollisionHitData::Simple)]);
-        soCollisionHitData::Simple* simple = m_hitSimple[m_group];
+        soCollisionHitData::Simple* simple = reinterpret_cast<soCollisionHitData::Simple*>(new (Heaps::StageInstance) u8[num * sizeof(soCollisionHitData::Simple)]);
+        m_hitSimple[m_group] = simple;
         soSet<soCollisionHitData::Simple>* sets = reinterpret_cast<soSet<soCollisionHitData::Simple>*>(new (Heaps::StageInstance) u8[rowCount * sizeof(soSet<soCollisionHitData::Simple>)]);
         m_simpleSets[m_group] = sets;
         ykDataGroup* dataGroups = new (Heaps::StageInstance) ykDataGroup[rowCount];
@@ -224,26 +213,24 @@ void grMarioPastBlockPosLite::initYaku() {
         m_data[m_group] = data;
         int row;
         int offset = 0;
-        for (row = 0; row < rowCount; row++) {
-            stMarioPastBlockDt* b = m_blocks;
+        for (row = 0; row < rowCount; row++, dataGroups++) {
+            block = m_blocks;
             int count = 0;
             sets->m_elements = NULL;
-            for (u32 i = 0; i < num; i++) {
-                if (b->m_row == row) {
+            for (int i = 0; i < num; i++, block++) {
+                if (static_cast<int>(block->m_row) == row) {
                     if (sets->m_elements == NULL) {
                         sets->m_elements = simple;
                     }
-                    simple->m_endOffsetPos = b->m_posOrg;
-                    simple->m_startOffsetPos = simple->m_endOffsetPos;
+                    simple->m_startOffsetPos = simple->m_endOffsetPos = block->m_posOrg;
                     simple->m_size = 5.0f;
                     simple->m_shapeType = soCollision::Shape_Capsule;
                     simple->m_height = soCollisionHitData::Height_Low;
                     simple->m_nodeIndex = 0;
                     simple++;
-                    b->m_index = count;
+                    block->m_index = count;
                     count++;
                 }
-                b++;
             }
             if (count == 0) {
                 m_rowHit[m_group][row] = 1;
@@ -254,14 +241,13 @@ void grMarioPastBlockPosLite::initYaku() {
             dataGroups->m_hitDataSimpleSet = sets;
             sets++;
             dataGroups->m_hitGroupIndex = row;
-            dataGroups++;
         }
         m_data[m_group]->m_dataGroupNum = rowCount;
         m_data[m_group]->m_dataGroups = m_dataGroups[m_group];
 
         ykInitInfo info = { 0, 0, 0x10, 0, 0 };
         info.m_ground = this;
-        info.m_node = ykDynamicCastScnMdl(m_sceneModels[0]);
+        info.m_node = ykDynamicCastScnMdl(getModel(0));
         Vec3f pos = getPos();
         info.m_pos = &pos;
         info.m_work = m_data[m_group];
@@ -291,11 +277,12 @@ void grMarioPastBlockPosLite::initYaku() {
         }
         yakumono->setCollisionHitSelfCatagory(soCollision::Category_Floor);
         setYakumono(yakumono);
+        int r = 0;
         int rows = m_rowNum[m_group];
-        int offsetRow = 0;
-        for (int r = 0; r != rows; r++) {
+        for (; r != rows; r++) {
+            int j = 0;
             int hits = m_rowHit[m_group][r];
-            for (int j = 0; j != hits; j++) {
+            for (; j != hits; j++) {
                 disableHit(j, r);
             }
         }
@@ -308,158 +295,159 @@ void grMarioPastBlockPosLite::initYaku() {
 void grMarioPastBlockPosLite::updateBlocks(float deltaFrame) {
     u32 num = m_num;
     stMarioPastBlockDt* block = m_blocks;
-    mariopastJointView* joint = reinterpret_cast<mariopastJointView*>(m_joints);
-    if (num != 0 && block != NULL && joint != NULL) {
-        Vec3f base(0.0f, 0.0f, 0.0f);
-        if (m_posGimmick != NULL) {
-            base.m_x = m_posGimmick->m_x;
-            base.m_y = m_posGimmick->m_y;
-            base.m_z = m_posGimmick->m_z;
-        }
-        float left = 0.0f;
-        float right = 0.0f;
-        if (m_limit != NULL) {
-            left = m_limit[0].m_x - 5.0f;
-            right = m_limit[1].m_x + 5.0f;
-        }
-        float* data = static_cast<float*>(getStageData());
-        float bump = 0.0f;
-        if (data != NULL) {
-            bump = data[3];
-        }
-        for (u32 i = 0; i < num; i++) {
-            Vec3f pos;
-            pos.m_x = base.m_x + block->m_posOrg.m_x;
-            pos.m_y = base.m_y + block->m_posOrg.m_y;
-            pos.m_z = base.m_z + block->m_posOrg.m_z;
-            if (block->m_pos.m_x < pos.m_x) {
-                block->m_state = 1;
-                u8 count = 1;
-                if (block->m_item == 6) {
-                    count = 3;
-                }
-                block->m_count = count;
-                bool hasBump = true;
-                block->m_timer = 0.0f;
-                if (block->m_kind != 0 && block->m_kind != 1) {
-                    hasBump = false;
-                }
-                block->m_bump = hasBump ? bump : 0.0f;
-                block->m_bumpTime = 0.0f;
-                if (block->m_kind == 3) {
-                    setHatenaHideBlockCollision(i, 1);
-                }
+    grCollisionJoint* joint = m_joints;
+    if (num == 0 || block == NULL || joint == NULL) {
+        return;
+    }
+    float left = 0.0f;
+    float right = 0.0f;
+    float bump = 0.0f;
+    Vec3f base(0.0f, 0.0f, 0.0f);
+    if (m_posGimmick != NULL) {
+        base.m_x = m_posGimmick->m_x;
+        base.m_y = m_posGimmick->m_y;
+        base.m_z = m_posGimmick->m_z;
+    }
+    if (m_limit != NULL) {
+        left = m_limit[0].m_x - 5.0f;
+        right = 5.0f + m_limit[1].m_x;
+    }
+    float* data = static_cast<float*>(getStageData());
+    if (data != NULL) {
+        bump = data[3];
+    }
+    const Vec3f& origin = base;
+    for (u32 i = 0; i < num; i++, block++, joint++) {
+        Vec3f pos = origin + block->m_posOrg;
+        float x = pos.m_x;
+        if (block->m_pos.m_x < x) {
+            block->m_state = 1;
+            u8 count = 1;
+            if (block->m_item == 6) {
+                count = 3;
             }
-            bool inside = false;
-            block->m_pos.m_x = pos.m_x;
-            block->m_pos.m_y = pos.m_y;
-            block->m_pos.m_z = pos.m_z;
-            u8 oldZone = block->m_zone & 3;
-            u8 zone;
-            if (left <= pos.m_x) {
-                if (pos.m_x <= right) {
-                    zone = 1;
-                    inside = true;
+            block->m_count = count;
+            block->m_timer = 0.0f;
+            bool hasBump = block->m_kind == 0 || block->m_kind == 1;
+            block->m_bump = hasBump ? bump : 0.0f;
+            block->m_bumpTime = 0.0f;
+            if (block->m_kind == 3) {
+                setHatenaHideBlockCollision(i, 1);
+            }
+        }
+        bool inside = false;
+        block->m_pos.m_x = pos.m_x;
+        block->m_pos.m_y = pos.m_y;
+        block->m_pos.m_z = pos.m_z;
+        u8 oldZone = block->m_zone & 3;
+        u8 zone;
+        if (x < left) {
+            zone = 2;
+        } else if (x > right) {
+            zone = 0;
+        } else {
+            zone = 1;
+            inside = true;
+        }
+        if (zone != oldZone) {
+            if (zone == 1) {
+                zone |= 4;
+            } else if (oldZone == 1) {
+                zone |= 8;
+            }
+        }
+        block->m_zone = zone;
+        if (inside) {
+            switch (block->m_state) {
+            case 2:
+            case 3: {
+                float time = block->m_bumpTime - deltaFrame;
+                if (time > 0.0f) {
+                    block->m_bumpTime = time;
+                    if (static_cast<u32>(time) % 3 == 0 && static_cast<u32>(time + deltaFrame) % 3 != 0) {
+                        float cosine;
+                        float sine;
+                        mtSinCosf(6.2831855f * randf(), &sine, &cosine);
+                        float length = 0.75f + 0.5f * randf();
+                        block->m_speedX = length * cosine;
+                        block->m_speedY = length * sine;
+                    }
                 } else {
-                    zone = 0;
-                }
-            } else {
-                zone = 2;
-            }
-            if (zone != oldZone) {
-                if (zone == 1) {
-                    zone = 5;
-                } else if (oldZone == 1) {
-                    zone = zone | 8;
-                }
-            }
-            block->m_zone = zone;
-            if (inside) {
-                u8 state = block->m_state;
-                if (state == 4) {
-                    float time = block->m_bumpTime - deltaFrame;
-                    if (time <= 0.0f) {
-                        block->m_bumpTime = 0.0f;
-                        if (block->m_kind == 0) {
-                            block->m_state = 1;
-                            block->m_zone = block->m_zone | 0x10;
-                        } else if (block->m_count == 0) {
-                            block->m_state = 5;
-                            block->m_zone = block->m_zone | 0x40;
-                        } else {
-                            block->m_state = 1;
-                            block->m_zone = block->m_zone | 0x10;
-                        }
+                    block->m_bumpTime = 0.0f;
+                    if (block->m_kind == 0) {
+                        block->m_state = 1;
+                        block->m_zone |= 0x10;
+                    } else if (block->m_count != 0) {
+                        block->m_state = 1;
+                        block->m_zone |= 0x10;
                     } else {
-                        block->m_bumpTime = block->m_bumpTime - deltaFrame;
-                        block->m_speedX = 0.0f;
-                        float r = 1.0f - 0.083333336f * time;
-                        if (r - 0.0f < 0.0f) {
-                            r = 0.0f;
-                        }
-                        float clamped = 1.0f;
-                        if (r - 1.0f < 0.0f) {
-                            clamped = r;
-                        }
-                        float idx = 0.00390625f * (float)(s16)(int)(32768.0f * clamped);
-                        block->m_speedY = 7.5f * nw4r::math::SinFIdx(idx);
-                    }
-                } else if (state < 4 && state > 1) {
-                    float time = block->m_bumpTime - deltaFrame;
-                    if (time <= 0.0f) {
-                        block->m_bumpTime = 0.0f;
-                        if (block->m_kind == 0) {
-                            block->m_state = 1;
-                            block->m_zone = block->m_zone | 0x10;
-                        } else if (block->m_count == 0) {
-                            block->m_state = 5;
-                            block->m_zone = block->m_zone | 0x40;
-                        } else {
-                            block->m_state = 1;
-                            block->m_zone = block->m_zone | 0x10;
-                        }
-                    } else {
-                        block->m_bumpTime = block->m_bumpTime - deltaFrame;
-                        if ((u32)time == ((u32)time / 3) * 3 && (u32)(time + deltaFrame) != ((u32)(time + deltaFrame) / 3) * 3) {
-                            float sinA;
-                            float cosA;
-                            mtSinCosf(6.2831855f * randf(), &sinA, &cosA);
-                            float length = 0.75f + 0.5f * randf();
-                            block->m_speedX = length * cosA;
-                            block->m_speedY = length * sinA;
-                        }
+                        block->m_state = 5;
+                        block->m_zone |= 0x40;
                     }
                 }
-                float timer = block->m_timer;
-                block->m_timer = timer - deltaFrame;
-                if (timer - deltaFrame < 0.0f) {
-                    block->m_timer = 0.0f;
-                }
+                break;
             }
-            u8 flags = block->m_zone;
-            if ((flags & 0x5C) != 0) {
-                if ((flags & 0x10) != 0) {
-                    enableHit(block->m_index, block->m_row);
-                }
-                if ((flags & 4) != 0) {
-                    enableHit(block->m_index, block->m_row);
-                    joint->m_flags54 = (joint->m_flags54 & 0xBF) | 0x50;
-                    if (block->m_state < 4 && block->m_state != 0) {
-                        joint->m_flags55 |= 0x10;
+            case 4: {
+                float time = block->m_bumpTime - deltaFrame;
+                if (time > 0.0f) {
+                    block->m_bumpTime = time;
+                    block->m_speedX = 0.0f;
+                    float rate = 1.0f - 0.083333336f * time;
+                    // The rate is brought into the range (the original has it as fsel).
+                    float low = 0.0f;
+                    float high = 1.0f;
+                    float result = nw4r::math::FSelect(rate - low, rate, low);
+                    float const& over = result - high; // MATCH-ONLY: the reference gives the register order
+                    rate = nw4r::math::FSelect(over, high, result);
+                    float sine = nw4r::math::SinFIdx(NW4R_MATH_IDX_TO_FIDX(nw4r::math::U16ToF32((u16)(int)(32768.0f * rate))));
+                    block->m_speedY = 7.5f * sine;
+                } else {
+                    block->m_bumpTime = 0.0f;
+                    if (block->m_kind == 0) {
+                        block->m_state = 1;
+                        block->m_zone |= 0x10;
+                    } else if (block->m_count != 0) {
+                        block->m_state = 1;
+                        block->m_zone |= 0x10;
                     } else {
-                        joint->m_flags55 &= 0xEF;
+                        block->m_state = 5;
+                        block->m_zone |= 0x40;
                     }
                 }
-                if ((flags & 8) != 0) {
-                    disableHit(block->m_index, block->m_row);
-                    joint->m_flags54 &= 0x2F;
-                }
-                if ((flags & 0x40) != 0) {
-                    joint->m_flags55 &= 0xEF;
+                break;
+            }
+            }
+            block->m_timer -= deltaFrame;
+            if (block->m_timer < 0.0f) {
+                block->m_timer = 0.0f;
+            }
+        }
+        u8 events = block->m_zone & 0x5C;
+        if (events != 0) {
+            if (events & 0x10) {
+                enableHit(block->m_index, block->m_row);
+            }
+            if (events & 4) {
+                enableHit(block->m_index, block->m_row);
+                joint->m_0x54_6 = joint->m_0x54_4 = true;
+                switch (block->m_state) {
+                case 1:
+                case 2:
+                case 3:
+                    joint->m_0x55_4 = true;
+                    break;
+                default:
+                    joint->m_0x55_4 = false;
+                    break;
                 }
             }
-            block++;
-            joint = reinterpret_cast<mariopastJointView*>(reinterpret_cast<u8*>(joint) + 0x60);
+            if (events & 8) {
+                disableHit(block->m_index, block->m_row);
+                joint->m_0x54_6 = joint->m_0x54_4 = joint->m_0x54_7 = false;
+            }
+            if (events & 0x40) {
+                joint->m_0x55_4 = false;
+            }
         }
     }
 }
@@ -497,25 +485,28 @@ void grMarioPastBlockPosLite::makeItem(stMarioPastBlockDt* block) {
         lotId = 5;
         break;
     }
-    itManager::getInstance()->lotCreateItem(itGenSheetKind(static_cast<Stages::srStageKind>(*reinterpret_cast<int*>(reinterpret_cast<u8*>(lbl_27_bss_5668) + 0x44)), 0), static_cast<itGenId>(lotId), &pos, -1, -1, static_cast<itKind>(-1));
+    itManager::getInstance()->lotCreateItem(itGenSheetKind(g_Stage->m_stageKind, 0), static_cast<itGenId>(lotId), &pos, -1, -1, static_cast<itKind>(-1));
 
 
 }
 
 // A ? block that is hidden has no collision on the lines until it was hit; this switches the lines of the block on or off.
 void grMarioPastBlockPosLite::setHatenaHideBlockCollision(u32 index, int on) {
-    if (m_joints != NULL && index < m_num) {
-        grCollisionJoint* joint = reinterpret_cast<grCollisionJoint*>(reinterpret_cast<u8*>(m_joints) + index * 0x60);
-        // HYPOTHESIS: the line count of a joint is the halfword at +2 (not named in the header).
-        u16 lineNum = *reinterpret_cast<u16*>(reinterpret_cast<u8*>(joint) + 2);
-        for (u32 i = 0; i < lineNum; i++) {
-            mariopastLineView* line = reinterpret_cast<mariopastLineView*>(joint->getLine(i));
-            if (line != NULL) {
-                if (on == 0) {
-                    line->m_flags |= 0x10;
-                } else if (((line->m_flags >> 1) & 1) == 0) {
-                    line->m_flags &= 0xEF;
+    if (m_joints == NULL || index >= m_num) {
+        return;
+    }
+    grCollisionJoint* joint = &m_joints[index];
+    u16 lineLen = joint->m_lineLen;
+    for (u32 i = 0; i < lineLen; i++) {
+        grCollisionLine* line = joint->getLine(i);
+        if (line != NULL) {
+            if (on != 0) {
+                // MATCH-ONLY: the const view keeps the second load of the flags
+                if (!static_cast<const grCollisionLine*>(line)->m_isUpper) {
+                    line->m_isTargetFighter = false;
                 }
+            } else {
+                line->m_isTargetFighter = true;
             }
         }
     }
@@ -523,81 +514,81 @@ void grMarioPastBlockPosLite::setHatenaHideBlockCollision(u32 index, int on) {
 
 // A fighter hits a block from below (the damage record tells which hit sphere of the row it was).
 void grMarioPastBlockPosLite::onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo) {
-    u32 num = m_num;
-    if (static_cast<u32>(index) < num && m_blocks != NULL && m_joints != NULL) {
-        stMarioPastBlockDt* block = NULL;
-        grCollisionJoint* joint = NULL;
-        int i = 0;
-        stMarioPastBlockDt* b = m_blocks;
-        for (; num != 0; num--) {
-            if (static_cast<u32>(index) == b->m_row && reinterpret_cast<u8*>(damage)[0x35] == b->m_index) {
-                block = &m_blocks[i];
-                joint = reinterpret_cast<grCollisionJoint*>(reinterpret_cast<u8*>(m_joints) + i * 0x60);
-                break;
-            }
-            b++;
-            i++;
+    if (static_cast<u32>(index) >= m_num || m_blocks == NULL || m_joints == NULL) {
+        return;
+    }
+    stMarioPastBlockDt* block = NULL;
+    grCollisionJoint* joint = NULL;
+    u32 i;
+    for (i = 0; i != m_num; i++) {
+        if (index == static_cast<int>(m_blocks[i].m_row) && damage->unk35 == static_cast<int>(m_blocks[i].m_index)) {
+            block = &m_blocks[i];
+            joint = &m_joints[i];
+            break;
         }
-        if (block != NULL && joint != NULL) {
-            mariopastJointView* jointView = reinterpret_cast<mariopastJointView*>(joint);
-            if (block->m_kind == 0) {
-                float hp = block->m_bump - reinterpret_cast<float*>(attackerInfo)[1];
-                if (hp <= 0.0f) {
-                    block->m_bump = 0.0f;
-                    if (block->m_state != 6) {
-                        block->m_state = 6;
-                        block->m_count = 0;
-                        disableHit(block->m_index, block->m_row);
-                        jointView->m_flags54 &= 0x2F;
-                        if (m_stage == 0) {
-                            g_ecMgr->setEffect(static_cast<EfID>(0x360003), &block->m_pos);
-                        } else {
-                            g_ecMgr->setEffect(static_cast<EfID>(0x360004), &block->m_pos);
-                        }
-                        float r = randf();
-                        if (r >= 0.33333334f) {
-                            if (r >= 0.6666667f) {
-                                m_snd.playSE(SndID(0x1B74), 0, 0, -1);
-                            } else {
-                                m_snd.playSE(SndID(0x1B73), 0, 0, -1);
-                            }
-                        } else {
-                            m_snd.playSE(SndID(0x1B72), 0, 0, -1);
-                        }
-                    }
-                } else {
-                    block->m_bump = hp;
-                    block->m_state = 2;
-                    block->m_bumpTime = randf() * 5.0f + 7.0f;
-                    block->m_speedX = 0.0f;
-                    block->m_speedY = 0.0f;
-                    m_snd.playSE(SndID(0x1B75), 0, 0, -1);
+    }
+    if (block != NULL && joint != NULL) {
+        switch (block->m_kind) {
+        case 0: {
+            float hp = block->m_bump - damage->unk4;
+            if (hp > 0.0f) {
+                block->m_bump = hp;
+                block->m_state = 2;
+                block->m_bumpTime = 7.0f + 5.0f * randf();
+                block->m_speedX = 0.0f;
+                block->m_speedY = 0.0f;
+                m_snd.playSE(SndID(0x1B75), 0, 0, -1);
+                disableHit(block->m_index, block->m_row);
+            } else {
+                block->m_bump = 0.0f;
+                if (block->m_state != 6) {
+                    block->m_state = 6;
+                    block->m_count = 0;
                     disableHit(block->m_index, block->m_row);
-                }
-            } else if (block->m_kind < 4) {
-                if (block->m_state == 1) {
-                    block->m_state = 4;
-                    block->m_bumpTime = 12.0f;
-                    block->m_speedX = 0.0f;
-                    block->m_speedY = 0.0f;
-                    m_snd.playSE(SndID(0x1B70), 0, 0, -1);
-                    disableHit(block->m_index, block->m_row);
-                    if (block->m_count != 0) {
-                        block->m_count--;
+                    joint->m_0x54_6 = joint->m_0x54_4 = joint->m_0x54_7 = false;
+                    if (m_stage == 0) {
+                        g_ecMgr->setEffect(static_cast<EfID>(0x360003), &block->m_pos);
+                    } else {
+                        g_ecMgr->setEffect(static_cast<EfID>(0x360004), &block->m_pos);
                     }
-                    makeItem(block);
-                    if (block->m_count == 0 && block->m_kind == 3) {
-                        setHatenaHideBlockCollision(i, 0);
+                    float r = randf();
+                    if (r < 0.33333334f) {
+                        m_snd.playSE(SndID(0x1B72), 0, 0, -1);
+                    } else if (r < 0.6666667f) {
+                        m_snd.playSE(SndID(0x1B73), 0, 0, -1);
+                    } else {
+                        m_snd.playSE(SndID(0x1B74), 0, 0, -1);
                     }
-                } else {
-                    block->m_state = 2;
-                    block->m_bumpTime = randf() * 5.0f + 7.0f;
-                    block->m_speedX = 0.0f;
-                    block->m_speedY = 0.0f;
-                    block->m_state = 3;
-                    m_snd.playSE(SndID(0x1B71), 0, 0, -1);
                 }
             }
+            break;
+        }
+        case 1:
+        case 2:
+        case 3:
+            if (block->m_state != 1) {
+                block->m_state = 2;
+                block->m_bumpTime = 7.0f + 5.0f * randf();
+                block->m_speedX = 0.0f;
+                block->m_speedY = 0.0f;
+                block->m_state = 3;
+                m_snd.playSE(SndID(0x1B71), 0, 0, -1);
+            } else {
+                block->m_state = 4;
+                block->m_bumpTime = 12.0f;
+                block->m_speedX = 0.0f;
+                block->m_speedY = 0.0f;
+                m_snd.playSE(SndID(0x1B70), 0, 0, -1);
+                disableHit(block->m_index, block->m_row);
+                if (block->m_count != 0) {
+                    block->m_count--;
+                }
+                makeItem(block);
+                if (block->m_count == 0 && block->m_kind == 3) {
+                    setHatenaHideBlockCollision(i, 0);
+                }
+            }
+            break;
         }
     }
 }
@@ -605,47 +596,59 @@ void grMarioPastBlockPosLite::onDamage(int index, soDamage* damage, soDamageAtta
 // A fighter hits a block from below with his head: the same as above, only found by the collision joint.
 void grMarioPastBlockPosLite::receiveCollMsg_Heading(grCollStatus* collStatus, grCollisionJoint* joint, bool isStartCollision) {
     static u32 sOwnerFlags = 1;
-    if (isCollisionStatusOwnerTask(collStatus, reinterpret_cast<CollCategoryFlag*>(&sOwnerFlags)) &&
-        collStatus->m_unk9 == 2 && m_num != 0 && m_blocks != NULL && m_joints != NULL) {
-        u32 index = (reinterpret_cast<u8*>(joint) - reinterpret_cast<u8*>(m_joints)) / 0x60;
+    if (isCollisionStatusOwnerTask(collStatus, reinterpret_cast<CollCategoryFlag*>(&sOwnerFlags)) && collStatus->m_unk9 == 2) {
+        if (m_num == 0 || m_blocks == NULL || m_joints == NULL) {
+            return;
+        }
+        u32 index = static_cast<u32>(reinterpret_cast<u8*>(joint) - reinterpret_cast<u8*>(m_joints)) / sizeof(grCollisionJoint);
         if (index < m_num) {
             stMarioPastBlockDt* block = &m_blocks[index];
-            if (block->m_timer <= 0.0f) {
-                if (block->m_state > 4 || block->m_state < 2) {
+            if (block->m_timer > 0.0f) {
+                block->m_timer = 5.0f;
+            } else {
+                switch (block->m_state) {
+                case 2:
+                case 3:
+                case 4:
+                    return;
+                default:
                     block->m_timer = 5.0f;
-                    if (block->m_kind == 0) {
+                    switch (block->m_kind) {
+                    case 0:
                         if (block->m_state != 6) {
-                            if (block->m_bump - 10.0f <= 0.0f) {
+                            float hp = block->m_bump - 10.0f;
+                            if (hp > 0.0f) {
+                                block->m_bump = hp;
+                                block->m_state = 2;
+                                block->m_bumpTime = 7.0f + 5.0f * randf();
+                                block->m_speedX = 0.0f;
+                                block->m_speedY = 0.0f;
+                                m_snd.playSE(SndID(0x1B75), 0, 0, -1);
+                                disableHit(block->m_index, block->m_row);
+                            } else {
                                 block->m_state = 6;
                                 block->m_count = 0;
                                 disableHit(block->m_index, block->m_row);
-                                reinterpret_cast<mariopastJointView*>(joint)->m_flags54 &= 0x2F;
+                                joint->m_0x54_6 = joint->m_0x54_4 = joint->m_0x54_7 = false;
                                 if (m_stage == 0) {
                                     g_ecMgr->setEffect(static_cast<EfID>(0x360003), &block->m_pos);
                                 } else {
                                     g_ecMgr->setEffect(static_cast<EfID>(0x360004), &block->m_pos);
                                 }
                                 float r = randf();
-                                if (r >= 0.33333334f) {
-                                    if (r >= 0.6666667f) {
-                                        m_snd.playSE(SndID(0x1B74), 0, 0, -1);
-                                    } else {
-                                        m_snd.playSE(SndID(0x1B73), 0, 0, -1);
-                                    }
-                                } else {
+                                if (r < 0.33333334f) {
                                     m_snd.playSE(SndID(0x1B72), 0, 0, -1);
+                                } else if (r < 0.6666667f) {
+                                    m_snd.playSE(SndID(0x1B73), 0, 0, -1);
+                                } else {
+                                    m_snd.playSE(SndID(0x1B74), 0, 0, -1);
                                 }
-                            } else {
-                                block->m_bump = block->m_bump - 10.0f;
-                                block->m_state = 2;
-                                block->m_bumpTime = randf() * 5.0f + 7.0f;
-                                block->m_speedX = 0.0f;
-                                block->m_speedY = 0.0f;
-                                m_snd.playSE(SndID(0x1B75), 0, 0, -1);
-                                disableHit(block->m_index, block->m_row);
                             }
                         }
-                    } else if (block->m_kind < 4) {
+                        break;
+                    case 1:
+                    case 2:
+                    case 3:
                         if (block->m_state == 5) {
                             m_snd.playSE(SndID(0x1B71), 0, 0, -1);
                         } else {
@@ -663,10 +666,10 @@ void grMarioPastBlockPosLite::receiveCollMsg_Heading(grCollStatus* collStatus, g
                                 setHatenaHideBlockCollision(index, 0);
                             }
                         }
+                        break;
                     }
+                    break;
                 }
-            } else {
-                block->m_timer = 5.0f;
             }
         }
     }
@@ -677,96 +680,115 @@ void grMarioPastBlockPosLite::receiveCollMsg_Heading(grCollStatus* collStatus, g
 // The faces of a block (a cube of 8.5 units) are drawn as quads with a texture of two halves; `dark` blocks (the ? blocks that
 // are used up) use the lower half of the texture.
 void stMarioPastBlockDt::drawBlocks(int count, stMarioPastBlockDt* blocks, u16* order, int dark) {
-    const float d = 4.25f;
-    for (int i = 0; i < count; i++) {
-        stMarioPastBlockDt* block = &blocks[*order];
-        float x = block->m_pos.m_x;
-        u8 state = block->m_state;
-        float y = block->m_pos.m_y;
-        if ((u8)(state - 2) < 3) {
-            x = x + block->m_speedX;
-            y = y + block->m_speedY;
+    u16* index = order; // MATCH-ONLY: a copy of the parameter gives the register order
+    for (int i = 0; i < count; index++, i++) {
+        u8 state;
+        stMarioPastBlockDt* block = &blocks[*index];
+        Vec3f pos = block->m_pos;
+        state = block->m_state;
+        if (state == 2 || state == 3 || state == 4) {
+            pos.m_x += block->m_speedX;
+            pos.m_y += block->m_speedY;
         }
         bool used = false;
         if (dark != 0) {
-            if (state < 6 && state > 1 && block->m_count == 0) {
-                used = true;
-            } else {
+            u8 blockCount = block->m_count;
+            switch (state) {
+            case 2:
+            case 3:
+            case 4:
+            case 5:
+                if (blockCount == 0) {
+                    used = true;
+                    break;
+                }
+            default:
                 used = false;
+                break;
             }
         }
-        float z = block->m_pos.m_z;
-        float v0 = used ? 0.0f : 0.5f;
-        float v1 = used ? 0.5f : 1.0f;
-        GXBegin(GX_QUADS, GX_VTXFMT1, 4);
-        float top = y + d;
-        GXPosition3f32(x - d, top, z - d);
+        float z;
+        float y;
+        float x;
+        x = pos.m_x;
+        y = pos.m_y;
+        z = pos.m_z;
+        float d = 4.25f;
+        float v0;
+        float v1;
+        if (used) {
+            v0 = 0.0f;
+        } else {
+            v0 = 0.5f;
+        }
+        if (used) {
+            v1 = 0.5f;
+        } else {
+            v1 = 1.0f;
+        }
+        GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
+        GXPosition3f32(x - d, y + d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, 0.0f);
-        GXPosition3f32(x + d, top, z - d);
+        GXPosition3f32(x + d, y + d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, 0.0f);
-        GXPosition3f32(x - d, top, z + d);
+        GXPosition3f32(x - d, y + d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, 0.5f);
-        GXPosition3f32(x + d, top, z + d);
+        GXPosition3f32(x + d, y + d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, 0.5f);
-        GXBegin(GX_QUADS, GX_VTXFMT1, 4);
-        float bottom = y - d;
-        GXPosition3f32(x - d, bottom, z + d);
+        GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
+        GXPosition3f32(x - d, y - d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, 0.0f);
-        GXPosition3f32(x + d, bottom, z + d);
+        GXPosition3f32(x + d, y - d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, 0.0f);
-        GXPosition3f32(x - d, bottom, z - d);
+        GXPosition3f32(x - d, y - d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, 0.5f);
-        GXPosition3f32(x + d, bottom, z - d);
+        GXPosition3f32(x + d, y - d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, 0.5f);
-        GXBegin(GX_QUADS, GX_VTXFMT1, 4);
-        float front = z + d;
-        GXPosition3f32(x - d, y + d, front);
+        GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
+        GXPosition3f32(x - d, y + d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, v0);
-        GXPosition3f32(x + d, y + d, front);
+        GXPosition3f32(x + d, y + d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, v0);
-        GXPosition3f32(x - d, y - d, front);
+        GXPosition3f32(x - d, y - d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, v1);
-        GXPosition3f32(x + d, y - d, front);
+        GXPosition3f32(x + d, y - d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, v1);
-        GXBegin(GX_QUADS, GX_VTXFMT1, 4);
-        float left = x - d;
-        GXPosition3f32(left, y - d, z + d);
+        GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
+        GXPosition3f32(x - d, y - d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, v1);
-        GXPosition3f32(left, y - d, z - d);
+        GXPosition3f32(x - d, y - d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, v1);
-        GXPosition3f32(left, y + d, z + d);
+        GXPosition3f32(x - d, y + d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, v0);
-        GXPosition3f32(left, y + d, z - d);
+        GXPosition3f32(x - d, y + d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, v0);
-        GXBegin(GX_QUADS, GX_VTXFMT1, 4);
-        float right = x + d;
-        order++;
-        GXPosition3f32(right, y + d, z + d);
+        GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
+        GXPosition3f32(x + d, y + d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, v0);
-        GXPosition3f32(right, y + d, z - d);
+        GXPosition3f32(x + d, y + d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, v0);
-        GXPosition3f32(right, y - d, z + d);
+        GXPosition3f32(x + d, y - d, z + d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(0.0f, v1);
-        GXPosition3f32(right, y - d, z - d);
+        GXPosition3f32(x + d, y - d, z - d);
         GXColor1u32(0xFFFFFFFF);
         GXTexCoord2f32(1.0f, v1);
     }
@@ -921,24 +943,6 @@ void grMarioPastBlockPosLite::drawProcBlocks() {
         stMarioPastBlockDt::drawBlocks(darkNum, blocks, darkOrder, 1);
     }
 }
-
-#include <stddef.h>
-// TODO: clean up, give variables real names
-namespace jj_7CB8 {
-
-typedef unsigned int u32;
-
-struct FnTable48 {
-    char pad[0x44];
-    u32 *table;
-};
-
-extern "C" u32 fn_48_7CB8(const FnTable48 *self, u32 index)
-{
-    return self->table[index];
-}
-}
-
 
 // HYPOTHESIS: two unreferenced file-scope pairs set by the unit static initializer.
 struct grMarioPastIdPair {

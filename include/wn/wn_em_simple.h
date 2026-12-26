@@ -28,10 +28,47 @@ static_assert(sizeof(soArrayVector<s32, 2>) == 0x14, "Class is wrong size!");
 static_assert(sizeof(soArrayVector<float, 5>) == 0x20, "Class is wrong size!");
 
 #ifdef WN_WEAPON_BUILDER
+// Arrays of the builder whose members sora_melee owns.
+FT_DOL_ARRAY_VECTOR(soPartialAnim, 1);
+FT_DOL_ARRAY_VECTOR(soInterpolation<Vec3f>, 3);
+FT_DOL_ARRAY_VECTOR(soCollisionAttackPart, 3);
+FT_DOL_ARRAY_VECTOR(soShakeTerm, 1);
+// The same for the animation command units; the unit has its own copy of the unchecked accessor.
+template <>
+class soArrayVector<soInstanceUnitFullProperty<soAnimCmdControlUnit>, 7> :
+    public soArrayVectorAbstract<soInstanceUnitFullProperty<soAnimCmdControlUnit> > {
+    s32 m_topIndex : sizeof(bit_width<7>) + 1;
+    s32 m_lastIndex : sizeof(bit_width<7>) + 1;
+    s32 m_size : sizeof(bit_width<7>) + 1;
+    u32 m_isFull : 1;
+    soInstanceUnitFullProperty<soAnimCmdControlUnit> m_elements[7];
+public:
+    soArrayVector(s32 = 0);
+    virtual s32 size() const;
+    virtual ~soArrayVector();
+    virtual s32 capacity() const;
+    virtual bool isFull() const;
+    virtual soInstanceUnitFullProperty<soAnimCmdControlUnit>& atFastAbstractSub(s32 index) const;
+    virtual soInstanceUnitFullProperty<soAnimCmdControlUnit>& getArrayValueConst(s32 index);
+    virtual s32 getTopIndex() const;
+    virtual s32 getLastIndex() const;
+    virtual void setSize(s32 size);
+    virtual void setTopIndex(s32 topIndex);
+    virtual void setLastIndex(s32 lastIndex);
+    virtual void onFull();
+    virtual void offFull();
+    soInstanceUnitFullProperty<soAnimCmdControlUnit>& atFast(s32 idx) const {
+        s32 i = m_topIndex + idx;
+        if (i >= 7)
+            i -= 7;
+        return const_cast<soInstanceUnitFullProperty<soAnimCmdControlUnit>&>(m_elements[i]);
+    }
+};
 #include <em/wnem/wn_em_resource_module_impl.h>
 #include <so/glow/so_glow_module_impl.h>
 #include <wn/wn_em_damage_effector_impl.h>
 #include <wn/wn_em_damage_transactor_impl.h>
+#include <wn/wn_inside_event_all_units.h>
 
 // The shared damage actors are not members: the builder only passes their addresses.
 struct wnemDamageTransactorHolder {
@@ -76,12 +113,12 @@ class soCollisionSearchModuleBuilder<soCollisionSearchModuleBuildConfigWeapon<T>
 public:
     soCollisionSearchModuleBuilder(soModuleAccesser* acc, int taskId, u8 category) :
         m_parts(1, soCollisionSearchPart(soCollision::Category_Enemy), 0),
-        m_groups(1, 0), m_searchModule(acc, taskId, category, &m_parts, true) { }
+        m_groups(1, 0), m_searchModule(acc, taskId, category, &m_parts, false) { }
     T* getModule() { return &m_searchModule; }
 };
 
 // One partial animation and one other animation, with the shared null anim-obj cache (the article specializations
-// cover partial count 0 only). HYPOTHESIS: the bool passed to soMotionModuleImpl is true when a partial slot exists.
+// cover partial count 0 only). The bool passed to soMotionModuleImpl is false.
 class soMotionAnimObjCacheModule;
 class soMotionAnimObjCacheModuleNull;
 template <u32 DataNum, typename T, typename TransitionConfig>
@@ -101,7 +138,7 @@ public:
         m_motionData((const soMotionData*)motionData, DataNum),
         m_module(acc, &m_motionData, m_transitionBuilder.getModule(), m_partialAnims.get(), m_otherAnims.get(),
                  (soArray<soTransitionTermPack>*)lbl_27_bss_9BC, soSingletonHolder<soArrayNull<u32> >::getInstance(),
-                 static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), true,
+                 static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), false,
                  (soMotionAnimObjCacheModule*)lbl_27_bss_DBC) {
         acc->getModelModule().isNull();
     }
@@ -111,21 +148,27 @@ public:
 
 // The enemy weapon's module set. Common articles supply the null kinetic and status modules, the simple
 // visibility and slow modules, and the sound and effect builders. Everything named here is what this object emits.
+#ifdef WN_BUILD_CONFIG_DECIDE_MODULES
+extern "C" char lbl_27_bss_518[]; // the null switch decide module of the engine (yakumono.cpp uses it too)
+#endif
 class wnemSimple_ModuleAccesserBuildConfig : public wnCommonBuildConfig {
 public:
-    // HYPOTHESIS: capacities after the map prefix 12,22,1,1,0,3,3,3,1,0,1. These eight make the builder 0x2160.
-    // HYPOTHESIS: capacities after the map prefix 12,22,1,1,0,3,3,3,1,0,1.
-    // Reflector 4 and absorber 2 make the builder 0x2160 once the anim-cmd interpreters are the 0x50 class.
-    typedef soInsideEventManageModuleBuildConfig<12, 22, 1, 1, 0, 3, 3, 3, 1, 0, 1, 4, 2, 0, 0, 0, 0, 0, 0,
-                                                  wnInsideEventManageModuleTypes>
+#ifdef WN_BUILD_CONFIG_DECIDE_MODULES
+    static void* getGeneralTermDecideModule() { return lbl_27_bss_170; }
+    static void* getSwitchDecideModule() { return lbl_27_bss_518; }
+#endif
+    // The capacities after the map prefix 12,22,1,1,0,3,3,3,1,0,1 are those of the event units the builder constructs.
+    typedef soInsideEventManageModuleBuildConfig<12, 22, 1, 1, 0, 3, 3, 3, 1, 0, 1, 0, 0, 2, 0, 1, 0, 0, 0,
+                                                  wnAllInsideEventManageModuleTypes>
         InsideEventManageModuleBuildConfig;
+    typedef wnAllInsideEventManageModuleTypes InsideEventManageModuleTypes;
     typedef soResourceModuleBuildConfig<1, soResourceIdAccesserImpl, wnemResourceModuleImpl> ResourceModuleBuildConfig;
     typedef soModelModuleBuildConfig<5, 3, soModelModuleImpl> ModelModuleBuildConfig;
     typedef soMotionModuleBuildConfig<0, soMotionModuleImpl, 1, 1, soTransitionModuleBuildConfig<wnMotionTransitionTypeList>,
                                       soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> >
         MotionModuleBuildConfig;
     typedef soPostureModuleBuildConfig<3, soPostureModuleImpl> PostureModuleBuildConfig;
-    typedef soCollisionAttackModuleBuildConfig<soCollision::Category_Enemy, 3, 0, soCollisionAttackModuleImpl, 1, false, true>
+    typedef soCollisionAttackModuleBuildConfig<soCollision::Category_Enemy, 3, 0, soCollisionAttackModuleImpl, 2, false, false>
         CollisionAttackModuleBuildConfig;
     typedef soCollisionHitModuleBuildConfig<soCollision::Category_Enemy, 2, 1, soCollisionHitModuleImpl, 0x3FF, true>
         CollisionHitModuleBuildConfig;
@@ -144,6 +187,34 @@ public:
     typedef soGlowModuleBuildConfig<soGlowModuleImpl> GlowModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0> AnimCmdModuleSubBuildConfig;
 };
+
+// The weapon has no kinetic module, so its builder adds no energies after the anim-cmd threads.
+template <>
+class wnModuleAccesserBuilder<wnemSimple_ModuleAccesserBuildConfig> :
+    public soModuleAccesserBuilder<wnemSimple_ModuleAccesserBuildConfig> {
+    // HYPOTHESIS: the storage of the two disabled threads ends one word later than the empty null units.
+    u32 m_disabledThreadPad;
+    wnAnimCmdModuleSubBuilder<wnemSimple_ModuleAccesserBuildConfig::AnimCmdModuleSubBuildConfig> m_animCmdSubBuilder;
+public:
+    wnModuleAccesserBuilder(StageObject* owner, const wnModuleAccesserBuildData& bd);
+    ~wnModuleAccesserBuilder() { }
+};
+
+template <>
+class wnWeaponBuilder<wnemSimple_ModuleAccesserBuildConfig> : public Weapon {
+protected:
+    wnModuleAccesserBuilder<wnemSimple_ModuleAccesserBuildConfig> m_modules; // 0xCC
+    // HYPOTHESIS: the native module storage ends one word later than the generic builder (as WN_WEAPON_NO_COMMON_ENERGIES).
+    u32 m_modulesPad;
+public:
+    // Defined in wn_em_simple.cpp.
+    wnWeaponBuilder(const char* name, s32 articleId, const wnArticleBuildInfo& info, const wnModuleAccesserBuildData& bd);
+    virtual ~wnWeaponBuilder() { }
+    virtual void deactivateDescendantForce() {
+        wnDeactivateArticleDescendants(m_modules.m_generateArticleBuilder);
+    }
+};
+
 static_assert(sizeof(wnWeaponBuilder<wnemSimple_ModuleAccesserBuildConfig>) == 0x2160, "wnemSimple builder size");
 #else
 class wnemSimple_ModuleAccesserBuildConfig {

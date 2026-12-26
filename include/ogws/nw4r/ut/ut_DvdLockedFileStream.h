@@ -18,6 +18,9 @@ public:
     DvdLockedFileStream(const DVDFileInfo* pInfo, bool close);
     virtual ~DvdLockedFileStream(); // at 0xC
 
+    virtual void Close(); // at 0x10
+    virtual void Cancel();
+
     virtual s32 Read(void* pDst, u32 size); // at 0x14
 
     virtual bool ReadAsync(void* /* pDst */, u32 /* size */,

@@ -29,7 +29,7 @@ public:
 
     // This arg is &-ed with g_motorMask before applying.
     // It also checks bit 6 of _0x35 before proceeding.
-    void maskMotor(u16);
+    void maskMotor(u32);
 
     // These merge functions appear to be widely used for input that can come from any player, and
     // are also used to internally to populate the 0x844+ gfPadStatus fields.

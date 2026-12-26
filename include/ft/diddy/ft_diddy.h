@@ -99,7 +99,9 @@ public:
     virtual void processFixPosition();
     virtual void onStart(int entryId);
     virtual void processUpdate();
+    virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObject, int unk4);
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
+    virtual void notifyEventChangeMotion(int motionKind, int prevMotionKind, void* motionData, soModuleAccesser* moduleAccesser);
     virtual void notifyEventOnDamage(soDamage* damage, bool isDamage, soModuleAccesser* moduleAccesser);
 };
 static_assert(sizeof(ftDiddy) == 0x26884, "Class is the wrong size!");

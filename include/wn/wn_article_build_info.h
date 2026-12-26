@@ -13,7 +13,7 @@ struct wnArticleKindInfo {
 struct wnArticleBuildInfo {
     const wnArticleKindInfo* kindInfo;
     soHeapModule* heapModule;
-#ifdef WN_EM_SIMPLE_UNIT
+#if defined(WN_EM_SIMPLE_UNIT) || defined(WN_FOX_LAND_MASTER_UNIT)
     wnArticleBuildInfo(const wnArticleKindInfo* k, soHeapModule* h) : kindInfo(k), heapModule(h) { }
 #endif
     // HYPOTHESIS: the constructors read the heap module through this accessor (its inlined result is reused across the three

@@ -54,16 +54,9 @@ public:
         FileHandle(const char* name);                   // 0x800C34D8
         // fn_800C3538 = __ct__Q212muCollection10FileHandleFPCci: the index-th name of the names that FileInfo holds.
         FileHandle(const char* names, int index);
-    };
-
-    // HYPOTHESIS: a plain 0x41 byte file name, copied around as a structure.
-    struct FileName {
-        char m_name[0x41];
-
-        FileName() {
-            m_name[0] = 0;
-            strcat(m_name, "");
-        }
+        // HYPOTHESIS: the menus compare names as a value (cntlzw), not as a branch on strcmp.
+        bool operator==(const char* name) const { return strcmp(m_name, name) == 0; }
+        bool operator!=(const char* name) const { return strcmp(m_name, name) != 0; }
     };
 
     // HYPOTHESIS: a request key: a drive and a file name.
@@ -76,17 +69,15 @@ public:
     // m_summary. HYPOTHESIS: the names follow the destructor, processDefault (State_ReadSummaryDone) and decodeJpeg.
     class Summary {
     public:
-        // The decoded picture: the pixels (given back with gfHeapManager::free), the size. The same layout as
-        // muSnapShotJpeg of mu_snap_shot.h.
+        // The decoded picture: the pixels (given back with gfHeapManager::free), the size.
         struct Decoded {
-            muRecorder::Data m_pixels;  // 0x00
+            mutable muRecorder::Data m_pixels;  // 0x00 moved out by the assignment
             u32 m_width;                // 0x04
             u32 m_height;               // 0x08
 
             Decoded& operator=(const Decoded& other) {
-                Decoded& source = const_cast<Decoded&>(other);
-                void* pixels = source.m_pixels.unk0;
-                source.m_pixels.unk0 = 0;
+                void* pixels = other.m_pixels.unk0;
+                other.m_pixels.unk0 = 0;
                 m_pixels.reset(pixels);
                 m_width = other.m_width;
                 m_height = other.m_height;
@@ -110,6 +101,25 @@ public:
         Decoded decodeJpeg(Heaps::HeapType heap, int unk) const;
     };
     static_assert(sizeof(Summary) == 0x18, "Class is the wrong size!");
+
+    // HYPOTHESIS: the summary (0x1EC of the collection) as getSummary moves it out, without the size. The map gives
+    // getSummary, but no name for this type.
+    struct Unk1EC {
+        Summary::Decoded m_decoded;                     // 0x00
+        mutable std::auto_ptr<gfCollSummaryCommon> m_info;  // 0x0C moved out by the assignment
+        void* m_jpegInfo;                               // 0x10
+
+        Unk1EC() { }
+        Unk1EC& operator=(const Unk1EC& other) {
+            m_decoded = other.m_decoded;
+            m_info.reset(other.m_info.release());
+            m_jpegInfo = other.m_jpegInfo;
+            return *this;
+        }
+    };
+    Unk1EC getSummary();
+    // Hands the data of the file that was read to the caller.
+    muRecorder::Data getData();
 
     // The kinds of the request in m_busy (non-zero while a request runs; processDefault sets it back to 0).
     enum Busy {
@@ -256,14 +266,14 @@ public:
     u8 m_pad115[3];
     int m_fileType;                     // 0x118 the kind of the files (gfCollectionIO file type: 1, 2, 3 the same as the constructor argument)
     FileHandle m_fileName;              // 0x11C the name of the new file (made by requestNewFileName)
-    FileName m_readName;                // 0x15D the file of read/erase/copy/move
+    FileHandle m_readName;              // 0x15D the file of read/erase/copy/move
     u8 m_pad19E[2];
     muRecorder::Data m_loadData;        // 0x1A0 what LoadFile read (freed with gfHeapManager::free)
     u32 m_loadSize;                     // 0x1A4
-    FileName m_summaryName;             // 0x1A8 the file of readSummary
+    FileHandle m_summaryName;           // 0x1A8 the file of readSummary
     u8 m_pad1E9[3];
     Summary m_summary;                  // 0x1EC the summary that readSummary got
-    FileName m_keyName;                 // 0x204 the file name of overwriteIf1000
+    FileHandle m_keyName;               // 0x204 the file name of overwriteIf1000
     u8 m_pad245[3];
     Script m_script;                    // 0x248 state, 0x24C stack[64], 0x34C stack pointer
     s32 m_busy;                         // 0x350 a Busy: non-zero while a request runs
@@ -320,12 +330,12 @@ public:
     void scan(int drive, int unk, int unk2);
     void write(void* data, int size, int unk);
     void overwriteIf1000(FileKey key, int size, int unk);
-    void read(int drive, FileName name);
-    void erase(int drive, FileName name);
+    void read(int drive, const FileHandle& name);
+    void erase(int drive, const FileHandle& name);
     void erase(const FileKey& key);
-    void copy(int drive, FileName name);
-    void move(int drive, FileName name);
-    void readSummary(int drive, FileName name);
+    void copy(int drive, const FileHandle& name);
+    void move(int drive, const FileHandle& name);
+    void readSummary(int drive, const FileHandle& name);
 };
 static_assert(sizeof(muCollection) == 0x394, "Class is the wrong size!");
 

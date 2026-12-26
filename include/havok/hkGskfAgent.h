@@ -40,6 +40,9 @@ struct hkGskfAgent : hkGskBaseAgent {
 
     virtual void processCollision(const hkCdBody& bodyA, const hkCdBody& bodyB, hkProcessCollisionInput& input,
                                   void* output);
+    // processCollision without the time of impact shortcut (map name). BYTES: not inlined into processCollision.
+    void processCollisionNoTim(const hkCdBody& bodyA, const hkCdBody& bodyB, hkProcessCollisionInput& input,
+                               void* output) __attribute__((never_inline));
     virtual void cleanup();
     virtual void removePoint(u16 key);
     virtual void commitPotential(u16 key);

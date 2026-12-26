@@ -1,11 +1,33 @@
+// BYTES: the vtable of the build data belongs to this unit, with the heap, team and item node queries and the destructor as
+// inline members that come out behind the out-of-line ones.
+#define WN_BUILD_DATA_INLINE_DTOR
+#define WN_BUILD_DATA_INLINE_QUERIES
+#include <so/so_module_accesser.h>
 #include <types.h>
 #include <wn/wn_module_accesser_build_data.h>
-#include <so/so_module_accesser.h>
 
-// Placeholder translation-unit functions (names come from the module map; bodies match the target assembly).
-extern "C" {
+// The static data block of an article, as far as the build data reads it.
+// HYPOTHESIS: field names from the queries that return them.
+struct wnArticleStaticData {
+    u8 unk0[0xC];
+    soStatusData* m_statusData;           // 0x0C
+    soMotionData* m_motionData;           // 0x10
+    void* m_animCmdData[4];               // 0x14
+    soVisibilityData* m_visibilityData;   // 0x24
+};
 
-} // extern "C"
+static inline const wnArticleStaticData* getArticleData(const void* data) {
+    return static_cast<const wnArticleStaticData*>(data);
+}
+
+// The checker the articles share: an article does not stop at a cliff while it moves.
+class wnGroundConditionCheckerImpl : public soGroundConditionChecker {
+public:
+    virtual bool isConditionNoCliffStop(soModuleAccesser* moduleAccesser);
+    virtual ~wnGroundConditionCheckerImpl() { }
+};
+
+static wnGroundConditionCheckerImpl g_wnGroundConditionChecker;
 
 wnModuleAccesserBuildData::wnModuleAccesserBuildData(s32 kind, const void* data, Heaps::HeapType instHeap,
                                                      Heaps::HeapType nwModelInstHeap, Heaps::HeapType nwMotionInstHeap,
@@ -29,225 +51,89 @@ wnModuleAccesserBuildData::wnModuleAccesserBuildData(s32 kind, const void* data,
     this->unk3C = unk3C;
 }
 
-bool wnGroundConditionCheckerImpl::isConditionNoCliffStop(soModuleAccesser* moduleAccesser)
-{
-    Vec2f speed = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(2));
-    return speed.lengthSq() > 0.0f;
-}
-
-// HYPOTHESIS: a file-scope checker instance; its static initializer registers the destructor.
-static wnGroundConditionCheckerImpl lbl_groundConditionChecker;
-
-// TODO: clean up, give variables real names
-namespace jj_1DC67C {
-extern "C" void* getAnimCmdData__25wnModuleAccesserBuildDataCFUll(void* self, s32 idx, s32 flag) {
-    if (flag == 0) {
-        switch (idx) {
+void* wnModuleAccesserBuildData::getAnimCmdData(u32 eventThread, s32 p2) const {
+    if (p2 == 0) {
+        switch (eventThread) {
         case 0:
-            return *(void**)(*(u8**)((u8*)self + 0x8) + 0x14);
+            return getArticleData(m_data)->m_animCmdData[0];
         case 1:
-            return *(void**)(*(u8**)((u8*)self + 0x8) + 0x18);
+            return getArticleData(m_data)->m_animCmdData[1];
         case 2:
-            return *(void**)(*(u8**)((u8*)self + 0x8) + 0x1c);
+            return getArticleData(m_data)->m_animCmdData[2];
         case 3:
-            return *(void**)(*(u8**)((u8*)self + 0x8) + 0x20);
+            return getArticleData(m_data)->m_animCmdData[3];
         case 5:
-            return *(void**)((u8*)self + 0x38);
+            return reinterpret_cast<void*>(unk38);
         }
     }
-    return nullptr;
-}
+    return NULL;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC6F4 {
-extern "C" int fn_27_1DC6F4() {
+u32 wnModuleAccesserBuildData::getMdlResId() const {
     return 0xFFFF;
 }
-}
 
-// TODO: clean up, give variables real names
-namespace jj_1DC700 {
-extern "C" u32 fn_27_1DC700(void)
-{
+u32 wnModuleAccesserBuildData::getAnmResId() const {
     return 0xFFFF;
 }
+
+u8 wnModuleAccesserBuildData::getResGroupNo() const {
+    return m_resGroupNo;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC70C {
-extern "C" u8 fn_27_1DC70C(void* self) {
-    return *reinterpret_cast<u8*>(reinterpret_cast<u8*>(self) + 0xc);
-}
+soMotionData* wnModuleAccesserBuildData::getMotionData() const {
+    return getArticleData(m_data)->m_motionData;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC714 {
-extern "C" int fn_27_1DC714(const int* a)
-{
-    return ((const int*)a[2])[4];
-}
+soStatusData* wnModuleAccesserBuildData::getStatusData() const {
+    return getArticleData(m_data)->m_statusData;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC720 {
-extern "C" int fn_27_1DC720(int *p) {
-    return *(int *)(*(int **)(p + 2) + 3);
-}
+soVisibilityData* wnModuleAccesserBuildData::getVisibilityData() const {
+    return getArticleData(m_data)->m_visibilityData;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC72C {
-extern "C" {
-struct Obj2 {
-    int y0;
-    int y4;
-    int y8;
-    int yC;
-    int y10;
-    int y14;
-    int y18;
-    int y1C;
-    int y20;
-    int y24;
-};
-
-struct Obj {
-    int x0;
-    int x4;
-    Obj2 *x8;
-};
-
-int fn_27_1DC72C(Obj *obj) {
-    return obj->x8->y24;
-}
-}
+soParamAccesser* wnModuleAccesserBuildData::getParamAccesser() const {
+    return m_paramAccesser;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC738 {
-extern "C" u32 fn_27_1DC738(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x14);
-}
+s32 wnModuleAccesserBuildData::getAreaCategory() const {
+    return 4;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC740 {
-extern "C" s32 fn_27_1DC740(void) {
-    return 0x4;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1DC748 {
-struct FnObj27 {
-    u8 pad[0x18];
-    void *field18;
-};
-
-extern "C" void *fn_27_1DC748(FnObj27 *p)
-{
-    void *v = p->field18;
-    if (v != 0) {
-        return v;
+void* wnModuleAccesserBuildData::getCameraRangeSet() const {
+    void* rangeSet = reinterpret_cast<void*>(unk18);
+    if (rangeSet != NULL) {
+        return rangeSet;
     }
-    return 0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1DC75C {
-extern "C" u32 fn_27_1DC75C(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x1c);
-}
+    return NULL;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC764 {
-extern "C" u32 fn_27_1DC764(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x2c);
-}
+void* wnModuleAccesserBuildData::getCameraClipSphereSet() const {
+    return reinterpret_cast<void*>(unk1C);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC76C {
-extern "C" u32 fn_27_1DC76C(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x30);
-}
+soShakeData* wnModuleAccesserBuildData::getShakeData() const {
+    return reinterpret_cast<soShakeData*>(unk2C);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC774 {
-extern "C" {
-extern unsigned int lbl_27_bss_509C;
-
-unsigned int* fn_27_1DC774()
-{
-    return &lbl_27_bss_509C;
-}
-}
+void* wnModuleAccesserBuildData::getEffectEmitData() const {
+    return reinterpret_cast<void*>(unk30);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC780 {
-extern "C" u32 fn_27_1DC780(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x34);
-}
+soGroundConditionChecker* wnModuleAccesserBuildData::getGroundConditionChecker() const {
+    return &g_wnGroundConditionChecker;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC788 {
-extern "C" u32 fn_27_1DC788(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x3c);
-}
+soJostleData* wnModuleAccesserBuildData::getJostleData() const {
+    return reinterpret_cast<soJostleData*>(unk34);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC848 {
-extern "C" u32 getNWMotionInstanceHeap__25wnModuleAccesserBuildDataCFv(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x28);
-}
+soEffectCommonData* wnModuleAccesserBuildData::getEffectCommonData() const {
+    return reinterpret_cast<soEffectCommonData*>(unk3C);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1DC850 {
-extern "C" u32 getNWModelInstanceHeap__25wnModuleAccesserBuildDataCFv(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x24);
+bool wnGroundConditionCheckerImpl::isConditionNoCliffStop(soModuleAccesser* moduleAccesser) {
+    Vec2f speed = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(2));
+    return speed.lengthSq() > 0.1f * 0.1f;
 }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1DC858 {
-extern "C" u32 getInstanceHeap__25wnModuleAccesserBuildDataCFv(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x20);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1DC860 {
-extern "C" s32 getItemNodeData__25wnModuleAccesserBuildDataCFv(void) {
-    return 0x0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1DC868 {
-extern "C" u32 getTeam__25wnModuleAccesserBuildDataCFv(void* self) {
-    return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x10);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1DC870 {
-extern "C" {
-void __dl__FPv(void*);
-
-void* __dt__25wnModuleAccesserBuildDataFv(void* ptr, int flag) {
-    if (ptr != 0 && flag > 0) {
-        __dl__FPv(ptr);
-    }
-    return ptr;
-}
-}
-}
-

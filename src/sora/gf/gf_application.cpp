@@ -1,45 +1,295 @@
-#include <gf/gf_heap_manager.h>
-#include <revolution/GX/GXInit.h>
+#define GF_APPLICATION_LAYOUT
+#include <ad/ad_keep_manager.h>
+#include <cm/cm_camera_controller.h>
+#include <ec/ec_mgr.h>
+#include <ef/ef_manager.h>
+#include <gf/gf_3d_scene.h>
 #include <gf/gf_application.h>
 #include <gf/gf_archive_manager.h>
+#include <gf/gf_boot_task.h>
+#include <gf/gf_camera.h>
+#include <gf/gf_collection_io.h>
+#include <gf/gf_copyefb.h>
+#include <gf/gf_draw.h>
+#include <gf/gf_error_check.h>
 #include <gf/gf_error_manager.h>
+#include <gf/gf_file_io.h>
+#include <gf/gf_file_io_manager.h>
+#include <gf/gf_heap_manager.h>
+#include <gf/gf_homemenu.h>
+#include <gf/gf_module.h>
+#include <gf/gf_monitor.h>
 #include <gf/gf_pad_system.h>
 #include <gf/gf_rumble.h>
+#include <gf/gf_scene.h>
 #include <gf/gf_shutdown_manager.h>
+#include <gf/gf_slow_manager.h>
+#include <gf/gf_sys_recorder2.h>
+#include <gf/gf_task_scheduler.h>
+#include <gm/gm_global.h>
+#include <gm/gm_syssave_task.h>
+#include <havok/hkRegistry.h>
+#include <ip/ip_padconfig.h>
+#include <ip/ip_switch.h>
+#include <mt/mt_prng.h>
+#include <mt/mt_vector.h>
+#include <nt/network.h>
+#include <nt/nt_offline.h>
+#include <nt/nt_report.h>
+#include <nw4r/ef.h>
+#include <revolution/DVD.h>
 #include <revolution/GX.h>
+#include <revolution/GX/GXInit.h>
+#include <revolution/NAND.h>
+#include <revolution/OS.h>
+#include <revolution/SC.h>
+#include <revolution/VI.h>
+#include <snd/snd_bgm.h>
+#include <snd/snd_system.h>
+#include <string.h>
 #include <types.h>
 
+namespace nw4r {
+namespace g3d {
+void G3dInit(bool enableLockedCache);
+void G3dReset();
+} // namespace g3d
+} // namespace nw4r
+
 extern "C" {
-void fn_801DF434(s32 arg);
-void fn_801F47D8(s32 a, s32 b);
-void fn_801F4880(s32 a);
-void fn_80016F8C(gfApplication* self);
-void GXSetScissor(u32 left, u32 top, u32 wd, u32 ht);
-void GXSetViewport(f32 x, f32 y, f32 wd, f32 ht, f32 nearZ, f32 farZ);
-void VISetBlack(BOOL black);
-void VIFlush();
-void VIWaitForRetrace();
-void fn_801FF1AC();
+void AXQuit();
+void srand(unsigned int seed);
+void fn_8020A37C();
+void fn_800242DC();
+void fn_800244C4(const void* heapInfos);
+void fn_80026B14();
+void fn_80022DE4();
+void fn_80022F84(gfFileIOManager* manager);
+void fn_80026CBC(gfModuleManager* manager);
+void fn_8002FDF4();
+void fn_800367C8();
+void fn_80036C5C(gfHomeMenu* homeMenu);
+void fn_800374DC(gfHomeMenu* homeMenu, gfFrameBuffer* frameBuffer);
+void fn_8005A470(gmSysSave* sysSave);
+void fn_8005E6C0();
+void fn_80146950(Network* network);
+void fn_80147394();
+void fn_801473A0();
+void KPADDisableDPD(s32 chan);
 }
 
-extern f32 lbl_805A13C8;
-extern f32 lbl_805A13DC;
+// HYPOTHESIS: the heap tables of the first heaps (gf_boot_task.cpp creates the later ones the same way).
+extern const char lbl_80421788[];
+extern const char lbl_80421890[];
+extern gfSRPermitRebootCallback lbl_804953A0;
+extern gfCIOPermitRebootCallback lbl_804976D8;
+extern gfSysRecorder2* lbl_805A0078;
+extern gmSysSave* lbl_805A00FC;
 
-struct gfApplicationFields {
-    u8 unk0[0x7C];
-    s32 unk7C;
-    s32 unk80;
-    u8 unk84[0x8];
-    u16 unk8C;
-    u16 unk8E;
-};
+// HYPOTHESIS: the registration records of three Havok classes without virtual functions; the table of the linked
+// types points at them.
+hkStaticTypeInfo lbl_80494890("hkCollidable", NULL, NULL, NULL);
+hkStaticTypeInfo lbl_804948A0("hkConstraintInfo", NULL, NULL, NULL);
+hkStaticTypeInfo lbl_804948B0("hkMaterial", NULL, NULL, NULL);
+
+gfApplication* g_gfApplication;
+// HYPOTHESIS: the singleton of gfErrorManager (stored by gfApplication::init).
+gfErrorManager* lbl_8059FFB0;
+
+gfApplication::gfApplication() :
+    m_sceneManager(NULL),
+    m_taskScheduler(NULL),
+    unkDC(0),
+    m_monitorThread(NULL),
+    m_pauseState(0),
+    m_pauseFlags(0),
+    unkED_20(false),
+    m_errorSuspended(false),
+    unkED_08(true),
+    m_lowEffectEnabled(true),
+    unkEE_80(false),
+    m_unkEE_40(false),
+    unkEE_08(false),
+    unkEE_04(false),
+    unkEE_02(false),
+    m_skipLowEffect(false),
+    m_lowEffectActive(false),
+    unkF0(0),
+    unkF1(0),
+    unkF2(0),
+    unkF3(0),
+    unkF4(1),
+    unkF5(0),
+    unkF6(0),
+    unkF7(0),
+    m_frameRate(60),
+    unkFC(60),
+    unk100(0),
+    m_skipCounter(0),
+    unk10C(NULL) {
+    m_bootParam.m_arg0 = NULL;
+    g_gfApplication = this;
+}
 
 gfApplication::~gfApplication() { }
+
+void gfApplication::setPause(int value, int index) {
+    m_pauseFlags = (m_pauseFlags & ~(1 << index)) | (value << index);
+}
+
+void gfApplication::clearPause() {
+    m_pauseFlags = 0;
+}
+
+// HYPOTHESIS: the frame buffer setup of init, a function of its own in the original. init inlines it and the linker
+// dropped the unused copy, so the map has no name for it; this one shares the name of the call that it prepares.
+// BYTES: compiled ahead of initGraphic, it puts the int-to-float constant first in .sdata2 as in the original.
+__declspec(weak) void setBuffer(gfFrameBuffer& frameBuffer, const gfVideo& video) {
+    u8* xfb;
+    u32 width = (f32)video.m_fbWidth;
+    u32 height = (f32)video.m_xfbHeight;
+    u32 maxHeight = 574;
+    if (height > maxHeight) {
+        maxHeight = height;
+    }
+    xfb = (u8*)ROUND_UP_PTR(OSGetMEM2ArenaLo(), 32);
+    OSSetMEM2ArenaLo(xfb + (((u16)width + 15) & 0xFFF0) * maxHeight * 4);
+    frameBuffer.m_xfbHeight = height;
+    frameBuffer.setBuffer(2, width, height, xfb);
+    frameBuffer.setEFB(width, 480, NULL, NULL);
+}
+
+void gfApplication::initGraphic() {
+    void* fifo = gfHeapManager::alloc(Heaps::RenderFifo, 0x40000);
+    if (fifo) {
+        memset(fifo, 0, 0x40000);
+    }
+    GXInit(fifo, 0x40000);
+
+    GXLightObj light;
+    GXColor color;
+    color.r = color.g = color.b = color.a = 0x80;
+    GXInitLightPos(&light, 0.0f, 100.0f, 0.0f);
+    GXInitLightColor(&light, color);
+
+    Vec3f dir;
+    dir.m_x = -1.0f;
+    dir.m_y = -1.0f;
+    dir.m_z = -1.0f;
+    dir.normalize();
+    GXInitLightDir(&light, dir.m_x, dir.m_y, dir.m_z);
+    GXInitLightSpot(&light, 44.9f, GX_SP_OFF);
+    GXInitLightDistAttn(&light, 100.0f, 0.5f, GX_DA_OFF);
+    GXLoadLightObjImm(&light, GX_LIGHT0);
+    GXLoadLightObjImm(&light, GX_LIGHT1);
+    GXLoadLightObjImm(&light, GX_LIGHT2);
+    GXLoadLightObjImm(&light, GX_LIGHT7);
+
+    // HYPOTHESIS: the two words that setEFB stores are the pixel format and the Z format of the EFB.
+    GXSetPixelFmt((GXPixelFmt)(u32)m_frameBuffer.m_efbBuffer1, (GXZFmt16)(u32)m_frameBuffer.m_efbBuffer2);
+    GXSetScissor(0, 0, m_frameBuffer.m_efbWidth, m_frameBuffer.m_efbHeight);
+    GXSetViewport(0.0f, 0.0f, m_frameBuffer.m_efbWidth, m_frameBuffer.m_efbHeight, 0.0f, 1.0f);
+    GXSetDither(FALSE);
+    m_frameBuffer.setup();
+}
+
+void gfApplication::init() {
+    unkEE_20 = false;
+    unkEE_04 = false;
+    unkED_02 = false;
+    unkEE_10 = false;
+
+    OSInit();
+    VIInit();
+    DVDInit();
+    NANDInit();
+    fn_8020A37C();
+    SCInit();
+    nw4r::g3d::G3dInit(true);
+
+    m_video.init();
+    setBuffer(m_frameBuffer, m_video);
+    m_frameBuffer.m_clearColor.r = 0;
+    m_frameBuffer.m_clearColor.g = 0;
+    m_frameBuffer.m_clearColor.b = 0;
+    m_frameBuffer.m_clearColor.a = 0;
+    m_frameBuffer.m_clearZ = 0xFFFFFF;
+    VIConfigure(&m_video.m_renderMode);
+    VIFlush();
+    VIWaitForRetrace();
+    VIWaitForRetrace();
+
+    OSGetArenaLo();
+    OSGetArenaHi();
+    u8* arena1Lo = (u8*)OSGetMEM1ArenaLo();
+    u8* arena1Hi = (u8*)OSGetMEM1ArenaHi();
+    memset(arena1Lo, 0xCC, arena1Hi - arena1Lo);
+    u8* arena2Lo = (u8*)OSGetMEM2ArenaLo();
+    u8* arena2Hi = (u8*)OSGetMEM2ArenaHi();
+    memset(arena2Lo, 0xCC, arena2Hi - arena2Lo);
+
+    fn_800242DC();
+    fn_800244C4(lbl_80421788);
+    fn_800244C4(lbl_80421890);
+    initGraphic();
+    gfShutdownManager::initilize();
+    gfFileIOManager::create();
+    fn_80026B14();
+    fn_80022DE4();
+
+    s32 seed = OSGetTick() & 0x07FFFFFF;
+    srand(seed);
+    srandi(seed);
+
+    gfErrorManager::create();
+    lbl_8059FFB0 = gfErrorManager::getInstance();
+    gfErrorCheck::init();
+    gfArchiveManager::create();
+    gfPadSystem::create();
+    sndSystem::create();
+    g_sndSystem->startLoadThread();
+    setPause(0, 0);
+    m_sceneManager = gfSceneManager::create();
+    m_taskScheduler = gfTaskScheduler::create();
+    m_monitorThread = new (Heaps::SystemFW) gfMonitorThread();
+    m_monitorThread->unk340 = OSGetCurrentThread();
+    m_monitorThread->resume();
+    ipPadConfig::getInstance();
+    ipSwitch::getInstance();
+    GameGlobal::create();
+    gfCameraManager::create();
+    ntFriendInfo::getInstance();
+    fn_8002FDF4();
+    gfCopyEFBMgr::getInstance()->createCopyEFB(0, Heaps::CopyFB);
+    gfCopyEFBMgr::getInstance()->createCopyEFB(1, Heaps::CopyFB);
+    gfSceneRoot::create();
+    CameraController::create();
+    efManager::create();
+    ecMgr::create(0x100, 0x20, 0x40);
+    sndBgmRateSystem::create();
+    adKeepManager::getInstance()->useInitilizeTiming();
+    fn_800367C8();
+    NtBase::initStaticWork();
+    gfBootTask::create(false);
+
+    m_resetCode = 0;
+    unkE4 = 0;
+    if ((s32)(OSGetResetCode() >> 31) == 1) {
+        m_resetCode = OSGetResetCode();
+        if ((m_resetCode & 0xFFFF) == 2) {
+            unkE4 = 2;
+        } else {
+            unkE4 = 1;
+        }
+    }
+    g_gfShutdownManager.unk8.add(&lbl_804953A0);
+    g_gfShutdownManager.unk8.add(&lbl_804976D8);
+}
 
 void gfApplication::reset() {
     VISetBlack(TRUE);
     VIFlush();
-    fn_801FF1AC();
+    AXQuit();
     VIWaitForRetrace();
     VIWaitForRetrace();
 }
@@ -47,47 +297,177 @@ void gfApplication::reset() {
 void gfApplication::restart() {
     VISetBlack(TRUE);
     VIFlush();
-    fn_801FF1AC();
+    AXQuit();
     VIWaitForRetrace();
     VIWaitForRetrace();
-    fn_801DF434(2);
+    OSRestart(2);
 }
 
 void gfApplication::mainLoop() {
-    gfApplicationFields* self = (gfApplicationFields*)this;
-
-    fn_801F47D8(self->unk7C, self->unk80);
-    GXSetScissor(0, 0, self->unk8C, self->unk8E);
-    GXSetViewport(lbl_805A13C8, lbl_805A13C8, (f32)self->unk8C, (f32)self->unk8E, lbl_805A13C8, lbl_805A13DC);
-    fn_801F4880(0);
+    GXSetPixelFmt((GXPixelFmt)(u32)m_frameBuffer.m_efbBuffer1, (GXZFmt16)(u32)m_frameBuffer.m_efbBuffer2);
+    GXSetScissor(0, 0, m_frameBuffer.m_efbWidth, m_frameBuffer.m_efbHeight);
+    GXSetViewport(0.0f, 0.0f, m_frameBuffer.m_efbWidth, m_frameBuffer.m_efbHeight, 0.0f, 1.0f);
+    GXSetDither(FALSE);
     GXSetClipMode(GX_CLIP_ENABLE);
     GXSetCullMode(GX_CULL_NONE);
-    fn_80016F8C(this);
+    mainLoopSub();
 }
 
-// HYPOTHESIS: untyped placeholders for the zero-initialized .bss of this unit, sizes and order from the original layout.
-unsigned char lbl_80494890[0x10] __attribute__((aligned(8))) = { 0 };
+void gfApplication::mainLoopSub() {
+    // MATCH-ONLY: the flags are tested through a const view (the original loads their byte again at each test).
+    const gfApplication* self = this;
+    for (int i = 0; i < 2; i++) {
+        GXColor clear = { 0, 0, 0, 0 };
+        GXSetCopyClear(clear, 0xFFFFFF);
+        GXCopyDisp(m_frameBuffer.getNextRenderableXFB(), TRUE);
+        m_frameBuffer.sync();
+        gfDrawSetVtxPosColorPrimEnvironment();
+        GXSetZMode(FALSE, GX_ALWAYS, TRUE);
+        GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+        gfCameraManager::getManager()->m_cameras[4].setGX();
+        GXClearVtxDesc();
+        GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+        GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+        GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+        GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+        GXColor black;
+        black.r = black.g = black.b = 0;
+        black.a = 0xFF;
+        GXSetFog(GX_FOG_NONE, black, 0.0f, 10000.0f, 1.0f, 10000.0f);
+        GXColor color = black;
+        GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, 4);
+        GXPosition3f32(0.0f, 0.0f, 0.0f);
+        GXColor1u32(*(u32*)&color);
+        GXPosition3f32(0.0f, 480.0f, 0.0f);
+        GXColor1u32(*(u32*)&color);
+        GXPosition3f32(640.0f, 0.0f, 0.0f);
+        GXColor1u32(*(u32*)&color);
+        GXPosition3f32(640.0f, 480.0f, 0.0f);
+        GXColor1u32(*(u32*)&color);
+        GXEnd();
+        GXDrawDone();
+        m_frameBuffer.nextFrame();
+    }
 
-namespace nw4r {
-namespace g3d {
-void G3dReset();
-} // namespace g3d
-} // namespace nw4r
+    gfPadSystem* padSystem = g_gfPadSystem;
+    padSystem->m_frameCounter = 0;
+    m_lowEffectEnabled = false;
+    KPADDisableDPD(0);
+    KPADDisableDPD(1);
+    KPADDisableDPD(2);
+    KPADDisableDPD(3);
 
-// HYPOTHESIS: the singleton of gfErrorManager (stored by gfApplication::init).
-extern gfErrorManager* lbl_8059FFB0;
+    while (true) {
+        int frames = 1;
+        u32 startTick = OSGetTick();
+        frameStartInit();
+        padSystem->updateSystem();
+        fn_80147394();
+        if (m_errorSuspended || self->unkED_20 || !unkED_08 || g_gfShutdownManager.isShutdown()) {
+            padSystem->m_frameCounter = 0;
+            padSystem->clearPadQueue();
+            m_skipLowEffect = false;
+            fn_80022F84(g_gfFileIOManager);
+        } else {
+            if (self->unkEE_80) {
+                padSystem->m_frameCounter = 0;
+                padSystem->clearPadQueue();
+            }
+            if (self->m_unkEE_40) {
+                int passed;
+                if (m_lowEffectEnabled) {
+                    if (ipSwitch::getInstance()->isPlaying()) {
+                        passed = 3;
+                    } else {
+                        passed = padSystem->m_frameCounter > 1 ? padSystem->m_frameCounter : 1;
+                        passed = passed < 3 ? passed : 3;
+                        padSystem->consumeFrameCounter(passed);
+                        setSkipLowEffect(passed);
+                    }
+                } else {
+                    passed = unkF4;
+                    m_skipLowEffect = false;
+                    m_skipCounter = 0;
+                    m_lowEffectActive = false;
+                }
+                unkFC -= m_frameRate * passed;
+                int numFrames = 0;
+                while (unkFC <= 0) {
+                    numFrames++;
+                    unkFC += 60;
+                }
+                frames = 0;
+                for (u32 i = 0; i < numFrames; i++) {
+                    bool isPaused = gameProc(i);
+                    if (numFrames > 1 && i == 0) {
+                        padSystem->clearPadEdgeRepert();
+                    }
+                    if (isPaused || ipSwitch::getInstance()->isBreakGameProcLoop() || !m_lowEffectEnabled) {
+                        break;
+                    }
+                    frames++;
+                }
+                if (m_pauseState & 4) {
+                    padSystem->m_frameCounter = 0;
+                    padSystem->clearPadQueue();
+                }
+            }
+        }
+        fn_801473A0();
+        gfErrorCheck::check();
+        lbl_8059FFB0->update();
+        if (lbl_805A0078) {
+            lbl_805A0078->update();
+        }
+        if (lbl_805A00FC) {
+            fn_8005A470(lbl_805A00FC);
+        }
+        g_sndSystem->update();
+        fn_80146950(&g_Network);
+        if (m_errorSuspended) {
+            nw4r::g3d::G3dReset();
+            GXInvalidateVtxCache();
+            GXInvalidateTexAll();
+            m_frameBuffer.sync();
+            m_114.process();
+            lbl_8059FFB0->renderPre();
+            lbl_8059FFB0->render();
+            fn_800374DC(g_gfHomeMenu, &m_frameBuffer);
+            if (self->unkED_02) {
+                unkED_02 = false;
+            }
+        } else {
+            renderNormal();
+        }
+        f32 ticks = (s32)(OSGetTick() - startTick);
+        f32 time = 59.94006f * (1.0f / OS_TIME_SPEED) * ticks;
+        f32 rate = gfSlowManager::getRealTimeRate();
+        if (frames == 0) {
+            frames++;
+        }
+        if (rate > 1.0f) {
+            rate = 1.0f;
+        }
+        g_sndSystem->setFinalSeqSpeed(rate * (frames / time));
+        m_frameBuffer.nextFrame();
+        fn_80036C5C(g_gfHomeMenu);
+        unk100++;
+    }
+}
 
 void gfApplication::frameStartInit() {
+    // MATCH-ONLY: the flag is tested through a const view (the original loads its byte again for the store below).
+    const gfApplication* self = this;
     nw4r::g3d::G3dReset();
     GXInvalidateVtxCache();
     GXInvalidateTexAll();
     gfPadSystem* padSystem = g_gfPadSystem;
     gfRumble* rumble = padSystem->m_gfRumble;
-    if (unkEE_80) {
+    if (self->unkEE_80) {
         m_unkEE_40 = false;
         padSystem->m_flags34.f0 = 1;
         if (rumble) {
-            rumble->HSD_PadRumblePauseAll();
+            padSystem->m_gfRumble->HSD_PadRumblePauseAll();
         }
         for (int pad = 0; pad < 8; pad++) {
             padSystem->stopMotor(pad);
@@ -96,23 +476,64 @@ void gfApplication::frameStartInit() {
         m_unkEE_40 = true;
         padSystem->m_flags34.f0 = 0;
         if (rumble) {
-            rumble->HSD_PadRumbleActiveAll();
+            padSystem->m_gfRumble->HSD_PadRumbleActiveAll();
         }
     }
     m_errorSuspended = false;
-    if (lbl_8059FFB0 && lbl_8059FFB0->m_isSuspended) {
-        m_errorSuspended = true;
+    if (lbl_8059FFB0) {
+        const gfErrorManager& errorManager = *lbl_8059FFB0;
+        if (errorManager.m_isSuspended) {
+            m_errorSuspended = true;
+        }
     }
     g_gfShutdownManager.update();
     g_gfArchiveManager->update();
 }
 
-void gfApplication::setPause(int value, int index) {
-    m_pauseFlags = (m_pauseFlags & ~(1 << index)) | (value << index);
-}
+bool gfApplication::gameProc(int frame) {
+    // HYPOTHESIS: whether the file manager was idle in the last game frame.
+    static bool lbl_8059C4AC = true;
 
-void gfApplication::clearPause() {
-    m_pauseFlags = 0;
+    u32 lastPauseState = m_pauseState;
+    m_pauseState = m_pauseFlags;
+    if (m_pauseState) {
+        unkED_01 = false;
+    } else {
+        unkED_01 = true;
+    }
+    u32 isSuspended = m_pauseState & 4;
+    if ((lastPauseState & 4) != isSuspended) {
+        ipSwitch::getInstance()->setSuspendAndResumeState(isSuspended);
+    }
+    if (lbl_8059C4AC && !ipSwitch::getInstance()->update()) {
+        return true;
+    }
+    fn_80022F84(g_gfFileIOManager);
+    if (!g_gfFileIOManager->m_isIdle) {
+        lbl_8059C4AC = false;
+        return true;
+    }
+    lbl_8059C4AC = true;
+    if (m_lowEffectEnabled && frame == 0 && ipSwitch::getInstance()->isPlaying()) {
+        ipSwitch* ipSwitcher = ipSwitch::getInstance();
+        setSkipLowEffect(ipSwitcher->m_phaseFrames);
+    }
+    if (m_pauseState & 4) {
+        m_skipLowEffect = false;
+    }
+    if (unkED_01) {
+        nw4r::ef::EffectSystem::GetInstance()->mMemoryManager->GarbageCollection();
+    }
+    if (unkED_01) {
+        gfSlowManager::update();
+    }
+    m_sceneManager->process();
+    m_taskScheduler->process(unkED_01);
+    gfFileIO::server();
+    fn_80026CBC(g_gfModuleManager);
+    m_taskScheduler->updateStatus();
+    m_sceneManager->postProcess();
+    return m_pauseState != 0;
 }
 
 void gfApplication::setSkipLowEffect(u8 level) {
@@ -143,158 +564,40 @@ void gfApplication::setSkipLowEffect(u8 level) {
     m_skipLowEffect = m_lowEffectActive;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_8001789C {
-typedef unsigned int u32;
-typedef unsigned char u8;
-typedef unsigned long long u64;
-
-extern "C" {
-u64 OSGetTime(void);
-void fn_80023AE4(void*);
-void fn_800374DC(int, void*);
-void fn_801B5AC8(void);
-void fn_801F0248(void);
-void fn_801F0A30(void);
-void fn_801F0AF0(void);
-void fn_801F1564(int, int, int, int);
-void fn_801F15C8(int, int, int, int);
-void fn_801F1E60(int, int);
-void fn_801F3194(void);
-void process__14gfCallBackListFv(void*);
-void renderPre__15gfTaskSchedulerFv(void*);
-void render__15gfTaskSchedulerFv(void*);
-void render__17gfKeepFrameBufferFv(void*);
-void update__17gfKeepFrameBufferFv(void*);
-extern int g_gfHomeMenu;
-}
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_8001789C(u8* self) {
-    update__17gfKeepFrameBufferFv(self + 0xD0);
-    u8* p = *(u8**)(self + 0xE0);
-    if (p != 0) {
-        p[0x350] = p[0x350] | 0x40;
-        u64 t = OSGetTime();
-        u8* q = *(u8**)(self + 0xE0);
-        *(u32*)(q + 0x34C) = (u32)t;
-        *(u32*)(q + 0x348) = (u32)(t >> 32);
-        fn_801F0A30();
-        p = *(u8**)(self + 0xE0);
-        p[0x350] = p[0x350] & ~0x40;
+void gfApplication::renderNormal() {
+    unkD0.update();
+    if (m_monitorThread) {
+        m_monitorThread->unk350_b6 = true;
+        m_monitorThread->m_lastDrawTime = OSGetTime();
+        GXDrawDone();
+        m_monitorThread->unk350_b6 = false;
     } else {
-        fn_801F0A30();
+        GXDrawDone();
     }
-    renderPre__15gfTaskSchedulerFv(*(void**)(self + 0xD8));
-    fn_801B5AC8();
-    fn_801F0248();
-    fn_801F3194();
-    fn_80023AE4(self + 0x58);
-    process__14gfCallBackListFv(self + 0x114);
-    render__15gfTaskSchedulerFv(*(void**)(self + 0xD8));
-    process__14gfCallBackListFv(self + 0x118);
-    if ((self[0xED] >> 1) & 1) {
-        if (*(int*)(self + 0x10C) != 0) {
-            fn_801F0A30();
-            int handle = *(int*)(self + 0x10C);
-            fn_801F1564(0, 0, 0x280, 0x1E0);
-            fn_801F15C8(0x280, 0x1E0, 6, 0);
-            fn_801F1E60(handle, 1);
-            fn_801F0AF0();
-            fn_801F3194();
-            *(int*)(self + 0x10C) = 0;
+    m_taskScheduler->renderPre();
+    nw4r::g3d::G3dReset();
+    GXInvalidateVtxCache();
+    GXInvalidateTexAll();
+    m_frameBuffer.sync();
+    m_114.process();
+    m_taskScheduler->render();
+    unk118.process();
+    if (unkED_02) {
+        if (unk10C) {
+            GXDrawDone();
+            void* texture = unk10C;
+            GXSetTexCopySrc(0, 0, 640, 480);
+            GXSetTexCopyDst(640, 480, GX_TF_RGBA8, FALSE);
+            GXCopyTex(texture, TRUE);
+            GXPixModeSync();
+            GXInvalidateTexAll();
+            unk10C = NULL;
         }
-        self[0xED] = self[0xED] & ~2;
+        unkED_02 = false;
     }
-    render__17gfKeepFrameBufferFv(self + 0xD0);
-    fn_800374DC(g_gfHomeMenu, self + 0x58);
+    unkD0.render();
+    fn_800374DC(g_gfHomeMenu, &m_frameBuffer);
 }
-}
-
-namespace jj_80016938 {
-
-struct Light {
-    unsigned int data[16];
-};
-
-struct Color {
-    unsigned char r, g, b, a;
-};
-
-struct Vec3f {
-    float x, y, z;
-};
-
-struct Screen {
-    unsigned char pad0[0x7C];
-    unsigned int a;
-    unsigned int b;
-    unsigned char pad1[8];
-    unsigned short c;
-    unsigned short d;
-};
-
-extern "C" void fn_801F2400(Light*, Color);
-extern "C" void fn_801F2284(Light*, float, float, float);
-extern "C" void fn_8003DE70(Vec3f*);
-extern "C" void fn_801F22B0(Light*, float, float, float);
-extern "C" void fn_801F202C(Light*, int, float);
-extern "C" void fn_801F21B4(Light*, int, float, float);
-extern "C" void fn_801F2418(Light*, unsigned int);
-extern "C" void fn_801F47D8(int, int);
-extern "C" void fn_801F5500(int, int, int, int);
-extern "C" void fn_801F5484(float, float, float, float, float, float);
-extern "C" void fn_801F4880(int);
-extern "C" void fn_80023E7C(Screen*);
-extern "C" void* alloc__13gfHeapManagerFQ25Heaps8HeapTypeUl(int, unsigned long);
-extern "C" void* memset(void*, int, unsigned long);
-
-extern const float lbl_805A13C8;
-extern const float lbl_805A13CC;
-extern const float lbl_805A13D0;
-extern const float lbl_805A13D4;
-extern const float lbl_805A13D8;
-extern const float lbl_805A13DC;
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_80016938(Screen* screen) {
-    Light light;
-    Vec3f dir;
-    Color color;
-
-    void* buf = alloc__13gfHeapManagerFQ25Heaps8HeapTypeUl(4, 0x40000);
-    if (buf) {
-        memset(buf, 0, 0x40000);
-    }
-    GXInit(buf, 0x00040000);
-
-    color.r = color.g = color.b = color.a = 0x80;
-    fn_801F2284(&light, lbl_805A13C8, lbl_805A13CC, lbl_805A13C8);
-    fn_801F2400(&light, color);
-
-    dir.x = lbl_805A13D0;
-    dir.y = lbl_805A13D0;
-    dir.z = lbl_805A13D0;
-    fn_8003DE70(&dir);
-    fn_801F22B0(&light, dir.x, dir.y, dir.z);
-
-    fn_801F202C(&light, 0, lbl_805A13D4);
-    fn_801F21B4(&light, 0, lbl_805A13CC, lbl_805A13D8);
-    fn_801F2418(&light, 1);
-    fn_801F2418(&light, 2);
-    fn_801F2418(&light, 4);
-    fn_801F2418(&light, 0x80);
-
-    fn_801F47D8(screen->a, screen->b);
-    fn_801F5500(0, 0, screen->c, screen->d);
-    fn_801F5484(lbl_805A13C8, lbl_805A13C8, (float)screen->c, (float)screen->d, lbl_805A13C8, lbl_805A13DC);
-    fn_801F4880(0);
-    fn_80023E7C((Screen*)((char*)screen + 0x58));
-}
-}
-
-
-extern "C" void fn_8005E6C0();
 
 void gfApplication::exit() {
     fn_8005E6C0();

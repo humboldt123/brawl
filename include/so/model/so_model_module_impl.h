@@ -95,15 +95,9 @@ public:
     virtual void setUpMtxFinal();
     virtual void setUpSkinningMtx();
     virtual void clearSetUpMtx();
-#if defined(EM_ENEMY_BUILDER) || defined(FT_FIGHTER_FIELDS)
-    // The Enemy unit passes the resource file as a plain pointer (0), the fourth argument as a 32-bit value (a u8/s8/int parameter shares the bool's li) and mdlResId as
-    // 0xFFFF. HYPOTHESIS: these are the original parameter types; the other units keep the shared declaration.
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo,
+    // BYTES: the callers pass the resource file as a plain pointer, and the kind and mdlResId as 32-bit values.
+    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32 kind, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo,
                                    int priorityDrawXlu);
-#else
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, s8, nw4r::g3d::ResFile, const char*, const char*, s16 mdlResId, void*, u8 loupeNo, int
-                                   priorityDrawXlu);
-#endif
     virtual void destructInstance();
     virtual void activate();
     virtual void deactivate();
@@ -154,11 +148,7 @@ public:
     virtual void setVisibility(bool visibility, bool);
     virtual void setNodeVisibility(u32 nodeId, bool visibility, bool);
     virtual void setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility, bool);
-#ifdef SO_MODEL_CHANGE_MATERIAL_TEX_DATA
     virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFileData*);
-#else
-    virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFile);
-#endif
     virtual void initVirtualNode(int, u32, u32, void*, Matrix*);
     virtual void setVirtualNodeUpdate(u32 virtualNodeIndex, bool);
     virtual bool isAddEnvMapMat();
@@ -183,8 +173,8 @@ public:
 
 private:
     // HYPOTHESIS: the names of the two helpers constructInstance and the setUpMtx family call out of line.
-    void constructScnMdl(soResourceModule* resource, gfSceneRoot::LayerType lt, u32 flags, nw4r::g3d::ResFile resFile,
-                         const char* refFBTexName, const char* envMapMatName, s16 mdlResId);
+    void constructScnMdl(soResourceModule* resource, gfSceneRoot::LayerType lt, u32 flags, void* resFile,
+                         const char* refFBTexName, const char* envMapMatName, u32 mdlResId);
     void setUpConstraintNodeMtx();
 
     bool isVirtualNodeId(u32 nodeId) const;

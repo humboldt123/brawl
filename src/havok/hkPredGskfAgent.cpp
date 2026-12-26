@@ -8,6 +8,7 @@
 #include <havok/hkCollisionDispatcher.h>
 #include <havok/hkShapeType.h>
 #include <havok/hkGskAgentUtil.h>
+#include <havok/hkMath.h>
 #include <havok/hkMonitorStream.h>
 #include <havok/hkMotionState.h>
 #include <havok/hkSweptTransformUtil.h>
@@ -32,14 +33,13 @@ hkGskBaseAgent* hkPredGskfAgent::createPredGskfAgent(const hkCdBody& bodyA, cons
     return new hkGskBaseAgent(bodyA, bodyB, contactMgr);
 }
 
-// The collision without the separating-normal shortcut (hkGskfAgent.o).
-extern "C" void fn_802B2AA4(hkGskfAgent* agent, const hkCdBody& bodyA, const hkCdBody& bodyB,
-                            hkProcessCollisionInput& input, void* output);
-// Separating normal of the pair from the GSK simplex (hkGskBaseAgent.o). HYPOTHESIS: the parameter types.
-extern "C" void fn_802B1B3C(const hkCdBody& bodyA, const hkCdBody& bodyB, hkGsk& gsk, hkReal tolerance,
-                            hkVector4& separatingNormalOut);
+// Inline here (out of line in hkVehicleFrictionSolver.o).
+inline float hkMath::min2(float a, float b) {
+    return a < b ? a : b;
+}
 
-// NONMATCHING (draft, 95%): the time of impact info is scheduled differently (as in hkGskfAgent::processCollision).
+// NONMATCHING: registers only, 24 instructions: the first timer block (r8/r9/r10 for r7/r8/r9) and the motion state of
+// B against the quality info after calcTimInfo (r5/r3 for r3/r5).
 // Predictive collision: the separating normal is brought to the start of the step (recomputed from the GSK cache at
 // t0 when it is from another step), then advanced by the motion of the step. A pair still apart drops its points; a
 // fast pair runs the time of impact search; a pair that keeps its distance only verifies its manifold; the rest runs
@@ -60,11 +60,9 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
             hkTransform tA;
             hkTransform tB;
             hkCdBody bodyAt0(&bodyA, &tA);
-            bodyAt0.m_shape = bodyA.m_shape;
-            bodyAt0.m_shapeKey = bodyA.m_shapeKey;
+            bodyAt0.setShape(bodyA.getShape(), bodyA.getShapeKey());
             hkCdBody bodyBt0(&bodyB, &tB);
-            bodyBt0.m_shape = bodyB.m_shape;
-            bodyBt0.m_shapeKey = bodyB.m_shapeKey;
+            bodyBt0.setShape(bodyB.getShape(), bodyB.getShapeKey());
             hkSweptTransformUtil::lerp2(bodyA.getMotionState()->m_sweptTransform, input.m_stepInfo.m_startTime, tA);
             hkSweptTransformUtil::lerp2(bodyB.getMotionState()->m_sweptTransform, input.m_stepInfo.m_startTime, tB);
             const hkConvexShape* shapeA = (const hkConvexShape*)bodyA.m_shape;
@@ -77,7 +75,7 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
             gsk.unk14 = 0;
             shapeA->convertVertexIdsToVertices(&m_cache.m_vertices[0], gsk.m_dimA, gsk.m_verticesA);
             shapeB->convertVertexIdsToVertices(&m_cache.m_vertices[gsk.m_dimA], gsk.m_dimB, gsk.m_verticesB);
-            fn_802B1B3C(bodyAt0, bodyBt0, gsk, input.m_collisionQualityInfo->unk0[0], separatingNormal);
+            calcSeparatingNormal(bodyAt0, bodyBt0, gsk, input.m_collisionQualityInfo->unk0[0], separatingNormal);
             if (gsk.unk14) {
                 gsk.exitAndExportCacheImpl(&m_cache);
             }
@@ -89,10 +87,7 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
         hkVector4 timInfo;
         hkSweptTransformUtil::calcTimInfo(*bodyA.getMotionState(), *bodyB.getMotionState(), input.m_stepInfo.m_deltaTime,
                                           timInfo);
-        hkReal distAtT1 = separatingNormal.w -
-                          (timInfo.x * separatingNormal.x + timInfo.y * separatingNormal.y +
-                           timInfo.z * separatingNormal.z) -
-                          timInfo.w;
+        hkReal distAtT1 = separatingNormal.w - timInfo.dot3(separatingNormal) - timInfo.w;
         const hkCollisionQualityInfo& qi = *input.m_collisionQualityInfo;
         if (distAtT1 > qi.unk0[0] && distAtT1 > 0.5f * unk1C) {
             HK_TIMER_SPLIT_LIST("tim");
@@ -112,17 +107,11 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
             in3.m_distAtT1 = distAtT1;
             in3.m_linearTimInfo = timInfo;
             const hkCollisionQualityInfo& qi2 = *input.m_collisionQualityInfo;
-            hkReal allowedPenetrationDepth = unk1C;
             hkReal distAtT0 = separatingNormal.w;
-            hkReal minA = qi2.unk14[1] * allowedPenetrationDepth;
-            hkReal minB = distAtT0 + qi2.unk14[0] * allowedPenetrationDepth;
-            hkReal minSeparation = (minA < minB) ? minA : minB;
-            if (distAtT1 < minSeparation) {
-                hkReal toiB = distAtT0 + qi2.unk14[4] * allowedPenetrationDepth;
-                hkReal toiA = qi2.unk14[5] * allowedPenetrationDepth;
-                hkReal toiSeparation = (toiA < toiB) ? toiA : toiB;
-                hk4dGskCollideCalcToi(in3, allowedPenetrationDepth, minSeparation, toiSeparation, m_cache,
-                                      separatingNormal, output);
+            hkReal minSeparation = hkMath::min2(qi2.unk14[0] * unk1C, distAtT0 + qi2.unk14[1] * unk1C);
+            if (!(distAtT1 >= minSeparation)) {
+                hkReal toiSeparation = hkMath::min2(qi2.unk14[4] * unk1C, distAtT0 + qi2.unk14[5] * unk1C);
+                hk4dGskCollideCalcToi(in3, unk1C, minSeparation, toiSeparation, m_cache, separatingNormal, output);
                 goto PROCESS_AT_T1;
             }
         }
@@ -130,7 +119,7 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
             HK_TIMER_SPLIT_LIST("getPoints");
             separatingNormal.w = distAtT1;
             hkGskManifoldWork work;
-            hkGskManifold_initInline(*(hkGskManifold*)&unk30, separatingNormal, bodyA, bodyB, input.getTolerance(),
+            hkGskManifold_init(*(hkGskManifold*)&unk30, separatingNormal, bodyA, bodyB, input.getTolerance(),
                                      work);
             hkGskManifold_verifyAndGetPoints(*(hkGskManifold*)&unk30, work, 0, output, (hkContactMgr*)unk8);
             goto END;
@@ -138,7 +127,7 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
     }
 PROCESS_AT_T1:
     HK_TIMER_SPLIT_LIST("process");
-    fn_802B2AA4(this, bodyA, bodyB, input, outputIn);
+    processCollisionNoTim(bodyA, bodyB, input, outputIn);
 END:
     HK_TIMER_END_LIST();
 }

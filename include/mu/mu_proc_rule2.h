@@ -49,7 +49,13 @@ public:
     virtual void playSE_CursorMove();
 
     // Whether the cursor can stay on its entry (the button is not shown when the random stage switch is hidden).
-    bool canSelect() const {
+    u8 canSelect() const {
+        if (m_hideRandomStage == 0 && m_cursor == Entry_Button) {
+            return false;
+        }
+        return m_enabled[m_cursor];
+    }
+    u8 canSelect() {
         if (m_hideRandomStage == 0 && m_cursor == Entry_Button) {
             return false;
         }

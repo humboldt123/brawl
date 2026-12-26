@@ -57,34 +57,34 @@ stClassInfoImpl<Stages::Madein, stMadein> stMadein::bss_loc_14;
         (attack)->m_reactionAdd = (rAdd);                                                                                  \
         (attack)->m_power = (power);                                                                                       \
         (attack)->m_vector = (vector);                                                                                     \
-        (attack)->m_nodeIndex = 0;                                                                                             \
+        (attack)->m_nodeIndex = 0;                                                                                         \
         (attack)->m_size = (size);                                                                                         \
         (attack)->m_offsetPos.m_x = (offset).m_x;                                                                          \
         (attack)->m_offsetPos.m_y = (offset).m_y;                                                                          \
         (attack)->m_offsetPos.m_z = (offset).m_z;                                                                          \
-        (attack)->m_attribute = (attribute);                                                                                   \
-        (attack)->m_targetSituation = (situation);                                                                             \
-        (attack)->m_targetCategory = soCollision::CATEGORY_MASK_ALL;                                                                                    \
-        (attack)->m_targetLr = 0;                                                                                              \
-        (attack)->m_targetPart = soCollision::PART_MASK_ALL;                                                                                          \
-        (attack)->m_setOffKind = soCollisionAttackData::SetOff_Off;                                                                                            \
-        (attack)->m_noScale = 0;                                                                                               \
-        (attack)->m_soundLevel = (soundLevel);                                                                                 \
-        (attack)->m_soundAttribute = (soundAttr);                                                                              \
-        (attack)->m_isShieldable = 1;                                                                                          \
-        (attack)->m_isReflectable = 0;                                                                                         \
-        (attack)->m_isAbsorbable = 0;                                                                                          \
-        (attack)->m_isDirect = 0;                                                                                              \
-        (attack)->m_serialHitFrame = (serialHit);                                                                              \
-        (attack)->m_isInvalidInvincible = 0;                                                                                   \
-        (attack)->m_isInvalidXlu = 0;                                                                                          \
-        (attack)->m_lrCheck = (lr);                                                                                            \
-        (attack)->m_isCatch = 0;                                                                                               \
-        (attack)->m_noTeam = 0;                                                                                                \
-        (attack)->m_noHitStop = 0;                                                                                             \
-        (attack)->m_noEffect = 0;                                                                                              \
-        (attack)->m_noTransaction = 0;                                                                                         \
-        (attack)->m_shapeType = soCollision::Shape_Capsule;                                                                                             \
+        (attack)->m_attribute = (attribute);                                                                               \
+        (attack)->m_setOffKind = soCollisionAttackData::SetOff_Off;                                                        \
+        (attack)->m_noScale = 0;                                                                                           \
+        (attack)->m_soundLevel = (soundLevel);                                                                             \
+        (attack)->m_soundAttribute = (soundAttr);                                                                          \
+        (attack)->m_targetSituation = (situation);                                                                         \
+        (attack)->m_targetCategory = soCollision::CATEGORY_MASK_ALL;                                                       \
+        (attack)->m_isDirect = 0;                                                                                          \
+        (attack)->m_targetLr = 0;                                                                                          \
+        (attack)->m_targetPart = soCollision::PART_MASK_ALL;                                                               \
+        (attack)->m_isShieldable = 1;                                                                                      \
+        (attack)->m_isReflectable = 0;                                                                                     \
+        (attack)->m_isAbsorbable = 0;                                                                                      \
+        (attack)->m_serialHitFrame = (serialHit);                                                                          \
+        (attack)->m_isInvalidInvincible = 0;                                                                               \
+        (attack)->m_isInvalidXlu = 0;                                                                                      \
+        (attack)->m_lrCheck = (lr);                                                                                        \
+        (attack)->m_isCatch = 0;                                                                                           \
+        (attack)->m_noTeam = 0;                                                                                            \
+        (attack)->m_noHitStop = 0;                                                                                         \
+        (attack)->m_noEffect = 0;                                                                                          \
+        (attack)->m_noTransaction = 0;                                                                                     \
+        (attack)->m_shapeType = soCollision::Shape_Capsule;                                                                \
     }
 
 // MATCH-ONLY: the players a hit box hit last frame are flagged in the attack info of the ground (one byte per player,
@@ -295,9 +295,11 @@ void stMadein::createObj() {
     addGround(grMadein::create(160, "", "CrackerBlue2", Heaps::StageInstance));
     addGround(grMadein::create(160, "", "CrackerRed2", Heaps::StageInstance));
 
+    Ground* ground;
+    u32 i = 0;
     u32 groundNum = getGroundNum();
-    for (u32 i = 0; i != groundNum; i++) {
-        Ground* ground = getGround(i);
+    for (; i != groundNum; i++) {
+        ground = getGround(i);
         if (ground != NULL) {
             if (i - 0x33 <= 2) {
                 ground->startup(m_fileData, 0, gfSceneRoot::Layer_Effect_Fighter);
@@ -321,6 +323,8 @@ void stMadein::createObj() {
     MADEIN(1)->setAttackPreset(grMadein::Attack_Overwrite);
     MADEIN(2)->setAttackPreset(grMadein::Attack_Overwrite);
     MADEIN(3)->setAttackPreset(grMadein::Attack_Overwrite);
+    // MATCH-ONLY: nothing reads this vector, but the original stores it before the next four hit boxes.
+    Vec3f stripOffset(0.0f, 0.0f, 0.0f);
     MADEIN(0x5D)->setAttack(1.0f, &offset);
     MADEIN(0x5E)->setAttack(1.0f, &offset);
     MADEIN(0x5F)->setAttack(1.0f, &offset);
@@ -457,8 +461,9 @@ void stMadein::createObj() {
     m_unk9AD[3] = 3;
     m_unk9AD[4] = 4;
     m_unk9AD[5] = 5;
-    for (u32 i = 0; i < 0x20; i++) {
-        u32 a = randi(6);
+    u32 a;
+    for (int i = 0; i < 0x20; i++) {
+        a = randi(6);
         if (a >= 5) {
             a = 5;
         }
@@ -1390,20 +1395,17 @@ bool stMadein::updateKawase(float deltaFrame) {
                 gap = last;
             }
             m_ai.m_single.m_flag0 = 0;
-            float zero = 0.0f;
-            float acc = zero;
+            float acc = 0.0f;
             for (u32 i = 0; i < m_arrowNum; i++) {
                 MADEIN(i + 9)->setMotion(0);
                 MADEIN(i + 9)->startEntity();
-                float rnd = randf();
-                m_arrowPos[i].m_x = -10.0f * (float)((m_arrowNum + 4) >> 1) + 10.0f * acc;
-                float yRnd = 15.0f - 30.0f * rnd;
-                m_arrowPos[i].m_y = 60.0f + yRnd;
-                m_arrowPos[i].m_z = -200.0f;
+                float y = 15.0f - 30.0f * randf();
+                y = 60.0f + y;
+                m_arrowPos[i].set(-10.0f * (float)((m_arrowNum + 4) >> 1) + 10.0f * acc, y, -200.0f);
                 acc += 1.0f;
                 if (gap == i) {
-                    m_ai.m_single.m_y = zero;
                     m_ai.m_single.m_x = -10.0f * (float)((m_arrowNum + 4) >> 1) + 10.0f * (1.5f + acc);
+                    m_ai.m_single.m_y = 0.0f;
                     acc += 4.0f;
                 }
                 MADEIN(i + 9)->setPos(&m_arrowPos[i]);
@@ -2074,9 +2076,8 @@ bool stMadein::updateKudake(float deltaFrame) {
         }
         case 2:
             for (u32 i = 0; i < 12; i++) {
-                u8 state = m_unk99D[i];
-                if (state >= 2) {
-                    if (state == 3) {
+                if (m_unk99D[i] >= 2) {
+                    if (m_unk99D[i] == 3) {
                         if (MADEIN(i + 0x66)->isEndEntity() == true) {
                             MADEIN(i + 0x66)->endEntity();
                             m_ai.m_kudake.m_flag[i] = 0;
@@ -2118,10 +2119,10 @@ bool stMadein::updateKudake(float deltaFrame) {
             }
         }
         if (allBroken == true) {
-            u8 a = m_unk9A9[0];
             u8 b = m_unk9A9[1];
-            u8 c = m_unk9A9[2];
+            u8 a = m_unk9A9[0];
             u8 d = m_unk9A9[3];
+            u8 c = m_unk9A9[2];
             u8 max = b;
             if (a > b) {
                 max = a;
@@ -2130,24 +2131,15 @@ bool stMadein::updateKudake(float deltaFrame) {
             if (max > c) {
                 max2 = max;
             }
-            u32 max3 = d;
+            u8 best = d;
             if (max2 > d) {
-                max3 = max2;
+                best = max2;
             }
-            u8 best = max3;
-            u8 winner = 1;
             if (best != 0) {
-                if (best == m_unk9A9[0]) {
-                    m_unk954[0] = winner;
-                }
-                if (best == m_unk9A9[1]) {
-                    m_unk954[1] = winner;
-                }
-                if (best == m_unk9A9[2]) {
-                    m_unk954[2] = winner;
-                }
-                if (best == m_unk9A9[3]) {
-                    m_unk954[3] = winner;
+                for (int i = 0; i < 4; i++) {
+                    if (best == m_unk9A9[i]) {
+                        m_unk954[i] = 1;
+                    }
                 }
             }
         }
@@ -2360,8 +2352,9 @@ void stMadein::update(float deltaFrame) {
                                 }
                                 case 3:
                                 default: {
+                                    u32 heal;
                                     ftManager* manager = g_ftManager;
-                                    u32 heal = randi(7);
+                                    heal = randi(7);
                                     if (heal >= 6) {
                                         heal = 6;
                                     }
@@ -2373,18 +2366,18 @@ void stMadein::update(float deltaFrame) {
                             int slot = 0;
                             u8 pad = melee->m_playersInitData[i].m_padNo;
                             if (pad != 0) {
-                                u32 padIndex = (u8)(pad - 1);
-                                if (padIndex < 4) {
+                                pad = pad - 1;
+                                if (pad < 4) {
                                     slot = -1;
                                 } else {
                                     gfPadStatus status;
-                                    g_gfPadSystem->getSysPadStatus(padIndex, &status);
+                                    g_gfPadSystem->getSysPadStatus(pad, &status);
                                     if (status.m_error != 0) {
                                         slot = -1;
                                     } else {
                                         slot = -1;
                                         if ((u32)(status.m_controllerType - 1) <= 2) {
-                                            slot = padIndex - 4;
+                                            slot = pad - 4;
                                         }
                                     }
                                 }
@@ -2406,18 +2399,18 @@ void stMadein::update(float deltaFrame) {
                             int slot = 0;
                             u8 pad = melee->m_playersInitData[i].m_padNo;
                             if (pad != 0) {
-                                u32 padIndex = (u8)(pad - 1);
-                                if (padIndex < 4) {
+                                pad = pad - 1;
+                                if (pad < 4) {
                                     slot = -1;
                                 } else {
                                     gfPadStatus status;
-                                    g_gfPadSystem->getSysPadStatus(padIndex, &status);
+                                    g_gfPadSystem->getSysPadStatus(pad, &status);
                                     if (status.m_error != 0) {
                                         slot = -1;
                                     } else {
                                         slot = -1;
                                         if ((u32)(status.m_controllerType - 1) <= 2) {
-                                            slot = padIndex - 4;
+                                            slot = pad - 4;
                                         }
                                     }
                                 }

@@ -9,6 +9,8 @@ struct hkMathTypes {
 
 struct hkMath {
     static int hkFloatToInt(hkReal f);
+    // 8 (the x bit of the vector comparison masks) for a negative value, else 0 (weak copy in hkGsk.o).
+    static int isNegative(hkReal r) { return r < 0.0f ? 8 : 0; }
     // Clamped arc sine: +-pi/2 at and beyond +-1, the C library's asin otherwise (out of line in hkSimulation.o).
     static hkReal asin(hkReal r);
     // Clamped arc cosine (out of line in hkInertiaTensorComputer.o).

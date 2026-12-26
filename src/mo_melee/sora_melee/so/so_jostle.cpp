@@ -10,7 +10,7 @@
 extern "C" int randi__Fl(long);
 
 
-soJostle::soJostle(u8 priority, s32 arg) {
+soJostle::soJostle(int priority, s32 arg) {
     m_area = NULL;
     m_0x4 = arg;
     m_0x14 = 0xFFFF;

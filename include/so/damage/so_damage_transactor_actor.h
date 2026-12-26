@@ -54,7 +54,12 @@ public:
     #endif
     virtual float getDamageMul(soModuleAccesser* moduleAccesser) = 0;
     virtual void checkCheer(float reaction, float angle, soModuleAccesser* moduleAccesser, soDamageLog* damageLog) = 0;
+#ifdef SO_ATTACK_PLAIN_OFFSET
+    // BYTES: soDamageModuleImpl loads the accesser ahead of the damage.
+    virtual float getDamageForReaction(soModuleAccesser* moduleAccesser, float damage) = 0;
+#else
     virtual float getDamageForReaction(float damage, soModuleAccesser* moduleAccesser) = 0;
+#endif
     virtual bool checkNoReaction(soModuleAccesser* moduleAccesser, soDamage* damage) = 0;
     virtual int checkDownDamage(float reaction, float speed, soModuleAccesser* moduleAccesser) = 0;
 #if !defined(WN_DAMAGE_ACTOR_INTERFACE) && !defined(YK_STAGE_NO_BIND_TAIL) // YK_STAGE_NO_BIND_TAIL (opt-in): the Rumble Falls grounds' vtables stop at checkDownDamage

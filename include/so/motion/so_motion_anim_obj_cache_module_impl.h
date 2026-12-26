@@ -17,6 +17,8 @@ public:
     bool setCacheAnimChr(s32 kind, nw4r::g3d::AnmObjChrRes* animObj, s32 cacheSize);
     s32 getCacheSize();
     void destroyAnimChrAll();
+    nw4r::g3d::AnmObjChrRes* getCacheAnimChr(s32 kind);
+    bool isContainAnimChr(s32 kind);
 
 private:
     // HYPOTHESIS: inlined insertion-point search (no out-of-line symbol).

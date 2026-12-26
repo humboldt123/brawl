@@ -8,6 +8,7 @@
 #include <gf/gf_model.h>
 #include <cm/cm_camera_controller.h>
 #include <gm/gm_global.h>
+#include <it/it_figure_manager.h>
 #include <it/it_manager.h>
 #include <if/if_figure_loader.h>
 #include <if/if_minigame_coin_shooter.h>
@@ -20,7 +21,6 @@
 #include <ph/ph_container.h>
 
 extern "C" void fn_802CB484(hkCollisionDispatcher*);
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 extern "C" void fn_8009DEE8();
 extern IfCoinShooter* lbl_805A0310;
 
@@ -64,7 +64,7 @@ public:
     u8 m_unk47[0x54 - 0x47];
     s32 m_unk54; // 0x54
     u8 m_unk58[4];
-    u8 m_unk5C; // 0x5C
+    u8 m_unk5C; // 0x5C HYPOTHESIS: gmSetRule::unk20 is copied here
     s32 m_padNo; // 0x60
     s32 m_unk64; // 0x64
     s32 m_coinCount; // 0x68
@@ -191,6 +191,10 @@ public:
     u8 m_unk39C[0x4F4 - 0x39C];
     hkArray<csArticle*> m_destroyList; // 0x4F4
 
+    // HYPOTHESIS: an inline in the original (as in coinshooter.cpp).
+    void entryDestroyList(csArticle* article) {
+        m_destroyList.pushBack(article);
+    }
     void removeCoinAll();
     void removeFigureAll();
     void removeEnemyAll();
@@ -334,6 +338,64 @@ public:
     void setCoinParam(csCoinParam* param);
 };
 
+// BYTES: the constructor below never runs a destructor on its world info, so the original one is inline and empty
+// (hkWorldCinfo.h declares it out of line for ph_world.cpp, which holds the copy of the main module).
+inline hkWorldCinfo::~hkWorldCinfo() { }
+
+// Sets up the camera, the pad and the physics world of the game and starts to load its files.
+csSampleModule::csSampleModule() {
+    m_shooter = lbl_20_bss_8;
+    gfSlowManager::reset();
+    gfSlowManager::requestSlow(1);
+    m_shooter->m_cameraController = CameraController::create();
+    m_shooter->m_cameraController->changeInput(CameraController::Default);
+    gfCamera* camera = &gfCameraManager::getManager()->m_cameras[0];
+    camera->m_transformFlag.m_mask = 0xE1;
+    camera->unkD0 = 0.87266463f;
+    Vec3f target(0.0f, 0.0f, -70.0f);
+    camera->m_targetPos = target;
+    camera->unkFA.m_mask |= 2;
+    camera->unkCC = 233.0f;
+    camera->unkFA.m_mask |= 0x80;
+    Vec2f rotate(-0.925f, 0.0f);
+    camera->m_rot.m_x = rotate.m_x;
+    camera->m_rot.m_y = rotate.m_y;
+    camera->m_rot.m_z = 0.0f;
+    camera->unkFA.m_mask |= 0x40;
+    camera->calc();
+    m_shooter->m_quake = m_shooter->m_cameraController->m_quake;
+    gmSetRule* rule = g_GameGlobal->m_setRule;
+    m_shooter->m_unk5C = rule->unk20;
+    m_shooter->m_padNo = rule->m_ctrlNamePlayerNo;
+    hkWorldCinfo cinfo;
+    cinfo.setupSolverInfo(hkWorldCinfo::SOLVER_TYPE_4ITERS_MEDIUM);
+    cinfo.m_enableDeactivation = false;
+    cinfo.m_gravity = hkVector4(0.0f, -98.0f, 0.0f, 0.0f);
+    cinfo.setBroadPhaseWorldSize(2000.0f);
+    cinfo.m_broadPhaseBorderBehaviour = hkWorldCinfo::BROADPHASE_BORDER_DO_NOTHING;
+    cinfo.m_collisionTolerance = 1.0f;
+    m_world->createPhysicsWorld(cinfo);
+    fn_802CB484(m_world->m_hkWorld->m_collisionDispatcher);
+    hkGroupFilter* filter = &m_shooter->m_groupFilter;
+    filter->enableCollisionsUsingBitfield(0xFE, 0xFE);
+    filter->enableCollisionsUsingBitfield(1, -1);
+    filter->enableCollisionsUsingBitfield(-1, 1);
+    filter->disableCollisionsBetween(5, 5);
+    filter->disableCollisionsBetween(5, 1);
+    filter->disableCollisionsBetween(7, 7);
+    m_shooter->m_groupFilter.disableCollisionsBetween(1, 2);
+    IfFigureLoader::create(static_cast<itFigureManager*>(itManager::getInstance()->m_figureManager)->m_figList, 4);
+    IfCoinShooter::create();
+    lbl_805A0310->setCoinCount(m_shooter->m_coinCount, false);
+    m_shooter->m_unk45 = 0;
+    m_shooter->m_sndGroup = g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0x71), 0x1B, false);
+    m_shooter->m_unk46 = 0;
+    m_shooter->m_archive = new (Heaps::MenuResource) gfArchive();
+    m_shooter->m_archive->readFileRequest("/minigame/coinshooter/cs_pack.pac", Heaps::MenuInstance, 0, false, (Heaps::HeapType)0xFF);
+    m_shooter->m_unk40 = 0;
+    m_shooter->m_unk42 = 0;
+}
+
 void csSampleModule::setCoinParam(csCoinParam* param) {
     m_shooter->m_unk6C = param->m_00;
     m_shooter->m_unk70 = param->m_04;
@@ -435,3 +497,64 @@ void csSampleModule::setCoinParam(csCoinParam* param) {
 
 csSampleModule::~csSampleModule() {
 }
+
+// HYPOTHESIS: an inline in the original (the registers of removeWork show the inline boundary).
+static inline void removeSceneAnim(nw4r::g3d::ScnMdl* model) {
+    gfSceneRoot* sceneRoot = g_gfSceneRoot;
+    gfModelAnimation::unbind(model);
+    sceneRoot->removeResAnmScn();
+}
+
+// Hands everything that the game made to the list of things to destroy and frees the resources.
+void csSampleModule::removeWork() {
+    g_sndSystem->freeGroup(m_shooter->m_sndGroup, 0);
+    for (int i = 0; i < 5; i++) {
+        for (int j = 0; j < 7; j++) {
+            if (m_shooter->m_paths[i][j] != NULL) {
+                m_shooter->m_paths[i][j]->m_unk20 = 1;
+                m_shooter->entryDestroyList(m_shooter->m_paths[i][j]);
+            }
+        }
+    }
+    m_shooter->m_path2D0->m_unk20 = 1;
+    m_shooter->entryDestroyList(m_shooter->m_path2D0);
+    if (m_physSys1C != NULL) {
+        m_world->m_hkWorld->removePhysicsSystem(m_physSys1C);
+    }
+    if (m_physSys18 != NULL) {
+        m_world->m_hkWorld->removePhysicsSystem(m_physSys18);
+    }
+    if (m_container24 != NULL) {
+        m_container24->relAll();
+        delete m_container24;
+    }
+    if (m_container20 != NULL) {
+        m_container20->relAll();
+        delete m_container20;
+    }
+    if (m_shooter->m_bgMdl != NULL) {
+        removeSceneAnim(m_shooter->m_bgMdl);
+        m_shooter->m_bgMdl->Destroy();
+    }
+    if (m_shooter != NULL) {
+        m_shooter->removeCoinAll();
+        m_shooter->removeFigureAll();
+        m_shooter->removeEnemyAll();
+        m_shooter->removeMissileAll();
+    }
+    delete m_shooter->m_archive;
+    m_shooter->m_resFile334.Release();
+    m_shooter->m_resFile31C.Release();
+    fn_8009DEE8();
+    g_gfPadSystem->stopMotor(m_shooter->m_padNo);
+}
+
+// Two objects that are built when the module is loaded and that nothing uses. HYPOTHESIS: the type and the meaning of
+// the values are unknown; they are the same two pairs as in mu_adv_result and sc_clear_getter.
+struct csUnusedPair {
+    int m_a;
+    int m_b;
+    csUnusedPair(int a, int b) : m_a(a), m_b(b) { }
+};
+static csUnusedPair s_unused0(0xFF, 0);
+static csUnusedPair s_unused1(0xFF, 1);

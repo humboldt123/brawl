@@ -1,6 +1,23 @@
+#define ST_TRIGGER_CB_VIRTUAL_UPDATES // the callback vtables this unit emits hold the three update functions
+#include <gf/gf_model.h>
+#include <gr/gr_gimmick_motion_path.h>
 #include <memory.h>
+#include <revolution/OS/OSError.h>
+#include <sora_adv_stage/gr_adventure_common.h>
+#include <sora_adv_stage/gr_adventure_effect_info.h>
 #include <sora_adv_stage/gr_adventure_gimmick_id.h>
 #include <sora_adv_stage/gr_adventure_shutter.h>
+#include <sora_adv_stage/gr_gimmick_block.h>
+#include <st/st_trigger_actor_common.h>
+
+// HYPOTHESIS: the start indices into the two visible-production arrays for the sound and effect productions (the
+// first objects of the unit's .data, as in grAdventureMotionGround).
+// MATCH-ONLY: the zero-initialized ones live in .data in the original, which pools all four.
+#pragma section ".data" ".data"
+__declspec(section ".data") static u32 sSEProductionIndex0 = 0;
+__declspec(section ".data") static u32 sSEProductionIndex1 = 0;
+static u32 sEffectProductionIndex0 = 4;
+static u32 sEffectProductionIndex1 = 4;
 
 grAdventureShutter* grAdventureShutter::create(s16 mdlIndex, const char* taskName) {
     grAdventureShutter* ground = new (Heaps::StageInstance) grAdventureShutter(taskName);
@@ -12,125 +29,102 @@ grAdventureShutter* grAdventureShutter::create(s16 mdlIndex, const char* taskNam
 
 grAdventureShutter::~grAdventureShutter() { }
 
-// TODO(match): fn_40_31258 (0x550, the startup that the vtable slot after getModelCount points at) is not written yet. Read from
-// its assembly: grGimmick::startup; unk150 = unk154 = m_gimmickData; the motion ratio of the record's difficulty table (float
-// array at 0x8) into its first word; unbind the node animation; makeCalcuCallback(1), setCalcuCallbackRoot(3); the virtual at
-// 0x1C8 (fn_40_317A8 below, called with the archive); createSoundWork(8, 1) and createEffectWork(8); end sounds/effects
-// (record 0x198/0x1BC, three each) into slots 5..7 and move sounds/effects (0x120/0x15C, five each) into slots 0..4 as in
-// grAdventureMotionGround::startup; createIsValidTrigger(0x1E0); the four visible-production calls (record 0x90/0xD8/0xB4/0xFC with
-// the statics 0, 0, 4, 4 at 0xE388); and, when the motion path exists and the trigger at 0x1E4 is set, a trigger of kind 0x32
-// with a 0x14-byte stActTriggerMotionPathMoveStart(path, -record[0x1EC]) as its un-valid edge callback plus
-// OSReport("ShutterActor\n"). That class has no constructor in include/st/st_trigger_actor_common.h (shared header).
-#include <gr/gr_gimmick.h>
-// TODO: clean up, give variables real names
-namespace jj_317A8 {
-
-extern "C" const unsigned int lbl_40_rodata_5D0[];
-extern "C" const char lbl_40_data_E3A8[];
-
-extern "C" void fn_40_317A8(grGimmick* self, void* archive) {
-    unsigned int pathInfo[9];
-    const unsigned int* defaults = lbl_40_rodata_5D0;
-
-    pathInfo[0] = *defaults++;
-    pathInfo[1] = *defaults++;
-    pathInfo[2] = *defaults++;
-    pathInfo[3] = *defaults++;
-    pathInfo[4] = *defaults++;
-    pathInfo[5] = *defaults++;
-    pathInfo[6] = *defaults++;
-    pathInfo[7] = *defaults++;
-    pathInfo[8] = *defaults++;
-
-    pathInfo[0] = (unsigned int)archive;
-    pathInfo[1] = *(unsigned int*)((char*)self + 0x154);
-
-    self->createAttachMotionPath(
-        (grGimmickMotionPathInfo*)pathInfo,
-        (stTriggerData*)((char*)*(void**)((char*)self + 0x154) + 0x1E4),
-        lbl_40_data_E3A8
-    );
+void grAdventureShutter::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType) {
+    grGimmick::startup(data, unk1, layerType);
+    m_shutterData = static_cast<grAdventureShutterData*>(unk150 = static_cast<grAdventureMoveGroundData*>(m_gimmickData));
+    m_shutterData->m_motionPathData.m_motionRatio = m_shutterData->m_motionRatios[advGetDifficultyLevel()];
+    if (m_modelAnims != NULL) {
+        m_modelAnims[0]->unbindNodeAnim(m_sceneModels[0]);
+    }
+    makeCalcuCallback(1, Heaps::StageInstance);
+    setCalcuCallbackRoot(3);
+    createMoveGroundMotionPath(data);
+    createSoundWork(8, 1);
+    createEffectWork(8);
+    // BYTES: the ids are tested here and again inside the set-up helpers (without the outer tests startup is 97.9%).
+    for (u32 i = 0; i < 3; i++) {
+        if (m_shutterData->m_endSE[i].m_id > 0) {
+            setSoundEffectInfo(this, i + 5, &m_shutterData->m_endSE[i]);
+        }
+        if (m_shutterData->m_endEffect[i].m_id > 0) {
+            setBlockEffect(this, i + 5, m_shutterData->m_endEffect[i].m_id);
+        }
+    }
+    for (u32 i = 0; i < 5; i++) {
+        if (m_shutterData->m_moveSE[i].m_id > 0) {
+            setSoundEffectInfo(this, i, &m_shutterData->m_moveSE[i]);
+        }
+        if (m_shutterData->m_moveEffect[i].m_id > 0) {
+            setEffectInfo(this, i, &m_shutterData->m_moveEffect[i]);
+        }
+    }
+    createIsValidTrigger(&m_shutterData->m_isValidTrigger);
+    createSoundEffectVisibleProductionForExcel((u32)m_shutterData->m_seProduction0, (u32)&sSEProductionIndex0, (u32)&m_visibleProductions[0]);
+    createSoundEffectVisibleProductionForExcel((u32)m_shutterData->m_seProduction1, (u32)&sSEProductionIndex1, (u32)&m_visibleProductions[10]);
+    createEffectVisibleProductionForExcel(m_shutterData->m_effectProduction0, &sEffectProductionIndex0, &m_visibleProductions[0]);
+    createEffectVisibleProductionForExcel(m_shutterData->m_effectProduction1, &sEffectProductionIndex1, &m_visibleProductions[10]);
+    if (m_gimmickMotionPath != NULL && m_shutterData->m_motionTrigger.m_triggerId != 0) {
+        stTrigger* trigger = g_stTriggerMng->createTrigger(Gimmick::Area_MotionPath, &m_shutterData->m_motionTrigger);
+        trigger->setUnValidEdgeCallback(new (Heaps::StageInstance) stActTriggerMotionPathMoveStart(m_gimmickMotionPath, -m_shutterData->m_returnRatio));
+        OSReport("ShutterActor\n");
+    }
 }
+
+void grAdventureShutter::createMoveGroundMotionPath(gfArchive* data) {
+    grGimmickMotionPathInfo motionPathInfo = { NULL, NULL, true, true, NULL, NULL, NULL, NULL, NULL, NULL };
+    motionPathInfo.m_archive = data;
+    motionPathInfo.m_motionPathData = &m_shutterData->m_motionPathData;
+    createAttachMotionPath(&motionPathInfo, &m_shutterData->m_motionTrigger, "path_locator");
 }
 
-// TODO: clean up, give variables real names
-namespace jj_3183C {
-typedef unsigned char u8;
-typedef unsigned short u16;
-typedef unsigned long u32;
-typedef int s32;
-typedef float f32;
-
-struct MP { char pad0[0x14C]; u8 unk14C; char pad1[0xB]; f32 unk158; };
-struct GG { char pad0[0xCC]; MP* unkCC; char padD0[0x84]; char* unk154; f32 unk158; u8 unk15C; };
-
-extern "C" {
-f32 getFrame__19grGimmickMotionPathFv(MP* self);
-void stopGimmickSE__9grGimmickFUl(GG* self, u32 n);
-void startGimmickSE__9grGimmickFUl(GG* self, u32 n);
-void update__9grGimmickFf(GG* self, f32 f);
-void updateCallback__9grGimmickFUl(GG* self, u32 n);
-}
-extern const f32 lbl_40_rodata_5C8;
-
-extern "C" void fn_40_3183C(GG* arg0, f32 delta) {
-    f32 temp_f31 = arg0->unkCC->unk158;
-    MP* temp_r5 = arg0->unkCC;
-    u8 temp_r29 = temp_r5->unk14C;
+void grAdventureShutter::update(float deltaFrame) {
+    float frameSpeed = m_gimmickMotionPath->m_frameSpeed;
+    u8 pathState = m_gimmickMotionPath->m_state;
     u32 i;
-    s32 j;
-    s32 off;
-    if (temp_f31 > lbl_40_rodata_5C8) {
-        if (getFrame__19grGimmickMotionPathFv(temp_r5) <= temp_f31) {
-            i = 0;
-            do {
-                stopGimmickSE__9grGimmickFUl(arg0, i);
-                i++;
-            } while (i < 5);
-            if (*(u16*)(arg0->unk154 + 0x1A0) != 0) {
-                stopGimmickSE__9grGimmickFUl(arg0, 5);
+    int j;
+    int offset;
+    if (frameSpeed > 0.0f && m_gimmickMotionPath->getFrame() <= frameSpeed) {
+        for (i = 0; i < 5; i++) {
+            stopGimmickSE(i);
+        }
+        if (m_shutterData->m_endSE[0].m_endFrame != 0) {
+            stopGimmickSE(5);
+        }
+        if (m_shutterData->m_endSE[1].m_endFrame != 0) {
+            stopGimmickSE(6);
+        }
+        for (j = 0; j < 5; j++) {
+            startGimmickSE(j);
+        }
+    }
+    if (m_gimmickMotionPath->m_frameSpeed < 0.0f && m_prevFrameSpeed >= 0.0f) {
+        stopGimmickSE(5);
+        stopGimmickSE(6);
+        // MATCH-ONLY: m_moveSE[i] written with an explicit byte offset, and counters shared by the loops. The plain
+        // for loop over m_moveSE[i] is 99.66%: only the registers of the counter and the offset are swapped.
+        i = 0;
+        offset = 0;
+        do {
+            if (reinterpret_cast<grAdventureMotionGroundSEData*>(reinterpret_cast<u8*>(m_shutterData->m_moveSE) + offset)->m_endFrame != 0) {
+                stopGimmickSE(i);
             }
-            if (*(u16*)(arg0->unk154 + 0x1AC) != 0) {
-                stopGimmickSE__9grGimmickFUl(arg0, 6);
-            }
-            j = 0;
-            do {
-                startGimmickSE__9grGimmickFUl(arg0, (u32)j);
-                j++;
-            } while (j < 5);
-        }
+            i++;
+            offset += sizeof(grAdventureMotionGroundSEData);
+        } while (i < 5);
+        startGimmickSE(5);
+        startGimmickSE(6);
     }
-    if (arg0->unkCC->unk158 < lbl_40_rodata_5C8) {
-        if (arg0->unk158 >= lbl_40_rodata_5C8) {
-            stopGimmickSE__9grGimmickFUl(arg0, 5);
-            stopGimmickSE__9grGimmickFUl(arg0, 6);
-            i = 0;
-            off = 0;
-            do {
-                if (*(u16*)(arg0->unk154 + off + 0x128) != 0) {
-                    stopGimmickSE__9grGimmickFUl(arg0, i);
-                }
-                i++;
-                off += 0xC;
-            } while (i < 5);
-            startGimmickSE__9grGimmickFUl(arg0, 5);
-            startGimmickSE__9grGimmickFUl(arg0, 6);
+    if (m_prevPathState == 1 && pathState == 0) {
+        if (m_shutterData->m_endSE[0].m_endFrame != 0) {
+            stopGimmickSE(5);
         }
+        if (m_shutterData->m_endSE[1].m_endFrame != 0) {
+            stopGimmickSE(6);
+        }
+        startGimmickSE(7);
     }
-    if (arg0->unk15C == 1 && temp_r29 == 0) {
-        if (*(u16*)(arg0->unk154 + 0x1A0) != 0) {
-            stopGimmickSE__9grGimmickFUl(arg0, 5);
-        }
-        if (*(u16*)(arg0->unk154 + 0x1AC) != 0) {
-            stopGimmickSE__9grGimmickFUl(arg0, 6);
-        }
-        startGimmickSE__9grGimmickFUl(arg0, 7);
-    }
-    MP* temp_r4 = arg0->unkCC;
-    arg0->unk15C = temp_r4->unk14C;
-    arg0->unk158 = temp_r4->unk158;
-    update__9grGimmickFf(arg0, delta);
-    updateCallback__9grGimmickFUl(arg0, 0);
+    m_prevPathState = m_gimmickMotionPath->m_state;
+    m_prevFrameSpeed = m_gimmickMotionPath->m_frameSpeed;
+    grGimmick::update(deltaFrame);
+    grGimmick::updateCallback(0);
 }
-}
-

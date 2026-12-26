@@ -16,5 +16,8 @@ public:
         m_u32s(1, 0, 0),
         m_effectModule(acc, soGetArrayNull<soEffectContinual>(), nodeData, &m_u32s, soGetArrayNull<soEffectTime>(), emitData,
                        regDesc, commonData, -1, screenData, soGetArrayNull<efScreenHandle>()) { }
+#ifdef WN_POKE_FUSHIGISOU_FIGHTER_TU // BYTES: opt-in, the article teardowns in Ivysaur's own unit call this destructor out of line
+    ~soEffectModuleBuilder() __attribute__((never_inline)) { }
+#endif
     T* getModule() { return &m_effectModule; }
 };

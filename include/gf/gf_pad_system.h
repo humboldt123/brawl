@@ -56,7 +56,7 @@ public:
         return status;
     }
     int getGamePadStatus(int padNum, gfPadStatus* dest);
-    void maskMotor(u16);
+    void maskMotor(u32);
     static void merge(gfPadStatus* src, int numPads, u32 mask, gfPadStatus* dest);
     static void merge(gfPadStatus* src, int numPads, gfPadStatus* dest);
     void pauseNotify();

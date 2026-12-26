@@ -25,6 +25,9 @@ public:
     virtual ~soPhysicsModule();
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
     virtual void constructController(u32 binResId, u16 fileIndex2nd, u16 fileIndexIk, int param4, u16 fileIndex2nd2, const f32* solverParam, int param7, s32 archiveId) = 0;
+#elif defined(IT_CUSTOMIZER_BOOL_HOOKS)
+    // BaseItem::activate passes the file indices as whole words.
+    virtual void constructController(u32 binResId, int fileIndex2nd, int fileIndexIk, int param4, int fileIndex2nd2, const f32* solverParam, int param7, s32 archiveId) = 0;
 #else
     virtual void constructController() = 0;
 #endif
@@ -86,7 +89,7 @@ public:
     virtual void set2ndBothHitStat(int hitStat) = 0;
     virtual void set2ndBothReverseFlag(int flag) = 0;
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
-    virtual void set2ndPower(int param1, const Vec3f* pos) = 0;
+    virtual void set2ndPower(int index, Vec3f* pos) = 0;
 #else
     virtual void set2ndPower(float power) = 0;
 #endif
@@ -133,7 +136,7 @@ public:
     u8 unk44_08 : 1;
 
     soPhysicsModuleImpl(soModuleAccesser* acc, void* ikData, soArray<soPhysicsIKHandle>* handles, int n);
-    void init(void* ikData);
+    void init(void* ikData, soArray<soPhysicsIKHandle>* handles);
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
 #else
     // HYPOTHESIS: the selector is boolean, tested against zero and one.
@@ -142,6 +145,9 @@ public:
     virtual ~soPhysicsModuleImpl();
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
     virtual void constructController(u32 binResId, u16 fileIndex2nd, u16 fileIndexIk, int param4, u16 fileIndex2nd2, const f32* solverParam, int param7, s32 archiveId);
+#elif defined(IT_CUSTOMIZER_BOOL_HOOKS)
+    // BaseItem::activate passes the file indices as whole words.
+    virtual void constructController(u32 binResId, int fileIndex2nd, int fileIndexIk, int param4, int fileIndex2nd2, const f32* solverParam, int param7, s32 archiveId);
 #else
     virtual void constructController();
 #endif
@@ -203,7 +209,7 @@ public:
     virtual void set2ndBothHitStat(int hitStat);
     virtual void set2ndBothReverseFlag(int flag);
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
-    virtual void set2ndPower(int param1, const Vec3f* pos);
+    virtual void set2ndPower(int index, Vec3f* pos);
 #else
     virtual void set2ndPower(float power);
 #endif

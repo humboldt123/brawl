@@ -24,8 +24,11 @@ public:
     ph2ndaryController(void* owner, int a, int b);
     ~ph2ndaryController();
 
-    void calacCallBackTimingCFor2ndary(int a, int b, int c, int d);
-    void ph2ndaryMain(int a, int b, int c, int d, int e, int f);
+    // HYPOTHESIS: the parameter meanings of both come from the registers and the calls in soPhysicsModuleImpl.
+    // TODO: clean up, matrices and scnMdl are the two pointers of ph2ndaryMain; soPhysicsModuleImpl passes them as ints.
+    void calacCallBackTimingCFor2ndary(int matrices, int scnMdl, int divisor, int a);
+    // One frame of the secondary motion: takes the node matrices over, moves the lines and writes them back.
+    void ph2ndaryMain(nw4r::math::MTX34* matrices, nw4r::g3d::ScnMdl* scnMdl, int a, u8 useOther, int otherId, int divisor);
     int get2ndaryLastNode(u32* nodes, nw4r::g3d::ResMdl resMdl);
     void setUndispNode(nw4r::g3d::ScnMdl* scnMdl);
     int get2ndaryUndispNode(u32* nodes, nw4r::g3d::ResMdl resMdl);
@@ -54,6 +57,8 @@ public:
     bool isHitCollisionLastNode2Pos(u32 mask);
     void processDefault();
     void draw();
+    void setLastNodeHit(nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl); // HYPOTHESIS: parameter types
+    void call1Line(nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl, int first, int divisor); // HYPOTHESIS: parameter types
     void initCallBack(const nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl); // HYPOTHESIS: parameter types
     void initNode(nw4r::math::MTX34* matrices, nw4r::g3d::ResMdl resMdl); // HYPOTHESIS: parameter types
     bool applyFeedback(f32 scale, int a, nw4r::g3d::ResMdl resMdl, Vec3f* position); // HYPOTHESIS: parameter types

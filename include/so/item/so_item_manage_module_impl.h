@@ -50,7 +50,12 @@ public:
     virtual bool haveItem(u32 nodeIndex, BaseItem* item, u32 index, bool, bool);
     virtual bool useItem(BaseItem* item);
     virtual bool attachItem(BaseItem* item, bool);
+#ifdef SO_ITEM_MANAGE_MODULE_INT_PICKUP
+    // BYTES: the unit itself passes the first argument on as a whole word. HYPOTHESIS: this is the real type everywhere.
+    virtual bool pickupItem(int, u32, u32, u32 index);
+#else
     virtual bool pickupItem(u8, u32, u32, u32 index);
+#endif
     virtual bool isSuccessPickupItem();
     virtual bool isHaveItem(u32 index) const;
     virtual itParam::SizeKind getHaveItemSize(u32 index) const;
@@ -68,7 +73,7 @@ public:
     virtual void removeItem(u32 index);
     virtual void removeAll();
     virtual void throwItem(float angle, float speed, float power, u32 index);
-    virtual void throwItem(float angle, float speed, float power, Vec2f* pos, u32 index);
+    virtual void throwItem(float angle, float speed, float power, Vec3f* offset, u32 index);
     virtual void dropItem(float, float, u32 index);
     virtual void useItem(u32 index);
     virtual void warpItem(Vec3f* pos, u32 index);
@@ -132,7 +137,12 @@ public:
     virtual bool haveItem(u32 nodeIndex, BaseItem* item, u32 index, bool, bool);
     virtual bool useItem(BaseItem* item);
     virtual bool attachItem(BaseItem* item, bool);
+#ifdef SO_ITEM_MANAGE_MODULE_INT_PICKUP
+    // BYTES: the unit itself passes the first argument on as a whole word. HYPOTHESIS: this is the real type everywhere.
+    virtual bool pickupItem(int, u32, u32, u32 index);
+#else
     virtual bool pickupItem(u8, u32, u32, u32 index);
+#endif
     virtual bool isSuccessPickupItem();
     virtual bool isHaveItem(u32 index) const;
     virtual itParam::SizeKind getHaveItemSize(u32 index) const;
@@ -150,7 +160,7 @@ public:
     virtual void removeItem(u32 index);
     virtual void removeAll();
     virtual void throwItem(float angle, float speed, float power, u32 index);
-    virtual void throwItem(float angle, float speed, float power, Vec2f* pos, u32 index);
+    virtual void throwItem(float angle, float speed, float power, Vec3f* offset, u32 index);
     virtual void dropItem(float, float, u32 index);
     virtual void useItem(u32 index);
     virtual void warpItem(Vec3f* pos, u32 index);

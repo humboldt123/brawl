@@ -9,7 +9,6 @@
 // gfSceneRoot: main.dol has the functions, the shared header does not.
 // nw4r::g3d::ResAnmScn, ResNode
 extern "C" void Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(nw4r::g3d::ResAnmScn* self, nw4r::g3d::ResAnmScn anmScn);
-extern "C" void ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(void* node, float x, float y, float z);
 // MuObject::getNode(name)
 extern "C" void* getNode__8MuObjectFPCc(MuObject* object, const char* name);
 
@@ -109,9 +108,9 @@ void muHowToPlayTask::createData() {
     m_object = MuObject::create(&m_resChr, "MenAdvChrCmn1000_TopN", 1, NULL, Heaps::MenuInstance);
     void* node = getNode__8MuObjectFPCc(m_object, "dammy");
     if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
-        ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(&node, 0.9756098f, 0.75f, 1.0f);
+        SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.9756098f, 0.75f, 1.0f);
     } else {
-        ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(&node, 0.9756098f, 1.0f, 1.0f);
+        SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.9756098f, 1.0f, 1.0f);
     }
     m_movie->setScnMdl(m_object->m_sceneModel, 0);
 }

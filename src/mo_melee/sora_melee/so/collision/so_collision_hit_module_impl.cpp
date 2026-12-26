@@ -1,3 +1,5 @@
+#define SO_MODULE_PURE
+#define WN_ARTICLE_ANIMCMD_INT
 #define SO_COLLISION_HIT_PRESENTER_LOOKUP
 #define SO_COLLISION_HIT_MODULE_IMPL_FIELDS
 #define SO_GLOW_MODULE_ATTACK_API
@@ -32,7 +34,29 @@ struct soStatusDataView {
     u32 m_keepHit : 1;
 };
 
-soCollisionHitModule::~soCollisionHitModule() { }
+inline soCollisionHitModule::~soCollisionHitModule() { }
+
+soCollisionHitModuleImpl::soCollisionHitModuleImpl(
+    soModuleAccesser* moduleAccesser,
+    int taskId,
+    gfTask::Category taskCategory,
+    soArray<soCollisionHitPart>* collisionHitPartArray,
+    soArray<soCollisionGroup>* collisionGroupArray,
+    soArray<soCollisionHitGroup>* collisionHitGroupArray,
+    soEventObserverRegistrationDesc* registrationDesc,
+    bool unk8) :
+    soStatusEventObserver(registrationDesc->checkStatus() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)-1),
+    soAnimCmdEventObserver(registrationDesc->checkAnimCmd() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)-1),
+    soEventPresenter<soCollisionHitEventObserver>(registrationDesc->checkCollisionHit() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, 0, soEventPresenterLocalStore),
+    m_moduleAccesser(moduleAccesser),
+    m_collisionHitPartArray(collisionHitPartArray),
+    m_hitPartCount(0),
+    m_collision(taskId, taskCategory, (int)moduleAccesser->getTeamModule().getHitTeam(), 1, collisionGroupArray, false),
+    m_collisionHitGroupArray(collisionHitGroupArray) {
+    m_reactionFrame = -1;
+    m_isSleep = false;
+    unk66_2 = unk8;
+}
 
 soCollisionHitModuleImpl::~soCollisionHitModuleImpl() { }
 
@@ -62,6 +86,24 @@ void soCollisionHitModuleImpl::deactivate() {
         m_collision.initLogAll();
     }
     m_collision.m_taskId = -1;
+}
+
+void soCollisionHitModuleImpl::begin() {
+    if (!m_isSleep) {
+        int num = m_collisionHitGroupArray->size();
+        for (int i = 0; i < num; i++) {
+            m_collisionHitGroupArray->at(i).updateStatusGlobal();
+        }
+    }
+    unk66_0 = 0;
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
 }
 
 void soCollisionHitModuleImpl::clean() {
@@ -121,6 +163,26 @@ void soCollisionHitModuleImpl::setStatusAll(int status, u32 collisionHitGroupInd
 
 void soCollisionHitEventObserver::notifyEventChangeCollisionHit(int index, soModuleAccesser* moduleAccesser) { }
 
+void soCollisionHitModuleImpl::setWhole(int whole, u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).setWhole(whole);
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+static inline soCollisionHitGroup& getHitGroup(soArray<soCollisionHitGroup>* groups, u32 index) {
+    return groups->at(index);
+}
+
+int soCollisionHitModuleImpl::getWhole(u32 collisionHitGroupIndex) const {
+    return getHitGroup(m_collisionHitGroupArray, collisionHitGroupIndex).getWhole();
+}
+
 void soCollisionHitModuleImpl::setCheckCatch(bool checkCatch, u32 collisionHitGroupIndex) {
     m_collisionHitGroupArray->at(collisionHitGroupIndex).setCheckCatch(m_collisionHitPartArray, checkCatch);
 }
@@ -146,6 +208,98 @@ void soCollisionHitModuleImpl::update(float posX, float scale, float lr, Situati
             update(posX, scale, lr, situationKind, i);
         }
     }
+}
+
+void soCollisionHitModuleImpl::resetStatusGlobal(u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).resetStatusGlobal();
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+void soCollisionHitModuleImpl::setXluGlobal(u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).setXluGlobal();
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+void soCollisionHitModuleImpl::cancelXluGlobal(u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).cancelXluGlobal();
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+void soCollisionHitModuleImpl::setXluFrameGlobal(int xluFrameGlobal, u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).setXluFrameGlobal(xluFrameGlobal);
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+void soCollisionHitModuleImpl::setInvincibleGlobal(u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).setInvincibleGlobal();
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+void soCollisionHitModuleImpl::cancelInvincibleGlobal(u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).cancelInvincibleGlobal();
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+void soCollisionHitModuleImpl::setInvincibleFrameGlobal(int invincibleFrameGlobal, bool override, u32 collisionHitGroupIndex) {
+    m_collisionHitGroupArray->at(collisionHitGroupIndex).setInvincibleFrameGlobal(invincibleFrameGlobal, override);
+    int totalStatus = getTotalStatus(0);
+    if (totalStatus != m_prevTotalStatus) {
+        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
+        for (int i = 0; i < (int)observerList->size(); i++) {
+            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
+        }
+        m_prevTotalStatus = totalStatus;
+    }
+}
+
+int soCollisionHitModuleImpl::getInvincibleFrameGlobal(u32 collisionHitGroupIndex) const {
+    return getHitGroup(m_collisionHitGroupArray, collisionHitGroupIndex).m_invincibleFrameGlobal;
+}
+
+int soCollisionHitModuleImpl::getGlobal(u32 collisionHitGroupIndex) const {
+    return getHitGroup(m_collisionHitGroupArray, collisionHitGroupIndex).getGlobal();
 }
 
 int soCollisionHitModuleImpl::getStatus(u32 collisionHitPartIndex, u32 collisionHitGroupIndex) {
@@ -240,7 +394,7 @@ void soCollisionHitModuleImpl::event2nd(soCollisionAttackModule* attackModule, v
 
 void soCollisionHitModuleImpl::checkLog() {
     typedef void (soCollisionHitModuleImpl::*HitEventFunc)(soCollisionAttackModule*, void*, soCollisionLog*, u32);
-    static const HitEventFunc eventFuncs[2] = { &soCollisionHitModuleImpl::event, &soCollisionHitModuleImpl::event2nd };
+    static HitEventFunc eventFuncs[2] = { &soCollisionHitModuleImpl::event, &soCollisionHitModuleImpl::event2nd };
     int groupNum = m_collisionHitGroupArray->size();
     for (u32 funcIndex = 0; funcIndex < 2; funcIndex++) {
         HitEventFunc func = eventFuncs[funcIndex];
@@ -278,34 +432,6 @@ float soCollisionHitModuleImpl::getPosX(u32 collisionGroupIndex) {
 
 Vec3f soCollisionHitModuleImpl::getCenterPos(u16 index, u32 collisionHitGroupIndex) {
     return m_collisionHitGroupArray->at(collisionHitGroupIndex).getCenterPos(&m_collision, index);
-}
-
-bool soCollisionHitModuleImpl::isObserv(char unk1) {
-    return unk1 == 6;
-}
-
-void soCollisionHitModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
-    // HYPOTHESIS: bit 31 of the word at +0xc of the status data keeps the hit state across the status change
-    if (!((const soStatusDataView*)statusData)->m_keepHit) {
-        resetStatusAll(0);
-        setWhole(0, 0);
-        setNoTeam(false);
-    }
-}
-
-void soCollisionHitModuleImpl::renderDebug() {
-}
-
-void soCollisionHitModuleImpl::setReactionFrame(short reactionFrame) {
-    m_reactionFrame = reactionFrame;
-}
-
-int soCollisionHitModuleImpl::getReactionFrame() {
-    return m_reactionFrame;
-}
-
-bool soCollisionHitModuleImpl::isReactionFrame() {
-    return m_reactionFrame >= 0;
 }
 
 bool soCollisionHitModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
@@ -417,180 +543,30 @@ bool soCollisionHitModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAcces
     }
 }
 
-static inline soCollisionHitGroup& getHitGroup(soArray<soCollisionHitGroup>* groups, u32 index) {
-    return groups->at(index);
+bool soCollisionHitModuleImpl::isObserv(char unk1) {
+    return unk1 == 6;
 }
 
-int soCollisionHitModuleImpl::getWhole(u32 collisionHitGroupIndex) const {
-    return getHitGroup(m_collisionHitGroupArray, collisionHitGroupIndex).getWhole();
-}
-
-int soCollisionHitModuleImpl::getGlobal(u32 collisionHitGroupIndex) const {
-    return getHitGroup(m_collisionHitGroupArray, collisionHitGroupIndex).getGlobal();
-}
-
-int soCollisionHitModuleImpl::getInvincibleFrameGlobal(u32 collisionHitGroupIndex) const {
-    return getHitGroup(m_collisionHitGroupArray, collisionHitGroupIndex).m_invincibleFrameGlobal;
-}
-
-
-
-
-void soCollisionHitModuleImpl::setWhole(int whole, u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).setWhole(whole);
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
+void soCollisionHitModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    // HYPOTHESIS: bit 31 of the word at +0xc of the status data keeps the hit state across the status change
+    if (!((const soStatusDataView*)statusData)->m_keepHit) {
+        resetStatusAll(0);
+        setWhole(0, 0);
+        setNoTeam(false);
     }
 }
 
-void soCollisionHitModuleImpl::begin() {
-    if (!m_isSleep) {
-        int num = m_collisionHitGroupArray->size();
-        for (int i = 0; i < num; i++) {
-            m_collisionHitGroupArray->at(i).updateStatusGlobal();
-        }
-    }
-    unk66_0 = 0;
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
+void soCollisionHitModuleImpl::renderDebug() {
 }
 
-void soCollisionHitModuleImpl::resetStatusGlobal(u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).resetStatusGlobal();
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
+void soCollisionHitModuleImpl::setReactionFrame(int reactionFrame) {
+    m_reactionFrame = reactionFrame;
 }
 
-soCollisionHitModuleImpl::soCollisionHitModuleImpl(
-    soModuleAccesser* moduleAccesser,
-    int taskId,
-    gfTask::Category taskCategory,
-    soArray<soCollisionHitPart>* collisionHitPartArray,
-    soArray<soCollisionGroup>* collisionGroupArray,
-    soArray<soCollisionHitGroup>* collisionHitGroupArray,
-    soEventObserverRegistrationDesc* registrationDesc,
-    bool unk8) :
-    soStatusEventObserver(registrationDesc->checkStatus() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)-1),
-    soAnimCmdEventObserver(registrationDesc->checkAnimCmd() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, (s8)-1),
-    soEventPresenter<soCollisionHitEventObserver>(registrationDesc->checkCollisionHit() == true ? static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId() : (s16)-1, 0, soEventPresenterLocalStore),
-    m_moduleAccesser(moduleAccesser),
-    m_collisionHitPartArray(collisionHitPartArray),
-    m_hitPartCount(0),
-    m_collision(taskId, taskCategory, (int)moduleAccesser->getTeamModule().getHitTeam(), 1, collisionGroupArray, false),
-    m_collisionHitGroupArray(collisionHitGroupArray) {
-    m_reactionFrame = -1;
-    m_isSleep = false;
-    unk66_2 = unk8;
+int soCollisionHitModuleImpl::getReactionFrame() {
+    return m_reactionFrame;
 }
 
-
-void soCollisionHitModuleImpl::setXluGlobal(u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).setXluGlobal();
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
+bool soCollisionHitModuleImpl::isReactionFrame() {
+    return m_reactionFrame >= 0;
 }
-
-void soCollisionHitModuleImpl::cancelXluGlobal(u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).cancelXluGlobal();
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
-}
-
-void soCollisionHitModuleImpl::setXluFrameGlobal(int xluFrameGlobal, u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).setXluFrameGlobal(xluFrameGlobal);
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
-}
-
-void soCollisionHitModuleImpl::setInvincibleGlobal(u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).setInvincibleGlobal();
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
-}
-
-void soCollisionHitModuleImpl::cancelInvincibleGlobal(u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).cancelInvincibleGlobal();
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
-}
-
-void soCollisionHitModuleImpl::setInvincibleFrameGlobal(int invincibleFrameGlobal, bool override, u32 collisionHitGroupIndex) {
-    m_collisionHitGroupArray->at(collisionHitGroupIndex).setInvincibleFrameGlobal(invincibleFrameGlobal, override);
-    int totalStatus = getTotalStatus(0);
-    if (totalStatus != m_prevTotalStatus) {
-        soInstanceManagerFullProperty<soCollisionHitEventObserver*>* observerList = soEventPresenter<soCollisionHitEventObserver>::getObserverList(true);
-        for (int i = 0; i < (int)observerList->size(); i++) {
-            observerList->atIndex(i)->notifyEventChangeCollisionHit(m_prevTotalStatus, m_moduleAccesser);
-        }
-        m_prevTotalStatus = totalStatus;
-    }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_42E0C {
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* fn_27_42E0C(void* p, int n) {
-    if (p != 0 && n > 0) {
-        __dl__FPv(p);
-    }
-    return p;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_46570 {
-extern "C" void notifyEventAnimCmd__24soCollisionHitModuleImplFP9acAnimCmdP16soModuleAccesseri(void*);
-
-extern "C" void fn_27_46570(void* self) {
-    notifyEventAnimCmd__24soCollisionHitModuleImplFP9acAnimCmdP16soModuleAccesseri(reinterpret_cast<u8*>(self) - 0x14);
-}
-}
-

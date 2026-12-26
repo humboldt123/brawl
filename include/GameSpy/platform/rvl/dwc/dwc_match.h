@@ -299,7 +299,8 @@ extern "C"
         DWCEvalPlayerCallback evalCallback, void* evalParam);
     void DWCi_ConnectToGameServerAsync(int serverPid,
         DWCMatchedSCCallback matchedCallback, void* matchedParam,
-        DWCNewClientCallback newClientCallback, void* newClientParam);
+        DWCNewClientCallback newClientCallback, void* newClientParam,
+        DWCReservationCallback reservationCallback, const void* reservationData, void* reservationParam);
 #endif
     void DWCi_ProcessMatchSCClosing(int clientPid);
     BOOL DWCi_ProcessMatchClosing(

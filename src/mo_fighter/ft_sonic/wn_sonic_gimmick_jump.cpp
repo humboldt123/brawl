@@ -7,8 +7,12 @@
 #define MT_VEC2F_ASSIGN_NOINLINE
 // MATCH-ONLY: the spring emits its native XY-plus-Z constructor.
 #define MT_VEC3F_FROM_VEC2_CTOR_NOINLINE
-// MATCH-ONLY: retain the original named zero-rotation constructor in reset.
-#define MT_VEC3F_CTOR_NOINLINE
+// MATCH-ONLY: the spring calls the module's scalar Vec3 assignment.
+#define MT_VEC3F_ASSIGN_NOINLINE
+// MATCH-ONLY: the presenter's constructor starts its list lookup from the cached list member.
+#define SO_EVENT_PRESENTER_LOOKUP_FROM_MEMBER
+// The shoot event is default constructed and then filled in.
+#define SO_GIMMICK_SPRING_SHOOT_DEFAULT_CTOR
 // MATCH-ONLY: retain the native one-word null-input result (as in the Snake C4 unit).
 #define IP_INPUT_BUTTON_RAW
 // MATCH-ONLY: the null input answers its sticks with inline stores although Vec2f's constructor is out of line here.
@@ -74,9 +78,8 @@ void wnSonicGimmickJump::activate(int founderTaskId, int resourceId, int team,
 }
 
 void wnSonicGimmickJump::onDeactivate() {
-    int sender;
     soEventManageModule& events = m_moduleAccesser->getEventManageModule();
-    sender = static_cast<s16>(soGimmickEventObserver::getObserverId());
+    const int& sender = static_cast<s16>(soGimmickEventObserver::getObserverId());
     s16 manageId = static_cast<soEventManager&>(events).getManageId();
     soGimmickEventPresenter presenter(manageId, sender);
     soModuleAccesser* acc = m_moduleAccesser;
@@ -101,13 +104,12 @@ void wnSonicGimmickJump::notifyEventChangeStatus(int kind, int prevKind, const s
     if (kind == 1) {
         soKineticEnergyNormal& normal = dynamic_cast<soKineticEnergyNormal&>(
             *m_moduleAccesser->getKineticModule().getEnergy(0));
-        soModuleAccesser* ownAcc = m_moduleAccesser;
+        soModuleAccesser* const& ownAcc = static_cast<soModuleAccesser*>(m_moduleAccesser);
         float speedY = soValueAccesser::getConstantFloat(acc, 0xFA4, 0);
         Vec2f speed;
         speed.m_x = 0.0f;
         speed.m_y = speedY;
-        Vec3f rotation(0.0f, 0.0f, 0.0f);
-        normal.resetEnergy(0, speed, rotation, ownAcc);
+        normal.resetEnergy(0, speed, Vec3f(0.0f, 0.0f, 0.0f), ownAcc);
         float accelerationY = soValueAccesser::getConstantFloat(acc, 0xFA5, 0);
         Vec2f acceleration;
         acceleration.m_x = 0.0f;
@@ -121,30 +123,23 @@ void wnSonicGimmickJump::notifyEventChangeStatus(int kind, int prevKind, const s
         m_moduleAccesser->getKineticModule().enableEnergy(0);
         soKineticEnergyRotNormal& angular = dynamic_cast<soKineticEnergyRotNormal&>(
             *m_moduleAccesser->getKineticModule().getEnergy(1));
-        float minimum = soValueAccesser::getConstantFloat(acc, 0xFA7, 0);
-        float range = soValueAccesser::getConstantFloat(acc, 0xFA8, 0) - minimum;
-        float rate = randf() * range;
-        rate = soValueAccesser::getConstantFloat(acc, 0xFA7, 0) + rate;
+        float rate = soValueAccesser::getConstantFloat(acc, 0xFA7, 0) +
+                     randf() * (soValueAccesser::getConstantFloat(acc, 0xFA8, 0) - soValueAccesser::getConstantFloat(acc, 0xFA7, 0));
         // Native bge takes the positive direction when LR is unordered as well.
         int sign = m_moduleAccesser->getPostureModule().getLr() < 0.0f ? -1 : 1;
         float signedRate = rate * sign;
-        Vec3f angularSpeed;
-        angularSpeed.m_x = 0.0f;
-        angularSpeed.m_y = 0.0f;
-        angularSpeed.m_z = signedRate;
-        angular.m_rotSpeed = angularSpeed;
+        angular.m_rotSpeed = Vec3f(0.0f, 0.0f, signedRate);
         m_moduleAccesser->getKineticModule().enableEnergy(1);
     }
     if (kind == 3) {
         soKineticEnergyNormal& normal = dynamic_cast<soKineticEnergyNormal&>(
             *m_moduleAccesser->getKineticModule().getEnergy(0));
-        soModuleAccesser* ownAcc = m_moduleAccesser;
+        soModuleAccesser* const& ownAcc = static_cast<soModuleAccesser*>(m_moduleAccesser);
         float speedY = soValueAccesser::getConstantFloat(acc, 0xFA9, 0);
         Vec2f speed;
         speed.m_x = 0.0f;
         speed.m_y = speedY;
-        Vec3f rotation(0.0f, 0.0f, 0.0f);
-        normal.resetEnergy(0, speed, rotation, ownAcc);
+        normal.resetEnergy(0, speed, Vec3f(0.0f, 0.0f, 0.0f), ownAcc);
         float accelerationY = soValueAccesser::getConstantFloat(acc, 0xFA5, 0);
         Vec2f acceleration;
         acceleration.m_x = 0.0f;
@@ -162,11 +157,7 @@ void wnSonicGimmickJump::notifyEventChangeStatus(int kind, int prevKind, const s
         float direction = sign;
         float rate = soValueAccesser::getConstantFloat(acc, 0xFAA, 0);
         float signedRate = rate * direction;
-        Vec3f angularSpeed;
-        angularSpeed.m_x = 0.0f;
-        angularSpeed.m_y = 0.0f;
-        angularSpeed.m_z = signedRate;
-        angular.m_rotSpeed = angularSpeed;
+        angular.m_rotSpeed = Vec3f(0.0f, 0.0f, signedRate);
         m_moduleAccesser->getKineticModule().enableEnergy(1);
     }
 }
@@ -191,21 +182,17 @@ void wnSonicGimmickJump::notifyEventGimmick(soGimmickEventArgs* args, int*) {
     switch (args->m_kind) {
     case Gimmick::Spring_Event_On: {
         soModuleAccesser* acc = m_moduleAccesser;
-        float offsetY = soValueAccesser::getConstantFloat(acc, 0xFA2, 0);
-        float offsetX = soValueAccesser::getConstantFloat(acc, 0xFA1, 0);
-        Vec2f offset(offsetX, offsetY);
-        Vec3f position = m_moduleAccesser->getPostureModule().getPos();
-        Vec2f position2;
-        position2.m_x = position.m_x;
-        position2.m_y = position.m_y;
-        Vec2f top2 = position2 + offset;
-        Vec3f top(top2, 0.0f);
-        static_cast<soGimmickSpringEventArgs*>(args)->m_topPos = top;
-        soGimmickSpringEventArgs_Shoot event(Vec3f(top2, 0.0f),
-            soValueAccesser::getConstantFloat(m_moduleAccesser, 0xFA0, 0), 0.0f);
+        Vec2f top2 = Vec2f(m_moduleAccesser->getPostureModule().getPos()) +
+                     Vec2f(soValueAccesser::getConstantFloat(acc, 0xFA1, 0), soValueAccesser::getConstantFloat(acc, 0xFA2, 0));
+        static_cast<soGimmickSpringEventArgs*>(args)->m_topPos = Vec3f(top2, 0.0f);
+        soGimmickSpringEventArgs_Shoot event;
+        event.m_topPos = Vec3f(top2, 0.0f);
+        event.m_bounce = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xFA0, 0);
+        event.m_rot = 0.0f;
         soEventManageModule& events = m_moduleAccesser->getEventManageModule();
-        int sender = static_cast<s16>(soGimmickEventObserver::getObserverId());
-        soGimmickEventPresenter presenter(static_cast<soEventManager&>(events).getManageId(), sender);
+        const int& sender = static_cast<s16>(soGimmickEventObserver::getObserverId());
+        s16 manageId = static_cast<soEventManager&>(events).getManageId();
+        soGimmickEventPresenter presenter(manageId, sender);
         presenter.presentEventGimmick(&event, m_moduleAccesser, -1);
         m_moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1989), false, 1, 0);
         break;

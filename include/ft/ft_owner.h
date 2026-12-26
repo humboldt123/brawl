@@ -132,6 +132,9 @@ struct ftOwnerData {
 static_assert(sizeof(ftOwnerData) == 0xd44, "Class is wrong size!");
 
 class ftOwner {
+#ifdef FT_FIGHTER_FIELDS
+    friend class Fighter; // Fighter::onStart clears the attack pattern log of the owner data
+#endif
 protected:
     ftOwnerData* m_data;
     void* m_input;
@@ -231,7 +234,7 @@ public:
     void addTotalDamage(float damage);
     void setFighterColor(u8 color);
     u8 getFighterSubColor();
-    void setFighterSubColor(u8 color);
+    void setFighterSubColor(s8 color);
     bool isLastDeadSuicide();
     float getStartLr();
     void setTrainerStartLr(float lr);
@@ -242,8 +245,8 @@ public:
 #ifdef FT_MANAGER_LOADER_ARGS
     void setStartPointIndex(s8 index); // HYPOTHESIS: the stage loader sign-extends the index
 #endif
-    void addDragoon(u8 part);
-    void removeDragoon(u8 part);
+    void addDragoon(u32 part);
+    void removeDragoon(u32 part);
     void removeDragoonAll();
     int getDragoonCount();
     int getDragoonVariation(int index);

@@ -99,10 +99,10 @@ extern "C" int fn_91_ABE8() { return g_soValueVariation; }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_91_bss_1E4;
-extern soStatusUniqProcess lbl_91_bss_204;
-extern soStatusUniqProcess lbl_27_bss_734C;
-extern soStatusUniqProcess lbl_91_bss_1F4;
+extern soStatusUniqProcess g_ftMarioStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftMarioStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftMarioStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftMarioStatusUniqProcessSpecialLwShoot;
 }
 
 ftMarioExtendParamAccesser g_ftMarioExtendParamAccesser;
@@ -124,10 +124,10 @@ ftMario::ftMario(s32 entryId,
     unk2DBD4(0) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[7] = {0};
-    processes[0] = &lbl_91_bss_1E4;
-    processes[1] = &lbl_91_bss_204;
-    processes[2] = &lbl_27_bss_734C;
-    processes[6] = &lbl_91_bss_1F4;
+    processes[0] = &g_ftMarioStatusUniqProcessSpecialN;
+    processes[1] = &g_ftMarioStatusUniqProcessSpecialS;
+    processes[2] = &g_ftMarioStatusUniqProcessSpecialHi;
+    processes[6] = &g_ftMarioStatusUniqProcessSpecialLwShoot;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 7);
     // The cape: build the reflector group from the common data record (+0x8c) and install it as group 2.
     void* reflectorRecord = *reinterpret_cast<void**>(reinterpret_cast<u8*>(m_data) + 0x8c);

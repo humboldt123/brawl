@@ -1,3 +1,11 @@
+#ifdef SO_EV_FWD // the unit defines StageObject before the event units
+#include <so/so_instance_manager.h>
+class soEventUnit;
+class soEventManager;
+class soEventSystem;
+template <typename T>
+class soEventUnitWrapper;
+#else
 // Shadows BrawlHeaders: retain fighter REL imports and correct empty event-unit storage.
 #pragma once
 
@@ -10,10 +18,20 @@
 
 class soEventUnit : public soNullableInterface {
 public:
+#ifdef SO_EVENT_MANAGE_NATIVE
+    // BYTES: one parameter here and none in the two getters: soEventManageModuleImpl passes nothing else.
+    virtual void eraseObserver(s16 sendID) = 0;
+#else
     virtual void eraseObserver(s16 id, s16 sendID) = 0;
+#endif
     virtual s16 getEventId() = 0;
+#ifdef SO_EVENT_MANAGE_NATIVE
+    virtual u32 getObserverCapacity() = 0;
+    virtual u32 getObserverSize() = 0;
+#else
     virtual u32 getObserverCapacity(u32 index) = 0;
     virtual u32 getObserverSize(u32 index) = 0;
+#endif
     virtual ~soEventUnit() { }
 };
 
@@ -23,9 +41,18 @@ public:
     virtual void eraseUnit(u32);
     virtual bool isNullUnit(u32);
     virtual void eraseObserver(s16 id, s16 sendID);
+#ifdef SO_EVENT_MANAGE_NATIVE
+    // The original order (soEventManageModuleImpl's table, module map): the callers of the other branch reach isExist
+    // through the name getObserverCapacity.
+    // TODO: make this the only order and rename those calls.
+    virtual bool isExist(short);
+    virtual u32 getObserverCapacity(u32 index);
+    virtual u32 getObserverSize(u32 index);
+#else
     virtual u32 getObserverCapacity(u32 index);
     virtual u32 getObserverSize(u32 index);
     virtual bool isExist(short);
+#endif
     virtual s16 getManageId();
     virtual soEventUnit* getEventUnit(short);
 };
@@ -113,6 +140,17 @@ class soEventUnitImpl : public soEventUnitWrapper<T> {
 public:
     soInstanceManagerFullProperty<T*>* m_observerListPtr; // 0x8
 
+#ifdef SO_EVENT_UNIT_IMPL_OUT_OF_CLASS
+    // BYTES: opt-in for the units that own the weak copies of one instance: defined below the class, the members can be
+    // instantiated one by one, in the order the original emits them.
+    virtual bool isNull() const;
+    virtual void eraseObserver(s16 id, s16 sendID);
+    virtual u32 getObserverCapacity(u32 index);
+    virtual u32 getObserverSize(u32 index);
+    virtual ~soEventUnitImpl() { }
+    virtual s16 addObserverSub(T* obsvr, s8 p2);
+    virtual soInstanceManagerFullProperty<T*>* getObserverListSub();
+#else
     virtual bool isNull() const {
         return false;
     }
@@ -140,6 +178,7 @@ public:
     virtual soInstanceManagerFullProperty<T*>* getObserverListSub() {
         return m_observerListPtr;
     }
+#endif
 
     virtual u32 getObserverNum() const = 0;
 
@@ -149,6 +188,38 @@ public:
                             sizeof(soEventUnitImpl<T>));
     }
 };
+
+#ifdef SO_EVENT_UNIT_IMPL_OUT_OF_CLASS
+template <typename T>
+bool soEventUnitImpl<T>::isNull() const {
+    return false;
+}
+
+template <typename T>
+void soEventUnitImpl<T>::eraseObserver(s16 id, s16 sendID) {
+    m_observerListPtr->erase(id);
+}
+
+template <typename T>
+u32 soEventUnitImpl<T>::getObserverCapacity(u32 index) {
+    return m_observerListPtr->capacity();
+}
+
+template <typename T>
+u32 soEventUnitImpl<T>::getObserverSize(u32 index) {
+    return m_observerListPtr->size();
+}
+
+template <typename T>
+s16 soEventUnitImpl<T>::addObserverSub(T* obsvr, s8 p2) {
+    return m_observerListPtr->add(obsvr, -1, soAttributeFlag(), p2);
+}
+
+template <typename T>
+soInstanceManagerFullProperty<T*>* soEventUnitImpl<T>::getObserverListSub() {
+    return m_observerListPtr;
+}
+#endif
 
 template <typename T, s32 C>
 class soEventUnitWithWorkArea : public soEventUnitImpl<T> {
@@ -176,3 +247,4 @@ public:
         return m_observerList.size();
     }
 };
+#endif

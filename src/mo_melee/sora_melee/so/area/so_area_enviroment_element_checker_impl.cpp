@@ -1,8 +1,29 @@
+#define SO_NULL_BASE_PRIVATE
 #define SO_AREA_ENVIROMENT_ELEMENT_CHECKER_IMPL_CT
+#include <gf/gf_area_manager.h>
 #include <so/area/so_area_enviroment_element_checker_impl.h>
 #include <so/so_module_accesser.h>
 #include <st/st_area_manager.h>
 #include <types.h>
+
+soAreaEnviromentElementCheckerImpl::soAreaEnviromentElementCheckerImpl() : m_waterAreaId(0), m_waterAreaIndex(-1), m_onMovementGroundArea(0) {}
+
+soAreaEnviromentElementCheckerImpl::~soAreaEnviromentElementCheckerImpl() {}
+
+void soAreaEnviromentElementCheckerImpl::unable() {
+    soEnable::disable();
+    clear();
+}
+
+void soAreaEnviromentElementCheckerImpl::clearWaterInfo() {
+    m_waterAreaId = 0;
+    m_waterAreaIndex = -1;
+}
+
+void soAreaEnviromentElementCheckerImpl::clear() {
+    clearWaterInfo();
+    m_onMovementGroundArea = 0;
+}
 
 void soAreaEnviromentElementCheckerImpl::check(soModuleAccesser* accesser) {
     int count = accesser->getAreaModule().getAreaContactCount(-1);
@@ -37,33 +58,6 @@ void soAreaEnviromentElementCheckerImpl::check(soModuleAccesser* accesser) {
     }
 }
 
-float soAreaEnviromentElementCheckerImpl::getWaterSurfaceY() {
-    stWaterData water;
-    if (stAreaManager::getInstance()->getWater(m_waterAreaId, &water) == 1u) {
-        return water.m_swimHeight;
-    }
-    return 0.0f;
-}
-
-soAreaEnviromentElementCheckerImpl::soAreaEnviromentElementCheckerImpl() : m_waterAreaId(0), m_waterAreaIndex(-1), m_onMovementGroundArea(0) {}
-
-soAreaEnviromentElementCheckerImpl::~soAreaEnviromentElementCheckerImpl() {}
-
-void soAreaEnviromentElementCheckerImpl::unable() {
-    soEnable::disable();
-    clear();
-}
-
-void soAreaEnviromentElementCheckerImpl::clearWaterInfo() {
-    m_waterAreaId = 0;
-    m_waterAreaIndex = -1;
-}
-
-void soAreaEnviromentElementCheckerImpl::clear() {
-    clearWaterInfo();
-    m_onMovementGroundArea = 0;
-}
-
 bool soAreaEnviromentElementCheckerImpl::isWater() {
     return m_waterAreaId != 0;
 }
@@ -73,6 +67,23 @@ bool soAreaEnviromentElementCheckerImpl::isWaterAreaIndex(int index) {
         return false;
     }
     return m_waterAreaIndex == index;
+}
+
+bool soAreaEnviromentElementCheckerImpl::testWater(Vec2f* pos, float* surfaceY) {
+    gfArea* area = lbl_8059FF90->testPosInclude(gfArea::Stage_Group_Space_Water, *reinterpret_cast<const Vec3f*>(pos));
+    if (area != NULL) {
+        *surfaceY = area->m_aabBox.m_unk4;
+        return true;
+    }
+    return false;
+}
+
+float soAreaEnviromentElementCheckerImpl::getWaterSurfaceY() {
+    stWaterData water;
+    if (stAreaManager::getInstance()->getWater(m_waterAreaId, &water) == 1u) {
+        return water.m_swimHeight;
+    }
+    return 0.0f;
 }
 
 u32 soAreaEnviromentElementCheckerImpl::getOnMovementGroundArea() {
@@ -90,21 +101,3 @@ bool soAreaEnviromentElementCheckerImpl::isEnable() {
 void soAreaEnviromentElementCheckerImpl::enable() {
     soEnable::enable();
 }
-
-// TODO: clean up, give variables real names
-namespace jj_A7B98 {
-extern "C" {
-extern void* lbl_8059FF90;
-void* testPosInclude__13gfAreaManagerFUcRC5Vec3f(void* p, int id, int idx);
-
-bool fn_27_A7B98(void*, int a, float* out) {
-    void* p = testPosInclude__13gfAreaManagerFUcRC5Vec3f(lbl_8059FF90, 0x1c, a);
-    if (p) {
-        *out = *(float*)((char*)p + 0x38);
-        return true;
-    }
-    return false;
-}
-}
-}
-

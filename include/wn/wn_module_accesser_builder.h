@@ -304,7 +304,7 @@ extern char lbl_27_bss_DBC[];  // null motion anim obj cache module
 // empty and get no manage id).
 ////////////////////////////////////////
 
-#ifdef WN_INSIDE_EVENT_NULL_TAIL
+#if defined(WN_INSIDE_EVENT_NULL_TAIL) && !defined(WN_EVENT_UNIT_NULL_CTOR_OWNER)
 // HYPOTHESIS: the three zero-capacity units are built by the shared one-instruction constructors.
 extern "C" void fn_27_1E1070(void* unit, int unused, int eventId);
 extern "C" void fn_27_1E1074(void* unit, int unused, int eventId);
@@ -335,13 +335,13 @@ public:
         m_collisionSearch(m_module.getManageId(), B::CollisionSearchEvtId),
         m_itemManage(m_module.getManageId(), B::ItemManageEvtId),
         m_motion(m_module.getManageId(), B::MotionEvtId)
-#ifdef WN_MARIO_FIREBALL_UNIT
+#if defined(WN_MARIO_FIREBALL_UNIT) || (defined(WN_INSIDE_EVENT_NULL_TAIL) && defined(WN_EVENT_UNIT_NULL_CTOR_OWNER))
         , m_gimmick(-1, B::GimmickEvtId)
         , m_turn(-1, B::TurnEvtId)
         , m_collisionCatch(-1, B::CollisionCatchEvtId)
 #endif
     {
-#ifdef WN_INSIDE_EVENT_NULL_TAIL
+#if defined(WN_INSIDE_EVENT_NULL_TAIL) && !defined(WN_EVENT_UNIT_NULL_CTOR_OWNER)
         fn_27_1E1070(&m_gimmick, -1, B::GimmickEvtId);
         fn_27_1E1074(&m_turn, -1, B::TurnEvtId);
         fn_27_1E1078(&m_collisionCatch, -1, B::CollisionCatchEvtId);
@@ -875,7 +875,8 @@ class soTeamModuleBuilder<soTeamModuleBuildConfig<soTeamImpl, soTeamModuleImpl> 
     soTeamModuleImpl m_module;
 public:
     soTeamModuleBuilder(s32 team, soModuleAccesser* acc)
-#ifdef WN_DUMMY_FIGHTER_FULL_BUILDER // BYTES: the dummy fighter calls the team builder constructor out of line
+// BYTES: the dummy fighter and the Landmaster call the team builder constructor out of line
+#if defined(WN_DUMMY_FIGHTER_FULL_BUILDER) || defined(WN_FOX_LAND_MASTER_UNIT)
         __attribute__((never_inline))
 #endif
         :
@@ -1282,7 +1283,7 @@ class soArrayPool<soIntToType<4>, soArrayPoolRoot<soInstanceUnitFullProperty<soT
     soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, 1> m_array;
 public:
     enum { Depth = 1 };
-#if defined(WN_POKE_TRAINER_M_BALL_UNIT) || defined(WN_POKE_TRAINER_FINAL_UNIT) // the Poke Ball and Final Smash units default-construct the term array
+#if defined(WN_POKE_TRAINER_M_BALL_UNIT) || defined(WN_POKE_TRAINER_FINAL_UNIT) || defined(FT_POKETRAINER_MOTION) // these units default-construct the term array
     soArrayPool() : m_array() { }
 #else
     soArrayPool() : m_array(0) { }
@@ -1315,6 +1316,20 @@ public:
 #else
     ~soTransitionModuleBuilder() { }
 #endif
+    soTransitionModule* getModule() { return (soTransitionModule*)m_moduleBytes; }
+};
+// The Poke Ball's own type list, which says soIntToType<1>: its builders are not the soIntToType<4> ones of the Fox Blaster.
+template <>
+class soTransitionModuleBuilder<soTransitionModuleBuildConfig<soTypeList<soIntToType<1>, soTypeListNullType> > > {
+    soArrayVector<soTransitionTermGroup, 1> m_groups;
+    soJagArray<soInstanceUnitFullProperty<soTransitionTerm>, soTypeList<soIntToType<1>, soTypeListNullType> > m_termArrays;
+    u8 m_moduleBytes[0x18];
+public:
+    soTransitionModuleBuilder() : m_groups(0) {
+        soTransitionTermGroup group(m_termArrays.getArrayAt(0));
+        m_groups.push(group);
+    }
+    ~soTransitionModuleBuilder() { }
     soTransitionModule* getModule() { return (soTransitionModule*)m_moduleBytes; }
 };
 #endif
@@ -1499,7 +1514,12 @@ public:
         __attribute__((always_inline))
 #endif
         :
-        soModuleAccesserBuilder<BC>(owner, bd), m_animCmdSubBuilder(&this->m_moduleAccsr, bd) { }
+        soModuleAccesserBuilder<BC>(owner, bd),
+#ifdef WN_FOX_LAND_MASTER_UNIT
+        m_animCmdSubBuilder(this->getModuleAccesser(), bd) { } // MATCH-ONLY: keeps the accesser's address in a register
+#else
+        m_animCmdSubBuilder(&this->m_moduleAccsr, bd) { }
+#endif
 #ifdef WN_MODULE_ACCESSER_BUILDER_DTOR_OUT_OF_LINE // BYTES: opt-in, the weapon builder destructor calls this one out of line
     ~wnModuleAccesserBuilder() __attribute__((never_inline)) { }
 #else

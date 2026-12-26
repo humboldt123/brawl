@@ -1002,8 +1002,68 @@ using nw4r::math::MTX34;
 
 
 
-// HYPOTHESIS: MTX33Mult from the map; computes the upper 3x3 of a*b into a MTX33.
-extern "C" void fn_801A4760(const MTX34* a, const MTX34* b, MTX33* ab);
+// {0, 1}: supplies the last column of the 3x3 rows
+extern "C" const f32 lbl_8059E8F0[2];
+
+// MTX33Mult from the map: the upper 3x3 of a * b as a MTX33. Written in assembly in the original (a PSMTXConcat without the
+// translation column): it saves only the scalar halves of f14, f15 and f31, which the compiler never does.
+// clang-format off
+extern "C" asm void fn_801A4760(register const MTX34* a, register const MTX34* b, register MTX33* ab) {
+    nofralloc
+
+    stwu      r1, -0x40(r1)
+    psq_l     f0, MTX34._00(a), 0, 0
+    stfd      f14, 0x8(r1)
+    psq_l     f6, MTX34._00(b), 0, 0
+    lis       r6, lbl_8059E8F0@ha
+    psq_l     f7, MTX34._02(b), 0, 0
+    stfd      f15, 0x10(r1)
+    addi      r6, r6, lbl_8059E8F0@l
+    stfd      f31, 0x28(r1)
+    psq_l     f8, MTX34._10(b), 0, 0
+    ps_muls0  f12, f6, f0
+    psq_l     f2, MTX34._10(a), 0, 0
+    ps_muls0  f13, f7, f0
+    psq_l     f31, 0(r6), 0, 0
+    ps_muls0  f14, f6, f2
+    psq_l     f9, MTX34._12(b), 0, 0
+    ps_muls0  f15, f7, f2
+    psq_l     f1, MTX34._02(a), 0, 0
+    ps_madds1 f12, f8, f0, f12
+    psq_l     f3, MTX34._12(a), 0, 0
+    ps_madds1 f14, f8, f2, f14
+    psq_l     f10, MTX34._20(b), 0, 0
+    ps_madds1 f13, f9, f0, f13
+    psq_l     f11, MTX34._22(b), 0, 0
+    ps_madds1 f15, f9, f2, f15
+    psq_l     f4, MTX34._20(a), 0, 0
+    psq_l     f5, MTX34._22(a), 0, 0
+    ps_madds0 f12, f10, f1, f12
+    ps_madds0 f13, f11, f1, f13
+    ps_madds0 f14, f10, f3, f14
+    ps_madds0 f15, f11, f3, f15
+    psq_st    f12, MTX33._00(ab), 0, 0
+    ps_muls0  f2, f6, f4
+    ps_madds1 f13, f31, f1, f13
+    ps_muls0  f0, f7, f4
+    psq_st    f14, MTX33._10(ab), 0, 0
+    ps_madds1 f15, f31, f3, f15
+    psq_st    f13, MTX33._02(ab), 1, 0
+    ps_madds1 f2, f8, f4, f2
+    ps_madds1 f0, f9, f4, f0
+    ps_madds0 f2, f10, f5, f2
+    lfd       f14, 0x8(r1)
+    psq_st    f15, MTX33._12(ab), 1, 0
+    ps_madds0 f0, f11, f5, f0
+    psq_st    f2, MTX33._20(ab), 0, 0
+    ps_madds1 f0, f31, f5, f0
+    lfd       f15, 0x10(r1)
+    psq_st    f0, MTX33._22(ab), 1, 0
+    lfd       f31, 0x28(r1)
+    addi      r1, r1, 0x40
+    blr
+}
+// clang-format on
 
 // HYPOTHESIS: CalcViewEx from the map. Like CalcView, but normals are
 // computed against a separate view matrix and there is no billboard pass.

@@ -7,7 +7,8 @@ struct soGimmickEventArgs;
 
 // HYPOTHESIS: parameter block read by the term functions (stage gimmick area data)
 struct ftAreaGimmickTermParam {
-    u16 m_0;
+    u8 m_gimmickClass; // selects the kind table of ftAreaModuleImpl::check
+    u8 m_priority;     // 0..3; the lowest is tried first
     u16 m_2;
     int m_4;
     int m_8;
@@ -23,14 +24,20 @@ struct ftAreaGimmickTermParam2 {
     u8 m_c;
     u8 m_d;
     s8 m_e;
-    float m_10;
+    u8 m_f;
+    // HYPOTHESIS: one two-float value: the copies in ftAreaModuleImpl::check move both words together.
+    struct {
+        float m_x;
+        float m_y;
+    } m_10;
 };
 
 class ftAreaGimmickTerm : public soNullable {
 public:
     ftAreaGimmickTerm(bool isNull) : soNullable(isNull) { }
-    virtual void term(soModuleAccesser* accesser, ftAreaGimmickTermParam* param, ftAreaGimmickTermParam2* param2) = 0;
+    virtual ~ftAreaGimmickTerm() { }
     virtual bool isTerm(soModuleAccesser* accesser, ftAreaGimmickTermParam* param, ftAreaGimmickTermParam2* param2) = 0;
+    virtual void term(soModuleAccesser* accesser, ftAreaGimmickTermParam* param, ftAreaGimmickTermParam2* param2) = 0;
 
     // HYPOTHESIS: table of terms indexed by id
     static ftAreaGimmickTerm* getTerm(int index);

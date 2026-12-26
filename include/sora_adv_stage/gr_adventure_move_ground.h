@@ -2,6 +2,7 @@
 
 #include <StaticAssert.h>
 #include <gr/gr_gimmick.h>
+#include <gr/gr_adventure_motion_ground.h>
 #include <gr/gr_yakumono.h>
 #include <st/st_trigger.h>
 #include <types.h>
@@ -11,7 +12,8 @@
 struct grAdventureMoveGroundData {
     grGimmickMotionPathData m_motionPathData;       // 0x0
     float m_motionRatios[15];                       // 0x8
-    u8 unk44[2];
+    u8 m_mdlIndex;                                  // 0x44, read by stAdventure2's create functions
+    u8 unk45;
     u8 m_productionFlags;                           // 0x46
     u8 m_matAnimIndex;                              // 0x47
     grGimmick::SimpleEffectData m_defaultSE[3];     // 0x48
@@ -20,10 +22,10 @@ struct grAdventureMoveGroundData {
     grGimmick::SimpleEffectData m_effectProduction0[3]; // 0xB4
     u8 m_seProduction1[0x24];                       // 0xD8
     grGimmick::SimpleEffectData m_effectProduction1[3]; // 0xFC
-    grGimmick::SimpleEffectData m_moveSE[5];        // 0x120
-    grGimmick::SimpleEffectData m_moveEffect[5];    // 0x15C
-    grGimmick::SimpleEffectData m_endSE[3];         // 0x198
-    grGimmick::SimpleEffectData m_endEffect[3];     // 0x1BC
+    grAdventureMotionGroundSEData m_moveSE[5];      // 0x120
+    grAdventureMotionGroundSEData m_moveEffect[5];  // 0x15C
+    grAdventureMotionGroundSEData m_endSE[3];       // 0x198
+    grAdventureMotionGroundSEData m_endEffect[3];   // 0x1BC
     stTriggerData m_isValidTrigger;                 // 0x1E0
     stTriggerData m_motionTrigger;                  // 0x1E4
     stTriggerData m_landingTrigger;                 // 0x1E8

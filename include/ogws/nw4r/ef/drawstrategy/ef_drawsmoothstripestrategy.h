@@ -38,6 +38,12 @@ public:
     };
 
     struct AheadContextStripe : public AheadContext {
+        AheadContextStripe(const math::MTX34& rViewMtx, ParticleManager* pManager)
+            : AheadContext(rViewMtx, pManager) {
+            math::VEC3 axisX(mCommon.mEmitterMtx._00, mCommon.mEmitterMtx._10, mCommon.mEmitterMtx._20);
+            math::VEC3TransformNormal(&mEmitterAxisX, &mCommon.mParticleManagerMtxInv, &axisX);
+        }
+
         math::VEC3 mEmitterAxisX;      // at 0xBC
         math::VEC3 mScreenAxisZ;       // at 0xC8
         Trigonometric* mTrigonometric; // at 0xD4
@@ -85,6 +91,13 @@ public:
                                  const VertexTube& rV1,
                                  const VertexTube& rV2, int param,
                                  const Trigonometric* pTrig);
+    void DrawSmoothStripe_BSpline_ConnectNone(AheadContextStripe* pContext, int numDiv, int param,
+                                              const math::VEC3& rVertex0, const math::VEC3& rVertex1);
+    void DrawSmoothStripe_BSpline_ConnectRing(AheadContextStripe* pContext, int numDiv, int param,
+                                              const math::VEC3& rVertex0, const math::VEC3& rVertex1);
+    void DrawSmoothStripe_BSpline_ConnectEmitter(AheadContextStripe* pContext, int numDiv, int param,
+                                                 const math::VEC3& rVertex0, const math::VEC3& rVertex1);
+    void DrawSmoothStripeTube(AheadContextStripe* pContext, int numDiv, int param);
     void DrawSmoothStripeTube_BSpline_ConnectNone(AheadContextStripe* pContext,
                                                   int numDiv, int param);
     void DrawSmoothStripeTube_BSpline_ConnectRing(AheadContextStripe* pContext,

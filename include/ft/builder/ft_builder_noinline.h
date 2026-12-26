@@ -19,7 +19,9 @@ soTransitionModuleImpl::soTransitionModuleImpl(soArray<soTransitionTermGroup>* g
 
 // MATCH-ONLY: the original REL emits the vtables of these observers (their addObserver is a REL function); the code that
 // needs them is not reconstructed yet, so keep them alive with a dummy user.
-#ifdef FT_KEEP_OBSERVER_VTABLES_WEAK
+#ifdef FT_LINK_ORDER
+// The builder constructors of this unit request the observers' vtables themselves.
+#elif defined(FT_KEEP_OBSERVER_VTABLES_WEAK)
 #pragma dont_inline on
 template <int Dummy>
 void ftKeepObserverVtables(s16 id) {
@@ -99,6 +101,7 @@ soGeneralWorkSimple::soGeneralWorkSimple(s32* ints, u32 numInts, float* floats, 
 #endif // FT_BUILDER_HELPERS_WEAK
 #endif
 
+#if !defined(FT_LINK_ORDER) && !defined(FT_POKETRAINER_HIT_CATEGORY)
 #pragma dont_inline on
 template soInsideEventManageModuleBuilder<FT_BC::InsideEventManageModuleBuildConfig, ftInsideEventManageModuleTypes>::soInsideEventManageModuleBuilder();
 template soDamageModuleBuilder<FT_BC::DamageModuleBuildConfig>::soDamageModuleBuilder(soModuleAccesser*, soEventObserverRegistrationDesc*);
@@ -139,3 +142,18 @@ template soAreaModuleBuilder<FT_BC::AreaModuleBuildConfig>::soAreaModuleBuilder(
 template FT_BC::CollisionSearchModuleBuilder::soCollisionSearchModuleBuilder(soModuleAccesser*, int, gfTask::Category);
 #endif
 #pragma dont_inline off
+#elif defined(FT_POKETRAINER_HIT_CATEGORY)
+// MWCC can fail with an internal error (CTemplateTools.c:256) at an explicit instantiation of a constructor that the unit
+// already instantiated; which one, or none, depends on the names seen before. The Poke Trainer units instantiate only the others.
+#pragma dont_inline on
+template soCameraModuleBuilder<FT_BC::CameraModuleBuildConfig>::soCameraModuleBuilder(soModuleAccesser*, soSet<soCameraRange>*, soSet<soCameraClipSphere>*, soEventObserverRegistrationDesc*);
+template soResourceModuleBuilder<FT_BC::ResourceModuleBuildConfig>::soResourceModuleBuilder(u32, u32, u8, soModuleAccesser*);
+template soPostureModuleBuilder<FT_BC::PostureModuleBuildConfig>::soPostureModuleBuilder(soModuleAccesser*, soEventObserverRegistrationDesc*);
+template soGroundModuleBuilder<FT_BC::GroundModuleBuildConfig>::soGroundModuleBuilder(soModuleAccesser*, soGroundConditionChecker*);
+template soSoundModuleBuilder<FT_BC::SoundModuleBuildConfig>::soSoundModuleBuilder(soModuleAccesser*, soSoundIdExchanger*, soEventObserverRegistrationDesc*);
+template soLinkModuleBuilder<FT_BC::LinkModuleBuildConfig>::soLinkModuleBuilder(soModuleAccesser*);
+template soTeamModuleBuilder<FT_BC::TeamModuleBuildConfig>::soTeamModuleBuilder(s32, soModuleAccesser*);
+template soAnimCmdModuleBuilder<FT_BC::AnimCmdModuleBuildConfig>::soAnimCmdModuleBuilder(s16);
+template soEffectModuleBuilder<FT_BC::EffectModuleBuildConfig>::soEffectModuleBuilder(soModuleAccesser*, void*, void*, void*, void*, soEventObserverRegistrationDesc*);
+#pragma dont_inline off
+#endif

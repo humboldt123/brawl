@@ -76,9 +76,24 @@ class wnSamusBomb : public wnWeaponBuilder<wnSamusBombModuleAccesserBuildConfig>
 #else
 // Call-side view keeps the native extent without instantiating the builder.
 // Call-side view keeps the native extent without instantiating the builder.
+#ifdef FT_LINK_ORDER
+// The weapon builder base is a class of its own: the casts to the article emit the type information of the whole chain.
+class wnSamusBombModuleAccesserBuildConfig;
+template <typename T> class wnWeaponBuilder;
+template <>
+class wnWeaponBuilder<wnSamusBombModuleAccesserBuildConfig> : public Weapon {
+    u8 m_storage[0x1A74 - sizeof(Weapon)];
+public:
+    virtual ~wnWeaponBuilder();
+};
+class wnSamusBomb : public wnWeaponBuilder<wnSamusBombModuleAccesserBuildConfig>, public soCollisionSearchEventObserver {
+#else
 class wnSamusBomb : public Weapon {
     u8 m_storage[0x1A74 - sizeof(Weapon)];
+#endif
+#ifndef FT_LINK_ORDER
     u8 m_observerStorage[0xC];
+#endif
 #endif
 public:
     const wnSamusBombParam* m_param;        // +0x1A80

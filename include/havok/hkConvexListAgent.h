@@ -2,6 +2,7 @@
 
 #include <havok/hkPredGskfAgent.h>
 #include <havok/hkConvexShape.h>
+#include <havok/hkBvAgent.h>
 
 struct hkCollisionDispatcher;
 
@@ -12,9 +13,9 @@ struct hkCollisionDispatcher;
 // area at 0x30 for a child agent track.
 struct hkConvexListAgent : hkPredGskfAgent {
     void* m_pairData;              // 0x74 HYPOTHESIS: the input's dispatcher (stored by the constructor)
-    s8 m_streamMode;               // 0x78 set by the constructor; nonzero selects the GSK helpers (HYPOTHESIS: m_inGskMode)
-    u8 unk79;                      // 0x79 cleared by the constructor
-    u16 m_unk7A;                   // 0x7A set to 0x19 by switchToStreamMode
+    hkBool m_streamMode;           // 0x78 set by the constructor; nonzero selects the GSK helpers (HYPOTHESIS: m_inGskMode)
+    hkBool unk79;                  // 0x79 cleared by the constructor, set at the end of every processCollision
+    s16 m_unk7A;                   // 0x7A steps in stream mode until the hull is tried again (0x19 = 25)
     u8 unk7C[0x80 - 0x7C];
 
     // Not inlined into createConvexListAgent (called there).
@@ -30,7 +31,8 @@ struct hkConvexListAgent : hkPredGskfAgent {
         return *(float*)(unk34 + 0x0C);
     }
 
-    virtual ~hkConvexListAgent();
+    // Inline like the other agents' destructors (the image has it among the weak ones, next to ~hkListAgent).
+    virtual ~hkConvexListAgent() {}
 
     // Registers the create/static-query functions for the convex-list pairs with the dispatcher.
     static void registerAgent(void* dispatcher);
@@ -60,19 +62,16 @@ struct hkConvexListAgent : hkPredGskfAgent {
     virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* d, void* e);
 };
 
-// HYPOTHESIS: hkSymmetricAgent<hkConvexListAgent> (map name); only its linear cast is written.
-struct hkSymmetricAgent_17hkConvexListAgent_ : hkConvexListAgent {
+// hkSymmetricAgent<hkConvexListAgent> (map name; vtable lbl_80486A6C, created by createListConvexAgent): the agent with
+// the bodies swapped, over hkSymmetricAgentLinearCast<hkConvexListAgent>, like hkSymmetricAgent_11hkListAgent_.
+struct hkSymmetricAgent_17hkConvexListAgent_ : hkSymmetricAgentLinearCast<hkConvexListAgent> {
     hkSymmetricAgent_17hkConvexListAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                           hkContactMgr* contactMgr)
-        : hkConvexListAgent(bodyA, bodyB, input, contactMgr) {}
+        : hkSymmetricAgentLinearCast<hkConvexListAgent>(bodyA, bodyB, input, contactMgr) {}
     virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };
 
-// HYPOTHESIS: hkSymmetricAgentLinearCast<hkConvexListAgent> (map name); its static linear cast is written.
-// Created by createListConvexAgent (vtable 0x80486A6C).
-struct hkSymmetricAgentLinearCast_17hkConvexListAgent_ : hkSymmetricAgent_17hkConvexListAgent_ {
-    hkSymmetricAgentLinearCast_17hkConvexListAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB,
-                                                    hkCollisionInput& input, hkContactMgr* contactMgr)
-        : hkSymmetricAgent_17hkConvexListAgent_(bodyA, bodyB, input, contactMgr) {}
+// The static linear cast of hkSymmetricAgentLinearCast<hkConvexListAgent> (the map spells the class this way).
+struct hkSymmetricAgentLinearCast_17hkConvexListAgent_ {
     static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };

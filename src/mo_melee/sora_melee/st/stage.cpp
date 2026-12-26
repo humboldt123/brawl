@@ -520,7 +520,7 @@ extern "C" void fn_8009D21C(CameraController* controller, cmStageParamFixed* par
 // HYPOTHESIS: an unnamed member (initCameraParam and stAdventure2::initCameraParam call it): fills the 32-float camera
 // record that CameraParam::setParam reads, first with defaults, then from the stage parameters. It also hands the
 // paused and fixed camera blocks to the camera controller.
-void Stage::fn_27_222C9C(float* param) {
+void Stage::testStageInfoInit(float* param) {
     float left = -100.0f;
     float down = -30.0f;
     float right = 100.0f;
@@ -856,7 +856,7 @@ void Stage::setStageAttackData(int* attackData) {
     m_collisionAttrParam.setCollisionAttackData(&damageFloor);
 }
 
-void Stage::setStageAttackData(grGimmickDamageFloor* attackData, u32 index) {
+void Stage::setStageAttackData(grGimmickDamageFloor* attackData) {
     m_collisionAttrParam.setCollisionAttackData(attackData);
 }
 
@@ -957,7 +957,7 @@ struct stAdventure2StageParam {
 
 // HYPOTHESIS: an unnamed member (stAdventure2::initAdventureStageParam calls it); setSoundParameters for the adventure
 // stage parameters, which have no music volume.
-void Stage::fn_27_22405C(stAdventure2StageParam* param) {
+void Stage::setSoundParameters(stAdventure2StageParam* param) {
     if (param != NULL) {
         resetSoundListener();
         g_sndSystem->m_3DListener.SetInteriorSize(10.0f * param->unkB0);
@@ -1645,7 +1645,7 @@ extern "C" Stage* __dt__5StageFv(Stage* self, int destroyFlag) {
 
 void Stage::initCameraParam() {
     float param[32];
-    fn_27_222C9C(param);
+    testStageInfoInit(param);
     CameraParam* cameraParam = new (Heaps::StageInstance) CameraParam;
     if (cameraParam != NULL) {
         // BYTES: CameraParam::setParam written out (the call is not inlined here).

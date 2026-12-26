@@ -132,6 +132,6 @@ hkBool hkGroupFilter::dummyUnused() const {
     return false;
 }
 
-static hkStaticTypeInfo hkGroupFilterTypeInfo("hkGroupFilter", hkGroupFilter::finishLoadedObjecthkGroupFilter,
+hkStaticTypeInfo hkGroupFilterTypeInfo("hkGroupFilter", hkGroupFilter::finishLoadedObjecthkGroupFilter,
                                                     hkGroupFilter::cleanupLoadedObjecthkGroupFilter,
                                                     hkGroupFilter::getVtablehkGroupFilter());

@@ -9,9 +9,9 @@
 #include <st/operator/st_operator_rule.h>
 #include <types.h>
 
-// muMenu::exchangeGmCharacterKind2MuSelchkind and getNumCharColor: the symbols take three integers, the callers
-// give one (as in mu_event.cpp and mu_tour_rule.cpp).
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+// muMenu::exchangeGmCharacterKind2MuSelchkind(int) and getNumCharColor: the symbol of the latter takes three integers,
+// the callers give one (as in mu_tour_rule.cpp).
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 extern "C" int getNumCharColor__6muMenuFiii(int kind);
 
 gmCharacterKind sqGetPatchCHKind(gmCharacterKind kind) {
@@ -44,7 +44,7 @@ int sqGetPatchInfoColor(gmCharacterKind kind, int color, int player) {
             }
         }
         if (used & (1 << color)) {
-            int selch = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+            int selch = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
             int count = selch == 0x28 ? 1 : getNumCharColor__6muMenuFiii(selch);
             for (int i = 0; i < count; i++) {
                 color = (color + 1) % count;

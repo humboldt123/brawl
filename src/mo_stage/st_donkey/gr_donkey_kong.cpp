@@ -1,4 +1,6 @@
 #define MT_VEC3F_MUL_INLINE
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST // BYTES: both position sums load the left halves into the first registers
 #define MT_VEC3F_SCALE_FRESH_REGS
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
 #define YK_CLTARGET_4_FIRST // the clTarget constructor writes the second member first in this REL
@@ -74,16 +76,19 @@ void grDonkeyKong::updateYakumono() {
     if (m_hasYakumono == 1) {
         switch (m_state) {
         case 4: {
-            Vec2f zoneMin;
-            Vec2f zoneMax;
             Vec3f pos;
+            Vec2f zone[2]; // the two corners: top left, bottom right
             setAttack();
             pos = *m_posWork + m_offset;
-            zoneMin.m_x = pos.m_x - 40.0f;
-            zoneMin.m_y = pos.m_y - 10.0f;
-            zoneMax.m_y = pos.m_y + 70.0f;
-            zoneMax.m_x = pos.m_x + 40.0f;
-            m_dangerZone = g_aiMgr->setDangerZone(&zoneMin, &zoneMax, m_dangerZone, false, false);
+            float top = pos.m_y + 70.0f;
+            float left = pos.m_x - 40.0f;
+            zone[0].m_x = left;
+            zone[0].m_y = top;
+            float bottom = pos.m_y - 10.0f;
+            float right = pos.m_x + 40.0f;
+            zone[1].m_x = right;
+            zone[1].m_y = bottom;
+            m_dangerZone = g_aiMgr->setDangerZone(&zone[0], &zone[1], m_dangerZone, false, false);
             break;
         }
         default:
@@ -238,7 +243,7 @@ void grDonkeyKong::updateColor(float deltaFrame) {
                 if (tevColor.IsValid()) {
                     u8 shade = 128.0f - 64.0f * rate;
                     color.Set(shade, shade, shade, 0xFF);
-                    tevColor.GXSetTevColor(GX_TEVREG0, color);
+                    tevColor.GXSetTevColor(GX_TEVREG0, static_cast<GXColor>(color));
                     tevColor.DCStore(false);
                     mat.DCStore(false);
                 }
@@ -262,7 +267,8 @@ void grDonkeyKong::updateCallBack(float deltaFrame) {
             Vec3f* posWork = m_posWork;
             if (posWork != NULL) {
                 Vec3f pos;
-                pos = *posWork + m_offset;
+                Vec3f sum = *posWork + m_offset;
+                pos = sum;
                 grNodeCallbackData* data = calcWorldCallBack->m_nodeCallbackDatas;
                 data->m_pos.m_x = pos.m_x;
                 data->m_pos.m_y = pos.m_y;

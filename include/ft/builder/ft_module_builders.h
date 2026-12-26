@@ -56,7 +56,11 @@ template <u32 N, class M>
 class soPostureModuleBuilder<soPostureModuleBuildConfig<N, M> > : public soArraySelectHolder<1, soArrayVector<soInterpolation<Vec3f>, N>, soArrayNull<soInterpolation<Vec3f> > > {
     M m_postureModule;
 public:
-    soPostureModuleBuilder(soModuleAccesser* acc, soEventObserverRegistrationDesc* registrationDesc) :
+    soPostureModuleBuilder(soModuleAccesser* acc, soEventObserverRegistrationDesc* registrationDesc)
+#if defined(WN_FOX_LAND_MASTER_UNIT) || defined(FT_POKETRAINER_HIT_CATEGORY)
+        __attribute__((never_inline)) // BYTES: the Landmaster and the Pokemon Trainer constructors call it
+#endif
+        :
         soArraySelectHolder<1, soArrayVector<soInterpolation<Vec3f>, N>, soArrayNull<soInterpolation<Vec3f> > >(N, 0),
         m_postureModule(acc, this->get(), registrationDesc) {
         this->getModule()->initRot();
@@ -138,7 +142,11 @@ class soGroundModuleBuilder {
     soArrayVector<soGroundShapeImpl, BC::ShapeCapacity> m_shapes;
     typename BC::ModuleType m_groundModule;
 public:
-    soGroundModuleBuilder(soModuleAccesser* acc, soGroundConditionChecker* checker) :
+    soGroundModuleBuilder(soModuleAccesser* acc, soGroundConditionChecker* checker)
+#ifdef FT_POKETRAINER_HIT_CATEGORY
+        __attribute__((never_inline)) // BYTES: the Pokemon Trainer's constructor calls it
+#endif
+        :
         m_shapes(1, 0),
         m_groundModule(acc, &m_shapes, checker, &g_soEventObserverRegistrationDescNull) { }
     soGroundModule* getModule() { return &m_groundModule; }
@@ -461,7 +469,7 @@ class soLinkModuleBuilder {
     typename BC::ModuleType m_linkModule;
 public:
     soLinkModuleBuilder(soModuleAccesser* acc)
-#ifdef WN_SIMPLE_UNIT
+#if defined(WN_SIMPLE_UNIT) || defined(WN_FOX_LAND_MASTER_UNIT)
         __attribute__((never_inline))
 #endif
         : m_connections(BC::ConnectionCap, 0), m_linkModule(acc, &m_connections) { }

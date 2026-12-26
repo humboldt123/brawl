@@ -1,3 +1,7 @@
+// The rule passes the CPU rank without sign extension (deletePlayer), as the stage loader does.
+#define FT_MANAGER_LOADER_ARGS
+// The view of the results that the rule writes (m_gameRule is a plain byte there).
+#define GM_RESULT_INFO_GAME_RULE_BYTE
 #include <st/operator/st_operator_rule_melee.h>
 #include <ai/ai_mgr.h>
 #include <ft/ft_manager.h>
@@ -6,6 +10,7 @@
 #include <math.h>
 #include <gm/gm_global_mode_melee.h>
 #include <mu/wifi/mu_wifi_interface.h>
+#include <st/loader/st_loader_manager.h>
 #include <types.h>
 
 // TODO: the rule processing, result and corps members.
@@ -276,6 +281,18 @@ void stOperatorRuleMelee::notifyEventBeat(u32 playerIndex1, u32 playerIndex2) {
 #include <snd/snd_system.h>
 #include <if/if_mngr.h>
 #include <st/stage.h>
+
+// The static callback object registered with the key recorder (class name from the RTTI string).
+// HYPOTHESIS: it latches a player removal of the replay (deletePlayer's mode and mask) until processBegin runs it.
+struct stOperatorRuleMelee_IKeyRecord_SyncCommandCallback : ipKeyRecorder::CallBack {
+    bool m_isRequested; // 0x4
+    u8 m_mode;          // 0x5
+    u16 m_keepMask;     // 0x6
+
+    virtual int process(u8 command, u16 value);
+};
+stOperatorRuleMelee_IKeyRecord_SyncCommandCallback lbl_27_bss_59A0;
+
 // TODO: clean up, give variables real names
 namespace jj_248C90 {
 struct Self {
@@ -289,9 +306,7 @@ struct Self {
 };
 struct GameGlobal { int pad[6]; int f18; };
 extern "C" void __ct__14stOperatorRuleFv(void*);
-extern "C" void addCallBack__13ipKeyRecorderFPQ213ipKeyRecorder8CallBack(void*, void*);
 extern "C" char lbl_27_data_4F290[];
-extern "C" u8 lbl_27_bss_59A0[];
 extern "C" int lbl_27_bss_59A8;
 extern "C" int lbl_27_data_4F050;
 extern "C" const float lbl_27_rodata_4028;
@@ -348,10 +363,10 @@ extern "C" Self* fn_27_248C90(Self* self, int arg1) {
     lbl_27_bss_59A8 = 0;
     if (ipSwitch::getInstance() != 0) {
         if (ipSwitch::getInstance()->m_keyRecorder != 0) {
-            lbl_27_bss_59A0[4] = 0;
-            lbl_27_bss_59A0[5] = 0;
-            *(u16*)(lbl_27_bss_59A0 + 6) = 0;
-            addCallBack__13ipKeyRecorderFPQ213ipKeyRecorder8CallBack(ipSwitch::getInstance()->m_keyRecorder, lbl_27_bss_59A0);
+            lbl_27_bss_59A0.m_isRequested = false;
+            lbl_27_bss_59A0.m_mode = 0;
+            lbl_27_bss_59A0.m_keepMask = 0;
+            ipSwitch::getInstance()->m_keyRecorder->addCallBack(&lbl_27_bss_59A0);
         }
     }
     self->f40 = 0;
@@ -399,24 +414,20 @@ struct IpSwitchObj {
     void* unk3C;
 };
 
-extern "C" void* getInstance__8ipSwitchFv(void);
-extern "C" void removeCallBack__13ipKeyRecorderFPQ213ipKeyRecorder8CallBack(s32, void*);
 extern "C" void __dt__14stOperatorRuleFv(void*, int);
 extern "C" void __dl__FPv(void*);
 extern "C" u8 lbl_27_data_4F290[];
-extern "C" u8 lbl_27_bss_59A0[];
 extern "C" s32 lbl_27_bss_59A8;
 
 extern "C" IpSwitchObj* fn_27_248FA8(IpSwitchObj* self, int deleting) {
     if (self != 0) {
         self->unk3C = lbl_27_data_4F290;
-        if (getInstance__8ipSwitchFv() != 0) {
-            void* inst = getInstance__8ipSwitchFv();
-            if (*(s32*)((u8*)inst + 0x18) != 0) {
-                lbl_27_bss_59A0[4] = 0;
-                lbl_27_bss_59A0[5] = 0;
-                *(u16*)(lbl_27_bss_59A0 + 6) = 0;
-                removeCallBack__13ipKeyRecorderFPQ213ipKeyRecorder8CallBack(*(s32*)((u8*)getInstance__8ipSwitchFv() + 0x18), lbl_27_bss_59A0);
+        if (ipSwitch::getInstance() != 0) {
+            if (ipSwitch::getInstance()->m_keyRecorder != 0) {
+                lbl_27_bss_59A0.m_isRequested = false;
+                lbl_27_bss_59A0.m_mode = 0;
+                lbl_27_bss_59A0.m_keepMask = 0;
+                ipSwitch::getInstance()->m_keyRecorder->removeCallBack(&lbl_27_bss_59A0);
             }
         }
         lbl_27_bss_59A8 = 0;
@@ -427,6 +438,211 @@ extern "C" IpSwitchObj* fn_27_248FA8(IpSwitchObj* self, int deleting) {
     }
     return self;
 }
+}
+
+#include <gm/gm_global_record.h>
+#include <if/if_center.h>
+#include <st/operator/st_operator_bgm.h>
+#include <st/st_event_rule.h>
+
+// The rule functions that still have their placeholder names, and stOperatorRule's replay save step (true once done).
+extern "C" {
+bool fn_27_2485A8(stOperatorRule* rule);
+int fn_27_24A338(stOperatorRuleMelee* rule);
+void fn_27_24C498(stOperatorRuleMelee* rule, int kind, int alternate);
+int fn_27_24C91C(stOperatorRuleMelee* rule);
+void fn_27_24CF90(stOperatorRuleMelee* rule);
+void fn_27_24D6A0(stOperatorRuleMelee* rule);
+void fn_27_24D9D8(stOperatorRuleMelee* rule);
+void fn_27_24DD38(gmResultInfo* result);
+}
+
+// Runs the match: the clock, the score and the displays, then the ways it can be decided (an event rule, the rule of a
+// subclass, the stocks, the time or the corps). A decided match writes its records, shows the decision and ends after a
+// short wait (and the replay save).
+void stOperatorRuleMelee::processBegin() {
+    if (m_isPause == true) {
+        return;
+    }
+    if (m_isExit == true) {
+        return;
+    }
+    switch (m_state) {
+    case 1:
+        if (g_Stage != NULL) {
+            g_Stage->setFrameRuleTime(m_remainingFrameTime != 0 ? m_remainingFrameTime - unkEC : 0.0f);
+        }
+        if (unk224) {
+            fn_27_24CF90(this);
+        }
+        if (unk75 && lbl_27_bss_59A0.m_isRequested) {
+            lbl_27_bss_59A0.m_isRequested = false;
+            deletePlayer(lbl_27_bss_59A0.m_mode, lbl_27_bss_59A0.m_keepMask);
+        }
+        updateFrameCounter();
+        calcScore();
+        updateInfo();
+        updateExtraInfo();
+        updateRealtimeHandi(m_resultInfo, g_gfApplication->m_pauseState != 0 ? 0.0f : g_GameGlobal->getGameFrameDelta());
+        if (m_isStart && unk54 != NULL && unk54->chechEventRule()) {
+            m_decisionKind = static_cast<DecisionKind>(unk54->unkC);
+            m_resultInfo->m_decisionKind = unk54->unk8;
+        } else {
+            if (!unkD5) {
+                return;
+            }
+            if (checkExtraRule()) {
+                decisionExtraRule();
+            } else if (fn_27_24A338(this)) {
+                m_decisionKind = unk100;
+                if (m_condition->m_meleeInitData.m_corpsKind == 0) {
+                    if (m_condition->m_meleeInitData.m_gameMode == 7) {
+                        m_resultInfo->m_decisionKind = unk100 == Decision_Success ? gmResultInfo::Decision_Complete : gmResultInfo::Decision_Failure;
+                    } else if (!m_resultInfo->m_isTeams) {
+                        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Win;
+                    } else {
+                        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Team_Win;
+                    }
+                } else {
+                    m_resultInfo->m_decisionKind = gmResultInfo::Decision_Failure;
+                }
+            } else {
+                bool isTimeup = unkD0 && m_remainingFrameTime - unkEC <= 0.0f;
+                if (isTimeup) {
+                    if (m_condition->m_meleeInitData.m_gameMode == 7 && unk228 == 1) {
+                        unkF8 = Decision_Success;
+                    }
+                    m_decisionKind = unkF8;
+                    m_resultInfo->m_decisionKind = gmResultInfo::Decision_Timeup;
+                } else if (fn_27_24C91C(this)) {
+                    m_decisionKind = unk1B4;
+                    m_resultInfo->m_decisionKind = gmResultInfo::Decision_Complete;
+                } else {
+                    fn_27_24D6A0(this);
+                    fn_27_24D9D8(this);
+                    return;
+                }
+            }
+        }
+        unkD5 = false;
+        calcHighScore();
+        if (unkD6) {
+            m_condition->m_meleeInitData.m_timeLimitFrames = m_frameCounter;
+            for (int i = 0; i < m_numPlayers; i++) {
+                int entryId = g_ftManager->getEntryId(i);
+                if (g_ftManager->isValidEntryId(entryId) && m_condition->m_playersInitData[i].m_state == 0) {
+                    ftOwner* owner = g_ftManager->getOwner(entryId);
+                    m_condition->m_playersInitData[i].m_startDamage = owner->getDamage();
+                    m_condition->m_playersInitData[i].m_stockCount = owner->getStockCount();
+                }
+            }
+        }
+        if (m_condition->m_meleeInitData.m_gameMode == 7) {
+            unk234 = unk228 == m_resultInfo->m_decisionKind;
+            if (m_condition->m_meleeInitData.m_event == 0x16) {
+                unk230 = 0;
+                // MATCH-ONLY: a one-element array counter; the original runs this loop in an inlined function.
+                int i[1];
+                for (i[0] = 0; i[0] < m_numPlayers; i[0]++) {
+                    gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[i[0]];
+                    if (info->m_state == 0) {
+                        unk230 += info->m_koCount;
+                    }
+                }
+                if (unk230 == 0) {
+                    unk234 = false;
+                    m_decisionKind = Decision_Failure;
+                }
+            }
+            if (unk234) {
+                u32 mode = (m_condition->m_meleeInitData.m_event & 0x80) ? 1 : 0;
+                u32 level = m_condition->m_meleeInitData.m_level;
+                u8 event = m_condition->m_meleeInitData.m_event;
+                gmGlobalRecord* data = g_GameGlobal->getGlobalRecordGameDatap();
+                gmGlobalRecord::EventHiScoreData* records = &data->m_eventHiScoreData[mode];
+                u32 rank = level + 1;
+                if (records->m_scores[level][event & 0x7F].m_clearLevel < rank) {
+                    records->m_scores[level][event & 0x7F].m_clearLevel = rank;
+                }
+                switch (unk22C) {
+                case 1:
+                    unk230 = static_cast<int>(m_frameCounter) < 215999 ? m_frameCounter : 215999;
+                    if (records->m_scores[level][event & 0x7F].m_score == 0 || records->m_scores[level][event & 0x7F].m_score > unk230) {
+                        records->m_scores[level][event & 0x7F].m_score = unk230;
+                        m_0x258 = true;
+                    }
+                    break;
+                case 2: {
+                    unk230 = 0;
+                    int i[1]; // MATCH-ONLY: as above
+                    for (i[0] = 0; i[0] < m_numPlayers; i[0]++) {
+                        gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[i[0]];
+                        if (info->m_state == 0) {
+                            unk230 += info->m_koCount;
+                        }
+                    }
+                    unk230 = unk230 < 99999999 ? unk230 : 99999999;
+                    if (records->m_scores[level][event & 0x7F].m_score == 0 || records->m_scores[level][event & 0x7F].m_score < unk230) {
+                        records->m_scores[level][event & 0x7F].m_score = unk230;
+                        m_0x258 = true;
+                    }
+                    break;
+                }
+                case 3: {
+                    unk230 = 0;
+                    int i[1]; // MATCH-ONLY: as above
+                    for (i[0] = 0; i[0] < m_numPlayers; i[0]++) {
+                        gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[i[0]];
+                        if (info->m_state == 1) {
+                            unk230 += info->m_startDamage;
+                        }
+                    }
+                    unk230 = unk230 < 99999999 ? unk230 : 99999999;
+                    if (records->m_scores[level][event & 0x7F].m_score == 0 || records->m_scores[level][event & 0x7F].m_score < unk230) {
+                        records->m_scores[level][event & 0x7F].m_score = unk230;
+                        m_0x258 = true;
+                    }
+                    break;
+                }
+                }
+            }
+            m_resultInfo->m_decisionKind = unk234 ? gmResultInfo::Decision_Event_Success : gmResultInfo::Decision_Event_Failure;
+        }
+        g_ftManager->gameSet();
+        fn_27_24C498(this, m_decisionKind, m_0x258);
+        fn_27_24DD38(m_resultInfo);
+        networkWriteRanking();
+        if (m_operatorBgm != NULL) {
+            static_cast<stOperatorBgm*>(m_operatorBgm)->requestStop();
+        }
+        m_state = 2;
+        m_isGameSet = true;
+        unk2C_b1 = false;
+        break;
+    case 2:
+        if (unkFC < m_condition->m_meleeInitData.m_0x10) {
+            unkFC++;
+            if (m_0xDE && unkFC == 72) {
+                g_sndSystem->playSE(snd_se_common_Get_Sesl, -1, 0, 0, -1);
+            }
+        } else if (g_IfMngr == NULL || static_cast<IfCenter*>(g_IfMngr->m_ifCenter)->m_state == 0) {
+            if (unkDB && canSaveReplay()) {
+                startSaveReplay();
+                fn_27_2485A8(this);
+                m_state = 3;
+            } else {
+                m_state = 5;
+                unk2C_b1 = true;
+            }
+        }
+        break;
+    case 3:
+        if (fn_27_2485A8(this)) {
+            m_state = 5;
+            unk2C_b1 = true;
+        }
+        break;
+    }
 }
 
 // TODO: clean up, give variables real names
@@ -864,6 +1080,93 @@ extern "C" int fn_27_24A338(Context* self) {
 }
 }
 
+// IfCenter::updateTimeFast (the map name); src/sora/if/if_center.cpp defines it under this stand-in name.
+extern "C" void fn_800DDCF8(IfCenter* center, s32 time);
+
+// Updates the match displays: the time left with the count-down of the last five seconds (or the time that passed), the
+// KOs of a corps match, and the coins or the stocks of the players.
+void stOperatorRuleMelee::updateInfo() {
+    static u32 countDownSe[5] = {
+        snd_se_narration_one, snd_se_narration_two, snd_se_narration_three, snd_se_narration_four, snd_se_narration_five,
+    };
+
+    if (unkD0) {
+        if (m_condition->m_meleeInitData.m_0x2_7 && g_IfMngr != NULL) {
+            fn_800DDCF8(static_cast<IfCenter*>(g_IfMngr->m_ifCenter), m_remainingFrameTime);
+        }
+        if (unkF0 > m_remainingFrameTime) {
+            u32 second = unkF0 / 60;
+            if (unkF0 > 60) {
+                unkF0 -= 60;
+            } else {
+                unkF0 = 0;
+            }
+            if (second != 0 && second < 6) {
+                u32 se = countDownSe[second - 1];
+                g_sndSystem->playSE(static_cast<SndID>(se), unkAC, 0, 0, -1);
+                u8 vision[5] = { 6, 5, 4, 3, 2 };
+                g_Stage->setVision(vision[second - 1]);
+                if (se == snd_se_narration_five && isSuddenDeath()) {
+                    g_sndSystem->playSE(snd_se_Audience_Doyomeki_s, -1, 0, 0, -1);
+                }
+            }
+        }
+    } else if (unkD3) {
+        if (m_condition->m_meleeInitData.m_0x2_7 && g_IfMngr != NULL) {
+            fn_800DDCF8(static_cast<IfCenter*>(g_IfMngr->m_ifCenter), m_frameCounter);
+        }
+    }
+    if (unkD4 && ((unk1DC->m_flags >> 6) & 1) && g_IfMngr != NULL) {
+        int kills = unk1C8 != 0 ? unk1C8 - unk1C4 : unk1C4;
+        if (unk1B0 != kills) {
+            g_IfMngr->dispKumiteKills(kills);
+        }
+    }
+    if (!m_146) {
+        if (m_resultInfo->m_gameRule == 2) {
+            for (int i = 0; i < m_numPlayers; i++) {
+                gmPlayerInitData* player = &m_condition->m_playersInitData[i];
+                gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[player->m_playerNo];
+                if (info->m_state != 3) {
+                    int coins = info->m_coins;
+                    if (coins != m_playersRankPoint[i]) {
+                        m_playersRankPoint[i] = coins;
+                        if (g_IfMngr != NULL) {
+                            g_IfMngr->m_ifPlayers[player->m_playerId]->updateStockCoin(coins);
+                        }
+                    }
+                }
+            }
+        } else if (m_resultInfo->m_gameRule == 1) {
+            for (int i = 0; i < m_numPlayers; i++) {
+                gmPlayerInitData* player = &m_condition->m_playersInitData[i];
+                gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[player->m_playerNo];
+                if (info->m_state != 3 && g_IfMngr != NULL) {
+                    IfPlayer* ifPlayer = g_IfMngr->m_ifPlayers[player->m_playerId];
+                    int stock = info->m_startStockCount < 0 ? 0 : info->m_startStockCount;
+                    if (ifPlayer->m_stockCount != stock) {
+                        ifPlayer->updateStockCoin(stock);
+                    }
+                }
+            }
+        } else if (m_condition->m_meleeInitData.m_scoreDisplay) {
+            for (int i = 0; i < m_numPlayers; i++) {
+                gmPlayerInitData* player = &m_condition->m_playersInitData[i];
+                gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[player->m_playerNo];
+                if (info->m_state != 3) {
+                    int point = info->m_rankCount;
+                    if (point != m_playersRankPoint[i]) {
+                        m_playersRankPoint[i] = point;
+                        if (g_IfMngr != NULL) {
+                            g_IfMngr->m_ifPlayers[player->m_playerId]->updateStockCoin(point);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // TODO: clean up, give variables real names
 namespace jj_24AC3C {
 #define FLD(T, p, off) (*(T*)((u8*)(p) + (off)))
@@ -923,6 +1226,319 @@ extern "C" void fn_27_24AC3C(u8* arg0) {
 }
 
 // TODO: clean up, give variables real names
+#include <ft/ft_owner.h>
+#include <string.h>
+
+extern "C" {
+float fn_27_24A314(double x); // floor
+float fn_27_24BF80(double x); // ceil
+}
+
+// setNormalResultInfo: fills in the result of the match. First the setup, the counts and the log of every player, then
+// the KOs, the points and the ranks of the players and of the teams.
+void stOperatorRuleMelee::setNormalResultInfo() {
+    m_resultInfo->m_framesElapsed = m_framesElapsed;
+    m_resultInfo->_0x1379[7] = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        m_resultInfo->m_playersResultInfo[i].m_state = 3;
+        m_resultInfo->m_playersResultInfo[i].m_rank = 0;
+    }
+    memset(m_resultInfo->m_teamResultInfo, 0, sizeof(m_resultInfo->m_teamResultInfo));
+
+    for (int i = 0; i < m_numPlayers; i++) {
+        int entryId = g_ftManager->getEntryId(i);
+        if (g_ftManager->isValidEntryId(entryId)) {
+            gmPlayerInitData* player = &m_condition->m_playersInitData[i];
+            gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[player->m_playerNo];
+            ftOwner* owner = g_ftManager->getOwner(entryId);
+            info->m_state = player->m_state;
+            info->m_characterKind = g_ftManager->getResultFighterGmKind(entryId);
+            info->m_colorFileIdx = player->m_colorFileNo;
+            info->_3[0] = player->m_colorNo;
+            info->m_controllerNo = player->m_padNo;
+            info->m_unk5 = player->m_nameIndex;
+            info->m_teamNo = player->m_teamNo;
+            info->m_unk7_7 = player->m_0x1B_7;
+            info->m_unk7_6 = player->m_0x1B_6;
+            info->m_isStamina = player->m_isStamina;
+            info->m_hitPointMax = owner->getHitPoint();
+            int damage = owner->getTotalDamage();
+            damage = damage > 0xFFFF ? 0xFFFF : damage;
+            info->m_startDamage = damage < 0 ? 0 : damage;
+            info->m_hasController = player->m_0x3E_7;
+
+            float (*round)(double);
+            if (info->m_isStamina) {
+                if (m_playersLastDeadSleepFrame[i] == 0 && m_0x124[i] != 0 && m_framesElapsed - m_0x124[i] > 120) {
+                    m_playersLastDeadSleepFrame[i] = m_0x124[i];
+                }
+                info->m_startStockCount = m_playersLastDeadSleepFrame[i] == 0;
+                round = fn_27_24BF80;
+            } else {
+                info->m_startStockCount = owner->getStockCount();
+                round = fn_27_24A314;
+            }
+            info->m_rankCount = 0;
+            info->m_unk254 = m_playersLastDeadSleepFrame[i];
+            info->m_koCount = 0;
+            info->m_deadCount = owner->getDeadCount();
+            info->m_suicideCount = owner->getSuicideCount();
+            for (int j = 0; j < m_numPlayers; j++) {
+                if (m_condition->m_playersInitData[j].m_state != 3) {
+                    info->m_playerBeatCounts[m_condition->m_playersInitData[j].m_playerNo] = owner->getBeatCount(j);
+                }
+            }
+            info->m_coins = owner->getCoin();
+            info->m_pickupCoins = owner->getPickupCoin();
+            info->m_lostCoins = owner->getLostCoin();
+            info->m_unk1C4 = m_0x15C[i];
+            info->m_unk1C8 = m_0x178[i];
+            info->m_giveDamage = round(owner->getLog().m_logDataAccesser.getFloat(2, 0));
+            info->m_takeDamage = round(owner->getLog().m_logDataAccesser.getFloat(0, 0));
+            info->m_recoverDamage = owner->getLog().m_logDataAccesser.getInt(0, 0);
+            info->m_maxDamage = round(owner->getLog().m_logDataAccesser.getFloat(1, 0));
+            info->m_blowDistance = owner->getLog().m_logDataAccesser.getFloat(0xF, 0);
+            info->m_unk1E0 = owner->getLog().m_logDataAccesser.getInt(0x28, 0);
+            info->m_unk1E4 = owner->getLog().m_logDataAccesser.getInt(0x27, 0);
+            if (owner->getLog().m_logDataAccesser.getInt(0x29, 0) != 0) {
+                info->m_unk1E8 = owner->getLog().m_logDataAccesser.getInt(0x29, 0);
+            }
+            int fall = owner->getLog().m_logDataAccesser.getInt(0xC, 0);
+            info->m_totalFall = fall;
+            if (fall == 0) {
+                info->m_totalBeat = 0;
+                info->m_unk1EC = 0;
+            } else {
+                int beat = owner->getLog().m_logDataAccesser.getInt(0xD, 0);
+                info->m_totalBeat = beat;
+                info->m_unk1EC = beat * 100 / fall;
+            }
+            info->m_unk1F4 = owner->getLog().m_logDataAccesser.getInt(0xE, 0);
+            info->m_unk1F0 = fall - owner->getLog().m_logDataAccesser.getInt(0xE, 0);
+            info->m_unk1F8 = owner->getLog().m_logDataAccesser.getInt(0x19, 0);
+            info->m_unk1FC = owner->getLog().m_logDataAccesser.getInt(0x1A, 0);
+            info->m_unk200 = owner->getLog().m_logDataAccesser.getInt(0x1B, 0);
+            info->m_unk204 = owner->getLog().m_logDataAccesser.getInt(0x1C, 0);
+            info->m_unk208 = owner->getLog().m_logDataAccesser.getInt(0x1D, 0);
+            info->m_unk20C = owner->getLog().m_logDataAccesser.getInt(0x1E, 0);
+            info->m_damageSpeedMax = owner->getLog().m_logDataAccesser.getFloat(0x10, 0);
+            info->m_attackSpeedMax = owner->getLog().m_logDataAccesser.getFloat(0x11, 0);
+            info->m_unk218 = owner->getLog().m_logDataAccesser.getInt(0x20, 0);
+            info->m_unk21C = owner->getLog().m_logDataAccesser.getInt(0x3A, 0);
+            info->m_unk220 = owner->getLog().m_logDataAccesser.getInt(0x15, 0);
+            info->m_unk224 = owner->getLog().m_logDataAccesser.getInt(6, 0);
+            info->m_makeDropCoin = owner->getGenerateCoin();
+            info->m_unk22C = owner->getLog().m_logDataAccesser.getInt(0x1F, 0);
+            info->m_unk230 = owner->getLog().m_logDataAccesser.getInt(0x18, 0);
+            info->m_walkDistance = owner->getLog().m_logDataAccesser.getFloat(0xC, 0);
+            info->m_jumpDistance = owner->getLog().m_logDataAccesser.getFloat(0xD, 0);
+            info->m_fallDistance = owner->getLog().m_logDataAccesser.getFloat(0xE, 0);
+            info->m_swimDistance = owner->getLog().m_logDataAccesser.getFloat(0x14, 0);
+            info->m_swimFall = owner->getLog().m_logDataAccesser.getInt(0x17, 0);
+            info->m_fallButtocks = owner->getLog().m_logDataAccesser.getInt(0x16, 0);
+            info->m_unk25C.m_values[0] = info->m_coins;
+            info->m_unk25C.m_values[3] = info->m_giveDamage;
+            info->m_unk25C.m_values[4] = info->m_takeDamage;
+            info->m_unk25C.m_values[5] = 0;
+            info->m_unk25C.m_values[6] = info->m_unk22C;
+            info->m_unk25C.m_values[7] = owner->getLog().m_logDataAccesser.getFloat(0xD, 0);
+            if (info->m_isStamina) {
+                if (info->m_takeDamage > info->m_recoverDamage) {
+                    info->m_takeDamage -= info->m_recoverDamage;
+                    u32 takeDamage = player->m_hitPointMax < info->m_takeDamage ? player->m_hitPointMax : info->m_takeDamage;
+                    info->m_takeDamage = takeDamage + info->m_recoverDamage;
+                }
+                info->m_maxDamage = player->m_hitPointMax < info->m_maxDamage ? player->m_hitPointMax : info->m_maxDamage;
+            }
+        }
+    }
+
+    if (!m_resultInfo->m_isTeams) {
+        for (int i = 0; i < m_numPlayers; i++) {
+            gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[i];
+            if (info->m_state != 3) {
+                for (int j = 0; j < m_numPlayers; j++) {
+                    if (m_resultInfo->m_playersResultInfo[j].m_state != 3) {
+                        int count = info->m_playerBeatCounts[j];
+                        if (i != j) {
+                            info->m_koCount += count;
+                        } else {
+                            info->m_deadCount += count;
+                            info->m_suicideCount += count;
+                        }
+                    }
+                }
+                info->m_unk25C.m_values[1] = info->m_koCount;
+                info->m_unk25C.m_values[2] = info->m_suicideCount;
+            }
+        }
+    } else {
+        for (int i = 0; i < m_numPlayers; i++) {
+            gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[i];
+            if (info->m_state != 3) {
+                for (int j = 0; j < m_numPlayers; j++) {
+                    if (m_resultInfo->m_playersResultInfo[j].m_state != 3) {
+                        int count = info->m_playerBeatCounts[j];
+                        if (info->m_teamNo != m_resultInfo->m_playersResultInfo[j].m_teamNo) {
+                            info->m_koCount += count;
+                        } else {
+                            info->m_deadCount += count;
+                            info->m_suicideCount += count;
+                        }
+                    }
+                }
+                info->m_unk25C.m_values[1] = info->m_koCount;
+                info->m_unk25C.m_values[2] = info->m_suicideCount;
+            }
+        }
+    }
+
+    for (int i = 0; i < m_numPlayers; i++) {
+        gmPlayerResultInfo* info = &m_resultInfo->m_playersResultInfo[i];
+        if (info->m_state != 3) {
+            if (info->m_isStamina) {
+                if (info->m_unk254 != 0) {
+                    info->m_rankCount = info->m_unk254 / 60 - 0xFFFFFF;
+                } else {
+                    info->m_rankCount = info->m_hitPointMax;
+                }
+            } else if (m_resultInfo->m_gameRule == 2) {
+                info->m_rankCount = info->m_coins;
+            } else if (m_resultInfo->m_gameRule == 1) {
+                if (info->m_startStockCount != 0) {
+                    info->m_rankCount = info->m_startStockCount;
+                } else {
+                    info->m_rankCount = info->m_unk254 / 60 - 0xFFFFFF;
+                }
+            } else {
+                int point = info->m_suicideCount * (m_resultInfo->m_suicidePenalty + 1) - info->m_deadCount;
+                info->m_rankCount = point + info->m_koCount;
+            }
+            info->m_rankCount = info->m_rankCount < 0xFFFFFF ? info->m_rankCount : 0xFFFFFF;
+        }
+    }
+
+    int maxRank = 0;
+    for (int i = 0; i < m_numPlayers; i++) {
+        if (m_resultInfo->m_playersResultInfo[i].m_state != 3) {
+            for (int j = 0; j < m_numPlayers; j++) {
+                if (m_resultInfo->m_playersResultInfo[j].m_state != 3 && i != j) {
+                    if (m_resultInfo->m_playersResultInfo[i].m_rankCount < m_resultInfo->m_playersResultInfo[j].m_rankCount) {
+                        m_resultInfo->m_playersResultInfo[i].m_rank++;
+                    }
+                }
+            }
+            maxRank = maxRank < m_resultInfo->m_playersResultInfo[i].m_rank ? m_resultInfo->m_playersResultInfo[i].m_rank : maxRank;
+        }
+    }
+    m_resultInfo->m_unk11 = maxRank;
+
+    int numWinners = 0;
+    for (int i = 0; i < m_numPlayers; i++) {
+        if (m_resultInfo->m_playersResultInfo[i].m_state != 3 && m_resultInfo->m_playersResultInfo[i].m_rank == 0) {
+            (&m_resultInfo->m_unk13)[numWinners++] = i;
+        }
+    }
+    m_resultInfo->m_numWinners = numWinners;
+
+    for (int i = 0; i < m_numPlayers; i++) {
+        if (m_resultInfo->m_playersResultInfo[i].m_state != 3) {
+            m_resultInfo->m_playersResultInfo[i].m_unkF = m_resultInfo->m_playersResultInfo[i].m_rank;
+            for (int j = 0; j < m_numPlayers; j++) {
+                if (m_resultInfo->m_playersResultInfo[j].m_state != 3 && i != j) {
+                    if (m_resultInfo->m_playersResultInfo[i].m_rank == m_resultInfo->m_playersResultInfo[j].m_rank) {
+                        if (m_resultInfo->m_playersResultInfo[i].m_unk25C < m_resultInfo->m_playersResultInfo[j].m_unk25C.m_values) {
+                            m_resultInfo->m_playersResultInfo[i].m_unkF++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    int last = -1;
+    gmResultInfo* result = m_resultInfo;
+    for (int i = 0; i < 4; i++) {
+        gmPlayerResultInfo* info = &result->m_playersResultInfo[i];
+        if (info->m_state != 3) {
+            if (last < 0) {
+                last = i;
+            } else if (info->m_unkF > result->m_playersResultInfo[last].m_unkF) {
+                last = i;
+            }
+        }
+    }
+    result->m_unk20 = last;
+
+    for (int i = 0; i < m_numPlayers; i++) {
+        if (m_resultInfo->m_playersResultInfo[i].m_state != 3) {
+            u8 team = m_resultInfo->m_playersResultInfo[i].m_teamNo;
+            if (m_resultInfo->m_playersResultInfo[i].m_isStamina || m_resultInfo->m_gameRule == 1) {
+                if (m_resultInfo->m_playersResultInfo[i].m_rankCount < 0) {
+                    if (m_resultInfo->m_teamResultInfo[team].m_unk0 == 0) {
+                        m_resultInfo->m_teamResultInfo[team].m_unk0 = m_resultInfo->m_playersResultInfo[i].m_rankCount;
+                    } else if (m_resultInfo->m_teamResultInfo[team].m_unk0 < 0) {
+                        if (m_resultInfo->m_teamResultInfo[team].m_unk0 < m_resultInfo->m_playersResultInfo[i].m_rankCount) {
+                            m_resultInfo->m_teamResultInfo[team].m_unk0 = m_resultInfo->m_playersResultInfo[i].m_rankCount;
+                        }
+                    }
+                } else {
+                    if (m_resultInfo->m_teamResultInfo[team].m_unk0 < 0) {
+                        m_resultInfo->m_teamResultInfo[team].m_unk0 = m_resultInfo->m_playersResultInfo[i].m_rankCount;
+                    } else {
+                        m_resultInfo->m_teamResultInfo[team].m_unk0 += m_resultInfo->m_playersResultInfo[i].m_rankCount;
+                    }
+                }
+            } else {
+                m_resultInfo->m_teamResultInfo[team].m_unk0 += m_resultInfo->m_playersResultInfo[i].m_rankCount;
+            }
+            // The original adds the value of the player's index eight times instead of all eight values once.
+            for (int j = 0; j < 8; j++) {
+                m_resultInfo->m_teamResultInfo[team].m_unk4.m_values[i] += m_resultInfo->m_playersResultInfo[i].m_unk25C.m_values[i];
+            }
+            m_resultInfo->m_teamResultInfo[team].m_isPlaying = 1;
+        }
+    }
+
+    int maxTeamRank = 0;
+    for (int i = 0; i < 3; i++) {
+        if (m_resultInfo->m_teamResultInfo[i].m_isPlaying) {
+            for (int j = 0; j < 3; j++) {
+                if (i != j && m_resultInfo->m_teamResultInfo[j].m_isPlaying) {
+                    if (m_resultInfo->m_teamResultInfo[i].m_unk0 < m_resultInfo->m_teamResultInfo[j].m_unk0) {
+                        m_resultInfo->m_teamResultInfo[i].m_rank++;
+                    }
+                }
+            }
+            maxTeamRank = maxTeamRank < m_resultInfo->m_teamResultInfo[i].m_rank ? m_resultInfo->m_teamResultInfo[i].m_rank : maxTeamRank;
+        }
+    }
+    m_resultInfo->m_unk12 = maxTeamRank;
+
+    int numWinnerTeams = 0;
+    for (int i = 0; i < 3; i++) {
+        if (m_resultInfo->m_teamResultInfo[i].m_isPlaying && m_resultInfo->m_teamResultInfo[i].m_rank == 0) {
+            (&m_resultInfo->m_unk1A)[numWinnerTeams++] = i;
+        }
+    }
+    m_resultInfo->m_unk10 = numWinnerTeams;
+
+    for (int i = 0; i < 3; i++) {
+        if (m_resultInfo->m_teamResultInfo[i].m_isPlaying) {
+            m_resultInfo->m_teamResultInfo[i].m_unk2D = m_resultInfo->m_teamResultInfo[i].m_rank;
+            for (int j = 0; j < 3; j++) {
+                if (m_resultInfo->m_teamResultInfo[j].m_isPlaying && i != j) {
+                    if (m_resultInfo->m_teamResultInfo[i].m_rank == m_resultInfo->m_teamResultInfo[j].m_rank) {
+                        if (m_resultInfo->m_teamResultInfo[i].m_unk4 < m_resultInfo->m_teamResultInfo[j].m_unk4.m_values) {
+                            m_resultInfo->m_teamResultInfo[i].m_unk2D++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 namespace jj_24BF80 {
 extern "C" double ceil(double x);
 
@@ -955,139 +1571,6 @@ extern "C" void fn_27_24BFA4(H* p) {
 // TODO: clean up, give variables real names
 namespace jj_24C498 {
 
-struct Stage_base { char pad[0x3c]; };
-class Stage : public Stage_base {
-public:
-    virtual void processDefault();
-    virtual void processBegin();
-    virtual void processAnim();
-    virtual void processUpdate();
-    virtual void processPreMapCorrection();
-    virtual void processMapCorrection();
-    virtual void processFixPosition();
-    virtual void processPreCollision();
-    virtual void processCollision();
-    virtual void processCatch();
-    virtual void processHit();
-    virtual void processCamera();
-    virtual void processFixCamera();
-    virtual void processEffect();
-    virtual void processGameProc();
-    virtual void processEnd();
-    virtual void renderPre();
-    virtual void renderOpa();
-    virtual void renderXlu();
-    virtual void processDebug();
-    virtual void renderDebug();
-    virtual void init();
-    virtual ~Stage();
-    virtual void createObj();
-    virtual void createObjPokeTrainer();
-    virtual void getPokeTrainerPointNum();
-    virtual void getPokeTrainerPointData();
-    virtual void getPokeTrainerPositionZ();
-    virtual void getPokeTrainerDrawLayer();
-    virtual void isAdventureStage();
-    virtual void getItemPac();
-    virtual void getItemGenPac();
-    virtual void getItemPacEnemyFigure();
-    virtual void getEnemyPac();
-    virtual void getAdvRadarData();
-    virtual void initializeStage();
-    virtual void closeStage();
-    virtual void renderDebugPositions();
-    virtual void loading();
-    virtual void process();
-    virtual void updateStagePositions();
-    virtual void debugCollision();
-    virtual void getAIRange();
-    virtual void getDefaultLightSetIndex();
-    virtual void getZoneLightSetIndex();
-    virtual void getScrollDir();
-    virtual void clearCameraParam();
-    virtual void initCameraParam();
-    virtual void startLoadLocalData();
-    virtual void isLoadLocalData();
-    virtual void entryLocalData();
-    virtual void removeLocalData();
-    virtual void appearanceFighterLocal();
-    virtual void getFighterStartPos();
-    virtual void getFighterReStartPos();
-    virtual void isReStartSamePoint();
-    virtual void getPokeTrainerStartPos();
-    virtual void getItemPosCount();
-    virtual void getItemPos();
-    virtual void getRandItemPos();
-    virtual void getKirifudaPos();
-    virtual void getKirifudaAngle();
-    virtual void getKirifudaScale();
-    virtual void getKirifudaModelType();
-    virtual void getPokeTrainerPosCount();
-    virtual void getPokeTrainerPos();
-    virtual void getFighterDeadEffectSizeRate();
-    virtual void getEnemyDeadEffectSizeRate();
-    virtual void getEnableZ();
-    virtual void getBgmID();
-    virtual void getBgmID_2();
-    virtual void getNowStepBgmID();
-    virtual void getBgmOptionID();
-    virtual void isBgmChange();
-    virtual void getBgmChangeID();
-    virtual void setBgmChange();
-    virtual void getBgmVolume();
-    virtual void getBgmPlayOffsetFrame();
-    virtual void isNextStepBgmEqualNowStepBgmFromFlag();
-    virtual void setFrameRuleTime();
-    virtual void getFrameRuleTime();
-    virtual void notifyTimmingGameStart();
-    virtual void isEnd();
-    virtual void isEventEnd();
-    virtual void enableDevil();
-    virtual void disableDevil();
-    virtual void isDevil();
-    virtual void setDevilScrool();
-    virtual void getLucarioFinalTechniquePosition();
-    virtual void startAppear();
-    virtual void setAppearKind();
-    virtual void endAppear();
-    virtual void getAppearTask();
-    virtual void forceStopAppear();
-    virtual void getFinalTechniqColor();
-    virtual void setMotionRatio();
-    virtual void saveMotionRatio();
-    virtual void restoreMotionRatio();
-    virtual void setMotionSubRatio();
-    virtual void saveMotionSubRatio();
-    virtual void restoreMotionSubRatio();
-    virtual void isCameraLocked();
-    virtual void isBossBattleMode();
-    virtual void isSimpleBossBattleMode();
-    virtual void isAppear();
-    virtual void isStartAppearTimming();
-    virtual void getMadeinAiData();
-    virtual void isBamperVector();
-    virtual void getBamperVector();
-    virtual void notifyEventInfoReady();
-    virtual void notifyEventInfoGo();
-    virtual void getDestroyBossParamCommon();
-    virtual void stAdventureEventGetItem();
-    virtual void setStageOutEffectInit();
-    virtual void setStageInEffectInit();
-    virtual void helperStarWarp();
-    virtual void initializeFighterAttackRatio();
-    virtual void startFighterEvent();
-    virtual void getZoneState();
-    virtual void getZonePos();
-    virtual void getMagmaHeight();
-    virtual void getAcidHeight();
-    virtual void getIteamDropStatus();
-    virtual void createWind2ndOnly();
-    virtual void getWind2ndOnlyData();
-    virtual void updateWind2ndOnly();
-    virtual void setVision(unsigned char);
-};
-
-extern Stage* g_Stage;
 extern "C" void setCenterState__8IfCenterFi(void*, int);
 extern "C" void stopGroup__9sndSystemFii(sndSystem*, void*, int);
 
@@ -1256,15 +1739,6 @@ void initCorpsRule__19stOperatorRuleMeleeFP13gmGlobalCorps(void* self, u8* data)
 
 // TODO: clean up, give variables real names
 namespace jj_24C91C {
-struct Data { unsigned char a; unsigned char b; };
-struct Base { char pad[0x3c]; };
-#define V(n) virtual void n();
-struct Obj : Base { V(a0)V(a1)V(a2)V(a3)V(a4)V(a5)V(a6)V(a7)V(a8)V(a9)
-V(b0)V(b1)V(b2)V(b3)V(b4)V(b5)V(b6)V(b7)V(b8)V(b9)
-V(c0)V(c1)V(c2)V(c3)V(c4)V(c5)V(c6)V(c7)V(c8)V(c9)
-V(d0)V(d1)V(d2)V(d3)V(d4)V(d5)V(d6) virtual Data* get(); };
-struct App { char pad[0xec]; unsigned flags; };
-struct Mgr { Obj* o[7]; };
 struct Self {
     char pad0[0xd4]; unsigned char en;
     char pad1[0x140-0xd5]; int v140[7];
@@ -1273,13 +1747,11 @@ struct Self {
     char pad4[0x1e1-0x1cc]; unsigned char flag;
     char pad5[0x1ec-0x1e2]; int cnt[7];
 };
-extern App* g_gfApplication;
-extern Mgr* g_stLoaderManager;
-extern "C" void fn_27_23E34C(Obj*);
+extern "C" void fn_27_23E34C(stLoaderPlayer*);
 extern "C" void fn_27_24CA7C(Self*, int);
 
 extern "C" int fn_27_24C91C(Self* s) {
-    if (s->en == 0 || (g_gfApplication->flags >> 27) != 0) return 0;
+    if (s->en == 0 || g_gfApplication->m_pauseState != 0) return 0;
     if (s->cur != 0 && s->cur <= s->lim) return 1;
     fn_27_24CA7C(s, 0);
     for (int i = s->start; i < 7; i++) {
@@ -1287,12 +1759,12 @@ extern "C" int fn_27_24C91C(Self* s) {
         if (c != 0 && c < 0x1869F) {
             s->cnt[i] = c + 1;
             if (s->flag != 0 && s->cnt[i] == s->v140[i] + 10) {
-                Obj* o = g_stLoaderManager->o[i];
+                stLoaderPlayer* o = g_stLoaderManager->m_loaderPlayers[i];
                 if (o != 0) {
-                    Data* d = o->get();
-                    if (d->a < 0x2e || d->a > 0x31) {
-                        if (d->b != 3) {
-                            d->b = 3;
+                    gmPlayerInitData* d = o->getWatchPlayerInitData();
+                    if (d->m_characterKind < 0x2e || d->m_characterKind > 0x31) {
+                        if (d->m_state != 3) {
+                            d->m_state = 3;
                             s->v140[i] += s->cnt[i] + 0x3c;
                         }
                     } else fn_27_23E34C(o);
@@ -1461,59 +1933,6 @@ extern "C" s32 fn_27_24CBD8(Fn27Obj* self, u8* out1, u8* out2) {
 
 // TODO: clean up, give variables real names
 namespace jj_24CC58 {
-typedef unsigned char u8;
-
-struct Data {
-    u8 a;
-    u8 b;
-};
-
-struct Object_vptr_3c_base { char pad[0x3c]; };
-
-class Object_vptr_3c : public Object_vptr_3c_base {
-public:
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void processCamera();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void renderOpa();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot20();
-    virtual void init();
-    virtual void slot22();
-    virtual void slot23();
-    virtual void slot24();
-    virtual void slot25();
-    virtual void slot26();
-    virtual void slot27();
-    virtual void slot28();
-    virtual void slot29();
-    virtual void slot30();
-    virtual void slot31();
-    virtual void slot32();
-    virtual void slot33();
-    virtual void slot34();
-    virtual void slot35();
-    virtual void slot36();
-    virtual Data* slot37();
-};
-
-struct Mgr { Object_vptr_3c* o[7]; };
-
 struct Self {
     char pad0[0x140];
     int v140[7];
@@ -1527,11 +1946,9 @@ struct Self {
     int cnt[7];
 };
 
-extern Mgr* g_stLoaderManager;
-
-extern "C" int fn_27_24CC58(Self* self, unsigned int arg1, int arg2, Object_vptr_3c** outObj, int* outIdx, u8* outFlag) {
+extern "C" int fn_27_24CC58(Self* self, unsigned int arg1, int arg2, stLoaderPlayer** outObj, int* outIdx, u8* outFlag) {
     int i;
-    Object_vptr_3c* obj;
+    stLoaderPlayer* obj;
     if (self->flag != 0) {
         *outObj = 0;
         if (arg1 < 0x2e) {
@@ -1541,10 +1958,10 @@ extern "C" int fn_27_24CC58(Self* self, unsigned int arg1, int arg2, Object_vptr
         }
         while (i >= self->start) {
             if (self->v140[i] < self->cnt[i]) {
-                obj = g_stLoaderManager->o[i];
+                obj = g_stLoaderManager->m_loaderPlayers[i];
                 if (obj != 0) {
-                    Data* d = obj->slot37();
-                    if ((d->a >= 0x2e && d->a <= 0x31) || d->b == 3) {
+                    gmPlayerInitData* d = obj->getWatchPlayerInitData();
+                    if ((d->m_characterKind >= 0x2e && d->m_characterKind <= 0x31) || d->m_state == 3) {
                         *outObj = obj;
                         *outIdx = i;
                         *outFlag = 1;
@@ -1558,7 +1975,7 @@ extern "C" int fn_27_24CC58(Self* self, unsigned int arg1, int arg2, Object_vptr
         *outObj = 0;
         for (i = self->start; i < self->lim; i++) {
             if (self->v140[i] < self->cnt[i]) {
-                obj = g_stLoaderManager->o[i];
+                obj = g_stLoaderManager->m_loaderPlayers[i];
                 if (obj != 0) {
                     *outObj = obj;
                     *outIdx = i;
@@ -1681,7 +2098,7 @@ struct Menu {
     s32 f1e8;
 };
 
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 extern "C" int getFighterColorFileNo__6muMenuFii(int, int);
 
 extern "C" void fn_27_24CDE4(Menu* self, Object_vptr_3c* obj, s32 kind, s32 costume, s32 arg4, s32 flag)
@@ -1692,7 +2109,7 @@ extern "C" void fn_27_24CDE4(Menu* self, Object_vptr_3c* obj, s32 kind, s32 cost
     r->f02 = (u8)arg4;
     r->f0b = 1;
 
-    s32 m = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    s32 m = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     s32 color;
     if (m == 0x28) {
         color = 0;
@@ -1752,7 +2169,7 @@ u8 getMyAID__7NetworkFv();
 int getPlayerLive__19muWifiInterfaceTaskFi(void*, int);
 void setFighterOperationType__9ftManagerFiSc(ftManager*, int, int);
 void setFighterOperationCpuType__9ftManagerFii(ftManager*, int, u8);
-void setCpuRank__5aiMgrFiSc(void*, int, u8);
+void setCpuRank__5aiMgrFii(void*, int, u8);
 void setSyncCommand__13ipKeyRecorderFUli(void*, u8, u16);
 }
 struct Flags { u8 a : 5; u8 b : 1; u8 c : 2; };
@@ -1771,7 +2188,7 @@ inline int handleEntry(u8* ent, u8* self, int i) {
         if (act != -1) {
             setFighterOperationType__9ftManagerFiSc(g_ftManager, act, 1);
             setFighterOperationCpuType__9ftManagerFii(g_ftManager, act, ent[0xB6]);
-            setCpuRank__5aiMgrFiSc(g_aiMgr, i, ent[0xB7]);
+            setCpuRank__5aiMgrFii(g_aiMgr, i, ent[0xB7]);
         }
     } else {
         ent[0x99] = 3;
@@ -2085,12 +2502,7 @@ public:
 extern "C" {
 extern f32 lbl_27_rodata_4028;
 extern s32 lbl_27_data_4F050[];
-void setStockCount__7ftOwnerFi(void* owner, s32 arg);
 void sharePlayerStock__6IfMngrFii(void* ifMngr, u8 a, u8 b);
-s32 getEntryId__9ftManagerFi(void* mgr, s32 playerNo);
-s32 isValidEntryId__9ftManagerFi(void* mgr, s32 entryId);
-void* getOwner__9ftManagerFi(void* mgr, s32 entryId);
-s32 getStockCount__7ftOwnerFv(void* owner);
 }
 
 extern "C" void fn_27_24D9D8(char* self) {
@@ -2172,16 +2584,16 @@ extern "C" void fn_27_24D9D8(char* self) {
                                     }
                                     if (bestPtr != 0) {
                                         g_sndSystem->playSE((SndID)0x1FD1, *(s32*)(self + 0xAC), 0, 0, -1);
-                                        s32 entry = getEntryId__9ftManagerFi(g_ftManager, bestJ);
-                                        if (isValidEntryId__9ftManagerFi(g_ftManager, entry) != 0) {
-                                            void* owner1 = getOwner__9ftManagerFi(g_ftManager, entry);
-                                            s32 stocks = getStockCount__7ftOwnerFv(owner1);
+                                        int entry = g_ftManager->getEntryId(bestJ);
+                                        if (g_ftManager->isValidEntryId(entry)) {
+                                            ftOwner* owner1 = g_ftManager->getOwner(entry);
+                                            int stocks = owner1->getStockCount();
                                             if (stocks > 1) {
-                                                s32 entry2 = getEntryId__9ftManagerFi(g_ftManager, i);
-                                                if (isValidEntryId__9ftManagerFi(g_ftManager, entry2) != 0) {
-                                                    void* owner2 = getOwner__9ftManagerFi(g_ftManager, entry2);
-                                                    setStockCount__7ftOwnerFi(owner2, 1);
-                                                    setStockCount__7ftOwnerFi(owner1, stocks - 1);
+                                                int entry2 = g_ftManager->getEntryId(i);
+                                                if (g_ftManager->isValidEntryId(entry2)) {
+                                                    ftOwner* owner2 = g_ftManager->getOwner(entry2);
+                                                    owner2->setStockCount(1);
+                                                    owner1->setStockCount(stocks - 1);
                                                     *(f32*)(*(char**)(objp + 0x58) + 0x48) = zero;
                                                     ((SlotTask*)*(char**)(objp + 0x58))->slot23();
                                                     if (g_IfMngr != 0) {

@@ -78,9 +78,9 @@ public:
 #define WN_SHARED_ARRAYS_1
 #define WN_FOX_LAND_MASTER_FIGHTER_TU
 #include <wn/wn_module_accesser_builder.h>
-#include <wn/wolf/wn_wolf_illusion.h>
-#include <wn/wolf/wn_wolf_blaster_bullet.h>
 #include <wn/wolf/wn_wolf_blaster.h>
+#include <wn/wolf/wn_wolf_blaster_bullet.h>
+#include <wn/wolf/wn_wolf_illusion.h>
 #include <wn/fox/wn_fox_land_master.h>
 
 // The pools and the mediator under the original's names (RTTI): one soInstancePool level per article id (0 blaster,
@@ -90,19 +90,6 @@ typedef soInstancePoolInfo<wnWolfBlaster, 1, wnInstanceHolder, soIntToType<0> > 
 typedef soInstancePoolInfo<wnWolfBlasterBullet, 5, wnInstanceHolder, soIntToType<1> > ftWolfBulletInfo;
 typedef soInstancePoolInfo<wnWolfIllusion, 2, wnInstanceHolder, soIntToType<2> > ftWolfIllusionInfo;
 typedef soInstancePoolInfo<wnFoxLandMaster, 1, wnInstanceHolder, soIntToType<3> > ftWolfLandMasterInfo;
-WN_INSTANCE_POOL_SUB_END(wnWolfBlaster, 0, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfBlaster, 1, 0, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB_END(wnWolfBlasterBullet, 1, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfBlasterBullet, 1, 1, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfBlasterBullet, 2, 1, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfBlasterBullet, 3, 1, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfBlasterBullet, 4, 1, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfBlasterBullet, 5, 1, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB_END(wnWolfIllusion, 2, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfIllusion, 1, 2, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnWolfIllusion, 2, 2, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB_END(wnFoxLandMaster, 3, ftWolfArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFoxLandMaster, 1, 3, ftWolfArticleKindInfo)
 typedef soTypeList<ftWolfLandMasterInfo, soTypeListNullType> ftWolfArticleList3;
 typedef soTypeList<ftWolfIllusionInfo, ftWolfArticleList3> ftWolfArticleList2;
 typedef soTypeList<ftWolfBulletInfo, ftWolfArticleList2> ftWolfArticleList1;
@@ -127,24 +114,41 @@ typedef soTypeList<ftWolfArticleAssignment, soTypeList<ftWolfArticleAssignment, 
 template <class PoolList, class AssignmentList, class KindInfo, class Extra>
 class soArticleMediatorImpl;
 
-template <>
-class soArticleMediatorImpl<ftWolfArticleList, ftWolfArticleAssignmentList, ftWolfArticleKindInfo, soTypeListNullType>
-    : public soArticleMediator {
+// The Landmaster (wn/fox/wn_fox_land_master.h) defines the class template for its own shell pool; Wolf's mediator is the
+// form for his article list. BYTES: it stays a template, so that its members come out in the template sweep.
+template <class AssignmentList, class KindInfo, class Extra>
+class soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra> : public soArticleMediator {
+public:
+    // Public: the slot functions (wnArticleSlot*, wn/wn_article_pool.h) read the pool chain, and MWCC does not take
+    // WN_ARTICLE_SLOT_FRIENDS in a class template.
     ftWolfBlasterPool m_pools;
+private:
     u8 m_autoRecycle;
-    // The slot members (wnArticleSlot*, wn/wn_article_pool.h) read the pool chain.
-    WN_ARTICLE_SLOT_FRIENDS
 public:
     soArticleMediatorImpl(soModuleAccesser* acc) : soArticleMediator(acc), m_pools(acc), m_autoRecycle(false) { }
-    virtual ~soArticleMediatorImpl();
+    virtual ~soArticleMediatorImpl() { }
+    // Declared in the order of their code (the vtable order comes from the bases).
+    // BYTES, link order: member templates; MWCC emits the pools' weak lookups innermost level first through them.
+    template <class Pool>
+    bool isGeneratableSlot(const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotIsGeneratable<Pool>(this, slot, level);
+    }
+    template <class Pool>
+    s32 getActiveNumSlot(const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotActiveNum<Pool, wnArticleSlotCounter>(this, slot, level);
+    }
+    template <class W>
+    bool shootSlot(soArticle* article, const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotShoot<W>(article, slot, level);
+    }
     virtual soArticle* generate(s32 articleId, soModuleAccesser* acc);
+    virtual bool isGeneratable(soModuleAccesser* acc, s32 articleId);
+    virtual s32 getActiveNum(soModuleAccesser* acc, s32 articleId);
+    virtual s32 getGenerateMaxNum(s32 articleId);
     virtual bool shoot(soModuleAccesser* acc, soArticle* article);
+    virtual void deactivate();
     virtual s32 getMediateNum();
     virtual void setAutoRecycle(bool enabled);
-    virtual void deactivate();
-    virtual s32 getGenerateMaxNum(s32 articleId);
-    virtual s32 getActiveNum(soModuleAccesser* acc, s32 articleId);
-    virtual bool isGeneratable(soModuleAccesser* acc, s32 articleId);
 };
 typedef soArticleMediatorImpl<ftWolfArticleList, ftWolfArticleAssignmentList, ftWolfArticleKindInfo, soTypeListNullType>
     ftWolfArticleMediator;

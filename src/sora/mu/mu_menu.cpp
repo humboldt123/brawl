@@ -91,8 +91,8 @@ public:
     static int exchangeSrStageKindToMuStageKind(int, int, int);
     static float getStageFrameNo(int, int, int);
     static int exchangeMuStageKindToMsgID(int, int, int);
-    static int exchangeGmCharacterKind2MuSelchkind(int, int, int);
-    static int exchangeMuSelchkind2GmCharacterKind(int, int, int);
+    static int exchangeGmCharacterKind2MuSelchkind(int);
+    static int exchangeMuSelchkind2GmCharacterKind(int);
     static int exchangeMuSelchkind2MuStockchkind(int);
     static int exchangeMuSelchkind2MuStockchkind(int, int, int);
     static int exchangeSelchkind2SelCharVoice(int);
@@ -102,14 +102,14 @@ public:
     static int getNumCharColor(int charKind, int, int);
     static int getCharColor(int charKind, int costume, int);
     static int getFighterColorFileNo(int charKind, int costume);
-    static int getCharColorNo(int charKind, int fileNo, int);
+    static int getCharColorNo(int charKind, int fileNo);
     static bool isCharLargeSize(int charKind, int, int);
     static int getCpLevelMessageId(int cpLevel, int, int);
     static const char* exchangeMuStockchkind2MuCharName(int);
     static void startRumbleController(int, int, int);
     static int loadMenuSound();
     static bool isLoadFinishMenuSound();
-    static void freeMenuSound(int, int, int);
+    static void freeMenuSound();
 };
 
 int muMenu::exchangeMuCharKindToGmCharacterKind(int muCharKind, int, int) {
@@ -255,7 +255,7 @@ extern "C" int fn_800AF6F0(int idx) {
     return lbl_804556D8[idx].unk4;
 }
 
-int muMenu::exchangeGmCharacterKind2MuSelchkind(int gmCharacterKind, int, int) {
+int muMenu::exchangeGmCharacterKind2MuSelchkind(int gmCharacterKind) {
     int i;
     for (i = 0; i < 40; i++) {
         if (gmCharacterKind == lbl_80455458[i].gmCharacterKind || gmCharacterKind == lbl_80455458[i].gmCharacterKind2) {
@@ -265,7 +265,7 @@ int muMenu::exchangeGmCharacterKind2MuSelchkind(int gmCharacterKind, int, int) {
     return i;
 }
 
-int muMenu::exchangeMuSelchkind2GmCharacterKind(int selchkind, int, int) {
+int muMenu::exchangeMuSelchkind2GmCharacterKind(int selchkind) {
     u32 kind = lbl_80455458[selchkind].gmCharacterKind;
     if (kind == 0xFF) {
         kind = 0x3E;
@@ -321,7 +321,7 @@ int muMenu::getFighterColorFileNo(int charKind, int costume) {
     return c[1];
 }
 
-int muMenu::getCharColorNo(int charKind, int colorNo, int) {
+int muMenu::getCharColorNo(int charKind, int colorNo) {
     const muCharColorInfo* info = &lbl_80455458[charKind];
     int n = getNumCharColor(charKind, 0, 0);
     for (int i = 0; i < n; i++) {
@@ -391,5 +391,5 @@ bool muMenu::isLoadFinishMenuSound() {
     return true;
 }
 
-void muMenu::freeMenuSound(int, int, int) {
+void muMenu::freeMenuSound() {
 }

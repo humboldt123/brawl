@@ -173,14 +173,27 @@ void grCollision::setDisableForce() {
     }
 }
 
+// HYPOTHESIS: inline accessors; setJointStatus and searchJoint reload these fields as calls through accessors would.
+static inline bool isCollisionEnabled(const grCollision* collision) {
+    return collision->m_isEnabled;
+}
+
+static inline grCollisionJoint* getJointAt(const grCollision* collision, u32 index) {
+    return &collision->m_joints[index];
+}
+
+static inline bool isJointOn(const grCollisionJoint* joint) {
+    return joint->m_0x54_6;
+}
+
 void grCollision::setJointStatus(bool enable, Ground* ground) {
-    if (enable && !m_isEnabled) {
+    if (enable && !isCollisionEnabled(this)) {
         m_enablePending = true;
         m_disablePending = false;
     }
     for (u32 i = 0; i < m_jointLen; i++) {
-        grCollisionJoint* joint = &m_joints[i];
-        if (joint->m_0x56_7 != true && joint->m_ground == ground && enable != joint->m_0x54_6) {
+        grCollisionJoint* joint = getJointAt(this, i);
+        if (joint->m_0x56_7 != true && joint->m_ground == ground && enable != isJointOn(joint)) {
             if (enable) {
                 joint->m_0x54_5 = true;
             } else {
@@ -197,9 +210,8 @@ void grCollision::setJointAILowPriority(bool lowPriority) {
 }
 
 grCollisionJoint* grCollision::searchJoint(Ground* ground, u16 modelIndex, u16 nodeIndex) {
-    grCollisionJoint* joint;
     for (u32 i = 0; i < m_jointLen; i++) {
-        joint = &m_joints[i];
+        grCollisionJoint* joint = getJointAt(this, i);
         if (joint->m_ground == ground && joint->_0x4E == modelIndex && joint->m_nodeIndex == nodeIndex) {
             return joint;
         }
@@ -624,7 +636,7 @@ grCollisionLine* grCollision::getLine(u16 index) {
     return lineAt(m_lines, index);
 }
 
-grCollisionLine* grCollision::getLine1(u16 index) {
+grCollisionLine* grCollision::getLine1(u32 index) {
     return lineAt(m_lines, index);
 }
 
@@ -786,10 +798,16 @@ void grCollision::calcLineVector(grCollisionLineWork* work, const Vec2f& pos, Ve
 }
 
 void grCollision::initWorkVtxPos(u16 index, Vec2f* pos) {
+    float y; // MATCH-ONLY: y declared first and *pos read once, to reproduce the original load order.
+    float x;
+    x = pos->m_x;
+    y = pos->m_y;
     grCollVtxPair* pair = &((grCollVtxPair*)m_vtxPositions)[index];
-    pair->prev = *pos;
+    pair->prev.m_x = x;
+    pair->prev.m_y = y;
     pair = &((grCollVtxPair*)m_vtxPositions)[index];
-    pair->pos = *pos;
+    pair->pos.m_x = x;
+    pair->pos.m_y = y;
 }
 
 void grCollision::setWorkVtxPos(u16 index, Vec2f* pos) {

@@ -91,8 +91,10 @@ public:
 #endif
         ;
     virtual void resetEnergy(int, const Vec2f&, const Vec3f&, soModuleAccesser* moduleAccesser);
+#ifndef FT_LINK_ORDER
     virtual void clearSpeed();
     virtual void clearRotSpeed();
+#endif
     virtual void mulSpeed(Vec3f* speed);
     virtual void mulAccel(Vec3f* accel);
     virtual void reflectSpeed(const Vec3f& speed);
@@ -101,6 +103,12 @@ public:
     virtual void offConsiderGroundFriction();
     virtual ~soKineticEnergyNormal() { }
     virtual void init();
+#ifdef FT_LINK_ORDER
+    // Opt-in: the two overriders after init. BYTES, link order: the weak copies come out in reverse declaration order (the
+    // vtable slots come from soKineticEnergy and do not move).
+    virtual void clearSpeed();
+    virtual void clearRotSpeed();
+#endif
 
     void setBrake(Vec2f* brake);
     void setStableSpeed(Vec2f* speed); // HYPOTHESIS: sets the target speed (m_speedTarget); weak in the fighter RELs

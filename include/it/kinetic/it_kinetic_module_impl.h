@@ -90,28 +90,39 @@ class itKineticModuleImpl : public soKineticModuleImpl, public soStatusEventObse
 
 public:
     // HYPOTHESIS: public, the Green Shell customizer calls it.
-    // HYPOTHESIS: parameter types follow the uses in the code (the map gives none); brake is passed by value.
-    void setAIRotEnergy(Vec3f* rot, Vec3f brake, soModuleAccesser* moduleAccesser);
-    // HYPOTHESIS: placeholder member (no map name): the motion energy follows the translation of the animation.
-    void fn_27_2B6AE8(soModuleAccesser* moduleAccesser);
+    // HYPOTHESIS: parameter types follow the uses in the code (the map gives none).
+    void setAIRotEnergy(Vec3f* rot, Vec3f* brake, soModuleAccesser* moduleAccesser);
+    // Map name, HYPOTHESIS: signature. The motion energy follows the translation of the animation.
+    void updateEnergyMotion(soModuleAccesser* moduleAccesser);
+    // Map name, HYPOTHESIS: signature. Turns the speed into the one after the bounce and returns the touch
+    // flags it bounced on (0 when it did not).
+    int reflectSpeedBound(soModuleAccesser* moduleAccesser, Vec2f* speed, int boundKind, bool isRolling);
+    // Map names, HYPOTHESIS: signatures. The parts of updateEnergy: the AI move, the normal motion and the
+    // rolling motion.
+    void updateAi(soModuleAccesser* moduleAccesser);
+    void updateNormal(soModuleAccesser* moduleAccesser);
+    void updateRolling(soModuleAccesser* moduleAccesser);
 #else
     char _0x38[4];
     itParam::KineticFlag m_kineticFlag;
     char _0x40[0x2EC];
+#endif
+#ifdef IT_CUSTOMIZER_BOOL_HOOKS
+    friend class BaseItem; // HYPOTHESIS: BaseItem::reset stores the kinetic flags itself
 #endif
 
 public:
 #ifdef IT_KINETIC_MODULE_IMPL_FULL
     itKineticModuleImpl(soModuleAccesser* moduleAccesser);
 #endif
-    // HYPOTHESIS: placeholder member (no map name); it stores five vectors into the AI move energy at 0x130.
-    void fn_27_2B986C(Vec3f* a, Vec3f* b, Vec3f* c, Vec3f* d, Vec3f* e, soModuleAccesser* moduleAccesser);
+    // Map name, HYPOTHESIS: signature. It stores five vectors into the AI move energy at 0x130.
+    void setAIMoveEnergy(Vec3f* speed, Vec3f* limit, Vec3f* stableSpeed, Vec3f* accel, Vec3f* brake, soModuleAccesser* moduleAccesser);
     // HYPOTHESIS: name and parameters from itValueAccesser::getVariableFloatCore (Var_Float 1024), which reads the slope angle under the item.
     float getSlopeAngle(soModuleAccesser* moduleAccesser, int attribute);
     using soKineticModuleImpl::addSpeed;
     virtual void addSpeed(Vec3f* speed, soModuleAccesser* moduleAccesser);
     // HYPOTHESIS: the argument is the item's task-related int at +0x60 (only BaseItem::updateLifeTime calls it).
-    bool isTouchDown(int);
+    bool isTouchDown(soModuleAccesser* moduleAccesser);
     // HYPOTHESIS: refreshes the on-ground flag of the kinetic energies (called from BaseItem::processFixPosition).
     void updateGroundFlag(soModuleAccesser* moduleAccesser, bool unk);
     virtual void activate();
@@ -121,15 +132,18 @@ public:
     virtual Vec3f getSumRotation(soKineticEnergy::AttributeFlag);
     virtual void mulSpeed(Vec3f* speed, soKineticEnergy::AttributeFlag);
     virtual void changeKinetic(int kineticType, soModuleAccesser* moduleAccesser);
+#ifndef IT_KINETIC_MODULE_IMPL_FULL // not in the original vtable; the other units keep it as the filler of slot 0xAC
     virtual void addSpeed(soKineticEnergy::AttributeFlag attr, soModuleAccesser* moduleAccesser);
+#endif
     virtual void addSpeedOutside(soKineticEnergy::OutsideType, Vec3f* speed);
 
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
     virtual bool isObserv(char unk1);
 
-    // SHADOW of BrawlHeaders: onDebugRender is not a new slot of the item kinetic module (onProcessMapCorrection is at
-    // vtable +0xB0, addSpeed at +0xBC in BaseItem::processMapCorrection / addSpeed).
-    // virtual void onDebugRender(Vec2f*, Vec2f*);
+    // onProcessMapCorrection is at vtable +0xB0, addSpeed at +0xBC (BaseItem::processMapCorrection / addSpeed).
+#ifdef IT_KINETIC_MODULE_IMPL_FULL
+    virtual void onDebugRender(Vec2f* pos, Vec2f* charSize); // vtable +0xAC
+#endif
     virtual void onProcessMapCorrection(soModuleAccesser* moduleAccesser);
     virtual void addRotation(const Vec3f* rot, soModuleAccesser* moduleAccesser);
     virtual void clearRotation();

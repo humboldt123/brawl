@@ -20,9 +20,28 @@ public:
     char _0x54[2];
     u8 m_56;
     u8 m_mode; // a Mode; a plain byte: the native code reads it with lbz
+#ifdef SC_MELEE_FULL
+    u8 m_58;
+    char _0x59;
+#else
     char _0x58[2];
+#endif
     u8 m_characterKind; // a gmCharacterKind; a plain byte: the native code reads it with lbz
+#ifdef SC_MELEE_FULL
+    u8 m_colorFileNo; // 0x5B: a plain byte like m_characterKind
+    char _0x5c;
+    bool m_5d_7 : 1; // 0x5D
+    bool m_5d_6 : 1; // HYPOTHESIS: scMelee::start sets it, process clears it for the players of other consoles
+    bool m_5d_5 : 1;
+    bool m_5d_4 : 1;
+    bool m_5d_3 : 1;
+    bool m_5d_2 : 1;
+    bool m_5d_1 : 1;
+    bool m_5d_0 : 1;
+    char _0x5e[2];
+#else
     char _0x5b[5];
+#endif
 
     // HYPOTHESIS: the player id type follows m_playerId.
     stLoaderPlayer(u32 playerId);

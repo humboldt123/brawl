@@ -272,7 +272,7 @@ void soItemManageModuleNull::bornItem(u32 index) {  }
 void soItemManageModuleNull::warpItem(Vec3f* pos, u32 index) {  }
 void soItemManageModuleNull::dropItem(float, float, u32 index) {  }
 void soItemManageModuleNull::throwItem(float angle, float speed, float power, u32 index) {  }
-void soItemManageModuleNull::throwItem(float angle, float speed, float power, Vec2f* pos, u32 index) {  }
+void soItemManageModuleNull::throwItem(float angle, float speed, float power, Vec3f* offset, u32 index) {  }
 void soItemManageModuleNull::removeAll() {  }
 bool soItemManageModuleNull::removeItem(BaseItem*) { return false; }
 void soItemManageModuleNull::removeItem(u32 index) {  }
@@ -359,7 +359,7 @@ bool soModelModuleNull::isEnvMap() { return false; }
 bool soModelModuleNull::isAddEnvMapMat() { return false; }
 void soModelModuleNull::setVirtualNodeUpdate(u32 virtualNodeIndex, bool) {  }
 void soModelModuleNull::initVirtualNode(int, u32, u32, void*, Matrix*) {  }
-void soModelModuleNull::changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFile) {  }
+void soModelModuleNull::changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFileData*) {  }
 void soModelModuleNull::setNodeVisibility(u32 nodeId, bool visibility) {  }
 void soModelModuleNull::setNodeVisibility(u32 nodeId, bool visibility, bool) {  }
 void soModelModuleNull::setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility) {  }
@@ -425,7 +425,7 @@ void soModelModuleNull::begin(bool) {  }
 void soModelModuleNull::activate() {  }
 void soModelModuleNull::deactivate() {  }
 void soModelModuleNull::destructInstance() {  }
-void soModelModuleNull::constructInstance(gfSceneRoot::LayerType, u32 flags, bool, s8, nw4r::g3d::ResFile, const char*, const char*, s16 mdlResId, void*, u8 loupeNo, int priorityDrawXlu) {  }
+void soModelModuleNull::constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void*, const char*, const char*, u32 mdlResId, void*, u8 loupeNo, int priorityDrawXlu) {  }
 
 bool soShadowModuleNull::isDispProjection() { return false; }
 void soShadowModuleNull::setIgnoreMode(int) {  }
@@ -871,7 +871,7 @@ soMotionModuleNull::~soMotionModuleNull() { }
 
 
 // soVisibilityModuleNull
-bool soVisibilityModuleNull::isVisible() { return false; }
+bool soVisibilityModuleNull::isVisible() const { return false; }
 u8 soVisibilityModuleNull::getWhole() { return 0; }
 void soVisibilityModuleNull::setWhole(u8) { }
 int soVisibilityModuleNull::get(u32) { return 0; }
@@ -929,7 +929,7 @@ soShakeModuleNull::~soShakeModuleNull() { }
 
 // soStopModuleNull
 void soStopModuleNull::setHitStopFrameFix(s32) { }
-void soStopModuleNull::setHitStopFrame(u32, int) { }
+void soStopModuleNull::setHitStopFrame(u32, bool) { }
 s32 soStopModuleNull::getHitStopRealFrame() { return 0; }
 s32 soStopModuleNull::getHitStopFrame() { return 0; }
 void soStopModuleNull::update() { }
@@ -1035,7 +1035,7 @@ void soDamageModuleNull::addDamage(float, u32) { }
 bool soDamageModuleNull::setForceDamage(StageObject*, const char*, u32, u32, bool, bool) { return false; }
 bool soDamageModuleNull::setForceDamage(StageObject*, int, u32, u32, bool, bool) { return false; }
 bool soDamageModuleNull::setForceDamage(StageObject*, Vec3f*, u32, u32, bool, bool) { return false; }
-float soDamageModuleNull::getDamageLr(float, float, void*, void*, int, int) { return -1.0f; }
+float soDamageModuleNull::getDamageLr(float, float, soCollisionAttackModule*, const soCollisionAttackData*, int, bool) { return -1.0f; }
 bool soDamageModuleNull::check(bool) { return false; }
 void soDamageModuleNull::storeDamage(soDamage*, float) { }
 void soDamageModuleNull::setInfo() { }
@@ -1134,7 +1134,7 @@ void soCollisionHitModuleNull::renderDebug() { }
 Vec3f soCollisionHitModuleNull::getCenterPos(u16, u32) { return Vec3f(0.0f, 0.0f, 0.0f); }
 float soCollisionHitModuleNull::getPosX(u32) { return 0.0f; }
 void soCollisionHitModuleNull::setPosX(float, u32) { }
-void soCollisionHitModuleNull::setReactionFrame(short) { }
+void soCollisionHitModuleNull::setReactionFrame(int) { }
 int soCollisionHitModuleNull::getReactionFrame() { return 0; }
 bool soCollisionHitModuleNull::isReactionFrame() { return false; }
 u32 soCollisionHitModuleNull::getGroupNum() { return 0; }
@@ -1521,7 +1521,7 @@ void soCameraModuleNull::reqQuake(QuakeKind, Vec3f*) { }
 void soCameraModuleNull::reqQuake(QuakeKind, soModuleAccesser*) { }
 void soCameraModuleNull::setQuake(bool) { }
 void soCameraModuleNull::zoomOut() { }
-void soCameraModuleNull::zoomIn(short, u32, Vec2f*, float) { }
+void soCameraModuleNull::zoomIn(int, u32, Vec2f, float) { }
 void soCameraModuleNull::unRegistCamera(u32) { }
 void soCameraModuleNull::addCameraRangeZoom(float, u32) { }
 void soCameraModuleNull::addCameraRangeRect(Rect2D*, u32) { }
@@ -1774,10 +1774,10 @@ u32 soArticle::getFounderTaskId() { return -1; }
 int soArticle::getOwnerDeactiveTreatType() { return 0; }
 void soArticle::deactivateDescendantForce() { }
 void soArticle::setSituationKind(SituationKind) { }
-void soArticle::action(int) { }
+void soArticle::action(int, float) { }
 void soArticle::set2nd(u8) { }
-void soArticle::setVisibility(int, u8) { }
-void soArticle::setVisibilityWhole(u8) { }
+void soArticle::setVisibility(int, int) { }
+void soArticle::setVisibilityWhole(bool) { }
 void soArticle::changeStatus(int) { }
 void soArticle::setRate(float) { }
 void soArticle::setFrame(float) { }

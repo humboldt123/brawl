@@ -1,3 +1,4 @@
+#define MU_WIFI_NETCOND_OUTLINE // the constructor calls NtBase::isNetCondOnline out of line
 #include <ip/ip_switch.h>
 #include <mu/wifi/mu_wifi_interface.h>
 #include <nt/network.h>
@@ -8,42 +9,22 @@
 #include <ip/ip_network_producer.h>
 
 extern "C" {
+void fn_8013FDD4(NetworkUserData* data);
 // HYPOTHESIS: muWifiInterfaceTask::getNetworkError (map name), the error code with its detail.
 int fn_800CBCB0(muWifiInterfaceTask* task, int* detail);
+// HYPOTHESIS: not a static member in the original: the call below passes the task (mu_wifi_interface.h declares it static).
+int testSendAIDInfoDone__19muWifiInterfaceTaskFv(muWifiInterfaceTask* task);
 }
+
+inline void netReport(const char* fmt, ...) __attribute__((never_inline));
+
+// The marker of a coroutine that has not started yet.
+#pragma explicit_zero_data on
+static u32 sNoTag = 0;
+#pragma explicit_zero_data reset
 
 // HYPOTHESIS: the operator that receives the network stop and exit callbacks.
 static stOperatorNetwork* unk_bss_operator;
-
-stOperatorNetwork::~stOperatorNetwork() {
-}
-
-bool NtBase::isNetCondOnline() {
-    return gUnk805a03d8 >= 3 && gUnk805a03d8 <= 6;
-}
-
-void netReport(const char* fmt, ...) {
-}
-
-extern int lbl_27_data_52B78;
-extern char lbl_27_data_52E10[0x28];
-
-void stOperatorNetworkMelee::setPrepareLoadStageComplete() {
-    unk6C = lbl_27_data_52B78;
-    unk70 = 0;
-    if (m_isOnline) {
-        muWifiInterfaceTask* task = g_muWifiInterfaceTask;
-        u8 aid = Network::getMyAID();
-        if (aid == 0xFF) {
-            aid = 4;
-        }
-        task->m_aidInfos[aid].unk56_b6 = true;
-        netReport(lbl_27_data_52E10);
-        task->sendAIDInfo(false, 0xFE);
-        ipNetworkProducer* producer = ipNetworkProducer::getInstance();
-        producer->unk0 = 0;
-    }
-}
 
 void stNetworkOperatorStopCallback(u16 frame, u8 result) {
     if (unk_bss_operator != NULL) {
@@ -55,6 +36,42 @@ void stNetworkOperatorAbortCallback(u8 aid, u16 frame, u8 result) {
     if (unk_bss_operator != NULL) {
         unk_bss_operator->abortControllerCompleteCallback(aid, result);
     }
+}
+
+stOperatorNetworkMelee::stOperatorNetworkMelee()
+    : stOperatorNetwork("stOperatorNetworkMelee"), unk48(false), m_isOnline(false), unk4A(false), unk4B(false),
+      m_isError(false), m_isNoContest(false), m_errorValue(0), unk54(0), unk58(0), unk5C(0), unk60(0), unk64(0), unk68(0) {
+    m_sequence.m_tag = sNoTag;
+    m_sequence.m_line = 0;
+    unk48 = &g_Network != NULL && g_muWifiInterfaceTask != NULL;
+    m_isOnline = unk48 && NtBase::isNetCondOnline();
+    m_sequence.m_tag = sNoTag;
+    m_sequence.m_line = 0;
+    unk_bss_operator = NULL;
+    unk2C_b1 = false;
+}
+
+inline stOperatorNetwork::~stOperatorNetwork() {
+}
+
+inline s32 NtBase::isNetCondOnline() {
+    return gUnk805a03d8 >= 3 && gUnk805a03d8 <= 6;
+}
+
+stOperatorNetworkMelee::~stOperatorNetworkMelee() {
+    unk_bss_operator = NULL;
+    if (&g_Network != NULL) {
+        NtShared::ntSetStopCallback(NULL);
+        NtShared::ntSetExitCallback(NULL);
+    }
+}
+
+inline void NtShared::ntSetStopCallback(ntStopCallback_t cb) {
+    NtStopCallback = cb;
+}
+
+inline void NtShared::ntSetExitCallback(ntExitCallback_t cb) {
+    NtExitCallback = cb;
 }
 
 void stOperatorNetworkMelee::processBegin() {
@@ -82,12 +99,62 @@ void stOperatorNetworkMelee::checkNoContest() {
     }
 }
 
-void stOperatorNetworkMelee::setNullPadForNetworkOut(bool isNull) {
-    ipSwitch::getInstance()->m_flags.nullNetworkOutput = isNull;
+// HYPOTHESIS: an inline member of muWifiInterfaceTask in the original (the counterpart of clearPrepareLoadStage): its string
+// comes after the data of the whole unit.
+inline void setPrepareLoadStage(muWifiInterfaceTask* task) {
+    u8 aid = Network::getMyAID();
+    if (aid == 0xFF) {
+        aid = 4;
+    }
+    task->m_aidInfos[aid].unk56_b6 = true;
+    netReport("ステージ準備完了の通知をしました。\n");
+    task->sendAIDInfo(false, 0xFE);
 }
 
-bool NtBase::isParent() {
-    return lbl_8059E742 == lbl_8059E745 && lbl_8059E742 != 0xFF;
+void stOperatorNetworkMelee::setPrepareLoadStageComplete() {
+    m_sequence.m_tag = sNoTag;
+    m_sequence.m_line = 0;
+    if (m_isOnline) {
+        setPrepareLoadStage(g_muWifiInterfaceTask);
+        ipNetworkProducer* producer = ipNetworkProducer::getInstance();
+        producer->unk0 = 0;
+    }
+}
+
+inline void netReport(const char* fmt, ...) {
+}
+
+ST_OPERATOR_TAG(152);
+ST_OPERATOR_TAG(156);
+ST_OPERATOR_TAG(161);
+ST_OPERATOR_LAST_TAG(166);
+
+// Waits until every console has reported that its stage is loaded and the own report is sent. The function is a coroutine:
+// each resume point is a "case" in the middle of it.
+bool stOperatorNetworkMelee::isPreparedLoadStageEveryone() {
+    if (m_isOnline) {
+        switch (m_sequence.m_line) {
+        case 0:
+            ST_OPERATOR_SAVE(m_sequence, 152);
+            // FALL-THROUGH
+        case 152:
+            while (!g_muWifiInterfaceTask->isPreparedLoadAllStage()) {
+                ST_OPERATOR_SAVE(m_sequence, 156);
+                goto suspend;
+        case 156:;
+            }
+            while (!testSendAIDInfoDone__19muWifiInterfaceTaskFv(g_muWifiInterfaceTask)) {
+                ST_OPERATOR_SAVE(m_sequence, 161);
+                goto suspend;
+        case 161:;
+            }
+            fn_8013FDD4(g_Network.unk34);
+            ST_OPERATOR_SAVE(m_sequence, 166);
+        }
+    suspend:
+        return m_sequence.m_tag == 2;
+    }
+    return true;
 }
 
 bool stOperatorNetworkMelee::isSync() {
@@ -108,6 +175,10 @@ bool stOperatorNetworkMelee::isSync() {
     return true;
 }
 
+inline bool NtBase::isParent() {
+    return lbl_8059E742 == lbl_8059E745 && lbl_8059E742 != 0xFF;
+}
+
 void stOperatorNetworkMelee::startController() {
     if (m_isOnline) {
         ipSwitch::getInstance()->setSource(1);
@@ -115,6 +186,10 @@ void stOperatorNetworkMelee::startController() {
         NtShared::ntSetStopCallback(stNetworkOperatorStopCallback);
         NtShared::ntSetExitCallback(stNetworkOperatorAbortCallback);
     }
+}
+
+void stOperatorNetworkMelee::setNullPadForNetworkOut(bool isNull) {
+    ipSwitch::getInstance()->m_boolFlags.nullNetworkOutput = isNull ? true : false;
 }
 
 void stOperatorNetworkMelee::stopControllerAsync(int arg) {
@@ -174,291 +249,9 @@ bool stOperatorNetworkMelee::isAbortControllerComplete() {
     return true;
 }
 
-void NtShared::ntSetStopCallback(ntStopCallback_t cb) {
-    NtStopCallback = cb;
-}
-
-void NtShared::ntSetExitCallback(ntExitCallback_t cb) {
-    NtExitCallback = cb;
-}
-
-// TODO: clean up, give variables real names
-namespace jj_254AC8 {
-extern "C" {
-void __ct__10stOperatorFPCc(void*, const char*);
-int isNetCondOnline__6NtBaseFv();
-extern char lbl_27_data_52B7C[];
-extern char lbl_27_data_52C28[];
-extern int lbl_27_data_52B78;
-extern char g_Network[];
-extern void* g_muWifiInterfaceTask;
-extern int lbl_27_bss_59C0;
-}
-
-extern "C" void* fn_27_254AC8(void* p) {
-    char* self = (char*)p;
-    __ct__10stOperatorFPCc(p, lbl_27_data_52B7C);
-    *(void**)(self + 0x3C) = lbl_27_data_52C28;
-    self[0x48] = 0;
-    self[0x49] = 0;
-    self[0x4A] = 0;
-    self[0x4B] = 0;
-    self[0x4C] = 0;
-    self[0x4D] = 0;
-    *(int*)(self + 0x50) = 0;
-    *(int*)(self + 0x54) = 0;
-    *(int*)(self + 0x58) = 0;
-    *(int*)(self + 0x5C) = 0;
-    *(int*)(self + 0x60) = 0;
-    *(int*)(self + 0x64) = 0;
-    *(int*)(self + 0x68) = 0;
-    *(int*)(self + 0x6C) = lbl_27_data_52B78;
-    *(int*)(self + 0x70) = 0;
-
-    bool online = g_Network != 0 && g_muWifiInterfaceTask != 0;
-    self[0x48] = online;
-    bool active = online && isNetCondOnline__6NtBaseFv() != 0;
-    self[0x49] = active;
-
-    *(int*)(self + 0x6C) = lbl_27_data_52B78;
-    *(int*)(self + 0x70) = 0;
-    lbl_27_bss_59C0 = 0;
-    self[0x2C] &= ~2;
-    return p;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_254C44 {
-extern "C" {
-extern unsigned int lbl_27_bss_59C0;
-extern char g_Network[];
-extern char lbl_27_data_52C28[];
-
-void ntSetStopCallback__8NtSharedFPFUsUc_v(int);
-void ntSetExitCallback__8NtSharedFPFUcUsUc_v(void (*)(void*));
-void* __dt__10stOperatorFv(void*, int);
-void __dl__FPv(void*);
-
-void* fn_27_254C44(void* self, int flag) {
-    if (self) {
-        *(void**)((char*)self + 0x3C) = lbl_27_data_52C28;
-        lbl_27_bss_59C0 = 0;
-        if (g_Network) {
-            ntSetStopCallback__8NtSharedFPFUsUc_v(0);
-            ntSetExitCallback__8NtSharedFPFUcUsUc_v(0);
-        }
-        if (self)
-            __dt__10stOperatorFv(self, 0);
-        if (flag > 0)
-            __dl__FPv(self);
-    }
-    return self;
-}
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_254CF4 {
-extern "C" void ntSetStopCallback__8NtSharedFPFUsUc_v(int);
-extern "C" void ntSetExitCallback__8NtSharedFPFUcUsUc_v(void (*)(void*));
-extern "C" int fn_800CBCB0(int, int*);
-extern "C" int g_muWifiInterfaceTask;
-extern "C" char lbl_27_data_52B94[];
-extern "C" char lbl_27_data_52BD0[];
-extern "C" void OSReport(const char* fmt, ...);
-
-extern "C" void fn_27_254CF4(void* arg0) {
-    unsigned char* self = (unsigned char*)arg0;
-    int result;
-
-    if (self[0x49] != 0) {
-        result = fn_800CBCB0(g_muWifiInterfaceTask, (int*)(self + 0x68));
-        *(int*)(self + 0x64) = result;
-        if (result != 0) {
-            self[0x48] = 0;
-            self[0x49] = 0;
-            if (result <= 6) {
-                *(int*)(self + 0x50) = 2;
-                OSReport(lbl_27_data_52B94);
-            } else {
-                *(int*)(self + 0x50) = 1;
-                OSReport(lbl_27_data_52BD0);
-            }
-            ntSetStopCallback__8NtSharedFPFUsUc_v(0);
-            ntSetExitCallback__8NtSharedFPFUcUsUc_v(0);
-        }
+void stOperatorNetworkMelee::abortControllerCompleteCallback(u8 aid, u8 result) {
+    if (m_isOnline && !unk4B && aid == lbl_8059E742) {
+        unk60 = result;
+        unk4B = true;
     }
 }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_254ED0 {
-extern "C" {
-int isPreparedLoadAllStage__19muWifiInterfaceTaskFv(void*);
-int testSendAIDInfoDone__19muWifiInterfaceTaskFv(void*);
-void fn_8013FDD4(void*);
-extern char lbl_27_data_52B78[];
-extern char g_Network[];
-extern void* g_muWifiInterfaceTask;
-}
-
-extern "C" int fn_27_254ED0(void* p) {
-    unsigned char* self = (unsigned char*)p;
-    char* d = lbl_27_data_52B78;
-    if (self[0x49] != 0) {
-        switch (*(int*)(self + 0x70)) {
-        case 0:
-            *(int*)(self + 0x6C) = *(int*)(d + 0xA0);
-            *(int*)(self + 0x70) = 0x98;
-            goto c1;
-        l9c:
-            *(int*)(self + 0x6C) = *(int*)(d + 0xA4);
-            *(int*)(self + 0x70) = 0x9C;
-            break;
-        case 0x98:
-        case 0x9C:
-        c1:
-            if (isPreparedLoadAllStage__19muWifiInterfaceTaskFv(g_muWifiInterfaceTask) == 0) goto l9c;
-            goto c2;
-        la1:
-            *(int*)(self + 0x6C) = *(int*)(d + 0xA8);
-            *(int*)(self + 0x70) = 0xA1;
-            break;
-        case 0xA1:
-        c2:
-            if (testSendAIDInfoDone__19muWifiInterfaceTaskFv(g_muWifiInterfaceTask) == 0) goto la1;
-            fn_8013FDD4(*(void**)(g_Network + 0x34));
-            *(int*)(self + 0x6C) = *(int*)(d + 0xAC);
-            *(int*)(self + 0x70) = 0xA6;
-            break;
-        }
-        return *(int*)(self + 0x6C) == 2;
-    }
-    return 1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2550F4 {
-
-struct fn_27_flags {
-    u8 _0 : 4;
-    u8 m_bit : 1;
-    u8 _1 : 3;
-};
-
-extern "C" void fn_27_2550F4(void* unused, u32 flag) {
-    fn_27_flags* f = (fn_27_flags*)((u8*)ipSwitch::getInstance() + 0x24);
-    f->m_bit = flag;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_255348 {
-extern "C" unsigned char lbl_8059E742;
-
-typedef unsigned char u8;
-typedef unsigned int u32;
-
-extern "C" void fn_27_255348(u8* self, u32 p4, u32 p5) {
-    if (self[0x49] == 0) {
-        return;
-    }
-    if (self[0x4B] != 0) {
-        return;
-    }
-    if (p4 != lbl_8059E742) {
-        return;
-    }
-    *(u32*)(self + 0x60) = p5;
-    self[0x4B] = 1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553C8 {
-extern "C" void fn_27_2553C8(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553CC {
-extern "C" s32 fn_27_2553CC(void) {
-    return 0x0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553D4 {
-extern "C" s32 fn_27_2553D4(void) {
-    return 0x0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553DC {
-extern "C" s32 fn_27_2553DC(void) {
-    return 0x0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553E4 {
-extern "C" s32 fn_27_2553E4(void) {
-    return 0x0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553EC {
-extern "C" void fn_27_2553EC(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553F0 {
-extern "C" s32 fn_27_2553F0(void) {
-    return 0x1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553F8 {
-extern "C" void fn_27_2553F8(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_2553FC {
-extern "C" s32 fn_27_2553FC(void) {
-    return 0x1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_255404 {
-extern "C" void fn_27_255404(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_255408 {
-extern "C" s32 fn_27_255408(void) {
-    return 0x1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_255410 {
-extern "C" s32 fn_27_255410(void) {
-    return 0x1;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_255418 {
-extern "C" void fn_27_255418(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_25541C {
-extern "C" void fn_27_25541C(void) {}
-}
-

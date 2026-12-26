@@ -23,13 +23,15 @@ struct soCameraRange {
 static_assert(sizeof(soCameraRange) == 0x14, "Class is wrong size!");
 
 struct soCameraClipSphere {
-#ifdef FT_FIGHTER_FIELDS
     int m_nodeId;
-    Vec3f m_offset;
-    float m_radius;
+#ifdef IT_ITEM_OBSERVER_CTORS // BaseItem does not construct its clip sphere
+    float m_offsetX;
+    float m_offsetY;
+    float m_offsetZ;
 #else
-    char _[0x14];
+    Vec3f m_offset;
 #endif
+    float m_radius;
 };
 static_assert(sizeof(soCameraClipSphere) == 0x14, "Class is wrong size!");
 
@@ -75,7 +77,7 @@ public:
     u8 getPri();
     void setAdvPri(u8 pri);
     u8 getAdvPri();
-    void zoomIn(short frame, Vec2f pos, float zoom);
+    void zoomIn(int frame, Vec2f pos, float zoom);
     static void zoomOut();
     void setPlayerNo(u8 playerNo);
     u8 getPlayerNo();

@@ -7,13 +7,8 @@
 class sqSingleSimple : public gfSequence {
 public:
     s32 unk8;
-    union {
-        u8 unkC[8];
-        struct {
-            u8 _padC[4];
-            s32 unk10;
-        };
-    };
+    s32 unkC;
+    s32 unk10;
     s32 unk14;
     s32 unk18;
     union {
@@ -31,7 +26,8 @@ public:
             u8 unk31;
             u8 unk32;
             u8 unk33;
-            u8 _pad34[4];
+            u8 unk34;
+            u8 _pad35[3];
         };
     };
 
@@ -41,6 +37,7 @@ public:
     virtual void setNext();
     virtual void exit();
     void setSimpleSetting();
+    void setStageSetting();
     void setStageContinueSetting();
     void setBossStageSetting();
     void updateHiScore(int charKind, int flag, u32 score);

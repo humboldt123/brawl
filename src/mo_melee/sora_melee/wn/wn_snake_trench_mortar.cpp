@@ -1,3 +1,5 @@
+#define SO_VISIBILITY_WHOLE_BOOL
+#define SO_EVENT_OBSERVER_DTOR_INLINE
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: the muzzle direction is copied as an aggregate (word moves), see mt_vector.h
 #define SO_ARTICLE_EVENT_OBSERVER_FULL // BYTES: the 16-byte article event observer with its out-of-line constructor (so/article/so_article.h)
 #define FT_MODULE_BUILDER
@@ -34,6 +36,34 @@
 #include <so/so_module_accesser.h>
 #include <so/model/so_model_module_impl.h>
 #include <gf/gf_task_scheduler.h>
+
+// The launcher inlines these array destructors, including destruction of the contained elements.
+template <>
+inline soArrayVector<acCmdInterpreterStackData, 8>::~soArrayVector() { }
+template <>
+inline soArrayVector<u32, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<efScreenHandle, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soEffectContinual, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soInstanceUnitFullProperty<soAnimCmdControlUnit>, 6>::~soArrayVector() { }
+template <>
+inline soArrayVector<soLinkConnection, 5>::~soArrayVector() { }
+template <>
+inline soArrayVector<soInterpolation<Vec3f>, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, 4>::~soArrayVector() { }
+template <>
+inline soArrayVector<soTransitionTermGroup, 1>::~soArrayVector() { }
+template <>
+inline soArrayVector<soModelNodeSetUp, 5>::~soArrayVector() { }
+template <>
+inline soArrayContractibleTable<const acAnimCmdConv*>::~soArrayContractibleTable() { }
+template <>
+inline soArrayContractibleTable<soMotionDataConst>::~soArrayContractibleTable() { }
+inline soTransitionInfo::~soTransitionInfo() { }
+inline soGeneralWorkAbstract::~soGeneralWorkAbstract() { }
 
 inline soArticleMediator::~soArticleMediator() { }
 inline soTeam::~soTeam() { }
@@ -77,43 +107,6 @@ void wnSnakeTrenchMortar::activate(int etcResourceId, int team, float lr, int fo
 wnSnakeTrenchMortar::~wnSnakeTrenchMortar() { }
 
 // ---- the shell pool -----------------------------------------------------------------------------------------------------
-// Hands out the first inactive shell (newest first), else deactivates the oldest active one and reuses it. The generate call
-// answers the null article even for a shell it just started (as the Toad's spore pool does).
-// HYPOTHESIS: the roles of the model node 2 and the mortar's two stored floats.
-inline bool wnSnakeTrenchMortarActivateBullet(wnSnakeTrenchMortarBullet* bullet, soModuleAccesser* acc) {
-    Vec3f pos = acc->getModelModule().getNodeGlobalPosition(2, false);
-    pos.m_z = acc->getGroundModule().getZ();
-    Vec3f rot = acc->getModelModule().getNodeGlobalRotation(2, false);
-    wnSnakeTrenchMortar* mortar = dynamic_cast<wnSnakeTrenchMortar*>(acc->m_stageObject);
-    if (mortar != NULL) {
-        float speed = mortar->unk7CE4;
-        Vec3f dir;
-        dir = Vec3f(1.0f, 0.0f, 0.0f);
-        float lr = mortar->unk7CE0;
-        bullet->activate(acc->m_stageObject->m_taskId, acc->getResourceModule().getResourceIdAccesser()->getAnmResId(),
-                         acc->getTeamModule().getTeam()->getNo(), &pos, &dir, lr, speed);
-    }
-    return false;
-}
-
-template <class PoolTL, class AssignTL, class KindInfo, class Extra>
-template <int S, int L>
-inline soArticle* soArticleMediatorImpl<PoolTL, AssignTL, KindInfo, Extra>::generateSlot(soModuleAccesser* acc, const soIntToType<S>&, const soIntToType<L>&) {
-    soArticleDeactivateChecker checker;
-    wnSnakeTrenchMortarBullet* bullet = m_pools.find(checker, soIntToType<0>());
-    if (bullet == NULL) {
-        bullet = static_cast<wnSnakeTrenchMortarBullet*>(checker.getCandidate());
-        if (bullet == NULL) {
-            return wnGetNullArticle();
-        }
-        bullet->deactivateArticle();
-    }
-    if (wnSnakeTrenchMortarActivateBullet(bullet, acc) == true) {
-        return &static_cast<soArticle&>(*bullet);
-    }
-    return wnGetNullArticle();
-}
-
 template <class PoolTL, class AssignTL, class KindInfo, class Extra>
 template <int S, int L>
 inline bool soArticleMediatorImpl<PoolTL, AssignTL, KindInfo, Extra>::isGeneratableSlot(const soIntToType<S>&, const soIntToType<L>&) {
@@ -148,10 +141,37 @@ inline s32 soArticleMediatorImpl<PoolTL, AssignTL, KindInfo, Extra>::getActiveNu
     return counter.m_activeNum;
 }
 
+// Hands out the first inactive shell (newest first), else deactivates the oldest active one and reuses it. The generate call
+// answers the null article even for a shell it just started (as the Toad's spore pool does).
+// HYPOTHESIS: the roles of the model node 2 and the mortar's two stored floats.
 template <class PoolTL, class AssignTL, class KindInfo, class Extra>
 soArticle* soArticleMediatorImpl<PoolTL, AssignTL, KindInfo, Extra>::generate(s32 articleId, soModuleAccesser* acc) {
     switch (articleId) {
-    case 0: return generateSlot(acc, WN_ARTICLE_SLOT_TAGS);
+    case 0: {
+        soArticleDeactivateChecker checker;
+        wnSnakeTrenchMortarBullet* bullet = m_pools.find(checker, soIntToType<0>());
+        if (bullet == NULL) {
+            bullet = static_cast<wnSnakeTrenchMortarBullet*>(checker.getCandidate());
+            if (bullet == NULL) {
+                return wnGetNullArticle();
+            }
+            bullet->deactivateArticle();
+        }
+
+        Vec3f pos = acc->getModelModule().getNodeGlobalPosition(2, false);
+        pos.m_z = acc->getGroundModule().getZ();
+        Vec3f rot = acc->getModelModule().getNodeGlobalRotation(2, false);
+        wnSnakeTrenchMortar* mortar = dynamic_cast<wnSnakeTrenchMortar*>(acc->m_stageObject);
+        if (mortar != NULL) {
+            float speed = mortar->unk7CE4;
+            Vec3f dir;
+            dir = Vec3f(1.0f, 0.0f, 0.0f);
+            float lr = mortar->unk7CE0;
+            bullet->activate(acc->getStageObject().getTaskId(), acc->getResourceModule().getResourceIdAccesser()->getAnmResId(),
+                             acc->getTeamModule().getTeam()->getNo(), &pos, &dir, lr, speed);
+        }
+        return wnGetNullArticle();
+    }
     WN_ARTICLE_UNUSED_SLOTS_FROM_1(wnGetNullArticle())
     default: return wnGetNullArticle();
     }

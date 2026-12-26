@@ -1,5 +1,5 @@
 #pragma force_active off
 #include <so/so_array.h>
-#include <so/collision/so_collision.h>
+#include <so/templates/so_array_value_soAnimCmdAddressPack.h>
 
-template void soArrayVectorAbstract<clTarget>::pop();
+template void soArrayVectorAbstract<soAnimCmdAddressPack>::pop();

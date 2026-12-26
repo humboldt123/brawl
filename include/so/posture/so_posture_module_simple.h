@@ -11,15 +11,32 @@ template <class T> class soArray;
 template <class T> class soInterpolation;
 struct soEventObserverRegistrationDesc;
 
+// MATCH-ONLY: soPostureModuleImpl reads the members before it writes the result (a const `this`), and its interpolate leaves the
+// float return register free. Opt-in until the other users of these virtuals are checked.
+#ifdef SO_POSTURE_MODULE_CONST_GETTERS
+#define SO_POSTURE_MODULE_GETTER_CONST const
+#else
+#define SO_POSTURE_MODULE_GETTER_CONST
+#endif
+#ifdef SO_POSTURE_MODULE_INTERPOLATE_VOID
+#define SO_POSTURE_MODULE_INTERPOLATE_RESULT void
+#else
+#define SO_POSTURE_MODULE_INTERPOLATE_RESULT float
+#endif
+
 class soPostureModule : public soNullable {
 public:
     virtual ~soPostureModule() { }
     virtual void init(Vec3f* pos, float lr);
+#ifdef FT_FIGHTER_FIELDS
+    virtual void initPos(const Vec3f* pos); // HYPOTHESIS: const, Fighter::changeSucceedCore passes a const block
+#else
     virtual void initPos(Vec3f* pos);
-    virtual Vec3f getPos();
+#endif
+    virtual Vec3f getPos() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setPos(Vec3f* pos);
-    virtual Vec3f getPrevPos();
-    virtual Vec3f getPrevRoughPos();
+    virtual Vec3f getPrevPos() SO_POSTURE_MODULE_GETTER_CONST;
+    virtual Vec3f getPrevRoughPos() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setPrevRoughPos(Vec3f* roughPos);
     virtual float getLr();
     virtual void setLr(float lr);
@@ -34,7 +51,7 @@ public:
     virtual void updateRotYLr();
     virtual void reverseRotYLr();
     virtual float getBaseScale();
-    virtual float getScale();
+    virtual float getScale() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setScale(float scale);
     virtual void initScale();
     virtual float getOwnerScale();
@@ -42,7 +59,7 @@ public:
     virtual void begin();
     virtual void rewind();
     virtual void turnBack();
-    virtual float interpolate(float);
+    virtual SO_POSTURE_MODULE_INTERPOLATE_RESULT interpolate(float);
     virtual bool setStickLR(float stickLR);
     virtual void setSyncConstraintNode(int);
     virtual void fixConstraintNodePosture(int, void*);
@@ -68,10 +85,10 @@ public:
     virtual ~soPostureModuleSimple();
     virtual void init(Vec3f* pos, float lr);
     virtual void initPos(Vec3f* pos);
-    virtual Vec3f getPos();
+    virtual Vec3f getPos() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setPos(Vec3f* pos);
-    virtual Vec3f getPrevPos();
-    virtual Vec3f getPrevRoughPos();
+    virtual Vec3f getPrevPos() SO_POSTURE_MODULE_GETTER_CONST;
+    virtual Vec3f getPrevRoughPos() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setPrevRoughPos(Vec3f* roughPos);
     virtual float getLr();
     virtual void setLr(float lr);
@@ -86,7 +103,7 @@ public:
     virtual void updateRotYLr();
     virtual void reverseRotYLr();
     virtual float getBaseScale();
-    virtual float getScale();
+    virtual float getScale() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setScale(float scale);
     virtual void initScale();
     virtual float getOwnerScale();
@@ -94,7 +111,7 @@ public:
     virtual void begin();
     virtual void rewind();
     virtual void turnBack();
-    virtual float interpolate(float);
+    virtual SO_POSTURE_MODULE_INTERPOLATE_RESULT interpolate(float);
     virtual bool setStickLR(float stickLR);
     virtual void setSyncConstraintNode(int);
     virtual void fixConstraintNodePosture(int, void*);

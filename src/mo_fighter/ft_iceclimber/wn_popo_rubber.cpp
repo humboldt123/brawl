@@ -38,9 +38,6 @@ wnPopoRubber::wnPopoRubber(s32 articleId, const wnArticleBuildInfo& info, const 
     Weapon::deactivate(false);
 }
 
-// TODO(match): instructions and stack match; three callee-saved registers rotate (this, resourceId and
-// parentTaskId get r30/r29/r31 where the original has r29/r31/r30). Tried: int/u32 parameter types, a local
-// link-module reference, a local accesser, a named -1, the Vec3f temporary inline, reloading alt for unk60Int.
 void wnPopoRubber::activate(int founderTaskId, u32 resourceId, int team, int parentTaskId) {
     Vec3f zero(0.0f, 0.0f, 0.0f);
     wnActivateDesc desc(founderTaskId, resourceId, resourceId, resourceId, -1, -1, 0, 0, zero, 0.0f, team, 0, 2, 0x80, 0, 0x35f, 0);

@@ -31,7 +31,7 @@ wnZeldaDeinS::wnZeldaDeinS(s32 articleId, const wnArticleBuildInfo& info, const 
     Weapon::deactivate(false);
 }
 
-void wnZeldaDeinS::activate(int founderTaskId, int team, const Vec3f* position, float lr, float unk) {
+void wnZeldaDeinS::activate(int founderTaskId, int team, float lr, const Vec3f* position, float unk) {
     wnActivateDesc desc;
     desc.founderTaskId = founderTaskId;
     desc.resourceId = 0xFFFF;

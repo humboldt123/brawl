@@ -113,7 +113,7 @@ public:
     bool isComp();
     bool isFailed();
     bool isRemovable();
-    itGenParam* getGenParamFromIndex(u32 index, u32 level);
-    u32 getGenParamNum(u32 level);
-    itGenParam* getGenParam(int id, int level);
+    itGenParam* getGenParamFromIndex(u32 index, u32 level) const;
+    u32 getGenParamNum(u32 level) const;
+    itGenParam* getGenParam(int id, int level) const;
 };

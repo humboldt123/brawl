@@ -1,3 +1,4 @@
+#define SO_EVENT_OBSERVER_CHECK_ORDER
 #define SO_PHYSICS_MODULE_IMPL_FULL
 #define SO_PHYSICS_MODULE_IMPL_UNIT
 #include <nw4r/math/math_triangular.h>
@@ -12,8 +13,10 @@
 #include <so/templates/so_array_value_soPhysicsIKHandle.h>
 #include <types.h>
 
+extern "C" void fn_8008AD64(ph2ndary2Controller* controller);
 extern "C" void fn_8008F3E0(ph2ndary2Controller* controller, int status);
 extern "C" void fn_80091F28(ph2ndaryController* controller);
+extern "C" void fn_80092250(ph2ndaryController* controller);
 extern "C" void fn_80095990(ph2ndaryController* controller, const int* winding);
 extern "C" void fn_800969E0(phIkController* controller, Matrix* worldMtx);
 extern "C" void fn_80097C94(phIkController* controller, int idx, const f32* pos);
@@ -23,6 +26,7 @@ extern "C" void fn_80098188(phIkController* controller, int idx, float weight);
 extern "C" u32 fn_80096FB0(phIkController* controller, const char* name0, const char* name1, const char* name2, const char* name3, nw4r::g3d::ResMdl* resMdl, int flag);
 extern "C" phIkController* fn_8009B238(void* data);
 extern u32 lbl_27_data_DE8;
+extern u8 lbl_27_data_DEC;
 
 // HYPOTHESIS: layout of one entry of the IK table behind m_ikData.
 struct soPhysicsIKNodeTable {
@@ -62,7 +66,7 @@ soPhysicsModuleImpl::~soPhysicsModuleImpl() {
     destructController();
 }
 
-void soPhysicsModuleImpl::init(void* ikData) {
+void soPhysicsModuleImpl::init(void* ikData, soArray<soPhysicsIKHandle>* handles) {
     m_ikData = ikData;
     for (int i = 0; i < m_ikHandles->size(); i++) {
         m_ikHandles->at(i).unk34 = 0.0f;
@@ -880,4 +884,140 @@ void soPhysicsModuleImpl::set2ndLineInertiaValue(float a, float b, float c) {
             set2ndLineInertia3Both(m_2ndary2Controller, c);
         }
     }
+}
+
+void soStatusEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
+static inline void setUpMtx2ndBoth(ph2ndary2Controller* controller, Matrix* worldMtx, nw4r::g3d::ScnMdl* scnMdl) {
+    if (controller->m_controller[0] != NULL) {
+        controller->m_controller[0]->unkE9 = 1;
+        if (controller->unk08[1]) {
+            controller->m_controller[0]->initNode(worldMtx, scnMdl->m_resMdl);
+            fn_80092250(controller->m_controller[0]);
+            fn_8008AD64(controller);
+            controller->m_controller[0]->unk20 = lbl_27_data_DEC;
+            controller->unk08[1] = 0;
+        } else {
+            controller->m_controller[0]->calacCallBackTimingCFor2ndary((int)worldMtx, (int)scnMdl, 1, 0);
+        }
+    }
+    if (controller->m_controller[1] != NULL) {
+        controller->m_controller[1]->unkE9 = 1;
+        controller->m_controller[1]->calacCallBackTimingCFor2ndary((int)worldMtx, (int)scnMdl, 1, 0);
+    }
+}
+
+void soPhysicsModuleImpl::setUpMtx2ndBoth(bool reverse) {
+    if (m_2ndary2Controller != NULL && !unk44_80 &&
+        ((!reverse && is2ndBoth() == true) || (reverse == true && is2ndBothReverse() == true))) {
+        Matrix* worldMtx = m_moduleAccesser->getModelModule().getWorldMtxArray();
+        u32 nodes[200];
+        int count = m_2ndary2Controller->get2ndaryLastNode(nodes,
+            m_moduleAccesser->getModelModule().getScnMdl()->m_resMdl);
+        m_moduleAccesser->getModelModule().setUpMtx(nodes, count);
+        ::setUpMtx2ndBoth(m_2ndary2Controller, worldMtx, m_moduleAccesser->getModelModule().getScnMdl());
+        m_moduleAccesser->getModelModule().setLockMtx(true);
+        unk44_80 = 1;
+    }
+}
+
+static inline void set2ndLineLength(ph2ndaryController* controller, int i, float length) {
+    // BYTES: both tests of unk55 are present, as in set2ndLineLength.
+    if (controller->unk55 == 0 && i == controller->m_lines.getSize() - 1) {
+        if (controller->unk55 != 0 && i != 0) {
+            controller->m_lines[i]->unk80 = length;
+        }
+    }
+}
+
+static inline void set2ndLineLengthBothAll(ph2ndary2Controller* controller, float length) {
+    int count = controller->m_controller[0]->m_lines.getSize();
+    for (int i = 0; i < count; ++i) {
+        set2ndLineLength(controller->m_controller[0], i, length);
+        set2ndLineLength(controller->m_controller[1], i, length);
+    }
+}
+
+void soPhysicsModuleImpl::set2ndLineLengthBothAll(float length) {
+    if (m_2ndary2Controller != NULL) {
+        ::set2ndLineLengthBothAll(m_2ndary2Controller, length);
+    }
+}
+
+void soPhysicsModuleImpl::set2ndPower(int index, Vec3f* pos) {
+    if (m_2ndaryController != NULL) {
+        nw4r::math::VEC3 power = *(nw4r::math::VEC3*)pos;
+        m_2ndaryController->setPower(index, &power);
+    } else {
+        ph2ndary2Controller* controller = m_2ndary2Controller;
+        if (controller != NULL) {
+            nw4r::math::VEC3 power = *(nw4r::math::VEC3*)pos;
+            controller->m_controller[0]->setPower(index, &power);
+        }
+    }
+}
+
+bool soPhysicsModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser*, s32) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= -1 || acmd->getType() >= 9) {
+        return false;
+    }
+    switch (acmd->getType()) {
+    case 0:
+        set2nd(1);
+        return true;
+    case 1:
+        set2nd(0);
+        return true;
+    case 3: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& arg = acGetCmdArg(args, 0);
+        if (arg.getArgType() == 1) {
+            set2ndGravity(arg.getFloatData());
+        } else {
+            return true;
+        }
+        return true;
+    }
+    case 2:
+        return true;
+    case 4:
+        return true;
+    case 5: {
+        bool sleep = true;
+        if (acmd->getArgNum() > 0) {
+            soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+            const acCmdArg& arg = acGetCmdArg(args, 0);
+            if (arg.getArgType() != 3) {
+                return true;
+            }
+            sleep = arg.getBoolData();
+        }
+        set2ndSleep(sleep);
+        return true;
+    }
+    case 6: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int status;
+        if (acGetCmdArg(args, 0).getArgType() == 0) {
+            status = acGetCmdArg(args, 0).getIntData();
+        } else {
+            return true;
+        }
+        set2ndBothStatus(status);
+        return true;
+    }
+    case 7:
+        set2nd(2);
+        return true;
+    case 8:
+        set2ndWind(false);
+        return true;
+    }
+    return false;
 }

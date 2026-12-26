@@ -30,6 +30,8 @@
 #include <havok/hkConvexShape.h>
 #include <havok/hkShapeType.h>
 #include <havok/hkGskCache.h>
+#include <havok/hkGsk.h>
+#include <havok/hkGskAgentUtil.h>
 
 // The agent3 functions of the predictive GSK agent; predictive, with a symmetric version.
 void hkPredGskAgent3::registerAgent3(hkCollisionDispatcher* dispatcher, int typeA, int typeB) {
@@ -188,78 +190,31 @@ u32 hkGskManifold::getTotalSizeInBytes() const {
     return (a + b) * 2 + c * 8 + 4;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_803009A4 {
-#pragma fp_contract on
-
-struct Vec { float x, y, z, w; } __attribute__((aligned(16)));
-struct Matrix { float m[4][4]; } __attribute__((aligned(16)));
-struct State {
-    int countA, countB, limitA, limitB;
-    char flag; char pad[3]; int changed; char pad1[8];
-    Vec a[4], unused[4], b[4], localB[4];
-    Vec dir; float pad3[16]; int status;
-    State() : flag(0) {}
-};
-class Object_vptr_0 {
-public:
-    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
-    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7();
-    virtual void slot8(); virtual void slot9(); virtual void slot10();
-    virtual void slot11(void*, int, Vec*);
-    char pad[8]; float radius;
-};
-struct Node { Object_vptr_0* shape; void* key; Matrix* transform; };
-struct Pair { Node* a; Node* b; char pad[8]; Matrix matrix; };
-struct Input { short indices[4]; signed char countA, countB, limitA, limitB; };
-extern "C" void fn_803198C8(State*, Object_vptr_0*, Object_vptr_0*, Matrix*, Vec*);
-extern "C" void fn_8031AB44(State*, void*);
-extern const float lbl_805A45A8;
-
-extern "C" void fn_803009A4(Object_vptr_0* sa, Input* input, Pair* pair) {
-    Object_vptr_0* sb;
-    Vec* out = (Vec*)pair;
-    pair = (Pair*)sa;
-    sa = pair->a->shape;
-    sb = pair->b->shape;
-    State state;
-    state.countA = input->countA;
-    state.countB = input->countB;
-    state.limitA = input->limitA;
-    state.limitB = input->limitB;
-    state.changed = 0;
-    sa->slot11(input->indices, state.countA, state.a);
-    sb->slot11(input->indices + state.countA, state.countB, state.localB);
-    Vec v;
-    fn_803198C8(&state, sa, sb, &pair->matrix, &v);
-    if (state.changed) fn_8031AB44(&state, input);
-    Matrix* m = pair->a->transform;
-    float x = v.x, y = v.y, z = v.z;
-    out->x = z * m->m[2][0] + (x * m->m[0][0] + y * m->m[1][0]);
-    out->y = z * m->m[2][1] + (x * m->m[0][1] + y * m->m[1][1]);
-    out->z = z * m->m[2][2] + (x * m->m[0][2] + y * m->m[1][2]);
-    out->w = lbl_805A45A8;
-    float ra = sa->radius;
-    float rb = sb->radius;
-    out->w = (v.w - ra) - rb;
+// The separating plane of the cached simplex: the normal in world space, w the distance between the surfaces.
+void hkPredGskAgent3::sepNormal(const hkAgent3Input& input, void* agentData, hkVector4& separatingNormalOut) {
+    hkGskCache& cache = *static_cast<hkGskCache*>(agentData);
+    const hkConvexShape* shapeA = static_cast<const hkConvexShape*>(input.m_bodyA->m_shape);
+    const hkConvexShape* shapeB = static_cast<const hkConvexShape*>(input.m_bodyB->m_shape);
+    hkGsk gsk;
+    // hkGsk::init (its out-of-line copy is in hkContinuousGsk.o).
+    gsk.m_dimA = cache.m_dimA;
+    gsk.m_dimB = cache.m_dimB;
+    gsk.unk8 = cache.unkA;
+    gsk.unkC = cache.unkB;
+    gsk.unk14 = 0;
+    shapeA->convertVertexIdsToVertices(&cache.m_vertices[0], gsk.m_dimA, gsk.verticesA());
+    shapeB->convertVertexIdsToVertices(&cache.m_vertices[gsk.m_dimA], gsk.m_dimB, gsk.verticesB());
+    hkVector4 separation;
+    gsk.getClosestFeature(shapeA, shapeB, input.m_aTb, separation);
+    if (gsk.unk14) {
+        gsk.exitAndExportCacheImpl(&cache);
+    }
+    separatingNormalOut._setRotatedDir(input.m_bodyA->getTransform().getRotation(), separation);
+    hkReal radiusA = shapeA->m_radius;
+    hkReal radiusB = shapeB->m_radius;
+    separatingNormalOut.w = separation.w - radiusA - radiusB;
 }
-}
-
 
 #include <havok/hkVector4Util.h>
 
-#include <havok/hkGskAgentUtil.h>
 
-// Fills the work data of a manifold check (see hkGskManifold_initInline).
-// TODO: clean up (draft, 89%): register and scheduling differences around the vertex transforms.
-void hkGskManifold_init(const hkGskManifold& manifold, const hkVector4& separatingNormal, const hkCdBody& bodyA,
-                        const hkCdBody& bodyB, hkReal tolerance, hkGskManifoldWork& work) {
-    hkGskManifold_initInline(manifold, separatingNormal, bodyA, bodyB, tolerance, work);
-}
-
-// NONMATCHING (draft, 95%): register choice in the inlined manifold init.
-void hkGskAgentUtil_processCollisionNoTim(const hkAgent3ProcessInput& input, hkAgentEntry* entry, void* agentData,
-                                          hkGskCache& gskCache, hkGskManifold& gskManifold,
-                                          const hkVector4& separatingNormal, hkProcessCollisionOutput& output) {
-    hkGskAgentUtil_processCollisionNoTimInline(input, entry, agentData, gskCache, gskManifold, separatingNormal, output);
-}

@@ -670,6 +670,7 @@ typedef struct TMCC_JPEGDEC_ScaleTable {
 
 extern const TMCC_JPEGDEC_ScaleTable lbl_8040DBE0;
 extern const u8 lbl_8040DD10[64];
+extern const s32 lbl_8040DD50[64];
 
 // HYPOTHESIS: Huffman & quant table area at ctx + 0x44
 typedef struct TMCC_JPEGDEC_Tables {
@@ -1854,14 +1855,14 @@ void fn_80265B24(int *arg0, signed char *arg1)
 s32 fn_802638DC(TMCC_JPEGDEC_Context* ctx);
 
 s32 TMCC_JPEGDEC_imagestart(TMCC_JPEGDEC_Context* ctx) {
-    s32 i;
+    s32 i[1]; // MATCH-ONLY: one-element array colours the counter like an inlined local.
     u16 marker;
     s32 result;
 
     ctx->unk1806 = 0;
     ctx->unk1808 = 0;
-    for (i = 0; i < 64; i++) {
-        ctx->zzTbl[i] = lbl_8040DD10[i] << 2;
+    for (i[0] = 0; i[0] < 64; i[0]++) {
+        ctx->zzTbl[i[0]] = lbl_8040DD10[i[0]] << 2;
     }
 
     result = TMCC_JPEGDEC_get_wbyte(&marker, &ctx->stream);
@@ -1885,24 +1886,22 @@ s32 TMCC_JPEGDEC_imagestart(TMCC_JPEGDEC_Context* ctx) {
     return result < 0 ? result : 0;
 }
 
+// MATCH-ONLY: the second index multiplies in the other order, as in STORE_RGBA8.
 void fn_80267874(TMCC_JPEGDEC_Image* image) {
     u16* pixels = image->pixels;
     u32 tilesPerRow = (image->width >> 2) << 1;
     u32 y;
     u32 x;
-    u32 tile;
     for (y = 0; y < image->validHeight; y++) {
         for (x = image->validWidth; x < image->width; x++) {
-            tile = (y >> 2) * tilesPerRow + ((x >> 2) << 1);
-            pixels[(tile << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
-            pixels[((tile + 1) << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
+            pixels[(((y >> 2) * tilesPerRow + ((x >> 2) << 1)) << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
+            pixels[((tilesPerRow * (y >> 2) + ((x >> 2) << 1) + 1) << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
         }
     }
     for (y = image->validHeight; y < image->height; y++) {
         for (x = 0; x < image->width; x++) {
-            tile = (y >> 2) * tilesPerRow + ((x >> 2) << 1);
-            pixels[(tile << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
-            pixels[((tile + 1) << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
+            pixels[(((y >> 2) * tilesPerRow + ((x >> 2) << 1)) << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
+            pixels[((tilesPerRow * (y >> 2) + ((x >> 2) << 1) + 1) << 4) + ((y & 3) << 2) + (x & 3)] = 0xFFFF;
         }
     }
 }
@@ -1942,10 +1941,11 @@ typedef struct TMCC_JPEGDEC_ConvCtx {
     (pixels)[((((py) >> 2) * (tilesPerRow) + ((px) >> 2)) << 4) + (((py) & 3) << 2) + ((px) & 3)] = \
         (((r) & 0xF8) << 8) + (((g) & 0xFC) << 3) + (((b) & 0xF8) >> 3)
 
+// MATCH-ONLY: the second index multiplies in the other order, which keeps the two tile numbers separate expressions.
 #define STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b) \
     do { \
         (pixels)[((((py) >> 2) * (tilesPerRow) + (((px) >> 2) << 1)) << 4) + (((py) & 3) << 2) + ((px) & 3)] = 0xFF00 + ((r) & 0xFF); \
-        (pixels)[(((((py) >> 2) * (tilesPerRow) + (((px) >> 2) << 1)) + 1) << 4) + (((py) & 3) << 2) + ((px) & 3)] = (((g) & 0xFF) << 8) + ((b) & 0xFF); \
+        (pixels)[(((((tilesPerRow) * ((py) >> 2)) + (((px) >> 2) << 1)) + 1) << 4) + (((py) & 3) << 2) + ((px) & 3)] = (((g) & 0xFF) << 8) + ((b) & 0xFF); \
     } while (0)
 
 #pragma use_lmw_stmw on
@@ -2164,9 +2164,12 @@ void fn_802672A4(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
             s32 cb = *cbPtr++;
             s32 cr = *crPtr++;
             s32 yv = *yPtr++;
-            s32 g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
-            s32 r = yv + ((cr * 0x167) >> 8);
-            s32 b = yv + ((cb * 0x1C6) >> 8);
+            s32 r;
+            s32 g;
+            s32 b;
+            g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
+            r = yv + ((cr * 0x167) >> 8);
+            b = yv + ((cb * 0x1C6) >> 8);
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b);
         }
@@ -2250,9 +2253,12 @@ void fn_80267428(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
             s32 cb = *cbPtr++;
             s32 cr = *crPtr++;
             s32 yv = *yPtr++;
-            s32 g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
-            s32 r = yv + ((cr * 0x167) >> 8);
-            s32 b = yv + ((cb * 0x1C6) >> 8);
+            s32 r;
+            s32 g;
+            s32 b;
+            g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
+            r = yv + ((cr * 0x167) >> 8);
+            b = yv + ((cb * 0x1C6) >> 8);
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b);
         }
@@ -2325,9 +2331,12 @@ void fn_80266F38(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
             s32 cb = *cbPtr++;
             s32 cr = *crPtr++;
             s32 yv = *yPtr++;
-            s32 g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
-            s32 r = yv + ((cr * 0x167) >> 8);
-            s32 b = yv + ((cb * 0x1C6) >> 8);
+            s32 r;
+            s32 g;
+            s32 b;
+            g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
+            r = yv + ((cr * 0x167) >> 8);
+            b = yv + ((cb * 0x1C6) >> 8);
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b);
         }
@@ -2421,9 +2430,12 @@ void fn_802670D8(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
             s32 cb = *cbPtr++;
             s32 cr = *crPtr++;
             s32 yv = *yPtr++;
-            s32 g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
-            s32 r = yv + ((cr * 0x167) >> 8);
-            s32 b = yv + ((cb * 0x1C6) >> 8);
+            s32 r;
+            s32 g;
+            s32 b;
+            g = yv + (-(cb * 0x58 + cr * 0xB7) >> 8);
+            r = yv + ((cr * 0x167) >> 8);
+            b = yv + ((cb * 0x1C6) >> 8);
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b);
         }
@@ -2792,29 +2804,37 @@ void fn_80268134(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
     s32 yEnd;
     u32 tilesPerRow = status->width >> 2;
     w = 16 / status->scale;
-    h = 8 / status->scale;
     xEnd = x + w;
+    h = 8 / status->scale;
     yEnd = y + h;
 
     for (py = y; py < yEnd; py++) {
         for (px = x; px < xEnd; px += 2) {
-            s32 cb = *cbPtr++;
-            s32 cr = *crPtr++;
-            s32 dr = (cr * 0x167) >> 8;
-            s32 dg = -(cb * 0x58 + cr * 0xB7) >> 8;
-            s32 db = (cb * 0x1C6) >> 8;
-            s32 yv = yPtr[0];
-            s32 r = yv + dr;
-            s32 g = yv + dg;
-            s32 b = yv + db;
+            s32 cb;
+            s32 yv1;
+            s32 dr;
+            s32 dg;
+            s32 b;
+            s32 db;
+            s32 r;
+            s32 cr;
+            s32 g;
+            s32 yv0;
+            cb = *cbPtr++;
+            cr = *crPtr++;
+            dr = (cr * 0x167) >> 8;
+            dg = -(cb * 0x58 + cr * 0xB7) >> 8;
+            db = (cb * 0x1C6) >> 8;
+            yv0 = *yPtr++;
+            g = yv0 + dg;
+            b = yv0 + db;
+            r = yv0 + dr;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px, py, r, g, b);
-
-            yv = yPtr[1];
-            yPtr += 2;
-            r = yv + dr;
-            b = yv + db;
-            g = yv + dg;
+            yv1 = *yPtr++;
+            g = yv1 + dg;
+            r = yv1 + dr;
+            b = yv1 + db;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px + 1, py, r, g, b);
         }
@@ -2831,36 +2851,41 @@ void fn_802666E0(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
     s8* cbPtr = (s8*)(ctx->buf + 0x80);
     s8* crPtr = (s8*)(ctx->buf + 0xC0);
     s32 w;
-    s32 h;
     s32 px;
     s32 py;
     s32 xEnd;
     s32 yEnd;
     u32 tilesPerRow = (status->width >> 2) << 1;
     w = 16 / status->scale;
-    h = 8 / status->scale;
-    xEnd = x + w;
-    yEnd = y + h;
+    xEnd = x + 16 / status->scale;
+    yEnd = y + 8 / status->scale;
 
     for (py = y; py < yEnd; py++) {
         for (px = x; px < xEnd; px += 2) {
-            s32 cb = *cbPtr++;
-            s32 cr = *crPtr++;
-            s32 dr = (cr * 0x167) >> 8;
-            s32 dg = -(cb * 0x58 + cr * 0xB7) >> 8;
-            s32 db = (cb * 0x1C6) >> 8;
-            s32 yv = yPtr[0];
-            s32 r = yv + dr;
-            s32 g = yv + dg;
-            s32 b = yv + db;
+            s32 yv;
+            s32 r;
+            s32 dr;
+            s32 dg;
+            s32 db;
+            s32 g;
+            s32 b;
+            s32 cb;
+            s32 cr;
+            cb = *cbPtr++;
+            cr = *crPtr++;
+            dr = (cr * 0x167) >> 8;
+            dg = -(cb * 0x58 + cr * 0xB7) >> 8;
+            db = (cb * 0x1C6) >> 8;
+            yv = *yPtr++;
+            g = yv + dg;
+            b = yv + db;
+            r = yv + dr;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b);
-
-            yv = yPtr[1];
-            yPtr += 2;
+            yv = *yPtr++;
+            g = yv + dg;
             r = yv + dr;
             b = yv + db;
-            g = yv + dg;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px + 1, py, r, g, b);
         }
@@ -2883,28 +2908,35 @@ void fn_80268500(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
     s32 yEnd;
     u32 tilesPerRow = status->width >> 2;
     size = 16 / status->scale;
-    xEnd = x + size;
+    xEnd = x + 16 / status->scale;
     yEnd = y + size;
 
     for (py = y; py < yEnd; py++) {
         for (px = x; px < xEnd; px += 2) {
-            s32 cb = *cbPtr++;
-            s32 cr = *crPtr++;
-            s32 dr = (cr * 0x167) >> 8;
-            s32 dg = -(cb * 0x58 + cr * 0xB7) >> 8;
-            s32 db = (cb * 0x1C6) >> 8;
-            s32 yv = yPtr[0];
-            s32 r = yv + dr;
-            s32 g = yv + dg;
-            s32 b = yv + db;
+            s32 b;
+            s32 cb;
+            s32 yv;
+            s32 dr;
+            s32 dg;
+            s32 db;
+            s32 r;
+            s32 cr;
+            s32 g;
+            cb = *cbPtr++;
+            cr = *crPtr++;
+            dr = (cr * 0x167) >> 8;
+            dg = -(cb * 0x58 + cr * 0xB7) >> 8;
+            db = (cb * 0x1C6) >> 8;
+            yv = *yPtr++;
+            g = yv + dg;
+            b = yv + db;
+            r = yv + dr;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px, py, r, g, b);
-
-            yv = yPtr[1];
-            yPtr += 2;
+            yv = *yPtr++;
             r = yv + dr;
-            b = yv + db;
             g = yv + dg;
+            b = yv + db;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px + 1, py, r, g, b);
         }
@@ -2932,28 +2964,35 @@ void fn_80266AF4(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
     s32 yEnd;
     u32 tilesPerRow = (status->width >> 2) << 1;
     size = 16 / status->scale;
-    xEnd = x + size;
-    yEnd = y + size;
+    xEnd = x + 16 / status->scale;
+    yEnd = y + 16 / status->scale;
 
     for (py = y; py < yEnd; py++) {
         for (px = x; px < xEnd; px += 2) {
-            s32 cb = *cbPtr++;
-            s32 cr = *crPtr++;
-            s32 dr = (cr * 0x167) >> 8;
-            s32 dg = -(cb * 0x58 + cr * 0xB7) >> 8;
-            s32 db = (cb * 0x1C6) >> 8;
-            s32 yv = yPtr[0];
-            s32 r = yv + dr;
-            s32 g = yv + dg;
-            s32 b = yv + db;
+            s32 yv;
+            s32 r;
+            s32 dr;
+            s32 dg;
+            s32 db;
+            s32 g;
+            s32 b;
+            s32 cb;
+            s32 cr;
+            cb = *cbPtr++;
+            cr = *crPtr++;
+            dr = (cr * 0x167) >> 8;
+            dg = -(cb * 0x58 + cr * 0xB7) >> 8;
+            db = (cb * 0x1C6) >> 8;
+            yv = *yPtr++;
+            g = yv + dg;
+            b = yv + db;
+            r = yv + dr;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b);
-
-            yv = yPtr[1];
-            yPtr += 2;
+            yv = *yPtr++;
+            g = yv + dg;
             r = yv + dr;
             b = yv + db;
-            g = yv + dg;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px + 1, py, r, g, b);
         }
@@ -2970,52 +3009,58 @@ void fn_80266AF4(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
 
 void fn_80267C28(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
     TMCC_JPEGDEC_ConvStatus* status = ctx->status;
+    s32 w;
     u16* pixels = status->pixels;
     u8* yPtr = ctx->buf;
     s8* cbPtr = (s8*)(ctx->buf + 0x100);
     s8* crPtr = (s8*)(ctx->buf + 0x140);
-    s32 w;
-    s32 h;
     s32 px;
     s32 py;
     s32 xEnd;
     s32 yEnd;
     u32 tilesPerRow = status->width >> 2;
     w = 32 / status->scale;
-    h = 8 / status->scale;
     xEnd = x + w;
-    yEnd = y + h;
+    yEnd = y + 8 / status->scale;
 
     for (py = y; py < yEnd; py++) {
         for (px = x; px < xEnd; px += 4) {
-            s32 cb = *cbPtr++;
-            s32 cr = *crPtr++;
-            s32 dr = (cr * 0x167) >> 8;
-            s32 dg = -(cb * 0x58 + cr * 0xB7) >> 8;
-            s32 db = (cb * 0x1C6) >> 8;
-            s32 yv;
+            s32 dr;
+            s32 dg;
             s32 r;
             s32 g;
+            s32 cb;
+            s32 db;
+            s32 yv;
+            s32 cr;
             s32 b;
-
-            yv = yPtr[0];
-            r = yv + dr; g = yv + dg; b = yv + db;
+            cb = *cbPtr++;
+            cr = *crPtr++;
+            dr = (cr * 0x167) >> 8;
+            dg = -(cb * 0x58 + cr * 0xB7) >> 8;
+            db = (cb * 0x1C6) >> 8;
+            yv = *yPtr++;
+            b = yv + db;
+            g = yv + dg;
+            r = yv + dr;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px, py, r, g, b);
-
-            yv = yPtr[1];
-            r = yv + dr; b = yv + db; g = yv + dg;
+            yv = *yPtr++;
+            r = yv + dr;
+            b = yv + db;
+            g = yv + dg;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px + 1, py, r, g, b);
-
-            yv = yPtr[2];
-            r = yv + dr; b = yv + db; g = yv + dg;
+            yv = *yPtr++;
+            g = yv + dg;
+            r = yv + dr;
+            b = yv + db;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px + 2, py, r, g, b);
-
-            yv = yPtr[3];
-            yPtr += 4;
-            r = yv + dr; b = yv + db; g = yv + dg;
+            yv = *yPtr++;
+            r = yv + dr;
+            g = yv + dg;
+            b = yv + db;
             CLAMP_RGB(r, g, b);
             STORE_RGB565(pixels, tilesPerRow, px + 3, py, r, g, b);
         }
@@ -3038,41 +3083,49 @@ void fn_80266158(TMCC_JPEGDEC_ConvCtx* ctx, s32 x, s32 y) {
     s32 xEnd;
     s32 yEnd;
     u32 tilesPerRow = (status->width >> 2) << 1;
-    w = 32 / status->scale;
     h = 8 / status->scale;
-    xEnd = x + w;
+    w = 32 / status->scale;
+    xEnd = x + 32 / status->scale;
     yEnd = y + h;
 
     for (py = y; py < yEnd; py++) {
         for (px = x; px < xEnd; px += 4) {
-            s32 cb = *cbPtr++;
-            s32 cr = *crPtr++;
-            s32 dr = (cr * 0x167) >> 8;
-            s32 dg = -(cb * 0x58 + cr * 0xB7) >> 8;
-            s32 db = (cb * 0x1C6) >> 8;
-            s32 yv;
-            s32 r;
-            s32 g;
+            s32 dr;
             s32 b;
-
-            yv = yPtr[0];
-            r = yv + dr; g = yv + dg; b = yv + db;
+            s32 dg;
+            s32 r;
+            s32 yv;
+            s8 cb;
+            s32 db;
+            s32 g;
+            s32 cr;
+            cb = *cbPtr++;
+            cr = *crPtr++;
+            dr = (cr * 0x167) >> 8;
+            dg = -(cb * 0x58 + cr * 0xB7) >> 8;
+            db = (cb * 0x1C6) >> 8;
+            yv = *yPtr++;
+            b = yv + db;
+            g = yv + dg;
+            r = yv + dr;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px, py, r, g, b);
-
-            yv = yPtr[1];
-            r = yv + dr; b = yv + db; g = yv + dg;
+            yv = *yPtr++;
+            r = yv + dr;
+            g = yv + dg;
+            b = yv + db;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px + 1, py, r, g, b);
-
-            yv = yPtr[2];
-            r = yv + dr; b = yv + db; g = yv + dg;
+            yv = *yPtr++;
+            r = yv + dr;
+            g = yv + dg;
+            b = yv + db;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px + 2, py, r, g, b);
-
-            yv = yPtr[3];
-            yPtr += 4;
-            r = yv + dr; b = yv + db; g = yv + dg;
+            yv = *yPtr++;
+            r = yv + dr;
+            g = yv + dg;
+            b = yv + db;
             CLAMP_RGB(r, g, b);
             STORE_RGBA8(pixels, tilesPerRow, px + 3, py, r, g, b);
         }
@@ -3162,29 +3215,31 @@ static inline void clamp_store_u8(u8* p, s32 v) {
 
 void fn_802657A4(s32* arg0, u8* arg1, u16 stride) {
     s32 tmp[64];
+    u8* o;
     s32* in;
     s32* out;
+    s32 a;
+    s32 b;
+    s32 c;
+    s32 d;
+    s32 e;
+    s32 t0;
+    s32 t1;
+    s32 m;
+    s32 u;
     s32 i;
 
     in = arg0 + 24;
     out = tmp + 24;
     for (i = 0; i < 4; i++) {
-        s32 u;
-        s32 m;
-        s32 t0;
-        s32 d;
-        s32 a;
-        s32 b;
-        s32 c;
-        s32 t1;
         a = in[0];
-        b = in[1];
         c = in[2];
+        b = in[1];
         d = in[3];
         t0 = a + c;
         t1 = a - c;
         m = ((b - d) * 0xB5) >> 8;
-        u = m + (b + d);
+        u = (b + d) + m;
         out[0] = t0 + u;
         out[1] = t1 + m;
         out[2] = t1 - m;
@@ -3193,27 +3248,324 @@ void fn_802657A4(s32* arg0, u8* arg1, u16 stride) {
         out -= 8;
     }
 
-    in = tmp + 3;
     for (i = 3; i >= 0; i--) {
-        s32 u;
-        s32 t0;
-        s32 m;
-        s32 a = in[0] + 0x40000;
-        s32 c = in[16];
-        s32 b = in[8];
-        s32 d = in[24];
-        s32 t1;
-        u8* o = arg1 + i;
+        a = tmp[i] + 0x40000;
+        b = tmp[i + 8];
+        c = tmp[i + 16];
+        e = tmp[i + 24];
         t0 = a + c;
         t1 = a - c;
-        m = ((b - d) * 0xB5) >> 8;
-        u = m + (b + d);
-
+        m = ((b - e) * 0xB5) >> 8;
+        u = m + (b + e);
+        o = arg1 + i;
         clamp_store_u8(o, (t0 + u) >> 11);
         clamp_store_u8(o + stride, (t1 + m) >> 11);
         clamp_store_u8(o + stride * 2, (t1 - m) >> 11);
         clamp_store_u8(o + stride * 3, (t0 - u) >> 11);
-        in -= 1;
+    }
+}
+
+void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 size) {
+    s32 tmp[64];
+    s32* row;
+    s32 o1;
+    s32 x5;
+    s32* in;
+    s32 x3;
+    s32 e1;
+    s32 i;
+    s32 o2;
+    s32 e3;
+    s32 x6;
+    s32 s26;
+    s32 d04;
+    s32 e2;
+    s32 x7;
+    s32 s04;
+    s32* out;
+    s32 d53;
+    s32 m;
+    s32 x4;
+    s32 m26;
+    s32 d17;
+    s32 t;
+    s32 x2;
+    s32 s17;
+    s32 rows;
+    s32 x0;
+    s32 z;
+    s32 x1;
+    s32 o3;
+    s32 a53;
+
+    rows = (size >> 4) << 3;
+    in = block;
+    out = tmp;
+    for (i = 0; i < rows; i += 8) {
+        if (((x4 = in[4]) | (x6 = in[6]) | (x2 = in[2]) | (x1 = in[1]) | (x7 = in[7]) | (x5 = in[5]) | (x3 = in[3])) == 0) {
+            out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = out[6] = out[7] = in[0];
+        } else {
+            x0 = in[0];
+            m26 = ((x2 - x6) * 0xB5) >> 8;
+            s04 = x0 + x4;
+            s17 = x1 + x7;
+            d04 = x0 - x4;
+            x6 = x6 + x2;
+            d17 = x1 - x7;
+            a53 = x5 + x3;
+            e2 = d04 - m26;
+            d53 = x5 - x3;
+            s26 = m26 + x6;
+            e3 = s04 - s26;
+            e1 = d04 + m26;
+            m = ((s17 - a53) * 0xB5) >> 8;
+            z = ((d53 + d17) * 0x62) >> 8;
+            t = ((d17 * 0x14E) >> 8) - z;
+            a53 = a53 + t;
+            o1 = m + t;
+            o3 = z + ((d53 * 0x8B) >> 8);
+            o2 = m + o3;
+            out[0] = (s04 + s26) + (a53 + s17);
+            out[7] = (s04 + s26) - (a53 + s17);
+            out[1] = e1 + o1;
+            out[6] = e1 - o1;
+            out[2] = e2 + o2;
+            out[5] = e2 - o2;
+            out[3] = e3 + o3;
+            out[4] = e3 - o3;
+        }
+        in += 8;
+        out += 8;
+    }
+
+    row = tmp + i;
+    for (; i <= 56; i += 8) {
+        memset(row, 0, 0x20);
+        row += 8;
+    }
+
+    in = tmp + 7;
+    for (i = 7; i >= 0; i--) {
+        u8* o = dst + i;
+        if (((x4 = in[32]) | (x6 = in[48]) | (x2 = in[16]) | (x1 = in[8]) | (x7 = in[56]) | (x5 = in[40]) | (x3 = in[24])) == 0) {
+            s32 v = (in[0] >> 11) + 0x80;
+            s32 flag = 0;
+            if (v < 0x100 && v > -1) {
+                flag = 1;
+            }
+            v = flag ? v : (v < 0 ? 0 : 255);
+            o[0] = o[stride] = o[stride * 2] = o[stride * 3] = o[stride * 4] = o[stride * 5] = o[stride * 6] = o[stride * 7] = v;
+        } else {
+            s32 v;
+            x0 = in[0] + 0x40000;
+            m26 = ((x2 - x6) * 0xB5) >> 8;
+            s04 = x0 + x4;
+            s17 = x1 + x7;
+            d04 = x0 - x4;
+            x6 = x6 + x2;
+            d17 = x1 - x7;
+            a53 = x5 + x3;
+            e2 = d04 - m26;
+            d53 = x5 - x3;
+            s26 = m26 + x6;
+            e3 = s04 - s26;
+            e1 = d04 + m26;
+            m = ((s17 - a53) * 0xB5) >> 8;
+            z = ((d53 + d17) * 0x62) >> 8;
+            t = ((d17 * 0x14E) >> 8) - z;
+            a53 = a53 + t;
+            o1 = m + t;
+            o3 = z + ((d53 * 0x8B) >> 8);
+            o2 = m + o3;
+            v = (s04 + s26) + (a53 + s17);
+            o[0] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+            v = (s04 + s26) - (a53 + s17);
+            o[stride * 7] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+            v = e1 + o1;
+            o[stride] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+            v = e1 - o1;
+            o[stride * 6] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+            v = e2 + o2;
+            o[stride * 2] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+            v = e2 - o2;
+            o[stride * 5] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+            v = e3 + o3;
+            o[stride * 3] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+            v = e3 - o3;
+            o[stride * 4] = (v >> 19) == 0 ? v >> 11 : (v < 0 ? 0 : 255);
+        }
+        in--;
+    }
+}
+
+void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 size) {
+    s32 tmp[64];
+    s32* row;
+    s32* in;
+    s32* out;
+    s32 x3;
+    s32 x0;
+    s32 x1;
+    s32 o3;
+    s32 e2;
+    s32 x5;
+    s32 x6;
+    s32 d04;
+    s32 a26;
+    s32 m26;
+    s32 x2;
+    s32 t;
+    s32 e0;
+    s32 x7;
+    s32 s17;
+    s32 cd17;
+    s32 d53;
+    s32 m;
+    s32 e3;
+    s32 x4;
+    s32 a53;
+    s32 e1;
+    s32 z;
+    s32 o0;
+    s32 o1;
+    s32 o2;
+    s32 s04;
+    s32 rows;
+    s32 i;
+    s32 d17;
+
+    if (size == 0x11) {
+        s32 flag = 0;
+        s32 v = block[0] >> 11;
+        s8 val;
+        if (v < 0x80 && v > -0x81) {
+            flag = 1;
+        }
+        val = flag ? v : (v > 0 ? 0x7F : -0x80);
+        memset(dst, val, 0x40);
+        return;
+    }
+
+    rows = (size >> 4) << 3;
+    in = block;
+    if ((size & 0xF) <= 2) {
+        out = tmp;
+        for (i = 0; i < rows; i += 8) {
+            x0 = in[0];
+            x1 = in[1];
+            m = (x1 * 0xB5) >> 8;
+            z = (x1 * 0x62) >> 8;
+            t = ((x1 * 0x14E) >> 8) - z;
+            o2 = z + m;
+            o0 = x1 + t;
+            o1 = m + t;
+            out[0] = x0 + o0;
+            out[7] = x0 - o0;
+            out[1] = x0 + o1;
+            out[6] = x0 - o1;
+            out[2] = x0 + o2;
+            out[5] = x0 - o2;
+            out[3] = x0 + z;
+            out[4] = x0 - z;
+            in += 8;
+            out += 8;
+        }
+        row = tmp + i;
+        for (; i <= 56; i += 8) {
+            memset(row, 0, 0x20);
+            row += 8;
+        }
+    } else {
+        out = tmp;
+        for (i = 0; i < rows; i += 8) {
+            if (((x4 = in[4]) | (x6 = in[6]) | (x2 = in[2]) | (x1 = in[1]) | (x7 = in[7]) | (x5 = in[5]) | (x3 = in[3])) == 0) {
+                out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = out[6] = out[7] = in[0];
+            } else {
+                x0 = in[0];
+                d04 = x0 - x4;
+                s04 = x0 + x4;
+                a26 = x6 + x2;
+                m26 = ((x2 - x6) * 0xB5) >> 8;
+                s17 = x1 + x7;
+                d17 = x1 - x7;
+                a53 = x5 + x3;
+                d53 = x5 - x3;
+                a26 = m26 + a26;
+                e0 = s04 + a26;
+                e3 = s04 - a26;
+                e1 = d04 + m26;
+                e2 = d04 - m26;
+                m = ((s17 - a53) * 0xB5) >> 8;
+                z = ((d53 + d17) * 0x62) >> 8;
+                t = ((d17 * 0x14E) >> 8) - z;
+                a53 = a53 + t;
+                o0 = s17 + a53;
+                o3 = z + ((d53 * 0x8B) >> 8);
+                o1 = m + t;
+                o2 = o3 + m;
+                out[0] = e0 + o0;
+                out[7] = e0 - o0;
+                out[1] = e1 + o1;
+                out[6] = e1 - o1;
+                out[2] = e2 + o2;
+                out[5] = e2 - o2;
+                out[3] = e3 + o3;
+                out[4] = e3 - o3;
+            }
+            in += 8;
+            out += 8;
+        }
+        row = tmp + i;
+        for (; i <= 56; i += 8) {
+            memset(row, 0, 0x20);
+            row += 8;
+        }
+    }
+
+    in = tmp + 7;
+    for (i = 7; i >= 0; i--) {
+        s8* o = dst + i;
+        if (((x4 = in[32]) | (x6 = in[48]) | (x2 = in[16]) | (x1 = in[8]) | (x7 = in[56]) | (x5 = in[40]) | (x3 = in[24])) == 0) {
+            s32 v = in[0] >> 11;
+            s32 flag = 0;
+            if (v < 0x80 && v > -0x81) {
+                flag = 1;
+            }
+            v = flag ? v : (v > 0 ? 0x7F : -0x80);
+            o[0] = o[8] = o[16] = o[24] = o[32] = o[40] = o[48] = o[56] = v;
+        } else {
+            x0 = in[0];
+            d04 = x0 - x4;
+            s04 = x0 + x4;
+            a26 = x6 + x2;
+            m26 = ((x2 - x6) * 0xB5) >> 8;
+            s17 = x1 + x7;
+            cd17 = x1 - x7;
+            a53 = x5 + x3;
+            d53 = x5 - x3;
+            a26 = m26 + a26;
+            e0 = s04 + a26;
+            e3 = s04 - a26;
+            e1 = d04 + m26;
+            e2 = d04 - m26;
+            m = ((s17 - a53) * 0xB5) >> 8;
+            z = ((d53 + cd17) * 0x62) >> 8;
+            t = ((cd17 * 0x14E) >> 8) - z;
+            a53 = a53 + t;
+            o0 = s17 + a53;
+            o1 = m + t;
+            o3 = z + ((d53 * 0x8B) >> 8);
+            o2 = o3 + m;
+            clamp_store(o, (e0 + o0) >> 11);
+            clamp_store(o + 56, (e0 - o0) >> 11);
+            clamp_store(o + 8, (e1 + o1) >> 11);
+            clamp_store(o + 48, (e1 - o1) >> 11);
+            clamp_store(o + 16, (e2 + o2) >> 11);
+            clamp_store(o + 40, (e2 - o2) >> 11);
+            clamp_store(o + 24, (e3 + o3) >> 11);
+            clamp_store(o + 32, (e3 - o3) >> 11);
+        }
+        in--;
     }
 }
 
@@ -3221,7 +3573,6 @@ s32 fn_80263E18(TMCC_JPEGDEC_Context* ctx) {
     TMCC_JPEGDEC_DecStatus* status = (TMCC_JPEGDEC_DecStatus*)((TMCC_JPEGDEC_ExifCtx*)ctx)->status;
     u8 byte;
     s32 result;
-    s32 found;
     u16 mcuX;
     u16 mcuY;
 
@@ -3233,8 +3584,7 @@ s32 fn_80263E18(TMCC_JPEGDEC_Context* ctx) {
         return result;
     }
     byte = *ctx->stream.cur;
-    found = 0;
-    while (!found) {
+    for (;;) {
         while (byte != 0xFF) {
             result = TMCC_JPEGDEC_get_byte(&byte, &ctx->stream);
             if (result < 0) {
@@ -3251,33 +3601,44 @@ s32 fn_80263E18(TMCC_JPEGDEC_Context* ctx) {
         if (result < 0) {
             return result;
         }
-        if (byte >= 0xD0 && byte <= 0xD7) {
-            found = 1;
+        switch (byte) {
+        case 0xD0:
+        case 0xD1:
+        case 0xD2:
+        case 0xD3:
+        case 0xD4:
+        case 0xD5:
+        case 0xD6:
+        case 0xD7:
+            break;
+        default:
+            continue;
         }
+        break;
     }
 
     {
         s32 prev = ctx->unk3E + 0xCF;
         u8 diff;
-        u8 skip;
-        u16 mcusPerRow;
-        u32 cur;
         s32 total;
+        u8 skip;
+        u32 cur;
+        u16 mcusPerRow;
+        s32 i;
         if (byte > prev) {
             diff = byte - prev;
         } else {
             diff = byte + 8 - prev;
         }
         skip = diff * ctx->unk1806;
-        mcusPerRow = status->mcusPerRow;
         cur = ctx->unk40;
+        mcusPerRow = status->mcusPerRow;
+        total = (u8)cur * mcusPerRow + (skip + (cur >> 16));
         ctx->unk3E = (byte + 1) & 7;
-        ctx->dcPred[0] = 0;
-        ctx->dcPred[1] = 0;
-        ctx->dcPred[2] = 0;
-        ctx->dcPred[3] = 0;
+        for (i = 0; i < 4; i++) {
+            ctx->dcPred[i] = 0;
+        }
         ctx->unk3C = 0;
-        total = (u8)cur * mcusPerRow + ((cur >> 16) + skip);
         mcuY = total / mcusPerRow;
         mcuX = total % mcusPerRow;
         ctx->unk40 = (mcuX << 16) + mcuY;
@@ -3345,9 +3706,9 @@ typedef struct TMCC_JPEGDEC_SizeCtx {
     TMCC_JPEGDEC_SizeStatus* status;
 } TMCC_JPEGDEC_SizeCtx;
 
-void fn_80261318(void);
-void fn_8026171C(void);
-s32 fn_80261E34(void);
+void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 size);
+void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 size);
+s32 TMCC_JPEGDEC_decode_iquant();
 s32 fn_8026541C();
 
 s32 fn_8026260C(TMCC_JPEGDEC_ExifCtx* rawCtx) {
@@ -3358,9 +3719,9 @@ s32 fn_8026260C(TMCC_JPEGDEC_ExifCtx* rawCtx) {
     case 1:
         ctx->unk1820 = 0x40;
         ctx->unk1824 = 0x40;
-        ctx->idctLumi = (void*)fn_80261318;
-        ctx->idctCol = (void*)fn_8026171C;
-        ctx->decodeIquant = (void*)fn_80261E34;
+        ctx->idctLumi = (void*)TMCC_JPEGDEC_IdctBlock_Lumi;
+        ctx->idctCol = (void*)TMCC_JPEGDEC_IdctBlock_Col;
+        ctx->decodeIquant = (void*)TMCC_JPEGDEC_decode_iquant;
         ctx->blockDim = 8;
         break;
     case 2:
@@ -3460,6 +3821,8 @@ s32 fn_80265EB0(TMCC_JPEGDEC_ExifCtx* rawCtx) {
     TMCC_JPEGDEC_BufArea* buf = &ctx->bufArea;
     TMCC_JPEGDEC_SizeStatus* status = ctx->status;
     u8 dim;
+    u16 width;
+    u16 height;
 
     switch (ctx->sub.unkC) {
     case 0:
@@ -3530,8 +3893,10 @@ s32 fn_80265EB0(TMCC_JPEGDEC_ExifCtx* rawCtx) {
         return -0x70;
     }
 
-    status->width = ((status->validWidth >> 2) + ((status->validWidth % 4) != 0)) << 2;
-    status->height = ((status->validHeight >> 2) + ((status->validHeight % 4) != 0)) << 2;
+    width = status->validWidth;
+    height = status->validHeight;
+    status->width = (((u32)width >> 2) + ((width % 4) != 0)) << 2;
+    status->height = (((u32)height >> 2) + ((height % 4) != 0)) << 2;
     return 0;
 }
 
@@ -3540,6 +3905,8 @@ s32 fn_80267980(TMCC_JPEGDEC_ExifCtx* rawCtx) {
     TMCC_JPEGDEC_BufArea* buf = &ctx->bufArea;
     TMCC_JPEGDEC_SizeStatus* status = ctx->status;
     u8 dim;
+    u16 width;
+    u16 height;
 
     switch (ctx->sub.unkC) {
     case 0:
@@ -3610,8 +3977,10 @@ s32 fn_80267980(TMCC_JPEGDEC_ExifCtx* rawCtx) {
         return -0x70;
     }
 
-    status->width = ((status->validWidth >> 2) + ((status->validWidth % 4) != 0)) << 2;
-    status->height = ((status->validHeight >> 2) + ((status->validHeight % 4) != 0)) << 2;
+    width = status->validWidth;
+    height = status->validHeight;
+    status->width = (((u32)width >> 2) + ((width % 4) != 0)) << 2;
+    status->height = (((u32)height >> 2) + ((height % 4) != 0)) << 2;
     return 0;
 }
 
@@ -3785,17 +4154,21 @@ typedef struct TMCC_JPEGDEC_DecRcCtx {
 } TMCC_JPEGDEC_DecRcCtx;
 
 s32 fn_8026541C(s32* block, s32* qt, s32* dcPred, TMCC_JPEGDEC_DecRcCtx* ctx) {
+    u32 half;
+    u32 zz;
+    u32 len;
     TMCC_JPEGDEC_LutEntry* acTable;
     s32 ssss;
+    s32 result;
+    u32 bits;
     s32 idx;
     s32 maxAcIdx;
     u8* acSizes;
-    u8* acCodes;
-    TMCC_JPEGDEC_LutEntry* dcTable = ctx->dcTable;
-    s32 result;
     s32 sym;
+    u8* acCodes;
     u32 code;
-    u32 len;
+    u32 mask;
+    TMCC_JPEGDEC_LutEntry* dcTable = ctx->dcTable;
 
     if (ctx->stream.unk4 <= 8) {
         result = TMCC_JPEGDEC_load_buff(&ctx->stream);
@@ -3817,23 +4190,23 @@ s32 fn_8026541C(s32* block, s32* qt, s32* dcPred, TMCC_JPEGDEC_DecRcCtx* ctx) {
     }
 
     if (sym != 0) {
-        u32 bits;
-        u32 mask;
-        u32 half;
+        u32 dcBits;
+        u32 dcHalf;
         if (ctx->stream.unk4 <= sym) {
             result = TMCC_JPEGDEC_load_buff(&ctx->stream);
             if (result < 0) {
                 return result;
             }
         }
+        dcHalf = 1 << sym;
+        mask = dcHalf - 1;
         ctx->stream.unk4 -= sym;
-        mask = (1u << sym) - 1;
-        half = (1u << sym) >> 1;
-        bits = (*(u32*)&ctx->stream.unk0 >> ctx->stream.unk4) & mask;
-        if (half > bits) {
-            bits -= mask;
+        dcHalf = dcHalf >> 1;
+        dcBits = (*(u32*)&ctx->stream.unk0 >> ctx->stream.unk4) & mask;
+        if (dcHalf > dcBits) {
+            dcBits -= mask;
         }
-        *dcPred += (s32)bits;
+        *dcPred += (s32)dcBits;
     }
 
     block[0] = (*dcPred) * qt[0];
@@ -3879,9 +4252,9 @@ s32 fn_8026541C(s32* block, s32* qt, s32* dcPred, TMCC_JPEGDEC_DecRcCtx* ctx) {
                 }
                 idx++;
             } else {
-                u32 bits;
-                u32 mask = (1u << ssss) - 1;
-                u32 half = (1u << ssss) >> 1;
+                half = 1 << ssss;
+                mask = half - 1;
+                half = half >> 1;
                 ctx->stream.unk4 -= ssss;
                 bits = (*(u32*)&ctx->stream.unk0 >> ctx->stream.unk4) & mask;
                 if (half > bits) {
@@ -3891,7 +4264,7 @@ s32 fn_8026541C(s32* block, s32* qt, s32* dcPred, TMCC_JPEGDEC_DecRcCtx* ctx) {
                     return -0x64;
                 }
                 {
-                    s32 zz = lbl_8040DD10[idx];
+                    zz = lbl_8040DD10[idx];
                     idx++;
                     block[zz] = (s32)bits * qt[zz];
                 }
@@ -3905,6 +4278,201 @@ s32 fn_8026541C(s32* block, s32* qt, s32* dcPred, TMCC_JPEGDEC_DecRcCtx* ctx) {
     } while (idx < 64);
 
     return 0;
+}
+
+s32 TMCC_JPEGDEC_decode_iquant(s32* block, s32* qt, s32* dcPred, TMCC_JPEGDEC_DecRcCtx* ctx) {
+    u8* dcSizes;
+    s32 mask;
+    TMCC_JPEGDEC_LutEntry* dcTable = ctx->dcTable;
+    s32 half;
+    u8* dcCodes;
+    u8 zz;
+    s32 sym;
+    TMCC_JPEGDEC_LutEntry entry;
+    s32 bits;
+    TMCC_JPEGDEC_LutEntry* acTable;
+    s32 idx;
+    s32 dcQuant;
+    s32 quant;
+    s32 ssss;
+    u8* acSizes;
+    u8* acCodes;
+
+    if (ctx->stream.unk4 <= 8) {
+        TMCC_JPEGDEC_load_buff(&ctx->stream);
+    }
+    entry = dcTable[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+    if (entry.len != 0) {
+        ctx->stream.unk4 -= entry.len;
+        sym = entry.val;
+    } else {
+        TMCC_JPEGDEC_HuffPair word;
+        u32 len;
+        u32 code;
+        TMCC_JPEGDEC_HuffPair* huff;
+        u16 maxcode;
+        u32 bit;
+        u32 bits;
+        TMCC_JPEGDEC_HuffPair pair;
+        u32 index;
+
+        dcCodes = ctx->dcCodes;
+        dcSizes = ctx->dcSizes;
+        if (ctx->stream.unk4 <= 0x11) {
+            TMCC_JPEGDEC_load_buff(&ctx->stream);
+        }
+        huff = (TMCC_JPEGDEC_HuffPair*)(dcSizes + 0x24);
+        bits = (u32)ctx->stream.unk4 - 9;
+        code = (*(u32*)&ctx->stream.unk0 >> bits) & 0x1FF;
+        ctx->stream.unk4 = (s32)bits;
+        len = 9;
+        goto check1;
+        for (;;) {
+            len += 1;
+            huff += 1;
+            if (len > 0x10) {
+                sym = -0x64;
+                break;
+            }
+            bits = (u32)ctx->stream.unk4 - 1;
+            bit = *(u32*)&ctx->stream.unk0 >> bits;
+            bit &= 1;
+            code <<= 1;
+            code |= bit;
+            ctx->stream.unk4 = (s32)bits;
+        check1:
+            pair = *huff;
+            word = pair;
+            maxcode = word.maxcode;
+            if (code <= maxcode) {
+                index = code - pair.maxcode;
+                index = index + pair.offset;
+                sym = dcCodes[index];
+                break;
+            }
+        }
+        if (sym < 0) {
+            return sym;
+        }
+    }
+
+    dcQuant = *qt;
+    if (sym != 0) {
+        s32 dcBits;
+        if (ctx->stream.unk4 <= sym) {
+            TMCC_JPEGDEC_load_buff(&ctx->stream);
+        }
+        half = 1 << sym;
+        mask = half - 1;
+        half >>= 1;
+        ctx->stream.unk4 -= sym;
+        dcBits = (*(u32*)&ctx->stream.unk0 >> ctx->stream.unk4) & mask;
+        if (half > dcBits) {
+            dcBits -= mask;
+        }
+        *dcPred += dcBits;
+    }
+
+    block[0] = *dcPred * dcQuant;
+    acTable = ctx->acTable;
+    acSizes = ctx->acSizes;
+    acCodes = ctx->acCodes;
+    memset(block + 1, 0, 63 * sizeof(s32));
+
+    idx = 1;
+    if (ctx->stream.unk4 <= 8) {
+        TMCC_JPEGDEC_load_buff(&ctx->stream);
+    }
+    entry = acTable[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+    do {
+        if (entry.len != 0) {
+            ctx->stream.unk4 -= entry.len;
+            sym = entry.val;
+        } else {
+            TMCC_JPEGDEC_HuffPair word;
+            u32 len;
+            u32 code;
+            TMCC_JPEGDEC_HuffPair* huff;
+            u16 maxcode;
+            u32 bit;
+            u32 bits;
+            TMCC_JPEGDEC_HuffPair pair;
+            u32 index;
+
+            if (ctx->stream.unk4 <= 0x11) {
+                TMCC_JPEGDEC_load_buff(&ctx->stream);
+            }
+            huff = (TMCC_JPEGDEC_HuffPair*)(acSizes + 0x24);
+            bits = (u32)ctx->stream.unk4 - 9;
+            code = (*(u32*)&ctx->stream.unk0 >> bits) & 0x1FF;
+            ctx->stream.unk4 = (s32)bits;
+            len = 9;
+            goto check2;
+            for (;;) {
+                len += 1;
+                huff += 1;
+                if (len > 0x10) {
+                    sym = -0x64;
+                    break;
+                }
+                bits = (u32)ctx->stream.unk4 - 1;
+                bit = *(u32*)&ctx->stream.unk0 >> bits;
+                bit &= 1;
+                code <<= 1;
+                code |= bit;
+                ctx->stream.unk4 = (s32)bits;
+            check2:
+                pair = *huff;
+                word = pair;
+                maxcode = word.maxcode;
+                if (code <= maxcode) {
+                    index = code - pair.maxcode;
+                    index = index + pair.offset;
+                    sym = acCodes[index];
+                    break;
+                }
+            }
+            if (sym < 0) {
+                return sym;
+            }
+        }
+
+        ssss = sym & 0xF;
+        if (ssss != 0) {
+            idx += sym >> 4;
+            if (idx >= 64) {
+                return -0x64;
+            }
+            zz = lbl_8040DD10[idx];
+            if (ctx->stream.unk4 <= ssss + 8) {
+                TMCC_JPEGDEC_load_buff(&ctx->stream);
+            }
+            mask = 1 << ssss;
+            half = mask >> 1;
+            mask -= 1;
+            ctx->stream.unk4 -= ssss;
+            bits = (*(u32*)&ctx->stream.unk0 >> ctx->stream.unk4) & mask;
+            quant = qt[zz];
+            entry = acTable[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+            if (half > bits) {
+                bits -= mask;
+            }
+            block[zz] = bits * quant;
+            idx++;
+        } else {
+            if (sym == 0) {
+                break;
+            }
+            if (ctx->stream.unk4 <= 8) {
+                TMCC_JPEGDEC_load_buff(&ctx->stream);
+            }
+            idx += 16;
+            entry = acTable[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+        }
+    } while (idx < 64);
+
+    idx -= 1;
+    return lbl_8040DD50[idx];
 }
 
 s32 fn_80260AA4(u8* bits, u8* vals, TMCC_JPEGDEC_HuffOut* out) {
@@ -4023,19 +4591,13 @@ typedef struct TMCC_JPEGDEC_ExifTagInfo {
 } TMCC_JPEGDEC_ExifTagInfo;
 
 static inline u16 exif_read_u16(u8* p, u16 endian) {
-    u32 raw = p[0] | (p[1] << 8);
-    if (endian == 0x4949) {
-        return (u16)raw;
-    }
-    return (u16)(((raw >> 8) & 0xFF) | ((raw & 0xFF) << 8));
+    u16 raw = p[0] | (p[1] << 8);
+    return endian == 0x4949 ? raw : (((raw >> 8) & 0xFF) | ((raw & 0xFF) << 8));
 }
 
 static inline u32 exif_read_u32(u8* p, u16 endian) {
     u32 raw = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
-    if (endian == 0x4949) {
-        return raw;
-    }
-    return ((raw & 0xFF) << 24) | ((raw & 0xFF00) << 8) | ((raw >> 8) & 0xFF00) | ((raw >> 24) & 0xFF);
+    return endian == 0x4949 ? raw : ((raw >> 24) | ((raw >> 8) & 0xFF00) | ((raw & 0xFF00) << 8) | ((raw & 0xFF) << 24));
 }
 
 void fn_8026481C(TMCC_JPEGDEC_ExifTagInfo* info, u16 endian, u8* entry) {
@@ -4047,10 +4609,6 @@ void fn_8026481C(TMCC_JPEGDEC_ExifTagInfo* info, u16 endian, u8* entry) {
     u32 j;
 
     switch (tag) {
-    case 0x103:
-    case 0x111:
-    case 0x113:
-        break;
     case 0x112:
         info->orientation = exif_read_u16(entry + 8, endian);
         break;
@@ -4101,9 +4659,6 @@ void fn_8026481C(TMCC_JPEGDEC_ExifTagInfo* info, u16 endian, u8* entry) {
             }
         }
         break;
-    case 0x201:
-    case 0x202:
-        break;
     case 0x213:
         info->ycbcrPos = exif_read_u16(entry + 8, endian);
         break;
@@ -4142,7 +4697,12 @@ void fn_8026481C(TMCC_JPEGDEC_ExifTagInfo* info, u16 endian, u8* entry) {
             info->pixelYDim = exif_read_u32(entry + 8, endian);
         }
         break;
-    case 0xA004:
+    case 0x103:
+    case 0x10E:
+    case 0x10F:
+    case 0x110:
+    case 0x201:
+    case 0x202:
         break;
     }
 }
@@ -4153,25 +4713,12 @@ void fn_80264F68(TMCC_JPEGDEC_ExifTagInfo* info, u16 endian, u8* entry) {
     u8* p;
 
     switch (tag) {
-    case 0x103:
-        info->thumbComp = exif_read_u16(entry + 8, endian);
-        break;
-    case 0x111:
-    case 0x11C:
-    case 0x12D:
-    case 0x132:
-    case 0x213:
-    case 0x8769:
-    case 0x9000:
-    case 0x9101:
-    case 0xA004:
-        break;
     case 0x11A:
         off = exif_read_u32(entry + 8, endian);
         p = info->tiffBase + off;
         if (p <= info->tiffEnd - 4) {
             info->thumbXResNum = exif_read_u32(p, endian);
-            p = info->tiffBase + off + 4;
+            p = info->tiffBase + off; p += 4;
             if (p <= info->tiffEnd - 4) {
                 info->thumbXResDen = exif_read_u32(p, endian);
             }
@@ -4182,7 +4729,7 @@ void fn_80264F68(TMCC_JPEGDEC_ExifTagInfo* info, u16 endian, u8* entry) {
         p = info->tiffBase + off;
         if (p <= info->tiffEnd - 4) {
             info->thumbYResNum = exif_read_u32(p, endian);
-            p = info->tiffBase + off + 4;
+            p = info->tiffBase + off; p += 4;
             if (p <= info->tiffEnd - 4) {
                 info->thumbYResDen = exif_read_u32(p, endian);
             }
@@ -4191,11 +4738,29 @@ void fn_80264F68(TMCC_JPEGDEC_ExifTagInfo* info, u16 endian, u8* entry) {
     case 0x128:
         info->thumbResUnit = exif_read_u16(entry + 8, endian);
         break;
+    case 0x103:
+        info->thumbComp = exif_read_u16(entry + 8, endian);
+        break;
     case 0x201:
         info->thumbOffset = exif_read_u32(entry + 8, endian);
         break;
     case 0x202:
         info->thumbLength = exif_read_u32(entry + 8, endian);
+        break;
+    case 0x10E:
+    case 0x10F:
+    case 0x110:
+    case 0x112:
+    case 0x12D:
+    case 0x132:
+    case 0x213:
+    case 0x8769:
+    case 0x9000:
+    case 0x9101:
+    case 0xA000:
+    case 0xA001:
+    case 0xA002:
+    case 0xA003:
         break;
     }
 }

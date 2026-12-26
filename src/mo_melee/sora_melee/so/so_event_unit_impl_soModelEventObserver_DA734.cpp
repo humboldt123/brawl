@@ -1,13 +1,12 @@
-#pragma force_active off
+#define SO_EVENT_UNIT_IMPL_OUT_OF_CLASS
+#pragma force_active on
 #include <so/event/so_event_system.h>
-#include <new>
 
 class soModelEventObserver;
 
-typedef soEventUnitWithWorkArea<soModelEventObserver, 3> Unit;
-
-// MATCH-ONLY: constructing/deleting the unit forces its base-class members into this unit.
-#pragma dont_inline on
-void vela_use(void* p) { new (p) Unit(0, 0); }
-void vela_del(Unit* p) { delete p; }
-#pragma dont_inline reset
+template s16 soEventUnitImpl<soModelEventObserver>::addObserverSub(soModelEventObserver*, s8);
+template void soEventUnitImpl<soModelEventObserver>::eraseObserver(s16, s16);
+template soInstanceManagerFullProperty<soModelEventObserver*>* soEventUnitImpl<soModelEventObserver>::getObserverListSub();
+template u32 soEventUnitImpl<soModelEventObserver>::getObserverCapacity(u32);
+template u32 soEventUnitImpl<soModelEventObserver>::getObserverSize(u32);
+template bool soEventUnitImpl<soModelEventObserver>::isNull() const;

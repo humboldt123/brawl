@@ -183,7 +183,7 @@ void gfBootTask::processDefault() {
 // HYPOTHESIS: the boot step that loads the common effect packs, the camera quake and the rumble list (map name
 // gfBootLoadCommonResource::proc); the state is the top byte of the first word.
 
-void gfBootTask::HandlePair::proc() {
+void gfBootLoadCommonResource::proc() {
     switch (unk0) {
     case 0:
         if (lbl_8059FFBC) {

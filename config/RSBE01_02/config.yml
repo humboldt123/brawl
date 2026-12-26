@@ -214,7 +214,7 @@ modules:
   hash: 1732923b24235a3a07fcb140860034b4d286a1be
   splits: config/RSBE01_02/rels/sora_adv_menu_result/splits.txt
   symbols: config/RSBE01_02/rels/sora_adv_menu_result/symbols.txt
-  force_active: [HomeBtnIcon]
+  force_active: [HomeBtnIcon, g_muAdvResultUnusedWords, g_muAdvResultCoinGravity, g_muAdvResultCoinBottomY, g_muAdvResultCoinSoundStopY, g_muAdvResultCoinStartY, g_muAdvResultCoinStartXMin, g_muAdvResultCoinStartXMax, g_muAdvResultCoinSpeedXMin, g_muAdvResultCoinSpeedXMax, g_muAdvResultCoinSpinMin, g_muAdvResultCoinSpinMax, g_muAdvResultUnk28, g_muAdvResultUnk2C]
 - object: files/module/sora_adv_menu_save_load.rel
   hash: c30c412ae50c9db5f51b4ef0a0f55ae44e33a40b
   splits: config/RSBE01_02/rels/sora_adv_menu_save_load/splits.txt

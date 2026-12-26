@@ -37,13 +37,20 @@ public:
     }
 
     inline bool removeEnemyId(u32 createId) {
+#ifdef ST_ENEMY_ID_FULL_SIGNED
+        for (int i = 0; i < (s32)getNumEnemies(); i++) {
+#else
         for (u32 i = 0; i < getNumEnemies(); i++) {
+#endif
             if (createId == getEnemyId(i)) {
                 m_enemyIdArrayList.erase(i);
                 m_numEnemies--;
                 return true;
             }
         }
+#ifdef ST_ENEMY_ID_FULL_SIGNED
+        srReportLessRelease("stEnemyIdManager: Can't erase enemy id(%d)\n", createId);
+#endif
         return false;
     }
 

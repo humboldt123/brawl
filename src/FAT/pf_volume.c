@@ -328,22 +328,22 @@ s32 fn_803D72BC(void* config, void* param) {
     return pdm_disk_init_disk_manager();
 }
 
-int pdm_open_disk(PF2_VOLUME* p_vol, u32* p_result) {
-    int err;
+s32 pdm_open_disk(PF2_PDM_INIT_DISK* p_init, PF2_PDM_DISK** pp_disk) {
+    s32 err;
 
-    *p_result = 0;
-    err = fn_803D79B0(p_vol);
+    *pp_disk = NULL;
+    err = pdm_disk_add_disk(p_init, pp_disk);
     if (err != 0) {
         return err;
     }
     return 0;
 }
 
-int pdm_open_partition(PF2_VOLUME* p_vol, const u8* param, u32* p_result) {
-    int err;
+s32 pdm_open_partition(PF2_PDM_DISK* p_disk, u32 partition_id, PF2_PDM_PARTITION** pp_part) {
+    s32 err;
 
-    *p_result = 0;
-    err = fn_803D8878(p_vol, param);
+    *pp_part = NULL;
+    err = pdm_part_get_partition(p_disk, partition_id, pp_part);
     if (err != 0) {
         return err;
     }

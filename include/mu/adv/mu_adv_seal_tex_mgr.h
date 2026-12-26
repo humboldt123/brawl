@@ -2,6 +2,7 @@
 
 #include <StaticAssert.h>
 #include <gf/gf_file_io_handle.h>
+#include <gf/gf_heap_manager.h>
 #include <types.h>
 
 // A cache of 65 sticker textures: entries are reference counted and the unused ones are kept in a
@@ -32,6 +33,16 @@ public:
     Entry* m_tail;          // 0x520
 
     muAdvSealTexMgr();
+    ~muAdvSealTexMgr() {
+        u32 i;
+        Entry* entry = m_entries;
+        for (i = 0; i < 65; i++, entry++) {
+            if (entry->m_tex != NULL) {
+                gfHeapManager::free(entry->m_tex);
+                entry->m_tex = NULL;
+            }
+        }
+    }
     bool update(bool cancel);
     int regist(const Key* key);
     void un_regist(int* handle);
@@ -42,6 +53,22 @@ public:
             return false;
         }
         return true;
+    }
+    // HYPOTHESIS: an inline of the figure window.
+    bool isRegist(const Key* key) const {
+        if (key != NULL) {
+            u32 i;
+            const Entry* entry = m_entries;
+            for (i = 0; i < 65; i++, entry++) {
+                if (entry->m_key != NULL && entry->m_key->m_id == key->m_id) {
+                    break;
+                }
+            }
+            if (i < 65) {
+                return true;
+            }
+        }
+        return false;
     }
     void** getTex(int handle) {
         if (handle < 0 || !isLoaded(handle) || m_entries[handle].m_tex == NULL) {

@@ -5,10 +5,10 @@
 #define SO_COLLISION_GROUP_ALIGNED // the hit object embeds soArrayVector<soCollisionGroup, 1> with 4-byte aligned elements
 #define SO_COLLISION_GROUP_MEMBERWISE // ... and copies the group member by member
 #define SO_COLLISION_GROUP_MEMBERWISE_PAIRS // BYTES: the original copies eight word pairs of the group as two-word aggregates
-#define MT_VEC3F_SUB_COMPACT // BYTES: the differences of grKartVecDistance keep within three FPRs
-#define MT_VEC3F_SUB_COMPACT_ASCENDING
+#define MT_VEC3F_SUB_FRESH_REGS
 #define MT_VEC3F_OPERATOR_SUB_FRESH_REGS // BYTES: the paired-single subtract and sum of setCtrlPosSideRate take fresh registers
 #define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_OPERAND_ORDER
 
 #include <gr/gr_calc_world_callback.h>
 #include <math.h>
@@ -243,8 +243,7 @@ void grKartKart::updateMove(float deltaFrame) {
         kart->m_state = 1;
         m_state = 2;
     case 2: {
-        Vec3f toRight;
-        Vec3f toLeft;
+        Vec3f dirs[2];
         Vec3f startPos;
         startPos = kart->m_pos;
         float traveled = 0.0f;
@@ -334,18 +333,19 @@ void grKartKart::updateMove(float deltaFrame) {
                 moved = true;
             }
             if (moved) {
-                toLeft = kart->m_pos - startPos;
-                toLeft.normalize();
-                kart->m_rotY = 1.40625f * nw4r::math::Atan2FIdx(toLeft.m_x, toLeft.m_z);
+                dirs[0] = kart->m_pos - startPos;
+                dirs[0].normalize();
+                float z = dirs[0].m_z;
+                kart->m_rotY = 1.40625f * nw4r::math::Atan2FIdx(dirs[0].m_x, z);
             }
-            toLeft = m_ctrl[0][3] - kart->m_pos;
-            toRight = m_ctrl[1][3] - kart->m_pos;
-            toLeft.normalize();
-            toRight.normalize();
+            dirs[0] = m_ctrl[0][3] - kart->m_pos;
+            dirs[1] = m_ctrl[1][3] - kart->m_pos;
+            dirs[0].normalize();
+            dirs[1].normalize();
             Vec3f up;
-            up.m_x = toLeft.m_y * toRight.m_z - toLeft.m_z * toRight.m_y;
-            up.m_y = toLeft.m_z * toRight.m_x - toLeft.m_x * toRight.m_z;
-            up.m_z = toLeft.m_x * toRight.m_y - toLeft.m_y * toRight.m_x;
+            up.m_x = dirs[0].m_y * dirs[1].m_z - dirs[0].m_z * dirs[1].m_y;
+            up.m_y = dirs[0].m_z * dirs[1].m_x - dirs[0].m_x * dirs[1].m_z;
+            up.m_z = dirs[0].m_x * dirs[1].m_y - dirs[0].m_y * dirs[1].m_x;
             kart->m_rotX = 1.40625f * nw4r::math::Atan2FIdx(up.m_z, up.m_y);
             float tilt = 1.40625f * nw4r::math::Atan2FIdx(up.m_y, up.m_x) - 90.0f;
             // MATCH-ONLY: the original evaluates the curve of the height once more and does not use the result
@@ -753,11 +753,8 @@ bool grKartKart::setCtrlPos(u32 pathNo, u32 point, Vec3f* out) {
         if (path->m_data == NULL) {
             return false;
         }
-        int prev = point - 1;
         u32 pointNum = path->m_offsetToNextEntry;
-        if (prev < 0) {
-            prev = point + pointNum - 1;
-        }
+        int prev = static_cast<int>(point - 1) < 0 ? static_cast<int>(point - 1) + pointNum : static_cast<int>(point - 1);
         u32 cur = point;
         if (point > pointNum - 1) {
             cur = point - pointNum;
@@ -770,28 +767,30 @@ bool grKartKart::setCtrlPos(u32 pathNo, u32 point, Vec3f* out) {
         if (next2 > pointNum - 1) {
             next2 = next2 - pointNum;
         }
-        Vec3f* points = reinterpret_cast<Vec3f*>(path->m_data);
-        Vec3f p1(points[cur].m_x, points[cur].m_y, points[cur].m_z);
-        Vec3f p2(points[next].m_x, points[next].m_y, points[next].m_z);
-        Vec3f p0(points[prev].m_x, points[prev].m_y, points[prev].m_z);
-        Vec3f p3(points[next2].m_x, points[next2].m_y, points[next2].m_z);
+        // MATCH-ONLY: a reference to the pointer in the path keeps this load apart from the one of the test above.
+        Vec3f* const& points = reinterpret_cast<Vec3f* const&>(path->m_data);
+        Vec3f p[4];
+        p[0] = points[prev];
+        p[1] = points[cur];
+        p[2] = points[next];
+        p[3] = points[next2];
         Vec3f dir;
-        dir = p2 - p0;
-        out[0] = p1;
-        float third = 0.33333334f * grKartVecLength(p2 - p1);
+        out[0] = p[1];
+        dir = p[2] - p[0];
+        float third = 0.33333334f * grKartVecDistance(p[2], p[1]);
         dir.normalize();
         dir.m_x *= third;
         dir.m_y *= third;
         dir.m_z *= third;
-        out[1] = p1 + dir;
-        dir = p1 - p3;
-        third = 0.33333334f * grKartVecLength(p1 - p2);
+        out[1] = p[1] + dir;
+        dir = p[1] - p[3];
+        third = 0.33333334f * grKartVecDistance(p[1], p[2]);
         dir.normalize();
         dir.m_x *= third;
         dir.m_y *= third;
         dir.m_z *= third;
-        out[2] = p2 + dir;
-        out[3] = p2;
+        out[2] = p[2] + dir;
+        out[3] = p[2];
         return true;
     }
     return false;
@@ -1064,7 +1063,7 @@ void grKartAttack::setAttackSide() {
 
 // A fighter hit the kart: it loses life, is hit (state 4) and, when the life is gone, is thrown away to the side the fighter
 // came from (5 / 6).
-void grKartAttack::onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo) {
+void grKartAttack::onDamage(int index, soDamage* __restrict damage, soDamageAttackerInfo* attackerInfo) {
     float amount = damage->unk4;
     m_yakumono->getDamage();
     if (amount != 0.0f) {

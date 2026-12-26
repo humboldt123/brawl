@@ -1,4 +1,3 @@
-#define SO_STATUS_UNIQ_PROCESS_OUT_OF_LINE
 // BYTES: the unit's own classes are defined ahead of every other header (class definition order decides the order of the
 // vtables and RTTI in .data: the five status vtables follow the article and module classes' in the original).
 #include <ft/samus/ft_samus_status_uniq_process_special_n.h>
@@ -103,7 +102,7 @@ struct ftSamusParamChargeShot {
     float stepFrames;
 };
 
-inline soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, u8 a, u8 b, bool c, u8 d) :
+inline soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, bool a, bool b, bool c, bool d) :
     m_kind(kind), m_frame(frame), m_rate(rate), _12(a), _13(b), _14(c), _15(d) {}
 
 // Charging: one step every stepFrames frames up to maxCharge (then the fully charged status on the ground); on the

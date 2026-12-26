@@ -10,15 +10,12 @@ struct hkRigidBody : hkEntity {
     hkRigidBody(const hkRigidBodyCinfo& info);
     // phShape's view of the same constructor (it hands its construction info over as an int).
     hkRigidBody(int flag);
+    virtual ~hkRigidBody();
     // Fills info with the body's current construction values.
     void getCinfo(hkRigidBodyCinfo& info) const;
     // A new body with this one's construction info, motion (and saved motion), properties, user data and name.
-#ifdef SORA_MINIGAME_HK_RIGID_BODY_VIRTUAL_CLONE
-    // HYPOTHESIS: called through vtable slot 0x1C by the coin shooter (csCoinshooter::restartFigure).
+    // Vtable slot 0x1C (csCoinshooter::restartFigure calls it through the vtable).
     virtual hkRigidBody* clone() const;
-#else
-    hkRigidBody* clone() const;
-#endif
 
     // Loaded-object support (static init registration).
     static void finishLoadedObjecthkRigidBody(void* p);

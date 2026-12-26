@@ -70,8 +70,8 @@ public:
 
     void changeAnimNIf(const char* animName);
     void changeNodeAnimNIf(const char* animName);
-    void changeClrAnimNIf(const char* animName);
-    void changeVisAnimNIf(const char* animName);
+    bool changeClrAnimNIf(const char* animName);
+    bool changeVisAnimNIf(const char* animName);
     void changeTexPatAnimNIf(const char* animName);
     void changeTexSrtAnimNIf(const char* animName);
 
@@ -94,6 +94,13 @@ public:
     void changeMaterialTex(const char* matName, _GXTexObj* texture);
     // HYPOTHESIS: raw image data with its width and height
     void changeMaterialTex(const char* matName, void* image, u16 width, u16 height);
+#ifdef MU_SELCHAR_UNIT_DECLS
+    // HYPOTHESIS: the overload with both names; the select screen inlines it everywhere.
+    void changeMaterialTex(const char* matName, const char* textureName, nw4r::g3d::ResFile* textureSource) {
+        nw4r::g3d::ResMat mat = m_resMdl.GetResMat(matName);
+        changeMaterialTex(mat.ptr()->m_id, textureName, textureSource);
+    }
+#endif
     // void anmPlayPolicyOneTime(float, float, float);
 
     void getNode(int objNode);
@@ -152,15 +159,9 @@ public:
 };
 static_assert(sizeof(MuObject) == 0x60, "Class is wrong size!");
 
-// mu_object.cpp: sets the rotation of a node of a model (the movie screens use it to fit the model to the screen).
-void ResNode_SetRotate(nw4r::g3d::ResNode* node, float x, float y, float z);
+// nw4r::g3d::ResNode::SetScale (the movie screens use it to fit the model to the screen).
+extern "C" void SetScale__Q34nw4r3g3d7ResNodeFfff(void* node, float x, float y, float z);
+// TODO: sc_adv_visual.cpp still uses this older, wrong name of SetScale; call nw4r::g3d::ResNode::SetScale there.
+#define ResNode_SetRotate SetScale__Q34nw4r3g3d7ResNodeFfff
 
-class muObjProcessTask : public gfTask {
-public:
-    MuObject** m_objs;      // 0x40 the objects that the task updates
-    int m_count;            // 0x44
-
-    static muObjProcessTask* create(HeapType type);
-    virtual ~muObjProcessTask();
-};
-static_assert(sizeof(muObjProcessTask) == 0x48, "Class is wrong size!");
+#include <mu/mu_obj_process_task.h>

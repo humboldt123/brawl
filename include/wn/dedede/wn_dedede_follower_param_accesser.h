@@ -36,6 +36,9 @@ static_assert(sizeof(wnParamDededeFollowerCommon) == 0x6C, "Dedede follower per-
 
 class wnDededeFollowerParamAccesser : public wnExtendParamAccesser<3999, 27, 23999, 16, 0, 0> {
     const soArrayContractibleTable<const wnParamDededeFollowerCommon> m_common; // +0xD4
+
+    const soArrayFixed<const wnParamDededeFollowerCommon>& getCommon() const { return m_common; }
+
 public:
     wnDededeFollowerParamAccesser(const wnParamDededeFollower* param, const wnParamDededeFollowerCommon* common);
     virtual ~wnDededeFollowerParamAccesser() { }

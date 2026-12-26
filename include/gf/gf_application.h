@@ -7,6 +7,13 @@
 #include <gf/gf_keep_fb.h>
 #include <gf/gf_video.h>
 #include <types.h>
+#ifdef GF_APPLICATION_LAYOUT
+#include <gf/gf_display.h>
+
+class gfMonitorThread;
+class gfSceneManager;
+class gfTaskScheduler;
+#endif
 
 struct vcBootParam {
     union {
@@ -25,6 +32,50 @@ extern gfApplication* g_gfApplication;
 class gfApplication {
 public:
     gfVideo m_video;
+#ifdef GF_APPLICATION_LAYOUT
+    // HYPOTHESIS: the storage of the view below with the types that the constructor and init give it.
+    gfFrameBuffer m_frameBuffer;      // 0x58
+    gfKeepFrameBuffer unkD0;          // 0xD0
+    gfSceneManager* m_sceneManager;   // 0xD4
+    gfTaskScheduler* m_taskScheduler; // 0xD8
+    u32 unkDC;
+    gfMonitorThread* m_monitorThread; // 0xE0
+    u32 unkE4 : 8; // HYPOTHESIS: 1 or 2 after a restart, from the reset code (the boot task and mo_scene switch on it)
+    u32 : 24;
+    u32 m_resetCode; // 0xE8 HYPOTHESIS: set when the console was restarted
+    u32 m_pauseState : 5; // 0xEC HYPOTHESIS: the pause bits in effect for this frame
+    u32 m_pauseFlags : 5; // HYPOTHESIS: one requested-pause bit per index.
+    u8 unkED_20 : 1;
+    bool m_errorSuspended : 1; // HYPOTHESIS: a copy of gfErrorManager::m_isSuspended, refreshed in frameStartInit
+    bool unkED_08 : 1;
+    bool m_lowEffectEnabled : 1; // HYPOTHESIS: low-effect skipping is allowed.
+    bool unkED_02 : 1; // HYPOTHESIS: requests a frame-buffer capture into unk10C (IfSnapSaveTask)
+    bool unkED_01 : 1; // HYPOTHESIS: set while no pause bit is in effect
+    bool unkEE_80 : 1; // HYPOTHESIS: a pause request bit (the Resetti window waits while it is set)
+    bool m_unkEE_40 : 1; // HYPOTHESIS: cleared in frameStartInit while unkEE_80 is set
+    bool unkEE_20 : 1;
+    bool unkEE_10 : 1;
+    bool unkEE_08 : 1;
+    bool unkEE_04 : 1;
+    bool unkEE_02 : 1;
+    bool m_skipLowEffect : 1; // HYPOTHESIS: the low-effect skip state published for this frame.
+    bool m_lowEffectActive : 1; // 0xEF HYPOTHESIS: the low-effect skip state being tracked.
+    u8 unkF0;
+    u8 unkF1;
+    u8 unkF2;
+    u8 unkF3;
+    u8 unkF4; // HYPOTHESIS: frames consumed per loop while low-effect skipping is off
+    u8 unkF5;
+    u8 unkF6;
+    u8 unkF7;
+    u16 m_frameRate;
+    s32 unkFC; // HYPOTHESIS: frame-rate remainder, a game frame runs for every 60 that it falls behind
+    u32 unk100;
+    s32 m_skipCounter; // HYPOTHESIS: frames spent above or below the low-effect threshold.
+    u8 unk108[0x4];
+    void* unk10C; // HYPOTHESIS: the capture destination (IfSnapSaveTask)
+    u8 unk110[0x4];
+#else
     u8 unk54[0x7C];
     gfKeepFrameBuffer unkD0;
     u8 unkD1[0x13];
@@ -73,7 +124,13 @@ public:
         };
     };
     u16 m_frameRate;
-    u8 unkFA[6];
+#ifdef SC_MELEE_FULL
+    u16 unkFA;
+    int unkFC; // HYPOTHESIS: a second frame rate, 60 when training mode changes m_frameRate to speed the game up or slow it down
+#else
+    u8 unkFA[2];
+    u32 unkFC; // HYPOTHESIS: a second frame rate, 60 when training mode changes m_frameRate to speed the game up or slow it down
+#endif
     u32 unk100; // replay recording observes changes in this application counter
     union {
         u8 unk104[0x8];
@@ -86,6 +143,7 @@ public:
         // HYPOTHESIS: byte tested by sqSingleSimple::start.
         u8 unk110Value;
     };
+#endif
     gfCallBackList m_114;
     gfCallBackList unk118;
     vcBootParam m_bootParam;
@@ -102,6 +160,13 @@ public:
     void setSkipLowEffect(u8 level);
     // HYPOTHESIS: name from the sora map (gfApplication::frameStartInit).
     void frameStartInit();
+#ifdef GF_APPLICATION_LAYOUT
+    // HYPOTHESIS: names from the sora map, parameter and return types from the register use.
+    void initGraphic();
+    void mainLoopSub();
+    bool gameProc(int frame);
+    void renderNormal();
+#endif
 
     inline static gfApplication* getInstance() { return g_gfApplication; }
 };

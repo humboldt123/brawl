@@ -30,9 +30,43 @@ grAdventureMoveGround::grAdventureMoveGround(const char* taskName) : grYakumono(
 
 grAdventureMoveGround::~grAdventureMoveGround() { }
 
-void grAdventureMoveGround::update(float deltaFrame) {
-    grGimmick::update(deltaFrame);
-    grGimmick::updateCallback(0);
+void grAdventureMoveGround::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType) {
+    grGimmick::startup(data, unk1, layerType);
+    unk150 = static_cast<grAdventureMoveGroundData*>(m_gimmickData);
+    unk150->m_motionPathData.m_motionRatio = unk150->m_motionRatios[advGetDifficultyLevel()];
+    if (m_modelAnims != NULL) {
+        m_modelAnims[0]->unbindNodeAnim(m_sceneModels[0]);
+    }
+    makeCalcuCallback(1, Heaps::StageInstance);
+    setCalcuCallbackRoot(3);
+    createMoveGroundMotionPath(data);
+    createIsValidTrigger(&unk150->m_isValidTrigger);
+    createSoundEffectVisibleProductionForExcel((u32)unk150->m_seProduction0, (u32)&sSEProductionIndex0, (u32)&m_visibleProductions[0]);
+    createSoundEffectVisibleProductionForExcel((u32)unk150->m_seProduction1, (u32)&sSEProductionIndex1, (u32)&m_visibleProductions[10]);
+    createEffectVisibleProductionForExcel(unk150->m_effectProduction0, &sEffectProductionIndex0, &m_visibleProductions[0]);
+    createEffectVisibleProductionForExcel(unk150->m_effectProduction1, &sEffectProductionIndex1, &m_visibleProductions[10]);
+    if (unk150->m_productionFlags & 1) {
+        u32 animIndex = unk150->m_matAnimIndex;
+        m_visibleProductions[9] = grVisibleProductionMaterialMotion::create(m_sceneModels[0], m_modelAnims[0], &animIndex);
+        u32 animIndex2 = unk150->m_matAnimIndex;
+        m_visibleProductions[19] = grVisibleProductionMaterialMotion::create(m_sceneModels[0], m_modelAnims[0], &animIndex2);
+    }
+    if (unk150->m_productionFlags & 2) {
+        createFadeVisibleProduction(unk150->m_matAnimIndex);
+    }
+}
+
+void grAdventureMoveGround::createMoveGroundMotionPath(gfArchive* data) {
+    grGimmickMotionPathInfo motionPathInfo = { NULL, NULL, true, true, NULL, NULL, NULL, NULL, NULL, NULL };
+    motionPathInfo.m_archive = data;
+    motionPathInfo.m_motionPathData = &unk150->m_motionPathData;
+    motionPathInfo.m_0xc = unk150->m_defaultSE;
+    motionPathInfo.m_0x10 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_moveSE);
+    motionPathInfo.m_0x14 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_endSE);
+    motionPathInfo.m_0x18 = unk150->m_defaultEffect;
+    motionPathInfo.m_0x1c = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_moveEffect);
+    motionPathInfo.m_0x20 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_endEffect);
+    createAttachMotionPath(&motionPathInfo, &unk150->m_motionTrigger, "path_locator");
 }
 
 void grAdventureMoveGround::changeMotionPathRandomSE(u32 range) {
@@ -89,50 +123,9 @@ void grAdventureMoveGround::setInitializeFlag() {
     }
 }
 
-void grAdventureMoveGround::receiveCollMsg_Landing(grCollStatus* collStatus, grCollisionJoint* collisionJoint, bool isFirstContact) {
-    static u32 sOwnerFlags = 1;
-    if (isCollisionStatusOwnerTask(collStatus, reinterpret_cast<int*>(&sOwnerFlags))) {
-        if ((s8)getPlayerNumber(collStatus) == 0) {
-            g_stTriggerMng->setTriggerFlag(&unk150->m_landingTrigger);
-        }
-    }
-}
-
-#include <gr/gr_gimmick.h>
-// TODO: clean up, give variables real names
-namespace jj_272940 {
-
-extern "C" const unsigned int lbl_27_rodata_44A0[];
-extern "C" const char lbl_27_data_580D0[];
-
-extern "C" void createMoveGroundMotionPath__21grAdventureMoveGroundFP9gfArchive(grGimmick* self, void* archive) {
-    unsigned int pathInfo[9];
-    const unsigned int* defaults = lbl_27_rodata_44A0;
-
-    pathInfo[0] = *defaults++;
-    pathInfo[1] = *defaults++;
-    pathInfo[2] = *defaults++;
-    pathInfo[3] = *defaults++;
-    pathInfo[4] = *defaults++;
-    pathInfo[5] = *defaults++;
-    pathInfo[6] = *defaults++;
-    pathInfo[7] = *defaults++;
-    pathInfo[8] = *defaults++;
-
-    pathInfo[0] = (unsigned int)archive;
-    pathInfo[1] = *(unsigned int*)((char*)self + 0x150);
-    pathInfo[3] = *(unsigned int*)((char*)self + 0x150) + 0x48;
-    pathInfo[4] = *(unsigned int*)((char*)self + 0x150) + 0x120;
-    pathInfo[5] = *(unsigned int*)((char*)self + 0x150) + 0x198;
-    pathInfo[6] = *(unsigned int*)((char*)self + 0x150) + 0x6C;
-    pathInfo[7] = *(unsigned int*)((char*)self + 0x150) + 0x15C;
-    pathInfo[8] = *(unsigned int*)((char*)self + 0x150) + 0x1BC;
-
-    self->createAttachMotionPath(
-        (grGimmickMotionPathInfo*)pathInfo,
-        (stTriggerData*)(*(unsigned int*)((char*)self + 0x150) + 0x1E4),
-        lbl_27_data_580D0);
-}
+void grAdventureMoveGround::update(float deltaFrame) {
+    grGimmick::update(deltaFrame);
+    grGimmick::updateCallback(0);
 }
 
 // TODO: clean up, give variables real names
@@ -144,35 +137,16 @@ extern "C" void setVisibility__21grAdventureMoveGroundFUl(void) {
 }
 }
 
+void grAdventureMoveGround::receiveCollMsg_Landing(grCollStatus* collStatus, grCollisionJoint* collisionJoint, bool isFirstContact) {
+    static u32 sOwnerFlags = 1;
+    if (isCollisionStatusOwnerTask(collStatus, reinterpret_cast<int*>(&sOwnerFlags))) {
+        if ((s8)getPlayerNumber(collStatus) == 0) {
+            g_stTriggerMng->setTriggerFlag(&unk150->m_landingTrigger);
+        }
+    }
+}
+
 // TODO: clean up, give variables real names
 namespace jj_272CEC {
 extern "C" void dbDispInvalidatedByCameraClippingSphere__21grAdventureMoveGroundFv(void) {}
-}
-
-
-
-void grAdventureMoveGround::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType) {
-    grGimmick::startup(data, unk1, layerType);
-    unk150 = static_cast<grAdventureMoveGroundData*>(m_gimmickData);
-    unk150->m_motionPathData.m_motionRatio = unk150->m_motionRatios[advGetDifficultyLevel()];
-    if (m_modelAnims != NULL) {
-        m_modelAnims[0]->unbindNodeAnim(m_sceneModels[0]);
-    }
-    makeCalcuCallback(1, Heaps::StageInstance);
-    setCalcuCallbackRoot(3);
-    createMoveGroundMotionPath(data);
-    createIsValidTrigger(&unk150->m_isValidTrigger);
-    createSoundEffectVisibleProductionForExcel((u32)unk150->m_seProduction0, (u32)&sSEProductionIndex0, (u32)&m_visibleProductions[0]);
-    createSoundEffectVisibleProductionForExcel((u32)unk150->m_seProduction1, (u32)&sSEProductionIndex1, (u32)&m_visibleProductions[10]);
-    createEffectVisibleProductionForExcel(unk150->m_effectProduction0, &sEffectProductionIndex0, &m_visibleProductions[0]);
-    createEffectVisibleProductionForExcel(unk150->m_effectProduction1, &sEffectProductionIndex1, &m_visibleProductions[10]);
-    if (unk150->m_productionFlags & 1) {
-        u32 animIndex = unk150->m_matAnimIndex;
-        m_visibleProductions[9] = grVisibleProductionMaterialMotion::create(m_sceneModels[0], m_modelAnims[0], &animIndex);
-        u32 animIndex2 = unk150->m_matAnimIndex;
-        m_visibleProductions[19] = grVisibleProductionMaterialMotion::create(m_sceneModels[0], m_modelAnims[0], &animIndex2);
-    }
-    if (unk150->m_productionFlags & 2) {
-        createFadeVisibleProduction(unk150->m_matAnimIndex);
-    }
 }

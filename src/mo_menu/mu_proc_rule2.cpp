@@ -177,12 +177,13 @@ void muProcRule2::init(nw4r::g3d::ScnGroup* group, int from) {
     }
 
     // The numbers are shown dark until the cursor goes to them
-    for (u32 i = 0x18; i <= 0x1D; i++) {
+    for (int i = 0x18; i <= 0x1D; i++) {
         setAnimFrame(i, 1.0f, 2);
         if (m_cursor == 0) {
             setAnimFrame(i, 1.0f, 0x10);
-            MuObject* object = m_objs[i];
+            MuObject* object;
             int priority = m_priority + 7;
+            object = m_objs[i];
             object->m_scnMdl->SetPriorityDrawOpa(priority);
             object->m_scnMdl->SetPriorityDrawXlu(priority);
         } else {
@@ -196,8 +197,9 @@ void muProcRule2::init(nw4r::g3d::ScnGroup* group, int from) {
     for (int i = 0; i < Entry_Count; i++) {
         if (i == m_cursor) {
             m_objs[0x12 + i]->setAnimName(&sAnims[i][0], true);
-            MuObject* object = m_objs[0x12 + i];
+            MuObject* object;
             int priority = m_priority + 5;
+            object = m_objs[0x12 + i];
             object->m_scnMdl->SetPriorityDrawOpa(priority);
             object->m_scnMdl->SetPriorityDrawXlu(priority);
         } else {
@@ -228,8 +230,9 @@ void muProcRule2::init(nw4r::g3d::ScnGroup* group, int from) {
     // The entries that cannot be changed are shown grey
     for (int i = 0; i < Entry_Count; i++) {
         if (!m_enabled[i]) {
-            m_objs[0x12 + i]->changeAnimN(0, 4, false, false);
-            m_objs[0x12 + i]->setFrameTex(1.0f);
+            int obj = 0x12 + i;
+            m_objs[obj]->changeAnimN(0, 4, false, false);
+            m_objs[obj]->setFrameTex(1.0f);
         }
     }
     m_repeat = 0;
@@ -315,7 +318,9 @@ int muProcRule2::proc() {
         int animated[4] = { 0x13, 0x14, 0x15, 0x16 };
         for (int i = 0; i < 4; i++) {
             if (m_objs[animated[i]]->m_modelAnim->m_anmObjTexSrtRes->GetUpdateRate() > 0.0f) {
-                if (m_objs[animated[i]]->m_modelAnim->m_anmObjTexSrtRes->GetFrame() >= m_frames[animated[i] - 0x13]) {
+                float frame = m_objs[animated[i]]->m_modelAnim->m_anmObjTexSrtRes->GetFrame();
+                const float& stop = m_frames[animated[i] - 0x13];
+                if (frame >= stop) {
                     m_objs[animated[i]]->setFrameTexSrt(m_frames[animated[i] - 0x13]);
                     m_objs[animated[i]]->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(0.0f);
                     m_objs[animated[i]]->setFrameVisible(m_frames[animated[i] - 0x13]);
@@ -378,8 +383,8 @@ bool muProcRule2::selectProc(int dir) {
     bool moved = false;
     bool changed = false;
     bool wrapped = false;
+    int oldCursor = m_cursor;
     int step = 0;
-    u16 oldCursor = m_cursor;
 
     if (dir & Pad_Up) {
         do {
@@ -388,7 +393,7 @@ bool muProcRule2::selectProc(int dir) {
             } else {
                 m_cursor--;
             }
-        } while (!canSelect());
+        } while (!static_cast<const muProcRule2*>(this)->canSelect());
         moved = true;
     } else if (dir & Pad_Down) {
         do {
@@ -397,7 +402,7 @@ bool muProcRule2::selectProc(int dir) {
             } else {
                 m_cursor++;
             }
-        } while (!canSelect());
+        } while (!static_cast<const muProcRule2*>(this)->canSelect());
         moved = true;
     } else if (dir & Pad_Left) {
         m_repeat = 0;
@@ -415,9 +420,9 @@ bool muProcRule2::selectProc(int dir) {
     if (step != 0) {
         switch (m_cursor) {
         case Entry_StockTime:
+            u8 oldValue = m_stockTime;
+            int time = oldValue + step;
             if (step != 2) {
-                u8 oldValue = m_stockTime;
-                int time = m_stockTime + step;
                 if (time < 0) {
                     m_stockTime = 99;
                 } else {
@@ -433,8 +438,9 @@ bool muProcRule2::selectProc(int dir) {
                     if (oldValue == 0) {
                         removeFromModel(m_mdls[3], m_objs[0x1D]);
                         for (int i = 0; i < 5; i++) {
-                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[3], m_objs[digits[i]]->m_sceneModel, names[i]);
-                            setAnimFrame(digits[i], 1.0f, 0x12);
+                            const u16& digit = digits[i];
+                            PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(m_mdls[3], m_objs[digit]->m_sceneModel, names[i]);
+                            setAnimFrame(digit, 1.0f, 0x12);
                         }
                     }
                     setAnimFrame(0x18, (float)(m_stockTime / 10), 4);
@@ -460,8 +466,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_teamAttack--;
                     changed = true;
                     MuObject* object = m_objs[0x13];
+                    float stop;
                     float start = 5.0f * (float)(m_teamAttack * 2 + 1);
-                    float stop = 4.0f + 5.0f * (float)(m_teamAttack * 2 + 1);
+                    stop = 4.0f + 5.0f * (float)(m_teamAttack * 2 + 1);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -473,8 +480,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_teamAttack++;
                     changed = true;
                     MuObject* object = m_objs[0x13];
+                    float stop;
                     float start = 5.0f * (float)(m_teamAttack * 2 - 2);
-                    float stop = 4.0f + 5.0f * (float)(m_teamAttack * 2 - 2);
+                    stop = 4.0f + 5.0f * (float)(m_teamAttack * 2 - 2);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -500,8 +508,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_pause--;
                     changed = true;
                     MuObject* object = m_objs[0x14];
+                    float stop;
                     float start = 5.0f * (float)(m_pause * 2 + 1);
-                    float stop = 4.0f + 5.0f * (float)(m_pause * 2 + 1);
+                    stop = 4.0f + 5.0f * (float)(m_pause * 2 + 1);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -513,8 +522,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_pause++;
                     changed = true;
                     MuObject* object = m_objs[0x14];
+                    float stop;
                     float start = 5.0f * (float)(m_pause * 2 - 2);
-                    float stop = 4.0f + 5.0f * (float)(m_pause * 2 - 2);
+                    stop = 4.0f + 5.0f * (float)(m_pause * 2 - 2);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -540,8 +550,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_scoreDisplay--;
                     changed = true;
                     MuObject* object = m_objs[0x15];
+                    float stop;
                     float start = 5.0f * (float)(m_scoreDisplay * 2 + 1);
-                    float stop = 4.0f + 5.0f * (float)(m_scoreDisplay * 2 + 1);
+                    stop = 4.0f + 5.0f * (float)(m_scoreDisplay * 2 + 1);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -553,8 +564,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_scoreDisplay++;
                     changed = true;
                     MuObject* object = m_objs[0x15];
+                    float stop;
                     float start = 5.0f * (float)(m_scoreDisplay * 2 - 2);
-                    float stop = 4.0f + 5.0f * (float)(m_scoreDisplay * 2 - 2);
+                    stop = 4.0f + 5.0f * (float)(m_scoreDisplay * 2 - 2);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -580,8 +592,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_damageGauge--;
                     changed = true;
                     MuObject* object = m_objs[0x16];
+                    float stop;
                     float start = 5.0f * (float)(m_damageGauge * 2 + 1);
-                    float stop = 4.0f + 5.0f * (float)(m_damageGauge * 2 + 1);
+                    stop = 4.0f + 5.0f * (float)(m_damageGauge * 2 + 1);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -593,8 +606,9 @@ bool muProcRule2::selectProc(int dir) {
                     m_damageGauge++;
                     changed = true;
                     MuObject* object = m_objs[0x16];
+                    float stop;
                     float start = 5.0f * (float)(m_damageGauge * 2 - 2);
-                    float stop = 4.0f + 5.0f * (float)(m_damageGauge * 2 - 2);
+                    stop = 4.0f + 5.0f * (float)(m_damageGauge * 2 - 2);
                     object->setFrameTexSrt(start);
                     object->setFrameVisible(start);
                     object->m_modelAnim->m_anmObjTexSrtRes->SetUpdateRate(1.0f);
@@ -617,23 +631,26 @@ bool muProcRule2::selectProc(int dir) {
         m_objs[0x12 + oldCursor]->m_animNameData = NULL;
         setAnimFrame(0x12 + oldCursor, 9.0f, 0x11);
         {
-            MuObject* object = m_objs[0x12 + oldCursor];
+            MuObject* object;
             int priority = m_priority + 4;
+            object = m_objs[0x12 + oldCursor];
             object->m_scnMdl->SetPriorityDrawOpa(priority);
             object->m_scnMdl->SetPriorityDrawXlu(priority);
         }
         if (oldCursor == 0) {
             for (int i = 0; i < 5; i++) {
                 setAnimFrame(digits[i], 0.0f, 0x10);
-                MuObject* object = m_objs[digits[i]];
+                MuObject* object;
                 int priority = m_priority + 6;
+                object = m_objs[digits[i]];
                 object->m_scnMdl->SetPriorityDrawOpa(priority);
                 object->m_scnMdl->SetPriorityDrawXlu(priority);
             }
             setAnimFrame(0x1D, 0.0f, 0x10);
             {
-                MuObject* object = m_objs[0x1D];
+                MuObject* object;
                 int priority = m_priority + 6;
+                object = m_objs[0x1D];
                 object->m_scnMdl->SetPriorityDrawOpa(priority);
                 object->m_scnMdl->SetPriorityDrawXlu(priority);
             }
@@ -641,23 +658,26 @@ bool muProcRule2::selectProc(int dir) {
         // The entry the cursor went to is lit
         m_objs[0x12 + m_cursor]->setAnimName(&sAnims[m_cursor][3], true);
         {
-            MuObject* object = m_objs[0x12 + m_cursor];
+            MuObject* object;
             int priority = m_priority + 5;
+            object = m_objs[0x12 + m_cursor];
             object->m_scnMdl->SetPriorityDrawOpa(priority);
             object->m_scnMdl->SetPriorityDrawXlu(priority);
         }
         if (m_cursor == 0) {
             for (int i = 0; i < 5; i++) {
                 setAnimFrame(digits[i], 1.0f, 0x10);
-                MuObject* object = m_objs[digits[i]];
+                MuObject* object;
                 int priority = m_priority + 7;
+                object = m_objs[digits[i]];
                 object->m_scnMdl->SetPriorityDrawOpa(priority);
                 object->m_scnMdl->SetPriorityDrawXlu(priority);
             }
             setAnimFrame(0x1D, 1.0f, 0x10);
             {
-                MuObject* object = m_objs[0x1D];
+                MuObject* object;
                 int priority = m_priority + 7;
+                object = m_objs[0x1D];
                 object->m_scnMdl->SetPriorityDrawOpa(priority);
                 object->m_scnMdl->SetPriorityDrawXlu(priority);
             }

@@ -1,6 +1,6 @@
 #pragma force_active off
 #include <so/so_array.h>
-#include <so/collision/so_collision.h>
+#include <so/templates/so_array_value_soMotionChangeParam.h>
 
-template const clTarget& soArrayVectorAbstract<clTarget>::at(s32) const;
-template void soArrayVectorAbstract<clTarget>::shift();
+template soMotionChangeParam& soArrayVectorAbstract<soMotionChangeParam>::at(s32);
+template void soArrayVectorAbstract<soMotionChangeParam>::shift();

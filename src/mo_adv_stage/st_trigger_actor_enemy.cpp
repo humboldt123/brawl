@@ -1,8 +1,10 @@
 #define ST_ENEMY_ID_FULL_SIGNED
+#define ST_STAGE_OUT_EFFECT_INIT_FLAG
 #define ST_ADVENTURE2_IMPL
 #define ST_TRIGGER_DATA_BYTE_VIEW
 #include <cm/cm_camera_controller.h>
 #include <ec/ec_mgr.h>
+#include <ad/ad_keep_manager.h>
 #include <em/em_external_value_accesser.h>
 #include <em/em_manager.h>
 #include <gf/gf_camera.h>
@@ -16,6 +18,7 @@
 #include <mt/mt_prng.h>
 #include <gr/gr_gimmick_motion_path.h>
 #include <sq/sq_adventure.h>
+#include <sora_adv_stage/gr_adventure_gimmick_id.h>
 #include <sora_adv_stage/st_trigger_actor_data.h>
 #include <st/st_enemy_id_manager.h>
 #include <st/st_trigger.h>
@@ -57,7 +60,7 @@ stActTriggerEnemyPop::stActTriggerEnemyPop(stActTriggerEnemyPopData* data, stTri
 
 inline int stActTriggerEnemyPop::searchBlankSlot(stActTriggerEnemyPopData* data) {
     if (g_stEnemyIdManager != NULL && g_stEnemyIdManager->isFull()) {
-        srReportLessRelease("The enemy id table is full.\n");
+        srReportLessRelease("createEnemy:  Enemy list is full.\n");
         return -1;
     }
     for (int i = 0; i < data->m_slotNum; i++) {
@@ -162,10 +165,9 @@ void stActTriggerEnemyPop::updateBegin() {
     if (unkB1 == 1) {
         return;
     }
-    stActTriggerEnemyPopSlot* slot;
     for (u32 i = 0; i < m_data->m_slotNum; i++) {
-        slot = &m_slots[i];
-        if (slot->m_isUsed) {
+        if (m_slots[i].m_isUsed) {
+            stActTriggerEnemyPopSlot* slot = &m_slots[i];
             switch ((int)slot->m_state) {
             case 1: {
                 gmAdvData* adv = g_GameGlobal->m_advData;
@@ -267,8 +269,12 @@ void stActTriggerEnemyPop::deleteEnemyClipping(stActTriggerEnemyPopSlot* slot) {
     Vec3f pos = soExternalValueAccesser::getPos(slot->unk4);
     Vec3f target;
     target = gfCameraManager::getManager()->m_cameras[0].m_targetPos;
-    stAdventure2* stage = lbl_40_bss_15C;
-    bool ai = CameraController::getInstance() && CameraController::getInstance()->m_currentControllerKind == CameraController::AI;
+    stAdventure2* stage;
+    bool ai = false;
+    stage = lbl_40_bss_15C;
+    if (CameraController::getInstance() && CameraController::getInstance()->m_currentControllerKind == CameraController::AI) {
+        ai = true;
+    }
     if (!ai && ((float)fabs(target.m_x - pos.m_x) > 200.0f || (float)fabs(target.m_y - pos.m_y) > 160.0f)) {
         slot->m_state = 5;
     }
@@ -395,6 +401,117 @@ int stActTriggerEnemyPop::createEnemy(int slot, int param) {
         m_effectSlot = slot;
     }
     return id;
+}
+
+inline int stActTriggerEnemyPop::searchSlot(u32 createId) {
+    for (int i = 0; i < m_data->m_slotNum; i++) {
+        if (m_slots[i].m_isUsed && createId == m_slots[i].m_enemyId) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// HYPOTHESIS: the names of the messages, from what each does and prints.
+enum {
+    EnemyMessage_ZakoDead = 0,
+    EnemyMessage_Dead = 1,
+    EnemyMessage_CorpsDead = 3,
+    EnemyMessage_EraseId = 4,
+    EnemyMessage_BossFreezeStart = 5,
+    EnemyMessage_Unk7 = 7,
+    EnemyMessage_Unk8 = 8,
+    EnemyMessage_BossStop = 9,
+    EnemyMessage_BossPackunDeadLeft = 1000,
+    EnemyMessage_BossPackunDeadRight = 1001
+};
+
+void stActTriggerEnemyPop::updateCallBack(u32 createId, u32 message) {
+    int index = searchSlot(createId);
+    if (index < 0) {
+        return;
+    }
+    switch (static_cast<int>(message)) { // BYTES: signed compares here, the tests below are unsigned
+    case EnemyMessage_ZakoDead:
+        stAdventureInfoMediation::getInstance()->getEmZako()->notifyDead(createId);
+        break;
+    case EnemyMessage_CorpsDead:
+        stAdventureInfoMediation::getInstance()->getEmCorps()->notifyDead();
+        m_slots[index].m_isUsed = false;
+        if ((!m_data->unk74 || m_data->unk74 > unkB2) && m_data->unk68) {
+            m_createdNum--;
+            unkB2++;
+        }
+        break;
+    case EnemyMessage_EraseId:
+        // MATCH-ONLY: the unsigned index keeps the compiler from sharing the slot offset with the store below.
+        if (g_stEnemyIdManager && m_slots[static_cast<u32>(index)].unk2) {
+            g_stEnemyIdManager->removeEnemyId(createId);
+            m_slots[index].unk2 = 0;
+        }
+        break;
+    case EnemyMessage_BossStop:
+        if (!g_Stage->unk19D) {
+            if (emManager::getInstance()->getEnemyPtrFromId(createId)->getEnemyKind() == Enemy_Boss_Taboo) {
+                g_ecMgr->setEffect(ef_ptc_adv_cmn_slow_taboo);
+            } else {
+                g_ecMgr->setEffect(ef_ptc_adv_cmn_stop);
+            }
+            g_Stage->unk19D = true;
+            g_Stage->setStageOutEffectInit(1);
+        }
+        break;
+    case EnemyMessage_BossFreezeStart:
+        srReportLessRelease("ENEMY_EVENT_BOSS_FREEZE_START\n");
+        if (!emExternalValueAccesser::isFigure(emManager::getInstance()->getEnemyPtrFromId(createId)) && g_Stage) {
+            g_Stage->unk19A = false;
+            g_Stage->unk199 = true;
+            g_stTriggerMng->setTriggerFlag(&m_data->unk80);
+        }
+        break;
+    case EnemyMessage_BossPackunDeadLeft:
+        srReportLessRelease("ENEMY_EVENT_BOSSPACKUN_DEAD_LEFT. Rescue Peach\n");
+        g_GameGlobal->m_advData->unk607_8 = false;
+        break;
+    case EnemyMessage_BossPackunDeadRight:
+        srReportLessRelease("ENEMY_EVENT_BOSSPACKUN_DEAD_RIGHT. Rescue Zelda\n");
+        g_GameGlobal->m_advData->unk607_8 = true;
+        break;
+    case EnemyMessage_Unk7:
+        if (g_Stage) {
+            g_Stage->unk19B = true;
+        }
+        break;
+    case EnemyMessage_Unk8:
+        if (g_Stage) {
+            g_Stage->unk19C = true;
+        }
+        break;
+    }
+    if (message == EnemyMessage_Dead || message == EnemyMessage_BossPackunDeadLeft || message == EnemyMessage_BossPackunDeadRight) {
+        Enemy* enemy = emManager::getInstance()->getEnemyPtrFromId(createId);
+        stAdventureInfoEmBoss* boss = stAdventureInfoMediation::getInstance()->getEmBoss();
+        boss->notifyDead(createId);
+        stAdventureInfoEmZako* zako = stAdventureInfoMediation::getInstance()->getEmZako();
+        zako->notifyDead(createId);
+        gmAdvData* adv = g_GameGlobal->m_advData;
+        if (enemy) {
+            bool isScored = boss->isBoss(createId) || (!boss->isBoss(createId) && zako->unk58);
+            if (adKeepManager::getInstance()->getAdGotRareItemNum() <= 220 && !emExternalValueAccesser::isFigure(enemy) && isScored) {
+                m_slots[index].unk1 = 1;
+            }
+            if (isScored) {
+                adv->unk4910 += emExternalValueAccesser::getScore(enemy);
+            }
+            if (adv->unk4910 > 999999999) {
+                adv->unk4910 = 999999999;
+            }
+        }
+        if (adv->m_mode == 2 && emExternalValueAccesser::isFigure(enemy) && g_Stage) {
+            g_Stage->unk19A = true;
+            g_Stage->unk199 = true;
+        }
+    }
 }
 
 void stActTriggerEnemyPop::setCreateEnemyEffect(stActTriggerEnemyPopSlot* slot) {

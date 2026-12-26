@@ -109,7 +109,7 @@ u8 soCameraSubject::getAdvPri() {
     return m_cmSubject->m_advPri;
 }
 
-void soCameraSubject::zoomIn(short frame, Vec2f pos, float zoom) {
+void soCameraSubject::zoomIn(int frame, Vec2f pos, float zoom) {
     fn_8009CD94(CameraController::getInstance(), m_cmSubject, frame, pos, zoom);
 }
 

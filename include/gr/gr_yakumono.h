@@ -86,11 +86,7 @@ public:
     int getPlayerNumber(grCollStatus* collStatus);
     bool isSubFighter(int* unk1);
     void setAreaShape(int unk1, float* unk2, float* unk3);
-#ifdef GR_YAKUMONO_UNIT
     void setAttackSize(int index, float size);
-#else
-    void setAttackSize(int index, int unk2, float size);
-#endif
     void setAttackTargetCategory(int index, soCollision::CategoryMask categoryMask);
     void setSleepAttack(bool isSleep);
     void setSleepHit(bool isSleep);

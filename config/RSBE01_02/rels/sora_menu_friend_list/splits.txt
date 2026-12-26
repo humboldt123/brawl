@@ -7,9 +7,19 @@ Sections:
 	.bss        type:bss align:8
 
 mo_menu/mu_wifi_friend_list.cpp:
-	.text       start:0x00000000 end:0x00009C70
-	.rodata     start:0x00000000 end:0x00000534
-	.data       start:0x00000000 end:0x00000588
+	.text       start:0x00000000 end:0x000074F4
+	.rodata     start:0x00000000 end:0x000004B8
+	.data       start:0x00000000 end:0x00000568
+
+mo_menu/mu_wifi_friend_code.cpp:
+	.text       start:0x000074F4 end:0x00008304
+	.rodata     start:0x000004B8 end:0x000004D8
+	.data       start:0x00000568 end:0x00000570
+
+mo_menu/mu_wifi_friend_profile.cpp:
+	.text       start:0x00008304 end:0x00009C70
+	.rodata     start:0x000004D8 end:0x00000534
+	.data       start:0x00000570 end:0x00000588
 	.bss        start:0x00000000 end:0x00000004
 
 mo_menu/mo_menu.cpp:

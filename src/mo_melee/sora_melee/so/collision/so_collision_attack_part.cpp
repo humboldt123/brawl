@@ -66,7 +66,7 @@ void soCollisionAttackPart::set(newCollision* collision) {
     collision->m_isInfinite = false;
 }
 
-bool soCollisionAttackPart::update(float scale, soModuleAccesser* moduleAccesser, soCollisionShieldPartUnit* unit,
+bool soCollisionAttackPart::update(float scale, soModelModule* modelModule, newCollision* collision,
                                    int situation, u32 lr, Vec3f* startPos, Vec3f* endPos) {
     if (m_status != Status_Inactive) {
         float size = m_attackData.m_size;
@@ -74,13 +74,13 @@ bool soCollisionAttackPart::update(float scale, soModuleAccesser* moduleAccesser
             size *= scale;
         }
         if (startPos != NULL) {
-            fn_27_55BB8(unit, m_attackData.m_shapeType, m_status == Status_Set, startPos, endPos, size);
+            soCollisionUtil::updateCollision(collision, m_attackData.m_shapeType, m_status == Status_Set, startPos, endPos, size);
         } else {
             Vec3f offset = m_attackData.m_offsetPos;
             if (!m_attackData.m_noScale) {
                 Vec3fScale(&offset, &offset, scale);
             }
-            soCollisionUtil::updateCollision(moduleAccesser, unit, m_attackData.m_shapeType, m_status == Status_Set,
+            soCollisionUtil::updateCollision(modelModule, collision, m_attackData.m_shapeType, m_status == Status_Set,
                                              m_attackData.m_nodeIndex, &offset, NULL, 0, true, size, 1.0f);
         }
         {
@@ -99,7 +99,7 @@ bool soCollisionAttackPart::update(float scale, soModuleAccesser* moduleAccesser
                 m_clTargetArrayVector.at(0).m_4 |= 8;
             }
         }
-        unit->m_isUpdated = true;
+        collision->m_isActive = true;
         m_status = Status_Active;
         return true;
     }
@@ -128,315 +128,10 @@ soCollisionAttackPart::soCollisionAttackPart(soCollision::Category category, boo
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_38C08 {
-typedef unsigned int u32;
-struct State {
-    int kind;
-    u32 unk4;
-    float data[3];
-    float scale;
-    unsigned char pad18[0x1C];
-    u32 flags34;
-    u32 flags38;
-    u32 unk3c;
-    u32 flags40;
-};
-extern "C" float lbl_27_rodata_490;
-extern "C" void fn_27_55E8C(void*, void*, bool, u32, u32, void*, float, float);
-inline float choose(State* self, float value) {
-    if (((self->flags38 >> 22) & 1) == 0) return value;
-    return lbl_27_rodata_490;
-}
-extern "C" void fn_27_38C08(State* self, void* a, void* b, float value) {
-    if (self->kind != 0) {
-    value = choose(self, value);
-    fn_27_55E8C(a, b, self->kind == 1, self->flags40 >> 31,
-                  self->flags34 >> 23, self->data, self->scale, value);
+void soCollisionAttackPart::initPos(soModelModule* modelModule, newCollision* collision, float scale) {
+    if (m_status != Status_Inactive) {
+        soCollisionUtil::initCollisionPos(modelModule, collision, m_status == Status_Set, m_attackData.m_shapeType,
+                                          m_attackData.m_nodeIndex, &m_attackData.m_offsetPos, m_attackData.m_size,
+                                          !m_attackData.m_noScale ? scale : 1.0f);
     }
 }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_38E28 {
-class soVirtBase {
-public:
-    virtual void vf0();
-    virtual void vf1();
-    virtual void vf2();
-    virtual void vf3();
-    virtual void vf4();
-    virtual void vf5();
-    virtual void vf6();
-    virtual void vf7();
-    virtual void vf8();
-    virtual void vf9();
-    virtual void vf10();
-    virtual void vf11();
-    virtual void vf12();
-    virtual void vf13();
-    virtual void vf14();
-    virtual void vf15();
-    virtual void vf16();
-    virtual void vf17();
-    virtual void vf18();
-    virtual void vf19();
-    virtual void vf20();
-    virtual void vf21();
-    virtual void vf22();
-    virtual void vf23();
-    virtual void vf24();
-    virtual void vf25();
-    virtual void vf26();
-};
-
-extern "C" void fn_27_38E28(soVirtBase* p) {
-    p->vf24();
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_38E38 {
-class soVirtBase {
-public:
-    virtual void vf0();
-    virtual void vf1();
-    virtual void vf2();
-    virtual void vf3();
-    virtual void vf4();
-    virtual void vf5();
-    virtual void vf6();
-    virtual void vf7();
-    virtual void vf8();
-    virtual void vf9();
-    virtual void vf10();
-    virtual void vf11();
-    virtual void vf12();
-    virtual void vf13();
-    virtual void vf14();
-    virtual void vf15();
-    virtual void vf16();
-    virtual void vf17();
-    virtual void vf18();
-    virtual void vf19();
-    virtual void vf20();
-    virtual void vf21();
-    virtual void vf22();
-    virtual void vf23();
-    virtual void vf24();
-    virtual void vf25();
-    virtual void vf26();
-};
-
-extern "C" {
-void fn_27_38E38(soVirtBase* p) {
-    p->vf24();
-}
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_38F44 {
-extern "C" void shift__23soArrayVectorCalculatorFR26soArrayVectorCalcInterfacebll(
-    void*, int, int, int);
-
-class Obj {
-public:
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual int f3();
-    virtual int f4();
-    virtual void f5();
-    virtual void f6();
-    virtual void f7();
-    virtual void f8();
-    virtual void f9();
-    virtual void f10();
-    virtual void f11();
-    virtual void f12();
-    virtual int f13();
-    virtual void f14();
-    virtual void f15();
-    virtual void f16();
-    virtual void f17();
-    virtual void f18();
-    virtual void f19();
-    virtual void f20();
-    virtual void f21();
-    virtual void f22();
-    virtual void f23();
-    virtual void f24();
-    virtual void f25();
-    virtual void f26();
-    virtual int f27();
-    virtual void f28();
-    virtual int f29(int);
-};
-
-extern "C" void fn_27_38F44(Obj* self) {
-    shift__23soArrayVectorCalculatorFR26soArrayVectorCalcInterfacebll(
-        (char*)self + 4, self->f4(), self->f13(), self->f27());
-    self->f29(self->f3() - 1);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_390FC {
-extern "C" void pop__23soArrayVectorCalculatorFR26soArrayVectorCalcInterfacebll(void*, s32, s32, s32);
-
-class Obj {
-public:
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual s32 f3();
-    virtual s32 f4();
-    virtual void f5();
-    virtual void f6();
-    virtual void f7();
-    virtual void f8();
-    virtual void f9();
-    virtual void f10();
-    virtual void f11();
-    virtual void f12();
-    virtual s32 f13();
-    virtual void f14();
-    virtual void f15();
-    virtual void f16();
-    virtual void f17();
-    virtual void f18();
-    virtual void f19();
-    virtual void f20();
-    virtual void f21();
-    virtual void f22();
-    virtual void f23();
-    virtual void f24();
-    virtual void f25();
-    virtual void f26();
-    virtual void f27();
-    virtual s32 f28();
-    virtual void f29(s32);
-};
-
-extern "C" void fn_27_390FC(Obj* self) {
-    s32 a, b;
-    b = self->f28();
-    a = self->f13();
-    s32 c = self->f4();
-    pop__23soArrayVectorCalculatorFR26soArrayVectorCalcInterfacebll((void*)((u8*)self + 4), c, a, b);
-    s32 t4 = self->f3();
-    self->f29(t4 - 1);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_392D8 {
-extern "C" void erase__23soArrayVectorCalculatorFR26soArrayVectorCalcInterfacelllll(
-    void*, int, int, int, int, int);
-
-class Array {
-public:
-    virtual void v08();
-    virtual void v0C();
-    virtual void v10();
-    virtual int size();
-    virtual void v18();
-    virtual void v1C();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2C();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual int v3C();
-    virtual bool v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4C();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5C();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6C();
-    virtual void v70(int);
-    virtual int v74();
-    virtual int v78();
-    virtual void v7C(int);
-
-    int calc;
-};
-
-extern "C" void fn_27_392D8(Array* self, int index) {
-    erase__23soArrayVectorCalculatorFR26soArrayVectorCalcInterfacelllll(
-        &self->calc, index, self->size(), self->v3C(), self->v74(), self->v78());
-    self->v7C(self->size() - 1);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3945C {
-extern "C" void clear__23soArrayVectorCalculatorFR26soArrayVectorCalcInterface(void* calc);
-
-struct Base {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29(int);
-    virtual void v30();
-    virtual void v31();
-};
-
-extern "C" void fn_27_3945C(Base* self) {
-    clear__23soArrayVectorCalculatorFR26soArrayVectorCalcInterface((char*)self + 4);
-    self->v29(0);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_39524 {
-class soGeneralWorkAbstractStub {
-public:
-    virtual void vfunc0();
-    virtual void vfunc1();
-    virtual void vfunc2();
-    virtual bool vfunc3();
-};
-
-extern "C" {
-bool fn_27_39524(soGeneralWorkAbstractStub* self) {
-    return !self->vfunc3();
-}
-}
-}
-

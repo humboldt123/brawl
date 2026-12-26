@@ -45,7 +45,11 @@ public:
     Vec2f() { }
 #endif
     // The map names it Vec2f::set; the one unit that uses it (wnem_proc_common.cpp) calls the weak copy out of line.
-    void set(float x, float y) __attribute__((never_inline)) {
+    void set(float x, float y)
+#ifndef MT_VEC2F_SET_INLINE // Opt-in: grCollStatus and mt_coll2d.cpp expand it in place.
+        __attribute__((never_inline))
+#endif
+    {
         m_x = x;
         m_y = y;
     }
@@ -221,6 +225,17 @@ public:
         sub(v, &disp);
         return disp.length();
     }
+#elif defined(MU_SELCHAR_UNIT_DECLS) || defined(SO_GROUND_MODULE_IMPL_CTOR)
+    // BYTES: the character select screen and the ground module (getTouchLineRate) subtract through sub too, but inline the
+    // whole function.
+    float distance(Vec2f* v) {
+        Vec2f disp;
+        sub(v, &disp);
+        return disp.length();
+    }
+#elif defined(GR_COLL_STATUS_NATIVE_LAYOUT)
+    // Opt-in: grCollStatus measures its touched lines with this and keeps the difference unnamed.
+    float distance(Vec2f* v) { return (*this - *v).length(); }
 #else
     float distance(Vec2f* v) {
         Vec2f disp = *this - *v;
@@ -346,7 +361,11 @@ public:
 
     // True when all three components are finite numbers (the map's name); defined by the unit that uses it
     // (wnem_proc_common.cpp), which calls it out of line.
+#ifdef FT_FIGHTER_FIELDS
+    bool testNormal(); // Fighter's unit expands it in place.
+#else
     bool testNormal() __attribute__((never_inline));
+#endif
 
     Vec3f operator+(const Vec3f& v)
 #ifdef MT_VEC3F_ADD_CONST
@@ -363,7 +382,25 @@ public:
         ;
 #ifdef MT_VEC3F_UNARY_MINUS
     // Opt-in: the negated vector. Snake's Nikita launcher calls this weak paired-single copy (__mi__5Vec3fCFv).
-    Vec3f operator-() const;
+    friend void Vec3fNegate(register Vec3f* pOut, register const Vec3f* v) {
+        register f32 xy, z;
+
+        // clang-format off
+        asm {
+            psq_l  xy, Vec3f.m_x(v), 0, 0
+            psq_l  z, Vec3f.m_z(v), 1, 0
+            ps_neg xy, xy
+            ps_neg z, z
+            psq_st xy, Vec3f.m_x(pOut), 0, 0
+            psq_st z, Vec3f.m_z(pOut), 1, 0
+        }
+        // clang-format on
+    }
+    Vec3f operator-() const __attribute__((never_inline)) {
+        Vec3f result;
+        Vec3fNegate(&result, this);
+        return result;
+    }
 #endif
 
 #ifdef MATCHING
@@ -387,6 +424,10 @@ public:
         // BYTES: the two sums first and the loads in reverse, the order of MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST
         // (ph_2ndary_controller defines MT_VEC3F_ADD_FRESH_REGS as 2).
         register f32 resultZ, resultXY, rightZ, leftZ, rightXY, leftXY;
+#elif MT_VEC3F_ADD_FRESH_REGS + 0 == 3
+        // MATCH-ONLY: the halves before the sums, the right operand first (mu_adv_seal defines MT_VEC3F_ADD_FRESH_REGS as 3;
+        // of the orders tried only this one fits the three direct adds of muAdvSealWinMount::change_cur).
+        register f32 rightZ, rightXY, leftZ, leftXY, resultZ, resultXY;
 #else
         register f32 leftXY, rightZ, rightXY, leftZ, resultXY, resultZ;
 #endif
@@ -705,22 +746,46 @@ public:
         Vec3fAdd(this, this, &v);
         return *this;
     }
+#elif defined(MT_VEC3F_ADD_ASSIGN_IN_PLACE)
+    // BYTES: add in place, expanded inline (no temporary on the stack).
+    {
+        Vec3fAdd(this, this, &v);
+        return *this;
+    }
 #else
     {
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+        Vec3fAdd(this, this, &v); // BYTES: the stage editor adds, subtracts and scales in place (opt-in with its unit macro).
+#else
         *this = *this + v;
+#endif
         return *this;
     }
 #endif
 
     Vec3f& operator-=(const Vec3f& v) {
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+        Vec3fSub(this, this, &v); // BYTES: see operator+= above.
+#else
         *this = *this - v;
+#endif
         return *this;
     }
 
     Vec3f& operator*=(const float c) {
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+        Vec3fScale(this, this, c); // BYTES: see operator+= above.
+#else
         *this = *this * c;
+#endif
         return *this;
     }
+#ifdef MU_MENU_CONTROLLER_STATIC_A_BUTTON
+    Vec3f& operator/=(const float c) {
+        Vec3fScale(this, this, 1 / c);
+        return *this;
+    }
+#endif
 
     // Scales this vector by c in place.
     void scale(float c)
@@ -766,20 +831,6 @@ public:
     void slerp(const Vec3f* v, Vec3f* out, float t) const;
 };
 static_assert(sizeof(Vec3f) == 12, "Class is wrong size!");
-
-#ifdef MT_VEC3F_UNARY_MINUS
-// BYTES: written in paired-single asm (both halves negated with ps_neg), as the native weak copy is.
-inline asm Vec3f Vec3f::operator-() const {
-    nofralloc
-    psq_l f1, 0x0(r4), 0, 0
-    psq_l f0, 0x8(r4), 1, 0
-    ps_neg f1, f1
-    ps_neg f0, f0
-    psq_st f1, 0x0(r3), 0, 0
-    psq_st f0, 0x8(r3), 1, 0
-    blr
-}
-#endif
 
 // Native Wario Utility callers identify these member operators and hidden returns.
 // HYPOTHESIS: source const qualifiers retain the established declarations.

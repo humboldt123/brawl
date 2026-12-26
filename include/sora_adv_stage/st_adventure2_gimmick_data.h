@@ -9,6 +9,7 @@
 #include <gr/gr_yakumono.h>
 #include <sora_adv_stage/gr_adventure_door.h>
 #include <sora_adv_stage/gr_adventure_door_bomb_factory.h>
+#include <sora_adv_stage/gr_adventure_enemy_creator.h>
 #include <sora_adv_stage/gr_adventure_move_attack_ground.h>
 #include <sora_adv_stage/gr_adventure_notify_gimmick_trigger_status.h>
 #include <st/st_trigger.h>
@@ -33,14 +34,6 @@ public:
 class grAdventurKingStatue : public grAdventureMoveAttackGround {
 public:
     static grAdventurKingStatue* create(s16 mdlIndex, const char* taskName);
-};
-
-struct grAdventureEnemyCreatorData {
-    u8 _0[0x78];
-    float m_baseCount; // 0x78
-    u8 m_mdlIndex;     // 0x7C
-    u8 _7D[0x13];
-    s16 m_scaledCount; // 0x90
 };
 
 struct grGimmickFinalData {
@@ -143,18 +136,31 @@ struct grAdventureItemReactorData : public stGimmickAreaData {
     stTriggerData m_trigger; // 0x34
 };
 
+// HYPOTHESIS: the member names; the offsets come from stActTriggerEffect::updateEnd.
 struct grGimmickEffectData {
-    u8 _0[0x1C];
+    Vec3f m_pos;             // 0x0
+    Vec3f m_rot;             // 0xC in degrees
+    u8 m_kind;               // 0x18 0: screen effect, 1: once, 2: only while in view of the camera
+    u8 _19[3];
     stTriggerData m_trigger; // 0x1C
+    EfID m_effectId;         // 0x20
+    float m_delay;           // 0x24
 };
 
+// HYPOTHESIS: the member names; the offsets come from stActTriggerQuake::userProc.
 struct grGimmickQuakeData {
-    u8 _0[0x10];
+    Vec3f m_offset;          // 0x0
+    u8 m_kind;               // 0xC 0: small, 1: large, 2: more large
+    u8 _D[3];
     stTriggerData m_trigger; // 0x10
+    SndID m_sndId;           // 0x14
 };
 
+// HYPOTHESIS: the member names; the offsets come from stActTriggerStepJump::updateBegin.
 struct grAdventureSimpleStepJump {
-    u8 _0[0x8];
+    u32 m_jumpData;          // 0x0
+    u16 m_delay;             // 0x4
+    u8 _6[2];
     stTriggerData m_trigger; // 0x8
 };
 

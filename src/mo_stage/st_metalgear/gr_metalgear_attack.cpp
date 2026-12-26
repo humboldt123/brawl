@@ -79,24 +79,28 @@ void grMetalgearAttack::updateCollision(float deltaFrame) {
             grCollisionLine* line = joint->getLine(0);
             if (line != NULL) {
                 joint->m_0x49 = 3;
-                grCollData::VtxData* vtxA = &joint->m_vtxDatas[(u16)line->m_point0Index];
-                grCollData::VtxData* vtxB = &joint->m_vtxDatas[(u16)(line->m_point0Index + 1)];
-                if (m_type == 8) {
-                    float x = m_posWork[0].m_x;
-                    x = x + (1.0f - m_posWork[0].m_z) * (m_posLimitWork[1].m_x - x);
-                    m_pos.m_x = x;
-                    vtxA->m_pos.m_x = x;
-                    vtxA->m_pos.m_y = m_posLimitWork[1].m_z;
-                    vtxB->m_pos.m_x = m_pos.m_x;
-                    vtxB->m_pos.m_y = m_posLimitWork[0].m_y;
-                } else if (m_type < 8 && 6 < m_type) {
-                    float x = m_posWork[0].m_x;
-                    x = x - (1.0f - m_posWork[0].m_z) * (x - m_posLimitWork[0].m_x);
+                u32 point = static_cast<u16>(line->m_point0Index);
+                grCollData::VtxData* vtxA = &joint->m_vtxDatas[point];
+                grCollData::VtxData* vtxB = &joint->m_vtxDatas[static_cast<u16>(point + 1)];
+                switch (m_type) {
+                case 7: {
+                    float x = m_posWork[0].m_x - (1.0f - m_posWork[0].m_z) * (m_posWork[0].m_x - m_posLimitWork[0].m_x);
                     m_pos.m_x = x;
                     vtxA->m_pos.m_x = x;
                     vtxA->m_pos.m_y = m_posLimitWork[0].m_y;
                     vtxB->m_pos.m_x = m_pos.m_x;
-                    vtxB->m_pos.m_y = m_posLimitWork[1].m_z;
+                    vtxB->m_pos.m_y = m_posLimitWork[1].m_y;
+                    break;
+                }
+                case 8: {
+                    float x = m_posWork[0].m_x + (1.0f - m_posWork[0].m_z) * (m_posLimitWork[1].m_x - m_posWork[0].m_x);
+                    m_pos.m_x = x;
+                    vtxA->m_pos.m_x = x;
+                    vtxA->m_pos.m_y = m_posLimitWork[1].m_y;
+                    vtxB->m_pos.m_x = m_pos.m_x;
+                    vtxB->m_pos.m_y = m_posLimitWork[0].m_y;
+                    break;
+                }
                 }
                 bool active;
                 if (m_posWork[0].m_z == 0.0f) {

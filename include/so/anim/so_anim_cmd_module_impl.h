@@ -9,7 +9,10 @@
 #include <so/anim/so_anim_cmd_event_presenter.h>
 #include <so/status/so_status_event_presenter.h>
 #include <so/so_instance_manager.h>
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_UNIT)
+#ifdef SO_ANIM_CMD_REGIST_GENERAL_FLAG
+#include <so/so_general_flag.h>
+#endif
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 #include <ac/ac_cmd_interpreter.h>
 #endif
 
@@ -29,7 +32,7 @@ struct soAnimCmdAddressPackConv;
  *
  * I'm leaving it like this for now, since it is still somewhat useful/usable.
  */
-#if !defined(FT_MODULE_BUILDER) && !defined(WN_EM_SIMPLE_UNIT) && !defined(SO_ANIM_CMD_MODULE_IMPL_UNIT)
+#if !defined(FT_MODULE_BUILDER) && !defined(WN_EM_SIMPLE_UNIT) && !defined(SO_ANIM_CMD_MODULE_IMPL_UNIT) && !defined(IT_ITEM_OBSERVER_CTORS)
 class soAnimCmdInterpreter /*: soEventPresenter<soAnimCmdEventObserver> */ {
 public:
     char _inheritance_data[8]; // 0x0; not sure what this is.
@@ -43,43 +46,7 @@ public:
 };
 static_assert(sizeof(soAnimCmdInterpreter) == 0x28, "Class is the wrong size!");
 #else
-// Fighter RELs: the real class. The vtable lives in sora_melee; the constructor and destructor are inline.
-class soAnimCmdInterpreter : public acCmdInterpreter, public soEventPresenter<soAnimCmdEventObserver> {
-public:
-    int m_kind; // 0x40
-    soModuleAccesser* m_moduleAccesser; // 0x44: set by interpretCmd, read by dispatchCmdIf
-    u32 unk48;
-    u32 unk4C;
-
-    soAnimCmdInterpreter(s16 manageId, soArrayVector<acCmdInterpreterStackData, 8>* stack, int kind, int mode, float fixedTimeStep, const u8* resetMode)
-#ifdef WN_EM_SIMPLE_UNIT
-        __attribute__((never_inline))
-#endif
-        :
-        acCmdInterpreter(stack, mode, nullptr, resetMode, fixedTimeStep),
-#if defined(WN_MARIO_FIREBALL_UNIT) && !defined(WN_ANIMCMD_PRESENTER_LOCAL_STORE) // the Mario fireball opts back in
-        soEventPresenter<soAnimCmdEventObserver>(manageId, 5),
-#else
-        soEventPresenter<soAnimCmdEventObserver>(manageId, 5, soEventPresenterLocalStore),
-#endif
-        m_kind(kind), m_moduleAccesser(nullptr), unk48(0), unk4C(0) { }
-    ~soAnimCmdInterpreter() { }
-    virtual bool dispatchCmdIf(const acAnimCmd* cmd);
-    virtual s32 dispatchCmdSwitch(const acAnimCmd* cmd) const;
-    virtual bool isBreakInterpret();
-    virtual bool isSleepStackData(s32 kind) const;
-    virtual bool isSkipEnd() const;
-    void interpretCmd(soModuleAccesser* moduleAccesser, float timeStep);
-    void resetInterpreter(const soAnimCmdAddressPackConv& pack, soModuleAccesser* moduleAccesser, float frame);
-    void resetInterpreter(const acAnimCmdConv* initCmd, soModuleAccesser* moduleAccesser, u32 flag, float frame);
-    void skipNextMotionGroup(soModuleAccesser* moduleAccesser);
-    void systemCmdFuncWaitLoop();
-    void systemCmdFuncWaitMotionTransition();
-    void systemCmdFuncSyncMotionFrame();
-    void systemCmdFuncWaitRnadi();
-    void systemCmdFuncWaitRnadf();
-};
-static_assert(sizeof(soAnimCmdInterpreter) == 0x50, "Class is the wrong size!");
+#include <so/anim/so_anim_cmd_interpreter.h>
 #endif
 
 // The unit of soAnimCmdAddressPackArraySeparate: a triple of acAnimCmdConv*s
@@ -228,7 +195,13 @@ public:
     virtual void deactivate(soModuleAccesser* moduleAccesser) = 0;
 #endif
 #else
+#ifdef SO_ANIM_CMD_REGIST_GENERAL_FLAG
+    // Opt-in for it_item.cpp. BYTES: the attribute that BaseItem's constructor passes is built and destroyed by the
+    // out-of-line soGeneralFlag<s16> members (symbols __ct__16soGeneralFlag<s>Fs and __dt__16soGeneralFlag<s>Fv).
+    virtual void registInterpreter(const soAnimCmdControlUnit& unit, const soGeneralFlag<s16>& attr);
+#else
     virtual void registInterpreter(const soAnimCmdControlUnit& unit, const soAttributeFlag& attr);
+#endif
     // HYPOTHESIS: signature from soStatusModuleImpl (frame 0 or 1 with an attribute mask of the command groups to run).
     virtual void interpretCmd(soModuleAccesser* moduleAccesser, const soAttributeFlag& attr, float frame);
     virtual void interpretCmdAdjust();
@@ -311,7 +284,7 @@ class soAnimCmdModuleImpl:
     public soStatusEventObserver,
     public soAnimCmdEventObserver
 {
-#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_CARVED)
+#if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_CARVED) || defined(IT_ITEM_OBSERVER_CTORS)
 public:
     soAnimCmdModuleImpl(short unitId, void* controlUnits);
 #endif

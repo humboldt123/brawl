@@ -90,7 +90,7 @@ hkBool hkTriangleShape::castRay(const hkShapeRayCastInput& input, hkShapeRayCast
     hkVector4 edge2;
     edge2.setSub4(m_vertexC, m_vertexA);
     hkVector4 normal;
-    normal.setCrossLegacy(edge1, edge2);
+    normal.setCross(edge1, edge2);
     hkReal planeDist = m_vertexA.dot3(normal);
     hkReal distFrom = normal.dot3(input.m_from) - planeDist;
     hkReal distTo = normal.dot3(input.m_to) - planeDist;

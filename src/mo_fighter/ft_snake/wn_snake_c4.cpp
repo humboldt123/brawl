@@ -6,12 +6,29 @@
 #define WN_ARTICLE_ANIMCMD_INT
 #define FT_REL_LINK_EXTERN
 #define SO_EVENT_OBSERVER_CTOR_EXTERN // BYTES: the search observer base calls the sora_melee constructor and initialize
-// MATCH-ONLY: retain the native one-word null-input result (as in the Mario cape unit).
-#define IP_INPUT_BUTTON_RAW
+#define IP_INPUT_BUTTON_RAW // BYTES: IpNull::getButton returns the raw button mask (8 bytes, not a struct copy)
 #define SO_COLLISION_SEARCH_OBSERVER_INLINE // BYTES: the observer subobject is built inline and its default check is weak here
 #define MT_VEC3F_CTOR_NOINLINE
 #define MT_VEC3F_ASSIGN_NOINLINE
-#include <types.h>
+#define WN_BUILD_DATA_INLINE_DTOR // BYTES: the build data temporary's weak destructor comes right after the constructor
+// BYTES: link order. MWCC emits the weak vtables (and with them their inline virtual functions) in reverse order of the
+// class definitions; these headers come first, in the order the original defines the classes (as in Pit's Ikarus).
+#define SO_PARAM_CUSTOMIZE_IMPL_LATE
+#define SO_ARTICLE_LOG_HELPER_LATE // BYTES: the Weapon thunk of updateLogAttackInfo follows getActiveGlobalFrame's
+#define SO_COLLISION_SEARCH_OBSERVER_LATE
+#define SO_KINETIC_MEDIATOR_NULL_UPDATE_REVERSED // BYTES: link order, the weak copies of the three energy updates
+#include <ip/ip_null.h>
+#include <so/kinetic/so_kinetic_energy.h>
+#include <so/so_kinetic_energy_rot_normal.h>
+#include <ft/builder/ft_dol_array_list.h>
+#include <so/team/so_team.h>
+#include <so/resource/so_resource_id_accesser.h>
+#include <so/team/so_team_impl.h>
+#include <so/kinetic/so_kinetic_energy_null.h>
+#include <so/kinetic/so_kinetic_mediator_null.h>
+#include <so/article/so_article_mediator_null.h>
+#include <so/collision/so_collision_search_event_presenter.h>
+#include <so/param/so_param_customize_module_impl.h>
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/snake/wn_snake_c4.h>
 #include <wn/snake/wn_snake_c4_def.h>
@@ -33,7 +50,6 @@
 #include <ft/ft_status_uniq_process_views.h>
 #include <so/model/so_model_module_impl.h>
 #include <so/situation/so_situation_module_impl.h>
-#include <so/so_kinetic_energy_rot_normal.h>
 #include <wn/snake/wn_snake_c4_utility.h>
 
 // The status unique processes of the charge (wn_snake_c4_status_uniq_process_establish_*.cpp): sticking to the ground and
@@ -128,13 +144,6 @@ void wnSnakeC4::shoot() {
         m_moduleAccesser->getStatusModule().changeStatusForce(Status_Fly, m_moduleAccesser);
         break;
     }
-}
-
-bool wnSnakeC4::notifyEventCollisionAttackCheck(u32 flags) {
-    if (flags & 6) {
-        return false;
-    }
-    return Weapon::notifyEventCollisionAttackCheck(flags);
 }
 
 void wnSnakeC4::processUpdate() {
@@ -257,43 +266,6 @@ void wnSnakeC4::updateNodeSRT() {
     }
 }
 
-void wnSnakeC4::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObj, int unk4) {
-    switch (eventInfo->m_eventKind) {
-    case 2:
-        // The fighter the charge is stuck to (link 3) went away: drop off it.
-        if (unk4 == LinkNo_Parent && m_moduleAccesser->getStatusModule().getStatusKind() == Status_EstablishFighter) {
-            m_moduleAccesser->getWorkManageModule().onFlag(WorkFlag_Established);
-            m_moduleAccesser->getStatusModule().changeStatusRequest(Status_Fly, m_moduleAccesser);
-        }
-        break;
-    case 0x3D:
-        if (unk4 == LinkNo_Parent && m_moduleAccesser->getStatusModule().getStatusKind() == Status_EstablishFighter &&
-            m_moduleAccesser->getWorkManageModule().isFlag(WorkFlag_Established) == false) {
-            m_moduleAccesser->getStatusModule().changeStatusRequest(Status_Fly, m_moduleAccesser);
-        }
-        break;
-    case 0x38:
-        if (unk4 == LinkNo_Parent && m_moduleAccesser->getStatusModule().getStatusKind() == Status_EstablishFighter) {
-            m_moduleAccesser->getStatusModule().changeStatusRequest(Status_Fly, m_moduleAccesser);
-        }
-        break;
-    case 0x37:
-        m_moduleAccesser->getVisibilityModule().setWhole(static_cast<wnSnakeC4LinkEventVisibility*>(eventInfo)->m_visible);
-        break;
-    case 0x839:
-        // HYPOTHESIS: the owner (the founder task) removes its articles: so does the charge when its parent is the owner.
-        if (static_cast<u32>(m_moduleAccesser->getWorkManageModule().getInt(Weapon::Instance::Work::Int_Activate_Founder_Id)) ==
-            m_moduleAccesser->getLinkModule().getParentTaskId(LinkNo_Parent)) {
-            setNotifyArticleEventRemove(m_moduleAccesser);
-            if (isActive() == true) {
-                deactivate(false);
-            }
-        }
-        break;
-    }
-    Weapon::notifyEventLink(eventInfo, moduleAccesser, stageObj, unk4);
-}
-
 void wnSnakeC4::notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) {
     if (collisionLog == NULL) {
         return;
@@ -350,30 +322,46 @@ bool wnSnakeC4::notifyEventCollisionSearchCheck() {
     return false;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_190B4 {
-extern "C" void notifyEventChangeStatus__6WeaponFiiP12soStatusDataP16soModuleAccesser(void*);
-
-extern "C" void fn_122_190B4(void* self) {
-    notifyEventChangeStatus__6WeaponFiiP12soStatusDataP16soModuleAccesser(reinterpret_cast<u8*>(self) - 0x64);
+void wnSnakeC4::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObj, int unk4) {
+    switch (eventInfo->m_eventKind) {
+    case 2:
+        // The fighter the charge is stuck to (link 3) went away: drop off it.
+        if (unk4 == LinkNo_Parent && m_moduleAccesser->getStatusModule().getStatusKind() == Status_EstablishFighter) {
+            m_moduleAccesser->getWorkManageModule().onFlag(WorkFlag_Established);
+            m_moduleAccesser->getStatusModule().changeStatusRequest(Status_Fly, m_moduleAccesser);
+        }
+        break;
+    case 0x3D:
+        if (unk4 == LinkNo_Parent && m_moduleAccesser->getStatusModule().getStatusKind() == Status_EstablishFighter &&
+            m_moduleAccesser->getWorkManageModule().isFlag(WorkFlag_Established) == false) {
+            m_moduleAccesser->getStatusModule().changeStatusRequest(Status_Fly, m_moduleAccesser);
+        }
+        break;
+    case 0x38:
+        if (unk4 == LinkNo_Parent && m_moduleAccesser->getStatusModule().getStatusKind() == Status_EstablishFighter) {
+            m_moduleAccesser->getStatusModule().changeStatusRequest(Status_Fly, m_moduleAccesser);
+        }
+        break;
+    case 0x37:
+        m_moduleAccesser->getVisibilityModule().setWhole(static_cast<wnSnakeC4LinkEventVisibility*>(eventInfo)->m_visible);
+        break;
+    case 0x839:
+        // HYPOTHESIS: the owner (the founder task) removes its articles: so does the charge when its parent is the owner.
+        if (static_cast<u32>(m_moduleAccesser->getWorkManageModule().getInt(Weapon::Instance::Work::Int_Activate_Founder_Id)) ==
+            m_moduleAccesser->getLinkModule().getParentTaskId(LinkNo_Parent)) {
+            setNotifyArticleEventRemove(m_moduleAccesser);
+            if (isActive() == true) {
+                deactivate(false);
+            }
+        }
+        break;
+    }
+    Weapon::notifyEventLink(eventInfo, moduleAccesser, stageObj, unk4);
 }
-}
 
-// TODO: clean up, give variables real names
-namespace jj_19124 {
-extern "C" void setAttackPowerMulPattern__6WeaponFf(void*);
-
-extern "C" void fn_122_19124(void* self) {
-    setAttackPowerMulPattern__6WeaponFf(reinterpret_cast<u8*>(self) - 0x88);
+bool wnSnakeC4::notifyEventCollisionAttackCheck(u32 flags) {
+    if (flags & 6) {
+        return false;
+    }
+    return Weapon::notifyEventCollisionAttackCheck(flags);
 }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_1919C {
-extern "C" void isConstraint__6WeaponFb(void*);
-
-extern "C" void fn_122_1919C(void* self) {
-    isConstraint__6WeaponFb(reinterpret_cast<u8*>(self) - 0x88);
-}
-}
-

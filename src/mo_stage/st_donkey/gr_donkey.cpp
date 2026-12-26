@@ -463,48 +463,48 @@ void grDonkeyScore::update(float deltaFrame) {
 
 // Shows the digit at this decimal place of the score as the frame of the motion (frame 9 = blank).
 void grDonkeyScore::updateNumber(float deltaFrame) {
-    if (*m_scoreWork != m_lastScore) {
+    if (static_cast<u32>(*m_scoreWork) != static_cast<u32>(m_lastScore)) {
         m_lastScore = *m_scoreWork;
         u8 digit = 0;
         char buf[8];
-        char text[16];
+        char text[64];
         strcpy(buf, "0");
         itoa(*m_scoreWork, text, 10);
         u32 length = strlen(text);
         switch (m_type) {
-        case 7:
-            if (length > 5) {
-                strncpy(buf, text + length - 6, 1);
-                digit = atoi(buf);
-            }
-            break;
-        case 6:
-            if (length > 4) {
-                strncpy(buf, text + length - 5, 1);
-                digit = atoi(buf);
-            }
-            break;
-        case 5:
-            if (length > 3) {
-                strncpy(buf, text + length - 4, 1);
-                digit = atoi(buf);
-            }
-            break;
-        case 4:
-            if (length > 2) {
-                strncpy(buf, text + length - 3, 1);
+        case 2:
+            if (length >= 1) {
+                strncpy(buf, text + (length - 1), 1);
                 digit = atoi(buf);
             }
             break;
         case 3:
-            if (length > 1) {
-                strncpy(buf, text + length - 2, 1);
+            if (length >= 2) {
+                strncpy(buf, text + (length - 2), 1);
                 digit = atoi(buf);
             }
             break;
-        case 2:
-            if (length != 0) {
-                strncpy(buf, text + length - 1, 1);
+        case 4:
+            if (length >= 3) {
+                strncpy(buf, text + (length - 3), 1);
+                digit = atoi(buf);
+            }
+            break;
+        case 5:
+            if (length >= 4) {
+                strncpy(buf, text + (length - 4), 1);
+                digit = atoi(buf);
+            }
+            break;
+        case 6:
+            if (length >= 5) {
+                strncpy(buf, text + (length - 5), 1);
+                digit = atoi(buf);
+            }
+            break;
+        case 7:
+            if (length >= 6) {
+                strncpy(buf, text + (length - 6), 1);
                 digit = atoi(buf);
             }
             break;

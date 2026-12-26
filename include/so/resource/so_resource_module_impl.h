@@ -15,8 +15,14 @@ public:
     virtual soResourceIdAccesser* getResourceIdAccesser() = 0;
     virtual u32 getGroupNo(int unk1) = 0;
     virtual void setGroupNo(u8 unk1, u16 index) = 0;
+#ifdef SO_MODEL_LOUPE_NO_UNSIGNED
+    // Opt-in (so_model_module_impl.cpp): the model module passes the file index as a 32-bit value.
+    virtual nw4r::g3d::ResFile getTexFile(u32 fileIndex, u32 texResId) = 0;
+    virtual nw4r::g3d::ResFile getMdlFile(u32 fileIndex, u32 mdlResId) = 0;
+#else
     virtual nw4r::g3d::ResFile getTexFile(u16 fileIndex, u32 texResId) = 0;
     virtual nw4r::g3d::ResFile getMdlFile(u16 fileIndex, u32 mdlResId) = 0;
+#endif
     virtual nw4r::g3d::ResFile getAnmFile(u16 fileIndex, u32 anmResId, u32 p3) = 0;
     virtual void* getBinFile(u32 binResId, u16 fileIndex, s32 archiveId) = 0;
     virtual void* getFile(u32 resId, ARCNodeType nodeType, u16 fileIndex) = 0;
@@ -47,8 +53,13 @@ public:
         return ptr[0x14];
     }
     virtual void setGroupNo(u8 unk1, u16 index);
+#ifdef SO_MODEL_LOUPE_NO_UNSIGNED
+    virtual nw4r::g3d::ResFile getTexFile(u32 fileIndex, u32 texResId);
+    virtual nw4r::g3d::ResFile getMdlFile(u32 fileIndex, u32 mdlResId);
+#else
     virtual nw4r::g3d::ResFile getTexFile(u16 fileIndex, u32 texResId);
     virtual nw4r::g3d::ResFile getMdlFile(u16 fileIndex, u32 mdlResId);
+#endif
     virtual nw4r::g3d::ResFile getAnmFile(u16 fileIndex, u32 anmResId, u32 p3);
     virtual void* getBinFile(u32 binResId, u16 fileIndex, s32 archiveId);
     virtual void* getFile(u32 resId, ARCNodeType nodeType, u16 fileIndex);
@@ -65,11 +76,19 @@ public:
     virtual u32 getGroupNo(int unk1) { return 0; }
     virtual void setGroupNo(u8 unk1, u16 index) { }
 
+#ifdef SO_MODEL_LOUPE_NO_UNSIGNED
+    virtual nw4r::g3d::ResFile getTexFile(u32 fileIndex, u32 texResId) {
+#else
     virtual nw4r::g3d::ResFile getTexFile(u16 fileIndex, u32 texResId) {
+#endif
         return nw4r::g3d::ResFile();
     }
 
+#ifdef SO_MODEL_LOUPE_NO_UNSIGNED
+    virtual nw4r::g3d::ResFile getMdlFile(u32 fileIndex, u32 mdlResId) {
+#else
     virtual nw4r::g3d::ResFile getMdlFile(u16 fileIndex, u32 mdlResId) {
+#endif
         return nw4r::g3d::ResFile();
     }
 

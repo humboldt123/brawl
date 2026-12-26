@@ -1,70 +1,70 @@
-#define WN_WEAPON_BUILDER // The fighter also owns complete article teardown.
-#define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: empty article parameter teardown is inlined.
-#define WN_KINETIC_MEDIATOR_INLINE_DTOR // BYTES: the null mediator teardown is inlined.
-// BYTES: the native model-node array holder uses the singleton null policy.
-#define FT_MODEL_VIRTUAL_NODE_SINGLETON_HOLDER
-// BYTES: native kinetic/article pools give the empty root no vptr.
+// The unit links byte-identical. MWCC emits weak functions, type information and vtables in an order that follows the class
+// definitions and the first uses, so the include order (ft/builder/ft_class_order.h), the place of the globals and the
+// FT_LINK_ORDER forms of the shared headers are all part of the match.
+// The template sweep at the end of the unit visits the class templates last declared first (native order: the
+// parameter accesser, the kinetic mediator, the article mediator, the fighter builder, the pool sub).
+template <typename Info, typename Next> class soInstancePoolSub;
+template <typename Transactor> class soKineticUpdateEnergyHolderHelper;
+template <class T> class soArrayFixed;
+template <typename BC> class ftFighterBuilder;
+template <class PoolList, class AssignmentList, class KindInfo, class Extra> class soArticleMediatorImpl;
+template <typename List, typename Transactors> class soKineticMediatorImpl;
+#define FT_REL_LINK_EXTERN // BYTES: the fighter REL calls the sora_melee copies of the event-unit and instance-manager constructors (no weak copies here)
+// BYTES: the shared vectors live in sora_melee: their constructors, destructors and members are called there, so this unit
+// defines none of them (no weak copies, no vtables).
+#define SO_ARRAY_VECTOR_PRIMARY_EXTERN
+#define SO_ARRAY_EXTERNAL_ABSTRACT_AT
+#define SO_ARRAY_EXTERNAL_ABSTRACT_CLEAR
+#define SO_ARRAY_EXTERNAL_VECTOR_IS_FULL
 #define FT_POOL_ROOT_NONPOLYMORPHIC
 #define SO_GENERAL_WORK_BOUNDED_CLEAR
 #define SO_INSTANCE_MANAGER_FULL_PROPERTY_DTOR_OUT_OF_LINE
 #define FT_SOUND_GENERATOR_DTOR_NOINLINE
 #define SO_ARRAY_SPLIT_VECTOR_CTOR
+#define FT_MODULE_ACCESSER_BUILDER_BASE_BUILD_DATA // BYTES: the original pool keeps 20.0f from the weak getSlopeAngleLimit copy the linker drops (ft/builder/ft_module_accesser_builder.h)
+#define FT_BUILDER_HELPERS_WEAK // BYTES: the builder helpers are weak copies inside the destructor tree (ft/builder/ft_builder_noinline.h)
 #define FT_LUIGI_ARTICLE_POOLS
-#define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
-#define FT_PARAM_ACCESSER_TYPED_DTOR
+// The article pools, the kinetic mediator and the team and kinetic module destructors in the original's form (RTTI names,
+// weak copies): wn/wn_article_pool.h, ft/builder/ft_builder_kinetic.h, so/team/so_team.h, so/kinetic/so_kinetic_module_impl.h.
+#define WN_ARTICLE_POOL_INSTANCE_NAMES
+#define SO_ARRAY_LINE_HIERARCHY_RENAMED
+#define FT_KINETIC_MEDIATOR_TEMPLATE_NAME
+#define SO_LINE_INVERT_HIERARCHY_IMPLICIT_DTOR
+#define FT_KINETIC_MEDIATOR_T_TEMPLATE_NAME
+#define FT_KINETIC_MEDIATOR_T_OUT_OF_CLASS
+#define SO_LINE_INVERT_HIERARCHY_CLEAR_SPEED
+#define SO_TEAM_DTOR_WEAK
+#define SO_KINETIC_MODULE_IMPL_DTOR_WEAK
+#define FT_ARTICLE_KIND_INFO ftLuigiArticleKindInfo
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR
+#define FT_WEAK_KINETIC_ENERGY_DTOR
+#define FT_FIGHTER_ANIMCMD_LONG
+#define WN_WEAPON_ANIMCMD_LONG
+#define SO_KINETIC_ENERGY_INLINE_CTOR
+#define SO_KINETIC_ENERGY_ABSTRACT
 #define FT_TEAM_TYPED_INTERFACE
-#include <so/event/so_event_system.h>
-class soStatusEventObserver;
-class soAnimCmdEventObserver;
-// These article observer lists call their shared sora_melee destructors.
-class soLinkEventObserver;
-class soArticleEventObserver;
-template <> class soEventUnitWithWorkArea<soStatusEventObserver, 16> : public soEventUnitImpl<soStatusEventObserver> {
-    soInstanceManagerFullPropertyVector<soStatusEventObserver*, 16> m_observerList;
-public:
-    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soStatusEventObserver>(managerId, eventId) { }
-    virtual ~soEventUnitWithWorkArea();
-    virtual u32 getObserverNum() const { return m_observerList.size(); }
-};
-template <> class soEventUnitWithWorkArea<soAnimCmdEventObserver, 32> : public soEventUnitImpl<soAnimCmdEventObserver> {
-    soInstanceManagerFullPropertyVector<soAnimCmdEventObserver*, 32> m_observerList;
-public:
-    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soAnimCmdEventObserver>(managerId, eventId) { }
-    virtual ~soEventUnitWithWorkArea();
-    virtual u32 getObserverNum() const { return m_observerList.size(); }
-};
-template <> class soEventUnitWithWorkArea<soLinkEventObserver, 2> : public soEventUnitImpl<soLinkEventObserver> {
-    soInstanceManagerFullPropertyVector<soLinkEventObserver*, 2> m_observerList;
-public:
-    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soLinkEventObserver>(managerId, eventId) { }
-    virtual ~soEventUnitWithWorkArea();
-    virtual u32 getObserverNum() const { return m_observerList.size(); }
-};
-template <> class soEventUnitWithWorkArea<soArticleEventObserver, 2> : public soEventUnitImpl<soArticleEventObserver> {
-    soInstanceManagerFullPropertyVector<soArticleEventObserver*, 2> m_observerList;
-public:
-    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soArticleEventObserver>(managerId, eventId) { }
-    virtual ~soEventUnitWithWorkArea();
-    virtual u32 getObserverNum() const { return m_observerList.size(); }
-};
+#define WN_WEAPON_BUILDER // The fighter also owns complete article teardown.
+#define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: empty article parameter teardown is inlined.
+#define FT_MODEL_VIRTUAL_NODE_SINGLETON_HOLDER
+#define SO_KINETIC_ROTATION_FIELDWISE_ZERO
+#define WN_PARAM_ACCESSER_INLINE_DTOR // BYTES: no copy of the base destructor in the original REL
+#define FT_LINK_ORDER // BYTES: the shared headers in the form that gives the order of the original (ft/builder/ft_class_order.h)
+#include <ft/ft_event_unit_instance.h> // before the event system headers (ft/ft_manager.h is included below)
+#include <so/so_null.h>
+#include <ft/ft_class_info.h>
+#include <gf/gf_task.h>
+#include <ft/builder/ft_class_order.h>
 #include <ft/builder/ft_dol_array_list.h>
-
-// Shared model-node storage; declare it here before Luigi instantiates the builder.
 FT_DOL_ARRAY_VECTOR(soModelNodeSetUp, 11);
-
-// BYTES: this command-pointer vector uses the shared sora_melee destructor.
-template <> soArrayVector<ftAnimCmdConvPtr, 285>::~soArrayVector();
-#include <so/sound/so_sound_3d_generator_accesser_impl.h>
-// Empty article interfaces own no resources in this translation unit.
-inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
-#include <so/so_value_accesser.h>
-inline soParamAccesser::~soParamAccesser() { }
-#define FT_KINETIC_MEDIATOR_TRANSACTOR ftLuigiKineticTransactor
-#include <ft/luigi/ft_luigi_kinetic_transactor.h>
-#include <ft/ft_class_info_impl.h>
 #include <ft/luigi/ft_luigi.h>
-#undef FT_KINETIC_MEDIATOR_TRANSACTOR
+// BYTES: the original REL keeps the parameter accesser's weak copies (Ex setup and destructor) that nothing references.
+#pragma force_active on
 #include <ft/luigi/ft_luigi_extend_param_accesser.h>
+#pragma force_active reset
+#include <ft/ft_class_info_impl.h>
+#include <so/event/so_event_system.h>
+#include <so/so_value_accesser.h>
+#include <ft/luigi/ft_luigi_kinetic_transactor.h>
 #include <ft/luigi/ft_luigi_status_special_s.h>
 #include <ft/luigi/ft_luigi_transactor.h>
 #include <ft/ft_owner.h>
@@ -72,38 +72,61 @@ inline soParamAccesser::~soParamAccesser() { }
 #include <so/link/so_link_event_presenter.h>
 #include <ft/ft_resource_id_accesser_impl.h>
 #include <so/article/so_article_mediator.h>
-#include <so/so_value_accesser.h>
+#include <so/so_module_hyp.h>
+#include <ft/ft_common_data_accesser.h>
+#include <so/so_slow.h>
+#include <so/team/so_team.h>
+#include <so/param/so_param_customize_module_impl.h>
 
-#undef WN_ARTICLE_NATIVE_BUILDERS // Fighter kinetic teardown stays out of line.
+// The fighter owns the shared out-of-line kinetic teardown.
+#undef WN_ARTICLE_NATIVE_BUILDERS
 #define FT_BC ftLuigiBuildConfig
 #include <ft/builder/ft_builder_noinline.h>
+// The articles' sound builder inlines this empty destructor (same form as ft_fox.cpp).
+inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 
-// Status teardown destroys its owned change-request queue before observers.
-#pragma dont_inline on
-#ifndef FT_REL_LINK_EXTERN // with FT_REL_LINK_EXTERN the queue destructor is the sora_melee function (ft_dol_instances.h)
-template soArrayVector<s32, 8>::~soArrayVector();
-#endif
-#pragma dont_inline off
-soStatusModuleImpl::~soStatusModuleImpl() { }
+inline soStatusModuleImpl::~soStatusModuleImpl() { }
 
-// These interface and controller destructors belong to this fighter unit.
-#pragma dont_inline on
-ftVirtualNodeMatrixPool::~ftVirtualNodeMatrixPool() { }
-soTeam::~soTeam() { }
-soResourceIdAccesser::~soResourceIdAccesser() { }
-#pragma dont_inline off
-soArticleMediator::~soArticleMediator() { }
-ftKineticEnergyController::~ftKineticEnergyController() { }
+// ftManager::setParamPattern selects the shared parameter-table variation.
+extern int g_soValueVariation;
+inline int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 
-// HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the first lives in module 27 (sora_melee).
-extern "C" {
-extern soStatusUniqProcess lbl_27_bss_734C;
-extern soStatusUniqProcess lbl_99_bss_1CC;
-}
+// MATCH-ONLY: never emitted. The original writes ftClassInfo's type information with the class vtables, ahead of everything
+// else; some inline function of the original header uses it (a cast is the only use found that has this effect).
+static inline ftClassInfo* ftLuigiNameClassInfo(soNullable* info) { return dynamic_cast<ftClassInfo*>(info); }
+
+// MATCH-ONLY: an inline function in a header of the original casts a stage object to the article class; the cast puts the type
+// names of the article among the first data of the unit (link order).
+static inline Weapon& ftLuigiArticleOwner(StageObject& object) { return dynamic_cast<Weapon&>(object); }
 
 ftLuigiExtendParamAccesser g_ftLuigiExtendParamAccesser;
 
 ftClassInfoImpl<Fighter_Luigi, ftLuigi> g_ftClassInfoLuigi;
+
+// BYTES: this command-pointer vector uses the shared sora_melee destructor.
+template <> soArrayVector<ftAnimCmdConvPtr, 285>::~soArrayVector();
+
+// HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the first lives in module 27 (sora_melee).
+extern "C" {
+extern soStatusUniqProcess g_ftMarioStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftLuigiStatusUniqProcessSpecialLw;
+}
+
+// ---- the article holders --------------------------------------------------------------------------------------------
+#include <ft/builder/ft_builder_article.h>
+struct ftLuigiArticleKind : wnArticleKindInfo {
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
+    ftLuigiArticleKind() {
+        kind = 0;
+        subKind = Fighter_Luigi;
+    }
+};
+// The data blocks of the articles come from the common data accessor of sora_melee (only declared here).
+extern "C" void* fn_27_148DA4(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
+extern "C" void* fn_27_148E3C(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
+// Keep explicit holder bodies where the pool calls them out of line.
+FT_DEFINE_ARTICLE_HOLDER(inline, wnLuigiFireball, wnMarioFireballData, 0, ftLuigiArticleKind, fn_27_148DA4)
+FT_DEFINE_ARTICLE_HOLDER(inline, wnLuigiNegativeZone, wnLuigiNegativeZoneData, 1, ftLuigiArticleKind, fn_27_148E3C)
 
 ftLuigi::ftLuigi(s32 entryId,
                  Heaps::HeapType instHeap,
@@ -117,14 +140,12 @@ ftLuigi::ftLuigi(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_Luigi)) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[11] = {0};
-    processes[2] = &lbl_27_bss_734C;
-    processes[3] = &lbl_99_bss_1CC;
+    processes[2] = &g_ftMarioStatusUniqProcessSpecialHi;
+    processes[3] = &g_ftLuigiStatusUniqProcessSpecialLw;
     processes[6] = &g_ftLuigiStatusUniqProcessSpecialSRam;
     processes[8] = &g_ftLuigiStatusUniqProcessSpecialSWall;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 11);
 }
-
-ftLuigi::~ftLuigi() { }
 
 void ftLuigi::onStart(int startKind) {
     // HYPOTHESIS: the flag 0x1200003d marks a pending fighter change, cleared on every start.
@@ -140,6 +161,26 @@ void ftLuigi::notifyEventChangeSituation(SituationKind kind, SituationKind prevK
     }
 }
 
+bool ftLuigi::activeArticle(wnLuigiFireball* weapon, soModuleAccesser* acc) {
+    ftLuigiTransactor* transactor = ftLuigiTransactor::getInstance();
+    u32 etcResId = acc->getResourceModule().getResourceIdAccesser()->getEtcResId();
+    return transactor->activeArticle1(weapon, acc, etcResId, 0x1a);
+}
+
+// BYTES: inline, and defined after its first user: the static is a weak object at the end of .bss, after the null array's (link order).
+inline ftLuigiTransactor* ftLuigiTransactor::getInstance() {
+    static ftLuigiTransactor instance;
+    return &instance;
+}
+
+// The Negative Zone starts at the stage object of the fighter with its team and the facing.
+bool ftLuigi::activeArticle1(wnLuigiNegativeZone* weapon, soModuleAccesser* acc) {
+    Fighter& fighter = dynamic_cast<Fighter&>(acc->getStageObject());
+    soResourceModule& resources = acc->getResourceModule();
+    int founderTaskId = acc->getStageObject().m_taskId;
+    weapon->activate(founderTaskId, dynamic_cast<ftResourceIdAccesserImpl&>(*resources.getResourceIdAccesser()).getFinalResId(), fighter.getOwner()->getTeam(), acc->getPostureModule().getLr());
+    return true;
+}
 
 // ---- the fighter-level hooks ----------------------------------------------------------------------------------------
 
@@ -176,183 +217,6 @@ bool ftLuigi::notifyEventAnimCmd(acAnimCmd* cmd, soModuleAccesser* acc, s32 inde
     }
     return result;
 }
-
-
-// ---- the article holders --------------------------------------------------------------------------------------------
-// Articles borrow the owner's kind record and heap while their constructors run.
-// The data lookup receives a separate snapshot of the owner's fighter kind.
-#include <ft/builder/ft_builder_article.h>
-
-struct ftLuigiArticleKind : wnArticleKindInfo {
-    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
-    ftLuigiArticleKind() {
-        kind = 0;
-        subKind = Fighter_Luigi;
-    }
-};
-
-// The data blocks of the articles come from the common data accessor of sora_melee (only declared here).
-extern "C" void* fn_27_148DA4(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
-extern "C" void* fn_27_148E3C(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
-
-// Keep explicit holder bodies where the pool calls them out of line.
-FT_DEFINE_ARTICLE_HOLDER(, wnLuigiFireball, wnMarioFireballData, 0, ftLuigiArticleKind, fn_27_148DA4)
-FT_DEFINE_ARTICLE_HOLDER(inline, wnLuigiNegativeZone, wnLuigiNegativeZoneData, 1, ftLuigiArticleKind, fn_27_148E3C)
-
-// ---- the articles of Luigi and their mediator -----------------------------------------------------------------------
-
-// The native ownership chain calls these destructors out of line.
-#pragma dont_inline on
-template <class W>
-wnArticleHolder<W>::~wnArticleHolder() { }
-template <class W, int N>
-wnArticleSubPool<W, N>::~wnArticleSubPool() { }
-template wnArticleHolder<wnLuigiFireball>::~wnArticleHolder();
-template wnArticleHolder<wnLuigiNegativeZone>::~wnArticleHolder();
-template wnArticleHolder<wnLuigiFireball>::wnArticleHolder(soModuleAccesser*);
-template <class Mediator>
-wnSelectedArticleMediator<Mediator>::~wnSelectedArticleMediator() { }
-template <class Mediator, int N>
-wnArticleManageModuleBuilder<Mediator, N>::~wnArticleManageModuleBuilder() { }
-template <class Mediator, int N>
-wnArticleManageModuleBuilder<Mediator, N>::wnArticleManageModuleBuilder(soModuleAccesser* acc) :
-    m_articles(0), m_observers(N, 0), m_mediator(acc), m_module(acc, &m_articles, m_mediator.getMediator(), &m_observers) { }
-template wnSelectedArticleMediator<ftLuigiArticleMediator>::~wnSelectedArticleMediator();
-template wnArticleManageModuleBuilder<ftLuigiArticleMediator, 5>::~wnArticleManageModuleBuilder();
-template wnArticleManageModuleBuilder<ftLuigiArticleMediator, 5>::wnArticleManageModuleBuilder(soModuleAccesser*);
-ftLuigiArticleMediator::~ftLuigiArticleMediator() { }
-#pragma dont_inline off
-
-s32 ftLuigiArticleMediator::getMediateNum() { return 2; }
-void ftLuigiArticleMediator::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }
-
-// ---- the article mediator -------------------------------------------------------------------------------------------
-// Slots: 0 fireball, 1 Negative Zone (the rest are unused).
-
-#define FT_LUIGI_POOL_FIREBALL_BASE static_cast<wnArticlePool<wnLuigiFireball, 2, ftLuigiNegativeZonePool>&>(m_pools)
-#define FT_LUIGI_POOL_FIREBALL FT_LUIGI_POOL_FIREBALL_BASE.getSub()
-#define FT_LUIGI_POOL_NEGATIVE_ZONE_BASE static_cast<wnArticlePool<wnLuigiNegativeZone, 1, soInstancePoolRoot>&>(m_pools)
-#define FT_LUIGI_POOL_NEGATIVE_ZONE FT_LUIGI_POOL_NEGATIVE_ZONE_BASE.getSub()
-
-#define FT_LUIGI_UNUSED_SLOTS(value) \
-    WN_ARTICLE_UNUSED_SLOT(2, value) WN_ARTICLE_UNUSED_SLOT(3, value) WN_ARTICLE_UNUSED_SLOT(4, value) \
-    WN_ARTICLE_UNUSED_SLOT(5, value) WN_ARTICLE_UNUSED_SLOT(6, value) WN_ARTICLE_UNUSED_SLOT(7, value) \
-    WN_ARTICLE_UNUSED_SLOT(8, value) WN_ARTICLE_UNUSED_SLOT(9, value) WN_ARTICLE_UNUSED_SLOT(10, value) \
-    WN_ARTICLE_UNUSED_SLOT(11, value) WN_ARTICLE_UNUSED_SLOT(12, value) WN_ARTICLE_UNUSED_SLOT(13, value) \
-    WN_ARTICLE_UNUSED_SLOT(14, value) WN_ARTICLE_UNUSED_SLOT(15, value) WN_ARTICLE_UNUSED_SLOT(16, value)
-
-// The fireball starts through the transactor at model node 0x1a with the effect resource of the fighter.
-// BYTES: the native function addresses the local static's guard, object and destructor registration separately
-// instead of from one pooled BSS base. The setting is per function: unit-wide it breaks the pooled constructor and
-// __sinit, and an in-class inline definition makes the static weak and moves it to the end of .bss.
-#pragma pool_data off
-bool ftLuigi::activeArticle(wnLuigiFireball* weapon, soModuleAccesser* acc) {
-    static ftLuigiTransactor instance;
-    ftLuigiTransactor* transactor = &instance;
-    u32 etcResId = acc->getResourceModule().getResourceIdAccesser()->getEtcResId();
-    // The fighter's article shell is opaque; the sora_melee class derives from wnMarioFireball.
-    return transactor->activeArticle1(reinterpret_cast<wnMarioFireball*>(weapon), acc, etcResId, 0x1a);
-}
-#pragma pool_data reset
-
-// The Negative Zone starts at the stage object of the fighter with its team and the facing.
-bool ftLuigi::activeArticle1(wnLuigiNegativeZone* weapon, soModuleAccesser* acc) {
-    Fighter& fighter = dynamic_cast<Fighter&>(acc->getStageObject());
-    soResourceModule& resources = acc->getResourceModule();
-    int founderTaskId = acc->getStageObject().m_taskId;
-    weapon->activate(founderTaskId, dynamic_cast<ftResourceIdAccesserImpl&>(*resources.getResourceIdAccesser()).getFinalResId(), fighter.getOwner()->getTeam(), acc->getPostureModule().getLr());
-    return true;
-}
-
-void ftLuigiArticleMediator::deactivate() {
-    for (s32 i = 0; i < 2; ++i) {
-        wnLuigiFireball* weapon = FT_LUIGI_POOL_FIREBALL.getInstanceAt(i);
-        if (!static_cast<soArticle&>(*weapon).setDeactivateDescendant()) {
-            return;
-        }
-    }
-    for (s32 i = 0; i < 1; ++i) {
-        wnLuigiNegativeZone* weapon = FT_LUIGI_POOL_NEGATIVE_ZONE.getInstanceAt(i);
-        if (!static_cast<soArticle&>(*weapon).setDeactivateDescendant()) {
-            return;
-        }
-    }
-}
-
-s32 ftLuigiArticleMediator::getGenerateMaxNum(s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotGenerateMaxNum(2, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotGenerateMaxNum(1, WN_ARTICLE_SLOT_TAGS);
-    FT_LUIGI_UNUSED_SLOTS(0)
-    default: return 0;
-    }
-}
-
-// The counter is a plain aggregate here; the original counts with a functor whose methods MWCC inlines.
-struct ftLuigiActiveCounter {
-    bool (*m_isActive)(soArticle*);
-    s32 m_activeNum;
-    s32 m_inactiveNum;
-};
-
-s32 ftLuigiArticleMediator::getActiveNum(soModuleAccesser*, s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotActiveNum<wnArticlePool<wnLuigiFireball, 2, ftLuigiNegativeZonePool>, ftLuigiActiveCounter>(this, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotActiveNum<wnArticlePool<wnLuigiNegativeZone, 1, soInstancePoolRoot>, ftLuigiActiveCounter>(this, WN_ARTICLE_SLOT_TAGS);
-    FT_LUIGI_UNUSED_SLOTS(0)
-    default: return 0;
-    }
-}
-
-bool ftLuigiArticleMediator::isGeneratable(soModuleAccesser*, s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotIsGeneratable<wnArticlePool<wnLuigiFireball, 2, ftLuigiNegativeZonePool> >(this, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotIsGeneratable<wnArticlePool<wnLuigiNegativeZone, 1, soInstancePoolRoot> >(this, WN_ARTICLE_SLOT_TAGS);
-    FT_LUIGI_UNUSED_SLOTS(false)
-    default: return false;
-    }
-}
-
-template <class W> struct ftLuigiArticleActivator;
-template <> struct ftLuigiArticleActivator<wnLuigiFireball> {
-    static bool activate(wnLuigiFireball* weapon, soModuleAccesser* acc) { return ftLuigi::activeArticle(weapon, acc); }
-};
-template <> struct ftLuigiArticleActivator<wnLuigiNegativeZone> {
-    static bool activate(wnLuigiNegativeZone* weapon, soModuleAccesser* acc) { return ftLuigi::activeArticle1(weapon, acc); }
-};
-
-soArticle* ftLuigiArticleMediator::generate(s32 articleId, soModuleAccesser* acc) {
-    switch (articleId) {
-    case 0: return wnArticleSlotGenerate<ftLuigiArticleActivator<wnLuigiFireball> >(static_cast<wnArticlePool<wnLuigiFireball, 2, ftLuigiNegativeZonePool>&>(m_pools), acc, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotGenerate<ftLuigiArticleActivator<wnLuigiNegativeZone> >(static_cast<wnArticlePool<wnLuigiNegativeZone, 1, soInstancePoolRoot>&>(m_pools), acc, WN_ARTICLE_SLOT_TAGS);
-    FT_LUIGI_UNUSED_SLOTS(wnGetNullArticle())
-    default: return wnGetNullArticle();
-    }
-}
-
-// Shooting the fireball only type-checks it; the Negative Zone flies off from the position of the fighter.
-template <int S, int L>
-inline bool ftLuigiShootSlot1(soModuleAccesser* acc, soArticle* article, const soIntToType<S>&, const soIntToType<L>&) {
-    wnLuigiNegativeZone& zone = dynamic_cast<wnLuigiNegativeZone&>(*article);
-    Vec3f pos = acc->getPostureModule().getPos();
-    zone.toFly(&pos);
-    return true;
-}
-
-bool ftLuigiArticleMediator::shoot(soModuleAccesser* acc, soArticle* article) {
-    switch (article->getArticleId()) {
-    case 0: return wnArticleSlotShoot<wnLuigiFireball>(article, WN_ARTICLE_SLOT_TAGS);
-    case 1: return ftLuigiShootSlot1(acc, article, WN_ARTICLE_SLOT_TAGS);
-    FT_LUIGI_UNUSED_SLOTS(true)
-    default: return false;
-    }
-}
-
-// ftManager::setParamPattern selects the shared parameter-table variation.
-extern int g_soValueVariation;
-#pragma dont_inline on
-int soValueAccesser::getValueVariation() { return g_soValueVariation; }
-#pragma dont_inline off
 
 // Fighter event thunks: adjust `this` back to the Fighter base, then tail-call the Fighter method.
 extern "C" {
@@ -399,9 +263,99 @@ void fn_99_B154() {}
 u8* fn_99_B50C(u8* p, int x) { return x == 0 ? p + 0xC : 0; }
 } // extern "C"
 
-// Zero-fill of a three-float member (Vec3f-sized), as in ft_mario.cpp.
-extern "C" void fn_99_AB44(float* p) {
-    p[0] = 0.0f;
-    p[1] = 0.0f;
-    p[2] = 0.0f;
+// BYTES: native kinetic/article pools give the empty root no vptr.
+#define FT_POOL_ROOT_NONPOLYMORPHIC
+
+// ---- the article mediator -------------------------------------------------------------------------------------------
+// Slots: 0 fireball, 1 Negative Zone (the rest are unused).
+
+#define FT_LUIGI_POOL_FIREBALL_BASE static_cast<ftLuigiFireballLevel&>(m_pools)
+#define FT_LUIGI_POOL_FIREBALL FT_LUIGI_POOL_FIREBALL_BASE.getSub()
+#define FT_LUIGI_POOL_NEGATIVE_ZONE_BASE static_cast<ftLuigiNegativeZoneLevel&>(m_pools)
+#define FT_LUIGI_POOL_NEGATIVE_ZONE FT_LUIGI_POOL_NEGATIVE_ZONE_BASE.getSub()
+
+#define FT_LUIGI_UNUSED_SLOTS(value) \
+    WN_ARTICLE_UNUSED_SLOT(2, value) WN_ARTICLE_UNUSED_SLOT(3, value) WN_ARTICLE_UNUSED_SLOT(4, value) \
+    WN_ARTICLE_UNUSED_SLOT(5, value) WN_ARTICLE_UNUSED_SLOT(6, value) WN_ARTICLE_UNUSED_SLOT(7, value) \
+    WN_ARTICLE_UNUSED_SLOT(8, value) WN_ARTICLE_UNUSED_SLOT(9, value) WN_ARTICLE_UNUSED_SLOT(10, value) \
+    WN_ARTICLE_UNUSED_SLOT(11, value) WN_ARTICLE_UNUSED_SLOT(12, value) WN_ARTICLE_UNUSED_SLOT(13, value) \
+    WN_ARTICLE_UNUSED_SLOT(14, value) WN_ARTICLE_UNUSED_SLOT(15, value) WN_ARTICLE_UNUSED_SLOT(16, value)
+
+template <class W> struct ftLuigiArticleActivator;
+template <> struct ftLuigiArticleActivator<wnLuigiFireball> {
+    static bool activate(wnLuigiFireball* weapon, soModuleAccesser* acc) { return ftLuigi::activeArticle(weapon, acc); }
+};
+template <> struct ftLuigiArticleActivator<wnLuigiNegativeZone> {
+    static bool activate(wnLuigiNegativeZone* weapon, soModuleAccesser* acc) { return ftLuigi::activeArticle1(weapon, acc); }
+};
+
+// Shooting the fireball only type-checks it; the Negative Zone flies off from the position of the fighter.
+template <int S, int L>
+inline bool ftLuigiShootSlot1(soModuleAccesser* acc, soArticle* article, const soIntToType<S>&, const soIntToType<L>&) {
+    wnLuigiNegativeZone& zone = dynamic_cast<wnLuigiNegativeZone&>(*article);
+    Vec3f pos = acc->getPostureModule().getPos();
+    zone.toFly(&pos);
+    return true;
 }
+
+// Defined in the order of the original code.
+template <class AssignmentList, class KindInfo, class Extra>
+soArticle* soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::generate(s32 articleId, soModuleAccesser* acc) {
+    switch (articleId) {
+    case 0: return wnArticleSlotGenerate<ftLuigiArticleActivator<wnLuigiFireball> >(static_cast<ftLuigiFireballLevel&>(m_pools), acc, WN_ARTICLE_SLOT_TAGS);
+    case 1: return wnArticleSlotGenerate<ftLuigiArticleActivator<wnLuigiNegativeZone> >(static_cast<ftLuigiNegativeZoneLevel&>(m_pools), acc, WN_ARTICLE_SLOT_TAGS);
+    FT_LUIGI_UNUSED_SLOTS(wnGetNullArticle())
+    default: return wnGetNullArticle();
+    }
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+bool soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::isGeneratable(soModuleAccesser*, s32 articleId) {
+    switch (articleId) {
+    case 0: return isGeneratableSlot<ftLuigiFireballLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 1: return isGeneratableSlot<ftLuigiNegativeZoneLevel>(WN_ARTICLE_SLOT_TAGS);
+    FT_LUIGI_UNUSED_SLOTS(false)
+    default: return false;
+    }
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+s32 soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::getActiveNum(soModuleAccesser*, s32 articleId) {
+    switch (articleId) {
+    case 0: return getActiveNumSlot<ftLuigiFireballLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 1: return getActiveNumSlot<ftLuigiNegativeZoneLevel>(WN_ARTICLE_SLOT_TAGS);
+    FT_LUIGI_UNUSED_SLOTS(0)
+    default: return 0;
+    }
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+s32 soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::getGenerateMaxNum(s32 articleId) {
+    switch (articleId) {
+    case 0: return wnArticleSlotGenerateMaxNum(2, WN_ARTICLE_SLOT_TAGS);
+    case 1: return wnArticleSlotGenerateMaxNum(1, WN_ARTICLE_SLOT_TAGS);
+    FT_LUIGI_UNUSED_SLOTS(0)
+    default: return 0;
+    }
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+bool soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::shoot(soModuleAccesser* acc, soArticle* article) {
+    switch (article->getArticleId()) {
+    case 0: return shootSlot<wnLuigiFireball>(article, WN_ARTICLE_SLOT_TAGS);
+    case 1: return ftLuigiShootSlot1(acc, article, WN_ARTICLE_SLOT_TAGS);
+    FT_LUIGI_UNUSED_SLOTS(true)
+    default: return false;
+    }
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+void soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::deactivate() {
+    m_pools.deactivate();
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+s32 soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::getMediateNum() { return 2; }
+
+template <class AssignmentList, class KindInfo, class Extra>
+void soArticleMediatorImpl<ftLuigiArticleList, AssignmentList, KindInfo, Extra>::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }

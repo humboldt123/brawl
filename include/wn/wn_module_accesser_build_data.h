@@ -7,11 +7,6 @@
 #include <types.h>
 #include <so/ground/so_ground_module_impl.h>
 
-class wnGroundConditionCheckerImpl : public soGroundConditionChecker {
-public:
-    virtual bool isConditionNoCliffStop(soModuleAccesser* moduleAccesser);
-};
-
 // The build data of an article: the module accesser builder queries it through the soModuleAccesserBuildData interface
 // (sora_melee implements the queries from the article data block).
 // HYPOTHESIS: names of the values beyond kind, data, heaps and resource group.
@@ -46,7 +41,7 @@ public:
     virtual u32 getAnmResId() const;
     virtual u8 getResGroupNo() const;
 #ifdef WN_BUILD_DATA_INLINE_QUERIES
-    // BYTES: in the Pikmin article unit these queries are weak inline copies.
+    // BYTES: the unit that owns a build data vtable holds the copies of these queries; every other unit only declares them.
     virtual s32 getTeam() const { return unk10; }
 #else
     virtual s32 getTeam() const;

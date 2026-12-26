@@ -14,7 +14,9 @@
 #include <so/status/so_status_module_impl.h>
 #include <ft/fighter.h>
 #include <ft/ft_entry.h>
+#ifndef FT_LINK_ORDER
 #include <ft/ft_extend_param_accesser.h>
+#endif
 #include <ft/ft_fighter_build_data.h>
 #include <so/so_array.h>
 #include <so/event/so_event_manage_module_impl.h>

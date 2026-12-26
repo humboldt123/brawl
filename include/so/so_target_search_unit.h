@@ -9,9 +9,11 @@
 
 // TODO ID this class
 struct UnkTargetSearchUnit {
-    u8 unk0[0x10];
+    s32 m_areas[4]; // 0x0: the search areas to test, -1 for none
     s32 m_interval; // HYPOTHESIS: initInterval copies it into the unit's search interval
     float unk14;
+    s32 m_rayCheckKind; // 0x18: 0 no ground check, 1 and 2 with one (2 clears the ray check's last argument)
+    float m_angle;      // 0x1C: the steepest ground the sight goes over, in degrees; -100 to -103 are camera conditions
 };
 
 // Note: inferred base class

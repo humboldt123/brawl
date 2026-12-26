@@ -13,26 +13,34 @@ struct gfBootItemArchive {
     gfArchive m_archive2;
     gfArchive m_archive3;
     gfArchive m_archive4;
-    u8 unk280[0x8];
+    union {
+        u8 unk280[0x8];
+        struct {
+            // HYPOTHESIS: the file that loadFiles2 keeps next to the archives, and its size.
+            void* m_data;
+            u32 m_size;
+        };
+    };
 };
 
 gfBootItemArchive* globalGetItemArchive();
 
+// HYPOTHESIS: a pair of file handles with two cleared 8-bit fields; the boot step that loads the common
+// resources (map class name gfBootLoadCommonResource).
+struct gfBootLoadCommonResource {
+    s32 unk0 : 8;
+    gfFileIOHandle m_handle4;
+    gfFileIOHandle m_handle8;
+    u32 unkC : 8;
+    u32 unk10;
+
+    gfBootLoadCommonResource() : unk0(0), unkC(0), unk10(0) { }
+    // fn_800182A4
+    void proc();
+};
+
 class gfBootTask : public gfTask {
 public:
-    // HYPOTHESIS: a pair of file handles with two cleared 8-bit fields.
-    struct HandlePair {
-        s32 unk0 : 8;
-        gfFileIOHandle m_handle4;
-        gfFileIOHandle m_handle8;
-        u32 unkC : 8;
-        u32 unk10;
-
-        HandlePair() : unk0(0), unkC(0), unk10(0) { }
-        // HYPOTHESIS: map name gfBootLoadCommonResource::proc (fn_800182A4).
-        void proc();
-    };
-
     u8 unk40_b7 : 1;
     u8 unk40_b6 : 1;
     u32 unk40_x : 8;
@@ -45,7 +53,7 @@ public:
     u8 unk58[0x4];
     u32 unk5C;
     u32 unk60;
-    HandlePair unk64;
+    gfBootLoadCommonResource unk64;
     u8 unk78[0x4];
     s32 unk7C;
     s32 unk80;

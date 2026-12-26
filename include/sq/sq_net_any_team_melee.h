@@ -16,5 +16,7 @@ public:
     virtual void start();
     virtual void setNext();
     virtual void exit();
+    void setPracticeStart();
+    void setMeleeStart();
 };
 static_assert(sizeof(sqNetAnyTeamMelee) == 0x14, "Class is wrong size!");

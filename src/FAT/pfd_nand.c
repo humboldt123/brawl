@@ -62,7 +62,7 @@ void* VFipf_memset(void* dst, int ch, size_t n);
 u32 VFipf_strlen(const char* s);
 s32 VFipf_strcmp(const char* s1, const char* s2);
 char* VFipf_strcpy(char* dst, const char* src);
-s32 fn_803EC2F8(void* info); // pfk_create_semaphore
+s32 pfk_create_semaphore(void* info); // pfk_create_semaphore
 
 s32 fa_nanddrv_physical_read(u32 num_blocks, u8* buf, u32 block, u32 bps, u32* p_num_success, void* p_disk);
 s32 fa_nanddrv_physical_write(u32 num_blocks, const u8* buf, u32 block, u32 bps, u32* p_num_success, void* p_disk);
@@ -861,7 +861,7 @@ s32 fn_803ED8BC(const char* path, u32 size) {
         lbl_80599668.initial = 1;
         lbl_80599668.max = 1;
         lbl_80599668.sem = &lbl_80599674;
-        lbl_805A1280 = fn_803EC2F8(&lbl_80599668);
+        lbl_805A1280 = pfk_create_semaphore(&lbl_80599668);
         if (lbl_805A1280 == 0) {
             return -0x15;
         }

@@ -12,8 +12,27 @@ global_destructor_chain.c:
 	.bss        start:0x00000000 end:0x00000004
 
 mo_melee/sora_melee/cl/cl_collision.cpp:
-	.text       start:0x00000070 end:0x00003860
-	.data       start:0x00000000 end:0x00000114
+	.text       start:0x00000070 end:0x00000314
+	.rodata     start:0x00000000 end:0x00000008
+	.data       start:0x00000000 end:0x00000048
+
+mo_melee/sora_melee/cl/cl_util.cpp:
+	.text       start:0x00000314 end:0x00001BEC
+	.rodata     start:0x00000008 end:0x00000030
+
+mo_melee/sora_melee/cl/cl_capsule.cpp:
+	.text       start:0x00001BEC end:0x00002AA4
+	.rodata     start:0x00000030 end:0x00000050
+	.data       start:0x00000048 end:0x00000098
+
+mo_melee/sora_melee/cl/cl_sphere.cpp:
+	.text       start:0x00002AA4 end:0x0000362C
+	.rodata     start:0x00000050 end:0x00000070
+	.data       start:0x00000098 end:0x00000114
+
+mo_melee/sora_melee/cl/cl_manager.cpp:
+	.text       start:0x0000362C end:0x00003860
+	.rodata     start:0x00000070 end:0x00000078
 
 mo_melee/sora_melee/so/so_stage_object.cpp:
 	.text       start:0x00003860 end:0x000077DC
@@ -273,14 +292,8 @@ mo_melee/sora_melee/so/collision/so_collision_attack_module_impl.cpp:
 	.data       start:0x00003680 end:0x00003AD8
 
 mo_melee/sora_melee/so/collision/so_collision_hit_part.cpp:
-	.text       start:0x0004148C end:0x00041988
-	.data       start:0x00003AD8 end:0x00003B68
-
-mo_melee/sora_melee/so/so_vtable_dt_vec_8clTarget_6_41988.cpp:
-	.text       start:0x00041988 end:0x000419F0
-
-mo_melee/sora_melee/so/so_template_weak_419F0.cpp:
-	.text       start:0x000419F0 end:0x00041AE0
+	.text       start:0x0004148C end:0x00041AE0
+	.data       start:0x00003AD8 end:0x00003BC0
 
 mo_melee/sora_melee/so/collision/so_collision_hit_group.cpp:
 	.text       start:0x00041AE0 end:0x00042AA4
@@ -288,7 +301,8 @@ mo_melee/sora_melee/so/collision/so_collision_hit_group.cpp:
 
 mo_melee/sora_melee/so/collision/so_collision_hit_module_impl.cpp:
 	.text       start:0x00042AA4 end:0x00046588
-	.data       start:0x00003BC0 end:0x00003CC0
+	.rodata     start:0x000004C0 end:0x000004C8
+	.data       start:0x00003BC0 end:0x00003F88
 
 mo_melee/sora_melee/so/so_collision_shield_part.cpp:
 	.text       start:0x00046588 end:0x00046A74
@@ -561,6 +575,7 @@ mo_melee/sora_melee/so/so_heap_module_impl.cpp:
 mo_melee/sora_melee/so/catch/so_catch_manager.cpp:
 	.text       start:0x00064A90 end:0x00064C8C
 	.data       start:0x000073A8 end:0x00007438
+	.bss        start:0x000000F8 end:0x00000100
 
 mo_melee/sora_melee/so/catch/so_catch_module_impl.cpp:
 	.text       start:0x00064C8C end:0x00065EE4
@@ -764,6 +779,7 @@ mo_melee/sora_melee/so/so_vtable_dt_Null_soLogEventObserver.cpp:
 
 mo_melee/sora_melee/so/so_null_weak_82584.cpp:
 	.text       start:0x00082584 end:0x00082994
+	.bss        start:0x00001090 end:0x000010B0
 
 mo_melee/sora_melee/so/so_vtable_dt_ArrayNull_PCc.cpp:
 	.text       start:0x00082994 end:0x000829D4
@@ -803,6 +819,7 @@ mo_melee/sora_melee/so/so_instance_manager_null_soTurnEventObserver_part1.cpp:
 
 mo_melee/sora_melee/so/so_instance_manager_null_soTurnEventObserver_part2.cpp:
 	.text       start:0x00082DC0 end:0x00082DD8
+	.bss        start:0x000010C8 end:0x000010D0
 
 mo_melee/sora_melee/so/so_instance_manager_null_soTurnEventObserver_part3.cpp:
 	.text       start:0x00082DD8 end:0x00082E10
@@ -818,6 +835,7 @@ mo_melee/sora_melee/so/so_instance_manager_null_soGimmickEventObserver_part1.cpp
 
 mo_melee/sora_melee/so/so_instance_manager_null_soGimmickEventObserver_part2.cpp:
 	.text       start:0x00082E9C end:0x00082EB4
+	.bss        start:0x000010E0 end:0x000010E8
 
 mo_melee/sora_melee/so/so_instance_manager_null_soGimmickEventObserver_part3.cpp:
 	.text       start:0x00082EB4 end:0x00082EEC
@@ -1343,6 +1361,7 @@ mo_melee/sora_melee/so/so_array_null_f_rest.cpp:
 
 mo_melee/sora_melee/so/so_array_null_Ul_at.cpp:
 	.text       start:0x00085F58 end:0x00085F70
+	.bss        start:0x00001870 end:0x00001878
 
 mo_melee/sora_melee/so/so_array_null_Ul_rest.cpp:
 	.text       start:0x00085F70 end:0x00085FB0
@@ -1615,8 +1634,13 @@ mo_melee/sora_melee/so/so_general_work_simple.cpp:
 	.data       start:0x00013C50 end:0x00013CF0
 	.bss        start:0x00001B70 end:0x00001BA0
 
-mo_melee/sora_melee/so/so_utility_8E8A4.cpp:
-	.text       start:0x0008E8A4 end:0x0008EBF0
+mo_melee/sora_melee/so/so_utility_lot_service.cpp:
+	.text       start:0x0008E8A4 end:0x0008EAE0
+	.rodata     start:0x00000C28 end:0x00000C30
+
+mo_melee/sora_melee/so/so_rot_utility.cpp:
+	.text       start:0x0008EAE0 end:0x0008EBF0
+	.rodata     start:0x00000C30 end:0x00000C40
 
 mo_melee/sora_melee/so/event/so_event_manage_module_impl.cpp:
 	.text       start:0x0008EBF0 end:0x0008F064
@@ -1799,25 +1823,12 @@ mo_melee/sora_melee/so/so_array_vector_thunks_P46soInstanceUnitFullProperty_16so
 	.text       start:0x000ACA84 end:0x000ACAAC
 
 mo_melee/sora_melee/so/so_slope_module_impl.cpp:
-	.text       start:0x000ACAC4 end:0x000AE448
-
-mo_melee/sora_melee/so/so_array_vector_abstract_layout_soSlopeStatusParam_part1.cpp:
-	.text       start:0x000AE4B4 end:0x000AE610
-
-mo_melee/sora_melee/so/so_array_vector_accessors_soSlopeStatusParam_1.cpp:
-	.text       start:0x000AE610 end:0x000AE6D8
-
-mo_melee/sora_melee/so/so_array_vector_abstract_layout_soSlopeStatusParam_part2.cpp:
-	.text       start:0x000AE6D8 end:0x000AECA0
-
-mo_melee/sora_melee/so/so_array_vector_thunks_18soSlopeStatusParam_1.cpp:
-	.text       start:0x000AECA0 end:0x000AECC8
-
-mo_melee/sora_melee/so/so_array_base_soArrayVectorAbstract_18soSlopeStatusParam_AECC8.cpp:
-	.text       start:0x000AECC8 end:0x000AECD0
+	.text       start:0x000ACAC4 end:0x000AECE8
+	.rodata     start:0x00000D70 end:0x00000DA8
+	.data       start:0x00016058 end:0x00016318
 
 mo_melee/sora_melee/so/so_weak_AECD0.cpp:
-	.text       start:0x000AECD0 end:0x000AF660
+	.text       start:0x000AECE8 end:0x000AF660
 
 mo_melee/sora_melee/so/so_array_vector_destructor_soDisposeInstanceTerm_255.cpp:
 	.text       start:0x000AF660 end:0x000AF6A0
@@ -1923,6 +1934,7 @@ mo_melee/sora_melee/so/so_array_base_soArrayVectorAbstract_21soDisposeInstanceTe
 
 mo_melee/sora_melee/so/damage/so_damage_no_reaction_module.cpp:
 	.text       start:0x000B1454 end:0x000B15E8
+	.rodata     start:0x00000DA8 end:0x00000DB0
 
 mo_melee/sora_melee/so/camera/so_camera_subject.cpp:
 	.text       start:0x000B15E8 end:0x000B215C
@@ -1960,7 +1972,7 @@ mo_melee/sora_melee/so/so_kinetic_energy_ground_movement.cpp:
 mo_melee/sora_melee/so/so_kinetic_energy_wind_normal.cpp:
 	.text       start:0x000B7634 end:0x000B7B54
 	.rodata     start:0x00000E40 end:0x00000E58
-	.data       start:0x00017408 end:0x00017450
+	.data       start:0x00017408 end:0x000174A0
 
 mo_melee/sora_melee/so/so_kinetic_energy_jostle.cpp:
 	.text       start:0x000B7B54 end:0x000B7E20
@@ -1991,16 +2003,19 @@ mo_melee/sora_melee/so/color/so_color_flash.cpp:
 mo_melee/sora_melee/so/color/so_color_light.cpp:
 	.text       start:0x000C1454 end:0x000C152C
 	.rodata     start:0x00000EB8 end:0x00000EC0
-	.data       start:0x000179D8 end:0x000179E8
+	.data       start:0x000179D8 end:0x00017A10
 
 mo_melee/sora_melee/so/so_jostle_manager.cpp:
 	.text       start:0x000C152C end:0x000C1A30
 
 mo_melee/sora_melee/so/so_jostle.cpp:
 	.text       start:0x000C1A30 end:0x000C20D8
+	.rodata     start:0x00000EC0 end:0x00000EC8
 
 mo_melee/sora_melee/so/so_jostle_module_impl.cpp:
 	.text       start:0x000C20D8 end:0x000C261C
+	.rodata     start:0x00000EC8 end:0x00000ED0
+	.data       start:0x00017AA8 end:0x00017B50
 
 mo_melee/sora_melee/so/so_array_vector_calculator.cpp:
 	.text       start:0x000C261C end:0x000C2CA8
@@ -2021,19 +2036,10 @@ mo_melee/sora_melee/so/glow/so_glow_module_simple.cpp:
 	.data       start:0x00017C58 end:0x00017D10
 
 mo_melee/sora_melee/so/so_template_weak_C3418.cpp:
-	.text       start:0x000C3418 end:0x000C3B58
-
-mo_melee/sora_melee/so/so_vtable_dt_ArrayNull_P9soArticle.cpp:
-	.text       start:0x000C3B58 end:0x000C3B98
-
-mo_melee/sora_melee/so/so_array_null_P9soArticle_at.cpp:
-	.text       start:0x000C3B98 end:0x000C3BB0
-
-mo_melee/sora_melee/so/so_array_null_P9soArticle_rest.cpp:
-	.text       start:0x000C3BB0 end:0x000C3BF0
+	.text       start:0x000C3418 end:0x000C3C00
 
 mo_melee/sora_melee/so/so_template_weak_C3BF0.cpp:
-	.text       start:0x000C3BF0 end:0x000C4434
+	.text       start:0x000C3C00 end:0x000C4434
 
 mo_melee/sora_melee/so/so_array_vector_destructor_soArticle_20.cpp:
 	.text       start:0x000C4434 end:0x000C4474
@@ -5662,8 +5668,12 @@ mo_melee/sora_melee/ft/fighter.cpp:
 	.bss        start:0x00003138 end:0x00003148
 
 mo_melee/sora_melee/ft/ft_change_succeed_work.cpp:
-	.text       start:0x0013F330 end:0x001400D4
-	.ctors      start:0x00000064 end:0x0000006C
+	.text       start:0x0013F330 end:0x0013FFD8
+	.ctors      start:0x00000064 end:0x00000068
+
+mo_melee/sora_melee/ft/ft_null.cpp:
+	.text       start:0x0013FFD8 end:0x001400D4
+	.ctors      start:0x00000068 end:0x0000006C
 
 mo_melee/sora_melee/so/so_vtable_dt_Null_ftOutsideEventObserver.cpp:
 	.text       start:0x001400D4 end:0x00140114
@@ -5746,6 +5756,7 @@ mo_melee/sora_melee/ft/ft_glow_module_impl.cpp:
 
 mo_melee/sora_melee/ft/ft_external_value_accesser.cpp:
 	.text       start:0x0014D19C end:0x0014D834
+	.rodata     start:0x000018E8 end:0x000018F0
 
 mo_melee/sora_melee/ft/ft_resource_id_accesser_impl.cpp:
 	.text       start:0x0014D834 end:0x0014DE9C
@@ -5808,6 +5819,9 @@ mo_melee/sora_melee/ft/ft_controller_module_impl.cpp:
 mo_melee/sora_melee/ft/ft_damage_effector_impl.cpp:
 	.text       start:0x00151140 end:0x00151770
 	.ctors      start:0x00000080 end:0x00000084
+	.rodata     start:0x00001E50 end:0x00001E60
+	.data       start:0x0002D7E8 end:0x0002D8F8
+	.bss        start:0x00004688 end:0x000046A0
 
 mo_melee/sora_melee/ft/ft_damage_transactor_impl.cpp:
 	.text       start:0x00151770 end:0x001524F0
@@ -5830,6 +5844,9 @@ mo_melee/sora_melee/ft/ft_area_gimmick_term.cpp:
 mo_melee/sora_melee/ft/ft_sound_id_exchanger_impl.cpp:
 	.text       start:0x00156788 end:0x00156C00
 	.ctors      start:0x00000094 end:0x00000098
+	.rodata     start:0x00001F30 end:0x00001F48
+	.data       start:0x0002E198 end:0x0002E258
+	.bss        start:0x00004848 end:0x00004878
 
 mo_melee/sora_melee/ft/ft_outside_event_presenter.cpp:
 	.text       start:0x00156C00 end:0x0015BD28
@@ -6189,6 +6206,9 @@ mo_melee/sora_melee/ft/ft_status_uniq_process_throw_kirby.cpp:
 mo_melee/sora_melee/ft/ft_status_uniq_process_capture_pulled.cpp:
 	.text       start:0x001795AC end:0x00179F14
 	.ctors      start:0x00000140 end:0x00000144
+	.rodata     start:0x00002348 end:0x00002360
+	.data       start:0x000300E0 end:0x00030160
+	.bss        start:0x00004B40 end:0x00004B50
 
 mo_melee/sora_melee/ft/ft_status_uniq_process_capture_wait.cpp:
 	.text       start:0x00179F14 end:0x0017A208
@@ -6302,6 +6322,9 @@ mo_melee/sora_melee/ft/ft_status_uniq_process_ice.cpp:
 mo_melee/sora_melee/ft/ft_status_uniq_process_swim.cpp:
 	.text       start:0x00181120 end:0x001822D8
 	.ctors      start:0x0000017C end:0x00000180
+	.rodata     start:0x00002440 end:0x00002458
+	.data       start:0x00030820 end:0x000308C0
+	.bss        start:0x00004C30 end:0x00004C40
 
 mo_melee/sora_melee/ft/ft_status_uniq_process_bitten_wario_start.cpp:
 	.text       start:0x001822D8 end:0x00182920
@@ -6446,6 +6469,9 @@ mo_melee/sora_melee/ft/ft_status_uniq_process_link_final.cpp:
 mo_melee/sora_melee/ft/ft_status_uniq_process_hammer.cpp:
 	.text       start:0x00189368 end:0x00189EF8
 	.ctors      start:0x000001D8 end:0x000001DC
+	.rodata     start:0x00002518 end:0x00002520
+	.data       start:0x00031498 end:0x00031508
+	.bss        start:0x00004DE0 end:0x00004DF0
 
 mo_melee/sora_melee/ft/ft_status_uniq_process_koopa_dived.cpp:
 	.text       start:0x00189EF8 end:0x0018A0BC
@@ -11627,6 +11653,9 @@ mo_melee/sora_melee/wn/wn_kinetic_energy_gravity.cpp:
 mo_melee/sora_melee/wn/wn_module_accesser_build_data.cpp:
 	.text       start:0x001DC5E8 end:0x001DC8D8
 	.ctors      start:0x0000025C end:0x00000260
+	.rodata     start:0x000027E8 end:0x000027F0
+	.data       start:0x00045948 end:0x00045A58
+	.bss        start:0x00005090 end:0x000050A0
 
 mo_melee/sora_melee/wn/wn_value_accesser.cpp:
 	.text       start:0x001DC8D8 end:0x001DCB6C
@@ -11673,6 +11702,9 @@ mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_pull.cpp:
 mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_hang.cpp:
 	.text       start:0x001DDC08 end:0x001DDF48
 	.ctors      start:0x00000274 end:0x00000278
+	.rodata     start:0x00002B28 end:0x00002B30
+	.data       start:0x00045D10 end:0x00045D88
+	.bss        start:0x00005100 end:0x00005110
 
 mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_hang_rewind.cpp:
 	.text       start:0x001DDF48 end:0x001DE134
@@ -11705,6 +11737,9 @@ mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_exhaust.cpp:
 mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_motion_pull.cpp:
 	.text       start:0x001DF1FC end:0x001DF4A8
 	.ctors      start:0x00000288 end:0x0000028C
+	.rodata     start:0x00002B58 end:0x00002B60
+	.data       start:0x00045F68 end:0x00045FE0
+	.bss        start:0x00005150 end:0x00005160
 
 mo_melee/sora_melee/wn/wn_lasso_status_uniq_process_failure.cpp:
 	.text       start:0x001DF4A8 end:0x001DF5F8
@@ -12064,6 +12099,7 @@ mo_melee/sora_melee/ai/ai_param.cpp:
 
 mo_melee/sora_melee/ai/ai_act_wait_220150.cpp:
 	.text       start:0x00220150 end:0x00221A24
+	.rodata     start:0x00003320 end:0x000033D0
 
 mo_melee/sora_melee/st/stage.cpp:
 	.text       start:0x00221A24 end:0x002257BC
@@ -12136,7 +12172,8 @@ mo_melee/sora_melee/st/st_melee.cpp:
 mo_melee/sora_melee/st/st_loader_manager.cpp:
 	.text       start:0x0023A164 end:0x0023AAC4
 	.ctors      start:0x000002B4 end:0x000002B8
-	.data       start:0x0004CF70 end:0x0004CFD0
+	.data       start:0x0004CCC0 end:0x0004CFD0
+	.bss        start:0x00005900 end:0x00005918
 
 mo_melee/sora_melee/st/st_loader.cpp:
 	.text       start:0x0023AAC4 end:0x0023AC74
@@ -12179,6 +12216,8 @@ mo_melee/sora_melee/st/st_loader_stage_adventure.cpp:
 mo_melee/sora_melee/st/st_loader_info.cpp:
 	.text       start:0x002407E0 end:0x00240B14
 	.ctors      start:0x000002C4 end:0x000002C8
+	.data       start:0x0004D8A8 end:0x0004D92C
+	.bss        start:0x00005940 end:0x00005950
 
 mo_melee/sora_melee/st/st_loader_info_adventure.cpp:
 	.text       start:0x00240B14 end:0x00240F70
@@ -12369,6 +12408,9 @@ mo_melee/sora_melee/st/st_operator_controller.cpp:
 mo_melee/sora_melee/st/st_operator_info.cpp:
 	.text       start:0x00255808 end:0x00256A08
 	.ctors      start:0x000002E4 end:0x000002E8
+	.rodata     start:0x00004140 end:0x00004160
+	.data       start:0x00052F90 end:0x00053050
+	.bss        start:0x000059C8 end:0x000059D8
 
 mo_melee/sora_melee/st/st_operator_info_melee.cpp:
 	.text       start:0x00256A08 end:0x00257598
@@ -12613,6 +12655,9 @@ mo_melee/sora_melee/gr/gr_gimmick_ladder.cpp:
 mo_melee/sora_melee/gr/gr_gimmick_spring.cpp:
 	.text       start:0x0026FC6C end:0x00270838
 	.ctors      start:0x0000030C end:0x00000310
+	.rodata     start:0x00004410 end:0x00004448
+	.data       start:0x00057510 end:0x00057A20
+	.bss        start:0x00006018 end:0x00006148
 
 mo_melee/sora_melee/gr/gr_gimmick_area_common.cpp:
 	.text       start:0x00270838 end:0x002709D8
@@ -13329,6 +13374,9 @@ mo_melee/sora_melee/it/it_gen_archive.cpp:
 mo_melee/sora_melee/it/it_damage_effector_impl.cpp:
 	.text       start:0x002B2E10 end:0x002B32A8
 	.ctors      start:0x0000032C end:0x00000330
+	.rodata     start:0x00005E98 end:0x00005EA8
+	.data       start:0x000790F8 end:0x00079170
+	.bss        start:0x00007140 end:0x00007158
 
 mo_melee/sora_melee/it/it_damage_transactor_impl.cpp:
 	.text       start:0x002B32A8 end:0x002B3A0C
@@ -13400,28 +13448,11 @@ mo_melee/sora_melee/so/so_array_list_archive_ptr_itFigureArchive_64_part1.cpp:
 	.text       start:0x002C1DA4 end:0x002C23B4
 
 mo_melee/sora_melee/so/so_array_base_soArrayList_P15itFigureArchive_2C23B4.cpp:
-	.text       start:0x002C23B4 end:0x002C24D0
-
-mo_melee/sora_melee/so/so_array_list_archive_ptr_itFigureArchive_64_part2.cpp:
-	.text       start:0x002C24D0 end:0x002C2708
-
-mo_melee/sora_melee/so/so_array_list_members_ptr_itFigureArchive_64_part2.cpp:
-	.text       start:0x002C2708 end:0x002C2718
-
-mo_melee/sora_melee/so/so_array_list_archive_ptr_itFigureArchive_64_part3.cpp:
-	.text       start:0x002C2718 end:0x002C27F0
-
-mo_melee/sora_melee/so/so_array_list_members_ptr_itFigureArchive_64_part3.cpp:
-	.text       start:0x002C27F0 end:0x002C27F8
-
-mo_melee/sora_melee/so/so_array_list_archive_ptr_itFigureArchive_64_part4.cpp:
-	.text       start:0x002C27F8 end:0x002C299C
-
-mo_melee/sora_melee/so/so_array_base_soArrayFixed_P15itFigureArchive_2C299C.cpp:
-	.text       start:0x002C299C end:0x002C29D0
+	.text       start:0x002C23B4 end:0x002C29D0
 
 mo_melee/sora_melee/it/it_figure_archive.cpp:
 	.text       start:0x002C2A00 end:0x002C2CF4
+	.data       start:0x0007AC70 end:0x0007AC98
 
 mo_melee/sora_melee/so/so_sinit_pair_2C2CF4.cpp:
 	.text       start:0x002C2CF4 end:0x002C2D24
@@ -13511,7 +13542,7 @@ mo_melee/sora_melee/wn/wn_link_bow_arrow_status_uniq_process.cpp:
 	.text       start:0x002E5024 end:0x002E53A0
 	.ctors      start:0x00000368 end:0x0000036C
 	.rodata     start:0x00006420 end:0x00006428
-	.data       start:0x0007D0B0 end:0x0007D0F0
+	.data       start:0x0007D0B0 end:0x0007D128
 	.bss        start:0x00007488 end:0x00007498
 
 mo_melee/sora_melee/wn/wn_samus_bomb.cpp:
@@ -13634,7 +13665,7 @@ mo_melee/sora_melee/wn/wn_samus_bomb_thunks.cpp:
 mo_melee/sora_melee/wn/wn_samus_bomb_status_uniq_process.cpp:
 	.text       start:0x002EBB5C end:0x002EBE4C
 	.ctors      start:0x0000036C end:0x00000370
-	.data       start:0x0007DC48 end:0x0007DC88
+	.data       start:0x0007DC48 end:0x0007DCC0
 	.bss        start:0x000074D8 end:0x000074E8
 
 mo_melee/sora_melee/wn/wn_samus_missile.cpp:
@@ -13659,6 +13690,9 @@ mo_melee/sora_melee/wn/wn_samus_supermissile.cpp:
 mo_melee/sora_melee/wn/wn_samus_super_missile_status_uniq_process.cpp:
 	.text       start:0x002F0768 end:0x002F0BAC
 	.ctors      start:0x00000374 end:0x00000378
+	.rodata     start:0x000064B0 end:0x000064C0
+	.data       start:0x0007E9F0 end:0x0007EA70
+	.bss        start:0x00007518 end:0x00007528
 
 mo_melee/sora_melee/wn/wn_samus_laser.cpp:
 	.text       start:0x002F0BAC end:0x002F2388
@@ -13669,6 +13703,9 @@ mo_melee/sora_melee/wn/wn_samus_laser.cpp:
 mo_melee/sora_melee/wn/wn_samus_laser_status_uniq_process.cpp:
 	.text       start:0x002F2388 end:0x002F26DC
 	.ctors      start:0x00000378 end:0x0000037C
+	.rodata     start:0x000064C8 end:0x000064D0
+	.data       start:0x0007F0C0 end:0x0007F138
+	.bss        start:0x00007538 end:0x00007548
 
 mo_melee/sora_melee/wn/wn_samus_laser2.cpp:
 	.text       start:0x002F26DC end:0x002F3D80
@@ -13680,7 +13717,7 @@ mo_melee/sora_melee/wn/wn_samus_laser2_status_uniq_process.cpp:
 	.text       start:0x002F3D80 end:0x002F4100
 	.ctors      start:0x0000037C end:0x00000380
 	.rodata     start:0x000064D8 end:0x000064E0
-	.data       start:0x0007F790 end:0x0007F7D0
+	.data       start:0x0007F790 end:0x0007F808
 	.bss        start:0x00007558 end:0x00007568
 
 mo_melee/sora_melee/wn/wn_samus_gun.cpp:
@@ -13738,15 +13775,19 @@ mo_melee/sora_melee/wn/wn_szerosuit_paralyzer_bullet.cpp:
 	.ctors      start:0x00000390 end:0x00000394
 	.rodata     start:0x00006568 end:0x00006578
 	.data       start:0x000820F0 end:0x00082768
-	.bss        start:0x000076C8 end:0x00007704
+	.bss        start:0x000076C8 end:0x000076F8
 
 mo_melee/sora_melee/ft/ft_yoshi_status_uniq_process_special_nswallow.cpp:
 	.text       start:0x003076D8 end:0x00307E00
 	.ctors      start:0x00000394 end:0x00000398
+	.bss        start:0x000076F8 end:0x00007708
 
 mo_melee/sora_melee/wn/wn_yoshi_tamago.cpp:
 	.text       start:0x00307E00 end:0x0030BB88
 	.ctors      start:0x00000398 end:0x0000039C
+	.rodata     start:0x00006588 end:0x000065B0
+	.data       start:0x000829D0 end:0x00083010
+	.bss        start:0x00007708 end:0x00007750
 
 mo_melee/sora_melee/wn/wn_kirby_pikmin.cpp:
 	.text       start:0x0030BB88 end:0x0030F7D0
@@ -13772,6 +13813,7 @@ mo_melee/sora_melee/ft/ft_fox_status_uniq_process_fire.cpp:
 
 mo_melee/sora_melee/ft/ft_fox_status_uniq_process_reflector.cpp:
 	.text       start:0x003113A0 end:0x003116EC
+	.rodata     start:0x00007488 end:0x00007490
 
 mo_melee/sora_melee/ft/ft_fox_status_uniq_process_final.cpp:
 	.text       start:0x003116EC end:0x00311D50
@@ -13895,6 +13937,9 @@ mo_melee/sora_melee/wn/wn_luigi_fireball.cpp:
 mo_melee/sora_melee/ft/ft_captain_status_uniq_process_falcon_punch.cpp:
 	.text       start:0x00328EB0 end:0x003295D8
 	.ctors      start:0x000003D8 end:0x000003DC
+	.rodata     start:0x000075C8 end:0x000075D8
+	.data       start:0x00087DE0 end:0x00087EE0
+	.bss        start:0x00007CD0 end:0x00007CF0
 
 mo_melee/sora_melee/ft/ft_ness_transactor.cpp:
 	.text       start:0x003295D8 end:0x0032996C
@@ -13903,6 +13948,8 @@ mo_melee/sora_melee/ft/ft_ness_transactor.cpp:
 
 mo_melee/sora_melee/ft/ft_ness_kinetic_transactor.cpp:
 	.text       start:0x0032996C end:0x0032A1EC
+	.rodata     start:0x000075E0 end:0x000075F8
+	.data       start:0x000880C8 end:0x000880E8
 
 mo_melee/sora_melee/ft/ft_ness_status_uniq_process_special_n.cpp:
 	.text       start:0x0032A1EC end:0x0032A2BC
@@ -13918,10 +13965,16 @@ mo_melee/sora_melee/wn/wn_ness_pkflash.cpp:
 mo_melee/sora_melee/wn/wn_ness_pkflash_status_uniq_process_move.cpp:
 	.text       start:0x0032DD00 end:0x0032E048
 	.ctors      start:0x000003E4 end:0x000003E8
+	.rodata     start:0x00007618 end:0x00007628
+	.data       start:0x000887A0 end:0x00088818
+	.bss        start:0x00007D48 end:0x00007D58
 
 mo_melee/sora_melee/wn/wn_ness_pkflash_status_uniq_process_bang.cpp:
 	.text       start:0x0032E048 end:0x0032E298
 	.ctors      start:0x000003E8 end:0x000003EC
+	.rodata     start:0x00007628 end:0x00007640
+	.data       start:0x00088818 end:0x00088890
+	.bss        start:0x00007D58 end:0x00007D68
 
 mo_melee/sora_melee/ft/ft_koopa_transactor.cpp:
 	.text       start:0x0032E298 end:0x0032E984
@@ -13932,6 +13985,8 @@ mo_melee/sora_melee/ft/ft_koopa_status_uniq_process_breath.cpp:
 	.text       start:0x0032E984 end:0x0032F0D0
 	.ctors      start:0x000003EC end:0x000003F0
 	.rodata     start:0x00007650 end:0x00007658
+	.data       start:0x00088A78 end:0x00088AF8
+	.bss        start:0x00007D68 end:0x00007D78
 
 mo_melee/sora_melee/wn/wn_koopa_breath.cpp:
 	.text       start:0x0032F0D0 end:0x003312B0
@@ -14085,6 +14140,8 @@ mo_melee/sora_melee/ft/ft_marth_status_uniq_process_special_n_end.cpp:
 
 mo_melee/sora_melee/ft/ft_gamewatch_transactor.cpp:
 	.text       start:0x0034E3B8 end:0x0034E94C
+	.rodata     start:0x00007910 end:0x00007930
+	.data       start:0x0008DAC0 end:0x0008DB40
 
 mo_melee/sora_melee/wn/wn_game_watch_sausage.cpp:
 	.text       start:0x0034E94C end:0x0035204C
@@ -14093,6 +14150,9 @@ mo_melee/sora_melee/wn/wn_game_watch_sausage.cpp:
 mo_melee/sora_melee/wn/wn_game_watch_sausage_status_uniq_process_move.cpp:
 	.text       start:0x0035204C end:0x003521BC
 	.ctors      start:0x00000434 end:0x00000438
+	.rodata     start:0x00007948 end:0x00007950
+	.data       start:0x0008E190 end:0x0008E210
+	.bss        start:0x00007F98 end:0x00007FA8
 
 mo_melee/sora_melee/ft/ft_falco_transactor.cpp:
 	.text       start:0x003521BC end:0x00352878
@@ -14170,6 +14230,8 @@ mo_melee/sora_melee/ft/ft_metaknight_status_uniq_process_special_nspin.cpp:
 
 mo_melee/sora_melee/ft/ft_metaknight_kinetic_transactor.cpp:
 	.text       start:0x00359014 end:0x0035A09C
+	.rodata     start:0x000079D0 end:0x000079F0
+	.data       start:0x0008F648 end:0x0008F668
 
 mo_melee/sora_melee/ft/ft_metaknight_transactor.cpp:
 	.text       start:0x0035A09C end:0x0035A264
@@ -14200,6 +14262,9 @@ mo_melee/sora_melee/wn/wn_pit_bow_arrow.cpp:
 mo_melee/sora_melee/wn/wn_pit_bow_arrow_status_uniq_process_fly.cpp:
 	.text       start:0x003603B8 end:0x003608AC
 	.ctors      start:0x00000468 end:0x0000046C
+	.rodata     start:0x00007A40 end:0x00007A78
+	.data       start:0x00090610 end:0x00090688
+	.bss        start:0x000081E8 end:0x000081F8
 
 mo_melee/sora_melee/ft/ft_pikmin_transactor.cpp:
 	.text       start:0x003608AC end:0x00361264
@@ -14213,6 +14278,8 @@ mo_melee/sora_melee/ft/ft_lucas_transactor.cpp:
 
 mo_melee/sora_melee/ft/ft_lucas_kinetic_transactor.cpp:
 	.text       start:0x003615F8 end:0x00361E78
+	.rodata     start:0x00007A90 end:0x00007AA8
+	.data       start:0x000908F0 end:0x00090910
 
 mo_melee/sora_melee/ft/ft_lucas_status_uniq_process_special_n.cpp:
 	.text       start:0x00361E78 end:0x00361F48
@@ -14228,29 +14295,42 @@ mo_melee/sora_melee/wn/wn_lucas_pkflash.cpp:
 mo_melee/sora_melee/wn/wn_lucas_pkflash_status_uniq_process_move.cpp:
 	.text       start:0x00363B68 end:0x00363EB0
 	.ctors      start:0x00000474 end:0x00000478
+	.rodata     start:0x00007AC8 end:0x00007AD8
+	.data       start:0x00090F78 end:0x00090FF0
+	.bss        start:0x00008230 end:0x00008240
 
 mo_melee/sora_melee/wn/wn_lucas_pkflash_status_uniq_process_bang.cpp:
 	.text       start:0x00363EB0 end:0x00364100
 	.ctors      start:0x00000478 end:0x0000047C
+	.rodata     start:0x00007AD8 end:0x00007AF0
+	.data       start:0x00090FF0 end:0x00091068
+	.bss        start:0x00008240 end:0x00008250
 
 mo_melee/sora_melee/ft/ft_diddy_transactor.cpp:
 	.text       start:0x00364100 end:0x003645BC
 	.data       start:0x00091068 end:0x00091298
 
 mo_melee/sora_melee/ft/ft_diddy_status_uniq_process_special_pop_gun.cpp:
-	.text       start:0x003645BC end:0x00364EA0
+	.text       start:0x003645BC end:0x00364EBC
 	.ctors      start:0x0000047C end:0x00000480
+	.rodata     start:0x00007AF0 end:0x00007B08
+	.data       start:0x00091298 end:0x00091320
+	.bss        start:0x00008250 end:0x00008270
 
 mo_melee/sora_melee/wn/wn_diddy_gun.cpp:
-	.text       start:0x00364EBC end:0x0036677C
+	.text       start:0x00364EBC end:0x003667BC
 	.ctors      start:0x00000480 end:0x00000484
+	.rodata     start:0x00007B08 end:0x00007B10
+	.data       start:0x00091320 end:0x000918A0
+	.bss        start:0x00008270 end:0x00008298
 
 mo_melee/sora_melee/so/so_template_weak_36677C.cpp:
-	.text       start:0x0036677C end:0x003684DC
+	.text       start:0x003667BC end:0x003684DC
 
 mo_melee/sora_melee/wn/wn_diddy_peanuts_status_uniq_process.cpp:
 	.text       start:0x003684DC end:0x00368968
 	.ctors      start:0x00000484 end:0x00000488
+	.rodata     start:0x00007B18 end:0x00007B20
 	.data       start:0x00091F00 end:0x00091F78
 	.bss        start:0x000082A8 end:0x000082C8
 
@@ -14267,6 +14347,9 @@ mo_melee/sora_melee/ft/ft_poke_lizardon_transactor.cpp:
 mo_melee/sora_melee/ft/ft_poke_lizardon_status_uniq_process_breath.cpp:
 	.text       start:0x00369390 end:0x00369AF0
 	.ctors      start:0x00000488 end:0x0000048C
+	.rodata     start:0x00007B38 end:0x00007B40
+	.data       start:0x00092180 end:0x00092200
+	.bss        start:0x000082C8 end:0x000082D8
 
 mo_melee/sora_melee/wn/wn_poke_lizardon_breath.cpp:
 	.text       start:0x00369AF0 end:0x0036DAC0
@@ -14504,6 +14587,8 @@ mo_melee/sora_melee/so/so_array_vector_thunks_16soCollisionGroup_7.cpp:
 
 mo_melee/sora_melee/ft/ft_dedede_transactor.cpp:
 	.text       start:0x00395984 end:0x003960B0
+	.rodata     start:0x00007D80 end:0x00007D88
+	.data       start:0x0009AC70 end:0x0009ACE8
 
 mo_melee/sora_melee/ft/ft_dedede_status_uniq_process_special_n.cpp:
 	.text       start:0x003960B0 end:0x003965C8
@@ -14545,6 +14630,9 @@ mo_melee/sora_melee/wn/wn_dedede_starmissile.cpp:
 mo_melee/sora_melee/wn/wn_dedede_starmissile_status_uniq_process.cpp:
 	.text       start:0x0039A1D4 end:0x0039A924
 	.ctors      start:0x000004C8 end:0x000004CC
+	.rodata     start:0x00007DC8 end:0x00007DE0
+	.data       start:0x0009B5A0 end:0x0009B620
+	.bss        start:0x00008948 end:0x00008958
 
 mo_melee/sora_melee/ft/ft_lucario_transactor.cpp:
 	.text       start:0x0039A924 end:0x0039B9F4
@@ -14652,7 +14740,7 @@ mo_melee/sora_melee/wn/wn_toon_link_bow_arrow_status_uniq_process.cpp:
 	.text       start:0x003AA35C end:0x003AA6D8
 	.ctors      start:0x00000500 end:0x00000504
 	.rodata     start:0x00007F58 end:0x00007F60
-	.data       start:0x0009E078 end:0x0009E0B8
+	.data       start:0x0009E078 end:0x0009E0F0
 	.bss        start:0x00008B38 end:0x00008B48
 
 mo_melee/sora_melee/wn/wn_snake_rpg7.cpp:
@@ -14670,7 +14758,7 @@ mo_melee/sora_melee/wn/wn_snake_trenchmortar_bullet.cpp:
 mo_melee/sora_melee/wn/wn_snake_trenchmortar_bullet_status_uniq_process_fly.cpp:
 	.text       start:0x003B0DC4 end:0x003B1050
 	.rodata     start:0x00007F90 end:0x00007FA0
-	.data       start:0x0009FC40 end:0x0009FCC8
+	.data       start:0x0009FC80 end:0x0009FCC8
 
 mo_melee/sora_melee/wn/wn_snake_rgb6sight.cpp:
 	.text       start:0x003B1050 end:0x003B3280
@@ -14699,7 +14787,7 @@ mo_melee/sora_melee/wn/wn_snake_ladder.cpp:
 mo_melee/sora_melee/wn/wn_snake_rgb6.cpp:
 	.text       start:0x003B92A0 end:0x003BAB9C
 	.rodata     start:0x00008020 end:0x00008030
-	.data       start:0x000A16B8 end:0x000A1D90
+	.data       start:0x000A16B8 end:0x000A1DE0
 	.bss        start:0x00008BD0 end:0x00008BE0
 
 mo_melee/sora_melee/ft/ft_snake_status_uniq_process_grenade.cpp:

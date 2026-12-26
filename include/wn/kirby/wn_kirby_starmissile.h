@@ -2,6 +2,7 @@
 
 // Kirby's star missile article (article kind 8).
 
+#include <so/link/so_link_event_star_shot.h>
 #include <wn/wn_weapon_builder.h>
 #include <wn/wn_kinetic_energy_gravity.h>
 #include <so/link/so_link_event_presenter.h>
@@ -75,13 +76,3 @@ public:
     // the stationary star.
     void activate(int founderTaskId, int resourceId, int team, const Vec3f* position, float lr, float unk, int unk2, int mode);
 };
-
-// HYPOTHESIS: the link event (kind 0x1A) the missile sends through link 0 when it bounces off a surface (m_lr is the
-// bounce direction) and when its status ends.
-struct soLinkEventStarShot : soLinkEventArgs {
-    soLinkEventStarShot(int eventKind) : soLinkEventArgs(eventKind), m_lr(0.0f), unk10(false) { }
-    float m_lr;
-    u8 unkC[4];
-    bool unk10;
-};
-

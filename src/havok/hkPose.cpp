@@ -103,20 +103,25 @@ static inline const hkQsTransform& hkPose_getBoneLocalSpace(hkPose* pose, int i,
     return !(pose->m_boneFlags[i] & hkPose::BONE_FLAG_MODEL_WRITTEN) ? pose->m_localPose[i] : hkPose_calcLocalSpace(pose, i, parent);
 }
 
+// Computes the model transforms of the bone's direct children and marks them as written, so that a change of the bone
+// does not move them. HYPOTHESIS: a function of its own (the registers of the caller show an inlined call) and its name.
+static inline void hkPose_makeChildrenIndependent(hkPose* pose, int boneIndex) {
+    int n = pose->m_skeleton->m_numBones;
+    for (int i = boneIndex + 1; i < n; i++) {
+        int parent = pose->m_skeleton->m_parentIndices[i];
+        if (parent == boneIndex) {
+            hkPose_getBoneModelSpace(pose, i);
+            pose->m_boneFlags[i] = hkPose::BONE_FLAG_MODEL_WRITTEN;
+            pose->unk29 = false;
+        }
+    }
+}
+
 hkQsTransform* hkPose::accessBoneModelSpace(int boneIndex, int mode) {
-    // TODO: clean up (99.94: mode-0 bone count in r24 instead of r31; the aligned local only switches copy
-    // propagation off, as in the original).
+    // TODO: clean up (the aligned local only switches copy propagation off, as in the original).
     int dummy __attribute__((aligned(16))) = mode;
     if (mode == 0) {
-        int n = m_skeleton->m_numBones;
-        for (int i = boneIndex + 1; i < n; i++) {
-            int parent = m_skeleton->m_parentIndices[i];
-            if (parent == boneIndex) {
-                hkPose_getBoneModelSpace(this, i);
-                m_boneFlags[i] = BONE_FLAG_MODEL_WRITTEN;
-                unk29 = false;
-            }
-        }
+        hkPose_makeChildrenIndependent(this, boneIndex);
     } else {
         int i = boneIndex + 1;
         int n = m_skeleton->m_numBones;

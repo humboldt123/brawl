@@ -22,13 +22,15 @@ struct aiCpuTypePar {
 };
 
 struct aiSystemPar {
-    char unk0[4];
+    float m_unk0;          // 0x00: HYPOTHESIS: how near (times the character scale) the sub-character waits by its parent
     float m_followDist;    // 0x04: HYPOTHESIS: how far (times the character scale) a partner may get before md_defend follows it
-    char unk8[0x15];
+    float m_unk8;          // 0x08: HYPOTHESIS: the gap the sub-character keeps behind its parent
+    char unkC[0x11];
     // BYTES: read as lbz then extsb into the argument register (an unsigned byte converted to s8 at the use); an s8
     // member loads straight into the argument register.
     u8 m_childRank;        // 0x1D: the rank a sub-character (Nana) controller starts with (HYPOTHESIS)
-    char unk1E[2];
+    s8 m_unk1E;            // 0x1E: HYPOTHESIS: half the frames before a waiting sub-character starts to follow
+    s8 m_unk1F;            // 0x1F: HYPOTHESIS: how many frames the sub-character's copy of the input lags behind
     aiCpuTypePar m_cpuType[25];
 };
 
@@ -54,18 +56,18 @@ public:
     int m_stepFrame;       // 0x54: HYPOTHESIS: frames spent in the current step (md_swim gives up after a while)
     s16 m_unk58;           // 0x58: HYPOTHESIS: a signed frame count (act_m_stroll stores -90)
     s16 m_reactWait;       // 0x5A: frames left before the CPU reacts after being hit (damageStart)
-    u16 m_unk5C;
-    u16 m_unk5E;
-    u8 m_unk60;
-    u8 m_unk61;
+    s16 m_unk5C;
+    s16 m_unk5E;
+    s8 m_unk60;
+    s8 m_unk61;
     u8 m_unk62;
-    u8 m_unk63;
+    s8 m_unk63;
     s8 m_finalWait;        // 0x64: frames before final_check looks again (HYPOTHESIS: name)
-    u8 m_unk65;
-    u8 m_unk66;
+    s8 m_unk65;
+    s8 m_unk66;
     s8 m_unk67;
     u16 m_unk68;
-    u16 m_unk6A;
+    s16 m_unk6A;          // 0x6A: HYPOTHESIS: frames for which change_md keeps the mode it chose last (m_unk6C)
     int m_unk6C;
     int m_unk70;
     s8 m_unk74;
@@ -76,22 +78,22 @@ public:
     float m_unk7C;
     float m_unk80;
     int m_unk84;
-    u16 m_unk88;
-    u16 m_unk8A;
+    s16 m_unk88;
+    s16 m_unk8A;
     float m_stickBiasX;    // 0x8C: added to the stick x by keepOnFloor (HYPOTHESIS)
     aiParam m_par;         // 0x90
     aiChrIdx m_target;     // 0x110: the character slot (aiChrIdx) the CPU is after; its own slot = none (HYPOTHESIS)
     u8 m_unk111;
     u8 m_unk112;
     u8 m_cpuType;          // 0x113
-    u8 m_unk114;
+    s8 m_unk114;
     u8 unk115;
     u16 m_unk116;
     float m_unk118;        // 0x118
 
     // HYPOTHESIS: the parameter names follow how the constructor uses them; parent is the main character's controller
     // when this one controls the sub-character (Nana).
-    aiInput(u32 contNo, int unk2C, int player, int ftKind, s8 state, aiInput* parent, Heaps::HeapType heap);
+    aiInput(u32 contNo, int unk2C, int player, int ftKind, int state, aiInput* parent, Heaps::HeapType heap);
     virtual ~aiInput();
     virtual void update();
     virtual Vec2f getStickMain() const;
@@ -105,7 +107,7 @@ public:
     // HYPOTHESIS: parameter names follow how the function uses them (callers pass the archive from the fighter data provider).
     void pacRegist(void* data, int size, int owned, int check);
     void reset();
-    void change_md(int mode, void* target, int unk1, int unk2);
+    void change_md(int mode, void* target, u16 act, int unk2);
     void changeFtKind(int ftKind);
     void setCpuType(int cpuType);
     void setEnable(u32 enable);
@@ -137,7 +139,8 @@ public:
     int md_catch(Vec2f* stick, ipPadButton* button);
     int md_swim(Vec2f* stick, ipPadButton* button);
     int md_ladder(Vec2f* stick, ipPadButton* button);
-    int md_piyo(Vec2f* stick, ipPadButton* button);
+    // BYTES: update calls it; with -ipa file MWCC inlines it otherwise.
+    int md_piyo(Vec2f* stick, ipPadButton* button) __attribute__((never_inline));
     int md_glide(Vec2f* stick, ipPadButton* button);
     int md_relax(Vec2f* stick, ipPadButton* button);
     int md_slide(Vec2f* stick, ipPadButton* button);
@@ -149,4 +152,13 @@ public:
     // HYPOTHESIS: the parameter types; via = the next floor block on the way, the int is not known yet.
     void md_chase_sub_init(AiClBlock* via, int unk);
     int md_chase_sub(Vec2f* stick, ipPadButton* button);
+    // HYPOTHESIS: unnamed in the map; update runs these for mode 4 (following), modes 5, 7 and 0x16 (moving to a floor block)
+    // and modes 0xC and 0xD, like the md_* handlers above.
+    int md_down(Vec2f* stick, ipPadButton* button);
+    int md_away(Vec2f* stick, ipPadButton* button);
+    int md_drop_get(Vec2f* stick, ipPadButton* button);
+    int md_item_shoot(Vec2f* stick, ipPadButton* button);
+    // HYPOTHESIS: unnamed in the map; the frame of a sub-character (Nana): update hands it the parent's delayed stick and
+    // buttons, the parent's slot and the parent's flick-jump bit.
+    void child_update(Vec2f stick, u32 button, const aiChrIdx* parentIdx, int flickJump);
 };

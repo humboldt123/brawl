@@ -19,7 +19,7 @@ class soModuleAccesser;
 
 class soTerritoryModule : public soNullable {
 public:
-#ifdef SO_TERRITORY_MODULE_IMPL_OUT_OF_LINE
+#if defined(SO_TERRITORY_MODULE_IMPL_OUT_OF_LINE) && !defined(SO_TERRITORY_MODULE_IMPL_UNIT)
     virtual ~soTerritoryModule();
 #else
     virtual ~soTerritoryModule() { }
@@ -43,7 +43,20 @@ class soTerritoryModuleImpl : public soTerritoryModule, public soAnimCmdEventObs
 public:
     soModuleAccesser* m_moduleAccesser; // 0x14
     soHyp::soTerritoryRect m_rect;      // 0x18
+#ifdef SO_TERRITORY_MODULE_IMPL_UNIT
+    // HYPOTHESIS: the first two words hold the enabled-area mask and border thickness.
+    u32* m_territoryData;
+    Vec3f m_position;
+    u8 m_isCreated;
+    u8 m_isActive;
+    int m_centerArea;
+    int m_topArea;
+    int m_bottomArea;
+    int m_rightArea;
+    int m_leftArea;
+#else
     u8 m_unk28[0x50 - 0x28];
+#endif
 
     soTerritoryModuleImpl(soModuleAccesser* acc, void* territoryData, void* createTerritory, int p4, int p5, int p6, int p7,
                           int p8);
@@ -67,10 +80,15 @@ public:
         m_rect.m_bottom = rect->m_bottom;
     }
 #endif
+#ifdef SO_TERRITORY_MODULE_IMPL_UNIT
+    // The base implementation leaves these three slots null for the enemy module.
+    virtual void createAreaDataSet(int area, float x, float y, float width, float height) = 0;
+#else
     virtual bool checkArea(u32 area);
     virtual bool isDoCreate();
     // Fills the area data set of the area index (the four floats are its rectangle sides).
     virtual void createAreaDataSet(int area, float left, float right, float top, float bottom);
+#endif
     virtual bool isObserv(char group);
     virtual bool notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, soAnimCmdEventS32 unk3);
 };

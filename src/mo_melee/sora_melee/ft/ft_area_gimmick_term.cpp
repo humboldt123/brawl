@@ -371,7 +371,7 @@ public:
             accesser->getGroundModule().setCorrect(soGroundShapeImpl::Correct_Air, 0);
             float angle = data.m_vector;
             if (param->m_2 == Gimmick::Area_Yuka) {
-                float offset = 8.0f * param2->m_10;
+                float offset = 8.0f * param2->m_10.m_x;
                 const float& upper = 45.0f;
                 const float& lower = -45.0f;
                 const float& aboveLower = offset - lower;

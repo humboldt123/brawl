@@ -55,7 +55,7 @@ int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_73CC;
+extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialBow;
 extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialBoomerang;
 extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialRSlash;
 extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialBomb;
@@ -83,7 +83,7 @@ ftToonLink::ftToonLink(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_ToonLink)) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[10] = {0};
-    processes[0] = &lbl_27_bss_73CC;
+    processes[0] = &g_ftToonLinkStatusUniqProcessSpecialBow;
     processes[1] = &g_ftToonLinkStatusUniqProcessSpecialBoomerang;
     processes[2] = &g_ftToonLinkStatusUniqProcessSpecialRSlash;
     processes[3] = &g_ftToonLinkStatusUniqProcessSpecialBomb;
@@ -869,3 +869,11 @@ template <class PoolList, class Founder>
 void soArticleMediatorImpl<PoolList, Founder>::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }
 template s32 soArticleMediatorImpl<ftToonLinkArticleList, ftToonLink>::getMediateNum();
 template void soArticleMediatorImpl<ftToonLinkArticleList, ftToonLink>::setAutoRecycle(bool);
+
+// Stand-in for the weak soResourceIdAccesser destructor. The unit does not emit it from the class itself yet.
+extern "C" void* __dt__20soResourceIdAccesserFv(void* p, s16 flags) {
+    if (p != 0 && flags > 0) {
+        ::operator delete(p);
+    }
+    return p;
+}

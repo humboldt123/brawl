@@ -13,10 +13,6 @@ hkReal hkConvexShape::getMaximumProjection(const hkVector4& direction) const {
     return m_radius + support.dot3(direction);
 }
 
-int hkConvexShape::getType() const {
-    return HK_SHAPE_CONVEX;
-}
-
 // Not yet decompiled in this unit:
 //   0x802D0914   272  castRayWithCollector
 
@@ -71,3 +67,7 @@ extern "C" void fn_802D0914(Class_80487388* obj, void* arg, Input* input, Class_
     }
 }
 } // namespace jj_fn_802D0914
+
+int hkConvexShape::getType() const {
+    return HK_SHAPE_CONVEX;
+}

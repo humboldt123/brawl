@@ -19,7 +19,7 @@ public:
 
 class gfSceneRootEventList : public utList {
 public:
-    gfSceneRootEventList() { clear(); }
+    gfSceneRootEventList() { resetTailFirst(); }
     ~gfSceneRootEventList();
     void notify(s32 p1);
 };

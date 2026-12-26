@@ -22,6 +22,11 @@ void hkRagdollConstraintData::finishLoadedObjecthkRagdollConstraintData(void* p)
     ::new (p) hkRagdollConstraintData(flag);
 }
 
+// Virtual destructor call with the delete flag.
+void cleanupLoadedObjecthkRagdollConstraintData(hkRagdollConstraintData* self) {
+    ((hkBaseObject*)self)->~hkBaseObject();
+}
+
 #pragma push
 #pragma auto_inline off
 const void* hkRagdollConstraintData::getVtablehkRagdollConstraintData() {
@@ -31,30 +36,33 @@ const void* hkRagdollConstraintData::getVtablehkRagdollConstraintData() {
     ::new (buf) hkRagdollConstraintData(flag);
     return *(const void**)buf;
 }
-#pragma pop
-
-hkRagdollConstraintData::~hkRagdollConstraintData() {
-    int dummy __attribute__((aligned(16))) = 0;
-    for (int i = 0; i < 3; i++) {
-        if (m_motors[i]) {
-            ((hkReferencedObject*)m_motors[i])->removeReference();
-        }
-    }
-}
-
-// Virtual destructor call with the delete flag.
-void cleanupLoadedObjecthkRagdollConstraintData(hkRagdollConstraintData* self) {
-    ((hkBaseObject*)self)->~hkBaseObject();
-}
 
 void hkRagdollConstraintData::getConstraintInfo(hkConstraintInfo* info) {
     u8* end = (u8*)this + 0x13A;
     getConstraintInfoUtil((const hkConstraintAtom*)m_unk10, (u32)(end - m_unk10), *(ConstraintInfo*)info);
 }
 
-void hkRagdollConstraintData::getRuntimeInfo(void* unusedA, hkConstraintRuntimeInfo* out) {
-    out->unk04 = 0xC;
-    out->unk00 = 0x70;
+void hkRagdollConstraintData::getRuntimeInfo(hkBool wantRuntime, hkConstraintRuntimeInfo& infoOut) const {
+    infoOut.unk04 = 0xC;
+    infoOut.unk00 = 0x70;
+}
+
+// Validity chain: each test runs only when the previous one passed.
+hkBool hkRagdollConstraintData::isValid() const {
+    // MATCH-ONLY: the original pool holds these two constants before the tolerance.
+    (void)0.0f;
+    (void)-100.0f;
+    // MATCH-ONLY: the original frame is aligned to 16 bytes.
+    int dummy __attribute__((aligned(16))) = 0;
+    hkBool valid = true;
+    valid = valid && static_cast<const hkRotation&>(m_constraintFrameA).isOrthonormal(0.001f);
+    valid = valid && static_cast<const hkRotation&>(m_constraintFrameB).isOrthonormal(0.001f);
+    valid = valid && m_unk118 == -100.0f;
+    valid = valid && m_unk11C >= 0.0f;
+    valid = valid && m_unk11C < 3.1415927f;
+    valid = valid && m_unk12C <= m_unk130;
+    valid = valid && m_unk104 <= m_unk108;
+    return valid;
 }
 
 void hkRagdollConstraintData::getConstraintFrameA(hkMatrix3* out) const {
@@ -64,30 +72,21 @@ void hkRagdollConstraintData::getConstraintFrameA(hkMatrix3* out) const {
 void hkRagdollConstraintData::getConstraintFrameB(hkMatrix3* out) const {
     *out = m_constraintFrameB;
 }
+#pragma pop
 
-// HYPOTHESIS: validity chain. Each test runs only when the previous one passed; the tolerances are unknown.
-hkBool hkRagdollConstraintData::isValid() const {
+hkRagdollConstraintData::~hkRagdollConstraintData() {
+    // MATCH-ONLY: the original frame is aligned to 16 bytes.
     int dummy __attribute__((aligned(16))) = 0;
-    hkBool valid = true;
-    valid = valid && static_cast<const hkRotation&>(m_constraintFrameA).isOrthonormal(0.0f);
-    valid = valid && static_cast<const hkRotation&>(m_constraintFrameB).isOrthonormal(0.0f);
-    valid = valid && m_unk118 == 0.0f;
-    valid = valid && m_unk11C >= 0.0f;
-    valid = valid && m_unk11C < 1.0f;
-    valid = valid && m_unk12C <= m_unk130;
-    valid = valid && m_unk104 <= m_unk108;
-    return valid;
+    for (int i = 0; i < 3; i++) {
+        if (m_motors[i]) {
+            ((hkReferencedObject*)m_motors[i])->removeReference();
+        }
+    }
 }
 
 int hkRagdollConstraintData::getType() const {
     return 7; // CONSTRAINT_TYPE_RAGDOLL
 }
-
-// Not yet decompiled in this unit:
-//   0x80325BB0    32  finishLoadedObjecthkRagdollConstraintData
-//   0x80325BE4    60  getVtablehkRagdollConstraintData
-//   0x80325C48   396  isValid
-//   0x80325E9C   232  __dt
 
 static hkStaticTypeInfo hkRagdollConstraintDataTypeInfo("hkRagdollConstraintData",
     hkRagdollConstraintData::finishLoadedObjecthkRagdollConstraintData,

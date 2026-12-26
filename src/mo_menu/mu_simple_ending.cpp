@@ -19,7 +19,6 @@
 extern "C" muEndCameraTask* fn_800AFBFC(const char* name, int heap, gfArchive* archive, int unk);
 // MuObject::getNode(name) and ResNode::SetRotate(x, y, z)
 extern "C" void* getNode__8MuObjectFPCc(MuObject* object, const char* name);
-extern "C" void ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(void* node, float x, float y, float z);
 // MuObject::changeMaterialTex(material name, texture number, texture file)
 extern "C" void changeMaterialTex__8MuObjectFPCciPQ34nw4r3g3d7ResFile(MuObject* object, const char* material, int texture,
                                                                      nw4r::g3d::ResFile* resFile);
@@ -150,7 +149,7 @@ void muEndPicTask::createData(gfArchive* archive) {
     m_msg->printf(0, "");
     if (isWideScreen() == 1) {
         void* node = getNode__8MuObjectFPCc(m_object, "dammy");
-        ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(&node, 1.2f, 1.2f, 1.0f);
+        SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 1.2f, 1.2f, 1.0f);
     }
 }
 

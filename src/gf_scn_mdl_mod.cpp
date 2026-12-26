@@ -1,5 +1,8 @@
 #define GF_SCN_MDL_MOD_CTOR
+#define NW4R_G3D_CHR_ANM_RESULT_FIELDS
+#define NW4R_G3D_CALC_WORLD_MAKERS
 #include <gf/gf_scn_mdl_mod.h>
+#include <nw4r/g3d/g3d_calcworld.h>
 #include <nw4r/g3d/g3d_resmdl.h>
 #include <nw4r/math/math_types.h>
 #include <nw4r/ut/ut_LockedCache.h>
@@ -16,6 +19,42 @@ void CalcView_LC_DMA_ModelMtx(math::MTX34* pViewPosMtxArray, math::MTX33* pViewN
                               const math::MTX34* pWorldMtxArray, const u32* pWorldMtxAttribArray,
                               u32 numMtx, const math::MTX34* pCamera, ResMdl mdl,
                               math::MTX34* pViewTexMtxArray);
+
+// The animation of the nodes, as far as this unit calls it (nw4r's AnmObjChr).
+class AnmObjChr {
+public:
+    virtual bool IsDerivedFrom(const u32* type) const;
+    virtual void G3dProc(u32 task, u32 param, void* pInfo);
+    virtual ~AnmObjChr();
+    virtual const u32* GetTypeObj() const;
+    virtual const char* GetTypeName() const;
+    virtual void SetFrame(f32 frame);
+    virtual f32 GetFrame() const;
+    virtual void UpdateFrame();
+    virtual void SetUpdateRate(f32 rate);
+    virtual f32 GetUpdateRate() const;
+    virtual bool Bind(const ResMdl mdl);
+    virtual void Release();
+    virtual const ChrAnmResult* GetResult(ChrAnmResult* pResult, u32 idx); // 0x38
+};
+class AnmObjVis;
+
+void ApplyVisAnmResult(ResMdl mdl, AnmObjVis* pAnmVis);
+void ApplyVisAnmResult(u8* pVisArray, ResMdl mdl, AnmObjVis* pAnmVis);
+
+namespace detail {
+namespace workmem {
+u32* GetMtxIDTemporary();
+}
+namespace dcc {
+u32 CalcWorldMtx_Basic(math::MTX34* pW, math::VEC3* pS, const math::MTX34* pW1, const math::VEC3* pS1, u32 attr,
+                       const ChrAnmResult* pResult);
+u32 CalcWorldMtx_Maya_SSC_Apply(math::MTX34* pW, math::VEC3* pS, const math::MTX34* pW1, const math::VEC3* pS1, u32 attr,
+                                const ChrAnmResult* pResult);
+u32 CalcWorldMtx_Xsi(math::MTX34* pW, math::VEC3* pS, const math::MTX34* pW1, const math::VEC3* pS1, u32 attr,
+                     const ChrAnmResult* pResult);
+}
+}
 }
 }
 
@@ -45,6 +84,10 @@ void DefG3dProcScnLeaf__Q34nw4r3g3d7ScnLeafFUlUlPv(
     nw4r::g3d::ScnMdlSimple* self, u32 task, u32 param, void* pInfo);
 void CalcViewMtx__Q34nw4r3g3d6ScnObjFPCQ34nw4r4math5MTX34(
     nw4r::g3d::ScnObj* self, const nw4r::math::MTX34* pCamera);
+void CalcChrAnmResult__Q34nw4r3g3d7ResNodeCFPQ34nw4r3g3d12ChrAnmResult(const nw4r::g3d::ResNode* node, nw4r::g3d::ChrAnmResult* pResult);
+void PatchChrAnmResult__Q34nw4r3g3d7ResNodeCFPQ34nw4r3g3d12ChrAnmResult(const nw4r::g3d::ResNode* node, nw4r::g3d::ChrAnmResult* pResult);
+void CleanVisBuffer__Q34nw4r3g3d6ScnMdlFv(nw4r::g3d::ScnMdl* self);
+int GetScaleProperty__Q34nw4r3g3d7ScnLeafCFv(const nw4r::g3d::ScnMdlSimple* self);
 nw4r::math::MTX34* GetViewPosMtxArray__Q34nw4r3g3d12ScnMdlSimpleFv(nw4r::g3d::ScnMdlSimple* self);
 nw4r::math::MTX33* GetViewNrmMtxArray__Q34nw4r3g3d12ScnMdlSimpleFv(nw4r::g3d::ScnMdlSimple* self);
 nw4r::math::MTX34* GetViewTexMtxArray__Q34nw4r3g3d12ScnMdlSimpleFv(nw4r::g3d::ScnMdlSimple* self);
@@ -72,7 +115,9 @@ public:
 
 // HYPOTHESIS: ScnMdlSimple / ScnMdl layout from nw4r g3d headers.
 struct ScnMdlModLayout {
-    u8 _pad00[0xCC];
+    u8 _pad00[0x3C];
+    nw4r::math::MTX34 mWorldMtx;
+    u8 _pad6C[0x60];
     u32 mFlagScnObj;
     u32 _padD0;
     ScnObjCallbackStub* mpCallback;
@@ -95,22 +140,56 @@ struct ScnMdlModLayout {
     const u8* mpByteCodeDrawOpa;
     const u8* mpByteCodeDrawXlu;
     u32 mDrawMode;
-    void* mpCalcWorldCallback;
+    nw4r::g3d::ICalcWorldCallback* mpCalcWorldCallback;
     u8 mCwcbTiming;
     u8 mCwcbDeleteOption;
     u16 mCwcbNodeID;
-    void* mpAnmObjChr;
-    void* mpAnmObjVis;
+    nw4r::g3d::AnmObjChr* mpAnmObjChr;
+    nw4r::g3d::AnmObjVis* mpAnmObjVis;
     void* mpAnmObjMatClr;
     void* mpAnmObjTexPat;
     void* mpAnmObjTexSrt;
     AnmObjShpStub* mpAnmObjShp;
+    u32 mFlagVisBuffer; // 0x13C: 1 the buffer was written, 2 it is kept
+    u8 _pad140[8];
+    u8* mpVisArray; // 0x148
 
     nw4r::math::MTX34* GetWldMtxArray() { return mpWorldMtxArray; }
     u32* GetWldMtxAttribArray() { return mpWorldMtxAttribArray; }
     u32 GetNumViewMtx() const { return mNumViewMtx; }
     nw4r::g3d::ResMdl GetResMdl() const { return mResMdl; }
     const u8* GetByteCodeMix() const { return mpByteCodeMix; }
+    nw4r::g3d::AnmObjChr* GetAnmObjChr() const { return mpAnmObjChr; }
+
+    void CheckCallbackCalcWorld(int timing, nw4r::g3d::ScnObj* obj, u32 param, const nw4r::math::MTX34* pParent) {
+        if (mpCallback != NULL && (mCallbackExecOpMask & 1) && (mCallbackTiming & timing)) {
+            mpCallback->ExecCallback_CALC_WORLD(timing, obj, param, const_cast<nw4r::math::MTX34*>(pParent));
+        }
+    }
+};
+static_assert(sizeof(ScnMdlModLayout) == 0x14C, "Class is the wrong size!");
+
+// The head of the model info (nw4r's ResMdlInfoData).
+struct ResMdlInfoHead {
+    u32 mSize;
+    s32 mToResMdlData;
+    u32 mScalingRule; // 0x8: 1 Softimage
+};
+
+// The virtual functions of nw4r's ScnObj that the headers leave as placeholders.
+class ScnObjVirtuals {
+public:
+    virtual void IsDerivedFrom();
+    virtual void G3dProc();
+    virtual void Destroy();
+    virtual void GetTypeObj();
+    virtual void GetTypeName();
+    virtual void ForEach();
+    virtual void SetScnObjOption();
+    virtual void GetScnObjOption();
+    virtual void GetValueForSortOpa();
+    virtual void GetValueForSortXlu();
+    virtual void CalcWorldMtx(const nw4r::math::MTX34* pParent, u32* pParam); // 0x30
 };
 
 static inline u32 GetResMdlNumPosNrmMtx(nw4r::g3d::ResMdl mdl) {
@@ -121,23 +200,263 @@ static inline u32 GetResMdlNumPosNrmMtx(nw4r::g3d::ResMdl mdl) {
 
 ScnMdlMod::~ScnMdlMod() {}
 
+// The attributes of a world matrix (nw4r's detail::WorldMtxAttr).
+struct WorldMtxAttr {
+    enum {
+        ATTR_BILLBOARD_MASK = (1 << 8) - 1,
+        ATTR_T_IGNORE = 1 << 27,
+        ATTR_S_UNIFORM = 1 << 28,
+        ATTR_ALL_S_UNIFORM = 1 << 29,
+        ATTR_S_ONE = 1 << 30,
+        ATTR_ALL_S_ONE = 1 << 31
+    };
+    static u32 SetBillboard(u32 attr, u32 billboard) { return (attr & ~ATTR_BILLBOARD_MASK) | billboard; }
+    static u32 AnmIgnoreTrans(u32 attr) { return attr | ATTR_T_IGNORE; }
+    static u32 AnmNotScaleUniform(u32 attr) {
+        return attr & ~(ATTR_S_UNIFORM | ATTR_ALL_S_UNIFORM | ATTR_S_ONE | ATTR_ALL_S_ONE);
+    }
+    static u32 AnmNotScaleOne(u32 attr) { return attr & ~(ATTR_S_ONE | ATTR_ALL_S_ONE); }
+    static u32 GetRootMtxAttr() { return ATTR_S_UNIFORM | ATTR_ALL_S_UNIFORM | ATTR_S_ONE | ATTR_ALL_S_ONE; }
+};
+
+// Calculates the world matrices of the marked nodes only (nw4r's CalcWorld with a mark for every node).
+// Marks: 0 skip, 1 done, 2 the last node that is needed, 3 needed.
+void CalcWorldPartial(nw4r::math::MTX34* pModelMtxArray, u32* pModelMtxAttribArray, const u8* pByteCode,
+                            const nw4r::math::MTX34* pBaseMtx, nw4r::g3d::ResMdl mdl, nw4r::g3d::AnmObjChr* pAnmChr,
+                            nw4r::g3d::FuncObjCalcWorld* pFuncObj, u32 rootAttrib, s8* flags, nw4r::math::VEC3* scales,
+                            u32* pFlag) {
+    using namespace nw4r;
+    using namespace nw4r::g3d;
+
+    enum { BYTECODE_END = 1, BYTECODE_CALC = 2 };
+    enum { RESULT_PATCH_TRANS = 1 << 9, RESULT_SSC_APPLY = 1 << 10 };
+
+    u8 c;
+    ChrAnmResult result;
+    const ChrAnmResult* pResult = NULL;
+
+    if (pByteCode == NULL) {
+        pByteCode = mdl.GetResByteCode("NodeTree");
+        if (pByteCode == NULL) {
+            return;
+        }
+    }
+
+    bool xsi = reinterpret_cast<ResMdlInfoHead*>(reinterpret_cast<u8*>(mdl.ptr()) + 0x40)->mScalingRule == 1;
+    bool ignoreTrans = (rootAttrib & WorldMtxAttr::ATTR_T_IGNORE) ? true : false;
+
+    if (flags[0] >= 2) {
+        scales[0].x = scales[0].y = scales[0].z = 1.0f;
+        math::MTX34Copy(pModelMtxArray, pBaseMtx);
+    }
+
+    u32* pMtxIDArray = detail::workmem::GetMtxIDTemporary();
+    u32 numMtxID = 0;
+
+    if (flags[0] >= 2) {
+        pModelMtxAttribArray[0] = rootAttrib;
+    }
+
+    while ((c = *pByteCode) != BYTECODE_END) {
+        if (c == BYTECODE_CALC) {
+            u32 nodeID = (pByteCode[1] << 8) + pByteCode[2];
+            s8 flag = flags[nodeID];
+            if (flag < 2) {
+                if (pFuncObj != NULL) {
+                    // HYPOTHESIS: the 1s tell the callback that the node was not calculated
+                    pFuncObj->CheckCallbackB(nodeID, reinterpret_cast<math::MTX34*>(1), reinterpret_cast<math::VEC3*>(1),
+                                             reinterpret_cast<u32*>(1), mdl);
+                }
+                pByteCode += 5;
+                continue;
+            }
+
+            u32 parentMtxID = (pByteCode[3] << 8) + pByteCode[4];
+            ResNode node = mdl.GetResNode(nodeID);
+            u32 mtxID = node.IsValid() ? node->m_id : 0;
+            u32 parentID = 0;
+            ResNode parent = node.GetParentNode();
+            if (parent.IsValid()) {
+                parentID = parent.GetID();
+            }
+            pMtxIDArray[numMtxID++] = mtxID;
+
+            math::MTX34* pModelMtx = &pModelMtxArray[mtxID];
+            math::VEC3* pScale = &scales[nodeID];
+            math::MTX34* pParentModelMtx = &pModelMtxArray[parentMtxID];
+            math::VEC3* pParentScale = &scales[parentID];
+            u32 parentAttr = pModelMtxAttribArray[parentMtxID];
+
+            if (pAnmChr != NULL) {
+                pResult = pAnmChr->GetResult(&result, node.GetID());
+            }
+            if (pAnmChr == NULL || pResult->flags == 0) {
+                CalcChrAnmResult__Q34nw4r3g3d7ResNodeCFPQ34nw4r3g3d12ChrAnmResult(&node, &result);
+                pResult = &result;
+            }
+
+            if (nodeID != 0 && ignoreTrans) {
+                if (pResult != &result) {
+                    result = *pResult;
+                    pResult = &result;
+                }
+                result.flags |= RESULT_PATCH_TRANS;
+                PatchChrAnmResult__Q34nw4r3g3d7ResNodeCFPQ34nw4r3g3d12ChrAnmResult(&node, &result);
+            }
+
+            if (pFuncObj != NULL) {
+                if (pResult != &result) {
+                    result = *pResult;
+                    pResult = &result;
+                }
+                pFuncObj->CheckCallbackA(nodeID, &result, mdl);
+            }
+
+            if (xsi) {
+                pModelMtxAttribArray[mtxID] =
+                    detail::dcc::CalcWorldMtx_Xsi(pModelMtx, pScale, pParentModelMtx, pParentScale, parentAttr, pResult);
+            } else if (pResult->flags & RESULT_SSC_APPLY) {
+                pModelMtxAttribArray[mtxID] = detail::dcc::CalcWorldMtx_Maya_SSC_Apply(pModelMtx, pScale, pParentModelMtx,
+                                                                                       pParentScale, parentAttr, pResult);
+            } else {
+                pModelMtxAttribArray[mtxID] =
+                    detail::dcc::CalcWorldMtx_Basic(pModelMtx, pScale, pParentModelMtx, pParentScale, parentAttr, pResult);
+            }
+
+            u32 billboard = node.IsValid() ? node->m_billboardMode : 0;
+            pModelMtxAttribArray[mtxID] = WorldMtxAttr::SetBillboard(pModelMtxAttribArray[mtxID], billboard);
+            if (billboard != 0) {
+                *pFlag |= 2;
+            }
+
+            if (pFuncObj != NULL) {
+                pFuncObj->CheckCallbackB(nodeID, pModelMtx, pScale, &pModelMtxAttribArray[mtxID], mdl);
+            }
+
+            flags[nodeID] = 1;
+            pByteCode += 5;
+            if (flag == 2) {
+                break;
+            }
+        } else {
+            u32 toMtxID = (pByteCode[1] << 8) + pByteCode[2];
+            u32 fromMtxID = (pByteCode[3] << 8) + pByteCode[4];
+            pMtxIDArray[numMtxID++] = toMtxID;
+            pModelMtxAttribArray[toMtxID] = pModelMtxAttribArray[fromMtxID];
+            math::MTX34Copy(&pModelMtxArray[toMtxID], &pModelMtxArray[fromMtxID]);
+            scales[toMtxID] = scales[fromMtxID];
+            pByteCode += 5;
+        }
+    }
+
+    if (pFuncObj != NULL) {
+        pFuncObj->CheckCallbackC(pModelMtxArray, mdl);
+    }
+}
+
 void CalcWorldPartialScale(nw4r::math::MTX34* matrices, const u8* byteCode,
                           nw4r::g3d::ResMdl model, const nw4r::math::VEC3* scales) {
-    if (byteCode || (byteCode = model.GetResByteCode("NodeTree"))) {
-        while (*byteCode != 1) {
-            if (*byteCode == 2) {
-                u32 nodeIndex = (byteCode[1] << 8) + byteCode[2];
-                if (1.0f != scales[nodeIndex].x ||
-                    1.0f != scales[nodeIndex].y ||
-                    1.0f != scales[nodeIndex].z) {
-                    nw4r::g3d::ResNode node = model.GetResNode(nodeIndex);
-                    u32 matrixIndex = node.IsValid() ? node->m_id : 0;
-                    nw4r::math::MTX34Scale(&matrices[matrixIndex],
-                                         &matrices[matrixIndex], &scales[nodeIndex]);
-                }
-            }
-            byteCode += 5;
+    if (byteCode == NULL) {
+        byteCode = model.GetResByteCode("NodeTree");
+        if (byteCode == NULL) {
+            goto end; // BYTES: a return here gives another branch
         }
+    }
+    while (*byteCode != 1) {
+        if (*byteCode == 2) {
+            u32 nodeIndex = (byteCode[1] << 8) + byteCode[2];
+            if (1.0f != scales[nodeIndex].x ||
+                1.0f != scales[nodeIndex].y ||
+                1.0f != scales[nodeIndex].z) {
+                nw4r::g3d::ResNode node = model.GetResNode(nodeIndex);
+                u32 matrixIndex = node.IsValid() ? node->m_id : 0;
+                nw4r::math::MTX34Scale(&matrices[matrixIndex],
+                                     &matrices[matrixIndex], &scales[nodeIndex]);
+            }
+        }
+        byteCode += 5;
+    }
+end:;
+}
+
+// ScnMdlMod::CalcPartial: calculates the marked nodes now, before the scene does it. With `isFinal` it also ends the
+// calculation of the frame: node scales, visibility and the last callback.
+extern "C" void fn_800471A4(ScnMdlMod* self, u32 param, const nw4r::math::MTX34* pParent, s8* flags, nw4r::math::VEC3* scales,
+                            int useCache, int calcSkinning, u32 isFinal) {
+    using namespace nw4r;
+    using namespace nw4r::g3d;
+
+    ScnMdlModLayout* layout = reinterpret_cast<ScnMdlModLayout*>(self);
+    layout->CheckCallbackCalcWorld(1, self, param, pParent);
+    reinterpret_cast<ScnObjVirtuals*>(self)->CalcWorldMtx(pParent, &param);
+    layout->CheckCallbackCalcWorld(2, self, param, pParent);
+
+    u32 mtxNum = GetResMdlNumPosNrmMtx(layout->mResMdl);
+    math::MTX34* pWorldMtxArray;
+    u32* pFlag = &layout->mFlagScnMdlSimple;
+    bool locked = false;
+
+    if (useCache && mtxNum > 8 && mtxNum < 0x156 && (locked = ut::LC::Lock()) == true) {
+        DCFlushRange(layout->mpWorldMtxArray, mtxNum * sizeof(math::MTX34));
+        fn_8015D8B8(ut::LC::GetBase(), layout->mpWorldMtxArray, mtxNum * sizeof(math::MTX34));
+        ut::LC::QueueWaitEx(0);
+        pWorldMtxArray = static_cast<math::MTX34*>(ut::LC::GetBase());
+    } else {
+        *pFlag &= ~1;
+        pWorldMtxArray = layout->mpWorldMtxArray;
+    }
+    *pFlag &= ~2;
+
+    int property = GetScaleProperty__Q34nw4r3g3d7ScnLeafCFv(self);
+    u32 rootAttr = WorldMtxAttr::GetRootMtxAttr();
+    u32 ignoreTrans;
+    self->GetScnObjOption(0x20001, &ignoreTrans);
+    if (property == 1) {
+        rootAttr = WorldMtxAttr::AnmNotScaleOne(rootAttr);
+    } else if (property == 2) {
+        rootAttr = WorldMtxAttr::AnmNotScaleUniform(rootAttr);
+    }
+    if (ignoreTrans) {
+        rootAttr = WorldMtxAttr::AnmIgnoreTrans(rootAttr);
+    }
+
+    if (layout->mpCalcWorldCallback != NULL) {
+        FuncObjCalcWorld funcObj(layout->mpCalcWorldCallback, layout->mCwcbTiming, layout->mCwcbNodeID);
+        CalcWorldPartial(pWorldMtxArray, layout->mpWorldMtxAttribArray, layout->mpByteCodeCalc, &layout->mWorldMtx, layout->mResMdl,
+                    layout->GetAnmObjChr(), &funcObj, rootAttr, flags, scales, pFlag);
+    } else {
+        CalcWorldPartial(pWorldMtxArray, layout->mpWorldMtxAttribArray, layout->mpByteCodeCalc, &layout->mWorldMtx, layout->mResMdl,
+                    layout->GetAnmObjChr(), NULL, rootAttr, flags, scales, pFlag);
+    }
+
+    if (isFinal == 1 && !(*pFlag & 4)) {
+        CalcWorldPartialScale(pWorldMtxArray, layout->mpByteCodeCalc, layout->mResMdl, scales);
+        *pFlag |= 4;
+    }
+
+    if (calcSkinning && layout->GetByteCodeMix() != NULL) {
+        CalcSkinning(pWorldMtxArray, layout->mpWorldMtxAttribArray, layout->mResMdl, layout->GetByteCodeMix());
+    }
+
+    if (locked) {
+        ut::LC::StoreData(layout->mpWorldMtxArray, ut::LC::GetBase(), mtxNum * sizeof(math::MTX34));
+        ut::LC::Unlock();
+    }
+
+    if (isFinal == 1) {
+        if (!(layout->mFlagVisBuffer & 2) && (layout->mFlagVisBuffer & 1)) {
+            CleanVisBuffer__Q34nw4r3g3d6ScnMdlFv(self);
+        }
+        AnmObjVis* pAnmVis = layout->mpAnmObjVis;
+        if (pAnmVis != NULL) {
+            if (layout->mpVisArray != NULL) {
+                ApplyVisAnmResult(layout->mpVisArray, layout->mResMdl, pAnmVis);
+                layout->mFlagVisBuffer |= 1;
+            } else {
+                ApplyVisAnmResult(layout->mResMdl, pAnmVis);
+            }
+        }
+        layout->CheckCallbackCalcWorld(4, self, param, pParent);
     }
 }
 
@@ -400,10 +719,10 @@ extern "C" void fn_80047FC8(void) {}
 namespace jj_8004810C {
 extern "C" {
 
-extern unsigned char lbl_8040ABD8[];
+extern unsigned char TYPE_NAME__Q34nw4r3g3d6ScnMdl[];
 
 unsigned char* fn_8004810C(void) {
-    return lbl_8040ABD8;
+    return TYPE_NAME__Q34nw4r3g3d6ScnMdl;
 }
 
 }
@@ -436,17 +755,17 @@ namespace jj_8004805C {
 #pragma optimization_level 1
 
 extern "C" {
-extern unsigned char lbl_8040ABD8[0x10];
-extern unsigned char lbl_8040ABC0[0x18];
+extern unsigned char TYPE_NAME__Q34nw4r3g3d6ScnMdl[0x10];
+extern unsigned char TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple[0x18];
 extern unsigned char TYPE_NAME__Q34nw4r3g3d7ScnLeaf[0x10];
 extern unsigned char TYPE_NAME__Q34nw4r3g3d6ScnObj[0x10];
 extern unsigned char TYPE_NAME__Q34nw4r3g3d6G3dObj[0x10];
 
 // TODO: clean up, give variables real names
 int fn_8004805C(void* unused, unsigned int* p) {
-    if (*p == (unsigned int)lbl_8040ABD8) return 1;
+    if (*p == (unsigned int)TYPE_NAME__Q34nw4r3g3d6ScnMdl) return 1;
     unsigned int v = *p;
-    if (v == (unsigned int)lbl_8040ABC0) return 1;
+    if (v == (unsigned int)TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple) return 1;
     if (v == (unsigned int)TYPE_NAME__Q34nw4r3g3d7ScnLeaf) return 1;
     if (v == (unsigned int)TYPE_NAME__Q34nw4r3g3d6ScnObj) return 1;
     return (unsigned int)__cntlzw((unsigned int)TYPE_NAME__Q34nw4r3g3d6G3dObj - v) >> 5;

@@ -19,6 +19,7 @@ public:
     muWifiCnctWndTask* m_wifiWnd;   // 0x66C the Wi-Fi connection window while it is open
     u32 m_waitCount;                // 0x670 the frames the screen has waited for the icons to come in
 
+    muProcTop(MuObject** objs, nw4r::g3d::G3dObj** mdls) : muProcMenu(objs, mdls) { m_itemCount = Entry_Count; }
     virtual ~muProcTop() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

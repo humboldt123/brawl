@@ -27,6 +27,8 @@ mo_minigame/sora_minigame/cs_article.cpp:
 
 mo_minigame/sora_minigame/cs_figure.cpp:
 	.text       start:0x00002EF8 end:0x00006DF4
+	.rodata     start:0x00000050 end:0x00000130
+	.data       start:0x00000230 end:0x00000438
 
 mo_minigame/sora_minigame/coinshooter.cpp:
 	.text       start:0x00006DF4 end:0x0000916C

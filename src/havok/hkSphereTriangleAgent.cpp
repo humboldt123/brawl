@@ -23,6 +23,7 @@
 //   0x802C8E48    84  addCdBodyPair
 
 #include <havok/hkSphereTriangleAgent.h>
+#include <havok/hkVector4Util.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
 #include <havok/hkShapeType.h>
@@ -79,36 +80,6 @@ hkSphereTriangleAgent* hkSphereTriangleAgent::createSphereTriangleAgent(const hk
 
 #pragma push
 #pragma fp_contract on
-// Havok's hkTransform assignment: all four columns are read before any is written.
-static inline void hkSphereTriangleAgent_copyTransform(hkTransform& out, const hkTransform& t) {
-    hkVector4 c0, c1, c2, tr;
-    c0.x = t.m_rotation.m_col0.x; c0.y = t.m_rotation.m_col0.y; c0.z = t.m_rotation.m_col0.z; c0.w = t.m_rotation.m_col0.w;
-    c1.x = t.m_rotation.m_col1.x; c1.y = t.m_rotation.m_col1.y; c1.z = t.m_rotation.m_col1.z; c1.w = t.m_rotation.m_col1.w;
-    c2.x = t.m_rotation.m_col2.x; c2.y = t.m_rotation.m_col2.y; c2.z = t.m_rotation.m_col2.z; c2.w = t.m_rotation.m_col2.w;
-    tr.x = t.m_translation.x; tr.y = t.m_translation.y; tr.z = t.m_translation.z; tr.w = t.m_translation.w;
-    out.m_rotation.m_col0.x = c0.x; out.m_rotation.m_col0.y = c0.y; out.m_rotation.m_col0.z = c0.z; out.m_rotation.m_col0.w = c0.w;
-    out.m_rotation.m_col1.x = c1.x; out.m_rotation.m_col1.y = c1.y; out.m_rotation.m_col1.z = c1.z; out.m_rotation.m_col1.w = c1.w;
-    out.m_rotation.m_col2.x = c2.x; out.m_rotation.m_col2.y = c2.y; out.m_rotation.m_col2.z = c2.z; out.m_rotation.m_col2.w = c2.w;
-    out.m_translation.x = tr.x; out.m_translation.y = tr.y; out.m_translation.z = tr.z; out.m_translation.w = tr.w;
-}
-
-// The triangle's vertices in world space, through a copy of the transform (Havok's transformPoints).
-static inline void hkSphereTriangleAgent_transformPoints(const hkTransform& t, const hkVector4* in, int n, hkVector4* out) {
-    hkTransform unaliased;
-    hkSphereTriangleAgent_copyTransform(unaliased, t);
-    for (int i = 0; n > 0; n--, i++) {
-        hkVector4& o = out[i];
-        const hkVector4& v = in[i];
-        hkReal vz = v.z;
-        hkReal vy = v.y;
-        hkReal vx = v.x;
-        o.x = unaliased.m_translation.x + (vx * unaliased.m_rotation.m_col0.x + vy * unaliased.m_rotation.m_col1.x + vz * unaliased.m_rotation.m_col2.x);
-        o.y = unaliased.m_translation.y + (vx * unaliased.m_rotation.m_col0.y + vy * unaliased.m_rotation.m_col1.y + vz * unaliased.m_rotation.m_col2.y);
-        o.z = unaliased.m_translation.z + (vx * unaliased.m_rotation.m_col0.z + vy * unaliased.m_rotation.m_col1.z + vz * unaliased.m_rotation.m_col2.z);
-        o.w = 0.0f;
-    }
-}
-
 // Closest point of the triangle (B) to the sphere (A) in world space, when the surfaces are within the tolerance:
 // the point is on the triangle's surface, the normal points to the sphere and its w holds the distance between the
 // surfaces. Returns 0 when there is none, 1 when the closest point is inside the triangle, 2 when it is on an edge.
@@ -119,7 +90,7 @@ static inline int hkSphereTriangleAgent_getClosestPoint(const hkCdBody& bodyA, c
     const hkVector4& centre = ((const hkTransform*)bodyA.m_motion)->m_translation;
     hkVector4 vertices[3];
     const hkVector4* triVerts = &triangle->m_vertexA;
-    hkSphereTriangleAgent_transformPoints(*(const hkTransform*)bodyB.m_motion, triVerts, 3, vertices);
+    hkVector4Util::transformPoints(*(const hkTransform*)bodyB.m_motion, triVerts, 3, vertices);
     hkClosestPointTriangleResult result;
     int where = hkCollideTriangleUtil::closestPointTriangle(centre, vertices, cache, result);
     hkReal triangleRadius = triangle->m_radius;
@@ -297,36 +268,30 @@ void hkSymmetricAgentFlipBodyCollector::addCdBodyPair(void* bodyA, void* bodyB) 
     unk4 = ((hkCdBodyPairCollector*)unk8)->m_earlyOut.m_bool;
 }
 
-// TODO: clean up: the scalar temporaries give the target's single load of each field (63.8; a setAddMul4 /
-// setNeg3 form reloads the point after every store).
-void hkSymmetricAgentFlipCollector::addCdPoint(hkCdPoint* point) {
+// The point on the other body: moved along the normal by the distance, the normal reversed.
+void hkSymmetricAgentFlipCollector::addCdPoint(const hkCdPoint* point) {
     hkCdPoint flipped;
-    hkVector4 distance;
-    hkReal d = point->m_contact.m_normal.w;
-    hkReal nx = point->m_contact.m_normal.x;
-    hkReal px = nx * d + point->m_contact.m_position.x;
-    hkReal ny = point->m_contact.m_normal.y;
-    hkReal py = ny * d + point->m_contact.m_position.y;
-    hkReal nz = point->m_contact.m_normal.z;
-    hkReal pz = nz * d + point->m_contact.m_position.z;
-    hkReal pw = d * d + point->m_contact.m_position.w;
     const hkCdBody* bodyA = point->m_cdBodyA;
-    const hkCdBody* bodyB = point->m_cdBodyB;
-    flipped.m_cdBodyA = bodyB;
+    flipped.m_cdBodyA = point->m_cdBodyB;
     flipped.m_cdBodyB = bodyA;
-    flipped.m_contact.m_position.set(px, py, pz, pw);
-    flipped.m_contact.m_normal.set(-nx, -ny, -nz, d);
-    distance.setAll(d);
+    hkVector4 distance;
+    distance.setAll(point->m_contact.m_normal.w);
+    flipped.m_contact.m_position.x = point->m_contact.m_normal.x * distance.x + point->m_contact.m_position.x;
+    flipped.m_contact.m_position.y = point->m_contact.m_normal.y * distance.y + point->m_contact.m_position.y;
+    flipped.m_contact.m_position.z = point->m_contact.m_normal.z * distance.z + point->m_contact.m_position.z;
+    flipped.m_contact.m_position.w = point->m_contact.m_normal.w * distance.w + point->m_contact.m_position.w;
+    flipped.m_contact.m_normal.setNeg3(point->m_contact.m_normal);
     unk8->addCdPoint(&flipped);
     unk4 = unk8->m_earlyOutDistance;
 }
 
-void hkSymmetricAgentFlipCastCollector::addCdPoint(hkCdPoint* point) {
+void hkSymmetricAgentFlipCastCollector::addCdPoint(const hkCdPoint* point) {
     hkCdPoint flipped;
-    flipped.m_cdBodyA = point->m_cdBodyB;
     flipped.m_cdBodyB = point->m_cdBodyA;
+    flipped.m_cdBodyA = point->m_cdBodyB;
     flipped.m_contact.m_position.setAddMul4(point->m_contact.m_position, m_path, point->m_contact.m_normal.w);
-    flipped.m_contact.m_normal.setNeg3(point->m_contact.m_normal);
+    flipped.m_contact.m_normal.setNeg4(point->m_contact.m_normal);
+    flipped.m_contact.m_normal.w = point->m_contact.m_normal.w;
     m_collector->addCdPoint(&flipped);
     m_earlyOutDistance = m_collector->m_earlyOutDistance;
 }

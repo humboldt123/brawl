@@ -47,7 +47,7 @@ void hkGskManifold_init(const hkGskManifold& manifold, const hkVector4& separati
                         const hkCdBody& bodyB, hkReal tolerance, hkGskManifoldWork& work);
 void hkGskAgentUtil_processCollisionNoTim(const struct hkAgent3ProcessInput& input, struct hkAgentEntry* entry,
                                           void* agentData, hkGskCache& gskCache, hkGskManifold& gskManifold,
-                                          const hkVector4& separatingNormal, hkProcessCollisionOutput& output);
+                                          hkVector4& separatingNormal, hkProcessCollisionOutput& output);
 // hkContinuousGsk.o / hkGskManifoldUtil.o
 void hk4dGskCollideCalcToi(const struct hkAgent3ProcessInput& input, hkReal allowedPenetrationDepth,
                            hkReal minSeparation, hkReal toiSeparation, hkGskCache& gskCache,

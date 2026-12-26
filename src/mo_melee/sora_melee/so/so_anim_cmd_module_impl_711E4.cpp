@@ -8,6 +8,11 @@
 #include <so/so_module_accesser.h>
 #include <types.h>
 
+soAnimCmdModuleImpl::soAnimCmdModuleImpl(short unitId, void* controlUnits) :
+    soStatusEventObserver(unitId, (s8)-1),
+    soAnimCmdEventObserver(unitId, (s8)-1),
+    m_animCmdThreads(static_cast<soInstanceManagerFullProperty<soAnimCmdControlUnit>*>(controlUnits)) { }
+
 soAnimCmdModule::~soAnimCmdModule() { }
 
 void soAnimCmdModuleImpl::activate(soModuleAccesser* moduleAccesser) {
@@ -39,8 +44,3 @@ void soAnimCmdModuleImpl::interpretCmd(soModuleAccesser* moduleAccesser, const s
         }
     }
 }
-
-soAnimCmdModuleImpl::soAnimCmdModuleImpl(short unitId, void* controlUnits) :
-    soStatusEventObserver(unitId, (s8)-1),
-    soAnimCmdEventObserver(unitId, (s8)-1),
-    m_animCmdThreads(static_cast<soInstanceManagerFullProperty<soAnimCmdControlUnit>*>(controlUnits)) { }

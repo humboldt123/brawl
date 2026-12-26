@@ -252,9 +252,8 @@ public:
             m_floats[i][150] = (const float*)(group19(extData) + 0x1C);
             m_floats[i][151] = (const float*)(group19(extData) + 0x20);
             m_floats[i][152] = (const float*)(group20Cast(extData) + 0x0);
-            m_floats[i][-2] = (const float*)(group20Cast(extData) + 0x0);
-            m_floats[i][153] = (const float*)(group19(extData) + 0x8);
-            m_floats[i][154] = (const float*)(group19(extData) + 0xC);
+            m_floats[i][153] = (const float*)(group20(extData) + 0x8);
+            m_floats[i][154] = (const float*)(group20(extData) + 0xC);
             m_floats[i][155] = (const float*)(group21Cast(extData) + 0x0);
             m_floats[i][156] = (const float*)(group21(extData) + 0x4);
             m_floats[i][157] = (const float*)(group21(extData) + 0x8);
@@ -264,15 +263,13 @@ public:
             m_floats[i][161] = (const float*)(group22(extData) + 0x10);
             m_floats[i][162] = (const float*)(group23(extData) + 0xC);
             m_floats[i][163] = (const float*)(group23(extData) + 0x10);
-            m_floats[i][-1] = (const float*)(group24Cast(extData) + 0x0);
-            m_floats[i][164] = (const float*)(group21(extData) + 0x8);
-            m_floats[i][165] = (const float*)(group21(extData) + 0xC);
+            m_floats[i][164] = (const float*)(group24(extData) + 0x8);
+            m_floats[i][165] = (const float*)(group24(extData) + 0xC);
             m_floats[i][166] = (const float*)(group25(extData) + 0xC);
             m_floats[i][167] = (const float*)(group25(extData) + 0x10);
             m_floats[i][168] = (const float*)(group25(extData) + 0x14);
-            m_floats[i][3] = (const float*)(group26Cast(extData) + 0x0);
-            m_floats[i][169] = (const float*)(group21(extData) + 0xC);
-            m_floats[i][170] = (const float*)(group21(extData) + 0x10);
+            m_floats[i][169] = (const float*)(group26(extData) + 0xC);
+            m_floats[i][170] = (const float*)(group26(extData) + 0x10);
             m_floats[i][171] = (const float*)(group27(extData) + 0x8);
             m_floats[i][172] = (const float*)(group27(extData) + 0xC);
             m_floats[i][173] = (const float*)(group27(extData) + 0x10);
@@ -388,14 +385,11 @@ public:
             m_floats[i][283] = (const float*)(group38(extData) + 0x48);
             m_floats[i][284] = (const float*)(group38(extData) + 0x4C);
             m_floats[i][285] = (const float*)(group39Cast(extData) + 0x0);
-            m_floats[i][0] = (const float*)(group39Cast(extData) + 0x0);
-            m_floats[i][286] = (const float*)(group39Cast(extData) + 0x0);
-            m_floats[i][287] = (const float*)(group39Cast(extData) + 0x0);
+            m_floats[i][286] = (const float*)(group39(extData) + 0x8);
+            m_floats[i][287] = (const float*)(group39(extData) + 0xC);
             m_floats[i][288] = (const float*)(group40Cast(extData) + 0x0);
             m_floats[i][289] = (const float*)(group41Cast(extData) + 0x0);
-            m_floats[i][1] = (const float*)(group41Cast(extData) + 0x0);
-            m_floats[i][290] = (const float*)(group41Cast(extData) + 0x0);
-            m_floats[i][2] = (const float*)(group1Cast(extData) + 0x0);
+            m_floats[i][290] = (const float*)(group41(extData) + 0x4);
             m_ints[i][0] = (const int*)(group1Cast(extData) + 0x0);
             m_ints[i][1] = (const int*)(group1(extData) + 0x2C);
             m_ints[i][2] = (const int*)(group2(extData) + 0x4);
@@ -441,7 +435,7 @@ public:
             m_ints[i][25] = (const int*)(group16(extData) + 0x4);
             m_ints[i][26] = (const int*)(group16(extData) + 0x24);
             m_ints[i][44] = (const int*)(group17(extData) + 0x14);
-            m_ints[i][45] = (const int*)(group2(extData) + 0x4);
+            m_ints[i][45] = (const int*)(group20(extData) + 0x4);
             m_ints[i][46] = (const int*)(group22Cast(extData) + 0x0);
             m_ints[i][47] = (const int*)(group22(extData) + 0x4);
             m_ints[i][48] = (const int*)(group22(extData) + 0x8);
@@ -449,13 +443,13 @@ public:
             m_ints[i][50] = (const int*)(group23(extData) + 0x4);
             m_ints[i][51] = (const int*)(group23(extData) + 0x8);
             m_ints[i][52] = (const int*)(group24Cast(extData) + 0x0);
-            m_ints[i][53] = (const int*)(group22(extData) + 0x4);
+            m_ints[i][53] = (const int*)(group24(extData) + 0x4);
             m_ints[i][54] = (const int*)(group25Cast(extData) + 0x0);
             m_ints[i][55] = (const int*)(group25(extData) + 0x4);
             m_ints[i][56] = (const int*)(group25(extData) + 0x8);
             m_ints[i][57] = (const int*)(group26Cast(extData) + 0x0);
-            m_ints[i][58] = (const int*)(group25(extData) + 0x4);
-            m_ints[i][59] = (const int*)(group25(extData) + 0x8);
+            m_ints[i][58] = (const int*)(group26(extData) + 0x4);
+            m_ints[i][59] = (const int*)(group26(extData) + 0x8);
             m_ints[i][60] = (const int*)(group27Cast(extData) + 0x0);
             m_ints[i][61] = (const int*)(group27(extData) + 0x4);
             m_ints[i][62] = (const int*)(group27(extData) + 0x3C);
@@ -472,7 +466,7 @@ public:
             m_ints[i][73] = (const int*)(group38(extData) + 0x18);
             m_ints[i][74] = (const int*)(group38(extData) + 0x3C);
             m_ints[i][75] = (const int*)(group38(extData) + 0x40);
-            m_ints[i][76] = (const int*)(group38(extData) + 0x4);
+            m_ints[i][76] = (const int*)(group39(extData) + 0x4);
             m_ints[i][77] = (const int*)(group40(extData) + 0x4);
         }
     }

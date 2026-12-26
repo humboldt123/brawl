@@ -93,21 +93,21 @@ void muProcMoviePlayer::setup() {
     nw4r::g3d::ResNode node = m_screen->getNode("dammy");
     if (m_isAdv) {
         if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
-            ResNode_SetRotate(&node, 0.677116f, 0.6753247f, 1.0f);
+            SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.677116f, 0.6753247f, 1.0f);
         } else {
-            ResNode_SetRotate(&node, 0.9028213f, 0.9004329f, 1.0f);
+            SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.9028213f, 0.9004329f, 1.0f);
         }
     } else if (m_movieId == 0) {
         if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
-            ResNode_SetRotate(&node, 0.9756098f, 0.75f, 1.0f);
+            SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.9756098f, 0.75f, 1.0f);
         } else {
-            ResNode_SetRotate(&node, 0.9756098f, 1.0f, 1.0f);
+            SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.9756098f, 1.0f, 1.0f);
         }
     } else {
         if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
-            ResNode_SetRotate(&node, 0.8780488f, 0.6724138f, 1.0f);
+            SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.8780488f, 0.6724138f, 1.0f);
         } else {
-            ResNode_SetRotate(&node, 0.8780488f, 0.8965517f, 1.0f);
+            SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.8780488f, 0.8965517f, 1.0f);
         }
     }
 

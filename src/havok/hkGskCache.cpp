@@ -665,17 +665,15 @@ extern "C" void fn_8031CF54(void* self, const hkVector4& dir, const hkVector4& r
                             float& distance);
 extern "C" void fn_8031D8FC(Obj* self, const SupportPoint& point);
 
-// TODO: clean up: draft (99.4%): the second index and the edge address swap r5/r6, and the cross product swaps two
-// FPRs; raw layout structs for the penetration util's class.
-extern "C" void fn_8031D41C(Obj* self) {
-    hkVector4 edge;
-    edge.setSub4(self->m_points[0], self->m_points[1]);
-    int b = 2;
-    int a = 1;
+// A vector perpendicular to v, built from its two largest components. HYPOTHESIS: the names of this helper and the next.
+static inline void setPerpendicular(const hkVector4& v, hkVector4& out) {
     int minIndex = 0;
-    hkReal minValue = (hkReal)fabs(edge.x);
-    hkReal ay = (hkReal)fabs(edge.y);
-    hkReal az = (hkReal)fabs(edge.z);
+    int a = 1;
+    int b = 2;
+    hkReal az, ay, minValue;
+    minValue = (hkReal)fabs(v.x);
+    ay = (hkReal)fabs(v.y);
+    az = (hkReal)fabs(v.z);
     if (ay < minValue) {
         minValue = ay;
         a = 0;
@@ -685,13 +683,27 @@ extern "C" void fn_8031D41C(Obj* self) {
         b = minIndex;
         minIndex = 2;
     }
+    out(minIndex) = 0.0f;
+    out(3) = 0.0f;
+    out(a) = v(b);
+    out(b) = -v(a);
+}
+
+// out = a x b; the lanes are computed first, then stored together.
+static inline void crossInto(hkVector4& out, const hkVector4& a, const hkVector4& b) {
+    hkReal cx = a.y * b.z - a.z * b.y;
+    hkReal cy = a.z * b.x - a.x * b.z;
+    hkReal cz = a.x * b.y - a.y * b.x;
+    out.set(cx, cy, cz, 0.0f);
+}
+// TODO: clean up: raw layout structs for the penetration util's class.
+extern "C" void fn_8031D41C(Obj* self) {
+    hkVector4 edge;
+    edge.setSub4(self->m_points[0], self->m_points[1]);
     hkVector4 perp;
-    perp(minIndex) = 0.0f;
-    perp(3) = 0.0f;
-    perp(a) = edge(b);
-    perp(b) = -edge(a);
+    setPerpendicular(edge, perp);
     hkVector4 cross;
-    cross.setCross(edge, perp);
+    crossInto(cross, edge, perp);
     {
         hkReal lenSq = perp.lengthSquared3();
         hkReal inv = 0.0f;
@@ -757,8 +769,33 @@ extern "C" void fn_803249DC(const hkVector4* p, const hkVector4* a, const hkVect
                             hkVector4* out);
 extern "C" Face* fn_80320C44(void* polytope, Face* face);
 
-// TODO: clean up: draft (92%): the target drops the first store of pointA (scheduling of the interpolation);
-// raw layout structs for the penetration util and its polytope.
+static inline void addTwo(hkVector4& out, hkReal a, const hkVector4& v0, hkReal b, const hkVector4& v1) {
+    hkReal x = a * v0.x + b * v1.x;
+    hkReal y = a * v0.y + b * v1.y;
+    hkReal z = a * v0.z + b * v1.z;
+    hkReal w = a * v0.w + b * v1.w;
+    out.set(x, y, z, w);
+}
+static inline hkVector4 combine(hkReal a, const hkVector4& v0, hkReal b, const hkVector4& v1) {
+    hkVector4 r;
+    r.setMul4(a, v0);
+    r.addMul4(b, v1);
+    return r;
+}
+// out = s * a and out += s * a, lane by lane in a loop (the target keeps the unrolled loops' block boundaries).
+// HYPOTHESIS: the names.
+static inline void mulInto(hkVector4& out, hkReal s, const hkVector4& a) {
+    for (int i = 0; i < 4; i++) {
+        out(i) = s * a(i);
+    }
+}
+static inline void addMulInto(hkVector4& out, hkReal s, const hkVector4& a) {
+    for (int i = 0; i < 4; i++) {
+        out(i) += s * a(i);
+    }
+}
+
+// TODO: clean up: raw layout structs for the penetration util and its polytope.
 extern "C" void fn_8031DBD8(Obj* self, void* polytope, Face* face, Out* out) {
     hkVector4 bary;
     for (int i = 0; i < 10; i++) {
@@ -782,14 +819,203 @@ extern "C" void fn_8031DBD8(Obj* self, void* polytope, Face* face, Out* out) {
     self->m_verticesB[2] = v->m_vertexB;
     *self->m_numPoints = 3;
     hkVector4 pointA;
-    pointA.setMul4(bary.x, self->m_verticesA[0]);
+    mulInto(pointA, bary.x, self->m_verticesA[0]);
     pointA.addMul4(bary.y, self->m_verticesA[1]);
-    pointA.addMul4(bary.z, self->m_verticesA[2]);
+    addMulInto(pointA, bary.z, self->m_verticesA[2]);
     out->m_pointA = pointA;
     out->m_distance = -face->m_distance;
     out->m_normal.setNeg4(face->m_normal);
 }
 } // namespace hkGskCache_convertResultToFeature
+
+// fn_8031DEE0 (map name builtTetrahedron): grows the simplex the GSK handed over (by its point count) to a tetrahedron
+// around the origin. A degenerate step drops the last point and runs the previous step again (once: a second failure
+// gives result 3). Returns 1 when the search ends here (a result was written, or it failed), 0 with a tetrahedron.
+namespace hkGskCache_builtTetrahedron {
+#pragma fp_contract on
+using hkGskCache_case2To3::setPerpendicular;
+using hkGskCache_case2To3::crossInto;
+struct Util {
+    hkTransform m_aTb;      // 0x00
+    hkVector4 m_epsilon;    // 0x40
+    hkReal m_epsilonSq;     // 0x50
+    u8 unk54[0x60 - 0x54];
+    hkVector4* m_verticesA; // 0x60
+    hkVector4* m_verticesB; // 0x64
+    hkVector4* m_points;    // 0x68
+    int* m_numPoints;       // 0x6C
+};
+struct Out {
+    hkVector4 m_normal;  // 0x00
+    hkVector4 m_pointA;  // 0x10
+    hkReal m_distance;   // 0x20
+    hkReal m_weight;     // 0x24
+};
+extern "C" hkBool fn_8031D108(Util* util, Out* out);
+extern "C" void fn_8031D2B0(Util* util);
+extern "C" void fn_8031D41C(Util* util);
+extern "C" int fn_8031D6C0(Util* util, const hkVector4* dir);
+extern "C" void fn_803249DC(const hkVector4* p, const hkVector4* a, const hkVector4* b, const hkVector4* c,
+                            hkVector4* out);
+
+// Reciprocal square root through a double estimate (the target keeps the frsqrte result in its own register).
+static inline hkReal sqrtInverseD(hkReal x) {
+    if (x <= 0.0f) {
+        u32 bits = 0x7f800000;
+        return *(hkReal*)&bits;
+    }
+    double estimate = __frsqrte(x);
+    hkReal r = (hkReal)estimate;
+    return (0.5f * r) * -(r * (x * r) - 3.0f);
+}
+
+// A zero vector stays zero. HYPOTHESIS: the names of these helpers. The two calls use a different estimate form.
+static inline void normalize(hkVector4& v, hkReal lenSq) {
+    hkReal inv = 0.0f;
+    if (lenSq != inv) {
+        inv = sqrtInverseD(lenSq);
+    }
+    v.mul4(inv);
+}
+static inline void normalize2(hkVector4& v, hkReal lenSq) {
+    hkReal inv = 0.0f;
+    if (lenSq != inv) {
+        inv = hkVector4_sqrtInverse(lenSq);
+    }
+    v.mul4(inv);
+}
+
+static inline hkReal absR(hkReal x) {
+    return (hkReal)fabs(x);
+}
+static inline void absInto(hkVector4& out, const hkVector4& a) {
+    out.x = absR(a.x);
+    out.y = absR(a.y);
+    out.z = absR(a.z);
+    out.w = absR(a.w);
+}
+
+// out = bary.x * v0 + bary.y * v1 + bary.z * v2.
+static inline void barycentric(hkVector4& out, const hkVector4& bary, const hkVector4& v0, const hkVector4& v1,
+                               const hkVector4& v2) {
+    out.setMul4(bary.x, v0);
+    out.addMul4(bary.y, v1);
+    out.addMul4(bary.z, v2);
+}
+
+// TODO: clean up: raw layout structs for the penetration util's class; callees keep their fn_ names.
+extern "C" int fn_8031DEE0(Util* util, Out* out, int* result) {
+    int lastCase = -1;
+    hkVector4 cross;
+    switch (*util->m_numPoints) {
+    case 0:
+    CASE_0:
+        if (fn_8031D108(util, out)) {
+            *result = 0;
+            return 1;
+        }
+        lastCase = 0;
+    case 1:
+    CASE_1:
+        if (util->m_points[0].lengthSquared3() <= util->m_epsilonSq) {
+            if (lastCase < 0) {
+                --*util->m_numPoints;
+                goto CASE_0;
+            }
+            *result = 3;
+            return 1;
+        }
+        lastCase = 1;
+        fn_8031D2B0(util);
+    case 2:
+    CASE_2: {
+        hkVector4 edge;
+        edge.setSub4(util->m_points[0], util->m_points[1]);
+        if (edge.lengthSquared3() <= util->m_epsilonSq) {
+            if (lastCase < 1) {
+                --*util->m_numPoints;
+                goto CASE_1;
+            }
+            *result = 3;
+            return 1;
+        }
+        lastCase = 2;
+        fn_8031D41C(util);
+    }
+    case 3:
+    CASE_3: {
+        hkVector4 edge0;
+        edge0.setSub4(util->m_points[0], util->m_points[1]);
+        hkVector4 edge1;
+        edge1.setSub4(util->m_points[1], util->m_points[2]);
+        crossInto(cross, edge0, edge1);
+        hkReal lenSq = cross.lengthSquared3();
+        if (0.0f == lenSq) {
+            if (lastCase < 2) {
+                --*util->m_numPoints;
+                goto CASE_2;
+            }
+            // The three points lie on a line through the origin.
+            out->m_distance = 0.0f;
+            hkVector4 edge;
+            edge.setSub4(util->m_points[0], util->m_points[1]);
+            setPerpendicular(edge, out->m_normal);
+            normalize2(out->m_normal, out->m_normal.lengthSquared3());
+            hkVector4 abs0;
+            absInto(abs0, util->m_points[0]);
+            hkVector4 abs1;
+            absInto(abs1, util->m_points[1]);
+            hkReal sum = abs0.x + abs0.y + abs0.z;
+            hkReal t = sum / (sum + sum + 1.1920929e-07f);
+            out->m_pointA.setInterpolate4(util->m_verticesA[0], util->m_verticesA[1], t);
+            out->m_weight = 0.5f;
+            *result = 0;
+            return 1;
+        }
+        lastCase = 3;
+        normalize(cross, lenSq);
+        if (fn_8031D6C0(util, &cross) == 1) {
+            out->m_distance = 0.0f;
+            out->m_normal = cross;
+            hkVector4 bary;
+            fn_803249DC(&hkVector4Zero, &util->m_points[0], &util->m_points[1], &util->m_points[2], &bary);
+            hkVector4 pointA;
+            barycentric(pointA, bary, util->m_verticesA[0], util->m_verticesA[1], util->m_verticesA[2]);
+            out->m_pointA = pointA;
+            out->m_weight = 0.5f;
+            *result = 0;
+            return 1;
+        }
+    }
+    case 4: {
+        hkVector4 edge0;
+        edge0.setSub4(util->m_points[0], util->m_points[1]);
+        hkVector4 edge1;
+        edge1.setSub4(util->m_points[1], util->m_points[2]);
+        crossInto(cross, edge0, edge1);
+        hkSimdReal lenSq = cross.lengthSquared3();
+        hkVector4 edge2;
+        edge2.setSub4(util->m_points[3], util->m_points[0]);
+        hkSimdReal volume = edge2.dot3(cross);
+        if (volume * volume <= util->m_epsilonSq * lenSq) {
+            if (lastCase < 3) {
+                --*util->m_numPoints;
+                goto CASE_3;
+            }
+            *result = 3;
+            return 1;
+        }
+        lastCase = 4; // BYTES: never read again, but it keeps the branch out of the switch
+        break;
+    }
+    default:
+        *result = 3;
+        return 1;
+    }
+    *result = 0;
+    return 0;
+}
+} // namespace hkGskCache_builtTetrahedron
 
 #include <havok/hkMonitorStream.h>
 
@@ -900,10 +1126,24 @@ extern "C" int fn_8031D9AC(Util* util, Polytope* polytope, Face* face, Vertex* v
 extern "C" void fn_8031DBD8(Util* util, Polytope* polytope, Face* face, void* out);
 extern "C" void fn_8031EA8C(int seed, hkVector4* out, float lo, float hi);
 
-// TODO: clean up: draft (98.8%; pointers declared A, B, points and assigned points, B, A for the load order): the nearest-face search swaps its two FPRs and the new vertex's index is
-// scheduled differently; raw layout structs for the util and its polytope; callees keep their fn_ names.
+// The face nearest to the origin (HYPOTHESIS: the name; an inline of its own, the caller's code order shows it).
+static inline Face* nearestFace(Polytope& p) {
+    Face* face = &p.m_faces[0];
+    Face* near = face;
+    hkSimdReal minDistance = face->m_distance;
+    for (int k = p.m_numFaces - 2; k >= 0; k--) {
+        face++;
+        hkReal distance = face->m_distance;
+        if (distance < minDistance) {
+            minDistance = distance;
+            near = face;
+        }
+    }
+    return near;
+}
+
+// TODO: clean up: raw layout structs for the util and its polytope; callees keep their fn_ names.
 extern "C" int fn_8031E6FC(Util* util, void* out) {
-    hkReal distance;
     for (;;) {
         int result = 0;
         if (fn_8031DEE0(util, out, &result) == 1) {
@@ -916,7 +1156,7 @@ extern "C" int fn_8031E6FC(Util* util, void* out) {
                 const hkVector4* verticesA;
                 const hkVector4* verticesB;
                 const hkVector4* points;
-                points = util->m_points;
+                points = util->m_points; // BYTES: assigned in reverse for the load order
                 verticesB = util->m_verticesB;
                 verticesA = util->m_verticesA;
                 Vertex* v = polytope.m_vertices;
@@ -936,19 +1176,8 @@ extern "C" int fn_8031E6FC(Util* util, void* out) {
             polytope.unkC = 0;
             Face* best;
             do {
-                Face* face = &polytope.m_faces[0];
-                best = face;
-                hkSimdReal minDistance = face->m_distance;
-                for (int k = polytope.m_numFaces - 2; k >= 0; k--) {
-                    face++;
-                    distance = face->m_distance;
-                    if (distance < minDistance) {
-                        minDistance = distance;
-                        best = face;
-                    }
-                }
-                Vertex* vertex = &polytope.m_vertices[polytope.m_numVertices];
-                polytope.m_numVertices++;
+                best = nearestFace(polytope);
+                Vertex* vertex = &polytope.m_vertices[polytope.m_numVertices++];
                 vertex->unk30 = 0;
                 fn_8031D730(util, best->m_normal, *vertex);
                 if (fn_8031D9AC(util, &polytope, best, vertex, &result) == 1) {
@@ -1055,11 +1284,11 @@ static inline void initUtil(hkConvexPenetrationUtil& u, const hkConvexShape* sha
     u.m_numPoints = numPoints;
 }
 
-// TODO: clean up: draft; raw layout structs for the jobs; callees keep their fn_ names.
+// TODO: clean up: raw layout structs for the jobs; callees keep their fn_ names.
 extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* shapeA, const hkConvexShape** shapesB,
                            int numShapes, const hkTransform& aTb, hkContactPoint** outs) {
-    int numJobs = 0;
     hkLocalBuffer<Job> jobs(numShapes);
+    int numJobs = 0;
     for (int i = 0; i < numShapes; i++) {
         Job* job = &jobs[numJobs];
         job->m_shapeB = shapesB[i];
@@ -1067,15 +1296,18 @@ extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* sh
         job->m_numPoints = 0;
         initUtil(job->m_util, shapeA, shapesB[i], aTb, 0.0001f, job->m_verticesA, job->m_verticesB, job->m_points,
                  &job->m_numPoints);
-        u8 scratch[0x40];
+        DepthOut scratch;
         int result;
-        if (fn_8031DEE0(&job->m_util, scratch, &result) == 1) {
+        if (fn_8031DEE0(&job->m_util, &scratch, &result) == 1) {
             numShapes--;
         } else {
             job->m_polytope.m_numVertices = 4;
-            const hkVector4* verticesA = job->m_verticesA;
-            const hkVector4* verticesB = job->m_verticesB;
-            const hkVector4* points = job->m_points;
+            const hkVector4* verticesA;
+            const hkVector4* verticesB;
+            const hkVector4* points;
+            points = job->m_points;
+            verticesB = job->m_verticesB;
+            verticesA = job->m_verticesA;
             Vertex* v = job->m_polytope.m_vertices;
             numJobs++;
             for (int k = 0; k < 4; k++) {
@@ -1108,7 +1340,10 @@ extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* sh
         expanded = 0;
         for (int k = 0; k < numShapes; k++) {
             Job* job = &jobs[k];
-            if (results[k] == 2 || !hkBool(job->m_polytope.m_numVertices < 55)) {
+            // A job is skipped while its polytope has fewer than 55 vertices: the image tests it this way round (the
+            // opposite of calculatePenetrationDepth's loop condition).
+            bool skip = results[k] == 2 || hkBool(job->m_polytope.m_numVertices < 55);
+            if (skip) {
                 continue;
             }
             Vertex* vertex = &job->m_polytope.m_vertices[job->m_polytope.m_numVertices++];
@@ -1125,17 +1360,147 @@ extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* sh
     } while (expanded);
     hkVector4 negDir;
     negDir.setNeg4(dir);
-    hkSimdReal distance = -dir.w - shapeA->m_radius;
+    hkSimdReal vx = negDir.x;
+    hkSimdReal vy = negDir.y;
+    hkSimdReal vz = negDir.z;
+    hkReal radiusA = shapeA->m_radius;
+    const hkReal& distance = -dir.w - radiusA;
     for (int k = 0; k < numShapes; k++) {
         Job* job = &jobs[k];
         DepthOut out;
         fn_8031DBD8(&job->m_util, &job->m_polytope, job->m_best, &out);
-        job->m_out->m_normal._setRotatedDir(transform.getRotation(), negDir);
+        const hkRotation& r = transform.getRotation();
+        hkVector4& n = job->m_out->m_normal;
+        n.x = vx * r.m_col0.x + vy * r.m_col1.x + vz * r.m_col2.x;
+        n.y = vx * r.m_col0.y + vy * r.m_col1.y + vz * r.m_col2.y;
+        n.z = vx * r.m_col0.z + vy * r.m_col1.z + vz * r.m_col2.z;
+        n.w = 0.0f;
         hkVector4 position;
         position._setTransformedPos(transform, out.m_pointA);
+        hkReal radiusB = job->m_shapeB->m_radius;
         job->m_out->m_position = position;
-        job->m_out->m_normal.w = distance - job->m_shapeB->m_radius;
+        job->m_out->m_normal.w = distance - radiusB;
     }
     return 0;
 }
 } // namespace hkGskCache_calculatePenetrationDepths
+
+// fn_8031F65C (map name hkCvxCvxDistByHeuristicSampling): the penetration direction by sampling. Starts with the six
+// axis directions, then tries four directions around the best one with a shrinking step.
+namespace hkGskCache_hkCvxCvxDistByHeuristicSampling {
+#pragma fp_contract on
+struct Sample {
+    hkVector4 m_pointA; // 0x00
+    hkVector4 m_pointB; // 0x10
+    hkVector4 m_plane;  // 0x20: the direction, the distance along it in w
+};
+struct Out {
+    hkVector4 m_normal; // 0x00
+    hkVector4 m_pointA; // 0x10
+    hkReal m_distance;  // 0x20
+    hkReal m_weight;    // 0x24
+};
+using hkGskCache_case2To3::setPerpendicular;
+using hkGskCache_case2To3::crossInto;
+extern "C" void fn_8031F458(const hkConvexShape* shapeA, const hkConvexShape* shapeB, const hkTransform& aTb,
+                            const hkVector4& dir, Sample& out);
+
+// BYTES: the estimate is held as a double by an inline of its own.
+static inline double estimateSqrtInverse(double x) {
+    return __frsqrte(x);
+}
+
+// One Newton step on the estimate; infinity for zero or less.
+static inline hkReal sqrtInverse(hkReal x) {
+    if (x <= 0.0f) {
+        u32 bits = 0x7f800000;
+        return *(hkReal*)&bits;
+    }
+    hkReal r = (hkReal)estimateSqrtInverse(x);
+    return (0.5f * r) * -(r * (x * r) - 3.0f);
+}
+
+static inline hkReal lengthInverse(const hkVector4& v) {
+    hkReal zero = 0.0f;
+    hkReal lenSq = v.lengthSquared3();
+    if (lenSq != zero) {
+        return sqrtInverse(lenSq);
+    }
+    return 0.0f;
+}
+
+// TODO: not exact: the block from the cross product to the four directions has the original's instructions in another
+// order with other registers (0x324-0x438), everything else is equal. Callees keep their fn_ names.
+extern "C" void fn_8031F65C(const hkConvexShape* shapeA, const hkConvexShape* shapeB, const hkTransform& aTb,
+                            hkVector4* verticesA, hkVector4* verticesB, Out* out) {
+    Sample best;
+    best.m_plane.w = -3.40282e+38f;
+    {
+        Sample sample;
+        for (int i = 0; i < 3; i++) {
+            hkVector4 dir = lbl_804864F0.getColumn(i);
+            fn_8031F458(shapeA, shapeB, aTb, dir, sample);
+            if (sample.m_plane.w > best.m_plane.w) {
+                best = sample;
+            }
+            dir.setNeg4(dir);
+            fn_8031F458(shapeA, shapeB, aTb, dir, sample);
+            if (sample.m_plane.w > best.m_plane.w) {
+                best = sample;
+            }
+        }
+    }
+    hkReal step = 1.0f;
+    while (step > 0.001f) {
+        Sample sample;
+        step *= 0.99f;
+        hkVector4 perp;
+        setPerpendicular(best.m_plane, perp);
+        perp.mul4(lengthInverse(perp));
+        hkVector4 cross;
+        crossInto(cross, best.m_plane, perp);
+        perp.mul4(step);
+        cross.mul4(step);
+        hkVector4 dir0;
+        dir0.setAdd4(best.m_plane, perp);
+        hkVector4 dir1;
+        dir1.setSub4(best.m_plane, perp);
+        hkVector4 dir2;
+        dir2.setAdd4(best.m_plane, cross);
+        hkVector4 dir3;
+        dir3.setSub4(best.m_plane, cross);
+        hkReal inv = lengthInverse(dir0);
+        dir0.mul4(inv);
+        dir1.mul4(inv);
+        dir2.mul4(inv);
+        dir3.mul4(inv);
+        fn_8031F458(shapeA, shapeB, aTb, dir0, sample);
+        if (sample.m_plane.w > best.m_plane.w) {
+            best = sample;
+            continue;
+        }
+        fn_8031F458(shapeA, shapeB, aTb, dir1, sample);
+        if (sample.m_plane.w > best.m_plane.w) {
+            best = sample;
+            continue;
+        }
+        fn_8031F458(shapeA, shapeB, aTb, dir2, sample);
+        if (sample.m_plane.w > best.m_plane.w) {
+            best = sample;
+            continue;
+        }
+        fn_8031F458(shapeA, shapeB, aTb, dir3, sample);
+        if (sample.m_plane.w > best.m_plane.w) {
+            best = sample;
+            continue;
+        }
+        step *= 0.5f;
+    }
+    *verticesA = best.m_pointA;
+    *verticesB = best.m_pointB;
+    out->m_distance = best.m_plane.w;
+    out->m_normal = best.m_plane;
+    out->m_pointA = best.m_pointA;
+    out->m_weight = 0.5f;
+}
+} // namespace hkGskCache_hkCvxCvxDistByHeuristicSampling

@@ -30,6 +30,25 @@
 // The fighter data provider (loads and serves fighter resource data); only isReady is used by the fighter manager.
 class ftDataProvider {
 public:
+    // The resource types, named after the files that req loads for them.
+    enum ResourceType {
+        Resource_Module = 0,
+        Resource_Fighter = 1,
+        Resource_PokeTrainerSound = 2,
+        Resource_Sound = 3,
+        Resource_PokeTrainerEffect = 4,
+        Resource_Etc = 5,
+        Resource_Motion = 6,
+        Resource_MotionEtc = 7,
+        Resource_Model = 8,
+        Resource_KirbySound = 9,
+        Resource_Kirby = 10,
+        Resource_KirbyModel = 11,
+        Resource_Final = 12,
+        Resource_Entry = 13,
+        Resource_Result = 14,
+        Resource_Common = 15,
+    };
     ftDataProvider();
     virtual ~ftDataProvider();
     void reqCommon(u32 a, u32 b, int c);
@@ -75,13 +94,20 @@ public:
     };
 
     ftDataTaskResource* searchTask(ftKind kind, int p2, int p3, int p4, u32 p5);
-    void remove(ftKind kind, int p2, int p3, int resourceType, u32 p5, bool cancel);
-    void removeMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, bool cancel);
+    void remove(ftKind kind, int p2, int p3, int resourceType, u8 p5, bool cancel);
+    void removeMask(ftKind kind, int p2, int p3, u32 mask, u8 p5, bool cancel);
     bool isFinish(ftKind kind, int p2, int p3, int resourceType, u32 p5, u32 checkSound);
     bool isFinishMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, u32 checkSound);
-    bool req(ftKind kind, int p2, int p3, int resourceType, u32 p5, srHeapType heap, bool p7, bool p8);
-    u32 reqMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, srHeapType heap, bool p7, bool p8);
+    bool req(ftKind kind, int p2, int p3, int resourceType, u8 p5, srHeapType heap, bool p7, bool p8);
+    u32 reqMask(ftKind kind, int p2, int p3, u32 mask, u8 p5, srHeapType heap, bool p7, bool p8);
+#ifdef FT_SLOT_UNIT
+    // HYPOTHESIS: what ft_slot.cpp really passes: a second heap (not a bool) after the first one, and flags that the
+    // int parameters of ftSlot::load and ftSlot::remove hand over unconverted.
+    u32 reqMask(ftKind kind, int p2, int p3, u32 mask, u8 p5, srHeapType heap, srHeapType subHeap, int p8);
+    void removeMask(ftKind kind, int p2, int p3, u32 mask, u8 p5, int cancel);
+#endif
     void reqItem(ftKind kind);
+    void comp(ftDataTaskResource* task);
     bool removeResourceTask(ftDataTask* task, bool cancel);
     // HYPOTHESIS: parameter meanings from the comparison against the task fields.
     void* getBinData(int p2, int p4, ftKind kind, int fileIndex, int p5, int* size);
@@ -100,6 +126,15 @@ public:
             }
         }
         return NULL;
+    }
+
+    // HYPOTHESIS: searchTask without the slot arguments, as req inlines it; the name is not from the map.
+    inline ftDataTaskResource* searchTaskAnyModel(ftKind kind, int resourceType, u32 p5) {
+        ftDataTaskResource* task = searchList(&m_activeTaskList, kind, 0xFF, 0xFF, resourceType, p5);
+        if (task == NULL) {
+            task = searchList(&m_compTaskList, kind, 0xFF, 0xFF, resourceType, p5);
+        }
+        return task;
     }
 
     // HYPOTHESIS: the list walk isExistEffect inlines; the name is not from the map.
@@ -232,6 +267,10 @@ public:
     // Inline accessors (the REL tests these flags through the normalizing bool conversion).
     bool isStamina() const { return m_isStamina; }
     bool isGameSet() const { return m_isGameSet; }
+#ifdef FT_ENTRY_UNIT
+    bool isTeamAttack() const { return static_cast<u8>(m_isTeamAttack); }
+    bool isWaitingDraw() const { return static_cast<u8>(m_isWaitingDraw); }
+#endif
 #ifdef FT_FIGHTER_FIELDS
     bool isUnk6c_80() const { return static_cast<u8>(unk6c_80); }
     bool isGameStarted() const { return static_cast<u8>(m_isGameStarted); }
@@ -281,11 +320,11 @@ public:
     bool isEnableDiscretionFinal() const;
     void start();
     void quitGame();
-    int addSlot();
+    // HYPOTHESIS: the parameters, from the arguments the stage loader and scMemoryChange pass (the map has none).
+    int addSlot(int characterKind, int colorFileNo, int resId, u32 playerId);
 #ifdef FT_MANAGER_LOADER_ARGS
-    // HYPOTHESIS: the arguments the stage loader passes (the map names show none, and a bool for startFighter); only
-    // units that call with them opt in to these views.
-    int addSlot(u8 characterKind, u8 colorFileNo, u8 resId, u32 playerId);
+    // HYPOTHESIS: the argument the stage loader passes (the map name shows a bool); only units that call with it opt
+    // in to this view.
     void startFighter(int entryId, u8 mode);
 #endif
     bool isUseCompressedMode() const;
@@ -295,7 +334,7 @@ public:
     void addItemResource(int slotIndex, int itemId);
     void removeTechniqResourceAll();
     void removeResourceAll();
-    void set2PGamesHeapLayout(int layout);
+    void set2PGamesHeapLayout();
     bool isReadyKirbyCopyResource(int entryId, int kirbyKind) const;
     bool isReadyFinalResource(int entryId) const;
     int getRealRebirthEntryId(int entryId);
@@ -325,7 +364,7 @@ public:
     void onKirbyResourceLoaded(int slotIndex, int index);
     void onKirbyResourceUnLoaded(int slotIndex, int index);
     void exitFighter(int slotIndex, int unk);
-    void setTemporaryCamera(int entryId, float unk1, int unk2, int unk3, int unk4);
+    void setTemporaryCamera(int entryId, Rect2D* range, Vec3f* pos, float lr, int frame);
     void setInterporateTemporaryCamera(int entryId, float unk1, float unk2, int unk3, int unk4);
     int getCoin(int entryId) const;
     void lostCoin(int entryId, int amount, bool unk);
@@ -337,7 +376,7 @@ public:
     void removeDragoonAll(int entryId);
     int getDragoonCount(int entryId);
     int getDragoonVariation(int entryId, int index);
-    void setHeartSwap(int entryId1, int entryId2);
+    void setHeartSwap(Vec3f* pos, float radius, int frame);
     bool isProcessHeartSwap() const;
     int getPokeTrainerInstanceHeap(int entryId) const;
     void setZoom(int entryId, float unk1, int unk2, int unk3);

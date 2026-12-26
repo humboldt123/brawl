@@ -15,18 +15,20 @@ public:
     u8 unk30;
     u8 unk31;
 
+    void clear() {
+        unk30 = 0;
+        m_pos0 = Vec3f(0.0f, 0.0f, 0.0f);
+        m_pos1 = Vec3f(0.0f, 0.0f, 0.0f);
+        m_pos2 = Vec3f(0.0f, 0.0f, 0.0f);
+        m_pos3 = Vec3f(0.0f, 0.0f, 0.0f);
+        unk31 = 0;
+    }
     soTargetSearchRayCheckCache();
     ~soTargetSearchRayCheckCache();
 };
 
-// NONMATCHING: the original's temporaries sit at ascending stack offsets (0x8, 0x14, 0x20, 0x2C).
 soTargetSearchRayCheckCache::soTargetSearchRayCheckCache() {
-    unk30 = 0;
-    m_pos0 = Vec3f(0.0f, 0.0f, 0.0f);
-    m_pos1 = Vec3f(0.0f, 0.0f, 0.0f);
-    m_pos2 = Vec3f(0.0f, 0.0f, 0.0f);
-    m_pos3 = Vec3f(0.0f, 0.0f, 0.0f);
-    unk31 = 0;
+    clear();
 }
 
 typedef soTargetSearchRayCheckCache VelaElm;

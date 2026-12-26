@@ -64,7 +64,9 @@ public:
             Heaps::HeapType instHeap,
             Heaps::HeapType nwModelInstHeap,
             Heaps::HeapType nwMotionInstHeap);
-    virtual ~ftSamus();
+    // BYTES: inline; the original emits it among the vtable's weak copies, and the destructor tree of the builder right after
+    // the constructor.
+    virtual ~ftSamus() { }
     virtual void processUpdate();
     virtual void onDeadEnd();
     virtual void onStart(int startKind);

@@ -303,12 +303,12 @@ public:
     virtual ~itArchive();
     int getBrresId() const;
     void procWait();
-    bool isComp();
+    bool isComp() const;
     bool isRemovable();
     int getSoundGroup();
     void* getAllParam(int index, u32 archiveId);
     void* getPublicData(const char* name);
-    nw4r::g3d::ResFileData* getResFileFromId(ARCNodeType type, u32 fileIndex, u32 groupId);
+    nw4r::g3d::ResFileData* getResFileFromId(ARCNodeType type, u32 fileIndex, u32 groupId) const;
     void* getData(int fileKind, ARCNodeType type, int fileIndex, int groupId);
 };
 static_assert(sizeof(itArchive) == 48, "Class is wrong size!");

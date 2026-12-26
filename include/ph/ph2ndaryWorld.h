@@ -11,6 +11,7 @@ struct ph2ndaryLine;
 namespace nw4r {
 namespace math {
 struct VEC3;
+struct MTX34;
 }
 }
 
@@ -75,6 +76,11 @@ public:
                                int flag1, int flag2, int flag3, int flag4,
                                u8 flag5, u8 flag6, u8 flag7, u8 flag8,
                                u8 flag9, int index, u8 flag10, u8 flag11);
+    // Poses the sleeping line and the lines below it from matrix; a non-zero createLocalSpace first stores their
+    // postures relative to their parent lines. HYPOTHESIS: parameter types.
+    void operationExecuteSleep(ph2ndaryLine* line, const nw4r::math::MTX34* matrix, int createLocalSpace);
+    void operationExecuteSleepCreateLocalSpace(ph2ndaryLine* line);
+    void operationExecuteSleepRestructuring(ph2ndaryLine* line, nw4r::math::MTX34 matrix);
     // Swings a weapon line to the gravity direction, then its children; always returns 0.
     int operationGravityWeapon(ph2ndaryLine* line);
     // HYPOTHESIS: argument types inferred from register use and recursive calls.

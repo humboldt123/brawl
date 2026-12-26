@@ -70,68 +70,29 @@ void hkGskBaseAgent::warpTime(float oldTime, float newTime, void* arg) {
     }
 }
 
-// fn_802B1B3C: body from https://github.com/jj-link/brawl src/havok/fn_802B1B3C.cpp (namespaced; callee rebound to our C++ name).
-#include <types.h>
+#include <havok/hkConvexShape.h>
+#include <havok/hkGsk.h>
 #include <havok/hkTransform.h>
-namespace jj_fn_802B1B3C {
-#pragma fp_contract on
 
-struct Vec4 {
-    float x, y, z, w;
-};
-
-struct Matrix {
-    float m[4][4];
-} __attribute__((aligned(16)));
-
-struct Object {
-    Vec4* shape;
-    void* unk4;
-    Matrix* transform;
-};
-
-extern "C" int fn_803198C8(void*, Vec4*, Vec4*, Matrix*, Vec4*);
-extern "C" const float lbl_805A3F38;
-
-// TODO: cleanup (shape from jj-link/brawl fn_802B1B3C)
-extern "C" void fn_802B1B3C(Object* a, Object* b, void* c, Vec4* out) {
-    Matrix matrix;
-    Vec4 v;
-    Vec4* sa = a->shape;
-    Vec4* sb = b->shape;
-
-    ((hkTransform*)(&matrix))->setMulInverseMul(*(const hkTransform*)(a->transform), *(const hkTransform*)(b->transform));
-    fn_803198C8(c, sa, sb, &matrix, &v);
-
-    Matrix* m = a->transform;
-    float x = v.x, y = v.y, z = v.z;
-
-    out->x = z * m->m[2][0] + (x * m->m[0][0] + y * m->m[1][0]);
-    out->y = z * m->m[2][1] + (x * m->m[0][1] + y * m->m[1][1]);
-    out->z = z * m->m[2][2] + (x * m->m[0][2] + y * m->m[1][2]);
-    out->w = lbl_805A3F38;
-
-    float ra = sa->w;
-    float rb = sb->w;
-    out->w = (v.w - ra) - rb;
+// The separating plane of the solver's simplex at the transforms of the two bodies: the normal in world space, w the
+// distance between the surfaces. HYPOTHESIS: tolerance (it is not used).
+void hkGskBaseAgent::calcSeparatingNormal(const hkCdBody& bodyA, const hkCdBody& bodyB, hkGsk& gsk, hkReal tolerance,
+                                          hkVector4& separatingNormalOut) {
+    hkTransform aTb;
+    hkVector4 separation;
+    const hkConvexShape* shapeA = static_cast<const hkConvexShape*>(bodyA.m_shape);
+    const hkConvexShape* shapeB = static_cast<const hkConvexShape*>(bodyB.m_shape);
+    aTb.setMulInverseMul(bodyA.getTransform(), bodyB.getTransform());
+    gsk.getClosestFeature(shapeA, shapeB, aTb, separation);
+    separatingNormalOut._setRotatedDir(bodyA.getTransform().getRotation(), separation);
+    hkReal radiusA = shapeA->m_radius;
+    hkReal radiusB = shapeB->m_radius;
+    separatingNormalOut.w = separation.w - radiusA - radiusB;
 }
-} // namespace jj_fn_802B1B3C
 
 #include <havok/hkCdPoint.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkMonitorStream.h>
-
-// Input of hkGsk::getClosestPoint (hkGsk.o, under its fn_ label). HYPOTHESIS: the names.
-// TODO: clean up: move to hkGsk.h and name the function in symbols.txt once its body is written.
-struct hkGskClosestPointInput {
-    const hkTransform* m_aTb;       // 0x00 B in A's space
-    const hkTransform* m_transformA; // 0x04
-    const hkShape* m_shapeA;        // 0x08
-    const hkShape* m_shapeB;        // 0x0C
-    hkSimdReal m_tolerance;         // 0x10
-};
-extern "C" hkResult fn_8031AD90(const hkGskClosestPointInput& input, void* cache, hkVector4& normal,
-                                hkVector4& position);
 
 #include <havok/hkCdBodyPairCollector.h>
 #include <havok/hkConvexShape.h>
@@ -164,8 +125,7 @@ inline hkBool hkGskBaseAgent_getClosestPoint(const hkCdBody& bodyA, const hkCdBo
     shapeA->convertVertexIdsToVertices(&cache.m_vertices[0], gsk.m_dimA, gsk.verticesA());
     shapeB->convertVertexIdsToVertices(&cache.m_vertices[gsk.m_dimA], gsk.m_dimB, gsk.verticesB());
     hkVector4 separation;
-    if (jj_fn_802B1B3C::fn_803198C8(&gsk, (jj_fn_802B1B3C::Vec4*)shapeA, (jj_fn_802B1B3C::Vec4*)shapeB,
-                                    (jj_fn_802B1B3C::Matrix*)&aTb, (jj_fn_802B1B3C::Vec4*)&separation) == 0) {
+    if (gsk.getClosestFeature(shapeA, shapeB, aTb, separation) == 0) {
         gsk.convertFeatureToClosestDistance(separation, out.m_closest);
         out.m_normal.setRotatedDir(bodyA.getTransform().getRotation(), out.m_closest.m_normal);
         hkReal radiusA = shapeA->m_radius;
@@ -225,7 +185,6 @@ void hkGskBaseAgent::staticGetClosestPoints(const hkCdBody& bodyA, const hkCdBod
 
 // Penetration test of two convex shapes: the GSK closest feature, then the distance between the surfaces
 // (minus both convex radii). A failed feature search counts as a penetration.
-// TODO: clean up: hkGsk::getClosestFeature (fn_803198C8) is still declared with the jj types above.
 void hkGskBaseAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                            void* collector) {
     HK_TIMER_BEGIN("Gsk");
@@ -249,8 +208,7 @@ void hkGskBaseAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody
     shapeA->convertVertexIdsToVertices(&cache.m_vertices[0], gsk.m_dimA, gsk.verticesA());
     shapeB->convertVertexIdsToVertices(&cache.m_vertices[gsk.m_dimA], gsk.m_dimB, gsk.verticesB());
     hkVector4 separation;
-    int result = jj_fn_802B1B3C::fn_803198C8(&gsk, (jj_fn_802B1B3C::Vec4*)shapeA, (jj_fn_802B1B3C::Vec4*)shapeB,
-                                                  (jj_fn_802B1B3C::Matrix*)&aTb, (jj_fn_802B1B3C::Vec4*)&separation);
+    int result = gsk.getClosestFeature(shapeA, shapeB, aTb, separation);
     HK_TIMER_END();
     if (result == 0) {
         hkReal radiusA = shapeA->m_radius;
@@ -286,8 +244,7 @@ void hkGskBaseAgent::getPenetrations(const hkCdBody& bodyA, const hkCdBody& body
     shapeA->convertVertexIdsToVertices(&m_cache.m_vertices[0], gsk.m_dimA, gsk.verticesA());
     shapeB->convertVertexIdsToVertices(&m_cache.m_vertices[gsk.m_dimA], gsk.m_dimB, gsk.verticesB());
     hkVector4 separation;
-    int result = jj_fn_802B1B3C::fn_803198C8(&gsk, (jj_fn_802B1B3C::Vec4*)shapeA, (jj_fn_802B1B3C::Vec4*)shapeB,
-                                             (jj_fn_802B1B3C::Matrix*)&aTb, (jj_fn_802B1B3C::Vec4*)&separation);
+    int result = gsk.getClosestFeature(shapeA, shapeB, aTb, separation);
     if (gsk.unk14) {
         gsk.exitAndExportCacheImpl(&m_cache);
     }
@@ -324,12 +281,12 @@ void hkGskBaseAgent::getClosestPoints(const hkCdBody& bodyA, const hkCdBody& bod
     hkCdPoint event;
     hkGskClosestPointInput in;
     hkContactPoint contact;
-    in.m_shapeA = bodyA.m_shape;
-    in.m_shapeB = bodyB.m_shape;
+    in.m_shapeA = static_cast<const hkConvexShape*>(bodyA.m_shape);
+    in.m_shapeB = static_cast<const hkConvexShape*>(bodyB.m_shape);
     in.m_aTb = &aTb;
     in.m_transformA = &bodyA.getTransform();
     in.m_tolerance = input.getTolerance();
-    if (fn_8031AD90(in, &m_cache, contact.m_normal, contact.m_position) == 0) {
+    if (hkGsk::getClosestPoint(in, m_cache, contact.m_normal, contact.m_position) == 0) {
         event.m_cdBodyA = &bodyA;
         event.m_cdBodyB = &bodyB;
         event.m_contact.m_position = contact.m_position;

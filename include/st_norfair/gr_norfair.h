@@ -4,19 +4,28 @@
 #include <cm/cm_subject.h>
 #include <ec/ec_mgr.h>
 #include <gf/gf_model.h>
-#include <gm/gm_global.h>
 #include <gr/gr_gimmick.h>
 #include <gr/gr_yakumono.h>
 #include <math.h>
 #include <mt/mt_vector.h>
 #include <snd/snd_3d_generator.h>
-#include <so/collision/so_collision_hit_part.h>
 #include <st/se_util.h>
 #include <string.h>
 #include <types.h>
+
+#ifdef GR_UNIT_CLASS_FIRST // BYTES: the unit defines these classes before the so/yk classes (lean includes, opt-in;
+// the unit includes st_norfair.h after the yk headers)
+#include <so/collision/templates/so_collision_hit_data.h>
+#include <so/so_set.h>
+#include <st/st_data_container.h>
+#include <yk/yk_data.h>
+#else
+#include <gm/gm_global.h>
+#include <so/collision/so_collision_hit_part.h>
 #include <yk/yakumono.h>
 
 #include <st_norfair/st_norfair.h>
+#endif
 
 // Yakumono::getDamage (sora_melee, unnamed)
 

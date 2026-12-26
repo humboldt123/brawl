@@ -14,9 +14,31 @@
 #include <so/status/so_status_module_impl.h>
 #include <wn/dedede/wn_dedede_starmissile.h>
 
-
 ftDededeTransactor::ftDededeTransactor() { }
 ftDededeTransactor::~ftDededeTransactor() { }
+
+// Inhale statuses (0x112, 0x117) before anything was caught: a search hit on an article that can be eaten marks what was hit;
+// Dedede's own star (0x33) and the Waddle Doo beam (0x37, kind 2) are caught (work flag 0x22000019, task id kept).
+void ftDededeTransactor::notifyEventCollisionSearch(soCollisionLog* log, soModuleAccesser* moduleAccesser) {
+    int status = g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(0, moduleAccesser->getStatusModule().getStatusKind(), moduleAccesser, true);
+    if ((status == 0x112 || status == 0x117) && !moduleAccesser->getWorkManageModule().isFlag(0x22000019)) {
+        gfTask* task = gfTaskScheduler::getInstance()->getTask(log->m_taskId);
+        if (task != NULL && task->m_taskCategory == gfTask::Category_Weapon) {
+            Weapon* weapon = dynamic_cast<Weapon*>(task);
+            moduleAccesser->getWorkManageModule().setInt(0, 0x20000007);
+            if (weapon->isCanEat()) {
+                switch (weapon->getSubKind()) {
+                case 0x37:
+                    moduleAccesser->getWorkManageModule().setInt(2, 0x20000007);
+                case 0x33:
+                    moduleAccesser->getWorkManageModule().onFlag(0x22000019);
+                    moduleAccesser->getWorkManageModule().setInt(log->m_taskId, 0x20000006);
+                    break;
+                }
+            }
+        }
+    }
+}
 
 // Inhale statuses (0x112, 0x117): once the search caught an article (work flag 0x22000019), link it, tell it it was
 // swallowed (link event 0x835) and change to the swallow status (Kirby's copy has its own).
@@ -79,27 +101,4 @@ bool ftDededeTransactor::activeArticle(wnDededeStarmissile* weapon, soModuleAcce
     int taskId = weapon->getTaskId();
     acc->getWorkManageModule().setInt(taskId, 0x20000004);
     return false;
-}
-
-// Inhale statuses (0x112, 0x117) before anything was caught: a search hit on an article that can be eaten marks what was hit;
-// Dedede's own star (0x33) and the Waddle Doo beam (0x37, kind 2) are caught (work flag 0x22000019, task id kept).
-void ftDededeTransactor::notifyEventCollisionSearch(soCollisionLog* log, soModuleAccesser* moduleAccesser) {
-    int status = g_ftKirbyCopyAbilityIdConverter.convCorrectToOrigId(0, moduleAccesser->getStatusModule().getStatusKind(), moduleAccesser, true);
-    if ((status == 0x112 || status == 0x117) && !moduleAccesser->getWorkManageModule().isFlag(0x22000019)) {
-        gfTask* task = gfTaskScheduler::getInstance()->getTask(log->m_taskId);
-        if (task != NULL && task->m_taskCategory == gfTask::Category_Weapon) {
-            Weapon* weapon = dynamic_cast<Weapon*>(task);
-            moduleAccesser->getWorkManageModule().setInt(0, 0x20000007);
-            if (weapon->isCanEat()) {
-                switch (weapon->getSubKind()) {
-                case 0x37:
-                    moduleAccesser->getWorkManageModule().setInt(2, 0x20000007);
-                case 0x33:
-                    moduleAccesser->getWorkManageModule().onFlag(0x22000019);
-                    moduleAccesser->getWorkManageModule().setInt(log->m_taskId, 0x20000006);
-                    break;
-                }
-            }
-        }
-    }
 }

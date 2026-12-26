@@ -1,3 +1,4 @@
+#define FT_SOUND_GENERATOR_DTOR_NOINLINE
 #define SO_PARAM_ACCESSER_DTOR_NEVER_INLINE // MATCH-ONLY: the article destructors call the soParamAccesser destructor out of line
 #define FT_COLLISION_ATTACK_FIGHTER_POWER_ARG
 #define SO_GENERAL_WORK_BOUNDED_CLEAR
@@ -11,6 +12,8 @@
 // BYTES: Kirby's native callback preserves and forwards the damage power (Meta Knight's unit does the same).
 #define FT_COLLISION_ATTACK_FIGHTER_POWER_ARG
 #include <ft/builder/ft_dol_array_list.h>
+// This module's animation command table calls the sora_melee copy of the vector teardown.
+template <> soArrayVector<ftAnimCmdConvPtr, 448>::~soArrayVector();
 #include <ft/ft_manager.h>
 #include <ft/ft_reflector_group.h>
 #include <ft/ft_class_info_impl.h>
@@ -59,6 +62,13 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #endif
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// Empty destructors the module keeps out of line.
+#pragma dont_inline on
+soTeam::~soTeam() { }
+soResourceIdAccesser::~soResourceIdAccesser() { }
+#pragma dont_inline off
+// Weak copy in the original: both article mediators call their interface's destructor.
+soArticleMediator::~soArticleMediator() { }
 
 // The map keeps this empty destructor. The first pool level does not inherit it, so nothing else references it.
 #pragma force_active on
@@ -71,59 +81,59 @@ ftClassInfoImpl<Fighter_Kirby, ftKirby> g_ftClassInfoKirby;
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the copy abilities borrow the processes of other fighters.
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_73BC;
-extern soStatusUniqProcess lbl_27_bss_73CC;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialNAttack;
+extern soStatusUniqProcess g_ftLinkStatusUniqProcessSpecialBow;
 extern soStatusUniqProcess lbl_27_bss_75C4;
 extern soStatusUniqProcess lbl_27_bss_75D4;
 extern soStatusUniqProcess lbl_27_bss_75E4;
 extern soStatusUniqProcess lbl_27_bss_75F4;
 extern soStatusUniqProcess lbl_27_bss_7604;
-extern soStatusUniqProcess lbl_27_bss_7704;
+extern soStatusUniqProcess g_ftYoshiStatusUniqProcessSpecialNSwallow;
 extern soStatusUniqProcess g_ftPikachuStatusUniqProcessSpecialThunderJolt;
 extern soStatusUniqProcess g_ftLucasStatusUniqProcessSpecialN;
-extern soStatusUniqProcess lbl_27_bss_7CDC;
-extern soStatusUniqProcess lbl_27_bss_7CEC;
-extern soStatusUniqProcess lbl_27_bss_7CFC;
-extern soStatusUniqProcess lbl_27_bss_7D74;
-extern soStatusUniqProcess lbl_27_bss_7DD4;
-extern soStatusUniqProcess lbl_27_bss_7E14;
-extern soStatusUniqProcess lbl_27_bss_7E24;
-extern soStatusUniqProcess lbl_27_bss_8004;
-extern soStatusUniqProcess lbl_27_bss_8014;
-extern soStatusUniqProcess lbl_27_bss_8034;
-extern soStatusUniqProcess lbl_27_bss_8044;
-extern soStatusUniqProcess lbl_27_bss_8054;
-extern soStatusUniqProcess lbl_27_bss_8064;
-extern soStatusUniqProcess lbl_27_bss_8074;
-extern soStatusUniqProcess lbl_27_bss_80A4;
-extern soStatusUniqProcess lbl_27_bss_826C;
-extern soStatusUniqProcess lbl_27_bss_82D4;
-extern soStatusUniqProcess lbl_27_bss_83CC;
+extern soStatusUniqProcess g_ftCaptainStatusUniqProcessFalconPunch;
+extern soStatusUniqProcess g_ftCaptainStatusUniqProcessFalconPunchTurn;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftKoopaStatusUniqProcessBreath;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftSheikStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftSheikStatusUniqProcessSpecialNShoot;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessGanonPunch;
+extern soStatusUniqProcess g_ftGanonStatusUniqProcessGanonPunchTurn;
+extern soStatusUniqProcess g_ftWarioStatusUniqProcessSpecialNOpen;
+extern soStatusUniqProcess g_ftWarioStatusUniqProcessSpecialNBite;
+extern soStatusUniqProcess g_ftWarioStatusUniqProcessSpecialNBiteEnd;
+extern soStatusUniqProcess g_ftWarioStatusUniqProcessSpecialNEat;
+extern soStatusUniqProcess g_ftWarioStatusUniqProcessSpecialNEatStart;
+extern soStatusUniqProcess g_ftMetaknightStatusUniqProcessSpecialNSpin;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialPopGun;
+extern soStatusUniqProcess g_ftPokeLizardonStatusUniqProcessBreath;
+extern soStatusUniqProcess g_ftPokeZenigameStatusUniqProcessSpecialN;
 extern soStatusUniqProcess g_ftDededeStatusUniqProcessSpecialN;
 extern soStatusUniqProcess g_ftDededeStatusUniqProcessSpecialNDrinkItem;
-extern soStatusUniqProcess lbl_27_bss_88FC;
-extern soStatusUniqProcess lbl_27_bss_890C;
-extern soStatusUniqProcess lbl_27_bss_891C;
-extern soStatusUniqProcess lbl_27_bss_897C;
-extern soStatusUniqProcess lbl_27_bss_8A14;
-extern soStatusUniqProcess lbl_27_bss_8A24;
-extern soStatusUniqProcess lbl_27_bss_8A34;
-extern soStatusUniqProcess lbl_27_bss_8A44;
-extern soStatusUniqProcess lbl_27_bss_8A9C;
-extern soStatusUniqProcess lbl_27_bss_8BEC;
+extern soStatusUniqProcess g_ftDededeStatusUniqProcessSpecialNSpit;
+extern soStatusUniqProcess g_ftDededeStatusUniqProcessSpecialNEat;
+extern soStatusUniqProcess g_ftDededeStatusUniqProcessSpecialNSwallow;
+extern soStatusUniqProcess g_ftLucarioStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNStart;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNLoop;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNEnd;
+extern soStatusUniqProcess g_ftIkeStatusUniqProcessSpecialNEndMax;
+extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialBow;
+extern soStatusUniqProcess g_ftSnakeStatusUniqProcessGrenade;
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessFinalCutter;
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessFinalCutterJump;
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessFinalCutterFallLoop;
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessFinalCutterLanding;
-extern soStatusUniqProcess lbl_96_bss_C4C;
+extern soStatusUniqProcess g_ftKirbyStatusUniqProcessHammer;
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessStoneStart;
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessStoneStone;
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessStoneEnd;
-extern soStatusUniqProcess lbl_96_bss_CBC;
-extern soStatusUniqProcess lbl_96_bss_CCC;
-extern soStatusUniqProcess lbl_96_bss_CDC;
-extern soStatusUniqProcess lbl_96_bss_CEC;
-extern soStatusUniqProcess lbl_96_bss_CFC;
+extern soStatusUniqProcess g_ftKirbyStatusUniqProcessSpecialNDrinkItem;
+extern soStatusUniqProcess g_ftKirbyStatusUniqProcessSpecialNSpit;
+extern soStatusUniqProcess g_ftKirbyStatusUniqProcessSpecialNEat;
+extern soStatusUniqProcess g_ftKirbyStatusUniqProcessSpecialNSwallow;
+extern soStatusUniqProcess g_ftKirbyStatusUniqProcessSpecialNDrink;
 extern soStatusUniqProcess lbl_96_bss_D1C;
 }
 extern soStatusUniqProcess g_ftKirbyStatusUniqProcessSpecialN;
@@ -140,9 +150,6 @@ extern soStatusUniqProcess g_ftPurinStatusUniqProcessSpecialNStart;
 extern soStatusUniqProcess g_ftPurinStatusUniqProcessSpecialNTurn;
 extern soStatusUniqProcess g_ftRobotStatusUniqProcessSpecialBeam;
 
-// The copy ability module's constructor and its prepareCopyAbility (ftKirbyCopyAbilityModule), defined in this REL.
-extern "C" void fn_96_1C244(ftKirbyCopyAbilityModule* module, soModuleAccesser* moduleAccesser);
-
 ftKirby::ftKirby(s32 entryId,
                  Heaps::HeapType instHeap,
                  Heaps::HeapType nwModelInstHeap,
@@ -154,34 +161,34 @@ ftKirby::ftKirby(s32 entryId,
                                          nwModelInstHeap),
     m_data(g_ftCommonDataAccesser.getData(Fighter_Kirby)),
     unk1B68C(0),
-    unk1B68D(0) {
-    fn_96_1C244(&m_copyAbility, m_moduleAccesser);
+    unk1B68D(0),
+    m_copyAbility(m_moduleAccesser) {
     m_nwModelHeap = nwModelInstHeap;
 
     // Kirby owns 174 character action slots: the ones for the copy abilities borrow the processes of the other fighters.
     soStatusUniqProcess* processes[174] = {0};
     processes[0] = &g_ftKirbyStatusUniqProcessSpecialN;
-    processes[1] = &lbl_96_bss_C4C;
+    processes[1] = &g_ftKirbyStatusUniqProcessHammer;
     processes[2] = &g_ftKirbyStatusUniqProcessFinalCutter;
     processes[3] = &g_ftKirbyStatusUniqProcessStoneStart;
     processes[4] = &lbl_96_bss_D1C;
     processes[5] = &g_ftKirbyStatusUniqProcessSpecialN;
-    processes[7] = &lbl_96_bss_CEC;
-    processes[8] = &lbl_96_bss_CEC;
-    processes[9] = &lbl_96_bss_CDC;
-    processes[10] = &lbl_96_bss_CDC;
-    processes[11] = &lbl_96_bss_CDC;
-    processes[12] = &lbl_96_bss_CDC;
-    processes[13] = &lbl_96_bss_CDC;
-    processes[14] = &lbl_96_bss_CDC;
-    processes[15] = &lbl_96_bss_CDC;
-    processes[16] = &lbl_96_bss_CDC;
-    processes[17] = &lbl_96_bss_CDC;
-    processes[18] = &lbl_96_bss_CDC;
-    processes[19] = &lbl_96_bss_CDC;
-    processes[20] = &lbl_96_bss_CBC;
-    processes[21] = &lbl_96_bss_CFC;
-    processes[22] = &lbl_96_bss_CCC;
+    processes[7] = &g_ftKirbyStatusUniqProcessSpecialNSwallow;
+    processes[8] = &g_ftKirbyStatusUniqProcessSpecialNSwallow;
+    processes[9] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[10] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[11] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[12] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[13] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[14] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[15] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[16] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[17] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[18] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[19] = &g_ftKirbyStatusUniqProcessSpecialNEat;
+    processes[20] = &g_ftKirbyStatusUniqProcessSpecialNDrinkItem;
+    processes[21] = &g_ftKirbyStatusUniqProcessSpecialNDrink;
+    processes[22] = &g_ftKirbyStatusUniqProcessSpecialNSpit;
     processes[23] = &g_ftKirbyStatusUniqProcessFinalCutterJump;
     processes[24] = &g_ftKirbyStatusUniqProcessFinalCutterFallLoop;
     processes[25] = &g_ftKirbyStatusUniqProcessFinalCutterLanding;
@@ -192,55 +199,55 @@ ftKirby::ftKirby(s32 entryId,
     processes[30] = &lbl_96_bss_D1C;
     processes[31] = &lbl_96_bss_D1C;
     processes[32] = &lbl_96_bss_D1C;
-    processes[33] = &lbl_27_bss_7CDC;
-    processes[34] = &lbl_27_bss_7CEC;
+    processes[33] = &g_ftCaptainStatusUniqProcessFalconPunch;
+    processes[34] = &g_ftCaptainStatusUniqProcessFalconPunchTurn;
     processes[35] = &g_ftPikachuStatusUniqProcessSpecialThunderJolt;
-    processes[37] = &lbl_27_bss_80A4;
-    processes[50] = &lbl_27_bss_82D4;
-    processes[54] = &lbl_27_bss_83CC;
-    processes[55] = &lbl_27_bss_83CC;
-    processes[56] = &lbl_27_bss_83CC;
-    processes[57] = &lbl_27_bss_8034;
-    processes[58] = &lbl_27_bss_8034;
-    processes[60] = &lbl_27_bss_8044;
-    processes[61] = &lbl_27_bss_8044;
-    processes[62] = &lbl_27_bss_8054;
-    processes[63] = &lbl_27_bss_8074;
-    processes[64] = &lbl_27_bss_8064;
-    processes[65] = &lbl_27_bss_8064;
-    processes[66] = &lbl_27_bss_8064;
-    processes[67] = &lbl_27_bss_8064;
-    processes[72] = &lbl_27_bss_7704;
-    processes[73] = &lbl_27_bss_7704;
-    processes[75] = &lbl_27_bss_8BEC;
-    processes[76] = &lbl_27_bss_8BEC;
-    processes[77] = &lbl_27_bss_8BEC;
-    processes[78] = &lbl_27_bss_8BEC;
-    processes[79] = &lbl_27_bss_8BEC;
-    processes[80] = &lbl_27_bss_8BEC;
-    processes[81] = &lbl_27_bss_8BEC;
-    processes[82] = &lbl_27_bss_8BEC;
-    processes[83] = &lbl_27_bss_8BEC;
-    processes[84] = &lbl_27_bss_8BEC;
-    processes[85] = &lbl_27_bss_8BEC;
-    processes[88] = &lbl_27_bss_7DD4;
-    processes[89] = &lbl_27_bss_7E14;
-    processes[90] = &lbl_27_bss_7E14;
-    processes[91] = &lbl_27_bss_7E24;
-    processes[92] = &lbl_27_bss_7E14;
+    processes[37] = &g_ftMetaknightStatusUniqProcessSpecialNSpin;
+    processes[50] = &g_ftPokeLizardonStatusUniqProcessBreath;
+    processes[54] = &g_ftPokeZenigameStatusUniqProcessSpecialN;
+    processes[55] = &g_ftPokeZenigameStatusUniqProcessSpecialN;
+    processes[56] = &g_ftPokeZenigameStatusUniqProcessSpecialN;
+    processes[57] = &g_ftWarioStatusUniqProcessSpecialNOpen;
+    processes[58] = &g_ftWarioStatusUniqProcessSpecialNOpen;
+    processes[60] = &g_ftWarioStatusUniqProcessSpecialNBite;
+    processes[61] = &g_ftWarioStatusUniqProcessSpecialNBite;
+    processes[62] = &g_ftWarioStatusUniqProcessSpecialNBiteEnd;
+    processes[63] = &g_ftWarioStatusUniqProcessSpecialNEatStart;
+    processes[64] = &g_ftWarioStatusUniqProcessSpecialNEat;
+    processes[65] = &g_ftWarioStatusUniqProcessSpecialNEat;
+    processes[66] = &g_ftWarioStatusUniqProcessSpecialNEat;
+    processes[67] = &g_ftWarioStatusUniqProcessSpecialNEat;
+    processes[72] = &g_ftYoshiStatusUniqProcessSpecialNSwallow;
+    processes[73] = &g_ftYoshiStatusUniqProcessSpecialNSwallow;
+    processes[75] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[76] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[77] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[78] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[79] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[80] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[81] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[82] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[83] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[84] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[85] = &g_ftSnakeStatusUniqProcessGrenade;
+    processes[88] = &g_ftZeldaStatusUniqProcessSpecialN;
+    processes[89] = &g_ftSheikStatusUniqProcessSpecialN;
+    processes[90] = &g_ftSheikStatusUniqProcessSpecialN;
+    processes[91] = &g_ftSheikStatusUniqProcessSpecialNShoot;
+    processes[92] = &g_ftSheikStatusUniqProcessSpecialN;
     processes[93] = &g_ftLucasStatusUniqProcessSpecialN;
     processes[94] = &g_ftLucasStatusUniqProcessSpecialN;
     processes[95] = &g_ftLucasStatusUniqProcessSpecialN;
     processes[96] = &g_ftLucasStatusUniqProcessSpecialN;
-    processes[97] = &lbl_27_bss_7CFC;
-    processes[98] = &lbl_27_bss_7CFC;
-    processes[99] = &lbl_27_bss_7CFC;
-    processes[100] = &lbl_27_bss_7CFC;
-    processes[104] = &lbl_27_bss_73BC;
-    processes[106] = &lbl_27_bss_8A14;
-    processes[107] = &lbl_27_bss_8A24;
-    processes[108] = &lbl_27_bss_8A34;
-    processes[109] = &lbl_27_bss_8A44;
+    processes[97] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[98] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[99] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[100] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[104] = &g_ftDonkeyStatusUniqProcessSpecialNAttack;
+    processes[106] = &g_ftIkeStatusUniqProcessSpecialNStart;
+    processes[107] = &g_ftIkeStatusUniqProcessSpecialNLoop;
+    processes[108] = &g_ftIkeStatusUniqProcessSpecialNEnd;
+    processes[109] = &g_ftIkeStatusUniqProcessSpecialNEndMax;
     processes[110] = &g_ftMarthStatusUniqProcessSpecialNStart;
     processes[111] = &g_ftMarthStatusUniqProcessSpecialNLoop;
     processes[112] = &g_ftMarthStatusUniqProcessSpecialNEnd;
@@ -252,44 +259,44 @@ ftKirby::ftKirby(s32 entryId,
     processes[119] = &g_ftPurinStatusUniqProcessSpecialNTurn;
     processes[120] = &g_ftPurinStatusUniqProcessSpecialNEnd;
     processes[121] = &g_ftPurinStatusUniqProcessSpecialNHitEnd;
-    processes[122] = &lbl_27_bss_826C;
-    processes[123] = &lbl_27_bss_826C;
-    processes[124] = &lbl_27_bss_826C;
-    processes[125] = &lbl_27_bss_826C;
-    processes[126] = &lbl_27_bss_826C;
+    processes[122] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[123] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[124] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[125] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[126] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
     processes[127] = &g_ftRobotStatusUniqProcessSpecialBeam;
     processes[128] = &g_ftDededeStatusUniqProcessSpecialN;
     processes[129] = &g_ftDededeStatusUniqProcessSpecialN;
-    processes[131] = &lbl_27_bss_891C;
-    processes[132] = &lbl_27_bss_891C;
-    processes[133] = &lbl_27_bss_890C;
-    processes[134] = &lbl_27_bss_890C;
-    processes[135] = &lbl_27_bss_890C;
-    processes[136] = &lbl_27_bss_890C;
-    processes[137] = &lbl_27_bss_890C;
-    processes[138] = &lbl_27_bss_890C;
-    processes[139] = &lbl_27_bss_890C;
-    processes[140] = &lbl_27_bss_890C;
-    processes[141] = &lbl_27_bss_890C;
-    processes[142] = &lbl_27_bss_890C;
-    processes[143] = &lbl_27_bss_890C;
-    processes[144] = &lbl_27_bss_890C;
+    processes[131] = &g_ftDededeStatusUniqProcessSpecialNSwallow;
+    processes[132] = &g_ftDededeStatusUniqProcessSpecialNSwallow;
+    processes[133] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[134] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[135] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[136] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[137] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[138] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[139] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[140] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[141] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[142] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[143] = &g_ftDededeStatusUniqProcessSpecialNEat;
+    processes[144] = &g_ftDededeStatusUniqProcessSpecialNEat;
     processes[145] = &g_ftDededeStatusUniqProcessSpecialNDrinkItem;
-    processes[146] = &lbl_27_bss_88FC;
-    processes[148] = &lbl_27_bss_8004;
-    processes[149] = &lbl_27_bss_8014;
-    processes[150] = &lbl_27_bss_73CC;
-    processes[151] = &lbl_27_bss_8A9C;
-    processes[152] = &lbl_27_bss_897C;
-    processes[153] = &lbl_27_bss_897C;
-    processes[154] = &lbl_27_bss_897C;
-    processes[155] = &lbl_27_bss_897C;
+    processes[146] = &g_ftDededeStatusUniqProcessSpecialNSpit;
+    processes[148] = &g_ftGanonStatusUniqProcessGanonPunch;
+    processes[149] = &g_ftGanonStatusUniqProcessGanonPunchTurn;
+    processes[150] = &g_ftLinkStatusUniqProcessSpecialBow;
+    processes[151] = &g_ftToonLinkStatusUniqProcessSpecialBow;
+    processes[152] = &g_ftLucarioStatusUniqProcessSpecialN;
+    processes[153] = &g_ftLucarioStatusUniqProcessSpecialN;
+    processes[154] = &g_ftLucarioStatusUniqProcessSpecialN;
+    processes[155] = &g_ftLucarioStatusUniqProcessSpecialN;
     processes[157] = &lbl_27_bss_75C4;
     processes[158] = &lbl_27_bss_75E4;
     processes[160] = &lbl_27_bss_75F4;
     processes[161] = &lbl_27_bss_75D4;
     processes[162] = &lbl_27_bss_7604;
-    processes[163] = &lbl_27_bss_7D74;
+    processes[163] = &g_ftKoopaStatusUniqProcessBreath;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 174);
 
     // Prepare the resources of every copy ability that is loaded for this entry.
@@ -951,23 +958,16 @@ void ftKirby::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* modu
 }
 
 // The kind record of the owner (kind 0, sub kind Kirby) and the heap the articles are built from.
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument.
 struct ftKirbyArticleKind : wnArticleKindInfo {
     ftKirbyArticleKind() {
         kind = 0;
         subKind = Fighter_Kirby;
     }
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
 };
-struct ftKirbyArticleBuildInfo : wnArticleBuildInfo {
-    ftKirbyArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
-    }
-};
-
 // Explicit specializations are strong. The original inlines these into the builder, so the out-of-line copy stays weak.
 #define FT_KIRBY_SIMPLE_HOLDER(ID)                                                                                      \
-    template <>                                                                                                             inline __declspec(weak)                                                                                                 wnInstanceHolder<wnSimple, soKindInfoGeneric<0, 5>, soIntToType<ID> >::wnInstanceHolder(soModuleAccesser* acc) :           m_instance(ID, wnSimpleConstructionInfo(wnSimpleKindInfo(Fighter_Kirby), acc->m_enumerationStart->m_heapModule),                    g_ftCommonDataAccesser.getSimpleData(static_cast<ftKind>(wnSimpleKindInfo(Fighter_Kirby).subKind), &ftArticleDataFlags().get().resourceGroup),                        false) { }
+    template <>                                                                                                             inline __declspec(weak)                                                                                                 wnInstanceHolder<wnSimple, soKindInfoGeneric<0, 5>, soIntToType<ID> >::wnInstanceHolder(soModuleAccesser* acc) :           m_instance(ID, wnSimpleConstructionInfo(wnSimpleKindInfo(Fighter_Kirby), acc->m_enumerationStart->m_heapModule),                    g_ftCommonDataAccesser.getSimpleData(ftKirbyArticleKind().getSubKind(), &ftArticleDataFlags().get().resourceGroup),                        false) { }
 
 FT_KIRBY_SIMPLE_HOLDER(10)
 FT_KIRBY_SIMPLE_HOLDER(9)
@@ -980,10 +980,8 @@ FT_KIRBY_SIMPLE_HOLDER(6)
     template <>                                                                                                         \
     inline __declspec(weak)                                                                                                    \
     wnInstanceHolder<WEAPON, soKindInfoGeneric<0, 5>, soIntToType<ID> >::wnInstanceHolder(soModuleAccesser* acc) :     \
-        m_instance(ID,                                                                                                  \
-                   ftKirbyArticleBuildInfo(ftKirbyArticleKind(),                                                        \
-                                           static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)),         \
-                   static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(Fighter_Kirby,                               \
+        m_instance(ID, ftArticleBuildInfo(ftKirbyArticleKind(), &acc->getHeapModule()),                                 \
+                   static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(ftKirbyArticleKind().getSubKind(),           \
                                                                           &ftArticleDataFlags().get().resourceGroup))) { }
 
 FT_KIRBY_WEAPON_HOLDER(wnKirbyCookHat, wnKirbyCookHatData, 5, getWeaponData5)
@@ -1098,6 +1096,11 @@ bool ftKirby::activeArticle(wnKirbyFinalCutter* article, soModuleAccesser* acc) 
     return false;
 }
 
+// The fighter behind the first link node.
+inline Fighter* ftKirbyLinkedFighter(ftManager* manager, soModuleAccesser* acc) {
+    return manager->getFighter(manager->getEntryIdFromTaskId(acc->getLinkModule().getNodeTaskId(0), 0), -1);
+}
+
 bool ftKirby::activeArticle(wnKirbyStarmissile* article, soModuleAccesser* acc) {
     float lr = acc->getPostureModule().getLr();
     Vec3f pos;
@@ -1119,8 +1122,7 @@ bool ftKirby::activeArticle(wnKirbyStarmissile* article, soModuleAccesser* acc) 
     pos.m_y += offset.m_y * scale;
     pos.m_z = acc->getGroundModule().getZ();
     if (acc->getWorkManageModule().getInt(0x1000004b) != 2) {
-        ftManager* manager = g_ftManager;
-        Fighter* target = manager->getFighter(manager->getEntryIdFromTaskId(acc->getLinkModule().getNodeTaskId(0), 0), -1);
+        Fighter* target = ftKirbyLinkedFighter(g_ftManager, acc);
         ftParam param = *g_ftCommonDataAccesser.getParam(target->getFtKind());
         starScale = param.unk1A4;
         starParam = param.unk1A8;
@@ -1922,4 +1924,3 @@ extern "C" void* getInstanceAt__21ftPurinArticleSubPoolFl(void* object, int inde
 }
 
 void operator delete(void*);
-

@@ -34,8 +34,6 @@ void ftFoxStatusUniqProcessReflector::initStatus(soModuleAccesser* moduleAccesse
     }
 }
 
-void ftFoxStatusUniqProcessReflector::exitStatus(soModuleAccesser* moduleAccesser, int) { }
-
 void ftFoxStatusUniqProcessReflector::execStatus(soModuleAccesser* moduleAccesser) {
     switch (moduleAccesser->getStatusModule().getStatusKind()) {
     case 0x11a:
@@ -63,3 +61,5 @@ void ftFoxStatusUniqProcessReflector::execStatus(soModuleAccesser* moduleAccesse
         moduleAccesser->getWorkManageModule().setInt(frames - 1, 0x20000002);
     }
 }
+
+void ftFoxStatusUniqProcessReflector::exitStatus(soModuleAccesser* moduleAccesser, int) { }

@@ -4,7 +4,11 @@
 #include <GX.h>
 #include <types.h>
 
+#ifdef SC_MELEE_FULL
+#include <ef/ef_screen_handle.h>
+#else
 class efScreenHandle;
+#endif
 
 // HYPOTHESIS: one fill slot of the screen, 0x20 bytes, starting at efScreen+0xA4.
 struct efScreenFillSlot {
@@ -42,7 +46,11 @@ public:
     static void create();
     static void destroy();
     void cancelFill(efScreenHandle* handle, float frames);
+#ifdef SC_MELEE_FULL
+    efScreenHandle requestFill(float, int, int, GXColor*); // the handle of the fill (the first byte of the result)
+#else
     int requestFill(float, int, int, GXColor*);
+#endif
     void requestFill(efScreenHandle handle, float frames, GXColor* color);
     int requestFlash(float frames, int layer, u8 alpha, u32 cycles, GXColor* color);
 #ifdef EF_SCREEN_REQUEST_FLASH_BY_VALUE

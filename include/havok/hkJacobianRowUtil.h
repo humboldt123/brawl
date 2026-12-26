@@ -103,23 +103,22 @@ static inline hkSimdReal hk1Lin2AngGetDiag(const hk1Lin2AngJacobianRow* jac, con
 
 // TODO: clean up: macro forms of hk1Lin2AngSetJacobian / hk1Lin2AngGetDiag. The linear builders keep these
 // temporaries as locals of an inline builder body, which gives the target's ascending stack slots (locals of a
-// doubly inlined helper come out in the other order). crossAFn picks the cross product form of the first angular
-// part (setCross or the set() form setCrossLegacy); the second always uses the set() form.
-#define HK_1LIN2ANG_SET_JACOBIAN(jac, pivotA, pivotB, dof, bodyA, bodyB, crossAFn)                          \
+// doubly inlined helper come out in the other order).
+#define HK_1LIN2ANG_SET_JACOBIAN(jac, pivotA, pivotB, dof, bodyA, bodyB)                                    \
     (jac)->m_linear0 = (dof);                                                                             \
     hkVector4 relA;                                                                                       \
     relA.setSub4((pivotA), (bodyA)->unk40);                                                               \
     hkVector4 relB;                                                                                       \
     relB.setSub4((pivotB), (bodyB)->unk40);                                                               \
     hkVector4 crossA;                                                                                     \
-    crossA.crossAFn(relA, (dof));                                                                         \
+    crossA.setCross(relA, (dof));                                                                         \
     if ((bodyA)->m_matrixIsIdentity) {                                                                    \
         (jac)->m_angular[0] = crossA;                                                                     \
     } else {                                                                                              \
         (jac)->m_angular[0]._setRotatedDir(hkCoreFromWorld(bodyA), crossA);                               \
     }                                                                                                     \
     hkVector4 crossB;                                                                                     \
-    crossB.setCrossLegacy((dof), relB);                                                                         \
+    crossB.setCross((dof), relB);                                                                               \
     if ((bodyB)->m_matrixIsIdentity) {                                                                    \
         (jac)->m_angular[1] = crossB;                                                                     \
     } else {                                                                                              \

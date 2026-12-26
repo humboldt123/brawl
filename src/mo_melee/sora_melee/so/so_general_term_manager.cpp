@@ -7,7 +7,7 @@ soGeneralTermManager g_soGeneralTermManager;
 
 // HYPOTHESIS: the free-list setup is an inline helper of the pool (the arguments are loaded before the stores).
 static inline void soGeneralTermManagerSetPool(soGeneralTermManager* manager, soGeneralTerm* terms, s16* indices, int num) {
-    manager->_unk08 = 0;
+    manager->m_freeIndex = 0;
     manager->m_generalTerms = terms;
     manager->m_indices = indices;
     manager->m_numGeneralTerms = num;

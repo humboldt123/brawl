@@ -1,4 +1,4 @@
-#define MT_VEC2F_MEMBER_COPY // MATCH-ONLY: see mt_vector.h.
+#define MT_VEC2F_LENGTH_SQ_CONST // MATCH-ONLY: see mt_vector.h; the angle helper takes const vectors
 #include <so/damage/so_damage_transactor_actor.h>
 #include <so/damage/so_damage_util_actor.h>
 #include <so/damage/so_damage_effector_impl.h>
@@ -6,11 +6,6 @@
 #include <so/so_value_accesser.h>
 #include <nw4r/math/math_arithmetic.h>
 #include <types.h>
-
-// MATCH-ONLY: the original reads the attack data bitfields as whole words (lwz) with unsigned extraction.
-static inline u32 getAttackDataWord(soDamage* damage, int offset) {
-    return *(u32*)((u8*)&damage->m_attackData + offset);
-}
 
 // HYPOTHESIS: reconstructed interface of the turn module (only the slots called here are known)
 class soTurnModuleLocal {
@@ -26,6 +21,25 @@ public:
     virtual void unk28();
     virtual u32 getTurnFrame();
 };
+
+// Angle between two 2D vectors in radians (acos of the clamped normalized dot product).
+// HYPOTHESIS: inline helper in the original (the same code appears in soDamageModuleImpl).
+static inline float vec2Angle(const Vec2f& a, const Vec2f& b) {
+    float angle;
+    float lengthProduct = a.lengthSq() * b.lengthSq();
+    if (0.0f == lengthProduct) {
+        angle = 0.0f;
+    } else {
+        float dot = a.m_x * b.m_x + a.m_y * b.m_y;
+        float c = dot * rsqrtf(lengthProduct);
+        float hi = 1.0f;
+        float lo = -1.0f;
+        lo = nw4r::math::FSelect(c - lo, c, lo);
+        lo = nw4r::math::FSelect(lo - hi, hi, lo);
+        angle = acos(lo);
+    }
+    return angle;
+}
 
 bool soDamageTransactorActor::onDamageSub(soModuleAccesser* moduleAccesser, soDamage* damage, soDamageLog* damageLog, bool* isNotFlinch) {
     float reaction = damage->m_reaction;
@@ -95,8 +109,7 @@ void soDamageTransactorActor::setupDamageStatusNormal(soModuleAccesser* moduleAc
     float reaction = damage->m_reaction;
     float frameReaction = reaction * soValueAccesser::getConstantFloat(moduleAccesser, 2002, 0);
     int level = soDamageUtilActor::getDamageLevel(moduleAccesser, frameReaction);
-    Vec2f attackSpeed;
-    Vec2f::copy(attackSpeed, damage->m_speed);
+    Vec2f attackSpeed = damage->m_speed;
     float angle = soDamageUtilActor::getDamageAngle(moduleAccesser, reaction, damage->m_lr, damage->m_attackData.m_vector, &attackSpeed);
     bool isMeteor = soDamageUtilActor::checkDamageMeteor(moduleAccesser, damage->m_attackData.m_vector);
     float damageLr = damage->m_lr;
@@ -113,7 +126,7 @@ void soDamageTransactorActor::setupDamageStatusNormal(soModuleAccesser* moduleAc
             float halfPi = 1.5707964f;
             dir.m_x = (float)cos(angle) + (float)cos(halfPi);
             dir.m_y = (float)sin(angle) + (float)sin(halfPi);
-            if (dir.m_x * dir.m_x + dir.m_y * dir.m_y <= 0.0001f) {
+            if (dir.lengthSq() <= 0.0001f) {
                 angle = 0.0f;
             } else {
                 angle = atan2(dir.m_y, dir.m_x);
@@ -164,30 +177,16 @@ void soDamageTransactorActor::setupDamageStatusNormal(soModuleAccesser* moduleAc
         level = 2;
     }
     if (damage->m_attackData.m_vector == 365) {
-        speed.m_x = damage->m_speed.m_x;
-        speed.m_y = damage->m_speed.m_y;
+        speed = damage->m_speed;
     } else {
-        speed.m_x = -damageLr * (speedMul * (float)cos(angle));
+        float cosAngle = cos(angle);
+        speed.m_x = -damageLr * (speedMul * cosAngle);
         speed.m_y = speedMul * (float)sin(angle);
     }
     if (situation == 0) {
-        Vec2f normal = moduleAccesser->getGroundModule().getTouchNormal(8, 0);
+        groundNormal = moduleAccesser->getGroundModule().getTouchNormal(8, 0);
         isGround = true;
-        float groundAngle;
-        float lenProduct = (normal.m_x * normal.m_x + normal.m_y * normal.m_y) * (speed.m_x * speed.m_x + speed.m_y * speed.m_y);
-        groundNormal.m_x = normal.m_x;
-        groundNormal.m_y = normal.m_y;
-        if (0.0f == lenProduct) {
-            groundAngle = 0.0f;
-        } else {
-            float dot = normal.m_x * speed.m_x + normal.m_y * speed.m_y;
-            float c = dot * rsqrtf(lenProduct);
-            const float hi = 1.0f;
-            const float lo = -1.0f;
-            float clamped = nw4r::math::FSelect(c - lo, c, lo);
-            clamped = nw4r::math::FSelect(clamped - hi, hi, clamped);
-            groundAngle = acos(clamped);
-        }
+        float groundAngle = vec2Angle(groundNormal, speed);
         if (0.0f == angle && level > 2) {
             level = 2;
         }
@@ -247,14 +246,10 @@ void soDamageTransactorActor::setupDamageStatusNormal(soModuleAccesser* moduleAc
     }
     bool doHitStop = false;
     if (hitStopFrame > 0) {
-        if (attribute == 3 || attribute == 20) {
-            if (statusKind == 3 || statusKind == 0) {
-                if (statusKind != 9) {
-                    doHitStop = true;
-                }
+        if ((attribute != 3 && attribute != 20) || statusKind == 3 || statusKind == 0) {
+            if (statusKind != 9) {
+                doHitStop = true;
             }
-        } else if (statusKind != 9) {
-            doHitStop = true;
         }
     }
     if (statusKind == 11) {
@@ -283,29 +278,25 @@ void soDamageTransactorActor::setupDamageStatusNormal(soModuleAccesser* moduleAc
     damageLog->m_reaction = reaction;
     damageLog->m_level = (soDamage::Level)level;
     damageLog->m_height = height;
-    damageLog->m_speed.m_x = speed.m_x;
-    damageLog->m_speed.m_y = speed.m_y;
+    damageLog->m_speed = speed;
     damageLog->m_angle = angle;
     damageLog->m_lr = damageLr;
     damageLog->m_frame = frameReaction;
     damageLog->m_hitStopFrame = hitStopFrame;
-    damageLog->m_attribute = (soCollisionAttackData::Attribute)damage->m_attackData.m_attribute;
+    damageLog->m_groundTouchNormal = Vec2f(groundNormal);
+    damageLog->m_isSituationGround = isGround;
     damageLog->m_damageAdd = damage->m_damageAdd;
-    damageLog->m_attackerTeamNo = damage->m_collisionLog.m_teamNo;
-    damageLog->m_hitStopDelay = damage->m_attackData.m_hitStopDelay;
-    Vec2f groundNormalCopy;
-    Vec2f::copy(groundNormalCopy, groundNormal);
-    damageLog->m_groundTouchNormal.m_x = groundNormalCopy.m_x;
-    damageLog->m_groundTouchNormal.m_y = groundNormalCopy.m_y;
     damageLog->m_attackerTaskId = damage->m_collisionLog.m_taskId;
     damageLog->m_attackerTeamOwnerId = damage->m_attackerTeamOwnerId;
     *((u8*)damageLog + 0x44) = *((u8*)damage + 0x32); // MATCH-ONLY: byte copy of the task category bitfield
-    damageLog->m_isSituationGround = isGround;
+    damageLog->m_attackerTeamNo = damage->m_collisionLog.m_teamNo;
+    damageLog->m_attribute = (soCollisionAttackData::Attribute)damage->m_attackData.m_attribute;
+    damageLog->m_hitStopDelay = damage->m_attackData.m_hitStopDelay;
     damageLog->m_isDamageAir = isDamageAir;
     damageLog->m_unk26 = false;
     damageLog->m_isCollisionAbsolute = damage->m_collisionLog.m_isAbsolute;
     damageLog->m_isMeteor = isMeteor;
-    damageLog->m_isAttackDirect = (getAttackDataWord(damage, 0x38) >> 13) & 1;
+    damageLog->m_isAttackDirect = damage->m_attackData.m_isDirect;
     damageLog->m_isVector365 = damage->m_attackData.m_vector == 365;
     if (statusKind != 0) {
         if (statusKind == 11) {
@@ -376,8 +367,7 @@ void soDamageTransactorActor::setupDamageStatusTurn(soModuleAccesser* moduleAcce
     turnModule->startTurn(lr, soValueAccesser::getConstantIndefinite(moduleAccesser, 0xA411, 0), true, true);
     moduleAccesser->getStopModule().setOtherStop(turnModule->getTurnFrame());
     Vec2f speed;
-    Vec2f attackSpeed;
-    Vec2f::copy(attackSpeed, damage->m_speed);
+    Vec2f attackSpeed = damage->m_speed;
     float angle = soDamageUtilActor::getDamageAngle(moduleAccesser, damage->m_reaction, damage->m_lr, damage->m_attackData.m_vector, &attackSpeed);
     speed.m_x = damage->m_lr * (float)cos(angle);
     speed.m_y = sin(angle);
@@ -426,33 +416,33 @@ void soDamageTransactorActor::setupDamageStatusNoReaction(soModuleAccesser* modu
 }
 
 void soDamageTransactorActor::setupDamageFlyRollStatus(float angle, float speed, soModuleAccesser* moduleAccesser, soDamageLog* damageLog) {
-    Vec2f vec(speed, 0.0f);
     Vec2f rotated;
+    Vec2f vec(speed, 0.0f);
     vec.rot(angle * 0.017453292f, &rotated);
     float reaction = speed / soValueAccesser::getConstantFloat(moduleAccesser, 2010, 0);
     float frame = reaction * soValueAccesser::getConstantFloat(moduleAccesser, 2002, 0);
-    damageLog->m_reaction = reaction;
+    damageLog->m_reaction = 0.0f;
     damageLog->m_level = soDamage::Level_FlyRoll;
     damageLog->m_height = -1;
-    damageLog->m_speed.m_x = 0.0f;
-    damageLog->m_speed.m_y = 0.0f;
+    damageLog->m_speed = Vec2f(0.0f, 0.0f);
     damageLog->m_angle = 0.0f;
     damageLog->m_lr = 1.0f;
-    damageLog->m_frame = frame;
+    damageLog->m_frame = 0.0f;
     damageLog->m_hitStopFrame = 0;
     damageLog->m_attribute = soCollisionAttackData::Attribute_Normal;
     damageLog->m_damageAdd = 0.0f;
+    damageLog->m_attackerTaskId = -1;
     damageLog->m_attackerTeamNo = -1;
     damageLog->m_hitStopDelay = 1.0f;
-    damageLog->m_attackerTaskId = -1;
     damageLog->m_isDamageAir = false;
     damageLog->m_unk26 = false;
     damageLog->m_isCollisionAbsolute = false;
     damageLog->m_isMeteor = false;
     damageLog->m_isAttackDirect = false;
     damageLog->m_isVector365 = false;
-    damageLog->m_speed.m_x = rotated.m_x;
-    damageLog->m_speed.m_y = rotated.m_y;
+    damageLog->m_reaction = reaction;
+    damageLog->m_frame = frame;
+    damageLog->m_speed = rotated;
     onDamageChangeStatusRequest(5, moduleAccesser, damageLog);
 }
 

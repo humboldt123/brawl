@@ -102,7 +102,7 @@ public:
                    lbl_27_bss_598, lbl_27_bss_444),
           m_attackConfig(&moduleAccesser, ykGetTaskId(this), (gfTask::Category)(u8)m_taskCategory,
                          ykGetObserverRegistrationDesc()),
-          m_damageBuilder(&moduleAccesser, lbl_27_bss_5FF4, ykGetObserverRegistrationDesc()) {
+          m_damageBuilder(&moduleAccesser, g_ykDamageEffectorImpl, ykGetObserverRegistrationDesc()) {
         postInitialize();
         activate(info->m_pos, -1.0f, 0.0f);
     }

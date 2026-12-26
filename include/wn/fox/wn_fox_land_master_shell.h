@@ -60,6 +60,13 @@ public:
 
 #ifdef WN_FOX_LAND_MASTER_SHELL_FULL
 #include <wn/wn_weapon_builder_common_energies.h>
+#ifdef WN_FOX_LAND_MASTER_UNIT
+// BYTES: the shell's module accesser builder destructor is compact: the module builder destructors stay calls.
+#pragma dont_inline on
+template <>
+inline soModuleAccesserBuilder<wnFoxLandMasterShellModuleAccesserBuildConfig>::~soModuleAccesserBuilder() { }
+#pragma dont_inline reset
+#endif
 WN_WEAPON_BUILDER_COMMON_ENERGIES(wnFoxLandMasterShellModuleAccesserBuildConfig);
 #endif
 // HYPOTHESIS: one parameter, as the Blaster's accesser (the extent is 0x2C).

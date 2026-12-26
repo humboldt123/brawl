@@ -132,14 +132,14 @@ public:
     gfFileIOHandle unk1394[3];              // 0x1394
     bool unk13A0;                           // 0x13A0 whether the models are made
 
-    muQueueMeleeEntryTask(const void* slots, const int* order, int count, int playing);
+    muQueueMeleeEntryTask(const void* slots, int* order, int count, int playing);
     virtual void processAnim();
     virtual ~muQueueMeleeEntryTask();
     int setQueueModel(u32 count);
     void changeQueueSet(bool isForced);
     void initMdlData();
-    // Not in the map: waits for the files, then makes the models.
-    void fn_4_8B84();
+    // Waits for the files, then makes the models.
+    void waitLoad();
 };
 static_assert(sizeof(muQueueMeleeEntryTask) == 0x13A4, "Class is wrong size!");
 
@@ -187,7 +187,7 @@ static MuAnimNameData lbl_4_data_C64[9] = {
 // The files of the screen. BYTES: the strings of this table come after those of the constructor.
 extern const char* lbl_4_data_DD8[3];
 
-muQueueMeleeEntryTask::muQueueMeleeEntryTask(const void* slots, const int* order, int count, int playing)
+muQueueMeleeEntryTask::muQueueMeleeEntryTask(const void* slots, int* order, int count, int playing)
     : gfTask("muQueueMeleeEntryTask", Category_Info, 0xE, 6, true), unk44(1), m_result(0), unkED4(playing), unkED8(count), unkEDC(0),
       unkEE0(0), unkEE4(count), unk11B8(0), unk11B9(0), unk11EC(0), unk11F0(0), unk11F4(true), unk120C(0) {
     unk2C_b1 = false;
@@ -202,13 +202,14 @@ muQueueMeleeEntryTask::muQueueMeleeEntryTask(const void* slots, const int* order
         unkEE8[i].m_costume = 0;
     }
     const scQMEntrySlot* slot = static_cast<const scQMEntrySlot*>(slots);
-    for (u32 i = 0; i < 16; i++) {
-        if (slot[i].m_order >= 0) {
-            memcpy(&unkEE8[i], &slot[i], sizeof(scQMEntrySlot));
+    scQMEntrySlot* dest = unkEE8;
+    for (u32 i = 0; i < 16; i++, slot++) {
+        if (slot->m_order >= 0) {
+            memcpy(dest, slot, sizeof(scQMEntrySlot));
+            dest++;
         }
     }
-    u32 i;
-    for (i = 0; i < unkED4; i++) {
+    for (u32 i = 0; i < unkED4; i++) {
         unk11A8[i] = order[i];
         unk11F8[i] = 4;
         switch (order[i]) {
@@ -231,13 +232,14 @@ muQueueMeleeEntryTask::muQueueMeleeEntryTask(const void* slots, const int* order
             break;
         }
     }
-    for (; i < 4; i++) {
+    for (u32 i = unkED4; i < 4; i++) {
         unk11A8[i] = 0;
         unk11F8[i] = 4;
     }
-    unk138C = muObjProcessTask::create(Heaps::MenuInstance);
-    unk138C->m_objs = unk1218;
-    unk138C->m_count = 60;
+    muObjProcessTask* objProc = muObjProcessTask::create(Heaps::MenuInstance);
+    unk138C = objProc;
+    objProc->m_objs = unk1218;
+    objProc->m_count = 60;
     for (u32 i = 0; i < 60; i++) {
         unk1218[i] = NULL;
     }
@@ -265,9 +267,12 @@ muQueueMeleeEntryTask::muQueueMeleeEntryTask(const void* slots, const int* order
             unk1168[unkEE8[i].m_order] = i;
         }
     }
-    const char* paths[3] = {lbl_4_data_DD8[0], lbl_4_data_DD8[1], lbl_4_data_DD8[2]};
-    for (u32 i = 0; i < 3; i++) {
-        unk1394[i].readRequest(paths[i], Heaps::MenuResource, 0, 0);
+    const char* const* files = lbl_4_data_DD8;
+    const char* paths[3] = {files[0], files[1], files[2]};
+    // MATCH-ONLY: the array gives the counter its register before the offset of the file.
+    u32 i[1];
+    for (i[0] = 0; i[0] < 3; i[0]++) {
+        unk1394[i[0]].readRequest(paths[i[0]], Heaps::MenuResource, 0, 0);
     }
     unk4C = MuMsg::create(1, Heaps::MenuInstance, Heaps::MenuResource);
     unk4C->allocMsgBuf(0x80, 1);
@@ -284,7 +289,7 @@ const char* lbl_4_data_DD8[3] = {
 void muQueueMeleeEntryTask::processAnim() {
     nw4r::g3d::ScnMdlExpand* group;
     if (!unk13A0) {
-        fn_4_8B84();
+        waitLoad();
         return;
     }
     gfPadStatus pads[8];
@@ -618,13 +623,15 @@ void muQueueMeleeEntryTask::processAnim() {
             if (unk11EC < unkED4) {
                 unk11F0 = unk11EC;
             } else {
+                // MATCH-ONLY: the loop reads the number of players again.
+                const u32& count = unkED4;
                 u32 next = (unk11F0 + 1) % unkED4;
                 for (;;) {
                     if (!(unk11B8 & (1 << next))) {
                         unk11F0 = next;
                         break;
                     }
-                    next = (next + 1) % unkED4;
+                    next = (next + 1) % count;
                 }
             }
             {
@@ -786,13 +793,15 @@ void muQueueMeleeEntryTask::processAnim() {
                 if (unk11EC < unkED4) {
                     unk11F0 = unk11EC;
                 } else {
+                    // MATCH-ONLY: the loop reads the number of players again.
+                    const u32& count = unkED4;
                     u32 next = (unk11F0 + 1) % unkED4;
                     for (;;) {
                         if (!(unk11B8 & (1 << next))) {
                             unk11F0 = next;
                             break;
                         }
-                        next = (next + 1) % unkED4;
+                        next = (next + 1) % count;
                     }
                 }
                 {
@@ -827,9 +836,7 @@ void muQueueMeleeEntryTask::processAnim() {
                     if (j < unkED4) {
                         gmPlayerInitData* initData = &g_GameGlobal->m_selCharData->m_playersInitData[j];
                         if (seat->m_character != 0x29 && seat->m_character != 0x28) {
-                            int unused0;
-                            int unused1;
-                            initData->m_characterKind = muMenu::exchangeMuSelchkind2GmCharacterKind(seat->m_character, unused0, unused1);
+                            initData->m_characterKind = muMenu::exchangeMuSelchkind2GmCharacterKind(seat->m_character);
                         } else {
                             initData->m_characterKind = 0x3E;
                         }
@@ -865,13 +872,15 @@ void muQueueMeleeEntryTask::processAnim() {
                 if (unk11EC < unkED4) {
                     unk11F0 = unk11EC;
                 } else {
+                    // MATCH-ONLY: the loop reads the number of players again.
+                    const u32& count = unkED4;
                     u32 next = (unk11F0 + 1) % unkED4;
                     for (;;) {
                         if (!(unk11B8 & (1 << next))) {
                             unk11F0 = next;
                             break;
                         }
-                        next = (next + 1) % unkED4;
+                        next = (next + 1) % count;
                     }
                 }
                 {
@@ -1409,11 +1418,16 @@ void muQueueMeleeEntryTask::initMdlData() {
         unk1308[i + 1] = nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, 1, unk1218[i + 2]->m_scnMdl);
         unk1308[i + 17] = nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, 5, unk1218[i + 24]->m_scnMdl);
         unk1308[i + 17]->PushBack(unk1218[i + 40]->m_scnMdl, "pos00");
-        nw4r::g3d::ScnMdlExpand* const& objE4 = static_cast<nw4r::g3d::ScnMdlExpand*>(unk1308[i + 1]);
-        nw4r::g3d::ScnMdlExpand* const& objE0 = static_cast<nw4r::g3d::ScnMdlExpand*>(unk1308[i + 17]);
-        MuObject* const& objDC = static_cast<MuObject*>(unk1218[i + 2]);
-        MuObject* const& objD8 = static_cast<MuObject*>(unk1218[19]);
-        MuObject* const& objD4 = static_cast<MuObject*>(unk1218[i + 56]);
+        MuObject* objD4;
+        MuObject* objD8;
+        MuObject* objDC;
+        nw4r::g3d::ScnMdlExpand* objE0;
+        nw4r::g3d::ScnMdlExpand* objE4;
+        objE4 = unk1308[i + 1];
+        objE0 = unk1308[i + 17];
+        objDC = unk1218[i + 2];
+        objD8 = unk1218[19];
+        objD4 = (0, unk1218[i + 56]);
         MuObject* const& objD0 = static_cast<MuObject*>(unk1218[21]);
         MuObject* const& objCC = static_cast<MuObject*>(unk1218[20]);
         MuObject* const& objC8 = static_cast<MuObject*>(unk1218[i + 40]);
@@ -1486,9 +1500,10 @@ void muQueueMeleeEntryTask::initMdlData() {
         unk1218[1]->setUpdateRateFlg(0.0f, 3);
         unk1218[1]->setFrameFlg(19.0f, 3);
         for (u32 i = unkED4; i < unkED8; i++) {
-            u32 place = i - unkED4;
+            // MATCH-ONLY: the comma expressions give both values a register before the pointer of the loop.
+            group = (0, unk1308[0]);
+            u32 place = (0, i - unkED4);
             muQueueMeleePlayer* player = &unk54[unk1168[i]];
-            group = unk1308[0];
             if (player->unk0 == 0 || player->unk0 == 8) {
                 player->unkE4->Remove(player->unkE0);
                 char name[8];
@@ -1595,9 +1610,10 @@ void muQueueMeleeEntryTask::initMdlData() {
         unk1218[1]->setUpdateRateFlg(0.0f, 3);
         unk1218[1]->setFrameFlg(19.0f, 3);
         for (u32 i = unkED4; i < unkED8; i++) {
-            u32 place = i - unkED4;
+            // MATCH-ONLY: the comma expressions give both values a register before the pointer of the loop.
+            group = (0, unk1308[0]);
+            u32 place = (0, i - unkED4);
             muQueueMeleePlayer* player = &unk54[unk1168[i]];
-            group = unk1308[0];
             if (player->unk0 == 0 || player->unk0 == 8) {
                 player->unkE4->Remove(player->unkE0);
                 char name[8];
@@ -1684,7 +1700,7 @@ void muQueueMeleeEntryTask::initMdlData() {
     unk40->scene->Insert(unk40->scene->Size(), unk1308[0]);
 }
 
-void muQueueMeleeEntryTask::fn_4_8B84() {
+void muQueueMeleeEntryTask::waitLoad() {
     if (!unk1393) {
         if (!unk40->m_isLoaded) {
             return;

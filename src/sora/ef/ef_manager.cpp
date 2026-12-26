@@ -596,7 +596,7 @@ struct Class_8042EC38_base {
 class Class_8042EC38 : public Class_8042EC38_base {
 public:
     virtual void __dt__10efParticleFv();
-    virtual void fn_8005CAA0();
+    virtual void update__10efParticleFf();
     virtual void updateRootMatrix__10efParticleFv();
     virtual void processEffect__8efEffectFv();
     virtual void fn_8005CE70();

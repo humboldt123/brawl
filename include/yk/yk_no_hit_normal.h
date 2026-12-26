@@ -15,7 +15,7 @@ extern u8 lbl_27_bss_444[];
 extern soEventObserverRegistrationDesc* lbl_27_data_54C60;
 
 // HYPOTHESIS: the runtime type tag of nw4r's ScnMdl in main (sora_melee casts a G3dObj with it).
-extern int lbl_8040ABD8[];
+extern int TYPE_NAME__Q34nw4r3g3d6ScnMdl[];
 
 // Stand-in for nw4r::g3d::G3dObj::DynamicCast<ScnMdl>(): the type tag is a one-word object passed by reference, so it
 // lives in a stack slot of the caller. HYPOTHESIS: the names (nw4r calls the tag G3dObj::TypeObj).
@@ -27,7 +27,7 @@ static inline u32 ykIsDerivedFrom(nw4r::g3d::ScnMdl* obj, const ykTypeObj& type)
     return obj->IsDerivedFrom((int*)&type);
 }
 static inline nw4r::g3d::ScnMdl* ykDynamicCastScnMdl(nw4r::g3d::ScnMdl* obj) {
-    return (obj != NULL && ykIsDerivedFrom(obj, ykTypeObj(lbl_8040ABD8))) ? obj : NULL;
+    return (obj != NULL && ykIsDerivedFrom(obj, ykTypeObj(TYPE_NAME__Q34nw4r3g3d6ScnMdl))) ? obj : NULL;
 }
 
 // The task id and the observer registration table reach the module builders through inline getters.

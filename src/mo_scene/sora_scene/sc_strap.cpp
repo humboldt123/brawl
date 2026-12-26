@@ -12,35 +12,18 @@
 #include <mu/mu_strap.h>
 #include <revolution/sc.h>
 #include <sr/sr_common.h>
+#include <st/st_decentralization_nand_loader.h>
 #include <types.h>
 
 // Reads a file of the main module into the archive (no name in the map).
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 // Something of the main module that the scene runs once the boot is over (HYPOTHESIS: restores the video mode; no name in the map).
 extern "C" void fn_80024790(void* data);
 extern char lbl_804221E8[0x50];
-// Starts the load of the scene of the title (module sora_scene, no name in the map).
-extern "C" void fn_1_4A44(void* loader, int kind, Heaps::HeapType heap, Heaps::HeapType resHeap);
-
-// HYPOTHESIS: the loader of the scene that follows the boot (the object at lbl_1_bss_20 is made elsewhere in the module);
-// only the fields that the strap scene touches are known.
-struct scStrapLoader {
-    void* m_unk00;
-    int m_unk04;
-    void* m_unk08;
-    int m_unk0C;
-    u8 m_unk10[0x30 - 0x10];
-    u8 m_unk30;
-
-    // BYTES: the flag of a load kind sits at 0xF + kind, which overlaps the word at 0xC.
-    bool isLoaded(int kind) { return reinterpret_cast<u8*>(this)[0xF + kind] != 0; }
-};
-extern scStrapLoader* lbl_1_bss_20;
 
 // HYPOTHESIS: the value the loader starts its two lists with (8 bytes of .data, no name in the map).
 // BYTES: a zero-initialized object in .data (not .bss) needs an explicit section.
 #pragma section ".data" ".data"
-__declspec(section ".data") static void* sEmptyLink[2] = { NULL, NULL };
+__declspec(section ".data") static u32 sEmptyLink[2] = { 0, 0 };
 
 // The strap scene of the boot (health and safety screens, controller notice, rating notice).
 class scStrap : public gfScene {
@@ -108,12 +91,12 @@ void scStrap::start() {
     } else {
         m_loadKind = 3;
     }
-    scStrapLoader* loader = lbl_1_bss_20;
+    stDecentralizationNandLoader* loader = lbl_1_bss_20;
     loader->m_unk30 = 0;
-    loader->m_unk00 = sEmptyLink[0];
-    loader->m_unk04 = 0;
-    loader->m_unk08 = sEmptyLink[0];
-    loader->m_unk0C = 0;
+    loader->m_handle0.m_id = sEmptyLink[0];
+    loader->m_handle0.m_val = 0;
+    loader->m_handle1.m_id = sEmptyLink[0];
+    loader->m_handle1.m_val = 0;
 }
 
 s32 scStrap::process() {
@@ -311,7 +294,7 @@ s32 scStrap::process() {
         break;
     case Step_Loading:
         g_gfHomeMenu->setBan(1, 0);
-        if (lbl_1_bss_20->isLoaded(m_loadKind)) {
+        if (lbl_1_bss_20->m_isLoaded[m_loadKind - 1]) {
             m_step = Step_LoadingEnd;
         }
         break;
@@ -347,7 +330,7 @@ s32 scStrap::process() {
     }
     }
     if (static_cast<s32>(m_step) >= Step_StrapReady && !m_controllerTask) {
-        fn_1_4A44(lbl_1_bss_20, m_loadKind, Heaps::InfoExtraResource, Heaps::MenuResource);
+        lbl_1_bss_20->loadFiles(m_loadKind, Heaps::InfoExtraResource, Heaps::MenuResource);
     }
     return 0;
 }
@@ -384,21 +367,21 @@ void scStrap::initialize() {
     if (m_strapTask) {
         switch (m_language) {
         case 0:
-            fn_800151FC(m_archive, "/menu/strap/StrapJp.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapJp.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         case 2:
         default:
-            fn_800151FC(m_archive, "/menu/strap/StrapEn.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapEn.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         case 3:
-            fn_800151FC(m_archive, "/menu/strap/StrapFr.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapFr.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         case 4:
-            fn_800151FC(m_archive, "/menu/strap/StrapSp.pac", Heaps::MenuResource, 0, 0, 0xFF);
+            m_archive->readFileRequest("/menu/strap/StrapSp.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
             break;
         }
     } else {
-        fn_800151FC(m_archive, "/menu/controller/Controller.pac", Heaps::MenuResource, 0, 0, 0xFF);
+        m_archive->readFileRequest("/menu/controller/Controller.pac", Heaps::MenuResource, 0, false, (Heaps::HeapType)0xFF);
     }
 }
 

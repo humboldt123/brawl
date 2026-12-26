@@ -9,15 +9,6 @@ stEventRuleYoshiEgg::stEventRuleYoshiEgg() : stEventRule(1) {
 
 stEventRuleYoshiEgg::~stEventRuleYoshiEgg() { }
 
-bool stEventRuleYoshiEgg::chechEventRule() {
-    if (m_count >= 2) {
-        unk8 = 7;
-        unkC = 4;
-        return true;
-    }
-    return false;
-}
-
 // TODO: clean up, give variables real names
 namespace jj_25DDC8 {
 struct FnObj27 {
@@ -31,3 +22,11 @@ extern "C" void notifyEventYoshiEgg__19stEventRuleYoshiEggFv(FnObj27 *obj, int d
 }
 }
 
+bool stEventRuleYoshiEgg::chechEventRule() {
+    if (m_count >= 2) {
+        unk8 = 7;
+        unkC = 4;
+        return true;
+    }
+    return false;
+}

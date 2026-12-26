@@ -200,8 +200,9 @@ static UINT16 const hcisu_h2_rcv_event[4] = {
 
 static tHCISU_H2_CB hcisu_h2_cb;
 static tHCISU_USB_CB hcisu_usb_cb;
-static UINT8 hcisu_evt_stack[0x1000];
-static UINT8 hcisu_acl_stack[0x1000];
+// BYTES: the two callbacks that use these only compile to the original null tests when they are declared aligned
+static UINT8 hcisu_evt_stack[0x1000] __attribute__((aligned(32)));
+static UINT8 hcisu_acl_stack[0x1000] __attribute__((aligned(32)));
 
 static int hcisu_usb_dev = -1;
 
@@ -222,12 +223,14 @@ static UINT16 hcisu_h2_receive_msg(UINT16 idx, tHCISU_H2_CB *p_cb)
 {
 	UINT16 count = 0;
 	UINT8 byte;
-	UINT32 len;
+	UINT16 len;
 	BOOLEAN msg_received;
-	UINT16 port = idx + 1;
+	UINT16 port;
 
 	if (p_cb->state != H2_STATE_ACTIVE)
 		return 0;
+
+	port = idx + 1;
 
 	for (;;)
 	{
@@ -285,7 +288,7 @@ static UINT16 hcisu_h2_receive_msg(UINT16 idx, tHCISU_H2_CB *p_cb)
 
 				if (p_cb->rcv_msg_type[idx] == H2_TYPE_ACL)
 				{
-					len = (UINT16)((byte << 8) + p_cb->rcv_last_byte[idx]);
+					len = (len << 8) + p_cb->rcv_last_byte[idx];
 
 					p_cb->p_rcv_msg[idx] = (HC_BT_HDR *)l2cap_link_chk_pkt_start((BT_HDR *)p_cb->p_rcv_msg[idx]);
 
@@ -309,10 +312,9 @@ static UINT16 hcisu_h2_receive_msg(UINT16 idx, tHCISU_H2_CB *p_cb)
 				{
 					GKI_freebuf(p_cb->p_rcv_msg[idx]);
 					p_cb->p_rcv_msg[idx] = NULL;
+					p_cb->rcv_state[idx] = H2_RX_DATA_IGNORE_ST;
 
 					LogMsg_0(HCISU_TRACE_MASK, "HCIS: Invalid length for incoming HCI message.");
-
-					p_cb->rcv_state[idx] = H2_RX_DATA_IGNORE_ST;
 				}
 				else if (len != 0)
 				{
@@ -337,7 +339,7 @@ static UINT16 hcisu_h2_receive_msg(UINT16 idx, tHCISU_H2_CB *p_cb)
 				len = byte;
 
 				if (p_cb->rcv_msg_type[idx] == H2_TYPE_ACL)
-					len = (UINT16)((byte << 8) + p_cb->rcv_last_byte[idx]);
+					len = (len << 8) + p_cb->rcv_last_byte[idx];
 
 				p_cb->rcv_len[idx] = len;
 				p_cb->rcv_state[idx] = H2_RX_DATA_IGNORE_ST;
@@ -539,8 +541,9 @@ static void hcisu_usb_evt_read_cback(int result, void *ctx)
 {
 	HC_BT_HDR *p_buf = ctx;
 	HC_BT_HDR *p_msg;
+	BOOLEAN reading = FALSE; // MATCH-ONLY: a plain FALSE below shares its zero with the null test
 
-	hcisu_usb_cb.reading_evt = 0;
+	hcisu_usb_cb.reading_evt = reading;
 
 	if (hcisu_usb_cb.state != USB_STATE_OPEN)
 	{
@@ -550,7 +553,7 @@ static void hcisu_usb_evt_read_cback(int result, void *ctx)
 		return;
 	}
 
-	if ((UINT32)p_buf != 0)
+	if (p_buf != (void *)0)
 	{
 		if (result <= 0)
 		{
@@ -560,7 +563,7 @@ static void hcisu_usb_evt_read_cback(int result, void *ctx)
 		{
 			p_msg = GKI_getpoolbuf(GKI_POOL_ID_2);
 
-			if (p_msg == NULL)
+			if (!p_msg)
 			{
 				GKI_freebuf(p_buf);
 			}
@@ -584,10 +587,10 @@ static void hcisu_usb_evt_read_cback(int result, void *ctx)
 
 static void hcisu_usb_acl_read_cback(int result, void *ctx)
 {
-	HC_BT_HDR *p_buf = ctx;
 	UINT8 *p_data;
-	HC_BT_HDR *p_msg;
+	HC_BT_HDR *p_buf = ctx;
 	HC_BT_HDR *p_new;
+	HC_BT_HDR *p_msg;
 
 	if (hcisu_usb_cb.state != USB_STATE_OPEN)
 	{
@@ -607,7 +610,7 @@ static void hcisu_usb_acl_read_cback(int result, void *ctx)
 
 		p_msg = GKI_getpoolbuf(GKI_POOL_ID_3);
 
-		if (p_msg == NULL)
+		if (!p_msg)
 		{
 			GKI_freebuf(p_buf);
 		}
@@ -617,7 +620,7 @@ static void hcisu_usb_acl_read_cback(int result, void *ctx)
 
 			p_new = (HC_BT_HDR *)l2cap_link_chk_pkt_start((BT_HDR *)p_msg);
 
-			if (p_new != NULL && l2cap_link_chk_pkt_end())
+			if (p_new != (void *)0 && l2cap_link_chk_pkt_end())
 			{
 				OSSwitchFiberEx(p_new, 0, 0, 0, bta_ci_hci_msg_handler,
 				            hcisu_acl_stack + sizeof hcisu_acl_stack);
@@ -630,20 +633,20 @@ static void hcisu_usb_acl_read_cback(int result, void *ctx)
 	// keep a read posted for the next acl packet
 	do
 	{
-		p_buf = GKI_getpoolbuf(hcisu_usb_cb.pool_acl);
-	} while (p_buf == NULL);
+		p_new = GKI_getpoolbuf(hcisu_usb_cb.pool_acl);
+	} while (!p_new);
 
-	p_buf->event = MSG_HC_TO_STACK_HCI_ACL;
-	p_buf->len = 0;
+	p_new->event = MSG_HC_TO_STACK_HCI_ACL;
+	p_new->len = 0;
 
-	p_data = (UINT8 *)(((UINT32)p_buf + 0x27) & ~0x1f);
-	p_buf->offset = p_data - (UINT8 *)(p_buf + 1);
+	p_data = (UINT8 *)(((UINT32)p_new + 0x27) & ~0x1f);
+	p_new->offset = p_data - (UINT8 *)(p_new + 1);
 
 	if (IUSB_ReadBlkMsgAsync(hcisu_usb_cb.fd, hcisu_usb_cb.ep_bulk_in,
-	                GKI_get_buf_size(p_buf) - 0x28 - p_buf->offset, p_data,
-	                hcisu_usb_acl_read_cback, p_buf) != 0)
+	                GKI_get_buf_size(p_new) - 0x28 - p_new->offset, p_data,
+	                hcisu_usb_acl_read_cback, p_new) != 0)
 	{
-		GKI_freebuf(p_buf);
+		GKI_freebuf(p_new);
 	}
 }
 
@@ -742,7 +745,7 @@ static void hcisu_usb_acl_write_cback(int result, void *ctx)
 static void hcisu_usb_init(tHCISU_USB_ARGS *p_args)
 {
 	int fd;
-	UINT32 vid, pid;
+	UINT32 pid, vid;
 
 	memset(&hcisu_usb_cb, 0, 0x4c);
 
@@ -880,6 +883,9 @@ static UINT16 hcisu_usb_read(UINT8 port, UINT8 *p_data, UINT16 len)
 static UINT16 hcisu_usb_write(int type, UINT8 *p_data, UINT16 len, HC_BT_HDR *p_msg)
 {
 	int ret = 0;
+	HC_BT_HDR *p_acl;
+	UINT8 *p_dst;
+	HC_BT_HDR *p_cmd;
 
 	if (hcisu_usb_cb.state != USB_STATE_OPEN)
 		return 0;
@@ -887,19 +893,15 @@ static UINT16 hcisu_usb_write(int type, UINT8 *p_data, UINT16 len, HC_BT_HDR *p_
 	switch (type)
 	{
 	case 0:
-	{
-		HC_BT_HDR *p_buf;
-		UINT8 *p_dst;
+		p_cmd = GKI_getpoolbuf(hcisu_usb_cb.pool_evt);
 
-		p_buf = GKI_getpoolbuf(hcisu_usb_cb.pool_evt);
-
-		if (p_buf == NULL)
+		if (p_cmd == NULL)
 			return 0;
 
-		p_buf->len = len;
+		p_cmd->len = len;
 
-		p_dst = (UINT8 *)(((UINT32)p_buf + 0x27) & ~0x1f);
-		p_buf->offset = p_dst - (UINT8 *)(p_buf + 1);
+		p_dst = (UINT8 *)(((UINT32)p_cmd + 0x27) & ~0x1f);
+		p_cmd->offset = p_dst - (UINT8 *)(p_cmd + 1);
 
 		memcpy(p_dst, p_data, len);
 
@@ -907,17 +909,17 @@ static UINT16 hcisu_usb_write(int type, UINT8 *p_data, UINT16 len, HC_BT_HDR *p_
 		    && hcisu_usb_cb.cmd_write_q.count == 0)
 		{
 			ret = IUSB_WriteCtrlMsgAsync(hcisu_usb_cb.fd, 0x20, 0, 0, 0, len, p_dst,
-			                  hcisu_usb_cmd_write_cback, p_buf);
+			                  hcisu_usb_cmd_write_cback, p_cmd);
 		}
 		else
 		{
-			GKI_enqueue(&hcisu_usb_cb.cmd_write_q, p_buf);
+			GKI_enqueue(&hcisu_usb_cb.cmd_write_q, p_cmd);
 			return 0;
 		}
 
 		if (ret != 0)
 		{
-			GKI_freebuf(p_buf);
+			GKI_freebuf(p_cmd);
 		}
 		else
 		{
@@ -925,23 +927,18 @@ static UINT16 hcisu_usb_write(int type, UINT8 *p_data, UINT16 len, HC_BT_HDR *p_
 			hcisu_usb_cb.cmd_writing++;
 			GKI_enable();
 		}
-	}
 		break;
 
 	case 2:
-	{
-		HC_BT_HDR *p_buf;
-		UINT8 *p_dst;
+		p_acl = GKI_getpoolbuf(hcisu_usb_cb.pool_acl);
 
-		p_buf = GKI_getpoolbuf(hcisu_usb_cb.pool_acl);
-
-		if (p_buf == NULL)
+		if (p_acl == NULL)
 			return 0;
 
-		p_buf->len = len;
+		p_acl->len = len;
 
-		p_dst = (UINT8 *)(((UINT32)p_buf + 0x27) & ~0x1f);
-		p_buf->offset = p_dst - (UINT8 *)(p_buf + 1);
+		p_dst = (UINT8 *)(((UINT32)p_acl + 0x27) & ~0x1f);
+		p_acl->offset = p_dst - (UINT8 *)(p_acl + 1);
 
 		memcpy(p_dst, p_data, len);
 
@@ -949,17 +946,17 @@ static UINT16 hcisu_usb_write(int type, UINT8 *p_data, UINT16 len, HC_BT_HDR *p_
 		    && hcisu_usb_cb.acl_write_q.count == 0)
 		{
 			ret = IUSB_WriteBlkMsgAsync(hcisu_usb_cb.fd, hcisu_usb_cb.ep_bulk_out, len, p_dst,
-			                  hcisu_usb_acl_write_cback, p_buf);
+			                  hcisu_usb_acl_write_cback, p_acl);
 		}
 		else
 		{
-			GKI_enqueue(&hcisu_usb_cb.acl_write_q, p_buf);
+			GKI_enqueue(&hcisu_usb_cb.acl_write_q, p_acl);
 			return 0;
 		}
 
 		if (ret != 0)
 		{
-			GKI_freebuf(p_buf);
+			GKI_freebuf(p_acl);
 		}
 		else
 		{
@@ -967,7 +964,6 @@ static UINT16 hcisu_usb_write(int type, UINT8 *p_data, UINT16 len, HC_BT_HDR *p_
 			hcisu_usb_cb.acl_writing++;
 			GKI_enable();
 		}
-	}
 		break;
 
 	case 3:

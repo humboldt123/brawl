@@ -1,11 +1,15 @@
 // Ivysaur (PokeFushigisou), the second Pokemon of the Pokemon Trainer: the fighter class, the pools of Razor Leaf, Bullet
 // Seed and the vine, and the vine grab. The builder instances it shares with PokeLizardon live in that unit (the first of
 // the REL).
+#define FT_POOL_ROOT_NONPOLYMORPHIC
 #define SO_ARRAY_SPLIT_VECTOR_CTOR
 #define FT_POKEFUSHIGISOU_ARTICLE_POOLS
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
 #include <ft/builder/ft_dol_array_list.h>
+// The 283-entry command list and the 8-entry hit part list are sora_melee instances (declared here, so no other unit is affected).
+FT_DOL_ARRAY_VECTOR(ftAnimCmdConvPtr, 283);
+FT_DOL_ARRAY_VECTOR(soCollisionHitPart, 8);
 #include <ft/ft_class_info_impl.h>
 #include <ft/poke/ft_poke_fushigisou.h>
 #include <ft/poke/ft_poke_fushigisou_extend_param_accesser.h>
@@ -59,7 +63,7 @@ ftPokeFushigisou::ftPokeFushigisou(s32 entryId,
 }
 
 void ftPokeFushigisou::onActivate() {
-    fn_27_368988(&m_stamina, fn_27_112BEC(getOwner()));
+    m_stamina.activate(fn_27_112BEC(getOwner()));
     m_eventManage.activate();
 }
 
@@ -72,7 +76,7 @@ void ftPokeFushigisou::onStart(int startKind) {
     Fighter::onStart(startKind);
     m_eventManage.notifyEventPokemonStart(m_taskId);
     if (startKind != 6 && startKind != 7) {
-        fn_27_3689A4(&m_stamina);
+        m_stamina.initStamina();
     }
     float stamina = m_stamina.unkC;
     acc->getWorkManageModule().setFloat(stamina, 0x11000013);
@@ -100,14 +104,14 @@ void ftPokeFushigisou::notifyEventStopRumble(int kind) {
 }
 
 void ftPokeFushigisou::onDeadEnd() {
-    fn_27_368AE8(&m_stamina);
+    m_stamina.incStaminaDead();
     Fighter::onDeadEnd();
 }
 
 void ftPokeFushigisou::processUpdate() {
     Fighter::processUpdate();
     if (soSlow::getInstance()->isEstimate() == true) {
-        fn_27_368B30(&m_stamina);
+        m_stamina.update();
     }
 }
 
@@ -129,7 +133,7 @@ void ftPokeFushigisou::notifyEventChangeStatus(int statusKind, int prevStatusKin
     case 0x24: case 0x25: case 0x26: case 0x27: case 0x28: case 0x29: case 0x2a:
     case 0x2d: case 0x30: case 0x33:
     case 0x112: case 0x113: case 0x114:
-        fn_27_368AAC(&m_stamina);
+        m_stamina.decStaminaAttack();
         // HYPOTHESIS: 0x112 starts the vine grab, which begins a new shared log group.
         if (statusKind == 0x112) {
             m_logGroupShare.reset();
@@ -230,15 +234,12 @@ bool ftPokeFushigisou::activeArticle(wnPokeFushigisouLeafCutter* weapon, soModul
     return false;
 }
 
-// HYPOTHESIS: parameter types of the sora_melee transactor helper (unnamed there).
-extern "C" bool fn_27_36E158(ftPokeFushigisouTransactor* transactor, wnPokeFushigisouSeed* weapon, soModuleAccesser* acc, int unk);
-
 // BYTES: the native function addresses the local static's guard, object and destructor registration separately
 // instead of from one pooled BSS base (same as PokeLizardon's transactor).
 #pragma pool_data off
 bool ftPokeFushigisou::activeArticle(wnPokeFushigisouSeed* weapon, soModuleAccesser* acc) {
     static ftPokeFushigisouTransactor instance;
-    return fn_27_36E158(&instance, weapon, acc, 0);
+    return instance.activeArticle1(weapon, acc, 0);
 }
 #pragma pool_data reset
 
@@ -249,7 +250,7 @@ bool ftPokeFushigisou::activeArticle(wnPokeFushigisouVine* weapon, soModuleAcces
     float lr = acc->getPostureModule().getLr();
     int statusKind = acc->getStatusModule().getStatusKind();
     soResourceModule& resource = acc->getResourceModule();
-    int taskId = owner.m_taskId;
+    const int& taskId = (int)owner.m_taskId;
     weapon->activate(taskId, resource.getResourceIdAccesser()->getMdlResId(),
                      resource.getResourceIdAccesser()->getTexResId(), 1, 0,
                      owner.getOwner()->getTeam(), &pos, lr, statusKind == 0x114);

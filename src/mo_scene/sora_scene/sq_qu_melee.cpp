@@ -192,7 +192,7 @@ void gmSetRuleToGlobalModeMelee__17gmGlobalModeMeleeFv(void*);
 void fn_80055760(u16,u8);
 u8* gmGetItemSwitchData_NormalStage__Fi(u16);
 void fn_8010F960(u16,void*,void*,int);
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int);
 s8 getFighterColorFileNo__6muMenuFii(int,int);
 }
 struct Flags { u8 pad[8]; u8 mode:6, low:2; u8 rule:3, count:3, rest:2; };
@@ -224,7 +224,7 @@ extern "C" void fn_1_24860(void*, s32 arg) {
    dst[0x99]=src[0xb9];
    dst[0xa3]=src[0xc3];
    u8 tmp=src[0xbd];
-   int m=exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+   int m=exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
    s8 v;
    if(m==0x28) v=0; else v=getFighterColorFileNo__6muMenuFii(m,tmp);
    dst[0x9d]=v;

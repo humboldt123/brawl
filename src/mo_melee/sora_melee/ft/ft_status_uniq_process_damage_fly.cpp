@@ -39,6 +39,14 @@ static inline float calcLength(const Vec2f& v) {
     return calcLength(v.m_x * v.m_x + v.m_y * v.m_y);
 }
 
+static inline Vec3f cross(const Vec3f& a, const Vec3f& b) {
+    Vec3f out;
+    out.m_x = a.m_y * b.m_z - a.m_z * b.m_y;
+    out.m_y = a.m_z * b.m_x - a.m_x * b.m_z;
+    out.m_z = a.m_x * b.m_y - a.m_y * b.m_x;
+    return out;
+}
+
 ftStatusUniqProcessDamageFly g_ftStatusUniqProcessDamageFly;
 
 void ftStatusUniqProcessDamageFly::setDamageCamera(soModuleAccesser* moduleAccesser) {
@@ -132,25 +140,18 @@ void ftStatusUniqProcessDamageFly::correctDamageVector(soModuleAccesser* moduleA
     }
     soDamageLog* damageLog = moduleAccesser->getDamageModule().getDamageLog();
     float limit = soValueAccesser::getConstantFloat(moduleAccesser, 0xcda, 0);
-    if (!(atan2f(__fabs(velocity.m_y), __fabs(velocity.m_x)) > limit)) {
+    if (!((float)atan2((float)__fabs(velocity.m_y), (float)__fabs(velocity.m_x)) > limit)) {
         return;
     }
-    float angle = atan2(velocity.m_y, velocity.m_x);
-    Vec3f stick(stickX, stickY, 0.0f);
-    Vec3f cross;
-    cross.m_x = velocity.m_y * stick.m_z - velocity.m_z * stick.m_y;
-    cross.m_y = velocity.m_z * stick.m_x - velocity.m_x * stick.m_z;
-    cross.m_z = velocity.m_x * stick.m_y - velocity.m_y * stick.m_x;
-    float perpendicular = (float)__fabs(cross.m_z) / length;
-    if (cross.m_z < 0.0f) {
+    float angle = atan2f(velocity.m_y, velocity.m_x);
+    float perpendicular = (float)__fabs(velocity.m_y * stickX + -velocity.m_x * stickY) / length;
+    Vec3f normalCross = cross(velocity, Vec3f(stickX, stickY, 0.0f));
+    if (normalCross.m_z < 0.0f) {
         perpendicular = -perpendicular;
     }
     angle = angle + limit * perpendicular;
-    Vec2f result;
-    result.m_y = length * (float)sin(angle);
-    result.m_x = length * (float)cos(angle);
-    normal.m_speed.m_x = result.m_x;
-    normal.m_speed.m_y = result.m_y;
+    Vec2f result(length * (float)cos(angle), length * (float)sin(angle));
+    normal.m_speed = result;
 }
 
 void ftStatusUniqProcessDamageFly::execNormalDamage(soModuleAccesser* moduleAccesser) {
@@ -209,13 +210,9 @@ void ftStatusUniqProcessDamageFly::checkAttack(soModuleAccesser* moduleAccesser,
         float myWeight = soValueAccesser::getConstantFloat(moduleAccesser, 0xbe1, 0);
         float ratio = myWeight / (myWeight + soExternalValueAccesser::getConstantFloat(other, 0xbe1));
         float t = 0.5f + (ratio - 0.5f) * soValueAccesser::getConstantFloat(moduleAccesser, 0xcef, 0);
-        Vec2f share = own * t;
-        Vec3f share3(share.m_x, share.m_y, 0.0f);
+        Vec3f share3(own * t, 0.0f);
         soExternalValueAccesser::getKineticModule(other)->addSpeedOutside(soKineticEnergy::Outside_Damage_Reserved, &share3);
-        Vec2f remain = own * (1.0f - t);
-        Vec2f result = speed - remain;
-        normal->m_speed.m_x = result.m_x;
-        normal->m_speed.m_y = result.m_y;
+        normal->m_speed = speed - own * (1.0f - t);
     }
 }
 

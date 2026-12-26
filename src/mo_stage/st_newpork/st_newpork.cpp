@@ -1,4 +1,5 @@
 #define GR_MADEIN_NAMED_FLAGS // BYTES: the stage sets the hit category through the single flag bits (an or on the flag byte)
+#define MT_VEC3F_ADD_NATIVE_ORDER_Z_FIRST // BYTES: the sum in the Chimera's flight stays in the right operand registers (mt_vector.h)
 #include <ai/ai_mgr.h>
 #include <cm/cm_subject.h>
 #include <ec/ec_mgr.h>
@@ -25,78 +26,34 @@
 #include <st_newpork/st_newpork.h>
 
 // Unnamed helpers of other units that the stage calls directly.
-// Matrix::normalize / setRotateX / setRotateY / rotZ
+// Matrix::normalize / rotZ
 extern "C" void fn_8003E5B4(Matrix* matrix);
 extern "C" void fn_8003EBF4(Matrix* matrix, float angle);
-// cmSubject::clear() / setPos(Vec3f*)
-// efScreen::cancelFill(frames, handle)
 // TODO: clean up: the screen fill handles are kept as u8 here (efScreen::cancelFill takes an efScreenHandle*).
-// efScreen::requestFlash(frames, int, u8, u32, GXColor*)
-extern "C" int requestFlash__8efScreenFfiUcUlP8_GXColor(efScreen* screen, float frames, int a, u8 b, u32 c, GXColor* color);
 
-// The stage's constants: the "no tag" value the coroutine states start with, followed by the tuning values of the three
-// hazards (in frames unless noted). HYPOTHESIS: only the use of each value is known.
-struct stNewporkStatics {
-    int m_noTag;
-    float m_param[19];
-};
+// The tuning values of the three hazards (in frames unless noted). HYPOTHESIS: only the use of each value is known.
 // m_param[0]  plank strength            m_param[1]  plank damage scale       m_param[2]  (unused)
 // m_param[5]  plank gone for            m_param[6]  plank blinks for         m_param[7]  limousine first wait
 // m_param[8]/[9] limousine wait range   m_param[10] limousine speed          m_param[12] Chimera first wait
 // m_param[13]/[14] Chimera wait range   m_param[15] Chimera chance to show   m_param[17] Chimera stays
 // m_param[18] Chimera wait after it left
-static stNewporkStatics sStatics = {
-    0,
-    {6.0f, 0.1f, 2.0f, 60.0f, 0.5f, 1200.0f, 120.0f, 900.0f, 300.0f, 1200.0f, 0.7f, 0.35f, 1200.0f, 1800.0f, 2700.0f,
-     0.5f, 0.3f, 900.0f, 3600.0f},
+static float sParam[19] = {
+    6.0f, 0.1f, 2.0f, 60.0f, 0.5f, 1200.0f, 120.0f, 900.0f, 300.0f, 1200.0f, 0.7f, 0.35f, 1200.0f, 1800.0f, 2700.0f,
+    0.5f, 0.3f, 900.0f, 3600.0f,
 };
-
-inline stNewporkSeq::stNewporkSeq() : m_tag(sStatics.m_noTag), m_line(0) { }
 
 // HYPOTHESIS: the stage's three coroutines are hand-written state machines in the binary: every resume point saves a
 // marker and the number of its source line in the sequence, and the dispatch is a switch over those numbers. The
 // numbers below are the original line numbers (they only have to be unique), kept so that the cases can be compared
-// with the binary. Each resume point has a static marker of its own whose value is always 1.
+// with the binary. The marker is always 1; it is passed by reference, so every resume point has its own copy in .data.
 #define NEWPORK_SAVE(seq, lineNumber)                       \
     do {                                                    \
-        static int sTag = 1;                                \
-        (seq) = stNewporkSeq(sTag, (lineNumber));           \
+        (seq) = stNewporkSeq(1, (lineNumber));              \
     } while (0)
 
-// HYPOTHESIS: the 3 bits at the top of the word at cmSubject+8 are a mode that the stage sets to 1 while the subject
-// follows the Chimera and clears (together with the next 3 bits) when the Chimera shows up.
-struct newporkSubjectBits {
-    u32 mode : 3;
-    u32 rest : 29;
-};
-static inline void newporkEnableSubject(cmSubject* subject) {
-    reinterpret_cast<newporkSubjectBits*>(reinterpret_cast<u8*>(subject) + 8)->mode = 1;
-}
-static inline void newporkDisableSubject(cmSubject* subject) {
-    u32* word = reinterpret_cast<u32*>(reinterpret_cast<u8*>(subject) + 8);
-    *word = *word & 0x03FFFFFF;
-}
-
-// MATCH-ONLY: passing the offset by value reproduces the original's temporary copies (same idiom as grGreenhillBreak).
-static inline void newporkAssignVec2f(Vec2f& dst, Vec2f src) {
-    dst = src;
-}
-
-// Registers sound effect number `slot` of a ground: played at once, at the ground's origin, without a repeat.
-#define NEWPORK_SOUND(slot, soundId)                                      \
-    m_soundEffects[slot].m_id = (soundId);                                \
-    m_soundEffects[slot].m_repeatFrame = 0;                               \
-    m_soundEffects[slot].m_nodeIndex = 0;                                 \
-    m_soundEffects[slot].m_endFrame = 0;                                  \
-    newporkAssignVec2f(m_soundEffects[slot].m_offsetPos, Vec2f(0.0f, 0.0f))
-
-// True when a fighter stands in the area.
-static inline bool newporkIsAnyPlayerIn(grPlayerAreaCheck* area) {
-    bool found = false;
-    for (int i = 0; i < 4; i++) {
-        found = found | area->m_playerChecks[i];
-    }
-    return found;
+// True when the fighter with the given number stands in the area.
+static inline bool newporkIsAnyPlayerIn(grPlayerAreaCheck* area, int player) {
+    return area->m_playerChecks[player];
 }
 
 stClassInfoImpl<Stages::NewPork, stNewpork> stNewpork::bss_loc_14;
@@ -162,7 +119,7 @@ bool stNewpork::loading() {
 
 void stNewpork::createObj() {
     testStageParamInit(m_fileData, 10);
-    m_param = sStatics.m_param;
+    m_param = sParam;
 
     m_chikei = grNewpork::create(grNewpork::Part_Chikei, "", "grNewporkChikei");
     if (m_chikei != NULL) {
@@ -295,7 +252,7 @@ void stNewpork::createObj() {
             u32 jointNum = collision->m_jointLen;
             for (u32 i = 0; i != jointNum; i++) {
                 grCollisionJoint* joint = collision->getJoint(i);
-                if (joint != NULL && joint->m_ground == m_chikei && joint->m_nodeIndex == plankNode) {
+                if (joint != NULL && joint->m_ground == m_chikei && plankNode == joint->m_nodeIndex) {
                     m_plankJoint = joint;
                     break;
                 }
@@ -317,16 +274,13 @@ void stNewpork::createObj() {
     initPosPokeTrainer(1, 0);
     createObjPokeTrainer(m_fileData, 101, "PokeTrainer00", m_pokeTrainerPos, NULL);
 
-    m_seqPlank.m_tag = sStatics.m_noTag;
-    m_seqPlank.m_line = 0;
-    m_seqLimousine.m_tag = sStatics.m_noTag;
-    m_seqLimousine.m_line = 0;
-    m_seqChimera.m_tag = sStatics.m_noTag;
-    m_seqChimera.m_line = 0;
+    m_seqPlank = stNewporkSeq();
+    m_seqLimousine = stNewporkSeq();
+    m_seqChimera = stNewporkSeq();
 }
 
 void stNewpork::update(float deltaFrame) {
-    g_aiMgr->delDangerZone(0);
+    g_aiMgr->clearDangerZone(0);
 
     if (m_chikei != NULL && m_viking != NULL) {
         Matrix vikingMtx(true);
@@ -371,8 +325,7 @@ void stNewpork::update(float deltaFrame) {
                 m_kowareIta->clearHit();
                 Matrix modelMtx(true);
                 m_kowareIta->getNodeMatrix(&modelMtx, 0, m_nodeKowareItaModel);
-                Vec3f hitPos;
-                modelMtx.getPosition(&hitPos);
+                Vec3f hitPos = modelMtx.getTranslation();
                 if (m_plankTimer <= 0.0f) {
                     m_kowareIta->seBreakKowareita();
                     g_ecMgr->setEffect(ef_ptc_stg_newpork_kowareyuka_hakai, &hitPos);
@@ -384,7 +337,8 @@ void stNewpork::update(float deltaFrame) {
                     if (m_plankHitCooldown <= 0.0f) {
                         m_kowareIta->seSandKowareita();
                         g_ecMgr->setEffect(ef_ptc_stg_newpork_kowareyuka_damage, &hitPos);
-                        m_plankHitCooldown = 80.0f + 40.0f * randf();
+                        float rnd = 40.0f * randf();
+                        m_plankHitCooldown = 80.0f + rnd;
                     }
                     goto plankHold;
                 }
@@ -512,6 +466,7 @@ plankEnd:
                 Matrix attachMtx(true);
                 m_limousineMove->getNodeMatrix(&attachMtx, 0, m_nodeLimousineAttach);
                 m_limousineActive->setMatrix(&attachMtx, true);
+                Vec3f attachPos = attachMtx.getTranslation(); // BYTES: the original reads the position too and never uses it.
                 NEWPORK_SAVE(m_seqLimousine, 0x298);
                 goto limousineEnd;
             }
@@ -538,11 +493,17 @@ limousineEnd:
     // the Chimera would walk through the hole.
     if (m_chimera != NULL) {
         bool following = false;
+        gfModelAnimation* anim; // MATCH-ONLY: the states share one pointer (only the attack below has its own).
         if (m_chimeraReady) {
             m_chimera->getNodeMatrix(&m_chimeraMtx, 0, m_nodeChimeraCtrl);
-            m_chimeraPos.m_y = m_chimeraMtx(1, 3);
-            m_chimeraPos.m_x = m_chimeraMtx(0, 3);
-            m_chimeraPos.m_z = m_chimeraMtx(2, 3);
+            { // MATCH-ONLY: the position is read back to front before it is stored (the flight below does the same).
+                float z = m_chimeraMtx(2, 3);
+                float y = m_chimeraMtx(1, 3);
+                float x = m_chimeraMtx(0, 3);
+                m_chimeraPos.m_x = x;
+                m_chimeraPos.m_y = y;
+                m_chimeraPos.m_z = z;
+            }
             Matrix headMtx(true);
             m_chimera->getNodeMatrix(&headMtx, 0, m_nodeChimeraHead);
             fn_8003E5B4(&headMtx);
@@ -552,13 +513,19 @@ limousineEnd:
             Vec3f backPos(0.0f, 3.0f, -8.0f);
             headMtx.mulPos(&backPos, &backPos);
             m_chimeraArea2->setPos(&backPos);
-            m_subject.setPos(&m_chimeraPos);
             following = true;
+            m_subject.setPos(&m_chimeraPos);
         }
         if (m_chimera->m_isVisible) {
+            // The CPU fighters keep away from the Chimera.
             Vec2f zoneMin(m_chimeraPos.m_x, m_chimeraPos.m_y);
-            zoneMin -= Vec2f(55.0f, 20.0f);
-            Vec2f zoneMax = Vec2f(m_chimeraPos.m_x, m_chimeraPos.m_y) + Vec2f(55.0f, 40.0f);
+            Vec2f zoneMax(m_chimeraPos.m_x, m_chimeraPos.m_y);
+            Vec2f lowSize(55.0f, 20.0f);
+            zoneMin.m_x -= lowSize.m_x;
+            zoneMin.m_y -= lowSize.m_y;
+            Vec2f highSize(55.0f, 40.0f);
+            zoneMax.m_x += highSize.m_x;
+            zoneMax.m_y += highSize.m_y;
             g_aiMgr->setDangerZone(&zoneMin, &zoneMax, -1, false, false);
         }
         switch (m_seqChimera.m_line) {
@@ -569,8 +536,8 @@ limousineEnd:
                 m_chimeraMotion = 0;
                 m_areaCooldown = 0.0f;
                 m_areaCooldown2 = 0.0f;
-                newporkEnableSubject(&m_subject);
                 m_chimeraWait = m_param[12];
+                m_subject.m_state = 1;
                 goto chimeraWaitReport;
             chimeraFixedWait: {
                 float fixedWait = m_param[18];
@@ -593,7 +560,7 @@ limousineEnd:
             }
             chimeraWaitReport:
                 OSReport("UltimateChimeraWaitTime: random %d\n", (int)m_chimeraWait);
-                newporkEnableSubject(&m_subject);
+                m_subject.m_state = 1;
                 goto chimeraChance;
             chimeraChanceTick:
                 m_chimeraWait -= deltaFrame;
@@ -604,9 +571,14 @@ limousineEnd:
                 if (0.0f < m_chimeraWait) {
                     goto chimeraChanceTick;
                 }
-                if (m_param[15] >= 1.0f * randf()) {
-                    OSReport("UltimateChimeraWaitTime: Put\n");
-                    goto chimeraAppear;
+                {
+                    float rnd = randf();
+                    float range = 1.0f;
+                    rnd = range * rnd;
+                    if (m_param[15] >= rnd) {
+                        OSReport("UltimateChimeraWaitTime: Put\n");
+                        goto chimeraAppear;
+                    }
                 }
                 OSReport("UltimateChimeraWaitTime: Wait Again\n");
                 goto chimeraRandomWait;
@@ -624,7 +596,7 @@ limousineEnd:
                 m_chimera->setSleepAttack(true);
                 m_chimeraAttack->startEntityAutoLoop();
                 m_chimeraAttack->setSleepAttack(true);
-                gfModelAnimation* anim = m_chimera->m_modelAnims[0];
+                anim = m_chimera->m_modelAnims[0];
                 if (anim != NULL) {
                     float lastFrame = (float)anim->getFrameCount() - 1.0f;
                     anim->setFrame((float)floor(lastFrame * randf()));
@@ -640,7 +612,7 @@ limousineEnd:
             case 0x333: {
                 m_chimera->seEntryUltimateChimera();
                 g_ecMgr->setEffect(ef_ptc_stg_newpork_syutugen, &m_chimeraPos);
-                gfModelAnimation* anim = m_chimera->m_modelAnims[0];
+                anim = m_chimera->m_modelAnims[0];
                 if (anim != NULL) {
                     m_chimeraFrame = anim->getFrame();
                 }
@@ -651,10 +623,13 @@ limousineEnd:
                 m_chimeraAttack->startEntity();
                 m_chimeraAttack->setSleepAttack(true);
                 m_chimeraAttack->setMatrix(&m_chimeraMtx, true);
-                GXColor fill = nw4r::ut::Color(0, 0, 0, 0x70);
                 m_chimeraReady = false;
-                newporkDisableSubject(&m_subject);
-                m_screenFill = (u32)g_efScreen->requestFill(60.0f, 0, 0xFF, &fill) >> 24;
+                m_subject.m_state = 0;
+                m_subject.m_stateB = 0;
+                GXColor black;
+                black.r = black.g = black.b = 0;
+                black.a = 0x70;
+                m_screenFill = (u32)g_efScreen->requestFill(60.0f, 0, 0xFF, &nw4r::ut::Color(black)) >> 24;
                 NEWPORK_SAVE(m_seqChimera, 0x353);
                 goto chimeraEnd;
             }
@@ -663,8 +638,8 @@ limousineEnd:
                 goto chimeraEnd;
             case 0x354:
             case 0x35b: {
-                gfModelAnimation* waitAnim = m_chimera->m_modelAnims[0];
-                if (waitAnim != NULL && !(waitAnim->getFrame() >= (float)waitAnim->getFrameCount())) {
+                anim = m_chimera->m_modelAnims[0];
+                if (anim != NULL && !(anim->getFrame() >= (float)anim->getFrameCount())) {
                     NEWPORK_SAVE(m_seqChimera, 0x35b);
                     goto chimeraEnd;
                 }
@@ -674,7 +649,7 @@ limousineEnd:
                     m_chimera->setSleepAttack(true);
                     m_chimeraAttack->startEntityAutoLoop();
                     m_chimeraAttack->setSleepAttack(true);
-                    gfModelAnimation* anim = m_chimera->m_modelAnims[0];
+                    anim = m_chimera->m_modelAnims[0];
                     if (anim != NULL) {
                         anim->setFrame(m_chimeraFrame);
                     }
@@ -692,12 +667,13 @@ limousineEnd:
                     goto chimeraLeave;
                 }
                 if (m_chimeraReady) {
-                    gfModelAnimation* anim = m_chimera->m_modelAnims[0];
+                    anim = m_chimera->m_modelAnims[0];
                     if (anim != NULL) {
-                        m_chimera->playSeSeq(anim->getFrame(), m_chimeraMotion);
+                        float seFrame = anim->getFrame();
+                        m_chimera->playSeSeq(seFrame, m_chimeraMotion);
                         if (m_chimeraMotion == 1 && m_plankBroken) {
-                            float frame = anim->getFrame();
-                            m_chimeraFrame = frame;
+                            m_chimeraFrame = anim->getFrame();
+                            float frame = m_chimeraFrame;
                             if (320.0f == (float)floor(frame)) {
                                 m_chimeraMotion = 3;
                                 m_chimera->setMotion(3);
@@ -729,13 +705,17 @@ limousineEnd:
                     bool inFront = false;
                     bool inBack = false;
                     if (m_areaCooldown <= 0.0f) {
-                        inFront = newporkIsAnyPlayerIn(m_chimeraArea);
+                        for (int i = 0; i < 4; i++) {
+                            inFront = inFront | newporkIsAnyPlayerIn(m_chimeraArea, i);
+                        }
                     } else {
                         m_areaCooldown -= deltaFrame;
                     }
                     if (!inFront) {
                         if (m_areaCooldown2 <= 0.0f) {
-                            inFront = newporkIsAnyPlayerIn(m_chimeraArea2);
+                            for (int i = 0; i < 4; i++) {
+                                inFront = inFront | newporkIsAnyPlayerIn(m_chimeraArea2, i);
+                            }
                             inBack = inFront;
                         } else {
                             m_areaCooldown2 -= deltaFrame;
@@ -752,7 +732,7 @@ limousineEnd:
                             m_areaCooldown = 60.0f;
                             m_areaCooldown2 = 0.0f;
                         }
-                        gfModelAnimation* anim = m_chimera->m_modelAnims[0];
+                        anim = m_chimera->m_modelAnims[0];
                         if (anim != NULL) {
                             m_chimeraFrame = anim->getFrame();
                         }
@@ -793,8 +773,8 @@ limousineEnd:
                     }
                     float frame = anim->getFrame();
                     float windowStart = 1.0f + 0.5f * (float)anim->getFrameCount();
-                    bool sleep = false;
                     float windowEnd = 0.9f * (float)anim->getFrameCount();
+                    bool sleep = false;
                     if (frame < windowStart || windowEnd < frame) {
                         sleep = true;
                     }
@@ -808,8 +788,8 @@ limousineEnd:
                     if (m_chimera->isAttackSlotHit(slot)) {
                         m_chimeraHit = true;
                         OSReport("UltimateChimeraReadFlush!!!\n");
-                        GXColor flash = {0xFF, 0, 0, 0};
-                        requestFlash__8efScreenFfiUcUlP8_GXColor(g_efScreen, 25.0f, 0, 0x80, 3, &flash);
+                        GXColor flash = {0xFF, 0, 0, 0x30};
+                        g_efScreen->requestFlash(25.0f, 0, 0x80, 3, &flash);
                         break;
                     }
                 }
@@ -852,7 +832,7 @@ limousineEnd:
                 m_chimera->setSleepAttack(true);
                 m_chimeraAttack->startEntity();
                 m_chimeraAttack->setSleepAttack(true);
-                gfModelAnimation* anim = m_chimera->m_modelAnims[0];
+                anim = m_chimera->m_modelAnims[0];
                 if (anim != NULL) {
                     anim->setFrame(m_chimeraFrame);
                 }
@@ -887,7 +867,7 @@ limousineEnd:
             case 0x477: {
                 m_chimera->endEntity();
                 m_chimeraAttack->endEntity();
-                newporkEnableSubject(&m_subject);
+                m_subject.m_state = 1;
                 u8 fillHandle = m_screenFill;
                 g_efScreen->cancelFill(reinterpret_cast<efScreenHandle*>(&fillHandle), 60.0f);
                 goto chimeraFixedWait;
@@ -917,8 +897,15 @@ limousineEnd:
                 fn_8003EBF4(&spin, 0.003141593f * deltaFrame);
                 m_chimeraMtx.mul(&spin, &m_chimeraMtx);
                 m_chimeraSpeed.m_y -= 0.0392f * deltaFrame;
-                m_chimeraMtx.getPosition(&m_chimeraPos);
-                m_chimeraPos += m_chimeraSpeed;
+                {
+                    float z = m_chimeraMtx(2, 3);
+                    float y = m_chimeraMtx(1, 3);
+                    float x = m_chimeraMtx(0, 3);
+                    m_chimeraPos.m_x = x;
+                    m_chimeraPos.m_y = y;
+                    m_chimeraPos.m_z = z;
+                }
+                Vec3fAdd(&m_chimeraPos, &m_chimeraPos, &m_chimeraSpeed);
                 m_chimeraMtx(0, 3) = m_chimeraPos.m_x;
                 m_chimeraMtx(1, 3) = m_chimeraPos.m_y;
                 m_chimeraMtx(2, 3) = m_chimeraPos.m_z;
@@ -1002,13 +989,13 @@ void grNewpork::thisIsUltimateChimera(float size, Vec3f* offset, u32 nodeIndex, 
     setSleepAttack(true);
     if (withSounds) {
         createSoundWork(7, 1);
-        NEWPORK_SOUND(0, snd_se_stage_Newpork_chimera_piki);
-        NEWPORK_SOUND(1, snd_se_stage_Newpork_chimera_screem);
-        NEWPORK_SOUND(2, snd_se_stage_Newpork_chimera_step_01);
-        NEWPORK_SOUND(3, snd_se_stage_Newpork_chimera_step_02);
-        NEWPORK_SOUND(4, snd_se_stage_Newpork_chimera_attack);
-        NEWPORK_SOUND(5, snd_se_stage_Newpork_enter);
-        NEWPORK_SOUND(6, snd_se_stage_Newpork_vanish);
+        setGimmickSoundID(0, snd_se_stage_Newpork_chimera_piki, 0);
+        setGimmickSoundID(1, snd_se_stage_Newpork_chimera_screem, 0);
+        setGimmickSoundID(2, snd_se_stage_Newpork_chimera_step_01, 0);
+        setGimmickSoundID(3, snd_se_stage_Newpork_chimera_step_02, 0);
+        setGimmickSoundID(4, snd_se_stage_Newpork_chimera_attack, 0);
+        setGimmickSoundID(5, snd_se_stage_Newpork_enter, 0);
+        setGimmickSoundID(6, snd_se_stage_Newpork_vanish, 0);
         createSeSeqWork(4);
         registSeSeq(0, reinterpret_cast<SeSeq*>(sStepsA), 26);
         registSeSeq(1, reinterpret_cast<SeSeq*>(sStepsB), 34);
@@ -1039,10 +1026,10 @@ void grNewpork::seAttackStopUltimateChimera() {
 
 void grNewpork::thisIsKowareita() {
     createSoundWork(4, 1);
-    NEWPORK_SOUND(0, snd_se_stage_Newpork_boad_hit_01);
-    NEWPORK_SOUND(1, snd_se_stage_Newpork_boad_hit_02);
-    NEWPORK_SOUND(2, snd_se_stage_Newpork_boad_sand);
-    NEWPORK_SOUND(3, snd_se_stage_Newpork_boad_break);
+    setGimmickSoundID(0, snd_se_stage_Newpork_boad_hit_01, 0);
+    setGimmickSoundID(1, snd_se_stage_Newpork_boad_hit_02, 0);
+    setGimmickSoundID(2, snd_se_stage_Newpork_boad_sand, 0);
+    setGimmickSoundID(3, snd_se_stage_Newpork_boad_break, 0);
 }
 
 void grNewpork::seHitKowareita() {
@@ -1059,7 +1046,7 @@ void grNewpork::seBreakKowareita() {
 
 void grNewpork::thisIsLimousine() {
     createSoundWork(1, 1);
-    NEWPORK_SOUND(0, snd_se_stage_Newpork_limousin);
+    setGimmickSoundID(0, snd_se_stage_Newpork_limousin, 0);
 }
 
 void grNewpork::seMoveLimousine() {

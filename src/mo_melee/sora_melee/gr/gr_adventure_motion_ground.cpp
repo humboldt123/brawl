@@ -33,7 +33,7 @@ grAdventureMotionGround::grAdventureMotionGround(const char* taskName) : grYakum
 
 grAdventureMotionGround::~grAdventureMotionGround() { }
 
-inline void setSoundEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset) {
+inline void setSoundEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset = Vec2f(0.0f, 0.0f)) {
     if (data->m_id > 0) {
         gimmick->m_soundEffects[index].m_id = data->m_id;
         gimmick->m_soundEffects[index].m_repeatFrame = data->m_repeatFrame;
@@ -44,7 +44,7 @@ inline void setSoundEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionG
     }
 }
 
-inline void setEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset, float scale) {
+inline void setEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset = Vec2f(0.0f, 0.0f), float scale = 1.0f) {
     if (data->m_id > 0) {
         gimmick->m_effects[index].m_id = data->m_id;
         gimmick->m_effects[index].m_repeatFrame = data->m_repeatFrame;
@@ -59,7 +59,7 @@ inline void setEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGround
     }
 }
 
-inline void setEndEffectInfo(grGimmick* gimmick, u32 index, int id, Vec2f offset, float scale) {
+inline void setEndEffectInfo(grGimmick* gimmick, u32 index, int id, Vec2f offset = Vec2f(0.0f, 0.0f), float scale = 1.0f) {
     if (id > 0) {
         gimmick->m_effects[index].m_id = id;
         gimmick->m_effects[index].m_repeatFrame = 0;
@@ -81,24 +81,24 @@ void grAdventureMotionGround::startup(gfArchive* data, u32 unk1, gfSceneRoot::La
     createEffectWork(11);
     for (u32 i = 0; i < 3; i++) {
         if (m_data->m_defaultSE[i].m_id > 0) {
-            setSoundEffectInfo(this, i, &m_data->m_defaultSE[i], Vec2f(0.0f, 0.0f));
+            setSoundEffectInfo(this, i, &m_data->m_defaultSE[i]);
         }
         if (m_data->m_endSE[i].m_id > 0) {
-            setSoundEffectInfo(this, i + 8, &m_data->m_endSE[i], Vec2f(0.0f, 0.0f));
+            setSoundEffectInfo(this, i + 8, &m_data->m_endSE[i]);
         }
         if (m_data->m_defaultEffect[i].m_id > 0) {
-            setEffectInfo(this, i, &m_data->m_defaultEffect[i], Vec2f(0.0f, 0.0f), 1.0f);
+            setEffectInfo(this, i, &m_data->m_defaultEffect[i]);
         }
         if (m_data->m_endEffect[i].m_id > 0) {
-            setEndEffectInfo(this, i + 8, m_data->m_endEffect[i].m_id, Vec2f(0.0f, 0.0f), 1.0f);
+            setEndEffectInfo(this, i + 8, m_data->m_endEffect[i].m_id);
         }
     }
     for (u32 i = 0; i < 5; i++) {
         if (m_data->m_moveSE[i].m_id > 0) {
-            setSoundEffectInfo(this, i + 3, &m_data->m_moveSE[i], Vec2f(0.0f, 0.0f));
+            setSoundEffectInfo(this, i + 3, &m_data->m_moveSE[i]);
         }
         if (m_data->m_moveEffect[i].m_id > 0) {
-            setEffectInfo(this, i + 3, &m_data->m_moveEffect[i], Vec2f(0.0f, 0.0f), 1.0f);
+            setEffectInfo(this, i + 3, &m_data->m_moveEffect[i]);
         }
     }
     defaultSE();

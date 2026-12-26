@@ -332,13 +332,22 @@ public:
             bool m_0x5_7 : 1;
             bool m_0x5_6 : 1;
             bool m_0x5_5 : 1;
+#ifdef SC_MELEE_FULL
+            u8 m_0x5_3 : 2; // HYPOTHESIS: the camera setting (1: the fixed camera)
+#else
             bool m_0x5_4 : 1;
             bool m_0x5_3 : 1;
+#endif
             bool m_0x5_2 : 1;
             bool m_0x5_1 : 1;
             bool m_0x5_0 : 1;
             u8 m_level : 3; // 0x06 HYPOTHESIS: a level setting: the Target Smash level (stLoaderStage), the event difficulty on event stages
             u8 : 5;
+        };
+        struct {
+            u8 : 3;
+            u8 m_cameraType : 2; // 0x05 HYPOTHESIS: the camera setting of a Special Brawl (m_0x5_4 and m_0x5_3)
+            u8 : 3;
         };
     };
     bool m_0x7_7 : 1; // 0x07
@@ -399,7 +408,11 @@ public:
             u32 unk54;
         };
         struct {
+#ifdef SC_MELEE_FULL
+            int m_0x4C;             // HYPOTHESIS: the random seed of the match (scMelee::startPatch, scMelee::start)
+#else
             char _0x4c_pad[0x04];
+#endif
             u8 m_0x50;           // 0x50
             char _0x51[0x07];
             u8 m_figureRareBit;  // 0x58: the trophy lottery rarity bits of the match (copied from the record)
@@ -418,16 +431,37 @@ public:
             char _0x5d[0x03];
             int m_homerunTeamA;      // 0x60
             int m_homerunTeamB;      // 0x64
-            u32 m_homerunScoreA;     // 0x68
-            u32 m_homerunScoreB;     // 0x6C
-            u32 m_homerunScoreBest;  // 0x70
+            union {
+                struct {
+                    u32 m_homerunScoreA;     // 0x68
+                    u32 m_homerunScoreB;     // 0x6C
+                    u32 m_homerunScoreBest;  // 0x70
+                };
+                u32 m_homerunScores[4]; // two throws of each player (stOperatorRuleTimeHomerun)
+            };
         };
     };
     short m_globalOffenseRatio; // 0x78
     short m_globalDefenseRatio; // 0x7A
-    char _0x7c[0x05];           // 0x7C
-    u8 m_0x81;                // 0x81
+    union {
+        char _0x7c[0x06];       // 0x7C
+        struct {
+            u8 m_0x7C_5 : 3;    // 0x7C HYPOTHESIS: a level setting that the boss battles reset
+            u8 : 5;
+            u8 _0x7D;
+            u16 m_0x7E;
+            u8 m_0x80;
+            u8 m_0x81;          // 0x81
+        };
+    };
+#ifdef SC_MELEE_FULL
+    bool m_0x82_7 : 1;          // 0x82
+    bool m_0x82_6 : 1;
+    u8 : 6;
+    char _0x83[0x0D];
+#else
     char _0x82[0x0E];           // 0x82
+#endif
 };
 static_assert(sizeof(gmMeleeInitData) == 0x90, "Class is wrong size!");
 
@@ -451,7 +485,7 @@ public:
     };
     s8 m_teamNo;                         // 0x0B
     wchar_t m_name[5];                   // 0x0c
-    char _0x16[2];                          // 0x16
+    u16 m_0x16;                          // 0x16
     u8 m_nameIndex;                       // 0x18
     char _0x17;
 #ifdef MATCHING
@@ -466,7 +500,7 @@ public:
     bool : 1;
     bool m_isNoVoice : 1;
 #endif
-    bool : 1;                           // 0x1B
+    bool m_0x1B_7 : 1;                   // 0x1B HYPOTHESIS: set for the slots a multi-man melee fills itself
     bool m_0x1B_6 : 1;
     bool : 1;
     bool m_isMetal : 1;
@@ -482,21 +516,32 @@ public:
     bool m_isFlower : 1;
     bool m_isCurry : 1;
     bool m_isReflector : 1;
-    char _0x1D[1];
+    union {
+        char _0x1D[1];
+        struct {
+            bool : 1;
+            bool : 1;
+            bool : 1;
+            bool m_0x1D_4 : 1;           // 0x1D HYPOTHESIS: forces color file 0xC
+            bool m_0x1D_3 : 1;           // HYPOTHESIS: forces color file 0xD
+            bool : 3;
+        };
+    };
     u8 m_cpuType;                        // 0x1E
     u8 m_cpuRank;                        // 0x1F
     union {
         char _0x20[0x02];                   // 0x20
         short m_0x20;
     };
-    short m_startDamage;                 // 0x22
-    short m_hitPointMax;                 // 0x24
+    // The setups copy m_0x16, the two members here and the two glow members with lhz: they are unsigned.
+    u16 m_startDamage;                 // 0x22
+    u16 m_hitPointMax;                 // 0x24
     union {
         char _0x26[0x02];                   // 0x26
         u16 m_handicap;                     // HYPOTHESIS: the handicap that is copied to m_startDamage
     };
-    short m_glowAttack;                  // 0x28
-    short m_glowDefense;                 // 0x2A
+    u16 m_glowAttack;                  // 0x28
+    u16 m_glowDefense;                 // 0x2A
     float m_attackRatio;                 // 0x2C
     float m_damageRatio;                 // 0x30
     float m_attackReactionMul;           // 0x34
@@ -507,17 +552,23 @@ public:
             u8 m_0x3C;
             u8 m_padNo;                     // 0x3D HYPOTHESIS: the pad that controls the player, 1-based (0: none); WarioWare reads it
             u8 m_0x3E_7 : 1;                // 0x3E HYPOTHESIS: set for a player on a local pad (stGetLocalControllerMask)
+#ifdef SC_MELEE_FULL
+            u8 m_0x3E_6 : 1;                // HYPOTHESIS: set for a player of another console (scMelee::startPatch)
+            u8 : 6;
+#else
             u8 : 7;
+#endif
             u8 m_0x3F;                      // the player number it was initialised with
         };
     };
     float m_scale;                       // 0x40
     float m_visibilityScale;             // 0x44
     float m_gravity;                     // 0x48
+    // BYTES: only this byte is a member; the bytes 0x4D..0x4F are padding, as the way the original copies the struct shows.
+    char _0x4C[0x1];                     // 0x4C
     union {
-        char _0x4C[0x10];                   // 0x4C
+        char _0x50[0xC];                    // 0x50
         struct {
-            char _0x4C_pad[0x04];
             float m_0x50;                   // 0x50
             float m_0x54;                   // 0x54
             float m_0x58;                   // 0x58
@@ -530,6 +581,10 @@ class gmGlobalModeMelee {
 public:
     void gmSetRuleToGlobalModeMelee();
     void gmInitVSMelee();
+#ifdef SC_MELEE_FULL
+    // BYTES: scMelee copies the mode member by member: three bytes in front, no padding and nothing after the players.
+    s8 unk0[3];                // 0x00
+#else
     union {
         char _0[0x08];
         struct {
@@ -539,8 +594,13 @@ public:
             char unk3[5];
         };
     };                         // 0x00
+#endif
     gmMeleeInitData m_meleeInitData;       // 0x08
     gmPlayerInitData m_playersInitData[MAX_PLAYERS]; // 0x98
+#ifdef SC_MELEE_FULL
+    int : 32;
+#else
     char _1[4];
+#endif
 };
 static_assert(sizeof(gmGlobalModeMelee) == 0x320, "Class is wrong size!");

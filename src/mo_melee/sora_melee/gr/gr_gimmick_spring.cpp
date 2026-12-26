@@ -24,8 +24,6 @@ grGimmickSpring::grGimmickSpring(const char* taskName) :
 grGimmickSpring::~grGimmickSpring() {
 }
 
-extern f32 lbl_27_rodata_4410;
-
 void grGimmickSpring::update(float deltaFrame) {
     grGimmick::update(deltaFrame);
     switch (m_state) {
@@ -51,7 +49,7 @@ void grGimmickSpring::update(float deltaFrame) {
         if (m_animFrame > (f32)(s32)m_animOffLength) {
             m_modelAnims[0]->unbindShapeAnim(m_sceneModels[0]);
             // MATCH-ONLY: the reset value is loaded before the state byte is stored.
-            f32 rest = lbl_27_rodata_4410;
+            f32 rest = 0.0f;
             m_state = State_Rest;
             m_animFrame = rest;
         }
@@ -62,55 +60,15 @@ void grGimmickSpring::update(float deltaFrame) {
     grGimmick::updateCallback(0U);
 }
 
-
-extern f32 lbl_27_rodata_4410;
-
 void grGimmickSpring::setMotionOff() {
     m_modelAnims[0]->unbindShapeAnim(m_sceneModels[0]);
     changeNodeAnim(0, 0);
     changeShapeAnim(0, 0);
     g_sndSystem->playSE(static_cast<SndID>(0x226E), -1, 0, 0, -1);
     // MATCH-ONLY: the frame constant is loaded before the state store to match the original schedule.
-    f32 animFrame = lbl_27_rodata_4410;
+    f32 animFrame = 0.0f;
     m_state = State_Off;
     m_animFrame = animFrame;
-}
-
-
-bool grGimmickSpring::setSleepArea(bool unk1) {
-    bool result = grYakumono::setSleepArea(unk1);
-    if (unk1 == 1) {
-        soGimmickEventArgs_Disable args;
-        m_yakumono->presentEventGimmick(&args, -1);
-    }
-    return result;
-}
-
-
-bool grGimmickSpring::disableArea() {
-    bool result = grYakumono::disableArea();
-    soGimmickEventArgs_Disable args;
-    m_yakumono->presentEventGimmick(&args, -1);
-    return result;
-}
-
-
-struct grGimmickSpringPosArgs : soGimmickSpringEventArgs {
-    inline grGimmickSpringPosArgs() : soGimmickSpringEventArgs(Gimmick::Spring_Event_Pos, 0) {}
-};
-
-void grGimmickSpring::presentPosEvent() {
-    grGimmickSpringPosArgs args;
-    getTopNode(&args.m_topPos);
-    m_yakumono->presentEventGimmick(&args, -1);
-}
-
-void grGimmickSpring::presentShootEvent() {
-    grGimmickSpringEventArgs args(Gimmick::Spring_Event_Shoot, 0);
-    getTopNode(&args.m_topPos);
-    args.m_bounce = m_springData->m_bounce;
-    args.m_rot = m_springData->m_rot;
-    m_yakumono->presentEventGimmick(&args, -1);
 }
 
 void grGimmickSpring::getTopNode(Vec3f* pos) {
@@ -165,6 +123,26 @@ void grGimmickSpring::setInitializeFlag() {
     }
 }
 
+bool grGimmickSpring::disableArea() {
+    bool result = grYakumono::disableArea();
+    soGimmickEventArgs_Disable args;
+    m_yakumono->presentEventGimmick(&args, -1);
+    return result;
+}
+
+bool grGimmickSpring::setSleepArea(bool unk1) {
+    bool result = grYakumono::setSleepArea(unk1);
+    if (unk1 == 1) {
+        soGimmickEventArgs_Disable args;
+        m_yakumono->presentEventGimmick(&args, -1);
+    }
+    return result;
+}
+
+struct grGimmickSpringPosArgs : soGimmickSpringEventArgs {
+    inline grGimmickSpringPosArgs() : soGimmickSpringEventArgs(Gimmick::Spring_Event_Pos, 0) {}
+};
+
 void grGimmickSpring::onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId) {
     // HYPOTHESIS: 0x17..0x19 are the spring events (on, shoot, position); 0x33 is skipped first.
     int kind = eventInfo->m_kind;
@@ -183,11 +161,25 @@ void grGimmickSpring::onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskId)
             changeNodeAnim(1, 0);
             changeShapeAnim(1, 0);
             // MATCH-ONLY: the frame constant is loaded before the state byte is stored.
-            f32 animFrame = lbl_27_rodata_4410;
+            f32 animFrame = 0.0f;
             m_state = State_On;
             m_animFrame = animFrame;
         }
         getTopNode(&static_cast<soGimmickSpringEventArgs*>(eventInfo)->m_topPos);
         break;
     }
+}
+
+void grGimmickSpring::presentPosEvent() {
+    grGimmickSpringPosArgs args;
+    getTopNode(&args.m_topPos);
+    m_yakumono->presentEventGimmick(&args, -1);
+}
+
+void grGimmickSpring::presentShootEvent() {
+    grGimmickSpringEventArgs args(Gimmick::Spring_Event_Shoot, 0);
+    getTopNode(&args.m_topPos);
+    args.m_bounce = m_springData->m_bounce;
+    args.m_rot = m_springData->m_rot;
+    m_yakumono->presentEventGimmick(&args, -1);
 }

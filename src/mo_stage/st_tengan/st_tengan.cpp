@@ -34,6 +34,12 @@
 
 stClassInfoImpl<Stages::Tengan, stTengan> stTengan::bss_loc_14;
 
+// The clamp the link maps list as clampf in three fighter units, expanded in place here.
+static inline float clampf(float value, float min, float max) {
+    value = nw4r::math::FSelect(value - min, value, min);
+    return nw4r::math::FSelect(value - max, max, value);
+}
+
 stTengan::stTengan() : stMelee("stTengan", Stages::Tengan) {
     m_slow = 0xff;
     unk1d8 = 0.0;
@@ -54,9 +60,9 @@ stTengan::stTengan() : stMelee("stTengan", Stages::Tengan) {
     posDialga.m_x = 0.0;
     posDialga.m_y = 0.0;
     posDialga.m_z = 0.0;
-    unke40 = 0.0;
-    unke44 = 0.0;
-    unke48 = 0.0;
+    m_posLaser.m_x = 0.0;
+    m_posLaser.m_y = 0.0;
+    m_posLaser.m_z = 0.0;
     unke4c = 0;
     unke50 = 0;
     m_legendEventActive = 0;
@@ -80,13 +86,13 @@ stTengan::stTengan() : stMelee("stTengan", Stages::Tengan) {
     unkeb8 = 0;
     unkeb9 = 0;
     unkeba = 0;
-    unkebc = 0.0;
-    unkec0 = 0.0;
-    unkec4 = 0.0;
+    m_posSonic.m_x = 0.0;
+    m_posSonic.m_y = 0.0;
+    m_posSonic.m_z = 0.0;
     unkec8 = 0;
-    unkecc = 0.0;
-    unked0 = 0.0;
-    unked4 = 0.0;
+    m_rotSonic.m_x = 0.0;
+    m_rotSonic.m_y = 0.0;
+    m_rotSonic.m_z = 0.0;
     unked8 = 0.0;
     m_boomerangEffectHandle = 0;
     m_auraSoundHandle = -1;
@@ -128,18 +134,18 @@ void stTengan::createObj()
     testStageParamInit(m_fileData, 0xA);
     testStageDataInit(m_fileData, 0x14, 0x118);
     switch(g_GameGlobal->m_modeMelee->m_meleeInitData.m_subStageKind) {
+        case 0:
+        default:
+            m_substage = 0;
+            break;
         case 1:
             m_substage = 1;
             break;
         case 2:
             m_substage = 2;
             break;
-        case 0:
-        default:
-            m_substage = 0;
-            break;
     }
-    
+
     createObjEnkei(0);
     createObjEnkei(1);
     createObjBg(2);
@@ -151,7 +157,6 @@ void stTengan::createObj()
         addGround(ground);
         ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
         ground->setStageData(m_stageData);
-        //ground->setType(0);
         ground->initializeEntity();
     }
     createObjAshiba(4);
@@ -168,7 +173,7 @@ void stTengan::createObj()
     createObjDialga(15);
     createObjDialga(16);
     createObjDialga(17);
-    
+
     if (m_substage == 1) {
         createObjDialga(18);
     } else {
@@ -178,7 +183,7 @@ void stTengan::createObj()
         ground->setStageData(m_stageData);
         ground->initializeEntity();
     }
-    
+
     if (m_substage == 2) {
         createObjDialga(19);
     } else {
@@ -188,57 +193,62 @@ void stTengan::createObj()
         ground->setStageData(m_stageData);
         ground->initializeEntity();
     }
-    
-    ground = grMadein::create(20, "LaserAttackPointShort", "LaserAttackPoint",Heaps::StageInstance);
-    addGround(ground);
-    ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
-    ground->setStageData(m_stageData);
+
     Vec3f offset;
-    offset.m_x = 0.0;
-    offset.m_y = -100.0;
-    offset.m_z = 0.0;
-    ground->setAttack(15.0,&offset);
+    soCollisionAttackData* attack;
+    ground = grMadein::create(20, "LaserAttackPointShort", "LaserAttackPoint", Heaps::StageInstance);
+    addGround(ground);
+    ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+    ground->setStageData(m_stageData);
+    offset.m_x = 0.0f;
+    offset.m_y = -100.0f;
+    offset.m_z = 0.0f;
+    ground->setAttack(15.0f, &offset);
     ground->setAttackPreset(grMadein::Attack_Overwrite);
-    soCollisionAttackData* attack = ground->getOverwriteAttackData();
+    attack = ground->getOverwriteAttackData();
     attack->m_reactionEffect = 100;
     attack->m_reactionFix = 70;
     attack->m_reactionAdd = 0;
     attack->m_power = 1;
     attack->m_vector = 160;
     attack->m_nodeIndex = 0;
-    attack->m_size = 15.0;
+    attack->m_size = 15.0f;
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
-    attack->m_targetSituation = 1;
-    attack->m_targetPart = 0;
-    attack->m_region = soCollisionAttackData::Region_None;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_attribute = soCollisionAttackData::Attribute_None;
-    //attack->m_targetLr = true;
-//    attack->m_targetPart = 0;
+    attack->m_targetLr = false;
+    attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_noScale = false;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_M;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Elec;
-    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
-//    attack->m_setOffKind = soCollisionAttackData::SetOff_Thru;
-//    attack->m_noScale = false;
+    attack->m_isDirect = false;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
     attack->m_isShieldable = true;
-//    attack->m_isReflectable = false;
-//    attack->m_isAbsorbable = false;
-//    attack->m_subShield = 0;
-//    attack->m_isCapsule = false;
     attack->m_serialHitFrame = 2;
+    attack->m_isReflectable = false;
+    attack->m_isAbsorbable = false;
+    attack->m_isInvalidInvincible = false;
+    attack->m_isInvalidXlu = false;
+    attack->m_lrCheck = soCollisionAttackData::Lr_Check_Pos;
+    attack->m_isCatch = false;
+    attack->m_noTeam = false;
+    attack->m_noHitStop = false;
+    attack->m_noEffect = false;
+    attack->m_noTransaction = false;
     attack->m_shapeType = soCollision::Shape_Capsule;
-        //ground->setType(1);
     ground->initializeEntity();
-    
-    ground = grMadein::create(20, "LaserAttackPointLong", "LaserAttackPoint",Heaps::StageInstance);
+
+    ground = grMadein::create(20, "LaserAttackPointLong", "LaserAttackPoint", Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
-    offset.m_x = 0.0;
-    offset.m_y = -180.0;
-    offset.m_z = 0.0;
-    ground->setAttack(15.0,&offset);
+    offset.m_x = 0.0f;
+    offset.m_y = -180.0f;
+    offset.m_z = 0.0f;
+    ground->setAttack(15.0f, &offset);
     ground->setAttackPreset(grMadein::Attack_Overwrite);
     attack = ground->getOverwriteAttackData();
     attack->m_reactionEffect = 100;
@@ -247,60 +257,88 @@ void stTengan::createObj()
     attack->m_power = 1;
     attack->m_vector = 160;
     attack->m_nodeIndex = 0;
-    attack->m_size = 15.0;
+    attack->m_size = 15.0f;
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
-    attack->m_targetSituation = 1;
-    attack->m_targetPart = 0;
-    attack->m_region = soCollisionAttackData::Region_None;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_attribute = soCollisionAttackData::Attribute_None;
+    attack->m_targetLr = false;
+    attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_noScale = false;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_M;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Elec;
-    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+    attack->m_isDirect = false;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
+    attack->m_isShieldable = true;
     attack->m_serialHitFrame = 2;
+    attack->m_isReflectable = false;
+    attack->m_isAbsorbable = false;
+    attack->m_isInvalidInvincible = false;
+    attack->m_isInvalidXlu = false;
+    attack->m_lrCheck = soCollisionAttackData::Lr_Check_Pos;
+    attack->m_isCatch = false;
+    attack->m_noTeam = false;
+    attack->m_noHitStop = false;
+    attack->m_noEffect = false;
+    attack->m_noTransaction = false;
     attack->m_shapeType = soCollision::Shape_Capsule;
     ground->initializeEntity();
-    
-    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint",Heaps::StageInstance);
+
+    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint", Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
-    offset.m_x = 0.0;
-    offset.m_y = 400.0;
-    offset.m_z = 0.0;
-    ground->setAttack(15.0,&offset);
+    offset.m_x = 400.0f;
+    offset.m_y = 0.0f;
+    offset.m_z = 0.0f;
+    ground->setAttack(15.0f, &offset);
     ground->setAttackPreset(grMadein::Attack_Overwrite);
     attack = ground->getOverwriteAttackData();
     attack->m_reactionEffect = 100;
     attack->m_reactionFix = 70;
     attack->m_reactionAdd = 0;
     attack->m_power = 1;
-    attack->m_vector = 160;
+    attack->m_vector = 361;
     attack->m_nodeIndex = 0;
+    attack->m_size = 15.0f;
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
-    attack->m_targetSituation = 1;
-    attack->m_targetPart = 0;
-    attack->m_region = soCollisionAttackData::Region_None;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_attribute = soCollisionAttackData::Attribute_None;
+    attack->m_targetLr = false;
+    attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_noScale = false;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_M;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Elec;
-    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+    attack->m_isDirect = false;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
+    attack->m_isShieldable = true;
     attack->m_serialHitFrame = 2;
+    attack->m_isReflectable = false;
+    attack->m_isAbsorbable = false;
+    attack->m_isInvalidInvincible = false;
+    attack->m_isInvalidXlu = false;
+    attack->m_lrCheck = soCollisionAttackData::Lr_Check_Lr;
+    attack->m_isCatch = false;
+    attack->m_noTeam = false;
+    attack->m_noHitStop = false;
+    attack->m_noEffect = false;
+    attack->m_noTransaction = false;
     attack->m_shapeType = soCollision::Shape_Capsule;
-    attack->m_size = 15.0;
     ground->initializeEntity();
-    
-    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint",Heaps::StageInstance);
+
+    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint", Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
-    offset.m_x = 0.0;
-    offset.m_y = -100.0;
-    offset.m_z = 0.0;
-    ground->setAttack(15.0,&offset);
+    offset.m_x = 0.0f;
+    offset.m_y = -100.0f;
+    offset.m_z = 0.0f;
+    ground->setAttack(15.0f, &offset);
     ground->setAttackPreset(grMadein::Attack_Overwrite);
     attack = ground->getOverwriteAttackData();
     attack->m_reactionEffect = 150;
@@ -309,29 +347,43 @@ void stTengan::createObj()
     attack->m_power = 5;
     attack->m_vector = 361;
     attack->m_nodeIndex = 0;
-    attack->m_size = 15.0;
+    attack->m_size = 15.0f;
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
-    attack->m_targetSituation = 1;
-    attack->m_targetPart = 0;
-    attack->m_region = soCollisionAttackData::Region_None;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_attribute = soCollisionAttackData::Attribute_None;
+    attack->m_targetLr = false;
+    attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_noScale = false;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_L;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Elec;
-    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+    attack->m_isDirect = false;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
+    attack->m_isShieldable = true;
     attack->m_serialHitFrame = 2;
+    attack->m_isReflectable = false;
+    attack->m_isAbsorbable = false;
+    attack->m_isInvalidInvincible = false;
+    attack->m_isInvalidXlu = false;
+    attack->m_lrCheck = soCollisionAttackData::Lr_Check_Lr;
+    attack->m_isCatch = false;
+    attack->m_noTeam = false;
+    attack->m_noHitStop = false;
+    attack->m_noEffect = false;
+    attack->m_noTransaction = false;
     attack->m_shapeType = soCollision::Shape_Capsule;
     ground->initializeEntity();
-    
-    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint",Heaps::StageInstance);
+
+    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint", Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
-    offset.m_x = 0.0;
-    offset.m_y = -180.0;
-    offset.m_z = 0.0;
-    ground->setAttack(15.0,&offset);
+    offset.m_x = 0.0f;
+    offset.m_y = -180.0f;
+    offset.m_z = 0.0f;
+    ground->setAttack(15.0f, &offset);
     ground->setAttackPreset(grMadein::Attack_Overwrite);
     attack = ground->getOverwriteAttackData();
     attack->m_reactionEffect = 150;
@@ -340,29 +392,43 @@ void stTengan::createObj()
     attack->m_power = 5;
     attack->m_vector = 361;
     attack->m_nodeIndex = 0;
-    attack->m_size = 15.0;
+    attack->m_size = 15.0f;
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
-    attack->m_targetSituation = 1;
-    attack->m_targetPart = 0;
-    attack->m_region = soCollisionAttackData::Region_None;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_attribute = soCollisionAttackData::Attribute_None;
+    attack->m_targetLr = false;
+    attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_noScale = false;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_L;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Elec;
-    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+    attack->m_isDirect = false;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
+    attack->m_isShieldable = true;
     attack->m_serialHitFrame = 2;
+    attack->m_isReflectable = false;
+    attack->m_isAbsorbable = false;
+    attack->m_isInvalidInvincible = false;
+    attack->m_isInvalidXlu = false;
+    attack->m_lrCheck = soCollisionAttackData::Lr_Check_Lr;
+    attack->m_isCatch = false;
+    attack->m_noTeam = false;
+    attack->m_noHitStop = false;
+    attack->m_noEffect = false;
+    attack->m_noTransaction = false;
     attack->m_shapeType = soCollision::Shape_Capsule;
     ground->initializeEntity();
-    
-    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint",Heaps::StageInstance);
+
+    ground = grMadein::create(20, "LaserAttackPointSide", "LaserAttackPoint", Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
-    offset.m_x = 0.0;
-    offset.m_y = 400.0;
-    offset.m_z = 0.0;
-    ground->setAttack(15.0,&offset);
+    offset.m_x = 400.0f;
+    offset.m_y = 0.0f;
+    offset.m_z = 0.0f;
+    ground->setAttack(15.0f, &offset);
     ground->setAttackPreset(grMadein::Attack_Overwrite);
     attack = ground->getOverwriteAttackData();
     attack->m_reactionEffect = 130;
@@ -371,29 +437,43 @@ void stTengan::createObj()
     attack->m_power = 5;
     attack->m_vector = 30;
     attack->m_nodeIndex = 0;
-    attack->m_size = 15.0;
+    attack->m_size = 15.0f;
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
-    attack->m_targetSituation = 1;
-    attack->m_targetPart = 0;
-    attack->m_region = soCollisionAttackData::Region_None;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
     attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
-    attack->m_attribute = soCollisionAttackData::Attribute_None;
+    attack->m_targetLr = false;
+    attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_noScale = false;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_L;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Elec;
-    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+    attack->m_isDirect = false;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
+    attack->m_isShieldable = true;
     attack->m_serialHitFrame = 2;
+    attack->m_isReflectable = false;
+    attack->m_isAbsorbable = false;
+    attack->m_isInvalidInvincible = false;
+    attack->m_isInvalidXlu = false;
+    attack->m_lrCheck = soCollisionAttackData::Lr_Check_Forward;
+    attack->m_isCatch = false;
+    attack->m_noTeam = false;
+    attack->m_noHitStop = false;
+    attack->m_noEffect = false;
+    attack->m_noTransaction = false;
     attack->m_shapeType = soCollision::Shape_Capsule;
     ground->initializeEntity();
-    
-    ground = grMadein::create(20, "AuraAttackPoint", "AuraAttackPoint",Heaps::StageInstance);
+
+    ground = grMadein::create(20, "AuraAttackPoint", "AuraAttackPoint", Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
-    offset.m_x = 0.0;
-    offset.m_y = 0.0;
-    offset.m_z = 0.0;
-    ground->setAttack(30.0,&offset);
+    offset.m_x = 0.0f;
+    offset.m_y = 0.0f;
+    offset.m_z = 0.0f;
+    ground->setAttack(30.0f, &offset);
     ground->setAttackPreset(grMadein::Attack_Overwrite);
     attack = ground->getOverwriteAttackData();
     attack->m_reactionEffect = 50;
@@ -401,39 +481,40 @@ void stTengan::createObj()
     attack->m_reactionAdd = 90;
     attack->m_power = 25;
     attack->m_vector = 70;
-    attack->m_size = 34.0;
+    attack->m_nodeIndex = 0;
+    attack->m_size = 34.0f;
     attack->m_offsetPos.m_x = offset.m_x;
     attack->m_offsetPos.m_y = offset.m_y;
     attack->m_offsetPos.m_z = offset.m_z;
-//    attack->m_targetCategoryGimmick = true; // Ground
-//    attack-> m_targetCategory5 = true;
-//    attack-> m_targetCategory4 = true;
-//    attack->m_targetCategoryItem = true; // Barrel, Crate etc.
-//    attack->m_targetCategory2 = true;
-//    attack->m_targetCategoryEnemy = true; // SSE enemies
-//    attack->m_targetCategoryFighter = true; // Fighter
-    //attack->m_nodeIndex = 2;
-    attack->m_attribute = soCollisionAttackData::Attribute_Electric;
-    attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+    attack->m_attribute = soCollisionAttackData::Attribute_Normal;
+    attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+    attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
+    attack->m_targetLr = false;
+    attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+    attack->m_noScale = false;
+    attack->m_soundLevel = soCollisionAttackData::Sound_Level_L;
     attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Elec;
-    //attack->m_targetSituationODD = true;
-    //attack->m_targetSituationAir = true;
-    //attack->m_targetSituationGround = true;
-    attack->m_serialHitFrame = 2;
+    attack->m_isDirect = false;
+    attack->m_targetPart = soCollision::PART_MASK_ALL;
+    attack->m_isShieldable = true;
+    attack->m_serialHitFrame = 0;
+    attack->m_isReflectable = false;
+    attack->m_isAbsorbable = false;
+    attack->m_isInvalidInvincible = false;
+    attack->m_isInvalidXlu = false;
+    attack->m_lrCheck = soCollisionAttackData::Lr_Check_Lr;
+    attack->m_isCatch = false;
+    attack->m_noTeam = false;
+    attack->m_noHitStop = false;
+    attack->m_noEffect = false;
+    attack->m_noTransaction = false;
     attack->m_shapeType = soCollision::Shape_Capsule;
-//    attack->m_setOffKind = soCollisionAttackData::SetOff_Thru;
-//    attack->m_noScale = false;
-//    attack->m_isShieldable = false;
-//    attack->m_isReflectable = false;
-//    attack->m_isAbsorbable = false;
-//    attack->m_subShield = 0;
-//    attack->m_isCapsule = false;
     ground->initializeEntity();
-    offset.m_x = 5.0;
-    offset.m_y = 20.0;
-    offset.m_z = 0.0;
+    offset.m_x = 5.0f;
+    offset.m_y = 20.0f;
+    offset.m_z = 0.0f;
     ground->setPos(&offset);
-    
+
     ground = grMadein::create(20, "Gake", "Collision",Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
@@ -441,87 +522,106 @@ void stTengan::createObj()
     ground->initializeEntity();
     createCollision(m_fileData, 3, ground);
     ground->setEnableCollisionStatus(false);
-    
+
     ground = grMadein::create(21, "Laser", "A1Sign",Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
     ground->initializeEntity();
-    
+
     ground = grMadein::create(22, "Laser", "A2Sign",Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
     ground->initializeEntity();
-    
+
     ground = grMadein::create(23, "Laser", "BSign",Heaps::StageInstance);
     addGround(ground);
     ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
     ground->setStageData(m_stageData);
     ground->initializeEntity();
-    
+
     if (m_substage == 2) {
+        Vec3f boomerangOffset;
         ground = grMadein::create(24, "Boomerang", "Boomerang",Heaps::StageInstance);
         addGround(ground);
         ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground2);
         ground->setStageData(m_stageData);
-        offset.m_x = 0.0;
-        offset.m_y = 0.0;
-        offset.m_z = 0.0;
-        ground->setAttack(1.0,&offset);
+        boomerangOffset.m_x = 0.0;
+        boomerangOffset.m_y = 0.0;
+        boomerangOffset.m_z = 0.0;
+        ground->setAttack(1.0f, &boomerangOffset);
         ground->setAttackPreset(grMadein::Attack_Overwrite);
         attack = ground->getOverwriteAttackData();
-        attack->m_reactionEffect = 100;
+        attack->m_reactionEffect = 80;
         attack->m_reactionFix = 0;
         attack->m_reactionAdd = 70;
         attack->m_power = 20;
         attack->m_vector = 361;
         attack->m_nodeIndex = 2;
-        attack->m_size = 5.0;
-        attack->m_offsetPos.m_x = offset.m_x;
-        attack->m_offsetPos.m_y = offset.m_y;
-        attack->m_offsetPos.m_z = offset.m_z;
+        attack->m_size = 5.0f;
+        attack->m_offsetPos.m_x = boomerangOffset.m_x;
+        attack->m_offsetPos.m_y = boomerangOffset.m_y;
+        attack->m_offsetPos.m_z = boomerangOffset.m_z;
         attack->m_attribute = soCollisionAttackData::Attribute_Cutup;
-        attack->m_soundLevel = soCollisionAttackData::Sound_Level_Large;
+        attack->m_targetSituation = soCollision::SITUATION_MASK_ALL;
+        attack->m_targetCategory = soCollision::CATEGORY_MASK_ALL;
+        attack->m_targetLr = false;
+        attack->m_setOffKind = soCollisionAttackData::SetOff_Off;
+        attack->m_noScale = false;
+        attack->m_soundLevel = soCollisionAttackData::Sound_Level_L;
         attack->m_soundAttribute = soCollisionAttackData::Sound_Attribute_Cutup;
-        attack->m_serialHitFrame = 2;
+        attack->m_isDirect = false;
+        attack->m_targetPart = soCollision::PART_MASK_ALL;
+        attack->m_isShieldable = true;
+        attack->m_serialHitFrame = 0;
+        attack->m_isReflectable = false;
+        attack->m_isAbsorbable = false;
+        attack->m_isInvalidInvincible = false;
+        attack->m_isInvalidXlu = false;
+        attack->m_lrCheck = soCollisionAttackData::Lr_Check_Lr;
+        attack->m_isCatch = false;
+        attack->m_noTeam = false;
+        attack->m_noHitStop = false;
+        attack->m_noEffect = false;
+        attack->m_noTransaction = false;
         attack->m_shapeType = soCollision::Shape_Capsule;
         ground->initializeEntity();
-        
+
         ground = grMadein::create(25, "RCall", "Rcall",Heaps::StageInstance);
         addGround(ground);
         ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
         ground->setStageData(m_stageData);
         ground->initializeEntity();
-    
+
         ground = grMadein::create(26, "SonicWave", "SW",Heaps::StageInstance);
         addGround(ground);
         ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
         ground->setStageData(m_stageData);
         ground->initializeEntity();
-    
+
         ground = grMadein::create(27, "SonicWaveCutter", "SWCut",Heaps::StageInstance);
         addGround(ground);
         ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
         ground->setStageData(m_stageData);
         ground->initializeEntity();
-    
-        ground = grMadein::create(27, "SonicWaveCutterPath", "SWCutPath",Heaps::StageInstance);
+
+        ground = grMadein::create(28, "SonicWaveCutterPath", "SWCutPath",Heaps::StageInstance);
         addGround(ground);
         ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
         ground->setStageData(m_stageData);
         ground->initializeEntity();
-        
+
         ground = grMadein::create(20, "", "SWDmg",Heaps::StageInstance);
         addGround(ground);
         ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
         ground->setStageData(m_stageData);
-        ground->setAttack(3.0,&offset);
-        offset.m_x += 15.0f;
+        ground->setAttack(3.0,&boomerangOffset);
+        boomerangOffset.m_x += 15.0f;
         ground->setAttackPreset(grMadein::Attack_Overwrite);
         attack = ground->getOverwriteAttackData();
         ground->setAttackGimmickDetails(attack, 10.0f, 1.0f, 1.0f, 1.0f,
-            15, &offset, 361, 80, 0, 70, 0,
+            15, &boomerangOffset, 361, 80, 0, 70, 0,
             0x3FF, 7, false, 15,
             soCollisionAttackData::Attribute_Cutup, soCollisionAttackData::Sound_Level_Large,
             soCollisionAttackData::Sound_Attribute_Cutup,
@@ -530,17 +630,14 @@ void stTengan::createObj()
             false, false, false, false, false, soCollisionAttackData::Region_None, true);
         ground->initializeEntity();
     }
-    
+
     createCollision(m_fileData, 2, NULL);
     initCameraParam();
-    nw4r::g3d::ResFile posData(m_fileData->getData(Data_Type_Model, 0x64, 0xfffe));
-    if (posData.ptr())
-    {
-        nw4r::g3d::ResFile copyPosData = posData;
-        createStagePositions(&copyPosData);
-    }
-    else
-    {
+    void* posData = m_fileData->getData(Data_Type_Model, 0x64, 0xfffe);
+    if (posData != NULL) {
+        nw4r::g3d::ResFile posFile(posData);
+        createStagePositions(&posFile);
+    } else {
         // if no stgPos model in pac, use defaults
         createStagePositions();
     }
@@ -557,19 +654,21 @@ void stTengan::createObj()
     if (stagedata) {
         if (1.0f - randf() * 2.0f >= stagedata->guest_rate_guest) {
             float guestRate = stagedata->guest_rate_emlit + stagedata->guest_rate_uxi + stagedata->guest_rate_agnom;
-            float guestChoice = fabsf(guestRate - 2.0f * guestRate * randf());
+            float guestChoice = nw4r::math::FAbs(guestRate - 2.0f * guestRate * randf());
             if (guestChoice < stagedata->guest_rate_emlit) {
                 unk210 = 16;
                 event15.set(stagedata->guest_frame_emlit_out_min, stagedata->guest_frame_emlit_out_max);
-            } else if (guestChoice < stagedata->guest_rate_emlit + stagedata->guest_rate_uxi) {
-                unk210 = 17;
             } else {
-                unk210 = 15;
+                if (guestChoice < stagedata->guest_rate_emlit + stagedata->guest_rate_uxi) {
+                    unk210 = 17;
+                } else {
+                    unk210 = 15;
+                }
                 event15.set(stagedata->guest_frame_uxiagnom_out_min, stagedata->guest_frame_uxiagnom_out_max);
             }
             event14.set(stagedata->legend_frame_disappear_min, stagedata->legend_frame_disappear_max);
             event14.start();
-            if (fabsf(1.0f - randf() * 2.0f) > 0.5f) {
+            if (nw4r::math::FAbs(1.0f - randf() * 2.0f) > 0.5f) {
                 unk214 = 1;
             } else {
                 unk214 = 0;
@@ -706,16 +805,18 @@ void stTengan::createObjDialga(int index) {
     }
     if (legend) {
         Vec3f rot;
+        Vec3f pos;
         addGround(legend);
         legend->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
         legend->setStageData(m_stageData);
-        rot.m_x = 0.0f;
-        rot.m_y = 0.0f;
-        rot.m_z = 0.0f;
         if ((u32)index == 3) {
             rot.m_x = 0.0f;
-            rot.m_y = 40.0f;
+            rot.m_y = 0.0f;
             rot.m_z = 0.0f;
+            // HYPOTHESIS: a place set up for this legend that nothing reads.
+            pos.m_x = 0.0f;
+            pos.m_y = 40.0f;
+            pos.m_z = 0.0f;
         }
         if ((u32)index == 18) {
             rot.m_x = 0.0f;
@@ -727,10 +828,10 @@ void stTengan::createObjDialga(int index) {
             rot.m_y = 30.0f;
             rot.m_z = 0.0f;
         }
+        // HYPOTHESIS: for 15 to 17 the rotation is not set yet here, as in the original; it is set again below.
         legend->setRot(&rot);
         legend->initializeEntity();
         if ((u8)(index + 241) <= 2) {
-            Vec3f pos;
             Vec3f scale;
             float yawSpan = 90.0f * randf();
             rot.m_y = 45.0f - yawSpan;
@@ -739,8 +840,8 @@ void stTengan::createObjDialga(int index) {
             float posY = -30.0f + (10.0f - 20.0f * randf());
             float posX = 60.0f - 120.0f * randf();
             pos.m_x = posX;
-            pos.m_y = posY;
-            pos.m_z = 0.0f;
+            pos.m_y = 0.0f;
+            pos.m_z = posY;
             legend->setMotion(0);
             legend->setPos(&pos);
             legend->setRot(&rot);
@@ -843,154 +944,240 @@ void stTengan::update(float deltaFrame) {
 }
 bool stTengan::eventLaserUpdate(float deltaFrame) {
     stTenganParams* params = static_cast<stTenganParams*>(m_stageData);
-    if (params == NULL) return true;
+    if (params == NULL) {
+        return true;
+    }
     switch (eventLaser.getPhase()) {
     case 0: {
+        u32 choice;
         int retry = 0;
-        int choice;
         do {
             choice = randi(5);
-            if (static_cast<u32>(choice) != unkeb0) break;
-            ++retry;
+            if (unkeb0 != choice) {
+                break;
+            }
+            retry++;
         } while (retry < 4);
         unkeb0 = choice;
-        if (choice >= 5) choice = 4;
+        if (choice >= 5) {
+            choice = 4;
+        }
 
         // HYPOTHESIS: the five node indices on ground 2 are laser origins.
-        getGround(2)->getNodePosition(&posDialga, 0, choice + 8);
-        grMadein* charge = static_cast<grMadein*>(getGround(14));
-        charge->setPos(&posDialga);
-        charge->setMotion(0);
-        s32 chargeFrames;
+        getGround(2)->getNodePosition(&m_posLaser, 0, choice + 8);
+        static_cast<grMadein*>(getGround(14))->setPos(&m_posLaser);
+        static_cast<grMadein*>(getGround(14))->setMotion(0);
+        int chargeFrames;
         if (choice >= 3) {
-            unke4c = 13;
             unke50 = choice - 3;
-            chargeFrames = static_cast<s32>(params->unk94 / 15.0f);
+            unke4c = 13;
+            chargeFrames = static_cast<int>(params->unk94 / 15.0f);
         } else {
             unke4c = 12;
             unke50 = 2;
-            chargeFrames = static_cast<s32>(params->unk90 / 15.0f);
+            chargeFrames = static_cast<int>(params->unk90 / 15.0f);
         }
-        switch (unke50) {
-        case 0:
-            unkea4 = 1.0f;
-            break;
-        case 1:
-            unkea4 = -1.0f;
-            break;
-        case 2:
-            unkea4 = 0.5f;
-            break;
-        default:
-            unkea4 = -0.5f;
-            break;
-        }
-        playSeBasic(static_cast<SndID>(unke50 == 2 ? 0x1C45 : 0x1C47), unkea4);
-        charge->startEntityLoop(chargeFrames);
-
-        if (choice < 3) {
-            grMadein* warning = static_cast<grMadein*>(getGround(29));
-            warning->setPos(&posDialga);
-            warning->startEntity();
-            Vec2f min, max;
-            min.m_x = posDialga.m_x - 30.0f;
-            min.m_y = posDialga.m_y;
-            max.m_x = posDialga.m_x + 30.0f;
-            max.m_y = posDialga.m_y - 180.0f;
-            g_aiMgr->setDangerZone(&min, &max, -1, false, false);
+        if (unke50 != 2) {
+            if (unke50 != 0) {
+                unkea4 = -1.0f;
+            } else {
+                unkea4 = 1.0f;
+            }
         } else {
-            Vec3f rotation; rotation.m_x = 0.0f; rotation.m_y = 0.0f; rotation.m_z = 0.0f;
-            if (unke50 == 1) rotation.m_z = 180.0f;
-            else if (unke50 == 2) rotation.m_z = 90.0f;
-            grMadein* warning = static_cast<grMadein*>(getGround(30));
-            warning->setRot(&rotation);
-            warning->setPos(&posDialga);
-            warning->startEntity();
+            switch (unke50) {
+            case 0:
+                unkea4 = 0.5f;
+                break;
+            case 1:
+                unkea4 = 0.0f;
+                break;
+            case 2:
+                unkea4 = -0.5f;
+                break;
+            }
+        }
+        if (unke50 != 2) {
+            playSeBasic(static_cast<SndID>(0x1C47), unkea4);
+        } else {
+            playSeBasic(static_cast<SndID>(0x1C45), unkea4);
+        }
+        static_cast<grMadein*>(getGround(14))->startEntityLoop(chargeFrames);
+
+        switch (choice) {
+        case 0:
+        case 1:
+        case 2: {
+            if (unke4c == 11) {
+                static_cast<grMadein*>(getGround(28))->setPos(&m_posLaser);
+                static_cast<grMadein*>(getGround(28))->startEntity();
+            } else {
+                static_cast<grMadein*>(getGround(29))->setPos(&m_posLaser);
+                static_cast<grMadein*>(getGround(29))->startEntity();
+            }
             // HYPOTHESIS: these rectangle corners are the bounds passed to AI danger avoidance.
-            Vec2f min, max;
-            min.m_x = -300.0f;
-            min.m_y = posDialga.m_y + -25.0f;
-            max.m_x = 300.0f;
-            max.m_y = posDialga.m_y + 15.0f;
+            Vec2f min(m_posLaser.m_x, m_posLaser.m_y);
+            Vec2f max(m_posLaser.m_x, m_posLaser.m_y);
+            min += Vec2f(-30.0f, 0.0f);
+            max += Vec2f(30.0f, -180.0f);
             g_aiMgr->setDangerZone(&min, &max, -1, false, false);
+            break;
+        }
+        case 3:
+        case 4: {
+            Vec3f rotation;
+            rotation.m_x = 0.0f;
+            rotation.m_y = 0.0f;
+            rotation.m_z = 0.0f;
+            switch (unke50) {
+            case 0:
+                rotation.m_z = 0.0f;
+                break;
+            case 1:
+                rotation.m_z = 180.0f;
+                break;
+            case 2:
+                rotation.m_z = 90.0f;
+                break;
+            }
+            static_cast<grMadein*>(getGround(30))->setRot(&rotation);
+            static_cast<grMadein*>(getGround(30))->setPos(&m_posLaser);
+            static_cast<grMadein*>(getGround(30))->startEntity();
+            Vec2f min(0.0f, m_posLaser.m_y);
+            Vec2f max(0.0f, m_posLaser.m_y);
+            min += Vec2f(-300.0f, -25.0f);
+            max += Vec2f(300.0f, 15.0f);
+            g_aiMgr->setDangerZone(&min, &max, -1, false, false);
+            break;
+        }
         }
         eventLaser.setPhase(1);
         zoomOutCamera(400.0f, 440.0f);
         break;
     }
-    case 1: {
-        grMadein* charge = static_cast<grMadein*>(getGround(14));
-        if (charge->isEndEntity()) {
-            charge->endEntity();
-            charge->setMotion(0);
-            m_laserSoundHandle = playSeBasic(static_cast<SndID>(unke50 == 2 ? 0x1C46 : 0x1C48), unkea4);
-            Vec3f rotation; rotation.m_x = 0.0f; rotation.m_y = 0.0f; rotation.m_z = 0.0f;
-            if (unke50 == 1) rotation.m_z = 180.0f;
-            else if (unke50 == 2) rotation.m_z = 90.0f;
-            grMadein* target = static_cast<grMadein*>(getGround(unke4c));
-            target->setRot(&rotation);
-            target->setPos(&posDialga);
-            target->startEntity();
+    case 1:
+        if (static_cast<grMadein*>(getGround(14))->isEndEntity() == true) {
+            static_cast<grMadein*>(getGround(14))->endEntity();
+            static_cast<grMadein*>(getGround(unke4c))->setMotion(0);
+            if (unke50 != 2) {
+                m_laserSoundHandle = playSeBasic(static_cast<SndID>(0x1C48), unkea4);
+            } else {
+                m_laserSoundHandle = playSeBasic(static_cast<SndID>(0x1C46), unkea4);
+            }
+            Vec3f rotation;
+            rotation.m_x = 0.0f;
+            rotation.m_y = 0.0f;
+            rotation.m_z = 0.0f;
+            switch (unke50) {
+            case 0:
+                rotation.m_z = 0.0f;
+                break;
+            case 1:
+                rotation.m_z = 180.0f;
+                break;
+            case 2:
+                rotation.m_z = 90.0f;
+                break;
+            }
+            static_cast<grMadein*>(getGround(unke4c))->setRot(&rotation);
+            static_cast<grMadein*>(getGround(unke4c))->setPos(&m_posLaser);
+            static_cast<grMadein*>(getGround(unke4c))->startEntity();
             eventLaser.setPhase(2);
         }
         break;
-    }
-    case 2: {
+    case 2:
         if (unke50 != 2) {
-            if (unke50 == 0) {
+            if (unke50 != 0) {
                 unkea4 += 0.1f;
-                if (unkea4 >= 1.0f) unkea4 = 1.0f;
+                if (unkea4 >= 1.0f) {
+                    unkea4 = 1.0f;
+                }
             } else {
                 unkea4 -= 0.1f;
-                if (unkea4 <= -1.0f) unkea4 = -1.0f;
+                if (unkea4 <= -1.0f) {
+                    unkea4 = -1.0f;
+                }
             }
             setSePan(m_laserSoundHandle, unkea4);
         }
-        grMadein* target = static_cast<grMadein*>(getGround(unke4c));
-        if (target->isEndEntity()) {
-            target->endEntity();
-            target->setMotion(1);
-            Vec3f rotation; rotation.m_x = 0.0f; rotation.m_y = 0.0f; rotation.m_z = 0.0f;
-            target->setRot(&rotation);
-            target->startEntity();
+        if (static_cast<grMadein*>(getGround(unke4c))->isEndEntity() == true) {
+            static_cast<grMadein*>(getGround(unke4c))->endEntity();
+            static_cast<grMadein*>(getGround(unke4c))->setMotion(1);
+            Vec3f rotation;
+            rotation.m_x = 0.0f;
+            rotation.m_y = 0.0f;
+            rotation.m_z = 0.0f;
+            switch (unke50) {
+            case 0:
+                rotation.m_z = 0.0f;
+                break;
+            case 1:
+                rotation.m_z = 180.0f;
+                break;
+            case 2:
+                rotation.m_z = 90.0f;
+                break;
+            }
+            static_cast<grMadein*>(getGround(unke4c))->setRot(&rotation);
+            static_cast<grMadein*>(getGround(unke4c))->startEntity();
             eventLaser.setPhase(3);
         }
+        if (static_cast<grMadein*>(getGround(unke4c))->isFrameEndOffset(16.0f) == true) {
+            switch (unke4c) {
+            case 11:
+                static_cast<grMadein*>(getGround(23))->setPos(&m_posLaser);
+                static_cast<grMadein*>(getGround(20))->setPos(&m_posLaser);
+                static_cast<grMadein*>(getGround(20))->startEntity();
+                break;
+            case 12:
+                static_cast<grMadein*>(getGround(24))->setPos(&m_posLaser);
+                static_cast<grMadein*>(getGround(21))->setPos(&m_posLaser);
+                static_cast<grMadein*>(getGround(21))->startEntity();
+                break;
+            case 13: {
+                Vec3f impact = m_posLaser;
+                impact.m_x = -200.0f;
+                static_cast<grMadein*>(getGround(25))->setPos(&impact);
+                static_cast<grMadein*>(getGround(22))->setPos(&impact);
+                static_cast<grMadein*>(getGround(22))->startEntity();
+                break;
+            }
+            }
+        }
         break;
-    }
-    case 3: {
-        grMadein* target = static_cast<grMadein*>(getGround(unke4c));
-        if (target->isFrameEndOffset(16.0f)) {
+    case 3:
+        if (static_cast<grMadein*>(getGround(unke4c))->isFrameEndOffset(34.0f) == true) {
             static_cast<grMadein*>(getGround(20))->endEntity();
             static_cast<grMadein*>(getGround(21))->endEntity();
             static_cast<grMadein*>(getGround(22))->endEntity();
-            if (unke4c == 11) {
-                static_cast<grMadein*>(getGround(23))->setPos(&posDialga);
+            switch (unke4c) {
+            case 11:
                 static_cast<grMadein*>(getGround(23))->startEntity();
-            } else if (unke4c == 12) {
-                static_cast<grMadein*>(getGround(24))->setPos(&posDialga);
+                break;
+            case 12:
                 static_cast<grMadein*>(getGround(24))->startEntity();
-            } else if (unke4c == 13) {
-                Vec3f impact = posDialga;
-                impact.m_x = -200.0f;
-                static_cast<grMadein*>(getGround(25))->setPos(&impact);
-                static_cast<grMadein*>(getGround(26))->setPos(&impact);
-                Yakumono* yakumono = static_cast<grMadein*>(getGround(25))->getYakumono();
-                if (unke50 == 0) yakumono->setLr(-1.0f);
-                else if (unke50 == 1) yakumono->setLr(1.0f);
+                break;
+            case 13:
+                switch (unke50) {
+                case 0:
+                    static_cast<grMadein*>(getGround(25))->getYakumono()->setLr(-1.0f);
+                    break;
+                case 1:
+                    static_cast<grMadein*>(getGround(25))->getYakumono()->setLr(1.0f);
+                    break;
+                }
                 static_cast<grMadein*>(getGround(25))->startEntity();
+                break;
             }
             eventLaser.setPhase(4);
         }
         break;
-    }
-    case 4: {
-        grMadein* target = static_cast<grMadein*>(getGround(unke4c));
-        if (target->isEndEntity()) {
-            target->endEntity();
+    case 4:
+        if (static_cast<grMadein*>(getGround(unke4c))->isEndEntity() == true) {
+            static_cast<grMadein*>(getGround(unke4c))->endEntity();
             zoomInCamera();
             return true;
         }
-        if (target->isFrameEndOffset(32.0f)) {
+        if (static_cast<grMadein*>(getGround(unke4c))->isFrameEndOffset(32.0f) == true) {
             static_cast<grMadein*>(getGround(23))->endEntity();
             static_cast<grMadein*>(getGround(24))->endEntity();
             static_cast<grMadein*>(getGround(25))->endEntity();
@@ -1001,10 +1188,9 @@ bool stTengan::eventLaserUpdate(float deltaFrame) {
         }
         break;
     }
-    }
     return false;
 }
-bool stTengan::eventDropStageUpdate() {
+bool stTengan::eventDropStageUpdate(float deltaFrame) {
     switch (eventDropStage.getPhase()) {
         case 0: {
             m_dropSoundHandle = playSeBasic(snd_se_stage_Tengan_06, 0.0f);
@@ -1046,7 +1232,7 @@ bool stTengan::eventDropStageUpdate() {
 
 // HYPOTHESIS: grounds 33-36 are the Sonic Wave visual elements; their exact
 // resource roles are not named by the native call sites.
-bool stTengan::eventRebuildStageUpdate() {
+bool stTengan::eventRebuildStageUpdate(float deltaFrame) {
     float fVar1 = eventRebuildStage.m_framesLeft;
     m_rebuildTimer = fVar1;
     if (fVar1 < 0.0f) {
@@ -1079,13 +1265,10 @@ bool stTengan::eventCameraRollUpdate(float deltaFrame) {
     }
     switch (eventCameraRoll.getPhase()) {
         case 0: {
-            float random = randf();
-            float max = params->event_angle_rot_screen_max;
-            float min = params->event_angle_rot_screen_min;
-            float angle = (max - min) * random;
+            m_rollTargetDegrees = params->event_angle_rot_screen_min +
+                                  (params->event_angle_rot_screen_max - params->event_angle_rot_screen_min) * randf();
             m_rollDegrees = 0.0f;
             m_rollSpeed = 0.1f;
-            m_rollTargetDegrees = min + angle;
             eventCameraRoll.setPhase(1);
             if (randi(10) > 5) {
                 m_rollDirection = 1.0f;
@@ -1160,35 +1343,49 @@ bool stTengan::eventSlowUpdate(float deltaFrame) {
         // The copy-EFB amount rises and falls over the duration of the slow event.
         unk200 = 0.0f;
         gfCopyEFBMgr* copyEFB = gfCopyEFBMgr::getInstance();
-        copyEFB->m_104 = true;
-        copyEFB->m_108 = static_cast<int>(unk200);
+        copyEFB->m_104 = 1;
+        gfCopyEFBMgr::getInstance()->m_108 = static_cast<u32>(unk200);
 
-        float rate12 = params->event_d_rate_slow_1_2 * 100.0f;
-        float rate13 = params->event_d_rate_slow_1_3 * 100.0f;
-        float rate14 = params->event_d_rate_slow_1_4 * 100.0f;
-        int choice = randi(static_cast<int>((rate12 + rate13) + rate14) + 1);
+        float weightScale = 100.0f;
         int event = 0;
+        int choice = randi(static_cast<int>(params->event_d_rate_slow_1_2 * weightScale +
+                                            params->event_d_rate_slow_1_3 * weightScale +
+                                            params->event_d_rate_slow_1_4 * weightScale) + 1);
         int cumulative = 0;
-        while (true) {
-            if (event == 0) {
-                cumulative += static_cast<int>(rate12);
-            } else if (event == 1) {
-                cumulative += static_cast<int>(rate13);
-            } else if (event == 2) {
-                cumulative += static_cast<int>(rate14);
-            } else {
+        bool selected = false;
+        do {
+            switch (event) {
+            case 0:
+                cumulative += static_cast<int>(params->event_d_rate_slow_1_2 * weightScale);
+                break;
+            case 1:
+                cumulative += static_cast<int>(params->event_d_rate_slow_1_3 * weightScale);
+                break;
+            case 2:
+                cumulative += static_cast<int>(params->event_d_rate_slow_1_4 * weightScale);
+                break;
+            case 3:
                 cumulative = choice;
-            }
-            if (cumulative >= choice) {
                 break;
             }
-            ++event;
-        }
+            if (cumulative >= choice) {
+                selected = true;
+            }
+            if (cumulative < choice) {
+                ++event;
+            }
+        } while (selected != true);
 
-        if (event == 0 || event == 1) {
+        switch (event) {
+        case 0:
             m_slow = gfSlowManager::requestSlow(2).m_id;
-        } else if (event == 2) {
+            break;
+        case 1:
+            m_slow = gfSlowManager::requestSlow(2).m_id;
+            break;
+        case 2:
             m_slow = gfSlowManager::requestSlow(4).m_id;
+            break;
         }
 
         eventSlow.setPhase(1);
@@ -1198,8 +1395,8 @@ bool stTengan::eventSlowUpdate(float deltaFrame) {
         break;
     }
     case 1:
-        if (eventSlow.isReadyEnd()) {
-            if (unk200 == 0.0f) {
+        if (eventSlow.isReadyEnd() == true) {
+            if (unk200 == 200.0f) {
                 playSeBasic(snd_se_stage_Tengan_08, 0.0f);
                 GXColor color = {255, 255, 255, 128};
                 g_efScreen->requestFlash(20.0f, 0, 128, 2, &color);
@@ -1210,11 +1407,13 @@ bool stTengan::eventSlowUpdate(float deltaFrame) {
             }
             if (unk200 == 0.0f) {
                 if (m_slow != 0xff) {
-                    gfSlowManager::removeRequest(m_slow);
+                    const u8& ref = m_slow;
+                    u8 copy = ref;
+                    gfSlowManager::removeRequest(copy);
                 }
                 gfCopyEFBMgr* copyEFB = gfCopyEFBMgr::getInstance();
-                copyEFB->m_104 = false;
-                copyEFB->m_108 = static_cast<int>(unk200);
+                copyEFB->m_104 = 0;
+                gfCopyEFBMgr::getInstance()->m_108 = static_cast<u32>(unk200);
                 return true;
             }
         } else {
@@ -1223,13 +1422,13 @@ bool stTengan::eventSlowUpdate(float deltaFrame) {
                 unk200 = 200.0f;
             }
         }
-        gfCopyEFBMgr::getInstance()->m_108 = static_cast<int>(unk200);
+        gfCopyEFBMgr::getInstance()->m_108 = static_cast<u32>(unk200);
         break;
     }
     return false;
 }
 bool stTengan::eventPokemonUpdate(float deltaFrame) {
-    int groundIndex = 0;
+    u32 groundIndex = 0;
     switch (m_substage) {
     case 0:
         groundIndex = 3;
@@ -1244,7 +1443,9 @@ bool stTengan::eventPokemonUpdate(float deltaFrame) {
 
     switch (event1.getPhase()) {
     case 0:
-        if (event1.isReadyEnd()) {
+        if (event1.isReadyEnd() == true) {
+            Vec3f position;
+            position = posDialga;
             g_ecMgr->setDrawPrio(1);
             u32 effect = g_ecMgr->setEffect(ef_ptc_stg_tengan_syutugen);
             g_ecMgr->setDrawPrio(-1);
@@ -1264,25 +1465,31 @@ bool stTengan::eventPokemonUpdate(float deltaFrame) {
     case 2:
         event1.m_manualFramesLeft += deltaFrame;
         if (event1.m_manualFramesLeft >= 140.0f) {
+            u32 effect;
             static_cast<grMadein*>(getGround(groundIndex))->setMotion(3);
             static_cast<grMadein*>(getGround(groundIndex))->startEntity();
             static_cast<grMadein*>(getGround(groundIndex))->setPos(&posDialga);
             if (m_substage == 1) {
                 g_ecMgr->setDrawPrio(1);
-                u32 leftEye = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
-                g_ecMgr->setParent(leftEye, getGround(groundIndex)->m_sceneModels[0],
+                effect = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
+                Ground* ground1 = getGround(groundIndex);
+                g_ecMgr->setParent(effect, ground1->m_sceneModels[0],
                                    "StgTenganPalkia_LFlashEyeN", false);
-                u32 rightEye = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
-                g_ecMgr->setParent(rightEye, getGround(groundIndex)->m_sceneModels[0],
+                effect = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
+                Ground* ground2 = getGround(groundIndex);
+                g_ecMgr->setParent(effect, ground2->m_sceneModels[0],
                                    "StgTenganPalkia_RFlashEyeN", false);
                 g_ecMgr->setDrawPrio(-1);
-            } else if (m_substage == 0) {
+            }
+            if (m_substage == 0) {
                 g_ecMgr->setDrawPrio(1);
-                u32 leftEye = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
-                g_ecMgr->setParent(leftEye, getGround(groundIndex)->m_sceneModels[0],
+                effect = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
+                Ground* ground3 = getGround(groundIndex);
+                g_ecMgr->setParent(effect, ground3->m_sceneModels[0],
                                    "StgTenganDialga_LFlashEyeN", false);
-                u32 rightEye = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
-                g_ecMgr->setParent(rightEye, getGround(groundIndex)->m_sceneModels[0],
+                effect = g_ecMgr->setEffect(ef_ptc_stg_tengan_eyeglow);
+                Ground* ground4 = getGround(groundIndex);
+                g_ecMgr->setParent(effect, ground4->m_sceneModels[0],
                                    "StgTenganDialga_RFlashEyeN", false);
                 g_ecMgr->setDrawPrio(-1);
             }
@@ -1292,31 +1499,43 @@ bool stTengan::eventPokemonUpdate(float deltaFrame) {
         break;
     case 3:
         if (groundIndex != 19) {
-            SndID stepSound = snd_se_stage_Tengan_step_01;
-            bool trigger = false;
             switch (unkeac) {
             case 0:
-                trigger = static_cast<grMadein*>(getGround(groundIndex))->isFrameEndOffset(180.0f);
+                if (static_cast<grMadein*>(getGround(groundIndex))->isFrameEndOffset(180.0f) == true) {
+                    Vec3f offset;
+                    offset.m_x = 0.0f;
+                    offset.m_y = 0.0f;
+                    offset.m_z = 0.0f;
+                    cmReqQuake(cmQuake::Amplitude_S, &offset);
+                    unkeac++;
+                    playSeBasic(snd_se_stage_Tengan_step_01, 0.0f);
+                }
                 break;
             case 1:
-                stepSound = snd_se_stage_Tengan_step_02;
-                trigger = static_cast<grMadein*>(getGround(groundIndex))->isFrameEndOffset(120.0f);
+                if (static_cast<grMadein*>(getGround(groundIndex))->isFrameEndOffset(120.0f) == true) {
+                    Vec3f offset;
+                    offset.m_x = 0.0f;
+                    offset.m_y = 0.0f;
+                    offset.m_z = 0.0f;
+                    cmReqQuake(cmQuake::Amplitude_S, &offset);
+                    unkeac++;
+                    playSeBasic(snd_se_stage_Tengan_step_02, 0.0f);
+                }
                 break;
             case 2:
-                trigger = static_cast<grMadein*>(getGround(groundIndex))->isFrameEndOffset(60.0f);
+                if (static_cast<grMadein*>(getGround(groundIndex))->isFrameEndOffset(60.0f) == true) {
+                    Vec3f offset;
+                    offset.m_x = 0.0f;
+                    offset.m_y = 0.0f;
+                    offset.m_z = 0.0f;
+                    cmReqQuake(cmQuake::Amplitude_S, &offset);
+                    unkeac++;
+                    playSeBasic(snd_se_stage_Tengan_step_01, 0.0f);
+                }
                 break;
             }
-            if (trigger) {
-                Vec3f offset;
-                offset.m_x = 0.0f;
-                offset.m_y = 0.0f;
-                offset.m_z = 0.0f;
-                cmReqQuake(cmQuake::Amplitude_S, &offset);
-                ++unkeac;
-                playSeBasic(stepSound, 0.0f);
-            }
         }
-        if (static_cast<grMadein*>(getGround(groundIndex))->isEndEntity()) {
+        if (static_cast<grMadein*>(getGround(groundIndex))->isEndEntity() == true) {
             static_cast<grMadein*>(getGround(groundIndex))->setMotion(0);
             static_cast<grMadein*>(getGround(groundIndex))->startEntityAutoLoop();
             event1.setPhase(10);
@@ -1327,8 +1546,8 @@ bool stTengan::eventPokemonUpdate(float deltaFrame) {
         }
         break;
     case 10:
-        if (eventLegendDisappear.isReadyEnd() &&
-            static_cast<grMadein*>(getGround(groundIndex))->isEndEntity() &&
+        if (eventLegendDisappear.isReadyEnd() == true &&
+            static_cast<grMadein*>(getGround(groundIndex))->isEndEntity() == true &&
             !eventAura.isEvent() && !eventRandomCall.isEvent() && !eventSonicWaveCall.isEvent()) {
             static_cast<grMadein*>(getGround(groundIndex))->setMotion(4);
             static_cast<grMadein*>(getGround(groundIndex))->startEntity();
@@ -1338,7 +1557,7 @@ bool stTengan::eventPokemonUpdate(float deltaFrame) {
         }
         break;
     case 11:
-        if (static_cast<grMadein*>(getGround(groundIndex))->isEndEntity()) {
+        if (static_cast<grMadein*>(getGround(groundIndex))->isEndEntity() == true) {
             playSeBasic(snd_se_stage_Tengan_Leave_01, 0.0f);
             g_ecMgr->setDrawPrio(1);
             u32 effect = g_ecMgr->setEffect(ef_ptc_stg_tengan_syoushitu);
@@ -1452,7 +1671,7 @@ bool stTengan::eventUpDownReversUpdate(float deltaFrame) {
     }
     return false;
 }
-bool stTengan::eventAuraUpdate() {
+bool stTengan::eventAuraUpdate(float deltaFrame) {
     switch (eventAura.getPhase()) {
         case 0:
             if (static_cast<grMadein*>(getGround(3))->isEndEntity()) {
@@ -1497,7 +1716,7 @@ bool stTengan::eventAuraUpdate() {
     }
     return false;
 }
-bool stTengan::eventGravityHalfUpdate() {
+bool stTengan::eventGravityHalfUpdate(float deltaFrame) {
     switch (eventGravityHalf.getPhase()) {
         case 0: {
             eventGravityHalf.setPhase(1);
@@ -1526,7 +1745,7 @@ bool stTengan::eventGravityHalfUpdate() {
     // The handler ends its own event; the caller never receives completion.
     return false;
 }
-bool stTengan::eventBoomerangUpdate() {
+bool stTengan::eventBoomerangUpdate(float deltaFrame) {
     switch (eventBoomerang.getPhase()) {
         case 0: {
             u32 motion = randi(3);
@@ -1579,7 +1798,7 @@ bool stTengan::eventBoomerangUpdate() {
     }
     return false;
 }
-bool stTengan::eventRandomCallUpdate() {
+bool stTengan::eventRandomCallUpdate(float deltaFrame) {
     switch (eventRandomCall.getPhase()) {
         case 0:
             if (static_cast<grMadein*>(getGround(19))->isEndEntity()) {
@@ -1620,90 +1839,112 @@ bool stTengan::eventRandomCallUpdate() {
     return false;
 }
 bool stTengan::eventSonicWaveCallUpdate(float deltaFrame) {
-    if (eventSonicWaveCall.getPhase() == 0) {
-        unkeb8 = 0; unkeb9 = 0; unkeba = 0;
+    Vec3f shotPosition;
+    switch (eventSonicWaveCall.getPhase()) {
+    case 0: {
+        unkeb8 = 0;
+        unkeb9 = 0;
+        unkeba = 0;
         eventSonicWaveCall.setPhase(eventSonicWaveCall.getPhase() + 1);
-        unkebc = posDialga.m_x; unkec0 = posDialga.m_y + 50.0f;
-        unkec4 = posDialga.m_z;
-        int choice = randi(8);
-        if (choice >= 8) choice = 7;
-        unkec8 = static_cast<u8>(choice + 3);
-        unkecc = 0.0f; unked0 = 0.0f; unked4 = 0.0f; unked8 = 0.0f;
+        m_posSonic = posDialga;
+        m_posSonic.m_y += 50.0f;
+        u32 choice = randi(8);
+        if (choice >= 7) {
+            choice = 7;
+        }
+        unkec8 = choice + 3;
+        m_rotSonic.m_x = 0.0f;
+        m_rotSonic.m_y = 0.0f;
+        m_rotSonic.m_z = 0.0f;
+        unked8 = 0.0f;
+        break;
+    }
     }
     unked8 += deltaFrame;
     float cycle = unked8 / 60.0f;
-    if (cycle > 1.0f) { unked8 -= 60.0f; cycle -= 1.0f; }
-    if (cycle < 0.0f) cycle = 0.0f;
-    if (cycle > 1.0f) cycle = 1.0f;
-    u16 angle = static_cast<u16>(65535.0f * cycle);
-    float sinValue = nw4r::math::SinIdx(angle);
-    float cosValue = nw4r::math::CosFIdx(nw4r::math::U16ToF32(angle) * (1.0f / 256.0f));
-    unkecc = 20.0f + 5.0f * sinValue;
-    unked0 = 40.0f * cosValue;
-    unked4 = 2.5f * cosValue;
-    Vec3f rotation;
-    rotation.m_x = unkecc; rotation.m_y = unked0; rotation.m_z = unked4;
-    static_cast<grMadein*>(getGround(33))->setRot(&rotation);
+    if (cycle > 1.0f) {
+        unked8 -= 60.0f;
+        cycle -= 1.0f;
+    }
+    cycle = clampf(cycle, 0.0f, 1.0f);
+    m_rotSonic.m_x = 20.0f + 5.0f * nw4r::math::SinIdx(static_cast<u16>(65535.0f * cycle));
+    m_rotSonic.m_y = 40.0f * nw4r::math::CosFIdx(NW4R_MATH_IDX_TO_FIDX(nw4r::math::U16ToF32(static_cast<u16>(65535.0f * cycle))));
+    m_rotSonic.m_z = 2.5f * nw4r::math::CosFIdx(NW4R_MATH_IDX_TO_FIDX(nw4r::math::U16ToF32(static_cast<u16>(65535.0f * cycle))));
+    static_cast<grMadein*>(getGround(33))->setRot(&m_rotSonic);
     switch (unkeb9) {
     case 0:
         if (unkeb8 >= 2) {
-            Vec3f scale; scale.m_x = 1.0f; scale.m_y = 1.0f; scale.m_z = 1.0f;
-            Vec3f position; position.m_x = unkebc; position.m_y = unkec0; position.m_z = unkec4;
-            static_cast<grMadein*>(getGround(33))->setPos(&position); static_cast<grMadein*>(getGround(33))->setScale(&scale);
+            Vec3f scale;
+            scale.m_x = 1.0f;
+            scale.m_y = 1.0f;
+            scale.m_z = 1.0f;
+            static_cast<grMadein*>(getGround(33))->setPos(&m_posSonic);
+            static_cast<grMadein*>(getGround(33))->setScale(&scale);
             static_cast<grMadein*>(getGround(33))->setMotion(0);
-            static_cast<grMadein*>(getGround(33))->startEntity(); ++unkeb9;
+            static_cast<grMadein*>(getGround(33))->startEntity();
+            unkeb9++;
         }
         break;
     case 1:
         if (static_cast<grMadein*>(getGround(33))->isEndEntity()) {
             static_cast<grMadein*>(getGround(33))->setMotion(1);
-            static_cast<grMadein*>(getGround(33))->startEntityAutoLoop(); ++unkeb9;
+            static_cast<grMadein*>(getGround(33))->startEntityAutoLoop();
+            unkeb9++;
         }
         break;
     case 2:
         if (unkeba == 2) {
             static_cast<grMadein*>(getGround(33))->setMotion(2);
-            static_cast<grMadein*>(getGround(33))->startEntity(); ++unkeb9;
+            static_cast<grMadein*>(getGround(33))->startEntity();
+            unkeb9++;
         }
         break;
     case 3:
         if (static_cast<grMadein*>(getGround(33))->isEndEntity()) {
-            static_cast<grMadein*>(getGround(33))->endEntity(); ++unkeb9;
+            static_cast<grMadein*>(getGround(33))->endEntity();
+            unkeb9++;
         }
         break;
     }
     switch (unkeba) {
     case 0:
         if (unkeb9 >= 2) {
-            Vec3f scale; scale.m_x = 1.5f; scale.m_y = 1.5f; scale.m_z = 1.5f;
-            unked0 = -40.0f + (10.0f * randf()) * 8.0f;
-            static_cast<grMadein*>(getGround(34))->setScale(&scale); static_cast<grMadein*>(getGround(34))->setRot(&rotation);
-            Vec3f position; position.m_x = unkebc; position.m_y = unkec0; position.m_z = unkec4;
-            static_cast<grMadein*>(getGround(34))->setPos(&position);
+            Vec3f scale;
+            scale.m_x = 1.5f;
+            scale.m_y = 1.5f;
+            scale.m_z = 1.5f;
+            m_rotSonic.m_y = -40.0f + 8.0f * (10.0f * randf());
+            static_cast<grMadein*>(getGround(34))->setScale(&scale);
+            static_cast<grMadein*>(getGround(34))->setRot(&m_rotSonic);
+            static_cast<grMadein*>(getGround(34))->setPos(&m_posSonic);
             static_cast<grMadein*>(getGround(34))->setMotion(0);
             static_cast<grMadein*>(getGround(34))->startEntity();
-            static_cast<grMadein*>(getGround(35))->setRot(&rotation); static_cast<grMadein*>(getGround(35))->setPos(&position);
+            static_cast<grMadein*>(getGround(35))->setRot(&m_rotSonic);
+            static_cast<grMadein*>(getGround(35))->setPos(&m_posSonic);
             static_cast<grMadein*>(getGround(35))->setMotion(0);
             static_cast<grMadein*>(getGround(35))->startEntity();
-            static_cast<grMadein*>(getGround(36))->setRot(&rotation);
-            playSeBasic(snd_se_stage_Tengan_cres_sonic, 0.0f); ++unkeba;
+            static_cast<grMadein*>(getGround(36))->setRot(&m_rotSonic);
+            playSeBasic(snd_se_stage_Tengan_cres_sonic, 0.0f);
+            unkeba++;
         }
         break;
     case 1:
-        // HYPOTHESIS: native samples the Palkia jaw node for this visual.
-        {
-            Vec3f nodePosition;
-            static_cast<grMadein*>(getGround(35))->getNodePosition(&nodePosition, 0, "shotPosition");
-            Vec3f left; left.m_x = nodePosition.m_x - 7.5f;
-            left.m_y = nodePosition.m_y - 5.0f; left.m_z = nodePosition.m_z + 5.0f;
-            static_cast<grMadein*>(getGround(36))->setPos(&left); static_cast<grMadein*>(getGround(36))->startEntity();
-            if (static_cast<grMadein*>(getGround(33))->isEndEntity()) {
-                static_cast<grMadein*>(getGround(33))->endEntity();
-                static_cast<grMadein*>(getGround(34))->endEntity();
-                static_cast<grMadein*>(getGround(35))->endEntity();
-                static_cast<grMadein*>(getGround(36))->endEntity();
-                if (unkec8 == 0) ++unkeba;
-                else { --unkec8; unkeba = 0; }
+        getGround(35)->getNodePosition(&shotPosition, 0, "shotPosition");
+        static_cast<grMadein*>(getGround(34))->setPos(&shotPosition);
+        shotPosition.m_x -= 7.5f;
+        shotPosition.m_y -= 5.0f;
+        shotPosition.m_z += 5.0f;
+        static_cast<grMadein*>(getGround(36))->setPos(&shotPosition);
+        static_cast<grMadein*>(getGround(36))->startEntity();
+        if (static_cast<grMadein*>(getGround(35))->isEndEntity()) {
+            static_cast<grMadein*>(getGround(35))->endEntity();
+            static_cast<grMadein*>(getGround(34))->endEntity();
+            static_cast<grMadein*>(getGround(36))->endEntity();
+            if (unkec8 == 0) {
+                unkeba++;
+            } else {
+                unkec8--;
+                unkeba = 0;
             }
         }
         break;
@@ -1712,7 +1953,8 @@ bool stTengan::eventSonicWaveCallUpdate(float deltaFrame) {
     case 0:
         if (static_cast<grMadein*>(getGround(19))->isEndEntity()) {
             static_cast<grMadein*>(getGround(19))->setMotion(6);
-            static_cast<grMadein*>(getGround(19))->startEntity(); ++unkeb8;
+            static_cast<grMadein*>(getGround(19))->startEntity();
+            unkeb8++;
             playSeBasic(snd_se_stage_Tengan_cres_wing, 0.0f);
         }
         break;
@@ -1720,19 +1962,22 @@ bool stTengan::eventSonicWaveCallUpdate(float deltaFrame) {
         if (static_cast<grMadein*>(getGround(19))->isEndEntity()) {
             static_cast<grMadein*>(getGround(19))->setMotion(7);
             static_cast<grMadein*>(getGround(19))->startEntityAutoLoop();
-            zoomOutCamera(300.0f, 340.0f); ++unkeb8;
+            zoomOutCamera(300.0f, 340.0f);
+            unkeb8++;
         }
         break;
     case 2:
         if (unkeba == 2 && unkeb9 == 4) {
             static_cast<grMadein*>(getGround(19))->setMotion(8);
-            static_cast<grMadein*>(getGround(19))->startEntity(); ++unkeb8;
+            static_cast<grMadein*>(getGround(19))->startEntity();
+            unkeb8++;
             zoomInCamera();
         }
         break;
     case 3:
         if (static_cast<grMadein*>(getGround(19))->isEndEntity()) {
-            eventSonicWaveCall.end(); return true;
+            eventSonicWaveCall.end();
+            return true;
         }
         break;
     }
@@ -1959,7 +2204,7 @@ void stTengan::setEventValkia(float deltaFrame) {
         g_ecMgr->setParent(effect, getGround(18)->m_sceneModels[0], "StgTenganPalkia_Jaw", false);
     }
 }
-void stTengan::setEventCrecelia() {
+void stTengan::setEventCrecelia(float deltaFrame) {
     stTenganParams* params = static_cast<stTenganParams*>(m_stageData);
     if (params == NULL) {
         return;
@@ -2010,102 +2255,186 @@ void stTengan::setEventCrecelia() {
     }
 }
 void stTengan::updateEvent(float deltaFrame) {
-    if (m_stageData == NULL) return;
-    if (event1.isReadyEnd() && event2.isReadyEnd() && m_legendEventActive == 0) {
-        if (m_substage == 0) setEventDialga(deltaFrame);
-        else if (m_substage == 1) setEventValkia(deltaFrame);
-        else if (m_substage == 2) setEventCrecelia();
+    if (m_stageData == NULL) {
+        return;
+    }
+    Vec3f soundPosition;
+    Vec3f position;
+    Vec3f rotation;
+    Vec3f quakeOffsetB;
+    Vec3f quakeOffsetA;
+    Vec3f reverseOffset;
+    if (event1.isReadyEnd() == true && event2.isReadyEnd() && m_legendEventActive == 0) {
+        switch (m_substage) {
+        case 0:
+            setEventDialga(deltaFrame);
+            break;
+        case 1:
+            setEventValkia(deltaFrame);
+            break;
+        case 2:
+            setEventCrecelia(deltaFrame);
+            break;
+        }
     }
     if (m_pendingLegendSound != -1) {
         m_legendSoundDelayFrames -= deltaFrame;
         if (m_legendSoundDelayFrames < 0.0f) {
             s32 handle = snd_gen.prepareSE(m_pendingLegendSound, 0);
             if (handle != -1) {
-                Vec3f position; position.m_x = 0.0f; position.m_y = 40.0f; position.m_z = 0.0f;
-                snd_gen.setPos(&position);
+                soundPosition.m_x = 0.0f;
+                soundPosition.m_y = 40.0f;
+                soundPosition.m_z = 0.0f;
+                snd_gen.setPos(&soundPosition);
                 snd_gen.startSE(handle, 0);
             }
             m_pendingLegendSound = static_cast<SndID>(-1);
         }
     }
-    event1.update(deltaFrame); event2.update(deltaFrame);
-    eventLegendDisappear.update(deltaFrame); event14.update(deltaFrame);
-    event15.update(deltaFrame); eventLaser.update(deltaFrame);
-    eventQuake.update(deltaFrame); eventCameraRoll.update(deltaFrame);
-    eventSlow.update(deltaFrame); eventDropStage.update(deltaFrame);
-    eventRebuildStage.update(deltaFrame); eventAura.update(deltaFrame);
-    eventUpDownReverse.update(deltaFrame); eventLeftRightReverse.update(deltaFrame);
-    eventGravityHalf.update(deltaFrame); eventBoomerang.update(deltaFrame);
-    eventRandomCall.update(deltaFrame); eventSonicWaveCall.update(deltaFrame);
+    event1.update(deltaFrame);
+    event2.update(deltaFrame);
+    eventLegendDisappear.update(deltaFrame);
+    event14.update(deltaFrame);
+    event15.update(deltaFrame);
+    eventLaser.update(deltaFrame);
+    eventQuake.update(deltaFrame);
+    eventCameraRoll.update(deltaFrame);
+    eventSlow.update(deltaFrame);
+    eventDropStage.update(deltaFrame);
+    eventRebuildStage.update(deltaFrame);
+    eventAura.update(deltaFrame);
+    eventUpDownReverse.update(deltaFrame);
+    eventLeftRightReverse.update(deltaFrame);
+    eventGravityHalf.update(deltaFrame);
+    eventBoomerang.update(deltaFrame);
+    eventRandomCall.update(deltaFrame);
+    eventSonicWaveCall.update(deltaFrame);
 
-    if (eventLaser.isEvent() && eventLaser.m_framesLeft >= 0.0f &&
-        eventLaserUpdate(deltaFrame)) eventLaser.end();
-    if (eventQuake.isEvent() && eventQuake.m_framesLeft >= 0.0f) {
-        if (eventQuake.isReadyEnd()) {
+    if (eventLaser.isEvent() && eventLaser.m_framesElapsed >= 60.0f) {
+        if (eventLaserUpdate(deltaFrame) == true) {
+            eventLaser.end();
+        }
+    }
+    if (eventQuake.isEvent() && eventQuake.m_framesElapsed >= 60.0f) {
+        bool finished;
+        if (eventQuake.isReadyEnd() == true) {
             cmRemoveQuake(1);
             // HYPOTHESIS: this shared sound handle is reused by the quake event.
             stopSeBasic(m_dropSoundHandle, 2.0f);
             unkea8 = 0;
-            eventQuake.end();
+            finished = true;
         } else {
-            Vec3f offset;
-            offset.m_x = 0.0f; offset.m_y = 0.0f; offset.m_z = 0.0f;
-            cmReqQuake(cmQuake::Amplitude_M, &offset);
+            if (unkea8 == 0) {
+                quakeOffsetA.m_x = 0.0f;
+                quakeOffsetA.m_y = 0.0f;
+                quakeOffsetA.m_z = 0.0f;
+                cmReqQuake(cmQuake::Amplitude_M, &quakeOffsetA);
+            } else {
+                quakeOffsetB.m_x = 0.0f;
+                quakeOffsetB.m_y = 0.0f;
+                quakeOffsetB.m_z = 0.0f;
+                cmReqQuake(cmQuake::Amplitude_M, &quakeOffsetB);
+            }
+            finished = false;
+        }
+        if (finished == true) {
+            eventQuake.end();
         }
     }
-    if (eventCameraRoll.isEvent() && eventCameraRoll.m_framesLeft >= 0.0f &&
-        eventCameraRollUpdate(deltaFrame)) eventCameraRoll.end();
-    if (eventSlow.isEvent() && eventSlow.m_framesLeft >= 0.0f &&
-        eventSlowUpdate(deltaFrame)) eventSlow.end();
-    if (eventDropStage.isEvent() && eventDropStage.m_framesLeft >= 0.0f &&
-        eventDropStageUpdate()) eventDropStage.end();
-    if (eventRebuildStage.isEvent() && eventRebuildStage.m_framesLeft >= 0.0f &&
-        eventRebuildStageUpdate()) eventRebuildStage.end();
-    if (eventAura.isEvent() && eventAura.m_framesLeft >= 0.0f &&
-        eventAuraUpdate()) eventAura.end();
-    if (eventUpDownReverse.isEvent() && eventUpDownReverse.m_framesLeft >= 0.0f &&
-        eventUpDownReversUpdate(deltaFrame)) eventUpDownReverse.end();
-    if (eventLeftRightReverse.isEvent() && eventLeftRightReverse.m_framesLeft >= 0.0f) {
+    if (eventCameraRoll.isEvent() && eventCameraRoll.m_framesElapsed >= 60.0f) {
+        if (eventCameraRollUpdate(deltaFrame) == true) {
+            eventCameraRoll.end();
+        }
+    }
+    if (eventSlow.isEvent() && eventSlow.m_framesElapsed >= 60.0f) {
+        if (eventSlowUpdate(deltaFrame) == true) {
+            eventSlow.end();
+        }
+    }
+    if (eventDropStage.isEvent() && eventDropStage.m_framesElapsed >= 60.0f) {
+        if (eventDropStageUpdate(deltaFrame) == true) {
+            eventDropStage.end();
+        }
+    }
+    if (eventRebuildStage.isEvent() && eventRebuildStage.m_framesElapsed >= 60.0f) {
+        if (eventRebuildStageUpdate(deltaFrame) == true) {
+            eventRebuildStage.end();
+        }
+    }
+    if (eventAura.isEvent() && eventAura.m_framesElapsed >= 60.0f) {
+        if (eventAuraUpdate(deltaFrame) == true) {
+            eventAura.end();
+        }
+    }
+    if (eventUpDownReverse.isEvent() && eventUpDownReverse.m_framesElapsed >= 60.0f) {
+        if (eventUpDownReversUpdate(deltaFrame) == true) {
+            eventUpDownReverse.end();
+        }
+    }
+    if (eventLeftRightReverse.isEvent() && eventLeftRightReverse.m_framesElapsed >= 60.0f) {
         switch (eventLeftRightReverse.getPhase()) {
-        case 0: {
+        case 0:
             cmRemoveQuake(1);
             eventLeftRightReverse.setPhase(1);
-            g_gfSceneRoot->m_transformFlag.m_mask =
-                (g_gfSceneRoot->m_transformFlag.m_mask & 0x00FFFFFF) | 0x01000000;
-            Vec3f offset;
-            offset.m_x = 0.0f; offset.m_y = 0.0f; offset.m_z = 0.0f;
-            cmReqQuake(cmQuake::Amplitude_S, &offset);
+            g_gfSceneRoot->m_transformFlag.m_reverseDirection = 1;
+            reverseOffset.m_x = 0.0f;
+            reverseOffset.m_y = 0.0f;
+            reverseOffset.m_z = 0.0f;
+            cmReqQuake(cmQuake::Amplitude_S, &reverseOffset);
             playSeBasic(static_cast<SndID>(0x1C58), 0.0f);
             break;
-        }
         case 1:
-            if (eventLeftRightReverse.isReadyEnd()) {
+            if (eventLeftRightReverse.isReadyEnd() == true) {
                 cmRemoveQuake(1);
-                g_gfSceneRoot->m_transformFlag.m_mask &= 0x00FFFFFF;
+                g_gfSceneRoot->m_transformFlag.m_reverseDirection = 0;
                 eventLeftRightReverse.end();
                 playSeBasic(static_cast<SndID>(0x1C59), 0.0f);
             }
             break;
         }
     }
-    if (eventGravityHalf.isEvent() && eventGravityHalf.m_framesLeft >= 0.0f)
-        eventGravityHalfUpdate();
-    if (event1.isEvent() && event1.m_framesLeft >= 0.0f &&
-        eventPokemonUpdate(deltaFrame)) event1.end();
-    if (eventBoomerang.isEvent() && eventBoomerang.m_framesLeft >= 0.0f &&
-        eventBoomerangUpdate()) eventBoomerang.end();
-    if (eventRandomCall.isEvent() && eventRandomCall.m_framesLeft >= 0.0f &&
-        eventRandomCallUpdate()) eventRandomCall.end();
-    if (eventSonicWaveCall.isEvent() && eventSonicWaveCall.m_framesLeft >= 0.0f &&
-        eventSonicWaveCallUpdate(deltaFrame)) eventSonicWaveCall.end();
-
-    if (m_legendEventActive == 1 && !eventRandomCall.isEvent() &&
-        !eventSonicWaveCall.isEvent() && !eventAura.isEvent()) {
-        int groundIndex = m_substage == 0 ? 3 : (m_substage == 1 ? 18 : 19);
-        grMadein* legend = static_cast<grMadein*>(getGround(groundIndex));
-        if (legend->isEndEntity()) {
-            legend->setMotion(0);
-            legend->startEntityAutoLoop();
+    if (eventGravityHalf.isEvent() && eventGravityHalf.m_framesElapsed >= 60.0f) {
+        if (eventGravityHalfUpdate(deltaFrame) == true) {
+            eventGravityHalf.end();
+        }
+    }
+    if (event1.isEvent() && event1.m_framesElapsed >= 60.0f) {
+        if (eventPokemonUpdate(deltaFrame) == true) {
+            event1.end();
+        }
+    }
+    if (eventBoomerang.isEvent() && eventBoomerang.m_framesElapsed >= 60.0f) {
+        if (eventBoomerangUpdate(deltaFrame) == true) {
+            eventBoomerang.end();
+        }
+    }
+    if (eventRandomCall.isEvent() && eventRandomCall.m_framesElapsed >= 60.0f) {
+        if (eventRandomCallUpdate(deltaFrame) == true) {
+            eventRandomCall.end();
+        }
+    }
+    if (eventSonicWaveCall.isEvent() && eventSonicWaveCall.m_framesElapsed >= 60.0f) {
+        if (eventSonicWaveCallUpdate(deltaFrame) == true) {
+            eventSonicWaveCall.end();
+        }
+    }
+    if (m_legendEventActive == 1 && !eventRandomCall.isEvent() && !eventSonicWaveCall.isEvent() &&
+        !eventAura.isEvent()) {
+        int groundIndex = 0;
+        switch (m_substage) {
+        case 0:
+            groundIndex = 3;
+            break;
+        case 1:
+            groundIndex = 18;
+            break;
+        case 2:
+            groundIndex = 19;
+            break;
+        }
+        if (static_cast<grMadein*>(getGround(groundIndex))->isEndEntity() == true) {
+            static_cast<grMadein*>(getGround(groundIndex))->setMotion(0);
+            static_cast<grMadein*>(getGround(groundIndex))->startEntityAutoLoop();
             m_legendEventActive = 0;
         }
     }
@@ -2115,12 +2444,20 @@ void stTengan::updateEvent(float deltaFrame) {
         event15.start();
     }
     if (event15.isReadyEnd() && unk210 != -1) {
-        Vec3f zero;
-        zero.m_x = 0.0f; zero.m_y = 0.0f; zero.m_z = 0.0f;
+        position.m_x = 0.0f;
+        position.m_y = 0.0f;
+        position.m_z = 0.0f;
+        rotation.m_x = 0.0f;
+        rotation.m_y = 0.0f;
+        rotation.m_z = 0.0f;
         switch (event15.getPhase()) {
         case 0:
             if (unk210 == 16) {
-                static_cast<grMadein*>(getGround(unk210))->setMotion(unk214 == 0 ? 2 : 3);
+                if (unk214 == 0) {
+                    static_cast<grMadein*>(getGround(unk210))->setMotion(2);
+                } else {
+                    static_cast<grMadein*>(getGround(unk210))->setMotion(3);
+                }
                 static_cast<grMadein*>(getGround(unk210))->startEntity();
                 event15.setPhase(event15.getPhase() + 1);
             } else {
@@ -2128,33 +2465,33 @@ void stTengan::updateEvent(float deltaFrame) {
             }
             break;
         case 1:
-            if (static_cast<grMadein*>(getGround(unk210))->isEndEntity()) {
-                Vec3f rotation = zero;
-                rotation.m_y = unk214 == 0 ? 180.0f : 0.0f;
+            if (static_cast<grMadein*>(getGround(unk210))->isEndEntity() == true) {
+                if (unk214 == 0) {
+                    rotation.m_y = 180.0f;
+                } else {
+                    rotation.m_y = 0.0f;
+                }
                 static_cast<grMadein*>(getGround(unk210))->setRot(&rotation);
                 static_cast<grMadein*>(getGround(unk210))->setMotion(1);
                 static_cast<grMadein*>(getGround(unk210))->startEntityAutoLoop();
                 event15.setPhase(event15.getPhase() + 1);
             }
             break;
-        case 3:
-            static_cast<grMadein*>(getGround(unk210))->endEntity();
-            event15.end();
-            break;
-        case 2: {
-            grMadein* moving = static_cast<grMadein*>(getGround(unk210));
-            Vec3f position = moving->getPos();
+        case 2:
+            position = static_cast<grMadein*>(getGround(unk210))->getPos();
             if (unk214 == 0) {
                 position.m_x -= 0.5f;
             } else {
                 position.m_x += 0.5f;
             }
-            moving->setPos(&position);
-            if (fabsf(position.m_x) > 400.0f)
+            static_cast<grMadein*>(getGround(unk210))->setPos(&position);
+            if (static_cast<float>(__fabs(position.m_x)) > 400.0f) {
                 event15.setPhase(event15.getPhase() + 1);
+            }
             break;
-        }
-        case 4:
+        case 3:
+            static_cast<grMadein*>(getGround(unk210))->endEntity();
+            event15.end();
             break;
         }
     }

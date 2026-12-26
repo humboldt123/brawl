@@ -5,8 +5,14 @@
 #define WN_SHARED_ARRAYS_1
 #define WN_ARTICLE_ANIMCMD_INT
 #define FT_REL_LINK_EXTERN
-// BYTES: the null helpers and accessors are defined in this order (weak copies come out in reverse definition order).
+#define SO_PARAM_CUSTOMIZE_IMPL_LATE
+#define SO_KINETIC_MEDIATOR_NULL_UPDATE_REVERSED
+#define SO_ARTICLE_LOG_HELPER_LATE
+// BYTES: link order, the classes are defined in this order (weak copies come out in reverse definition order).
 #include <ip/ip_null.h>
+#include <so/kinetic/so_kinetic_energy.h>
+#include <wn/wn_kinetic_energy_normal.h>
+#include <so/team/so_team.h>
 #include <so/resource/so_resource_id_accesser.h>
 #include <so/team/so_team_impl.h>
 #include <so/kinetic/so_kinetic_mediator_null.h>
@@ -15,7 +21,6 @@
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/yoshi/wn_yoshi_star_build.h>
 #include <wn/wn_activate_desc.h>
-#include <wn/wn_kinetic_energy_normal.h>
 #include <so/so_module_accesser.h>
 #include <ac/ac_anim_cmd_impl.h>
 

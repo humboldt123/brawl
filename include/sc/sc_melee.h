@@ -4,7 +4,11 @@
 // the uploader operator and the stage event work (from the melee scenes of sora_scene). Keep the rest in sync.
 
 #include <StaticAssert.h>
+#ifdef SC_MELEE_FULL
+#include <ef/ef_screen_handle.h>
+#endif
 #include <gm/gm_lib.h>
+#include <sc/sc_melee_handle.h>
 #include <gf/gf_scene.h>
 #include <gf/gf_slow_manager.h>
 #include <st/operator/st_operator_rule_targetbreak.h>
@@ -14,15 +18,66 @@
 
 #include <types.h>
 
-// HYPOTHESIS: two words of a handle (an id and a value) that the scene keeps three of; only sc_melee.cpp sees the fields.
-struct scMeleeHandle {
-    u32 m_id;
-    int m_val;
-};
+#ifdef SC_MELEE_FULL
+class mlFtEvent;
+class stEventRule;
+class stLoader;
+class stLoaderInfo;
+class stLoaderSandBag;
+class stLoaderStage;
+class stLoaderStageStarFox;
+class stOperatorAppearanceFighter;
+class stOperatorAppearanceHelper;
+class stOperatorBgm;
+class stOperatorController;
+class stOperatorDebugFighterReset;
+class stOperatorDebugStagePause;
+class stOperatorDefeatBoss;
+class stOperatorEndProduction;
+class stOperatorFighterChange;
+class stOperatorFighterRebirth;
+class stOperatorNetwork;
+class stOperatorReadyGo;
+class stOperatorUploader;
+#endif
+class stLoaderPlayer;
 
 class scMelee : public gfScene {
 public:
-    void* m_loaderPlayers[MAX_PLAYERS];
+#ifdef SC_MELEE_FULL
+    // The members with their classes; the other scenes see them as plain pointers.
+    stLoaderPlayer* m_loaderPlayers[MAX_PLAYERS];
+    stLoaderStage* m_loaderStage;
+    stLoaderInfo* m_loaderInfo;
+    stLoader* m_loaderStageSe;
+    stLoader* m_loaderPokemonSe;
+    stLoaderStageStarFox* m_loaderStageStarFox;
+    stLoaderSandBag* m_loaderSandbag;
+    stLoader* m_loaderStageAdvCommon;
+    stOperatorBgm* m_operatorBgm;
+    stOperatorAppearanceFighter* m_operatorAppearanceFighter;
+    stOperatorReadyGo* m_operatorReadyGo;
+    stOperatorReadyGo* m_operatorReadyGoSuddenDeath;
+    stOperatorDropItemMelee* m_operatorDropItem;
+    stOperatorRule* m_operatorRuleGameMode;
+    stOperatorRuleMelee* m_operatorRuleMelee;
+    void* m_operatorNoContest;
+    stOperatorNetwork* m_operatorNetwork;
+    stOperatorController* m_operatorController;
+    stOperatorInfo* m_operatorInfo;
+    stOperatorFighterRebirth* m_operatorFighterRebirths[MAX_PLAYERS];
+    stOperatorFighterChange* m_operatorFighterChange;
+    stOperatorDefeatBoss* m_operatorDefeatBoss;
+    stOperatorEndProduction* m_operatorEndProduction;
+    stOperatorAppearanceHelper* m_operatorAppearanceHelper;
+    stOperatorUploader* m_operatorUploader;
+    void* m_operatorDebugIntrusions[2];
+    stOperatorDebugFighterReset* m_operatorDebugFighterReset;
+    stOperatorDebugStagePause* m_operatorDebugStagePause;
+    stEventRule* m_eventRule;
+    mlFtEvent* m_stageEvent;
+#else
+    stLoaderPlayer* m_loaderPlayers[MAX_PLAYERS];
     void* m_loaderStage;
     void* m_loaderInfo;                 // 0x28 (stLoaderManager::m_loaderInfo)
     void* m_loaderStageSe;              // 0x2C
@@ -54,9 +109,13 @@ public:
     // HYPOTHESIS: the stage event work that the melee setups make (sora_melee 0x27CBE0 / 0x27F0A8); it gets the rebirth,
     // info and rule operators.
     void* m_stageEvent;                 // 0xB0
+#endif
 #ifdef SC_MELEE_FULL
     int m_unkB4;
-    scMeleeHandle m_handles[3];         // 0xB8
+    // Three members, not an array: the constructor sets them one by one.
+    scMeleeHandle m_handle0;            // 0xB8: process
+    scMeleeHandle m_handle1;            // 0xC0: quitRemove
+    scMeleeHandle m_handle2;            // 0xC8: stopGame
     u8 m_unkD0;
 #else
     char _180[29];
@@ -83,13 +142,16 @@ public:
     GameRule m_gameRule;
 #ifdef SC_MELEE_FULL
     int m_unkE8;
-    s8 m_unkEC;
+    efScreenHandle m_screenHandle;      // 0xEC: the fill that covers the start of an online match
     char _ed[3];
     int m_randSeed;                     // 0xF0
-    char _f4[6];
+    // HYPOTHESIS: counts the frames from the point where the stage is loaded until the controllers start.
+    u16 m_unkF4;
+    bool m_unkF6;
+    u16 m_unkF8;
     // HYPOTHESIS: the slow request the scene made (0xFF when none).
     gfSlowRequestId m_slowId;
-    u8 m_unkFB;
+    gfSlowRequestId m_speedSlowId;      // 0xFB: the one for a slow match
     u8 m_unkFC;
 #else
     char _232[21];

@@ -92,6 +92,10 @@ public:
     int m_fallKing;                 // 0x6A8
     int m_suicideKing;              // 0x6AC
 
+    muProcCount(MuObject** objs, nw4r::g3d::G3dObj** mdls, void* msgData) : muProcMenu(objs, mdls) {
+        m_itemCount = 0;
+        m_msgData = msgData;
+    }
     virtual ~muProcCount() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

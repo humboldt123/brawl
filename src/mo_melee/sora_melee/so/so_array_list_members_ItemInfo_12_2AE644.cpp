@@ -1,5 +1,4 @@
 #pragma force_active off
-#define SO_ARRAY_LIST_EXTERNAL_QUERY_MEMBERS
 #define SO_ARRAY_LIST_EXTERNAL_size
 #define SO_ARRAY_LIST_EXTERNAL_capacity
 #define SO_ARRAY_LIST_EXTERNAL_getArrayIndex
@@ -23,9 +22,7 @@ template void soArrayList<itManager::ItemInfo, 12>::unshift(const itManager::Ite
 template void soArrayList<itManager::ItemInfo, 12>::shift();
 template void soArrayList<itManager::ItemInfo, 12>::pop();
 template void soArrayList<itManager::ItemInfo, 12>::insert(s32,const itManager::ItemInfo&);
+template bool soArrayList<itManager::ItemInfo, 12>::isFull() const;
 template void soArrayList<itManager::ItemInfo, 12>::set(s32,const itManager::ItemInfo&,s32);
 template bool soArrayList<itManager::ItemInfo, 12>::isNull() const;
 template s32 soArrayList<itManager::ItemInfo, 12>::shiftFreeArrayIndex(s32);
-
-template <>
-bool soArrayList<itManager::ItemInfo, 12>::isFull() const { return m_freeIndex < 0; }

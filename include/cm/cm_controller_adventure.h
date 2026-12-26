@@ -24,11 +24,12 @@ struct cmAdventurePolygonCollection {
 
 class cmAdventureController : public gfCameraController {
 public:
-#ifdef ST_ADVENTURE2_IMPL
+#if defined(ST_ADVENTURE2_IMPL) || defined(CM_ADVENTURE_CONTROLLER_IMPL)
     union {
         struct {
             s32 unk8_mode : 8; // signed: stAdventure2::initCameraParam tests unk9_mode with srawi
             s32 unk9_mode : 8;
+            s32 unkA_mode : 8;
         };
         struct {
             char _8[3];
@@ -100,12 +101,19 @@ public:
     float _DC;
     float _E0;
     cmSubject* m_subject;
+#ifdef CM_ADVENTURE_CONTROLLER_IMPL
+    // MATCH-ONLY: the constructor assigns these pairs from Vec2f temporaries.
+    Vec2f _E8;
+    Vec2f _F0;
+    Vec2f _F8;
+#else
     float _E8;
     float _EC;
     float _F0;
     float _F4;
     float _F8;
     float _FC;
+#endif
     float _100;
     float _104;
     float _108;
@@ -114,8 +122,12 @@ public:
     Vec3f m_targetInsteadFighterPosition;
     float _128;
     float _12C;
+#ifdef CM_ADVENTURE_CONTROLLER_IMPL
+    Vec2f _130; // MATCH-ONLY: copy-constructed (word-wise) in the constructor.
+#else
     float _130;
     float _134;
+#endif
     Vec3f _138;
     u8 unk144;
     u8 unk145;

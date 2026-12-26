@@ -17,8 +17,9 @@
 #define WN_ARTICLE_ANIMCMD_INT
 #define WN_WEAPON_NO_COMMON_ENERGIES
 #define WN_PIKMIN_FULL_BUILDER
+#define WN_PIKMIN_ANIMCMD_INLINE_DTOR
 #include <wn/wn_module_accesser_builder.h>
-// The event units of the End of Day article are sora_melee instances (declared only, as in ft_captain_article_pools.h).
+// The event units of the Pikmin and End of Day articles are sora_melee instances (declared only, as in ft_captain_article_pools.h).
 template <> class soEventUnitWithWorkArea<soStatusEventObserver, 16> : public soEventUnitImpl<soStatusEventObserver> {
     soInstanceManagerFullPropertyVector<soStatusEventObserver*, 16> m_observerList;
 public:
@@ -33,20 +34,37 @@ public:
     virtual ~soEventUnitWithWorkArea();
     virtual u32 getObserverNum() const { return m_observerList.size(); }
 };
+template <> class soEventUnitWithWorkArea<soStatusEventObserver, 18> : public soEventUnitImpl<soStatusEventObserver> {
+    soInstanceManagerFullPropertyVector<soStatusEventObserver*, 18> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soStatusEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soAnimCmdEventObserver, 33> : public soEventUnitImpl<soAnimCmdEventObserver> {
+    soInstanceManagerFullPropertyVector<soAnimCmdEventObserver*, 33> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soAnimCmdEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soModelEventObserver, 5> : public soEventUnitImpl<soModelEventObserver> {
+    soInstanceManagerFullPropertyVector<soModelEventObserver*, 5> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soModelEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
+template <> class soEventUnitWithWorkArea<soCollisionAttackEventObserver, 5> : public soEventUnitImpl<soCollisionAttackEventObserver> {
+    soInstanceManagerFullPropertyVector<soCollisionAttackEventObserver*, 5> m_observerList;
+public:
+    soEventUnitWithWorkArea(s16 managerId, s16 eventId) : soEventUnitImpl<soCollisionAttackEventObserver>(managerId, eventId) { }
+    virtual ~soEventUnitWithWorkArea();
+    virtual u32 getObserverNum() const { return m_observerList.size(); }
+};
 #include <wn/pikmin/wn_pikmin_dolfin.h>
 #include <wn/pikmin/wn_pikmin_pikmin.h>
-class Vec3f;
-struct wnPikminChainData;
-// The Pikmin Chain (wn/pikmin/wn_pikmin_chain.h) keeps its opaque shell: it builds with the common energies, which the other
-// two articles' layout excludes (one wnWeaponBuilder template, one macro).
-class wnPikminChain : public Weapon {
-    u8 m_unreconstructed[0x1F40 - sizeof(Weapon)];
-public:
-    wnPikminChain(s32 articleId, const wnArticleBuildInfo& info, const wnPikminChainData* data);
-    virtual ~wnPikminChain();
-    void activate(int founderTaskId, int kind, int team, float lr, bool unk, int pikminNum);
-};
-static_assert(sizeof(wnPikminChain) == 0x1F40, "wnPikminChain layout is wrong!");
+#include <wn/pikmin/wn_pikmin_chain.h>
 #else
 class Vec3f;
 struct wnPikminPikminData;

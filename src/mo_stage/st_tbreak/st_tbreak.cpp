@@ -1,3 +1,6 @@
+#define MT_VEC3F_ADD_FRESH_REGS                // BYTES: the belt set-up adds into a fresh register
+#define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST   // BYTES: ... and subtracts into one, the result register first
+
 #include <OS/OSError.h>
 #include <ai/ai_mgr.h>
 #include <cm/cm_camera_controller.h>
@@ -32,29 +35,25 @@
 
 // The level table: a first word that the coroutine tag starts with, then the five levels (the last number of the
 // belts, 100, is the same everywhere). HYPOTHESIS: only the use of the leading fields is known.
-struct stTargetBreakStatics {
-    int m_noTag;
-    stTargetBreakLevel m_levels[5];
-};
-static stTargetBreakStatics sStatics = {
-    0,
-    {
-        {1.0f, 9.6f, 20.0f, 5.0f, 0x0, true, {0, 0, 0}, -1, -1,
-         {-1, -1, 0, -1, 0, -1, 0},
-         {{361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
-        {1.5f, 8.4f, 20.0f, 5.0f, 0x0, true, {0, 0, 0}, -1, -1,
-         {-1, -1, 0, -1, 0, -1, 0},
-         {{361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
-        {2.0f, 7.2f, 20.0f, 5.0f, 0x2, true, {0, 0, 0}, 30, 32,
-         {3, -1, 0, -1, 0, -1, 0},
-         {{270, 10, 50, 0, 100}, {270, 10, 50, 0, 100}, {90, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
-        {2.5f, 6.0f, 20.0f, 5.0f, 0x1F2, false, {0, 0, 0}, -1, -1,
-         {-1, -1, 0, -1, 0, -1, 0},
-         {{361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
-        {3.0f, 4.8f, 20.0f, 5.0f, 0x0, true, {0, 0, 0}, -1, -1,
-         {-1, -1, 0, -1, 0, -1, 0},
-         {{90, 10, 50, 0, 100}, {90, 10, 50, 0, 100}, {90, 10, 50, 0, 100}, {90, 10, 50, 0, 100}}},
-    },
+#pragma explicit_zero_data on
+static int sNoTag = 0;
+#pragma explicit_zero_data off
+static stTargetBreakLevel sLevels[5] = {
+    {1.0f, 9.6f, 20.0f, 5.0f, 0x0, true, {0, 0, 0}, -1, -1,
+     {-1, -1, 0, -1, 0, -1, 0},
+     {{361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
+    {1.5f, 8.4f, 20.0f, 5.0f, 0x0, true, {0, 0, 0}, -1, -1,
+     {-1, -1, 0, -1, 0, -1, 0},
+     {{361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
+    {2.0f, 7.2f, 20.0f, 5.0f, 0x2, true, {0, 0, 0}, 30, 32,
+     {3, -1, 0, -1, 0, -1, 0},
+     {{270, 10, 50, 0, 100}, {270, 10, 50, 0, 100}, {90, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
+    {2.5f, 6.0f, 20.0f, 5.0f, 0x1F2, false, {0, 0, 0}, -1, -1,
+     {-1, -1, 0, -1, 0, -1, 0},
+     {{361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}, {361, 10, 50, 0, 100}}},
+    {3.0f, 4.8f, 20.0f, 5.0f, 0x0, true, {0, 0, 0}, -1, -1,
+     {-1, -1, 0, -1, 0, -1, 0},
+     {{90, 10, 50, 0, 100}, {90, 10, 50, 0, 100}, {90, 10, 50, 0, 100}, {90, 10, 50, 0, 100}}},
 };
 
 // The items that are loaded with the stage and handed out at the nodes of the item model.
@@ -69,41 +68,23 @@ static stTargetBreakItem sItems[16] = {
     {"ItemNodeDeku", (itKind)18, 0},          {"ItemNodeCurry", (itKind)16, 0},
 };
 
-// MATCH-ONLY: the original scales the vector in place with paired singles (inline asm in the shared vector code).
-static inline void tbreakScaleVec3f(register Vec3f* v, register float c) {
-    register float fr1, fr0;
-    // clang-format off
-    asm {
-        psq_l    fr0, Vec3f.m_x(v), 0, 0
-        psq_l    fr1, Vec3f.m_z(v), 1, 0
-        ps_muls0 fr0, fr0, c
-        ps_muls0 fr1, fr1, c
-        psq_st   fr0, Vec3f.m_x(v), 0, 0
-        psq_st   fr1, Vec3f.m_z(v), 1, 0
-    }
-    // clang-format on
+// MATCH-ONLY: one inline that fills the slot and takes the offset by value (gr_greenhill_break.cpp has the same one).
+static inline void setSoundEffectSlot(grGimmick* gimmick, u32 index, u32 soundId, Vec2f offset) {
+    gimmick->m_soundEffects[index].m_id = soundId;
+    gimmick->m_soundEffects[index].m_repeatFrame = 0;
+    gimmick->m_soundEffects[index].m_nodeIndex = 0;
+    gimmick->m_soundEffects[index].m_endFrame = 0;
+    gimmick->m_soundEffects[index].m_offsetPos = offset;
 }
-
-// MATCH-ONLY: passing the offset by value reproduces the original's temporary copies (same idiom as grGreenhillBreak).
-static inline void tbreakAssignVec2f(Vec2f& dst, Vec2f src) {
-    dst = src;
-}
-
-// Registers sound effect number `slot` of a gimmick: played at once, at the gimmick's origin, without a repeat.
-#define TBREAK_SOUND(gimmick, slot, soundId)                                                   \
-    (gimmick)->m_soundEffects[slot].m_id = (soundId);                                          \
-    (gimmick)->m_soundEffects[slot].m_repeatFrame = 0;                                         \
-    (gimmick)->m_soundEffects[slot].m_nodeIndex = 0;                                           \
-    (gimmick)->m_soundEffects[slot].m_endFrame = 0;                                            \
-    tbreakAssignVec2f((gimmick)->m_soundEffects[slot].m_offsetPos, Vec2f(0.0f, 0.0f))
 
 // HYPOTHESIS: the coroutine markers of the level (see NEWPORK_SAVE in st_newpork.cpp): the stage saves the number of
 // the source line to resume at together with a marker whose value is always 1.
 #define TBREAK_SAVE(seq, lineNumber)         \
     do {                                     \
         static int sTag = 1;                 \
-        (seq).m_tag = sTag;                  \
-        (seq).m_line = (lineNumber);         \
+        volatile stTargetBreakSeq& save = (seq); /* MATCH-ONLY: keeps the two stores in order */ \
+        save.m_tag = sTag;                   \
+        save.m_line = (lineNumber);          \
     } while (0)
 
 // HYPOTHESIS: two small constant objects (an 0xFF marker with an index) that the unit's headers instantiate.
@@ -122,7 +103,7 @@ stTargetBreak* stTargetBreak::create() {
 }
 
 stTargetBreak::stTargetBreak() : stMelee("stTargetBreak", Stages::TargetBreak) {
-    m_seq.m_tag = sStatics.m_noTag;
+    m_seq.m_tag = sNoTag;
     m_seq.m_line = 0;
     for (int i = 0; i < 16; i++) {
         itManager::getInstance()->preloadItemKindArchive(sItems[i].m_kind, sItems[i].m_variant, (itArchive::Type)0, true);
@@ -160,7 +141,7 @@ void stTargetBreak::createObj() {
     int levelNumber = (levelRaw > 4) ? 4 : levelRaw;
     m_level = (levelNumber < 0) ? 0 : levelNumber;
     testStageParamInit(m_fileData, 10);
-    const stTargetBreakLevel* level = &sStatics.m_levels[m_level];
+    const stTargetBreakLevel* level = &sLevels[m_level];
 
     m_field = grTargetBreak::create(0, "", "grTargetBreakGround");
     if (m_field != NULL) {
@@ -201,14 +182,14 @@ void stTargetBreak::createObj() {
         {0, 0, 0, 0},
         1,
         -1};
-    setStageAttackData(&damageFloor, 0);
+    setStageAttackData(&damageFloor);
 
     // The conveyor belts of the level are marked by two nodes each.
     for (int i = 0; i < 4; i++) {
         m_beltData[i] = NULL;
         m_beltTrigger[i] = NULL;
         if (m_field != NULL) {
-            char name[32];
+            char name[128];
             sprintf(name, "BeltConveyerNode%02dS", i + 1);
             m_beltNodeStart[i] = m_field->getNodeIndex(0, name);
             sprintf(name, "BeltConveyerNode%02dE", i + 1);
@@ -291,7 +272,7 @@ void stTargetBreak::createObj() {
                     m_stepLocators[i]->setStageData(m_stageData);
                     m_stepLocators[i]->initializeEntity();
                     m_stepLocators[i]->startEntityAutoLoop();
-                    char name[32];
+                    char name[128];
                     sprintf(name, "MoveLocator%02d", i + 1);
                     m_stepLocatorNode[i] = m_stepLocators[i]->getNodeIndex(0, name);
                     OSReport("create step%d\n", i);
@@ -304,8 +285,6 @@ void stTargetBreak::createObj() {
                         m_steps[i]->startEntity();
                         m_steps[i]->switchToMatrix();
                         createCollision(m_fileData, 3, m_steps[i]);
-                    } else {
-                        m_steps[i] = NULL;
                     }
                 } else {
                     m_steps[i] = NULL;
@@ -339,7 +318,7 @@ void stTargetBreak::createObj() {
 
     // The catapult (only in some levels).
     if (level->m_catapult >= 0) {
-        grGimmickCatapultData* catapultData = new (Heaps::StageInstance) grGimmickCatapultData;
+        grGimmickCatapultData* const catapultData = new (Heaps::StageInstance) grGimmickCatapultData;
         m_catapultData = catapultData;
         memset(catapultData, 0, sizeof(grGimmickCatapultData));
         catapultData->m_motionPathData.m_motionRatio = 5.4f;
@@ -358,14 +337,16 @@ void stTargetBreak::createObj() {
         catapultData->m_isFaceLeft = true;
         catapultData->m_useNoHelperWarp = true;
         m_catapult = createGimmickCatapult(catapultData, m_fileData);
-        TBREAK_SOUND(m_catapult, 0, snd_se_Target_Catapult_on);
-        TBREAK_SOUND(m_catapult, 1, snd_se_Target_Catapult_start);
-        TBREAK_SOUND(m_catapult, 2, snd_se_Target_Catapult_shoot);
+        setSoundEffectSlot(m_catapult, 0, snd_se_Target_Catapult_on, Vec2f(0.0f, 0.0f));
+        setSoundEffectSlot(m_catapult, 1, snd_se_Target_Catapult_start, Vec2f(0.0f, 0.0f));
+        // HYPOTHESIS, MATCH-ONLY: a third offset that the original builds and never uses.
+        Vec2f(0.0f, 0.0f);
+        setSoundEffectSlot(m_catapult, 3, snd_se_Target_Catapult_shoot, Vec2f(0.0f, 0.0f));
     }
 
     // The trampoline (only in some levels).
     if (level->m_spring >= 0) {
-        grGimmickSpringData* springData = new (Heaps::StageInstance) grGimmickSpringData;
+        grGimmickSpringData* const springData = new (Heaps::StageInstance) grGimmickSpringData;
         m_springData = springData;
         memset(springData, 0, sizeof(grGimmickSpringData));
         springData->m_areaData.m_offsetPos.m_x = 0.0f;
@@ -376,21 +357,22 @@ void stTargetBreak::createObj() {
         springData->m_pos.m_y = 0.0f;
         springData->m_rot = 0.0f;
         springData->m_bounce = 5.0f;
-        u8 mdlIndex = level->m_spring;
-        springData->m_mdlIndex = mdlIndex;
+        springData->m_mdlIndex = level->m_spring;
         springData->m_collIndex = level->m_unk20[0];
-        gfArchive* fileData = m_fileData;
-        grGimmickTargetBreakSpring* spring = new (Heaps::StageInstance) grGimmickTargetBreakSpring("TBSprintg");
+        int mdlIndex = springData->m_mdlIndex;
+        gfArchive* const fileData = m_fileData;
+        const char* name = "TBSprintg";
+        grGimmickTargetBreakSpring* spring = new (Heaps::StageInstance) grGimmickTargetBreakSpring(name);
         if (spring != NULL) {
-            spring->setMdlIndex(mdlIndex);
+            spring->setMdlIndex(static_cast<s16>(mdlIndex));
         }
         m_spring = spring;
         if (spring != NULL) {
             addGround(spring);
+            m_spring->setGimmickData(springData);
+            m_spring->startup(fileData, 0, gfSceneRoot::Layer_Ground);
+            createGimmickCollision(springData->m_collIndex, m_spring, fileData);
         }
-        m_spring->setGimmickData(springData);
-        m_spring->startup(fileData, 0, gfSceneRoot::Layer_Ground);
-        createGimmickCollision(springData->m_collIndex, m_spring, fileData);
     }
 
     // The last level has a moving block.
@@ -426,7 +408,7 @@ void stTargetBreak::createObj() {
     m_damageTotal = 0.0f;
     m_hitsBy[0] = 0;
     m_hitsBy[1] = 0;
-    m_seq.m_tag = sStatics.m_noTag;
+    m_seq.m_tag = sNoTag;
     m_seq.m_line = 0;
     g_cmAIController->unk94_08 = false; // HYPOTHESIS: clears a camera flag of the AI controller
 }
@@ -434,7 +416,7 @@ void stTargetBreak::createObj() {
 // Break the targets one after the other: a target that was hit (or whose chain-reaction timer ran out) breaks, adds the
 // damage to the total and sets the timer of every target within the chain radius.
 void stTargetBreak::update(float deltaFrame) {
-    const stTargetBreakLevel* level = &sStatics.m_levels[m_level];
+    const stTargetBreakLevel* level = &sLevels[m_level];
     for (int i = 0; i < 10; i++) {
         if (m_targets[i] == NULL) {
             continue;
@@ -457,8 +439,7 @@ void stTargetBreak::update(float deltaFrame) {
             if (m_targetHitBy[i] <= 1) {
                 m_hitsBy[m_targetHitBy[i]] += 1;
             }
-            Vec3f breakPos;
-            m_targets[i]->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getPosition(&breakPos);
+            Vec3f breakPos = m_targets[i]->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getTranslation();
             m_targets[i]->setVisibility(0);
             m_targets[i]->deleteHitPoint();
             m_targets[i]->targetBroken();
@@ -470,10 +451,9 @@ void stTargetBreak::update(float deltaFrame) {
             for (int j = 0; j < 10; j++) {
                 if (m_targets[j] != NULL && m_targetTimer[j] < 0.0f) {
                     OSReport("  ChainCheck %d", j);
-                    Vec3f otherPos;
-                    m_targets[j]->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getPosition(&otherPos);
-                    Vec3f diff = otherPos - breakPos;
-                    float distSq = diff.m_x * diff.m_x + diff.m_y * diff.m_y + diff.m_z * diff.m_z;
+                    Vec3f otherPos = m_targets[j]->m_calcWorldCallBack.m_nodeCallbackDatas[0].m_matrix.getTranslation();
+                    Vec3fSub(&otherPos, &otherPos, &breakPos);
+                    float distSq = otherPos.m_x * otherPos.m_x + otherPos.m_y * otherPos.m_y + otherPos.m_z * otherPos.m_z;
                     if (distSq <= m_chainRadiusSq) {
                         m_targetTimer[j] = level->m_chainDelay;
                         m_targetHitBy[j] = m_targetHitBy[i];
@@ -484,7 +464,7 @@ void stTargetBreak::update(float deltaFrame) {
             }
         } else {
             // The target follows its node of the level (or of its own moving node model).
-            char nodeName[32];
+            char nodeName[64];
             sprintf(nodeName, "TargetNode%02d", i + 1);
             if (level->m_movingTargets & (1 << i)) {
                 if (m_movingTargetNodes[i] != NULL) {
@@ -527,23 +507,24 @@ void stTargetBreak::update(float deltaFrame) {
                 if (m_field != NULL && m_beltData[i] != NULL) {
                     Matrix nodeMtx(true);
                     m_field->getNodeMatrix(&nodeMtx, 0, m_beltNodeStart[i]);
-                    Vec3f startPos;
-                    nodeMtx.getPosition(&startPos);
+                    Vec3f startPos = nodeMtx.getTranslation();
                     m_field->getNodeMatrix(&nodeMtx, 0, m_beltNodeEnd[i]);
-                    Vec3f endPos;
-                    nodeMtx.getPosition(&endPos);
-                    Vec3f center = startPos + endPos;
-                    tbreakScaleVec3f(&center, 0.5f);
-                    Vec3f length = endPos - startPos;
-                    m_beltData[i]->m_pos.m_x = center.m_x;
-                    m_beltData[i]->m_pos.m_y = center.m_y;
-                    m_beltData[i]->m_pos.m_z = center.m_z;
+                    Vec3f endPos = nodeMtx.getTranslation();
+                    Vec3f center;
+                    center = startPos;
+                    Vec3fAdd(&center, &center, &endPos);
+                    Vec3fScale(&center, &center, 0.5f);
+                    Vec3fSub(&endPos, &endPos, &startPos);
+                    // MATCH-ONLY: the width has a name of its own and is computed before the position is stored.
+                    float x = endPos.m_x;
+                    float width = (float)fabs(x);
+                    m_beltData[i]->m_pos = center;
                     m_beltData[i]->m_speed = 1.0f;
                     m_beltData[i]->m_isRight = true;
                     m_beltData[i]->m_areaData.m_offsetPos.m_x = 0.0f;
                     m_beltData[i]->m_areaData.m_offsetPos.m_y = 0.0f;
-                    m_beltData[i]->m_areaData.m_range.m_x = (float)fabs(length.m_x);
-                    m_beltData[i]->m_areaData.m_range.m_y = (m_level == 0) ? (float)fabs(length.m_y) : 10.0f;
+                    m_beltData[i]->m_areaData.m_range.m_x = width;
+                    m_beltData[i]->m_areaData.m_range.m_y = (m_level == 0) ? (float)fabs(endPos.m_y) : 10.0f;
                     m_beltTrigger[i] = g_stTriggerMng->createTrigger(Gimmick::Area_BeltConveyor, -1);
                     m_beltTrigger[i]->setBeltConveyorTrigger(m_beltData[i]);
                 }
@@ -551,8 +532,7 @@ void stTargetBreak::update(float deltaFrame) {
             if (level->m_spring >= 0) {
                 Matrix springMtx(true);
                 m_itemNodeModel->getNodeMatrix(&springMtx, 0, m_springNode);
-                Vec3f springPos;
-                springMtx.getPosition(&springPos);
+                Vec3f springPos = springMtx.getTranslation();
                 m_spring->setPos(&springPos);
             }
             TBREAK_SAVE(m_seq, 0x419);
@@ -568,10 +548,11 @@ void stTargetBreak::update(float deltaFrame) {
         case 0x42a:
             if (putItem()) {
                 m_itemNodeModel = NULL;
-                TBREAK_SAVE(m_seq, 0x42d);
             } else {
                 TBREAK_SAVE(m_seq, 0x42a);
+                break;
             }
+            TBREAK_SAVE(m_seq, 0x42d);
             break;
     }
 }
@@ -626,7 +607,7 @@ grTargetBreak::~grTargetBreak() { }
 
 void grTargetBreak::thisIsTarget() {
     createSoundWork(1, 1);
-    TBREAK_SOUND(this, 0, snd_se_Target_Break);
+    setSoundEffectSlot(this, 0, snd_se_Target_Break, Vec2f(0.0f, 0.0f));
 }
 
 void grTargetBreak::targetBroken() {
@@ -635,7 +616,8 @@ void grTargetBreak::targetBroken() {
 
 // HYPOTHESIS: the hit is only written down for the stage: the attacker is unknown, the damage, the side and the
 // hit position are kept, and the hit flag is set.
-void grTargetBreak::onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo) {
+// MATCH-ONLY: __restrict lets the compiler read the hit before it writes the first result.
+void grTargetBreak::onDamage(int index, soDamage* __restrict damage, soDamageAttackerInfo* attackerInfo) {
     m_hitPointInfo->m_lastPlayerHit = -1;
     m_hitPointInfo->m_lastDamageTaken = damage->m_damageAdd;
     m_hitPointInfo->m_lastSide = damage->m_lr;

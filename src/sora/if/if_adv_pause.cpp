@@ -3,36 +3,386 @@
 #include <gf/gf_pad_system.h>
 #include <if/if_adv_pause.h>
 #include <if/if_snap_save.h>
+#include <gm/gm_global.h>
+#include <mu/mu_notice_wnd.h>
 #include <mu/mu_object.h>
 #include <nw4r/g3d/g3d_scngroup.h>
 #include <string.h>
 #include <types.h>
 #include <cm/cm_camera_controller.h>
+#include <cm/cm_controller_photo.h>
+#include <gf/gf_application.h>
 #include <gf/gf_task_scheduler.h>
 #include <if/if_adv_radar.h>
 #include <revolution/OS.h>
 
 extern IfAdvRadar* lbl_805A0348[2];
-char lbl_8045D268[] = "PauseExit\n";
-char lbl_8059E640[] = "Camera";
+
+// muMenuController::getControllerID (the map name); the adventure menus call it by this stand-in name.
+extern "C" int fn_800BA3D8(muMenuController* controller);
+// cmPhotoController::setMode (the map name); the figure display calls it by this stand-in name.
+extern "C" void fn_800A8DA8(cmPhotoController* controller, int mode);
+
+// HYPOTHESIS: the buttons of a controller type in the photo mode: the one that takes the photo and the one that shows the
+// guide.
+enum PhotoButton {
+    PhotoButton_Decide = 0,
+    PhotoButton_Guide = 1,
+    PhotoButton_Num
+};
+struct PhotoButtons {
+    u32 m_buttons[PhotoButton_Num];
+};
+extern const PhotoButtons lbl_80409340[4];
+// HYPOTHESIS: the functions of the photo steps: the first one starts the step, the second one returns the next step.
+struct PhotoStep {
+    void (*m_init)(IfAdvPause* pause);
+    s32 (*m_main)(IfAdvPause* pause);
+};
+extern const PhotoStep lbl_80409360[3];
+// The buttons that reset the camera of the photo mode, by controller type.
+extern const u32 lbl_804093A0[4];
+
+static inline gmAdvData::PadInfo getPadInfo() {
+    gmAdvData* advData = g_GameGlobal->m_advData;
+    if (advData != NULL) {
+        return advData->m_padInfo[0];
+    }
+    gmAdvData::PadInfo none;
+    none.m_flag.m_isSet = false;
+    none.m_padNo = -1;
+    return none;
+}
+
+static inline s32 getPadNo() {
+    gmAdvData::PadInfo pad = getPadInfo();
+    return pad.m_padNo;
+}
+
+static inline gfPadStatus getPadStatus() {
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(getPadNo(), &status);
+    return status;
+}
+
+static inline int getControllerType() {
+    gfPadStatus status;
+    status = getPadStatus();
+    return status.m_controllerType;
+}
+
+// BYTES: the free blocks stay unset (the original stores a register that nothing wrote), and the loops of a single pass
+// leave their branches behind.
+inline void IfAdvPause::updateSubMediaState() {
+    s32 status;
+    u32 free;
+    for (int i = 0; i < 1; i++) {
+        if (i == 0) {
+            status = 1;
+            break;
+        }
+    }
+    m_media[1].m_status = status;
+    m_media[1].m_free = free;
+}
+
+inline void IfAdvPause::updateMediaFreeState() {
+    u32 free;
+    s32 status;
+    for (int i = 0; i < 1; i++) {
+        switch (i) {
+        case 0:
+            free = 0x80;
+            status = 0;
+            break;
+        }
+    }
+    m_media[0].m_status = status;
+    m_media[0].m_free = free;
+}
+
+inline int IfAdvPause::isMediaReady(int media) {
+    int ready = false;
+    if (m_media[media].m_status == 0 && m_media[media].m_free >= 1) {
+        ready = true;
+    }
+    return ready;
+}
+
+inline void IfAdvPause::openNotice(int msgId) {
+    unk138 = fn_800BEEB8(1, unk13C, msgId, &unk10C, unk110, 0x11, 0, Heaps::InfoInstance, Heaps::InfoInstance, 1, 1, unk134);
+}
+
+inline void IfAdvPause::closeNotice() {
+    if (unk138 != NULL) {
+        unk138->exit();
+        unk138 = NULL;
+    }
+}
+
+// HYPOTHESIS: 3 for yes, 4 for no, 0 while the window is open.
+inline int IfAdvPause::selectNotice() {
+    u32 pressed = unk20.m_pressed;
+    int result = 0;
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(fn_800BA3D8(&unk20), &status);
+    if (pressed & 1) {
+        unk1C = 1;
+    }
+    if (pressed & 2) {
+        unk1C = 0;
+    }
+    if ((status.m_buttonsPressedThisFrame.bits & 0x100) || (status.m_buttonsPressedThisFrame.bits & 0x1000)) {
+        result = 4;
+        if (unk1C) {
+            result = 3;
+        }
+        unk1C = 0;
+    }
+    if (status.m_buttonsPressedThisFrame.bits & 0x200) {
+        result = 4;
+        unk1C = 0;
+    }
+    return result;
+}
 
 IfAdvPause* IfAdvPause::create(int arg1, int arg2) {
     return new (Heaps::System) IfAdvPause(arg1, arg2);
 }
 
+// IfAdvPause::startPause (the map name); the manager calls it by this stand-in name.
+extern "C" void fn_80109850(IfAdvPause* pause) {
+    pause->drawCameraGuide(0);
+    pause->unk4 = 0;
+    pause->unk18 = 0;
+    fn_800B96E8(&pause->unk20, (u8)getPadNo());
+    CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
+    pause->unk130 = camera->m_currentControllerKind;
+    pause->unk134 = getPadNo();
+    pause->updateSubMediaState();
+    pause->updateMediaFreeState();
+    float frame;
+    if (pause->isMediaReady(0) || pause->isMediaReady(1)) {
+        frame = 0.0f;
+    } else {
+        frame = 1.0f;
+    }
+    pause->unkE8[0]->setFrameVisible(frame);
+    gfPadStatus status;
+    status = getPadStatus();
+    pause->unk114 = 1;
+    MuObject* object = pause->unkE8[0];
+    if (pause->unk144 == 0) {
+        object->changeNodeAnimNIf("PauseAdvNml0000_TopN__0");
+    } else {
+        object->changeNodeAnimNIf("PauseAdvNml0000_TopN__1");
+    }
+    object->setFrameNode(0.0f);
+    object->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
+    object->changeClrAnimNIf("PauseAdvNml0000_TopN__1");
+    object->setFrameMatCol(0.0f);
+    object->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(1.0f);
+    object->setFrameVisible(0.0f);
+    if (lbl_805A0348[0] != NULL) {
+        lbl_805A0348[0]->show();
+    }
+    g_sndSystem->playSE(static_cast<SndID>(0x22), -1, 0, 0, -1);
+    pause->unk147 = 0;
+    pause->unk145 = 1;
+}
+
 void IfAdvPause::exitPause() {
-    OSReport(lbl_8045D268);
+    OSReport("PauseExit\n");
     unk147 = 0;
     unk110->Remove(unkE8[0]->m_sceneModel);
     if (unk12C != NULL) {
         unk12C->exit();
         unk12C = NULL;
     }
-    CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask(lbl_8059E640));
+    CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
     camera->changeInput(static_cast<CameraController::Kind>(unk130));
     if (lbl_805A0348[0] != NULL) {
         lbl_805A0348[0]->hide();
     }
+}
+
+inline void IfAdvPause::photoMain() {
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(fn_800BA3D8(&unk20), &status);
+    s32 photoStep = unk114;
+    if (lbl_80409360[photoStep].m_main != NULL) {
+        unk114 = lbl_80409360[photoStep].m_main(this);
+    }
+    if (unk114 != photoStep) {
+        if (lbl_80409360[unk114].m_init != NULL) {
+            lbl_80409360[unk114].m_init(this);
+        }
+    }
+    if (unk114 == 1 && (status.m_buttonsCurrentFrame2.bits & 0x1000)) {
+        unk147 = 1;
+        OSReport("photo start\n");
+    }
+}
+
+// IfAdvPause::main (the map name); the manager calls it by this stand-in name.
+extern "C" s32 fn_80109C88(IfAdvPause* pause) {
+    s32 result = 0;
+    fn_800B9984(&pause->unk20);
+    s32 step = pause->unk4;
+    switch (step) {
+    case 0: {
+        int selection;
+        int state = pause->topMenuMain(&selection);
+        pause->unk110->Insert(pause->unk110->sceneItemsCount, pause->unkE8[0]->m_sceneModel);
+        pause->drawCameraGuide(0);
+        if (state == 1) {
+            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+            if (selection == 0) {
+                CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
+                pause->unk130 = camera->m_currentControllerKind;
+                camera->changeInput(CameraController::Photo);
+                cmPhotoController* controller = dynamic_cast<cmPhotoController*>(camera->m_currentController);
+                controller->setSeamless(true);
+                fn_800A8DA8(controller, 2);
+            }
+            pause->unk110->Remove(pause->unkE8[0]->m_sceneModel);
+            if (selection == 0) {
+                pause->unk4 = 4;
+            }
+            if (selection == 1) {
+                pause->unk4 = 3;
+                pause->openNotice(1);
+            }
+            if (selection == 2) {
+                pause->unk4 = 2;
+                pause->openNotice(2);
+            }
+        }
+        if (state == 2) {
+            result = 1;
+        }
+        break;
+    }
+    case 1: {
+        int select = pause->selectNotice();
+        if (select == 4) {
+            pause->unk147 = 1;
+            result = 3;
+            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+            pause->closeNotice();
+        }
+        if (select == 3) {
+            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+            pause->unk4 = 7;
+            pause->closeNotice();
+        }
+        break;
+    }
+    case 2: {
+        int select = pause->selectNotice();
+        if (select == 4) {
+            g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
+            pause->unk4 = 0;
+            pause->unk110->Insert(pause->unk110->sceneItemsCount, pause->unkE8[0]->m_sceneModel);
+            pause->closeNotice();
+        }
+        if (select == 3) {
+            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+            if (pause->unk0) {
+                pause->unk4 = 1;
+                pause->closeNotice();
+                pause->openNotice(0);
+            } else {
+                pause->unk147 = 1;
+                result = 3;
+                pause->closeNotice();
+            }
+        }
+        break;
+    }
+    case 3: {
+        int select = pause->selectNotice();
+        if (select == 4) {
+            g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
+            pause->unk4 = 0;
+            pause->unk110->Insert(pause->unk110->sceneItemsCount, pause->unkE8[0]->m_sceneModel);
+            pause->closeNotice();
+        }
+        if (select == 3) {
+            pause->unk147 = 1;
+            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+            result = 2;
+            pause->closeNotice();
+        }
+        break;
+    }
+    case 4:
+        pause->photoMain();
+        break;
+    case 5:
+    case 6:
+        break;
+    case 7:
+        result = 4;
+        break;
+    }
+    if (lbl_805A0348[0] != NULL && pause->unk4 != step) {
+        if (pause->unk4 == 0) {
+            lbl_805A0348[0]->show();
+        } else {
+            lbl_805A0348[0]->hide();
+        }
+    }
+    return result;
+}
+
+int IfAdvPause::topMenuMain(int* out) {
+    gfPadStatus status;
+    u32 pressed = unk20.m_trigger;
+    g_gfPadSystem->getSysPadStatus(fn_800BA3D8(&unk20), &status);
+    s32 old = unk18;
+    if ((pressed & 1) && old > 0) {
+        if (unk144 != 0) {
+            unk18 = unk18 - 1;
+        } else if (unk18 == 0 || unk18 == 2) {
+            unk18 = unk18 - 2;
+        }
+    }
+    if (pressed & 2) {
+        s32 index = unk18;
+        if (index < unk14 - 1) {
+            if (unk144 != 0) {
+                unk18 = index + 1;
+            } else if (index == 0 || index == 2) {
+                unk18 = unk18 + 2;
+            }
+        }
+    }
+    if (old != unk18) {
+        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    }
+    MuObject* object = unkE8[0];
+    unk140 = unk140 + 1;
+    if (unk140 == 30) {
+        unk140 = 0;
+    }
+    object->changeClrAnimNIf("PauseAdvNml0000_TopN__1");
+    object->setFrameMatCol((float)unk140);
+    object->setFrameVisible((float)unk18);
+    if (status.m_buttonsPressedThisFrame.bits & 0x100) {
+        *out = unk8[unk18];
+        return 1;
+    }
+    if (9.0f == object->m_modelAnim->m_anmObjChrRes->GetFrame()) {
+        u32 buttons = unk20.m_pressed;
+        if ((buttons & 0x200) || (buttons & 0x1000)) {
+            OSReport("topMenuMain Start\n");
+            unk147 = 1;
+            g_gfApplication->setPause(0, 0);
+            return 2;
+        }
+    }
+    return 0;
 }
 
 void IfAdvPause::destroyModel() {
@@ -47,11 +397,6 @@ void IfAdvPause::destroyModel() {
         unk110 = NULL;
     }
 }
-
-// muMenuController::getControllerID (the map name); the adventure menus call it by this stand-in name.
-extern "C" int fn_800BA3D8(muMenuController* controller);
-// IfSnapSaveTask::getState (the map name); if_mngr.cpp calls it by this stand-in name.
-extern "C" int fn_800F2894(gfTask* task);
 
 IfAdvPause::IfAdvPause(int arg1, int arg2)
     : unk0(0), unk4(0), unk14(0), unk18(0), unk1C(0),
@@ -74,10 +419,10 @@ IfAdvPause::IfAdvPause(int arg1, int arg2)
         unkE8[i] = NULL;
     }
     unk110 = NULL;
-    unk118 = 0;
-    unk11C = 0;
-    unk120 = 0;
-    unk124 = 0;
+    m_media[0].m_status = 0;
+    m_media[0].m_free = 0;
+    m_media[1].m_status = 0;
+    m_media[1].m_free = 0;
     unk114 = 0;
     unk130 = 3;
     unk134 = 0;
@@ -92,6 +437,74 @@ void IfAdvPause::photoStepNoneInit() {
     }
 }
 
+void IfAdvPause::photoStepCameraMoveInit() {
+    updateSubMediaState();
+    updateMediaFreeState();
+    float frame;
+    if (isMediaReady(0) || isMediaReady(1)) {
+        frame = 0.0f;
+    } else {
+        frame = 1.0f;
+    }
+    unkE8[0]->setFrameVisible(frame);
+    getControllerType();
+}
+
+static inline u32 getPhotoButton(int button) {
+    int type = getControllerType();
+    if (type == 4) {
+        return 0;
+    }
+    return lbl_80409340[type].m_buttons[button];
+}
+
+static inline bool isPhotoButtonOnEdge(int button) {
+    u32 mask = getPhotoButton(button);
+    if (mask == 0) {
+        return false;
+    }
+    gfPadStatus status;
+    status = getPadStatus();
+    return (status.m_buttonsPressedThisFrame.bits & mask) != 0;
+}
+
+inline bool IfAdvPause::isReset() {
+    gfPadStatus status;
+    status = getPadStatus();
+    int type = getControllerType();
+    if (type == 4) {
+        return false;
+    }
+    u32 mask = lbl_804093A0[type];
+    if ((mask & status.m_buttonsCurrentFrame2.bits) == mask) {
+        unk128 = 1;
+        return true;
+    }
+    return false;
+}
+
+s32 IfAdvPause::photoStepCameraMoveMain() {
+    CameraController* camera = static_cast<CameraController*>(gfTaskScheduler::getInstance()->getTask("Camera"));
+    updateSubMediaState();
+    if (isReset()) {
+        OSReport("RESET!\n");
+        return unk114;
+    }
+    cmPhotoController* controller = dynamic_cast<cmPhotoController*>(camera->m_currentController);
+    gfPadStatus status = getPadStatus();
+    controller->updateControl(&status, false);
+    if ((isMediaReady(0) || isMediaReady(1)) && isPhotoButtonOnEdge(PhotoButton_Decide)) {
+        g_sndSystem->playSE(static_cast<SndID>(4), -1, 0, 0, -1);
+        memset(controller->unk14, 0, sizeof(controller->unk14));
+        return 2;
+    }
+    if (isPhotoButtonOnEdge(PhotoButton_Guide)) {
+        unk145 = !unk145;
+    }
+    drawCameraGuide(unk145);
+    return unk114;
+}
+
 void IfAdvPause::photoStepSnapSaveInit() {
     unk12C = IfSnapSaveTask::create(&unk104, &unk10C, unk108, unk110, 1,
         Heaps::InfoInstance, Heaps::MenuInstance, Heaps::Network);
@@ -99,7 +512,7 @@ void IfAdvPause::photoStepSnapSaveInit() {
 }
 
 s32 IfAdvPause::photoStepSnapSaveMain() {
-    if (fn_800F2894(unk12C) != 0) {
+    if (unk12C->getState() != 0) {
         unk12C->exit();
         unk12C = NULL;
         return 1;
@@ -126,7 +539,7 @@ void IfAdvPause::drawCameraGuide(int visible) {
         object = unkE8[index];
         unk110->Insert(unk110->sceneItemsCount, object->m_sceneModel);
         int ready = false;
-        if (unk118 == 0 && unk11C >= 1) {
+        if (m_media[0].m_status == 0 && m_media[0].m_free >= 1) {
             ready = true;
         }
         if (ready) {
@@ -134,7 +547,7 @@ void IfAdvPause::drawCameraGuide(int visible) {
         }
         {
             int ready2 = false;
-            if (unk120 == 0 && unk124 >= 1) {
+            if (m_media[1].m_status == 0 && m_media[1].m_free >= 1) {
                 ready2 = true;
             }
             if (!ready2) {
@@ -213,109 +626,3 @@ IfAdvPause::~IfAdvPause() {
         unk138 = NULL;
     }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_8010A36C {
-
-extern "C" int fn_800BA3D8(void*);
-extern "C" void fn_80016900(void*, int, int);
-extern "C" void OSReport(const char*, ...);
-
-extern void* g_gfApplication;
-extern sndSystem* g_sndSystem;
-extern char lbl_8045D250[];
-extern char lbl_8045D2A4[];
-extern float lbl_805A2858;
-
-class VObj {
-public:
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual float slot6();
-};
-
-struct Mid {
-    char pad[0xC];
-    VObj* v;
-};
-
-struct Self {
-    char pad0[0x8];
-    int entries[3];
-    int count;
-    int index;
-    char pad1[0x10];
-    int flags2c;
-    u32 flags30;
-    char pad2[0xB4];
-    MuObject* obj;
-    char pad3[0x54];
-    int counter;
-    u8 f144;
-    char pad4[2];
-    u8 f147;
-};
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" int fn_8010A36C(Self* self, int* out) {
-    gfPadStatus status;
-    u32 flags = self->flags30;
-    int old;
-    int idx;
-    MuObject* obj;
-
-    g_gfPadSystem->getSysPadStatus(fn_800BA3D8((char*)self + 0x20), &status);
-
-    old = self->index;
-    if ((flags & 1) && old > 0) {
-        if (self->f144 != 0) {
-            self->index = self->index - 1;
-        } else if (self->index == 0 || self->index == 2) {
-            self->index = self->index - 2;
-        }
-    }
-    if (flags & 2) {
-        idx = self->index;
-        if (idx < self->count - 1) {
-            if (self->f144 != 0) {
-                self->index = idx + 1;
-            } else if (idx == 0 || idx == 2) {
-                self->index = self->index + 2;
-            }
-        }
-    }
-    if (old != self->index) {
-        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
-    }
-    obj = self->obj;
-    self->counter = self->counter + 1;
-    if (self->counter == 30) {
-        self->counter = 0;
-    }
-    obj->changeClrAnimNIf(lbl_8045D250);
-    obj->setFrameMatCol((f32)self->counter);
-    obj->setFrameVisible((f32)self->index);
-    if (((u32*)&status)[3] & 0x100) {
-        *out = self->entries[self->index];
-        return 1;
-    }
-    {
-        VObj* v = ((Mid*)*(char**)((char*)obj + 0x14))->v;
-        if (lbl_805A2858 == v->slot6()) {
-            u32 f = self->flags2c;
-            if ((f & 0x200) || (f & 0x1000)) {
-                OSReport(lbl_8045D2A4);
-                self->f147 = 1;
-                fn_80016900(g_gfApplication, 0, 0);
-                return 2;
-            }
-        }
-    }
-    return 0;
-}
-}
-

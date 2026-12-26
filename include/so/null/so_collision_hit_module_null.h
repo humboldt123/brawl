@@ -53,7 +53,7 @@ public:
     virtual u32 getGroupNum();
     virtual bool isReactionFrame();
     virtual int getReactionFrame();
-    virtual void setReactionFrame(short reactionFrame);
+    virtual void setReactionFrame(int reactionFrame);
     virtual void setPosX(float posX, u32 collisionGroupIndex);
     virtual float getPosX(u32 collisionGroupIndex);
     virtual Vec3f getCenterPos(u16 index, u32 collisionHitGroupIndex);

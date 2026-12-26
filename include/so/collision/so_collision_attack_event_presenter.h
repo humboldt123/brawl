@@ -67,6 +67,10 @@ public:
     // check, so the original header declared the one pure and defined the other inline.
     virtual void notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) = 0;
     virtual bool notifyEventCollisionAttackCheck(u32 flags) { return false; }
+#elif defined(SO_OBSERVER_PURE)
+    // Opt-in per unit (SO_OBSERVER_PURE, the reflect module): the handler alone is pure.
+    virtual void notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) = 0;
+    virtual bool notifyEventCollisionAttackCheck(u32 flags);
 #else
     virtual void notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);

@@ -1,4 +1,4 @@
-#define SO_EVENT_OBSERVER_CHANGE_MANAGE_ID
+#define SO_EVENT_OBSERVER_MANAGE_S16
 #define SO_STATUS_DATA_FIELDS
 #define SO_SITUATION_OBSERVER_CTOR_INLINE
 #include <ac/ac_anim_cmd_impl.h>
@@ -93,9 +93,9 @@ void ftCancelModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusK
 
 // TODO: clean up - near-miss (register allocation of the re-registration checks in changeManageId).
 void ftCancelModuleImpl::postInitialize(soModuleAccesser* moduleAccesser) {
-    soStatusEventObserver::changeManageId(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId());
-    soAnimCmdEventObserver::changeManageId(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId());
-    soSituationEventObserver::changeManageId(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId());
+    soStatusEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), *this, -1);
+    soAnimCmdEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), *this, -1);
+    soSituationEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), *this, -1);
 }
 
 bool ftCancelModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) {

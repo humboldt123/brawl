@@ -11,6 +11,8 @@
 // One CPU character's view of the match (position, speed, floor, transition flags); 0x1C4 bytes, one per aiChrIdx.
 // HYPOTHESIS: only the offsets used so far are named, the rest is still unknown.
 class aiEnemy;
+class aiParam;
+class aiAct;
 struct aiJumpPar;
 
 namespace aistat {
@@ -93,6 +95,9 @@ public:
     bool chk_chr_stat(u32 mask, int chrKind);
     int chk_over_ground1(aiChrIdx* target);
     u32 chk_over_ground(Vec3f* pos); // HYPOTHESIS: the position is passed straight to aiMgr::get_under_floor
+    // Whether action `id` makes no sense now (own state, target, the CPU type's flags). act may be NULL.
+    // HYPOTHESIS: the parameter types and names (the name comes from the class::method census); defined in ai_param.cpp.
+    int ai_chk_useless_action(aiParam* param, aiChrIdx* targetIdx, int id, u32 flags, aiAct* act);
     bool chk_near_deadarea();
     Vec2f getNearFloorEdge();
     // The marked weapon to react to (one of the records at 0x0C, whose last word holds the predicted frames until

@@ -30,7 +30,7 @@ public:
     virtual ~soPostureModuleImpl();
     virtual void init(Vec3f* pos, float lr);
     virtual void initPos(Vec3f* pos);
-    virtual Vec3f getPrevRoughPos();
+    virtual Vec3f getPrevRoughPos() SO_POSTURE_MODULE_GETTER_CONST;
     virtual void setPrevRoughPos(Vec3f* roughPos);
     virtual void setLr(float lr);
     virtual void initRot();
@@ -42,13 +42,13 @@ public:
     virtual float getRotYLr();
     virtual void updateRotYLr();
     virtual void reverseRotYLr();
-    virtual float getScale();
+    virtual float getScale() SO_POSTURE_MODULE_GETTER_CONST;
     virtual float getOwnerScale();
     virtual void setOwnerScale(float ownerScale);
     virtual void begin();
     virtual void rewind();
     virtual void turnBack();
-    virtual float interpolate(float);
+    virtual SO_POSTURE_MODULE_INTERPOLATE_RESULT interpolate(float);
     virtual bool setStickLR(float stickLR);
     virtual void setSyncConstraintNode(int);
     virtual void fixConstraintNodePosture(int, void*);

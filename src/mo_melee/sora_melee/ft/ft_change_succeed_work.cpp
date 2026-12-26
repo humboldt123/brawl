@@ -56,6 +56,9 @@ struct ftChangeSucceedWorkArticleBuildInfo : wnArticleBuildInfo {
     }
 };
 
+// MATCH-ONLY: the zero of the initializer list is not kept across the clear() call.
+#pragma push
+#pragma opt_propagation off
 ftChangeSucceedWork::ftChangeSucceedWork() :
     unk0(0.0f), unk4(0.0f), unk8(0.0f), unkC(0.0f), unk10(0), unk14(0.0f), unk18(0.0f), unk1C(0.0f), unk20(0.0f),
     unk4C(0), unk50(0), unk54(0), unk58(0.0f), unk5C(0.0f), unk60(0), unk64(0.0f), unk68(0), unk6C(0), unk70(0),
@@ -71,6 +74,7 @@ ftChangeSucceedWork::ftChangeSucceedWork() :
         unk100[i] = 0;
     }
 }
+#pragma pop
 
 ftChangeSucceedWork::~ftChangeSucceedWork() { }
 

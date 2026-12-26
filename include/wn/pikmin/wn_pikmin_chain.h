@@ -66,6 +66,22 @@ struct wnPikminChainModuleAccesserBuildConfig : wnCommonBuildConfig {
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 9, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0> AnimCmdModuleSubBuildConfig;
 };
 
+#ifdef WN_WEAPON_NO_COMMON_ENERGIES
+// The fighter unit: its other two articles have no common energies, the chain keeps both. Same members as the generic builder.
+template <>
+class wnWeaponBuilder<wnPikminChainModuleAccesserBuildConfig> : public Weapon {
+protected:
+    wnModuleAccesserBuilder<wnPikminChainModuleAccesserBuildConfig> m_modules; // +0xCC
+    wnKineticEnergyNormal m_energyNormal;
+    soKineticEnergyRotNormal m_energyRotNormal;
+public:
+    wnWeaponBuilder(const char* name, s32 articleId, const wnArticleBuildInfo& info, const wnModuleAccesserBuildData& bd,
+                    bool weaponFlag = true);
+    virtual ~wnWeaponBuilder() { }
+    virtual void deactivateDescendantForce();
+};
+#endif
+
 class wnPikminChain : public wnWeaponBuilder<wnPikminChainModuleAccesserBuildConfig> {
 public:
     const wnPikminChainParam* m_param;         // 0x1F00

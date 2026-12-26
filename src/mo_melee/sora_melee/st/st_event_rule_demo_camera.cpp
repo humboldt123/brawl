@@ -54,7 +54,7 @@ void setTargetType__16cmDemoControllerFi(void* self, int kind);
 int getEntryId__9ftManagerFi(void* self, int a);
 bool isCpuActive__9ftManagerCFi(void* self, unsigned int id);
 int getCpuRank__5aiMgrFi(void* p, int id);
-void setCpuRank__5aiMgrFiSc(void* mgr, int obj, int arg);
+void setCpuRank__5aiMgrFii(void* mgr, int obj, int arg);
 }
 
 #define CAM_STATE() (*(State**)((char*)CameraController::getInstance() + 0x80))
@@ -101,7 +101,7 @@ extern "C" int chechEventRule__21stEventRuleDemoCameraFv(void* p) {
             for (i = 0; i < 4; i++) {
                 id = getEntryId__9ftManagerFi(g_ftManager, i);
                 if (id != -1 && isCpuActive__9ftManagerCFi(g_ftManager, id) && getCpuRank__5aiMgrFi(g_aiMgr, i) != 0x46) {
-                    setCpuRank__5aiMgrFiSc(g_aiMgr, i, 0x46);
+                    setCpuRank__5aiMgrFii(g_aiMgr, i, 0x46);
                 }
             }
         }
@@ -126,7 +126,7 @@ extern "C" int chechEventRule__21stEventRuleDemoCameraFv(void* p) {
                 if (id != -1 && isCpuActive__9ftManagerCFi(g_ftManager, id)) {
                     v = (self->unk18 == i + 1) ? 0x64 : 0x14;
                     if (v != getCpuRank__5aiMgrFi(g_aiMgr, i)) {
-                        setCpuRank__5aiMgrFiSc(g_aiMgr, i, v);
+                        setCpuRank__5aiMgrFii(g_aiMgr, i, v);
                     }
                 }
             }
@@ -152,7 +152,7 @@ extern "C" int chechEventRule__21stEventRuleDemoCameraFv(void* p) {
                 if (id != -1 && isCpuActive__9ftManagerCFi(g_ftManager, id)) {
                     v = (self->unk1C == i + 1) ? 0x64 : 0x14;
                     if (v != getCpuRank__5aiMgrFi(g_aiMgr, i)) {
-                        setCpuRank__5aiMgrFiSc(g_aiMgr, i, v);
+                        setCpuRank__5aiMgrFii(g_aiMgr, i, v);
                     }
                 }
             }
@@ -176,7 +176,7 @@ extern "C" int chechEventRule__21stEventRuleDemoCameraFv(void* p) {
             for (i = 0; i < 4; i++) {
                 id = getEntryId__9ftManagerFi(g_ftManager, i);
                 if (id != -1 && isCpuActive__9ftManagerCFi(g_ftManager, id) && getCpuRank__5aiMgrFi(g_aiMgr, i) != 0x46) {
-                    setCpuRank__5aiMgrFiSc(g_aiMgr, i, 0x46);
+                    setCpuRank__5aiMgrFii(g_aiMgr, i, 0x46);
                 }
             }
         }
