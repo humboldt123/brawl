@@ -42,8 +42,9 @@ static inline float vec2Angle(const Vec2f& a, const Vec2f& b) {
 }
 
 bool soDamageTransactorActor::onDamageSub(soModuleAccesser* moduleAccesser, soDamage* damage, soDamageLog* damageLog, bool* isNotFlinch) {
+    float reaction = damage->m_reaction;
     *isNotFlinch = true;
-    if (0.0f == damage->m_reaction && damage->m_powerMax <= 0.0f) {
+    if (0.0f == reaction && damage->m_powerMax <= 0.0f) {
         return false;
     }
     if (damage->m_attackData.m_noTransaction == 1) {
@@ -386,14 +387,17 @@ void soDamageTransactorActor::setupDamageStatusTurn(soModuleAccesser* moduleAcce
 
 void soDamageTransactorActor::setupSpeedDamage(soModuleAccesser* moduleAccesser, soDamage* damage, soDamageLog* damageLog) {
     Vec2f speed;
-    Vec2f attackSpeed = damage->m_speed;
+    Vec2f attackSpeed;
+    Vec2f::copy(attackSpeed, damage->m_speed);
     float angle = soDamageUtilActor::getDamageAngle(moduleAccesser, damage->m_reaction, damage->m_lr, damage->m_attackData.m_vector, &attackSpeed);
     speed.m_x = -damage->m_lr * (float)cos(angle);
     speed.m_y = sin(angle);
     float mul = damage->m_reaction * soValueAccesser::getConstantFloat(moduleAccesser, 2010, 0);
     soKineticEnergy::AttributeFlag attr(soKineticEnergy::ATTRIBUTE_MASK_DAMAGE);
-    speed *= mul;
-    Vec2f sum = moduleAccesser->getKineticModule().getSumSpeed(attr);
+    speed.m_x *= mul;
+    speed.m_y *= mul;
+    Vec2f sum;
+    sum = moduleAccesser->getKineticModule().getSumSpeed(attr);
     if (sum.m_x * speed.m_x + sum.m_y * speed.m_y >= 0.0f) {
         speed = speed - sum;
     }

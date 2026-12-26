@@ -2206,282 +2206,6 @@ void aiNormalizeStick(Vec2f* stick) {
     }
 }
 
-// HYPOTHESIS: set when a CPU changes its mode; its readers are not known yet.
-extern u8 lbl_27_bss_5520;
-
-
-
-// Changes the mode to md (1 = attack, 2 = defend; both are weighed against each other by the damage, the lead and the
-// rank when the caller asks for one of them without an action; 0x65 / 0x66 = exactly attack / defend), then starts the
-// action act, if any. HYPOTHESIS: the meaning of the modes, of unk2 (starts the mode over) and of the tests.
-void aiInput::change_md(int md, void* target, int act, int unk2) {
-    aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
-    aiChrIdx* chr = static_cast<aiChrIdx*>(target);
-    if (aiChrIdx::IsValid(chr) && chr->m_idx != m_chrIdx.m_idx) {
-        m_target.m_idx = chr->m_idx;
-        m_unk111 = 1;
-    } else {
-        m_unk111 = 0;
-    }
-    lbl_27_bss_5520 = 1;
-    if (act != 0) {
-        switch (md) {
-        case 0x65:
-            md = 1;
-            break;
-        case 0x66:
-            md = 2;
-            break;
-        }
-    } else {
-        switch (md) {
-        case 1:
-        case 2: {
-            if (g_aiMgr->m_ruleTime > 0 && g_aiMgr->m_ruleTime < 1800) {
-                m_unk6A = 0;
-            }
-            if ((stat->m_flags & 1) && m_unk6C == 2 && m_unk6A == 0) {
-                s8 rank = m_par.m_rank;
-                if (randf() < 0.01f * rank) {
-                    m_unk6A = 1;
-                }
-            }
-            if (m_unk6A > 0) {
-                md = m_unk6C;
-            } else {
-                float base = 50.0f;
-                float rate = (100.0f - base) / 100.0f;
-                float score = randf();
-                float rankRate = 0.01f * m_par.m_rank;
-                if (g_aiMgr->m_unk37C > 150.0f) {
-                    score = score * rate;
-                } else {
-                    score = 0.9f * (rate * (0.01f * (100.0f + stat->m_unkC4) * score));
-                }
-                if (m_unk112) {
-                    score += 0.2f;
-                } else {
-                    float bias = 0.0f;
-                    if (g_aiMgr->m_unk374 > stat->m_unkD4) {
-                        if (g_aiMgr->m_ruleTime > 0 && g_aiMgr->m_ruleTime < 1800) {
-                            bias -= 10.0f;
-                        } else {
-                            bias -= 0.2f * (g_aiMgr->m_unk374 - stat->m_unkD4);
-                        }
-                    } else if (stat->m_unkD4 > g_aiMgr->m_unk378) {
-                        if (g_aiMgr->m_ruleTime > 0 && g_aiMgr->m_ruleTime < 1800) {
-                            bias += 1.0f;
-                        } else {
-                            bias += 0.3f;
-                        }
-                    }
-                    if (g_aiMgr->m_unk37C < 100.0f && stat->m_unkC4 > 80.0f) {
-                        bias += 0.0078125f * (stat->m_unkC4 - 80.0f);
-                    } else if (stat->m_unkC4 < 80.0f) {
-                        bias -= 0.0078125f * (80.0f - stat->m_unkC4);
-                    }
-                    if (g_aiMgr->m_numTeams == 2) {
-                        bias -= 0.3f;
-                    }
-                    if (m_par.m_rank < 40) {
-                        bias -= 0.1f * (40 - m_par.m_rank);
-                    }
-                    if (bias > 0.5f) {
-                        bias = 0.5f;
-                    }
-                    score += bias * rankRate;
-                }
-                if (score <= 0.6f) {
-                    md = 1;
-                } else {
-                    md = 2;
-                }
-            }
-            if (md == 2 && m_target.m_idx != m_chrIdx.m_idx) {
-                aiStat* other = aiMgr::get_aiStat(&m_target);
-                if (other->m_situation == 5 || other->m_situation == 4 || (other->m_flags & 0x40000000) ||
-                    other->m_situation == 9 || (other->m_flags & 0x400000) || other->m_situation == 0xE ||
-                    other->m_unk4 == 1 || other->m_unk4 == 4) {
-                    md = 1;
-                }
-            }
-            break;
-        }
-        case 0x65:
-            md = 1;
-            break;
-        case 0x66:
-            md = 2;
-            break;
-        }
-    }
-    if (m_unk112) {
-        switch (md) {
-        case 1:
-        case 2: {
-            m_unk43.m_idx = 0;
-            aiStat* leader = aiMgr::get_aiStat(&m_unk43);
-            Vec3f diff = stat->m_pos - leader->m_pos;
-            float distSq = diff.m_x * diff.m_x + diff.m_y * diff.m_y + diff.m_z * diff.m_z;
-            float dist;
-            if (static_cast<float>(__fabs(distSq)) <= 1.1754944e-38f) {
-                dist = 0.0f;
-            } else {
-                dist = distSq * rsqrtf(distSq);
-            }
-            if (dist >= m_par.m_workF14[10] ||
-                (g_aiMgr->m_enemyMgr->m_count == 0 && (dist >= m_par.m_workF14[11] || stat->m_floor != leader->m_floor))) {
-                md = 8;
-            } else if (g_aiMgr->m_enemyMgr->m_count == 0) {
-                md = 2;
-                if (m_unk43.m_idx == m_chrIdx.m_idx) {
-                    md = 5;
-                }
-            }
-            break;
-        }
-        }
-    }
-    if ((stat->m_flags & 0x80) || (stat->m_flags & 0x100)) {
-        switch (md) {
-        case 2:
-        case 11:
-        case 12:
-            md = 1;
-            break;
-        }
-    }
-    switch (md) {
-    case 5:
-        if (g_aiMgr->m_stageKind != 0xB && !stat->chkEnableAway(reinterpret_cast<aiJumpPar*>(&m_par))) {
-            float choice = randf();
-            md = 2;
-            if (choice < 0.5f) {
-                act = 0x72;
-            } else if (choice < 0.9f) {
-                act = 0x31;
-            } else {
-                act = 0x55;
-            }
-            m_unk65 = 2.0 + 2.5 * randf();
-        }
-        break;
-    case 0x14:
-        if (g_aiMgr->m_unk385) {
-            md = 0;
-            if (g_aiMgr->m_unk386 || randf() < 0.5f) {
-                md = 1;
-            }
-            md = md ? 2 : 5;
-        }
-        break;
-    }
-    switch (stat->m_chrKind) {
-    case 0x30:
-    case 0x31:
-        switch (md) {
-        case 2:
-            md = 1;
-            break;
-        }
-        break;
-    }
-    switch (md) {
-    case 1:
-        if (aiMgr::get_aiStat(&m_target)->m_situation == 0xF) {
-            md = 2;
-        }
-        break;
-    }
-    switch (m_cpuType) {
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 24:
-        switch (md) {
-        case 1:
-        case 6:
-        case 11:
-        case 12:
-        case 13:
-        case 20:
-            md = 2;
-            break;
-        }
-        break;
-    case 5:
-        switch (md) {
-        case 1:
-            if (aiChrIdx::IsValid(&m_target) && m_target.m_idx != m_chrIdx.m_idx) {
-                float range = m_par.m_workF14[1];
-                if (stat->get_distance(0.0f, &m_target) < 1.1f * range && randf() < 0.3f) {
-                    break;
-                }
-            }
-        case 6:
-        case 11:
-            md = 2;
-            break;
-        }
-        break;
-    case 21:
-        switch (md) {
-        case 1:
-        case 6:
-            md = 2;
-            break;
-        }
-        break;
-    case 8:
-    case 13:
-        switch (md) {
-        case 2:
-            md = 1;
-            break;
-        }
-        break;
-    case 11:
-    case 12:
-        switch (md) {
-        case 2:
-        case 20:
-            md = 1;
-            break;
-        }
-        break;
-    }
-    if (act == 0) {
-        switch (md) {
-        case 1:
-        case 2:
-            if (m_unk6A == 0) {
-                m_unk6C = md;
-                m_unk6A = md == 1 ? m_par.m_workH54[0] : m_par.m_workH54[1];
-            }
-            break;
-        }
-    }
-    if (m_md != md || unk2 != 0) {
-        aiChrIdx none;
-        m_act->act_change(0, &none, 0, 0);
-    }
-    m_mdPrev = m_md;
-    m_md = md;
-    m_step = 0;
-    m_stepFrame = 0;
-    m_unk5C = 0;
-    m_unk75 = 0;
-    m_flags &= ~0xA6;
-    swingChkReset(0);
-    if (act != 0) {
-        m_act->act_change(act, &m_target, 0, 0);
-    }
-    if (m_unk65 > 0) {
-        m_unk65--;
-    }
-}
-
 // Whether there is a floor below the point (pos.m_x, y). HYPOTHESIS: name.
 static inline u32 aiHasFloorUnder(Vec3f* pos, float y) {
     pos->m_y = y;
@@ -5730,10 +5454,10 @@ static inline void aiSetBox(clAABBox2D* box, const Vec2f& min, const Vec2f& max)
 
 // Starts the way to the next floor block: picks the point of the block to head for (m_act's goal), which side to walk
 // to and the first step of md_chase_sub (22 = walk, 23 = already in the air, 24 = wait before a wall, 60 = a ladder or
-// a ledge, 70 = turn round). HYPOTHESIS: the meaning of the kinds of link (AiClBlock::m_unk3C) and of the steps.
+// a ledge, 70 = turn round). HYPOTHESIS: the meaning of the kinds of link (AiClBlock::m_viaKind) and of the steps.
 void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
     aiStat* stat = aiMgr::get_aiStat(&m_chrIdx);
-    s8 kind = via->m_unk3C < 0 ? -via->m_unk3C : via->m_unk3C;
+    s8 kind = via->m_viaKind < 0 ? -via->m_viaKind : via->m_viaKind;
     switch (kind) {
     case 0xF:
         break;
@@ -5753,14 +5477,14 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
             break;
         }
         via->m_lr = stat->m_speed.m_x > 0.0f ? 1 : -1;
-        via->m_unk3C = via->m_lr > 0 ? 0x11 : -0x11;
-        via->m_unk38 = stat->m_floor;
+        via->m_viaKind = via->m_lr > 0 ? 0x11 : -0x11;
+        via->m_via = stat->m_floor;
         if ((m_unk116 & 2) && m_par.m_workB58[2] != 0) {
             m_flags |= 0x20;
         }
     }
     default:
-        if (via->m_unk38 != stat->m_floor) {
+        if (via->m_via != stat->m_floor) {
             float high;
             if (m_flags & 0x20) {
                 high = aiParam::get_jump_high_sp((aiJumpPar*)&m_par, stat);
@@ -5773,7 +5497,7 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
         }
         break;
     }
-    int dir = via->m_unk3C > 0 ? 1 : -1;
+    int dir = via->m_viaKind > 0 ? 1 : -1;
     m_act->m_lr = via->m_lr;
     m_act->m_unk0[0] = 0.0f;
     int extra = randi(100) < m_par.m_workB4C[3] ? m_par.m_workB4C[2] : 0;
@@ -5803,7 +5527,7 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
                 m_act->m_lr = goal.m_x >= stat->m_pos.m_x ? 1.0f : -1.0f;
             }
         } else {
-            s8 kind = via->m_unk3C < 0 ? -via->m_unk3C : via->m_unk3C;
+            s8 kind = via->m_viaKind < 0 ? -via->m_viaKind : via->m_viaKind;
             switch (kind) {
             case 3: {
                 AiClBlock* floor = stat->m_floor;
@@ -5844,7 +5568,7 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
                 break;
             case 0xF:
             case 0x10: {
-                gfArea* ladder = (gfArea*)via->m_unk38;
+                gfArea* ladder = (gfArea*)via->m_via;
                 float rate = m_act->m_lr > 0.0f ? 0.9f : 0.1f;
                 goal.m_x = ladder->m_aabBox.m_unk1 * (1.0f - rate) + ladder->m_aabBox.m_unk3 * rate;
                 goal.m_y = ladder->m_aabBox.m_unk4 - 10.0f;
@@ -5853,26 +5577,26 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
             }
             default:
                 if (dir > 0) {
-                    s8 kind = via->m_unk3C < 0 ? -via->m_unk3C : via->m_unk3C;
+                    s8 kind = via->m_viaKind < 0 ? -via->m_viaKind : via->m_viaKind;
                     if (kind == 0x11) {
                         m_flags |= 0x80;
                         goal = Vec2f(5.0f + via->m_edgeR.m_x, via->m_edgeR.m_y);
                     } else {
                         goal = Vec2f(via->m_edgeR.m_x - 10.0f, via->m_edgeR.m_y);
                     }
-                    kind = via->m_unk3C < 0 ? -via->m_unk3C : via->m_unk3C;
+                    kind = via->m_viaKind < 0 ? -via->m_viaKind : via->m_viaKind;
                     if (kind == 0xE && goal.m_y < stat->m_floor->m_wallTopL) {
                         goal.m_y = stat->m_floor->m_wallTopL;
                     }
                 } else {
-                    s8 kind = via->m_unk3C < 0 ? -via->m_unk3C : via->m_unk3C;
+                    s8 kind = via->m_viaKind < 0 ? -via->m_viaKind : via->m_viaKind;
                     if (kind == 0x11) {
                         m_flags |= 0x80;
                         goal = Vec2f(via->m_edgeL.m_x - 5.0f, via->m_edgeL.m_y);
                     } else {
                         goal = Vec2f(10.0f + via->m_edgeL.m_x, via->m_edgeL.m_y);
                     }
-                    kind = via->m_unk3C < 0 ? -via->m_unk3C : via->m_unk3C;
+                    kind = via->m_viaKind < 0 ? -via->m_viaKind : via->m_viaKind;
                     if (kind == 0xE && goal.m_y < stat->m_floor->m_wallTopR) {
                         goal.m_y = stat->m_floor->m_wallTopR;
                     }
@@ -5906,7 +5630,7 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
     }
     m_act->set_goal_inf(goal.m_x, goal.m_y, via, (AiClBlock*)unk);
     if (stat->m_flags & 1) {
-        s8 kind = via->m_unk3C < 0 ? -via->m_unk3C : via->m_unk3C;
+        s8 kind = via->m_viaKind < 0 ? -via->m_viaKind : via->m_viaKind;
         if (kind == 0x11) {
             m_step = 60;
         } else {

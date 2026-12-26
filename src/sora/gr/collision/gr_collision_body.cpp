@@ -3611,11 +3611,12 @@ int grCollisionTest::testCollisionMainAir() {
 // One sweep of testCollisionNotMove over the collected lines whose attribute is in the side mask m_unkF; returns true
 // when at least one line was tested. A through-able line that is the status' reference line (touch line 9) is skipped.
 int grCollisionTest::testCollisionMainAirSub() {
-    const grCollisionLineWork& attached = m_collStatus->m_collLineWorkArray[9];
+    u16 mask;
+    grCollStatus* status = m_collStatus;
     int count = 0;
     m_unk8 = 1.0f;
-    u16 mask = 0;
     u8 sides = m_unkF;
+    mask = 0;
     if (sides & grCollStatus::TOUCH_MASK_UP) {
         mask |= 2;
     }
@@ -3629,10 +3630,14 @@ int grCollisionTest::testCollisionMainAirSub() {
         mask |= 8;
     }
     for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
+        grCollisionLineWork* lineWork = m_collection->m_lineWorks.m_works + i;
         if (isActiveLineWork(*lineWork) && (lineWork->m_collisionLine->m_unkE & mask)) {
             if (lineWork->m_collisionLine->m_isThroughable) {
-                if (*lineWork == attached) {
+                bool same = false;
+                if (lineWork->m_collisionLine == status->m_collLineWorkArray[9].m_collisionLine) {
+                    same = true;
+                }
+                if (same) {
                     continue;
                 }
             }
@@ -3646,11 +3651,12 @@ int grCollisionTest::testCollisionMainAirSub() {
 // Tests the collected lines like testCollisionMainAirSub, then limits the move to the nearest hit: the shape is advanced by
 // the rate done so far and the touched line is published to the status. Returns true when the move was cut short.
 int grCollisionTest::testCollisionMain() {
-    const grCollisionLineWork& attached = m_collStatus->m_collLineWorkArray[9];
+    u16 mask;
+    grCollStatus* status = m_collStatus;
     int count = 0;
     m_unk8 = 1.0f;
-    u16 mask = 0;
     u8 sides = m_unkF;
+    mask = 0;
     if (sides & grCollStatus::TOUCH_MASK_UP) {
         mask |= 2;
     }
@@ -3664,10 +3670,14 @@ int grCollisionTest::testCollisionMain() {
         mask |= 8;
     }
     for (u32 i = 0; i < m_collection->m_lineWorks.m_num; i++) {
-        grCollisionLineWork* lineWork = &m_collection->m_lineWorks[i];
+        grCollisionLineWork* lineWork = &m_collection->m_lineWorks.m_works[i];
         if (isActiveLineWork(*lineWork) && (lineWork->m_collisionLine->m_unkE & mask)) {
             if (lineWork->m_collisionLine->m_isThroughable) {
-                if (*lineWork == attached) {
+                bool same = false;
+                if (lineWork->m_collisionLine == status->m_collLineWorkArray[9].m_collisionLine) {
+                    same = true;
+                }
+                if (same) {
                     continue;
                 }
             }

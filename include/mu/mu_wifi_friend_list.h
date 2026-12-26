@@ -324,7 +324,7 @@ public:
     void flushMyProfile();
     int makeIconList(IconEntry* list, int max, u8* data, u32 dataSize);
     void pasteIconListTex(int objNo, const IconEntry* icon);
-    void setMyIconList(const IconEntry* icon);
+    void setMyIconList(const void* icon);
     void getMyName(char* dst);
     void setMyName(const char* src);
     void getMyApeal(char* dst, int index);

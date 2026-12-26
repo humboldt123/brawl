@@ -104,7 +104,7 @@ public:
     // HYPOTHESIS: what ft_slot.cpp really passes: a second heap (not a bool) after the first one, and flags that the
     // int parameters of ftSlot::load and ftSlot::remove hand over unconverted.
     u32 reqMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, srHeapType heap, srHeapType subHeap, int p8);
-    void removeMask(ftKind kind, int p2, int p3, u32 mask, u32 p5, int cancel);
+    void removeMask(ftKind kind, int p2, int p3, u32 mask, u8 p5, int cancel);
 #endif
     void reqItem(ftKind kind);
     void comp(ftDataTaskResource* task);

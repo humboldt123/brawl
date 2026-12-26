@@ -569,7 +569,7 @@ void stOperatorRuleMelee::processBegin() {
                     unk230 = static_cast<int>(m_frameCounter) < 215999 ? m_frameCounter : 215999;
                     if (records->m_scores[level][event & 0x7F].m_score == 0 || records->m_scores[level][event & 0x7F].m_score > unk230) {
                         records->m_scores[level][event & 0x7F].m_score = unk230;
-                        unk258 = true;
+                        m_0x258 = true;
                     }
                     break;
                 case 2: {
@@ -584,7 +584,7 @@ void stOperatorRuleMelee::processBegin() {
                     unk230 = unk230 < 99999999 ? unk230 : 99999999;
                     if (records->m_scores[level][event & 0x7F].m_score == 0 || records->m_scores[level][event & 0x7F].m_score < unk230) {
                         records->m_scores[level][event & 0x7F].m_score = unk230;
-                        unk258 = true;
+                        m_0x258 = true;
                     }
                     break;
                 }
@@ -600,7 +600,7 @@ void stOperatorRuleMelee::processBegin() {
                     unk230 = unk230 < 99999999 ? unk230 : 99999999;
                     if (records->m_scores[level][event & 0x7F].m_score == 0 || records->m_scores[level][event & 0x7F].m_score < unk230) {
                         records->m_scores[level][event & 0x7F].m_score = unk230;
-                        unk258 = true;
+                        m_0x258 = true;
                     }
                     break;
                 }
@@ -609,7 +609,7 @@ void stOperatorRuleMelee::processBegin() {
             m_resultInfo->m_decisionKind = unk234 ? gmResultInfo::Decision_Event_Success : gmResultInfo::Decision_Event_Failure;
         }
         g_ftManager->gameSet();
-        fn_27_24C498(this, m_decisionKind, unk258);
+        fn_27_24C498(this, m_decisionKind, m_0x258);
         fn_27_24DD38(m_resultInfo);
         networkWriteRanking();
         if (m_operatorBgm != NULL) {
@@ -622,7 +622,7 @@ void stOperatorRuleMelee::processBegin() {
     case 2:
         if (unkFC < m_condition->m_meleeInitData.m_0x10) {
             unkFC++;
-            if (unkDE && unkFC == 72) {
+            if (m_0xDE && unkFC == 72) {
                 g_sndSystem->playSE(snd_se_common_Get_Sesl, -1, 0, 0, -1);
             }
         } else if (g_IfMngr == NULL || static_cast<IfCenter*>(g_IfMngr->m_ifCenter)->m_state == 0) {
@@ -1236,7 +1236,7 @@ float fn_27_24BF80(double x); // ceil
 
 // setNormalResultInfo: fills in the result of the match. First the setup, the counts and the log of every player, then
 // the KOs, the points and the ranks of the players and of the teams.
-void stOperatorRuleMelee::fn_27_24ADF4() {
+void stOperatorRuleMelee::setNormalResultInfo() {
     m_resultInfo->m_framesElapsed = m_framesElapsed;
     m_resultInfo->_0x1379[7] = 0;
     for (int i = 0; i < MAX_PLAYERS; i++) {

@@ -40,6 +40,50 @@ static void printApeal(muWifiFriendListTask* task, int index, const char* text) 
     task->m_msg->printf(index + 0x26, buf);
 }
 
+// HYPOTHESIS: the status of the pads as this unit copies it: the original copies the whole structure once more.
+struct PadVec {
+    float m_x, m_y;
+    PadVec() { }
+    PadVec(const PadVec& v) { m_x = v.m_x; m_y = v.m_y; }
+};
+struct PadData {
+    u32 m_buttons[3];
+    u32 m_pressed;
+    u32 m_buttons2[2];
+    PadVec m_vectors[3];
+    u8 m_analog[9];
+    int m_type;
+};
+struct PadInput {
+    PadData m_data;
+    PadInput(const PadData& data) : m_data(data) { }
+};
+static inline gfPadStatus getSysPad() {
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    return status;
+}
+
+enum PadButton {
+    PadButton_A = 0x100,
+    PadButton_B = 0x200,
+    PadButton_Start = 0x1000,
+};
+
+static inline void updateNameEntryCaret(muWifiFriendListTask* task) {
+    bool isApeal = task->m_profileCate == 1 ? true : false;
+    float frame = task->m_nameEntry.m_caret;
+    if (isApeal) {
+        frame += 20.0f;
+    }
+    task->m_objs[muWifiFriendListTask::Obj_NameLine]->setFrameNode(frame);
+}
+
+static inline int getIconColumn(muWifiFriendListTask* task) {
+    int column = task->m_iconColumn;
+    return column;
+}
+
 // Puts the line under the letter that is typed; the short comments use the second half of the animation.
 void muWifiFriendListTask::setNameLineFrame(int caret, bool isApeal) {
     float frame = (float)caret;
@@ -167,12 +211,11 @@ void muWifiFriendListTask::initProfile(muWifiFriendListTask* task) { }
 
 int muWifiFriendListTask::mainProfile(muWifiFriendListTask* task) {
     u32 repeat = task->m_controller.m_trigger;
-    gfPadStatus pad;
-    pad = g_gfPadSystem->getSysPadStatus(0xF0);
-    int cate = task->m_profileCate;
+    PadInput pad(*(PadData*)&getSysPad());
+    // MATCH-ONLY: the category is loaded again for the compare below.
+    int cate = *(volatile int*)&task->m_profileCate;
     int column = task->m_profileColumn;
     int apeal = task->m_profileApeal;
-
     switch (cate) {
     case 0:
         if ((repeat & 2) && column <= 0) {
@@ -186,7 +229,6 @@ int muWifiFriendListTask::mainProfile(muWifiFriendListTask* task) {
         }
         break;
     case 1:
-        // the short comments are in two rows of two
         if ((repeat & 2) && (apeal == 0 || apeal == 2)) {
             apeal++;
         }
@@ -222,15 +264,14 @@ int muWifiFriendListTask::mainProfile(muWifiFriendListTask* task) {
     task->m_profileCate = cate;
     task->m_profileColumn = column;
     task->m_profileApeal = apeal;
-
-    if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) || (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
+    if ((pad.m_data.m_pressed & PadButton_A) || (pad.m_data.m_pressed & PadButton_Start)) {
         playSE(1);
         if (cate == 0 && column == 0) {
             return Step_AppearIconWnd;
         }
         return Step_ToProfileName;
     }
-    if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
+    if (pad.m_data.m_pressed & PadButton_B) {
         playSE(2);
         return Step_FromProfile;
     }
@@ -318,11 +359,11 @@ int muWifiFriendListTask::mainProfileName(muWifiFriendListTask* task) {
     int step = task->m_step;
     bool isDecided = false;
     char text[0x54];
-    gfPadStatus pad;
-    pad = g_gfPadSystem->getSysPadStatus(0xF0);
-    switch (task->editName(&pad, text)) {
-    case MuSelctChrNameEntry::Result_Closed:
-        break;
+    PadInput pad(*(PadData*)&getSysPad());
+    pad.m_data.m_buttons[1] = task->m_controller.m_held;
+    pad.m_data.m_pressed = task->m_controller.m_pressed;
+    pad.m_data.m_buttons2[1] = task->m_controller.m_trigger;
+    switch (task->m_nameEntry.main((gfPadStatus*)&pad, text, true, true)) {
     case MuSelctChrNameEntry::Result_Decided:
         isDecided = true;
         step = Step_Profile;
@@ -332,11 +373,13 @@ int muWifiFriendListTask::mainProfileName(muWifiFriendListTask* task) {
         break;
     case MuSelctChrNameEntry::Result_Editing:
         if (task->m_profileCate != 0) {
-            task->setNameLineFrame(task->m_nameEntry.m_caret, task->m_profileCate == 1 ? true : false);
+            updateNameEntryCaret(task);
+            if (task->m_profileCate == 1) {
+                printApeal(task, task->m_profileApeal, task->m_entryText);
+            }
         }
-        if (task->m_profileCate == 1) {
-            printApeal(task, task->m_profileApeal, task->m_entryText);
-        }
+        break;
+    case 0x7FFFFFFF:
         break;
     }
     if (step != task->m_step) {
@@ -367,10 +410,10 @@ int muWifiFriendListTask::mainProfileName(muWifiFriendListTask* task) {
         }
         task->m_nameEntry.close();
         task->m_msg->printf(0x2B, "");
-        MuObject* cursor = task->m_objs[Obj_ProfileCursor];
-        cursor->setFrameNode(0.0f);
-        cursor->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
-        cursor->changeAnimN(8, 0x10, true, false);
+        MuObject* obj = task->m_objs[Obj_ProfileCursor];
+        obj->setFrameNode(0.0f);
+        obj->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
+        obj->changeAnimN(8, 0x10, true, false);
         task->m_groups[Group_NameText]->Remove(task->m_objs[Obj_NameLine]->m_sceneModel);
     }
     return step;
@@ -394,22 +437,26 @@ int muWifiFriendListTask::mainAppearIconWnd(muWifiFriendListTask* task) {
 void muWifiFriendListTask::initSelectIcon(muWifiFriendListTask* task) { }
 
 int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
-    gfPadStatus pad;
-    pad = g_gfPadSystem->getSysPadStatus(0xF0);
-    int numIcons = task->m_numIcons;
-    int numRows = (numIcons + IconColumns - 1) / IconColumns;
-    u32 repeat = task->m_controller.m_trigger;
-    u32 pressed = task->m_controller.m_pressed;
-    u32 subRepeat = task->m_controller.m_subRepeat;
-    int column = task->m_iconColumn;
-    int row = task->m_iconRow;
-    int top = task->m_iconScrollTop;
-    int lastColumns = numIcons % IconColumns; // the icons in the last row
+    int numRows;
+    u32 repeat;
+    u32 pressed;
+    u32 subRepeat;
+    int column;
+    int row;
+    int top;
+    PadInput pad(*(PadData*)&getSysPad());
+    top = task->m_iconScrollTop;
+    column = getIconColumn(task);
+    repeat = task->m_controller.m_trigger;
+    pressed = task->m_controller.m_pressed;
+    subRepeat = task->m_controller.m_subRepeat;
+    row = task->m_iconRow;
+    numRows = (task->m_numIcons + IconColumns - 1) / IconColumns;
+    int lastColumns = task->m_numIcons % IconColumns;
     if (lastColumns <= 0) {
         lastColumns = IconColumns;
     }
     bool hasScrollBar = numRows > NumVisibleIconRows;
-
     if (hasScrollBar) {
         if (subRepeat & 8) {
             top -= NumVisibleIconRows;
@@ -421,26 +468,25 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
             }
         }
         if (subRepeat & 4) {
-            int oldTop = top;
+            int old = top;
             top += NumVisibleIconRows;
             if (top > numRows - NumVisibleIconRows) {
                 top = numRows - NumVisibleIconRows;
             }
-            if (oldTop != top) {
+            if (old != top) {
                 playSE(7);
             }
         }
-        int move = top - task->m_iconScrollTop;
-        if (move != 0) {
-            row += move;
+        int diff = top - task->m_iconScrollTop;
+        if (diff != 0) {
+            row += diff;
             if (row >= numRows - 1 && column >= lastColumns) {
                 column = lastColumns - 1;
             }
         }
     }
-
     if (task->m_isOnIconScrollBar) {
-        int oldTop = top;
+        int old = top;
         if (top > 0) {
             if (repeat & 8) {
                 top -= NumVisibleIconRows;
@@ -461,12 +507,12 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
         } else if (pressed & 4) {
             top = 0;
         }
-        if (oldTop != top) {
+        if (old != top) {
             playSE(7);
         }
-        int move = top - oldTop;
-        if (move != 0) {
-            row += move;
+        int diff = top - old;
+        if (diff != 0) {
+            row += diff;
             if (row >= numRows - 1 && column >= lastColumns) {
                 column = lastColumns - 1;
             }
@@ -477,15 +523,17 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
             playSE(0);
         }
         if (repeat & 1) {
-            int numColumns = row >= numRows - 1 ? lastColumns : IconColumns;
+            int numColumns = IconColumns;
+            if (row >= numRows - 1) {
+                numColumns = lastColumns;
+            }
             column = numColumns - 1;
             task->m_isOnIconScrollBar = false;
             playSE(0);
         }
     } else {
         if (repeat & 8) {
-            row--;
-            if (row < 0) {
+            if (--row < 0) {
                 row = numRows - 1;
             }
             if (row <= 0) {
@@ -497,8 +545,7 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
             playSE(0);
         }
         if (repeat & 4) {
-            row++;
-            if (row >= numRows) {
+            if (++row >= numRows) {
                 row = 0;
             }
             if (row >= numRows - 1) {
@@ -516,8 +563,7 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
         }
         if (repeat & 2) {
             int numColumns = row >= numRows - 1 ? lastColumns : IconColumns;
-            column++;
-            if (column >= numColumns) {
+            if (++column >= numColumns) {
                 if (hasScrollBar) {
                     task->m_isOnIconScrollBar = true;
                 } else {
@@ -530,8 +576,7 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
             }
         }
         if (repeat & 1) {
-            column--;
-            if (column < 0) {
+            if (--column < 0) {
                 if (hasScrollBar) {
                     task->m_isOnIconScrollBar = true;
                 } else {
@@ -548,7 +593,6 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
             }
         }
     }
-
     if (top != task->m_iconScrollTop) {
         task->m_iconScrollTop = top;
     }
@@ -557,16 +601,13 @@ int muWifiFriendListTask::mainSelectIcon(muWifiFriendListTask* task) {
         task->m_iconColumn = column;
         task->m_iconRow = row;
     }
-
-    if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) || (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
-        if (!task->m_isOnIconScrollBar) {
-            playSE(1);
-            task->setMyIconList(&task->m_iconList[column + row * IconColumns]);
-            task->dispMyPanel();
-            return Step_LeaveIconWnd;
-        }
+    if (((pad.m_data.m_pressed & PadButton_A) || (pad.m_data.m_pressed & PadButton_Start)) && !task->m_isOnIconScrollBar) {
+        playSE(1);
+        task->setMyIconList(&task->m_iconList[column + row * IconColumns]);
+        task->dispMyPanel();
+        return Step_LeaveIconWnd;
     }
-    if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
+    if (pad.m_data.m_pressed & PadButton_B) {
         playSE(2);
         return Step_LeaveIconWnd;
     }

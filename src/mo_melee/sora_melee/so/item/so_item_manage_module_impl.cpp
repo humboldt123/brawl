@@ -1408,7 +1408,7 @@ void soItemManageModuleImpl::throwItem(float angle, float speed, float power, Ve
         pos.m_y = posY;
         item->setVisibilityWhole(1);
         Vec3f velocity(dir, 0.0f);
-        item->throwAttack(lr, &pos, &velocity, power);
+        item->throwAttack(&pos, lr, &velocity, power);
     }
 }
 

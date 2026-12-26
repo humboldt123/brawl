@@ -14,9 +14,9 @@ class muWifiInterfaceTask;
 
 extern "C" {
 // BYTES: the symbols take three integers, the callers give one or two.
-int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
-int exchangeMuSelchkind2GmCharacterKind__6muMenuFiii(int selchKind);
-int getCharColorNo__6muMenuFiii(int selchKind, int teamColor);
+int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
+int exchangeMuSelchkind2GmCharacterKind__6muMenuFi(int selchKind);
+int getCharColorNo__6muMenuFi(int selchKind, int teamColor);
 
 gmItSwitch* gmGetItemSwitchData_NormalStage__Fi(int stageKind);
 
@@ -59,7 +59,7 @@ struct sqNetMeleeRule {
 
 // The colour file of a costume of a fighter.
 static inline int sqGetColorFileNo(int kind, int costume) {
-    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     if (selchKind == 0x28) {
         return 0;
     }
@@ -68,11 +68,11 @@ static inline int sqGetColorFileNo(int kind, int costume) {
 
 // The costume of a fighter that has the colour of its team.
 static inline int sqGetTeamCostume(int kind, int teamColor) {
-    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(kind);
+    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(kind);
     if (selchKind == 0x28) {
         return 0;
     }
-    int costume = getCharColorNo__6muMenuFiii(selchKind, teamColor);
+    int costume = getCharColorNo__6muMenuFi(selchKind, teamColor);
     return costume < 0 ? 0 : costume;
 }
 

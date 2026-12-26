@@ -267,7 +267,7 @@ static_assert(sizeof(stPluralTriggerParam) == 0x1C, "Class is wrong size!");
 // stand-ins in main.dol.
 extern "C" void fn_800A59D0(cmAdventureController* controller, const float* damage);
 extern "C" void fn_800A59DC(cmAdventureController* controller, const float* rate);
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind); // BYTES: the callers give one of the three integers
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind); // BYTES: the callers give one of the three integers
 
 extern stAdventure2* lbl_40_bss_15C;
 extern u32 lbl_40_bss_148;
@@ -663,7 +663,7 @@ static inline void updatePlayTime() {
 
 // The color file of a costume of a fighter.
 static inline int getColorFileNo(int characterKind, int colorNo) {
-    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(characterKind);
+    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(characterKind);
     if (selchKind == 0x28) {
         return 0;
     }

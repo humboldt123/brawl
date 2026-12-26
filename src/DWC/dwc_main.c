@@ -901,8 +901,7 @@ int fn_8033A534(void)
     return 0;
 }
 
-// DWC_CloseConnectionHard in the sora map; dwcmatch.c calls it by its address.
-int fn_8033A650(u8 aid)
+int DWC_CloseConnectionHard(u8 aid)
 {
     GT2Connection connection;
 
@@ -955,7 +954,7 @@ int DWC_CloseConnectionHardBitmap(u32* bitmap)
             {
                 *bitmap &= ~bitmask;
             }
-            else if (fn_8033A650(aid))
+            else if (DWC_CloseConnectionHard(aid))
             {
                 *bitmap &= ~bitmask;
             }

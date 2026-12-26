@@ -486,7 +486,7 @@ void scMelee::start() {
         }
         m_operatorAppearanceHelper = new (Heaps::System) stOperatorAppearanceHelper();
         if (m_operatorAppearanceHelper != NULL) {
-            m_operatorAppearanceHelper->m_loaderPlayer = m_loaderPlayers[1];
+            m_operatorAppearanceHelper->m_loader = m_loaderPlayers[1];
         }
         if (m_loaderInfo != NULL) {
             m_loaderInfo->setResouceType(7, m_unkDC);
@@ -518,7 +518,7 @@ void scMelee::start() {
                 if (m_loaderInfo != NULL) {
                     m_loaderInfo->setResouceType(4, m_unkDC);
                 }
-            } else if (corps->m_flags_6) {
+            } else if (corps->m_flag5_6) {
                 if (m_loaderInfo != NULL) {
                     m_loaderInfo->setResouceType(3, m_unkDC);
                 }
@@ -1149,7 +1149,7 @@ void scMelee::start() {
     m_unkF6 = false;
     m_unkF8 = 0;
     if (g_ftItemEnabled != 0) {
-        itManager::getInstance()->m_unkFF5 = false;
+        itManager::getInstance()->unkFF5 = false;
         if (!s_currentBootParam.m_unk10_b3 && lbl_1_bss_90.m_meleeInitData.m_gameMode != 0x20 && lbl_1_bss_90.m_meleeInitData.m_stageKind != 0x37 && lbl_1_bss_90.m_meleeInitData.m_stageKind != 0x34 && g_HeapInfos[0x23].m_name != NULL) {
             unkD8_b2 = true;
         }
@@ -1257,7 +1257,7 @@ void scMelee::startPatch() {
     }
     if (g_ftItemEnabled != 0) {
         bool isOnline = (u8)mode->m_meleeInitData.m_0x5_2 == 1;
-        itManager::getInstance()->m_unkBD = isOnline;
+        itManager::getInstance()->unkBD = isOnline;
     }
     fn_80110410(unkD8_b3 ? NULL : mode);
     u8 mask = m_unkE8;
@@ -1636,7 +1636,7 @@ s32 scMelee::process() {
         }
         if (unkD8_b2) {
             itManager* manager = itManager::getInstance();
-            manager->m_unkFF5 = true;
+            manager->unkFF5 = true;
         }
         while (!m_operatorAppearanceFighter->isEnd()) {
             if (m_operatorInfo != NULL && m_operatorInfo->isError() == true) {
@@ -2424,7 +2424,7 @@ void scMelee::stopGame(bool unk) {
             g_gfPadSystem->m_gfRumble->HSD_PadRumbleRemoveAll();
             if (g_ftItemEnabled != 0) {
                 itManager::getInstance()->removeItemAll();
-                itManager::getInstance()->m_unkBC = 1;
+                itManager::getInstance()->unkBC = 1;
                 itManager::getInstance()->removeItemArchive(4);
                 while (!itManager::getInstance()->isRemovedItemArchive(4)) {
                     m_handle2 = scMeleeHandle(1, 0xC43);
@@ -2587,8 +2587,8 @@ void scMelee::quitRemove(bool unk) {
             }
             if (g_ftItemEnabled != 0) {
                 itManager::getInstance()->finish();
-                itManager::getInstance()->m_unkFF5 = false;
-                while (itManager::getInstance()->m_unk4C != 2) {
+                itManager::getInstance()->unkFF5 = false;
+                while (itManager::getInstance()->unk4C != 2) {
                     m_handle1 = scMeleeHandle(1, 0xCD5);
                     goto wait;
         case 0xCD5:;

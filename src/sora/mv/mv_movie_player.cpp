@@ -414,7 +414,7 @@ void mvMoviePlayer::openMovie(const char* path, int unk1, int unk2, int unk3) {
 }
 
 extern "C" int fn_8007BE4C();
-extern "C" BOOL fn_8007C2E4(void* buffer);
+extern "C" BOOL fn_8007C2E4(u8* buffer);
 extern "C" void MIXSetPan(_AXVPB*, int);
 extern "C" void MIXSetFader(_AXVPB*, int);
 extern "C" void MIXAuxAPreFader(_AXVPB*);
@@ -434,7 +434,7 @@ void movieOpen::processDefault() {
         if (lbl_805A0218 == NULL) {
             OSPanic("mv_movie_player.cpp", 0x2AC, "Cannot allocate the memory");
         }
-        fn_8007C2E4(lbl_805A0218);
+        fn_8007C2E4(static_cast<u8*>(lbl_805A0218));
         u32 audioTrack = lbl_805A0234;
         if (audioTrack > ((MovieTiming*)lbl_8049DDC0)->unkC) {
             audioTrack = 0;

@@ -1752,6 +1752,25 @@ void muSelCharPlayerArea::openNameEntry() {
 }
 
 // One frame of the keyboard: a new name goes on the area.
+// Adds the name to the list of names. Returns its index, -1 when it can not be added.
+static inline int addName(const char* name, int controllerNo) {
+    GameGlobal* global = g_GameGlobal;
+    if (!MuSelctChrNameEntry::isNameValid(name)) {
+        return -1;
+    }
+    int index = global->getNumName();
+    if (index >= 120) {
+        return -1;
+    }
+    if (global->getNameNum(name) >= 0) {
+        return -1;
+    }
+    wchar_t text[6];
+    Message::utf8to16(text, name);
+    global->setName(index, text, controllerNo);
+    return index;
+}
+
 int muSelCharPlayerArea::nameEntryMain(int controllerNo, const gfPadStatus* pad, const muMenuController* controller) {
     int closed = 0;
     gfPadStatus status;
@@ -1759,29 +1778,13 @@ int muSelCharPlayerArea::nameEntryMain(int controllerNo, const gfPadStatus* pad,
     status.m_buttonsCurrentFrame2.bits = controller->m_held;
     status.m_buttonsPressedThisFrame.bits = controller->m_pressed;
     status.m_buttonsPressedThisFrame2.bits = controller->m_trigger;
-    m_nameEntry.m_padNo = m_controllerNo;
     char name[0x18];
+    m_nameEntry.m_padNo = m_controllerNo;
     switch (m_nameEntry.main(&status, name, false, true)) {
     case MuSelctChrNameEntry::Result_Editing:
         break;
     case MuSelctChrNameEntry::Result_Decided: {
-        // Adds the name to the list of names: -1 when it can not be added.
-        GameGlobal* global = g_GameGlobal;
-        int index;
-        if (!MuSelctChrNameEntry::isNameValid(name)) {
-            index = -1;
-        } else {
-            index = global->getNumName();
-            if (index >= 120) {
-                index = -1;
-            } else if (global->getNameNum(name) >= 0) {
-                index = -1;
-            } else {
-                wchar_t text[6];
-                Message::utf8to16(text, name);
-                global->setName(index, text, controllerNo);
-            }
-        }
+        int index = addName(name, controllerNo);
         if (index >= 0) {
             setNameNo(index);
             unk1D8 = 0;

@@ -15,7 +15,7 @@
 #include <types.h>
 
 // TODO: clean up - the symbol takes three integers, the callers pass one (see sq_lib.cpp).
-extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 
 // HYPOTHESIS: a character kind to slot table (44 kinds; 0x23 for kinds outside it), the same as in st_adventure2.cpp. The
 // values group the transforming fighters (Zelda/Sheik, Samus/Zero Suit Samus, the Pokemon Trainer's Pokemon) under one slot.
@@ -214,7 +214,7 @@ static inline bool isFirstColorUsed(const gmGlobalModeMelee* melee, int playerNo
 }
 
 static inline int getColorFileNo(u8 characterKind, int color) {
-    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(characterKind);
+    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFi(characterKind);
     if (selchKind == 0x28) {
         return 0;
     }

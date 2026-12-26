@@ -42,9 +42,7 @@ public:
     void setTeamMember(int step);
     void setFigureTeamMember();
     void setHideTeamMember();
-    void setAdventureConditionSpecial();
     void setAdventureCondition();
-    void restartStcok();
     void resultInit(class scAdvResult* scene);
     void releaseHideElement();
 };
