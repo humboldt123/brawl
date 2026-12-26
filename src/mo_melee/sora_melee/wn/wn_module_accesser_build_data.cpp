@@ -61,14 +61,14 @@ extern "C" void* getAnimCmdData__25wnModuleAccesserBuildDataCFUll(void* self, s3
 
 // TODO: clean up, give variables real names
 namespace jj_1DC6F4 {
-extern "C" int fn_27_1DC6F4() {
+extern "C" int getMdlResId__25wnModuleAccesserBuildDataCFv() {
     return 0xFFFF;
 }
 }
 
 // TODO: clean up, give variables real names
 namespace jj_1DC700 {
-extern "C" u32 fn_27_1DC700(void)
+extern "C" u32 getAnmResId__25wnModuleAccesserBuildDataCFv(void)
 {
     return 0xFFFF;
 }
@@ -76,14 +76,14 @@ extern "C" u32 fn_27_1DC700(void)
 
 // TODO: clean up, give variables real names
 namespace jj_1DC70C {
-extern "C" u8 fn_27_1DC70C(void* self) {
+extern "C" u8 getResGroupNo__25wnModuleAccesserBuildDataCFv(void* self) {
     return *reinterpret_cast<u8*>(reinterpret_cast<u8*>(self) + 0xc);
 }
 }
 
 // TODO: clean up, give variables real names
 namespace jj_1DC714 {
-extern "C" int fn_27_1DC714(const int* a)
+extern "C" int getMotionData__25wnModuleAccesserBuildDataCFv(const int* a)
 {
     return ((const int*)a[2])[4];
 }
@@ -91,7 +91,7 @@ extern "C" int fn_27_1DC714(const int* a)
 
 // TODO: clean up, give variables real names
 namespace jj_1DC720 {
-extern "C" int fn_27_1DC720(int *p) {
+extern "C" int getStatusData__25wnModuleAccesserBuildDataCFv(int *p) {
     return *(int *)(*(int **)(p + 2) + 3);
 }
 }
@@ -118,7 +118,7 @@ struct Obj {
     Obj2 *x8;
 };
 
-int fn_27_1DC72C(Obj *obj) {
+int getVisibilityData__25wnModuleAccesserBuildDataCFv(Obj *obj) {
     return obj->x8->y24;
 }
 }
@@ -126,14 +126,14 @@ int fn_27_1DC72C(Obj *obj) {
 
 // TODO: clean up, give variables real names
 namespace jj_1DC738 {
-extern "C" u32 fn_27_1DC738(void* self) {
+extern "C" u32 getParamAccesser__25wnModuleAccesserBuildDataCFv(void* self) {
     return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x14);
 }
 }
 
 // TODO: clean up, give variables real names
 namespace jj_1DC740 {
-extern "C" s32 fn_27_1DC740(void) {
+extern "C" s32 getAreaCategory__25wnModuleAccesserBuildDataCFv(void) {
     return 0x4;
 }
 }
@@ -145,7 +145,7 @@ struct FnObj27 {
     void *field18;
 };
 
-extern "C" void *fn_27_1DC748(FnObj27 *p)
+extern "C" void *getCameraRangeSet__25wnModuleAccesserBuildDataCFv(FnObj27 *p)
 {
     void *v = p->field18;
     if (v != 0) {
@@ -157,21 +157,21 @@ extern "C" void *fn_27_1DC748(FnObj27 *p)
 
 // TODO: clean up, give variables real names
 namespace jj_1DC75C {
-extern "C" u32 fn_27_1DC75C(void* self) {
+extern "C" u32 getCameraClipSphereSet__25wnModuleAccesserBuildDataCFv(void* self) {
     return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x1c);
 }
 }
 
 // TODO: clean up, give variables real names
 namespace jj_1DC764 {
-extern "C" u32 fn_27_1DC764(void* self) {
+extern "C" u32 getShakeData__25wnModuleAccesserBuildDataCFv(void* self) {
     return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x2c);
 }
 }
 
 // TODO: clean up, give variables real names
 namespace jj_1DC76C {
-extern "C" u32 fn_27_1DC76C(void* self) {
+extern "C" u32 getEffectEmitData__25wnModuleAccesserBuildDataCFv(void* self) {
     return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x30);
 }
 }
@@ -181,7 +181,7 @@ namespace jj_1DC774 {
 extern "C" {
 extern unsigned int lbl_27_bss_509C;
 
-unsigned int* fn_27_1DC774()
+unsigned int* getGroundConditionChecker__25wnModuleAccesserBuildDataCFv()
 {
     return &lbl_27_bss_509C;
 }
@@ -190,14 +190,14 @@ unsigned int* fn_27_1DC774()
 
 // TODO: clean up, give variables real names
 namespace jj_1DC780 {
-extern "C" u32 fn_27_1DC780(void* self) {
+extern "C" u32 getJostleData__25wnModuleAccesserBuildDataCFv(void* self) {
     return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x34);
 }
 }
 
 // TODO: clean up, give variables real names
 namespace jj_1DC788 {
-extern "C" u32 fn_27_1DC788(void* self) {
+extern "C" u32 getEffectCommonData__25wnModuleAccesserBuildDataCFv(void* self) {
     return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x3c);
 }
 }

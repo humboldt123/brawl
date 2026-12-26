@@ -46,7 +46,7 @@ public:
     virtual u32 getAnmResId() const;
     virtual u8 getResGroupNo() const;
 #ifdef WN_BUILD_DATA_INLINE_QUERIES
-    // BYTES: in the Pikmin article unit these queries are weak inline copies.
+    // BYTES: the unit that owns a build data vtable holds the copies of these queries; every other unit only declares them.
     virtual s32 getTeam() const { return unk10; }
 #else
     virtual s32 getTeam() const;

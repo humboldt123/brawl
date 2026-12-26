@@ -981,14 +981,12 @@ struct ftPikminArticleSlots {
 extern "C" {
 
 int fn_113_686C(u8* p) { return *(int*)(p + 0x60); }
-int fn_113_7FA8() { return 0x0; }
-int fn_113_7FBC() { return 0x0; }
-int fn_113_8094() { return 0x0; }
-int fn_113_809C() { return 0x0; }
-int fn_113_80A4() { return 0x0; }
-int fn_113_80AC() { return 0x0; }
-int fn_113_80D8() { return 0x0; }
-int fn_113_80E0() { return 0x0; }
+int getHeapSlotNo__25soModuleAccesserBuildDataCFv() { return 0x0; }
+int getModelExtendNodeTable__25soModuleAccesserBuildDataCFv() { return 0x0; }
+int getPreCheckAnimCmdData__25soModuleAccesserBuildDataCFv() { return 0x0; }
+int getEffectNodeData__25soModuleAccesserBuildDataCFv() { return 0x0; }
+int getEffectScreenData__25soModuleAccesserBuildDataCFv() { return 0x0; }
+int getIkData__25soModuleAccesserBuildDataCFv() { return 0x0; }
 u8 fn_113_80F4(u8* p) { return *(u8*)(p + 0x4); }
 void fn_113_9F54() {}
 int fn_113_C534() { return 0x0; }
@@ -1113,7 +1111,7 @@ void* fn_113_E0C0(u8* p, s32 idx) {
     return 0;
 }
 // soSoundIdExchangerNull singleton address
-void* fn_113_8088() { return &g_soSoundIdExchangerNull; }
+void* getSoundIdExchanger__25soModuleAccesserBuildDataCFv() { return &g_soSoundIdExchangerNull; }
 // ftCommonDataAccesser::getInstance
 void* fn_113_62F4() { return &g_ftCommonDataAccesser; }
 // soModuleAccesser::getStatusModule
@@ -1293,6 +1291,12 @@ void* __dt__25soControllerModuleLinkRefFv(void* object, short deleting) {
     return object;
 }
 }
+}
+
+namespace jj_7FB0 {
+extern "C" const float lbl_113_rodata_4;
+
+extern "C" float getModelScale__25soModuleAccesserBuildDataCFv() { return lbl_113_rodata_4; }
 }
 
 // TODO: clean up, give variables real names
