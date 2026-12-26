@@ -4363,6 +4363,7 @@ CC008000:WGPIPE
 80184BA4:__ct__Q34nw4r3lyt7TextBoxFPCQ44nw4r3lyt3res7TextBoxRCQ34nw4r3lyt11ResBlockSet
 80184E48:__dt__Q34nw4r3lyt7TextBoxFv
 80184FCC:GetVtxColor__Q34nw4r3lyt7TextBoxCFUl
+80184FD4:GetTextColor__Q34nw4r3lyt7TextBoxCFUl
 80185000:SetVtxColor__Q34nw4r3lyt7TextBoxFUlQ34nw4r2ut5Color
 80185048:SetTextColor__Q34nw4r3lyt7TextBoxFUlQ34nw4r2ut5Color
 80185074:GetVtxColorElement__Q34nw4r3lyt7TextBoxCFUl
@@ -42488,6 +42489,7 @@ CC008000:WGPIPE
 27,6,4D8C:g_ftStatusUniqProcessCatchedAirFallGanon
 27,6,4D9C:g_ftStatusUniqProcessCatchedAirEndGanon
 27,6,4DAC:g_ftStatusUniqProcessCaptureYoshi
+27,6,4DBC:g_ftStatusUniqProcessYoshiEgg
 27,6,4DCC:g_ftStatusUniqProcessDragoon
 27,6,4DDC:g_ftStatusUniqProcessLinkFinal
 27,6,4DEC:g_ftStatusUniqProcessHammer

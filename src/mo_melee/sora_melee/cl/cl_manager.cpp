@@ -10,21 +10,13 @@ clManager::clManager() {
     m_poolSizes[1] = 0;
 }
 
-template <class T> newCollision* clManager::createCollision(nw4r::ut::List* list, int count) {
-    T* array = new (Heaps::System) T[count];
-    for (int i = 0; i < count; i++) {
-        nw4r::ut::List_Append(list, &array[i]);
-    }
-    return array;
-}
-
 typedef newCollision* (*clCreateFunc)(nw4r::ut::List*, int);
 static const clCreateFunc clCreateTable[2] = {
-    clManager::createCollision<clCapsule>,
     clManager::createCollision<clSphere>,
+    clManager::createCollision<clCapsule>,
 };
 
-void clManager::init(int* sizes) {
+void clManager::init(int* __restrict sizes) {
     for (int i = 0; i < 2; i++) {
         nw4r::ut::List_Init(&m_freeLists[i], offsetof(newCollision, m_link));
         newCollision* pool = clCreateTable[i](&m_freeLists[i], sizes[i]);
@@ -42,4 +34,12 @@ newCollision* clManager::allocateCollision(int type) {
 
 void clManager::freeCollision(int type, newCollision* collision) {
     nw4r::ut::List_Append(&m_freeLists[type], collision);
+}
+
+template <class T> newCollision* clManager::createCollision(nw4r::ut::List* list, int count) {
+    T* array = new (Heaps::System) T[count];
+    for (int i = 0; i < count; i++) {
+        nw4r::ut::List_Append(list, &array[i]);
+    }
+    return array;
 }
