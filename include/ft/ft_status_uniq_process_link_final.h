@@ -6,12 +6,12 @@
 
 class StageObject;
 
-// HYPOTHESIS: message the Link final smash sends to the fighters it captures (kind in m_message, one value, and for message 6
+// HYPOTHESIS: message the Link final smash sends to the fighters it captures (kind in m_message, one value, and for message 7
 // an output position). Layout from linkMessageProcedure; the first 8 bytes are the generic link event header.
 struct ftLinkFinalMessage : public soLinkEventArgs {
     int m_message;  // +8
     int m_value;    // +0xC
-    Vec3f m_pos;    // +0x10 (output of message 6)
+    Vec3f m_pos;    // +0x10 (output of message 7)
     ftLinkFinalMessage(int eventKind) : soLinkEventArgs(eventKind) { }
 };
 
@@ -25,6 +25,9 @@ public:
     virtual bool checkDamage(soModuleAccesser* moduleAccesser, void*);
 
     static void linkMessageProcedure(ftLinkFinalMessage* message, soModuleAccesser* moduleAccesser);
+
+private:
+    static const int s_thrownMotionKinds[8];
 };
 
 extern ftStatusUniqProcessLinkFinal g_ftStatusUniqProcessLinkFinal;

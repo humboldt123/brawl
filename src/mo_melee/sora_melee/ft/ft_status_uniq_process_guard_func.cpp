@@ -15,6 +15,9 @@
 
 ftStatusUniqProcessGuardFunc g_ftStatusUniqProcessGuardFunc;
 
+// The shield bubble's scale at full health (a writable static in the original, not a pooled constant).
+static float sShieldScaleMax = 1.0f;
+
 // HYPOTHESIS: the original uses its own inline length helper (float FLT_MIN compare and inline fabs) instead of
 // Vec3f::length from the shared header (same helper as in the glide statuses).
 static inline float guardStickLength(float lengthSq) {
@@ -69,7 +72,7 @@ void ftStatusUniqProcessGuardFunc::setShieldScale(soModuleAccesser* moduleAccess
     float fullScale = soValueAccesser::getConstantFloat(moduleAccesser, 0xcaf, 0);
     ratio = fullScale * ratio;
     float minScale = soValueAccesser::getConstantFloat(moduleAccesser, 0xca2, 0);
-    ratio = minScale + ratio * (1.0f - minScale);
+    ratio = minScale + ratio * (sShieldScaleMax - minScale);
     float scale = ratio * soValueAccesser::getConstantFloat(moduleAccesser, 0xbe6, 0);
     Vec3f nodeScale(scale, scale, scale);
     soModelModule* model = moduleAccesser->m_enumerationStart->m_modelModule;
