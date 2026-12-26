@@ -11,8 +11,6 @@ struct hkPenetrationTarget;
 // Collision agent for a height field shape against another shape. Only the query functions are named so far: the
 // constructor and the layout of the object are not recovered yet.
 struct hkHeightFieldAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     // 0x0C one contact point per collision sphere of the convex body (HYPOTHESIS: the name).
     hkArray<u16> m_contactPointId;
 

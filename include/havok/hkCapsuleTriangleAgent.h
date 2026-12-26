@@ -11,8 +11,6 @@ struct hkCollisionInput;
 // 0x0C three 16-bit slots (set to 0xFFFF by the constructor), and 0x14 a 0x14-byte sub-object that the constructor
 // fills from the triangle's vertices (hkCollideTriangleUtil::setupPointTriangleDistanceCache).
 struct hkCapsuleTriangleAgent : hkIterativeLinearCastAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     u16 unkC[3];    // 0x0C, set to 0xFFFF by the constructor
     u8 unk12[2];    // 0x12 padding (the sub-object starts at 0x14)
     u8 unk14[0x14]; // 0x14 sub-object, built from the triangle's vertices

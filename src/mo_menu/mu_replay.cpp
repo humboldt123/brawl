@@ -24,9 +24,6 @@
 // muCollection::isDropReady
 extern "C" int fn_800C39D8(void* collection);
 // the section of the save data that holds a replay: constructor, setSection(section), destructor
-extern "C" void fn_80153488(nteSection* section);
-extern "C" void fn_80153504(nteSection* section, void* data);
-extern "C" void fn_80153498(nteSection* section, int flags);
 // muMenu::exchange... functions (the arguments after the first one are not set by the caller)
 extern "C" int exchangeSrStageKindToMuStageKind__6muMenuFiii(int stageKind);
 extern "C" float getStageFrameNo__6muMenuFiii(int stageKind);
@@ -245,10 +242,9 @@ void muReplayTask::onLoadFailed() {
 }
 
 void muReplayTask::setMelee() {
-    nteSection section;
     void* saved = m_work->m_unk1CF0.unk0;
-    fn_80153488(&section);
-    fn_80153504(&section, saved);
+    nteSection section;
+    section.setSection(static_cast<nteSectionData*>(saved));
     muReplayData* data = static_cast<muReplayData*>(section.extractData(Heaps::MenuResource));
     if (data != NULL) {
         void* buffer = static_cast<u8*>(data->m_data) + 0x34;
@@ -273,7 +269,6 @@ void muReplayTask::setMelee() {
         getWork()->m_exitMode = 1;
     }
     delete data;
-    fn_80153498(&section, -1);
 }
 
 void muReplayTask::controlExit() {

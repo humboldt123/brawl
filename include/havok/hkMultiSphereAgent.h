@@ -15,13 +15,10 @@ struct hkMultiSphereAgentEntry {
 
 // Multi-sphere agent: a list of child agents. Object size 0x38.
 struct hkMultiSphereAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     hkInplaceArray<hkMultiSphereAgentEntry, 4> m_entries; // 0x0C (inline storage for four entries at 0x18)
 
     // One child agent per sphere of A's multi-sphere shape (unk0, unk1, unk2: bodyA, bodyB, input).
     hkMultiSphereAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr);
-    static void* operator new(unsigned long, void* p) { return p; }
     virtual ~hkMultiSphereAgent() {}
 
     // Registers the two list agents (multi-sphere against all shape types, both orders).

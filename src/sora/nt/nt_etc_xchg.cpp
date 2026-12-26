@@ -10,6 +10,8 @@
 
 #include <gf/gf_thread.h>
 #include <gf/gf_task.h>
+#include <if/if_snap_save.h>
+#include <nt/nt_etc_file.h>
 #include <revolution/OS/OSThread.h>
 #include <revolution/OS/OSTime.h>
 
@@ -484,79 +486,56 @@ done:
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_8014F0F0 {
-extern "C" {
-void fn_80153488(int*);
-void fn_80153498(int*, int);
-int fn_80153504(int*, int);
-int fn_80153810(int*);
-int getDataType__10nteSectionFv(int*);
-int getSize__10nteSectionFv(int*);
-u8 getSections_Direct__7nteFileFPCUc(void*);
-void* getSectionData_Direct__7nteFileFPUcUl(void*, u8);
-}
-extern "C" unsigned char lbl_80423690[];
-} // namespace jj_8014F0F0
-
 // Saves every section of the received file in the data.
 bool nteExchange::processMailData(void* data, u32 size, gfCollectionIO* io) {
-    using namespace jj_8014F0F0;
-    int entry[2];
-    int value;
-    u8 count;
-    bool success;
+    u32 sectionSize;
+    bool isFull;
     u8 i;
-    int type;
-    unsigned char* status;
-    count = getSections_Direct__7nteFileFPCUc(data);
-    status = lbl_80423690;
-    success = false;
-    i = 0;
-    while ((u8)i < count) {
-        fn_80153488(entry);
-        if (fn_80153504(entry, (int)getSectionData_Direct__7nteFileFPUcUl(data, i)) == 0) {
-            fn_80153498(entry, -1);
-        } else if (getSize__10nteSectionFv(entry) == 0) {
-            fn_80153498(entry, -1);
-        } else {
-            type = 0;
-            if (getDataType__10nteSectionFv(entry) == 1) {
-                type = 1;
-            } else if (getDataType__10nteSectionFv(entry) == 2) {
-                type = 2;
-            } else if (getDataType__10nteSectionFv(entry) == 3) {
-                type = 3;
+    int fileType;
+    const gfDriveState* drive;
+    u8 count = nteFile::getSections_Direct(static_cast<u8*>(data));
+    drive = &g_gfCollectionIODriveState;
+    isFull = false;
+    for (i = 0; i < count; i++) {
+        nteSection section;
+        if (!section.setSection(nteFile::getSectionData_Direct(static_cast<u8*>(data), i))) {
+            continue;
+        }
+        if (section.getSize() == 0) {
+            continue;
+        }
+        fileType = 0;
+        if (section.getDataType() == 1) {
+            fileType = 1;
+        } else if (section.getDataType() == 2) {
+            fileType = 2;
+        } else if (section.getDataType() == 3) {
+            fileType = 3;
+        }
+        if (fileType != 0) {
+            sectionSize = section.getSize();
+            while (!drive->m_isReady) {
+                OSSleepTicks(OS_MSEC_TO_TICKS(1));
             }
-            if (type != 0) {
-                value = getSize__10nteSectionFv(entry);
-                while (status[0] == 0) {
-                    OSSleepTicks(((*(u32*)0x800000F8) / 4) / 1000);
+            if (sectionSize > drive->m_vfFreeBlocks * 0x20000) {
+                isFull = true;
+                break;
+            }
+            if (io->requestNewFileNameVF(fileType)) {
+                while (!io->m_isReady) {
+                    OSSleepTicks(OS_MSEC_TO_TICKS(1));
                 }
-                if ((u32)value > (u32)(*(u32*)(status + 0xC) << 17)) {
-                    success = true;
-                    fn_80153498(entry, -1);
-                    goto done;
-                }
-                if (io->requestNewFileNameVF(type)) {
-                    while (!io->m_isReady) {
-                        OSSleepTicks(((*(u32*)0x800000F8) / 4) / 1000);
-                    }
-                    if (io->m_result == 0) {
-                        if (io->requestSaveVF(type, io->m_fileName, (void*)fn_80153810(entry), getSize__10nteSectionFv(entry), false)) {
-                            while (!io->m_isReady) {
-                                OSSleepTicks(((*(u32*)0x800000F8) / 4) / 1000);
-                            }
+                if (io->m_result == 0) {
+                    if (io->requestSaveVF(fileType, io->m_fileName, section.getData(), section.getSize(), false)) {
+                        while (!io->m_isReady) {
+                            OSSleepTicks(OS_MSEC_TO_TICKS(1));
                         }
                     }
                 }
             }
-            fn_80153498(entry, -1);
         }
-        i++;
     }
-done:
-    return success;
+    return isFull;
 }
 
 namespace jj_8014F320 {

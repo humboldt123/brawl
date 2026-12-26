@@ -529,7 +529,7 @@ u32 nteWiiConnect24::_getMailSentSizeToday() {
     return size;
 }
 
-u8 nteWiiConnect24::getLangId() {
+u16 nteWiiConnect24::getLangId() {
     u32 language = g_GameGlobal->getLanguage();
     if (language >= 7) language = 0;
     u8 languageId = lbl_8059E7D8[language];

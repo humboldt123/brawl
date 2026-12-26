@@ -114,6 +114,15 @@ public:
 };
 static_assert(sizeof(gfCollectionIO) == 0x194, "Class is the wrong size!");
 
+// HYPOTHESIS: the state of the SD card and of the console's memory that gfCollectionIO keeps.
+struct gfDriveState {
+    bool m_isReady;      // 0x0
+    s32 m_status;        // 0x4 the SD card (0 and 2: usable, 1 and 3: windows of muCollection, others: not usable)
+    u32 m_sdFreeBlocks;  // 0x8 in units of 128 KiB
+    u32 m_vfFreeBlocks;  // 0xC the same for the console
+};
+extern "C" gfDriveState g_gfCollectionIODriveState;
+
 // HYPOTHESIS: layouts only as far as the destructors show them.
 class gfCollSummaryCommon {
 public:

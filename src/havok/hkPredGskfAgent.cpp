@@ -45,7 +45,7 @@ inline float hkMath::min2(float a, float b) {
 // fast pair runs the time of impact search; a pair that keeps its distance only verifies its manifold; the rest runs
 // the full collision.
 // TODO: clean up (the separating normal is read through the member each time, as the image does)
-#define separatingNormal (*(hkVector4*)&unk20)
+#define separatingNormal m_separatingNormal
 void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bodyB, hkProcessCollisionInput& input,
                                        void* outputIn) {
     hkProcessCollisionOutput& output = *(hkProcessCollisionOutput*)outputIn;
@@ -92,8 +92,8 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
         if (distAtT1 > qi.unk0[0] && distAtT1 > 0.5f * unk1C) {
             HK_TIMER_SPLIT_LIST("tim");
             separatingNormal.w = distAtT1;
-            if (((hkGskManifold*)&unk30)->m_countC) {
-                hkGskManifoldUtil::hkGskManifold_cleanup((hkGskManifold*)&unk30, (void*)unk8);
+            if (m_manifold.m_countC) {
+                hkGskManifoldUtil::hkGskManifold_cleanup(&m_manifold, (void*)unk8);
             }
             goto END;
         }
@@ -119,9 +119,9 @@ void hkPredGskfAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bo
             HK_TIMER_SPLIT_LIST("getPoints");
             separatingNormal.w = distAtT1;
             hkGskManifoldWork work;
-            hkGskManifold_init(*(hkGskManifold*)&unk30, separatingNormal, bodyA, bodyB, input.getTolerance(),
+            hkGskManifold_init(m_manifold, separatingNormal, bodyA, bodyB, input.getTolerance(),
                                      work);
-            hkGskManifold_verifyAndGetPoints(*(hkGskManifold*)&unk30, work, 0, output, (hkContactMgr*)unk8);
+            hkGskManifold_verifyAndGetPoints(m_manifold, work, 0, output, (hkContactMgr*)unk8);
             goto END;
         }
     }

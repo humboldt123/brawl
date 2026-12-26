@@ -11,8 +11,6 @@ struct hkCollisionInput;
 // 0x20: the 0x08 word is the contact manager, 0x0C a 16-bit slot released by cleanup when it is not 0xFFFF, and 0x10 the
 // triangle's closest-point cache (hkCollideTriangleUtil::setupClosestPointTriangleCache).
 struct hkSphereTriangleAgent : hkIterativeLinearCastAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     u16 unkC;     // 0x0C, set to 0xFFFF by the constructor
     u16 unkE;     // 0x0E padding
     u8 unk10[16]; // 0x10 HYPOTHESIS: sub-object, see the constructor

@@ -99,8 +99,8 @@ extern "C" void fn_802DB984(int* destination, const int* source)
 }
 
 // hkTransform::getRotation / hkRotation ctor (bare blr)
-// TODO: cleanup (shape from jj-link/brawl fn_802DB624)
-extern "C" void* fn_802DB624(void* t) { return t; }
+// TODO: cleanup (shape from jj-link/brawl getRotation__11hkTransformCFv)
+extern "C" void* getRotation__11hkTransformCFv(void* t) { return t; }
 
 // The weak hkQuaternion::setMul copy is called out of line by buildJacobian (not yet decompiled).
 // TODO: clean up (stand-in caller that makes the compiler emit the weak copy).
@@ -850,10 +850,10 @@ extern "C" void fn_802DAE60(hkPoweredChainData* self, const hkConstraintQueryIn&
         out.m_jacobianSchemas = schemas;
 
         hkQuaternion rotA;
-        rotA.set(*(const hkRotation*)((PtrFn1)fn_802DB624)(
+        rotA.set(*(const hkRotation*)((PtrFn1)getRotation__11hkTransformCFv)(
             ((PtrFn1)jj_fn_802DBBC0::fn_802DBBC0)(inCopyStorage + 0x30)));
         hkQuaternion rotB;
-        rotB.set(*(const hkRotation*)((PtrFn1)fn_802DB624)(
+        rotB.set(*(const hkRotation*)((PtrFn1)getRotation__11hkTransformCFv)(
             ((PtrFn1)jj_fn_802DBBC0::fn_802DBBC0)(inCopyStorage + 0x34)));
         if (*(hkBool*)((char*)((PtrFnI)fn_802DAD64)((char*)self + 0x18, i) + 0x4c)) {
             ((PtrFn2)fn_802DB910)(&rotA, &rotB);

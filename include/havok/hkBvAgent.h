@@ -56,6 +56,8 @@ struct hkSymmetricAgentLinearCast : T {
     // (hkBvAgent.cpp) do not instantiate it for agents without a four-argument constructor.
     template <class A, class B, class C, class D>
     hkSymmetricAgentLinearCast(A& a, B& b, C& c, D d) : T(a, b, c, d) {}
+    template <class D>
+    hkSymmetricAgentLinearCast(D d) : T(d) {}
 
     virtual void getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target);
     static void staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target);
@@ -72,5 +74,7 @@ template <class T>
 struct hkSymmetricAgent : hkSymmetricAgentLinearCast<T> {
     hkSymmetricAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr)
         : hkSymmetricAgentLinearCast<T>(bodyA, bodyB, input, contactMgr) {}
+    // For agents made from the contact manager alone (the bounding volume tree agents).
+    hkSymmetricAgent(hkContactMgr* contactMgr) : hkSymmetricAgentLinearCast<T>(contactMgr) {}
     virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };

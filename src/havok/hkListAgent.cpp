@@ -1,5 +1,5 @@
 // Havok translation unit hkListAgent.o (main.dol 0x802B85EC-0x802B8E78).
-// Not yet decompiled. Functions in address order:
+// Functions in address order:
 //   0x802B85EC   204  registerAgent
 //   0x802B86B8   132  createListAAgent
 //   0x802B873C   124  createListBAgent
@@ -47,66 +47,33 @@ void hkListAgent::registerAgent(void* dispatcher) {
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&anyList, HK_SHAPE_ALL, HK_SHAPE_LIST);
 }
 
-hkListAgent* hkListAgent::createListAAgent(void* a, void* b, void* c, int d) {
-    hkListAgent* agent = (hkListAgent*)hkMemory::s_instance->allocateChunk(sizeof(hkListAgent), 0x1d);
-    agent->m_memSizeAndFlags = sizeof(hkListAgent);
-    return new (agent) hkSymmetricAgent_11hkListAgent_(b, a, c, d);
+hkListAgent* hkListAgent::createListAAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    return new hkSymmetricAgent<hkListAgent>(bodyB, bodyA, input, contactMgr);
 }
 
-hkListAgent* hkListAgent::createListBAgent(void* a, void* b, void* c, int d) {
-    hkListAgent* agent = (hkListAgent*)hkMemory::s_instance->allocateChunk(sizeof(hkListAgent), 0x1d);
-    agent->m_memSizeAndFlags = sizeof(hkListAgent);
-    new (agent) hkListAgent(a, b, c, d);
-    return agent;
+hkListAgent* hkListAgent::createListBAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    return new hkListAgent(bodyA, bodyB, input, contactMgr);
 }
-
-// HYPOTHESIS: hkAgent1nMachine_Create (map name): sets up an empty track.
-extern "C" void fn_802FCB14(hkAgent1nTrack* track);
 
 // HYPOTHESIS: the track is constructed a second time in place before hkAgent1nMachine_Create (the target initialises
 // the in-place array twice, the second time behind a null test of the member address).
-hkListAgent::hkListAgent(void* a, void* b, void* c, int unk8Value) : hkCollisionAgent(unk8Value) {
-    unkC = (int)((hkCollisionInput*)c)->m_dispatcher;
+hkListAgent::hkListAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) : hkCollisionAgent((int)contactMgr) {
+    unkC = (int)input.m_dispatcher;
     new (&m_agentTrack) hkAgent1nTrack;
-    fn_802FCB14(&m_agentTrack);
+    hkAgent1nMachine_Create(m_agentTrack);
 }
 
-// Stand-ins for the member functions of the embedded object at 0x10 (other unit, not recovered yet).
-extern "C" void fn_802FC824(void* self, void* arg);
-extern "C" void fn_802FC988(void* self, float t0, float t1, void* arg);
-extern "C" void fn_802FC6AC(void* subObject, int pairData, int unk8);
-extern "C" void fn_802FEA54(void* subObject, void* args);
-
-// Argument block handed to fn_802FEA54 by updateShapeCollectionFilter (lives on the stack there).
-struct FilterArgs {
-    const hkCdBody* a;         // 0x00
-    const hkCdBody* b;         // 0x04
-    u32 bValue;                // 0x08 first word of b
-    hkCollisionInput* d; // 0x0C
-    int unk8;     // 0x10
-};
-
 void hkListAgent::cleanup() {
-    fn_802FC6AC(&m_agentTrack, unkC, unk8);
+    hkAgent1nMachine_Destroy(m_agentTrack, (hkCollisionDispatcher*)unkC, (hkContactMgr*)unk8);
     delete this;
 }
 
-void hkListAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& d) {
-    FilterArgs args;
-    args.a = &a;
-    args.b = &b;
-    args.d = &d;
-    args.unk8 = unk8;
-    args.bValue = (u32)b.m_shape;
-    fn_802FEA54(&m_agentTrack, &args);
-}
-
 void hkListAgent::invalidateTim(void* arg) {
-    fn_802FC824(&m_agentTrack, arg);
+    hkAgent1nMachine_InvalidateTim(m_agentTrack, *(hkCollisionInput*)arg);
 }
 
 void hkListAgent::warpTime(float t0, float t1, void* arg) {
-    fn_802FC988(&m_agentTrack, t0, t1, arg);
+    hkAgent1nMachine_WarpTime(m_agentTrack, t0, t1, *(hkCollisionInput*)arg);
 }
 
 // Runs the track on every child of the list in B: the hit list is all child keys, ended by the invalid key.
@@ -126,25 +93,17 @@ void hkListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bodyB,
         in3.m_aTb.setMulInverseMul(msA->getTransform(), msB->getTransform());
     }
     int size = list->m_childInfo.getSize();
-    hkLocalBuffer<u32> hitList(size + 1);
+    hkLocalBuffer<unsigned int> hitList(size + 1);
     for (int i = 0; i < size; i++) {
         hitList[i] = i;
     }
     hitList[size] = 0xFFFFFFFF;
-    fn_802FCCF0(&m_agentTrack, &in3, list, hitList.m_data, size, output);
+    hkAgent1nMachine_Process(m_agentTrack, in3, *list, (const u32*)hitList.m_data, size, *(hkProcessCollisionOutput*)output);
     HK_TIMER_END();
 }
 
 void hkListAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
     staticGetClosestPoints(a, b, c, (hkPenetrationTarget*)target);
-}
-
-void hkListAgent::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    staticGetPenetrations(a, b, c, (hkPenetrationTarget*)target);
-}
-
-void hkListAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    staticLinearCast(a, b, c, (hkPenetrationTarget*)target, d);
 }
 
 // The static queries treat the list as a shape collection (with the bodies the other way round).
@@ -155,6 +114,10 @@ void hkListAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, h
     HK_TIMER_END();
 }
 
+void hkListAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
+    staticLinearCast(a, b, c, (hkPenetrationTarget*)target, d);
+}
+
 void hkListAgent::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c,
                                    hkPenetrationTarget* target, void* d) {
     HK_TIMER_BEGIN("ListAgent");
@@ -162,9 +125,23 @@ void hkListAgent::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinea
     HK_TIMER_END();
 }
 
+void hkListAgent::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
+    staticGetPenetrations(a, b, c, (hkPenetrationTarget*)target);
+}
+
 void hkListAgent::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c,
                                         hkPenetrationTarget* target) {
     HK_TIMER_BEGIN("ListAgent");
     hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetPenetrations(a, b, c, target);
     HK_TIMER_END();
+}
+
+void hkListAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& d) {
+    hkAgent1nVisitorInput vin;
+    vin.m_bodyA = &a;
+    vin.m_bodyB = &b;
+    vin.m_input = &d;
+    vin.m_contactMgr = (hkContactMgr*)unk8;
+    vin.m_collection = (const hkShapeCollection*)b.m_shape;
+    hkAgent1nMachine_UpdateShapeCollectionFilter(m_agentTrack, vin);
 }

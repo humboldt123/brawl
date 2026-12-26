@@ -311,8 +311,8 @@ void hkSymmetricAgentLinearCast_16hkTransformAgent_::updateShapeCollectionFilter
     hkTransformAgent::updateShapeCollectionFilter(unk1, unk0, unk2);
 }
 
-void hkFlagCdBodyPairCollector::addCdBodyPair(hkCdBody* bodyA, hkCdBody* bodyB) {
-    m_hit = 1;
+void hkFlagCdBodyPairCollector::addCdBodyPair(const hkCdBody& bodyA, const hkCdBody& bodyB) {
+    m_earlyOut = true;
 }
 
 // Inline distance getter (hkContactPoint::getDistance is out of line in this build); the call form loads the
