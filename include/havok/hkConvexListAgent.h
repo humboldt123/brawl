@@ -38,8 +38,8 @@ struct hkConvexListAgent : hkPredGskfAgent {
     static void registerAgent(void* dispatcher);
     // HYPOTHESIS: the first three parameters are the two bodies and the pair data; flag selects
     // between this agent (nonzero) and the hkListAgent fallback (zero).
-    static hkCollisionAgent* createConvexListAgent(void* a, void* b, void* c, int flag);
-    static hkCollisionAgent* createListConvexAgent(void* a, void* b, void* c, int flag);
+    static hkCollisionAgent* createConvexListAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr);
+    static hkCollisionAgent* createListConvexAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr);
 
     static void staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* d);
     static void staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* d);
@@ -60,18 +60,4 @@ struct hkConvexListAgent : hkPredGskfAgent {
     virtual void getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* d);
     virtual void getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* d);
     virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* d, void* e);
-};
-
-// hkSymmetricAgent<hkConvexListAgent> (map name; vtable lbl_80486A6C, created by createListConvexAgent): the agent with
-// the bodies swapped, over hkSymmetricAgentLinearCast<hkConvexListAgent>, like hkSymmetricAgent_11hkListAgent_.
-struct hkSymmetricAgent_17hkConvexListAgent_ : hkSymmetricAgentLinearCast<hkConvexListAgent> {
-    hkSymmetricAgent_17hkConvexListAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                          hkContactMgr* contactMgr)
-        : hkSymmetricAgentLinearCast<hkConvexListAgent>(bodyA, bodyB, input, contactMgr) {}
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-};
-
-// The static linear cast of hkSymmetricAgentLinearCast<hkConvexListAgent> (the map spells the class this way).
-struct hkSymmetricAgentLinearCast_17hkConvexListAgent_ {
-    static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };

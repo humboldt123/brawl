@@ -252,22 +252,20 @@ struct FilterArgs {
     int unk8;     // 0x10
 };
 
-hkCollisionAgent* hkConvexListAgent::createConvexListAgent(void* a, void* b, void* c, int flag) {
-    if (flag != 0) {
-        return new hkConvexListAgent(*(const hkCdBody*)a, *(const hkCdBody*)b, *(hkCollisionInput*)c,
-                                     (hkContactMgr*)flag);
+hkCollisionAgent* hkConvexListAgent::createConvexListAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    if (contactMgr != 0) {
+        return new hkConvexListAgent(bodyA, bodyB, input, contactMgr);
     }
-    return new hkListAgent(a, b, c, flag);
+    return new hkListAgent(bodyA, bodyB, input, contactMgr);
 }
 
 // The mirror of createConvexListAgent for the list in A: the symmetric agent (or the symmetric list agent when there
 // is no contact manager) with the bodies swapped.
-hkCollisionAgent* hkConvexListAgent::createListConvexAgent(void* a, void* b, void* c, int flag) {
-    if (flag != 0) {
-        return new hkSymmetricAgent_17hkConvexListAgent_(*(const hkCdBody*)b, *(const hkCdBody*)a,
-                                                         *(hkCollisionInput*)c, (hkContactMgr*)flag);
+hkCollisionAgent* hkConvexListAgent::createListConvexAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    if (contactMgr != 0) {
+        return new hkSymmetricAgent<hkConvexListAgent>(bodyB, bodyA, input, contactMgr);
     }
-    return new hkSymmetricAgent_11hkListAgent_(b, a, c, flag);
+    return new hkSymmetricAgent<hkListAgent>(bodyB, bodyA, input, contactMgr);
 }
 
 void hkConvexListAgent::registerAgent(void* dispatcher) {
@@ -275,7 +273,7 @@ void hkConvexListAgent::registerAgent(void* dispatcher) {
     convexList.create = (hkAgentFunc)createListConvexAgent;
     convexList.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetPenetrations;
     convexList.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetClosestPoints;
-    convexList.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_17hkConvexListAgent_::staticLinearCast;
+    convexList.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkConvexListAgent>::staticLinearCast;
     convexList.symmetricA = 1;
     convexList.symmetricB = 1;
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&convexList, HK_SHAPE_CONVEX_LIST, HK_SHAPE_CONVEX);
@@ -608,125 +606,3 @@ end:
     unk79 = true;
     HK_TIMER_END_LIST();
 }
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    T::getPenetrations(b, a, c, &wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    T::staticGetPenetrations(b, a, c, (hkPenetrationTarget*)&wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    T::getClosestPoints(b, a, c, &wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    T::staticGetClosestPoints(b, a, c, (hkPenetrationTarget*)&wrapped);
-}
-
-// Symmetric wrapper of hkListAgent and of this agent (map names hkSymmetricAgentLinearCast_11hkListAgent___
-// and hkSymmetricAgentLinearCast_17hkConvexListAgent___updateShapeCollectionFilter): swap the bodies, forward.
-template <class T>
-void hkSymmetricAgentLinearCast<T>::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
-    T::updateShapeCollectionFilter(b, a, c);
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_11hkListAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkListAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkListAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_17hkConvexListAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkConvexListAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkConvexListAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The shape collection agent's static queries take the bodies by reference.
-template <>
-void hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c,
-                                                                              hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    hkShapeCollectionAgent::staticGetPenetrations(b, a, c,
-                                                  &wrapped);
-}
-
-template <>
-void hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c,
-                                                                               hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    hkShapeCollectionAgent::staticGetClosestPoints(b, a, c,
-                                                   &wrapped);
-}
-
-// Same for the shape collection agent (instantiated in this unit); its static cast takes the bodies by reference.
-template <>
-void hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkShapeCollectionAgent::staticLinearCast(b, a, flippedInput, &flipped,
-                                                 &flippedStart);
-    } else {
-        hkShapeCollectionAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-template void hkSymmetricAgentLinearCast<hkListAgent>::getPenetrations(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkListAgent>::getClosestPoints(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkListAgent>::processCollision(const hkCdBody&, const hkCdBody&, hkProcessCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkListAgent>::updateShapeCollectionFilter(const hkCdBody&, const hkCdBody&, hkCollisionInput&);
-
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::getPenetrations(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetPenetrations(const hkCdBody&, const hkCdBody&, hkCollisionInput&, hkPenetrationTarget*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::getClosestPoints(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetClosestPoints(const hkCdBody&, const hkCdBody&, hkCollisionInput&, hkPenetrationTarget*);
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_17hkConvexListAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkConvexListAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkConvexListAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::processCollision(const hkCdBody&, const hkCdBody&, hkProcessCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::updateShapeCollectionFilter(const hkCdBody&, const hkCdBody&, hkCollisionInput&);
