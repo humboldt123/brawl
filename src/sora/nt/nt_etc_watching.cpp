@@ -448,7 +448,7 @@ inline bool terminated(u8* thread) {
 }
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" int fn_80155C50(void* arg0) {
+extern "C" int upload__11nteWatchingFv(void* arg0) {
     char* base = lbl_80461718;
     u8* self = (u8*)arg0;
     void* heap;
