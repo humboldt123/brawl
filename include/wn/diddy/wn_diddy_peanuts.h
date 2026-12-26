@@ -1,17 +1,30 @@
 #pragma once
 
+#ifdef WN_WEAPON_BUILDER // the article unit builds the real class; every other unit sees the call-side view below
 #include <wn/wn_module_accesser_builder.h>
+#else
+#include <mt/mt_vector.h>
+#include <wn/weapon.h>
+#endif
+
+// Peanut parameters: the members follow their use in the status process and in activate.
+struct wnDiddyPeanutsParam {
+    float m_itemRate; // chance that a stopped peanut leaves an item behind
+    s32 m_itemMax;    // most peanut items one owner can have out
+    float m_rotSpeed; // spin added every frame while flying
+    s32 m_life;       // HYPOTHESIS: initial value of the work variable 0x10000005
+};
 
 // Only the observed prefix of the article data is described here.
 struct wnDiddyPeanutsData {
     s32 m_resGroupNo;
     u8 unk4[0x30];
-    // HYPOTHESIS: the payload type is unresolved; activation reads its fourth integer (the work value of 0x10000005).
-    const s32* unk34;
+    const wnDiddyPeanutsParam* m_param;
 };
 static_assert(sizeof(wnDiddyPeanutsData) == 0x38, "Peanuts observed data prefix");
 
-#if defined(WN_WEAPON_BUILDER) && defined(WN_MARIO_FIREBALL_UNIT)
+#ifdef WN_WEAPON_BUILDER
+#ifdef WN_MARIO_FIREBALL_UNIT
 // BYTES: the sora_melee unit mode of the module accesser builder is shared with the Light Bow (wn/zelda/wn_zelda_lighting_bow.h).
 #include <wn/zelda/wn_zelda_lighting_bow.h>
 #endif
@@ -32,11 +45,11 @@ public:
     typedef wnStatusModuleBuildConfig<2, soGeneralWorkBuildConfig<1, 1, 1>, 2, soTransitionModuleBuildConfig<wnStatusTransitionTypeList> >
         StatusModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0> AnimCmdModuleSubBuildConfig;
-#if defined(WN_WEAPON_BUILDER) && defined(WN_MARIO_FIREBALL_UNIT)
+#ifdef WN_MARIO_FIREBALL_UNIT
     typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
 #endif
 };
-#if defined(WN_WEAPON_BUILDER) && defined(WN_MARIO_FIREBALL_UNIT)
+#ifdef WN_MARIO_FIREBALL_UNIT
 template <>
 class soModuleAccesserBuilder<wnDiddyPeanutsModuleAccesserBuildConfig> : public utUnCopyable {
 public:
@@ -51,7 +64,7 @@ public:
 static_assert(sizeof(wnWeaponBuilder<wnDiddyPeanutsModuleAccesserBuildConfig>) == 0x1FB0, "Peanuts builder extent");
 
 class wnDiddyPeanuts : public wnWeaponBuilder<wnDiddyPeanutsModuleAccesserBuildConfig> {
-    const s32* m_payload; // +0x1FB0
+    const wnDiddyPeanutsParam* m_param; // +0x1FB0
 public:
     wnDiddyPeanuts(s32 articleId, const wnArticleBuildInfo& info, const wnDiddyPeanutsData* data);
     virtual ~wnDiddyPeanuts();
@@ -60,4 +73,19 @@ public:
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
     const wnDiddyPeanutsData* getData();
 };
+#else
+struct wnArticleBuildInfo;
+
+class wnDiddyPeanuts : public Weapon {
+    u8 m_storage[0x1FB0 - sizeof(Weapon)];
+    const wnDiddyPeanutsParam* m_param; // +0x1FB0
+public:
+    wnDiddyPeanuts(s32 articleId, const wnArticleBuildInfo& info, const wnDiddyPeanutsData* data);
+    virtual ~wnDiddyPeanuts();
+    void activate(int founderTaskId, int resourceId, int team, float lr, Vec3f* pos, Vec2f* speed);
+    virtual void onDeactivate();
+    virtual bool notifyEventCollisionAttackCheck(u32 flags);
+    const wnDiddyPeanutsData* getData();
+};
+#endif
 static_assert(sizeof(wnDiddyPeanuts) == 0x1FB4, "Peanuts object extent");

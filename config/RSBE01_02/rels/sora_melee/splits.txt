@@ -14251,6 +14251,7 @@ mo_melee/sora_melee/so/so_template_weak_36677C.cpp:
 mo_melee/sora_melee/wn/wn_diddy_peanuts_status_uniq_process.cpp:
 	.text       start:0x003684DC end:0x00368968
 	.ctors      start:0x00000484 end:0x00000488
+	.rodata     start:0x00007B18 end:0x00007B20
 	.data       start:0x00091F00 end:0x00091F78
 	.bss        start:0x000082A8 end:0x000082C8
 

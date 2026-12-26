@@ -3273,7 +3273,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/ft/ft_diddy_status_uniq_process_special_pop_gun.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_diddy_gun.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_template_weak_36677C.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/wn/wn_diddy_peanuts_status_uniq_process.cpp"),
+            Object(Matching, "mo_melee/sora_melee/wn/wn_diddy_peanuts_status_uniq_process.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ft/ft_poke_lizardon_status_uniq_process_breath.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_poke_lizardon_breath.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_poke_fushigisou_seed.cpp"),
