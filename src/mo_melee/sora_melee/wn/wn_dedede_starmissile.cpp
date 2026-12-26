@@ -10,6 +10,7 @@
 #define SO_CONTROLLER_LINK_REF_INLINE_DTOR // BYTES: the builder destructors expand the empty link-reference controller destructor
 #define WN_MARIO_FIREBALL_UNIT // the sora_melee article unit mode shared with the Mario fireball (builders out of line)
 #define WN_ZELDA_LIGHTING_BOW_UNIT // the member layout and constructor of the module builder of this unit mode
+#define WN_WEAPON_BUILDER_DTOR_EXTERN // BYTES: this unit defines the weapon builder destructor after the builder constructors
 #define WN_DEDEDE_STARMISSILE_UNIT // the article unit mode of this source (the real module builder)
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
@@ -57,16 +58,14 @@ wnDededeStarmissile::wnDededeStarmissile(s32 articleId, const wnArticleBuildInfo
     Weapon::deactivate(false);
 }
 
-// The weak builders this unit owns in the link order.
-template soStatusModuleBuilder<wnDededeStarmissileModuleAccesserBuildConfig::StatusModuleBuildConfig>::soStatusModuleBuilder(
-    soModuleAccesser*, const soStatusData*, void*);
-
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnDededeStarmissileModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 
-const wnDededeStarmissileData* wnDededeStarmissile::getData() {
-    return static_cast<const wnDededeStarmissileData*>(m_data);
-}
+// BYTES: the destructors sit after the builder constructors in the original.
+template <>
+wnWeaponBuilder<wnDededeStarmissileModuleAccesserBuildConfig>::~wnWeaponBuilder() { }
+
+wnDededeStarmissile::~wnDededeStarmissile() { }
 
 void wnDededeStarmissile::activate(int founderTaskId, int resourceId, int team, const Vec3f* position, float lr, float unk,
                                    int unk2, int mode) {
@@ -114,6 +113,12 @@ void wnDededeStarmissile::activate(int founderTaskId, int resourceId, int team, 
     m_moduleAccesser->getGroundModule().modifyRhombus(up, down, width, 0);
     m_moduleAccesser->getStatusModule().changeStatusForce(0, m_moduleAccesser);
     m_moduleAccesser->getWorkManageModule().onFlag(0x12000000);
+}
+
+void wnDededeStarmissile::onDeactivate() { }
+
+const wnDededeStarmissileData* wnDededeStarmissile::getData() {
+    return static_cast<const wnDededeStarmissileData*>(m_data);
 }
 
 // HYPOTHESIS: link event 0x19 is the founder's request to remove the missile.

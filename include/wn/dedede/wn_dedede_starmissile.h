@@ -81,8 +81,8 @@ class wnDededeStarmissile : public wnWeaponBuilder<wnDededeStarmissileModuleAcce
     const wnDededeStarmissileParam* m_param; // +0x1FB4
 public:
     wnDededeStarmissile(s32 articleId, const wnArticleBuildInfo& info, const wnDededeStarmissileData* data);
-    virtual ~wnDededeStarmissile() { }
-    virtual void onDeactivate() { }
+    virtual ~wnDededeStarmissile();
+    virtual void onDeactivate();
     virtual void notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* moduleAccesser, StageObject* stageObject, int unk4);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
     const wnDededeStarmissileData* getData();
