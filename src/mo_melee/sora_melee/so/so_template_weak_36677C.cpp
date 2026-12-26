@@ -45,7 +45,7 @@ wnDiddyPeanuts::wnDiddyPeanuts(s32 articleId, const wnArticleBuildInfo& info, co
         wnModuleAccesserBuildData(0x38, data, info.getHeapModule()->getInstanceHeap(), Heaps::FighterTechqniq,
                                   info.getHeapModule()->getNWMotionInstanceHeap(), data->m_resGroupNo, -1,
                                   &g_soParamAccesserNull, 0, 0, 0, 0, 0, 0, 0)),
-    m_payload(data->unk34) {
+    m_param(data->m_param) {
     soStatusUniqProcess* uniqProcs[2];
     uniqProcs[0] = &g_wnDiddyPeanutsStatusUniqProcess;
     uniqProcs[1] = &g_wnDiddyPeanutsStatusUniqProcess;
@@ -69,7 +69,7 @@ void wnDiddyPeanuts::activate(int founderTaskId, int resourceId, int team, float
     Weapon::activate(&desc);
     wnKineticEnergyNormal& energy = dynamic_cast<wnKineticEnergyNormal&>(*m_moduleAccesser->getKineticModule().getEnergy(0));
     energy.m_speed = *speed;
-    m_moduleAccesser->getWorkManageModule().setInt(m_payload[3], 0x10000005);
+    m_moduleAccesser->getWorkManageModule().setInt(m_param->m_life, 0x10000005);
     m_moduleAccesser->getStatusModule().changeStatusForce(0, m_moduleAccesser);
 }
 
