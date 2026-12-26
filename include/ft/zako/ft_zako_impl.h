@@ -25,15 +25,14 @@
             }                                                                               \
         }                                                                                   \
         return result;                                                                      \
-    }                                                                                       \
-    bool ftZako##NAME::isHeartSwapEnableCondition() { return false; }                       \
-    bool ftZako##NAME::setMetal(bool setStatus, float health, int unk3) { return false; }
+    }
 
 
 // Plays the common "other" animation layer and sets four work flags on activation.
 // HYPOTHESIS: the flags are the invincibility/ground-state flags set by the common statuses; names unknown.
 #define FT_ZAKO_ON_ACTIVATE(NAME)                                                           \
     void ftZako##NAME::onActivate() {                                                       \
+        Fighter::onActivate();                                                              \
         soModuleAccesser* acc = m_moduleAccesser;                                           \
         float one = 1.0f;                                                                   \
         acc->getMotionModule().addOtherAnim(1, 0x1CE, true, 0.0f, one);                    \
