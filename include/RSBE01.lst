@@ -204,13 +204,18 @@ CC008000:WGPIPE
 800168A8:__dt__13gfApplicationFv
 80016900:setPause__13gfApplicationFii
 80016928:clearPause__13gfApplicationFv
+80016938:initGraphic__13gfApplicationFv
 80016AC8:init__13gfApplicationFv
 80016E70:reset__13gfApplicationFv
 80016EA4:restart__13gfApplicationFv
 80016EE0:mainLoop__13gfApplicationFv
+80016F8C:mainLoopSub__13gfApplicationFv
 8001750C:frameStartInit__13gfApplicationFv
+80017618:gameProc__13gfApplicationFi
 800177D4:setSkipLowEffect__13gfApplicationFUc
+8001789C:renderNormal__13gfApplicationFv
 800179D0:exit__13gfApplicationFv
+800179D4:__sinit_\gf_application_cpp
 80017A38:globalGetItemArchive__Fv
 80017A40:create__10gfBootTaskFb
 80017A84:__ct__10gfBootTaskFb
@@ -1642,6 +1647,7 @@ CC008000:WGPIPE
 8007C61C:THPPlayerPrepare__Flll
 8007C944:THPPlayerPlay__Fv
 8007CB08:THPPlayerPause__Fv
+8007CB98:PlayControl__FUl
 8007CF00:ProperTimingForGettingNextFrame__Fv
 8007D028:THPPlayerDrawCurrentFrame__Fiiiiii
 8007D0F8:THPPlayerGetVideoInfo__FPv
@@ -13334,6 +13340,10 @@ CC008000:WGPIPE
 1,1,1E5BC:__ct__11scAdvVisualFv
 1,1,1E628:setModule__11scAdvVisualFv
 1,1,1E674:start__11scAdvVisualFv
+1,1,1E6C4:setup__11scAdvVisualFv
+1,1,1E92C:load__11scAdvVisualFv
+1,1,1EDEC:setCharaseleStep__11scAdvVisualFv
+1,1,1F098:process__11scAdvVisualFv
 1,1,1FC4C:exit__11scAdvVisualFv
 1,1,1FDEC:create__11scAdvResultFv
 1,1,1FE94:setModule__11scAdvResultFv

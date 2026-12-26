@@ -115,5 +115,5 @@ BOOL THPPlayerPlay();
 BOOL StreamInit();
 void StreamReInit();
 BOOL THPPlayerPrepare(s32 frame, s32 flag, s32 audioTrack);
-BOOL THPPlayerSetBuffer(u8* buffer);
+extern "C" BOOL fn_8007C2E4(u8* buffer);
 u32 THPPlayerCalcNeedMemory();

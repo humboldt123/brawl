@@ -22,9 +22,16 @@ public:
     gfShutdownManager() : unk0_b7(true), m_reset(false), m_powerOff(false),
                           m_returnToWiiMenu(false), unk0(0),
                           unk4(), unk8(), unkC(false), unkD(true) { }
-    void initilize();
+    static void initilize();
     static void ResetCallback();
     static void PowerOffCallback();
+    // HYPOTHESIS: the test that gfApplication::mainLoopSub and gfSysRecorder2 inline; the name is not from the map.
+    bool isShutdown() const {
+        if (unkD == true || unkC) {
+            return false;
+        }
+        return m_reset || m_powerOff || m_returnToWiiMenu;
+    }
     void enterRestartProcess();
     void enterReturnToWiiMenuProcess();
     void update();
