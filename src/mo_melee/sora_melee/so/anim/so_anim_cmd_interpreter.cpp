@@ -1,5 +1,5 @@
 #define FT_MODULE_BUILDER
-#define SO_GENERAL_FLAG_DTOR_INLINE
+#define IT_GENERAL_FLAG_DTOR
 #include <em/em_switch_decide_module_impl.h>
 #include <em/term/em_general_term_decide_module_impl.h>
 #include <mt/mt_prng.h>
@@ -297,7 +297,7 @@ void soAnimCmdInterpreter::systemCmdFuncWaitRnadf() {
 }
 
 // The original has this weak copy here; so_null.cpp uses it.
-template soGeneralFlag<s32>::~soGeneralFlag();
+template <> soGeneralFlag<s32>::~soGeneralFlag() { }
 
 // TODO: clean up, give variables real names
 namespace jj_711DC {
