@@ -1,7 +1,7 @@
 #define MT_VEC3F_ADD_CONST // activate adds to the const muzzle position
 #define MT_VEC3F_ADD_FRESH_REGS // BYTES: the start position's sums (see mt_vector.h)
 #define MT_VEC3F_SCALE_XY_IN_PLACE // BYTES: the offset's x/y half is scaled in place (see mt_vector.h)
-#define MT_VEC3F_MUL_INLINE // MATCH-ONLY: activate scales the muzzle offset with the inline paired-single multiply.
+#define MT_VEC3F_MUL_INLINE // BYTES: Vec3f operator* is inline in this unit
 #define WN_SNAKE_TRENCHMORTAR_BULLET_UNIT // the shell's own unit: the real class and its builders
 #define WN_ANIMCMD_RESET_MODE_BOX
 #define WN_ANIMCMD_STACK_PTR
@@ -71,7 +71,6 @@ wnSnakeTrenchMortarBullet::wnSnakeTrenchMortarBullet(s32 articleId, const wnArti
 // A shell leaves the muzzle: it starts at the muzzle plus the parameter offset (mirrored with the facing), takes a
 // random horizontal speed and a vertical speed blended between the two parameter ends by the mortar's charge value, and
 // spins on its own.
-// TODO(wave10): 92%. The original keeps a dead stack copy of the muzzle position and needs one saved register less.
 void wnSnakeTrenchMortarBullet::activate(int founderTaskId, int etcResourceId, int team, const Vec3f* pos, const Vec3f* dir, float lr, float charge) {
     unk220C = *dir;
     unk222C = charge;
