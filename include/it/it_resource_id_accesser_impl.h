@@ -19,6 +19,6 @@ public:
     virtual ~itResourceIdAccesserImpl() { }
     virtual u32 getArchiveId() const;
 
-    itKind getItKind();
+    itKind getItKind() const;
 };
 static_assert(sizeof(itResourceIdAccesserImpl) == 0x20, "Class is the wrong size!");

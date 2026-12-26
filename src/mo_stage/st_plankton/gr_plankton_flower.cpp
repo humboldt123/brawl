@@ -115,7 +115,7 @@ void grPlanktonFlower::updateScale(float deltaFrame) {
         }
         m_timer = data->unk28;
         switch (m_soundState) {
-        // MATCH-ONLY: the empty cases give the original's compare tree.
+        // Already audible or fading in.
         case 1:
         case 4:
             break;
@@ -168,9 +168,9 @@ void grPlanktonFlower::updateScale(float deltaFrame) {
         }
         break;
     }
-    // MATCH-ONLY: the empty cases give the original's compare tree.
+    // Shut or fully open: the volume stays as it is.
+    case 0:
     case 1:
-    case 2:
         break;
     }
 }
