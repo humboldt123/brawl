@@ -2932,6 +2932,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/ft/ft_controller_module_impl.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_damage_effector_impl.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ft/ft_damage_transactor_impl.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/ft/ft_general_term_decide_module_impl.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_switch_decide_module_impl.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ft/ft_area_gimmick_term.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_sound_id_exchanger_impl.cpp"),
