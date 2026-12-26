@@ -13249,6 +13249,10 @@ mo_melee/sora_melee/wn/wn_popo_ice_shot.cpp:
 	.text       start:0x00348538 end:0x0034CF20
 	.ctors      start:0x00000420 end:0x00000424
 
+mo_melee/sora_melee/wn/wn_popo_ice_shot_kinetic_transactor.cpp:
+	.text       start:0x0034CF20 end:0x0034D904
+	.rodata     start:0x000078F0 end:0x00007900
+
 mo_melee/sora_melee/ft/ft_marth_transactor.cpp:
 	.text       start:0x0034D904 end:0x0034DACC
 	.rodata     start:0x00007900 end:0x00007908

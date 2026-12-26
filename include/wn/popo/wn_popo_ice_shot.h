@@ -76,7 +76,7 @@ static_assert(sizeof(wnPopoIceShotParamAccesser) == 0x70, "Ice shot parameter ac
 typedef soTypeList<soInstancePoolInfo<soKineticEnergyNormal, 1, soKineticEnergyHolder, soKineticEnergyInitInfo<0, 1> >,
                    soTypeListNullType> wnPopoIceShotKineticEnergyTypeList;
 
-// The ice shot's own kinetic modes (both bodies follow the article unit; not drafted yet).
+// The ice shot's own kinetic modes (wn_popo_ice_shot_kinetic_transactor.cpp, the unit after the article's).
 class wnPopoIceShotKineticTransactor {
 public:
     static void changeKinetic(int kineticType, void* pools, soModuleAccesser* acc);
