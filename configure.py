@@ -7133,7 +7133,7 @@ config.libs = [
         "cflags": cflags_rel,
         "host": False,
         "objects": [
-            Object(Matching, "mo_menu/mu_game_over.cpp"),
+            Object(NonMatching, "mo_menu/mu_game_over.cpp"),
         ],
     },
     {
