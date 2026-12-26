@@ -886,7 +886,7 @@ namespace jj_800DBF08 {
 
 
 extern "C" {
-void* fn_801B3440(void*, int, int);
+void* Construct__Q34nw4r3g3d9ScnChoiceFP12MEMAllocatorPUli(void*, int, int);
 void* fn_801AB6CC(void*, int, int);
 void* __ct__8IfCenterFv(void*);
 void createModel__8IfCenterFPQ34nw4r3g3d7ResFilePQ34nw4r3g3d7ResFilePvi(void*, void*, void*, int, int);
@@ -918,7 +918,7 @@ void fn_800DBF08(char* self, const unsigned char* arg2) {
     int i;
 
     void* allocator = gfHeapManager::getMEMAllocator(Heaps::InfoInstance);
-    *(void**)(self + 0x18) = fn_801B3440(allocator, 0, 2);
+    *(void**)(self + 0x18) = Construct__Q34nw4r3g3d9ScnChoiceFP12MEMAllocatorPUli(allocator, 0, 2);
     *(void**)(self + 8) = fn_801AB6CC(allocator, 0, 0x20);
 
     if (!(*(unsigned char*)(self + 0xa8))) {

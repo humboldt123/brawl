@@ -927,7 +927,7 @@ config.libs = [
             Object(Matching, "nw4r/snd/snd_WsdFile.cpp"),
             Object(Matching, "nw4r/snd/snd_WsdPlayer.cpp"),
             Object(Matching, "nw4r/snd/snd_adpcm.cpp"),
-            Object(NonMatching, "nw4r/g3d/g3d_scnchoice.cpp"),
+            Object(Matching, "nw4r/g3d/g3d_scnchoice.cpp"),
             Object(Matching, "nw4r/g3d/g3d_scngroupex_unk.cpp"),
         ],
     },

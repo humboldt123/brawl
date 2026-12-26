@@ -46,7 +46,6 @@ IfAdvRadarData* __ct__14IfAdvRadarDataFPvPvPvPv(IfAdvRadarData* data, void* arg1
 void create__10IfAdvRadarFP14IfAdvRadarDatai(IfAdvRadarData* data, int arg);
 void destroy__10IfAdvRadarFv();
 void destroyModel__10IfAdvPauseFv(IfAdvPause* pause);
-nw4r::g3d::ScnChoice* fn_801B3440(MEMAllocator* allocator, u32* size, int capacity);
 nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, int capacity);
 void Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(nw4r::g3d::ResAnmScn* self, nw4r::g3d::ResAnmScn* anm);
 void main__8IfPlayerFv(IfPlayer* player);
@@ -409,7 +408,7 @@ bool IfAdvMngr::isLoadFinish() {
 void IfAdvMngr::createModel() {
     int i;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::InfoInstance);
-    m_choice = fn_801B3440(allocator, NULL, 2);
+    m_choice = nw4r::g3d::ScnChoice::Construct(allocator, NULL, 2);
     m_group = fn_801AB6CC(allocator, NULL, 0x20);
     IfPlayer::createPlayerLocator(&unk14, m_numPlayer);
     for (i = 0; i < m_numPlayer; i++) {

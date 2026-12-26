@@ -1899,11 +1899,12 @@ nw4r/g3d/g3d_scnmdlsmpl.cpp:
 
 nw4r/g3d/g3d_scnmdl.cpp:
 	.text       start:0x801AFF4C end:0x801B3440
-	.rodata     start:0x8040ABD8 end:0x8040ABF8
+	.rodata     start:0x8040ABD8 end:0x8040ABE8
 	.data       start:0x804663C8 end:0x80466410
 
 nw4r/g3d/g3d_scnchoice.cpp:
 	.text       start:0x801B3440 end:0x801B3CBC
+	.rodata     start:0x8040ABE8 end:0x8040ABF8
 	.data       start:0x80466410 end:0x80466450
 
 nw4r/g3d/g3d_scngroupex_unk.cpp:
