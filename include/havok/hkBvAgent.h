@@ -25,7 +25,7 @@ struct hkBvAgent : hkCollisionAgent {
 
     // Creates the agent for the pair in the order given (create function of the dispatcher table).
     static hkBvAgent* createBvShapeAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr);
-    // Same, with the first two arguments swapped; the object has the hkSymmetricBvAgent vtable.
+    // Same, with the first two arguments swapped; the object is an hkSymmetricAgent<hkBvAgent>.
     static hkBvAgent* createShapeBvAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr);
 
     // Overrides of the hkCollisionAgent slots, with the base parameter lists.
@@ -47,15 +47,6 @@ struct hkBvAgent : hkCollisionAgent {
     static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };
 
-// HYPOTHESIS: the symmetric variant (map name hkSymmetricAgent<hkBvAgent>). It differs from
-// hkBvAgent by its vtable only; the constructor is the base constructor followed by the vptr store.
-struct hkSymmetricBvAgent : hkBvAgent {
-    hkSymmetricBvAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr)
-        : hkBvAgent(bodyA, bodyB, input, contactMgr) {}
-    virtual ~hkSymmetricBvAgent() {}
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-};
-
 // HYPOTHESIS: template of the map names hkSymmetricAgentLinearCast<T>::*, instantiated for hkBvAgent.
 // Each wrapper swaps the first two pair arguments and calls the T version with a flip collector
 // around the target.
@@ -70,7 +61,16 @@ struct hkSymmetricAgentLinearCast : T {
     static void staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target);
     virtual void getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target);
     static void staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target);
-    virtual void updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c);
     static void staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
     virtual void processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d);
+    virtual void updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c);
+};
+
+// The agent the dispatcher creates for the swapped pair (map name hkSymmetricAgent<T>). It has no members of its own;
+// the constructor is the base constructor followed by the vptr store.
+template <class T>
+struct hkSymmetricAgent : hkSymmetricAgentLinearCast<T> {
+    hkSymmetricAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr)
+        : hkSymmetricAgentLinearCast<T>(bodyA, bodyB, input, contactMgr) {}
+    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };

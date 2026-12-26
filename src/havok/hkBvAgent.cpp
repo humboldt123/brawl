@@ -1,5 +1,5 @@
 // Havok translation unit hkBvAgent.o (main.dol 0x802A1ED4-0x802A3A4C).
-// Not yet decompiled. Functions in address order:
+// Functions in address order:
 //   0x802A1ED4   256  __ct
 //   0x802A1FD4    32  __dl
 //   0x802A1FF4   204  registerAgent
@@ -56,6 +56,77 @@ hkBvAgent::hkBvAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionIn
     m_childB = 0;
 }
 #pragma pop
+
+// Registers the BV agent for the pair of shape types in both orders: the symmetric variant for
+// (any, 0x16) and the plain variant for (0x16, any).
+void hkBvAgent::registerAgent(void* dispatcher) {
+    hkAgentFuncs symmetric;
+    symmetric.create = (hkAgentFunc)createShapeBvAgent;
+    symmetric.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvAgent>::staticGetPenetrations;
+    symmetric.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvAgent>::staticGetClosestPoints;
+    symmetric.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvAgent>::staticLinearCast;
+    symmetric.symmetricA = true;
+    symmetric.symmetricB = true;
+    ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&symmetric, -1, 0x16);
+
+    hkAgentFuncs plain;
+    plain.create = (hkAgentFunc)createBvShapeAgent;
+    plain.staticGetPenetrations = (hkAgentFunc)staticGetPenetrations;
+    plain.staticGetClosestPoints = (hkAgentFunc)staticGetClosestPoints;
+    plain.staticLinearCast = (hkAgentFunc)staticLinearCast;
+    plain.symmetricA = false;
+    plain.symmetricB = true;
+    ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&plain, 0x16, -1);
+}
+
+hkBvAgent* hkBvAgent::createBvShapeAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    return new hkBvAgent(bodyA, bodyB, input, contactMgr);
+}
+
+hkBvAgent* hkBvAgent::createShapeBvAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    return new hkSymmetricAgent<hkBvAgent>(bodyB, bodyA, input, contactMgr);
+}
+
+void hkBvAgent::cleanup() {
+    m_childA->cleanup();
+    if (m_childB != 0) {
+        m_childB->cleanup();
+        m_childB = 0;
+    }
+    delete this;
+}
+
+void hkBvAgent::invalidateTim(void* arg) {
+    m_childA->invalidateTim(arg);
+    if (m_childB != 0) {
+        m_childB->invalidateTim(arg);
+    }
+}
+
+void hkBvAgent::warpTime(float t0, float t1, void* arg) {
+    m_childA->warpTime(t0, t1, arg);
+    if (m_childB != 0) {
+        m_childB->warpTime(t0, t1, arg);
+    }
+}
+
+void hkBvAgent::removePoint(u16 key) {
+    if (m_childB != 0) {
+        m_childB->removePoint(key);
+    }
+}
+
+void hkBvAgent::commitPotential(u16 key) {
+    if (m_childB != 0) {
+        m_childB->commitPotential(key);
+    }
+}
+
+void hkBvAgent::createZombie(u16 key) {
+    if (m_childB != 0) {
+        m_childB->createZombie(key);
+    }
+}
 
 // The shape inside is only processed while its bounding volume overlaps body B; its agent is made on the first
 // overlap and dropped when the overlap ends.
@@ -194,15 +265,6 @@ void hkBvAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkC
     HK_TIMER_END_LIST();
 }
 
-void hkBvAgent::cleanup() {
-    m_childA->cleanup();
-    if (m_childB != 0) {
-        m_childB->cleanup();
-        m_childB = 0;
-    }
-    delete this;
-}
-
 // Penetrations are those of the bounding volume: the query goes to the bounding volume agent with body A
 // replaced by its bounding volume shape.
 void hkBvAgent::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
@@ -258,48 +320,24 @@ void hkBvAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b
 
 #pragma pop
 
-void hkBvAgent::invalidateTim(void* arg) {
-    m_childA->invalidateTim(arg);
-    if (m_childB != 0) {
-        m_childB->invalidateTim(arg);
-    }
-}
-
-void hkBvAgent::warpTime(float t0, float t1, void* arg) {
-    m_childA->warpTime(t0, t1, arg);
-    if (m_childB != 0) {
-        m_childB->warpTime(t0, t1, arg);
-    }
-}
-
-void hkBvAgent::removePoint(u16 key) {
-    if (m_childB != 0) {
-        m_childB->removePoint(key);
-    }
-}
-
-void hkBvAgent::commitPotential(u16 key) {
-    if (m_childB != 0) {
-        m_childB->commitPotential(key);
-    }
-}
-
-void hkBvAgent::createZombie(u16 key) {
-    if (m_childB != 0) {
-        m_childB->createZombie(key);
-    }
-}
-
-hkBvAgent* hkBvAgent::createBvShapeAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkBvAgent(bodyA, bodyB, input, contactMgr);
-}
-
-hkBvAgent* hkBvAgent::createShapeBvAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkSymmetricBvAgent(bodyB, bodyA, input, contactMgr);
-}
-
 // Sub-agents and the penetration target are passed around as in the original. The wrappers
 // reorder the pair (a, b) and forward the target inside a flip collector (hkSymmetricAgentFlipCollectors.h).
+// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
+// the points back.
+template <class T>
+void hkSymmetricAgent<T>::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
+    const hkLinearCastCollisionInput& input = c;
+    hkLinearCastCollisionInput flippedInput = input;
+    flippedInput.m_path.setNeg4(input.m_path);
+    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
+    if (d != 0) {
+        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
+        T::linearCast(b, a, flippedInput, &flipped, &flippedStart);
+    } else {
+        T::linearCast(b, a, flippedInput, &flipped, 0);
+    }
+}
+
 template <class T>
 void hkSymmetricAgentLinearCast<T>::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
     hkSymmetricAgentFlipBodyCollector wrapped(target);
@@ -324,13 +362,7 @@ void hkSymmetricAgentLinearCast<T>::staticGetClosestPoints(const hkCdBody& a, co
     T::staticGetClosestPoints(b, a, c, (hkPenetrationTarget*)&wrapped);
 }
 
-template <class T>
-void hkSymmetricAgentLinearCast<T>::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
-    T::updateShapeCollectionFilter(b, a, c);
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
+// The same for the static function.
 template <class T>
 void hkSymmetricAgentLinearCast<T>::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
     const hkLinearCastCollisionInput& input = c;
@@ -345,47 +377,7 @@ void hkSymmetricAgentLinearCast<T>::staticLinearCast(const hkCdBody& a, const hk
     }
 }
 
-template struct hkSymmetricAgentLinearCast<hkBvAgent>;
-
-void hkSymmetricBvAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkBvAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkBvAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-namespace {
-
-// Layout of the table handed to the dispatcher (stack copy in registerAgent).
-} // namespace
-
-// Stand-in for the dispatcher registration function (not recovered yet; takes the dispatcher as first argument).
-// Stand-ins for the linear cast statics of the symmetric and plain BV agents (not written yet).
-
-// Registers the BV agent for the pair of shape types in both orders: the symmetric variant for
-// (any, 0x16) and the plain variant for (0x16, any).
-void hkBvAgent::registerAgent(void* dispatcher) {
-    hkAgentFuncs symmetric;
-    symmetric.create = (hkAgentFunc)createShapeBvAgent;
-    symmetric.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvAgent>::staticGetPenetrations;
-    symmetric.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvAgent>::staticGetClosestPoints;
-    symmetric.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvAgent>::staticLinearCast;
-    symmetric.symmetricA = true;
-    symmetric.symmetricB = true;
-    ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&symmetric, -1, 0x16);
-
-    hkAgentFuncs plain;
-    plain.create = (hkAgentFunc)createBvShapeAgent;
-    plain.staticGetPenetrations = (hkAgentFunc)staticGetPenetrations;
-    plain.staticGetClosestPoints = (hkAgentFunc)staticGetClosestPoints;
-    plain.staticLinearCast = (hkAgentFunc)staticLinearCast;
-    plain.symmetricA = false;
-    plain.symmetricB = true;
-    ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&plain, 0x16, -1);
+template <class T>
+void hkSymmetricAgentLinearCast<T>::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
+    T::updateShapeCollectionFilter(b, a, c);
 }

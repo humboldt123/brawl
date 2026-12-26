@@ -11736,7 +11736,7 @@ staticGetClosestPoints__9hkBvAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputP19h
 getPenetrations__9hkBvAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputPv = .text:0x802A3054; // type:function size:0xE4
 staticGetPenetrations__9hkBvAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputP19hkPenetrationTarget = .text:0x802A3138; // type:function size:0x158
 updateShapeCollectionFilter__9hkBvAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInput = .text:0x802A3290; // type:function size:0xC0
-linearCast__18hkSymmetricBvAgentFRC8hkCdBodyRC8hkCdBodyR26hkLinearCastCollisionInputPvPv = .text:0x802A3350; // type:function size:0x160
+linearCast__28hkSymmetricAgent<9hkBvAgent>FRC8hkCdBodyRC8hkCdBodyR26hkLinearCastCollisionInputPvPv = .text:0x802A3350; // type:function size:0x160
 getPenetrations__38hkSymmetricAgentLinearCast<9hkBvAgent>FRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputPv = .text:0x802A34B0; // type:function size:0x48
 staticGetPenetrations__38hkSymmetricAgentLinearCast<9hkBvAgent>FRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputP19hkPenetrationTarget = .text:0x802A34F8; // type:function size:0x48
 getClosestPoints__38hkSymmetricAgentLinearCast<9hkBvAgent>FRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputPv = .text:0x802A3540; // type:function size:0x48
@@ -11747,7 +11747,7 @@ updateShapeCollectionFilter__38hkSymmetricAgentLinearCast<9hkBvAgent>FRC8hkCdBod
 __dt__29hkSymmetricAgentFlipCollectorFv = .text:0x802A38DC; // type:function size:0x5C
 __dt__33hkSymmetricAgentFlipBodyCollectorFv = .text:0x802A3938; // type:function size:0x5C
 __dt__33hkSymmetricAgentFlipCastCollectorFv = .text:0x802A3994; // type:function size:0x5C
-__dt__18hkSymmetricBvAgentFv = .text:0x802A39F0; // type:function size:0x5C
+__dt__28hkSymmetricAgent<9hkBvAgent>Fv = .text:0x802A39F0; // type:function size:0x5C
 __ct__13hkBvTreeAgentFP12hkContactMgr = .text:0x802A3A4C; // type:function size:0x54
 __dt__46hkArray<Q213hkBvTreeAgent18hkBvAgentEntryInfo>Fv = .text:0x802A3AA0; // type:function size:0x90
 registerAgent__13hkBvTreeAgentFP21hkCollisionDispatcher = .text:0x802A3B30; // type:function size:0xF8
@@ -27689,7 +27689,7 @@ lbl_80486668 = .data:0x80486668; // type:object size:0x18
 jumptable_80486680 = .data:0x80486680; // type:object size:0x64 scope:local
 jumptable_804866E8 = .data:0x804866E8; // type:object size:0x58 scope:local
 __vt__13hkBoxBoxAgent = .data:0x80486740; // type:object size:0x40
-__vt__18hkSymmetricBvAgent = .data:0x80486780; // type:object size:0x3C
+__vt__28hkSymmetricAgent<9hkBvAgent> = .data:0x80486780; // type:object size:0x3C
 __vt__9hkBvAgent = .data:0x804867BC; // type:object size:0x3C
 __vt__42hkSymmetricAgentLinearCast_13hkBvTreeAgent = .data:0x804867F8; // type:object size:0x3C
 lbl_80486834 = .data:0x80486834; // type:object size:0x3C
