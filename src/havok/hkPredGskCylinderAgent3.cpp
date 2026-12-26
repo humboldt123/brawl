@@ -179,7 +179,7 @@ END:
 void hkGskManifold::resetGskManifold(hkGskManifold* manifold, hkAgentEntry* entry, void* arg) {
     hkGskManifoldUtil::hkGskManifold_cleanup(manifold, arg);
     entry->m_numContactPoints = manifold->m_countC;
-    *(u32*)manifold = 0;
+    manifold->clear();
 }
 
 // Replaces each body flagged in useCapsule by a temporary body with a new capsule along the cylinder's axis (radius:

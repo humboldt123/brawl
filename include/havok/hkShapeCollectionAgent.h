@@ -17,7 +17,6 @@ struct hkShapeCollectionAgentKeyAgentPair {
 // the collection (body A) that the input's filter lets collide with body B. The agent slots take
 // (collection body, other body, hkCollisionInput, target/result) like every agent.
 struct hkShapeCollectionAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
     static void* operator new(unsigned long, void* where) { return where; } // placement new for the factories
 
     hkInplaceArray<hkShapeCollectionAgentKeyAgentPair, 4> m_agents; // 0x0C (storage for four children at 0x18)
@@ -46,15 +45,4 @@ struct hkShapeCollectionAgent : hkCollisionAgent {
                                        void* target);
     static void staticLinearCast(const hkCdBody& bodyA, const hkCdBody& bodyB, hkLinearCastCollisionInput& input,
                                  void* target, void* d);
-};
-
-
-
-// HYPOTHESIS: agent variant created by createListBAgent. Its vtable (lbl_80486F38) is not identified
-// yet; the class adds no members and only replaces the vtable after the base constructor.
-struct hkShapeCollectionAgentVariant : hkShapeCollectionAgent {
-    hkShapeCollectionAgentVariant(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                  hkContactMgr* mgr)
-        : hkShapeCollectionAgent(bodyA, bodyB, input, mgr) {}
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };

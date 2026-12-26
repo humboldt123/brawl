@@ -26,8 +26,6 @@ struct hkTransformShape : hkShape {
 struct hkCollisionDispatcher;
 
 struct hkTransformAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     hkCollisionAgent* m_childAgent; // 0x0C
 
     // Registers the transform agent pairs (shape type 0x19) with the dispatcher.

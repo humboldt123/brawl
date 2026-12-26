@@ -5,8 +5,6 @@
 // Agent that never produces contacts. A single static instance is returned by createNullAgent()
 // and getNullAgent().
 struct hkNullAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     hkNullAgent();
     virtual ~hkNullAgent();
 

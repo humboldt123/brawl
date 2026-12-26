@@ -8,8 +8,6 @@ struct hkCollisionDispatcher;
 // Collision agent for box x sphere (box first in the pair). Object size 0x10, same layout as
 // hkSphereSphereAgent: 0x08 contact manager, 0x0C 16-bit slot released by cleanup when it is not 0xFFFF.
 struct hkSphereBoxAgent : hkIterativeLinearCastAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     u16 unkC; // 0x0C, set to 0xFFFF by the constructor
 
     hkSphereBoxAgent(hkContactMgr* contactMgr) : hkIterativeLinearCastAgent((int)contactMgr) {

@@ -24,6 +24,7 @@ struct hkCollisionAgent : hkReferencedObject {
 
     // Agents are freed as class 0x1D (also the weak hkCollisionAgent deleting destructors).
     HK_DECLARE_REF_ALLOCATOR(0x1d)
+    static void* operator new(unsigned long, void* where) { return where; } // placement new for the factories
 
     hkCollisionAgent() {
         unk8 = 0;

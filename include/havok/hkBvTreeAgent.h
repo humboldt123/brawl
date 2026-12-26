@@ -19,8 +19,6 @@ struct hkVector4;
 // (an hkArray of 12-byte entries, empty with the don't-deallocate flag set), the two vectors at 0x20 and 0x30 and
 // the word at 0x14 (set to 0x80000000, the flag word of the empty list).
 struct hkBvTreeAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     // 12-byte entry of the list at 0x0C (map name hkBvTreeAgent::hkBvAgentEntryInfo): one child of the tree's
     // collection with its agent (the queries rebuild the child body from the key and call the agent).
     struct hkBvAgentEntryInfo {
