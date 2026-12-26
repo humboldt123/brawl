@@ -11,6 +11,7 @@ class ftGameWatchTransactor : public ftTransactor {
 public:
     ftGameWatchTransactor();
     virtual ~ftGameWatchTransactor();
+    virtual bool activeArticle(soArticle* article, soModuleAccesser* acc);
     // HYPOTHESIS: the id is the model resource of the fighter.
     bool activeArticle(wnGameWatchSausage* weapon, soModuleAccesser* acc, u32 mdlResId);
 };
