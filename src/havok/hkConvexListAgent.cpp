@@ -328,11 +328,9 @@ void hkConvexListAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody
     HK_TIMER_BEGIN_LIST("CvxList", "checkHull");
     {
         hkConvexListBody hull(b);
-        hkFlagCdBodyPairCollector collector;
-        // MATCH-ONLY: the call and the test go through a reference (register of the hull shape's vtable).
-        hkFlagCdBodyPairCollector& checker = collector;
+        hkFlagCdBodyPairCollector checker;
         hkGskBaseAgent::staticGetPenetrations(a, hull, c, &checker);
-        if (checker.m_hit) {
+        if (checker.hasHit()) {
             HK_TIMER_SPLIT_LIST("children");
             hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetClosestPoints(a, b, c, (hkPenetrationTarget*)d);
         } else {
@@ -372,7 +370,7 @@ void hkConvexListAgent::staticGetPenetrations(const hkCdBody& a, const hkCdBody&
         hkConvexListBody hull(b);
         hkFlagCdBodyPairCollector checker;
         hkGskBaseAgent::staticGetPenetrations(a, hull, c, &checker);
-        if (checker.m_hit) {
+        if (checker.hasHit()) {
             HK_TIMER_SPLIT_LIST("children");
             hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetPenetrations(a, b, c, (hkPenetrationTarget*)d);
         }

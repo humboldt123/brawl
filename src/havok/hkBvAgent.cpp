@@ -141,7 +141,7 @@ void hkBvAgent::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcess
     bv.m_shape = boundingVolume;
     hkFlagCdBodyPairCollector checker;
     m_childA->getPenetrations(bv, b, c, &checker);
-    if (checker.m_hit) {
+    if (checker.hasHit()) {
         HK_TIMER_SPLIT_LIST("child");
         hkShape* child = bvShape->m_childContainer.m_childShape;
         bv.m_shapeKey = bv.m_parent->m_shapeKey;
@@ -222,7 +222,7 @@ void hkBvAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisi
     bv.m_shape = boundingVolume;
     hkFlagCdBodyPairCollector checker;
     m_childA->getPenetrations(bv, b, c, &checker);
-    if (checker.m_hit) {
+    if (checker.hasHit()) {
         HK_TIMER_SPLIT_LIST("child");
         hkShape* child = bvShape->m_childContainer.m_childShape;
         bv.m_shapeKey = bv.m_parent->m_shapeKey;
@@ -254,7 +254,7 @@ void hkBvAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkC
     QueryFunc bvQuery = (QueryFunc)input->m_dispatcher->getGetPenetrationsFunc(typeA, typeB);
     hkFlagCdBodyPairCollector checker;
     bvQuery(bv, b, c, &checker);
-    if (checker.m_hit) {
+    if (checker.hasHit()) {
         HK_TIMER_SPLIT_LIST("child");
         hkShape* child = bvShape->m_childContainer.m_childShape;
         bv.m_shapeKey = bv.m_parent->m_shapeKey;

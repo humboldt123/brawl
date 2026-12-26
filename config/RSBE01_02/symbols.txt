@@ -12202,7 +12202,7 @@ staticLinearCast__46hkSymmetricAgentLinearCast_16hkTransformAgent_FRC8hkCdBodyRC
 processCollision__46hkSymmetricAgentLinearCast_16hkTransformAgent_FRC8hkCdBodyRC8hkCdBodyR23hkProcessCollisionInputPv = .text:0x802CA70C; // type:function size:0x19C
 updateShapeCollectionFilter__46hkSymmetricAgentLinearCast_16hkTransformAgent_FRC8hkCdBodyRC8hkCdBodyR16hkCollisionInput = .text:0x802CA8A8; // type:function size:0x10
 __dt__36hkSymmetricAgent_16hkTransformAgent_Fv = .text:0x802CA8B8; // type:function size:0x5C
-addCdBodyPair__25hkFlagCdBodyPairCollectorFP8hkCdBodyP8hkCdBody = .text:0x802CA914; // type:function size:0xC
+addCdBodyPair__25hkFlagCdBodyPairCollectorFRC8hkCdBodyRC8hkCdBody = .text:0x802CA914; // type:function size:0xC
 addCdPoint__25hkClosestCdPointCollectorFPC9hkCdPoint = .text:0x802CA920; // type:function size:0xB8
 addCdPoint__31hkSimpleClosestContactCollectorFPC9hkCdPoint = .text:0x802CA9D8; // type:function size:0x78
 registerAgent3__14hkAgent3BridgeFP21hkCollisionDispatcher = .text:0x802CAA50; // type:function size:0xD0
