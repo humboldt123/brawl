@@ -423,7 +423,7 @@ void setSeamless__17cmPhotoControllerFb(void*, s32);
 void fn_800A8DA8(void*, s32);
 void fn_800A709C(void*, s32);
 extern "C" char lbl_8059E3A0;
-extern "C" char lbl_8059DEC0;
+extern "C" char __RTTI__17cmPhotoController;
 extern "C" char __RTTI__18gfCameraController;
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
@@ -433,7 +433,7 @@ void fn_800F00D4(void* arg0, s8 arg1, s32 arg2, s32 arg3, s32 arg4) {
     *(s32*)(self + 0x70) = 1;
     *(s32*)(self + 0x50) = *(s32*)(task + 0x40);
     *(s8*)(self + 0x64) = 1;
-    char* cam = (char*)__dynamic_cast(getCameraController__16CameraControllerFQ216CameraController4Kind(task, 7), 4, &lbl_8059DEC0, &__RTTI__18gfCameraController, 0);
+    char* cam = (char*)__dynamic_cast(getCameraController__16CameraControllerFQ216CameraController4Kind(task, 7), 4, &__RTTI__17cmPhotoController, &__RTTI__18gfCameraController, 0);
     if (*(s32*)(cam + 0x60) <= 0) {
         changeInput__16CameraControllerFQ216CameraController4Kind(task, 7);
         setSeamless__17cmPhotoControllerFb(cam, arg4);
@@ -483,7 +483,7 @@ int getSaveEnable__7IfPhotoFP15IfSnapSaveMediaUl(void*, int*, int);
 void clearControl__17cmPhotoControllerFv(void*);
 sndSystem* fn_800F1774();
 void removeAllObj__7IfPhotoFv(void*);
-extern "C" char lbl_8059DEC0, __RTTI__18gfCameraController;
+extern "C" char __RTTI__17cmPhotoController, __RTTI__18gfCameraController;
 extern "C" char lbl_8045B7E8[];
 }
 // TODO: clean up, give variables real names
@@ -499,7 +499,7 @@ extern "C" int fn_800F14C0(Self* self) {
     Raw pad = getPad(self);
     getMediaState__7IfPhotoFP15IfSnapSaveMediai(self, self->b, 1);
     if (haveSnapHelp__7IfPhotoFv(self) && fn_800F01B8(obj) == 7) {
-        camera = __dynamic_cast(fn_800F1750(obj), 4, &lbl_8059DEC0, &__RTTI__18gfCameraController, 0);
+        camera = __dynamic_cast(fn_800F1750(obj), 4, &__RTTI__17cmPhotoController, &__RTTI__18gfCameraController, 0);
         updateControl__17cmPhotoControllerFPC11gfPadStatusb(camera, &pad, 0);
     }
     if (--self->delay < 0) {

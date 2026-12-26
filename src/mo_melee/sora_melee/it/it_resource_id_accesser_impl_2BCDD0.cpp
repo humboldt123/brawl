@@ -10,6 +10,6 @@ u32 itResourceIdAccesserImpl::getArchiveId() const {
     return m_archiveId;
 }
 
-itKind itResourceIdAccesserImpl::getItKind() {
+itKind itResourceIdAccesserImpl::getItKind() const {
     return dynamic_cast<BaseItem*>(&m_moduleAccsr->getStageObject())->m_kind;
 }

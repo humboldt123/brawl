@@ -1,6 +1,8 @@
 #define YK_YAKUMONO_PARTS // BYTES: the plain word/half/byte layout of soCollisionLog, which notifyEventCollisionCatch copies
-// MATCH-ONLY: keeps the original local order of the checks in soEventObserver::addObserverSub.
+// BYTES: the local order of the checks in soEventObserver::addObserverSub.
 #define SO_EVENT_OBSERVER_CHECK_ORDER
+// BYTES: the vtables of the observer template come last in .data.
+#define SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS
 // BYTES: the slots of the interface vtables this unit emits are null, and the catch module has these slots and
 // signatures (its vtable and the catch event observer's).
 #define SO_MODULE_PURE

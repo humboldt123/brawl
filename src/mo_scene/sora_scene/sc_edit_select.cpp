@@ -17,9 +17,6 @@
 #include <types.h>
 
 // The nteSection functions of main.dol (constructor, setSection, extractData, destructor), as in mu_replay.cpp.
-extern "C" void fn_80153488(nteSection* section);
-extern "C" void fn_80153504(nteSection* section, void* data);
-extern "C" void fn_80153498(nteSection* section, int flags);
 
 scEditSelect* scEditSelect::create() {
     return new (Heaps::GlobalMode) scEditSelect("scEditSelect");
@@ -45,9 +42,6 @@ s32 scEditSelect::process() {
 
 // Leaving the browser: with modes 0 and 1 the chosen stage file is read into the stage edit record (mode 0 marks it
 // HYPOTHESIS: as a new copy); with mode 2 the record is cleared for a new stage of the chosen size and music.
-// TODO(match): 98.99%. The original has one extra `b <end>` right after the switch dispatch (two consecutive branches
-// to the end) before the body of cases 0 and 1; the registers match since `data` is declared before `mode`. Moving
-// `default`, reordering the cases, or dropping `default` did not produce the extra branch.
 s32 scEditSelect::exit() {
     gmStageEditData* editData = g_GameGlobal->m_stageEditData;
     muStageEditSelectTask* task = m_work->m_task;
@@ -59,23 +53,22 @@ s32 scEditSelect::exit() {
     case 3:
         break;
     case 0:
-    case 1: {
-        nteSection section;
-        fn_80153488(&section);
-        fn_80153504(&section, task->m_work->m_unk1CF0.unk0);
-        data = static_cast<muReplayData*>(section.extractData(Heaps::MenuResource));
-        if (data != NULL) {
-            memcpy(editData, static_cast<u8*>(data->m_data) + 0x34, 0x2470);
-            memcpy(editData->m_unk2470, static_cast<u8*>(data->m_data) + 0xA, 0x2C);
-            editData->m_cursor = task->m_work->m_curMedia;
-            strcpy(editData->m_name, task->m_work->m_collection->m_readName.m_name);
+    case 1:
+        {
+            nteSection section;
+            section.setSection(static_cast<nteSectionData*>(task->m_work->m_unk1CF0.unk0));
+            data = static_cast<muReplayData*>(section.extractData(Heaps::MenuResource));
+            if (data != NULL) {
+                memcpy(editData, static_cast<u8*>(data->m_data) + 0x34, 0x2470);
+                memcpy(editData->m_unk2470, static_cast<u8*>(data->m_data) + 0xA, 0x2C);
+                editData->m_cursor = task->m_work->m_curMedia;
+                strcpy(editData->m_name, task->m_work->m_collection->m_readName.m_name);
+            }
+            editData->m_isNew = mode == 0;
+            delete data;
         }
-        editData->m_isNew = mode == 0;
-        delete data;
-        fn_80153498(&section, -1);
         muStageEditSelectTask::playBGM();
         break;
-    }
     case 2: {
         u8 sizes[3] = {0, 2, 1};
         muStageEditSelectTask::NewData* newData = &task->getWork()->m_newData;

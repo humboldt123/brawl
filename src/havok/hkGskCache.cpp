@@ -1212,7 +1212,7 @@ extern "C" int fn_8031E6FC(Util* util, void* out) {
 
 #include <havok/hkUnionFind.h>
 #include <havok/hkContactPoint.h>
-// fn_8031ED68 (map name calculatePenetrationDepths): the expanding polytope search run for one shape A against up
+// hkCalcMultiPenetrationDepth (map name): the expanding polytope search run for one shape A against up
 // to two shapes B at once. Each B gets a job (penetration util + simplex + polytope); jobs whose GSK already
 // separates them are dropped; the remaining polytopes are expanded in lock step along a shared direction
 // (fn_80320E7C), and each job's contact point is written in world space.
@@ -1284,9 +1284,12 @@ static inline void initUtil(hkConvexPenetrationUtil& u, const hkConvexShape* sha
     u.m_numPoints = numPoints;
 }
 
+} // namespace hkGskCache_calculatePenetrationDepths
+using namespace hkGskCache_calculatePenetrationDepths;
+
 // TODO: clean up: raw layout structs for the jobs; callees keep their fn_ names.
-extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* shapeA, const hkConvexShape** shapesB,
-                           int numShapes, const hkTransform& aTb, hkContactPoint** outs) {
+int hkCalcMultiPenetrationDepth(const hkTransform& transform, const hkConvexShape* shapeA, const hkConvexShape** shapesB,
+                                int numShapes, const hkTransform& aTb, hkContactPoint** outs) {
     hkLocalBuffer<Job> jobs(numShapes);
     int numJobs = 0;
     for (int i = 0; i < numShapes; i++) {
@@ -1383,7 +1386,6 @@ extern "C" int fn_8031ED68(const hkTransform& transform, const hkConvexShape* sh
     }
     return 0;
 }
-} // namespace hkGskCache_calculatePenetrationDepths
 
 // fn_8031F65C (map name hkCvxCvxDistByHeuristicSampling): the penetration direction by sampling. Starts with the six
 // axis directions, then tries four directions around the best one with a shrinking step.

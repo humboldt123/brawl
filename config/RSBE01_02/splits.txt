@@ -414,13 +414,13 @@ gf_scn_mdl_mod.cpp:
 	.text       start:0x80046A28 end:0x80048118
 	.data       start:0x8042B6B8 end:0x8042B810
 	.sdata      start:0x8059C7B0 end:0x8059C7E0
-	.sdata2     start:0x805A17E8 end:0x805A17F8
+	.sdata2     start:0x805A17E8 end:0x805A17F0
 
 sora/ip/ip_human.cpp:
 	.text       start:0x80048118 end:0x80048548
 	.data       start:0x8042B810 end:0x8042B858
 	.sdata      start:0x8059C7E0 end:0x8059C800
-	.sdata2     start:0x805A17F8 end:0x805A1818
+	.sdata2     start:0x805A17F0 end:0x805A1818
 
 sora/ip/ip_padconfig.cpp:
 	.text       start:0x80048548 end:0x8004A670
@@ -553,7 +553,7 @@ sora/ms/ms_char_writer.cpp:
 sora/ms/ms_text_writer.cpp:
 	.text       start:0x80070AC8 end:0x8007266C
 	.ctors      start:0x8040652C end:0x80406530
-	.bss        start:0x80497ED8 end:0x80497F00
+	.bss        start:0x80497ED8 end:0x80497EE8
 	.sdata      start:0x8059DB58 end:0x8059DB60
 	.sbss       start:0x805A01C8 end:0x805A01D0
 	.sdata2     start:0x805A1AA0 end:0x805A1AC0
@@ -568,7 +568,7 @@ sora/snd/snd_system.cpp:
 	.text       start:0x80072968 end:0x800783EC
 	.rodata     start:0x80407688 end:0x804078E0
 	.data       start:0x804543F0 end:0x80454488
-	.bss        start:0x80497F00 end:0x8049DC00
+	.bss        start:0x80497F00 end:0x8049DC00 align:32
 	.sdata      start:0x8059DB68 end:0x8059DB70
 	.sbss       start:0x805A01D0 end:0x805A01D8
 	.sdata2     start:0x805A1AC8 end:0x805A1B08
@@ -955,7 +955,7 @@ sora/if/if_smash_appear_task.cpp:
 sora/if/if_reward_list_task.cpp:
 	.text       start:0x800F7CCC end:0x800FAAC8
 	.rodata     start:0x804090A8 end:0x804090E0
-	.data       start:0x8045BEA8 end:0x8045C040
+	.data       start:0x8045BEA8 end:0x8045C158
 	.sdata      start:0x8059E468 end:0x8059E488
 	.sdata2     start:0x805A2678 end:0x805A26B8
 
@@ -1422,6 +1422,7 @@ nw4r/ut/ut_TextWriterBase.cpp:
 	.text       start:0x8016017C end:0x80162188
 	.ctors      start:0x80406590 end:0x80406594
 	.bss        start:0x8049EDB0 end:0x8049EDC8
+	.sbss       start:0x805A04B0 end:0x805A04C0
 	.sdata2     start:0x805A2BD8 end:0x805A2BF0
 
 nw4r/math/math_arithmetic.cpp:
@@ -1563,14 +1564,14 @@ nw4r/ef/drawstrategy/ef_drawdirectionalstrategy.cpp:
 	.text       start:0x801783F0 end:0x8017A4A4
 	.rodata     start:0x8040A7D8 end:0x8040A838
 	.data       start:0x804654C8 end:0x80465500
-	.sdata      start:0x8059E8A0 end:0x8059E8C0
+	.sdata      start:0x8059E8A0 end:0x8059E8C0 align:32
 	.sdata2     start:0x805A2FC0 end:0x805A2FF0
 
 nw4r/ef/drawstrategy/ef_drawfreestrategy.cpp:
 	.text       start:0x8017A4A4 end:0x8017AC30
 	.rodata     start:0x8040A838 end:0x8040A898
 	.data       start:0x80465500 end:0x80465518
-	.sdata      start:0x8059E8C0 end:0x8059E8C8
+	.sdata      start:0x8059E8C0 end:0x8059E8C8 align:32
 	.sdata2     start:0x805A2FF0 end:0x805A3018
 
 nw4r/ef/drawstrategy/ef_drawlinestrategy.cpp:
@@ -1587,6 +1588,8 @@ nw4r/ef/drawstrategy/ef_drawpointstrategy.cpp:
 
 nw4r/ef/drawstrategy/ef_drawstripestrategy.cpp:
 	.text       start:0x8017B400 end:0x8017E24C
+	.data       start:0x80465548 end:0x804655E8
+	.sdata2     start:0x805A3038 end:0x805A3070
 
 nw4r/ef/drawstrategy/ef_drawsmoothstripestrategy.cpp:
 	.text       start:0x8017E24C end:0x80182760
@@ -1899,11 +1902,12 @@ nw4r/g3d/g3d_scnmdlsmpl.cpp:
 
 nw4r/g3d/g3d_scnmdl.cpp:
 	.text       start:0x801AFF4C end:0x801B3440
-	.rodata     start:0x8040ABD8 end:0x8040ABF8
+	.rodata     start:0x8040ABD8 end:0x8040ABE8
 	.data       start:0x804663C8 end:0x80466410
 
 nw4r/g3d/g3d_scnchoice.cpp:
 	.text       start:0x801B3440 end:0x801B3CBC
+	.rodata     start:0x8040ABE8 end:0x8040ABF8
 	.data       start:0x80466410 end:0x80466450
 
 nw4r/g3d/g3d_scngroupex_unk.cpp:
@@ -2624,10 +2628,7 @@ RVL_SDK/ax/AXSPB.c:
 	.text       start:0x80201264 end:0x80201EF8
 
 RVL_SDK/ax/AXVPB.c:
-	.text       start:0x80201EF8 end:0x80201F38
-
-RVL_SDK/ax/AXVPB_part2.c:
-	.text       start:0x80201F38 end:0x802025D4
+	.text       start:0x80201EF8 end:0x802025D4
 	.sdata2     start:0x805A38F0 end:0x805A3910
 
 RVL_SDK/ax/AXProf.c:
@@ -3513,6 +3514,9 @@ havok/hkMoppAgent.cpp:
 	extab       start:0x80006CD4 end:0x80006DF4
 	extabindex  start:0x80009F64 end:0x8000A00C
 	.text       start:0x802A8E1C end:0x802A99B0
+	.rodata     start:0x8040FBD8 end:0x8040FBE8
+	.data       start:0x80486870 end:0x804868E8
+	.sdata2     start:0x805A3EF0 end:0x805A3F00
 
 havok/hkBvTreeStreamAgent.cpp:
 	extab       start:0x80006DF4 end:0x80006F1C
@@ -3533,6 +3537,9 @@ havok/hkConvexListAgent.cpp:
 	extab       start:0x8000707C end:0x800073B0
 	extabindex  start:0x8000A210 end:0x8000A3F0
 	.text       start:0x802AEE5C end:0x802B1938
+	.rodata     start:0x8040FC48 end:0x8040FCA8
+	.data       start:0x80486A30 end:0x80486B28
+	.sdata2     start:0x805A3F18 end:0x805A3F38
 
 havok/hkGskBaseAgent.cpp:
 	extab       start:0x800073B0 end:0x800073FC
@@ -3543,6 +3550,9 @@ havok/hkGskfAgent.cpp:
 	extab       start:0x800073FC end:0x80007444
 	extabindex  start:0x8000A444 end:0x8000A480
 	.text       start:0x802B2870 end:0x802B3694
+	.rodata     start:0x8040FCD0 end:0x8040FCF0
+	.data       start:0x80486B68 end:0x80486BA8
+	.sdata2     start:0x805A3F40 end:0x805A3F48
 
 havok/hkPredGskfAgent.cpp:
 	extab       start:0x80007444 end:0x8000747C
@@ -3580,6 +3590,8 @@ havok/hkListAgent.cpp:
 	extab       start:0x80007664 end:0x80007704
 	extabindex  start:0x8000A5D0 end:0x8000A648
 	.text       start:0x802B85EC end:0x802B8E78
+	.rodata     start:0x8040FEB8 end:0x8040FED0
+	.data       start:0x80486CE8 end:0x80486D28
 
 havok/hkMultiRayConvexAgent.cpp:
 	extab       start:0x80007704 end:0x80007854
@@ -3611,14 +3623,14 @@ havok/hkShapeCollectionAgent.cpp:
 	.text       start:0x802C0A38 end:0x802C23B8
 
 havok/hkSphereBoxAgent.cpp:
-	extab       start:0x80007D00 end:0x80007DD8
-	extabindex  start:0x8000AA68 end:0x8000AB1C
-	.text       start:0x802C23B8 end:0x802C3E88
+	extab       start:0x80007D00 end:0x80007DE0
+	extabindex  start:0x8000AA68 end:0x8000AB28
+	.text       start:0x802C23B8 end:0x802C3EE4
 
 havok/hkSphereCapsuleAgent.cpp:
-	extab       start:0x80007DD8 end:0x80007EC0
-	extabindex  start:0x8000AB1C end:0x8000ABE8
-	.text       start:0x802C3E88 end:0x802C6490
+	extab       start:0x80007DE0 end:0x80007EC0
+	extabindex  start:0x8000AB28 end:0x8000ABE8
+	.text       start:0x802C3EE4 end:0x802C6490
 
 havok/hkSphereSphereAgent.cpp:
 	extab       start:0x80007EC0 end:0x80007F00
@@ -4278,9 +4290,19 @@ havok/hkCapsuleTriangleAgent3.cpp:
 	.text       start:0x802FB894 end:0x802FC6AC
 
 havok/hkAgent1nMachine.cpp:
-	extab       start:0x800086AC end:0x8000870C
-	extabindex  start:0x8000B554 end:0x8000B5E4
-	.text       start:0x802FC6AC end:0x802FEDA0
+	extab       start:0x800086AC end:0x800086F4
+	extabindex  start:0x8000B554 end:0x8000B5C0
+	.text       start:0x802FC6AC end:0x802FEA60
+	.rodata     start:0x80414150 end:0x80414180
+	.data       start:0x804887D8 end:0x804887F8
+	.sdata2     start:0x805A4560 end:0x805A4590
+
+havok/hkAgentMachineUtil.cpp:
+	extab       start:0x800086F4 end:0x8000870C
+	extabindex  start:0x8000B5C0 end:0x8000B5E4
+	.text       start:0x802FEA60 end:0x802FEDA0
+	.rodata     start:0x80414180 end:0x80414198
+	.data       start:0x804887F8 end:0x80488830
 
 havok/hkAgentNnMachine.cpp:
 	extab       start:0x8000870C end:0x80008754
@@ -4300,11 +4322,15 @@ havok/hkPredGskAgent3.cpp:
 	extab       start:0x8000875C end:0x80008794
 	extabindex  start:0x8000B65C end:0x8000B6B0
 	.text       start:0x803007FC end:0x803020E0
+	.rodata     start:0x804141F0 end:0x80414230
+	.sdata2     start:0x805A45A8 end:0x805A45B0
 
 havok/hkPredGskCylinderAgent3.cpp:
 	extab       start:0x80008794 end:0x800087D4
 	extabindex  start:0x8000B6B0 end:0x8000B6F8
 	.text       start:0x803020E0 end:0x80302C78
+	.rodata     start:0x80414230 end:0x80414270
+	.sdata2     start:0x805A45B0 end:0x805A45C0
 
 havok/hkBoxBoxCollisionDetection.cpp:
 	extab       start:0x800087D4 end:0x80008864
@@ -4670,6 +4696,7 @@ DWC/dwcinit.c:
 
 DWC/dwcmemfunc.c:
 	.text       start:0x80335384 end:0x80335630
+	.sbss       start:0x805A0F58 end:0x805A0F60
 
 DWC/dwcreport.c:
 	.text       start:0x80335630 end:0x80335988
@@ -5251,19 +5278,19 @@ RVL_SDK/rfl/rfl_unk_803CE640.c:
 	.sbss2      start:0x805A5150 end:0x805A5154
 
 RVL_SDK/rfl/rfl_model.c:
-	extab       start:0x8000936C end:0x800093B4
-	extabindex  start:0x8000C2BC end:0x8000C328
-	.text       start:0x803D0108 end:0x803D18A8
+	extab       start:0x8000936C end:0x800093C4
+	extabindex  start:0x8000C2BC end:0x8000C340
+	.text       start:0x803D0108 end:0x803D1FAC
 	.rodata     start:0x8041AD18 end:0x8041AE00
-	.sdata2     start:0x805A49F0 end:0x805A4A28
+	.data       start:0x80492FC8 end:0x80492FD8
+	.sdata2     start:0x805A49F0 end:0x805A4A30
 
 RVL_SDK/rfl/rfl_maketex.c:
-	extab       start:0x800093B4 end:0x80009404
-	extabindex  start:0x8000C328 end:0x8000C3A0
-	.text       start:0x803D18A8 end:0x803D4848
+	extab       start:0x800093C4 end:0x80009404
+	extabindex  start:0x8000C340 end:0x8000C3A0
+	.text       start:0x803D1FAC end:0x803D4848
 	.rodata     start:0x8041AE00 end:0x8041AEC0
-	.data       start:0x80492FC8 end:0x80492FD8
-	.sdata2     start:0x805A4A28 end:0x805A4AF0
+	.sdata2     start:0x805A4A30 end:0x805A4AF0
 
 RVL_SDK/rfl/rfl_database.c:
 	extab       start:0x80009404 end:0x80009494
@@ -5303,8 +5330,17 @@ FAT/pf_entry.c:
 	.sdata2     start:0x805A4AF0 end:0x805A4AF8
 
 FAT/pf_fat.c:
-	.text       start:0x803DF760 end:0x803E3610
+	.text       start:0x803DF760 end:0x803E2468
 	.rodata     start:0x8041B0E0 end:0x8041B120
+
+FAT/pf_fat12.c:
+	.text       start:0x803E2468 end:0x803E2CDC
+
+FAT/pf_fat16.c:
+	.text       start:0x803E2CDC end:0x803E3120
+
+FAT/pf_fat32.c:
+	.text       start:0x803E3120 end:0x803E3610
 
 FAT/pf_file.c:
 	.text       start:0x803E3610 end:0x803E5F58

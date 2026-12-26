@@ -6,7 +6,7 @@
 class gfReturnStatusCallback {
 public:
     gfReturnStatusCallback* m_next;
-#ifdef MU_NAME_CPP
+#if defined(MU_NAME_CPP) || defined(GM_SYSSAVE_TASK_CPP)
     gfReturnStatusCallback() : m_next(NULL) {}
 #endif
 #ifdef GF_HOMEMENU_CPP

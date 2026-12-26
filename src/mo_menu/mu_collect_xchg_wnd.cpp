@@ -153,11 +153,11 @@ struct SwitchObject {
 };
 
 extern "C" {
-void fn_80153488(void*);
-void fn_80153498(void*, int);
-int fn_80153504(void*, int);
-void fn_80153610(void*, void*, u64, int, int, int);
-int fn_80153810(void*);
+void __ct__10nteSectionFv(void*);
+void __dt__10nteSectionFv(void*, int);
+int setSection__10nteSectionFP14nteSectionData(void*, int);
+void createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(void*, void*, u64, int, int, int);
+int getData__10nteSectionFv(void*);
 SwitchObject* extractData__10nteSectionFQ25Heaps8HeapType(void*, int);
 int getStateType__10nteSectionFv(void*);
 u64 getCreated__10nteSectionFv(void*);
@@ -178,19 +178,19 @@ extern "C" void* makeAttachData__20muCollectXchgWndTaskFv(void*, s16* outId, int
     s16 id;
     int size;
 
-    fn_80153488(source);
-    fn_80153488(target);
+    __ct__10nteSectionFv(source);
+    __ct__10nteSectionFv(target);
     __ct__7nteFileFQ25Heaps8HeapType(writer, 0x2B);
-    if (fn_80153504(source, *(int*)((char*)input + 0xE4)) == 0) {
+    if (setSection__10nteSectionFP14nteSectionData(source, *(int*)((char*)input + 0xE4)) == 0) {
         __dt__7nteFileFv(writer, -1);
-        fn_80153498(target, -1);
-        fn_80153498(source, -1);
+        __dt__10nteSectionFv(target, -1);
+        __dt__10nteSectionFv(source, -1);
         return 0;
     }
     if (getStateType__10nteSectionFv(source) != 0 && getStateType__10nteSectionFv(source) != 1) {
         __dt__7nteFileFv(writer, -1);
-        fn_80153498(target, -1);
-        fn_80153498(source, -1);
+        __dt__10nteSectionFv(target, -1);
+        __dt__10nteSectionFv(source, -1);
         return 0;
     }
     object = extractData__10nteSectionFQ25Heaps8HeapType(source, 0x2B);
@@ -223,12 +223,12 @@ extern "C" void* makeAttachData__20muCollectXchgWndTaskFv(void*, s16* outId, int
         input = (void*)3;
         break;
     }
-    fn_80153610(target, object, getCreated__10nteSectionFv(source), 0x2B, 1, 0);
+    createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(target, object, getCreated__10nteSectionFv(source), 0x2B, 1, 0);
     id = fn_8014E708(getSize__10nteSectionFv(target));
     if (object != 0) {
         object->destroy(1);
     }
-    addSection__7nteFileFP14nteSectionData(writer, fn_80153810(target));
+    addSection__7nteFileFP14nteSectionData(writer, getData__10nteSectionFv(target));
     size = getDataFileSize__7nteFileFv(writer);
     object = (SwitchObject*)gfHeapManager::alloc((Heaps::HeapType)0x2B, size, 0x20);
     makeFile__7nteFileFPUc(writer, object);
@@ -236,8 +236,8 @@ extern "C" void* makeAttachData__20muCollectXchgWndTaskFv(void*, s16* outId, int
     *outSize = size;
     *outType = input;
     __dt__7nteFileFv(writer, -1);
-    fn_80153498(target, -1);
-    fn_80153498(source, -1);
+    __dt__10nteSectionFv(target, -1);
+    __dt__10nteSectionFv(source, -1);
     return object;
 }
 }

@@ -43,10 +43,6 @@ bool tyFigListDataManager::isLoadFinish() {
     return true;
 }
 
-// NONMATCHING
-// Can get closer to a match by initializing the pointers to
-// "m_bySeries-2" and "m_byKind-2", then adding back the 2 when
-// dereferencing, but this would still result in UB
 void tyFigListDataManager::setData(void* fileBuf, u32 fileSz) {
     utRelocate object(reinterpret_cast<u8*>(fileBuf), fileSz);
     m_data = static_cast<tyFigListData*>(object.getPublicAddress("tyDataList"));
@@ -55,20 +51,22 @@ void tyFigListDataManager::setData(void* fileBuf, u32 fileSz) {
         m_count++;
     }
 
-    u32* bySeries = m_bySeries;
+    u32 n = 0;
     for (u32 i = 0; i < 22; i++) {
         for (u32 j = 0; j < m_count; j++) {
             if (i == m_data[j].series) {
-                *bySeries++ = j;
+                m_bySeries[n] = j;
+                n++;
             }
         }
     }
 
-    u32* byKind = m_byKind;
+    n = 0;
     for (u32 i = 23; i < 33; i++) {
         for (u32 j = 0; j < m_count; j++) {
             if (i == m_data[j].kind) {
-                *byKind++ = j;
+                m_byKind[n] = j;
+                n++;
             }
         }
     }

@@ -307,7 +307,7 @@ void DWCi_GT2ConnectAttemptCallback(void* socket, void* conn, u32 ip, u16 port, 
 void DWCi_GT2ConnectedCallback(void* conn, int result, const char* msg, int msgLen);
 void DWCi_MatchGPRecvBuddyMsgCallback(int connection, u32 profileId, u8* message);
 void DWCi_StopMatching(DWCErrorType error, int errorCode);
-void fn_80341454(void);
+void DWCi_ClearQR2Key(void);
 void DWCi_ProcessMatchSynPacket(u8 aid, int type, u8* data);
 int DWCi_ProcessMatchClosing(int error, int errorCode);
 void DWCi_ProcessMatchSCClosing(int clientPid);
@@ -1752,7 +1752,7 @@ void DWCi_StopMatching(DWCErrorType error, int errorCode) {
     DWCi_CloseMatching();
 }
 
-void fn_80341454(void) {
+void DWCi_ClearQR2Key(void) {
     if (lbl_805A0FA8->unk15 != 2) {
         lbl_805A0FA8->_14 = 0;
         lbl_805A0FA8->unk18 = 0;

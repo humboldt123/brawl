@@ -1,3 +1,7 @@
+// BYTES: setTeam expands the presenter's notify function in place; there the unit ID is read through its accessor.
+#define SO_EVENT_PRESENTER_UNIT_ID_ACCESSOR
+#define SO_EVENT_OBSERVER_MANAGE_S16
+#define SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS // BYTES: the observer base's vtable is the last one of the unit
 #include <ac/ac_anim_cmd_impl.h>
 #include <gf/gf_task.h>
 #include <so/collision/so_collision_manager.h>
@@ -9,10 +13,17 @@
 #include <so/stageobject.h>
 #include <so/team/so_team_module_impl.h>
 
-// MATCH-ONLY: the team module implementation unit expands the empty interface destructor in place.
+// BYTES: this unit expands the empty interface destructor in place.
 inline soTeamModule::~soTeamModule() { }
 
-// TODO: May be generalizable beyond this file
+inline void soTeamEventPresenter::notifyChangeTeam(s32 newTeam, s32 prevTeam, u32 taskId) {
+    soInstanceManagerFullProperty<soTeamEventObserver*>* list = getObserverList();
+    for (s32 i = 0; i < (s32)list->size(); i++) {
+        list->atIndex(i)->notifyEventChangeTeam(newTeam, prevTeam, taskId);
+    }
+}
+
+// The manage ID that the module's animation command observer registers with; -1 when the description asks for none.
 static inline s16 getEventManageId(soModuleAccesser* accsr, void* regDesc) {
     soEventObserverRegistrationDesc* desc = static_cast<soEventObserverRegistrationDesc*>(regDesc);
     bool check = desc->checkAnimCmd();
@@ -42,21 +53,13 @@ soTeamModuleImpl::soTeamModuleImpl(soTeam* team,
 
 soTeamModuleImpl::~soTeamModuleImpl() { }
 
-// NONMATCHING regswaps
 void soTeamModuleImpl::setTeam(s32 team, bool notify) {
-    s32 i;
-    s32 tid;
-    s32 currTeam;
-    soInstanceManagerFullProperty<soTeamEventObserver*>* list;
     if (team != m_team->getNo()) {
-        currTeam = m_team->getNo();
+        s32 prevTeam = m_team->getNo();
         m_team->setNo(team);
         m_indirectTeam->setNo(team);
         if (notify == true) {
-            tid = m_moduleAccsr->m_stageObject->getTaskId();
-            list = m_eventPresenter.getObserverList();
-            for (i = 0; i < list->size(); i++)
-                list->atIndex(i)->notifyEventChangeTeam(team, currTeam, tid);
+            m_eventPresenter.notifyChangeTeam(team, prevTeam, m_moduleAccsr->m_stageObject->getTaskId());
         }
     }
 }
@@ -108,14 +111,13 @@ void soTeamModuleImpl::activate() {
     if (m_eventPresenter.m_enableOwnerEvent == true) {
         m_eventPresenter.setManageId(soCollisionManager::get()->getEventManageModule().getManageId());
         if (soTeamEventObserver::getObserverId() == -1) {
-            s16 mid = soCollisionManager::get()->getEventManageModule().getManageId();
-            soTeamEventObserver::addObserverSub(mid, *this, -1);
+            soTeamEventObserver::addObserverSubS16(soCollisionManager::get()->getEventManageModule().getManageId(), *this, -1);
         }
     }
 }
 
 void soTeamEventObserver::addObserver(s16 manageId, s8 p2) {
-    addObserverSub(manageId, *this, p2);
+    addObserverSubS16(manageId, *this, p2);
 }
 
 void soTeamModuleImpl::deactivate() {
@@ -180,7 +182,7 @@ bool soTeamModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* acc
     return false;
 }
 
-// TODO name constant
+// 34 is the animation command group of the team commands.
 bool soTeamModuleImpl::isObserv(char p1) {
     return p1 == 34;
 }

@@ -3096,7 +3096,7 @@ void muStageEditUI::calcSave() {
                 data->m_unk18 = m_bgm->m_playId;
                 Message::utf8to16((wchar_t*)&data->m_unk1A[2], m_name);
                 Message::utf8to16((wchar_t*)data->m_unk2470, m_comment);
-                memcpy(unkC4750->unkC + 0xA, data->m_unk2470, 0x28);
+                memcpy(unkC4750->m_data + 0xA, data->m_unk2470, 0x28);
                 unkC4750->setData(data, 0x2470);
                 unkC4748 = IfSnapSaveTask::create(&unk7D698, &unk7D6A0, unkC4658, unkC474C, 0x1E, unkC4750, m_thumbnailData, Heaps::HeapType(0x2A),
                                                   Heaps::HeapType(0x2B), Heaps::HeapType(0xFF));

@@ -2,6 +2,7 @@
 
 #include <havok/hkBase.h>
 
+struct hkContactPoint;
 struct hkConvexShape;
 struct hkTransform;
 
@@ -18,6 +19,7 @@ struct hkGskCache {
     // Turns the cache to the swapped body order (inlined into the symmetric processCollision wrappers).
     // BYTES: the image swaps unkA/unkB first and one temporary serves both byte swaps.
     void flip() {
+        u16 id;
         s8 t = unkA;
         unkA = unkB;
         unkB = t;
@@ -25,7 +27,7 @@ struct hkGskCache {
         m_dimA = m_dimB;
         m_dimB = t;
         int last = m_dimA + m_dimB - 1;
-        u16 id = m_vertices[0];
+        id = m_vertices[0];
         m_vertices[0] = m_vertices[last];
         m_vertices[last] = id;
         if ((m_dimA & m_dimB) == 2) {
@@ -45,3 +47,8 @@ struct hkGskCache {
     void operator=(const hkGskCache& other);
 #endif
 };
+
+// The penetration depth of shape A against several shapes B at once (aTb: B in A's frame), one contact point per
+// shape B in world space (map name hkCalcMultiPenetrationDepth). HYPOTHESIS: the parameter names.
+int hkCalcMultiPenetrationDepth(const hkTransform& transform, const hkConvexShape* shapeA, const hkConvexShape** shapesB,
+                                int numShapes, const hkTransform& aTb, hkContactPoint** outs);

@@ -32,6 +32,37 @@ struct nteGlobalDataLayout {
 };
 static_assert(sizeof(nteGlobalDataLayout) == 0x88, "Class is wrong size!");
 
+// HYPOTHESIS: the part of the upload settings that a distributed setting file replaces; roles from
+// nteWatching::_judgeUpload, its report strings and nteUpdateEvaluator. Rates are percentages compared with randi(99).
+struct nteUploadRates {
+    u8 m_uploadRepeatedly;   // 0x00 0: only upload once (nteGlobal::getULCount)
+    u8 m_checkCharaStage;    // 0x01 0: ignore the character and stage masks
+    u8 m_serverLoadRate;     // 0x02
+    u8 m_overlapRate[3];     // 0x03 two, three or four players with the same character
+    u8 m_teamRate;           // 0x06
+    u8 m_players4Rate[4];    // 0x07 four players: 4, 3, 2, 1 humans
+    u8 m_players3Rate[3];    // 0x0B three players: 3, 2, 1 humans
+    u8 m_players2Rate[2];    // 0x0E two players: 2, 1 humans
+    s8 m_winCorrect[11];     // 0x10 correction for the winner's win count against the average: >200%, <=200% .. <=20%
+    u8 m_hitThreshold[4];    // 0x1B human average thresholds for the +100/+75/+50/+25 rates
+    s8 m_damageRate[9];      // 0x1F by the time since the last damage
+    s8 m_beatRate[8];        // 0x28 by the time since the last KO
+    s8 m_twoPlayerBonus[4];  // 0x30 two-player bonus by the same thresholds
+    s8 m_noDamagePenalty;    // 0x34 a player took no damage
+    s8 m_bigDamageRate;      // 0x35 a player took m_bigDamage or more within ten seconds
+    u8 m_bigDamage;          // 0x36
+};
+static_assert(sizeof(nteUploadRates) == 0x37, "Class is wrong size!");
+
+// HYPOTHESIS: the upload settings block nteGlobal::getUploadSetting returns (nteGlobalDataLayout from 0x2F on).
+struct nteUploadSetting {
+    u8 m_sizeLimit;
+    u8 m_charaMask[8];       // 0x01 big-endian bit set of the character kinds that may be uploaded
+    u8 m_stageMask[8];       // 0x09 big-endian bit set of the stage kinds that may be uploaded
+    nteUploadRates m_rates;  // 0x11
+};
+static_assert(sizeof(nteUploadSetting) == 0x48, "Class is wrong size!");
+
 // HYPOTHESIS: local type/field names for the 0x20-byte block that GameGlobal::create
 // allocates at GameGlobal+0x38.
 struct nteGlobalUnk38 {

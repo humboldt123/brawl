@@ -12,39 +12,22 @@ ipNetworkProducer* ipNetworkProducer::getInstance() {
     return g_ipNetworkProducer;
 }
 
-// NONMATCHING regswaps
 void ipNetworkProducer::networkInCallback(const u16* p1) {
     if (!g_ipNetworkProducer) {
         g_ipNetworkProducer = new (Heaps::SystemFW) ipNetworkProducer(true);
     }
-    ipNetworkProducer* ip = g_ipNetworkProducer;
-    u8* r7 = reinterpret_cast<u8*>(ip);
-    u8 r6 = 0;
-    if (ip->unk0) {
-        r6 = r7[ip->unk0] + 1;
-    }
-    if (r6 >= 1) {
-        r6 = 0;
-    }
-
-    r7[ip->unk0 + 1] = r6;
-    UnkIpNetworkMsg* r5 = &ip->unk2 + r6;
-    for (s32 i = 0; i < 8; i++) {
-        r5->unk0[i] = p1[i];
-    }
-
-    ip->unk0++;
+    g_ipNetworkProducer->push(*reinterpret_cast<const UnkIpNetworkMsg*>(p1));
 }
 
 UnkIpNetworkMsg* ipNetworkProducer::front() {
-    return &unk2 + unk1;
+    return &m_data[m_index[0]];
 }
 
 void ipNetworkProducer::pop() {
-    unk0--;
+    m_count--;
 }
 
 void ipNetworkProducer::clear() {
-    unk0 = 0;
-    unk1 = 0xFF;
+    m_count = 0;
+    m_index[0] = 0xFF;
 }

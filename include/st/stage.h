@@ -500,7 +500,7 @@ public:
     virtual void getZonePos(Vec3f* pos);
     virtual float getMagmaHeight();   // TODO
     virtual float getAcidHeight();    // TODO
-    virtual u8 getIteamDropStatus();
+    virtual BOOL getIteamDropStatus();
 #ifdef ST_ADVENTURE2_IMPL
     virtual bool createWind2ndOnly() { return false; }
     virtual grGimmickWindData2nd* getWind2ndOnlyData() { return NULL; }

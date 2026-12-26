@@ -31,9 +31,6 @@
 #include <ph/ph_actor.h>
 #include <snd/snd_system.h>
 
-extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 // The setter of the world's collision filter (as declared in ph_Interface.cpp).
 extern "C" void fn_802EFD3C(hkWorld* world, hkCollisionFilter* filter, hkBool runUpdate, int updateMode, int collectionMode);
 
@@ -628,7 +625,7 @@ void csCoin::makeNewCoin() {
     coins = shooter->m_coins;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
     u32 size;
-    m_scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, shooter->m_coinResMdl, 0, 1, fn_801B0A28);
+    m_scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, shooter->m_coinResMdl, 0, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     g_gfSceneRoot->add(gfSceneRoot::Layer_Ground, m_scnMdl);
     m_rigidBody = coins[0]->m_rigidBody->clone();
     coins[0]->m_rigidBody->m_world->addEntity(m_rigidBody, 1);

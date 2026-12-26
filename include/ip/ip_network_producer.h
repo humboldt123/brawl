@@ -11,17 +11,30 @@ struct UnkIpNetworkMsg {
 
 // This class has a 2-byte header followed by some record, likely encoding
 // controller inputs
-// byte 0: size
-// byte 1: "front" index
 // TODO: relationship to ipPadStatus and/or ipPadButton?
 class ipNetworkProducer {
     friend class stOperatorNetworkMelee;
-    u8 unk0;
-    u8 unk1;
-    UnkIpNetworkMsg unk2;
+    u8 m_count;
+    u8 m_index[1]; // queue position -> slot in m_data, 0xFF when empty
+    UnkIpNetworkMsg m_data[1];
 
 public:
-    u8 getCount() const { return unk0; }
+    u8 getCount() const { return m_count; }
+
+    // Appends a record in the slot after the last used one (the ring holds one record).
+    void push(const UnkIpNetworkMsg& msg) {
+        u8 slot = 0;
+        if (m_count) {
+            slot = m_index[m_count - 1] + 1;
+        }
+        if (slot >= 1) {
+            slot = 0;
+        }
+        m_index[m_count] = slot;
+        m_data[slot] = msg;
+        m_count++;
+    }
+
     // Note: The 2nd constructor is a hack to satisfy 3 requirements for a
     // full match:
     // 1. getInstance does not inline ntSetConsumedDataCallback

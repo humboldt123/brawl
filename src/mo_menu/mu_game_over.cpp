@@ -29,7 +29,7 @@ struct muGameOverModel {
     u8 m_priority;
 };
 
-// The status of the pad as the words that the original copies (MATCH-ONLY: a struct copy of gfPadStatus uses float moves).
+// The status of the pad as the words that the original copies (a struct copy of gfPadStatus would use float moves).
 struct muGameOverPadCopy {
     u32 m_words[16];
 };
@@ -236,8 +236,10 @@ int muGameOverTask::mainStepLoadingMain(muGameOverTask* task) {
     scGameover* scene = dynamic_cast<scGameover*>(gfSceneManager::getInstance()->m_currentScene);
     nw4r::g3d::ScnGroup* root = scene->getScnRoot();
     root->Insert(root->sceneItemsCount, reinterpret_cast<nw4r::g3d::ScnObj*>(scnMdl));
-    task->m_msg->printf(0, "%d", clampDigits(task->m_score, 8));
-    task->m_msg->printf(1, "%d", clampDigits(task->m_coins, 4));
+    int score = task->m_score;
+    task->m_msg->printf(0, "%d", clampDigits(score, 8));
+    int coins = task->m_coins;
+    task->m_msg->printf(1, "%d", clampDigits(coins, 4));
     task->m_msg->printf(2, "%d", clampDigits(-task->m_cost, 3));
     if (task->m_cost > task->m_coins || task->m_noContinue != 0) {
         return Step_GameOverStart;
@@ -299,7 +301,7 @@ void muGameOverTask::mainStepContinueInit(muGameOverTask* task) {
     task->m_coinsAfter = task->m_coins - task->m_cost;
     int coinDiff = task->m_coinsAfter - task->m_coins;
     task->m_coinStep = coinDiff / 0x78;
-    // MATCH-ONLY: the original tests m_coinStep twice before the sign check (two bne to the same join); one test leaves out an instruction.
+    // The step is tested twice before the sign check, as in the original.
     if (task->m_coinStep == 0 && task->m_coinStep == 0) {
         if (coinDiff > 0) {
             task->m_coinStep = 1;

@@ -37,13 +37,9 @@ struct ChrAnmResult {
 };
 extern "C" void GetScale__Q34nw4r3g3d12ChrAnmResultCFPQ34nw4r4math4VEC3(const ChrAnmResult* res, Vec3f* out);
 
-nw4r::g3d::ResTexObjData* CopiedMatAccess_GetResTexObj(nw4r::g3d::ScnMdl::CopiedMatAccess* access, bool sync);
 extern "C" void GXGetTexObjAll(const GXTexObj* obj, void** image, u16* w, u16* h, GXTexFmt* fmt, GXTexWrapMode* wrapS, GXTexWrapMode* wrapT, GXBool* mipmap);
 
 extern "C" {
-nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 }
 
 extern "C" {
@@ -245,7 +241,7 @@ MuObject::MuObject(nw4r::g3d::ResFile* modelSource, const char* modelNode, int d
         flags = 0;
     }
     u32 size;
-    scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags, 1, fn_801B0A28);
+    scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     if (drawPriority != 0) {
         scnMdl->SetPriorityDrawOpa(drawPriority);
         scnMdl->SetPriorityDrawXlu(drawPriority);
@@ -286,7 +282,7 @@ MuObject::MuObject(nw4r::g3d::ResFile* modelSource, int node, int drawPriority, 
         flags = 0;
     }
     u32 size;
-    scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags, 1, fn_801B0A28);
+    scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     if (drawPriority != 0) {
         scnMdl->SetPriorityDrawOpa(drawPriority);
         scnMdl->SetPriorityDrawXlu(drawPriority);
@@ -396,7 +392,7 @@ void MuObject::initFromFile(const char* path, int drawPriority, int node, nw4r::
     m_resMdl = m_resFile.GetResMdl(static_cast<u32>(node));
     u32 flags = getScnMdlBufferFlags(&m_resFile);
     u32 size;
-    nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags | 0x10b, 1, fn_801B0A28);
+    nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags | 0x10b, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     if (drawPriority != 0) {
         scnMdl->SetPriorityDrawOpa(drawPriority);
         scnMdl->SetPriorityDrawXlu(drawPriority);
@@ -415,7 +411,7 @@ void MuObject::initFromObject(MuObject* src, int drawPriority, int node, Heaps::
     m_resMdl = src->m_resMdl;
     u32 flags = getScnMdlBufferFlags(&m_resFile);
     u32 size;
-    nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags | 0x10b, 1, fn_801B0A28);
+    nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, m_resMdl, flags | 0x10b, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     if (drawPriority != 0) {
         scnMdl->SetPriorityDrawOpa(drawPriority);
         scnMdl->SetPriorityDrawXlu(drawPriority);
@@ -1232,7 +1228,7 @@ void MuObject::changeMaterialTex(const char* matName, GXTexObj* srcObj) {
     GXTexFmt fmt;
     GXTexWrapMode wrapS;
     GXTexWrapMode wrapT;
-    nw4r::g3d::ResTexObj texObj(CopiedMatAccess_GetResTexObj(&access, false));
+    nw4r::g3d::ResTexObj texObj(access.GetResTexObj(false));
     u16 width;
     u16 height;
     GXBool mipmap;
@@ -1245,7 +1241,7 @@ void MuObject::changeMaterialTex(const char* matName, void* image, u16 width, u1
     nw4r::g3d::ResTexObj texObj(NULL);
     u32 matId = m_resMdl.GetResMat(matName)->m_id;
     nw4r::g3d::ScnMdl::CopiedMatAccess access(m_scnMdl, matId);
-    texObj = nw4r::g3d::ResTexObj(CopiedMatAccess_GetResTexObj(&access, false));
+    texObj = nw4r::g3d::ResTexObj(access.GetResTexObj(false));
     GXTexObj* obj = texObj.GetTexObj(GX_TEXMAP0);
     GXInitTexObj(obj, image, width, height, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, false);
     GXLoadTexObj(obj, GX_TEXMAP0);
@@ -1262,7 +1258,7 @@ void MuObject::changeMaterialTex(const char* matName, int texIndex, nw4r::g3d::R
 void MuObject::changeMaterialTex(u32 matId, const char* texName, nw4r::g3d::ResFile* texFile) {
     nw4r::g3d::ScnMdl::CopiedMatAccess access(m_scnMdl, matId);
     nw4r::g3d::ResTex tex;
-    nw4r::g3d::ResTexObj texObj(CopiedMatAccess_GetResTexObj(&access, false));
+    nw4r::g3d::ResTexObj texObj(access.GetResTexObj(false));
     GXTexObj* obj = texObj.GetTexObj(GX_TEXMAP0);
     tex = nw4r::g3d::ResTex(NULL);
     GXTexWrapMode wrapS;
@@ -1289,7 +1285,7 @@ void MuObject::changeMaterialTex(u32 matId, const char* texName, nw4r::g3d::ResF
         GXInitTexObjCI(obj, image, width, height, static_cast<GXTexFmt>(fmt), GX_CLAMP, GX_CLAMP, mipmap, 0);
         GXLoadTexObj(obj, GX_TEXMAP0);
         GetResTlutObj__Q44nw4r3g3d6ScnMdl15CopiedMatAccessFb(&access, false);
-        CopiedMatAccess_GetResTexObj(&access, false);
+        access.GetResTexObj(false);
     } else {
         GXBool mipmap;
         f32 maxLod;
@@ -1302,7 +1298,7 @@ void MuObject::changeMaterialTex(u32 matId, const char* texName, nw4r::g3d::ResF
         wrapS = GXGetTexObjWrapS(obj);
         wrapT = GXGetTexObjWrapT(obj);
         GXInitTexObj(obj, image, width, height, fmt, wrapS, wrapT, mipmap);
-        CopiedMatAccess_GetResTexObj(&access, false);
+        access.GetResTexObj(false);
     }
 }
 

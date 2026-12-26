@@ -208,7 +208,7 @@ public:
     virtual void createObj();
     virtual void update(float deltaFrame);
     virtual bool isEnd();
-    virtual u8 getIteamDropStatus();
+    virtual BOOL getIteamDropStatus();
     virtual void* getMadeinAiData();
     virtual bool isBamperVector();
     virtual int getBgmID();

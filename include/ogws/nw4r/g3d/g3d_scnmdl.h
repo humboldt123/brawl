@@ -165,13 +165,13 @@ protected:
     void ScnMdl_G3DPROC_DRAW_OPA(u32 param, void* pInfo);
     void ScnMdl_G3DPROC_DRAW_XLU(u32 param, void* pInfo);
 
-private:
+protected:
     enum VisBufferFlag {
         VISBUFFER_DIRTY = (1 << 0),
         VISBUFFER_NOT_REFRESH_NEEDED = (1 << 1),
     };
 
-private:
+protected:
     bool IsVisBufferDirty() const {
         return mFlagVisBuffer & VISBUFFER_DIRTY;
     }
@@ -189,7 +189,7 @@ private:
         mpMatBufferDirtyFlag[idx] |= option;
     }
 
-private:
+protected:
     AnmObjShp* mpAnmObjShp;             // at 0x138
     u32 mFlagVisBuffer;                 // at 0x13C
     u32* mpMatBufferDirtyFlag;          // at 0x140

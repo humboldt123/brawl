@@ -28,7 +28,7 @@ void soCollisionShieldPart::reset(newCollision* collision) {
     m_isActive = 0;
 }
 
-void soCollisionShieldPart::setData(soCollisionShieldData* data) {
+void soCollisionShieldPart::setData(soCollisionShieldData* __restrict data) {
     m_data = *data;
 }
 

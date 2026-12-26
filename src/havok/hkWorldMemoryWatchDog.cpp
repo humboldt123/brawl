@@ -68,9 +68,11 @@ void hkDefaultWorldMaintenanceMgr::performMaintenance(hkWorld* world, hkStepInfo
         newStep.m_deltaTime = deltaTime;
         newStep.m_invDeltaTime = 1.0f / deltaTime;
         hkReal warpDeltaTime = newStep.m_startTime - stepInfo.m_startTime;
-        world->m_simulation->m_unk10 = warpDeltaTime + world->m_simulation->m_unk10;
+        hkReal currentTime = world->m_simulation->m_unk10;
+        world->m_simulation->m_unk10 = warpDeltaTime + currentTime;
         world->m_simulation->m_unk14 = newStep.m_startTime;
-        if (world->m_simulation->m_unk1C != -1.0f) {
+        hkReal frameEndTime = world->m_simulation->m_unk1C;
+        if (frameEndTime != -1.0f) {
             world->m_simulation->m_unk1C = warpDeltaTime + world->m_simulation->m_unk1C;
         }
         warpIslands(world, warpDeltaTime, stepInfo, newStep);

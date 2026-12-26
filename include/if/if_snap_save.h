@@ -19,52 +19,57 @@ namespace nw4r { namespace g3d { class ResFile; class ScnGroup; } }
 
 // muCollection (the collection task) and muCollectionDrive (its FileInfo) are in mu/mu_collection.h.
 
-// HYPOTHESIS: the common base of the data objects of nt_etc_file.o (photo, replay, stage and setting): a virtual
-// destructor after eight bytes of data.
+// HYPOTHESIS: the common base of the data objects of nt_etc_file.o (photo, replay, stage and setting): eight bytes of
+// data, then the vtable (destructor, getBuffer, getBufferSize). The method names are from the map, this class name is not.
 class nteFileDataPhotoBase {
 public:
-    u32 unk0;
-    Heaps::HeapType unk4;
+    u32 m_type; // 0x00 the data type of the section: 0 setting, 1 photo, 2 replay, 3 stage
+    Heaps::HeapType m_heap;
     virtual ~nteFileDataPhotoBase() { }
+    virtual void* getBuffer() = 0;
+    virtual u32 getBufferSize() = 0;
 };
 class nteFileDataPhoto : public nteFileDataPhotoBase {
 public:
+    u8* m_data; // 0x0C a 0x34-byte header, then the payload
+    u32 m_size; // 0x10 size of the payload
+
     nteFileDataPhoto(Heaps::HeapType heap);
     virtual ~nteFileDataPhoto();
+    virtual void* getBuffer() { return m_data; }
+    virtual u32 getBufferSize() { return m_size + 0x34; }
     void setData(void* data, u32 size);
 
     // Replaces the buffer with a copy of a whole data block (0x34-byte header plus payload); used by
     // nteSection::extractData.
     void setBuffer(const void* data, u32 size) {
-        if (unkC_ptr != NULL) {
-            gfHeapManager::free(unkC_ptr);
+        if (m_data != NULL) {
+            gfHeapManager::free(m_data);
         }
-        unkC_ptr = static_cast<u8*>(gfHeapManager::alloc(unk4, size, 32));
-        if (unkC_ptr != NULL) {
-            memcpy(unkC_ptr, data, size);
-            unk10 = size - 0x34;
+        m_data = static_cast<u8*>(gfHeapManager::alloc(m_heap, size, 32));
+        if (m_data != NULL) {
+            memcpy(m_data, data, size);
+            m_size = size - 0x34;
         } else {
-            unk10 = 0;
+            m_size = 0;
         }
     }
-    union {
-        u8 unkC[0x8];
-        struct {
-            u8* unkC_ptr;
-            u32 unk10;
-        };
-    };
 };
 
-// HYPOTHESIS: the save section (nt_etc_file.o); its constructor, destructor and getSize are still fn_.
+// HYPOTHESIS: the save section (nt_etc_file.o): a data block with its header, freed by the destructor if createSection
+// allocated it.
 struct nteSectionData;
 struct nteSection {
     nteSectionData* m_data;
-    u8 unk4;
-    u8 unk5[3];
+    bool m_isOwned;
 
+    nteSection();
+    ~nteSection();
+    bool setSection(nteSectionData* data);
+    bool createSection(nteFileDataPhotoBase* fileData, s64 created, Heaps::HeapType heap, u8 state, void* work);
+    nteSectionData* getData();
     u32 getSize();
-    u8 getDataType();
+    int getDataType();
     u8 getStateType();
     s64 getCreated();
     u64 getWiiId();

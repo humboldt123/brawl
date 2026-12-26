@@ -49,17 +49,19 @@ public:
     IfAdvPause(int arg1, int arg2);
     ~IfAdvPause();
     static IfAdvPause* create(int arg1, int arg2);
+    void startPause();
+    s32 main();
     void exitPause();
     void destroyModel();
     void drawCameraGuide(int visible);
     void createModel(nw4r::g3d::ResFile* resFile1, nw4r::g3d::ResFile* resFile2);
     void createObjResFile(const void* nodeInfo, s32 nodeCount, nw4r::g3d::ResFile* resFile);
-    void photoStepNoneInit();
-    void photoStepCameraMoveInit();
-    s32 photoStepCameraMoveMain();
+    static void photoStepNoneInit(IfAdvPause* pause);
+    static void photoStepCameraMoveInit(IfAdvPause* pause);
+    static s32 photoStepCameraMoveMain(IfAdvPause* pause);
     int topMenuMain(int* out);
-    void photoStepSnapSaveInit();
-    s32 photoStepSnapSaveMain();
+    static void photoStepSnapSaveInit(IfAdvPause* pause);
+    static s32 photoStepSnapSaveMain(IfAdvPause* pause);
 
     // HYPOTHESIS: inline helpers of the unit; the names are not in the map.
     void updateSubMediaState();

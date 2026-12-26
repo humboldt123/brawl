@@ -80,13 +80,6 @@
 // agent's wrappers are called.
 #pragma auto_inline off
 
-// The agent track functions of hkAgent1nMachine.cpp; all act on the 0x30 sub-object.
-extern "C" void fn_802FC824(void* subObject, void* input);
-extern "C" void fn_802FC988(void* subObject, float oldTime, float newTime, void* input);
-extern "C" void fn_802FC6AC(void* subObject, void* pairData, int unk8);
-extern "C" void fn_802FEA54(void* subObject, void* args);
-extern "C" void fn_802FCB14(void* subObject);
-
 // Default convex radius of the convex shapes (Havok's hkConvexShapeDefaultRadius, 0.05).
 extern hkReal hkConvexShapeDefaultRadius;
 
@@ -232,7 +225,7 @@ hkConvexListAgent::hkConvexListAgent(const hkCdBody& bodyA, const hkCdBody& body
         aTb.setMulInverseMul(*(const hkTransform*)bodyA.m_motion, *(const hkTransform*)bodyB.m_motion);
         m_cache.init((const hkConvexShape*)shapeA, (const hkConvexShape*)&shape, aTb);
     }
-    unk2C = -1.0f;
+    m_separatingNormal.w = -1.0f;
     unk18 = -1.0f;
 }
 
@@ -243,31 +236,20 @@ struct SubObjectHead {
     u32 flags;    // 0x08
 };
 
-// Argument block handed to fn_802FEA54 by updateShapeCollectionFilter (lives on the stack there).
-struct FilterArgs {
-    const hkCdBody* a;         // 0x00
-    const hkCdBody* b;         // 0x04
-    u32 bValue;                // 0x08 first word of b
-    hkCollisionInput* d; // 0x0C
-    int unk8;     // 0x10
-};
-
-hkCollisionAgent* hkConvexListAgent::createConvexListAgent(void* a, void* b, void* c, int flag) {
-    if (flag != 0) {
-        return new hkConvexListAgent(*(const hkCdBody*)a, *(const hkCdBody*)b, *(hkCollisionInput*)c,
-                                     (hkContactMgr*)flag);
+hkCollisionAgent* hkConvexListAgent::createConvexListAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    if (contactMgr != 0) {
+        return new hkConvexListAgent(bodyA, bodyB, input, contactMgr);
     }
-    return new hkListAgent(a, b, c, flag);
+    return new hkListAgent(bodyA, bodyB, input, contactMgr);
 }
 
 // The mirror of createConvexListAgent for the list in A: the symmetric agent (or the symmetric list agent when there
 // is no contact manager) with the bodies swapped.
-hkCollisionAgent* hkConvexListAgent::createListConvexAgent(void* a, void* b, void* c, int flag) {
-    if (flag != 0) {
-        return new hkSymmetricAgent_17hkConvexListAgent_(*(const hkCdBody*)b, *(const hkCdBody*)a,
-                                                         *(hkCollisionInput*)c, (hkContactMgr*)flag);
+hkCollisionAgent* hkConvexListAgent::createListConvexAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr) {
+    if (contactMgr != 0) {
+        return new hkSymmetricAgent<hkConvexListAgent>(bodyB, bodyA, input, contactMgr);
     }
-    return new hkSymmetricAgent_11hkListAgent_(b, a, c, flag);
+    return new hkSymmetricAgent<hkListAgent>(bodyB, bodyA, input, contactMgr);
 }
 
 void hkConvexListAgent::registerAgent(void* dispatcher) {
@@ -275,7 +257,7 @@ void hkConvexListAgent::registerAgent(void* dispatcher) {
     convexList.create = (hkAgentFunc)createListConvexAgent;
     convexList.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetPenetrations;
     convexList.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetClosestPoints;
-    convexList.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_17hkConvexListAgent_::staticLinearCast;
+    convexList.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkConvexListAgent>::staticLinearCast;
     convexList.symmetricA = 1;
     convexList.symmetricB = 1;
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&convexList, HK_SHAPE_CONVEX_LIST, HK_SHAPE_CONVEX);
@@ -294,7 +276,7 @@ void hkConvexListAgent::invalidateTim(void* arg) {
     if (m_streamMode) {
         hkGskBaseAgent::invalidateTim(arg);
     } else {
-        fn_802FC824(subObject(), arg);
+        hkAgent1nMachine_InvalidateTim(*(hkAgent1nTrack*)subObject(), *(hkCollisionInput*)arg);
     }
 }
 
@@ -302,7 +284,7 @@ void hkConvexListAgent::warpTime(float t0, float t1, void* arg) {
     if (m_streamMode) {
         hkGskBaseAgent::warpTime(t0, t1, arg);
     } else {
-        fn_802FC988(subObject(), t0, t1, arg);
+        hkAgent1nMachine_WarpTime(*(hkAgent1nTrack*)subObject(), t0, t1, *(hkCollisionInput*)arg);
     }
 }
 
@@ -330,11 +312,9 @@ void hkConvexListAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody
     HK_TIMER_BEGIN_LIST("CvxList", "checkHull");
     {
         hkConvexListBody hull(b);
-        hkFlagCdBodyPairCollector collector;
-        // MATCH-ONLY: the call and the test go through a reference (register of the hull shape's vtable).
-        hkFlagCdBodyPairCollector& checker = collector;
+        hkFlagCdBodyPairCollector checker;
         hkGskBaseAgent::staticGetPenetrations(a, hull, c, &checker);
-        if (checker.m_hit) {
+        if (checker.hasHit()) {
             HK_TIMER_SPLIT_LIST("children");
             hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetClosestPoints(a, b, c, (hkPenetrationTarget*)d);
         } else {
@@ -374,7 +354,7 @@ void hkConvexListAgent::staticGetPenetrations(const hkCdBody& a, const hkCdBody&
         hkConvexListBody hull(b);
         hkFlagCdBodyPairCollector checker;
         hkGskBaseAgent::staticGetPenetrations(a, hull, c, &checker);
-        if (checker.m_hit) {
+        if (checker.hasHit()) {
             HK_TIMER_SPLIT_LIST("children");
             hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetPenetrations(a, b, c, (hkPenetrationTarget*)d);
         }
@@ -409,32 +389,27 @@ void hkConvexListAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinea
 
 void hkConvexListAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& d) {
     if (!(bool)m_streamMode) {
-        FilterArgs args;
-        args.a = &a;
-        args.b = &b;
-        args.d = &d;
-        args.unk8 = unk8;
-        args.bValue = (u32)b.m_shape;
-        fn_802FEA54(&unk30, &args);
+        hkAgent1nVisitorInput vin;
+        vin.m_bodyA = &a;
+        vin.m_bodyB = &b;
+        vin.m_input = &d;
+        vin.m_contactMgr = (hkContactMgr*)unk8;
+        vin.m_collection = (const hkShapeCollection*)b.m_shape;
+        hkAgent1nMachine_UpdateShapeCollectionFilter(*(hkAgent1nTrack*)&m_manifold, vin);
     }
 }
 
 void hkConvexListAgent::switchToStreamMode() {
     hkGskManifoldUtil::hkGskManifold_cleanup((hkGskManifold*)subObject(), (hkContactMgr*)unk8);
     m_streamMode = 0;
-    SubObjectHead* sub = (SubObjectHead*)subObject();
-    if (sub != 0) {
-        sub->head = (u8*)sub + 0xC;
-        sub->count = 0;
-        sub->flags = 0x80000001;
-    }
-    fn_802FCB14(subObject());
+    new (subObject()) hkAgent1nTrack;
+    hkAgent1nMachine_Create(*(hkAgent1nTrack*)subObject());
     m_unk7A = 0x19;
     streamUnk40() = 0.0f;
 }
 
 void hkConvexListAgent::switchToGskMode() {
-    fn_802FC6AC(subObject(), m_pairData, unk8);
+    hkAgent1nMachine_Destroy(*(hkAgent1nTrack*)subObject(), (hkCollisionDispatcher*)m_pairData, (hkContactMgr*)unk8);
     ((SubObjectHead*)subObject())->head = 0;
     m_streamMode = 1;
 }
@@ -443,7 +418,7 @@ void hkConvexListAgent::cleanup() {
     if (m_streamMode) {
         hkGskManifoldUtil::hkGskManifold_cleanup((hkGskManifold*)subObject(), (hkContactMgr*)unk8);
     } else {
-        fn_802FC6AC(subObject(), m_pairData, unk8);
+        hkAgent1nMachine_Destroy(*(hkAgent1nTrack*)subObject(), (hkCollisionDispatcher*)m_pairData, (hkContactMgr*)unk8);
     }
     delete this;
 }
@@ -521,11 +496,11 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
     hkProcessCollisionOutputBackup backup(output);
     if (m_streamMode) {
     gskMode:
-        if (unk2C > input.getTolerance()) {
-            unk2C -= timInfo.w + timInfo.dot3(*(hkVector4*)&unk20);
-            if (unk2C > input.getTolerance()) {
-                if (((hkGskManifold*)&unk30)->m_countC != 0) {
-                    hkGskManifoldUtil::hkGskManifold_cleanup((hkGskManifold*)&unk30, (hkContactMgr*)unk8);
+        if (m_separatingNormal.w > input.getTolerance()) {
+            m_separatingNormal.w -= timInfo.w + timInfo.dot3(m_separatingNormal);
+            if (m_separatingNormal.w > input.getTolerance()) {
+                if (m_manifold.m_countC != 0) {
+                    hkGskManifoldUtil::hkGskManifold_cleanup(&m_manifold, (hkContactMgr*)unk8);
                 }
                 goto end;
             }
@@ -545,11 +520,11 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
                 }
             }
         }
-        if (((hkGskManifold*)&unk30)->m_countC != 0) {
-            const hkGskManifoldEntry& point = ((hkGskManifold*)&unk30)->m_points[0];
-            int child = hkGskManifold_vertexId(*(hkGskManifold*)&unk30, point.m_vertexOffsets[point.unk0]) & 0xFF00;
+        if (m_manifold.m_countC != 0) {
+            const hkGskManifoldEntry& point = m_manifold.m_points[0];
+            int child = hkGskManifold_vertexId(m_manifold, point.m_vertexOffsets[point.unk0]) & 0xFF00;
             for (int i = point.unk0 + 1; i < point.unk0 + point.unk1; i++) {
-                int other = hkGskManifold_vertexId(*(hkGskManifold*)&unk30, point.m_vertexOffsets[i]) & 0xFF00;
+                int other = hkGskManifold_vertexId(m_manifold, point.m_vertexOffsets[i]) & 0xFF00;
                 if (child != other) {
                     goto switchToStream;
                 }
@@ -557,7 +532,7 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
             if (!(bool)unk79) {
                 const hkCollidable* rootA = (const hkCollidable*)bodyA.getRootCollidable();
                 const hkCollidable* rootB = (const hkCollidable*)bodyB.getRootCollidable();
-                if (unk2C < -(2.0f * hkConvexListAgent_min2(rootA->m_allowedPenetrationDepth,
+                if (m_separatingNormal.w < -(2.0f * hkConvexListAgent_min2(rootA->m_allowedPenetrationDepth,
                                                             rootB->m_allowedPenetrationDepth))) {
                     goto switchToStream;
                 }
@@ -578,12 +553,12 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
             gskInput.m_transformA = &bodyA.getTransform();
             gskInput.m_tolerance = input.getTolerance();
             hkVector4 position;
-            if (hkGsk::getClosestPoint(gskInput, m_cache, *(hkVector4*)&unk20, position) != HK_SUCCESS) {
+            if (hkGsk::getClosestPoint(gskInput, m_cache, m_separatingNormal, position) != HK_SUCCESS) {
                 switchToGskMode();
                 backup.restore(bodyA, bodyB, (hkContactMgr*)unk8, output);
                 goto gskMode;
             }
-            streamUnk40() = -unk2C;
+            streamUnk40() = -m_separatingNormal.w;
         }
         streamUnk40() -= hkConvexListAgent_length3(timInfo);
         hkAgent3ProcessInput in3;
@@ -601,132 +576,10 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
             hitList[i] = i;
         }
         hitList[size] = 0xFFFFFFFF;
-        fn_802FCCF0((hkAgent1nTrack*)subObject(), &in3, (const hkShapeCollection*)list,
-                    (const u32*)hitList.m_data, size, &output);
+        hkAgent1nMachine_Process(*(hkAgent1nTrack*)subObject(), in3, *(const hkShapeCollection*)list,
+                                 (const u32*)hitList.m_data, size, output);
     }
 end:
     unk79 = true;
     HK_TIMER_END_LIST();
 }
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    T::getPenetrations(b, a, c, &wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    T::staticGetPenetrations(b, a, c, (hkPenetrationTarget*)&wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    T::getClosestPoints(b, a, c, &wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    T::staticGetClosestPoints(b, a, c, (hkPenetrationTarget*)&wrapped);
-}
-
-// Symmetric wrapper of hkListAgent and of this agent (map names hkSymmetricAgentLinearCast_11hkListAgent___
-// and hkSymmetricAgentLinearCast_17hkConvexListAgent___updateShapeCollectionFilter): swap the bodies, forward.
-template <class T>
-void hkSymmetricAgentLinearCast<T>::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
-    T::updateShapeCollectionFilter(b, a, c);
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_11hkListAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkListAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkListAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_17hkConvexListAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkConvexListAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkConvexListAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The shape collection agent's static queries take the bodies by reference.
-template <>
-void hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c,
-                                                                              hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    hkShapeCollectionAgent::staticGetPenetrations(b, a, c,
-                                                  &wrapped);
-}
-
-template <>
-void hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c,
-                                                                               hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    hkShapeCollectionAgent::staticGetClosestPoints(b, a, c,
-                                                   &wrapped);
-}
-
-// Same for the shape collection agent (instantiated in this unit); its static cast takes the bodies by reference.
-template <>
-void hkSymmetricAgentLinearCast<hkShapeCollectionAgent>::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkShapeCollectionAgent::staticLinearCast(b, a, flippedInput, &flipped,
-                                                 &flippedStart);
-    } else {
-        hkShapeCollectionAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-template void hkSymmetricAgentLinearCast<hkListAgent>::getPenetrations(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkListAgent>::getClosestPoints(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkListAgent>::processCollision(const hkCdBody&, const hkCdBody&, hkProcessCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkListAgent>::updateShapeCollectionFilter(const hkCdBody&, const hkCdBody&, hkCollisionInput&);
-
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::getPenetrations(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetPenetrations(const hkCdBody&, const hkCdBody&, hkCollisionInput&, hkPenetrationTarget*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::getClosestPoints(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::staticGetClosestPoints(const hkCdBody&, const hkCdBody&, hkCollisionInput&, hkPenetrationTarget*);
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_17hkConvexListAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkConvexListAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkConvexListAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::processCollision(const hkCdBody&, const hkCdBody&, hkProcessCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkConvexListAgent>::updateShapeCollectionFilter(const hkCdBody&, const hkCdBody&, hkCollisionInput&);

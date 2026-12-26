@@ -237,10 +237,10 @@ void ftStatusUniqProcessYoshiEgg::exitStatus(soModuleAccesser* moduleAccesser, i
     }
 }
 
-bool ftStatusUniqProcessYoshiEgg::checkDamage(soModuleAccesser* moduleAccesser, void* param) {
+bool ftStatusUniqProcessYoshiEgg::checkDamage(soModuleAccesser* moduleAccesser, void* __restrict param) {
     u8* bytes = (u8*)param;
-    const int taskId = *(int*)(bytes + 0x1C);
-    if (taskId != -1 && bytes[0x32] == 10) {
+    const u32 taskId = *(u32*)(bytes + 0x1C);
+    if (taskId != 0xffffffff && bytes[0x32] == 10) {
         gfTask* task = gfTask::getTask(taskId);
         if (task != 0) {
             // Native r7=1: reference cast, with no post-cast null check.

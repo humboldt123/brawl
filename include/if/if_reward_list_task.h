@@ -18,8 +18,8 @@ class IfRewardListTask : public gfTask {
 public:
     class Panel {
     public:
-        Panel();
-        ~Panel();
+        Panel() { }
+        ~Panel() { }
 
         std::auto_ptr<MuObject> unk0;
         std::auto_ptr<MuObject> unk4;
@@ -38,11 +38,6 @@ public:
             m_str[0] = '\0';
             strcat(m_str, str);
         }
-        Name separated() const {
-            Name name = *this;
-            strcat(name.m_str, "__");
-            return name;
-        }
         Name& operator+=(const char* str) {
             strcat(m_str, str);
             return *this;
@@ -52,13 +47,17 @@ public:
             sprintf(end, "%d", no);
             return *this;
         }
+        Name separated() const {
+            Name name = *this;
+            strcat(name.m_str, "__");
+            return name;
+        }
         Name operator+(const char* str) const {
             Name name = *this;
             return name += str;
         }
         friend Name operator+(Name name, int no) {
-            char* end = name.m_str + strlen(name.m_str);
-            sprintf(end, "%d", no);
+            name += no;
             return name;
         }
     };
@@ -95,13 +94,14 @@ public:
     void createModel();
     void initMsg();
     void controllProc();
+    BOOL procInput(); // HYPOTHESIS: the name (the map has none for 0x800F9A14)
     void dispFigure(u32 index, u32 id, bool disp); // HYPOTHESIS: the name (the map has none for 0x800F9D8C)
     void dispSeal(u32 index, u32 id, bool disp);
     void updateScroll();
     void show();
     void add(u32 id, int num, Entry* list, u32 max, u16* count, const char* title);
     // HYPOTHESIS: true once the message and the sticker and trophy lists are loaded (map name IfRewardListTask::isLoadFinish).
-    bool isLoadFinish();
+    bool isLoadFinish() const;
 
     Heaps::HeapType m_msgHeap;      // 0x40 the heap of the message files
     Heaps::HeapType m_figHeap;      // 0x44 the heap of the archive of the figure pictures

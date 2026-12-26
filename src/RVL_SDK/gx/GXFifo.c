@@ -153,7 +153,7 @@ void GXSetCPUFifo(const GXFifoObj* fifo) {
         CPUFifo.bind_gp = GX_TRUE;
         GX_PI_REG_WRITE_U32(0xC, (u32)CPUFifo.base & 0x3FFFFFFF);
         GX_PI_REG_WRITE_U32(0x10, (u32)CPUFifo.top & 0x3FFFFFFF);
-        reg = __rlwimi(reg, (u32)CPUFifo.wrPtr, 0, 3, 26);
+        SET_REG_FIELD(reg, 24, 5, (u32)CPUFifo.wrPtr >> 5);
         GX_PI_REG_WRITE_U32(0x14, reg);
 
         SC_CP_REG_CLR_SET_OVFLINT(gx->cpClr, 1);
@@ -180,7 +180,7 @@ void GXSetCPUFifo(const GXFifoObj* fifo) {
 
         GX_PI_REG_WRITE_U32(0xC, (u32)CPUFifo.base & 0x3FFFFFFF);
         GX_PI_REG_WRITE_U32(0x10, (u32)CPUFifo.top & 0x3FFFFFFF);
-        reg = __rlwimi(reg, (u32)CPUFifo.wrPtr, 0, 3, 26);
+        SET_REG_FIELD(reg, 24, 5, (u32)CPUFifo.wrPtr >> 5);
         GX_PI_REG_WRITE_U32(0x14, reg);
     }
 

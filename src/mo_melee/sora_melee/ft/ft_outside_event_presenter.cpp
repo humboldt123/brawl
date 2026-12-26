@@ -1,46 +1,12 @@
+// BYTES: onDamage and addDamage expand a notify function in place; there the unit ID is read through its accessor.
+#define SO_EVENT_PRESENTER_UNIT_ID_ACCESSOR
 #include <ft/ft_manager.h>
 #include <ft/ft_owner.h>
 #include <ft/ft_outside_event_presenter.h>
 #include <types.h>
 
-// The fighter took damage: the owner takes it over, and the outside observers hear the new total.
-void ftOutsideEventPresenter::onDamage(soDamage* damage, bool reaction, ftOwner* owner, soModuleAccesser* moduleAccesser) {
-    owner->setDamage(damage->m_damage, true);
-    if (owner->isSubOwner()) {
-        return;
-    }
-    if (damage->m_damageAdd > 0.0f) {
-        owner->addTotalDamage(damage->m_damageAdd);
-        ftOwner* entryOwner = g_ftManager->getOwner(m_entryId);
-        float value;
-        if (g_ftManager->isStamina() == true) {
-            value = entryOwner->getHitPoint();
-        } else {
-            value = entryOwner->getDamage();
-        }
-        soInstanceManagerFullProperty<ftOutsideEventObserver*>* list = getObserverList();
-        s32 num = list->size();
-        for (s32 i = 0; i < num; i++) {
-            ftOutsideEventObserver*& observer = list->atIndex(i);
-            observer->notifyEventOnDamage(m_entryId, value, damage);
-        }
-    }
-}
-
-// Damage without a hit reaction (poison, for example).
-void ftOutsideEventPresenter::addDamage(soDamage* damage, ftOwner* owner, soModuleAccesser* moduleAccesser) {
-    owner->setDamage(damage->m_damage, true);
-    if (owner->isSubOwner()) {
-        return;
-    }
-    bool isNoDamage = true;
-    bool isDamage = false;
-    if (damage->m_damageAdd_ > 0.0f) {
-        isDamage = true;
-        isNoDamage = false;
-        owner->addTotalDamage(damage->m_damageAdd_);
-    }
-    float added = damage->m_damageAdd_;
+// Tells the outside observers about the fighter's new total (its hit points in a stamina match) after a hit.
+inline void ftOutsideEventPresenter::notifyOutsideEventOnDamage(soDamage* damage) {
     ftOwner* entryOwner = g_ftManager->getOwner(m_entryId);
     float value;
     if (g_ftManager->isStamina() == true) {
@@ -52,7 +18,34 @@ void ftOutsideEventPresenter::addDamage(soDamage* damage, ftOwner* owner, soModu
     s32 num = list->size();
     for (s32 i = 0; i < num; i++) {
         ftOutsideEventObserver*& observer = list->atIndex(i);
-        observer->notifyEventSetDamage(m_entryId, added, value, isDamage, isNoDamage);
+        observer->notifyEventOnDamage(m_entryId, value, damage);
+    }
+}
+
+// The fighter took damage: the owner takes it over, and the outside observers hear the new total.
+void ftOutsideEventPresenter::onDamage(soDamage* damage, bool reaction, ftOwner* owner, soModuleAccesser* moduleAccesser) {
+    owner->setDamage(damage->m_damage, true);
+    if (owner->isSubOwner()) {
+        return;
+    }
+    if (damage->m_damageAdd > 0.0f) {
+        owner->addTotalDamage(damage->m_damageAdd);
+        notifyOutsideEventOnDamage(damage);
+    }
+}
+
+// Damage without a hit reaction (poison, for example).
+void ftOutsideEventPresenter::addDamage(soDamage* damage, ftOwner* owner, soModuleAccesser* moduleAccesser) {
+    owner->setDamage(damage->m_damage, true);
+    if (!owner->isSubOwner()) {
+        bool isNoDamage = true;
+        bool isDamage = false;
+        if (damage->m_damageAdd_ > 0.0f) {
+            isDamage = true;
+            isNoDamage = false;
+            owner->addTotalDamage(damage->m_damageAdd_);
+        }
+        notifyOutsideEventSetDamage(damage->m_damageAdd_, isDamage, isNoDamage);
     }
 }
 

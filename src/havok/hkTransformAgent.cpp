@@ -40,18 +40,18 @@
 #include <havok/hkClosestCdPointCollector.h>
 #include <havok/hkSimpleClosestContactCollector.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
-#include <havok/hkSymmetricAgentProcessCollision.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkMonitorStream.h>
 #include <havok/hkCdBody.h>
 #include <havok/hkMotionState.h>
+#include <havok/hkSymmetricAgentProcessCollision.h>
 
 void hkTransformAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs symmetric;
     symmetric.create = (hkAgentFunc)createTransformBAgent;
-    symmetric.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_16hkTransformAgent_::staticGetPenetrations;
-    symmetric.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_16hkTransformAgent_::staticGetClosestPoints;
-    symmetric.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_16hkTransformAgent_::staticLinearCast;
+    symmetric.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkTransformAgent>::staticGetPenetrations;
+    symmetric.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkTransformAgent>::staticGetClosestPoints;
+    symmetric.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkTransformAgent>::staticLinearCast;
     symmetric.symmetricA = 1;
     symmetric.symmetricB = 1;
     dispatcher->registerCollisionAgent(&symmetric, -1, HK_SHAPE_TRANSFORM);
@@ -110,7 +110,7 @@ hkTransformAgent* hkTransformAgent::createTransformAAgent(const hkCdBody& bodyA,
 
 hkTransformAgent* hkTransformAgent::createTransformBAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                          hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgentLinearCast_16hkTransformAgent_(bodyA, bodyB, input, contactMgr);
+    return new hkSymmetricAgent<hkTransformAgent>(bodyB, bodyA, input, contactMgr);
 }
 
 // The child gets a full motion state: A's motion state moved by the shape's transform (the swept rotations turned by
@@ -282,37 +282,8 @@ void hkTransformAgent::createZombie(u16 key) {
     m_childAgent->createZombie(key);
 }
 
-hkSymmetricAgent_16hkTransformAgent_::~hkSymmetricAgent_16hkTransformAgent_() {}
-
-hkSymmetricAgentLinearCast_16hkTransformAgent_::~hkSymmetricAgentLinearCast_16hkTransformAgent_() {}
-
-// Symmetric wrappers: the shapes are swapped and the collector is replaced by a flipping collector on the stack.
-void hkSymmetricAgentLinearCast_16hkTransformAgent_::getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkTransformAgent::getPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_16hkTransformAgent_::staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkTransformAgent::staticGetPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_16hkTransformAgent_::getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkTransformAgent::getClosestPoints(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_16hkTransformAgent_::staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkTransformAgent::staticGetClosestPoints(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_16hkTransformAgent_::updateShapeCollectionFilter(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2) {
-    hkTransformAgent::updateShapeCollectionFilter(unk1, unk0, unk2);
-}
-
-void hkFlagCdBodyPairCollector::addCdBodyPair(hkCdBody* bodyA, hkCdBody* bodyB) {
-    m_hit = 1;
+void hkFlagCdBodyPairCollector::addCdBodyPair(const hkCdBody& bodyA, const hkCdBody& bodyB) {
+    m_earlyOut = true;
 }
 
 // Inline distance getter (hkContactPoint::getDistance is out of line in this build); the call form loads the
@@ -357,38 +328,4 @@ void hkSimpleClosestContactCollector::addCdPoint(const hkCdPoint* point) {
     m_point.m_position.set(px, py, pz, pw);
     m_point.m_normal.set(nx, ny, nz, dist);
     m_dist = dist;
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_16hkTransformAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkTransformAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkTransformAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_16hkTransformAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkTransformAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkTransformAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-void hkSymmetricAgentLinearCast_16hkTransformAgent_::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkSymmetricAgent_processCollision<hkTransformAgent>(this, a, b, c, d);
 }
