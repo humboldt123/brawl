@@ -134,6 +134,11 @@ struct hk3AxisSweep : hkBroadPhase {
     int getAabbCacheSize() const;
     // The cache of the nodes overlapping a box. HYPOTHESIS: the parameters (as in the overload for a collidable list).
     void calcAabbCache(const hkAabb& aabb, void* aabbCacheOut) const;
+    void calcAabbCache(const hkArray<hkCollidable*>& overlappingCollidables, void* aabbCacheOut) const;
+    void shiftAllObjects(const hkVector4& shiftDistance, hkVector4& effectiveShiftDistanceOut,
+                         hkArray<hkBroadPhaseHandle*>& objectsEnteringBroadphaseBorder);
+    void shiftBroadPhase(const hkVector4& shiftDistance, hkVector4& effectiveShiftDistanceOut,
+                         hkArray<hkBroadPhaseHandle*>& objectsEnteringBroadphaseBorder);
     void castRay(const hkCastRayInput& input, hkBroadPhaseCastCollector* collectorBase, int collectorStriding) const;
     void castAabb(const hkCastAabbInput& input, hkBroadPhaseCastCollector& collector) const;
     void getAabbFromNode(const hkBpNode* node, hkAabb& aabb) const;

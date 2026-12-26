@@ -30,5 +30,5 @@ struct hkGroupFilter : hkCollisionFilter {
     virtual hkBool isCollisionEnabled(const hkWorldRayCastInput& a, const hkCollidable& collidableB) const;
     void enableCollisionsUsingBitfield(u32 layersA, u32 layersB);
     void disableCollisionsBetween(u32 layerA, u32 layerB);
-    hkBool dummyUnused() const;
+    virtual hkBool dummyUnused() const;
 };

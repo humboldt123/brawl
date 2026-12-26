@@ -35,13 +35,9 @@ struct hkBroadPhaseHandlePair {
     hkTypedBroadPhaseHandle* m_b; // 0x04
 };
 
-// Broad-phase base class. Vtable slots from hk3AxisSweep's vtable (names from the map): 0x08 dtor,
-// 0x0C calcStatistics, 0x10 addObject, 0x14 addObjectBatch, 0x18 removeObject, 0x1C removeObjectBatch,
-// 0x20 getNumObjects, 0x24/0x28 unknown, 0x2C getAllAabbs, 0x30 getAabb, 0x34 an aabb query (unnamed in the map),
-// 0x38 reQuerySingleObject; the later slots are not needed yet. Only the slots something calls are declared
-// by name; the others are placeholders (hk3AxisSweep declares its overrides as plain members).
-// HYPOTHESIS: the parameter types (the hk3AxisSweep overrides are not written yet; the callers pass the
-// handle, the aabb and the pair list in this order).
+// Broad-phase base class. Its own vtable has only the destructor and calcStatistics, so every other slot is pure; the names
+// are those of hk3AxisSweep's overrides in the map (slots 0x3C, 0x40 and 0x50 are unnamed there).
+// HYPOTHESIS: the parameter types where the hk3AxisSweep override is not written as a member yet.
 struct hkBroadPhase : hkReferencedObject {
     HK_DECLARE_REF_ALLOCATOR(0x1f)
 
@@ -70,28 +66,33 @@ struct hkBroadPhase : hkReferencedObject {
                                                                     int numMarkers);
 
     virtual void addObject(hkBroadPhaseHandle* object, const hkAabb& aabb,
-                           hkArray<hkBroadPhaseHandlePair>& pairsOut);                    // 0x10
+                           hkArray<hkBroadPhaseHandlePair>& pairsOut) = 0;              // 0x10
     virtual void addObjectBatch(hkArray<hkBroadPhaseHandle*>& addObjectList, hkArray<hkAabb>& addAabbList,
-                                hkArray<hkBroadPhaseHandlePair>& newPairs); // 0x14
-    virtual void removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut); // 0x18
+                                hkArray<hkBroadPhaseHandlePair>& newPairs) = 0; // 0x14
+    virtual void removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut) = 0; // 0x18
     virtual void removeObjectBatch(hkArray<hkBroadPhaseHandle*>& removeObjectList,
-                                   hkArray<hkBroadPhaseHandlePair>& delPairsOut); // 0x1C
-    virtual void unk20();
-    // the batch update of hkSimulation::collideEntitiesBroadPhaseDiscrete (map: hk3AxisSweep::updateAabbs in this
-    // slot). HYPOTHESIS: the parameter types beyond the call shape (handles, their aabbs, count, new and old pairs)
+                                   hkArray<hkBroadPhaseHandlePair>& delPairsOut) = 0; // 0x1C
+    virtual int getNumObjects() const = 0; // 0x20
     virtual void updateAabbs(hkBroadPhaseHandle** objects, const hkAabb* aabbs, int numObjects,
                              hkArray<hkBroadPhaseHandlePair>& addedPairs,
-                             hkArray<hkBroadPhaseHandlePair>& removedPairs); // 0x24
-    virtual void unk28();
-    virtual void unk2C();
-    virtual void unk30();
-    // HYPOTHESIS: the name (hkWorld::activateRegion collects the pairs overlapping a box with it)
-    virtual void querySingleAabb(const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut) const; // 0x34
+                             hkArray<hkBroadPhaseHandlePair>& removedPairs) = 0; // 0x24
+    virtual void defragment() = 0; // 0x28
+    virtual void getAllAabbs(hkArray<hkAabb>& aabbs) const = 0; // 0x2C
+    virtual void getAabb(const hkBroadPhaseHandle* handle, hkAabb& aabb) const = 0; // 0x30
+    virtual void querySingleAabb(const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut) const = 0; // 0x34
     // The pairs overlapping one object already in the broad phase (hkWorld::updateCollisionFilterOnPhantom).
-    virtual void reQuerySingleObject(const hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut); // 0x38
+    virtual void reQuerySingleObject(const hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut) = 0; // 0x38
     // Moves every object by the shift (quantized), reporting the shift actually applied.
     virtual void shiftAllObjects(const hkVector4& shiftDistance, hkVector4& effectiveShiftDistanceOut,
-                                 hkArray<hkBroadPhaseHandle*>& objectsEnteringBroadphaseBorder); // 0x3C
+                                 hkArray<hkBroadPhaseHandle*>& objectsEnteringBroadphaseBorder) = 0; // 0x3C
+    // Moves the extents instead of the objects. HYPOTHESIS: Havok's name.
+    virtual void shiftBroadPhase(const hkVector4& shiftDistance, hkVector4& effectiveShiftDistanceOut,
+                                 hkArray<hkBroadPhaseHandle*>& objectsEnteringBroadphaseBorder) = 0; // 0x40
+    virtual void castRay(const hkCastRayInput& input, hkBroadPhaseCastCollector* collectorBase, int collectorStriding) const = 0; // 0x44
+    virtual int getAabbCacheSize() const = 0; // 0x48
+    virtual void calcAabbCache(const hkAabb& aabb, void* aabbCacheOut) const = 0; // 0x4C
+    virtual void calcAabbCache(const hkArray<hkCollidable*>& overlappingCollidables, void* aabbCacheOut) const = 0; // 0x50
+    virtual void castAabb(const hkCastAabbInput& input, hkBroadPhaseCastCollector& collector) const = 0; // 0x54
 
     // HYPOTHESIS: the two empty out-of-line members after the destructor (no caller, no vtable slot).
     void lockImplementation();
