@@ -576,7 +576,7 @@ extern const u8 lbl_27_rodata_1E18[];
 
 // HYPOTHESIS: common effect indices for the collision-hit statuses; negative means no effect.
 
-extern soLogEventPresenter lbl_27_bss_2CBC;
+extern soLogEventPresenter g_soLogEventPresenter;
 
 static u8 s_invalidLoupeNo = 0xff;
 static s32 s_invalidPhysicsId = -1;
@@ -2254,7 +2254,7 @@ void Fighter::notifyEventPikminFinalAttack(float damage, int attackerTaskId) {
     if (g_ftManager->isValidEntryId(entryId)) {
         Fighter* fighter = g_ftManager->getFighter(entryId, -1);
         if (fighter != 0) {
-            lbl_27_bss_2CBC.notifyLogEventCollisionHit(damage, fighter->m_taskId, m_taskId, 0);
+            g_soLogEventPresenter.notifyLogEventCollisionHit(damage, fighter->m_taskId, m_taskId, 0);
         }
     }
 }
@@ -5541,7 +5541,7 @@ extern "C" void onDeadEnd__7FighterFv(Fighter* self) {
         soWorkManageModule* work = accesser->m_enumerationStart->m_workManageModule;
         int attacker = info.m_indirectEntryId;
         int entry = self->m_entryId;
-        ::lbl_27_bss_2CBC.notifyLogEventDead(entry, attacker, work->getInt(0x10000028), work->getInt(0x10000029));
+        ::g_soLogEventPresenter.notifyLogEventDead(entry, attacker, work->getInt(0x10000028), work->getInt(0x10000029));
     }
     ((ControllerCall*)accesser->m_enumerationStart->m_controllerModule)->slot57(1);
 }

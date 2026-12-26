@@ -17,8 +17,8 @@ public:
     virtual void begin() { }
     virtual void update(bool) { }
     virtual u32 req(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32 group, int anmIdx);
-    virtual bool req(EfID effectID, int, int*, Vec3f* pos, Vec3f* rot, float scale, Vec3f* posRange, Vec3f* rotRange, bool, u32) { return false; }
     virtual u32 req(EfID effectID, int, Vec3f* pos, Vec3f* rot, float scale, Vec3f* posRange, Vec3f* rotRange, bool, u32) { return 0; }
+    virtual bool req(EfID effectID, int, int*, Vec3f* pos, Vec3f* rot, float scale, Vec3f* posRange, Vec3f* rotRange, bool, u32) { return false; }
     virtual u32 req2D(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32) { return 0; }
     virtual u32 reqAttachGround(EfID effectID, int*, Vec3f* pos, Vec3f* rot, float scale, Vec3f* rotRange, u32) { return 0; }
     virtual u32 reqFollow(EfID effectID, int, Vec3f*, Vec3f*, float scale, bool, u32, u32 effectIDAdd, int) { return 0; }

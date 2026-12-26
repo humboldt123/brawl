@@ -25,7 +25,6 @@ class soLogEventObserver;
 class soLogEventPresenter : public soEventPresenter<soLogEventObserver> {
 public:
     soLogEventPresenter();
-    virtual ~soLogEventPresenter() { }
     void notifyLogEventCollisionHit(float damage, int attackerTaskId, int defenderId, int unk);
     void notifyLogEventGroundDamage(float damage, StageObject* stageObject);
     void notifyLogEventDead(int entryId1, int entryId2, int unk1, int unk2);
