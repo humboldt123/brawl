@@ -3207,7 +3207,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/wn/wn_samus_laser2.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_samus_laser2_status_uniq_process.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_samus_gun.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/wn/wn_samus_gbeam.cpp"),
+            Object(Matching, "mo_melee/sora_melee/wn/wn_samus_gbeam.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/ft/ft_samus_status_uniq_process_special_charge_shot.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_samus_cshot.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_samus_cshot_status_uniq_process.cpp"),

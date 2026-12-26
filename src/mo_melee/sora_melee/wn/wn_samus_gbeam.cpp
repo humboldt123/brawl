@@ -14,6 +14,7 @@
 #define SO_OTHER_ANIM_CTOR // BYTES: the sora_melee motion builder constructs and destroys its other-animation slot (soOtherAnim has real ctor and dtor)
 #define WN_TRANSITION_CTOR_INLINE
 #define WN_ARTICLE_ANIMCMD_INT // BYTES: the builder vtable takes Weapon's int-index notifyEventAnimCmd thunk, as in the original
+#define SO_BUILD_DATA_SLOPE_LIMIT_EXTERNAL // the build data's default slope limit is not emitted here (no 20.0 in the unit's pool)
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
 #include <wn/wn_module_accesser_builder.h>
@@ -142,16 +143,6 @@ void wnSamusGBeam::activate(int founderTaskId, int etcResourceId, int team, floa
     }
 }
 
-// TODO(link): every function is exact (26/26), the .text order equals the original's and the unit has its .text, .rodata,
-// .data and .bss ranges in splits.txt. What is left is naming: 429 symbols this object defines have no name in sora_melee's
-// symbols.txt (209 functions, 196 data objects, 24 .bss objects; a few are the unit's own vtables and RTTI, the rest are weak
-// copies the linker would keep, growing the REL), and it calls 20 soEventUnitNull constructors/destructors (the turn
-// inside-event types) that no symbols.txt names. Pairing through the relocations of the already named functions, the RTTI
-// name strings and the vtables (TIPS, "Linking sora_melee fighter articles") gives about 130 of them; the destructors and
-// vtables behind weak copies whose bodies differ from the copy the original kept (the model, effect and link builders)
-// still need masked-byte pairing, and several original vtables and RTTI records sit inside unsplit data labels that need
-// new symbols. The unit's own .data, .rodata and .bss objects come out in the original order (the 20.0f of the weak
-// soModuleAccesserBuildData::getSlopeAngleLimit copy is stripped with that copy).
 // The original's soInstanceUnitFullProperty<soTransitionTerm> constructor (a weak copy in another unit) also initializes the
 // term's fields, which our header's implicit constructor does not.
 wnSamusGBeam::~wnSamusGBeam() { }
