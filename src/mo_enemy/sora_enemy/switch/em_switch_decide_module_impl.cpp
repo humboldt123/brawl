@@ -101,9 +101,6 @@ static const s32 CmdArgType_ValueIndex = 5;
 // The most posture parameters the position questions take.
 static const u32 PostureParamMax = 5;
 
-// soSwitchDecideModuleImpl::decideSwitch (sora_melee, unnamed): the common questions.
-extern "C" int fn_27_7B610(soSwitchDecideModule* module, int kind, soArrayContractibleTable<const acCmdArgConv>* args,
-                           soModuleAccesser* acc);
 // Rotates a vector by the rotation of a matrix (the translation is ignored).
 
 // The argument at index (a virtual call through the array interface, as in the Enemy unit).
@@ -456,5 +453,5 @@ int emSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<co
         break;
     }
     }
-    return fn_27_7B610(this, kind, argList, moduleAccesser);
+    return soSwitchDecideModuleImpl::decideSwitch(kind, argList, moduleAccesser);
 }

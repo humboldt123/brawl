@@ -10,10 +10,6 @@ extern "C" {
 
 } // extern "C"
 
-// soSwitchDecideModuleImpl::decideSwitch (the map name); src/mo_enemy/sora_enemy/switch/em_switch_decide_module_impl.cpp calls it by this stand-in name.
-extern "C" int fn_27_7B610(soSwitchDecideModule* module, int kind, soArrayContractibleTable<const acCmdArgConv>* args,
-                           soModuleAccesser* acc);
-
 int ftSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<const acCmdArgConv>* args,
                                          soModuleAccesser* acc) {
     switch (kind) {
@@ -42,7 +38,7 @@ int ftSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<co
         break;
     }
     }
-    return fn_27_7B610(this, kind, args, acc);
+    return soSwitchDecideModuleImpl::decideSwitch(kind, args, acc);
 }
 
 // TODO: clean up, give variables real names
