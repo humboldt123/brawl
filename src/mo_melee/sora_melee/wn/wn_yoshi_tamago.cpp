@@ -80,10 +80,14 @@ void wnYoshiTamago::activate(int founderTaskId, int resourceId, int team,
     updateNodeSRT();
 }
 
+// The side a horizontal value points to: -1 or 1.
+static inline float getSide(float x) {
+    return x < 0.0f ? -1 : 1;
+}
+
 void wnYoshiTamago::shoot(const Vec3f* position, const Vec2f* speed, float spinFactor) {
-    soPostureModule* posture;
+    soPostureModule* posture = &m_moduleAccesser->getPostureModule();
     soKineticModule& kinetic = m_moduleAccesser->getKineticModule();
-    posture = &m_moduleAccesser->getPostureModule();
     wnKineticEnergyNormal& movement = dynamic_cast<wnKineticEnergyNormal&>(*kinetic.getEnergy(0));
     soKineticEnergyRotNormal& rotation = dynamic_cast<soKineticEnergyRotNormal&>(*kinetic.getEnergy(1));
     removeConstraint();
@@ -100,15 +104,13 @@ void wnYoshiTamago::shoot(const Vec3f* position, const Vec2f* speed, float spinF
         spinRadians = (0.01f * m_param->spinPercent) * (0.017453292f * spinFactor);
     }
     spin.m_z = 57.29578f * spinRadians;
-    float facingSign = posture->getLr() < 0.0f ? -1 : 1;
-    float velocitySign = speed->m_x < 0.0f ? -1 : 1;
+    float facingSign = getSide(posture->getLr());
+    float velocitySign = getSide(speed->m_x);
     if (velocitySign != facingSign) spin.m_z = -spin.m_z;
     spin.m_z *= -posture->getLr();
     rotation.m_rotSpeed = spin;
-    Vec2f accel;
+    Vec2f accel(0.0f, -m_param->gravity);
     Vec2f limit = movement.m_speedLimit;
-    accel.m_x = 0.0f;
-    accel.m_y = -m_param->gravity;
     limit.m_x = speed->m_x;
     limit.m_y = m_param->speedLimitY;
     movement.m_speed = *speed;
