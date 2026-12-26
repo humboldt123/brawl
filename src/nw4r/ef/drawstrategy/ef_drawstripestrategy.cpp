@@ -18,10 +18,6 @@ static inline bool NormalizeBySqMag(math::VEC3* pVec, f32 sqMag) {
     return true;
 }
 
-static inline math::VEC3& DivideVec(math::VEC3& rVec, f32 x) {
-    return rVec *= 1.0f / x;
-}
-
 // BYTES: inline; the original emits these two, then GXEnd, after DrawStripe in the order it calls them.
 inline int DrawStripeStrategy::GetStripeTexmapType(
     const EmitterDrawSetting& rSetting) const {
@@ -32,7 +28,8 @@ inline void DrawStripeStrategy::DrawParticle(AheadContextStripe* pContext, int p
                                       Particle* pParticle, CalcAheadFuncStripe pCalcAhead,
                                       const math::VEC3& rPos, const math::VEC3& rAxisA,
                                       const math::VEC3& rAxisB, f32 pivot, f32 t) {
-    f32 sqMag;
+    // BYTES: one temporary for the squared lengths and the scaled cosine, as the registers show.
+    f32 temp;
     math::MTX34 mtx;
     math::VEC3 axisY;
     math::VEC3 posA;
@@ -55,37 +52,14 @@ inline void DrawStripeStrategy::DrawParticle(AheadContextStripe* pContext, int p
         math::VEC3Cross(&axisX, pAxisY, &pContext->mScreenAxisZ);
     }
 
-    sqMag = math::VEC3Dot(&axisX, &axisX);
-    // MATCH-ONLY: normalized in place, and sqMag also takes the cosine below; with NormalizeBySqMag the registers of
-    // the size and the cosine swap.
-    bool ok;
-    if (sqMag < std::numeric_limits<f32>::epsilon()) {
-        ok = false;
-    } else {
-        f32 mag;
-        if (sqMag <= 0.0f) {
-            mag = 0.0f;
-        } else {
-            mag = sqMag * math::FrSqrt(sqMag);
-        }
-        DivideVec(axisX, mag);
-        ok = true;
-    }
-    if (!ok) {
+    temp = math::VEC3Dot(&axisX, &axisX);
+    if (!NormalizeBySqMag(&axisX, temp)) {
         axisX = pContext->mEmitterAxisX;
     }
 
     math::VEC3Cross(&axisZ, &axisX, pAxisY);
-    sqMag = math::VEC3Dot(&axisZ, &axisZ);
-    if (!(sqMag < std::numeric_limits<f32>::epsilon())) {
-        f32 mag;
-        if (sqMag <= 0.0f) {
-            mag = 0.0f;
-        } else {
-            mag = sqMag * math::FrSqrt(sqMag);
-        }
-        DivideVec(axisZ, mag);
-    }
+    temp = math::VEC3Dot(&axisZ, &axisZ);
+    NormalizeBySqMag(&axisZ, temp);
 
     pParticle->mPrevAxis = axisZ;
 
@@ -100,11 +74,11 @@ inline void DrawStripeStrategy::DrawParticle(AheadContextStripe* pContext, int p
 
     f32 size = pParticle->mParameter.mSize.x * pParticle->mParameter.mScale.x;
     f32 sx = size * pParticle->mParticleManager->mModifier.mScale.x;
-    sqMag = sx * math::CosRad(rot.y);
+    temp = sx * math::CosRad(rot.y);
     f32 s = sx * math::SinRad(rot.y);
-    math::MTX34 local(sqMag, 0.0f, -s, pivot - sqMag * pivot,
+    math::MTX34 local(temp, 0.0f, -s, pivot - temp * pivot,
                       0.0f, 1.0f, 0.0f, 0.0f,
-                      s, 0.0f, sqMag, -s * pivot);
+                      s, 0.0f, temp, -s * pivot);
 
     math::MTX34Mult(&mtx, &base, &local);
 

@@ -197,9 +197,7 @@ void DrawDirectionalStrategy::DrawDirectional(const DrawInfo& rInfo,
                                               ParticleManager* pManager) {
 
     // clang-format off
-    // MATCH-ONLY: the explicit alignment switches the front-end optimizer off for
-    // this function, as in the original; which object really carries it is unknown.
-    static const math::_VEC3 quadP[4] ALIGN(4) = {
+    static const math::_VEC3 quadP[4] = {
         -1.0f, -1.0f, 0.0f,
         -1.0f,  1.0f, 0.0f,
          1.0f,  1.0f, 0.0f,
