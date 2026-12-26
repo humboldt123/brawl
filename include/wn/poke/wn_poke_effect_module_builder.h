@@ -15,9 +15,9 @@ public:
     soEffectModuleBuilder(soModuleAccesser* acc, void* nodeData, void* emitData, void* commonData, void* screenData,
                           soEventObserverRegistrationDesc* regDesc) :
         m_u32s(1, 0, 0),
-        m_effectModule(acc, soSingletonHolder<soArrayNull<soEffectContinual> >::getInstance(), nodeData, &m_u32s,
-                       soSingletonHolder<soArrayNull<soEffectTime> >::getInstance(), emitData, regDesc, commonData, -1,
-                       screenData, soSingletonHolder<soArrayNull<efScreenHandle> >::getInstance()) { }
+        m_effectModule(acc, soGetArrayNull<soEffectContinual>(), nodeData, &m_u32s,
+                       soGetArrayNull<soEffectTime>(), emitData, regDesc, commonData, -1,
+                       screenData, soGetArrayNull<efScreenHandle>()) { }
     T* getModule() { return &m_effectModule; }
     ~soEffectModuleBuilder() __attribute__((never_inline));
 };
