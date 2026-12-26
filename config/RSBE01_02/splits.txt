@@ -3623,14 +3623,14 @@ havok/hkShapeCollectionAgent.cpp:
 	.text       start:0x802C0A38 end:0x802C23B8
 
 havok/hkSphereBoxAgent.cpp:
-	extab       start:0x80007D00 end:0x80007DD8
-	extabindex  start:0x8000AA68 end:0x8000AB1C
-	.text       start:0x802C23B8 end:0x802C3E88
+	extab       start:0x80007D00 end:0x80007DE0
+	extabindex  start:0x8000AA68 end:0x8000AB28
+	.text       start:0x802C23B8 end:0x802C3EE4
 
 havok/hkSphereCapsuleAgent.cpp:
-	extab       start:0x80007DD8 end:0x80007EC0
-	extabindex  start:0x8000AB1C end:0x8000ABE8
-	.text       start:0x802C3E88 end:0x802C6490
+	extab       start:0x80007DE0 end:0x80007EC0
+	extabindex  start:0x8000AB28 end:0x8000ABE8
+	.text       start:0x802C3EE4 end:0x802C6490
 
 havok/hkSphereSphereAgent.cpp:
 	extab       start:0x80007EC0 end:0x80007F00

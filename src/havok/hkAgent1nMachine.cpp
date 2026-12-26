@@ -258,7 +258,7 @@ void hkAgent1nMachine_flipInput(hkAgent3ProcessInput& in, hkAgent3ProcessInput& 
 // interpolated at the step's start time. BYTES: the input is not const: CodeWarrior assumes nothing writes through
 // other pointers into a const-qualified object, so a const input lets it keep in.m_bodyA etc. in registers across
 // the stores into temp/out, which the target does not do.
-// TODO: clean up (key/shape locals give the target's two loads before the two stores)
+// BYTES: the key and shape locals (two loads before the two stores).
 void hkAgent1nMachine_initInputAtTime(hkAgent3ProcessInput& in, hkAgent1nMachineTimTemp& temp, hkAgent3Input& out) {
     hkSweptTransformUtil::lerp2(in.m_bodyA->getMotionState()->m_sweptTransform, in.m_input->m_stepInfo.m_startTime,
                                 temp.m_transformA);
@@ -371,8 +371,8 @@ void hkAgent1nMachine_Process(hkAgent1nTrack& track, hkAgent3ProcessInput& input
                 readEntry = hkAddByteOffset(readEntry, readEntry->unk3);
             } else if (readEntry->m_shapeKey < key) {
                 // The key is no longer in the hit list.
-                // MATCH-ONLY: the block ends before the goto; a jump out of a scope with locals changes the register
-                // allocation of the whole function.
+                // BYTES: the locals' scope ends before the goto (a jump out of it, or a helper function, changes the
+                // registers of the whole function).
                 {
                     void* agentData;
                     if ((readEntry->unk0 & 0xE) == 4) {
@@ -655,8 +655,7 @@ enum hkAgent1nWeldResult {
 
 // Compares a potential contact with a representative one (the best point of another child, or an existing contact
 // point when its id is set). HYPOTHESIS: the names and the reading of the tests.
-// MATCH-ONLY: the shape of the locals: radiusB creates the 0.0 constant first, the three products are evaluated in
-// lane order, the two heights are summed in place, and the distances are declared before the values they are used with.
+// BYTES: B's radius is a zero the sum still adds (fadds), and the order of the declarations gives the float registers.
 static inline int checkPotentialContact(const hkProcessCdPoint& contact, const hkProcessCdPoint& representative,
                                         const hkConvexShape* shapeA, const hkCollisionQualityInfo& quality) {
     hkReal radiusB = 0.0f;
@@ -823,8 +822,8 @@ void hkAgent1nMachine_Weld(hkAgent3ProcessInput& input, const hkShapeCollection&
             contactPoints[1] = &refJ.m_contactPoint->m_contact;
             fn_8031ED68(input.m_bodyA->getTransform(), shapeA, shapes, 2, input.m_aTb, contactPoints);
         }
-        // MATCH-ONLY: one local for both moves (the timer's locals get their registers from it).
-        u16 last = conflicts[--numConflicts];
+        // The last two conflicts take the places of the pair.
+        int last = conflicts[--numConflicts];
         conflicts[bestJ] = last;
         last = conflicts[--numConflicts];
         conflicts[bestI] = last;
