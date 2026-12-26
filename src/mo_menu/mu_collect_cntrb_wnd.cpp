@@ -114,9 +114,9 @@ void fn_6_AC44(Menu*, void*, int, int);
 void* __ct__15nteContributionFQ25Heaps8HeapType(void*, int);
 void fn_800B96E8(void*, int);
 void changeAnimN__8MuObjectFiUlbb(void*, int, int, int, int);
-void fn_80153488(void*);
-void fn_80153498(void*, int);
-int fn_80153504(void*, int);
+void __ct__10nteSectionFv(void*);
+void __dt__10nteSectionFv(void*, int);
+int setSection__10nteSectionFP14nteSectionData(void*, int);
 int getStateType__10nteSectionFv(void*);
 int isAbleToContribute__15nteContributionFv();
 }
@@ -160,16 +160,16 @@ extern "C" void fn_6_A6BC(Menu* self, char* context, void* a2, void* a3, void* a
     ((Controller*)obj1->anim->controller)->f10(1.0f);
     changeAnimN__8MuObjectFiUlbb(obj2, 1, 1, 0, 0);
     ((Controller*)obj2->anim->controller)->f10(1.0f);
-    fn_80153488(temp);
+    __ct__10nteSectionFv(temp);
     int ok;
-    if (!fn_80153504(temp, *(int*)(context + 0xe4))) {
-        fn_80153498(temp, -1);
+    if (!setSection__10nteSectionFP14nteSectionData(temp, *(int*)(context + 0xe4))) {
+        __dt__10nteSectionFv(temp, -1);
         ok = 0;
     } else if (getStateType__10nteSectionFv(temp)) {
-        fn_80153498(temp, -1);
+        __dt__10nteSectionFv(temp, -1);
         ok = 0;
     } else {
-        fn_80153498(temp, -1);
+        __dt__10nteSectionFv(temp, -1);
         ok = 1;
     }
     if (!ok) {
@@ -223,18 +223,18 @@ struct Owner {
 };
 
 extern "C" {
-void fn_80153488(void*);
-void fn_80153498(void*, int);
-void fn_80153504(void*, int);
+void __ct__10nteSectionFv(void*);
+void __dt__10nteSectionFv(void*, int);
+void setSection__10nteSectionFP14nteSectionData(void*, int);
 void __ct__7nteFileFQ25Heaps8HeapType(void*, int);
 void __dt__7nteFileFv(void*, int);
 void makeFile__7nteFileFPUc(void*, void*);
 void addSection__7nteFileFP14nteSectionData(void*, int);
 int getDataFileSize__7nteFileFv(void*);
-int fn_80153810(void*);
+int getData__10nteSectionFv(void*);
 Obj* extractData__10nteSectionFQ25Heaps8HeapType(void*, int);
 u64 getCreated__10nteSectionFv(void*);
-void fn_80153610(void*, void*, u64, int, int, int);
+void createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(void*, void*, u64, int, int, int);
 }
 
 extern "C" void* fn_6_A970(void* unused, int* out1, int* out2,
@@ -246,10 +246,10 @@ extern "C" void* fn_6_A970(void* unused, int* out1, int* out2,
     void* res;
     int size;
 
-    fn_80153488(source);
-    fn_80153488(target);
+    __ct__10nteSectionFv(source);
+    __ct__10nteSectionFv(target);
     __ct__7nteFileFQ25Heaps8HeapType(writer, 0x2B);
-    fn_80153504(source, owner->value);
+    setSection__10nteSectionFP14nteSectionData(source, owner->value);
     obj = extractData__10nteSectionFQ25Heaps8HeapType(source, 0x2B);
 
     switch (obj->type) {
@@ -270,19 +270,19 @@ extern "C" void* fn_6_A970(void* unused, int* out1, int* out2,
         break;
     }
 
-    fn_80153610(target, obj, getCreated__10nteSectionFv(source), 0x2B, 2, 0);
+    createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(target, obj, getCreated__10nteSectionFv(source), 0x2B, 2, 0);
     if (obj != 0) {
         obj->destroy(1);
     }
-    addSection__7nteFileFP14nteSectionData(writer, fn_80153810(target));
+    addSection__7nteFileFP14nteSectionData(writer, getData__10nteSectionFv(target));
     size = getDataFileSize__7nteFileFv(writer);
     res = gfHeapManager::alloc((Heaps::HeapType)0x2B, size, 0x20);
     makeFile__7nteFileFPUc(writer, res);
     *out1 = size;
     *out2 = (int)arg5;
     __dt__7nteFileFv(writer, -1);
-    fn_80153498(target, -1);
-    fn_80153498(source, -1);
+    __dt__10nteSectionFv(target, -1);
+    __dt__10nteSectionFv(source, -1);
     return res;
 }
 }

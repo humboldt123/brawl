@@ -389,7 +389,7 @@ static inline void hkAgentNnMachine_processAgentImpl(hkAgentNnEntry* entry, cons
                                    hkProcessCollisionOutput& output) {
     switch (entry->m_streamCommand) {
     case HK_AGENT_STREAM_CALL_AGENT: {
-        hkCollisionAgent* agent = *(hkCollisionAgent**)&entry->unk4;
+        hkCollisionAgent* agent = entry->m_agent;
         agent->processCollision(*entry->m_collidable[0], *entry->m_collidable[1], (hkProcessCollisionInput&)input,
                                 &output);
         break;
@@ -527,7 +527,7 @@ void hkAgentNnMachine_ProcessTrack(hkSimulationIsland* island, hkAgentNnTrack& t
             output.reset();
             switch (entry->m_streamCommand) {
             case HK_AGENT_STREAM_CALL_AGENT: {
-                hkCollisionAgent* agent = *(hkCollisionAgent**)&entry->unk4;
+                hkCollisionAgent* agent = entry->m_agent;
                 agent->processCollision(*entry->m_collidable[0], *entry->m_collidable[1], (hkProcessCollisionInput&)input,
                                         &output);
                 break;

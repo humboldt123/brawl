@@ -58,5 +58,9 @@ public:
             inProgress = true;
         return inProgress;
     }
+
+    // The same test for the threads that wait for a request (contribution and watching).
+    // BYTES: one expression; the member above gives other registers in their wait loops. HYPOTHESIS: the name.
+    bool isBusy() const { return unk40 == 1 || unk44 != 0; }
 };
 static_assert(sizeof(nteSBS) == 0x78, "Class is wrong size!");

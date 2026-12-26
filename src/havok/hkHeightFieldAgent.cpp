@@ -28,6 +28,7 @@
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
 #include <havok/hkBvTreeAgent.h>
+#include <havok/hkSymmetricAgentProcessCollision.h>
 
 #include <havok/hkSphereRepShape.h>
 #include <havok/hkVector4Util.h>
@@ -85,9 +86,9 @@ void hkHeightFieldRayForwardingCollector::addRayHit(const hkCdBody& body, const 
 void hkHeightFieldAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs af;
     af.create = (hkAgentFunc)&hkHeightFieldAgent::createHeightFieldAAgent;
-    af.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_18hkHeightFieldAgent::staticGetPenetrations;
-    af.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_18hkHeightFieldAgent::staticGetClosestPoints;
-    af.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_18hkHeightFieldAgent::staticLinearCast;
+    af.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkHeightFieldAgent>::staticGetPenetrations;
+    af.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkHeightFieldAgent>::staticGetClosestPoints;
+    af.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkHeightFieldAgent>::staticLinearCast;
     af.symmetricA = true;
     af.symmetricB = true;
     dispatcher->registerCollisionAgent(&af, 0x12, 0x15);
@@ -110,7 +111,7 @@ hkCollisionAgent* hkHeightFieldAgent::createHeightFieldBAgent(const hkCdBody& bo
 // TODO: cleanup (shape from jj-link/brawl fn_802B4948)
 hkCollisionAgent* hkHeightFieldAgent::createHeightFieldAAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                               hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgent_18hkHeightFieldAgent_(bodyB, bodyA, input, contactMgr);
+    return new hkSymmetricAgent<hkHeightFieldAgent>(bodyB, bodyA, input, contactMgr);
 }
 
 #include <havok/hkMonitorStream.h>
@@ -425,7 +426,6 @@ void hkHeightFieldAgent::processCollision(const hkCdBody& bodyA, const hkCdBody&
 }
 #pragma pop
 
-#include <havok/hkSymmetricAgentProcessCollision.h>
 
 // Moves a flipped contact point to the other body's surface and turns its normal around.
 static inline void hkHeightFieldAgent_flipContact(hkContactPoint& c) {
@@ -438,24 +438,6 @@ static inline void hkHeightFieldAgent_flipContact(hkContactPoint& c) {
     c.m_normal.x = -c.m_normal.x;
     c.m_normal.y = -c.m_normal.y;
     c.m_normal.z = -c.m_normal.z;
-}
-
-// NONMATCHING: only through the inlined hkHeightFieldAgent::processCollision, which does not match yet.
-void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::processCollision(const hkCdBody& a, const hkCdBody& b,
-                                                                       hkProcessCollisionInput& c, void* d) {
-    hkProcessCollisionOutput* output = (hkProcessCollisionOutput*)d;
-    hkProcessCdPoint* cp = output->m_firstFreeContactPoint;
-    hkReal toiTime = output->m_toi.m_time;
-    hkHeightFieldAgent::processCollision(b, a, c, d);
-    for (; cp < output->m_firstFreeContactPoint; cp++) {
-        hkHeightFieldAgent_flipContact(cp->m_contact);
-    }
-    if (toiTime != output->m_toi.m_time) {
-        output->m_toi.m_contact.m_normal.x = -output->m_toi.m_contact.m_normal.x;
-        output->m_toi.m_contact.m_normal.y = -output->m_toi.m_contact.m_normal.y;
-        output->m_toi.m_contact.m_normal.z = -output->m_toi.m_contact.m_normal.z;
-        output->m_toi.m_gskCache.flip();
-    }
 }
 
 #pragma dont_inline on
@@ -471,58 +453,6 @@ void hkHeightFieldAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLine
     staticLinearCast(a, b, c, target, d);
 }
 #pragma dont_inline reset
-
-void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrap(target);
-    hkHeightFieldAgent::getPenetrations(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrap(target);
-    hkHeightFieldAgent::staticGetPenetrations(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrap(target);
-    hkHeightFieldAgent::getClosestPoints(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrap(target);
-    hkHeightFieldAgent::staticGetClosestPoints(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_18hkHeightFieldAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkHeightFieldAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkHeightFieldAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_18hkHeightFieldAgent::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkHeightFieldAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkHeightFieldAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
 
 // fn_802B4A60: body from https://github.com/jj-link/brawl src/havok/fn_802B4A60.cpp (namespaced; labels as in our symbols).
 #include <types.h>
@@ -570,4 +500,3 @@ extern "C" void fn_802B4A60(Outer* self) {
     }
 }
 } // namespace jj_fn_802B4A60
-

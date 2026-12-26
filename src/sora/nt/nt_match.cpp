@@ -914,8 +914,8 @@ void* getInstance__12ntFriendInfoFv();
 void getUserData__12ntFriendInfoFv();
 unsigned long long DWC_CreateFriendKey();
 void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-void* fn_80157200(void*, int);
-void fn_801578C4();
+void* __ct__12nteCheckDataFQ25Heaps8HeapType(void*, int);
+void startProc__12nteCheckDataFv();
 void setMatchingStatus__6NtBaseFi(int);
 void* __ct__16ntFriendInfoSaveFv();
 void startSave__16ntFriendInfoSaveFQ25Heaps8HeapTypeb(void*, int, int);
@@ -951,10 +951,10 @@ extern "C" void fn_80148810(int arg0, int arg1) {
             netReport__FPCce(base + 0x440, (unsigned int)v, (unsigned int)(v >> 32), (unsigned int)v);
             void* p = __nw__FUlQ25Heaps8HeapType(0x380, 6);
             if (p != 0) {
-                p = fn_80157200(p, 6);
+                p = __ct__12nteCheckDataFQ25Heaps8HeapType(p, 6);
             }
             lbl_805A0430 = (int)p;
-            fn_801578C4();
+            startProc__12nteCheckDataFv();
             setMatchingStatus__6NtBaseFi(4);
             if (*(unsigned char*)((char*)lbl_805A0434 + 0x343C) != 0) {
                 int w = gUnk805a03d8;

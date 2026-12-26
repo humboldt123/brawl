@@ -141,7 +141,7 @@ void hkBvAgent::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcess
     bv.m_shape = boundingVolume;
     hkFlagCdBodyPairCollector checker;
     m_childA->getPenetrations(bv, b, c, &checker);
-    if (checker.m_hit) {
+    if (checker.hasHit()) {
         HK_TIMER_SPLIT_LIST("child");
         hkShape* child = bvShape->m_childContainer.m_childShape;
         bv.m_shapeKey = bv.m_parent->m_shapeKey;
@@ -222,7 +222,7 @@ void hkBvAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisi
     bv.m_shape = boundingVolume;
     hkFlagCdBodyPairCollector checker;
     m_childA->getPenetrations(bv, b, c, &checker);
-    if (checker.m_hit) {
+    if (checker.hasHit()) {
         HK_TIMER_SPLIT_LIST("child");
         hkShape* child = bvShape->m_childContainer.m_childShape;
         bv.m_shapeKey = bv.m_parent->m_shapeKey;
@@ -254,7 +254,7 @@ void hkBvAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkC
     QueryFunc bvQuery = (QueryFunc)input->m_dispatcher->getGetPenetrationsFunc(typeA, typeB);
     hkFlagCdBodyPairCollector checker;
     bvQuery(bv, b, c, &checker);
-    if (checker.m_hit) {
+    if (checker.hasHit()) {
         HK_TIMER_SPLIT_LIST("child");
         hkShape* child = bvShape->m_childContainer.m_childShape;
         bv.m_shapeKey = bv.m_parent->m_shapeKey;
@@ -319,65 +319,3 @@ void hkBvAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b
 }
 
 #pragma pop
-
-// Sub-agents and the penetration target are passed around as in the original. The wrappers
-// reorder the pair (a, b) and forward the target inside a flip collector (hkSymmetricAgentFlipCollectors.h).
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-template <class T>
-void hkSymmetricAgent<T>::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        T::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        T::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    T::getPenetrations(b, a, c, &wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    T::staticGetPenetrations(b, a, c, (hkPenetrationTarget*)&wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    T::getClosestPoints(b, a, c, &wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, hkPenetrationTarget* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    T::staticGetClosestPoints(b, a, c, (hkPenetrationTarget*)&wrapped);
-}
-
-// The same for the static function.
-template <class T>
-void hkSymmetricAgentLinearCast<T>::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        T::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        T::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
-    T::updateShapeCollectionFilter(b, a, c);
-}

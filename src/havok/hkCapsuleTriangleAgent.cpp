@@ -33,6 +33,7 @@
 #include <havok/hkMonitorStream.h>
 #include <havok/hkTransform.h>
 #include <havok/hkVector4Util.h>
+#include <havok/hkSymmetricAgentProcessCollision.h>
 
 hkCapsuleTriangleAgent::hkCapsuleTriangleAgent(const hkCdBody& triangleBody, hkContactMgr* contactMgr)
     : hkIterativeLinearCastAgent((int)contactMgr) {
@@ -47,7 +48,7 @@ hkCapsuleTriangleAgent::hkCapsuleTriangleAgent(const hkCdBody& triangleBody, hkC
 hkCapsuleTriangleAgent* hkCapsuleTriangleAgent::createTriangleCapsuleAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                                           hkCollisionInput& input,
                                                                           hkContactMgr* contactMgr) {
-    return new hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_(bodyA, contactMgr);
+    return new hkSymmetricAgentLinearCast<hkCapsuleTriangleAgent>(bodyA, contactMgr);
 }
 
 hkCapsuleTriangleAgent* hkCapsuleTriangleAgent::createCapsuleTriangleAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
@@ -59,9 +60,9 @@ hkCapsuleTriangleAgent* hkCapsuleTriangleAgent::createCapsuleTriangleAgent(const
 void hkCapsuleTriangleAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs triangle;
     triangle.create = (hkAgentFunc)createTriangleCapsuleAgent;
-    triangle.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::staticGetPenetrations;
-    triangle.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::staticGetClosestPoints;
-    triangle.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::staticLinearCast;
+    triangle.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkCapsuleTriangleAgent>::staticGetPenetrations;
+    triangle.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkCapsuleTriangleAgent>::staticGetClosestPoints;
+    triangle.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkCapsuleTriangleAgent>::staticLinearCast;
     triangle.symmetricA = 1;
     triangle.symmetricB = 0;
     dispatcher->registerCollisionAgent(&triangle, HK_SHAPE_TRIANGLE, HK_SHAPE_CAPSULE);
@@ -227,49 +228,6 @@ void hkCapsuleTriangleAgent::processCollision(const hkCdBody& bodyA, const hkCdB
 }
 #pragma pop
 
-// Symmetric wrappers: the shapes are swapped and the collector is replaced by a flipping collector on the stack.
-void hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2,
-                                                                          void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkCapsuleTriangleAgent::getPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2,
-                                                                                void* unk3) {
-    hkSymmetricAgentFlipBodyCollector flip(unk3);
-    hkCapsuleTriangleAgent::staticGetPenetrations(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2,
-                                                                           void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkCapsuleTriangleAgent::getClosestPoints(unk1, unk0, unk2, &flip);
-}
-
-void hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2,
-                                                                                 void* unk3) {
-    hkSymmetricAgentFlipCollector flip(unk3);
-    hkCapsuleTriangleAgent::staticGetClosestPoints(unk1, unk0, unk2, &flip);
-}
-
-hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::~hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_() {}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkIterativeLinearCastAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-#include <havok/hkSymmetricAgentProcessCollision.h>
 
 // The contact seen from the other body: the point moves along the normal by the distance and the normal flips.
 static inline void hkCapsuleTriangleAgent_flipContact(hkContactPoint& contact) {
@@ -283,25 +241,3 @@ static inline void hkCapsuleTriangleAgent_flipContact(hkContactPoint& contact) {
     contact.m_normal.y = -contact.m_normal.y;
     contact.m_normal.z = -contact.m_normal.z;
 }
-
-// BYTES: hkCapsuleTriangleAgent::processCollision is inlined here (the unit's auto-inline limit is raised for it).
-// TODO: clean up -- hkSymmetricAgent_processCollision written out in place: one inline level less gives the image's
-// stack slot order.
-void hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkProcessCollisionOutput* output = (hkProcessCollisionOutput*)d;
-    hkProcessCdPoint* cp = output->m_firstFreeContactPoint;
-    hkReal toiTime = output->m_toi.m_time;
-    hkCapsuleTriangleAgent::processCollision(b, a, c, d);
-    for (; cp < output->m_firstFreeContactPoint; cp++) {
-        hkCapsuleTriangleAgent_flipContact(cp->m_contact);
-    }
-    if (toiTime != output->m_toi.m_time) {
-        output->m_toi.m_contact.m_normal.x = -output->m_toi.m_contact.m_normal.x;
-        output->m_toi.m_contact.m_normal.y = -output->m_toi.m_contact.m_normal.y;
-        output->m_toi.m_contact.m_normal.z = -output->m_toi.m_contact.m_normal.z;
-        output->m_toi.m_gskCache.flip();
-    }
-}
-
-void hkSymmetricAgentLinearCast_22hkCapsuleTriangleAgent_::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b,
-                                                                                      hkCollisionInput& c) {}

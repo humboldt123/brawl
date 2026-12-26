@@ -553,7 +553,7 @@ sora/ms/ms_char_writer.cpp:
 sora/ms/ms_text_writer.cpp:
 	.text       start:0x80070AC8 end:0x8007266C
 	.ctors      start:0x8040652C end:0x80406530
-	.bss        start:0x80497ED8 end:0x80497F00
+	.bss        start:0x80497ED8 end:0x80497EE8
 	.sdata      start:0x8059DB58 end:0x8059DB60
 	.sbss       start:0x805A01C8 end:0x805A01D0
 	.sdata2     start:0x805A1AA0 end:0x805A1AC0
@@ -568,7 +568,7 @@ sora/snd/snd_system.cpp:
 	.text       start:0x80072968 end:0x800783EC
 	.rodata     start:0x80407688 end:0x804078E0
 	.data       start:0x804543F0 end:0x80454488
-	.bss        start:0x80497F00 end:0x8049DC00
+	.bss        start:0x80497F00 end:0x8049DC00 align:32
 	.sdata      start:0x8059DB68 end:0x8059DB70
 	.sbss       start:0x805A01D0 end:0x805A01D8
 	.sdata2     start:0x805A1AC8 end:0x805A1B08
@@ -1899,11 +1899,12 @@ nw4r/g3d/g3d_scnmdlsmpl.cpp:
 
 nw4r/g3d/g3d_scnmdl.cpp:
 	.text       start:0x801AFF4C end:0x801B3440
-	.rodata     start:0x8040ABD8 end:0x8040ABF8
+	.rodata     start:0x8040ABD8 end:0x8040ABE8
 	.data       start:0x804663C8 end:0x80466410
 
 nw4r/g3d/g3d_scnchoice.cpp:
 	.text       start:0x801B3440 end:0x801B3CBC
+	.rodata     start:0x8040ABE8 end:0x8040ABF8
 	.data       start:0x80466410 end:0x80466450
 
 nw4r/g3d/g3d_scngroupex_unk.cpp:
@@ -3513,6 +3514,9 @@ havok/hkMoppAgent.cpp:
 	extab       start:0x80006CD4 end:0x80006DF4
 	extabindex  start:0x80009F64 end:0x8000A00C
 	.text       start:0x802A8E1C end:0x802A99B0
+	.rodata     start:0x8040FBD8 end:0x8040FBE8
+	.data       start:0x80486870 end:0x804868E8
+	.sdata2     start:0x805A3EF0 end:0x805A3F00
 
 havok/hkBvTreeStreamAgent.cpp:
 	extab       start:0x80006DF4 end:0x80006F1C
@@ -3533,6 +3537,9 @@ havok/hkConvexListAgent.cpp:
 	extab       start:0x8000707C end:0x800073B0
 	extabindex  start:0x8000A210 end:0x8000A3F0
 	.text       start:0x802AEE5C end:0x802B1938
+	.rodata     start:0x8040FC48 end:0x8040FCA8
+	.data       start:0x80486A30 end:0x80486B28
+	.sdata2     start:0x805A3F18 end:0x805A3F38
 
 havok/hkGskBaseAgent.cpp:
 	extab       start:0x800073B0 end:0x800073FC
@@ -3543,6 +3550,9 @@ havok/hkGskfAgent.cpp:
 	extab       start:0x800073FC end:0x80007444
 	extabindex  start:0x8000A444 end:0x8000A480
 	.text       start:0x802B2870 end:0x802B3694
+	.rodata     start:0x8040FCD0 end:0x8040FCF0
+	.data       start:0x80486B68 end:0x80486BA8
+	.sdata2     start:0x805A3F40 end:0x805A3F48
 
 havok/hkPredGskfAgent.cpp:
 	extab       start:0x80007444 end:0x8000747C
@@ -3580,6 +3590,8 @@ havok/hkListAgent.cpp:
 	extab       start:0x80007664 end:0x80007704
 	extabindex  start:0x8000A5D0 end:0x8000A648
 	.text       start:0x802B85EC end:0x802B8E78
+	.rodata     start:0x8040FEB8 end:0x8040FED0
+	.data       start:0x80486CE8 end:0x80486D28
 
 havok/hkMultiRayConvexAgent.cpp:
 	extab       start:0x80007704 end:0x80007854
@@ -3611,14 +3623,14 @@ havok/hkShapeCollectionAgent.cpp:
 	.text       start:0x802C0A38 end:0x802C23B8
 
 havok/hkSphereBoxAgent.cpp:
-	extab       start:0x80007D00 end:0x80007DD8
-	extabindex  start:0x8000AA68 end:0x8000AB1C
-	.text       start:0x802C23B8 end:0x802C3E88
+	extab       start:0x80007D00 end:0x80007DE0
+	extabindex  start:0x8000AA68 end:0x8000AB28
+	.text       start:0x802C23B8 end:0x802C3EE4
 
 havok/hkSphereCapsuleAgent.cpp:
-	extab       start:0x80007DD8 end:0x80007EC0
-	extabindex  start:0x8000AB1C end:0x8000ABE8
-	.text       start:0x802C3E88 end:0x802C6490
+	extab       start:0x80007DE0 end:0x80007EC0
+	extabindex  start:0x8000AB28 end:0x8000ABE8
+	.text       start:0x802C3EE4 end:0x802C6490
 
 havok/hkSphereSphereAgent.cpp:
 	extab       start:0x80007EC0 end:0x80007F00
@@ -4278,9 +4290,19 @@ havok/hkCapsuleTriangleAgent3.cpp:
 	.text       start:0x802FB894 end:0x802FC6AC
 
 havok/hkAgent1nMachine.cpp:
-	extab       start:0x800086AC end:0x8000870C
-	extabindex  start:0x8000B554 end:0x8000B5E4
-	.text       start:0x802FC6AC end:0x802FEDA0
+	extab       start:0x800086AC end:0x800086F4
+	extabindex  start:0x8000B554 end:0x8000B5C0
+	.text       start:0x802FC6AC end:0x802FEA60
+	.rodata     start:0x80414150 end:0x80414180
+	.data       start:0x804887D8 end:0x804887F8
+	.sdata2     start:0x805A4560 end:0x805A4590
+
+havok/hkAgentMachineUtil.cpp:
+	extab       start:0x800086F4 end:0x8000870C
+	extabindex  start:0x8000B5C0 end:0x8000B5E4
+	.text       start:0x802FEA60 end:0x802FEDA0
+	.rodata     start:0x80414180 end:0x80414198
+	.data       start:0x804887F8 end:0x80488830
 
 havok/hkAgentNnMachine.cpp:
 	extab       start:0x8000870C end:0x80008754
@@ -4300,11 +4322,15 @@ havok/hkPredGskAgent3.cpp:
 	extab       start:0x8000875C end:0x80008794
 	extabindex  start:0x8000B65C end:0x8000B6B0
 	.text       start:0x803007FC end:0x803020E0
+	.rodata     start:0x804141F0 end:0x80414230
+	.sdata2     start:0x805A45A8 end:0x805A45B0
 
 havok/hkPredGskCylinderAgent3.cpp:
 	extab       start:0x80008794 end:0x800087D4
 	extabindex  start:0x8000B6B0 end:0x8000B6F8
 	.text       start:0x803020E0 end:0x80302C78
+	.rodata     start:0x80414230 end:0x80414270
+	.sdata2     start:0x805A45B0 end:0x805A45C0
 
 havok/hkBoxBoxCollisionDetection.cpp:
 	extab       start:0x800087D4 end:0x80008864

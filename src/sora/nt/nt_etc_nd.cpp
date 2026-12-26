@@ -10,8 +10,8 @@ int DWC_NdInitAsync(const char*, const char*);
 int DWC_NdCleanupAsync();
 int DWC_NdSetAttr(const char*, const char*, const char*);
 int DWC_NdGetFileListNumAsync(int* count);
-int DWC_NdGetFileListAsync(DWCNdFileInfo* files, int offset, int count);
-int DWC_NdGetFileAsync(DWCNdFileInfo* file, void* buffer, u32 bufferSize);
+int DWC_NdGetFileListAsync(nteDLFileEntry* files, int offset, int count);
+int DWC_NdGetFileAsync(nteDLFileEntry* file, void* buffer, u32 bufferSize);
 int DWC_NdCancelAsync();
 int DWC_NdGetProgress(s32* received, s32* total);
 // HYPOTHESIS: the DWC Nd state poll (DWC_NdProcess-like); 2 = busy, 1/3 = done, 0/4 = error.
@@ -54,7 +54,7 @@ void nteND::run() {
     while (m_isRunning) {
         int error = 0;
         u32 size = 0;
-        DWCNdFileInfo* files = NULL;
+        nteDLFileEntry* files = NULL;
         int request = Request_None;
 
         switch (m_request) {
@@ -101,8 +101,8 @@ void nteND::run() {
                 error = 71;
                 break;
             }
-            files = static_cast<DWCNdFileInfo*>(
-                gfHeapManager::alloc(Heaps::Network, sizeof(DWCNdFileInfo) * NdFileListMax, 0x20));
+            files = static_cast<nteDLFileEntry*>(
+                gfHeapManager::alloc(Heaps::Network, sizeof(nteDLFileEntry) * NdFileListMax, 0x20));
             if (files == NULL) {
                 netReport("FALSE  nteND:run() PROC_DOWNLOAD (gfMemAlloc()==NULL)\n");
                 error = -1;
@@ -122,7 +122,7 @@ void nteND::run() {
             }
             void* buffer = NULL;
             u32 bufferSize = 0;
-            int index = static_cast<nteNDListener*>(m_listener)->selectFile(files, fileCount, &buffer, &bufferSize);
+            int index = static_cast<nteNDListener*>(m_listener)->selectDLFile(files, fileCount, &buffer, &bufferSize);
             if (index < 0 || index >= fileCount) {
                 netReport("nteND : ダウンロードしたいファイルがない!\n");
                 error = 714;
@@ -133,7 +133,7 @@ void nteND::run() {
                 error = 4971;
                 break;
             }
-            DWCNdFileInfo* file = &files[index];
+            nteDLFileEntry* file = &files[index];
             if (!DWC_NdGetFileAsync(file, buffer, bufferSize)) {
                 _errorMonitor();
                 error = -1;
@@ -154,7 +154,7 @@ void nteND::run() {
             gfHeapManager::free(files);
         }
         if (request != Request_None && m_listener != NULL) {
-            static_cast<nteNDListener*>(m_listener)->onRequestEnd(request, error, size);
+            static_cast<nteNDListener*>(m_listener)->notifyDoneNDProc(request, error, size);
             m_listener = NULL;
         }
         if (!m_isRunning) {
@@ -294,7 +294,7 @@ bool nteND::_errorMonitor() {
     if (m_errorListener != NULL) {
         if (errorCode < 0)
             errorCode = -errorCode;
-        m_errorListener->onError(errorCode, errorType);
+        m_errorListener->showError(errorCode, errorType);
     }
     if (!unk358)
         DWC_ClearError();
