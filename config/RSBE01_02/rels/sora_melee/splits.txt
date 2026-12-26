@@ -14545,6 +14545,9 @@ mo_melee/sora_melee/wn/wn_dedede_starmissile.cpp:
 mo_melee/sora_melee/wn/wn_dedede_starmissile_status_uniq_process.cpp:
 	.text       start:0x0039A1D4 end:0x0039A924
 	.ctors      start:0x000004C8 end:0x000004CC
+	.rodata     start:0x00007DC8 end:0x00007DE0
+	.data       start:0x0009B5A0 end:0x0009B620
+	.bss        start:0x00008948 end:0x00008958
 
 mo_melee/sora_melee/ft/ft_lucario_transactor.cpp:
 	.text       start:0x0039A924 end:0x0039B9F4
