@@ -3150,7 +3150,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/gr/gr_gimmick_area_common.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/gr/gr_visible_production_fade.cpp"),
             Object(Matching, "mo_melee/sora_melee/gr/gr_visible_production_effect.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/gr/gr_visible_production_sound_effect.cpp"),
+            Object(Matching, "mo_melee/sora_melee/gr/gr_visible_production_sound_effect.cpp"),
             Object(Matching, "mo_melee/sora_melee/gr/gr_visible_production_materiaal_motion.cpp"),
             Object(Matching, "mo_melee/sora_melee/gr/gr_hit_circle_observer.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/gr/gr_hit_circle_observer_group.cpp"),
