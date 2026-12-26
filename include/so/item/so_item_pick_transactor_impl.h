@@ -19,6 +19,9 @@ public:
 #endif
 #ifdef SO_ITEM_PICK_TRANSACTOR_INLINE_DTORS
     virtual ~soItemPickTransactor() __attribute__((never_inline)) { }
+#elif defined(SO_ITEM_PICK_TRANSACTOR_IMPL_UNIT)
+    // BYTES: soItemPickTransactorImpl's own destructor expands this one in place.
+    virtual ~soItemPickTransactor() { }
 #else
     virtual ~soItemPickTransactor();
 #endif

@@ -10,9 +10,6 @@
 #include <wn/weapon.h>
 #include <types.h>
 
-// sora_melee: soItemSearchImpl::search (the map name); it stays unnamed there.
-extern "C" bool fn_27_BE550(soItemSearchImpl* search, int* areaId, u32 unk, soModuleAccesser* moduleAccesser);
-
 // HYPOTHESIS: the area contact of an article (category 4, kind 0x1d) with its task id and its offset from the fighter.
 struct ftDededeWaddledeeContact {
     int unk0;
@@ -36,7 +33,7 @@ static inline bool isPickableWaddledee(int kind, gfTask* task) {
 }
 
 bool ftDededeWaddledeeSearchImpl::search(int* areaId, u32 unk, soModuleAccesser* moduleAccesser) {
-    return fn_27_BE550(this, areaId, unk, moduleAccesser);
+    return soItemSearchImpl::search(areaId, unk, moduleAccesser);
 }
 
 // The closest Waddle Dee (article kind 0x33) in range that can be picked up: its kind and task id go to work ints 0x10000043
