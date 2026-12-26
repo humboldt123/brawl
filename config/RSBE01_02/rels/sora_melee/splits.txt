@@ -11898,6 +11898,9 @@ mo_melee/sora_melee/gr/gr_gimmick_warpzone.cpp:
 mo_melee/sora_melee/gr/gr_gimmick_catapult.cpp:
 	.text       start:0x00274650 end:0x00275344
 	.ctors      start:0x00000314 end:0x00000318
+	.rodata     start:0x00004508 end:0x00004518
+	.data       start:0x00058B30 end:0x00059070
+	.bss        start:0x00006280 end:0x000063B0
 
 mo_melee/sora_melee/gr/gr_collision_create.cpp:
 	.text       start:0x00275344 end:0x00275778
