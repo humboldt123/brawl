@@ -5,6 +5,7 @@
 #include <havok/hkArray.h>
 #include <havok/hkShape.h>
 #include <havok/hkVector4.h>
+#include <havok/hkBvAgent.h>
 
 // Shape made of rays (HK_SHAPE_MULTI_RAY). HYPOTHESIS: only the ray array is known, from the agents (no reflection
 // class for it in this build). Each ray is two points; the first point's w holds the ray length.
@@ -26,8 +27,6 @@ struct hkContactMgr;
 // 0x08 (hkCollisionAgent::unk8) is the contact manager; 0x0C holds one contact point id per ray (0xFFFF = none),
 // with inline room for four. cleanup() removes every contact point still held.
 struct hkMultiRayConvexAgent : hkIterativeLinearCastAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     hkInplaceArray<u16, 4> m_contactPointIds; // 0x0C
 
     // HYPOTHESIS: the constructor takes the two bodies of the pair, a third value and the contact manager.
@@ -47,28 +46,4 @@ struct hkMultiRayConvexAgent : hkIterativeLinearCastAgent {
     static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
     virtual void getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
     static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-};
-
-// HYPOTHESIS: the symmetric (shape-swapped) variant, map name hkSymmetricAgent<hkMultiRayConvexAgent>.
-// Its linearCast is not recovered yet.
-struct hkSymmetricAgent_21hkMultiRayConvexAgent_ : hkMultiRayConvexAgent {
-    virtual ~hkSymmetricAgent_21hkMultiRayConvexAgent_();
-    virtual void linearCast(const hkCdBody& unk0, const hkCdBody& unk1, hkLinearCastCollisionInput& unk2, void* unk3, void* unk4);
-};
-
-// HYPOTHESIS: hkSymmetricAgentLinearCast<hkMultiRayConvexAgent>. The wrappers swap the two shapes and
-// replace the collector by a flipping collector on the stack (same scheme as hkSphereBoxAgent).
-struct hkSymmetricAgentLinearCast_21hkMultiRayConvexAgent_ : hkMultiRayConvexAgent {
-    hkSymmetricAgentLinearCast_21hkMultiRayConvexAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input, hkContactMgr* contactMgr)
-        : hkMultiRayConvexAgent(bodyA, bodyB, input, contactMgr) {}
-    virtual ~hkSymmetricAgentLinearCast_21hkMultiRayConvexAgent_();
-
-    virtual void getPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void getClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    virtual void processCollision(const hkCdBody& unk0, const hkCdBody& unk1, hkProcessCollisionInput& unk2, void* unk3);
-    virtual void updateShapeCollectionFilter(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2);
-
-    static void staticGetPenetrations(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    static void staticGetClosestPoints(const hkCdBody& unk0, const hkCdBody& unk1, hkCollisionInput& unk2, void* unk3);
-    static void staticLinearCast(const hkCdBody& unk0, const hkCdBody& unk1, hkLinearCastCollisionInput& unk2, void* unk3, void* unk4);
 };

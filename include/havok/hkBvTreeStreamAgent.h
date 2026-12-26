@@ -18,8 +18,6 @@ struct hkPenetrationTarget;
 // from the third constructor argument, eight zeroed floats (the cached aabb handed to
 // hkBvTreeAgent::calcAabbAndQueryTree), the agent track at 0x30 whose storage is the single inline entry at 0x3C.
 struct hkBvTreeStreamAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     int unkC;                      // 0x0C the collision input's dispatcher (copied by the constructor)
     hkReal unk10[8];               // 0x10..0x2F zeroed by the constructor (HYPOTHESIS: two vectors)
     // The agent track of the child agents, managed by hkAgent1nMachine (see cleanup and processCollision).
@@ -48,16 +46,6 @@ struct hkBvTreeStreamAgent : hkCollisionAgent {
     void getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* d);
     void getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* d);
     void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* d, void* e);
-};
-
-// hkSymmetricAgent<hkBvTreeStreamAgent> (map name; created by createBvTreeShapeAgent): the agent with the bodies
-// swapped, over hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>. Its deleting destructor tests `this` once per level.
-struct hkSymmetricAgent_19hkBvTreeStreamAgent_ : hkSymmetricAgentLinearCast<hkBvTreeStreamAgent> {
-    hkSymmetricAgent_19hkBvTreeStreamAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                            hkContactMgr* contactMgr)
-        : hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>(bodyA, bodyB, input, contactMgr) {}
-    virtual ~hkSymmetricAgent_19hkBvTreeStreamAgent_() {}
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
 };
 
 // The stream agent registered for MOPP shapes (map name hkMoppBvTreeStreamAgent; its only function is in

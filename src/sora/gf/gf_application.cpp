@@ -70,7 +70,6 @@ void fn_8002FDF4();
 void fn_800367C8();
 void fn_80036C5C(gfHomeMenu* homeMenu);
 void fn_800374DC(gfHomeMenu* homeMenu, gfFrameBuffer* frameBuffer);
-void fn_8005A470(gmSysSave* sysSave);
 void fn_8005E6C0();
 void fn_80146950(Network* network);
 void fn_80147394();
@@ -84,7 +83,6 @@ extern const char lbl_80421890[];
 extern gfSRPermitRebootCallback lbl_804953A0;
 extern gfCIOPermitRebootCallback lbl_804976D8;
 extern gfSysRecorder2* lbl_805A0078;
-extern gmSysSave* lbl_805A00FC;
 
 // HYPOTHESIS: the registration records of three Havok classes without virtual functions; the table of the linked
 // types points at them.
@@ -419,8 +417,8 @@ void gfApplication::mainLoopSub() {
         if (lbl_805A0078) {
             lbl_805A0078->update();
         }
-        if (lbl_805A00FC) {
-            fn_8005A470(lbl_805A00FC);
+        if (gmSysSave::s_instance) {
+            gmSysSave::s_instance->update();
         }
         g_sndSystem->update();
         fn_80146950(&g_Network);

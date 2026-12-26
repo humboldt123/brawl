@@ -164,7 +164,7 @@ extern soStatusUniqProcess g_ftStatusUniqProcessTestMotion;
 // HYPOTHESIS: three more processes without a recovered name (empty statuses 0xbd, 0xec and 0x10e).
 extern "C" {
 extern soStatusUniqProcess lbl_27_bss_4ADC;
-extern soStatusUniqProcess lbl_27_bss_4DBC;
+extern soStatusUniqProcess g_ftStatusUniqProcessYoshiEgg;
 extern soStatusUniqProcess lbl_27_bss_4E9C;
 }
 
@@ -798,7 +798,7 @@ void Fighter::postInitialize() {
     processes[0xe9] = &g_ftStatusUniqProcessCatchedAirFallGanon;
     processes[0xea] = &g_ftStatusUniqProcessCatchedAirEndGanon;
     processes[0xeb] = &g_ftStatusUniqProcessCaptureYoshi;
-    processes[0xec] = &lbl_27_bss_4DBC;
+    processes[0xec] = &g_ftStatusUniqProcessYoshiEgg;
     processes[0xed] = &g_ftStatusUniqProcessLinkFinal;
     processes[0xee] = &g_ftStatusUniqProcessKoopaDived;
     processes[0xf0] = &g_ftStatusUniqProcessPitFall;

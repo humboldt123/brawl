@@ -374,6 +374,11 @@ CXStreamingResult CXReadUncompHuffman(CXUncompContextHuffman* context, const voi
             context->decodeTable = context->decodeTableData + 1;
             context->unk_0x1b += context->depth;
 
+            if (context->outDataLen <= context->unk_0x1b / 8) {
+                context->unk_0x14 >>= 32 - context->unk_0x1b;
+                context->unk_0x1b = 32;
+            }
+
             if (context->unk_0x1b == 32) {
                 *context->outData = CXiConvertEndian32_(context->unk_0x14);
                 context->outData++;
@@ -398,5 +403,5 @@ out:
 }
 
 static CXHuffmanDecodeTableEntry* GetNextNode(CXHuffmanDecodeTableEntry* pDecodeTable, BOOL currBit) {
-    return (CXHuffmanDecodeTableEntry*)ROUNDDOWN((u32)pDecodeTable, 2) + (((*pDecodeTable).idxOffset + 1) << 1) + currBit;
+    return (CXHuffmanDecodeTableEntry*)((u32)pDecodeTable & ~1) + (((*pDecodeTable).idxOffset + 1) << 1) + currBit;
 }

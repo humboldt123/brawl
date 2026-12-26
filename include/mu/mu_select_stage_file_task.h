@@ -113,6 +113,8 @@ public:
     static void initStepEditDataLoading(muSelectStageFileTask* task);
     static int mainStepEditDataLoading(muSelectStageFileTask* task);
 
+    gfCollectionIO* getIO() { return m_io; }
+
     void changeState(int state);
 
     // HYPOTHESIS: an inline helper (no symbol): starts to load the data of a stage for the game when no load is running.

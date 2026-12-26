@@ -185,7 +185,7 @@ protected:
         UpdateFrame();
     }
 
-private:
+protected:
     ResMdl mResMdl;                 // at 0xE8
     math::MTX34* mpWorldMtxArray;   // at 0xEC
     u32* mpWorldMtxAttribArray;     // at 0xF0

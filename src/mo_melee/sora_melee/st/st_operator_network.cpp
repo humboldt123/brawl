@@ -117,7 +117,7 @@ void stOperatorNetworkMelee::setPrepareLoadStageComplete() {
     if (m_isOnline) {
         setPrepareLoadStage(g_muWifiInterfaceTask);
         ipNetworkProducer* producer = ipNetworkProducer::getInstance();
-        producer->unk0 = 0;
+        producer->m_count = 0;
     }
 }
 

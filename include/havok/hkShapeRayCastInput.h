@@ -25,7 +25,7 @@ struct hkShapeRayCastOutput {
     hkShapeRayCastOutput() {
         m_hitFraction = 1.0f;
         unk14 = -1;
-        unk18[0] = 0xFFFFFFFF;
         unk38 = 0;
+        unk18[0] = 0xFFFFFFFF;
     }
 };

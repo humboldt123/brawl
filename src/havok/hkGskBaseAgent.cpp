@@ -33,10 +33,10 @@ hkGskBaseAgent::hkGskBaseAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkC
     } else {
         m_cache.init((const hkConvexShape*)shapeA, (const hkConvexShape*)shapeB, relative);
     }
-    unk28 = 0.0f;
-    unk24 = 0.0f;
-    unk20 = 0.0f;
-    unk2C = -1.0f;
+    m_separatingNormal.z = 0.0f;
+    m_separatingNormal.y = 0.0f;
+    m_separatingNormal.x = 0.0f;
+    m_separatingNormal.w = -1.0f;
     unk18 = -1.0f;
     // BYTES: the depths are read into hkSimdReal locals (propagation off, as in the target), each right after its walk.
     hkSimdReal valueA = ((const hkCollidable*)bodyA.getRootCollidable())->m_allowedPenetrationDepth;
@@ -47,10 +47,10 @@ hkGskBaseAgent::hkGskBaseAgent(const hkCdBody& bodyA, const hkCdBody& bodyB, hkC
 void hkGskBaseAgent::processCollision(const hkCdBody& unk0, const hkCdBody& unk1, hkProcessCollisionInput& unk2, void* unk3) {}
 
 void hkGskBaseAgent::invalidateTim(void* arg) {
-    unk2C = 0.0f;
-    unk28 = 0.0f;
-    unk24 = 0.0f;
-    unk20 = 0.0f;
+    m_separatingNormal.w = 0.0f;
+    m_separatingNormal.z = 0.0f;
+    m_separatingNormal.y = 0.0f;
+    m_separatingNormal.x = 0.0f;
     unk18 = -1.0f;
 }
 
@@ -63,10 +63,10 @@ void hkGskBaseAgent::warpTime(float oldTime, float newTime, void* arg) {
         unk18 = newTime;
     } else {
         unk18 = -1.0f;
-        unk2C = 0.0f;
-        unk28 = 0.0f;
-        unk24 = 0.0f;
-        unk20 = 0.0f;
+        m_separatingNormal.w = 0.0f;
+        m_separatingNormal.z = 0.0f;
+        m_separatingNormal.y = 0.0f;
+        m_separatingNormal.x = 0.0f;
     }
 }
 
@@ -225,7 +225,6 @@ void hkGskBaseAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody
 // The penetration test with the agent's cached simplex; the separating normal (rotated into world space, w the
 // distance between the surfaces) is kept for the agent. A failed feature search clears it and counts as a
 // penetration.
-// TODO: clean up: the separating normal (unk20) is still an untyped member.
 void hkGskBaseAgent::getPenetrations(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                      void* collector) {
     HK_TIMER_BEGIN_LIST("Gsk", "tim");
@@ -248,7 +247,7 @@ void hkGskBaseAgent::getPenetrations(const hkCdBody& bodyA, const hkCdBody& body
     if (gsk.unk14) {
         gsk.exitAndExportCacheImpl(&m_cache);
     }
-    hkVector4& normal = *(hkVector4*)&unk20;
+    hkVector4& normal = m_separatingNormal;
     if (result == 0) {
         const hkRotation& r = bodyA.getTransform().getRotation();
         hkReal vx = separation.x;

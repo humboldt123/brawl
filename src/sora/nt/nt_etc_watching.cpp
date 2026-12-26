@@ -538,7 +538,7 @@ public:
 struct Class_80461698_base { char pad[0x8]; };
 class Class_80461698 : public Class_80461698_base {
 public:
-    virtual void fn_80152BDC();
+    virtual void __dt__17nteFileDataReplayFv();
 };
 
 struct Class_804616AC_base { char pad[0x8]; };
@@ -573,9 +573,9 @@ public:
 
 unsigned char getSections_Direct__7nteFileFPCUc(void*);
 void* getSectionData_Direct__7nteFileFPUcUl(void*, int);
-void fn_80153488(void*);
-void fn_80153498(void*, int);
-int fn_80153504(void*, int);
+void __ct__10nteSectionFv(void*);
+void __dt__10nteSectionFv(void*, int);
+int setSection__10nteSectionFP14nteSectionData(void*, int);
 SwObj* extractData__10nteSectionFQ25Heaps8HeapType(void*, int);
 void* getInstance__8ipSwitchFv(void);
 int setBufferData__13ipKeyRecorderFPCvUl(int, void*, int);
@@ -598,18 +598,18 @@ int fn_80156164(void* self, void* arg1) {
         return 0;
     }
 
-    fn_80153488(buf);
+    __ct__10nteSectionFv(buf);
     v = (int)getSectionData_Direct__7nteFileFPUcUl(arg1, 0);
-    if (fn_80153504(buf, v) == 0) {
+    if (setSection__10nteSectionFP14nteSectionData(buf, v) == 0) {
         netReport__FPCce((const char*)(base + 0x4C8));
-        fn_80153498(buf, -1);
+        __dt__10nteSectionFv(buf, -1);
         return 0;
     }
 
     obj = extractData__10nteSectionFQ25Heaps8HeapType(buf, *(int*)((char*)self + 0x354));
     if (obj == 0) {
         netReport__FPCce((const char*)(base + 0x500));
-        fn_80153498(buf, -1);
+        __dt__10nteSectionFv(buf, -1);
         return 0;
     }
 
@@ -654,7 +654,7 @@ int fn_80156164(void* self, void* arg1) {
         ((Class_80454F64*)obj)->__dt__15cmPhotoCallBackFv(1);
     }
 
-    fn_80153498(buf, -1);
+    __dt__10nteSectionFv(buf, -1);
     return ok;
 }
 
@@ -674,15 +674,15 @@ extern "C" {
     void clearOnamae__13ipKeyRecorderFP14ipReplayHeader(int);
     u8 getUploadSizeLimit__9nteGlobalFv(void);
     void __ct__17nteFileDataReplayFQ25Heaps8HeapType(void*, int);
-    void fn_80152BDC(void*, int);
+    void __dt__17nteFileDataReplayFv(void*, int);
     void setData__17nteFileDataReplayFPvUl(void*, int, int);
-    void fn_80153488(void*);
-    void fn_80153498(void*, int);
-    void fn_80153610(void*, void*, u64, int, int, int);
+    void __ct__10nteSectionFv(void*);
+    void __dt__10nteSectionFv(void*, int);
+    void createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(void*, void*, u64, int, int, int);
     void __ct__7nteFileFQ25Heaps8HeapType(void*, int);
     void __dt__7nteFileFv(void*, int);
     void makeFile__7nteFileFPUc(void*, void*);
-    int fn_80153810(void*);
+    int getData__10nteSectionFv(void*);
     int getDataFileSize__7nteFileFv(void*);
     int addSection__7nteFileFP14nteSectionData(void*, int);
     void* alloc__13gfHeapManagerFQ25Heaps8HeapTypeUll(int, int, int);
@@ -718,17 +718,17 @@ extern "C" int fn_80155F54(void* arg0, void** arg1, int* arg2) {
     }
     __ct__17nteFileDataReplayFQ25Heaps8HeapType(sp18, 0x2A);
     setData__17nteFileDataReplayFPvUl(sp18, spC, sp8);
-    fn_80153488(sp10);
+    __ct__10nteSectionFv(sp10);
     {
         u64 t = OSGetTime();
-        fn_80153610(sp10, sp18, t, 0x2A, 0, 0);
+        createSection__10nteSectionFP20nteFileDataPhotoBasexQ25Heaps8HeapTypeUcPv(sp10, sp18, t, 0x2A, 0, 0);
     }
     __ct__7nteFileFQ25Heaps8HeapType(sp2C, 0x2A);
-    if (addSection__7nteFileFP14nteSectionData(sp2C, fn_80153810(sp10)) == 0) {
+    if (addSection__7nteFileFP14nteSectionData(sp2C, getData__10nteSectionFv(sp10)) == 0) {
         netReport__FPCce(base + 0x458);
         __dt__7nteFileFv(sp2C, -1);
-        fn_80153498(sp10, -1);
-        fn_80152BDC(sp18, -1);
+        __dt__10nteSectionFv(sp10, -1);
+        __dt__17nteFileDataReplayFv(sp18, -1);
         return 0;
     }
     type = getDataFileSize__7nteFileFv(sp2C);
@@ -736,16 +736,16 @@ extern "C" int fn_80155F54(void* arg0, void** arg1, int* arg2) {
     if (heap == 0) {
         netReport__FPCce(base + 0x470);
         __dt__7nteFileFv(sp2C, -1);
-        fn_80153498(sp10, -1);
-        fn_80152BDC(sp18, -1);
+        __dt__10nteSectionFv(sp10, -1);
+        __dt__17nteFileDataReplayFv(sp18, -1);
         return 0;
     }
     makeFile__7nteFileFPUc(sp2C, heap);
     *arg2 = type;
     *arg1 = heap;
     __dt__7nteFileFv(sp2C, -1);
-    fn_80153498(sp10, -1);
-    fn_80152BDC(sp18, -1);
+    __dt__10nteSectionFv(sp10, -1);
+    __dt__17nteFileDataReplayFv(sp18, -1);
     return 1;
 }
 }
@@ -788,11 +788,11 @@ bool nteWatching::_judgeUpload(s32* winCount) {
         }
     }
 
-    if (setting->m_uploadRepeatedly == 0 && nteGlobal::getULCount() != 0) {
+    if (setting->m_rates.m_uploadRepeatedly == 0 && nteGlobal::getULCount() != 0) {
         return false;
     }
 
-    if (setting->m_checkCharaStage == 0) {
+    if (setting->m_rates.m_checkCharaStage == 0) {
         netReport("Uploadしてはいけないキャラを無視します\n");
     } else {
         u64 stageMask = readMask(setting->m_stageMask);
@@ -828,7 +828,7 @@ bool nteWatching::_judgeUpload(s32* winCount) {
         }
     }
 
-    int rate = setting->m_serverLoadRate;
+    int rate = setting->m_rates.m_serverLoadRate;
     if (rate <= randi(99)) {
         netReport("サーバ負荷対策に引っかかりました\n");
         return false;
@@ -836,13 +836,13 @@ bool nteWatching::_judgeUpload(s32* winCount) {
 
     switch (fn_80157048(reinterpret_cast<s32>(this), reinterpret_cast<u8*>(result))) {
     case 2:
-        rate = setting->m_overlapRate[0];
+        rate = setting->m_rates.m_overlapRate[0];
         break;
     case 3:
-        rate = setting->m_overlapRate[1];
+        rate = setting->m_rates.m_overlapRate[1];
         break;
     case 4:
-        rate = setting->m_overlapRate[2];
+        rate = setting->m_rates.m_overlapRate[2];
         break;
     default:
         rate = 100;
@@ -854,7 +854,7 @@ bool nteWatching::_judgeUpload(s32* winCount) {
     }
 
     if (result->m_isTeams == 1) {
-        rate = setting->m_teamRate;
+        rate = setting->m_rates.m_teamRate;
         if (rate <= randi(99)) {
             netReport("チームバトル対策に引っかかりました\n");
             return false;
@@ -866,39 +866,39 @@ bool nteWatching::_judgeUpload(s32* winCount) {
     case 4:
         switch (humans) {
         case 4:
-            rate = setting->m_players4Rate[0];
+            rate = setting->m_rates.m_players4Rate[0];
             break;
         case 3:
-            rate = setting->m_players4Rate[1];
+            rate = setting->m_rates.m_players4Rate[1];
             break;
         case 2:
-            rate = setting->m_players4Rate[2];
+            rate = setting->m_rates.m_players4Rate[2];
             break;
         case 1:
-            rate = setting->m_players4Rate[3];
+            rate = setting->m_rates.m_players4Rate[3];
             break;
         }
         break;
     case 3:
         switch (humans) {
         case 3:
-            rate = setting->m_players3Rate[0];
+            rate = setting->m_rates.m_players3Rate[0];
             break;
         case 2:
-            rate = setting->m_players3Rate[1];
+            rate = setting->m_rates.m_players3Rate[1];
             break;
         case 1:
-            rate = setting->m_players3Rate[2];
+            rate = setting->m_rates.m_players3Rate[2];
             break;
         }
         break;
     case 2:
         switch (humans) {
         case 2:
-            rate = setting->m_players2Rate[0];
+            rate = setting->m_rates.m_players2Rate[0];
             break;
         case 1:
-            rate = setting->m_players2Rate[1];
+            rate = setting->m_rates.m_players2Rate[1];
             break;
         }
         break;
@@ -966,27 +966,27 @@ bool nteWatching::_judgeUpload(s32* winCount) {
     }
     int correct;
     if (ratio <= 20) {
-        correct = setting->m_winCorrect[10];
+        correct = setting->m_rates.m_winCorrect[10];
     } else if (ratio <= 40) {
-        correct = setting->m_winCorrect[9];
+        correct = setting->m_rates.m_winCorrect[9];
     } else if (ratio <= 60) {
-        correct = setting->m_winCorrect[8];
+        correct = setting->m_rates.m_winCorrect[8];
     } else if (ratio <= 80) {
-        correct = setting->m_winCorrect[7];
+        correct = setting->m_rates.m_winCorrect[7];
     } else if (ratio <= 100) {
-        correct = setting->m_winCorrect[6];
+        correct = setting->m_rates.m_winCorrect[6];
     } else if (ratio <= 120) {
-        correct = setting->m_winCorrect[5];
+        correct = setting->m_rates.m_winCorrect[5];
     } else if (ratio <= 140) {
-        correct = setting->m_winCorrect[4];
+        correct = setting->m_rates.m_winCorrect[4];
     } else if (ratio <= 160) {
-        correct = setting->m_winCorrect[3];
+        correct = setting->m_rates.m_winCorrect[3];
     } else if (ratio <= 180) {
-        correct = setting->m_winCorrect[2];
+        correct = setting->m_rates.m_winCorrect[2];
     } else if (ratio <= 200) {
-        correct = setting->m_winCorrect[1];
+        correct = setting->m_rates.m_winCorrect[1];
     } else {
-        correct = setting->m_winCorrect[0];
+        correct = setting->m_rates.m_winCorrect[0];
     }
     netReport("平均値%dに対する勝利回数の補正値(nCorrectValue)が %dでした\n", ratio, correct);
 
@@ -1000,17 +1000,17 @@ bool nteWatching::_judgeUpload(s32* winCount) {
     }
     int hitAverage = hitHumans != 0 ? hitSum / hitHumans : 0;
     int hitRate = 0;
-    if (hitAverage >= setting->m_hitThreshold[0]) {
+    if (hitAverage >= setting->m_rates.m_hitThreshold[0]) {
         hitRate = correct + 100;
-    } else if (hitAverage >= setting->m_hitThreshold[1]) {
+    } else if (hitAverage >= setting->m_rates.m_hitThreshold[1]) {
         hitRate = correct + 75;
-    } else if (hitAverage >= setting->m_hitThreshold[2]) {
+    } else if (hitAverage >= setting->m_rates.m_hitThreshold[2]) {
         hitRate = correct + 50;
-    } else if (hitAverage >= setting->m_hitThreshold[3]) {
+    } else if (hitAverage >= setting->m_rates.m_hitThreshold[3]) {
         hitRate = correct + 25;
     }
     netReport("Human合計はじき回数 %d / Human %d = 平均はじき回数 %d\n", hitSum, hitHumans, hitAverage);
-    if (setting->m_hitThreshold[0] == 0) {
+    if (setting->m_rates.m_hitThreshold[0] == 0) {
         netReport("激しく動いている試合の評価を無視します\n");
     } else if (hitRate <= randi(99)) {
         netReport("激しく動いている試合判定で引っかかりました UL率 %d%%\n", hitRate);
@@ -1026,14 +1026,14 @@ bool nteWatching::_judgeUpload(s32* winCount) {
     if (players == 2) {
         netReport("対戦プレイヤー数が2\n");
         int average2 = getHumanAverage(result);
-        if (average2 >= setting->m_hitThreshold[0]) {
-            eval += setting->m_twoPlayerBonus[0];
-        } else if (average2 >= setting->m_hitThreshold[1]) {
-            eval += setting->m_twoPlayerBonus[1];
-        } else if (average2 >= setting->m_hitThreshold[2]) {
-            eval += setting->m_twoPlayerBonus[2];
-        } else if (average2 >= setting->m_hitThreshold[3]) {
-            eval += setting->m_twoPlayerBonus[3];
+        if (average2 >= setting->m_rates.m_hitThreshold[0]) {
+            eval += setting->m_rates.m_twoPlayerBonus[0];
+        } else if (average2 >= setting->m_rates.m_hitThreshold[1]) {
+            eval += setting->m_rates.m_twoPlayerBonus[1];
+        } else if (average2 >= setting->m_rates.m_hitThreshold[2]) {
+            eval += setting->m_rates.m_twoPlayerBonus[2];
+        } else if (average2 >= setting->m_rates.m_hitThreshold[3]) {
+            eval += setting->m_rates.m_twoPlayerBonus[3];
         }
     }
 
@@ -1045,7 +1045,7 @@ bool nteWatching::_judgeUpload(s32* winCount) {
         }
     }
     if (noDamage) {
-        eval -= setting->m_noDamagePenalty;
+        eval -= setting->m_rates.m_noDamagePenalty;
     }
 
     nteUpdateEvaluator::getInstance()->DamagePostProcess();

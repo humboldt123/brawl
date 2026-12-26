@@ -42,7 +42,6 @@
 #include <havok/hkBvTreeAgent.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
-#include <havok/hkSymmetricAgentProcessCollision.h>
 #include <havok/hkCollisionDispatcher.h>
 #include <havok/hkBvTreeShape.h>
 #include <havok/hkAabb.h>
@@ -54,6 +53,7 @@
 #include <havok/hkAgentDispatchUtil.h>
 #include <havok/hkAlgorithm.h>
 #include <havok/hkSweptTransformUtil.h>
+#include <havok/hkSymmetricAgentProcessCollision.h>
 
 hkBvTreeAgent::hkBvTreeAgent(hkContactMgr* contactMgr) : hkCollisionAgent((int)contactMgr) {
     m_cachedAabb.m_max.x = HK_REAL_MAX;
@@ -69,9 +69,9 @@ hkBvTreeAgent::hkBvTreeAgent(hkContactMgr* contactMgr) : hkCollisionAgent((int)c
 void hkBvTreeAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs bvTreeShape;
     bvTreeShape.create = (hkAgentFunc)createBvTreeShapeAgent;
-    bvTreeShape.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetPenetrations;
-    bvTreeShape.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetClosestPoints;
-    bvTreeShape.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticLinearCast;
+    bvTreeShape.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetPenetrations;
+    bvTreeShape.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticGetClosestPoints;
+    bvTreeShape.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkBvTreeAgent>::staticLinearCast;
     bvTreeShape.symmetricA = 1;
     bvTreeShape.symmetricB = 1;
     dispatcher->registerCollisionAgent(&bvTreeShape, 3, -1);
@@ -95,7 +95,7 @@ void hkBvTreeAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
 
 hkBvTreeAgent* hkBvTreeAgent::createBvTreeShapeAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                      hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgentLinearCast_13hkBvTreeAgent(contactMgr);
+    return new hkSymmetricAgent<hkBvTreeAgent>(contactMgr);
 }
 
 hkBvTreeAgent* hkBvTreeAgent::createShapeBvAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
@@ -111,7 +111,7 @@ hkBvTreeAgent* hkBvTreeAgent::createBvBvAgent(const hkCdBody& bodyA, const hkCdB
     if (radiusA < radiusB) {
         return new hkBvTreeAgent(contactMgr);
     }
-    return new hkSymmetricAgentLinearCast_13hkBvTreeAgent(contactMgr);
+    return new hkSymmetricAgent<hkBvTreeAgent>(contactMgr);
 }
 
 // The entries without an agent are skipped (the child was filtered out).
@@ -273,64 +273,6 @@ void hkBvTreeAgent::updateShapeCollectionFilter(const hkCdBody& bodyA, const hkC
             m_entries[i].m_collisionAgent = hkNullAgent::getNullAgent();
         }
     }
-}
-
-void hkSymmetricAgentLinearCast_13hkBvTreeAgent::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrap(target);
-    hkBvTreeAgent::getPenetrations(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrap(target);
-    hkBvTreeAgent::staticGetPenetrations(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_13hkBvTreeAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrap(target);
-    hkBvTreeAgent::getClosestPoints(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticGetClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrap(target);
-    hkBvTreeAgent::staticGetClosestPoints(b, a, c, &wrap);
-}
-
-void hkSymmetricAgentLinearCast_13hkBvTreeAgent::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
-    hkBvTreeAgent::updateShapeCollectionFilter(b, a, c);
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_13hkBvTreeAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkBvTreeAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkBvTreeAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgentLinearCast_13hkBvTreeAgent::staticLinearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkBvTreeAgent::staticLinearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkBvTreeAgent::staticLinearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
-void hkSymmetricAgentLinearCast_13hkBvTreeAgent::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
-    hkSymmetricAgent_processCollision<hkBvTreeAgent>(this, a, b, c, d);
 }
 
 // Static queries against a BV tree shape (B): A's bounding box, expressed in B's space, is queried against the tree and

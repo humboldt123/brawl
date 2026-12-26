@@ -27,6 +27,7 @@ namespace nw4r {
 namespace g3d {
 class ScnChoice : public ScnGroup {
 public:
+    static ScnChoice* Construct(MEMAllocator* allocator, u32* size, int capacity);
     bool SetChoice(ScnObj* obj);
     bool SetChoice(int idx);
 };
@@ -38,15 +39,11 @@ struct IfAdvDispInfo {
     u32 unk0[5];
 };
 
-extern "C" s32 fn_80109C88(s32 state);
-
 extern "C" {
-void fn_80109850(IfAdvPause* pause);
 IfAdvRadarData* __ct__14IfAdvRadarDataFPvPvPvPv(IfAdvRadarData* data, void* arg1, void* arg2, void* arg3, void* arg4);
 void create__10IfAdvRadarFP14IfAdvRadarDatai(IfAdvRadarData* data, int arg);
 void destroy__10IfAdvRadarFv();
 void destroyModel__10IfAdvPauseFv(IfAdvPause* pause);
-nw4r::g3d::ScnChoice* fn_801B3440(MEMAllocator* allocator, u32* size, int capacity);
 nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, int capacity);
 void Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(nw4r::g3d::ResAnmScn* self, nw4r::g3d::ResAnmScn* anm);
 void main__8IfPlayerFv(IfPlayer* player);
@@ -409,7 +406,7 @@ bool IfAdvMngr::isLoadFinish() {
 void IfAdvMngr::createModel() {
     int i;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::InfoInstance);
-    m_choice = fn_801B3440(allocator, NULL, 2);
+    m_choice = nw4r::g3d::ScnChoice::Construct(allocator, NULL, 2);
     m_group = fn_801AB6CC(allocator, NULL, 0x20);
     IfPlayer::createPlayerLocator(&unk14, m_numPlayer);
     for (i = 0; i < m_numPlayer; i++) {
@@ -521,7 +518,7 @@ s32 IfAdvMngr::main() {
     s32 result = 0;
     if (m_isPause != 0) {
         result = 0;
-        s32 state = fn_80109C88(reinterpret_cast<s32>(m_pause));
+        s32 state = m_pause->main();
         switch (state) {
         case 1:
             result = 1;
@@ -860,7 +857,7 @@ bool IfAdvMngr::removeCorps() {
 void IfAdvMngr::startPauseMenu(bool arg1, bool arg2) {
     reinterpret_cast<IfAdvPauseView*>(m_pause)->unk144 = arg1;
     reinterpret_cast<IfAdvPauseView*>(m_pause)->unk0 = arg2;
-    fn_80109850(m_pause);
+    m_pause->startPause();
     m_choice->SetChoice(1);
     m_isPause = 1;
 }

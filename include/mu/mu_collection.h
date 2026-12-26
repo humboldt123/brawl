@@ -30,7 +30,7 @@ public:
         u16 unk2;
         s32 m_state;        // 0x04 HYPOTHESIS: 0 and 1 fine, 2 and 3 the error messages of the media
         u32 m_count;        // 0x08 the number of the file names in m_names
-        u32 m_free;         // 0x0C HYPOTHESIS: free blocks (from lbl_80423690 of gf_collection_io.cpp)
+        u32 m_free;         // 0x0C HYPOTHESIS: free blocks (from g_gfCollectionIODriveState of gf_collection_io.cpp)
         muRecorder::Data m_names;   // 0x10 the names of the files, one after the other, each ends with a 0 (freed with it)
 
         FileInfo();
@@ -178,7 +178,7 @@ public:
         State_EraseIo = 0x5B8,          // requestDeleteVF
         State_EraseDone = 0x5C0,
         State_EraseRet = 0x5C8,
-        State_ReportMedia = 0x5D2,      // SD problems (gf state in lbl_80423690): windows 0x36, 0x37, 0x38, 0x50
+        State_ReportMedia = 0x5D2,      // SD problems (gf state in g_gfCollectionIODriveState): windows 0x36, 0x37, 0x38, 0x50
         State_ReportMediaRet = 0x5E3,
         State_ReportMediaRet2 = 0x5EC,
         State_ReportMediaNoSpace = 0x5F7,
