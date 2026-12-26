@@ -41,6 +41,12 @@ public:
     void* m_msgData;                // 0x730 the texts of the name menu (a file of the menu archive)
     int m_msgNo;                    // 0x734 the help text in the panel
 
+    muProcOptBtn(MuObject** objs, nw4r::g3d::G3dObj** mdls, void* unk678, nw4r::g3d::ResFile* remoteRes, nw4r::g3d::ResFile* wndRes, void* msgData)
+        : muProcMenu(objs, mdls), m_unk678(unk678) {
+        m_remoteRes = remoteRes;
+        m_wndRes = wndRes;
+        m_msgData = msgData;
+    }
     virtual ~muProcOptBtn() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

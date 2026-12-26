@@ -13254,8 +13254,14 @@ CC008000:WGPIPE
 1,1,1077C:__ct__10muMenuMainFv
 1,1,10A38:init__10muMenuMainFv
 1,1,10A3C:start__10muMenuMainFv
+1,1,10BA0:createModel__10muMenuMainFv
+1,1,11FBC:loadCheck__10muMenuMainFv
+1,1,12C78:registResource__10muMenuMainFv
+1,1,130FC:process__10muMenuMainFv
 1,1,135E0:exitScene__10muMenuMainFi
 1,1,136A4:exit__10muMenuMainFv
+1,1,137FC:setModule__10muMenuMainFv
+1,1,13880:muMainExit__10muMenuMainFUc
 1,1,13884:create__7scMeleeFv
 1,1,13920:__ct__7scMeleeFPCc
 1,1,139A0:__dt__7scMeleeFv
@@ -14369,13 +14375,13 @@ CC008000:WGPIPE
 // sora_menu_qm
 // .text
 4,1,0:__ct__20muQueueMeleeRuleTaskFv
-4,1,35C:pushbackPanel__20muQueueMeleeRuleTaskFv
+4,1,35C:pushbackPanel__20muQueueMeleeRuleTaskFi
 4,1,57C:processAnim__20muQueueMeleeRuleTaskFv
 4,1,2128:__dt__20muQueueMeleeRuleTaskFv
-4,1,2308:drawSelectRule__20muQueueMeleeRuleTaskFv
-4,1,2614:drawSelectConf__20muQueueMeleeRuleTaskFv
-4,1,2D94:drawSelectName__20muQueueMeleeRuleTaskFv
-4,1,32B0:setRulePlayerNum__20muQueueMeleeRuleTaskFv
+4,1,2308:drawSelectRule__20muQueueMeleeRuleTaskFbb
+4,1,2614:drawSelectConf__20muQueueMeleeRuleTaskFb
+4,1,2D94:drawSelectName__20muQueueMeleeRuleTaskFUcb
+4,1,32B0:setRulePlayerNum__20muQueueMeleeRuleTaskFUliii
 4,1,3444:initMdlData__20muQueueMeleeRuleTaskFv
 4,1,3FF8:__ct__21muQueueMeleeEntryTaskFv
 4,1,46E0:__ct__18muQueueMeleePlayerFv
@@ -38227,10 +38233,14 @@ CC008000:WGPIPE
 27,1,3A37E8:__dt__35ftRobotStatusUniqProcessSpecialBeamFv
 27,1,3A3828:__sinit_\ft_robot_status_uniq_process_special_beam_cpp
 27,1,3A3850:__ct__11wnRobotBeamFlRC30ftRobotArticleConstructionInfoPv
+27,1,3A3BAC:getModuleAccesser__63soModuleAccesserBuilder<36wnRobotBeamModuleAccesserBuildConfig>Fv
+27,1,3A3BB4:__ct__63soModuleAccesserBuilder<36wnRobotBeamModuleAccesserBuildConfig>FP11StageObjectRC25wnModuleAccesserBuildData
+27,1,3A4714:__dt__55wnWeaponBuilder<36wnRobotBeamModuleAccesserBuildConfig>Fv
 27,1,3A49B8:__dt__11wnRobotBeamFv
 27,1,3A4C60:activate__11wnRobotBeamFfflUllPC5Vec3fbl
 27,1,3A4F40:notifyEventAnimCmd__11wnRobotBeamFP9acAnimCmdP16soModuleAccesseri
 27,1,3A5344:notifyEventCollisionAttackCheck__11wnRobotBeamFUl
+27,1,3A54D4:deactivateDescendantForce__55wnWeaponBuilder<36wnRobotBeamModuleAccesserBuildConfig>Fv
 27,1,3A5580:__sinit_\wn_robot_beam_cpp
 27,1,3A55FC:__dt__51wnClassInfoImpl<46,11wnRobotBeam,15wnRobotBeamData>Fv
 27,1,3A5670:createArray__51wnClassInfoImpl<46,11wnRobotBeam,15wnRobotBeamData>CFlllRC18wnArticleBuildInfoP13wnArticleList
@@ -40131,6 +40141,9 @@ CC008000:WGPIPE
 27,5,9CA60:__vt__17ftRobotTransactor
 27,5,9CAE8:__vt__35ftRobotStatusUniqProcessSpecialBeam
 27,5,9CB58:__RTTI__35ftRobotStatusUniqProcessSpecialBeam
+27,5,9CB6C:__vt__11wnRobotBeam
+27,5,9CDD8:__vt__55wnWeaponBuilder<36wnRobotBeamModuleAccesserBuildConfig>
+27,5,9D048:__vt__51wnClassInfoImpl<46,11wnRobotBeam,15wnRobotBeamData>
 27,5,9D0E0:__vt__28wnRobotBeamStatusUniqProcess
 27,5,9D150:__RTTI__28wnRobotBeamStatusUniqProcess
 27,5,9D1F8:__RTTI__18wnToonLinkBowArrow

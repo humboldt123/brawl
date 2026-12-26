@@ -92,7 +92,7 @@ public:
     bool m_isAdv;                   // 0x6AA a movie of the Adventure Mode: it has captions, music and its own camera
     u8 m_telopAlphaU8;              // 0x6AB
     gfFileIOHandle* m_handles;      // 0x6AC [0] the model, [1] the camera, [2] the parameters (Adventure Mode only)
-    u8 m_unk6B0[4];
+    nw4r::g3d::ResFile m_unk6B0;    // 0x6B0 HYPOTHESIS: only the constructor clears it
     MuObject* m_screen;             // 0x6B4 the model the movie is drawn on
     void* m_telopArcData;           // 0x6B8 the unpacked parameter archive
     gfArchive* m_telopArc;          // 0x6BC
@@ -101,6 +101,7 @@ public:
     MuObject* m_telop;              // 0x6C8 the model of the captions
     movieDraw* m_draw;              // 0x6CC
 
+    muProcMoviePlayer(MuObject** objs, nw4r::g3d::G3dObj** mdls) : muProcMenu(objs, mdls) { }
     virtual ~muProcMoviePlayer() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

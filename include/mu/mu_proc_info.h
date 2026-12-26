@@ -54,6 +54,10 @@ public:
     MuMsg* m_msg;                   // 0x688
     void* m_msgData;                // 0x68C the message file of the notices
 
+    muProcInfo(MuObject** objs, nw4r::g3d::G3dObj** mdls, void* msgData) : muProcMenu(objs, mdls) {
+        m_itemCount = 0;
+        m_msgData = msgData;
+    }
     virtual ~muProcInfo() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

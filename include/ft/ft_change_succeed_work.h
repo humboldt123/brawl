@@ -19,7 +19,9 @@ class wnDummyFighter;
 // after that function).
 struct wnDummyFighterKineticSettingData {
     float point[4][2];
+#ifndef WN_DUMMY_FIGHTER_FULL_BUILDER // BYTES: the dummy fighter's constructor makes no call for its two blocks
     wnDummyFighterKineticSettingData() __attribute__((never_inline));
+#endif
 };
 
 class ftChangeSucceedWork {

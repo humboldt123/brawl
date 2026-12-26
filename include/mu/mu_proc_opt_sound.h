@@ -22,6 +22,7 @@ public:
     u16 m_volume;                   // 0x66C the balance, 0 ... 100
     u16 m_holdCount;                // 0x66E how long the slider has rested at 50
 
+    muProcOptSound(MuObject** objs, nw4r::g3d::G3dObj** mdls) : muProcMenu(objs, mdls) { }
     virtual ~muProcOptSound() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

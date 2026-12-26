@@ -1,10 +1,16 @@
+#define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: the builder destructors expand the empty param customize module destructor
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
+#define WN_WEAPON_BUILDER_DTOR_EXTERN // BYTES: the builder destructor is emitted after the module builders, not with the constructor
 #define FT_MODULE_BUILDER
 #define WN_ROBOT_BEAM_BUILDER
+#define WN_MARIO_FIREBALL_UNIT // the sora_melee article unit mode shared with the Mario fireball (builders out of line)
+#define WN_ZELDA_LIGHTING_BOW_UNIT // the member layout and constructor of the module builder of this unit mode (wn/zelda/wn_zelda_lighting_bow.h)
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
-#define WN_SHARED_ARRAYS_1
+#define WN_STATUS_NO_TAIL
+#define WN_ARTICLE_ANIMCMD_INT // BYTES: the builder vtable takes Weapon's int-index notifyEventAnimCmd thunk (@72@), as in the original
 #define FT_REL_LINK_EXTERN
+#define SO_NULLABLE_INLINE_CTOR
 #include <wn/wn_module_accesser_builder.h>
 #include <wn/robot/wn_robot_beam.h>
 #include <wn/robot/wn_robot_beam_status_uniq_process.h>
@@ -17,6 +23,10 @@
 #include <math.h>
 #include <memory.h>
 
+
+// BYTES: the empty base destructors that sora_melee always expands (they have no out-of-line copy there).
+inline soTeam::~soTeam() { }
+inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 
 inline const void* wnFetchBlasterBulletData(s32 subKind, bool* resourceGroup, const wnRobotBeam*) {
     return reinterpret_cast<const ftRobotArticleDataAccesser*>(&g_ftCommonDataAccesser)->getBeamData(static_cast<ftKind>(subKind), resourceGroup);
@@ -46,6 +56,8 @@ void wnClassInfoImpl<46, wnRobotBeam, wnRobotBeamData>::createArray(s32 count, s
 // Registers the Robo Beam article class (kind 46) in the class info table during static initialization.
 wnClassInfoImpl<46, wnRobotBeam, wnRobotBeamData> g_wnRobotBeamClassInfo;
 
+// TODO: the last parameter is a `const wnRobotBeamData*` in the original: with it this constructor is exact (MWCC moves loads
+// through a pointer-to-const parameter ahead of stores). The symbol is shared with ft_robot, so both have to change together.
 wnRobotBeam::wnRobotBeam(s32 articleId, const ftRobotArticleConstructionInfo& info, void* data)
     : wnWeaponBuilder<wnRobotBeamModuleAccesserBuildConfig>(
           "RobotBeam", articleId, info,
@@ -62,6 +74,11 @@ wnRobotBeam::wnRobotBeam(s32 articleId, const ftRobotArticleConstructionInfo& in
     Weapon::deactivate(false);
 }
 
+// BYTES: the .text order of the original unit is the article constructor, getModuleAccesser, the module accesser builder
+// constructor, the weapon builder destructor, then the article members; MWCC emits weak copies in definition order.
+#define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnRobotBeamModuleAccesserBuildConfig
+#include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
+inline wnWeaponBuilder<wnRobotBeamModuleAccesserBuildConfig>::~wnWeaponBuilder() { }
 wnRobotBeam::~wnRobotBeam() { }
 
 // Angle between two vectors in radians (main dol).
@@ -123,6 +140,27 @@ void wnRobotBeam::activate(float lr, float angle, s32 founderTaskId, u32 resourc
     m_moduleAccesser->getStatusModule().changeStatusForce(0, m_moduleAccesser);
 }
 
+static inline float wnRobotBeamDot(const Vec2f& a, const Vec2f& b) {
+    return a.m_x * b.m_x + a.m_y * b.m_y;
+}
+
+// Reflects the velocity about the surface normal in place.
+// BYTES: two inline levels, as in the Mario fireball and the Samus bomb (they decide the order of the stack temporaries).
+static inline void wnRobotBeamReflectImpl(Vec2f& velocity, const Vec2f& normal) {
+    velocity = velocity - normal * 2.0f * wnRobotBeamDot(normal, velocity);
+}
+static inline void wnRobotBeamReflect(Vec2f& velocity, const Vec2f& normal) {
+    wnRobotBeamReflectImpl(velocity, normal);
+}
+
+static inline float wnRobotBeamDegToRad(float degrees) {
+    return 0.017453292f * degrees;
+}
+
+static inline float wnRobotBeamSign(float value) {
+    return value < 0.0f ? -1 : 1;
+}
+
 // Anim cmd type 6 is the wall check: the beam bounces off a surface it meets at a shallow enough angle for as long as
 // it has life left, and breaks up otherwise.
 bool wnRobotBeam::notifyEventAnimCmd(acAnimCmd* cmd, soModuleAccesser* moduleAccesser, int index) {
@@ -133,38 +171,38 @@ bool wnRobotBeam::notifyEventAnimCmd(acAnimCmd* cmd, soModuleAccesser* moduleAcc
     if (!isObserv(group)) {
         return false;
     }
-    if (cmd->getType() > -1 && cmd->getType() < 11) {
-        if (cmd->getType() == 6) {
-            wnKineticEnergyNormal& normal = dynamic_cast<wnKineticEnergyNormal&>(*moduleAccesser->getKineticModule().getEnergy(0));
-            Vec2f velocity;
-            Vec2f speed;
-            Vec2f::copy(speed, normal.getSpeed());
-            Vec2f::copy(velocity, speed);
-            Vec2f surface;
-            Vec2f::copy(surface, moduleAccesser->getGroundModule().getTouchNormal(static_cast<grCollStatus::TouchMask>(0xff), 0));
-            float lr = moduleAccesser->getPostureModule().getLr();
-            float incidence = velocity.angle(&surface);
-            if (m_param->ricochetAngle * 0.017453292f < incidence - 1.5707964f) {
-                deactivate(false);
-                return true;
-            }
-            if (moduleAccesser->getWorkManageModule().getInt(0x10000004) - m_param->ricochetLife <= 0) {
-                moduleAccesser->getStatusModule().changeStatusRequest(1, moduleAccesser);
-                return true;
-            }
-            // Reflect the velocity about the surface normal.
-            velocity = velocity - surface * 2.0f * (surface.m_x * velocity.m_x + surface.m_y * velocity.m_y);
-            float newSign = velocity.m_x < 0.0f ? -1 : 1;
-            float oldSign = speed.m_x < 0.0f ? -1 : 1;
-            if (newSign * oldSign < 0.0f) {
-                moduleAccesser->getPostureModule().setLr(lr * -1.0f);
-                moduleAccesser->getPostureModule().updateRotYLr();
-                moduleAccesser->getStageObject().updateNodeSRT();
-            }
-            // MATCH-ONLY: the native speed assignment materializes an XY pair.
-            normal.m_speed = Vec2f(velocity.m_x, velocity.m_y);
+    // Only command types 0 to 10 belong to the article.
+    if (cmd->getType() <= -1 || cmd->getType() >= 11) {
+        return false;
+    }
+    switch (cmd->getType()) {
+    case 6: {
+        wnKineticEnergyNormal& energy =
+            dynamic_cast<wnKineticEnergyNormal&>(*moduleAccesser->getKineticModule().getEnergy(0));
+        Vec2f velocity = energy.getSpeed();
+        Vec2f speed = velocity;
+        Vec2f normal = moduleAccesser->getGroundModule().getTouchNormal(static_cast<grCollStatus::TouchMask>(0xff), 0);
+        float lr = moduleAccesser->getPostureModule().getLr();
+        float incidence = velocity.angle(&normal);
+        if (incidence - 1.5707964f > wnRobotBeamDegToRad(m_param->ricochetAngle)) {
+            deactivate(false);
             return true;
         }
+        if (moduleAccesser->getWorkManageModule().getInt(0x10000004) - m_param->ricochetLife <= 0) {
+            moduleAccesser->getStatusModule().changeStatusRequest(1, moduleAccesser);
+            return true;
+        }
+        wnRobotBeamReflect(velocity, normal);
+        // Turn around when the bounce reverses the horizontal direction.
+        if (wnRobotBeamSign(velocity.m_x) * wnRobotBeamSign(speed.m_x) < 0.0f) {
+            moduleAccesser->getPostureModule().setLr(lr * -1.0f);
+            moduleAccesser->getPostureModule().updateRotYLr();
+            moduleAccesser->getStageObject().updateNodeSRT();
+        }
+        // BYTES: the speed assignment goes through a constructed XY pair (the Mario fireball does the same).
+        energy.m_speed = Vec2f(velocity.m_x, velocity.m_y);
+        return true;
+    }
     }
     return false;
 }
@@ -191,92 +229,3 @@ bool wnRobotBeam::notifyEventCollisionAttackCheck(u32 flags) {
     }
     return false;
 }
-
-// TODO: clean up, give variables real names
-namespace jj_3A3BAC {
-extern "C" void* fn_27_3A3BAC(void* self) {
-    return reinterpret_cast<u8*>(self) + 0x7f8;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A574C {
-extern "C" void fn_27_3A4714(void*);
-
-extern "C" void fn_27_3A574C(void* self) {
-    fn_27_3A4714(reinterpret_cast<u8*>(self) - 0x40);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A5754 {
-extern "C" void fn_27_3A4714(void*);
-
-extern "C" void fn_27_3A5754(void* self) {
-    fn_27_3A4714(reinterpret_cast<u8*>(self) - 0x90);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A575C {
-extern "C" void fn_27_3A4714(void*);
-
-extern "C" void fn_27_3A575C(void* self) {
-    fn_27_3A4714(reinterpret_cast<u8*>(self) - 0x88);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A5764 {
-extern "C" void __dt__11wnRobotBeamFv(void*);
-
-extern "C" void fn_27_3A5764(void* self) {
-    __dt__11wnRobotBeamFv(reinterpret_cast<u8*>(self) - 0x40);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A576C {
-extern "C" void notifyEventAnimCmd__11wnRobotBeamFP9acAnimCmdP16soModuleAccesseri(void*);
-
-extern "C" void fn_27_3A576C(void* self) {
-    notifyEventAnimCmd__11wnRobotBeamFP9acAnimCmdP16soModuleAccesseri(reinterpret_cast<u8*>(self) - 0x48);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A5774 {
-extern "C" void notifyEventCollisionAttackCheck__11wnRobotBeamFUl(void*);
-
-extern "C" void fn_27_3A5774(void* self) {
-    notifyEventCollisionAttackCheck__11wnRobotBeamFUl(reinterpret_cast<u8*>(self) - 0x70);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A577C {
-extern "C" void __dt__11wnRobotBeamFv(void*);
-
-extern "C" void fn_27_3A577C(void* self) {
-    __dt__11wnRobotBeamFv(reinterpret_cast<u8*>(self) - 0x90);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A5784 {
-extern "C" void fn_27_3A54D4(void*);
-
-extern "C" void fn_27_3A5784(void* self) {
-    fn_27_3A54D4(reinterpret_cast<u8*>(self) - 0x88);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_3A578C {
-extern "C" void __dt__11wnRobotBeamFv(void*);
-
-extern "C" void fn_27_3A578C(void* self) {
-    __dt__11wnRobotBeamFv(reinterpret_cast<u8*>(self) - 0x88);
-}
-}
-

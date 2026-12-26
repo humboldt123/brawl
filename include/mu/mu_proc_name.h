@@ -45,6 +45,12 @@ public:
     nw4r::g3d::ResFile* m_wndRes;       // 0x72C the models of the windows (muMenuMain::m_resFileA9C)
     void* m_msgData;                // 0x730 the texts of the name menu (a file of the menu archive)
 
+    muProcName(MuObject** objs, nw4r::g3d::G3dObj** mdls, void* msgFile, nw4r::g3d::ResFile* remoteRes, nw4r::g3d::ResFile* wndRes, void* msgData)
+        : muProcMenu(objs, mdls), m_msgFile(msgFile) {
+        m_remoteRes = remoteRes;
+        m_wndRes = wndRes;
+        m_msgData = msgData;
+    }
     virtual ~muProcName() { }
     virtual void init(nw4r::g3d::ScnGroup* group, int from);
     virtual int proc();

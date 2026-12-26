@@ -4,6 +4,10 @@
 #include <mu/menu.h>
 #include <nw4r/g3d/g3d_resfile.h>
 #ifdef MU_MENU_MAIN_FULL
+#include <gf/gf_archive.h>
+#include <mu/mu_main_panel_ctrl.h>
+#include <mu/mu_menuroot.h>
+#include <mu/mu_object.h>
 #include <revolution/GX.h>
 #endif
 #include <types.h>
@@ -31,9 +35,9 @@ public:
     MuObject* m_objects[0xD6];          // 0x3E0
     nw4r::g3d::G3dObj* m_models[0x1E];  // 0x738
     CameraController* m_camera;         // 0x7B0
-    gfTask* m_taskA;                    // 0x7B4
-    gfTask* m_taskB;                    // 0x7B8
-    gfTask* m_taskC;                    // 0x7BC
+    MenuRoot* m_taskA;                  // 0x7B4 the root of the scene the models are put in
+    muObjProcessTask* m_taskB;          // 0x7B8 updates m_objects
+    muMainPanelCtrlTask* m_taskC;       // 0x7BC the panel with the title and the help
     muRuleTask* m_ruleTask;             // 0x7C0
     // HYPOTHESIS: two arrays of files that the constructor clears; the last file of the second array is the one the
     // other units call m_resFileA8C.
@@ -46,14 +50,15 @@ public:
     int m_startCode;                    // 0xAA0
     gfArchive* m_archiveA4;             // 0xAA4
     gfArchive* m_archiveA8;             // 0xAA8
-    int m_unkAAC;
+    u8 m_unkAAC;                        // 0xAAC HYPOTHESIS: the frames until the kept picture of the last scene goes away
+    u8 m_unkAAD[3];
     int m_exitCode;                     // 0xAB0
     int m_exitState;                    // 0xAB4
     int m_padLock;                      // 0xAB8
     GXColor m_color;                    // 0xABC the clear color the scene had when it was left
-    int m_unkAC0;
+    gfArchive* m_archiveAC0;            // 0xAC0 the archive that getBuffer reads
     int m_unkAC4;
-    u8 m_unkAC8;
+    bool m_unkAC8;                      // 0xAC8 HYPOTHESIS: the files were loaded and the first screen has started
     u8 m_unkAC9[3];
 #else
     u8 m_unk350[0x3AC - 0x350];
@@ -87,6 +92,23 @@ public:
     virtual void init();
     void exitScene(int code);
 
+#ifdef MU_MENU_MAIN_FULL
+    void createModel();
+    void registResource();
+    void loadCheck();
+    void muMainExit(u8 unk);
+    // A file of the menu archive by index.
+    void* getBuffer(int index) { return m_archiveAC0->getData(0, Data_Type_Misc, index, 0xFFFE); }
+    // Puts the models of the panel in the scene.
+    void addCommonObject() {
+        nw4r::g3d::ScnRoot* scene = m_taskA->scene;
+        MuObject** objs = m_taskC->m_objs;
+        for (int i = 0; i < 3; i++) {
+            scene->Insert(scene->Size(), objs[i]->getSceneModel());
+        }
+    }
+#else
     void* getBuffer(int index);     // (name from the sora_menu_main map) HYPOTHESIS: a file of the menu archive by index
     void addCommonObject();         // (name from the sora_menu_main map)
+#endif
 };

@@ -35,7 +35,13 @@ public:
     virtual void deactivate();
     virtual void begin();
     virtual void update(bool);
+#if defined(SO_EFFECT_NATIVE_PARAMS) && !defined(SO_EFFECT_COMMON_LIST)
+    // BYTES: the dummy fighter reads the position it passes on ahead of stores to its own descriptor, which it does only through a
+    // const pointer. The owning unit (SO_EFFECT_COMMON_LIST) keeps the parameter types of its symbol.
+    virtual u32 req(EfID effectID, const Vec3f* pos, const Vec3f* rot, float scale, u32, int);
+#else
     virtual u32 req(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32, int);
+#endif
     virtual u32 req2D(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32);
     virtual u32 req(EfID effectID, int, Vec3f* pos, Vec3f* rot, float scale, Vec3f* posRange, Vec3f* rotRange, bool, u32);
 #ifdef SO_EFFECT_NATIVE_PARAMS
@@ -204,7 +210,11 @@ public:
     virtual void deactivate();
     virtual void begin();
     virtual void update(bool);
+#if defined(SO_EFFECT_NATIVE_PARAMS) && !defined(SO_EFFECT_COMMON_LIST)
+    virtual u32 req(EfID effectID, const Vec3f* pos, const Vec3f* rot, float scale, u32, int);
+#else
     virtual u32 req(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32, int);
+#endif
     virtual u32 req2D(EfID effectID, Vec3f* pos, Vec3f* rot, float scale, u32);
     virtual u32 req(EfID effectID, int, Vec3f* pos, Vec3f* rot, float scale, Vec3f* posRange, Vec3f* rotRange, bool, u32);
 #ifdef SO_EFFECT_NATIVE_PARAMS
