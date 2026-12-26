@@ -12965,6 +12965,9 @@ mo_melee/sora_melee/wn/wn_yoshi_tamago.cpp:
 mo_melee/sora_melee/wn/wn_kirby_pikmin.cpp:
 	.text       start:0x0030BB88 end:0x0030F7D0
 	.ctors      start:0x0000039C end:0x000003A0
+	.rodata     start:0x000065B0 end:0x000065C8
+	.data       start:0x00083010 end:0x00083770
+	.bss        start:0x00007750 end:0x00007790
 
 mo_melee/sora_melee/ft/ft_kirby_copy_ability_id_converter.cpp:
 	.text       start:0x0030F7D0 end:0x0030FC4C

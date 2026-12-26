@@ -13,8 +13,11 @@
 #define SO_ARRAY_CONTRACTIBLE_TABLE_ASSIGN_PLAIN // BYTES: the table assignment tests the copied pointer directly (so_array.h)
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
+#define FT_PIKACHU_WEAPON_MOTION_DTOR // BYTES: the motion module builder destructor is a call, emitted before the parameter accesser's
+#define WN_ANIMCMD_SUB_BUILDER_LATE // BYTES: the anim cmd sub builder constructor is emitted after the module builders
 #define WN_STATUS_NO_TAIL
 #define WN_ARTICLE_ANIMCMD_INT // BYTES: the builder vtable takes Weapon's int-index notifyEventAnimCmd thunk (@72@), as in the original
+#define SO_BUILD_DATA_SLOPE_LIMIT_EXTERNAL // BYTES: another unit owns the slope limit getter, so its 20.0 is not in this pool
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
 #include <wn/wn_module_accesser_builder.h>
@@ -46,14 +49,14 @@ wnKirbyPikmin::wnKirbyPikmin(s32 articleId, const wnArticleBuildInfo& info, cons
                                   info.getHeapModule()->getNWMotionInstanceHeap(), static_cast<u8>(data->m_resGroupNo), -1,
                                   &m_paramAccesser, 0, 0, 0, 0, 0, 0, 0)),
     m_param(data->m_param), m_paramAccesser(data->m_param), m_data(data), m_animCmdTable0(),
-    m_animCmdPack0(&m_animCmdTable0, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
-                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
+    m_animCmdPack0(&m_animCmdTable0, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance),
     m_animCmdTable1(),
-    m_animCmdPack1(&m_animCmdTable1, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
-                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
+    m_animCmdPack1(&m_animCmdTable1, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance),
     m_animCmdTable2(),
-    m_animCmdPack2(&m_animCmdTable2, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance,
-                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> >::ms_instance),
+    m_animCmdPack2(&m_animCmdTable2, (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance,
+                   (soArrayFixed<const acAnimCmdConv*>*)&soSingletonConcrete<soArrayFixedNull<const acAnimCmdConv*> >::ms_instance),
     m_hitStatusTable() {
     m_moduleAccesser->getAnimCmdModule().unk44(1, &m_animCmdPack0);
     m_moduleAccesser->getAnimCmdModule().unk44(2, &m_animCmdPack1);
@@ -64,43 +67,25 @@ wnKirbyPikmin::wnKirbyPikmin(s32 articleId, const wnArticleBuildInfo& info, cons
     Weapon::deactivate(false);
 }
 
-// BYTES: the original addresses each singleton's destructor-chain record by its own address; with data pooling the
-// records share one hoisted .bss anchor register. The pragma applies where the template is instantiated.
-#pragma push
-#pragma pool_data off
-template soMotionModuleBuilder<
-    wnKirbyPikminModuleAccesserBuildConfig::MotionModuleBuildConfig>::soMotionModuleBuilder(soModuleAccesser*, void*);
-#pragma pop
-
-inline wnKirbyPikminParamAccesser::~wnKirbyPikminParamAccesser() { }
+template <>
+soMotionModuleBuilder<wnKirbyPikminModuleAccesserBuildConfig::MotionModuleBuildConfig>::~soMotionModuleBuilder() { }
+wnKirbyPikminParamAccesser::~wnKirbyPikminParamAccesser() { }
 
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnKirbyPikminModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
-
-bool wnKirbyPikmin::notifyEventCollisionAttackCheck(u32 flags) {
-    if ((flags & 7) != 0) {
-        return false;
-    }
-    int reflected = 0;
-    if ((flags & 8) != 0) {
-        if (m_moduleAccesser->getReflectModule().isReflect() == 1) {
-            reflected = 1;
-        }
-    }
-    if (reflected != 0) {
-        Vec2f accel(1.0f, 1.0f);
-        float speedY = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xFA0, 0);
-        Vec2f speed(-m_moduleAccesser->getReflectModule().getSpeedMul(), speedY);
-        return reflectRequest(&speed, &accel);
-    }
-    return Weapon::notifyEventCollisionAttackCheck(flags);
-}
+template <>
+wnAnimCmdModuleSubBuilder<wnKirbyPikminModuleAccesserBuildConfig::AnimCmdModuleSubBuildConfig>::wnAnimCmdModuleSubBuilder(
+    soModuleAccesser* acc, const soModuleAccesserBuildData& bd) :
+    m_unit0(acc, bd.getAnimCmdData(0, 0), bd.getAnimCmdData(0, 1), bd.getAnimCmdData(0, 2)),
+    m_unit1(acc, bd.getAnimCmdData(1, 0), bd.getAnimCmdData(1, 1), bd.getAnimCmdData(1, 2)),
+    m_unit2(acc, bd.getAnimCmdData(2, 0), bd.getAnimCmdData(2, 1), bd.getAnimCmdData(2, 2)),
+    m_unit3(acc, bd.getAnimCmdData(3, 0), bd.getAnimCmdData(3, 1), bd.getAnimCmdData(3, 2)),
+    m_unit4(acc),
+    m_unit5(acc, bd.getAnimCmdData(5, 0), bd.getAnimCmdData(5, 1), bd.getAnimCmdData(5, 2)) { }
 
 // Starts the Pikmin on the given variation (the color): the article tables point at the animation commands of the variation, and
 // the movement energy starts cleared, without limits, and switched off.
-// MATCH-ONLY: __restrict lets the position load before the descriptor is stored. A `const Vec3f*` parameter gives the same
-// bytes and is probably the original signature (HYPOTHESIS), but it changes the symbol that ft_pikmin_transactor.cpp calls.
-void wnKirbyPikmin::activate(int variation, Vec3f* __restrict position, int founderTaskId, u32 resourceId, int teamNo, float lr, float motRate) {
+void wnKirbyPikmin::activate(int variation, const Vec3f* position, int founderTaskId, u32 resourceId, int teamNo, float lr, float motRate) {
     wnActivateDesc desc(founderTaskId, resourceId, resourceId, resourceId, -1, -1, variation, 0, *position, lr, teamNo, 0, 2, 0x80, 0,
                         0, 0);
     desc.flagsHigh = 1;
@@ -166,10 +151,26 @@ void wnKirbyPikmin::shoot(Vec3f* position, float lr) {
     }
 }
 
-wnKirbyPikmin::~wnKirbyPikmin() { }
+bool wnKirbyPikmin::notifyEventCollisionAttackCheck(u32 flags) {
+    if ((flags & 7) != 0) {
+        return false;
+    }
+    int reflected = 0;
+    if ((flags & 8) != 0) {
+        if (m_moduleAccesser->getReflectModule().isReflect() == 1) {
+            reflected = 1;
+        }
+    }
+    if (reflected != 0) {
+        Vec2f accel(1.0f, 1.0f);
+        float speedY = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xFA0, 0);
+        Vec2f speed(-m_moduleAccesser->getReflectModule().getSpeedMul(), speedY);
+        return reflectRequest(&speed, &accel);
+    }
+    return Weapon::notifyEventCollisionAttackCheck(flags);
+}
 
-// MATCH-ONLY: __restrict lets the multiplier load before the attribute flag is stored; `const Vec2f*` would be another symbol.
-bool wnKirbyPikmin::reflectRequest(Vec2f* __restrict speedMul, Vec2f* __restrict accelMul) {
+bool wnKirbyPikmin::reflectRequest(const Vec2f* speedMul, const Vec2f* accelMul) {
     m_moduleAccesser->getPostureModule().reverseLr();
     m_moduleAccesser->getPostureModule().updateRotYLr();
     int team = m_moduleAccesser->getReflectModule().getTeam();
@@ -184,3 +185,5 @@ bool wnKirbyPikmin::reflectRequest(Vec2f* __restrict speedMul, Vec2f* __restrict
     }
     return false;
 }
+
+wnKirbyPikmin::~wnKirbyPikmin() { }
