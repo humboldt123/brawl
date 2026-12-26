@@ -71,17 +71,17 @@ class wnKirbyPikmin : public wnWeaponBuilder<wnKirbyPikminModuleAccesserBuildCon
     soAnimCmdAddressPackArraySeparate m_animCmdPack1;                // +0x2084
     soArrayContractibleTable<const acAnimCmdConv*> m_animCmdTable2;  // +0x20A0
     soAnimCmdAddressPackArraySeparate m_animCmdPack2;                // +0x20B0
-    soArrayContractibleTable<soCollisionHitStatus> m_hitStatusTable; // +0x20CC
+    soArrayContractibleTable<const soCollisionHitStatus> m_hitStatusTable; // +0x20CC
 public:
     wnKirbyPikmin(s32 articleId, const wnArticleBuildInfo& info, const wnKirbyPikminData* data);
     virtual ~wnKirbyPikmin();
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
-    bool reflectRequest(Vec2f* speedMul, Vec2f* accelMul);
+    bool reflectRequest(const Vec2f* speedMul, const Vec2f* accelMul);
     void shoot(Vec3f* position, float lr);
     // HYPOTHESIS: the argument meanings (the variation, the start position, the founder task, the facing, the motion rate, the
     // Kirby resource id of Olimar and the team number) follow the registers of the transactor's call.
-    void activate(int variation, Vec3f* position, int founderTaskId, u32 resourceId, int teamNo, float lr, float motRate);
+    void activate(int variation, const Vec3f* position, int founderTaskId, u32 resourceId, int teamNo, float lr, float motRate);
 };
 static_assert(sizeof(wnKirbyPikmin) == 0x20DC, "Kirby's Pikmin article extent");
 
@@ -109,11 +109,11 @@ public:
     wnKirbyPikmin(s32 articleId, const wnArticleBuildInfo& info, const wnKirbyPikminData* data);
     virtual ~wnKirbyPikmin();
     virtual bool notifyEventCollisionAttackCheck(u32 flags);
-    bool reflectRequest(Vec2f* speedMul, Vec2f* accelMul);
+    bool reflectRequest(const Vec2f* speedMul, const Vec2f* accelMul);
     void shoot(Vec3f* position, float lr);
     // HYPOTHESIS: the argument meanings (the variation, the start position, the founder task, the facing, the motion rate, the
     // Kirby resource id of Olimar and the team number) follow the registers of the transactor's call.
-    void activate(int variation, Vec3f* position, int founderTaskId, u32 resourceId, int teamNo, float lr, float motRate);
+    void activate(int variation, const Vec3f* position, int founderTaskId, u32 resourceId, int teamNo, float lr, float motRate);
 };
 static_assert(sizeof(wnKirbyPikmin) == 0x20DC, "Kirby's Pikmin article extent");
 

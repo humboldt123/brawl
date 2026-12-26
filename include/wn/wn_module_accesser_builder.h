@@ -818,8 +818,8 @@ public:
                  (soMotionAnimObjCacheModule*)g_soMotionAnimObjCacheModuleNull) {
         acc->getModelModule().isNull();
     }
-#ifdef FT_POKETRAINER_MOTION_DTOR
-    // The Poke Ball and Final Smash each own an out-of-line copy of this teardown.
+#if defined(FT_POKETRAINER_MOTION_DTOR) || defined(FT_PIKACHU_WEAPON_MOTION_DTOR)
+    // The Poke Ball, the Final Smash and Kirby's Pikmin each own an out-of-line copy of this teardown.
     ~soMotionModuleBuilder() __attribute__((never_inline));
 #else
     ~soMotionModuleBuilder() { }
