@@ -3,9 +3,13 @@
 #include <wn/wn_weapon_builder.h>
 #include <wn/wn_extend_param_accesser.h>
 
-// HYPOTHESIS: the article data type the class info fetches for kind 68; only passed as a pointer, the
-// layout is unreconstructed (mirror of the blaster family's data role).
-struct wnSheikNeedleData;
+struct wnSheikNeedleParam;
+// The article data of kind 68. HYPOTHESIS: layout of the untouched part, as in the other article data.
+struct wnSheikNeedleData {
+    s32 m_resGroupNo;                  // +0x00
+    u8 unk4[0x30];
+    const wnSheikNeedleParam* m_param; // +0x34
+};
 struct wnArticleBuildInfo;
 
 // HYPOTHESIS: meaning of the parameters; the accesser maps unk8/unkC to its floats and unk0/unk4 to its
@@ -26,7 +30,11 @@ public:
         m_ints[0] = &param->unk0;
         m_ints[1] = &param->unk4;
     }
+#ifdef WN_ARTICLE_BUILDER_DTOR_OWNER
+    virtual ~wnSheikNeedleParamAccesser(); // BYTES: the unit defines it after the module builders' destructors
+#else
     virtual ~wnSheikNeedleParamAccesser() { }
+#endif
 };
 static_assert(sizeof(wnSheikNeedleParamAccesser) == 0x38, "Sheik needle parameter accesser extent");
 

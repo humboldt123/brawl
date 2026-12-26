@@ -14,6 +14,9 @@
 #define FT_MODULE_BUILDER
 #define WN_MARIO_FIREBALL_UNIT // the sora_melee article unit mode shared with the Mario fireball (builders out of line)
 #define WN_SHEIK_NEEDLE_UNIT
+#define WN_ARTICLE_BUILDER_DTOR_OWNER // BYTES: this unit defines the builder destructors, in the original order
+#define FT_PIKACHU_WEAPON_MOTION_DTOR // BYTES: the motion module builder destructor is a call
+#define WN_ANIMCMD_SUB_BUILDER_LATE // BYTES: the anim cmd sub builder constructor is emitted after the module builders
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
 #define WN_STATUS_NO_TAIL
@@ -55,9 +58,9 @@ wnSheikNeedle::wnSheikNeedle(s32 articleId, const wnArticleBuildInfo& info, cons
     wnWeaponBuilder<wnSheikNeedleModuleAccesserBuildConfig>(
         "SheikNeedle", articleId, info,
         wnModuleAccesserBuildData(0x44, data, info.getHeapModule()->getInstanceHeap(), info.getHeapModule()->getNWModelInstanceHeap(),
-                                  info.getHeapModule()->getNWMotionInstanceHeap(), static_cast<u8>(*reinterpret_cast<const s32*>(data)), -1,
+                                  info.getHeapModule()->getNWMotionInstanceHeap(), static_cast<u8>(data->m_resGroupNo), -1,
                                   &m_paramAccesser, 0, 0, 0, 0, 0, 0, 0)),
-    m_param(*reinterpret_cast<const wnSheikNeedleParam* const*>(reinterpret_cast<const u8*>(data) + 0x34)), m_paramAccesser(m_param) {
+    m_param(data->m_param), m_paramAccesser(m_param) {
     soStatusUniqProcess* uniqProcs[4];
     uniqProcs[0] = &g_wnSheikNeedleStatusUniqProcessMove;
     uniqProcs[1] = &g_wnSheikNeedleStatusUniqProcessDrop;
@@ -68,29 +71,27 @@ wnSheikNeedle::wnSheikNeedle(s32 articleId, const wnArticleBuildInfo& info, cons
 }
 #pragma pop
 
-typedef wnSheikNeedleModuleAccesserBuildConfig SnBC;
-template soInsideEventManageModuleBuilder<SnBC::InsideEventManageModuleBuildConfig, SnBC::InsideEventManageModuleTypes>::soInsideEventManageModuleBuilder();
-#pragma push
-#pragma pool_data off
-template soMotionModuleBuilder<SnBC::MotionModuleBuildConfig>::soMotionModuleBuilder(soModuleAccesser*, void*);
-#pragma pop
-template soStatusModuleBuilder<SnBC::StatusModuleBuildConfig>::soStatusModuleBuilder(soModuleAccesser*, const soStatusData*, void*);
+// BYTES: the destructors the article destructors call, in the original order.
+template <>
+soStatusModuleBuilder<wnSheikNeedleModuleAccesserBuildConfig::StatusModuleBuildConfig>::~soStatusModuleBuilder() { }
+template <>
+soMotionModuleBuilder<wnSheikNeedleModuleAccesserBuildConfig::MotionModuleBuildConfig>::~soMotionModuleBuilder() { }
+template <>
+soInsideEventManageModuleBuilder<wnSheikNeedleModuleAccesserBuildConfig::InsideEventManageModuleBuildConfig,
+                                 wnSheikNeedleModuleAccesserBuildConfig::InsideEventManageModuleTypes>::~soInsideEventManageModuleBuilder() { }
+wnSheikNeedleParamAccesser::~wnSheikNeedleParamAccesser() { }
 
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnSheikNeedleModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
-
-void wnSheikNeedle::updateNodeSRT() {
-    Vec3f scale;
-    Vec3f rot;
-    Vec3f pos;
-    scale.m_x = scale.m_y = scale.m_z = m_moduleAccesser->getPostureModule().getScale();
-    pos = m_moduleAccesser->getPostureModule().getPos();
-    rot = m_moduleAccesser->getPostureModule().getRot(0);
-    rot.m_y += m_moduleAccesser->getPostureModule().getRotYLr();
-    m_moduleAccesser->getModelModule().setNodeSRT(0, &scale, &rot, &pos);
-}
-
-template class wnExtendParamAccesser<3999, 2, 23999, 2, 0, 0>;
+template <>
+wnAnimCmdModuleSubBuilder<wnSheikNeedleModuleAccesserBuildConfig::AnimCmdModuleSubBuildConfig>::wnAnimCmdModuleSubBuilder(
+    soModuleAccesser* acc, const soModuleAccesserBuildData& bd) :
+    m_unit0(acc, bd.getAnimCmdData(0, 0), bd.getAnimCmdData(0, 1), bd.getAnimCmdData(0, 2)),
+    m_unit1(acc, bd.getAnimCmdData(1, 0), bd.getAnimCmdData(1, 1), bd.getAnimCmdData(1, 2)),
+    m_unit2(acc, bd.getAnimCmdData(2, 0), bd.getAnimCmdData(2, 1), bd.getAnimCmdData(2, 2)),
+    m_unit3(acc, bd.getAnimCmdData(3, 0), bd.getAnimCmdData(3, 1), bd.getAnimCmdData(3, 2)),
+    m_unit4(acc),
+    m_unit5(acc, bd.getAnimCmdData(5, 0), bd.getAnimCmdData(5, 1), bd.getAnimCmdData(5, 2)) { }
 
 // Throws the needle: a flagged throw only requests status 1; otherwise the needle flies at constant speed along
 // a fixed angle (steeper in the air) mirrored by the facing, and is rotated to point along its flight path.
@@ -180,46 +181,13 @@ bool wnSheikNeedle::notifyEventCollisionAttackCheck(u32 flags) {
     return false;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_33DEA8 {
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* __dt__26wnSheikNeedleParamAccesserFv(void* ptr, int size) {
-    if (ptr != 0 && size > 0)
-        __dl__FPv(ptr);
-    return ptr;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_33DEE8 {
-extern "C" void* fn_27_33DEE8(void* self) {
-    return reinterpret_cast<u8*>(self) + 0x4b4;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_33EC7C {
-extern "C" void fn_27_33EC7C(void) {}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_33EC80 {
-extern "C" void* fn_27_33EC80(void* self) {
-    return reinterpret_cast<u8*>(self) + 0x9c;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_33EC88 {
-extern "C" void* fn_27_33EC88(void* self) {
-    return reinterpret_cast<u8*>(self) + 0xdc;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_33EC90 {
-extern "C" void* fn_27_33EC90(void* self) {
-    return reinterpret_cast<u8*>(self) + 0xb8;
-}
+void wnSheikNeedle::updateNodeSRT() {
+    Vec3f scale;
+    Vec3f rot;
+    Vec3f pos;
+    scale.m_x = scale.m_y = scale.m_z = m_moduleAccesser->getPostureModule().getScale();
+    pos = m_moduleAccesser->getPostureModule().getPos();
+    rot = m_moduleAccesser->getPostureModule().getRot(0);
+    rot.m_y += m_moduleAccesser->getPostureModule().getRotYLr();
+    m_moduleAccesser->getModelModule().setNodeSRT(0, &scale, &rot, &pos);
 }

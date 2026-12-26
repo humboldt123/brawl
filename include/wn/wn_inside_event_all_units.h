@@ -64,6 +64,10 @@ public:
         m_gimmick(wnEventUnitManageId<B::GimmickCap != 0>::get(m_module), B::GimmickEvtId),
         m_turn(wnEventUnitManageId<B::TurnCap != 0>::get(m_module), B::TurnEvtId),
         m_collisionCatch(wnEventUnitManageId<B::CollisionCatchCap != 0>::get(m_module), B::CollisionCatchEvtId) { }
+#ifdef WN_ARTICLE_BUILDER_DTOR_OWNER
+    ~soInsideEventManageModuleBuilder() __attribute__((never_inline)); // BYTES: the unit defines it, where the original emits it
+#else
     ~soInsideEventManageModuleBuilder() { }
+#endif
     soEventManageModuleImpl* getModule() { return &m_module; }
 };

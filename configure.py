@@ -3250,7 +3250,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/wn/wn_zelda_lighting_bow_arrow_status_uniq_process_move.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_sheik_status_uniq_process_special_n.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_sheik_status_uniq_process_special_nshoot.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/wn/wn_sheik_needle.cpp"),
+            Object(Matching, "mo_melee/sora_melee/wn/wn_sheik_needle.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_sheik_needle_status_uniq_process_move.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_sheik_needle_status_uniq_process_drop.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_sheik_needle_status_uniq_process_stay.cpp"),
