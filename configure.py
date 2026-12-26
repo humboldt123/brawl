@@ -6734,7 +6734,6 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/it/it_manager_thunks_2B1E70.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_fox_land_master_thunks_319DB8.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/wn/wn_fox_landmaster_ground_319E40.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/ft/ft_log_attack_info_module_vector_dtor_1D7D98.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/it/it_item_resource_module_ref_dtor_2BC714.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/it/it_resource_module_impl_2BC770.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/st/st_loader_player_start_lr_23E890.cpp"),

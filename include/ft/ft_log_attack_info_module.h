@@ -14,6 +14,6 @@ public:
     ftLogAttackInfoModule();
     ~ftLogAttackInfoModule();
     void addAttackInfo(const soLogAttackInfo&);
-    soLogAttackInfo* getAttackInfo(u32 index);
+    soLogAttackInfo* getAttackInfo(u32 serial);
 };
 static_assert(sizeof(ftLogAttackInfoModule) == 0x84, "Class is wrong size!");
