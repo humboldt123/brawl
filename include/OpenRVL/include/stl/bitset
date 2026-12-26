@@ -20,6 +20,9 @@ struct bit_width<1> {
 };
 
 
+#ifdef MU_ADV_SEAL_IMPL // opt-in: the sticker menu needs the bodies of the members
+#include <mu/adv/mu_adv_seal_bitset.h>
+#else
 namespace std {
     template <size_t N>
     class bitset {
@@ -109,4 +112,5 @@ namespace std {
 
 
 
+#endif
 #endif //MSL_CPP_BITSET_H

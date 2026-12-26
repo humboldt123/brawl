@@ -178,16 +178,17 @@ public:
     // the int is the team that get_via_blk2_team forwards.
     AiClBlock* get_via_blk2_team(AiClBlock* from, Vec2f* pos, AiClBlock* goal, int team, float f1, float f2, float distWeight);
     AiClBlock* get_via_blk2_core(AiClBlock* goal, AiClBlock* from, AiClBlock** blocks, int team, float f1, float f2, float f3);
-    // Whether a CPU at x on the block from can get to the block to; notes the way in to (m_via, m_viaKind, m_lr).
-    // HYPOTHESIS: bool return.
-    bool chk_goto_blk(AiClBlock* from, AiClBlock* to, int team, float x, float jumpLength, float jumpHigh);
+    // The float arguments come before the team (the original loads the team last at every call).
+    bool chk_goto_blk(AiClBlock* to, AiClBlock* from, float f1, float f2, float f3, int team); // HYPOTHESIS: bool return
+    // The kind of way from `from` to `to` on the side lr (0 = none; negative = to the left). HYPOTHESIS: parameters.
+    s8 chk_goto_blk_core(AiClBlock* to, AiClBlock* from, float width, float height, s8 lr);
 
     static bool isReady();
     static bool isReadyUpdate();
     static bool isSmallMap();
     static char* getMadeinAiData(bool includePreparation);
     static aiStat* get_aiStat(const aiChrIdx* idx);
-    aiStat* get_aiStatFinal();
+    static aiStat* get_aiStatFinal(); // BYTES: aiInput::update calls it without loading the manager
     void removePlayer(aiChrIdx* idx);
     static void setAdventureMd(u32 md);
 
@@ -205,7 +206,7 @@ public:
     static void* getAiSystemPar();
     static aiReferPar* getAiReferPar(int index);
 
-    int setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, bool attr);
+    int setDangerZone(Vec2f* p1, Vec2f* p2, int index, bool unk, u8 attr);
     void delDangerZone(int);
     void setDangerAttr(int index, u8 attr);
     void setDangerTeam(int index, int team);

@@ -1,8 +1,14 @@
 // MATCH-ONLY: the editor inlines its native paired-single vector multiplication.
 #define MT_VEC3F_MUL_INLINE
+// MATCH-ONLY: the vector sums, differences and scalings colour their registers in operand order.
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
+#define MT_VEC3F_SUB_FRESH_REGS
+#define MT_VEC3F_SCALE_FRESH_REGS
 // MATCH-ONLY: the stage browser calls muMenuController::setAButtonPushedControllerData without an object.
 #define MU_MENU_CONTROLLER_STATIC_A_BUTTON
 #include <gf/gf_3d_scene.h>
+#include <gf/gf_application.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_keep_fb.h>
 #include <gf/gf_pad_system.h>
@@ -14,321 +20,269 @@
 #include <nw4r/g3d/g3d_resfile.h>
 #include <nw4r/g3d/g3d_anmscn.h>
 #include <nw4r/g3d/g3d_scngroup.h>
-#include <mu/mu_msg.h>
-#include <mt/mt_prng.h>
-#include <ut/ut_list.h>
-#include <gf/gf_file_io_handle.h>
-#include <gf/gf_pad_status.h>
-#include <mu/mu_object.h>
-#include <nw4r/g3d/g3d_scnmdl.h>
 #include <snd/snd_bgm.h>
 #include <snd/snd_system.h>
 #include <st/st_data_container.h>
 #include <if/if_snap_save.h>
 #include <gf/gf_file_io.h>
 #include <stdio.h>
-#include <gf/gf_application.h>
-#include <gm/gm_common.h>
-#include <mu/mu_notice_wnd.h>
-#include <revolution/OS.h>
-#include <stdlib.h>
 #include <string.h>
+#include <gm/gm_common.h>
+#include <mt/mt_prng.h>
+#include <mu/mu_menuroot.h>
+#include <mu/mu_msg.h>
+#include <mu/mu_notice_wnd.h>
+#include <nt/nt_etc_file.h>
+#include <nw4r/g3d/g3d_scnmdl.h>
+#include <sc/sc_edit_select.h>
+#include <revolution/OS/OSTime.h>
+#include <stdlib.h>
 
+// HYPOTHESIS: nw4r::g3d::ScnGroup::Construct; the menus declare it like this.
+extern "C" nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, int capacity);
 // HYPOTHESIS: the RVL SDK texture-object accessor, which the GX headers do not declare.
 extern "C" void* GXGetTexObjData(const _GXTexObj* texture);
-extern "C" int fn_800C39D8(void* collection);
-extern "C" int fn_6_308C(muCollectionViewer* viewer, int* cursor);
-// Message::halfToFull(dst, src)
-extern "C" int halfToFull__7MessageFPcPCc(char* dst, const char* src);
-extern "C" s32 fn_800F2894(IfSnapSaveTask* task);
-extern "C" IfSnapSaveTask* fn_800F18C4(nw4r::g3d::ResFile* resFile, nw4r::g3d::ResFile* resFile2, void* msgData, nw4r::g3d::ScnMdl* scnMdl,
-                                       int drawPriority, nteFileDataStage* data, void* thumbnail, Heaps::HeapType heap,
-                                       Heaps::HeapType heap2, Heaps::HeapType dataHeap);
-extern "C" nw4r::g3d::ScnGroup* fn_801AB6CC(MEMAllocator* allocator, u32* size, int capacity);
-extern int lbl_5_bss_8; // HYPOTHESIS: counts the frames in the menu buttons
 extern gfKeepFrameBuffer* lbl_805A0008;
 
 // HYPOTHESIS: descriptive table names inferred from the grid readers.
-// Parameter tables indexed by stage size, then zoom level.
-u32 g_stageEditColumns[3] = {10, 14, 18};
-u32 g_stageEditRows[3] = {8, 11, 14};
-float g_stageEditBaseScale[3] = {1.0f, 0.714f, 0.5555f};
-float g_stageEditZoomScale[3][3] = {{1.0f, 1.5f, 3.0f}, {1.0f, 1.5f, 3.0f}, {1.0f, 1.3f, 1.95f}};
-u8 g_stageEditMaxZoom[3] = {0, 1, 2};
-extern "C" void fn_5_924(char* self);
+// Tables indexed by stage size, then zoom level.
+u32 g_stageEditColumns[3] = { 10, 14, 18 };
+u32 g_stageEditRows[3] = { 8, 11, 14 };
+float g_stageEditBaseScale[3] = { 1.0f, 0.714f, 0.5555f };
+float g_stageEditZoomScale[3][3] = { { 1.0f, 1.5f, 3.0f }, { 1.0f, 1.5f, 3.0f }, { 1.0f, 1.3f, 1.95f } };
+u8 g_stageEditMaxZoom[3] = { 0, 1, 2 };
 
-muStageEditUI::muStageEditUI(gfArchive* partArchive, muStageEditUIParam* param, const Unk110* parts)
-    : gfTask("muStageEditUI", static_cast<gfTask::Category>(0x12), 0xE, 6, true),
-      m_state(0),
-      m_exitRequest(1),
-      m_exitWait(0),
-      m_edited(false),
-      unk100(0),
-      m_theme(param->m_theme),
-      m_controllerType(param->unk08),
-      m_stageSize(param->m_stageSize),
-      m_paletteCategory(3),
-      m_paletteVariant(0),
-      m_partSize(0),
-      m_paletteSelection(0),
-      m_paletteScrolling(false),
-      m_gridScaling(false),
-      m_gridPanning(false),
-      m_zoomLevel(0),
-      m_totalCost(0),
-      m_undoState(0),
-      m_partDragging(false),
-      m_saveIcon(4),
-      m_bgmPlaying(false),
-      m_snapSaveTask(NULL),
-      unkC4750(NULL),
-      m_partArchive(partArchive) {
+// HYPOTHESIS: tables that several functions copy; the original reaches them through inline functions whose names are not known.
+struct Unk508 {
+    const char* unk0[3];
+};
+extern Unk508 lbl_5_data_508;
+struct Unk528 {
+    struct {
+        int m_index;
+        u8 m_type;
+    } unk0[8];
+};
+extern Unk528 lbl_5_data_528;
+
+// Makes the editor for a stage: the part tables, the files, the name, the music and the parts that are on it.
+muStageEditUI::muStageEditUI(gfArchive* archive, muStageEditUIParam* param, Unk110* parts)
+    : gfTask("muStageEditUI", Category_Info, 0xE, 6, true), m_state(0), m_exitRequest(1), unk48(0), unkF4(false), unk100(0),
+      unk104(param->unk04), unk7D15C(param->unk08), m_stageSize(param->unk00), m_paletteCategory(3), unk7D168(Mirror_Off),
+      unk7D16C(0), m_paletteSelection(0), m_paletteScrolling(false), m_gridScaling(false), m_gridPanning(false),
+      m_zoomLevel(0), m_totalCost(0), unkC4588(Action_None), m_partDragging(false), unkC4644(4), unkC46F4(false),
+      unkC4748(NULL), unkC4750(NULL), unkC475C(archive) {
     unk2C_b1 = false;
-    for (u32 i = 0; i < 4; i++) m_scrollState[i] = 0;
-    for (u32 i = 0; i < 74; i++) unk7D554[i] = NULL;
-    for (u32 i = 0; i < 5; i++) unk7D67C[i] = NULL;
+    u32 i;
+    for (i = 0; i < 4; ++i) m_scrollState[i] = 0;
+    for (i = 0; i < 74; ++i) unk7D554[i] = NULL;
+    for (i = 0; i < 5; ++i) unk7D67C[i] = NULL;
     unk7D690 = nw4r::g3d::ResFile();
     unk7D694 = nw4r::g3d::ResFile();
     m_cameraResFile = nw4r::g3d::ResFile();
     unk7D6A0 = nw4r::g3d::ResFile();
     unk7D6A4 = nw4r::g3d::ResFile();
     unk7D698 = nw4r::g3d::ResFile();
-    for (u32 i = 0; i < 3; i++) {
-        for (u32 j = 0; j < 3; j++) m_loaded[i][j] = false;
-    }
-    unkC4758 = new (Heaps::MenuInstance) muStageEditDataManager(param->m_theme, 1);
-    unkC4788 = new (Heaps::MenuResource) gfArchive;
-    fn_5_924(reinterpret_cast<char*>(this));
+    for (i = 0; i < 9; ++i) unkC4760[i] = false;
+    unkC4758 = new (Heaps::MenuInstance) muStageEditDataManager(param->unk04, 1);
+    unkC4788 = new (static_cast<Heaps::HeapType>(0x2B)) gfArchive;
+    fn_5_924();
     fn_800B96E8(&m_controller, 0xF0);
-    for (int row = 0; row < 14; row++) {
-        for (int column = 0; column < 18; column++) {
-            m_gridParts[0][row][column] = -1;
-            m_gridParts[1][row][column] = -1;
+    for (int row = 0; row < 14; ++row) {
+        for (int column = 0; column < 18; ++column) {
+            unk7D6A8[row][column] = -1;
+            unk7D8A0[row][column] = -1;
             unkC3FA8[row][column] = NULL;
         }
     }
-    for (int i = 0; i < 8000; i++) unkBC2A8[i] = NULL;
-    memset(m_stageName, 0, sizeof(m_stageName));
-    if (param->m_stageName != NULL) memcpy(m_stageName, param->m_stageName, sizeof(m_stageName));
-    memset(m_stageComment, 0, sizeof(m_stageComment));
-    if (param->m_stageComment != NULL) memcpy(m_stageComment, param->m_stageComment, sizeof(m_stageComment));
-    if (param->m_bgmId == 0) {
-        int series[3] = {2, 2, 2};
-        int titles[3] = {0, 0, 0};
-        m_bgmSeries = series[param->m_theme];
-        m_bgmIndex = titles[param->m_theme];
-        m_bgmTitle = lbl_805A01D8->getSeriesTitleData(m_bgmSeries, m_bgmIndex);
+    for (i = 0; i < 8000; ++i) unkBC2A8[i] = NULL;
+    memset(m_name, 0, sizeof(m_name));
+    if (param->unk10 != NULL) memcpy(m_name, param->unk10, sizeof(m_name));
+    memset(m_comment, 0, sizeof(m_comment));
+    if (param->unk14 != NULL) memcpy(m_comment, param->unk14, sizeof(m_comment));
+    if (param->unk18 == 0) {
+        u32 series[3] = { 2, 2, 2 };
+        u32 titles[3] = { 0, 0, 0 };
+        unkC463C = series[param->unk04];
+        unkC4640 = titles[param->unk04];
+        m_bgm = lbl_805A01D8->getSeriesTitleData(unkC463C, unkC4640);
     } else {
-        sndBgmRateSystem* bgm = lbl_805A01D8;
-        m_bgmTitle = bgm->getBgmTitleDataPlayId(param->m_bgmId);
-        if (!bgm->getSeriesAndId(param->m_bgmId, &m_bgmSeries, &m_bgmIndex)) {
-            m_bgmSeries = bgm->getSeriesId(m_bgmTitle->m_series);
-            m_bgmIndex = bgm->getSeriesTitleCount(m_bgmSeries);
+        sndBgmRateSystem* rates = lbl_805A01D8;
+        m_bgm = rates->getBgmTitleDataPlayId(param->unk18);
+        if (!rates->getSeriesAndId(param->unk18, &unkC463C, &unkC4640)) {
+            unkC463C = rates->getSeriesId(m_bgm->m_series);
+            unkC4640 = rates->getSeriesTitleCount(unkC463C);
         }
     }
-    m_settingDataNum = param->m_settingDataNum;
+    m_settingDataNum = param->unk0C;
     memcpy(unk110, parts, m_settingDataNum * sizeof(Unk110));
     m_gridTranslation.m_x = m_gridTranslation.m_y = m_gridTranslation.m_z = 0.0f;
-    m_gridCell = (g_stageEditColumns[m_stageSize] >> 1) + (g_stageEditRows[m_stageSize] >> 1) * g_stageEditColumns[m_stageSize];
-    m_actionKind = 3;
-    unkC4750 = new (Heaps::MenuInstance) nteFileDataStage(Heaps::MenuResource);
+    m_gridCell = (g_stageEditRows[m_stageSize] >> 1) * g_stageEditColumns[m_stageSize] + (g_stageEditColumns[m_stageSize] >> 1);
+    unkC4500 = 3;
+    unkC4750 = new (Heaps::MenuInstance) nteFileDataStage(static_cast<Heaps::HeapType>(0x2B));
 }
 
-// TODO: clean up, give variables real names
-namespace jj_924 {
-extern "C" {
-extern void* g_GameGlobal;
-extern void* g_sndSystem;
-extern char g_stageEditColumns[];
-void* getGlobalRecordMenuDatap__10GameGlobalFv(void*);
-void readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(void*, const char*, int, int, int);
-void readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(void*, const char*, int, int, int, int);
-int loadSoundGroup__9sndSystemF10SndGroupIDib(void*, int, int, int);
-
-void fn_5_924(char* self) {
-    char* d = g_stageEditColumns;
-    char* s = self;
-    switch (*(int*)(s + 0x104)) {
+// Asks for the files of the editor: the look of the stage and the shape of the screen pick the background.
+void muStageEditUI::fn_5_924() {
+    switch (unk104) {
     case 0:
-        if ((*(unsigned char*)((char*)getGlobalRecordMenuDatap__10GameGlobalFv(g_GameGlobal) + 0x28) >> 7) & 1)
-            readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC476C, d + 0x5c, 0x2b, 0, 0);
-        else
-            readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC476C, d + 0x90, 0x2b, 0, 0);
+        if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
+            unkC476C[0].readRequest("/menu/defaultcamera/StgStageEdit_NatureWide.brres", static_cast<HeapType>(0x2B), 0, 0);
+        } else {
+            unkC476C[0].readRequest("/menu/defaultcamera/StgStageEdit_Nature.brres", static_cast<HeapType>(0x2B), 0, 0);
+        }
         break;
     case 1:
-        if ((*(unsigned char*)((char*)getGlobalRecordMenuDatap__10GameGlobalFv(g_GameGlobal) + 0x28) >> 7) & 1)
-            readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC476C, d + 0xc0, 0x2b, 0, 0);
-        else
-            readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC476C, d + 0xf4, 0x2b, 0, 0);
+        if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
+            unkC476C[0].readRequest("/menu/defaultcamera/StgStageEdit_FactoryWide.brres", static_cast<HeapType>(0x2B), 0, 0);
+        } else {
+            unkC476C[0].readRequest("/menu/defaultcamera/StgStageEdit_Factory.brres", static_cast<HeapType>(0x2B), 0, 0);
+        }
         break;
     case 2:
-        if ((*(unsigned char*)((char*)getGlobalRecordMenuDatap__10GameGlobalFv(g_GameGlobal) + 0x28) >> 7) & 1)
-            readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC476C, d + 0x124, 0x2b, 0, 0);
-        else
-            readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC476C, d + 0x158, 0x2b, 0, 0);
+        if (g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
+            unkC476C[0].readRequest("/menu/defaultcamera/StgStageEdit_RemainsWide.brres", static_cast<HeapType>(0x2B), 0, 0);
+        } else {
+            unkC476C[0].readRequest("/menu/defaultcamera/StgStageEdit_Remains.brres", static_cast<HeapType>(0x2B), 0, 0);
+        }
         break;
     }
-    readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4770, d + 0x188, 0x2b, 0, 0);
-    readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC477C, d + 0x1b0, 0x2b, 0, 0);
-    readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4774, d + 0x1d0, 0x2b, 0, 0);
-    readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4778, d + 0x1e8, 0x2b, 0, 0);
-    readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4780, d + 0x204, 0x2b, 0, 0);
-    readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(s + 0xC4784, d + 0x21c, 0x2b, 0, 0);
-    readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(*(void**)(s + 0xC4788), d + 0x238, 0x2b, 0, 0, 0xff);
-    *(int*)(s + 0x10c) = loadSoundGroup__9sndSystemF10SndGroupIDib(g_sndSystem, 0x69, 1, 1);
-}
-}
+    unkC476C[1].readRequest("/menu/cmnwindow/wifi_notice_wnd.brres", static_cast<HeapType>(0x2B), 0, 0);
+    unkC476C[4].readRequest("/menu/common/name_entry.brres", static_cast<HeapType>(0x2B), 0, 0);
+    unkC476C[2].readRequest("/info/snap_save.brres", static_cast<HeapType>(0x2B), 0, 0);
+    unkC476C[3].readRequest("/menu/msg/wifi_common.msbin", static_cast<HeapType>(0x2B), 0, 0);
+    unkC476C[5].readRequest("/menu/msg/sound.msbin", static_cast<HeapType>(0x2B), 0, 0);
+    unkC476C[6].readRequest("/menu/msg/snd_title.msbin", static_cast<HeapType>(0x2B), 0, 0);
+    unkC4788->readFileRequest("/menu/collection/StageEdit.pac", static_cast<HeapType>(0x2B), 0, false, static_cast<HeapType>(0xFF));
+    unk10C = g_sndSystem->loadSoundGroup(static_cast<SndGroupID>(0x69), 1, true);
 }
 
-// Takes the model of the part that is being placed off the grid.
-inline void muStageEditUI::deletePartModel() {
-    m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(unkBC2A8[m_settingDataNum]->m_scnMdl));
-    delete unkBC2A8[m_settingDataNum];
-    unkBC2A8[m_settingDataNum] = NULL;
-}
-
-// The frame of the pad icons for a controller; negative when no controller answers.
-static inline float getPadIconFrame(const gfPadStatus& pad) {
-    if (pad.m_error != gfPadError::NONE) return -1.0f;
-    switch (pad.m_controllerType) {
-    case gfPadType::GCC: return 0.0f;
-    case gfPadType::WII_CLASSIC: return 4.0f;
-    case gfPadType::WIIMOTE: return 2.0f;
-    case gfPadType::NUNCHUK: return 1.0f;
-    }
-    return 0.0f;
-}
-
-// One frame of the editor: the pad icons, the zoom and flip buttons, and then the state.
 void muStageEditUI::processAnim() {
-    gfPadStatus status;
+    float limit = 80.0f; // MATCH-ONLY: nothing reads it; the original keeps the constant between those of the constructor and of this function
     int state = m_state;
-    if (state != 0 && state != 25) {
-        updatePadIcons();
+    gfPadStatus status;
+    if (state != 0 && state != 0x19) {
+        gfPadStatus menuStatus;
+        Unk528 models = lbl_5_data_528;
+        g_gfPadSystem->getSysPadStatus(gmGetMenuDecisionPad(), &menuStatus);
+        for (u32 i = 0; i < 8; ++i) {
+            MuObject* object = unk7D554[models.unk0[i].m_index];
+            if (object == NULL) break;
+            u8 type = models.unk0[i].m_type;
+            float frame;
+            if (menuStatus.m_error) {
+                frame = -1.0f;
+            } else {
+                switch (menuStatus.m_controllerType) {
+                case gfPadType::GCC: frame = 0.0f; break;
+                case gfPadType::WII_CLASSIC: frame = 4.0f; break;
+                case gfPadType::WIIMOTE: frame = 2.0f; break;
+                case gfPadType::NUNCHUK: frame = 1.0f; break;
+                default: frame = 0.0f; break;
+                }
+            }
+            if (frame >= 0.0f) object->setFrameFlg(frame, type);
+        }
     }
     g_gfPadSystem->getSysPadStatus(0xF0, &status);
     fn_800B9984(&m_controller);
     ctrlSetup(&status, 0);
-    int handled = 0;
+    int done = 0;
     if (m_state != 0 && m_state < 13) {
         if (m_state != 3) {
-            if (status.m_buttonsPressedThisFrame.bits & gfPadButtons::R) {
+            u32 pressed = status.m_buttonsPressedThisFrame.bits;
+            if (pressed & gfPadButtons::R) {
                 if (m_zoomLevel < g_stageEditMaxZoom[m_stageSize]) {
-                    g_sndSystem->playSE(static_cast<SndID>(0x1D94), -1, 0, 0, -1);
+                    g_sndSystem->playSE((SndID)0x1D94, -1, 0, 0, -1);
                     m_zoomLevel++;
                     setScaleGrid(1);
-                    handled = 1;
+                    done = 1;
                 }
-            } else if (status.m_buttonsPressedThisFrame.bits & gfPadButtons::L) {
+            } else if (pressed & gfPadButtons::L) {
                 if (m_zoomLevel != 0) {
-                    g_sndSystem->playSE(static_cast<SndID>(0x1D95), -1, 0, 0, -1);
+                    g_sndSystem->playSE((SndID)0x1D95, -1, 0, 0, -1);
                     m_zoomLevel--;
                     setScaleGrid(1);
-                    handled = 1;
+                    done = 1;
                 }
             }
         }
         if (m_gridScaling || m_gridPanning) {
             calcMoveGrid(0);
-            handled = 0;
-            if (m_state != 6 && m_state != 7) handled = 1;
+            done = 0;
+            if (m_state != 6 && m_state != 7) done = 1;
         }
         if (m_state != 3 && ((m_controller.m_subRepeat & 1) || (m_controller.m_subRepeat & 2))) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1D97), -1, 0, 0, -1);
+            g_sndSystem->playSE((SndID)0x1D97, -1, 0, 0, -1);
             if (m_state == 6 || m_state == 7 || m_state == 11 || m_state == 12) {
-                flipPart();
+                {
+                    Vec3f position;
+                    Vec3f scale;
+                    position = unkBC2A8[m_settingDataNum]->m_trans;
+                    scale = unkBC2A8[m_settingDataNum]->getObjScale();
+                    m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+                    delete unkBC2A8[m_settingDataNum];
+                    unkBC2A8[m_settingDataNum] = NULL;
+                    unkBC29C = unkC4758->getDataId(unkBC29C)->unk30;
+                    unkBC2A0 = !unkBC2A0;
+                    unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unkBC2A0][unkBC2A4], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+                    Unk508 names = lbl_5_data_508;
+                    m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names.unk0[m_stageSize]);
+                    unkBC2A8[m_settingDataNum]->setTrans(&position);
+                    unkBC2A8[m_settingDataNum]->setObjScale(&scale);
+                }
             } else {
-                int inPalette = m_state == 1;
+                unk7D168 = static_cast<MirrorState>(unk7D168 == Mirror_Off);
+                bool picking = m_state == 1;
                 m_paletteSelection = 0;
-                m_paletteVariant = !m_paletteVariant;
                 m_paletteGroup->Clear();
                 setMdlData();
                 setPalettCursorPos(1);
-                if (inPalette) {
-                    m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
+                if (picking) {
+                    m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
                     setGridPartsCursor(0);
                 }
             }
-            handled = 1;
+            done = 1;
         }
     }
-    if (!handled) processAnimSub();
-    if (m_state == 19 || m_state == 20) {
+    if (!done) processAnimSub();
+    if (m_state == 0x13 || m_state == 0x14) {
         if (state == 5) state = 4;
         m_previousState = state;
     }
     gfSceneRoot* root = g_gfSceneRoot;
-    root->layerUpdateFrame(2);
-    root->layerUpdateFrame(8);
+    root->layerUpdateFrame(gfSceneRoot::Layer_Chara);
+    root->layerUpdateFrame(gfSceneRoot::Layer_Info);
 }
 
-// Moves the palette a step to where it scrolls to, and puts the ends of the scroll bar where the visible rows are.
-inline void muStageEditUI::updatePaletteScroll() {
-    if (m_paletteScrolling) {
-        float next = m_paletteTranslation.m_y + (m_paletteScrollTarget - m_paletteTranslation.m_y) / 4.0f;
-        if ((float)__fabs(m_paletteScrollTarget - next) < 0.05f) {
-            m_paletteTranslation.m_y = m_paletteScrollTarget;
-            m_paletteScrolling = false;
-        } else {
-            m_paletteTranslation.m_y = next;
-        }
-        m_paletteRoot->setTrans(&m_paletteTranslation);
-        Vec3f position;
-        position.m_x = 0.0f;
-        position.m_y = -(36.5f * m_paletteViewportHeight / m_paletteScrollLimit);
-        position.m_z = 0.0f;
-        m_paletteCursorVisible->setPos(&position, "downN");
-        position.m_x = 0.0f;
-        position.m_y = -(36.5f * m_paletteTranslation.m_y / m_paletteScrollLimit);
-        position.m_z = 0.0f;
-        m_paletteCursorVisible->setPos(&position, "upN");
-    }
-}
 
-// Shows the parts of the category from the start.
-inline void muStageEditUI::resetPalette() {
-    m_paletteSelection = 0;
-    m_paletteGroup->Clear();
-    setMdlData();
-    setPalettCursorPos(1);
-}
+// Counts the frames in which the buttons over the grid are used.
+static int s_buttonFrames;
 
-// Goes on to the next category of the palette.
-inline void muStageEditUI::nextCategory() {
-    m_paletteCategory = (m_paletteCategory + 1) % 4;
-    m_categoryTab->changeAnimN(m_paletteCategory, 0x13, true, false);
-    resetPalette();
-}
-
-// Closes the notice window and takes its group out of the scene.
-inline void muStageEditUI::closeNotice() {
-    g_gfSceneRoot->unk38C[gfSceneRoot::Layer_Info].unk4->Remove(m_noticeGroup);
-    m_noticeGroup->Destroy();
-    m_noticeGroup = NULL;
-    m_noticeWnd->exit();
-    m_noticeWnd = NULL;
-}
-
-// Runs the state of the editor for one frame.
+// One step of the editor (m_state).
 void muStageEditUI::processAnimSub() {
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    ctrlSetup(&pad, 0);
+    gfPadStatus status;
+    char message[0x40];
+    u32 allocated;
+    int length;
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 0);
     switch (m_state) {
-    case 0: {
-        for (u32 i = 0; i < 7; i++) {
-            if (!m_loaded[0][i] && unkC476C[i].m_request != NULL) {
+    case 0:
+        for (u32 i = 0; i < 7; ++i) {
+            if (!unkC4760[i] && unkC476C[i].m_request != NULL) {
                 if (!unkC476C[i].isReady()) return;
-                m_loaded[0][i] = true;
+                unkC4760[i] = true;
             }
         }
-        if (!m_loaded[2][1]) {
+        if (!unkC4760[7]) {
             if (!unkC4788->unk9) return;
-            m_loaded[2][1] = true;
+            unkC4760[7] = true;
         }
-        if (!m_loaded[2][2]) {
+        if (!unkC4760[8]) {
             if (!unkC4758->isLoadFinish()) return;
-            m_loaded[2][2] = true;
+            unkC4760[8] = true;
         }
         if (!g_sndSystem->isFinishLoad1(0x69)) return;
         unk7D690 = nw4r::g3d::ResFile(unkC4788->getData(Data_Type_Model, 0, 0xFFFE));
@@ -347,17 +301,17 @@ void muStageEditUI::processAnimSub() {
         unk7D698 = nw4r::g3d::ResFile(unkC476C[2].getBuffer());
         nw4r::g3d::ResFile::Init(&unk7D698);
         unkC476C[2].release();
-        u32 numParts = unkC4758->getNumUnits(muStageEditDataManager::Category_All);
-        for (u32 i = 0; i < numParts; i++) {
-            m_partModels[0][i] = nw4r::g3d::ResFile(m_partArchive->getData(Data_Type_Model,
-                unkC4758->getData(muStageEditDataManager::Category_All, 0, i)->m_id, 0xFFFE));
-            nw4r::g3d::ResFile::Init(&m_partModels[0][i]);
-            m_partModels[1][i] = nw4r::g3d::ResFile(m_partArchive->getData(Data_Type_Model,
-                unkC4758->getData(muStageEditDataManager::Category_All, 1, i)->m_id, 0xFFFE));
-            nw4r::g3d::ResFile::Init(&m_partModels[1][i]);
+        {
+            u32 count = unkC4758->m_loaded ? unkC4758->m_categoryNum[3] : 0;
+            for (u32 i = 0; i < count; ++i) {
+                unkC43A0[0][i] = nw4r::g3d::ResFile(unkC475C->getData(Data_Type_Model, unkC4758->m_data[unkC4758->m_table[3][0][i]].m_id, 0xFFFE));
+                nw4r::g3d::ResFile::Init(&unkC43A0[0][i]);
+                unkC43A0[1][i] = nw4r::g3d::ResFile(unkC475C->getData(Data_Type_Model, unkC4758->m_data[unkC4758->m_table[3][1][i]].m_id, 0xFFFE));
+                nw4r::g3d::ResFile::Init(&unkC43A0[1][i]);
+            }
         }
-        m_partTextures = nw4r::g3d::ResFile(m_partArchive->getData(Data_Type_Tex, m_theme, 0xFFFE));
-        nw4r::g3d::ResFile::Init(&m_partTextures);
+        unkC44C0 = nw4r::g3d::ResFile(unkC475C->getData(Data_Type_Tex, unk104, 0xFFFE));
+        nw4r::g3d::ResFile::Init(&unkC44C0);
         unkC4650 = unkC476C[5].getBuffer();
         unkC4654 = unkC476C[6].getBuffer();
         unkC4658 = unkC476C[3].getBuffer();
@@ -368,14 +322,57 @@ void muStageEditUI::processAnimSub() {
         m_state = 1;
         m_exitRequest = 0;
         break;
-    }
     case 1:
         calcPalette(0);
-        updatePaletteScroll();
+        if (m_paletteScrolling) {
+            float next = (m_paletteScrollTarget - m_paletteTranslation.m_y) / 4.0f;
+            next = m_paletteTranslation.m_y + next;
+            float distance = m_paletteScrollTarget - next;
+            distance = __fabs(distance);
+            if (distance < 0.05f) {
+                m_paletteTranslation.m_y = m_paletteScrollTarget;
+                m_paletteScrolling = false;
+            } else {
+                m_paletteTranslation.m_y = next;
+            }
+            unk7D554[21]->setTrans(&m_paletteTranslation);
+            Vec3f bar;
+            bar.m_y = -(36.5f * m_paletteViewportHeight / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "downN");
+            float y = m_paletteTranslation.m_y;
+            bar.m_y = -(36.5f * y / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "upN");
+        }
         break;
     case 2:
         calcPalScroll();
-        updatePaletteScroll();
+        if (m_paletteScrolling) {
+            float next = (m_paletteScrollTarget - m_paletteTranslation.m_y) / 4.0f;
+            next = m_paletteTranslation.m_y + next;
+            float distance = m_paletteScrollTarget - next;
+            distance = __fabs(distance);
+            if (distance < 0.05f) {
+                m_paletteTranslation.m_y = m_paletteScrollTarget;
+                m_paletteScrolling = false;
+            } else {
+                m_paletteTranslation.m_y = next;
+            }
+            unk7D554[21]->setTrans(&m_paletteTranslation);
+            Vec3f bar;
+            bar.m_y = -(36.5f * m_paletteViewportHeight / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "downN");
+            float y = m_paletteTranslation.m_y;
+            bar.m_y = -(36.5f * y / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "upN");
+        }
         break;
     case 3:
         if (calcPartsPalette2Grid()) m_state = 6;
@@ -390,110 +387,188 @@ void muStageEditUI::processAnimSub() {
     case 7:
         calcPutSel();
         break;
-    case 8:
-        if ((pad.m_buttonsPressedThisFrame.bits & gfPadButtons::A) || (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::B)) {
-            g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
-            if (m_edited) {
+    case 8: {
+        u32 pressed = status.m_buttonsPressedThisFrame.bits;
+        if ((pressed & gfPadButtons::A) || (pressed & gfPadButtons::B)) {
+            g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
+            if (unkF4) {
                 m_state = 21;
-                char text[0x40];
-                memset(text, 0, sizeof(text));
-                int length;
-                const char* message = unkC4648->getMsgData(0, &length);
-                memcpy(text, message, length);
-                u32 size;
-                m_noticeGroup = fn_801AB6CC(gfHeapManager::getMEMAllocator(Heaps::MenuResource), &size, 1);
-                g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_noticeGroup));
-                m_noticeWnd = fn_800BF048(1, text, length + 1, &unk7D6A0, m_noticeGroup, 0x1A, 0, Heaps::MenuInstance,
-                                          Heaps::MenuResource, 0, 0, 0xF0);
-                m_noticeWnd->setYesButtonLabel(unkC4648->getBinary(), 1);
-                m_noticeWnd->setNoButtonLabel(unkC4648->getBinary(), 2);
+                memset(message, 0, sizeof(message));
+                const char* text = unkC4648->getMsgData(0, &length);
+                memcpy(message, text, length);
+                unkFC = fn_801AB6CC(gfHeapManager::getMEMAllocator(static_cast<HeapType>(0x2B)), &allocated, 1);
+                g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(unkFC));
+                unkF8 = fn_800BF048(1, message, length + 1, &unk7D6A0, unkFC, 0x1A, 0, 0x2A, 0x2B, 0, 0, 0xF0);
+                unkF8->setYesButtonLabel(unkC4648->getBinary(), 1);
+                unkF8->setNoButtonLabel(unkC4648->getBinary(), 2);
             } else {
                 m_state = 23;
             }
-        } else if (pad.m_buttonsPressedThisFrame2.bits & gfPadButtons::DDown) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_scrollBar->changeAnimN(0, 0x11, false, false);
-            m_state = 9;
-            m_categoryTab->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
-        } else if (pad.m_buttonsPressedThisFrame2.bits & gfPadButtons::DRight) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            setGridCursor();
-            for (u32 i = 0; i < 4; i++) setGridScroll(i, 0);
-            m_state = 4;
-        } else if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Y) {
-            if (m_actionKind != 3) m_state = 19;
-            else g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
-        } else if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Z) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1D98), -1, 0, 0, -1);
-            nextCategory();
-        } else if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Start) {
-            m_scrollBar->changeAnimN(0, 0x11, false, false);
-            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-            m_state = 10;
-            m_menuButtons->changeAnimN(1, 0x11, true, false);
-            m_hoverButton = 1;
+        } else {
+            u32 repeated = status.m_buttonsPressedThisFrame2.bits;
+            if (repeated & gfPadButtons::DDown) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                unk7D554[10]->changeAnimN(0, 0x11, false, false);
+                m_state = 9;
+                unk7D554[19]->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
+            } else if (repeated & gfPadButtons::DRight) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                setGridCursor();
+                for (u32 i = 0; i < 4; ++i) setGridScroll(i, 0);
+                m_state = 4;
+            } else if (pressed & gfPadButtons::Y) {
+                if (unkC4500 != 3) {
+                    m_state = 19;
+                } else {
+                    g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
+                }
+            } else if (pressed & gfPadButtons::Z) {
+                g_sndSystem->playSE((SndID)0x1D98, -1, 0, 0, -1);
+                m_paletteCategory = (m_paletteCategory + 1) % 4;
+                unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, true, false);
+                m_paletteSelection = 0;
+                m_paletteGroup->Clear();
+                setMdlData();
+                setPalettCursorPos(1);
+            } else if (pressed & gfPadButtons::Start) {
+                unk7D554[10]->changeAnimN(0, 0x11, false, false);
+                g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+                m_state = 10;
+                unk7D554[11]->changeAnimN(1, 0x11, true, false);
+                m_hoverButton = 1;
+            }
         }
         break;
+    }
     case 21:
-        if (m_noticeWnd->m_step == 2) {
-            if (m_noticeWnd->m_selected != 0) {
+        if (unkF8->m_step == 2) {
+            if (unkF8->m_selected) {
                 m_exitRequest = 5;
                 m_state = 25;
                 g_gfApplication->unkD0.startKeepScreen();
-                closeNotice();
+                {
+                    g_gfSceneRoot->unk38C[8].unk4->Remove(unkFC);
+                    unkFC->Destroy();
+                    unkFC = NULL;
+                    unkF8->exit();
+                    unkF8 = NULL;
+                }
             }
-        } else if (m_noticeWnd->m_step == 3) {
+        } else if (unkF8->m_step == 3) {
             m_state = 8;
-            closeNotice();
+            {
+                g_gfSceneRoot->unk38C[8].unk4->Remove(unkFC);
+                unkFC->Destroy();
+                unkFC = NULL;
+                unkF8->exit();
+                unkF8 = NULL;
+            }
         }
         break;
     case 22:
-        if (m_noticeWnd->m_step == 3) {
+        if (unkF8->m_step == 3) {
             m_state = 10;
-            closeNotice();
+            {
+                g_gfSceneRoot->unk38C[8].unk4->Remove(unkFC);
+                unkFC->Destroy();
+                unkFC = NULL;
+                unkF8->exit();
+                unkF8 = NULL;
+            }
         }
         break;
-    case 9:
-        if (m_categoryTab->isNodeAnimFinished()) {
-            m_categoryTab->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
+    case 9: {
+        if (unk7D554[19]->isNodeAnimFinished()) {
+            unk7D554[19]->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
         }
-        if ((pad.m_buttonsPressedThisFrame.bits & gfPadButtons::A) || (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Z)) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1D98), -1, 0, 0, -1);
-            nextCategory();
-        } else if ((pad.m_buttonsPressedThisFrame.bits & gfPadButtons::B) ||
-                   (pad.m_buttonsPressedThisFrame2.bits & gfPadButtons::DLeft)) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_categoryTab->changeAnimN(m_paletteCategory, 0x13, false, false);
-            m_categoryTab->setFrameFlg(9.0f, 0x13);
-            m_scrollBar->changeAnimN(1, 0x11, true, false);
+        u32 pressed = status.m_buttonsPressedThisFrame.bits;
+        u32 repeated;
+        if ((pressed & gfPadButtons::A) || (pressed & gfPadButtons::Z)) {
+            g_sndSystem->playSE((SndID)0x1D98, -1, 0, 0, -1);
+            m_paletteCategory = (m_paletteCategory + 1) % 4;
+            unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, true, false);
+            m_paletteSelection = 0;
+            m_paletteGroup->Clear();
+            setMdlData();
+            setPalettCursorPos(1);
+        } else if ((pressed & gfPadButtons::B) || ((repeated = status.m_buttonsPressedThisFrame2.bits) & gfPadButtons::DLeft)) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, false, false);
+            unk7D554[19]->setFrameFlg(9.0f, 0x13);
+            unk7D554[10]->changeAnimN(1, 0x11, true, false);
             m_state = 8;
-        } else if (pad.m_buttonsPressedThisFrame2.bits & gfPadButtons::DDown) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_categoryTab->changeAnimN(m_paletteCategory, 0x13, false, false);
-            m_categoryTab->setFrameFlg(9.0f, 0x13);
-            m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
+        } else if (repeated & gfPadButtons::DDown) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, false, false);
+            unk7D554[19]->setFrameFlg(9.0f, 0x13);
+            m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
             setPaletteStartPos();
             setGridPartsCursor(1);
             m_state = 1;
-        } else if (pad.m_buttonsPressedThisFrame2.bits & gfPadButtons::DRight) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+        } else if (repeated & gfPadButtons::DRight) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
             setGridCursor();
             setGridScroll(0, 0);
             m_state = 4;
-        } else if (pad.m_buttonsPressedThisFrame.bits & gfPadButtons::Start) {
-            m_categoryTab->changeAnimN(m_paletteCategory, 0x13, false, false);
-            m_categoryTab->setFrameFlg(9.0f, 0x13);
-            g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+        } else if (pressed & gfPadButtons::Start) {
+            unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, false, false);
+            unk7D554[19]->setFrameFlg(9.0f, 0x13);
+            g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
             m_state = 10;
-            m_menuButtons->changeAnimN(1, 0x11, true, false);
+            unk7D554[11]->changeAnimN(1, 0x11, true, false);
             m_hoverButton = 1;
         }
-        updatePaletteScroll();
+        if (m_paletteScrolling) {
+            float next = (m_paletteScrollTarget - m_paletteTranslation.m_y) / 4.0f;
+            next = m_paletteTranslation.m_y + next;
+            float distance = m_paletteScrollTarget - next;
+            distance = __fabs(distance);
+            if (distance < 0.05f) {
+                m_paletteTranslation.m_y = m_paletteScrollTarget;
+                m_paletteScrolling = false;
+            } else {
+                m_paletteTranslation.m_y = next;
+            }
+            unk7D554[21]->setTrans(&m_paletteTranslation);
+            Vec3f bar;
+            bar.m_y = -(36.5f * m_paletteViewportHeight / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "downN");
+            float y = m_paletteTranslation.m_y;
+            bar.m_y = -(36.5f * y / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "upN");
+        }
         break;
+    }
     case 10:
         calcButton();
-        updatePaletteScroll();
-        lbl_5_bss_8++;
+        if (m_paletteScrolling) {
+            float next = (m_paletteScrollTarget - m_paletteTranslation.m_y) / 4.0f;
+            next = m_paletteTranslation.m_y + next;
+            float distance = m_paletteScrollTarget - next;
+            distance = __fabs(distance);
+            if (distance < 0.05f) {
+                m_paletteTranslation.m_y = m_paletteScrollTarget;
+                m_paletteScrolling = false;
+            } else {
+                m_paletteTranslation.m_y = next;
+            }
+            unk7D554[21]->setTrans(&m_paletteTranslation);
+            Vec3f bar;
+            bar.m_y = -(36.5f * m_paletteViewportHeight / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "downN");
+            float y = m_paletteTranslation.m_y;
+            bar.m_y = -(36.5f * y / m_paletteScrollLimit);
+            bar.m_x = 0.0f;
+            bar.m_z = 0.0f;
+            m_paletteCursorVisible->setPos(&bar, "upN");
+        }
+        s_buttonFrames++;
         break;
     case 11:
     case 12:
@@ -507,37 +582,35 @@ void muStageEditUI::processAnimSub() {
         calcSaveInput();
         break;
     case 16: {
-        int result = fn_800F2894(m_snapSaveTask);
-        if (result == 1 || result == 2) {
-            g_gfSceneRoot->unk38C[gfSceneRoot::Layer_Info].unk4->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(unkC474C));
-            m_snapSaveTask->exit();
-            m_snapSaveTask = NULL;
-            int next = 13;
-            if (result == 1) next = 17;
-            m_state = next;
+        int result = unkC4748->getState();
+        if (result != 1 && result != 2) break;
+{
+            g_gfSceneRoot->unk38C[8].unk4->Remove(unkC474C);
+            unkC4748->exit();
+            unkC4748 = NULL;
+            m_state = result == 1 ? 17 : 13;
         }
         break;
     }
     case 17:
-        m_edited = false;
-        m_noticeWnd = fn_800BEEB8(1, unkC4648->getBinary(), 5, &unk7D6A0, g_gfSceneRoot->unk38C[gfSceneRoot::Layer_Info].unk4,
-                                  0x1A, 0, Heaps::MenuInstance, Heaps::MenuResource, 0, 0, 0xF0);
-        m_noticeWnd->m_unk120 = 1;
+        unkF4 = false;
+        unkF8 = fn_800BEEB8(1, unkC4648->getBinary(), 5, &unk7D6A0, g_gfSceneRoot->unk38C[8].unk4, 0x1A, 0, 0x2A, 0x2B, 0, 0, 0xF0);
+        unkF8->m_unk120 = 1;
         m_state = 18;
         break;
     case 18:
-        if (m_noticeWnd->m_step == 3) {
-            u8 selected = m_noticeWnd->m_selected;
-            m_noticeWnd->exit();
-            m_noticeWnd = NULL;
-            g_sndSystem->playSE(static_cast<SndID>(6), -1, 0, 0, -1);
-            if (selected != 0) {
+        if (unkF8->m_step == 3) {
+            u8 selected = unkF8->m_selected;
+            unkF8->exit();
+            unkF8 = NULL;
+            g_sndSystem->playSE((SndID)6, -1, 0, 0, -1);
+            if (selected) {
                 m_state = 13;
             } else {
                 m_state = 23;
-                if (m_bgmPlaying) {
+                if (unkC46F4) {
                     g_sndSystem->stopBGM(0);
-                    m_bgmPlaying = false;
+                    unkC46F4 = false;
                 }
             }
         }
@@ -549,31 +622,27 @@ void muStageEditUI::processAnimSub() {
         m_state = m_previousState;
         break;
     case 23:
-        m_exitWait = 30;
+        unk48 = 30;
         m_state = 24;
         break;
     case 24:
-        if (--m_exitWait == 0) {
+        unk48--;
+        if (unk48 == 0) {
             m_exitRequest = 5;
             m_state = 25;
             g_gfApplication->unkD0.startKeepScreen();
         }
         break;
-    }
-}
-
-static inline void drainNode(nw4r::g3d::ScnGroup* p) {
-    int c;
-    while ((c = p->sceneItemsCount) != 0) {
-        if (c != 0) p->Remove((u32)(c - 1));
+    case 25:
+        break;
     }
 }
 
 // The scene layers are emptied and everything that the editor made or loaded is given back.
 muStageEditUI::~muStageEditUI() {
-    drainNode(g_gfSceneRoot->unk38C[8].unk4);
+    g_gfSceneRoot->unk38C[8].unk4->Clear();
     g_gfSceneRoot->setClearDepthBufferState(gfSceneRoot::Layer_Info, false);
-    drainNode(g_gfSceneRoot->unk38C[2].unk4);
+    g_gfSceneRoot->unk38C[2].unk4->Clear();
     g_gfSceneRoot->setUseCameraAnim(false);
     g_gfSceneRoot->removeResAnmScn();
     g_gfSceneRoot->removeInfoCamResAnm();
@@ -629,105 +698,84 @@ muStageEditUI::~muStageEditUI() {
     delete unkC4750;
 }
 
-// HYPOTHESIS: the frame of the button textures for a kind of controller.
-static inline float getControllerTexFrame(int controllerType) {
-    switch (controllerType) {
-    case 0: return 0.0f;
-    case 1: return 3.0f;
-    case 2: return 2.0f;
-    case 3: return 1.0f;
-    }
-    return 0.0f;
-}
-
-// Creates every model of the editor, attaches them to their groups and puts the parts of the stage on the grid.
+// Makes the models of the editor, puts them into their groups and lays the parts of the stage on the grid.
 void muStageEditUI::initMdlData() {
+    float frame;
+    u32 i;
+    u32 row;
+    u32 column;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-    const char* names[3] = {"syou", "chu", "dai"};
-    int halfRows = g_stageEditRows[m_stageSize] >> 1;
-    int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    u32 modelIds[23] = {0, 12, 30, 33, 34, 40, 41, 42, 43, 10, 11, 26, 13, 14, 15, 16, 17, 19, 18, 20, 21, 24, 34};
-    int priorities[23] = {18, 22, 17, 22, 22, 23, 23, 23, 23, 21, 26, 21, 21, 21, 21, 21, 19, 24, 25, 19, 20, 19, 26};
-    char modelName[0x40];
-    for (u32 i = 0; i < 23; i++) {
-        // Models 30 to 32 are the grid of each stage size.
-        if (modelIds[i] == 30) modelIds[i] += m_stageSize;
-        sprintf(modelName, "MenStgedit%04d_TopN", modelIds[i]);
-        unk7D554[i] = MuObject::create(&unk7D690, modelName, priorities[i], NULL, Heaps::MenuInstance);
+    const char* names[3] = { "syou", "chu", "dai" };
+    u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
+    u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+    u32 ids[23] = { 0, 12, 30, 33, 34, 40, 41, 42, 43, 10, 11, 26, 13, 14, 15, 16, 17, 19, 18, 20, 21, 24, 34 };
+    int priorities[23] = { 18, 22, 17, 22, 22, 23, 23, 23, 23, 21, 26, 21, 21, 21, 21, 21, 19, 24, 25, 19, 20, 19, 26 };
+    char name[0x40];
+    for (i = 0; i < 23; ++i) {
+        if (ids[i] == 30) ids[i] += m_stageSize;
+        sprintf(name, "MenStgedit%04d_TopN", ids[i]);
+        unk7D554[i] = MuObject::create(&unk7D690, name, priorities[i], NULL, Heaps::MenuInstance);
     }
-    for (u32 i = 0; i < 36; i++) {
-        m_paletteIcons[i] = MuObject::create(&unk7D690, "MenStgedit0022_TopN", 0x15, NULL, Heaps::MenuInstance);
-    }
-    for (u32 i = 0; i < 3; i++) {
-        m_unk7D640[i] = MuObject::create(&unk7D690, "MenStgedit0025_TopN", 0x15, NULL, Heaps::MenuInstance);
-    }
+    for (i = 0; i < 36; ++i) unk7D554[23 + i] = MuObject::create(&unk7D690, "MenStgedit0022_TopN", 0x15, NULL, Heaps::MenuInstance);
+    for (i = 0; i < 3; ++i) unk7D554[59 + i] = MuObject::create(&unk7D690, "MenStgedit0025_TopN", 0x15, NULL, Heaps::MenuInstance);
     m_paletteCursorVisible = MuObject::create(&unk7D690, "MenStgedit0023_TopN", 0x15, NULL, Heaps::MenuInstance);
-    for (u32 i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-        for (u32 j = 0; j < g_stageEditColumns[m_stageSize]; j++) {
-            unkC3FA8[i][j] = MuObject::create(&unk7D690, "MenStgedit0035_TopN", 0x12, NULL, Heaps::MenuInstance);
+    for (row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+        for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+            unkC3FA8[row][column] = MuObject::create(&unk7D690, "MenStgedit0035_TopN", 0x12, NULL, Heaps::MenuInstance);
         }
     }
-    switch (m_theme) {
-    case 0:
-        m_testModel = MuObject::create(&unk7D690, "NATURE_BACKGROUND_UI", 0x10, NULL, Heaps::MenuInstance);
-        break;
-    case 1:
-        m_testModel = MuObject::create(&unk7D690, "FACTORY_BACKGROUND_UI", 0x10, NULL, Heaps::MenuInstance);
-        break;
-    case 2:
-        m_testModel = MuObject::create(&unk7D690, "REMAINS_BACKGROUND_UI", 0x10, NULL, Heaps::MenuInstance);
-        break;
+    switch (unk104) {
+    case 0: m_testModel = MuObject::create(&unk7D690, "NATURE_BACKGROUND_UI", 0x10, NULL, Heaps::MenuInstance); break;
+    case 1: m_testModel = MuObject::create(&unk7D690, "FACTORY_BACKGROUND_UI", 0x10, NULL, Heaps::MenuInstance); break;
+    case 2: m_testModel = MuObject::create(&unk7D690, "REMAINS_BACKGROUND_UI", 0x10, NULL, Heaps::MenuInstance); break;
     }
-    m_thumbnail = MuObject::create(&unk7D694, "MenStgeditSave0000_TopN", 0x12, NULL, Heaps::MenuInstance);
-    m_saveInfo = MuObject::create(&unk7D694, "MenStgeditSave0001_TopN", 0x1A, NULL, Heaps::MenuInstance);
-    m_nameWindow = MuObject::create(&unk7D694, "MenStgeditSave0002_TopN", 0x1A, NULL, Heaps::MenuInstance);
-    m_nameWindow->changeAnimN(0, 0x10, true, false);
-    m_nameWindow->changeAnimN(1, 1, false, false);
-    m_nameBase = MuObject::create(&unk7D6A4, "MenSelchrWbase", 0x1B, NULL, Heaps::MenuInstance);
-    m_nameSets[0] = MuObject::create(&unk7D6A4, "MenSelchrWhiragana", 0x1C, NULL, Heaps::MenuInstance);
-    m_nameSets[1] = MuObject::create(&unk7D6A4, "MenSelchrWkatakana", 0x1C, NULL, Heaps::MenuInstance);
-    m_nameSets[2] = MuObject::create(&unk7D6A4, "MenSelchrWalphabet", 0x1C, NULL, Heaps::MenuInstance);
-    m_nameSets[4] = MuObject::create(&unk7D6A4, "MenSelchrWeurope", 0x1C, NULL, Heaps::MenuInstance);
-    m_nameSets[3] = MuObject::create(&unk7D6A4, "MenSelchrWnumber", 0x1C, NULL, Heaps::MenuInstance);
-    m_nameCursor = MuObject::create(&unk7D6A4, "MenSelchrWcursor", 0x1D, NULL, Heaps::MenuInstance);
-    // The name entry: its base and the five sets of characters.
-    for (u32 i = 67; i < 73; i++) unk7D554[i]->setUpdateRateFlg(0.0f, 0x12);
-    m_nameCursor->setUpdateRateFlg(0.0f, 3);
-    m_nameBase->setFrameVisible(1.0f);
-    m_nameCursor->setFrameVisible(1.0f);
+    unk7D554[64] = MuObject::create(&unk7D694, "MenStgeditSave0000_TopN", 0x12, NULL, Heaps::MenuInstance);
+    unk7D554[65] = MuObject::create(&unk7D694, "MenStgeditSave0001_TopN", 0x1A, NULL, Heaps::MenuInstance);
+    unk7D554[66] = MuObject::create(&unk7D694, "MenStgeditSave0002_TopN", 0x1A, NULL, Heaps::MenuInstance);
+    unk7D554[66]->changeAnimN(0, 0x10, true, false);
+    unk7D554[66]->changeAnimN(1, 1, false, false);
+    unk7D554[67] = MuObject::create(&unk7D6A4, "MenSelchrWbase", 0x1b, NULL, Heaps::MenuInstance);
+    unk7D554[68] = MuObject::create(&unk7D6A4, "MenSelchrWhiragana", 0x1c, NULL, Heaps::MenuInstance);
+    unk7D554[69] = MuObject::create(&unk7D6A4, "MenSelchrWkatakana", 0x1c, NULL, Heaps::MenuInstance);
+    unk7D554[70] = MuObject::create(&unk7D6A4, "MenSelchrWalphabet", 0x1c, NULL, Heaps::MenuInstance);
+    unk7D554[72] = MuObject::create(&unk7D6A4, "MenSelchrWeurope", 0x1c, NULL, Heaps::MenuInstance);
+    unk7D554[71] = MuObject::create(&unk7D6A4, "MenSelchrWnumber", 0x1c, NULL, Heaps::MenuInstance);
+    unk7D554[73] = MuObject::create(&unk7D6A4, "MenSelchrWcursor", 0x1d, NULL, Heaps::MenuInstance);
+    for (i = 67; i < 73; ++i) unk7D554[i]->setUpdateRateFlg(0.0f, 0x12);
+    unk7D554[73]->setUpdateRateFlg(0.0f, 3);
+    unk7D554[67]->setFrameVisible(1.0f);
+    unk7D554[73]->setFrameVisible(1.0f);
     u32 size;
     nw4r::g3d::ResAnmScn anm;
     anm = m_cameraResFile.GetResAnmScn(0);
     anm.Bind(anm);
     g_gfSceneRoot->setUseCameraAnim(true);
-    g_gfSceneRoot->setResAnmScn(&anm, 0x2a);
+    g_gfSceneRoot->setResAnmScn(&anm, 0x2A);
     g_gfSceneRoot->setInfoCamResAnm(&anm);
-    int capacities[5] = {16, 1, 39, 0, 10};
-    capacities[3] = g_stageEditRows[m_stageSize] * g_stageEditColumns[m_stageSize] + 8001;
-    int groupModels[5] = {0, 19, 21, 2, 64};
-    for (u32 i = 0; i < 5; i++) {
-        unk7D67C[i] = reinterpret_cast<nw4r::g3d::ScnMdl*>(nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, capacities[i], unk7D554[groupModels[i]]->m_scnMdl));
+    int sizes[5] = { 16, 1, 39, 0, 10 };
+    sizes[3] = g_stageEditRows[m_stageSize] * g_stageEditColumns[m_stageSize] + 8001;
+    int bases[5] = { 0, 19, 21, 2, 64 };
+    for (i = 0; i < 5; ++i) m_groups[i] = nw4r::g3d::ScnMdlExpand::Construct(allocator, &size, sizes[i], unk7D554[bases[i]]->m_scnMdl);
+    unkC474C = fn_801AB6CC(allocator, &size, 8);
+    int objects[11] = { 1, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 };
+    int places[11] = { 2, 0, 1, 0, 9, 3, 3, 4, 4, 5, 5 };
+    char place[0x20];
+    for (i = 0; i < 11; ++i) {
+        sprintf(place, "pos%02d", places[i]);
+        m_groups[0]->PushBack(unk7D554[objects[i]]->m_scnMdl, place);
     }
-    unkC474C = reinterpret_cast<nw4r::g3d::ScnMdl*>(fn_801AB6CC(allocator, &size, 8));
-    int infoModels[11] = {1, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18};
-    int infoNodes[11] = {2, 0, 1, 0, 9, 3, 3, 4, 4, 5, 5};
-    char nodeName[0x20];
-    for (u32 i = 0; i < 11; i++) {
-        sprintf(nodeName, "pos%02d", infoNodes[i]);
-        reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unk7D554[infoModels[i]]->m_scnMdl), nodeName);
-    }
-    reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unk7D67C[1]), "pos06");
-    reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_unk7D5A4->m_scnMdl), "pos06");
-    reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteGroup), "pos06");
+    m_groups[0]->PushBack(m_groups[1], "pos06");
+    m_groups[0]->PushBack(unk7D554[20]->m_scnMdl, "pos06");
+    m_groups[0]->PushBack(m_paletteGroup, "pos06");
     Vec3f position;
-    for (u32 i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-        for (u32 j = 0; j < g_stageEditColumns[m_stageSize]; j++) {
-            m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unkC3FA8[i][j]->m_scnMdl), names[m_stageSize]);
-            unkC3FA8[i][j]->changeAnimN(0, 2, false, false);
-            position.m_x = 4.0f * (float)(int)(j - halfColumns) + 2.0f;
-            position.m_y = 4.0f * (float)(int)(halfRows - i) - 2.0f;
+    for (row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+        for (column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+            m_gridGroup->PushBack(unkC3FA8[row][column]->m_scnMdl, names[m_stageSize]);
+            unkC3FA8[row][column]->changeAnimN(0, 2, false, false);
+            position.m_x = 2.0f + 4.0f * (int)(column - halfColumns);
+            position.m_y = 4.0f * (int)(halfRows - row) - 2.0f;
             position.m_z = 0.0f;
-            unkC3FA8[i][j]->setTrans(&position);
+            unkC3FA8[row][column]->setTrans(&position);
         }
     }
     position.m_x = -2.0f;
@@ -746,336 +794,346 @@ void muStageEditUI::initMdlData() {
     position.m_y = -2.0f;
     position.m_z = 0.0f;
     unkC3FA8[0][0]->setPos(&position, "pos03");
-    reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_saveGroup)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_saveInfo->m_scnMdl), "pos00");
+    m_groups[4]->PushBack(unk7D554[65]->m_scnMdl, "pos00");
     gfSceneRoot* root = g_gfSceneRoot;
     root->add(gfSceneRoot::Layer_Chara, m_testModel->m_scnMdl);
-    root->add(gfSceneRoot::Layer_Chara, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_gridGroup));
-    root->add(gfSceneRoot::Layer_Info, m_infoModel);
-    for (u32 i = 0; i < 4; i++) root->add(gfSceneRoot::Layer_Info, m_scrollArrows[i]->m_scnMdl);
-    root->setClearDepthBufferState(gfSceneRoot::Layer_Info, true);
-    m_buttons->changeAnimN(0, 0x11, true, false);
-    m_gridPartFrame->changeAnimN(0, 0x16, false, false);
-    m_gridPartFrame->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_gridPart->changeAnimN(3, 0x12, true, false);
+    root->add(gfSceneRoot::Layer_Chara, unk7D67C[3]);
+    root->add((gfSceneRoot::LayerType)8, unk7D67C[0]);
+    for (i = 0; i < 4; ++i) root->add((gfSceneRoot::LayerType)8, unk7D554[5 + i]->m_scnMdl);
+    root->setClearDepthBufferState((gfSceneRoot::LayerType)8, true);
+    unk7D554[0]->changeAnimN(0, 0x11, true, false);
+    unk7D554[1]->changeAnimN(0, 0x16, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[1]->setFrameTex(frame);
+    unk7D554[3]->changeAnimN(3, 0x12, true, false);
     unkBC298 = 3;
-    m_gridCursor->changeAnimN(0, 0x11, true, false);
-    for (u32 i = 0; i < 36; i++) m_paletteIcons[i]->changeAnimN(0, 2, false, false);
-    for (u32 i = 0; i < 4; i++) m_scrollArrows[i]->changeAnimN(0, 0x13, false, false);
-    m_firstButton->changeAnimN(2, 4, false, false);
-    m_scrollBar->changeAnimN(2, 4, false, false);
-    m_scrollBar->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_undoButton->changeAnimN(4, 4, false, false);
-    m_undoButton->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_undoButton->changeAnimN(0, 0x11, false, false);
-    m_zoomIn->changeAnimN(4, 4, false, false);
-    m_zoomIn->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_zoomIn->changeAnimN(0, 0x11, false, false);
-    m_zoomOut->changeAnimN(4, 4, false, false);
-    m_zoomOut->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_zoomOut->changeAnimN(3, 0x11, false, false);
-    m_flipButton->changeAnimN(4, 4, false, false);
-    m_flipButton->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_sizeButton->changeAnimN(4, 2, false, false);
-    m_menuButtons->changeAnimN(2, 4, false, false);
-    m_menuButtons->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_costBarAdd->changeAnimN(0, 0x10, true, false);
-    m_costBar->changeAnimN(0, 0x10, true, false);
-    m_costBar->changeAnimN(0, 2, false, false);
-    m_categoryTab->changeAnimN(0, 4, false, false);
-    m_categoryTab->setFrameTex(getControllerTexFrame(m_controllerType));
-    m_categoryTab->changeAnimN(m_paletteCategory, 0x13, false, false);
-    m_categoryTab->setFrameFlg(9.0f, 0x13);
-    m_paletteCursor->changeAnimN(0, 0x11, true, false);
-    m_paletteCursorVisible->changeAnimN(0, 2, false, false);
-    m_paletteCursorVisible->changeAnimN(0, 0x10, true, false);
-    for (u32 i = 0; i < 3; i++) {
-        m_unk7D640[i]->changeAnimN(0, 2, false, false);
-        m_unk7D640[i]->setFrameVisible(i);
+    unk7D554[4]->changeAnimN(0, 0x11, true, false);
+    for (i = 0; i < 36; ++i) unk7D554[23 + i]->changeAnimN(0, 2, false, false);
+    for (i = 0; i < 4; ++i) unk7D554[5 + i]->changeAnimN(0, 0x13, false, false);
+    unk7D554[9]->changeAnimN(2, 4, false, false);
+    unk7D554[10]->changeAnimN(2, 4, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[10]->setFrameTex(frame);
+    unk7D554[12]->changeAnimN(4, 4, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[12]->setFrameTex(frame);
+    unk7D554[12]->changeAnimN(0, 0x11, false, false);
+    unk7D554[13]->changeAnimN(4, 4, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[13]->setFrameTex(frame);
+    unk7D554[13]->changeAnimN(0, 0x11, false, false);
+    unk7D554[14]->changeAnimN(4, 4, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[14]->setFrameTex(frame);
+    unk7D554[14]->changeAnimN(3, 0x11, false, false);
+    unk7D554[15]->changeAnimN(4, 4, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[15]->setFrameTex(frame);
+    unk7D554[16]->changeAnimN(4, 2, false, false);
+    unk7D554[11]->changeAnimN(2, 4, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[11]->setFrameTex(frame);
+    unk7D554[17]->changeAnimN(0, 0x10, true, false);
+    unk7D554[18]->changeAnimN(0, 0x10, true, false);
+    unk7D554[18]->changeAnimN(0, 2, false, false);
+    unk7D554[19]->changeAnimN(0, 4, false, false);
+    switch (unk7D15C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
+    }
+    unk7D554[19]->setFrameTex(frame);
+    unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, false, false);
+    unk7D554[19]->setFrameFlg(9.0f, 0x13);
+    unk7D554[22]->changeAnimN(0, 0x11, true, false);
+    unk7D554[62]->changeAnimN(0, 2, false, false);
+    unk7D554[62]->changeAnimN(0, 0x10, true, false);
+    for (i = 0; i < 3; ++i) {
+        unk7D554[59 + i]->changeAnimN(0, 2, false, false);
+        unk7D554[59 + i]->setFrameVisible(i);
     }
     m_paletteTranslation.m_x = m_paletteTranslation.m_y = m_paletteTranslation.m_z = 0.0f;
     Vec3f left;
     Vec3f right;
-    m_paletteRoot->getPos(&left, "colL");
-    m_paletteRoot->getPos(&right, "colR");
+    unk7D554[21]->getPos(&left, "colL");
+    unk7D554[21]->getPos(&right, "colR");
     m_paletteViewportWidth = (22.0f + left.m_x) / 2.0f;
     m_paletteViewportHeight = right.m_y - left.m_y;
     unkC4648 = MuMsg::create(5, Heaps::MenuInstance, 0x2B);
     unkC4648->allocMsgBuf(0x100, 3);
     unkC4648->setMsgData(unkC4788->getData(Data_Type_Misc, 0, 0xFFFE));
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; ++i) {
         unkC4648->attachScnMdlSimple(i, m_thumbnail->m_sceneModel, i + 2, 0.0625f);
         unkC4648->setFontWidthModeAuto(i);
         unkC4648->setEdgeEnable(i, false);
     }
     unkC4648->setFontColor(0, 0, 0, 0, 0xFF);
-    unkC4648->setAlignMode(0, MuMsg::Align_Left);
+    unkC4648->setAlignMode(0, (MuMsg::AlignMode)1);
     unkC4648->setFontColor(1, 0, 0, 0, 0xFF);
-    unkC4648->setAlignMode(1, MuMsg::Align_Left);
+    unkC4648->setAlignMode(1, (MuMsg::AlignMode)1);
     unkC4648->setFontColor(2, 0xFF, 0xFF, 0xFF, 0xFF);
-    unkC4648->setAlignMode(2, MuMsg::Align_Center);
+    unkC4648->setAlignMode(2, (MuMsg::AlignMode)0);
     unkC464C = MuMsg::create(2, Heaps::MenuInstance, 0x2B);
     unkC464C->allocMsgBuf(0x80, 2);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 2; ++i) {
         unkC464C->attachScnMdlSimple(i, m_thumbnail->m_sceneModel, i, 0.0625f);
         unkC464C->setFontType(i, 1);
         unkC464C->setFontWidthModeFixed(i, 31.0f);
         unkC464C->setEdgeEnable(i, false);
         unkC464C->setFontColor(i, 0, 0, 0, 0xFF);
-        unkC464C->setAlignMode(i, MuMsg::Align_Left);
+        unkC464C->setAlignMode(i, (MuMsg::AlignMode)1);
     }
     setMdlData();
-    m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
+    m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
     setGridPartsCursor(1);
-    for (u32 i = 0; i < m_settingDataNum; i++) {
+    muStageEditDataManager::Data* data;
+    for (i = 0; i < m_settingDataNum; ++i) {
         unk7DA98[i].unk00 = unk110[i].unk00;
         unk7DA98[i].unk04 = unk110[i].unk04;
         unk7DA98[i].unk08 = unk110[i].unk08;
-        unk7DA98[i].m_column = unk110[i].unk10 - (float)halfColumns;
-        unk7DA98[i].m_row = (float)halfRows - unk110[i].unk14;
-        unk7DA98[i].m_cells.m_x = unk110[i].unk18;
-        unk7DA98[i].m_cells.m_y = unk110[i].unk1C;
-        muStageEditDataManager::Data* data;
-        u32 count = unkC4758->getNumUnits(muStageEditDataManager::Category_All);
-        for (u32 j = 0; j < count; j++) {
-            data = unkC4758->getData(muStageEditDataManager::Category_All, unk7DA98[i].unk08, j);
+        unk7DA98[i].unk10.m_x = unk110[i].unk10 - (int)halfColumns;
+        unk7DA98[i].unk10.m_y = (int)halfRows - unk110[i].unk14;
+        unk7DA98[i].unk18.m_x = unk110[i].unk18;
+        unk7DA98[i].unk18.m_y = unk110[i].unk1C;
+        u32 count = unkC4758->m_loaded ? unkC4758->m_categoryNum[3] : 0;
+        for (u32 j = 0; j < count; ++j) {
+            data = &unkC4758->m_data[unkC4758->m_table[3][unk7DA98[i].unk08][j]];
             if (data->m_id == unk7DA98[i].unk00) {
                 unk7DA98[i].unk0C = j;
                 break;
             }
         }
-        m_totalCost += data->getCost(unk7DA98[i].unk04);
-        unkBC2A8[i] = MuObject::create(&m_partModels[unk7DA98[i].unk08][unk7DA98[i].unk0C], 0x11, &m_partTextures, 0, Heaps::MenuInstance);
-        const char* names[3] = {"syou", "chu", "dai"};
-        m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unkBC2A8[i]->m_scnMdl), names[m_stageSize]);
-        unkBC2A8[i]->setTrans(&unk110[i].unk20);
-        Vec3f scale;
-        Vec3fScale(&scale, &unk110[i].unk2C, 0.2f);
-        unkBC2A8[i]->setObjScale(&scale);
-        u32 left = (float)halfColumns + unk7DA98[i].m_column - (float)(int)(unk7DA98[i].m_cells.m_x / 2.0f);
-        u32 top = (float)halfRows - (unk7DA98[i].m_row + (float)(int)(unk7DA98[i].m_cells.m_y / 2.0f));
-        int width = unk7DA98[i].m_cells.m_x;
-        int height = unk7DA98[i].m_cells.m_y;
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) m_gridParts[0][top + y][left + x] = i;
+        u16 cost = 0;
+        switch (unk7DA98[i].unk04) {
+        case 0: cost = data->m_cost[0]; break;
+        case 1: cost = data->m_cost[1]; break;
+        case 2: cost = data->m_cost[2]; break;
         }
-        // The second layer holds only the solid cells, without the margin of the part.
-        Vec2f cells = unk7DA98[i].m_cells;
+        m_totalCost += cost;
+        unkBC2A8[i] = MuObject::create(&unkC43A0[unk7DA98[i].unk08][unk7DA98[i].unk0C], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+        const char* sizeNames[3] = { "syou", "chu", "dai" };
+        m_gridGroup->PushBack(unkBC2A8[i]->m_scnMdl, sizeNames[m_stageSize]);
+        unkBC2A8[i]->setTrans(&unk110[i].unk20);
+        Vec3f scale = unk110[i].unk2C * 0.2f;
+        unkBC2A8[i]->setObjScale(&scale);
+        u32 first = (float)(int)halfColumns + unk7DA98[i].unk10.m_x - (float)(int)(unk7DA98[i].unk18.m_x / 2.0f);
+        u32 top = (float)(int)halfRows - (unk7DA98[i].unk10.m_y + (float)(int)(unk7DA98[i].unk18.m_y / 2.0f));
+        int width = unk7DA98[i].unk18.m_x;
+        int height = unk7DA98[i].unk18.m_y;
+        for (int row = 0; row < height; ++row) {
+            for (int column = 0; column < width; ++column) {
+                unk7D6A8[top + row][first + column] = i;
+            }
+        }
+        Vec2f cells(unk7DA98[i].unk18);
         switch (data->unk2B) {
         case 1:
+            top++;
+            first++;
             cells.m_x -= 2.0f;
             cells.m_y -= 2.0f;
-            top++;
-            left++;
             break;
         case 2:
+            top++;
+            first++;
             cells.m_x -= 2.0f;
             cells.m_y -= 1.0f;
-            top++;
-            left++;
             break;
         case 3:
-            cells.m_y -= 2.0f;
             top++;
+            cells.m_y -= 2.0f;
             break;
         case 4:
+            first++;
             cells.m_x -= 2.0f;
-            left++;
             break;
         case 5:
-            cells.m_y -= 1.0f;
             top++;
+            cells.m_y -= 1.0f;
             break;
         }
         width = cells.m_x;
         height = cells.m_y;
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) m_gridParts[1][top + y][left + x] = i;
+        for (int row = 0; row < height; ++row) {
+            for (int column = 0; column < width; ++column) {
+                unk7D8A0[top + row][first + column] = i;
+            }
         }
     }
     setTotalCostBar(1, 0);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_4080 {
-
-extern "C" {
-void Pushback__Q34nw4r3g3d6ScnMdlFPvPvPc(void*, void*, char*);
-f32 setPaletteData__13muStageEditUIFiUlf(void*, u32, s32, f32);
-void setPalettCursorPos__13muStageEditUIFi(void*, s32);
-void setTrans__8MuObjectFP5Vec3f(void*, f32*);
-void getPos__8MuObjectFP5Vec3fPCc(void*, f32*, char*);
-void setPos__8MuObjectFP5Vec3fPCc(void*, f32*, char*, f32, f32);
-extern const f32 lbl_5_rodata_0[];
-extern char g_stageEditColumns[];
-
-inline f32 multiply(f32 a, f32 b) { return a * b; }
-
-inline s32 getCount(char* p, u32 index) {
-    if (*(u8*)(p + 0x600) != 0)
-        return *(s32*)(p + index * 4 + 0x1c);
-    return 0;
-}
-
-void setMdlData__13muStageEditUIFv(void* arg0) {
-    char* d = g_stageEditColumns;
-    const f32* c = lbl_5_rodata_0;
-    char* self = (char*)arg0;
-    s32 r28;
-    char* far;
-    char* hi;
-    char* p5 = *(char**)(self + 0xC4758);
-    s32 r0;
-    f32 f31;
-    f32 f30;
-    f32 f29;
-    f32 f28 = c[3];
-    f32 buf[3];
-    f32 v[3];
-    f32 scale[3];
-
-    r0 = getCount(p5, *(s32*)(self + 0x7D164));
-    hi = self + 0x80000;
-    *(s32*)(hi - 0x2e8c) = r0;
-
-    if (*(s32*)(hi - 0x2e9c) == 3) {
-        f29 = c[6];
-        f30 = c[3];
-        f31 = c[7];
-        char* r25 = self;
-        s32 r24 = 0;
-        u32 r23 = 0;
-        r28 = 0;
-        far = self + 0xc0000;
-        do {
-            Pushback__Q34nw4r3g3d6ScnMdlFPvPvPc(
-                *(void**)(hi + 0x7D684 - 0x80000),
-                *(void**)(*(char**)(r25 + 0x7D640) + 0xC),
-                d + 0x258);
-            buf[0] = f29;
-            buf[1] = f28;
-            buf[2] = f30;
-            setTrans__8MuObjectFP5Vec3f(*(void**)(r25 + 0x7D640), buf);
-            f28 -= f31;
-            f28 = setPaletteData__13muStageEditUIFiUlf(self, r23, r24, f28) - f31;
-            p5 = *(char**)(far + 0x4758);
-            if (*(u8*)(p5 + 0x600) != 0) {
-                r0 = *(s32*)(p5 + r28 + 0x1c);
-            } else {
-                r0 = 0;
-            }
-            r23 += 1;
-            r24 += r0;
-            r25 += 4;
-            r28 += 4;
-        } while (r23 < 3);
-    } else {
-        f28 = setPaletteData__13muStageEditUIFiUlf(self, *(s32*)(self + 0x7D164), 0, c[3]);
-    }
-
-    setPalettCursorPos__13muStageEditUIFi(self, 0);
-    *(f32*)(self + 0x7D51C) = -f28;
-    getPos__8MuObjectFP5Vec3fPCc(*(void**)(self + 0x7D5AC), v, d + 0x498);
-    f32 t = *(f32*)(self + 0x7D51C) - v[1];
-    *(f32*)(self + 0x7D51C) = t;
-
-    if (t > *(f32*)(self + 0x7D518)) {
-        Pushback__Q34nw4r3g3d6ScnMdlFPvPvPc(
-            *(void**)(self + 0x7D680),
-            *(void**)(*(char**)(self + 0x7D64C) + 0xC),
-            d + 0x258);
-        f32 a = c[11] * *(f32*)(self + 0x7D518);
-        f32 q = a / *(f32*)(self + 0x7D51C);
-        scale[0] = c[3];
-        scale[1] = -q;
-        scale[2] = c[3];
-        setPos__8MuObjectFP5Vec3fPCc(*(void**)(self + 0x7D64C), scale, d + 0x260, q, a);
-        f32 b = multiply(c[11], *(f32*)(self + 0x7D500));
-        f32 q2 = b / *(f32*)(self + 0x7D51C);
-        scale[0] = c[3];
-        scale[1] = -q2;
-        scale[2] = c[3];
-        setPos__8MuObjectFP5Vec3fPCc(*(void**)(self + 0x7D64C), scale, d + 0x268, q2, b);
-        return;
-    }
-    nw4r::g3d::ScnGroup* obj = *(nw4r::g3d::ScnGroup**)(self + 0x7D680);
-    nw4r::g3d::ScnObj* arg = *(nw4r::g3d::ScnObj**)(*(char**)(self + 0x7D64C) + 0xC);
-    obj->Remove(arg);
-}
-}
-}
-
-// Lays the parts of a category out in rows, top down from y: a row that is full is centered, and a part goes down
-// until it covers no other one. Returns where the next category starts.
-float muStageEditUI::setPaletteData(int category, u32 first, float y) {
-    const char* suffixes[3] = {"_S", "_M", "_L"};
-    float x = 0.0f;
-    float bottom = 0.0f;
+// Puts the parts of the chosen category into the palette and sizes the scroll bar.
+void muStageEditUI::setMdlData() {
     float top = 0.0f;
-    u32 rowStart = first;
+    int category = m_paletteCategory;
+    m_paletteCount = unkC4758->m_loaded ? unkC4758->m_categoryNum[category] : 0;
+    if (m_paletteCategory == 3) {
+        int first = 0;
+        for (u32 i = 0; i < 3; ++i) {
+            m_paletteGroup->PushBack(unk7D554[59 + i]->m_scnMdl, "pos00");
+            Vec3f title(4.0f, top, 0.0f);
+            unk7D554[59 + i]->setTrans(&title);
+            top -= 2.0f;
+            top = setPaletteData(i, first, top) - 2.0f;
+            int number = i;
+            first += unkC4758->m_loaded ? unkC4758->m_categoryNum[number] : 0;
+        }
+    } else {
+        top = setPaletteData(m_paletteCategory, 0, 0.0f);
+    }
+    setPalettCursorPos(0);
+    m_paletteScrollLimit = -top;
+    Vec3f position;
+    m_paletteCursor->getPos(&position, "underN");
+    m_paletteScrollLimit = m_paletteScrollLimit - position.m_y;
+    if (m_paletteScrollLimit > m_paletteViewportHeight) {
+        m_groups[1]->PushBack(m_paletteCursorVisible->m_scnMdl, "pos00");
+        Vec3f bar;
+        float length = 36.5f * m_paletteViewportHeight;
+        length = length / m_paletteScrollLimit;
+        bar.m_x = 0.0f;
+        bar.m_y = -length;
+        bar.m_z = 0.0f;
+        m_paletteCursorVisible->setPos(&bar, "downN");
+        float scrolled = m_paletteTranslation.m_y;
+        length = 36.5f * scrolled;
+        length = length / m_paletteScrollLimit;
+        bar.m_x = 0.0f;
+        bar.m_y = -length;
+        bar.m_z = 0.0f;
+        m_paletteCursorVisible->setPos(&bar, "upN");
+    } else {
+        m_groups[1]->Remove(m_paletteCursorVisible->m_scnMdl);
+    }
+}
+
+// Puts the parts of a category into the palette, in centred lines, from the height top; returns the height of the end.
+float muStageEditUI::setPaletteData(int category, u32 first, float top) {
+    Vec3f position;
+    Vec3f next;
+    const char* sizes[3] = { "_S", "_M", "_L" };
+    float x = 0.0f;
+    float bottom = x;
+    float y = x;
+    u32 end;
     u32 i;
-    u32 end = first + unkC4758->getNumUnits(category);
-    for (i = first; i < end; i++) {
-        u32 index = i - first;
+    u32 line;
+    end = first + (unkC4758->m_loaded ? unkC4758->m_categoryNum[category] : 0);
+    line = first;
+    for (i = first; i < end; ++i) {
         m_paletteEnabled[i] = false;
-        if (!unkC4758->isUnlocked(category, index)) continue;
-        muStageEditDataManager::Data* data = unkC4758->getData(category, m_paletteVariant, index);
-        if (m_partSize == 1 && !data->m_hasMedium) continue;
-        if (m_partSize == 2 && !data->m_hasLarge) continue;
-        char name[0x20];
-        sprintf(name, "%s%s", data->m_name, suffixes[m_partSize]);
-        MuObject* icon = m_paletteIcons[i];
-        icon->changeMaterialTex(icon->m_resMdl.GetResMat("parts_mat").ptr()->m_id, name, NULL);
-        icon = m_paletteIcons[i];
-        icon->changeMaterialTex(icon->m_resMdl.GetResMat("parts_mat_1").ptr()->m_id, name, NULL);
-        m_paletteEnabled[i] = true;
-        nw4r::g3d::ResTexData* texture = unk7D690.GetResTex(name).ptr();
-        float height = (float)texture->m_height / 10.0f;
-        float width = (float)texture->m_width / 10.0f;
-        m_paletteSizes[i].m_x = width;
-        m_paletteSizes[i].m_y = height;
-        m_paletteSizes[i].m_z = 1.0f;
-        m_paletteIcons[i]->setObjScale(&m_paletteSizes[i]);
-        m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteIcons[i]->m_scnMdl), "pos00");
-        if (x + width > m_paletteViewportWidth) {
-            if (m_paletteViewportWidth > x) {
-                float margin = (m_paletteViewportWidth - x) * 0.5f;
-                for (; rowStart < i; rowStart++) {
-                    if (m_paletteEnabled[rowStart]) m_palettePositions[rowStart].m_x += margin;
+        bool available;
+        if (i - first >= unkC4758->m_categoryNum[category]) available = false;
+        else available = ((unkC4758->unk5D8[category] >> (i - first)) & 1) != 0;
+        if (available) {
+            muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[category][unk7D168][i - first]];
+            if ((unk7D16C != 1 || data->unk34) && (unk7D16C != 2 || data->unk38)) {
+                char name[0x20];
+                sprintf(name, "%s%s", data->m_name, sizes[unk7D16C]);
+                MuObject* object = unk7D554[23 + i];
+                object->changeMaterialTex(object->m_resMdl.GetResMat("parts_mat").ptr()->m_id, name, NULL);
+                object = unk7D554[23 + i];
+                object->changeMaterialTex(object->m_resMdl.GetResMat("parts_mat_1").ptr()->m_id, name, NULL);
+                m_paletteEnabled[i] = true;
+                nw4r::g3d::ResTex texture = unk7D690.GetResTex(name);
+                float width = texture.ptr()->m_width / 10.0f;
+                float height = texture.ptr()->m_height / 10.0f;
+                m_paletteSizes[i].m_x = width;
+                m_paletteSizes[i].m_y = height;
+                m_paletteSizes[i].m_z = 1.0f;
+                unk7D554[23 + i]->setObjScale(&m_paletteSizes[i]);
+                m_paletteGroup->PushBack(unk7D554[23 + i]->m_scnMdl, "pos00");
+                if (x + width > m_paletteViewportWidth) {
+                    if (m_paletteViewportWidth > x) {
+                        float half = (m_paletteViewportWidth - x) / 2.0f;
+                        for (; line < i; ++line) {
+                            if (m_paletteEnabled[line]) m_palettePositions[line].m_x += half;
+                        }
+                    }
+                    y = bottom;
+                    x = 0.0f;
+                    line = i;
                 }
+                position.m_x = x;
+                position.m_y = y;
+                position.m_z = 0.0f;
+                if (i != 0) {
+                    next.m_x = position.m_x;
+                    next.m_y = position.m_y - 1.0f;
+                    next.m_z = position.m_z;
+                    while (!isPutOn(i, &next, first)) {
+                        position = next;
+                        next.m_y -= 1.0f;
+                    }
+                }
+                m_palettePositions[i] = position;
+                if (bottom > y - height) bottom = y - height - 1.0f;
+                x += 1.0f + width;
             }
-            top = bottom;
-            x = 0.0f;
-            rowStart = i;
         }
-        Vec3f position(x, top, 0.0f);
-        if (i != 0) {
-            Vec3f next(x, top - 1.0f, 0.0f);
-            while (!isPutOn(i, &next, first)) {
-                position = next;
-                next.m_y -= 1.0f;
-            }
-        }
-        m_palettePositions[i] = position;
-        if (bottom > top - height) bottom = top - height - 1.0f;
-        x += 1.0f + width;
     }
     if (m_paletteViewportWidth > x) {
-        float margin = (m_paletteViewportWidth - x) * 0.5f;
-        for (; rowStart < i; rowStart++) {
-            if (m_paletteEnabled[rowStart]) m_palettePositions[rowStart].m_x += margin;
+        float half = (m_paletteViewportWidth - x) / 2.0f;
+        for (; line < i; ++line) {
+            if (m_paletteEnabled[line]) m_palettePositions[line].m_x += half;
         }
     }
-    for (; first < end; first++) {
+    for (; first < end; ++first) {
         if (m_paletteEnabled[first]) {
-            m_palettePositions[first].m_x += m_paletteSizes[first].m_x * 0.5f;
-            m_palettePositions[first].m_y -= m_paletteSizes[first].m_y * 0.5f - y;
-            m_paletteIcons[first]->setTrans(&m_palettePositions[first]);
+            m_palettePositions[first].m_x += m_paletteSizes[first].m_x / 2.0f;
+            m_palettePositions[first].m_y -= m_paletteSizes[first].m_y / 2.0f - top;
+            unk7D554[23 + first]->setTrans(&m_palettePositions[first]);
         }
     }
-    return y + bottom + 1.0f;
+    return 1.0f + (top + bottom);
 }
 
-// Palette layout's rectangle test. The test skips entry zero and
+// Palette layout's rectangle test. The native scan skips entry zero and
 // visits enabled entries preceding the candidate within the supplied group.
 bool muStageEditUI::isPutOn(int count, Vec3f* position, int first) {
     if (position->m_y < 0.0f) return true;
@@ -1140,11 +1198,9 @@ void muStageEditUI::setTestEnd() {
 }
 
 void muStageEditUI::setSaveProcess() {
-    // HYPOTHESIS: word 0x44 is a sub-state, and the scene animation lives in the resource file at 0x7D69C.
-    int state = 13;
-    m_state = state;
-    *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0x44) = 0;
-    nw4r::g3d::ResFile* sceneRes = reinterpret_cast<nw4r::g3d::ResFile*>(reinterpret_cast<char*>(this) + 0x7D69C);
+    m_state = 13;
+    m_exitRequest = 0;
+    nw4r::g3d::ResFile* sceneRes = &m_cameraResFile;
     gfSceneRoot* root = g_gfSceneRoot;
     nw4r::g3d::ResAnmScn anm;
     anm = sceneRes->GetResAnmScn(0);
@@ -1156,451 +1212,390 @@ void muStageEditUI::setSaveProcess() {
     lbl_805A0008->endKeepScreen();
 }
 
-static inline void divide(Vec3f& v, float divisor) {
-    Vec3fScale(&v, &v, 1.0f / divisor);
-}
-
-// Whether no part is on the cells under the part that is being placed.
-inline bool muStageEditUI::areCellsFree() {
-    u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
-    u32 column = (u32)((float)halfColumns + m_partColumn - (float)(int)(m_partCells.m_x / 2.0f));
-    u32 row = (u32)((float)halfRows - (m_partRow + (float)(int)(m_partCells.m_y / 2.0f)));
-    for (u32 y = 0; (float)y < m_partCells.m_y; y++) {
-        for (u32 x = 0; (float)x < m_partCells.m_x; x++) {
-            if (m_gridParts[0][row + y][column + x] != -1) return false;
-        }
-    }
-    return true;
-}
-
-// Colors the cursor by whether the part can be put down: the cells are free and the stage has room for its cost.
-inline void muStageEditUI::updatePartCursor() {
-    if (areCellsFree() && m_costBar->m_modelAnim->m_anmObjVisRes->GetFrame() != 1.0f) {
-        if (unkBC298 != 1) {
-            m_gridPart->changeAnimN(1, 0x12, true, false);
-            unkBC298 = 1;
-            m_gridPartFrame->setFrameMatCol(0.0f);
-        }
-    } else if (unkBC298 != 2) {
-        m_gridPart->changeAnimN(2, 0x12, true, false);
-        unkBC298 = 2;
-        m_gridPartFrame->setFrameMatCol(1.0f);
-    }
-}
-
-// The place of the selected part among the parts of every category.
-inline u32 muStageEditUI::getSelectedPartIndex() {
-    u32 first = 0;
-    if (m_paletteCategory == muStageEditDataManager::Category_All) return m_paletteSelection;
-    for (u32 i = 0; i < m_paletteCategory; i++) first += unkC4758->getNumUnits(i);
-    return first + m_paletteSelection;
-}
-
-// The palette: a direction goes to the closest part on that side, or out of the palette when there is none; A takes
-// the part.
-void muStageEditUI::calcPalette(int immediate) {
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    ctrlSetup(&pad, 0);
-    u32 next = m_paletteSelection;
-    bool found = false;
+// The cursor is on the palette: the pad moves it to the nearest part in that direction, or picks a part up.
+void muStageEditUI::calcPalette(int unused) {
+    u32 nearest;
+    int found = 0;
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 0);
+    nearest = m_paletteSelection;
     float best;
-    u32 i;
     Vec2f direction;
-    Vec2f difference;
-    Vec2f origin(m_palettePositions[m_paletteSelection].m_x, m_palettePositions[m_paletteSelection].m_y);
-    if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    Vec2f delta;
+    Vec2f position;
+    position.m_y = m_palettePositions[m_paletteSelection].m_y;
+    position.m_x = m_palettePositions[m_paletteSelection].m_x;
+    u32 repeated = status.m_buttonsPressedThisFrame2.bits;
+    if (repeated & gfPadButtons::DUp) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         direction.m_x = 0.0f;
         direction.m_y = 1.0f;
-        origin.m_x = m_palettePositions[m_paletteSelection].m_x;
-        origin.m_y = m_palettePositions[m_paletteSelection].m_y + m_paletteSizes[m_paletteSelection].m_y / 2.0f;
-        for (i = 0; i < m_paletteSelection; i++) {
-            if (!m_paletteEnabled[i]) continue;
-            muStageEditDataManager::Data* data = unkC4758->getData(m_paletteCategory, m_paletteVariant, i);
-            if (m_partSize == 1 && !data->m_hasMedium) continue;
-            if (m_partSize == 2 && !data->m_hasLarge) continue;
-            float x = m_palettePositions[i].m_x - origin.m_x;
-            float y = m_palettePositions[i].m_y - origin.m_y;
-            difference.m_x = x;
-            difference.m_y = y;
-            float distance = difference.length() / 2.0f;
-            difference.normalize();
-            if (!found) {
-                best = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (best >= 0.0705f) {
-                    next = i;
-                    found = true;
-                }
-            } else {
-                float score = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (score > best) {
-                    next = i;
-                    best = score;
+        position.m_x = m_palettePositions[m_paletteSelection].m_x;
+        position.m_y = m_palettePositions[m_paletteSelection].m_y + m_paletteSizes[m_paletteSelection].m_y / 2.0f;
+            for (u32 i = 0; i < m_paletteSelection; ++i) {
+                if (m_paletteEnabled[i]) {
+                    MirrorState mirror = unk7D168;
+                    muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][i]];
+                    if ((unk7D16C != 1 || data->unk34) && (unk7D16C != 2 || data->unk38)) {
+float dx = m_palettePositions[i].m_x - position.m_x; float dy = m_palettePositions[i].m_y - position.m_y; delta.m_x = dx; delta.m_y = dy;
+                        float distance = delta.length() / 2.0f;
+                        delta.normalize();
+                        if (!found) {
+                            best = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (best >= 0.0705f) {
+                                nearest = i;
+                                found = 1;
+                            }
+                        } else {
+                            float value = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (value > best) {
+                                nearest = i;
+                                best = value;
+                            }
+                        }
+                    }
                 }
             }
-        }
         if (!found) {
-            for (u32 i = m_paletteCount - 1; i > 0; i--) {
-                if (!m_paletteEnabled[i]) continue;
-                muStageEditDataManager::Data* data = unkC4758->getData(m_paletteCategory, m_paletteVariant, i);
-                if (m_partSize == 1 && !data->m_hasMedium) continue;
-                if (m_partSize == 2 && !data->m_hasLarge) continue;
-                next = i;
-                found = true;
-                break;
+            for (u32 i = m_paletteCount - 1; i != 0; --i) {
+                if (m_paletteEnabled[i]) {
+                    MirrorState mirror = unk7D168;
+                    muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][i]];
+                    if ((unk7D16C != 1 || data->unk34) && (unk7D16C != 2 || data->unk38)) {
+                        nearest = i;
+                        found = 1;
+                        break;
+                    }
+                }
             }
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    } else if (repeated & gfPadButtons::DRight) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         direction.m_x = 0.0f;
         direction.m_y = -1.0f;
-        origin.m_x = m_palettePositions[m_paletteSelection].m_x;
-        origin.m_y = m_palettePositions[m_paletteSelection].m_y - m_paletteSizes[m_paletteSelection].m_y / 2.0f;
-        for (i = m_paletteSelection + 1; i < m_paletteCount; i++) {
-            if (!m_paletteEnabled[i]) continue;
-            muStageEditDataManager::Data* data = unkC4758->getData(m_paletteCategory, m_paletteVariant, i);
-            if (m_partSize == 1 && !data->m_hasMedium) continue;
-            if (m_partSize == 2 && !data->m_hasLarge) continue;
-            float x = m_palettePositions[i].m_x - origin.m_x;
-            float y = m_palettePositions[i].m_y - origin.m_y;
-            difference.m_x = x;
-            difference.m_y = y;
-            float distance = difference.length() / 2.0f;
-            difference.normalize();
-            if (!found) {
-                best = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (best >= 0.0705f) {
-                    next = i;
-                    found = true;
-                }
-            } else {
-                float score = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (score > best) {
-                    next = i;
-                    best = score;
+        position.m_x = m_palettePositions[m_paletteSelection].m_x;
+        position.m_y = m_palettePositions[m_paletteSelection].m_y - m_paletteSizes[m_paletteSelection].m_y / 2.0f;
+            for (u32 i = m_paletteSelection + 1; i < m_paletteCount; ++i) {
+                if (m_paletteEnabled[i]) {
+                    MirrorState mirror = unk7D168;
+                    muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][i]];
+                    if ((unk7D16C != 1 || data->unk34) && (unk7D16C != 2 || data->unk38)) {
+float dx = m_palettePositions[i].m_x - position.m_x; float dy = m_palettePositions[i].m_y - position.m_y; delta.m_x = dx; delta.m_y = dy;
+                        float distance = delta.length() / 2.0f;
+                        delta.normalize();
+                        if (!found) {
+                            best = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (best >= 0.0705f) {
+                                nearest = i;
+                                found = 1;
+                            }
+                        } else {
+                            float value = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (value > best) {
+                                nearest = i;
+                                best = value;
+                            }
+                        }
+                    }
                 }
             }
-        }
         if (!found) {
-            next = 0;
-            found = true;
+            nearest = 0;
+            found = 1;
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    } else if (repeated & gfPadButtons::DLeft) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         direction.m_x = -1.0f;
         direction.m_y = 0.0f;
-        origin.m_x = m_palettePositions[m_paletteSelection].m_x - m_paletteSizes[m_paletteSelection].m_x / 2.0f;
-        origin.m_y = m_palettePositions[m_paletteSelection].m_y;
-        for (i = 0; i < m_paletteCount; i++) {
-            if (!m_paletteEnabled[i]) continue;
-            muStageEditDataManager::Data* data = unkC4758->getData(m_paletteCategory, m_paletteVariant, i);
-            if (m_partSize == 1 && !data->m_hasMedium) continue;
-            if (m_partSize == 2 && !data->m_hasLarge) continue;
-            if (i == m_paletteSelection) continue;
-            float x = m_palettePositions[i].m_x - origin.m_x;
-            float y = m_palettePositions[i].m_y - origin.m_y;
-            difference.m_x = x;
-            difference.m_y = y;
-            float distance = difference.length() / 2.0f;
-            difference.normalize();
-            if (!found) {
-                best = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (best >= 0.0705f) {
-                    next = i;
-                    found = true;
-                }
-            } else {
-                float score = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (score > best) {
-                    next = i;
-                    best = score;
+        position.m_y = m_palettePositions[m_paletteSelection].m_y;
+        position.m_x = m_palettePositions[m_paletteSelection].m_x - m_paletteSizes[m_paletteSelection].m_x / 2.0f;
+            for (u32 i = 0; i < m_paletteCount; ++i) {
+                if (m_paletteEnabled[i]) {
+                    MirrorState mirror = unk7D168;
+                    muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][i]];
+                    if ((unk7D16C != 1 || data->unk34) && (unk7D16C != 2 || data->unk38) && i != m_paletteSelection) {
+float dx = m_palettePositions[i].m_x - position.m_x; float dy = m_palettePositions[i].m_y - position.m_y; delta.m_x = dx; delta.m_y = dy;
+                        float distance = delta.length() / 2.0f;
+                        delta.normalize();
+                        if (!found) {
+                            best = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (best >= 0.0705f) {
+                                nearest = i;
+                                found = 1;
+                            }
+                        } else {
+                            float value = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (value > best) {
+                                nearest = i;
+                                best = value;
+                            }
+                        }
+                    }
                 }
             }
-        }
         if (!found) {
-            Vec3f position;
-            position = m_paletteCursor->m_trans;
-            Vec3fAdd(&position, &position, &m_paletteTranslation);
-            if (position.m_y >= -3.6f) {
-                m_paletteGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl));
-                m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
+            MuObject* cursor = m_paletteCursor;
+            Vec3f place;
+            place = cursor->m_trans;
+            place += m_paletteTranslation;
+            if (place.m_y >= -3.6f) {
+                m_paletteGroup->Remove(cursor->m_scnMdl);
+                m_gridGroup->Remove(m_gridPart->m_scnMdl);
                 setTotalCostBar(0, 0);
                 m_state = 9;
-                m_categoryTab->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
+                unk7D554[19]->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
             } else {
                 setGridCursor();
-                for (u32 i = 0; i < 4; i++) {
+                for (u32 i = 0; i < 4; ++i) {
                     if (m_scrollState[i] != 3) setGridScroll(i, 0);
                 }
                 m_state = 4;
-                if (m_gridParts[0][m_gridCell / g_stageEditColumns[m_stageSize]][m_gridCell % g_stageEditColumns[m_stageSize]] != -1) {
+                if (unk7D6A8[m_gridCell / g_stageEditColumns[m_stageSize]][m_gridCell % g_stageEditColumns[m_stageSize]] != -1) {
                     m_gridPart->changeAnimN(0, 0x12, true, false);
                     unkBC298 = 0;
                 }
             }
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    } else if (repeated & gfPadButtons::DDown) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         direction.m_x = 1.0f;
         direction.m_y = 0.0f;
-        origin.m_x = m_palettePositions[m_paletteSelection].m_x + m_paletteSizes[m_paletteSelection].m_x / 2.0f;
-        origin.m_y = m_palettePositions[m_paletteSelection].m_y;
-        for (i = 0; i < m_paletteCount; i++) {
-            if (!m_paletteEnabled[i]) continue;
-            muStageEditDataManager::Data* data = unkC4758->getData(m_paletteCategory, m_paletteVariant, i);
-            if (m_partSize == 1 && !data->m_hasMedium) continue;
-            if (m_partSize == 2 && !data->m_hasLarge) continue;
-            if (i == m_paletteSelection) continue;
-            float x = m_palettePositions[i].m_x - origin.m_x;
-            float y = m_palettePositions[i].m_y - origin.m_y;
-            difference.m_x = x;
-            difference.m_y = y;
-            float distance = difference.length() / 2.0f;
-            difference.normalize();
-            if (!found) {
-                best = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (best >= 0.0705f) {
-                    next = i;
-                    found = true;
-                }
-            } else {
-                float score = (difference.m_x * direction.m_x + difference.m_y * direction.m_y) / distance;
-                if (score > best) {
-                    next = i;
-                    best = score;
+        position.m_y = m_palettePositions[m_paletteSelection].m_y;
+        position.m_x = m_palettePositions[m_paletteSelection].m_x + m_paletteSizes[m_paletteSelection].m_x / 2.0f;
+            for (u32 i = 0; i < m_paletteCount; ++i) {
+                if (m_paletteEnabled[i]) {
+                    MirrorState mirror = unk7D168;
+                    muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][i]];
+                    if ((unk7D16C != 1 || data->unk34) && (unk7D16C != 2 || data->unk38) && i != m_paletteSelection) {
+float dx = m_palettePositions[i].m_x - position.m_x; float dy = m_palettePositions[i].m_y - position.m_y; delta.m_x = dx; delta.m_y = dy;
+                        float distance = delta.length() / 2.0f;
+                        delta.normalize();
+                        if (!found) {
+                            best = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (best >= 0.0705f) {
+                                nearest = i;
+                                found = 1;
+                            }
+                        } else {
+                            float value = (delta.m_x * direction.m_x + delta.m_y * direction.m_y) / distance;
+                            if (value > best) {
+                                nearest = i;
+                                best = value;
+                            }
+                        }
+                    }
                 }
             }
-        }
         if (!found && m_paletteScrollLimit > m_paletteViewportHeight) {
             m_state = 2;
-            m_paletteGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl));
-            m_paletteAnchor = m_paletteCursor->m_trans;
-            Vec3fAdd(&m_paletteAnchor, &m_paletteAnchor, &m_paletteTranslation);
+            m_paletteGroup->Remove(m_paletteCursor->m_scnMdl);
+            MuObject* cursor = m_paletteCursor;
+            m_paletteAnchor = cursor->m_trans;
+            m_paletteAnchor += m_paletteTranslation;
             m_paletteCursorVisible->setFrameVisible(1.0f);
         }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        m_paletteGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl));
-        m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-        setTotalCostBar(0, 0);
-        m_scrollBar->changeAnimN(1, 0x11, true, false);
-        m_state = 8;
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_Z) {
-        g_sndSystem->playSE(static_cast<SndID>(0x1D98), -1, 0, 0, -1);
-        nextCategory();
-        m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
-        next = 0;
-        found = true;
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_Y) {
-        if (m_actionKind != 3) {
-            m_state = 19;
-            found = true;
-        } else {
-            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
-        }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) {
-        if (setTotalCostBar(1, 0)) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1D92), -1, 0, 0, -1);
-            m_curPartIndex = getSelectedPartIndex();
-            m_curPartVariant = m_paletteVariant;
-            m_curPartId = unkC4758->getData(m_paletteCategory, m_paletteVariant, m_paletteSelection)->m_id;
-            m_curPartSize = m_partSize;
-            unkBC2A8[m_settingDataNum] = MuObject::create(&m_partModels[m_paletteVariant][getSelectedPartIndex()], 0x11, &m_partTextures, 0, Heaps::MenuInstance);
-            const char* names[3] = {"syou", "chu", "dai"};
-            m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unkBC2A8[m_settingDataNum]->m_scnMdl), names[m_stageSize]);
-            setPartsModel(NULL, 3);
-            m_partTargetScale = unkBC2A8[m_settingDataNum]->getObjScale();
-            m_partTargetPos = unkBC2A8[m_settingDataNum]->m_trans;
-            m_partMoving = true;
-            m_partScaling = true;
-            Vec3f scale(1.0f, 1.0f, 1.0f);
-            divide(scale, 5.0f);
-            Vec3fScale(&scale, &scale, g_stageEditBaseScale[2] / g_stageEditBaseScale[m_stageSize] / g_stageEditZoomScale[m_stageSize][m_zoomLevel] * 0.5f);
-            unkBC2A8[m_settingDataNum]->setObjScale(&scale);
-            Vec3f position;
-            position = m_paletteCursor->m_trans;
-            Vec3fAdd(&position, &position, &m_paletteTranslation);
-            position.m_x = 20.0f;
-            position.m_y += 19.6f;
-            unkBC2A8[m_settingDataNum]->setTrans(&position);
-            m_state = 3;
-            m_buttons->changeAnimN(1, 0x11, true, false);
-            updatePartCursor();
-            m_gridPartFrame->setFrameVisible(2.0f);
-            for (u32 row = 0; row < g_stageEditRows[m_stageSize]; row++) {
-                for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; column++) {
-                    if (m_gridParts[0][row][column] != -1) unkC3FA8[row][column]->setFrameVisible(1.0f);
-                    else unkC3FA8[row][column]->setFrameVisible(0.0f);
-                }
+    } else {
+        u32 pressed = status.m_buttonsPressedThisFrame.bits;
+        if (pressed & gfPadButtons::B) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            m_paletteGroup->Remove(m_paletteCursor->m_scnMdl);
+            m_gridGroup->Remove(m_gridPart->m_scnMdl);
+            setTotalCostBar(0, 0);
+            unk7D554[10]->changeAnimN(1, 0x11, true, false);
+            m_state = 8;
+        } else if (pressed & gfPadButtons::Z) {
+            g_sndSystem->playSE((SndID)0x1D98, -1, 0, 0, -1);
+            m_paletteCategory = (m_paletteCategory + 1) % 4;
+            unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, true, false);
+            m_paletteSelection = 0;
+            m_paletteGroup->Clear();
+            setMdlData();
+            setPalettCursorPos(1);
+            m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
+            nearest = 0;
+            found = 1;
+        } else if (pressed & gfPadButtons::Y) {
+            if (unkC4500 != 3) {
+                m_state = 0x13;
+                found = 1;
+            } else {
+                g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
             }
-        } else {
-            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
+        } else if (pressed & gfPadButtons::A) {
+            if (setTotalCostBar(1, 0)) {
+                g_sndSystem->playSE((SndID)0x1D92, -1, 0, 0, -1);
+                const muStageEditUI* self = this; // MATCH-ONLY: the const view keeps the manager load out of the counting loops
+                u32 number = 0;
+                if (m_paletteCategory == 3) {
+                    number = m_paletteSelection;
+                } else {
+                    for (u32 i = 0; i < self->m_paletteCategory; ++i) number += self->unkC4758->m_loaded ? self->unkC4758->m_categoryNum[i] : 0;
+                    number += m_paletteSelection;
+                }
+                unkBC2A4 = number;
+                unkBC2A0 = unk7D168;
+                unkBC29C = unkC4758->m_data[unkC4758->m_table[m_paletteCategory][unk7D168][m_paletteSelection]].m_id;
+                unkC44D4 = unk7D16C;
+                u32 file = 0;
+                if (m_paletteCategory == 3) {
+                    file = m_paletteSelection;
+                } else {
+                    for (u32 i = 0; i < self->m_paletteCategory; ++i) file += self->unkC4758->m_loaded ? self->unkC4758->m_categoryNum[i] : 0;
+                    file += m_paletteSelection;
+                }
+                unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unk7D168][file], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+                const char* names[3] = { "syou", "chu", "dai" };
+                m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names[m_stageSize]);
+                setPartsModel(NULL, 3);
+                unkC459C = unkBC2A8[m_settingDataNum]->getObjScale();
+                unkC4590 = unkBC2A8[m_settingDataNum]->m_trans;
+                unkC45A8 = true;
+                unkC45A9 = true;
+                Vec3f scale(1.0f, 1.0f, 1.0f);
+                scale /= 5.0f;
+                scale *= g_stageEditBaseScale[2] / g_stageEditBaseScale[m_stageSize] / g_stageEditZoomScale[m_stageSize][m_zoomLevel] * 0.5f;
+                unkBC2A8[m_settingDataNum]->setObjScale(&scale);
+                MuObject* cursor = m_paletteCursor;
+                Vec3f place;
+                place = cursor->m_trans;
+                place += m_paletteTranslation;
+                place.m_y += 19.6f;
+                place.m_x = 20.0f;
+                unkBC2A8[m_settingDataNum]->setTrans(&place);
+                m_state = 3;
+                unk7D554[0]->changeAnimN(1, 0x11, true, false);
+                int isFree;
+                {
+                    u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
+                    u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+                    u32 left = (float)halfColumns + m_partCell.m_x - (float)(int)(m_partSize.m_x / 2.0f);
+                    u32 top = (float)halfRows - (m_partCell.m_y + (float)(int)(m_partSize.m_y / 2.0f));
+                    u32 column;
+                    u32 row;
+                    for (row = 0; row < m_partSize.m_y; ++row) {
+                        for (column = 0; column < m_partSize.m_x; ++column) {
+                            if (unk7D6A8[top + row][left + column] != -1) {
+                                isFree = 0;
+                                goto checked1;
+                            }
+                        }
+                    }
+                    isFree = 1;
+                }
+checked1:
+                if (isFree && unk7D554[18]->m_modelAnim->m_anmObjVisRes->GetFrame() != 1.0f) {
+                    if (unkBC298 != 1) {
+                        m_gridPart->changeAnimN(1, 0x12, true, false);
+                        unkBC298 = 1;
+                        unk7D554[1]->setFrameMatCol(0.0f);
+                    }
+                } else if (unkBC298 != 2) {
+                    m_gridPart->changeAnimN(2, 0x12, true, false);
+                    unkBC298 = 2;
+                    unk7D554[1]->setFrameMatCol(1.0f);
+                }
+                unk7D554[1]->setFrameVisible(2.0f);
+                {
+                    for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                        for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                            if (unk7D6A8[row][column] != -1) unkC3FA8[row][column]->setFrameVisible(1.0f);
+                            else unkC3FA8[row][column]->setFrameVisible(0.0f);
+                        }
+                    }
+                }
+            } else {
+                g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
+            }
+        } else if (pressed & gfPadButtons::Start) {
+            m_paletteGroup->Remove(m_paletteCursor->m_scnMdl);
+            m_gridGroup->Remove(m_gridPart->m_scnMdl);
+            setTotalCostBar(0, 0);
+            g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+            m_state = 10;
+            unk7D554[11]->changeAnimN(1, 0x11, true, false);
+            m_hoverButton = 1;
         }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START) {
-        m_paletteGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl));
-        m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-        setTotalCostBar(0, 0);
-        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-        m_state = 10;
-        m_menuButtons->changeAnimN(1, 0x11, true, false);
-        m_hoverButton = 1;
     }
     if (found) {
-        m_paletteSelection = next;
+        m_paletteSelection = nearest;
         setTotalCostBar(1, 0);
         setPalettCursorPos(1);
         setGridPartsCursor(0);
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_61E4 {
-typedef unsigned int u32;
-
-struct PadSt {
-    u32 w[3];
-    u32 w3;
-    u32 w4;
-    u32 w5;
-    char pad[0x33 - 0x18];
-    unsigned char stickY;
-    char rest[0x40 - 0x34];
-};
-
-struct VObj {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13(int);
-};
-
-struct Ptr0C {
-    char pad[0xC];
-    int v;
-};
-
-struct Menu {
-    char p0[0x40];
-    int state;
-    char p1[0x7D500 - 0x44];
-    float cur;
-    char p2[0x7D518 - 0x7D504];
-    float step;
-    float maxv;
-    bool flag;
-    float newv;
-    int done;
-    char p3[0x7D560 - 0x7D52C];
-    Ptr0C* sel;
-    char p4[0x7D580 - 0x7D564];
-    int obj580;
-    char p5[0x7D64C - 0x7D584];
-    void* muObj;
-    char p6[0x7D688 - 0x7D650];
-    VObj* vobj;
-    char p7[0xC4500 - 0x7D68C];
-    int mode;
-};
-
-extern "C" {
-extern void* g_gfPadSystem;
-extern void* g_sndSystem;
-extern const float lbl_5_rodata_C;
-extern const float lbl_5_rodata_1E4;
-
-void getSysPadStatus__11gfPadSystemFiP11gfPadStatus(void*, int, PadSt*);
-void playSE__9sndSystemF5SndIDiiii(void*, int, int, int, int, int);
-void setFrameVisible__8MuObjectFf(void*, float);
-void ctrlSetup__13muStageEditUIFP11gfPadStatusi(Menu*, PadSt*, int);
-void setScroll2Palette__13muStageEditUIFv(Menu*);
-void setTotalCostBar__13muStageEditUIFii(Menu*, int, int);
-void changeAnimN__8MuObjectFiUlbb(int, int, int, int, int);
-
-void calcPalScroll__13muStageEditUIFv(Menu* self) {
-    PadSt st;
-    float v = self->cur;
-    getSysPadStatus__11gfPadSystemFiP11gfPadStatus(g_gfPadSystem, 0xF0, &st);
-    ctrlSetup__13muStageEditUIFP11gfPadStatusi(self, &st, 0);
-    float old = self->newv;
-    if (st.w5 & 8) {
-        v -= self->step;
-        if (v < lbl_5_rodata_C) v = lbl_5_rodata_C;
-        self->newv = v;
-        self->flag = true;
-    } else if (st.w5 & 4) {
-        v += self->step;
-        if (v + self->step > self->maxv) v = self->maxv - self->step;
-        self->newv = v;
-        self->flag = true;
-    } else if (st.w5 & 1) {
-        playSE__9sndSystemF5SndIDiiii(g_sndSystem, 0, -1, 0, 0, -1);
-        self->state = 1;
-        setScroll2Palette__13muStageEditUIFv(self);
-    } else if (st.w3 & 0x800) {
-        if (self->mode != 3) {
-            self->state = 0x13;
+// The scroll bar of the palette is held: the buttons and the stick move the list.
+void muStageEditUI::calcPalScroll() {
+    gfPadStatus status;
+    float position = m_paletteTranslation.m_y;
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 0);
+    float old = m_paletteScrollTarget;
+    if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DUp) {
+        position -= m_paletteViewportHeight;
+        if (position < 0.0f) position = 0.0f;
+        m_paletteScrollTarget = position;
+        m_paletteScrolling = true;
+    } else if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DRight) {
+        position += m_paletteViewportHeight;
+        if (position + m_paletteViewportHeight > m_paletteScrollLimit) position = m_paletteScrollLimit - m_paletteViewportHeight;
+        m_paletteScrollTarget = position;
+        m_paletteScrolling = true;
+    } else if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DLeft) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+        m_state = 1;
+        setScroll2Palette();
+    } else if (status.m_buttonsPressedThisFrame.bits & gfPadButtons::Y) {
+        if (unkC4500 != 3) {
+            m_state = 0x13;
         } else {
-            playSE__9sndSystemF5SndIDiiii(g_sndSystem, 3, -1, 0, 0, -1);
+            g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
         }
     }
-    int y = (signed char)st.stickY;
-    if (y < -0x1E) {
-        v -= (float)(y - 0x1E) / lbl_5_rodata_1E4;
-        if (v + self->step > self->maxv) v = self->maxv - self->step;
-        self->newv = v;
-        self->flag = true;
-    } else if (y > 0x1E) {
-        v -= (float)(y + 0x1E) / lbl_5_rodata_1E4;
-        if (v < lbl_5_rodata_C) v = lbl_5_rodata_C;
-        self->newv = v;
-        self->flag = true;
-    } else if (st.w3 & 0x1000) {
-        setFrameVisible__8MuObjectFf(self->muObj, lbl_5_rodata_C);
-        self->vobj->v13(self->sel->v);
-        setTotalCostBar__13muStageEditUIFii(self, 0, 0);
-        playSE__9sndSystemF5SndIDiiii(g_sndSystem, 1, -1, 0, 0, -1);
-        self->state = 10;
-        changeAnimN__8MuObjectFiUlbb(self->obj580, 1, 0x11, 1, 0);
-        self->done = 1;
+    int stick = (s8)(u8)status.m_subStickY;
+    if (stick < -30) {
+        position -= (stick - 30) / 20.0f;
+        if (position + m_paletteViewportHeight > m_paletteScrollLimit) position = m_paletteScrollLimit - m_paletteViewportHeight;
+        m_paletteScrollTarget = position;
+        m_paletteScrolling = true;
+    } else if (stick > 30) {
+        position -= (stick + 30) / 20.0f;
+        if (position < 0.0f) position = 0.0f;
+        m_paletteScrollTarget = position;
+        m_paletteScrolling = true;
+    } else if (status.m_buttonsPressedThisFrame.bits & gfPadButtons::Start) {
+        m_paletteCursorVisible->setFrameVisible(0.0f);
+        m_gridGroup->Remove(m_gridPart->m_scnMdl);
+        setTotalCostBar(0, 0);
+        g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+        m_state = 10;
+        unk7D554[11]->changeAnimN(1, 0x11, true, false);
+        m_hoverButton = 1;
     }
-    if (old != self->newv) {
-        playSE__9sndSystemF5SndIDiiii(g_sndSystem, 7, -1, 0, 0, -1);
+    if (old != m_paletteScrollTarget) {
+        g_sndSystem->playSE((SndID)7, -1, 0, 0, -1);
     }
-}
-}
 }
 
-// Returning from the grid selects the closest enabled palette entry to the
-// previous anchor, rather than resetting selection to the first part.
 void muStageEditUI::setScroll2Palette() {
-    m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
+    m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
     m_paletteCursorVisible->setFrameVisible(0.0f);
-    float bestDistance = 3.402823466e+38f;
+    u32 i;
     u32 closest = 0;
-    Vec3fSub(&m_paletteAnchor, &m_paletteAnchor, &m_paletteTranslation);
-    for (u32 i = 0; i < m_paletteCount; ++i) {
+    float best = 3.402823466e+38f;
+    m_paletteAnchor -= m_paletteTranslation;
+    for (i = 0; i < m_paletteCount; ++i) {
         if (m_paletteEnabled[i]) {
             Vec3f delta;
-            Vec3fSub(&delta, &m_palettePositions[i], &m_paletteAnchor);
-            float square = delta.m_z * delta.m_z + (delta.m_x * delta.m_x + delta.m_y * delta.m_y);
+            delta = m_palettePositions[i] - m_paletteAnchor;
+            float square = delta.m_x * delta.m_x + delta.m_y * delta.m_y + delta.m_z * delta.m_z;
             float distance;
             if ((float)__fabs(square) <= 1.17549435e-38f) distance = 0.0f;
             else distance = square * rsqrtf(square);
-            if (bestDistance > distance) {
+            if (best > distance) {
                 closest = i;
-                bestDistance = distance;
+                best = distance;
             }
         }
     }
@@ -1612,63 +1607,77 @@ void muStageEditUI::setScroll2Palette() {
 // Keep the selected cell/part in the 40 x 32 viewport when changing zoom,
 // then clamp the grid edges so panning does not expose empty space.
 void muStageEditUI::setScaleGrid(int animate) {
-    float scale = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
     int halfRows = g_stageEditRows[m_stageSize] >> 1;
     int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+    float scale = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
     if (m_state != 6 && m_state != 7 && m_state != 11 && m_state != 12 &&
         m_state != 4 && m_state != 19 && m_state != 20) {
         m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
     }
-    float left;
-    float top;
+    Vec3f position;
     float width;
     float height;
+    float left;
+    float top;
     if (m_state == 6 || m_state == 7 || m_state == 1 || m_state == 2 ||
         m_state == 11 || m_state == 12 || m_partDragging) {
-        top = 4.0f * (m_partRow + (float)(int)(m_partCells.m_y / 2.0f)) + 1.5f;
-        left = 4.0f * (m_partColumn - (float)(int)(m_partCells.m_x / 2.0f)) - 1.5f;
-        width = 4.0f * m_partCells.m_x * scale + 3.0f;
-        height = 4.0f * m_partCells.m_y * scale + 3.0f;
+        int halfHeight = m_partSize.m_y / 2.0f;
+        int halfWidth = m_partSize.m_x / 2.0f;
+        left = 4.0f * (m_partCell.m_x - halfWidth) - 1.5f;
+        top = 1.5f + 4.0f * (m_partCell.m_y + halfHeight);
+        width = 3.0f + 4.0f * m_partSize.m_x * scale;
+        height = 3.0f + 4.0f * m_partSize.m_y * scale;
     } else {
-        width = height = 4.0f * scale;
         left = 4.0f * ((float)(m_gridCell % g_stageEditColumns[m_stageSize]) - (float)halfColumns);
         top = 4.0f * ((float)halfRows - (float)(m_gridCell / g_stageEditColumns[m_stageSize]));
+        width = 4.0f * scale;
+        height = width;
     }
-    Vec3f corner(left, top, 0.0f);
-    Vec3fScale(&corner, &corner, scale);
-    Vec3fAdd(&corner, &corner, &m_gridTranslation);
-    // The grid moves so that the part under the cursor is in the window.
-    if (corner.m_x < -20.0f) m_gridTranslation.m_x += -20.0f - corner.m_x;
-    else if (corner.m_x + width > 20.0f) m_gridTranslation.m_x -= corner.m_x + width - 20.0f;
-    if (corner.m_y > 16.0f) m_gridTranslation.m_y -= corner.m_y - 16.0f;
-    else if (corner.m_y - height < -16.0f) m_gridTranslation.m_y += -16.0f - (corner.m_y - height);
-    // Then the grid fills the window when it is large enough for that.
-    Vec3f upperLeft;
-    upperLeft.m_x = 4.0f * (float)-halfColumns;
-    upperLeft.m_y = 4.0f * (float)halfRows;
-    upperLeft.m_z = 0.0f;
-    Vec3fScale(&upperLeft, &upperLeft, scale);
-    Vec3fAdd(&upperLeft, &upperLeft, &m_gridTranslation);
-    Vec3f lowerRight;
-    lowerRight.m_x = 4.0f * (float)halfColumns;
-    lowerRight.m_y = 4.0f * (float)-halfRows;
-    lowerRight.m_z = 0.0f;
-    if (m_stageSize == 1) lowerRight.m_y -= 4.0f;
-    Vec3fScale(&lowerRight, &lowerRight, scale);
-    Vec3fAdd(&lowerRight, &lowerRight, &m_gridTranslation);
-    if (upperLeft.m_x > -20.0f) {
-        if (lowerRight.m_x > 20.0f) m_gridTranslation.m_x -= 20.0f + upperLeft.m_x;
-    } else if (lowerRight.m_x < 20.0f && upperLeft.m_x < -20.0f) {
-        m_gridTranslation.m_x += 20.0f - lowerRight.m_x;
+    position.m_x = left;
+    position.m_y = top;
+    position.m_z = 0.0f;
+    position *= scale;
+    position += m_gridTranslation;
+    if (position.m_x < -20.0f) {
+        m_gridTranslation.m_x += -20.0f - position.m_x;
+    } else if (position.m_x + width > 20.0f) {
+        m_gridTranslation.m_x -= position.m_x + width - 20.0f;
     }
-    if (upperLeft.m_y < 16.0f) {
-        if (lowerRight.m_y < -16.0f) m_gridTranslation.m_y += 16.0f - upperLeft.m_y;
-    } else if (lowerRight.m_y > -16.0f && upperLeft.m_y > 16.0f) {
-        m_gridTranslation.m_y -= 16.0f + lowerRight.m_y;
+    if (position.m_y > 16.0f) {
+        m_gridTranslation.m_y -= position.m_y - 16.0f;
+    } else if (position.m_y - height < -16.0f) {
+        m_gridTranslation.m_y += -16.0f - (position.m_y - height);
     }
+
+    Vec3f upper;
+    Vec3f lower;
+    upper.m_x = 4.0f * -halfColumns;
+    upper.m_y = 4.0f * halfRows;
+    upper.m_z = 0.0f;
+    upper *= scale;
+    upper += m_gridTranslation;
+    lower.m_x = 4.0f * halfColumns;
+    lower.m_y = 4.0f * -halfRows;
+    lower.m_z = 0.0f;
+    if (m_stageSize == 1) lower.m_y -= 4.0f;
+    lower *= scale;
+    lower += m_gridTranslation;
+    if (upper.m_x > -20.0f) {
+        if (lower.m_x > 20.0f) m_gridTranslation.m_x -= 20.0f + upper.m_x;
+    } else if (lower.m_x < 20.0f && upper.m_x < -20.0f) {
+        m_gridTranslation.m_x += 20.0f - lower.m_x;
+    }
+    if (upper.m_y < 16.0f) {
+        if (lower.m_y < -16.0f) m_gridTranslation.m_y += 16.0f - upper.m_y;
+    } else if (lower.m_y > -16.0f && upper.m_y > 16.0f) {
+        m_gridTranslation.m_y -= 16.0f + lower.m_y;
+    }
+
     if (animate == 0) calcMoveGrid(1);
     else { m_gridScaling = true; m_gridPanning = true; }
-    int state = (m_state == 19 || m_state == 20) ? m_previousState : m_state;
+    const int& now = m_state;
+    bool saving = now == 19 || now == 20;
+    int state = saving ? m_previousState : m_state;
     bool active = (u32)(state - 10) <= 2;
     if (m_zoomLevel == 0) {
         if (active && m_hoverButton == 3) m_zoomOut->changeAnimN(2, 0x11, true, false);
@@ -1685,794 +1694,858 @@ void muStageEditUI::setScaleGrid(int animate) {
     }
 }
 
+// Moves the grid a step towards its new place and size, or puts it there at once, and puts the cursor on its cell.
 void muStageEditUI::calcMoveGrid(int immediate) {
-    const char* names[3] = {"syou", "chu", "dai"};
+    const char* names[3] = { "syou", "chu", "dai" };
     float target = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
-    Vec3f scale;
     bool panReady = false;
     bool scaleReady = false;
+    Vec3f scale;
+    Vec3f position;
+    Vec3f cursor;
     if (immediate) {
-        if ((u32)m_state <= 3) setGridPartsCursor(1);
-        scale.m_x = scale.m_y = target;
+        if (m_state == 0 || m_state == 1 || m_state == 2 || m_state == 3) setGridPartsCursor(1);
+        scale.m_x = target;
+        scale.m_y = target;
         scale.m_z = 1.0f;
-        // The scale of the grid is an animation of its node, which setRotate writes and getAnimScale reads back.
+        // The native API writes the node rotation, even though the feedback
+        // comes from getAnimScale. Preserve this asset-dependent behavior.
         m_grid->setRotate(names[m_stageSize], &scale);
         m_grid->setTrans(&m_gridTranslation);
         m_gridScaling = false;
         m_gridPanning = false;
     } else {
-        Vec3f translation;
         if (m_gridScaling) {
             m_grid->getAnimScale(&scale, names[m_stageSize]);
             float step = (target - scale.m_x) / 8.0f;
-            float next = scale.m_x + step;
-            if ((float)__fabs(target - next) < 0.001f) {
+            float size = scale.m_x + step;
+            if ((float)__fabs(target - size) < 0.001f) {
                 scale.m_x = target;
-                scaleReady = true;
                 scale.m_y = target;
+                scaleReady = true;
                 m_gridScaling = false;
             } else {
-                scale.m_x = next;
+                scale.m_x = size;
                 scale.m_y += step;
-                if ((float)__fabs(target - (next + step)) < 0.1f) scaleReady = true;
+                if ((float)__fabs(target - (size + step)) < 0.1f) scaleReady = true;
             }
             m_grid->setRotate(names[m_stageSize], &scale);
         } else {
             scaleReady = true;
         }
         if (m_gridPanning) {
-            bool xReady = false;
-            translation = m_grid->m_trans;
-            float next = translation.m_x + (m_gridTranslation.m_x - translation.m_x) / 8.0f;
-            if ((float)__fabs(m_gridTranslation.m_x - next) < 0.05f) {
-                translation.m_x = m_gridTranslation.m_x;
-                xReady = true;
+            bool there = false;
+            MuObject* grid = m_grid;
+            position = grid->m_trans;
+            float x = position.m_x + (m_gridTranslation.m_x - position.m_x) / 8.0f;
+            if ((float)__fabs(m_gridTranslation.m_x - x) < 0.05f) {
+                position.m_x = m_gridTranslation.m_x;
+                there = true;
             } else {
-                translation.m_x = next;
+                position.m_x = x;
             }
-            next = translation.m_y + (m_gridTranslation.m_y - translation.m_y) / 8.0f;
-            if ((float)__fabs(m_gridTranslation.m_y - next) < 0.05f) {
-                translation.m_y = m_gridTranslation.m_y;
-                if (xReady) {
+            float y = position.m_y + (m_gridTranslation.m_y - position.m_y) / 8.0f;
+            if ((float)__fabs(m_gridTranslation.m_y - y) < 0.05f) {
+                position.m_y = m_gridTranslation.m_y;
+                if (there) {
                     panReady = true;
                     m_gridPanning = false;
                 }
             } else {
-                translation.m_y = next;
+                position.m_y = y;
             }
-            m_grid->setTrans(&translation);
+            m_grid->setTrans(&position);
         } else {
             panReady = true;
         }
-        if (panReady && scaleReady) {
-            if ((u32)(m_state - 1) <= 2) setGridPartsCursor(1);
-        }
-        int row = (g_stageEditRows[m_stageSize] >> 1) - m_gridCell / g_stageEditColumns[m_stageSize];
-        int column = m_gridCell % g_stageEditColumns[m_stageSize] - (g_stageEditColumns[m_stageSize] >> 1);
-        Vec3f position;
+        if (panReady && scaleReady && (m_state == 1 || m_state == 2 || m_state == 3)) setGridPartsCursor(1);
+        u32 cell;
+        u32 row;
+        u32 columns = g_stageEditColumns[m_stageSize];
+        cell = m_gridCell;
+        row = (g_stageEditRows[m_stageSize] >> 1) - cell / columns;
         m_grid->getAnimScale(&scale, names[m_stageSize]);
-        position.m_x = 4.0f * (float)(column + 1);
-        position.m_y = 4.0f * (float)(row - 1);
-        position.m_z = 0.0f;
-        Vec3fScale(&position, &position, scale.m_x);
-        translation = m_grid->m_trans;
-        Vec3fAdd(&position, &position, &translation);
-        m_gridCursor->setTrans(&position);
+        cursor.m_x = 4.0f * (int)(cell % columns - (columns >> 1) + 1);
+        cursor.m_y = 4.0f * (int)(row - 1);
+        cursor.m_z = 0.0f;
+        cursor *= scale.m_x;
+        MuObject* grid = m_grid;
+        position = grid->m_trans;
+        cursor += position;
+        m_gridCursor->setTrans(&cursor);
     }
 }
 
-static inline float getLength(const Vec3f& v) {
-    float square = v.m_z * v.m_z + (v.m_x * v.m_x + v.m_y * v.m_y);
-    if ((float)__fabs(square) <= 1.17549435e-38f) return 0.0f;
-    return square * rsqrtf(square);
-}
-
-// Puts the cursor on the visible grid cell closest to where it was: a part of the palette, a button or an arrow.
+// Puts the grid cursor on the cell that is nearest to where the player comes from.
 void muStageEditUI::setGridCursor() {
-    float scale = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
-    bool found = false;
-    Vec3f cursor;
+    int found = 0;
+    int bestColumn;
+    int bestRow;
+    Vec3f from;
     Vec3f position;
+    float scale = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
     switch (m_state) {
-    case 1:
-        m_paletteGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl));
-        m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
+    case 1: {
+        m_paletteGroup->Remove(m_paletteCursor->m_scnMdl);
+        m_gridGroup->Remove(m_gridPart->m_scnMdl);
         setTotalCostBar(0, 0);
-        cursor = m_paletteCursor->m_trans;
-        Vec3fAdd(&cursor, &cursor, &m_paletteTranslation);
-        cursor.m_y += 19.6f;
-        cursor.m_x = 20.0f;
+        MuObject* cursor = m_paletteCursor;
+        from = cursor->m_trans;
+        from += m_paletteTranslation;
+        from.m_y += 19.6f;
+        from.m_x = 20.0f;
         break;
+    }
     case 8:
-        m_scrollBar->changeAnimN(0, 0x11, false, false);
-        cursor.m_x = -20.0f;
-        cursor.m_y = 16.0f;
-        cursor.m_z = 0.0f;
+        unk7D554[10]->changeAnimN(0, 0x11, false, false);
+        from.m_x = -20.0f;
+        from.m_y = 16.0f;
+        from.m_z = 0.0f;
         break;
     case 9:
-        m_categoryTab->changeAnimN(m_paletteCategory, 0x13, false, false);
-        m_categoryTab->setFrameFlg(9.0f, 0x13);
-        cursor.m_x = 20.0f;
-        cursor.m_y = 16.0f;
-        cursor.m_z = 0.0f;
+        unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, false, false);
+        unk7D554[19]->setFrameFlg(9.0f, 0x13);
+        from.m_x = 20.0f;
+        from.m_y = 16.0f;
+        from.m_z = 0.0f;
         break;
     case 10:
-        cursor.m_y = -16.0f;
-        cursor.m_z = 0.0f;
+        from.m_y = -16.0f;
+        from.m_z = 0.0f;
         if (m_hoverButton == 0) {
-            cursor.m_x = -20.0f;
+            from.m_x = -20.0f;
         } else {
             char name[8];
-            sprintf(name, "pos%02d", m_hoverButton + 1);
-            m_buttons->getPos(&position, name);
-            cursor.m_x = position.m_x + 6.5f + 4.0f * scale;
+            sprintf(name, "col%d", m_hoverButton + 1);
+            unk7D554[0]->getPos(&position, name);
+            from.m_x = 6.5f + position.m_x + 4.0f * scale;
         }
         break;
     }
     float best = 0.0f;
-    int row, column;
     int halfRows = g_stageEditRows[m_stageSize] >> 1;
     int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    int lastRow = -halfRows;
-    if (m_stageSize == 1) lastRow = -halfRows - 1;
-    for (int i = halfRows; i > lastRow; i--) {
-        for (int j = -halfColumns; j < halfColumns; j++) {
-            position.m_x = 4.0f + 4.0f * (float)j;
-            position.m_y = 4.0f * (float)i - 4.0f;
+    int last = m_stageSize == 1 ? -halfRows - 1 : -halfRows;
+    for (int row = halfRows; row > last; --row) {
+        for (int column = -halfColumns; column < halfColumns; ++column) {
+            position.m_x = 4.0f + 4.0f * column;
+            position.m_y = 4.0f * row - 4.0f;
             position.m_z = 0.0f;
-            Vec3fScale(&position, &position, scale);
-            Vec3fAdd(&position, &position, &m_gridTranslation);
-            Vec3fSub(&position, &position, &cursor);
-            float distance = getLength(position);
+            position *= scale;
+            position += m_gridTranslation;
+            position -= from;
+            float square = position.m_z * position.m_z + (position.m_x * position.m_x + position.m_y * position.m_y);
+            float distance;
+            if ((float)__fabs(square) <= 1.17549435e-38f) distance = 0.0f;
+            else distance = square * rsqrtf(square);
             if (!found || best > distance) {
                 best = distance;
-                row = i;
-                column = j;
-                found = true;
+                bestRow = row;
+                bestColumn = column;
+                found = 1;
             }
         }
     }
-    float cellSize = 4.0f * scale;
+    float cell = 4.0f * scale;
     Vec2f limit;
-    limit.m_x = 20.0f - 0.75f * cellSize;
-    limit.m_y = 16.0f - 0.75f * cellSize;
-    // HYPOTHESIS: both branches do the same; the medium stage has an odd number of rows.
+    limit.m_x = 20.0f - 0.75f * cell;
+    limit.m_y = 16.0f - 0.75f * cell;
     if (m_stageSize == 1) {
-        while (m_gridTranslation.m_y + (float)(row - 1) * cellSize > limit.m_y) row--;
+        while (m_gridTranslation.m_y + (bestRow - 1) * cell > limit.m_y) bestRow--;
     } else {
-        while (m_gridTranslation.m_y + (float)(row - 1) * cellSize > limit.m_y) row--;
+        while (m_gridTranslation.m_y + (bestRow - 1) * cell > limit.m_y) bestRow--;
     }
-    while (m_gridTranslation.m_y + (float)row * cellSize < -limit.m_y) row++;
-    while (m_gridTranslation.m_x + (float)(column + 1) * cellSize < -limit.m_x) column++;
-    while (m_gridTranslation.m_x + (float)column * cellSize > limit.m_x) column--;
-    position.m_x = 4.0f * (float)(column + 1);
-    position.m_y = 4.0f * (float)(row - 1);
+    while (m_gridTranslation.m_y + bestRow * cell < -limit.m_y) bestRow++;
+    while (m_gridTranslation.m_x + (bestColumn + 1) * cell < -limit.m_x) bestColumn++;
+    while (m_gridTranslation.m_x + bestColumn * cell > limit.m_x) bestColumn--;
+    position.m_x = 4.0f * (bestColumn + 1);
+    position.m_y = 4.0f * (bestRow - 1);
     position.m_z = 0.0f;
-    Vec3fScale(&position, &position, scale);
-    Vec3fAdd(&position, &position, &m_gridTranslation);
+    position *= scale;
+    position += m_gridTranslation;
     m_gridCursor->setTrans(&position);
-    m_gridCell = (halfRows - row) * g_stageEditColumns[m_stageSize] + (column + halfColumns);
-    reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridCursor->m_scnMdl), "pos07");
+    m_gridCell = (halfRows - bestRow) * g_stageEditColumns[m_stageSize] + (bestColumn + halfColumns);
+    m_groups[0]->PushBack(m_gridCursor->m_scnMdl, "pos07");
     setPartsPut(m_gridCell % g_stageEditColumns[m_stageSize], m_gridCell / g_stageEditColumns[m_stageSize]);
-    for (u32 i = 0; i < 4; i++) setGridScroll(i, 0);
+    for (u32 i = 0; i < 4; ++i) setGridScroll(i, 0);
 }
 
-// The cursor on the grid: a direction moves it by a cell, or on to a scroll arrow, the buttons or the palette. A picks up
-// the part under it, X removes the part.
+// The cursor is on the grid: it moves over the cells, picks a part up, removes one or leaves the grid.
 void muStageEditUI::calcGridFree() {
+    int halfRows;
+    int halfColumns;
+    int leave;
+    int x;
+    int y;
+    int move;
+    halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+    halfRows = g_stageEditRows[m_stageSize] >> 1;
+    y = halfRows - m_gridCell / g_stageEditColumns[m_stageSize];
+    x = m_gridCell % g_stageEditColumns[m_stageSize] - halfColumns;
+    leave = 0;
+    move = 4;
     Vec3f points[6];
-    gfPadStatus pad;
+    gfPadStatus status;
     Vec3f position;
     Vec3f offset;
-    char name[8];
-    int halfRows = g_stageEditRows[m_stageSize] >> 1;
-    int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    bool leaving = false;
-    int column = m_gridCell % g_stageEditColumns[m_stageSize] - halfColumns;
-    int row = halfRows - m_gridCell / g_stageEditColumns[m_stageSize];
-    int direction = 4;
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    ctrlSetup(&pad, 0);
-    if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 0);
+    u32 repeated = status.m_buttonsPressedThisFrame2.bits;
+    if (repeated & gfPadButtons::DUp) {
         if (m_scrollState[0] == 2) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
             m_state = 5;
-            m_scrollArrows[0]->changeAnimN(2, 0x13, true, false);
-            m_scrollArrow = 0;
-            leaving = true;
-        } else if (row < halfRows) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            direction = 0;
-            row++;
+            unk7D554[5]->changeAnimN(2, 0x13, true, false);
+            unk7D550 = 0;
+            leave = 1;
+        } else if (y < halfRows) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            move = 0;
+            y++;
         } else {
-            m_gridPartFrame->setFrameVisible(0.0f);
-            m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-            position = m_gridCursor->m_trans;
-            m_buttons->getPos(&points[0], "col8");
-            m_buttons->getPos(&points[1], "col9");
-            m_buttons->getPos(&offset, "pos07");
-            Vec3fAdd(&position, &position, &offset);
+            unk7D554[1]->setFrameVisible(0.0f);
+            m_gridGroup->Remove(m_gridPart->m_scnMdl);
+            MuObject* cursor = m_gridCursor;
+            position = cursor->m_trans;
+            unk7D554[0]->getPos(&points[0], "col8");
+            unk7D554[0]->getPos(&points[1], "col9");
+            unk7D554[0]->getPos(&offset, "pos07");
+            position += offset;
             if (position.m_x <= points[0].m_x) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                leaving = true;
-                m_scrollBar->changeAnimN(1, 0x11, true, false);
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                leave = 1;
+                unk7D554[10]->changeAnimN(1, 0x11, true, false);
                 m_state = 8;
             } else if (position.m_x >= points[1].m_x) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                leave = 1;
                 m_state = 9;
-                leaving = true;
-                m_categoryTab->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
+                unk7D554[19]->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
             }
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    } else if (repeated & gfPadButtons::DRight) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         if (m_scrollState[3] == 2) {
             m_state = 5;
-            m_scrollArrows[3]->changeAnimN(2, 0x13, true, false);
-            m_scrollArrow = 3;
-            leaving = true;
-        } else if ((m_stageSize == 1 && row > -halfRows) || (m_stageSize != 1 && row > 1 - halfRows)) {
-            direction = 3;
-            row--;
+            unk7D554[8]->changeAnimN(2, 0x13, true, false);
+            unk7D550 = 3;
+            leave = 1;
+        } else if ((m_stageSize == 1 && y > -halfRows) || (m_stageSize != 1 && y > 1 - halfRows)) {
+            move = 3;
+            y--;
         } else {
-            m_gridPartFrame->setFrameVisible(0.0f);
-            m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-            position = m_gridCursor->m_trans;
-            m_buttons->getPos(&offset, "pos07");
-            Vec3fAdd(&position, &position, &offset);
-            for (u32 i = 2; i < 8; i++) {
+            unk7D554[1]->setFrameVisible(0.0f);
+            m_gridGroup->Remove(m_gridPart->m_scnMdl);
+            MuObject* cursor = m_gridCursor;
+            position = cursor->m_trans;
+            unk7D554[0]->getPos(&offset, "pos07");
+            position += offset;
+            for (u32 i = 2; i < 8; ++i) {
+                char name[8];
                 sprintf(name, "col%d", i);
-                m_buttons->getPos(&points[i - 2], name);
+                unk7D554[0]->getPos(&points[i - 2], name);
             }
             if (position.m_x <= points[0].m_x) {
                 m_state = 10;
-                m_firstButton->changeAnimN(1, 0x11, true, false);
+                unk7D554[9]->changeAnimN(1, 0x11, true, false);
                 m_hoverButton = 0;
-                leaving = true;
+                leave = 1;
             } else if (position.m_x <= points[1].m_x) {
                 m_state = 10;
-                m_menuButtons->changeAnimN(1, 0x11, true, false);
+                unk7D554[11]->changeAnimN(1, 0x11, true, false);
                 m_hoverButton = 1;
-                leaving = true;
+                leave = 1;
             } else if (position.m_x <= points[2].m_x) {
                 m_state = 10;
-                if (m_undoState != 2) m_undoButton->changeAnimN(1, 0x11, true, false);
-                else m_undoButton->changeAnimN(3, 0x11, true, false);
+                if (unkC4588 != Action_Redo) unk7D554[12]->changeAnimN(1, 0x11, true, false);
+                else unk7D554[12]->changeAnimN(3, 0x11, true, false);
                 m_hoverButton = 2;
-                leaving = true;
+                leave = 1;
             } else if (position.m_x <= points[3].m_x) {
                 m_state = 10;
-                if (m_zoomLevel == 0) m_zoomOut->changeAnimN(2, 0x11, true, false);
-                else m_zoomOut->changeAnimN(1, 0x11, true, false);
+                if (m_zoomLevel == 0) unk7D554[14]->changeAnimN(2, 0x11, true, false);
+                else unk7D554[14]->changeAnimN(1, 0x11, true, false);
                 m_hoverButton = 3;
-                leaving = true;
+                leave = 1;
             } else if (position.m_x <= points[4].m_x) {
                 m_state = 10;
-                if (m_zoomLevel == g_stageEditMaxZoom[m_stageSize]) m_zoomIn->changeAnimN(2, 0x11, true, false);
-                else m_zoomIn->changeAnimN(1, 0x11, true, false);
+                if (m_zoomLevel == g_stageEditMaxZoom[m_stageSize]) unk7D554[13]->changeAnimN(2, 0x11, true, false);
+                else unk7D554[13]->changeAnimN(1, 0x11, true, false);
                 m_hoverButton = 4;
-                leaving = true;
+                leave = 1;
             } else if (position.m_x <= points[5].m_x) {
                 m_state = 10;
-                m_flipButton->changeAnimN(1, 0x11, true, false);
+                unk7D554[15]->changeAnimN(1, 0x11, true, false);
                 m_hoverButton = 5;
-                leaving = true;
+                leave = 1;
             } else {
                 m_state = 10;
-                m_sizeButton->changeAnimN(1, 0x11, true, false);
+                unk7D554[16]->changeAnimN(1, 0x11, true, false);
                 m_hoverButton = 6;
-                leaving = true;
-                m_sizeButton->setFrameVisible((float)m_partSize);
+                leave = 1;
+                unk7D554[16]->setFrameVisible(unk7D16C);
             }
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
+    } else if (repeated & gfPadButtons::DLeft) {
         if (m_scrollState[1] == 2) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
             m_state = 5;
-            m_scrollArrows[1]->changeAnimN(2, 0x13, true, false);
-            m_scrollArrow = 1;
-            leaving = true;
-        } else if (column > -halfColumns) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            direction = 1;
-            column--;
+            unk7D554[6]->changeAnimN(2, 0x13, true, false);
+            leave = 1;
+            unk7D550 = 1;
+        } else if (x > -halfColumns) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            move = 1;
+            x--;
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    } else if (repeated & gfPadButtons::DDown) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         if (m_scrollState[2] == 2) {
             m_state = 5;
-            m_scrollArrows[2]->changeAnimN(2, 0x13, true, false);
-            m_scrollArrow = 2;
-            leaving = true;
-        } else if (column < halfColumns - 1) {
-            direction = 2;
-            column++;
+            unk7D554[7]->changeAnimN(2, 0x13, true, false);
+            unk7D550 = 2;
+            leave = 1;
+        } else if (x < halfColumns - 1) {
+            move = 2;
+            x++;
         } else {
             setPalette2Grid();
             m_state = 1;
-            m_gridPartFrame->setFrameVisible(0.0f);
+            unk7D554[1]->setFrameVisible(0.0f);
             m_gridPart->changeAnimN(3, 0x12, true, false);
             unkBC298 = 3;
         }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) {
-        if (m_gridParts[0][halfRows - row][column + halfColumns] != -1) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1D92), -1, 0, 0, -1);
-            reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridCursor->m_scnMdl));
-            int part = m_gridParts[0][halfRows - row][column + halfColumns];
-            m_curPartId = unk7DA98[part].unk00;
-            m_partCells.m_x = unk7DA98[part].m_cells.m_x;
-            m_partCells.m_y = unk7DA98[part].m_cells.m_y;
-            m_partColumn = unk7DA98[part].m_column;
-            m_partRow = unk7DA98[part].m_row;
-            m_curPartIndex = unk7DA98[part].unk0C;
-            m_curPartVariant = unk7DA98[part].unk08;
-            m_curPartSize = unk7DA98[part].unk04;
-            m_pickedColumn = m_partColumn;
-            m_pickedRow = m_partRow;
-            m_pickedCells.m_x = m_partCells.m_x;
-            m_pickedCells.m_y = m_partCells.m_y;
-            m_pickedSize = m_curPartSize;
-            m_pickedVariant = m_curPartVariant;
-            MuObject* object = unkBC2A8[part];
-            muStageEditDataManager::Data* data = unkC4758->getDataId(m_curPartId);
-            m_pickedPos = object->m_trans;
-            m_settingDataNum--;
-            if (data->m_category <= muStageEditDataManager::Category_Fix) unk100--;
-            for (int i = part; i < m_settingDataNum; i++) {
-                unkBC2A8[i] = unkBC2A8[i + 1];
-                memcpy(&unk7DA98[i], &unk7DA98[i + 1], sizeof(Unk7DA98));
-            }
-            unkBC2A8[m_settingDataNum] = object;
-            for (u32 i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-                for (u32 j = 0; j < g_stageEditColumns[m_stageSize]; j++) {
-                    if (part == m_gridParts[0][i][j]) m_gridParts[0][i][j] = -1;
-                    else if (m_gridParts[0][i][j] > part) m_gridParts[0][i][j]--;
-                    if (part == m_gridParts[1][i][j]) m_gridParts[1][i][j] = -1;
-                    else if (m_gridParts[1][i][j] > part) m_gridParts[1][i][j]--;
+    } else {
+        u32 pressed = status.m_buttonsPressedThisFrame.bits;
+        if (pressed & gfPadButtons::A) {
+            if (unk7D6A8[halfRows - y][x + halfColumns] != -1) {
+                g_sndSystem->playSE((SndID)0x1D92, -1, 0, 0, -1);
+                m_groups[0]->Remove(m_gridCursor->m_scnMdl);
+                int index = unk7D6A8[halfRows - y][x + halfColumns];
+                unkBC29C = unk7DA98[index].unk00;
+                m_partSize = unk7DA98[index].unk18;
+                m_partCell = unk7DA98[index].unk10;
+                unkBC2A4 = unk7DA98[index].unk0C;
+                unkBC2A0 = unk7DA98[index].unk08;
+                unkC44D4 = unk7DA98[index].unk04;
+                unkC44D8 = m_partCell;
+                unkC44E0 = m_partSize;
+                unkC44F4 = unkC44D4;
+                unkC44F8 = unkBC2A0;
+                MuObject* part = unkBC2A8[index];
+                muStageEditDataManager::Data* data = unkC4758->getDataId(unkBC29C);
+                unkC44E8 = part->m_trans;
+                m_settingDataNum--;
+                if (data->unk42 <= 1) unk100--;
+                for (int i = index; i < m_settingDataNum; ++i) {
+                    unkBC2A8[i] = unkBC2A8[i + 1];
+                    memcpy(&unk7DA98[i], &unk7DA98[i + 1], sizeof(Unk7DA98));
                 }
-            }
-            m_state = 7;
-            m_pickedPart.m_pos = unkBC2A8[m_settingDataNum]->m_trans;
-            m_pickedPart.m_part.unk00 = data->m_id;
-            m_pickedPart.m_part.unk04 = m_curPartSize;
-            m_pickedPart.m_part.unk08 = m_curPartVariant;
-            m_pickedPart.m_part.unk0C = m_curPartIndex;
-            m_pickedPart.m_part.m_column = m_partColumn;
-            m_pickedPart.m_part.m_row = m_partRow;
-            m_pickedPart.m_part.m_cells.m_x = m_partCells.m_x;
-            m_pickedPart.m_part.m_cells.m_y = m_partCells.m_y;
-            setPartsModel(data, m_curPartSize);
-            m_buttons->changeAnimN(1, 0x11, true, false);
-            updatePartCursor();
-            setScaleGrid(1);
-            m_gridPartFrame->setFrameVisible(3.0f);
-            for (u32 i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-                for (u32 j = 0; j < g_stageEditColumns[m_stageSize]; j++) {
-                    if (m_gridParts[0][i][j] != -1) unkC3FA8[i][j]->setFrameVisible(1.0f);
-                    else unkC3FA8[i][j]->setFrameVisible(0.0f);
+                unkBC2A8[m_settingDataNum] = part;
+                for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                    for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                        if (index == unk7D6A8[row][column]) unk7D6A8[row][column] = -1;
+                        else if (unk7D6A8[row][column] > index) unk7D6A8[row][column]--;
+                        if (index == unk7D8A0[row][column]) unk7D8A0[row][column] = -1;
+                        else if (unk7D8A0[row][column] > index) unk7D8A0[row][column]--;
+                    }
                 }
+                m_state = 7;
+                unkC4504[2].unk00 = unkBC2A8[m_settingDataNum]->m_trans;
+                unkC4504[2].unk0C.unk00 = data->m_id;
+                unkC4504[2].unk0C.unk04 = unkC44D4;
+                unkC4504[2].unk0C.unk08 = unkBC2A0;
+                unkC4504[2].unk0C.unk0C = unkBC2A4;
+                unkC4504[2].unk0C.unk10 = m_partCell;
+                unkC4504[2].unk0C.unk18 = m_partSize;
+                setPartsModel(data, unkC44D4);
+                unk7D554[0]->changeAnimN(1, 0x11, true, false);
+                int isFree;
+                {
+                    u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
+                    u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+                    u32 left = (float)halfColumns + m_partCell.m_x - (float)(int)(m_partSize.m_x / 2.0f);
+                    u32 top = (float)halfRows - (m_partCell.m_y + (float)(int)(m_partSize.m_y / 2.0f));
+                    u32 column;
+                    u32 row;
+                    for (row = 0; row < m_partSize.m_y; ++row) {
+                        for (column = 0; column < m_partSize.m_x; ++column) {
+                            if (unk7D6A8[top + row][left + column] != -1) {
+                                isFree = 0;
+                                goto checked2;
+                            }
+                        }
+                    }
+                    isFree = 1;
+                }
+checked2:
+                if (isFree && unk7D554[18]->m_modelAnim->m_anmObjVisRes->GetFrame() != 1.0f) {
+                    if (unkBC298 != 1) {
+                        m_gridPart->changeAnimN(1, 0x12, true, false);
+                        unkBC298 = 1;
+                        unk7D554[1]->setFrameMatCol(0.0f);
+                    }
+                } else if (unkBC298 != 2) {
+                    m_gridPart->changeAnimN(2, 0x12, true, false);
+                    unkBC298 = 2;
+                    unk7D554[1]->setFrameMatCol(1.0f);
+                }
+                setScaleGrid(1);
+                unk7D554[1]->setFrameVisible(3.0f);
+                {
+                    for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                        for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                            if (unk7D6A8[row][column] != -1) unkC3FA8[row][column]->setFrameVisible(1.0f);
+                            else unkC3FA8[row][column]->setFrameVisible(0.0f);
+                        }
+                    }
+                }
+                u16 cost = 0;
+                switch (unkC44D4) {
+                case 0: cost = data->m_cost[0]; break;
+                case 1: cost = data->m_cost[1]; break;
+                case 2: cost = data->m_cost[2]; break;
+                }
+                m_totalCost -= cost;
+                setTotalCostBar(1, cost);
             }
-            int cost = data->getCost(m_curPartSize);
-            m_totalCost -= cost;
-            setTotalCostBar(1, cost);
-        }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_Y) {
-        if (m_actionKind != 3) {
-            m_state = 19;
-            row = (g_stageEditRows[m_stageSize] >> 1) - m_gridCell / g_stageEditColumns[m_stageSize];
-            column = m_gridCell % g_stageEditColumns[m_stageSize] - (g_stageEditColumns[m_stageSize] >> 1);
-        } else {
-            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
-        }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_X) {
-        if (m_gridParts[0][halfRows - row][column + halfColumns] != -1) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1DA0), -1, 0, 0, -1);
-            m_edited = true;
-            int part = m_gridParts[0][halfRows - row][column + halfColumns];
-            m_newPart.m_pos = unkBC2A8[part]->m_trans;
-            delete unkBC2A8[part];
-            unkBC2A8[part] = NULL;
-            m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-            m_gridPartFrame->setFrameVisible(0.0f);
-            int cost = unkC4758->getDataId(unk7DA98[part].unk00)->getCost(unk7DA98[part].unk04);
-            m_totalCost -= cost;
-            setTotalCostBar(0, cost);
-            m_settingDataNum--;
-            if (m_settingDataNum >= 0) {
-                m_undoState = 1;
-                unkC4758->getDataId(part);
-                memcpy(&m_newPart.m_part, &unk7DA98[part], sizeof(Unk7DA98));
-                m_actionKind = 2;
-                m_undoButton->changeAnimN(0, 0x11, true, false);
+        } else if (pressed & gfPadButtons::Y) {
+            if (unkC4500 != 3) {
+                m_state = 0x13;
+                x = m_gridCell % g_stageEditColumns[m_stageSize] - (g_stageEditColumns[m_stageSize] >> 1);
+                y = (g_stageEditRows[m_stageSize] >> 1) - m_gridCell / g_stageEditColumns[m_stageSize];
             } else {
-                m_undoState = 0;
+                g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
             }
-            if (unkC4758->getDataId(unk7DA98[part].unk00)->m_category <= muStageEditDataManager::Category_Fix) unk100--;
-            for (int i = part; i < m_settingDataNum; i++) {
-                unkBC2A8[i] = unkBC2A8[i + 1];
-                memcpy(&unk7DA98[i], &unk7DA98[i + 1], sizeof(Unk7DA98));
-            }
-            unkBC2A8[m_settingDataNum] = NULL;
-            for (u32 i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-                for (u32 j = 0; j < g_stageEditColumns[m_stageSize]; j++) {
-                    if (part == m_gridParts[0][i][j]) m_gridParts[0][i][j] = -1;
-                    else if (m_gridParts[0][i][j] > part) m_gridParts[0][i][j]--;
-                    if (part == m_gridParts[1][i][j]) m_gridParts[1][i][j] = -1;
-                    else if (m_gridParts[1][i][j] > part) m_gridParts[1][i][j]--;
+        } else if (pressed & gfPadButtons::X) {
+            if (unk7D6A8[halfRows - y][x + halfColumns] != -1) {
+                g_sndSystem->playSE((SndID)0x1DA0, -1, 0, 0, -1);
+                unkF4 = true;
+                int index = unk7D6A8[halfRows - y][x + halfColumns];
+                MuObject* model = unkBC2A8[index];
+                unkC4504[0].unk00 = model->m_trans;
+
+                delete unkBC2A8[index];
+                unkBC2A8[index] = NULL;
+                m_gridGroup->Remove(m_gridPart->m_scnMdl);
+                unk7D554[1]->setFrameVisible(0.0f);
+                Unk7DA98* part = &unk7DA98[index];
+                muStageEditDataManager::Data* data = unkC4758->getDataId(part->unk00);
+
+                u16 cost = 0;
+                switch (unk7DA98[index].unk04) {
+                case 0: cost = data->m_cost[0]; break;
+                case 1: cost = data->m_cost[1]; break;
+                case 2: cost = data->m_cost[2]; break;
+                }
+                m_totalCost -= cost;
+                setTotalCostBar(0, cost);
+                if (--m_settingDataNum >= 0) {
+                    unkC4588 = Action_Undo;
+                    unkC4758->getDataId(index);
+                    memcpy(&unkC4504[0].unk0C, part, sizeof(Unk7DA98));
+                    unkC4500 = 2;
+                    unk7D554[12]->changeAnimN(0, 0x11, true, false);
+                } else {
+                    unkC4588 = Action_None;
+                }
+                if (unkC4758->getDataId(part->unk00)->unk42 <= 1) unk100--;
+                for (int i = index; i < m_settingDataNum; ++i) {
+                    unkBC2A8[i] = unkBC2A8[i + 1];
+                    memcpy(&unk7DA98[i], &unk7DA98[i + 1], sizeof(Unk7DA98));
+                }
+                unkBC2A8[m_settingDataNum] = NULL;
+                for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                    for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                        if (index == unk7D6A8[row][column]) unk7D6A8[row][column] = -1;
+                        else if (unk7D6A8[row][column] > index) unk7D6A8[row][column]--;
+                        if (index == unk7D8A0[row][column]) unk7D8A0[row][column] = -1;
+                        else if (unk7D8A0[row][column] > index) unk7D8A0[row][column]--;
+                    }
                 }
             }
+        } else if (pressed & gfPadButtons::B) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            leave = 1;
+            unk7D554[10]->changeAnimN(1, 0x11, true, false);
+            m_state = 8;
+        } else if (pressed & gfPadButtons::Z) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            setPalette2Grid();
+            setPaletteStartPos();
+            m_state = 1;
+            unk7D554[1]->setFrameVisible(0.0f);
+        } else if (pressed & gfPadButtons::Start) {
+            leave = 1;
+            g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+            m_state = 10;
+            unk7D554[11]->changeAnimN(1, 0x11, true, false);
+            m_hoverButton = 1;
         }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        leaving = true;
-        m_scrollBar->changeAnimN(1, 0x11, true, false);
-        m_state = 8;
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_Z) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        setPalette2Grid();
-        setPaletteStartPos();
-        m_state = 1;
-        m_gridPartFrame->setFrameVisible(0.0f);
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START) {
-        leaving = true;
-        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-        m_state = 10;
-        m_menuButtons->changeAnimN(1, 0x11, true, false);
-        m_hoverButton = 1;
     }
-    if (leaving) {
-        reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridCursor->m_scnMdl));
-        m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-        m_gridPartFrame->setFrameVisible(0.0f);
+    if (leave) {
+        m_groups[0]->Remove(m_gridCursor->m_scnMdl);
+        m_gridGroup->Remove(m_gridPart->m_scnMdl);
+        unk7D554[1]->setFrameVisible(0.0f);
     }
     if (m_state != 1) {
-        const char* names[3] = {"syou", "chu", "dai"};
+        const char* names[3] = { "syou", "chu", "dai" };
         Vec3f scale;
         m_grid->getAnimScale(&scale, names[m_stageSize]);
-        position.m_x = 4.0f * (float)(column + 1);
-        position.m_y = 4.0f * (float)(row - 1);
-        position.m_z = 0.0f;
-        Vec3fScale(&position, &position, scale.m_x);
-        Vec3f translation = m_grid->m_trans;
-        Vec3fAdd(&position, &position, &translation);
+position.m_x = 4.0f * (x + 1);
+position.m_y = 4.0f * (y - 1);
+position.m_z = 0.0f;
+        position *= scale.m_x;
+        Vec3f trans;
+        MuObject* grid = m_grid;
+        trans = grid->m_trans;
+        position += trans;
         m_gridCursor->setTrans(&position);
-        m_gridCell = (halfRows - row) * g_stageEditColumns[m_stageSize] + (column + halfColumns);
+        m_gridCell = (halfRows - y) * g_stageEditColumns[m_stageSize] + (x + halfColumns);
     }
-    if (direction != 4) {
-        setGridScroll(direction, 1);
-        if (setPartsPut(column + halfColumns, halfRows - row)) {
-            if (unkBC298 != 0) {
+    if (move != 4) {
+        setGridScroll(move, 1);
+        if (setPartsPut(x + halfColumns, halfRows - y)) {
+            if (unkBC298) {
                 m_gridPart->changeAnimN(0, 0x12, true, false);
                 unkBC298 = 0;
             }
         } else {
-            m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-            m_gridPartFrame->setFrameVisible(0.0f);
+            m_gridGroup->Remove(m_gridPart->m_scnMdl);
+            unk7D554[1]->setFrameVisible(0.0f);
         }
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_8D44 {
-
-struct Self {
-    char pad0[0x40];
-    int state;
-    int result;
-    char pad48[0xF8-0x48];
-    void* window;
-    void* scn;
-    char pad100[0x7D160-0x100];
-    int index;
-    int sort;
-    int toggle;
-    int mode;
-    int reset;
-    char pad7D174[0x7D528-0x7D174];
-    int selection;
-    char pad7D52C[2];
-    u8 level;
-    char pad7D52F[0x7D554-0x7D52F];
-    MuObject* objects[20];
-    char pad7D5A4[0x7D684-0x7D5A4];
-    nw4r::g3d::ScnGroup* group;
-    char pad7D688[0x7D6A0-0x7D688];
-    char res[0xC4500-0x7D6A0];
-    int error;
-    char padC4504[0xC4588-0xC4504];
-    int condition;
-    char padC458C[0xC4644-0xC458C];
-    int stateFlag;
-    void* msg;
-};
-struct Tbl { int v[7]; };
-extern "C" {
-extern gfKeepFrameBuffer* lbl_805A0008;
-extern const unsigned char g_stageEditMaxZoom[];
-extern const Tbl lbl_5_rodata_228;
-void ctrlSetup__13muStageEditUIFP11gfPadStatusi(void*, gfPadStatus*, int);
-void changeAnimN__8MuObjectFiUlbb(void*, int, int, int, int);
-void setMdlData__13muStageEditUIFv(void*);
-void setPalettCursorPos__13muStageEditUIFi(void*, int);
-void setScaleGrid__13muStageEditUIFi(void*, int, int);
-void setGridCursor__13muStageEditUIFv(void*);
-void setGridScroll__13muStageEditUIFii(void*, int, int);
-int fn_5_11624(void*);
-void setUseCameraAnim__11gfSceneRootFb(void*, int);
-void removeInfoCamResAnm__11gfSceneRootFv(void*);
-void setAButtonPushedControllerData__16muMenuControllerFv();
-void* fn_801AB6CC(void*, unsigned int*, int);
-void* getMsgData__5MuMsgFUlPPv(void*, unsigned long, u32*);
-void* fn_800BF048(int, void*, unsigned long, void*, void*, int, int, int, int, int, int, int);
-}
-template<class T> static inline T& at(void* p, unsigned long off) { return *(T*)((char*)p + off); }
-static inline void se(int id) { g_sndSystem->playSE((SndID)id, -1, 0, 0, -1); }
-extern "C" void calcButton__13muStageEditUIFv(Self* self) {
-    int var31 = 0;
-    int var30 = 0;
-    int var29;
-    int var28 = 0;
-    unsigned int heapTmp;
-    u32 msgSize;
-    Tbl tbl = lbl_5_rodata_228;
+// The row of buttons over the grid (m_hoverButton): leave, test, save, the zoom, and the direction and the size of the parts.
+void muStageEditUI::calcButton() {
+    int leave = 0;
+    int moved = 0;
+    int next;
+    int finish = 0;
+    MEMAllocator* allocator;
+    u32 allocated;
+    int length;
+    int models[7] = { 9, 11, 12, 14, 13, 15, 16 };
     gfPadStatus status;
-    char buf[0x100];
+    char message[0x100];
     g_gfPadSystem->getSysPadStatus(0xF0, &status);
-    ctrlSetup__13muStageEditUIFP11gfPadStatusi(self, &status, 0);
-    u32 pb = status.m_buttonsPressedThisFrame.bits;
-    if (pb & 0x200) {
-        se(0);
-        changeAnimN__8MuObjectFiUlbb(self->objects[10], 1, 0x11, 1, 0);
-        self->state = 8;
-        var31 = 1;
-    } else if (pb & 0x10) {
-        se(0x1D98);
-        int nc = (self->sort + 1) % 4;
-        self->sort = nc;
-        changeAnimN__8MuObjectFiUlbb(self->objects[19], nc, 0x13, 1, 0);
-        self->reset = 0;
-        drainNode(self->group);
-        setMdlData__13muStageEditUIFv(self);
-        setPalettCursorPos__13muStageEditUIFi(self, 1);
+    ctrlSetup(&status, 0);
+    u32 pressed = status.m_buttonsPressedThisFrame.bits;
+    if (pressed & gfPadButtons::B) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+        unk7D554[10]->changeAnimN(1, 0x11, true, false);
+        m_state = 8;
+        leave = 1;
+    } else if (pressed & gfPadButtons::Z) {
+        g_sndSystem->playSE((SndID)0x1D98, -1, 0, 0, -1);
+        m_paletteCategory = (m_paletteCategory + 1) % 4;
+        unk7D554[19]->changeAnimN(m_paletteCategory, 0x13, true, false);
+        m_paletteSelection = 0;
+        m_paletteGroup->Clear();
+        setMdlData();
+        setPalettCursorPos(1);
     } else {
-        u32 pb2 = status.m_buttonsPressedThisFrame2.bits;
-        if (pb2 & 8) {
-            se(0);
-            setGridCursor__13muStageEditUIFv(self);
-            setGridScroll__13muStageEditUIFii(self, 3, 0);
-            self->state = 4;
-            var31 = 1;
-        } else if (pb2 & 1) {
-            if (self->selection != 0) {
-                se(0);
-                var30 = 1;
-                var29 = self->selection - 1;
+        u32 repeated = status.m_buttonsPressedThisFrame2.bits;
+        if (repeated & gfPadButtons::DUp) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            setGridCursor();
+            setGridScroll(3, 0);
+            m_state = 4;
+            leave = 1;
+        } else if (repeated & gfPadButtons::DLeft) {
+            if (m_hoverButton != 0) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                moved = 1;
+                next = m_hoverButton - 1;
             }
-        } else if (pb2 & 2) {
-            if (self->selection != 6) {
-                se(0);
-                var30 = 1;
-                var29 = self->selection + 1;
+        } else if (repeated & gfPadButtons::DDown) {
+            if (m_hoverButton != 6) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                moved = 1;
+                next = m_hoverButton + 1;
             }
-        } else if (pb & 0x800) {
-            if (self->error != 3) {
+        } else if (pressed & gfPadButtons::Y) {
+            if (unkC4500 != 3) {
                 int state = 0x13;
-                if (self->selection == 2) state = 0x14;
-                self->state = state;
-            } else se(3);
-        } else if (pb & 0x100) {
-            switch (self->selection) {
-            case 0: case 1:
-                se(1); var28 = 1; break;
+                if (m_hoverButton == 2) state = 0x14;
+                m_state = state;
+            } else {
+                g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
+            }
+        } else if (pressed & gfPadButtons::A) {
+            switch (m_hoverButton) {
+            case 0:
+            case 1:
+                g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+                finish = 1;
+                break;
             case 2:
-                if (self->error != 3) self->state = 0x14;
-                else se(3);
+                if (unkC4500 != 3) {
+                    m_state = 0x14;
+                } else {
+                    g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
+                }
                 break;
             case 3:
-                if (self->level != 0) {
-                    se(0x1D95);
-                    unsigned char old = self->level;
-                    self->level = old - 1;
-                    setScaleGrid__13muStageEditUIFi(self, 1, old);
+                if (m_zoomLevel != 0) {
+                    g_sndSystem->playSE((SndID)0x1D95, -1, 0, 0, -1);
+                    m_zoomLevel--;
+                    setScaleGrid(1);
                 }
                 break;
             case 4:
-                if (self->level < g_stageEditMaxZoom[self->index]) {
-                    se(0x1D94);
-                    unsigned char old = self->level;
-                    self->level = old + 1;
-                    setScaleGrid__13muStageEditUIFi(self, 1, old);
+                if (m_zoomLevel < g_stageEditMaxZoom[m_stageSize]) {
+                    g_sndSystem->playSE((SndID)0x1D94, -1, 0, 0, -1);
+                    m_zoomLevel++;
+                    setScaleGrid(1);
                 }
                 break;
             case 5:
-                se(0x1D97);
-                self->toggle = (self->toggle == 0);
-                self->reset = 0;
-                drainNode(self->group);
-                setMdlData__13muStageEditUIFv(self);
-                setPalettCursorPos__13muStageEditUIFi(self, 1);
+                g_sndSystem->playSE((SndID)0x1D97, -1, 0, 0, -1);
+                unk7D168 = static_cast<MirrorState>(unk7D168 == Mirror_Off);
+                m_paletteSelection = 0;
+                m_paletteGroup->Clear();
+                setMdlData();
+                setPalettCursorPos(1);
                 break;
             case 6:
-                if (self->mode == 2) {
-                    se(0x1DA1);
-                    self->mode = 0;
+                if (unk7D16C == 2) {
+                    g_sndSystem->playSE((SndID)0x1DA1, -1, 0, 0, -1);
+                    unk7D16C = 0;
                 } else {
-                    se(0x1D96);
-                    self->mode = self->mode + 1;
+                    g_sndSystem->playSE((SndID)0x1D96, -1, 0, 0, -1);
+                    unk7D16C++;
                 }
-                self->objects[16]->setFrameVisible((float)self->mode);
-                self->reset = 0;
-                drainNode(self->group);
-                setMdlData__13muStageEditUIFv(self);
-                setPalettCursorPos__13muStageEditUIFi(self, 1);
-                setPalettCursorPos__13muStageEditUIFi(self, 1);
+                unk7D554[16]->setFrameVisible(unk7D16C);
+                m_paletteSelection = 0;
+                m_paletteGroup->Clear();
+                setMdlData();
+                setPalettCursorPos(1);
+                setPalettCursorPos(1);
                 break;
             }
-        } else if (pb & 0x1000) {
-            se(1);
-            if (self->selection == 1) var28 = 1;
-            else { var29 = 1; var30 = 1; }
-        }
-    }
-    if (var28 != 0) {
-        if (fn_5_11624(self) == 0) {
-            self->state = 0x16;
-            memset(buf, 0, 0x100);
-            void* msgData = getMsgData__5MuMsgFUlPPv(self->msg, 4, &msgSize);
-            memcpy(buf, msgData, msgSize);
-            void* heap = gfHeapManager::getMEMAllocator((Heaps::HeapType)0x2A);
-            void* scn = fn_801AB6CC(heap, &heapTmp, 1);
-            self->scn = scn;
-            g_gfSceneRoot->add((gfSceneRoot::LayerType)8, (nw4r::g3d::ScnMdl*)scn);
-            self->window = fn_800BF048(0, buf, msgSize + 1, self->res,
-                self->scn, 0x1A, 0, 0x2A, 0x2B, 0, 0, 0xF0);
-        } else {
-            if (self->selection == 0) se(1);
-            else se(0x1D99);
-            setAButtonPushedControllerData__16muMenuControllerFv();
-            drainNode(at<nw4r::g3d::ScnGroup*>(g_gfSceneRoot, 0x450));
-            drainNode(at<nw4r::g3d::ScnGroup*>(g_gfSceneRoot, 0x3C0));
-            if (self->selection == 0) {
-                self->stateFlag = 4;
-                self->result = 3;
-                self->state = 0x19;
-                lbl_805A0008->startKeepScreen();
-                setUseCameraAnim__11gfSceneRootFb(g_gfSceneRoot, 0);
-                g_gfSceneRoot->removeResAnmScn();
-                removeInfoCamResAnm__11gfSceneRootFv(g_gfSceneRoot);
+        } else if (pressed & gfPadButtons::Start) {
+            g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+            if (m_hoverButton == 1) {
+                finish = 1;
             } else {
-                self->result = 2;
-                self->state = 0x19;
-                setUseCameraAnim__11gfSceneRootFb(g_gfSceneRoot, 0);
-                g_gfSceneRoot->removeResAnmScn();
-                removeInfoCamResAnm__11gfSceneRootFv(g_gfSceneRoot);
+                next = 1;
+                moved = 1;
             }
         }
     }
-    if (var31 != 0 || var30 != 0) {
-        int m = self->selection;
-        int r4;
-        if (m == 2) r4 = (self->condition == 2) ? 2 : 0;
-        else if ((m == 3 && self->level == 0) ||
-                 (m == 4 && self->level == g_stageEditMaxZoom[self->index])) r4 = 3;
-        else r4 = 0;
-        changeAnimN__8MuObjectFiUlbb(self->objects[tbl.v[m]], r4, 0x11, 0, 0);
+    if (finish) {
+        if (!isStageFix()) {
+            m_state = 0x16;
+            memset(message, 0, sizeof(message));
+            const char* text = unkC4648->getMsgData(4, &length);
+            memcpy(message, text, length);
+            unkFC = fn_801AB6CC(gfHeapManager::getMEMAllocator(static_cast<HeapType>(0x2A)), &allocated, 1);
+            g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(unkFC));
+            unkF8 = fn_800BF048(0, message, length + 1, &unk7D6A0, unkFC, 0x1A, 0, 0x2A, 0x2B, 0, 0, 0xF0);
+        } else {
+            if (m_hoverButton == 0) {
+                g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+            } else {
+                g_sndSystem->playSE((SndID)0x1D99, -1, 0, 0, -1);
+            }
+            muMenuController::setAButtonPushedControllerData();
+            g_gfSceneRoot->unk38C[8].unk4->Clear();
+            g_gfSceneRoot->unk38C[2].unk4->Clear();
+            if (m_hoverButton == 0) {
+                unkC4644 = 4;
+                m_exitRequest = 3;
+                m_state = 0x19;
+                lbl_805A0008->startKeepScreen();
+                g_gfSceneRoot->setUseCameraAnim(false);
+                g_gfSceneRoot->removeResAnmScn();
+                g_gfSceneRoot->removeInfoCamResAnm();
+            } else {
+                m_exitRequest = 2;
+                m_state = 0x19;
+                g_gfSceneRoot->setUseCameraAnim(false);
+                g_gfSceneRoot->removeResAnmScn();
+                g_gfSceneRoot->removeInfoCamResAnm();
+            }
+        }
     }
-    if (var30 != 0) {
-        self->selection = var29;
-        if (var29 == 6)
-            self->objects[16]->setFrameVisible((float)self->mode);
-        int m = self->selection;
-        int r4;
-        if (m == 2) r4 = (self->condition == 2) ? 3 : 1;
-        else if ((m == 3 && self->level == 0) ||
-                 (m == 4 && self->level == g_stageEditMaxZoom[self->index])) r4 = 2;
-        else r4 = 1;
-        changeAnimN__8MuObjectFiUlbb(self->objects[tbl.v[m]], r4, 0x11, 1, 0);
+    if (leave || moved) {
+        int anim;
+        if (m_hoverButton == 2) {
+            anim = unkC4588 == 2 ? 2 : 0;
+        } else if ((m_hoverButton == 3 && m_zoomLevel == 0) || (m_hoverButton == 4 && m_zoomLevel == g_stageEditMaxZoom[m_stageSize])) {
+            anim = 3;
+        } else {
+            anim = 0;
+        }
+        unk7D554[models[m_hoverButton]]->changeAnimN(anim, 0x11, false, false);
     }
-}
+    if (moved) {
+        m_hoverButton = next;
+        if (m_hoverButton == 6) {
+            unk7D554[16]->setFrameVisible(unk7D16C);
+        }
+        int anim;
+        if (m_hoverButton == 2) {
+            anim = unkC4588 == 2 ? 3 : 1;
+        } else if ((m_hoverButton == 3 && m_zoomLevel == 0) || (m_hoverButton == 4 && m_zoomLevel == g_stageEditMaxZoom[m_stageSize])) {
+            anim = 2;
+        } else {
+            anim = 1;
+        }
+        unk7D554[models[m_hoverButton]]->changeAnimN(anim, 0x11, true, false);
+    }
 }
 
-// The buttons for the part that is being placed: zoom out, zoom in, flip, size.
+// The row of buttons while a part is held: zoom, direction and size.
 void muStageEditUI::calcButtonParts() {
-    int buttons[7] = {9, 11, 12, 14, 13, 15, 16};
-    bool closed = false;
-    bool moved = false;
+    int leave = 0;
+    int moved = 0;
     int next;
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    ctrlSetup(&pad, 0);
-    if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) || (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP)) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        if (m_state == 12) m_state = 7;
+    int models[7] = { 9, 11, 12, 14, 13, 15, 16 };
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 0);
+    if ((status.m_buttonsPressedThisFrame.bits & gfPadButtons::B) || (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DUp)) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+        if (m_state == 0xC) m_state = 7;
         else m_state = 6;
-        closed = true;
-        if (unkBC298 == 1) m_gridPart->changeAnimN(1, 0x12, true, false);
-        else if (unkBC298 == 2) m_gridPart->changeAnimN(2, 0x12, true, false);
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
+        leave = 1;
+        if (unkBC298 == 1) {
+            m_gridPart->changeAnimN(1, 0x12, true, false);
+        } else if (unkBC298 == 2) {
+            m_gridPart->changeAnimN(2, 0x12, true, false);
+        }
+    } else if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DLeft) {
         if (m_hoverButton != 3) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            moved = true;
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            moved = 1;
             next = m_hoverButton - 1;
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
+    } else if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DDown) {
         if (m_hoverButton != 6) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            moved = true;
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            moved = 1;
             next = m_hoverButton + 1;
         }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) {
+    } else if (status.m_buttonsPressedThisFrame.bits & gfPadButtons::A) {
         switch (m_hoverButton) {
         case 3:
             if (m_zoomLevel != 0) {
-                g_sndSystem->playSE(static_cast<SndID>(0x1D95), -1, 0, 0, -1);
+                g_sndSystem->playSE((SndID)0x1D95, -1, 0, 0, -1);
                 m_zoomLevel--;
                 setScaleGrid(1);
             }
             break;
         case 4:
             if (m_zoomLevel < g_stageEditMaxZoom[m_stageSize]) {
-                g_sndSystem->playSE(static_cast<SndID>(0x1D94), -1, 0, 0, -1);
+                g_sndSystem->playSE((SndID)0x1D94, -1, 0, 0, -1);
                 m_zoomLevel++;
                 setScaleGrid(1);
             }
             break;
         case 5:
-            g_sndSystem->playSE(static_cast<SndID>(0x1D97), -1, 0, 0, -1);
-            flipPart();
+            g_sndSystem->playSE((SndID)0x1D97, -1, 0, 0, -1);
+            {
+                Vec3f position;
+                Vec3f scale;
+                position = unkBC2A8[m_settingDataNum]->m_trans;
+                scale = unkBC2A8[m_settingDataNum]->getObjScale();
+                m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+                delete unkBC2A8[m_settingDataNum];
+                unkBC2A8[m_settingDataNum] = NULL;
+                unkBC29C = unkC4758->getDataId(unkBC29C)->unk30;
+                unkBC2A0 = !unkBC2A0;
+                unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unkBC2A0][unkBC2A4], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+                Unk508 names = lbl_5_data_508;
+                m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names.unk0[m_stageSize]);
+                unkBC2A8[m_settingDataNum]->setTrans(&position);
+                unkBC2A8[m_settingDataNum]->setObjScale(&scale);
+            }
             break;
         case 6:
-            if (m_curPartSize == 2) g_sndSystem->playSE(static_cast<SndID>(0x1DA1), -1, 0, 0, -1);
-            else g_sndSystem->playSE(static_cast<SndID>(0x1D96), -1, 0, 0, -1);
-            changeSizeSelParts(m_curPartId, 1);
-            updatePartCursor();
+            if (unkC44D4 == 2) {
+                g_sndSystem->playSE((SndID)0x1DA1, -1, 0, 0, -1);
+            } else {
+                g_sndSystem->playSE((SndID)0x1D96, -1, 0, 0, -1);
+            }
+            changeSizeSelParts(unkBC29C, 1);
+            int isFree;
+            {
+                u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
+                u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+                u32 left = (float)halfColumns + m_partCell.m_x - (float)(int)(m_partSize.m_x / 2.0f);
+                u32 top = (float)halfRows - (m_partCell.m_y + (float)(int)(m_partSize.m_y / 2.0f));
+                u32 column;
+                u32 row;
+                for (row = 0; row < m_partSize.m_y; ++row) {
+                    for (column = 0; column < m_partSize.m_x; ++column) {
+                        if (unk7D6A8[top + row][left + column] != -1) {
+                            isFree = 0;
+                            goto checked3;
+                        }
+                    }
+                }
+                isFree = 1;
+            }
+checked3:
+            if (isFree && unk7D554[18]->m_modelAnim->m_anmObjVisRes->GetFrame() != 1.0f) {
+                if (unkBC298 != 1) {
+                    m_gridPart->changeAnimN(1, 0x12, true, false);
+                    unkBC298 = 1;
+                    unk7D554[1]->setFrameMatCol(0.0f);
+                }
+            } else if (unkBC298 != 2) {
+                m_gridPart->changeAnimN(2, 0x12, true, false);
+                unkBC298 = 2;
+                unk7D554[1]->setFrameMatCol(1.0f);
+            }
             break;
         }
     }
-    if (closed || moved) {
+    if (leave || moved) {
         int anim = 0;
-        if ((m_hoverButton == 3 && m_zoomLevel == 0) ||
-            (m_hoverButton == 4 && m_zoomLevel == g_stageEditMaxZoom[m_stageSize])) anim = 3;
-        unk7D554[buttons[m_hoverButton]]->changeAnimN(anim, 0x11, false, false);
+        if ((m_hoverButton == 3 && m_zoomLevel == 0) || (m_hoverButton == 4 && m_zoomLevel == g_stageEditMaxZoom[m_stageSize])) {
+            anim = 3;
+        }
+        unk7D554[models[m_hoverButton]]->changeAnimN(anim, 0x11, false, false);
     }
     if (moved) {
         m_hoverButton = next;
-        if (next == 6) m_sizeButton->setFrameVisible((float)m_curPartSize);
+        if (m_hoverButton == 6) unk7D554[16]->setFrameVisible(unkC44D4);
         int anim = 1;
-        if ((m_hoverButton == 3 && m_zoomLevel == 0) ||
-            (m_hoverButton == 4 && m_zoomLevel == g_stageEditMaxZoom[m_stageSize])) anim = 2;
-        unk7D554[buttons[m_hoverButton]]->changeAnimN(anim, 0x11, true, false);
+        if ((m_hoverButton == 3 && m_zoomLevel == 0) || (m_hoverButton == 4 && m_zoomLevel == g_stageEditMaxZoom[m_stageSize])) {
+            anim = 2;
+        }
+        unk7D554[models[m_hoverButton]]->changeAnimN(anim, 0x11, true, false);
     }
 }
 
-// Arrow states: 0 unavailable, 1 can scroll, 2 selected cell requests scrolling;
-// state 3 is reserved by the surrounding input handler.
+// Shows whether the grid can be moved in a direction: 0 when its edge is on the screen, 2 when the cursor asks for it.
 void muStageEditUI::setGridScroll(int direction, int clearOpposite) {
-    Vec2f limit;
-    Vec2f cell;
-    Vec2f translation;
     int halfRows = g_stageEditRows[m_stageSize] >> 1;
     int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
     int x = m_gridCell % g_stageEditColumns[m_stageSize] - halfColumns;
     int y = halfRows - m_gridCell / g_stageEditColumns[m_stageSize];
     float scale = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
     float cellSize = 4.0f * scale;
-    float width = (float)halfColumns * cellSize;
-    float height = (float)halfRows * cellSize;
-    limit.m_x = 20.0f - 0.75f * cellSize;
-    limit.m_y = 16.0f - 0.75f * cellSize;
-    translation.m_x = m_gridTranslation.m_x;
-    translation.m_y = m_gridTranslation.m_y;
-    cell.m_x = 4.0f * (float)x * scale + translation.m_x;
-    cell.m_y = 4.0f * (float)y * scale + translation.m_y;
-    u32 rows = g_stageEditRows[m_stageSize];
+    float width = halfColumns * cellSize;
+    float height = halfRows * cellSize;
+    Vec2f limit(20.0f - 0.75f * cellSize, 16.0f - 0.75f * cellSize);
+    Vec2f cell(4.0f * x * scale, 4.0f * y * scale);
+    Vec2f translation(m_gridTranslation);
+    cell += translation;
     int state = 0;
     switch (direction) {
     case 0:
         if (height + m_gridTranslation.m_y > 16.0f) {
             if (m_scrollState[0] != 1) m_scrollArrows[0]->changeAnimN(1, 0x13, true, false);
-            if (y == halfRows || cell.m_y > limit.m_y) state = 2;
-            else state = 1;
+            if (y == halfRows || cell.m_y > limit.m_y) {
+                state = 2;
+            } else {
+                state = 1;
+            }
         } else {
             m_scrollArrows[0]->changeAnimN(0, 0x13, false, false);
         }
@@ -2481,8 +2554,11 @@ void muStageEditUI::setGridScroll(int direction, int clearOpposite) {
     case 1:
         if (-width + m_gridTranslation.m_x < -20.0f) {
             if (m_scrollState[1] != 1) m_scrollArrows[1]->changeAnimN(1, 0x13, true, false);
-            if (x == -halfColumns || cell.m_x < -limit.m_x) state = 2;
-            else state = 1;
+            if (x == -halfColumns || cell.m_x < -limit.m_x) {
+                state = 2;
+            } else {
+                state = 1;
+            }
         } else {
             m_scrollArrows[1]->changeAnimN(0, 0x13, false, false);
         }
@@ -2492,8 +2568,11 @@ void muStageEditUI::setGridScroll(int direction, int clearOpposite) {
         if (width + m_gridTranslation.m_x > 20.0f) {
             if (m_scrollState[2] != 1) m_scrollArrows[2]->changeAnimN(1, 0x13, true, false);
             cell.m_x += cellSize;
-            if (x == halfColumns - 1 || cell.m_x > limit.m_x) state = 2;
-            else state = 1;
+            if (x == halfColumns - 1 || cell.m_x > limit.m_x) {
+                state = 2;
+            } else {
+                state = 1;
+            }
         } else {
             m_scrollArrows[2]->changeAnimN(0, 0x13, false, false);
         }
@@ -2501,12 +2580,15 @@ void muStageEditUI::setGridScroll(int direction, int clearOpposite) {
         break;
     case 3: {
         float bottom = -height + m_gridTranslation.m_y;
-        if (rows % 2 == 1) bottom -= cellSize;
+        if (g_stageEditRows[m_stageSize] % 2 == 1) bottom -= cellSize;
         if (bottom < -16.0f) {
             if (m_scrollState[3] != 1) m_scrollArrows[3]->changeAnimN(1, 0x13, true, false);
             cell.m_y -= cellSize;
-            if (y == 1 - halfRows || cell.m_y < -limit.m_y) state = 2;
-            else state = 1;
+            if (y == 1 - halfRows || cell.m_y < -limit.m_y) {
+                state = 2;
+            } else {
+                state = 1;
+            }
         } else {
             m_scrollArrows[3]->changeAnimN(0, 0x13, false, false);
         }
@@ -2517,271 +2599,278 @@ void muStageEditUI::setGridScroll(int direction, int clearOpposite) {
     m_scrollState[direction] = state;
 }
 
-// The scroll arrows of the grid: A scrolls while it is held, a direction goes back to the grid or on to the palette,
-// the tab or the buttons.
+// An arrow at the edge of the grid is picked (unk7D550): holding the button moves the grid under the cursor.
 void muStageEditUI::calcGridScrollBar() {
-    int previousState = m_state;
-    bool closed = false;
-    bool moved = false;
+    int state;
+    int leave;
+    int moved;
     int anim;
-    int halfRows, halfColumns;
-    int column, row;
-    float scale = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
-    halfRows = g_stageEditRows[m_stageSize] >> 1;
-    halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    float cellSize = 4.0f * scale;
-    row = halfRows - m_gridCell / g_stageEditColumns[m_stageSize];
-    column = m_gridCell % g_stageEditColumns[m_stageSize] - halfColumns;
-    float halfWidth = (float)halfColumns * cellSize;
-    float halfHeight = (float)halfRows * cellSize;
+    int halfRows;
+    int halfColumns;
+    int x;
+    int y;
+
+halfRows = g_stageEditRows[m_stageSize] >> 1;
+halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+float scale = g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
+y = halfRows - m_gridCell / g_stageEditColumns[m_stageSize];
+x = m_gridCell % g_stageEditColumns[m_stageSize] - halfColumns;
+float cell = 4.0f * scale;
+float width = halfColumns * cell;
+float height = halfRows * cell;
+leave = 0;
+moved = 0;
+state = m_state;
     Vec3f points[6];
-    gfPadStatus pad;
+    gfPadStatus status;
     Vec3f position;
     Vec3f offset;
     char name[8];
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    ctrlSetup(&pad, 0);
     Vec2f limit;
-    limit.m_x = 20.0f - 0.75f * cellSize;
-    limit.m_y = 16.0f - 0.75f * cellSize;
-    if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_Y) {
-        if (m_actionKind != 3 && m_undoState != 0) {
-            m_state = 19;
-            moved = true;
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 0);
+    limit.m_x = 20.0f - 0.75f * cell;
+    limit.m_y = 16.0f - 0.75f * cell;
+    u32 pressed = status.m_buttonsPressedThisFrame.bits;
+    if (pressed & gfPadButtons::Y) {
+        if (unkC4500 != 3 && unkC4588 != Action_None) {
+            moved = 1;
+            m_state = 0x13;
             anim = 1;
-            row = (g_stageEditRows[m_stageSize] >> 1) - m_gridCell / g_stageEditColumns[m_stageSize];
-            column = m_gridCell % g_stageEditColumns[m_stageSize] - (g_stageEditColumns[m_stageSize] >> 1);
+            x = m_gridCell % g_stageEditColumns[m_stageSize] - (g_stageEditColumns[m_stageSize] >> 1);
+            y = (g_stageEditRows[m_stageSize] >> 1) - m_gridCell / g_stageEditColumns[m_stageSize];
         } else {
-            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
+            g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
         }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START) {
+    } else if (pressed & gfPadButtons::Start) {
         m_paletteCursorVisible->setFrameVisible(0.0f);
         setTotalCostBar(0, 0);
-        closed = true;
-        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
+        leave = 1;
+        g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
         m_state = 10;
-        m_menuButtons->changeAnimN(1, 0x11, true, false);
+        unk7D554[11]->changeAnimN(1, 0x11, true, false);
         m_hoverButton = 1;
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_Z) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    } else if (pressed & gfPadButtons::Z) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
         setPalette2Grid();
-        closed = true;
         m_state = 1;
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        closed = true;
-        m_scrollBar->changeAnimN(1, 0x11, true, false);
+        leave = 1;
+    } else if (pressed & gfPadButtons::B) {
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+        leave = 1;
+        unk7D554[10]->changeAnimN(1, 0x11, true, false);
         m_state = 8;
     } else {
-        switch (m_scrollArrow) {
+        switch (unk7D550) {
         case 0:
-            if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
+            if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DUp) {
                 position = m_gridCursor->m_trans;
-                m_buttons->getPos(&points[0], "col8");
-                m_buttons->getPos(&points[1], "col9");
-                m_buttons->getPos(&offset, "pos07");
-                Vec3fAdd(&position, &position, &offset);
-                if (position.m_x <= points[0].m_x) {
-                    g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                    closed = true;
-                    m_scrollBar->changeAnimN(1, 0x11, true, false);
+                unk7D554[0]->getPos(&points[0], "col8");
+                unk7D554[0]->getPos(&points[1], "col9");
+                unk7D554[0]->getPos(&offset, "pos07");
+                position += offset;
+if (position.m_x <= points[0].m_x) {
+                    g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                    leave = 1;
+                    unk7D554[10]->changeAnimN(1, 0x11, true, false);
                     m_state = 8;
                 } else if (position.m_x >= points[1].m_x) {
-                    g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+                    g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                    leave = 1;
                     m_state = 9;
-                    closed = true;
-                    m_categoryTab->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
+                    unk7D554[19]->changeAnimN((m_paletteCategory + 1) % 4 + 5, 0x13, true, false);
                 }
-            } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                moved = true;
+            } else if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DRight) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                moved = 1;
                 anim = 1;
-            } else if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_A) {
-                if (m_gridTranslation.m_y + halfHeight - 0.3f > 16.0f) {
+            } else if (status.m_buttonsCurrentFrame2.bits & gfPadButtons::A) {
+                if (m_gridTranslation.m_y + height - 0.3f > 16.0f) {
                     float rest = limit.m_y - m_gridTranslation.m_y;
-                    while (rest - cellSize > 0.0f) rest -= cellSize;
-                    if (0.3f + rest > cellSize) m_gridCell -= g_stageEditColumns[m_stageSize];
+                    while (rest - cell > 0.0f) rest -= cell;
+                    if (0.3f + rest > cell) m_gridCell -= g_stageEditColumns[m_stageSize];
                     m_gridTranslation.m_y -= 0.3f;
                     m_grid->setTrans(&m_gridTranslation);
                 } else {
-                    row = halfRows;
-                    m_gridTranslation.m_y = 16.0f - halfHeight;
-                    moved = true;
+                    m_gridTranslation.m_y = 16.0f - height;
+                    y = halfRows;
+                    moved = 1;
                     anim = 0;
                 }
             }
             break;
         case 1:
-            if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                moved = true;
+            if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DDown) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                moved = 1;
                 anim = 1;
-            } else if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_A) {
-                if (0.3f + (m_gridTranslation.m_x - halfWidth) < -20.0f) {
+            } else if (status.m_buttonsCurrentFrame2.bits & gfPadButtons::A) {
+                if (0.3f + (m_gridTranslation.m_x - width) < -20.0f) {
                     float rest = limit.m_x + m_gridTranslation.m_x;
-                    while (rest - cellSize > 0.0f) rest -= cellSize;
-                    if (0.3f + rest >= cellSize) m_gridCell--;
+                    while (rest - cell > 0.0f) rest -= cell;
+                    if (0.3f + rest >= cell) m_gridCell--;
                     m_gridTranslation.m_x += 0.3f;
                     m_grid->setTrans(&m_gridTranslation);
                 } else {
-                    column = -halfColumns;
-                    m_gridTranslation.m_x = halfWidth - 20.0f;
-                    moved = true;
+                    m_gridTranslation.m_x = width - 20.0f;
+                    x = -halfColumns;
+                    moved = 1;
                     anim = 0;
                 }
             }
             break;
         case 2:
-            if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                moved = true;
+            if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DLeft) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                moved = 1;
                 anim = 1;
-            } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+            } else if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DDown) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
                 setPalette2Grid();
-                closed = true;
                 m_state = 1;
-            } else if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_A) {
-                if (m_gridTranslation.m_x + halfWidth - 0.3f > 20.0f) {
+                leave = 1;
+            } else if (status.m_buttonsCurrentFrame2.bits & gfPadButtons::A) {
+                if (m_gridTranslation.m_x + width - 0.3f > 20.0f) {
                     float rest = limit.m_x - m_gridTranslation.m_x;
-                    while (rest - cellSize > 0.0f) rest -= cellSize;
-                    if (0.3f + rest >= cellSize) m_gridCell++;
+                    while (rest - cell > 0.0f) rest -= cell;
+                    if (0.3f + rest >= cell) m_gridCell++;
                     m_gridTranslation.m_x -= 0.3f;
                     m_grid->setTrans(&m_gridTranslation);
                 } else {
-                    column = halfColumns - 1;
-                    m_gridTranslation.m_x = 20.0f - halfWidth;
-                    moved = true;
+                    m_gridTranslation.m_x = 20.0f - width;
+                    x = halfColumns - 1;
+                    moved = 1;
                     anim = 0;
                 }
             }
             break;
         case 3:
-            if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                position = m_gridCursor->m_trans;
-                m_buttons->getPos(&offset, "pos07");
-                Vec3fAdd(&position, &position, &offset);
-                for (u32 i = 2; i < 8; i++) {
+            if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DRight) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                MuObject* cursor = m_gridCursor; position = cursor->m_trans;
+                unk7D554[0]->getPos(&offset, "pos07");
+                position += offset;
+                for (u32 i = 2; i < 8; ++i) {
                     sprintf(name, "col%d", i);
-                    m_buttons->getPos(&points[i - 2], name);
+                    unk7D554[0]->getPos(&points[i - 2], name);
                 }
                 if (position.m_x <= points[0].m_x) {
                     m_state = 10;
-                    m_firstButton->changeAnimN(1, 0x11, true, false);
+                    unk7D554[9]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 0;
-                    closed = true;
+                    leave = 1;
                 } else if (position.m_x <= points[1].m_x) {
                     m_state = 10;
-                    m_menuButtons->changeAnimN(1, 0x11, true, false);
+                    unk7D554[11]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 1;
-                    closed = true;
+                    leave = 1;
                 } else if (position.m_x <= points[2].m_x) {
                     m_state = 10;
-                    if (m_undoState != 2) m_undoButton->changeAnimN(1, 0x11, true, false);
-                    else m_undoButton->changeAnimN(3, 0x11, true, false);
+                    if (unkC4588 != Action_Redo) unk7D554[12]->changeAnimN(1, 0x11, true, false);
+                    else unk7D554[12]->changeAnimN(3, 0x11, true, false);
                     m_hoverButton = 2;
-                    closed = true;
+                    leave = 1;
                 } else if (position.m_x <= points[3].m_x) {
                     m_state = 10;
-                    if (m_zoomLevel == 0) m_zoomOut->changeAnimN(2, 0x11, true, false);
-                    else m_zoomOut->changeAnimN(1, 0x11, true, false);
+                    if (m_zoomLevel == 0) unk7D554[14]->changeAnimN(2, 0x11, true, false);
+                    else unk7D554[14]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 3;
-                    closed = true;
+                    leave = 1;
                 } else if (position.m_x <= points[4].m_x) {
                     m_state = 10;
-                    if (m_zoomLevel == g_stageEditMaxZoom[m_stageSize]) m_zoomIn->changeAnimN(2, 0x11, true, false);
-                    else m_zoomIn->changeAnimN(1, 0x11, true, false);
+                    if (m_zoomLevel == g_stageEditMaxZoom[m_stageSize]) unk7D554[13]->changeAnimN(2, 0x11, true, false);
+                    else unk7D554[13]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 4;
-                    closed = true;
+                    leave = 1;
                 } else if (position.m_x <= points[5].m_x) {
                     m_state = 10;
-                    m_flipButton->changeAnimN(1, 0x11, true, false);
+                    unk7D554[15]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 5;
-                    closed = true;
+                    leave = 1;
                 } else {
                     m_state = 10;
-                    m_sizeButton->changeAnimN(1, 0x11, true, false);
+                    unk7D554[16]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 6;
-                    closed = true;
-                    m_sizeButton->setFrameVisible((float)m_partSize);
+                    leave = 1;
+                    unk7D554[16]->setFrameVisible(unk7D16C);
                 }
-            } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-                moved = true;
+            } else if (status.m_buttonsPressedThisFrame2.bits & gfPadButtons::DUp) {
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+                moved = 1;
                 anim = 1;
-            } else if (pad.m_buttonsCurrentFrame2.bits & GF_PAD_BUTTON_BIT_A) {
-                float bottom = -halfHeight + m_gridTranslation.m_y;
-                if (g_stageEditRows[m_stageSize] % 2 == 1) bottom -= cellSize;
+            } else if (status.m_buttonsCurrentFrame2.bits & gfPadButtons::A) {
+                float bottom = -height + m_gridTranslation.m_y;
+                if ((g_stageEditRows[m_stageSize] & 1) == 1) bottom -= cell;
                 if (0.3f + bottom < -16.0f) {
                     float rest = limit.m_y + m_gridTranslation.m_y;
-                    while (rest - cellSize > 0.0f) rest -= cellSize;
-                    if (0.3f + rest >= cellSize) m_gridCell += g_stageEditColumns[m_stageSize];
+                    while (rest - cell > 0.0f) rest -= cell;
+                    if (0.3f + rest >= cell) m_gridCell += g_stageEditColumns[m_stageSize];
                     m_gridTranslation.m_y += 0.3f;
                     m_grid->setTrans(&m_gridTranslation);
                 } else {
-                    if (row != -((g_stageEditRows[m_stageSize] - 1) >> 1)) m_gridCell += g_stageEditColumns[m_stageSize];
-                    m_gridTranslation.m_y = halfHeight - 16.0f;
-                    if (g_stageEditRows[m_stageSize] % 2 == 1) m_gridTranslation.m_y += cellSize;
-                    row = -(halfRows - 1);
-                    if (g_stageEditRows[m_stageSize] % 2 == 1) row = -halfRows;
-                    moved = true;
+                    if (y != -((g_stageEditRows[m_stageSize] - 1) >> 1)) m_gridCell += g_stageEditColumns[m_stageSize];
+                    m_gridTranslation.m_y = height - 16.0f;
+                    if ((g_stageEditRows[m_stageSize] & 1) == 1) m_gridTranslation.m_y += cell;
+                    if ((g_stageEditRows[m_stageSize] & 1) == 1) y = -halfRows;
+                    else y = -(halfRows - 1);
+
+                    moved = 1;
                     anim = 0;
                 }
             }
             break;
         }
     }
-    if (closed) {
-        for (u32 i = 0; i < 4; i++) setGridScroll(i, 0);
+    if (leave) {
+        for (u32 i = 0; i < 4; ++i) setGridScroll(i, 0);
     }
     if (moved) {
-        m_gridCell = (halfRows - row) * g_stageEditColumns[m_stageSize] + (halfColumns + column);
-        position.m_x = 4.0f + 4.0f * (float)column;
-        position.m_y = 4.0f * (float)row - 4.0f;
-        position.m_z = 0.0f;
-        Vec3fScale(&position, &position, scale);
-        Vec3fAdd(&position, &position, &m_gridTranslation);
+m_gridCell = (halfColumns + x) + g_stageEditColumns[m_stageSize] * (halfRows - y);
+position.m_x = 4.0f + 4.0f * x;
+position.m_y = 4.0f * y - 4.0f;
+position.m_z = 0.0f;
+        position *= scale;
+        position += m_gridTranslation;
         m_gridCursor->setTrans(&position);
-        if (m_state != 19) {
-            reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridCursor->m_scnMdl), "pos07");
-        }
-        if (setPartsPut(halfColumns + column, halfRows - row)) {
-            if (unkBC298 != 0) {
+        if (m_state != 0x13) m_groups[0]->PushBack(m_gridCursor->m_scnMdl, "pos07");
+if (setPartsPut(halfColumns + x, halfRows - y)) {
+            if (unkBC298) {
                 m_gridPart->changeAnimN(0, 0x12, true, false);
                 unkBC298 = 0;
             }
         } else {
-            m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-            m_gridPartFrame->setFrameVisible(0.0f);
+            m_gridGroup->Remove(m_gridPart->m_scnMdl);
+            unk7D554[1]->setFrameVisible(0.0f);
         }
-        unk7D554[m_scrollArrow + 5]->changeAnimN(anim, 0x13, true, false);
-        if (m_state == previousState) m_state = 4;
-        for (u32 i = 0; i < 4; i++) {
+        unk7D554[unk7D550 + 5]->changeAnimN(anim, 0x13, true, false);
+        if (m_state == state) m_state = 4;
+        for (u32 i = 0; i < 4; ++i) {
             if (m_scrollState[i] != 3) setGridScroll(i, 0);
         }
     }
 }
 
-// The cursor goes from the grid back to the palette: the closest enabled part is selected, and the grid cell
-// goes back to the middle.
 void muStageEditUI::setPalette2Grid() {
-    reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridCursor->m_scnMdl));
-    m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
-    Vec3f cursor;
-    cursor = m_gridCursor->m_trans;
-    cursor.m_x = 0.0f;
-    cursor.m_y -= 19.6f;
-    float bestDistance = 3.402823466e+38f;
+    m_groups[0]->Remove(m_gridCursor->m_scnMdl);
+    m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
+    u32 i;
     u32 closest = 0;
-    for (u32 i = 0; i < m_paletteCount; ++i) {
+    Vec3f delta; Vec3f position;
+    position = m_gridCursor->m_trans;
+    position.m_x = 0.0f;
+    position.m_y -= 19.6f;
+    float best = 3.402823466e+38f;
+    for (i = 0; i < m_paletteCount; ++i) {
         if (m_paletteEnabled[i]) {
-            Vec3f delta;
-            delta = m_palettePositions[i] + m_paletteTranslation - cursor;
-            float distance = getLength(delta);
-            if (bestDistance > distance) {
+
+            delta = m_palettePositions[i] + m_paletteTranslation - position;
+            float square = delta.m_z * delta.m_z + (delta.m_x * delta.m_x + delta.m_y * delta.m_y);
+            float distance;
+            if ((float)__fabs(square) <= 1.17549435e-38f) distance = 0.0f;
+            else distance = square * rsqrtf(square);
+            if (best > distance) {
                 closest = i;
-                bestDistance = distance;
+                best = distance;
             }
         }
     }
@@ -2790,23 +2879,23 @@ void muStageEditUI::setPalette2Grid() {
     setGridPartsCursor(1);
     m_gridPart->changeAnimN(3, 0x12, true, false);
     unkBC298 = 3;
-    m_gridCell = g_stageEditColumns[m_stageSize] / 2 + g_stageEditRows[m_stageSize] / 2 * g_stageEditColumns[m_stageSize];
+    m_gridCell = (g_stageEditRows[m_stageSize] >> 1) * g_stageEditColumns[m_stageSize] + (g_stageEditColumns[m_stageSize] >> 1);
     setTotalCostBar(1, 0);
 }
 
-// The save window: the name (the date when there is none yet), the comment, the icon and the music of the stage.
+// The window that saves the stage: name, comment, picture and music.
 void muStageEditUI::setSaveScreen() {
     unkC4648->printIndex(2, 3, NULL);
-    if (strlen(m_stageName) == 0) {
-        OSCalendarTime date;
-        OSTicksToCalendarTime(OSGetTime(), &date);
-        char text[0x20];
-        sprintf(text, "ST%04d%02d%02d%02d%02d%02d", date.year, date.month + 1, date.mday, date.hour, date.min, date.sec);
-        halfToFull__7MessageFPcPCc(m_stageName, text);
+    if (strlen(m_name) == 0) {
+        OSCalendarTime time;
+        char name[0x20];
+        OSTicksToCalendarTime(OSGetTime(), &time);
+        sprintf(name, "ST%04d%02d%02d%02d%02d%02d", time.year, time.month + 1, time.mday, time.hour, time.min, time.sec);
+        Message::halfToFull(m_name, name);
     }
-    unkC464C->printData(0, m_stageName, strlen(m_stageName));
-    if (strlen(m_stageComment) != 0) {
-        unkC464C->printData(1, m_stageComment, strlen(m_stageComment));
+    unkC464C->printData(0, m_name, strlen(m_name));
+    if (strlen(m_comment) != 0) {
+        unkC464C->printData(1, m_comment, strlen(m_comment));
     }
     m_thumbnail->changeAnimN(0, 0x11, true, false);
     m_thumbnail->changeAnimN(0, 2, false, false);
@@ -2815,313 +2904,295 @@ void muStageEditUI::setSaveScreen() {
     } else {
         m_thumbnail->setFrameVisible(0.0f);
     }
-    m_saveInfo->changeAnimN(0, 0x10, true, false);
-    m_saveInfo->changeAnimN(1, 7, false, false);
-    m_saveInfo->setFrameNode(1.0f + (float)m_saveIcon);
-    m_saveInfo->setFrameTex(getControllerTexFrame(m_saveControllerType));
-    unkC4648->printIndex(0, m_bgmTitle->m_series, unkC4650);
-    unkC4648->printIndex(1, m_bgmTitle->m_msgIndex, unkC4654);
-    u32 playing = g_sndSystem->getBGMId();
-    if (playing == m_bgmTitle->m_playId) {
-        m_saveInfo->setFrameVisible(1.0f);
-    } else {
-        m_saveInfo->setFrameVisible(0.0f);
+    unk7D554[65]->changeAnimN(0, 0x10, true, false);
+    unk7D554[65]->changeAnimN(1, 7, false, false);
+    unk7D554[65]->setFrameNode(1.0f + unkC4644);
+    float frame;
+    switch (unkC465C) {
+    case 0: frame = 0.0f; break;
+    case 1: frame = 3.0f; break;
+    case 2: frame = 2.0f; break;
+    case 3: frame = 1.0f; break;
+    default: frame = 0.0f; break;
     }
-    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, m_saveGroup);
+    unk7D554[65]->setFrameTex(frame);
+    unkC4648->printIndex(0, m_bgm->m_series, unkC4650);
+    unkC4648->printIndex(1, m_bgm->m_msgIndex, unkC4654);
+    int playing = g_sndSystem->getBGMId();
+    if (playing == m_bgm->m_playId) {
+        unk7D554[65]->setFrameVisible(1.0f);
+    } else {
+        unk7D554[65]->setFrameVisible(0.0f);
+    }
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, unk7D67C[4]);
 }
 
-// Prints the music of the stage in the save window; its icon shows whether it is playing.
-inline void muStageEditUI::showBgmTitle() {
-    m_bgmTitle = lbl_805A01D8->getSeriesTitleData(m_bgmSeries, m_bgmIndex);
-    unkC4648->printIndex(0, m_bgmTitle->m_series, unkC4650);
-    unkC4648->printIndex(1, m_bgmTitle->m_msgIndex, unkC4654);
-    u32 playing = g_sndSystem->getBGMId();
-    if (playing == m_bgmTitle->m_playId) {
-        m_saveInfo->setFrameVisible(1.0f);
-    } else {
-        m_saveInfo->setFrameVisible(0.0f);
-    }
-}
-
-// The save window: the name, the comment, the series and the title of the music, and the save itself.
+// The window that saves the stage: name, comment, music and the button to save.
 void muStageEditUI::calcSave() {
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(gmGetMenuDecisionPad(), &pad);
-    MuObject* icon = m_saveInfo;
-    float frame = getPadIconFrame(pad);
-    if (frame >= 0.0f) icon->setFrameFlg(frame, 4);
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    ctrlSetup(&pad, 1);
-    if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-        m_saveIcon = (m_saveIcon + 1) % 5;
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        m_saveInfo->setFrameNode(1.0f + (float)m_saveIcon);
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
-        if (m_saveIcon == 0) m_saveIcon = 4;
-        else m_saveIcon--;
-        m_saveInfo->setFrameNode(1.0f + (float)m_saveIcon);
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
-        switch (m_saveIcon) {
-        case 2:
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(gmGetMenuDecisionPad(), &status);
+    MuObject* window = unk7D554[65];
+    float frame;
+    if (status.m_error) {
+        frame = -1.0f;
+    } else {
+        switch (status.m_controllerType) {
+        case 0: frame = 0.0f; break;
+        case 1: frame = 2.0f; break;
+        case 2: frame = 3.0f; break;
+        case 3: frame = 1.0f; break;
+        default: frame = 4.0f; break;
+        }
+    }
+    if (frame >= 0.0f) window->setFrameFlg(frame, 4);
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 1);
+    u32 repeated = status.m_buttonsPressedThisFrame2.bits;
+    if (repeated & 4) {
+        unkC4644 = (unkC4644 + 1) % 5;
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+        unk7D554[65]->setFrameNode(1.0f + unkC4644);
+    } else if (repeated & 8) {
+        int line = unkC4644;
+        if (line == 0) unkC4644 = 4;
+        else unkC4644 = line - 1;
+        unk7D554[65]->setFrameNode(1.0f + unkC4644);
+        g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+    } else if (repeated & 1) {
+        switch (unkC4644) {
+        case 2: {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
             do {
-                if (m_bgmSeries == 0) m_bgmSeries = 20;
-                else m_bgmSeries--;
-            } while (lbl_805A01D8->getSeriesTitleCount(m_bgmSeries) == 0);
-            m_bgmIndex = 0;
-            showBgmTitle();
+                if (unkC463C == 0) unkC463C = 20;
+                else unkC463C--;
+            } while (lbl_805A01D8->getSeriesTitleCount(unkC463C) == 0);
+            unkC4640 = 0;
+            m_bgm = lbl_805A01D8->getSeriesTitleData(unkC463C, unkC4640);
+            unkC4648->printIndex(0, m_bgm->m_series, unkC4650);
+            unkC4648->printIndex(1, m_bgm->m_msgIndex, unkC4654);
+            int playing = g_sndSystem->getBGMId();
+            if (playing == m_bgm->m_playId) unk7D554[65]->setFrameVisible(1.0f);
+            else unk7D554[65]->setFrameVisible(0.0f);
             break;
-        case 3:
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            if (m_bgmIndex == 0) {
+        }
+        case 3: {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            if (unkC4640 == 0) {
                 do {
-                    if (m_bgmSeries == 0) m_bgmSeries = 21;
-                    else m_bgmSeries--;
-                } while (lbl_805A01D8->getSeriesTitleCount(m_bgmSeries) == 0);
-                m_bgmIndex = lbl_805A01D8->getSeriesTitleCount(m_bgmSeries) - 1;
+                    if (unkC463C == 0) unkC463C = 21;
+                    else unkC463C--;
+                } while (lbl_805A01D8->getSeriesTitleCount(unkC463C) == 0);
+                unkC4640 = lbl_805A01D8->getSeriesTitleCount(unkC463C) - 1;
             } else {
-                m_bgmIndex--;
+                unkC4640--;
             }
-            showBgmTitle();
+            m_bgm = lbl_805A01D8->getSeriesTitleData(unkC463C, unkC4640);
+            unkC4648->printIndex(0, m_bgm->m_series, unkC4650);
+            unkC4648->printIndex(1, m_bgm->m_msgIndex, unkC4654);
+            int playing = g_sndSystem->getBGMId();
+            if (playing == m_bgm->m_playId) unk7D554[65]->setFrameVisible(1.0f);
+            else unk7D554[65]->setFrameVisible(0.0f);
             break;
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
-        switch (m_saveIcon) {
-        case 2:
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+        }
+    } else if (repeated & 2) {
+        switch (unkC4644) {
+        case 2: {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
             do {
-                m_bgmSeries = (m_bgmSeries + 1) % 21;
-            } while (lbl_805A01D8->getSeriesTitleCount(m_bgmSeries) == 0);
-            m_bgmIndex = 0;
-            showBgmTitle();
+                unkC463C = (unkC463C + 1) % 21;
+            } while (lbl_805A01D8->getSeriesTitleCount(unkC463C) == 0);
+            unkC4640 = 0;
+            m_bgm = lbl_805A01D8->getSeriesTitleData(unkC463C, unkC4640);
+            unkC4648->printIndex(0, m_bgm->m_series, unkC4650);
+            unkC4648->printIndex(1, m_bgm->m_msgIndex, unkC4654);
+            int playing = g_sndSystem->getBGMId();
+            if (playing == m_bgm->m_playId) unk7D554[65]->setFrameVisible(1.0f);
+            else unk7D554[65]->setFrameVisible(0.0f);
             break;
+        }
         case 3: {
-            u32 count = lbl_805A01D8->getSeriesTitleCount(m_bgmSeries);
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_bgmIndex++;
-            if (m_bgmIndex >= count) {
+            u32 count = lbl_805A01D8->getSeriesTitleCount(unkC463C);
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            unkC4640++;
+            if (unkC4640 >= count) {
                 do {
-                    m_bgmSeries = (m_bgmSeries + 1) % 21;
-                } while (lbl_805A01D8->getSeriesTitleCount(m_bgmSeries) == 0);
-                m_bgmIndex = 0;
+                    unkC463C = (unkC463C + 1) % 21;
+                } while (lbl_805A01D8->getSeriesTitleCount(unkC463C) == 0);
+                unkC4640 = 0;
             }
-            showBgmTitle();
+            m_bgm = lbl_805A01D8->getSeriesTitleData(unkC463C, unkC4640);
+            unkC4648->printIndex(0, m_bgm->m_series, unkC4650);
+            unkC4648->printIndex(1, m_bgm->m_msgIndex, unkC4654);
+            int playing = g_sndSystem->getBGMId();
+            if (playing == m_bgm->m_playId) unk7D554[65]->setFrameVisible(1.0f);
+            else unk7D554[65]->setFrameVisible(0.0f);
             break;
         }
         }
-    } else if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START) && m_saveIcon < 4) {
-        m_saveIcon = 4;
-        g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        m_saveInfo->setFrameNode(1.0f + (float)m_saveIcon);
-    } else if ((pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START) || (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A)) {
-        g_sndSystem->playSE(static_cast<SndID>(1), -1, 0, 0, -1);
-        switch (m_saveIcon) {
-        case 0:
-            m_state = 14;
-            memcpy(m_editText, m_stageName, sizeof(m_stageName));
-            reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_saveGroup)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_nameWindow->m_scnMdl), "pos01");
-            m_thumbnail->changeAnimN(1, 0x11, true, false);
-            unkC4648->setFontColor(2, 0x40, 0x40, 0x40, 0xFF);
-            unkC4648->printIndex(2, 3, NULL);
-            m_nameEntry.init(NULL, m_saveGroup, m_nameBase, m_nameSets, m_nameCursor, NULL, 0, NULL, 0, false);
-            m_nameEntry.m_padNo = gmGetMenuDecisionPad();
-            m_nameBase->setFrameVisible(2.0f);
-            m_nameEntry.open(m_stageName, m_editText, 0x10);
-            break;
-        case 1:
-            m_state = 15;
-            memcpy(m_editText, m_stageComment, sizeof(m_stageComment));
-            reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_saveGroup)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_nameWindow->m_scnMdl), "pos02");
-            m_thumbnail->changeAnimN(3, 0x11, true, false);
-            unkC4648->setFontColor(2, 0x40, 0x40, 0x40, 0xFF);
-            unkC4648->printIndex(2, 3, NULL);
-            m_nameEntry.init(NULL, m_saveGroup, m_nameBase, m_nameSets, m_nameCursor, NULL, 0, NULL, 0, true);
-            m_nameBase->setFrameVisible(1.0f);
-            m_nameEntry.open(m_stageComment, m_editText, 0x14);
-            break;
-        case 2:
-            m_saveIcon = 3;
-            m_saveInfo->setFrameNode(1.0f + (float)m_saveIcon);
-            break;
-        case 3: {
-            u32 bgm = m_bgmTitle->m_playId;
-            if (m_bgmPlaying) {
-                u32 current = g_sndSystem->getBGMId();
-                g_sndSystem->stopBGM(0);
-                g_sndSystem->playBGM(9999, 0, true);
-                if (current == bgm) {
-                    m_bgmPlaying = false;
-                    m_saveInfo->setFrameVisible(0.0f);
+    } else {
+        u32 pressed = status.m_buttonsPressedThisFrame.bits;
+        int start = pressed & gfPadButtons::Start;
+        if (start && unkC4644 < 4) {
+            unkC4644 = 4;
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            unk7D554[65]->setFrameNode(1.0f + unkC4644);
+        } else if (start || (pressed & gfPadButtons::A)) {
+            g_sndSystem->playSE((SndID)1, -1, 0, 0, -1);
+            gmStageEditData* data;
+            switch (unkC4644) {
+            case 0:
+                m_state = 14;
+                memcpy(unkC46F5, m_name, sizeof(m_name));
+                m_groups[4]->PushBack(unk7D554[66]->m_scnMdl, "pos01");
+                m_thumbnail->changeAnimN(1, 0x11, true, false);
+                unkC4648->setFontColor(2, 0x40, 0x40, 0x40, 0xFF);
+                unkC4648->printIndex(2, 3, NULL);
+                m_nameEntry.init(NULL, unk7D67C[4], unk7D554[67], &unk7D554[68], unk7D554[73], NULL, 0, NULL, 0, false);
+                m_nameEntry.m_padNo = gmGetMenuDecisionPad();
+                unk7D554[67]->setFrameVisible(2.0f);
+                m_nameEntry.open(m_name, unkC46F5, 0x10);
+                break;
+            case 1:
+                m_state = 15;
+                memcpy(unkC46F5, m_comment, sizeof(m_comment));
+                m_groups[4]->PushBack(unk7D554[66]->m_scnMdl, "pos02");
+                m_thumbnail->changeAnimN(3, 0x11, true, false);
+                unkC4648->setFontColor(2, 0x40, 0x40, 0x40, 0xFF);
+                unkC4648->printIndex(2, 3, NULL);
+                m_nameEntry.init(NULL, unk7D67C[4], unk7D554[67], &unk7D554[68], unk7D554[73], NULL, 0, NULL, 0, true);
+                unk7D554[67]->setFrameVisible(1.0f);
+                m_nameEntry.open(m_comment, unkC46F5, 0x14);
+                break;
+            case 2:
+                unkC4644 = 3;
+                unk7D554[65]->setFrameNode(1.0f + unkC4644);
+                break;
+            case 3: {
+                u32 id = m_bgm->m_playId;
+                if (unkC46F4) {
+                    u32 playing = g_sndSystem->getBGMId();
+                    g_sndSystem->stopBGM(0);
+                    g_sndSystem->playBGM(9999, 0, true);
+                    if (playing == id) {
+                        unkC46F4 = false;
+                        unk7D554[65]->setFrameVisible(0.0f);
+                    } else {
+                        g_sndSystem->stopBGM(0);
+                        g_sndSystem->playBGM(id, 0, true);
+                        unk7D554[65]->setFrameVisible(1.0f);
+                    }
                 } else {
                     g_sndSystem->stopBGM(0);
-                    g_sndSystem->playBGM(bgm, 0, true);
-                    m_saveInfo->setFrameVisible(1.0f);
+                    g_sndSystem->playBGM(id, 0, true);
+                    unkC46F4 = true;
+                    unk7D554[65]->setFrameVisible(1.0f);
                 }
-            } else {
-                g_sndSystem->stopBGM(0);
-                g_sndSystem->playBGM(bgm, 0, true);
-                m_bgmPlaying = true;
-                m_saveInfo->setFrameVisible(1.0f);
+                break;
             }
-            break;
+            case 4:
+                m_state = 16;
+                data = g_GameGlobal->m_stageEditData;
+                data->m_unk18 = m_bgm->m_playId;
+                Message::utf8to16((wchar_t*)&data->m_unk1A[2], m_name);
+                Message::utf8to16((wchar_t*)data->m_unk2470, m_comment);
+                memcpy(unkC4750->unkC + 0xA, data->m_unk2470, 0x28);
+                unkC4750->setData(data, 0x2470);
+                unkC4748 = IfSnapSaveTask::create(&unk7D698, &unk7D6A0, unkC4658, unkC474C, 0x1E, unkC4750, m_thumbnailData, Heaps::HeapType(0x2A),
+                                                  Heaps::HeapType(0x2B), Heaps::HeapType(0xFF));
+                g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(unkC474C));
+                break;
+            }
+        } else if (pressed & gfPadButtons::B) {
+            m_state = 10;
+            g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
+            if (unkC46F4) {
+                g_sndSystem->stopBGM(0);
+                g_sndSystem->playBGM(9999, 0, true);
+                unkC46F4 = false;
+            }
+            gfSceneRoot* root = g_gfSceneRoot;
+            root->unk38C[8].unk4->Remove(unk7D67C[4]);
+            root->add((gfSceneRoot::LayerType)2, m_testModel->m_scnMdl);
+            root->add((gfSceneRoot::LayerType)2, unk7D67C[3]);
+            root->add(gfSceneRoot::Layer_Info, unk7D67C[0]);
+            root->add(gfSceneRoot::Layer_Info, unk7D67C[2]);
+            for (u32 i = 0; i < 4; ++i) {
+                root->add(gfSceneRoot::Layer_Info, m_scrollArrows[i]->m_scnMdl);
+            }
+            g_GameGlobal->m_stageEditData->m_unk18 = m_bgm->m_playId;
         }
-        case 4: {
-            m_state = 16;
-            gmStageEditData* data = g_GameGlobal->m_stageEditData;
-            data->m_unk18 = m_bgmTitle->m_playId;
-            Message::utf8to16(reinterpret_cast<wchar_t*>(&data->m_unk1A[2]), m_stageName);
-            Message::utf8to16(reinterpret_cast<wchar_t*>(data->m_unk2470), m_stageComment);
-            memcpy(unkC4750->unkC + 0xA, data->m_unk2470, 0x28);
-            unkC4750->setData(data, 0x2470);
-            m_snapSaveTask = fn_800F18C4(&unk7D698, &unk7D6A0, unkC4658, unkC474C, 0x1E, unkC4750, m_thumbnailData, Heaps::MenuInstance,
-                                         Heaps::MenuResource, static_cast<Heaps::HeapType>(0xFF));
-            g_gfSceneRoot->add(gfSceneRoot::Layer_Info, unkC474C);
-            break;
-        }
-        }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
-        m_state = 10;
-        g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
-        if (m_bgmPlaying) {
-            g_sndSystem->stopBGM(0);
-            g_sndSystem->playBGM(9999, 0, true);
-            m_bgmPlaying = false;
-        }
-        gfSceneRoot* root = g_gfSceneRoot;
-        root->unk38C[gfSceneRoot::Layer_Info].unk4->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_saveGroup));
-        root->add(static_cast<gfSceneRoot::LayerType>(2), m_testModel->m_scnMdl);
-        root->add(static_cast<gfSceneRoot::LayerType>(2), reinterpret_cast<nw4r::g3d::ScnMdl*>(m_gridGroup));
-        root->add(gfSceneRoot::Layer_Info, m_infoModel);
-        root->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_paletteGroup));
-        for (u32 i = 0; i < 4; i++) root->add(gfSceneRoot::Layer_Info, m_scrollArrows[i]->m_scnMdl);
-        g_GameGlobal->m_stageEditData->m_unk18 = m_bgmTitle->m_playId;
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_C4E0 {
-
-extern "C" {
-extern void* g_gfPadSystem;
-
-void getSysPadStatus__11gfPadSystemFiP11gfPadStatus(void*, int, gfPadStatus*);
-void ctrlSetup__13muStageEditUIFP11gfPadStatusi(void*, gfPadStatus*, int);
-int main__19MuSelctChrNameEntryFP11gfPadStatusPcbb(void*, gfPadStatus*, char*, int, int);
-void* memcpy(void*, const void*, unsigned long);
-unsigned long strlen(const char*);
-void printData__5MuMsgFUlPCvi(void*, unsigned long, char*, unsigned long);
-int changeAnimN__8MuObjectFiUlbb(void*, int, int, int, int);
-void setFontColor__5MuMsgFUlUcUcUcUc(void*, unsigned long, unsigned char, unsigned char, unsigned char, unsigned char);
-void printIndex__5MuMsgFUlUlPv(void*, unsigned long, unsigned long, void*);
-void close__19MuSelctChrNameEntryFv(void*);
-void setFrameNode__8MuObjectFf(void*, float);
-}
-
-struct MsgObj {
-    virtual void n00();
-    virtual void n01();
-    virtual void n02();
-    virtual void n03();
-    virtual void n04();
-    virtual void n05();
-    virtual void n06();
-    virtual void n07();
-    virtual void n08();
-    virtual void n09();
-    virtual void n10();
-    virtual void n11();
-    virtual void n12();
-    virtual void n13(void*);
-};
-
-extern "C" void calcSaveInput__13muStageEditUIFv(void* input) {
-    char* self = (char*)input;
+// The keyboard for the name (state 14) or the comment of the stage.
+void muStageEditUI::calcSaveInput() {
     gfPadStatus status;
-    char* str;
-    int index, size, mode;
-
-    getSysPadStatus__11gfPadSystemFiP11gfPadStatus(g_gfPadSystem, 0xF0, &status);
-    ctrlSetup__13muStageEditUIFP11gfPadStatusi(self, &status, 1);
-
-    if (*(int*)(self + 0x40) == 14) {
-        str = self + 0xC45AA;
-        index = 0;
-        size = 0x41;
-        mode = 2;
+    char* text;
+    int line;
+    int size;
+    int anim;
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 1);
+    if (m_state == 14) {
+        text = m_name;
+        line = 0;
+        size = sizeof(m_name);
+        anim = 2;
     } else {
-        str = self + 0xC45EB;
-        index = 1;
-        size = 0x51;
-        mode = 4;
+        text = m_comment;
+        line = 1;
+        size = sizeof(m_comment);
+        anim = 4;
     }
-
-    switch (main__19MuSelctChrNameEntryFP11gfPadStatusPcbb(self + 0xC4660, &status, self + 0xC46F5, 1, 1)) {
+    switch (m_nameEntry.main(&status, unkC46F5, true, true)) {
     case 0:
-        memcpy(str, self + 0xC46F5, size);
+        memcpy(text, unkC46F5, size);
     case 1:
-        if (strlen(str) != 0)
-            printData__5MuMsgFUlPCvi(*(void**)(self + 0xC464C), index, str, strlen(str));
-        ((MsgObj*)*(void**)(self + 0x7D68C))
-            ->n13(*(void**)((char*)*(void**)(self + 0x7D65C) + 0xC));
-        changeAnimN__8MuObjectFiUlbb(*(void**)(self + 0x7D654), mode, 0x11, 1, 0);
-        setFontColor__5MuMsgFUlUcUcUcUc(*(void**)(self + 0xC4648), 2, 0xFF, 0xFF, 0xFF, 0xFF);
-        printIndex__5MuMsgFUlUlPv(*(void**)(self + 0xC4648), 2, 3, 0);
-        *(int*)(self + 0x40) = 13;
-        close__19MuSelctChrNameEntryFv(self + 0xC4660);
+        if (strlen(text) != 0) {
+            unkC464C->printData(line, text, strlen(text));
+        }
+        m_groups[4]->Remove(unk7D554[66]->m_scnMdl);
+        m_thumbnail->changeAnimN(anim, 0x11, true, false);
+        unkC4648->setFontColor(2, 0xFF, 0xFF, 0xFF, 0xFF);
+        unkC4648->printIndex(2, 3, NULL);
+        m_state = 13;
+        m_nameEntry.close();
         break;
     case 2:
-        strlen(self + 0xC46F5);
-        printData__5MuMsgFUlPCvi(*(void**)(self + 0xC464C), index, self + 0xC46F5, strlen(self + 0xC46F5));
-        setFrameNode__8MuObjectFf(*(void**)(self + 0x7D65C), (float)*(s32*)(self + 0xC46E4));
+        strlen(unkC46F5);
+        unkC464C->printData(line, unkC46F5, strlen(unkC46F5));
+        unk7D554[66]->setFrameNode(m_nameEntry.m_caret);
         break;
     }
 }
-}
 
-// Stretches the frame of the grid part to a size and centers it: a part with an odd number of cells is off by half a cell.
-inline void muStageEditUI::fitGridPart(Vec3f& corner, Vec3f& position, float halfWidth, float halfHeight) {
-    corner.m_x = -halfWidth;
-    corner.m_y = halfHeight;
-    m_gridPart->setPos(&corner, "pos00");
-    corner.m_x = halfWidth;
-    corner.m_y = halfHeight;
-    m_gridPart->setPos(&corner, "pos01");
-    corner.m_x = -halfWidth;
-    corner.m_y = -halfHeight;
-    m_gridPart->setPos(&corner, "pos02");
-    corner.m_x = halfWidth;
-    corner.m_y = -halfHeight;
-    m_gridPart->setPos(&corner, "pos03");
-    if ((int)halfWidth % 4 != 0) position.m_x = 2.0f;
-    if ((int)halfHeight % 4 != 0) position.m_y = -2.0f;
-}
-
-// Fits the frame of the grid part to the selected part, and works out which cell it stands on from how far the grid
-// is scrolled.
+// Puts the frame of the grid cursor around the part that is picked, in the middle of the screen.
 void muStageEditUI::setGridPartsCursor(int show) {
     Vec3f corner;
-    Vec3f position;
+    Vec3f center;
     corner.m_x = corner.m_y = corner.m_z = 0.0f;
-    position.m_x = position.m_y = position.m_z = 0.0f;
+    center.m_x = center.m_y = center.m_z = 0.0f;
     if (show) {
-        const char* names[3] = {"syou", "chu", "dai"};
-        m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl), names[m_stageSize]);
+        const char* names[3] = { "syou", "chu", "dai" };
+        m_gridGroup->PushBack(m_gridPart->m_scnMdl, names[m_stageSize]);
     }
-    muStageEditDataManager::Data* data = unkC4758->getData(m_paletteCategory, m_paletteVariant, m_paletteSelection);
-    float width, height;
-    switch (m_partSize) {
+    float width;
+    float height;
+    MirrorState mirror = unk7D168;
+    muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][m_paletteSelection]];
+    switch (unk7D16C) {
     case 0:
-        width = (float)data->m_width;
-        height = (float)data->m_height;
+        width = data->m_width;
+        height = data->m_height;
         break;
     case 1:
-        width = (float)data->m_widthMedium;
-        height = (float)data->m_heightMedium;
+        width = data->unk36;
+        height = data->unk35;
         break;
     case 2:
-        width = (float)data->m_widthLarge;
-        height = (float)data->m_heightLarge;
+        width = data->unk3A;
+        height = data->unk39;
         break;
     }
     switch (data->unk2B) {
@@ -3143,96 +3214,125 @@ void muStageEditUI::setGridPartsCursor(int show) {
         height += 1.0f;
         break;
     }
-    m_partCells.m_x = width;
+    m_partSize.m_x = width;
+    m_partSize.m_y = height;
     width *= 2.0f;
-    m_partCells.m_y = height;
     height *= 2.0f;
-    fitGridPart(corner, position, width, height);
-    float cellSize = 4.0f * g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
-    int cells = 0;
-    float rest = __fabs(m_gridTranslation.m_x);
-    while (rest > cellSize) {
-        rest -= cellSize;
-        cells++;
+    corner.m_x = -width;
+    corner.m_y = height;
+    m_gridPart->setPos(&corner, "pos00");
+    corner.m_x = width;
+    corner.m_y = height;
+    m_gridPart->setPos(&corner, "pos01");
+    corner.m_x = -width;
+    corner.m_y = -height;
+    m_gridPart->setPos(&corner, "pos02");
+    corner.m_x = width;
+    corner.m_y = -height;
+    m_gridPart->setPos(&corner, "pos03");
+    if ((int)width % 4) center.m_x = 2.0f;
+    if ((int)height % 4) center.m_y = -2.0f;
+    float cell = 4.0f * g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
+    int count = 0;
+    double absoluteX = __fabs(m_gridTranslation.m_x);
+    const float& roundedX = absoluteX; // MATCH-ONLY: the reference keeps the double in a register of its own.
+    float distance = roundedX;
+    while (distance > cell) {
+        distance -= cell;
+        count++;
     }
-    if (rest > cellSize * 0.5f) cells++;
+    if (distance > cell / 2.0f) count++;
     if (m_gridTranslation.m_x < 0.0f) {
-        position.m_x += 4.0f * (float)cells;
-        m_partColumn = (float)cells;
+        center.m_x += 4.0f * count;
+        m_partCell.m_x = count;
     } else {
-        position.m_x -= 4.0f * (float)cells;
-        m_partColumn = (float)-cells;
+        center.m_x -= 4.0f * count;
+        m_partCell.m_x = -count;
     }
-    cells = 0;
-    rest = __fabs(m_gridTranslation.m_y);
-    while (rest > cellSize) {
-        rest -= cellSize;
-        cells++;
+    count = 0;
+    double absoluteY = __fabs(m_gridTranslation.m_y);
+    distance = absoluteY;
+    while (distance > cell) {
+        distance -= cell;
+        count++;
     }
-    if (rest > cellSize * 0.5f) cells++;
+    if (distance > cell / 2.0f) count++;
     if (m_gridTranslation.m_y < 0.0f) {
-        position.m_y += 4.0f * (float)cells;
-        m_partRow = (float)cells;
+        center.m_y += 4.0f * count;
+        m_partCell.m_y = count;
     } else {
-        position.m_y -= 4.0f * (float)cells;
-        m_partRow = (float)-cells;
+        center.m_y -= 4.0f * count;
+        m_partCell.m_y = -count;
     }
-    m_gridPart->setTrans(&position);
+    m_gridPart->setTrans(&center);
 }
 
-// Draws the capacity gauge: the cost of the placed parts, and on top of it the cost of one more part.
-// Returns 0 when that part no longer fits.
-int muStageEditUI::setTotalCostBar(int showPart, int cost) {
-    float maxCost[3] = {8000.0f, 8000.0f, 8000.0f};
-    int fits = 1;
+// The bar with the cost of the whole stage; withPart: the part that is held (or picked in the palette) is added to it.
+int muStageEditUI::setTotalCostBar(int withPart, int cost) {
+    float limits[3] = { 8000.0f, 8000.0f, 8000.0f };
     Vec3f position;
-    m_costBar->getPos(&position, "pos00");
-    position.m_x = 18.0f * (float)m_totalCost / maxCost[m_stageSize];
-    m_costBar->setPos(&position, "pos00");
-    m_costBarAdd->getPos(&position, "pos00");
-    if (showPart) {
+    int result = 1;
+    unk7D554[18]->getPos(&position, "pos00");
+    position.m_x = 18.0f * (u32)m_totalCost / limits[m_stageSize];
+    unk7D554[18]->setPos(&position, "pos00");
+    unk7D554[17]->getPos(&position, "pos00");
+    if (withPart) {
         if (cost == 0) {
-            cost = unkC4758->getData(m_paletteCategory, m_paletteVariant, m_paletteSelection)->getCost(m_partSize);
+            MirrorState mirror = unk7D168;
+            muStageEditDataManager::Data* data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][m_paletteSelection]];
+            cost = 0;
+            PartsSize size = static_cast<PartsSize>(unk7D16C);
+            switch (size) {
+            case 0: cost = data->m_cost[0]; break;
+            case 1: cost = data->m_cost[1]; break;
+            case 2: cost = data->m_cost[2]; break;
+            }
         }
-        position.m_x = 18.0f * (float)(m_totalCost + (u16)cost) / maxCost[m_stageSize];
-        if ((float)(m_totalCost + (u16)cost) > maxCost[m_stageSize]) {
-            m_costBar->setFrameVisible(1.0f);
-            fits = 0;
+        position.m_x = 18.0f * (u32)(m_totalCost + (u16)cost) / limits[m_stageSize];
+        if ((u32)(m_totalCost + (u16)cost) > limits[m_stageSize]) {
+            unk7D554[18]->setFrameVisible(1.0f);
+            result = 0;
         } else {
-            m_costBar->setFrameVisible(0.0f);
+            unk7D554[18]->setFrameVisible(0.0f);
         }
     } else {
         position.m_x = 0.0f;
-        if ((float)m_totalCost > maxCost[m_stageSize]) {
-            m_costBar->setFrameVisible(1.0f);
-            fits = 0;
+        if ((u32)m_totalCost > limits[m_stageSize]) {
+            unk7D554[18]->setFrameVisible(1.0f);
+            result = 0;
         } else {
-            m_costBar->setFrameVisible(0.0f);
+            unk7D554[18]->setFrameVisible(0.0f);
         }
     }
-    m_costBarAdd->setPos(&position, "pos00");
-    return fits;
+    unk7D554[17]->setPos(&position, "pos00");
+    return result;
 }
 
-// Gives the model of the part that is being placed the scale of its size and the position of the grid part.
+// Puts the model of the held part on the cursor (no data: the part that is picked in the palette).
 void muStageEditUI::setPartsModel(muStageEditDataManager::Data* data, int size) {
     Vec3f scale(1.0f, 1.0f, 1.0f);
-    divide(scale, 5.0f);
-    float x, y;
-    if (data == NULL) data = unkC4758->getData(m_paletteCategory, m_paletteVariant, m_paletteSelection);
-    if (size == 3) size = m_partSize;
+    float x;
+    float y;
+    scale /= 5.0f;
+    if (data == NULL) {
+        MirrorState mirror = unk7D168;
+        data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][m_paletteSelection]];
+    }
+    if (size == 3) {
+        size = unk7D16C;
+    }
     switch (size) {
     case 0:
         x = 1.0f;
-        y = 1.0f;
+        y = x;
         break;
     case 1:
-        x = (float)data->m_widthMedium / (float)data->m_width;
-        y = (float)data->m_heightMedium / (float)data->m_height;
+        x = (float)data->unk36 / (float)data->m_width;
+        y = (float)data->unk35 / (float)data->m_height;
         break;
     case 2:
-        x = (float)data->m_widthLarge / (float)data->m_width;
-        y = (float)data->m_heightLarge / (float)data->m_height;
+        x = (float)data->unk3A / (float)data->m_width;
+        y = (float)data->unk39 / (float)data->m_height;
         break;
     }
     scale.m_x *= x;
@@ -3240,411 +3340,488 @@ void muStageEditUI::setPartsModel(muStageEditDataManager::Data* data, int size) 
     unkBC2A8[m_settingDataNum]->setObjScale(&scale);
     Vec3f position;
     position = m_gridPart->m_trans;
-    if (data->unk2B == 2 || data->unk2B == 5) position.m_y -= 2.0f;
+    if (data->unk2B == 2 || data->unk2B == 5) {
+        position.m_y -= 2.0f;
+    }
     unkBC2A8[m_settingDataNum]->setTrans(&position);
 }
 
-// The part that is being placed: a direction moves it by a cell, or on to the buttons. A puts it down and Z does so and
-// goes on with another one. B gives it up, and X removes a part that was picked up from the grid.
+// A part is held: it moves over the grid, gets another size, is put down, copied, thrown away or put back.
 void muStageEditUI::calcPutSel() {
-    gfPadStatus pad;
-    Vec3f points[5];
-    Vec3f delta;
-    Vec3f position;
-    Vec3f offset;
-    Vec2f cell;
-    char name[8];
     int halfRows = g_stageEditRows[m_stageSize] >> 1;
     int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    bool moved = false;
-    bool done = false;
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    ctrlSetup(&pad, 0);
-    delta.m_x = delta.m_y = delta.m_z = 0.0f;
-    int left, right, top, bottom;
-    top = bottom = (int)(m_partCells.m_y / 2.0f);
-    left = right = (int)(m_partCells.m_x / 2.0f);
-    if ((int)m_partCells.m_y % 2 == 1) bottom++;
-    if ((int)m_partCells.m_x % 2 == 1) right++;
-    if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_UP) {
-        if (m_partRow + (float)top < (float)halfRows) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_partRow += 1.0f;
-            delta.m_y = 4.0f;
-            moved = true;
+    int moved = 0;
+    int leave = 0;
+    gfPadStatus status;
+    Vec3f points[5];
+    Vec3f move;
+    Vec3f position;
+    Vec3f offset;
+    Vec2f start;
+    char name[8];
+    g_gfPadSystem->getSysPadStatus(0xF0, &status);
+    ctrlSetup(&status, 0);
+    move.m_x = move.m_y = move.m_z = 0.0f;
+    int left;
+    int right;
+    int top;
+    int bottom;
+    bottom = m_partSize.m_y / 2.0f;
+    top = bottom;
+    right = m_partSize.m_x / 2.0f;
+    left = right;
+    if ((int)m_partSize.m_y % 2 == 1) bottom++;
+    if ((int)m_partSize.m_x % 2 == 1) right++;
+    u32 repeated = status.m_buttonsPressedThisFrame2.bits;
+    if (repeated & gfPadButtons::DUp) {
+        if (m_partCell.m_y + top < halfRows) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            moved = 1;
+            m_partCell.m_y += 1.0f;
+            move.m_y = 4.0f;
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_DOWN) {
-        if ((m_stageSize == 1 && m_partRow - (float)bottom > (float)(-1 - halfRows)) ||
-            (m_stageSize != 1 && m_partRow - (float)bottom > (float)-halfRows)) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_partRow -= 1.0f;
-            delta.m_y = -4.0f;
-            moved = true;
+    } else if (repeated & gfPadButtons::DRight) {
+        if ((m_stageSize == 1 && m_partCell.m_y - bottom > -halfRows - 1) || (m_stageSize != 1 && m_partCell.m_y - bottom > -halfRows)) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            moved = 1;
+            m_partCell.m_y -= 1.0f;
+            move.m_y = -4.0f;
         } else {
             position = m_gridPart->m_trans;
-            Vec3fScale(&position, &position, g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel]);
-            m_buttons->getPos(&offset, "pos07");
-            Vec3fAdd(&position, &position, &m_gridTranslation);
-            Vec3fAdd(&position, &position, &offset);
-            for (u32 i = 3; i < 8; i++) {
+            position *= g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
+            unk7D554[0]->getPos(&offset, "pos07");
+            position += m_gridTranslation;
+            position += offset;
+            for (u32 i = 3; i < 8; ++i) {
                 sprintf(name, "col%d", i);
-                m_buttons->getPos(&points[i - 3], name);
+                unk7D554[0]->getPos(&points[i - 3], name);
             }
             if (position.m_x > points[1].m_x) {
-                g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+                g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
                 if (position.m_x <= points[2].m_x) {
-                    if (m_zoomLevel == 0) m_zoomOut->changeAnimN(2, 0x11, true, false);
-                    else m_zoomOut->changeAnimN(1, 0x11, true, false);
+                    if (m_zoomLevel == 0) unk7D554[14]->changeAnimN(2, 0x11, true, false);
+                    else unk7D554[14]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 3;
                 } else if (position.m_x <= points[3].m_x) {
-                    if (m_zoomLevel == g_stageEditMaxZoom[m_stageSize]) m_zoomIn->changeAnimN(2, 0x11, true, false);
-                    else m_zoomIn->changeAnimN(1, 0x11, true, false);
+                    if (m_zoomLevel == g_stageEditMaxZoom[m_stageSize]) unk7D554[13]->changeAnimN(2, 0x11, true, false);
+                    else unk7D554[13]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 4;
                 } else if (position.m_x <= points[4].m_x) {
-                    m_flipButton->changeAnimN(1, 0x11, true, false);
+                    unk7D554[15]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 5;
                 } else {
-                    m_sizeButton->changeAnimN(1, 0x11, true, false);
+                    unk7D554[16]->changeAnimN(1, 0x11, true, false);
                     m_hoverButton = 6;
-                    m_sizeButton->setFrameVisible(m_curPartSize);
+                    unk7D554[16]->setFrameVisible(unkC44D4);
                 }
                 if (m_state == 6) m_state = 11;
                 else m_state = 12;
                 m_gridPart->changeAnimN(3, 0x12, true, false);
             }
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_LEFT) {
-        if (m_partColumn - (float)left > (float)-halfColumns) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_partColumn -= 1.0f;
-            delta.m_x = -4.0f;
-            moved = true;
+    } else if (repeated & gfPadButtons::DLeft) {
+        if (m_partCell.m_x - left > -halfColumns) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            moved = 1;
+            m_partCell.m_x -= 1.0f;
+            move.m_x = -4.0f;
         }
-    } else if (pad.m_buttonsPressedThisFrame2.bits & GF_PAD_BUTTON_BIT_DPAD_RIGHT) {
-        if (m_partColumn + (float)right < (float)halfColumns) {
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-            m_partColumn += 1.0f;
-            delta.m_x = 4.0f;
-            moved = true;
+    } else if (repeated & gfPadButtons::DDown) {
+        if (m_partCell.m_x + right < halfColumns) {
+            g_sndSystem->playSE((SndID)0, -1, 0, 0, -1);
+            moved = 1;
+            m_partCell.m_x += 1.0f;
+            move.m_x = 4.0f;
         }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_B) {
-        g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
-        if (m_state == 6) {
-            deletePartModel();
-            done = true;
-            m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
-            setTotalCostBar(1, 0);
-            setGridPartsCursor(0);
-        } else {
-            // The part goes back to where it was picked up.
-            done = true;
-            m_state = 4;
-            cell.m_x = m_pickedColumn;
-            cell.m_y = m_pickedRow;
-            if (m_pickedVariant != m_curPartVariant) flipPart();
-            while (m_pickedSize != m_curPartSize) changeSizeSelParts(m_curPartId, 1);
-            m_partColumn = m_pickedColumn;
-            m_partRow = m_pickedRow;
-            muStageEditDataManager::Data* data = unkC4758->getDataId(m_curPartId);
-            setPartsGrid(data);
-            m_undoState = 0;
-            m_settingDataNum++;
-            m_undoButton->changeAnimN(0, 0x11, true, false);
-            if (data->m_category <= muStageEditDataManager::Category_Fix) unk100++;
-            setPartsPut((int)cell.m_x + halfColumns, halfRows - (int)cell.m_y);
-            if (unkBC2A8[m_settingDataNum - 1] != NULL) unkBC2A8[m_settingDataNum - 1]->setTrans(&m_pickedPos);
-            m_state = 7;
-            setScaleGrid(1);
-            m_state = 4;
-            m_gridPart->changeAnimN(0, 0x12, true, false);
-            unkBC298 = 0;
-        }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_X) {
-        if (m_state == 7) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1DA0), -1, 0, 0, -1);
-            m_edited = true;
-            done = true;
-            cell.m_x = m_partColumn;
-            cell.m_y = m_partRow;
-            unkC4758->getDataId(m_curPartId);
-            m_undoState = 1;
-            m_actionKind = 2;
-            m_newPart = m_pickedPart;
-            deletePartModel();
-            m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-            m_gridPartFrame->setFrameVisible(0.0f);
-            setTotalCostBar(0, 0);
-            if (setPartsPut((int)cell.m_x + halfColumns, halfRows - (int)cell.m_y)) {
-                if (unkBC298 != 0) {
+    } else {
+        u32 pressed = status.m_buttonsPressedThisFrame.bits;
+        if (pressed & gfPadButtons::B) {
+            g_sndSystem->playSE((SndID)2, -1, 0, 0, -1);
+            if (m_state == 6) {
+                m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+                delete unkBC2A8[m_settingDataNum];
+                unkBC2A8[m_settingDataNum] = NULL;
+                leave = 1;
+                m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
+                setTotalCostBar(1, 0);
+                setGridPartsCursor(0);
+            } else {
+                m_state = 4;
+                leave = 1;
+                start = unkC44D8;
+                if (unkC44F8 != unkBC2A0) {
+                    Vec3f position;
+                    Vec3f scale;
+                    position = unkBC2A8[m_settingDataNum]->m_trans;
+                    scale = unkBC2A8[m_settingDataNum]->getObjScale();
+                    m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+                    delete unkBC2A8[m_settingDataNum];
+                    unkBC2A8[m_settingDataNum] = NULL;
+                    unkBC29C = unkC4758->getDataId(unkBC29C)->unk30;
+                    unkBC2A0 = !unkBC2A0;
+                    unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unkBC2A0][unkBC2A4], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+                    Unk508 names = lbl_5_data_508;
+                    m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names.unk0[m_stageSize]);
+                    unkBC2A8[m_settingDataNum]->setTrans(&position);
+                    unkBC2A8[m_settingDataNum]->setObjScale(&scale);
+                }
+                while (unkC44F4 != unkC44D4) changeSizeSelParts(unkBC29C, 1);
+                m_partCell = unkC44D8;
+                muStageEditDataManager::Data* data = unkC4758->getDataId(unkBC29C);
+                setPartsGrid(data);
+                m_settingDataNum++;
+                unkC4588 = Action_None;
+                unk7D554[12]->changeAnimN(0, 0x11, true, false);
+                if (data->unk42 <= 1) unk100++;
+                setPartsPut((int)start.m_x + halfColumns, halfRows - (int)start.m_y);
+                if (unkBC2A8[m_settingDataNum - 1] != NULL) unkBC2A8[m_settingDataNum - 1]->setTrans(&unkC44E8);
+                m_state = 7;
+                setScaleGrid(1);
+                m_state = 4;
+                m_gridPart->changeAnimN(0, 0x12, true, false);
+                unkBC298 = 0;
+            }
+        } else if (pressed & gfPadButtons::X) {
+            if (m_state == 7) {
+                g_sndSystem->playSE((SndID)0x1DA0, -1, 0, 0, -1);
+                unkF4 = true;
+                leave = 1;
+                start = m_partCell;
+                unkC4758->getDataId(unkBC29C);
+                unkC4588 = Action_Undo;
+                unkC4500 = 2;
+                // MATCH-ONLY: the original copies the vector as floats and the rest of the record as words.
+                unkC4504[0].unk00 = unkC4504[2].unk00;
+                __memcpy(&unkC4504[0].unk0C, &unkC4504[2].unk0C, sizeof(Unk7DA98));
+                m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+                delete unkBC2A8[m_settingDataNum];
+                unkBC2A8[m_settingDataNum] = NULL;
+                m_gridGroup->Remove(m_gridPart->m_scnMdl);
+                unk7D554[1]->setFrameVisible(0.0f);
+                setTotalCostBar(0, 0);
+                if (setPartsPut((int)start.m_x + halfColumns, halfRows - (int)start.m_y)) {
+                    if (unkBC298) {
+                        m_gridPart->changeAnimN(0, 0x12, true, false);
+                        unkBC298 = 0;
+                    }
+                } else {
+                    m_gridGroup->Remove(m_gridPart->m_scnMdl);
+                    unk7D554[1]->setFrameVisible(0.0f);
+                }
+            }
+        } else if (pressed & gfPadButtons::Z) {
+            if (unkBC298 == 1 && m_state == 6) {
+                g_sndSystem->playSE((SndID)0x1D93, -1, 0, 0, -1);
+                unkF4 = true;
+                muStageEditDataManager::Data* data = unkC4758->getDataId(unkBC29C);
+                setPartsGrid(data);
+                unkC4588 = Action_Undo;
+                unkC4500 = 1;
+                unkC4504[0].unk00 = unkBC2A8[m_settingDataNum]->m_trans;
+                unkC4504[0].unk0C.unk00 = data->m_id;
+                unkC4504[0].unk0C.unk04 = unkC44D4;
+                unkC4504[0].unk0C.unk08 = unkBC2A0;
+                unkC4504[0].unk0C.unk0C = unkBC2A4;
+                unkC4504[0].unk0C.unk10 = m_partCell;
+                unkC4504[0].unk0C.unk18 = m_partSize;
+                unk7D554[12]->changeAnimN(0, 0x11, true, false);
+                m_settingDataNum++;
+                if (data->unk42 <= 1) unk100++;
+                int cost = 0;
+                switch (unkC44D4) {
+                case 0: cost = data->m_cost[0]; break;
+                case 1: cost = data->m_cost[1]; break;
+                case 2: cost = data->m_cost[2]; break;
+                }
+                setTotalCostBar(1, cost);
+                unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unkBC2A0][unkBC2A4], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+                const char* names[3] = { "syou", "chu", "dai" };
+                m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names[m_stageSize]);
+                setPartsModel(data, unkC44D4);
+                int isFree;
+                {
+                    u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
+                    u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+                    u32 left = (float)halfColumns + m_partCell.m_x - (float)(int)(m_partSize.m_x / 2.0f);
+                    u32 top = (float)halfRows - (m_partCell.m_y + (float)(int)(m_partSize.m_y / 2.0f));
+                    u32 column;
+                    u32 row;
+                    for (row = 0; row < m_partSize.m_y; ++row) {
+                        for (column = 0; column < m_partSize.m_x; ++column) {
+                            if (unk7D6A8[top + row][left + column] != -1) {
+                                isFree = 0;
+                                goto checked4;
+                            }
+                        }
+                    }
+                    isFree = 1;
+                }
+checked4:
+                if (isFree && unk7D554[18]->m_modelAnim->m_anmObjVisRes->GetFrame() != 1.0f) {
+                    if (unkBC298 != 1) {
+                        m_gridPart->changeAnimN(1, 0x12, true, false);
+                        unkBC298 = 1;
+                        unk7D554[1]->setFrameMatCol(0.0f);
+                    }
+                } else if (unkBC298 != 2) {
+                    m_gridPart->changeAnimN(2, 0x12, true, false);
+                    unkBC298 = 2;
+                    unk7D554[1]->setFrameMatCol(1.0f);
+                }
+                setScaleGrid(1);
+                {
+                    for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                        for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                            if (unk7D6A8[row][column] != -1) unkC3FA8[row][column]->setFrameVisible(1.0f);
+                            else unkC3FA8[row][column]->setFrameVisible(0.0f);
+                        }
+                    }
+                }
+            } else if (m_state == 6) {
+                g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
+            }
+        } else if (pressed & gfPadButtons::A) {
+            if (unkBC298 == 1) {
+                unkF4 = true;
+                leave = 1;
+                start = m_partCell;
+                g_sndSystem->playSE((SndID)0x1D93, -1, 0, 0, -1);
+                muStageEditDataManager::Data* data = unkC4758->getDataId(unkBC29C);
+                setPartsGrid(data);
+                unkC4588 = Action_Undo;
+                unkC4504[0].unk00 = unkBC2A8[m_settingDataNum]->m_trans;
+                unkC4504[0].unk0C.unk00 = data->m_id;
+                unkC4504[0].unk0C.unk0C = unkBC2A4;
+                unkC4504[0].unk0C.unk04 = unkC44D4;
+                unkC4504[0].unk0C.unk08 = unkBC2A0;
+                unkC4504[0].unk0C.unk10 = m_partCell;
+                unkC4504[0].unk0C.unk18 = m_partSize;
+                if (m_state == 6) {
+                    unkC4500 = 1;
+                } else {
+                    unkC4500 = 0;
+                    unkC4504[1].unk00 = unkC44E8;
+                    unkC4504[1].unk0C.unk00 = data->m_id;
+                    unkC4504[1].unk0C.unk0C = unkBC2A4;
+                    unkC4504[1].unk0C.unk04 = unkC44F4;
+                    unkC4504[1].unk0C.unk08 = unkC44F8;
+                    unkC4504[1].unk0C.unk10 = unkC44D8;
+                    unkC4504[1].unk0C.unk18 = unkC44E0;
+                }
+                unk7D554[12]->changeAnimN(0, 0x11, true, false);
+                unkC4588 = Action_Undo;
+                m_settingDataNum++;
+                unk7D554[12]->changeAnimN(0, 0x11, true, false);
+                if (data->unk42 <= 1) unk100++;
+                if (m_state != 6) {
+                    unk7D554[1]->setFrameVisible(1.0f);
+                    setTotalCostBar(0, 0);
                     m_gridPart->changeAnimN(0, 0x12, true, false);
                     unkBC298 = 0;
                 }
             } else {
-                m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-                m_gridPartFrame->setFrameVisible(0.0f);
+                g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
             }
-        }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_Z) {
-        if (unkBC298 == 1 && m_state == 6) {
-            g_sndSystem->playSE(static_cast<SndID>(0x1D93), -1, 0, 0, -1);
-            m_edited = true;
-            muStageEditDataManager::Data* data = unkC4758->getDataId(m_curPartId);
-            setPartsGrid(data);
-            m_undoState = 1;
-            m_actionKind = 1;
-            m_newPart.m_pos = unkBC2A8[m_settingDataNum]->m_trans;
-            m_newPart.m_part.unk00 = data->m_id;
-            m_newPart.m_part.unk04 = m_curPartSize;
-            m_newPart.m_part.unk08 = m_curPartVariant;
-            m_newPart.m_part.unk0C = m_curPartIndex;
-            m_newPart.m_part.m_column = m_partColumn;
-            m_newPart.m_part.m_row = m_partRow;
-            m_newPart.m_part.m_cells.m_x = m_partCells.m_x;
-            m_newPart.m_part.m_cells.m_y = m_partCells.m_y;
-            m_undoButton->changeAnimN(0, 0x11, true, false);
-            m_settingDataNum++;
-            if (data->m_category <= muStageEditDataManager::Category_Fix) unk100++;
-            setTotalCostBar(1, data->getCost(m_curPartSize));
-            // Another one of the same part.
-            unkBC2A8[m_settingDataNum] = MuObject::create(&m_partModels[m_curPartVariant][m_curPartIndex], 0x11, &m_partTextures, 0, Heaps::MenuInstance);
-            const char* const names[3] = {"syou", "chu", "dai"};
-            m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unkBC2A8[m_settingDataNum]->m_scnMdl), names[m_stageSize]);
-            setPartsModel(data, m_curPartSize);
-            updatePartCursor();
-            setScaleGrid(1);
-            for (u32 i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-                for (u32 j = 0; j < g_stageEditColumns[m_stageSize]; j++) {
-                    if (m_gridParts[0][i][j] != -1) unkC3FA8[i][j]->setFrameVisible(1.0f);
-                    else unkC3FA8[i][j]->setFrameVisible(0.0f);
-                }
-            }
-        } else if (m_state == 6) {
-            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
-        }
-    } else if (pad.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) {
-        if (unkBC298 == 1) {
-            m_edited = true;
-            done = true;
-            cell.m_x = m_partColumn;
-            cell.m_y = m_partRow;
-            g_sndSystem->playSE(static_cast<SndID>(0x1D93), -1, 0, 0, -1);
-            muStageEditDataManager::Data* data = unkC4758->getDataId(m_curPartId);
-            setPartsGrid(data);
-            m_undoState = 1;
-            m_newPart.m_pos = unkBC2A8[m_settingDataNum]->m_trans;
-            m_newPart.m_part.unk00 = data->m_id;
-            m_newPart.m_part.unk04 = m_curPartSize;
-            m_newPart.m_part.unk08 = m_curPartVariant;
-            m_newPart.m_part.unk0C = m_curPartIndex;
-            m_newPart.m_part.m_column = m_partColumn;
-            m_newPart.m_part.m_row = m_partRow;
-            m_newPart.m_part.m_cells.m_x = m_partCells.m_x;
-            m_newPart.m_part.m_cells.m_y = m_partCells.m_y;
-            if (m_state == 6) {
-                m_actionKind = 1;
-            } else {
-                m_actionKind = 0;
-                m_oldPart.m_pos = m_pickedPos;
-                m_oldPart.m_part.unk00 = data->m_id;
-                m_oldPart.m_part.unk04 = m_pickedSize;
-                m_oldPart.m_part.unk08 = m_pickedVariant;
-                m_oldPart.m_part.unk0C = m_curPartIndex;
-                m_oldPart.m_part.m_column = m_pickedColumn;
-                m_oldPart.m_part.m_row = m_pickedRow;
-                m_oldPart.m_part.m_cells.m_x = m_pickedCells.m_x;
-                m_oldPart.m_part.m_cells.m_y = m_pickedCells.m_y;
-            }
-            m_undoButton->changeAnimN(0, 0x11, true, false);
-            m_undoState = 1;
-            m_settingDataNum++;
-            m_undoButton->changeAnimN(0, 0x11, true, false);
-            if (data->m_category <= muStageEditDataManager::Category_Fix) unk100++;
-            if (m_state != 6) {
-                m_gridPartFrame->setFrameVisible(1.0f);
-                setTotalCostBar(0, 0);
-                m_gridPart->changeAnimN(0, 0x12, true, false);
-                unkBC298 = 0;
-            }
-        } else {
-            g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
         }
     }
     if (moved) {
-        position = m_gridPart->m_trans;
-        Vec3fAdd(&position, &position, &delta);
+        MuObject* object = m_gridPart;
+        position = object->m_trans;
+        position += move;
         m_gridPart->setTrans(&position);
         if (unkBC2A8[m_settingDataNum] != NULL) {
             position = unkBC2A8[m_settingDataNum]->m_trans;
-            Vec3fAdd(&position, &position, &delta);
+            position += move;
             unkBC2A8[m_settingDataNum]->setTrans(&position);
         }
         setScaleGrid(1);
-        updatePartCursor();
+        int isFree;
+        {
+            u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
+            u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+            u32 left = (float)halfColumns + m_partCell.m_x - (float)(int)(m_partSize.m_x / 2.0f);
+            u32 top = (float)halfRows - (m_partCell.m_y + (float)(int)(m_partSize.m_y / 2.0f));
+            u32 column;
+            u32 row;
+            for (row = 0; row < m_partSize.m_y; ++row) {
+                for (column = 0; column < m_partSize.m_x; ++column) {
+                    if (unk7D6A8[top + row][left + column] != -1) {
+                        isFree = 0;
+                        goto checked5;
+                    }
+                }
+            }
+            isFree = 1;
+        }
+checked5:
+        if (isFree && unk7D554[18]->m_modelAnim->m_anmObjVisRes->GetFrame() != 1.0f) {
+            if (unkBC298 != 1) {
+                m_gridPart->changeAnimN(1, 0x12, true, false);
+                unkBC298 = 1;
+                unk7D554[1]->setFrameMatCol(0.0f);
+            }
+        } else if (unkBC298 != 2) {
+            m_gridPart->changeAnimN(2, 0x12, true, false);
+            unkBC298 = 2;
+            unk7D554[1]->setFrameMatCol(1.0f);
+        }
     }
-    if (done) {
-        m_buttons->changeAnimN(2, 0x11, true, false);
+    if (leave) {
+        unk7D554[0]->changeAnimN(2, 0x11, true, false);
         calcMoveGrid(0);
-        for (u32 i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-            for (u32 j = 0; j < g_stageEditColumns[m_stageSize]; j++) unkC3FA8[i][j]->setFrameVisible(0.0f);
+        {
+            for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                    unkC3FA8[row][column]->setFrameVisible(0.0f);
+                }
+            }
         }
         if (m_state == 6) {
             m_state = 1;
-            m_paletteGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_paletteCursor->m_scnMdl), "pos00");
+            m_paletteGroup->PushBack(m_paletteCursor->m_scnMdl, "pos00");
             setTotalCostBar(1, 0);
             setGridPartsCursor(0);
             m_gridPart->changeAnimN(3, 0x12, true, false);
             unkBC298 = 3;
         } else {
             m_state = 4;
+            position.m_y = 4.0f * start.m_y - 4.0f;
+            position.m_x = 4.0f + 4.0f * start.m_x;
             position.m_z = 0.0f;
-            position.m_y = 4.0f * cell.m_y - 4.0f;
-            position.m_x = 4.0f + 4.0f * cell.m_x;
-            Vec3fScale(&position, &position, g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel]);
-            Vec3fAdd(&position, &position, &m_gridTranslation);
+            position *= g_stageEditBaseScale[m_stageSize] * g_stageEditZoomScale[m_stageSize][m_zoomLevel];
+            position += m_gridTranslation;
             m_gridCursor->setTrans(&position);
-            m_gridCell = (u32)((float)halfRows - cell.m_y) * g_stageEditColumns[m_stageSize] + (u32)(cell.m_x + (float)halfColumns);
-            reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridCursor->m_scnMdl), "pos07");
-            for (u32 i = 0; i < 4; i++) setGridScroll(i, 0);
+            m_gridCell = (u32)(halfRows - start.m_y) * g_stageEditColumns[m_stageSize] + (u32)(start.m_x + halfColumns);
+            m_groups[0]->PushBack(m_gridCursor->m_scnMdl, "pos07");
+            for (u32 i = 0; i < 4; ++i) setGridScroll(i, 0);
         }
     }
 }
 
-// Records the part that was put down: its entry in the list, the cells it covers, and its cost.
+// Puts the held part on the grid (no data: the part that is picked in the palette).
 void muStageEditUI::setPartsGrid(muStageEditDataManager::Data* data) {
+    MirrorState mirror;
     u32 halfRows = g_stageEditRows[m_stageSize] >> 1;
     u32 halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    if (data == NULL) data = unkC4758->getData(m_paletteCategory, m_paletteVariant, m_paletteSelection);
+    if (data == NULL) {
+        mirror = unk7D168;
+        data = &unkC4758->m_data[unkC4758->m_table[m_paletteCategory][mirror][m_paletteSelection]];
+    }
     unk7DA98[m_settingDataNum].unk00 = data->m_id;
-    unk7DA98[m_settingDataNum].unk04 = m_curPartSize;
-    unk7DA98[m_settingDataNum].m_column = m_partColumn;
-    unk7DA98[m_settingDataNum].m_row = m_partRow;
-    unk7DA98[m_settingDataNum].m_cells.m_x = m_partCells.m_x;
-    unk7DA98[m_settingDataNum].m_cells.m_y = m_partCells.m_y;
-    unk7DA98[m_settingDataNum].unk0C = m_curPartIndex;
-    unk7DA98[m_settingDataNum].unk08 = m_curPartVariant;
-    u32 column = (float)halfColumns + m_partColumn - (float)(int)(m_partCells.m_x * 0.5f);
-    u32 row = (float)halfRows - (m_partRow + (float)(int)(m_partCells.m_y * 0.5f));
-    for (u32 i = 0; (float)i < m_partCells.m_y; i++) {
-        for (u32 j = 0; (float)j < m_partCells.m_x; j++) {
-            m_gridParts[0][row + i][column + j] = m_settingDataNum;
+    unk7DA98[m_settingDataNum].unk04 = unkC44D4;
+    unk7DA98[m_settingDataNum].unk10 = m_partCell;
+    unk7DA98[m_settingDataNum].unk18 = m_partSize;
+    unk7DA98[m_settingDataNum].unk0C = unkBC2A4;
+    unk7DA98[m_settingDataNum].unk08 = unkBC2A0;
+    u32 left = (float)halfColumns + m_partCell.m_x - (float)(int)(m_partSize.m_x / 2.0f);
+    u32 top = (float)halfRows - (m_partCell.m_y + (float)(int)(m_partSize.m_y / 2.0f));
+    for (u32 row = 0; row < m_partSize.m_y; ++row) {
+        for (u32 column = 0; column < m_partSize.m_x; ++column) {
+            unk7D6A8[top + row][left + column] = m_settingDataNum;
         }
     }
-    // The second layer holds only the solid cells, without the margin of the part.
-    Vec2f cells = m_partCells;
+    Vec2f size(m_partSize);
     switch (data->unk2B) {
     case 1:
-        cells.m_x -= 2.0f;
-        cells.m_y -= 2.0f;
-        row++;
-        column++;
+        size.m_x -= 2.0f;
+        size.m_y -= 2.0f;
+        top++;
+        left++;
         break;
     case 2:
-        cells.m_x -= 2.0f;
-        cells.m_y -= 1.0f;
-        row++;
-        column++;
+        size.m_x -= 2.0f;
+        size.m_y -= 1.0f;
+        top++;
+        left++;
         break;
     case 3:
-        cells.m_y -= 2.0f;
-        row++;
+        size.m_y -= 2.0f;
+        top++;
         break;
     case 4:
-        cells.m_x -= 2.0f;
-        column++;
+        size.m_x -= 2.0f;
+        left++;
         break;
     case 5:
-        cells.m_y -= 1.0f;
-        row++;
+        size.m_y -= 1.0f;
+        top++;
         break;
     }
-    for (u32 i = 0; (float)i < cells.m_y; i++) {
-        for (u32 j = 0; (float)j < cells.m_x; j++) {
-            m_gridParts[1][row + i][column + j] = m_settingDataNum;
+    for (u32 row = 0; row < size.m_y; ++row) {
+        for (u32 column = 0; column < size.m_x; ++column) {
+            unk7D8A0[top + row][left + column] = m_settingDataNum;
         }
     }
-    switch (m_curPartSize) {
-    case 0: m_totalCost += data->m_costSmall; break;
-    case 1: m_totalCost += data->m_costMedium; break;
-    case 2: m_totalCost += data->m_costLarge; break;
+    switch (unkC44D4) {
+    case 0: m_totalCost += data->m_cost[0]; break;
+    case 1: m_totalCost += data->m_cost[1]; break;
+    case 2: m_totalCost += data->m_cost[2]; break;
     }
     setTotalCostBar(0, 0);
 }
 
-// Puts the frame around the part that covers a cell. Returns 0 when the cell is empty.
+// Moves the frame of the part cursor around the part that is put on the cell; 0 when the cell is empty.
 int muStageEditUI::setPartsPut(int column, int row) {
-    int part = m_gridParts[0][row][column];
-    if (part != -1) {
+    s16 index = unk7D6A8[row][column];
+    if (index != -1) {
         Vec3f corner;
-        Vec3f position;
+        Vec3f center;
         corner.m_x = corner.m_y = corner.m_z = 0.0f;
-        position.m_x = position.m_y = position.m_z = 0.0f;
-        float halfWidth = 2.0f * unk7DA98[part].m_cells.m_x;
-        float halfHeight = 2.0f * unk7DA98[part].m_cells.m_y;
-        corner.m_x = -halfWidth;
-        corner.m_y = halfHeight;
+        center.m_x = center.m_y = center.m_z = 0.0f;
+        float width = 2.0f * unk7DA98[index].unk18.m_x;
+        float height = 2.0f * unk7DA98[index].unk18.m_y;
+        corner.m_x = -width;
+        corner.m_y = height;
         m_gridPart->setPos(&corner, "pos00");
-        corner.m_x = halfWidth;
-        corner.m_y = halfHeight;
+        corner.m_x = width;
+        corner.m_y = height;
         m_gridPart->setPos(&corner, "pos01");
-        corner.m_x = -halfWidth;
-        corner.m_y = -halfHeight;
+        corner.m_x = -width;
+        corner.m_y = -height;
         m_gridPart->setPos(&corner, "pos02");
-        corner.m_x = halfWidth;
-        corner.m_y = -halfHeight;
+        corner.m_x = width;
+        corner.m_y = -height;
         m_gridPart->setPos(&corner, "pos03");
-        if ((int)halfWidth % 4 != 0) position.m_x = 2.0f;
-        if ((int)halfHeight % 4 != 0) position.m_y = -2.0f;
-        position.m_x += 4.0f * unk7DA98[part].m_column;
-        position.m_y += 4.0f * unk7DA98[part].m_row;
-        m_gridPart->setTrans(&position);
-        const char* names[3] = {"syou", "chu", "dai"};
-        m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl), names[m_stageSize]);
-        m_gridPartFrame->setFrameVisible(1.0f);
+        if ((int)width % 4) center.m_x = 2.0f;
+        if ((int)height % 4) center.m_y = -2.0f;
+        center.m_x += 4.0f * unk7DA98[index].unk10.m_x;
+        center.m_y += 4.0f * unk7DA98[index].unk10.m_y;
+        m_gridPart->setTrans(&center);
+        const char* names[3] = { "syou", "chu", "dai" };
+        m_gridGroup->PushBack(m_gridPart->m_scnMdl, names[m_stageSize]);
+        unk7D554[1]->setFrameVisible(1.0f);
         return 1;
     }
     return 0;
 }
 
-// Swaps the part that is being placed for the same part of the other variant.
-inline void muStageEditUI::flipPart() {
-    Vec3f position;
-    position = unkBC2A8[m_settingDataNum]->m_trans;
-    Vec3f scale;
-    scale = unkBC2A8[m_settingDataNum]->getObjScale();
-    deletePartModel();
-    m_curPartId = unkC4758->getDataId(m_curPartId)->m_pairId;
-    m_curPartVariant = !m_curPartVariant;
-    unkBC2A8[m_settingDataNum] = MuObject::create(&m_partModels[m_curPartVariant][m_curPartIndex], 0x11, &m_partTextures, 0, Heaps::MenuInstance);
-    const char* names[3] = {"syou", "chu", "dai"};
-    m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unkBC2A8[m_settingDataNum]->m_scnMdl), names[m_stageSize]);
-    unkBC2A8[m_settingDataNum]->setTrans(&position);
-    unkBC2A8[m_settingDataNum]->setObjScale(&scale);
-}
-
-// Goes on to the next size of a part. With adjust the frame is moved as well, so that the part stays on the grid.
-void muStageEditUI::changeSizeSelParts(u32 id, int adjust) {
+// Gives the held part its next size; keepInside: moves it so that it does not leave the grid.
+void muStageEditUI::changeSizeSelParts(u32 id, int keepInside) {
     muStageEditDataManager::Data* data = unkC4758->getDataId(id);
-    int size = (m_curPartSize + 1) % 3;
-    int kind;
-    float width, height;
-    switch (m_curPartSize) {
+    Vec3f corner;
+    Vec3f center;
+    u8 kind;
+    float width;
+    float height;
+    int size = (unkC44D4 + 1) % 3;
+    switch (unkC44D4) {
     case 0:
         size = 1;
-        width = (float)data->m_widthMedium;
-        height = (float)data->m_heightMedium;
-        kind = data->m_hasMedium;
+        width = data->unk36;
+        height = data->unk35;
+        kind = data->unk34;
         break;
     case 1:
         size = 2;
-        width = (float)data->m_widthLarge;
-        height = (float)data->m_heightLarge;
-        kind = data->m_hasLarge;
+        width = data->unk3A;
+        height = data->unk39;
+        kind = data->unk38;
         break;
     case 2:
         size = 0;
-        width = (float)data->m_width;
-        height = (float)data->m_height;
         kind = 1;
+        width = data->m_width;
+        height = data->m_height;
         break;
     }
     switch (data->unk2B) {
@@ -3670,75 +3847,101 @@ void muStageEditUI::changeSizeSelParts(u32 id, int adjust) {
     case 0:
         return;
     case 1:
-        m_sizeButton->setFrameVisible((float)size);
-        m_curPartSize = size;
+        unk7D554[16]->setFrameVisible(size);
+        unkC44D4 = size;
         break;
     case 2: {
-        m_sizeButton->setFrameVisible((float)size);
-        m_curPartSize = size;
-        Vec3f position;
-        position = unkBC2A8[m_settingDataNum]->m_trans;
+        unk7D554[16]->setFrameVisible(size);
+        unkC44D4 = size;
         Vec3f scale;
+        corner = unkBC2A8[m_settingDataNum]->m_trans;
         scale = unkBC2A8[m_settingDataNum]->getObjScale();
-        deletePartModel();
-        if (size == 1) m_curPartId = data->m_idMedium;
-        else m_curPartId = data->m_idLarge;
-        unkBC2A8[m_settingDataNum] = MuObject::create(&m_partModels[m_curPartVariant][m_curPartIndex], 0x11, &m_partTextures, 0, Heaps::MenuInstance);
-        const char* names[3] = {"syou", "chu", "dai"};
-        m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unkBC2A8[m_settingDataNum]->m_scnMdl), names[m_stageSize]);
-        unkBC2A8[m_settingDataNum]->setTrans(&position);
+        m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+        delete unkBC2A8[m_settingDataNum];
+        unkBC2A8[m_settingDataNum] = NULL;
+        if (size == 1) unkBC29C = data->unk37;
+        else unkBC29C = data->unk3B;
+        unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unkBC2A0][unkBC2A4], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+        const char* names[3] = { "syou", "chu", "dai" };
+        m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names[m_stageSize]);
+        unkBC2A8[m_settingDataNum]->setTrans(&corner);
         unkBC2A8[m_settingDataNum]->setObjScale(&scale);
         break;
     }
     }
-    int halfRows = g_stageEditRows[m_stageSize] >> 1;
-    int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    if (adjust) {
-        int left = (int)(width * 0.5f);
-        int right = left;
+    int left;
+    int right;
+    int bottom;
+    int halfRows;
+    int halfColumns;
+    halfRows = g_stageEditRows[m_stageSize] >> 1;
+    halfColumns = g_stageEditColumns[m_stageSize] >> 1;
+    if (keepInside) {
+        right = width / 2.0f;
+        left = right;
         if ((int)width % 2 == 1) right++;
-        int grown = (int)(width - m_partCells.m_x);
-        int shift = abs(grown) / 2;
-        if ((int)(float)__fabs(width) % 2 == 1 && grown > 0) shift++;
-        if (grown < 0) {
-            m_partColumn += (float)shift;
-            if (m_partColumn + (float)right > (float)halfColumns) {
-                m_partColumn -= m_partColumn + (float)right - (float)halfColumns;
+        int change = width - m_partSize.m_x;
+        int step = abs(change) / 2;
+        if ((int)(float)__fabs(width) % 2 == 1 && change > 0) step++;
+        if (change < 0) {
+            m_partCell.m_x += step;
+            if (m_partCell.m_x + right > halfColumns) {
+                m_partCell.m_x -= m_partCell.m_x + right - halfColumns;
             }
         } else {
-            m_partColumn -= (float)shift;
-            if (m_partColumn - (float)left < (float)-halfColumns) {
-                m_partColumn += (float)-halfColumns - (m_partColumn - (float)left);
+            m_partCell.m_x -= step;
+            if (m_partCell.m_x - left < -halfColumns) {
+                m_partCell.m_x += -halfColumns - (m_partCell.m_x - left);
             }
         }
-        int below = (int)(height * 0.5f);
-        if ((int)height % 2 == 1) below++;
-        grown = (int)(height - m_partCells.m_y);
-        if (grown == -1) shift = 1;
-        else shift = abs(grown) / 2;
-        if ((int)(float)__fabs(height) % 2 == 1 && grown > 0) shift--;
-        if (grown < 0) m_partRow -= (float)shift;
-        else m_partRow += (float)shift;
-        if (m_partRow - (float)below < (float)-halfRows) {
-            m_partRow += (float)-halfRows - (m_partRow - (float)below);
+        bottom = height / 2.0f;
+        if ((int)height % 2 == 1) bottom++;
+        change = height - m_partSize.m_y;
+         if (change == -1) step = 1;
+        else step = abs(change) / 2;
+        if ((int)(float)__fabs(height) % 2 == 1 && change > 0) step--;
+        if (change < 0) m_partCell.m_y -= step;
+        else m_partCell.m_y += step;
+        if (m_partCell.m_y - bottom < -halfRows) {
+            m_partCell.m_y += -halfRows - (m_partCell.m_y - bottom);
         }
     }
-    Vec3f corner;
-    Vec3f position;
     corner.m_x = corner.m_y = corner.m_z = 0.0f;
-    position.m_x = position.m_y = position.m_z = 0.0f;
-    m_partCells.m_x = width;
+    center.m_x = center.m_y = center.m_z = 0.0f;
+    m_partSize.m_x = width;
+    m_partSize.m_y = height;
     width *= 2.0f;
-    m_partCells.m_y = height;
     height *= 2.0f;
-    fitGridPart(corner, position, width, height);
-    position.m_x += 4.0f * m_partColumn;
-    position.m_y += 4.0f * m_partRow;
-    m_gridPart->setTrans(&position);
-    setPartsModel(data, m_curPartSize);
-    setTotalCostBar(1, data->getCost(m_curPartSize));
+    corner.m_x = -width;
+    corner.m_y = height;
+    m_gridPart->setPos(&corner, "pos00");
+    corner.m_x = width;
+    corner.m_y = height;
+    m_gridPart->setPos(&corner, "pos01");
+    corner.m_x = -width;
+    corner.m_y = -height;
+    m_gridPart->setPos(&corner, "pos02");
+    corner.m_x = width;
+    corner.m_y = -height;
+    m_gridPart->setPos(&corner, "pos03");
+    if ((int)width % 4) center.m_x = 2.0f;
+    if ((int)height % 4) center.m_y = -2.0f;
+    center.m_x += 4.0f * m_partCell.m_x;
+    center.m_y += 4.0f * m_partCell.m_y;
+    m_gridPart->setTrans(&center);
+    setPartsModel(data, unkC44D4);
+    u16 cost = 0;
+    switch (unkC44D4) {
+    case 0: cost = data->m_cost[0]; break;
+    case 1: cost = data->m_cost[1]; break;
+    case 2: cost = data->m_cost[2]; break;
+    }
+    setTotalCostBar(1, cost);
     setScaleGrid(1);
 }
+
+// The names of the grid for each size of the stage.
+Unk508 lbl_5_data_508 = { { "syou", "chu", "dai" } };
 
 // HYPOTHESIS: the parts of the grid as the stage reads them: the grid origin moves to a corner and the category
 // is folded into the id.
@@ -3750,10 +3953,10 @@ muStageEditUI::Unk110* muStageEditUI::getSettingData() {
         unk110[i].unk00 = unk7DA98[i].unk00;
         unk110[i].unk04 = unk7DA98[i].unk04;
         unk110[i].unk08 = unk7DA98[i].unk08;
-        unk110[i].unk10 = (float)halfColumns + unk7DA98[i].m_column;
-        unk110[i].unk14 = (float)halfRows - unk7DA98[i].m_row;
-        unk110[i].unk18 = unk7DA98[i].m_cells.m_x;
-        unk110[i].unk1C = unk7DA98[i].m_cells.m_y;
+        unk110[i].unk10 = (float)halfColumns + unk7DA98[i].unk10.m_x;
+        unk110[i].unk14 = (float)halfRows - unk7DA98[i].unk10.m_y;
+        unk110[i].unk18 = unk7DA98[i].unk18.m_x;
+        unk110[i].unk1C = unk7DA98[i].unk18.m_y;
         unk110[i].unk0C = unkC4758->getDataId(unk7DA98[i].unk00)->unk2B;
         object = unkBC2A8[i];
         unk110[i].unk20 = object->m_trans;
@@ -3775,457 +3978,471 @@ void muStageEditUI::setStageThumbnail(_GXTexObj* texture) {
     m_thumbnailData = GXGetTexObjData(texture);
 }
 
-// HYPOTHESIS: a model that shows a button of the controller, and the animations with a frame for each controller.
-struct muStageEditPadIcon {
-    int m_model;
-    u8 m_flags;
-};
+// The models that show a button of the controller, and the animation of each.
+Unk528 lbl_5_data_528 = { { { 10, 4 }, { 1, 4 }, { 12, 4 }, { 13, 4 }, { 14, 4 }, { 15, 4 }, { 11, 4 }, { 19, 4 } } };
 
-// Shows the buttons of the controller that answers on the models that have them.
-inline void muStageEditUI::updatePadIcons() {
-    muStageEditPadIcon icons[8] = {{10, 4}, {1, 4}, {12, 4}, {13, 4}, {14, 4}, {15, 4}, {11, 4}, {19, 4}};
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(gmGetMenuDecisionPad(), &pad);
-    for (u32 i = 0; i < 8; i++) {
-        MuObject* icon = unk7D554[icons[i].m_model];
-        if (icon == NULL) break;
-        u8 flags = icons[i].m_flags;
-        float frame = getPadIconFrame(pad);
-        if (frame >= 0.0f) icon->setFrameFlg(frame, flags);
-    }
-}
-
-// Moves the new part a step from the palette to its place on the grid. Returns 1 when it has arrived.
+// The held part flies from the palette to the grid; nonzero when it is there.
 int muStageEditUI::calcPartsPalette2Grid() {
-    if (m_partScaling) {
-        bool arrived = false;
+    if (unkC45A9) {
+        int done = 0;
         Vec3f scale;
         scale = unkBC2A8[m_settingDataNum]->getObjScale();
-        float next = scale.m_x + (m_partTargetScale.m_x - scale.m_x) / 4.0f;
-        if ((float)__fabs(m_partTargetScale.m_x - next) < 0.001f) {
-            scale.m_x = m_partTargetScale.m_x;
-            arrived = true;
+        float next = (unkC459C.m_x - scale.m_x) / 4.0f;
+        next = scale.m_x + next;
+        float distance = unkC459C.m_x - next;
+        distance = __fabs(distance);
+        if (distance < 0.001f) {
+            scale.m_x = unkC459C.m_x;
+            done = 1;
         } else {
             scale.m_x = next;
         }
-        next = scale.m_y + (m_partTargetScale.m_y - scale.m_y) / 4.0f;
-        if ((float)__fabs(m_partTargetScale.m_y - next) < 0.001f) {
-            scale.m_y = m_partTargetScale.m_y;
+        next = (unkC459C.m_y - scale.m_y) / 4.0f;
+        next = scale.m_y + next;
+        distance = unkC459C.m_y - next;
+        distance = __fabs(distance);
+        if (distance < 0.001f) {
+            scale.m_y = unkC459C.m_y;
         } else {
             scale.m_y = next;
-            arrived = false;
+            done = 0;
         }
-        next = scale.m_z + (m_partTargetScale.m_z - scale.m_z) / 4.0f;
-        if ((float)__fabs(m_partTargetScale.m_z - next) < 0.001f) {
-            scale.m_z = m_partTargetScale.m_z;
-            if (arrived) m_partScaling = false;
+        next = (unkC459C.m_z - scale.m_z) / 4.0f;
+        next = scale.m_z + next;
+        distance = unkC459C.m_z - next;
+        distance = __fabs(distance);
+        if (distance < 0.001f) {
+            scale.m_z = unkC459C.m_z;
+            if (done) unkC45A9 = false;
         } else {
             scale.m_z = next;
         }
         unkBC2A8[m_settingDataNum]->setObjScale(&scale);
     }
-    if (m_partMoving) {
-        bool arrived = false;
+    if (unkC45A8) {
+        int done = 0;
         Vec3f position;
         position = unkBC2A8[m_settingDataNum]->m_trans;
-        float next = position.m_x + (m_partTargetPos.m_x - position.m_x) / 4.0f;
-        if ((float)__fabs(m_partTargetPos.m_x - next) < 0.05f) {
-            position.m_x = m_partTargetPos.m_x;
-            arrived = true;
+        float next = (unkC4590.m_x - position.m_x) / 4.0f;
+        next = position.m_x + next;
+        float distance = unkC4590.m_x - next;
+        distance = __fabs(distance);
+        if (distance < 0.05f) {
+            position.m_x = unkC4590.m_x;
+            done = 1;
         } else {
             position.m_x = next;
         }
-        next = position.m_y + (m_partTargetPos.m_y - position.m_y) / 4.0f;
-        if ((float)__fabs(m_partTargetPos.m_y - next) < 0.05f) {
-            position.m_y = m_partTargetPos.m_y;
-            if (arrived) m_partMoving = false;
+        next = (unkC4590.m_y - position.m_y) / 4.0f;
+        next = position.m_y + next;
+        distance = unkC4590.m_y - next;
+        distance = __fabs(distance);
+        if (distance < 0.05f) {
+            position.m_y = unkC4590.m_y;
+            if (done) unkC45A8 = false;
         } else {
             position.m_y = next;
         }
         unkBC2A8[m_settingDataNum]->setTrans(&position);
     }
-    if (!m_partScaling && !m_partMoving) return 1;
+    if (!unkC45A9 && !unkC45A8) return 1;
     return 0;
 }
 
-// Moves the cursor to the cell in the middle of a part.
-inline void muStageEditUI::selectPartCell(const Unk7DA98& part, int halfColumns, int halfRows) {
-    m_gridCell = (halfRows - (int)part.m_row) * g_stageEditColumns[m_stageSize] + ((int)part.m_column + halfColumns);
-}
-
-// Shows on the button whether the change can be undone or done again.
-inline void muStageEditUI::playUndoButton(int redo) {
-    if (m_undoState != 1) {
-        if (redo) m_undoButton->changeAnimN(1, 0x11, true, false);
-        else m_undoButton->changeAnimN(0, 0x11, true, false);
-    } else {
-        if (redo) m_undoButton->changeAnimN(3, 0x11, true, false);
-        else m_undoButton->changeAnimN(2, 0x11, true, false);
-    }
-}
-
-// Undoes the last change of the grid, or does it again.
-void muStageEditUI::calcDoAction(int redo) {
+// Undoes or repeats the last action on the grid; setDoAction does it for the models.
+void muStageEditUI::calcDoAction(int pushed) {
+    u32 left;
+    u32 top;
     int halfRows = g_stageEditRows[m_stageSize] >> 1;
     int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    u32 i, j;
-    int column, row;
-    if (m_undoState == 0) {
-        g_sndSystem->playSE(static_cast<SndID>(3), -1, 0, 0, -1);
+    if (unkC4588 == Action_None) {
+        g_sndSystem->playSE((SndID)3, -1, 0, 0, -1);
         return;
     }
-    if (m_undoState == 1) g_sndSystem->playSE(static_cast<SndID>(0x1D9E), -1, 0, 0, -1);
-    else g_sndSystem->playSE(static_cast<SndID>(0x1D9F), -1, 0, 0, -1);
+    if (unkC4588 == Action_Undo) g_sndSystem->playSE((SndID)0x1D9E, -1, 0, 0, -1);
+    else g_sndSystem->playSE((SndID)0x1D9F, -1, 0, 0, -1);
     m_partDragging = true;
-    if (m_actionKind == 0) {
+    if (unkC4500 == 0) {
         m_settingDataNum--;
-        if (m_undoState == 1) {
-            for (i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-                for (row = 0; row < g_stageEditColumns[m_stageSize]; row++) {
-                    if (m_gridParts[0][i][row] == m_settingDataNum) m_gridParts[0][i][row] = -1;
-                    if (m_gridParts[1][i][row] == m_settingDataNum) m_gridParts[1][i][row] = -1;
+        if (unkC4588 == Action_Undo) {
+            for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                    if (m_settingDataNum == unk7D6A8[row][column]) unk7D6A8[row][column] = -1;
+                    if (m_settingDataNum == unk7D8A0[row][column]) unk7D8A0[row][column] = -1;
                 }
             }
-            u32 left = (float)halfColumns + m_oldPart.m_part.m_column - (float)(int)(m_oldPart.m_part.m_cells.m_x / 2.0f);
-            u32 top = (float)halfRows - (m_oldPart.m_part.m_row + (float)(int)(m_oldPart.m_part.m_cells.m_y / 2.0f));
-            for (i = 0; (float)i < m_oldPart.m_part.m_cells.m_y; i++) {
-                for (j = 0; (float)j < m_oldPart.m_part.m_cells.m_x; j++) {
-                    m_gridParts[0][top + i][left + j] = m_settingDataNum;
+            left = (float)halfColumns + unkC4504[1].unk0C.unk10.m_x - (float)(int)(unkC4504[1].unk0C.unk18.m_x / 2.0f);
+            top = (float)halfRows - (unkC4504[1].unk0C.unk10.m_y + (float)(int)(unkC4504[1].unk0C.unk18.m_y / 2.0f));
+            for (u32 row = 0; row < unkC4504[1].unk0C.unk18.m_y; ++row) {
+                for (u32 column = 0; column < unkC4504[1].unk0C.unk18.m_x; ++column) {
+                    unk7D6A8[top + row][left + column] = m_settingDataNum;
                 }
             }
-            // The second layer holds only the solid cells, without the margin of the part.
-            Vec2f cells = m_oldPart.m_part.m_cells;
-            switch (unkC4758->getDataId(m_oldPart.m_part.unk00)->unk2B) {
-            case 1:
-                cells.m_x -= 2.0f;
-                cells.m_y -= 2.0f;
-                top++;
+            Vec2f size(unkC4504[1].unk0C.unk18);
+            switch (unkC4758->getDataId(unkC4504[1].unk0C.unk00)->unk2B) {
+                case 1:
+                size.m_x -= 2.0f;
+                size.m_y -= 2.0f;
                 left++;
-                break;
-            case 2:
-                cells.m_x -= 2.0f;
-                cells.m_y -= 1.0f;
-                top++;
-                left++;
-                break;
-            case 3:
-                cells.m_y -= 2.0f;
                 top++;
                 break;
-            case 4:
-                cells.m_x -= 2.0f;
+                case 2:
+                size.m_x -= 2.0f;
+                size.m_y -= 1.0f;
+                left++;
+                top++;
+                break;
+                case 3:
+                size.m_y -= 2.0f;
+                top++;
+                break;
+                case 4:
+                size.m_x -= 2.0f;
                 left++;
                 break;
-            case 5:
-                cells.m_y -= 1.0f;
+                case 5:
+                size.m_y -= 1.0f;
                 top++;
                 break;
             }
-            for (i = 0; (float)i < cells.m_y; i++) {
-                for (j = 0; (float)j < cells.m_x; j++) {
-                    m_gridParts[1][top + i][left + j] = m_settingDataNum;
+            for (u32 row = 0; row < size.m_y; ++row) {
+                for (u32 column = 0; column < size.m_x; ++column) {
+                    unk7D8A0[top + row][left + column] = m_settingDataNum;
                 }
             }
-            m_partColumn = m_oldPart.m_part.m_column;
-            m_partRow = m_oldPart.m_part.m_row;
-            m_partCells.m_x = m_oldPart.m_part.m_cells.m_x;
-            m_partCells.m_y = m_oldPart.m_part.m_cells.m_y;
-            memcpy(&unk7DA98[m_settingDataNum], &m_oldPart.m_part, sizeof(m_oldPart.m_part));
-            selectPartCell(m_oldPart.m_part, halfColumns, halfRows);
+            m_partCell = unkC4504[1].unk0C.unk10;
+            m_partSize = unkC4504[1].unk0C.unk18;
+            memcpy(&unk7DA98[m_settingDataNum], &unkC4504[1].unk0C, sizeof(Unk7DA98));
+            m_gridCell = (halfRows - (int)unkC4504[1].unk0C.unk10.m_y) * g_stageEditColumns[m_stageSize] + ((int)unkC4504[1].unk0C.unk10.m_x + halfColumns);
         } else {
-            for (i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-                for (row = 0; row < g_stageEditColumns[m_stageSize]; row++) {
-                    if (m_gridParts[0][i][row] == m_settingDataNum) m_gridParts[0][i][row] = -1;
-                    if (m_gridParts[1][i][row] == m_settingDataNum) m_gridParts[1][i][row] = -1;
+            for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+                for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                    if (m_settingDataNum == unk7D6A8[row][column]) unk7D6A8[row][column] = -1;
+                    if (m_settingDataNum == unk7D8A0[row][column]) unk7D8A0[row][column] = -1;
                 }
             }
-            u32 left = (float)halfColumns + m_newPart.m_part.m_column - (float)(int)(m_newPart.m_part.m_cells.m_x / 2.0f);
-            u32 top = (float)halfRows - (m_newPart.m_part.m_row + (float)(int)(m_newPart.m_part.m_cells.m_y / 2.0f));
-            for (i = 0; (float)i < m_newPart.m_part.m_cells.m_y; i++) {
-                for (j = 0; (float)j < m_newPart.m_part.m_cells.m_x; j++) {
-                    m_gridParts[0][top + i][left + j] = m_settingDataNum;
+            left = (float)halfColumns + unkC4504[0].unk0C.unk10.m_x - (float)(int)(unkC4504[0].unk0C.unk18.m_x / 2.0f);
+            top = (float)halfRows - (unkC4504[0].unk0C.unk10.m_y + (float)(int)(unkC4504[0].unk0C.unk18.m_y / 2.0f));
+            for (u32 row = 0; row < unkC4504[0].unk0C.unk18.m_y; ++row) {
+                for (u32 column = 0; column < unkC4504[0].unk0C.unk18.m_x; ++column) {
+                    unk7D6A8[top + row][left + column] = m_settingDataNum;
                 }
             }
-            // The second layer holds only the solid cells, without the margin of the part.
-            Vec2f cells = m_newPart.m_part.m_cells;
-            switch (unkC4758->getDataId(m_newPart.m_part.unk00)->unk2B) {
-            case 1:
-                cells.m_x -= 2.0f;
-                cells.m_y -= 2.0f;
-                top++;
+            Vec2f size(unkC4504[0].unk0C.unk18);
+            switch (unkC4758->getDataId(unkC4504[0].unk0C.unk00)->unk2B) {
+                case 1:
+                size.m_x -= 2.0f;
+                size.m_y -= 2.0f;
                 left++;
-                break;
-            case 2:
-                cells.m_x -= 2.0f;
-                cells.m_y -= 1.0f;
-                top++;
-                left++;
-                break;
-            case 3:
-                cells.m_y -= 2.0f;
                 top++;
                 break;
-            case 4:
-                cells.m_x -= 2.0f;
+                case 2:
+                size.m_x -= 2.0f;
+                size.m_y -= 1.0f;
+                left++;
+                top++;
+                break;
+                case 3:
+                size.m_y -= 2.0f;
+                top++;
+                break;
+                case 4:
+                size.m_x -= 2.0f;
                 left++;
                 break;
-            case 5:
-                cells.m_y -= 1.0f;
+                case 5:
+                size.m_y -= 1.0f;
                 top++;
                 break;
             }
-            for (i = 0; (float)i < cells.m_y; i++) {
-                for (j = 0; (float)j < cells.m_x; j++) {
-                    m_gridParts[1][top + i][left + j] = m_settingDataNum;
+            for (u32 row = 0; row < size.m_y; ++row) {
+                for (u32 column = 0; column < size.m_x; ++column) {
+                    unk7D8A0[top + row][left + column] = m_settingDataNum;
                 }
             }
-            m_partColumn = m_newPart.m_part.m_column;
-            m_partRow = m_newPart.m_part.m_row;
-            m_partCells.m_x = m_newPart.m_part.m_cells.m_x;
-            m_partCells.m_y = m_newPart.m_part.m_cells.m_y;
-            memcpy(&unk7DA98[m_settingDataNum], &m_newPart.m_part, sizeof(m_newPart.m_part));
-            selectPartCell(m_newPart.m_part, halfColumns, halfRows);
+            m_partCell = unkC4504[0].unk0C.unk10;
+            m_partSize = unkC4504[0].unk0C.unk18;
+            memcpy(&unk7DA98[m_settingDataNum], &unkC4504[0].unk0C, sizeof(Unk7DA98));
+            m_gridCell = (halfRows - (int)unkC4504[0].unk0C.unk10.m_y) * g_stageEditColumns[m_stageSize] + ((int)unkC4504[0].unk0C.unk10.m_x + halfColumns);
         }
         m_settingDataNum++;
-        playUndoButton(redo);
-    } else if ((m_undoState == 1 && m_actionKind == 1) || (m_undoState == 2 && m_actionKind == 2)) {
-        for (i = 0; i < g_stageEditRows[m_stageSize]; i++) {
-            for (row = 0; row < g_stageEditColumns[m_stageSize]; row++) {
-                if (m_gridParts[0][i][row] == m_settingDataNum - 1) m_gridParts[0][i][row] = -1;
-                if (m_gridParts[1][i][row] == m_settingDataNum - 1) m_gridParts[1][i][row] = -1;
+        if (unkC4588 != Action_Undo) {
+            if (pushed) unk7D554[12]->changeAnimN(1, 0x11, true, false);
+            else unk7D554[12]->changeAnimN(0, 0x11, true, false);
+        } else {
+            if (pushed) unk7D554[12]->changeAnimN(3, 0x11, true, false);
+            else unk7D554[12]->changeAnimN(2, 0x11, true, false);
+        }
+    } else if ((unkC4588 == Action_Undo && unkC4500 == 1) || (unkC4588 == Action_Redo && unkC4500 == 2)) {
+        for (u32 row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+            for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+                if (m_settingDataNum - 1 == unk7D6A8[row][column]) unk7D6A8[row][column] = -1;
+                if (m_settingDataNum - 1 == unk7D8A0[row][column]) unk7D8A0[row][column] = -1;
             }
         }
-        m_partColumn = m_newPart.m_part.m_column;
-        m_partRow = m_newPart.m_part.m_row;
-        m_partCells.m_x = m_newPart.m_part.m_cells.m_x;
-        m_partCells.m_y = m_newPart.m_part.m_cells.m_y;
-        playUndoButton(redo);
-        selectPartCell(m_newPart.m_part, halfColumns, halfRows);
+        m_partCell = unkC4504[0].unk0C.unk10;
+        m_partSize = unkC4504[0].unk0C.unk18;
+        if (unkC4588 != Action_Undo) {
+            if (pushed) unk7D554[12]->changeAnimN(1, 0x11, true, false);
+            else unk7D554[12]->changeAnimN(0, 0x11, true, false);
+        } else {
+            if (pushed) unk7D554[12]->changeAnimN(3, 0x11, true, false);
+            else unk7D554[12]->changeAnimN(2, 0x11, true, false);
+        }
+        m_gridCell = (halfRows - (int)unkC4504[0].unk0C.unk10.m_y) * g_stageEditColumns[m_stageSize] + ((int)unkC4504[0].unk0C.unk10.m_x + halfColumns);
     } else {
-        m_curPartSize = m_newPart.m_part.unk04;
-        m_partColumn = m_newPart.m_part.m_column;
-        m_partRow = m_newPart.m_part.m_row;
-        m_partCells.m_x = m_newPart.m_part.m_cells.m_x;
-        m_partCells.m_y = m_newPart.m_part.m_cells.m_y;
-        m_curPartIndex = m_newPart.m_part.unk0C;
-        m_curPartVariant = m_newPart.m_part.unk08;
-        setPartsGrid(unkC4758->getDataId(m_newPart.m_part.unk00));
-        selectPartCell(m_newPart.m_part, halfColumns, halfRows);
-        playUndoButton(redo);
+        unkC44D4 = unkC4504[0].unk0C.unk04;
+        m_partCell = unkC4504[0].unk0C.unk10;
+        m_partSize = unkC4504[0].unk0C.unk18;
+        unkBC2A4 = unkC4504[0].unk0C.unk0C;
+        unkBC2A0 = unkC4504[0].unk0C.unk08;
+        setPartsGrid(unkC4758->getDataId(unkC4504[0].unk0C.unk00));
+        m_gridCell = (halfRows - (int)unkC4504[0].unk0C.unk10.m_y) * g_stageEditColumns[m_stageSize] + ((int)unkC4504[0].unk0C.unk10.m_x + halfColumns);
+        if (unkC4588 != Action_Undo) {
+            if (pushed) unk7D554[12]->changeAnimN(1, 0x11, true, false);
+            else unk7D554[12]->changeAnimN(0, 0x11, true, false);
+        } else {
+            if (pushed) unk7D554[12]->changeAnimN(3, 0x11, true, false);
+            else unk7D554[12]->changeAnimN(2, 0x11, true, false);
+        }
     }
-    column = m_gridCell % g_stageEditColumns[m_stageSize] - (g_stageEditColumns[m_stageSize] >> 1);
-    row = (g_stageEditRows[m_stageSize] >> 1) - m_gridCell / g_stageEditColumns[m_stageSize];
+    u32 rows = m_gridCell / g_stageEditColumns[m_stageSize];
+    int x = m_gridCell % g_stageEditColumns[m_stageSize] - (g_stageEditColumns[m_stageSize] >> 1);
+    int y = (g_stageEditRows[m_stageSize] >> 1) - rows;
     setScaleGrid(1);
     if (m_previousState == 4) {
-        const char* names[3] = {"syou", "chu", "dai"};
+        const char* names[3] = { "syou", "chu", "dai" };
         Vec3f scale;
-        m_grid->getAnimScale(&scale, names[m_stageSize]);
-        Vec3f translation;
+        unk7D554[2]->getAnimScale(&scale, names[m_stageSize]);
+        Vec3f grid;
         Vec3f position;
-        position.m_x = 4.0f * (float)((int)column + 1);
-        position.m_y = 4.0f * (float)((int)row - 1);
+        position.m_x = 4.0f * (x + 1);
+        position.m_y = 4.0f * (y - 1);
         position.m_z = 0.0f;
-        Vec3fScale(&position, &position, scale.m_x);
-        translation = m_grid->m_trans;
-        Vec3fAdd(&position, &position, &translation);
+        position *= scale.m_x;
+        MuObject* object = m_grid;
+        grid = object->m_trans;
+        position += grid;
         MuObject* cursor = m_gridCursor;
         cursor->setTrans(&position);
-        if (cursor->m_scnMdl->m_parent == NULL) {
-            reinterpret_cast<nw4r::g3d::ScnMdlExpand*>(m_infoModel)->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(cursor->m_scnMdl), "pos07");
-        }
-        if (setPartsPut(column + halfColumns, halfRows - row)) {
-            if (unkBC298 != 0) {
+        if (cursor->m_scnMdl->m_parent == NULL) m_groups[0]->PushBack(cursor->m_scnMdl, "pos07");
+        if (setPartsPut(x + halfColumns, halfRows - y)) {
+            if (unkBC298) {
                 m_gridPart->changeAnimN(0, 0x12, true, false);
                 unkBC298 = 0;
             }
         } else {
-            m_gridGroup->Remove(reinterpret_cast<nw4r::g3d::ScnObj*>(m_gridPart->m_scnMdl));
-            m_gridPartFrame->setFrameVisible(0.0f);
+            m_gridGroup->Remove(m_gridPart->m_scnMdl);
+            unk7D554[1]->setFrameVisible(0.0f);
         }
     }
 }
 
-// Undoes or redoes the last change of the grid.
+// Undoes the last action, or does it again.
 void muStageEditUI::setDoAction() {
-    if (m_undoState == 0) return;
-    m_partDragging = false;
-    if (m_actionKind == 0) {
-        m_settingDataNum--;
-        if (m_newPart.m_part.unk08 != m_oldPart.m_part.unk08) flipPart();
-        Unk7DA98* from = &m_newPart.m_part;
-        Unk7DA98* to = &m_oldPart.m_part;
-        if (m_undoState != 1) {
-            Unk7DA98* temp = to;
-            to = from;
-            from = temp;
+    if (unkC4588 != Action_None) {
+        m_partDragging = false;
+        if (unkC4500 == 0) {
+            m_settingDataNum--;
+            if (unkC4504[0].unk0C.unk08 != unkC4504[1].unk0C.unk08) {
+                {
+                    Vec3f position;
+                    Vec3f scale;
+                    position = unkBC2A8[m_settingDataNum]->m_trans;
+                    scale = unkBC2A8[m_settingDataNum]->getObjScale();
+                    m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+                    delete unkBC2A8[m_settingDataNum];
+                    unkBC2A8[m_settingDataNum] = NULL;
+                    unkBC29C = unkC4758->getDataId(unkBC29C)->unk30;
+                    unkBC2A0 = !unkBC2A0;
+                    unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unkBC2A0][unkBC2A4], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+                    Unk508 names = lbl_5_data_508;
+                    m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names.unk0[m_stageSize]);
+                    unkBC2A8[m_settingDataNum]->setTrans(&position);
+                    unkBC2A8[m_settingDataNum]->setObjScale(&scale);
+                }
+            }
+            Unk7DA98* to = &unkC4504[0].unk0C;
+            Unk7DA98* from = &unkC4504[1].unk0C;
+            if (unkC4588 != Action_Undo) {
+                Unk7DA98* swapped = from;
+                from = to;
+                to = swapped;
+            }
+            unkC44D4 = to->unk04;
+            while (unkC44D4 != from->unk04) {
+                changeSizeSelParts(from->unk00, 0);
+            }
+            muStageEditDataManager::Data* fromData = unkC4758->getDataId(from->unk00);
+            muStageEditDataManager::Data* toData = unkC4758->getDataId(to->unk00);
+            u16 fromCost = 0;
+            switch (from->unk04) {
+            case 0: fromCost = fromData->m_cost[0]; break;
+            case 1: fromCost = fromData->m_cost[1]; break;
+            case 2: fromCost = fromData->m_cost[2]; break;
+            }
+            u16 toCost = 0;
+            switch (to->unk04) {
+            case 0: toCost = toData->m_cost[0]; break;
+            case 1: toCost = toData->m_cost[1]; break;
+            case 2: toCost = toData->m_cost[2]; break;
+            }
+            m_totalCost += fromCost - toCost;
+            setTotalCostBar(0, 0);
+            Vec3f position = unkC4588 == Action_Undo ? unkC4504[1].unk00 : unkC4504[0].unk00;
+            unkC4588 = unkC4588 == Action_Undo ? Action_Redo : Action_Undo;
+            unkBC2A8[m_settingDataNum]->setTrans(&position);
+            m_settingDataNum++;
+        } else if ((unkC4588 == Action_Undo && unkC4500 == 1) || (unkC4588 == Action_Redo && unkC4500 == 2)) {
+            m_settingDataNum--;
+            muStageEditDataManager::Data* data = unkC4758->getDataId(unkC4504[0].unk0C.unk00);
+            if (data->unk42 <= 1) unk100--;
+            m_gridGroup->Remove(unkBC2A8[m_settingDataNum]->m_scnMdl);
+            delete unkBC2A8[m_settingDataNum];
+            unkBC2A8[m_settingDataNum] = NULL;
+            unkC4588 = unkC4588 == Action_Undo ? Action_Redo : Action_Undo;
+            u16 cost = 0;
+            switch (unkC4504[0].unk0C.unk04) {
+            case 0: cost = data->m_cost[0]; break;
+            case 1: cost = data->m_cost[1]; break;
+            case 2: cost = data->m_cost[2]; break;
+            }
+            m_totalCost -= cost;
+        } else {
+            unkBC2A8[m_settingDataNum] = MuObject::create(&unkC43A0[unkC4504[0].unk0C.unk08][unkC4504[0].unk0C.unk0C], 0x11, &unkC44C0, 0, Heaps::MenuInstance);
+            const char* names[3] = { "syou", "chu", "dai" };
+            m_gridGroup->PushBack(unkBC2A8[m_settingDataNum]->m_scnMdl, names[m_stageSize]);
+            setPartsModel(unkC4758->getDataId(unkC4504[0].unk0C.unk00), unkC4504[0].unk0C.unk04);
+            unkBC2A8[m_settingDataNum]->setTrans(&unkC4504[0].unk00);
+            unkC4588 = unkC4588 == Action_Undo ? Action_Redo : Action_Undo;
+            m_settingDataNum++;
+            if (unkC4758->getDataId(unkC4504[0].unk0C.unk00)->unk42 <= 1) unk100++;
         }
-        m_curPartSize = from->unk04;
-        while (m_curPartSize != to->unk04) changeSizeSelParts(to->unk00, 0);
-        muStageEditDataManager::Data* toData = unkC4758->getDataId(to->unk00);
-        muStageEditDataManager::Data* fromData = unkC4758->getDataId(from->unk00);
-        m_totalCost += toData->getCost(to->unk04) - fromData->getCost(from->unk04);
-        setTotalCostBar(0, 0);
-        Vec3f position = m_undoState == 1 ? m_oldPart.m_pos : m_newPart.m_pos;
-        int next = 1;
-        if (m_undoState == 1) next = 2;
-        m_undoState = next;
-        unkBC2A8[m_settingDataNum]->setTrans(&position);
-        m_settingDataNum++;
-    } else if ((m_undoState == 1 && m_actionKind == 1) || (m_undoState == 2 && m_actionKind == 2)) {
-        m_settingDataNum--;
-        muStageEditDataManager::Data* data = unkC4758->getDataId(m_newPart.m_part.unk00);
-        if (data->m_category <= muStageEditDataManager::Category_Fix) unk100--;
-        deletePartModel();
-        int next = 1;
-        if (m_undoState == 1) next = 2;
-        m_undoState = next;
-        m_totalCost -= data->getCost(m_newPart.m_part.unk04);
-    } else {
-        unkBC2A8[m_settingDataNum] = MuObject::create(&m_partModels[m_newPart.m_part.unk08][m_newPart.m_part.unk0C], 0x11, &m_partTextures, 0, Heaps::MenuInstance);
-        const char* names[3] = {"syou", "chu", "dai"};
-        m_gridGroup->PushBack(reinterpret_cast<nw4r::g3d::ScnObj*>(unkBC2A8[m_settingDataNum]->m_scnMdl), names[m_stageSize]);
-        setPartsModel(unkC4758->getDataId(m_newPart.m_part.unk00), m_newPart.m_part.unk04);
-        unkBC2A8[m_settingDataNum]->setTrans(&m_newPart.m_pos);
-        int next = 1;
-        if (m_undoState == 1) next = 2;
-        m_undoState = next;
-        m_settingDataNum++;
-        if (unkC4758->getDataId(m_newPart.m_part.unk00)->m_category <= muStageEditDataManager::Category_Fix) unk100++;
+        if (m_previousState == 1) setTotalCostBar(1, 0);
+        else setTotalCostBar(0, 0);
     }
-    if (m_previousState == 1) setTotalCostBar(1, 0);
-    else setTotalCostBar(0, 0);
 }
 
-// Finds a place to stand for each of the four fighters of a test: the highest floor with a free cell above it, in the
-// column closest to the usual one.
+// Where the four players appear: the columns with free space above a part that are the closest to the wanted ones.
 Vec2f* muStageEditUI::getCharaAppearPos() {
-    int halfColumns = g_stageEditColumns[m_stageSize] >> 1;
-    int halfRows = g_stageEditRows[m_stageSize] >> 1;
-    int wanted[4] = {-4, -1, 2, 5};
-    for (u32 i = 0; i < 4; i++) wanted[i] += halfColumns;
-    int floors[18];
-    for (u32 i = 0; i < 18; i++) floors[i] = -2;
-    for (u32 column = 0; column < g_stageEditColumns[m_stageSize]; column++) {
-        int lastFree = -1;
-        for (int row = 0; row < g_stageEditRows[m_stageSize]; row++) {
-            s16 part = m_gridParts[1][row][column];
-            if (part != -1) {
-                muStageEditDataManager::Data* data = unkC4758->getDataId(unk7DA98[part].unk00);
-                u32 category = data->m_category;
+    const u32& columns = g_stageEditColumns[m_stageSize];
+    const u32& rowCount = g_stageEditRows[m_stageSize];
+    int wanted[4] = { -4, -1, 2, 5 };
+    const int& halfColumns = columns >> 1;
+    const int& halfRows = rowCount >> 1;
+    int rows[18];
+    Vec2f positions[4];
+    u32 column; int x; u32 row; int freeRow; int found; int i; int distance;
+    for (i = 0; i < 18; ++i) rows[i] = -2;
+    for (i = 0; i < 4; ++i) wanted[i] += halfColumns;
+    for (column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+        freeRow = -1;
+        for (row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+            s16 index = unk7D8A0[row][column];
+            if (index != -1) {
+                muStageEditDataManager::Data* data = unkC4758->getDataId(unk7DA98[index].unk00);
+                u16 category = data->unk42;
                 u32 kind = data->m_id / 10;
-                if (kind == 91 || kind == 92 || kind == 93 || kind == 99) category = muStageEditDataManager::Category_Deco;
-                else if (kind == 95 || kind == 96 || kind == 97) category = muStageEditDataManager::Category_Basic;
-                if (category <= muStageEditDataManager::Category_Fix) {
-                    if (row - 1 == lastFree) {
-                        floors[column] = row - 1;
+                if (kind == 91 || kind == 92 || kind == 93 || kind == 99) {
+                    category = 4;
+                } else if (kind - 95 <= 2) {
+                    category = 0;
+                }
+                if (category <= 1) {
+                    if ((int)(row - 1) == freeRow) {
+                        rows[column] = row - 1;
                         break;
                     }
-                } else if (category == muStageEditDataManager::Category_Deco) {
-                    lastFree = row;
+                } else if (category == 4) {
+                    freeRow = row;
                 }
             } else {
-                lastFree = row;
+                freeRow = row;
             }
         }
     }
-    Vec2f places[4];
-    for (int i = 0; i < 4; i++) {
-        bool found = false;
-        int distance;
-        for (int column = 0; column < halfColumns * 2; column++) {
-            if (floors[column] != -2) {
+    for (i = 0; i < 4; ++i) {
+        found = 0;
+        for (x = 0; x < halfColumns * 2; ++x) {
+            if (rows[x] != -2) {
                 if (!found) {
-                    places[i].m_x = (float)column;
-                    places[i].m_y = (float)floors[column];
-                    distance = abs(wanted[i] - column);
-                    found = true;
-                } else if (distance > abs(wanted[i] - column)) {
-                    places[i].m_x = (float)column;
-                    places[i].m_y = (float)floors[column];
-                    distance = abs(wanted[i] - column);
+                    float y = rows[x];
+                    positions[i].m_x = x;
+                    positions[i].m_y = y;
+                    distance = abs(wanted[i] - x);
+                    found = 1;
+                } else if (distance > abs(wanted[i] - x)) {
+                    const int* cell = &rows[x];
+                    float y = *cell;
+                    positions[i].m_x = x;
+                    positions[i].m_y = y;
+                    distance = abs(wanted[i] - x);
                 }
             }
         }
-        floors[(int)places[i].m_x] = -2;
+        rows[(int)positions[i].m_x] = -2;
     }
-    for (int i = 0; i < 4; i++) {
-        m_appearPos[i].m_x = places[i].m_x - (float)halfColumns;
-        m_appearPos[i].m_y = (float)halfRows - places[i].m_y;
+    for (i = 0; i < 4; ++i) {
+        unk6D710[i].m_x = positions[i].m_x - (float)halfColumns;
+        unk6D710[i].m_y = (float)halfRows - positions[i].m_y;
     }
-    return m_appearPos;
+    return unk6D710;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_11624 {
-extern "C" {
-void* getDataId__22muStageEditDataManagerFUl(void* t, u32 key);
-extern s32 g_stageEditColumns[];
-extern s32 g_stageEditRows[];
-
-s32 fn_5_11624(u8* self) {
-    s32 r30;
-    u8* base;
-    u32 r28;
-    u32 r27;
-    s32 r26;
-    s32 r25;
-    r26 = 0;
-    r28 = 0;
-    r30 = 0;
-    while (r28 < (u32)g_stageEditColumns[*(s32*)(self + 0x7D160)]) {
-        base = self + r30;
-        r25 = -1;
-        r27 = 0;
-        while (r27 < (u32)g_stageEditRows[*(s32*)(self + 0x7D160)]) {
-            s16 s = *(s16*)(base + 0x7D8A0);
-            if (s != -1) {
-                u32 key = reinterpret_cast<u32*>(self)[(s << 3) + 0x1F6A6];
-                void* e = getDataId__22muStageEditDataManagerFUl(*(void**)(self + 0xC4758), key);
-                u32 id = *(u32*)e;
-                u16 v = *(u16*)((u8*)e + 0x42);
-                u32 q = id / 10;
-                if (q == 0x5B || q == 0x5C || q == 0x5D || q == 0x63) {
-                    v = 4;
-                } else if (q - 0x5F <= 2) {
-                    v = 0;
+// HYPOTHESIS: nonzero when at least four columns have a solid part with free space above it.
+int muStageEditUI::isStageFix() {
+    u32 column;
+    u32 row;
+    int count = 0;
+    int freeRow;
+    for (column = 0; column < g_stageEditColumns[m_stageSize]; ++column) {
+        freeRow = -1;
+        for (row = 0; row < g_stageEditRows[m_stageSize]; ++row) {
+            s16 index = unk7D8A0[row][column];
+            if (index != -1) {
+                muStageEditDataManager::Data* data = unkC4758->getDataId(unk7DA98[index].unk00);
+                u16 category = data->unk42;
+                u32 kind = data->m_id / 10;
+                if (kind == 91 || kind == 92 || kind == 93 || kind == 99) {
+                    category = 4;
+                } else if (kind - 95 <= 2) {
+                    category = 0;
                 }
-                if (v <= 1) {
-                    if ((s32)(r27 - 1) == r25) {
-                        r26++;
-                        if (r26 >= 4) return 1;
+                if (category <= 1) {
+                    if ((int)(row - 1) == freeRow) {
+                        count++;
+                        if (count >= 4) return 1;
                         break;
                     }
-                } else if (v == 4) {
-                    r25 = (s32)r27;
+                } else if (category == 4) {
+                    freeRow = row;
                 }
             } else {
-                r25 = (s32)r27;
+                freeRow = row;
             }
-            base += 0x24;
-            r27++;
         }
-        r30 += 2;
-        r28++;
     }
     return 0;
 }
-}
-}
 
-// The first selection when a stage is opened: the enabled part closest to the top of the palette.
 void muStageEditUI::setPaletteStartPos() {
-    Vec3f start(0.0f, -1.6f, 0.0f);
-    float bestDistance = 3.402823466e+38f;
+    Vec3f position(0.0f, -1.6f, 0.0f);
+    Vec3f delta;
+    u32 i;
     u32 closest = 0;
-    for (u32 i = 0; i < m_paletteCount; ++i) {
+    float best = 3.402823466e+38f;
+    for (i = 0; i < m_paletteCount; ++i) {
         if (m_paletteEnabled[i]) {
-            Vec3f delta;
+
             delta = m_palettePositions[i] + m_paletteTranslation;
-            Vec3fSub(&delta, &delta, &start);
-            float distance = getLength(delta);
-            if (bestDistance > distance) {
+            delta -= position;
+            float square = delta.m_x * delta.m_x + delta.m_y * delta.m_y + delta.m_z * delta.m_z;
+            float distance;
+            if ((float)__fabs(square) <= 1.17549435e-38f) distance = 0.0f;
+            else distance = square * rsqrtf(square);
+            if (best > distance) {
                 closest = i;
-                bestDistance = distance;
+                best = distance;
             }
         }
     }

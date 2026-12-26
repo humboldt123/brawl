@@ -487,6 +487,9 @@ public:
     void requestAnimEvent(u32 frame);
     void setScale(float scale);
     void updateLifeTime();
+    void lotCreate(itGenId genId, const Vec2f* offset);
+    using StageObject::activate;
+    void activate(itCreate* create);
 };
 static_assert(sizeof(BaseItem) == 0x3d60, "Class is wrong size!");
 
@@ -509,7 +512,11 @@ public:
     virtual void onProcessGameProc(BaseItem* item);
     virtual void onRenderPre(BaseItem* item);
     virtual void onRenderDebug(BaseItem* item);
+#ifdef IT_CUSTOMIZER_BOOL_HOOKS
+    virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
+#else
     virtual void onNotifyEventChangeStatus(BaseItem* item, int statusKind, int prevStatusKind, soStatusData* statusData, soModuleAccesser* moduleAccesser);
+#endif
 #ifdef IT_CUSTOMIZER_BOOL_HOOKS
     virtual bool onNotifyEventAnimCmd(BaseItem* item, acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3);
 #else

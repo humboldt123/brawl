@@ -82,7 +82,7 @@ void aiAct::set_id(u16 id) {
     m_input->swingChkReset(0);
 }
 
-void aiAct::set_goal_inf(AiClBlock* goal, AiClBlock* via, float x, float y) {
+void aiAct::set_goal_inf(float x, float y, AiClBlock* goal, AiClBlock* via) {
     m_goalPos.m_x = x;
     m_goalPos.m_y = y;
     if (goal != NULL) {

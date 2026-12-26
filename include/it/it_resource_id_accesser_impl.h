@@ -9,6 +9,9 @@ class soModuleAccesser;
 
 class itResourceIdAccesserImpl : public soResourceIdAccesserImpl {
     soModuleAccesser* m_moduleAccsr;
+#ifdef IT_CUSTOMIZER_BOOL_HOOKS
+public: // BaseItem::activate stores the id of the item's archive directly
+#endif
     u32 m_archiveId;
 public:
     itResourceIdAccesserImpl();

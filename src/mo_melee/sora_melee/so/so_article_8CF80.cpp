@@ -62,7 +62,7 @@ void soArticle::fn_27_8D454(u32 teamOwnerId) {
 
 soLogAttackInfo::~soLogAttackInfo() { }
 
-void soArticle::fn_27_8D5C8(u32 teamOwnerId, int actionId) {
+void soArticle::intrudeLogAttackInfo(u32 teamOwnerId, int actionId) {
     gfTask* task = gfTaskScheduler::getInstance()->getTaskById(gfTask::Category_Fighter, teamOwnerId);
     Fighter* fighter = dynamic_cast<Fighter*>(task);
     if (!fighter) {

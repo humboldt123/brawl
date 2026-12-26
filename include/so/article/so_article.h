@@ -61,11 +61,13 @@ public:
     void setNotifyArticleEventRemove(soModuleAccesser* moduleAccesser);
     void setNotifyArticleEventEject(int unk, soModuleAccesser* moduleAccesser);
 #ifdef SO_ARTICLE_LOG_UNIT
-    // The two attack log helpers still have unnamed symbols in sora_melee.
+    // This attack log helper still has an unnamed symbol in sora_melee.
     void fn_27_8D454(u32 teamOwnerId);
-    void fn_27_8D5C8(u32 teamOwnerId, int actionId);
 #elif !defined(SO_ARTICLE_LOG_HELPER_LATE)
     void updateLogAttackInfo(u32 teamOwnerId);
+#endif
+#ifndef WN_WEAPON_BUILDER // MATCH-ONLY: ahead of the virtual overload it changes the order of the weak copies in the article RELs
+    void intrudeLogAttackInfo(u32 teamOwnerId, int attackKind);
 #endif
     // TODO
 #ifdef SO_ARTICLE_DTOR_INLINE

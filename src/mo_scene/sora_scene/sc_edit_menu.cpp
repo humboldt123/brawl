@@ -13,10 +13,6 @@ extern "C" u32 fn_80014ED4(gfArchive* archive, const char* path, Heaps::HeapType
 // The archive of the editor parts.
 static gfArchive* s_archive;
 
-static inline muStageEditUI* createStageEditUI(gfArchive* archive, muStageEditUIParam* param) {
-    return new (Heaps::MenuInstance) muStageEditUI(archive, param, NULL);
-}
-
 scEditMenu* scEditMenu::create() {
     return new (Heaps::GlobalMode) scEditMenu("scEditMenu");
 }
@@ -25,15 +21,16 @@ void scEditMenu::start() {
     s_archive = new (Heaps::MenuResource) gfArchive;
     fn_80014ED4(s_archive, "/stage/melee/STGEDIT_2.ORG", Heaps::MenuResource, 0);
     s_archive->getData(static_cast<ARCNodeType>(2), 10, 0xFFFE);
+    gfArchive* const& archive = static_cast<gfArchive*>(s_archive); // MATCH-ONLY: the reference to a copy gives it the first register
     muStageEditUIParam param;
-    param.m_stageSize = 2;
-    param.m_theme = 2;
+    param.unk00 = 2;
+    param.unk04 = 2;
     param.unk08 = 0;
-    param.m_settingDataNum = 0;
-    param.m_stageName = NULL;
-    param.m_stageComment = NULL;
-    param.m_bgmId = 0x4917;
-    muStageEditUI* ui = createStageEditUI(s_archive, &param);
+    param.unk0C = 0;
+    param.unk10 = NULL;
+    param.unk14 = NULL;
+    param.unk18 = 0x4917;
+    muStageEditUI* ui = new (Heaps::MenuInstance) muStageEditUI(archive, &param, NULL);
     ui->init();
     m_ui = ui;
 }

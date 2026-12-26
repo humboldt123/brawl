@@ -3,10 +3,17 @@
 #include <gf/gf_file_io_handle.h>
 #include <types.h>
 
+#ifdef MU_ADV_SEAL_IMPL
+#include <mu/adv/mu_seal_figure_status.h>
+#endif
+
 class Vec2f;
 
 class tySealListDataManager {
 public:
+#ifdef MU_ADV_SEAL_IMPL
+    muSealFigureStatus::Seal* unk0; // the sticker menu reads the records as this type
+#else
     // HYPOTHESIS: anonymous record layout from the 0x64-byte stride and member loads.
     struct {
         u32 unk0;
@@ -21,6 +28,7 @@ public:
         u32 unk5C; // HYPOTHESIS: vertex count
         u32* unk60; // HYPOTHESIS: vertex data
     }* unk0;
+#endif
     u32* unk4; // HYPOTHESIS: "tySealVertData"
     u32* unk8; // HYPOTHESIS: "tySealVertList"
     u32 unkC;

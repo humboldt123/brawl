@@ -231,6 +231,11 @@ public:
     static int exchangeGmCharacterKind2Something(int id);
     static void startRumbleController(int controller, int rumbleStrength, int rumbleSetting);
     static int exchangeMuSelchkind2MuStockchkind(int id);
+#ifdef MU_ADV_SEAL_IMPL
+    // HYPOTHESIS: only the kind is read (the map's names end in Fiii, but the sticker menu sets one argument).
+    static int exchangeGmCharacterKindToMuCharKind(int id);
+    static bool isCharUsable(int id);
+#endif
 #ifdef MU_MENU_EXCHANGE_GM_CHARACTER_KIND
     static int exchangeMuSelchkind2GmCharacterKind(int id, int, int);
     static int exchangeGmCharacterKind2MuSelchkind(int id, int, int);

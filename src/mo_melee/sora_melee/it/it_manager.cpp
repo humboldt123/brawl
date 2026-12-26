@@ -104,12 +104,12 @@ int itManager::getItemKindArchiveRefBrresItKind(int kind, bool unk) {
     return getItemKindArchiveRefBrresItKind(ref, false);
 }
 
-u8 itManager::getItemKindArchiveGroup(int kind, u8 group) {
+int itManager::getItemKindArchiveGroup(int kind, int variation) {
     if (kind < 0 || kind >= NUM_IT_KINDS) {
         return 0;
     }
     if (getItemVariationNum(kind) > 0 && (kind == 0xF || kind == 7 || kind == 3 || kind == 10 || kind == 0x14 || kind == 0x8F)) {
-        return lbl_27_rodata_4A90[kind] + group;
+        return static_cast<u8>(lbl_27_rodata_4A90[kind] + variation);
     }
     getItemKindArchiveRefBrresItKind(kind, false);
     return lbl_27_rodata_4A90[kind];

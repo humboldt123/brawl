@@ -66,7 +66,7 @@ soPhysicsModuleImpl::~soPhysicsModuleImpl() {
     destructController();
 }
 
-void soPhysicsModuleImpl::init(void* ikData) {
+void soPhysicsModuleImpl::init(void* ikData, soArray<soPhysicsIKHandle>* handles) {
     m_ikData = ikData;
     for (int i = 0; i < m_ikHandles->size(); i++) {
         m_ikHandles->at(i).unk34 = 0.0f;

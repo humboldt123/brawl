@@ -61,17 +61,6 @@ static_assert(offsetof(stEditSaveFile, m_startPos) == 0x40, "Start position offs
 static_assert(offsetof(stEditSaveFile, m_thumbnail) == 0x470, "Thumbnail offset");
 static_assert(offsetof(stEditSaveFile, m_comment) == 0x2470, "Comment offset");
 
-// HYPOTHESIS: what the editor is created with (size, theme, ?, number of parts, name, comment, music); scEditMenu passes the same record.
-struct muStageEditUIParam {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    const char* unk10;
-    const char* unk14;
-    int unk18;
-};
-
 // HYPOTHESIS: byte 0x3E of gmPlayerInitData, whose second bit has no name there.
 struct PadFlags {
     u8 unk7 : 1;
@@ -83,9 +72,7 @@ extern IfStgeditMngr* lbl_805A0350;
 extern gfKeepFrameBuffer* lbl_805A0008;
 
 extern "C" {
-// HYPOTHESIS: the parameters of these functions; fn_5_0 is the constructor of muStageEditUI, fn_5_1123C returns the start positions.
-muStageEditUI* fn_5_0(void* self, gfArchive* archive, muStageEditUIParam* param, muStageEditUI::Unk110* parts);
-float (*fn_5_1123C(muStageEditUI* ui))[2];
+// HYPOTHESIS: the parameters of these functions.
 void fn_27_22FD24(stEdit* stage);
 void fn_27_23087C(stEdit* stage);
 void fn_8002F9E8(int, u32, u32* size, void* heap, void**, void** buffer, GXTexObj* texture);
@@ -312,7 +299,7 @@ inline void stOperatorRuleEditProtocol::startStage() {
     stage->startGimmickSE();
     stage->enableGimmickBlocks();
     // HYPOTHESIS: the original passes one more argument, a zero that stEdit::setPlayerStartRestartPos ignores.
-    stage->setPlayerStartRestartPos(fn_5_1123C(unkD4));
+    stage->setPlayerStartRestartPos(static_cast<float (*)[2]>(static_cast<void*>(unkD4->getCharaAppearPos())));
     gfCameraManager* manager = gfCameraManager::getManager();
     if (manager) {
         Vec3f pos;
@@ -376,10 +363,7 @@ void stOperatorRuleEditProtocol::processBegin() {
         param.unk18 = (u16)unkEC;
         param.unk08 = 0;
         archive = static_cast<stEdit*>(m_loaderStage->getStage())->m_fileData;
-        ui = static_cast<muStageEditUI*>(operator new(sizeof(muStageEditUI), Heaps::MenuInstance));
-        if (ui != 0) {
-            ui = fn_5_0(ui, archive, &param, parts);
-        }
+        ui = new (Heaps::MenuInstance) muStageEditUI(archive, &param, parts);
         ui->init();
         unkD4 = ui;
         stEdit* stage = static_cast<stEdit*>(g_Stage);
@@ -521,7 +505,7 @@ void stOperatorRuleEditProtocol::fn_27_2506D4() {
         }
         createStage();
         stEdit* stage = static_cast<stEdit*>(g_Stage);
-        stage->setPlayerStartRestartPos(fn_5_1123C(unkD4));
+        stage->setPlayerStartRestartPos(static_cast<float (*)[2]>(static_cast<void*>(unkD4->getCharaAppearPos())));
         CameraController::getInstance()->changeInput(CameraController::AI);
         g_cmAIController->unk94_10 = 0;
         gfCameraManager* manager = gfCameraManager::getManager();

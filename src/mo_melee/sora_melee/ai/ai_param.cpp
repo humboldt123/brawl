@@ -443,7 +443,7 @@ int chk_chr_stat__6aiStatFUli(FighterState*, unsigned int, int);
 float get_range__6aiStatFfP8aiChrIdx(FighterState*, s8*, float);
 float get_distance__6aiStatFfP8aiChrIdx(FighterState*, s8*, float);
 float get_range_floor__6aiStatFfP5Vec3f(FighterState*, Vec3f*, float);
-int chk_goto_blk__5aiMgrFP9AiClBlockP9AiClBlockifff(aiMgr*, Environment*, Environment*, int, float, float, float);
+int chk_goto_blk__5aiMgrFP9AiClBlockP9AiClBlockfffi(aiMgr*, Environment*, Environment*, float, float, float, int);
 int chkChildOptionMd__5aiMgrFi(aiMgr*, int);
 int fn_27_21E24C(Parameters*, unsigned int, s8*, s8*);
 }
@@ -502,9 +502,9 @@ extern "C" int fn_27_21E24C(
             else if (!(target->flags & 1)) {
                 float height = p->f20 * (0.2f + 0.8f * self->f6C);
                 float width = p->f24 * (0.2f + 0.8f * self->f68);
-                if (chk_goto_blk__5aiMgrFP9AiClBlockP9AiClBlockifff(
-                        g_aiMgr, self->environment, target->environment, -1,
-                        self->position.m_x, width, height))
+                if (chk_goto_blk__5aiMgrFP9AiClBlockP9AiClBlockfffi(
+                        g_aiMgr, self->environment, target->environment,
+                        self->position.m_x, width, height, -1))
                     result = 1;
             }
         }

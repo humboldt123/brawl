@@ -24,7 +24,13 @@ static_assert(sizeof(soCameraRange) == 0x14, "Class is wrong size!");
 
 struct soCameraClipSphere {
     int m_nodeId;
+#ifdef IT_ITEM_OBSERVER_CTORS // BaseItem does not construct its clip sphere
+    float m_offsetX;
+    float m_offsetY;
+    float m_offsetZ;
+#else
     Vec3f m_offset;
+#endif
     float m_radius;
 };
 static_assert(sizeof(soCameraClipSphere) == 0x14, "Class is wrong size!");

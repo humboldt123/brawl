@@ -4,6 +4,9 @@
 
 class soResourceModuleRef : public soResourceModule {
 #ifdef IT_RESOURCE_MODULE_REF_BASE
+#ifdef IT_CUSTOMIZER_BOOL_HOOKS
+    friend class BaseItem; // HYPOTHESIS: BaseItem::isUseOuterRes compares the two modules itself
+#endif
 protected:
 #endif
     soResourceModuleImpl unkC;

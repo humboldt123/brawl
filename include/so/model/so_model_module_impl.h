@@ -95,7 +95,7 @@ public:
     virtual void setUpMtxFinal();
     virtual void setUpSkinningMtx();
     virtual void clearSetUpMtx();
-#if defined(EM_ENEMY_BUILDER) || defined(FT_FIGHTER_FIELDS)
+#if defined(EM_ENEMY_BUILDER) || defined(FT_FIGHTER_FIELDS) || defined(IT_CUSTOMIZER_BOOL_HOOKS)
     // The Enemy unit passes the resource file as a plain pointer (0), the fourth argument as a 32-bit value (a u8/s8/int parameter shares the bool's li) and mdlResId as
     // 0xFFFF. HYPOTHESIS: these are the original parameter types; the other units keep the shared declaration.
     virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo,

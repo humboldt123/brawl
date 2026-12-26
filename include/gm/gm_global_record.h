@@ -789,11 +789,20 @@ struct gmAdvData {
         struct {
             char _6D0_pad[0x28];
             // HYPOTHESIS: 35 lists of 40 entries, free while the first word is 0 (sqAdventure::start clears them).
+#ifdef MU_ADV_SEAL_IMPL
+            // One sticker on a stand (the sticker menu copies the position as floats).
+            struct {
+                s32 unk0; // the id of the sticker, 0 for none
+                float m_x;
+                float m_y;
+            } unk6F8[35][40];     // 0x6F8
+#else
             struct {
                 s32 unk0;
                 s32 unk4;
                 s32 unk8;
             } unk6F8[35][40];     // 0x6F8
+#endif
         };
 #endif
     };

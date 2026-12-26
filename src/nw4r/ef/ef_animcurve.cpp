@@ -1,9 +1,24 @@
-// nw4r ef_animcurve.cpp (main.dol 0x80166EFC-0x8016B680). The U8, F32, rotation and child
-// executors are not written yet.
+// nw4r ef_animcurve.cpp (main.dol 0x80166EFC-0x8016B680).
 #include <nw4r/ef.h>
 
 namespace nw4r {
 namespace ef {
+
+// HYPOTHESIS: all key records start with a frame, a value selector and
+// interpolation flags for up to eight components.
+typedef struct {
+    u16 frame;
+    u8 flag;
+    u8 unk03;
+    u8 interpolation[8];
+} KeyPrefix;
+
+// HYPOTHESIS: the random seed is mixed one byte at a time, starting from its
+// low byte.
+typedef union {
+    u32 word;
+    u8 bytes[4];
+} CurveSeed;
 
 // Child command record (0xA bytes): an inherit setting followed by the index of
 // the child resource in the name table.
@@ -12,274 +27,1926 @@ struct AnimCurveChild {
     u16 mNameIndex;                 // at 0x8
 };
 
-// Child curves of random type select one record from the random table.
-// Random-table records follow the 16-bit count and start at 0x4.
-static AnimCurveChild* GetRandomChild(AnimCurveRandomTable* pTable, u32 index) {
-    return reinterpret_cast<AnimCurveChild*>(pTable->datas + index * sizeof(AnimCurveChild));
-}
-
-// Mixes a particle's seed, the curve's seed, a loop number and a key value into one random word.
-static inline u32 CalcCurveRandom(u16 seed, u16 curveSeed, u32 loop, u16 key) {
+// HYPOTHESIS: a key holds either its value or the index of a range record.
+typedef struct {
+    KeyPrefix key;
     union {
-        u32 w;
-        u8 b[4];
-    } random;
-
-    random.w = (loop * 0x7B929 + key * 0x371097E7) + (seed * 0x3F81F635 + curveSeed * 0x30A74193) + 0x4BF53;
-    random.b[2] ^= random.b[3];
-    random.b[1] ^= random.b[2];
-    random.b[0] ^= random.b[1];
-    return random.w;
-}
-
-void createChild(u8* pCmdList, u16 seed, AnimCurveHeader* pHeader,
-                 AnimCurveNameTable* pNameTable,
-                 AnimCurveRandomTable* pRandomTable, Particle* pParticle,
-                 u32 life) {
-    AnimCurveChild* pChild;
-
-    if (pCmdList[2] == 0) {
-        pChild = reinterpret_cast<AnimCurveChild*>(pCmdList + 0xC);
-    } else {
-        u32 random = CalcCurveRandom(seed, pHeader->randomSeed, life, *reinterpret_cast<u16*>(pCmdList + 0xC));
-
-        // HYPOTHESIS: without the random-table flag the record stays unset, as in the original.
-        if (pCmdList[2] & 2) {
-            if (pRandomTable->count == 0) {
-                return;
-            }
-            pChild = GetRandomChild(pRandomTable, (random >> 16) % pRandomTable->count);
-        }
-    }
-
-    u32 resource = pNameTable->datas[pChild->mNameIndex].work;
-    if (resource != 0) {
-        if (pChild->mInherit.type == 0) {
-            pParticle->mParticleManager->mManagerEM->mManagerEF->mManagerES
-                ->mCreationQueue.AddParticleCreation(
-                    &pChild->mInherit, pParticle,
-                    reinterpret_cast<EmitterResource*>(resource),
-                    pParticle->mCalcRemain);
-        } else {
-            pParticle->mParticleManager->mManagerEM->mManagerEF->mManagerES
-                ->mCreationQueue.AddEmitterCreation(
-                    &pChild->mInherit, pParticle,
-                    reinterpret_cast<EmitterResource*>(resource),
-                    pParticle->mCalcRemain);
-        }
-    }
-}
-
-// A texture reference as the curve data stores it
-struct AnimCurveTexture {
-    u8 wrap;       // at 0x0
-    u8 reverse;    // at 0x1, bit 0: S, bit 1: T
-    u16 nameIndex; // at 0x2
-};
-
-struct AnimCurveTextureKey {
-    enum { TYPE_FIXED = 0, TYPE_RANDOM_TABLE = (1 << 1) };
-
-    u16 frame;    // at 0x0
-    u8 valueType; // at 0x2
-    u8 unk3[9];   // at 0x3
-    union {
-        AnimCurveTexture texture; // at 0xC
-        u16 rangeIndex;           // at 0xC
+        AnimCurveChild child;
+        u16 index;
     };
-};
+} ChildKey;
 
-struct AnimCurveTextureRange {
-    enum { REVERSE_FIXED, REVERSE_RANDOM_S, REVERSE_RANDOM_T, REVERSE_RANDOM_ST };
+// HYPOTHESIS: texture values pack the wrap modes, the reverse flags and the
+// index of the texture in the name table.
+typedef struct {
+    u8 wrap;
+    u8 reverse;
+    u16 name;
+} TextureValue;
 
-    AnimCurveTexture texture; // at 0x0
-    u8 reverseMode;           // at 0x4
-};
+// HYPOTHESIS: a texture key holds either its value or the index of a range record.
+typedef struct {
+    KeyPrefix key;
+    union {
+        TextureValue texture;
+        u16 index;
+    };
+} TextureKey;
 
-// Finds the frame of the curve for a particle's age, and how many loops have passed.
-static inline void CalcCurveFrame(const AnimCurveHeader* pHeader, u32 tick, u32 life, u16* pFrame, u32* pLoop) {
-    u8 flag = pHeader->processFlag;
-    *pLoop = 0;
+// HYPOTHESIS: a random texture range also selects how the reverse flags are
+// drawn.
+typedef struct {
+    TextureValue texture;
+    u8 mode;
+    u8 unk05[3];
+} TextureRange;
 
-    if (!(flag & AnimCurveHeader::PROC_FLAG_INFLOOP) && pHeader->loopCount <= 1) {
-        if (!(flag & AnimCurveHeader::PROC_FLAG_FITTING)) {
-            if (tick >= pHeader->frameLength) {
-                *pFrame = pHeader->frameLength;
-            } else {
-                *pFrame = tick;
-            }
-        } else {
-            *pFrame = pHeader->frameLength * tick / life;
+// HYPOTHESIS: rotation ranges hold a base and an amplitude for each axis.
+typedef struct {
+    f32 ranges[3][2];
+    u8 randomSign;
+} RotationRange;
+
+void AnimCurveExecuteU8(u8* pCmdList, u8* target, u32 tick, u16 seed, u32 life) {
+    AnimCurveHeader* header = (AnimCurveHeader*)pCmdList;
+    u8 enabled = header->kindEnable;
+    int components = 8;
+    u8 mask = 0x80;
+    for (; mask; mask >>= 1, --components) {
+        if (enabled & mask) {
+            break;
         }
-    } else if (!(flag & AnimCurveHeader::PROC_FLAG_FITTING)) {
-        if (pHeader->frameLength <= 1 || !(flag & AnimCurveHeader::PROC_FLAG_TURN)) {
-            *pLoop = tick / pHeader->frameLength;
-            if (!(flag & AnimCurveHeader::PROC_FLAG_INFLOOP) && *pLoop >= pHeader->loopCount) {
-                *pLoop = static_cast<u8>(pHeader->loopCount - 1);
-                *pFrame = pHeader->frameLength;
+    }
+    if (!components) {
+        return;
+    }
+    AnimCurveKey* keys = (AnimCurveKey*)(header + 1);
+    AnimCurveRandom* ranges = (AnimCurveRandom*)((u8*)keys + header->keyTable);
+    AnimCurveRandomTable* random = (AnimCurveRandomTable*)((u8*)ranges + header->rangeTable);
+    int stride = (sizeof(KeyPrefix) + components + 1) & ~1;
+    int rangeSize = components * 2;
+    u32 loop = 0;
+    u16 frame;
+    f32 position;
+    if (header->frameLength <= 1) {
+        position = 0.0f;
+        loop = tick;
+        frame = 0;
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && header->loopCount <= 1) {
+        int span = header->frameLength - 1;
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+            frame = tick;
+            if (tick >= span) {
+                frame = span;
+            }
+            position = frame;
+        } else {
+            position = tick * ((f32)span / (life - 1));
+            if (position > span) {
+                position = span;
+            }
+            frame = (u16)position;
+        }
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+        int span = header->frameLength - 1;
+        loop = tick / span;
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+                frame = span;
+                loop = (u8)(header->loopCount - 1);
             } else {
-                *pFrame = tick - *pLoop * pHeader->frameLength;
+                frame = tick - loop * span;
+            }
+        } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+            if (header->loopCount % 2 == 0) {
+                frame = 0;
+            } else {
+                frame = (u16)span;
+            }
+            loop = (u8)(header->loopCount - 1);
+        } else if (loop % 2 == 0) {
+            frame = tick - loop * span;
+        } else {
+            frame = span * (loop + 1) - tick;
+        }
+        position = frame;
+    } else if (tick >= life - 1) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) || header->loopCount % 2 != 0) {
+            frame = (u8)(header->frameLength - 1);
+        } else {
+            frame = 0;
+        }
+        loop = (u8)(header->loopCount - 1);
+        position = frame;
+    } else {
+        int span = header->frameLength - 1;
+        f32 scale = header->loopCount * ((f32)span / (life - 1));
+        loop = (u32)(tick * scale / span);
+        position = tick * scale - loop * span;
+        if ((header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) && (loop & 1)) {
+            position = span - position;
+        }
+        frame = (u16)position;
+    }
+
+    int lo = 0;
+    int hi = keys->count - 1;
+    int mid = (lo + hi) / 2;
+    u8* data = keys->datas;
+    u16 start = ((KeyPrefix*)data)->frame;
+    u16 end;
+    bool direct = (f32)__fabs((f32)frame - position) < 1.1920928955078125e-7f;
+    if ((int)frame < start) {
+        hi = 0;
+        direct = true;
+    } else if ((int)frame == start) {
+        if (hi == 0) {
+            direct = true;
+        }
+        hi = 0;
+        if (!direct) {
+            end = ((KeyPrefix*)(data + stride))->frame;
+        }
+    } else {
+        end = ((KeyPrefix*)(data + hi * stride))->frame;
+        if ((int)end <= frame) {
+            direct = true;
+        } else {
+            u16 current = ((KeyPrefix*)(data + mid * stride))->frame;
+            while (lo < mid) {
+                if ((int)frame == current) {
+                    hi = mid;
+                    if (!direct) {
+                        start = current;
+                        end = ((KeyPrefix*)(data + (mid + 1) * stride))->frame;
+                    }
+                    goto found;
+                }
+                if ((int)current < frame) {
+                    lo = mid;
+                    start = current;
+                } else {
+                    hi = mid;
+                    end = current;
+                }
+                mid = (lo + hi) / 2;
+                current = ((KeyPrefix*)(data + mid * stride))->frame;
+            }
+            hi = lo;
+            direct = false;
+        }
+    }
+
+found:
+    KeyPrefix* leftKey = (KeyPrefix*)(data + hi * stride);
+    if (direct) {
+        if (leftKey->flag == 0) {
+            u8* values = (u8*)(leftKey + 1);
+            for (; mask; mask >>= 1) {
+                if (enabled & mask) {
+                    *target = *values++;
+                }
+                ++target;
+            }
+            return;
+        }
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        u8* left = (u8*)leftData;
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                int aValue = left[0] + left[1] * (s16)(leftSeed >> 16) / 32768;
+                left += 2;
+                if (aValue < 0) {
+                    aValue = 0;
+                }
+                if (aValue > 255) {
+                    aValue = 255;
+                }
+                u8 a = (u8)aValue;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    leftSeed = leftSeed * 0x343FD + 0x269EC3;
+                }
+                *target = a;
+            }
+            ++target;
+        }
+        return;
+    }
+
+    u32 nextLoop = loop;
+    if ((header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) &&
+        ((header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) || header->loopCount > 1)) {
+        if (!(loop & 1) && hi + 1 >= keys->count - 1 &&
+            ((header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) || loop < header->loopCount - 1)) {
+            nextLoop = loop + 1;
+        }
+        if ((loop & 1) && hi == 0 && loop != 0) {
+            ++loop;
+        }
+    }
+
+    u32 weight = (u32)(65536.0f * (position - start)) / (end - start);
+    KeyPrefix* rightKey = (KeyPrefix*)(data + (hi + 1) * stride);
+    u8* mode = leftKey->interpolation;
+    bool randomLeft = leftKey->flag != 0;
+    bool randomRight = rightKey->flag != 0;
+    if (!randomLeft && !randomRight) {
+        u8* left = (u8*)(leftKey + 1);
+        u8* right = (u8*)(rightKey + 1);
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                u8 a = *left++;
+                u8 b = *right++;
+                if (a != b) {
+                    switch (*mode & 3) {
+                    case 0:
+                        a += (weight * (b - a)) >> 16;
+                        break;
+                    case 1: {
+                        f32 t = weight / 65536.0f;
+                        if (*mode == 1) {
+                            a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                        } else {
+                            f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                            f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                            f32 value = a + t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                                t * (3.0f + (-2.0f * outSlope - inSlope))));
+                            if (value < 0.0f) {
+                                a = 0;
+                            } else if (value > 255.0f) {
+                                a = 255;
+                            } else {
+                                a = (u8)value;
+                            }
+                        }
+                        break;
+                    }
+                    case 2:
+                        break;
+                    default:
+                        a = 0;
+                        break;
+                    }
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    } else if (randomLeft && !randomRight) {
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        u8* left = (u8*)leftData;
+        u8* right = (u8*)(rightKey + 1);
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                int aValue = left[0] + left[1] * (s16)(leftSeed >> 16) / 32768;
+                left += 2;
+                if (aValue < 0) {
+                    aValue = 0;
+                }
+                if (aValue > 255) {
+                    aValue = 255;
+                }
+                u8 a = (u8)aValue;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    leftSeed = leftSeed * 0x343FD + 0x269EC3;
+                }
+                u8 b = *right++;
+                switch (*mode & 3) {
+                case 0:
+                    a += (weight * (b - a)) >> 16;
+                    break;
+                case 1: {
+                    f32 t = weight / 65536.0f;
+                    if (*mode == 1) {
+                        a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                    } else {
+                        f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 value = a + t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                            t * (3.0f + (-2.0f * outSlope - inSlope))));
+                        if (value < 0.0f) {
+                            a = 0;
+                        } else if (value > 255.0f) {
+                            a = 255;
+                        } else {
+                            a = (u8)value;
+                        }
+                    }
+                    break;
+                }
+                case 2:
+                    break;
+                default:
+                    a = 0;
+                    break;
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    } else if (!randomLeft && randomRight) {
+        u8* left = (u8*)(leftKey + 1);
+        u16 rightIndex = *(u16*)(rightKey + 1);
+        CurveSeed rightHash;
+        rightHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (nextLoop * 0x7B929 + rightIndex * 0x371097E7) + 0x4BF53;
+        rightHash.bytes[2] ^= rightHash.bytes[3];
+        rightHash.bytes[1] ^= rightHash.bytes[2];
+        rightHash.bytes[0] ^= rightHash.bytes[1];
+        u32 rightSeed = rightHash.word;
+        u8* rightData;
+        if (!(rightKey->flag & 2)) {
+            rightData = ranges->datas + rightIndex * rangeSize;
+        } else {
+            rightData = random->datas + rangeSize * ((rightSeed >> 16) % random->count);
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        u8* right = (u8*)rightData;
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                u8 a = *left++;
+                int bValue = right[0] + right[1] * (s16)(rightSeed >> 16) / 32768;
+                right += 2;
+                if (bValue < 0) {
+                    bValue = 0;
+                }
+                if (bValue > 255) {
+                    bValue = 255;
+                }
+                u8 b = (u8)bValue;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    rightSeed = rightSeed * 0x343FD + 0x269EC3;
+                }
+                switch (*mode & 3) {
+                case 0:
+                    a += (weight * (b - a)) >> 16;
+                    break;
+                case 1: {
+                    f32 t = weight / 65536.0f;
+                    if (*mode == 1) {
+                        a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                    } else {
+                        f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 value = a + t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                            t * (3.0f + (-2.0f * outSlope - inSlope))));
+                        if (value < 0.0f) {
+                            a = 0;
+                        } else if (value > 255.0f) {
+                            a = 255;
+                        } else {
+                            a = (u8)value;
+                        }
+                    }
+                    break;
+                }
+                case 2:
+                    break;
+                default:
+                    a = 0;
+                    break;
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    } else {
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        u8* left = (u8*)leftData;
+        u16 rightIndex = *(u16*)(rightKey + 1);
+        CurveSeed rightHash;
+        rightHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (nextLoop * 0x7B929 + rightIndex * 0x371097E7) + 0x4BF53;
+        rightHash.bytes[2] ^= rightHash.bytes[3];
+        rightHash.bytes[1] ^= rightHash.bytes[2];
+        rightHash.bytes[0] ^= rightHash.bytes[1];
+        u32 rightSeed = rightHash.word;
+        u8* rightData;
+        if (!(rightKey->flag & 2)) {
+            rightData = ranges->datas + rightIndex * rangeSize;
+        } else {
+            rightData = random->datas + rangeSize * ((rightSeed >> 16) % random->count);
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        u8* right = (u8*)rightData;
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                int aValue = left[0] + left[1] * (s16)(leftSeed >> 16) / 32768;
+                left += 2;
+                if (aValue < 0) {
+                    aValue = 0;
+                }
+                if (aValue > 255) {
+                    aValue = 255;
+                }
+                u8 a = (u8)aValue;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    leftSeed = leftSeed * 0x343FD + 0x269EC3;
+                }
+                int bValue = right[0] + right[1] * (s16)(rightSeed >> 16) / 32768;
+                right += 2;
+                if (bValue < 0) {
+                    bValue = 0;
+                }
+                if (bValue > 255) {
+                    bValue = 255;
+                }
+                u8 b = (u8)bValue;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    rightSeed = rightSeed * 0x343FD + 0x269EC3;
+                }
+                switch (*mode & 3) {
+                case 0:
+                    a += (weight * (b - a)) >> 16;
+                    break;
+                case 1: {
+                    f32 t = weight / 65536.0f;
+                    if (*mode == 1) {
+                        a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                    } else {
+                        f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 value = a + t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                            t * (3.0f + (-2.0f * outSlope - inSlope))));
+                        if (value < 0.0f) {
+                            a = 0;
+                        } else if (value > 255.0f) {
+                            a = 255;
+                        } else {
+                            a = (u8)value;
+                        }
+                    }
+                    break;
+                }
+                case 2:
+                    break;
+                default:
+                    a = 0;
+                    break;
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    }
+}
+
+void AnimCurveExecuteF32(u8* pCmdList, f32* target, u32 tick, u16 seed, u32 life) {
+    AnimCurveHeader* header = ResAnimCurve(pCmdList).ptr();
+    AnimCurveKey* keys = (AnimCurveKey*)(header + 1);
+    AnimCurveRandom* ranges = (AnimCurveRandom*)((u8*)keys + header->keyTable);
+    AnimCurveRandomTable* random = (AnimCurveRandomTable*)((u8*)ranges + header->rangeTable);
+    u32 loop = 0;
+    u16 frame;
+    f32 position;
+    if (header->frameLength <= 1) {
+        position = 0.0f;
+        loop = tick;
+        frame = 0;
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && header->loopCount <= 1) {
+        int span = header->frameLength - 1;
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+            frame = tick;
+            if (tick >= span) {
+                frame = span;
+            }
+            position = frame;
+        } else {
+            position = tick * ((f32)span / (life - 1));
+            if (position > span) {
+                position = span;
+            }
+            frame = (u16)position;
+        }
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+        int span = header->frameLength - 1;
+        loop = tick / span;
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+                frame = span;
+                loop = (u8)(header->loopCount - 1);
+            } else {
+                frame = tick - loop * span;
+            }
+        } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+            if (header->loopCount % 2 == 0) {
+                frame = 0;
+            } else {
+                frame = (u16)span;
+            }
+            loop = (u8)(header->loopCount - 1);
+        } else if (loop % 2 == 0) {
+            frame = tick - loop * span;
+        } else {
+            frame = span * (loop + 1) - tick;
+        }
+        position = frame;
+    } else if (tick >= life - 1) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) || header->loopCount % 2 != 0) {
+            frame = (u8)(header->frameLength - 1);
+        } else {
+            frame = 0;
+        }
+        loop = (u8)(header->loopCount - 1);
+        position = frame;
+    } else {
+        int span = header->frameLength - 1;
+        f32 scale = header->loopCount * ((f32)span / (life - 1));
+        loop = (u32)(tick * scale / span);
+        position = tick * scale - loop * span;
+        if ((header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) && (loop & 1)) {
+            position = span - position;
+        }
+        frame = (u16)position;
+    }
+
+    u8 enabled = header->kindEnable;
+    int components = 8;
+    u8 mask = 0x80;
+    for (; mask; mask >>= 1, --components) {
+        if (enabled & mask) {
+            break;
+        }
+    }
+    if (!components) {
+        return;
+    }
+    int stride = sizeof(KeyPrefix) + components * sizeof(f32);
+    int rangeSize = components * 2 * sizeof(f32);
+    int lo = 0;
+    int hi = keys->count - 1;
+    int mid = (lo + hi) / 2;
+    u8* data = keys->datas;
+    u16 start = ((KeyPrefix*)data)->frame;
+    u16 end;
+    bool direct = (f32)__fabs((f32)frame - position) < 1.1920928955078125e-7f;
+    if ((int)frame < start) {
+        hi = 0;
+        direct = true;
+    } else if ((int)frame == start) {
+        if (hi == 0) {
+            direct = true;
+        }
+        hi = 0;
+        if (!direct) {
+            end = ((KeyPrefix*)(data + stride))->frame;
+        }
+    } else {
+        end = ((KeyPrefix*)(data + hi * stride))->frame;
+        if ((int)end <= frame) {
+            direct = true;
+        } else {
+            u16 current = ((KeyPrefix*)(data + mid * stride))->frame;
+            while (lo < mid) {
+                if ((int)frame == current) {
+                    hi = mid;
+                    if (!direct) {
+                        start = current;
+                        end = ((KeyPrefix*)(data + (mid + 1) * stride))->frame;
+                    }
+                    goto found;
+                }
+                if ((int)current < frame) {
+                    lo = mid;
+                    start = current;
+                } else {
+                    hi = mid;
+                    end = current;
+                }
+                mid = (lo + hi) / 2;
+                current = ((KeyPrefix*)(data + mid * stride))->frame;
+            }
+            hi = lo;
+            direct = false;
+        }
+    }
+
+found:
+    KeyPrefix* leftKey = (KeyPrefix*)(data + hi * stride);
+    if (direct) {
+        if (leftKey->flag == 0) {
+            f32* values = (f32*)(leftKey + 1);
+            for (; mask; mask >>= 1) {
+                if (enabled & mask) {
+                    *target = *values;
+                }
+                ++values;
+                ++target;
+            }
+            return;
+        }
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        f32* left = (f32*)leftData;
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                f32 a = left[0] + left[1] * (f32)(leftSeed >> 16);
+                left += 2;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    leftSeed = leftSeed * 0x343FD + 0x269EC3;
+                }
+                *target = a;
+            }
+            ++target;
+        }
+        return;
+    }
+
+    u32 nextLoop = loop;
+    if ((header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) &&
+        ((header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) || header->loopCount > 1)) {
+        if (!(loop & 1) && hi + 1 >= keys->count - 1 &&
+            ((header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) || loop < header->loopCount - 1)) {
+            nextLoop = loop + 1;
+        }
+        if ((loop & 1) && hi == 0 && loop != 0) {
+            ++loop;
+        }
+    }
+
+    f32 t = (position - start) / (end - start);
+    KeyPrefix* rightKey = (KeyPrefix*)(data + (hi + 1) * stride);
+    u8* mode = leftKey->interpolation;
+    bool randomLeft = leftKey->flag != 0;
+    bool randomRight = rightKey->flag != 0;
+    if (!randomLeft && !randomRight) {
+        f32* left = (f32*)(leftKey + 1);
+        f32* right = (f32*)(rightKey + 1);
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                f32 a = *left++;
+                f32 b = *right++;
+                if (a != b) {
+                    switch (*mode & 3) {
+                    case 0:
+                        a += t * (b - a);
+                        break;
+                    case 1: {
+                        if (*mode == 1) {
+                            a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                        } else {
+                            f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                            f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                            a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                                t * (3.0f + (-2.0f * outSlope - inSlope))));
+                        }
+                        break;
+                    }
+                    case 2:
+                        break;
+                    default:
+                        a = 0.0f;
+                        break;
+                    }
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    } else if (randomLeft && !randomRight) {
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        f32* left = (f32*)leftData;
+        f32* right = (f32*)(rightKey + 1);
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                f32 a = left[0] + left[1] * (f32)(leftSeed >> 16);
+                left += 2;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    leftSeed = leftSeed * 0x343FD + 0x269EC3;
+                }
+                f32 b = *right++;
+                switch (*mode & 3) {
+                case 0:
+                    a += t * (b - a);
+                    break;
+                case 1: {
+                    if (*mode == 1) {
+                        a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                    } else {
+                        f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                        a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                            t * (3.0f + (-2.0f * outSlope - inSlope))));
+                    }
+                    break;
+                }
+                case 2:
+                    break;
+                default:
+                    a = 0.0f;
+                    break;
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    } else if (!randomLeft && randomRight) {
+        f32* left = (f32*)(leftKey + 1);
+        u16 rightIndex = *(u16*)(rightKey + 1);
+        CurveSeed rightHash;
+        rightHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (nextLoop * 0x7B929 + rightIndex * 0x371097E7) + 0x4BF53;
+        rightHash.bytes[2] ^= rightHash.bytes[3];
+        rightHash.bytes[1] ^= rightHash.bytes[2];
+        rightHash.bytes[0] ^= rightHash.bytes[1];
+        u32 rightSeed = rightHash.word;
+        u8* rightData;
+        if (!(rightKey->flag & 2)) {
+            rightData = ranges->datas + rightIndex * rangeSize;
+        } else {
+            rightData = random->datas + rangeSize * ((rightSeed >> 16) % random->count);
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        f32* right = (f32*)rightData;
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                f32 a = *left++;
+                f32 b = right[0] + right[1] * (f32)(rightSeed >> 16);
+                right += 2;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    rightSeed = rightSeed * 0x343FD + 0x269EC3;
+                }
+                switch (*mode & 3) {
+                case 0:
+                    a += t * (b - a);
+                    break;
+                case 1: {
+                    if (*mode == 1) {
+                        a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                    } else {
+                        f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                        a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                            t * (3.0f + (-2.0f * outSlope - inSlope))));
+                    }
+                    break;
+                }
+                case 2:
+                    break;
+                default:
+                    a = 0.0f;
+                    break;
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    } else {
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        f32* left = (f32*)leftData;
+        u16 rightIndex = *(u16*)(rightKey + 1);
+        CurveSeed rightHash;
+        rightHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (nextLoop * 0x7B929 + rightIndex * 0x371097E7) + 0x4BF53;
+        rightHash.bytes[2] ^= rightHash.bytes[3];
+        rightHash.bytes[1] ^= rightHash.bytes[2];
+        rightHash.bytes[0] ^= rightHash.bytes[1];
+        u32 rightSeed = rightHash.word;
+        u8* rightData;
+        if (!(rightKey->flag & 2)) {
+            rightData = ranges->datas + rightIndex * rangeSize;
+        } else {
+            rightData = random->datas + rangeSize * ((rightSeed >> 16) % random->count);
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        f32* right = (f32*)rightData;
+        for (; mask; mask >>= 1) {
+            if (enabled & mask) {
+                f32 a = left[0] + left[1] * (f32)(leftSeed >> 16);
+                left += 2;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    leftSeed = leftSeed * 0x343FD + 0x269EC3;
+                }
+                f32 b = right[0] + right[1] * (f32)(rightSeed >> 16);
+                right += 2;
+                if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                    rightSeed = rightSeed * 0x343FD + 0x269EC3;
+                }
+                switch (*mode & 3) {
+                case 0:
+                    a += t * (b - a);
+                    break;
+                case 1: {
+                    if (*mode == 1) {
+                        a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                    } else {
+                        f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                        a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                            t * (3.0f + (-2.0f * outSlope - inSlope))));
+                    }
+                    break;
+                }
+                case 2:
+                    break;
+                default:
+                    a = 0.0f;
+                    break;
+                }
+                *target = a;
+            }
+            ++mode;
+            ++target;
+        }
+    }
+}
+
+void AnimCurveExecuteRotate(u8* pCmdList, f32* target, u32 tick, u16 seed, u32 life) {
+    AnimCurveHeader* header = ResAnimCurve(pCmdList).ptr();
+    AnimCurveKey* keys = (AnimCurveKey*)(header + 1);
+    AnimCurveRandom* ranges = (AnimCurveRandom*)((u8*)keys + header->keyTable);
+    AnimCurveRandomTable* random = (AnimCurveRandomTable*)((u8*)ranges + header->rangeTable);
+    u32 loop = 0;
+    u16 frame;
+    f32 position;
+    if (header->frameLength <= 1) {
+        position = 0.0f;
+        loop = tick;
+        frame = 0;
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && header->loopCount <= 1) {
+        int span = header->frameLength - 1;
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+            frame = tick;
+            if (tick >= span) {
+                frame = span;
+            }
+            position = frame;
+        } else {
+            position = tick * ((f32)span / (life - 1));
+            if (position > span) {
+                position = span;
+            }
+            frame = (u16)position;
+        }
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+        int span = header->frameLength - 1;
+        loop = tick / span;
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+                frame = span;
+                loop = (u8)(header->loopCount - 1);
+            } else {
+                frame = tick - loop * span;
+            }
+        } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+            if (header->loopCount % 2 == 0) {
+                frame = 0;
+            } else {
+                frame = (u16)span;
+            }
+            loop = (u8)(header->loopCount - 1);
+        } else if (loop % 2 == 0) {
+            frame = tick - loop * span;
+        } else {
+            frame = span * (loop + 1) - tick;
+        }
+        position = frame;
+    } else if (tick >= life - 1) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) || header->loopCount % 2 != 0) {
+            frame = (u8)(header->frameLength - 1);
+        } else {
+            frame = 0;
+        }
+        loop = (u8)(header->loopCount - 1);
+        position = frame;
+    } else {
+        int span = header->frameLength - 1;
+        f32 scale = header->loopCount * ((f32)span / (life - 1));
+        loop = (u32)(tick * scale / span);
+        position = tick * scale - loop * span;
+        if ((header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) && (loop & 1)) {
+            position = span - position;
+        }
+        frame = (u16)position;
+    }
+
+    int stride = sizeof(KeyPrefix) + 3 * sizeof(f32);
+    int rangeSize = sizeof(RotationRange);
+    int lo = 0;
+    int hi = keys->count - 1;
+    int mid = (lo + hi) / 2;
+    u8* data = keys->datas;
+    u16 start = ((KeyPrefix*)data)->frame;
+    u16 end;
+    bool direct = (f32)__fabs((f32)frame - position) < 1.1920928955078125e-7f;
+    if ((int)frame < start) {
+        hi = 0;
+        direct = true;
+    } else if ((int)frame == start) {
+        if (hi == 0) {
+            direct = true;
+        }
+        hi = 0;
+        if (!direct) {
+            end = ((KeyPrefix*)(data + stride))->frame;
+        }
+    } else {
+        end = ((KeyPrefix*)(data + hi * stride))->frame;
+        if ((int)end <= frame) {
+            direct = true;
+        } else {
+            u16 current = ((KeyPrefix*)(data + mid * stride))->frame;
+            while (lo < mid) {
+                if ((int)frame == current) {
+                    hi = mid;
+                    if (!direct) {
+                        start = current;
+                        end = ((KeyPrefix*)(data + (mid + 1) * stride))->frame;
+                    }
+                    goto found;
+                }
+                if ((int)current < frame) {
+                    lo = mid;
+                    start = current;
+                } else {
+                    hi = mid;
+                    end = current;
+                }
+                mid = (lo + hi) / 2;
+                current = ((KeyPrefix*)(data + mid * stride))->frame;
+            }
+            hi = lo;
+            direct = false;
+        }
+    }
+
+found:
+    KeyPrefix* leftKey = (KeyPrefix*)(data + hi * stride);
+    if (direct) {
+        if (leftKey->flag == 0) {
+            f32* values = (f32*)(leftKey + 1);
+            target[0] = values[0];
+            target[1] = values[1];
+            target[2] = values[2];
+            return;
+        }
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        bool leftNegative = false;
+        if (((RotationRange*)leftData)->randomSign) {
+            if (!(leftSeed & 0x10000)) {
+                leftNegative = true;
+            }
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        f32* left = (f32*)leftData;
+        for (int i = 0; i < 3; ++i) {
+            f32 a = left[0] + left[1] * (f32)(leftSeed >> 16);
+            left += 2;
+            if (leftNegative) {
+                a = -a;
+            }
+            *target = a;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                leftSeed = leftSeed * 0x343FD + 0x269EC3;
+            }
+            ++target;
+        }
+        return;
+    }
+
+    u32 nextLoop = loop;
+    if ((header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) &&
+        ((header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) || header->loopCount > 1)) {
+        if (!(loop & 1) && hi + 1 >= keys->count - 1 &&
+            ((header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) || loop < header->loopCount - 1)) {
+            nextLoop = loop + 1;
+        }
+        if ((loop & 1) && hi == 0 && loop != 0) {
+            ++loop;
+        }
+    }
+
+    f32 t = (position - start) / (end - start);
+    KeyPrefix* rightKey = (KeyPrefix*)(data + (hi + 1) * stride);
+    u8* mode = leftKey->interpolation;
+    bool randomLeft = leftKey->flag != 0;
+    bool randomRight = rightKey->flag != 0;
+    if (!randomLeft && !randomRight) {
+        f32* left = (f32*)(leftKey + 1);
+        f32* right = (f32*)(rightKey + 1);
+        for (int i = 0; i < 3; ++i) {
+            f32 a = *left++;
+            f32 b = *right++;
+            if (a != b) {
+                switch (*mode & 3) {
+                case 0:
+                    a += t * (b - a);
+                    break;
+                case 1: {
+                    if (*mode == 1) {
+                        a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                    } else {
+                        f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                        f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                        a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                            t * (3.0f + (-2.0f * outSlope - inSlope))));
+                    }
+                    break;
+                }
+                case 2:
+                    break;
+                default:
+                    a = 0.0f;
+                    break;
+                }
+            }
+            *target = a;
+            ++mode;
+            ++target;
+        }
+    } else if (randomLeft && !randomRight) {
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        bool leftNegative = false;
+        if (((RotationRange*)leftData)->randomSign) {
+            if (!(leftSeed & 0x10000)) {
+                leftNegative = true;
+            }
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        f32* left = (f32*)leftData;
+        f32* right = (f32*)(rightKey + 1);
+        for (int i = 0; i < 3; ++i) {
+            f32 a = left[0] + left[1] * (f32)(leftSeed >> 16);
+            left += 2;
+            if (leftNegative) {
+                a = -a;
+            }
+            f32 b = *right++;
+            switch (*mode & 3) {
+            case 0:
+                a += t * (b - a);
+                break;
+            case 1: {
+                if (*mode == 1) {
+                    a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                } else {
+                    f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                    f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                    a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                        t * (3.0f + (-2.0f * outSlope - inSlope))));
+                }
+                break;
+            }
+            case 2:
+                break;
+            default:
+                a = 0.0f;
+                break;
+            }
+            *target = a;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                leftSeed = leftSeed * 0x343FD + 0x269EC3;
+            }
+            ++mode;
+            ++target;
+        }
+    } else if (!randomLeft && randomRight) {
+        f32* left = (f32*)(leftKey + 1);
+        u16 rightIndex = *(u16*)(rightKey + 1);
+        CurveSeed rightHash;
+        rightHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (nextLoop * 0x7B929 + rightIndex * 0x371097E7) + 0x4BF53;
+        rightHash.bytes[2] ^= rightHash.bytes[3];
+        rightHash.bytes[1] ^= rightHash.bytes[2];
+        rightHash.bytes[0] ^= rightHash.bytes[1];
+        u32 rightSeed = rightHash.word;
+        u8* rightData;
+        if (!(rightKey->flag & 2)) {
+            rightData = ranges->datas + rightIndex * rangeSize;
+        } else {
+            rightData = random->datas + rangeSize * ((rightSeed >> 16) % random->count);
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        bool rightNegative = false;
+        if (((RotationRange*)rightData)->randomSign) {
+            if (!(rightSeed & 0x10000)) {
+                rightNegative = true;
+            }
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        f32* right = (f32*)rightData;
+        for (int i = 0; i < 3; ++i) {
+            f32 a = *left++;
+            f32 b = right[0] + right[1] * (f32)(rightSeed >> 16);
+            right += 2;
+            if (rightNegative) {
+                b = -b;
+            }
+            switch (*mode & 3) {
+            case 0:
+                a += t * (b - a);
+                break;
+            case 1: {
+                if (*mode == 1) {
+                    a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                } else {
+                    f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                    f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                    a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                        t * (3.0f + (-2.0f * outSlope - inSlope))));
+                }
+                break;
+            }
+            case 2:
+                break;
+            default:
+                a = 0.0f;
+                break;
+            }
+            *target = a;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                rightSeed = rightSeed * 0x343FD + 0x269EC3;
+            }
+            ++mode;
+            ++target;
+        }
+    } else {
+        u16 leftIndex = *(u16*)(leftKey + 1);
+        CurveSeed leftHash;
+        leftHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + leftIndex * 0x371097E7) + 0x4BF53;
+        leftHash.bytes[2] ^= leftHash.bytes[3];
+        leftHash.bytes[1] ^= leftHash.bytes[2];
+        leftHash.bytes[0] ^= leftHash.bytes[1];
+        u32 leftSeed = leftHash.word;
+        u8* leftData;
+        if (!(leftKey->flag & 2)) {
+            leftData = ranges->datas + leftIndex * rangeSize;
+        } else {
+            leftData = random->datas + rangeSize * ((leftSeed >> 16) % random->count);
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        bool leftNegative = false;
+        if (((RotationRange*)leftData)->randomSign) {
+            if (!(leftSeed & 0x10000)) {
+                leftNegative = true;
+            }
+            leftSeed = leftSeed * 0x343FD + 0x269EC3;
+        }
+        f32* left = (f32*)leftData;
+        u16 rightIndex = *(u16*)(rightKey + 1);
+        CurveSeed rightHash;
+        rightHash.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (nextLoop * 0x7B929 + rightIndex * 0x371097E7) + 0x4BF53;
+        rightHash.bytes[2] ^= rightHash.bytes[3];
+        rightHash.bytes[1] ^= rightHash.bytes[2];
+        rightHash.bytes[0] ^= rightHash.bytes[1];
+        u32 rightSeed = rightHash.word;
+        u8* rightData;
+        if (!(rightKey->flag & 2)) {
+            rightData = ranges->datas + rightIndex * rangeSize;
+        } else {
+            rightData = random->datas + rangeSize * ((rightSeed >> 16) % random->count);
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        bool rightNegative = false;
+        if (((RotationRange*)rightData)->randomSign) {
+            if (!(rightSeed & 0x10000)) {
+                rightNegative = true;
+            }
+            rightSeed = rightSeed * 0x343FD + 0x269EC3;
+        }
+        f32* right = (f32*)rightData;
+        for (int i = 0; i < 3; ++i) {
+            f32 a = left[0] + left[1] * (f32)(leftSeed >> 16);
+            left += 2;
+            if (leftNegative) {
+                a = -a;
+            }
+            f32 b = right[0] + right[1] * (f32)(rightSeed >> 16);
+            right += 2;
+            if (rightNegative) {
+                b = -b;
+            }
+            switch (*mode & 3) {
+            case 0:
+                a += t * (b - a);
+                break;
+            case 1: {
+                if (*mode == 1) {
+                    a += t * (t * ((3.0f - 2.0f * t) * (b - a)));
+                } else {
+                    f32 inSlope = ((*mode >> 2) & 1) == 0 ? 0.0f : 1.5f;
+                    f32 outSlope = ((*mode >> 3) & 1) == 0 ? 0.0f : 1.5f;
+                    a += t * (b - a) * (outSlope + (t * (t * ((outSlope + inSlope) - 2.0f)) +
+                        t * (3.0f + (-2.0f * outSlope - inSlope))));
+                }
+                break;
+            }
+            case 2:
+                break;
+            default:
+                a = 0.0f;
+                break;
+            }
+            *target = a;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                leftSeed = leftSeed * 0x343FD + 0x269EC3;
+            }
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_SYNC)) {
+                rightSeed = rightSeed * 0x343FD + 0x269EC3;
+            }
+            ++mode;
+            ++target;
+        }
+    }
+}
+
+void AnimCurveExecuteTexture(u8* pCmdList, Particle* pParticle, u32 tick,
+                             u16 seed, u32 life) {
+    AnimCurveHeader* header = ResAnimCurve(pCmdList).ptr();
+    AnimCurveKey* keys = (AnimCurveKey*)(header + 1);
+    AnimCurveRandom* ranges = (AnimCurveRandom*)((u8*)keys + header->keyTable);
+    AnimCurveRandomTable* random = (AnimCurveRandomTable*)((u8*)ranges + header->rangeTable);
+    AnimCurveNameTable* names = (AnimCurveNameTable*)((u8*)random + header->randomTable);
+    u32 loop = 0;
+    u16 frame;
+    if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && header->loopCount <= 1) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+            if (tick >= header->frameLength) {
+                frame = header->frameLength;
+            } else {
+                frame = tick;
             }
         } else {
-            int length = pHeader->frameLength - 1;
-            *pLoop = tick / length;
-            if (!(flag & AnimCurveHeader::PROC_FLAG_INFLOOP) && *pLoop >= pHeader->loopCount) {
-                *pLoop = static_cast<u8>(pHeader->loopCount - 1);
-                *pFrame = static_cast<u8>(pHeader->loopCount % 2 == 0 ? 0 : length);
-            } else if (*pLoop % 2 == 0) {
-                *pFrame = tick - *pLoop * length;
+            frame = header->frameLength * tick / life;
+        }
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+        if (header->frameLength <= 1 || !(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+            loop = tick / header->frameLength;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+                frame = header->frameLength;
+                loop = (u8)(header->loopCount - 1);
             } else {
-                *pFrame = length * (*pLoop + 1) - tick;
+                frame = tick - loop * header->frameLength;
+            }
+        } else {
+            int span = header->frameLength - 1;
+            loop = tick / span;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+                if (header->loopCount % 2 == 0) {
+                frame = 0;
+            } else {
+                frame = (u8)span;
+            }
+                loop = (u8)(header->loopCount - 1);
+            } else if (loop % 2 == 0) {
+                frame = tick - loop * span;
+            } else {
+                frame = span * (loop + 1) - tick;
             }
         }
     } else if (tick >= life) {
-        if (!(flag & AnimCurveHeader::PROC_FLAG_TURN) || pHeader->loopCount % 2 != 0) {
-            *pFrame = pHeader->frameLength;
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) || header->loopCount % 2 != 0) {
+            frame = header->frameLength;
         } else {
-            *pFrame = 0;
+            frame = 0;
         }
-        *pLoop = static_cast<u8>(pHeader->loopCount - 1);
-    } else if (pHeader->frameLength <= 1 || !(flag & AnimCurveHeader::PROC_FLAG_TURN)) {
-        f32 speed = static_cast<f32>(pHeader->loopCount) *
-                    (static_cast<f32>(pHeader->frameLength) / static_cast<f32>(life));
-        *pLoop = static_cast<u32>(static_cast<f32>(tick) * speed / static_cast<f32>(pHeader->frameLength));
-        *pFrame = static_cast<f32>(tick) * speed - static_cast<f32>(*pLoop * pHeader->frameLength);
+        loop = (u8)(header->loopCount - 1);
+    } else if (header->frameLength <= 1 || !(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+        f32 scale = header->loopCount * ((f32)header->frameLength / life);
+        loop = (u32)(tick * scale / header->frameLength);
+        frame = (u16)(tick * scale - loop * header->frameLength);
     } else {
-        int length = pHeader->frameLength - 1;
-        f32 speed = (1.0f + static_cast<f32>(length) * static_cast<f32>(pHeader->loopCount)) / static_cast<f32>(life);
-        u32 time = static_cast<u32>(static_cast<f32>(tick) * speed);
-        *pLoop = time / length;
-        if (*pLoop >= pHeader->loopCount) {
-            *pLoop = static_cast<u8>(pHeader->loopCount - 1);
-            *pFrame = static_cast<u8>(pHeader->loopCount % 2 == 0 ? 0 : length);
-        } else if (*pLoop % 2 == 0) {
-            *pFrame = time - *pLoop * length;
+        int span = header->frameLength - 1;
+        f32 scale = (1.0f + (f32)span * header->loopCount) / life;
+        u32 fitted = (u32)(tick * scale);
+        loop = fitted / span;
+        if (loop >= header->loopCount) {
+            if (header->loopCount % 2 == 0) {
+                frame = 0;
+            } else {
+                frame = (u8)span;
+            }
+            loop = (u8)(header->loopCount - 1);
+        } else if (loop % 2 == 0) {
+            frame = fitted - loop * span;
         } else {
-            *pFrame = length * (*pLoop + 1) - time;
+            frame = span * (loop + 1) - fitted;
         }
     }
-}
 
-// Finds the index of the last key at or before a frame.
-template <typename TKey> static inline int FindCurveKey(const TKey* pKeys, int last, int frame) {
-    int high = last;
-    int low = 0;
-    int middle = high / 2;
-
-    if (frame < pKeys[0].frame) {
-        return 0;
-    }
-    if (pKeys[high].frame < frame) {
-        return high;
-    }
-    if (frame == pKeys[high].frame) {
-        return high;
-    }
-
-    int middleFrame = pKeys[middle].frame;
-    while (low < middle) {
-        if (frame == middleFrame) {
-            low = middle;
-        } else {
-            if (middleFrame < frame) {
-                low = middle;
-            }
-            if (middleFrame >= frame) {
-                high = middle;
-            }
-        }
-        middle = (low + high) / 2;
-        middleFrame = pKeys[middle].frame;
-    }
-    return low;
-}
-
-void AnimCurveExecuteTexture(u8* pCmdList, Particle* pParticle, u32 tick, u16 seed, u32 life) {
-    const AnimCurveHeader* pHeader = reinterpret_cast<const AnimCurveHeader*>(pCmdList);
-    const AnimCurveKey* pKeyTable = reinterpret_cast<const AnimCurveKey*>(pCmdList + sizeof(AnimCurveHeader));
-    const AnimCurveRandom* pRangeTable =
-        reinterpret_cast<const AnimCurveRandom*>(reinterpret_cast<const u8*>(pKeyTable) + pHeader->keyTable);
-    const AnimCurveRandomTable* pRandomTable =
-        reinterpret_cast<const AnimCurveRandomTable*>(reinterpret_cast<const u8*>(pRangeTable) + pHeader->rangeTable);
-    const AnimCurveNameTable* pNameTable =
-        reinterpret_cast<const AnimCurveNameTable*>(reinterpret_cast<const u8*>(pRandomTable) + pHeader->randomTable);
-
-    u16 frame;
-    u32 loop;
-    CalcCurveFrame(pHeader, tick, life, &frame, &loop);
-
-    TextureData** ppTexture;
+    TextureData** target;
     int layer;
-    switch (pHeader->kindType) {
-    case 14: {
-        ppTexture = &pParticle->mParameter.mTexture[0];
+    switch (header->kindType) {
+    case 14:
+        target = &pParticle->mParameter.mTexture[0];
         layer = 0;
         break;
-    }
-    case 15: {
-        ppTexture = &pParticle->mParameter.mTexture[1];
+    case 15:
+        target = &pParticle->mParameter.mTexture[1];
         layer = 1;
         break;
-    }
-    case 16: {
-        ppTexture = &pParticle->mParameter.mTexture[2];
+    case 16:
+        target = &pParticle->mParameter.mTexture[2];
         layer = 2;
         break;
-    }
-    default: {
+    default:
         return;
     }
+
+    TextureKey* records = (TextureKey*)keys->datas;
+    int lo = 0;
+    int hi = keys->count - 1;
+    int mid = (lo + hi) / 2;
+    if ((int)frame < records[0].key.frame) {
+        hi = 0;
+    } else if (records[hi].key.frame >= (int)frame && (int)frame != records[hi].key.frame) {
+        u16 current = records[mid].key.frame;
+        while (lo < mid) {
+            if ((int)frame == current) {
+                lo = mid;
+            } else {
+                if ((int)current < frame) {
+                    lo = mid;
+                }
+                if ((int)current >= frame) {
+                    hi = mid;
+                }
+            }
+            mid = (lo + hi) / 2;
+            current = records[mid].key.frame;
+        }
+        hi = lo;
     }
 
-    const AnimCurveTextureKey* pKeys = reinterpret_cast<const AnimCurveTextureKey*>(pKeyTable->datas);
-    const AnimCurveTextureKey* pKey = &pKeys[FindCurveKey(pKeys, pKeyTable->count - 1, frame)];
+    TextureKey* record = &records[hi];
+    u16 name;
     u8 wrap;
     u8 reverse;
-    u16 nameIndex;
-
-    if (pKey->valueType == AnimCurveTextureKey::TYPE_FIXED) {
-        nameIndex = pKey->texture.nameIndex;
-        wrap = pKey->texture.wrap;
-        reverse = pKey->texture.reverse;
+    if (record->key.flag == 0) {
+        name = record->texture.name;
+        wrap = record->texture.wrap;
+        reverse = record->texture.reverse;
     } else {
-        u16 rangeIndex = pKey->rangeIndex;
-        u32 random = CalcCurveRandom(seed, pHeader->randomSeed, loop, rangeIndex);
-
-        if (!(pKey->valueType & AnimCurveTextureKey::TYPE_RANDOM_TABLE)) {
-            const AnimCurveTextureRange* pRange =
-                reinterpret_cast<const AnimCurveTextureRange*>(pRangeTable->datas + rangeIndex * 8);
-            nameIndex = pRange->texture.nameIndex;
-            wrap = pRange->texture.wrap;
-            reverse = pRange->texture.reverse;
-
-            switch (pRange->reverseMode) {
-            case AnimCurveTextureRange::REVERSE_RANDOM_S: {
-                reverse = (reverse & 2) | ((random >> 16) & 1);
+        u16 index = record->index;
+        CurveSeed h;
+        h.word = (seed * 0x3F81F635 + header->randomSeed * 0x30A74193) +
+             (loop * 0x7B929 + index * 0x371097E7) + 0x4BF53;
+        h.bytes[2] ^= h.bytes[3];
+        h.bytes[1] ^= h.bytes[2];
+        h.bytes[0] ^= h.bytes[1];
+        if (!(record->key.flag & 2)) {
+            TextureRange* range = &((TextureRange*)ranges->datas)[index];
+            name = range->texture.name;
+            wrap = range->texture.wrap;
+            reverse = range->texture.reverse;
+            switch (range->mode) {
+            case 1:
+                reverse = (reverse & 2) | ((h.word >> 16) & 1);
                 break;
-            }
-            case AnimCurveTextureRange::REVERSE_RANDOM_T: {
-                reverse = (reverse & 1) | ((random >> 16) & 2);
+            case 2:
+                reverse = (reverse & 1) | ((h.word >> 16) & 2);
                 break;
-            }
-            case AnimCurveTextureRange::REVERSE_RANDOM_ST: {
-                reverse = (random >> 16) & 3;
+            case 3:
+                reverse = (h.word >> 16) & 3;
                 break;
-            }
             }
         } else {
-            const AnimCurveTexture* pTexture = &reinterpret_cast<const AnimCurveTexture*>(
-                pRandomTable->datas)[(random >> 16) % pRandomTable->count];
-            nameIndex = pTexture->nameIndex;
-            wrap = pTexture->wrap;
-            reverse = pTexture->reverse;
+            TextureValue* value = &((TextureValue*)random->datas)[(h.word >> 16) % random->count];
+            name = value->name;
+            wrap = value->wrap;
+            reverse = value->reverse;
+        }
+    }
+    *target = (TextureData*)names->datas[name].work;
+    pParticle->mParameter.mTextureWrap &= ~(15 << (layer * 4));
+    pParticle->mParameter.mTextureWrap |= (wrap & 15) << (layer * 4);
+    pParticle->mParameter.mTextureReverse &= ~(3 << (layer * 2));
+    pParticle->mParameter.mTextureReverse |= (reverse & 3) << (layer * 2);
+}
+
+void createChild(u8* pCmdList, u16 seed, AnimCurveHeader* header,
+                 AnimCurveNameTable* names, AnimCurveRandomTable* random,
+                 Particle* pParticle, u32 loop) {
+    ChildKey* record = (ChildKey*)pCmdList;
+    AnimCurveChild* child;
+    if (record->key.flag == 0) {
+        child = &record->child;
+    } else {
+        u16 index = record->index;
+        CurveSeed h;
+        h.word = 0x4BF53 + ((loop * 0x7B929 + index * 0x371097E7) +
+                           (seed * 0x3F81F635 + header->randomSeed * 0x30A74193));
+        h.bytes[2] ^= h.bytes[3];
+        h.bytes[1] ^= h.bytes[2];
+        h.bytes[0] ^= h.bytes[1];
+        // HYPOTHESIS: child curves only support direct or random records.
+        if (record->key.flag & 2) {
+            if (!random->count) {
+                return;
+            }
+            child = &((AnimCurveChild*)random->datas)[(h.word >> 16) % random->count];
+        }
+    }
+    EmitterResource* resource = (EmitterResource*)names->datas[child->mNameIndex].work;
+    if (resource) {
+        if (child->mInherit.type == 0) {
+            pParticle->mParticleManager->mManagerEM->mManagerEF->mManagerES
+                ->mCreationQueue.AddParticleCreation(
+                    &child->mInherit, pParticle, resource, pParticle->mCalcRemain);
+        } else {
+            pParticle->mParticleManager->mManagerEM->mManagerEF->mManagerES
+                ->mCreationQueue.AddEmitterCreation(
+                    &child->mInherit, pParticle, resource, pParticle->mCalcRemain);
+        }
+    }
+}
+
+void AnimCurveExecuteChild(u8* pCmdList, Particle* pParticle, u32 tick,
+                           u16 seed, u32 life) {
+    AnimCurveHeader* header = ResAnimCurve(pCmdList).ptr();
+    AnimCurveKey* keys = (AnimCurveKey*)(header + 1);
+    AnimCurveRandomTable* random = (AnimCurveRandomTable*)((u8*)keys + header->keyTable + header->rangeTable);
+    AnimCurveNameTable* names = (AnimCurveNameTable*)((u8*)random + header->randomTable);
+    u32 loop = 0;
+    bool lastTurn = false;
+    u16 frame;
+    if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && header->loopCount <= 1) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+            if (tick >= header->frameLength) {
+                frame = header->frameLength;
+            } else {
+                frame = tick;
+            }
+        } else {
+            frame = header->frameLength * tick / life;
+        }
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+        if (header->frameLength <= 1 || !(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+            loop = tick / header->frameLength;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+                frame = header->frameLength;
+                loop = (u8)(header->loopCount - 1);
+            } else {
+                frame = tick - loop * header->frameLength;
+            }
+        } else {
+            int span = header->frameLength - 1;
+            loop = tick / span;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && loop >= header->loopCount) {
+                if (header->loopCount % 2 == 0) {
+                    if (loop == header->loopCount && tick % span == 0) {
+                        lastTurn = true;
+                    }
+                    frame = 0;
+                } else {
+                    frame = (u8)span;
+                }
+                loop = (u8)(header->loopCount - 1);
+            } else if (loop % 2 == 0) {
+                frame = tick - loop * span;
+            } else {
+                frame = span * (loop + 1) - tick;
+            }
+        }
+    } else if (tick >= life) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) || header->loopCount % 2 != 0) {
+            frame = header->frameLength;
+        } else {
+            frame = 0;
+        }
+        loop = (u8)(header->loopCount - 1);
+    } else if (header->frameLength <= 1 || !(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+        f32 scale = header->loopCount * ((f32)header->frameLength / life);
+        loop = (u32)(tick * scale / header->frameLength);
+        frame = (u16)(tick * scale - loop * header->frameLength);
+    } else {
+        int span = header->frameLength - 1;
+        f32 scale = (1.0f + (f32)span * header->loopCount) / life;
+        u32 fitted = (u32)(tick * scale);
+        loop = fitted / span;
+        if (loop >= header->loopCount) {
+            if (header->loopCount % 2 == 0) {
+                if (tick == life - 1) {
+                    lastTurn = true;
+                }
+                frame = 0;
+            } else {
+                frame = (u8)span;
+            }
+            loop = (u8)(header->loopCount - 1);
+        } else if (loop % 2 == 0) {
+            frame = fitted - loop * span;
+        } else {
+            frame = span * (loop + 1) - fitted;
         }
     }
 
-    *ppTexture = reinterpret_cast<TextureData*>(pNameTable->datas[nameIndex].work);
-    pParticle->mParameter.mTextureWrap &= ~(0xF << (layer * 4));
-    pParticle->mParameter.mTextureWrap |= (wrap & 0xF) << (layer * 4);
-    pParticle->mParameter.mTextureReverse &= ~(3 << (layer * 2));
-    pParticle->mParameter.mTextureReverse |= (reverse & 3) << (layer * 2);
+    u32 nextLoop = 0;
+    u16 nextFrame;
+    if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && header->loopCount <= 1) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+            if ((tick + 1) >= header->frameLength) {
+                nextFrame = header->frameLength;
+            } else {
+                nextFrame = (tick + 1);
+            }
+        } else {
+            nextFrame = header->frameLength * (tick + 1) / life;
+        }
+    } else if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_FITTING)) {
+        if (header->frameLength <= 1 || !(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+            nextLoop = (tick + 1) / header->frameLength;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && nextLoop >= header->loopCount) {
+                nextFrame = header->frameLength;
+                nextLoop = (u8)(header->loopCount - 1);
+            } else {
+                nextFrame = (tick + 1) - nextLoop * header->frameLength;
+            }
+        } else {
+            int span = header->frameLength - 1;
+            nextLoop = (tick + 1) / span;
+            if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_INFLOOP) && nextLoop >= header->loopCount) {
+                if (header->loopCount % 2 == 0) {
+                    nextFrame = 0;
+                } else {
+                    nextFrame = (u8)span;
+                }
+                nextLoop = (u8)(header->loopCount - 1);
+            } else if (nextLoop % 2 == 0) {
+                nextFrame = (tick + 1) - nextLoop * span;
+            } else {
+                nextFrame = span * (nextLoop + 1) - 1 - tick;
+            }
+        }
+    } else if ((tick + 1) >= life) {
+        if (!(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) || header->loopCount % 2 != 0) {
+            nextFrame = header->frameLength;
+        } else {
+            nextFrame = 0;
+        }
+        nextLoop = (u8)(header->loopCount - 1);
+    } else if (header->frameLength <= 1 || !(header->processFlag & AnimCurveHeader::PROC_FLAG_TURN)) {
+        f32 scale = header->loopCount * ((f32)header->frameLength / life);
+        nextLoop = (u32)((tick + 1) * scale / header->frameLength);
+        nextFrame = (u16)((tick + 1) * scale - nextLoop * header->frameLength);
+    } else {
+        int span = header->frameLength - 1;
+        f32 scale = (1.0f + (f32)span * header->loopCount) / life;
+        u32 fitted = (u32)((tick + 1) * scale);
+        nextLoop = fitted / span;
+        if (nextLoop >= header->loopCount) {
+            if (header->loopCount % 2 == 0) {
+                nextFrame = 0;
+            } else {
+                nextFrame = (u8)span;
+            }
+            nextLoop = (u8)(header->loopCount - 1);
+        } else if (nextLoop % 2 == 0) {
+            nextFrame = fitted - nextLoop * span;
+        } else {
+            nextFrame = span * (nextLoop + 1) - fitted;
+        }
+    }
+
+    ChildKey* records = (ChildKey*)keys->datas;
+    if (loop == nextLoop) {
+        if (frame == nextFrame) {
+            if (!lastTurn) {
+                return;
+            }
+            nextFrame = 1;
+        }
+        if (frame < nextFrame) {
+            int lo = 0;
+            int hi = keys->count - 1;
+            int mid = (lo + hi) / 2;
+            if ((int)frame < records[0].key.frame || frame == records[0].key.frame) {
+                hi = 0;
+            } else if (records[hi].key.frame >= frame) {
+                u16 current = records[mid].key.frame;
+                while (lo < mid) {
+                    if ((int)frame == current) {
+                        hi = mid;
+                    } else {
+                        if ((int)current < frame) {
+                            lo = mid;
+                        }
+                        if ((int)current >= frame) {
+                            hi = mid;
+                        }
+                    }
+                    mid = (lo + hi) / 2;
+                    current = records[mid].key.frame;
+                }
+                hi = lo;
+            }
+            for (int i = hi; i < keys->count; ++i) {
+                ChildKey* record = &records[i];
+                if (record->key.frame < frame) {
+                    continue;
+                }
+                if (nextFrame <= record->key.frame) {
+                    break;
+                }
+                createChild((u8*)record, seed, header, names, random, pParticle, loop);
+            }
+        } else {
+            int lo = 0;
+            int hi = keys->count - 1;
+            int mid = (lo + hi) / 2;
+            if ((int)frame < records[0].key.frame) {
+                hi = 0;
+            } else if (records[hi].key.frame >= (int)frame && (int)frame != records[hi].key.frame) {
+                u16 current = records[mid].key.frame;
+                while (lo < mid) {
+                    if ((int)frame == current) {
+                        lo = mid;
+                    } else {
+                        if ((int)current < frame) {
+                            lo = mid;
+                        }
+                        if ((int)current >= frame) {
+                            hi = mid;
+                        }
+                    }
+                    mid = (lo + hi) / 2;
+                    current = records[mid].key.frame;
+                }
+                hi = lo;
+            }
+            for (int i = hi; i >= 0; --i) {
+                ChildKey* record = &records[i];
+                if (frame < record->key.frame) {
+                    continue;
+                }
+                if (record->key.frame <= nextFrame) {
+                    break;
+                }
+                createChild((u8*)record, seed, header, names, random, pParticle, loop);
+            }
+        }
+    } else if (header->processFlag & AnimCurveHeader::PROC_FLAG_TURN) {
+        // The endpoint belongs to the return pass.
+        if (!(loop & 1)) {
+            int lo = 0;
+            int hi = keys->count - 1;
+            int mid = (lo + hi) / 2;
+            if ((int)frame < records[0].key.frame || frame == records[0].key.frame) {
+                hi = 0;
+            } else if (records[hi].key.frame >= frame) {
+                u16 current = records[mid].key.frame;
+                while (lo < mid) {
+                    if ((int)frame == current) {
+                        hi = mid;
+                    } else {
+                        if ((int)current < frame) {
+                            lo = mid;
+                        }
+                        if ((int)current >= frame) {
+                            hi = mid;
+                        }
+                    }
+                    mid = (lo + hi) / 2;
+                    current = records[mid].key.frame;
+                }
+                hi = lo;
+            }
+            for (int i = hi; i < keys->count; ++i) {
+                ChildKey* record = &records[i];
+                if (record->key.frame < frame) {
+                    continue;
+                }
+                if (record->key.frame == header->frameLength - 1) {
+                    break;
+                }
+                createChild((u8*)record, seed, header, names, random, pParticle, loop);
+            }
+        } else {
+            int lo = 0;
+            int hi = keys->count - 1;
+            int mid = (lo + hi) / 2;
+            if ((int)frame < records[0].key.frame) {
+                hi = 0;
+            } else if (records[hi].key.frame >= (int)frame && (int)frame != records[hi].key.frame) {
+                u16 current = records[mid].key.frame;
+                while (lo < mid) {
+                    if ((int)frame == current) {
+                        lo = mid;
+                    } else {
+                        if ((int)current < frame) {
+                            lo = mid;
+                        }
+                        if ((int)current >= frame) {
+                            hi = mid;
+                        }
+                    }
+                    mid = (lo + hi) / 2;
+                    current = records[mid].key.frame;
+                }
+                hi = lo;
+            }
+            for (int i = hi; i >= 0; --i) {
+                ChildKey* record = &records[i];
+                if (frame < record->key.frame) {
+                    continue;
+                }
+                if (record->key.frame == 0) {
+                    break;
+                }
+                createChild((u8*)record, seed, header, names, random, pParticle, loop);
+            }
+        }
+        for (u32 pass = loop + 1; pass < nextLoop; ++pass) {
+            if (!(loop & 1)) {
+                for (int i = 0; i < keys->count; ++i) {
+                    ChildKey* record = &records[i];
+                    if (record->key.frame == header->frameLength - 1) {
+                        break;
+                    }
+                    createChild((u8*)record, seed, header, names, random, pParticle, loop);
+                }
+            } else {
+                for (int i = keys->count - 1; i >= 0; --i) {
+                    ChildKey* record = &records[i];
+                    if (record->key.frame == 0) {
+                        break;
+                    }
+                    createChild((u8*)record, seed, header, names, random, pParticle, loop);
+                }
+            }
+        }
+        if (!(nextLoop & 1)) {
+            for (int i = 0; i < keys->count; ++i) {
+                ChildKey* record = &records[i];
+                if (nextFrame <= record->key.frame) {
+                    break;
+                }
+                createChild((u8*)record, seed, header, names, random, pParticle, loop);
+            }
+        } else {
+            for (int i = keys->count - 1; i >= 0; --i) {
+                ChildKey* record = &records[i];
+                if (record->key.frame <= nextFrame) {
+                    break;
+                }
+                createChild((u8*)record, seed, header, names, random, pParticle, loop);
+            }
+        }
+    } else {
+        int lo = 0;
+        int hi = keys->count - 1;
+        int mid = (lo + hi) / 2;
+        if ((int)frame < records[0].key.frame || frame == records[0].key.frame) {
+            hi = 0;
+        } else if (records[hi].key.frame >= frame) {
+            u16 current = records[mid].key.frame;
+            while (lo < mid) {
+                if ((int)frame == current) {
+                    hi = mid;
+                } else {
+                    if ((int)current < frame) {
+                        lo = mid;
+                    }
+                    if ((int)current >= frame) {
+                        hi = mid;
+                    }
+                }
+                mid = (lo + hi) / 2;
+                current = records[mid].key.frame;
+            }
+            hi = lo;
+        }
+        for (int i = hi; i < keys->count; ++i) {
+            ChildKey* record = &records[i];
+            if (record->key.frame < frame) {
+                continue;
+            }
+            createChild((u8*)record, seed, header, names, random, pParticle, loop);
+        }
+        for (u32 pass = loop + 1; pass < nextLoop; ++pass) {
+            for (int i = 0; i < keys->count; ++i) {
+                ChildKey* record = &records[i];
+                createChild((u8*)record, seed, header, names, random, pParticle, loop);
+            }
+        }
+        for (int i = 0; i < keys->count; ++i) {
+            ChildKey* record = &records[i];
+            if (nextFrame <= record->key.frame) {
+                break;
+            }
+            createChild((u8*)record, seed, header, names, random, pParticle, loop);
+        }
+    }
 }
 
 } // namespace ef

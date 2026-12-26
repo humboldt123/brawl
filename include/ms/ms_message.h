@@ -44,6 +44,7 @@ public:
     static u32 utf16to8(char* dst, const wchar_t* src);
     static int writeTagClear(char* dst);
     static char* fullToHalf(char* dst, const char* src);
+    static int halfToFull(char* dst, const char* src);
     // Adds count letters of src (from letter skip on) at the end of dst.
     static bool appendSubstr(char* dst, const char* src, int skip, int count);
     static void getPrintIndexData(void* msgbin, u32 index, char** outStr, u32* outLen);
