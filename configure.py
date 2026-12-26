@@ -5749,7 +5749,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/so/catch/so_catch_module_impl.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/capture/so_capture_module_impl.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_module_accesser.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/so/shake/so_shake_module_simple.cpp"),
+            Object(Matching, "mo_melee/sora_melee/so/shake/so_shake_module_simple.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/shake/so_shake_module_impl.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/turn/so_turn_module_impl.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/link/so_link_module_impl.cpp"),
