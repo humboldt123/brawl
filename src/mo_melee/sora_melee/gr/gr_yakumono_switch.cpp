@@ -49,7 +49,7 @@ void grYakumonoSwitch::setSimpleEffectVisibleProduction() {
     static u32 visibleProductionIndex = 4;
     SimpleEffectData simpleEffectData;
     createSimpleEffectData(&simpleEffectData, 0x1030023, "effect_locator");
-    createEffectVisibleProductionForExcel(&simpleEffectData, &visibleProductionIndex, m_visibleProductions);
+    createEffectVisibleProductionForExcel(&simpleEffectData, visibleProductionIndex, m_visibleProductions);
 }
 
 void grYakumonoSwitch::setInitializeFlag() {

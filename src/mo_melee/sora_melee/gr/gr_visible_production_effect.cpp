@@ -39,7 +39,7 @@ public:
 };
 // HYPOTHESIS: this is the unit's create. The class form (new with the header's constructor) drops the store of the base
 // vtable that the original keeps, so the function stays spelled out here.
-extern "C" Object_vptr_0* create__25grVisibleProductionEffectFP9grGimmickPQ29grGimmick16SimpleEffectData(int arg0, const Input* arg1) {
+extern "C" Object_vptr_0* create__25grVisibleProductionEffectFP9grGimmickPCQ29grGimmick16SimpleEffectData(int arg0, const Input* arg1) {
  Object_vptr_0* obj=(Object_vptr_0*)__nw__FUlQ25Heaps8HeapType(0x48,15);
  if(obj) {
   *(void**)obj=__vt__19grVisibleProduction;

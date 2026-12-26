@@ -6,13 +6,11 @@
 #include <gr/gr_gimmick_motion_path.h>
 #include <so/event/so_gimmick_event_presenter.h>
 #include <sora_adv_stage/st_adventure2.h>
-#include <gr/gr_adventure_motion_ground.h>
+#include <sora_adv_stage/gr_adventure_effect_info.h>
 #include <st/st_trigger.h>
 #include <sora_adv_stage/gr_adventure_gimmick_id.h> // the unit's static initializer builds the two id tables
 
 extern stAdventure2* lbl_40_bss_15C;
-
-extern "C" const char lbl_27_data_56D70[]; // "effect_locator" (gr_adventure_motion_ground's string)
 
 // gfTask::addChild, inline in this unit (as in gr_adventure_ringlift.cpp).
 static inline void catapultAddChild(gfTask* parent, gfTask* child) {
@@ -41,22 +39,6 @@ static inline void catapultSetSoundEffect(grGimmick* gimmick, u32 index, int id,
     gimmick->m_soundEffects[index].m_nodeIndex = 0;
     gimmick->m_soundEffects[index].m_endFrame = 0;
     gimmick->m_soundEffects[index].m_offsetPos = offset;
-}
-
-// The motion grounds' effect record copy (gr_adventure_motion_ground.cpp's setEffectInfo).
-static inline void catapultSetEffectInfo(grGimmick* gimmick, u32 index, grAdventureMotionGroundSEData* data, Vec2f offset = Vec2f(0.0f, 0.0f), float scale = 1.0f) {
-    if (data->m_id > 0) {
-        gimmick->m_effects[index].m_id = data->m_id;
-        gimmick->m_effects[index].m_repeatFrame = data->m_repeatFrame;
-        if (data->m_nodeIndex == 0) {
-            gimmick->m_effects[index].m_nodeIndex = gimmick->getNodeIndex(0, lbl_27_data_56D70);
-        } else {
-            gimmick->m_effects[index].m_nodeIndex = data->m_nodeIndex;
-        }
-        gimmick->m_effects[index].m_endFrame = data->m_endFrame;
-        gimmick->m_effects[index].m_offsetPos = offset;
-        gimmick->m_effects[index].m_scale = scale;
-    }
 }
 
 grGimmickCatapult* grGimmickCatapult::create(short mdlIndex, const char* taskName) {
@@ -116,8 +98,8 @@ void grGimmickCatapult::processFixPosition() {
         break;
     case 4:
         m_state = 5;
-        m_360 = -1;
-        m_364 = -1;
+        m_fighterTaskIds[0] = -1;
+        m_fighterTaskIds[1] = -1;
         startGimmickSE(3);
         break;
     case 5:
@@ -164,9 +146,8 @@ void grGimmickCatapult::startup(gfArchive* archive, u32 unk1, gfSceneRoot::Layer
     setPos(&pos);
     rot = m_motionPath->getRot();
     setRot(&rot);
-    // m_352 holds the node indices of the two fighter positions (presentFighterPosEvent reads them).
-    reinterpret_cast<u32*>(m_352)[0] = getNodeIndex(0, "FighterPos_01");
-    reinterpret_cast<u32*>(m_352)[1] = getNodeIndex(0, "FighterPos_02");
+    m_fighterNodeIndices[0] = getNodeIndex(0, "FighterPos_01");
+    m_fighterNodeIndices[1] = getNodeIndex(0, "FighterPos_02");
     createSoundWork(4, 1);
     // HYPOTHESIS: 0 the start, 1 the move, 3 the return sound (startGimmickSE(1) / (3) in processFixPosition).
     catapultSetSoundEffect(this, 0, 0x225F);
@@ -175,7 +156,7 @@ void grGimmickCatapult::startup(gfArchive* archive, u32 unk1, gfSceneRoot::Layer
     grAdventureMotionGroundSEData* moveEffect = catapultMoveEffect(m_catapultData);
     if (moveEffect->m_id > 0) {
         m_motionPath->createMotionPathEffectWork();
-        catapultSetEffectInfo(m_motionPath, 3, catapultMoveEffect(m_catapultData));
+        setEffectInfo(m_motionPath, 3, catapultMoveEffect(m_catapultData));
     }
 }
 
@@ -184,8 +165,8 @@ void grGimmickCatapult::onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskI
     int sendID = eventInfo->m_sendID;
     if (kind == Gimmick::Event_Exit) {
         for (int i = 0; i < 2; i++) {
-            if (sendID == (&m_360)[i]) {
-                (&m_360)[i] = -1;
+            if (sendID == m_fighterTaskIds[i]) {
+                m_fighterTaskIds[i] = -1;
             }
         }
         return;
@@ -200,11 +181,11 @@ void grGimmickCatapult::onGimmickEvent(soGimmickEventArgs* eventInfo, int* taskI
         }
         int index;
         for (index = 0; index < 2; index++) {
-            if ((&m_360)[index] == -1) {
+            if (m_fighterTaskIds[index] == -1) {
                 break;
             }
         }
-        (&m_360)[index] = sendID;
+        m_fighterTaskIds[index] = sendID;
         if (g_Stage->isAdventureStage()) {
             if (lbl_40_bss_15C != NULL && !m_catapultData->m_useNoHelperWarp && getPlayerNumber(taskId) == 0) {
                 lbl_40_bss_15C->helperStarWarp(true);
@@ -222,11 +203,11 @@ struct grGimmickCatapultPosArgs : soGimmickCatapultEventArgs {
 // The positions of the fighters on the catapult follow their nodes.
 void grGimmickCatapult::presentFighterPosEvent() {
     grGimmickCatapultPosArgs args;
-    nw4r::math::MTX34 mtxStorage; // MATCH-ONLY: Matrix's own constructor would run (and be called) here
+    Matrix nodeMtx(true);
     for (int i = 0; i < 2; i++) {
-        if ((&m_360)[i] != -1) {
-            getNodeMatrix(static_cast<Matrix*>(&mtxStorage), 0, (&m_360)[i - 2]);
-            Vec3f nodePos = static_cast<Matrix*>(&mtxStorage)->getTranslation();
+        if (m_fighterTaskIds[i] != -1) {
+            getNodeMatrix(&nodeMtx, 0, m_fighterNodeIndices[i]);
+            Vec3f nodePos = nodeMtx.getTranslation();
             args.m_pos.m_x = nodePos.m_x;
             args.m_pos.m_y = nodePos.m_y;
             if (m_catapultData->m_isFaceLeft == 0) {
@@ -235,7 +216,7 @@ void grGimmickCatapult::presentFighterPosEvent() {
             if (m_catapultData->m_isFaceLeft == 1) {
                 args.m_lr = -1.0f;
             }
-            m_yakumono->presentEventGimmick(&args, (&m_360)[i]);
+            m_yakumono->presentEventGimmick(&args, m_fighterTaskIds[i]);
         }
     }
 }

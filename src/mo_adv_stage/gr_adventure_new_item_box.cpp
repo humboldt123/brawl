@@ -245,7 +245,7 @@ void grAdventureNewItemBox::startup(gfArchive* data, u32 unk1, gfSceneRoot::Laye
     } else {
         createSimpleEffectData(&simpleEffectData, 0x1030028, "effect_locator");
     }
-    createEffectVisibleProductionForExcel(&simpleEffectData, &visibleProductionIndex, m_visibleProductions);
+    createEffectVisibleProductionForExcel(&simpleEffectData, visibleProductionIndex, m_visibleProductions);
     createEffectWork(1);
     if (!m_isHeart) {
         setBlockEffect(this, 0, 0x1030027);

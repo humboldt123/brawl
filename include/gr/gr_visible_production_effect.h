@@ -17,10 +17,10 @@ public:
     float m_frame;        // 0x40
     bool m_started;       // 0x44
 
-    grVisibleProductionEffect(grGimmick* ground, grGimmick::SimpleEffectData* data) : m_ground(ground), m_effectId(data->m_id), m_startFrame(data->m_repeatFrame), m_pos(Vec3f(0.0f, 0.0f, 0.0f)), m_frame(0.0f), m_started(false) {
+    grVisibleProductionEffect(grGimmick* ground, const grGimmick::SimpleEffectData* data) : m_ground(ground), m_effectId(data->m_id), m_startFrame(data->m_repeatFrame), m_pos(Vec3f(0.0f, 0.0f, 0.0f)), m_frame(0.0f), m_started(false) {
         initialize();
     }
-    static grVisibleProductionEffect* create(grGimmick* ground, grGimmick::SimpleEffectData* data);
+    static grVisibleProductionEffect* create(grGimmick* ground, const grGimmick::SimpleEffectData* data);
     virtual void initialize();
     virtual void remove();
     virtual void productFlowStandby();
