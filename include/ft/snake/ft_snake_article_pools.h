@@ -55,6 +55,9 @@ public:
 #include <wn/snake/wn_snake_c4_switch.h>
 #include <wn/snake/wn_snake_mine.h>
 #define WN_SNAKE_NIKITA_LAUNCHER_TU // the fighter owns the launcher, so its module storage is spelled out here too
+#define WN_ARTICLE_POOL_LAZY_HIERARCHY soInstancePoolLineHierarchy // as F.L.U.D.D.'s pool in Mario's unit
+#define WN_ARTICLE_POOL_LAZY_SUB_DTORS_INLINE
+#define WN_ARTICLE_POOL_LAZY_LIST_SIZE 2
 #include <wn/snake/wn_snake_nikita.h>
 #include <wn/snake/wn_snake_cypher.h>
 #define WN_SNAKE_C4_MINE_BUILDERS // natively the charge and the mine share one search and one camera builder teardown

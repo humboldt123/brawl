@@ -748,6 +748,9 @@ wnArticleHolder<wnSimple>::wnArticleHolder(soModuleAccesser* acc) : soInstancePo
 
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 
+// The launcher's last missile pool (its teardown is expanded into the launcher's; written here, after the C4's teardown).
+inline soInstancePoolSub<soInstancePoolInfo<wnSnakeNikitaMissile, 1, wnInstanceHolder, soIntToType<0> >, wnSnakeNikitaKindInfo>::~soInstancePoolSub() { }
+
 // The native ownership chain calls these destructors out of line.
 #pragma dont_inline on
 template <class W>

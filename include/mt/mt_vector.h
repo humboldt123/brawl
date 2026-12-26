@@ -363,7 +363,25 @@ public:
         ;
 #ifdef MT_VEC3F_UNARY_MINUS
     // Opt-in: the negated vector. Snake's Nikita launcher calls this weak paired-single copy (__mi__5Vec3fCFv).
-    Vec3f operator-() const;
+    friend void Vec3fNegate(register Vec3f* pOut, register const Vec3f* v) {
+        register f32 xy, z;
+
+        // clang-format off
+        asm {
+            psq_l  xy, Vec3f.m_x(v), 0, 0
+            psq_l  z, Vec3f.m_z(v), 1, 0
+            ps_neg xy, xy
+            ps_neg z, z
+            psq_st xy, Vec3f.m_x(pOut), 0, 0
+            psq_st z, Vec3f.m_z(pOut), 1, 0
+        }
+        // clang-format on
+    }
+    Vec3f operator-() const __attribute__((never_inline)) {
+        Vec3f result;
+        Vec3fNegate(&result, this);
+        return result;
+    }
 #endif
 
 #ifdef MATCHING
@@ -766,20 +784,6 @@ public:
     void slerp(const Vec3f* v, Vec3f* out, float t) const;
 };
 static_assert(sizeof(Vec3f) == 12, "Class is wrong size!");
-
-#ifdef MT_VEC3F_UNARY_MINUS
-// BYTES: written in paired-single asm (both halves negated with ps_neg), as the native weak copy is.
-inline asm Vec3f Vec3f::operator-() const {
-    nofralloc
-    psq_l f1, 0x0(r4), 0, 0
-    psq_l f0, 0x8(r4), 1, 0
-    ps_neg f1, f1
-    ps_neg f0, f0
-    psq_st f1, 0x0(r3), 0, 0
-    psq_st f0, 0x8(r3), 1, 0
-    blr
-}
-#endif
 
 // Native Wario Utility callers identify these member operators and hidden returns.
 // HYPOTHESIS: source const qualifiers retain the established declarations.
