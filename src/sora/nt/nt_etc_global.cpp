@@ -10,7 +10,7 @@ static inline nteGlobalDataLayout* getData() {
 }
 
 static inline nteGlobalUnk38* getUnk38() {
-    return *reinterpret_cast<nteGlobalUnk38**>(reinterpret_cast<u8*>(g_GameGlobal) + 0x38);
+    return reinterpret_cast<nteGlobalUnk38*>(g_GameGlobal->unk38);
 }
 
 // HYPOTHESIS: local names modelled on the map's setWatch_*/setDeliv_*; only their inlined
@@ -186,7 +186,11 @@ void nteGlobal::setCollectionLifetime(u8 lifetime) {
 }
 
 s64 nteGlobal::getNWCSendDate() {
-    return getU64(getData()->m_nwcSendDate);
+    nteGlobalDataLayout* data = getData();
+    return ((u64)data->m_nwcSendDate[0] << 56) + ((u64)data->m_nwcSendDate[1] << 48) +
+           ((u64)data->m_nwcSendDate[2] << 40) + ((u64)data->m_nwcSendDate[3] << 32) +
+           ((u64)data->m_nwcSendDate[4] << 24) + ((u64)data->m_nwcSendDate[5] << 16) +
+           ((u64)data->m_nwcSendDate[6] << 8) + (u64)data->m_nwcSendDate[7];
 }
 
 u32 nteGlobal::getNWCSendSize() {
