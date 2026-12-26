@@ -623,7 +623,7 @@ extern "C" unsigned int allocateCollision__11soCollisionFUlbUl(void*, int, unsig
 extern "C" void* getCollision__11soCollisionCFUlUl(void*, int, int);
 extern "C" void resetStatus__21soCollisionAttackPartFv(Elem*);
 extern "C" void set__21soCollisionAttackPartFP12newCollision(Elem*, void*);
-extern "C" void fn_27_38C08(Elem*, void*, void*, float);
+extern "C" void initPos__21soCollisionAttackPartFP13soModelModuleP12newCollisionf(Elem*, void*, void*, float);
 extern "C" void fn_27_39EF4(soCollisionAttackModuleImpl* self, int index, int arg, Data* data) {
  void* result;
  if (allocateCollision__11soCollisionFUlbUl(self->work, index, data->tail[3] >> 31, arg) == 1) {
@@ -652,7 +652,7 @@ extern "C" void fn_27_39EF4(soCollisionAttackModuleImpl* self, int index, int ar
  if (((self->flags >> 27) & 1) == 1) {
   Inner* inner = self->context->inner; void* value = inner->value;
   Elem* e2 = ((Object_extra*)self->array)->slot1(index, inner);
-  fn_27_38C08(e2, value, result, self->value);
+  initPos__21soCollisionAttackPartFP13soModelModuleP12newCollisionf(e2, value, result, self->value);
  }
 }
 }
@@ -940,7 +940,7 @@ extern "C" void fn_27_3B1A8(void* self, void* vec1, s32 index, void* vec2, float
                 val2 = *(s32*)((unsigned char*)p2 + 4);
                 void* res = getCollision__11soCollisionCFUlUl(base + 0x68, j, *(s32*)(item + 0x88), p2);
                 float amount = *(float*)(base + 0x60);
-                u32 r = ((soCollisionAttackPart*)item)->update(amount, (soModuleAccesser*)val2, (soCollisionShieldPartUnit*)res,
+                u32 r = ((soCollisionAttackPart*)item)->update(amount, (soModelModule*)val2, (newCollision*)res,
                                                                *(s32*)(base + 0x88), 0, NULL, NULL);
                 if (r == 1)
                     flag = 1;

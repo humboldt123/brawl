@@ -62,7 +62,9 @@ static_assert(sizeof(ftKineticEnergyStop) == 0x3C, "Stopping energy extent");
 
 class ftKineticEnergyDamage : public ftKineticEnergyStop {
 public:
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) && !defined(FT_LINK_ORDER)
+    // FT_LINK_ORDER (opt-in): no constructor of its own. BYTES, link order: a constructor body in the
+    // class requests the normal energies' virtuals while the header is parsed, ahead of the fighter's own classes.
     ftKineticEnergyDamage() { }
 #endif
 #ifdef FT_MODULE_BUILDER

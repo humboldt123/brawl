@@ -22,7 +22,53 @@ template <class T> bool stAreaManager::search(T* areas, u32 areaId, u32* index) 
     return false;
 }
 
+stAreaManager::stAreaManager() : gfTask("stAreaManager", Category_None, 1, 0xD, true) {
+    m_windAreas = NULL;
+    m_beltAreas = NULL;
+    m_waterAreas = NULL;
+    m_size = 0;
+}
+
 stAreaManager::~stAreaManager() { }
+
+void stAreaManager::initMng(u32 size) {
+    if (m_size != 0) {
+        m_size = 0;
+        if (m_windAreas) {
+            delete[] m_windAreas;
+        }
+        if (m_beltAreas) {
+            delete[] m_beltAreas;
+        }
+        if (m_waterAreas) {
+            delete[] m_waterAreas;
+        }
+        if (m_hitPointEffectAreas) {
+            delete[] m_hitPointEffectAreas;
+        }
+        m_windAreas = nullptr;
+        m_beltAreas = nullptr;
+        m_waterAreas = nullptr;
+        m_hitPointEffectAreas = nullptr;
+    }
+    m_size = size;
+    m_windAreas = new (Heaps::StageInstance) stMovementAreaInfoData[size];
+    m_beltAreas = new (Heaps::StageInstance) stMovementAreaInfoData[size];
+    m_waterAreas = new (Heaps::StageInstance) stWaterAreaInfoData[size];
+    m_hitPointEffectAreas = new (Heaps::StageInstance) stHitPointEffectAreaInfoData[size];
+    for (u32 i = 0; i < m_size; i++) {
+        m_windAreas[i].m_areaId = 0;
+    }
+    for (u32 i = 0; i < m_size; i++) {
+        m_beltAreas[i].m_areaId = 0;
+    }
+    for (u32 i = 0; i < m_size; i++) {
+        m_waterAreas[i].m_areaId = 0;
+    }
+    for (u32 i = 0; i < m_size; i++) {
+        m_hitPointEffectAreas[i].m_areaId = 0;
+    }
+}
 
 void stAreaManager::eraseAll() {
     for (u32 i = 0; i < m_size; i++) {
@@ -162,85 +208,6 @@ bool stAreaManager::getHitPointEffect(u32 areaId, stHitPointEffectData* data) {
     return false;
 }
 
-void stAreaManager::setValidTriggerfromAreaID(u32 unused, u32 areaId) {
-    if (g_stTriggerMng) {
-        g_stTriggerMng->setValidfromAreaID(areaId);
-    }
-}
-
-// TODO: clean up, give variables real names
-namespace jj_22A914 {
-
-extern "C" {
-extern const char lbl_27_data_4A818[];
-extern const char lbl_27_data_4A828[];
-
-gfTask* __ct__6gfTaskFPCcQ26gfTask8Categoryiib(
-    gfTask*, const char*, gfTask::Category, int, int, bool);
-}
-
-struct SoraTaskOwner {
-    char pad[0x3C];
-    const char* name;
-    u32 unk40;
-    u32 unk44;
-    u32 unk48;
-    char pad2[0x4];
-    u32 unk50;
-};
-
-extern "C" SoraTaskOwner* __ct__13stAreaManagerFv(SoraTaskOwner* self) {
-    __ct__6gfTaskFPCcQ26gfTask8Categoryiib(
-        reinterpret_cast<gfTask*>(self), lbl_27_data_4A818,
-        static_cast<gfTask::Category>(0), 1, 0x0D, true);
-    self->unk40 = 0;
-    self->name = lbl_27_data_4A828;
-    self->unk44 = 0;
-    self->unk48 = 0;
-    self->unk50 = 0;
-    return self;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_22A9D4 {
-
-struct Data36 { u32 value; char pad[0x20]; };
-struct Data20 { u32 value; char pad[0x10]; };
-struct Data16 { u32 value; char pad[0x0C]; };
-struct Obj {
-    char pad[0x40];
-    Data36* a;
-    Data36* b;
-    Data20* c;
-    Data16* d;
-    u32 count;
-};
-
-extern "C" void initMng__13stAreaManagerFUl(Obj* self, int count) {
-    if (self->count != 0) {
-        self->count = 0;
-        if (self->a) delete[] self->a;
-        if (self->b) delete[] self->b;
-        if (self->c) delete[] self->c;
-        if (self->d) delete[] self->d;
-        self->a = 0;
-        self->b = 0;
-        self->c = 0;
-        self->d = 0;
-    }
-    self->count = count;
-    self->a = new (Heaps::StageInstance) Data36[count];
-    self->b = new (Heaps::StageInstance) Data36[count];
-    self->c = new (Heaps::StageInstance) Data20[count];
-    self->d = new (Heaps::StageInstance) Data16[count];
-    for (u32 i = 0; i < self->count; ++i) self->a[i].value = 0;
-    for (u32 i = 0; i < self->count; ++i) self->b[i].value = 0;
-    for (u32 i = 0; i < self->count; ++i) self->c[i].value = 0;
-    for (u32 i = 0; i < self->count; ++i) self->d[i].value = 0;
-}
-}
-
 // TODO: clean up, give variables real names
 namespace jj_22B4C8 {
 typedef unsigned char u8;
@@ -259,7 +226,6 @@ struct TriggerParam {
     s16 unk10;
 };
 
-extern void* g_stTriggerMng;
 extern "C" void checkGimmickInfofromAreaID__12stTriggerMngFUlP20stTriggerGimmickInfo(void* p, void* q);
 
 extern "C" void fn_27_22B4C8(void* a, void* b, TriggerParam* p) {
@@ -276,32 +242,29 @@ extern "C" void fn_27_22B4C8(void* a, void* b, TriggerParam* p) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_22B520 {
-struct Source {
-    unsigned char pad0[0x40];
-    unsigned int value40;
-    unsigned char pad44[0xC];
-    unsigned int value50;
-};
+void stAreaManager::setValidTriggerfromAreaID(u32 unused, u32 areaId) {
+    if (g_stTriggerMng) {
+        g_stTriggerMng->setValidfromAreaID(areaId);
+    }
+}
 
-struct Destination {
-    unsigned char pad0[0x7C];
-    unsigned int value7C;
-    unsigned int value80;
+// The end of phInterface (ph/ph_Interface.h has these words as unk79).
+// HYPOTHESIS: the wind areas that the physics world pushes its bodies with, and their number.
+struct phInterfaceWindView {
+    u8 unk0[0x7C];
+    stMovementAreaInfoData* m_windAreas; // 0x7C
+    u32 m_windAreaNum;                   // 0x80
 
-    void set(unsigned int a, unsigned int b) {
-        value7C = a;
-        value80 = b;
+    void setWindAreas(stMovementAreaInfoData* areas, u32 num) {
+        m_windAreas = areas;
+        m_windAreaNum = num;
     }
 };
 
-extern "C" Destination* lbl_8049DEC8;
+extern phInterfaceWindView* lbl_8049DEC8;
 
-extern "C" void fn_27_22B520(Source* source) {
-    if (lbl_8049DEC8) {
-        lbl_8049DEC8->set(source->value40, source->value50);
+void stAreaManager::processBegin() {
+    if (lbl_8049DEC8 != NULL) {
+        lbl_8049DEC8->setWindAreas(m_windAreas, m_size);
     }
 }
-}
-

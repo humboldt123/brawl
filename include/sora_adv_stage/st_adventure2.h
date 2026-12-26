@@ -31,6 +31,7 @@ struct grGimmickEffectData;
 struct grGimmickQuakeData;
 struct grAdventureSimpleStepJump;
 struct stVersusDropItemParamCommon;
+struct grAdventureFighterData;
 
 // HYPOTHESIS: BGM table entry read by getBgmID / getBgmVolume / getBgmPlayOffsetFrame.
 struct stAdventure2BgmEntry {
@@ -44,7 +45,14 @@ static_assert(sizeof(stAdventure2BgmEntry) == 0x10, "Class is wrong size!");
 // HYPOTHESIS: parameter block at stAdventure2 + 0x1C0.
 struct stAdventure2TargetWeightData {
     u8 _0[0x8];
-    float m_weights[1]; // 0x8
+    float m_weights[6];                // 0x8
+    float m_blownCorrectDamage;        // 0x20 cmAdventureController::setBlownCorrectDamage
+    float m_24;                        // 0x24
+    u8 m_28;                           // 0x28
+    u8 _29[3];
+    u16 m_2C;                          // 0x2C
+    u16 m_2E;                          // 0x2E
+    float m_rateOfFlyTimeToDamage;     // 0x30 cmAdventureController::setRateOfFlyTimeToDamage
 };
 
 struct stAdventure2StageParam {
@@ -76,7 +84,7 @@ struct stAdventure2StageParam {
     float m_maxZ;                // 0x78
     float m_pokeTrainerPosZ;       // 0x7C
     u8 m_gimmickDamageScale[15];   // 0x80
-    u8 _8F[0xF];
+    u8 m_attackRate[15];           // 0x8F per difficulty level, handed to loadStageAttackData
     u8 m_enemyCreatorScale[15];    // 0x9E
     u8 _AD[0x33];
     u8 m_versusDropItemGroup[15];  // 0xE0
@@ -128,12 +136,12 @@ public:
     stDataMultiContainer* m_targetWeightContainer; // 0x1C4 HYPOTHESIS: holds m_targetWeightData (clearHeap frees both together)
     // HYPOTHESIS: a record whose float table at +8 goes to cmAdventureController::setTargetWeightTable.
     stAdventure2TargetWeightData* m_targetWeightData; // 0x1C8
-    stDataMultiContainer* m_bgmContainer;    // 0x1CC HYPOTHESIS: holds m_bgmTable (clearHeap frees both together)
+    stDataContainer* m_bgmContainer;         // 0x1CC an stDataSimpleContainer; HYPOTHESIS: holds m_bgmTable (clearHeap frees both together)
     stAdventure2BgmEntry* m_bgmTable;        // 0x1D0
     u32 m_bgmCount;                          // 0x1D4
     stDataContainer* m_destroyBossParamContainer; // 0x1D8
     void* m_destroyBossParams;               // 0x1DC HYPOTHESIS: cleared with m_destroyBossParamContainer
-    u8 _1E0[0x4];
+    u32 m_destroyBossParamCount;             // 0x1E0
     stDataMultiContainer* m_versusDropItemContainer; // 0x1E4
     stVersusDropItemParamCommon** m_versusDropItems; // 0x1E8
     u32 m_versusDropItemCount;               // 0x1EC
@@ -273,6 +281,8 @@ public:
     int getAttackFighterNo(u32 taskId);
     void notifyEntryDoor();
     void initForGameMode();
+    void initializeAdventure();
+    int findFighterFromGimmickData(grAdventureFighterData* data, u32 index);
     void initStagePositionData();
     void entryGimmick();
     void setPauseCameraParam();
@@ -284,7 +294,8 @@ public:
     void clearHeap(bool keepManagers);
     void setGimmick(stDataMultiContainer* container);
     void initAdventureDropItemParameterCommon(gfArchive* archive);
-    void applyAdventureJumpTable(void* data, int size);
+    // MATCH-ONLY: initializeAdventure calls it out of line; our copy would be auto-inlined there.
+    void applyAdventureJumpTable(void* data, int size) __attribute__((never_inline));
     void unResistCameraSubjectOnPositionCenter();
     void notifyScrollLockStart();
     void notifyScrollLockEnd();

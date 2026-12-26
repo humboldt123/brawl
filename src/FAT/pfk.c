@@ -28,7 +28,7 @@ int fn_803EC27C(u32* context) {
 }
 
 // TODO: clean up, give variables real names
-s32 fn_803EC2F8(PFK_SEMAPHORE_INFO* info) {
+s32 pfk_create_semaphore(PFK_SEMAPHORE_INFO* info) {
     s32 count;
     OSSemaphore* sem;
 

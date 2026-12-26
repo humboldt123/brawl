@@ -184,40 +184,7 @@ public:
     static void checkClearSpeed(soKineticEnergy* energy);
 };
 
-// HYPOTHESIS: the energy attribute mask as seen by the mediator (signed 16 bit, user destructor).
-struct soKineticAttributeMask {
-    s16 m_mask;
-    soKineticAttributeMask(s16 mask) : m_mask(mask) { }
-    ~soKineticAttributeMask() { }
-};
-
-template <typename Transactor>
-class soKineticUpdateEnergyHolderHelper {
-public:
-    typedef Transactor TransactorType;
-    soKineticAttributeMask m_flag;
-    soKineticUpdateEnergyHolderHelper(soKineticAttributeMask flag) : m_flag(flag) { }
-};
-
-// Interface of the mediator (vtable at the start of soKineticMediatorImpl); there is no virtual destructor.
-class soKineticMediator {
-public:
-    virtual void changeKinetic(int mode, soModuleAccesser* acc) = 0;
-    virtual void updateEnergy(soModuleAccesser* acc) = 0;
-    virtual void updateEnergy1(soModuleAccesser* acc, soKineticAttributeMask flag) = 0;
-    virtual void updateEnergy2(soArray<soKineticEnergy**>* energies, soModuleAccesser* acc) = 0;
-#ifdef FT_KINETIC_MEDIATOR_POST_UPDATE
-    // Captain Falcon's mediator forwards this slot to its transactor together with the module accesser it receives.
-    // HYPOTHESIS: every mediator takes the accesser here; the empty ones give no evidence and keep the old spelling.
-    virtual void postUpdateEnergy(soModuleAccesser* acc) = 0;
-#else
-    virtual void postUpdateEnergy() = 0;
-#endif
-    virtual void addSpeed(void* speed, soModuleAccesser* acc) = 0;
-    virtual void addSpeedOutside(int type, void* speed, soModuleAccesser* acc) = 0;
-    virtual void notifyEventChangeStatus(void* a, void* b, const void* c, void* d) = 0;
-    virtual int getMediateNum() = 0;
-};
+#include <ft/builder/ft_kinetic_mediator.h>
 
 // ---- instance pool machinery ---------------------------------------------------------------------------
 // soLineInvertHierarchy<TypeList, soInstancePool, soInstancePoolRoot, Next, Index>: one soInstancePool per type list
@@ -371,6 +338,18 @@ public:
 #ifdef WN_KINETIC_GENERIC_IN_FIGHTER_TU
     E* getEnergy() { return m_holder.getEnergy(); }
 #endif
+#ifdef FT_LINK_ORDER
+    // BYTES, link order: the update loop over one pool's energies is a member of the sub pool, as in
+    // wn_kinetic_mediator_impl.h (WN_KINETIC_POOL_SUB_LOOPS): updateEnergy<E>, getInstanceAt and
+    // forEachHolderModuleAccesser then come out per energy.
+    template <typename T> void updateEnergy(soModuleAccesser* acc) {
+        for (int i = 0; i < 1; i++) {
+            E* energy = getInstanceAt(i);
+            if (energy->isEnable() == true && !energy->isSuspend())
+                T::updateEnergy(energy, acc);
+        }
+    }
+#endif
     E* getInstanceAt(int index) {
         if (index == 0) {
             return m_holder.getEnergy();
@@ -401,23 +380,7 @@ public:
 // level's sub pool directly (addi r3, r3, 4 before the sub pool destructor). With the root polymorphic MWCC keeps the first
 // level's teardown out of line in the second level instead. Opt-in only: switching every fighter at once lost exact
 // functions elsewhere (TIPS.md), so each unit is checked on its own.
-class soInstancePoolRoot {
-public:
-    soInstancePoolRoot(soModuleAccesser* acc) { }
-#if defined(FT_KIRBY_ARTICLE_POOLS)
-    // Kirby's map keeps this empty destructor. Not virtual: the first pool owns the vptr.
-    ~soInstancePoolRoot();
-#elif !defined(FT_MARTH_RUNTIME_HELPERS) && !defined(FT_POOL_ROOT_NONPOLYMORPHIC)
-    virtual ~soInstancePoolRoot() { }
-#endif
-    template <typename Helper>
-    int forEachHolderModuleAccesser(const Helper&, soModuleAccesser*) { return 0; }
-#ifdef WN_KINETIC_GENERIC_IN_FIGHTER_TU
-    void clearSpeed() { }
-    template <typename T> void updateEnergy(soModuleAccesser*) { }
-    template <typename Helper> void updateEnergy1(const Helper&, soModuleAccesser*) { }
-#endif
-};
+#include <ft/builder/ft_instance_pool_root.h>
 
 template <typename Info, typename Parent, typename Next, int Index>
 class soInstancePool : public Parent {
@@ -446,17 +409,23 @@ public:
 #ifdef WN_KINETIC_GENERIC_IN_FIGHTER_TU
     // The article generic mediator (wn_kinetic_mediator_impl.h) walks the same pools.
     typename Info::Type* getEnergy(const soIntToType<Index>&) { return m_sub.getEnergy(); }
+#endif
+#if defined(WN_KINETIC_GENERIC_IN_FIGHTER_TU) || defined(FT_LINK_ORDER)
     void clearSpeed() {
         for (int i = 0; i < Info::Count; i++)
             soKineticTransactHelper::checkClearSpeed(m_sub.getInstanceAt(i));
         Parent::clearSpeed();
     }
     template <typename T> void updateEnergy(soModuleAccesser* acc) {
+#ifdef FT_LINK_ORDER
+        m_sub.template updateEnergy<T>(acc);
+#else
         for (int i = 0; i < Info::Count; i++) {
             typename Info::Type* energy = m_sub.getInstanceAt(i);
             if (energy->isEnable() == true && !energy->isSuspend())
                 T::updateEnergy(energy, acc);
         }
+#endif
         Parent::template updateEnergy<T>(acc);
     }
     template <typename Helper> void updateEnergy1(const Helper& helper, soModuleAccesser* acc) {
@@ -536,6 +505,11 @@ struct soKineticTransactorInfo;
 typedef soKineticTransactorInfo<ftKineticTransactor, ftKineticTransactor, ftKineticTransactor, ftKineticTransactHelper>
     ftKineticTransactorInfo;
 typedef soKineticMediatorImpl<ftKineticEnergyList, ftKineticTransactorInfo> ftKineticMediatorImpl;
+#endif
+#if defined(FT_KINETIC_MEDIATOR_TEMPLATE_NAME) && defined(FT_KINETIC_MEDIATOR_T_TEMPLATE_NAME)
+// The mediator is the class template below (FT_KINETIC_MEDIATOR_T_TEMPLATE_NAME) over ftKineticTransactor.
+#else
+#ifdef FT_KINETIC_MEDIATOR_TEMPLATE_NAME
 template <>
 class soKineticMediatorImpl<ftKineticEnergyList, ftKineticTransactorInfo> : public soKineticMediator {
 #define FT_KINETIC_MEDIATOR_CLASS soKineticMediatorImpl
@@ -613,6 +587,8 @@ public:
     virtual int getMediateNum() { return 8; }
 };
 
+#endif
+
 // ftXxxKineticTransactor of a fighter (changeKinetic is in the fighter REL, the rest is the ftKineticTransactor in sora_melee).
 #define FT_KINETIC_TRANSACTOR(Name)                                                                                       class Name : public ftKineticTransactor {                                                                                 public:                                                                                                                       static void changeKinetic(int mode, void* pools, soModuleAccesser* acc);                                                         template <typename E>                                                                                                   static void updateEnergy(E* energy, soModuleAccesser* acc) {                                                                if (energy->isEnable() != true) {                                                                                           return;                                                                                                             }                                                                                                                       if (energy->isSuspend()) {                                                                                                  return;                                                                                                             }                                                                                                                       return energy->updateEnergy(acc);                                                                                   }                                                                                                                   }
 
@@ -627,17 +603,36 @@ class soKineticMediatorImpl;
 template <typename Change, typename Update, typename Speed, typename Helper>
 struct soKineticTransactorInfo;
 #define FT_KINETIC_MEDIATOR_T(Change, Update)                                                                                 soKineticMediatorImpl<ftKineticEnergyList, soKineticTransactorInfo<Change, Update, Update, soKineticTransactHelper> >
+// The same with the transactor for the outside speeds and the helper spelled out, as in the RTTI strings (Peach, Captain).
+#define FT_KINETIC_MEDIATOR_SPEED_T(Change, Update, Speed, Helper) \
+    soKineticMediatorImpl<ftKineticEnergyList, soKineticTransactorInfo<Change, Update, Speed, Helper> >
 #define FT_KINETIC_MEDIATOR_T_NAME soKineticMediatorImpl
-template <typename Transactor, typename UpdateTransactor, typename SpeedTransactor, typename Helper>
-class soKineticMediatorImpl<ftKineticEnergyList, soKineticTransactorInfo<Transactor, UpdateTransactor, SpeedTransactor, Helper> >
+// FT_LINK_ORDER: the mediator of any list that starts with the fighters' motion energy.
+// BYTES, link order: the pools depend on the list, so they are instantiated with the mediator, after the article classes.
+#ifdef FT_LINK_ORDER
+#define FT_KINETIC_MEDIATOR_T_PARAMS typename Rest, typename Transactor, typename UpdateTransactor, typename SpeedTransactor, typename Helper
+#define FT_KINETIC_MEDIATOR_T_LIST soTypeList<ftKineticPoolMotionInfo, Rest>
+#else
+#define FT_KINETIC_MEDIATOR_T_PARAMS typename Transactor, typename UpdateTransactor, typename SpeedTransactor, typename Helper
+#define FT_KINETIC_MEDIATOR_T_LIST ftKineticEnergyList
+#endif
+template <FT_KINETIC_MEDIATOR_T_PARAMS>
+class soKineticMediatorImpl<FT_KINETIC_MEDIATOR_T_LIST, soKineticTransactorInfo<Transactor, UpdateTransactor, SpeedTransactor, Helper> >
     : public soKineticMediator {
+#ifdef FT_LINK_ORDER
+    typedef soLineInvertHierarchy<FT_KINETIC_MEDIATOR_T_LIST, soInstancePool, soInstancePoolRoot> Pools;
+    Pools m_pools; // +0x4
+#else
+    ftKineticPoolJostle m_pools; // +0x4
+#endif
 #else
 #define FT_KINETIC_MEDIATOR_T(Change, Update) ftKineticMediatorImplT<Change, Update>
+#define FT_KINETIC_MEDIATOR_SPEED_T(Change, Update, Speed, Helper) ftKineticMediatorImplT<Change, Update>
 #define FT_KINETIC_MEDIATOR_T_NAME ftKineticMediatorImplT
 template <typename Transactor, typename UpdateTransactor = Transactor>
 class ftKineticMediatorImplT : public soKineticMediator {
-#endif
     ftKineticPoolJostle m_pools; // +0x4
+#endif
 public:
 #ifdef FT_KINETIC_MEDIATOR_T_OUT_OF_CLASS
     // Constructor and destructor are late template instances in ft_wario_man (after the null classes' weak
@@ -653,29 +648,46 @@ public:
 #define FT_KINETIC_CLEAR(L)                                                                                               for (int i = 0; i < 1; i++) {                                                                                             soKineticTransactHelper::checkClearSpeed(FT_KINETIC_SUB(L).getInstanceAt(i));                                      }
     virtual void changeKinetic(int mode, soModuleAccesser* acc) {
         Transactor::changeKinetic(mode, &m_pools, acc);
+#ifdef FT_LINK_ORDER
+        // BYTES, link order: every pool level handles its own energy and hands on to the level below it, so the weak
+        // copies come out energy by energy (opt-in).
+        m_pools.clearSpeed();
+#else
         FT_KINETIC_EACH_POOL(FT_KINETIC_CLEAR)
+#endif
     }
 
 #undef FT_KINETIC_UPDATE
 #define FT_KINETIC_UPDATE(L)                                                                                              for (int i = 0; i < 1; i++) {                                                                                             ftKineticPool##L##Info::Type* energy = FT_KINETIC_SUB(L).getInstanceAt(i);                                             if (energy->isEnable() == true && !energy->isSuspend()) {                                                                  UpdateTransactor::updateEnergy(energy, acc);                                                                    }                                                                                                                  }
     virtual void updateEnergy(soModuleAccesser* acc) {
+#ifdef FT_LINK_ORDER
+        m_pools.template updateEnergy<UpdateTransactor>(acc);
+#else
         FT_KINETIC_EACH_POOL(FT_KINETIC_UPDATE)
+#endif
     }
 
     virtual void updateEnergy1(soModuleAccesser* acc, soKineticAttributeMask flag) {
         soKineticUpdateEnergyHolderHelper<UpdateTransactor> helper(flag);
+#ifdef FT_LINK_ORDER
+        m_pools.updateEnergy1(helper, acc);
+#else
         m_pools.forEachHolderModuleAccesser(helper, acc);
+#endif
+    }
+
+    template <typename E>
+    static void updateEnergyIfActive(E* energy, soModuleAccesser* acc) {
+        if (energy->isEnable() == true && energy->isSuspend() == false) {
+            UpdateTransactor::updateEnergy(energy, acc);
+        }
     }
 
     virtual void updateEnergy2(soArray<soKineticEnergy**>* energies, soModuleAccesser* acc) {
         for (int i = 0; i < energies->size(); i++) {
             soKineticEnergy* energy = **&energies->at(i);
             if (energy->isEnable() != false && energy->isSuspend() != true) {
-                if (energy->isEnable() == true && energy->isSuspend() == false) {
-                    if (energy->isEnable() == true && energy->isSuspend() == false) {
-                        energy->updateEnergy(acc);
-                    }
-                }
+                updateEnergyIfActive(energy, acc);
             }
         }
     }
@@ -693,11 +705,11 @@ public:
 
 #ifdef FT_KINETIC_MEDIATOR_T_OUT_OF_CLASS
 #ifdef FT_KINETIC_MEDIATOR_T_TEMPLATE_NAME
-template <typename Transactor, typename UpdateTransactor, typename SpeedTransactor, typename Helper>
-soKineticMediatorImpl<ftKineticEnergyList, soKineticTransactorInfo<Transactor, UpdateTransactor, SpeedTransactor, Helper> >::
+template <FT_KINETIC_MEDIATOR_T_PARAMS>
+soKineticMediatorImpl<FT_KINETIC_MEDIATOR_T_LIST, soKineticTransactorInfo<Transactor, UpdateTransactor, SpeedTransactor, Helper> >::
     soKineticMediatorImpl(soModuleAccesser* acc) : m_pools(acc) { }
-template <typename Transactor, typename UpdateTransactor, typename SpeedTransactor, typename Helper>
-soKineticMediatorImpl<ftKineticEnergyList, soKineticTransactorInfo<Transactor, UpdateTransactor, SpeedTransactor, Helper> >::
+template <FT_KINETIC_MEDIATOR_T_PARAMS>
+soKineticMediatorImpl<FT_KINETIC_MEDIATOR_T_LIST, soKineticTransactorInfo<Transactor, UpdateTransactor, SpeedTransactor, Helper> >::
     ~soKineticMediatorImpl() { }
 #else
 template <typename Transactor, typename UpdateTransactor>

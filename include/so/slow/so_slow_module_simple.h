@@ -8,7 +8,7 @@
 
 class soModuleAccesser;
 
-class soSlowModule : public soNull, public soNullable {
+class soSlowModule : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
     virtual ~soSlowModule();
     virtual void activate() = 0;

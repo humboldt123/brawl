@@ -1,4 +1,4 @@
-#define SO_BUILDER_HELPERS_WEAK
+#define SO_GENERAL_WORK_SIMPLE_CTOR_INLINE
 // wnemSimple and wnemSwHolder, the enemies' weapon articles (wnemSimple is a full Weapon built from the module builders,
 // wnemSwHolder a small holder that activates a pooled wnemSimple). The unit starts with the holder.
 //
@@ -14,13 +14,16 @@
 #define IP_NULL_INPUT_CONT_NO
 #define SO_ARTICLE_DTOR_INLINE // the holder emits the article base destructor as a weak copy
 #define WN_WEAPON_BUILDER
+#define WN_BUILD_CONFIG_DECIDE_MODULES // the enemy weapon has another null switch decide module than the articles
+#define FT_MODULE_BUILDER
+#define WN_TRANSITION_CTOR_INLINE
+#define SO_SOUND_3D_GENERATOR_ACCESSER_FULL
 #define WN_EM_SIMPLE_UNIT
 #define WN_EM_SIMPLE_PROPERTY_COPY
 #define WN_EM_SIMPLE_HEAP_DTOR
 #define SO_GLOW_MODULE_ATTACK_API
 #define WN_EM_SIMPLE_GLOW_API
 #define FT_REL_LINK_EXTERN
-#define WN_SOUND_GENERATOR_HELPERS
 #define SO_INSTANCE_MANAGER_FULL_PROPERTY_DTOR_OUT_OF_LINE
 #define SO_DAMAGE_EVENT_OBSERVER_WEAK_NOTIFY
 #include <wn/wn_module_accesser_builder.h>
@@ -555,6 +558,21 @@ wnemSimple::wnemSimple(s32 articleId, s16 manageId, const soArticleConstructInfo
     SetDefault();
 }
 #pragma auto_inline on
+
+// BYTES: the builder constructor addresses the destructor records of the null arrays one by one.
+#pragma push
+#pragma pool_data off
+inline wnModuleAccesserBuilder<wnemSimple_ModuleAccesserBuildConfig>::wnModuleAccesserBuilder(
+    StageObject* owner, const wnModuleAccesserBuildData& bd) :
+    soModuleAccesserBuilder<wnemSimple_ModuleAccesserBuildConfig>(owner, bd), m_animCmdSubBuilder(&m_moduleAccsr, bd) { }
+
+wnWeaponBuilder<wnemSimple_ModuleAccesserBuildConfig>::wnWeaponBuilder(
+    const char* name, s32 articleId, const wnArticleBuildInfo& info, const wnModuleAccesserBuildData& bd) :
+    Weapon(name, bd.m_kind, bd.m_data, articleId, &info, m_modules.getModuleAccesser(), true),
+    m_modules(this, bd) {
+    Weapon::initialize();
+}
+#pragma pop
 
 // Defined after wnemSimple's constructor so the manage-id constructor stays a call.
 soDamageEventObserver::soDamageEventObserver(short param1, s8 param2)

@@ -205,7 +205,7 @@ void hkMeshShape::calcStatistics(hkStatisticsCollector* collector) const {
     c->endObject();
 }
 
-static hkStaticTypeInfo hkMeshShapeTypeInfo("hkMeshShape", hkMeshShape::finishLoadedObjecthkMeshShape, hkMeshShape::cleanupLoadedObjecthkMeshShape,
+hkStaticTypeInfo hkMeshShapeTypeInfo("hkMeshShape", hkMeshShape::finishLoadedObjecthkMeshShape, hkMeshShape::cleanupLoadedObjecthkMeshShape,
                                       hkMeshShape::getVtablehkMeshShape());
 
 #include <types.h>

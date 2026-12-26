@@ -1,6 +1,3 @@
-// TODO(link): ft_pikmin splits now carve this unit (.rodata 0x198-0x1A8, .data 0xC0A0-0xC118, .bss 0x370-0x380) and data/bss/text match. Blocked
-// on .rodata: the original shoot code loads its 10.0f from 0x1B0, the literal inside the Reach unit's range, and has no 10.0f of its own
-// (its pool is 0.0174f, 0.0f, the int-to-float double); ours pools a private 10.0f ahead of the double. Same root cause as the Reach TODO.
 #define SO_STATUS_UNIQ_PROCESS_OUT_OF_LINE
 #include <cmath>
 #include <mt/mt_vector.h>
@@ -12,6 +9,7 @@
 #include <so/status/so_status_module_impl.h>
 #include <so/work/so_work_manage_module_impl.h>
 #include <types.h>
+#include <wn/pikmin/wn_pikmin_chain_utility.h>
 #include <wn/wn_lasso_status_view.h>
 
 // Olimar's Pikmin Chain (up special) reuses the lasso article's modules. While the chain shoots out, a frame counter in the
@@ -65,11 +63,6 @@ void wnPikminChainStatusUniqProcessShoot::execFixPos(soModuleAccesser* moduleAcc
 }
 
 #pragma pool_data off
-// HYPOTHESIS: the chain grows by this length for each Pikmin in it.
-static inline float wnPikminChainLengthPerPikmin() {
-    return 10.0f;
-}
-
 Vec3f wnPikminChainStatusUniqProcessShoot::getSpeedVec(soModuleAccesser* moduleAccesser) {
     Vec3f result;
     float speed = soValueAccesser::getConstantFloat(moduleAccesser, 0xfa2, 0) *
@@ -85,7 +78,8 @@ Vec3f wnPikminChainStatusUniqProcessShoot::getSpeedVec(soModuleAccesser* moduleA
     float lr = wnLassoGetLink(moduleAccesser)->unkA8Float(3);
     int sign = (lr < 0.0f) ? -1 : 1;
     result.m_x *= (float)sign;
-    float limit = scale * ((float)moduleAccesser->getWorkManageModule().getInt(0x10000007) * wnPikminChainLengthPerPikmin());
+    float pikminNum = (float)moduleAccesser->getWorkManageModule().getInt(0x10000007);
+    float limit = scale * (pikminNum * g_wnPikminChainLengthPerPikmin);
     if (speed >= limit) {
         if (speed > limit) {
             result.normalize();

@@ -1,3 +1,4 @@
+#define SO_CATCH_OBSERVER_NATIVE
 #define SO_COLLISION_CTOR_DTOR
 #define SO_EVENT_PRESENTER_UPDATE_CHECK_MANAGE_ID
 #define SO_COLLISION_GROUP_ALIGNED
@@ -17,20 +18,6 @@
 #include <nw4r/ut/ut_list.h>
 #include <math.h>
 #include <types.h>
-
-// TODO: clean up: soCollisionCatchPart's own methods are still unnamed in so_collision_catch_part.cpp.
-extern "C" bool fn_27_4AEBC(soCollisionCatchPart* part, soModelModule* modelModule, newCollision* collision, Vec3f* start, Vec3f* end, float scale);
-extern "C" bool fn_27_4AFE4(soCollisionCatchPart* part, soModelModule* modelModule, newCollision* collision, float scale);
-extern "C" void fn_27_4B088(soCollisionCatchPart* part, soModelModule* modelModule, newCollision* collision, float scale);
-extern "C" void fn_27_4B0E8(soCollisionCatchPart* part, nw4r::math::_MTX34* view, newCollision* collision);
-
-// TODO: clean up: the catch observer's notify slot (so_collision_catch_event_presenter.h names it notifyEventTurn with
-// other parameters; that header is shared with the enemy units, so it is left alone here).
-class soCollisionCatchEventObserverView {
-public:
-    virtual void addObserver(s16, s8);
-    virtual void notifyEventCollisionCatch(float distance, soCollisionLog* log, soModuleAccesser* moduleAccesser);
-};
 
 // TODO: clean up: the soCollisionManager flags word (raw offset 0xB4; the class keeps it in an opaque block).
 struct soCollisionManagerFlagsView {
@@ -109,12 +96,12 @@ void soCollisionCatchModuleImpl::set(u32 partIndex, soCollisionCatchData* data) 
         m_collision.initPastLog(0, false);
     }
 setData:
-    m_collisionCatchPartArray->at(partIndex).set(data, reinterpret_cast<soCollisionShieldPartUnit*>(collision));
+    m_collisionCatchPartArray->at(partIndex).set(data, collision);
     if (m_isUpdated == true) {
         soCollisionCatchPart* part;
         soModelModule* modelModule = m_moduleAccesser->m_enumerationStart->m_modelModule;
         part = &m_collisionCatchPartArray->at(partIndex);
-        fn_27_4B088(part, modelModule, collision, m_scale);
+        part->initPos(modelModule, collision, m_scale);
     }
 }
 
@@ -155,7 +142,7 @@ void soCollisionCatchModuleImpl::update(float posX, float scale, float lr) {
         part = &m_collisionCatchPartArray->at(i);
         if (part->unk0 != 0) {
             modelModule = m_moduleAccesser->m_enumerationStart->m_modelModule;
-            if (fn_27_4AEBC(part, modelModule, m_collision.getCollision(i, 0), NULL, NULL, m_scale) == true) {
+            if (part->update(modelModule, m_collision.getCollision(i, 0), NULL, NULL, m_scale) == true) {
                 isHit = true;
             }
         }
@@ -174,7 +161,7 @@ void soCollisionCatchModuleImpl::update(float posX, float scale, float lr) {
 void soCollisionCatchModuleImpl::updatePos(u32 partIndex) {
     soModelModule* modelModule = m_moduleAccesser->m_enumerationStart->m_modelModule;
     soCollisionCatchPart& part = m_collisionCatchPartArray->at(partIndex);
-    fn_27_4AFE4(&part, modelModule, m_collision.getCollision(partIndex, 0), m_scale);
+    part.renew(modelModule, m_collision.getCollision(partIndex, 0), m_scale);
 }
 
 void soCollisionCatchModuleImpl::check() {
@@ -196,14 +183,13 @@ void soCollisionCatchModuleImpl::check() {
             double absDiff = fabs(diff);
             float distance = absDiff;
             for (int j = 0; j < (int)observerList->size(); j++) {
-                reinterpret_cast<soCollisionCatchEventObserverView*>(observerList->atIndex(j))->notifyEventCollisionCatch(distance, log, m_moduleAccesser);
+                observerList->atIndex(j)->notifyEventCollisionCatch(distance, log, m_moduleAccesser);
             }
         }
     }
 }
 
-// TODO: clean up: an empty function between check and renderDebug that nothing references (name unknown).
-extern "C" void fn_27_4C030() { }
+void soCollisionCatchEventObserver::notifyEventCollisionCatch(float order, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) { }
 
 void soCollisionCatchModuleImpl::renderDebug() {
     soCollisionCatchPart* part;
@@ -212,7 +198,7 @@ void soCollisionCatchModuleImpl::renderDebug() {
     for (i = 0; i < m_collisionCatchPartArray->size(); i++) {
         if (m_collisionCatchPartArray->at(i).unk0 != 0) {
             part = &m_collisionCatchPartArray->at(i);
-            fn_27_4B0E8(part, &view, m_collision.getCollision(i, 0));
+            part->debugDisplay(&view, m_collision.getCollision(i, 0));
         }
     }
 }

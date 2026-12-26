@@ -36,44 +36,6 @@ ftGlowModuleImpl::ftGlowModuleImpl(soModuleAccesser* acc) : soGlowModuleImpl(acc
 
 ftGlowModuleImpl::~ftGlowModuleImpl() { }
 
-void ftGlowModuleImpl::setGlowAttackAttr(int attr, int add) {
-    m_attackAttr[attr] += add;
-}
-
-void ftGlowModuleImpl::setGlowAttackRegion(int region, int add) {
-    m_attackRegion[region] += add;
-}
-
-void ftGlowModuleImpl::setGlowAttackStatus(int status, int value) {
-    int* entry = m_attackStatus[m_attackStatusCount];
-    entry[0] = status;
-    entry[1] = value;
-    m_attackStatusCount++;
-}
-
-// HYPOTHESIS: the attack data words at 0x30 and 0x38 carry the attribute and the region in their low five bits.
-int ftGlowModuleImpl::getGlowAttackAdd(soCollisionAttackData* attackData) {
-    u32 attr = reinterpret_cast<u32*>(attackData)[0x30 / 4] & 0x1f;
-    u32 region = reinterpret_cast<u32*>(attackData)[0x38 / 4] & 0x1f;
-    return m_attackRegion[region] + m_attackAttr[attr];
-}
-
-void ftGlowModuleImpl::setGlowDefenseAttr(int attr, int add) {
-    m_defenseAttr[attr] += add;
-}
-
-void ftGlowModuleImpl::setWeaponGlowAttack(int add) {
-    m_weaponAttack += add;
-}
-
-void ftGlowModuleImpl::addGlowAttackStatus(int add) {
-    m_attackStatusAdd += add;
-}
-
-void ftGlowModuleImpl::clearGlowAttackStatus() {
-    m_attackStatusCount = 0;
-}
-
 // TODO: clean up, give variables real names
 namespace jj_14CD88 {
 extern "C" void clear__16soGlowModuleImplFv(void* p);
@@ -166,8 +128,8 @@ namespace jj_14CEF0 {
 struct ftManager;
 struct ftOwner;
 
-extern "C" ftOwner* getOwner__9ftManagerFi(ftManager*, int);
-extern ftManager* g_ftManager;
+extern "C" ftOwner* getOwner__9ftManagerCFi(ftManager*, int);
+extern "C" ftManager* g_ftManager;
 
 struct ftSub {
     virtual void v0();
@@ -197,9 +159,31 @@ void fn_27_14CEF0(ftSelf* self, ftSrc* src) {
     ftManager* mgr = g_ftManager;
     ftSub* sub = src->mid->sub;
     int id = sub->v4(0x10000000);
-    self->owner = getOwner__9ftManagerFi(mgr, id);
+    self->owner = getOwner__9ftManagerCFi(mgr, id);
 }
 }
+}
+
+void ftGlowModuleImpl::setGlowAttackAttr(int attr, int add) {
+    m_attackAttr[attr] += add;
+}
+
+void ftGlowModuleImpl::setGlowAttackRegion(int region, int add) {
+    m_attackRegion[region] += add;
+}
+
+void ftGlowModuleImpl::setGlowAttackStatus(int status, int value) {
+    int* entry = m_attackStatus[m_attackStatusCount];
+    entry[0] = status;
+    entry[1] = value;
+    m_attackStatusCount++;
+}
+
+// HYPOTHESIS: the attack data words at 0x30 and 0x38 carry the attribute and the region in their low five bits.
+int ftGlowModuleImpl::getGlowAttackAdd(soCollisionAttackData* attackData) {
+    u32 attr = reinterpret_cast<u32*>(attackData)[0x30 / 4] & 0x1f;
+    u32 region = reinterpret_cast<u32*>(attackData)[0x38 / 4] & 0x1f;
+    return m_attackRegion[region] + m_attackAttr[attr];
 }
 
 // TODO: clean up, give variables real names
@@ -247,6 +231,10 @@ namespace jj_14D050 {
 extern "C" u32 fn_27_14D050(void* self) {
     return *reinterpret_cast<u32*>(reinterpret_cast<u8*>(self) + 0x4c);
 }
+}
+
+void ftGlowModuleImpl::setGlowDefenseAttr(int attr, int add) {
+    m_defenseAttr[attr] += add;
 }
 
 // TODO: clean up, give variables real names
@@ -315,3 +303,14 @@ extern "C" void fn_27_14D0E0(Work* work, int key) {
 }
 }
 
+void ftGlowModuleImpl::setWeaponGlowAttack(int add) {
+    m_weaponAttack += add;
+}
+
+void ftGlowModuleImpl::addGlowAttackStatus(int add) {
+    m_attackStatusAdd += add;
+}
+
+void ftGlowModuleImpl::clearGlowAttackStatus() {
+    m_attackStatusCount = 0;
+}

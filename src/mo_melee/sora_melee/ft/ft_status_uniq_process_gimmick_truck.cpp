@@ -2,32 +2,6 @@
 #include <so/so_module_accesser.h>
 #include <types.h>
 
-void ftStatusUniqProcessGimmickTruck::notifyEvent(soGimmickEventArgs* eventInfo, soModuleAccesser* moduleAccesser) {
-    if (eventInfo->m_kind <= 0x1B || eventInfo->m_kind >= 0x22) {
-        ftStatusUniqProcessGimmick::notifyEvent(eventInfo, moduleAccesser);
-    } else {
-        switch (eventInfo->m_kind) {
-        case Gimmick::Truck_Event_Start_Run:
-            moduleAccesser->getWorkManageModule().onFlag(0x22000010);
-            break;
-        case Gimmick::Truck_Event_Pos: {
-            soGimmickTruckEventArgs* args = static_cast<soGimmickTruckEventArgs*>(eventInfo);
-            Vec3f pos = moduleAccesser->getPostureModule().getPos();
-            moduleAccesser->getWorkManageModule().setFloat(args->m_pos.m_x - pos.m_x, 0x21000004);
-            moduleAccesser->getWorkManageModule().setFloat(args->m_pos.m_y - pos.m_y, 0x21000005);
-            pos.m_x = args->m_pos.m_x;
-            pos.m_y = args->m_pos.m_y;
-            moduleAccesser->getPostureModule().setPos(&pos);
-            break;
-        }
-        case Gimmick::Truck_Event_Crash:
-            moduleAccesser->getWorkManageModule().offFlag(0x22000010);
-            moduleAccesser->getStatusModule().changeStatusRequest(0x49, moduleAccesser);
-            break;
-        }
-    }
-}
-
 #include <so/so_value_accesser.h>
 // TODO: clean up, give variables real names
 namespace jj_17835C {
@@ -109,7 +83,6 @@ typedef int s32;
 typedef float f32;
 
 extern "C" void presentEvent__26ftStatusUniqProcessGimmickFP18soGimmickEventArgsP16soModuleAccesser(s32 a, void* b, void* c);
-extern const f32 lbl_27_rodata_2328;
 
 class Sub5C {
 public:
@@ -164,9 +137,9 @@ extern "C" void execStatus__31ftStatusUniqProcessGimmickTruckFP16soModuleAccesse
     Vec3 t;
     Params p;
 
-    t.x = lbl_27_rodata_2328;
-    t.y = lbl_27_rodata_2328;
-    t.z = lbl_27_rodata_2328;
+    t.x = 0.0f;
+    t.y = 0.0f;
+    t.z = 0.0f;
     p.a = 0x1d;
     p.b = 0;
     *(Words*)&p.v = *(Words*)&t;
@@ -185,7 +158,6 @@ typedef float f32;
 extern "C" void* __dynamic_cast(void*, long, const void*, const void*, short);
 extern "C" char __RTTI__21soKineticEnergyNormal[];
 extern "C" char __RTTI__15soKineticEnergy[];
-extern const f32 lbl_27_rodata_2328;
 extern "C" void presentEvent__26ftStatusUniqProcessGimmickFP18soGimmickEventArgsP16soModuleAccesser(s32, void*, void*);
 extern "C" void exitStatus__26ftStatusUniqProcessGimmickFP16soModuleAccesseri(void*, void*, s32);
 
@@ -273,9 +245,9 @@ extern "C" void exitStatus__31ftStatusUniqProcessGimmickTruckFP16soModuleAccesse
         *(f32*)(res + 12) = vals[1];
         *(u8*)(res + 5) |= 0x80;
 
-        t.x = lbl_27_rodata_2328;
-        t.y = lbl_27_rodata_2328;
-        t.z = lbl_27_rodata_2328;
+        t.x = 0.0f;
+        t.y = 0.0f;
+        t.z = 0.0f;
 
         p.a = 30;
         p.b = 0;
@@ -286,6 +258,32 @@ extern "C" void exitStatus__31ftStatusUniqProcessGimmickTruckFP16soModuleAccesse
     arg1->mid->a58->set(1);
     exitStatus__26ftStatusUniqProcessGimmickFP16soModuleAccesseri(arg0, arg1, arg2);
 }
+}
+
+void ftStatusUniqProcessGimmickTruck::notifyEvent(soGimmickEventArgs* eventInfo, soModuleAccesser* moduleAccesser) {
+    if (eventInfo->m_kind <= 0x1B || eventInfo->m_kind >= 0x22) {
+        ftStatusUniqProcessGimmick::notifyEvent(eventInfo, moduleAccesser);
+    } else {
+        switch (eventInfo->m_kind) {
+        case Gimmick::Truck_Event_Start_Run:
+            moduleAccesser->getWorkManageModule().onFlag(0x22000010);
+            break;
+        case Gimmick::Truck_Event_Pos: {
+            soGimmickTruckEventArgs* args = static_cast<soGimmickTruckEventArgs*>(eventInfo);
+            Vec3f pos = moduleAccesser->getPostureModule().getPos();
+            moduleAccesser->getWorkManageModule().setFloat(args->m_pos.m_x - pos.m_x, 0x21000004);
+            moduleAccesser->getWorkManageModule().setFloat(args->m_pos.m_y - pos.m_y, 0x21000005);
+            pos.m_x = args->m_pos.m_x;
+            pos.m_y = args->m_pos.m_y;
+            moduleAccesser->getPostureModule().setPos(&pos);
+            break;
+        }
+        case Gimmick::Truck_Event_Crash:
+            moduleAccesser->getWorkManageModule().offFlag(0x22000010);
+            moduleAccesser->getStatusModule().changeStatusRequest(0x49, moduleAccesser);
+            break;
+        }
+    }
 }
 
 // TODO: clean up, give variables real names
@@ -350,4 +348,3 @@ extern "C" fn27Obj* __dt__31ftStatusUniqProcessGimmickTruckFv(fn27Obj* p, s32 fl
     return p;
 }
 }
-

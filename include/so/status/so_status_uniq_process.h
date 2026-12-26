@@ -16,6 +16,9 @@
 #endif
 class soStatusUniqProcess {
 public:
+#ifdef FT_LINK_ORDER
+    soStatusUniqProcess() { }
+#endif
     virtual ~soStatusUniqProcess() { }
     virtual void initStatus(soModuleAccesser* moduleAccesser) SO_STATUS_UNIQ_PROCESS_BODY()
     virtual void exitStatus(soModuleAccesser* moduleAccesser, int) SO_STATUS_UNIQ_PROCESS_BODY()

@@ -42,7 +42,6 @@ public:
 // TODO: clean up - placeholder names of a stOperatorInfo member and of main functions.
 extern "C" {
 int fn_80110310(int* trigger, int* padNo);
-void fn_27_256838(stOperatorInfo* self);
 void fn_800DCDFC(IfMngr* mngr, int trigger, int); // HYPOTHESIS: opens the training menu
 void fn_8011058C(gmGlobalModeMelee* melee);
 }
@@ -119,7 +118,7 @@ void stOperatorInfoTraining::processBegin() {
         ST_OPERATOR_SAVE(m_sequence, 0x67);
         // FALL-THROUGH
     case 0x67:
-        fn_27_256838(this);
+        checkOnamaeForcePut();
         setLocalPlayerPadMask();
         while (true) {
     case 0x178:

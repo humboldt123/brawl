@@ -42,7 +42,7 @@ mo_stage/st_ice/gr_ice_break.cpp:
 	.text       start:0x00008CE4 end:0x0000CDCC
 	.rodata     start:0x000000F8 end:0x00000158
 	.data       start:0x000024D0 end:0x000030D8
-	.bss        start:0x00000138 end:0x0000015C
+	.bss        start:0x00000138 end:0x00000150
 
 mo_stage/st_ice/gr_ice_kumo.cpp:
 	.text       start:0x0000CDCC end:0x0000D308
@@ -58,6 +58,7 @@ mo_stage/st_ice/gr_ice_turara.cpp:
 	.text       start:0x0000DB20 end:0x0000F0B0
 	.rodata     start:0x00000178 end:0x000001B0
 	.data       start:0x00003610 end:0x00005628
+	.bss        start:0x00000150 end:0x0000015C
 
 mo_stage/st_ice/gr_ice_fish.cpp:
 	.text       start:0x0000F0B0 end:0x00010058

@@ -1,4 +1,6 @@
 // TODO: clean up - raw offset accesses kept to get a match; define the struct with named fields and replace the *(T*)(p + 0x..) casts with readable member accesses
+#define IT_MANAGER_IMPL
+#define SO_EVENT_OBSERVER_CHECK_ORDER
 #include <string.h>
 #include <types.h>
 #include <it/it_figure_manager.h>
@@ -13,6 +15,7 @@
 #include <gm/gm_global_mode_melee.h>
 #include <so/situation/so_situation_module_impl.h>
 #include <so/area/so_area_module_impl.h>
+#include <so/so_archive_db.h>
 
 bool itManager::isSmashPlate(u32 taskId) {
     gfTask* task = gfTask::getTask(taskId);
@@ -1794,7 +1797,7 @@ void itManager::removeItemArchive(int archiveType) {
 // Starts loading the generator archive for a stage sheet (unless the manager is in a state that skips it) and returns
 // it; an archive that is already queued is returned as is unless it has been flagged for removal.
 itGenArchive* itManager::preloadItemGenArchive(itGenSheetKind sheet, int unk) {
-    if ((u32)(itManagerField<int>(this, 0x4C) - 3) <= 1) {
+    if (itManagerField<int>(this, 0x4C) == 3 || itManagerField<int>(this, 0x4C) == 4) {
         return NULL;
     }
     itGenSheetKind target = sheet;
@@ -1811,6 +1814,84 @@ itGenArchive* itManager::preloadItemGenArchive(itGenSheetKind sheet, int unk) {
     }
     m_genArchiveArrayList.push(archive);
     return archive;
+}
+
+itManager::itManager() :
+    gfTask("itManager", gfTask::Category_Item, 8, 4, true),
+    unk4C(0), unk50(0), unk54(0xFF), unkBC(true), unkBD(false),
+    m_frameCount(0), m_numItems(0), m_drawDone(false),
+    unkFF0(0), unkFF4(0), unkFF5(0), m_unk1008(0),
+    m_nextAssistKind(static_cast<itKind>(-1)), m_numAssists(0), m_preloadAssistTimer(0),
+    m_nextPokemonIndex(0), m_numPokemon(0), m_numPokeballs(0), m_preloadPokemonTimer(0),
+    m_crateVariation(0), m_smashBallDropTimer(-1) {
+    itManagerField<float>(this, 0x1484) = 0.0f;
+    itManagerField<int>(this, 0x1488) = 0;
+    m_smashBallDropFrame1 = -1;
+    m_smashBallDropFrame2 = -1;
+    itManagerField<u32>(this, 0x1494) = 0;
+    itManagerField<int>(this, 0x1498) = 0;
+    itManagerField<u8>(this, 0x149C) = 0;
+    itManagerField<u8>(this, 0x149D) = 0;
+    itManagerField<u8>(this, 0x149E) = 1;
+    itManagerField<u8>(this, 0x149F) = 1;
+    itManagerField<u8>(this, 0x14A0) = 1;
+    itManagerField<u8>(this, 0x14A1) = 1;
+    itManagerField<u8>(this, 0x14A2) = 1;
+    itManagerField<u8>(this, 0x14A3) = 0;
+    itManagerField<int>(this, 0x14A4) = -1;
+    itManagerField<int>(this, 0x14A8) = 0;
+    itManagerField<u8>(this, 0x14AC) = 0;
+    m_genLevel = static_cast<itGenParam::Level>(0);
+    m_needsToProcess = false;
+    itManagerField<u8>(this, 0x14B5) = 0;
+    m_figureManager = NULL;
+    itManagerField<int>(this, 0x14BC) = 0;
+    // the dispose instance manager's event module (an soEventManageModuleImpl) is at +0x60, as ftManager reads it
+    s16 manageId = reinterpret_cast<soEventManageModuleImpl*>(reinterpret_cast<u8*>(g_soDisposeInstanceManager) + 0x60)->getManageId();
+    addObserverSub(manageId, &static_cast<soDisposeInstanceEventObserver&>(*this), -1);
+    // every item kind is on until the match's rules say otherwise
+    u32* itemSwitch = reinterpret_cast<u32*>(&m_itemSwitch);
+    itemSwitch[0] = 0xFFFFFFFF;
+    itemSwitch[1] = 0xFFFFFFFF;
+    itemSwitch[2] = 0xFFFFFFFF;
+    itemSwitch[3] = 0xFFFFFFFF;
+    itemSwitch[4] = 0xFFFFFFFF;
+    itemSwitch[5] = 0xFFFFFFFF;
+    itemSwitch[5] &= 0x3FFFF;
+    memset(_4088, 0, sizeof(_4088));
+    memset(m_itemNums, 0, sizeof(m_itemNums));
+    memset(m_itemLotRates, 0, sizeof(m_itemLotRates));
+}
+
+// itManager::create (0x2A1EC0, unnamed): makes the item manager with its archives' database, loads the common generator
+// sheets and preloads the one kind that is always there.
+extern "C" void fn_27_2A1EC0() {
+    if (g_ftItemEnabled == NULL && soArchiveDb::create(2, 0x111)) {
+        itManager* created = new (Heaps::System) itManager();
+        g_ftItemEnabled = created;
+        if (created == NULL) {
+            soArchiveDb::release(2);
+            itManagerField<int>(g_ftItemEnabled, 0x4C) = -1;
+        } else {
+            itManagerField<u8>(created, 0x149D) = 0;
+            itManagerField<u8>(created, 0x149E) = 1;
+            itManagerField<u8>(created, 0x149F) = 1;
+            itManagerField<u8>(created, 0x14A0) = 1;
+            itManagerField<u8>(created, 0x14A1) = 1;
+            itManagerField<u8>(created, 0x14A2) = 1;
+            itManagerField<u8>(created, 0x14A3) = 0;
+            itManager* manager = g_ftItemEnabled;
+            if (manager->m_figureManager == NULL) {
+                manager->m_figureManager = new (Heaps::System) itFigureManager(reinterpret_cast<void*>(lbl_27_bss_6A38.words[5]), lbl_27_bss_6A38.words[6]);
+            }
+            itManagerField<int>(manager, 0x4C) = 1;
+            manager->preloadItemGenArchive(lbl_27_bss_6490, 2);
+            manager->preloadItemGenArchive(lbl_27_bss_6498, 2);
+            if (itManagerField<u8>(manager, 0x14A2) != 0) {
+                manager->preloadItemKindArchive(static_cast<itKind>(0x3E), 0, itArchive::Common, true);
+            }
+        }
+    }
 }
 
 itArchive* itManager::getItemKindArchive(int kind, int variation) {
@@ -3396,6 +3477,259 @@ itCustomizerInterface* itManager::getCustomizer(int kind) {
     }
     if (kind < 0 || kind >= NUM_IT_KINDS) return &lbl_27_bss_6430;
     return lbl_27_bss_6768[kind];
+}
+
+// A kind of dropped money: the bill, then the gold, silver and bronze coins.
+struct itMoneyKind {
+    int m_kind;
+    int m_variation;
+    int m_amount;
+    float m_speedScaleX;
+    float m_speedScaleY;
+};
+
+// Drops the amount as bills and coins that fly off around the speed's direction; returns how much was dropped.
+int itManager::createMoney(char* createOwnerTaskId, Vec3f* pos, Vec2f* speed, u32 amountToDrop, u32 isPickable, u32 isOnlyBill) {
+    int amount = amountToDrop;
+    const itMoneyKind kinds[] = {
+        { Item_Bill, 0, 10, 0.7f, 0.3f },
+        { Item_Coin, 0, 6, 1.3f, 1.3f },
+        { Item_Coin, 1, 3, 1.4f, 1.4f },
+        { Item_Coin, 2, 1, 1.5f, 1.5f },
+    };
+    if (itManagerField<u8>(this, 0x14A0) == 0) {
+        bool isReady = true;
+        for (u32 i = 0; i < 4; i++) {
+            if (!isCompItemKindArchive(static_cast<itKind>(kinds[i].m_kind), kinds[i].m_variation, true)) {
+                preloadItemKindArchive(static_cast<itKind>(kinds[i].m_kind), kinds[i].m_variation, itArchive::Temp, true);
+                isReady = false;
+            }
+        }
+        if (!isReady) {
+            return 0;
+        }
+    }
+    Vec2f direction = *speed;
+    float length = direction.length();
+    direction.m_x *= length > 0.0f ? 1.0f / length : 1.0f;
+    direction.m_y *= length > 0.0f ? 1.0f / length : 1.0f;
+    direction += Vec2f(0.0f, 1.0f);
+    direction.normalize();
+
+    int numCreated = 0;
+    int maxCreate = m_itemArrayList3.size() - 12;
+    if (maxCreate >= 3) {
+        maxCreate -= m_itemNums[17];
+        if (maxCreate < 3) {
+            maxCreate = 3;
+        }
+    }
+    int dropped = 0;
+    while (amount > 0 && numCreated < maxCreate) {
+        int index = randi(4);
+        if (index > 1 && maxCreate - numCreated < 10) {
+            if (amount < kinds[2].m_amount) {
+                index = 3;
+            } else {
+                index = (amount < kinds[1].m_amount) + 1;
+            }
+        }
+        itMoneyKind money = kinds[index];
+        if (money.m_amount > amount) {
+            for (u32 i = 0; i < 4; i++) {
+                const itMoneyKind& kind = kinds[i];
+                if (kind.m_amount <= amount) {
+                    money = kind;
+                    break;
+                }
+            }
+            if (money.m_amount > amount) {
+                break;
+            }
+        }
+        if (isOnlyBill) {
+            // looks like a bill, but is worth what it stands for
+            int moneyAmount = money.m_amount;
+            money = kinds[0];
+            money.m_amount = moneyAmount;
+        }
+        BaseItem* item = createBaseItem(pos, pos, 1.0f, static_cast<itKind>(money.m_kind), money.m_variation, reinterpret_cast<int>(createOwnerTaskId), -1, NULL, 0, 0xFFFF, 0, 0xFFFF, 20);
+        if (item == NULL) {
+            break;
+        }
+        soWorkManageModule& work = item->m_moduleAccesser->getWorkManageModule();
+        work.setInt(item->getParam(static_cast<itValueAccesser::ParamInt>(0x59DC)), BaseItem::Instance::Work::Int_No_Damage_Frame);
+        if (!isPickable) {
+            item->action(0, 1.0f);
+        }
+        float angle = randaf();
+        angle *= 0.34906584f;
+        direction.rot(angle, &direction);
+        float power = length + randf();
+        Vec2f moneySpeed = direction * power;
+        moneySpeed.m_x *= money.m_speedScaleX;
+        moneySpeed.m_y *= money.m_speedScaleY;
+        Vec3f itemSpeed(moneySpeed.m_x, moneySpeed.m_y, 0.0f);
+        item->addSpeed(&itemSpeed, true);
+        numCreated++;
+        amount -= money.m_amount;
+        dropped += money.m_amount;
+    }
+    return dropped;
+}
+
+static inline bool isSwitchedOn(const itManager::ItemSwitch& itemSwitch, u32 kind) {
+    if (kind >= NUM_IT_KINDS) {
+        fprintf(__files + 0xA0, lbl_27_data_7908C);
+        abort();
+    }
+    return (reinterpret_cast<const u32*>(&itemSwitch)[kind >> 5] & (1 << (kind & 31))) != 0;
+}
+
+static inline void switchOff(itManager::ItemSwitch& itemSwitch, u32 kind) {
+    if (kind >= NUM_IT_KINDS) {
+        fprintf(__files + 0xA0, lbl_27_data_7908C);
+        abort();
+    }
+    reinterpret_cast<u32*>(&itemSwitch)[kind >> 5] &= ~(1 << (kind & 31));
+}
+
+static inline bool isItemKindInRange(int kind) {
+    bool valid = false;
+    if (kind >= 0 && kind < NUM_IT_KINDS) {
+        valid = true;
+    }
+    return valid;
+}
+
+// The archive's parameter of the given id, at the match's level if the parameter has one for it.
+static inline itGenParam* findLotGenParam(const itManager* manager, itGenArchive* archive, int id) {
+    if (archive == NULL) {
+        return NULL;
+    }
+    int level = manager->m_genLevel;
+    if (manager->unk50 != 2) {
+        level = 0;
+    }
+    itGenParam* param = archive->getGenParam(id, level);
+    if (param == NULL && (param = archive->getGenParam(id, 0)) == NULL) {
+        return NULL;
+    }
+    return param;
+}
+
+// Draws one item kind (and its variation) from a generator sheet's parameter, weighted by the entries' lottery values.
+// Kind -1 means that nothing was drawn.
+ItemKind itManager::getLotOneItemKind(itGenSheetKind sheet, itGenId genId, ItemSwitch* itemSwitch, bool allowContainers) const {
+    itManager* manager = const_cast<itManager*>(this);
+    ItemKind result;
+    result.m_kind = static_cast<itKind>(-1);
+    result.m_variation = 5000;
+    itGenParam* param = findLotGenParam(this, findGenArchive(sheet, m_genArchiveArrayList), genId);
+    if (param == NULL) {
+        return result;
+    }
+    ItemSwitch lotSwitch = m_itemSwitch;
+    if (itemSwitch != NULL) {
+        lotSwitch = *itemSwitch;
+    }
+    if ((u32)genId == 10000) {
+        if (!allowContainers) {
+            switchOff(lotSwitch, 7);
+            switchOff(lotSwitch, 10);
+            switchOff(lotSwitch, 3);
+            switchOff(lotSwitch, 9);
+            switchOff(lotSwitch, 0x22);
+            switchOff(lotSwitch, 0x31);
+        }
+        if (isSwitchedOn(lotSwitch, 0x37)) {
+            if (!manager->isCreatableItem(static_cast<itKind>(0x37), 0)) {
+                switchOff(lotSwitch, 0x37);
+            }
+        }
+        if (isSwitchedOn(lotSwitch, 0x14)) {
+            int creatable = manager->checkCreatableItem(0x14, 0, false);
+            if (creatable == 0) {
+                switchOff(lotSwitch, 0x14);
+            } else if (creatable == 2) {
+                result.m_kind = static_cast<itKind>(0x14);
+                return result;
+            }
+        }
+    } else if (genId == Item_Gen_Assist) {
+        if (manager->isExclusiveSpecialItem(0xA1, true)) {
+            switchOff(lotSwitch, 0xA1);
+        }
+        if (g_Stage != NULL && g_Stage->isAppear()) {
+            switchOff(lotSwitch, 0x9F);
+        }
+    }
+    float base = manager->getPerBase(param, &lotSwitch);
+    if ((u32)genId == 10000 && isSwitchedOn(lotSwitch, 0x33)) {
+        float value = 100.0f * randf();
+        float rate = itManagerField<float>(this, 0x58);
+        if (value < rate) {
+            result.m_kind = static_cast<itKind>(0x33);
+            return result;
+        }
+        if (value < rate + itManagerField<float>(this, 0x5C) && unk50 == 1 && isSwitchedOn(lotSwitch, 0xB)) {
+            result.m_kind = static_cast<itKind>(0xB);
+            return result;
+        }
+    } else if ((u32)genId == 0x2A && sheet.m_stageKind == lbl_27_bss_6490.m_stageKind &&
+               (u32)sheet.m_levelId == (u32)lbl_27_bss_6490.m_levelId) {
+        float value = 100.0f * randf();
+        float rate = itManagerField<float>(this, 0x60);
+        if (value < rate) {
+            int kinds[3] = { 124, 99, 112 };
+            int kind = kinds[randi(3)];
+            if (isSwitchedOn(lotSwitch, kind)) {
+                result.m_kind = static_cast<itKind>(kind);
+                return result;
+            }
+        }
+        if (manager->isExclusiveManaphy(true)) {
+            switchOff(lotSwitch, 0x78);
+        }
+    }
+    float target = base * randf();
+    float sum = 0.0f;
+    for (u32 i = 0; i < param->m_numEntries; i++) {
+        itGenParam::Entry* entry = &param->m_entries[i];
+        int kind = entry->m_kind;
+        if (kind == -1) {
+            break;
+        }
+        if (kind == 0x7D1) {
+            kind = 0x40;
+        }
+        if (isItemKindInRange(kind) && !isSwitchedOn(lotSwitch, kind)) {
+            continue;
+        }
+        sum += manager->getLotValue(entry->m_rate, kind);
+        if (target < sum) {
+            u32 variation = entry->m_variation;
+            if ((u32)genId == 10000 && !manager->isCompItemKindArchive(static_cast<itKind>(kind), 0, true)) {
+                // the drawn kind is not loaded: take any loaded common item instead
+                variation = 5000;
+                int count = 0;
+                do {
+                    count++;
+                    if (count >= 1000) {
+                        result.m_kind = static_cast<itKind>(-1);
+                        return result;
+                    }
+                    kind = randi(0x46);
+                } while (manager->getItemGroup(kind) != 1 || manager->isWeaponItem(kind) || kind == 0x37 || !isSwitchedOn(lotSwitch, kind) ||
+                         !manager->isCompItemKindArchive(static_cast<itKind>(kind), 0, true));
+            }
+            result.m_kind = static_cast<itKind>(kind);
+            result.m_variation = variation;
+            return result;
+        }
+    }
+    result.m_kind = static_cast<itKind>(-1);
+    return result;
 }
 
 // Tears down the item, archive and lottery lists (members), then leaves the task list.

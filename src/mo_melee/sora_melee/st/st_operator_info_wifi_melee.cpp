@@ -52,7 +52,6 @@ extern stOperatorRuleMelee* lbl_27_bss_59A8;
 void fn_800CCEC4(muWifiInterfaceTask* task, int);
 extern u8 lbl_27_bss_59D8; // HYPOTHESIS: set once the players of the match are in
 int fn_80110310(int* trigger, int* padNo);
-void fn_27_256838(stOperatorInfo* self);
 int fn_800CBCB0(muWifiInterfaceTask* task, int* errorCode); // the pending network error and its code
 }
 
@@ -133,7 +132,7 @@ void stOperatorInfoWifiMelee::processBegin() {
             ST_OPERATOR_SAVE(m_mainSequence, 0x6A);
             // FALL-THROUGH
         case 0x6A:
-            fn_27_256838(this);
+            checkOnamaeForcePut();
             setLocalPlayerPadMaskWifi();
             // FALL-THROUGH
         case 0xCD:

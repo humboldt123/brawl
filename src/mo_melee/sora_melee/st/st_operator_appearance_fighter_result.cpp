@@ -14,10 +14,6 @@ stOperatorAppearanceFighterResult::stOperatorAppearanceFighterResult() {
 
 stOperatorAppearanceFighterResult::~stOperatorAppearanceFighterResult() { }
 
-bool stOperatorAppearanceFighterResult::isEnd() {
-    return unk1B5;
-}
-
 void stOperatorAppearanceFighterResult::startAppearance() {
     stOperatorRuleVsResult* rule = static_cast<stOperatorRuleVsResult*>(unk1B8);
     m_state = 6;
@@ -84,4 +80,8 @@ void stOperatorAppearanceFighterResult::processBegin() {
         static_cast<stLoader*>(unk90)->removeEntity();
     }
     unk1B5 = true;
+}
+
+bool stOperatorAppearanceFighterResult::isEnd() {
+    return unk1B5;
 }

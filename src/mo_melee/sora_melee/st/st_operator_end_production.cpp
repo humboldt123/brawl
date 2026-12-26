@@ -43,10 +43,6 @@ void stOperatorEndProduction::processBegin() {
     }
 }
 
-// The start setup of the demo camera controller (setTargetType is a member in cm_controller_demo.h).
-extern "C" void fn_800AB2E8(cmDemoController* controller, u32 playerNo, int targetPlayerNo, float frame, float rotX,
-                            float rotY, float zoom);
-
 void stOperatorEndProduction::startOperator() {
     gmResultInfo* resultInfo;
     int i;
@@ -88,6 +84,6 @@ void stOperatorEndProduction::startOperator() {
             rotX = 0;
             break;
     }
-    fn_800AB2E8(static_cast<cmDemoController*>(CameraController::getInstance()->m_demoController), unk4C, targetPlayerNo,
-                unk9C, 0.017453292f * rotX, 0.017453292f * rotY, zoom);
+    static_cast<cmDemoController*>(CameraController::getInstance()->m_demoController)
+        ->setSingleResultParam(unk4C, targetPlayerNo, unk9C, 0.017453292f * rotX, 0.017453292f * rotY, zoom);
 }

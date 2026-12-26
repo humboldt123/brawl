@@ -2,7 +2,6 @@
 #pragma pool_data off
 #define HK_ARRAY_ASSIGN_TEST_IN_PLACE
 #define HK_VECTOR4_XYZ_CTOR
-#define SORA_MINIGAME_HK_RIGID_BODY_VIRTUAL_CLONE
 #include <types.h>
 #include <nw4r/g3d/g3d_scnmdl.h>
 #include <gf/gf_heap_manager.h>

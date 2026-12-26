@@ -1,3 +1,4 @@
+#define SO_ARRAY_VECTOR_NATIVE // BYTES: the unit owns the weak copies of the target array and emits them in the native declaration order
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: setData copies the hit data's Vec3f members as an aggregate (word moves), see mt_vector.h
 #include <so/collision/so_collision_hit_part.h>
 #include <so/collision/so_collision_shield_part.h>
@@ -64,7 +65,7 @@ void soCollisionHitPart::setSelfCategory(soCollision::Category category) {
     target.m_0 = 1 << category;
 }
 
-bool soCollisionHitPart::update(soModuleAccesser* moduleAccesser, soCollisionShieldPartUnit* unit, int minStatus, u32 situation,
+bool soCollisionHitPart::update(soModelModule* modelModule, newCollision* collision, int minStatus, u32 situation,
                                 u32 arg, u32 situationMask, float scale) {
     if (m_status != 3) {
         Vec3f start;
@@ -75,7 +76,7 @@ bool soCollisionHitPart::update(soModuleAccesser* moduleAccesser, soCollisionShi
         end.m_x = m_hitData.m_endOffsetPos.m_x;
         end.m_y = m_hitData.m_endOffsetPos.m_y;
         end.m_z = m_hitData.m_endOffsetPos.m_z;
-        soCollisionUtil::updateCollision(moduleAccesser, unit, m_hitData.m_shapeType, !m_isUpdated, m_hitData.m_nodeIndex,
+        soCollisionUtil::updateCollision(modelModule, collision, m_hitData.m_shapeType, !m_isUpdated, m_hitData.m_nodeIndex,
                                          &start, &end, arg, false, m_hitData.m_size, scale);
         {
             clTarget& target = m_clTargetArrayVector.at(2);
@@ -88,12 +89,12 @@ bool soCollisionHitPart::update(soModuleAccesser* moduleAccesser, soCollisionShi
             clTarget& target = m_clTargetArrayVector.at(4);
             target.m_0 = 1 << minStatus;
         }
-        unit->m_isUpdated = true;
+        collision->m_isActive = true;
         m_isUpdated = true;
         return true;
     }
     m_isUpdated = false;
-    unit->m_isUpdated = false;
+    collision->m_isActive = false;
     return false;
 }
 

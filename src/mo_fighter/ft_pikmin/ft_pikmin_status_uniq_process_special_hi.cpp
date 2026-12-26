@@ -1,4 +1,6 @@
-#define SO_ARRAY_SPLIT_VECTOR_CTOR
+#define SO_ARRAY_VECTOR_NATIVE // BYTES: native declaration order of the array overriders
+#define SO_ARRAY_VECTOR_CTORS_FIRST // BYTES: the array constructor comes out before its destructor
+#define SO_ARRAY_LIST_CTOR_FLAG // the arrays are constructed with the flag constructor
 #define FT_PIKMIN_ARTICLE_POOLS
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
@@ -13,13 +15,9 @@
 #include <so/status/so_status_module_impl.h>
 #include <so/work/so_work_manage_module_impl.h>
 
-// TODO(link): every function is exact, but the link fails on emission order. The original unit lays out updateHoldPikmin right
-// after exitStatus and only then the soArrayVector<Vec2f, 10> bodies (ct, dt, ...) and, in .data, the status vtable/RTTI before the
-// array vtable. Ours emits the array bodies/vtable right after exitStatus (its first user) and the status vtable last, so
-// .text/.data bytes shift (everything else, names and sizes, already matches).
-// MATCH-ONLY: the REL's constructor of the ten element array ignores its argument (the array starts empty).
-template <>
-soArrayVector<Vec2f, 10>::soArrayVector(s32 size) : m_topIndex(0), m_lastIndex(0), m_size(0), m_isFull(false) { }
+// The flag constructor of the array (the argument is not used; see SO_ARRAY_LIST_CTOR_FLAG in so_array.h).
+template <class T, s32 C>
+soArrayVector<T, C>::soArrayVector(int) : m_topIndex(0), m_lastIndex(0), m_size(0), m_isFull(false) { }
 
 // Olimar's up special (the Pikmin Chain): the status makes all the Pikmin of the line hold on (hold Pikmin), creates the chain
 // article, gives it a collision log group (kept in the work int 0x10000042) and ties every hold Pikmin to it (link nodes 7 and up);

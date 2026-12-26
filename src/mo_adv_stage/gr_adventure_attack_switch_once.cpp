@@ -10,7 +10,7 @@ grAdventureAttackSwitchOnce* grAdventureAttackSwitchOnce::create(s16 mdlIndex, b
 void grAdventureAttackSwitchOnce::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerType layerType) {
     grAdventureAttackSwitch::startup(data, unk1, layerType);
     setSoundEffectSlot(0, 0x2274, Vec2f(0.0f, 0.0f));
-    int effectId = static_cast<grGimmickAttackSwitchOnceData*>(m_switchData)->m_effectId;
+    int effectId = reinterpret_cast<grGimmickAttackSwitchOnceData*>(m_switchData)->m_effectId;
     if (effectId > 0) {
         setBlockEffect(this, 0, effectId);
     } else {
@@ -35,12 +35,12 @@ void grAdventureAttackSwitchOnce::setSimpleEffectVisibleProduction() {
 
 void grAdventureAttackSwitchOnce::setInitializeFlag() {
     grYakumonoSwitch::setInitializeFlag();
-    grGimmickAttackSwitchOnceData* data = static_cast<grGimmickAttackSwitchOnceData*>(m_switchData);
+    grGimmickAttackSwitchOnceData* data = reinterpret_cast<grGimmickAttackSwitchOnceData*>(m_switchData);
     if (g_stTriggerMng->getTriggerFlag(&data->m_trigger, false) == true) {
         setVisibility(0);
         setEnableCollisionStatus(false);
         disableHit(0, 0);
-        m_switchState = 1;
+        m_state = 1;
         m_onTimer = 0.0f;
     }
 }

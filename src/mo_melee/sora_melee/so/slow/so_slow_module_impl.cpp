@@ -1,3 +1,4 @@
+#define SO_NULL_BASE_PRIVATE
 #include <ac/ac_anim_cmd_impl.h>
 #include <gf/gf_slow_manager.h>
 #include <gm/gm_global.h>
@@ -97,10 +98,14 @@ u8 soSlowModuleImpl::getWholeMag() {
     return 1;
 }
 
+static inline void removeSlowRequest(const u8& request) {
+    u8 id = request;
+    gfSlowManager::removeRequest(id);
+}
+
 void soSlowModuleImpl::clearWhole() {
     if (m_wholeSlowId.m_id != 0xFF) {
-        u8 id = m_wholeSlowId.m_id;
-        gfSlowManager::removeRequest(id);
+        removeSlowRequest(m_wholeSlowId.m_id);
         m_wholeSlowId.m_id = 0xFF;
     }
     m_wholeFrame = 0;
@@ -141,30 +146,5 @@ bool soSlowModuleImpl::isObserv(char group) {
     return group == 0x23;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_5C33C {
-struct State {
-    unsigned char padding[0x2C];
-    unsigned char request;
-    unsigned int value;
-};
 
-class gfSlowManager {
-public:
-    static void removeRequest(const unsigned char&);
-};
-
-inline void removeSlowRequest(const unsigned char& request) {
-    unsigned char copy = request;
-    gfSlowManager::removeRequest(copy);
-}
-
-extern "C" void fn_27_5C33C(State* self) {
-    if (self->request != 0xFF) {
-        removeSlowRequest(self->request);
-        self->request = 0xFF;
-    }
-    self->value = 0;
-}
-}
 

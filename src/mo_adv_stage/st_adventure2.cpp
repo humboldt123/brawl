@@ -38,6 +38,11 @@
 #include <it/it_figure_manager.h>
 #include <it/it_manager.h>
 #include <memory.h>
+#include <mu/menu.h>
+#include <gm/gm_common.h>
+#include <ad/ad_static_data.h>
+#include <OS/OSTime.h>
+#include <string.h>
 #include <nw4r/g3d/g3d_resfile.h>
 #include <nw4r/g3d/g3d_resmdl.h>
 #include <nw4r/g3d/g3d_resnode.h>
@@ -90,11 +95,15 @@
 // MATCH-ONLY: the original emits the ground names before the fighter and game-mode reports.
 // Keep the strings in one place so template instantiation order does not move those reports.
 static char s_stageName[] = "stAdventure2";
+static char s_loadDefaultScene[] = "load default scene\n";
+static char s_grAdventureMainBgName[] = "grAdventureMainBg";
 // MATCH-ONLY: initializeAdventure uses these two names for the position grounds.
 #pragma force_active on
 char g_stAdventure2FighterPosName[] = "grAdventureFighterPos";
 char g_stAdventure2RebirthPosName[] = "grAdventureRebirthPos";
 #pragma force_active reset
+static char s_soundTriggerMagic[] = "GSND";
+static char s_soundAreaTriggerMagic[] = "GASD";
 static char s_grAdventurePunchSliderName[] = "grAdventurePunchSlider";
 static char s_grAdventureBarrelCannonName[] = "grAdventureBarrelCannon";
 static char s_grAdventureSwitchName[] = "grAdventureSwitch";
@@ -114,6 +123,7 @@ static char s_grAdventureMoveAttackGroundName[] = "grAdventureMoveAttackGround";
 static char s_grAdventureMoveCircleAttackGroundName[] = "grAdventureMoveCircleAttackGround";
 static char s_grAdventureMotionAttackGroundName[] = "grAdventureMotionAttackGround";
 static char s_grAdventureBreakFloorName[] = "grAdventureBreakFloor";
+static char s_vectorLengthError[] = "vector length error";
 static char s_pathLocator[] = "path_locator";
 static char s_grGimmickForceScrollName[] = "grGimmickForceScroll";
 static char s_grGimmickForceScrollRibirthPosName[] = "grGimmickForceScrollRibirthPos";
@@ -133,47 +143,131 @@ static char s_grAdventureTikuwaName[] = "grAdventureTikuwa";
 static char s_grAdventureKingStatueName[] = "grAdventureKingStatue";
 static char s_grAdventureSavePointName[] = "grAdventureSavePoint";
 static char s_grAdventureNewItemBoxName[] = "grAdventureNewItemBox";
+#pragma explicit_zero_data on
+static char s_emptyNodeName[] = ""; // BYTES: the original has the empty name in .data with the other names
+#pragma explicit_zero_data reset
 static char s_grAdventureFinalName[] = "grAdventureFinal";
 
-namespace std {
-template <class T>
-struct allocator {};
-
-template <class T, class Allocator>
-struct __vec_deleter {
-    T* data_;
-    unsigned long size_;
-    unsigned long capacity_;
-    __vec_deleter() : data_(0), size_(0), capacity_(0) {}
-    ~__vec_deleter() {
-        if (data_ != 0) {
-            for (unsigned long i = size_; i != 0; --i) {
-                data_[i - 1].~T();
-            }
-            size_ = 0;
-            ::operator delete(data_);
-        }
-    }
-    unsigned long size() const { return size_; }
-};
-
-template <class T, class Allocator = allocator<T> >
-struct vector : __vec_deleter<T, Allocator> {
-    vector() {}
-    ~vector() {}
-    void push_back(const T&);
-    T& operator[](unsigned long i) { return this->data_[i]; }
-};
-} // namespace std
+#define MSL_VECTOR_LENGTH_ERROR_TEXT s_vectorLengthError
+#include <sora_adv_stage/msl_vector.h>
 
 // Forward declaration matching src/mo_adv_stage/st_adv_versus_item_drop.cpp
 class stAdventureVersusItemDrop : public gfTask {
 public:
+    stPositions* m_positions;   // 0x40
+    itGenSheetKind m_sheetKind; // 0x44
+    u8 m_isActive;              // 0x4C
+    u8 m_isReady;               // 0x4D
+    u8 m_isStarted;             // 0x4E
+    u32 m_minInterval;          // 0x50
+    u32 m_maxInterval;          // 0x54
+    u32 m_interval;             // 0x58
+    u32 m_frame;                // 0x5C
+    u32 m_waitFrame;            // 0x60
+
+    stAdventureVersusItemDrop(const itGenSheetKind& sheetKind) :
+        gfTask("stAdventureVersusItemDrop", static_cast<gfTask::Category>(0x21), 1, 13, true),
+        m_positions(NULL), m_sheetKind(sheetKind), m_isActive(false), m_isReady(false), m_isStarted(false),
+        m_minInterval(0), m_maxInterval(0), m_interval(0), m_frame(0), m_waitFrame(0) { }
+    virtual void processUpdate();
+    virtual ~stAdventureVersusItemDrop();
+    void reset();
+    void ready(stPositions* positions, u32 minInterval, u32 maxInterval);
     void start();
     void end();
     bool isReady();
     bool isStarted();
 };
+
+static_assert(sizeof(stAdventureVersusItemDrop) == 0x64, "Class is wrong size!");
+
+// HYPOTHESIS: a fighter of the versus stages, one record of the enemy creator container (magic "GFG1"). The members are
+// named after the gmPlayerInitData members findFighterFromGimmickData copies them to.
+struct grAdventureFighterData {
+    u8 m_characterKind;      // 0x00
+    s8 m_stockCount;         // 0x01
+    u8 m_colorNo;            // 0x02
+    u8 m_0x3;                // 0x03
+    u8 m_0x4;                // 0x04
+    bool m_isEnemy;          // 0x05: 0 puts the fighter in team 1 and gives it a trigger
+    bool m_0x6;              // 0x06
+    bool m_isMetal;          // 0x07
+    bool m_0x8;              // 0x08
+    bool m_isSpycloak;       // 0x09
+    bool m_isSlowFall;       // 0x0A HYPOTHESIS: lowers the gravity
+    bool m_isNoVoice;        // 0x0B
+    bool m_0xC;              // 0x0C
+    bool m_0xD;              // 0x0D
+    bool m_0xE;              // 0x0E
+    bool m_0xF;              // 0x0F
+    bool m_isStamina;        // 0x10
+    bool m_0x11;             // 0x11
+    u8 m_cpuType;            // 0x12
+    u8 m_cpuRank;            // 0x13
+    u8 m_playerNo;           // 0x14
+    u8 m_modelKind;          // 0x15: 1 and 2 force the two special color files
+    u8 _16[2];
+    u16 m_startDamage;       // 0x18
+    u16 m_hitPointMax;       // 0x1A
+    u16 m_handicap;          // 0x1C
+    u8 _1E[2];
+    u16 m_glowAttack;        // 0x20
+    u16 m_glowDefense;       // 0x22
+    float m_attackReactionMul;  // 0x24
+    float m_damageReactionMul;  // 0x28
+    float m_scale;           // 0x2C
+    u8 _30[0x20];
+    stTriggerData m_trigger; // 0x50
+};
+static_assert(sizeof(grAdventureFighterData) == 0x54, "Class is wrong size!");
+
+// The three flag bytes gmPlayerInitData keeps at 0x1B. HYPOTHESIS: a view that names the bits gm_global_mode_melee.h leaves
+// unnamed (that header is in an open pull request; the bits should become members there).
+struct gmPlayerInitFlags {
+    bool m_0x1B_7 : 1;
+    bool m_0x1B_6 : 1;
+    bool m_0x1B_5 : 1;
+    bool m_isMetal : 1;
+    bool m_0x1B_3 : 1;
+    bool m_isSpycloak : 1;
+    bool m_isSlowFall : 1; // HYPOTHESIS: findFighterFromGimmickData halves the gravity with it
+    bool m_0x1B_0 : 1;
+    bool m_isStamina : 1; // 0x1C
+    bool m_0x1C_6 : 1;
+    bool m_0x1C_5 : 1;
+    bool m_isRebirthXlu : 1;
+    bool : 4;
+    bool m_0x1D_7 : 1; // 0x1D
+    bool m_0x1D_6 : 1;
+    bool m_0x1D_5 : 1;
+    bool m_0x1D_4 : 1;
+    bool m_0x1D_3 : 1;
+    bool : 3;
+};
+static_assert(sizeof(gmPlayerInitFlags) == 3, "Class is wrong size!");
+
+// BYTES: the valid flag of a new trigger record is one byte store; stTriggerData declares it as bitfields.
+struct stTriggerBytes {
+    u16 m_triggerId;
+    u8 m_isValid;
+    u8 m_keepKind;
+};
+
+// HYPOTHESIS: what stTrigger::setPluralTrigger reads: the trigger it turns valid, then up to five triggers to wait for.
+struct stPluralTriggerParam {
+    stTriggerData m_trigger;
+    stTriggerBytes m_conditions[5];
+    u8 m_18;
+    u8 m_19;
+    u8 _1A[2];
+};
+static_assert(sizeof(stPluralTriggerParam) == 0x1C, "Class is wrong size!");
+
+// HYPOTHESIS: cmAdventureController::setBlownCorrectDamage and setRateOfFlyTimeToDamage (map names), still extern "C"
+// stand-ins in main.dol.
+extern "C" void fn_800A59D0(cmAdventureController* controller, const float* damage);
+extern "C" void fn_800A59DC(cmAdventureController* controller, const float* rate);
+extern "C" int exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(int kind); // BYTES: the callers give one of the three integers
 
 extern stAdventure2* lbl_40_bss_15C;
 extern u32 lbl_40_bss_148;
@@ -181,26 +275,29 @@ extern int g_ftItemEnabled;
 extern emManager* g_emManager;
 extern emWeaponManager* g_emWeaponManager;
 
+// The four letters of a container magic as the number the file has.
+static inline u32 toMagic(const char* text) { return *reinterpret_cast<const u32*>(text); }
+
 static u32 s_gimmickMagics[75] = {
-    *(const u32*)"GMWA", *(const u32*)"GMWO", *(const u32*)"GET1", *(const u32*)"GET2",
-    *(const u32*)"GFRT", *(const u32*)"GFT2", *(const u32*)"GITR", *(const u32*)"GTRR",
-    *(const u32*)"GEPT", *(const u32*)"GEG1", *(const u32*)"GFG1", *(const u32*)"GFSR",
-    *(const u32*)"GCAM", *(const u32*)"GITM", *(const u32*)"GRIM", *(const u32*)"GFIM",
-    *(const u32*)"GNDV", *(const u32*)"GQUK", *(const u32*)"GEFF", *(const u32*)"GSTG",
-    *(const u32*)"GMOV", *(const u32*)"GMV4", *(const u32*)"GSHT", *(const u32*)"GMOT",
-    *(const u32*)"GMOA", *(const u32*)"GMVA", *(const u32*)"GMCA", *(const u32*)"GMEA",
-    *(const u32*)"GMTA", *(const u32*)"GBRF", *(const u32*)"GFRK", *(const u32*)"GFPR",
-    *(const u32*)"GMAO", *(const u32*)"GMRL", *(const u32*)"GELA", *(const u32*)"GTIK",
-    *(const u32*)"GBC2", *(const u32*)"GBC1", *(const u32*)"GSPR", *(const u32*)"GCAT",
-    *(const u32*)"GLAD", *(const u32*)"GTRC", *(const u32*)"GWND", *(const u32*)"GWD2",
-    *(const u32*)"GBLT", *(const u32*)"GWAT", *(const u32*)"GHPE", *(const u32*)"GELE",
-    *(const u32*)"GMSJ", *(const u32*)"GDOR", *(const u32*)"GDBF", *(const u32*)"GDTP",
-    *(const u32*)"GDBS", *(const u32*)"GWAP", *(const u32*)"GSAV", *(const u32*)"GLOK",
-    *(const u32*)"GLK2", *(const u32*)"GBLK", *(const u32*)"GSBK", *(const u32*)"GMIN",
-    *(const u32*)"GENC", *(const u32*)"GDMD", *(const u32*)"GBKI", *(const u32*)"GIBS",
-    *(const u32*)"GIB2", *(const u32*)"GMPS", *(const u32*)"GPS2", *(const u32*)"GSCN",
-    *(const u32*)"GCMP", *(const u32*)"GKNG", *(const u32*)"GFIN", *(const u32*)"EPBM",
-    *(const u32*)"EPSP", *(const u32*)"BLOC", *(const u32*)"ADSJ",
+    toMagic("GMWA"), toMagic("GMWO"), toMagic("GET1"), toMagic("GET2"),
+    toMagic("GFRT"), toMagic("GFT2"), toMagic("GITR"), toMagic("GTRR"),
+    toMagic("GEPT"), toMagic("GEG1"), toMagic("GFG1"), toMagic("GFSR"),
+    toMagic("GCAM"), toMagic("GITM"), toMagic("GRIM"), toMagic("GFIM"),
+    toMagic("GNDV"), toMagic("GQUK"), toMagic("GEFF"), toMagic("GSTG"),
+    toMagic("GMOV"), toMagic("GMV4"), toMagic("GSHT"), toMagic("GMOT"),
+    toMagic("GMOA"), toMagic("GMVA"), toMagic("GMCA"), toMagic("GMEA"),
+    toMagic("GMTA"), toMagic("GBRF"), toMagic("GFRK"), toMagic("GFPR"),
+    toMagic("GMAO"), toMagic("GMRL"), toMagic("GELA"), toMagic("GTIK"),
+    toMagic("GBC2"), toMagic("GBC1"), toMagic("GSPR"), toMagic("GCAT"),
+    toMagic("GLAD"), toMagic("GTRC"), toMagic("GWND"), toMagic("GWD2"),
+    toMagic("GBLT"), toMagic("GWAT"), toMagic("GHPE"), toMagic("GELE"),
+    toMagic("GMSJ"), toMagic("GDOR"), toMagic("GDBF"), toMagic("GDTP"),
+    toMagic("GDBS"), toMagic("GWAP"), toMagic("GSAV"), toMagic("GLOK"),
+    toMagic("GLK2"), toMagic("GBLK"), toMagic("GSBK"), toMagic("GMIN"),
+    toMagic("GENC"), toMagic("GDMD"), toMagic("GBKI"), toMagic("GIBS"),
+    toMagic("GIB2"), toMagic("GMPS"), toMagic("GPS2"), toMagic("GSCN"),
+    toMagic("GCMP"), toMagic("GKNG"), toMagic("GFIN"), toMagic("EPBM"),
+    toMagic("EPSP"), toMagic("BLOC"), toMagic("ADSJ"),
 };
 
 // The collision manager instance (set by grCollisionManager's constructor).
@@ -518,6 +615,159 @@ stAdventure2::stAdventure2() :
     }
 }
 
+// HYPOTHESIS: inlines of the adventure data; the names follow adAutoSave::init, which has the same code.
+static inline void resetPlayTime() {
+    gmAdvData* playData = g_GameGlobal->m_advData;
+    playData->m_playStamp = OSGetTime();
+    gmAdvData* totalData = g_GameGlobal->m_advData;
+    totalData->m_totalStamp = OSGetTime();
+}
+
+static inline void updatePlayTime() {
+    gmAdvData* advData = g_GameGlobal->m_advData;
+    if (!advData->m_flags.m_unk1 && !advData->m_flags.m_unk0) {
+        s64 playTicks = advData->m_playTicks;
+        s64 totalTicks = advData->m_totalTicks;
+        s64 playElapsed;
+        s64 totalElapsed;
+        s64 now = OSGetTime();
+        playElapsed = now - g_GameGlobal->m_advData->m_playStamp;
+        totalElapsed = now - g_GameGlobal->m_advData->m_totalStamp;
+        playElapsed -= playElapsed % (OS_TIME_SPEED / 60);
+        totalElapsed -= totalElapsed % (OS_TIME_SPEED / 60);
+        if (!g_GameGlobal->m_advData->m_flags.m_unk3) {
+            totalElapsed = 0;
+        }
+        totalElapsed += playElapsed;
+        playTicks += playElapsed;
+        totalTicks += totalElapsed;
+        if (playTicks > OS_SEC_TO_TICKS((s64)3599999)) {
+            playTicks = OS_SEC_TO_TICKS((s64)3599999);
+        }
+        if (totalTicks > OS_SEC_TO_TICKS((s64)3599999)) {
+            totalTicks = OS_SEC_TO_TICKS((s64)3599999);
+        }
+        g_GameGlobal->m_advData->m_playTicks = playTicks;
+        g_GameGlobal->m_advData->m_totalTicks = totalTicks;
+        g_GameGlobal->m_advData->m_playFrames += playElapsed / (OS_TIME_SPEED / 60);
+        g_GameGlobal->m_advData->m_playFramesTotal += totalElapsed / (OS_TIME_SPEED / 60);
+        if (g_GameGlobal->m_advData->m_playFrames > 2159996400U) {
+            g_GameGlobal->m_advData->m_playFrames = 2159996400U;
+        }
+        if (g_GameGlobal->m_advData->m_playFramesTotal > 2159996400U) {
+            g_GameGlobal->m_advData->m_playFramesTotal = 2159996400U;
+        }
+        resetPlayTime();
+    }
+}
+
+// The color file of a costume of a fighter.
+static inline int getColorFileNo(int characterKind, int colorNo) {
+    int selchKind = exchangeGmCharacterKind2MuSelchkind__6muMenuFiii(characterKind);
+    if (selchKind == 0x28) {
+        return 0;
+    }
+    return muMenu::getFighterColorFileNo(selchKind, colorNo);
+}
+
+static inline void setAdventureCameraPath(CameraController* camera, grFixedPathCollection* path) {
+    static_cast<cmAdventureController*>(camera->m_adventureController)->unkA0 =
+        reinterpret_cast<cmAdventurePolygonCollection*>(path);
+}
+
+static inline void setControllerParam(cmAdventureController* controller, u16 param14, u16 param12) {
+    controller->_14 = param14;
+    controller->_12 = param12;
+}
+
+// BYTES: the report string is weak data, so it belongs to an inline function.
+inline void removeAllEnemyId() {
+    g_stEnemyIdManager->removeAll();
+    srReportLessRelease("stEnemyIdManager::removeAll()\n");
+}
+
+// Counts the total time a last time.
+static inline void stopTotalTime() {
+    if (g_GameGlobal->m_advData->m_flags.m_unk3) {
+        updatePlayTime();
+        g_GameGlobal->m_advData->m_flags.m_unk3 = 0;
+    }
+}
+
+// The figures of the stage are archives in the stage archive (misc 1000 to 1024).
+static inline void createFigureArchives(stAdventure2* stage) {
+    for (int i = 0; i <= 24; i++) {
+        int size;
+        void* data = stage->m_fileData->getData(Data_Type_Misc, i + 1000, &size, 0xFFFE);
+        if (data != NULL) {
+            gfArchive* archive = new (Heaps::StageInstance) gfArchive;
+            archive->setFileImage(data, size, static_cast<HeapType>(0x11));
+            stage->m_figureArchives[i] = archive;
+        }
+    }
+}
+
+// The trigger number 1000 is no trigger.
+static inline void initTriggerData(stTriggerBytes* trigger) {
+    trigger->m_triggerId = 1000;
+    trigger->m_isValid = false;
+    trigger->m_keepKind = stTriggerData::Keep_None;
+}
+
+// Marks a step as cleared for the map.
+static inline void setStepClear(stAdventure2* stage, u32 stepId) {
+    int index = adventureStaticData::getStepIndex(stepId);
+    if (index >= 0) {
+        stage->m_advData->m_stepClearBits[static_cast<u32>(index) / 8] |= 1 << (static_cast<u32>(index) % 8);
+    }
+}
+
+static inline bool searchStepFlagEntry(adKeepStepFlag* stepFlag, s32 kind, u32 index, adKeepStepFlagEntry*& entry) {
+    for (u32 i = 0; i < stepFlag->m_entryNum; i++) {
+        if (kind == stepFlag->m_entries[i].m_kind && index == stepFlag->m_entries[i].m_index) {
+            entry = &stepFlag->m_entries[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+static inline bool getStepFlagValue(adKeepStepFlag* stepFlag, adKeepStepFlagEntry* info) {
+    adKeepStepFlagEntry* entry;
+    if (searchStepFlagEntry(stepFlag, info->m_kind, info->m_index, entry)) {
+        info->m_value = entry->m_value;
+        return true;
+    }
+    return false;
+}
+
+// Keeps the state of an object of the step: replaces its record or adds one while there is room.
+static inline void setStepFlagValue(adKeepStepFlag* stepFlag, adKeepStepFlagEntry* info) {
+    if (info->m_kind != 0) {
+        adKeepStepFlagEntry* entry = NULL;
+        if (searchStepFlagEntry(stepFlag, info->m_kind, info->m_index, entry)) {
+            *entry = *info;
+        } else if (stepFlag->m_entryNum < 0x10) {
+            stepFlag->m_entries[stepFlag->m_entryNum] = *info;
+            stepFlag->m_entryNum++;
+        }
+    }
+}
+
+// Keeps the state of all grounds of the step.
+static inline void keepGroundState(stAdventure2* stage) {
+    u32 num = stage->getGroundNum();
+    adKeepStepFlag* stepFlag = adKeepManager::getInstance()->getStepFlag(stage->m_stepId);
+    for (u32 i = 0; i < num; i++) {
+        adKeepStepFlagEntry info;
+        memset(&info, 0, sizeof(info));
+        // BYTES: Ground::getInitializeInfo takes an int (getInitializeInfo__6GroundFi); the record is passed by address.
+        stage->getGround(i)->getInitializeInfo(((int)(&info)));
+        info.m_index = i;
+        setStepFlagValue(stepFlag, &info);
+    }
+}
+
 bool stAdventure2::loading() {
     return true;
 }
@@ -622,8 +872,7 @@ void stAdventure2::removeLocalData() {
             emManager::getInstance()->removeEnemyAll();
         }
         if (g_stEnemyIdManager != NULL) {
-            g_stEnemyIdManager->removeAll();
-            srReportLessRelease("stEnemyIdManager::removeAll()\n");
+            removeAllEnemyId();
         }
         emWeaponManager* mgr = emWeaponManager::getInstance();
         mgr->reset();
@@ -643,10 +892,121 @@ void stAdventure2::appearanceFighterLocal() {
     camera->calc();
     resetCameraTarget();
     applyAdvCameraParam(this);
-    // MATCH-ONLY: createObj's camera bounds precede the pooled pause-camera constants.
+}
+
+void stAdventure2::createObj() {
+    initializeAdventure();
+    initCameraParam();
+    stAdventure2TargetWeightData* weightData = m_targetWeightData;
+    cmAdventureController* controller =
+        static_cast<cmAdventureController*>(CameraController::getInstance()->m_adventureController);
+    if (weightData != NULL && controller != NULL) {
+        fn_800A59D0(controller, &weightData->m_blownCorrectDamage);
+        controller->_108 = weightData->m_24;
+        controller->_10C = weightData->m_28;
+        fn_800A59DC(controller, &weightData->m_rateOfFlyTimeToDamage);
+        setControllerParam(controller, weightData->m_2C, weightData->m_2E);
+    }
+    initStagePositionData();
+    if (!registScnAnim(static_cast<nw4r::g3d::ResFileData*>(m_fileData->getData(Data_Type_Scene, 0, 0xFFFE)), 0)) {
+        OSReport(s_loadDefaultScene);
+        registScnAnim(static_cast<nw4r::g3d::ResFileData*>(m_commonFileData->getData(Data_Type_Scene, 0, 0xFFFE)), 0);
+    }
+    loadStageAttrParam(m_commonFileData, 0);
+    u8 attackRate;
+    if (m_advStageParam != NULL) {
+        attackRate = m_advStageParam->m_attackRate[GmGetAdventureGameLevel()];
+    } else {
+        attackRate = 1;
+    }
+    loadStageAttackData(m_fileData, 5, attackRate);
+
+    // The two halves of a split step are cleared together.
+    setStepClear(this, m_stepId);
+    if (m_stepId == 0x10000100) {
+        setStepClear(this, 0x10000200);
+    } else if (m_stepId == 0x10000200) {
+        setStepClear(this, 0x10000100);
+    } else if (m_stepId == 0x10010100) {
+        setStepClear(this, 0x10010200);
+    } else if (m_stepId == 0x10010200) {
+        setStepClear(this, 0x10010100);
+    } else if (m_stepId == 0x08010302) {
+        setStepClear(this, 0x08010301);
+    } else if (m_stepId == 0x08010402) {
+        setStepClear(this, 0x08010401);
+    }
+
+    if (g_stTriggerMng != NULL) {
+        stTriggerBytes trigger;
+        initTriggerData(&trigger);
+        g_stTriggerMng->createTrigger(Gimmick::Area_None, reinterpret_cast<stTriggerData*>(&trigger));
+        g_stTriggerMng->setTriggerFlag(reinterpret_cast<stTriggerData*>(&trigger));
+    }
+
+    if (m_advData->m_mode == 3) {
+        void* data = m_fileData->getData(Data_Type_Misc, 7, 0xFFFE);
+        if (data != NULL) {
+            m_enemyCreatorContainer = stDataMultiContainer::create(static_cast<stDataContainerData*>(data), Heaps::StageInstance);
+        }
+        stDataMultiContainer* container = m_enemyCreatorContainer;
+        if (container != NULL) {
+            if (container->isMultiContainer()) {
+                u32 magic = s_gimmickMagics[10];
+                u32 nodeIdx = 0;
+                stDataContainer* sub;
+                while ((sub = container->searchContainer(magic, nodeIdx++)) != NULL) {
+                    for (u32 i = 0; i < sub->getDataNum(); i++) {
+                        findFighterFromGimmickData((grAdventureFighterData*)(sub->getData(i)), i);
+                    }
+                }
+            }
+            delete m_enemyCreatorContainer;
+            m_enemyCreatorContainer = NULL;
+        }
+    }
+
+    void* shadowTexture = m_commonFileData->getData(Data_Type_Tex, 0, 0xFFFE);
+    if (shadowTexture != NULL) {
+        registShadowTexture(shadowTexture, 0);
+    }
+    g_gfSceneRoot->m_shadowEnabled = true;
+    stAdventureInfoMediation::create();
+
+    stVersusDropItemParamCommon dropItem = getVersusDropItemParamCommon();
+    if (m_versusItemDrop != NULL && dropItem.unk1 != 1) {
+        m_versusItemDrop->reset();
+        m_versusItemDrop->ready(m_stagePositions, dropItem.unk2, dropItem.unk4);
+        gmAdvData* adv = m_advData;
+        if ((adv != NULL && adv->m_mode == 1) || (adv != NULL && adv->m_mode == 2) || (adv != NULL && adv->m_mode == 3)) {
+            m_versusItemDrop->start();
+        }
+    }
+    // MATCH-ONLY: the original stores these two camera bounds in dead temporaries when m_mode is 1 (not reconstructed);
+    // the literals keep the constant pool in order.
     (void)-20.0f;
     (void)20.0f;
 }
+
+stAdventure2::~stAdventure2() {
+    lbl_40_bss_15C = NULL;
+    if (m_advData->unk605 != 3) {
+        g_stTriggerMng->saveKeepTriggerFlag(true);
+        keepGroundState(this);
+    } else {
+        g_stTriggerMng->saveKeepTriggerFlag(false);
+    }
+    clearHeap(false);
+    releaseArchive();
+    releaseArchiveCommon();
+    m_cameraPath = NULL;
+    adKeepManager::getInstance()->useStepOutTiming();
+    lbl_805A0360->m_flags.m_useClipRange = false;
+    g_efScreen->reset();
+    updatePlayTime();
+    stopTotalTime();
+}
+
 
 void stAdventure2::clearHeap(bool keepManagers) {
     if (m_backGroundParams != NULL) {
@@ -851,10 +1211,127 @@ void stAdventure2::processEnd() {
     (void)0.5f;
 }
 
-// Explicit instantiations for stActTriggerCreteGimmick
-template class stActTriggerCreteGimmick<const grAdvRebirthPosData, &stAdventure2::setRebirthPos>;
-template class stActTriggerCreteGimmick<grAdventureChangeCameraPathData, &stAdventure2::changeGimmickCameraPath>;
-template class stActTriggerCreteGimmick<grGimmickNodeVisibilityData, &stAdventure2::setGimmickNodeVisibilityEffect>;
+
+void stAdventure2::initializeAdventure() {
+    Vec3f target;
+    Vec3f pos;
+    Vec2f rot;
+    pos.m_x = 0.0f;
+    pos.m_y = 50.0f;
+    pos.m_z = 200.0f;
+    target.m_x = 0.0f;
+    target.m_y = 30.0f;
+    target.m_z = 0.0f;
+    rot.m_x = -10.0f;
+    rot.m_y = 0.0f;
+    gfCamera* camera = gfCameraManager::getManager()->getCamera(0);
+    camera->m_transformFlag.m_mask = 0x43;
+    camera->m_centerPos = pos;
+    camera->m_targetPos = target;
+    camera->unkFA.m_mask |= 0x2; // BYTES: the flag (m_flag1) is set through the whole halfword (lhz/ori/sth)
+    camera->m_rot.m_x = rot.m_x;
+    camera->m_rot.m_y = rot.m_y;
+    camera->unkD0 = 0.5235988f;
+    camera->calc();
+
+    gfArchive* common = m_commonFileData;
+    void* data = common->getData(Data_Type_Misc, 1, 0xFFFE);
+    if (m_targetWeightContainer == NULL) {
+        m_targetWeightContainer = stDataMultiContainer::create(static_cast<stDataContainerData*>(data), Heaps::StageInstance);
+        m_targetWeightData = (stAdventure2TargetWeightData*)(m_targetWeightContainer->getData(0));
+        int size;
+        data = common->getData(Data_Type_Misc, 3, &size, 0xFFFE);
+        applyAdventureJumpTable(data, size);
+        strncpy(m_startPosNodeName, m_advData->m_nextStartPosNodeName, 0x1F);
+    }
+    data = m_commonFileData->getData(Data_Type_Misc, 4, 0xFFFE);
+    if (m_bgmContainer == NULL) {
+        m_bgmContainer = new (Heaps::StageInstance) stDataSimpleContainer(static_cast<stDataContainerData*>(data));
+        m_bgmTable = (stAdventure2BgmEntry*)(m_bgmContainer->getData(0));
+        m_bgmCount = m_bgmContainer->getDataNum();
+    }
+    data = m_commonFileData->getData(Data_Type_Misc, 5, 0xFFFE);
+    if (m_destroyBossParamContainer == NULL) {
+        m_destroyBossParamContainer = stDataMultiContainer::create(static_cast<stDataContainerData*>(data), Heaps::StageInstance);
+        m_destroyBossParams = m_destroyBossParamContainer->getData(0);
+        m_destroyBossParamCount = m_destroyBossParamContainer->getDataNum();
+    }
+    initAdventureDropItemParameterCommon(m_commonFileData);
+    initAdventureStageParam(m_fileData);
+    data = m_fileData->getData(Data_Type_Misc, 9, 0xFFFE);
+    if (data != NULL) {
+        // HYPOTHESIS: a 0x14-byte header, then five rows of four floats.
+        struct BackGroundParams {
+            float m_values[20];
+        };
+        struct BackGroundFile {
+            u8 m_header[0x14];
+            BackGroundParams m_params;
+        };
+        BackGroundParams* params = new (Heaps::StageInstance) BackGroundParams;
+        m_backGroundParams = reinterpret_cast<float*>(params);
+        if (params != NULL) {
+            memcpy(params, &static_cast<BackGroundFile*>(data)->m_params, sizeof(BackGroundParams));
+        }
+    }
+    createFigureArchives(this);
+    initForGameMode();
+    addGround(grAdventure2::create(0, s_grAdventureMainBgName));
+    if (m_fileData->getData(Data_Type_Model, 9, 0xFFFE) != NULL) {
+        addGround(grAdventureFighterPos::create(9, g_stAdventure2FighterPosName));
+    }
+    if (m_fileData->getData(Data_Type_Model, 2, 0xFFFE) != NULL) {
+        m_rebirthPosGimmick = grAdventureRebirthPos::create(2, g_stAdventure2RebirthPosName);
+        addGround(m_rebirthPosGimmick);
+    }
+    for (u32 i = 0, num = getGroundNum(); i != num; i++) {
+        Ground* ground = getGround(i);
+        if (ground != NULL) {
+            ground->startup(m_fileData, 0, gfSceneRoot::Layer_Ground);
+        }
+    }
+    for (u32 i = 0; i < getGround(0)->getModelCount(); i++) {
+        getGround(0)->m_sceneModels[i]->SetPriorityDrawXlu(0x10);
+    }
+    if (m_rebirthPosGimmick != NULL) {
+        m_rebirthPosGimmick->setRebirthPosData();
+    }
+    grCollData* collData = new (Heaps::StageInstance) grCollData;
+    if (collData != NULL) {
+        testCollDataInit(m_fileData, collData, 2);
+        setCollision(grCollision::create(this, collData, NULL, 1));
+        delete collData;
+    }
+    m_cameraPath = NULL;
+    grFixedPathCollection* path = static_cast<grFixedPathCollection*>(m_fileData->getData(Data_Type_Misc, 4, 0xFFFE));
+    if (path != NULL) {
+        path->relocation();
+        m_cameraPath = path;
+        CameraController* cameraController = CameraController::getInstance();
+        setAdventureCameraPath(cameraController, m_cameraPath);
+    }
+    unkAC = true;
+    lbl_27_bss_6148 = new (Heaps::StageInstance) grHitCircleObserver;
+    m_versusItemDrop = new (Heaps::StageInstance) stAdventureVersusItemDrop(m_itemGenSheetKind);
+    if (m_advData->m_mode == 0) {
+        g_ftManager->m_noDeadUp = true;
+    } else {
+        g_ftManager->m_noDeadUp = false;
+    }
+    getGround(0)->setVisibility(0);
+    Ground* mainGround = getGround(0);
+    mainGround->m_isPauseAnim = 1;
+    updatePlayTime();
+    gmAdvData* playData = g_GameGlobal->m_advData;
+    playData->m_playStamp = OSGetTime();
+    if (m_advData->unk606_7) {
+        gmAdvData* totalData = g_GameGlobal->m_advData;
+        if (!totalData->m_flags.m_unk3) {
+            totalData->m_totalStamp = OSGetTime();
+            g_GameGlobal->m_advData->m_flags.m_unk3 = 1;
+        }
+    }
+}
 
 template <class T, void (*Fn)(stAdventure2*, T*)>
 void stAdventure2::createGimmickFunc(u32 resId, stDataMultiContainer* container) {
@@ -1487,7 +1964,7 @@ inline void createGimmickEnemyCreator(stAdventure2* stage, grAdventureEnemyCreat
 }
 
 inline void createGimmickFinal(stAdventure2* stage, grGimmickFinalData* data) {
-    grAdventureFinal* ground = grAdventureFinal::create(data->m_mdlIndex, "", s_grAdventureFinalName);
+    grAdventureFinal* ground = grAdventureFinal::create(data->m_mdlIndex, s_emptyNodeName, s_grAdventureFinalName);
     if (ground != NULL) {
         stage->addGround(ground);
         ground->startup(stage->m_fileData, 0, gfSceneRoot::Layer_Ground);
@@ -1654,25 +2131,6 @@ template void stAdventure2::createGimmickFunc<grGimmickLockZone, &createGimmickC
 template void stAdventure2::createGimmickFunc<grGimmickLockZone, &createGimmickScrollLock>(u32, stDataMultiContainer*);
 template void stAdventure2::createGimmickFunc<grAdventurePluralTriggerData, &createGimmickPluralTrigger>(u32, stDataMultiContainer*);
 
-static inline bool searchStepFlagEntry(adKeepStepFlag* stepFlag, s32 kind, u32 index, adKeepStepFlagEntry*& entry) {
-    for (u32 i = 0; i < stepFlag->m_entryNum; i++) {
-        if (kind == stepFlag->m_entries[i].m_kind && index == stepFlag->m_entries[i].m_index) {
-            entry = &stepFlag->m_entries[i];
-            return true;
-        }
-    }
-    return false;
-}
-
-static inline bool getStepFlagValue(adKeepStepFlag* stepFlag, adKeepStepFlagEntry* info) {
-    adKeepStepFlagEntry* entry;
-    if (searchStepFlagEntry(stepFlag, info->m_kind, info->m_index, entry)) {
-        info->m_value = entry->m_value;
-        return true;
-    }
-    return false;
-}
-
 void stAdventure2::entryGimmick() {
     getGround(0)->setVisibility(1);
     getGround(0)->m_isPauseAnim = false;
@@ -1752,7 +2210,7 @@ void stAdventure2::entryGimmick() {
         if (soundContainer->isMultiContainer()) {
             stDataContainer* sub;
             u32 nodeIdx = 0;
-            u32 resId = *(const u32*)"GSND";
+            u32 resId = *(const u32*)s_soundTriggerMagic;
             while ((sub = soundContainer->searchContainer(resId, nodeIdx++)) != NULL) {
                 for (u32 i = 0; i < sub->getDataNum(); i++) {
                     stTriggerSoundData* data = ((stTriggerSoundData*)(sub->getData(i)));
@@ -1765,7 +2223,7 @@ void stAdventure2::entryGimmick() {
                 }
             }
             nodeIdx = 0;
-            resId = *(const u32*)"GASD";
+            resId = *(const u32*)s_soundAreaTriggerMagic;
             while ((sub = soundContainer->searchContainer(resId, nodeIdx++)) != NULL) {
                 for (u32 i = 0; i < sub->getDataNum(); i++) {
                     stTriggerSoundAreaData* data = ((stTriggerSoundAreaData*)(sub->getData(i)));
@@ -1828,6 +2286,128 @@ void stAdventure2::entryGimmick() {
     if (soundContainer != NULL) {
         delete soundContainer;
     }
+}
+
+// Sets up a fighter of a versus stage from its record. Fifteen records in a row belong to one fighter, one per
+// difficulty level: the first one sets everything, the one of the current level the strength.
+int stAdventure2::findFighterFromGimmickData(grAdventureFighterData* data, u32 index) {
+    gmGlobalModeMelee* melee;
+    bool isFirst = false;
+    bool isLevel = false;
+    if (index % 15 == 0) {
+        isFirst = true;
+    }
+    if (index % 15 == GmGetAdventureGameLevel()) {
+        isLevel = true;
+    }
+    melee = g_GameGlobal->m_modeMelee;
+    gmPlayerInitData* player = &melee->m_playersInitData[data->m_playerNo];
+    if (isFirst) {
+        gmInitPlayerDataDefault(player, data->m_playerNo);
+        player->m_characterKind = data->m_characterKind;
+        player->m_state = 1;
+        player->m_startPointIdx = data->m_playerNo;
+        player->m_stockCount = data->m_stockCount;
+        int colorFileNo = getColorFileNo(player->m_characterKind, data->m_colorNo);
+        player->m_colorFileNo = colorFileNo;
+        player->m_colorNo = colorFileNo;
+        player->m_0x9 = data->m_0x3;
+        player->m_0xA = data->m_0x4;
+        gmPlayerInitFlags* flags = reinterpret_cast<gmPlayerInitFlags*>(&player->m_isNoVoice + 1);
+        flags->m_0x1B_5 = data->m_0x6;
+        flags->m_isMetal = data->m_isMetal;
+        flags->m_0x1B_3 = false;
+        flags->m_isSpycloak = data->m_isSpycloak;
+        flags->m_isSlowFall = data->m_isSlowFall;
+        if (flags->m_isSlowFall) {
+            player->m_gravity = 0.5f;
+        }
+        flags->m_0x1B_0 = data->m_isNoVoice;
+        player->m_isNoVoice = data->m_isNoVoice ? 1 : 0;
+        flags->m_isStamina = data->m_isStamina;
+        flags->m_0x1C_6 = data->m_0x11;
+        flags->m_0x1C_5 = false;
+        flags->m_0x1D_7 = data->m_0xD;
+        flags->m_0x1D_6 = true;
+        flags->m_0x1D_5 = data->m_0xF;
+        flags->m_isRebirthXlu = false;
+        player->m_playerId = data->m_playerNo;
+        if (data->m_modelKind == 1) {
+            flags->m_0x1D_4 = true;
+            flags->m_0x1B_3 = true;
+        }
+        if (data->m_modelKind == 2) {
+            flags->m_0x1D_3 = true;
+        }
+        player->m_startDamage = data->m_startDamage;
+        player->m_hitPointMax = data->m_hitPointMax;
+        player->m_handicap = data->m_handicap;
+        player->m_scale = data->m_scale;
+        if (!data->m_isEnemy) {
+            player->m_teamNo = 1;
+        } else {
+            player->m_teamNo = 0;
+        }
+        switch (data->m_playerNo) {
+            case 2: {
+                m_advData->unk607_20 = 0;
+                if (m_advData->m_charList._2[data->m_playerNo - 1] > 0) {
+                    player->m_characterKind = m_advData->m_charList._2[data->m_playerNo - 1];
+                }
+                break;
+            }
+            case 3: {
+                m_advData->unk607_10 = 0;
+                if (m_advData->m_charList._2[data->m_playerNo - 1] > 0) {
+                    player->m_characterKind = m_advData->m_charList._2[data->m_playerNo - 1];
+                }
+                break;
+            }
+        }
+        // The same fighter as a player of the match gets another color.
+        if (data->m_modelKind == 0) {
+            if (melee->m_playersInitData[0].m_state != 3 &&
+                melee->m_playersInitData[0].m_characterKind == player->m_characterKind) {
+                player->m_colorFileNo = getColorFileNo(player->m_characterKind, 2);
+                player->m_colorNo = 2;
+            }
+            if (melee->m_playersInitData[1].m_state != 3 &&
+                melee->m_playersInitData[1].m_characterKind == player->m_characterKind) {
+                player->m_colorFileNo = getColorFileNo(player->m_characterKind, 2);
+                player->m_colorNo = 2;
+            }
+            if (data->m_playerNo == 3 && melee->m_playersInitData[2].m_state != 3 &&
+                melee->m_playersInitData[2].m_characterKind == player->m_characterKind) {
+                player->m_colorFileNo = getColorFileNo(player->m_characterKind, 3);
+                player->m_colorNo = 3;
+            }
+        }
+        s8 colorNo = m_advData->_4922[data->m_playerNo - 2];
+        if (colorNo > 0) {
+            player->m_colorFileNo = getColorFileNo(player->m_characterKind, colorNo);
+            player->m_colorNo = m_advData->_4922[data->m_playerNo - 2];
+        }
+        if (!data->m_isEnemy) {
+            stTrigger* trigger = g_stTriggerMng->createTrigger(Gimmick::Area_None, &data->m_trigger);
+            stPluralTriggerParam param;
+            memset(&param, 0, sizeof(param));
+            param.m_trigger = data->m_trigger;
+            initTriggerData(&param.m_conditions[0]);
+            param.m_18 = 0;
+            param.m_19 = 0;
+            trigger->setPluralTrigger(reinterpret_cast<grAdventurePluralTriggerData*>(&param));
+        }
+        m_unk590++;
+    }
+    if (isFirst || isLevel) {
+        player->m_cpuType = data->m_cpuType;
+        player->m_cpuRank = data->m_cpuRank;
+        player->m_glowAttack = data->m_glowAttack;
+        player->m_glowDefense = data->m_glowDefense;
+        player->m_attackReactionMul = data->m_attackReactionMul;
+        player->m_damageReactionMul = data->m_damageReactionMul;
+    }
+    return 0;
 }
 
 void stAdventure2::setGimmick(stDataMultiContainer* container) {

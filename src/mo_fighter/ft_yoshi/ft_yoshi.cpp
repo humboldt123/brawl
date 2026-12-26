@@ -9,6 +9,9 @@
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR
 #define SO_ARRAY_SPLIT_VECTOR_CTOR
 #include <ft/builder/ft_dol_array_list.h>
+// This module's animation command table calls the sora_melee copy of the vector teardown.
+template <> soArrayVector<ftAnimCmdConvPtr, 293>::~soArrayVector();
+FT_DOL_ARRAY_VECTOR(soStatusUniqProcess*, 293);
 #include <ft/ft_class_info_impl.h>
 #include <ft/yoshi/ft_yoshi_builder.h>
 #include <ft/yoshi/ft_yoshi_extend_param_accesser.h>
@@ -50,13 +53,13 @@ namespace ftyoshi { template <class T> T ABS(T) __attribute__((never_inline)); }
 // MATCH-ONLY: the articles' sound builder inlines this empty destructor (same form as ft_falco.cpp).
 inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 
+soArticleMediator::~soArticleMediator() { }
+
 // Status teardown destroys its owned change-request queue before observers.
 #pragma dont_inline on
 #ifndef FT_REL_LINK_EXTERN // with FT_REL_LINK_EXTERN the queue destructor is the sora_melee function (ft_dol_instances.h)
 template soArrayVector<s32, 8>::~soArrayVector();
 #endif
-// MATCH-ONLY: the status holder calls this destructor out of line (as in ft_wario.cpp).
-template soArrayVector<soStatusUniqProcess*, 293>::~soArrayVector();
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
 
@@ -323,28 +326,13 @@ bool ftYoshi::activeArticle(wnYoshiFireCannon* article, soModuleAccesser* acc) {
 }
 
 // ---- the article holders --------------------------------------------------------------------------------------------
-// ---- the article holders --------------------------------------------------------------------------------------------
-// What the constructor of one of the articles is given: the kind record of the owner (kind 0, sub kind Yoshi, copied into the
-// descriptor), the heap module and the data block of the fighter kind.
-// HYPOTHESIS: the original builds these in the holder constructor itself.
-struct ftYoshiArticleDataTag {
-    bool m_unused;
-    bool m_resourceGroup;
-    ftYoshiArticleDataTag() : m_unused(false), m_resourceGroup(false) { }
-};
-
+// Every article of the fighter is built from the owner's kind record (kind 0, sub kind Yoshi), its heap module and the data
+// block of the fighter kind. The wing's holder is expanded into the builder; the others are called.
 struct ftYoshiArticleKind : wnArticleKindInfo {
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
     ftYoshiArticleKind() {
         kind = 0;
         subKind = Fighter_Yoshi;
-    }
-};
-
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument (the copy lives in the frame of the caller).
-struct ftYoshiArticleBuildInfo : wnArticleBuildInfo {
-    ftYoshiArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
     }
 };
 
@@ -354,41 +342,19 @@ extern "C" void* fn_27_148B44(const ftCommonDataAccesser* accesser, s32 subKind,
 extern "C" void* fn_27_148B58(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
 extern "C" void* fn_27_148B6C(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
 
-template <class W> struct ftYoshiArticleTraits;
-#define FT_YOSHI_TRAITS(W, DATA, ID, GETTER) \
-    template <> struct ftYoshiArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftYoshiArticleDataTag tag; \
-            return static_cast<const DATA*>(GETTER(&g_ftCommonDataAccesser, Fighter_Yoshi, &tag.m_resourceGroup)); \
-        } \
-    };
-
-FT_YOSHI_TRAITS(wnYoshiStar, wnYoshiStarData, 0, fn_27_148A9C)
-FT_YOSHI_TRAITS(wnYoshiWing, wnYoshiWingData, 2, fn_27_148B44)
-FT_YOSHI_TRAITS(wnYoshiFireBreath, wnYoshiFireBreathData, 3, fn_27_148B58)
-FT_YOSHI_TRAITS(wnYoshiFireCannon, wnYoshiFireCannonData, 4, fn_27_148B6C)
-template <> struct ftYoshiArticleTraits<wnYoshiTamago> {
-    enum { ArticleId = 1 };
-    static const wnYoshiTamagoData* getData() {
-        ftYoshiArticleDataTag tag;
-        return g_ftCommonDataAccesser.getWeaponData<wnYoshiTamagoData>(Fighter_Yoshi, &tag.m_resourceGroup);
-    }
-};
-
-// Every article of the fighter is built by this constructor from the data of the fighter kind.
-template <class T, class KindInfo, class Id>
-wnInstanceHolder<T, KindInfo, Id>::wnInstanceHolder(soModuleAccesser* acc) :
-    m_instance(ftYoshiArticleTraits<T>::ArticleId, ftYoshiArticleBuildInfo(ftYoshiArticleKind(), static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)), ftYoshiArticleTraits<T>::getData()) { }
+#define WN_ARTICLE_POOL_INSTANCE_NAMES // the holders under their original name (wnInstanceHolder)
+#define FT_ARTICLE_KIND_INFO ftYoshiArticleKindInfo
+#include <ft/builder/ft_builder_article.h>
+FT_DEFINE_ARTICLE_HOLDER(, wnYoshiFireCannon, wnYoshiFireCannonData, 4, ftYoshiArticleKind, fn_27_148B6C)
+FT_DEFINE_ARTICLE_HOLDER(, wnYoshiFireBreath, wnYoshiFireBreathData, 3, ftYoshiArticleKind, fn_27_148B58)
+FT_DEFINE_ARTICLE_HOLDER(inline, wnYoshiWing, wnYoshiWingData, 2, ftYoshiArticleKind, fn_27_148B44)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(, wnYoshiTamago, const wnYoshiTamagoData, 1, ftYoshiArticleKind, getWeaponData<wnYoshiTamagoData>)
+FT_DEFINE_ARTICLE_HOLDER(, wnYoshiStar, wnYoshiStarData, 0, ftYoshiArticleKind, fn_27_148A9C)
 
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 
-// The native ownership chain calls these constructors out of line (the wing's is inlined into the builder).
+// The native ownership chain calls these teardowns out of line.
 #pragma dont_inline on
-template wnInstanceHolder<wnYoshiStar, soKindInfoGeneric<0, 4>, soIntToType<0> >::wnInstanceHolder(soModuleAccesser*);
-template wnInstanceHolder<wnYoshiTamago, soKindInfoGeneric<0, 4>, soIntToType<1> >::wnInstanceHolder(soModuleAccesser*);
-template wnInstanceHolder<wnYoshiFireBreath, soKindInfoGeneric<0, 4>, soIntToType<3> >::wnInstanceHolder(soModuleAccesser*);
-template wnInstanceHolder<wnYoshiFireCannon, soKindInfoGeneric<0, 4>, soIntToType<4> >::wnInstanceHolder(soModuleAccesser*);
 template <class Mediator>
 wnSelectedArticleMediator<Mediator>::~wnSelectedArticleMediator() { }
 template <class Mediator, int N>
@@ -420,7 +386,7 @@ inline s32 ftYoshiSlotActiveNum(Mediator* mediator, const soIntToType<S>&, const
     counter.m_inactiveNum = 0;
     for (s32 i = 0; i < N; ++i) {
         wnArticleSlotCounter* c = &counter;
-        if (c->m_isActive(&static_cast<soArticle&>(*static_cast<Level&>(mediator->getPools()).getSub().getInstanceAt(i))) == true) {
+        if (c->m_isActive(&static_cast<soArticle&>(*static_cast<Level&>(mediator->m_pools).getSub().getInstanceAt(i))) == true) {
             ++c->m_activeNum;
         } else {
             ++c->m_inactiveNum;
@@ -429,12 +395,18 @@ inline s32 ftYoshiSlotActiveNum(Mediator* mediator, const soIntToType<S>&, const
     return counter.m_activeNum;
 }
 
+// Shooting the egg is the fighter's work: the throw takes the held egg.
+template <int S, int L>
+inline bool ftYoshiSlotShootEgg(soModuleAccesser* acc, soArticle* article, const soIntToType<S>&, const soIntToType<L>&) {
+    return ftYoshi::activeArticle(&dynamic_cast<wnYoshiTamago&>(*article), acc);
+}
+
 template <class Level, int N, class Mediator, int S, int L>
 inline bool ftYoshiSlotIsGeneratable(Mediator* mediator, const soIntToType<S>&, const soIntToType<L>&) {
     bool allActive;
     s32 i;
     for (i = 0; i < N; ++i) {
-        if (static_cast<soArticle&>(*static_cast<Level&>(mediator->getPools()).getSub().getInstanceAt(i)).isActiveArticle() == false) {
+        if (static_cast<soArticle&>(*static_cast<Level&>(mediator->m_pools).getSub().getInstanceAt(i)).isActiveArticle() == false) {
             allActive = false;
             goto done;
         }
@@ -444,10 +416,16 @@ done:
     return allActive == false;
 }
 
+// The pool to search is selected with an empty tag (as wnArticlePool::find).
+template <class W, class Level, int Id>
+inline W* ftYoshiFindArticle(Level& pool, soArticleDeactivateChecker& checker, const soIntToType<Id>&) {
+    return pool.getSub().find(checker);
+}
+
 template <class Founder, class W, class Level, int S, int L>
 inline soArticle* ftYoshiSlotGenerate(Level& pool, soModuleAccesser* acc, const soIntToType<S>&, const soIntToType<L>&) {
     soArticleDeactivateChecker checker;
-    W* weapon = pool.getSub().find(checker);
+    W* weapon = ftYoshiFindArticle<W>(pool, checker, soIntToType<0>());
     if (weapon == NULL) {
         weapon = static_cast<W*>(checker.getCandidate());
         if (weapon == NULL) {
@@ -569,7 +547,7 @@ template <class PoolList, class Founder>
 bool soArticleMediatorImpl<PoolList, Founder>::shoot(soModuleAccesser* acc, soArticle* article) {
     switch (article->getArticleId()) {
     case 0: return wnArticleSlotShoot<wnYoshiStar>(article, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotShoot<wnYoshiTamago>(article, WN_ARTICLE_SLOT_TAGS);
+    case 1: return ftYoshiSlotShootEgg(acc, article, WN_ARTICLE_SLOT_TAGS);
     case 2: return wnArticleSlotShoot<wnYoshiWing>(article, WN_ARTICLE_SLOT_TAGS);
     case 3: return wnArticleSlotShoot<wnYoshiFireBreath>(article, WN_ARTICLE_SLOT_TAGS);
     case 4: return wnArticleSlotShoot<wnYoshiFireCannon>(article, WN_ARTICLE_SLOT_TAGS);
@@ -627,7 +605,6 @@ void testBuilder() {
     soInsideEventManageModuleBuilder<ftYoshiInsideEventManageModuleBuildConfig, ftInsideEventManageModuleTypes> insideBuilder;
     soResourceIdAccesserImpl idAccImpl(0, 1, 2);
 }
-soInsideEventManageModuleBuilder<ftYoshiInsideEventManageModuleBuildConfig, ftInsideEventManageModuleTypes> g_insideBuilder;
 
 // Placeholder translation-unit functions (names come from the module map; bodies match the target assembly).
 extern "C" {
@@ -794,14 +771,6 @@ void* fn_95_40B4(void* p, s16 flags) {
     return p;
 }
 void* fn_95_45D8(void* p, s16 flags) {
-    if (p != 0) {
-        if (flags > 0) {
-            ::operator delete(p);
-        }
-    }
-    return p;
-}
-void* fn_95_6138(void* p, s16 flags) {
     if (p != 0) {
         if (flags > 0) {
             ::operator delete(p);
@@ -994,123 +963,6 @@ extern "C" void* __dt__24soKineticEnergyRotNormalFv(void* p, short flag) {
 }
 
 // TODO: clean up, give variables real names
-namespace jj_98F4 {
-extern "C" {
-extern unsigned char lbl_95_data_2850[];
-extern unsigned char g_ftCommonDataAccesser;
-void* fn_27_148B6C(void*, int, void*);
-void __ct__17wnYoshiFireCannonFlRC18wnArticleBuildInfoPC21wnYoshiFireCannonData(void*, int, void*, void*);
-}
-struct Pair { int a, b; };
-struct Args { Pair* pair; void* data; };
-struct Locals {
-    bool unused;
-    bool flag;
-    Pair unusedPair;
-    Pair pair;
-    Args args;
-};
-inline void* getData(void* fighter) {
-    return *(void**)(*(char**)((char*)fighter + 0xd8) + 0xc0);
-}
-extern "C" void* fn_95_98F4(void* self, void* fighter) {
-    *(void**)self = lbl_95_data_2850;
-    Locals local;
-    local.unused = false;
-    local.flag = false;
-    local.unusedPair.a = 0;
-    int kind = local.unusedPair.b = 4;
-    void* data = getData(fighter);
-    local.pair.a = local.unusedPair.a;
-    local.pair.b = local.unusedPair.b;
-    local.args.pair = &local.pair;
-    local.args.data = data;
-    void* common = fn_27_148B6C(&g_ftCommonDataAccesser, kind, &local.flag);
-    __ct__17wnYoshiFireCannonFlRC18wnArticleBuildInfoPC21wnYoshiFireCannonData((char*)self + 4, 4, &local.args, common);
-    return self;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_9988 {
-extern "C" {
-extern char lbl_95_data_2550[];
-extern char g_ftCommonDataAccesser[];
-void* fn_27_148B58(void*, int, unsigned char*);
-void __ct__17wnYoshiFireBreathFlRC18wnArticleBuildInfoPC21wnYoshiFireBreathData(void*, int, void*, void*);
-}
-struct Local9988 {
-    unsigned char a, b;
-    int c, d, e, f;
-    void* g;
-    void* h;
-};
-struct Object9988 { char* table; };
-struct Module9988 { char pad[0xc0]; void* field; };
-struct Arg9988 { char pad[0xd8]; Module9988* module; };
-extern "C" void* fn_95_9988(Object9988* self, Arg9988* arg) {
-    self->table = lbl_95_data_2550;
-    Local9988 l;
-    l.a = 0;
-    l.b = 0;
-    l.c = 0;
-    int kind = l.d = 4;
-    void* t = arg->module->field;
-    l.e = l.c;
-    l.f = l.d;
-    l.g = &l.e;
-    l.h = t;
-    void* r = fn_27_148B58(g_ftCommonDataAccesser, kind, &l.b);
-    __ct__17wnYoshiFireBreathFlRC18wnArticleBuildInfoPC21wnYoshiFireBreathData((char*)self + 4, 3, &l.g, r);
-    return self;
-}
-}
-
-// TODO(wave10): fn_95_9A1C (wnInstanceHolder<wnYoshiTamago> ctor) is not drafted: the template constructor evaluates the data lookup
-// before the build info, the native one after it.
-
-// TODO: clean up, give variables real names
-namespace jj_9AB0 {
-extern "C" {
-
-extern unsigned char lbl_95_data_151C[12];
-extern unsigned char g_ftCommonDataAccesser;
-void* fn_27_148A9C(void*, int, void*);
-void __ct__11wnYoshiStarFlRC18wnArticleBuildInfoPC15wnYoshiStarData(void*, int, void*, void*);
-
-struct Pair { int a, b; };
-struct Args { Pair* pair; void* data; };
-struct Locals {
-    bool unused1;
-    bool flag;
-    Pair unusedPair;
-    Pair pair;
-    Args args;
-};
-inline void* getData(void* fighter) {
-    return *(void**)(*(char**)((char*)fighter + 0xd8) + 0xc0);
-}
-extern "C" void* fn_95_9AB0(void* self, void* fighter) {
-    *(void**)self = lbl_95_data_151C;
-    Locals local;
-    local.unused1 = false;
-    local.flag = false;
-    local.unusedPair.a = 0;
-    int kind = local.unusedPair.b = 4;
-    void* data = getData(fighter);
-    local.pair.a = local.unusedPair.a;
-    local.pair.b = local.unusedPair.b;
-    local.args.pair = &local.pair;
-    local.args.data = data;
-    void* common = fn_27_148A9C(&g_ftCommonDataAccesser, kind, &local.flag);
-    __ct__11wnYoshiStarFlRC18wnArticleBuildInfoPC15wnYoshiStarData((char*)self + 4, 0, &local.args, common);
-    return self;
-}
-
-}
-}
-
-// TODO: clean up, give variables real names
 namespace jj_BC80 {
 extern "C" s32 g_soValueVariation;
 
@@ -1272,65 +1124,6 @@ extern "C" soArticle& fn_95_BD48(char* pool, unsigned kind, soModuleAccesser* ac
     case 15: return allocate<15>(pool, accesser, Activation<15>(), Deactivation());
     case 16: return allocate<16>(pool, accesser, Activation<16>(), Deactivation());
     default: return *reinterpret_cast<soArticle*>(g_ftRobotNullArticleStorage);
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_CC50 {
-
-extern "C" {
-extern const char __RTTI__11wnYoshiStar[], __RTTI__13wnYoshiTamago[], __RTTI__11wnYoshiWing[];
-extern const char __RTTI__17wnYoshiFireBreath[], __RTTI__17wnYoshiFireCannon[], __RTTI__9soArticle[];
-void* __dynamic_cast(void*, long, const void*, const void*, short);
-bool activeArticle__7ftYoshiFP13wnYoshiTamagoP16soModuleAccesser(void*, soModuleAccesser*);
-}
-
-namespace {
-struct FighterArticleFlags {
-    bool flags[2];
-};
-}
-
-extern "C" bool fn_95_CC50(void*, soModuleAccesser* accesser, soArticle* article) {
-    switch (article->getArticleId()) {
-    case 0: {
-        FighterArticleFlags status = {{false, false}};
-        __dynamic_cast(article, 0, __RTTI__11wnYoshiStar, __RTTI__9soArticle, 1);
-        return true;
-    }
-    case 1: {
-        FighterArticleFlags status = {{false, false}};
-        return activeArticle__7ftYoshiFP13wnYoshiTamagoP16soModuleAccesser(__dynamic_cast(article, 0, __RTTI__13wnYoshiTamago, __RTTI__9soArticle, 1), accesser);
-    }
-    case 2: {
-        FighterArticleFlags status = {{false, false}};
-        __dynamic_cast(article, 0, __RTTI__11wnYoshiWing, __RTTI__9soArticle, 1);
-        return true;
-    }
-    case 3: {
-        FighterArticleFlags status = {{false, false}};
-        __dynamic_cast(article, 0, __RTTI__17wnYoshiFireBreath, __RTTI__9soArticle, 1);
-        return true;
-    }
-    case 4: {
-        FighterArticleFlags status = {{false, false}};
-        __dynamic_cast(article, 0, __RTTI__17wnYoshiFireCannon, __RTTI__9soArticle, 1);
-        return true;
-    }
-    case 5: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 6: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 7: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 8: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 9: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 10: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 11: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 12: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 13: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 14: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 15: { FighterArticleFlags status = {{false, false}}; return true; }
-    case 16: { FighterArticleFlags status = {{false, false}}; return true; }
-    default: return false;
     }
 }
 }

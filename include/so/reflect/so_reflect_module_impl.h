@@ -15,7 +15,7 @@ class soReflectModuleImpl : public soReflectModule,
                             public soCollisionAttackEventObserver,
                             public soCollisionSearchEventObserver {
 public:
-    int m_taskId;      // 0x24: -1 while nothing is reflected
+    u32 m_taskId;      // 0x24: -1 while nothing is reflected
     int m_team;        // 0x28
     float m_attackMul; // 0x2C
     float m_speedMul;  // 0x30
@@ -37,9 +37,17 @@ public:
     virtual float getLifeMul();
     virtual bool isReflect();
     virtual float getSpeedMul();
+#ifdef SO_REFLECT_COUNT_MAX
+    virtual bool isCountMax(soModuleAccesser* moduleAccesser);
+#else
     virtual bool isCountMax();
+#endif
     virtual void setNoSpeedMul(bool noSpeedMul);
     virtual void notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+#ifdef SO_OBSERVER_PURE
+    virtual void notifyEventCollisionSearch(const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+#else
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+#endif
 };
 static_assert(sizeof(soReflectModuleImpl) == 0x40, "Class is wrong size!");

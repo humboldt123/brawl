@@ -45,6 +45,7 @@ public:
     virtual void unk80() = 0;                                                    // 0x80
 };
 
+// The overrides follow the order in which the original object emits the inline ones (the reverse of this one).
 class soGlowModuleSimple : public soGlowModule {
 public:
     soModuleAccesser* m_moduleAccesser; // 0x08
@@ -57,6 +58,7 @@ public:
     virtual ~soGlowModuleSimple();
     virtual void clear();
     virtual void update() { }
+    virtual int getWeaponGlowDefense() { return getGlowDefense(); }
     virtual int getGlowAttack() const { return m_glowAttack; }
     virtual void setGlowAttack(int attack);
     virtual bool isGlow() const;
@@ -78,9 +80,8 @@ public:
     virtual void unk60() { }
     virtual int getWeaponGlowAttack() { return getGlowAttack(); }
     virtual void unk68() { }
-    virtual int getWeaponGlowDefense() { return getGlowDefense(); }
-    virtual float modifyPower(float power, soCollisionAttackData* attackData, soGlowModule* attacker) { return power; }
     virtual float calcPower(float power, soCollisionAttackData* attackData, int attack) { return power; }
+    virtual float modifyPower(float power, soCollisionAttackData* attackData, soGlowModule* attacker) { return power; }
     virtual void setRefLinkNo(int refLinkNo) { m_refLinkNo = refLinkNo; }
     virtual void debugPrint() { }
     virtual void unk80() { }

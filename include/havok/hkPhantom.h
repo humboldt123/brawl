@@ -44,6 +44,17 @@ struct hkPhantomOverlapListener {
     virtual ~hkPhantomOverlapListener() {}                                    // 0x10
 };
 
+// Broad-phase listener that forwards pair add/remove to the phantom owning each side.
+// Vtable (lbl_80488290): dtor, calcStatistics, addCollisionPair, removeCollisionPair. HYPOTHESIS: the two pair
+// callbacks come from an hkBroadPhaseListener interface that is not modelled separately. Freed as class 0x1f.
+struct hkPhantomBroadPhaseListener : hkReferencedObject {
+    HK_DECLARE_REF_ALLOCATOR(0x1f)
+
+    virtual ~hkPhantomBroadPhaseListener() {}
+    virtual void addCollisionPair(hkBroadPhaseHandlePair* pair);
+    virtual void removeCollisionPair(hkBroadPhaseHandlePair* pair);
+};
+
 // Phantom (0x70 bytes). Layout from hkPhantomClass.cpp. Vtable slots from hkPhantom's and hkAabbPhantom's
 // vtables in the image (names from the map): 0x08 dtor, 0x0C calcStatistics, 0x10 setShape (hkWorldObject),
 // 0x14 getMotionState, 0x18 getType, 0x1C calcAabb, 0x20 addOverlappingCollidable, 0x24
@@ -71,7 +82,7 @@ struct hkPhantom : hkWorldObject {
     virtual hkBool isOverlappingCollidableAdded(hkCollidable* collidable) const = 0; // 0x24
     virtual void removeOverlappingCollidable(hkCollidable* collidable) = 0;   // 0x28
     virtual hkPhantom* clone() const = 0;                                      // 0x2C (map name)
-    virtual void updateShapeCollectionFilter() = 0;                            // 0x30
+    virtual void updateShapeCollectionFilter() {}                              // 0x30 (map name; the empty body is shared by hkAabbPhantom)
     virtual void deallocateInternalArrays();                                   // 0x34
 
     // Called, not inlined, by the destructor that follows it in hkPhantom.o.
@@ -81,15 +92,4 @@ struct hkPhantom : hkWorldObject {
     void addPhantomOverlapListener(hkPhantomOverlapListener* listener);
     void removePhantomOverlapListener(hkPhantomOverlapListener* listener);
     void updateBroadPhase(void* arg);
-};
-
-// Broad-phase listener that forwards pair add/remove to the phantom owning each side.
-// Vtable (lbl_80488290): dtor, calcStatistics, addCollisionPair, removeCollisionPair. HYPOTHESIS: the two pair
-// callbacks come from an hkBroadPhaseListener interface that is not modelled separately. Freed as class 0x1f.
-struct hkPhantomBroadPhaseListener : hkReferencedObject {
-    HK_DECLARE_REF_ALLOCATOR(0x1f)
-
-    virtual ~hkPhantomBroadPhaseListener() {}
-    virtual void addCollisionPair(hkBroadPhaseHandlePair* pair);
-    virtual void removeCollisionPair(hkBroadPhaseHandlePair* pair);
 };

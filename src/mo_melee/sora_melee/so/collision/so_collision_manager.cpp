@@ -37,6 +37,11 @@ soCollisionManager::soCollisionManager()
     nw4r::ut::List_Init(&m_freeLogGroupList, 0x2C);
 }
 
+// The collision manager is the first unit that needs the weak copy of the event manage module's id getter.
+inline s16 soEventManageModuleImpl::getManageId() {
+    return m_manageId;
+}
+
 soCollisionManager::~soCollisionManager() {
     delete[] m_logs;
     delete[] m_logGroups;

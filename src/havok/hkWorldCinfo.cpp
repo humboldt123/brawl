@@ -135,5 +135,5 @@ hkWorldCinfo::hkWorldCinfo(hkFinishLoadedObjectFlag flag) {
 
 #pragma auto_inline reset
 
-static hkStaticTypeInfo hkWorldCinfoTypeInfo("hkWorldCinfo", hkWorldCinfo::finishLoadedObjecthkWorldCinfo, hkWorldCinfo::cleanupLoadedObjecthkWorldCinfo,
+hkStaticTypeInfo hkWorldCinfoTypeInfo("hkWorldCinfo", hkWorldCinfo::finishLoadedObjecthkWorldCinfo, hkWorldCinfo::cleanupLoadedObjecthkWorldCinfo,
                                       hkWorldCinfo::getVtablehkWorldCinfo());

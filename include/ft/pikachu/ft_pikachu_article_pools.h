@@ -71,6 +71,31 @@ static_assert(sizeof(wnPikachuThunder) == 0x1FC4, "wnPikachuThunder layout is wr
 #define WN_ARTICLE_NATIVE_BUILDERS
 #define WN_SHARED_ARRAYS_1
 #include <wn/wn_module_accesser_builder.h>
+#ifdef FT_PIKACHU_ARTICLE_POOLS
+// The fighter unit calls the teardowns of the one-command builders (bolts, jolts, cloud) and defines them at its end. The
+// vortex has three commands and motions, and its own teardown expands them.
+template <>
+wnAnimCmdModuleSubBuilder<wnAnimCmdModuleSubBuildConfigDefault<1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0> >::
+    ~wnAnimCmdModuleSubBuilder();
+template <class BC>
+inline wnAnimCmdModuleSubBuilder<BC>::~wnAnimCmdModuleSubBuilder() { }
+// Same members as the general builder of wn_module_accesser_builder.h, whose teardown is never expanded in this unit.
+template <>
+class soMotionModuleBuilder<soMotionModuleBuildConfig<3, soMotionModuleImpl, 0, 0, soTransitionModuleBuildConfig<wnMotionTransitionTypeList>,
+                                                      soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> > > {
+    soTransitionModuleBuilder<soTransitionModuleBuildConfig<wnMotionTransitionTypeList> > m_transitionBuilder;
+    soSingletonHolder<soArrayNull<soPartialAnim> > m_partialAnims;
+    soSingletonHolder<soArrayNull<soOtherAnim> > m_otherAnims;
+    soSingletonHolder<soArrayNull<soTransitionTermPack> > m_termPacks;
+    soSingletonHolder<soArrayNull<u32> > m_u32s;
+    soArrayContractibleTable<soMotionDataConst> m_motionData;
+    soMotionAnimObjCacheModuleBuildConfig<0, soMotionAnimObjCacheModuleNull> m_cache;
+    soMotionModuleImpl m_module;
+public:
+    ~soMotionModuleBuilder() { }
+};
+inline soParamAccesser::~soParamAccesser() { }
+#endif
 #include <wn/pikachu/wn_pikachu_vortex.h>
 static_assert(sizeof(wnPikachuVortex) == 0x1FC8, "wnPikachuVortex layout is wrong!");
 

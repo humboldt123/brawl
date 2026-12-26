@@ -115,6 +115,7 @@ struct hk3AxisSweep : hkBroadPhase {
     void updateNodesAfterDelete(hkBpNode* nodes, int count, const hkBpNode& removed);
     void setBitsBasedOnXInterval(int count, int minKey, const hkBpNode& node, u32 id, u32* bits);
     void reQuerySingleObject(const hkBroadPhaseHandle* handle, hkArray<hkBroadPhaseHandlePair>& pairs);
+    void addObject(hkBroadPhaseHandle* object, const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut);
     void removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut);
     void removeObjectBatch(hkArray<hkBroadPhaseHandle*>& removeObjectList, hkArray<hkBroadPhaseHandlePair>& delPairsOut);
     // Map name hk3AxisSweep::queryBatchAabbSub (not written yet). HYPOTHESIS: the parameters (the bit field of the

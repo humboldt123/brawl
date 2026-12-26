@@ -1,18 +1,578 @@
 #include <types.h>
-// nw4r ef_drawstripestrategy.cpp (main.dol 0x8017B400-0x8017E24C). Partially reconstructed.
+// nw4r ef_drawstripestrategy.cpp (main.dol 0x8017B400-0x8017E24C).
 #define NW4R_EF_DRAWSTRIPE_USE_ACTIVE_COUNT
 #include <nw4r/ef.h>
 #undef NW4R_EF_DRAWSTRIPE_USE_ACTIVE_COUNT
-
 
 namespace nw4r {
 namespace ef {
 
 DrawStripeStrategy::DrawStripeStrategy() {}
 
+// BYTES: the original calls the header helpers (GetEmitterDrawSetting,
+// GetNumDrawParticle, GXEnd) out of line inside DrawStripe.
+#pragma dont_inline on
+void DrawStripeStrategy::DrawStripe(AheadContextStripe* pContext, int param,
+                                    const math::VEC3& rAxisA,
+                                    const math::VEC3& rAxisB) {
+
+    ParticleManager* pManager = pContext->mCommon.mParticleManager;
+
+    const EmitterDrawSetting& rSetting =
+        *pManager->mResource->GetEmitterDrawSetting();
+
+    CalcAheadFuncStripe pCalcAhead = reinterpret_cast<CalcAheadFuncStripe>(GetCalcAheadFunc(pManager));
+
+    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
+
+    GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
+    GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
+
+    int count = GetNumDrawParticle(pManager);
+
+    f32 pivot = rSetting.pivotX * 0.01f;
+
+    u8 assist = rSetting.typeOption2 & 7;
+    bool isCross = (assist == EmitterDrawSetting::ASSIST_ST_CROSS);
+    bool isBillboard = (assist == EmitterDrawSetting::ASSIST_ST_BILLBOARD);
+
+    if (isCross || isBillboard) {
+        count++;
+    }
+
+    GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT0, count * 2);
+
+    // BYTES: switch, not if: the original's compare tree tests 0x40 and 0. Same spelling as the exact
+    // DrawStripeTube_ConnectNone in this file and the smooth-stripe strategy.
+    f32 step;
+    switch (GetStripeTexmapType(rSetting)) {
+    case 0:
+    default:
+        step = 1.0f / (f32)(count - 1);
+        break;
+    case 0x40:
+        step = 1.0f;
+        break;
+    }
+
+    int index;
+    int inc;
+    // BYTES: the original's compare tree tests 1 and 0 here, so case 1 shares the default arm.
+    switch (rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER) {
+    case 0:
+        index = 0;
+        inc = 1;
+        break;
+    case 1:
+    default:
+        index = count - 1;
+        inc = -1;
+        break;
+    }
+
+    if (isBillboard && drawOrder == 0) {
+        DrawParticle(pContext, param, NULL, pCalcAhead,
+                     pContext->mCommon.mEmitterCenter, rAxisA, rAxisB, pivot,
+                     step * index);
+        index += inc;
+    }
+
+    for (Particle* pIt = pGetFirst(pManager); pIt != NULL;
+         pIt = pGetNext(pManager, pIt), index += inc) {
+
+        DrawParticle(pContext, param, pIt, pCalcAhead,
+                     pIt->mParameter.mPosition, rAxisA, rAxisB, pivot,
+                     step * index);
+    }
+
+    if (isCross) {
+        Particle* pFirst = pGetFirst(pManager);
+        DrawParticle(pContext, param, pFirst, pCalcAhead,
+                     pFirst->mParameter.mPosition, rAxisA, rAxisB, pivot,
+                     step * index);
+    }
+
+    if (isBillboard && drawOrder != 0) {
+        DrawParticle(pContext, param, NULL, pCalcAhead,
+                     pContext->mCommon.mEmitterCenter, rAxisA, rAxisB, pivot,
+                     step * index);
+    }
+
+    GXEnd();
+}
+
+#pragma dont_inline reset
+
 int DrawStripeStrategy::GetStripeTexmapType(
     const EmitterDrawSetting& rSetting) const {
     return rSetting.typeOption2 & 0xC0;
+}
+
+static inline bool NormalizeBySqMag(math::VEC3* pVec, f32 sqMag) {
+    if (sqMag < std::numeric_limits<f32>::epsilon()) {
+        return false;
+    }
+    f32 mag = math::FSqrt(sqMag);
+    *pVec *= 1.0f / mag;
+    return true;
+}
+
+void DrawStripeStrategy::CalcVertexTube(VertexTube* pVertex,
+                                        AheadContextStripe* pContext,
+                                        int param, Particle* pParticle,
+                                        CalcAheadFuncStripe pCalcAhead,
+                                        f32 pivotX, f32 pivotY, f32 t) {
+    f32 sx, sy;
+    f32 sqMag;
+    math::VEC3 axisY;
+    math::VEC3 rot;
+    math::VEC3 center;
+    math::VEC3 axisZ;
+    math::VEC3 axisX;
+
+    pCalcAhead(&axisY, pContext, pParticle);
+    math::VEC3* pAxisY = &axisY;
+
+    if (!(param & 2)) {
+        math::VEC3Cross(&axisX, pAxisY, &pParticle->mPrevAxis);
+    } else {
+        math::VEC3Cross(&axisX, pAxisY, &pContext->mScreenAxisZ);
+    }
+
+    // HYPOTHESIS: DrawStrategyImpl::Normalize split in two; the register
+    // allocation only matches with a function-scope sqMag.
+    sqMag = math::VEC3Dot(&axisX, &axisX);
+    if (!NormalizeBySqMag(&axisX, sqMag)) {
+        axisX = pContext->mEmitterAxisX;
+    }
+
+    math::VEC3Cross(&axisZ, &axisX, pAxisY);
+    sqMag = math::VEC3Dot(&axisZ, &axisZ);
+    NormalizeBySqMag(&axisZ, sqMag);
+
+    pParticle->mPrevAxis = axisZ;
+
+    const math::VEC3& rPos = pParticle->mParameter.mPosition;
+    f32 b23 = rPos.z, b22 = axisZ.z, b21 = axisY.z, b20 = axisX.z;
+    f32 b13 = rPos.y, b12 = axisZ.y, b11 = axisY.y, b10 = axisX.y;
+    f32 b03 = rPos.x, b02 = axisZ.x, b01 = axisY.x, b00 = axisX.x;
+    math::MTX34 base(b00, b01, b02, b03,
+                     b10, b11, b12, b13,
+                     b20, b21, b22, b23);
+
+    pParticle->Draw_GetRotate(&rot);
+
+    sx = pParticle->Draw_GetSizeX();
+    sy = pParticle->Draw_GetSizeY();
+
+    f32 s, c;
+    math::SinCosRad(&s, &c, rot.y);
+
+    math::MTX34 local(c * sx, 0.0f, -s * sy,
+                      pivotX - pivotX * (c * sx) + pivotY * (s * sy),
+                      0.0f, 1.0f, 0.0f, 0.0f,
+                      s * sx, 0.0f, c * sy,
+                      pivotY - pivotX * (s * sx) - pivotY * (c * sy));
+
+    math::MTX34 mtx;
+    math::MTX34Mult(&mtx, &base, &local);
+
+    f32 cx, cy, cz;
+    cz = mtx._23;
+    cy = mtx._13;
+    cx = mtx._03;
+    center.y = cy;
+    center.x = cx;
+    center.z = cz;
+    pVertex->mCenter = center;
+
+    math::VEC3TransformNormal(&pVertex->mX, &mtx, &DrawStrategyImpl::GetXUnitVec());
+    math::VEC3TransformNormal(&pVertex->mZ, &mtx, &DrawStrategyImpl::GetZUnitVec());
+
+    pVertex->mTexCoord = t;
+}
+
+static inline void SendTubePosition(const DrawStripeStrategy::VertexTube& rVertex, f32 sin, f32 cos) {
+    GXPosition(rVertex.mX * cos + rVertex.mZ * sin + rVertex.mCenter);
+}
+
+// Sends one tube vertex: a point of the cross section's ellipse, and its texture coordinate if there is one.
+static inline void SendTubeVertex(const DrawStripeStrategy::VertexTube& rVertex, f32 sin, f32 cos, int param,
+                                  f32 step, int i) {
+    SendTubePosition(rVertex, sin, cos);
+    if (param & 1) {
+        GXTexCoord2f32(step * i, rVertex.mTexCoord);
+    }
+}
+
+void DrawStripeStrategy::DrawTubeSegment(const VertexTube& rPrev, const VertexTube& rCur, int param, int option,
+                                         const Trigonometric* pTrigonometric) {
+    f32 step = 1.0f / (f32)option;
+
+    GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT0, option * 2 + 2);
+
+    if (param & 4) {
+        for (int i = 0; i <= option; pTrigonometric++, i++) {
+            f32 sin = pTrigonometric->mSin;
+            f32 cos = pTrigonometric->mCos;
+            SendTubeVertex(rPrev, sin, cos, param, step, i);
+            SendTubeVertex(rCur, sin, cos, param, step, i);
+        }
+    } else {
+        for (int i = 0; i <= option; pTrigonometric++, i++) {
+            f32 sin = pTrigonometric->mSin;
+            f32 cos = pTrigonometric->mCos;
+            SendTubeVertex(rCur, sin, cos, param, step, i);
+            SendTubeVertex(rPrev, sin, cos, param, step, i);
+        }
+    }
+}
+
+void DrawStripeStrategy::DrawStripeTube_ConnectNone(AheadContextStripe* pContext, int param) {
+    ParticleManager* pManager = pContext->mCommon.mParticleManager;
+
+    const EmitterDrawSetting& rSetting = *pManager->mResource->GetEmitterDrawSetting();
+
+    CalcAheadFuncStripe pCalcAhead = (CalcAheadFuncStripe)GetCalcAheadFunc(pManager);
+
+    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
+
+    GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
+    GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
+
+    f32 pivotX = rSetting.pivotX * 0.01f;
+    f32 pivotY = rSetting.pivotY * 0.01f;
+
+    int count = pManager->mActivityList.mNumActive;
+
+    f32 step;
+    switch (GetStripeTexmapType(rSetting)) {
+    case 0:
+    default:
+        step = 1.0f / (f32)(count - 1);
+        break;
+    case 0x40:
+        step = 1.0f;
+        break;
+    }
+
+    int index = 0;
+    int inc = 1;
+    if (drawOrder != 0) {
+        index = count - 1;
+        inc = -1;
+    }
+
+    Particle* pParticle = pGetFirst(pManager);
+    VertexTube cur;
+    CalcVertexTube(&cur, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
+    index += inc;
+    pParticle = pGetNext(pManager, pParticle);
+
+    while (pParticle != NULL) {
+        VertexTube prev = cur;
+        CalcVertexTube(&cur, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
+        DrawTubeSegment(prev, cur, param, rSetting.typeOption0, pContext->mTrigonometric);
+        pParticle = pGetNext(pManager, pParticle);
+        index += inc;
+    }
+}
+
+void DrawStripeStrategy::DrawStripeTube_ConnectRing(AheadContextStripe* pContext, int param) {
+    ParticleManager* pManager = pContext->mCommon.mParticleManager;
+
+    const EmitterDrawSetting& rSetting = *pManager->mResource->GetEmitterDrawSetting();
+
+    CalcAheadFuncStripe pCalcAhead = (CalcAheadFuncStripe)GetCalcAheadFunc(pManager);
+
+    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
+
+    GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
+    GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
+
+    f32 pivotX = rSetting.pivotX * 0.01f;
+    f32 pivotY = rSetting.pivotY * 0.01f;
+
+    int count = pManager->mActivityList.mNumActive;
+
+    f32 step;
+    switch (GetStripeTexmapType(rSetting)) {
+    case 0:
+    default:
+        step = 1.0f / (f32)count;
+        break;
+    case 0x40:
+        step = 1.0f;
+        break;
+    }
+
+    int index = 0;
+    int inc = 1;
+    if (drawOrder != 0) {
+        index = count;
+        inc = -1;
+    }
+
+    Particle* pParticle = pGetFirst(pManager);
+    VertexTube cur;
+    VertexTube prev;
+    VertexTube first;
+    CalcVertexTube(&first, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
+    index += inc;
+    cur = first;
+    pParticle = pGetNext(pManager, pParticle);
+
+    while (pParticle != NULL) {
+        prev = cur;
+        CalcVertexTube(&cur, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
+        DrawTubeSegment(prev, cur, param, rSetting.typeOption0, pContext->mTrigonometric);
+        pParticle = pGetNext(pManager, pParticle);
+        index += inc;
+    }
+
+    first.mTexCoord = step * index;
+    DrawTubeSegment(cur, first, param, rSetting.typeOption0, pContext->mTrigonometric);
+}
+
+void DrawStripeStrategy::DrawStripeTube_ConnectEmitter(AheadContextStripe* pContext, int param) {
+    ParticleManager* pManager = pContext->mCommon.mParticleManager;
+
+    const EmitterDrawSetting& rSetting = *pManager->mResource->GetEmitterDrawSetting();
+
+    CalcAheadFuncStripe pCalcAhead = (CalcAheadFuncStripe)GetCalcAheadFunc(pManager);
+
+    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
+
+    GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
+    GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
+
+    f32 pivotX = rSetting.pivotX * 0.01f;
+    f32 pivotY = rSetting.pivotY * 0.01f;
+
+    int count = pManager->mActivityList.mNumActive;
+
+    f32 step;
+    switch (GetStripeTexmapType(rSetting)) {
+    case 0:
+    default:
+        step = 1.0f / (f32)count;
+        break;
+    case 0x40:
+        step = 1.0f;
+        break;
+    }
+
+    int index = 0;
+    int inc = 1;
+    if (drawOrder != 0) {
+        index = count;
+        inc = -1;
+    }
+
+    Particle* pParticle = pGetFirst(pManager);
+    VertexTube cur;
+    VertexTube prev;
+    CalcVertexTube(&prev, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
+    index += inc;
+
+    cur = prev;
+    cur.mTexCoord = step * index;
+    prev.mCenter += pContext->mCommon.mEmitterCenter - GetYoungestDrawParticle(pManager)->mParameter.mPosition;
+    index += inc;
+    DrawTubeSegment(prev, cur, param, rSetting.typeOption0, pContext->mTrigonometric);
+    pParticle = pGetNext(pManager, pParticle);
+
+    while (pParticle != NULL) {
+        prev = cur;
+        CalcVertexTube(&cur, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
+        DrawTubeSegment(prev, cur, param, rSetting.typeOption0, pContext->mTrigonometric);
+        pParticle = pGetNext(pManager, pParticle);
+        index += inc;
+    }
+}
+
+void DrawStripeStrategy::DrawStripeTube(AheadContextStripe* pContext, int param) {
+    const EmitterDrawSetting& rSetting =
+        *pContext->mCommon.mParticleManager->mResource->GetEmitterDrawSetting();
+    int numDiv = rSetting.typeOption0;
+
+    if (numDiv < 3) {
+        return;
+    }
+
+    Trigonometric* pIt;
+    Trigonometric* pTable = static_cast<Trigonometric*>(__alloca((numDiv + 1) * sizeof(Trigonometric)));
+    if (pTable == NULL) {
+        return;
+    }
+
+    f32 step = 360.0f / (f32)numDiv;
+    pTable[0].mCos = 1.0f;
+    pTable[0].mSin = 0.0f;
+    pIt = pTable + 1;
+    for (int i = 1; i < numDiv; pIt++, i++) {
+        math::SinCosDeg(&pIt->mSin, &pIt->mCos, step * i);
+    }
+    pTable[numDiv].mCos = 1.0f;
+    pTable[numDiv].mSin = 0.0f;
+    pContext->mTrigonometric = pTable;
+
+    switch (rSetting.typeOption2 & 7) {
+    case EmitterDrawSetting::ASSIST_ST_NORMAL:
+    default:
+        GXSetCullMode(GX_CULL_FRONT);
+        DrawStripeTube_ConnectNone(pContext, param);
+        GXSetCullMode(GX_CULL_BACK);
+        DrawStripeTube_ConnectNone(pContext, param);
+        break;
+    case EmitterDrawSetting::ASSIST_ST_CROSS:
+        GXSetCullMode(GX_CULL_FRONT);
+        DrawStripeTube_ConnectRing(pContext, param);
+        GXSetCullMode(GX_CULL_BACK);
+        DrawStripeTube_ConnectRing(pContext, param);
+        break;
+    case EmitterDrawSetting::ASSIST_ST_BILLBOARD:
+        GXSetCullMode(GX_CULL_FRONT);
+        DrawStripeTube_ConnectEmitter(pContext, param);
+        GXSetCullMode(GX_CULL_BACK);
+        DrawStripeTube_ConnectEmitter(pContext, param);
+        break;
+    }
+}
+
+// Builds the matrix that takes a stripe's cross section to a particle, and keeps the section's axis for the next one.
+static inline void CalcParticleMtx(math::MTX34* pMtx, DrawStripeStrategy::AheadContextStripe* pContext, int param,
+                                   Particle* pParticle, math::VEC3* pAxisY) {
+    f32 sqMag;
+    math::VEC3 axisZ;
+    math::VEC3 axisX;
+
+    if (!(param & 2)) {
+        math::VEC3Cross(&axisX, pAxisY, &pParticle->mPrevAxis);
+    } else {
+        math::VEC3Cross(&axisX, pAxisY, &pContext->mScreenAxisZ);
+    }
+
+    sqMag = math::VEC3Dot(&axisX, &axisX);
+    if (!NormalizeBySqMag(&axisX, sqMag)) {
+        axisX = pContext->mEmitterAxisX;
+    }
+
+    math::VEC3Cross(&axisZ, &axisX, pAxisY);
+    sqMag = math::VEC3Dot(&axisZ, &axisZ);
+    NormalizeBySqMag(&axisZ, sqMag);
+
+    pParticle->mPrevAxis = axisZ;
+
+    const math::VEC3& rPos = pParticle->mParameter.mPosition;
+    f32 b23 = rPos.z, b22 = axisZ.z, b21 = pAxisY->z, b20 = axisX.z;
+    f32 b13 = rPos.y, b12 = axisZ.y, b11 = pAxisY->y, b10 = axisX.y;
+    f32 b03 = rPos.x, b02 = axisZ.x, b01 = pAxisY->x, b00 = axisX.x;
+    pMtx->_01 = b01;
+    pMtx->_00 = b00;
+    pMtx->_02 = b02;
+    pMtx->_03 = b03;
+    pMtx->_10 = b10;
+    pMtx->_11 = b11;
+    pMtx->_12 = b12;
+    pMtx->_13 = b13;
+    pMtx->_20 = b20;
+    pMtx->_21 = b21;
+    pMtx->_22 = b22;
+    pMtx->_23 = b23;
+}
+
+// Keeps a particle's cross-section axis up to date without drawing it.
+static inline void UpdateParticleAxis(DrawStripeStrategy::AheadContextStripe* pContext, int param,
+                                      Particle* pParticle, math::VEC3* pAxisY) {
+    math::MTX34 mtx;
+    CalcParticleMtx(&mtx, pContext, param, pParticle, pAxisY);
+}
+
+void DrawStripeStrategy::Draw(const DrawInfo& rInfo, ParticleManager* pManager) {
+    int count = pManager->mActivityList.mNumActive;
+    const EmitterDrawSetting& rSetting = *pManager->mResource->GetEmitterDrawSetting();
+
+    if (count == 0) {
+        return;
+    }
+
+    AheadContextStripe context(*rInfo.GetViewMtx(), pManager);
+
+    // Particles that have not been drawn yet carry an axis component above 1.
+    math::VEC3 initialAxis = GetInitialPrevAxis(rSetting, context);
+    for (Particle* pIt = GetYoungestParticle(pManager); pIt != NULL; pIt = GetElderParticle(pManager, pIt)) {
+        if (pIt->mPrevAxis.x <= 1.0f) {
+            break;
+        }
+        pIt->mPrevAxis = initialAxis;
+    }
+
+    int param = (rSetting.typeOption == EmitterDrawSetting::ASSIST_ST_BILLBOARD ? 2 : 0) | ((rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER) != 0 ? 4 : 0);
+    int assist = rSetting.typeOption2 & 7;
+    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
+
+    if ((assist == EmitterDrawSetting::ASSIST_ST_CROSS && count < 3) ||
+        (assist == EmitterDrawSetting::ASSIST_ST_NORMAL && count < 2)) {
+        // Too few particles for a stripe: only keep their axes up to date.
+        CalcAheadFuncStripe pCalcAhead = reinterpret_cast<CalcAheadFuncStripe>(GetCalcAheadFunc(pManager));
+        GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
+        GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
+
+        for (Particle* pIt = pGetFirst(pManager); pIt != NULL; pIt = pGetNext(pManager, pIt)) {
+            math::VEC3 axisY;
+            pCalcAhead(&axisY, &context, pIt);
+            UpdateParticleAxis(&context, param, pIt, &axisY);
+        }
+        return;
+    }
+
+    const EmitterDrawSetting& rManagerSetting = *pManager->mResource->GetEmitterDrawSetting();
+    InitTexture(rManagerSetting);
+    InitTev(rManagerSetting, rInfo);
+    InitColor(pManager, rManagerSetting, rInfo);
+
+    GXEnableTexOffsets(GX_TEXCOORD0, TRUE, TRUE);
+
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    if (mNumTexmap > 0) {
+        GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+    }
+
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+    GXSetCurrentMtx(GX_PNMTX0);
+
+    param |= mNumTexmap != 0;
+
+    math::MTX34 posMtx;
+    math::MTX34Mult(&posMtx, rInfo.GetViewMtx(), &context.mCommon.mParticleManagerMtx);
+    GXLoadPosMtxImm(posMtx, GX_PNMTX0);
+
+    if (param & 2) {
+        math::MTX34 inverse;
+        if (math::MTX34Inv(&inverse, &posMtx)) {
+            context.mScreenAxisZ = math::VEC3(inverse._02, inverse._12, inverse._22);
+        } else {
+            context.mScreenAxisZ = math::VEC3(0.0f, 0.0f, 1.0f);
+        }
+    }
+
+    Particle* pFirst = GetGetFirstDrawParticleFunc(rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER)(pManager);
+    SetupGP(pFirst, rSetting, rInfo, true, false);
+
+    switch (rSetting.typeOption) {
+    default:
+        DrawStripe(&context, param, math::VEC3(1.0f, 0.0f, 0.0f), math::VEC3(-1.0f, 0.0f, 0.0f));
+        if (rSetting.typeOption == EmitterDrawSetting::ASSIST_ST_CROSS) {
+            DrawStripe(&context, param, math::VEC3(0.0f, 0.0f, -1.0f), math::VEC3(0.0f, 0.0f, 1.0f));
+        }
+        break;
+    case EmitterDrawSetting::ASSIST_ST_TUBE:
+        DrawStripeTube(&context, param);
+        break;
+    }
 }
 
 math::VEC3 DrawStripeStrategy::GetInitialPrevAxis(
@@ -62,25 +622,6 @@ math::VEC3 DrawStripeStrategy::GetInitialPrevAxis(
     return axis;
 }
 
-void DrawStripeStrategy::CalcAhead_Particle_Stripe(
-    math::VEC3* pAxisY, AheadContextStripe* pContext, Particle* pParticle) {
-
-    Particle* pYounger =
-        GetYoungerDrawParticle(pContext->mCommon.mParticleManager, pParticle);
-
-    if (pYounger != NULL) {
-        math::VEC3Sub(pAxisY, &pParticle->mParameter.mPosition,
-                      &pYounger->mParameter.mPosition);
-    } else {
-        math::VEC3Sub(pAxisY, &pParticle->mParameter.mPosition,
-                      &pContext->mCommon.mEmitterCenter);
-    }
-
-    if (!Normalize(pAxisY)) {
-        *pAxisY = pContext->mCommon.mEmitterAxisY;
-    }
-}
-
 DrawStrategyImpl::CalcAheadFunc
 DrawStripeStrategy::GetCalcAheadFunc(ParticleManager* pManager) {
 
@@ -104,11 +645,11 @@ DrawStripeStrategy::GetCalcAheadFunc(ParticleManager* pManager) {
         return reinterpret_cast<CalcAheadFunc>(CalcAhead_Particle_Stripe);
     }
 
-    case EmitterDrawSetting::AHEAD_BB_PARTICLE_BOTH: {
-        return CalcAhead_ParticleBoth;
+    case EmitterDrawSetting::AHEAD_CMN_NODESIGN: {
+        return CalcAhead_NoDesign;
     }
 
-    case EmitterDrawSetting::AHEAD_CMN_NODESIGN: {
+    case 6: {
         switch (rSetting.typeOption2 & 7) {
         case 1: {
             return reinterpret_cast<CalcAheadFunc>(CalcAhead_ParticleBoth_Ring);
@@ -124,10 +665,28 @@ DrawStripeStrategy::GetCalcAheadFunc(ParticleManager* pManager) {
         }
     }
 
-    case 6:
     default: {
         return CalcAhead_Speed;
     }
+    }
+}
+
+void DrawStripeStrategy::CalcAhead_Particle_Stripe(
+    math::VEC3* pAxisY, AheadContextStripe* pContext, Particle* pParticle) {
+
+    Particle* pYounger =
+        GetYoungerDrawParticle(pContext->mCommon.mParticleManager, pParticle);
+
+    if (pYounger != NULL) {
+        math::VEC3Sub(pAxisY, &pParticle->mParameter.mPosition,
+                      &pYounger->mParameter.mPosition);
+    } else {
+        math::VEC3Sub(pAxisY, &pParticle->mParameter.mPosition,
+                      &pContext->mCommon.mEmitterCenter);
+    }
+
+    if (!Normalize(pAxisY)) {
+        *pAxisY = pContext->mCommon.mEmitterAxisY;
     }
 }
 
@@ -237,239 +796,8 @@ void DrawStripeStrategy::CalcAhead_ParticleBoth_Origin(
     }
 }
 
-// BYTES: the original calls the header helpers (GetEmitterDrawSetting,
-// GetNumDrawParticle, GXEnd) out of line inside DrawStripe.
-#pragma dont_inline on
-void DrawStripeStrategy::DrawStripe(AheadContextStripe* pContext, int param,
-                                    const math::VEC3& rAxisA,
-                                    const math::VEC3& rAxisB) {
-
-    ParticleManager* pManager = pContext->mCommon.mParticleManager;
-
-    const EmitterDrawSetting& rSetting =
-        *pManager->mResource->GetEmitterDrawSetting();
-
-    CalcAheadFunc pCalcAhead = GetCalcAheadFunc(pManager);
-
-    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
-
-    GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
-    GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
-
-    int count = GetNumDrawParticle(pManager);
-
-    f32 pivot = rSetting.pivotX * 0.01f;
-
-    u8 assist = rSetting.typeOption2 & 7;
-    bool isCross = (assist == EmitterDrawSetting::ASSIST_ST_CROSS);
-    bool isBillboard = (assist == EmitterDrawSetting::ASSIST_ST_BILLBOARD);
-
-    if (isCross || isBillboard) {
-        count++;
-    }
-
-    GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT0, count * 2);
-
-    // BYTES: switch, not if: the original's compare tree tests 0x40 and 0. Same spelling as the exact
-    // DrawStripeTube_ConnectNone in this file and the smooth-stripe strategy.
-    f32 step;
-    switch (GetStripeTexmapType(rSetting)) {
-    case 0:
-    default:
-        step = 1.0f / (f32)(count - 1);
-        break;
-    case 0x40:
-        step = 1.0f;
-        break;
-    }
-
-    int index;
-    int inc;
-    // BYTES: the original's compare tree tests 1 and 0 here, so case 1 shares the default arm.
-    switch (rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER) {
-    case 0:
-        index = 0;
-        inc = 1;
-        break;
-    case 1:
-    default:
-        index = count - 1;
-        inc = -1;
-        break;
-    }
-
-    if (isBillboard && drawOrder == 0) {
-        DrawParticle(pContext, param, NULL, pCalcAhead,
-                     pContext->mCommon.mEmitterCenter, rAxisA, rAxisB, pivot,
-                     step * index);
-        index += inc;
-    }
-
-    for (Particle* pIt = pGetFirst(pManager); pIt != NULL;
-         pIt = pGetNext(pManager, pIt), index += inc) {
-
-        DrawParticle(pContext, param, pIt, pCalcAhead,
-                     pIt->mParameter.mPosition, rAxisA, rAxisB, pivot,
-                     step * index);
-    }
-
-    if (isCross) {
-        Particle* pFirst = pGetFirst(pManager);
-        DrawParticle(pContext, param, pFirst, pCalcAhead,
-                     pFirst->mParameter.mPosition, rAxisA, rAxisB, pivot,
-                     step * index);
-    }
-
-    if (isBillboard && drawOrder != 0) {
-        DrawParticle(pContext, param, NULL, pCalcAhead,
-                     pContext->mCommon.mEmitterCenter, rAxisA, rAxisB, pivot,
-                     step * index);
-    }
-
-    GXEnd();
-}
-
-#pragma dont_inline reset
-
-static inline bool NormalizeBySqMag(math::VEC3* pVec, f32 sqMag) {
-    if (sqMag < std::numeric_limits<f32>::epsilon()) {
-        return false;
-    }
-    f32 mag = math::FSqrt(sqMag);
-    *pVec *= 1.0f / mag;
-    return true;
-}
-
-void DrawStripeStrategy::CalcVertexTube(VertexTube* pVertex,
-                                        AheadContextStripe* pContext,
-                                        int param, Particle* pParticle,
-                                        CalcAheadFuncStripe pCalcAhead,
-                                        f32 pivotX, f32 pivotY, f32 t) {
-    f32 sx, sy;
-    f32 sqMag;
-    math::VEC3 axisY;
-    math::VEC3 rot;
-    math::VEC3 center;
-    math::VEC3 axisZ;
-    math::VEC3 axisX;
-
-    pCalcAhead(&axisY, pContext, pParticle);
-    math::VEC3* pAxisY = &axisY;
-
-    if (!(param & 2)) {
-        math::VEC3Cross(&axisX, pAxisY, &pParticle->mPrevAxis);
-    } else {
-        math::VEC3Cross(&axisX, pAxisY, &pContext->mScreenAxisZ);
-    }
-
-    // HYPOTHESIS: DrawStrategyImpl::Normalize split in two; the register
-    // allocation only matches with a function-scope sqMag.
-    sqMag = math::VEC3Dot(&axisX, &axisX);
-    if (!NormalizeBySqMag(&axisX, sqMag)) {
-        axisX = pContext->mEmitterAxisX;
-    }
-
-    math::VEC3Cross(&axisZ, &axisX, pAxisY);
-    sqMag = math::VEC3Dot(&axisZ, &axisZ);
-    NormalizeBySqMag(&axisZ, sqMag);
-
-    pParticle->mPrevAxis = axisZ;
-
-    const math::VEC3& rPos = pParticle->mParameter.mPosition;
-    f32 b23 = rPos.z, b22 = axisZ.z, b21 = axisY.z, b20 = axisX.z;
-    f32 b13 = rPos.y, b12 = axisZ.y, b11 = axisY.y, b10 = axisX.y;
-    f32 b03 = rPos.x, b02 = axisZ.x, b01 = axisY.x, b00 = axisX.x;
-    math::MTX34 base(b00, b01, b02, b03,
-                     b10, b11, b12, b13,
-                     b20, b21, b22, b23);
-
-    pParticle->Draw_GetRotate(&rot);
-
-    sx = pParticle->Draw_GetSizeX();
-    sy = pParticle->Draw_GetSizeY();
-
-    f32 s, c;
-    math::SinCosRad(&s, &c, rot.y);
-
-    math::MTX34 local(c * sx, 0.0f, -s * sy,
-                      pivotX - pivotX * (c * sx) + pivotY * (s * sy),
-                      0.0f, 1.0f, 0.0f, 0.0f,
-                      s * sx, 0.0f, c * sy,
-                      pivotY - pivotX * (s * sx) - pivotY * (c * sy));
-
-    math::MTX34 mtx;
-    math::MTX34Mult(&mtx, &base, &local);
-
-    f32 cx, cy, cz;
-    cz = mtx._23;
-    cy = mtx._13;
-    cx = mtx._03;
-    center.y = cy;
-    center.x = cx;
-    center.z = cz;
-    pVertex->mCenter = center;
-
-    math::VEC3TransformNormal(&pVertex->mX, &mtx, &DrawStrategyImpl::GetXUnitVec());
-    math::VEC3TransformNormal(&pVertex->mZ, &mtx, &DrawStrategyImpl::GetZUnitVec());
-
-    pVertex->mTexCoord = t;
-}
-
-void DrawStripeStrategy::DrawStripeTube_ConnectNone(AheadContextStripe* pContext, int param) {
-    ParticleManager* pManager = pContext->mCommon.mParticleManager;
-
-    const EmitterDrawSetting& rSetting = *pManager->mResource->GetEmitterDrawSetting();
-
-    CalcAheadFuncStripe pCalcAhead = (CalcAheadFuncStripe)GetCalcAheadFunc(pManager);
-
-    u16 drawOrder = rSetting.mFlags & EmitterDrawSetting::FLAG_DRAW_ORDER;
-
-    GetFirstDrawParticleFunc pGetFirst = GetGetFirstDrawParticleFunc(drawOrder);
-    GetNextDrawParticleFunc pGetNext = GetGetNextDrawParticleFunc(drawOrder);
-
-    f32 pivotX = rSetting.pivotX * 0.01f;
-    f32 pivotY = rSetting.pivotY * 0.01f;
-
-    int count = pManager->mActivityList.mNumActive;
-
-    f32 step;
-    switch (GetStripeTexmapType(rSetting)) {
-    case 0:
-    default:
-        step = 1.0f / (f32)(count - 1);
-        break;
-    case 0x40:
-        step = 1.0f;
-        break;
-    }
-
-    int index = 0;
-    int inc = 1;
-    if (drawOrder != 0) {
-        index = count - 1;
-        inc = -1;
-    }
-
-    Particle* pParticle = pGetFirst(pManager);
-    VertexTube cur;
-    CalcVertexTube(&cur, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
-    index += inc;
-    pParticle = pGetNext(pManager, pParticle);
-
-    while (pParticle != NULL) {
-        VertexTube prev = cur;
-        CalcVertexTube(&cur, pContext, param, pParticle, pCalcAhead, pivotX, pivotY, step * index);
-        DrawTubeSegment(prev, cur, param, rSetting.typeOption0, pContext->mTrigonometric);
-        pParticle = pGetNext(pManager, pParticle);
-        index += inc;
-    }
-}
-
 } // namespace ef
 } // namespace nw4r
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8017BC34(void) {}
 
 #include <nw4r/math/math_types.h>
 #include <revolution/GX/GXVert.h>
@@ -626,188 +954,3 @@ extern "C" void DrawParticle__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawSt
     }
 }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_8017C748 {
-struct Particle;
-struct Emitter {
-    char pad0[0x24];
-    char* resource;
-    char pad28[0x28];
-    u16 count;
-};
-struct DrawContext {
-    Emitter* emitter;
-    char pad4[0xd0];
-    int value;
-};
-struct Vertex {
-    nw4r::math::VEC3 a, b, c;
-    float t;
-};
-typedef Particle* (*FirstFn)(Emitter*);
-typedef Particle* (*NextFn)(Emitter*, Particle*);
-typedef void (*PositionFn)();
-class Class_804654B0 {
-public:
-    virtual void __dt__Q34nw4r2ef21DrawBillboardStrategyFv();
-    virtual void Draw__Q34nw4r2ef21DrawBillboardStrategyFRCQ34nw4r2ef8DrawInfoPQ34nw4r2ef15ParticleManager();
-    virtual FirstFn GetGetFirstDrawParticleFunc__Q34nw4r2ef16DrawStrategyImplFi(int);
-    virtual NextFn GetGetNextDrawParticleFunc__Q34nw4r2ef16DrawStrategyImplFi(int);
-    virtual PositionFn GetCalcAheadFunc__Q34nw4r2ef21DrawBillboardStrategyFPQ34nw4r2ef15ParticleManager(Emitter*);
-};
-extern "C" {
-extern const float lbl_805A3038;
-extern const float lbl_805A303C;
-extern const double lbl_805A3040;
-void CalcVertexTube__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy10VertexTubePQ44nw4r2ef18DrawStripeStrategy18AheadContextStripeiPQ34nw4r2ef8ParticlePFPQ34nw4r4math4VEC3PQ44nw4r2ef18DrawStripeStrategy18AheadContextStripePQ34nw4r2ef8Particle_vfff(Class_804654B0*, Vertex*, DrawContext*, int, Particle*, PositionFn, float, float, float);
-void DrawTubeSegment__Q34nw4r2ef18DrawStripeStrategyFRCQ44nw4r2ef18DrawStripeStrategy10VertexTubeRCQ44nw4r2ef18DrawStripeStrategy10VertexTubeiiPCQ44nw4r2ef18DrawStripeStrategy13Trigonometric(Class_804654B0*, Vertex*, Vertex*, int, u8, int);
-}
-extern "C" void DrawStripeTube_ConnectRing__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(Class_804654B0* self, DrawContext* context, int flags) {
-    char* resource;
-    Particle* link;
-    Emitter* emitter = context->emitter;
-    resource = emitter->resource;
-    PositionFn position = self->GetCalcAheadFunc__Q34nw4r2ef21DrawBillboardStrategyFPQ34nw4r2ef15ParticleManager(emitter);
-    int reverse = *(u16*)(resource + 0x9c) & 0x800;
-    FirstFn first = self->GetGetFirstDrawParticleFunc__Q34nw4r2ef16DrawStrategyImplFi(reverse);
-    NextFn next = self->GetGetNextDrawParticleFunc__Q34nw4r2ef16DrawStrategyImplFi(reverse);
-    float x = lbl_805A3038 * (s8)resource[0x139];
-    float y = lbl_805A3038 * (s8)resource[0x13a];
-    int count = emitter->count;
-    float step;
-    switch (resource[0x142] & 0xc0) {
-    case 0:
-    default:
-        step = lbl_805A303C / (float)count;
-        break;
-    case 0x40:
-        step = lbl_805A303C;
-        break;
-    }
-    int index = 0;
-    int increment = 1;
-    if (reverse != 0) {
-        index = count;
-        increment = -1;
-    }
-    Particle* particle = first(emitter);
-    Vertex current;
-    Vertex previous;
-    Vertex initial;
-    CalcVertexTube__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy10VertexTubePQ44nw4r2ef18DrawStripeStrategy18AheadContextStripeiPQ34nw4r2ef8ParticlePFPQ34nw4r4math4VEC3PQ44nw4r2ef18DrawStripeStrategy18AheadContextStripePQ34nw4r2ef8Particle_vfff(self, &initial, context, flags, particle, position, x, y, step * (float)index);
-    index = index + (increment);
-    current = initial;
-    link = next(emitter, particle);
-    while (link) {
-        previous = current;
-        CalcVertexTube__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy10VertexTubePQ44nw4r2ef18DrawStripeStrategy18AheadContextStripeiPQ34nw4r2ef8ParticlePFPQ34nw4r4math4VEC3PQ44nw4r2ef18DrawStripeStrategy18AheadContextStripePQ34nw4r2ef8Particle_vfff(self, &current, context, flags, link, position, x, y, step * (float)index);
-        DrawTubeSegment__Q34nw4r2ef18DrawStripeStrategyFRCQ44nw4r2ef18DrawStripeStrategy10VertexTubeRCQ44nw4r2ef18DrawStripeStrategy10VertexTubeiiPCQ44nw4r2ef18DrawStripeStrategy13Trigonometric(self, &previous, &current, flags, resource[0x140], context->value);
-        link = next(emitter, link);
-        index += increment;
-    }
-    initial.t = step * (float)index;
-    DrawTubeSegment__Q34nw4r2ef18DrawStripeStrategyFRCQ44nw4r2ef18DrawStripeStrategy10VertexTubeRCQ44nw4r2ef18DrawStripeStrategy10VertexTubeiiPCQ44nw4r2ef18DrawStripeStrategy13Trigonometric(self, &current, &initial, flags, resource[0x140], context->value);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8017CE40 {
-
-extern "C" {
-void SinCosFIdx__Q24nw4r4mathFPfPff(float*, float*, float);
-void DrawStripeTube_ConnectNone__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(void*, void*, int);
-void DrawStripeTube_ConnectRing__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(void*, void*, int);
-void DrawStripeTube_ConnectEmitter__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(void*, void*, int);
-
-extern const float lbl_805A303C;
-extern const float lbl_805A304C;
-extern const float lbl_805A3060;
-extern const float lbl_805A3064;
-}
-
-struct Pair {
-    float x;
-    float y;
-
-    void set(float a, float b) {
-        y = b;
-        x = a;
-    }
-};
-
-inline void setCirclePoint(Pair* p, int i, float step) {
-    float fi = (float)i;
-    SinCosFIdx__Q24nw4r4mathFPfPff(&p->x, &p->y, lbl_805A3064 * (step * fi));
-}
-
-struct Inner {
-    unsigned char pad[0x140];
-    unsigned char count;
-    unsigned char pad2;
-    unsigned char mode;
-};
-
-struct Obj {
-    unsigned char pad[0x24];
-    Inner* inner;
-};
-
-struct Node {
-    Obj* obj;
-    unsigned char pad[0xd0];
-    Pair* arr;
-};
-
-extern "C" void DrawStripeTube__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(void* a0, Node* a1, int a2) {
-    Inner* in = a1->obj->inner;
-    int n = in->count;
-
-    if (n >= 3) {
-        Pair* p;
-        Pair* arr = (Pair*)__alloca((n + 1) * 8);
-
-        if (arr) {
-            float fn_ = (float)n;
-            float f29 = lbl_805A3060 / fn_;
-            arr[0].y = lbl_805A303C;
-            p = arr + 1;
-            int i;
-
-            arr[0].x = lbl_805A304C;
-
-            for (i = 1; i < n; p++, i++) {
-                setCirclePoint(p, i, f29);
-            }
-
-            arr[n].set(lbl_805A304C, lbl_805A303C);
-            a1->arr = arr;
-
-            switch (in->mode & 7) {
-            case 0:
-            default:
-                GXSetCullMode(GX_CULL_FRONT);
-                DrawStripeTube_ConnectNone__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(a0, a1, a2);
-                GXSetCullMode(GX_CULL_BACK);
-                DrawStripeTube_ConnectNone__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(a0, a1, a2);
-                break;
-
-            case 1:
-                GXSetCullMode(GX_CULL_FRONT);
-                DrawStripeTube_ConnectRing__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(a0, a1, a2);
-                GXSetCullMode(GX_CULL_BACK);
-                DrawStripeTube_ConnectRing__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(a0, a1, a2);
-                break;
-
-            case 2:
-                GXSetCullMode(GX_CULL_FRONT);
-                DrawStripeTube_ConnectEmitter__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(a0, a1, a2);
-                GXSetCullMode(GX_CULL_BACK);
-                DrawStripeTube_ConnectEmitter__Q34nw4r2ef18DrawStripeStrategyFPQ44nw4r2ef18DrawStripeStrategy18AheadContextStripei(a0, a1, a2);
-                break;
-            }
-        }
-    }
-}
-}
-

@@ -45,7 +45,8 @@ public:
     };
     s16 m_damage;
     Vec3f m_pos;
-    char _28[16];
+    Vec3f m_facePos; // 0x1C HYPOTHESIS: the head of the fighter (the result camera aims between m_pos and it)
+    float m_facing;  // 0x28 HYPOTHESIS: the side the fighter faces (the result camera mirrors its angle)
     Rect2D m_range;
     Rect2D m_60;
     Rect2D m_76;

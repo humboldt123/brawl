@@ -90,11 +90,11 @@ void CallbackTHPAudioFrame() {
 namespace jj_8007FDF4 {
 extern "C" {
 
-extern "C" unsigned char lbl_8040ABC0[0x18];
+extern "C" unsigned char TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple[0x18];
 
 // TODO: clean up, give variables real names
-unsigned char *fn_8007FDF4(void) {
-    return lbl_8040ABC0;
+unsigned char *GetTypeObj__Q34nw4r3g3d12ScnMdlSimpleCFv(void) {
+    return TYPE_NAME__Q34nw4r3g3d12ScnMdlSimple;
 }
 
 }
@@ -481,7 +481,7 @@ void movieOpen::processDefault() {
 }
 
 extern s32 lbl_805A0258;
-extern int lbl_8040ABD8[];
+extern int TYPE_NAME__Q34nw4r3g3d6ScnMdl[];
 
 // HYPOTHESIS: the virtual of G3dObj that returns the type object of the class (vtable +0x14, the slot the original
 // calls); the shared header lacks it.
@@ -556,7 +556,7 @@ void AttachTevToMat(nw4r::g3d::ScnMdl* model, u32 matId) {
     nw4r::g3d::ResTexObj texObj(NULL);
     nw4r::g3d::ResTexSrt texSrt(NULL);
     nw4r::g3d::ResTev tev(NULL);
-    if (static_cast<mvG3dTypeView*>(static_cast<nw4r::g3d::G3dObj*>(model))->GetTypeObj() == lbl_8040ABD8) {
+    if (static_cast<mvG3dTypeView*>(static_cast<nw4r::g3d::G3dObj*>(model))->GetTypeObj() == TYPE_NAME__Q34nw4r3g3d6ScnMdl) {
         nw4r::g3d::ScnMdl::CopiedMatAccess access(model, matId);
         genMode = access.GetResGenModeEx();
         misc = access.GetResMatMiscEx();
@@ -682,7 +682,7 @@ void SetCurrentFrameTexture(nw4r::g3d::ScnMdl* model, u32 matId, void* yBuffer, 
         lbl_805A0258 = 1;
     } else {
         nw4r::g3d::ResTexObj texObj(NULL);
-        if (static_cast<mvG3dTypeView*>(static_cast<nw4r::g3d::G3dObj*>(model))->GetTypeObj() == lbl_8040ABD8) {
+        if (static_cast<mvG3dTypeView*>(static_cast<nw4r::g3d::G3dObj*>(model))->GetTypeObj() == TYPE_NAME__Q34nw4r3g3d6ScnMdl) {
             nw4r::g3d::ScnMdl::CopiedMatAccess access(model, matId);
             texObj = access.GetResTexObjEx();
         } else {

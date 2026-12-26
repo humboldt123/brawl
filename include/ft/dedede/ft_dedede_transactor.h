@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ft/ft_transactor.h>
+#include <ft/kirby/ft_kirby_copy_ability_process.h>
 #include <types.h>
 
 class soArticle;
@@ -10,7 +10,7 @@ class wnDededeStarmissile;
 
 // Dedede's per-fighter helper (the code is in sora_melee): starts the star missile article (HYPOTHESIS: which special move it
 // belongs to is unconfirmed).
-class ftDededeTransactor : public ftTransactor {
+class ftDededeTransactor : public ftKirbyCopyAbilityProcess {
 public:
     ftDededeTransactor();
     virtual ~ftDededeTransactor();

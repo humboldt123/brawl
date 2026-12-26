@@ -314,6 +314,9 @@ mo_adv_stage/gr_adventure_savepoint.cpp:
 mo_adv_stage/gr_adventure_new_item_box.cpp:
 	.text       start:0x0003C590 end:0x0003D6E4
 	.ctors      start:0x00000084 end:0x00000088
+	.rodata     start:0x00000848 end:0x000008E8
+	.data       start:0x00015E58 end:0x000177D8
+	.bss        start:0x000029D0 end:0x000029F0
 
 mo_adv_stage/gr_adventure_final.cpp:
 	.text       start:0x0003D6E4 end:0x0003DA24

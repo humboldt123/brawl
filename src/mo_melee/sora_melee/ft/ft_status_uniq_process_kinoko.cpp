@@ -29,7 +29,7 @@ struct ChrAnmResult {
     Vec3f m_scale;
     u8 m_10[0x3c];
 };
-void ChrAnmResult_GetScale(const ChrAnmResult* res, Vec3f* out);
+extern "C" void GetScale__Q34nw4r3g3d12ChrAnmResultCFPQ34nw4r4math4VEC3(const ChrAnmResult* res, Vec3f* out);
 extern "C" void GetAnmResult__Q34nw4r3g3d9ResAnmChrCFPQ34nw4r3g3d12ChrAnmResultUlf(nw4r::g3d::ResAnmChr* self, ChrAnmResult* result, u32 index, float frame);
 
 // The shared ResFile header only resolves the u32 overload for these calls; the original calls the int one.
@@ -242,7 +242,7 @@ void ftStatusUniqProcessKinoko::execStatus(soModuleAccesser* moduleAccesser) {
         ChrAnmResult result;
         GetAnmResult__Q34nw4r3g3d9ResAnmChrCFPQ34nw4r3g3d12ChrAnmResultUlf(&anim, &result, 0, (float)(frame + 1));
         Vec3f scale;
-        ChrAnmResult_GetScale(&result, &scale);
+        GetScale__Q34nw4r3g3d12ChrAnmResultCFPQ34nw4r4math4VEC3(&result, &scale);
         float start = moduleAccesser->getWorkManageModule().getFloat(0x11000009);
         float target = moduleAccesser->getWorkManageModule().getFloat(0x1100000a);
         float next;

@@ -13,6 +13,7 @@
 struct NetworkUserData;
 
 class NtMatching;
+class NtTr;
 
 // HYPOTHESIS: the sync ring owns this NtBuffer extension at offset 0x22C.
 struct NtBufferWork : NtBuffer {
@@ -42,6 +43,8 @@ struct NtBufferMutex : NtBuffer {
 
 class NtShared {
 public:
+    NtShared();
+    void init(); // name from the map
     ~NtShared();
     typedef void (*ntPutProductDataCallback_t)(void**, u32*);
     typedef void (*ntConsumedDataCallback_t)(const u16*);
@@ -273,20 +276,6 @@ static_assert(sizeof(NtShared) == 0x45C, "Class is the wrong size!");
 #endif
 // TODO size
 
-class ntResetCallback {
-    virtual void userProc();
-    virtual ~ntResetCallback();
-};
-
-class ntReturnStatusCallback {
-    virtual bool returnStatus();
-};
-
-class ntShutdown : public ntReturnStatusCallback {
-public:
-    virtual bool returnStatus();
-};
-
 // HYPOTHESIS: own and parent AIDs of the current session (0xFF when unset).
 extern u8 lbl_8059E742;
 extern u8 lbl_8059E745;
@@ -309,10 +298,15 @@ struct NetworkUserData {
 #endif
 };
 
-class Network {
+class Network : public NtBase {
 public:
+    // HYPOTHESIS: the per-session objects are made by create.
+    Network() : m_restart(false), m_userData(nullptr), unk34(nullptr), m_tr(nullptr) { }
     virtual ~Network();
     void create(bool);
+    // HYPOTHESIS: parameter and return types of resetMatching and startMatching (names from the map).
+    void resetMatching();
+    int startMatching(int mode, int maxNodes, int minNodes);
     // HYPOTHESIS: matching arguments are word-sized integers in the menu callers.
     bool retryMatching(int, int);
     bool disconnectAll(bool);
@@ -326,19 +320,16 @@ public:
 
 private:
     friend class ntReturnStatusCallback;
+    friend class ntResetCallback;
     // HYPOTHESIS: callback state, countdown and matching arguments occupy these words.
-    union {
-        char _0x4[0x2C];
-        struct {
-            char unk4[0x10];
-            s32 unk14;
-            s32 unk18;
-            int unk1C;
-            int unk20;
-            int unk24;
-            char unk28[8];
-        };
-    };
+    char _0x8[0xC];
+    s32 unk14;
+    s32 unk18;
+    int unk1C;
+    int unk20;
+    int unk24;
+    bool m_restart; // 0x28 HYPOTHESIS: disconnectAll asks netTask to match again with the same arguments
+    s32 m_restartWait; // 0x2C HYPOTHESIS: frames until the restart
 
 public:
     // HYPOTHESIS: the field is the NtMatching manager, whose leading bytes hold the user data.
@@ -347,14 +338,13 @@ public:
         NtMatching* m_matching;
     };
 
-    // HYPOTHESIS: a second pointer to the per-session data, read by the stop, exit and sync requests.
+    // HYPOTHESIS: a second pointer to the per-session data, read by the stop, exit and sync requests (an NtShared).
     union {
-        char _0x34[0xC];
-        struct {
-            NetworkUserData* unk34;
-            char _0x38[8];
-        };
+        NetworkUserData* unk34;
+        NtShared* m_shared;
     };
+    NtTr* m_tr;         // 0x38
+    NtReport* m_report; // 0x3C
 };
 
 inline u8 Network::getMyAID() {

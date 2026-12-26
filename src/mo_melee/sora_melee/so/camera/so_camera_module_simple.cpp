@@ -1,14 +1,15 @@
+#define SO_CAMERA_SIMPLE_NATIVE
 #include <cm/cm_quake.h>
 #include <gf/gf_camera.h>
 #include <so/camera/so_camera_module_simple.h>
 #include <so/event/so_event_manage_module_impl.h>
 #include <so/event/so_event_presenter.h>
 #include <so/so_module_accesser.h>
+#include <so/so_value_accesser.h>
 #include <ac/ac_anim_cmd_impl.h>
 #include <so/posture/so_posture_module_simple.h>
 
-// main.dol cmGetQuakeAmplitude (cm_quake.o), not named in symbols.txt yet.
-extern "C" cmQuake::Amplitude fn_8009E23C();
+cmQuake::Amplitude cmGetQuakeAmplitude();
 
 static const cmQuake::Amplitude g_quakeAmplitudes[] = {
     cmQuake::Amplitude_S, cmQuake::Amplitude_L, cmQuake::Amplitude_XL, cmQuake::Amplitude_M, cmQuake::Amplitude_S_Half,
@@ -90,17 +91,11 @@ void soCameraModuleSimple::stopQuake(QuakeKind kind) {
 }
 
 soCameraModule::QuakeKind soCameraModuleSimple::getQuakeKind() {
-    cmQuake::Amplitude amplitude = fn_8009E23C();
-    if (amplitude == g_quakeAmplitudes[Quake_S]) {
-        return Quake_S;
-    } else if (amplitude == g_quakeAmplitudes[Quake_L]) {
-        return Quake_L;
-    } else if (amplitude == g_quakeAmplitudes[Quake_XL]) {
-        return Quake_XL;
-    } else if (amplitude == g_quakeAmplitudes[Quake_M]) {
-        return Quake_M;
-    } else if (amplitude == g_quakeAmplitudes[Quake_S_Half]) {
-        return Quake_S_Half;
+    int amplitude = cmGetQuakeAmplitude();
+    for (int kind = 0; kind < 5; kind++) {
+        if (amplitude == g_quakeAmplitudes[kind]) {
+            return static_cast<QuakeKind>(kind);
+        }
     }
     return Quake_None;
 }
@@ -115,24 +110,7 @@ Vec3f soCameraModuleSimple::getMainCameraTargetPos() {
     return pos;
 }
 
-#include <so/so_value_accesser.h>
-// TODO: clean up, give variables real names
-namespace jj_B49E4 {
-extern "C" {
-s32 fn_8009E23C(s32 value);
-extern const s32 lbl_27_rodata_DE8[5];
 
-s32 fn_27_B49E4(s32 value) {
-    s32 v = fn_8009E23C(value);
-    for (s32 i = 0; i < 5; i++) {
-        if (v == lbl_27_rodata_DE8[i]) {
-            return i;
-        }
-    }
-    return -1;
-}
-}
-}
 
 // The quake and enable commands shared by every camera module (group 0x1A).
 bool soCameraModuleSimple::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) {

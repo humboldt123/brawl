@@ -13,6 +13,8 @@
 #define MT_VEC2F_LENGTH_SQ_OUT_OF_LINE
 #define FT_PIKMIN_ARTICLE_POOLS
 #define FT_PIKMIN_FULL_ARTICLES
+#define SO_SELECT_INSTANCE_HOLDER_SELECT_ARG
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR
 #define WN_KINETIC_GENERIC_BUILDER
 #define WN_KINETIC_GENERIC_IN_FIGHTER_TU
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
@@ -170,6 +172,13 @@ template <class W>
 wnArticleHolder<W>::wnArticleHolder(soModuleAccesser* acc) : soInstancePoolRoot(acc),
     m_instance(ftPikminArticleTraits<W>::ArticleId, ftPikminArticleBuildInfo(ftPikminArticleKind(), static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)), g_ftCommonDataAccesser.getWeaponData<typename ftPikminArticleTraits<W>::Data>(ftPikminArticleKind().getSubKind(), &ftPikminArticleDataTag().m_resourceGroup)) { }
 
+// The Pikmin destructor expands these teardowns.
+inline soDamageEventObserver::~soDamageEventObserver() { }
+inline wnKineticEnergyGravity::~wnKineticEnergyGravity() { }
+template <> soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, 16>::~soArrayVector(); // sora_melee's copy
+template <>
+inline soTransitionModuleBuilder<soTransitionModuleBuildConfig<soTypeList<soIntToType<16>, soTypeListNullType> > >::~soTransitionModuleBuilder() { }
+
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 
 // The native ownership chain calls these destructors out of line.
@@ -192,7 +201,11 @@ wnArticleManageModuleBuilder<Mediator, N>::wnArticleManageModuleBuilder(soModule
 template wnSelectedArticleMediator<ftPikminArticleMediator>::~wnSelectedArticleMediator();
 template wnArticleManageModuleBuilder<ftPikminArticleMediator, 10>::~wnArticleManageModuleBuilder();
 template wnArticleManageModuleBuilder<ftPikminArticleMediator, 10>::wnArticleManageModuleBuilder(soModuleAccesser*);
-// The article destructors call these builder teardowns out of line.
+// The article destructors call these teardowns out of line.
+soParamAccesser::~soParamAccesser() { }
+template <class BC>
+soTransitionModuleBuilder<BC>::~soTransitionModuleBuilder() { }
+template soTransitionModuleBuilder<soTransitionModuleBuildConfig<soTypeList<soIntToType<6>, soTypeListNullType> > >::~soTransitionModuleBuilder();
 template <class BC>
 soStopModuleBuilder<BC>::~soStopModuleBuilder() { }
 template soStopModuleBuilder<soStopModuleBuildConfig<soStopModuleImpl> >::~soStopModuleBuilder();
@@ -400,8 +413,7 @@ void ftPikmin::processFixCamera() {
 // A Pikmin article (slot 0) that leaves the pool leaves the line too.
 void ftPikmin::notifyArticleEventEject(int unk1, int unk2, int* unk3) {
     if (unk1 == 0) {
-        int taskId = reinterpret_cast<soModuleAccesser*>(unk3)->m_stageObject->m_taskId;
-        m_troops.erasePikmin(taskId);
+        m_troops.erasePikmin(reinterpret_cast<soModuleAccesser*>(unk3)->m_stageObject->m_taskId);
         m_troops.updateJostlePriority();
     }
     StageObject::notifyArticleEventEject(unk1, unk2, unk3);
@@ -409,8 +421,7 @@ void ftPikmin::notifyArticleEventEject(int unk1, int unk2, int* unk3) {
 
 void ftPikmin::notifyArticleEventRemove(int unk1, int* unk2) {
     if (unk1 == 0) {
-        int taskId = reinterpret_cast<soModuleAccesser*>(unk2)->m_stageObject->m_taskId;
-        m_troops.erasePikmin(taskId);
+        m_troops.erasePikmin(reinterpret_cast<soModuleAccesser*>(unk2)->m_stageObject->m_taskId);
         m_troops.updateJostlePriority();
     }
     StageObject::notifyArticleEventRemove(unk1, unk2);
@@ -836,7 +847,7 @@ void ftPikmin::updatePikmin() {
             pos->add(&speed, pos);
         }
     }
-    m_troops.update(&getOwners());
+    m_troops.update(&getOwners(), m_moduleAccesser);
 }
 
 // A new Pikmin joins the line behind Olimar.
@@ -1271,7 +1282,6 @@ soResourceIdAccesser::~soResourceIdAccesser() { }
 // Leaf functions shared with other fighter modules (same module-map names and bodies).
 extern "C" {
 void* fn_113_9B4(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_113_2908(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_113_2B1C(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_113_2E34(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_113_35F8(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }

@@ -423,6 +423,8 @@ public:
     void dispRule();
     void dispFaceIcon();
     void initMsg(void* msgData);
+    void nururiCoin();
+    void nururiHand();
     void handModeProc(int areaIdx);
     void buttonProcInAllArea(int areaIdx, gfPadStatus* pad);
     void buttonProcInFaceArea(int areaIdx, gfPadStatus* pad);

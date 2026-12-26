@@ -85,4 +85,7 @@ public:
     virtual void notifyEventOnDamage(soDamage* damage, bool isDamage, soModuleAccesser* moduleAccesser);
     virtual void notifyEventChangeSituation(SituationKind kind, SituationKind prevKind, soModuleAccesser* moduleAccesser);
     virtual void notifyEventCollisionShield(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser);
+    // BYTES: declared, and inline: the original emits it among the vtable's weak copies, and the destructor tree of the builder
+    // right after the constructor.
+    virtual ~ftLucario() { }
 };

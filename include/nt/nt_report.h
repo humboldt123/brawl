@@ -50,6 +50,7 @@ static_assert(sizeof(NtBuffer) == 0x14, "Class is the wrong size!");
 struct NtBase {
     NtBase() : unk4(0) { }
     virtual ~NtBase() { }
+    static void clearWork(); // name from the map
     static bool isMatchStatusOnline();
 #ifdef MU_WIFI_NETCOND_OUTLINE
     // HYPOTHESIS: this unit keeps an int-sized out-of-line copy; other units call the sora_melee definition.

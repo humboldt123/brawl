@@ -1,15 +1,14 @@
 #pragma force_active off
 #include <so/so_array.h>
-#include <so/collision/so_collision.h>
+#include <so/templates/so_array_value_soMotionChangeParam.h>
 #include <ac/ac_anim_cmd_impl.h>
-#include <new>
 
-typedef soArrayContractibleTable<const acCmdArgConv> VelaTable;
+typedef soArrayContractibleTable<const acCmdArgConv> ArgTable;
+
+template void soArrayVectorAbstract<soMotionChangeParam>::clear();
 
 // MATCH-ONLY: each helper forces its weak members into this unit, in target address order.
 #pragma dont_inline on
-void vela_a(soArrayVectorAbstract<clTarget>* p) { p->clear(); }
-void vela_b(VelaTable* p) { delete p; }
-void vela_c(VelaTable* p) { p->VelaTable::shift(); }
-bool vela_d(VelaTable* p) { return p->soArrayFixed<const acCmdArgConv>::isEmpty(); }
+void so1D1B8_table(ArgTable* p) { delete p; p->ArgTable::shift(); }
+bool so1D1B8_empty(ArgTable* p) { return p->soArrayFixed<const acCmdArgConv>::isEmpty(); }
 #pragma dont_inline reset

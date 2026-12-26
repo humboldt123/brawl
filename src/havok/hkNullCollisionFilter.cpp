@@ -28,10 +28,9 @@ void hkNullCollisionFilter::cleanupLoadedObjecthkNullCollisionFilter(void* p) {
 
 #pragma auto_inline off
 const void* hkNullCollisionFilter::getVtablehkNullCollisionFilter() {
-    // Temporary object on the stack; only its vtable pointer is read back.
-    __attribute__((aligned(16))) char buf[0x18];
     hkFinishLoadedObjectFlag flag;
     flag.m_finishing = 0;
+    hkVector4 buf[2]; // 16-byte-aligned storage for the placed object; only the vtable pointer is read back
     ::new (buf) hkNullCollisionFilter(flag);
     return *(const void**)buf;
 }
@@ -56,6 +55,6 @@ hkBool hkNullCollisionFilter::isCollisionEnabled(const hkCollidable& a, const hk
     return true;
 }
 
-static hkStaticTypeInfo hkNullCollisionFilterTypeInfo("hkNullCollisionFilter", hkNullCollisionFilter::finishLoadedObjecthkNullCollisionFilter,
+hkStaticTypeInfo hkNullCollisionFilterTypeInfo("hkNullCollisionFilter", hkNullCollisionFilter::finishLoadedObjecthkNullCollisionFilter,
                                                     hkNullCollisionFilter::cleanupLoadedObjecthkNullCollisionFilter,
                                                     hkNullCollisionFilter::getVtablehkNullCollisionFilter());

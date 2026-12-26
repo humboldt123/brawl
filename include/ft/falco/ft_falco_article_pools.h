@@ -87,9 +87,9 @@ FT_FALCO_INLINE_ATTACK_BUILDER(2)
 FT_FALCO_INLINE_ATTACK_BUILDER(1)
 #undef FT_FALCO_INLINE_ATTACK_BUILDER
 #endif
-#include <wn/falco/wn_falco_illusion.h>
-#include <wn/falco/wn_falco_blaster_bullet.h>
 #include <wn/falco/wn_falco_blaster.h>
+#include <wn/falco/wn_falco_blaster_bullet.h>
+#include <wn/falco/wn_falco_illusion.h>
 #include <wn/fox/wn_fox_land_master.h>
 static_assert(sizeof(wnFalcoIllusion) == 0x1FA0, "Falco Illusion layout is wrong!");
 
@@ -100,19 +100,6 @@ typedef soInstancePoolInfo<wnFalcoBlaster, 1, wnInstanceHolder, soIntToType<0> >
 typedef soInstancePoolInfo<wnFalcoBlasterBullet, 5, wnInstanceHolder, soIntToType<1> > ftFalcoBulletInfo;
 typedef soInstancePoolInfo<wnFalcoIllusion, 2, wnInstanceHolder, soIntToType<2> > ftFalcoIllusionInfo;
 typedef soInstancePoolInfo<wnFoxLandMaster, 1, wnInstanceHolder, soIntToType<3> > ftFalcoLandMasterInfo;
-WN_INSTANCE_POOL_SUB_END(wnFalcoBlaster, 0, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoBlaster, 1, 0, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB_END(wnFalcoBlasterBullet, 1, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoBlasterBullet, 1, 1, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoBlasterBullet, 2, 1, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoBlasterBullet, 3, 1, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoBlasterBullet, 4, 1, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoBlasterBullet, 5, 1, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB_END(wnFalcoIllusion, 2, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoIllusion, 1, 2, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFalcoIllusion, 2, 2, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB_END(wnFoxLandMaster, 3, ftFalcoArticleKindInfo)
-WN_INSTANCE_POOL_SUB(wnFoxLandMaster, 1, 3, ftFalcoArticleKindInfo)
 typedef soTypeList<ftFalcoLandMasterInfo, soTypeListNullType> ftFalcoArticleList3;
 typedef soTypeList<ftFalcoIllusionInfo, ftFalcoArticleList3> ftFalcoArticleList2;
 typedef soTypeList<ftFalcoBulletInfo, ftFalcoArticleList2> ftFalcoArticleList1;
@@ -137,21 +124,33 @@ typedef soTypeList<ftFalcoArticleAssignment, soTypeList<ftFalcoArticleAssignment
 template <class PoolList, class AssignmentList, class KindInfo, class Extra>
 class soArticleMediatorImpl;
 
-// The mediator of Falco's lists (a partial specialization: its out-of-class members are instantiated at the end of the
-// unit, with the vtables, as the original's order shows).
-#define FT_FALCO_ARTICLE_MEDIATOR(Extra) \
-    soArticleMediatorImpl<ftFalcoArticleList, ftFalcoArticleAssignmentList, ftFalcoArticleKindInfo, Extra>
-template <class Extra>
-class FT_FALCO_ARTICLE_MEDIATOR(Extra) : public soArticleMediator {
-public: // HYPOTHESIS: the slot helpers (wnArticleSlot*, wn/wn_article_pool.h) read the pool chain directly
+// The Landmaster (wn/fox/wn_fox_land_master.h) defines the class template for its own shell pool; Falco's mediator is the
+// form for his article list. BYTES: it stays a template, so that its members come out in the template sweep.
+template <class AssignmentList, class KindInfo, class Extra>
+class soArticleMediatorImpl<ftFalcoArticleList, AssignmentList, KindInfo, Extra> : public soArticleMediator {
+public:
+    // Public: the slot functions (wnArticleSlot*, wn/wn_article_pool.h) read the pool chain, and MWCC does not take
+    // WN_ARTICLE_SLOT_FRIENDS in a class template.
     ftFalcoBlasterPool m_pools;
+private:
     u8 m_autoRecycle;
-    // The slot members (wnArticleSlot*, wn/wn_article_pool.h) read the pool chain.
-    WN_ARTICLE_SLOT_FRIENDS
 public:
     soArticleMediatorImpl(soModuleAccesser* acc) : soArticleMediator(acc), m_pools(acc), m_autoRecycle(false) { }
     virtual ~soArticleMediatorImpl() { }
-    // BYTES, link order: MWCC instantiates these members at the end of the unit in this order.
+    // Declared in the order of their code (the vtable order comes from the bases).
+    // BYTES, link order: member templates; MWCC emits the pools' weak lookups innermost level first through them.
+    template <class Pool>
+    bool isGeneratableSlot(const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotIsGeneratable<Pool>(this, slot, level);
+    }
+    template <class Pool>
+    s32 getActiveNumSlot(const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotActiveNum<Pool, wnArticleSlotCounter>(this, slot, level);
+    }
+    template <class W>
+    bool shootSlot(soArticle* article, const soIntToType<0>& slot, const soIntToType<0>& level) {
+        return wnArticleSlotShoot<W>(article, slot, level);
+    }
     virtual soArticle* generate(s32 articleId, soModuleAccesser* acc);
     virtual bool isGeneratable(soModuleAccesser* acc, s32 articleId);
     virtual s32 getActiveNum(soModuleAccesser* acc, s32 articleId);

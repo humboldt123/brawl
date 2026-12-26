@@ -18,6 +18,33 @@
 #include <gf/gf_camera.h>
 #include <cm/cm_controller_ai.h>
 
+// HYPOTHESIS: an eight-byte tag object of two words; several units build the same two file-local statics (see
+// gr/gr_adventure_new_item_box_unk8.h). Not used by the code of this unit.
+struct stMeleeUnk8 {
+    int m_unk0;
+    int m_unk4;
+    stMeleeUnk8(int unk0, int unk4) : m_unk0(unk0), m_unk4(unk4) { }
+};
+static stMeleeUnk8 s_unk8A(0xff, 0);
+static stMeleeUnk8 s_unk8B(0xff, 1);
+
+// The listener of the screen fills (the class names come from the RTTI).
+class efScreenNotify {
+public:
+    u8 m_unk0;
+
+    efScreenNotify() : m_unk0(0) { }
+    virtual void notify(int state, GXColor* color) = 0;
+};
+
+class StageScreenNotify : public efScreenNotify {
+public:
+    Stage* m_stage;
+
+    virtual void notify(int state, GXColor* color);
+};
+static StageScreenNotify s_stageScreenNotify;
+
 void stMelee::setPlayerPositionIndexSerial() {
     m_playerPositionIndex[0] = 0;
     m_playerPositionIndex[1] = 1;
@@ -505,7 +532,6 @@ namespace jj_238BDC {
 extern "C" {
 void __ct__15stCommonGimmickFPCcQ26Stages11srStageKind(void*, const char*, int);
 extern char __vt__7stMelee[];
-extern char lbl_27_bss_58F0[];
 extern const float lbl_27_rodata_3930;
 extern const float lbl_27_rodata_3934;
 extern char* g_GameGlobal;
@@ -559,8 +585,8 @@ break;
 ((SceneFlags*)((char*)g_gfSceneRoot+0x464))->copy=true;
 g_soWorld->m_gravityUp=lbl_27_rodata_3934;
 g_soWorld->m_gravityDown=lbl_27_rodata_3934;
-*(void**)(lbl_27_bss_58F0+8)=self;
-*(char**)((char*)g_efScreen+0x1DC)=lbl_27_bss_58F0;
+s_stageScreenNotify.m_stage=(Stage*)self;
+g_efScreen->m_notify=&s_stageScreenNotify;
 self->unk1CC=0xFFFF;
 return self;
 }
@@ -669,49 +695,37 @@ extern "C" void fn_27_239FEC(void*, int slot, float* out) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_23A074 {
-struct Color {
-    unsigned char r, g, b, a;
-};
+// BYTES: Stage::setBlendColor(GXColor), whose by-value argument is a pointer to a copy: the original hands over the one
+// local color, the member call copies it once more.
+extern "C" void setBlendColor__5StageF8_GXColor(Stage* stage, const GXColor* color, u8 unused1, u8 unused2);
 
-struct S {
-    int a;
-    int b;
-    void* m;
-};
-
-extern "C" void setBlendColorEnable__5StageFv(void*);
-extern "C" void setBlendColor__5StageF8_GXColor(void*, const Color*, unsigned char, unsigned char);
-extern "C" void setBlendColorDisable__5StageFv(void*);
-
-extern "C" void fn_27_23A074(S* s, int mode, Color* c) {
-    unsigned char a, b, g, r;
-
-    switch (mode) {
-    case 0:
-        setBlendColorEnable__5StageFv(s->m);
-        c->a = 0;
-    case 1: {
-        r = c->r;
-        g = c->g;
-        b = c->b;
-        a = c->a;
-        Color t;
-        t.r = r;
-        t.g = g;
-        t.b = b;
-        t.a = a;
-        setBlendColor__5StageF8_GXColor(s->m, &t, g, r);
-        break;
-    }
-    case 2:
-        setBlendColorDisable__5StageFv(s->m);
-        break;
+// Forwards the screen fills of efScreen to the stage's blend color: 0 enables it (from a transparent color), 1 updates
+// it, 2 disables it.
+void StageScreenNotify::notify(int state, GXColor* color) {
+    switch (state) {
+        case 0:
+            m_stage->setBlendColorEnable();
+            color->a = 0;
+        case 1: {
+            u8 a, b, g, r;
+            r = color->r;
+            g = color->g;
+            b = color->b;
+            a = color->a;
+            GXColor blend;
+            blend.r = r;
+            blend.g = g;
+            blend.b = b;
+            blend.a = a;
+            // MATCH-ONLY: the two extra arguments (which the callee does not take) keep g and r in r5 and r6.
+            setBlendColor__5StageF8_GXColor(m_stage, &blend, g, r);
+            break;
+        }
+        case 2:
+            m_stage->setBlendColorDisable();
+            break;
     }
 }
-}
-
 
 void stMelee::resetCameraLimitRange() {
     cmAIController* camera = g_cmAIController;

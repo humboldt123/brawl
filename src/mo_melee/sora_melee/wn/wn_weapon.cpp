@@ -57,13 +57,13 @@ extern "C" {
 extern char lbl_27_data_BBD0[];
 extern char lbl_27_data_3AD0[];
 extern char lbl_27_data_BA78[];
-extern char lbl_27_data_3F80[];
+extern char __RTTI__20soCollisionHitModule[];
 void* __dynamic_cast(void* object, int offset, void* source, void* target, int flag);
 }
 #define g_wnRttiAttackModule lbl_27_data_BBD0
 #define g_wnRttiNullAttackModule lbl_27_data_3AD0
 #define g_wnRttiHitModule lbl_27_data_BA78
-#define g_wnRttiNullHitModule lbl_27_data_3F80
+#define g_wnRttiNullHitModule __RTTI__20soCollisionHitModule
 static void* wnDynamicCast(void* module, void* source, void* target) {
     return __dynamic_cast(module, 0, source, target, 0);
 }

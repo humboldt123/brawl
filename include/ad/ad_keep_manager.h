@@ -9,20 +9,19 @@ class adSealInfoResult;
 // HYPOTHESIS: one saved state record of a step (stAdventure2::entryGimmick): a kind (0x30 for grounds), the
 // object index and two words handed to Ground::setInitializeInfo.
 struct adKeepStepFlagEntry {
-    struct Value {
-        u32 m_0;
-        u32 m_4;
-    };
     s32 m_kind;     // 0x0
     u32 m_index;    // 0x4
-    Value m_value;  // 0x8
+    u64 m_value;    // 0x8 BYTES: copied as one 64-bit value (low word stored first)
 };
 
 struct adKeepStepFlag {
-    u32 m_stepId;
     union {
-        u8 unk4[0x104];
         struct {
+            u32 m_stepId;
+            u8 unk4[0x104];
+        };
+        struct {
+            u32 _0;
             u16 m_entryNum;                      // 0x4
             u8 _6[2];
             adKeepStepFlagEntry m_entries[0x10]; // 0x8

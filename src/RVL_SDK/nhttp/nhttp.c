@@ -431,11 +431,11 @@ void* NHTTPi_Connection2Response(int a, int b) {
     return 0;
 }
 
-void fn_803962D4(void* callback) {
+void NHTTPCleanupAsync(void* callback) {
     NHTTPi_CleanupAsync(NHTTPi_GetSystemInfoP(), callback);
 }
 
-s32 fn_80396308(void) {
+s32 NHTTPSSLGetError(void) {
     return NHTTPi_GetSSLError(NHTTPi_GetSystemInfoP());
 }
 
@@ -550,7 +550,7 @@ void NHTTPi_InitConnectionList(void) {
 
 int NHTTP_CancelRequestAsync(void* sys, int conn);
 
-int fn_803967D0(int conn) {
+int NHTTPCancelRequestAsync(int conn) {
     return NHTTP_CancelRequestAsync(NHTTPi_GetSystemInfoP(), conn) ? 0 : -1;
 }
 
@@ -617,7 +617,7 @@ void NHTTPi_allFreeReqQueue(NHTTPLink** list, int arg) {
     }
 }
 
-int fn_80396A18(int id, s32 option) {
+int NHTTPSetVerifyOption(int id, s32 option) {
     u8* req = (u8*)NHTTPi_GetRequest((int)NHTTPi_GetMutexInfoP(NHTTPi_GetSystemInfoP()), id);
     if (req == 0) {
         return -1;
@@ -1110,7 +1110,7 @@ int NHTTPStartConnection(void* conn) {
 }
 
 // NHTTPCancelConnection
-int fn_8039602C(int id) {
+int NHTTPCancelConnection(int id) {
     void* sys = NHTTPi_GetSystemInfoP();
     u8* conn = (u8*)NHTTPi_GetConnection((int)NHTTPi_GetMutexInfoP(sys), id);
     s32 handle;
@@ -1207,7 +1207,7 @@ void NHTTPDestroyResponse(NHTTPResponseHandle id) {
 }
 
 // NHTTPGetHeaderField
-int fn_803968E4(int id, const char* name, char** out) {
+int NHTTPGetHeaderField(int id, const char* name, char** out) {
     void* resp = NHTTPi_GetResponse((int)NHTTPi_GetMutexInfoP(NHTTPi_GetSystemInfoP()), id);
     if (resp == 0) {
         return -1;
@@ -1215,8 +1215,7 @@ int fn_803968E4(int id, const char* name, char** out) {
     return fn_80391D8C(resp, name, out);
 }
 
-// NHTTPSetRootCADefault
-int fn_80396D18(int id) {
+int NHTTPSetRootCADefault(int id) {
     u8* req = (u8*)NHTTPi_GetRequest((int)NHTTPi_GetMutexInfoP(NHTTPi_GetSystemInfoP()), id);
     int ret;
     if (req == 0) {
@@ -1230,8 +1229,7 @@ int fn_80396D18(int id) {
     return ret;
 }
 
-// NHTTPSetClientCertDefault
-int fn_80396D78(int id) {
+int NHTTPSetClientCertDefault(int id) {
     u8* req = (u8*)NHTTPi_GetRequest((int)NHTTPi_GetMutexInfoP(NHTTPi_GetSystemInfoP()), id);
     int ret;
     if (req == 0) {
@@ -2285,8 +2283,7 @@ typedef struct NHTTPProxyConfig {
 extern char lbl_80491778[];
 int fn_80396A74(void*, const char*, int, const char*, const char*);
 
-// NHTTPSetProxyDefault
-int fn_80396BE4(int id) {
+int NHTTPSetProxyDefault(int id) {
     const char* base = lbl_80491778;
     void* sys = NHTTPi_GetSystemInfoP();
     NHTTPThreadRequest* req = (NHTTPThreadRequest*)NHTTPi_GetRequest((int)NHTTPi_GetMutexInfoP(sys), id);
@@ -2788,7 +2785,7 @@ static inline void nhttpWaitConnection(NHTTPConnectionStatus* conn) {
 }
 
 // NHTTPDeleteConnection
-int fn_80395E04(int id) {
+int NHTTPDeleteConnection(int id) {
     void* sys = NHTTPi_GetSystemInfoP();
     int mutex = (int)NHTTPi_GetMutexInfoP(sys);
     void* thread = NHTTPi_GetThreadInfoP(sys);

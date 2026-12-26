@@ -151,14 +151,6 @@ public:
 };
 static_assert(sizeof(gfAreaTriangle) == 0x60, "Class is wrong size!");
 
-class gfAreaEventReciver {
-public:
-    virtual void reciveEvent(gfArea*, gfArea*);
-};
-
-typedef gfAreaEventReciver gfAreaEventReceiver;
-
-class gfAreaEventReciverNull : public gfAreaEventReciver {
-public:
-    virtual void reciveEvent(gfArea*, gfArea*) { }
-};
+#ifndef SO_ACC_FWD // the fighter units define soAreaModule first (ft/builder/ft_class_order.h)
+#include <gf/gf_area_event_reciver.h>
+#endif

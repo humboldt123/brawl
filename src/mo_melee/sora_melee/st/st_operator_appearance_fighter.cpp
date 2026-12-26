@@ -16,7 +16,7 @@
 // TODO: clean up - placeholder names of the facing direction of a player at the start of the match (sora_melee) and of the
 // camera controller's method that computes the shot of all fighters (main).
 extern "C" float fn_27_23E890(gmGlobalModeMelee* melee, u32 playerNo);
-extern "C" void fn_800A2814(cmAIController* controller, Vec3f* pos, Vec3f* target, float* unk70, int num, Vec3f* rangePos,
+extern "C" void calcStageStartCamPosTarget__14cmAIControllerFP5Vec3fP5Vec3fPfUlPC5Vec3fPC6Rect2D(cmAIController* controller, Vec3f* pos, Vec3f* target, float* unk70, int num, Vec3f* rangePos,
                             float (*ranges)[4]);
 
 // [0, max) random float
@@ -484,7 +484,7 @@ void stOperatorAppearanceFighter::startAppearance() {
             num++;
         }
     }
-    fn_800A2814(g_cmAIController, &unk5C, &unk17C, &unk70, unk1AC, rangePos, ranges);
+    calcStageStartCamPosTarget__14cmAIControllerFP5Vec3fP5Vec3fPfUlPC5Vec3fPC6Rect2D(g_cmAIController, &unk5C, &unk17C, &unk70, unk1AC, rangePos, ranges);
     // Now and then the camera leaves a fighter out and shows another one longer.
     if (::randf(1.0f) < 0.3f) {
         if (unk1AC == 3) {

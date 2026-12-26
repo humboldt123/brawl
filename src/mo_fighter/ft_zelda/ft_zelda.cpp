@@ -9,8 +9,12 @@
 #define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
 #define FT_PARAM_ACCESSER_TYPED_DTOR
 #define FT_TEAM_TYPED_INTERFACE
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR // BYTES: the kinetic module builder destructor inlines the null mediator's
+#define SO_SOUND_3D_GENERATOR_ACCESSER_INLINE_DTOR // BYTES: the article sound builder destructor expands the empty generator teardown
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO // BYTES: the module's copy of soKineticEnergyNormal::getRotation writes three float zeros
 #include <ft/builder/ft_dol_array_list.h>
+// This module's animation command table calls the sora_melee copy of the vector teardown.
+template <> soArrayVector<ftAnimCmdConvPtr, 284>::~soArrayVector();
 #include <ft/ft_reflector_group.h>
 #include <so/so_module_hyp.h>
 #include <ft/ft_class_info_impl.h>
@@ -143,6 +147,13 @@ FT_DEFINE_ARTICLE_HOLDER_MEMBER(, wnZeldaDeinS, const wnZeldaDeinSData, 1, ftZel
 FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnZeldaLightingBow, const wnZeldaLightingBowData, 2, ftZeldaArticleKind, getWeaponData<wnZeldaLightingBowData>)
 FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnZeldaLightingBowArrow, const wnZeldaLightingBowArrowData, 3, ftZeldaArticleKind, getWeaponData<wnZeldaLightingBowArrowData>)
 
+// This module's copies of the empty article teardowns are expanded in place.
+inline soControllerModuleLinkRef::~soControllerModuleLinkRef() { }
+inline wnZeldaLightingBowParamAccesser::~wnZeldaLightingBowParamAccesser() { }
+inline wnZeldaLightingBowArrowParamAccesser::~wnZeldaLightingBowArrowParamAccesser() { }
+inline wnZeldaLightingBow::~wnZeldaLightingBow() { }
+inline wnZeldaLightingBowArrow::~wnZeldaLightingBowArrow() { }
+
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 
 // The native ownership chain calls these destructors out of line.
@@ -167,8 +178,6 @@ wnArticleManageModuleBuilder<Mediator, N>::wnArticleManageModuleBuilder(soModule
 template wnSelectedArticleMediator<ftZeldaArticleMediator>::~wnSelectedArticleMediator();
 template wnArticleManageModuleBuilder<ftZeldaArticleMediator, 5>::~wnArticleManageModuleBuilder();
 template wnArticleManageModuleBuilder<ftZeldaArticleMediator, 5>::wnArticleManageModuleBuilder(soModuleAccesser*);
-inline wnZeldaLightingBow::~wnZeldaLightingBow() { }
-inline wnZeldaLightingBowArrow::~wnZeldaLightingBowArrow() { }
 ftZeldaArticleMediator::~ftZeldaArticleMediator() { }
 #pragma dont_inline off
 
@@ -523,7 +532,9 @@ void fn_104_BFA8(void* p) { return ((ftZeldaVirtualSlots*)p)->slot20(); }
 
 // The empty parameter-accesser base destructor is out of line in the fighter RELs (FT_PARAM_ACCESSER_TYPED_DTOR); the
 // article destructors in this REL call this copy.
+#pragma dont_inline on // BYTES: the article destructors call this empty one out of line
 soParamAccesser::~soParamAccesser() { }
+#pragma dont_inline off
 
 // BYTES: the original keeps a weak copy of this empty destructor that ftZeldaArticleMediator's destructor calls; the inline
 // header form (FT_ARTICLE_MEDIATOR_DTOR_INLINE) would inline it there, so it is defined out of line here.

@@ -10,7 +10,9 @@
 #include <so/item/so_item_manage_module_impl.h>
 #include <ft/ft_entry.h>
 #include <ft/ft_outside_event_presenter.h>
+#ifndef SO_ACC_FWD
 #include <ft/ft_value_accesser.h>
+#endif
 #include <mt/mt_vector.h>
 #include <so/stageobject.h>
 #include <sr/sr_common.h>
@@ -1468,6 +1470,7 @@ public:
     virtual ~Fighter();
 
     virtual Input* getInput();
+#ifndef FT_LINK_ORDER
 #ifdef FT_MODULE_BUILDER
     virtual soKind soGetKind() { return StageObject_Fighter; }
 #else
@@ -1477,6 +1480,7 @@ public:
     virtual int soGetSubKind() { return getFtKind(); }
 #else
     virtual int soGetSubKind();
+#endif
 #endif
     virtual bool checkTransitionStatus(u32);
     virtual bool isTreadPassive();
@@ -1610,6 +1614,12 @@ public:
     virtual void notifyEventCollisionAttackFighter(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
 #endif
     virtual ftOwner* getOwner();
+#ifdef FT_LINK_ORDER
+    // Opt-in: the two overriders are declared next to getFtKind. BYTES, link order: MWCC emits the weak copies of a class
+    // in reverse declaration order (the vtable slots come from StageObject and do not move).
+    virtual soKind soGetKind() { return StageObject_Fighter; }
+    virtual int soGetSubKind() { return getFtKind(); }
+#endif
 #ifdef FT_MODULE_BUILDER
     virtual ftKind getFtKind() { return *(ftKind*)((u8*)this + 0x110); }
 #else
@@ -1719,8 +1729,8 @@ public:
     // HYPOTHESIS: zoom kind and interpolation argument follow the camera module call.
     void setZoom(bool enable, short kind, float frames);
     void dropDragoonAll();
-    void createModel(u32 resId, void* unk2);
 #endif
+    void createModel(u32 resId, void* unk2);
 };
 static_assert(sizeof(Fighter) == 404, "Class is wrong size!");
 

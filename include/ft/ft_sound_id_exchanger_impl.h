@@ -21,6 +21,10 @@ static_assert(sizeof(ftSoundIdExchangerImpl) == 8, "Class is wrong size!");
 class ftKirbySoundIdExchangerImpl : public ftSoundIdExchangerImpl {
 public:
     virtual bool isVoiceId(int sndID, soModuleAccesser* moduleAccesser);
+#ifdef FT_KIRBY_SOUND_ID_EXCHANGER_DTOR
+    // BYTES: with a written destructor the unit that owns the exchangers emits Kirby's weak copy before the base one.
+    virtual ~ftKirbySoundIdExchangerImpl() { }
+#endif
 };
 static_assert(sizeof(ftKirbySoundIdExchangerImpl) == 8, "Class is wrong size!");
 

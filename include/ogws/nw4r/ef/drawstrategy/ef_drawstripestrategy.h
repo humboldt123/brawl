@@ -10,11 +10,15 @@ namespace ef {
 class DrawStripeStrategy : public DrawStrategyImpl {
 public:
     struct Trigonometric {
-        f32 mCos; // at 0x0
-        f32 mSin; // at 0x4
+        f32 mSin; // at 0x0
+        f32 mCos; // at 0x4
     };
 
     struct VertexTube {
+        VertexTube() {}
+        VertexTube(const math::VEC3& rCenter, const math::VEC3& rX, const math::VEC3& rZ, f32 texCoord)
+            : mCenter(rCenter), mX(rX), mZ(rZ), mTexCoord(texCoord) {}
+
         math::VEC3 mCenter; // at 0x0
         math::VEC3 mX;      // at 0xC
         math::VEC3 mZ;      // at 0x18
@@ -22,10 +26,18 @@ public:
     };
 
     struct AheadContextStripe : public AheadContext {
+        AheadContextStripe(const math::MTX34& rViewMtx, ParticleManager* pManager)
+            : AheadContext(rViewMtx, pManager), mTrigonometric(NULL) {
+            math::VEC3 axisX(mCommon.mEmitterMtx._00, mCommon.mEmitterMtx._10, mCommon.mEmitterMtx._20);
+            math::VEC3TransformNormal(&mEmitterAxisX, &mCommon.mParticleManagerMtxInv, &axisX);
+        }
+
         math::VEC3 mEmitterAxisX;      // at 0xBC
         math::VEC3 mScreenAxisZ;       // at 0xC8
         Trigonometric* mTrigonometric; // at 0xD4
     };
+
+    typedef void (*CalcAheadFuncStripe)(math::VEC3*, AheadContextStripe*, Particle*);
 
 public:
     DrawStripeStrategy();
@@ -44,12 +56,14 @@ public:
                     const math::VEC3& rAxisA, const math::VEC3& rAxisB);
 
     void DrawParticle(AheadContextStripe* pContext, int param,
-                      Particle* pParticle, CalcAheadFunc pCalcAhead,
+                      Particle* pParticle, CalcAheadFuncStripe pCalcAhead,
                       const math::VEC3& rPos, const math::VEC3& rAxisA,
                       const math::VEC3& rAxisB, f32 pivot, f32 t);
 
-    typedef void (*CalcAheadFuncStripe)(math::VEC3*, AheadContextStripe*, Particle*);
     void DrawStripeTube_ConnectNone(AheadContextStripe* pContext, int param);
+    void DrawStripeTube_ConnectRing(AheadContextStripe* pContext, int param);
+    void DrawStripeTube_ConnectEmitter(AheadContextStripe* pContext, int param);
+    void DrawStripeTube(AheadContextStripe* pContext, int param);
     void CalcVertexTube(VertexTube* pVertex, AheadContextStripe* pContext, int param, Particle* pParticle,
                         CalcAheadFuncStripe pCalcAhead, f32 pivotX, f32 pivotY, f32 t);
     void DrawTubeSegment(const VertexTube& rPrev, const VertexTube& rCur, int param, int option,

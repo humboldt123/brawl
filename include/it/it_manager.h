@@ -20,12 +20,36 @@ struct itItemStartupArchive {
 // HYPOTHESIS: sora_melee .bss 0x6A38, written by itManager::setStartupArchive.
 extern itItemStartupArchive lbl_27_bss_6A38;
 
+#ifdef IT_MANAGER_IMPL
+extern u32 lbl_27_data_74198;
+extern u32 lbl_27_data_7419C;
+#endif
+
 class itManager : public gfTask, public soDisposeInstanceEventObserver {
 public:
     struct ItemSwitch {
         std::bitset<NUM_IT_KINDS> m_itemSwitch;
 
+#ifdef IT_MANAGER_IMPL
+        // BYTES: the manager's own copy clears the six words from two zero constants instead of calling __memfill.
+        ItemSwitch() {
+            u32* words = reinterpret_cast<u32*>(this);
+            words[0] = lbl_27_data_74198;
+            words[1] = lbl_27_data_74198;
+            words[2] = lbl_27_data_74198;
+            words[3] = lbl_27_data_74198;
+            words[4] = lbl_27_data_74198;
+            words[5] = lbl_27_data_74198;
+            words[0] = lbl_27_data_7419C;
+            words[1] = lbl_27_data_7419C;
+            words[2] = lbl_27_data_7419C;
+            words[3] = lbl_27_data_7419C;
+            words[4] = lbl_27_data_7419C;
+            words[5] = lbl_27_data_7419C;
+        }
+#else
         ItemSwitch() : m_itemSwitch(0) { }
+#endif
         ItemSwitch(bool val) : m_itemSwitch(val) { }
     };
 
@@ -34,7 +58,12 @@ public:
         itKind m_kind : 16;
     };
 
-    char _76[116];
+    int unk4C; // HYPOTHESIS: the manager's state (3 and 4: being torn down, no more loading)
+    int unk50;
+    int unk54;
+    char _88[100];
+    bool unkBC;
+    bool unkBD;
     u32 m_frameCount;
     int m_numItems;
     soArrayList<itArchive*, 128> m_itArchiveArrayList;
@@ -43,15 +72,19 @@ public:
     soArrayList<BaseItem*, 64> m_itemArrayList;
     soArrayList<BaseItem*, 64> m_itemArrayList2;
     soArrayList<BaseItem*, 64> m_itemArrayList3;
-#ifdef ST_ADVENTURE2_IMPL
-    char _4080[24];
+    int unkFF0;
+    u8 unkFF4;
+    u8 unkFF5;
+    char _4086[2];
+    char _4088[16];
     u8 m_unk1008; // HYPOTHESIS: cleared by stAdventure2's constructor on one step
-#else
-    char _4080[25];
-#endif
     u8 m_itemNums[NUM_IT_KINDS];
     char _4283[1];
+#ifdef IT_MANAGER_IMPL
+    itKind m_nextAssistKind;
+#else
     ItemInfo m_nextAssistInfo; // Note: Just uses itKind in vanilla
+#endif
     int m_numAssists;
     int m_preloadAssistTimer;
     soArrayList<ItemInfo, 12> m_pokemonInfoArrayList; // Note: Just uses itKind in vanilla
@@ -93,6 +126,7 @@ public:
     virtual void processFixPosition();
     virtual void processDebug();
     virtual void renderDebug();
+    itManager();
     virtual ~itManager();
 
     virtual void notifyDisposeInstance(bool, int, int taskId);

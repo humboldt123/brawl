@@ -2781,7 +2781,6 @@ extern char lbl_27_bss_640[];
 extern char lbl_27_bss_66C[];
 extern char lbl_27_bss_DBC[];
 extern char lbl_27_bss_6414[];
-extern char lbl_27_bss_714C[];
 extern char lbl_27_bss_7164[];
 extern char lbl_27_bss_6404[];
 extern char lbl_27_bss_63F4[];
@@ -2833,7 +2832,8 @@ class itDamageEffectorImpl {
 public:
     static void* getInstance();
 };
-void* itDamageEffectorImpl::getInstance() { return lbl_27_bss_714C; }
+extern itDamageEffectorImpl g_itDamageEffectorImpl; // it_damage_effector_impl.cpp
+void* itDamageEffectorImpl::getInstance() { return &g_itDamageEffectorImpl; }
 
 class itDamageTransactorImpl {
 public:

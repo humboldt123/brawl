@@ -18,7 +18,11 @@ public:
     ftKineticEnergyController();
     virtual void updateEnergy(soModuleAccesser* moduleAccesser);
     virtual void resetEnergy(int mode, const Vec2f& speed, const Vec3f&, soModuleAccesser* moduleAccesser);
+#ifdef FT_LINK_ORDER
+    virtual ~ftKineticEnergyController() { } // BYTES: a weak copy of the fighter unit (opt-in, fighter main units)
+#else
     virtual ~ftKineticEnergyController();
+#endif
 
     void mulXSpeedMax(float mul);
     void mulXAccelMul(float mul);

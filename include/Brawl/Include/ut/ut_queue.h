@@ -51,7 +51,9 @@ public:
                 for (i++; i < m_count; i++) {
                     m_elements[i - 1] = m_elements[i];
                 }
-                m_elements[(u32)(m_count - 1)] = 0;
+                // BYTES: the index is a value of its own; m_elements[m_count - 1] is folded into another address form.
+                u32 last = m_count - 1;
+                m_elements[last] = 0;
                 m_count--;
                 removed = true;
                 break;

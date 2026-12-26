@@ -135,7 +135,7 @@ bool emCollisionHitModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAcces
 
 void soCollisionHitModuleImpl::renderDebug() { }
 
-void soCollisionHitModuleImpl::setReactionFrame(short reactionFrame) {
+void soCollisionHitModuleImpl::setReactionFrame(int reactionFrame) {
     m_reactionFrame = reactionFrame;
 }
 

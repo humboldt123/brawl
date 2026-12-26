@@ -1087,7 +1087,7 @@ getDurabilityMulFromAttackData__24emCollisionHitModuleImplFP21soCollisionAttackD
 isObserv__24emCollisionHitModuleImplFc = .text:0x0002BC3C; // type:function size:0x20
 notifyEventAnimCmd__24emCollisionHitModuleImplFP9acAnimCmdP16soModuleAccesseri = .text:0x0002BC5C; // type:function size:0x164
 renderDebug__24soCollisionHitModuleImplFv = .text:0x0002BDC0; // type:function size:0x4
-setReactionFrame__24soCollisionHitModuleImplFs = .text:0x0002BDC4; // type:function size:0x8
+setReactionFrame__24soCollisionHitModuleImplFi = .text:0x0002BDC4; // type:function size:0x8
 getReactionFrame__24soCollisionHitModuleImplFv = .text:0x0002BDCC; // type:function size:0x8
 isReactionFrame__24soCollisionHitModuleImplFv = .text:0x0002BDD4; // type:function size:0x10
 @8@notifyEventChangeStatus__24soCollisionHitModuleImplFiiPC12soStatusDataP16soModuleAccesser = .text:0x0002BDE4; // type:function size:0x8
@@ -1172,8 +1172,8 @@ __dt__21soDamageEventObserverFv = .text:0x0002D8F4; // type:function size:0x5C
 __ct__30soCollisionSearchEventObserverFsSc = .text:0x0002D950; // type:function size:0x64
 __ct__15wnemSimple_DataFv = .text:0x0002D9B4; // type:function size:0xC
 __ct__18gfGameFrameCounterFv = .text:0x0002D9C0; // type:function size:0x18
-fn_41_2D9D8 = .text:0x0002D9D8; // type:function size:0x130C
-fn_41_2ECE4 = .text:0x0002ECE4; // type:function size:0xF0
+__ct__55wnWeaponBuilder<36wnemSimple_ModuleAccesserBuildConfig>FPCclRC18wnArticleBuildInfoRC25wnModuleAccesserBuildData = .text:0x0002D9D8; // type:function size:0x130C
+__dt__186soInsideEventManageModuleBuilder<113soInsideEventManageModuleBuildConfig<12,22,1,1,0,3,3,3,1,0,1,0,0,2,0,1,0,0,0,33wnAllInsideEventManageModuleTypes>,33wnAllInsideEventManageModuleTypes>Fv = .text:0x0002ECE4; // type:function size:0xF0
 __dt__66soHeapModuleBuilder<43soHeapModuleBuildConfig<16soHeapModuleImpl>>Fv = .text:0x0002EDD4; // type:function size:0x5C
 __dt__22soParamCustomizeModuleFv = .text:0x0002EE30; // type:function size:0x40
 __dt__26soParamCustomizeModuleImplFv = .text:0x0002EE70; // type:function size:0x5C
@@ -1193,7 +1193,7 @@ __dt__81soSituationModuleBuilder<53soSituationModuleBuildConfig<21soSituationMod
 __ct__10soTeamImplFi = .text:0x0002F430; // type:function size:0x58
 __dt__79soTeamModuleBuilder<56soTeamModuleBuildConfig<10soTeamImpl,16soTeamModuleImpl>>Fv = .text:0x0002F488; // type:function size:0x84
 __dt__25soCollisionAttackAbsoluteFv = .text:0x0002F50C; // type:function size:0x40
-fn_41_2F54C = .text:0x0002F54C; // type:function size:0x84
+__dt__111soCollisionAttackModuleBuilder<77soCollisionAttackModuleBuildConfig<1,3,0,27soCollisionAttackModuleImpl,2,0,0>>Fv = .text:0x0002F54C; // type:function size:0x84
 __dt__103soCollisionHitModuleBuilder<72soCollisionHitModuleBuildConfig<1,2,1,24soCollisionHitModuleImpl,1023,1>>Fv = .text:0x0002F5D0; // type:function size:0x84
 __dt__105soCollisionSearchModuleBuilder<71soCollisionSearchModuleBuildConfigWeapon<27soCollisionSearchModuleImpl>>Fv = .text:0x0002F654; // type:function size:0x78
 __dt__131soDamageModuleBuilder<105wnDamageModuleBuildConfig<18soDamageModuleImpl,1,26wnemDamageTransactorHolder,24wnemDamageEffectorHolder>>Fv = .text:0x0002F6CC; // type:function size:0x74
@@ -1213,7 +1213,7 @@ __dt__89soColorBlendModuleBuilder<60soColorBlendModuleBuildConfig<-1,0,22soColor
 __dt__68soSlowModuleBuilder<45soSlowModuleBuildConfig<18soSlowModuleSimple>>Fv = .text:0x0002FC80; // type:function size:0x5C
 __dt__77soReflectModuleBuilder<51soReflectModuleBuildConfig<1,19soReflectModuleImpl>>Fv = .text:0x0002FCDC; // type:function size:0x5C
 __dt__66soGlowModuleBuilder<43soGlowModuleBuildConfig<16soGlowModuleImpl>>Fv = .text:0x0002FD38; // type:function size:0x5C
-fn_41_2FD94 = .text:0x0002FD94; // type:function size:0x1B0
+__dt__63soModuleAccesserBuilder<36wnemSimple_ModuleAccesserBuildConfig>Fv = .text:0x0002FD94; // type:function size:0x1B0
 __dt__133soArraySelectHolder<1,44soArrayVector<25acCmdInterpreterStackData,8>,61soSingletonHolder<40soArrayNull<25acCmdInterpreterStackData>>>Fv = .text:0x0002FF44; // type:function size:0x5C
 __dt__79soAnimCmdControlUnitBuilder<48soAnimCmdControlUnitBuildConfig<2,2,0,0,0,1,0,8>>Fv = .text:0x0002FFA0; // type:function size:0x78
 __dt__79soAnimCmdControlUnitBuilder<48soAnimCmdControlUnitBuildConfig<3,2,0,0,0,1,0,8>>Fv = .text:0x00030018; // type:function size:0x78
@@ -1334,7 +1334,7 @@ __ct__50soInstanceUnitFullProperty<20soAnimCmdControlUnit>FR20soAnimCmdControlUn
 __dt__50soInstanceUnitFullProperty<20soAnimCmdControlUnit>Fv = .text:0x000346B4; // type:function size:0x40
 getAttribute__50soInstanceUnitFullProperty<20soAnimCmdControlUnit>CFv = .text:0x000346F4; // type:function size:0xC
 atFast__69soArrayVector<50soInstanceUnitFullProperty<20soAnimCmdControlUnit>,7>CFl = .text:0x00034700; // type:function size:0x28
-fn_41_34728 = .text:0x00034728; // type:function size:0x5C
+__sinit_\wn_em_simple_cpp = .text:0x00034728; // type:function size:0x5C
 __ct__10soKindInfoFll = .text:0x00034784; // type:function size:0xC
 @8@getPriorityArray__61soInstanceManagerFullPropertyVector<20soAnimCmdControlUnit,7>FR32soArray<P20soAnimCmdControlUnit> = .text:0x00034790; // type:function size:0x8
 @12@getAttributeArray__61soInstanceManagerFullPropertyVector<20soAnimCmdControlUnit,7>F15soAttributeFlagR32soArray<P20soAnimCmdControlUnit> = .text:0x00034798; // type:function size:0x8

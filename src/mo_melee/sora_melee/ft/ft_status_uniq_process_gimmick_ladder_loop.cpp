@@ -15,17 +15,6 @@ void ftStatusUniqProcessGimmickLadder::initLadder(soModuleAccesser* moduleAccess
     moduleAccesser->getStageObject().updateNodeSRT();
 }
 
-void ftStatusUniqProcessGimmickLadder::exitLadder(soModuleAccesser* moduleAccesser) {
-    if (moduleAccesser->getWorkManageModule().isFlag(0x22000010)) {
-        float lr = moduleAccesser->getPostureModule().getLr();
-        float speedX = soValueAccesser::getConstantFloat(moduleAccesser, 0xBD5, 0);
-        speedX *= lr;
-        Vec2f speed(speedX, 0.0f);
-        soKineticEnergyNormal& energy = dynamic_cast<soKineticEnergyNormal&>(*moduleAccesser->getKineticModule().getEnergy(2));
-        energy.m_speed = speed;
-    }
-}
-
 #include <mt/mt_vector.h>
 #include <nw4r/math/math_arithmetic.h>
 // TODO: clean up, give variables real names
@@ -168,26 +157,24 @@ extern "C" {
 void adjustLadderMovement__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserff(void* self, void* acc, float x, float y);
 void getStickYRate__6ftUtilFP16soModuleAccesserfP5Vec2f(void* acc, Vec2* out);
 float getConstantFloat__15soValueAccesserFP16soModuleAccesserUlUl(void* acc, unsigned long id, unsigned long idx);
-extern const float lbl_27_rodata_2308[];
 extern const float lbl_27_rodata_22F0;
 }
 
 extern "C" void execLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserP24soGimmickLadderEventArgs(void* self, Accesser* acc, Arg* arg) {
-    const float* k = lbl_27_rodata_2308;
     Vec3f sp20 = acc->d8->xc->getPos();
     Vec2 sp8;
-    float f30 = k[2];
+    float f30 = 1.0f;
     int r30 = 0x17f;
 
     adjustLadderMovement__32ftStatusUniqProcessGimmickLadderFP16soModuleAccesserff(self, acc, arg->x, arg->y);
     getConstantFloat__15soValueAccesserFP16soModuleAccesserUlUl(acc, 0xd16, 0);
     getStickYRate__6ftUtilFP16soModuleAccesserfP5Vec2f(acc, &sp8);
-    if (k[3] != sp8.x) {
-        if (sp8.y > k[3]) {
+    if (0.0f != sp8.x) {
+        if (sp8.y > 0.0f) {
             int r29 = 0;
             if (arg->b20 != 0) {
                 float f31 = getConstantFloat__15soValueAccesserFP16soModuleAccesserUlUl(acc, 0xbe5, 0);
-                if (arg->y - (sp20.m_y + f31 * acc->d8->xc->getF()) < k[4]) {
+                if (arg->y - (sp20.m_y + f31 * acc->d8->xc->getF()) < 1.1920929e-07f) {
                     r29 = 1;
                 }
             }
@@ -209,8 +196,8 @@ extern "C" void execLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAccess
     if (r30 != acc->d8->a8->getI()) {
         Cmd c;
         c.id = r30;
-        c.a = k[3];
-        c.b = k[2];
+        c.a = 0.0f;
+        c.b = 1.0f;
         c.c0 = 0;
         c.c1 = 0;
         c.c2 = 0;
@@ -224,8 +211,6 @@ extern "C" void execLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAccess
 namespace jj_177834 {
 
 
-extern f32 lbl_27_rodata_2310;
-extern f32 lbl_27_rodata_2314;
 
 class InitialValue {
 public:
@@ -334,7 +319,7 @@ extern "C" void fixPosLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAcce
         const Vec3& value = access->getFloat(constant, 0);
 
         if (value.y >= *(f32*)(config + 0xC) &&
-            *(f32*)((u8*)&copy + 4) > lbl_27_rodata_2314) {
+            *(f32*)((u8*)&copy + 4) > 0.0f) {
             if (config[0x20] == 0)
                 result = 0x95;
         } else if (value.y <= *(f32*)(config + 0x18)) {
@@ -352,7 +337,7 @@ extern "C" void fixPosLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAcce
             const Vec3& value = access->getFloat(constant, 0);
 
             if (value.y >= *(f32*)(config + 0xC) &&
-                *(f32*)((u8*)&copy + 4) > lbl_27_rodata_2314) {
+                *(f32*)((u8*)&copy + 4) > 0.0f) {
                 if (config[0x20] == 0)
                     result = 0x95;
             } else if (value.y <= *(f32*)(config + 0x18)) {
@@ -365,7 +350,7 @@ extern "C" void fixPosLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAcce
         const Vec3& position =
             (*(Posture**)(*(u8**)(self + 0xD8) + 0xC))->getPosition();
         if ((f32)(double)nw4r::math::FAbs(position.x - *(f32*)(config + 8)) >
-            lbl_27_rodata_2310) {
+            1.0f) {
             result = 0xE;
         }
     }
@@ -377,3 +362,13 @@ extern "C" void fixPosLadder__32ftStatusUniqProcessGimmickLadderFP16soModuleAcce
 }
 }
 
+void ftStatusUniqProcessGimmickLadder::exitLadder(soModuleAccesser* moduleAccesser) {
+    if (moduleAccesser->getWorkManageModule().isFlag(0x22000010)) {
+        float lr = moduleAccesser->getPostureModule().getLr();
+        float speedX = soValueAccesser::getConstantFloat(moduleAccesser, 0xBD5, 0);
+        speedX *= lr;
+        Vec2f speed(speedX, 0.0f);
+        soKineticEnergyNormal& energy = dynamic_cast<soKineticEnergyNormal&>(*moduleAccesser->getKineticModule().getEnergy(2));
+        energy.m_speed = speed;
+    }
+}

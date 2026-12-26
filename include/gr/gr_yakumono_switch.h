@@ -28,7 +28,7 @@ protected:
     // HYPOTHESIS: points at the switch trigger's flag (stTrigger::m_isValid in sora_adv_stage's caller).
     bool* m_isOn;
     int m_state;
-    float m_158;
+    float m_onTimer;
     grYakumonoSwitchData* m_switchData;
 
 public:

@@ -97,6 +97,11 @@ hk3AxisSweep::hkBpAxis::hkBpAxis() {
 // emits it; the explicit instantiation stands in until that constructor is written.
 template hkArray<hk3AxisSweep::hkBpNode>::~hkArray();
 
+// Out of line here in the original too. HYPOTHESIS: castRay and castAabb instantiate them; the explicit instantiations
+// stand in until those are written.
+template hkLocalBuffer<u8>::~hkLocalBuffer();
+template hkLocalBuffer<hkReal>::~hkLocalBuffer();
+
 // The axes and the node array are destroyed as members after the body.
 hk3AxisSweep::~hk3AxisSweep() {
     for (int i = 0; i < m_numMarkers; i++) {
@@ -375,6 +380,115 @@ void hk3AxisSweep::reQuerySingleObject(const hkBroadPhaseHandle* handle,
     hkThreadMemory::s_instance->deallocateStack(bits);
 }
 
+// The largest and the smallest key, and the number that is added so that a key's bits line up in the mantissa.
+extern const hkVector4 lbl_804888E0; // 65532 in every lane
+extern const hkVector4 lbl_80414340; // 0 in every lane
+extern const hkVector4 lbl_80414330; // 65536 in every lane
+
+// HYPOTHESIS: the names. Four keys written as halfwords; a union in the original, as the keys are read back from it.
+union hkIntUnion64 {
+    u32 u32s[2];
+    u16 u16s[4];
+};
+
+// HYPOTHESIS: the name (Havok's hkVector4Util::convertToUint16). Moves and scales a point into the 16-bit key range
+// and converts all four lanes; after adding 65536 the integer part is in bits 7 to 22 of the float.
+static inline void convertToUint16(const hkVector4& in, const hkVector4& offset, const hkVector4& scale, hkIntUnion64& out) {
+    hkVector4 v __attribute__((aligned(16)));
+    v.setAdd4(in, offset);
+    v.setMul4(v, scale);
+    v.setMin4(v, lbl_804888E0);
+    v.setMax4(v, lbl_80414340);
+    v.add4(lbl_80414330);
+    union {
+        hkReal real[4];
+        u32 bits[4];
+    } key __attribute__((aligned(16)));
+    key.real[0] = v.x;
+    key.real[1] = v.y;
+    key.real[2] = v.z;
+    key.real[3] = v.w;
+    out.u16s[0] = key.bits[0] >> 7;
+    out.u16s[1] = key.bits[1] >> 7;
+    out.u16s[2] = key.bits[2] >> 7;
+    out.u16s[3] = key.bits[3] >> 7;
+}
+
+// HYPOTHESIS: the name. Both corners of a box in the key range.
+static inline void convertAabbToUint16(const hkAabb& aabb, const hkVector4& offsetLow, const hkVector4& offsetHigh,
+                                       const hkVector4& scale, hkIntUnion64& minPoint, hkIntUnion64& maxPoint) {
+    convertToUint16(aabb.m_min, offsetLow, scale, minPoint);
+    convertToUint16(aabb.m_max, offsetHigh, scale, maxPoint);
+}
+
+// HYPOTHESIS: the name. The three keys of a corner; a union because they are kept in memory and read back, as above.
+union hkIntQuad {
+    int i32s[4];
+    u16 u16s[8];
+};
+
+// The object gets the next node, its endpoints go into the axes (minima have even keys, maxima odd ones), and every
+// node it overlaps is reported (a marker adds the object to its list instead).
+void hk3AxisSweep::addObject(hkBroadPhaseHandle* object, const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut) {
+    hkIntQuad maxKeys __attribute__((aligned(16)));
+    hkIntQuad minKeys __attribute__((aligned(16)));
+    hkIntUnion64 maxPoint __attribute__((aligned(16)));
+    hkIntUnion64 minPoint __attribute__((aligned(16)));
+    convertAabbToUint16(aabb, *(const hkVector4*)m_offset, *(const hkVector4*)unk50, *(const hkVector4*)m_scale, minPoint,
+                        maxPoint);
+    minKeys.i32s[0] = minPoint.u16s[0] & 0xFFFE;
+    minKeys.i32s[1] = minPoint.u16s[1] & 0xFFFE;
+    minKeys.i32s[2] = minPoint.u16s[2] & 0xFFFE;
+    maxKeys.i32s[0] = maxPoint.u16s[0] | 1;
+    maxKeys.i32s[1] = maxPoint.u16s[1] | 1;
+    maxKeys.i32s[2] = maxPoint.u16s[2] | 1;
+
+    int id = m_nodes.getSize();
+    hkBpNode& node = m_nodes.expandOne();
+    hkBpNode* nodes = m_nodes.begin();
+    m_axes[0].insert(nodes, id, minKeys.i32s[0], maxKeys.i32s[0], node.m_index[4], node.m_index[5]);
+    m_axes[1].insert(nodes, id, minKeys.i32s[1], maxKeys.i32s[1], node.m_index[0], node.m_index[2]);
+    m_axes[2].insert(nodes, id, minKeys.i32s[2], maxKeys.i32s[2], node.m_index[1], node.m_index[3]);
+    updateNodesAfterInsert(nodes, id, node);
+    node.m_handle = (hkTypedBroadPhaseHandle*)object;
+    object->m_id = id;
+
+    {
+        int numNodes = m_nodes.getSize();
+        hkLocalBuffer<u32> bits((numNodes >> 5) + 8);
+        u32* word = bits.m_data;
+        setBitsBasedOnXInterval(numNodes, minKeys.i32s[0], node, (u16)id, word);
+        hkBroadPhaseHandlePair pair;
+        pair.m_a = (hkTypedBroadPhaseHandle*)object;
+        const u32* end = word + (m_nodes.getSize() >> 5) + 1;
+        const hkBpNode* block = m_nodes.begin();
+        for (; word < end; block += 32, ++word) {
+            const hkBpNode* candidate = block;
+            u32 candidates = *word;
+            while (candidates != 0) {
+                if ((candidates & 0xFF) == 0) {
+                    candidates >>= 8;
+                    candidate += 8;
+                    continue;
+                }
+                if (candidates & 1) {
+                    u32 candidateMin = candidate->m_minYZ;
+                    if ((((candidate->m_maxYZ - node.m_minYZ) | (node.m_maxYZ - candidateMin)) & 0x80008000u) == 0) {
+                        if (!candidate->isMarker()) {
+                            pair.m_b = candidate->m_handle;
+                            pairsOut.pushBack(pair);
+                        } else {
+                            candidate->getMarker(m_markers).m_list.pushBack((u16)id);
+                        }
+                    }
+                }
+                candidates >>= 1;
+                ++candidate;
+            }
+        }
+    }
+}
+
 // The pairs the object was in are reported (a marker drops the object from its list instead), its endpoints are
 // removed from the axes, and the last node moves into its slot (taking over its id).
 void hk3AxisSweep::removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut) {
@@ -459,6 +573,65 @@ void hk3AxisSweep::removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhase
 
 // removeBatch (defined below).
 extern "C" void fn_8030AC0C(hk3AxisSweep::hkBpAxis* axis, hk3AxisSweep::hkBpNode* nodes, int axisIndex, int** remap);
+
+// Reports an overlap of the two nodes that begins or ends. Two objects give a pair; if one is a check marker, the
+// object is entered in (or dropped from) the marker's list instead, and two markers give nothing.
+static inline void updateOverlap(hk3AxisSweep* sweep, const hk3AxisSweep::hkBpNode* a,
+                                 const hk3AxisSweep::hkBpNode* b, hkArray<hkBroadPhaseHandlePair>& pairs,
+                                 hkBool adding) {
+    if ((((a->m_maxYZ - b->m_minYZ) | (b->m_maxYZ - a->m_minYZ)) & 0x80008000u) != 0) {
+        return;
+    }
+    const hk3AxisSweep::hkBpNode* object = a;
+    const hk3AxisSweep::hkBpNode* marker = b;
+    if (!b->isMarker()) {
+        if (!a->isMarker()) {
+            hkBroadPhaseHandlePair& pair = pairs.expandOne();
+            pair.m_a = a->m_handle;
+            pair.m_b = b->m_handle;
+            return;
+        }
+        object = b;
+        marker = a;
+    }
+    int id = object - sweep->m_nodes.begin();
+    hk3AxisSweep::hkBpCheckMarker& checkMarker = marker->getMarker(sweep->m_markers);
+    if (adding) {
+        checkMarker.m_list.pushBack((u16)id);
+    } else {
+        checkMarker.m_list.removeAt(checkMarker.m_list.indexOf((u16)id));
+    }
+}
+
+// Sweeps the X axis once and pairs every object of the bit field with all objects whose intervals overlap its own.
+// The open intervals are kept in two lists: the objects of the bit field, and all others.
+void hk3AxisSweep::fn_8030D7C8(u32* bits, hkArray<hkBroadPhaseHandlePair>& pairsOut, hkBool adding) {
+    hkInplaceArray<u16, 256> openQueried;
+    hkInplaceArray<u16, 256> openOthers;
+    const hkBpEndPoint* end = m_axes[0].begin() + (m_axes[0].getSize() - 1);
+    const hkBpEndPoint* ep = m_axes[0].begin() + 1;
+    for (; ep < end; ep++) {
+        int id = ep->m_nodeId;
+        u32 queried = (1u << (id & 31)) & bits[id >> 5];
+        if (ep->m_value & 1) {
+            hkArray<u16>& open = queried ? openQueried : openOthers;
+            open.removeAt(open.indexOf(id));
+        } else {
+            const hkBpNode& node = m_nodes[id];
+            for (int i = 0; i < openQueried.getSize(); i++) {
+                updateOverlap(this, &m_nodes[openQueried[i]], &node, pairsOut, adding);
+            }
+            if (queried) {
+                for (int i = 0; i < openOthers.getSize(); i++) {
+                    updateOverlap(this, &m_nodes[openOthers[i]], &node, pairsOut, adding);
+                }
+                openQueried.pushBack(id);
+            } else {
+                openOthers.pushBack(id);
+            }
+        }
+    }
+}
 
 // The pairs of the removed objects are reported through queryBatchAabbSub over their bit field; their nodes are then
 // compacted (the last live node fills each hole), the axes renumbered through the old-to-new map, and the markers'

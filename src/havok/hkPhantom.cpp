@@ -84,7 +84,8 @@ void hkPhantom::updateBroadPhase(void* aabb) {
     m_world->lockCriticalOperations();
     hkLocalArray<hkBroadPhaseHandlePair> newPairs(m_world->m_unk2E8);
     hkLocalArray<hkBroadPhaseHandlePair> delPairs(m_world->m_unk2E8);
-    hkBroadPhaseHandle* thisObj = &m_collidable.m_broadPhaseHandle;
+    hkTypedBroadPhaseHandle* handle = &m_collidable.m_broadPhaseHandle;
+    hkBroadPhaseHandle* thisObj = handle;
     if (m_world->m_broadPhase->m_criticalSection != 0) {
         m_world->m_broadPhase->lockImplementation();
     }
@@ -102,10 +103,6 @@ void hkPhantom::updateBroadPhase(void* aabb) {
     m_world->unlockAndAttemptToExecutePendingOperations();
 }
 
-hkPhantom::~hkPhantom() {
-    firePhantomDeleted();
-}
-
 void hkPhantom::addPhantomOverlapListener(hkPhantomOverlapListener* listener) {
     m_overlapListeners.pushBack(listener);
 }
@@ -113,6 +110,10 @@ void hkPhantom::addPhantomOverlapListener(hkPhantomOverlapListener* listener) {
 void hkPhantom::removePhantomOverlapListener(hkPhantomOverlapListener* listener) {
     int idx = m_overlapListeners.indexOf(listener);
     m_overlapListeners.removeAtAndCopy(idx);
+}
+
+hkPhantom::~hkPhantom() {
+    firePhantomDeleted();
 }
 
 #include <havok/hkStatisticsCollector.h>

@@ -8,7 +8,6 @@
 // gfSceneRoot: main.dol has the functions, the shared header does not.
 // nw4r::g3d::ResAnmScn, ResNode
 extern "C" void Bind__Q34nw4r3g3d9ResAnmScnFQ34nw4r3g3d9ResAnmScn(nw4r::g3d::ResAnmScn* self, nw4r::g3d::ResAnmScn anmScn);
-extern "C" void ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(void* node, float x, float y, float z);
 // main.dol: the file of the archive that has the number
 extern "C" void* fn_800B03F0(gfArchive* archive, int index);
 // MuObject::getNode(name)
@@ -104,10 +103,10 @@ void muOpeningMovieTask::setupMovie() {
     float y = 1.0344827f;
     if (!g_GameGlobal->getGlobalRecordMenuDatap()->m_isWidescreen) {
         void* node = getNode__8MuObjectFPCc(m_object, "dammy");
-        ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(&node, 0.8f * x, 0.8f * y, x);
+        SetScale__Q34nw4r3g3d7ResNodeFfff(&node, 0.8f * x, 0.8f * y, x);
     } else {
         void* node = getNode__8MuObjectFPCc(m_object, "dammy");
-        ResNode_SetRotate__FPQ34nw4r3g3d7ResNodefff(&node, x, y, x);
+        SetScale__Q34nw4r3g3d7ResNodeFfff(&node, x, y, x);
     }
 }
 

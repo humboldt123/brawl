@@ -12,8 +12,11 @@ public:
 #ifdef WN_WEAPON_BUILDER
     soParamAccesser() : soNullable(false) { }
 #endif
+#if defined(FT_LINK_ORDER) && !defined(WN_PARAM_ACCESSER_INLINE_DTOR)
+    // BYTES: FT_LINK_ORDER (opt-in, fighter main units): a weak copy inside the builder's destructor tree, called out of line.
+    virtual ~soParamAccesser() __attribute__((never_inline)) { }
 // The Fox bullet's empty parameter base destructor is inlined in sora_melee.
-#if (defined(WN_WEAPON_BUILDER) && !defined(WN_PARAM_ACCESSER_INLINE_DTOR)) || defined(FT_PARAM_ACCESSER_TYPED_DTOR)
+#elif (defined(WN_WEAPON_BUILDER) && !defined(WN_PARAM_ACCESSER_INLINE_DTOR)) || defined(FT_PARAM_ACCESSER_TYPED_DTOR)
     virtual ~soParamAccesser(); // out of line in the fighter RELs
 #elif defined(SO_PARAM_ACCESSER_DTOR_NEVER_INLINE)
     virtual ~soParamAccesser() __attribute__((never_inline)) { }
@@ -199,7 +202,11 @@ public:
     static float getValueFloat(soModuleAccesser* moduleAccesser, u32, u32 = 0);
     static int getValueInt(soModuleAccesser* moduleAccesser, u32, u32 = 0);
 
+#ifdef FT_LINK_ORDER
+    static int getValueVariation() __attribute__((never_inline)); // BYTES: the parameter getters call the weak copy
+#else
     static int getValueVariation();
+#endif
 #ifdef SO_VALUE_ACCESSER_8B574
     static bool isControllerValue(soModuleAccesser* moduleAccesser, u32, u32 = 0);
     static bool isEnableSpeedOperation(soModuleAccesser* moduleAccesser);

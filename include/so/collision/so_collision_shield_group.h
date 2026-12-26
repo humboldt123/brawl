@@ -61,6 +61,7 @@ public:
     // HYPOTHESIS: add returns the number of parts consumed; indices are unsigned.
     int add(soCollision* collision, soArray<soCollisionShieldPart>* parts, soCollisionShieldGroupData* data, u32 groupIndex, u32 partStart);
     int add(soCollision* collision, soArray<soCollisionShieldPart>* parts, soCollisionReflectorGroupData* data, u32 groupIndex, u32 partStart);
+    void reset(soCollision* collision, soArray<soCollisionShieldPart>* parts, float posX, float scale, float lr);
     // HYPOTHESIS: position, scale and facing are forwarded as doubles with the model module.
     bool update(soCollision* collision, soArray<soCollisionShieldPart>* parts, soModelModule* model, double posX, double scale, double lr);
 	void set(soArray<soCollisionShieldPart>* parts, u32 index, soCollisionShieldData* data);

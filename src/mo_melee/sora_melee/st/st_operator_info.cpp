@@ -20,8 +20,44 @@ struct stOperatorInfoPair {
     u32 m_4;
     stOperatorInfoPair(u32 first, u32 second) : m_0(first), m_4(second) { }
 };
+
 static stOperatorInfoPair g_stOperatorInfoPairA(0xff, 0);
 static stOperatorInfoPair g_stOperatorInfoPairB(0xff, 1);
+
+#include <cm/cm_camera_controller.h>
+#include <gf/gf_camera.h>
+#include <gf/gf_scene.h>
+#include <it/it_manager.h>
+
+stOperatorInfo::stOperatorInfo(const char* name) : stOperator(name) {
+    m_bb = 0;
+    m_bc = 1;
+    m_c0 = 0;
+    m_c4 = 0;
+    m_c8 = 0xFF;
+    m_cc = 0xFF;
+    m_10c = 0;
+    m_110 = 170.0f;
+    m_114 = -1;
+    m_119 = false;
+    lbl_27_bss_59D8 = 1;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        m_loaderPlayers[i] = NULL;
+        m_playersCursorStatus[i] = 0;
+        m_playersNameCursorStatus[i] = 0;
+        m_72[i] = 0;
+        m_7c[i] = 0;
+        m_98[i] = 0.0f;
+        m_playersLoupeStatus[i] = 0;
+    }
+    for (int i = 0; i < 8; i++) {
+        m_ec[i] = -1;
+    }
+    if (g_ftManager) {
+        m_110 = g_ftManager->getFighterCursorForceDispDistance();
+    }
+    m_118 = m_condition->m_meleeInitData.m_gameMode != 9 && m_condition->m_meleeInitData.m_gameMode != 0x12;
+}
 
 int stOperatorInfo::getPauseTriggerAndPadNo() {
     int trigger;
@@ -170,16 +206,167 @@ void stOperatorInfo::clearPlayerCursor() {
     }
 }
 
+// HYPOTHESIS: the angle of the 3D projection that muG3dProjection sets.
+extern "C" float lbl_805A02C8;
+// HYPOTHESIS: whether the camera shows the fighters from a normal view (the HUD cursors may be drawn).
+extern "C" int fn_8009C8C0(CameraController* controller);
+
+static inline IfPlayer* getIfPlayer(int player) {
+    return g_IfMngr->m_ifPlayers[g_IfMngr->unk68[player]];
+}
+
+static inline void setHeadCursorPos(int player, int entryId) {
+    Vec3f pos = g_ftManager->getFighterCursorPos(entryId, -1);
+    getIfPlayer(player)->setHeadCursorPos(reinterpret_cast<nw4r::math::VEC3*>(&pos));
+}
+
+static inline void setLoupePos(int player, int entryId) {
+    Vec3f pos = g_ftManager->getFighterCenterPos(entryId, -1);
+    getIfPlayer(player)->setLoupePos(reinterpret_cast<nw4r::math::VEC3*>(&pos));
+}
+
+static inline void clearLoupeArrow(int player) {
+    IfPlayer* ifPlayer = getIfPlayer(player);
+    if (ifPlayer->unk2B0 != 0) {
+        ifPlayer->unk2B0 = 0;
+    }
+}
+
+void stOperatorInfo::updatePlayerCursor(bool active) {
+    int forceMode;
+    int soundCount, i, entry, player;
+    if (g_IfMngr == NULL || g_ftManager == NULL)
+        return;
+    if (active != 0) {
+        active = 0;
+        if (fn_8009C8C0(CameraController::getInstance()) != 0 &&
+            itManager::getInstance()->getItemNum((itKind)0xA0) == 0)
+            active = 1;
+    }
+    // MATCH-ONLY: nothing reads this 30.0f, but the literal pool of the original has it between the constructor's and the 1.0f.
+    float unused = 30.0f;
+    gfCameraManager* camera = gfCameraManager::getManager();
+    if (camera != 0) {
+        float h = camera->m_cameras[0].unkD0;
+        float w = camera->m_cameras[0].unkCC;
+        float edge = w * h;
+        float value;
+        if (m_10c)
+            value = m_110;
+        else
+            value = 1.0f + m_110;
+        m_10c = value < edge;
+    } else {
+        m_10c = 0;
+    }
+    soundCount = 0;
+    forceMode = (u32)__cntlzw(m_condition->m_meleeInitData.m_isStamina) >> 5;
+    for (i = 0; i < 7; ++i) {
+        entry = g_ftManager->getEntryId(i);
+        if (entry != -1) {
+            player = m_condition->m_playersInitData[i].m_playerId;
+            int condition = 0;
+            int enabled = !m_condition->m_playersInitData[i].m_isSpycloak;
+            int first = 0;
+            if (enabled && m_playersNameCursorStatus[player] != 0)
+                first = 1;
+            if (first) {
+                int second = 0;
+                if (m_72[player] != 0 ||
+                    m_7c[player] > 0 ||
+                    m_10c != 0)
+                    second = 1;
+                if (second)
+                    condition = 1;
+            }
+            int alternate = enabled && m_playersCursorStatus[player] != 0;
+            if (active && (alternate || condition)) {
+                if (condition) {
+                    if (getIfPlayer(player)->m_headCursorMode != 1)
+                        fn_800E5174(getIfPlayer(player), 1);
+                    setHeadCursorPos(player, entry);
+                    s32* timer = &m_7c[player];
+                    if (*timer > 0)
+                        --*timer;
+                } else {
+                    if (forceMode && m_playerDamage[i] >= 0x32) {
+                        int mode = m_98[player] < 120.0f ? 1 : 2;
+                        if (mode != getIfPlayer(player)->m_headCursorMode)
+                            fn_800E5174(getIfPlayer(player), mode);
+                        m_98[player] += 1.0f;
+                        if (240.0f <= m_98[player])
+                            m_98[player] -= 240.0f;
+                    } else if (getIfPlayer(player)->m_headCursorMode != 1) {
+                        fn_800E5174(getIfPlayer(player), 1);
+                    }
+                    setHeadCursorPos(player, entry);
+                }
+            } else {
+                if (getIfPlayer(player)->m_headCursorMode != 0)
+                    fn_800E5174(getIfPlayer(player), 0);
+                m_98[player] = 0.0f;
+            }
+            if (active && m_118 && m_playersLoupeStatus[player]) {
+                if (getIfPlayer(player)->m_isLoupeVisible == 0)
+                    getIfPlayer(player)->setLoupeVisible(true);
+                setLoupePos(player, entry);
+                if (g_ftManager->isDispLoupeArrow(entry, -1)) {
+                    int mode;
+                    // MATCH-ONLY: puts the positive angle into the literal pool before the negative one.
+                    float maxAngle = 1.5707964f;
+                    int side = lbl_805A02C8 < -1.5707964f;
+                    if (!side)
+                        side = 1.5707964f < lbl_805A02C8;
+                    if (!side)
+                        side = (*(int*)((unsigned char*)g_gfSceneRoot + 0x64) >> 24) != 0;
+                    if (side) {
+                        if (0.0f > g_ftManager->getFighterScreenX(entry, -1))
+                            mode = 2;
+                        else
+                            mode = 1;
+                    } else {
+                        if (0.0f > g_ftManager->getFighterScreenX(entry, -1))
+                            mode = 1;
+                        else
+                            mode = 2;
+                    }
+                    // MATCH-ONLY: the byte view of g_IfMngr->m_ifPlayers[unk68[player]] gives mode the original register.
+                    unsigned char* hud = (unsigned char*)g_IfMngr;
+                    IfPlayer* pane = *(IfPlayer**)(hud + hud[player + 0x68] * 4 + 0x4C);
+                    if (mode != pane->unk2B0)
+                        pane->unk2B0 = mode;
+                    if (m_condition->m_playersInitData[i].m_state == 0)
+                        ++soundCount;
+                } else {
+                    clearLoupeArrow(player);
+                }
+            } else {
+                if (getIfPlayer(player)->m_isLoupeVisible != 0)
+                    getIfPlayer(player)->setLoupeVisible(false);
+                clearLoupeArrow(player);
+            }
+            if (active && m_c4 && getIfPlayer(player)->unk554 > 0) {
+                Vec3f markerPos = g_ftManager->getFighterCursorPos(entry, -1);
+                getIfPlayer(player)->setApealCommentBalloonPos(reinterpret_cast<nw4r::math::VEC3*>(&markerPos));
+            }
+        }
+    }
+    if (soundCount != 0) {
+        if (m_114 < 0)
+            m_114 =
+                g_sndSystem->playSE((SndID)0x11, -1, 0, 0, -1);
+    } else if (m_114 >= 0) {
+        g_sndSystem->stopSE(m_114, 0);
+        m_114 = -1;
+    }
+}
+
 void stOperatorInfo::checkOnamaeForcePut() {
     for (int i = 0; i < MAX_PLAYERS; i++) {
         gmPlayerInitData* data = &m_condition->m_playersInitData[i];
         if (data->m_state != 3) {
-            bool forcePut = false;
             u8 playerId = data->m_playerId;
-            if (data->m_0x1C_5 && !data->m_isSpycloak) {
-                forcePut = true;
-            }
-            m_72[playerId] = forcePut;
+            m_72[playerId] = data->m_0x1C_5 && !data->m_isSpycloak;
         }
     }
 }
@@ -227,309 +414,3 @@ void stOperatorInfo::startOperator() { }
 void stOperatorInfo::processBegin() { }
 
 stOperatorInfo::~stOperatorInfo() { }
-
-#include <cm/cm_camera_controller.h>
-#include <gf/gf_camera.h>
-#include <it/it_manager.h>
-// TODO: clean up, give variables real names
-namespace jj_255808 {
-
-extern "C" {
-void* __ct__10stOperatorFPCc(void* self, const char* name);
-float getFighterCursorForceDispDistance__9ftManagerCFv(ftManager* mgr);
-extern u8 lbl_27_bss_59D8;
-extern char lbl_27_data_52F90[];
-extern const f32 lbl_27_rodata_4140;
-extern const f32 lbl_27_rodata_4144;
-
-void* __ct__14stOperatorInfoFPCc(void* self, const char* name) {
-    u8* p = (u8*)self;
-    __ct__10stOperatorFPCc(self, name);
-    *(char**)(p + 0x3C) = lbl_27_data_52F90;
-    p[0xBB] = 0;
-    p[0xBC] = 1;
-    *(s32*)(p + 0xC0) = 0;
-    p[0xC4] = 0;
-    *(s32*)(p + 0xC8) = 0xFF;
-    *(s32*)(p + 0xCC) = 0xFF;
-    p[0x10C] = 0;
-    *(f32*)(p + 0x110) = lbl_27_rodata_4140;
-    *(s32*)(p + 0x114) = -1;
-    p[0x119] = 0;
-    lbl_27_bss_59D8 = 1;
-    *(s32*)(p + 0x48) = 0;
-    p[0x64] = 0;
-    p[0x6B] = 0;
-    p[0x72] = 0;
-    *(s32*)(p + 0x7C) = 0;
-    *(f32*)(p + 0x98) = lbl_27_rodata_4144;
-    p[0xB4] = 0;
-    *(s32*)(p + 0x4C) = 0;
-    p[0x65] = 0;
-    p[0x6C] = 0;
-    p[0x73] = 0;
-    *(s32*)(p + 0x80) = 0;
-    *(f32*)(p + 0x9C) = lbl_27_rodata_4144;
-    p[0xB5] = 0;
-    *(s32*)(p + 0x50) = 0;
-    p[0x66] = 0;
-    p[0x6D] = 0;
-    p[0x74] = 0;
-    *(s32*)(p + 0x84) = 0;
-    *(f32*)(p + 0xA0) = lbl_27_rodata_4144;
-    p[0xB6] = 0;
-    *(s32*)(p + 0x54) = 0;
-    p[0x67] = 0;
-    p[0x6E] = 0;
-    p[0x75] = 0;
-    *(s32*)(p + 0x88) = 0;
-    *(f32*)(p + 0xA4) = lbl_27_rodata_4144;
-    p[0xB7] = 0;
-    *(s32*)(p + 0x58) = 0;
-    p[0x68] = 0;
-    p[0x6F] = 0;
-    p[0x76] = 0;
-    *(s32*)(p + 0x8C) = 0;
-    *(f32*)(p + 0xA8) = lbl_27_rodata_4144;
-    p[0xB8] = 0;
-    *(s32*)(p + 0x5C) = 0;
-    p[0x69] = 0;
-    p[0x70] = 0;
-    p[0x77] = 0;
-    *(s32*)(p + 0x90) = 0;
-    *(f32*)(p + 0xAC) = lbl_27_rodata_4144;
-    p[0xB9] = 0;
-    *(s32*)(p + 0x60) = 0;
-    p[0x6A] = 0;
-    p[0x71] = 0;
-    p[0x78] = 0;
-    *(s32*)(p + 0x94) = 0;
-    *(f32*)(p + 0xB0) = lbl_27_rodata_4144;
-    p[0xBA] = 0;
-    *(s32*)(p + 0xEC) = -1;
-    *(s32*)(p + 0xF0) = -1;
-    *(s32*)(p + 0xF4) = -1;
-    *(s32*)(p + 0xF8) = -1;
-    *(s32*)(p + 0xFC) = -1;
-    *(s32*)(p + 0x100) = -1;
-    *(s32*)(p + 0x104) = -1;
-    *(s32*)(p + 0x108) = -1;
-    if (g_ftManager != 0) {
-        *(f32*)(p + 0x110) = getFighterCursorForceDispDistance__9ftManagerCFv(g_ftManager);
-    }
-    {
-        s32 v = 0;
-        u32 t = ((u32)(*(u8*)(*(u8**)(p + 0x44) + 8)) >> 2) & 0x3F;
-        if (t != 9 && t != 0x12) {
-            v = 1;
-        }
-        p[0x118] = (u8)v;
-    }
-    return self;
-}
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_25614C {
-extern int g_IfMngr;
-extern float lbl_27_rodata_4140[];
-extern float lbl_805A02C8;
-extern "C" int fn_8009C8C0(void*);
-extern "C" void getFighterCursorPos__9ftManagerCFii(void*, void*, int, int);
-extern "C" int isDispLoupeArrow__9ftManagerCFii(void*, int, int);
-extern "C" float getFighterScreenX__9ftManagerCFii(void*, int, int);
-extern "C" void fn_800E5174(void*, int);
-extern "C" void setHeadCursorPos__8IfPlayerFPCQ34nw4r4math4VEC3(void*, void*);
-extern "C" void setLoupeVisible__8IfPlayerFb(void*, int);
-extern "C" void setLoupePos__8IfPlayerFPCQ34nw4r4math4VEC3(void*, void*);
-extern "C" void setApealCommentBalloonPos__8IfPlayerFPCQ34nw4r4math4VEC3(void*, void*);
-extern "C" void stopSE__9sndSystemFll(void*, int, int);
-
-inline unsigned char* getPane(int player)
-{
-    unsigned char* hud = (unsigned char*)g_IfMngr;
-    return *(unsigned char**)(hud + hud[player + 0x68] * 4 + 0x4C);
-}
-
-extern "C" void fn_27_25614C(unsigned char* p, int active)
-{
-    float* constants = lbl_27_rodata_4140;
-    int offset;
-    unsigned char* d0;
-    float* value;
-    int forceMode;
-    int soundCount, i, entry, player;
-    if (g_IfMngr == 0 || g_ftManager == 0)
-        return;
-    if (active != 0) {
-        active = 0;
-        if (fn_8009C8C0(CameraController::getInstance()) != 0 &&
-            itManager::getInstance()->getItemNum((itKind)0xA0) == 0)
-            active = 1;
-    }
-    gfCameraManager* camera = gfCameraManager::getManager();
-    if (camera != 0) {
-        float h = camera->m_cameras[0].unkD0;
-        float w = camera->m_cameras[0].unkCC;
-        float edge = w * h;
-        float value;
-        if (p[0x10C])
-            value = *(float*)(p + 0x110);
-        else
-            value = constants[3] + *(float*)(p + 0x110);
-        p[0x10C] = value < edge;
-    } else {
-        p[0x10C] = 0;
-    }
-    float fZero, fHalfPi, fNegHalfPi, f240, fOne, f120;
-    fZero = constants[1];
-    fHalfPi = constants[6];
-    fNegHalfPi = constants[7];
-    f120 = constants[4];
-    fOne = constants[3];
-    f240 = constants[5];
-    soundCount = 0;
-    forceMode = (unsigned int)__cntlzw((*(gmGlobalModeMelee**)(p + 0x44))->m_meleeInitData.m_isStamina) >> 5;
-    d0 = p;
-    unsigned char markerPos[12];
-    for (i = 0, offset = 0; i < 7; ++i, offset += 0x5C, d0 += 4) {
-        entry = g_ftManager->getEntryId(i);
-        if (entry != -1) {
-            unsigned char* slot = (unsigned char*)*(void**)(p + 0x44) + offset;
-            player = slot[0x9A];
-            int condition = 0;
-            int enabled = !((gmPlayerInitData*)(slot + 0x98))->m_isSpycloak;
-            int first = 0;
-            if (enabled && p[player + 0x6B] != 0)
-                first = 1;
-            if (first) {
-                int second = 0;
-                if (p[player + 0x72] != 0 ||
-                    *(int*)(p + player * 4 + 0x7C) > 0 ||
-                    p[0x10C] != 0)
-                    second = 1;
-                if (second)
-                    condition = 1;
-            }
-            int alternate = enabled && p[player + 0x64] != 0;
-            if (active && (alternate || condition)) {
-                if (condition) {
-                    if (*(int*)(getPane(player) + 0x354) != 1)
-                        fn_800E5174(getPane(player), 1);
-                    unsigned char tmp[12];
-                    getFighterCursorPos__9ftManagerCFii(tmp, g_ftManager, entry, -1);
-                    setHeadCursorPos__8IfPlayerFPCQ34nw4r4math4VEC3(getPane(player), tmp);
-                    int* timer = (int*)(p + player * 4 + 0x7C);
-                    if (*timer > 0)
-                        --*timer;
-                } else {
-                    if (forceMode && *(unsigned int*)(d0 + 0xD0) >= 0x32) {
-                        value = (float*)(p + player * 4 + 0x98);
-                        int mode = *value < f120 ? 1 : 2;
-                        if (mode != *(int*)(getPane(player) + 0x354))
-                            fn_800E5174(getPane(player), mode);
-                        *value += fOne;
-                        if (f240 <= *value)
-                            *value -= f240;
-                    } else if (*(int*)(getPane(player) + 0x354) != 1) {
-                        fn_800E5174(getPane(player), 1);
-                    }
-                    unsigned char tmp[12];
-                    getFighterCursorPos__9ftManagerCFii(tmp, g_ftManager, entry, -1);
-                    setHeadCursorPos__8IfPlayerFPCQ34nw4r4math4VEC3(getPane(player), tmp);
-                }
-            } else {
-                if (*(int*)(getPane(player) + 0x354) != 0)
-                    fn_800E5174(getPane(player), 0);
-                *(float*)(p + player * 4 + 0x98) = fZero;
-            }
-            if (active && p[0x118] && p[player + 0xB4]) {
-                if (getPane(player)[0x350] == 0)
-                    setLoupeVisible__8IfPlayerFb(getPane(player), 1);
-                Vec3f center = g_ftManager->getFighterCenterPos(entry, -1);
-                setLoupePos__8IfPlayerFPCQ34nw4r4math4VEC3(getPane(player), &center);
-                if (isDispLoupeArrow__9ftManagerCFii(g_ftManager, entry, -1) != 0) {
-                    int mode;
-                    unsigned char* hud;
-                    int side = lbl_805A02C8 < fNegHalfPi;
-                    if (!side)
-                        side = fHalfPi < lbl_805A02C8;
-                    if (!side)
-                        side = (*(int*)((unsigned char*)g_gfSceneRoot + 0x64) >> 24) != 0;
-                    if (side) {
-                        if (fZero > getFighterScreenX__9ftManagerCFii(g_ftManager, entry, -1))
-                            mode = 2;
-                        else
-                            mode = 1;
-                    } else {
-                        if (fZero > getFighterScreenX__9ftManagerCFii(g_ftManager, entry, -1))
-                            mode = 1;
-                        else
-                            mode = 2;
-                    }
-                    hud = (unsigned char*)g_IfMngr;
-                    unsigned char* pane = *(unsigned char**)(hud + hud[player + 0x68] * 4 + 0x4C);
-                    if (mode != *(int*)(pane + 0x2B0))
-                        *(int*)(pane + 0x2B0) = mode;
-                    if (((unsigned char*)*(void**)(p + 0x44))[offset + 0x99] == 0)
-                        ++soundCount;
-                } else {
-                    unsigned char* pane = getPane(player);
-                    if (*(int*)(pane + 0x2B0) != 0)
-                        *(int*)(pane + 0x2B0) = 0;
-                }
-            } else {
-                if (getPane(player)[0x350] != 0)
-                    setLoupeVisible__8IfPlayerFb(getPane(player), 0);
-                unsigned char* pane = getPane(player);
-                if (*(int*)(pane + 0x2B0) != 0)
-                    *(int*)(pane + 0x2B0) = 0;
-            }
-            if (active && p[0xC4] && *(int*)(getPane(player) + 0x554) > 0) {
-                getFighterCursorPos__9ftManagerCFii(markerPos, g_ftManager, entry, -1);
-                setApealCommentBalloonPos__8IfPlayerFPCQ34nw4r4math4VEC3(getPane(player), markerPos);
-            }
-        }
-    }
-    if (soundCount != 0) {
-        if (*(int*)(p + 0x114) < 0)
-            *(int*)(p + 0x114) =
-                g_sndSystem->playSE((SndID)0x11, -1, 0, 0, -1);
-    } else if (*(int*)(p + 0x114) >= 0) {
-        stopSE__9sndSystemFll(g_sndSystem, *(int*)(p + 0x114), 0);
-        *(int*)(p + 0x114) = -1;
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_256838 {
-typedef unsigned char u8;
-struct FlagsB4 { u8 a:2; u8 b:1; u8 c:5; };
-struct FlagsB3 { u8 a:5; u8 b:1; u8 c:2; };
-struct Obj {
-    u8 pad[0x44];
-    u8 *data;
-};
-
-extern "C" void fn_27_256838(Obj *self) {
-    u8 v;
-    int off = 0;
-    for (int i = 0; i < 7; i++) {
-        u8 *p = self->data + off;
-        if (p[0x99] != 3) {
-            v = 0;
-            u8 idx = p[0x9a];
-            if (((FlagsB4 *)(p + 0xb4))->b) {
-                if (!((FlagsB3 *)(p + 0xb3))->b) {
-                    v = 1;
-                }
-            }
-            ((u8 *)self)[0x72 + idx] = v;
-        }
-        off += 0x5c;
-    }
-}
-}
-

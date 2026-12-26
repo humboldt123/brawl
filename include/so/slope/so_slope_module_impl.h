@@ -7,6 +7,7 @@
 #include <so/anim/so_anim_cmd_event_presenter.h>
 #include <so/status/so_status_event_presenter.h>
 #include <so/so_array.h>
+#include <so/so_null.h>
 
 class soModuleAccesser;
 class Vec3f;
@@ -36,7 +37,10 @@ public:
     } m_status;
     int m_0x4;
     bool m_0x8;
-    char _0x9[3];
+#ifdef SO_SLOPE_CTOR
+    soSlopeStatusParam() { }
+    soSlopeStatusParam(StatusMask mask, int frameNum, bool isLineChange) : m_status(mask), m_0x4(frameNum), m_0x8(isLineChange) { }
+#endif
     ~soSlopeStatusParam() { }
 };
 static_assert(0xC == sizeof(soSlopeStatusParam), "Class is wrong size!");
@@ -44,18 +48,18 @@ static_assert(0xC == sizeof(soSlopeStatusParam), "Class is wrong size!");
 class soSlopeModule {
 public:
     virtual ~soSlopeModule();
-    virtual void activate();
-    virtual void setStatus(u32 statusMask, int, bool);
-    virtual soSlopeStatusParam::StatusMask getStatus(); // the mask word (plain value: the fighter modules compare it without a temporary)
-    virtual void update(bool);
-    virtual void updateModelTopAngle();
-    virtual void setTopAngleUnlimit(bool);
-    virtual void setPartNode(int);
-    virtual void setInvalidStatus(u32 statusMask);
+    virtual void activate() SO_INTERFACE_PURE;
+    virtual void setStatus(u32 statusMask, int, bool) SO_INTERFACE_PURE;
+    virtual soSlopeStatusParam::StatusMask getStatus() SO_INTERFACE_PURE; // the mask word (plain value: the fighter modules compare it without a temporary)
+    virtual void update(bool) SO_INTERFACE_PURE;
+    virtual void updateModelTopAngle() SO_INTERFACE_PURE;
+    virtual void setTopAngleUnlimit(bool) SO_INTERFACE_PURE;
+    virtual void setPartNode(int) SO_INTERFACE_PURE;
+    virtual void setInvalidStatus(u32 statusMask) SO_INTERFACE_PURE;
 };
 
 class soSlopeModuleImpl : public soSlopeModule, public soStatusEventObserver, public soAnimCmdEventObserver {
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(SO_SLOPE_CTOR)
 public:
     // HYPOTHESIS: the byte axis selector is boolean; both update paths test zero/nonzero.
     // The angle follows the accesser: Enemy's constructor loads its 20.0f before the integer arguments.
@@ -84,7 +88,7 @@ private:
     float m_topAngleLimit; // 0x70
     int m_partNode;
     soSlopeStatusParam::Status m_invalidStatus;
-    bool m_0x7C;
+    bool m_0x7C; // the constructor's useZAxis
     bool m_isTopAngleUnlimit;
     char _0x7E[2];
 public:

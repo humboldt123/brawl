@@ -3911,3 +3911,165 @@ int muSelCharTask::getOnlinePairHighScore(int* style, int* level, muSelCharScore
     }
     return score;
 }
+
+// Pushes the coins that lie on each other apart, a little every frame, and keeps each on the face of its character.
+void muSelCharTask::nururiCoin() {
+    int i;
+    Vec2f moves[4];
+    Vec2f disp;
+    Vec2f newPos;
+    for (i = 0; i < m_numPlayerAreas; i++) {
+        moves[i].m_y = 0.0f;
+        moves[i].m_x = 0.0f;
+        muSelCharPlayerArea* area = m_selCharPlayerAreas[i];
+        if (area->_0 == muSelCharPlayerArea::State_Wifi || area->m_playerKind == 0) {
+            continue;
+        }
+        muSelCharCoin* coin = area->m_selCharCoin;
+        if (coin->m_hand != nullptr || coin->m_mode != muSelCharCoin::Mode_Free) {
+            continue;
+        }
+        const Vec2f pos = coin->getPos();
+        float radius = coin->getScaleRadius();
+        for (int j = 0; j < m_numPlayerAreas; j++) {
+            if (i == j) {
+                continue;
+            }
+            muSelCharPlayerArea* otherArea = m_selCharPlayerAreas[j];
+            if (otherArea->_0 == muSelCharPlayerArea::State_Wifi || otherArea->m_playerKind == 0) {
+                continue;
+            }
+            muSelCharCoin* other = otherArea->m_selCharCoin;
+            if (other->m_hand != nullptr || other->m_mode != muSelCharCoin::Mode_Free) {
+                continue;
+            }
+            Vec2f otherPos = other->getPos();
+            float otherRadius = other->getScaleRadius();
+            disp = pos - otherPos;
+            float distance = disp.length();
+            if (distance < radius + otherRadius) {
+                if (distance <= 0.0f) {
+                    // They are at the same place: each goes in a direction of its own.
+                    disp.m_x = 0.03f * (float)cos(0.7853982f + 3.1415927f * i / 2.0f);
+                    disp.m_y = 0.03f * (float)sin(0.7853982f + 3.1415927f * i / 2.0f);
+                    distance = 0.03f;
+                }
+                float push = (radius + otherRadius - distance) / 2.0f;
+                if (push > 0.03f) {
+                    push = 0.03f;
+                }
+                float inverse = 1.0f / distance;
+                disp *= push;
+                moves[i] += disp * inverse;
+            }
+        }
+    }
+    for (i = 0; i < m_numPlayerAreas; i++) {
+        muSelCharPlayerArea* area = m_selCharPlayerAreas[i];
+        if (area->_0 == muSelCharPlayerArea::State_Wifi || area->m_playerKind == 0) {
+            continue;
+        }
+        muSelCharCoin* coin = area->m_selCharCoin;
+        if (coin->m_hand != nullptr || coin->m_mode != muSelCharCoin::Mode_Free) {
+            continue;
+        }
+        newPos = coin->getPos();
+        newPos += moves[i];
+        int charKind = coin->m_playerArea->m_charKind;
+        if (charKind != 0x28) {
+            Rect2D rect;
+            getFaceRect(&rect, charKind);
+            float radius = coin->getScaleRadius();
+            if (rect.m_left + radius > newPos.m_x) {
+                newPos.m_x = rect.m_left + radius;
+            }
+            if (rect.m_right - radius < newPos.m_x) {
+                newPos.m_x = rect.m_right - radius;
+            }
+            if (rect.m_down + radius > newPos.m_y) {
+                newPos.m_y = rect.m_down + radius;
+            }
+            if (rect.m_up - radius < newPos.m_y) {
+                newPos.m_y = rect.m_up - radius;
+            }
+        }
+        coin->setPos(newPos);
+    }
+}
+
+// Pushes the hands that are on each other apart, a little every frame, and keeps each on what it points at.
+void muSelCharTask::nururiHand() {
+    int i;
+    Vec2f moves[4];
+    Vec2f disp;
+    Vec2f newPos;
+    for (i = 0; i < m_numPlayerAreas; i++) {
+        moves[i].m_y = 0.0f;
+        moves[i].m_x = 0.0f;
+        muSelCharPlayerArea* area = m_selCharPlayerAreas[i];
+        muSelCharHand* hand = area->m_selCharHand;
+        if (area->_0 == muSelCharPlayerArea::State_Wifi || !hand->m_inScene || hand->m_mode != muSelCharHand::Mode_Normal
+            || hand->m_isStopped) {
+            continue;
+        }
+        const Vec2f pos = hand->getPos();
+        float radius = 1.8f;
+        for (int j = 0; j < m_numPlayerAreas; j++) {
+            if (i == j) {
+                continue;
+            }
+            muSelCharPlayerArea* otherArea = m_selCharPlayerAreas[j];
+            muSelCharHand* other = otherArea->m_selCharHand;
+            if (otherArea->_0 == muSelCharPlayerArea::State_Wifi || !other->m_inScene
+                || other->m_mode != muSelCharHand::Mode_Normal || other->m_isStopped) {
+                continue;
+            }
+            Vec2f otherPos = other->getPos();
+            disp = pos - otherPos;
+            float distance = disp.length();
+            if (distance < radius + radius) {
+                if (distance <= 0.0f) {
+                    // They are at the same place: each goes in a direction of its own.
+                    disp.m_x = 0.03f * (float)cos(0.7853982f + 3.1415927f * i / 2.0f);
+                    disp.m_y = 0.03f * (float)sin(0.7853982f + 3.1415927f * i / 2.0f);
+                    distance = 0.03f;
+                }
+                float push = (radius + radius - distance) / 2.0f;
+                if (push > 0.03f) {
+                    push = 0.03f;
+                }
+                disp *= push / distance;
+                moves[i] += disp;
+            }
+        }
+    }
+    muSelCharHand* hand;
+    for (int i = 0; i < m_numPlayerAreas; i++) {
+        muSelCharPlayerArea* area = m_selCharPlayerAreas[i];
+        hand = area->m_selCharHand;
+        if (area->_0 == muSelCharPlayerArea::State_Wifi || !hand->m_inScene || hand->m_isStopped
+            || hand->m_mode != muSelCharHand::Mode_Normal) {
+            continue;
+        }
+        newPos = hand->getPos();
+        newPos += moves[i];
+        float rect[4];
+        if (hand->loadCollKind(nullptr, rect)) {
+            if (rect[0] > newPos.m_x) {
+                newPos.m_x = rect[0];
+            }
+            if (rect[1] < newPos.m_x) {
+                newPos.m_x = rect[1];
+            }
+            if (rect[3] > newPos.m_y) {
+                newPos.m_y = rect[3];
+            }
+            if (rect[2] < newPos.m_y) {
+                newPos.m_y = rect[2];
+            }
+        }
+        hand->m_pos.m_x = newPos.m_x;
+        hand->m_pos.m_y = newPos.m_y;
+        hand->updateMtx();
+    }
+}

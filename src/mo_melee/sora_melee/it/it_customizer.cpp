@@ -2869,6 +2869,29 @@ void itCBoxCustomizer::onAction(BaseItem* item, u32 action, float rate) {
 
 void itManaphyCustomizer::onDestruct(BaseItem* item) { }
 
+// Manaphy's Heart Swap: once the use status (9) raises flag 0, swaps the hearts of the fighters around it, once (flag 1).
+bool itManaphyCustomizer::onProcessFixPosition(BaseItem* item) {
+    if (!soSlow::getInstance()->isAdjust()) {
+        return true;
+    }
+    if (item->getEmbeddedModuleAccesser().getStatusModule().getStatusKind() != 9) {
+        return true;
+    }
+    soWorkManageModule* work = &itWork(item);
+    if (work->isFlag(BaseItem::Instance::Work::Flag_Value_2)) {
+        return true;
+    }
+    if (work->isFlag(BaseItem::Instance::Work::Flag_Value_1)) {
+        Vec3f itemPos = item->m_moduleAccesser->getPostureModule().getPos();
+        Vec2f pos(itemPos.m_x, itemPos.m_y);
+        ftManager* manager = g_ftManager;
+        // HYPOTHESIS: setHeartSwap only reads x and y (the map names its parameter Vec3f*).
+        manager->setHeartSwap(reinterpret_cast<Vec3f*>(&pos), item->getParamFloat(0x2710), item->getParamFloat(0x2711));
+        work->onFlag(BaseItem::Instance::Work::Flag_Value_2);
+    }
+    return true;
+}
+
 // Keeps the item at or above the height of param 0x403.
 bool itJeffCustomizer::onProcessFixPosition(BaseItem* item) {
     float minY = item->getParamFloat(0x403);

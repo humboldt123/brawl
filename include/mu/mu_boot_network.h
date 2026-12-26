@@ -6,6 +6,7 @@
 #include <mu/mu_msg.h>
 #include <mu/mu_notice_wnd.h>
 #include <mu/mu_object.h>
+#include <nt/nt_etc_nwc24.h>
 #include <nw4r/g3d/g3d_resfile.h>
 #include <types.h>
 
@@ -14,38 +15,25 @@ class nteExchange;
 
 // The task of the network check at the start of the game (it asks the server whether there is something new).
 // HYPOTHESIS: the names of the fields follow how muBootNetworkTask uses them.
-class nteBootTask : public gfTask {
+class nteBootTask : public gfTask, public IWiiConnect24_Error {
 public:
-    union {
-        u8 m_unk40[0xC];
-        struct {
-            u32 unk40;
-            Heaps::HeapType unk44;
-            nteExchange* unk48;
-        };
-    };
+    Heaps::HeapType m_heap;     // 0x44
+    nteExchange* m_exchange;    // 0x48
     bool m_finished;            // 0x4C the check is over
     u8 m_unk4D[3];
     int m_errorState;           // 0x50 how the check failed (0: it did not)
     u16 m_countA;               // 0x54 the counts that the server sent
     u16 m_countB;               // 0x56
-    union {
-        struct {
-            u16 m_countC;               // 0x58
-            u8 m_unk5A[6];
-        };
-        struct {
-            u16 unk58;
-            u16 unk5A;
-            int unk5C;
-        };
-    };
+    u16 m_countC;               // 0x58
+    int m_step;                 // 0x5C
 
+    nteBootTask(Heaps::HeapType heap);
+    virtual ~nteBootTask();
+    virtual void processDefault();
     void startTask();
     virtual void notify_Error(int kind, int unk, int code);
 };
 static_assert(sizeof(nteBootTask) == 0x60, "Class is wrong size!");
-extern "C" nteBootTask* fn_8015820C(nteBootTask* task, int heap);
 
 // The start of the game when it can use the network: it asks the server whether there is a message or a new download
 // and tells the player how many there are.

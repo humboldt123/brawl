@@ -871,7 +871,7 @@ soMotionModuleNull::~soMotionModuleNull() { }
 
 
 // soVisibilityModuleNull
-bool soVisibilityModuleNull::isVisible() { return false; }
+bool soVisibilityModuleNull::isVisible() const { return false; }
 u8 soVisibilityModuleNull::getWhole() { return 0; }
 void soVisibilityModuleNull::setWhole(u8) { }
 int soVisibilityModuleNull::get(u32) { return 0; }
@@ -1134,7 +1134,7 @@ void soCollisionHitModuleNull::renderDebug() { }
 Vec3f soCollisionHitModuleNull::getCenterPos(u16, u32) { return Vec3f(0.0f, 0.0f, 0.0f); }
 float soCollisionHitModuleNull::getPosX(u32) { return 0.0f; }
 void soCollisionHitModuleNull::setPosX(float, u32) { }
-void soCollisionHitModuleNull::setReactionFrame(short) { }
+void soCollisionHitModuleNull::setReactionFrame(int) { }
 int soCollisionHitModuleNull::getReactionFrame() { return 0; }
 bool soCollisionHitModuleNull::isReactionFrame() { return false; }
 u32 soCollisionHitModuleNull::getGroupNum() { return 0; }

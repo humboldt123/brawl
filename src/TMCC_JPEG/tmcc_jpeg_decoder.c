@@ -3345,9 +3345,10 @@ typedef struct TMCC_JPEGDEC_SizeCtx {
     TMCC_JPEGDEC_SizeStatus* status;
 } TMCC_JPEGDEC_SizeCtx;
 
-void fn_80261318(void);
-void fn_8026171C(void);
-s32 fn_80261E34(void);
+void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 area);
+void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 area);
+struct TMCC_JPEGDEC_DecRcCtx;
+s32 TMCC_JPEGDEC_decode_iquant(s32* block, s32* qt, s32* dcPred, struct TMCC_JPEGDEC_DecRcCtx* ctx);
 s32 fn_8026541C();
 
 s32 fn_8026260C(TMCC_JPEGDEC_ExifCtx* rawCtx) {
@@ -3358,9 +3359,9 @@ s32 fn_8026260C(TMCC_JPEGDEC_ExifCtx* rawCtx) {
     case 1:
         ctx->unk1820 = 0x40;
         ctx->unk1824 = 0x40;
-        ctx->idctLumi = (void*)fn_80261318;
-        ctx->idctCol = (void*)fn_8026171C;
-        ctx->decodeIquant = (void*)fn_80261E34;
+        ctx->idctLumi = (void*)TMCC_JPEGDEC_IdctBlock_Lumi;
+        ctx->idctCol = (void*)TMCC_JPEGDEC_IdctBlock_Col;
+        ctx->decodeIquant = (void*)TMCC_JPEGDEC_decode_iquant;
         ctx->blockDim = 8;
         break;
     case 2:
@@ -4308,6 +4309,404 @@ s32 fn_802644D4(u8* data, u16 size, void* infoPtr) {
     }
 
     return 0;
+}
+
+// One 8-point inverse DCT (8-bit fixed point: 0xB5 = sqrt(2) / 2, 0x62, 0x14E, 0x8B). Declares the
+// even sums s0-s3 and the odd sums o0-o3.
+#define IDCT_BUTTERFLY(v0, v1, v2, v3, v4, v5, v6, v7) \
+    s32 s0, s1, s2, s3, o0, o1, o2, o3; \
+    s32 even, sum, diff, odd17, odd53, rot17, rot53, mid, rot, part; \
+    even = ((v2 - v6) * 0xB5) >> 8; \
+    v2 += v6; \
+    odd53 = v5 + v3; \
+    rot53 = v5 - v3; \
+    odd17 = v1 + v7; \
+    rot17 = v1 - v7; \
+    mid = ((odd17 - odd53) * 0xB5) >> 8; \
+    rot = ((rot53 + rot17) * 0x62) >> 8; \
+    v2 += even; \
+    diff = v0 - v4; \
+    sum = v0 + v4; \
+    s1 = diff + even; \
+    s2 = diff - even; \
+    s0 = sum + v2; \
+    s3 = sum - v2; \
+    part = ((rot17 * 0x14E) >> 8) - rot; \
+    o0 = odd17 + (odd53 + part); \
+    o1 = mid + part; \
+    o3 = rot + ((rot53 * 0x8B) >> 8); \
+    o2 = o3 + mid
+
+// Size of the coefficient area (rows in the high digit, columns in the low digit) by index of the
+// last coefficient in zigzag order.
+extern const s32 lbl_8040DD50[64];
+
+// Longest Huffman codes: one bit at a time after the first nine.
+static inline s32 decode_long_code(u8* table, u8* vals, TMCC_JPEGDEC_Stream* stream) {
+    TMCC_JPEGDEC_HuffPair* entry;
+    TMCC_JPEGDEC_HuffPair pair;
+    u32 word;
+    u16 maxcode;
+    u32 bits;
+    u32 code;
+    u32 len;
+    u32 bit;
+    u32 index;
+
+    if (stream->unk4 <= 0x11) {
+        TMCC_JPEGDEC_load_buff(stream);
+    }
+    entry = (TMCC_JPEGDEC_HuffPair*)(table + 0x24);
+    bits = (u32)stream->unk4 - 9;
+    code = (*(u32*)&stream->unk0 >> bits) & 0x1FF;
+    stream->unk4 = (s32)bits;
+    len = 9;
+    goto check;
+    for (;;) {
+        len += 1;
+        entry += 1;
+        if (len > 0x10) {
+            return -0x64;
+        }
+        bits = (u32)stream->unk4 - 1;
+        bit = *(u32*)&stream->unk0 >> bits;
+        bit &= 1;
+        code <<= 1;
+        code |= bit;
+        stream->unk4 = (s32)bits;
+    check:
+        pair = *entry;
+        word = *(u32*)&pair;
+        maxcode = *(u16*)&word;
+        if (code <= maxcode) {
+            index = code - pair.maxcode;
+            index = index + pair.offset;
+            return vals[index];
+        }
+    }
+}
+
+static inline s32 decode_ac(s32* block, s32* qt, TMCC_JPEGDEC_DecRcCtx* ctx) {
+    TMCC_JPEGDEC_LutEntry acEntry;
+    s32 idx;
+    s32 sym;
+    u8* codes;
+    u8* sizes;
+    TMCC_JPEGDEC_LutEntry* table;
+
+    table = ctx->acTable;
+    sizes = ctx->acSizes;
+    codes = ctx->acCodes;
+    memset(block + 1, 0, 0xFC);
+
+    idx = 1;
+    if (ctx->stream.unk4 <= 8) {
+        TMCC_JPEGDEC_load_buff(&ctx->stream);
+    }
+    acEntry = table[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+    do {
+        s32 ssss;
+
+        if (acEntry.len != 0) {
+            sym = acEntry.val;
+            ctx->stream.unk4 -= acEntry.len;
+        } else {
+            sym = decode_long_code(sizes, codes, &ctx->stream);
+            if (sym < 0) {
+                return sym;
+            }
+        }
+
+        ssss = sym & 0xF;
+        if (ssss != 0) {
+            s32 bits;
+            s32 mask;
+            s32 half;
+            s32 zz;
+
+            idx += sym >> 4;
+            if (idx >= 64) {
+                return -0x64;
+            }
+            zz = lbl_8040DD10[idx];
+            if (ctx->stream.unk4 <= ssss + 8) {
+                TMCC_JPEGDEC_load_buff(&ctx->stream);
+            }
+            mask = 1 << ssss;
+            half = mask >> 1;
+            mask -= 1;
+            ctx->stream.unk4 -= ssss;
+            bits = (*(u32*)&ctx->stream.unk0 >> ctx->stream.unk4) & mask;
+            acEntry = table[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+            if (half > bits) {
+                bits -= mask;
+            }
+            block[zz] = bits * qt[zz];
+            idx++;
+        } else {
+            if (sym == 0) {
+                break;
+            }
+            if (ctx->stream.unk4 <= 8) {
+                TMCC_JPEGDEC_load_buff(&ctx->stream);
+            }
+            idx += 0x10;
+            acEntry = table[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+        }
+    } while (idx < 64);
+
+    return lbl_8040DD50[idx - 1];
+}
+
+// decode_iquant: decodes the coefficients of one block, multiplies them by the quantization table
+// and returns the size of the area that holds nonzero coefficients.
+s32 TMCC_JPEGDEC_decode_iquant(s32* block, s32* qt, s32* dcPred, TMCC_JPEGDEC_DecRcCtx* ctx) {
+    TMCC_JPEGDEC_LutEntry entry;
+    TMCC_JPEGDEC_LutEntry* table;
+    s32 sym;
+    s32 quant;
+
+    table = ctx->dcTable;
+    if (ctx->stream.unk4 <= 8) {
+        TMCC_JPEGDEC_load_buff(&ctx->stream);
+    }
+    entry = table[(*(u32*)&ctx->stream.unk0 >> (ctx->stream.unk4 - 8)) & 0xFF];
+    sym = entry.val;
+    if (entry.len != 0) {
+        ctx->stream.unk4 -= entry.len;
+    } else {
+        sym = decode_long_code(ctx->dcSizes, ctx->dcCodes, &ctx->stream);
+        if (sym < 0) {
+            return sym;
+        }
+    }
+
+    quant = qt[0];
+    if (sym != 0) {
+        s32 bits;
+        s32 mask;
+        s32 half;
+        if (ctx->stream.unk4 <= sym) {
+            TMCC_JPEGDEC_load_buff(&ctx->stream);
+        }
+        mask = 1 << sym;
+        half = mask >> 1;
+        mask -= 1;
+        ctx->stream.unk4 -= sym;
+        bits = (*(u32*)&ctx->stream.unk0 >> ctx->stream.unk4) & mask;
+        if (half > bits) {
+            bits -= mask;
+        }
+        *dcPred += bits;
+    }
+    block[0] = *dcPred * quant;
+
+    return decode_ac(block, qt, ctx);
+}
+
+static inline s32 clamp_sample(s32 v) {
+    if ((v >> 19) == 0) {
+        return v >> 11;
+    }
+    return v < 0 ? 0 : 255;
+}
+
+// IdctBlock_Lumi: area has the number of rows with coefficients in the high digit.
+void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 area) {
+    s32 tmp[64];
+    s32* in = block;
+    s32* out = tmp;
+    s32 count = (area >> 4) * 8;
+    s32 i;
+
+    for (i = 0; i < count; i += 8) {
+        s32 v1, v2, v3, v4, v5, v6, v7;
+
+        if (((v4 = in[4]) | (v6 = in[6]) | (v2 = in[2]) | (v1 = in[1]) | (v7 = in[7]) | (v5 = in[5]) | (v3 = in[3])) == 0) {
+            s32 dc = in[0];
+            out[7] = dc;
+            out[6] = dc;
+            out[5] = dc;
+            out[4] = dc;
+            out[3] = dc;
+            out[2] = dc;
+            out[1] = dc;
+            out[0] = dc;
+        } else {
+            s32 v0 = in[0];
+            IDCT_BUTTERFLY(v0, v1, v2, v3, v4, v5, v6, v7);
+            out[0] = s0 + o0;
+            out[7] = s0 - o0;
+            out[1] = s1 + o1;
+            out[6] = s1 - o1;
+            out[2] = s2 + o2;
+            out[5] = s2 - o2;
+            out[3] = s3 + o3;
+            out[4] = s3 - o3;
+        }
+        in += 8;
+        out += 8;
+    }
+
+    out = tmp + i;
+    for (; i <= 0x38; i += 8) {
+        memset(out, 0, 0x20);
+        out += 8;
+    }
+
+    in = tmp + 7;
+    for (i = 7; i >= 0; i--) {
+        u8* o = dst + i;
+        s32 v1, v2, v3, v4, v5, v6, v7;
+
+        if (((v4 = in[32]) | (v6 = in[48]) | (v2 = in[16]) | (v1 = in[8]) | (v7 = in[56]) | (v5 = in[40]) | (v3 = in[24])) == 0) {
+            s32 flag = 0;
+            s32 v = (in[0] >> 11) + 0x80;
+            if (v < 0x100 && v > -1) {
+                flag = 1;
+            }
+            v = flag ? v : (v < 0 ? 0 : 255);
+            o[stride * 7] = v;
+            o[stride * 6] = v;
+            o[stride * 5] = v;
+            o[stride * 4] = v;
+            o[stride * 3] = v;
+            o[stride * 2] = v;
+            o[stride] = v;
+            o[0] = v;
+        } else {
+            s32 v0 = in[0] + 0x40000;
+            IDCT_BUTTERFLY(v0, v1, v2, v3, v4, v5, v6, v7);
+            o[0] = clamp_sample(s0 + o0);
+            o[stride * 7] = clamp_sample(s0 - o0);
+            o[stride] = clamp_sample(s1 + o1);
+            o[stride * 6] = clamp_sample(s1 - o1);
+            o[stride * 2] = clamp_sample(s2 + o2);
+            o[stride * 5] = clamp_sample(s2 - o2);
+            o[stride * 3] = clamp_sample(s3 + o3);
+            o[stride * 4] = clamp_sample(s3 - o3);
+        }
+        in -= 1;
+    }
+}
+
+// IdctBlock_Col: chroma version of the block above, signed samples with a stride of 8. area has the
+// number of rows with coefficients in the high digit and the number of columns in the low digit.
+void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 area) {
+    if (area == 0x11) {
+        s32 flag = 0;
+        s32 v = block[0] >> 11;
+        if (v < 0x80 && v > -0x81) {
+            flag = 1;
+        }
+        memset(dst, (s8)(flag ? v : (v > 0 ? 0x7F : -0x80)), 64);
+    } else {
+        s32 tmp[64];
+        s32* in = block;
+        s32* out = tmp;
+        s32 count = (area >> 4) * 8;
+        s32 i;
+
+        if ((area & 0xF) <= 2) {
+            for (i = 0; i < count; i += 8) {
+                s32 v1 = in[1];
+                s32 mid = (v1 * 0xB5) >> 8;
+                s32 rot = (v1 * 0x62) >> 8;
+                s32 part = ((v1 * 0x14E) >> 8) - rot;
+                s32 v0 = in[0];
+                s32 o2 = rot + mid;
+                s32 o0 = v1 + part;
+                s32 o1 = mid + part;
+
+                out[0] = v0 + o0;
+                out[7] = v0 - o0;
+                out[1] = v0 + o1;
+                out[6] = v0 - o1;
+                out[2] = v0 + o2;
+                out[5] = v0 - o2;
+                out[3] = v0 + rot;
+                out[4] = v0 - rot;
+                in += 8;
+                out += 8;
+            }
+
+            out = tmp + i;
+            for (; i <= 0x38; i += 8) {
+                memset(out, 0, 0x20);
+                out += 8;
+            }
+        } else {
+            for (i = 0; i < count; i += 8) {
+                s32 v1, v2, v3, v4, v5, v6, v7;
+
+                if (((v4 = in[4]) | (v6 = in[6]) | (v2 = in[2]) | (v1 = in[1]) | (v7 = in[7]) | (v5 = in[5]) | (v3 = in[3])) == 0) {
+                    s32 dc = in[0];
+                    out[7] = dc;
+                    out[6] = dc;
+                    out[5] = dc;
+                    out[4] = dc;
+                    out[3] = dc;
+                    out[2] = dc;
+                    out[1] = dc;
+                    out[0] = dc;
+                } else {
+                    s32 v0 = in[0];
+                    IDCT_BUTTERFLY(v0, v1, v2, v3, v4, v5, v6, v7);
+                    out[0] = s0 + o0;
+                    out[7] = s0 - o0;
+                    out[1] = s1 + o1;
+                    out[6] = s1 - o1;
+                    out[2] = s2 + o2;
+                    out[5] = s2 - o2;
+                    out[3] = s3 + o3;
+                    out[4] = s3 - o3;
+                }
+                in += 8;
+                out += 8;
+            }
+
+            out = tmp + i;
+            for (; i <= 0x38; i += 8) {
+                memset(out, 0, 0x20);
+                out += 8;
+            }
+        }
+
+        in = tmp + 7;
+        for (i = 7; i >= 0; i--) {
+            s8* o = dst + i;
+            s32 v1, v2, v3, v4, v5, v6, v7;
+
+            if (((v4 = in[32]) | (v6 = in[48]) | (v2 = in[16]) | (v1 = in[8]) | (v7 = in[56]) | (v5 = in[40]) | (v3 = in[24])) == 0) {
+                s32 flag = 0;
+                s32 v = in[0] >> 11;
+                if (v < 0x80 && v > -0x81) {
+                    flag = 1;
+                }
+                v = flag ? v : (v > 0 ? 0x7F : -0x80);
+                o[56] = v;
+                o[48] = v;
+                o[40] = v;
+                o[32] = v;
+                o[24] = v;
+                o[16] = v;
+                o[8] = v;
+                o[0] = v;
+            } else {
+                s32 v0 = in[0];
+                IDCT_BUTTERFLY(v0, v1, v2, v3, v4, v5, v6, v7);
+                clamp_store(&o[0], (s0 + o0) >> 11);
+                clamp_store(&o[56], (s0 - o0) >> 11);
+                clamp_store(&o[8], (s1 + o1) >> 11);
+                clamp_store(&o[48], (s1 - o1) >> 11);
+                clamp_store(&o[16], (s2 + o2) >> 11);
+                clamp_store(&o[40], (s2 - o2) >> 11);
+                clamp_store(&o[24], (s3 + o3) >> 11);
+                clamp_store(&o[32], (s3 - o3) >> 11);
+            }
+            in -= 1;
+        }
+    }
 }
 
 #pragma use_lmw_stmw off

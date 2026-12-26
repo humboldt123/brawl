@@ -38,7 +38,6 @@ void wnSamusLaserStatusUniqProcess::initStatus(soModuleAccesser* moduleAccesser)
     }
 }
 
-void wnSamusLaserStatusUniqProcess::exitStatus(soModuleAccesser* moduleAccesser, int) { }
 void wnSamusLaserStatusUniqProcess::execStatus(soModuleAccesser* moduleAccesser) { }
 void wnSamusLaserStatusUniqProcess::execFixPosCounter(soModuleAccesser* moduleAccesser) {
     int status = moduleAccesser->getStatusModule().getStatusKind();
@@ -63,3 +62,5 @@ void wnSamusLaserStatusUniqProcess::execFixPosCounter(soModuleAccesser* moduleAc
     Vec3f angle(0.0f, 0.0f, rotation);
     moduleAccesser->getPostureModule().setRot(&angle, 0);
 }
+
+void wnSamusLaserStatusUniqProcess::exitStatus(soModuleAccesser* moduleAccesser, int) { }

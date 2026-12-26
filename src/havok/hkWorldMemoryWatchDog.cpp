@@ -28,6 +28,31 @@ void hkDefaultWorldMaintenanceMgr::init(hkWorld* world) {
     world->m_simulation->m_unk14 = m_restartTime;
 }
 
+// HYPOTHESIS: this loop and warpIslands' loops are functions of their own (the caller's registers show inlined calls); names.
+static inline void markInactiveIslands(hkWorld* world, const hkStepInfo& stepInfo) {
+    for (int i = world->m_unk28.m_size - 1; i >= 0; i--) {
+        hkSimulationIsland* island = ((hkSimulationIsland**)world->m_unk28.m_data)[i];
+        if (island->shouldDeactivate(stepInfo)) {
+            hkWorldOperationUtil::markIslandInactive(world, island);
+        }
+    }
+}
+
+// Moves the start time of every body's swept transform, then the agents' times.
+static inline void warpIslands(hkWorld* world, hkReal warpDeltaTime, const hkStepInfo& stepInfo, const hkStepInfo& newStep) {
+    for (int i = 0; i < world->m_unk28.m_size; i++) {
+        hkSimulationIsland* island = ((hkSimulationIsland**)world->m_unk28.m_data)[i];
+        for (int j = 0; j < island->m_entities.getSize(); j++) {
+            // the swept transform's start time
+            island->m_entities[j]->getMotion()->m_motionState.m_sweptTransform.m_centerOfMass0.w += warpDeltaTime;
+        }
+    }
+    for (int i = 0; i < world->m_unk28.m_size; i++) {
+        hkWorldAgentUtil::warpTime(((hkSimulationIsland**)world->m_unk28.m_data)[i], stepInfo.m_endTime,
+                                   newStep.m_endTime, *world->m_collisionInput);
+    }
+}
+
 // Splits the islands, moves the clock back when the step start reached m_resetTime (the step, the simulation's
 // times, every body's swept transform, the agents and the simulation's own time-dependent state all move by the
 // same amount), and marks the islands that should sleep inactive.
@@ -48,29 +73,14 @@ void hkDefaultWorldMaintenanceMgr::performMaintenance(hkWorld* world, hkStepInfo
         if (world->m_simulation->m_unk1C != -1.0f) {
             world->m_simulation->m_unk1C = warpDeltaTime + world->m_simulation->m_unk1C;
         }
-        for (int i = 0; i < world->m_unk28.m_size; i++) {
-            hkSimulationIsland* island = ((hkSimulationIsland**)world->m_unk28.m_data)[i];
-            for (int j = 0; j < island->m_entities.getSize(); j++) {
-                // the swept transform's start time
-                island->m_entities[j]->getMotion()->m_motionState.m_sweptTransform.m_centerOfMass0.w += warpDeltaTime;
-            }
-        }
-        for (int i = 0; i < world->m_unk28.m_size; i++) {
-            hkWorldAgentUtil::warpTime(((hkSimulationIsland**)world->m_unk28.m_data)[i], stepInfo.m_endTime,
-                                       newStep.m_endTime, *world->m_collisionInput);
-        }
+        warpIslands(world, warpDeltaTime, stepInfo, newStep);
         world->m_simulation->warpTime(warpDeltaTime);
         stepInfo = newStep;
         world->m_collisionInput->m_stepInfo = newStep;
     }
     HK_TIMER_SPLIT_LIST("CheckDeact");
     if (world->m_unkB5) {
-        for (int i = world->m_unk28.m_size - 1; i >= 0; i--) {
-            hkSimulationIsland* island = ((hkSimulationIsland**)world->m_unk28.m_data)[i];
-            if (island->shouldDeactivate(stepInfo)) {
-                hkWorldOperationUtil::markIslandInactive(world, island);
-            }
-        }
+        markInactiveIslands(world, stepInfo);
     }
     HK_TIMER_END_LIST();
 }

@@ -357,17 +357,8 @@ s32 A32_NANDWrite(NANDFileInfo* i_fileInfo_p, void* i_buf, u32 i_size, PDM_DISK*
 
 // Creates the NAND file that backs a PrFile drive: a 0x20-byte header followed by zeros up to size bytes.
 // A failed write closes and deletes the file again.
-s32 _CreatePrfFile(u32 size, const char* path, u32 version, u32 permFlags, u32 i_handleIdx) {
-    NANDFileInfo info;
-    u8 buf[0x200] __attribute__((aligned(64)));
+static inline u8 GetNandPerm(u32 permFlags) {
     u8 perm;
-    s16 err;
-    s32 result;
-    u32 remaining;
-
-    if (size & 0x1F) {
-        return -8;
-    }
 
     perm = 0;
     if (permFlags & 0x1) {
@@ -389,6 +380,22 @@ s32 _CreatePrfFile(u32 size, const char* path, u32 version, u32 permFlags, u32 i
         perm |= NAND_PERM_WOTH;
     }
 
+    return perm;
+}
+
+s32 _CreatePrfFile(u32 size, const char* path, u32 version, u32 permFlags, u32 i_handleIdx) {
+    NANDFileInfo info;
+    u8 buf[0x200] __attribute__((aligned(64)));
+    u8 perm;
+    s16 err;
+    s32 result;
+    u32 remaining;
+
+    if (size & 0x1F) {
+        return -8;
+    }
+
+    perm = GetNandPerm(permFlags);
     err = VFi_NandCreateSp(path, perm, 0, i_handleIdx);
     if (err != 0) {
         return err;

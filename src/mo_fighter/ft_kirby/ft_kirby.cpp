@@ -1,3 +1,4 @@
+#define FT_SOUND_GENERATOR_DTOR_NOINLINE
 #define SO_PARAM_ACCESSER_DTOR_NEVER_INLINE // MATCH-ONLY: the article destructors call the soParamAccesser destructor out of line
 #define FT_COLLISION_ATTACK_FIGHTER_POWER_ARG
 #define SO_GENERAL_WORK_BOUNDED_CLEAR
@@ -11,6 +12,8 @@
 // BYTES: Kirby's native callback preserves and forwards the damage power (Meta Knight's unit does the same).
 #define FT_COLLISION_ATTACK_FIGHTER_POWER_ARG
 #include <ft/builder/ft_dol_array_list.h>
+// This module's animation command table calls the sora_melee copy of the vector teardown.
+template <> soArrayVector<ftAnimCmdConvPtr, 448>::~soArrayVector();
 #include <ft/ft_manager.h>
 #include <ft/ft_reflector_group.h>
 #include <ft/ft_class_info_impl.h>
@@ -59,6 +62,13 @@ template soArrayVector<s32, 8>::~soArrayVector();
 #endif
 #pragma dont_inline off
 soStatusModuleImpl::~soStatusModuleImpl() { }
+// Empty destructors the module keeps out of line.
+#pragma dont_inline on
+soTeam::~soTeam() { }
+soResourceIdAccesser::~soResourceIdAccesser() { }
+#pragma dont_inline off
+// Weak copy in the original: both article mediators call their interface's destructor.
+soArticleMediator::~soArticleMediator() { }
 
 // The map keeps this empty destructor. The first pool level does not inherit it, so nothing else references it.
 #pragma force_active on
@@ -96,7 +106,7 @@ extern soStatusUniqProcess lbl_27_bss_8054;
 extern soStatusUniqProcess lbl_27_bss_8064;
 extern soStatusUniqProcess lbl_27_bss_8074;
 extern soStatusUniqProcess lbl_27_bss_80A4;
-extern soStatusUniqProcess lbl_27_bss_826C;
+extern soStatusUniqProcess g_ftDiddyStatusUniqProcessSpecialPopGun;
 extern soStatusUniqProcess lbl_27_bss_82D4;
 extern soStatusUniqProcess lbl_27_bss_83CC;
 extern soStatusUniqProcess g_ftDededeStatusUniqProcessSpecialN;
@@ -249,11 +259,11 @@ ftKirby::ftKirby(s32 entryId,
     processes[119] = &g_ftPurinStatusUniqProcessSpecialNTurn;
     processes[120] = &g_ftPurinStatusUniqProcessSpecialNEnd;
     processes[121] = &g_ftPurinStatusUniqProcessSpecialNHitEnd;
-    processes[122] = &lbl_27_bss_826C;
-    processes[123] = &lbl_27_bss_826C;
-    processes[124] = &lbl_27_bss_826C;
-    processes[125] = &lbl_27_bss_826C;
-    processes[126] = &lbl_27_bss_826C;
+    processes[122] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[123] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[124] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[125] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
+    processes[126] = &g_ftDiddyStatusUniqProcessSpecialPopGun;
     processes[127] = &g_ftRobotStatusUniqProcessSpecialBeam;
     processes[128] = &g_ftDededeStatusUniqProcessSpecialN;
     processes[129] = &g_ftDededeStatusUniqProcessSpecialN;
@@ -948,23 +958,16 @@ void ftKirby::notifyEventLink(soLinkEventArgs* eventInfo, soModuleAccesser* modu
 }
 
 // The kind record of the owner (kind 0, sub kind Kirby) and the heap the articles are built from.
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument.
 struct ftKirbyArticleKind : wnArticleKindInfo {
     ftKirbyArticleKind() {
         kind = 0;
         subKind = Fighter_Kirby;
     }
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
 };
-struct ftKirbyArticleBuildInfo : wnArticleBuildInfo {
-    ftKirbyArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
-    }
-};
-
 // Explicit specializations are strong. The original inlines these into the builder, so the out-of-line copy stays weak.
 #define FT_KIRBY_SIMPLE_HOLDER(ID)                                                                                      \
-    template <>                                                                                                             inline __declspec(weak)                                                                                                 wnInstanceHolder<wnSimple, soKindInfoGeneric<0, 5>, soIntToType<ID> >::wnInstanceHolder(soModuleAccesser* acc) :           m_instance(ID, wnSimpleConstructionInfo(wnSimpleKindInfo(Fighter_Kirby), acc->m_enumerationStart->m_heapModule),                    g_ftCommonDataAccesser.getSimpleData(static_cast<ftKind>(wnSimpleKindInfo(Fighter_Kirby).subKind), &ftArticleDataFlags().get().resourceGroup),                        false) { }
+    template <>                                                                                                             inline __declspec(weak)                                                                                                 wnInstanceHolder<wnSimple, soKindInfoGeneric<0, 5>, soIntToType<ID> >::wnInstanceHolder(soModuleAccesser* acc) :           m_instance(ID, wnSimpleConstructionInfo(wnSimpleKindInfo(Fighter_Kirby), acc->m_enumerationStart->m_heapModule),                    g_ftCommonDataAccesser.getSimpleData(ftKirbyArticleKind().getSubKind(), &ftArticleDataFlags().get().resourceGroup),                        false) { }
 
 FT_KIRBY_SIMPLE_HOLDER(10)
 FT_KIRBY_SIMPLE_HOLDER(9)
@@ -977,10 +980,8 @@ FT_KIRBY_SIMPLE_HOLDER(6)
     template <>                                                                                                         \
     inline __declspec(weak)                                                                                                    \
     wnInstanceHolder<WEAPON, soKindInfoGeneric<0, 5>, soIntToType<ID> >::wnInstanceHolder(soModuleAccesser* acc) :     \
-        m_instance(ID,                                                                                                  \
-                   ftKirbyArticleBuildInfo(ftKirbyArticleKind(),                                                        \
-                                           static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)),         \
-                   static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(Fighter_Kirby,                               \
+        m_instance(ID, ftArticleBuildInfo(ftKirbyArticleKind(), &acc->getHeapModule()),                                 \
+                   static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(ftKirbyArticleKind().getSubKind(),           \
                                                                           &ftArticleDataFlags().get().resourceGroup))) { }
 
 FT_KIRBY_WEAPON_HOLDER(wnKirbyCookHat, wnKirbyCookHatData, 5, getWeaponData5)
@@ -1095,6 +1096,11 @@ bool ftKirby::activeArticle(wnKirbyFinalCutter* article, soModuleAccesser* acc) 
     return false;
 }
 
+// The fighter behind the first link node.
+inline Fighter* ftKirbyLinkedFighter(ftManager* manager, soModuleAccesser* acc) {
+    return manager->getFighter(manager->getEntryIdFromTaskId(acc->getLinkModule().getNodeTaskId(0), 0), -1);
+}
+
 bool ftKirby::activeArticle(wnKirbyStarmissile* article, soModuleAccesser* acc) {
     float lr = acc->getPostureModule().getLr();
     Vec3f pos;
@@ -1116,8 +1122,7 @@ bool ftKirby::activeArticle(wnKirbyStarmissile* article, soModuleAccesser* acc) 
     pos.m_y += offset.m_y * scale;
     pos.m_z = acc->getGroundModule().getZ();
     if (acc->getWorkManageModule().getInt(0x1000004b) != 2) {
-        ftManager* manager = g_ftManager;
-        Fighter* target = manager->getFighter(manager->getEntryIdFromTaskId(acc->getLinkModule().getNodeTaskId(0), 0), -1);
+        Fighter* target = ftKirbyLinkedFighter(g_ftManager, acc);
         ftParam param = *g_ftCommonDataAccesser.getParam(target->getFtKind());
         starScale = param.unk1A4;
         starParam = param.unk1A8;
@@ -1919,4 +1924,3 @@ extern "C" void* getInstanceAt__21ftPurinArticleSubPoolFl(void* object, int inde
 }
 
 void operator delete(void*);
-

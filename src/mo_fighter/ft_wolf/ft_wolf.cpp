@@ -1,20 +1,18 @@
-// TODO(link): every function is exact, but the unit does not link byte-identical yet. Every section has the original's
-// size (.rodata and .bss the same bytes); what remains is the order of .text (and of the .data that follows it).
-// The original emits the constructor first, then the destructor tree of the builder in depth-first order (the inline
-// ~ftWolf gives that order now; FT_BUILDER_HELPERS_WEAK makes the builder helpers weak copies inside it), then the
-// builder constructors, the members and the vtables' weak copies (the ExtendParam accesser first; HYPOTHESIS: its setup and
-// destructor call the Ex copies, which the original emits right after each). Still before the constructor here: the
-// soAnimCmdEventObserver destructor (the observer keeper of ft_builder_noinline.h), getValueVariation and the Ex
-// copies; still out of place: the transition and article pool teardown and the pools' getInstanceAt copies. The article
-// teardown order needs the article manage builder in its class (WN_ARTICLE_MANAGE_BUILDER_IN_CLASS, wn/wn_article_pool.h,
-// pending a landing) and the teardown helpers as weak copies (FT_TEARDOWN_DTORS_WEAK, pending a landing).
-// See the TODO at the top of ft_fox.cpp (the same source).
+// The unit links byte-identical. MWCC emits weak functions, type information and vtables in an order that follows the class
+// definitions and the first uses, so the include order (ft/builder/ft_class_order.h), the place of the globals and the
+// FT_LINK_ORDER forms of the shared headers are all part of the match.
+// The template sweep at the end of the unit visits the class templates last declared first (native order: the
+// parameter accesser, the kinetic mediator, the article mediator, the fighter builder, the pool sub).
+template <typename Info, typename Next> class soInstancePoolSub;
+template <typename Transactor> class soKineticUpdateEnergyHolderHelper;
+template <class T> class soArrayFixed;
+template <typename BC> class ftFighterBuilder;
+template <class PoolList, class AssignmentList, class KindInfo, class Extra> class soArticleMediatorImpl;
+template <typename List, typename Transactors> class soKineticMediatorImpl;
 #define FT_REL_LINK_EXTERN // BYTES: the fighter REL calls the sora_melee copies of the event-unit and instance-manager constructors (no weak copies here)
 // BYTES: the trail's vector (soArrayVector<ftWolf::PostureInfo, 4>) lives in sora_melee: its constructor, destructor
 // and members are called there, so this unit defines none of them (no weak copies, no vtables).
 #define SO_ARRAY_VECTOR_PRIMARY_EXTERN
-#define FT_EXTEND_PARAM_EX_SETUP_OUT_OF_LINE // BYTES: the REL keeps its own unreferenced setup and destructor copies of the Ex base
-#define FT_EXTEND_PARAM_EX_DTOR_OUT_OF_LINE
 #define SO_ARRAY_EXTERNAL_ABSTRACT_AT
 #define SO_ARRAY_EXTERNAL_ABSTRACT_CLEAR
 #define SO_ARRAY_EXTERNAL_VECTOR_IS_FULL
@@ -35,31 +33,38 @@
 #define WN_ARTICLE_POOL_INSTANCE_NAMES
 #define SO_ARRAY_LINE_HIERARCHY_RENAMED
 #define FT_KINETIC_MEDIATOR_TEMPLATE_NAME
+#define SO_LINE_INVERT_HIERARCHY_IMPLICIT_DTOR
+#define FT_KINETIC_MEDIATOR_T_TEMPLATE_NAME
+#define FT_KINETIC_MEDIATOR_T_OUT_OF_CLASS
+#define SO_LINE_INVERT_HIERARCHY_CLEAR_SPEED
 #define SO_TEAM_DTOR_WEAK
 #define SO_KINETIC_MODULE_IMPL_DTOR_WEAK
 #define FT_ARTICLE_KIND_INFO ftWolfArticleKindInfo
 #define WN_ARTICLE_BUILDER_USER_DTORS
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR
-#define FT_ARTICLE_BUILDER_DTOR_OUTLINE
-#define FT_ANIMCMD_UNIT_DTOR_OUTLINE
-#define FT_OBSERVER_VTABLE_ANCHOR_WEAK
 #define FT_WEAK_KINETIC_ENERGY_DTOR
-#define FT_ROT_ENERGY_DTOR_OUTLINE
 #define MT_VEC3F_CTOR_NOINLINE
 #define MT_VEC3F_ASSIGN_NOINLINE
 #define MT_VEC2F_FROM_VEC3_CTOR_NOINLINE
-#define WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE
-#define FT_PARAM_ACCESSER_TYPED_DTOR
+#define FT_FIGHTER_ANIMCMD_LONG
+#define WN_WEAPON_ANIMCMD_LONG
+#define SO_KINETIC_ENERGY_INLINE_CTOR
+#define SO_KINETIC_ENERGY_ABSTRACT
 #define FT_TEAM_TYPED_INTERFACE
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO
+#define FT_LINK_ORDER // BYTES: the shared headers in the form that gives the order of the original (ft/builder/ft_class_order.h)
+#include <ft/builder/ft_class_order.h>
 #include <ft/builder/ft_dol_array_list.h>
 // Wolf's twelve hurtbox parts: the collision hit builder calls the sora_melee vector constructor.
 FT_DOL_ARRAY_VECTOR(soCollisionHitPart, 12);
 // The model builder's node storage uses the shared sora_melee vector.
 FT_DOL_ARRAY_VECTOR(soModelNodeSetUp, 10);
-#include <ft/ft_class_info_impl.h>
 #include <ft/wolf/ft_wolf_builder.h>
+// BYTES: the original REL keeps the parameter accesser's weak copies (Ex setup and destructor) that nothing references.
+#pragma force_active on
 #include <ft/wolf/ft_wolf_extend_param_accesser.h>
+#pragma force_active reset
+#include <ft/ft_class_info_impl.h>
 #include <ft/wolf/ft_wolf_transactor.h>
 #include <so/so_module_hyp.h>
 #include <ft/wolf/ft_wolf_status_uniq_process_reflector.h>
@@ -84,40 +89,28 @@ inline soControllerModuleLinkRef::~soControllerModuleLinkRef() { }
 // So is its damage observer base (as in ft_pit.cpp).
 inline soDamageEventObserver::~soDamageEventObserver() { }
 
-// Status teardown destroys its owned change-request queue before observers.
-#pragma dont_inline on
-#ifndef FT_REL_LINK_EXTERN // with FT_REL_LINK_EXTERN the queue destructor is the sora_melee function (ft_dol_instances.h)
-template soArrayVector<s32, 8>::~soArrayVector();
-#endif
-#pragma dont_inline off
 inline soStatusModuleImpl::~soStatusModuleImpl() { }
 
 // ftManager::setParamPattern selects the shared parameter-table variation.
 extern int g_soValueVariation;
-#pragma dont_inline on
-int soValueAccesser::getValueVariation() { return g_soValueVariation; }
-#pragma dont_inline off
+inline int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 
-template <u32 T1, u32 NumFloats, u32 T3, u32 NumInts>
-void ftExtendParamAccesserEx<T1, NumFloats, T3, NumInts>::setup(const u8*) { }
 
-template <u32 T1, u32 NumFloats, u32 T3, u32 NumInts>
-ftExtendParamAccesserEx<T1, NumFloats, T3, NumInts>::~ftExtendParamAccesserEx() { }
-
-// BYTES: the original REL keeps both, although nothing references them.
-#pragma force_active on
-template void ftExtendParamAccesserEx<3999, 29, 23999, 12>::setup(const u8*);
-template ftExtendParamAccesserEx<3999, 29, 23999, 12>::~ftExtendParamAccesserEx();
-#pragma force_active off
+// MATCH-ONLY: never emitted. The original writes ftClassInfo's type information with the class vtables, ahead of everything
+// else; some inline function of the original header uses it (a cast is the only use found that has this effect).
+static inline ftClassInfo* ftWolfNameClassInfo(soNullable* info) { return dynamic_cast<ftClassInfo*>(info); }
 
 ftWolfExtendParamAccesser g_ftWolfExtendParamAccesser;
 
 ftClassInfoImpl<Fighter_Wolf, ftWolf> g_ftClassInfoWolf;
 
-// Wolf's reflector process: the shared one with Wolf's own turn .
-ftWolfStatusUniqProcessReflectorImpl::ftWolfStatusUniqProcessReflectorImpl() { }
-ftWolfStatusUniqProcessReflectorImpl::~ftWolfStatusUniqProcessReflectorImpl() { }
-void ftWolfStatusUniqProcessReflectorImpl::setTurn(soModuleAccesser* moduleAccesser) {
+class ftWolfStatusUniqProcessReflectorImpl : public ftFoxStatusUniqProcessReflector {
+public:
+    virtual void setTurn(soModuleAccesser* moduleAccesser);
+};
+
+// Wolf's reflector process: the shared one with Wolf's own turn.
+inline void ftWolfStatusUniqProcessReflectorImpl::setTurn(soModuleAccesser* moduleAccesser) {
     ftWolfData* data = dynamic_cast<ftWolf&>(moduleAccesser->getStageObject()).m_commonData;
     const soModuleEnumeration& modules = *moduleAccesser->m_enumerationStart;
     soTurnModule& turn = *static_cast<soTurnModule*>(modules.m_turnModule);
@@ -127,6 +120,32 @@ void ftWolfStatusUniqProcessReflectorImpl::setTurn(soModuleAccesser* moduleAcces
 }
 ftWolfStatusUniqProcessReflectorImpl g_ftWolfStatusUniqProcessReflector;
 
+// ---- the article holders --------------------------------------------------------------------------------------------
+// Articles borrow the owner's kind record and heap while their constructors run.
+// The data lookup receives a separate snapshot of the owner's fighter kind.
+#include <ft/builder/ft_builder_article.h>
+
+struct ftWolfArticleKind : wnArticleKindInfo {
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
+    ftWolfArticleKind() {
+        kind = 0;
+        subKind = Fighter_Wolf;
+    }
+};
+
+// The data blocks of the articles come from the common data accessor of sora_melee (the numbers of its getters are their
+// order in the module; only declared here).
+// BYTES: the link map names these ftCommonDataAccesser::getWeaponData51/56/57, but sora_melee's
+// ft_common_data_accesser.cpp still defines them under these fn_27_ names; renaming must happen there first.
+extern "C" void* fn_27_1484BC(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
+extern "C" void* fn_27_1486C8(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
+extern "C" void* fn_27_14875C(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
+
+// Keep explicit holder bodies where the pool calls them out of line.
+FT_DEFINE_ARTICLE_HOLDER(inline, wnWolfBlaster, wnWolfBlasterData, 0, ftWolfArticleKind, fn_27_1486C8)
+FT_DEFINE_ARTICLE_HOLDER(inline, wnWolfBlasterBullet, wnWolfBlasterBulletData, 1, ftWolfArticleKind, fn_27_14875C)
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnWolfIllusion, const wnWolfIllusionData, 2, ftWolfArticleKind, getWeaponData<wnWolfIllusionData>)
+FT_DEFINE_ARTICLE_HOLDER(inline, wnFoxLandMaster, wnFoxLandMasterData, 3, ftWolfArticleKind, fn_27_1484BC)
 
 ftWolf::ftWolf(s32 entryId,
                  Heaps::HeapType instHeap,
@@ -210,15 +229,11 @@ bool ftWolf::activeArticle(wnWolfBlaster* weapon, soModuleAccesser* acc) {
     return ftWolfTransactor::getInstance()->activeArticle1(weapon, acc, mdlResId, texResId, true, false);
 }
 
-// BYTES: the native function addresses the local static's guard, object and destructor registration separately
-// instead of from one pooled BSS base. The setting is per function: unit-wide it breaks the pooled constructor and
-// __sinit, and an in-class inline definition makes the static weak and moves it to the end of .bss.
-#pragma pool_data off
-ftWolfTransactor* ftWolfTransactor::getInstance() {
+// BYTES: inline, so its static is a weak object at the end of .bss, after the null array's (link order).
+inline ftWolfTransactor* ftWolfTransactor::getInstance() {
     static ftWolfTransactor instance;
     return &instance;
 }
-#pragma pool_data reset
 
 // The Phantasm afterimage: it starts with the situation and facing of the fighter and a flag that tells it whether an earlier
 // afterimage already ran (the work int 0x20000003 counts them).
@@ -357,91 +372,6 @@ bool ftWolf::notifyEventCollisionReflectorCheck() {
     return Fighter::notifyEventCollisionReflectorCheck();
 }
 
-// ---- the article holders --------------------------------------------------------------------------------------------
-// Articles borrow the owner's kind record and heap while their constructors run.
-// The data lookup receives a separate snapshot of the owner's fighter kind.
-#include <ft/builder/ft_builder_article.h>
-
-struct ftWolfArticleKind : wnArticleKindInfo {
-    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
-    ftWolfArticleKind() {
-        kind = 0;
-        subKind = Fighter_Wolf;
-    }
-};
-
-// The data blocks of the articles come from the common data accessor of sora_melee (the numbers of its getters are their
-// order in the module; only declared here).
-// BYTES: the link map names these ftCommonDataAccesser::getWeaponData51/56/57, but sora_melee's
-// ft_common_data_accesser.cpp still defines them under these fn_27_ names; renaming must happen there first.
-extern "C" void* fn_27_1484BC(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
-extern "C" void* fn_27_1486C8(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
-extern "C" void* fn_27_14875C(const ftCommonDataAccesser* accesser, s32 subKind, bool* resourceGroup);
-
-// Keep explicit holder bodies where the pool calls them out of line.
-FT_DEFINE_ARTICLE_HOLDER(inline, wnWolfBlaster, wnWolfBlasterData, 0, ftWolfArticleKind, fn_27_1486C8)
-FT_DEFINE_ARTICLE_HOLDER(, wnWolfBlasterBullet, wnWolfBlasterBulletData, 1, ftWolfArticleKind, fn_27_14875C)
-FT_DEFINE_ARTICLE_HOLDER_MEMBER(, wnWolfIllusion, const wnWolfIllusionData, 2, ftWolfArticleKind, getWeaponData<wnWolfIllusionData>)
-FT_DEFINE_ARTICLE_HOLDER(inline, wnFoxLandMaster, wnFoxLandMasterData, 3, ftWolfArticleKind, fn_27_1484BC)
-
-// ---- the articles of Wolf and their mediator -----------------------------------------------------------------------
-
-// The native ownership chain calls these destructors out of line.
-#pragma dont_inline on
-template <class T, class KindInfo, class Id>
-wnInstanceHolder<T, KindInfo, Id>::~wnInstanceHolder() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfBlaster, 1, wnInstanceHolder, soIntToType<0> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfBlasterBullet, 5, wnInstanceHolder, soIntToType<1> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfBlasterBullet, 4, wnInstanceHolder, soIntToType<1> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfBlasterBullet, 3, wnInstanceHolder, soIntToType<1> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfBlasterBullet, 2, wnInstanceHolder, soIntToType<1> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfBlasterBullet, 1, wnInstanceHolder, soIntToType<1> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfIllusion, 2, wnInstanceHolder, soIntToType<2> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnWolfIllusion, 1, wnInstanceHolder, soIntToType<2> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-inline soInstancePoolSub<soInstancePoolInfo<wnFoxLandMaster, 1, wnInstanceHolder, soIntToType<3> >, ftWolfArticleKindInfo>::~soInstancePoolSub() { }
-template wnInstanceHolder<wnWolfBlaster, ftWolfArticleKindInfo, soIntToType<0> >::~wnInstanceHolder();
-template wnInstanceHolder<wnWolfBlasterBullet, ftWolfArticleKindInfo, soIntToType<1> >::~wnInstanceHolder();
-template wnInstanceHolder<wnWolfIllusion, ftWolfArticleKindInfo, soIntToType<2> >::~wnInstanceHolder();
-template wnInstanceHolder<wnFoxLandMaster, ftWolfArticleKindInfo, soIntToType<3> >::~wnInstanceHolder();
-template wnInstanceHolder<wnWolfBlasterBullet, ftWolfArticleKindInfo, soIntToType<1> >::wnInstanceHolder(soModuleAccesser*);
-template wnInstanceHolder<wnWolfIllusion, ftWolfArticleKindInfo, soIntToType<2> >::wnInstanceHolder(soModuleAccesser*);
-template <class Mediator>
-wnSelectedArticleMediator<Mediator>::~wnSelectedArticleMediator() { }
-template <class Mediator, int N>
-wnArticleManageModuleBuilder<Mediator, N>::~wnArticleManageModuleBuilder() { }
-template <class Mediator, int N>
-wnArticleManageModuleBuilder<Mediator, N>::wnArticleManageModuleBuilder(soModuleAccesser* acc) :
-    m_articles(0), m_observers(N, 0), m_mediator(acc), m_module(acc, &m_articles, m_mediator.getMediator(), &m_observers) { }
-template wnSelectedArticleMediator<ftWolfArticleMediator>::~wnSelectedArticleMediator();
-template wnArticleManageModuleBuilder<ftWolfArticleMediator, 5>::~wnArticleManageModuleBuilder();
-template wnArticleManageModuleBuilder<ftWolfArticleMediator, 5>::wnArticleManageModuleBuilder(soModuleAccesser*);
-ftWolfArticleMediator::~soArticleMediatorImpl() { }
-// The article destructors call these builder teardowns out of line.
-template <class BC>
-soAnimCmdControlUnitBuilder<BC>::~soAnimCmdControlUnitBuilder() { }
-template soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<3, 2, 3, 0, 0, 1, 0, 8> >::~soAnimCmdControlUnitBuilder();
-template soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<2, 2, 3, 0, 0, 1, 0, 8> >::~soAnimCmdControlUnitBuilder();
-template soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<1, 2, 3, 0, 0, 1, 0, 8> >::~soAnimCmdControlUnitBuilder();
-template soAnimCmdControlUnitBuilder<soAnimCmdControlUnitBuildConfig<0, 1, 1, 0, 0, 0, 0, 8> >::~soAnimCmdControlUnitBuilder();
-template <class BC>
-soAnimCmdControlUnitBuilderUniq<BC>::~soAnimCmdControlUnitBuilderUniq() { }
-template soAnimCmdControlUnitBuilderUniq<soAnimCmdControlUnitBuildConfigUniq<4, 8> >::~soAnimCmdControlUnitBuilderUniq();
-template <class BC>
-soStopModuleBuilder<BC>::~soStopModuleBuilder() { }
-template soStopModuleBuilder<soStopModuleBuildConfig<soStopModuleImpl> >::~soStopModuleBuilder();
-template <s32 Kind, typename T>
-soReflectModuleBuilder<soReflectModuleBuildConfig<Kind, T> >::~soReflectModuleBuilder() { }
-template soReflectModuleBuilder<soReflectModuleBuildConfig<0, soReflectModuleImpl> >::~soReflectModuleBuilder();
-template <class T>
-soEffectModuleBuilder<wnEffectModuleBuildConfig<1, 1, 0, 1, -1, T> >::~soEffectModuleBuilder() { }
-template soEffectModuleBuilder<wnEffectModuleBuildConfig<1, 1, 0, 1, -1, soEffectModuleImpl> >::~soEffectModuleBuilder();
-__declspec(weak) soKineticEnergyRotNormal::~soKineticEnergyRotNormal() { }
-#pragma dont_inline off
-ftKineticEnergyController::~ftKineticEnergyController() { }
-
-__declspec(weak) s32 ftWolfArticleMediator::getMediateNum() { return 4; }
-void ftWolfArticleMediator::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }
-
 // ---- the article mediator -------------------------------------------------------------------------------------------
 // Slots: 0 blaster, 1 blaster bullet, 2 Phantasm afterimage, 3 Landmaster (the rest are unused).
 
@@ -478,74 +408,9 @@ template <> struct ftWolfArticleActivator<wnFoxLandMaster> {
     static bool activate(wnFoxLandMaster* weapon, soModuleAccesser* acc) { return ftWolf::activeArticle2(weapon, acc); }
 };
 
-void ftWolfArticleMediator::deactivate() {
-    for (s32 i = 0; i < 1; ++i) {
-        wnWolfBlaster* weapon = FT_WOLF_POOL_BLASTER.getInstanceAt(i);
-        if (!static_cast<soArticle&>(*weapon).setDeactivateDescendant()) {
-            return;
-        }
-    }
-    for (s32 i = 0; i < 5; ++i) {
-        wnWolfBlasterBullet* weapon = FT_WOLF_POOL_BULLET.getInstanceAt(i);
-        if (!static_cast<soArticle&>(*weapon).setDeactivateDescendant()) {
-            return;
-        }
-    }
-    for (s32 i = 0; i < 2; ++i) {
-        wnWolfIllusion* weapon = FT_WOLF_POOL_ILLUSION.getInstanceAt(i);
-        if (!static_cast<soArticle&>(*weapon).setDeactivateDescendant()) {
-            return;
-        }
-    }
-    for (s32 i = 0; i < 1; ++i) {
-        wnFoxLandMaster* weapon = FT_WOLF_POOL_LAND_MASTER.getInstanceAt(i);
-        if (!static_cast<soArticle&>(*weapon).setDeactivateDescendant()) {
-            return;
-        }
-    }
-}
-
-s32 ftWolfArticleMediator::getGenerateMaxNum(s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotGenerateMaxNum(1, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotGenerateMaxNum(5, WN_ARTICLE_SLOT_TAGS);
-    case 2: return wnArticleSlotGenerateMaxNum(2, WN_ARTICLE_SLOT_TAGS);
-    case 3: return wnArticleSlotGenerateMaxNum(1, WN_ARTICLE_SLOT_TAGS);
-    FT_WOLF_UNUSED_SLOTS(0)
-    default: return 0;
-    }
-}
-
-// The counter is a plain aggregate here; the original counts with a functor whose methods MWCC inlines.
-struct ftWolfActiveCounter {
-    bool (*m_isActive)(soArticle*);
-    s32 m_activeNum;
-    s32 m_inactiveNum;
-};
-
-s32 ftWolfArticleMediator::getActiveNum(soModuleAccesser*, s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotActiveNum<ftWolfBlasterLevel, ftWolfActiveCounter>(this, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotActiveNum<ftWolfBulletLevel, ftWolfActiveCounter>(this, WN_ARTICLE_SLOT_TAGS);
-    case 2: return wnArticleSlotActiveNum<ftWolfIllusionLevel, ftWolfActiveCounter>(this, WN_ARTICLE_SLOT_TAGS);
-    case 3: return wnArticleSlotActiveNum<ftWolfLandMasterLevel, ftWolfActiveCounter>(this, WN_ARTICLE_SLOT_TAGS);
-    FT_WOLF_UNUSED_SLOTS(0)
-    default: return 0;
-    }
-}
-
-bool ftWolfArticleMediator::isGeneratable(soModuleAccesser*, s32 articleId) {
-    switch (articleId) {
-    case 0: return wnArticleSlotIsGeneratable<ftWolfBlasterLevel >(this, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotIsGeneratable<ftWolfBulletLevel >(this, WN_ARTICLE_SLOT_TAGS);
-    case 2: return wnArticleSlotIsGeneratable<ftWolfIllusionLevel >(this, WN_ARTICLE_SLOT_TAGS);
-    case 3: return wnArticleSlotIsGeneratable<ftWolfLandMasterLevel >(this, WN_ARTICLE_SLOT_TAGS);
-    FT_WOLF_UNUSED_SLOTS(false)
-    default: return false;
-    }
-}
-
-soArticle* ftWolfArticleMediator::generate(s32 articleId, soModuleAccesser* acc) {
+// Defined in the order of the original code.
+template <class AssignmentList, class KindInfo, class Extra>
+soArticle* soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::generate(s32 articleId, soModuleAccesser* acc) {
     switch (articleId) {
     case 0: return wnArticleSlotGenerate<ftWolfArticleActivator<wnWolfBlaster> >(static_cast<ftWolfBlasterLevel&>(m_pools), acc, WN_ARTICLE_SLOT_TAGS);
     case 1: return wnArticleSlotGenerate<ftWolfArticleActivator<wnWolfBlasterBullet> >(static_cast<ftWolfBulletLevel&>(m_pools), acc, WN_ARTICLE_SLOT_TAGS);
@@ -556,23 +421,62 @@ soArticle* ftWolfArticleMediator::generate(s32 articleId, soModuleAccesser* acc)
     }
 }
 
+template <class AssignmentList, class KindInfo, class Extra>
+bool soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::isGeneratable(soModuleAccesser*, s32 articleId) {
+    switch (articleId) {
+    case 0: return isGeneratableSlot<ftWolfBlasterLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 1: return isGeneratableSlot<ftWolfBulletLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 2: return isGeneratableSlot<ftWolfIllusionLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 3: return isGeneratableSlot<ftWolfLandMasterLevel>(WN_ARTICLE_SLOT_TAGS);
+    FT_WOLF_UNUSED_SLOTS(false)
+    default: return false;
+    }
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+s32 soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::getActiveNum(soModuleAccesser*, s32 articleId) {
+    switch (articleId) {
+    case 0: return getActiveNumSlot<ftWolfBlasterLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 1: return getActiveNumSlot<ftWolfBulletLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 2: return getActiveNumSlot<ftWolfIllusionLevel>(WN_ARTICLE_SLOT_TAGS);
+    case 3: return getActiveNumSlot<ftWolfLandMasterLevel>(WN_ARTICLE_SLOT_TAGS);
+    FT_WOLF_UNUSED_SLOTS(0)
+    default: return 0;
+    }
+}
+
+template <class AssignmentList, class KindInfo, class Extra>
+s32 soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::getGenerateMaxNum(s32 articleId) {
+    switch (articleId) {
+    case 0: return wnArticleSlotGenerateMaxNum(1, WN_ARTICLE_SLOT_TAGS);
+    case 1: return wnArticleSlotGenerateMaxNum(5, WN_ARTICLE_SLOT_TAGS);
+    case 2: return wnArticleSlotGenerateMaxNum(2, WN_ARTICLE_SLOT_TAGS);
+    case 3: return wnArticleSlotGenerateMaxNum(1, WN_ARTICLE_SLOT_TAGS);
+    FT_WOLF_UNUSED_SLOTS(0)
+    default: return 0;
+    }
+}
+
 // Shooting only type-checks the article; the unused slots accept anything.
-bool ftWolfArticleMediator::shoot(soModuleAccesser* acc, soArticle* article) {
+template <class AssignmentList, class KindInfo, class Extra>
+bool soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::shoot(soModuleAccesser* acc, soArticle* article) {
     switch (article->getArticleId()) {
-    case 0: return wnArticleSlotShoot<wnWolfBlaster>(article, WN_ARTICLE_SLOT_TAGS);
-    case 1: return wnArticleSlotShoot<wnWolfBlasterBullet>(article, WN_ARTICLE_SLOT_TAGS);
-    case 2: return wnArticleSlotShoot<wnWolfIllusion>(article, WN_ARTICLE_SLOT_TAGS);
-    case 3: return wnArticleSlotShoot<wnFoxLandMaster>(article, WN_ARTICLE_SLOT_TAGS);
+    case 0: return shootSlot<wnWolfBlaster>(article, WN_ARTICLE_SLOT_TAGS);
+    case 1: return shootSlot<wnWolfBlasterBullet>(article, WN_ARTICLE_SLOT_TAGS);
+    case 2: return shootSlot<wnWolfIllusion>(article, WN_ARTICLE_SLOT_TAGS);
+    case 3: return shootSlot<wnFoxLandMaster>(article, WN_ARTICLE_SLOT_TAGS);
     FT_WOLF_UNUSED_SLOTS(true)
     default: return false;
     }
 }
 
+template <class AssignmentList, class KindInfo, class Extra>
+void soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::deactivate() {
+    m_pools.deactivate();
+}
 
-#pragma dont_inline on
-ftVirtualNodeMatrixPool::~ftVirtualNodeMatrixPool() { }
-soParamAccesser::~soParamAccesser() { }
-soResourceIdAccesser::~soResourceIdAccesser() { }
-#pragma dont_inline off
+template <class AssignmentList, class KindInfo, class Extra>
+s32 soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::getMediateNum() { return 4; }
 
-soArticleMediator::~soArticleMediator() { }
+template <class AssignmentList, class KindInfo, class Extra>
+void soArticleMediatorImpl<ftWolfArticleList, AssignmentList, KindInfo, Extra>::setAutoRecycle(bool enabled) { m_autoRecycle = enabled; }

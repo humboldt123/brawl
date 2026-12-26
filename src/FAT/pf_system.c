@@ -24,7 +24,7 @@ void fn_803EBA40(PF_CRITICAL* critical) {
         info.max = 1;
         // HYPOTHESIS: the semaphore storage follows the PF_CRITICAL header.
         info.sem = (struct OSSemaphore*)(critical + 1);
-        critical->resource = fn_803EC2F8(&info);
+        critical->resource = pfk_create_semaphore(&info);
         critical->count = 0;
         critical->owner = 0;
         critical->unk0 = 1;

@@ -7,7 +7,10 @@
 class ftVirtualNodeMatrixPool : public soNullable {
 public:
     ftVirtualNodeMatrixPool(bool isNull) : soNullable(isNull) { }
-#ifdef FT_VIRTUAL_NODE_POOL_INLINE_DTOR
+#ifdef FT_LINK_ORDER
+    // BYTES: FT_LINK_ORDER (opt-in, fighter main units): a weak copy inside the builder's destructor tree, called out of line.
+    virtual ~ftVirtualNodeMatrixPool() __attribute__((never_inline)) { }
+#elif defined(FT_VIRTUAL_NODE_POOL_INLINE_DTOR)
     // sora_melee inlines this empty base into the null pool.
     virtual ~ftVirtualNodeMatrixPool() { }
 #else

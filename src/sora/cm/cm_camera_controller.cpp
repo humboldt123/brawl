@@ -3,6 +3,7 @@
 #include <types.h>
 #include <cm/cm_camera_controller.h>
 #include <cm/cm_controller_adventure.h>
+#include <cm/cm_controller_ai.h>
 #include <cm/cm_controller_menu_pad.h>
 #include <cm/cm_controller_demo.h>
 #include <cm/cm_controller_fig_disp1.h>
@@ -16,7 +17,6 @@
 
 extern "C" void fn_800A6BF0(gfCameraController* controller);
 extern "C" void fn_800A6B78(gfCameraController* controller);
-extern "C" void fn_8009FCF4(gfCameraController* controller, float value);
 
 class cmMenuFixedController : public gfCameraController {
 public:
@@ -49,7 +49,7 @@ void CameraController::changeInput(Kind cameraControllerKind)
     }
     if (flag && (cameraControllerKind == AI || cameraControllerKind == Demo)) {
         if (m_currentControllerKind == Demo || m_currentControllerKind == Tech) {
-            fn_8009FCF4(m_aiController, 10.0f);
+            static_cast<cmAIController*>(m_aiController)->setOffsetCompFrame(10.0f);
         }
     }
 
@@ -252,7 +252,7 @@ void CameraController::startZoomIn(cmSubject* subject, u16 frame, const Vec2f& r
 void CameraController::setDisableZoomStart()
 {
     if (unk188 == 0 && m_currentControllerKind == Demo && m_aiController != nullptr) {
-        fn_8009FCF4(m_aiController, 10.0f);
+        static_cast<cmAIController*>(m_aiController)->setOffsetCompFrame(10.0f);
     }
     ++unk188;
 }
@@ -349,14 +349,14 @@ struct CameraController {
     int unk40;
 };
 
-extern "C" void fn_800A9E58(void*, int, int, int);
+extern "C" void start__16cmTechControllerFP9cmSubjectUsRC5Vec2ff(void*, int, int, int);
 extern "C" void changeInput__16CameraControllerFQ216CameraController4Kind(CameraController*, int);
 extern "C" void* lbl_805A0278;
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
 extern "C" void fn_8009CD94(CameraController* arg0, int a, int b, int c) {
     char* target = *(char**)((char*)lbl_805A0278 + 0x78);
-    fn_800A9E58(target, a, b, c);
+    start__16cmTechControllerFP9cmSubjectUsRC5Vec2ff(target, a, b, c);
     target[0x10] = (char)arg0->unk40;
     changeInput__16CameraControllerFQ216CameraController4Kind(arg0, 0xB);
 }

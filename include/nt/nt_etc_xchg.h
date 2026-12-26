@@ -8,13 +8,21 @@
 
 // The exchange of data through WiiConnect24 (nt_etc_xchg.o in the map of the debug build): it runs its jobs (sending and
 // receiving the mails) on a thread of its own.
-// HYPOTHESIS: the names of the fields follow the constructor and _requestJob. The map also has the thunk
-// @24@processMailData: a second interface (not known) sits at 0x18.
-class nteExchange : public nteWiiConnect24, public gfRunnable {
+class gfCollectionIO;
+
+// The interface that _mail_ReceiveMail hands the data of every mail to. The map has the thunk @24@processMailData, so it
+// is the second interface of nteExchange (at 0x18).
+// HYPOTHESIS: the name of the class and the types of the parameters.
+class nteMailDataHandler {
 public:
-    void* m_unk18;                      // 0x18 the vtable of the interface of processMailData
+    virtual bool processMailData(void* data, u32 size, gfCollectionIO* io) = 0;
+};
+
+// HYPOTHESIS: the names of the fields follow the constructor and _requestJob.
+class nteExchange : public nteWiiConnect24, public gfRunnable, public nteMailDataHandler {
+public:
     gfThread* m_thread;                 // 0x1C the thread of the current job
-    int m_unk20;
+    gfCollectionIO* m_collectionIO;     // 0x20 made by the job that receives the mails
     int m_job;                          // 0x24 what _requestJob was asked to do
     int m_jobArg;                       // 0x28
     u8 m_unk2C[4];
@@ -31,6 +39,7 @@ public:
     nteExchange(Heaps::HeapType heap);
     ~nteExchange();
     virtual void run();
+    virtual bool processMailData(void* data, u32 size, gfCollectionIO* io);
     // Starts a job on the thread; false when the thread of the last job is still running.
     // HYPOTHESIS: the types of the parameters.
     bool _requestJob(int job, int arg);

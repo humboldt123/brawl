@@ -8,6 +8,29 @@
 #include <so/collision/so_collision_shield_part.h>
 #include <types.h>
 
+soCollisionShieldGroup::soCollisionShieldGroup() {
+    unk0 = -1;
+    m_partStart = 0;
+    m_partSize = 0;
+    m_scaleX = 1.0f;
+    m_scaleY = 1.0f;
+    m_scaleZ = 1.0f;
+    m_flags = 0;
+    m_hopAngle = 0.0f;
+    m_attackMul = 1.0f;
+    m_speedMul = 1.0f;
+    m_lifeMul = 0.0f;
+    m_isFront = false;
+    m_isHop = false;
+    m_isTurn = false;
+    m_isNoMBall = false;
+    m_isNoHop = false;
+    unkC = 0.0f;
+    unk8 = 0.0f;
+}
+
+soCollisionLog::~soCollisionLog() { }
+
 soCollisionShieldGroup::~soCollisionShieldGroup() { }
 
 void soCollisionShieldGroup::init() {
@@ -25,6 +48,19 @@ void soCollisionShieldGroup::init() {
     m_isNoHop = false;
     unkC = 0.0f;
     unk8 = 0.0f;
+}
+
+void soCollisionShieldGroup::reset(soCollision* collision, soArray<soCollisionShieldPart>* parts, float posX, float scale, float lr) {
+    m_posX = posX;
+    _94 = scale;
+    m_Lr = lr;
+    if (unk0 != -1) {
+        soCollisionShieldPart* part;
+        for (int i = 0; i < m_partSize; i++) {
+            part = &parts->at(m_partStart + i);
+            part->reset(collision->getCollision(i, unk0));
+        }
+    }
 }
 
 // BYTES: the group data as add reads it. The header's four-bit flag field is four one-bit group flags (front, hop, turn,
@@ -99,6 +135,34 @@ void soCollisionShieldGroup::setReflectorData(const soCollisionReflectorData* da
     m_isNoMBall = data->m_isNoMBall;
 }
 
+// HYPOTHESIS: defined in so_collision.cpp; the front-only groups hand their facing to it.
+void soCollisionSetGroupUnk50(soCollision* collision, float value, u32 groupIndex);
+
+// TODO(nonmatching): one lfs/lwz swap away with float parameters (no frsp). The whole shield module family (activate / update of the
+// interface, the null and the impl class) is declared with doubles and has to change together.
+bool soCollisionShieldGroup::update(soCollision* collision, soArray<soCollisionShieldPart>* parts, soModelModule* model, double posX, double scale, double lr) {
+    m_posX = posX;
+    _94 = scale;
+    m_Lr = lr;
+    if (unk0 != -1) {
+        soCollisionShieldPart* part;
+        bool isUpdate = false;
+        for (int i = 0; i < m_partSize; i++) {
+            part = &parts->at(m_partStart + i);
+            if (part->update(model, collision->getCollision(i, unk0), _94) == true) {
+                isUpdate = true;
+            }
+        }
+        collision->initLog(unk0);
+        collision->updateGroup(m_posX, lr, unk0);
+        if (m_isFront == true) {
+            soCollisionSetGroupUnk50(collision, lr, unk0);
+        }
+        return isUpdate;
+    }
+    return false;
+}
+
 bool soCollisionShieldGroup::isShield(soArray<soCollisionShieldPart>* parts, u32 index) const {
     return parts->at(m_partStart + index).m_isActive != 0;
 }
@@ -113,75 +177,15 @@ void soCollisionShieldGroup::clearAll(soArray<soCollisionShieldPart>* parts) {
     }
 }
 
+Vec3f soCollisionShieldGroup::getCenterPos(soCollision* collision, u32 index) {
+    return collision->getCollision(index, unk0)->getCenterPos();
+}
+
 void soCollisionShieldGroup::setTargetProperty(soArray<soCollisionShieldPart>* parts, u32 property) {
     for (int i = 0; i < m_partSize; i++) {
         parts->at(m_partStart + i).setTargetProperty(property);
     }
 }
-
-soCollisionShieldGroup::soCollisionShieldGroup() {
-    unk0 = -1;
-    m_partStart = 0;
-    m_partSize = 0;
-    m_scaleX = 1.0f;
-    m_scaleY = 1.0f;
-    m_scaleZ = 1.0f;
-    m_flags = 0;
-    m_hopAngle = 0.0f;
-    m_attackMul = 1.0f;
-    m_speedMul = 1.0f;
-    m_lifeMul = 0.0f;
-    m_isFront = false;
-    m_isHop = false;
-    m_isTurn = false;
-    m_isNoMBall = false;
-    m_isNoHop = false;
-    unkC = 0.0f;
-    unk8 = 0.0f;
-}
-
-Vec3f soCollisionShieldGroup::getCenterPos(soCollision* collision, u32 index) {
-    return collision->getCollision(index, unk0)->getCenterPos();
-}
-
-soCollisionLog::~soCollisionLog() { }
-
-// TODO: clean up, give variables real names
-namespace jj_46BB4 {
-struct Self {
-    s32 id;
-    s16 off;
-    s16 cnt;
-    char pad[0x88];
-    float x, y, z;
-};
-
-class Class_3FE0 {
-public:
-    virtual void __dt__37soCollisionShieldEventPresenterShieldFv();
-    virtual void* fn_27_4746C(s32);
-};
-
-extern "C" void* getCollision__11soCollisionCFUlUl(void*, s32, s32);
-extern "C" void reset__21soCollisionShieldPartFP25soCollisionShieldPartUnit(void*, void*);
-
-extern "C" void fn_27_46BB4(Self* self, void* arg1, Class_3FE0* arg2, float x, float y, float z) {
-    self->x = x;
-    self->y = y;
-    self->z = z;
-    if (self->id != -1) {
-        void* p;
-        s32 i = 0;
-        while (i < self->cnt) {
-            p = arg2->fn_27_4746C(self->off + i);
-            void* q = getCollision__11soCollisionCFUlUl(arg1, i, self->id);
-            reset__21soCollisionShieldPartFP25soCollisionShieldPartUnit(p, q);
-            i++;
-        }
-    }
-}
-}
-
 
 void soCollisionShieldGroup::renderDebug(nw4r::math::_MTX34* view, soCollision* collision, soArray<soCollisionShieldPart>* parts) {
     if (unk0 != -1) {
@@ -189,7 +193,7 @@ void soCollisionShieldGroup::renderDebug(nw4r::math::_MTX34* view, soCollision* 
         int i = 0;
         for (; i < m_partSize; i++) {
             part = &parts->at(m_partStart + i);
-            part->debugDisplay((int)view, (soCollisionShieldPartUnit*)collision->getCollision(i, unk0));
+            part->debugDisplay(view, collision->getCollision(i, unk0));
         }
     }
 }

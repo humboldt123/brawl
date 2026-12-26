@@ -1,7 +1,10 @@
 #pragma once
 
 #include <StaticAssert.h>
+#ifndef FT_LINK_ORDER // BYTES: the original defines ftClassInfo before the entry event classes
 #include <ft/ft_entry.h>
+#endif
+#include <ft/ft_kind.h>
 #include <so/so_null.h>
 #include <sr/sr_common.h>
 #include <types.h>

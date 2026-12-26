@@ -1,3 +1,5 @@
+#define NT_SHARED_SYNC_LAYOUT
+#define MU_NAME_CPP // BYTES: the null m_next of the return status callback base
 #include <revolution/OS/OSMutex.h>
 #include <nt/nt_offline.h>
 #include <mu/wifi/mu_wifi_interface.h>
@@ -8,15 +10,11 @@
 #include <nt/nt_report.h>
 #include <nt/nt_send.h>
 #include <nt/nt_tr.h>
+#include <gf/gf_callback.h>
+#include <gf/gf_shutdown_manager.h>
+#include <gf/gf_system_callback.h>
+#include <string.h>
 #include <types.h>
-
-// HYPOTHESIS: untyped placeholders for the zero-initialized .bss of this unit, sizes and order from the original layout.
-unsigned char lbl_8049EBD0[0x10] __attribute__((aligned(8))) = { 0 };
-// HYPOTHESIS: untyped placeholders for the zero-initialized .sbss of this unit, sizes and order from the original layout.
-unsigned char lbl_805A03B0[0x4] __attribute__((aligned(4))) = { 0 };
-unsigned char lbl_805A03B4[0x1] __attribute__((aligned(4))) = { 0 };
-unsigned char lbl_805A03B8[0x8] __attribute__((aligned(4))) = { 0 };
-unsigned char lbl_805A03C0[0x8] __attribute__((aligned(4))) = { 0 };
 
 extern const char lbl_8045F3E0[];
 extern const char lbl_8045F280[];
@@ -24,16 +22,153 @@ extern const char lbl_8045F490[];
 extern u8 lbl_805A0414;
 extern NtMatching* lbl_805A0434;
 extern u8 lbl_805A03E4;
+extern u16 lbl_805A040A;
+// The constructor and create of NtMatching, by symbol name until include/nt/nt_match.h (in an open pull request) can declare them.
+extern "C" void* __ct__10NtMatchingFv(void* matching);
+extern "C" void create__10NtMatchingFb(NtMatching* matching, bool restart);
+extern "C" void decodeCmd__4NtTrFUcPUcl(u8 aid, u8* buffer, s32 size); // NtTr::decodeCmd; include/nt/nt_tr.h is in the same pull request
+
+// Starts the end of the network when the game resets.
+class ntResetCallback : public gfCallBack {
+public:
+    virtual void userProc() {
+        Network* network = &g_Network;
+        if (network != NULL) {
+            if (gUnk805a03d8 == 0) {
+                network->unk14 = 2;
+                return;
+            }
+            network->unk14 = 0;
+            if (ipSwitch::getInstance()->m_source != 1) {
+                network->unk18 = 1;
+                return;
+            }
+            network->unk18 = 30;
+            NtShared::ntRequestExit(network->unk34, 0x65);
+        }
+    }
+    virtual ~ntResetCallback() { }
+};
+
+// Tells the shutdown manager when the network has ended.
+class ntReturnStatusCallback : public gfReturnStatusCallback {
+public:
+    virtual bool returnStatus() const {
+        Network* network = &g_Network;
+        if (network == NULL) {
+            return true;
+        }
+        if (!NtBase::isMatchStatusOnline()) {
+            return true;
+        }
+        switch (network->unk14) {
+        case 0:
+            if (ipSwitch::getInstance()->m_source == 1) {
+                if (--network->unk18 > 0) {
+                    return false;
+                }
+            }
+            netReport(lbl_8045F490);
+            network->disconnectAll(false);
+            network->unk14 = 1;
+            network->unk18 = 3;
+        case 1:
+            if (--network->unk18 > 0) {
+                return false;
+            }
+            network->unk14 = 2;
+        }
+        return true;
+    }
+};
+
+class ntShutdown : public gfReturnStatusCallback {
+public:
+    virtual bool returnStatus() const;
+};
+
+Network* lbl_805A03B0;
+bool s_isShutdownRegistered; // HYPOTHESIS: name; the two callbacks are registered once
+Network g_Network;
+ntResetCallback s_resetCallback;
+ntReturnStatusCallback s_returnStatusCallback;
 
 Network::~Network() {
 }
 
-bool ntShutdown::returnStatus() {
-    netReport(lbl_8045F3E0);
-    return true;
+static inline NtMatching* newMatching() {
+    void* matching = operator new(0x3558, Heaps::Network);
+    if (matching != NULL) {
+        matching = __ct__10NtMatchingFv(matching);
+    }
+    return static_cast<NtMatching*>(matching);
 }
 
-ntResetCallback::~ntResetCallback() {
+// HYPOTHESIS: a 32-character key and its end.
+static inline void setMatchingKey(NtMatching* matching, const char* key) {
+    matching->_pad33CF[0x20] = 0;
+    matching->_pad33CF[0] = 0;
+    strncpy(reinterpret_cast<char*>(matching->_pad33CF), key, 0x20);
+}
+
+void Network::create(bool restart) {
+    NtBase::clearWork();
+    if (m_userData == NULL) {
+        m_report = new (Heaps::Network) NtReport;
+        m_report->createWork();
+        if (!s_isShutdownRegistered) {
+            s_isShutdownRegistered = true;
+            g_gfShutdownManager.unk4.add(&s_resetCallback);
+            g_gfShutdownManager.unk8.add(&s_returnStatusCallback);
+            unk18 = 0;
+        }
+    }
+    lbl_805A03B0 = &g_Network;
+    m_restart = false;
+    if (gUnk805a03d8 != 0) {
+        netReport("Network env already created\n");
+        return;
+    }
+    m_matching = newMatching();
+    create__10NtMatchingFb(m_matching, restart);
+    m_shared = new (Heaps::Network) NtShared;
+    m_shared->create(lbl_805A040A);
+    m_tr = new (Heaps::Network) NtTr;
+    m_tr->create();
+    m_shared->m_unk4 = decodeCmd__4NtTrFUcPUcl;
+    setMatchingKey(lbl_805A0434, "SbxDef7C26 ");
+    resetMatching();
+    gUnk805a03d8 = 2;
+}
+
+void Network::resetMatching() {
+    if (gUnk805a03d8 != 3) {
+        netReport("ネットワーク状態がオンラインではありません\n");
+        return;
+    }
+    g_NtSend->clearSendBuffer();
+    m_matching->resetWork();
+    m_tr->init(false);
+    m_shared->init();
+}
+
+int Network::startMatching(int mode, int maxNodes, int minNodes) {
+    if (gUnk805a03d8 != 3) {
+        netReport(lbl_8045F280, gUnk805a03d8);
+        return 0;
+    }
+    unk1C = mode;
+    unk20 = maxNodes;
+    unk24 = minNodes;
+    resetMatching();
+    lbl_805A0434->startMatching(mode, maxNodes, minNodes);
+    gUnk805a03d8 = 4;
+    return 1;
+}
+
+bool ntShutdown::returnStatus() const {
+    netReport(lbl_8045F3E0);
+    return true;
 }
 
 bool Network::retryMatching(int arg1, int arg2) {
@@ -53,34 +188,6 @@ bool Network::retryMatching(int arg1, int arg2) {
     return true;
 }
 
-bool ntReturnStatusCallback::returnStatus() {
-    Network* network = &g_Network;
-    if (network == 0) {
-        return true;
-    }
-    if (!NtBase::isMatchStatusOnline()) {
-        return true;
-    }
-    switch (network->unk14) {
-    case 0:
-        if (ipSwitch::getInstance()->m_source == 1) {
-            if (--network->unk18 > 0) {
-                return false;
-            }
-        }
-        netReport(lbl_8045F490);
-        network->disconnectAll(false);
-        network->unk14 = 1;
-        network->unk18 = 3;
-    case 1:
-        if (--network->unk18 > 0) {
-            return false;
-        }
-        network->unk14 = 2;
-    }
-    return true;
-}
-
 void Network::alarmCallback(Network* network) {
     if (gUnk805a03d8 != 0 && lbl_805A03E4 == 1) {
         OSResumeThread(&lbl_805A0434->unkA0);
@@ -91,88 +198,6 @@ void Network::shutdown() {
     netReport("Network::shutdown\n");
     gUnk805a03d8 = 7;
     m_matching->shutdown();
-}
-
-// TODO: clean up, give variables real names
-namespace jj_801466AC {
-
-extern "C" char lbl_8045F204[];
-
-extern "C" void fn_8013DDEC(void*);
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_801466AC(void* self) {
-    if (gUnk805a03d8 != 3) {
-        netReport(lbl_8045F204);
-        return;
-    }
-    g_NtSend->clearSendBuffer();
-    static_cast<NtMatching*>(*(void**)((char*)self + 0x30))->resetWork();
-    static_cast<NtTr*>(*(void**)((char*)self + 0x38))->init(false);
-    fn_8013DDEC(*(void**)((char*)self + 0x34));
-}
-}
-
-namespace jj_80146DC4 {
-extern "C" {
-void* getInstance__8ipSwitchFv(void);
-int fn_8013E380(void* p, unsigned int v);
-extern "C" int gUnk805a03d8;
-extern "C" char g_Network[];
-}
-
-// TODO: clean up, give variables real names
-extern "C" void fn_80146DC4(void) {
-    int* net = (int*)g_Network;
-    if (net != 0) {
-        if (gUnk805a03d8 == 0) {
-            net[0x14 / 4] = 2;
-            return;
-        }
-        net[0x14 / 4] = 0;
-        if (*(int*)getInstance__8ipSwitchFv() != 1) {
-            net[0x18 / 4] = 1;
-            return;
-        }
-        net[0x18 / 4] = 0x1E;
-        fn_8013E380((void*)net[0x34 / 4], 0x65);
-    }
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_80146718 {
-extern "C" {
-    void netReport__FPCce(const char*, ...);
-    void clearSendBuffer__6NtSendFv(void* self);
-    void fn_8013DDEC(void* arg0);
-
-    extern "C" int gUnk805a03d8;
-    extern "C" void* g_NtSend;
-    extern "C" char lbl_8045F280[];
-    extern "C" char lbl_8045F204[];
-
-    int fn_80146718(void* arg0, int arg1, int arg2, int arg3) {
-        if (gUnk805a03d8 != 3) {
-            netReport__FPCce(lbl_8045F280, gUnk805a03d8);
-            return 0;
-        }
-        *(int*)((char*)arg0 + 0x1C) = arg1;
-        *(int*)((char*)arg0 + 0x20) = arg2;
-        *(int*)((char*)arg0 + 0x24) = arg3;
-        if (gUnk805a03d8 != 3) {
-            netReport__FPCce(lbl_8045F204);
-        } else {
-            clearSendBuffer__6NtSendFv(g_NtSend);
-            static_cast<NtMatching*>(*(void**)((char*)arg0 + 0x30))->resetWork();
-            static_cast<NtTr*>(*(void**)((char*)arg0 + 0x38))->init(false);
-            fn_8013DDEC(*(void**)((char*)arg0 + 0x34));
-        }
-        lbl_805A0434->startMatching(arg1, arg2, arg3);
-        gUnk805a03d8 = 4;
-        return 1;
-    }
-}
 }
 
 namespace jj_80146574 {

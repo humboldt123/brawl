@@ -67,13 +67,15 @@ public:
     union {
         char unk168[36];
         struct {
-            char unk168Pad[0x1C];
+            char unk168Pad[0x18];
+            float m_rangeScale; // 0x180 HYPOTHESIS: how much cmCameraParam::getViewRangeNormal let the subject ranges grow
             float unk184;
             int unk188;
         };
     };
     float unk18C; // HYPOTHESIS: reset to 0 by the stage camera range setup (st_fzero)
-    char unk190[20];
+    float m_zoomRotLimit; // 0x190 HYPOTHESIS: the largest tilt of the zoom camera (cmTechController::start clamps to it)
+    char unk194[16];
 
     virtual void processCamera();
     virtual void processDebug();

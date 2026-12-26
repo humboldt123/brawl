@@ -17,10 +17,3 @@ public:
     virtual void execStatus(soModuleAccesser* moduleAccesser);
     virtual void setTurn(soModuleAccesser* moduleAccesser);
 };
-
-class ftWolfStatusUniqProcessReflectorImpl : public ftFoxStatusUniqProcessReflector {
-public:
-    ftWolfStatusUniqProcessReflectorImpl();
-    virtual ~ftWolfStatusUniqProcessReflectorImpl();
-    virtual void setTurn(soModuleAccesser* moduleAccesser);
-};

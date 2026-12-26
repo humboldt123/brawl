@@ -354,8 +354,8 @@ extern "C" u8 lbl_805A0414;
         }                                                                       \
     } while (0)
 
-extern "C" int fn_80146718(void* network, int type, int maxNodes, int extra);
-extern "C" void fn_801466AC(void* network);
+extern "C" int startMatching__7NetworkFiii(void* network, int type, int maxNodes, int extra);
+extern "C" void resetMatching__7NetworkFv(void* network);
 
 // HYPOTHESIS: the mode flags of the task (unkFC9): bit 7 comes from the mode table, bit 3 too.
 struct MuWifiModeFlags {
@@ -2416,7 +2416,7 @@ extern "C" bool fn_800CCF30(muWifiInterfaceTask* self, int maxNodes, int mode, i
         NtMatching::setErrorStatus(0xD);
         return true;
     } else {
-        fn_801466AC(network);
+        resetMatching__7NetworkFv(network);
         fn_800CF22C(self);
         u8 myAid = Network::getMyAID();
         if (myAid == 0xFF) {
@@ -2468,18 +2468,18 @@ extern "C" bool fn_800CCF30(muWifiInterfaceTask* self, int maxNodes, int mode, i
             memset(self->m_aidInfos[muWifiGetMyAIDClamped()].m_shortComment, 0, 0xA0);
         }
         if (type == 1) {
-            fn_80146718(network, type, maxNodes, -1);
+            startMatching__7NetworkFiii(network, type, maxNodes, -1);
             rule = entry->hostStatus;
             self->unkFCC_b24 = 1;
         } else if (type == 2) {
-            fn_80146718(network, type, maxNodes, -1);
+            startMatching__7NetworkFiii(network, type, maxNodes, -1);
             rule = entry->hostStatus;
             self->unkFCA_b5 = 1;
             self->unkFCC_b24 = 4;
         } else if (type == 3) {
             netReport("クライアントとしてindex%dとマッチングを開始しました\n", extra);
             self->unkFD8 = extra;
-            fn_80146718(network, type, maxNodes, extra);
+            startMatching__7NetworkFiii(network, type, maxNodes, extra);
             rule = entry->clientStatus;
             self->unkFCC_b24 = 1;
             own->unk38Slots[0].unk0_b24 = 0;

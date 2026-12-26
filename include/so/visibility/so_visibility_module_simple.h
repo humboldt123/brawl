@@ -29,7 +29,7 @@ public:
     virtual void hideAll() = 0;
     virtual void setWhole(SO_VISIBILITY_WHOLE_ARG) = 0;
     virtual u8 getWhole() = 0;
-    virtual bool isVisible() = 0;
+    virtual bool isVisible() const = 0;
     virtual int get(u32) = 0;
 };
 
@@ -51,7 +51,7 @@ public:
     virtual void hideAll();
     virtual void setWhole(SO_VISIBILITY_WHOLE_ARG);
     virtual u8 getWhole();
-    virtual bool isVisible();
+    virtual bool isVisible() const;
     virtual int get(u32);
 
     virtual bool isObserv(char unk1);

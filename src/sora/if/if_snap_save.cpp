@@ -1215,3 +1215,115 @@ extern "C" int fn_800F227C(void* self, char* out, int value, int flag) {
 }
 }
 
+// The message line of the panel of each media.
+static const u8 s_mediaMsgTbl[2] = { 2, 1 };
+
+static inline void playMenuSE(int id) {
+    g_sndSystem->playSE((SndID)id, -1, 0, 0, -1);
+}
+
+// HYPOTHESIS: inline functions in the original (both step functions below have a copy of them).
+static inline bool isMediaEnough(IfSnapSaveTask* task, const IfSnapSaveMedia& media) {
+    u32 blocks = (task->m_section.getSize() + 0x1FFFF) / 0x20000;
+    bool enough = false;
+    if (media.m_status == 1 && media.m_free >= blocks) {
+        enough = true;
+    }
+    return enough;
+}
+
+// Shows the state of a media: the mark of a media that can not be used and the text of its free size.
+static inline void updateMediaPanel(IfSnapSaveTask* task, int index) {
+    IfSnapSaveMedia media = task->m_media[index];
+    u32 blocks = (task->m_section.getSize() + 0x1FFFF) / 0x20000;
+    bool enough = false;
+    if (media.m_status == 1 && media.m_free >= blocks) {
+        enough = true;
+    }
+    nw4r::g3d::ScnGroup* expand = task->m_expand;
+    MuObject* obj = task->m_objects[s_errorTbl[index].m_objIndex];
+    int disabled = !enough;
+    expand->Remove(obj->m_sceneModel);
+    if (disabled) {
+        PushBack__Q34nw4r3g3d12ScnMdlExpandFPQ34nw4r3g3d6ScnObjPCc(expand, obj->m_sceneModel, s_errorTbl[index].m_nodeName);
+        obj->setFrameVisible(disabled == 1 ? 0.0f : 1.0f);
+    }
+    if (media.m_status != 0) {
+        task->printMediaStatus(s_mediaMsgTbl[index], index, media.m_status, media.m_free);
+    } else {
+        task->m_msg->printf(s_mediaMsgTbl[index], "");
+    }
+}
+
+s32 IfSnapSaveTask::photoStepSelectMediaMain(IfSnapSaveTask* task) {
+    int i;
+    int cursor = 5;
+    if (task->unk68 == 1) {
+        cursor = 0;
+    }
+    for (i = 0; i < 2; i++) {
+        updateMediaPanel(task, i);
+    }
+    jj_800F2AEC::PadCopy pad(*(jj_800F2AEC::PadCopy*)&jj_800F2AEC::getRaw());
+    int direction = jj_800F2AEC::getDirection();
+    if (direction == 3 && task->unk68 == 1) {
+        playMenuSE(0);
+        cursor = 5;
+        task->unk68 = 0;
+    }
+    if (direction == 4 && task->unk68 == 0) {
+        playMenuSE(0);
+        cursor = 0;
+        task->unk68 = 1;
+    }
+    task->mediaCursorStateInit(cursor);
+    if ((pad.words[3] & GF_PAD_BUTTON_BIT_A) && task->m_media[task->unk68].m_status != 0) {
+        if (isMediaEnough(task, task->m_media[task->unk68])) {
+            playMenuSE(1);
+            return 7;
+        }
+        playMenuSE(3);
+        return 6;
+    }
+    if (pad.words[3] & GF_PAD_BUTTON_BIT_B) {
+        playMenuSE(2);
+        task->m_result = 2;
+        return 11;
+    }
+    return task->m_step;
+}
+
+s32 IfSnapSaveTask::photoStepConfirmMain(IfSnapSaveTask* task) {
+    int media = task->unk68;
+    updateMediaPanel(task, media);
+    jj_800F2AEC::PadCopy pad(*(jj_800F2AEC::PadCopy*)&jj_800F2AEC::getRaw());
+    int direction = jj_800F2AEC::getDirection();
+    if (direction == 3 && task->m_stepWork.m_flag) {
+        playMenuSE(0);
+        task->m_stepWork.m_flag = false;
+        task->m_objects[2]->setFrameNode(1.0f);
+    }
+    if (direction == 4 && !task->m_stepWork.m_flag) {
+        playMenuSE(0);
+        task->m_stepWork.m_flag = true;
+        task->m_objects[2]->setFrameNode(0.0f);
+    }
+    if (pad.words[3] & GF_PAD_BUTTON_BIT_A) {
+        int step;
+        if (task->m_stepWork.m_flag) {
+            playMenuSE(1);
+            step = 9;
+        } else {
+            playMenuSE(2);
+            step = 5;
+        }
+        task->m_scnGroup->Remove(task->m_objects[2]->m_sceneModel);
+        return step;
+    }
+    if (pad.words[3] & GF_PAD_BUTTON_BIT_B) {
+        playMenuSE(2);
+        task->m_scnGroup->Remove(task->m_objects[2]->m_sceneModel);
+        return 5;
+    }
+    return task->m_step;
+}

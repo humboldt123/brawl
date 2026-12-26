@@ -287,36 +287,127 @@ MTX34* MTX34RotAxisFIdx(MTX34* pMtx, const VEC3* pAxis, f32 fidx) {
     return pMtx;
 }
 
-// The native routine evaluates this Euler formula with paired fused operations.
-// This scalar draft still needs the native rounding and instruction scheduling.
-MTX34* MTX34RotXYZFIdx(MTX34* pMtx, f32 fx, f32 fy, f32 fz) {
-    f32 sx, cx;
-    SinCosFIdx(&sx, &cx, fx);
-    f32 sy, cy;
-    SinCosFIdx(&sy, &cy, fy);
-    f32 sz, cz;
-    SinCosFIdx(&sz, &cz, fz);
+// Shared with the scalar functions in math_triangular.cpp: sine, cosine and their slopes for each of 256 steps.
+struct SinCosSample {
+    f32 sin_val;   // at 0x0
+    f32 cos_val;   // at 0x4
+    f32 sin_delta; // at 0x8
+    f32 cos_delta; // at 0xC
+};
+extern const SinCosSample sSinCosTbl[];
 
-    pMtx->_20 = -sy;
-    pMtx->_00 = cz * cy;
-    pMtx->_10 = sz * cy;
-    pMtx->_21 = cy * sx;
-    pMtx->_22 = cy * cx;
+static const f32 scWrap[2] = {65536.0f, 65536.0f};
 
-    f32 cx_sz = cx * sz;
-    f32 sx_cz = sx * cz;
-    pMtx->_01 = sx_cz * sy - cx_sz;
-    pMtx->_12 = cx_sz * sy - sx_cz;
+// Z * Y * X rotation. The three angles are looked up together in paired lanes, like SinCosFIdx does for one:
+// wrap |angle| to 65536, split it into a table index and a fraction (through the integer quantizer), interpolate,
+// and negate the sine of a negative angle.
+MTX34* MTX34RotXYZFIdx(register MTX34* pMtx, register f32 fx, register f32 fy, register f32 fz) {
+    f32 quantized[2];
+    register f32* pQuantized = quantized;
+    register const SinCosSample* table = sSinCosTbl;
+    register const f32* pWrap = scWrap;
+    register const SinCosSample* sample;
+    register const SinCosSample* sampleY;
+    register u32 index;
+    // The first three hold the wrap value, its negative and zero until the results replace them.
+    register f32 scX, scY, scZ;
+    register f32 absXY, absZ, xy, frac, slope, negated;
 
-    f32 sx_sz = sx * sz;
-    f32 cx_cz = cx * cz;
-    pMtx->_02 = cx_cz * sy + sx_sz;
-    pMtx->_11 = sx_sz * sy + cx_cz;
-
-    pMtx->_03 = 0.0f;
-    pMtx->_13 = 0.0f;
-    pMtx->_23 = 0.0f;
-
+    // BYTES: volatile, so that the block keeps its instruction order as in the original.
+    ASM_VOLATILE (
+        psq_lx     scX, 0, pWrap, 0, 0
+        ps_merge00 xy, fx, fy
+        ps_merge00 scX, scX, scX
+        ps_abs     absXY, xy
+        ps_neg     scY, scX
+        ps_sub     scZ, scX, scX
+        ps_cmpu0   cr0, absXY, scX
+        ble        wrapped_x
+    wrap_x:
+        ps_sum0    absXY, absXY, absXY, scY
+        ps_cmpu0   cr0, absXY, scX
+        bgt        wrap_x
+    wrapped_x:
+        ps_cmpu1   cr0, absXY, scX
+        ble        wrapped_y
+        ps_merge10 absXY, absXY, absXY
+    wrap_y:
+        ps_sum0    absXY, absXY, absXY, scY
+        ps_cmpu0   cr0, absXY, scX
+        bgt        wrap_y
+        ps_merge10 absXY, absXY, absXY
+    wrapped_y:
+        psq_st     absXY, 0(pQuantized), 0, 3
+        psq_l      frac, 0(pQuantized), 0, 3
+        fabs       absZ, fz
+        lwz        index, 0(pQuantized)
+        fcmpu      cr0, absZ, scX
+        ble        wrapped_z
+    wrap_z:
+        fsubs      absZ, absZ, scX
+        fcmpu      cr0, absZ, scX
+        bgt        wrap_z
+    wrapped_z:
+        psq_st     absZ, 0(pQuantized), 1, 3
+        rlwinm     sample, index, 20, 20, 27
+        add        sample, table, sample
+        ps_sub     frac, absXY, frac
+        psq_l      absXY, 0(sample), 0, 0
+        rlwinm     sampleY, index, 4, 20, 27
+        psq_l      slope, 8(sample), 0, 0
+        ps_cmpu0   cr0, xy, scZ
+        add        sampleY, table, sampleY
+        ps_madds0  scX, slope, frac, absXY
+        psq_l      absXY, 0(sampleY), 0, 0
+        psq_l      slope, 8(sampleY), 0, 0
+        lhz        index, 0(pQuantized)
+        bge        positive_x
+        ps_neg     negated, scX
+        ps_merge01 scX, negated, scX
+    positive_x:
+        ps_madds1  scY, slope, frac, absXY
+        psq_l      frac, 0(pQuantized), 1, 3
+        rlwinm     index, index, 4, 20, 27
+        ps_cmpu1   cr0, xy, scZ
+        add        sample, table, index
+        fsubs      frac, absZ, frac
+        psq_l      absXY, 0(sample), 0, 0
+        psq_l      slope, 8(sample), 0, 0
+        bge        positive_y
+        ps_neg     negated, scY
+        ps_merge01 scY, negated, scY
+    positive_y:
+        fcmpu      cr0, fz, scZ
+        ps_madds0  scZ, slope, frac, absXY
+        bge        positive_z
+        ps_neg     negated, scZ
+        ps_merge01 scZ, negated, scZ
+    positive_z:
+        // scX, scY, scZ: (sine, cosine) of each angle
+        ps_neg     fz, scX
+        ps_muls1   absZ, scZ, scY
+        ps_sub     frac, scX, scX
+        ps_merge10 fz, fz, scX
+        ps_merge10 xy, absZ, absZ
+        ps_muls0   absXY, scX, scZ
+        psq_st     frac, MTX34._23(pMtx), 1, 0
+        ps_muls0   slope, fz, scZ
+        psq_st     xy, MTX34._00(pMtx), 1, 0
+        ps_muls1   xy, scX, scZ
+        ps_muls1   scZ, fz, scZ
+        ps_madds0  xy, xy, scY, slope
+        ps_neg     scZ, scZ
+        psq_st     xy, MTX34._01(pMtx), 0, 0
+        ps_merge00 xy, frac, absZ
+        psq_st     xy, MTX34._03(pMtx), 0, 0
+        ps_madds0  xy, absXY, scY, scZ
+        psq_st     xy, MTX34._11(pMtx), 0, 0
+        ps_neg     xy, scY
+        ps_merge00 xy, frac, xy
+        psq_st     xy, MTX34._13(pMtx), 0, 0
+        ps_muls1   xy, scX, scY
+        psq_st     xy, MTX34._21(pMtx), 0, 0
+    )
     return pMtx;
 }
 
@@ -406,15 +497,14 @@ MTX44* MTX44Copy(register MTX44* pDst, register const MTX44* pSrc) {
 // This native overload reads a fourth matrix row and divides by homogeneous W.
 // The historical map label calling it an MTX34 transform is inconsistent with those accesses.
 VEC3* VEC3TransformCoord(VEC3* pOut, const MTX44* pMtx, const VEC3* pVec) {
-    register f32 invW = 1.0f / (pMtx->_33 + (pMtx->_32 * pVec->z
-                         + (pMtx->_30 * pVec->x + pMtx->_31 * pVec->y)));
+    f32 invW;
     VEC3 transformed;
-    transformed.x = pMtx->_03 + (pMtx->_02 * pVec->z
-                    + (pMtx->_00 * pVec->x + pMtx->_01 * pVec->y));
-    transformed.y = pMtx->_13 + (pMtx->_12 * pVec->z
-                    + (pMtx->_10 * pVec->x + pMtx->_11 * pVec->y));
-    transformed.z = pMtx->_23 + (pMtx->_22 * pVec->z
-                    + (pMtx->_20 * pVec->x + pMtx->_21 * pVec->y));
+
+    invW = pVec->x * pMtx->_30 + pVec->y * pMtx->_31 + pVec->z * pMtx->_32 + pMtx->_33;
+    invW = 1.0f / invW;
+    transformed.x = pVec->x * pMtx->_00 + pVec->y * pMtx->_01 + pVec->z * pMtx->_02 + pMtx->_03;
+    transformed.y = pVec->x * pMtx->_10 + pVec->y * pMtx->_11 + pVec->z * pMtx->_12 + pMtx->_13;
+    transformed.z = pVec->x * pMtx->_20 + pVec->y * pMtx->_21 + pVec->z * pMtx->_22 + pMtx->_23;
     pOut->x = invW * transformed.x;
     pOut->y = invW * transformed.y;
     pOut->z = invW * transformed.z;

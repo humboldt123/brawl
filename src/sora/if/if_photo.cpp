@@ -34,10 +34,24 @@ void IfPhoto::main() {
 // IfSnapSaveTask::getState (map name; still unnamed in if_snap_save.cpp)
 extern "C" s32 fn_800F2894(IfSnapSaveTask* task);
 
-// HYPOTHESIS: model records share the menu model table layout.
-extern const muAdvNameModel lbl_805A2590[1];
-extern const muAdvNameModel lbl_80408B98[5];
-extern const muAdvNameModel lbl_80408BC0[5];
+// The models of the photo mode: the window, the help of the photo and the help of the reset for each kind of controller.
+static const muAdvNameModel s_windowModels[1] = {
+    { "InfPause0000_TopN", 0, 0, 0xC0 },
+};
+static const muAdvNameModel s_photoHelpModels[5] = {
+    { "InfPause0010_TopN", 1, 1, 0xC0 },
+    { "InfPause0011_TopN", 2, 2, 0xC0 },
+    { "InfPause0012_TopN", 3, 3, 0xC0 },
+    { "InfPause0013_TopN", 4, 4, 0xC0 },
+    { "InfPause0019_TopN", 5, 5, 0xC0 },
+};
+static const muAdvNameModel s_resetHelpModels[5] = {
+    { "InfReset0010_TopN", 6, 6, 0xC0 },
+    { "InfReset0011_TopN", 7, 7, 0xC0 },
+    { "InfReset0012_TopN", 8, 8, 0xC0 },
+    { "InfReset0013_TopN", 9, 9, 0xC0 },
+    { "InfReset0019_TopN", 10, 10, 0xC0 },
+};
 
 void IfPhoto::createModel(nw4r::g3d::ResFile* modelFile, nw4r::g3d::ResFile* resFile,
                           void* msgData, nw4r::g3d::ResFile* resFile2, u32 helpFlags) {
@@ -45,10 +59,10 @@ void IfPhoto::createModel(nw4r::g3d::ResFile* modelFile, nw4r::g3d::ResFile* res
     m_resFile = *resFile;
     m_msgData = msgData;
     m_resFile2 = *resFile2;
-    createModelByTbl(modelFile, lbl_805A2590, 1);
+    createModelByTbl(modelFile, s_windowModels, 1);
     m_helpFlags = helpFlags;
     if (helpFlags & 3) {
-        createModelByTbl(modelFile, lbl_80408B98, 5);
+        createModelByTbl(modelFile, s_photoHelpModels, 5);
         if (helpFlags & 2) {
             for (int index = 1; index < 6; index++) {
                 m_objects[index]->setFrameVisible(1.0f);
@@ -56,7 +70,7 @@ void IfPhoto::createModel(nw4r::g3d::ResFile* modelFile, nw4r::g3d::ResFile* res
         }
     }
     if (helpFlags & 4) {
-        createModelByTbl(modelFile, lbl_80408BC0, 5);
+        createModelByTbl(modelFile, s_resetHelpModels, 5);
     }
     initMsg();
 }
@@ -120,19 +134,19 @@ void IfPhoto::init() {
     }
     m_msg = NULL;
     m_step = 0;
-    unk38 = 0;
-    unk3C = 0;
-    unk40 = 0;
-    unk44 = 0;
+    m_media[0].m_status = 0;
+    m_media[0].m_free = 0;
+    m_media[1].m_status = 0;
+    m_media[1].m_free = 0;
     m_padNo = 0;
-    unk4C = 0;
+    m_playerNo = 0;
     m_cameraInput = 2;
     m_resFile = nw4r::g3d::ResFile();
     m_msgData = NULL;
     m_snapSaveTask = NULL;
     m_state = 0;
-    unk60 = 0;
-    unk64 = 1;
+    m_inputWait = 0;
+    m_isHelpShown = true;
     m_resFile2 = nw4r::g3d::ResFile();
     m_helpFlags = 0;
 }
@@ -157,9 +171,50 @@ extern const u32 lbl_80408BE8[4][2];
 extern const u32 lbl_80408C28[4];
 extern const u32 lbl_80408C38[4];
 
+// BYTES: the state of a pad as it is copied by value: the integers and the bytes word by word and byte by byte and the
+// three stick vectors as floats (the lfs/stfs pairs of the original).
+struct IfPhotoVec2 {
+    float x, y;
+
+    IfPhotoVec2() { }
+    IfPhotoVec2(const IfPhotoVec2& other) {
+        x = other.x;
+        y = other.y;
+    }
+};
+
+struct IfPhotoPad {
+    u32 m_unk0;
+    u32 m_held;             // 0x04 gfPadStatus::m_buttonsCurrentFrame2
+    u32 m_unk8;
+    u32 m_pressed;          // 0x0C gfPadStatus::m_buttonsPressedThisFrame
+    u32 m_unk10[2];
+    IfPhotoVec2 m_sticks[3]; // 0x18
+    u8 m_unk30, m_unk31, m_unk32, m_unk33, m_unk34, m_unk35, m_unk36, m_unk37, m_unk38;
+    int m_controllerType;   // 0x3C
+};
+static_assert(sizeof(IfPhotoPad) == sizeof(gfPadStatus), "Class is the wrong size!");
+
+// HYPOTHESIS: inline functions in the original (getPadStatus has a copy that is called).
+static inline gfPadStatus readPad(const IfPhoto* photo) {
+    gfPadStatus status;
+    g_gfPadSystem->getSysPadStatus(photo->m_padNo, &status);
+    return status;
+}
+
+static inline int getControllerType(const IfPhoto* photo) {
+    IfPhotoPad pad(*(IfPhotoPad*)&readPad(photo));
+    return pad.m_controllerType;
+}
+
+static inline bool isPushed(const IfPhoto* photo, u32 mask) {
+    IfPhotoPad pad(*(IfPhotoPad*)&readPad(photo));
+    return (pad.m_pressed & mask) != 0;
+}
+
 bool IfPhoto::isTriggerPushed(int trigger) {
     u32 mask;
-    int type = getPadStatus().m_controllerType;
+    int type = getControllerType(this);
     if (type == 4) {
         mask = 0;
     } else {
@@ -168,7 +223,8 @@ bool IfPhoto::isTriggerPushed(int trigger) {
     if (mask == 0) {
         return false;
     }
-    return (getPadStatus().m_buttonsPressedThisFrame.bits & mask) != 0;
+    IfPhotoPad pad(*(IfPhotoPad*)&readPad(this));
+    return (pad.m_pressed & mask) != 0;
 }
 
 void IfPhoto::removeAllObj() {
@@ -202,25 +258,23 @@ bool IfPhoto::getSaveEnable(IfSnapSaveMedia* media, u32 size) {
 }
 
 bool IfPhoto::checkReset() {
-    gfPadStatus status = getPadStatus();
-    int type = status.m_controllerType;
+    IfPhotoPad pad(*(IfPhotoPad*)&readPad(this));
+    int type = getControllerType(this);
     if (type == 4) {
         return false;
     }
     u32 mask = lbl_80408C28[type];
-    gfPadStatus pad = getPadStatus();
-    return (pad.m_buttonsCurrentFrame2.bits & mask) == mask;
+    return (pad.m_held & mask) == mask;
 }
 
 bool IfPhoto::checkRetry() {
-    gfPadStatus status = getPadStatus();
-    int type = status.m_controllerType;
+    IfPhotoPad pad(*(IfPhotoPad*)&readPad(this));
+    int type = getControllerType(this);
     if (type == 4) {
         return false;
     }
     u32 mask = lbl_80408C38[type];
-    gfPadStatus pad = getPadStatus();
-    return (pad.m_buttonsCurrentFrame2.bits & mask) != 0;
+    return (mask & pad.m_held) != 0;
 }
 
 void IfPhoto::photoStepSnapSaveInit() {
@@ -368,7 +422,6 @@ void* __dynamic_cast(void*, long, const void*, const void*, long);
 void setSeamless__17cmPhotoControllerFb(void*, s32);
 void fn_800A8DA8(void*, s32);
 void fn_800A709C(void*, s32);
-void fn_800F1014(void*);
 extern "C" char lbl_8059E3A0;
 extern "C" char lbl_8059DEC0;
 extern "C" char __RTTI__18gfCameraController;
@@ -392,7 +445,7 @@ void fn_800F00D4(void* arg0, s8 arg1, s32 arg2, s32 arg3, s32 arg4) {
     }
     *(s8*)(self + 0x48) = arg1;
     *(s32*)(self + 0x4C) = arg2;
-    fn_800F1014(arg0);
+    IfPhoto::photoStepCameraMoveInit((IfPhoto*)arg0);
     *(s32*)(self + 0x34) = 1;
 }
 }
@@ -584,3 +637,84 @@ extern "C" void fn_800F05CC(Self* self, int arg) {
 }
 }
 
+#include <gm/gm_global.h>
+#include <stdio.h>
+
+// Message::halfToFull(dst, src); the header of Message does not declare it.
+extern "C" int halfToFull__7MessageFPcPCc(char* dst, const char* src);
+
+// The help model for each kind of controller.
+static const u8 s_photoHelpObjects[4] = { 1, 2, 3, 4 };
+static const u8 s_resetHelpObjects[4] = { 6, 7, 9, 8 };
+
+// HYPOTHESIS: an inline copy of dispHelp (fn_800F05CC); puts the window and the help of the controller on the screen.
+static inline void showHelp(IfPhoto* photo, bool isShown) {
+    nw4r::g3d::ScnGroup* group = photo->m_scnGroup;
+    while (group->sceneItemsCount != 0) {
+        if (group->sceneItemsCount != 0) {
+            group->Remove((u32)(group->sceneItemsCount - 1));
+        }
+    }
+    if (isShown) {
+        photo->m_scnGroup->Insert(photo->m_scnGroup->sceneItemsCount, photo->m_objects[0]->m_sceneModel);
+        if ((photo->m_helpFlags & 1) || (photo->m_helpFlags & 2)) {
+            gfPadStatus raw;
+            g_gfPadSystem->getSysPadStatus(photo->m_padNo, &raw);
+            gfPadStatus copy = raw;
+            jj_800F05CC::PadCopy pad(*(jj_800F05CC::PadCopy*)&copy);
+            int index;
+            if (pad.last >= 0 && pad.last < 4) {
+                index = s_photoHelpObjects[pad.last];
+            } else {
+                index = 5;
+            }
+            photo->m_scnGroup->Insert(photo->m_scnGroup->sceneItemsCount, photo->m_objects[index]->m_sceneModel);
+        }
+        if (photo->m_helpFlags & 4) {
+            gfPadStatus raw;
+            g_gfPadSystem->getSysPadStatus(photo->m_padNo, &raw);
+            gfPadStatus copy = raw;
+            jj_800F05CC::PadCopy pad(*(jj_800F05CC::PadCopy*)&copy);
+            int index;
+            if (pad.last >= 0 && pad.last < 4) {
+                index = s_resetHelpObjects[pad.last];
+            } else {
+                index = 10;
+            }
+            photo->m_scnGroup->Insert(photo->m_scnGroup->sceneItemsCount, photo->m_objects[index]->m_sceneModel);
+        }
+    }
+}
+
+// The message below has the name of the function.
+// Writes who paused into the window and shows if a photo can be saved.
+void IfPhoto::photoStepCameraMoveInit(IfPhoto* photo) {
+    char text[0x10];
+    char message[0x30];
+    int playerNo = photo->m_playerNo;
+    if (playerNo >= 0) {
+        if (playerNo >= 7) {
+            OSReport("IfPhoto::photoStepCameraMoveInit playerNo = %d\n", playerNo);
+        }
+        if (g_GameGlobal->getLanguage() == 0) {
+            sprintf(text, "%dP PAUSE", playerNo + 1);
+        } else {
+            sprintf(text, "P%d PAUSE", playerNo + 1);
+        }
+    } else {
+        sprintf(text, "PAUSE");
+    }
+    halfToFull__7MessageFPcPCc(message, text);
+    photo->m_msg->printf(0, message);
+    photo->getMediaState(&photo->m_media[1], 1);
+    photo->getMediaState(&photo->m_media[0], 0);
+    float frame;
+    if (photo->getSaveEnable(&photo->m_media[0], 1) || photo->getSaveEnable(&photo->m_media[1], 1)) {
+        frame = 0.0f;
+    } else {
+        frame = 1.0f;
+    }
+    photo->m_objects[0]->setFrameVisible(frame);
+    showHelp(photo, photo->m_isHelpShown);
+    photo->m_inputWait = 30;
+}

@@ -35,9 +35,7 @@ void ct_a(void* p, const ArgTbl& o) { new (p) ArgTbl(o); }
 void ct_b(void* p, const soMotionData* d, s32 n) { new (p) MotTbl(d, n); }
 void ct_c(void* p) { new (p) StaTbl(); }
 void ct_d(void* p, const soStatusData* d, s32 n) { new (p) StaTbl(d, n); }
-void dt_d(StaTbl* p) { delete p; }
-void sta_at(StaTbl* p) { p->at(0); ((const StaTbl*)p)->at(0); p->shift(); p->pop(); p->clear(); p->isNull(); p->atSub(0); }
-bool sta_empty(soArrayFixed<const soStatusData>* p) { return p->soArrayFixed<const soStatusData>::isEmpty(); }
+bool dt_d(StaTbl* p) { delete p; p->StaTbl::at(0); ((const StaTbl*)p)->StaTbl::at(0); p->StaTbl::shift(); p->StaTbl::pop(); p->StaTbl::clear(); p->StaTbl::isNull(); p->StaTbl::atSub(0); return p->soArrayFixed<const soStatusData>::isEmpty(); }
 void ct_e0(void* p) { new (p) AnmTbl(); }
 void ct_e(void* p, const acAnimCmdConv** d, s32 n) { new (p) AnmTbl(d, n); }
 void dt_e(AnmTbl* p) { delete p; }

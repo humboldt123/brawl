@@ -29,7 +29,7 @@ struct soKindInfoGeneric { };
 template <class T, class KindInfo, class Id>
 class wnInstanceHolder {
 public:
-#if defined(WN_ARTICLE_MANAGE_BUILDER_IN_CLASS) || defined(WN_INSTANCE_HOLDER_DTOR_IN_CLASS) // opt-in: Wario-Man
+#if defined(FT_LINK_ORDER) || defined(WN_INSTANCE_HOLDER_DTOR_IN_CLASS) // opt-in: Wario-Man
     virtual ~wnInstanceHolder() { }
 #elif defined(WN_ARTICLE_POOL_LAZY_DTORS_IN_CLASS)
     virtual ~wnInstanceHolder() WN_ARTICLE_POOL_LAZY_DTOR_ATTR { }
@@ -44,7 +44,7 @@ public:
     T* getEnergy() { return &m_instance; }
 };
 
-#if !defined(WN_ARTICLE_POOL_INSTANCE_NAMES) && !defined(WN_ARTICLE_MANAGE_BUILDER_IN_CLASS) && !defined(WN_INSTANCE_HOLDER_DTOR_IN_CLASS) && !defined(WN_ARTICLE_POOL_LAZY_DTORS_IN_CLASS) // there the fighter unit defines it (out of line, see below)
+#if !defined(WN_ARTICLE_POOL_INSTANCE_NAMES) && !defined(FT_LINK_ORDER) && !defined(WN_INSTANCE_HOLDER_DTOR_IN_CLASS) && !defined(WN_ARTICLE_POOL_LAZY_DTORS_IN_CLASS) // there the fighter unit defines it (out of line, see below)
 template <class T, class KindInfo, class Id>
 wnInstanceHolder<T, KindInfo, Id>::~wnInstanceHolder() { }
 #endif
@@ -152,6 +152,11 @@ public:
 // The sub pools are explicit specializations, one per article and count (WN_INSTANCE_POOL_SUB below): MWCC cannot order
 // a partial specialization for them against the fighter energies' one-instance form (ft/builder/ft_builder_kinetic.h).
 // Sub pool N owns sub pool N - 1 and the holder of instance N; WN_INSTANCE_POOL_SUB_END is the end of the chain.
+#ifdef FT_LINK_ORDER
+#define WN_INSTANCE_POOL_SUB_DTOR_BODY { }
+#else
+#define WN_INSTANCE_POOL_SUB_DTOR_BODY ;
+#endif
 #define WN_INSTANCE_POOL_SUB_END(W, ID, KIND_INFO)                                                                      \
     template <>                                                                                                         \
     class soInstancePoolSub<soInstancePoolInfo<W, 0, wnInstanceHolder, soIntToType<ID> >, KIND_INFO> {                  \
@@ -166,7 +171,7 @@ public:
     template <>                                                                                                         \
     class soInstancePoolSub<soInstancePoolInfo<W, N, wnInstanceHolder, soIntToType<ID> >, KIND_INFO> {                  \
     public:                                                                                                             \
-        virtual ~soInstancePoolSub();                                                                                   \
+        virtual ~soInstancePoolSub() WN_INSTANCE_POOL_SUB_DTOR_BODY                                                     \
     private:                                                                                                            \
         soInstancePoolSub<soInstancePoolInfo<W, N - 1, wnInstanceHolder, soIntToType<ID> >, KIND_INFO> m_next;          \
         wnInstanceHolder<W, KIND_INFO, soIntToType<ID> > m_holder;                                                      \
@@ -199,6 +204,18 @@ public:
     enum { Num = N };
     soInstancePool(soModuleAccesser* acc) : Parent(acc), m_sub(acc) { }
     soInstancePoolSub<soInstancePoolInfo<W, N, H, soIntToType<Id> >, KindInfo>& getSub() { return m_sub; }
+#ifdef FT_LINK_ORDER
+    // Deactivates the articles level by level; the first article that refuses ends the whole walk.
+    // BYTES, link order: the recursion brings the sub pools' getInstanceAt copies out innermost level first.
+    void deactivate() {
+        for (s32 i = 0; i < N; ++i) {
+            if (!static_cast<soArticle&>(*m_sub.getInstanceAt(i)).setDeactivateDescendant()) {
+                return;
+            }
+        }
+        Parent::deactivate();
+    }
+#endif
     template <class Predicate>
     W* find(Predicate& predicate) { return m_sub.find(predicate); }
     template <class Predicate, int L>
@@ -442,7 +459,7 @@ class wnSelectedArticleMediator {
     Mediator m_mediator;
 public:
     wnSelectedArticleMediator(soModuleAccesser* acc) : m_mediator(acc) { }
-#ifdef WN_ARTICLE_MANAGE_BUILDER_IN_CLASS
+#ifdef FT_LINK_ORDER
     ~wnSelectedArticleMediator() { }
 #elif defined(WN_ARTICLE_POOL_DTOR_IN_CLASS)
     ~wnSelectedArticleMediator() __attribute__((never_inline)) { }
@@ -453,6 +470,11 @@ public:
 };
 #endif
 
+#ifdef FT_LINK_ORDER
+#define WN_ARTICLE_MANAGE_BUILDER_CTOR_ATTR __attribute__((never_inline)) // BYTES: the fighter builder calls it
+#else
+#define WN_ARTICLE_MANAGE_BUILDER_CTOR_ATTR
+#endif
 // HYPOTHESIS: soGenerateArticleManageModuleBuilder<Config>: the article lists, the mediator with the pools of the
 // articles, and the module itself.
 template <class Mediator, int N>
@@ -466,15 +488,15 @@ class wnArticleManageModuleBuilder {
 #endif
     soGenerateArticleManageModuleImpl m_module;
 public:
-#if defined(WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE) && !defined(WN_ARTICLE_MANAGE_BUILDER_IN_CLASS)
+#if defined(WN_ARTICLE_MANAGE_BUILDER_OUT_OF_LINE) && !defined(FT_LINK_ORDER)
     // The fighter builders call this constructor (the article units splice it in): it is defined in the fighter unit.
     wnArticleManageModuleBuilder(soModuleAccesser* acc);
 #else
-    wnArticleManageModuleBuilder(soModuleAccesser* acc) :
+    wnArticleManageModuleBuilder(soModuleAccesser* acc) WN_ARTICLE_MANAGE_BUILDER_CTOR_ATTR :
         m_articles(0), m_observers(N, 0), m_mediator(acc), m_module(acc, &m_articles, m_mediator.getMediator(), &m_observers) { }
 #endif
-#ifdef WN_ARTICLE_MANAGE_BUILDER_IN_CLASS
-    // WN_ARTICLE_MANAGE_BUILDER_IN_CLASS (opt-in, Falco): constructor and destructor in the class, so MWCC emits the
+#ifdef FT_LINK_ORDER
+    // FT_LINK_ORDER (opt-in): constructor and destructor in the class, so MWCC emits the
     // teardown of the whole article tree inside the fighter builder's destructor tree (depth first), as the original does.
     ~wnArticleManageModuleBuilder() { }
 #elif defined(WN_ARTICLE_POOL_DTOR_IN_CLASS)

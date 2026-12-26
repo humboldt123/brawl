@@ -192,6 +192,11 @@ void grMetalgearSearch::updateActive(float deltaFrame) {
         }
         break;
     }
+    // MATCH-ONLY: the original pool ends with the constants of a degree to index and a degree to radian conversion that
+    // no code of the unit reads.
+    (void)1.40625f;
+    (void)180.0f;
+    (void)0.017453292f;
 }
 
 // The place of a player: kind 1 is his cursor, any other kind his hip (both are small functions of the melee stage in sora_melee).

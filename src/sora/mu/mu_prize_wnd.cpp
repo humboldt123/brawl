@@ -42,6 +42,57 @@ extern const struct {
 extern const char lbl_80456DD8[];
 extern const char lbl_8059E0F8[4];
 
+// TODO: clean up, give variables real names
+namespace jj_800C001C {
+
+extern "C" {
+void* __ct__14muPrizeWndTaskFv(void*);
+void fn_800B96E8(void*, int);
+void createObjResFile__14muPrizeWndTaskFPCviPQ34nw4r3g3d7ResFilei(void*, void*, int, void*, int);
+void fn_800C0670(void*, void*);
+int changeAnimN__8MuObjectFiUlbb(void*, int, int, int, int);
+extern char lbl_804080C0[];
+extern unsigned char lbl_805A22D0;
+}
+
+// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
+extern "C" void* fn_800C001C(void* a0, void* a1, void* a2, int a3, void* a4, int a5)
+{
+    void* heap;
+    unsigned char* tbl;
+    int count;
+    int i;
+    char* obj = (char*)operator new(0x3D4, (Heaps::HeapType)0x2A);
+
+    if (obj != 0) {
+        obj = (char*)__ct__14muPrizeWndTaskFv(obj);
+    }
+    *(int*)(obj + 0x114) = a5;
+    *(void**)(obj + 0x58) = a2;
+    *(void**)(obj + 0x224) = a1;
+    *(void**)(obj + 0x228) = a4;
+    if (a4 != 0) {
+        obj[0x2B4] = 1;
+    }
+    fn_800B96E8(obj + 0x60, 0xF0);
+    createObjResFile__14muPrizeWndTaskFPCviPQ34nw4r3g3d7ResFilei(obj, lbl_804080C0, 5, a0, a3);
+    tbl = (unsigned char*)&lbl_805A22D0;
+    heap = gfHeapManager::getMEMAllocator((Heaps::HeapType)0x2A);
+    count = tbl[1] - tbl[0];
+    if (count <= 0) {
+        count = 1;
+    }
+    for (i = 0; i < count; i++) {
+        void* model = ((void**)(obj + 0x40))[tbl[2] + i];
+        void* r = nw4r::g3d::ScnMdl::Construct(heap, 0, tbl[3], *(void**)((char*)model + 0x10));
+        ((void**)(obj + 0x54))[tbl[0] + i] = r;
+    }
+    fn_800C0670(obj, a1);
+    changeAnimN__8MuObjectFiUlbb(*(void**)(obj + 0x40), 2, 2, 0, 0);
+    return obj;
+}
+}
+
 muPrizeWndTask::muPrizeWndTask()
     : gfTask(lbl_80456DD8, Category_Menu, 15, 8, true),
       unk58(NULL), unk5C(NULL), unk108(true), unk10C(5), unk110(6),
@@ -59,6 +110,73 @@ muPrizeWndTask::muPrizeWndTask()
 muPrizeWndTask7TexLoadFv::muPrizeWndTask7TexLoadFv() {}
 
 muPrizeWndTask7TexLoadFv::~muPrizeWndTask7TexLoadFv() {}
+
+namespace jj_800C0330 {
+class MenuObject { char pad[0x5c]; public: virtual void method(int); };
+extern "C" {
+extern char lbl_80456F5C[];
+void fn_800AD87C(void*, int);
+void __dt__5MuMsgFv(void*, int);
+void __dt__24muPrizeWndTask7TexLoadFvFv(void*, int);
+void __destroy_arr(void*, void (*)(void*, int), int, int);
+void __dt__14gfFileIOHandleFv(void*, int);
+void __dt__6gfTaskFv(void*, int);
+void __dl__FPv(void*);
+// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
+void* fn_800C0330(unsigned char* self, int flag) {
+ if (self) {
+  *(void**)(self + 0x3c) = lbl_80456F5C;
+  if (!self[0x2b4]) {
+   tyFigListDataManager* p = *(tyFigListDataManager**)(self + 0x228);
+   if (p) delete p;
+  }
+  ((gfFileIOHandle*)(self + 0x22c))->cancelRequest();
+  if (*(void**)(self + 0x230)) gfHeapManager::free(*(void**)(self + 0x230));
+  int n;
+  gfFileIOHandle* handle = (gfFileIOHandle*)(self + 0x234);
+  unsigned char* cursor = self;
+  for (int i = 0; i < 16; ++i, handle = (gfFileIOHandle*)((char*)handle + 8), cursor += 8) {
+   handle->cancelRequest();
+   if (*(void**)(cursor + 0x238)) gfHeapManager::free(*(void**)(cursor + 0x238));
+  }
+  if (*(void**)(self + 0x2b8)) fn_800AD87C(*(void**)(self + 0x2b8), 1);
+  ((gfFileIOHandle*)(self + 0x2bc))->cancelRequest();
+  if (*(void**)(self + 0x2c0)) gfHeapManager::free(*(void**)(self + 0x2c0));
+  cursor = self + 0x2c4;
+  handle = (gfFileIOHandle*)self;
+  for (int j = 0; j < 16; ++j, cursor += 8, handle = (gfFileIOHandle*)((char*)handle + 8)) {
+   ((gfFileIOHandle*)cursor)->cancelRequest();
+   if (*(void**)((char*)handle + 0x2c8)) gfHeapManager::free(*(void**)((char*)handle + 0x2c8));
+  }
+  ((gfFileIOHandle*)(self + 0x344))->cancelRequest();
+  if (*(void**)(self + 0x348)) gfHeapManager::free(*(void**)(self + 0x348));
+  cursor = self;
+  handle = (gfFileIOHandle*)(self + 0x34c);
+  for (int k = 0; k < 16; ++k, handle = (gfFileIOHandle*)((char*)handle + 8), cursor += 8) {
+   handle->cancelRequest();
+   if (*(void**)(cursor + 0x350)) gfHeapManager::free(*(void**)(cursor + 0x350));
+  }
+  if (*(void**)(self + 0x5c)) __dt__5MuMsgFv(*(void**)(self + 0x5c), 1);
+  nw4r::g3d::G3dObj* obj = *(nw4r::g3d::G3dObj**)(self + 0x54);
+  if (obj) obj->Destroy();
+  cursor = self;
+  for (n = 0; n < 5; ++n, cursor += 4) {
+   MenuObject* entry = *(MenuObject**)(cursor + 0x40);
+   if (entry) { if (entry) entry->method(1); }
+  }
+  __destroy_arr(self + 0x34c, __dt__24muPrizeWndTask7TexLoadFvFv, 8, 16);
+  __dt__14gfFileIOHandleFv(self + 0x344, -1);
+  __destroy_arr(self + 0x2c4, __dt__24muPrizeWndTask7TexLoadFvFv, 8, 16);
+  __dt__14gfFileIOHandleFv(self + 0x2bc, -1);
+  __destroy_arr(self + 0x234, __dt__24muPrizeWndTask7TexLoadFvFv, 8, 16);
+  __dt__14gfFileIOHandleFv(self + 0x22c, -1);
+  __dt__6gfTaskFv(self, 0);
+  if (flag > 0) __dl__FPv(self);
+ }
+ return self;
+}
+}
+}
 
 void muPrizeWndTask::createObjResFile(const void* models, int count,
                                      nw4r::g3d::ResFile* resFile, int priority) {
@@ -87,6 +205,124 @@ void muPrizeWndTask::createObjResFile(const void* models, int count,
     }
 }
 
+namespace jj_800C0670 {
+typedef unsigned char u8;
+typedef unsigned int u32;
+
+struct Inner { char pad[0x10]; void* m10; };
+struct Self { char pad0[0x40]; Inner* p40; char pad1[0x18]; void* msg; };
+
+extern "C" {
+extern float lbl_805A22D8;
+extern float lbl_805A22DC;
+void* create__5MuMsgFUlQ25Heaps8HeapTypeUl(u32, u32, u32);
+void allocMsgBuf__5MuMsgFUlUl(void*, u32, u32);
+void setMsgData__5MuMsgFPv(void*, void*);
+void attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(void*, u32, void*, u32, float);
+void getWScale__5MuMsgFUlf(void*, u32, float);
+void setFontColor__5MuMsgFUlUcUcUcUc(void*, u32, u8, u8, u8, u8);
+
+// TODO: clean up, give variables real names
+void fn_800C0670(Self* self, void* data) {
+    Inner* p;
+    void* msg = create__5MuMsgFUlQ25Heaps8HeapTypeUl(1, 0x2a, 0x2b);
+    setMsgData__5MuMsgFPv(msg, data);
+    self->msg = msg;
+    allocMsgBuf__5MuMsgFUlUl(msg, 0x168, 4);
+    p = self->p40;
+    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 0, p->m10, 0, lbl_805A22D8);
+    getWScale__5MuMsgFUlf(msg, 0, lbl_805A22DC);
+    setFontColor__5MuMsgFUlUcUcUcUc(msg, 0, 0, 0, 0, 0xff);
+    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 1, p->m10, 1, lbl_805A22D8);
+    getWScale__5MuMsgFUlf(msg, 1, lbl_805A22DC);
+    setFontColor__5MuMsgFUlUcUcUcUc(msg, 1, 0, 0, 0, 0xff);
+    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 2, p->m10, 2, lbl_805A22D8);
+    setFontColor__5MuMsgFUlUcUcUcUc(msg, 2, 0, 0, 0, 0xff);
+    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 3, p->m10, 3, lbl_805A22D8);
+    setFontColor__5MuMsgFUlUcUcUcUc(msg, 3, 0, 0, 0, 0xff);
+}
+}
+}
+
+namespace jj_800C07D0 {
+
+extern "C" {
+void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
+void* __ct__20tyFigListDataManagerFb(void*, int);
+void loadRequest__20tyFigListDataManagerFv(void*);
+void readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(void* self, const char* name, int heap, int a, int b);
+void* __ct__21tySealListDataManagerFb(void*, int);
+void fn_800AD8F8(void*);
+extern const char lbl_80456DD8[];
+}
+
+struct Elem {
+    s32 id;
+    u8 pad[0xC];
+};
+
+struct Self {
+    u8 pad0[0x10C];
+    s32 f10C;        // 0x10C
+    u8 pad110[0xC];  // 0x110
+    Elem elems[16];  // 0x11C
+    s32 count;       // 0x21C
+    u8 pad220[8];    // 0x220
+    void* figManager; // 0x228
+    gfFileIOHandle fh1; // 0x22C
+    u8 pad230[0x84];    // 0x230
+    u8 isLoaded;        // 0x2B4
+    u8 pad2B5[3];
+    void* obj2;         // 0x2B8
+    gfFileIOHandle fh2; // 0x2BC
+    u8 pad2C0[0x84];    // 0x2C0
+    gfFileIOHandle fh3; // 0x344
+};
+
+static s32 hasId(const Self* s, s32 val) {
+    for (s32 i = 0; i < s->count; i++) {
+        if (s->elems[i].id == val) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// TODO: clean up, give variables real names
+extern "C" void fn_800C07D0(void* self) {
+    const char* base = lbl_80456DD8;
+    Self* s = (Self*)self;
+
+    if (hasId(s, 0)) {
+        if (s->isLoaded == 0) {
+            void* p = __nw__FUlQ25Heaps8HeapType(0x1468, 0x2A);
+            if (p != 0) {
+                p = __ct__20tyFigListDataManagerFb(p, 0);
+            }
+            s->figManager = p;
+            loadRequest__20tyFigListDataManagerFv(p);
+        }
+        readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(&s->fh1, base + 0x88, 0x2B, 0, 0);
+    }
+
+    if (hasId(s, 1)) {
+        void* p = __nw__FUlQ25Heaps8HeapType(0x3EB4, 0x2A);
+        if (p != 0) {
+            p = __ct__21tySealListDataManagerFb(p, 0);
+        }
+        s->obj2 = p;
+        fn_800AD8F8(p);
+        readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(&s->fh2, base + 0xA8, 0x2B, 0, 0);
+    }
+
+    if (hasId(s, 2)) {
+        readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(&s->fh3, base + 0xCC, 0x2B, 0, 0);
+    }
+
+    s->f10C = 0;
+}
+}
+
 void muPrizeWndTask::processDefault() {
     fn_800B9984(&unk60);
     if (unk110 != unk10C) {
@@ -98,80 +334,6 @@ void muPrizeWndTask::processDefault() {
     if (lbl_80407C28[unk10C].unk4 != NULL) {
         unk10C = lbl_80407C28[unk10C].unk4(this);
     }
-}
-
-bool muPrizeWndTask::appendPrizeList(const muPrizeWndEntry* entry) {
-    if (unk21C >= 16) {
-        return false;
-    }
-    prizeList[unk21C++] = *entry;
-    return true;
-}
-
-int muPrizeWndTask::mainStepAppearMain(muPrizeWndTask* task) {
-    if (task->unk40[0]->isNodeAnimFinished()) {
-        return 3;
-    }
-    return task->unk10C;
-}
-
-void muPrizeWndTask::mainStepSelectingInit(muPrizeWndTask* task) {
-    task->unk118 = 0;
-    task->unk3D0 = false;
-}
-
-int muPrizeWndTask::mainStepSelectingMain(muPrizeWndTask* task) {
-    bool isYes = true;
-    gfPadStatus pad;
-    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
-    if (task->unk114 < 0) {
-        return task->unk10C;
-    }
-    if (++task->unk118 < task->unk114) {
-        return task->unk10C;
-    }
-    muPrizeWndEntry* entry = &task->prizeList[task->unk220];
-    if (entry->unk0 == 2 && entry->unkC != 0) {
-        bool old = task->unk108;
-        bool selected = old;
-        if (task->unk60.m_pressed & 1) {
-            selected = true;
-        }
-        if (task->unk60.m_pressed & 2) {
-            selected = false;
-        }
-        if (selected != old) {
-            task->unk40[0]->setFrameMatCol(selected ? 1.0f : 2.0f);
-            task->unk108 = selected;
-            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
-        }
-        isYes = !task->unk108;
-    }
-    if ((pad.m_buttonsPressedThisFrame.bits & 0x100) || (pad.m_buttonsPressedThisFrame.bits & 0x1000) || task->unk3D0) {
-        if (isYes || task->unk3D0) {
-            if (task->unk3CC != g_sndSystem->getBGMId()) {
-                g_sndSystem->stopBGM(0);
-            }
-            return 4;
-        }
-        g_sndSystem->stopBGM(0);
-        g_sndSystem->playBGM(entry->unk8, 0, true);
-    }
-    return task->unk10C;
-}
-
-void muPrizeWndTask::mainStepLeaveInit(muPrizeWndTask* task) {
-    MuObject* object = task->unk40[0];
-    char animName[0x40];
-    const nw4r::g3d::ResMdlData& data = object->m_resMdl.ref();
-    sprintf(animName, "%s__1", data.m_toName != 0 ? reinterpret_cast<const char*>(&data) + data.m_toName : NULL);
-    object->changeNodeAnimN(animName);
-    object->setFrameNode(0.0f);
-    object->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
-}
-
-void muPrizeWndTask::setBgmID(int index, muPrizeWndEntry* entry) {
-    entry->unk4 = lbl_80407C58[index].unk4;
 }
 
 void muPrizeWndTask::openWnd(int index) {
@@ -325,151 +487,63 @@ void muPrizeWndTask::setWndSealPrize(int index) {
     unk40[0]->setFrameVisible(1.0f);
 }
 
+#include <mu/mu_msg.h>
+// TODO: clean up, give variables real names
+namespace jj_800C1038 {
+extern "C" {
+extern char* lbl_805A01D8;
+void* getBgmTitleDataPlayId__16sndBgmRateSystemFUl(void*, unsigned int);
+void printData__5MuMsgFUlPCvi(MuMsg*, unsigned long, char*, unsigned long);
+const char* getMsgData__5MuMsgFUlPPv(MuMsg*, unsigned long, void**);
+extern const float lbl_805A22F4;
+extern const float lbl_805A22FC;
+}
+extern "C" void setWndBGMPrize__14muPrizeWndTaskFi(unsigned char* self, int index) {
+    char buffer[1024];
+    void* size;
+    unsigned long len;
+    const char* text;
+    unsigned long pos;
+    unsigned char* p = self + index * 16;
+    bool flag = p[0x128] != 0;
+    void* message;
+    unsigned long id = *(unsigned long*)((char*)getBgmTitleDataPlayId__16sndBgmRateSystemFUl(lbl_805A01D8, *(unsigned long*)(p + 0x124)) + 0x10);
+    message = *(void**)(self + 0x348);
+    text = getMsgData__5MuMsgFUlPPv(*(MuMsg**)(self + 0x5c), 0x79, &size);
+    memcpy(buffer, text, (unsigned long)size);
+    pos = (unsigned long)size;
+    Message::getPrintIndexData(message, id, (char**)&text, &len);
+    memcpy(buffer + pos, text, len);
+    unsigned long end = pos + len;
+    text = getMsgData__5MuMsgFUlPPv(*(MuMsg**)(self + 0x5c), 0x7a, &size);
+    memcpy(buffer + end, text, (unsigned long)size);
+    end += (unsigned long)size;
+    buffer[end] = 0;
+    printData__5MuMsgFUlPCvi(*(MuMsg**)(self + 0x5c), flag != 0, buffer, end + 1);
+    if (flag) {
+        (*(MuObject**)(self + 0x40))->setFrameMatCol(lbl_805A22F4);
+        (*(MuMsg**)(self + 0x5c))->printIndex(2, 0x8b, 0);
+        (*(MuMsg**)(self + 0x5c))->printIndex(3, 0x8c, 0);
+    }
+    (*(MuObject**)(self + 0x40))->setFrameVisible(lbl_805A22FC);
+    if (flag) {
+        float frame = lbl_805A22F4;
+        (*(MuObject**)(self + 0x40))->setFrameMatCol(frame);
+        self[0x108] = 1;
+    }
+}
+}
+
+bool muPrizeWndTask::appendPrizeList(const muPrizeWndEntry* entry) {
+    if (unk21C >= 16) {
+        return false;
+    }
+    prizeList[unk21C++] = *entry;
+    return true;
+}
+
 // TODO: clean up, give variables real names
 extern "C" void fn_800C11F0(void) {}
-
-extern "C" void fn_800C137C(void) {}
-
-// TODO: clean up, give variables real names
-namespace jj_800C1B20 {
-extern "C" {
-extern int lbl_80407C58[][2];
-
-struct Entry {
-    int pad[2];
-    int key;   // 0x8
-    int value; // 0xC
-};
-
-void fn_800C1B20(void* unused, Entry* p) {
-    p->value = lbl_80407C58[p->key][0];
-}
-}
-}
-
-namespace jj_800C15AC {
-
-extern "C" void openWnd__14muPrizeWndTaskFi(void* self, int v);
-extern "C" int changeAnimN__8MuObjectFiUlbb(void* p, int a, int b, int c, int d);
-
-class VObj {
-public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void target(void* a, void* b);
-};
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_800C15AC(void* self) {
-    char* s = (char*)self;
-    *(int*)(s + 0x3cc) = g_sndSystem->getBGMId();
-    openWnd__14muPrizeWndTaskFi(self, *(int*)(s + 0x220));
-    {
-        VObj* o = *(VObj**)(s + 0x58);
-        o->target(*(void**)((char*)o + 0xe4), *(void**)(s + 0x54));
-    }
-    changeAnimN__8MuObjectFiUlbb(*(void**)(s + 0x40), 0, 1, 1, 0);
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_800C001C {
-
-extern "C" {
-void* __ct__14muPrizeWndTaskFv(void*);
-void fn_800B96E8(void*, int);
-void createObjResFile__14muPrizeWndTaskFPCviPQ34nw4r3g3d7ResFilei(void*, void*, int, void*, int);
-void fn_800C0670(void*, void*);
-int changeAnimN__8MuObjectFiUlbb(void*, int, int, int, int);
-extern char lbl_804080C0[];
-extern unsigned char lbl_805A22D0;
-}
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void* fn_800C001C(void* a0, void* a1, void* a2, int a3, void* a4, int a5)
-{
-    void* heap;
-    unsigned char* tbl;
-    int count;
-    int i;
-    char* obj = (char*)operator new(0x3D4, (Heaps::HeapType)0x2A);
-
-    if (obj != 0) {
-        obj = (char*)__ct__14muPrizeWndTaskFv(obj);
-    }
-    *(int*)(obj + 0x114) = a5;
-    *(void**)(obj + 0x58) = a2;
-    *(void**)(obj + 0x224) = a1;
-    *(void**)(obj + 0x228) = a4;
-    if (a4 != 0) {
-        obj[0x2B4] = 1;
-    }
-    fn_800B96E8(obj + 0x60, 0xF0);
-    createObjResFile__14muPrizeWndTaskFPCviPQ34nw4r3g3d7ResFilei(obj, lbl_804080C0, 5, a0, a3);
-    tbl = (unsigned char*)&lbl_805A22D0;
-    heap = gfHeapManager::getMEMAllocator((Heaps::HeapType)0x2A);
-    count = tbl[1] - tbl[0];
-    if (count <= 0) {
-        count = 1;
-    }
-    for (i = 0; i < count; i++) {
-        void* model = ((void**)(obj + 0x40))[tbl[2] + i];
-        void* r = nw4r::g3d::ScnMdl::Construct(heap, 0, tbl[3], *(void**)((char*)model + 0x10));
-        ((void**)(obj + 0x54))[tbl[0] + i] = r;
-    }
-    fn_800C0670(obj, a1);
-    changeAnimN__8MuObjectFiUlbb(*(void**)(obj + 0x40), 2, 2, 0, 0);
-    return obj;
-}
-}
-
-namespace jj_800C0670 {
-typedef unsigned char u8;
-typedef unsigned int u32;
-
-struct Inner { char pad[0x10]; void* m10; };
-struct Self { char pad0[0x40]; Inner* p40; char pad1[0x18]; void* msg; };
-
-extern "C" {
-extern float lbl_805A22D8;
-extern float lbl_805A22DC;
-void* create__5MuMsgFUlQ25Heaps8HeapTypeUl(u32, u32, u32);
-void allocMsgBuf__5MuMsgFUlUl(void*, u32, u32);
-void setMsgData__5MuMsgFPv(void*, void*);
-void attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(void*, u32, void*, u32, float);
-void getWScale__5MuMsgFUlf(void*, u32, float);
-void setFontColor__5MuMsgFUlUcUcUcUc(void*, u32, u8, u8, u8, u8);
-
-// TODO: clean up, give variables real names
-void fn_800C0670(Self* self, void* data) {
-    Inner* p;
-    void* msg = create__5MuMsgFUlQ25Heaps8HeapTypeUl(1, 0x2a, 0x2b);
-    setMsgData__5MuMsgFPv(msg, data);
-    self->msg = msg;
-    allocMsgBuf__5MuMsgFUlUl(msg, 0x168, 4);
-    p = self->p40;
-    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 0, p->m10, 0, lbl_805A22D8);
-    getWScale__5MuMsgFUlf(msg, 0, lbl_805A22DC);
-    setFontColor__5MuMsgFUlUcUcUcUc(msg, 0, 0, 0, 0, 0xff);
-    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 1, p->m10, 1, lbl_805A22D8);
-    getWScale__5MuMsgFUlf(msg, 1, lbl_805A22DC);
-    setFontColor__5MuMsgFUlUcUcUcUc(msg, 1, 0, 0, 0, 0xff);
-    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 2, p->m10, 2, lbl_805A22D8);
-    setFontColor__5MuMsgFUlUcUcUcUc(msg, 2, 0, 0, 0, 0xff);
-    attachScnMdlSimple__5MuMsgFUlPQ34nw4r3g3d12ScnMdlSimpleUlf(msg, 3, p->m10, 3, lbl_805A22D8);
-    setFontColor__5MuMsgFUlUcUcUcUc(msg, 3, 0, 0, 0, 0xff);
-}
-}
-}
 
 namespace jj_800C11F4 {
 
@@ -531,84 +605,7 @@ extern "C" int fn_800C11F4(char* self)
 }
 }
 
-namespace jj_800C07D0 {
-
-extern "C" {
-void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-void* __ct__20tyFigListDataManagerFb(void*, int);
-void loadRequest__20tyFigListDataManagerFv(void*);
-void readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(void* self, const char* name, int heap, int a, int b);
-void* __ct__21tySealListDataManagerFb(void*, int);
-void fn_800AD8F8(void*);
-extern const char lbl_80456DD8[];
-}
-
-struct Elem {
-    s32 id;
-    u8 pad[0xC];
-};
-
-struct Self {
-    u8 pad0[0x10C];
-    s32 f10C;        // 0x10C
-    u8 pad110[0xC];  // 0x110
-    Elem elems[16];  // 0x11C
-    s32 count;       // 0x21C
-    u8 pad220[8];    // 0x220
-    void* figManager; // 0x228
-    gfFileIOHandle fh1; // 0x22C
-    u8 pad230[0x84];    // 0x230
-    u8 isLoaded;        // 0x2B4
-    u8 pad2B5[3];
-    void* obj2;         // 0x2B8
-    gfFileIOHandle fh2; // 0x2BC
-    u8 pad2C0[0x84];    // 0x2C0
-    gfFileIOHandle fh3; // 0x344
-};
-
-static s32 hasId(const Self* s, s32 val) {
-    for (s32 i = 0; i < s->count; i++) {
-        if (s->elems[i].id == val) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// TODO: clean up, give variables real names
-extern "C" void fn_800C07D0(void* self) {
-    const char* base = lbl_80456DD8;
-    Self* s = (Self*)self;
-
-    if (hasId(s, 0)) {
-        if (s->isLoaded == 0) {
-            void* p = __nw__FUlQ25Heaps8HeapType(0x1468, 0x2A);
-            if (p != 0) {
-                p = __ct__20tyFigListDataManagerFb(p, 0);
-            }
-            s->figManager = p;
-            loadRequest__20tyFigListDataManagerFv(p);
-        }
-        readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(&s->fh1, base + 0x88, 0x2B, 0, 0);
-    }
-
-    if (hasId(s, 1)) {
-        void* p = __nw__FUlQ25Heaps8HeapType(0x3EB4, 0x2A);
-        if (p != 0) {
-            p = __ct__21tySealListDataManagerFb(p, 0);
-        }
-        s->obj2 = p;
-        fn_800AD8F8(p);
-        readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(&s->fh2, base + 0xA8, 0x2B, 0, 0);
-    }
-
-    if (hasId(s, 2)) {
-        readRequest__14gfFileIOHandleFPCcQ25Heaps8HeapTypeii(&s->fh3, base + 0xCC, 0x2B, 0, 0);
-    }
-
-    s->f10C = 0;
-}
-}
+extern "C" void fn_800C137C(void) {}
 
 // TODO: clean up, give variables real names
 namespace jj_800C1380 {
@@ -705,71 +702,100 @@ done:
 }
 }
 
-namespace jj_800C0330 {
-class MenuObject { char pad[0x5c]; public: virtual void method(int); };
-extern "C" {
-extern char lbl_80456F5C[];
-void fn_800AD87C(void*, int);
-void __dt__5MuMsgFv(void*, int);
-void __dt__24muPrizeWndTask7TexLoadFvFv(void*, int);
-void __destroy_arr(void*, void (*)(void*, int), int, int);
-void __dt__14gfFileIOHandleFv(void*, int);
-void __dt__6gfTaskFv(void*, int);
-void __dl__FPv(void*);
+namespace jj_800C15AC {
+
+extern "C" void openWnd__14muPrizeWndTaskFi(void* self, int v);
+extern "C" int changeAnimN__8MuObjectFiUlbb(void* p, int a, int b, int c, int d);
+
+class VObj {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void target(void* a, void* b);
+};
+
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-void* fn_800C0330(unsigned char* self, int flag) {
- if (self) {
-  *(void**)(self + 0x3c) = lbl_80456F5C;
-  if (!self[0x2b4]) {
-   tyFigListDataManager* p = *(tyFigListDataManager**)(self + 0x228);
-   if (p) delete p;
-  }
-  ((gfFileIOHandle*)(self + 0x22c))->cancelRequest();
-  if (*(void**)(self + 0x230)) gfHeapManager::free(*(void**)(self + 0x230));
-  int n;
-  gfFileIOHandle* handle = (gfFileIOHandle*)(self + 0x234);
-  unsigned char* cursor = self;
-  for (int i = 0; i < 16; ++i, handle = (gfFileIOHandle*)((char*)handle + 8), cursor += 8) {
-   handle->cancelRequest();
-   if (*(void**)(cursor + 0x238)) gfHeapManager::free(*(void**)(cursor + 0x238));
-  }
-  if (*(void**)(self + 0x2b8)) fn_800AD87C(*(void**)(self + 0x2b8), 1);
-  ((gfFileIOHandle*)(self + 0x2bc))->cancelRequest();
-  if (*(void**)(self + 0x2c0)) gfHeapManager::free(*(void**)(self + 0x2c0));
-  cursor = self + 0x2c4;
-  handle = (gfFileIOHandle*)self;
-  for (int j = 0; j < 16; ++j, cursor += 8, handle = (gfFileIOHandle*)((char*)handle + 8)) {
-   ((gfFileIOHandle*)cursor)->cancelRequest();
-   if (*(void**)((char*)handle + 0x2c8)) gfHeapManager::free(*(void**)((char*)handle + 0x2c8));
-  }
-  ((gfFileIOHandle*)(self + 0x344))->cancelRequest();
-  if (*(void**)(self + 0x348)) gfHeapManager::free(*(void**)(self + 0x348));
-  cursor = self;
-  handle = (gfFileIOHandle*)(self + 0x34c);
-  for (int k = 0; k < 16; ++k, handle = (gfFileIOHandle*)((char*)handle + 8), cursor += 8) {
-   handle->cancelRequest();
-   if (*(void**)(cursor + 0x350)) gfHeapManager::free(*(void**)(cursor + 0x350));
-  }
-  if (*(void**)(self + 0x5c)) __dt__5MuMsgFv(*(void**)(self + 0x5c), 1);
-  nw4r::g3d::G3dObj* obj = *(nw4r::g3d::G3dObj**)(self + 0x54);
-  if (obj) obj->Destroy();
-  cursor = self;
-  for (n = 0; n < 5; ++n, cursor += 4) {
-   MenuObject* entry = *(MenuObject**)(cursor + 0x40);
-   if (entry) { if (entry) entry->method(1); }
-  }
-  __destroy_arr(self + 0x34c, __dt__24muPrizeWndTask7TexLoadFvFv, 8, 16);
-  __dt__14gfFileIOHandleFv(self + 0x344, -1);
-  __destroy_arr(self + 0x2c4, __dt__24muPrizeWndTask7TexLoadFvFv, 8, 16);
-  __dt__14gfFileIOHandleFv(self + 0x2bc, -1);
-  __destroy_arr(self + 0x234, __dt__24muPrizeWndTask7TexLoadFvFv, 8, 16);
-  __dt__14gfFileIOHandleFv(self + 0x22c, -1);
-  __dt__6gfTaskFv(self, 0);
-  if (flag > 0) __dl__FPv(self);
- }
- return self;
+extern "C" void fn_800C15AC(void* self) {
+    char* s = (char*)self;
+    *(int*)(s + 0x3cc) = g_sndSystem->getBGMId();
+    openWnd__14muPrizeWndTaskFi(self, *(int*)(s + 0x220));
+    {
+        VObj* o = *(VObj**)(s + 0x58);
+        o->target(*(void**)((char*)o + 0xe4), *(void**)(s + 0x54));
+    }
+    changeAnimN__8MuObjectFiUlbb(*(void**)(s + 0x40), 0, 1, 1, 0);
 }
 }
+
+int muPrizeWndTask::mainStepAppearMain(muPrizeWndTask* task) {
+    if (task->unk40[0]->isNodeAnimFinished()) {
+        return 3;
+    }
+    return task->unk10C;
+}
+
+void muPrizeWndTask::mainStepSelectingInit(muPrizeWndTask* task) {
+    task->unk118 = 0;
+    task->unk3D0 = false;
+}
+
+int muPrizeWndTask::mainStepSelectingMain(muPrizeWndTask* task) {
+    bool isYes = true;
+    gfPadStatus pad;
+    g_gfPadSystem->getSysPadStatus(0xF0, &pad);
+    if (task->unk114 < 0) {
+        return task->unk10C;
+    }
+    if (++task->unk118 < task->unk114) {
+        return task->unk10C;
+    }
+    muPrizeWndEntry* entry = &task->prizeList[task->unk220];
+    if (entry->unk0 == 2 && entry->unkC != 0) {
+        bool old = task->unk108;
+        bool selected = old;
+        if (task->unk60.m_pressed & 1) {
+            selected = true;
+        }
+        if (task->unk60.m_pressed & 2) {
+            selected = false;
+        }
+        if (selected != old) {
+            task->unk40[0]->setFrameMatCol(selected ? 1.0f : 2.0f);
+            task->unk108 = selected;
+            g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
+        }
+        isYes = !task->unk108;
+    }
+    if ((pad.m_buttonsPressedThisFrame.bits & 0x100) || (pad.m_buttonsPressedThisFrame.bits & 0x1000) || task->unk3D0) {
+        if (isYes || task->unk3D0) {
+            if (task->unk3CC != g_sndSystem->getBGMId()) {
+                g_sndSystem->stopBGM(0);
+            }
+            return 4;
+        }
+        g_sndSystem->stopBGM(0);
+        g_sndSystem->playBGM(entry->unk8, 0, true);
+    }
+    return task->unk10C;
+}
+
+void muPrizeWndTask::mainStepLeaveInit(muPrizeWndTask* task) {
+    MuObject* object = task->unk40[0];
+    char animName[0x40];
+    const nw4r::g3d::ResMdlData& data = object->m_resMdl.ref();
+    sprintf(animName, "%s__1", data.m_toName != 0 ? reinterpret_cast<const char*>(&data) + data.m_toName : NULL);
+    object->changeNodeAnimN(animName);
+    object->setFrameNode(0.0f);
+    object->m_modelAnim->m_anmObjChrRes->SetUpdateRate(1.0f);
 }
 
 namespace jj_800C1890 {
@@ -921,50 +947,23 @@ done:
 }
 }
 
-#include <mu/mu_msg.h>
-// TODO: clean up, give variables real names
-namespace jj_800C1038 {
-extern "C" {
-extern char* lbl_805A01D8;
-void* getBgmTitleDataPlayId__16sndBgmRateSystemFUl(void*, unsigned int);
-void printData__5MuMsgFUlPCvi(MuMsg*, unsigned long, char*, unsigned long);
-const char* getMsgData__5MuMsgFUlPPv(MuMsg*, unsigned long, void**);
-extern const float lbl_805A22F4;
-extern const float lbl_805A22FC;
-}
-extern "C" void setWndBGMPrize__14muPrizeWndTaskFi(unsigned char* self, int index) {
-    char buffer[1024];
-    void* size;
-    unsigned long len;
-    const char* text;
-    unsigned long pos;
-    unsigned char* p = self + index * 16;
-    bool flag = p[0x128] != 0;
-    void* message;
-    unsigned long id = *(unsigned long*)((char*)getBgmTitleDataPlayId__16sndBgmRateSystemFUl(lbl_805A01D8, *(unsigned long*)(p + 0x124)) + 0x10);
-    message = *(void**)(self + 0x348);
-    text = getMsgData__5MuMsgFUlPPv(*(MuMsg**)(self + 0x5c), 0x79, &size);
-    memcpy(buffer, text, (unsigned long)size);
-    pos = (unsigned long)size;
-    Message::getPrintIndexData(message, id, (char**)&text, &len);
-    memcpy(buffer + pos, text, len);
-    unsigned long end = pos + len;
-    text = getMsgData__5MuMsgFUlPPv(*(MuMsg**)(self + 0x5c), 0x7a, &size);
-    memcpy(buffer + end, text, (unsigned long)size);
-    end += (unsigned long)size;
-    buffer[end] = 0;
-    printData__5MuMsgFUlPCvi(*(MuMsg**)(self + 0x5c), flag != 0, buffer, end + 1);
-    if (flag) {
-        (*(MuObject**)(self + 0x40))->setFrameMatCol(lbl_805A22F4);
-        (*(MuMsg**)(self + 0x5c))->printIndex(2, 0x8b, 0);
-        (*(MuMsg**)(self + 0x5c))->printIndex(3, 0x8c, 0);
-    }
-    (*(MuObject**)(self + 0x40))->setFrameVisible(lbl_805A22FC);
-    if (flag) {
-        float frame = lbl_805A22F4;
-        (*(MuObject**)(self + 0x40))->setFrameMatCol(frame);
-        self[0x108] = 1;
-    }
-}
+void muPrizeWndTask::setBgmID(int index, muPrizeWndEntry* entry) {
+    entry->unk4 = lbl_80407C58[index].unk4;
 }
 
+// TODO: clean up, give variables real names
+namespace jj_800C1B20 {
+extern "C" {
+extern int lbl_80407C58[][2];
+
+struct Entry {
+    int pad[2];
+    int key;   // 0x8
+    int value; // 0xC
+};
+
+void fn_800C1B20(void* unused, Entry* p) {
+    p->value = lbl_80407C58[p->key][0];
+}
+}
+}

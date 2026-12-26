@@ -5,6 +5,7 @@
 // Unit boundary (sora_melee): .text 0x3860-0x77DC, between clManager and soModelModuleImpl.
 
 // MATCH-ONLY: keeps the original local order of the checks in soEventObserver::addObserverSub (see so_event_presenter.h).
+#define IT_GENERAL_FLAG_DTOR // the short flag's destructor is defined in this unit
 #define SO_EVENT_OBSERVER_CHECK_ORDER
 #define FT_FIGHTER_ANIMCMD_LONG // the animation command callback takes a long, as in the original symbol
 #define MT_VEC3F_MUL_INLINE // paired-single Vec3f scale, as in the original code
@@ -13,11 +14,13 @@
 // instantiated in this unit, with the default pointer records that leave the element untouched.
 #define SO_INSTANCE_MANAGER_SIMPLE_IS_CONTAIN
 #define SO_INSTANCE_UNIT_LOCAL_TEMPLATE
+#include <so/catch/so_catch_manager.h>
 #include <so/stageobject.h>
 #include <so/collision/so_collision.h>
 #include <so/item/so_item_manage_module_impl.h>
 #include <so/anim/so_anim_cmd_event_presenter.h>
 #include <so/link/so_link_event_presenter.h>
+#include <so/so_general_flag.h>
 #include <so/so_slow.h>
 #include <so/article/so_generate_article_manage_module.h>
 #include <ip/ip_null.h>
@@ -639,7 +642,6 @@ extern void* m_instance__15soJostleManager;
 extern void* lbl_27_bss_D0;
 extern void* g_soGeneralTermManager;
 extern void* g_soEffectScreenManager;
-extern void* lbl_27_bss_F8;
 
 void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
 }
@@ -679,13 +681,7 @@ extern "C" void fn_27_3AD0(void* arg0, void* arg1, void* arg2, void* arg3) {
         g_soEffectScreenManager = ptr;
     }
     initialize__21soEffectScreenManagerFv(g_soEffectScreenManager);
-    if (lbl_27_bss_F8 == 0) {
-        void* ptr = __nw__FUlQ25Heaps8HeapType(0x4c, 2);
-        if (ptr != 0) {
-            ptr = __ct__14soCatchManagerFv(ptr);
-        }
-        lbl_27_bss_F8 = ptr;
-    }
+    soCatchManager::getInstance();
 }
 }
 
@@ -722,8 +718,10 @@ void* fn_27_71BC(void* p, s32 n) {
 
 
 
-template soArray<clTarget>::~soArray();
-template class soArrayVectorAbstract<clTarget>;
+// The short flag's destructor (sora_melee 0x48EC) belongs to this unit.
+template <typename T>
+soGeneralFlag<T>::~soGeneralFlag() { }
+template soGeneralFlag<short>::~soGeneralFlag();
 
 #include <so/event/so_event_system.h>
 #include <so/templates/so_instance_manager_simple_impl.h>

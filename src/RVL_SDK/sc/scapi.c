@@ -219,7 +219,7 @@ SCAPI_BOOL SCSetWpadSpeakerVolume(u8 volume) {
 
 // HYPOTHESIS: unnamed, reads the simple address block into a shared buffer, validates the id in its first
 // word and hands that id back (or -1)
-u32 fn_8020FF8C(void) {
+u32 SCGetSimpleAddressID(void) {
     int valid;
     u32 word;
     int enabled;

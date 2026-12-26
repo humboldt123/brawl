@@ -175,5 +175,5 @@ void hkConvexTranslateShape::calcStatistics(hkStatisticsCollector* collector) co
 //   0x802D1358   220  getCollisionSpheres
 //   0x802D1434   152  calcStatistics
 
-static hkStaticTypeInfo hkConvexTranslateShapeTypeInfo("hkConvexTranslateShape", hkConvexTranslateShape::finishLoadedObjecthkConvexTranslateShape, hkConvexTranslateShape::cleanupLoadedObjecthkConvexTranslateShape,
+hkStaticTypeInfo hkConvexTranslateShapeTypeInfo("hkConvexTranslateShape", hkConvexTranslateShape::finishLoadedObjecthkConvexTranslateShape, hkConvexTranslateShape::cleanupLoadedObjecthkConvexTranslateShape,
                                       hkConvexTranslateShape::getVtablehkConvexTranslateShape());

@@ -1042,7 +1042,7 @@ struct EventParams {
 struct Work { EventParams params; Node* selected[64]; };
 extern "C" {
 extern char lbl_27_data_7BA0[], lbl_27_data_7B68[], lbl_27_data_480[];
-extern char __RTTI__11soEventUnit[], lbl_27_bss_B40[];
+extern char __RTTI__11soEventUnit[];
 Presenter* getLinkModule__10soLinkNodeFv(void*);
 void* __dynamic_cast(void*, long, const void*, const void*, short);
 }
@@ -1140,14 +1140,14 @@ extern "C" void sendEventNodes__16soLinkModuleImplFlRC15soLinkEventArgsUl(void* 
         presenterOwner = presenter->moduleAccessor;
         ObserverList* list;
         if (work.params.managerID <= -1) {
-            list = (ObserverList*)lbl_27_bss_B40;
+            list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
         } else if (!(work.params.cache || updateCache(&work.params))) {
-            list = (ObserverList*)lbl_27_bss_B40;
+            list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
         } else {
             soEventManager* manager = soEventSystem::getInstance()->getManager(work.params.managerID);
             if (manager->getObserverCapacity(work.params.eventID) == 0) {
                 work.params.cache = 0;
-                list = (ObserverList*)lbl_27_bss_B40;
+                list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
             } else {
                 list = work.params.cache;
             }
@@ -1242,14 +1242,14 @@ void soLinkModuleImpl::sendEventParents(s32 eventID, soLinkEventArgs& args) {
         presenterOwner = presenter->moduleAccessor;
         ObserverList* list;
         if (work.params.managerID <= -1) {
-            list = (ObserverList*)lbl_27_bss_B40;
+            list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
         } else if (!(work.params.cache || updateCache(&work.params))) {
-            list = (ObserverList*)lbl_27_bss_B40;
+            list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
         } else {
             soEventManager* manager = soEventSystem::getInstance()->getManager(work.params.managerID);
             if (manager->getObserverCapacity(work.params.eventID) == 0) {
                 work.params.cache = 0;
-                list = (ObserverList*)lbl_27_bss_B40;
+                list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
             } else {
                 list = work.params.cache;
             }
@@ -1308,7 +1308,7 @@ struct EventParams {
 };
 extern "C" {
 extern char lbl_27_data_7BA0[], lbl_27_data_7B68[], lbl_27_data_480[];
-extern char __RTTI__11soEventUnit[], lbl_27_bss_B40[];
+extern char __RTTI__11soEventUnit[];
 Presenter* getLinkModule__10soLinkNodeFv(void*);
 void* __dynamic_cast(void*, long, const void*, const void*, short);
 }
@@ -1373,14 +1373,14 @@ extern "C" void sendEventNodes__16soLinkModuleImplFliR15soLinkEventArgs(void* ob
             void* presenterOwner = presenter->moduleAccessor;
             ObserverList* list;
             if (params.managerID <= -1) {
-                list = (ObserverList*)lbl_27_bss_B40;
+                list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
             } else if (!(params.cache || updateCache(&params))) {
-                list = (ObserverList*)lbl_27_bss_B40;
+                list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
             } else {
                 soEventManager* manager = soEventSystem::getInstance()->getManager(params.managerID);
                 if (manager->getObserverCapacity(params.eventID) == 0) {
                     params.cache = 0;
-                    list = (ObserverList*)lbl_27_bss_B40;
+                    list = (ObserverList*)soEventPresenter<soLinkEventObserver>::getNullObserverList();
                 } else {
                     list = params.cache;
                 }

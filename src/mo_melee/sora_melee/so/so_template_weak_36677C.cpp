@@ -28,31 +28,6 @@ inline soTeam::~soTeam() { }
 inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 inline soResourceIdAccesser::~soResourceIdAccesser() { }
 
-// The popgun article (sora_melee wn_diddy_gun): only its vtable shape is needed here, the thunks of its virtual table are weak
-// code of this range. The bodies stay in the popgun unit; the builder's module storage is not reconstructed.
-class wnDiddyGunModuleAccesserBuildConfig { };
-template <>
-class wnWeaponBuilder<wnDiddyGunModuleAccesserBuildConfig> : public Weapon {
-public:
-    wnWeaponBuilder() : Weapon(0, 0, 0, 0, 0, 0, 0) { }
-    virtual ~wnWeaponBuilder() { }
-    virtual void deactivateDescendantForce() { }
-};
-
-class wnDiddyGun : public wnWeaponBuilder<wnDiddyGunModuleAccesserBuildConfig> {
-public:
-    wnDiddyGun() { }
-    virtual ~wnDiddyGun() { }
-    virtual void notifyEventLink(soLinkEventArgs* event, soModuleAccesser* moduleAccesser, StageObject* sender, int selector) {
-        Weapon::notifyEventLink(event, moduleAccesser, sender, selector);
-    }
-};
-
-// MATCH-ONLY: instantiates the popgun vtable and its thunks.
-wnDiddyGun* so_template_weak_36677C_matchGun(wnDiddyGun* gun) {
-    return new (gun) wnDiddyGun;
-}
-
 // The peanut's status process (sora_melee wn_diddy_peanuts_status_uniq_process).
 class wnDiddyPeanutsStatusUniqProcess : public soStatusUniqProcess {
 public:

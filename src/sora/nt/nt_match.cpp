@@ -571,7 +571,7 @@ void* alloc__13gfHeapManagerFQ25Heaps8HeapTypeUl(int, unsigned long);
 void* create__12gfMemoryPoolFPvUlPCc(void*, unsigned long, const char*);
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-void* fn_80149AA0(void* arg0) {
+void* __ct__10NtMatchingFv(void* arg0) {
     char* p = (char*)arg0;
     *(s32*)(p + 0x04) = 0;
     *(void**)(p + 0x00) = lbl_80460CF0;
@@ -995,7 +995,7 @@ extern "C" unsigned char __vt__8NtBuffer[];
 void* __nw__FUlQ25Heaps8HeapType(unsigned int, Heaps::HeapType);
 }
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_80149C70(unsigned char* self, int arg1) {
+extern "C" void create__10NtMatchingFb(unsigned char* self, int arg1) {
     setMatchingStatus__6NtBaseFi(0);
     lbl_805A03E0 = 0;
     self[0x33ce] = 0;

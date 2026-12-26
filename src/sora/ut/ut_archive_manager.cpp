@@ -1,3 +1,5 @@
+#define GF_ARCHIVE_PATHS
+#include <string>
 #include <string.h>
 #include <cstring>
 #include <gf/gf_archive.h>
@@ -10,26 +12,6 @@
 #include <ut/ut_list.h>
 #include <ut/ut_relocate.h>
 
-// HYPOTHESIS: view of the MSL std::string that gfArchive::getName/getPath return by value
-// (the top bit of the first word selects the heap text at +8, short text starts at +1).
-struct gfArchiveString {
-    u32 m_word;
-    u32 m_size;
-    char* m_heapText;
-
-    const char* c_str() const {
-        if (m_word >> 31) {
-            return m_heapText;
-        }
-        return reinterpret_cast<const char*>(this) + 1;
-    }
-    ~gfArchiveString() {
-        if (m_word >> 31) {
-            delete m_heapText;
-        }
-    }
-};
-
 // BYTES: gfArchive::readFileRequest called raw; reqLoad passes its int size straight into the bool parameter,
 // and the member call adds a normalization the original does not have.
 extern "C" u32 readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapType(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
@@ -37,8 +19,6 @@ extern "C" u32 readFileRequest__9gfArchiveFPCcQ25Heaps8HeapTypeibQ25Heaps8HeapTy
 extern "C" {
 // HYPOTHESIS: unnamed gfArchive entry points (map: gfArchive __ct/getName/getPath/readFile/
 // readFileRequest/cancelRequest/isCanceled/getReturnStatus/isExistEffect); types from register use.
-gfArchiveString fn_800146F0(const char* path);
-gfArchiveString fn_80014480(const char* path);
 u32 fn_80014ED4(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset);
 // gfArchive::cancelRequest; the member of gf_archive.h returns bool, the callers here test a whole word.
 u32 cancelRequest__9gfArchiveFv(gfArchive* archive);
@@ -108,8 +88,8 @@ utArchiveManager::~utArchiveManager() {
 utArchiveManager::LoadTask* utArchiveManager::isExist(utList* list, const char* path) {
     for (LoadTask* task = static_cast<LoadTask*>(list->getNode(0)); task != nullptr;
          task = static_cast<LoadTask*>(task->m_next)) {
-        if (strcmp(fn_800146F0(task->m_archive->m_archiveFilePath).c_str(), fn_800146F0(path).c_str()) == 0) {
-            if (strcmp(fn_80014480(task->m_archive->m_archiveFilePath).c_str(), fn_80014480(path).c_str()) == 0) {
+        if (strcmp(gfArchive::getName(task->m_archive->m_archiveFilePath).c_str(), gfArchive::getName(path).c_str()) == 0) {
+            if (strcmp(gfArchive::getPath(task->m_archive->m_archiveFilePath).c_str(), gfArchive::getPath(path).c_str()) == 0) {
                 return task;
             }
         }
@@ -484,16 +464,16 @@ extern "C" s32 fn_8004570C(ArchiveLoader* self, void* data, s32 size, Heaps::Hea
 namespace jj_80045240 {
 #pragma opt_loop_invariants off
 struct Str { unsigned int flags; unsigned int unused; char* ptr; };
-extern "C" void fn_800146F0(Str*, void*);
-extern "C" void fn_80014480(Str*, void*);
+extern "C" void getName__9gfArchiveFPCc(Str*, void*);
+extern "C" void getPath__9gfArchiveFPCc(Str*, void*);
 extern "C" void __dl__FPv(void*);
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
 extern "C" void* fn_80045240(void* self, utList* list, void* key) {
     utListNode* node = list->getNode(0);
     while (node) {
         Str a, b;
-        fn_800146F0(&a, *(char**)((char*)node + 0x14) + 0x28);
-        fn_800146F0(&b, key);
+        getName__9gfArchiveFPCc(&a, *(char**)((char*)node + 0x14) + 0x28);
+        getName__9gfArchiveFPCc(&b, key);
         unsigned int flag = b.flags >> 31;
         const char* bp;
         const char* ap;
@@ -504,8 +484,8 @@ extern "C" void* fn_80045240(void* self, utList* list, void* key) {
         if (a.flags >> 31) __dl__FPv(a.ptr);
         if (equal) {
             Str c, d;
-            fn_80014480(&c, *(char**)((char*)node + 0x14) + 0x28);
-            fn_80014480(&d, key);
+            getPath__9gfArchiveFPCc(&c, *(char**)((char*)node + 0x14) + 0x28);
+            getPath__9gfArchiveFPCc(&d, key);
             flag = d.flags >> 31;
             if (flag == 0) bp = (char*)&d + 1; else bp = d.ptr;
             if ((c.flags >> 31) == 0) ap = (char*)&c + 1; else ap = c.ptr;

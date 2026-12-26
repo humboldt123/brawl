@@ -5,7 +5,6 @@
 #define MT_VEC3F_MUL_INLINE
 #define MT_VEC3F_SCALE_XY_IN_PLACE
 #define MT_VEC3F_SUB_FRESH_REGS
-#define SORA_MINIGAME_HK_RIGID_BODY_VIRTUAL_CLONE
 #include <cm/cm_quake.h>
 #include <ec/ec_mgr.h>
 #include <ef/ef_screen.h>

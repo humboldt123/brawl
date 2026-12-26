@@ -14,12 +14,13 @@
 #include <havok/hkFakeRigidBodyDeactivator.h>
 #include <havok/hkVector4.h>
 
-static hkRigidBodyDeactivatorTypeInfo s_hkFakeRigidBodyDeactivatorTypeInfo("hkFakeRigidBodyDeactivator",
+hkRigidBodyDeactivatorTypeInfo hkFakeRigidBodyDeactivatorTypeInfo("hkFakeRigidBodyDeactivator",
     hkFakeRigidBodyDeactivator::finishLoadedObjecthkFakeRigidBodyDeactivator,
     hkFakeRigidBodyDeactivator::cleanupLoadedObjecthkFakeRigidBodyDeactivator,
     hkFakeRigidBodyDeactivator::getVtablehkFakeRigidBodyDeactivator());
 
-static hkFakeRigidBodyDeactivator s_hkFakeRigidBodyDeactivator;
+// The shared instance hkEntity and hkRigidBody install by default; external, so it keeps its address name.
+hkFakeRigidBodyDeactivator lbl_80532FF0;
 
 void hkFakeRigidBodyDeactivator::finishLoadedObjecthkFakeRigidBodyDeactivator(void* p) {
     new (p) hkFakeRigidBodyDeactivator(hkFinishLoadedObjectFlag());

@@ -248,11 +248,15 @@ void ftMetaknightArticleMediator::setAutoRecycle(bool enabled) { m_autoRecycle =
     WN_ARTICLE_UNUSED_SLOT(16, value)
 
 // The Mantle starts at the stage object of the fighter with its team and the model and texture resources.
+// HYPOTHESIS: an inline step between the article event and the mantle; the registers of the arguments show that there is one.
+// The name is ours.
+static inline void activateMantle(wnMetaknightMantle* weapon, int founderTaskId, soResourceModule& resources, Fighter& fighter) {
+    weapon->activate(founderTaskId, resources.getResourceIdAccesser()->getMdlResId(), resources.getResourceIdAccesser()->getTexResId(), fighter.getOwner()->getTeam());
+}
+
 bool ftMetaknight::activeArticle(wnMetaknightMantle* weapon, soModuleAccesser* acc) {
     Fighter& fighter = dynamic_cast<Fighter&>(acc->getStageObject());
-    int founderTaskId = acc->getStageObject().m_taskId;
-    soResourceModule& resources = acc->getResourceModule();
-    weapon->activate(founderTaskId, resources.getResourceIdAccesser()->getMdlResId(), resources.getResourceIdAccesser()->getTexResId(), fighter.getOwner()->getTeam());
+    activateMantle(weapon, acc->getStageObject().m_taskId, acc->getResourceModule(), fighter);
     return true;
 }
 

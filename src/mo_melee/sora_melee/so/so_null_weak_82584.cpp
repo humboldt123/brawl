@@ -22,14 +22,28 @@ class soTransitionTermPack;
 class soEffectContinual;
 class soDamage;
 
+typedef soArrayFixedNull<soAnimCmdAddressPackConv> PackNull;
+typedef soArrayFixedNull<const acAnimCmdConv*> ConvNull;
+
+// MATCH-ONLY: each helper forces its weak members into this unit, in target address order.
 #pragma dont_inline on
 void so82584_use0(soStatusUniqProcessNull* p) { p->soStatusUniqProcessNull::~soStatusUniqProcessNull(); }
 void so82584_use1(soMotionAnimObjCacheModuleNull* p) { p->soMotionAnimObjCacheModuleNull::~soMotionAnimObjCacheModuleNull(); }
-void so82584_use2(void* p) { new (p) soArrayVectorAbstractNull<clTarget>(); }
-void so82584_use3(void* p) { new (p) soArrayContractibleNull<const acAnimCmdConv*>(); }
-void so82584_use4(void* p) { new (p) soArrayFixedNull<soAnimCmdAddressPackConv>(); }
-void so82584_use5(void* p) { new (p) soArrayFixedNull<const acAnimCmdConv*>(); }
-void so82584_use6(void* p) { new (p) soArrayNull<Vec3f>(); }
+void so82584_use2(soArrayVectorAbstractNull<clTarget>* p) { p->soArrayVectorAbstractNull<clTarget>::~soArrayVectorAbstractNull(); }
+void so82584_use3(soArrayContractibleNull<const acAnimCmdConv*>* p) { p->soArrayContractibleNull<const acAnimCmdConv*>::~soArrayContractibleNull(); }
+void so82584_use4(PackNull* p) {
+    p->PackNull::at(0);
+    ((const PackNull*)p)->PackNull::at(0);
+    p->PackNull::size();
+    p->PackNull::isNull();
+}
+void so82584_use5(ConvNull* p) {
+    p->ConvNull::at(0);
+    ((const ConvNull*)p)->ConvNull::at(0);
+    p->ConvNull::size();
+    p->ConvNull::isNull();
+}
+void so82584_use6(soArrayNull<Vec3f>* p) { p->soArrayNull<Vec3f>::~soArrayNull(); }
 void so82584_d0(soArrayNull<int>* p) { p->soArrayNull<int>::~soArrayNull(); }
 void so82584_d1(soArrayNull<soInterpolation<Vec3f> >* p) { p->soArrayNull<soInterpolation<Vec3f> >::~soArrayNull(); }
 void so82584_d2(soArrayNull<soOtherAnim>* p) { p->soArrayNull<soOtherAnim>::~soArrayNull(); }

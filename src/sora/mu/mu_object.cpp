@@ -24,15 +24,15 @@ extern "C" int sprintf(char* str, const char* fmt, ...);
 
 // ResFile name lookups that are not declared in the BrawlHeaders ResFile class.
 
-void ResNode_SetRotate(nw4r::g3d::ResNode* node, float x, float y, float z);
-void ResNode_SetScale(nw4r::g3d::ResNode* node, float x, float y, float z);
+extern "C" void SetRotate__Q34nw4r3g3d7ResNodeFfff(nw4r::g3d::ResNode* node, float x, float y, float z);
+extern "C" void SetScale__Q34nw4r3g3d7ResNodeFfff(nw4r::g3d::ResNode* node, float x, float y, float z);
 
 struct ChrAnmResult {
     u32 m_flags;
     Vec3f m_scale;
     u8 m_10[0x40];
 };
-void ChrAnmResult_GetScale(const ChrAnmResult* res, Vec3f* out);
+extern "C" void GetScale__Q34nw4r3g3d12ChrAnmResultCFPQ34nw4r4math4VEC3(const ChrAnmResult* res, Vec3f* out);
 
 nw4r::g3d::ResTexObjData* CopiedMatAccess_GetResTexObj(nw4r::g3d::ScnMdl::CopiedMatAccess* access, bool sync);
 extern "C" void GXGetTexObjAll(const GXTexObj* obj, void** image, u16* w, u16* h, GXTexFmt* fmt, GXTexWrapMode* wrapS, GXTexWrapMode* wrapT, GXBool* mipmap);
@@ -1137,7 +1137,7 @@ Vec3f MuObject::getScale(const char* nodeName) {
     ChrAnmResult res;
     m_modelAnim->m_anmObjChrRes->GetResult((int*)&res, id);
     Vec3f scale;
-    ChrAnmResult_GetScale(&res, &scale);
+    GetScale__Q34nw4r3g3d12ChrAnmResultCFPQ34nw4r4math4VEC3(&res, &scale);
     Vec3f ret;
     ret = scale;
     return ret;
@@ -1176,16 +1176,18 @@ Vec3f MuObject::getObjScale() {
     return scale;
 }
 
+// HYPOTHESIS: the map exchanges the names of setRotate and setScale: the two setRotate functions set the scale of the node,
+// setScale sets its rotation (by the library function each one calls).
 void MuObject::setRotate(Vec3f* rot) {
     nw4r::g3d::ResMdl mdl = m_sceneModel->m_resMdl;
     nw4r::g3d::ResNode node = mdl.GetResNode(m_baseNode);
-    ResNode_SetRotate(&node, rot->m_x, rot->m_y, rot->m_z);
+    SetScale__Q34nw4r3g3d7ResNodeFfff(&node, rot->m_x, rot->m_y, rot->m_z);
 }
 
 void MuObject::setRotate(const char* nodeName, Vec3f* rot) {
     nw4r::g3d::ResMdl mdl = m_sceneModel->m_resMdl;
     nw4r::g3d::ResNode node = mdl.GetResNode(nodeName);
-    ResNode_SetRotate(&node, rot->m_x, rot->m_y, rot->m_z);
+    SetScale__Q34nw4r3g3d7ResNodeFfff(&node, rot->m_x, rot->m_y, rot->m_z);
 }
 
 void MuObject::setObjRotate(const Vec3f* rot) {
@@ -1210,7 +1212,7 @@ void MuObject::getRotate(Vec3f* rot, const char* nodeName) {
 void MuObject::setScale(const char* nodeName, Vec3f* scale) {
     nw4r::g3d::ResMdl mdl = m_sceneModel->m_resMdl;
     nw4r::g3d::ResNode node = mdl.GetResNode(nodeName);
-    ResNode_SetScale(&node, scale->m_x, scale->m_y, scale->m_z);
+    SetRotate__Q34nw4r3g3d7ResNodeFfff(&node, scale->m_x, scale->m_y, scale->m_z);
 }
 
 void MuObject::setFrameNode(float frame) {

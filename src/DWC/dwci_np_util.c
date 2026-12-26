@@ -110,7 +110,7 @@ typedef unsigned long long u64;
 extern u64 OSGetTime(void);
 extern u64 __div2i(u64 a, u64 b);
 
-u64 fn_8034F57C(void) {
+u64 DWCi_Np_GetTimeInSeconds(void) {
     u64 t = OSGetTime();
     u32 d = *(u32 *)0x800000F8 >> 2;
     return __div2i(t, (u64)d) + 0x386D4380ULL;
@@ -123,7 +123,7 @@ typedef struct OSCalendarTime {
 extern void OSTicksToCalendarTime(long long ticks, OSCalendarTime* calendar);
 
 // HYPOTHESIS: converts seconds since 1970 into a broken-down time kept in a static (gmtime-like).
-void* fn_8034F5C4(const long long* seconds) {
+void* DWCi_Np_UtcToTm(const long long* seconds) {
     OSCalendarTime ct;
     OSTicksToCalendarTime((u64)(*(u32*)0x800000F8 / 4) * (*seconds - 946684800LL), &ct);
     sTimeResult.sec = ct.sec;

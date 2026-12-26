@@ -83,43 +83,40 @@ extern u8 lbl_8059E7D8[8];
 
 // NWC24IterateDlTask (the map name); src/RVL_SDK/nwc24/nwc24.c calls it by this stand-in name.
 extern "C" NWC24Err fn_803A3540(u16* idx, BOOL first);
+NWC24Err Patch_NWC24DeleteDlTasksForOptOut(u32 appId, BOOL all);
 
-NWC24Err Patch_NWC24DeleteDlTasksForOptOut(u32 appId, BOOL all) {
-    NWC24Err result = NWC24_OK;
-    NWC24Err previousError = NWC24_OK;
-    u16 index = 0;
-    NWC24DlTask task;
-    NWC24Err iteration = fn_803A3540(&index, TRUE);
-    while (iteration >= 0) {
-        if (previousError != NWC24_OK) result = previousError;
-        previousError = result;
-        result = NWC24GetDlTask(&task, index);
-        if (result >= 0 && task.optFlags != 0 && (all || appId == task.appId)) {
-            result = NWC24DeleteDlTaskForced(&task);
+// TODO: clean up, give variables real names
+extern "C" void fn_8014CD5C(void) {}
+
+nteWiiConnect24::nteWiiConnect24(Heaps::HeapType heap) {
+    m_heap = heap;
+    m_bufferSize = 0;
+    m_buffer = 0;
+    m_opened = false;
+    m_errorHandler = 0;
+}
+
+nteWiiConnect24::~nteWiiConnect24() {
+    if (m_buffer) {
+        gfHeapManager::free(m_buffer);
+        m_bufferSize = 0;
+        m_buffer = 0;
+    }
+    NwcScopedLock lock(&lbl_8049ECC8.m_mutex);
+    if (m_opened) {
+        if (--lbl_805A0454 == 0) {
+            NWC24CloseLib();
+            if (lbl_805A0450) {
+                gfHeapManager::free(lbl_805A0450);
+                lbl_805A0450 = 0;
+            }
         }
-        iteration = fn_803A3540(&index, FALSE);
+        m_opened = false;
     }
-    return previousError;
 }
 
-u32 nteWiiConnect24::_getMailSentSizeToday() {
-    u32 size = 0;
-    OSCalendarTime sentDate;
-    OSCalendarTime today;
-    OSTicksToCalendarTime(OSGetTime(), &today);
-    OSTicksToCalendarTime(nteGlobal::getNWCSendDate(), &sentDate);
-    if (sentDate.year == today.year && sentDate.yday == today.yday) {
-        size = nteGlobal::getNWCSendSize();
-    }
-    return size;
-}
-
-u8 nteWiiConnect24::getLangId() {
-    u32 language = g_GameGlobal->getLanguage();
-    if (language >= 7) language = 0;
-    u8 languageId = lbl_8059E7D8[language];
-    if (languageId == 17) languageId = 1;
-    return languageId;
+void nteWiiConnect24::setErrorHandler(IWiiConnect24_Error* handler) {
+    m_errorHandler = handler;
 }
 
 u64 nteWiiConnect24::getMyWiiID() {
@@ -127,44 +124,6 @@ u64 nteWiiConnect24::getMyWiiID() {
     u64 id;
     if (NWC24GetMyUserId(&id) != 0) id = 0;
     return id;
-}
-
-u16* nteWiiConnect24::friend_getName(u32 index) {
-    if (index >= (u32)m_bufferSize) return 0;
-    // HYPOTHESIS: each cached friend contains a UTF-16 name and two identifiers.
-    struct { u16 unk0[12]; u64 unk18; u64 unk20; } *friends;
-    friends = static_cast<__typeof__(friends)>(m_buffer);
-    return friends[index].unk0;
-}
-
-u64 nteWiiConnect24::friend_getWiiID(u32 index) {
-    if (index >= (u32)m_bufferSize) return 0;
-    // HYPOTHESIS: each cached friend contains a UTF-16 name and two identifiers.
-    struct { u16 unk0[12]; u64 unk18; u64 unk20; } *friends;
-    friends = static_cast<__typeof__(friends)>(m_buffer);
-    return friends[index].unk20;
-}
-
-void nteWiiConnect24::startSearchMail(u32 appId) {
-    if (_openLibrary(1)) {
-        fn_803A0158();
-        fn_803A01D0(1);
-        fn_803A0240(appId);
-    }
-}
-
-bool nteWiiConnect24::getNextMailForMe(NWC24MsgObj* message, u32* remaining) {
-    u32 found;
-    u32 next;
-    *remaining = 0;
-    int error = fn_803A02A4(message, 1, &found, &next);
-    if (error != 0) {
-        _procGeneralError(error);
-        return false;
-    }
-    if (found == 0) return false;
-    *remaining = next;
-    return true;
 }
 
 bool nteWiiConnect24::friend_makeList() {
@@ -217,6 +176,116 @@ bool nteWiiConnect24::friend_makeList() {
     return true;
 }
 
+u16* nteWiiConnect24::friend_getName(u32 index) {
+    if (index >= (u32)m_bufferSize) return 0;
+    // HYPOTHESIS: each cached friend contains a UTF-16 name and two identifiers.
+    struct { u16 unk0[12]; u64 unk18; u64 unk20; } *friends;
+    friends = static_cast<__typeof__(friends)>(m_buffer);
+    return friends[index].unk0;
+}
+
+u64 nteWiiConnect24::friend_getWiiID(u32 index) {
+    if (index >= (u32)m_bufferSize) return 0;
+    // HYPOTHESIS: each cached friend contains a UTF-16 name and two identifiers.
+    struct { u16 unk0[12]; u64 unk18; u64 unk20; } *friends;
+    friends = static_cast<__typeof__(friends)>(m_buffer);
+    return friends[index].unk20;
+}
+
+// Query first: the SDK error query precedes reloading the current callback.
+static inline void NotifySdkError(nteWiiConnect24* owner, int kind, int error) {
+    s32 code = NWC24GetErrorCode();
+    IWiiConnect24_Error* handler = owner->m_errorHandler;
+    if (handler) {
+        int display = code;
+        if (code < 0) display = static_cast<int>(0u - static_cast<u32>(code));
+        handler->notify_Error(kind, error, display);
+    }
+}
+
+bool nteWiiConnect24::check_getStatus(int kind) {
+    if (!_openLibrary(1)) return false;
+    bool ready = false;
+    int result = fn_8039A350(kind);
+    switch (result) {
+    case 0: ready = true; break;
+    case NWC24_ERR_DISABLED: NotifySdkError(this, 5, result); break;
+    case NWC24_ERR_NETWORK: NotifySdkError(this, 6, result); break;
+    case NWC24_ERR_SERVER: NotifySdkError(this, 7, result); break;
+    case NWC24_ERR_FULL: NotifySdkError(this, 8, result); break;
+    default: NotifySdkError(this, 3, result); break;
+    }
+    return ready;
+}
+
+bool nteWiiConnect24::sendMails(u32 count, NWC24MsgObj** messages) {
+    if (!_openLibrary(1)) return false;
+    int error;
+    u32 sent = 0;
+    u32 totalSize = 0;
+    bool failed = false;
+    for (u32 i = 0; i < count; ++i) {
+        error = NWC24CommitMsg(messages[i]);
+        if (error != 0) {
+            if (_procGeneralError(error)) {
+                switch (error) {
+                case NWC24_ERR_BROKEN: NotifySdkError(this, 1, error); break;
+                case NWC24_ERR_OVERFLOW: case NWC24_ERR_FULL: NotifySdkError(this, 8, error); break;
+                default: NotifySdkError(this, 3, error); break;
+                }
+            }
+            failed = true;
+            break;
+        }
+        u32 size = 0;
+        if (NWC24GetMsgSize(messages[i], &size) == 0) totalSize += size;
+        ++sent;
+    }
+    if (failed) {
+        // Roll back messages already committed by this batch.
+        for (u32 i = 0; i < sent; ++i) {
+            u32 id = 0;
+            if (fn_8039B1B0(messages[i], &id) == 0) fn_8039B5AC(0, id);
+        }
+        return false;
+    }
+    OSCalendarTime today;
+    OSCalendarTime sentDate;
+    OSTicksToCalendarTime(OSGetTime(), &today);
+    OSTicksToCalendarTime(nteGlobal::getNWCSendDate(), &sentDate);
+    if (sentDate.year == today.year && sentDate.yday == today.yday) {
+        u32 size = nteGlobal::getNWCSendSize();
+        size += totalSize;
+        nteGlobal::setNWCSendSize(size);
+    } else {
+        nteGlobal::setNWCSendDate(OSGetTime());
+        nteGlobal::setNWCSendSize(totalSize);
+    }
+    return true;
+}
+
+void nteWiiConnect24::startSearchMail(u32 appId) {
+    if (_openLibrary(1)) {
+        fn_803A0158();
+        fn_803A01D0(1);
+        fn_803A0240(appId);
+    }
+}
+
+bool nteWiiConnect24::getNextMailForMe(NWC24MsgObj* message, u32* remaining) {
+    u32 found;
+    u32 next;
+    *remaining = 0;
+    int error = fn_803A02A4(message, 1, &found, &next);
+    if (error != 0) {
+        _procGeneralError(error);
+        return false;
+    }
+    if (found == 0) return false;
+    *remaining = next;
+    return true;
+}
+
 bool nteWiiConnect24::_setupDlTask(NWC24DlTask* task, u16 index, int* error) {
     int result = fn_803A2A18(task, 2);
     if (result != 0) {
@@ -258,63 +327,6 @@ bool nteWiiConnect24::_setupDlTask(NWC24DlTask* task, u16 index, int* error) {
         return false;
     }
     return true;
-}
-
-// Query first: the SDK error query precedes reloading the current callback.
-static inline void NotifySdkError(nteWiiConnect24* owner, int kind, int error) {
-    s32 code = NWC24GetErrorCode();
-    IWiiConnect24_Error* handler = owner->m_errorHandler;
-    if (handler) {
-        int display = code;
-        if (code < 0) display = static_cast<int>(0u - static_cast<u32>(code));
-        handler->notify_Error(kind, error, display);
-    }
-}
-
-nteWiiConnect24::nteWiiConnect24(Heaps::HeapType heap) {
-    m_heap = heap;
-    m_bufferSize = 0;
-    m_buffer = 0;
-    m_opened = false;
-    m_errorHandler = 0;
-}
-
-nteWiiConnect24::~nteWiiConnect24() {
-    if (m_buffer) {
-        gfHeapManager::free(m_buffer);
-        m_bufferSize = 0;
-        m_buffer = 0;
-    }
-    NwcScopedLock lock(&lbl_8049ECC8.m_mutex);
-    if (m_opened) {
-        if (--lbl_805A0454 == 0) {
-            NWC24CloseLib();
-            if (lbl_805A0450) {
-                gfHeapManager::free(lbl_805A0450);
-                lbl_805A0450 = 0;
-            }
-        }
-        m_opened = false;
-    }
-}
-
-void nteWiiConnect24::setErrorHandler(IWiiConnect24_Error* handler) {
-    m_errorHandler = handler;
-}
-
-bool nteWiiConnect24::check_getStatus(int kind) {
-    if (!_openLibrary(1)) return false;
-    bool ready = false;
-    int result = fn_8039A350(kind);
-    switch (result) {
-    case 0: ready = true; break;
-    case NWC24_ERR_DISABLED: NotifySdkError(this, 5, result); break;
-    case NWC24_ERR_NETWORK: NotifySdkError(this, 6, result); break;
-    case NWC24_ERR_SERVER: NotifySdkError(this, 7, result); break;
-    case NWC24_ERR_FULL: NotifySdkError(this, 8, result); break;
-    default: NotifySdkError(this, 3, result); break;
-    }
-    return ready;
 }
 
 bool nteWiiConnect24::dl_isRegisterDLTask() {
@@ -505,52 +517,40 @@ int nteWiiConnect24::_procGeneralError(int error) {
 }
 #pragma pop
 
-bool nteWiiConnect24::sendMails(u32 count, NWC24MsgObj** messages) {
-    if (!_openLibrary(1)) return false;
-    int error;
-    u32 sent = 0;
-    u32 totalSize = 0;
-    bool failed = false;
-    for (u32 i = 0; i < count; ++i) {
-        error = NWC24CommitMsg(messages[i]);
-        if (error != 0) {
-            if (_procGeneralError(error)) {
-                switch (error) {
-                case NWC24_ERR_BROKEN: NotifySdkError(this, 1, error); break;
-                case NWC24_ERR_OVERFLOW: case NWC24_ERR_FULL: NotifySdkError(this, 8, error); break;
-                default: NotifySdkError(this, 3, error); break;
-                }
-            }
-            failed = true;
-            break;
-        }
-        u32 size = 0;
-        if (NWC24GetMsgSize(messages[i], &size) == 0) totalSize += size;
-        ++sent;
-    }
-    if (failed) {
-        // Roll back messages already committed by this batch.
-        for (u32 i = 0; i < sent; ++i) {
-            u32 id = 0;
-            if (fn_8039B1B0(messages[i], &id) == 0) fn_8039B5AC(0, id);
-        }
-        return false;
-    }
-    OSCalendarTime today;
+u32 nteWiiConnect24::_getMailSentSizeToday() {
+    u32 size = 0;
     OSCalendarTime sentDate;
+    OSCalendarTime today;
     OSTicksToCalendarTime(OSGetTime(), &today);
     OSTicksToCalendarTime(nteGlobal::getNWCSendDate(), &sentDate);
     if (sentDate.year == today.year && sentDate.yday == today.yday) {
-        u32 size = nteGlobal::getNWCSendSize();
-        size += totalSize;
-        nteGlobal::setNWCSendSize(size);
-    } else {
-        nteGlobal::setNWCSendDate(OSGetTime());
-        nteGlobal::setNWCSendSize(totalSize);
+        size = nteGlobal::getNWCSendSize();
     }
-    return true;
+    return size;
 }
 
-// TODO: clean up, give variables real names
-extern "C" void fn_8014CD5C(void) {}
+u8 nteWiiConnect24::getLangId() {
+    u32 language = g_GameGlobal->getLanguage();
+    if (language >= 7) language = 0;
+    u8 languageId = lbl_8059E7D8[language];
+    if (languageId == 17) languageId = 1;
+    return languageId;
+}
 
+NWC24Err Patch_NWC24DeleteDlTasksForOptOut(u32 appId, BOOL all) {
+    NWC24Err result = NWC24_OK;
+    NWC24Err previousError = NWC24_OK;
+    u16 index = 0;
+    NWC24DlTask task;
+    NWC24Err iteration = fn_803A3540(&index, TRUE);
+    while (iteration >= 0) {
+        if (previousError != NWC24_OK) result = previousError;
+        previousError = result;
+        result = NWC24GetDlTask(&task, index);
+        if (result >= 0 && task.optFlags != 0 && (all || appId == task.appId)) {
+            result = NWC24DeleteDlTaskForced(&task);
+        }
+        iteration = fn_803A3540(&index, FALSE);
+    }
+    return previousError;
+}

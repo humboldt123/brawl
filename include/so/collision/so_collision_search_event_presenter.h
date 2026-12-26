@@ -55,6 +55,11 @@ public:
     // so_capture_event_presenter.h).
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) = 0;
     virtual bool notifyEventCollisionSearchCheck() { return false; }
+#elif defined(SO_OBSERVER_PURE)
+    // Opt-in per unit (SO_OBSERVER_PURE, the reflect module): the handler alone is pure.
+    // BYTES: its log is const, like the attack observer's: the native handler loads the log before saving registers.
+    virtual void notifyEventCollisionSearch(const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) = 0;
+    virtual bool notifyEventCollisionSearchCheck();
 #else
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionSearchCheck();

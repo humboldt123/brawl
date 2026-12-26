@@ -1520,7 +1520,7 @@ public:
  virtual void vf3();
  virtual void* alloc(int, int);
 };
-extern "C" char lbl_80487320[];
+extern "C" char __vt__21hkNullCollisionFilter[];
 struct Ref {
  virtual void destroy(int);
  u16 active;
@@ -1539,11 +1539,11 @@ extern "C" void fn_802EFD3C(Self* self, Ref* arg, char* flag, u8 x, u8 y) {
   arg = p;
   if (p) {
    p->refs = 1;
-   *(void**)p = lbl_80487320;
-   p->a = lbl_80487320 + 0x10;
-   p->b = lbl_80487320 + 0x20;
-   p->c = lbl_80487320 + 0x30;
-   p->d = lbl_80487320 + 0x40;
+   *(void**)p = __vt__21hkNullCollisionFilter;
+   p->a = __vt__21hkNullCollisionFilter + 0x10;
+   p->b = __vt__21hkNullCollisionFilter + 0x20;
+   p->c = __vt__21hkNullCollisionFilter + 0x30;
+   p->d = __vt__21hkNullCollisionFilter + 0x40;
   }
  } else if (arg->active) {
   arg->refs = arg->refs + 1;

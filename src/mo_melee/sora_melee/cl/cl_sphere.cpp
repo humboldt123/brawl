@@ -144,7 +144,7 @@ bool clSphere::check(newCollision* other, int useTargetMask) {
     return false;
 }
 
-void clSphere::display() { }
+void clSphere::display(nw4r::math::_MTX34*, const GXColor*, const GXColor*) { }
 
 // Grows the box (min xyz, max xyz) so that it contains the point.
 static inline void clGrowBBox(float* bbox, Vec3f* p) {

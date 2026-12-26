@@ -3,7 +3,7 @@
 #include <StaticAssert.h>
 
 #ifdef GR_YAKUMONO_UNIT
-extern int lbl_8040ABD8[];
+extern int TYPE_NAME__Q34nw4r3g3d6ScnMdl[];
 #endif
 
 namespace nw4r {
@@ -27,7 +27,7 @@ namespace nw4r {
             }
             template <typename TTo>
             static inline TTo DynamicCast(G3dObj* pObj) {
-                return (pObj != 0 && IsDerivedFromTypeObj(pObj, TypeObj(lbl_8040ABD8))) ? static_cast<TTo>(pObj) : 0;
+                return (pObj != 0 && IsDerivedFromTypeObj(pObj, TypeObj(TYPE_NAME__Q34nw4r3g3d6ScnMdl))) ? static_cast<TTo>(pObj) : 0;
             }
 #endif
         };

@@ -24,6 +24,26 @@ public:
 
 extern char g_soTeamModuleNullArg[];
 
+#ifdef FT_LINK_ORDER
+// BYTES, link order: every fighter emits this constructor ahead of the other builders, whose constructors are template
+// instances: the original has it as a specialization for the fighter team.
+template <typename BC>
+class soTeamModuleBuilder;
+template <>
+class soTeamModuleBuilder<soTeamModuleBuildConfig<ftTeam, soTeamModuleImpl> > {
+    u32 m_unk0;
+    ftTeam m_team;                 // +0x4
+    ftTeamIndirect m_teamIndirect; // +0x18
+    soTeamModuleImpl m_module;     // +0x30
+public:
+    static int getEntryId(soModuleAccesser* acc) { return dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId; }
+    soTeamModuleBuilder(s32 team, soModuleAccesser* acc) __attribute__((never_inline)) :
+        m_team(getEntryId(acc)),
+        m_teamIndirect(getEntryId(acc)),
+        m_module(&m_team, &m_team, &m_teamIndirect, acc, g_soTeamModuleNullArg) { }
+    soTeamModuleImpl* getModule() { return &m_module; }
+};
+#else
 template <typename BC>
 class soTeamModuleBuilder {
     u32 m_unk0;
@@ -38,6 +58,7 @@ public:
         m_module(&m_team, &m_team, &m_teamIndirect, acc, g_soTeamModuleNullArg) { }
     soTeamModuleImpl* getModule() { return &m_module; }
 };
+#endif
 
 ////////////////////////////////////////
 // soAreaModuleBuilder (0x374 bytes): fn_106_6BD8 (ctor) / fn_106_2F08 (dtor). The area module is at +0x10.

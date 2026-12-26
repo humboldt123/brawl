@@ -25,7 +25,6 @@
 
 // TODO: clean up - placeholder names of a stOperatorInfo member and of main functions and data.
 extern "C" {
-void fn_27_256838(stOperatorInfo* self);
 int fn_800DCA50(IfMngr* mngr); // HYPOTHESIS: the state of the pause menu: 2 closed, 3 closed to leave the stage
 extern IfAdvRadar* lbl_805A0348;
 void fn_800E5174(IfPlayer* player, int mode);
@@ -171,7 +170,7 @@ void stOperatorInfoAdventure::processBegin() {
             sResumeWait = 2.0f;
         }
     }
-    fn_27_256838(this);
+    checkOnamaeForcePut();
     switch (m_sequence.m_line) {
     case 0:
         ST_OPERATOR_SAVE(m_sequence, 0x81);

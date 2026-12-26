@@ -446,7 +446,7 @@ public:
 template <class PoolTL, class AssignTL, class KindInfo, class Extra>
 class soArticleMediatorImpl : public soArticleMediator {
 public:
-#ifdef WN_PEACH_KINOPIO_TOAD_UNIT
+#if defined(WN_PEACH_KINOPIO_TOAD_UNIT) || defined(FT_LINK_ORDER)
     typedef soLineHierarchy<PoolTL, soInstancePool, soInstancePoolRoot, KindInfo, 0> PoolHierarchy;
 #else
     // The other units only need the layout: the inverted chain of ft_builder_kinetic.h has the same single level.
@@ -477,11 +477,13 @@ private:
 
 // How a founder (the owner of the articles) takes part: AssignmentInfo<Founder, ShootAssignment> (the same pair
 // include/em/em_article_mediator.h declares for the enemy units; that header cannot be included here).
+#ifndef FT_LINK_ORDER // wn/wn_article_pool.h has them there
 struct soArticleMediatorAssignmentNull { };
 template <class Founder, class ShootAssignment>
 struct soArticleMediatorAssignmentInfo {
     typedef Founder FounderType;
 };
+#endif
 class wnPeachKinopio;
 
 // The assignment list is read from the original's RTTI name string of the mediator (sora_melee .data 0x897FC):

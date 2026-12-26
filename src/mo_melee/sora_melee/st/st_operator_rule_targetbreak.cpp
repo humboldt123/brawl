@@ -13,45 +13,6 @@ stOperatorRuleTargetBreak::stOperatorRuleTargetBreak() : stOperatorRuleMelee(0) 
 
 stOperatorRuleTargetBreak::~stOperatorRuleTargetBreak() { }
 
-void stOperatorRuleTargetBreak::decisionExtraRule() {
-    if (m_isComplete) {
-        m_decisionKind = Decision_Complete;
-        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Complete;
-    } else {
-        m_decisionKind = Decision_Failure;
-        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Failure;
-    }
-}
-
-bool stOperatorRuleTargetBreak::isSuddenDeath() {
-    return false;
-}
-
-void stOperatorRuleTargetBreak::updateExtraInfo() {
-    if (g_IfMngr) {
-        int count = 0;
-        if (g_Stage && g_Stage->m_stageKind == Stages::TargetBreak) {
-            count = static_cast<stTargetBreak*>(g_Stage)->m_targetsLeft;
-        }
-        // HYPOTHESIS: dispCorps consumes character kind and costume byte pairs.
-        struct {
-            int unk0;
-            u8 unk4;
-        } unk[10];
-        for (int i = 0; i < count; i++) {
-            unk[i].unk0 = 0x2C;
-            unk[i].unk4 = m_level;
-        }
-        g_IfMngr->dispCorps(unk, count);
-    }
-}
-
-bool stOperatorRuleTargetBreak::notifyEventDead(int entryId, u32 playerIndex, int arg) {
-    ++unk284;
-    stOperatorRuleMelee::notifyEventDead(entryId, playerIndex, arg);
-    return false;
-}
-
 // TODO: clean up - placeholder names. stOperatorRuleMelee::notifyEventStartStage and calcScore (sora_melee), gmLotSeal
 // (main) and the text "collection[%d] add Kind %d Variation %d\n" that the units of the module share.
 extern "C" void fn_27_2498DC(stOperatorRuleMelee* rule);
@@ -84,6 +45,25 @@ void stOperatorRuleTargetBreak::notifyEventStartStage() {
     }
 }
 
+void stOperatorRuleTargetBreak::updateExtraInfo() {
+    if (g_IfMngr) {
+        int count = 0;
+        if (g_Stage && g_Stage->m_stageKind == Stages::TargetBreak) {
+            count = static_cast<stTargetBreak*>(g_Stage)->m_targetsLeft;
+        }
+        // HYPOTHESIS: dispCorps consumes character kind and costume byte pairs.
+        struct {
+            int unk0;
+            u8 unk4;
+        } unk[10];
+        for (int i = 0; i < count; i++) {
+            unk[i].unk0 = 0x2C;
+            unk[i].unk4 = m_level;
+        }
+        g_IfMngr->dispCorps(unk, count);
+    }
+}
+
 // The rule ends when every player is out or no target is left.
 bool stOperatorRuleTargetBreak::checkExtraRule() {
     if (m_entryNum != 0 && m_entryNum <= unk284) {
@@ -92,6 +72,26 @@ bool stOperatorRuleTargetBreak::checkExtraRule() {
     if (g_Stage && g_Stage->m_stageKind == Stages::TargetBreak) {
         return m_isComplete = static_cast<stTargetBreak*>(g_Stage)->m_targetsLeft == 0;
     }
+    return false;
+}
+
+void stOperatorRuleTargetBreak::decisionExtraRule() {
+    if (m_isComplete) {
+        m_decisionKind = Decision_Complete;
+        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Complete;
+    } else {
+        m_decisionKind = Decision_Failure;
+        m_resultInfo->m_decisionKind = gmResultInfo::Decision_Failure;
+    }
+}
+
+bool stOperatorRuleTargetBreak::isSuddenDeath() {
+    return false;
+}
+
+bool stOperatorRuleTargetBreak::notifyEventDead(int entryId, u32 playerIndex, int arg) {
+    ++unk284;
+    stOperatorRuleMelee::notifyEventDead(entryId, playerIndex, arg);
     return false;
 }
 

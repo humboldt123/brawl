@@ -12,7 +12,11 @@
 #include <so/situation/so_situation_event_presenter.h>
 #include <gf/gf_area.h>
 #include <mt/mt_vector.h>
+#ifdef SO_ACC_FWD // the fighter units define soAreaModule before the area event classes (ft/builder/ft_class_order.h)
+struct stMovementData;
+#else
 #include <st/st_area_manager.h>
+#endif
 #include <so/so_null.h>
 #include <so/so_array.h>
 #include <GX/GXTypes.h>
@@ -98,6 +102,11 @@ public:
     virtual void eraseWind(int);
     virtual void createWind(u32, u32, stMovementData*);
 };
+
+#ifdef SO_ACC_FWD
+#include <gf/gf_area_event_reciver.h>
+#include <st/st_area_manager.h>
+#endif
 
 class soAreaModuleImpl : public soAreaModule, public gfAreaEventReciver, public soAnimCmdEventObserver, public soStatusEventObserver, public soSituationEventObserver {
     friend class ftAreaModuleImpl;

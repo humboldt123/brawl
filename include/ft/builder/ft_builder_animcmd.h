@@ -142,12 +142,26 @@ inline soArrayNull<T>* soGetArrayNull() {
 class soArrayUtility {
 public:
     template <typename T>
+#ifdef FT_LINK_ORDER
+    static void pushRange(soArray<T>* array, const T* src, s32 count) __attribute__((never_inline));
+#else
     static void pushRange(soArray<T>* array, const T* src, s32 count);
+#endif
 };
 
 // Header specialization must have inline linkage when shared by status units.
 // MATCH-ONLY: never inlined in the original build.
 #pragma dont_inline on
+#ifdef FT_LINK_ORDER
+template <typename T>
+void soArrayUtility::pushRange(soArray<T>* array, const T* src, s32 count) {
+    if (src == 0 || count <= 0)
+        return;
+    for (s32 i = 0; i < count; i++) {
+        array->push(src[i]);
+    }
+}
+#else
 template <>
 inline void soArrayUtility::pushRange<acAnimCmdConvPtr>(soArray<acAnimCmdConvPtr>* array, const acAnimCmdConvPtr* src, s32 count) {
     if (src == 0 || count <= 0)
@@ -156,6 +170,7 @@ inline void soArrayUtility::pushRange<acAnimCmdConvPtr>(soArray<acAnimCmdConvPtr
         array->push(src[i]);
     }
 }
+#endif
 #pragma dont_inline off
 
 // soArraySelectHolder: see ft_builder_status.h
@@ -406,6 +421,14 @@ public:
         }
     }
 
+#ifdef FT_LINK_ORDER
+    // BYTES, link order: one inline level between the constructor and soArrayUtility::pushRange, whose weak copy follows the
+    // null array's getInstance.
+    static void pushEntries(soArray<const acAnimCmdConv*>* entries, const acAnimCmdConv* const* commands, s32 count) {
+        soArrayUtility::pushRange<const acAnimCmdConv*>(entries, commands, count);
+    }
+#endif
+
     void setupDisguiseList(int index, soAnimCmdDisguiseListEntry* list) {
         soArray<const acAnimCmdConv*>* entries = getEntryList(index);
         if (entries->isNull() != true && list != nullptr) {
@@ -426,9 +449,15 @@ public:
         m_stack(),
         m_pack(&m_list0.m_member, &m_list1.m_array, soAnimCmdNullArrayHolder::getInstance()),
         m_interpreter(ftGetManageId(acc), (soArrayVector<acCmdInterpreterStackData, 8>*)&m_stack.m_array, BC::UnitId, BC::InterpMode, 1.0f, ftAddressOf((u8)0)) {
+#ifdef FT_LINK_ORDER
+        pushEntries(&m_list0.m_member, (const acAnimCmdConv* const*)0, BC::Capacity);
+        pushEntries(&m_list1.m_array, (const acAnimCmdConv* const*)0, BC::Capacity);
+        pushEntries(soAnimCmdNullArrayHolder::getInstance(), (const acAnimCmdConv* const*)0, 0);
+#else
         soArrayUtility::pushRange<const acAnimCmdConv*>(&m_list0.m_member, (const acAnimCmdConv* const*)0, BC::Capacity);
         soArrayUtility::pushRange<const acAnimCmdConv*>(&m_list1.m_array, (const acAnimCmdConv* const*)0, BC::Capacity);
         soArrayUtility::pushRange<const acAnimCmdConv*>(soAnimCmdNullArrayHolder::getInstance(), (const acAnimCmdConv* const*)0, 0);
+#endif
         soAttributeFlag attr(BC::AttrMask);
         soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
         acc->getAnimCmdModule().registInterpreter(unit, attr);

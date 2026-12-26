@@ -27,7 +27,7 @@ struct gfFileIORequestPool {
     }
 };
 
-// HYPOTHESIS: the worker thread of the manager.
+// HYPOTHESIS: the worker thread of the manager; run takes the requests off the first queue.
 class gfFileIOThread : public gfThread {
 public:
     bool m_unk340 : 1;
@@ -37,7 +37,7 @@ public:
         m_unk340 = false;
     }
     virtual void run();
-    void procRequest(gfFileIORequest* req);
+    void procRequest(gfFileIORequest* request);
 };
 static_assert(sizeof(gfFileIOThread) == 0x348, "Class is the wrong size!");
 
@@ -80,6 +80,17 @@ public:
             element.unk1 = value;
             element.value = value;
         }
+        u32 getCount() const { return m_count; }
+        bool isEmpty() const { return m_count == 0; }
+        SyncCommand get(int i) const { return m_elements[i]; }
+        void removeAt(int i) {
+            for (; i < m_count - 1; i++) {
+                m_elements[i].command = m_elements[i + 1].command;
+                m_elements[i].unk1 = m_elements[i + 1].unk1;
+                m_elements[i].value = m_elements[i + 1].value;
+            }
+            m_count = m_count - 1;
+        }
     };
     SyncCommandQueue m_syncCommands; // 0x14
     bool unk98 : 1;
@@ -100,6 +111,7 @@ public:
     static void syncCallback(u8 command, u16 value);
     void callback(u8 command, u16 value);
     static void ipSwitchCallback();
+    // HYPOTHESIS: takes the finished read requests off the second queue; true when no request still waits for its command.
     bool update();
 };
 static_assert(sizeof(gfFileIOManager) == 0x9c, "Wrong size for class!");

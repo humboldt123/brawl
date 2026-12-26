@@ -96,6 +96,46 @@ void soCollision::initLog(u32 groupIndex) {
     getGroup(m_collisionGroupArray, groupIndex).initLog();
 }
 
+void soCollision::initLogAll() {
+    for (int i = 0; i < m_collisionGroupArray->size(); i++) {
+        getGroup(m_collisionGroupArray, i).initLog();
+    }
+}
+
+void soCollision::invalidLog(soCollisionLog* collisionLog, u32 groupIndex) {
+    if (getGroup(m_collisionGroupArray, groupIndex).isRefLogGroup() == true) {
+        collisionLog = soCollisionManagerGetLog(getCollisionManager(), (u16)collisionLog->m_30);
+    }
+    nw4r::ut::List_Remove(getGroup(m_collisionGroupArray, groupIndex).m_refLogList, collisionLog);
+    soCollisionManagerFreeLog(getCollisionManager(), collisionLog);
+}
+
+// HYPOTHESIS: names (the map leaves both unnamed); they write the entry as the group sees it.
+// TODO: clean up: declare these as soCollision members in so/collision/so_collision.h.
+void soCollisionResetLogTaskId(soCollision* collision, soCollisionLog* collisionLog, u32 groupIndex) {
+    soCollisionLog* log = getLogEntry(getGroup(collision->m_collisionGroupArray, groupIndex), collisionLog);
+    log->m_taskId = -1;
+}
+
+void soCollisionSetLogLife(soCollision* collision, soCollisionLog* collisionLog, int life, u32 groupIndex) {
+    soCollisionLog* log = getLogEntry(getGroup(collision->m_collisionGroupArray, groupIndex), collisionLog);
+    log->m_life = life;
+}
+
+void soCollision::initPastLog(u32 groupIndex, bool keep) {
+    soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, groupIndex);
+    group.removeLog(group.m_refPastLogList, true, keep);
+    group.removeLog(group.m_refCheckList, true, keep);
+}
+
+void soCollision::initPastLogAll(u32 keep) {
+    for (int i = 0; i < m_collisionGroupArray->size(); i++) {
+        soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, i);
+        group.removeLog(group.m_refPastLogList, true, keep);
+        group.removeLog(group.m_refCheckList, true, keep);
+    }
+}
+
 // Moves this frame's log entries into the past log (absolute hits are dropped) and, unless stopped, ages the past log: an
 // entry whose remaining frames (0x1C) run out is returned to the collision manager.
 // TODO: clean up: soCollisionLog reads its frame count signed (m_life); this reads it unsigned.
@@ -132,47 +172,6 @@ void soCollision::updatePastLog(bool isStop, u32 groupIndex) {
         }
     }
 }
-
-void soCollision::initLogAll() {
-    for (int i = 0; i < m_collisionGroupArray->size(); i++) {
-        getGroup(m_collisionGroupArray, i).initLog();
-    }
-}
-
-void soCollision::initPastLog(u32 groupIndex, bool keep) {
-    soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, groupIndex);
-    group.removeLog(group.m_refPastLogList, true, keep);
-    group.removeLog(group.m_refCheckList, true, keep);
-}
-
-void soCollision::initPastLogAll(u32 keep) {
-    for (int i = 0; i < m_collisionGroupArray->size(); i++) {
-        soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, i);
-        group.removeLog(group.m_refPastLogList, true, keep);
-        group.removeLog(group.m_refCheckList, true, keep);
-    }
-}
-
-void soCollision::invalidLog(soCollisionLog* collisionLog, u32 groupIndex) {
-    if (getGroup(m_collisionGroupArray, groupIndex).isRefLogGroup() == true) {
-        collisionLog = soCollisionManagerGetLog(getCollisionManager(), (u16)collisionLog->m_30);
-    }
-    nw4r::ut::List_Remove(getGroup(m_collisionGroupArray, groupIndex).m_refLogList, collisionLog);
-    soCollisionManagerFreeLog(getCollisionManager(), collisionLog);
-}
-
-// HYPOTHESIS: names (the map leaves both unnamed); they write the entry as the group sees it.
-// TODO: clean up: declare these as soCollision members in so/collision/so_collision.h.
-void soCollisionResetLogTaskId(soCollision* collision, soCollisionLog* collisionLog, u32 groupIndex) {
-    soCollisionLog* log = getLogEntry(getGroup(collision->m_collisionGroupArray, groupIndex), collisionLog);
-    log->m_taskId = -1;
-}
-
-void soCollisionSetLogLife(soCollision* collision, soCollisionLog* collisionLog, int life, u32 groupIndex) {
-    soCollisionLog* log = getLogEntry(getGroup(collision->m_collisionGroupArray, groupIndex), collisionLog);
-    log->m_life = life;
-}
-
 
 // HYPOTHESIS: the field at 0x4 is the team accessor of the owner (slot 0x10 gives the team number), not an int.
 class soCollisionTeamView {
@@ -218,77 +217,23 @@ void* soCollision::getLogList(u32 groupIndex) {
     return &getGroup(m_collisionGroupArray, groupIndex).m_logList;
 }
 
-void soCollision::setPosX(float posX, u32 groupIndex) {
-    getGroup(m_collisionGroupArray, groupIndex).m_posX = posX;
-}
-
-float soCollision::getPosX(u32 groupIndex) const {
-    return getGroup(m_collisionGroupArray, groupIndex).m_posX;
-}
-
-// The collision situation of each situation kind (0 ground, 7 the last kind, everything else air).
-// HYPOTHESIS: indexed by SituationKind.
-static soCollision::Situation s_situationTable[8] = {
-    soCollision::Situation_Ground, soCollision::Situation_Air, soCollision::Situation_Air, soCollision::Situation_Air,
-    soCollision::Situation_Air,    soCollision::Situation_Air, soCollision::Situation_Air, soCollision::Situation_ODD,
-};
-
-soCollision::Situation soCollision::getSituation(int situation) {
-    return s_situationTable[situation];
-}
-
-void soCollision::updateGroup(float posX, float posY, u32 groupIndex) {
-    soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, groupIndex);
-    group.m_posX = posX;
-    group.m_posY = posY;
-}
-
-// HYPOTHESIS: the same with the situation the group's hits count for.
-void soCollisionUpdateGroupSituation(soCollision* collision, float posX, float posY, u32 groupIndex, u8 situation) {
-    soCollisionGroupImpl& group = getGroup(collision->m_collisionGroupArray, groupIndex);
-    group.m_posX = posX;
-    group.m_posY = posY;
-    getGroup(collision->m_collisionGroupArray, groupIndex).m_situation = situation;
-}
-
-void soCollisionSetGroupUnk50(soCollision* collision, float value, u32 groupIndex) {
-    getGroup(collision->m_collisionGroupArray, groupIndex).m_unk50 = value;
-}
-
-void soCollision::initAbsolute(u32 groupIndex) {
-    nw4r::ut::List_Init(&getGroup(m_collisionGroupArray, groupIndex).m_absoluteList, 0x10);
-    _17[1] = false; // TODO: clean up: name the "has absolute" flag at 0x12
-}
-
-// HYPOTHESIS: name; appends an absolute (always hitting) entry to the group.
-void soCollisionAddAbsolute(soCollision* collision, u32 groupIndex, void* absolute) {
-    nw4r::ut::List_Append(&getGroup(collision->m_collisionGroupArray, groupIndex).m_absoluteList, absolute);
-    collision->_17[1] = true;
-}
-
-void soCollision::refLogGroup(u32 groupIndex, u32 logGroupIndex) {
-    getGroup(m_collisionGroupArray, groupIndex).refLogGroup(logGroupIndex);
-}
-
-void soCollision::unRefLogGroup(u32 groupIndex) {
-    getGroup(m_collisionGroupArray, groupIndex).initLog();
-    getGroup(m_collisionGroupArray, groupIndex).unRefLogGroup();
-}
-
-bool soCollision::isRefLogGroup(u32 groupIndex) {
-    return getGroup(m_collisionGroupArray, groupIndex).isRefLogGroup();
-}
-
-void soCollision::useLogGroup(u32 groupIndex) {
-    getGroup(m_collisionGroupArray, groupIndex).useLogGroup();
-}
-
-void soCollision::unUseLogGroup(u32 groupIndex) {
-    getGroup(m_collisionGroupArray, groupIndex).unUseLogGroup();
-}
-
-bool soCollision::isUseLogGroup(u32 groupIndex) {
-    return getGroup(m_collisionGroupArray, groupIndex).isUseLogGroup();
+// Registers the collision for this frame's checks and recomputes each group's bounding box from its active primitives.
+void soCollision::addCheckList() {
+    soCollisionManagerAddCheckList(getCollisionManager(), this, m_kind);
+    int n = m_collisionGroupArray->size();
+    for (int i = 0; i < n; i++) {
+        newCollision* primitive = NULL;
+        soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, i);
+        float* bbox = group.m_bbox;
+        bbox[0] = bbox[1] = bbox[2] = 3.4028235e38f;
+        bbox[3] = bbox[4] = bbox[5] = -3.4028235e38f;
+        nw4r::ut::List* list = &getGroup(m_collisionGroupArray, i).m_collisionList;
+        while ((primitive = (newCollision*)nw4r::ut::List_GetNext(list, primitive)) != NULL) {
+            if (primitive->m_isActive == true) {
+                primitive->updateBBox(bbox);
+            }
+        }
+    }
 }
 
 // HYPOTHESIS: name. Whether the other collision's group already logged a hit by this collision's group (this frame or in
@@ -327,25 +272,6 @@ bool soCollisionIsLogged(soCollision* collision, u32 index, soCollision* other, 
         past = next;
     }
     return false;
-}
-
-// Registers the collision for this frame's checks and recomputes each group's bounding box from its active primitives.
-void soCollision::addCheckList() {
-    soCollisionManagerAddCheckList(getCollisionManager(), this, m_kind);
-    int n = m_collisionGroupArray->size();
-    for (int i = 0; i < n; i++) {
-        newCollision* primitive = NULL;
-        soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, i);
-        float* bbox = group.m_bbox;
-        bbox[0] = bbox[1] = bbox[2] = 3.4028235e38f;
-        bbox[3] = bbox[4] = bbox[5] = -3.4028235e38f;
-        nw4r::ut::List* list = &getGroup(m_collisionGroupArray, i).m_collisionList;
-        while ((primitive = (newCollision*)nw4r::ut::List_GetNext(list, primitive)) != NULL) {
-            if (primitive->m_isActive == true) {
-                primitive->updateBBox(bbox);
-            }
-        }
-    }
 }
 
 // An entry of a group's absolute list: the target of an absolute (always hitting) attack.
@@ -589,6 +515,79 @@ void soCollision::check(soCollision* other, bool isCheckNear) {
     }
     fn_27_36DC0(other);
     other->fn_27_36DC0(this);
+}
+
+// The collision situation of each situation kind (0 ground, 7 the last kind, everything else air).
+// HYPOTHESIS: indexed by SituationKind.
+static soCollision::Situation s_situationTable[8] = {
+    soCollision::Situation_Ground, soCollision::Situation_Air, soCollision::Situation_Air, soCollision::Situation_Air,
+    soCollision::Situation_Air,    soCollision::Situation_Air, soCollision::Situation_Air, soCollision::Situation_ODD,
+};
+
+soCollision::Situation soCollision::getSituation(int situation) {
+    return s_situationTable[situation];
+}
+
+void soCollision::updateGroup(float posX, float posY, u32 groupIndex) {
+    soCollisionGroupImpl& group = getGroup(m_collisionGroupArray, groupIndex);
+    group.m_posX = posX;
+    group.m_posY = posY;
+}
+
+// HYPOTHESIS: the same with the situation the group's hits count for.
+void soCollisionUpdateGroupSituation(soCollision* collision, float posX, float posY, u32 groupIndex, u8 situation) {
+    soCollisionGroupImpl& group = getGroup(collision->m_collisionGroupArray, groupIndex);
+    group.m_posX = posX;
+    group.m_posY = posY;
+    getGroup(collision->m_collisionGroupArray, groupIndex).m_situation = situation;
+}
+
+void soCollision::setPosX(float posX, u32 groupIndex) {
+    getGroup(m_collisionGroupArray, groupIndex).m_posX = posX;
+}
+
+float soCollision::getPosX(u32 groupIndex) const {
+    return getGroup(m_collisionGroupArray, groupIndex).m_posX;
+}
+
+void soCollisionSetGroupUnk50(soCollision* collision, float value, u32 groupIndex) {
+    getGroup(collision->m_collisionGroupArray, groupIndex).m_unk50 = value;
+}
+
+void soCollision::initAbsolute(u32 groupIndex) {
+    nw4r::ut::List_Init(&getGroup(m_collisionGroupArray, groupIndex).m_absoluteList, 0x10);
+    _17[1] = false; // TODO: clean up: name the "has absolute" flag at 0x12
+}
+
+// HYPOTHESIS: name; appends an absolute (always hitting) entry to the group.
+void soCollisionAddAbsolute(soCollision* collision, u32 groupIndex, void* absolute) {
+    nw4r::ut::List_Append(&getGroup(collision->m_collisionGroupArray, groupIndex).m_absoluteList, absolute);
+    collision->_17[1] = true;
+}
+
+void soCollision::refLogGroup(u32 groupIndex, u32 logGroupIndex) {
+    getGroup(m_collisionGroupArray, groupIndex).refLogGroup(logGroupIndex);
+}
+
+void soCollision::unRefLogGroup(u32 groupIndex) {
+    getGroup(m_collisionGroupArray, groupIndex).initLog();
+    getGroup(m_collisionGroupArray, groupIndex).unRefLogGroup();
+}
+
+bool soCollision::isRefLogGroup(u32 groupIndex) {
+    return getGroup(m_collisionGroupArray, groupIndex).isRefLogGroup();
+}
+
+void soCollision::useLogGroup(u32 groupIndex) {
+    getGroup(m_collisionGroupArray, groupIndex).useLogGroup();
+}
+
+void soCollision::unUseLogGroup(u32 groupIndex) {
+    getGroup(m_collisionGroupArray, groupIndex).unUseLogGroup();
+}
+
+bool soCollision::isUseLogGroup(u32 groupIndex) {
+    return getGroup(m_collisionGroupArray, groupIndex).isUseLogGroup();
 }
 
 int soCollision::getKind() {

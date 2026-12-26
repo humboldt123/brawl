@@ -11,6 +11,15 @@ extern "C" {
 extern "C" int fn_27_7B610(soSwitchDecideModule* module, int kind, soArrayContractibleTable<const acCmdArgConv>* args,
                            soModuleAccesser* acc);
 
+// HYPOTHESIS: the unit's one shared instance (the null switch decide module the item builders hand out).
+static itSwitchDecideModuleImpl s_itSwitchDecideModuleNull;
+
+extern "C" itSwitchDecideModuleImpl* fn_27_2BDF40(void) {
+    return &s_itSwitchDecideModuleNull;
+}
+
+itSwitchDecideModuleImpl::~itSwitchDecideModuleImpl() { }
+
 int itSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<const acCmdArgConv>* args,
                                          soModuleAccesser* acc) {
     switch (kind) {
@@ -19,13 +28,4 @@ int itSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<co
     default:
         return fn_27_7B610(this, kind, args, acc);
     }
-}
-
-itSwitchDecideModuleImpl::~itSwitchDecideModuleImpl() { }
-
-// HYPOTHESIS: the unit's one shared instance (the null switch decide module the item builders hand out).
-static itSwitchDecideModuleImpl s_itSwitchDecideModuleNull;
-
-extern "C" itSwitchDecideModuleImpl* fn_27_2BDF40(void) {
-    return &s_itSwitchDecideModuleNull;
 }

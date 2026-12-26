@@ -1,4 +1,5 @@
 #include <gf/gf_archive.h>
+#include <gf/gf_collection_io.h>
 #include <types.h>
 #include <nt/nt_etc_xchg.h>
 #include <gf/gf_heap_manager.h>
@@ -11,14 +12,6 @@
 #include <gf/gf_task.h>
 #include <revolution/OS/OSThread.h>
 #include <revolution/OS/OSTime.h>
-// TODO: clean up, give variables real names
-namespace jj_8014E478 {
-extern "C" {
-void __ct__15nteWiiConnect24FQ25Heaps8HeapType(void*);
-void* memset(void*, int, unsigned long);
-extern "C" char lbl_80461048[];
-}
-
 
 void nteExchange::run() {
     switch (m_job) {
@@ -52,72 +45,43 @@ void nteExchange::run() {
     }
     m_jobDone = true;
 }
-extern "C" void* __ct__11nteExchangeFQ25Heaps8HeapType(void* self) {
-    char* p = (char*)self;
-    __ct__15nteWiiConnect24FQ25Heaps8HeapType(self);
-    *(int*)(p + 0x88) = 0;
-    *(char**)(p + 0x94) = lbl_80461048;
-    *(char**)(p + 0x14) = lbl_80461048 + 8;
-    *(char**)(p + 0x18) = lbl_80461048 + 0x14;
-    memset(p + 0x30, 0, 0x40);
-    *(short*)(p + 0x70) = 0;
-    *(int*)(p + 0x74) = 0;
-    *(int*)(p + 0x78) = 0;
-    *(int*)(p + 0x7c) = 0;
-    *(int*)(p + 0x1c) = 0;
-    *(int*)(p + 0x20) = 0;
-    *(char*)(p + 0x8c) = 1;
-    *(int*)(p + 0x90) = 0;
-    memset(p + 0x80, 0, 8);
-    *(int*)(p + 0x24) = 0;
-    *(int*)(p + 0x28) = 0;
-    return self;
-}
+
+nteExchange::nteExchange(Heaps::HeapType heap) : nteWiiConnect24(heap) {
+    m_unk88 = 0;
+    memset(m_unk30, 0, sizeof(m_unk30));
+    m_unk70 = 0;
+    m_unk74 = 0;
+    m_unk78 = 0;
+    m_unk7C = 0;
+    m_thread = 0;
+    m_collectionIO = 0;
+    m_jobDone = true;
+    m_result = 0;
+    memset(m_unk80, 0, sizeof(m_unk80));
+    m_job = 0;
+    m_jobArg = 0;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_8014E520 {
-
-extern "C" {
-extern "C" char lbl_80461048[];
-void* __dt__15nteWiiConnect24Fv(void*, int);
-}
-
-inline bool terminated(gfThread* thread) {
+inline bool isThreadTerminated(gfThread* thread) {
     return OSIsThreadTerminated((OSThread*)((u8*)thread + 8)) == 1;
 }
 
-extern "C" void* __dt__11nteExchangeFv(void* self, int flag) {
-    if (self != 0) {
-        u8* p = (u8*)self;
-        gfThread* thread = *(gfThread**)(p + 0x1C);
-        *(char**)(p + 0x94) = lbl_80461048;
-        *(char**)(p + 0x14) = lbl_80461048 + 8;
-        *(char**)(p + 0x18) = lbl_80461048 + 0x14;
-        if (thread != 0) {
-            while (!terminated(*(gfThread**)(p + 0x1C))) {
-                OSSleepTicks((*(u32*)0x800000F8 / 4) / 1000);
-            }
-            delete *(gfThread**)(p + 0x1C);
-            *(gfThread**)(p + 0x1C) = 0;
+nteExchange::~nteExchange() {
+    if (m_thread != 0) {
+        while (!isThreadTerminated(m_thread)) {
+            OSSleepTicks((*(u32*)0x800000F8 / 4) / 1000);
         }
-        void* buffer = *(void**)(p + 0x88);
-        if (buffer != 0) {
-            gfHeapManager::free(buffer);
-            *(void**)(p + 0x88) = 0;
-        }
-        u8* task = *(u8**)(p + 0x20);
-        if (task != 0) {
-            ((gfTask*)(task + 4))->exit();
-            *(u8**)(p + 0x20) = 0;
-        }
-        __dt__15nteWiiConnect24Fv(self, 0);
-        if (flag > 0) {
-            operator delete(self);
-        }
+        delete m_thread;
+        m_thread = 0;
     }
-    return self;
-}
+    if (m_unk88 != 0) {
+        gfHeapManager::free(m_unk88);
+        m_unk88 = 0;
+    }
+    if (m_collectionIO != 0) {
+        m_collectionIO->exit();
+        m_collectionIO = 0;
+    }
 }
 
 void nteExchange::mail_ClearSendTo() {
@@ -178,7 +142,6 @@ s32 sendMails__15nteWiiConnect24FUlPP11NWC24MsgObj(void*, u32, s32*);
 int sprintf(char*, const char*, ...);
 u32 strlen(const char*);
 void OSSleepTicks(s64);
-extern "C" char lbl_8059E7E0[6];
 }
 
 extern "C" s32 _mail_SendMail__11nteExchangeFv(void* arg) {
@@ -201,7 +164,7 @@ extern "C" s32 _mail_SendMail__11nteExchangeFv(void* arg) {
     if (_openLibrary__15nteWiiConnect24Fi(arg, 1) == 0) {
         return -1;
     }
-    sprintf(sp10, lbl_8059E7E0, *(s32*)((u8*)arg + 0x7c));
+    sprintf(sp10, "d%02d", *(s32*)((u8*)arg + 0x7c));
     r31 = fn_8014F320(arg, *(s32*)((u8*)arg + 0x7c), sp230, 0x100);
     r = NWC24InitMsgObj(sp130, 1);
     if (r != 0) {
@@ -532,25 +495,27 @@ int getDataType__10nteSectionFv(int*);
 int getSize__10nteSectionFv(int*);
 u8 getSections_Direct__7nteFileFPCUc(void*);
 void* getSectionData_Direct__7nteFileFPUcUl(void*, u8);
-int requestNewFileNameVF__14gfCollectionIOFi(void*, int);
-int requestSaveVF__14gfCollectionIOFiPCcPvib(void*, int, void*, int, int, int);
 }
 extern "C" unsigned char lbl_80423690[];
-extern "C" int fn_8014F0F0(void* arg0, void* collection, void* arg2, u8* target) {
+} // namespace jj_8014F0F0
+
+// Saves every section of the received file in the data.
+bool nteExchange::processMailData(void* data, u32 size, gfCollectionIO* io) {
+    using namespace jj_8014F0F0;
     int entry[2];
     int value;
     u8 count;
-    int success;
+    bool success;
     u8 i;
     int type;
     unsigned char* status;
-    count = getSections_Direct__7nteFileFPCUc(collection);
+    count = getSections_Direct__7nteFileFPCUc(data);
     status = lbl_80423690;
-    success = 0;
+    success = false;
     i = 0;
     while ((u8)i < count) {
         fn_80153488(entry);
-        if (fn_80153504(entry, (int)getSectionData_Direct__7nteFileFPUcUl(collection, i)) == 0) {
+        if (fn_80153504(entry, (int)getSectionData_Direct__7nteFileFPUcUl(data, i)) == 0) {
             fn_80153498(entry, -1);
         } else if (getSize__10nteSectionFv(entry) == 0) {
             fn_80153498(entry, -1);
@@ -569,17 +534,17 @@ extern "C" int fn_8014F0F0(void* arg0, void* collection, void* arg2, u8* target)
                     OSSleepTicks(((*(u32*)0x800000F8) / 4) / 1000);
                 }
                 if ((u32)value > (u32)(*(u32*)(status + 0xC) << 17)) {
-                    success = 1;
+                    success = true;
                     fn_80153498(entry, -1);
                     goto done;
                 }
-                if (requestNewFileNameVF__14gfCollectionIOFi(target, type) != 0) {
-                    while (target[0x5C] == 0) {
+                if (io->requestNewFileNameVF(type)) {
+                    while (!io->m_isReady) {
                         OSSleepTicks(((*(u32*)0x800000F8) / 4) / 1000);
                     }
-                    if (*(int*)(target + 0x60) == 0) {
-                        if (requestSaveVF__14gfCollectionIOFiPCcPvib(target, type, target + 0x64, fn_80153810(entry), getSize__10nteSectionFv(entry), 0) != 0) {
-                            while (target[0x5C] == 0) {
+                    if (io->m_result == 0) {
+                        if (io->requestSaveVF(type, io->m_fileName, (void*)fn_80153810(entry), getSize__10nteSectionFv(entry), false)) {
+                            while (!io->m_isReady) {
                                 OSSleepTicks(((*(u32*)0x800000F8) / 4) / 1000);
                             }
                         }
@@ -593,11 +558,9 @@ extern "C" int fn_8014F0F0(void* arg0, void* collection, void* arg2, u8* target)
 done:
     return success;
 }
-}
 
 namespace jj_8014F320 {
 
-extern "C" char lbl_80461030[];
 extern "C" void fn_80014ED4(gfArchive*, const char*, s32, s32);
 extern "C" u16 getLangId__15nteWiiConnect24Fv(void);
 extern "C" u16* getData__9gfArchiveF11ARCNodeTypeiPiUs(
@@ -627,7 +590,7 @@ extern "C" u32 fn_8014F320(s32* arg0, s32 arg1, u16* arg2, u32 arg3) {
     memset(arg2, 0, arg3 * 2);
     count = 0;
     gfArchive archive;
-    fn_80014ED4(&archive, lbl_80461030, arg0[1], 0);
+    fn_80014ED4(&archive, "/net/mail/mailtext.pac", arg0[1], 0);
 
     data = getData__9gfArchiveF11ARCNodeTypeiPiUs(
         &archive, 1, getLangId__15nteWiiConnect24Fv(), &size, 0xFFFE);
@@ -814,11 +777,3 @@ extern "C" int fn_8014F584(Object* self, int value) {
     return 1;
 }
 }
-
-extern "C" void fn_8014F0F0(void*);
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8014F6CC(void* self) {
-    fn_8014F0F0(reinterpret_cast<u8*>(self) - 0x18);
-}
-

@@ -97,7 +97,11 @@ public:
 #else
     virtual s8 getLoupeNo() = 0;
 #endif
+#ifdef SO_MODEL_LOUPE_NO_UNSIGNED_SET
+    virtual void setLoupeNo(u8) = 0; // opt-in: Kirby's body change hands the number on unsigned
+#else
     virtual void setLoupeNo(s8) = 0;
+#endif
     virtual void setVisibility(bool visibility) = 0;
     virtual void setVisibility(bool visibility, bool) = 0;
     virtual void setNodeVisibility(u32 nodeId, bool visibility) = 0;
@@ -214,7 +218,11 @@ public:
 #else
     virtual s8 getLoupeNo();
 #endif
+#ifdef SO_MODEL_LOUPE_NO_UNSIGNED_SET
+    virtual void setLoupeNo(u8);
+#else
     virtual void setLoupeNo(s8);
+#endif
     virtual void setVisibility(bool visibility);
     virtual void setVisibility(bool visibility, bool);
     virtual void setNodeVisibility(u32 nodeId, bool visibility);

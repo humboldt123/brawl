@@ -239,7 +239,7 @@ void ftEntry::createInstance() {
 // HYPOTHESIS: the camera subject keeps a second position at +0x1C and the last movement at +0x60.
 inline void ftEntry::setTemporaryCameraPos(Vec3f* pos) {
     m_temporaryCamera->setPos(pos);
-    Vec3f* targetPos = reinterpret_cast<Vec3f*>(m_temporaryCamera->_28);
+    Vec3f* targetPos = &m_temporaryCamera->m_facePos;
     targetPos->m_x = pos->m_x;
     targetPos->m_y = pos->m_y;
     targetPos->m_z = pos->m_z;

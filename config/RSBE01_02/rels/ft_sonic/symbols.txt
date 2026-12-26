@@ -36,7 +36,7 @@ __dt__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<3,64,497,0
 __dt__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<2,64,497,0,0,1,0,8>>Fv = .text:0x000026B4; // type:function size:0x8C
 __dt__81soAnimCmdControlUnitBuilder<50soAnimCmdControlUnitBuildConfig<1,2,497,0,0,1,0,8>>Fv = .text:0x00002740; // type:function size:0x8C
 __dt__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildConfigDisguise<0,1,295,295,0,1,0,8>>Fv = .text:0x000027CC; // type:function size:0x98
-__dt__115soArraySelectHolder<1,36soArrayVector<PC13acAni = .text:0x00002864; // type:function size:0x5C
+__dt__115soArraySelectHolder<1,36soArrayVector<PC13acAnimCmdConv,295>,51soSingletonHolder<30soArrayNull<PC13acAnimCmdConv>>>Fv = .text:0x00002864; // type:function size:0x5C
 __dt__45soModuleAccesserBuilder<18ftSonicBuildConfig>Fv = .text:0x000028C0; // type:function size:0x2AC
 __dt__66soGlowModuleBuilder<43soGlowModuleBuildConfig<16ftGlowModuleImpl>>Fv = .text:0x00002B6C; // type:function size:0x5C
 __dt__66soSlowModuleBuilder<43soSlowModuleBuildConfig<16soSlowModuleImpl>>Fv = .text:0x00002BC8; // type:function size:0x5C

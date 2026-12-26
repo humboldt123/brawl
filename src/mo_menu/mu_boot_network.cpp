@@ -49,10 +49,7 @@ void muBootNetworkTask::processDefault() {
         break;
     case 0x02: {
         // starts the check on the network
-        nteBootTask* task = static_cast<nteBootTask*>(operator new(sizeof(nteBootTask), Heaps::MenuInstance));
-        if (task != NULL) {
-            task = fn_8015820C(task, Heaps::MenuInstance);
-        }
+        nteBootTask* task = new (Heaps::MenuInstance) nteBootTask(Heaps::MenuInstance);
         m_task = task;
         task->startTask();
         m_step = 3;

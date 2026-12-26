@@ -13,6 +13,12 @@ struct soCollisionSearchData {
 static_assert(sizeof(soCollisionSearchData) == 0x18, "Class is wrong size!");
 
 class soCollisionSearchPart {
+#ifdef SO_COLLISION_PART_ELEMENT_CTOR // the unit defines the out-of-line default constructor the array constructor calls
+public:
+    soCollisionSearchPart();
+
+private:
+#endif
     s32 unk0;
     soCollisionSearchData m_data;
     soArrayVector<clTarget, 6> m_targets;

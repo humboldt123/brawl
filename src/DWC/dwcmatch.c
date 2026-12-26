@@ -1402,7 +1402,7 @@ int DWCi_QR2Startup(u32 profileID) {
 }
 
 int fn_80343500(u8 cmd, u32 pid, u32 ip, u16 port, u32* data, int count);
-void fn_8033A650(u8 aid);
+void DWC_CloseConnectionHard(u8 aid);
 
 static inline u8 DWCi_GetAIDFromProfileID1(int pid) {
     DWCMatchControl* c = lbl_805A0FA8[0];
@@ -1468,7 +1468,7 @@ int fn_80348EFC(u32 aidBitmap) {
         for (i = 0; i < closedCount; pClosed++, i++) {
             u8 aid = DWCi_GetAIDFromProfileID1(*pClosed);
             if (aid != 0xFF) {
-                fn_8033A650(aid);
+                DWC_CloseConnectionHard(aid);
             }
         }
     }
@@ -2803,7 +2803,7 @@ u8 fn_8034649C(int pid, u32 ip, u16 port, u32 arg3, int arg4, int arg5) {
     return ret;
 }
 
-void fn_80341484(u8 aid, int type, u8* data) {
+void DWCi_ProcessMatchSynPacket(u8 aid, int type, u8* data) {
     const char* msgs = lbl_8048AA60;
     DWC_Printf(0x80, msgs + 0xBD0, type - 2, aid);
     switch (type) {

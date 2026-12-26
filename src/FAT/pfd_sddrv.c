@@ -1,138 +1,159 @@
 #include <types.h>
+#include <FAT/pf2.h>
+#include <FAT/sdiapi.h>
+#include <revolution/OS.h>
 
-// HYPOTHESIS: SD driver state; field meanings guessed from the offsets used. The original reloads it on every use.
+// PrFile2's driver for the SD card slot.
+
+// HYPOTHESIS: the disk and partition handles of pf_driver.c, as far as this driver reads them.
+typedef struct SdPartition {
+    u32 status;
+    void* p_disk;
+    u8 unk8[0x28 - 8];
+} SdPartition;
+
+extern struct {
+    u8 unk0[0x61C];
+    SdPartition partition[26];
+} lbl_805639C0;
+
+// HYPOTHESIS: the volume set (see pf_volapi.c); each volume knows its partition and drive letter.
+typedef struct SdVolume {
+    u8 unk0[0x1F8E];
+    u8 drv_char;
+    u8 unk1F8F[0x1FBC - 0x1F8F];
+    SdPartition* p_part;
+    u8 unk1FC0[8];
+} SdVolume;
+
+extern struct {
+    u8 unk0[0xA0];
+    SdVolume volume[26];
+} lbl_805644C0;
+
+typedef struct SdDisk SdDisk;
+
+#define SDDRV_STATE_INIT 1
+#define SDDRV_STATE_MOUNT 2
+#define SDDRV_STATE_HOST_INIT 4
+
+// HYPOTHESIS: driver state; the interrupt callbacks change it, so every use reloads it.
 typedef struct SdDrvState {
     u32 flags;
-    u32 bytesPerSector;
-    int deviceHandle;
-    u32* p_disk;
-    int inserted;
-    int removed;
-    s8 mediaChar;
+    u32 block_size;
+    ISDCard* p_card;
+    SdDisk* p_disk;
+    u32 is_inserted;
+    u32 is_replaced;
+    s8 drv_char;
     u8 unk19[7];
 } SdDrvState;
 
-// HYPOTHESIS: an SD card disk descriptor filled by pfd_sddrv_get_disk_info (PDM_DISK_INFO of pf2.h).
-typedef struct SdDrvDiskInfo {
-    u32 totalSectors;
-    u16 cylinders;
-    u8 heads;
-    u8 sectorsPerTrack;
-    u16 bytesPerSector;
-    u8 unkA[2];
-    u32 mediaAttribute;
-    u32 unk10;
-} SdDrvDiskInfo;
+#define DEVICE_STATUS_INSERTED 1
+#define DEVICE_STATUS_REMOVED 2
+#define DEVICE_STATUS_WRITE_PROTECTED 4
+#define DEVICE_STATUS_MEMORY_CARD 0x10000
 
-// The driver state. No aligned() attribute here: with it CWCC keeps `inserted ? 0 : 6` as branches.
-volatile SdDrvState lbl_80599680 = { 0 };
-// HYPOTHESIS: the card work area and the bounce buffer of unaligned transfers.
-u8 lbl_805996A0[0x40] __attribute__((aligned(32))) = { 0 };
-u8 lbl_805996E0[0x200] __attribute__((aligned(32))) = { 0 };
-void* lbl_805A12A0 = 0; // insert callback
-void* lbl_805A12A4 = 0; // eject callback
-// HYPOTHESIS: the event the device interrupt handler waits for. The gap before it in .sbss is its alignment.
-u32 lbl_805A12C0[2] __attribute__((aligned(32))) = { 0 };
+#define DEVICE_INTR_INSERT 1
+#define DEVICE_INTR_REMOVAL 2
 
-extern int ISD_InitCard(void);
-extern int fn_803CC014(int, void*);
-extern int ISD_ReadBlock(int, u32, void*, u32);
-extern int ISD_ReadMultiBlock(int, u32, void*, u32);
-extern int ISD_WriteBlock(int, u32, const void*, u32);
-extern int ISD_WriteMultiBlock(int, u32, const void*, u32);
-extern int ISD_GetDeviceStatus(int, int*);
-extern int ISD_ResetDevice(int);
-extern int ISD_RegisterDeviceIntrHandler(int, void*, void*);
-extern int ISD_UnregisterDeviceIntrHandler(int);
-extern int ISD_UnmountCard(int);
-extern int fn_803CC360(int, int, void*, int);
-extern void* VFipf_memset(void*, int, u32);
-extern void* VFipf_memcpy(void*, const void*, u32);
-extern void OSReport(const char*, ...);
-// pdm_disk_notify_media_insert (the map name); src/FAT/pf_driver.c calls it by this stand-in name.
-extern void fn_803D80C4(u32* p_disk);
-// pdm_disk_notify_media_eject (the map name); src/FAT/pf_driver.c defines it by this stand-in name.
-extern void fn_803D80B0(u32* p_disk);
+#define SD_BUFFER_SIZE 0x200
 
-int fn_803EDF84(int status);
-int fn_803EE098(int status);
-int fn_803EE1A0(u32* p_disk);
-int fn_803EE3E0(u32* p_disk);
-int fn_803EE5A4(u32* p_disk, const u8* p_param);
-int pfd_sddrv_pread(u32* p_disk, u8* p_buf, u32 sector, u32 num_sector, u32* p_num_success);
-int pfd_sddrv_pwrite(u32* p_disk, const u8* p_buf, u32 sector, u32 num_sector, u32* p_num_success);
-int pfd_sddrv_unmount(u32* p_disk);
-int fn_803EE67C(u32* p_disk);
-int fn_803EE760(u32* p_disk, SdDrvDiskInfo* p_info);
-int pfd_sddrv_physical_read(u32 num_sector, u8* p_buf, u32 sector, u32 bps, u32* p_num_success);
-int pfd_sddrv_physical_write(u32 num_sector, const u8* p_buf, u32 sector, u32 bps, u32* p_num_success);
-int fn_803EED98(u32* p_total_sectors, u16* p_bps);
-u8 pfd_get_media_drv_char(u32* p_disk, u8* p_drv_char, u32 count);
+// pdm_disk_notify_media_eject, pdm_disk_notify_media_insert and pdm_part_is_opened (the map names)
+extern void fn_803D80B0(SdDisk* p_disk);
+extern void fn_803D80C4(SdDisk* p_disk);
+extern int fn_803D8988(const SdPartition* p_part);
 
-// The driver functions in the order of PDM_FUNCTBL (init, finalize, mount, unmount, format, physical read and write,
-// disk info); fn_803EE8E0 hands this table to the disk.
-void* const lbl_8041F3B8[8] = {
-    (void*)fn_803EE1A0,       (void*)fn_803EE67C,     (void*)fn_803EE3E0,      (void*)pfd_sddrv_unmount,
-    (void*)fn_803EE5A4,       (void*)pfd_sddrv_pread, (void*)pfd_sddrv_pwrite, (void*)fn_803EE760,
+s32 fn_803EE1A0(SdDisk* p_disk);
+s32 fn_803EE67C(SdDisk* p_disk);
+s32 fn_803EE3E0(SdDisk* p_disk);
+s32 pfd_sddrv_unmount(SdDisk* p_disk);
+s32 fn_803EE5A4(SdDisk* p_disk);
+s32 pfd_sddrv_pread(SdDisk* p_disk, u8* buf, u32 block, u32 num_block, u32* p_num_success);
+s32 pfd_sddrv_pwrite(SdDisk* p_disk, const u8* buf, u32 block, u32 num_block, u32* p_num_success);
+s32 fn_803EE760(SdDisk* p_disk, PDM_DISK_INFO* p_info);
+s32 pfd_sddrv_physical_read(u32 num_block, u8* buf, u32 block, u32 block_size, u32* p_num_success);
+s32 pfd_sddrv_physical_write(u32 num_block, const u8* buf, u32 block, u32 block_size, u32* p_num_success);
+s32 fn_803EED98(u32* p_total_sectors, u16* p_bytes_per_sector);
+u8 pfd_get_media_drv_char(SdDisk* p_disk, u8* p_drv_char, u32 max_count);
+s32 fn_803EE098(s32 status, void* p_intr);
+
+// The driver's function table, in the order of pf_driver.c's PF2_PDM_DRIVER.
+static const struct {
+    s32 (*init)(SdDisk* p_disk);
+    s32 (*finalize)(SdDisk* p_disk);
+    s32 (*mount)(SdDisk* p_disk);
+    s32 (*unmount)(SdDisk* p_disk);
+    s32 (*format)(SdDisk* p_disk);
+    s32 (*physical_read)(SdDisk* p_disk, u8* buf, u32 block, u32 num_block, u32* p_num_success);
+    s32 (*physical_write)(SdDisk* p_disk, const u8* buf, u32 block, u32 num_block, u32* p_num_success);
+    s32 (*get_disk_info)(SdDisk* p_disk, PDM_DISK_INFO* p_info);
+} sddrv_func = {
+    fn_803EE1A0, fn_803EE67C, fn_803EE3E0, pfd_sddrv_unmount, fn_803EE5A4, pfd_sddrv_pread, pfd_sddrv_pwrite, fn_803EE760,
 };
 
+volatile SdDrvState sddrv_state;
+ISDCard sddrv_card __attribute__((aligned(32)));
+u8 sddrv_buffer[SD_BUFFER_SIZE] __attribute__((aligned(32)));
+void (*insert_callback)(s8 drv_char) = NULL;
+void (*eject_callback)(s8 drv_char) = NULL;
+u32 device_intr __attribute__((aligned(32))) = 0;
+
 // pfd_st_inter_callback (the map name)
-int fn_803EDF84(int status) {
-    u8 mediaChar;
-    void (*cb)(s8);
-    if ((status & 1) != 1) {
+s32 fn_803EDF84(s32 status, void* p_intr) {
+    u8 drv_char;
+
+    if ((status & DEVICE_INTR_INSERT) != DEVICE_INTR_INSERT) {
         return 0;
     }
-    if (lbl_80599680.deviceHandle != 0) {
-        lbl_805A12C0[0] = 2;
-        if (ISD_RegisterDeviceIntrHandler(lbl_80599680.deviceHandle, fn_803EE098, lbl_805A12C0) != 0) {
+    if (sddrv_state.p_card != NULL) {
+        device_intr = DEVICE_INTR_REMOVAL;
+        if (ISD_RegisterDeviceIntrHandler(sddrv_state.p_card, fn_803EE098, &device_intr) != 0) {
             OSReport("ERR:Failed to regist intr handler. pfd_st_inter_callback()\n");
         }
     }
-    if (lbl_80599680.p_disk != 0) {
-        if (lbl_80599680.mediaChar == 0) {
-            if (pfd_get_media_drv_char(lbl_80599680.p_disk, &mediaChar, 1) == 1) {
-                lbl_80599680.mediaChar = mediaChar;
+    if (sddrv_state.p_disk != NULL) {
+        if (sddrv_state.drv_char == 0) {
+            if (pfd_get_media_drv_char(sddrv_state.p_disk, &drv_char, 1) == 1) {
+                sddrv_state.drv_char = drv_char;
             }
         }
-        fn_803D80C4(lbl_80599680.p_disk);
-        if (lbl_80599680.mediaChar != 0) {
-            cb = (void (*)(s8))lbl_805A12A0;
-            if (cb != 0) {
-                cb(lbl_80599680.mediaChar);
+        fn_803D80C4(sddrv_state.p_disk);
+        if (sddrv_state.drv_char != 0) {
+            if (insert_callback != NULL) {
+                insert_callback(sddrv_state.drv_char);
             }
         }
     }
-    lbl_80599680.inserted = 1;
-    lbl_80599680.removed = 1;
+    sddrv_state.is_inserted = 1;
+    sddrv_state.is_replaced = 1;
     return 0;
 }
 
 // pfd_st_removal_callback (the map name)
-int fn_803EE098(int status) {
-    u8 mediaChar;
-    void (*cb)(s8);
-    if ((status & 2) != 2) {
+s32 fn_803EE098(s32 status, void* p_intr) {
+    u8 drv_char;
+
+    if ((status & DEVICE_INTR_REMOVAL) != DEVICE_INTR_REMOVAL) {
         return 0;
     }
-    lbl_80599680.inserted = 0;
-    if (lbl_80599680.deviceHandle != 0) {
-        lbl_805A12C0[0] = 1;
-        if (ISD_RegisterDeviceIntrHandler(lbl_80599680.deviceHandle, fn_803EDF84, lbl_805A12C0) != 0) {
+    sddrv_state.is_inserted = 0;
+    if (sddrv_state.p_card != NULL) {
+        device_intr = DEVICE_INTR_INSERT;
+        if (ISD_RegisterDeviceIntrHandler(sddrv_state.p_card, fn_803EDF84, &device_intr) != 0) {
             OSReport("ERR:Failed to regist intr handler. pfd_st_removal_callback()\n");
         }
     }
-    if (lbl_80599680.p_disk != 0) {
-        if (lbl_80599680.mediaChar == 0) {
-            if (pfd_get_media_drv_char(lbl_80599680.p_disk, &mediaChar, 1) == 1) {
-                lbl_80599680.mediaChar = mediaChar;
+    if (sddrv_state.p_disk != NULL) {
+        if (sddrv_state.drv_char == 0) {
+            if (pfd_get_media_drv_char(sddrv_state.p_disk, &drv_char, 1) == 1) {
+                sddrv_state.drv_char = drv_char;
             }
         }
-        fn_803D80B0(lbl_80599680.p_disk);
-        if (lbl_80599680.mediaChar != 0) {
-            cb = (void (*)(s8))lbl_805A12A4;
-            if (cb != 0) {
-                cb(lbl_80599680.mediaChar);
+        fn_803D80B0(sddrv_state.p_disk);
+        if (sddrv_state.drv_char != 0) {
+            if (eject_callback != NULL) {
+                eject_callback(sddrv_state.drv_char);
             }
         }
     }
@@ -140,265 +161,267 @@ int fn_803EE098(int status) {
 }
 
 // pfd_sddrv_init (the map name)
-int fn_803EE1A0(u32* p_disk) {
-    int handle;
-    int status;
+s32 fn_803EE1A0(SdDisk* p_disk) {
+    ISDCard* p_card;
+    u32 status;
     int err;
-    if (p_disk == (void*)0) {
+    SdDisk* none = NULL; // MATCH-ONLY: the original compares the handle with a register that holds 0
+
+    if (p_disk == none) {
         return 1;
     }
-    if (lbl_80599680.flags & 1) {
+    if (sddrv_state.flags & SDDRV_STATE_INIT) {
         OSReport("INFO SD Card driver is already initialize. pfd_sddrv_init()\n");
-        if (p_disk != lbl_80599680.p_disk) {
-            return 0xB;
+        if (p_disk != sddrv_state.p_disk) {
+            return 11;
         }
         return 0;
     }
-    if (!(lbl_80599680.flags & 4)) {
-        lbl_80599680.bytesPerSector = 0x200;
-        VFipf_memset(lbl_805996A0, 0, 0x28);
+    if (!(sddrv_state.flags & SDDRV_STATE_HOST_INIT)) {
+        sddrv_state.block_size = SD_BUFFER_SIZE;
+        VFipf_memset(&sddrv_card, 0, sizeof(sddrv_card));
         if (ISD_InitCard() != 0) {
             OSReport("ERR:Failed to init SD Card Driver in pfd_sddrv_init()\n");
             return 0x15;
         }
-        lbl_80599680.flags |= 4;
+        sddrv_state.flags |= SDDRV_STATE_HOST_INIT;
     }
-    VFipf_memset(lbl_805996A0, 0, 0x28);
-    handle = (int)lbl_805996A0;
-    err = fn_803CC014(0, &handle);
+    VFipf_memset(&sddrv_card, 0, sizeof(sddrv_card));
+    p_card = &sddrv_card;
+    err = ISD_MountCard(0, &p_card);
     if (err != 0) {
         OSReport("ERR SD card can not mount [ret = 0x%x]. pfd_sddrv_init()\n", err);
         return 0x15;
     }
-    err = ISD_GetDeviceStatus(handle, &status);
+    err = ISD_GetDeviceStatus(p_card, &status);
     if (err != 0) {
         OSReport("ERR Failed to get sd card status. [ret = 0x%x]\n", err);
         return 0x15;
     }
-    if (status & 1) {
-        lbl_80599680.inserted = 1;
+    if (status & DEVICE_STATUS_INSERTED) {
+        sddrv_state.is_inserted = 1;
     }
-    lbl_80599680.deviceHandle = handle;
-    if (lbl_80599680.inserted != 0) {
-        lbl_805A12C0[0] = 2;
-        err = ISD_RegisterDeviceIntrHandler(handle, fn_803EE098, lbl_805A12C0);
+    sddrv_state.p_card = p_card;
+    if (sddrv_state.is_inserted) {
+        device_intr = DEVICE_INTR_REMOVAL;
+        err = ISD_RegisterDeviceIntrHandler(p_card, fn_803EE098, &device_intr);
         if (err != 0) {
             OSReport("ERR:Failed to regist intr handler1 [ret = 0x%x] pfd_sddrv_init()\n", err);
-            ISD_UnmountCard(handle);
-            lbl_80599680.deviceHandle = 0;
+            ISD_UnmountCard(p_card);
+            sddrv_state.p_card = NULL;
             return 0x15;
         }
     } else {
-        lbl_805A12C0[0] = 1;
-        err = ISD_RegisterDeviceIntrHandler(handle, fn_803EDF84, lbl_805A12C0);
+        device_intr = DEVICE_INTR_INSERT;
+        err = ISD_RegisterDeviceIntrHandler(p_card, fn_803EDF84, &device_intr);
         if (err != 0) {
             OSReport("ERR:Failed to regist intr handler1 [ret = 0x%x] pfd_sddrv_init()\n", err);
-            ISD_UnmountCard(handle);
-            lbl_80599680.deviceHandle = 0;
+            ISD_UnmountCard(p_card);
+            sddrv_state.p_card = NULL;
             return 0x15;
         }
     }
-    lbl_80599680.p_disk = p_disk;
-    lbl_80599680.flags |= 1;
+    sddrv_state.p_disk = p_disk;
+    sddrv_state.flags |= SDDRV_STATE_INIT;
     return 0;
 }
 
-// pfd_sddrv_mount (the map name)
-int fn_803EE3E0(u32* p_disk) {
+// pfd_sddrv_mount (its messages)
+s32 fn_803EE3E0(SdDisk* p_disk) {
     u32 count;
     int err;
-    int ocr;
-    int cid[4];
-    s16 rca;
+    u32 ocr;
+    u8 cid[16];
+    u16 rca;
 
-    if (p_disk == 0) {
+    if (p_disk == NULL) {
         return 1;
     }
-    lbl_80599680.removed = 0;
-    if (lbl_80599680.inserted == 0) {
+    sddrv_state.is_replaced = 0;
+    if (!sddrv_state.is_inserted) {
         return 6;
     }
-    if (lbl_80599680.flags & 2) {
+    if (sddrv_state.flags & SDDRV_STATE_MOUNT) {
         OSReport("INFO sdcard alrady mounted. pfd_sddrv_mount()\n");
         return 0;
     }
-    count = 0;
-    for (;;) {
-        if (lbl_80599680.inserted == 0) {
+    for (count = 0; count < 5; count++) {
+        if (!sddrv_state.is_inserted) {
             return 6;
         }
-        err = ISD_ResetDevice(lbl_80599680.deviceHandle);
+        err = ISD_ResetDevice(sddrv_state.p_card);
         if (err == 0) {
             break;
         }
         OSReport("ERROR Failed to SD Card Reset [ret = 0x%x]. pfd_sddrv_mount()\n", err);
-        count++;
-        if (count >= 5) {
-            break;
-        }
     }
     if (count == 5) {
         return 0x15;
     }
-    if (lbl_80599680.removed != 0) {
+    if (sddrv_state.is_replaced) {
         return 6;
     }
     ocr = 0;
-    if (fn_803CC360(lbl_80599680.deviceHandle, 0x29, &ocr, 4) != 0) {
+    if (ISD_ReadCardRegister(sddrv_state.p_card, 0x29, &ocr, sizeof(ocr)) != 0) {
         OSReport("ERR Failed to read OCR reg. pfd_sddrv_mount()\n");
         return 0x15;
     }
-    VFipf_memset(cid, 0, 0x10);
-    if (fn_803CC360(lbl_80599680.deviceHandle, 0xA, cid, 0x10) != 0) {
+    VFipf_memset(cid, 0, sizeof(cid));
+    if (ISD_ReadCardRegister(sddrv_state.p_card, 0xA, cid, sizeof(cid)) != 0) {
         OSReport("ERR Failed to read CID reg. pfd_sddrv_mount()\n");
         return 0x15;
     }
     rca = 0;
-    if (fn_803CC360(lbl_80599680.deviceHandle, 3, &rca, 2) != 0) {
+    if (ISD_ReadCardRegister(sddrv_state.p_card, 3, &rca, sizeof(rca)) != 0) {
         OSReport("ERR Failed to read RCA reg. pfd_sddrv_mount()\n");
         return 0x15;
     }
-    lbl_80599680.flags |= 2;
+    sddrv_state.flags |= SDDRV_STATE_MOUNT;
     return 0;
 }
 
-// pfd_sddrv_format (the map name)
-int fn_803EE5A4(u32* p_disk, const u8* p_param) {
-    if (p_disk == 0) {
+// pfd_sddrv_format, from its place in the function table: cards are not formatted, only checked for.
+s32 fn_803EE5A4(SdDisk* p_disk) {
+    if (p_disk == NULL) {
         return 1;
     }
-    return lbl_80599680.inserted ? 0 : 6;
+    if (!sddrv_state.is_inserted) {
+        return 6;
+    }
+    return 0;
 }
 
-int pfd_sddrv_pread(u32* p_disk, u8* p_buf, u32 sector, u32 num_sector, u32* p_num_success) {
-    if (p_disk == 0 || p_buf == 0 || p_num_success == 0) {
+s32 pfd_sddrv_pread(SdDisk* p_disk, u8* buf, u32 block, u32 num_block, u32* p_num_success) {
+    if (p_disk == NULL || buf == NULL || p_num_success == NULL) {
         return 1;
     }
-    return pfd_sddrv_physical_read(num_sector, p_buf, sector, lbl_80599680.bytesPerSector, p_num_success);
+    return pfd_sddrv_physical_read(num_block, buf, block, sddrv_state.block_size, p_num_success);
 }
 
-int pfd_sddrv_pwrite(u32* p_disk, const u8* p_buf, u32 sector, u32 num_sector, u32* p_num_success) {
-    if (p_disk == 0 || p_buf == 0 || p_num_success == 0) {
+s32 pfd_sddrv_pwrite(SdDisk* p_disk, const u8* buf, u32 block, u32 num_block, u32* p_num_success) {
+    if (p_disk == NULL || buf == NULL || p_num_success == NULL) {
         return 1;
     }
-    return pfd_sddrv_physical_write(num_sector, p_buf, sector, lbl_80599680.bytesPerSector, p_num_success);
+    return pfd_sddrv_physical_write(num_block, buf, block, sddrv_state.block_size, p_num_success);
 }
 
-int pfd_sddrv_unmount(u32* p_disk) {
-    if (p_disk == 0) {
+s32 pfd_sddrv_unmount(SdDisk* p_disk) {
+    if (p_disk == NULL) {
         return 1;
     }
-    if (lbl_80599680.flags & 2) {
-        lbl_80599680.flags &= ~2;
+    if (sddrv_state.flags & SDDRV_STATE_MOUNT) {
+        sddrv_state.flags &= ~SDDRV_STATE_MOUNT;
     }
     return 0;
 }
 
 // pfd_sddrv_finalize (the map name)
-int fn_803EE67C(u32* p_disk) {
+s32 fn_803EE67C(SdDisk* p_disk) {
     int err;
-    if (p_disk == 0) {
+
+    if (p_disk == NULL) {
         return 1;
     }
-    if (lbl_80599680.flags & 2) {
-        lbl_80599680.flags &= ~2;
+    if (sddrv_state.flags & SDDRV_STATE_MOUNT) {
+        sddrv_state.flags &= ~SDDRV_STATE_MOUNT;
     }
-    if (lbl_80599680.flags & 1) {
-        err = ISD_UnregisterDeviceIntrHandler(lbl_80599680.deviceHandle);
+    if (sddrv_state.flags & SDDRV_STATE_INIT) {
+        err = ISD_UnregisterDeviceIntrHandler(sddrv_state.p_card);
         if (err != 0) {
             OSReport("WARNING Faild to UnregisterDeviceIntrHandler sd card [ret = %d]\n", err);
         }
-        err = ISD_UnmountCard(lbl_80599680.deviceHandle);
+        err = ISD_UnmountCard(sddrv_state.p_card);
         if (err != 0) {
             OSReport("WARNING Faild to unmount sd card [ret = %d]\n", err);
         }
-        lbl_80599680.deviceHandle = 0;
+        sddrv_state.p_card = NULL;
     }
-    lbl_80599680.flags &= ~1;
-    lbl_80599680.inserted = 0;
-    lbl_80599680.p_disk = 0;
-    lbl_80599680.mediaChar = 0;
+    sddrv_state.flags &= ~SDDRV_STATE_INIT;
+    sddrv_state.is_inserted = 0;
+    sddrv_state.p_disk = NULL;
+    sddrv_state.drv_char = 0;
     return 0;
 }
 
-// pfd_sddrv_get_disk_info (the map name)
-int fn_803EE760(u32* p_disk, SdDrvDiskInfo* p_info) {
-    int status;
+// pfd_sddrv_get_disk_info (its messages)
+s32 fn_803EE760(SdDisk* p_disk, PDM_DISK_INFO* p_info) {
+    u32 status;
     int err;
-    if (p_disk == 0 || p_info == 0) {
+
+    if (p_disk == NULL || p_info == NULL) {
         return 1;
     }
-    if (!(lbl_80599680.flags & 2)) {
-        return 0xF;
+    if (!(sddrv_state.flags & SDDRV_STATE_MOUNT)) {
+        return 15;
     }
-    if (lbl_80599680.removed != 0) {
-        return 0xF;
+    if (sddrv_state.is_replaced) {
+        return 15;
     }
-    if (lbl_80599680.inserted == 0) {
+    if (!sddrv_state.is_inserted) {
         return 6;
     }
-    err = ISD_GetDeviceStatus(lbl_80599680.deviceHandle, &status);
+    err = ISD_GetDeviceStatus(sddrv_state.p_card, &status);
     if (err != 0) {
         OSReport("ERR Failed to get sd card status. [ret = 0x%x]\n", err);
         return 0x15;
     }
-    if (!(status & 1)) {
+    if (!(status & DEVICE_STATUS_INSERTED)) {
         OSReport("INFO Card not inserted! in pfd_sddrv_get_disk_info()\n");
         return 6;
     }
-    if (status & 2) {
+    if (status & DEVICE_STATUS_REMOVED) {
         OSReport("INFO Card removed! in pfd_sddrv_get_disk_info()\n");
         return 6;
     }
-    if (!(status & 0x10000)) {
+    if (!(status & DEVICE_STATUS_MEMORY_CARD)) {
         OSReport("INFO SD card type is not memory. in pfd_sddrv_get_disk_info()\n");
         return 0x15;
     }
-    p_info->mediaAttribute = 4;
-    if (status & 4) {
-        p_info->mediaAttribute |= 1;
+    p_info->media_attr = 4;
+    if (status & DEVICE_STATUS_WRITE_PROTECTED) {
+        p_info->media_attr |= 1;
     }
-    err = fn_803EED98(&p_info->totalSectors, &p_info->bytesPerSector);
+    err = fn_803EED98((u32*)&p_info->total_sectors, &p_info->bytes_per_sector);
     if (err != 0) {
         OSReport("ERR Failed to read master boot sector. pfd_sddrv_get_disk_info()\n");
         return err;
     }
     p_info->cylinders = 0;
     p_info->heads = 0;
-    p_info->sectorsPerTrack = 0;
-    p_info->unk10 = 0;
+    p_info->sectors_per_track = 0;
+    p_info->format_param = NULL;
     return 0;
 }
 
-// HYPOTHESIS: the head of the disk this driver serves.
-struct fn_803EE8E0_obj {
-    void* p_func;
-    int ui_ext;
-};
+// Fills in the driver slot of a disk that is being opened (PF2_PDM_INIT_DISK's function).
+typedef struct SdDriverSlot {
+    const void* p_driver;
+    u32 driver_param;
+} SdDriverSlot;
 
-// pfd_sddrv_init_drv_tbl (the map name)
-int fn_803EE8E0(struct fn_803EE8E0_obj* self, int ui_ext) {
-    self->ui_ext = ui_ext;
-    self->p_func = (void*)lbl_8041F3B8;
+s32 fn_803EE8E0(SdDriverSlot* p_slot, u32 param) {
+    p_slot->driver_param = param;
+    p_slot->p_driver = &sddrv_func;
     return 0;
 }
 
-int pfd_sddrv_registar_callback(void* insert_cb, void* eject_cb) {
-    lbl_805A12A0 = insert_cb;
-    lbl_805A12A4 = eject_cb;
+int pfd_sddrv_registar_callback(void (*insert_cb)(s8 drv_char), void (*eject_cb)(s8 drv_char)) {
+    insert_callback = insert_cb;
+    eject_callback = eject_cb;
     return 0;
 }
 
-int pfd_sddrv_is_media_insert(void) {
-    u8 mediaChar;
-    if (lbl_80599680.flags & 1) {
-        if (lbl_80599680.mediaChar == 0) {
-            if (pfd_get_media_drv_char(lbl_80599680.p_disk, &mediaChar, 1) == 1) {
-                lbl_80599680.mediaChar = mediaChar;
+s32 pfd_sddrv_is_media_insert(void) {
+    u8 drv_char;
+
+    if (sddrv_state.flags & SDDRV_STATE_INIT) {
+        if (sddrv_state.drv_char == 0) {
+            if (pfd_get_media_drv_char(sddrv_state.p_disk, &drv_char, 1) == 1) {
+                sddrv_state.drv_char = drv_char;
             }
         }
-        if (lbl_80599680.inserted != 0) {
-            fn_803D80C4(lbl_80599680.p_disk);
+        if (sddrv_state.is_inserted) {
+            fn_803D80C4(sddrv_state.p_disk);
             return 1;
         }
         return 0;
@@ -406,39 +429,40 @@ int pfd_sddrv_is_media_insert(void) {
     return 0;
 }
 
-int pfd_sddrv_physical_read(u32 num_sector, u8* p_buf, u32 sector, u32 bps, u32* p_num_success) {
+s32 pfd_sddrv_physical_read(u32 num_block, u8* buf, u32 block, u32 block_size, u32* p_num_success) {
+    u32 address;
     u32 size;
-    u32 addr;
     u32 i;
     int err;
-    if (!(lbl_80599680.flags & 2)) {
+
+    if (!(sddrv_state.flags & SDDRV_STATE_MOUNT)) {
         *p_num_success = 0;
-        return 0xF;
+        return 15;
     }
-    if (lbl_80599680.removed != 0) {
-        return 0xF;
+    if (sddrv_state.is_replaced) {
+        return 15;
     }
-    size = num_sector * bps;
+    size = num_block * block_size;
     if (size == 0) {
         *p_num_success = 0;
         return 1;
     }
-    addr = sector * bps;
+    address = block * block_size;
     *p_num_success = -1;
-    if (((u32)p_buf & 0x1F) == 0) {
-        if (lbl_80599680.inserted == 0) {
+    if (((u32)buf & 0x1F) == 0) {
+        if (!sddrv_state.is_inserted) {
             *p_num_success = 0;
             return 6;
         }
-        if (num_sector == 1) {
-            err = ISD_ReadBlock(lbl_80599680.deviceHandle, addr, p_buf, size);
+        if (num_block == 1) {
+            err = ISD_ReadBlock(sddrv_state.p_card, address, buf, size);
             if (err != 0) {
                 OSReport("INFO Failed to read SD card1 [ret = 0x%x] pfd_sddrv_physical_read()\n", err);
                 *p_num_success = 0;
                 return 0x15;
             }
         } else {
-            err = ISD_ReadMultiBlock(lbl_80599680.deviceHandle, addr, p_buf, size);
+            err = ISD_ReadMultiBlock(sddrv_state.p_card, address, buf, size);
             if (err != 0) {
                 OSReport("INFO Failed to read SD card2 [ret = 0x%x] pfd_sddrv_physical_read()\n", err);
                 *p_num_success = 0;
@@ -446,8 +470,8 @@ int pfd_sddrv_physical_read(u32 num_sector, u8* p_buf, u32 sector, u32 bps, u32*
             }
         }
     } else {
-        for (i = 0; i < num_sector; i++) {
-            if (lbl_80599680.inserted == 0) {
+        for (i = 0; i < num_block; i++) {
+            if (!sddrv_state.is_inserted) {
                 if (i != 0) {
                     *p_num_success = i;
                     return 0;
@@ -455,7 +479,7 @@ int pfd_sddrv_physical_read(u32 num_sector, u8* p_buf, u32 sector, u32 bps, u32*
                 *p_num_success = 0;
                 return 6;
             }
-            err = ISD_ReadBlock(lbl_80599680.deviceHandle, addr, lbl_805996E0, bps);
+            err = ISD_ReadBlock(sddrv_state.p_card, address, sddrv_buffer, block_size);
             if (err != 0) {
                 OSReport("INFO Failed to read SD card3 [ret = 0x%x] pfd_sddrv_physical_read()\n", err);
                 if (i != 0) {
@@ -465,48 +489,49 @@ int pfd_sddrv_physical_read(u32 num_sector, u8* p_buf, u32 sector, u32 bps, u32*
                 *p_num_success = 0;
                 return 0x15;
             }
-            VFipf_memcpy(p_buf, lbl_805996E0, bps);
-            p_buf += bps;
-            addr += bps;
+            VFipf_memcpy(buf, sddrv_buffer, block_size);
+            buf += block_size;
+            address += block_size;
         }
     }
-    *p_num_success = num_sector;
+    *p_num_success = num_block;
     return 0;
 }
 
-int pfd_sddrv_physical_write(u32 num_sector, const u8* p_buf, u32 sector, u32 bps, u32* p_num_success) {
+s32 pfd_sddrv_physical_write(u32 num_block, const u8* buf, u32 block, u32 block_size, u32* p_num_success) {
+    u32 address;
     u32 size;
-    u32 addr;
     u32 i;
     int err;
-    if (!(lbl_80599680.flags & 2)) {
+
+    if (!(sddrv_state.flags & SDDRV_STATE_MOUNT)) {
         *p_num_success = 0;
-        return 0xF;
+        return 15;
     }
-    if (lbl_80599680.removed != 0) {
-        return 0xF;
+    if (sddrv_state.is_replaced) {
+        return 15;
     }
-    size = num_sector * bps;
+    size = num_block * block_size;
     if (size == 0) {
         *p_num_success = 0;
         return 1;
     }
-    addr = sector * bps;
+    address = block * block_size;
     *p_num_success = -1;
-    if (((u32)p_buf & 0x1F) == 0) {
-        if (lbl_80599680.inserted == 0) {
+    if (((u32)buf & 0x1F) == 0) {
+        if (!sddrv_state.is_inserted) {
             *p_num_success = 0;
             return 6;
         }
-        if (num_sector == 1) {
-            err = ISD_WriteBlock(lbl_80599680.deviceHandle, addr, p_buf, size);
+        if (num_block == 1) {
+            err = ISD_WriteBlock(sddrv_state.p_card, address, buf, size);
             if (err != 0) {
                 OSReport("INFO Failed to write SD card1 [ret = 0x%x] pfd_sddrv_physical_write()\n", err);
                 *p_num_success = 0;
                 return 0x15;
             }
         } else {
-            err = ISD_WriteMultiBlock(lbl_80599680.deviceHandle, addr, p_buf, size);
+            err = ISD_WriteMultiBlock(sddrv_state.p_card, address, buf, size);
             if (err != 0) {
                 OSReport("INFO Failed to write SD card2 [ret = 0x%x] pfd_sddrv_physical_write()\n", err);
                 *p_num_success = 0;
@@ -514,8 +539,8 @@ int pfd_sddrv_physical_write(u32 num_sector, const u8* p_buf, u32 sector, u32 bp
             }
         }
     } else {
-        for (i = 0; i < num_sector; i++) {
-            if (lbl_80599680.inserted == 0) {
+        for (i = 0; i < num_block; i++) {
+            if (!sddrv_state.is_inserted) {
                 if (i != 0) {
                     *p_num_success = i;
                     return 0;
@@ -523,8 +548,8 @@ int pfd_sddrv_physical_write(u32 num_sector, const u8* p_buf, u32 sector, u32 bp
                 *p_num_success = 0;
                 return 6;
             }
-            VFipf_memcpy(lbl_805996E0, p_buf, bps);
-            err = ISD_WriteBlock(lbl_80599680.deviceHandle, addr, lbl_805996E0, bps);
+            VFipf_memcpy(sddrv_buffer, (void*)buf, block_size);
+            err = ISD_WriteBlock(sddrv_state.p_card, address, sddrv_buffer, block_size);
             if (err != 0) {
                 OSReport("INFO Failed to write SD card3 [ret = 0x%x] pfd_sddrv_physical_write()\n", err);
                 if (i != 0) {
@@ -534,102 +559,73 @@ int pfd_sddrv_physical_write(u32 num_sector, const u8* p_buf, u32 sector, u32 bp
                 *p_num_success = 0;
                 return 0x15;
             }
-            p_buf += bps;
-            addr += bps;
+            buf += block_size;
+            address += block_size;
         }
     }
-    *p_num_success = num_sector;
+    *p_num_success = num_block;
     return 0;
 }
 
-// pfd_sddrv_get_total_sectors (the map name)
-int fn_803EED98(u32* p_total_sectors, u16* p_bps) {
+// pfd_sddrv_get_total_sectors (its message): the capacity from the CSD register, in 512 byte sectors.
+s32 fn_803EED98(u32* p_total_sectors, u16* p_bytes_per_sector) {
     u32 csd[4];
-    u16 block_num; // block length in 512-byte sectors
-    u16 block_len; // READ_BL_LEN, a power of two
-    u16 size_mult; // C_SIZE_MULT
-    u32 size;      // C_SIZE
-    u32 num_block;
-    if (lbl_80599680.inserted == 0) {
+    u16 mult;
+    u16 read_bl_len;
+    u32 block_count;
+    u32 c_size;
+
+    if (!sddrv_state.is_inserted) {
         return 6;
     }
-    VFipf_memset(csd, 0, 0x10);
-    if (fn_803CC360(lbl_80599680.deviceHandle, 9, csd, 0x10) != 0) {
+    VFipf_memset(csd, 0, sizeof(csd));
+    if (ISD_ReadCardRegister(sddrv_state.p_card, 9, csd, sizeof(csd)) != 0) {
         OSReport("ERR Failed to get CSD Info. pfd_sddrv_get_total_sectors()\n");
         return 0x15;
     }
-    size = ((csd[2] & 3) << 10) | (csd[1] >> 22);
-    size_mult = (csd[1] >> 7) & 7;
-    block_len = (csd[2] >> 8) & 0xF;
-    num_block = (size + 1) * (u16)(1 << (size_mult + 2));
-    block_len = 9 > block_len ? 9 : block_len;
-    block_len = block_len > 11 ? 11 : block_len;
-    block_num = block_len - 9;
-    block_num = 1 << block_num;
-    *p_total_sectors = num_block * block_num;
-    *p_bps = 0x200;
+    read_bl_len = (csd[2] >> 8) & 0xF;
+    c_size = (csd[2] & 3) << 10 | csd[1] >> 22;
+    mult = 1 << (((csd[1] >> 7) & 7) + 2);
+    block_count = (c_size + 1) * mult;
+    read_bl_len = read_bl_len < 9 ? 9 : read_bl_len;
+    read_bl_len = read_bl_len > 11 ? 11 : read_bl_len;
+    read_bl_len = read_bl_len - 9;
+    *p_total_sectors = block_count * (u16)(1 << read_bl_len);
+    *p_bytes_per_sector = 0x200;
     return 0;
 }
 
-// HYPOTHESIS: a partition of the disk manager (pf_driver.c), only the fields used here.
-typedef struct SdDrvPartition {
-    u32 status;
-    u32* p_disk;
-    u8 unk8[0x20];
-} SdDrvPartition;
-
-typedef struct SdDrvPartitionManager {
-    u8 unk0[0x61C];
-    SdDrvPartition partition[26];
-} SdDrvPartitionManager;
-
-// HYPOTHESIS: a volume of the volume set (pf_volume.c), only the fields used here.
-typedef struct SdDrvVolume {
-    u8 unk0[0x1F8E];
-    u8 drv_char;
-    u8 unk1F8F[0x1FBC - 0x1F8F];
-    SdDrvPartition* p_part;
-    u8 unk1FC0[0x1FC8 - 0x1FC0];
-} SdDrvVolume;
-
-typedef struct SdDrvVolumeSet {
-    u8 unk0[0xA0];
-    SdDrvVolume volume[26];
-} SdDrvVolumeSet;
-
-extern SdDrvPartitionManager lbl_805639C0;
-extern SdDrvVolumeSet lbl_805644C0;
-extern int fn_803D8988(const SdDrvPartition* p_part);
-
-u8 pfd_get_media_drv_char(u32* p_disk, u8* p_drv_char, u32 count) {
+// Collects the drive letters mounted on a disk; returns how many there are.
+u8 pfd_get_media_drv_char(SdDisk* p_disk, u8* p_drv_char, u32 max_count) {
     u32 i;
-    u8 found;
+    u16 j;
+    u8 count;
     u8* p_out;
-    SdDrvPartition* p_part;
-    s16 j;
-    SdDrvVolume* p_vol;
-    if (p_drv_char == 0 || count == 0) {
+    SdVolume* p_vol;
+    SdPartition* p_part;
+
+    if (p_drv_char == NULL || max_count == 0) {
         return 0;
     }
     p_out = p_drv_char;
-    found = 0;
     p_part = lbl_805639C0.partition;
+    count = 0;
     for (i = 0; i < 26; i++, p_part++) {
-        if (fn_803D8988(p_part) != 0 && p_part->p_disk == p_disk) {
+        if (fn_803D8988(p_part) && p_part->p_disk == p_disk) {
             p_vol = lbl_805644C0.volume;
             for (j = 0; j < 26; j++, p_vol++) {
                 if (p_vol->p_part == p_part) {
-                    found++;
+                    count++;
                     *p_out++ = p_vol->drv_char;
-                    if (found == count) {
+                    if (count == max_count) {
                         break;
                     }
                 }
             }
         }
-        if (found == count) {
+        if (count == max_count) {
             break;
         }
     }
-    return found;
+    return count;
 }

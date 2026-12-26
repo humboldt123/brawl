@@ -6,6 +6,7 @@
 #include <revolution/FA/FARemove.h>
 #include <revolution/OS/OSError.h>
 #include <gf/gf_callback.h>
+#include <gf/gf_decomp.h>
 #include <gf/gf_error_manager.h>
 #include <gf/gf_file_io.h>
 #include <gf/gf_memory_pool.h>
@@ -31,7 +32,23 @@ extern "C" s32 VFCreateSystemFileNANDFlash(const char* path, u32 size);
 extern "C" s32 VFMountDriveNANDFlash(const char* drive, const char* path);
 extern "C" s32 NANDCreateDir(const char* path, u8 perm, u8 attr);
 extern "C" DVDDiskID lbl_80494938;
-extern "C" const char* lbl_80421198[];
+extern "C" {
+// The messages of this unit: the read ones, then the write ones, then deleting and moving a file.
+const char* lbl_80421198[10] = {
+    "File Read  (%s): %s (size:%d byte, adr:0x%06x) at %d\n",
+    "\x1b[34m File Read  (%s): Open failed (%s) \x1b[00m \n",
+    "\x1b[34m File Read  (%s): Alloc Buffer failed %s ( %d byte)\x1b[00m \n",
+    "File Read  (%s): Read Failed(%s)\n",
+    "File Write (%s): %s (size:%d byte, adr:0x%06x)\n",
+    "File Write (%s): Open failed (%s) \n",
+    "\x1b[34m File Write (%s): Alloc Buffer failed %s ( %d byte)\x1b[00m \n",
+    "File Write (%s): Write Failed(%s)\n",
+    "Delete File (%s):  Failed(%s)\n",
+    "Move File (%s): To (%s)  Failed(%s)\n",
+};
+// What each language adds to the name of a localized file.
+char* lbl_804211C0[7] = { "_ja", "_en", "_fr", "_de", "_es", "_it", "_ne" };
+}
 extern "C" char lbl_8059C584;
 extern "C" char lbl_8059C594;
 extern "C" char lbl_8059C59C;
@@ -87,8 +104,9 @@ gfMutex lbl_80494910;
 // HYPOTHESIS: zero-initialized .sbss of this unit, sizes and order from the original layout; untyped where no use is recovered yet.
 unsigned char lbl_8059FFD8[0x4] __attribute__((aligned(8))) = { 0 };
 bool lbl_8059FFDC __attribute__((aligned(4))) = 0;
-unsigned char lbl_8059FFE0[0x4] __attribute__((aligned(4))) = { 0 };
-unsigned char lbl_8059FFE4[0x4] __attribute__((aligned(4))) = { 0 };
+// The buffer that takes the pieces of a compressed DVD file, and its size.
+u8* lbl_8059FFE0 = 0;
+int lbl_8059FFE4 = 0;
 gfFileIO::MountStatusCB lbl_8059FFE8 = 0;
 gfCallBackList lbl_8059FFEC;
 
@@ -2779,6 +2797,161 @@ copied:
     return size;
 }
 
+extern "C" char lbl_8059C578;
+
+// Reads the DVD file of the request (the language variant when there is one), from its NAND cache file when it may be cached;
+// a compressed file is unpacked piece by piece into a new buffer.
+int gfFileIO::readDVDFile(gfFileIORequest* request) {
+    gfFileIOLock lock(&lbl_80494910.m_mutex);
+    DVDFileInfo info;
+    char localized[0x80];
+    char* filepath = request->m_pFilepath;
+    void* dest = NULL;
+    int result = 1;
+    bool opened = false;
+    int i = strlen(filepath);
+    int length = i;
+    const char* end = filepath + i;
+    for (; i != 0; i--) {
+        if (*end == '.') {
+            strncpy(localized, filepath, length);
+            localized[length] = 0;
+            strcat(localized, lbl_804211C0[lbl_8059C530]);
+            strcat(localized, filepath + length);
+            goto localizedDone;
+        }
+        length--;
+        end--;
+    }
+    strncpy(localized, filepath, 0x80);
+    strcat(localized, lbl_8059C56C);
+localizedDone:
+    int skipped = request->m_offset;
+    void* heap = const_cast<void*>(request->m_heap);
+    if (request->m_isCached) {
+        char cachePath[0x80];
+        gfFileIOReadCopy copy;
+        copy = *(gfFileIOReadCopy*)request;
+        gfNANDSetTmpPath(cachePath, request->m_pFilepath);
+        copy.m_pFilepath = cachePath;
+        int status = readNANDFile((gfFileIORequest*)&copy);
+        if (status == 0) {
+            request->m_dest = copy.m_dest;
+            request->m_readLen = copy.m_readLen;
+            request->m_returnStatus = status;
+        }
+        if (status == 0) {
+            return 0;
+        }
+    }
+    s32 entry = DVDConvertPathToEntrynum(localized);
+    if (entry < 0) {
+        entry = DVDConvertPathToEntrynum(filepath);
+    }
+    if (entry != -1 && DVDFastOpen(entry, &info) == 1) {
+        u32 size = info.size;
+        opened = true;
+        u32 paddedSize = (size + 31) & ~31;
+        if (paddedSize != 0) {
+            if (!request->unk16_b7) {
+                dest = request->m_dest;
+                if (dest == NULL) {
+                    dest = gfMemoryPool::alloc(heap, paddedSize, 0x20);
+                    if (dest == NULL) {
+                        OSReport(lbl_80421198[2], &lbl_8059C578, filepath, size);
+                        result = 4;
+                        static_cast<gfMemoryPool*>(heap)->dump();
+                    }
+                }
+                int chunk;
+                int remaining;
+                int offset;
+                u8* buffer;
+                bool isRead;
+                chunk = 0x80000;
+                buffer = static_cast<u8*>(dest);
+                remaining = (size - skipped + 31) & ~31;
+                offset = 0;
+                isRead = true;
+                while (remaining > 0) {
+                    if (remaining < chunk) {
+                        chunk = remaining;
+                    }
+                    if (DVDReadPrio(&info, buffer, chunk, offset, 2) < 0) {
+                        OSReport(lbl_80421198[3], &lbl_8059C578, filepath);
+                        if (request->m_dest == NULL) {
+                            gfHeapManager::free(dest);
+                        }
+                        result = 2;
+                        gfErrorCheck::check();
+                        isRead = false;
+                        break;
+                    }
+                    remaining -= chunk;
+                    buffer += chunk;
+                    offset += chunk;
+                }
+                if (!isRead) {
+                    goto closeFile;
+                }
+                request->m_readLen = size;
+                request->m_dest = dest;
+            } else {
+                gfDecomp decomp(heap);
+                int chunk;
+                int remaining;
+                int offset;
+                u8* buffer;
+                bool isRead;
+                chunk = 0x80000;
+                if (lbl_8059FFE4 <= chunk) {
+                    chunk = lbl_8059FFE4;
+                }
+                buffer = lbl_8059FFE0;
+                remaining = (size - skipped + 31) & ~31;
+                offset = 0;
+                isRead = true;
+                while (remaining > 0) {
+                    if (remaining < chunk) {
+                        chunk = remaining;
+                    }
+                    if (DVDReadPrio(&info, buffer, chunk, offset, 2) < 0) {
+                        OSReport(lbl_80421198[3], &lbl_8059C578, filepath);
+                        gfHeapManager::free(NULL);
+                        result = 2;
+                        gfErrorCheck::check();
+                        isRead = false;
+                        break;
+                    }
+                    if (decomp.decomp(reinterpret_cast<const CXStream*>(buffer), chunk) == 0) {
+                        break;
+                    }
+                    remaining -= chunk;
+                    offset += chunk;
+                }
+                if (!isRead) {
+                    goto closeFile;
+                }
+                request->m_readLen = decomp.m_decompSize;
+                request->m_dest = decomp.m_decompData;
+            }
+            result = 0;
+            OSReport(lbl_80421198[0], &lbl_8059C578, filepath, size, dest,
+                     g_GameGlobal ? static_cast<int>(g_GameGlobal->getGameFrame()) : 0);
+        }
+    }
+closeFile:
+    if (opened) {
+        DVDClose(&info);
+    } else {
+        OSReport(lbl_80421198[1], &lbl_8059C578, filepath);
+    }
+    if (result == 0 && request->m_isCached && writeNandCacheFile(request) == 0) {
+        OSReport("gfFileiO: store Data to Nand Cache\n");
+    }
+    return result;
+}
+
 // Copies the DVD file `request->m_pFilepath` (the language variant when there is one) into a NAND cache file, in
 // chunks of request->m_readLen bytes read into request->m_dest.
 int gfFileIO::copyToNANDCache(gfFileIORequest* request) {
@@ -2791,10 +2964,10 @@ int gfFileIO::copyToNANDCache(gfFileIORequest* request) {
     bool nandOpened = false;
     OSReport("gfFielIO copy file : %s\n", request->m_pFilepath);
     char* filepath = request->m_pFilepath;
-    u32 total = strlen(filepath);
-    int length = total;
-    const char* end = filepath + total;
-    for (u32 i = total; i != 0; i--) {
+    int i = strlen(filepath);
+    int length = i;
+    const char* end = filepath + i;
+    for (; i != 0; i--) {
         if (*end == '.') {
             strncpy(localized, filepath, length);
             localized[length] = 0;
@@ -2802,8 +2975,8 @@ int gfFileIO::copyToNANDCache(gfFileIORequest* request) {
             strcat(localized, filepath + length);
             goto localizedDone;
         }
-        end--;
         length--;
+        end--;
     }
     strncpy(localized, filepath, 0x80);
     strcat(localized, lbl_8059C56C);

@@ -3,7 +3,7 @@
 #include <sora_adv_stage/gr_adventure_common.h>
 #include <st/st_trigger.h>
 
-grYakumonoSwitch::grYakumonoSwitch(bool* isOn, const char* taskName) : grYakumono(taskName), m_isOn(isOn), m_state(0), m_158(0.0f) { }
+grYakumonoSwitch::grYakumonoSwitch(bool* isOn, const char* taskName) : grYakumono(taskName), m_isOn(isOn), m_state(0), m_onTimer(0.0f) { }
 
 grYakumonoSwitch::~grYakumonoSwitch() { }
 
@@ -99,7 +99,7 @@ void grYakumonoSwitch::setOn(int withEffect) {
         }
     }
     m_state = 1;
-    m_158 = 0.0f;
+    m_onTimer = 0.0f;
     if (withEffect) {
         startGimmickSE(0);
         startGimmickEffect(0);
@@ -113,7 +113,7 @@ void grYakumonoSwitch::setOff(int withEffect) {
         m_modelAnims[0]->unbindNodeAnim(m_sceneModels[0]);
     }
     m_state = 0;
-    m_158 = 0.0f;
+    m_onTimer = 0.0f;
     m_switchData->m_motionRatio = m_switchData->m_motionRatio * m_switchData->m_offMotionRatioScale;
     if (withEffect) {
         startGimmickSE(1);

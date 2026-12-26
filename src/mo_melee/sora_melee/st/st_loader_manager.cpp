@@ -135,10 +135,7 @@ void stLoaderManager::create() {
 // The markers of the coroutine of sqSetupSyncDo.
 ST_OPERATOR_TAG(0x106);
 ST_OPERATOR_TAG(0x10C);
-ST_OPERATOR_LAST_TAG(0x129);
-
-// The kinds of loaders the current request removes. HYPOTHESIS: name.
-static u32 sRemovedKinds;
+ST_OPERATOR_TAG(0x129);
 
 // TODO: clean up - placeholder names of the function that destroys the manager of the stage builder HUD (main) and of the
 // one that creates the managers.
@@ -237,6 +234,28 @@ inline void stLoaderManager::createLoaders(u32 kinds, const u32* request) {
     }
 }
 
+static stLoaderSandBagMarker sMarkerA(0xFF, 0);
+static stLoaderSandBagMarker sMarkerB(0xFF, 1);
+
+stLoaderManager* g_stLoaderManager;
+
+// The kinds of loaders the current request removes. HYPOTHESIS: name.
+static u32 sRemovedKinds;
+
+void stLoaderManager::sqSetupRequest(const u32* request) {
+    *m_request = *request;
+    m_isSetupDone = false;
+    m_isRequested = true;
+}
+
+bool stLoaderManager::sqSetupSync(bool wait) {
+    bool isDone;
+    while (!(isDone = sqSetupSyncDo()) && wait) {
+        gfTaskScheduler::getInstance()->updateStatus();
+    }
+    return isDone;
+}
+
 // Brings the loaders in line with the requested set: locks the loaders that are not wanted any more, waits until they are
 // finished, removes them and the managers only they needed, then creates the missing managers and loaders. True when there
 // is nothing left to do. The function is a coroutine: each resume point is a "case" in the middle of it.
@@ -276,23 +295,6 @@ bool stLoaderManager::sqSetupSyncDo() {
     }
 end:
     return m_isSetupDone;
-}
-
-static stLoaderSandBagMarker sMarkerA(0xFF, 0);
-static stLoaderSandBagMarker sMarkerB(0xFF, 1);
-
-void stLoaderManager::sqSetupRequest(const u32* request) {
-    *m_request = *request;
-    m_isSetupDone = false;
-    m_isRequested = true;
-}
-
-bool stLoaderManager::sqSetupSync(bool wait) {
-    bool isDone;
-    while (!(isDone = sqSetupSyncDo()) && wait) {
-        gfTaskScheduler::getInstance()->updateStatus();
-    }
-    return isDone;
 }
 
 // TODO: clean up, give variables real names

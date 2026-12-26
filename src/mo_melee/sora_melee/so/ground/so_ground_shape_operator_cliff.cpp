@@ -2,10 +2,6 @@
 
 soGroundShapeOperatorCliff g_groundShapeOperatorCliff;
 
-void soGroundShapeOperatorCliff::init(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }
-
-void soGroundShapeOperatorCliff::exit(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }
-
 void soGroundShapeOperatorCliff::setting(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) {
     shape->setFlag(0, true);
     shape->m_collStatus->m_cliffCheckOn = false;
@@ -19,3 +15,7 @@ void soGroundShapeOperatorCliff::update(soGroundShapeImpl* shape, soModuleAccess
     shape->update(moduleAccesser, state);
     shape->enable();
 }
+
+void soGroundShapeOperatorCliff::exit(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }
+
+void soGroundShapeOperatorCliff::init(soGroundShapeImpl* shape, soModuleAccesser* moduleAccesser) { }

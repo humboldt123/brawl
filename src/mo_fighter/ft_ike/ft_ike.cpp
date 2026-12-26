@@ -197,8 +197,9 @@ bool ftIke::activeArticle(wnIkeSword* weapon, soModuleAccesser* acc) {
     soWorkManageModule& work = acc->getWorkManageModule();
     soSituationModule& situation = acc->getSituationModule();
     soPostureModule& posture = acc->getPostureModule();
+    const char* nodeName = "SwordN";
     soModelModule& model = acc->getModelModule();
-    Vec3f pos = model.getNodeGlobalPosition(model.getNodeId("SwordN"), false);
+    Vec3f pos = model.getNodeGlobalPosition(model.getNodeId(nodeName), false);
     soTeamModule& teamModule = acc->getTeamModule();
     soResourceModule& resources = acc->getResourceModule();
     int founderTaskId = acc->getStageObject().m_taskId;
@@ -210,45 +211,16 @@ bool ftIke::activeArticle(wnIkeSword* weapon, soModuleAccesser* acc) {
 // ---- the article holders --------------------------------------------------------------------------------------------
 // What the constructor of one of the articles is given: the kind record of the owner (kind 0, sub kind Ike, copied into the
 // descriptor), the heap module and the data block of the fighter kind.
-// HYPOTHESIS: the original builds these in the holder constructor itself.
-struct ftIkeArticleDataTag {
-    bool m_unused;
-    bool m_resourceGroup;
-    ftIkeArticleDataTag() : m_unused(false), m_resourceGroup(false) { }
-};
-
 struct ftIkeArticleKind : wnArticleKindInfo {
     ftIkeArticleKind() {
         kind = 0;
         subKind = Fighter_Ike;
     }
+    ftKind getSubKind() const { return static_cast<ftKind>(subKind); }
 };
 
-// HYPOTHESIS: the descriptor keeps the address of its by-value kind argument (the copy lives in the frame of the caller).
-struct ftIkeArticleBuildInfo : wnArticleBuildInfo {
-    ftIkeArticleBuildInfo(wnArticleKindInfo kindArg, soHeapModule* heap) {
-        kindInfo = &kindArg;
-        heapModule = heap;
-    }
-};
-
-
-template <class W> struct ftIkeArticleTraits;
-#define FT_IKE_TRAITS(W, DATA, ID, GETTER) \
-    template <> struct ftIkeArticleTraits<W> { \
-        enum { ArticleId = ID }; \
-        static const DATA* getData() { \
-            ftIkeArticleDataTag tag; \
-            return static_cast<const DATA*>(g_ftCommonDataAccesser.GETTER(Fighter_Ike, &tag.m_resourceGroup)); \
-        } \
-    };
-
-FT_IKE_TRAITS(wnIkeSword, wnIkeSwordData, 0, getWeaponData<wnIkeSwordData>)
-
-// Every article of the fighter is built by this constructor from the data of the fighter kind.
-template <class W>
-wnArticleHolder<W>::wnArticleHolder(soModuleAccesser* acc) : soInstancePoolRoot(acc),
-    m_instance(ftIkeArticleTraits<W>::ArticleId, ftIkeArticleBuildInfo(ftIkeArticleKind(), static_cast<soHeapModule*>(acc->m_enumerationStart->m_heapModule)), ftIkeArticleTraits<W>::getData()) { }
+#include <ft/builder/ft_builder_article.h>
+FT_DEFINE_ARTICLE_HOLDER_MEMBER(inline, wnIkeSword, const wnIkeSwordData, 0, ftIkeArticleKind, getWeaponData<wnIkeSwordData>)
 
 // ---- the articles and their mediator --------------------------------------------------------------------------------
 

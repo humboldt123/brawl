@@ -1,16 +1,66 @@
-// TODO(link): every function is exact. A test link of this unit alone has the original's .text size (with the two macros below)
-// but .data 0x1C0 bigger and .bss 0x10 smaller. HYPOTHESIS: the weak hit-object data (ykNormal<> vtable, soArrayVector instances,
-// soDamage helpers) belongs to another unit's split in the original; which of gr_ice_break/turara/yama owns it is not settled.
 #define IP_NULL_INPUT_CONT_NO // the REL emits Input::getContNo inline (and with it the vtable of Input)
 #define YK_STAGE_NO_BIND_TAIL // BYTES: the vtable of soDamageTransactorNull stops at checkDownDamage in this REL (see so_damage_transactor_actor.h)
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
-#define SO_DAMAGE_STAGE_CTOR_OUT_OF_LINE
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
 #define YK_STAGE_FULL // ... and the ones of the hit objects with an attack module and an event observer
 #define YK_DATA_INLINE_CTOR // the ykData / ykDataGroup constructors are inline in this REL
 #define SO_COLLISION_GROUP_ALIGNED // the hit object embeds soArrayVector<soCollisionGroup, 1> with 4-byte aligned elements
 #define SO_COLLISION_GROUP_MEMBERWISE // ... and copies the group member by member
+#define GR_UNIT_CLASS_FIRST // BYTES: the stage class is defined before the so/yk classes (their weak vtables and RTTI come first in .data)
+#define SO_ARRAY_VECTOR_CTORS_FIRST // BYTES: weak order of the vector members (see so_array.h)
+#define SO_ARRAY_VECTOR_NATIVE // BYTES: native declaration order of the array overriders
+#define SO_ARRAY_NULL_IN_CLASS // BYTES: the null array's members come out before the vectors' (see so_array.h)
+#define SO_COLLISION_ATTACK_BUILD_CONFIG_CTOR_OUT_OF_CLASS // BYTES: weak order of the attack-object arrays (see so_collision_attack_module_impl.h)
+#define SO_EVENT_OBSERVER_PRIVATE_OUT_OF_CLASS // BYTES: the event unit wrappers' RTTI come with the template instances (see so_event_presenter.h)
+#define SO_COLLISION_ATTACK_OBSERVER_ADD_LATE // BYTES: ... the attack observer's one last of all
 
+#define SO_COLLISION_HIT_BUILD_CONFIG_CTOR_OUT_OF_CLASS
+#define YK_DAMAGE_ARRAY_TOP_LEVEL
+#define SO_DAMAGE_IMPLICIT_DTOR
+
+// BYTES: the original declares these two array templates first: the template sweep then emits the array base
+// destructors (referenced only by their vtables) with the other destructors, template by template.
+template <class T> class soArrayFixed;
+template <class T> class soArrayContractible;
+
+#include <types.h>
+template <u32 N> struct ykDamageArray;
+#include <st_ice/gr_ice.h>
+#include <so/so_array.h>
+
+// MATCH-ONLY: never called. The original instantiates these array classes first, in this order: their RTTI follow the
+// vector instances in .data in reverse order, and the isEmpty copies of the fixed arrays come out in the same order.
+class soCollisionGroup;
+class soCollisionHitPart;
+class soCollisionHitGroup;
+class soCollisionAttackPart;
+class soCollisionAttackAbsolute;
+class clTarget;
+class soDamage;
+inline s32 instantiateGroupArray(soArray<soCollisionGroup>* array) { return array->size(); }
+inline s32 instantiateHitPartArray(soArray<soCollisionHitPart>* array) { return array->size(); }
+inline s32 instantiateHitGroupArray(soArray<soCollisionHitGroup>* array) { return array->size(); }
+inline s32 instantiateTargetArray(soArray<clTarget>* array) { return array->size(); }
+#include <so/collision/so_collision_hit_part.h> // BYTES: the hit part (its target vector) between the hit and attack arrays
+inline s32 instantiatePartArray(soArray<soCollisionAttackPart>* array) { return array->size(); }
+inline s32 instantiateAbsoluteArray(soArrayNull<soCollisionAttackAbsolute>* array) { return static_cast<soArray<soCollisionAttackAbsolute>*>(array)->size(); }
+#include <so/collision/so_collision_attack_part.h> // BYTES: ... the attack part (its target vector) before the damage array
+inline s32 instantiateDamageArray(soArray<soDamage>* array) { return array->size(); }
+
+// BYTES: the so classes in the original's definition order (their RTTI and vtables are placed in reverse order)
+#include <so/event/so_event_system.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <ip/input.h>
+#include <ip/ip_null.h>
+#include <so/link/so_link_event_presenter.h>
+#include <so/stageobject.h>
+#include <so/damage/so_damage_transactor_actor.h>
+#include <so/damage/so_damage_transactor_null.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/so_module_accesser.h>
+#include <yk/yakumono.h>
+// MATCH-ONLY: never called. The event unit's RTTI name follows the anim command observer's in .data.
+inline soEventUnit* toEventUnit(soEventObserver<soAnimCmdEventObserver>* observer) { return dynamic_cast<soEventUnit*>(observer); }
 #include <ec/ec_mgr.h>
 #include <gf/gf_model.h>
 #include <gr/gr_calc_world_callback.h>
@@ -23,11 +73,21 @@
 #include <yk/yk_normal.h>
 
 #include <st_ice/gr_ice.h>
+#include <st_ice/st_ice.h> // BYTES: after the yk headers (GR_UNIT_CLASS_FIRST: gr_ice.h no longer includes it)
 #include <st_ice/gr_ice_hit.h>
 
 // Yakumono::getDamage (sora_melee, unnamed)
 // translate a matrix (main, unnamed)
 extern "C" void fn_8003F074(float x, float y, float z, Matrix* matrix);
+
+grIceBreak* grIceBreak::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
+    grIceBreak* ground = new (Heaps::StageInstance) grIceBreak(taskName);
+    if (ground != NULL) {
+        ground->setMdlIndex(mdlIndex);
+        ground->setTgtNode(tgtNodeName);
+    }
+    return ground;
+}
 
 grIceBreak::grIceBreak(const char* taskName) : grIce(taskName), m_snd() {
     m_mtxWork = NULL;
@@ -51,15 +111,6 @@ grIceBreak::grIceBreak(const char* taskName) : grIce(taskName), m_snd() {
     callback->m_numNodeCallbackData = 1;
     callback->initialize(false, Heaps::StageInstance);
     callback->m_nodeCallbackDatas[0].m_flags |= 8;
-}
-
-grIceBreak* grIceBreak::create(int mdlIndex, const char* tgtNodeName, const char* taskName) {
-    grIceBreak* ground = new (Heaps::StageInstance) grIceBreak(taskName);
-    if (ground != NULL) {
-        ground->setMdlIndex(mdlIndex);
-        ground->setTgtNode(tgtNodeName);
-    }
-    return ground;
 }
 
 grIceBreak::~grIceBreak() {
@@ -271,10 +322,3 @@ void grIceBreak::onDamage(int index, soDamage* damage, soDamageAttackerInfo* att
     }
 }
 
-// This stage owns an out-of-line damage constructor.
-soDamage::soDamage() {
-    unk60 = 1.0f;
-    unk64 = 1.0f;
-    unk68 = 1.0f;
-    unk74 = unk74 & ~0x1F;
-}

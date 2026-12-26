@@ -7,9 +7,13 @@ class soModuleAccesser;
 
 // Native construction gives this interface separate soNull and soNullable
 // vptrs, like soGroundModule. The complete concrete table fixes method order.
-class soReflectModule : public soNull, public soNullable {
+class soReflectModule : SO_NULL_BASE_ACCESS soNull, public soNullable {
 public:
+#ifdef SO_REFLECT_DTOR_INLINE
+    virtual ~soReflectModule() { }
+#else
     virtual ~soReflectModule();
+#endif
     virtual void activate() = 0;
     virtual void deactivate() = 0;
     virtual void initInfo() = 0;
@@ -22,7 +26,12 @@ public:
     virtual bool isReflect() = 0;
     virtual float getSpeedMul() = 0;
     // HYPOTHESIS: original source bool types; native return/store widths agree.
+#ifdef SO_REFLECT_COUNT_MAX
+    // The limit comes from the module accesser's constants.
+    virtual bool isCountMax(soModuleAccesser* moduleAccesser) = 0;
+#else
     virtual bool isCountMax() = 0;
+#endif
     virtual void setNoSpeedMul(bool) = 0;
 };
 static_assert(sizeof(soReflectModule) == 0xC, "Reflect interface layout");

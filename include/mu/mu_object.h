@@ -70,8 +70,8 @@ public:
 
     void changeAnimNIf(const char* animName);
     void changeNodeAnimNIf(const char* animName);
-    void changeClrAnimNIf(const char* animName);
-    void changeVisAnimNIf(const char* animName);
+    bool changeClrAnimNIf(const char* animName);
+    bool changeVisAnimNIf(const char* animName);
     void changeTexPatAnimNIf(const char* animName);
     void changeTexSrtAnimNIf(const char* animName);
 
@@ -152,8 +152,10 @@ public:
 };
 static_assert(sizeof(MuObject) == 0x60, "Class is wrong size!");
 
-// mu_object.cpp: sets the rotation of a node of a model (the movie screens use it to fit the model to the screen).
-void ResNode_SetRotate(nw4r::g3d::ResNode* node, float x, float y, float z);
+// nw4r::g3d::ResNode::SetScale (the movie screens use it to fit the model to the screen).
+extern "C" void SetScale__Q34nw4r3g3d7ResNodeFfff(void* node, float x, float y, float z);
+// TODO: sc_adv_visual.cpp still uses this older, wrong name of SetScale; call nw4r::g3d::ResNode::SetScale there.
+#define ResNode_SetRotate SetScale__Q34nw4r3g3d7ResNodeFfff
 
 class muObjProcessTask : public gfTask {
 public:

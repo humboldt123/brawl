@@ -1,5 +1,10 @@
 #pragma once
 
+// BYTES: Kirby's copy calls the common update out of line; ft_metaknight.cpp routes ftKineticTransactor::updateEnergy
+// through this class (FT_KINETIC_MEDIATOR_TRANSACTOR), so it has the common update written out.
+#ifdef FT_METAKNIGHT_COMMON_UPDATE_CALL
+#include <ft/builder/ft_builder_kinetic.h>
+#endif
 #include <ft/ft_kinetic_energy.h>
 #include <so/so_module_accesser.h>
 
@@ -35,6 +40,10 @@ public:
     template <typename Energy>
     static void updateEnergy(Energy* energy, soModuleAccesser* moduleAccesser) {
         if (moduleAccesser->getKineticModule().getKineticType() <= 0x63) {
+#ifdef FT_METAKNIGHT_COMMON_UPDATE_CALL
+            ftKineticTransactor::updateEnergy(energy, moduleAccesser);
+            return;
+#else
             if (energy->isEnable() != true) {
                 return;
             }
@@ -43,6 +52,7 @@ public:
             }
             energy->updateEnergy(moduleAccesser);
             return;
+#endif
         }
         switch (moduleAccesser->getKineticModule().getKineticType()) {
         case 0x64: {

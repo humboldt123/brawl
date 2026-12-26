@@ -29,7 +29,11 @@ public:
         __attribute__((never_inline))
 #endif
         : m_module(m_ints, BC::IntCap, m_floats, BC::FloatCap, m_flags, BC::FlagCap) {
+#ifdef FT_LINK_ORDER // BYTES, link order: the call names the concrete module, whose weak copy follows
+        typename BC::ModuleType* work = &m_module;
+#else
         soGeneralWorkAbstract* work = &m_module;
+#endif
         work->clearWorkAll();
     }
     typename BC::ModuleType* getModule() { return &m_module; }

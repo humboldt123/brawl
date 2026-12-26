@@ -47,7 +47,7 @@ struct wnPikminPikminParamParticular {
 };
 static_assert(sizeof(wnPikminPikminParamParticular) == 0x74, "Pikmin per-colour parameter extent");
 
-#ifdef WN_PIKMIN_ARTICLE_UNIT
+#if defined(WN_PIKMIN_ARTICLE_UNIT) || defined(WN_PIKMIN_ANIMCMD_INLINE_DTOR)
 // The per-colour table is the parameter accesser unit's instance: the article unit calls that unit's copy of the
 // destructor and emits no copy of the class, so its members are declared only.
 template <>
@@ -325,7 +325,7 @@ public:
     T* getModule() { return &m_catchModule; }
 };
 
-#ifdef WN_PIKMIN_ARTICLE_UNIT
+#if defined(WN_PIKMIN_ARTICLE_UNIT) || defined(WN_PIKMIN_ANIMCMD_INLINE_DTOR)
 template <typename T> class soArrayContractibleNull;
 template <typename T> class soSingletonConcrete;
 // The holder of the second command table of thread 0. The fighter unit of the module has the copy of its destructor
@@ -338,7 +338,11 @@ class soSelectInstanceHolder<1, soArrayContractibleTable<const acAnimCmdConv*>,
 public:
     soArrayContractibleTable<const acAnimCmdConv*> m_instance;
     soSelectInstanceHolder(const acAnimCmdConv** elements, s32 size) : m_instance(elements, size) { }
+#ifdef WN_PIKMIN_ANIMCMD_INLINE_DTOR
+    ~soSelectInstanceHolder() __attribute__((never_inline)) { }
+#else
     ~soSelectInstanceHolder();
+#endif
 };
 typedef soSelectInstanceHolder<1, soArrayContractibleTable<const acAnimCmdConv*>,
                                soSingletonConcrete<soArrayContractibleNull<const acAnimCmdConv*> > > wnPikminAnimCmdSecondTable;
@@ -350,6 +354,12 @@ struct wnPikminAnimCmdSecondTable {
 };
 #endif
 
+// WN_PIKMIN_ANIMCMD_INLINE_DTOR (opt-in, the fighter unit): the article's destructor expands the thread teardowns there.
+#ifdef WN_PIKMIN_ANIMCMD_INLINE_DTOR
+#define WN_PIKMIN_ANIMCMD_DTOR
+#else
+#define WN_PIKMIN_ANIMCMD_DTOR __attribute__((never_inline))
+#endif
 // Thread 0 is soAnimCmdControlUnitBuildConfig<0, 1, 52, 52, 0, 0, 0, 8>, but it keeps two command tables
 // (the second behind a holder with one more word). HYPOTHESIS: the shared builder's single table is not this thread.
 template <>
@@ -371,8 +381,8 @@ public:
         soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
         acc->getAnimCmdModule().registInterpreter(unit, attr);
     }
-    // Out of line: the module destructor calls this instantiation by name.
-    ~soAnimCmdControlUnitBuilder() __attribute__((never_inline)) { }
+    // Out of line in the article unit: the module destructor calls this instantiation by name.
+    ~soAnimCmdControlUnitBuilder() WN_PIKMIN_ANIMCMD_DTOR { }
 };
 
 // Threads 1 to 3 have no command table (capacity 0). The first word is unused and the data arguments are dropped.
@@ -396,7 +406,7 @@ public:
             soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };                                                      \
             acc->getAnimCmdModule().registInterpreter(unit, attr);                                                        \
         }                                                                                                                  \
-        ~soAnimCmdControlUnitBuilder() __attribute__((never_inline)) { }                                                  \
+        ~soAnimCmdControlUnitBuilder() WN_PIKMIN_ANIMCMD_DTOR { }                                                          \
     };
 WN_PIKMIN_ANIMCMD_NOTABLE(1)
 WN_PIKMIN_ANIMCMD_NOTABLE(2)

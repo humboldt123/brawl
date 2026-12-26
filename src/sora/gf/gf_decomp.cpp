@@ -3,7 +3,7 @@
 #include <revolution/CX/CXCompression.h>
 #include <types.h>
 
-void gfDecomp::decomp(const CXStream* src, u32 streamLen) {
+int gfDecomp::decomp(const CXStream* src, u32 streamLen) {
     if (!m_ready) {
         m_algo = static_cast<CompressionAlgo::Enum>(src->m_type << 4);
         m_decompSize = CXGetUncompressedSize(src);

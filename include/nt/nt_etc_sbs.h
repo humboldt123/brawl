@@ -39,6 +39,7 @@ public:
 
     nteSBS(u8 flag);
     virtual ~nteSBS();
+    virtual void processDefault();
     bool startupSBS(DWCAccUserData* userData, const char* gameName, const char* secretKey, int param);
     bool finishSBS();
     bool download(void* buf, int size, DWCDate* date, DWCTime* time);

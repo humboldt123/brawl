@@ -1,6 +1,8 @@
 #define WN_EVENT_UNIT_DTOR_INLINE
 #define YK_YAKUMONO_PARTS
 #define SO_GLOW_MODULE_ATTACK_API
+#define WN_SIMPLE_INLINE_TEAM // the constructor expands the team (so_team_impl.h)
+#define SO_EVENT_OBSERVER_MANAGE_S16 // the registration keeps the manage id as the s16 the event module returned
 #include <yk/yakumono.h>
 #include <gr/gr_yakumono.h>
 #include <so/damage/so_damage.h>
@@ -20,6 +22,122 @@ public:
     virtual u32 getSlotNo() const { return 0; }
 };
 static ykHeapModuleImpl s_heapModule;
+
+// The null instances of the modules a Yakumono does not have (so_null.cpp; named after the constructor slot they fill).
+extern char lbl_27_bss_31C[]; // motion
+extern char lbl_27_bss_344[]; // ground
+extern char g_soCollisionAbsorberModuleNull[];
+extern char lbl_27_bss_3BC[]; // collision catch
+extern char g_soCollisionSearchModuleNull[];
+extern char lbl_27_bss_3F4[]; // catch
+extern char lbl_27_bss_404[]; // capture
+extern char lbl_27_bss_414[]; // stop
+extern char lbl_27_bss_424[]; // turn
+extern char lbl_27_bss_434[]; // shake
+extern char lbl_27_bss_458[]; // link
+extern char lbl_27_bss_46C[]; // visibility
+extern char lbl_27_bss_47C[]; // controller
+extern char lbl_27_bss_48C[]; // camera
+extern char lbl_27_bss_4A0[]; // work manage
+extern char g_soDebugModuleNull[];
+extern char lbl_27_bss_4D0[]; // animation command
+extern char lbl_27_bss_4E8[]; // status
+extern char lbl_27_bss_170[]; // general term decide
+extern char lbl_27_bss_518[]; // switch decide
+extern char lbl_27_bss_530[]; // kinetic
+extern char g_soGenerateArticleManageModuleNull[];
+extern char lbl_27_bss_584[]; // combo
+extern char g_soTerritoryModuleNull[];
+extern char g_soTargetSearchModuleNull[];
+extern char lbl_27_bss_5EC[]; // physics
+extern char lbl_27_bss_604[]; // slope
+extern char lbl_27_bss_614[]; // shadow
+extern char g_soItemManageModuleNull[];
+extern char lbl_27_bss_640[]; // color blend
+extern char lbl_27_bss_654[]; // jostle
+extern char lbl_27_bss_66C[]; // abnormal
+extern char lbl_27_bss_684[]; // slow
+extern char g_soReflectModuleNull[];
+extern char lbl_27_bss_6D0[]; // param customize
+extern char lbl_27_bss_A9C[]; // soArrayNull<soInterpolation<Vec3f> >
+extern char g_soTeamModuleNullArg[]; // soEventObserverRegistrationDescNull
+extern soEventObserverRegistrationDesc* lbl_27_data_54C60;
+
+Yakumono::Yakumono(ykInitInfo* info, const char* name, soCollisionAttackModule* attackModule, void* hitModule,
+                   void* damageModule, void* areaModule, void* soundModule) :
+    StageObject(name, 6, 3, 2, true, NULL),
+    soCollisionAttackEventObserver(-1, 0),
+    m_ground(info->m_ground),
+    m_syncAttackPosX(false),
+    m_syncHitPosX(false),
+    moduleAccesser(
+        this,
+        &g_soResourceModuleNull,
+        &m_modelModule,
+        (soMotionModule*)lbl_27_bss_31C,
+        &m_postureModule,
+        (soGroundModule*)lbl_27_bss_344,
+        &m_situationModule,
+        &m_teamModule,
+        attackModule,
+        (soCollisionHitModule*)hitModule,
+        (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
+        (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
+        (soCollisionShieldModule*)g_soCollisionAbsorberModuleNull,
+        lbl_27_bss_3BC,
+        (soCollisionSearchModule*)g_soCollisionSearchModuleNull,
+        (soDamageModule*)damageModule,
+        lbl_27_bss_3F4,
+        lbl_27_bss_404,
+        (soStopModule*)lbl_27_bss_414,
+        lbl_27_bss_424,
+        lbl_27_bss_434,
+        (soSoundModule*)soundModule,
+        (soLinkModule*)lbl_27_bss_458,
+        (soVisibilityModule*)lbl_27_bss_46C,
+        (soControllerModule*)lbl_27_bss_47C,
+        (soCameraModule*)lbl_27_bss_48C,
+        (soWorkManageModule*)lbl_27_bss_4A0,
+        g_soDebugModuleNull,
+        (soAnimCmdModule*)lbl_27_bss_4D0,
+        (soStatusModule*)lbl_27_bss_4E8,
+        lbl_27_bss_170,
+        lbl_27_bss_518,
+        (soKineticModule*)lbl_27_bss_530,
+        &m_eventManageModule,
+        g_soGenerateArticleManageModuleNull,
+        &m_effectModule,
+        lbl_27_bss_584,
+        (soAreaModule*)areaModule,
+        g_soTerritoryModuleNull,
+        g_soTargetSearchModuleNull,
+        lbl_27_bss_5EC,
+        lbl_27_bss_604,
+        (soShadowModule*)lbl_27_bss_614,
+        (soItemManageModule*)g_soItemManageModuleNull,
+        (soColorBlendModule*)lbl_27_bss_640,
+        lbl_27_bss_654,
+        lbl_27_bss_66C,
+        (soSlowModule*)lbl_27_bss_684,
+        g_soReflectModuleNull,
+        &s_heapModule,
+        (soParamCustomizeModule*)lbl_27_bss_6D0,
+        &m_glowModule),
+    m_data(static_cast<ykData*>(info->m_work)),
+    m_eventManageModule(&m_eventUnitList),
+    m_hitEventUnit(m_eventManageModule.getManageId(), 0),
+    m_attackEventUnit(m_eventManageModule.getManageId(), 1),
+    m_postureModule(&moduleAccesser, (soArray<soInterpolation<Vec3f> >*)lbl_27_bss_A9C,
+                    (soEventObserverRegistrationDesc*)g_soTeamModuleNullArg),
+    m_team(info->m_unk8),
+    m_teamModule(&m_team, &m_team, &m_team, &moduleAccesser, lbl_27_data_54C60),
+    m_situationModule(-1, &moduleAccesser, lbl_27_data_54C60),
+    m_glowModule(&moduleAccesser) {
+    m_moduleAccesser = &moduleAccesser;
+    soCollisionAttackEventObserver::addObserverSubS16(m_eventManageModule.getManageId(), *this, -1);
+    m_modelModule.setScnMdlExtern(static_cast<nw4r::g3d::ScnMdl*>(info->m_node));
+    m_teamModule.setEnableOwnerEvent(false);
+}
 
 Yakumono::~Yakumono() { }
 
@@ -152,6 +270,10 @@ void Yakumono::setGlobalOffset(u8 offset, u32 groupIndex) {
 
 void Yakumono::setOffset(Vec3f* offsetPos, int index) {
     moduleAccesser.getCollisionAttackModule().setOffset(index, offsetPos);
+}
+
+void Yakumono::setReactionFrame(int reactionFrame) {
+    moduleAccesser.getCollisionHitModule().setReactionFrame(reactionFrame);
 }
 
 void Yakumono::setCollisionHitOpponentCategory(int unk1, bool unk2) {

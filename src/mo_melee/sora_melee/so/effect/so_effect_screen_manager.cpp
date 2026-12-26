@@ -1,4 +1,5 @@
 #define WN_MARIO_FIREBALL_UNIT // BYTES: the unit inlines the efScreenHandle constructor (the opt-in that enables it in ef_screen_handle.h)
+#define SO_GENERAL_FLAG_DTOR_INLINE // BYTES: the interpreter's reset-mode flag has a destructor, whose weak copy follows the constructor
 #include <so/effect/so_effect_screen_manager.h>
 #include <types.h>
 
@@ -38,16 +39,3 @@ void soEffectScreenManager::remove(const acAnimCmdConv* cmd, u32 owner) {
         m_cmd = NULL;
     }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_A0A44 {
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* fn_27_A0A44(void* p, int size) {
-    if (p && size > 0) {
-        __dl__FPv(p);
-    }
-    return p;
-}
-}
-

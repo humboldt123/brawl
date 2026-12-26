@@ -542,7 +542,7 @@ void updateGroup__11soCollisionFffUl(void*, int, float, float);
 void updatePastLog__11soCollisionFbUl(void*, int, int);
 int getCollision__11soCollisionCFUlUl(void*, int, int);
 void addCheckList__11soCollisionFv(void*);
-unsigned int update__21soCollisionSearchPartFfP16soModuleAccesserP25soCollisionShieldPartUnitP5Vec3fP5Vec3f(void*, int, int, void*, void*, float);
+unsigned int update__21soCollisionSearchPartFfP13soModelModuleP12newCollisionP5Vec3fP5Vec3f(void*, int, int, void*, void*, float);
 }
 
 extern const float lbl_27_rodata_534;
@@ -578,7 +578,7 @@ extern "C" void fn_27_4E670(Self* self, float a, float b) {
                 dv = self->f28->fd8->unk4;
                 v = (int)((SeqB*)self->f2c)->s1(j, self->f28->fd8);
                 res = getCollision__11soCollisionCFUlUl(self->b8, j, (int)obj);
-                if (update__21soCollisionSearchPartFfP16soModuleAccesserP25soCollisionShieldPartUnitP5Vec3fP5Vec3f((void*)v, dv, res, self->dc, self->e8, self->f30) == 1U) {
+                if (update__21soCollisionSearchPartFfP13soModelModuleP12newCollisionP5Vec3fP5Vec3f((void*)v, dv, res, self->dc, self->e8, self->f30) == 1U) {
                     r26 = 1U;
                 }
             } else {
@@ -586,7 +586,7 @@ extern "C" void fn_27_4E670(Self* self, float a, float b) {
                 dv = self->f28->fd8->unk4;
                 obj = ((SeqB*)self->f2c)->s1(j, self->f28->fd8);
                 res = getCollision__11soCollisionCFUlUl(self->b8, j, v);
-                if (update__21soCollisionSearchPartFfP16soModuleAccesserP25soCollisionShieldPartUnitP5Vec3fP5Vec3f(obj, dv, res, 0, 0, self->f30) == 1U) {
+                if (update__21soCollisionSearchPartFfP13soModelModuleP12newCollisionP5Vec3fP5Vec3f(obj, dv, res, 0, 0, self->f30) == 1U) {
                     r26 = 1U;
                 }
             }

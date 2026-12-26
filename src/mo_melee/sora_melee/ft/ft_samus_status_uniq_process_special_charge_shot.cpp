@@ -1,4 +1,3 @@
-#define SO_STATUS_UNIQ_PROCESS_OUT_OF_LINE
 // BYTES: the unit's own classes are defined ahead of every other header (class definition order decides the order of the
 // vtables and RTTI in .data: the five status vtables follow the article and module classes' in the original).
 #include <ft/samus/ft_samus_status_uniq_process_special_n.h>
