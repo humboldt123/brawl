@@ -15,7 +15,7 @@
 
 // HYPOTHESIS: the startup archive description is seven words (set once by setStartupArchive).
 struct itItemStartupArchive {
-#ifdef SC_MELEE_FULL
+#if defined(SC_MELEE_FULL) || defined(IT_MANAGER_IMPL)
     gfArchive* m_archives[5];
     void* m_data;
     u32 m_size;
@@ -78,7 +78,16 @@ public:
     int unk4C; // HYPOTHESIS: the manager's state (3 and 4: being torn down, no more loading)
     int unk50;
     int unk54;
+#ifdef IT_MANAGER_IMPL
+    // HYPOTHESIS: the common item parameters, copied out of the common item archive.
+    struct {
+        float unk0[10];
+        float unk28[3][2];
+        int unk40[9];
+    } unk58;
+#else
     char _88[100];
+#endif
     bool unkBC;
     bool unkBD;
     u32 m_frameCount;
@@ -114,11 +123,33 @@ public:
     float m_itemLotRates[NUM_IT_KINDS];
     int m_crateVariation;
     int m_smashBallDropTimer;
+#ifdef IT_MANAGER_IMPL
+    float unk1484; // HYPOTHESIS: how far the Smash Ball lottery has ramped up (0 to 1)
+    u32 unk1488;
+#else
     char _5252[8];
+#endif
     int m_smashBallDropFrame1;
     int m_smashBallDropFrame2;
     union {
         char _5268[28];
+#ifdef IT_MANAGER_IMPL
+        struct {
+            u32 unk1494;
+            u32 unk1498;
+            bool unk149C;
+            bool _0x149D;
+            bool unk149E;
+            bool unk149F;
+            bool unk14A0;
+            bool unk14A1;
+            bool unk14A2;
+            bool unk14A3;
+            int unk14A4;
+            int unk14A8;
+            bool unk14AC;
+        };
+#endif
         struct {
             char _5268_pad[9];
             bool m_0x149D; // HYPOTHESIS: 0x149D; set, the item archives skip the stage's own item packs
@@ -126,7 +157,12 @@ public:
     };
     itGenParam::Level m_genLevel;
     bool m_needsToProcess;
+#ifdef IT_MANAGER_IMPL
+    bool unk14B5;
+    char _5302[2];
+#else
     char _5301[3];
+#endif
     void* m_figureManager;
     char _5308[4];
 
@@ -144,6 +180,7 @@ public:
     virtual void processDebug();
     virtual void renderDebug();
     itManager();
+    static void create();
     virtual ~itManager();
 
     virtual void notifyDisposeInstance(bool, int, int taskId);
@@ -202,7 +239,7 @@ public:
                          u8 groupNo = 0, int brresId = 0xffff, int texResIndex = 0, int texResId = 0xffff);
     BaseItem* createBaseItem(Vec3f* safePos, Vec3f* pos, float lr, itKind kind, u32 variation, int createOwnerTaskId, int ownerTaskId, soResourceModule*, u8 groupNo, int brresId, int texResIndex, int texResId, int teamNo);
     BaseItem* createItemInstance(itCreate* create);
-    int createMoney(char* unk1, Vec3f *pos, Vec2f *unk2, u32 amount, u32 unk4, u32 unk5);
+    int createMoney(int createOwnerTaskId, Vec3f* pos, const Vec2f* speed, int amountToDrop, bool isPickable, bool isOnlyBill);
     u32 getItemNum(itKind kind);
     u32 getItemNum(itKind kind, int variation, int taskId, int);
     BaseItem* getItemFromInstanceId(int instanceId);

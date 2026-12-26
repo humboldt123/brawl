@@ -93,7 +93,12 @@ class soMotionModuleBuilder {
     typedef soArrayVector<soTransitionTermPack, 1> TermPacksT;
     typedef soArrayVector<u32, 5> U32sT;
     soTransitionModuleBuilder<typename BC::TransitionBuildConfig> m_transitionBuilder;                                             // +0
+#ifdef FT_POKETRAINER_MOTION
+    // No partial animations: the module takes the shared null array.
+    soSingletonHolder<soArrayNull<soPartialAnim> > m_partialAnims;
+#else
     soArraySelectHolder<1, PartialAnimsT, soSingletonHolder<soArrayNull<soPartialAnim> > > m_partialAnims;                         // +0xC4
+#endif
     soArraySelectHolder<1, OtherAnimsT, soSingletonHolder<soArrayNull<soOtherAnim> > > m_otherAnims;                               // +0x160
     SO_SELECT_INSTANCE_HOLDER(TermPacksT, soSingletonHolder<soArrayNull<soTransitionTermPack> >) m_termPacks;                        // +0x198
 #ifdef FT_POKETRAINER_MOTION
@@ -108,7 +113,11 @@ class soMotionModuleBuilder {
 public:
     soMotionModuleBuilder(soModuleAccesser* acc, void* motionData) :
         m_transitionBuilder(),
+#ifdef FT_POKETRAINER_MOTION
+        m_partialAnims(),
+#else
         m_partialAnims(BC::PartialAnimNum, 0),
+#endif
         m_otherAnims(BC::OtherAnimNum, 0),
         m_termPacks(),
 #ifdef FT_POKETRAINER_MOTION
@@ -118,10 +127,11 @@ public:
 #endif
         m_motionData((const soMotionData*)motionData, BC::MotionDataNum),
         m_cacheBuilder(),
-        m_module(acc, &m_motionData, m_transitionBuilder.getModule(), m_partialAnims.get(), m_otherAnims.get(),
 #ifdef FT_POKETRAINER_MOTION
+        m_module(acc, &m_motionData, m_transitionBuilder.getModule(), soSingletonHolder<soArrayNull<soPartialAnim> >::getInstance(), m_otherAnims.get(),
                  m_termPacks.get(), soSingletonHolder<soArrayNull<u32> >::getInstance(), static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), true, (soMotionAnimObjCacheModule*)&m_cacheBuilder.m_module) {
 #else
+        m_module(acc, &m_motionData, m_transitionBuilder.getModule(), m_partialAnims.get(), m_otherAnims.get(),
                  m_termPacks.get(), m_u32s.get(), static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), true, (soMotionAnimObjCacheModule*)&m_cacheBuilder.m_module) {
 #endif
         acc->getModelModule().isNull();

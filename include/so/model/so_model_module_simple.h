@@ -26,18 +26,14 @@ public:
     virtual void setUpMtxFinal() = 0;
     virtual void setUpSkinningMtx() = 0;
     virtual void clearSetUpMtx() = 0;
-#if defined(EM_ENEMY_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(FT_FIGHTER_FIELDS) || defined(IT_CUSTOMIZER_BOOL_HOOKS)
-    // The Enemy unit passes the resource file as a plain pointer (0), the fourth argument as a 32-bit value (a u8/s8/int parameter shares the bool's li) and mdlResId as
-    // 0xFFFF. HYPOTHESIS: these are the original parameter types; the other units keep the shared declaration.
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo,
-                                   int priorityDrawXlu) = 0;
-#elif defined(SO_MODEL_CONSTRUCT_INSTANCE_RAW)
-    // MATCH-ONLY (Weapon::attachInstance): the raw declaration above with the ninth argument as the 32-bit value the weapon passes on.
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void* resFile, const char*, const char*, u32 mdlResId, int, u8 loupeNo,
+#ifdef SO_MODEL_CONSTRUCT_INSTANCE_RAW
+    // MATCH-ONLY (Weapon::attachInstance): the declaration below with the ninth argument as the 32-bit value the weapon passes on.
+    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32 kind, void* resFile, const char*, const char*, u32 mdlResId, int, u8 loupeNo,
                                    int priorityDrawXlu) = 0;
 #else
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, s8, nw4r::g3d::ResFile, const char*, const char*, s16 mdlResId, void*, u8 loupeNo, int
-                                   priorityDrawXlu) = 0;
+    // BYTES: the callers pass the resource file as a plain pointer, and the kind and mdlResId as 32-bit values.
+    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32 kind, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo,
+                                   int priorityDrawXlu) = 0;
 #endif
     virtual void destructInstance() = 0;
     virtual void activate() = 0;
@@ -108,12 +104,7 @@ public:
     virtual void setNodeVisibility(u32 nodeId, bool visibility, bool) = 0;
     virtual void setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility) = 0;
     virtual void setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility, bool) = 0;
-#ifdef SO_MODEL_CHANGE_MATERIAL_TEX_DATA
-    // HYPOTHESIS: the texture archive is a plain pointer (the callee and the trophy hook pass the data itself in the register).
     virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFileData*) = 0;
-#else
-    virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFile) = 0;
-#endif
     virtual void initVirtualNode(int, u32, u32, void*, Matrix*) = 0;
     virtual void setVirtualNodeUpdate(u32 virtualNodeIndex, bool) = 0;
     virtual bool isAddEnvMapMat() = 0;
@@ -145,18 +136,14 @@ public:
     virtual void setUpMtxFinal();
     virtual void setUpSkinningMtx();
     virtual void clearSetUpMtx();
-#if defined(EM_ENEMY_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(FT_FIGHTER_FIELDS) || defined(IT_CUSTOMIZER_BOOL_HOOKS)
-    // The Enemy unit passes the resource file as a plain pointer (0), the fourth argument as a 32-bit value (a u8/s8/int parameter shares the bool's li) and mdlResId as
-    // 0xFFFF. HYPOTHESIS: these are the original parameter types; the other units keep the shared declaration.
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo,
-                                   int priorityDrawXlu);
-#elif defined(SO_MODEL_CONSTRUCT_INSTANCE_RAW)
-    // MATCH-ONLY (Weapon::attachInstance): the raw declaration above with the ninth argument as the 32-bit value the weapon passes on.
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void* resFile, const char*, const char*, u32 mdlResId, int, u8 loupeNo,
+#ifdef SO_MODEL_CONSTRUCT_INSTANCE_RAW
+    // MATCH-ONLY (Weapon::attachInstance): the declaration below with the ninth argument as the 32-bit value the weapon passes on.
+    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32 kind, void* resFile, const char*, const char*, u32 mdlResId, int, u8 loupeNo,
                                    int priorityDrawXlu);
 #else
-    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, s8, nw4r::g3d::ResFile, const char*, const char*, s16 mdlResId, void*, u8 loupeNo, int
-                                   priorityDrawXlu);
+    // BYTES: the callers pass the resource file as a plain pointer, and the kind and mdlResId as 32-bit values.
+    virtual void constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32 kind, void* resFile, const char*, const char*, u32 mdlResId, void*, u8 loupeNo,
+                                   int priorityDrawXlu);
 #endif
     virtual void destructInstance();
     virtual void activate();
@@ -229,11 +216,7 @@ public:
     virtual void setNodeVisibility(u32 nodeId, bool visibility, bool);
     virtual void setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility);
     virtual void setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility, bool);
-#ifdef SO_MODEL_CHANGE_MATERIAL_TEX_DATA
     virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFileData*);
-#else
-    virtual void changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFile);
-#endif
     virtual void initVirtualNode(int, u32, u32, void*, Matrix*);
     virtual void setVirtualNodeUpdate(u32 virtualNodeIndex, bool);
     virtual bool isAddEnvMapMat();

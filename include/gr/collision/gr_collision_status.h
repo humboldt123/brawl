@@ -247,8 +247,8 @@ public:
     void getShape(clRhombus2D* out);
     void getPos(Vec2f*);
     u32 getTouchLineId(TouchId touchId);
-    bool isOttotto(float dist, int dir);
-    void getOttottoRecoveryPos(Vec3f* out, float dist);
+    bool isOttotto(float dist, int dir) const;
+    void getOttottoRecoveryPos(Vec3f* out, float dist) const;
     // The number of touched sides: a plain word counter (no narrowing before the return).
     u32 getTouchCount();
     bool getDownCorrectPos(Vec3f* a, Vec3f* b);
@@ -262,14 +262,14 @@ public:
     bool checkCliffEntryOverlap();
     void setStAir();
     void setStCliff();
-    bool isCliffOver(int side);
-    bool isCliffOverPos(Vec2f pos, int side);
+    bool isCliffOver(int side) const;
+    bool isCliffOverPos(Vec2f pos, int side) const;
     void drawDebug();
     void drawDebugCliff();
     void setIgnoreLine(u32* lineId);
     void clearTouchLine(TouchId touchId);
     void clearLineWorks();
-    void setShapeKeepPrev(clRhombus2D* rhombus);
+    void setShapeKeepPrev(const clRhombus2D* rhombus);
     void setStGroundSimple();
     grCollisionLineWork* getTouchLineWork(TouchId touchId);
 };

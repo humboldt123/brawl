@@ -102,7 +102,9 @@ struct ftParam {
     u8 unkB8[0xEC]; // HYPOTHESIS: possibly shield size at 0xC4, edge jump speed at 0xF8/0xFC, item throw strength at 0x118, landing lag at 0x13C..0x150, wall jump speed at 0x164/0x168
     float unk1A4; // read by the Kirby and Dedede star missile activators (star scale)
     s32 unk1A8;
-    u8 unk1AC[0xEC];
+    u8 unk1AC[0x88];
+    s32 noDiscretionFinalCount; // returned by ftExternalValueAccesser::getNoDiscretionFinalCount
+    u8 unk238[0x60];
     float slopeAngleLimit;
     u8 unk29C[0x48]; // tail of the 0x2E4-byte fighter attribute block (the star missile activators copy it whole)
 };

@@ -361,15 +361,12 @@ hkResult hkGskManifoldWork::convertEdgePoint(hkGskManifoldEntry& point, hkGskMan
     out.m_separatingNormal = m_separatingNormal;
     edge.setSub4(a1, a0);
     toEnd.setSub4(a1, b);
-    const hkReal& zero = 0.0f; // MATCH-ONLY: the reference loads the constant with the vertices.
     fromStart.setSub4(b, a0);
-    hkReal endDot = toEnd.dot3(edge);
-    hkReal startDot = fromStart.dot3(edge);
     cross.setCross(edge, toEnd);
-    dots.x = endDot;
-    dots.y = startDot;
+    dots.x = toEnd.dot3(edge);
+    dots.y = fromStart.dot3(edge);
     dots.z = cross.lengthSquared3();
-    dots.w = zero;
+    dots.w = 0.0f;
     hkReal edgeLen2 = edge.lengthSquared3();
     int mask = dots.compareLessThanZero4();
     if (dots.w > m_maxDistanceSquared * edgeLen2 || (mask & 0xC)) {

@@ -57,8 +57,8 @@ class soPostureModuleBuilder<soPostureModuleBuildConfig<N, M> > : public soArray
     M m_postureModule;
 public:
     soPostureModuleBuilder(soModuleAccesser* acc, soEventObserverRegistrationDesc* registrationDesc)
-#ifdef WN_FOX_LAND_MASTER_UNIT
-        __attribute__((never_inline)) // BYTES: the Landmaster constructor calls it
+#if defined(WN_FOX_LAND_MASTER_UNIT) || defined(FT_POKETRAINER_HIT_CATEGORY)
+        __attribute__((never_inline)) // BYTES: the Landmaster and the Pokemon Trainer constructors call it
 #endif
         :
         soArraySelectHolder<1, soArrayVector<soInterpolation<Vec3f>, N>, soArrayNull<soInterpolation<Vec3f> > >(N, 0),
@@ -142,7 +142,11 @@ class soGroundModuleBuilder {
     soArrayVector<soGroundShapeImpl, BC::ShapeCapacity> m_shapes;
     typename BC::ModuleType m_groundModule;
 public:
-    soGroundModuleBuilder(soModuleAccesser* acc, soGroundConditionChecker* checker) :
+    soGroundModuleBuilder(soModuleAccesser* acc, soGroundConditionChecker* checker)
+#ifdef FT_POKETRAINER_HIT_CATEGORY
+        __attribute__((never_inline)) // BYTES: the Pokemon Trainer's constructor calls it
+#endif
+        :
         m_shapes(1, 0),
         m_groundModule(acc, &m_shapes, checker, &g_soEventObserverRegistrationDescNull) { }
     soGroundModule* getModule() { return &m_groundModule; }

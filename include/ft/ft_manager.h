@@ -364,7 +364,7 @@ public:
     void onKirbyResourceLoaded(int slotIndex, int index);
     void onKirbyResourceUnLoaded(int slotIndex, int index);
     void exitFighter(int slotIndex, int unk);
-    void setTemporaryCamera(int entryId, float lr, Rect2D* range, Vec3f* pos, int frame);
+    void setTemporaryCamera(int entryId, Rect2D* range, Vec3f* pos, float lr, int frame);
     void setInterporateTemporaryCamera(int entryId, float unk1, float unk2, int unk3, int unk4);
     int getCoin(int entryId) const;
     void lostCoin(int entryId, int amount, bool unk);

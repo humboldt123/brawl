@@ -269,11 +269,10 @@ muQueueMeleeEntryTask::muQueueMeleeEntryTask(const void* slots, int* order, int 
     }
     const char* const* files = lbl_4_data_DD8;
     const char* paths[3] = {files[0], files[1], files[2]};
-    u32 i = 0;
-    const char** path = paths;
-    for (; i < 3; path++, i++) {
-        // MATCH-ONLY: the cast gives the offset of the file its register after the counter and the path.
-        unk1394[static_cast<int>(i)].readRequest(*path, Heaps::MenuResource, 0, 0);
+    // MATCH-ONLY: the array gives the counter its register before the offset of the file.
+    u32 i[1];
+    for (i[0] = 0; i[0] < 3; i[0]++) {
+        unk1394[i[0]].readRequest(paths[i[0]], Heaps::MenuResource, 0, 0);
     }
     unk4C = MuMsg::create(1, Heaps::MenuInstance, Heaps::MenuResource);
     unk4C->allocMsgBuf(0x80, 1);

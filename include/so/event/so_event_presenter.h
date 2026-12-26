@@ -442,7 +442,12 @@ class soEventPresenter {
 #else
         s16 uid = m_unitID;
 #endif
+#ifdef SO_EVENT_PRESENTER_CHECK_MANAGE_ID_ONLY
+        const s16 mId = m_manageID;
+        soEventManager* mgr = soEventSystem::getInstance()->getManager(mId);
+#else
         soEventManager* mgr = soEventSystem::getInstance()->getManager(m_manageID);
+#endif
 #endif
 
         if (mgr->getObserverCapacity(uid) == 0)
@@ -515,7 +520,13 @@ class soEventPresenter {
 #endif
             return false;
 #endif
+#ifdef SO_EVENT_PRESENTER_CHECK_MANAGE_ID_ONLY
+        const s16 unitId = m_unitID;
+        const s16 mId = m_manageID;
+        if (soEventSystem::getInstance()->getManager(mId)->getObserverCapacity(unitId) == 0) {
+#else
         if (soEventSystem::getInstance()->getManager(m_manageID)->getObserverCapacity(m_unitID) == 0) {
+#endif
             m_obsrvrList = nullptr;
             return false;
         }
@@ -698,7 +709,7 @@ public:
 #elif defined(FT_POKETRAINER_PRESENTER_CHECK_MANAGE_ID)
         // The Pokemon Trainer unit keeps the older spelling of the lookup: instantiating lookupObserverList there stops
         // MWCC on an internal compiler error (CTemplateTools.c line 256).
-        if (m_manageID > 0) getObserverListHelperLocal(m_obsrvrList);
+        if (m_manageID > 0) lookupObserverList();
 #else
         if (m_manageID > 0) lookupObserverList();
 #endif
@@ -746,9 +757,16 @@ public:
         if (!(m_obsrvrList || updateObserverList()))
 #endif
             return &g_nullObserverList;
+#ifdef SO_EVENT_PRESENTER_CHECK_MANAGE_ID_ONLY
+        // BYTES: soModelModuleImpl::constructInstance reads both IDs before it asks for the event system.
+        const s16 unitId = m_unitID;
+        const s16 mId = m_manageID;
+        if (soEventSystem::getInstance()->getManager(mId)->getObserverCapacity(unitId) == 0) {
+#else
         if (soEventSystem::getInstance()->
                            getManager(m_manageID)->
                            getObserverCapacity(m_unitID) == 0) {
+#endif
             m_obsrvrList = nullptr;
             return &g_nullObserverList;
         }

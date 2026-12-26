@@ -1855,14 +1855,14 @@ void fn_80265B24(int *arg0, signed char *arg1)
 s32 fn_802638DC(TMCC_JPEGDEC_Context* ctx);
 
 s32 TMCC_JPEGDEC_imagestart(TMCC_JPEGDEC_Context* ctx) {
-    s32 i;
+    s32 i[1]; // MATCH-ONLY: one-element array colours the counter like an inlined local.
     u16 marker;
     s32 result;
 
     ctx->unk1806 = 0;
     ctx->unk1808 = 0;
-    for (i = 0; i < 64; i++) {
-        ctx->zzTbl[i] = lbl_8040DD10[i] << 2;
+    for (i[0] = 0; i[0] < 64; i[0]++) {
+        ctx->zzTbl[i[0]] = lbl_8040DD10[i[0]] << 2;
     }
 
     result = TMCC_JPEGDEC_get_wbyte(&marker, &ctx->stream);

@@ -102,6 +102,7 @@ void muSelCharTask::getDefaultRuleFromGlobal() {
     }
     if (getSelCharTypeGroup(getSelCharType()) == 2) {
         u8 aid;
+        int timeMax;
         muWifiInterfaceTask& wifi = *g_muWifiInterfaceTask;
         int master = wifi.unkFCA_b5;
         if (!master) {
@@ -121,7 +122,7 @@ void muSelCharTask::getDefaultRuleFromGlobal() {
             } else {
                 unk5D4 = (rule[0] >> 6) & 3;
             }
-            int timeMax = getRuleTimeMax();
+            timeMax = getRuleTimeMax();
             int timeMin = getRuleTimeMin();
             int time = rule[2];
             time = time > timeMin ? time : timeMin;
@@ -1290,9 +1291,10 @@ void muSelCharTask::openWifiEntryConfirmDlg(const wchar_t* name) {
                          0xF0);
     unk60C->m_unk120 = 1;
     unk60C->unk128 = 0x2055;
-    for (int i = 0; i < m_numPlayerAreas; i++) {
-        getHand(i)->setBanVisible(true);
-        getCoin(i)->setBanVisible(true);
+    int area[1]; // MATCH-ONLY: the one-element array only fixes the registers of the loop.
+    for (area[0] = 0; area[0] < m_numPlayerAreas; area[0]++) {
+        getHand(area[0])->setBanVisible(true);
+        getCoin(area[0])->setBanVisible(true);
     }
     unk60C->setYesButtonLabel(unk610, 0x21);
     unk60C->setNoButtonLabel(unk610, 0x22);
@@ -1784,7 +1786,7 @@ int gfPadStatus::isButtonAOnRepeat() {
 }
 
 extern "C" int exchangeSelchkind2SelCharNarrationSndID__6muMenuFiii(int kind);
-extern "C" int exchangeMuSelchkind2MuStockchkind__6muMenuFi(int kind);
+extern "C" int exchangeMuSelchkind2MuStockchkind__6muMenuFiii(int kind);
 
 // The original passes the area index along; the function itself takes nothing.
 
@@ -1804,7 +1806,7 @@ void muSelCharTask::decideCharKind(int areaIdx, int charKind) {
         if (controllerNo >= 0) {
             gfPadType::PadType kind = area->getControllerKind();
             if (kind != 0 && kind != 4) {
-                unsigned int stock = exchangeMuSelchkind2MuStockchkind__6muMenuFi(area->exchangeCharKindDetail(area->m_charKind));
+                unsigned int stock = exchangeMuSelchkind2MuStockchkind__6muMenuFiii(area->exchangeCharKindDetail(area->m_charKind));
                 if (stock != -1) {
                     g_sndSystem->playSERem(controllerNo - 4, (SndID)stock, -1, 0);
                 }
@@ -1862,9 +1864,10 @@ muSelCharTask::~muSelCharTask() {
 
 // Whether the character cleared the mode of the screen (the modes without a clear count as cleared).
 int muSelCharTask::isCharHighScoreCleared(int charKind) {
-    gmGlobalRecord::CharaNumData::SelCharView* view = &g_GameGlobal->m_record->m_charaNumData[charKind].m_selCharView;
-    bool cleared = true;
     u8 selCharType = getSelCharType();
+    gmGlobalRecord::CharaNumData::SelCharView* const& view =
+        static_cast<gmGlobalRecord::CharaNumData::SelCharView*>(&g_GameGlobal->m_record->m_charaNumData[charKind].m_selCharView);
+    bool cleared = true;
     switch (selCharType) {
     case 4:
         if (view->unk9C_b10 == 0) {

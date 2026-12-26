@@ -145,6 +145,8 @@ public:
     // Creates the manager once (it registers itself as g_aiMgr) and enables or disables it.
     static void create(int enable);
     static void setEnable(int enable);
+    // Whether the AI manager runs. BYTES: never_inline, the Pokemon Trainer's wandering module calls the weak copy.
+    static int getEnable() __attribute__((never_inline));
     static void pacCmnRegist(void* data, int size, bool owned);
     void CrearWork();
     // HYPOTHESIS: builds or refreshes the floor blocks from the stage collision; 0 while they are not ready yet.
@@ -223,3 +225,7 @@ public:
 static_assert(sizeof(aiMgr) == 0x388, "Class is wrong size!");
 
 extern aiMgr* g_aiMgr;
+
+inline int aiMgr::getEnable() {
+    return g_aiMgr->m_enable;
+}

@@ -17,7 +17,7 @@ namespace jj_98 {
 extern "C" {
 extern void __dl__FPv(void*);
 
-void* __dt__26soArrayVectorCalcInterfaceFv(void* p, int n) {
+void* __dt__12utUnCopyableFv(void* p, int n) {
     if (p != 0 && n > 0) {
         __dl__FPv(p);
     }

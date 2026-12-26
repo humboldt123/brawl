@@ -37,6 +37,47 @@ static struct {
     { 0.02f, 1.0f, 0.14f, 1200.0f, -0.2f, 1.2f },
 };
 
+// BYTES: the sum replaces the loaded halves of the vector (Vec3fAdd in this unit puts it in registers of its own).
+static inline void moveBy(register Vec3f* v, register const Vec3f* shift) {
+    register float shiftZ, shiftXY, z, xy;
+    // clang-format off
+    asm {
+        psq_l xy, Vec3f.m_x(v), 0, 0
+        psq_l shiftXY, Vec3f.m_x(shift), 0, 0
+        psq_l z, Vec3f.m_z(v), 1, 0
+        psq_l shiftZ, Vec3f.m_z(shift), 1, 0
+        ps_add xy, xy, shiftXY
+        ps_add z, z, shiftZ
+        psq_st xy, Vec3f.m_x(v), 0, 0
+        psq_st z, Vec3f.m_z(v), 1, 0
+    }
+    // clang-format on
+}
+
+// BYTES: as psMin / psMax, but the difference and the result share a register (the same form as in
+// st_operator_appearance_fighter.h).
+static inline float psMinInPlace(register float a, register float b) {
+    register float result;
+    // clang-format off
+    asm {
+        ps_sub result, a, b
+        ps_sel result, result, b, a
+    }
+    // clang-format on
+    return result;
+}
+
+static inline float psMaxInPlace(register float a, register float b) {
+    register float result;
+    // clang-format off
+    asm {
+        ps_sub result, a, b
+        ps_sel result, result, a, b
+    }
+    // clang-format on
+    return result;
+}
+
 // HYPOTHESIS: the angle (radians) that the horizontal middle of the range of the subjects demands; clamped between the limits.
 float cmAIController::getXZAngle(const Range* range) {
     Vec3f center;
@@ -51,7 +92,7 @@ float cmAIController::getXZAngle(const Range* range) {
     }
     Vec3f offset(m_devilOffset, 0.0f);
     float mid = 0.5f * (range->m_min.m_x + range->m_max.m_x);
-    Vec3fAdd(&center, &center, &offset);
+    moveBy(&center, &offset);
     float speed;
     if (unk138) {
         // HYPOTHESIS: the stage parameter header names this slot m_minZ; it scales the angle here.
@@ -76,18 +117,18 @@ float cmAIController::getXZAngle(const Range* range) {
     return nw4r::math::FSelect(angle - high, high, angle);
 }
 
-void cmAIController::getAtShiftNormal(cmCameraParam* param, void* range, float rate) {
+void cmAIController::getAtShiftNormal(cmCameraParam* param, const void* range, float rate) {
     const RangeInfo* info = static_cast<const RangeInfo*>(range);
     float span;
     if (info->m_valid != 0) {
         Vec2f size;
         size = info->m_range.m_max - info->m_range.m_min;
-        span = psMax(size.m_x, size.m_y);
+        span = psMaxInPlace(size.m_x, size.m_y);
         if (unk94_40) {
             CameraController* controller = CameraController::getInstance();
             float width = controller->m_stageCameraBounds.m_right - controller->m_stageCameraBounds.m_left;
             float height = controller->m_stageCameraBounds.m_up - controller->m_stageCameraBounds.m_down;
-            span = psMin(span, psMin(width, height));
+            span = psMinInPlace(span, psMinInPlace(width, height));
         }
     } else {
         span = 99999.0f;
@@ -103,11 +144,17 @@ void cmAIController::getAtShiftNormal(cmCameraParam* param, void* range, float r
     } else {
         shiftRate = unkBC.unk[9] + (unkBC.unk[10] - unkBC.unk[9]) * ((span - unkBC.unk[11]) / (unkBC.unk[12] - unkBC.unk[11]));
     }
+    float diff;
+    const float low = 0.0001f;
+    // MATCH-ONLY: the const reference keeps the upper limit in its own register
+    const float& high = 1.0f;
     float factor = shiftRate * rate;
-    factor = nw4r::math::FSelect(factor - 0.0001f, factor, 0.0001f);
-    factor = nw4r::math::FSelect(factor - 1.0f, 1.0f, factor);
-    param->m_pos.m_x += toTarget.m_x * factor;
-    param->m_pos.m_y += toTarget.m_y * factor;
+    diff = factor - low;
+    float result = nw4r::math::FSelect(diff, factor, low);
+    diff = result - high;
+    result = nw4r::math::FSelect(diff, high, result);
+    param->m_pos.m_x += toTarget.m_x * result;
+    param->m_pos.m_y += toTarget.m_y * result;
 }
 
 void cmAIController::getEyeShiftNormal(cmCameraParam* param, void* state, float rate) {
@@ -163,7 +210,7 @@ void cmAIController::getEyeShiftNormal(cmCameraParam* param, void* state, float 
         if (limit != shift->m_count) {
             step.m_z *= 1.0f / (float)(30 - shift->m_count);
         }
-        Vec3fAdd(&param->m_eye, &param->m_eye, &step);
+        moveBy(&param->m_eye, &step);
     }
 }
 
@@ -193,11 +240,10 @@ float cmAIController::getYAngle(const Range* range, int disabled) {
         center.m_y = 0.0f;
         center.m_z = 0.0f;
     }
-    Vec2f size;
-    size = range->m_max - range->m_min;
     Vec3f offset(m_devilOffset, 0.0f);
-    float span = psMax(size.m_x, size.m_y);
-    Vec3fAdd(&center, &center, &offset);
+    Vec2f size = range->m_max - range->m_min;
+    moveBy(&center, &offset);
+    float span = psMaxInPlace(size.m_x, size.m_y);
     float scale;
     if (unk138) {
         scale = unk138->m_maxZ;
@@ -215,14 +261,17 @@ float cmAIController::getYAngle(const Range* range, int disabled) {
     } else {
         t = unkBC.unk[5] + (unkBC.unk[6] - unkBC.unk[5]) * ((span - unkBC.unk[7]) / (unkBC.unk[8] - unkBC.unk[7]));
     }
-    float center_y = center.m_y;
-    float low = lbl_805A1EA4 * unkBC.unk[2];
-    float mid = center_y + ((range->m_min.m_y - center_y) + (range->m_max.m_y - center_y)) * (0.5f - t) + unkBC.unk[0];
-    float high = lbl_805A1EA4 * unkBC.unk[1];
+    float sum = (range->m_min.m_y - center.m_y) + (range->m_max.m_y - center.m_y);
+    float mid = center.m_y + sum * (0.5f - t);
+    mid += unkBC.unk[0];
     float angle = -(lbl_805A1EA4 * (scale * mid));
-    angle = nw4r::math::FSelect(angle - low, angle, low);
-    angle = nw4r::math::FSelect(angle - high, high, angle);
-    return angle + base;
+    float high = lbl_805A1EA4 * unkBC.unk[1];
+    float low = lbl_805A1EA4 * unkBC.unk[2];
+    float diff = angle - low;
+    float result = nw4r::math::FSelect(diff, angle, low);
+    diff = result - high;
+    result = nw4r::math::FSelect(diff, high, result);
+    return result + base;
 }
 
 // HYPOTHESIS: the camera distance the eye is kept from at least: the stage's value (or 260) and the user's minimum.
@@ -241,30 +290,39 @@ inline float cmAIController::getMinDistance() const {
 // (aspect, xScale and yScale are the screen shape factors of the callers).
 void cmAIController::getEyeAtTargetNormal(float aspect, float xScale, float yScale, cmCameraParam* param,
                                           const Range* range, const Rect2D* bounds) {
+    float yAngle;
+    float ratioX;
+    float offsetY;
+    float ratioY;
+    float width;
+    float offsetX;
+    float boundsRatio;
+    float sizeX;
     CameraController* controller = CameraController::getInstance();
-    float yAngle = getYAngle(range, controller->unk44 & 1);
-    float halfFov = param->m_fovy * lbl_805A1EA4 * 0.5f;
+    yAngle = getYAngle(range, controller->unk44 & 1);
+    float halfFov = lbl_805A1EA4 * param->m_fovy * 0.5f;
     float lower = halfFov - yAngle;
     float upper = halfFov + yAngle;
     float above = yScale * (float)tan(upper);
     float height = above + yScale * (float)tan(lower);
-    float ratioY = (range->m_max.m_y - range->m_min.m_y) / height;
-    float boundsRatio = (bounds->m_up - bounds->m_down) / height;
-    float offsetY = yScale * (ratioY * (float)tan(yAngle));
+    float sizeY = range->m_max.m_y - range->m_min.m_y;
+    ratioY = sizeY / height;
+    boundsRatio = (bounds->m_up - bounds->m_down) / height;
+    offsetY = yScale * (ratioY * (float)tan(yAngle));
     param->m_targetPos.m_y = offsetY + (range->m_max.m_y - ratioY * above);
     float xzAngle = getXZAngle(range);
-    halfFov = param->m_fovy * lbl_805A1EA4 * 0.5f;
+    halfFov = lbl_805A1EA4 * param->m_fovy * 0.5f;
     float leftAngle = halfFov - xzAngle;
     float right = halfFov + xzAngle;
     float left = xScale * (aspect * (float)tan(leftAngle));
-    float width = left + xScale * (aspect * (float)tan(right));
-    float ratioX = (range->m_max.m_x - range->m_min.m_x) / width;
-    float maxX = range->m_max.m_x;
+    width = left + xScale * (aspect * (float)tan(right));
+    sizeX = range->m_max.m_x - range->m_min.m_x;
+    ratioX = sizeX / width;
+    offsetX = xScale * (aspect * (ratioX * (float)tan(xzAngle)));
+    param->m_targetPos.m_x = (range->m_max.m_x - ratioX * left) - offsetX;
     param->m_targetPos.m_z = 0.0f;
-    float offsetX = xScale * (aspect * (ratioX * (float)tan(xzAngle)));
-    param->m_targetPos.m_x = (maxX - ratioX * left) - offsetX;
     float distance = ratioX;
-    if (ratioX < ratioY) {
+    if (ratioY > ratioX) {
         distance = ratioY;
     }
     if (distance < getMinDistance()) {
@@ -272,22 +330,20 @@ void cmAIController::getEyeAtTargetNormal(float aspect, float xScale, float ySca
     }
     // HYPOTHESIS: the stage parameter header names this slot m_horizontalRotationFactor; it limits the distance here.
     float maxDistance = unk138->m_horizontalRotationFactor;
-    if (maxDistance < distance) {
+    if (distance > maxDistance) {
         distance = maxDistance;
     }
     if (ratioY < distance) {
-        if (boundsRatio < 0.0f) {
-            boundsRatio = distance;
-        }
-        offsetY = yScale * (boundsRatio * (float)tan(yAngle));
+        float ratio = psMinInPlace(distance, boundsRatio);
+        offsetY = yScale * (ratio * (float)tan(yAngle));
     }
-    if (unk94_80) {
+    if (unk94_80 == 1) {
         param->m_targetEye.m_x = param->m_targetPos.m_x;
         param->m_targetEye.m_z = param->m_targetPos.m_z + distance;
-        if (!unk94_20) {
-            param->m_targetEye.m_y = param->m_targetPos.m_y;
-        } else {
+        if (unk94_20) {
             param->m_targetEye.m_y = param->m_targetPos.m_y - offsetY;
+        } else {
+            param->m_targetEye.m_y = param->m_targetPos.m_y;
         }
     } else {
         param->m_targetEye.m_x = param->m_targetPos.m_x + offsetX;
@@ -517,23 +573,6 @@ static inline void growBox(register Vec2f* lo, register Vec2f* hi, register cons
         ps_sel pointPair, hiDiff, hiPair, pointPair
         psq_st loPair, 0(lo), 0, 0
         psq_st pointPair, 0(hi), 0, 0
-    }
-    // clang-format on
-}
-
-// BYTES: the sum replaces the loaded halves of the vector (Vec3fAdd in this unit puts it in registers of its own).
-static inline void moveBy(register Vec3f* v, register const Vec3f* shift) {
-    register float shiftZ, shiftXY, z, xy;
-    // clang-format off
-    asm {
-        psq_l xy, Vec3f.m_x(v), 0, 0
-        psq_l shiftXY, Vec3f.m_x(shift), 0, 0
-        psq_l z, Vec3f.m_z(v), 1, 0
-        psq_l shiftZ, Vec3f.m_z(shift), 1, 0
-        ps_add xy, xy, shiftXY
-        ps_add z, z, shiftZ
-        psq_st xy, Vec3f.m_x(v), 0, 0
-        psq_st z, Vec3f.m_z(v), 1, 0
     }
     // clang-format on
 }
@@ -803,30 +842,6 @@ bool cmAIController::getViewRangeRect(Rect2D* rect, gfCamera* camera) {
     rect->m_up = range.m_max.m_y;
     rect->m_down = range.m_min.m_y;
     return true;
-}
-
-// BYTES: as psMin / psMax, but the difference and the result share a register (the same form as in
-// st_operator_appearance_fighter.h).
-static inline float psMinInPlace(register float a, register float b) {
-    register float result;
-    // clang-format off
-    asm {
-        ps_sub result, a, b
-        ps_sel result, result, b, a
-    }
-    // clang-format on
-    return result;
-}
-
-static inline float psMaxInPlace(register float a, register float b) {
-    register float result;
-    // clang-format off
-    asm {
-        ps_sub result, a, b
-        ps_sel result, result, a, b
-    }
-    // clang-format on
-    return result;
 }
 
 // BYTES: Vec3f's operator*= with the register order of this blend.

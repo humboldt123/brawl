@@ -55,7 +55,7 @@ int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_73CC;
+extern soStatusUniqProcess g_ftLinkStatusUniqProcessSpecialBow;
 extern soStatusUniqProcess g_ftLinkStatusUniqProcessSpecialBoomerang;
 extern soStatusUniqProcess g_ftLinkStatusUniqProcessSpecialRSlash;
 extern soStatusUniqProcess g_ftLinkStatusUniqProcessSpecialBomb;
@@ -83,7 +83,7 @@ ftLink::ftLink(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_Link)) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[10] = {0};
-    processes[0] = &lbl_27_bss_73CC;
+    processes[0] = &g_ftLinkStatusUniqProcessSpecialBow;
     processes[1] = &g_ftLinkStatusUniqProcessSpecialBoomerang;
     processes[2] = &g_ftLinkStatusUniqProcessSpecialRSlash;
     processes[3] = &g_ftLinkStatusUniqProcessSpecialBomb;
@@ -616,17 +616,11 @@ typedef soInstancePool<ftLinkSimple4Info, ftLinkArticlePool4Parent, ftLinkArticl
     WN_ARTICLE_UNUSED_SLOT(13, value) WN_ARTICLE_UNUSED_SLOT(14, value) WN_ARTICLE_UNUSED_SLOT(15, value) \
     WN_ARTICLE_UNUSED_SLOT(16, value)
 
-// The transactor's bow activator and arrow shooter live in sora_melee under unnamed symbols
-// (map: ftLinkTransactor__activeArticle1, ftLinkTransactor__shootArticle1).
-// BYTES: callees whose sora_melee symbol names are not in symbols.txt yet.
-extern "C" bool fn_27_2DE9A8(ftLinkTransactor* transactor, wnLinkBow* weapon, soModuleAccesser* acc, u32 etcResId);
-extern "C" bool fn_27_2DEB94(ftLinkTransactor* transactor, wnLinkBowArrow* weapon, soModuleAccesser* acc);
-
 template <class W> struct ftLinkArticleActivator;
 template <> struct ftLinkArticleActivator<wnLinkBow> {
     static bool activate(wnLinkBow* weapon, soModuleAccesser* acc) {
         u32 etcResId = acc->getResourceModule().getResourceIdAccesser()->getEtcResId();
-        return fn_27_2DE9A8(soSingletonHolder<ftLinkTransactor>::getInstance(), weapon, acc, etcResId);
+        return soSingletonHolder<ftLinkTransactor>::getInstance()->activeArticle1(weapon, acc, etcResId);
     }
 };
 template <> struct ftLinkArticleActivator<wnLinkBowArrow> {
@@ -795,7 +789,7 @@ s32 soArticleMediatorImpl<PoolList, Founder>::getGenerateMaxNum(s32 articleId) {
 template <int S, int L>
 inline bool ftLinkShootSlot1(soArticle* article, soModuleAccesser* acc, const soIntToType<S>&, const soIntToType<L>&) {
     wnLinkBowArrow& weapon = dynamic_cast<wnLinkBowArrow&>(*article);
-    return fn_27_2DEB94(soSingletonHolder<ftLinkTransactor>::getInstance(), &weapon, acc);
+    return soSingletonHolder<ftLinkTransactor>::getInstance()->shootArticle1(&weapon, acc);
 }
 
 template <int S, int L>

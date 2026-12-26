@@ -573,9 +573,9 @@ int aiParam::chk_situation(u8 kind, aiChrIdx* chr, aiChrIdx* targetIdx) {
                 float floorRange = stat->get_range_floor(stat->m_lr, &stat->m_pos);
                 if (floorRange > -35.0f && floorRange < -10.0f) {
                     AiClBlock* floor = stat->m_floor;
-                    if (stat->m_pos.m_y > floor->m_box.m_unk4 - 10.0f &&
-                        ((stat->m_pos.m_x < floor->m_box.m_unk1 && stat->m_speed.m_x > -0.5f) ||
-                         (stat->m_pos.m_x > floor->m_box.m_unk3 && stat->m_speed.m_x < 0.5f))) {
+                    if (stat->m_pos.m_y > floor->m_max.m_y - 10.0f &&
+                        ((stat->m_pos.m_x < floor->m_min.m_x && stat->m_speed.m_x > -0.5f) ||
+                         (stat->m_pos.m_x > floor->m_max.m_x && stat->m_speed.m_x < 0.5f))) {
                         result = 1;
                     }
                 }
@@ -713,11 +713,11 @@ int aiStat::ai_chk_useless_action(aiParam* param, aiChrIdx* targetIdx, int id, u
                 break;
             case 0x2020: {
                 AiClBlock* floor = m_floor;
-                if (m_pos.m_x < floor->m_box.m_unk1) {
-                    if (m_pos.m_y < 10.0f + floor->m_box.m_unk2) {
+                if (m_pos.m_x < floor->m_min.m_x) {
+                    if (m_pos.m_y < 10.0f + floor->m_min.m_y) {
                         return 1;
                     }
-                } else if (m_pos.m_y < 10.0f + floor->m_box.m_unk4) {
+                } else if (m_pos.m_y < 10.0f + floor->m_max.m_y) {
                     return 1;
                 }
                 break;

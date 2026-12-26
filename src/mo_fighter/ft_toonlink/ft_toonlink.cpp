@@ -55,7 +55,7 @@ int soValueAccesser::getValueVariation() { return g_soValueVariation; }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_73CC;
+extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialBow;
 extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialBoomerang;
 extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialRSlash;
 extern soStatusUniqProcess g_ftToonLinkStatusUniqProcessSpecialBomb;
@@ -83,7 +83,7 @@ ftToonLink::ftToonLink(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_ToonLink)) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[10] = {0};
-    processes[0] = &lbl_27_bss_73CC;
+    processes[0] = &g_ftToonLinkStatusUniqProcessSpecialBow;
     processes[1] = &g_ftToonLinkStatusUniqProcessSpecialBoomerang;
     processes[2] = &g_ftToonLinkStatusUniqProcessSpecialRSlash;
     processes[3] = &g_ftToonLinkStatusUniqProcessSpecialBomb;

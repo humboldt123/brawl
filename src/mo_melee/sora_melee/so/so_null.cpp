@@ -272,7 +272,7 @@ void soItemManageModuleNull::bornItem(u32 index) {  }
 void soItemManageModuleNull::warpItem(Vec3f* pos, u32 index) {  }
 void soItemManageModuleNull::dropItem(float, float, u32 index) {  }
 void soItemManageModuleNull::throwItem(float angle, float speed, float power, u32 index) {  }
-void soItemManageModuleNull::throwItem(float angle, float speed, float power, Vec2f* pos, u32 index) {  }
+void soItemManageModuleNull::throwItem(float angle, float speed, float power, Vec3f* offset, u32 index) {  }
 void soItemManageModuleNull::removeAll() {  }
 bool soItemManageModuleNull::removeItem(BaseItem*) { return false; }
 void soItemManageModuleNull::removeItem(u32 index) {  }
@@ -359,7 +359,7 @@ bool soModelModuleNull::isEnvMap() { return false; }
 bool soModelModuleNull::isAddEnvMapMat() { return false; }
 void soModelModuleNull::setVirtualNodeUpdate(u32 virtualNodeIndex, bool) {  }
 void soModelModuleNull::initVirtualNode(int, u32, u32, void*, Matrix*) {  }
-void soModelModuleNull::changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFile) {  }
+void soModelModuleNull::changeMaterialTex(soResourceModule*, const char*resMat, const char*resPlt, nw4r::g3d::ResFileData*) {  }
 void soModelModuleNull::setNodeVisibility(u32 nodeId, bool visibility) {  }
 void soModelModuleNull::setNodeVisibility(u32 nodeId, bool visibility, bool) {  }
 void soModelModuleNull::setNodeVisibility(s32 numIds, const u32* nodeIds, bool visibility) {  }
@@ -425,7 +425,7 @@ void soModelModuleNull::begin(bool) {  }
 void soModelModuleNull::activate() {  }
 void soModelModuleNull::deactivate() {  }
 void soModelModuleNull::destructInstance() {  }
-void soModelModuleNull::constructInstance(gfSceneRoot::LayerType, u32 flags, bool, s8, nw4r::g3d::ResFile, const char*, const char*, s16 mdlResId, void*, u8 loupeNo, int priorityDrawXlu) {  }
+void soModelModuleNull::constructInstance(gfSceneRoot::LayerType, u32 flags, bool, u32, void*, const char*, const char*, u32 mdlResId, void*, u8 loupeNo, int priorityDrawXlu) {  }
 
 bool soShadowModuleNull::isDispProjection() { return false; }
 void soShadowModuleNull::setIgnoreMode(int) {  }

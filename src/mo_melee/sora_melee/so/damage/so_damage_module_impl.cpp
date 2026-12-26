@@ -2,6 +2,7 @@
 #define WN_ARTICLE_ANIMCMD_INT // the anim cmd observer's last parameter is int, so notifyEventAnimCmd overrides it
 #define SO_ATTACK_PLAIN_OFFSET // BYTES: setInfo copies the attack data's offset as three words
 #define SO_COLLISION_ATTACK_DATA_PLAIN_BITFIELDS // BYTES: and its bitfield words one by one
+#define SO_EVENT_PRESENTER_MGR_FIRST // MATCH-ONLY: check()'s two list lookups declare the manager before the unit ID
 #include <so/damage/so_damage_module_impl.h>
 #include <so/damage/so_damage_event_presenter.h>
 #include <so/so_module_accesser.h>
@@ -115,22 +116,10 @@ static const u8 s_attributeUsesWeight[24] = {
     1, 1, 1, 1, 0, 1, 0, 0,
 };
 
-// Angle between two 2D vectors in radians (acos of the clamped normalized dot product): map name vec2fAngle, a DOL
-// function that the original inlines here (as sora_enemy's damage unit does).
-static inline float vec2fAngle(const Vec2f* a, const Vec2f* b) {
-    float bLengthSq = b->m_x * b->m_x + b->m_y * b->m_y;
-    float aLengthSq = a->m_x * a->m_x + a->m_y * a->m_y;
-    float product = aLengthSq * bLengthSq;
-    if (0.0f == product) {
-        return 0.0f;
-    }
-    float dot = a->m_x * b->m_x + a->m_y * b->m_y;
-    float cosine = dot * rsqrtf(product);
-    float upper = 1.0f;
-    float lower = -1.0f;
-    float lowerBounded = nw4r::math::FSelect(cosine - lower, cosine, lower);
-    float clamped = nw4r::math::FSelect(lowerBounded - upper, upper, lowerBounded);
-    return acos(clamped);
+// Clamps value to [lo, hi] with two selects. Map name clampf (weak copies in several fighter RELs).
+static inline float clampf(float value, float lo, float hi) {
+    float low = nw4r::math::FSelect(value - lo, value, lo);
+    return nw4r::math::FSelect(low - hi, hi, low);
 }
 
 // HYPOTHESIS: reconstructed interfaces of the team module (untyped in the headers); only the slots called here are known.
@@ -319,7 +308,25 @@ bool soDamageModuleImpl::setGroundDamage(u32 touchKind, soCollisionAttackData* a
     float power = (float)attackData->m_power;
     if (attackData->m_vector == 361) {
         Vec2f normal = m_moduleAccesser->getGroundModule().getTouchNormal(touchKind, 0);
-        float angle = vec2fAngle(&normal, &Vec2f(1.0f, 0.0f));
+        // MATCH-ONLY: the original inlines the DOL function vec2fAngle here; written out, the dot product shares kb's register.
+        const Vec2f* axis = &Vec2f(1.0f, 0.0f);
+        float angle;
+        float bLengthSq = axis->m_x * axis->m_x + axis->m_y * axis->m_y;
+        float aLengthSq = normal.m_x * normal.m_x + normal.m_y * normal.m_y;
+        float product = aLengthSq * bLengthSq;
+        if (0.0f == product) {
+            angle = 0.0f;
+        } else {
+            float dot = normal.m_x * axis->m_x + normal.m_y * axis->m_y;
+            float lower;
+            float upper;
+            float cosine;
+            cosine = dot * rsqrtf(product);
+            upper = 1.0f;
+            lower = -1.0f;
+            float clamped = clampf(cosine, lower, upper);
+            angle = acos(clamped);
+        }
         attackData->m_vector = (int)(57.29578f * angle);
     }
     if (reinterpret_cast<soGlowModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_glowModule)->isPowerBoostActive() == 1) {
@@ -353,9 +360,10 @@ bool soDamageModuleImpl::setGroundDamage(u32 touchKind, soCollisionAttackData* a
             * (lbl_27_rodata_800 + weightMul * (lbl_27_rodata_7FC * (m_reactionMul * damageTerm)));
     }
     float abnormalMul = reinterpret_cast<soAbnormalModuleLocal*>(m_moduleAccesser->m_enumerationStart->m_abnormalModule)->getReactionMul();
+    float attackReactionMul;
     float mul = m_reactionMul2nd * getReactionMul(attackData, 0, -1);
-    float attackReactionMul = 1.0f;
-    mul = mul * attackReactionMul;
+    attackReactionMul = 1.0f;
+    mul = attackReactionMul * mul;
     mul *= abnormalMul;
     kb *= mul;
     kb -= getReactionSub(attackData, 0, -1);
@@ -483,9 +491,9 @@ bool soDamageModuleImpl::setForceDamage(StageObject* stageObject, Vec3f* __restr
         log.m_pos[0] = damage->m_pos.m_x;
         log.m_pos[1] = damage->m_pos.m_y;
         log.m_pos[2] = damage->m_pos.m_z;
+        log._8 = 0;
         log.m_taskId = stageObject->m_taskId;
         log.m_taskCategory = (gfTask::Category)stageObject->m_taskCategory;
-        log._8 = 0;
         log.m_teamNo = -1;
         log.m_kind = 0;
         log._35 = 0;

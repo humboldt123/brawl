@@ -233,7 +233,6 @@ extern "C" void fn_27_2544DC(void* debugIntrusion);
 
 // TODO: clean up - the constructors of these two operators still have their address names in sora_melee.
 extern "C" stOperatorRuleMelee* fn_27_248C90(stOperatorRuleMelee* rule, u8 arg);
-extern "C" stOperatorNetworkMelee* fn_27_254AC8(stOperatorNetworkMelee* network);
 
 scMelee* scMelee::create() {
     return new (Heaps::GlobalMode) scMelee("scMelee");
@@ -632,7 +631,7 @@ void scMelee::start() {
             m_loaderInfo->setGlobalModeMelee(&lbl_1_bss_90);
         }
         if (lbl_1_bss_90.m_meleeInitData.m_corpsKind == 4) {
-            gmGlobalCorps* corps = g_GameGlobal->m_corps;
+            gmGlobalCorps* corps = (0, g_GameGlobal->m_corps); // MATCH-ONLY: comma expression
             lbl_1_bss_90.m_meleeInitData.m_isTeams = false;
             u8 num = corps->_1 < (u8)corps->m_numFightersInCurrentStage ? corps->_1 : (u8)corps->m_numFightersInCurrentStage;
             int end = corps->_0 + num < 7 ? corps->_0 + num : 7;
@@ -652,13 +651,7 @@ void scMelee::start() {
             m_loaderInfo->setOnline(true);
         }
         m_operatorInfo = new (Heaps::System) stOperatorInfoWifiMelee(true);
-        {
-            stOperatorNetworkMelee* work = static_cast<stOperatorNetworkMelee*>(operator new(sizeof(stOperatorNetworkMelee), Heaps::System));
-            if (work != NULL) {
-                work = fn_27_254AC8(work);
-            }
-            m_operatorNetwork = work;
-        }
+        m_operatorNetwork = new (Heaps::System) stOperatorNetworkMelee();
         m_operatorReadyGo = new (Heaps::System) stOperatorReadyGo(s_currentBootParam.m_unk10_b1);
         m_operatorReadyGoSuddenDeath = new (Heaps::System) stOperatorSuddenDeath();
         {
@@ -814,13 +807,7 @@ void scMelee::start() {
             m_loaderInfo->setOnline(true);
         }
         m_operatorInfo = new (Heaps::System) stOperatorInfoWifiMelee(true);
-        {
-            stOperatorNetworkMelee* work = static_cast<stOperatorNetworkMelee*>(operator new(sizeof(stOperatorNetworkMelee), Heaps::System));
-            if (work != NULL) {
-                work = fn_27_254AC8(work);
-            }
-            m_operatorNetwork = work;
-        }
+        m_operatorNetwork = new (Heaps::System) stOperatorNetworkMelee();
         m_operatorReadyGo = new (Heaps::System) stOperatorReadyGo(s_currentBootParam.m_unk10_b1);
         m_operatorFighterChange = new (Heaps::System) stOperatorFighterChange();
         m_operatorRuleGameMode = new (Heaps::System) stOperatorRuleKumite(1);
@@ -986,13 +973,7 @@ void scMelee::start() {
                 m_loaderInfo->setOnline(true);
             }
             m_operatorInfo = new (Heaps::System) stOperatorInfoWifiMelee(true);
-            {
-                stOperatorNetworkMelee* work = static_cast<stOperatorNetworkMelee*>(operator new(sizeof(stOperatorNetworkMelee), Heaps::System));
-                if (work != NULL) {
-                    work = fn_27_254AC8(work);
-                }
-                m_operatorNetwork = work;
-            }
+            m_operatorNetwork = new (Heaps::System) stOperatorNetworkMelee();
         } else {
             if (m_loaderInfo != NULL) {
                 m_loaderInfo->setOnline(false);

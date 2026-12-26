@@ -13,6 +13,10 @@
 #define SO_ANIM_CMD_ARG_LIST_FLOAT
 #define IT_KINETIC_ENERGY3F_CLEAR_CHAIN
 #define SO_KINETIC_MODULE_IMPL_CTOR_2
+#define MT_VEC3F_ADD_ASSIGN_IN_PLACE
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
+#define AC_CMD_ARG_LIST_NONCONST
 
 #include <gr/collision/gr_collision.h>
 #include <it/item.h>
@@ -236,12 +240,11 @@ void itKineticModuleImpl::addSpeedOutside(soKineticEnergy::OutsideType type, Vec
         case soKineticEnergy::Outside_Movement_Ground: {
             Vec2f outside(0.0f, 0.0f);
             switch (m_moduleAccesser->getSituationModule().getKind()) {
-                case Situation_Ground:
-                    {
- Vec2f normal(m_moduleAccesser->getGroundModule().getTouchNormal(8, 0));
- outside = soKineticUtility::projectionNormalFollow(Vec2f(speed->m_x, 0.0f), normal);
-}
+                case Situation_Ground: {
+                    Vec2f normal(m_moduleAccesser->getGroundModule().getTouchNormal(8, 0));
+                    outside = soKineticUtility::projectionNormalFollow(Vec2f(speed->m_x, 0.0f), normal);
                     break;
+                }
             }
             if (0.0f != outside.m_x || 0.0f != outside.m_y) {
                 addGroundMovementOutside(&m_groundMovementEnergy, outside, 0.0f);
@@ -551,7 +554,7 @@ void itKineticModuleImpl::updateEnergy(soModuleAccesser* moduleAccesser, soKinet
                 soPostureModule& posture = moduleAccesser->getPostureModule();
                 speed.normalize();
                 Vec3f rot(0.0f, -90.0f, 0.0f);
-                Vec3fAdd(&rot, &rot, &m_unk2F8);
+                rot += m_unk2F8;
                 float x = speed.m_x; // MATCH-ONLY: loaded ahead of y
                 rot.m_z += 57.29578f * static_cast<float>(atan2(speed.m_y, x));
                 if (posture.getLr() < 0.0f) {
@@ -700,7 +703,7 @@ void itKineticModuleImpl::updateAi(soModuleAccesser* moduleAccesser) {
             }
             if (m_unk2F4 && distance > 0.0f) {
                 Vec3f rot(0.0f, -90.0f, 0.0f);
-                Vec3fAdd(&rot, &rot, &m_unk2F8);
+                rot += m_unk2F8;
                 float x = diff.m_x; // MATCH-ONLY: loaded ahead of y
                 rot.m_z += 57.29578f * static_cast<float>(atan2(diff.m_y, x)) - 90.0f;
                 posture.setRot(&rot, 0);
@@ -750,7 +753,7 @@ void itKineticModuleImpl::initializeNormal(soModuleAccesser* moduleAccesser) {
         m_rotEnergy.enable();
     }
     Vec3f move(speed.m_x, 0.0f, 0.0f);
-    Vec3fAdd(&move, &move, &m_moveEnergy.getSpeed3f());
+    move += m_moveEnergy.getSpeed3f();
     Vec3fScale(&move, &move, item->getParam(itValueAccesser::Specialized_Param_Float_Throw_Speed_Mul));
     m_moveEnergy.resetEnergy(move, Vec3f(0.0f, 0.0f, 0.0f));
     m_moveEnergy.m_stableSpeed = Vec3f(0.0f, 0.0f, 0.0f);
@@ -955,7 +958,7 @@ void itKineticModuleImpl::updateNormal(soModuleAccesser* moduleAccesser) {
                 angle = 180.0f - angle;
             }
             Vec3f rot(0.0f, 0.0f, angle);
-            Vec3fAdd(&rot, &rot, &m_unk2F8);
+            rot += m_unk2F8;
             posture.setRot(&rot, 0);
             for (s32 i = 0; i < static_cast<s32>(m_kineticEnergyInstanceManager->size()); i++) {
                 if (i != 9) {
@@ -1457,43 +1460,43 @@ Vec3f itKineticModuleImpl::getSumSpeed3f(soKineticEnergy::AttributeFlag attr) {
     if (attr.m_mask & soKineticEnergy::ATTRIBUTE_MASK_EXTERN) {
         if (m_jostleEnergy.isEnable()) {
             Vec3f s = m_jostleEnergy.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
         if (m_windEnergy.isEnable()) {
             Vec3f s = m_windEnergy.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
     }
     if (attr.m_mask & soKineticEnergy::ATTRIBUTE_MASK_GROUND) {
         if (m_groundMovementEnergy.isEnable()) {
             Vec3f s = m_groundMovementEnergy.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
     }
     if (attr.m_mask & soKineticEnergy::ATTRIBUTE_MASK_MAIN) {
         if (m_moveEnergy.isEnable()) {
             Vec3f s = m_moveEnergy.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
         if (m_gravityEnergy.isEnable()) {
             Vec3f s = m_gravityEnergy.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
         if (m_energy3.isEnable()) {
             Vec3f s = m_energy3.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
         if (m_aiMoveEnergy.isEnable()) {
             Vec3f s = m_aiMoveEnergy.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
         if (m_energy6.isEnable()) {
             Vec3f s = m_energy6.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
         if (m_energy7.isEnable()) {
             Vec3f s = m_energy7.getSpeed3f();
-            Vec3fAdd(&sum, &sum, &s);
+            sum += s;
         }
     }
     return sum;
@@ -1546,11 +1549,11 @@ Vec3f itKineticModuleImpl::getSumRotation(soKineticEnergy::AttributeFlag attr) {
     if (attr.m_mask & soKineticEnergy::ATTRIBUTE_MASK_MAIN) {
         if (m_rotEnergy.isEnable()) {
             Vec3f rot = m_rotEnergy.getRotation();
-            Vec3fAdd(&sum, &sum, &rot);
+            sum += rot;
         }
         if (m_aiRotEnergy.isEnable()) {
             Vec3f rot = m_aiRotEnergy.getRotation();
-            Vec3fAdd(&sum, &sum, &rot);
+            sum += rot;
         }
     }
     return sum;

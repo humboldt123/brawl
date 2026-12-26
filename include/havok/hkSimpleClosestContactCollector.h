@@ -17,7 +17,7 @@ struct hkSimpleClosestContactCollector {
         m_point.m_normal.w = HK_REAL_MAX;
         m_dist = HK_REAL_MAX;
     }
-    virtual void addCdPoint(hkCdPoint* point); // HYPOTHESIS: name from the map
+    virtual void addCdPoint(const hkCdPoint* point); // HYPOTHESIS: name from the map
 
     hkReal m_dist;          // 0x04
     hkBool m_hit;           // 0x08

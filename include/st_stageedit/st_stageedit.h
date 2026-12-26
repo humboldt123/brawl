@@ -168,12 +168,12 @@ public:
     void setPokeTrainerBasePos(Vec3f* pos);
     void setCameraParamDistance(float nearDistance, float farDistance);
     u32 getModeFlag(u32 category, u32 type);
-    u32 getModeFlag_NoHang(u32 flags, u32* block, u32* mask, u32 width, u32 height);
-    u32 getModeFlag_DisableLink(u32 flags, u32* block, u32* mask, u32 width, u32 height);
+    u32 getModeFlag_NoHang(u32 flags, const u32* block, const u32* mask, u32 width, u32 height);
+    u32 getModeFlag_DisableLink(u32 flags, const u32* block, const u32* mask, u32 width, u32 height);
     u32 getModeFlag_TypeLadder(u32 flags, u32 cell, u32* ladderMask, u32* ledgeMask, u32 width, u32 height);
     void makeBlockMasks(u32 count, u32* blocks);
     grCollision* createCollisionEdit(gfArchive* archive, u32 flags, u32 index, Ground* ground, u32 disabledSides);
-    u32 checkCollisionDisableLine(u32* block);
+    u32 checkCollisionDisableLine(const u32* block);
     void setItemPosition();
     void createStageBlocks(u32 count, u32* blocks);
     void deleteBlock(stEditBlock* block);

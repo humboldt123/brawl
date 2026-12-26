@@ -59,14 +59,7 @@ void hkMathUtil::decompose4x4ColTransform(const hkReal* matrixIn, Decomposition&
         c3.normalize3();
 
         hkVector4 r0;
-        // TODO: clean up (setCrossLegacy through hoisted locals; 93.1 vs 92.4)
-        hkReal r0x0;
-        hkReal r0y0;
-        hkReal r0z0;
-        r0x0 = c2.y * c3.z - c2.z * c3.y;
-        r0y0 = c2.z * c3.x - c2.x * c3.z;
-        r0z0 = c2.x * c3.y - c2.y * c3.x;
-        r0.set(r0x0, r0y0, r0z0, 0.0f);
+        r0.setCross(c2, c3);
         hkReal determinant = c1.dot3(r0);
 
         if (determinant < 0.0f) {

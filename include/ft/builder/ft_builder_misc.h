@@ -53,8 +53,13 @@ class soTeamModuleBuilder {
 public:
     static int getEntryId(soModuleAccesser* acc) { return dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId; }
     soTeamModuleBuilder(s32 team, soModuleAccesser* acc) :
+#ifdef FT_POKETRAINER_AREA_CONFIG // BYTES: the trainer's unit reads the first entry ID without the accessor
+        m_team(dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId),
+        m_teamIndirect(dynamic_cast<Fighter&>(*acc->m_stageObject).m_entryId),
+#else
         m_team(getEntryId(acc)),
         m_teamIndirect(getEntryId(acc)),
+#endif
         m_module(&m_team, &m_team, &m_teamIndirect, acc, g_soTeamModuleNullArg) { }
     soTeamModuleImpl* getModule() { return &m_module; }
 };
@@ -112,7 +117,7 @@ class soAreaModuleBuilder<soAreaModuleBuildConfig<NumInstances, NumLogs, Checker
 public:
     soAreaModuleBuilder(soModuleAccesser* acc, u8 areaCategory, soEventObserverRegistrationDesc* regDesc) :
         m_module(acc, areaCategory, &m_instances, &m_contactLogs, &m_checker, &getNullArray<soAreaWind>(), regDesc, -1),
-        m_checker(), m_contactLogs(0), m_instances() { }
+        m_checker(), m_contactLogs(), m_instances() { }
     void* getModule() { return &m_module; }
 };
 #endif

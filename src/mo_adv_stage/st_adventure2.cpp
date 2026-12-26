@@ -3,6 +3,7 @@
 #define ST_STAGE_OUT_EFFECT_INIT_FLAG
 // BYTES: entryGimmick reads the keep kind of the sound trigger records with a plain byte load (lbz), as st_trigger.o does.
 #define ST_TRIGGER_DATA_BYTE_VIEW
+#define GR_GIMMICK_PATH_DATA_MDL_INDEX_U8 // the model index of a path record is read as an unsigned byte
 
 #include <OS/OSError.h>
 #include <ad/ad_keep_manager.h>
@@ -783,8 +784,10 @@ void stAdventure2::startLoadLocalData() {
         }
         if (g_emWeaponManager == NULL) {
             emWeaponManager::create();
-            setupWeaponPool(emWeaponManager::getInstance(), 30);
-            emWeaponManager::getInstance()->m_isEmpty = false;
+            // MATCH-ONLY: the comma expression only fixes the register of the pool's manager.
+            setupWeaponPool((0, emWeaponManager::getInstance()), 30);
+            emWeaponManager* manager = emWeaponManager::getInstance();
+            manager->m_isEmpty = false;
         }
         static_cast<itFigureManager*>(itManager::getInstance()->m_figureManager)->preloadFigureTex(-15, true);
         m_flag550_4 = true;
@@ -850,7 +853,7 @@ int stAdventure2::entryLocalData() {
     createRebirthPosSetArea();
     if (g_IfAdvMngr != NULL) {
         ifAdvRemoveAllStock();
-        u8 slotCount = m_advData->unk5FA;
+        const u8 slotCount = m_advData->unk5FA;
         for (u8 i = 0; i < slotCount; i++) {
             gmAdvData::Slot& slot = m_advData->m_slots[i];
             if (slot.m_id == 0) {
@@ -1058,7 +1061,7 @@ void stAdventure2::clearHeap(bool keepManagers) {
                 stEnemyIdManager::remove();
             }
             if (g_emWeaponManager != NULL) {
-                emWeaponManager* weaponManager = emWeaponManager::getInstance();
+                emWeaponManager* const& weaponManager = emWeaponManager::getInstance();
                 weaponManager->reset();
                 weaponManager->m_isEmpty = true;
                 emWeaponManager::remove();
@@ -1452,9 +1455,12 @@ inline void createGimmickSecondaryWind(stAdventure2* stage, grGimmickWindData2nd
 }
 
 inline void createGimmickCameraDemo(stAdventure2* stage, grGimmickCameraDemo* data) {
-    stTrigger* trigger = g_stTriggerMng->createTrigger(static_cast<Gimmick::AreaKind>(0xA), &data->m_trigger);
-    grGimmickMotionPath* posPath = grGimmickMotionPath::create(static_cast<u8>(data->m_cameraPath.m_mdlIndex), s_pathLocator, s_grGimmickCameraDemoPathName);
-    grGimmickMotionPath* targetPath = grGimmickMotionPath::create(static_cast<u8>(data->m_targetPath.m_mdlIndex), s_pathLocator, s_grGimmickCameraDemoPathName);
+    grGimmickMotionPath* posPath;
+    grGimmickMotionPath* targetPath;
+    stTrigger* trigger;
+    trigger = g_stTriggerMng->createTrigger(static_cast<Gimmick::AreaKind>(0xA), &data->m_trigger);
+    posPath = grGimmickMotionPath::create(static_cast<u8>(data->m_cameraPath.m_mdlIndex), s_pathLocator, s_grGimmickCameraDemoPathName);
+    targetPath = grGimmickMotionPath::create(static_cast<u8>(data->m_targetPath.m_mdlIndex), s_pathLocator, s_grGimmickCameraDemoPathName);
     stage->addGround(posPath);
     stage->addGround(targetPath);
     g_ftManager->setFighterOperationStatusAll(0);
@@ -2294,10 +2300,11 @@ int stAdventure2::findFighterFromGimmickData(grAdventureFighterData* data, u32 i
     gmGlobalModeMelee* melee;
     bool isFirst = false;
     bool isLevel = false;
-    if (index % 15 == 0) {
+    u32 const& levelIndex = static_cast<u32>(index % 15);
+    if (levelIndex == 0) {
         isFirst = true;
     }
-    if (index % 15 == GmGetAdventureGameLevel()) {
+    if (levelIndex == GmGetAdventureGameLevel()) {
         isLevel = true;
     }
     melee = g_GameGlobal->m_modeMelee;
@@ -2557,10 +2564,12 @@ void stAdventure2::getScrollLockPoketrainerPos(Vec3f* outPos, int index) {
 }
 
 grGimmickMotionPath* stAdventure2::createGimmickCameraScroll(grGimmickCameraScroll* data) {
+    grGimmickMotionPath* scrollPath;
     grGimmickMotionPath* rebirthPosPath = NULL;
+    stTrigger* trigger;
     bool hasRebirthPosPath = false;
-    stTrigger* trigger = g_stTriggerMng->createTrigger(static_cast<Gimmick::AreaKind>(0xA), &data->m_trigger);
-    grGimmickMotionPath* scrollPath = grGimmickMotionPath::create(static_cast<u8>(data->m_motionPathData.m_mdlIndex), s_pathLocator, s_grGimmickForceScrollName);
+    trigger = g_stTriggerMng->createTrigger(static_cast<Gimmick::AreaKind>(0xA), &data->m_trigger);
+    scrollPath = grGimmickMotionPath::create(static_cast<u8>(data->m_motionPathData.m_mdlIndex), s_pathLocator, s_grGimmickForceScrollName);
     addGround(scrollPath);
     if (static_cast<u8>(data->m_motionPathData.m_7) != 0) {
         hasRebirthPosPath = true;
@@ -2698,9 +2707,8 @@ int stAdventure2::getPokeTrainerPointNum() {
     return m_pokeTrainerPointNum;
 }
 
-void stAdventure2::getPokeTrainerPointData(int* unk1, int unk2) {
-    Vec2f* dst = ((Vec2f*)(unk1));
-    *dst = m_pokeTrainerPointData[unk2];
+void stAdventure2::getPokeTrainerPointData(Vec2f* pos, int index) {
+    *pos = m_pokeTrainerPointData[index];
 }
 
 float stAdventure2::getPokeTrainerPositionZ() {

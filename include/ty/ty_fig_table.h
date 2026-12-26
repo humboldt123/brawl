@@ -35,10 +35,17 @@ public:
     u16 unk20C[0x28A];                      // HYPOTHESIS: how many the player has of each trophy
 
     tyFigTableTask(nw4r::g3d::ResFile* resFile, void* msgData, void* buffer, tyFigListDataManager* list);
+    // HYPOTHESIS: name; only inline copies are known (tyFigListTask::calcFigure, initMdlData, tyFigDisp2Task::mainStepInFigListInit).
+    static tyFigTableTask* create(nw4r::g3d::ResFile* resFile, void* msgData, void* buffer, tyFigListDataManager* list) {
+        tyFigTableTask* task = new (Heaps::MenuInstance) tyFigTableTask(resFile, msgData, buffer, list);
+        task->init();
+        return task;
+    }
     virtual void processAnim();
     virtual ~tyFigTableTask();
 
     u32 calcSelectPad();
     void drawListPage();
+    void setFigureData(u32 id, int sort);
 };
 static_assert(sizeof(tyFigTableTask) == 0x720, "Class is wrong size!");

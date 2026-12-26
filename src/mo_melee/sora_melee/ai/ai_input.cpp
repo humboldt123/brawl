@@ -5468,8 +5468,8 @@ void aiInput::md_chase_sub_init(AiClBlock* via, int unk) {
         }
         height = 0.8f * (0.9f * height);
         clAABBox2D box;
-        aiSetBox(&box, Vec2f(via->m_box.m_unk1 - width, via->m_box.m_unk2 - height),
-                 Vec2f(via->m_box.m_unk3 + width, via->m_box.m_unk4 + height));
+        aiSetBox(&box, Vec2f(via->m_min.m_x - width, via->m_min.m_y - height),
+                 Vec2f(via->m_max.m_x + width, via->m_max.m_y + height));
         if (!box.checkInclude(Vec2f(stat->m_pos.m_x, stat->m_pos.m_y))) {
             break;
         }

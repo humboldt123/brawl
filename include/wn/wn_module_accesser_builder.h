@@ -1283,7 +1283,7 @@ class soArrayPool<soIntToType<4>, soArrayPoolRoot<soInstanceUnitFullProperty<soT
     soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, 1> m_array;
 public:
     enum { Depth = 1 };
-#if defined(WN_POKE_TRAINER_M_BALL_UNIT) || defined(WN_POKE_TRAINER_FINAL_UNIT) // the Poke Ball and Final Smash units default-construct the term array
+#if defined(WN_POKE_TRAINER_M_BALL_UNIT) || defined(WN_POKE_TRAINER_FINAL_UNIT) || defined(FT_POKETRAINER_MOTION) // these units default-construct the term array
     soArrayPool() : m_array() { }
 #else
     soArrayPool() : m_array(0) { }

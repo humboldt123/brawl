@@ -17,8 +17,6 @@
 
 // BYTES: expandAt moves the tail with the const-count helper (the loop reuses the start index register).
 #define HK_ARRAY_EXPAND_AT_COPY_BACKWARDS
-// BYTES: the lane form of the contact flips (hkVector4::setNeg3).
-#define HK_SYMMETRIC_FLIP_BY_LANES
 // The callers' prototype of hkAgent1nMachine_Process takes the output as void*; it is defined here with its real type.
 #define HK_AGENT1N_MACHINE_DEFINES_PROCESS
 #include <havok/hkAgent1nTrack.h>

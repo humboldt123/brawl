@@ -7881,6 +7881,7 @@ config.libs = [
         "host": False,
         "objects": [
             Object(NonMatching, "mo_stage/st_dxcorneria/st_dxcorneria.cpp"),
+            Object(NonMatching, "mo_stage/st_dxcorneria/gr_dxcorneria.cpp"),
         ],
     },
     {

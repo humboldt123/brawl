@@ -14,10 +14,14 @@
 #define MT_VEC3F_SUB_FRESH_REGS
 #define NW4R_G3D_CHR_ANM_RESULT_FIELDS
 #define SO_MOTION_ADD_OTHER_ANIM_RES_FILE
+#define AC_CMD_ARG_LIST_NONCONST
+#define SO_GROUND_MODULE_IMPL_CTOR // the copied argument list tests its own pointer
+#define SO_ANIM_CMD_ARG_LIST_FLOAT
 #include <gf/gf_heap_manager.h>
 #include <nw4r/g3d/g3d_calcworld.h>
 #include <nw4r/g3d/g3d_resdict.h>
 #include <nw4r/g3d/g3d_resfile.h>
+#include <so/anim/so_anim_cmd_arg_list.h>
 #include <so/anim/so_anim_cmd_module_impl.h>
 #include <so/motion/so_motion_module_impl.h>
 #include <so/resource/so_resource_module_impl.h>
@@ -25,6 +29,7 @@
 #include <so/so_heap_module.h>
 #include <so/slow/so_slow_module_simple.h>
 #include <so/so_module_accesser.h>
+#include <so/so_value_accesser.h>
 #include <so/model/so_model_module_simple.h>
 #include <so/posture/so_posture_module_simple.h>
 
@@ -126,6 +131,10 @@ inline MotionFlags* motionFlags(soMotionModuleImpl* self) {
 
 } // namespace
 
+inline soMotionChangeParam::soMotionChangeParam(int kind, float frame, float rate, bool a, bool b, bool c, bool d) :
+    m_kind(kind), m_frame(frame), m_rate(rate), _12(a), _13(b), _14(c), _15(d) {}
+inline soMotionChangeParam::~soMotionChangeParam() {}
+
 soPartialAnim::soPartialAnim() : m_kind(-1), m_secondaryKind(-1) {}
 soPartialAnim::~soPartialAnim() {}
 soOtherAnim::soOtherAnim() : m_kind(-1) {}
@@ -134,7 +143,7 @@ soMotionModuleImpl::soMotionModuleImpl(soModuleAccesser* acc, soArrayFixed<const
     soStatusEventObserver(static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), -1),
     soAnimCmdEventObserver(static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), static_cast<s8>(-1)),
     soModelEventObserver(static_cast<soEventManager&>(acc->getEventManageModule()).getManageId(), -1),
-    soEventPresenter<soMotionEventObserver>(unitId, 0xa),
+    soEventPresenter<soMotionEventObserver>(unitId, 0xa, soEventPresenterLocalStoreTag()),
     m_dataAccesser(motionData),
     m_kind(-1),
     m_weight(1.0f),
@@ -506,6 +515,16 @@ inline nw4r::g3d::ResAnmChr soMotionModuleImpl::getResAnmChr(const nw4r::g3d::Re
     return !unk16C ? resFile.GetResAnmChr(0) : resFile.GetResAnmChr(const_cast<soMotionModuleImpl*>(this)->getName(kind, useOffset));
 }
 
+bool soMotionModuleImpl::isAnimResFile(int kind) const {
+    nw4r::g3d::ResFile resFile = openResFile(kind, true);
+    return !unk16C ? resFile.IsValid() : resFile.GetResAnmChr(const_cast<soMotionModuleImpl*>(this)->getName(kind, true)).IsValid();
+}
+
+float soMotionModuleImpl::getEndFrame(int kind) const {
+    nw4r::g3d::ResFile resFile = openResFile(kind, true);
+    return static_cast<int>(getResAnmChr(resFile, kind, true)->m_animLength) - 1.0f;
+}
+
 nw4r::g3d::AnmObjChrRes* soMotionModuleImpl::createNodeAnim(int kind, int nodeId, bool bind, u32* size, bool useOffset) {
     nw4r::g3d::ResMdl resMdl = m_moduleAccesser->getModelModule().getScnMdl()->GetResMdl();
     nw4r::g3d::AnmObjChrRes* animObj = NULL;
@@ -820,16 +839,6 @@ void soMotionModuleImpl::updateNode() {
     }
 }
 
-bool soMotionModuleImpl::isAnimResFile(int kind) const {
-    nw4r::g3d::ResFile resFile = openResFile(kind, true);
-    return !unk16C ? resFile.IsValid() : resFile.GetResAnmChr(const_cast<soMotionModuleImpl*>(this)->getName(kind, true)).IsValid();
-}
-
-float soMotionModuleImpl::getEndFrame(int kind) const {
-    nw4r::g3d::ResFile resFile = openResFile(kind, true);
-    return static_cast<int>(getResAnmChr(resFile, kind, true)->m_animLength) - 1.0f;
-}
-
 void soMotionModuleImpl::add2ndAnimChr(int kind, bool loop, float frame, float rate) {
     u8 flags = m_dataAccesser.get(kind, true).unk1;
     if (!loop) {
@@ -893,11 +902,12 @@ void soMotionModuleImpl::addOtherAnim(int part, u32 kind, bool loop, float frame
 }
 
 void soMotionModuleImpl::addOtherAnim(nw4r::g3d::ResFileData* resFile, int part, int kind, bool loop, float frame, float rate) {
-    soOtherAnim& other = m_otherAnims->at(part);
+    nw4r::g3d::ResFile res(resFile);
+    soOtherAnim& other = (0, m_otherAnims->at(part)); // MATCH-ONLY: comma expression
     if (other.m_kind != -1) {
         removeOtherAnim(part);
     }
-    other.m_anim.setAnimObj(frame, rate, nw4r::g3d::ResFile(resFile), m_moduleAccesser->getModelModule().getScnMdl()->GetResMdl(), m_moduleAccesser->getHeapModule().getNWMotionInstanceHeap(), loop, false, NULL);
+    other.m_anim.setAnimObj(frame, rate, res, m_moduleAccesser->getModelModule().getScnMdl()->GetResMdl(), m_moduleAccesser->getHeapModule().getNWMotionInstanceHeap(), loop, false, NULL);
     other.m_anim.set(m_moduleAccesser->getModelModule().getScnMdl());
     other.m_kind = kind;
 }
@@ -1000,9 +1010,10 @@ Vec3f soMotionModuleImpl::getNodeTranslate(float frame, int kind, int nodeId, bo
 }
 
 Vec3f soMotionModuleImpl::calcNode(int kind, int nodeId) {
-    soArrayVector<int, 1> nodeIds;
+    u32 id = nodeId;
+    soArrayVector<u32, 1> nodeIds;
     soArrayVector<Vec3f, 1> outPos;
-    nodeIds.push(nodeId);
+    nodeIds.push(id);
     outPos.push(Vec3f(0.0f, 0.0f, 0.0f));
     calcNode(kind, &nodeIds, &outPos);
     return outPos.at(0);
@@ -1230,6 +1241,323 @@ void soMotionModuleImpl::remove2ndAnimChr() {
     m_secondaryTransMove = false;
     m_secondaryTransMoveSpeed = Vec3f(0.0f, 0.0f, 0.0f);
     m_secondaryTransNTranslate = Vec3f(0.0f, 0.0f, 0.0f);
+}
+
+bool soMotionModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, int unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    s8 type = acmd->getType();
+    s32 argNum = acmd->getArgNum();
+    if (type <= -1 || type >= 0x1b) {
+        return false;
+    }
+    switch (type) {
+    case 0:
+    case 12: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        int kind;
+        if (arg.getArgType() == 0) {
+            kind = arg.getIntData();
+        } else if (arg.getArgType() == 5) {
+            kind = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        float frame = 0.0f;
+        float rate = 1.0f;
+        bool isKeepFrame = false;
+        if (argNum > 1) {
+            acCmdArg keepArg;
+            if (acmd->getArg(&keepArg, 1) == true && keepArg.getArgType() == 3 && keepArg.getBoolData() == true) {
+                frame = getFrame();
+                isKeepFrame = true;
+            }
+            if (argNum > 2) {
+                acCmdArg rateArg;
+                if (!acmd->getArg(&rateArg, 2)) {
+                    return true;
+                }
+                if (rateArg.getArgType() == 1) {
+                    rate = rateArg.getFloatData();
+                } else if (rateArg.getArgType() == 5) {
+                    rate = soValueAccesser::getValueFloat(moduleAccesser, rateArg.getValueIndexData(), 0);
+                }
+            }
+        }
+        changeMotionRequest(&soMotionChangeParam(kind, frame, rate, false, false, isKeepFrame, type == 12));
+        return true;
+    }
+    case 1:
+    case 2: {
+        int unitId = -1;
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        if (type == 1) {
+            const acCmdArg& arg = acGetCmdArg(args, 0);
+            if (arg.getArgType() != 0) {
+                return true;
+            }
+            unitId = arg.getIntData();
+            acShiftCmdArg(args);
+        }
+        // MATCH-ONLY: the original builds the term in a temporary, ahead of the option.
+        soTransitionTerm* term = &soTransitionTerm();
+        soAttributeFlag option(-1);
+        m_transitionModule->addTerm(0, term, unitId, -1, static_cast<u16*>(static_cast<void*>(&option.m_mask)));
+        // A general term is nothing but its command table, so the list is handed over as one.
+        m_transitionModule->addGeneralTermLastTerm(0, static_cast<soGeneralTerm*>(static_cast<void*>(&args)));
+        return true;
+    }
+    case 3: {
+        u8 option;
+        m_transitionModule->notifyEventAnimCmd(4, acmd->getArgList(), &(option = acmd->getOption()), moduleAccesser);
+        return true;
+    }
+    case 4: {
+        u8 option;
+        m_transitionModule->notifyEventAnimCmd(6, acmd->getArgList(), &(option = acmd->getOption()), moduleAccesser);
+        return true;
+    }
+    case 5: {
+        u8 option;
+        m_transitionModule->notifyEventAnimCmd(8, acmd->getArgList(), &(option = acmd->getOption()), moduleAccesser);
+        return true;
+    }
+    case 6:
+    case 20: {
+        soAnimCmdArgList args(moduleAccesser, acmd->getArgList());
+        float frame = args.getFloat(0);
+        if (args.m_errorOnValueFetch) {
+            return true;
+        }
+        if (type == 20) {
+            setFrameSyncAnimCmd(frame);
+        } else {
+            setFrame(frame);
+        }
+        return true;
+    }
+    case 7: {
+        soAnimCmdArgList args(moduleAccesser, acmd->getArgList());
+        float rate = 1.0f;
+        if (acGetCmdArg(args.m_argList.argList, 0).getArgType() == 1) {
+            rate = acGetCmdArg(args.m_argList.argList, 0).getFloatData();
+        } else if (acGetCmdArg(args.m_argList.argList, 0).getArgType() == 5) {
+            rate = soValueAccesser::getValueFloat(moduleAccesser, acGetCmdArg(args.m_argList.argList, 0).getValueIndexData(), 0);
+        }
+        if (args.m_errorOnValueFetch) {
+            return true;
+        }
+        setRate(rate);
+        return true;
+    }
+    case 8: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& kindArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& nodeArg = acGetCmdArg(args, 0);
+        addPartialAnimChr(partArg.getIntData(), kindArg.getIntData(), nodeArg.getIntData(), false, 0.0f, 1.0f, false);
+        return true;
+    }
+    case 13: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        removePartialAnimChr(partArg.getIntData());
+        return true;
+    }
+    case 14:
+    case 21: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& frameArg = acGetCmdArg(args, 0);
+        if (type == 21) {
+            int part = partArg.getIntData();
+            setPartialFrameSyncAnimCmd(frameArg.getFloatData(), part);
+        } else {
+            int part = partArg.getIntData();
+            setPartialFrame(frameArg.getFloatData(), part);
+        }
+        return true;
+    }
+    case 15: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& rateArg = acGetCmdArg(args, 0);
+        int part = partArg.getIntData();
+        setPartialRate(rateArg.getFloatData(), part);
+        return true;
+    }
+    case 9: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        bool isKeepFrame = false;
+        acCmdArg kindArg = acGetCmdArg(args, 0);
+        int kind;
+        int kindArgType = kindArg.getArgType();
+        if (kindArgType == 0) {
+            kind = kindArg.getIntData();
+        } else if (kindArgType == 5) {
+            kind = soValueAccesser::getValueInt(moduleAccesser, kindArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        int prevKind = getKind();
+        float frame = 0.0f;
+        if (prevKind == kind && !isEnd()) {
+            return true;
+        }
+        // The frame is kept when both motions play the same animation.
+        if (prevKind != -1 && kind != -1 && prevKind != kind) {
+            nw4r::g3d::ResFile prevResFile = openResFile(prevKind, true);
+            nw4r::g3d::ResFile resFile = openResFile(kind, true);
+            if (resFile.IsValid() && prevResFile.IsValid() && resFile.HasResAnmChr() == true && prevResFile.HasResAnmChr() == true) {
+                if (getResAnmChr(resFile, kind, true).GetResName() == getResAnmChr(prevResFile, prevKind, true).GetResName()) {
+                    frame = getFrame();
+                    isKeepFrame = true;
+                }
+            }
+        }
+        if (argNum == 2) {
+            acCmdArg frameArg = acGetCmdArg(args, 1);
+            s32 frameArgType = frameArg.getArgType();
+            if (frameArgType == 1) {
+                frame = frameArg.getFloatData();
+            } else if (frameArgType == 5) {
+                frame = soValueAccesser::getValueFloat(moduleAccesser, frameArg.getValueIndexData(), 0);
+            } else {
+                return true;
+            }
+        }
+        changeMotionRequest(&soMotionChangeParam(kind, frame, 1.0f, false, false, isKeepFrame, false));
+        return true;
+    }
+    case 10: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        int kind;
+        if (arg.getArgType() == 0) {
+            kind = arg.getIntData();
+        } else if (arg.getArgType() == 5) {
+            kind = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        add2ndAnimChr(kind, false, 0.0f, 1.0f);
+        return true;
+    }
+    case 11: {
+        soAnimCmdArgList args(moduleAccesser, acmd->getArgList());
+        set2ndRate(args.getFloat(0));
+        return true;
+    }
+    case 22: {
+        soAnimCmdArgList args(moduleAccesser, acmd->getArgList());
+        const acCmdArg& arg = acGetCmdArg(args.m_argList.argList, 0);
+        float weightRate;
+        if (arg.getArgType() == 1) {
+            weightRate = arg.getFloatData();
+        } else if (arg.getArgType() == 5) {
+            weightRate = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        setWeightRate(weightRate);
+        return true;
+    }
+    case 23: {
+        soAnimCmdArgList args(moduleAccesser, acmd->getArgList());
+        const acCmdArg& arg = acGetCmdArg(args.m_argList.argList, 0);
+        float weight;
+        if (arg.getArgType() == 1) {
+            weight = arg.getFloatData();
+        } else if (arg.getArgType() == 5) {
+            weight = soValueAccesser::getValueFloat(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        setWeight(weight);
+        return true;
+    }
+    case 16: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& kindArg = acGetCmdArg(args, 0);
+        addOtherAnim(partArg.getIntData(), kindArg.getIntData(), false, 0.0f, 1.0f);
+        return true;
+    }
+    case 17: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        removeOtherAnim(partArg.getIntData());
+        return true;
+    }
+    case 18: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& frameArg = acGetCmdArg(args, 0);
+        float frame;
+        if (frameArg.getArgType() == 1) {
+            frame = frameArg.getFloatData();
+        } else if (frameArg.getArgType() == 5) {
+            frame = soValueAccesser::getValueFloat(moduleAccesser, frameArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        setOtherAnimFrame(frame, partArg.getIntData());
+        return true;
+    }
+    case 19: {
+        soArrayContractibleTable<acCmdArgConv> args = acmd->getArgList();
+        const acCmdArg& partArg = acGetCmdArg(args, 0);
+        acShiftCmdArg(args);
+        const acCmdArg& rateArg = acGetCmdArg(args, 0);
+        float rate;
+        if (rateArg.getArgType() == 1) {
+            rate = rateArg.getFloatData();
+        } else if (rateArg.getArgType() == 5) {
+            rate = soValueAccesser::getValueFloat(moduleAccesser, rateArg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        setOtherAnimRate(partArg.getIntData(), rate);
+        return true;
+    }
+    case 24: {
+        soAnimCmdArgList args(moduleAccesser, acmd->getArgList());
+        const acCmdArg& arg = acGetCmdArg(args.m_argList.argList, 0);
+        int kindOffset;
+        if (arg.getArgType() == 0) {
+            kindOffset = arg.getIntData();
+        } else if (arg.getArgType() == 5) {
+            kindOffset = soValueAccesser::getValueInt(moduleAccesser, arg.getValueIndexData(), 0);
+        } else {
+            return true;
+        }
+        setKindOffset(kindOffset);
+        return true;
+    }
+    case 25:
+        motionFlags(this)->unk357_1 = true;
+        return true;
+    case 26: {
+        acCmdArg arg;
+        acmd->getArg(&arg, 0);
+        setShareAnimObjKind(arg.getIntData());
+        return true;
+    }
+    }
+    return false;
 }
 
 void soMotionModuleImpl::syncAnimCmdInterpreterMain(int kind, bool runNow, const soAttributeFlag& attr, bool addAhead, float frame) {

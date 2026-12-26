@@ -16,7 +16,7 @@ extern "C" {
 // BYTES: the symbols take three integers, the callers give one or two.
 int exchangeGmCharacterKind2MuSelchkind__6muMenuFi(int kind);
 int exchangeMuSelchkind2GmCharacterKind__6muMenuFi(int selchKind);
-int getCharColorNo__6muMenuFi(int selchKind, int teamColor);
+int getCharColorNo__6muMenuFii(int selchKind, int teamColor);
 
 gmItSwitch* gmGetItemSwitchData_NormalStage__Fi(int stageKind);
 
@@ -71,10 +71,11 @@ static inline int sqGetTeamCostume(int kind, int teamColor) {
     if (selchKind == 0x28) {
         return 0;
     }
-    int costume = getCharColorNo__6muMenuFi(selchKind, teamColor);
+    int costume = getCharColorNo__6muMenuFii(selchKind, teamColor);
     return costume < 0 ? 0 : costume;
 }
 
+#ifndef SC_MELEE_FULL // that layout of stLoaderPlayer names the bits of 0x5D
 // Tells the loader of a player whether it has a fighter to load.
 static inline void sqSetLoaderActive(int index, bool isActive) {
     if (isActive) {
@@ -93,3 +94,4 @@ static inline void sqSetLoaderActive(int index, bool isActive) {
         }
     }
 }
+#endif

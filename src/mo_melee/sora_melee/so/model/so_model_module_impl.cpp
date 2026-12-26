@@ -2,6 +2,7 @@
 #define MT_VEC3F_MUL_INLINE
 #define MT_VEC3F_OPERATOR_MUL_FRESH_REGS
 #define WN_ARTICLE_ANIMCMD_INT // the anim cmd observer's last parameter is int, so notifyEventAnimCmd overrides it
+#define NW4R_G3D_RES_TLUT_OBJ_DATA // palettes of the color indexed textures
 #define SO_EVENT_PRESENTER_CHECK_MANAGE_ID_ONLY
 #define SO_MODEL_LOUPE_NO_UNSIGNED // getLoupeNo returns the loupe number unsigned
 #define SO_LINK_MODULE_SEND_ENV_MAP_TASK_ID // switchEnvMap passes the task id to the link module
@@ -139,10 +140,8 @@ soModelModuleImpl::~soModelModuleImpl() {
     }
 }
 
-// TODO: the original takes the resource file as a plain pointer (void*) and kind and mdlResId as 32-bit values, here and in
-// constructScnMdl (the arguments are passed on unconverted). The model module headers declare them otherwise.
-void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, bool p3, s8 kind, nw4r::g3d::ResFile resFile,
-                                          const char* refFBTexName, const char* envMapMatName, s16 mdlResId,
+void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, bool p3, u32 kind, void* resFile,
+                                          const char* refFBTexName, const char* envMapMatName, u32 mdlResId,
                                           void* shadowNode, u8 loupeNo, int priorityDrawXlu) {
     if (m_scnMdl != NULL) {
         return;
@@ -170,8 +169,9 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
                     gfHeapManager::getMEMAllocator(m_moduleAccesser->getHeapModule().getNWModelInstanceHeap());
                 u32 size = 0;
                 nw4r::g3d::ScnMdl* shadowScnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, shadowMdl, 0x40, 1, fn_801B0A28);
+                void (*setCondition)(nw4r::g3d::ScnObj*) = soModelModuleScnObjCallback::SetCallbackCondition;
                 shadowScnMdl->m_callback = &m_scnObjCallback;
-                soModelModuleScnObjCallback::SetCallbackCondition(shadowScnMdl);
+                setCondition(shadowScnMdl);
                 m_shadowScnMdl = shadowScnMdl;
                 m_shadowNode = shadowNode;
                 g_gfSceneRoot->addEventNotify(&m_sceneRootEvent);
@@ -185,7 +185,9 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
     } else if (m_instanceKind == InstanceKind_Default) {
         {
             // HYPOTHESIS: lbl_27_rodata_80 is the built-in default model resource.
-            extern const u8 lbl_27_rodata_80[];
+            // BYTES: 32-byte aligned; that switches off MWCC's constant propagation in this function (the setters below are
+            // called through pointers).
+            extern const u8 lbl_27_rodata_80[] __attribute__((aligned(32)));
             nw4r::g3d::ResFile defaultFile(const_cast<u8*>(lbl_27_rodata_80));
             nw4r::g3d::ResMdl defaultMdl = defaultFile.GetResMdl(0);
             MEMAllocator* allocator =
@@ -194,9 +196,11 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
             nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, defaultMdl, 0, 1, fn_801B0A28);
             g_gfSceneRoot->add(lt, scnMdl);
             scnMdl->m_calcWorldCallBack = reinterpret_cast<nw4r::g3d::ICalcWorldCallBack*>(&m_calcWorldCallback); // the g3d header names the interface ICalcWorldCallBack, the so/model shadow ICalcWorldCallback
-            soModelModuleCalcWorldCallback::SetCallbackCondition(scnMdl);
+            void (*setCalc)(nw4r::g3d::ScnMdlSimple*) = soModelModuleCalcWorldCallback::SetCallbackCondition;
+            setCalc(scnMdl);
             scnMdl->m_callback = &m_scnObjCallback;
-            soModelModuleScnObjCallback::SetCallbackCondition(scnMdl);
+            void (*setObj)(nw4r::g3d::ScnObj*) = soModelModuleScnObjCallback::SetCallbackCondition;
+            setObj(scnMdl);
             m_scnMdl = scnMdl;
             m_layerType = lt;
         }
@@ -212,8 +216,8 @@ void soModelModuleImpl::constructInstance(gfSceneRoot::LayerType lt, u32 flags, 
     clearSetUpMtx();
 
     soInstanceManagerFullProperty<soModelEventObserver*>* observers = getObserverList();
-    for (int i = 0; i < observers->size(); i++) {
-        observers->at(i)->notifyEventConstructInstance(p3, m_moduleAccesser);
+    for (int i = 0; i < static_cast<int>(observers->size()); i++) {
+        observers->atIndex(i)->notifyEventConstructInstance(p3, m_moduleAccesser);
     }
 }
 
@@ -339,15 +343,16 @@ nw4r::g3d::ScnMdl* soModelModuleImpl::getScnMdl(bool shadow) const {
 }
 
 void soModelModuleImpl::constructScnMdl(soResourceModule* resource, gfSceneRoot::LayerType lt, u32 flags,
-                                        nw4r::g3d::ResFile resFile, const char* refFBTexName, const char* envMapMatName,
-                                        s16 mdlResId) {
+                                        void* resFile, const char* refFBTexName, const char* envMapMatName,
+                                        u32 mdlResId) {
     nw4r::g3d::ResFile mdlFile = resource->getMdlFile(resource->getResourceIdAccesser()->getMdlResIndex(), mdlResId);
     mdlFile.Release();
     nw4r::g3d::ResMdl mdl = mdlFile.GetResMdl(0);
     nw4r::g3d::ResFile::Init(&mdlFile);
-    if (resFile.ptr() != NULL) {
-        nw4r::g3d::ResFile::Init(&resFile);
-        mdlFile.Bind(resFile);
+    if (resFile != NULL) {
+        nw4r::g3d::ResFile file(resFile);
+        nw4r::g3d::ResFile::Init(&file);
+        mdlFile.Bind(file);
     }
 
     nw4r::g3d::ResFileData* texFileData = resource->getTexFile(resource->getResourceIdAccesser()->getTexResIndex(), mdlResId).ptr();
@@ -1456,8 +1461,54 @@ void soModelModuleImpl::setTransNNodeId(int nodeId) {
 }
 
 void soModelModuleImpl::changeMaterialTex(soResourceModule* resource, const char* resMat, const char* resTex,
-                                          nw4r::g3d::ResFile resFile) {
-    // TODO: 0x25C bytes, replaces the material's first texture object with resTex (CI textures load their palette).
+                                          nw4r::g3d::ResFileData* resFile) {
+    nw4r::g3d::ResMdl resMdl = m_scnMdl->m_resMdl;
+    nw4r::g3d::ScnMdl::CopiedMatAccess matAccess(m_scnMdl, resMdl.GetResMat(resMat)->m_id);
+    nw4r::g3d::ResTexObj resTexObj = CopiedMatAccess_GetResTexObj(&matAccess, false);
+    GXTexObj* texObj = resTexObj.GetTexObj(GX_TEXMAP0);
+    nw4r::g3d::ResFile texFile;
+    if (resFile != NULL) {
+        texFile = resFile;
+    } else {
+        texFile = resource->getTexFile(resource->getResourceIdAccesser()->getTexResIndex(), 0xFFFF);
+    }
+    nw4r::g3d::ResFile::Init(&texFile);
+    nw4r::g3d::ResTex tex = texFile.GetResTex(resTex);
+    if (tex.ptr()->m_flags & 1) {
+        nw4r::g3d::ResPltt pltt = texFile.GetResPltt(resTex);
+        nw4r::g3d::ResTlutObj resTlutObj = matAccess.GetResTlutObj(false);
+        GXTlutObj* tlutObj = resTlutObj.GetTlut(GX_TLUT0);
+        GXBool mipmap;
+        float maxLod;
+        float minLod;
+        GXCITexFmt format;
+        u16 height;
+        u16 width;
+        void* data;
+        tex.GetTexObjCIParam(&data, &width, &height, &format, &minLod, &maxLod, &mipmap);
+        const nw4r::g3d::ResPlttData& plttData = pltt.ref();
+        u16 numEntries = plttData.m_numEntries;
+        void* colors = plttData.m_dataOffset != 0 ? reinterpret_cast<u8*>(pltt.ptr()) + plttData.m_dataOffset : NULL;
+        GXInitTlutObj(tlutObj, colors, static_cast<GXTlutFmt>(plttData.m_format), numEntries);
+        GXLoadTlut(tlutObj, GX_TLUT0);
+        GXInitTexObjCI(texObj, data, width, height, static_cast<GXTexFmt>(format), GX_CLAMP, GX_CLAMP, mipmap, 0);
+        GXLoadTexObj(texObj, GX_TEXMAP0);
+        matAccess.GetResTlutObj(false);
+        CopiedMatAccess_GetResTexObj(&matAccess, false);
+    } else {
+        GXBool mipmap;
+        float maxLod;
+        float minLod;
+        GXTexFmt format;
+        u16 height;
+        u16 width;
+        void* data;
+        tex.GetTexObjParam(&data, &width, &height, &format, &minLod, &maxLod, &mipmap);
+        GXTexWrapMode wrapS = GXGetTexObjWrapS(texObj);
+        GXTexWrapMode wrapT = GXGetTexObjWrapT(texObj);
+        GXInitTexObj(texObj, data, width, height, format, wrapS, wrapT, mipmap);
+        CopiedMatAccess_GetResTexObj(&matAccess, false);
+    }
 }
 
 void soModelModuleImpl::initVirtualNode(int index, u32 start, u32 end, void* info, Matrix* mtxs) {

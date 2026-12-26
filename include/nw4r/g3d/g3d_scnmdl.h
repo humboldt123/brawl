@@ -47,6 +47,9 @@ namespace nw4r {
                 ResGenMode GetResGenMode(bool markDirty);
 #endif
                 ResTexObj GetResTexObjEx();
+#ifdef NW4R_G3D_RES_TLUT_OBJ_DATA
+                ResTlutObj GetResTlutObj(bool markDirty); // opt-in, see g3d_resmat.h
+#endif
                 // Added locally (ogws' CopiedMatAccess): the movie material setup.
                 class ResGenMode GetResGenModeEx();
                 class ResMatMisc GetResMatMiscEx();

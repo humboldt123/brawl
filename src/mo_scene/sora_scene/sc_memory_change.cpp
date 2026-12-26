@@ -23,6 +23,7 @@
 #include <sc/sc_melee_local.h>
 #include <sc/sc_memory_change.h>
 #include <snd/snd_system.h>
+#include <sq/sq_setup.h>
 #include <st/loader/st_loader_info.h>
 #include <st/loader/st_loader_player.h>
 #include <st/loader/st_loader_stage.h>
@@ -34,12 +35,10 @@
 #include <st/loader/st_loader_manager.h>
 #include <types.h>
 
-// Functions of the main module without a name in the map: make and remove the heaps of a table, read a file into an
-// archive (gfArchive::readFileRequest), hand an effect pack to the effect manager and tell the online play whether the
-// fighters are loaded.
+// Functions of the main module without a name in the map: make and remove the heaps of a table, hand an effect pack to
+// the effect manager and tell the online play whether the fighters are loaded.
 extern "C" void fn_800244C4(const void* heapInfos);
 extern "C" void fn_80024790(const void* heapInfos);
-extern "C" void fn_800151FC(gfArchive* archive, const char* path, Heaps::HeapType heap, int offset, int size, u32 id);
 extern "C" void fn_8005EA4C(ecMgr* mgr, int resourceId, void* data, u32 size, int unk1, int unk2);
 extern "C" void fn_800DA0B4(u8 status);
 
@@ -1220,16 +1219,7 @@ void scMemoryChange::requestPreloadNetworkCharacter() {
                 if (team < 0) {
                     team = 0;
                 }
-                u8 teamColor = (0, sTeamColors[team]); // MATCH-ONLY: comma expression
-                int selchkind = muMenu::exchangeGmCharacterKind2MuSelchkind(kind);
-                int colorNo;
-                if (selchkind == 0x28) {
-                    colorNo = 0;
-                } else {
-                    colorNo = muMenu::getCharColorNo(selchkind, teamColor);
-                    colorNo = colorNo < 0 ? 0 : colorNo;
-                }
-                colors[num] = color = colorNo;
+                colors[num] = color = sqGetTeamCostume(kind, sTeamColors[team]);
             } else {
                 colors[num] = color;
             }
@@ -1243,15 +1233,14 @@ void scMemoryChange::requestPreloadNetworkCharacter() {
             slots[numSlots++] = i;
         }
     }
-    int i;
-    int count = numSlots;
+    int count;
     if (numSlots > num) {
         count = num;
+    } else {
+        count = numSlots;
     }
-    for (i = 0; i < count; i++) {
-        u8 color = (0, colors[i]); // MATCH-ONLY: comma expression
-        int selchkind = muMenu::exchangeGmCharacterKind2MuSelchkind(kinds[i]);
-        u8 fileNo = selchkind == 0x28 ? 0 : muMenu::getFighterColorFileNo(selchkind, color);
+    for (int i = 0; i < count; i++) {
+        u8 fileNo = sqGetColorFileNo(kinds[i], colors[i]);
         requestPreloadCharacter(slots[i], kinds[i], fileNo);
     }
     fn_800DA0B4(fn_1_385C(true));
@@ -1658,28 +1647,27 @@ void stDecentralizationNandLoader::loadFiles2(u32 kind, Heaps::HeapType heap, He
     }
 }
 
-static const char* sNandPacks[] = { "/system/common.pac", "/system/common5.pac", "/system/common4.pac" };
-static const char* sNandFiles[] = {
-    "/fighter/szerosuit/FitSZerosuitMotionEtc.pac",
-    "/fighter/samus/FitSamusMotionEtc.pac",
-    "/fighter/sheik/FitSheikMotionEtc.pac",
-    "/fighter/zelda/FitZeldaMotionEtc.pac",
-    "/fighter/pokelizardon/FitPokeLizardonMotionEtc.pac",
-    "/fighter/pokezenigame/FitPokeZenigameMotionEtc.pac",
-    "/menu2/sc_selcharacter2.pac",
-    "/menu2/sc_selcharacter.pac",
-    "/menu2/sc_selmap.pac",
-    "/fighter/gkoopa/FitGKoopaMotion.pac",
-    "/fighter/kirby/FitKirbyMotionEtc.pac",
-    "/fighter/koopa/FitKoopaMotion.pac",
-    "/fighter/pokefushigisou/FitPokeFushigisouMotionEtc.pac",
-};
-
 // Reads the common packs of the kind and copies the files of the three big ones to the console's memory (kind 3).
 void stDecentralizationNandLoader::loadFiles(u32 kind, Heaps::HeapType heap, Heaps::HeapType tmpHeap) {
     if (m_isLoaded[2] == 1) {
         return;
     }
+    static const char* packs[] = { "/system/common.pac", "/system/common5.pac", "/system/common4.pac" };
+    static const char* files[] = {
+        "/fighter/szerosuit/FitSZerosuitMotionEtc.pac",
+        "/fighter/samus/FitSamusMotionEtc.pac",
+        "/fighter/sheik/FitSheikMotionEtc.pac",
+        "/fighter/zelda/FitZeldaMotionEtc.pac",
+        "/fighter/pokelizardon/FitPokeLizardonMotionEtc.pac",
+        "/fighter/pokezenigame/FitPokeZenigameMotionEtc.pac",
+        "/menu2/sc_selcharacter2.pac",
+        "/menu2/sc_selcharacter.pac",
+        "/menu2/sc_selmap.pac",
+        "/fighter/gkoopa/FitGKoopaMotion.pac",
+        "/fighter/kirby/FitKirbyMotionEtc.pac",
+        "/fighter/koopa/FitKoopaMotion.pac",
+        "/fighter/pokefushigisou/FitPokeFushigisouMotionEtc.pac",
+    };
     int nodeSize;
     gfSceneManager::getInstance()->loadModule();
     loadFiles2(kind, heap, tmpHeap);
@@ -1695,16 +1683,16 @@ void stDecentralizationNandLoader::loadFiles(u32 kind, Heaps::HeapType heap, Hea
         if (kind == 3) {
             m_archive0 = new (heap) gfArchive();
             m_archive1 = new (tmpHeap) gfArchive();
-            fn_800151FC(m_archive0, sNandPacks[0], heap, 0, 0, 0xFF);
+            m_archive0->readFileRequest(packs[0], heap, 0, false, static_cast<Heaps::HeapType>(0xFF));
             while (!m_archive0->unk9) {
                 m_handle0 = scMeleeHandle(1, 0x67F);
                 return;
             case 0x67F:;
             }
-            fn_800151FC(m_archive1, sNandPacks[1], tmpHeap, 0, 0, 0xFF);
+            m_archive1->readFileRequest(packs[1], tmpHeap, 0, false, static_cast<Heaps::HeapType>(0xFF));
             for (m_fileIndex = 0; m_fileIndex < 4; m_fileIndex++) {
                 void* data = m_archive0->getData(Data_Type_Misc, m_fileIndex, &nodeSize, 0xFFFE);
-                m_nandHandle.writeNAND(data, nodeSize, sNandFiles[m_fileIndex]);
+                m_nandHandle.writeNAND(data, nodeSize, files[m_fileIndex]);
                 while (!m_nandHandle.isReady()) {
                     m_handle0 = scMeleeHandle(1, 0x686);
                     return;
@@ -1718,12 +1706,11 @@ void stDecentralizationNandLoader::loadFiles(u32 kind, Heaps::HeapType heap, Hea
                 return;
             case 0x68A:;
             }
-            gfArchive* archive = new (heap) gfArchive();
-            m_archive0 = archive;
-            fn_800151FC(archive, sNandPacks[2], heap, 0, 0, 0xFF);
+            m_archive0 = new (heap) gfArchive();
+            m_archive0->readFileRequest(packs[2], heap, 0, false, static_cast<Heaps::HeapType>(0xFF));
             for (m_fileIndex = 0; m_fileIndex < 5; m_fileIndex++) {
                 void* data = m_archive1->getData(Data_Type_Misc, m_fileIndex, &nodeSize, 0xFFFE);
-                m_nandHandle.writeNAND(data, nodeSize, sNandFiles[static_cast<u32>(m_fileIndex + 4)]);
+                m_nandHandle.writeNAND(data, nodeSize, files[static_cast<u32>(m_fileIndex + 4)]);
                 while (!m_nandHandle.isReady()) {
                     m_handle0 = scMeleeHandle(1, 0x691);
                     return;
@@ -1739,7 +1726,7 @@ void stDecentralizationNandLoader::loadFiles(u32 kind, Heaps::HeapType heap, Hea
             }
             for (m_fileIndex = 0; m_fileIndex < 4; m_fileIndex++) {
                 void* data = m_archive0->getData(Data_Type_Misc, m_fileIndex, &nodeSize, 0xFFFE);
-                m_nandHandle.writeNAND(data, nodeSize, sNandFiles[static_cast<u32>(m_fileIndex + 9)]);
+                m_nandHandle.writeNAND(data, nodeSize, files[static_cast<u32>(m_fileIndex + 9)]);
                 while (!m_nandHandle.isReady()) {
                     m_handle0 = scMeleeHandle(1, 0x69A);
                     return;

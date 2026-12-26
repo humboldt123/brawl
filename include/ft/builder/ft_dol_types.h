@@ -31,7 +31,16 @@ static_assert(sizeof(soOtherAnim) == 0x2C, "soOtherAnim");
 #else
 FT_OPAQUE_STRUCT(soOtherAnim, 0x2C);
 #endif
+#ifdef FT_POKETRAINER_MOTION
+// The trainer's motion builder constructs and destroys the element.
+struct soTransitionTermPack {
+    u32 m_opaque[5];
+    soTransitionTermPack();
+    ~soTransitionTermPack();
+};
+#else
 FT_OPAQUE_STRUCT(soTransitionTermPack, 0x14);
+#endif
 FT_OPAQUE_STRUCT(soMotionAnimObjCacheUnitChrRes, 0x8);
 
 
@@ -119,6 +128,12 @@ struct soMotionAnimObjCacheUnit {
     T* m_animObj;
     s32 m_kind : 16;
     s32 m_size : 16;
+#ifdef FT_POKETRAINER_MOTION
+    soMotionAnimObjCacheUnit() : m_animObj(0) {
+        m_kind = -1;
+        m_size = -1;
+    }
+#endif
 };
 static_assert(sizeof(soMotionAnimObjCacheUnit<void*>) == 8, "Class is wrong size!");
 

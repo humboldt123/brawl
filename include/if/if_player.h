@@ -79,8 +79,11 @@ public:
 
     struct DragoonPart {
         u8 m_part;          // 0x0
-        int m_state;        // 0x4 HYPOTHESIS: 0 empty, 1 placed, 2 added
-        MuObject* m_object; // 0x8
+        // pluckDragoonParts copies these two as one block, so they are a struct of their own.
+        struct {
+            int m_state;        // 0x4 HYPOTHESIS: 0 empty, 1 placed, 2 added
+            MuObject* m_object; // 0x8
+        };
     };
 
     bool m_0x0_0 : 1;

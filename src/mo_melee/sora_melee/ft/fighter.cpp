@@ -3479,7 +3479,7 @@ void Fighter::dropItemCheck(soDamage* damage, bool reaction) {
             amount = 1;
         }
         taskId = m_taskId;
-        int coin = itManager::getInstance()->createMoney(reinterpret_cast<char*>(taskId), &pos, &speed, amount, 1, owner->isDropOnlyBill());
+        int coin = itManager::getInstance()->createMoney(taskId, &pos, &speed, amount, 1, owner->isDropOnlyBill());
         if (coin > 0) {
             soDamageAttackerInfo attackerInfo;
             moduleAccesser->getDamageModule().getAttackerInfo(&attackerInfo);

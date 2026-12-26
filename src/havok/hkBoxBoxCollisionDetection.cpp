@@ -66,13 +66,12 @@ static inline void addEdge(int& edgeMask, int edge) {
     }
 }
 
-// Axis of the face plane bit (0x80, 0x40, 0x20) of getMaxPlaneMask3.
+// Axis of the face plane bit (0x80, 0x40, 0x20) of getMaxPlaneMask3, given shifted down by four.
 static inline int getAxisFromPlaneMask(int planeMask) {
-    int bits = planeMask >> 4;
-    if (bits & 8) {
+    if (planeMask & 8) {
         return 0;
     }
-    return (bits & 4) ? 1 : 2;
+    return (planeMask & 4) ? 1 : 2;
 }
 
 // The edges of a box vertex (bits 0x80/0x40/0x20 of the feature id give the signs) that do not lie in the face
@@ -118,7 +117,9 @@ void hkBoxBoxCollisionDetection::checkCompleteness(hkBoxBoxManifold& manifold, i
         manifold.m_complete = true;
         return;
     }
+    planeMaskA >>= 4;
     int axisA = getAxisFromPlaneMask(planeMaskA);
+    planeMaskB >>= 4;
     int axisB = getAxisFromPlaneMask(planeMaskB);
     int edgesA = 0;
     int edgesB = 0;

@@ -57,8 +57,7 @@ vu8 OS_LAUNCH_APP_TYPE : 0x80003186;
 static vs32 ResetDone;
 BOOL __OSInReboot;
 static vu32 DiscResult;
-static u32 DolBaseOffset;
-u32 __OSNextPartitionType;
+u32 __OSNextPartitionType = 0;
 
 static DVDDiskID DiscId;
 
@@ -94,28 +93,30 @@ static inline void ReadDiscWords(void *dst, s32 len, s32 wordOffset) {
 }
 
 // the offset of the dol area on the disc, read once from the first bytes the boot loader left behind
-static inline u32 GetDolBaseOffset(void) {
-    u32 base = DolBaseOffset;
+static inline s32 GetDolBaseOffset(void) {
+    static u32 DolBaseOffset;
+    s32 *buf;
+    s32 offset;
 
-    if (base != 0) {
-        return base;
+    if (DolBaseOffset != 0) {
+        return DolBaseOffset;
     }
 
     if (OS_DISC_OFFSET != 0) {
-        s32 *buf = (s32 *)OSAllocFromMEM1ArenaLo(0x40, 0x20);
+        buf = (s32 *)OSAllocFromMEM1ArenaLo(0x40, 0x20);
         ReadDiscWords(buf, 0x40, OS_DISC_OFFSET >> 2);
-        base = (OS_DISC_OFFSET + buf[0x38 / 4]) >> 2;
-        DolBaseOffset = base;
+        offset = buf[0x38 / 4];
+        DolBaseOffset = (OS_DISC_OFFSET + offset) >> 2;
     } else {
-        base = 0x910;
-        DolBaseOffset = base;
+        DolBaseOffset = 0x910;
     }
 
-    return base;
+    return DolBaseOffset;
 }
 
-static BOOL fn_801D8D34(char *addr, int argc, char **argv) {
+static BOOL fn_801D8D34(void *buffer, int argc, char **argv) {
     int n;
+    char *addr = buffer;
     char *top;
     char **newArgv;
     u32 j;
@@ -128,14 +129,14 @@ static BOOL fn_801D8D34(char *addr, int argc, char **argv) {
         n = argc;
         top = addr + 0x2000;
         while (--argc >= 0) {
-            char *s = argv[argc];
-            len = strlen(s) + 1;
+            len = strlen(argv[argc]) + 1;
             top -= len;
-            strcpy(top, s);
+            strcpy(top, argv[argc]);
             argv[argc] = (char *)(top - addr);
         }
 
-        newArgv = (char **)(addr + (((u32)(top - addr)) & ~3)) - (n + 1);
+        newArgv = (char **)(addr + (((u32)(top - addr)) & ~3));
+        newArgv -= n + 1;
         for (j = 0; j < n + 1; j++) {
             newArgv[j] = argv[j];
         }
@@ -186,12 +187,13 @@ static BOOL fn_801D8EB4(char *dst, const char *src) {
 }
 
 // same as fn_801D8D34 but every even entry from the third on is utf-16 and gets stored as hex
-static BOOL fn_801D900C(char *addr, int argc, char **argv) {
+static BOOL fn_801D900C(void *buffer, int argc, char **argv) {
     int n;
-    char *top;
+    char *addr = buffer;
     char **newArgv;
     u32 j;
     int len;
+    char *top;
 
     memset(addr, 0, 0x2000);
     if (argc == 0) {
@@ -201,10 +203,9 @@ static BOOL fn_801D900C(char *addr, int argc, char **argv) {
         top = addr + 0x2000;
         while (--argc >= 0) {
             if (argc < 2 || argc % 2 != 0) {
-                char *s = argv[argc];
-                len = strlen(s) + 1;
+                len = strlen(argv[argc]) + 1;
                 top -= len;
-                strcpy(top, s);
+                strcpy(top, argv[argc]);
                 argv[argc] = (char *)(top - addr);
             } else {
                 char *s = argv[argc];
@@ -215,7 +216,8 @@ static BOOL fn_801D900C(char *addr, int argc, char **argv) {
             }
         }
 
-        newArgv = (char **)(addr + (((u32)(top - addr)) & ~3)) - (n + 1);
+        newArgv = (char **)(addr + (((u32)(top - addr)) & ~3));
+        newArgv -= n + 1;
         for (j = 0; j < n + 1; j++) {
             newArgv[j] = argv[j];
         }
@@ -267,21 +269,21 @@ static void fn_801D9244(u32 result) {
 
 // reloads ios for the partition of the next title and opens that partition on the disc
 static void fn_801D924C(void) {
-    u32 viewCount;
-    ESTicketView *view;
-    PartitionGroups *groups;
-    ESTicketView *views;
-    u32 memHi;
     s32 err;
+    ESTicketView *view;
+    u32 memHi;
     PartitionEntry *table;
-    u32 iosLo;
-    PartitionEntry *entry;
     u32 memLo;
-    u32 iosHi;
-    u32 tmdSize;
+    PartitionGroups *groups;
     PartitionEntry *part;
     ESTitleMeta *tmd;
-    s32 i;
+    ESTicketView *views;
+    u32 iosHi;
+    u32 iosLo;
+    u8 i;
+    PartitionEntry *entry;
+    u32 viewCount __attribute__((aligned(4))); // MATCH-ONLY: the alignment keeps the copies of err.
+    u32 tmdSize;
 
     err = -1;
     viewCount = 1;
@@ -334,21 +336,21 @@ static void fn_801D924C(void) {
         WAIT_DISC(917);
 
         part = NULL;
-        for (i = 0, entry = table; (u8)i < groups->count0; entry++, i++) {
+        for (i = 0, entry = table; i < groups->count0; i++, entry++) {
             if (entry->type == __OSNextPartitionType) {
                 part = entry;
             }
         }
 
-        if (part == NULL) {
-            for (i = 0, entry = table + 4; (u8)i < groups->count1; entry++, i++) {
+        if (!part) {
+            for (i = 0, entry = table + 4; i < groups->count1; i++, entry++) {
                 if (entry->type == __OSNextPartitionType) {
                     part = entry;
                 }
             }
         }
 
-        if (part == NULL) {
+        if (!part) {
             OSReport("\nOSExec(): The specified game doesn't exist in the disc\n");
             __OSReturnToMenuForError();
         }
@@ -393,8 +395,8 @@ static void fn_801D924C(void) {
     }
 
     DVDLowFinalize();
-    memHi = *(vu32 *)0x8000311C;
-    memLo = *(vu32 *)0x80003120;
+    memHi = *(u32 *)0x8000311C;
+    memLo = *(u32 *)0x80003120;
     DCStoreRange((void *)0x80003100, 0x100);
 
     err = ESP_LaunchTitle(((u64)iosHi << 32) | iosLo, views);
@@ -406,13 +408,12 @@ static void fn_801D924C(void) {
     ESP_CloseLib();
     DCInvalidateRange((void *)0x80003100, 0x100);
 
-    if (memHi < *(vu32 *)0x8000311C) {
-        u32 cur = *(vu32 *)0x8000311C;
-        *(vu32 *)0x80003120 = memHi - (cur - *(vu32 *)0x80003120);
-        *(vu32 *)0x80003128 = memHi - (cur - *(vu32 *)0x80003128);
-        *(vu32 *)0x80003130 = memHi - (cur - *(vu32 *)0x80003130);
-        *(vu32 *)0x80003134 = memHi - (cur - *(vu32 *)0x80003134);
-        *(vu32 *)0x8000311C = memHi;
+    if (memHi < *(u32 *)0x8000311C) {
+        *(u32 *)0x80003120 = memHi - (*(u32 *)0x8000311C - *(u32 *)0x80003120);
+        *(u32 *)0x80003128 = memHi - (*(u32 *)0x8000311C - *(u32 *)0x80003128);
+        *(u32 *)0x80003130 = memHi - (*(u32 *)0x8000311C - *(u32 *)0x80003130);
+        *(u32 *)0x80003134 = memHi - (*(u32 *)0x8000311C - *(u32 *)0x80003134);
+        *(u32 *)0x8000311C = memHi;
     }
 
     if (memLo < *(vu32 *)0x80003120) {
@@ -890,11 +891,64 @@ void OSLaunchDisk(void) {
 extern int DVDLayoutFormatDummy;
 extern u32 __DVDLayoutFormat;
 
+// the names of the inline functions below come from src/revolution/OS/OSExec.c; the map does not list them
+typedef void (*AppInterfaceFunc)(void (**init)(void *), int (**main)(void **, u32 *, u32 *), void *(**close)(void));
+
+static inline u32 *LoadApploader(void) {
+    u32 *hdr = (u32 *)OSAllocFromMEM1ArenaLo(0x20, 0x20);
+
+    ReadDiscWords(hdr, 0x20, GetDolBaseOffset());
+    ReadDiscWords((void *)0x81200000, (hdr[5] + 0x1F) & ~0x1F, GetDolBaseOffset() + 8);
+    ICInvalidateRange((void *)0x81200000, (hdr[5] + 0x1F) & ~0x1F);
+    return hdr;
+}
+
+static inline BOOL IsNewApploader(const u32 *hdr) {
+    return strncmp((const char *)hdr, "2004/02/01", 10) > 0 ? TRUE : FALSE;
+}
+
+static inline void *LoadDol(const OSExecParams *params, AppInterfaceFunc getInterface) {
+    void (*init)(void *);
+    int (*main)(void **, u32 *, u32 *);
+    void *(*close)(void);
+    OSExecParams *copy;
+    void *dst;
+    u32 size;
+    u32 offset;
+
+    getInterface(&init, &main, &close);
+
+    copy = (OSExecParams *)OSAllocFromMEM1ArenaLo(0x1C, 1);
+    memcpy(copy, params, 0x1C);
+    OS_DOL_EXEC_PARAMS_PTR = copy;
+
+    init(OSReport);
+    OSSetArenaLo(copy);
+
+    while (main(&dst, &size, &offset)) {
+        ReadDiscWords(dst, size, offset >> __DVDLayoutFormat);
+    }
+
+    return close();
+}
+
+static inline void StartDol(const OSExecParams *params, void *entry) {
+    OSExecParams *copy = (OSExecParams *)OSAllocFromMEM1ArenaLo(0x1C, 1);
+
+    memcpy(copy, params, 0x1C);
+    OS_DOL_EXEC_PARAMS_PTR = copy;
+    *(vu32 *)0xCC003024 = 7;
+    OSDisableInterrupts();
+    fn_801D91D8((void (*)(void))entry);
+}
+
 // boots a dol: runs the disc loader (ipl, reboot or nand flavours), then jumps to the entry point
-static void fn_801DA4DC(s32 dolOffset, u32 restartCode, void *regionStart, void *regionEnd, BOOL argsUseDefault,
+static void fn_801DA4DC(u32 dolOffset, u32 restartCode, void *regionStart, void *regionEnd, BOOL argsUseDefault,
                         int argc, char **argv) {
     OSExecParams *params;
+    void *entry;
     u32 *hdr;
+    DVDDiskID *diskId;
 
     OSDisableInterrupts();
 
@@ -948,53 +1002,25 @@ static void fn_801DA4DC(s32 dolOffset, u32 restartCode, void *regionStart, void 
         snprintf((char *)params->argsAddr + ((u32 *)argv)[1], 0x11, "%016llx", tid);
     }
 
-    hdr = (u32 *)OSAllocFromMEM1ArenaLo(0x20, 0x20);
-    ReadDiscWords(hdr, 0x20, GetDolBaseOffset());
-    ReadDiscWords((void *)0x81200000, (hdr[5] + 0x1F) & ~0x1F, GetDolBaseOffset() + 8);
-    ICInvalidateRange((void *)0x81200000, (hdr[5] + 0x1F) & ~0x1F);
+    hdr = LoadApploader();
 
-    if (strncmp((char *)hdr, "2004/02/01", 10) > 0) {
-        void (*init)(void *);
-        int (*main)(void **, u32 *, u32 *);
-        void *(*close)(void);
-        void *entry;
-        OSExecParams *copy;
-        void *dst;
-        u32 size;
-        u32 offset;
-
+    if (IsNewApploader(hdr)) {
         if (dolOffset == -1) {
             dolOffset = ((hdr[5] + 0x20) >> 2) + GetDolBaseOffset();
         }
 
         params->bootDol = dolOffset;
-        ((void (*)(void *, void *, void *))hdr[4])(&init, &main, &close);
+        entry = LoadDol(params, (AppInterfaceFunc)hdr[4]);
 
-        copy = (OSExecParams *)OSAllocFromMEM1ArenaLo(0x1C, 1);
-        memcpy(copy, params, 0x1C);
-        OS_DOL_EXEC_PARAMS_PTR = copy;
+        diskId = (DVDDiskID *)0x80000000;
+        *(u32 *)0x80003180 = *(u32 *)diskId;
+        *(u8 *)0x80003184 = OS_APP_TYPE_DVD;
 
-        init(OSReport);
-        OSSetArenaLo(copy);
-
-        while (main(&dst, &size, &offset)) {
-            ReadDiscWords(dst, size, offset >> __DVDLayoutFormat);
-        }
-
-        entry = close();
-
-        *(vu32 *)0x80003180 = *(vu32 *)0x80000000;
-        *(vu8 *)0x80003184 = 0x80;
-        copy = (OSExecParams *)OSAllocFromMEM1ArenaLo(0x1C, 1);
-        memcpy(copy, params, 0x1C);
-        OS_DOL_EXEC_PARAMS_PTR = copy;
-        *(vu32 *)0xCC003024 = 7;
-        OSDisableInterrupts();
-        fn_801D91D8((void (*)(void))entry);
+        StartDol(params, entry);
     } else {
-        *(vu32 *)0x812FDFF0 = (u32)regionStart;
-        *(vu32 *)0x812FDFEC = (u32)regionEnd;
-        *(vu8 *)0x800030E2 = 1;
+        *(u32 *)0x812FDFF0 = (u32)regionStart;
+        *(u32 *)0x812FDFEC = (u32)regionEnd;
+        *(u8 *)0x800030E2 = 1;
 
         ReadDiscWords((void *)0x81330000, (hdr[6] + 0x1F) & ~0x1F, ((hdr[5] + 0x20) >> 2) + GetDolBaseOffset());
         ICInvalidateRange((void *)0x81330000, (hdr[6] + 0x1F) & ~0x1F);

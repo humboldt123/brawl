@@ -1,3 +1,6 @@
+#define MT_VEC3F_ADD_OPERAND_ORDER_REGS // BYTES: register order of the vector sums, see mt_vector.h
+#define MT_VEC3F_SUB_FRESH_REGS // ... and of the differences
+
 #include <cm/cm_camera_controller.h>
 #include <ec/ec_mgr.h>
 #include <ft/ft_manager.h>

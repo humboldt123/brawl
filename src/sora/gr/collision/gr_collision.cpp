@@ -636,7 +636,7 @@ grCollisionLine* grCollision::getLine(u16 index) {
     return lineAt(m_lines, index);
 }
 
-grCollisionLine* grCollision::getLine1(u16 index) {
+grCollisionLine* grCollision::getLine1(u32 index) {
     return lineAt(m_lines, index);
 }
 

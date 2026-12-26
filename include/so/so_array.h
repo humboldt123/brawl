@@ -1090,7 +1090,7 @@ public:
 
     soArrayVector() : m_topIndex(0), m_lastIndex(0), m_size(0), m_isFull(false) { }
 #endif
-#ifdef SO_ARRAY_LIST_CTOR_FLAG
+#if defined(SO_ARRAY_LIST_CTOR_FLAG) && !defined(SO_ARRAY_SPLIT_VECTOR_CTOR) // the split form below declares the size constructor itself
     // MATCH-ONLY: the Pikmin troops manager unit calls the sora_melee constructor with a zero argument.
     soArrayVector(int flag);
 #endif

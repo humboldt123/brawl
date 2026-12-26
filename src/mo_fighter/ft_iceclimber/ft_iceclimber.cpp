@@ -71,17 +71,17 @@ soStatusModuleImpl::~soStatusModuleImpl() { }
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the repeated ones are the null placeholders of the
 // unused status ranges.
 extern "C" {
-extern soStatusUniqProcess lbl_105_bss_28C;
-extern soStatusUniqProcess lbl_105_bss_2AC;
-extern soStatusUniqProcess lbl_105_bss_2FC;
-extern soStatusUniqProcess lbl_105_bss_2DC;
-extern soStatusUniqProcess lbl_105_bss_29C;
-extern soStatusUniqProcess lbl_105_bss_2BC;
-extern soStatusUniqProcess lbl_105_bss_2CC;
-extern soStatusUniqProcess lbl_105_bss_2EC;
-extern soStatusUniqProcess lbl_105_bss_27C;
-extern soStatusUniqProcess lbl_105_bss_30C;
-extern soStatusUniqProcess lbl_105_bss_31C;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessSpecialLw;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessFinal;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessSpecialSPartner;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessSpecialHiPartner;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessSpecialHiCliffPullPartner;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessFinalPartner;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessCliff;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessEntry;
+extern soStatusUniqProcess g_ftPopoStatusUniqProcessRebirth;
 }
 
 ftPopoExtendParamAccesser g_ftPopoExtendParamAccesser;
@@ -101,18 +101,18 @@ ftPopo::ftPopo(s32 entryId,
     m_isPartner(false) {
     // Register the status processes in action order.
     soStatusUniqProcess* processes[15] = {0};
-    processes[1] = &lbl_105_bss_28C;
-    processes[2] = &lbl_105_bss_2AC;
-    processes[3] = &lbl_105_bss_2FC;
-    processes[4] = &lbl_105_bss_2DC;
-    processes[5] = &lbl_105_bss_29C;
-    processes[8] = &lbl_105_bss_2BC;
-    processes[12] = &lbl_105_bss_2CC;
-    processes[14] = &lbl_105_bss_2EC;
+    processes[1] = &g_ftPopoStatusUniqProcessSpecialS;
+    processes[2] = &g_ftPopoStatusUniqProcessSpecialHi;
+    processes[3] = &g_ftPopoStatusUniqProcessSpecialLw;
+    processes[4] = &g_ftPopoStatusUniqProcessFinal;
+    processes[5] = &g_ftPopoStatusUniqProcessSpecialSPartner;
+    processes[8] = &g_ftPopoStatusUniqProcessSpecialHiPartner;
+    processes[12] = &g_ftPopoStatusUniqProcessSpecialHiCliffPullPartner;
+    processes[14] = &g_ftPopoStatusUniqProcessFinalPartner;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 15);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x74, &lbl_105_bss_27C);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x10E, &lbl_105_bss_30C);
-    m_moduleAccesser->getStatusModule().setUniqProc(0xBE, &lbl_105_bss_31C);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x74, &g_ftPopoStatusUniqProcessCliff);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x10E, &g_ftPopoStatusUniqProcessEntry);
+    m_moduleAccesser->getStatusModule().setUniqProc(0xBE, &g_ftPopoStatusUniqProcessRebirth);
 }
 
 // BYTES: the native function addresses the local static's guard, object and destructor registration separately

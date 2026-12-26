@@ -412,7 +412,7 @@ void muCollectionViewer::changePicAnim(int index, int media) {
         panel = 0;
     }
     for (; i < 7 && (u32)panel < numPanel; i++, panel++) {
-        object = m_work->m_objs[i + 12];
+        object = (0, m_work->m_objs[i + 12]); // MATCH-ONLY: the comma expression only fixes the register order.
         int file = panel;
         if (m_work->m_extraPanel) {
             file--;

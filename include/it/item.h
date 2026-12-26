@@ -646,7 +646,12 @@ public:
     virtual void notifyEventCollisionReflector(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float, soModuleAccesser* moduleAccesser);
     virtual void notifyEventCollisionReflectorSearch(soCollisionSearchModule* searchModule, soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionReflectorCheck();
+#ifdef IT_ITEM_COLLISION_SEARCH_LOG_CONST
+    // Opt-in for the unit that defines it (it_item.cpp). BYTES: the log is const, like the attack handler's above.
+    virtual void notifyEventCollisionSearch(const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+#else
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+#endif
     virtual bool notifyEventCollisionSearchCheck();
     virtual void notifyEventInfoWindow(int);
     virtual void notifyEventGimmick(soGimmickEventArgs* eventInfo, int* taskId);

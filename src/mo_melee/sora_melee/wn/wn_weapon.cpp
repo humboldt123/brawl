@@ -1,5 +1,8 @@
 #define SO_VISIBILITY_WHOLE_BOOL
-#define MT_VEC3F_SCALE_FRESH_REGS
+#define MT_VEC3F_OPERATOR_MUL_FRESH_REGS
+#define MT_VEC3F_SCALE_XY_IN_PLACE
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_RESULT_FIRST
 #define SO_EVENT_OBSERVER_MANAGE_S16
 #define MT_VEC3F_MUL_INLINE
 #define WN_ARTICLE_ANIMCMD_INT
@@ -295,17 +298,17 @@ void Weapon::deactivateArticle() {
 
 void Weapon::initialize() {
     if (m_moduleAccesser->getStatusModule().isNull() == false) {
-        soStatusEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soStatusEventObserver&>(*this), -1);
+        soStatusEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soStatusEventObserver&>(*this), -1);
     }
     if (m_moduleAccesser->getAnimCmdModule().getInterpreterNum() > 0) {
-        soAnimCmdEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soAnimCmdEventObserver&>(*this), -1);
+        soAnimCmdEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soAnimCmdEventObserver&>(*this), -1);
     }
-    soLinkEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soLinkEventObserver&>(*this), -1);
+    soLinkEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soLinkEventObserver&>(*this), -1);
     if (wnDynamicCast(wnModuleAt(m_moduleAccesser, 0x1C), g_wnRttiAttackModule, g_wnRttiNullAttackModule) == NULL) {
-        soCollisionAttackEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soCollisionAttackEventObserver&>(*this), -1);
+        soCollisionAttackEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soCollisionAttackEventObserver&>(*this), -1);
     }
     if (wnDynamicCast(wnModuleAt(m_moduleAccesser, 0x20), g_wnRttiHitModule, g_wnRttiNullHitModule) == NULL) {
-        soCollisionHitEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), &static_cast<soCollisionHitEventObserver&>(*this), -1);
+        soCollisionHitEventObserver::addObserverSubS16(getEventManageId(m_moduleAccesser), static_cast<soCollisionHitEventObserver&>(*this), -1);
     }
     soEventPresenter<soArticleEventObserver>::setManageId(getEventManageId(m_moduleAccesser));
     m_moduleAccesser->getCameraModule().setup();
@@ -670,7 +673,7 @@ void Weapon::setHitStop(float power, bool allowSdi, float minFrame) {
     m_moduleAccesser->getStopModule().setHitStopFrame(frames, allowSdi);
 }
 
-void Weapon::setLogAttackInfo(soLogAttackInfo* logAttackInfo) {
+void Weapon::setLogAttackInfo(soLogAttackInfo* __restrict logAttackInfo) {
     m_moduleAccesser->getWorkManageModule().setInt(logAttackInfo->_0, Weapon_Work_Int_Log_Attack_Info0);
     m_moduleAccesser->getWorkManageModule().setInt(logAttackInfo->_4, Weapon_Work_Int_Log_Attack_Info1);
 }

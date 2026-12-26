@@ -397,7 +397,7 @@ bool ftEntry::addDragoon(u32 variation, bool partner) {
         ftOutsideEventPresenter presenter(manageId, m_entryId);
         presenter.notifyOutsideEventAddDragoonParts(variation);
         if ((u8)m_owner->getDragoonCount() > 2) {
-            s16 compManageId = g_ftManager->m_eventManageModule.getManageId();
+            s32 compManageId = g_ftManager->m_eventManageModule.getManageId();
             ftOutsideEventPresenter compPresenter(compManageId, m_entryId);
             compPresenter.notifyOutsideEventCompDragoonParts();
             return true;
@@ -1531,7 +1531,8 @@ void ftEntry::startChange(int nextInstanceIndex, bool isTemporaryCamera, bool un
 }
 
 void ftEntry::notifyDead(int unk) {
-    ftEntryEventPresenter presenter(m_eventManageModule.getManageId(), 2);
+    s32 manageId = m_eventManageModule.getManageId();
+    ftEntryEventPresenter presenter(manageId, 2);
     presenter.notifyEventDeadPartner(m_activeInstanceIndex, unk);
 }
 
@@ -1784,7 +1785,8 @@ void ftEntryManager::startSwap(Vec3f* pos, float radius, int frame) {
         if (entryCount > 2) {
             int index = randi(entryCount);
             int entryId1 = entryIds[index];
-            int offset = index + randi(entryCount - 1);
+            int offset = randi(entryCount - 1);
+            offset += index;
             int index2 = offset + 1;
             if (index2 >= entryCount) {
                 index2 -= entryCount;
@@ -1814,7 +1816,8 @@ static inline void applyRequestedScaling(ftEntry* entry) {
 // Ends a heart swap that ran out (it waits while a swapped fighter cannot change back) and applies the scaling requests.
 void ftEntryManager::processHit() {
     if (m_isProcessHeartSwap == true && --m_heartSwapTimer <= 0) {
-        int count = m_entryArrayVector.size();
+        // MATCH-ONLY: the reference gives the count the register of the original.
+        int const& count = m_entryArrayVector.size();
         for (int i = 0; i < count; i++) {
             if (m_entryArrayVector.at(i)->m_heartSwapEntryId != -1 && !m_entryArrayVector.at(i)->isHeartSwapEnable()) {
                 m_heartSwapTimer = 60;

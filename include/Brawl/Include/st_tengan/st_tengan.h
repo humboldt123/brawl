@@ -41,8 +41,8 @@ class stTengan : public stMelee {
     float unk200;
     s32 m_substage;
     snd3DGenerator snd_gen;
-    u32 unk210;
-    u32 unk214;
+    s32 unk210;
+    s32 unk214;
     s32 m_lastCresseliaEvent;
     grTenganEvent event1;
     grTenganEvent event2;
@@ -105,15 +105,15 @@ class stTengan : public stMelee {
     // HYPOTHESIS: the setters return values are ignored by updateEvent.
     void setEventDialga(float deltaFrame);
     void setEventValkia(float deltaFrame);
-    bool eventRebuildStageUpdate();
-    bool eventGravityHalfUpdate();
-    bool eventDropStageUpdate();
-    bool eventBoomerangUpdate();
-    bool eventAuraUpdate();
-    bool eventRandomCallUpdate();
+    bool eventRebuildStageUpdate(float deltaFrame);
+    bool eventGravityHalfUpdate(float deltaFrame);
+    bool eventDropStageUpdate(float deltaFrame);
+    bool eventBoomerangUpdate(float deltaFrame);
+    bool eventAuraUpdate(float deltaFrame);
+    bool eventRandomCallUpdate(float deltaFrame);
     bool eventUpDownReversUpdate(float deltaFrame);
     bool eventCameraRollUpdate(float deltaFrame);
-    void setEventCrecelia();
+    void setEventCrecelia(float deltaFrame);
     
     stTengan();
     virtual ~stTengan();

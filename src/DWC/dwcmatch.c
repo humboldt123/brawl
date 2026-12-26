@@ -83,7 +83,7 @@ typedef struct DWCMatchControl {
     s64 unk200;
     s64 unk208;
     s64 unk210;
-    u32 unk218;
+    volatile u32 unk218; // HYPOTHESIS: this player's profile ID; volatile, the original reloads it on each use
     int unk21C;
     u32 unk220;
     u32 unk224;
@@ -999,7 +999,10 @@ void DWCi_MatchProcess(BOOL fullSpec) {
     DWCMatchControl* match;
     int result;
     int i;
+    int isMe;
     u32 wait;
+    DWCMatchControl* control;
+    s64 elapsed;
     if (lbl_805A0FA8 == 0 || DWCi_IsError()) {
         return;
     }
@@ -1018,38 +1021,41 @@ void DWCi_MatchProcess(BOOL fullSpec) {
     }
     switch (c->unk1B4) {
     case 3:
-        if (c->unk1D8 != 0 &&
-            (s64)(OSGetTime() - c->unk1E0) / (s64)(*(u32*)0x800000F8 / 4 / 1000) > lbl_805A0FA8->unk1D8) {
-            lbl_805A0FA8->unk1D8 = 0;
-            if (lbl_805A0FA8->unk4A5 != 0) {
-                DWC_Printf(0x200040, "GroupID Timeout: wait server response %d/%d.\n", lbl_805A0FA8->unk1BE, 5);
-                lbl_805A0FA8->unk1BE++;
-                if (lbl_805A0FA8->unk1BE > 5) {
-                    DWCi_StopMatching(6, -80430);
+        if (c->unk1D8 != 0) {
+            elapsed = OSGetTime() - c->unk1E0;
+            control = lbl_805A0FA8;
+            if (elapsed / (s64)(*(u32*)0x800000F8 / 4 / 1000) > control->unk1D8) {
+                control->unk1D8 = 0;
+                if (lbl_805A0FA8->unk4A5 != 0) {
+                    DWC_Printf(0x200040, "GroupID Timeout: wait server response %d/%d.\n", lbl_805A0FA8->unk1BE, 5);
+                    lbl_805A0FA8->unk1BE++;
+                    if (lbl_805A0FA8->unk1BE > 5) {
+                        DWCi_StopMatching(6, -80430);
+                        return;
+                    }
+                    DWCi_RetryReserving(0);
                     return;
-                }
-                DWCi_RetryReserving(0);
-                return;
-            } else if (lbl_805A0FA8->unk16 == 3) {
-                DWC_Printf(0x40, "Timeout: wait server response %d/%d.\n", lbl_805A0FA8->unk1BE, 5);
-                lbl_805A0FA8->unk1BE++;
-                if (lbl_805A0FA8->unk1BE > 5) {
-                    DWCi_StopMatching(6, -80430);
-                    return;
-                }
-                result = DWCi_SendResvCommand(lbl_805A0FA8->profiles[0], 0);
-                if (lbl_805A0FA8->unk16 == 0) {
-                    result = DWCi_HandleSBError(result);
+                } else if (lbl_805A0FA8->unk16 == 3) {
+                    DWC_Printf(0x40, "Timeout: wait server response %d/%d.\n", lbl_805A0FA8->unk1BE, 5);
+                    lbl_805A0FA8->unk1BE++;
+                    if (lbl_805A0FA8->unk1BE > 5) {
+                        DWCi_StopMatching(6, -80430);
+                        return;
+                    }
+                    result = DWCi_SendResvCommand(lbl_805A0FA8->profiles[0], 0);
+                    if (lbl_805A0FA8->unk16 == 0) {
+                        result = DWCi_HandleSBError(result);
+                    } else {
+                        result = fn_80349C88(result);
+                    }
+                    if (result != 0) {
+                        return;
+                    }
                 } else {
-                    result = fn_80349C88(result);
-                }
-                if (result != 0) {
-                    return;
-                }
-            } else {
-                DWC_Printf(0x40, "NN resv(with %u) timed out. Try next server.\n", lbl_805A0FA8->profiles[0]);
-                if (!DWCi_RetryReserving(0)) {
-                    return;
+                    DWC_Printf(0x40, "NN resv(with %u) timed out. Try next server.\n", lbl_805A0FA8->profiles[0]);
+                    if (!DWCi_RetryReserving(0)) {
+                        return;
+                    }
                 }
             }
         }
@@ -1125,8 +1131,8 @@ void DWCi_MatchProcess(BOOL fullSpec) {
         if (c->unk3E8 == 2) {
             if ((c->unk16 == 0 &&
                  (s64)(OSGetTime() - c->unk478) / (s64)(*(u32*)0x800000F8 / 4 / 1000) > 6000) ||
-                (lbl_805A0FA8->unk16 != 0 &&
-                 (s64)(OSGetTime() - c->unk478) / (s64)(*(u32*)0x800000F8 / 4 / 1000) > 19000)) {
+                ((match = lbl_805A0FA8)->unk16 != 0 &&
+                 (s64)(OSGetTime() - match->unk478) / (s64)(*(u32*)0x800000F8 / 4 / 1000) > 19000)) {
                 int level;
                 int pid;
                 DWC_Printf(0x40, "Reservation timeout. Cancel reservation.\n");
@@ -1213,10 +1219,11 @@ void DWCi_MatchProcess(BOOL fullSpec) {
         c->unk4A6 = 0;
         c->unk4A7 = 0;
         c->unk498 |= 1 << DWCi_GetAIDFromProfileID0(lbl_805A0FA8, c->unk218);
-        if ((int)lbl_805A0FA8->unk218 == lbl_805A0FA8->profiles[0]) {
+        isMe = (int)lbl_805A0FA8->unk218 == lbl_805A0FA8->profiles[0];
+        if (isMe) {
             DWC_Printf(0x200001, "Reserve: I am Next Server!!\n");
             match = lbl_805A0FA8;
-            for (i = 1; i < lbl_805A0FA8->unkE + 1; i++) {
+            for (i = 1; i < match->unkE + 1; i++) {
                 result = DWCi_SendSBMsgCommand(0x52, match->unk38[i], match->unkB8[i], 0, 0);
                 if (lbl_805A0FA8->unk16 == 0) {
                     result = DWCi_HandleSBError(result);
@@ -1243,10 +1250,11 @@ void DWCi_MatchProcess(BOOL fullSpec) {
         break;
     }
     case 0xA: {
-        if ((int)c->unk218 == c->profiles[0]) {
+        isMe = (int)c->unk218 == c->profiles[0];
+        if (isMe) {
             if ((s64)(OSGetTime() - c->unk210) / (s64)(*(u32*)0x800000F8 / 4 / 1000) > 5000) {
                 match = lbl_805A0FA8;
-                for (i = 1; i < lbl_805A0FA8->unkE + 1; i++) {
+                for (i = 1; i < match->unkE + 1; i++) {
                     result = DWCi_SendSBMsgCommand(0x52, match->unk38[i], match->unkB8[i], 0, 0);
                     if (lbl_805A0FA8->unk16 == 0) {
                         result = DWCi_HandleSBError(result);
@@ -1276,7 +1284,8 @@ void DWCi_MatchProcess(BOOL fullSpec) {
         break;
     }
     case 0xB: {
-        if ((int)c->unk218 == c->profiles[0]) {
+        isMe = (int)c->unk218 == c->profiles[0];
+        if (isMe) {
             DWC_Printf(0x200001, "Server Down Detected!!\n");
             DWCi_SetupGameServer_InterChange(0);
             DWC_Printf(0x200001, "I am New Server!!\n");
@@ -2182,7 +2191,10 @@ int DWCi_SBUpdateAsync(int pid) {
     case 2: {
         u32 targetPid = lbl_805A0FA8->unk220;
         if (targetPid == 0) {
-            snprintf(filter, 0x100, "%s = %d and %s != %u and maxplayers = %d and numplayers < %d and %s = %d and %s != %s", "dwc_mver", 0xB, "dwc_pid", lbl_805A0FA8->unk218, lbl_805A0FA8->unk18, lbl_805A0FA8->unk18, "dwc_mtype", lbl_805A0FA8->unk16, "dwc_mresv", "dwc_pid");
+            int matchType = lbl_805A0FA8->unk16;
+            u8 maxPlayers = lbl_805A0FA8->unk18;
+            u32 myPid = lbl_805A0FA8->unk218;
+            snprintf(filter, 0x100, "%s = %d and %s != %u and maxplayers = %d and numplayers < %d and %s = %d and %s != %s", "dwc_mver", 0xB, "dwc_pid", myPid, maxPlayers, maxPlayers, "dwc_mtype", matchType, "dwc_mresv", "dwc_pid");
             if (lbl_805A0F94 == 1) {
                 s32 ms = (s32)(lbl_805A0FA8->unk4C0 / (s64)(*(u32*)0x800000F8 / 4 / 1000));
                 int overrideLv = lbl_8059F0B0;
@@ -2258,7 +2270,7 @@ int DWCi_NNStartupAsync(int isServer, int cookie, void* server) {
     int idx = lbl_805A0FA8->_14;
     int needNN;
     int ret = 0;
-    DWCMatchNNInfo* info;
+    DWCMatchNNInfo* info[1]; // MATCH-ONLY: one-element array colours the pointer like an inlined local.
     DWCMatchControl* control;
     if (isServer == 0) {
         newCookie = (lbl_805A0FA8->unk218 & 0xFFFF) | (lbl_805A0FA8->unk192 << 16);
@@ -2320,17 +2332,17 @@ int DWCi_NNStartupAsync(int isServer, int cookie, void* server) {
     }
     if (needNN != 0) {
         control = lbl_805A0FA8;
-        info = &control->unk1A8;
-        if (info->isServer == 0) {
-            if (DWCi_HandleSBError(ServerBrowserSendNatNegotiateCookieToServerA(control->unkF8, gt2AddressToString(info->ip, 0, 0), info->port, info->cookie)) != 0) {
+        info[0] = &control->unk1A8;
+        if (info[0]->isServer == 0) {
+            if (DWCi_HandleSBError(ServerBrowserSendNatNegotiateCookieToServerA(control->unkF8, gt2AddressToString(info[0]->ip, 0, 0), info[0]->port, info[0]->cookie)) != 0) {
                 ret = 2;
                 goto end;
             }
-            DWC_Printf(0x40, "Send NN cookie = %x.\n", info->cookie);
+            DWC_Printf(0x40, "Send NN cookie = %x.\n", info[0]->cookie);
         }
         // HYPOTHESIS: a retry loop with a limit of one pass. It explains the leftover compares and the early address loads.
         for (retryCount = 0; retryCount < 1; retryCount++) {
-            ret = NNBeginNegotiationWithSocket(gt2GetSocketSOCKET(*lbl_805A0FA8->gt2Holder), info->cookie, info->isServer, DWCi_NNProgressCallback, DWCi_NNCompletedCallback, info);
+            ret = NNBeginNegotiationWithSocket(gt2GetSocketSOCKET(*lbl_805A0FA8->gt2Holder), info[0]->cookie, info[0]->isServer, DWCi_NNProgressCallback, DWCi_NNCompletedCallback, info[0]);
             if (ret != 0) {
                 if (ret == 3) {
                     DWC_Printf(4, " dns error occurs when NatNegotiation begin... retry\n");
@@ -2420,7 +2432,6 @@ int DWCi_SendSBMsgCommand(u8 command, u32 ip, u16 port, u32* data, int count) {
     int retryCount;
     DWCSBCommandMessage message;
     int result;
-    u32 swapped;
     DWCMatchControl* control;
     if (data != 0 && count != 0) {
         DWCi_Np_CPUCopyFast(message.data, data, count * 4);
@@ -2433,8 +2444,7 @@ int DWCi_SendSBMsgCommand(u8 command, u32 ip, u16 port, u32* data, int count) {
     message.size = count * 4;
     message.port = (lbl_805A0FA8->unk2E >> 8) | (lbl_805A0FA8->unk2E << 8);
     message.ip = lbl_805A0FA8->unk30;
-    swapped = ((lbl_805A0FA8->unk218 >> 8) & 0x00FF00FF) | ((lbl_805A0FA8->unk218 << 8) & 0xFF00FF00);
-    message.profileId = (swapped << 16) | (swapped >> 16);
+    message.profileId = DWCi_Swap32(lbl_805A0FA8->unk218);
     DWC_Printf(0x40, "<SB> SEND-0x%02x -> [%08x:%d] [pid=--------]\n", command, ip, port);
     control = lbl_805A0FA8;
     // HYPOTHESIS: a retry loop with a limit of one pass. It explains the leftover compares and the early address loads.
@@ -2482,6 +2492,7 @@ int DWCi_ProcessRecvMatchCommand(u8 command, u32 profileId, u32 ip, u16 port, co
     u32 userData;
     int result;
     int i;
+    int isMe;
     if (lbl_805A0FA8 == 0 || lbl_805A0FA8->unk1B4 == 0) {
         return 1;
     }
@@ -2810,8 +2821,8 @@ int DWCi_ProcessRecvMatchCommand(u8 command, u32 profileId, u32 ip, u16 port, co
         break;
     }
     case 7: {
-        int newPid;
         u8 newAid;
+        int newPid;
         if (lbl_805A0FA8->unk1B4 != 1 || (int)profileId != lbl_805A0FA8->profiles[0]) {
             DWC_Printf(4, "Ignore delayed NEW_PID_AID command.\n");
             break;
@@ -2900,12 +2911,15 @@ int DWCi_ProcessRecvMatchCommand(u8 command, u32 profileId, u32 ip, u16 port, co
         break;
     }
     case 9:
-        if (lbl_805A0FA8->unk1B4 == 0x12 && DWCi_Swap32(data[0]) == (u32)lbl_805A0FA8->profiles[lbl_805A0FA8->unk1B8 + 1]) {
-            lbl_805A0FA8->unk1B8++;
-            DWCi_PostProcessConnection(0);
-        } else {
-            DWC_Printf(0x40, "Ignore delayed command %d.\n", 9);
+        if (lbl_805A0FA8->unk1B4 == 0x12) {
+            u32 nextPid = DWCi_Swap32(data[0]);
+            if (nextPid == (u32)lbl_805A0FA8->profiles[lbl_805A0FA8->unk1B8 + 1]) {
+                lbl_805A0FA8->unk1B8++;
+                DWCi_PostProcessConnection(0);
+                break;
+            }
         }
+        DWC_Printf(0x40, "Ignore delayed command %d.\n", 9);
         break;
     case 0xA: {
         int accepted;
@@ -3056,7 +3070,8 @@ int DWCi_ProcessRecvMatchCommand(u8 command, u32 profileId, u32 ip, u16 port, co
     case 0x52: {
         u8 aid;
         int isDown;
-        if ((int)lbl_805A0FA8->unk218 == lbl_805A0FA8->profiles[0]) {
+        isMe = (int)lbl_805A0FA8->unk218 == lbl_805A0FA8->profiles[0];
+        if (isMe) {
             DWC_Printf(0x210000, "WARN!! SVDOWNQUERY to Next server!!\n");
             return 0;
         }
@@ -3064,7 +3079,7 @@ int DWCi_ProcessRecvMatchCommand(u8 command, u32 profileId, u32 ip, u16 port, co
         if (aid == 0xFF) {
             return 0;
         }
-        isDown = (lbl_805A0FA8->unk498 & (1 << aid)) ? 1 : 0;
+        isDown = ((1 << aid) & lbl_805A0FA8->unk498) ? 1 : 0;
         result = DWCi_SendMatchCommand(isDown ? 0x53 : 0x54, profileId, ip, port, 0, 0);
         if (lbl_805A0FA8->unk16 == 0) {
             result = DWCi_HandleSBError(result);
@@ -3085,7 +3100,8 @@ int DWCi_ProcessRecvMatchCommand(u8 command, u32 profileId, u32 ip, u16 port, co
         break;
     }
     case 0x53: {
-        if ((int)lbl_805A0FA8->unk218 == lbl_805A0FA8->profiles[0]) {
+        isMe = (int)lbl_805A0FA8->unk218 == lbl_805A0FA8->profiles[0];
+        if (isMe) {
             u8 aid = DWCi_GetAIDFromProfileID0(lbl_805A0FA8, profileId);
             if (aid == 0xFF) {
                 DWC_Printf(0x210000, "WARN!! idx of PID %u is 0xff.\n", profileId);
@@ -3307,13 +3323,13 @@ int DWCi_ProcessResvOK(u32 pid, u32 ip, u16 port) {
     lbl_805A0FA8->unk1C8 = ip;
     lbl_805A0FA8->unk1C6 = port;
     for (aid = 0; aid < 32; aid++) {
-        int j;
-        for (j = 0; j <= lbl_805A0FA8->_14; j++) {
-            if (aid == lbl_805A0FA8->aidList[j]) {
+        int j[1]; // MATCH-ONLY: one-element array colours the counter like an inlined local.
+        for (j[0] = 0; j[0] <= lbl_805A0FA8->_14; j[0]++) {
+            if (aid == lbl_805A0FA8->aidList[j[0]]) {
                 break;
             }
         }
-        if (j > lbl_805A0FA8->_14) {
+        if (j[0] > lbl_805A0FA8->_14) {
             break;
         }
     }
@@ -3338,6 +3354,7 @@ int DWCi_SendResvCommand(u32 pid, int force) {
     u32 ip = 0;
     u16 port = 0;
     u32 data[16];
+    int i;
     if (force != 0 || (lbl_805A0FA8->unk30 == 0 && lbl_805A0FA8->unk2E == 0)) {
         s64 t;
         DWCMatchControl* c;
@@ -3380,12 +3397,13 @@ int DWCi_SendResvCommand(u32 pid, int force) {
     }
     lbl_805A0FA8->unk1CC = 0;
     cmd = lbl_805A0FA8->unk220 != 0 ? 0xB : 1;
-    data[0] = DWCi_Swap32(lbl_805A0FA8->unk16);
-    data[1] = lbl_805A0FA8->unk30;
-    data[2] = DWCi_Swap32(lbl_805A0FA8->unk2E);
-    data[3] = DWCi_Swap32(lbl_805A0FA8->unk4A5);
-    data[4] = *(u32*)lbl_805A0FA8->unk4CC;
-    return DWCi_SendMatchCommand(cmd, pid, ip, port, data, 5);
+    i = 0;
+    data[i++] = DWCi_Swap32(lbl_805A0FA8->unk16);
+    data[i++] = lbl_805A0FA8->unk30;
+    data[i++] = DWCi_Swap32(lbl_805A0FA8->unk2E);
+    data[i++] = DWCi_Swap32(lbl_805A0FA8->unk4A5);
+    data[i++] = *(u32*)lbl_805A0FA8->unk4CC;
+    return DWCi_SendMatchCommand(cmd, pid, ip, port, data, i);
 }
 
 int DWCi_SendResvCommandToFriend(int arg0, int arg1, int arg2) {
@@ -3683,6 +3701,9 @@ void DWCi_PostProcessConnection(int arg) {
                     }
                 }
             }
+            // MATCH-ONLY: the original loads the value here and does nothing with it.
+            if (lbl_805A0FA8->unk15 == 2) {
+            }
         }
         if (lbl_805A0FA8->unk1B4 != 0x15) {
             result = DWCi_SendMatchCommand(8, lbl_805A0FA8->profiles[lbl_805A0FA8->unkD], lbl_805A0FA8->unk38[lbl_805A0FA8->unkD], lbl_805A0FA8->unkB8[lbl_805A0FA8->unkD], data, count);
@@ -3717,7 +3738,8 @@ void DWCi_PostProcessConnection(int arg) {
             lbl_805A0FA8->unk210 = now;
         }
         if (lbl_805A0FA8->unkD > 1) {
-            u32 pid = DWCi_Swap32(lbl_805A0FA8->profiles[lbl_805A0FA8->unkD - 1]);
+            // MATCH-ONLY: the comma expression fixes the register of the pointer.
+            u32 pid = DWCi_Swap32((0, lbl_805A0FA8)->profiles[lbl_805A0FA8->unkD - 1]);
             result = DWCi_SendMatchCommand(9, lbl_805A0FA8->profiles[0], lbl_805A0FA8->unk38[0], lbl_805A0FA8->unkB8[0], &pid, 1);
             if (lbl_805A0FA8->unk16 == 0) {
                 result = DWCi_HandleSBError(result);
@@ -4452,10 +4474,12 @@ void DWCi_SBCallback(void* sb, int reason, void* server, void* instance) {
             DWC_Printf(4, "searchIP: %d.%d.%d.%d, searchPort: %d\n", ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF, lbl_805A0FA8->unk1C6);
             while (ServerBrowserCount(sb) != 0) {
                 void* srv = ServerBrowserGetServer(sb, 0);
-                u32* searchIp = &lbl_805A0FA8->unk1C8;
-                if (SBServerGetPublicInetAddress(srv) == *searchIp) {
-                    u16* searchPort = &lbl_805A0FA8->unk1C6;
-                    if (SBServerGetPublicQueryPort(srv) == *searchPort) {
+                DWCMatchControl* match = lbl_805A0FA8;
+                u32 serverIp = SBServerGetPublicInetAddress(srv);
+                if (serverIp == match->unk1C8) {
+                    DWCMatchControl* portMatch = lbl_805A0FA8;
+                    u16 serverPort = SBServerGetPublicQueryPort(srv);
+                    if (serverPort == portMatch->unk1C6) {
                         break;
                     }
                 }
@@ -4467,8 +4491,9 @@ void DWCi_SBCallback(void* sb, int reason, void* server, void* instance) {
                     if (DWCi_EvaluateServers(0) != 0) {
                         if (lbl_805A0FA8->unkD != 0) {
                             int res;
-                            for (i = 1; i <= lbl_805A0FA8->unkD; i++) {
-                                res = DWCi_SendMatchCommand(0xA, lbl_805A0FA8->profiles[i], lbl_805A0FA8->unk38[i], lbl_805A0FA8->unkB8[i], &lbl_805A0FA8->unk360, lbl_805A0FA8->unk360 + 1);
+                            int k[1]; // MATCH-ONLY: one-element array colours the counter like an inlined local.
+                            for (k[0] = 1; k[0] <= lbl_805A0FA8->unkD; k[0]++) {
+                                res = DWCi_SendMatchCommand(0xA, lbl_805A0FA8->profiles[k[0]], lbl_805A0FA8->unk38[k[0]], lbl_805A0FA8->unkB8[k[0]], &lbl_805A0FA8->unk360, lbl_805A0FA8->unk360 + 1);
                                 // MATCH-ONLY: a switch keeps the original's `beq 8; b` pair, an if does not.
                                 switch (res) {
                                 case 0:
@@ -4685,44 +4710,507 @@ void DWCi_RandomizeServers(void) {
     ServerBrowserSortA(lbl_805A0FA8->unkF8, 0, "dwc_eval", 0);
 }
 
+// The key name switch and the suspend check are repeated in every case because the original inlines two functions
+// here whose names are not known.
 void DWCi_QR2ServerKeyCallback(int key, void* buffer, void* userdata) {
     const char* name;
-    int value;
-    // The original repeats the key name switch below inside every case, most likely as an inlined
-    // function. Its name is not known, so the switch is written once here and this does not match.
+    int suspended;
+    int type;
+    u32 bitmap;
+    int result;
+    int isOther;
     switch (key) {
     case 8:
-        value = lbl_805A0FA8->_14;
+        qr2_buffer_add_int(buffer, lbl_805A0FA8->_14);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, lbl_805A0FA8->_14);
         break;
     case 10:
-        value = lbl_805A0FA8->unk19;
+        qr2_buffer_add_int(buffer, lbl_805A0FA8->unk19);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, lbl_805A0FA8->unk19);
         break;
     case 50:
-        value = lbl_805A0FA8->unk218;
+        qr2_buffer_add_int(buffer, lbl_805A0FA8->unk218);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, lbl_805A0FA8->unk218);
         break;
     case 51:
-        value = lbl_805A0FA8->unk16;
+        qr2_buffer_add_int(buffer, lbl_805A0FA8->unk16);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, lbl_805A0FA8->unk16);
         break;
     case 52:
-        value = lbl_805A0FA8->unk34;
+        qr2_buffer_add_int(buffer, lbl_805A0FA8->unk34);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, lbl_805A0FA8->unk34);
         break;
     case 53:
-        value = 11;
+        qr2_buffer_add_int(buffer, 11);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, 11);
         break;
     case 54:
-        value = 1;
+        qr2_buffer_add_int(buffer, 1);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, 1);
         break;
     case 55:
-        value = (int)lbl_805A0FA8->unk17 == 2 ? lbl_805A0FA8->unk4A0 : 0;
+        type = lbl_805A0FA8->unk17;
+        qr2_buffer_add_int(buffer, type == 2 ? lbl_805A0FA8->unk4A0 : 0);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        type = lbl_805A0FA8->unk17;
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, type == 2 ? lbl_805A0FA8->unk4A0 : 0);
         break;
     case 56:
-        value = DWCi_GetLatencyLevel();
+        qr2_buffer_add_int(buffer, DWCi_GetLatencyLevel());
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, DWCi_GetLatencyLevel());
         break;
     case 57:
-        value = lbl_805A0FA8->unk17;
+        qr2_buffer_add_int(buffer, lbl_805A0FA8->unk17);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, lbl_805A0FA8->unk17);
         break;
     case 58:
-        value = DWCi_GetSuspendMatchingInlined();
+        result = -1;
+        if (lbl_805A0FA8 == 0) {
+            suspended = 0;
+        } else {
+            bitmap = lbl_805A0FA8->unk1C;
+            bitmap &= DWC_GetAIDBitmap();
+            if (DWC_IsServerMyself()) {
+                if (lbl_805A0FA8->unk1B4 == 0xF) {
+                    isOther = 1;
+                } else {
+                    isOther = 0;
+                }
+            } else {
+                isOther = 1;
+            }
+            if (!isOther) {
+                bitmap &= ~(1 << DWC_GetMyAID());
+            }
+            if (!(bitmap ^ DWC_GetAIDBitmap())) {
+                result = 1;
+            } else if ((bitmap & DWC_GetAIDBitmap()) == 0) {
+                result = 0;
+            }
+            if (result != -1) {
+                lbl_805A0FA8->unk28 = (result == 1);
+            }
+            suspended = lbl_805A0FA8->unk28;
+        }
+        qr2_buffer_add_int(buffer, suspended);
+        switch (key) {
+        case 8:
+            name = "NUMPLAYERS";
+            break;
+        case 10:
+            name = "MAXPLAYERS";
+            break;
+        case 50:
+            name = "PID";
+            break;
+        case 51:
+            name = "TYPE";
+            break;
+        case 52:
+            name = "RESV";
+            break;
+        case 53:
+            name = "VER";
+            break;
+        case 54:
+            name = "EVAL";
+            break;
+        case 55:
+            name = "GROUPID";
+            break;
+        case 56:
+            name = "LATENCY";
+            break;
+        case 57:
+            name = "HOST";
+            break;
+        case 58:
+            name = "SUSPEND";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+        DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, suspended);
         break;
     default: {
         int index = key - 0x64;
@@ -4733,49 +5221,9 @@ void DWCi_QR2ServerKeyCallback(int key, void* buffer, void* userdata) {
                 qr2_buffer_add_int(buffer, *(int*)lbl_805338B0[index].unk8);
             }
         }
-        return;
-    }
-    }
-    switch (key) {
-    case 8:
-        name = "NUMPLAYERS";
-        break;
-    case 10:
-        name = "MAXPLAYERS";
-        break;
-    case 50:
-        name = "PID";
-        break;
-    case 51:
-        name = "TYPE";
-        break;
-    case 52:
-        name = "RESV";
-        break;
-    case 53:
-        name = "VER";
-        break;
-    case 54:
-        name = "EVAL";
-        break;
-    case 55:
-        name = "GROUPID";
-        break;
-    case 56:
-        name = "LATENCY";
-        break;
-    case 57:
-        name = "HOST";
-        break;
-    case 58:
-        name = "SUSPEND";
-        break;
-    default:
-        name = "Unknown";
         break;
     }
-    qr2_buffer_add_int(buffer, value);
-    DWC_Printf(0x200, "QR2, Received ServerKeyReq : keyID %d(%s) - %d\n", key, name, value);
+    }
 }
 
 void DWCi_QR2PlayerKeyCallback(void) {
@@ -4926,10 +5374,8 @@ void DWCi_NNCompletedCallback(int result, int sock, void* addr, void* userdata) 
                 return;
             }
             lbl_805A0FA8->unk228[idx] = remote->ip;
-            {
-                DWCMatchControl* match = lbl_805A0FA8;
-                match->unk2A8[idx] = SONtoHs(remote->port);
-            }
+            // MATCH-ONLY: the comma expression loads the pointer before the call.
+            (0, lbl_805A0FA8)->unk2A8[idx] = SONtoHs(remote->port);
             DWC_Printf(0x40, "NN child finished Nat Negotiation.\n");
             lbl_805A0FA8->unk190 = 0;
             lbl_805A0FA8->unk194 = 0;
@@ -5001,7 +5447,9 @@ void DWCi_NNCompletedCallback(int result, int sock, void* addr, void* userdata) 
             break;
         default:
             error = DWC_ERROR_NETWORK;
-            DWCi_StopMatching(error, -86009);
+            if (error != 0) {
+                DWCi_StopMatching(error, -86009);
+            }
             break;
         }
     }
@@ -5235,12 +5683,14 @@ int DWCi_RequestSuspendMatching(int suspend) {
         s64 elapsed = (OSGetTime() - control->unk20) / (s64)(*(u32*)0x800000F8 / 4 / 1000);
         if (elapsed > 3000) {
             u32 data[4];
+            int i;
             int result;
-            data[0] = DWCi_Swap32(lbl_805A0FA8->unk218);
-            data[1] = 0;
-            data[2] = DWCi_Swap32(suspend);
-            data[3] = DWCi_Swap32(DWC_GetMyAID());
-            result = DWCi_SendSBMsgCommand(0x82, lbl_805A0FA8->unk38[0], lbl_805A0FA8->unkB8[0], data, 4);
+            i = 0;
+            data[i++] = DWCi_Swap32(lbl_805A0FA8->unk218);
+            data[i++] = 0;
+            data[i++] = DWCi_Swap32(suspend);
+            data[i++] = DWCi_Swap32(DWC_GetMyAID());
+            result = DWCi_SendSBMsgCommand(0x82, lbl_805A0FA8->unk38[0], lbl_805A0FA8->unkB8[0], data, i);
             if (lbl_805A0FA8->unk16 == 0) {
                 result = DWCi_HandleSBError(result);
             } else {

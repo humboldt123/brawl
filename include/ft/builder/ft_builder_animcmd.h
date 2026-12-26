@@ -150,8 +150,10 @@ public:
 };
 
 // Header specialization must have inline linkage when shared by status units.
-// MATCH-ONLY: never inlined in the original build.
+// MATCH-ONLY: never inlined in the original build. The Pokemon Trainer's unit expands it in the disguise builder.
+#ifndef FT_POKETRAINER_DISGUISE_PUSH_RANGE
 #pragma dont_inline on
+#endif
 #ifdef FT_LINK_ORDER
 template <typename T>
 void soArrayUtility::pushRange(soArray<T>* array, const T* src, s32 count) {
@@ -406,7 +408,7 @@ class soAnimCmdControlUnitBuilderDisguise {
     soAnimCmdInterpreter m_interpreter;                                                                      // +0x9EC
 public:
 #ifdef FT_POKETRAINER_DISGUISE_PUSH_RANGE
-    void pushRange(int index, const acAnimCmdConv* const* commands, s32 count);
+    void pushRange(int index, const acAnimCmdConv* const* commands, s32 count) __attribute__((never_inline));
 #endif
     soArray<const acAnimCmdConv*>* getEntryList(int index) {
         switch (index) {
@@ -429,7 +431,11 @@ public:
     }
 #endif
 
-    void setupDisguiseList(int index, soAnimCmdDisguiseListEntry* list) {
+    void setupDisguiseList(int index, soAnimCmdDisguiseListEntry* list)
+#ifdef FT_POKETRAINER_DISGUISE_PUSH_RANGE
+        __attribute__((never_inline))
+#endif
+    {
         soArray<const acAnimCmdConv*>* entries = getEntryList(index);
         if (entries->isNull() != true && list != nullptr) {
             for (s32 i = 0;; i++) {
@@ -443,6 +449,23 @@ public:
         }
     }
 
+#ifdef FT_POKETRAINER_DISGUISE_PUSH_RANGE
+    // The Pokemon Trainer's unit builds every thread through a call with the three command tables and the playback rate.
+    soAnimCmdControlUnitBuilderDisguise(soModuleAccesser* acc, const acAnimCmdConv* const* data0, const acAnimCmdConv* const* data1,
+                                        const acAnimCmdConv* const* data2, float step = 1.0f) __attribute__((never_inline)) :
+        m_list0(0),
+        m_list1(),
+        m_stack(),
+        m_pack(&m_list0.m_member, &m_list1.m_array, soAnimCmdNullArrayHolder::getInstance()),
+        m_interpreter(ftGetManageId(acc), ftInterpreterStack(m_stack.get()), BC::UnitId, BC::InterpMode, step, ftAddressOf((u8)0)) {
+        soArrayUtility::pushRange<const acAnimCmdConv*>(&m_list0.m_member, data0, BC::Capacity);
+        soArrayUtility::pushRange<const acAnimCmdConv*>(m_list1.get(), data1, BC::Capacity);
+        soArrayUtility::pushRange<const acAnimCmdConv*>(soAnimCmdNullArrayHolder::getInstance(), data2, 0);
+        soAttributeFlag attr(BC::AttrMask);
+        soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
+        acc->getAnimCmdModule().registInterpreter(unit, attr);
+    }
+#else
     soAnimCmdControlUnitBuilderDisguise(soModuleAccesser* acc) :
         m_list0(0),
         m_list1(),
@@ -462,6 +485,7 @@ public:
         soAnimCmdControlUnit unit = { &m_interpreter, &m_pack };
         acc->getAnimCmdModule().registInterpreter(unit, attr);
     }
+#endif
 };
 
 ////////////////////////////////////////
@@ -515,15 +539,30 @@ private:
     soAnimCmdControlUnitBuilder<typename BC::Unit10Config> m_unit10;
 public:
     ftAnimCmdModuleSubBuilder(soModuleAccesser* acc, const ftFighterBuildData& fbd, int commonCount, int uniqueCount) :
-        m_unit0(acc), m_unit1(acc, fbd.getAnimCmdData(1, 0), fbd.getAnimCmdData(1, 1), fbd.getAnimCmdData(1, 2)), m_unit2(acc, fbd.getAnimCmdData(2, 0), fbd.getAnimCmdData(2, 1), fbd.getAnimCmdData(2, 2)), m_unit3(acc, fbd.getAnimCmdData(3, 0), fbd.getAnimCmdData(3, 1), fbd.getAnimCmdData(3, 2)), m_unit4(acc, fbd.getAnimCmdData(4, 0), fbd.getAnimCmdData(4, 1), fbd.getAnimCmdData(4, 2)),
+#ifdef FT_POKETRAINER_DISGUISE_PUSH_RANGE
+        m_unit0(acc, 0, 0, 0),
+#else
+        m_unit0(acc),
+#endif
+        m_unit1(acc, fbd.getAnimCmdData(1, 0), fbd.getAnimCmdData(1, 1), fbd.getAnimCmdData(1, 2)), m_unit2(acc, fbd.getAnimCmdData(2, 0), fbd.getAnimCmdData(2, 1), fbd.getAnimCmdData(2, 2)), m_unit3(acc, fbd.getAnimCmdData(3, 0), fbd.getAnimCmdData(3, 1), fbd.getAnimCmdData(3, 2)), m_unit4(acc, fbd.getAnimCmdData(4, 0), fbd.getAnimCmdData(4, 1), fbd.getAnimCmdData(4, 2)),
         m_unit5(acc, fbd.getAnimCmdData(5, 0), fbd.getAnimCmdData(5, 1), fbd.getAnimCmdData(5, 2)), m_unit6(acc, fbd.getAnimCmdData(6, 0), fbd.getAnimCmdData(6, 1), fbd.getAnimCmdData(6, 2)), m_unit7(acc, fbd.getAnimCmdData(7, 0), fbd.getAnimCmdData(7, 1), fbd.getAnimCmdData(7, 2)), m_unit8(acc, fbd.getAnimCmdData(8, 0), fbd.getAnimCmdData(8, 1), fbd.getAnimCmdData(8, 2)), m_unit9(acc), m_unit10(acc, fbd.getAnimCmdData(10, 0), fbd.getAnimCmdData(10, 1), fbd.getAnimCmdData(10, 2)) {
         setupDisguiseUnit(fbd, commonCount, uniqueCount);
     }
+#ifdef FT_POKETRAINER_DISGUISE_PUSH_RANGE
+    ~ftAnimCmdModuleSubBuilder() __attribute__((never_inline)) { } // BYTES: the fighter builder's destructor calls it
+#else
     ~ftAnimCmdModuleSubBuilder() { }
+#endif
     soAnimCmdControlUnitBuilderDisguise<typename BC::Unit0Config>* getDisguiseUnit() { return &m_unit0; }
 
     // Fills unit 0 (common entries, then the unique ones) and its disguise lists from the fighter data.
     void setupDisguiseUnit(const ftFighterBuildData& fbd, int commonCount, int uniqueCount) {
+#ifdef FT_POKETRAINER_DISGUISE_PUSH_RANGE
+        m_unit0.pushRange(0, (const acAnimCmdConv* const*)fbd.getAnimCmdData(0, 0), commonCount);
+        m_unit0.pushRange(1, (const acAnimCmdConv* const*)fbd.getAnimCmdData(0, 1), commonCount);
+        m_unit0.pushRange(0, (const acAnimCmdConv* const*)fbd.getFtData()->uniqActionEntryScripts, uniqueCount);
+        m_unit0.pushRange(1, (const acAnimCmdConv* const*)fbd.getFtData()->uniqActionExitScripts, uniqueCount);
+#else
         const acAnimCmdConv* const* cmds00 = (const acAnimCmdConv* const*)fbd.getAnimCmdData(0, 0);
         soArrayUtility::pushRange<const acAnimCmdConv*>(m_unit0.getEntryList(0), cmds00, commonCount);
         const acAnimCmdConv* const* cmds01 = (const acAnimCmdConv* const*)fbd.getAnimCmdData(0, 1);
@@ -532,6 +571,7 @@ public:
         soArrayUtility::pushRange<const acAnimCmdConv*>(m_unit0.getEntryList(0), cmds0F, uniqueCount);
         const acAnimCmdConv* const* cmds1F = (const acAnimCmdConv* const*)fbd.getFtData()->uniqActionExitScripts;
         soArrayUtility::pushRange<const acAnimCmdConv*>(m_unit0.getEntryList(1), cmds1F, uniqueCount);
+#endif
         m_unit0.setupDisguiseList(0, (soAnimCmdDisguiseListEntry*)fbd.getAnimCmdDisguiseList(false, 0));
         m_unit0.setupDisguiseList(1, (soAnimCmdDisguiseListEntry*)fbd.getAnimCmdDisguiseList(false, 1));
     }

@@ -60,6 +60,10 @@ public:
     // BYTES: its log is const, like the attack observer's: the native handler loads the log before saving registers.
     virtual void notifyEventCollisionSearch(const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) = 0;
     virtual bool notifyEventCollisionSearchCheck();
+#elif defined(IT_ITEM_COLLISION_SEARCH_LOG_CONST)
+    // Opt-in for it_item.cpp: BaseItem's handler takes a const log, so the one it overrides does too.
+    virtual void notifyEventCollisionSearch(const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+    virtual bool notifyEventCollisionSearchCheck();
 #else
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionSearchCheck();

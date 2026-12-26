@@ -29,11 +29,18 @@
 #define IT_ANIM_CMD_CONTROL_UNIT_CTOR_OOL
 #define FT_FIGHTER_ANIMCMD_LONG // StageObject::notifyEventAnimCmd takes a long
 #define SO_ANIM_CMD_ARG_LIST_FLOAT
+#define SO_ANIM_CMD_REGIST_GENERAL_FLAG
 #define MT_VEC3F_LENGTH_SQ_PLAIN
+#define MT_VEC3F_ADD_ASSIGN_IN_PLACE
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
+#define AC_CMD_ARG_LIST_NONCONST
+#define IT_ITEM_COLLISION_SEARCH_LOG_CONST // the search log of the handler is const, see it/item.h
 #define IT_GENERAL_WORK_CTOR_OOL
 #define IT_KINETIC_MODULE_IMPL_FULL
 #define IT_GENERAL_FLAG_DTOR
 #define SO_ARRAY_LIST_CTOR_FLAG
+#define SO_ARRAY_SPLIT_VECTOR_CTOR
 #define SO_ARRAY_VECTOR_ELEMENT_CTOR_SIGNED_LOOP
 #define SO_LINK_MODULE_IMPL_FULL
 #define SO_PHYSICS_MODULE_IMPL_FULL
@@ -111,7 +118,7 @@ public:
     const char* getItemKindName(int kind);
     itCustomizerInterface* getCustomizer(int kind);
     itArchive* getItemKindArchive(int kind, int variation);
-    int getItemKindArchiveId(int kind, int variation);
+    int getItemKindArchiveId(int kind, u32 variation);
     int getItemKindArchiveGroup(int kind, int variation);
     bool isUseItemModel(int kind);
     bool isCompItemGenArchive(itGenSheetKind sheet);
@@ -368,6 +375,14 @@ extern "C" soSet<soCameraClipSphere>* fn_27_27F520(soSet<soCameraClipSphere>* ou
 }
 
 // Builds every module of the item inside the item itself (they are all members), with the parameter tables of its kind.
+// sora_melee instances: the size constructors of these three live in their own units.
+template <>
+soArrayVector<soStatusUniqProcess*, 8>::soArrayVector(s32 size);
+template <>
+soArrayVector<soAreaInstance, 3>::soArrayVector(s32 size);
+template <>
+soArrayVector<soAreaContactLog, 8>::soArrayVector(s32 size);
+
 BaseItem::BaseItem(itCreate* create) :
     StageObject(itManager::getInstance()->getItemKindName(create->m_kind), 0xB, 8, 6, true, NULL),
     soStatusEventObserver(-1, -1),
@@ -639,12 +654,12 @@ BaseItem::BaseItem(itCreate* create) :
     moduleAccesser.getCameraModule().setup();
     moduleAccesser.getCameraModule().setPri(0, -1);
     moduleAccesser.getCameraModule().setAdvPri(0, -1);
-    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter1, &m_animCmdAddressPack1), soAttributeFlag(2));
-    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter2, &m_animCmdAddressPack2), soAttributeFlag(2));
-    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter3, &m_animCmdAddressPack3), soAttributeFlag(2));
-    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter0, &m_animCmdAddressPack0), soAttributeFlag(1));
-    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter4, &m_animCmdAddressPack4), soAttributeFlag(8));
-    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter5, &m_animCmdAddressPack5), soAttributeFlag(8));
+    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter1, &m_animCmdAddressPack1), soGeneralFlag<s16>(2));
+    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter2, &m_animCmdAddressPack2), soGeneralFlag<s16>(2));
+    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter3, &m_animCmdAddressPack3), soGeneralFlag<s16>(2));
+    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter0, &m_animCmdAddressPack0), soGeneralFlag<s16>(1));
+    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter4, &m_animCmdAddressPack4), soGeneralFlag<s16>(8));
+    m_animCmdModule.registInterpreter(soAnimCmdControlUnit(&m_animCmdInterpreter5, &m_animCmdAddressPack5), soGeneralFlag<s16>(8));
     soStatusUniqProcess* uniqProcesses[8] = {};
     uniqProcesses[Status::Standby] = itStatusUniqProcessStandby::getInstance();
     uniqProcesses[Status::Have] = itStatusUniqProcessHave::getInstance();
@@ -1489,7 +1504,7 @@ bool BaseItem::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAcces
         pos.m_x = argNum > 1 ? args.getFloat(1) : 0.0f;
         pos.m_y = argNum > 2 ? args.getFloat(2) : 0.0f;
         pos.m_z = argNum > 3 ? args.getFloat(3) : 0.0f;
-        Vec3fAdd(&pos, &pos, &target);
+        pos += target;
         if (acmd->getType() == AnimCmd::Type_Warp_Pos_Target) {
             if (argNum > 4) {
                 Vec2f safePos(0.0f, 0.0f);
@@ -1779,7 +1794,8 @@ int BaseItem::enumFighter(StageObject** out, u32 flags) {
         int entryId = entryIds[i];
         fighters[0] = manager->getFighter(entryId, -1);
         fighters[1] = manager->getSubFighter(entryId);
-        if (team == -1 || manager->getTeam(entryId, true, true) != team) {
+        int fighterTeam;
+        if (team == -1 || (fighterTeam = manager->getTeam(entryId, true, true), fighterTeam != team)) { // MATCH-ONLY: the team in a local, compared first
             for (u32 j = 0; j < 2; j++) {
                 StageObject* fighter = fighters[j];
                 if (fighter != NULL && soExternalValueAccesser::getSituationKind(fighter) != Situation_Outfield &&
@@ -2893,7 +2909,7 @@ bool BaseItem::notifyEventCollisionReflectorCheck() {
 // A search box (the item looks for targets) touched something: remember what it touched, except the hits that must be
 // ignored (the same shield / reflector hit again, or an attack that does no damage and cannot be countered).
 // HYPOTHESIS: the attack data is only read through the offsets (+0 power, +0x38 bit 5 flag).
-void BaseItem::notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) {
+void BaseItem::notifyEventCollisionSearch(const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) {
     u8 kind = collisionLog->m_kind;
     if (kind == 3) {
         if (static_cast<u32>(m_15672) == static_cast<u32>(collisionLog->m_taskId)) {
@@ -4092,7 +4108,7 @@ extern char lbl_27_bss_640[];
 extern char lbl_27_bss_66C[];
 extern char lbl_27_bss_DBC[];
 extern char lbl_27_bss_6414[];
-extern char lbl_27_bss_714C[];
+extern itDamageEffectorImpl g_itDamageEffectorImpl; // defined in it_damage_effector_impl.cpp
 extern char lbl_27_bss_7164[];
 extern char lbl_27_bss_6404[];
 extern char lbl_27_bss_63F4[];
@@ -4120,7 +4136,7 @@ itGroundConditionCheckerImpl* itGroundConditionCheckerImpl::getInstance() {
     return reinterpret_cast<itGroundConditionCheckerImpl*>(lbl_27_bss_6414);
 }
 
-void* itDamageEffectorImpl::getInstance() { return lbl_27_bss_714C; }
+void* itDamageEffectorImpl::getInstance() { return &g_itDamageEffectorImpl; }
 
 void* itDamageTransactorImpl::getInstance() { return lbl_27_bss_7164; }
 

@@ -32,5 +32,18 @@ namespace nw4r {
             inline bool IsValid() const { return m_dataPtr != NULL; }
         };
 
+#ifdef SO_MOTION_MODULE_IMPL_UNIT
+        struct ResNameData {
+            u32 len;
+            char str[4];
+        };
+
+        class ResName : public ResCommon<const ResNameData> {
+        public:
+            explicit ResName(const void* data) : ResCommon(data) {}
+            bool operator==(const ResName rhs) const;
+        };
+#endif
+
     } // namespace g3d
 } // namespace nw4r

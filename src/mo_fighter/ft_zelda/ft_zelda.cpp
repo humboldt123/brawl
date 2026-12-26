@@ -41,12 +41,12 @@ soStatusModuleImpl::~soStatusModuleImpl() { }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_7DD4;
-extern soStatusUniqProcess lbl_104_bss_194;
-extern soStatusUniqProcess lbl_104_bss_1A4;
-extern soStatusUniqProcess lbl_104_bss_1D4;
-extern soStatusUniqProcess lbl_104_bss_1E4;
-extern soStatusUniqProcess lbl_104_bss_1B4;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialLw;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessFinal;
+extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialHi2;
 }
 extern soStatusUniqProcess g_ftZeldaStatusUniqProcessSpecialHi3;
 
@@ -68,14 +68,14 @@ ftZelda::ftZelda(s32 entryId,
     unk18675(0) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[10] = {0};
-    processes[0] = &lbl_27_bss_7DD4;
-    processes[1] = &lbl_104_bss_194;
-    processes[2] = &lbl_104_bss_1A4;
-    processes[3] = &lbl_104_bss_1D4;
-    processes[4] = &lbl_104_bss_1E4;
-    processes[7] = &lbl_104_bss_1B4;
+    processes[0] = &g_ftZeldaStatusUniqProcessSpecialN;
+    processes[1] = &g_ftZeldaStatusUniqProcessSpecialS;
+    processes[2] = &g_ftZeldaStatusUniqProcessSpecialHi;
+    processes[3] = &g_ftZeldaStatusUniqProcessSpecialLw;
+    processes[4] = &g_ftZeldaStatusUniqProcessFinal;
+    processes[7] = &g_ftZeldaStatusUniqProcessSpecialHi2;
     processes[8] = &g_ftZeldaStatusUniqProcessSpecialHi3;
-    processes[9] = &lbl_104_bss_1D4;
+    processes[9] = &g_ftZeldaStatusUniqProcessSpecialLw;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 10);
     // The reflector (Nayru's Love): build the reflector group from the common data record (+0x90) and install it as group 2.
     void* reflectorRecord = *reinterpret_cast<void**>(reinterpret_cast<u8*>(m_data) + 0x90);

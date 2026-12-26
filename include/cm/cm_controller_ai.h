@@ -88,7 +88,7 @@ public:
     // HYPOTHESIS: tuning values are floats; range and shift-state layouts remain unresolved.
     void setCameraParam(const float* param);
     void normalUpdate(void* range, cmCameraParam* param, void* state, float aspect, float rate);
-    void getAtShiftNormal(cmCameraParam* param, void* range, float rate);
+    void getAtShiftNormal(cmCameraParam* param, const void* range, float rate);
     void getEyeShiftNormal(cmCameraParam* param, void* state, float rate);
     void correctRangeEyeAt(Vec3f* eye, Vec3f* at, Rect2D* range, float fovy, float aspect, float xScale, float yScale);
     float getXZAngle(const Range* range);

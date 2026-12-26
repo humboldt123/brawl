@@ -100,7 +100,7 @@ void soMotionModuleImpl::addDefaultTransitionTerm(void* termsPtr, int numTerms) 
 // BYTES: both callers materialize a general term, then invoke its copy constructor.
 static soGeneralTerm fn_27_1BA08(const soTransitionTermPack& pack) __attribute__((never_inline));
 
-void soMotionModuleImpl::fn_27_1B92C(void* termsPtr, int numTerms, int groupID) {
+void soMotionModuleImpl::addTransitionTerm(void* termsPtr, int numTerms, int groupID) {
     soTransitionTermPack* terms = static_cast<soTransitionTermPack*>(termsPtr);
     if (terms == NULL || numTerms <= 0) {
         return;
@@ -121,7 +121,7 @@ static soGeneralTerm fn_27_1BA08(const soTransitionTermPack& pack) {
 
 soGeneralTerm::~soGeneralTerm() {}
 
-void soMotionModuleImpl::fn_27_1BA80() {
+void soMotionModuleImpl::applyDefaultTransitionTerm() {
     for (int i = 0; i < motionExt(this)->termPacks->size(); i++) {
         soTransitionTerm term;
         soGeneralTerm source = fn_27_1BA08(motionExt(this)->termPacks->at(i));

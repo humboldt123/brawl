@@ -102,7 +102,7 @@ void hkSphereMotion::applyPointImpulse(const hkVector4& impulse, const hkVector4
     hkVector4 r;
     r.setSub4(point, m_motionState.m_sweptTransform.m_centerOfMass1);
     hkVector4 torque;
-    torque.setCrossLegacy(r, impulse);
+    torque.setCross(r, impulse);
     m_angularVelocity.x = m_angularVelocity.x + m_inertiaAndMassInv.x * torque.x;
     m_angularVelocity.y = m_angularVelocity.y + m_inertiaAndMassInv.y * torque.y;
     m_angularVelocity.z = m_angularVelocity.z + m_inertiaAndMassInv.z * torque.z;

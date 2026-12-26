@@ -209,7 +209,7 @@ public:
 
     virtual void createObj();
     virtual int getPokeTrainerPointNum();
-    virtual void getPokeTrainerPointData(int* unk1, int unk2);
+    virtual void getPokeTrainerPointData(Vec2f* pos, int index);
     virtual float getPokeTrainerPositionZ();
     virtual bool isAdventureStage();
     virtual void getItemPac(gfArchive** brres, gfArchive** param, itKind itemID, int variantID);

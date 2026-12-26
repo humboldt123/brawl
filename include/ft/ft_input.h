@@ -82,7 +82,7 @@ public:
     u8 unk8;
     char _0x9[23];
 
-    ftInputController* getInput();
+    ftInputController* getInput() const;
     void setWhole(int status);
     int getType();
     void setType(s8 type);

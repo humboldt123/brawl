@@ -16,8 +16,7 @@ struct hkGskCache {
     s8 unkB;           // 0x0B
 
     // Turns the cache to the swapped body order (inlined into the symmetric processCollision wrappers).
-#ifdef HK_SYMMETRIC_FLIP_BY_LANES
-    // BYTES: opt-in; the image swaps unkA/unkB first and one temporary serves both byte swaps.
+    // BYTES: the image swaps unkA/unkB first and one temporary serves both byte swaps.
     void flip() {
         s8 t = unkA;
         unkA = unkB;
@@ -35,25 +34,6 @@ struct hkGskCache {
             m_vertices[2] = id;
         }
     }
-#else
-    void flip() {
-        s8 t = unkB;
-        unkB = unkA;
-        unkA = t;
-        s8 dim = m_dimA;
-        m_dimA = m_dimB;
-        m_dimB = dim;
-        int last = m_dimA + m_dimB - 1;
-        u16 id = m_vertices[0];
-        m_vertices[0] = m_vertices[last];
-        m_vertices[last] = id;
-        if ((m_dimA & m_dimB) == 2) {
-            id = m_vertices[1];
-            m_vertices[1] = m_vertices[2];
-            m_vertices[2] = id;
-        }
-    }
-#endif
 
     // Fills the cache for a new pair (aTb: B in A's frame); a triangle as shape B gets its own setup (map names).
     void init(const hkConvexShape* shapeA, const hkConvexShape* shapeB, const hkTransform& aTb);

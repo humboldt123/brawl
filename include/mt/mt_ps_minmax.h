@@ -12,8 +12,13 @@ static inline float psMin(register float a, register float b) {
     register float diff, result;
     // clang-format off
     asm {
+#ifdef GR_COLL_LINE_MATERIAL_BYTE // Opt-in: selects in the difference register, like the copies in cm_controller_ai (gr_collision_body*.cpp).
+        ps_sub result, a, b
+        ps_sel result, result, b, a
+#else
         ps_sub diff, a, b
         ps_sel result, diff, b, a
+#endif
     }
     // clang-format on
     return result;
@@ -23,8 +28,13 @@ static inline float psMax(register float a, register float b) {
     register float diff, result;
     // clang-format off
     asm {
+#ifdef GR_COLL_LINE_MATERIAL_BYTE // Opt-in: selects in the difference register, like the copies in cm_controller_ai (gr_collision_body*.cpp).
+        ps_sub result, a, b
+        ps_sel result, result, a, b
+#else
         ps_sub diff, a, b
         ps_sel result, diff, a, b
+#endif
     }
     // clang-format on
     return result;

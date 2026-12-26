@@ -27,22 +27,129 @@ struct gmHideCharaData {
     u8 m_menuKind;
 };
 
-extern const char* lbl_8042B990[];
-extern const char* lbl_8042BC18[];
-extern const gmMovieData lbl_804069A0[];
 extern const char* lbl_8059CA80;
 extern const char* lbl_8059CA88[2];
-extern const gmHideCharaData lbl_80406968[14];
-extern const u32 lbl_8042BDC0[102];
-extern const u32 lbl_8042B858[];
-extern const srStageKind lbl_8042C0A0[12];
 
 // HYPOTHESIS: the background music that is tied to a stage: its id and the stage that has to be unlocked for it.
 struct gmStageBgmData {
     u32 m_bgmId;
     srStageKind m_stageKind;
 };
-extern const gmStageBgmData lbl_8042BF98[31];
+
+// The fighters that have to be unlocked, in the order of their hidden kind.
+const gmHideCharaData lbl_80406968[14] = {
+    { 0x00, 0x0B, 0x0A, 0x00 }, { 0x01, 0x13, 0x1D, 0x01 }, { 0x02, 0x09, 0x08, 0x02 }, { 0x03, 0x15, 0x0F, 0x03 },
+    { 0x04, 0x0A, 0x09, 0x04 }, { 0x05, 0x24, 0x1C, 0x05 }, { 0x06, 0x2A, 0x1A, 0x06 }, { 0x07, 0x26, 0x19, 0x07 },
+    { 0x08, 0x16, 0x10, 0x08 }, { 0x09, 0x14, 0x1E, 0x09 }, { 0x0A, 0x2B, 0x22, 0x0A }, { 0x0B, 0x27, 0x1F, 0x0B },
+    { 0x0C, 0x28, 0x20, 0x0C }, { 0x0D, 0x29, 0x21, 0x0D },
+};
+
+// The computer level that belongs to each menu level.
+u32 lbl_8042B858[9] = { 0, 15, 21, 31, 42, 48, 60, 75, 100 };
+
+// The file name part of every fighter.
+const char* lbl_8042B990[63] = {
+    "Mario", "Donkey", "Link", "Samus", "SZerosuit", "Yoshi",
+    "Kirby", "Fox", "Pikachu", "Luigi", "Captain", "Ness",
+    "Koopa", "Peach", "Zelda", "Sheik", "Iceclimber", "Popo",
+    "Nana", "Marth", "GameWatch", "Falco", "Ganon", "Wario",
+    "Metaknight", "Pit", "Pikmin", "Lucas", "Diddy", "PokeLizardon",
+    "Lizardon", "PokeZenigame", "Zenigame", "PokeFushigisou", "Fushigisou", "Dedede",
+    "Lucario", "Ike", "Robot", "Purin", "ToonLink", "Wolf",
+    "Snake", "Sonic", "GKoopa", "WarioMan", "ZakoRed", "ZakoBlue",
+    "ZakoYellow", "ZakoGreen", "MarioD", "BossPackun", "Rayquaza", "PorkyStatue",
+    "Porky", "HeadRobo", "Ridley", "Duon", "MetaRidley", "Taboo",
+    "MasterHand", "CrazyHand", "None",
+};
+
+// The file name part of every stage.
+const char* lbl_8042BC18[68] = {
+    "Battle", "BattleField", "Final", "Dolpic", "Mansion", "MarioPast",
+    "Kart", "Donkey", "Jungle", "Pirates", "Zelda2", "Norfair",
+    "Orpheon", "Crayon", "Halberd", "TestHalberd_00", "TestHalberd_01", "TestHalberd_02",
+    "Karby2", "Starfox", "Stadium", "Tengan", "Fzero", "Ice",
+    "Gw", "Emblem", "TestEmblem_00", "TestEmblem_01", "Madein", "Earth",
+    "Palutena", "Famicom", "Newpork", "Village", "Metalgear", "Greenhill",
+    "Pictchat", "Plankton", "ConfigTest", "Viewer", "Result", "DxShrine",
+    "DxYorster", "DxGarden", "DxOnett", "DxGreens", "DxPStadium", "DxRCruise",
+    "DxCorneria", "DxBigBlue", "DxZebes", "Oldin", "Homerun", "Edit",
+    "Heal", "OnlineTraining", "TargetBreak", "CharaRoll", "General", "Adventure",
+    "Adventure0", "Adventure2", "AdvMeleeTest", "AdvMelee", "BattleS", "BattleFieldS",
+    "Max", NULL,
+};
+
+// HYPOTHESIS: not used by any function; four bytes per record.
+u8 lbl_8042BD28[26][4] = {
+    { 6, 2, 5, 4 }, { 5, 2, 3, 4 }, { 4, 1, 2, 3 }, { 4, 1, 2, 3 }, { 6, 3, 2, 4 },
+    { 4, 1, 2, 0 }, { 5, 1, 2, 0 }, { 4, 3, 2, 0 }, { 5, 0, 3, 4 }, { 5, 1, 0, 2 }, { 4, 1, 2, 3 },
+    { 4, 0, 2, 3 }, { 5, 0, 3, 4 }, { 4, 1, 2, 3 }, { 4, 3, 0, 1 }, { 5, 1, 2, 3 }, { 5, 0, 4, 3 },
+    { 6, 1, 2, 0 }, { 5, 1, 2, 3 }, { 5, 1, 2, 3 }, { 4, 1, 2, 3 }, { 5, 1, 2, 0 }, { 5, 1, 2, 3 },
+    { 5, 1, 2, 3 }, { 4, 1, 2, 3 }, { 5, 1, 2, 3 },
+};
+
+// The movies: five without a hidden-movie id, then the scenes of the adventure mode in story order.
+const gmMovieData lbl_804069A0[121] = {
+    { 0x74, "HowtoPlay" }, { 0x74, "2006_E3" }, { 0x74, "Conference" }, { 0x74, "SnakeMovie" }, { 0x74, "SonicMovie" },
+    { 0x00, "01-00" }, { 0x01, "01-01M" }, { 0x02, "01-01K" }, { 0x03, "02-00" }, { 0x04, "03-00" },
+    { 0x05, "03-01" }, { 0x06, "03-02P" }, { 0x07, "03-02Z" }, { 0x08, "04-00" }, { 0x09, "04-01" },
+    { 0x0A, "04-02" }, { 0x0B, "04-03" }, { 0x0C, "05-00P" }, { 0x0D, "05-00Z" }, { 0x0E, "05-01P" },
+    { 0x0F, "05-01Z" }, { 0x10, "06-00" }, { 0x11, "06-01" }, { 0x12, "07-00" }, { 0x13, "08-00" },
+    { 0x14, "08-01" }, { 0x15, "08-02" }, { 0x16, "09-00" }, { 0x17, "09-01" }, { 0x18, "09-02" },
+    { 0x19, "09-03" }, { 0x1A, "10-00" }, { 0x1B, "10-01" }, { 0x1C, "10-02" }, { 0x1D, "10-03" },
+    { 0x1E, "11-00P" }, { 0x1F, "11-00Z" }, { 0x20, "12-00" }, { 0x21, "12-01" }, { 0x22, "12-02" },
+    { 0x23, "13-00" }, { 0x24, "14-00" }, { 0x25, "14-01" }, { 0x26, "14-02" }, { 0x27, "15-00P" },
+    { 0x28, "15-00Z" }, { 0x29, "16-00P" }, { 0x2A, "16-00Z" }, { 0x2B, "16-01P" }, { 0x2C, "16-01Z" },
+    { 0x2D, "16-02M" }, { 0x2E, "16-02L" }, { 0x2F, "16-03" }, { 0x30, "16-04" }, { 0x31, "17-00" },
+    { 0x32, "18-00" }, { 0x33, "18-01" }, { 0x34, "18-02" }, { 0x35, "19-00P" }, { 0x36, "19-00Z" },
+    { 0x37, "20-00" }, { 0x38, "20-01P" }, { 0x39, "20-01Z" }, { 0x3A, "21-00" }, { 0x3B, "22-00" },
+    { 0x3C, "23-00F" }, { 0x3D, "23-00L" }, { 0x3E, "23-01" }, { 0x3F, "24-00" }, { 0x40, "24-01" },
+    { 0x41, "24-02" }, { 0x42, "25-00" }, { 0x43, "25-01" }, { 0x44, "26-00" }, { 0x45, "26-01" },
+    { 0x46, "27-00" }, { 0x47, "27-01" }, { 0x48, "27-02" }, { 0x49, "28-00" }, { 0x4A, "28-01" },
+    { 0x4B, "28-02" }, { 0x4C, "28-03" }, { 0x4D, "29-00" }, { 0x4E, "30-00" }, { 0x4F, "30-01" },
+    { 0x50, "31-00" }, { 0x51, "31-01" }, { 0x52, "31-02M" }, { 0x53, "31-02L" }, { 0x54, "31-03" },
+    { 0x55, "32-00" }, { 0x56, "33-00" }, { 0x57, "33-01" }, { 0x58, "33-02" }, { 0x59, "33-03" },
+    { 0x5A, "34-00" }, { 0x5B, "34-01" }, { 0x5C, "35-00" }, { 0x5D, "35-01" }, { 0x5E, "36-00" },
+    { 0x5F, "36-01" }, { 0x60, "37-00" }, { 0x61, "37-01" }, { 0x62, "37-02" }, { 0x63, "37-03" },
+    { 0x64, "38-00" }, { 0x65, "39-00" }, { 0x66, "39-01" }, { 0x67, "39-02" }, { 0x68, "40-00" },
+    { 0x69, "40-01" }, { 0x6A, "40-02" }, { 0x6B, "41-00" }, { 0x6C, "41-01" }, { 0x6D, "41-02S" },
+    { 0x6E, "41-03S" }, { 0x6F, "42-00" }, { 0x70, "43-00" }, { 0x71, "12-00HT" }, { 0x72, "22-00HP" },
+    { 0x73, "27-02HW" },
+};
+
+// The ids of the songs on the trophy CDs; the last 54 are tied to a condition.
+u32 lbl_8042BDC0[102] = {
+    0x2717, 0x271B, 0x2721, 0x2723, 0x2728, 0x272E, 0x2733, 0x2744, 0x2745, 0x2747, 0x274D, 0x2754,
+    0x275D, 0x2762, 0x2764, 0x276A, 0x276D, 0x277B, 0x2781, 0x2784, 0x2788, 0x278D, 0x278F, 0x2796,
+    0x2798, 0x279D, 0x27A5, 0x27A6, 0x27B5, 0x27C0, 0x27CE, 0x27D6, 0x27D9, 0x27DA, 0x27DB, 0x27DC,
+    0x27DD, 0x27E1, 0x27EB, 0x27EC, 0x27EF, 0x2802, 0x280D, 0x2811, 0x2817, 0x281A, 0x281C, 0x281D,
+    0x2719, 0x27CD, 0x273E, 0x2740, 0x27C4, 0x27D0, 0x2777, 0x2776, 0x27F8, 0x27FB, 0x27FC, 0x27C6,
+    0x2804, 0x2808, 0x2818, 0x281B, 0x2716, 0x2722, 0x2735, 0x2737, 0x2739, 0x273C, 0x2748, 0x274F,
+    0x2757, 0x2758, 0x275E, 0x2761, 0x276B, 0x276F, 0x2770, 0x277A, 0x277C, 0x278C, 0x278E, 0x27A0,
+    0x27C7, 0x27CB, 0x27DE, 0x27E6, 0x27ED, 0x27FD, 0x27FF, 0x280B, 0x2810, 0x2815, 0x26FB, 0x270A,
+    0x2707, 0x2713, 0x2825, 0x2822, 0x282C, 0x282D,
+};
+
+// The stage that has to be unlocked for the songs 0x30 to 0x3F of lbl_8042BDC0.
+srStageKind lbl_8042BF58[16] = {
+    Stages::LuigiMansion, Stages::LuigiMansion, Stages::PirateShip, Stages::PirateShip,
+    Stages::MarioBros, Stages::MarioBros, Stages::SpearPillar, Stages::SpearPillar,
+    Stages::GreenHillZone, Stages::GreenHillZone, Stages::GreenHillZone, Stages::FlatZone2,
+    Stages::GreenGreens, Stages::PokemonStadium, Stages::JungleJapes, Stages::BigBlue,
+};
+
+gmStageBgmData lbl_8042BF98[31] = {
+    { 0x271C, Stages::LuigiMansion }, { 0x2718, Stages::LuigiMansion }, { 0x27CC, Stages::LuigiMansion },
+    { 0x272C, Stages::_75m }, { 0x272B, Stages::_75m }, { 0x2731, Stages::_75m },
+    { 0x2741, Stages::PirateShip }, { 0x2742, Stages::PirateShip }, { 0x273F, Stages::PirateShip },
+    { 0x273D, Stages::PirateShip }, { 0x2773, Stages::SpearPillar }, { 0x2775, Stages::SpearPillar },
+    { 0x2774, Stages::SpearPillar }, { 0x2724, Stages::MarioBros }, { 0x27C3, Stages::MarioBros },
+    { 0x27CF, Stages::MarioBros }, { 0x27F2, Stages::GreenHillZone }, { 0x27F5, Stages::GreenHillZone },
+    { 0x27F3, Stages::GreenHillZone }, { 0x27F4, Stages::GreenHillZone }, { 0x27F7, Stages::GreenHillZone },
+    { 0x27F9, Stages::GreenHillZone }, { 0x27FA, Stages::GreenHillZone }, { 0x27FE, Stages::GreenHillZone },
+    { 0x27D4, Stages::FlatZone2 }, { 0x280C, Stages::FlatZone2 }, { 0x2801, Stages::JungleJapes },
+    { 0x2805, Stages::GreenGreens }, { 0x2807, Stages::PokemonStadium }, { 0x280E, Stages::PokemonStadium },
+    { 0x2809, Stages::BigBlue },
+};
 
 // The record sections hold bit sets; GameGlobal hands out their words (names from the sora map).
 // HYPOTHESIS: the return types are word pointers because the callers index them by 32-bit word.
@@ -210,6 +317,13 @@ void gmInitChKindUseEnableAll() {
     bits[1] = 0;
 }
 
+// The stages that have to be unlocked, in the order of their hidden kind.
+srStageKind lbl_8042C0A0[12] = {
+    Stages::LuigiMansion, Stages::_75m, Stages::PirateShip, Stages::SpearPillar,
+    Stages::MarioBros, Stages::Hanenbow, Stages::GreenHillZone, Stages::FlatZone2,
+    Stages::JungleJapes, Stages::GreenGreens, Stages::PokemonStadium, Stages::BigBlue,
+};
+
 // A stage in the table of lockable stages owns the bit of its table index in the stage bit set.
 // A stage that is not in the table is always available.
 bool gmCheckSrStageKind(srStageKind stage) {
@@ -260,7 +374,8 @@ bool gmCheckBGMIDUseEnable(u32 bgmId) {
     }
     for (int i = 0; i < 31; i++) {
         if (bgmId == lbl_8042BF98[i].m_bgmId) {
-            if (!gmCheckSrStageKind(lbl_8042BF98[i].m_stageKind)) {
+            srStageKind stage = lbl_8042BF98[i].m_stageKind;
+            if (!gmCheckSrStageKind(stage)) {
                 return false;
             }
         }
@@ -311,17 +426,21 @@ u32 gmCountBGMOpend() {
 
 void gmInitPlayerDataDefault(gmPlayerInitData* player, int playerNo) {
     memset(player, 0, sizeof(gmPlayerInitData));
+    // MATCH-ONLY: the statement order, and the name index that is set a second time at the end.
     player->m_characterKind = Character_SelectNone;
     player->m_state = 3;
     player->m_nameIndex = 0x78;
-    player->m_playerId = 0;
     player->m_name[0] = 0;
     player->m_teamNo = 0;
     player->m_colorFileNo = 0;
     player->m_colorNo = 0;
     player->m_0xA = 0;
+    player->m_0x1B_3 = false;
     player->m_0x20 = 0;
     player->m_0x9 = 0;
+    player->m_isSpycloak = false;
+    player->m_isStamina = false;
+    player->m_isRabbitCap = false;
     player->m_0x50 = 0.0f;
     player->m_0x54 = 1.0f;
     player->m_0x58 = 0.0f;
@@ -332,20 +451,18 @@ void gmInitPlayerDataDefault(gmPlayerInitData* player, int playerNo) {
     player->m_0x3C = 0;
     player->m_gravity = 1.0f;
     player->m_isMetal = false;
-    player->m_0x1B_3 = false;
-    player->m_isSpycloak = false;
-    player->m_0x1B_6 = false;
-    player->m_isStamina = false;
-    player->m_isRabbitCap = false;
     player->m_isFlower = false;
     player->m_isCurry = false;
     player->m_isReflector = false;
     player->m_isRebirthXlu = true;
+    player->m_0x1B_6 = false;
     player->m_0x3F = playerNo;
     player->m_cpuType = 0;
     player->m_cpuRank = 100;
+    player->m_playerId = 0;
     player->m_startPointIdx = 0;
     player->m_controllerNo = 0;
+    player->m_nameIndex = 0x78;
 }
 
 // HYPOTHESIS: the defaults of one match: 2 minute time limit, four players, all items on, medium item frequency.
@@ -571,12 +688,8 @@ u32 gmGetOnlineVsMeleeTotalCount() {
 // ---- gmlib 0x80050BB0-0x80051F28 ----
 
 // gm_common_b: gmlib melee item switch lookup, trophy coin counters, collection rarity bits and the trophy, sticker and
-// CD lotteries (0x80050BB0-0x80051F28 of main.dol). The tables that are read here are in the data of gm_common.cpp:
-// lbl_8042B858 is a larger data block of which the song ids start at word 0x15A, the hidden-song stage keys at 0x1C0 and
-// the stage list at 0x212 (the offsets are what the original code adds to that base).
+// CD lotteries (0x80050BB0-0x80051F28 of main.dol). The tables that are read here are at the start of this file.
 
-extern const u32 lbl_8042B858[];
-extern const int lbl_8042BF58[];
 
 // Stand-ins for main.dol functions of the neighbouring gm_common clusters.
 // gmdatacollection::gmLotFigureToCollection(rare bit set): picks a figure id (HYPOTHESIS: parameter and return type).
@@ -593,202 +706,15 @@ enum ItemSwitchTable {
     ItemSwitchTable_Assist = 2,
 };
 
-// MATCH-ONLY: gmItSwitch has byte alignment in the shared header, so passing it by value copies it byte by byte. The
-// original copies four words; this word view of it (same 0x10 bytes) reproduces that.
-struct gmItSwitchWords {
-    u64 m_item;
-    u32 m_pokemon;
-    u32 m_assist;
-    gmItSwitchWords(const gmItSwitchWords& other) : m_item(other.m_item), m_pokemon(other.m_pokemon), m_assist(other.m_assist) {
-    }
-};
-
-// Whether the item may appear in a match with the given item switch (gmItSwitch). Items that have no switch bit are always allowed.
-bool gmCheckItemSwitch(gmItSwitchWords itemSwitch, itKind kind) {
-    int bit = -1;
-    int table;
-    switch (kind) {
-    case Item_AssistTrophy: bit = 1; table = ItemSwitchTable_Item; break; // m_assistTrophy
-    case Item_FranklinBadge: bit = 47; table = ItemSwitchTable_Item; break; // m_franklinBadge
-    case Item_BananaPeel: bit = 41; table = ItemSwitchTable_Item; break; // m_bananaPeel
-    case Item_Barrel: bit = 3; table = ItemSwitchTable_Item; break; // m_containers
-    case Item_BeamSword: bit = 19; table = ItemSwitchTable_Item; break; // m_beamSword
-    case Item_Bill: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_BobOmb: bit = 30; table = ItemSwitchTable_Item; break; // m_bobOmb
-    case Item_Crate: bit = 3; table = ItemSwitchTable_Item; break; // m_containers
-    case Item_Bumper: bit = 42; table = ItemSwitchTable_Item; break; // m_bumper
-    case Item_Capsule: bit = 3; table = ItemSwitchTable_Item; break; // m_containers
-    case Item_RollingCrate: bit = 3; table = ItemSwitchTable_Item; break; // m_containers
-    case Item_CD: bit = 51; table = ItemSwitchTable_Item; break; // m_cd
-    case Item_GooeyBomb: bit = 32; table = ItemSwitchTable_Item; break; // m_gooeyBomb
-    case Item_CrackerLauncher: bit = 29; table = ItemSwitchTable_Item; break; // m_crackerLauncher
-    case Item_CrackerLauncher_Shot: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_Coin: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_SuperspicyCurry: bit = 16; table = ItemSwitchTable_Item; break; // m_superspicyCurry
-    case Item_SuperspicyCurry_Shot: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_DekuNut: bit = 34; table = ItemSwitchTable_Item; break; // m_dekuNut
-    case Item_MrSaturn: bit = 39; table = ItemSwitchTable_Item; break; // m_mrSaturn
-    case Item_Dragoon_Part: bit = 9; table = ItemSwitchTable_Item; break; // m_dragoonParts
-    case Item_Dragoon_Set: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_Dragoon_Sight: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_Trophy: bit = 50; table = ItemSwitchTable_Item; break; // m_trophy
-    case Item_FireFlower: bit = 28; table = ItemSwitchTable_Item; break; // m_fireFlower
-    case Item_FireFlower_Shot: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_Freezie: bit = 35; table = ItemSwitchTable_Item; break; // m_freezie
-    case Item_GoldenHammer: bit = 25; table = ItemSwitchTable_Item; break; // m_goldenHammer
-    case Item_GreenShell: bit = 40; table = ItemSwitchTable_Item; break; // m_greenShell
-    case Item_Hammer: bit = 24; table = ItemSwitchTable_Item; break; // m_hammer
-    case Item_Hammer_Head: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_Fan: bit = 21; table = ItemSwitchTable_Item; break; // m_fan
-    case Item_HeartContainer: bit = 8; table = ItemSwitchTable_Item; break; // m_heartContainer
-    case Item_HomeRunBat: bit = 20; table = ItemSwitchTable_Item; break; // m_homeRunBat
-    case Item_PartyBall: bit = 3; table = ItemSwitchTable_Item; break; // m_containers
-    case Item_Manaphy_Heart: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_MaximTomato: bit = 7; table = ItemSwitchTable_Item; break; // m_maximTomato
-    case Item_PoisonMushroom: bit = 11; table = ItemSwitchTable_Item; break; // m_poisonMushroom
-    case Item_SuperMushroom: bit = 10; table = ItemSwitchTable_Item; break; // m_superMushroom
-    case Item_MetalBox: bit = 14; table = ItemSwitchTable_Item; break; // m_metalBox
-    case Item_Hothead: bit = 38; table = ItemSwitchTable_Item; break; // m_hothead
-    case Item_Pitfall: bit = 37; table = ItemSwitchTable_Item; break; // m_pitfall
-    case Item_PokeBall: bit = 2; table = ItemSwitchTable_Item; break; // m_pokeBall
-    case Item_BlastBox: bit = 4; table = ItemSwitchTable_Item; break; // m_blastBox
-    case Item_RayGun: bit = 27; table = ItemSwitchTable_Item; break; // m_rayGun
-    case Item_RayGun_Shot: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_LipStick: bit = 22; table = ItemSwitchTable_Item; break; // m_lipStick
-    case Item_LipStick_Flower: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_LipStick_Shot: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_Sandbag: bit = 5; table = ItemSwitchTable_Item; break; // m_sandBag
-    case Item_ScrewAttack: bit = 48; table = ItemSwitchTable_Item; break; // m_screwAttack
-    case Item_Sticker: bit = 49; table = ItemSwitchTable_Item; break; // m_sticker
-    case Item_MotionSensorBomb: bit = 31; table = ItemSwitchTable_Item; break; // m_motionSensorBomb
-    case Item_Timer: bit = 17; table = ItemSwitchTable_Item; break; // m_timer
-    case Item_SmartBomb: bit = 33; table = ItemSwitchTable_Item; break; // m_smartBomb
-    case Item_SmashBall: bit = 0; table = ItemSwitchTable_Item; break; // m_smashBall
-    case Item_SmokeBall: bit = 36; table = ItemSwitchTable_Item; break; // m_smokeBall
-    case Item_Spring: bit = 43; table = ItemSwitchTable_Item; break; // m_spring
-    case Item_StarRod: bit = 23; table = ItemSwitchTable_Item; break; // m_starRod
-    case Item_StarRod_Shot: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_SoccerBall: bit = 45; table = ItemSwitchTable_Item; break; // m_soccerBall
-    case Item_SuperScope: bit = 26; table = ItemSwitchTable_Item; break; // m_superScope
-    case Item_SuperScope_Shot: bit = -1; table = ItemSwitchTable_Item; break; // no switch bit
-    case Item_Star: bit = 13; table = ItemSwitchTable_Item; break; // m_starman
-    case Item_Food: bit = 6; table = ItemSwitchTable_Item; break; // m_food
-    case Item_TeamHealer: bit = 46; table = ItemSwitchTable_Item; break; // m_teamHealer
-    case Item_Lightning: bit = 18; table = ItemSwitchTable_Item; break; // m_lightning
-    case Item_Unira: bit = 44; table = ItemSwitchTable_Item; break; // m_unira
-    case Item_BunnyHood: bit = 15; table = ItemSwitchTable_Item; break; // m_bunnyHood
-    case Item_WarpStar: bit = 12; table = ItemSwitchTable_Item; break; // m_warpStar
-    case Item_Stage_Vegetable: bit = 6; table = ItemSwitchTable_Item; break; // m_food
-    case Item_DiddyKong_Peanut_Seed: bit = 6; table = ItemSwitchTable_Item; break; // m_food
-    case Item_Pokemon_Torchic: bit = 0; table = ItemSwitchTable_Pokemon; break; // m_torchic
-    case Item_Pokemon_Celebi: bit = 1; table = ItemSwitchTable_Pokemon; break; // m_celebi
-    case Item_Pokemon_Chikorita: bit = 2; table = ItemSwitchTable_Pokemon; break; // m_chikorita
-    case Item_Pokemon_Chikorita_Shot: bit = -1; table = ItemSwitchTable_Pokemon; break; // no switch bit
-    case Item_Pokemon_Entei: bit = 3; table = ItemSwitchTable_Pokemon; break; // m_entei
-    case Item_Pokemon_Moltres: bit = 4; table = ItemSwitchTable_Pokemon; break; // m_moltres
-    case Item_Pokemon_Munchlax: bit = 5; table = ItemSwitchTable_Pokemon; break; // m_munchlax
-    case Item_Pokemon_Deoxys: bit = 6; table = ItemSwitchTable_Pokemon; break; // m_deoxys
-    case Item_Pokemon_Groudon: bit = 7; table = ItemSwitchTable_Pokemon; break; // m_groudon
-    case Item_Pokemon_Gulpin: bit = 8; table = ItemSwitchTable_Pokemon; break; // m_gulpin
-    case Item_Pokemon_Staryu: bit = 9; table = ItemSwitchTable_Pokemon; break; // m_staryu
-    case Item_Pokemon_Staryu_Shot: bit = -1; table = ItemSwitchTable_Pokemon; break; // no switch bit
-    case Item_Pokemon_HoOh: bit = 10; table = ItemSwitchTable_Pokemon; break; // m_hoOh
-    case Item_Pokemon_HoOh_Shot: bit = -1; table = ItemSwitchTable_Pokemon; break; // no switch bit
-    case Item_Pokemon_Jirachi: bit = 11; table = ItemSwitchTable_Pokemon; break; // m_jirachi
-    case Item_Pokemon_Snorlax: bit = 12; table = ItemSwitchTable_Pokemon; break; // m_snorlax
-    case Item_Pokemon_Bellossom: bit = 13; table = ItemSwitchTable_Pokemon; break; // m_bellosom
-    case Item_Pokemon_Kyogre: bit = 14; table = ItemSwitchTable_Pokemon; break; // m_kyogre
-    case Item_Pokemon_Kyogre_Shot: bit = -1; table = ItemSwitchTable_Pokemon; break; // no switch bit
-    case Item_Pokemon_LatiasLatios: bit = 15; table = ItemSwitchTable_Pokemon; break; // m_latiasLatios
-    case Item_Pokemon_Lugia: bit = 16; table = ItemSwitchTable_Pokemon; break; // m_lugia
-    case Item_Pokemon_Lugia_Shot: bit = -1; table = ItemSwitchTable_Pokemon; break; // no switch bit
-    case Item_Pokemon_Manaphy: bit = 17; table = ItemSwitchTable_Pokemon; break; // m_manaphy
-    case Item_Pokemon_Weavile: bit = 18; table = ItemSwitchTable_Pokemon; break; // m_weavile
-    case Item_Pokemon_Electrode: bit = 19; table = ItemSwitchTable_Pokemon; break; // m_electrode
-    case Item_Pokemon_Metagross: bit = 20; table = ItemSwitchTable_Pokemon; break; // m_metagross
-    case Item_Pokemon_Mew: bit = 21; table = ItemSwitchTable_Pokemon; break; // m_mew
-    case Item_Pokemon_Meowth: bit = 22; table = ItemSwitchTable_Pokemon; break; // m_meowth
-    case Item_Pokemon_Meowth_Shot: bit = -1; table = ItemSwitchTable_Pokemon; break; // no switch bit
-    case Item_Pokemon_Piplup: bit = 23; table = ItemSwitchTable_Pokemon; break; // m_piplup
-    case Item_Pokemon_Togepi: bit = 24; table = ItemSwitchTable_Pokemon; break; // m_togepi
-    case Item_Pokemon_Goldeen: bit = 25; table = ItemSwitchTable_Pokemon; break; // m_goldeen
-    case Item_Pokemon_Gardevoir: bit = 26; table = ItemSwitchTable_Pokemon; break; // m_gardevoir
-    case Item_Pokemon_Wobbuffet: bit = 27; table = ItemSwitchTable_Pokemon; break; // m_wobuffet
-    case Item_Pokemon_Suicune: bit = 28; table = ItemSwitchTable_Pokemon; break; // m_suicune
-    case Item_Pokemon_Bonsly: bit = 29; table = ItemSwitchTable_Pokemon; break; // m_bonsly
-    case Item_Assist_Andross: bit = 0; table = ItemSwitchTable_Assist; break; // m_andross
-    case Item_Assist_Andross_Shot: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Barbara: bit = 1; table = ItemSwitchTable_Assist; break; // m_barbara
-    case Item_Assist_GrayFox: bit = 2; table = ItemSwitchTable_Assist; break; // m_grayFox
-    case Item_Assist_RayMKII: bit = 3; table = ItemSwitchTable_Assist; break; // m_rayMKII
-    case Item_Assist_RayMKII_Bomb: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_RayMKII_Gun: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_SamuraiGoroh: bit = 4; table = ItemSwitchTable_Assist; break; // m_samuraiGoroh
-    case Item_Assist_Devil: bit = 5; table = ItemSwitchTable_Assist; break; // m_devil
-    case Item_Assist_Excitebike: bit = 6; table = ItemSwitchTable_Assist; break; // m_excitebike
-    case Item_Assist_Jeff: bit = 7; table = ItemSwitchTable_Assist; break; // m_jeff
-    case Item_Assist_Jeff_PencilBullet: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Jeff_PencilRocket: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Lakitu: bit = 8; table = ItemSwitchTable_Assist; break; // m_lakitu
-    case Item_Assist_KnuckleJoe: bit = 9; table = ItemSwitchTable_Assist; break; // m_knuckleJoe
-    case Item_Assist_KnuckleJoe_Shot: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_HammerBro: bit = 10; table = ItemSwitchTable_Assist; break; // m_hammerBro
-    case Item_Assist_HammerBro_Hammer: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Helirin: bit = 11; table = ItemSwitchTable_Assist; break; // m_helirin
-    case Item_Assist_KatAna: bit = 12; table = ItemSwitchTable_Assist; break; // m_katAna
-    case Item_Assist_KatAna_Ana: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_JillDozer: bit = 13; table = ItemSwitchTable_Assist; break; // m_jillDozer
-    case Item_Assist_Lyn: bit = 14; table = ItemSwitchTable_Assist; break; // m_lyn
-    case Item_Assist_LittleMac: bit = 15; table = ItemSwitchTable_Assist; break; // m_littleMac
-    case Item_Assist_Metroid: bit = 16; table = ItemSwitchTable_Assist; break; // m_metroid
-    case Item_Assist_Nintendog: bit = 17; table = ItemSwitchTable_Assist; break; // m_nintendog
-    case Item_Assist_Nintendog_Full: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_MrResetti: bit = 18; table = ItemSwitchTable_Assist; break; // m_mrResetti
-    case Item_Assist_Isaac: bit = 19; table = ItemSwitchTable_Assist; break; // m_isaac
-    case Item_Assist_Isaac_Shot: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Saki: bit = 20; table = ItemSwitchTable_Assist; break; // m_saki
-    case Item_Assist_Saki_Shot1: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Saki_Shot2: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Shadow: bit = 21; table = ItemSwitchTable_Assist; break; // m_shadow
-    case Item_Assist_War_Infantry: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_War_Infantry_Shot: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Starfy: bit = 22; table = ItemSwitchTable_Assist; break; // m_starfy
-    case Item_Assist_War_Tank: bit = 23; table = ItemSwitchTable_Assist; break; // m_infantryTank
-    case Item_Assist_War_Tank_Shot: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Tingle: bit = 24; table = ItemSwitchTable_Assist; break; // m_tingle
-    case Item_Assist_Lakitu_Spiny: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    case Item_Assist_Waluigi: bit = 25; table = ItemSwitchTable_Assist; break; // m_waluigi
-    case Item_Assist_DrWright: bit = 26; table = ItemSwitchTable_Assist; break; // m_drWright
-    case Item_Assist_DrWright_Building: bit = -1; table = ItemSwitchTable_Assist; break; // no switch bit
-    }
-    bool enabled = true;
-    if (bit != -1) {
-        u32 value = 0;
-        switch (table) {
-        case ItemSwitchTable_Item:
-            if (bit < 32) {
-                value = static_cast<u32>(itemSwitch.m_item);
-            } else {
-                value = static_cast<u32>(itemSwitch.m_item >> 32);
-                bit -= 32;
-            }
-            break;
-        case ItemSwitchTable_Pokemon:
-            value = itemSwitch.m_pokemon;
-            break;
-        case ItemSwitchTable_Assist:
-            value = itemSwitch.m_assist;
-            break;
-        }
-        enabled = (value & (1 << bit)) != 0;
-    }
-    return enabled;
-}
-
 // gmCheckGlobalItemSwitch: whether the item may appear in the match that is being set up (the item switch of the melee
 // settings).
 extern "C" bool fn_8005136C(itKind kind) {
-    return gmCheckItemSwitch(*reinterpret_cast<gmItSwitchWords*>(&g_GameGlobal->m_modeMelee->m_meleeInitData.m_itSwitch), kind);
+    const gmItSwitch& global = g_GameGlobal->m_modeMelee->m_meleeInitData.m_itSwitch;
+    gmItSwitch itSwitch;
+    itSwitch.m_item.m_mask = global.m_item.m_mask;
+    itSwitch.m_pokemon.m_mask = global.m_pokemon.m_mask;
+    itSwitch.m_assist.m_mask = global.m_assist.m_mask;
+    return itSwitch.gmCheckItemSwitch(kind);
 }
 
 // The figure coin balance of the record (HYPOTHESIS: the coins of the coin shooter).
@@ -923,33 +849,36 @@ static inline bool gmTestFlagBit(const u32* flags, int bit) {
 u32 gmLotCD() {
     int allIds[102];
     int freeIds[102];
-    int freeCount = 0;
     int allCount = 0;
+    int freeCount = 0;
     int* freeNext = freeIds;
     int* allNext = allIds;
-    int i;
     int j;
-    for (i = 0; i <= 0x2F; i++) {
+    for (int i = 0; i <= 0x2F; i++) {
         if (!gmTestFlagBit(reinterpret_cast<u32*>(g_GameGlobal->getBGMAppFlag()), i * 2)) {
-            *freeNext++ = lbl_8042B858[0x15A + i];
+            *freeNext++ = lbl_8042BDC0[i];
             freeCount++;
         }
-        *allNext++ = lbl_8042B858[0x15A + i];
+        *allNext++ = lbl_8042BDC0[i];
         allCount++;
     }
-    for (i = 0x30; i <= 0x3F; i++) {
+    for (int i = 0x30; i <= 0x3F; i++) {
+        srStageKind key = lbl_8042BF58[i - 0x30];
         u32 available = 1;
-        for (j = 0; j < 12; j++) {
-            if (static_cast<int>(lbl_8042B858[0x1C0 + i - 0x30]) == static_cast<int>(lbl_8042B858[0x212 + j])) {
+        const srStageKind* stage = lbl_8042C0A0;
+        for (j = 0; j < 12; stage++, j++) {
+            if (key == *stage) {
                 available = gmTestFlagBit(g_GameGlobal->getStageAppFlag(), j);
                 break;
             }
         }
         if (available == 1) {
             if (!gmTestFlagBit(reinterpret_cast<u32*>(g_GameGlobal->getBGMAppFlag()), i * 2)) {
-                freeIds[freeCount++] = lbl_8042B858[0x15A + i];
+                freeIds[freeCount] = lbl_8042BDC0[i];
+                freeCount++;
             }
-            allIds[allCount++] = lbl_8042B858[0x15A + i];
+            allIds[allCount] = lbl_8042BDC0[i];
+            allCount++;
         }
     }
     if (freeCount != 0) {
@@ -963,25 +892,24 @@ u32 gmLotCD() {
 extern "C" bool fn_80051A6C() {
     int i;
     int j;
-    int bit = 0;
-    u32 available;
-    for (i = 0; i <= 0x2F; i++, bit += 2) {
+    int bit;
+    for (i = 0, bit = 0; i <= 0x2F; i++, bit += 2) {
         if (!gmTestFlagBit(reinterpret_cast<u32*>(g_GameGlobal->getBGMAppFlag()), bit)) {
             return false;
         }
     }
-    bit = 0x60;
-    for (i = 0x30; i <= 0x3F; i++, bit += 2) {
-        available = 1;
+    for (i = 0x30; i <= 0x3F; i++) {
+        srStageKind key = lbl_8042BF58[i - 0x30];
+        u32 available = 1;
         const srStageKind* stage = lbl_8042C0A0;
-        for (j = 0; j < 12; j++, stage++) {
-            if (lbl_8042BF58[i - 0x30] == *stage) {
+        for (j = 0; j < 12; stage++, j++) {
+            if (key == *stage) {
                 available = gmTestFlagBit(g_GameGlobal->getStageAppFlag(), j);
                 break;
             }
         }
         if (available == 1) {
-            if (!gmTestFlagBit(reinterpret_cast<u32*>(g_GameGlobal->getBGMAppFlag()), bit)) {
+            if (!gmTestFlagBit(reinterpret_cast<u32*>(g_GameGlobal->getBGMAppFlag()), i * 2)) {
                 return false;
             }
         }
@@ -1553,8 +1481,7 @@ void gmRuleResetForNet() {
 
 // Callees owned by other clusters of this temporarily split unit.
 // HYPOTHESIS: signatures come from the register use at the call sites; the names are from the sora map.
-// gmResultInfo::gmAddDiagramResultChara()
-extern "C" void fn_80055058(gmResultInfo* result);
+void gmAddDiagramResultChara(gmResultInfo* result);
 // gmResultInfo::gmAddDiagramResultName()
 extern "C" void fn_800551C8(gmResultInfo* result);
 // GameGlobal::getVsModeAutoHandiPlayerVal(int player, u8 ?): pointer to the player's auto handicap value
@@ -1847,7 +1774,7 @@ void gmMeleeDest(bool isStamina, bool isOnline) {
                 u8* stagePlayCount = g_GameGlobal->getGlobalRecordGetStagePlayCountDatap(result->m_stageKind);
                 *stagePlayCount = *stagePlayCount <= 0xFE ? *stagePlayCount + 1 : 0xFF;
                 if (gmCmpCurrentSequence("sqVsMelee") == 0) {
-                    fn_80055058(result);
+                    gmAddDiagramResultChara(result);
                     fn_800551C8(result);
                 }
             }
@@ -2296,7 +2223,8 @@ extern "C" void fn_800551C8(gmResultInfo* result) {
             }
             addSaturated16(&name->m_fallTotal, other->m_playerBeatCounts[i]);
         }
-        u32 seconds = (u32)result->m_framesElapsed / 60;
+        // MATCH-ONLY: the comma gives the seconds the register of the original.
+        u32 seconds = (0, (u32)result->m_framesElapsed / 60);
         u8 charaIndex = exchangeGmCharacterKindToMuCharKind__6muMenuFiii(player->m_characterKind);
         u32* playTime = &name->m_charPlayTime[charaIndex];
         addSaturated32(playTime, seconds, 359999999);
@@ -2918,6 +2846,7 @@ int gmGetSealMaxCount() {
 gfFileIOHandle g_gmDataCollectionFileHandle;
 
 
+// Whether the item may appear in a match with this item switch. Items that have no switch bit are always allowed.
 bool gmItSwitch::gmCheckItemSwitch(itKind kind) {
     int bit = -1;
     int table;
@@ -3102,7 +3031,6 @@ bool gmItSwitch::gmCheckItemSwitch(itKind kind) {
 // TODO: clean up, give variables real names
 namespace jj_800557F8 {
 extern "C" void* getGlobalRecordGameDatap__10GameGlobalFv(void*);
-extern void* g_GameGlobal;
 
 // TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
 extern "C" s32 fn_800557F8(s32 arg0, s32 arg1, s32 arg2) {
@@ -3599,60 +3527,3 @@ extern "C" int fn_80054034(void* p) {
     return 0;
 }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_80055058 {
-extern "C" {
-u32 exchangeGmCharacterKindToMuCharKind__6muMenuFiii(s32 a);
-void* getGlobalRecordCharaNumDatap__10GameGlobalFi(void* g, s32 kind);
-extern void* g_GameGlobal;
-}
-
-extern "C" void fn_80055058(u8* a) {
-    u8* e;
-    s32 off;
-    u8* f;
-    u8* q;
-    u8* base = a + 0x24;
-    s32 oi;
-    s32 ii;
-    u8* g;
-    e = base;
-    for (oi = 0, off = 0; oi < 4; oi++) {
-        if (e[1] == 0) {
-            u8 kind = (u8)exchangeGmCharacterKindToMuCharKind__6muMenuFiii(e[0]);
-            g = (u8*)getGlobalRecordCharaNumDatap__10GameGlobalFi(g_GameGlobal, kind);
-            f = base;
-            q = e;
-            for (ii = 0; ii < 4; ii++) {
-                if (oi != ii && f[1] != 3) {
-                    if (!(e[1] == 1 && f[1] == 1)) {
-                        if (!(a[2] == 1 && e[6] == f[6])) {
-                            u16 r21 = *(u16*)(q + 0x1a);
-                            u8 t2 = (u8)exchangeGmCharacterKindToMuCharKind__6muMenuFiii(f[0]);
-                            u16* slot = (u16*)g + t2;
-                            bool overflow;
-                            s32 v = *slot;
-                            overflow = true;
-                            if (v <= 0xFFFF - r21) overflow = false;
-                            *slot = overflow ? 0xFFFF : (u16)(v + r21);
-                        }
-                        u16 w = *(u16*)((u32)off + (u32)f + 0x1a);
-                        bool overflow;
-                        s32 cur = *(u16*)(g + 0x46);
-                        overflow = true;
-                        if (cur <= 0xFFFF - w) overflow = false;
-                        *(u16*)(g + 0x46) = overflow ? 0xFFFF : (u16)(cur + w);
-                    }
-                }
-                f += 0x2ac;
-                q += 2;
-            }
-            fn_800548D0(reinterpret_cast<gmResultInfo*>(a), oi, reinterpret_cast<gmDiagramResult*>(g + 0x48));
-        }
-        e += 0x2ac;
-        off += 2;
-    }
-}
-}
-

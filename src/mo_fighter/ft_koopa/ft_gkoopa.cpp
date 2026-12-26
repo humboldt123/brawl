@@ -41,15 +41,15 @@ template <class T> T (CLAMP)(T value, T minimum, T maximum);
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_102_bss_4FC;
-extern soStatusUniqProcess lbl_102_bss_50C;
-extern soStatusUniqProcess lbl_102_bss_51C;
-extern soStatusUniqProcess lbl_102_bss_52C;
-extern soStatusUniqProcess lbl_102_bss_53C;
-extern soStatusUniqProcess lbl_102_bss_54C;
-extern soStatusUniqProcess lbl_102_bss_55C;
-extern soStatusUniqProcess lbl_102_bss_56C;
-extern soStatusUniqProcess lbl_102_bss_57C;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialHiG;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialHiA;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialLwG;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialLwA;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialSSquat;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialSJump;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialSFall;
+extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessSpecialSLanding;
 }
 extern soStatusUniqProcess g_ftGKoopaStatusUniqProcessBreath;
 
@@ -77,16 +77,16 @@ ftGKoopa::ftGKoopa(s32 entryId,
     // Register the status processes in action order.
     soStatusUniqProcess* processes[18] = {0};
     processes[0] = &g_ftGKoopaStatusUniqProcessBreath;
-    processes[5] = &lbl_102_bss_4FC;
-    processes[6] = &lbl_102_bss_50C;
-    processes[7] = &lbl_102_bss_51C;
-    processes[8] = &lbl_102_bss_52C;
-    processes[10] = &lbl_102_bss_53C;
-    processes[11] = &lbl_102_bss_53C;
-    processes[12] = &lbl_102_bss_54C;
-    processes[13] = &lbl_102_bss_55C;
-    processes[14] = &lbl_102_bss_56C;
-    processes[15] = &lbl_102_bss_57C;
+    processes[5] = &g_ftGKoopaStatusUniqProcessSpecialHiG;
+    processes[6] = &g_ftGKoopaStatusUniqProcessSpecialHiA;
+    processes[7] = &g_ftGKoopaStatusUniqProcessSpecialLwG;
+    processes[8] = &g_ftGKoopaStatusUniqProcessSpecialLwA;
+    processes[10] = &g_ftGKoopaStatusUniqProcessSpecialS;
+    processes[11] = &g_ftGKoopaStatusUniqProcessSpecialS;
+    processes[12] = &g_ftGKoopaStatusUniqProcessSpecialSSquat;
+    processes[13] = &g_ftGKoopaStatusUniqProcessSpecialSJump;
+    processes[14] = &g_ftGKoopaStatusUniqProcessSpecialSFall;
+    processes[15] = &g_ftGKoopaStatusUniqProcessSpecialSLanding;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 18);
 }
 

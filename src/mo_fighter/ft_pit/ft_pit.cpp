@@ -70,9 +70,9 @@ soStatusModuleImpl::~soStatusModuleImpl() { }
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_112_bss_1AC;
-extern soStatusUniqProcess lbl_112_bss_1BC;
-extern soStatusUniqProcess lbl_112_bss_1CC;
+extern soStatusUniqProcess g_ftPitStatusUniqProcessSpecialSRevolve;
+extern soStatusUniqProcess g_ftPitStatusUniqProcessSpecialHiFly;
+extern soStatusUniqProcess g_ftPitStatusUniqProcessSpecialLwHold;
 }
 
 ftPitExtendParamAccesser g_ftPitExtendParamAccesser;
@@ -99,9 +99,9 @@ ftPit::ftPit(s32 entryId,
     unk297B5(0) {
     // Register the status processes in action order; entries without a process stay empty.
     soStatusUniqProcess* processes[15] = {0};
-    processes[9] = &lbl_112_bss_1AC;
-    processes[11] = &lbl_112_bss_1BC;
-    processes[13] = &lbl_112_bss_1CC;
+    processes[9] = &g_ftPitStatusUniqProcessSpecialSRevolve;
+    processes[11] = &g_ftPitStatusUniqProcessSpecialHiFly;
+    processes[13] = &g_ftPitStatusUniqProcessSpecialLwHold;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 15);
     // HYPOTHESIS: the common data record holds the fighter's shield shape group at +0x8c (the Mirror Shield), group 1.
     m_moduleAccesser->getCollisionShieldModule().add(reinterpret_cast<soCollisionShieldGroupData*>(reinterpret_cast<u8*>(m_data) + 0x8c), 1);

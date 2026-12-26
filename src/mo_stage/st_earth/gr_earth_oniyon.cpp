@@ -1,4 +1,6 @@
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: this unit copies Vec3f as an aggregate (word moves), see mt_vector.h
+#define MT_VEC3F_ADD_FRESH_REGS // BYTES: register order of the vector sums, see mt_vector.h
+#define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
 #define YK_STAGE_FULL // ... and the ones of the hit objects with an attack module and an event observer
 #define YK_CLTARGET_4_FIRST // the clTarget constructor writes the second member first in this REL
@@ -293,7 +295,11 @@ void grEarthOniyon::updateMove(float deltaFrame) {
             getNodePosition(&pos, m_unk1, 3);
             m_snd.setPos(&pos);
             m_seHandle = m_snd.playSE(static_cast<SndID>(0x1CCD), 0, 0, -1);
-            m_posBase = m_posLeaf + m_posOffset;
+            // MATCH-ONLY: the address of the temporary, the original copies the sum by floats.
+            const Vec3f* base = &(m_posLeaf + m_posOffset);
+            m_posBase.m_x = base->m_x;
+            m_posBase.m_y = base->m_y;
+            m_posBase.m_z = base->m_z;
             m_posOffset.m_x = 0.0f;
             m_posOffset.m_y = 0.0f;
             m_posOffset.m_z = 0.0f;
@@ -366,10 +372,15 @@ void grEarthOniyon::setHit() {
 
     float sine;
     float cosine;
+    float radius = 10.0f;
     mtSinCosf(-2.0943952f, &sine, &cosine);
-    m_hitData->m_startOffsetPos.m_x = 10.0f * sine;
-    m_hitData->m_startOffsetPos.m_y = -4.0f;
-    m_hitData->m_startOffsetPos.m_z = 10.0f * cosine;
+    Vec3f offset;
+    offset.m_x = radius * sine;
+    offset.m_y = -4.0f;
+    offset.m_z = radius * cosine;
+    m_hitData->m_startOffsetPos.m_x = offset.m_x;
+    m_hitData->m_startOffsetPos.m_y = offset.m_y;
+    m_hitData->m_startOffsetPos.m_z = offset.m_z;
     m_hitData->m_endOffsetPos.m_x = 0.0f;
     m_hitData->m_endOffsetPos.m_y = 0.0f;
     m_hitData->m_endOffsetPos.m_z = 0.0f;
@@ -379,13 +390,12 @@ void grEarthOniyon::setHit() {
     m_hitSimple->m_height = soCollisionHitData::Height_Low;
     m_hitSimple->m_nodeIndex = 3;
 
-    soSet<soCollisionHitData::Simple>* set = m_hitSet;
-    set->m_elements = m_hitSimple;
-    set->m_size = 1;
+    m_hitSet->m_elements = m_hitSimple;
+    m_hitSet->m_size = 1;
     m_dataGroup->m_hitDataSimpleSet = m_hitSet;
     m_dataGroup->m_hitGroupIndex = 0;
-    m_data->m_dataGroups = m_dataGroup;
     m_data->m_dataGroupNum = 1;
+    m_data->m_dataGroups = m_dataGroup;
 
     ykInitInfo info = { 0, 0, 0x10, 0, 0 };
     info.m_ground = this;
@@ -397,8 +407,6 @@ void grEarthOniyon::setHit() {
                      soCollisionHitModuleBuildConfig<soCollision::Category_Gimmick, 1, 1, soCollisionHitModuleImpl, 0x3FF, true> >
         Config;
     Config* yakumono = new (Heaps::StageInstance) Config(&info);
-    yakumono->postInitialize();
-    yakumono->activate(&pos, -1.0f, 0.0f);
     setYakumono(yakumono);
 }
 
@@ -624,7 +632,8 @@ bool grEarthOniyon::isTakeOff() {
 
 // A pellet that hits the oniyon takes some of its life: the oniyon leaves when none is left, and an item (a pellet of the
 // stage) that hits it makes the items.
-void grEarthOniyon::onDamage(int index, soDamage* damage, soDamageAttackerInfo* attackerInfo) {
+// MATCH-ONLY: __restrict, the original loads the damage before it saves the registers.
+void grEarthOniyon::onDamage(int index, soDamage* __restrict damage, soDamageAttackerInfo* attackerInfo) {
     float amount = damage->unk4;
     m_yakumono->getDamage();
     m_hp = m_hp - amount;
@@ -684,8 +693,8 @@ u8 grEarthOniyon::selectColor(int lastColor) {
         nw4r::g3d::ResMat mat;
         nw4r::g3d::ResMatTevColor tev;
         nw4r::g3d::ScnMdl* scnMdl = m_sceneModels[0];
-        nw4r::ut::Color tevColor0;
-        nw4r::ut::Color tevColor1;
+        GXColor tevColor0 = nw4r::ut::Color(0xFFFFFFFF);
+        GXColor tevColor1 = nw4r::ut::Color(0xFFFFFFFF);
         if (scnMdl == NULL) {
             return color;
         }

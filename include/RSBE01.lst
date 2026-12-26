@@ -1922,7 +1922,7 @@ CC008000:WGPIPE
 800A1470:getYAngle__14cmAIControllerFPCQ214cmAIController5Rangei
 800A164C:getXZAngle__14cmAIControllerFPCQ214cmAIController5Range
 800A1754:getEyeShiftNormal__14cmAIControllerFP13cmCameraParamPvf
-800A19B4:getAtShiftNormal__14cmAIControllerFP13cmCameraParamPvf
+800A19B4:getAtShiftNormal__14cmAIControllerFP13cmCameraParamPCvf
 800A1B50:getEyeAtTargetNormal__14cmAIControllerFfffP13cmCameraParamPCQ214cmAIController5RangePC6Rect2D
 800A1E94:correctRangeEyeAt__14cmAIControllerFP5Vec3fP5Vec3fP6Rect2Dffff
 800A22EC:resetDevilOffset__14cmAIControllerFv
@@ -2869,7 +2869,7 @@ CC008000:WGPIPE
 801039B4:update__13IfCoinShooterFv
 80103A7C:onUpdate__13IfCoinShooterFv
 80103C40:update__22IfCoinShooterLabelImplFv
-80103C44:isLoadFinish__13IfCoinShooterFv
+80103C44:isLoadFinish__13IfCoinShooterCFv
 80103CA0:start__13IfCoinShooterFv
 80103CAC:isQuit__13IfCoinShooterCFv
 80103CF8:setCoinCount__13IfCoinShooterFib
@@ -3064,7 +3064,7 @@ CC008000:WGPIPE
 80111A94:getSegmentTrace1__11grCollisionFP15grCollSegmentExP11clSegment2DP15grCollisionLinei
 80111AF4:getPreSegment1__11grCollisionFP15grCollSegmentExP15grCollisionLinei
 80111B50:getLine__11grCollisionFUs
-80111B60:getLine1__11grCollisionFUs
+80111B60:getLine1__11grCollisionFUl
 80111B70:getRightLine__11grCollisionFP15grCollisionLine
 80111B94:getLeftLine__11grCollisionFP15grCollisionLine
 80111BB8:getSrcVtx__11grCollisionFP16grCollisionJointi
@@ -3302,6 +3302,7 @@ CC008000:WGPIPE
 8013343C:getAABBox__17grCollShapeCircleFR10clAABBox2D
 80133444:getType__17grCollShapeCircleCFv
 8013344C:create__12grCollStatusFiQ212grCollStatus7Settingi
+801334A4:__ct__12grCollStatusFQ212grCollStatus7SettingUl
 80133B98:__dt__12grCollStatusFv
 80133C1C:regist__12grCollStatusFv
 80133C78:unRegist__12grCollStatusFv
@@ -3311,7 +3312,7 @@ CC008000:WGPIPE
 80133F50:setStCliff__12grCollStatusFv
 80133F64:setStGround__12grCollStatusFv
 801340A0:setStGroundSimple__12grCollStatusFv
-801340C0:setShapeKeepPrev__12grCollStatusFP11clRhombus2D
+801340C0:setShapeKeepPrev__12grCollStatusFPC11clRhombus2D
 801341D8:getShape__12grCollStatusFP11clRhombus2D
 80134250:getShapePrev__12grCollStatusFP11clRhombus2D
 801342C8:getPos__12grCollStatusFP5Vec2f
@@ -3320,8 +3321,8 @@ CC008000:WGPIPE
 80134468:clearTouchLine__12grCollStatusFQ212grCollStatus7TouchId
 80134524:getTouchLineWork__12grCollStatusFQ212grCollStatus7TouchId
 80134534:getTouchLineId__12grCollStatusFQ212grCollStatus7TouchId
-801345E0:isOttotto__12grCollStatusFfi
-801348D8:getOttottoRecoveryPos__12grCollStatusFP5Vec3ff
+801345E0:isOttotto__12grCollStatusCFfi
+801348D8:getOttottoRecoveryPos__12grCollStatusCFP5Vec3ff
 80134C54:setIgnoreLine__12grCollStatusFPUl
 80134C88:clearIgnoreLine__12grCollStatusFv
 80134CA0:test__12grCollStatusFv
@@ -3332,8 +3333,8 @@ CC008000:WGPIPE
 80135BAC:getTouchLineNormal__12grCollStatusFQ212grCollStatus7TouchIdP5Vec2f
 80136160:getTouchLineMaterialType__12grCollStatusFQ212grCollStatus7TouchId
 80136610:getDownCorrectPos__12grCollStatusFP5Vec3fP5Vec3f
-80136A7C:isCliffOver__12grCollStatusFi
-80136D14:isCliffOverPos__12grCollStatusF5Vec2fi
+80136A7C:isCliffOver__12grCollStatusCFi
+80136D14:isCliffOverPos__12grCollStatusCF5Vec2fi
 80137590:getTouchCount__12grCollStatusFv
 80137684:setAttackPoint__12grCollStatusFbbbb
 801376A0:setTouchLineSpeed__12grCollStatusFP5Vec2f
@@ -8626,6 +8627,7 @@ CC008000:WGPIPE
 802B1A8C:cleanup__14hkGskBaseAgentFv
 802B1AAC:__dt__14hkGskBaseAgentFv
 802B1B08:warpTime__14hkGskBaseAgentFffPv
+802B1B3C:calcSeparatingNormal__14hkGskBaseAgentFRC8hkCdBodyRC8hkCdBodyR5hkGskfR9hkVector4
 802B1C3C:staticGetClosestPoints__14hkGskBaseAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputPv
 802B2140:getPenetrations__14hkGskBaseAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputPv
 802B2490:staticGetPenetrations__14hkGskBaseAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputPv
@@ -8636,6 +8638,7 @@ CC008000:WGPIPE
 802B29E4:removePoint__11hkGskfAgentFUs
 802B2A24:commitPotential__11hkGskfAgentFUs
 802B2A68:createZombie__11hkGskfAgentFUs
+802B2AA4:processCollisionNoTim__11hkGskfAgentFRC8hkCdBodyRC8hkCdBodyR23hkProcessCollisionInputPv
 802B33FC:processCollision__11hkGskfAgentFRC8hkCdBodyRC8hkCdBodyR23hkProcessCollisionInputPv
 802B3694:registerAgent__15hkPredGskfAgentFP21hkCollisionDispatcher
 802B3700:createPredGskfAgent__15hkPredGskfAgentFRC8hkCdBodyRC8hkCdBodyR16hkCollisionInputP12hkContactMgr
@@ -8858,8 +8861,8 @@ CC008000:WGPIPE
 802C8614:processCollision__51hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_FRC8hkCdBodyRC8hkCdBodyR23hkProcessCollisionInputPv
 802C8C38:updateShapeCollectionFilter__51hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_Fv
 802C8C3C:__dt__51hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_Fv
-802C8C98:addCdPoint__29hkSymmetricAgentFlipCollectorFP9hkCdPoint
-802C8D70:addCdPoint__33hkSymmetricAgentFlipCastCollectorFP9hkCdPoint
+802C8C98:addCdPoint__29hkSymmetricAgentFlipCollectorFPC9hkCdPoint
+802C8D70:addCdPoint__33hkSymmetricAgentFlipCastCollectorFPC9hkCdPoint
 802C8E48:addCdBodyPair__33hkSymmetricAgentFlipBodyCollectorFPvPv
 802C8E9C:registerAgent__16hkTransformAgentFP21hkCollisionDispatcher
 802C8F68:cleanup__16hkTransformAgentFv
@@ -8890,8 +8893,8 @@ CC008000:WGPIPE
 802CA8A8:updateShapeCollectionFilter__46hkSymmetricAgentLinearCast_16hkTransformAgent_FRC8hkCdBodyRC8hkCdBodyR16hkCollisionInput
 802CA8B8:__dt__36hkSymmetricAgent_16hkTransformAgent_Fv
 802CA914:addCdBodyPair__25hkFlagCdBodyPairCollectorFP8hkCdBodyP8hkCdBody
-802CA920:addCdPoint__25hkClosestCdPointCollectorFP9hkCdPoint
-802CA9D8:addCdPoint__31hkSimpleClosestContactCollectorFP9hkCdPoint
+802CA920:addCdPoint__25hkClosestCdPointCollectorFPC9hkCdPoint
+802CA9D8:addCdPoint__31hkSimpleClosestContactCollectorFPC9hkCdPoint
 802CAA50:registerAgent3__14hkAgent3BridgeFP21hkCollisionDispatcher
 802CAB20:create__14hkAgent3BridgeFRC13hkAgent3InputP12hkAgentEntryPv
 802CABFC:process__14hkAgent3BridgeFRC20hkAgent3ProcessInputP12hkAgentEntryPvP9hkVector4Pv
@@ -9670,6 +9673,7 @@ CC008000:WGPIPE
 803008BC:create__15hkPredGskAgent3FRC13hkAgent3InputP12hkAgentEntryPv
 80300978:getTotalSizeInBytes__13hkGskManifoldCFv
 8030099C:hkAddByteOffset<v>__FPvi_Pv
+803009A4:sepNormal__15hkPredGskAgent3FRC13hkAgent3InputPvR9hkVector4
 80300B30:cleanup__15hkPredGskAgent3FP13hkGskManifoldP15hkPredGskAgent3Pv
 80300BAC:removePoint__15hkPredGskAgent3FPvP15hkPredGskAgent3Us
 80300BE8:commitPotential__15hkPredGskAgent3FPvP15hkPredGskAgent3Us
@@ -9680,7 +9684,7 @@ CC008000:WGPIPE
 803010FC:__ct__17hkGskManifoldWorkFv
 80301100:hkGskManifold_init__FRC13hkGskManifoldRC9hkVector4RC8hkCdBodyRC8hkCdBodyfR17hkGskManifoldWork
 80301778:getTolerance__16hkCollisionInputCFv
-80301780:hkGskAgentUtil_processCollisionNoTim__FRC20hkAgent3ProcessInputP12hkAgentEntryPvR10hkGskCacheR13hkGskManifoldRC9hkVector4R24hkProcessCollisionOutput
+80301780:hkGskAgentUtil_processCollisionNoTim__FRC20hkAgent3ProcessInputP12hkAgentEntryPvR10hkGskCacheR13hkGskManifoldR9hkVector4R24hkProcessCollisionOutput
 803020E0:registerAgent3__23hkPredGskCylinderAgent3FP21hkCollisionDispatcher
 803021C0:create__23hkPredGskCylinderAgent3FRC13hkAgent3InputP12hkAgentEntryPv
 80302270:process__23hkPredGskCylinderAgent3FRC20hkAgent3ProcessInputP12hkAgentEntryPvP9hkVector4R24hkProcessCollisionOutput
@@ -9776,6 +9780,7 @@ CC008000:WGPIPE
 80314548:__ct__5hkGskFv
 80314554:init__5hkGskFPC13hkConvexShapePC13hkConvexShapeRC10hkGskCache
 803154D8:__ct__32hk4dGskVertexCollidePointsOutputFv
+803154E4:hk4dGskCalcSeparatingNormal__FRC11hkTransformRC11hkTransformPC13hkConvexShapePC13hkConvexShapeR5hkGskR9hkVector4R9hkVector4
 80315738:checkForChangesAndUpdateCache__5hkGskFPv
 8031577C:__ct__31hk4dGskVertexCollidePointsInputFv
 80315780:hkGskManifold_garbageCollect__17hkGskManifoldUtilFP13hkGskManifold
@@ -9789,12 +9794,25 @@ CC008000:WGPIPE
 80316ED8:convertFacePoint__17hkGskManifoldWorkCFR18hkGskManifoldEntryR25hkGskManifoldPointContact
 80317420:hkGskManifold_doesPointExistAndResort__17hkGskManifoldUtilFP13hkGskManifoldRC10hkGskCache
 8031830C:hkGskManifold_cleanup__17hkGskManifoldUtilFP13hkGskManifoldPv
+803183A0:findClosestTriangleBackup__FRC9hkVector4PC9hkVector4Pf
+8031866C:checkTriangleBoundaries__5hkGskFRC9hkVector4P9hkVector4i
+80318BB4:isNegative__6hkMathFf
 80318BD0:setFeatureChange__5hkGskFi
+80318BD8:findClosestTriangle__FRC9hkVector4PC9hkVector4f
+80319134:processEdgeTriangle__5hkGskFP9hkVector4P9hkVector4PiPiRC6hkBooli
+803198C8:getClosestFeature__5hkGskFPC13hkConvexShapePC13hkConvexShapeRC11hkTransformR9hkVector4
+80319E10:transformPoints__13hkVector4UtilFRC11hkTransformPC9hkVector4iP9hkVector4
+8031A180:reduceDimension__5hkGskFv
+8031A7CC:process_point_edge__FR9hkVector4P9hkVector4PiR9hkVector4i
+8031AAA0:__as__10hkCdVertexFRC10hkCdVertex
 8031AAC4:hkGskCalcSupportDistSquared__FRC9hkVector4RC9hkVector4RC9hkVector4
 8031AB44:exitAndExportCacheImpl__5hkGskFPv
 8031AC7C:convertFeatureToClosestDistance__5hkGskCFRC9hkVector4R20hkGskClosestDistance
 8031AD4C:setAddMul4__9hkVector4FRC9hkVector4RC9hkVector4f
+8031AD90:getClosestPoint__5hkGskFRC22hkGskClosestPointInputR10hkGskCacheR9hkVector4R9hkVector4
+8031B0F4:handlePenetration__5hkGskFPC13hkConvexShapePC13hkConvexShapeRC11hkTransform
 8031B9FC:reduceDimensionExtended__5hkGskFv
+8031BDA0:hkGskRecalcContactInternal__FP9hkVector4P9hkVector4iiRC9hkVector4R9hkVector4R9hkVector4
 8031C8CC:initTriangle__10hkGskCacheFPC13hkConvexShapePC13hkConvexShapeRC11hkTransform
 8031CD64:init__10hkGskCacheFPC13hkConvexShapePC13hkConvexShapeRC11hkTransform
 8031EA40:rand01__23hkConvexPenetrationUtilFPi
@@ -12504,8 +12522,10 @@ CC008000:WGPIPE
 80486E64:__vt__26hkMultiSphereTriangleAgent
 80486EB8:__vt__11hkNullAgent
 80486EF8:__vt__14hkPhantomAgent
-80486FB0:__vt__16hkSphereBoxAgent
-80487028:__vt__20hkSphereCapsuleAgent
+80486FB0:__vt__46hkSymmetricAgentLinearCast_16hkSphereBoxAgent_
+80486FEC:__vt__16hkSphereBoxAgent
+80487028:__vt__50hkSymmetricAgentLinearCast_20hkSphereCapsuleAgent_
+80487064:__vt__20hkSphereCapsuleAgent
 804870B0:__vt__19hkSphereSphereAgent
 804870F0:__vt__51hkSymmetricAgentLinearCast_21hkSphereTriangleAgent_
 8048712C:__vt__21hkSphereTriangleAgent
@@ -13983,7 +14003,7 @@ CC008000:WGPIPE
 2,1,3BC0:__dt__15tyFigListFigureFv
 2,1,3C80:setModel__15tyFigListFigureFv
 2,1,40AC:ExecCallbackA__16tyFigRotCallbackFPQ34nw4r3g3d12ChrAnmResultQ34nw4r3g3d6ResMdlPQ34nw4r3g3d16FuncObjCalcWorld
-2,1,419C:__ct__14tyFigTableTaskFv
+2,1,419C:__ct__14tyFigTableTaskFPQ34nw4r3g3d7ResFilePvPvP20tyFigListDataManager
 2,1,4A88:processAnim__14tyFigTableTaskFv
 2,1,507C:calcSelectPad__14tyFigTableTaskFv
 2,1,5178:drawListPage__14tyFigTableTaskFv
@@ -13991,7 +14011,7 @@ CC008000:WGPIPE
 2,1,5838:isMovePageNext__14tyFigTableTaskFv
 2,1,5B90:isMovePageBack__14tyFigTableTaskFv
 2,1,5E50:isChangeCategory__14tyFigTableTaskFv
-2,1,6050:setFigureData__14tyFigTableTaskFv
+2,1,6050:setFigureData__14tyFigTableTaskFUli
 2,1,61FC:__dt__14tyFigTableTaskFv
 2,1,6304:create__14tyFigDisp1TaskFP11scTyFigDispiii
 2,1,6470:__ct__14muFileIOHandleFv
@@ -16744,7 +16764,7 @@ CC008000:WGPIPE
 27,1,0:__register_global_object
 27,1,1C:__destroy_global_chain
 27,1,70:__ct__12newCollisionFv
-27,1,98:__dt__26soArrayVectorCalcInterfaceFv
+27,1,98:__dt__12utUnCopyableFv
 27,1,D8:__dt__12newCollisionFv
 27,1,118:checkTarget__12newCollisionFP12newCollisioni
 27,1,228:checkSizeInfinity__12newCollisionFP12newCollision
@@ -16855,7 +16875,7 @@ CC008000:WGPIPE
 27,1,77DC:__ct__17soModelModuleImplFP16soModuleAccesserP27soArray<16soModelNodeSetUp>fPvP29soArray<18soModelVirtualNode>P31soEventObserverRegistrationDesc
 27,1,7B24:__dt__40soEventPresenter<20soModelEventObserver>Fv
 27,1,7B64:__dt__17soModelModuleImplFv
-27,1,7CB0:constructInstance__17soModelModuleImplFQ211gfSceneRoot9LayerTypeUlbScQ34nw4r3g3d7ResFilePCcPCcsPvUci
+27,1,7CB0:constructInstance__17soModelModuleImplFQ211gfSceneRoot9LayerTypeUlbUlPvPCcPCcUlPvUci
 27,1,81D4:getScnMdl__19soModelModuleSimpleCFv
 27,1,81DC:setLockMtx__17soModelModuleImplFb
 27,1,81EC:notifyEventConstructInstance__20soModelEventObserverFbP16soModuleAccesser
@@ -16866,7 +16886,7 @@ CC008000:WGPIPE
 27,1,8738:activate__17soModelModuleImplFv
 27,1,8890:begin__17soModelModuleImplFb
 27,1,88CC:getScnMdl__17soModelModuleImplCFb
-27,1,88E4:constructScnMdl__17soModelModuleImplFP16soResourceModuleQ211gfSceneRoot9LayerTypeUlQ34nw4r3g3d7ResFilePCcPCcs
+27,1,88E4:constructScnMdl__17soModelModuleImplFP16soResourceModuleQ211gfSceneRoot9LayerTypeUlPvPCcPCcUl
 27,1,8D34:getMdlResIndex__20soResourceIdAccesserFv
 27,1,8D3C:getTexResIndex__20soResourceIdAccesserFv
 27,1,8D44:setScnMdl__17soModelModuleImplFPQ34nw4r3g3d6ScnMdlPvQ211gfSceneRoot9LayerType
@@ -16916,7 +16936,7 @@ CC008000:WGPIPE
 27,1,B7A0:notifyEventAnimCmd__17soModelModuleImplFP9acAnimCmdP16soModuleAccesseri
 27,1,DB50:isObserv__17soModelModuleImplFc
 27,1,DB64:setTransNNodeId__17soModelModuleImplFi
-27,1,DB6C:changeMaterialTex__17soModelModuleImplFP16soResourceModulePCcPCcQ34nw4r3g3d7ResFile
+27,1,DB6C:changeMaterialTex__17soModelModuleImplFP16soResourceModulePCcPCcPQ34nw4r3g3d11ResFileData
 27,1,DDC8:initVirtualNode__17soModelModuleImplFiUlUlPvP6Matrix
 27,1,DE5C:setVirtualNodeUpdate__17soModelModuleImplFUlb
 27,1,DE9C:switchEnvMap__17soModelModuleImplFb
@@ -16972,7 +16992,7 @@ CC008000:WGPIPE
 27,1,ED5C:isAddEnvMapMat__19soModelModuleSimpleFv
 27,1,ED64:setVirtualNodeUpdate__19soModelModuleSimpleFUlb
 27,1,ED68:initVirtualNode__19soModelModuleSimpleFiUlUlPvP6Matrix
-27,1,ED6C:changeMaterialTex__19soModelModuleSimpleFP16soResourceModulePCcPCcQ34nw4r3g3d7ResFile
+27,1,ED6C:changeMaterialTex__19soModelModuleSimpleFP16soResourceModulePCcPCcPQ34nw4r3g3d11ResFileData
 27,1,ED70:renderNodeAxis__19soModelModuleSimpleFUlf
 27,1,ED74:setNodeVisibility__19soModelModuleSimpleFUlbb
 27,1,ED78:setNodeVisibility__19soModelModuleSimpleFlPCUlbb
@@ -17010,7 +17030,7 @@ CC008000:WGPIPE
 27,1,EE88:activate__19soModelModuleSimpleFv
 27,1,EE8C:deactivate__19soModelModuleSimpleFv
 27,1,EE90:destructInstance__19soModelModuleSimpleFv
-27,1,EE94:constructInstance__19soModelModuleSimpleFQ211gfSceneRoot9LayerTypeUlbScQ34nw4r3g3d7ResFilePCcPCcsPvUci
+27,1,EE94:constructInstance__19soModelModuleSimpleFQ211gfSceneRoot9LayerTypeUlbUlPvPCcPCcUlPvUci
 27,1,EE98:clearSetUpMtx__19soModelModuleSimpleFv
 27,1,EE9C:setUpSkinningMtx__19soModelModuleSimpleFv
 27,1,EEA0:setUpMtx__19soModelModuleSimpleFUl
@@ -17236,12 +17256,14 @@ CC008000:WGPIPE
 27,1,191CC:begin__18soMotionModuleImplFv
 27,1,192F0:rewind__18soMotionModuleImplFv
 27,1,1943C:turnBack__18soMotionModuleImplFv
+27,1,195A8:notifyEventAnimCmd__18soMotionModuleImplFP9acAnimCmdP16soModuleAccesseri
 27,1,1B340:isObserv__18soMotionModuleImplFc
 27,1,1B354:syncAnimCmdInterpreterMain__18soMotionModuleImplFibRC15soAttributeFlagbf
 27,1,1B5E0:isEmpty__36soArrayFixed<20soAnimCmdAddressPack>CFv
 27,1,1B614:syncPartialAnimCmdInterpreterMain__18soMotionModuleImplFiibRC15soAttributeFlagbf
 27,1,1B7D0:checkTransition__18soMotionModuleImplFi
 27,1,1B8A0:addDefaultTransitionTerm__18soMotionModuleImplFPvi
+27,1,1B92C:addTransitionTerm__18soMotionModuleImplFPvii
 27,1,1BA40:__dt__13soGeneralTermFv
 27,1,1BA80:applyDefaultTransitionTerm__18soMotionModuleImplFv
 27,1,1BB88:setShareCancelNode__18soMotionModuleImplFii
@@ -17291,7 +17313,7 @@ CC008000:WGPIPE
 27,1,1CC24:__dt__40soArrayVector<20soAnimCmdAddressPack,20>Fv
 27,1,1CC8C:__dt__23soArrayVector<5Vec3f,1>Fv
 27,1,1CCCC:__dt__19soArrayVector<Ul,1>Fv
-27,1,1CD0C:__ct__19soMotionChangeParamFiffbbbb
+27,1,1CD0C:__defctor__19soMotionChangeParamFv
 27,1,1CD44:__dt__38soArrayVector<19soMotionChangeParam,4>Fv
 27,1,1CDAC:isFull__38soArrayVector<19soMotionChangeParam,4>CFv
 27,1,1CDB8:at__29soArrayVectorAbstract<5Vec3f>Fl
@@ -19486,7 +19508,7 @@ CC008000:WGPIPE
 27,1,7C120:warpItem__22soItemManageModuleNullFP5Vec3fUl
 27,1,7C124:dropItem__22soItemManageModuleNullFffUl
 27,1,7C128:throwItem__22soItemManageModuleNullFfffUl
-27,1,7C12C:throwItem__22soItemManageModuleNullFfffP5Vec2fUl
+27,1,7C12C:throwItem__22soItemManageModuleNullFfffP5Vec3fUl
 27,1,7C130:removeAll__22soItemManageModuleNullFv
 27,1,7C134:removeItem__22soItemManageModuleNullFP8BaseItem
 27,1,7C13C:removeItem__22soItemManageModuleNullFUl
@@ -19568,7 +19590,7 @@ CC008000:WGPIPE
 27,1,7C580:isAddEnvMapMat__17soModelModuleNullFv
 27,1,7C588:setVirtualNodeUpdate__17soModelModuleNullFUlb
 27,1,7C58C:initVirtualNode__17soModelModuleNullFiUlUlPvP6Matrix
-27,1,7C590:changeMaterialTex__17soModelModuleNullFP16soResourceModulePCcPCcQ34nw4r3g3d7ResFile
+27,1,7C590:changeMaterialTex__17soModelModuleNullFP16soResourceModulePCcPCcPQ34nw4r3g3d11ResFileData
 27,1,7C594:setNodeVisibility__17soModelModuleNullFUlb
 27,1,7C598:setNodeVisibility__17soModelModuleNullFUlbb
 27,1,7C59C:setNodeVisibility__17soModelModuleNullFlPCUlb
@@ -19635,7 +19657,7 @@ CC008000:WGPIPE
 27,1,7C7C4:activate__17soModelModuleNullFv
 27,1,7C7C8:deactivate__17soModelModuleNullFv
 27,1,7C7CC:destructInstance__17soModelModuleNullFv
-27,1,7C7D0:constructInstance__17soModelModuleNullFQ211gfSceneRoot9LayerTypeUlbScQ34nw4r3g3d7ResFilePCcPCcsPvUci
+27,1,7C7D0:constructInstance__17soModelModuleNullFQ211gfSceneRoot9LayerTypeUlbUlPvPCcPCcUlPvUci
 27,1,7C7D4:isDispProjection__18soShadowModuleNullFv
 27,1,7C7DC:setIgnoreMode__18soShadowModuleNullFi
 27,1,7C7E0:getMode__18soShadowModuleNullFv
@@ -23087,7 +23109,7 @@ CC008000:WGPIPE
 27,1,B8648:getPickableItemInfo__22soItemManageModuleImplCFP10soItemInfo
 27,1,B8674:begin__22soItemManageModuleImplFv
 27,1,B86B0:check__22soItemManageModuleImplFv
-27,1,B86D4:pickupItem__22soItemManageModuleImplFUcUlUlUl
+27,1,B86D4:pickupItem__22soItemManageModuleImplFiUlUlUl
 27,1,B8780:removeItem__22soItemManageModuleImplFP8BaseItem
 27,1,B87B8:haveItem__22soItemManageModuleImplF6itKindUlUlb
 27,1,B88AC:createThrowItem__22soItemManageModuleImplF6itKindUlUlfff
@@ -23098,7 +23120,7 @@ CC008000:WGPIPE
 27,1,B9810:getAttachItemInfo__22soItemManageModuleImplCFP10soItemInfoUl
 27,1,B9878:isAttachItem__22soItemManageModuleImplF6itKind
 27,1,B9918:throwItem__22soItemManageModuleImplFfffUl
-27,1,B9D20:throwItem__22soItemManageModuleImplFfffP5Vec2fUl
+27,1,B9D20:throwItem__22soItemManageModuleImplFfffP5Vec3fUl
 27,1,BA1C8:dropItem__22soItemManageModuleImplFffUl
 27,1,BA514:warpItem__22soItemManageModuleImplFP5Vec3fUl
 27,1,BA594:bornItem__22soItemManageModuleImplFUl
@@ -23123,6 +23145,7 @@ CC008000:WGPIPE
 27,1,BC19C:useItem__22soItemManageModuleImplFP8BaseItem
 27,1,BC3F8:notifyEventChangeStatus__22soItemManageModuleImplFiiPC12soStatusDataP16soModuleAccesser
 27,1,BC454:notifyEventLink__22soItemManageModuleImplFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti
+27,1,BC4E0:notifyEventAnimCmd__22soItemManageModuleImplFP9acAnimCmdP16soModuleAccesseri
 27,1,BE4BC:isObserv__22soItemManageModuleImplFc
 27,1,BE4D0:getAttachItemVisibility__22soItemManageModuleImplFv
 27,1,BE4D8:getPickableItemTrait__22soItemManageModuleImplFv
@@ -26539,7 +26562,7 @@ CC008000:WGPIPE
 27,1,10B3CC:onKirbyResourceUnLoaded__9ftManagerFii
 27,1,10B464:exitFighter__9ftManagerFii
 27,1,10B500:getEntryEventManageId__9ftManagerCFi
-27,1,10B534:setTemporaryCamera__9ftManagerFifP6Rect2DP5Vec3fi
+27,1,10B534:setTemporaryCamera__9ftManagerFiP6Rect2DP5Vec3ffi
 27,1,10B59C:setInterporateTemporaryCamera__9ftManagerFiffii
 27,1,10B604:setDead__9ftManagerFiii
 27,1,10B8F8:setBeat__9ftManagerFii
@@ -27694,7 +27717,7 @@ CC008000:WGPIPE
 27,1,14D4B8:getWeight__23ftExternalValueAccesserFP7Fighter
 27,1,14D528:getMetroidNodeId__23ftExternalValueAccesserFv
 27,1,14D58C:getNodeIdFromHitNo__23ftExternalValueAccesserFUc
-27,1,14D594:getNoDiscretionFinalCount__24ftExternalValueAccesserFv
+27,1,14D594:getNoDiscretionFinalCount__23ftExternalValueAccesserFv
 27,1,14D5C0:getReactionCheer__23ftExternalValueAccesserFP7Fighter
 27,1,14D600:getAudienceData__23ftExternalValueAccesserFv
 27,1,14D680:getHitTarget__23ftExternalValueAccesserFP7Fighteri
@@ -29210,7 +29233,7 @@ CC008000:WGPIPE
 27,1,199054:capacity__33soArrayVector<14soAreaInstance,2>CFv
 27,1,19905C:size__33soArrayVector<14soAreaInstance,2>CFv
 27,1,19906C:setSize__33soArrayVector<14soAreaInstance,2>Fl
-27,1,19907C:__ct__33soArrayVector<14soAreaInstance,3>Fv
+27,1,19907C:__ct__33soArrayVector<14soAreaInstance,3>Fl
 27,1,1990E8:__dt__33soArrayVector<14soAreaInstance,3>Fv
 27,1,199150:getTopIndex__33soArrayVector<14soAreaInstance,3>CFv
 27,1,19915C:setTopIndex__33soArrayVector<14soAreaInstance,3>Fl
@@ -30053,7 +30076,7 @@ CC008000:WGPIPE
 27,1,1A0264:capacity__42soArrayVector<23soInterpolation<5Vec3f>,2>CFv
 27,1,1A026C:size__42soArrayVector<23soInterpolation<5Vec3f>,2>CFv
 27,1,1A027C:setSize__42soArrayVector<23soInterpolation<5Vec3f>,2>Fl
-27,1,1A028C:__ct__43soArrayVector<23wnPikminPikminOwnerInfo,36>Fv
+27,1,1A028C:__ct__43soArrayVector<23wnPikminPikminOwnerInfo,36>Fl
 27,1,1A02F8:__ct__23wnPikminPikminOwnerInfoFv
 27,1,1A032C:__dt__23wnPikminPikminOwnerInfoFv
 27,1,1A036C:__dt__43soArrayVector<23wnPikminPikminOwnerInfo,36>Fv
@@ -30441,7 +30464,7 @@ CC008000:WGPIPE
 27,1,1A31D8:capacity__40soArrayVector<P19soStatusUniqProcess,26>CFv
 27,1,1A31E0:size__40soArrayVector<P19soStatusUniqProcess,26>CFv
 27,1,1A31F0:setSize__40soArrayVector<P19soStatusUniqProcess,26>Fl
-27,1,1A3200:__ct__41soArrayVector<P19soStatusUniqProcess,280>Fv
+27,1,1A3200:__ct__41soArrayVector<P19soStatusUniqProcess,280>Fl
 27,1,1A3224:__dt__41soArrayVector<P19soStatusUniqProcess,280>Fv
 27,1,1A3264:getTopIndex__41soArrayVector<P19soStatusUniqProcess,280>CFv
 27,1,1A3270:setTopIndex__41soArrayVector<P19soStatusUniqProcess,280>Fl
@@ -30467,7 +30490,7 @@ CC008000:WGPIPE
 27,1,1A33E0:capacity__41soArrayVector<P19soStatusUniqProcess,281>CFv
 27,1,1A33E8:size__41soArrayVector<P19soStatusUniqProcess,281>CFv
 27,1,1A33F8:setSize__41soArrayVector<P19soStatusUniqProcess,281>Fl
-27,1,1A3408:__ct__41soArrayVector<P19soStatusUniqProcess,283>Fv
+27,1,1A3408:__ct__41soArrayVector<P19soStatusUniqProcess,283>Fl
 27,1,1A342C:__dt__41soArrayVector<P19soStatusUniqProcess,283>Fv
 27,1,1A346C:getTopIndex__41soArrayVector<P19soStatusUniqProcess,283>CFv
 27,1,1A3478:setTopIndex__41soArrayVector<P19soStatusUniqProcess,283>Fl
@@ -30506,7 +30529,7 @@ CC008000:WGPIPE
 27,1,1A36EC:capacity__41soArrayVector<P19soStatusUniqProcess,285>CFv
 27,1,1A36F4:size__41soArrayVector<P19soStatusUniqProcess,285>CFv
 27,1,1A3704:setSize__41soArrayVector<P19soStatusUniqProcess,285>Fl
-27,1,1A3714:__ct__41soArrayVector<P19soStatusUniqProcess,286>Fv
+27,1,1A3714:__ct__41soArrayVector<P19soStatusUniqProcess,286>Fl
 27,1,1A3738:__dt__41soArrayVector<P19soStatusUniqProcess,286>Fv
 27,1,1A3778:getTopIndex__41soArrayVector<P19soStatusUniqProcess,286>CFv
 27,1,1A3784:setTopIndex__41soArrayVector<P19soStatusUniqProcess,286>Fl
@@ -30584,7 +30607,7 @@ CC008000:WGPIPE
 27,1,1A3D04:capacity__41soArrayVector<P19soStatusUniqProcess,291>CFv
 27,1,1A3D0C:size__41soArrayVector<P19soStatusUniqProcess,291>CFv
 27,1,1A3D1C:setSize__41soArrayVector<P19soStatusUniqProcess,291>Fl
-27,1,1A3D2C:__ct__41soArrayVector<P19soStatusUniqProcess,292>Fv
+27,1,1A3D2C:__ct__41soArrayVector<P19soStatusUniqProcess,292>Fl
 27,1,1A3D50:__dt__41soArrayVector<P19soStatusUniqProcess,292>Fv
 27,1,1A3D90:getTopIndex__41soArrayVector<P19soStatusUniqProcess,292>CFv
 27,1,1A3D9C:setTopIndex__41soArrayVector<P19soStatusUniqProcess,292>Fl
@@ -30610,7 +30633,7 @@ CC008000:WGPIPE
 27,1,1A3F0C:capacity__41soArrayVector<P19soStatusUniqProcess,293>CFv
 27,1,1A3F14:size__41soArrayVector<P19soStatusUniqProcess,293>CFv
 27,1,1A3F24:setSize__41soArrayVector<P19soStatusUniqProcess,293>Fl
-27,1,1A3F34:__ct__41soArrayVector<P19soStatusUniqProcess,295>Fv
+27,1,1A3F34:__ct__41soArrayVector<P19soStatusUniqProcess,295>Fl
 27,1,1A3F58:__dt__41soArrayVector<P19soStatusUniqProcess,295>Fv
 27,1,1A3F98:getTopIndex__41soArrayVector<P19soStatusUniqProcess,295>CFv
 27,1,1A3FA4:setTopIndex__41soArrayVector<P19soStatusUniqProcess,295>Fl
@@ -30662,7 +30685,7 @@ CC008000:WGPIPE
 27,1,1A431C:capacity__41soArrayVector<P19soStatusUniqProcess,303>CFv
 27,1,1A4324:size__41soArrayVector<P19soStatusUniqProcess,303>CFv
 27,1,1A4334:setSize__41soArrayVector<P19soStatusUniqProcess,303>Fl
-27,1,1A4344:__ct__41soArrayVector<P19soStatusUniqProcess,305>Fv
+27,1,1A4344:__ct__41soArrayVector<P19soStatusUniqProcess,305>Fl
 27,1,1A4368:__dt__41soArrayVector<P19soStatusUniqProcess,305>Fv
 27,1,1A43A8:getTopIndex__41soArrayVector<P19soStatusUniqProcess,305>CFv
 27,1,1A43B4:setTopIndex__41soArrayVector<P19soStatusUniqProcess,305>Fl
@@ -30779,7 +30802,7 @@ CC008000:WGPIPE
 27,1,1A4C40:capacity__39soArrayVector<P19soStatusUniqProcess,6>CFv
 27,1,1A4C48:size__39soArrayVector<P19soStatusUniqProcess,6>CFv
 27,1,1A4C58:setSize__39soArrayVector<P19soStatusUniqProcess,6>Fl
-27,1,1A4C68:__ct__39soArrayVector<P19soStatusUniqProcess,8>Fv
+27,1,1A4C68:__ct__39soArrayVector<P19soStatusUniqProcess,8>Fl
 27,1,1A4C8C:__dt__39soArrayVector<P19soStatusUniqProcess,8>Fv
 27,1,1A4CCC:getTopIndex__39soArrayVector<P19soStatusUniqProcess,8>CFv
 27,1,1A4CD8:setTopIndex__39soArrayVector<P19soStatusUniqProcess,8>Fl
@@ -30948,7 +30971,7 @@ CC008000:WGPIPE
 27,1,1A5974:capacity__28soArrayVector<P9soArticle,8>CFv
 27,1,1A597C:size__28soArrayVector<P9soArticle,8>CFv
 27,1,1A598C:setSize__28soArrayVector<P9soArticle,8>Fl
-27,1,1A599C:__ct__36soArrayVector<PC13acAnimCmdConv,280>Fv
+27,1,1A599C:__ct__36soArrayVector<PC13acAnimCmdConv,280>Fl
 27,1,1A59C0:__dt__36soArrayVector<PC13acAnimCmdConv,280>Fv
 27,1,1A5A00:getTopIndex__36soArrayVector<PC13acAnimCmdConv,280>CFv
 27,1,1A5A0C:setTopIndex__36soArrayVector<PC13acAnimCmdConv,280>Fl
@@ -30961,7 +30984,7 @@ CC008000:WGPIPE
 27,1,1A5A78:capacity__36soArrayVector<PC13acAnimCmdConv,280>CFv
 27,1,1A5A80:size__36soArrayVector<PC13acAnimCmdConv,280>CFv
 27,1,1A5A90:setSize__36soArrayVector<PC13acAnimCmdConv,280>Fl
-27,1,1A5AA0:__ct__36soArrayVector<PC13acAnimCmdConv,281>Fv
+27,1,1A5AA0:__ct__36soArrayVector<PC13acAnimCmdConv,281>Fl
 27,1,1A5AC4:__dt__36soArrayVector<PC13acAnimCmdConv,281>Fv
 27,1,1A5B04:getTopIndex__36soArrayVector<PC13acAnimCmdConv,281>CFv
 27,1,1A5B10:setTopIndex__36soArrayVector<PC13acAnimCmdConv,281>Fl
@@ -30974,7 +30997,7 @@ CC008000:WGPIPE
 27,1,1A5B7C:capacity__36soArrayVector<PC13acAnimCmdConv,281>CFv
 27,1,1A5B84:size__36soArrayVector<PC13acAnimCmdConv,281>CFv
 27,1,1A5B94:setSize__36soArrayVector<PC13acAnimCmdConv,281>Fl
-27,1,1A5BA4:__ct__36soArrayVector<PC13acAnimCmdConv,283>Fv
+27,1,1A5BA4:__ct__36soArrayVector<PC13acAnimCmdConv,283>Fl
 27,1,1A5BC8:__dt__36soArrayVector<PC13acAnimCmdConv,283>Fv
 27,1,1A5C08:getTopIndex__36soArrayVector<PC13acAnimCmdConv,283>CFv
 27,1,1A5C14:setTopIndex__36soArrayVector<PC13acAnimCmdConv,283>Fl
@@ -30987,7 +31010,7 @@ CC008000:WGPIPE
 27,1,1A5C80:capacity__36soArrayVector<PC13acAnimCmdConv,283>CFv
 27,1,1A5C88:size__36soArrayVector<PC13acAnimCmdConv,283>CFv
 27,1,1A5C98:setSize__36soArrayVector<PC13acAnimCmdConv,283>Fl
-27,1,1A5CA8:__ct__36soArrayVector<PC13acAnimCmdConv,284>Fv
+27,1,1A5CA8:__ct__36soArrayVector<PC13acAnimCmdConv,284>Fl
 27,1,1A5CCC:__dt__36soArrayVector<PC13acAnimCmdConv,284>Fv
 27,1,1A5D0C:getTopIndex__36soArrayVector<PC13acAnimCmdConv,284>CFv
 27,1,1A5D18:setTopIndex__36soArrayVector<PC13acAnimCmdConv,284>Fl
@@ -31013,7 +31036,7 @@ CC008000:WGPIPE
 27,1,1A5E88:capacity__36soArrayVector<PC13acAnimCmdConv,285>CFv
 27,1,1A5E90:size__36soArrayVector<PC13acAnimCmdConv,285>CFv
 27,1,1A5EA0:setSize__36soArrayVector<PC13acAnimCmdConv,285>Fl
-27,1,1A5EB0:__ct__36soArrayVector<PC13acAnimCmdConv,286>Fv
+27,1,1A5EB0:__ct__36soArrayVector<PC13acAnimCmdConv,286>Fl
 27,1,1A5ED4:__dt__36soArrayVector<PC13acAnimCmdConv,286>Fv
 27,1,1A5F14:getTopIndex__36soArrayVector<PC13acAnimCmdConv,286>CFv
 27,1,1A5F20:setTopIndex__36soArrayVector<PC13acAnimCmdConv,286>Fl
@@ -31091,7 +31114,7 @@ CC008000:WGPIPE
 27,1,1A64A0:capacity__36soArrayVector<PC13acAnimCmdConv,291>CFv
 27,1,1A64A8:size__36soArrayVector<PC13acAnimCmdConv,291>CFv
 27,1,1A64B8:setSize__36soArrayVector<PC13acAnimCmdConv,291>Fl
-27,1,1A64C8:__ct__36soArrayVector<PC13acAnimCmdConv,292>Fv
+27,1,1A64C8:__ct__36soArrayVector<PC13acAnimCmdConv,292>Fl
 27,1,1A64EC:__dt__36soArrayVector<PC13acAnimCmdConv,292>Fv
 27,1,1A652C:getTopIndex__36soArrayVector<PC13acAnimCmdConv,292>CFv
 27,1,1A6538:setTopIndex__36soArrayVector<PC13acAnimCmdConv,292>Fl
@@ -31117,7 +31140,7 @@ CC008000:WGPIPE
 27,1,1A66A8:capacity__36soArrayVector<PC13acAnimCmdConv,293>CFv
 27,1,1A66B0:size__36soArrayVector<PC13acAnimCmdConv,293>CFv
 27,1,1A66C0:setSize__36soArrayVector<PC13acAnimCmdConv,293>Fl
-27,1,1A66D0:__ct__36soArrayVector<PC13acAnimCmdConv,295>Fv
+27,1,1A66D0:__ct__36soArrayVector<PC13acAnimCmdConv,295>Fl
 27,1,1A66F4:__dt__36soArrayVector<PC13acAnimCmdConv,295>Fv
 27,1,1A6734:getTopIndex__36soArrayVector<PC13acAnimCmdConv,295>CFv
 27,1,1A6740:setTopIndex__36soArrayVector<PC13acAnimCmdConv,295>Fl
@@ -31143,7 +31166,7 @@ CC008000:WGPIPE
 27,1,1A68B0:capacity__36soArrayVector<PC13acAnimCmdConv,301>CFv
 27,1,1A68B8:size__36soArrayVector<PC13acAnimCmdConv,301>CFv
 27,1,1A68C8:setSize__36soArrayVector<PC13acAnimCmdConv,301>Fl
-27,1,1A68D8:__ct__36soArrayVector<PC13acAnimCmdConv,303>Fv
+27,1,1A68D8:__ct__36soArrayVector<PC13acAnimCmdConv,303>Fl
 27,1,1A68FC:__dt__36soArrayVector<PC13acAnimCmdConv,303>Fv
 27,1,1A693C:getTopIndex__36soArrayVector<PC13acAnimCmdConv,303>CFv
 27,1,1A6948:setTopIndex__36soArrayVector<PC13acAnimCmdConv,303>Fl
@@ -31169,7 +31192,7 @@ CC008000:WGPIPE
 27,1,1A6AB8:capacity__36soArrayVector<PC13acAnimCmdConv,305>CFv
 27,1,1A6AC0:size__36soArrayVector<PC13acAnimCmdConv,305>CFv
 27,1,1A6AD0:setSize__36soArrayVector<PC13acAnimCmdConv,305>Fl
-27,1,1A6AE0:__ct__36soArrayVector<PC13acAnimCmdConv,309>Fv
+27,1,1A6AE0:__ct__36soArrayVector<PC13acAnimCmdConv,309>Fl
 27,1,1A6B04:__dt__36soArrayVector<PC13acAnimCmdConv,309>Fv
 27,1,1A6B44:getTopIndex__36soArrayVector<PC13acAnimCmdConv,309>CFv
 27,1,1A6B50:setTopIndex__36soArrayVector<PC13acAnimCmdConv,309>Fl
@@ -31182,7 +31205,7 @@ CC008000:WGPIPE
 27,1,1A6BBC:capacity__36soArrayVector<PC13acAnimCmdConv,309>CFv
 27,1,1A6BC4:size__36soArrayVector<PC13acAnimCmdConv,309>CFv
 27,1,1A6BD4:setSize__36soArrayVector<PC13acAnimCmdConv,309>Fl
-27,1,1A6BE4:__ct__36soArrayVector<PC13acAnimCmdConv,313>Fv
+27,1,1A6BE4:__ct__36soArrayVector<PC13acAnimCmdConv,313>Fl
 27,1,1A6C08:__dt__36soArrayVector<PC13acAnimCmdConv,313>Fv
 27,1,1A6C48:getTopIndex__36soArrayVector<PC13acAnimCmdConv,313>CFv
 27,1,1A6C54:setTopIndex__36soArrayVector<PC13acAnimCmdConv,313>Fl
@@ -31195,7 +31218,7 @@ CC008000:WGPIPE
 27,1,1A6CC0:capacity__36soArrayVector<PC13acAnimCmdConv,313>CFv
 27,1,1A6CC8:size__36soArrayVector<PC13acAnimCmdConv,313>CFv
 27,1,1A6CD8:setSize__36soArrayVector<PC13acAnimCmdConv,313>Fl
-27,1,1A6CE8:__ct__36soArrayVector<PC13acAnimCmdConv,314>Fv
+27,1,1A6CE8:__ct__36soArrayVector<PC13acAnimCmdConv,314>Fl
 27,1,1A6D0C:__dt__36soArrayVector<PC13acAnimCmdConv,314>Fv
 27,1,1A6D4C:getTopIndex__36soArrayVector<PC13acAnimCmdConv,314>CFv
 27,1,1A6D58:setTopIndex__36soArrayVector<PC13acAnimCmdConv,314>Fl
@@ -31208,7 +31231,7 @@ CC008000:WGPIPE
 27,1,1A6DC4:capacity__36soArrayVector<PC13acAnimCmdConv,314>CFv
 27,1,1A6DCC:size__36soArrayVector<PC13acAnimCmdConv,314>CFv
 27,1,1A6DDC:setSize__36soArrayVector<PC13acAnimCmdConv,314>Fl
-27,1,1A6DEC:__ct__36soArrayVector<PC13acAnimCmdConv,448>Fv
+27,1,1A6DEC:__ct__36soArrayVector<PC13acAnimCmdConv,448>Fl
 27,1,1A6E10:__dt__36soArrayVector<PC13acAnimCmdConv,448>Fv
 27,1,1A6E50:getTopIndex__36soArrayVector<PC13acAnimCmdConv,448>CFv
 27,1,1A6E5C:setTopIndex__36soArrayVector<PC13acAnimCmdConv,448>Fl
@@ -33780,7 +33803,7 @@ CC008000:WGPIPE
 27,1,2237D0:loadStageAttrParam__5StageFP9gfArchivei
 27,1,223824:loadStageAttackData__5StageFP9gfArchiveiUc
 27,1,223930:setStageAttackData__5StageFPi
-27,1,223A08:setStageAttackData__5StageFP20grGimmickDamageFloorUl
+27,1,223A08:setStageAttackData__5StageFP20grGimmickDamageFloor
 27,1,223A10:initSoundParameters__5StageFv
 27,1,223B6C:setSoundParameters__5StageFP7stParam
 27,1,22405C:setSoundParameters__5StageFP22stAdventure2StageParam
@@ -33866,7 +33889,7 @@ CC008000:WGPIPE
 27,1,225794:isAdventureStage__5StageFv
 27,1,22579C:getPokeTrainerDrawLayer__5StageFv
 27,1,2257A4:getPokeTrainerPositionZ__5StageFv
-27,1,2257B0:getPokeTrainerPointData__5StageFPii
+27,1,2257B0:getPokeTrainerPointData__5StageFP5Vec2fi
 27,1,2257B4:getPokeTrainerPointNum__5StageFv
 27,1,2257BC:__ct__11stClassInfoFv
 27,1,2258A8:__dt__11stClassInfoFv
@@ -33949,13 +33972,13 @@ CC008000:WGPIPE
 27,1,22C710:createObj__6stEditFv
 27,1,22CA38:setPokeTrainerBasePos__6stEditFP5Vec3f
 27,1,22CB50:getModeFlag__6stEditFUlUl
-27,1,22CBFC:getModeFlag_NoHang__6stEditFUlPUlPUlUlUl
-27,1,22D1D8:getModeFlag_DisableLink__6stEditFUlPUlPUlUlUl
+27,1,22CBFC:getModeFlag_NoHang__6stEditFUlPCUlPCUlUlUl
+27,1,22D1D8:getModeFlag_DisableLink__6stEditFUlPCUlPCUlUlUl
 27,1,22D33C:getModeFlag_TypeLadder__6stEditFUlUlPUlPUlUlUl
 27,1,22DA48:initStageBlocks__6stEditFv
 27,1,22DB3C:makeBlockMasks__6stEditFUlPUl
 27,1,22E42C:createCollisionEdit__6stEditFP9gfArchiveUlUlP6GroundUl
-27,1,22E68C:checkCollisionDisableLine__6stEditFPUl
+27,1,22E68C:checkCollisionDisableLine__6stEditFPCUl
 27,1,22E9C0:setItemPosition__6stEditFv
 27,1,22F5C8:createStageBlocks__6stEditFUlPUl
 27,1,22FEA0:deleteBlock__6stEditFP11stEditBlock
@@ -35646,7 +35669,7 @@ CC008000:WGPIPE
 27,1,28B9A0:notifyEventCollisionReflector__8BaseItemFP23soCollisionAttackModulefP14soCollisionLogiffP16soModuleAccesser
 27,1,28B9A4:notifyEventCollisionReflectorSearch__8BaseItemFP23soCollisionSearchModuleP14soCollisionLogUlP16soModuleAccesser
 27,1,28B9A8:notifyEventCollisionReflectorCheck__8BaseItemFv
-27,1,28BA1C:notifyEventCollisionSearch__8BaseItemFP14soCollisionLogP16soModuleAccesser
+27,1,28BA1C:notifyEventCollisionSearch__8BaseItemFPC14soCollisionLogP16soModuleAccesser
 27,1,28BBA0:onNotifyEventCollisionSearch__21itCustomizerInterfaceFP8BaseItemPC14soCollisionLog
 27,1,28BBA8:notifyEventCollisionSearchCheck__8BaseItemFv
 27,1,28BDA8:onNotifyEventCollisionSearchCheck__21itCustomizerInterfaceFP8BaseItemiUcP5Vec3f
@@ -35763,7 +35786,7 @@ CC008000:WGPIPE
 27,1,290E60:__dt__51soEventUnitWithWorkArea<21soStatusEventObserver,20>Fv
 27,1,290F1C:__dt__28soArrayVector<P8BaseItem,10>Fv
 27,1,290F5C:size__28soArrayVector<P8BaseItem,10>CFv
-27,1,290F6C:__ct__35soArrayVector<16soAreaContactLog,8>Fv
+27,1,290F6C:__ct__35soArrayVector<16soAreaContactLog,8>Fl
 27,1,290F90:__dt__66soArrayVector<46soInstanceUnitFullProperty<16soTransitionTerm>,12>Fv
 27,1,290FF8:__ct__36soArrayVector<16soGeneralFlag<l>,16>FlRC16soGeneralFlag<l>l
 27,1,291138:__dt__36soArrayVector<16soGeneralFlag<l>,16>Fv
@@ -36363,6 +36386,7 @@ CC008000:WGPIPE
 27,1,2A1718:getInstance__9itManagerFv
 27,1,2A1724:__ct__9itManagerFv
 27,1,2A1D30:__dt__9itManagerFv
+27,1,2A1EC0:create__9itManagerFv
 27,1,2A2294:setStartupArchive__9itManagerFP20itItemStartupArchive
 27,1,2A22D4:start__9itManagerFi
 27,1,2A25C4:preStartSettingSmashBallDropFrame__9itManagerFii
@@ -36370,6 +36394,7 @@ CC008000:WGPIPE
 27,1,2A2608:startSuddenDeath__9itManagerFv
 27,1,2A264C:finish__9itManagerFv
 27,1,2A2914:processDefault__9itManagerFv
+27,1,2A2920:processBegin__9itManagerFv
 27,1,2A3BD4:isPassedProcessUpdate__9itManagerFv
 27,1,2A3C28:processUpdate__9itManagerFv
 27,1,2A3C34:processFixPosition__9itManagerFv
@@ -36420,7 +36445,7 @@ CC008000:WGPIPE
 27,1,2A95B4:initializeSmashBallFlags__9itManagerFv
 27,1,2A96F4:setExistDragoonParts__9itManagerFii
 27,1,2A97A4:initializeDragoonFlags__9itManagerFib
-27,1,2A9928:createMoney__9itManagerFPcP5Vec3fP5Vec2fUlUlUl
+27,1,2A9928:createMoney__9itManagerFiP5Vec3fPC5Vec2fibb
 27,1,2A9DB8:createManaphyHeart__9itManagerFP5Vec3fii
 27,1,2A9E50:getLotOneItemKind__9itManagerCF14itGenSheetKind7itGenIdPQ29itManager10ItemSwitchb
 27,1,2AA57C:getLotKirbyNormalItemKind__9itManagerCFv
@@ -38510,8 +38535,11 @@ CC008000:WGPIPE
 27,1,376A58:deactivate__26ftPokemonEventManageModuleFv
 27,1,3776C0:notifyEventPokemonTrainerUpdate__26ftPokemonEventManageModuleFv
 27,1,37790C:__dt__26ftPokemonEventManageModuleFv
+27,1,377C48:__ct__13ftPokeTrainerFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25Heaps8HeapType
+27,1,378E94:__dt__44ftFighterBuilder<24ftPokeTrainerBuildConfig>Fv
 27,1,378F10:__dt__34ftStatusGimmickUniqProcessPoolNullFv
 27,1,378F50:__dt__27ftVirtualNodeMatrixPoolNullFv
+27,1,3790E4:__dt__51soModuleAccesserBuilder<24ftPokeTrainerBuildConfig>Fv
 27,1,3792A8:__dt__76soJostleModuleBuilder<51soJostleModuleBuildConfig<0,8,18soJostleModuleImpl>>Fv
 27,1,379300:__dt__73soSlopeModuleBuilder<49soSlopeModuleBuildConfig<0,1,17soSlopeModuleImpl>>Fv
 27,1,3793E0:__dt__72soEffectModuleBuilder<47soEffectModuleBuildConfig<18soEffectModuleImpl>>Fv
@@ -38529,24 +38557,44 @@ CC008000:WGPIPE
 27,1,37A2D0:__dt__18wnPokeTrainerFinalFv
 27,1,37A6D4:__dt__111soCollisionAttackModuleBuilder<77soCollisionAttackModuleBuildConfig<0,7,0,27soCollisionAttackModuleImpl,1,0,1>>Fv
 27,1,37A770:__dt__241soMotionModuleBuilder<215soMotionModuleBuildConfig<19,18soMotionModuleImpl,0,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<4>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<0,30soMotionAnimObjCacheModuleNull>>>Fv
-27,1,37AC68:__dt__57soGeneralWorkBuilder<33soGeneralWorkBuildConfig<18,14,2>>Fv
+27,1,37AC68:__dt__57soGeneralWorkBuilder<33soGeneralWorkBuildConfig<76,35,3>>Fv
 27,1,37ACA8:__dt__82soKineticModuleBuilder<56soKineticModuleBuildConfig<26soKineticModuleGenericImpl>>Fv
+27,1,37AE10:__dt__216soStatusModuleBuilder<190soStatusModuleBuildConfig<299,33soGeneralWorkBuildConfig<18,14,2>,274,13,113soTransitionModuleBuildConfig<80soTypeList<14soIntToType<8>,49soTypeList<14soIntToType<1>,18soTypeListNullType>>>>>Fv
 27,1,37AFC8:__dt__78soAnimCmdModuleBuilder<52soAnimCmdModuleBuildConfig<11,19soAnimCmdModuleImpl>>Fv
 27,1,37B184:__dt__69soSoundModuleBuilder<45soSoundModuleBuildConfig<17soSoundModuleImpl>>Fv
 27,1,37B1E0:__dt__30ftSound3dGeneratorAccesserImplFv
 27,1,37B220:__dt__66soStopModuleBuilder<43soStopModuleBuildConfig<16ftStopModuleImpl>>Fv
 27,1,37B278:__dt__74soTeamModuleBuilder<51soTeamModuleBuildConfig<6ftTeam,16soTeamModuleImpl>>Fv
+27,1,37B2D4:__dt__242soMotionModuleBuilder<216soMotionModuleBuildConfig<515,18soMotionModuleImpl,0,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<2>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<5,30soMotionAnimObjCacheModuleImpl>>>Fv
 27,1,37B3E0:__dt__73soModelModuleBuilder<49soModelModuleBuildConfig<3,0,17soModelModuleImpl>>Fv
 27,1,37B43C:__dt__114soResourceModuleBuilder<87soResourceModuleBuildConfigDynamic<0,24ftResourceIdAccesserImpl,20soResourceModuleImpl>>Fv
 27,1,37B498:__dt__96soParamCustomizeModuleBuilder<63soParamCustomizeModuleBuildConfig<26ftParamCustomizeModuleImpl>>Fv
+27,1,37B4F0:__dt__180soInsideEventManageModuleBuilder<110soInsideEventManageModuleBuildConfig<32,40,4,4,4,4,4,4,2,4,4,4,4,4,1,1,0,2,1,30ftInsideEventManageModuleTypes>,30ftInsideEventManageModuleTypes>Fv
 27,1,37B63C:__dt__28ftPokeTrainerWanderingModuleFv
 27,1,37B67C:postInitialize__18ftCancelModuleNullFP16soModuleAccesser
+27,1,37B680:__ct__180soInsideEventManageModuleBuilder<110soInsideEventManageModuleBuildConfig<32,40,4,4,4,4,4,4,2,4,4,4,4,4,1,1,0,2,1,30ftInsideEventManageModuleTypes>,30ftInsideEventManageModuleTypes>Fv
 27,1,37B99C:__ct__73soModelModuleBuilder<49soModelModuleBuildConfig<3,0,17soModelModuleImpl>>FP16soModuleAccesserfPvP31soEventObserverRegistrationDesc
+27,1,37BA88:__ct__242soMotionModuleBuilder<216soMotionModuleBuildConfig<515,18soMotionModuleImpl,0,1,82soTransitionModuleBuildConfig<49soTypeList<14soIntToType<2>,18soTypeListNullType>>,73soMotionAnimObjCacheModuleBuildConfig<5,30soMotionAnimObjCacheModuleImpl>>>FP16soModuleAccesserPv
+27,1,37BF4C:__ct__66soLinkModuleBuilder<43soLinkModuleBuildConfig<16soLinkModuleImpl>>FP16soModuleAccesser
 27,1,37BFD0:__ct__72soCameraModuleBuilder<47soCameraModuleBuildConfig<18soCameraModuleImpl>>FP16soModuleAccesserP22soSet<13soCameraRange>P27soSet<18soCameraClipSphere>P31soEventObserverRegistrationDesc
 27,1,37C08C:__ct__78soAnimCmdModuleBuilder<52soAnimCmdModuleBuildConfig<11,19soAnimCmdModuleImpl>>Fs
+27,1,37C134:__ct__216soStatusModuleBuilder<190soStatusModuleBuildConfig<299,33soGeneralWorkBuildConfig<18,14,2>,274,13,113soTransitionModuleBuildConfig<80soTypeList<14soIntToType<8>,49soTypeList<14soIntToType<1>,18soTypeListNullType>>>>>FP16soModuleAccesserPC12soStatusDataPv
 27,1,37C494:__ct__82soKineticModuleBuilder<56soKineticModuleBuildConfig<26soKineticModuleGenericImpl>>FP16soModuleAccesser
 27,1,37C8BC:__ct__57soGeneralWorkBuilder<33soGeneralWorkBuildConfig<76,35,3>>Fv
+27,1,37C948:__ct__337soGenerateArticleManageModuleBuilder<296soGenerateArticleManageModuleBuildConfig<251soArticleMediatorImpl<209soTypeList<78soInstancePoolInfo<18wnPokeTrainerMBall,1,16wnInstanceHolder,14soIntToType<0>>,113soTypeList<78soInstancePoolInfo<18wnPokeTrainerFinal,1,16wnInstanceHolder,14soIntToType<1>>,18soTypeListNullType>>,13ftPokeTrainer>>>FP16soModuleAccesser
 27,1,37CB30:__ct__72soEffectModuleBuilder<47soEffectModuleBuildConfig<18soEffectModuleImpl>>FP16soModuleAccesserPvPvPvPvP31soEventObserverRegistrationDesc
+27,1,37CE58:__ct__107soAreaModuleBuilder<84soAreaModuleBuildConfig<1,4,34soAreaEnviromentElementCheckerImpl,16soAreaModuleImpl>>FP16soModuleAccesserUcP31soEventObserverRegistrationDesc
+27,1,37CF70:__ct__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildConfigDisguise<0,1,299,299,0,1,0,8>>FP16soModuleAccesserPCPC13acAnimCmdConvPCPC13acAnimCmdConvPCPC13acAnimCmdConvf
+27,1,37D4C8:__ct__81soAnimCmdControlUnitBuilder<50soAnimCmdControlUnitBuildConfig<1,2,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37D924:__ct__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<2,64,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37DD80:__ct__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<3,64,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37E1DC:__ct__81soAnimCmdControlUnitBuilder<50soAnimCmdControlUnitBuildConfig<4,2,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37E638:__ct__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<5,32,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37EA94:__ct__83soAnimCmdControlUnitBuilder<52soAnimCmdControlUnitBuildConfig<6,128,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37EEF0:__ct__83soAnimCmdControlUnitBuilder<52soAnimCmdControlUnitBuildConfig<7,128,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37F34C:__ct__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<8,32,515,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
+27,1,37F7A8:__ct__76soAnimCmdControlUnitBuilderUniq<41soAnimCmdControlUnitBuildConfigUniq<9,10>>FP16soModuleAccesserPvPvPvf
+27,1,37FBA0:__ct__82soAnimCmdControlUnitBuilder<51soAnimCmdControlUnitBuildConfig<10,16,41,0,0,1,0,8>>FP16soModuleAccesserPvPvPvf
 27,1,37FFFC:pushRange__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildConfigDisguise<0,1,299,299,0,1,0,8>>FiPCPC13acAnimCmdConvl
 27,1,380148:setupDisguiseList__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitBuildConfigDisguise<0,1,299,299,0,1,0,8>>FiP26soAnimCmdDisguiseListEntry
 27,1,3802C8:onActivate__13ftPokeTrainerFv
@@ -38587,6 +38635,7 @@ CC008000:WGPIPE
 27,1,38392C:notifyEventBeat__13ftPokeTrainerFv
 27,1,383A44:setChange__13ftPokeTrainerFi
 27,1,383B38:activeArticle__13ftPokeTrainerFP18wnPokeTrainerMBallP16soModuleAccesser
+27,1,383CEC:shootArticle__13ftPokeTrainerFP18wnPokeTrainerMBallP16soModuleAccesser
 27,1,3841C0:setup__32ftPokeTrainerExtendParamAccesserFPCUc
 27,1,3842AC:setup__39ftExtendParamAccesserEx<3999,9,23999,4>FPCUc
 27,1,3842B0:__dt__32ftPokeTrainerExtendParamAccesserFv
@@ -38616,6 +38665,7 @@ CC008000:WGPIPE
 27,1,384524:getUniqProcessBarrel__34ftStatusGimmickUniqProcessPoolNullFv
 27,1,384530:getParamFloat__39ftExtendParamAccesserEx<3999,9,23999,4>FP16soModuleAccesserll
 27,1,384590:getParamInt__39ftExtendParamAccesserEx<3999,9,23999,4>FP16soModuleAccesserll
+27,1,3845F4:generate__251soArticleMediatorImpl<209soTypeList<78soInstancePoolInfo<18wnPokeTrainerMBall,1,16wnInstanceHolder,14soIntToType<0>>,113soTypeList<78soInstancePoolInfo<18wnPokeTrainerFinal,1,16wnInstanceHolder,14soIntToType<1>>,18soTypeListNullType>>,13ftPokeTrainer>FlP16soModuleAccesser
 27,1,384978:isGeneratable__251soArticleMediatorImpl<209soTypeList<78soInstancePoolInfo<18wnPokeTrainerMBall,1,16wnInstanceHolder,14soIntToType<0>>,113soTypeList<78soInstancePoolInfo<18wnPokeTrainerFinal,1,16wnInstanceHolder,14soIntToType<1>>,18soTypeListNullType>>,13ftPokeTrainer>FP16soModuleAccesserl
 27,1,384A98:getActiveNum__251soArticleMediatorImpl<209soTypeList<78soInstancePoolInfo<18wnPokeTrainerMBall,1,16wnInstanceHolder,14soIntToType<0>>,113soTypeList<78soInstancePoolInfo<18wnPokeTrainerFinal,1,16wnInstanceHolder,14soIntToType<1>>,18soTypeListNullType>>,13ftPokeTrainer>FP16soModuleAccesserl
 27,1,384C00:getGenerateMaxNum__251soArticleMediatorImpl<209soTypeList<78soInstancePoolInfo<18wnPokeTrainerMBall,1,16wnInstanceHolder,14soIntToType<0>>,113soTypeList<78soInstancePoolInfo<18wnPokeTrainerFinal,1,16wnInstanceHolder,14soIntToType<1>>,18soTypeListNullType>>,13ftPokeTrainer>Fl
@@ -38739,11 +38789,19 @@ CC008000:WGPIPE
 27,1,3872F0:checkEstablishSub__40ftPokeTrainerGeneralTermDecideModuleImplFiP13soGeneralTermP16soModuleAccesserPUlP18soGeneralTermCache
 27,1,387518:__dt__40ftPokeTrainerGeneralTermDecideModuleImplFv
 27,1,387558:__sinit_\ft_poke_trainer_general_term_decide_module_impl_cpp
-27,1,387654:start__28ftPokeTrainerWanderingModuleFP13ftPokeTrainerP5Vec3fP5Vec3fP16soModuleAccesser
+27,1,387594:__ct__28ftPokeTrainerWanderingModuleFUc
+27,1,387654:start__28ftPokeTrainerWanderingModuleFP13ftPokeTrainerPC5Vec3fPC5Vec3fP16soModuleAccesser
 27,1,387E84:replace__28ftPokeTrainerWanderingModuleFUcP13ftPokeTrainerP16soModuleAccesser
+27,1,388068:setupTargetInfo__28ftPokeTrainerWanderingModuleFP13ftPokeTrainerP7FighterP16soModuleAccesser
+27,1,388298:setupGroundDivision__28ftPokeTrainerWanderingModuleFP16soModuleAccesserfff
+27,1,38851C:checkLineLR__28ftPokeTrainerWanderingModuleFP9AiClBlockP5Vec3fP5Vec2fP5Vec2f
+27,1,388674:setupLocationAdventure__28ftPokeTrainerWanderingModuleFP13ftPokeTrainerP7FighterP16soModuleAccesser
+27,1,388920:getEnable__5aiMgrFv
 27,1,388930:setDirectionTarget__28ftPokeTrainerWanderingModuleFP16soModuleAccesser
 27,1,388A44:getTargetUpperPos__28ftPokeTrainerWanderingModuleFP16soModuleAccesser
+27,1,388B04:searchRebirthPointCandiate__28ftPokeTrainerWanderingModuleFP10soArray<l>P5Vec2fP5Vec2fP5Vec2ff
 27,1,388D4C:preprocessFixPosition__28ftPokeTrainerWanderingModuleFP13ftPokeTrainerP16soModuleAccesser
+27,1,388FA8:checkWarpAdv__28ftPokeTrainerWanderingModuleFP13ftPokeTrainerP16soModuleAccesser
 27,1,38988C:processFixPosition__28ftPokeTrainerWanderingModuleFP13ftPokeTrainerP7FighterP16soModuleAccesser
 27,1,389D54:__dt__18soArrayVector<l,4>Fv
 27,1,389D94:isFull__18soArrayVector<l,4>CFv
@@ -42139,7 +42197,7 @@ CC008000:WGPIPE
 40,1,4F90:srReportLessDebugOpt__FPCce
 40,1,4FE0:setRebirthPosForForceScroll__12stAdventure2FP5Vec3f
 40,1,5098:getPokeTrainerPointNum__12stAdventure2Fv
-40,1,50A0:getPokeTrainerPointData__12stAdventure2FPii
+40,1,50A0:getPokeTrainerPointData__12stAdventure2FP5Vec2fi
 40,1,50BC:getPokeTrainerPositionZ__12stAdventure2Fv
 40,1,50DC:changeCamearaMeleeMode__12stAdventure2FUl
 40,1,51F4:changeAdvCamearaMeleeMode__12stAdventure2FUl
@@ -46931,7 +46989,7 @@ CC008000:WGPIPE
 42,1,4A0:isAdventureStage__5StageFv
 42,1,4A8:getPokeTrainerDrawLayer__5StageFv
 42,1,4B0:getPokeTrainerPositionZ__5StageFv
-42,1,4BC:getPokeTrainerPointData__5StageFPii
+42,1,4BC:getPokeTrainerPointData__5StageFP5Vec2fi
 42,1,4C0:getPokeTrainerPointNum__5StageFv
 42,1,4C8:isReStartSamePoint__7stMeleeFv
 42,1,4D0:getWind2ndOnlyData__7stMeleeFv
@@ -47029,7 +47087,7 @@ CC008000:WGPIPE
 43,1,990:isAdventureStage__5StageFv
 43,1,998:getPokeTrainerDrawLayer__5StageFv
 43,1,9A0:getPokeTrainerPositionZ__5StageFv
-43,1,9AC:getPokeTrainerPointData__5StageFPii
+43,1,9AC:getPokeTrainerPointData__5StageFP5Vec2fi
 43,1,9B0:getPokeTrainerPointNum__5StageFv
 43,1,9B8:isReStartSamePoint__7stMeleeFv
 43,1,9C0:getWind2ndOnlyData__7stMeleeFv
@@ -47123,7 +47181,7 @@ CC008000:WGPIPE
 44,1,374:isAdventureStage__5StageFv
 44,1,37C:getPokeTrainerDrawLayer__5StageFv
 44,1,384:getPokeTrainerPositionZ__5StageFv
-44,1,390:getPokeTrainerPointData__5StageFPii
+44,1,390:getPokeTrainerPointData__5StageFP5Vec2fi
 44,1,394:getPokeTrainerPointNum__5StageFv
 44,1,39C:getWind2ndOnlyData__7stMeleeFv
 44,1,3A4:isReStartSamePoint__8stConfigFv
@@ -47218,7 +47276,7 @@ CC008000:WGPIPE
 45,1,480:isAdventureStage__5StageFv
 45,1,488:getPokeTrainerDrawLayer__5StageFv
 45,1,490:getPokeTrainerPositionZ__5StageFv
-45,1,49C:getPokeTrainerPointData__5StageFPii
+45,1,49C:getPokeTrainerPointData__5StageFP5Vec2fi
 45,1,4A0:getPokeTrainerPointNum__5StageFv
 45,1,4A8:isReStartSamePoint__7stMeleeFv
 45,1,4B0:getWind2ndOnlyData__7stMeleeFv
@@ -47350,7 +47408,7 @@ CC008000:WGPIPE
 46,1,4364:isAdventureStage__5StageFv
 46,1,436C:getPokeTrainerDrawLayer__5StageFv
 46,1,4374:getPokeTrainerPositionZ__5StageFv
-46,1,4380:getPokeTrainerPointData__5StageFPii
+46,1,4380:getPokeTrainerPointData__5StageFP5Vec2fi
 46,1,4384:getPokeTrainerPointNum__5StageFv
 46,1,438C:isReStartSamePoint__7stMeleeFv
 46,1,4394:getWind2ndOnlyData__7stMeleeFv
@@ -47543,7 +47601,7 @@ CC008000:WGPIPE
 47,1,1514:isAdventureStage__5StageFv
 47,1,151C:getPokeTrainerDrawLayer__5StageFv
 47,1,1524:getPokeTrainerPositionZ__5StageFv
-47,1,1530:getPokeTrainerPointData__5StageFPii
+47,1,1530:getPokeTrainerPointData__5StageFP5Vec2fi
 47,1,1534:getPokeTrainerPointNum__5StageFv
 47,1,153C:isReStartSamePoint__7stMeleeFv
 47,1,1544:getWind2ndOnlyData__7stMeleeFv
@@ -48039,7 +48097,7 @@ CC008000:WGPIPE
 48,1,1DD0:isAdventureStage__5StageFv
 48,1,1DD8:getPokeTrainerDrawLayer__5StageFv
 48,1,1DE0:getPokeTrainerPositionZ__5StageFv
-48,1,1DEC:getPokeTrainerPointData__5StageFPii
+48,1,1DEC:getPokeTrainerPointData__5StageFP5Vec2fi
 48,1,1DF0:getPokeTrainerPointNum__5StageFv
 48,1,1DF8:isReStartSamePoint__7stMeleeFv
 48,1,1E00:getWind2ndOnlyData__7stMeleeFv
@@ -48225,6 +48283,7 @@ CC008000:WGPIPE
 48,1,79A4:__ct__23grMarioPastBlockPosLiteFPCc
 48,1,7A88:__dt__23grMarioPastBlockPosLiteFv
 48,1,7BE8:startup__23grMarioPastBlockPosLiteFP9gfArchiveUlQ211gfSceneRoot9LayerType
+48,1,7CB8:getModel__6GroundFUl
 48,1,7CC8:drawProc__23grMarioPastBlockPosLiteFPQ34nw4r3g3d7ScnProcb
 48,1,7D10:processAnim__23grMarioPastBlockPosLiteFv
 48,1,7D68:update__23grMarioPastBlockPosLiteFf
@@ -48581,7 +48640,7 @@ CC008000:WGPIPE
 49,1,1180:isAdventureStage__5StageFv
 49,1,1188:getPokeTrainerDrawLayer__5StageFv
 49,1,1190:getPokeTrainerPositionZ__5StageFv
-49,1,119C:getPokeTrainerPointData__5StageFPii
+49,1,119C:getPokeTrainerPointData__5StageFP5Vec2fi
 49,1,11A0:getPokeTrainerPointNum__5StageFv
 49,1,11A8:isReStartSamePoint__7stMeleeFv
 49,1,11B0:getWind2ndOnlyData__7stMeleeFv
@@ -49045,7 +49104,7 @@ CC008000:WGPIPE
 50,1,1E14:isAdventureStage__5StageFv
 50,1,1E1C:getPokeTrainerDrawLayer__5StageFv
 50,1,1E24:getPokeTrainerPositionZ__5StageFv
-50,1,1E30:getPokeTrainerPointData__5StageFPii
+50,1,1E30:getPokeTrainerPointData__5StageFP5Vec2fi
 50,1,1E34:getPokeTrainerPointNum__5StageFv
 50,1,1E3C:isReStartSamePoint__7stMeleeFv
 50,1,1E44:getWind2ndOnlyData__7stMeleeFv
@@ -49441,7 +49500,7 @@ CC008000:WGPIPE
 51,1,26E0:isAdventureStage__5StageFv
 51,1,26E8:getPokeTrainerDrawLayer__5StageFv
 51,1,26F0:getPokeTrainerPositionZ__5StageFv
-51,1,26FC:getPokeTrainerPointData__5StageFPii
+51,1,26FC:getPokeTrainerPointData__5StageFP5Vec2fi
 51,1,2700:getPokeTrainerPointNum__5StageFv
 51,1,2708:getWind2ndOnlyData__7stMeleeFv
 51,1,2710:isReStartSamePoint__8stJungleFv
@@ -50273,7 +50332,7 @@ CC008000:WGPIPE
 52,1,3480:isAdventureStage__5StageFv
 52,1,3488:getPokeTrainerDrawLayer__5StageFv
 52,1,3490:getPokeTrainerPositionZ__5StageFv
-52,1,349C:getPokeTrainerPointData__5StageFPii
+52,1,349C:getPokeTrainerPointData__5StageFP5Vec2fi
 52,1,34A0:getPokeTrainerPointNum__5StageFv
 52,1,34A8:isReStartSamePoint__7stMeleeFv
 52,1,34B0:getWind2ndOnlyData__7stMeleeFv
@@ -50726,7 +50785,7 @@ CC008000:WGPIPE
 53,1,4030:isAdventureStage__5StageFv
 53,1,4038:getPokeTrainerDrawLayer__5StageFv
 53,1,4040:getPokeTrainerPositionZ__5StageFv
-53,1,404C:getPokeTrainerPointData__5StageFPii
+53,1,404C:getPokeTrainerPointData__5StageFP5Vec2fi
 53,1,4050:getPokeTrainerPointNum__5StageFv
 53,1,4058:isReStartSamePoint__7stMeleeFv
 53,1,4060:getWind2ndOnlyData__7stMeleeFv
@@ -50864,7 +50923,7 @@ CC008000:WGPIPE
 54,1,2AC0:isAdventureStage__5StageFv
 54,1,2AC8:getPokeTrainerDrawLayer__5StageFv
 54,1,2AD0:getPokeTrainerPositionZ__5StageFv
-54,1,2ADC:getPokeTrainerPointData__5StageFPii
+54,1,2ADC:getPokeTrainerPointData__5StageFP5Vec2fi
 54,1,2AE0:getPokeTrainerPointNum__5StageFv
 54,1,2AE8:isReStartSamePoint__7stMeleeFv
 54,1,2AF0:getWind2ndOnlyData__7stMeleeFv
@@ -51420,7 +51479,7 @@ CC008000:WGPIPE
 55,1,2368:isAdventureStage__5StageFv
 55,1,2370:getPokeTrainerDrawLayer__5StageFv
 55,1,2378:getPokeTrainerPositionZ__5StageFv
-55,1,2384:getPokeTrainerPointData__5StageFPii
+55,1,2384:getPokeTrainerPointData__5StageFP5Vec2fi
 55,1,2388:getPokeTrainerPointNum__5StageFv
 55,1,2390:isReStartSamePoint__7stMeleeFv
 55,1,2398:getWind2ndOnlyData__7stMeleeFv
@@ -51498,7 +51557,7 @@ CC008000:WGPIPE
 56,1,DD8:isAdventureStage__5StageFv
 56,1,DE0:getPokeTrainerDrawLayer__5StageFv
 56,1,DE8:getPokeTrainerPositionZ__5StageFv
-56,1,DF4:getPokeTrainerPointData__5StageFPii
+56,1,DF4:getPokeTrainerPointData__5StageFP5Vec2fi
 56,1,DF8:getPokeTrainerPointNum__5StageFv
 56,1,E00:isReStartSamePoint__7stMeleeFv
 56,1,E08:getWind2ndOnlyData__7stMeleeFv
@@ -52001,7 +52060,7 @@ CC008000:WGPIPE
 57,1,3824:isAdventureStage__5StageFv
 57,1,382C:getPokeTrainerDrawLayer__5StageFv
 57,1,3834:getPokeTrainerPositionZ__5StageFv
-57,1,3840:getPokeTrainerPointData__5StageFPii
+57,1,3840:getPokeTrainerPointData__5StageFP5Vec2fi
 57,1,3844:getPokeTrainerPointNum__5StageFv
 57,1,384C:isReStartSamePoint__7stMeleeFv
 57,1,3854:getWind2ndOnlyData__7stMeleeFv
@@ -52410,7 +52469,7 @@ CC008000:WGPIPE
 58,1,19CC:getAIRange__5StageFv
 58,1,19D4:isAdventureStage__5StageFv
 58,1,19DC:getPokeTrainerPositionZ__5StageFv
-58,1,19E8:getPokeTrainerPointData__5StageFPii
+58,1,19E8:getPokeTrainerPointData__5StageFP5Vec2fi
 58,1,19EC:getPokeTrainerPointNum__5StageFv
 58,1,19F4:isReStartSamePoint__7stMeleeFv
 58,1,19FC:getWind2ndOnlyData__7stMeleeFv
@@ -52504,7 +52563,7 @@ CC008000:WGPIPE
 59,1,3534:isAdventureStage__5StageFv
 59,1,353C:getPokeTrainerDrawLayer__5StageFv
 59,1,3544:getPokeTrainerPositionZ__5StageFv
-59,1,3550:getPokeTrainerPointData__5StageFPii
+59,1,3550:getPokeTrainerPointData__5StageFP5Vec2fi
 59,1,3554:getPokeTrainerPointNum__5StageFv
 59,1,355C:isReStartSamePoint__7stMeleeFv
 59,1,3564:getWind2ndOnlyData__7stMeleeFv
@@ -52564,20 +52623,20 @@ CC008000:WGPIPE
 60,1,22F4:setType__13grTenganFloorFUc
 60,1,22FC:update__8stTenganFf
 60,1,230C:eventLaserUpdate__8stTenganFf
-60,1,2C64:eventDropStageUpdate__8stTenganFv
-60,1,2DB8:eventRebuildStageUpdate__8stTenganFv
+60,1,2C64:eventDropStageUpdate__8stTenganFf
+60,1,2DB8:eventRebuildStageUpdate__8stTenganFf
 60,1,2EB4:eventCameraRollUpdate__8stTenganFf
 60,1,3158:eventSlowUpdate__8stTenganFf
 60,1,34D4:eventPokemonUpdate__8stTenganFf
 60,1,3B3C:eventUpDownReversUpdate__8stTenganFf
-60,1,3E48:eventAuraUpdate__8stTenganFv
-60,1,40AC:eventGravityHalfUpdate__8stTenganFv
-60,1,420C:eventBoomerangUpdate__8stTenganFv
-60,1,4454:eventRandomCallUpdate__8stTenganFv
+60,1,3E48:eventAuraUpdate__8stTenganFf
+60,1,40AC:eventGravityHalfUpdate__8stTenganFf
+60,1,420C:eventBoomerangUpdate__8stTenganFf
+60,1,4454:eventRandomCallUpdate__8stTenganFf
 60,1,4670:eventSonicWaveCallUpdate__8stTenganFf
 60,1,4D48:setEventDialga__8stTenganFf
 60,1,5154:setEventValkia__8stTenganFf
-60,1,551C:setEventCrecelia__8stTenganFv
+60,1,551C:setEventCrecelia__8stTenganFf
 60,1,56B4:updateEvent__8stTenganFf
 60,1,6098:getZoneLightSetIndex__8stTenganFP5Vec3f
 60,1,6110:startFighterEvent__5StageFv
@@ -52606,7 +52665,7 @@ CC008000:WGPIPE
 60,1,61EC:isAdventureStage__5StageFv
 60,1,61F4:getPokeTrainerDrawLayer__5StageFv
 60,1,61FC:getPokeTrainerPositionZ__5StageFv
-60,1,6208:getPokeTrainerPointData__5StageFPii
+60,1,6208:getPokeTrainerPointData__5StageFP5Vec2fi
 60,1,620C:getPokeTrainerPointNum__5StageFv
 60,1,6214:isReStartSamePoint__7stMeleeFv
 60,1,621C:getWind2ndOnlyData__7stMeleeFv
@@ -52784,7 +52843,7 @@ CC008000:WGPIPE
 61,1,21C4:isAdventureStage__5StageFv
 61,1,21CC:getPokeTrainerDrawLayer__5StageFv
 61,1,21D4:getPokeTrainerPositionZ__5StageFv
-61,1,21E0:getPokeTrainerPointData__5StageFPii
+61,1,21E0:getPokeTrainerPointData__5StageFP5Vec2fi
 61,1,21E4:getPokeTrainerPointNum__5StageFv
 61,1,21EC:isReStartSamePoint__7stMeleeFv
 61,1,21F4:getWind2ndOnlyData__7stMeleeFv
@@ -53222,7 +53281,7 @@ CC008000:WGPIPE
 62,1,2A2C:isAdventureStage__5StageFv
 62,1,2A34:getPokeTrainerDrawLayer__5StageFv
 62,1,2A3C:getPokeTrainerPositionZ__5StageFv
-62,1,2A48:getPokeTrainerPointData__5StageFPii
+62,1,2A48:getPokeTrainerPointData__5StageFP5Vec2fi
 62,1,2A4C:getPokeTrainerPointNum__5StageFv
 62,1,2A54:isReStartSamePoint__7stMeleeFv
 62,1,2A5C:getWind2ndOnlyData__7stMeleeFv
@@ -53859,7 +53918,7 @@ CC008000:WGPIPE
 63,1,296C:isAdventureStage__5StageFv
 63,1,2974:getPokeTrainerDrawLayer__5StageFv
 63,1,297C:getPokeTrainerPositionZ__5StageFv
-63,1,2988:getPokeTrainerPointData__5StageFPii
+63,1,2988:getPokeTrainerPointData__5StageFP5Vec2fi
 63,1,298C:getPokeTrainerPointNum__5StageFv
 63,1,2994:isReStartSamePoint__7stMeleeFv
 63,1,299C:getWind2ndOnlyData__7stMeleeFv
@@ -54544,7 +54603,7 @@ CC008000:WGPIPE
 64,1,26D4:isAdventureStage__5StageFv
 64,1,26DC:getPokeTrainerDrawLayer__5StageFv
 64,1,26E4:getPokeTrainerPositionZ__5StageFv
-64,1,26F0:getPokeTrainerPointData__5StageFPii
+64,1,26F0:getPokeTrainerPointData__5StageFP5Vec2fi
 64,1,26F4:getPokeTrainerPointNum__5StageFv
 64,1,26FC:isReStartSamePoint__7stMeleeFv
 64,1,2704:getWind2ndOnlyData__7stMeleeFv
@@ -54636,7 +54695,7 @@ CC008000:WGPIPE
 65,1,69A0:isAdventureStage__5StageFv
 65,1,69A8:getPokeTrainerDrawLayer__5StageFv
 65,1,69B0:getPokeTrainerPositionZ__5StageFv
-65,1,69BC:getPokeTrainerPointData__5StageFPii
+65,1,69BC:getPokeTrainerPointData__5StageFP5Vec2fi
 65,1,69C0:getPokeTrainerPointNum__5StageFv
 65,1,69C8:isReStartSamePoint__7stMeleeFv
 65,1,69D0:getWind2ndOnlyData__7stMeleeFv
@@ -54749,7 +54808,7 @@ CC008000:WGPIPE
 66,1,2AA4:isAdventureStage__5StageFv
 66,1,2AAC:getPokeTrainerDrawLayer__5StageFv
 66,1,2AB4:getPokeTrainerPositionZ__5StageFv
-66,1,2AC0:getPokeTrainerPointData__5StageFPii
+66,1,2AC0:getPokeTrainerPointData__5StageFP5Vec2fi
 66,1,2AC4:getPokeTrainerPointNum__5StageFv
 66,1,2ACC:isReStartSamePoint__7stMeleeFv
 66,1,2AD4:getWind2ndOnlyData__7stMeleeFv
@@ -55336,7 +55395,7 @@ CC008000:WGPIPE
 67,1,1DCC:isAdventureStage__5StageFv
 67,1,1DD4:getPokeTrainerDrawLayer__5StageFv
 67,1,1DDC:getPokeTrainerPositionZ__5StageFv
-67,1,1DE8:getPokeTrainerPointData__5StageFPii
+67,1,1DE8:getPokeTrainerPointData__5StageFP5Vec2fi
 67,1,1DEC:getPokeTrainerPointNum__5StageFv
 67,1,1DF4:isReStartSamePoint__7stMeleeFv
 67,1,1DFC:getWind2ndOnlyData__7stMeleeFv
@@ -55807,7 +55866,7 @@ CC008000:WGPIPE
 68,1,2234:isAdventureStage__5StageFv
 68,1,223C:getPokeTrainerDrawLayer__5StageFv
 68,1,2244:getPokeTrainerPositionZ__5StageFv
-68,1,2250:getPokeTrainerPointData__5StageFPii
+68,1,2250:getPokeTrainerPointData__5StageFP5Vec2fi
 68,1,2254:getPokeTrainerPointNum__5StageFv
 68,1,225C:isReStartSamePoint__7stMeleeFv
 68,1,2264:getWind2ndOnlyData__7stMeleeFv
@@ -56361,7 +56420,7 @@ CC008000:WGPIPE
 69,1,25C8:isAdventureStage__5StageFv
 69,1,25D0:getPokeTrainerDrawLayer__5StageFv
 69,1,25D8:getPokeTrainerPositionZ__5StageFv
-69,1,25E4:getPokeTrainerPointData__5StageFPii
+69,1,25E4:getPokeTrainerPointData__5StageFP5Vec2fi
 69,1,25E8:getPokeTrainerPointNum__5StageFv
 69,1,25F0:isReStartSamePoint__7stMeleeFv
 69,1,25F8:getWind2ndOnlyData__7stMeleeFv
@@ -56497,7 +56556,7 @@ CC008000:WGPIPE
 70,1,1E2C:isAdventureStage__5StageFv
 70,1,1E34:getPokeTrainerDrawLayer__5StageFv
 70,1,1E3C:getPokeTrainerPositionZ__5StageFv
-70,1,1E48:getPokeTrainerPointData__5StageFPii
+70,1,1E48:getPokeTrainerPointData__5StageFP5Vec2fi
 70,1,1E4C:getPokeTrainerPointNum__5StageFv
 70,1,1E54:isReStartSamePoint__7stMeleeFv
 70,1,1E5C:getWind2ndOnlyData__7stMeleeFv
@@ -56997,7 +57056,7 @@ CC008000:WGPIPE
 71,1,24C4:isAdventureStage__5StageFv
 71,1,24CC:getPokeTrainerDrawLayer__5StageFv
 71,1,24D4:getPokeTrainerPositionZ__5StageFv
-71,1,24E0:getPokeTrainerPointData__5StageFPii
+71,1,24E0:getPokeTrainerPointData__5StageFP5Vec2fi
 71,1,24E4:getPokeTrainerPointNum__5StageFv
 71,1,24EC:isReStartSamePoint__7stMeleeFv
 71,1,24F4:getWind2ndOnlyData__7stMeleeFv
@@ -57506,7 +57565,7 @@ CC008000:WGPIPE
 72,1,FD8:isAdventureStage__5StageFv
 72,1,FE0:getPokeTrainerDrawLayer__5StageFv
 72,1,FE8:getPokeTrainerPositionZ__5StageFv
-72,1,FF4:getPokeTrainerPointData__5StageFPii
+72,1,FF4:getPokeTrainerPointData__5StageFP5Vec2fi
 72,1,FF8:getPokeTrainerPointNum__5StageFv
 72,1,1000:isReStartSamePoint__7stMeleeFv
 72,1,1008:getWind2ndOnlyData__7stMeleeFv
@@ -58046,7 +58105,7 @@ CC008000:WGPIPE
 73,1,2B0C:isAdventureStage__5StageFv
 73,1,2B14:getPokeTrainerDrawLayer__5StageFv
 73,1,2B1C:getPokeTrainerPositionZ__5StageFv
-73,1,2B28:getPokeTrainerPointData__5StageFPii
+73,1,2B28:getPokeTrainerPointData__5StageFP5Vec2fi
 73,1,2B2C:getPokeTrainerPointNum__5StageFv
 73,1,2B34:isReStartSamePoint__7stMeleeFv
 73,1,2B3C:getWind2ndOnlyData__7stMeleeFv
@@ -58612,7 +58671,7 @@ CC008000:WGPIPE
 74,1,24E8:isAdventureStage__5StageFv
 74,1,24F0:getPokeTrainerDrawLayer__5StageFv
 74,1,24F8:getPokeTrainerPositionZ__5StageFv
-74,1,2504:getPokeTrainerPointData__5StageFPii
+74,1,2504:getPokeTrainerPointData__5StageFP5Vec2fi
 74,1,2508:getPokeTrainerPointNum__5StageFv
 74,1,2510:isReStartSamePoint__7stMeleeFv
 74,1,2518:getWind2ndOnlyData__7stMeleeFv
@@ -59026,7 +59085,7 @@ CC008000:WGPIPE
 75,1,3EC:isAdventureStage__5StageFv
 75,1,3F4:getPokeTrainerDrawLayer__5StageFv
 75,1,3FC:getPokeTrainerPositionZ__5StageFv
-75,1,408:getPokeTrainerPointData__5StageFPii
+75,1,408:getPokeTrainerPointData__5StageFP5Vec2fi
 75,1,40C:getPokeTrainerPointNum__5StageFv
 75,1,414:isReStartSamePoint__7stMeleeFv
 75,1,41C:getWind2ndOnlyData__7stMeleeFv
@@ -59133,7 +59192,7 @@ CC008000:WGPIPE
 76,1,954:isAdventureStage__5StageFv
 76,1,95C:getPokeTrainerDrawLayer__5StageFv
 76,1,964:getPokeTrainerPositionZ__5StageFv
-76,1,970:getPokeTrainerPointData__5StageFPii
+76,1,970:getPokeTrainerPointData__5StageFP5Vec2fi
 76,1,974:getPokeTrainerPointNum__5StageFv
 76,1,97C:isReStartSamePoint__7stMeleeFv
 76,1,984:getWind2ndOnlyData__7stMeleeFv
@@ -59515,7 +59574,7 @@ CC008000:WGPIPE
 77,1,C70:isAdventureStage__5StageFv
 77,1,C78:getPokeTrainerDrawLayer__5StageFv
 77,1,C80:getPokeTrainerPositionZ__5StageFv
-77,1,C8C:getPokeTrainerPointData__5StageFPii
+77,1,C8C:getPokeTrainerPointData__5StageFP5Vec2fi
 77,1,C90:getPokeTrainerPointNum__5StageFv
 77,1,C98:isReStartSamePoint__7stMeleeFv
 77,1,CA0:getWind2ndOnlyData__7stMeleeFv
@@ -59843,7 +59902,7 @@ CC008000:WGPIPE
 78,1,1534:isAdventureStage__5StageFv
 78,1,153C:getPokeTrainerDrawLayer__5StageFv
 78,1,1544:getPokeTrainerPositionZ__5StageFv
-78,1,1550:getPokeTrainerPointData__5StageFPii
+78,1,1550:getPokeTrainerPointData__5StageFP5Vec2fi
 78,1,1554:getPokeTrainerPointNum__5StageFv
 78,1,155C:isReStartSamePoint__7stMeleeFv
 78,1,1564:getWind2ndOnlyData__7stMeleeFv
@@ -60183,7 +60242,7 @@ CC008000:WGPIPE
 79,1,1848:isAdventureStage__5StageFv
 79,1,1850:getPokeTrainerDrawLayer__5StageFv
 79,1,1858:getPokeTrainerPositionZ__5StageFv
-79,1,1864:getPokeTrainerPointData__5StageFPii
+79,1,1864:getPokeTrainerPointData__5StageFP5Vec2fi
 79,1,1868:getPokeTrainerPointNum__5StageFv
 79,1,1870:isReStartSamePoint__7stMeleeFv
 79,1,1878:getWind2ndOnlyData__7stMeleeFv
@@ -60672,7 +60731,7 @@ CC008000:WGPIPE
 80,1,2A04:isAdventureStage__5StageFv
 80,1,2A0C:getPokeTrainerDrawLayer__5StageFv
 80,1,2A14:getPokeTrainerPositionZ__5StageFv
-80,1,2A20:getPokeTrainerPointData__5StageFPii
+80,1,2A20:getPokeTrainerPointData__5StageFP5Vec2fi
 80,1,2A24:getPokeTrainerPointNum__5StageFv
 80,1,2A2C:isReStartSamePoint__7stMeleeFv
 80,1,2A34:getWind2ndOnlyData__7stMeleeFv
@@ -60804,7 +60863,7 @@ CC008000:WGPIPE
 81,1,4030:isAdventureStage__5StageFv
 81,1,4038:getPokeTrainerDrawLayer__5StageFv
 81,1,4040:getPokeTrainerPositionZ__5StageFv
-81,1,404C:getPokeTrainerPointData__5StageFPii
+81,1,404C:getPokeTrainerPointData__5StageFP5Vec2fi
 81,1,4050:getPokeTrainerPointNum__5StageFv
 81,1,4058:isReStartSamePoint__7stMeleeFv
 81,1,4060:getWind2ndOnlyData__7stMeleeFv
@@ -60996,7 +61055,7 @@ CC008000:WGPIPE
 82,1,3E14:isAdventureStage__5StageFv
 82,1,3E1C:getPokeTrainerDrawLayer__5StageFv
 82,1,3E24:getPokeTrainerPositionZ__5StageFv
-82,1,3E30:getPokeTrainerPointData__5StageFPii
+82,1,3E30:getPokeTrainerPointData__5StageFP5Vec2fi
 82,1,3E34:getPokeTrainerPointNum__5StageFv
 82,1,3E3C:isReStartSamePoint__7stMeleeFv
 82,1,3E44:getWind2ndOnlyData__7stMeleeFv
@@ -61039,7 +61098,8 @@ CC008000:WGPIPE
 82,3,4:__destroy_global_chain_reference
 
 // .data
-82,5,0:sStatics
+82,5,0:sNoTag
+82,5,4:sParam
 82,5,360:__vt__12stDxCorneria
 82,5,5B0:__RTTI__12stDxCorneria
 82,5,5E0:__RTTI__7stMelee
@@ -61104,7 +61164,7 @@ CC008000:WGPIPE
 83,1,2CCC:isAdventureStage__5StageFv
 83,1,2CD4:getPokeTrainerDrawLayer__5StageFv
 83,1,2CDC:getPokeTrainerPositionZ__5StageFv
-83,1,2CE8:getPokeTrainerPointData__5StageFPii
+83,1,2CE8:getPokeTrainerPointData__5StageFP5Vec2fi
 83,1,2CEC:getPokeTrainerPointNum__5StageFv
 83,1,2CF4:isReStartSamePoint__7stMeleeFv
 83,1,2CFC:getWind2ndOnlyData__7stMeleeFv
@@ -61190,7 +61250,7 @@ CC008000:WGPIPE
 84,1,3EA0:isAdventureStage__5StageFv
 84,1,3EA8:getPokeTrainerDrawLayer__5StageFv
 84,1,3EB0:getPokeTrainerPositionZ__5StageFv
-84,1,3EBC:getPokeTrainerPointData__5StageFPii
+84,1,3EBC:getPokeTrainerPointData__5StageFP5Vec2fi
 84,1,3EC0:getPokeTrainerPointNum__5StageFv
 84,1,3EC8:isReStartSamePoint__7stMeleeFv
 84,1,3ED0:getWind2ndOnlyData__7stMeleeFv
@@ -61238,12 +61298,12 @@ CC008000:WGPIPE
 85,1,404:createObj__6stEditFv
 85,1,72C:setPokeTrainerBasePos__6stEditFP5Vec3f
 85,1,844:getModeFlag__6stEditFUlUl
-85,1,8F0:getModeFlag_NoHang__6stEditFUlPUlPUlUlUl
-85,1,ECC:getModeFlag_DisableLink__6stEditFUlPUlPUlUlUl
+85,1,8F0:getModeFlag_NoHang__6stEditFUlPCUlPCUlUlUl
+85,1,ECC:getModeFlag_DisableLink__6stEditFUlPCUlPCUlUlUl
 85,1,1030:getModeFlag_TypeLadder__6stEditFUlUlPUlPUlUlUl
 85,1,173C:makeBlockMasks__6stEditFUlPUl
 85,1,202C:createCollisionEdit__6stEditFP9gfArchiveUlUlP6GroundUl
-85,1,228C:checkCollisionDisableLine__6stEditFPUl
+85,1,228C:checkCollisionDisableLine__6stEditFPCUl
 85,1,25C0:setItemPosition__6stEditFv
 85,1,31C8:createStageBlocks__6stEditFUlPUl
 85,1,3924:deleteBlock__6stEditFP11stEditBlock
@@ -61310,7 +61370,7 @@ CC008000:WGPIPE
 85,1,5400:isAdventureStage__5StageFv
 85,1,5408:getPokeTrainerDrawLayer__5StageFv
 85,1,5410:getPokeTrainerPositionZ__5StageFv
-85,1,541C:getPokeTrainerPointData__5StageFPii
+85,1,541C:getPokeTrainerPointData__5StageFP5Vec2fi
 85,1,5420:getPokeTrainerPointNum__5StageFv
 85,1,5428:isReStartSamePoint__7stMeleeFv
 85,1,5430:getWind2ndOnlyData__7stMeleeFv
@@ -61388,7 +61448,7 @@ CC008000:WGPIPE
 86,1,700:isAdventureStage__5StageFv
 86,1,708:getPokeTrainerDrawLayer__5StageFv
 86,1,710:getPokeTrainerPositionZ__5StageFv
-86,1,71C:getPokeTrainerPointData__5StageFPii
+86,1,71C:getPokeTrainerPointData__5StageFP5Vec2fi
 86,1,720:getPokeTrainerPointNum__5StageFv
 86,1,728:isReStartSamePoint__7stMeleeFv
 86,1,730:getWind2ndOnlyData__7stMeleeFv
@@ -61461,7 +61521,7 @@ CC008000:WGPIPE
 87,1,DEC:isAdventureStage__5StageFv
 87,1,DF4:getPokeTrainerDrawLayer__5StageFv
 87,1,DFC:getPokeTrainerPositionZ__5StageFv
-87,1,E08:getPokeTrainerPointData__5StageFPii
+87,1,E08:getPokeTrainerPointData__5StageFP5Vec2fi
 87,1,E0C:getPokeTrainerPointNum__5StageFv
 87,1,E14:isReStartSamePoint__7stMeleeFv
 87,1,E1C:getWind2ndOnlyData__7stMeleeFv
@@ -61599,7 +61659,7 @@ CC008000:WGPIPE
 88,1,41C4:isAdventureStage__5StageFv
 88,1,41CC:getPokeTrainerDrawLayer__5StageFv
 88,1,41D4:getPokeTrainerPositionZ__5StageFv
-88,1,41E0:getPokeTrainerPointData__5StageFPii
+88,1,41E0:getPokeTrainerPointData__5StageFP5Vec2fi
 88,1,41E4:getPokeTrainerPointNum__5StageFv
 88,1,41EC:isReStartSamePoint__7stMeleeFv
 88,1,41F4:getWind2ndOnlyData__7stMeleeFv
@@ -61798,7 +61858,7 @@ CC008000:WGPIPE
 89,1,19F0:isAdventureStage__5StageFv
 89,1,19F8:getPokeTrainerDrawLayer__5StageFv
 89,1,1A00:getPokeTrainerPositionZ__5StageFv
-89,1,1A0C:getPokeTrainerPointData__5StageFPii
+89,1,1A0C:getPokeTrainerPointData__5StageFP5Vec2fi
 89,1,1A10:getPokeTrainerPointNum__5StageFv
 89,1,1A18:getWind2ndOnlyData__7stMeleeFv
 89,1,1A20:isReStartSamePoint__13stTargetBreakFv
@@ -61826,6 +61886,8 @@ CC008000:WGPIPE
 89,3,4:__destroy_global_chain_reference
 
 // .data
+89,5,0:sNoTag
+89,5,4:sLevels
 89,5,400:sItems
 89,5,8D8:__RTTI__26grGimmickTargetBreakSpring
 89,5,8E0:__vt__13stTargetBreak
@@ -61944,7 +62006,7 @@ CC008000:WGPIPE
 90,1,83E0:isAdventureStage__5StageFv
 90,1,83E8:getPokeTrainerDrawLayer__5StageFv
 90,1,83F0:getPokeTrainerPositionZ__5StageFv
-90,1,83FC:getPokeTrainerPointData__5StageFPii
+90,1,83FC:getPokeTrainerPointData__5StageFP5Vec2fi
 90,1,8400:getPokeTrainerPointNum__5StageFv
 90,1,8408:isReStartSamePoint__7stMeleeFv
 90,1,8410:getWind2ndOnlyData__7stMeleeFv

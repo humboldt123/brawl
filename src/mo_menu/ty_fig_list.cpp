@@ -50,6 +50,25 @@ static muFigPair s_pair1(0xFF, 1);
 #include <ty/ty_fig_listmng.h>
 #include <ty/ty_fig_table.h>
 
+// MATCH-ONLY: the product of two vectors component by component, as in it_kinetic_energy.cpp and so_kinetic_energy_3f.cpp, with
+// the register order of MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST.
+static inline void Vec3fMul(register Vec3f* pOut, register const Vec3f* lhs, register const Vec3f* rhs) {
+    register f32 frZ, frXY, frRhsZ, frLhsZ, frRhsXY, frLhsXY;
+
+    // clang-format off
+    asm {
+        psq_l  frLhsXY, Vec3f.m_x(lhs), 0, 0
+        psq_l  frRhsXY, Vec3f.m_x(rhs), 0, 0
+        psq_l  frLhsZ, Vec3f.m_z(lhs), 1, 0
+        psq_l  frRhsZ, Vec3f.m_z(rhs), 1, 0
+        ps_mul frXY, frLhsXY, frRhsXY
+        ps_mul frZ, frLhsZ, frRhsZ
+        psq_st frXY, Vec3f.m_x(pOut), 0, 0
+        psq_st frZ, Vec3f.m_z(pOut), 1, 0
+    }
+    // clang-format on
+}
+
 // The controller of the fixed menu camera (cm_controller_menu_fixed.cpp).
 class cmMenuFixedController : public gfCameraController {
     bool unk8 : 1;
@@ -145,7 +164,6 @@ public:
 };
 static_assert(sizeof(tyFigListTask) == 0x650, "Class is wrong size!");
 
-extern "C" void setFigureData__14tyFigTableTaskFv(tyFigTableTask* task, u32 id, int sort);
 extern "C" void fn_2_3C8(tyFigListTask* task);
 extern "C" void fn_2_308C(tyFigListFigure* figure, tyFigListData* data, nw4r::g3d::ScnMdlExpand* parent);
 extern "C" bool fn_2_3EC8(tyFigListFigure* figure);
@@ -374,7 +392,8 @@ void tyFigListTask::calcFigure() {
         unk5B4[5]->setFrameFlg(*(int*)unk50->unk10, 4);
         unk5F0->printIndex(1, *(u32*)&unk50->unk18[0], NULL);
         char text[0x20];
-        int count = gmGetKindCountFigureExist();
+        // MATCH-ONLY: the comma expression picks the register of the count.
+        int count = (0, gmGetKindCountFigureExist());
         sprintf(text, "(%d/%d)", unk48->getTotalId(unk64C, unk598 == 0), count);
         unk5F0->printf(2, text);
         g_sndSystem->playSE(snd_se_system_cursor, -1, 0, 0, -1);
@@ -396,7 +415,8 @@ void tyFigListTask::calcFigure() {
         unk5B4[5]->setFrameFlg(*(int*)unk50->unk10, 4);
         unk5F0->printIndex(1, *(u32*)&unk50->unk18[0], NULL);
         char text[0x20];
-        int count = gmGetKindCountFigureExist();
+        // MATCH-ONLY: the comma expression picks the register of the count.
+        int count = (0, gmGetKindCountFigureExist());
         sprintf(text, "(%d/%d)", unk48->getTotalId(unk64C, unk598 == 0), count);
         unk5F0->printf(2, text);
         g_sndSystem->playSE(snd_se_system_cursor, -1, 0, 0, -1);
@@ -423,17 +443,9 @@ void tyFigListTask::calcFigure() {
     } else if (buttons & 0x200) {
         unk5B4[3]->setAnimName(&lbl_2_data_170[1], false);
         unk5E4[0]->Clear();
-        void* buffer;
-        tyFigListDataManager* list;
-        void* msgData;
-        tyFigTableTask* task;
-        list = unk48;
-        buffer = unk624[4].getBuffer();
-        msgData = unk5F0->getBinary();
-        task = new (Heaps::MenuInstance) tyFigTableTask(&unk5FC, msgData, buffer, list);
-        task->init();
+        tyFigTableTask* task = tyFigTableTask::create(&unk5FC, unk5F0->getBinary(), unk624[4].getBuffer(), unk48);
         unk594 = task;
-        setFigureData__14tyFigTableTaskFv(task, unk64C, unk598);
+        task->setFigureData(unk64C, unk598);
         m_step = 1;
         float current = unk5B4[0]->m_modelAnim->getFrame();
         if (current == 0.0f || current == 19.0f || current == 39.0f) {
@@ -1117,16 +1129,7 @@ void tyFigListTask::initMdlData() {
     unk5F8->setFontColor(0, 0x89, 0xA3, 0x92, 0xFF);
     unk5F8->setFontType(0, 1);
     unk5F8->setFontWidthModeAuto(0);
-    void* buffer;
-    tyFigListDataManager* list;
-    void* msgData;
-    tyFigTableTask* task;
-    list = unk48;
-    buffer = unk624[4].getBuffer();
-    msgData = unk5F0->getBinary();
-    task = new (Heaps::MenuInstance) tyFigTableTask(&unk5FC, msgData, buffer, list);
-    task->init();
-    unk594 = task;
+    unk594 = tyFigTableTask::create(&unk5FC, unk5F0->getBinary(), unk624[4].getBuffer(), unk48);
     unk4C = new (Heaps::MenuInstance) tyFigListFigure(unk5B4[2]);
 }
 
@@ -1521,9 +1524,7 @@ void tyFigListFigure::setModel() {
     Vec3fAdd(&rot, &rot, &turn);
     unk14->setScale("transN", &rot);
     size2.set(unk30->unk34, unk30->unk34, unk30->unk34);
-    scale.m_x *= size2.m_x;
-    scale.m_y *= size2.m_y;
-    scale.m_z *= size2.m_z;
+    Vec3fMul(&scale, &scale, &size2);
     unk14->setObjScale(&scale);
     scale.m_z = scale.m_y = scale.m_x = unk30->unk38;
     unk10->setRotate("TopN", &scale);

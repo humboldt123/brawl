@@ -9,6 +9,9 @@
 #include <so/anim/so_anim_cmd_event_presenter.h>
 #include <so/status/so_status_event_presenter.h>
 #include <so/so_instance_manager.h>
+#ifdef SO_ANIM_CMD_REGIST_GENERAL_FLAG
+#include <so/so_general_flag.h>
+#endif
 #if defined(FT_MODULE_BUILDER) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_ANIM_CMD_MODULE_IMPL_UNIT) || defined(IT_ITEM_OBSERVER_CTORS)
 #include <ac/ac_cmd_interpreter.h>
 #endif
@@ -192,7 +195,13 @@ public:
     virtual void deactivate(soModuleAccesser* moduleAccesser) = 0;
 #endif
 #else
+#ifdef SO_ANIM_CMD_REGIST_GENERAL_FLAG
+    // Opt-in for it_item.cpp. BYTES: the attribute that BaseItem's constructor passes is built and destroyed by the
+    // out-of-line soGeneralFlag<s16> members (symbols __ct__16soGeneralFlag<s>Fs and __dt__16soGeneralFlag<s>Fv).
+    virtual void registInterpreter(const soAnimCmdControlUnit& unit, const soGeneralFlag<s16>& attr);
+#else
     virtual void registInterpreter(const soAnimCmdControlUnit& unit, const soAttributeFlag& attr);
+#endif
     // HYPOTHESIS: signature from soStatusModuleImpl (frame 0 or 1 with an attribute mask of the command groups to run).
     virtual void interpretCmd(soModuleAccesser* moduleAccesser, const soAttributeFlag& attr, float frame);
     virtual void interpretCmdAdjust();

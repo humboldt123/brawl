@@ -312,7 +312,7 @@ void create__6IfMngrFv();
 void create__12IfWifiprMngrFv();
 void fn_8010F310();
 void create__9IfAdvMngrFii(int a, int b);
-void fn_27_2A1EC0();
+void create__9itManagerFv();
 void create__9ftManagerFv();
 extern void* lbl_27_bss_8;
 extern Pair lbl_27_rodata_3970;
@@ -354,7 +354,7 @@ extern "C" void fn_27_23A92C(char* self, u32 flags, const u32* request) {
         *(u32*)(self + 0x38) |= 4;
     }
     if (flags & 8) {
-        fn_27_2A1EC0();
+        create__9itManagerFv();
         *(u32*)(self + 0x38) |= 8;
     }
     if (flags & 0x10) {

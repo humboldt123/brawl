@@ -10,34 +10,27 @@
 #include <havok/hkCollisionInput.h>
 #include <havok/hkProcessCollisionOutput.h>
 #include <havok/hkConvexShape.h>
+#include <havok/hkGsk.h>
 #include <havok/hkGskCache.h>
 #include <havok/hkVector4Util.h>
 
-// Havok's hkVector4Util::transformPoints (in place here): out[i] = t * in[i] through a copy of the transform.
-static inline void hkGskManifold_transformPoints(const hkTransform& t, hkVector4* v, int n) {
-    hkTransform unaliased;
-    hkVector4Util_copyTransform(unaliased, t);
-    for (int i = 0; i < n; i++) {
-        hkReal z = v[i].z;
-        hkReal y = v[i].y;
-        hkReal x = v[i].x;
-        v[i].x = unaliased.m_translation.x + (x * unaliased.m_rotation.m_col0.x + y * unaliased.m_rotation.m_col1.x + z * unaliased.m_rotation.m_col2.x);
-        v[i].y = unaliased.m_translation.y + (x * unaliased.m_rotation.m_col0.y + y * unaliased.m_rotation.m_col1.y + z * unaliased.m_rotation.m_col2.y);
-        v[i].z = unaliased.m_translation.z + (x * unaliased.m_rotation.m_col0.z + y * unaliased.m_rotation.m_col1.z + z * unaliased.m_rotation.m_col2.z);
-        v[i].w = 0.0f;
-    }
-}
+// MATCH-ONLY: hkGskfAgent.o binds the body transform before the vertex count in its inlined copy of
+// hkGskManifold_init (register order); hkPredGskAgent3.o binds the count first.
+#ifdef HK_GSK_MANIFOLD_TRANSFORM_FIRST
+#define HK_GSK_VERTEX_COUNT(x) (0, x)
+#else
+#define HK_GSK_VERTEX_COUNT(x) (x)
+#endif
 
-// TODO: clean up (draft, 89%): register and scheduling differences around the vertex transforms. The image inlines
-// it into hkGskAgentUtil_processCollisionNoTim (hence the larger auto-inline limit).
 // Fills the work data of a manifold check: the radii, the tolerance and the largest distance a point pair may have,
 // the separating normal, and the manifold's vertices of both bodies in world space.
-static inline void hkGskManifold_initInline(const hkGskManifold& manifold, const hkVector4& separatingNormal, const hkCdBody& bodyA,
+inline void hkGskManifold_init(const hkGskManifold& manifold, const hkVector4& separatingNormal, const hkCdBody& bodyA,
                         const hkCdBody& bodyB, hkReal tolerance, hkGskManifoldWork& work) {
-    const hkConvexShape* shapeA = (const hkConvexShape*)bodyA.getShape();
-    const hkConvexShape* shapeB = (const hkConvexShape*)bodyB.getShape();
     work.unk110[2] = tolerance;
-    work.unk110[0] = shapeA->m_radius;
+    const hkConvexShape* shapeA = static_cast<const hkConvexShape*>(bodyA.getShape());
+    const hkConvexShape* shapeB = static_cast<const hkConvexShape*>(bodyB.getShape());
+    // MATCH-ONLY: the comma expression makes the inlined copies load the tolerance before the radius.
+    work.unk110[0] = (0, shapeA->m_radius);
     work.unk110[1] = shapeB->m_radius;
     hkReal maxDist = work.unk110[1] + (work.unk110[2] + work.unk110[0]);
     work.m_maxDistanceSquared = maxDist * maxDist;
@@ -49,23 +42,17 @@ static inline void hkGskManifold_initInline(const hkGskManifold& manifold, const
     if (numPoints) {
         const u16* vertexIds = (const u16*)((const u8*)&manifold + 4 + numPoints * 8);
         shapeA->convertVertexIdsToVertices(vertexIds, manifold.m_countA, work.m_vertices);
-        hkGskManifold_transformPoints(bodyA.getTransform(), work.m_vertices, manifold.m_countA);
+        // MATCH-ONLY: the named references keep the image's registers in the inlined copies.
+        const int& numVerticesA = HK_GSK_VERTEX_COUNT(manifold.m_countA);
+        hkVector4* const& verticesA = work.m_vertices;
+        hkVector4Util::transformPoints(bodyA.getTransform(), verticesA, numVerticesA, verticesA);
         hkVector4* verticesB = &work.m_vertices[manifold.m_countA];
         shapeB->convertVertexIdsToVertices(vertexIds + manifold.m_countA, manifold.m_countB, verticesB);
-        hkGskManifold_transformPoints(bodyB.getTransform(), verticesB, manifold.m_countB);
+        const int& numVerticesB = HK_GSK_VERTEX_COUNT(manifold.m_countB);
+        hkVector4Util::transformPoints(bodyB.getTransform(), verticesB, numVerticesB, verticesB);
     }
 }
 
-// Input of hkGsk::getClosestPoint (hkGsk.o, under its fn_ label). HYPOTHESIS: the names (as hkGskBaseAgent.cpp).
-struct hkGskClosestPointInput {
-    const hkTransform* m_aTb;        // 0x00 B in A's space
-    const hkTransform* m_transformA; // 0x04
-    const hkShape* m_shapeA;         // 0x08
-    const hkShape* m_shapeB;         // 0x0C
-    hkSimdReal m_tolerance;          // 0x10
-};
-extern "C" hkResult fn_8031AD90(const hkGskClosestPointInput& input, hkGskCache& cache, const hkVector4& normal,
-                                hkVector4& position);
 // hkGskManifold_addPoint (hkGskManifoldUtil.o, not decompiled yet). HYPOTHESIS: the parameter types and the names of
 // the results (4 added, 5 failed, 6 replaced the last point, otherwise the index of the point it replaced).
 extern "C" int fn_80317644(hkGskManifold& manifold, const hkCdBody& bodyA, const hkCdBody& bodyB,
@@ -73,21 +60,20 @@ extern "C" int fn_80317644(hkGskManifold& manifold, const hkCdBody& bodyA, const
                            const hkGskCache& cache, hkProcessCdPoint* newPoint, hkProcessCdPoint* firstPoint,
                            hkContactMgr* contactMgr, int createId);
 
-// NONMATCHING (draft, 95%): register choice in the inlined manifold init.
 // The closest point of the pair from the GSK cache becomes the manifold's first point: the other manifold points are
 // verified first, then the new point is added (or a point that exists already is reused) and reported, as a
 // potential contact when the output collects them.
-static inline void hkGskAgentUtil_processCollisionNoTimInline(const hkAgent3ProcessInput& input, hkAgentEntry* entry, void* agentData,
+inline void hkGskAgentUtil_processCollisionNoTim(const hkAgent3ProcessInput& input, hkAgentEntry* entry, void* agentData,
                                           hkGskCache& gskCache, hkGskManifold& gskManifold,
-                                          const hkVector4& separatingNormal, hkProcessCollisionOutput& output) {
+                                          hkVector4& separatingNormal, hkProcessCollisionOutput& output) {
     hkGskClosestPointInput gskInput;
-    gskInput.m_shapeA = input.m_bodyA->getShape();
-    gskInput.m_shapeB = input.m_bodyB->getShape();
+    gskInput.m_shapeA = static_cast<const hkConvexShape*>(input.m_bodyA->getShape());
+    gskInput.m_shapeB = static_cast<const hkConvexShape*>(input.m_bodyB->getShape());
     gskInput.m_aTb = &input.m_aTb;
     gskInput.m_transformA = &input.m_bodyA->getTransform();
     gskInput.m_tolerance = input.m_input->getTolerance();
     hkVector4 pointOnB;
-    if (fn_8031AD90(gskInput, gskCache, separatingNormal, pointOnB) == HK_FAILURE) {
+    if (hkGsk::getClosestPoint(gskInput, gskCache, separatingNormal, pointOnB) == HK_FAILURE) {
         if (gskManifold.m_countC) {
             hkGskManifoldUtil::hkGskManifold_cleanup(&gskManifold, input.m_contactMgr);
         }
@@ -97,7 +83,7 @@ static inline void hkGskAgentUtil_processCollisionNoTimInline(const hkAgent3Proc
     hkProcessCdPoint* resultPointArray = output.m_firstFreeContactPoint;
     if (gskManifold.m_countC > pointExists) {
         hkGskManifoldWork work;
-        hkGskManifold_initInline(gskManifold, separatingNormal, *input.m_bodyA, *input.m_bodyB, input.m_input->getTolerance(),
+        hkGskManifold_init(gskManifold, separatingNormal, *input.m_bodyA, *input.m_bodyB, input.m_input->getTolerance(),
                            work);
         hkGskManifold_verifyAndGetPoints(gskManifold, work, pointExists, output, input.m_contactMgr);
     }
@@ -134,14 +120,14 @@ static inline void hkGskAgentUtil_processCollisionNoTimInline(const hkAgent3Proc
                         if (id == 0xFFFF) {
                         REMOVE_POINT:
                             hkGskManifoldUtil::hkGskManifold_removePoint(&gskManifold, 0);
-                            newPoint = resultPointArray;
-                            goto REPRESENTATIVE;
+                            goto ADD_FAILED;
                         }
                         gskManifold.m_points[0].key = newPoint->m_contactPointId;
                     }
                     output.m_firstFreeContactPoint++;
                 }
             } else if (status == 5) {
+            ADD_FAILED:
                 newPoint = resultPointArray;
             } else if (status == 6) {
                 newPoint = resultPointArray;
@@ -151,8 +137,8 @@ static inline void hkGskAgentUtil_processCollisionNoTimInline(const hkAgent3Proc
             }
         }
     }
-REPRESENTATIVE:
     if (output.m_potentialContacts && newPoint < output.m_firstFreeContactPoint) {
-        *(output.m_potentialContacts->m_firstFreeRepresentativeContact++) = newPoint;
+        *output.m_potentialContacts->m_firstFreeRepresentativeContact = newPoint;
+        output.m_potentialContacts->m_firstFreeRepresentativeContact++;
     }
 }

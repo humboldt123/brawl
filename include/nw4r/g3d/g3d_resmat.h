@@ -61,6 +61,13 @@ class ResFile;
             u32 m_flags;
             GXTlutObj m_tlutObjs[8];
         };
+
+        class ResTlutObj : public ResCommon<ResTlutObjData> {
+        public:
+            inline ResTlutObj(void* data) : ResCommon(data) {}
+
+            GXTlutObj* GetTlut(GXTlut);
+        };
 #endif
 
         class ResTexObj : public ResCommon<ResTexObjData> {

@@ -72,7 +72,11 @@ struct ftInsideEventManageModuleTypes {
         hasCollisionSearch = true,
         hasItemManage = true,
         hasMotion = true,
+#ifdef FT_POKETRAINER_MOTION
+        hasGimmick = true, // BYTES: the Pokemon Trainer builds the disabled gimmick unit (id -1)
+#else
         hasGimmick = false,
+#endif
         hasTurn = true,
         hasCollisionCatch = true,
     };
@@ -229,6 +233,9 @@ public:
         m_collisionSearch(m_module.getManageId(), B::CollisionSearchEvtId),
         m_itemManage(m_module.getManageId(), B::ItemManageEvtId),
         m_motion(m_module.getManageId(), B::MotionEvtId),
+#ifdef FT_POKETRAINER_MOTION
+        m_gimmick(-1, B::GimmickEvtId),
+#endif
         m_turn(m_module.getManageId(), B::TurnEvtId),
         m_collisionCatch(m_module.getManageId(), B::CollisionCatchEvtId) { }
 

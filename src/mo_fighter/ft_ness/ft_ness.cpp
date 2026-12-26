@@ -51,15 +51,15 @@ ftClassInfoImpl<Fighter_Ness, ftNess> g_ftClassInfoNess;
 
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt).
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_7CFC;
-extern soStatusUniqProcess lbl_101_bss_1DC;
-extern soStatusUniqProcess lbl_101_bss_1EC;
-extern soStatusUniqProcess lbl_101_bss_1FC;
-extern soStatusUniqProcess lbl_101_bss_20C;
-extern soStatusUniqProcess lbl_101_bss_21C;
-extern soStatusUniqProcess lbl_101_bss_22C;
-extern soStatusUniqProcess lbl_101_bss_23C;
-extern soStatusUniqProcess lbl_101_bss_25C;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessSpecialN;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessAttackHi4Start;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessAttackHi4;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessAttackS4;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessSpecialHiAttack;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessSpecialHiReflect;
+extern soStatusUniqProcess g_ftNessStatusUniqProcessSpecialLwHold;
 }
 extern soStatusUniqProcess g_ftStatusUniqProcessAttackAirInheritJumpAerialMotion;
 extern soStatusUniqProcess g_ftStatusUniqProcessEscapeAirInheritJumpAerialMotion;
@@ -80,29 +80,29 @@ ftNess::ftNess(s32 entryId,
 
     // Ness owns 15 character action slots; the unused ones keep the shared null process.
     soStatusUniqProcess* processes[15] = {0};
-    processes[0] = &lbl_27_bss_7CFC;
-    processes[1] = &lbl_101_bss_20C;
+    processes[0] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[1] = &g_ftNessStatusUniqProcessSpecialS;
     processes[3] = &g_ftNessStatusUniqProcessSpecialLw;
-    processes[5] = &lbl_27_bss_7CFC;
-    processes[6] = &lbl_27_bss_7CFC;
-    processes[7] = &lbl_27_bss_7CFC;
-    processes[8] = &lbl_101_bss_21C;
-    processes[10] = &lbl_101_bss_22C;
-    processes[11] = &lbl_101_bss_23C;
-    processes[12] = &lbl_101_bss_25C;
-    processes[13] = &lbl_101_bss_25C;
+    processes[5] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[6] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[7] = &g_ftNessStatusUniqProcessSpecialN;
+    processes[8] = &g_ftNessStatusUniqProcessSpecialHi;
+    processes[10] = &g_ftNessStatusUniqProcessSpecialHiAttack;
+    processes[11] = &g_ftNessStatusUniqProcessSpecialHiReflect;
+    processes[12] = &g_ftNessStatusUniqProcessSpecialLwHold;
+    processes[13] = &g_ftNessStatusUniqProcessSpecialLwHold;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 15);
 
     // Generic aerial transitions and the smash attack actions override entries outside the consecutive character range.
     m_moduleAccesser->getStatusModule().setUniqProc(0x33, &g_ftStatusUniqProcessAttackAirInheritJumpAerialMotion);
     m_moduleAccesser->getStatusModule().setUniqProc(0x21, &g_ftStatusUniqProcessEscapeAirInheritJumpAerialMotion);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x2C, &lbl_101_bss_1FC);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x30, &lbl_101_bss_1DC);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x31, &lbl_101_bss_1DC);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x32, &lbl_101_bss_1EC);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x2D, &lbl_101_bss_1DC);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x2E, &lbl_101_bss_1DC);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x2F, &lbl_101_bss_1EC);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x2C, &g_ftNessStatusUniqProcessAttackS4);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x30, &g_ftNessStatusUniqProcessAttackHi4Start);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x31, &g_ftNessStatusUniqProcessAttackHi4Start);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x32, &g_ftNessStatusUniqProcessAttackHi4);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x2D, &g_ftNessStatusUniqProcessAttackHi4Start);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x2E, &g_ftNessStatusUniqProcessAttackHi4Start);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x2F, &g_ftNessStatusUniqProcessAttackHi4);
 
     // HYPOTHESIS: as in Lucas, the common data record (+0x8c) holds a sphere that is installed as the absorber shape (PSI Magnet)
     // and the reflector comes from the record at +0x94.

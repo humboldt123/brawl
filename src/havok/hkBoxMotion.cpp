@@ -134,7 +134,7 @@ void hkBoxMotion::applyPointImpulse(const hkVector4& impulse, const hkVector4& p
     hkVector4 relPos;
     relPos.setSub4(point, m_motionState.m_sweptTransform.m_centerOfMass1);
     hkVector4 angImpulse;
-    angImpulse.setCrossLegacy(relPos, impulse);
+    angImpulse.setCross(relPos, impulse);
     const hkRotation& r = getTransform().m_rotation;
     hkVector4 impulseLocal;
     impulseLocal._setRotatedInverseDir(r, angImpulse);

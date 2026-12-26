@@ -160,7 +160,7 @@ public:
         operator soAttributeFlag() { return soAttributeFlag(m_mask); }
     };
 
-#ifdef SO_MOTION_MODULE_IMPL_PART2_UNIT
+#ifdef SO_MOTION_MODULE_IMPL_UNIT
     // The default term enables its high bit while retaining the other flag bits.
     soTransitionTerm() : m_flags(1), m_targetKind(0), m_generalTermIndex(-1) { }
     u8 m_flags : 1;
@@ -171,7 +171,9 @@ public:
 #endif
     u16 m_targetKind;
     s16 m_generalTermIndex;
+#ifndef SO_MOTION_MODULE_IMPL_UNIT // six bytes: the locals of the motion module sit at 4-byte offsets
     u8 _pad06[2];
+#endif
 
 #ifdef SO_TRANSITION_TERM_GROUP_UNIT
     soTransitionTerm() { }
@@ -186,7 +188,11 @@ public:
     void addGeneralTerm(soGeneralTerm* termIn);
     void clearGeneralTerm();
 };
+#ifdef SO_MOTION_MODULE_IMPL_UNIT
+static_assert(sizeof(soTransitionTerm) == 0x6, "Class is wrong size!");
+#else
 static_assert(sizeof(soTransitionTerm) == 0x8, "Class is wrong size!");
+#endif
 
 class soTransitionTermGroup {
 public:

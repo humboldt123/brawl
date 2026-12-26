@@ -26,6 +26,7 @@
 #include <nw4r/g3d/g3d_scnmdlexpand.h>
 #include <stdio.h>
 #include <ty/ty_fig_listmng.h>
+#include <ty/ty_fig_table.h>
 #include <types.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_camera.h>
@@ -91,13 +92,16 @@ public:
     nw4r::g3d::ResFile unkC4[4];
     MuMsg* m_msg;                           // 0xD4
     tyFigListDataManager* m_list;           // 0xD8
-    u8 m_unkDC[0xE8 - 0xDC];
+    void* unkDC;                            // HYPOTHESIS: the messages and the file that the table gets
+    void* unkE0;
+    u8 m_unkE4[0xE8 - 0xE4];
     MuObject* unkE8[32];                    // 0xE8 backgrounds, trophies (4), stands (8), icons (13)
     nw4r::g3d::ScnMdlExpand* unk168[4];
     nw4r::g3d::ScnMdlExpand* unk178;
     nw4r::g3d::ScnMdlExpand* unk17C;
     nw4r::g3d::ScnMdlExpand* unk180;
-    u8 m_unk184[0x18C - 0x184];
+    tyFigTableTask* unk184;                 // the table of the trophies
+    u8 m_unk188[0x18C - 0x188];
     nw4r::g3d::ScnGroup* unk18C;
     muMenuController unk190;
     int unk238;                             // HYPOTHESIS: the step
@@ -105,7 +109,8 @@ public:
     int unk240;
     int m_figSlot;                          // 0x244
     int m_figIndex;                         // 0x248
-    u8 m_unk24C[0x254 - 0x24C];
+    int unk24C;                             // HYPOTHESIS: the order of the table
+    u8 m_unk250[0x254 - 0x250];
     int unk254;
     u8 unk258;
     u8 unk259;
@@ -2482,112 +2487,23 @@ int tyFigDisp2Task::mainStepSelCommandMain(tyFigDisp2Task* task) {
     return step;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_C8C0 {
-extern "C" {
-void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-void* __ct__14tyFigTableTaskFv(void*, void*, int, int, int);
-void drawListPage__14tyFigTableTaskFv(void*);
-void setFigureData__14tyFigTableTaskFv(void*, unsigned int, int);
-void removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(void*, void*);
-}
-
-struct Class_728_base {
-    char pad[0x3c];
-};
-
-class Class_728 : public Class_728_base {
-public:
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot20();
-    virtual void slot21();
-    char pad[0x1CC];
-    unsigned short owned[1];
-};
-
-struct Entry {
-    unsigned char flag;
-    char pad1[3];
-    unsigned int idx;
-    char pad2[0xC];
-};
-
-struct Self {
-    char pad0[0x40];
-    void* f40;
-    char pad44[0x4C - 0x44];
-    Entry entries[4];
-    char padA0[0xA4 - 0x9C];
-    char sub0A4[0xD8 - 0xA4];
-    int fD8;
-    int fDC;
-    int fE0;
-    char padE4[0x178 - 0xE4];
-    void* f178;
-    char pad17C[0x184 - 0x17C];
-    Class_728* f184;
-    char pad188[0x248 - 0x188];
-    unsigned int f248;
-    int f24C;
-};
-}
-
+// Opens the table of the trophies; the ones that already stand on the screen are not offered again.
 void tyFigDisp2Task::mainStepInFigListInit(tyFigDisp2Task* task) {
-    using namespace jj_C8C0;
-    int dc;
-    int e0;
-    int d8;
-    d8 = ((Self*)task)->fD8;
-    e0 = ((Self*)task)->fE0;
-    dc = ((Self*)task)->fDC;
-    Class_728* obj = (Class_728*)__nw__FUlQ25Heaps8HeapType(0x720, 0x2A);
-    if (obj != 0) {
-        obj = (Class_728*)__ct__14tyFigTableTaskFv(obj, ((Self*)task)->sub0A4, dc, e0, d8);
-    }
-    obj->slot21();
-    ((Self*)task)->f184 = obj;
-    Entry* e = ((Self*)task)->entries;
-    char* p = (char*)task;
+    task->unk184 = tyFigTableTask::create(&task->unkA4, task->unkDC, task->unkE0, task->m_list);
     for (int i = 0; i < 4; i++) {
-        unsigned int idx;
-        if ((e->flag >> 7) & 1) {
-            idx = *(unsigned int*)(p + 0x50);
-        } else {
-            idx = 0xFFFFFFFF;
-        }
-        if (idx != 0xFFFFFFFF) {
-            Class_728* o = ((Self*)task)->f184;
-            if (o->owned[idx] != 0) {
-                o->owned[idx] = o->owned[idx] - 1;
-                drawListPage__14tyFigTableTaskFv(o);
+        u32 id = task->unk4C[i].unk0 ? task->unk4C[i].unk4 : 0xFFFFFFFF;
+        if (id != 0xFFFFFFFF) {
+            tyFigTableTask* shown = task->unk184;
+            if (shown->unk20C[id] != 0) {
+                shown->unk20C[id]--;
+                shown->drawListPage();
             }
         }
-        e++;
-        p += 0x14;
     }
-    if (((Self*)task)->f248 != 0xFFFFFFFF) {
-        setFigureData__14tyFigTableTaskFv(((Self*)task)->f184, ((Self*)task)->f248, ((Self*)task)->f24C);
+    if (task->m_figIndex != 0xFFFFFFFF) {
+        task->unk184->setFigureData(task->m_figIndex, task->unk24C);
     }
-    removeMdlLayer8__12scTyFigDisp2FPQ34nw4r3g3d6ScnMdl(((Self*)task)->f40, ((Self*)task)->f178);
+    task->m_scene->removeMdlLayer8((nw4r::g3d::ScnMdl*)task->unk178);
 }
 
 // TODO: clean up, give variables real names

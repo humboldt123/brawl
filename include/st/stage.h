@@ -305,6 +305,8 @@ public:
     bool registScnAnim(nw4r::g3d::ResFileData* scnData, u32 index);
     void initPosPokeTrainer(int unk1, int unk2);
     void setStageAttackData(grGimmickDamageFloor* attackData, u32 index);
+    // HYPOTHESIS: the three original callers pass no index and the function reads none.
+    void setStageAttackData(grGimmickDamageFloor* attackData);
     // HYPOTHESIS: the compact overload consumes six integer attack parameters.
     void setStageAttackData(int* attackData);
     void removeGround(Ground*);
@@ -330,7 +332,7 @@ public:
     virtual void createObj();
     virtual void createObjPokeTrainer(gfArchive* filedata, int fileindex, const char* name, Vec3f* pokeTrainerPos, Vec3f* unk2);
     virtual int getPokeTrainerPointNum() { return 0; }
-    virtual void getPokeTrainerPointData(int* unk1, int unk2) {}
+    virtual void getPokeTrainerPointData(Vec2f* pos, int index) {}
     virtual float getPokeTrainerPositionZ() { return 0.0f; }
     virtual int getPokeTrainerDrawLayer() { return 0; }
     virtual bool isAdventureStage() { return false; }

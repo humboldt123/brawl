@@ -19,8 +19,6 @@
 //   0x802AEDFC     4  updateShapeCollectionFilter
 //   0x802AEE00    92  __dt
 
-// MATCH-ONLY: this unit needs the other declaration order in hkVector4Util_transformPoints.
-#define HK_TRANSFORM_POINTS_OUTPUT_FIRST
 #include <havok/hkCapsuleTriangleAgent.h>
 #include <havok/hkCollisionInput.h>
 #include <havok/hkSymmetricAgentFlipCollectors.h>
@@ -109,8 +107,8 @@ static inline void hkCapsuleTriangleAgent_calcContacts(const hkCdBody& bodyA, co
     hkVector4 triPoints[3];
     hkVector4 capsPoints[2];
     const hkTriangleShape* triB = (const hkTriangleShape*)bodyB.getShape();
-    hkVector4Util_transformPoints(bodyA.getTransform(), &capsA->m_vertexA, 2, capsPoints);
-    hkVector4Util_transformPoints(bodyB.getTransform(), triB->getVertices(), 3, triPoints);
+    hkVector4Util::transformPoints(bodyA.getTransform(), &capsA->m_vertexA, 2, capsPoints);
+    hkVector4Util::transformPoints(bodyB.getTransform(), triB->getVertices(), 3, triPoints);
     hkReal tol = input.getTolerance();
     hkReal rA = capsA->m_radius;
     hkReal rB = triB->m_radius;

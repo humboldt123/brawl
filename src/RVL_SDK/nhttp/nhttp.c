@@ -758,8 +758,8 @@ u32 fn_803926B8(void* unused, const char* host) {
 
 // NHTTPi_strnicmp
 int fn_80392744(const char* a, const char* b, int n) {
-    int c1;
-    int c2;
+    char c1;
+    char c2;
     for (; n > 0; n--) {
         c1 = (s8)*a++;
         c2 = (s8)*b++;
@@ -769,13 +769,8 @@ int fn_80392744(const char* a, const char* b, int n) {
                 break;
             }
         }
-        if ((c2 >= 0x41) & (c2 <= 0x5a)) {
-            c2 += 0x20;
-        }
-        if ((c1 >= 0x41) & (c1 <= 0x5a)) {
-            c1 += 0x20;
-        }
-        if (c1 != c2) {
+        if (((c1 >= 'A') & (c1 <= 'Z') ? c1 + 0x20 : c1) !=
+            ((c2 >= 'A') & (c2 <= 'Z') ? c2 + 0x20 : c2)) {
             break;
         }
     }
@@ -813,9 +808,6 @@ int fn_80392880(const char* s, int len) {
 }
 
 // NHTTPi_compareToken
-static inline int nhttpLowerChar(int c) {
-    return ((c >= 'A') & (c <= 'Z')) ? c + 0x20 : c;
-}
 
 int fn_80392CD4(const char* s, const char* token) {
     while ((((*s >= 'A') & (*s <= 'Z')) ? *s + 0x20 : *s) ==
@@ -831,21 +823,17 @@ int fn_80392CD4(const char* s, const char* token) {
 int fn_80392E18(const char* hay, int hayLen, const char* needle, int needleLen) {
     int last;
     int i;
-    const char* cursor;
+    int j;
+    const char* a;
     if (hayLen < needleLen) return -1;
     last = hayLen - needleLen + 1;
-    cursor = hay;
-    for (i = 0; i < last; i++, cursor++) {
-        if (needle[0] == *cursor) {
-            const char* b;
-            const char* a;
-            int matched;
-            a = &hay[i + 1];
-            b = needle + 1;
-            for (matched = 1; matched < needleLen; matched++, b++, a++) {
-                if (*a != *b) break;
+    for (i = 0; i < last; i++) {
+        if (needle[0] == hay[i]) {
+            a = &hay[i];
+            for (j = 1; j < needleLen; j++) {
+                if (a[j] != needle[j]) break;
             }
-            if (matched == needleLen) return 0;
+            if (j == needleLen) return 0;
         }
     }
     return -1;
@@ -2844,13 +2832,8 @@ int fn_80392238(NHTTPBufferedConnection* state, int socket, void* output, unsign
             }
         }
         if (state->available != 0) {
-            if (length > state->available) {
-                length = state->available;
-            }
-            {
-                int offset = state->offset;
-                NHTTPi_memcpy(output, buffer + offset, length);
-            }
+            length = length > state->available ? state->available : length;
+            NHTTPi_memcpy(output, buffer + state->offset, length);
             if ((state->available -= length) == 0) {
                 NHTTPi_memclr(buffer, 0x8000);
                 state->offset = 0;
@@ -3105,19 +3088,18 @@ int NHTTPi_getHeaderValue(NHTTPHdrRecvBuf* buf, const char* name, int* start) {
         next = fn_80390B20(buf, pos, buf->length, &colon, &kind);
         if (colon > 0 && fn_80390E10(buf, pos, colon, name, 0) == 0) {
             if (colon + 1 < buf->length) {
+                int end;
                 next = fn_80390B20(buf, colon + 1, buf->length, 0, &kind);
                 if (next <= 0) {
-                    next = buf->length;
+                    end = buf->length;
                 } else {
                     if (next < kind) return -1;
-                    next -= kind;
+                    end = next - kind;
                 }
-                {
-                    pos = fn_80390D18(buf, colon + 1, next);
-                    if (pos < 0) pos = next;
-                    *start = pos;
-                    return next - pos;
-                }
+                pos = fn_80390D18(buf, colon + 1, end);
+                if (pos < 0) pos = end;
+                *start = pos;
+                return end - pos;
             }
             return 0;
         }
@@ -3128,7 +3110,6 @@ int NHTTPi_getHeaderValue(NHTTPHdrRecvBuf* buf, const char* name, int* start) {
 
 int NHTTPi_SendPostData(int mutex, s32* req, u8* buffer, void* body, int socket, s32* fill, int mode) {
     int result;
-    char* cursor;
     int offset;
     unsigned int length;
     unsigned int i;
@@ -3157,12 +3138,11 @@ int NHTTPi_SendPostData(int mutex, s32* req, u8* buffer, void* body, int socket,
             break;
         case 2:
             {
-                cursor = (char*)data;
-                for (i = 0; i < length; i++, cursor++) {
+                for (i = 0; i < length; i++) {
                     u8 encoded[3];
                     int count;
                     NHTTPi_memclr(encoded, 3);
-                    count = NHTTPi_encodeUrlChar(encoded, *cursor);
+                    count = NHTTPi_encodeUrlChar(encoded, data[i]);
                     result = fn_80393270(req, buffer, socket, fill, encoded, count);
                     if (result < 0) return 1;
                     if (result == 0) return 2;
@@ -3237,7 +3217,7 @@ int fn_80390E10(NHTTPHdrRecvBuf* buf, int pos, int end, const char* token, int d
         }
         if (blk == 0) {
             if (off < 0x400) {
-                c = buf->inl[off++];
+                c = (s8)(u8)buf->inl[off++];
                 goto compare;
             }
             blk = buf->blocks;
@@ -3248,11 +3228,12 @@ int fn_80390E10(NHTTPHdrRecvBuf* buf, int pos, int end, const char* token, int d
         }
         c = (u8)blk->data[off++];
 compare:
-        while (nhttpLowerChar((s8)c) == nhttpLowerChar(*token)) {
+        while ((((s8)c >= 'A') & ((s8)c <= 'Z') ? (s8)c + 0x20 : (s8)c) ==
+               ((*token >= 'A') & (*token <= 'Z') ? *token + 0x20 : *token)) {
             if (*token == 0 || *token == 0x20 || *token == (s8)delimiter || pos == end - 1) return 0;
             if (blk == 0) {
                 if (off < 0x400) {
-                    c = buf->inl[off++];
+                    c = (s8)(u8)buf->inl[off++];
                     goto advance;
                 }
                 blk = buf->blocks;
@@ -3409,10 +3390,12 @@ int fn_803951CC(NHTTPThreadState* thread) {
             thread->reuseConnection = 0;
         } else if (length > 0) {
             int keep = 0;
+            int* keepPtr = &keep; // MATCH-ONLY: reading keep through a pointer keeps the zero in its register.
             if (fn_80390E10((NHTTPHdrRecvBuf*)response, start, start + length, nhttpThreadKeepAlive, 0) == 0) {
-                keep = 1;
+                thread->reuseConnection = 1;
+            } else {
+                thread->reuseConnection = *keepPtr;
             }
-            thread->reuseConnection = keep;
         } else {
             thread->reuseConnection = 0;
         }
@@ -3677,19 +3660,21 @@ int fn_80394B44(NHTTPThreadState* thread) {
 
 // NHTTP_CreateRequest
 int fn_803911C8(void* bgn, int urlArg, int method, int buffer, int capacity, int userContext, int bufferCallback, int cleanupCallback) {
-    NHTTPThreadRequest* req = 0;
-    char url[0x100];
-    int length;
     int schemeLength;
     int remaining;
-    u8* authority;
-    int i;
-    int escapes;
-    int phase;
     int output;
     int path;
-    int size;
     u8* cursor;
+    u8* authority;
+    int hostSize;
+    int i;
+    int length;
+    int size;
+    int j;
+    int escapes;
+    int phase;
+    NHTTPThreadRequest* req = 0;
+    char url[0x100];
     if (method >= 3 || method < 0) {
         NHTTPi_SetError(bgn, 11);
         goto fail;
@@ -3734,14 +3719,15 @@ int fn_803911C8(void* bgn, int urlArg, int method, int buffer, int capacity, int
         NHTTPi_SetError(bgn, 4);
         goto fail;
     }
+    cursor = authority;
+    i = 0;
     escapes = 0;
     phase = 0;
-    cursor = authority;
-    for (i = 0; i < remaining && (s8)*cursor != '/'; i++, cursor++) {
+    for (; i < remaining && (s8)*cursor != '/'; i++, cursor++) {
         if (phase == 2) {
             phase--;
         } else if (phase == 1) {
-            s8 c = fn_80392994(authority + i - 1, 2);
+            s8 c = fn_80392994(&authority[i - 1], 2);
             phase--;
             if (c < 0) {
                 NHTTPi_SetError(bgn, 4);
@@ -3768,20 +3754,20 @@ int fn_803911C8(void* bgn, int urlArg, int method, int buffer, int capacity, int
     }
     NHTTPi_memclr(req->url, size);
     NHTTPi_memcpy(req->url, url, schemeLength);
+    i = 0;
     output = 0;
     phase = 0;
     path = 0;
-    cursor = authority;
-    for (i = 0; i < remaining; i++, cursor++) {
+    for (; i < remaining; i++) {
         if (phase == 2) {
             phase--;
         } else if (phase == 1) {
-            s8 c = fn_80392994(authority + i - 1, 2);
+            s8 c = fn_80392994(&authority[i - 1], 2);
             phase--;
             req->url[output + schemeLength - 1] = c;
             if (c == '/') path = 1;
         } else {
-            int c = *cursor;
+            int c = authority[i];
             if (c == '/') path = 1;
             if ((path == 0) & ((s8)c == '%')) {
                 phase = 2;
@@ -3794,27 +3780,26 @@ int fn_803911C8(void* bgn, int urlArg, int method, int buffer, int capacity, int
     req->url[schemeLength + output] = 0;
     {
         char* host = req->url + schemeLength;
-        char* scan = host;
-        for (i = 0; i < output; i++, scan++) {
-            if (*scan == '/' || *scan == ':') {
-                req->hostLength = i + schemeLength;
+        for (j = 0; j < output; j++) {
+            if (host[j] == '/' || host[j] == ':') {
+                req->hostLength = j + schemeLength;
                 break;
             }
         }
-        if (i == output) {
-            req->hostLength = i + schemeLength;
-            req->pathOffset = i + schemeLength;
-        } else if (host[i] == '/') {
+        if (j == output) {
+            req->hostLength = j + schemeLength;
+            req->pathOffset = j + schemeLength;
+        } else if (host[j] == '/') {
             req->pathOffset = req->hostLength;
-        } else if (host[i] == ':') {
-            for (; i < output; i++) {
-                if (host[i] == '/') {
-                    req->pathOffset = i + schemeLength;
+        } else if (host[j] == ':') {
+            for (; j < output; j++) {
+                if (host[j] == '/') {
+                    req->pathOffset = j + schemeLength;
                     break;
                 }
             }
-            if (i == output) {
-                req->pathOffset = i + schemeLength;
+            if (j == output) {
+                req->pathOffset = j + schemeLength;
             } else {
                 int portStart = req->hostLength + 1;
                 int port = NHTTPi_strtonum((u8*)req->url + portStart, req->pathOffset - portStart);
@@ -3827,16 +3812,15 @@ int fn_803911C8(void* bgn, int urlArg, int method, int buffer, int capacity, int
             }
         }
     }
-    size = req->hostLength - ((req->ssl != 0) + 7);
-    req->host = NHTTPi_alloc(size + 1, 4);
+    hostSize = req->hostLength - ((req->ssl != 0) + 7);
+    req->host = NHTTPi_alloc(hostSize + 1, 4);
     if (req->host == 0) {
         NHTTPi_SetError(bgn, 1);
         goto fail;
     }
-    NHTTPi_memclr(req->host, size + 1);
+    NHTTPi_memclr(req->host, hostSize + 1);
     {
-        int prefix = (req->ssl != 0) + 7;
-        NHTTPi_memcpy(req->host, req->url + prefix, size);
+        NHTTPi_memcpy(req->host, req->url + (req->ssl != 0 ? 8 : 7), hostSize);
     }
     NHTTPi_memcpy(req->boundary, "--t9Sf4yfjf1RtvDu3AA", 20);
     req->method = method;
@@ -3867,9 +3851,11 @@ fail:
 
 static inline int nhttpReadLineEnd(int mutex, NHTTPThreadRequest* req, int socket) {
     char recent[2];
-    int total = 0;
-    int i = 0;
+    int i;
+    int total;
+    total = 0;
     recent[0] = 0;
+    i = 0;
     recent[1] = 0;
     while (recent[i & 1] != '\r' || recent[(i - 1) & 1] != '\n') {
         int count = NHTTPi_SocRecv(mutex, req, socket, &recent[i & 1], 1, 0);
@@ -3930,18 +3916,20 @@ int fn_803954C8(NHTTPThreadState* thread) {
             int chunkLength = -1;
             char recent[2];
             for (;;) {
+                char* last[1]; // MATCH-ONLY: one-element array colours the address after the inlined reader.
+                last[0] = recent;
                 recent[0] = 0;
                 recent[1] = 0;
                 thread->received = 0;
                 while (thread->received < 0x100) {
                     int digits;
-                    int c;
+                    char c;
                     count = NHTTPi_SocRecv(mutex, req, bgn->unk_7d0, scratch + thread->received, 1, 0);
                     if (count < 0) return 0;
                     digits = thread->received;
-                    c = scratch[digits];
-                    recent[digits & 1] = c;
-                    if ((s8)c == ';' || ((s8)c == '\n' && recent[(digits - 1) & 1] == '\r')) {
+                    last[0][digits & 1] = scratch[digits];
+                    c = last[0][digits & 1];
+                    if ((s8)c == ';' || ((s8)c == '\n' && last[0][(digits - 1) & 1] == '\r')) {
                         if ((s8)c == '\n') digits--;
                         else if (nhttpReadLineEnd(mutex, req, bgn->unk_7d0) <= 0) return 0;
                         if (digits == 0) return 0;

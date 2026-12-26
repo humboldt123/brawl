@@ -124,7 +124,10 @@ namespace {
 struct IfCoinShooterNameA {
     char m_str[0x41];
 
-    void addNumber(int number) { sprintf(m_str + strlen(m_str), "%d", number); }
+    void addNumber(int number) {
+        char* end = m_str + strlen(m_str);
+        sprintf(end, "%d", number);
+    }
     void addSeparator() { strcat(m_str, "__"); }
 
     IfCoinShooterNameA() { }
@@ -145,6 +148,7 @@ enum IfCoinShooterAnimKind {
     AnimKind_Clr,
     AnimKind_TexSrt,
     AnimKind_Vis,
+    AnimKind_TexPat,
 };
 
 // Starts the animation of a model that is named after the model and the number of the animation: <model>__<no>.
@@ -165,6 +169,8 @@ static inline void changeCoinAnim(MuObject* object, int no) {
         object->changeClrAnimNIf(name3.m_str);
     } else if (Kind == AnimKind_TexSrt) {
         object->changeTexSrtAnimNIf(name3.m_str);
+    } else if (Kind == AnimKind_TexPat) {
+        object->changeTexPatAnimNIf(name3.m_str);
     } else {
         object->changeVisAnimNIf(name3.m_str);
     }
@@ -295,45 +301,41 @@ static inline bool takesRequest(IfCoinShooter* shooter, int delta) {
     return false;
 }
 
-// Adds a coin count to the coin total of the HUD (not below 0) and starts the animation of its base model.
-static inline void addCoinsToTotal(IfCoinShooter* shooter, int delta) {
-    int total = shooter->m_coinNumber.m_value + delta;
-    int coins = total > 0 ? total : 0;
-    if (!takesRequest(shooter, delta)) {
-        shooter->m_coinNumber.m_value = coins;
-        return;
-    }
-    changeCoinAnim<AnimKind_Node>(shooter->m_coinNumber.m_baseObj.get(), 1);
-    changeCoinAnim<AnimKind_Clr>(shooter->m_coinNumber.m_baseObj.get(), 1);
-    shooter->m_coinNumber.set(coins);
-}
-
-// Puts the thumbnail model of a seal into the seal total of the HUD, textured with the thumbnail of the seal, and adds
+// A coin label adds its coins to the coin total (not below 0) and starts the animation of the base model of the total. A
+// seal label puts the thumbnail model of the seal into the seal total, textured with the thumbnail of the seal, and adds
 // the count of seals to the total.
-static inline void addSealToTotal(IfCoinShooter* shooter, u32 sealId, int count) {
-    shooter->m_sealNumber.m_expand->PushBack(shooter->m_unk31C->m_sceneModel, "pos02");
-    MuObject* seal = shooter->m_unk31C.get();
-    IfCoinShooterSealData* data = reinterpret_cast<IfCoinShooterSealData*>(shooter->m_sealMgr->getSealDataId(sealId));
-    if (data != NULL) {
-        char texName[0x3C];
-        strcpy(texName, data->m_texName);
-        texName[strlen(texName) - 6] = '\0';
-        nw4r::g3d::ResTex tex = shooter->m_sealRes.GetResTex(texName);
-        const IfCoinShooterTexSize* texSize = reinterpret_cast<const IfCoinShooterTexSize*>(&tex.ref());
-        Vec3f scale = Vec3f(texSize->m_width, texSize->m_height, 10.0f) * 0.1f;
-        seal->setObjScale(&scale);
-        seal->changeMaterialTex(seal->m_resMdl.GetResMat("Seal_Sammy_Mat")->m_id, texName, &shooter->m_sealRes);
-    }
-    shooter->m_sealNumber.set(shooter->m_sealNumber.m_value + count);
-}
-
 IfCoinShooterLabelLight::~IfCoinShooterLabelLight() {
     IfCoinShooter* shooter = lbl_805A0310;
     if (shooter != NULL) {
+        int count;
         if (m_type == IfCoinShooterLabel::Type_7) {
-            addCoinsToTotal(shooter, m_value);
+            count = m_value;
+            int total = shooter->m_coinNumber.m_value + count;
+            int coins = total > 0 ? total : 0;
+            if (!takesRequest(shooter, count)) {
+                shooter->m_coinNumber.m_value = coins;
+            } else {
+                changeCoinAnim<AnimKind_Node>(shooter->m_coinNumber.m_baseObj.get(), 1);
+                changeCoinAnim<AnimKind_Clr>(shooter->m_coinNumber.m_baseObj.get(), 1);
+                shooter->m_coinNumber.set(coins);
+            }
         } else {
-            addSealToTotal(shooter, m_sealId, m_value);
+            u32 sealId = m_sealId;
+            count = m_value;
+            shooter->m_sealNumber.m_expand->PushBack(shooter->m_unk31C->m_sceneModel, "pos02");
+            MuObject* seal = shooter->m_unk31C.get();
+            IfCoinShooterSealData* data = reinterpret_cast<IfCoinShooterSealData*>(shooter->m_sealMgr->getSealDataId(sealId));
+            if (data != NULL) {
+                char texName[0x40];
+                strcpy(texName, data->m_texName);
+                texName[strlen(texName) - 6] = '\0';
+                nw4r::g3d::ResTex tex = shooter->m_sealRes.GetResTex(texName);
+                const IfCoinShooterTexSize* texSize = reinterpret_cast<const IfCoinShooterTexSize*>(&tex.ref());
+                Vec3f scale = Vec3f(texSize->m_width, texSize->m_height, 10.0f) * 0.1f;
+                seal->setObjScale(&scale);
+                seal->changeMaterialTex(seal->m_resMdl.GetResMat("Seal_Sammy_Mat")->m_id, texName, &shooter->m_sealRes);
+            }
+            shooter->m_sealNumber.set(shooter->m_sealNumber.m_value + count);
         }
     }
 }
@@ -345,22 +347,25 @@ void IfCoinShooterLabelLight::update() {
     MuObject* obj = m_obj.get();
     float frame = obj->m_modelAnim->m_anmObjChrRes->GetFrame();
     float progress = frame / (float)obj->getNodeAnimLength();
-    float half = progress * 0.5f;
+    float half = progress;
+    half *= 0.5f;
     float swing = half / (half + (1.0f - progress));
     if (m_from.m_x < m_to.m_x) {
         swing = -swing;
     }
     Matrix rot(true);
     rot.setRotateZ(5.4977875f * swing);
-    Vec3f offset = m_from - m_to;
     Vec3f swung;
-    rot.mulVec(&offset, &swung);
-    Vec3f start = swung + m_to;
-    float fast = progress * 12.0f;
-    float slide = fast / (fast + (1.0f - progress));
     Vec3f position;
-    position = start * (1.0f - slide) + m_to * slide;
-    obj->setTrans(&position);
+    Vec3f offset;
+    Vec3fSub(&offset, &m_from, &m_to);
+    rot.mulVec(&offset, &swung);
+    Vec3fAdd(&swung, &swung, &m_to);
+    float fast = progress;
+    fast *= 12.0f;
+    float slide = fast / (fast + (1.0f - progress));
+    position = swung * (1.0f - slide) + m_to * slide;
+    m_obj->setTrans(&position);
 }
 
 
@@ -388,6 +393,7 @@ template <int N>
 struct IfCoinShooterName {
     char m_str[N];
 
+    IfCoinShooterName() { }
     IfCoinShooterName(const char* str) {
         m_str[0] = '\0';
         strcat(m_str, str);
@@ -414,13 +420,6 @@ static inline IfCoinShooterName<65> getAnimName(MuObject* object, int no) {
     return name.separated() + no;
 }
 
-// BYTES: the destructor's version of getAnimName binds the separated name to a reference (other stack slot order).
-static inline IfCoinShooterName<65> getSeparatedAnimName(MuObject* object, int no) {
-    IfCoinShooterName<65> name(getMdlName(object));
-    const IfCoinShooterName<65>& separated = name.separated();
-    return separated + no;
-}
-
 }
 
 // HYPOTHESIS: stand-ins of main.dol functions of the reward list task (IfRewardListTask, the pause menu with the
@@ -428,39 +427,57 @@ static inline IfCoinShooterName<65> getSeparatedAnimName(MuObject* object, int n
 // srReportLessMastar(fmt, ...): the error report of the minigame (a no-op in the retail build).
 extern "C" void fn_80101810(...);
 
+// One of the counters of the HUD (the seal / figure / coin totals): the model that carries the digits, a group on it, one
+// digit model for every place, and for the totals that are shown at first the scaler of the base and the first frame of the
+// digits. HYPOTHESIS: the names and the parameters; the order of the work follows the original.
+static inline void createNumber(IfCoinShooter* hud, IfCoinShooter::Number& number, bool ascending, int digits, int slots, const char* baseName,
+                                const char* digitName, int priority, bool scaled, float visFrame) {
+    int i;
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
+    number.m_digits = digits;
+    number.m_ascending = ascending;
+    number.m_baseObj.reset(MuObject::create(&hud->m_infoRes, baseName, priority, NULL, Heaps::MenuInstance));
+    number.m_expand.reset(nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, slots, number.m_baseObj->m_sceneModel));
+    for (i = 0; i < digits; i++) {
+        number.m_digitObjs[i].reset(MuObject::create(&hud->m_infoRes, digitName, priority + 10, NULL, Heaps::MenuInstance));
+        changeCoinAnim<AnimKind_TexPat>(number.m_digitObjs[i].get(), 0);
+        number.m_digitObjs[i]->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
+    }
+    if (scaled) {
+        number.m_scaler.reset(new (Heaps::MenuInstance) utility::DepthScaler(*number.m_baseObj.get(), 0.01f, 0.99f));
+    }
+    hud->m_scnGroup->Insert(hud->m_scnGroup->sceneItemsCount, number.m_expand.get());
+    if (scaled) {
+        for (i = 0; i < number.m_digits; i++) {
+            MuObject* digit = number.m_digitObjs[i].get();
+            digit->changeVisAnimNIf((IfCoinShooterName<65>(getMdlName(digit)).separated() + 0).m_str);
+            number.m_digitObjs[i]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+            number.m_digitObjs[i]->setFrameVisible(visFrame);
+        }
+    }
+}
+
 // A Counter shows a number on the model of its Type (digits InfShooter0007 on the nodes of an expand group). The group goes
 // to the end of the HUD's group (drawn last). Type_4 / Type_5 play the node and texture-SRT animations of the model.
 IfCoinShooterLabelCounter::IfCoinShooterLabelCounter(IfCoinShooterLabel* owner, IfCoinShooterLabel::Type type, int value, u32 sealId)
     : IfCoinShooterLabelImpl(owner), m_type(type), m_value(value), m_sealId(sealId) {
     IfCoinShooter* shooter = lbl_805A0310;
-    const char* modelName = sLabelModels[type];
-    int priority = shooter->m_objPriority + 1;
-    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-    m_number.m_digits = 2;
-    m_number.m_ascending = true;
-    m_number.m_baseObj.reset(MuObject::create(&shooter->m_infoRes, modelName, priority, NULL, Heaps::MenuInstance));
-    m_number.m_expand.reset(nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, 2, m_number.m_baseObj->m_sceneModel));
-    for (int i = 0; i < 2; i++) {
-        m_number.m_digitObjs[i].reset(MuObject::create(&shooter->m_infoRes, "InfShooter0007_TopN", priority + 0xA, NULL, Heaps::MenuInstance));
-        MuObject* digit = m_number.m_digitObjs[i].get();
-        digit->changeTexPatAnimNIf(getAnimName(digit, 0).m_str);
-        m_number.m_digitObjs[i]->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
-    }
-    shooter->m_scnGroup->Insert(shooter->m_scnGroup->sceneItemsCount, m_number.m_expand.get());
+    createNumber(shooter, m_number, true, 2, 2, sLabelModels[type], "InfShooter0007_TopN", shooter->m_objPriority + 1, false, 0.0f);
     m_number.set(value);
+    int visibleFrame = type == IfCoinShooterLabel::Type_5;
     for (int i = 0; i < m_number.m_digits; i++) {
         MuObject* digit = m_number.m_digitObjs[i].get();
-        digit->changeVisAnimNIf(getAnimName(digit, 0).m_str);
+        changeCoinAnim<AnimKind_Vis>(digit, 0);
         m_number.m_digitObjs[i]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
-        m_number.m_digitObjs[i]->setFrameVisible(type == IfCoinShooterLabel::Type_5);
+        m_number.m_digitObjs[i]->setFrameVisible(visibleFrame);
     }
     switch (type) {
     case IfCoinShooterLabel::Type_4:
     case IfCoinShooterLabel::Type_5: {
         MuObject* base = m_number.m_baseObj.get();
-        base->changeNodeAnimNIf(getAnimName(base, 0).m_str);
+        changeCoinAnim<AnimKind_Node>(base, 0);
         base = m_number.m_baseObj.get();
-        base->changeTexSrtAnimNIf(getAnimName(base, 0).m_str);
+        changeCoinAnim<AnimKind_TexSrt>(base, 0);
         break;
     }
     default:
@@ -490,7 +507,7 @@ IfCoinShooterLabelCounter::~IfCoinShooterLabelCounter() {
             shooter->m_scnGroup->Remove(shooter->m_sealNumber.m_expand.get());
             shooter->m_scnGroup->Insert(shooter->m_scnGroup->sceneItemsCount, shooter->m_sealNumber.m_expand.get());
             MuObject* base = shooter->m_sealNumber.m_baseObj.get();
-            base->changeNodeAnimNIf(getSeparatedAnimName(base, 0).m_str);
+            base->changeNodeAnimNIf((IfCoinShooterName<65>(getMdlName(base)).separated() + 0).m_str);
             shooter->m_sealNumber.m_expand->Remove(shooter->m_unk31C->m_sceneModel);
             for (int i = 0; i < shooter->m_sealNumber.m_digits; i++) {
                 shooter->m_sealNumber.m_expand->Remove(shooter->m_sealNumber.m_digitObjs[i]->m_sceneModel);
@@ -543,7 +560,8 @@ void IfCoinShooterLabel::create(Type type, int value, u32 sealId) {
                     "\x83\x56\x81\x5B\x83\x8B");
         IfCoinShooterLabelCounter* counter = new (Heaps::MenuInstance) IfCoinShooterLabelCounter(this, type, value, sealId);
         IfCoinShooter* shooter = lbl_805A0310;
-        MuObject* seal = MuObject::create(&shooter->m_infoRes, "InfShooter0023_TopN", shooter->m_objPriority + 2, NULL, Heaps::MenuInstance);
+        // MATCH-ONLY: the comma form keeps the model and the shooter in the original's registers.
+        MuObject* seal = (0, MuObject::create(&shooter->m_infoRes, "InfShooter0023_TopN", shooter->m_objPriority + 2, NULL, Heaps::MenuInstance));
         void* sealData = shooter->m_sealMgr->getSealDataId(sealId);
         if (sealData != NULL) {
             strcpy(texName, *reinterpret_cast<const char**>(reinterpret_cast<char*>(sealData) + 8));
@@ -551,11 +569,18 @@ void IfCoinShooterLabel::create(Type type, int value, u32 sealId) {
             const IfCoinShooterTexSize* tex = reinterpret_cast<const IfCoinShooterTexSize*>(shooter->m_sealRes.GetResTex(texName).ptr());
             Vec3f scale = Vec3f(tex->m_width, tex->m_height, 10.0f) * 0.1f;
             seal->setObjScale(&scale);
-            seal->changeMaterialTex(seal->m_resMdl.GetResMat("Seal_Sammy_Mat")->m_id, texName, &shooter->m_sealRes);
+            const char* matName = "Seal_Sammy_Mat";
+            seal->changeMaterialTex(seal->m_resMdl.GetResMat(matName)->m_id, texName, &shooter->m_sealRes);
         }
         counter->m_sealObj.reset(seal);
+        // MATCH-ONLY: the name is built with operator+ written out (the copies lie in another order on the stack).
+        IfCoinShooterName<33> name;
         IfCoinShooterName<33> pos("pos0");
-        counter->m_number.m_expand->PushBack(counter->m_sealObj->m_sceneModel, (pos + lbl_8059E558).m_str);
+        name = pos;
+        char* end = name.m_str + strlen(name.m_str);
+        sprintf(end, "%d", lbl_8059E558);
+        IfCoinShooterName<33> node = name;
+        counter->m_number.m_expand->PushBack(counter->m_sealObj->m_sceneModel, node.m_str);
         unk0 = counter;
         break;
     }
@@ -702,8 +727,8 @@ void IfCoinShooter::loadResource() {
 extern IfCoinShooter* lbl_805A0310;                        // the HUD instance
 // IfRewardListTask::create: the parameters of the notice (see IfCoinShooterRewardParam) and the heaps of the task and its files
 struct IfCoinShooterRewardParam {
-    nw4r::g3d::ResFile m_infoRes;       // 0x00 the HUD resource (info_coin_shooter)
-    nw4r::g3d::ResFile m_sealRes;       // 0x04 the seal thumbnails
+    nw4r::g3d::ResFileData* m_infoRes;  // 0x00 the HUD resource (info_coin_shooter)
+    nw4r::g3d::ResFileData* m_sealRes;  // 0x04 the seal thumbnails
     const char* m_name;                 // 0x08 the name of the notice model
     int m_priority;                     // 0x0C the draw priority of the notice
     tyFigListDataManager* m_figMgr;     // 0x10 the trophy list (the one of the figure loader)
@@ -731,41 +756,72 @@ static inline void changeClrAnim(MuObject* object, int no) {
 
 // A group of scene objects on the nodes of a model (HYPOTHESIS: the slots are the capacity of the group).
 static inline nw4r::g3d::ScnMdlExpand* createExpand(MuObject* object, int slots) {
-    return nw4r::g3d::ScnMdlExpand::Construct(gfHeapManager::getMEMAllocator(Heaps::MenuInstance), NULL, slots,
-                                              object->getSceneModel());
+    nw4r::g3d::ScnMdl* sceneModel = object->m_sceneModel;
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
+    return nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, slots, sceneModel);
 }
 
 // HYPOTHESIS: the node of the bonus gauge on the coin counter (an .sdata word of the unit that is read, not folded).
 static int sBonusGaugeNode = 4;
 
-// One of the counters of the HUD (the seal / figure / coin totals): the model that carries the digits, a group on it, one
-// digit model for every place, and for the totals that are shown at first the scaler of the base and the first frame of the
-// digits. HYPOTHESIS: the names and the parameters; the order of the work follows the original.
-static inline void createNumber(IfCoinShooter* hud, IfCoinShooter::Number& number, bool ascending, int digits, const char* baseName,
-                                const char* digitName, bool scaled, float visFrame) {
-    int priority = hud->m_objPriority++;
-    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-    number.m_digits = digits;
-    number.m_ascending = ascending;
-    number.m_baseObj.reset(MuObject::create(&hud->m_infoRes, baseName, priority, NULL, Heaps::MenuInstance));
-    number.m_expand.reset(nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, digits + 1, number.m_baseObj->m_sceneModel));
-    for (int i = 0; i < digits; i++) {
-        number.m_digitObjs[i].reset(MuObject::create(&hud->m_infoRes, digitName, priority + 10, NULL, Heaps::MenuInstance));
-        MuObject* digit = number.m_digitObjs[i].get();
-        digit->changeTexPatAnimNIf((IfCoinShooterName<65>(getMdlName(digit)).separated() + 0).m_str);
-        number.m_digitObjs[i]->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
-    }
-    if (scaled) {
-        number.m_scaler.reset(new (Heaps::MenuInstance) utility::DepthScaler(*number.m_baseObj.get(), 0.01f, 0.99f));
-    }
-    hud->m_scnGroup->Insert(hud->m_scnGroup->sceneItemsCount, number.m_expand.get());
-    if (scaled) {
-        for (int i = 0; i < number.m_digits; i++) {
-            changeVisAnim(number.m_digitObjs[i].get(), 0);
-            number.m_digitObjs[i]->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
-            number.m_digitObjs[i]->setFrameVisible(visFrame);
-        }
-    }
+void IfCoinShooter::createModel() {
+    IfCoinShooterName<33> pos("pos0");
+    m_objPriority = 0x10;
+
+    m_scnGroup.reset(fn_801AB6CC(gfHeapManager::getMEMAllocator(Heaps::MenuInstance), NULL, 0x20));
+    // BYTES: gfSceneRoot::add takes a ScnMdl (the symbol says so); the original passes the group to it.
+    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_scnGroup.get()));
+
+    m_root.reset(MuObject::create(&m_infoRes, "InfShooter0010_TopN", m_objPriority, NULL, Heaps::MenuInstance));
+    m_rootExpand.reset(createExpand(m_root.get(), 3));
+    m_scnGroup->Insert(m_scnGroup->sceneItemsCount, m_rootExpand.get());
+
+    // The seal total.
+    createNumber(this, m_sealNumber, true, 2, 3, "InfShooter0013_TopN", "InfShooter0007_TopN", m_objPriority++, true, 1.0f);
+    m_unk31C.reset(MuObject::create(&m_infoRes, "InfShooter0023_TopN", m_objPriority++, NULL, Heaps::MenuInstance));
+    // The figure total.
+    createNumber(this, m_figureNumber, true, 2, 2, "InfShooter0014_TopN", "InfShooter0007_TopN", m_objPriority++, true, 0.0f);
+    // The coin total.
+    createNumber(this, m_coinNumber, false, 4, 5, "InfShooter0011_TopN", "InfShooter0012_TopN", m_objPriority++, false, 0.0f);
+    changeNodeAnim(m_coinNumber.m_baseObj.get(), 0);
+    changeClrAnim(m_coinNumber.m_baseObj.get(), 0);
+    m_coinNumber.set(m_coinNumber.m_value);
+
+    // The bonus gauge sits on the coin total.
+    m_bonusGauge.m_obj.reset(MuObject::create(&m_infoRes, "InfShooter0015_TopN", m_objPriority++, NULL, Heaps::MenuInstance));
+    m_coinNumber.m_expand->PushBack(m_bonusGauge.m_obj->m_sceneModel, (pos + sBonusGaugeNode).m_str);
+    changeVisAnim(m_bonusGauge.m_obj.get(), 0);
+    m_bonusGauge.m_obj->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
+
+    // The stand of the trophy.
+    m_figureView.m_stand.reset(MuObject::create(&m_standRes, m_objPriority + 1, NULL, 0, Heaps::MenuInstance));
+    m_figureView.m_stand->changeClrAnimN("DolStand");
+    m_figureView.m_stand->m_modelAnim->setUpdateRate(0.0f);
+    m_figureView.m_stand->setFrameMatCol(38.0f);
+    m_figureView.m_standScaler.reset(new (Heaps::MenuInstance) utility::DepthScaler(*m_figureView.m_stand.get(), 0.5f, 0.5f));
+
+    // The message of the root model.
+    m_clearMsgTimer = 90;
+    m_msg.reset(MuMsg::create(1, Heaps::MenuInstance, Heaps::MenuResource));
+    m_msg->allocMsgBuf(0x100, 3);
+    void* msgData = m_msgFile.m_handle.getBuffer();
+    m_msg->setMsgData(msgData);
+    m_msg->attachScnMdlSimple(2, reinterpret_cast<nw4r::g3d::ScnMdlSimple*>(m_root->m_sceneModel), 0, 1.0f / 14.0f);
+    m_msg->setAlignMode(2, MuMsg::Align_Center);
+    m_msg->setEdgeEnable(2, true);
+    m_msg->setEdge(2, 8, 0xFF, 0, 1.0f);
+    m_msg->printIndex(2, 2, NULL);
+
+    // The notice of the rewards (the pause menu).
+    IfCoinShooterRewardParam param = { NULL, NULL, "InfShooter", 0, NULL, NULL, NULL, 1, 0 };
+    param.m_infoRes = m_infoRes.ptr();
+    param.m_sealRes = m_sealRes.ptr();
+    param.m_priority = m_objPriority + 0x14;
+    param.m_figMgr = IfFigureLoader::getInstance()->m_listMgr;
+    param.m_sealMgr = m_sealMgr.get();
+    param.m_msgBinary = m_msg->getBinary();
+    param.m_decisionPad = m_decisionPad;
+    m_rewardTask.reset(fn_800F7CCC(&param, Heaps::MenuResource, Heaps::MenuResource));
 }
 
 // HYPOTHESIS: a position in the label list; the end of the list is the null position.
@@ -777,11 +833,11 @@ struct IfCoinShooterLabelIter {
         return IfCoinShooterLabelIter(static_cast<IfCoinShooterLabelImpl*>(utility::AutoList<IfCoinShooterLabelImpl>::getList().getHead()));
     }
     static IfCoinShooterLabelIter end() { return IfCoinShooterLabelIter(NULL); }
-    bool operator!=(const IfCoinShooterLabelIter& other) const { return m_node != other.m_node; }
-    bool operator==(const IfCoinShooterLabelIter& other) const { return m_node == other.m_node; }
     IfCoinShooterLabelImpl* operator->() const { return m_node; }
     IfCoinShooterLabelIter next() const { return IfCoinShooterLabelIter(static_cast<IfCoinShooterLabelImpl*>(m_node->m_next)); }
 };
+inline bool operator!=(IfCoinShooterLabelIter a, IfCoinShooterLabelIter b) { return a.m_node != b.m_node; }
+inline bool operator==(IfCoinShooterLabelIter a, IfCoinShooterLabelIter b) { return a.m_node == b.m_node; }
 
 void IfCoinShooter::update() {
     if (m_started) {
@@ -841,7 +897,7 @@ void IfCoinShooter::onUpdate() {
 void IfCoinShooterLabelImpl::update() {
 }
 
-bool IfCoinShooter::isLoadFinish() {
+bool IfCoinShooter::isLoadFinish() const {
     bool loaded = false;
     if (m_unk42_6 && m_rewardTask.get()->isLoadFinish() && IfFigureLoader::getInstance()->isLoadFinish()) {
         loaded = true;
@@ -938,65 +994,6 @@ void IfCoinShooter::showFigure(IfFigureLoader::EntryRef* entry) {
         }
         m_figureTimer = 2;
     }
-}
-
-void IfCoinShooter::createModel() {
-    IfCoinShooterName<33> pos("pos0");
-    m_objPriority = 0x10;
-
-    m_scnGroup.reset(fn_801AB6CC(gfHeapManager::getMEMAllocator(Heaps::MenuInstance), NULL, 0x20));
-    // BYTES: gfSceneRoot::add takes a ScnMdl (the symbol says so); the original passes the group to it.
-    g_gfSceneRoot->add(gfSceneRoot::Layer_Info, reinterpret_cast<nw4r::g3d::ScnMdl*>(m_scnGroup.get()));
-
-    m_root.reset(MuObject::create(&m_infoRes, "InfShooter0010_TopN", m_objPriority, NULL, Heaps::MenuInstance));
-    m_rootExpand.reset(createExpand(m_root.get(), 3));
-    m_scnGroup->Insert(m_scnGroup->sceneItemsCount, m_rootExpand.get());
-
-    // The seal total.
-    createNumber(this, m_sealNumber, true, 2, "InfShooter0013_TopN", "InfShooter0007_TopN", true, 1.0f);
-    m_unk31C.reset(MuObject::create(&m_infoRes, "InfShooter0023_TopN", m_objPriority++, NULL, Heaps::MenuInstance));
-    // The figure total.
-    createNumber(this, m_figureNumber, true, 2, "InfShooter0014_TopN", "InfShooter0007_TopN", true, 0.0f);
-    // The coin total.
-    createNumber(this, m_coinNumber, false, 4, "InfShooter0011_TopN", "InfShooter0012_TopN", false, 0.0f);
-    changeNodeAnim(m_coinNumber.m_baseObj.get(), 0);
-    changeClrAnim(m_coinNumber.m_baseObj.get(), 0);
-    m_coinNumber.set(m_coinNumber.m_value);
-
-    // The bonus gauge sits on the coin total.
-    m_bonusGauge.m_obj.reset(MuObject::create(&m_infoRes, "InfShooter0015_TopN", m_objPriority++, NULL, Heaps::MenuInstance));
-    m_coinNumber.m_expand->PushBack(m_bonusGauge.m_obj->m_sceneModel, (pos + sBonusGaugeNode).m_str);
-    changeVisAnim(m_bonusGauge.m_obj.get(), 0);
-    m_bonusGauge.m_obj->m_modelAnim->m_anmObjVisRes->SetUpdateRate(0.0f);
-
-    // The stand of the trophy.
-    m_figureView.m_stand.reset(MuObject::create(&m_standRes, m_objPriority + 1, NULL, 0, Heaps::MenuInstance));
-    m_figureView.m_stand->changeClrAnimN("DolStand");
-    m_figureView.m_stand->m_modelAnim->setUpdateRate(0.0f);
-    m_figureView.m_stand->setFrameMatCol(38.0f);
-    m_figureView.m_standScaler.reset(new (Heaps::MenuInstance) utility::DepthScaler(*m_figureView.m_stand.get(), 0.5f, 0.5f));
-
-    // The message of the root model.
-    m_clearMsgTimer = 90;
-    m_msg.reset(MuMsg::create(1, Heaps::MenuInstance, Heaps::MenuResource));
-    m_msg->allocMsgBuf(0x100, 3);
-    m_msg->setMsgData(m_msgFile.m_handle.getBuffer());
-    m_msg->attachScnMdlSimple(2, reinterpret_cast<nw4r::g3d::ScnMdlSimple*>(m_root->m_sceneModel), 0, 1.0f / 14.0f);
-    m_msg->setAlignMode(2, MuMsg::Align_Center);
-    m_msg->setEdgeEnable(2, true);
-    m_msg->setEdge(2, 8, 0xFF, 0, 1.0f);
-    m_msg->printIndex(2, 2, NULL);
-
-    // The notice of the rewards (the pause menu).
-    IfCoinShooterRewardParam param = { nw4r::g3d::ResFile(), nw4r::g3d::ResFile(), "InfShooter", 0, NULL, NULL, NULL, 1, 0 };
-    param.m_infoRes = m_infoRes;
-    param.m_sealRes = m_sealRes;
-    param.m_priority = m_objPriority + 0x14;
-    param.m_figMgr = IfFigureLoader::getInstance()->m_listMgr;
-    param.m_sealMgr = m_sealMgr.get();
-    param.m_msgBinary = m_msg->getBinary();
-    param.m_decisionPad = m_decisionPad;
-    m_rewardTask.reset(fn_800F7CCC(&param, Heaps::MenuResource, Heaps::MenuResource));
 }
 
 // HYPOTHESIS: shows the trophy that the player got: the figure counter goes up, the trophy model (made from the resource

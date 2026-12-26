@@ -2055,8 +2055,8 @@ AiClBlock* aiMgr::chk_cl_cross2(Vec2f* from, Vec2f* to, u32 mask, Vec2f* hitPos,
             continue;
         }
         tag_AiClJointList* list = block->m_joint;
-        if (max.m_x < block->m_box.m_unk1 || min.m_x > block->m_box.m_unk3 || max.m_y < block->m_box.m_unk2 ||
-            min.m_y > block->m_box.m_unk4)
+        if (max.m_x < block->m_min.m_x || min.m_x > block->m_max.m_x || max.m_y < block->m_min.m_y ||
+            min.m_y > block->m_max.m_y)
         {
             continue;
         }
@@ -3867,12 +3867,12 @@ bool chkAreaProc::exec(gfArea* area) {
     if (m_numAreas < 16) {
         clAABBox2D* box = &area->m_aabBox;
         clAABBox2D targetBox;
-        aiSetBox(&targetBox, Vec2f(m_target->m_box.m_unk1 - m_width, m_target->m_box.m_unk2 - m_height),
-                 Vec2f(m_target->m_box.m_unk3 + m_width, m_target->m_box.m_unk4 + m_height));
+        aiSetBox(&targetBox, Vec2f(m_target->m_min.m_x - m_width, m_target->m_min.m_y - m_height),
+                 Vec2f(m_target->m_max.m_x + m_width, m_target->m_max.m_y + m_height));
         if (box->checkIntersect1(targetBox)) {
             clAABBox2D blockBox;
-            aiSetBox(&blockBox, Vec2f(m_block->m_box.m_unk1 - m_width, m_block->m_box.m_unk2 - m_height),
-                     Vec2f(m_block->m_box.m_unk3 + m_width, m_block->m_box.m_unk4 + m_height));
+            aiSetBox(&blockBox, Vec2f(m_block->m_min.m_x - m_width, m_block->m_min.m_y - m_height),
+                     Vec2f(m_block->m_max.m_x + m_width, m_block->m_max.m_y + m_height));
             if (box->checkIntersect1(blockBox)) {
                 Vec2f to;
                 Vec2f from;

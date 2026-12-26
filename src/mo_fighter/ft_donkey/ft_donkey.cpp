@@ -36,19 +36,19 @@ soStatusModuleImpl::~soStatusModuleImpl() { }
 extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessFinal;
 extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessFinalEnd;
 extern "C" {
-extern soStatusUniqProcess lbl_92_bss_1C4;
-extern soStatusUniqProcess lbl_92_bss_1D4;
-extern soStatusUniqProcess lbl_92_bss_244;
-extern soStatusUniqProcess lbl_92_bss_254;
-extern soStatusUniqProcess lbl_92_bss_274;
-extern soStatusUniqProcess lbl_92_bss_264;
-extern soStatusUniqProcess lbl_92_bss_284;
-extern soStatusUniqProcess lbl_92_bss_294;
-extern soStatusUniqProcess lbl_27_bss_73BC;
-extern soStatusUniqProcess lbl_92_bss_1E4;
-extern soStatusUniqProcess lbl_92_bss_204;
-extern soStatusUniqProcess lbl_92_bss_224;
-extern soStatusUniqProcess lbl_92_bss_234;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialS;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialHi;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSuperLiftWalk;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessShoulderStart;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessShoulderCommon;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessShoulderWalk;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessThrowCommon;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialNAttack;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessSpecialLwLoop;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessFinalLoop;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessItemLift;
+extern soStatusUniqProcess g_ftDonkeyStatusUniqProcessCatchWait;
 }
 
 ftDonkeyExtendParamAccesser g_ftDonkeyExtendParamAccesser;
@@ -67,40 +67,40 @@ ftDonkey::ftDonkey(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_Donkey)) {
     // Register the status processes in action order.
     soStatusUniqProcess* processes[35] = {0};
-    processes[1] = &lbl_92_bss_1C4;
-    processes[2] = &lbl_92_bss_1D4;
+    processes[1] = &g_ftDonkeyStatusUniqProcessSpecialS;
+    processes[2] = &g_ftDonkeyStatusUniqProcessSpecialHi;
     processes[4] = &g_ftDonkeyStatusUniqProcessFinal;
-    processes[5] = &lbl_92_bss_244;
-    processes[6] = &lbl_92_bss_254;
-    processes[7] = &lbl_92_bss_244;
-    processes[8] = &lbl_92_bss_244;
-    processes[9] = &lbl_92_bss_244;
-    processes[10] = &lbl_92_bss_244;
-    processes[11] = &lbl_92_bss_244;
-    processes[12] = &lbl_92_bss_244;
-    processes[13] = &lbl_92_bss_244;
-    processes[14] = &lbl_92_bss_274;
-    processes[15] = &lbl_92_bss_264;
-    processes[16] = &lbl_92_bss_284;
-    processes[17] = &lbl_92_bss_264;
-    processes[18] = &lbl_92_bss_264;
-    processes[19] = &lbl_92_bss_264;
-    processes[20] = &lbl_92_bss_264;
-    processes[21] = &lbl_92_bss_264;
-    processes[22] = &lbl_92_bss_264;
-    processes[23] = &lbl_92_bss_264;
-    processes[24] = &lbl_92_bss_294;
-    processes[25] = &lbl_92_bss_294;
-    processes[26] = &lbl_92_bss_294;
-    processes[27] = &lbl_92_bss_294;
-    processes[30] = &lbl_27_bss_73BC;
-    processes[31] = &lbl_92_bss_1E4;
-    processes[33] = &lbl_92_bss_204;
+    processes[5] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[6] = &g_ftDonkeyStatusUniqProcessSuperLiftWalk;
+    processes[7] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[8] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[9] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[10] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[11] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[12] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[13] = &g_ftDonkeyStatusUniqProcessSuperLiftCommon;
+    processes[14] = &g_ftDonkeyStatusUniqProcessShoulderStart;
+    processes[15] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[16] = &g_ftDonkeyStatusUniqProcessShoulderWalk;
+    processes[17] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[18] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[19] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[20] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[21] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[22] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[23] = &g_ftDonkeyStatusUniqProcessShoulderCommon;
+    processes[24] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[25] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[26] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[27] = &g_ftDonkeyStatusUniqProcessThrowCommon;
+    processes[30] = &g_ftDonkeyStatusUniqProcessSpecialNAttack;
+    processes[31] = &g_ftDonkeyStatusUniqProcessSpecialLwLoop;
+    processes[33] = &g_ftDonkeyStatusUniqProcessFinalLoop;
     processes[34] = &g_ftDonkeyStatusUniqProcessFinalEnd;
     m_moduleAccesser->getStatusModule().addRangeUniqProc(processes, 35);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x97, &lbl_92_bss_224);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x39, &lbl_92_bss_234);
-    m_moduleAccesser->getStatusModule().setUniqProc(0x3A, &lbl_92_bss_234);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x97, &g_ftDonkeyStatusUniqProcessItemLift);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x39, &g_ftDonkeyStatusUniqProcessCatchWait);
+    m_moduleAccesser->getStatusModule().setUniqProc(0x3A, &g_ftDonkeyStatusUniqProcessCatchWait);
 }
 
 // ---- the fighter overrides ------------------------------------------------------------------------------------------

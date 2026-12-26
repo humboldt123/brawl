@@ -33,6 +33,7 @@ typedef soGeneralWorkBuildConfig<76, 35, 3> ftPokeTrainerGeneralWorkBuildConfig;
 #endif
 
 class ftPokeTrainer;
+struct AiClBlock;
 #ifdef FT_POKETRAINER_ARTICLE_POOLS
 #include <ft/poke/ft_poke_trainer_article_pools.h>
 #endif
@@ -48,6 +49,7 @@ public:
     typedef ftPokeTrainerMotionModuleBuildConfig MotionModuleBuildConfig;
     typedef ftPokeTrainerStatusModuleBuildConfig StatusModuleBuildConfig;
     typedef ftPokeTrainerGeneralWorkBuildConfig GeneralWorkBuildConfig;
+    typedef soColorBlendModuleBuildConfig<-1, 1, soColorBlendModuleImpl> ColorBlendModuleBuildConfig;
     // The trainer does not attack: those modules are the shared null instances.
     typedef soCollisionAttackModuleBuildConfigNull CollisionAttackModuleBuildConfig;
     typedef soCollisionHitModuleBuildConfigNull CollisionHitModuleBuildConfig;
@@ -87,6 +89,8 @@ public:
 // Pokemon it tells about its own update.
 class ftEntryEventPresenter : public soEventPresenter<ftEntryEventObserver> {
 public:
+    // BYTES: the entry events are the third unit (2) of the entry's event manager.
+    ftEntryEventPresenter(s16 manageId) : soEventPresenter<ftEntryEventObserver>(manageId, 2, soEventPresenterLocalStoreTag()) { }
     virtual ~ftEntryEventPresenter() { }
     bool notifyEventPokemonRequestChange(Vec3f* pos, float* lr) {
 #ifdef FT_POKETRAINER_PRESENTER_CHECK_MANAGE_ID
@@ -102,9 +106,33 @@ public:
         return false;
     }
     void notifyEventPokemonTrainerUpdate() {
+#ifdef FT_POKETRAINER_PRESENTER_CHECK_MANAGE_ID
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList(true);
+#else
         soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+#endif
         for (int i = 0; i < (s32)list->size(); i++) {
             list->atIndex(i)->notifyEventPokemonTrainerUpdate();
+        }
+    }
+    void notifyEventSetRumble(int kind, int unk) {
+#ifdef FT_POKETRAINER_PRESENTER_CHECK_MANAGE_ID
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList(true);
+#else
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+#endif
+        for (int i = 0; i < (s32)list->size(); i++) {
+            list->atIndex(i)->notifyEventSetRumble(kind, unk);
+        }
+    }
+    void notifyEventStopRumble(int kind) {
+#ifdef FT_POKETRAINER_PRESENTER_CHECK_MANAGE_ID
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList(true);
+#else
+        soInstanceManagerFullProperty<ftEntryEventObserver*>* list = getObserverList();
+#endif
+        for (int i = 0; i < (s32)list->size(); i++) {
+            list->atIndex(i)->notifyEventStopRumble(kind);
         }
     }
 };
@@ -113,18 +141,30 @@ public:
 // HYPOTHESIS: parameter types.
 class ftPokeTrainerWanderingModule {
 public:
-    u8 unk0[0x4];
+    virtual ~ftPokeTrainerWanderingModule(); // first: the vtable pointer is at 0x0
+
     s32 m_state;   // 0x4, HYPOTHESIS: the wandering state preprocessFixPosition switches on (1 and 2 count dead-area frames)
     u8 m_slot;     // 0x8, HYPOTHESIS: the constructor's argument; replace spreads the trainers by it
     u8 m_posIndex; // 0x9, HYPOTHESIS: the stage's Pokemon Trainer position (Stage::getPokeTrainerPos)
     u8 m_flags;    // 0xA, HYPOTHESIS: bit 0 lets the trainer fall out (Situation_Outfield); bits 1 / 2 exempt the side / top-bottom dead areas
-    u8 unkB[0x55];
-    ~ftPokeTrainerWanderingModule();
+    AiClBlock* m_block;              // 0xC, HYPOTHESIS: the AI floor block under the trainer
+    AiClBlock* m_targetBlock;        // 0x10, HYPOTHESIS: the AI floor block under the partner
+    soArrayVector<s32, 4> m_visitedPoints;   // 0x14, HYPOTHESIS: the stage's trainer points used last, newest first
+    soArrayVector<s32, 8> m_candidatePoints; // 0x30, HYPOTHESIS: the points searchRebirthPointCandiate found, nearest first
+    u8 unk5C[0x4];
+
+    ftPokeTrainerWanderingModule(u8 slot);
+    void start(ftPokeTrainer* trainer, const Vec3f* pos, const Vec3f* targetPos, soModuleAccesser* acc);
     void replace(u8 index, ftPokeTrainer* trainer, soModuleAccesser* acc);
+    void setupTargetInfo(ftPokeTrainer* trainer, Fighter* partner, soModuleAccesser* acc);
+    void setupGroundDivision(soModuleAccesser* acc, float left, float right, float margin);
+    void checkLineLR(AiClBlock* block, Vec3f* pos, Vec2f* left, Vec2f* right);
+    void setupLocationAdventure(ftPokeTrainer* trainer, Fighter* partner, soModuleAccesser* acc);
     void setDirectionTarget(soModuleAccesser* acc);
-    void start(ftPokeTrainer* trainer, Vec3f* pos, Vec3f* unk, soModuleAccesser* acc);
     Vec3f getTargetUpperPos(soModuleAccesser* acc);
+    s32 searchRebirthPointCandiate(soArray<s32>* candidates, Vec2f* pos, Vec2f* min, Vec2f* max, float radius);
     void preprocessFixPosition(ftPokeTrainer* trainer, soModuleAccesser* acc);
+    bool checkWarpAdv(ftPokeTrainer* trainer, soModuleAccesser* acc);
     void processFixPosition(ftPokeTrainer* trainer, Fighter* partner, soModuleAccesser* acc);
 };
 static_assert(sizeof(ftPokeTrainerWanderingModule) == 0x60, "wandering module size");
@@ -132,7 +172,7 @@ static_assert(sizeof(ftPokeTrainerWanderingModule) == 0x60, "wandering module si
 // Pokemon Trainer (fighter kind 0x1C). It is the one fighter that is built into the main melee module: the three
 // Pokemon it hands out are separate fighters (ft_poke_zenigame / fushigisou / lizardon) with their own RELs.
 class ftPokeTrainer : public ftFighterBuilder<ftPokeTrainerBuildConfig> {
-    u8 unkTail[0x7F9C - sizeof(ftFighterBuilder<ftPokeTrainerBuildConfig>)];
+    soArrayContractibleTable<const soStatusData> m_statusTable; // 0x7F8C, HYPOTHESIS: a status table the constructor leaves empty
 public:
     ftData* m_commonData; // 0x7F9C
     ftEntryEventPresenter m_entryEventPresenter; // 0x7FA0
@@ -185,9 +225,10 @@ public:
 
     Fighter* getPartner();
     static bool activeArticle(wnPokeTrainerMBall* weapon, soModuleAccesser* acc);
+    static bool activeArticle(wnPokeTrainerFinal* weapon, soModuleAccesser* acc);
     static bool shootArticle(wnPokeTrainerMBall* weapon, soModuleAccesser* acc);
     void setChange(int changeKind);
-    void sendPartnerPosEvents();
+    void sendPartnerPosEvents(soModuleAccesser* acc);
     void reqAdvFollowEffect(Vec2f* pos);
     bool isExistAdvFollowEffect() const;
 };

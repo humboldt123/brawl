@@ -16,7 +16,6 @@
 #define IT_CUSTOMIZER_BOOL_HOOKS // the hooks below return values, see it/item.h
 #define IT_KINETIC_MODULE_IMPL_FULL // the Warp Star calls clearSpeed with the module accesser
 #define IT_SEND_TOUCH_MESSAGE_U8 // the Team Healer switches on the touch result
-#define SO_MODEL_CHANGE_MATERIAL_TEX_DATA // the trophy hook passes the texture archive as a plain pointer
 #include <it/item.h>
 #include <it/kinetic/it_kinetic_module_impl.h>
 #include <math.h>

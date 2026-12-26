@@ -856,7 +856,7 @@ void Stage::setStageAttackData(int* attackData) {
     m_collisionAttrParam.setCollisionAttackData(&damageFloor);
 }
 
-void Stage::setStageAttackData(grGimmickDamageFloor* attackData, u32 index) {
+void Stage::setStageAttackData(grGimmickDamageFloor* attackData) {
     m_collisionAttrParam.setCollisionAttackData(attackData);
 }
 

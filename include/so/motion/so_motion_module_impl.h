@@ -452,9 +452,6 @@ public:
     nw4r::g3d::AnmObjChrRes* createNodeAnim(int, int, bool, u32*, bool);
     void syncPartialAnimCmdInterpreterMain(int, int, bool, const soAttributeFlag&, bool, float);
 #ifdef SO_MOTION_MODULE_IMPL_PART2_UNIT
-    // HYPOTHESIS: addTransitionTerm and applyDefaultTransitionTerm, respectively.
-    void fn_27_1B92C(void*, int numTerms, int groupID);
-    void fn_27_1BA80();
     // HYPOTHESIS: interpretCmdAdjustSubPartial.
     void fn_27_1C1DC(const soAttributeFlag&) __attribute__((never_inline));
 #endif

@@ -50,12 +50,8 @@
 //   0x802B1838    92  __dt
 //   0x802B1894   164  __dt
 
-// BYTES: the lane form of the contact flips in the symmetric processCollision wrappers (see hkVector4::setNeg3).
-#define HK_SYMMETRIC_FLIP_BY_LANES
 // BYTES: the time-of-impact record is copied as a whole in processCollision (see hkProcessCollisionOutput::ToiInfo).
 #define HK_TOI_INFO_BLOCK_COPY
-// BYTES: the accessor form of the time-of-impact information (see hkSweptTransformUtil::calcTimInfo).
-#define HK_CALC_TIM_INFO_ACCESSORS
 #include <havok/hkGskCache.h>
 #include <havok/hkConvexListAgent.h>
 #include <havok/hkCollisionInput.h>
@@ -135,24 +131,15 @@ struct hkConvexListConvexShape : hkConvexShape {
 };
 
 // BYTES: the reads below go through accessors (the registers of the hull body's fields follow from it).
-// HYPOTHESIS: Havok's hkConvexShape::getRadius and hkCdBody::getShapeKey, kept local to this unit.
+// HYPOTHESIS: Havok's hkConvexShape::getRadius, kept local to this unit.
 static inline hkReal getRadius(const hkConvexShape* shape) {
     return shape->m_radius;
-}
-static inline u32 getShapeKey(const hkCdBody& body) {
-    return body.m_shapeKey;
 }
 
 // The second body of the GSK base: the list body with the convex list shape in place of the list (0x28 bytes, a
 // stack temporary of the constructor; deleted as class 0x1d with its static size).
 struct hkConvexListBody : hkCdBody {
     hkConvexListConvexShape m_convexShape; // 0x10
-
-    // HYPOTHESIS: Havok's hkCdBody::setShape. BYTES: a call, not two stores in the constructor.
-    void setShape(const hkShape* shape, u32 key) {
-        m_shape = (hkShape*)shape;
-        m_shapeKey = key;
-    }
 
     hkConvexListBody(const hkCdBody& listBody)
         : hkCdBody(&listBody) {
@@ -161,7 +148,8 @@ struct hkConvexListBody : hkCdBody {
         m_convexShape.m_childInfo = list->m_childInfo;
         m_convexShape.m_numChildren = list->m_numChildren;
         m_convexShape.m_radius = radius;
-        setShape(&m_convexShape, getShapeKey(listBody));
+        // BYTES: a call of setShape, not two stores.
+        setShape(&m_convexShape, listBody.getShapeKey());
     }
     static void operator delete(void* p, unsigned long nbytes) {
         hkMemory::getInstance().deallocateChunk(p, nbytes, 0x1d);
@@ -584,13 +572,13 @@ void hkConvexListAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& 
             hkTransform aTb;
             aTb.setMulInverseMul(bodyA.getTransform(), bodyB.getTransform());
             hkGskClosestPointInput gskInput;
-            gskInput.m_shapeA = bodyA.getShape();
+            gskInput.m_shapeA = static_cast<const hkConvexShape*>(bodyA.getShape());
             gskInput.m_shapeB = &shape;
             gskInput.m_aTb = &aTb;
             gskInput.m_transformA = &bodyA.getTransform();
             gskInput.m_tolerance = input.getTolerance();
             hkVector4 position;
-            if (fn_8031AD90(gskInput, m_cache, *(hkVector4*)&unk20, position) != HK_SUCCESS) {
+            if (hkGsk::getClosestPoint(gskInput, m_cache, *(hkVector4*)&unk20, position) != HK_SUCCESS) {
                 switchToGskMode();
                 backup.restore(bodyA, bodyB, (hkContactMgr*)unk8, output);
                 goto gskMode;

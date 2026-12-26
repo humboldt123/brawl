@@ -1051,6 +1051,9 @@ static inline void setStockFaceState(IfPlayer* player, int index, int state) {
 
 void IfPlayer::updateStock(u32 count, int animate) {
     nw4r::g3d::ScnMdlExpand* group;
+    // MATCH-ONLY: one counter for all loops and the commas give the registers of the original.
+    int i;
+    float digitFrame;
     u32 shown = count;
     if (shown > 99) {
         shown = 99;
@@ -1068,7 +1071,7 @@ void IfPlayer::updateStock(u32 count, int animate) {
             if (stocks > 5) {
                 stocks = 5;
             }
-            for (int i = 0; i < 5; i++) {
+            for (i = 0; i < 5; i++) {
                 int state;
                 if ((u32)i < shown) {
                     state = 2;
@@ -1082,21 +1085,20 @@ void IfPlayer::updateStock(u32 count, int animate) {
             frame = 5.0f;
         } else {
             setStockFaceState(this, 0, 2);
-            for (int i = 1; i < 5; i++) {
+            for (i = 1; i < 5; i++) {
                 setStockFaceState(this, i, 0);
             }
-            int digit;
-            for (digit = 0; digit < 2 && (shown != 0 || digit <= 0); digit++) {
-                MuObject* obj = m_objects[30 + digit];
-                float digitFrame = (float)(shown % 10);
+            for (i = 0; i < 2 && (shown != 0 || i <= 0); i++) {
+                MuObject* obj = (0, m_objects[30 + i]);
+                digitFrame = (float)(shown % 10);
                 obj->m_modelAnim->setUpdateRate(0.0f);
                 obj->setFrameTex(digitFrame);
-                group->PushBack(obj->m_sceneModel, m_posNodeIds[digit]);
+                group->PushBack(obj->m_sceneModel, m_posNodeIds[i]);
                 shown /= 10;
             }
-            frame = 6.0f + (float)digit;
+            frame = 6.0f + (float)i;
         }
-        MuObject* counter = m_objects[24];
+        MuObject* counter = (0, m_objects[24]);
         counter->m_modelAnim->setUpdateRate(0.0f);
         counter->setFrameVisible(frame);
     }
@@ -1193,21 +1195,22 @@ void IfPlayer::setStockFace(int type, int characterKind) {
 
 void IfPlayer::setStockMarkColor(int color, int markColor) {
     MuObject* obj;
-    int i;
     float frame;
+    int i;
     if (color < 4) {
         frame = 1.0f + (float)color;
     } else {
         frame = 9.0f + (float)(color - 4);
     }
+    // MATCH-ONLY: the commas give the mark objects the registers of the original.
     if (m_scoreMode != 2) {
         for (i = 0; i < 5; i++) {
-            obj = m_objects[25 + i];
+            obj = (0, m_objects[25 + i]);
             obj->m_modelAnim->setUpdateRate(0.0f);
             obj->setFrameTex((float)color);
         }
     }
-    obj = m_objects[35];
+    obj = (0, m_objects[35]);
     obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
     obj->setFrameMatCol(frame);
     float plateFrame = frame;
@@ -1215,13 +1218,13 @@ void IfPlayer::setStockMarkColor(int color, int markColor) {
         plateFrame = (float)s_stockMarkTbl[markColor];
     }
     m_objects[36]->setFrameMatCol(plateFrame);
-    obj = m_objects[37];
+    obj = (0, m_objects[37]);
     obj->setFrameMatCol(frame);
     obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
-    obj = m_objects[39];
+    obj = (0, m_objects[39]);
     obj->setFrameMatCol(frame);
     obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
-    obj = m_objects[40];
+    obj = (0, m_objects[40]);
     obj->setFrameMatCol(frame);
     obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(0.0f);
 }
@@ -1237,16 +1240,17 @@ void IfPlayer::updateCoinScoreSub(u32 amount) {
     if (amount > 99999) {
         amount = 99999;
     }
+    // MATCH-ONLY: the commas give the digit objects the registers of the original.
     int digit;
     for (digit = 0; digit < 5 && (amount != 0 || digit <= 0); digit++) {
-        obj = m_objects[30 + digit];
+        obj = (0, m_objects[30 + digit]);
         float digitFrame = (float)(amount % 10);
         obj->m_modelAnim->m_anmObjTexPatRes->SetUpdateRate(0.0f);
         obj->setFrameTex(digitFrame);
         group->PushBack(obj->m_sceneModel, m_posNodeIds[digit]);
         amount /= 10;
     }
-    obj = m_objects[24];
+    obj = (0, m_objects[24]);
     float digitCount = (float)digit;
     obj->m_modelAnim->m_anmObjChrRes->SetUpdateRate(0.0f);
     obj->setFrameNode(digitCount);
@@ -2010,25 +2014,29 @@ int IfPlayer::deleteDragoonParts(u32 part) {
 // (0xFF if the slot is empty).
 u8 IfPlayer::pluckDragoonParts(int index) {
     u8 part;
+    int i;
     nw4r::g3d::ScnMdlExpand* group = m_groups[1];
     if (m_dragoonParts[index].m_state == 0) {
         return 0xFF;
     }
     part = m_dragoonParts[index].m_part;
-    for (int i = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         if (m_dragoonParts[i].m_state == 0) {
             break;
         }
         group->Remove(m_dragoonParts[i].m_object->m_sceneModel);
     }
-    DragoonPart plucked = m_dragoonParts[index];
-    for (int i = index; i < 2; i++) {
-        m_dragoonParts[i] = m_dragoonParts[i + 1];
+    DragoonPart plucked;
+    plucked = m_dragoonParts[index];
+    for (i = index; i < 2; i++) {
+        m_dragoonParts[i].m_part = m_dragoonParts[i + 1].m_part;
+        m_dragoonParts[i].m_state = m_dragoonParts[i + 1].m_state;
+        m_dragoonParts[i].m_object = m_dragoonParts[i + 1].m_object;
     }
     m_dragoonParts[2].m_part = plucked.m_part;
     m_dragoonParts[2].m_object = plucked.m_object;
     m_dragoonParts[2].m_state = 0;
-    for (int i = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         if (m_dragoonParts[i].m_state == 0) {
             break;
         }

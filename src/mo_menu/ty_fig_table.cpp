@@ -21,7 +21,6 @@ int isMove__14tyFigTableTaskFv(tyFigTableTask* self, int direction, int execute)
 int isMovePageNext__14tyFigTableTaskFv(tyFigTableTask* self, int execute, int isFirst);
 int isMovePageBack__14tyFigTableTaskFv(tyFigTableTask* self, int execute, int isFirst);
 int isChangeCategory__14tyFigTableTaskFv(tyFigTableTask* self, int isBack, int execute);
-void setFigureData__14tyFigTableTaskFv(tyFigTableTask* self, u32 id, s32 sort);
 }
 
 // Two wide signs (UTF-8): the wave dash and the sign before the count of a trophy.
@@ -716,47 +715,47 @@ extern "C" int isChangeCategory__14tyFigTableTaskFv(tyFigTableTask* self, int is
     return 0;
 }
 
-extern "C" void setFigureData__14tyFigTableTaskFv(tyFigTableTask* self, u32 id, s32 sort) {
-    tyFigListData* data = &self->unk4C->m_data[id];
-    self->unk128 = 2;
-    self->unk12C = (u32)sort;
+void tyFigTableTask::setFigureData(u32 id, int sort) {
+    tyFigListData* data = &unk4C->m_data[id];
+    unk128 = 2;
+    unk12C = (u32)sort;
 
     if (sort == 0) {
-        self->unk130 = data->series;
-        self->unk134 = (int)self->unk4C->getPageNumSeries(data->series);
+        unk130 = data->series;
+        unk134 = (int)unk4C->getPageNumSeries(data->series);
         u32 i = 0;
-        while (i < (u32)self->unk134) {
-            u32 count = self->unk4C->getFigListSeries(data->series, i, self->unk50);
+        while (i < (u32)unk134) {
+            u32 count = unk4C->getFigListSeries(data->series, i, unk50);
             for (u32 j = 0; j < count; j++) {
-                if (self->unk50[j] == id) {
-                    self->unk13C = count;
-                    self->unk138 = i;
-                    self->unk140 = j;
-                    self->drawListPage();
+                if (unk50[j] == id) {
+                    unk13C = count;
+                    unk138 = i;
+                    unk140 = j;
+                    drawListPage();
                     return;
                 }
             }
             i++;
         }
-        setFigureData__14tyFigTableTaskFv(self, self->unk4C->nextIdSeries(id), sort);
+        setFigureData(unk4C->nextIdSeries(id), sort);
     } else {
-        self->unk130 = data->kind - 0x17;
-        self->unk134 = (int)self->unk4C->getPageNumKind(data->kind);
+        unk130 = data->kind - 0x17;
+        unk134 = (int)unk4C->getPageNumKind(data->kind);
         u32 i = 0;
-        while (i < (u32)self->unk134) {
-            u32 count = self->unk4C->getFigListKind(data->kind, i, self->unk50);
+        while (i < (u32)unk134) {
+            u32 count = unk4C->getFigListKind(data->kind, i, unk50);
             for (u32 j = 0; j < count; j++) {
-                if (self->unk50[j] == id) {
-                    self->unk13C = count;
-                    self->unk138 = i;
-                    self->unk140 = j;
-                    self->drawListPage();
+                if (unk50[j] == id) {
+                    unk13C = count;
+                    unk138 = i;
+                    unk140 = j;
+                    drawListPage();
                     return;
                 }
             }
             i++;
         }
-        setFigureData__14tyFigTableTaskFv(self, self->unk4C->nextIdKind(id), sort);
+        setFigureData(unk4C->nextIdKind(id), sort);
     }
 }
 

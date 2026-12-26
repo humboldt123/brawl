@@ -422,8 +422,12 @@ class soArrayVector<soArticleEventObserver, N> : public soArrayVectorAbstract<so
     s32 m_lastIndex : sizeof(bit_width<N>) + 1;
     s32 m_size : sizeof(bit_width<N>) + 1;
     u32 m_isFull : 1;
+#ifdef SO_ARTICLE_EVENT_OBSERVER_FULL // the full 16-byte class is declared: no slot wrapper is needed
+    soArticleEventObserver m_elements[N];
+#else
     struct ObserverSlot { soArticleEventObserver m_observer; u32 m_unkC; };
     ObserverSlot m_elements[N];
+#endif
 public:
     soArrayVector(s32 = 0);
     soArrayVector(s32 size, s32);

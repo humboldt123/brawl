@@ -352,16 +352,8 @@ int ftExternalValueAccesser::getNodeIdFromHitNo(u8 hitNo) {
     return hitNo + 0xcb;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_14D594 {
-extern "C" {
-void* getParamCommon__20ftCommonDataAccesserCFv(const void* self);
-extern unsigned char g_ftCommonDataAccesser[];
-
-void* getNoDiscretionFinalCount__24ftExternalValueAccesserFv() {
-    return *(void**)((unsigned char*)getParamCommon__20ftCommonDataAccesserCFv(g_ftCommonDataAccesser) + 0x234);
-}
-}
+int ftExternalValueAccesser::getNoDiscretionFinalCount() {
+    return g_ftCommonDataAccesser.getParamCommon()->noDiscretionFinalCount;
 }
 
 // HYPOTHESIS: the cheer reaction (how strongly the audience reacts to the fighter) is a work float.

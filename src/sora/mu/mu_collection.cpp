@@ -673,7 +673,7 @@ static inline void muCollOpenTextWindow(muCollection* t, MuCollTextBuf* text) {
 
 static inline void muCollAdd(MuCollTextBuf* buf, const char* str, int len) {
     int pos = buf->len;
-    memcpy(buf->data + pos, str, len);
+    memcpy(buf->data + buf->len, str, len);
     buf->len = pos + len;
 }
 
@@ -708,6 +708,13 @@ static inline void muCollMakeLimitText(MuCollTextBuf* buf, MuCollText head, MuCo
 }
 
 void muCollection::processDefault() {
+    // HYPOTHESIS: the names; an enum because the original picks the message with a branch.
+    enum MediaMessage {
+        Message_VfSaved = 0x34,
+        Message_VfFull = 0x35,
+        Message_SdSaved = 0x3F,
+        Message_SdFull = 0x40
+    };
     // The texts of the windows (one for each state that makes one).
     MuCollTextBuf countText;
     MuCollTextBuf writeText;
@@ -816,9 +823,8 @@ void muCollection::processDefault() {
             CO_RETURN();
         }
         muRecorder::Data* slot = &drive->m_names;
-        char* names = reinterpret_cast<char*>(m_io->m_listData);
-        slot->reset(names);
-        if (!names) {
+        slot->reset(reinterpret_cast<char*>(m_io->m_listData));
+        if (!slot->unk0) {
             CO_RETURN();
         }
         drive->m_count = m_io->m_listCount;
@@ -856,12 +862,12 @@ void muCollection::processDefault() {
         const MuCollMedia* media = &lbl_80423690;
         if (CO_FR(FrMedia)->mode == 0) {
             if (media->vfFree <= 1) {
-                CO_OPEN_WINDOW(CO_FR(FrMedia)->saveFirst ? 0x34 : 0x35);
+                CO_OPEN_WINDOW(CO_FR(FrMedia)->saveFirst ? Message_VfSaved : Message_VfFull);
                 CO_CALL0(State_WaitWnd, State_MediaWndRet);
             }
         } else {
             if (gfFileIO::checkSDInserted() && media->sdState == 0 && media->sdFree <= 1) {
-                CO_OPEN_WINDOW(CO_FR(FrMedia)->saveFirst ? 0x3F : 0x40);
+                CO_OPEN_WINDOW(CO_FR(FrMedia)->saveFirst ? Message_SdSaved : Message_SdFull);
                 CO_CALL0(State_WaitWnd, State_MediaWndRet2);
             }
         }
@@ -957,14 +963,16 @@ void muCollection::processDefault() {
     }
 
     // (overwrite, sd, name, data, size): make a new file or overwrite the one that is named
-    case State_NewFile:
+    case State_NewFile: {
         CO_FR(FrNew)->result = 2;
-        if (m_drives[CO_FR(FrNew)->sd].m_free == 0) {
+        int sd;
+        sd = CO_FR(FrNew)->sd;
+        if (m_drives[sd].m_free == 0) {
             CO_RETURN();
         }
         if (!CO_FR(FrNew)->overwrite) {
             // count the files first (a window when there are too many)
-            CO_CALL(FrCount, State_ListCount, State_NewFileCount, {-1, CO_FR(FrNew)->sd, 0});
+            CO_CALL(FrCount, State_ListCount, State_NewFileCount, {-1, sd, 0});
             if (CO_CALLEE(FrCount)->result != 0) {
                 CO_FR(FrNew)->result = CO_CALLEE(FrCount)->result;
                 CO_RETURN();
@@ -1025,9 +1033,10 @@ void muCollection::processDefault() {
             bool found = false;
             gfCollectionIO* io = m_io;
             if (io->m_result == 0) {
+                u32 count;
                 char* names = reinterpret_cast<char*>(io->m_listData);
                 char* name = CO_FR(FrNew)->name;
-                u32 count = io->m_listCount;
+                count = io->m_listCount;
                 char* p = names;
                 for (u32 i = 0; i < count; i++) {
                     if (strcmp(p, name) == 0) {
@@ -1067,6 +1076,7 @@ void muCollection::processDefault() {
             }
             CO_RETURN();
         }
+    }
 
     // (overwrite, name, data, size): write the data to the console
     case State_Write:
@@ -1122,8 +1132,8 @@ void muCollection::processDefault() {
     case State_ReportMedia: {
         FrReport* fr = CO_FR(FrReport);
         fr->ok = false;
-        const MuCollMedia* media = &lbl_80423690;
         u32 blocks = fr->blocks;
+        const MuCollMedia* media = &lbl_80423690;
         if (media->sdState == 1) {
             CO_OPEN_WINDOW(0x36);
             CO_CALL0(State_WaitWnd, State_ReportMediaRet);
@@ -1145,7 +1155,7 @@ void muCollection::processDefault() {
                 CO_RETURN();
             }
         }
-        CO_FR(FrReport)->ok = true;
+        fr->ok = true;
         CO_RETURN();
     }
 
