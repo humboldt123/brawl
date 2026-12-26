@@ -23059,7 +23059,6 @@ CC008000:WGPIPE
 27,1,B215C:__ct__18soCameraModuleImplFP16soModuleAccesserP26soArray<15soCameraSubject>P22soSet<13soCameraRange>P27soSet<18soCameraClipSphere>P31soEventObserverRegistrationDesc
 27,1,B21D0:__dt__18soCameraModuleImplFv
 27,1,B2228:setup__18soCameraModuleImplFv
-27,1,B2248:setup__18soCameraModuleImplFP22soSet<13soCameraRange>
 27,1,B2304:setTrainingRangeData__18soCameraModuleImplFP13soCameraRangeUl
 27,1,B2348:setZoomParam__18soCameraModuleImplFP12soCameraZoomUl
 27,1,B238C:activate__18soCameraModuleImplFv
@@ -23080,18 +23079,14 @@ CC008000:WGPIPE
 27,1,B2B64:zoomIn__18soCameraModuleImplFiUl5Vec2ff
 27,1,B2BD0:zoomOut__18soCameraModuleImplFv
 27,1,B2BD4:setPri__18soCameraModuleImplFUci
-27,1,B2C90:getPri__18soCameraModuleImplFUl
 27,1,B2CC4:setAdvPri__18soCameraModuleImplFUci
-27,1,B2D80:getAdvPri__18soCameraModuleImplFUl
 27,1,B2DB4:setPlayerNo__18soCameraModuleImplFUci
-27,1,B2E70:getPlayerNo__18soCameraModuleImplFUl
 27,1,B2EA4:setDemoDistScaleMul__18soCameraModuleImplFfUl
 27,1,B2EE4:setDamage__18soCameraModuleImplFsUl
 27,1,B2F2C:setDamageFly__18soCameraModuleImplFUl
 27,1,B2F6C:exitDamageFly__18soCameraModuleImplFUl
 27,1,B2FAC:setRun__18soCameraModuleImplFUl
 27,1,B2FEC:exitRun__18soCameraModuleImplFUl
-27,1,B302C:getSubjectRange__18soCameraModuleImplFP6Rect2DUl
 27,1,B3090:getSubjectPos__18soCameraModuleImplFUl
 27,1,B30EC:getSubjectOffsetY__18soCameraModuleImplCFUl
 27,1,B3170:getSubject__18soCameraModuleImplFUl
@@ -23099,10 +23094,8 @@ CC008000:WGPIPE
 27,1,B319C:isCameraLocked__5StageFv
 27,1,B31A4:isClipIn__18soCameraModuleImplFb
 27,1,B3398:isClipInAll__18soCameraModuleImplFb
-27,1,B358C:getClipOutStatus__18soCameraModuleImplFb
 27,1,B377C:getClipSphere__18soCameraModuleImplFUl
 27,1,B3790:renderDebugClip__18soCameraModuleImplFv
-27,1,B3968:getCameraRangeGlobalRect__18soCameraModuleImplFP6Rect2DUl
 27,1,B39B0:setCameraRangeGlobalRect__18soCameraModuleImplFP6Rect2DP16soModuleAccesserUl
 27,1,B3A08:setOffsetGlobalRectCenter__18soCameraModuleImplFP6Rect2DP16soModuleAccesserUl
 27,1,B3A60:notifyEventAnimCmd__18soCameraModuleImplFP9acAnimCmdP16soModuleAccesseri
