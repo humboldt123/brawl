@@ -3513,6 +3513,9 @@ havok/hkMoppAgent.cpp:
 	extab       start:0x80006CD4 end:0x80006DF4
 	extabindex  start:0x80009F64 end:0x8000A00C
 	.text       start:0x802A8E1C end:0x802A99B0
+	.rodata     start:0x8040FBD8 end:0x8040FBE8
+	.data       start:0x80486870 end:0x804868E8
+	.sdata2     start:0x805A3EF0 end:0x805A3F00
 
 havok/hkBvTreeStreamAgent.cpp:
 	extab       start:0x80006DF4 end:0x80006F1C
@@ -3533,6 +3536,9 @@ havok/hkConvexListAgent.cpp:
 	extab       start:0x8000707C end:0x800073B0
 	extabindex  start:0x8000A210 end:0x8000A3F0
 	.text       start:0x802AEE5C end:0x802B1938
+	.rodata     start:0x8040FC48 end:0x8040FCA8
+	.data       start:0x80486A30 end:0x80486B28
+	.sdata2     start:0x805A3F18 end:0x805A3F38
 
 havok/hkGskBaseAgent.cpp:
 	extab       start:0x800073B0 end:0x800073FC
@@ -3583,6 +3589,8 @@ havok/hkListAgent.cpp:
 	extab       start:0x80007664 end:0x80007704
 	extabindex  start:0x8000A5D0 end:0x8000A648
 	.text       start:0x802B85EC end:0x802B8E78
+	.rodata     start:0x8040FEB8 end:0x8040FED0
+	.data       start:0x80486CE8 end:0x80486D28
 
 havok/hkMultiRayConvexAgent.cpp:
 	extab       start:0x80007704 end:0x80007854

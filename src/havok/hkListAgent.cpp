@@ -1,5 +1,5 @@
 // Havok translation unit hkListAgent.o (main.dol 0x802B85EC-0x802B8E78).
-// Not yet decompiled. Functions in address order:
+// Functions in address order:
 //   0x802B85EC   204  registerAgent
 //   0x802B86B8   132  createListAAgent
 //   0x802B873C   124  createListBAgent
@@ -48,16 +48,11 @@ void hkListAgent::registerAgent(void* dispatcher) {
 }
 
 hkListAgent* hkListAgent::createListAAgent(void* a, void* b, void* c, int d) {
-    hkListAgent* agent = (hkListAgent*)hkMemory::s_instance->allocateChunk(sizeof(hkListAgent), 0x1d);
-    agent->m_memSizeAndFlags = sizeof(hkListAgent);
-    return new (agent) hkSymmetricAgent_11hkListAgent_(b, a, c, d);
+    return new hkSymmetricAgent_11hkListAgent_(b, a, c, d);
 }
 
 hkListAgent* hkListAgent::createListBAgent(void* a, void* b, void* c, int d) {
-    hkListAgent* agent = (hkListAgent*)hkMemory::s_instance->allocateChunk(sizeof(hkListAgent), 0x1d);
-    agent->m_memSizeAndFlags = sizeof(hkListAgent);
-    new (agent) hkListAgent(a, b, c, d);
-    return agent;
+    return new hkListAgent(a, b, c, d);
 }
 
 // HYPOTHESIS: hkAgent1nMachine_Create (map name): sets up an empty track.
