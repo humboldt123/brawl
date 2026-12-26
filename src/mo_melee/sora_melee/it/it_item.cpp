@@ -198,7 +198,8 @@ static s32 s_statusChangeRequestInit = -1;
 
 class itGeneralTermDecideModuleImpl;
 class itSwitchDecideModuleImpl;
-extern "C" itGeneralTermDecideModuleImpl* fn_27_2BCE1C();
+// itGeneralTermDisideModuleImpl::getInstance, called by its symbol.
+extern "C" itGeneralTermDecideModuleImpl* getInstance__29itGeneralTermDisideModuleImplFv();
 extern "C" itSwitchDecideModuleImpl* fn_27_2BDF40();
 
 template <class T>
@@ -395,7 +396,7 @@ BaseItem::BaseItem(itCreate* create) :
                    &m_collisionCatchModule, &m_collisionSearchModule, &m_damageModule, &m_catchModule,
                    soCaptureModuleNull::getNullInstance(), &m_stopModule, &m_turnModule, &m_shakeModule, &m_soundModule,
                    &m_linkModule, &m_visibilityModule, &m_controllerModule, &m_cameraModule, &m_workManageModule,
-                   soDebugModuleNull::getNullInstance(), &m_animCmdModule, &m_statusModule, fn_27_2BCE1C(), fn_27_2BDF40(),
+                   soDebugModuleNull::getNullInstance(), &m_animCmdModule, &m_statusModule, getInstance__29itGeneralTermDisideModuleImplFv(), fn_27_2BDF40(),
                    &m_kineticModule, &m_eventManageModule, soGenerateArticleManageModuleNull::getNullInstance(),
                    &m_effectModule, soComboModuleNull::getNullInstance(), &m_areaModule,
                    soTerritoryModuleNull::getNullInstance(), soTargetSearchModuleNull::getNullInstance(), &m_physicsModule,
