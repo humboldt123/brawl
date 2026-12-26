@@ -557,16 +557,8 @@ class soEventPresenter {
             m_obsrvrList = nullptr;
             return false;
         }
-#ifdef SO_EVENT_PRESENTER_LOOKUP_THROUGH_LOCAL
-        // BYTES (opt-in, checkLog of the attack and search collision modules): the lookup fills a local that is stored once.
-        soInstanceManagerFullProperty<T*>* result;
-        lookupObserverListSub(result);
-        m_obsrvrList = result;
-        return m_obsrvrList;
-#else
         m_obsrvrList = findObserverList();
         return m_obsrvrList;
-#endif
 #endif
     }
 
