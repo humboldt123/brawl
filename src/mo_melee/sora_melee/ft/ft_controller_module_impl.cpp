@@ -1,3 +1,4 @@
+#define SO_CONTROLLER_CLATTER_S8 // the signature of soControllerModuleImpl::startClatter in sora_melee
 #include <ac/ac_anim_cmd_impl.h>
 #include <ft/ft_controller_module_impl.h>
 #include <ip/input.h>

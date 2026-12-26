@@ -63,6 +63,9 @@ static_assert(sizeof(ftStatusUniqProcessGimmickSpring) == 0x14, "Class is the wr
 
 class ftStatusUniqProcessGimmickLadder : public ftStatusUniqProcessGimmick {
 public:
+    // HYPOTHESIS: the height over the lower node from which the climbing fighter ignores the ground.
+    static const float s_groundCorrectHeight;
+
     void correctX(soModuleAccesser* moduleAccesser, float x, int interpolate);
     void correctY(soModuleAccesser* moduleAccesser, float upperY, float lowerY, int interpolate);
     void adjustLadderMovement(soModuleAccesser* moduleAccesser, float x, float y);
