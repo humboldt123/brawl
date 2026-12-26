@@ -11385,6 +11385,9 @@ mo_melee/sora_melee/st/st_loader_sand_bag.cpp:
 mo_melee/sora_melee/st/st_loader_stage.cpp:
 	.text       start:0x0023F008 end:0x0023FF58
 	.ctors      start:0x000002C0 end:0x000002C4
+	.rodata     start:0x00003A28 end:0x00003A30
+	.data       start:0x0004D438 end:0x0004D5F8
+	.bss        start:0x00005930 end:0x00005940
 
 mo_melee/sora_melee/st/st_loader_stage_star_fox.cpp:
 	.text       start:0x0023FF58 end:0x00240538
@@ -11616,6 +11619,9 @@ mo_melee/sora_melee/st/st_operator_info_adventure.cpp:
 mo_melee/sora_melee/st/st_operator_defeat_boss.cpp:
 	.text       start:0x0025BE08 end:0x0025CB9C
 	.ctors      start:0x000002F4 end:0x000002F8
+	.rodata     start:0x000041B8 end:0x00004280
+	.data       start:0x00053B00 end:0x00053E58
+	.bss        start:0x00005A18 end:0x00005B58
 
 mo_melee/sora_melee/st/st_operator_uploader.cpp:
 	.text       start:0x0025CB9C end:0x0025CEA4
