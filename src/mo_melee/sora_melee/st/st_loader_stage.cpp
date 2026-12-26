@@ -10,6 +10,7 @@
 #include <if/if_smash_appear.h>
 #include <it/it_gen_archive.h>
 #include <it/it_manager.h>
+#include <ph/ph_Interface.h>
 #include <revolution/CX/CXCompression.h>
 #include <revolution/OS/OSCache.h>
 #include <sr/sr_common.h>
@@ -22,18 +23,10 @@ extern "C" {
 Stage* fn_27_221A24(srStageKind stageKind);
 void fn_8005EA4C(ecMgr* mgr, int resourceId, void* data, u32 size, int unk1, int unk2);
 void fn_8005EB68(ecMgr* mgr, int resourceId);
-void fn_80060B1C(ecMgr* mgr, u32 group, u32 mask);
-void fn_80060BB8(ecMgr* mgr, u32 group, u32 mask);
 }
 
-// MATCH-ONLY: the native code reads the 16-bit stage kind unsigned, not through the signed enum bitfield.
-static inline u32 getStageKind(gmGlobalModeMelee* melee) {
-    return *reinterpret_cast<u16*>(reinterpret_cast<u8*>(&melee->m_meleeInitData) + 0x12);
-}
-
-extern gfModuleManager* lbl_805A0038;
 extern const char* lbl_8042BC18[];
-extern u8* lbl_8049DEC8;
+extern phInterface* lbl_8049DEC8;
 
 static itGenSheetKind g_unkItemSheet0(Stages::srStageKind(0xff), 0);
 static itGenSheetKind g_unkItemSheet1(Stages::srStageKind(0xff), 1);
@@ -95,14 +88,14 @@ void stLoaderStage::buildFileName() {
     static const char* s_levelNames[] = { "1", "2", "3", "4", "5" };
     static const char* s_editNames[] = { "0", "1", "2" };
 
-    m_effectResourceId = getStageKind(m_globalModeMelee) + 0x31;
-    m_stageKind = getStageKind(m_globalModeMelee);
+    m_effectResourceId = m_globalModeMelee->m_meleeInitData.m_stageKind + 0x31;
+    m_stageKind = m_globalModeMelee->m_meleeInitData.m_stageKind;
     m_subStageKind = m_globalModeMelee->m_meleeInitData.m_subStageKind;
     memset(m_fileName, 0, sizeof(m_fileName));
     strcpy(m_fileName, "/STAGE/MELEE/STG");
-    switch (getStageKind(m_globalModeMelee)) {
+    switch (m_globalModeMelee->m_meleeInitData.m_stageKind) {
     case Stages::MetalGear:
-        strcat(m_fileName, lbl_8042BC18[getStageKind(m_globalModeMelee)]);
+        strcat(m_fileName, lbl_8042BC18[m_globalModeMelee->m_meleeInitData.m_stageKind]);
         switch (m_globalModeMelee->m_meleeInitData.m_subStageKind) {
         case 0:
             strcat(m_fileName, "_00");
@@ -119,7 +112,7 @@ void stLoaderStage::buildFileName() {
         }
         break;
     case Stages::Village:
-        strcat(m_fileName, lbl_8042BC18[getStageKind(m_globalModeMelee)]);
+        strcat(m_fileName, lbl_8042BC18[m_globalModeMelee->m_meleeInitData.m_stageKind]);
         switch (m_globalModeMelee->m_meleeInitData.m_subStageKind) {
         case 0:
             strcat(m_fileName, "_00");
@@ -159,7 +152,7 @@ void stLoaderStage::buildFileName() {
         break;
     }
     case Stages::MarioPast:
-        strcat(m_fileName, lbl_8042BC18[getStageKind(m_globalModeMelee)]);
+        strcat(m_fileName, lbl_8042BC18[m_globalModeMelee->m_meleeInitData.m_stageKind]);
         if (m_globalModeMelee->m_meleeInitData.m_subStageKind != 0) {
             strcat(m_fileName, "_01");
         } else {
@@ -186,14 +179,14 @@ void stLoaderStage::buildFileName() {
     case Stages::CharaRoll:
         m_effectResourceId = 0x133;
     default:
-        strcat(m_fileName, lbl_8042BC18[getStageKind(m_globalModeMelee)]);
+        strcat(m_fileName, lbl_8042BC18[m_globalModeMelee->m_meleeInitData.m_stageKind]);
         break;
     }
     strcat(m_fileName, ".PAC");
 }
 
 u32 stLoaderStage::getMemoryBlankSize() {
-    u32 stageKind = getStageKind(m_globalModeMelee);
+    u32 stageKind = m_globalModeMelee->m_meleeInitData.m_stageKind;
     if (stageKind == 0x27) {
         return 0x100000;
     }
@@ -207,9 +200,9 @@ u32 stLoaderStage::getMemoryBlankSize() {
         return 0x100000;
     }
     if (stageKind == Stages::Adventure) {
-        u8 state = g_GameGlobal->m_advData->m_mode;
-        // MATCH-ONLY: the negated conjunction keeps two compares where `state == 3 || state == 4` becomes a range test.
-        if (!(state != 3 && state != 4)) {
+        u8 mode = g_GameGlobal->m_advData->m_mode;
+        // BYTES: the original compares with 3 and with 4; `mode == 3 || mode == 4` compiles to one range test.
+        if (!(mode != 3 && mode != 4)) {
             return 0x2840;
         }
         return 0x400000;
@@ -228,7 +221,7 @@ void stLoaderStage::processBegin() {
     case 0:
         if ((u8)_0x45[2] == 1) {
             m_state = 6;
-        } else if (getStageKind(m_globalModeMelee) != 0) {
+        } else if (m_globalModeMelee->m_meleeInitData.m_stageKind != 0) {
             if (m_commonLoader == nullptr || m_commonLoader->isLoad()) {
                 m_state = 1;
             }
@@ -244,8 +237,8 @@ void stLoaderStage::processBegin() {
             }
             break;
         }
-        if (unk99 == 1 && getStageKind(m_globalModeMelee) != Stages::Result &&
-            getStageKind(m_globalModeMelee) != Stages::Config)
+        if (unk99 == 1 && m_globalModeMelee->m_meleeInitData.m_stageKind != Stages::Result &&
+            m_globalModeMelee->m_meleeInitData.m_stageKind != Stages::Config)
         {
             if ((u8)_0x45[2] == 1) {
                 m_state = 6;
@@ -259,18 +252,18 @@ void stLoaderStage::processBegin() {
             m_archive = new (Heaps::StageResource) gfArchive;
         }
         if (unk98 == 0) {
-            m_moduleName = moGetStageModuleName((srStageKind)getStageKind(m_globalModeMelee));
+            m_moduleName = moGetStageModuleName((srStageKind)m_globalModeMelee->m_meleeInitData.m_stageKind);
             if (m_moduleName) {
                 gfModuleManager::LoadRequestResult result;
-                lbl_805A0038->setTempolaryLoadHeap(Heaps::StageResource);
-                gfModuleManager::loadModuleRequest(&result, lbl_805A0038, m_moduleName, (Heaps::HeapType)0x33, true, false);
-                lbl_805A0038->setTempolaryLoadHeap(Heaps::StageResource);
+                g_gfModuleManager->setTempolaryLoadHeap(Heaps::StageResource);
+                gfModuleManager::loadModuleRequest(&result, g_gfModuleManager, m_moduleName, (Heaps::HeapType)0x33, true, false);
+                g_gfModuleManager->setTempolaryLoadHeap(Heaps::StageResource);
             }
         }
         m_state = 7;
         break;
     case 7: {
-        if (m_moduleName && unk98 == 0 && !lbl_805A0038->isLoaded(m_moduleName)) {
+        if (m_moduleName && unk98 == 0 && !g_gfModuleManager->isLoaded(m_moduleName)) {
             break;
         }
         int fileSize = gfFileIO::getFileSize(m_fileName);
@@ -337,7 +330,7 @@ void stLoaderStage::processBegin() {
         break;
     case 5:
         if (m_moduleName) {
-            lbl_805A0038->destroy(m_moduleName);
+            g_gfModuleManager->destroy(m_moduleName);
         }
         fn_8005EB68(g_ecMgr, m_effectResourceId);
         if (m_archive) {
@@ -374,7 +367,7 @@ void stLoaderStage::entryEntity() {
     if (isEntity() != true && m_stage == nullptr) {
         g_GameGlobal->m_stageData->m_motionRatio = 1.0f;
         g_GameGlobal->m_stageData->m_motionSubRatio = 1.0f;
-        m_stage = fn_27_221A24((srStageKind)getStageKind(m_globalModeMelee));
+        m_stage = fn_27_221A24((srStageKind)m_globalModeMelee->m_meleeInitData.m_stageKind);
         if (m_commonLoader) {
             static_cast<stCommonGimmick*>(m_stage)->m_commonFileData = m_commonLoader->m_secondaryArchive;
         }
@@ -386,10 +379,10 @@ void stLoaderStage::entryEntity() {
         m_stage->unk198 = false;
         stLoader::entryEntity();
         if (lbl_8049DEC8) {
-            lbl_8049DEC8[0x5C] = true;
+            lbl_8049DEC8->m_worldFlag = true;
         }
         itGenSheetKind sheet((srStageKind)0xFF, 0);
-        u32 stageKind = getStageKind(m_globalModeMelee);
+        u32 stageKind = m_globalModeMelee->m_meleeInitData.m_stageKind;
         if (stageKind != Stages::Adventure) {
             sheet = itGenSheetKind((srStageKind)stageKind, 0);
         } else {
@@ -420,7 +413,7 @@ void stLoaderStage::removeEntity() {
         g_GameGlobal->m_stageData->m_motionRatio = 1.0f;
         g_GameGlobal->m_stageData->m_motionSubRatio = 1.0f;
         if (lbl_8049DEC8) {
-            lbl_8049DEC8[0x5C] = false;
+            lbl_8049DEC8->m_worldFlag = false;
         }
     }
 }
@@ -428,17 +421,16 @@ void stLoaderStage::removeEntity() {
 void stLoaderStage::enablePause() {
     if (m_stage) {
         static_cast<stCommonGimmick*>(m_stage)->setPause(true);
-        // HYPOTHESIS: bit 1 of the scene-root byte at 0x464 pauses scene animation.
-        reinterpret_cast<u8*>(g_gfSceneRoot)[0x464] |= 2;
-        fn_80060B1C(g_ecMgr, 0x2000000, 0xFF000000);
+        g_gfSceneRoot->m_skipAnim = true;
+        g_ecMgr->pauseEffectGroup(0x2000000, 0xFF000000);
     }
 }
 
 void stLoaderStage::disablePause() {
     if (m_stage) {
         static_cast<stCommonGimmick*>(m_stage)->setPause(false);
-        reinterpret_cast<u8*>(g_gfSceneRoot)[0x464] &= ~2;
-        fn_80060BB8(g_ecMgr, 0x2000000, 0xFF000000);
+        g_gfSceneRoot->m_skipAnim = false;
+        g_ecMgr->playEffectGroup(0x2000000, 0xFF000000);
     }
 }
 
@@ -447,7 +439,7 @@ Stage* stLoaderStage::getStage() {
 }
 
 bool stLoaderStage::isRemove() {
-    if ((u8)_0x45[2] == 1 || m_stageKind != getStageKind(m_globalModeMelee) ||
+    if ((u8)_0x45[2] == 1 || m_stageKind != m_globalModeMelee->m_meleeInitData.m_stageKind ||
         m_subStageKind != m_globalModeMelee->m_meleeInitData.m_subStageKind)
     {
         return true;
@@ -456,7 +448,7 @@ bool stLoaderStage::isRemove() {
 }
 
 bool stLoaderStage::isLoad() {
-    if (m_stageKind != getStageKind(m_globalModeMelee) ||
+    if (m_stageKind != m_globalModeMelee->m_meleeInitData.m_stageKind ||
         m_subStageKind != m_globalModeMelee->m_meleeInitData.m_subStageKind)
     {
         return false;

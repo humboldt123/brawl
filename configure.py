@@ -3092,7 +3092,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/st/st_melee.cpp"),
             Object(Matching, "mo_melee/sora_melee/st/st_loader_manager.cpp"),
             Object(Matching, "mo_melee/sora_melee/st/st_loader_sand_bag.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/st/st_loader_stage.cpp"),
+            Object(Matching, "mo_melee/sora_melee/st/st_loader_stage.cpp"),
             Object(Matching, "mo_melee/sora_melee/st/st_loader_stage_star_fox.cpp"),
             Object(Matching, "mo_melee/sora_melee/st/st_loader_stage_adventure.cpp"),
             Object(Matching, "mo_melee/sora_melee/st/st_loader_info.cpp"),
