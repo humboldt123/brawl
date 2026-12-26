@@ -5,20 +5,19 @@
 #include <mu/mu_resource_loader.h>
 #include <st/loader/st_loader_info_adventure.h>
 #include <st/loader/st_loader_sand_bag.h>
+#include <st/loader/st_loader_stage_adventure_common.h>
 #include <types.h>
 #include <if/if_adv_gauge.h>
 
-// HYPOTHESIS: IfAdvMngr members (main.dol), the scene module's scResourceLoader read/isLoaded (sora_scene) and
-// stLoaderStageAdventureCommon::getAdvRadarRes (sora_melee 0x23B44C, map); their names belong to other units, so
-// they stay stand-ins here.
+// HYPOTHESIS: IfAdvMngr members (main.dol) and the scene module's scResourceLoader read/isLoaded (sora_scene); their
+// names belong to other units, so they stay stand-ins here.
 extern "C" {
 void fn_80106A5C(IfAdvMngr* mngr, gfArchive* archive);
 bool fn_80106E40(IfAdvMngr* mngr);
-void fn_80106A64(IfAdvMngr* mngr, void* res1, void* res2, void* res3, void* res4);
+void fn_80106A64(IfAdvMngr* mngr, void* radarData, int radarSize, void* radarModel, int radarModelSize);
 void fn_80106D10(IfAdvMngr* mngr);
 void fn_80106E48(IfAdvMngr* mngr);
 void fn_1_3C68(scResourceLoader* loader, int heap, const char* path, gfArchive* archive, int size);
-void fn_27_23B44C(stLoader* loader, void** res1, void** res2, void** res3, void** res4);
 }
 
 // HYPOTHESIS: the IfAdvMngr fields this loader touches; the shared header leaves the class empty.
@@ -78,14 +77,15 @@ void stLoaderInfoAdventure::processBegin() {
                         break;
                     }
                     if (m_commonLoader != NULL) {
-                        void* res1;
-                        void* res2;
-                        void* res3;
-                        void* res4;
-                        fn_27_23B44C(m_commonLoader, &res1, &res2, &res3, &res4);
-                        fn_80106A64(g_IfAdvMngr, res1, res2, res3, res4);
+                        void* radarData;
+                        int radarSize;
+                        void* radarModel;
+                        int radarModelSize;
+                        static_cast<stLoaderStageAdventureCommon*>(m_commonLoader)
+                            ->getAdvRadarRes(&radarData, &radarSize, &radarModel, &radarModelSize);
+                        fn_80106A64(g_IfAdvMngr, radarData, radarSize, radarModel, radarModelSize);
                     } else {
-                        fn_80106A64(g_IfAdvMngr, NULL, NULL, NULL, NULL);
+                        fn_80106A64(g_IfAdvMngr, NULL, 0, NULL, 0);
                     }
                     m_state = 3;
                 } else {

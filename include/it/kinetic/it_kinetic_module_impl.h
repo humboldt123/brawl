@@ -110,6 +110,7 @@ public:
 #ifdef IT_CUSTOMIZER_BOOL_HOOKS
     friend class BaseItem; // HYPOTHESIS: BaseItem::reset stores the kinetic flags itself
 #endif
+    friend class itGeneralTermDisideModuleImpl; // the item terms read the AI move energy speed
 
 public:
 #ifdef IT_KINETIC_MODULE_IMPL_FULL

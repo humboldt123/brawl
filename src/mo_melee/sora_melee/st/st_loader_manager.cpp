@@ -8,6 +8,7 @@
 #include <st/loader/st_loader_stage_se.h>
 #include <st/loader/st_loader_info.h>
 #include <st/loader/st_loader_stage_adventure.h>
+#include <st/loader/st_loader_stage_adventure_common.h>
 #include <st/loader/st_loader_info_wifi.h>
 #include <st/loader/st_loader_info_adventure.h>
 #include <st/loader/st_loader_local_adventure.h>
@@ -50,9 +51,6 @@ static stLoaderKindInfo sLoaderKinds[21] = {
     {0x40, 11, "stLoaderInfoStageEdit"},
 };
 
-// HYPOTHESIS: the loader class whose constructor sits at 0x23AC74 (a stLoaderStage subclass of size 0xE4).
-extern "C" stLoader* fn_27_23AC74(void* self);
-
 // TODO: clean up - the kind numbers are bare; name the loader kinds (players 0..6, then stage, star fox, SE, info, ...).
 stLoader* stLoaderManager::createLoader(u32 kind, const u32* request) {
     switch (kind) {
@@ -82,13 +80,8 @@ stLoader* stLoaderManager::createLoader(u32 kind, const u32* request) {
         return new (Heaps::System) stLoaderInfo;
     case 12:
         return new (Heaps::System) stLoaderSandBag(2);
-    case 13: {
-        stLoader* loader = static_cast<stLoader*>(operator new(0xE4, Heaps::System));
-        if (loader != NULL) {
-            loader = fn_27_23AC74(loader);
-        }
-        return loader;
-    }
+    case 13:
+        return new (Heaps::System) stLoaderStageAdventureCommon;
     case 14:
         return new (Heaps::System) stLoaderStageAdventure;
     case 15:

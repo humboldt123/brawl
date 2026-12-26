@@ -2,7 +2,7 @@
 
 // The switch decide module of the enemies (mo_enemy/sora_enemy/switch/em_switch_decide_module_impl.cpp). The anim cmd
 // scripts and the AI ask it which branch of a "switch" to take: decideSwitch gets the kind of the question (1000 - 1055
-// are the enemy ones, 10000 and up the common ones of soSwitchDecideModuleImpl, sora_melee fn_27_7B610) and the
+// are the enemy ones, 10000 and up the common ones of soSwitchDecideModuleImpl) and the
 // arguments of the question, and returns the branch (-1: none).
 // The module has no state: Enemy builds its module accesser with the one global instance (getInstance).
 
@@ -28,7 +28,15 @@ public:
 #endif
 };
 
-class soSwitchDecideModuleImpl : public soSwitchDecideModule { };
+// The common switch decide module (sora_melee so_switch_decide_module_impl.cpp): the derived modules hand it the kinds
+// they do not know.
+class soSwitchDecideModuleImpl : public soSwitchDecideModule {
+public:
+    virtual int decideSwitch(int kind, soArrayContractibleTable<const acCmdArgConv>* args, soModuleAccesser* acc);
+#ifdef SO_SWITCH_DECIDE_MODULE_IMPL_UNIT
+    virtual ~soSwitchDecideModuleImpl();
+#endif
+};
 
 class emSwitchDecideModuleImpl : public soSwitchDecideModuleImpl {
 public:

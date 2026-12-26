@@ -15,6 +15,9 @@ public:
 #endif
 #ifdef SO_ITEM_SEARCH_INLINE_DTORS
     virtual ~soItemSearch() __attribute__((never_inline)) { }
+#elif defined(SO_ITEM_SEARCH_IMPL_UNIT)
+    // BYTES: soItemSearchImpl's own destructor expands this one in place.
+    virtual ~soItemSearch() { }
 #else
     virtual ~soItemSearch();
 #endif

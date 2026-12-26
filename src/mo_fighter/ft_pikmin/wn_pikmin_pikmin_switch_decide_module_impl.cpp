@@ -9,10 +9,6 @@ extern "C" {
 
 } // extern "C"
 
-// soSwitchDecideModuleImpl::decideSwitch (the map name); src/mo_enemy/sora_enemy/switch/em_switch_decide_module_impl.cpp calls it by this stand-in name.
-extern "C" int fn_27_7B610(soSwitchDecideModule* module, int kind, soArrayContractibleTable<const acCmdArgConv>* args,
-                           soModuleAccesser* acc);
-
 int wnPikminPikminSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<const acCmdArgConv>* args,
                                                     soModuleAccesser* acc) {
     switch (kind) {
@@ -30,7 +26,7 @@ int wnPikminPikminSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContract
         return selectedMotion - motionKind;
     }
     default:
-        return fn_27_7B610(this, kind, args, acc);
+        return soSwitchDecideModuleImpl::decideSwitch(kind, args, acc);
     }
 }
 

@@ -19440,6 +19440,9 @@ CC008000:WGPIPE
 27,1,7B560:setButtonTrigger__18soGeneralTermCacheFUlb
 27,1,7B5B0:__ct__18soGeneralTermCacheFv
 27,1,7B5D0:__dt__18soGeneralTermCacheFv
+27,1,7B610:decideSwitch__24soSwitchDecideModuleImplFiP41soArrayContractibleTable<C12acCmdArgConv>P16soModuleAccesser
+27,1,7B808:__dt__24soSwitchDecideModuleImplFv
+27,1,7B848:__sinit_\so_switch_decide_module_impl_cpp
 27,1,7B884:getLandingId__22soSoundIdExchangerNullFiP16soModuleAccesser
 27,1,7B88C:getStepId__22soSoundIdExchangerNullFiP16soModuleAccesser
 27,1,7B894:getId__22soSoundIdExchangerNullF5SndIDP16soModuleAccesser
@@ -22441,6 +22444,7 @@ CC008000:WGPIPE
 27,1,8EEF4:getObserverCapacity__23soEventManageModuleImplFUl
 27,1,8EF88:getObserverSize__23soEventManageModuleImplFUl
 27,1,8F064:getInstance__13soEventSystemFv
+27,1,8F148:__dt__13soEventSystemFv
 27,1,8F1BC:getManager__13soEventSystemFl
 27,1,8F9F0:isEmpty__41soInstanceManagerFixed<P14soEventManager>CFv
 27,1,8FA24:searchIndexSub__130soInstanceManagerFixedSimple<P14soEventManager,33soInstanceUnit<P14soEventManager>,44soArray<33soInstanceUnit<P14soEventManager>>>CFlll
@@ -23299,8 +23303,13 @@ CC008000:WGPIPE
 27,1,BE4E8:getPickableItemSize__22soItemManageModuleImplFv
 27,1,BE4F0:isSuccessPickupItem__22soItemManageModuleImplFv
 27,1,BE4F8:__sinit_\so_item_manage_module_impl_cpp
+27,1,BE550:search__16soItemSearchImplFPiUlP16soModuleAccesser
+27,1,BE6C8:__dt__16soItemSearchImplFv
+27,1,BE708:__sinit_\so_item_search_impl_cpp
 27,1,BE760:check__24soItemPickTransactorImplFP12soItemSearchP10soItemInfoP16soModuleAccesser
 27,1,BE864:pickup__24soItemPickTransactorImplFP12soItemSearchP16soModuleAccesserUcUlUlUl
+27,1,BEA48:__dt__24soItemPickTransactorImplFv
+27,1,BEA88:__sinit_\so_item_pick_transactor_impl_cpp
 27,1,BEB00:checkClearSpeed__23soKineticTransactHelperFP15soKineticEnergy
 27,1,BEB3C:getRandomMotionKind__14soParamUtilityFPCvi
 27,1,BEBB4:__ct__22soColorBlendModuleImplFP16soModuleAccesserii
@@ -28051,6 +28060,9 @@ CC008000:WGPIPE
 27,1,1523F8:checkDownDamage__22ftDamageTransactorImplFffP16soModuleAccesser
 27,1,152488:__dt__22ftDamageTransactorImplFv
 27,1,1524C8:__sinit_\ft_damage_transactor_impl_cpp
+27,1,1524F0:checkEstablishSub__29ftGeneralTermDisideModuleImplFiP13soGeneralTermP16soModuleAccesserPUlP18soGeneralTermCache
+27,1,153E18:__dt__29ftGeneralTermDisideModuleImplFv
+27,1,153E58:__sinit_\ft_general_term_decide_module_impl_cpp
 27,1,153E94:decideSwitch__24ftSwitchDecideModuleImplFiP41soArrayContractibleTable<C12acCmdArgConv>P16soModuleAccesser
 27,1,15400C:__dt__24ftSwitchDecideModuleImplFv
 27,1,15404C:__sinit_\ft_switch_decide_module_impl_cpp
@@ -33189,6 +33201,7 @@ CC008000:WGPIPE
 27,1,1D7210:__dt__21ftLogAttackInfoModuleFv
 27,1,1D727C:addAttackInfo__21ftLogAttackInfoModuleFRC15soLogAttackInfo
 27,1,1D72F4:getAttackInfo__21ftLogAttackInfoModuleFUl
+27,1,1D78CC:binarySearchSub<15soLogAttackInfo,Q214soArrayUtility26Compare<15soLogAttackInfo>>__14soArrayUtilityFRC15soLogAttackInfoRC31soArrayFixed<15soLogAttackInfo>Q214soArrayUtility26Compare<15soLogAttackInfo>ll_l
 27,1,1D7D98:__dt__35soArrayVector<15soLogAttackInfo,10>Fv
 27,1,1D7E00:isFull__35soArrayVector<15soLogAttackInfo,10>CFv
 27,1,1D7E0C:size__35soArrayVector<15soLogAttackInfo,10>CFv
@@ -34383,6 +34396,15 @@ CC008000:WGPIPE
 27,1,23AC3C:setLockRequested__8stLoaderFv
 27,1,23AC48:requestOnce__8stLoaderFv
 27,1,23AC6C:setGlobalModeMelee__8stLoaderFP17gmGlobalModeMelee
+27,1,23AC74:__ct__28stLoaderStageAdventureCommonFv
+27,1,23ACD8:__dt__28stLoaderStageAdventureCommonFv
+27,1,23AE0C:buildFileName__28stLoaderStageAdventureCommonFv
+27,1,23AE1C:processBegin__28stLoaderStageAdventureCommonFv
+27,1,23B074:updateStepId__28stLoaderStageAdventureCommonFv
+27,1,23B3BC:loadJumpTable__28stLoaderStageAdventureCommonFv
+27,1,23B448:isLoad__28stLoaderStageAdventureCommonFv
+27,1,23B44C:getAdvRadarRes__28stLoaderStageAdventureCommonFPPvPiPPvPi
+27,1,23B4E0:__sinit_\st_loader_common_adventure_cpp
 27,1,23B4F4:__ct__14stLoaderPlayerFUl
 27,1,23B580:__dt__14stLoaderPlayerFv
 27,1,23B5D8:getWatchPlayerInitData__14stLoaderPlayerFv
@@ -36934,6 +36956,10 @@ CC008000:WGPIPE
 27,1,2BCCD0:getTexFile__19soResourceModuleRefFUsUl
 27,1,2BCDD0:getArchiveId__24itResourceIdAccesserImplCFv
 27,1,2BCDD8:getItKind__24itResourceIdAccesserImplCFv
+27,1,2BCE1C:getInstance__29itGeneralTermDisideModuleImplFv
+27,1,2BCE28:__dt__29itGeneralTermDisideModuleImplFv
+27,1,2BCE68:checkEstablishSub__29itGeneralTermDisideModuleImplFiP13soGeneralTermP16soModuleAccesserPUlP18soGeneralTermCache
+27,1,2BDF04:__sinit_\it_general_term_decide_module_impl_cpp
 27,1,2BDF4C:__dt__24itSwitchDecideModuleImplFv
 27,1,2BDF8C:decideSwitch__24itSwitchDecideModuleImplFiP41soArrayContractibleTable<C12acCmdArgConv>P16soModuleAccesser
 27,1,2BDFA8:__sinit_\it_switch_decide_module_impl_cpp
@@ -38255,7 +38281,10 @@ CC008000:WGPIPE
 27,1,345C28:activeArticle__16ftPopoTransactorFP9soArticleP16soModuleAccesser
 27,1,346000:activeArticle1__16ftPopoTransactorFP13wnPopoIceShotP16soModuleAccesserUl
 27,1,346200:shootArticle__16ftPopoTransactorFP9soArticleP16soModuleAccesser
-27,1,346284:changeKinetic__23ftPopoKineticTransactorFP16soModuleAccesserPv
+27,1,346284:changeKinetic__23ftPopoKineticTransactorFiPvP16soModuleAccesser
+27,1,347094:changeKineticSub__23ftPopoKineticTransactorFPbPvPC5Vec2fP16soModuleAccesser
+27,1,34726C:changeKineticSub1__23ftPopoKineticTransactorFPbPvP5Vec2fP16soModuleAccesser
+27,1,34765C:changeKineticSub2__23ftPopoKineticTransactorFPbPvP5Vec2fP16soModuleAccesser
 27,1,348538:__ct__13wnPopoIceShotFlRC18wnArticleBuildInfoPC17wnPopoIceShotData
 27,1,3488F4:__dt__57wnWeaponBuilder<38wnPopoIceShotModuleAccesserBuildConfig>Fv
 27,1,348BF4:__dt__391soKineticModuleBuilder<364soKineticModuleBuildConfig<26soKineticModuleGenericImpl,304soKineticMediatorImpl<136soTypeList<100soInstancePoolInfo<21soKineticEnergyNormal,1,21soKineticEnergyHolder,28soKineticEnergyInitInfo<0,1>>,18soTypeListNullType>,138soKineticTransactorInfo<30wnPopoIceShotKineticTransactor,30wnPopoIceShotKineticTransactor,19wnKineticTransactor,23soKineticTransactHelper>>>>Fv
@@ -40850,6 +40879,8 @@ CC008000:WGPIPE
 27,5,2D880:__vt__20ftDamageEffectorImpl
 27,5,2D8F0:__RTTI__20ftDamageEffectorImpl
 27,5,2DA18:__RTTI__22ftDamageTransactorImpl
+27,5,2DA78:__vt__29ftGeneralTermDisideModuleImpl
+27,5,2DAD0:__RTTI__29ftGeneralTermDisideModuleImpl
 27,5,2DAD8:__vt__24ftSwitchDecideModuleImpl
 27,5,2DB28:__RTTI__24ftSwitchDecideModuleImpl
 27,5,2DB30:__vt__16ftStopModuleImpl
@@ -41707,6 +41738,8 @@ CC008000:WGPIPE
 27,5,796F8:__RTTI__24itKineticEnergyInterface
 27,5,7A048:__RTTI__24itResourceIdAccesserImpl
 27,5,7A0C0:__RTTI__20itResourceModuleImpl
+27,5,7A1D8:__vt__29itGeneralTermDisideModuleImpl
+27,5,7A230:__RTTI__29itGeneralTermDisideModuleImpl
 27,5,7A238:__vt__24itSwitchDecideModuleImpl
 27,5,7A288:__RTTI__24itSwitchDecideModuleImpl
 27,5,7A290:__vt__22itKineticEnergyGravity
