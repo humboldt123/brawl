@@ -1833,7 +1833,7 @@ config.libs = [
             Object(Matching, "mo_fighter/ft_dedede/wn_dedede_star.cpp"),
             Object(Matching, "mo_fighter/ft_dedede/wn_dedede_follower_kinetic_transactor.cpp"),
             Object(Matching, "mo_fighter/ft_dedede/wn_dedede_follower_param_accesser.cpp"),
-            Object(NonMatching, "mo_fighter/ft_dedede/wn_dedede_jethammer.cpp"),
+            Object(Matching, "mo_fighter/ft_dedede/wn_dedede_jethammer.cpp"),
             Object(Matching, "mo_fighter/ft_dedede/wn_dedede_waddledoo_beam.cpp"),
             Object(Matching, "mo_fighter/ft_dedede/wn_dedede_jethammer_status_uniq_process.cpp"),
             Object(Matching, "mo_fighter/ft_dedede/wn_dedede_follower.cpp"),
