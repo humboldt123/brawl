@@ -30,7 +30,11 @@ public:
         wnExtendParamAccesser<3999, 1, 23999, 0, 0, 0>(69) {
         m_floats[0] = &param->unk0;
     }
+#ifdef WN_ARTICLE_BUILDER_DTOR_OWNER
+    virtual ~wnSheikNeedleHaveParamAccesser(); // BYTES: the unit defines it after the module builders' destructors
+#else
     virtual ~wnSheikNeedleHaveParamAccesser() { }
+#endif
 };
 static_assert(sizeof(wnSheikNeedleHaveParamAccesser) == 0x2C, "Sheik held needle parameter accesser extent");
 
