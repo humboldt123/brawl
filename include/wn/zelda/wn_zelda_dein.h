@@ -6,6 +6,7 @@
 #include <wn/wn_weapon_builder.h>
 #include <wn/wn_extend_param_accesser.h>
 #include <wn/wn_article_manage_module.h>
+#include <wn/wn_article_mediator_empty.h>
 #include <wn/wn_article_pool.h>
 #include <so/controller/so_controller_module_link_ref.h>
 
@@ -13,23 +14,8 @@ WN_STATUS_PROC_VECTOR_ARG_CTOR(2);
 FT_DOL_ARRAY_VECTOR(soArticle*, 2);
 WN_ARTICLE_EVENT_OBSERVER_VECTOR(2);
 
-// The mediator of the articles Din's Fire hands out. HYPOTHESIS: it owns no pool of its own (the articles are built by the
-// fighter), only the auto recycle flag.
-class wnZeldaDeinMediator : public soArticleMediator {
-    u8 unk8;
-    u8 m_autoRecycle;
-public:
-    wnZeldaDeinMediator(soModuleAccesser* acc) : soArticleMediator(acc), m_autoRecycle(false) { }
-    virtual ~wnZeldaDeinMediator() { } // the article unit expands it into its builder holder; no out-of-line definition exists in src
-    virtual soArticle* generate(s32 articleId, soModuleAccesser* acc);
-    virtual bool shoot(soModuleAccesser* acc, soArticle* article);
-    virtual s32 getMediateNum();
-    virtual void setAutoRecycle(bool enabled);
-    virtual void deactivate();
-    virtual s32 getGenerateMaxNum(s32 articleId);
-    virtual s32 getActiveNum(soModuleAccesser* acc, s32 articleId);
-    virtual bool isGeneratable(soModuleAccesser* acc, s32 articleId);
-};
+// Din's Fire hands out no articles of its own (Zelda builds the fires it leaves behind).
+typedef soArticleMediatorImpl<soTypeListNullType, soTypeListNullType, soKindInfoGeneric<2, 41>, soTypeListNullType> wnZeldaDeinMediator;
 typedef wnArticleManageModuleBuilder<wnZeldaDeinMediator, 2> wnZeldaDeinArticleManageModuleBuilder;
 
 // The parameter block of the article: twelve floats (ids 4000..). HYPOTHESIS: meaning of the parameters (see the view header
@@ -102,5 +88,6 @@ public:
     wnZeldaDein(s32 articleId, const wnArticleBuildInfo& info, const wnZeldaDeinData* data);
     virtual ~wnZeldaDein() { }
     void activate(int founderTaskId, int team, float lr, const Vec3f* position);
+    virtual bool reflect();
 };
 static_assert(sizeof(wnZeldaDein) == 0x20D8, "Zelda Din's Fire extent");
