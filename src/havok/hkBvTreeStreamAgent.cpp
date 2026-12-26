@@ -198,21 +198,6 @@ void hkBvTreeStreamAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b,
 }
 #pragma pop
 
-// The linear cast with the bodies swapped: the path is negated and each collector is wrapped in one that turns
-// the points back.
-void hkSymmetricAgent_19hkBvTreeStreamAgent_::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    const hkLinearCastCollisionInput& input = c;
-    hkLinearCastCollisionInput flippedInput = input;
-    flippedInput.m_path.setNeg4(input.m_path);
-    hkSymmetricAgentFlipCastCollector flipped(input.m_path, target);
-    if (d != 0) {
-        hkSymmetricAgentFlipCastCollector flippedStart(input.m_path, d);
-        hkBvTreeStreamAgent::linearCast(b, a, flippedInput, &flipped, &flippedStart);
-    } else {
-        hkBvTreeStreamAgent::linearCast(b, a, flippedInput, &flipped, 0);
-    }
-}
-
 // BYTES: the symmetric linear cast calls this forwarder; without the pragma it is inlined there.
 #pragma push
 #pragma auto_inline off
@@ -245,7 +230,7 @@ hkBvTreeStreamAgent::hkBvTreeStreamAgent(const hkCdBody& bodyA, const hkCdBody& 
 
 hkBvTreeStreamAgent* hkBvTreeStreamAgent::createBvTreeShapeAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                                  hkCollisionInput& input, hkContactMgr* contactMgr) {
-    return new hkSymmetricAgent_19hkBvTreeStreamAgent_(bodyB, bodyA, input, contactMgr);
+    return new hkSymmetricAgent<hkBvTreeStreamAgent>(bodyB, bodyA, input, contactMgr);
 }
 
 hkBvTreeStreamAgent* hkBvTreeStreamAgent::createShapeBvAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
@@ -314,39 +299,14 @@ void hkBvTreeStreamAgent::registerMultiRayAgent(void* dispatcher) {
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&regBA, HK_SHAPE_MULTI_RAY, HK_SHAPE_BV_TREE);
 }
 
-// Symmetric wrapper of hkBvTreeStreamAgent (map name hkSymmetricAgentLinearCast_19hkBvTreeStreamAgent___
-// updateShapeCollectionFilter): swap the bodies and forward to the plain agent.
-template <class T>
-void hkSymmetricAgentLinearCast<T>::updateShapeCollectionFilter(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c) {
-    T::updateShapeCollectionFilter(b, a, c);
-}
-
-template void hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>::updateShapeCollectionFilter(const hkCdBody&, const hkCdBody&, hkCollisionInput&);
-template void hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>::processCollision(const hkCdBody&, const hkCdBody&, hkProcessCollisionInput&, void*);
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipBodyCollector wrapped(target);
-    T::getPenetrations(b, a, c, &wrapped);
-}
-
-template <class T>
-void hkSymmetricAgentLinearCast<T>::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    hkSymmetricAgentFlipCollector wrapped(target);
-    T::getClosestPoints(b, a, c, &wrapped);
-}
-
-template void hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>::getPenetrations(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-template void hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>::getClosestPoints(const hkCdBody&, const hkCdBody&, hkCollisionInput&, void*);
-
 // Registers the stream agent for MOPP x convex pairs in both orders (the MOPP agent's queries) and the MOPP agent for
 // MOPP x MOPP pairs.
 void hkMoppBvTreeStreamAgent::registerAgent(void* dispatcher) {
     hkAgentFuncs moppConvex;
     moppConvex.create = (hkAgentFunc)&hkBvTreeStreamAgent::createBvTreeShapeAgent;
-    moppConvex.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast_11hkMoppAgent::staticGetPenetrations;
-    moppConvex.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast_11hkMoppAgent::staticGetClosestPoints;
-    moppConvex.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast_11hkMoppAgent::staticLinearCast;
+    moppConvex.staticGetPenetrations = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMoppAgent>::staticGetPenetrations;
+    moppConvex.staticGetClosestPoints = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMoppAgent>::staticGetClosestPoints;
+    moppConvex.staticLinearCast = (hkAgentFunc)hkSymmetricAgentLinearCast<hkMoppAgent>::staticLinearCast;
     moppConvex.symmetricA = true;
     moppConvex.symmetricB = true;
     ((hkCollisionDispatcher*)dispatcher)->registerCollisionAgent(&moppConvex, HK_SHAPE_MOPP, HK_SHAPE_CONVEX);

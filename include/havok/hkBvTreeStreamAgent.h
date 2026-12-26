@@ -48,16 +48,6 @@ struct hkBvTreeStreamAgent : hkCollisionAgent {
     void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* d, void* e);
 };
 
-// hkSymmetricAgent<hkBvTreeStreamAgent> (map name; created by createBvTreeShapeAgent): the agent with the bodies
-// swapped, over hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>. Its deleting destructor tests `this` once per level.
-struct hkSymmetricAgent_19hkBvTreeStreamAgent_ : hkSymmetricAgentLinearCast<hkBvTreeStreamAgent> {
-    hkSymmetricAgent_19hkBvTreeStreamAgent_(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                            hkContactMgr* contactMgr)
-        : hkSymmetricAgentLinearCast<hkBvTreeStreamAgent>(bodyA, bodyB, input, contactMgr) {}
-    virtual ~hkSymmetricAgent_19hkBvTreeStreamAgent_() {}
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-};
-
 // The stream agent registered for MOPP shapes (map name hkMoppBvTreeStreamAgent; its only function is in
 // hkBvTreeStreamAgent.o).
 struct hkMoppBvTreeStreamAgent : hkBvTreeStreamAgent {

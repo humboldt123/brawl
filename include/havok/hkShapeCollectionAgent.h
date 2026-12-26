@@ -46,14 +46,3 @@ struct hkShapeCollectionAgent : hkCollisionAgent {
     static void staticLinearCast(const hkCdBody& bodyA, const hkCdBody& bodyB, hkLinearCastCollisionInput& input,
                                  void* target, void* d);
 };
-
-
-
-// HYPOTHESIS: agent variant created by createListBAgent. Its vtable (lbl_80486F38) is not identified
-// yet; the class adds no members and only replaces the vtable after the base constructor.
-struct hkShapeCollectionAgentVariant : hkShapeCollectionAgent {
-    hkShapeCollectionAgentVariant(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
-                                  hkContactMgr* mgr)
-        : hkShapeCollectionAgent(bodyA, bodyB, input, mgr) {}
-    virtual void linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d);
-};
