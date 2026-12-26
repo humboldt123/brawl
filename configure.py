@@ -2552,7 +2552,7 @@ config.libs = [
         "cflags": cflags_fighter,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_fighter/ft_zelda/wn_zelda_dein.cpp"),
+            Object(Matching, "mo_fighter/ft_zelda/wn_zelda_dein.cpp"),
             Object(Matching, "mo_fighter/ft_zelda/wn_zelda_dein_status_uniq_process_move.cpp"),
             Object(Matching, "mo_fighter/ft_zelda/wn_zelda_dein_status_uniq_process_tame.cpp"),
             Object(Matching, "mo_fighter/ft_zelda/wn_zelda_dein_s.cpp"),
