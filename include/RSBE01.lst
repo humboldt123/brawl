@@ -33270,6 +33270,7 @@ CC008000:WGPIPE
 27,1,1E1A6C:__ct__80soPhysicsModuleBuilder<54soPhysicsModuleBuildConfigCap<0,19soPhysicsModuleImpl>>FP16soModuleAccesserPv
 27,1,1E1B14:activate__8wnSimpleFllPC12wnSimpleDatabbRC5Vec3flllbbllbllb
 27,1,1E1DFC:deactivate__8wnSimpleFb
+27,1,1E1E84:reset__10soTeamImplFv
 27,1,1E1E88:set2nd__10soTeamImplFi
 27,1,1E1E90:get2nd__10soTeamImplCFv
 27,1,1E1E98:setIndirectNo__10soTeamImplFi
@@ -37036,7 +37037,6 @@ CC008000:WGPIPE
 27,1,2DA370:__ct__52soCatchModuleBuilder<28soCatchModuleBuildConfigNull>FP16soModuleAccesser
 27,1,2DA370:changeKinetic__21soKineticMediatorNullFiP16soModuleAccesser
 27,1,2DA374:__ct__56soCaptureModuleBuilder<30soCaptureModuleBuildConfigNull>FP16soModuleAccesser
-27,1,2DA374:reset__10soTeamImplFv
 27,1,2DA378:__ct__50soStopModuleBuilder<27soStopModuleBuildConfigNull>FP16soModuleAccesser
 27,1,2DA37C:__ct__50soTurnModuleBuilder<27soTurnModuleBuildConfigNull>FP16soModuleAccesser
 27,1,2DA380:__ct__62soVisibilityModuleBuilder<33soVisibilityModuleBuildConfigNull>FP16soModuleAccesserP16soVisibilityData

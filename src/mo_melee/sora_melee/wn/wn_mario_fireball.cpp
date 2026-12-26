@@ -10,6 +10,9 @@
 #define WN_PARAM_CUSTOMIZE_INLINE_DTOR // BYTES: the builder destructors expand the empty param customize module destructor
 #define WN_PARAM_ACCESSER_INLINE_DTOR // BYTES: the empty soParamAccesser base destructor is inlined in sora_melee
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: activate copies the Vec3f position as an aggregate (word moves), see mt_vector.h
+#define WN_ARTICLE_NULL_BUILDERS_FIRST // BYTES: the null builders are emitted before the instantiated ones
+#define WN_TEAM_MODULE_BUILDER_PARTIAL
+#define WN_PARAM_CUSTOMIZE_BUILDER_PARTIAL
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
 #define WN_ANIMCMD_SUB_BUILDER_LATE // BYTES: the weak anim cmd sub builder constructor is emitted after the module builders, right before the article destructor
@@ -51,30 +54,6 @@ wnMarioFireball::wnMarioFireball(s32 articleId, const wnArticleBuildInfo& info, 
 
 // Registers the Mario fireball article (kind 0) in the class info table during static initialization.
 wnClassInfoImpl<0, wnMarioFireball, wnMarioFireballData> g_wnMarioFireballClassInfo;
-
-template soInsideEventManageModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::InsideEventManageModuleBuildConfig,
-    wnMarioFireballModuleAccesserBuildConfig::InsideEventManageModuleTypes>::soInsideEventManageModuleBuilder();
-// BYTES: the original addresses each singleton's destructor-chain record by its own address; with data pooling the
-// three records share one hoisted .bss anchor register. The pragma applies where the template is instantiated.
-#pragma push
-#pragma pool_data off
-template soMotionModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::MotionModuleBuildConfig>::soMotionModuleBuilder(soModuleAccesser*, void*);
-#pragma pop
-
-template soPostureModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::PostureModuleBuildConfig>::soPostureModuleBuilder(soModuleAccesser*, soEventObserverRegistrationDesc*);
-template soCollisionAttackModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::CollisionAttackModuleBuildConfig>::soCollisionAttackModuleBuilder(soModuleAccesser*, int, u8, soEventObserverRegistrationDesc*);
-template soSoundModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::SoundModuleBuildConfig>::soSoundModuleBuilder(soModuleAccesser*, soSoundIdExchanger*, soEventObserverRegistrationDesc*);
-template soStatusModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::StatusModuleBuildConfig>::soStatusModuleBuilder(soModuleAccesser*, const soStatusData*, void*);
-template soKineticModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::KineticModuleBuildConfig>::soKineticModuleBuilder(soModuleAccesser*);
-template soEffectModuleBuilder<
-    wnMarioFireballModuleAccesserBuildConfig::EffectModuleBuildConfig>::soEffectModuleBuilder(soModuleAccesser*, void*, void*, void*, void*, soEventObserverRegistrationDesc*);
 
 // BYTES: the module accesser builder constructor in sora_melee calls every module getter and member builder out of line.
 #pragma dont_inline on

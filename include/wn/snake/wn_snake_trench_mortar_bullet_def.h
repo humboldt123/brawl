@@ -95,6 +95,9 @@ public:
         StatusModuleBuildConfig;
     typedef soReflectModuleBuildConfig<1, soReflectModuleImpl> ReflectModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 3, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0> AnimCmdModuleSubBuildConfig;
+#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_UNIT
+    typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
+#endif
 };
 
 #ifdef WN_SNAKE_TRENCHMORTAR_BULLET_UNIT // the shell's own unit builds the real article (module accesser builder, fly process)
