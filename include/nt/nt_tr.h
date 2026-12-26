@@ -22,6 +22,8 @@ public:
     void openAID(u8);
     void closeAID(u8);
     void resetAllAID();
+    static bool handleTrSystemCmd(u8, const void*, u32);
+    void taskSend(u8);
     static void handleRecvName(u8, const void*, u32);
     // HYPOTHESIS: parameter types follow register widths and output stores.
     bool refSendCmd(u8, void**, u16, u16*, u8);
@@ -67,7 +69,8 @@ public:
         u8 unk3;
         float unk4;
         u16 unk8;
-        u8 unkA[6];
+        u8 unkA[2];
+        u32 unkC;
         u16 unk10;
         u8 unk12[2];
         s32 unk14;
@@ -88,7 +91,7 @@ public:
                 u8 unk16[0x376];
             } unk1CData[4];
         };
-        u8 unkE4C[4];
+        u32 unkE4C;
         // HYPOTHESIS: inline initialization shared by the per-AID reset paths.
         void init() {
             unk0 = 0;

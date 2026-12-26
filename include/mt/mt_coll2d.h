@@ -147,6 +147,12 @@ public:
     Vec2f getNormal() const {
         return Vec2f(-(m_p1Pos - m_p0Pos).m_y, (m_p1Pos - m_p0Pos).m_x);
     }
+#ifdef MT_VEC2F_SET_INLINE
+    // HYPOTHESIS: the same direction written to a caller's vector (grCollStatus::test stores it without a copy).
+    void getNormal(Vec2f* out) const {
+        out->set(-(m_p1Pos - m_p0Pos).m_y, (m_p1Pos - m_p0Pos).m_x);
+    }
+#endif
     // HYPOTHESIS: debug line draw; zEnable picks the depth test. Parameter types from register use.
     void draw(GXColor color, float width, bool zEnable) const;
 };

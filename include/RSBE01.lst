@@ -1891,10 +1891,12 @@ CC008000:WGPIPE
 800A46B4:correctSub__21cmAdventureControllerFRC11clSegment2DR5Vec2fRC5Vec2f
 800A49DC:calcOtherSubjectEffect__21cmAdventureControllerFv
 800A4BA8:setTargetWeightTable__21cmAdventureControllerFPf
+800A4BE4:correct__21cmAdventureControllerFP5Vec2f
 800A4D9C:correct_lockzone__21cmAdventureControllerFP5Vec2f
 800A5704:resetTarget__21cmAdventureControllerFv
 800A59C4:initialize__21cmAdventureControllerFv
 800A5E50:setQuakeAtOffset__21cmAdventureControllerFv
+800A5F6C:draw__21cmAdventureControllerFv
 800A5F70:__ct__25cmAdventureFreeControllerFv
 800A624C:setScnAnmRes__21cmAnimationControllerFQ34nw4r3g3d9ResAnmScnUl
 800A6348:releaseScnAnmRes__21cmAnimationControllerFv
@@ -3372,6 +3374,9 @@ CC008000:WGPIPE
 80143C48:init__4NtTrFb
 80143F7C:closeAID__4NtTrFUc
 8014403C:resetAllAID__4NtTrFv
+80144C00:taskSend__4NtTrFUc
+801451B0:handleTrSystemCmd__4NtTrFUcPCvUl
+80145700:handleRecvName__4NtTrFUcPCvUl
 80145828:refSendCmd__4NtTrFUcPPvUsPUsUc
 80145AA4:isSendQueueEmpty__4NtTrFv
 80145B78:broadcastMyShortComment__4NtTrFv
@@ -12084,6 +12089,7 @@ CC008000:WGPIPE
 80454CC0:__vt__19cmDefaultController
 80454D50:__vt__14cmAIController
 80454DA0:__vt__25cmFighterTargetController
+80454DF8:__vt__21cmAdventureController
 80454E70:__vt__21cmAnimationController
 80454EA8:__vt__19cmMenuPadController
 80454ED8:__vt__21cmMenuFixedController
@@ -16567,6 +16573,7 @@ CC008000:WGPIPE
 27,1,10B14:begin__19soPhysicsModuleImplFv
 27,1,10BB0:setUpMtxIK__19soPhysicsModuleImplFv
 27,1,10EA0:isIK__19soPhysicsModuleImplFi
+27,1,10EE8:setUpMtx2ndBoth__19soPhysicsModuleImplFb
 27,1,110F8:isNcessarySetUpMtx2ndBoth__19soPhysicsModuleImplFb
 27,1,11194:correct2ndBoth__19soPhysicsModuleImplFPC5Vec3ff
 27,1,11318:setUpMtx2ndPreCollision__19soPhysicsModuleImplFv
@@ -16583,6 +16590,7 @@ CC008000:WGPIPE
 27,1,11930:set2ndLineLength__19soPhysicsModuleImplFif
 27,1,11A10:set2ndLineInertia__19soPhysicsModuleImplFb
 27,1,11B74:set2ndLineInertiaValue__19soPhysicsModuleImplFfff
+27,1,11D48:set2ndLineLengthBothAll__19soPhysicsModuleImplFf
 27,1,11DF0:get2ndActiveNodeNum__19soPhysicsModuleImplFv
 27,1,11E34:set2ndActiveNodeNum__19soPhysicsModuleImplFi
 27,1,11E68:set2ndRewind__19soPhysicsModuleImplFi
@@ -16597,6 +16605,7 @@ CC008000:WGPIPE
 27,1,12344:set2ndBothWaver__19soPhysicsModuleImplFi
 27,1,12368:set2ndBothHitStat__19soPhysicsModuleImplFi
 27,1,12388:set2ndBothReverseFlag__19soPhysicsModuleImplFi
+27,1,1239C:set2ndPower__19soPhysicsModuleImplFiP5Vec3f
 27,1,1241C:get2ndNodeId__19soPhysicsModuleImplFi
 27,1,1244C:set2ndLinePos__19soPhysicsModuleImplFiP5Vec3f
 27,1,12928:set2ndPosSplit__19soPhysicsModuleImplFi
@@ -16612,6 +16621,7 @@ CC008000:WGPIPE
 27,1,12DCC:setIKNormal__19soPhysicsModuleImplFiPC5Vec3f
 27,1,12E2C:getIKEndNodeName__19soPhysicsModuleImplFii
 27,1,12E54:setToeAngleLimit__19soPhysicsModuleImplFif
+27,1,12EBC:notifyEventAnimCmd__19soPhysicsModuleImplFP9acAnimCmdP16soModuleAccesserl
 27,1,132E8:isObserv__19soPhysicsModuleImplFc
 27,1,132FC:set2ndSleep__19soPhysicsModuleImplFb
 27,1,1330C:notifyEventChangeStatus__19soPhysicsModuleImplFiiPC12soStatusDataP16soModuleAccesser
@@ -22105,6 +22115,7 @@ CC008000:WGPIPE
 27,1,AF00C:__dt__50soEventPresenter<30soDisposeInstanceEventObserver>Fv
 27,1,AF04C:__dt__31soDisposeInstanceEventPresenterFv
 27,1,AF08C:req__24soDisposeInstanceManagerFRC21soDisposeInstanceTerm
+27,1,AF09C:notifyDrawDone__24soDisposeInstanceManagerFv
 27,1,AF500:isObserv__30soDisposeInstanceEventObserverFUc
 27,1,AF508:notifyDrawDone__30soDisposeInstanceEventObserverFv
 27,1,AF50C:__dt__59soEventUnitWithWorkArea<30soDisposeInstanceEventObserver,8>Fv
@@ -22474,6 +22485,8 @@ CC008000:WGPIPE
 27,1,BEF28:activate__22soColorBlendModuleImplFv
 27,1,BEF74:deactivate__22soColorBlendModuleImplFv
 27,1,BEF94:getColorBlend__22soColorBlendModuleImplFv
+27,1,BF018:update__22soColorBlendModuleImplFv
+27,1,BF0B0:updateMaterial__22soColorBlendModuleImplFv
 27,1,BF9B4:getLightSet__22soColorBlendModuleImplFv
 27,1,BF9D0:offAll__22soColorBlendModuleImplFb
 27,1,BF9E8:setFlash__22soColorBlendModuleImplFRC8_GXColorb
@@ -22485,7 +22498,10 @@ CC008000:WGPIPE
 27,1,BFDD4:setLightDir__22soColorBlendModuleImplFffb
 27,1,BFDF4:offLight__22soColorBlendModuleImplFb
 27,1,BFE10:setPri__22soColorBlendModuleImplFUlb
+27,1,BFE2C:notifyEventAnimCmd__22soColorBlendModuleImplFP9acAnimCmdP16soModuleAccesseri
 27,1,C0D58:isObserv__22soColorBlendModuleImplFc
+27,1,C0D6C:notifyEventChangeStatus__22soColorBlendModuleImplFiiPC12soStatusDataP16soModuleAccesser
+27,1,C0DB0:notifyEventConstructInstance__22soColorBlendModuleImplFbP16soModuleAccesser
 27,1,C0EE0:getSubColor__22soColorBlendModuleImplFv
 27,1,C0EE8:isEnableSubColor__22soColorBlendModuleImplFv
 27,1,C0EF0:setSubColor__22soColorBlendModuleImplF8_GXColorc
@@ -38271,6 +38287,7 @@ CC008000:WGPIPE
 27,1,3ABDD0:__dt__11wnSnakeRpg7Fv
 27,1,3AC228:deactivateDescendantForce__55wnWeaponBuilder<36wnSnakeRpg7ModuleAccesserBuildConfig>Fv
 27,1,3AC30C:__ct__19wnSnakeTrenchMortarFlRC18wnArticleBuildInfoPC23wnSnakeTrenchMortarData
+27,1,3AD13C:__dt__63wnWeaponBuilder<44wnSnakeTrenchMortarModuleAccesserBuildConfig>Fv
 27,1,3AD630:__dt__50wnSnakeTrenchMortarGenerateArticleManageModuleImplFv
 27,1,3AD688:__dt__320soArticleMediatorImpl<120soTypeList<85soInstancePoolInfo<25wnSnakeTrenchMortarBullet,3,16wnInstanceHolder,14soIntToType<0>>,18soTypeListNullType>,123soTypeList<88soArticleMediatorAssignmentInfo<19wnSnakeTrenchMortar,31soArticleMediatorAssignmentNull>,18soTypeListNullType>,23soKindInfoGeneric<2,19>,18soTypeListNullType>Fv
 27,1,3AD738:__dt__206soLineHierarchy<120soTypeList<85soInstancePoolInfo<25wnSnakeTrenchMortarBullet,3,16wnInstanceHolder,14soIntToType<0>>,18soTypeListNullType>,14soInstancePool,18soInstancePoolRoot,23soKindInfoGeneric<2,19>,0>Fv

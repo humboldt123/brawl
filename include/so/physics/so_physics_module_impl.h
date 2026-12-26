@@ -86,7 +86,7 @@ public:
     virtual void set2ndBothHitStat(int hitStat) = 0;
     virtual void set2ndBothReverseFlag(int flag) = 0;
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
-    virtual void set2ndPower(int param1, const Vec3f* pos) = 0;
+    virtual void set2ndPower(int index, Vec3f* pos) = 0;
 #else
     virtual void set2ndPower(float power) = 0;
 #endif
@@ -203,7 +203,7 @@ public:
     virtual void set2ndBothHitStat(int hitStat);
     virtual void set2ndBothReverseFlag(int flag);
 #ifdef SO_PHYSICS_MODULE_IMPL_UNIT
-    virtual void set2ndPower(int param1, const Vec3f* pos);
+    virtual void set2ndPower(int index, Vec3f* pos);
 #else
     virtual void set2ndPower(float power);
 #endif

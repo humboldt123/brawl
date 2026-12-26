@@ -38,7 +38,11 @@ struct soLogAttackInfo {
     int _8;
     soLogAttackInfo(); // defined out of line in ft_log_pattern_module.cpp
     soLogAttackInfo(int a, int b) : _0(a), _4(b), _8(0) { } // value of the article work variables (Weapon::getLogAttackInfo)
+#ifdef SO_ARTICLE_LOG_UNIT
+    ~soLogAttackInfo();
+#else
     ~soLogAttackInfo() { } // non-trivial: makes array construction go through __construct_array
+#endif
 };
 
 class soArticle : public soNullable, public soEventPresenter<soArticleEventObserver> {
@@ -56,7 +60,11 @@ public:
     // Non-virtual helpers of the generic article code (sora_melee).
     void setNotifyArticleEventRemove(soModuleAccesser* moduleAccesser);
     void setNotifyArticleEventEject(int unk, soModuleAccesser* moduleAccesser);
-#ifndef SO_ARTICLE_LOG_HELPER_LATE
+#ifdef SO_ARTICLE_LOG_UNIT
+    // The two attack log helpers still have unnamed symbols in sora_melee.
+    void fn_27_8D454(u32 teamOwnerId);
+    void fn_27_8D5C8(u32 teamOwnerId, int actionId);
+#elif !defined(SO_ARTICLE_LOG_HELPER_LATE)
     void updateLogAttackInfo(u32 teamOwnerId);
 #endif
     // TODO

@@ -10,6 +10,8 @@
 
 class grCollStatusEventReceiver;
 
+// GR_COLL_STATUS_NATIVE_LAYOUT is an opt-in of the unit that owns the class: the constructor builds the line works as
+// separate arrays and the shapes in place, and test() reads some fields signed or as vectors.
 class grCollStatus {
 public:
 
@@ -54,7 +56,11 @@ public:
     Setting m_setting : 8;
     // HYPOTHESIS: a signed contact side (the block stages' heading messages accept only 2); read signed (extsb).
     int m_unk9 : 8;
+#ifdef GR_COLL_STATUS_NATIVE_LAYOUT
+    int m_unkA : 8; // read signed by test()
+#else
     u32 m_unkA : 8;
+#endif
     int m_unkB : 8;
 
     u32 m_unkC : 8;
@@ -73,9 +79,14 @@ public:
     // 20
     Vec2f m_prevDownPos; // the down corner of the previous shape (measured when the shape is replaced)
     Vec2f m_unk1C; // role: reference point the cliff candidates are measured from (grCollisionTest::updateCliffInfo, testCliffCheck) (cluster C)
+#ifdef GR_COLL_STATUS_NATIVE_LAYOUT
+    Vec2f m_unk24; // role: test() keeps the previous m_unk1C here
+    Vec2f m_unk2C; // role: the unit normal of the touched floor line, (0, 1) without one
+#else
     char _spacer24[8];
     float m_unk2C; // HYPOTHESIS: reset to 0 with m_unk30 = 1 by resetStatus
     float m_unk30;
+#endif
     // 52
     Vec2f m_cliffPos;
     Vec2f m_cliffRangeA; // setCliffRange: the first point
@@ -120,18 +131,18 @@ public:
     };
     // 113
     bool m_enabled : 1;
-    bool : 1;
+    bool m_unk71_1 : 1; // cleared by the constructor
     bool m_isRegistered : 1; // linked into the global status list
     bool m_isPassableGround : 1;
     bool m_cliffCheckOn : 1;
     bool m_isCliffHang : 1; // a ledge grab was entered with the manager
-    bool : 1;
+    bool m_unk71_6 : 1; // cleared by the constructor
     bool m_isCalcLineMove : 1;
     // 114
     bool m_unk72_0 : 1; // cleared by resetStatus
     bool m_unk72_1 : 1; // cleared by resetStatus
     bool m_cliffStop : 1;
-    bool : 1;
+    bool m_unk72_3 : 1; // cleared by the constructor
     bool m_testCollStop : 1;
     bool m_missStepR : 1;
     bool m_missStepL : 1;
@@ -163,7 +174,11 @@ public:
             bool m_touchDownRight : 1;
             bool m_touchDownLeft : 1;
         };
+#ifdef GR_COLL_STATUS_NATIVE_LAYOUT
+        u8 m_touchBits; // saved and restored as a plain byte
+#else
         u8 m_touchBits : 8; // all eight touch flags at once (grCollisionTest::test clears them with one read-modify-write) (cluster A)
+#endif
     };
 
     // 118
@@ -171,8 +186,14 @@ public:
     float m_unk78; // HYPOTHESIS: reset to 1 by resetStatus
     // 124
     u32 m_unk124 : 8; // HYPOTHESIS: update pass, 0 before and 1 during map correction (grCollisionManager)
+#ifdef GR_COLL_STATUS_NATIVE_LAYOUT
+    u8 m_unk7D; // role: the number of lines kept in m_unk174
+    u8 : 8;
+    u8 : 8;
+#else
     u32 m_unk125 : 8;
     u32 : 16;
+#endif
     // 128
     grCollision* m_collision;
     // 132
@@ -186,15 +207,33 @@ public:
     Vec2f m_unkAC; // role: the down shape corner (getDownPos) stored by testGround (cluster B, per layout notes)
     // 180
     Vec2f m_180[4]; // role: the normals of the corner touch edges (test() writes them for upLeft, upRight, downLeft, downRight); 0xCC..0xD3 were _spacer8 (cluster A)
+#ifdef GR_COLL_STATUS_NATIVE_LAYOUT
+    // 212
+    grCollisionLineWork m_collLineWorkArray[8]; // the touched lines, by TouchId
+    // 340
+    grCollisionLineWork m_unk154; // role: the ledge line
+    // 356
+    grCollisionLineWork m_unk164; // role: the ignored line (setIgnoreLine)
+    // 372
+    grCollisionLineWork m_unk174[8]; // role: the remembered ignored lines, m_unk7D of them
+    // 500
+    grCollisionLineWork m_unk1F4; // role: the last floor line, restored by test() when the touch is lost
+    // 516
+    char m_unk204[0x78]; // role: storage of the current and previous shapes
+#else
     // 212
     grCollisionLineWork m_collLineWorkArray[19];
     // 516
     grCollShape m_collShape;
     // 520
     char _spacer9[116];
+#endif
     // TOTAL SIZE == 636
     // Local shadow additions (names from the symbol map; HYPOTHESIS signatures).
     static grCollStatus* create(int heap, Setting setting, int unk);
+#ifdef GR_COLL_STATUS_NATIVE_LAYOUT
+    grCollStatus(Setting setting, u32 unk);
+#endif
     ~grCollStatus();
     void regist();
     void unRegist();
@@ -217,7 +256,7 @@ public:
     void leaveCliffHang();
     void setCliffRange(Vec2f* a, Vec2f* b, float f);
     void getShapePrev(clRhombus2D* out);
-    void test();
+    int test(); // HYPOTHESIS: hands back the result of grCollisionTest::test
     bool isTouch(TouchId touchId);
     bool getTouchLineNormal(TouchId touchId, Vec2f* out);
     bool checkCliffEntryOverlap();

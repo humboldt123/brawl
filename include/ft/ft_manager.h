@@ -287,6 +287,9 @@ public:
     // units that call with them opt in to these views.
     int addSlot(u8 characterKind, u8 colorFileNo, u8 resId, u32 playerId);
     void startFighter(int entryId, u8 mode);
+#elif defined(SC_MEMORY_CHANGE_ADD_SLOT)
+    // HYPOTHESIS: the parameters from the calls (the symbols say no parameters; the method hands them on in the registers).
+    int addSlot(int kind, int, int, int);
 #endif
     bool isUseCompressedMode() const;
     void addBootResource(int slotIndex, int resId);

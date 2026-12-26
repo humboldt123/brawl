@@ -434,9 +434,14 @@ class soEventPresenter {
 
     // HYPOTHESIS: the lookup that getObserverList inlines; a failed lookup also clears the cached list.
     soInstanceManagerFullProperty<T*>* findObserverList() {
-#ifdef FT_POKETRAINER_PRESENTER_CHECK_MANAGE_ID
+// SO_EVENT_PRESENTER_MGR_FIRST (opt-in, the dispose instance manager): the manager is declared before the unit ID.
+#if defined(FT_POKETRAINER_PRESENTER_CHECK_MANAGE_ID) || defined(SO_ARTICLE_LOG_UNIT) || defined(SO_EVENT_PRESENTER_MGR_FIRST)
         soEventManager* mgr;
+#ifdef SO_EVENT_PRESENTER_MGR_FIRST
+        s16 uid = getPresenterUnitId();
+#else
         s16 uid = m_unitID;
+#endif
         mgr = soEventSystem::getInstance()->getManager(m_manageID);
 #else
         s16 uid = m_unitID;
@@ -649,6 +654,21 @@ public:
                         soEventUnitWrapper<T>* wrapper = dynamic_cast<soEventUnitWrapper<T>*>(mgr->getEventUnit(uid));
                         result = (!wrapper) ? NULL : wrapper->getObserverListSub();
                     }
+                    m_obsrvrList = result;
+                }
+            }
+        }
+#elif defined(SO_PRESENTER_CTOR_PARAM_ID)
+        // MATCH-ONLY (opt-in): soDisposeInstanceManager::create keeps the constructor argument in a register for the
+        // contain test instead of reloading the member.
+        if (m_manageID > 0) {
+            const s32 id = m_manageID;
+            if (id > -1 && soEventSystem::getInstance()->getInstanceManager().isContain(id)) {
+                if (soEventSystem::getInstance()->getManager(m_manageID)->getObserverCapacity(m_unitID) == 0) {
+                    m_obsrvrList = nullptr;
+                } else {
+                    soInstanceManagerFullProperty<T*>* result;
+                    lookupObserverListSub(result);
                     m_obsrvrList = result;
                 }
             }
