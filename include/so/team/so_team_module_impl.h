@@ -33,12 +33,8 @@ public:
 
     virtual ~soTeamEventPresenter() { }
 
-    void notifyChangeTeam(s32 newTeam, s32 prevTeam, u32 taskId) {
-        soInstanceManagerFullProperty<soTeamEventObserver*>* list = getObserverList();
-        for (s32 i = 0; i < (s32)list->size(); i++) {
-            list->atIndex(i)->notifyEventChangeTeam(newTeam, prevTeam, taskId);
-        }
-    }
+    // BYTES: defined in so_team_module_impl.cpp; a body here would change the template order of so_null.cpp.
+    void notifyChangeTeam(s32 newTeam, s32 prevTeam, u32 taskId);
 };
 static_assert(sizeof(soTeamEventPresenter) == 0x10, "Class is the wrong size!");
 

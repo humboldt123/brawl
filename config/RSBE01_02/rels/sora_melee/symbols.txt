@@ -1109,12 +1109,12 @@ notifyEventChangeSituation__24soSituationEventObserverF13SituationKind13Situatio
 update__21soSituationModuleImplFv = .text:0x00035834; // type:function size:0x1D4
 notifyEventAnimCmd__21soSituationModuleImplFP9acAnimCmdP16soModuleAccesserl = .text:0x00035A08; // type:function size:0x174
 isObserv__21soSituationModuleImplFc = .text:0x00035B7C; // type:function size:0x14
-fn_27_35B90 = .text:0x00035B90; // type:function size:0x50
+notifyEventChangeStatus__21soSituationModuleImplFiiPC12soStatusDataP16soModuleAccesser = .text:0x00035B90; // type:function size:0x50
 getPrevKind__21soSituationModuleImplFv = .text:0x00035BE0; // type:function size:0x8
 isSituationChanged__21soSituationModuleImplFv = .text:0x00035BE8; // type:function size:0x1C
 setKeepAir__21soSituationModuleImplFb = .text:0x00035C04; // type:function size:0x10
 getKind__21soSituationModuleImplFv = .text:0x00035C14; // type:function size:0x8
-fn_27_35C1C = .text:0x00035C1C; // type:function size:0x8
+@4@notifyEventChangeStatus__21soSituationModuleImplFiiPC12soStatusDataP16soModuleAccesser = .text:0x00035C1C; // type:function size:0x8
 @16@notifyEventAnimCmd__21soSituationModuleImplFP9acAnimCmdP16soModuleAccesserl = .text:0x00035C24; // type:function size:0x8
 @16@isObserv__21soSituationModuleImplFc = .text:0x00035C2C; // type:function size:0x8
 @28@__dt__21soSituationModuleImplFv = .text:0x00035C34; // type:function size:0x8

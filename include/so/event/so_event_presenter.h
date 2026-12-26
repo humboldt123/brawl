@@ -31,6 +31,9 @@ class soEventObserver {
 #endif
 
 public:
+#ifdef SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS
+    ~soEventObserver(); // BYTES: comes out before addObserver
+#endif
 #ifdef SO_EFFECT_OBSERVER_ADD_EXTERN
     // BYTES: soEffectModuleImpl emits the shield-observer base addObserver out of line.
     virtual void addObserver(s16 param1, s8 param2);
@@ -55,7 +58,7 @@ public:
     // unit, which opts in with SO_EVENT_OBSERVER_CTOR_EXTERN).
     soEventObserver(s16 unitID);
 #elif defined(SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS)
-    // BYTES: both are defined below the class (opt-in, the team module unit): its vtable then comes last in .data.
+    // BYTES: both are defined below the class (opt-in, the team, catch and reflect module units): its vtable then comes last in .data.
     soEventObserver(s16 unitID);
 #else
     soEventObserver(s16 unitID) {
@@ -80,9 +83,7 @@ public:
     // BYTES: the fighter RELs (and the enemy turn module unit, SO_EVENT_OBSERVER_DTOR_EXTERN) call the sora_melee
     // instance; an inline body would also emit weak copies of the template's vtable and addObserver.
     ~soEventObserver();
-#elif defined(SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS)
-    ~soEventObserver();
-#else
+#elif !defined(SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS)
     ~soEventObserver() {
         removeObserver(m_manageID);
     }
@@ -556,8 +557,16 @@ class soEventPresenter {
             m_obsrvrList = nullptr;
             return false;
         }
+#ifdef SO_EVENT_PRESENTER_LOOKUP_THROUGH_LOCAL
+        // BYTES (opt-in, checkLog of the attack and search collision modules): the lookup fills a local that is stored once.
+        soInstanceManagerFullProperty<T*>* result;
+        lookupObserverListSub(result);
+        m_obsrvrList = result;
+        return m_obsrvrList;
+#else
         m_obsrvrList = findObserverList();
         return m_obsrvrList;
+#endif
 #endif
     }
 

@@ -55,7 +55,9 @@ struct soStatusData {
     s32 m_situationKind : 4; // HYPOTHESIS: status situation kind read by Fighter::notifyEventChangeStatus
     u32 unkC_4 : 4;
     u32 m_cancelKind : 3; // HYPOTHESIS: nonzero lets ftCancelModuleImpl re-enable transition group 10 on status change
-    u32 unkC_rest : 21;
+    u32 unkC_11 : 8;
+    u32 m_isFixSituation : 1; // HYPOTHESIS: soSituationModuleImpl passes it to setKind as the fixed flag
+    u32 unkC_20 : 12;
 #endif
 };
 struct ftStatusData : public soStatusData { };

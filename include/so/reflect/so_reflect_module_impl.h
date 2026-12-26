@@ -4,9 +4,9 @@
 // Not for units that include em/killer/em_killer.h or wn/wn_module_accesser_builder.h, which declare opaque copies.
 
 #include <StaticAssert.h>
+#include <so/reflect/so_reflect_module.h>
 #include <so/collision/so_collision_attack_event_presenter.h>
 #include <so/collision/so_collision_search_event_presenter.h>
-#include <so/reflect/so_reflect_module.h>
 #include <types.h>
 
 class soModuleAccesser;

@@ -452,7 +452,7 @@ bool soColorBlendModuleImpl::isObserv(char group) {
 }
 
 void soColorBlendModuleImpl::notifyEventChangeStatus(int, int, const soStatusData* statusData, soModuleAccesser*) {
-    if (!((statusData->unkC_rest >> 3) & 1)) {
+    if (!((statusData->unkC_20 >> 3) & 1)) {
         m_colorBlend2.stop();
         m_colorBlend2.m_priority = 50;
     }

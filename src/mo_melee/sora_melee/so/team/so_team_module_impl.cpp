@@ -16,6 +16,13 @@
 // BYTES: this unit expands the empty interface destructor in place.
 inline soTeamModule::~soTeamModule() { }
 
+inline void soTeamEventPresenter::notifyChangeTeam(s32 newTeam, s32 prevTeam, u32 taskId) {
+    soInstanceManagerFullProperty<soTeamEventObserver*>* list = getObserverList();
+    for (s32 i = 0; i < (s32)list->size(); i++) {
+        list->atIndex(i)->notifyEventChangeTeam(newTeam, prevTeam, taskId);
+    }
+}
+
 // The manage ID that the module's animation command observer registers with; -1 when the description asks for none.
 static inline s16 getEventManageId(soModuleAccesser* accsr, void* regDesc) {
     soEventObserverRegistrationDesc* desc = static_cast<soEventObserverRegistrationDesc*>(regDesc);
