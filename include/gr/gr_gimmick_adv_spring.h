@@ -22,8 +22,8 @@ protected:
     u8 m_state;                        // 0x158, State
     char _159[3];
     float m_animFrame;                 // 0x15C
-    u32 m_animOnLength;                // 0x160, frames of node animation 1
-    u32 m_animOffLength;               // 0x164, frames of node animation 0
+    s32 m_animOnLength;                // 0x160, frames of node animation 1
+    s32 m_animOffLength;               // 0x164, frames of node animation 0
     soAreaData m_areaData;             // 0x168
     soSet<soAreaData> m_areaDataSet;   // 0x188
     ykAreaData m_ykData;               // 0x190

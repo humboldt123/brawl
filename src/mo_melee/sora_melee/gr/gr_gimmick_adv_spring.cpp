@@ -1,3 +1,4 @@
+#define NW4R_G3D_RESFILE_GETRESANMCHR_INT // the spring calls the int-indexed GetResAnmChr
 // The ykAreaData members are cleared inline by the constructor (as in gr_gimmick_area_common.cpp).
 #define YK_DATA_INLINE_CTOR
 #include <gf/gf_memory_util.h>
@@ -32,8 +33,7 @@ void grGimmickAdvSpring::update(float deltaFrame) {
     grGimmick::update(deltaFrame);
     switch (m_state) {
     case State_On:
-        // MATCH-ONLY: the lengths convert to float as signed ints.
-        if (m_animFrame > (f32)(s32)m_animOnLength) {
+        if (m_animFrame > m_animOnLength) {
             grGimmickAdvSpringEventArgs args(Gimmick::Spring_Event_Shoot, 0);
             getTopNode(&args.m_topPos);
             args.m_bounce = m_springData->m_bounce;
@@ -47,7 +47,7 @@ void grGimmickAdvSpring::update(float deltaFrame) {
         }
         break;
     case State_Off:
-        if (m_animFrame > (f32)(s32)m_animOffLength) {
+        if (m_animFrame > m_animOffLength) {
             m_state = State_Rest;
             m_animFrame = 0.0f;
         }
@@ -105,8 +105,8 @@ void grGimmickAdvSpring::startup(gfArchive* data, u32 unk1, gfSceneRoot::LayerTy
     grYakumono::setAreaGimmick(&m_areaData, &m_areaDataSet, &m_ykData, false);
     stTrigger* trigger = g_stTriggerMng->createTrigger(static_cast<Gimmick::AreaKind>(0x23), -1);
     trigger->setObserveYakumono(m_yakumono);
-    m_animOffLength = m_resFile.GetResAnmChr(static_cast<u32>(0)).ptr()->m_animLength;
-    m_animOnLength = m_resFile.GetResAnmChr(static_cast<u32>(1)).ptr()->m_animLength;
+    m_animOffLength = m_resFile.GetResAnmChr(0).ptr()->m_animLength;
+    m_animOnLength = m_resFile.GetResAnmChr(1).ptr()->m_animLength;
     createIsValidTrigger(&m_springData->m_triggerData);
 }
 
