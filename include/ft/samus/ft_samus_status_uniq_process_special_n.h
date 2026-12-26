@@ -10,6 +10,7 @@ class soModuleAccesser;
 // Class shapes from the module map; the empty method bodies are not reconstructed yet.
 class ftSamusStatusUniqProcessSpecialNStart : public soStatusUniqProcess {
 public:
+    ftSamusStatusUniqProcessSpecialNStart() { }
     virtual ~ftSamusStatusUniqProcessSpecialNStart() { }
     virtual void initStatus(soModuleAccesser* moduleAccesser);
     virtual void exitStatus(soModuleAccesser* moduleAccesser, int);

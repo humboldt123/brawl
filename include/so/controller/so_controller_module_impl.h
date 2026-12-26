@@ -3,7 +3,9 @@
 #include <StaticAssert.h>
 #include <so/controller/so_controller_impl.h>
 #include <so/event/so_event_presenter.h>
+#ifndef SO_CONTROLLER_MODULE_BEFORE_ANIMCMD
 #include <so/anim/so_anim_cmd_event_presenter.h>
+#endif
 #include <so/so_array.h>
 #include <types.h>
 
@@ -112,6 +114,11 @@ public:
     virtual void resetFlickBonusLr() = 0;
 };
 static_assert(sizeof(soControllerModule) == 4, "Class is wrong size!");
+
+#ifdef SO_CONTROLLER_MODULE_BEFORE_ANIMCMD
+// BYTES: the Charge Shot statuses emit soControllerModule's type info after the anim command observer's, i.e. define it first.
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#endif
 
 class soControllerModuleImpl : public soControllerModule, public soAnimCmdEventObserver {
 public:

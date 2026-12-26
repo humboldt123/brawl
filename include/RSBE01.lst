@@ -41711,6 +41711,11 @@ CC008000:WGPIPE
 27,6,7524:g_wnSamusSuperMissileStatusUniqProcess
 27,6,7544:g_wnSamusLaserStatusUniqProcess
 27,6,7564:g_wnSamusLaser2StatusUniqProcess
+27,6,75C4:g_ftSamusStatusUniqProcessSpecialNStart
+27,6,75D4:g_ftSamusStatusUniqProcessSpecialAirNStart
+27,6,75E4:g_ftSamusStatusUniqProcessSpecialNHold
+27,6,75F4:g_ftSamusStatusUniqProcessSpecialNFire
+27,6,7604:g_ftSamusStatusUniqProcessSpecialAirNFire
 27,6,7620:g_wnSamusCShotClassInfo
 27,6,765C:g_wnSamusCShotStatusUniqProcess
 27,6,7704:g_ftYoshiStatusUniqProcessSpecialNSwallow
