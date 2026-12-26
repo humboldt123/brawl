@@ -64,7 +64,11 @@ public:
         m_ints[0] = &param->unk0;
         m_ints[1] = &param->unk10;
     }
+#ifdef WN_ZELDA_LIGHTING_BOW_UNIT
+    virtual ~wnLucarioAuraBallParamAccesser(); // BYTES: defined in the article unit, after the article constructor (emission order)
+#else
     virtual ~wnLucarioAuraBallParamAccesser() { }
+#endif
 };
 static_assert(sizeof(wnLucarioAuraBallParamAccesser) == 0x70, "Aura ball parameter accessor extent");
 

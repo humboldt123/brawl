@@ -4,6 +4,8 @@
 #define WN_ZELDA_LIGHTING_BOW_UNIT // the member layout and constructor of the module builder of this unit mode (wn/zelda/wn_zelda_lighting_bow.h)
 #define WN_WEAPON_BUILDER
 #define WN_ARTICLE_NATIVE_BUILDERS
+#define FT_PIKACHU_WEAPON_MOTION_DTOR // BYTES: the motion module builder destructor is a call, emitted before the parameter accesser's
+#define WN_ANIMCMD_SUB_BUILDER_LATE // BYTES: the anim cmd sub builder constructor is emitted after the module builders
 #define WN_STATUS_NO_TAIL
 #define WN_TRANSITION_CTOR_INLINE
 #define FT_POOL_ROOT_NONPOLYMORPHIC // BYTES: without it the hierarchy destructor is never_inline
@@ -63,9 +65,9 @@ static inline float clampf(float value, float lo, float hi) {
     return value;
 }
 
-extern soStatusUniqProcess lbl_27_bss_89E4;
-extern soStatusUniqProcess lbl_27_bss_89F4;
-extern soStatusUniqProcess lbl_27_bss_8A04;
+extern soStatusUniqProcess g_wnLucarioAuraBallStatusUniqProcessStart;
+extern soStatusUniqProcess g_wnLucarioAuraBallStatusUniqProcessCharge;
+extern soStatusUniqProcess g_wnLucarioAuraBallStatusUniqProcessShoot;
 
 wnLucarioAuraBall::wnLucarioAuraBall(s32 articleId, const wnArticleBuildInfo& info, const wnLucarioAuraBallData* data) :
     wnWeaponBuilder<wnLucarioAuraBallModuleAccesserBuildConfig>(
@@ -76,21 +78,28 @@ wnLucarioAuraBall::wnLucarioAuraBall(s32 articleId, const wnArticleBuildInfo& in
     m_param(data->m_param), m_paramAccesser(data->m_param) {
     soModuleAccesser* acc = m_moduleAccesser;
     soStatusUniqProcess* uniqProcs[3];
-    uniqProcs[0] = &lbl_27_bss_89E4;
-    uniqProcs[1] = &lbl_27_bss_89F4;
-    uniqProcs[2] = &lbl_27_bss_8A04;
+    uniqProcs[0] = &g_wnLucarioAuraBallStatusUniqProcessStart;
+    uniqProcs[1] = &g_wnLucarioAuraBallStatusUniqProcessCharge;
+    uniqProcs[2] = &g_wnLucarioAuraBallStatusUniqProcessShoot;
     acc->getStatusModule().addRangeUniqProc(uniqProcs, 3);
     Weapon::deactivate(false);
 }
 
-#pragma push
-#pragma pool_data off
-template soMotionModuleBuilder<
-    wnLucarioAuraBallModuleAccesserBuildConfig::MotionModuleBuildConfig>::soMotionModuleBuilder(soModuleAccesser*, void*);
-#pragma pop
+template <>
+soMotionModuleBuilder<wnLucarioAuraBallModuleAccesserBuildConfig::MotionModuleBuildConfig>::~soMotionModuleBuilder() { }
+wnLucarioAuraBallParamAccesser::~wnLucarioAuraBallParamAccesser() { }
 
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnLucarioAuraBallModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
+template <>
+wnAnimCmdModuleSubBuilder<wnLucarioAuraBallModuleAccesserBuildConfig::AnimCmdModuleSubBuildConfig>::wnAnimCmdModuleSubBuilder(
+    soModuleAccesser* acc, const soModuleAccesserBuildData& bd) :
+    m_unit0(acc, bd.getAnimCmdData(0, 0), bd.getAnimCmdData(0, 1), bd.getAnimCmdData(0, 2)),
+    m_unit1(acc, bd.getAnimCmdData(1, 0), bd.getAnimCmdData(1, 1), bd.getAnimCmdData(1, 2)),
+    m_unit2(acc, bd.getAnimCmdData(2, 0), bd.getAnimCmdData(2, 1), bd.getAnimCmdData(2, 2)),
+    m_unit3(acc, bd.getAnimCmdData(3, 0), bd.getAnimCmdData(3, 1), bd.getAnimCmdData(3, 2)),
+    m_unit4(acc),
+    m_unit5(acc, bd.getAnimCmdData(5, 0), bd.getAnimCmdData(5, 1), bd.getAnimCmdData(5, 2)) { }
 
 void wnLucarioAuraBall::activate(int founderTaskId, int team, float lr, int chargeFrame, float chargeScale, int fighterKind) {
     Vec3f zeroPos(0.0f, 0.0f, 0.0f);
