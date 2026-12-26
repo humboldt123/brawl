@@ -81,8 +81,8 @@ ftClassInfoImpl<Fighter_Captain, ftCaptain> g_ftClassInfoCaptain;
 // HYPOTHESIS: unnamed status process instances (not yet named in symbols.txt); the first and the other
 // entries in module 27 are shared ft status processes.
 extern "C" {
-extern soStatusUniqProcess lbl_27_bss_7CDC;
-extern soStatusUniqProcess lbl_27_bss_7CEC;
+extern soStatusUniqProcess g_ftCaptainStatusUniqProcessFalconPunch;
+extern soStatusUniqProcess g_ftCaptainStatusUniqProcessFalconPunchTurn;
 extern soStatusUniqProcess lbl_100_bss_194;
 extern soStatusUniqProcess g_ftCaptainStatusUniqProcessFalconKick;
 extern soStatusUniqProcess g_ftCaptainStatusUniqProcessFalconKickEnd;
@@ -109,12 +109,12 @@ ftCaptain::ftCaptain(s32 entryId,
     m_data(g_ftCommonDataAccesser.getData(Fighter_Captain)) {
     // Register the status processes in action order; entry 10 has no process.
     soStatusUniqProcess* processes[16] = {0};
-    processes[0] = &lbl_27_bss_7CDC;
+    processes[0] = &g_ftCaptainStatusUniqProcessFalconPunch;
     processes[1] = &lbl_100_bss_194;
     processes[2] = &lbl_100_bss_1C4;
     processes[3] = &g_ftCaptainStatusUniqProcessFalconKick;
     processes[4] = &lbl_100_bss_1F4;
-    processes[5] = &lbl_27_bss_7CEC;
+    processes[5] = &g_ftCaptainStatusUniqProcessFalconPunchTurn;
     processes[6] = &lbl_100_bss_194;
     processes[7] = &lbl_100_bss_1D4;
     processes[8] = &lbl_100_bss_1E4;

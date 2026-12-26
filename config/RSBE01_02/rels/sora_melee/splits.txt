@@ -6189,6 +6189,9 @@ mo_melee/sora_melee/ft/ft_status_uniq_process_throw_kirby.cpp:
 mo_melee/sora_melee/ft/ft_status_uniq_process_capture_pulled.cpp:
 	.text       start:0x001795AC end:0x00179F14
 	.ctors      start:0x00000140 end:0x00000144
+	.rodata     start:0x00002348 end:0x00002360
+	.data       start:0x000300E0 end:0x00030160
+	.bss        start:0x00004B40 end:0x00004B50
 
 mo_melee/sora_melee/ft/ft_status_uniq_process_capture_wait.cpp:
 	.text       start:0x00179F14 end:0x0017A208
@@ -13895,6 +13898,9 @@ mo_melee/sora_melee/wn/wn_luigi_fireball.cpp:
 mo_melee/sora_melee/ft/ft_captain_status_uniq_process_falcon_punch.cpp:
 	.text       start:0x00328EB0 end:0x003295D8
 	.ctors      start:0x000003D8 end:0x000003DC
+	.rodata     start:0x000075C8 end:0x000075D8
+	.data       start:0x00087DE0 end:0x00087EE0
+	.bss        start:0x00007CD0 end:0x00007CF0
 
 mo_melee/sora_melee/ft/ft_ness_transactor.cpp:
 	.text       start:0x003295D8 end:0x0032996C
