@@ -1,4 +1,4 @@
-// MATCH-ONLY: the distance test uses the three-register vector subtraction.
+// BYTES: the distance test uses the three-register vector subtraction (see Vec3fSub in mt/mt_vector.h).
 #define MT_VEC3F_SUB_COMPACT
 #define MT_VEC3F_SUB_COMPACT_ASCENDING
 #include <ai/ai_act.h>
