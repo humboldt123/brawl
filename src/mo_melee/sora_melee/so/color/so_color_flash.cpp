@@ -56,7 +56,7 @@ void soColorFlash::stop() {
     m_isUpdate = false;
 }
 
-soColorFlashValue soColorFlashCalcSpeed(const soColorFlashValue& from, const soColorFlashValue& to, float frames);
+soColorFlashValue soColorFlashCalcSpeed(soColorFlashValue& from, const soColorFlashValue& to, float frames);
 
 void soColorFlash::setTarget(const soColorFlashValue& target, float frames) {
     m_speed = soColorFlashCalcSpeed(m_value, target, frames);
@@ -66,11 +66,11 @@ void soColorFlash::setTarget(const soColorFlashValue& target, float frames) {
 // The per-frame step from one value to another (rounded to the nearest step).
 // HYPOTHESIS: name (unnamed in the map).
 #pragma auto_inline off
-// NONMATCHING: the original reads the start value per component, after each store.
-soColorFlashValue soColorFlashCalcSpeed(const soColorFlashValue& from, const soColorFlashValue& to, float frames) {
+soColorFlashValue soColorFlashCalcSpeed(soColorFlashValue& from, const soColorFlashValue& to, float frames) {
     float inv = 1.0f / frames;
+    float red = to.m_r;
     soColorFlashValue speed;
-    speed.m_r = inv * ((0.5f + to.m_r) - from.m_r);
+    speed.m_r = inv * ((0.5f + red) - from.m_r);
     speed.m_g = inv * ((0.5f + to.m_g) - from.m_g);
     speed.m_b = inv * ((0.5f + to.m_b) - from.m_b);
     speed.m_a = inv * ((0.5f + to.m_a) - from.m_a);

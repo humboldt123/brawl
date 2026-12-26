@@ -1239,7 +1239,7 @@ float Stage::getAcidHeight() {
     return 0.0f;
 }
 
-u8 Stage::getIteamDropStatus() {
+BOOL Stage::getIteamDropStatus() {
     return 1;
 }
 

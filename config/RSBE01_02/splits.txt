@@ -955,7 +955,7 @@ sora/if/if_smash_appear_task.cpp:
 sora/if/if_reward_list_task.cpp:
 	.text       start:0x800F7CCC end:0x800FAAC8
 	.rodata     start:0x804090A8 end:0x804090E0
-	.data       start:0x8045BEA8 end:0x8045C040
+	.data       start:0x8045BEA8 end:0x8045C158
 	.sdata      start:0x8059E468 end:0x8059E488
 	.sdata2     start:0x805A2678 end:0x805A26B8
 

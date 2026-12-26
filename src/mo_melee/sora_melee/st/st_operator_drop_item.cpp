@@ -12,59 +12,30 @@
 // HYPOTHESIS: the item manager instance pointer, tested for NULL before the item manager is used.
 extern itManager* g_ftItemEnabled;
 
-// TODO: clean up, give variables real names
-namespace jj_247420 {
-extern "C" {
-void* __ct__10stOperatorFPCc(void* self, const char* name);
-extern unsigned char lbl_27_data_4EC38[];
-}
-
-struct Sub {
-    char pad[0x16];
-    signed char val;
-};
-
-struct Obj {
-    char pad0[0x3C];
-    void* vtbl;
-    unsigned char b40;
-    char pad41[3];
-    Sub* sub;
-    unsigned char b48;
-    char pad49[3];
-    float f4C;
-    float f50;
-    float f54;
-    float f58;
-    float f5C;
-    float f60;
-    float f64;
-    float f68;
-    unsigned char b6C;
-};
-
-extern "C" Obj* __ct__23stOperatorDropItemMeleeFPCc(Obj* self, const char* name) {
-    __ct__10stOperatorFPCc(self, name);
-    self->b6C = 0;
-    self->vtbl = lbl_27_data_4EC38;
-    self->f60 = 0.0f;
-    self->f64 = 0.0f;
-    self->f68 = 0.0f;
-    self->b40 = 0;
-    signed char v = self->sub->val;
-    if (v != 0) {
-        self->b6C = (v - 1) & 3;
+stOperatorDropItemMelee::stOperatorDropItemMelee(const char* name) : stOperatorDropItem(name) {
+    m_framesElapsedItemDrop = 0.0f;
+    m_framesRequiredItemDrop = 0.0f;
+    m_framesElapsed = 0.0f;
+    m_state = 0;
+    s8 frequency = m_condition->m_meleeInitData.m_itemFrequency;
+    if (frequency != 0) {
+        m_frequency = (frequency - 1) & 3;
     }
-    self->b48 = 0;
-    self->f54 = 0.0f;
-    self->f58 = 0.0f;
-    self->f5C = 0.0f;
-    self->f4C = 0.0f;
-    self->f50 = 0.0f;
-    return self;
-}
+    m_isSuddenDeath = false;
+    m_posItemDrop.m_x = 0.0f;
+    m_posItemDrop.m_y = 0.0f;
+    m_posItemDrop.m_z = 0.0f;
+    m_framesElapsedStartBombDrop = 0.0f;
+    m_framesElapsedBombDrop = 0.0f;
 }
 
+// Picks the wait until the next item at random; the range depends on the item frequency.
+inline void stOperatorDropItemMelee::resetItemDropTimer() {
+    float frames[3][2] = {{1200.0f, 1500.0f}, {500.0f, 800.0f}, {300.0f, 500.0f}};
+    m_framesElapsedItemDrop = 0.0f;
+    m_framesRequiredItemDrop =
+        frames[m_frequency][0] + (frames[m_frequency][1] - frames[m_frequency][0]) * randf();
+}
 
 stOperatorDropItemMelee::~stOperatorDropItemMelee() { }
 
@@ -91,10 +62,7 @@ void stOperatorDropItemMelee::processBegin() {
                             g_ecMgr->setEffect(static_cast<EfID>(0x37), &m_posItemDrop);
                         }
                         m_state = 1;
-                        float frames[3][2] = {{1200.0f, 1500.0f}, {500.0f, 800.0f}, {300.0f, 500.0f}};
-                        m_framesElapsedItemDrop = 0.0f;
-                        m_framesRequiredItemDrop =
-                            frames[m_frequency][0] + (frames[m_frequency][1] - frames[m_frequency][0]) * randf();
+                        resetItemDropTimer();
                     }
                     break;
             }
@@ -115,10 +83,7 @@ void stOperatorDropItemMelee::processBegin() {
 
 void stOperatorDropItemMelee::startOperator() {
     m_state = 1;
-    float frames[3][2] = {{1200.0f, 1500.0f}, {500.0f, 800.0f}, {300.0f, 500.0f}};
-    m_framesElapsedItemDrop = 0.0f;
-    m_framesRequiredItemDrop =
-        frames[m_frequency][0] + (frames[m_frequency][1] - frames[m_frequency][0]) * randf();
+    resetItemDropTimer();
 }
 
 // HYPOTHESIS: two constructed pairs (kind, variant) used by the item drops.

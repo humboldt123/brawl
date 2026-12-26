@@ -32,7 +32,7 @@ public:
     u8 m_frequency;
     char _0x2D[3];
 
-    stOperatorDropItem(const char* name) : stOperator(name) { }
+    stOperatorDropItem(const char* name) : stOperator(name), m_frequency(0) { }
     virtual ~stOperatorDropItem() { }
 };
 static_assert(sizeof(stOperatorDropItem) == 112, "Class is wrong size!");
@@ -43,5 +43,8 @@ public:
     virtual ~stOperatorDropItemMelee();
     virtual void processBegin();
     virtual void startOperator();
+
+private:
+    void resetItemDropTimer();
 };
 static_assert(sizeof(stOperatorDropItem) == 112, "Class is wrong size!");

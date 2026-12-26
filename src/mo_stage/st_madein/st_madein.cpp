@@ -2478,7 +2478,7 @@ bool stMadein::isEnd() {
     return m_unk9E1;
 }
 
-u8 stMadein::getIteamDropStatus() {
+BOOL stMadein::getIteamDropStatus() {
     return m_unkA60;
 }
 
