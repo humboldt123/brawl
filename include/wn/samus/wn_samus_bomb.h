@@ -111,8 +111,8 @@ public:
 #if defined(WN_WEAPON_BUILDER) && defined(WN_MARIO_FIREBALL_UNIT)
     virtual void updateNodeSRT();
     virtual bool notifyEventAnimCmd(acAnimCmd* cmd, soModuleAccesser* moduleAccesser, int index);
-    virtual bool notifyEventCollisionSearchCheck();
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser);
+    virtual bool notifyEventCollisionSearchCheck();
     virtual bool reflect();
     virtual bool hop();
     virtual bool notifyEventCollisionAttackCheck(u32 flags);

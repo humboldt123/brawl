@@ -279,8 +279,6 @@ class soInstanceManagerFullPropertyVector : public soInstanceManagerFullProperty
     soArrayVector<soInstanceUnitFullProperty<T>, C> m_arrayVector; // 0x10
     bool m_unk1;
 
-    s32 getFreeId() const;
-
     s32 unkFindIndex(s32 p4) const {
         s32 sz = size();
         for (s32 i = 0; i < sz; i++) {
@@ -303,51 +301,18 @@ class soInstanceManagerFullPropertyVector : public soInstanceManagerFullProperty
         return -1;
     }
 public:
+#ifdef SO_INSTANCE_MANAGER_VECTOR_OWNER
+    soInstanceManagerFullPropertyVector();
+    soInstanceManagerFullPropertyVector(bool p1);
+#else
     soInstanceManagerFullPropertyVector() : m_unk1(false) { }
 #ifdef IT_ITEM_OBSERVER_CTORS // it_item.cpp calls the copy of sora_melee
     soInstanceManagerFullPropertyVector(bool p1);
 #else
     soInstanceManagerFullPropertyVector(bool p1) : m_unk1(p1) { }
 #endif
+#endif
     ~soInstanceManagerFullPropertyVector() { }
-
-    virtual T& at(s32 id) {
-        if (id <= -1)
-            return m_arrayVector.at(0).m_element;
-        s32 i = searchIndex(id);
-        return (i < 0) ? m_arrayVector.at(0).m_element : m_arrayVector.at(i).m_element;
-    }
-
-    virtual T& atIndex(s32 idx) {
-        return m_arrayVector.at(idx).m_element;
-    }
-
-    virtual s32 getId(s32 idx) {
-        return m_arrayVector.at(idx).m_id;
-    }
-
-    virtual u32 size() const {
-        return m_arrayVector.size();
-    }
-
-    virtual bool isContain(s32 id) const {
-        return searchIndex(id) >= 0;
-    }
-
-    virtual void erase(s32 id) {
-        s32 idx = searchIndex(id);
-        if (idx >= 0)
-            m_arrayVector.erase(idx);
-    }
-
-    virtual void clear() {
-        m_arrayVector.clear();
-    }
-
-    virtual void set(const T& elm, s32 id) {
-        T& ref = at(id);
-        ref = elm;
-    }
 
     virtual s32 add(T& elm, s32 id, soAttributeFlag attr, s16 p4) {
         if (m_arrayVector.isFull() == true)
@@ -362,7 +327,7 @@ public:
         s32 idx = (p4 <= -1) ? size() : unkFindIndex(p4);
         if (idx < 0)
             return -1;
-#ifdef WN_EM_SIMPLE_PROPERTY_COPY
+#if defined(WN_EM_SIMPLE_PROPERTY_COPY) || defined(SO_INSTANCE_MANAGER_VECTOR_OWNER)
         m_arrayVector.insert(idx, soInstanceUnitFullProperty<T>(elm, id, soAttributeFlag(attr.m_mask), p4));
 #else
         m_arrayVector.insert(idx,
@@ -371,19 +336,39 @@ public:
         return id;
     }
 
-    virtual u32 capacity() {
-        return m_arrayVector.capacity();
+    virtual void erase(s32 id) {
+        s32 idx = searchIndex(id);
+        if (idx >= 0)
+            m_arrayVector.erase(idx);
     }
 
-    virtual T& atIndexFast(s32 idx) {
-        return m_arrayVector.atFast(idx).m_element;
+    virtual void clear() {
+        m_arrayVector.clear();
     }
 
-    virtual soInstanceUnitFullProperty<T>& atUnitIndexFast(s32 idx) {
-        return m_arrayVector.atFast(idx);
+    virtual T& at(s32 id) {
+        if (id <= -1)
+            return m_arrayVector.at(0).m_element;
+        s32 i = searchIndex(id);
+        return (i < 0) ? m_arrayVector.at(0).m_element : m_arrayVector.at(i).m_element;
     }
 
-    virtual s32 getIndex(s32 id) const { return searchIndex(id); }
+    virtual T& atIndex(s32 idx) {
+        return m_arrayVector.at(idx).m_element;
+    }
+
+    virtual void set(const T& elm, s32 id) {
+        T& ref = at(id);
+        ref = elm;
+    }
+
+    virtual u32 size() const {
+        return m_arrayVector.size();
+    }
+
+    virtual bool isContain(s32 id) const {
+        return searchIndex(id) >= 0;
+    }
 
     virtual void getAttributeArray(soAttributeFlag targetAttr, soArray<T*>& arr) {
         s32 sz = m_arrayVector.size();
@@ -412,30 +397,56 @@ public:
         for (s32 i = 0; i < sz; i++)
             arr.push(&m_arrayVector.at(i).m_element);
     }
+
+    virtual s32 getId(s32 idx) {
+        return m_arrayVector.at(idx).m_id;
+    }
+
+    virtual u32 capacity() {
+        return m_arrayVector.capacity();
+    }
+
+    virtual T& atIndexFast(s32 idx) {
+        return m_arrayVector.atFast(idx).m_element;
+    }
+
+    virtual soInstanceUnitFullProperty<T>& atUnitIndexFast(s32 idx) {
+        return m_arrayVector.atFast(idx);
+    }
+
+    virtual s32 getIndex(s32 id) const { return searchIndex(id); }
+
+private:
+    s32 getFreeId() const __attribute__((never_inline)) {
+        if (m_arrayVector.isFull() == true)
+            return 0x7FFF;
+        if (this->isEmpty() == true)
+            return 0;
+        s32 end = m_arrayVector.size() - 1;
+        if (m_arrayVector.at(end).m_id < 0x7FFF) {
+            end = m_arrayVector.size() - 1;
+            return m_arrayVector.at(end).m_id + 1;
+        }
+        for (s32 i = m_arrayVector.size() - 1; i >= 0; i--) {
+            if (i == 0) {
+                if (m_arrayVector.at(i).m_id == 0)
+                    return -1;
+                return m_arrayVector.at(i).m_id - 1;
+            }
+            if (m_arrayVector.at(i).m_id - 1 > m_arrayVector.at(i - 1).m_id)
+                return m_arrayVector.at(i).m_id - 1;
+        }
+        return -1;
+    }
 };
 
-template<typename T, u32 C>
-s32 soInstanceManagerFullPropertyVector<T, C>::getFreeId() const {
-    if (m_arrayVector.isFull() == true)
-        return 0x7FFF;
-    if (this->isEmpty() == true)
-        return 0;
-    s32 end = m_arrayVector.size() - 1;
-    if (m_arrayVector.at(end).m_id < 0x7FFF) {
-        end = m_arrayVector.size() - 1;
-        return m_arrayVector.at(end).m_id + 1;
-    }
-    for (s32 i = m_arrayVector.size() - 1; i >= 0; i--) {
-        if (i == 0) {
-            if (m_arrayVector.at(i).m_id == 0)
-                return -1;
-            return m_arrayVector.at(i).m_id - 1;
-        }
-        if (m_arrayVector.at(i).m_id - 1 > m_arrayVector.at(i - 1).m_id)
-            return m_arrayVector.at(i).m_id - 1;
-    }
-    return -1;
-}
+#ifdef SO_INSTANCE_MANAGER_VECTOR_OWNER
+// BYTES: the instance's vtable is then requested when the pending template functions are generated.
+template <class T, u32 C>
+soInstanceManagerFullPropertyVector<T, C>::soInstanceManagerFullPropertyVector() : m_unk1(false) { }
+template <class T, u32 C>
+soInstanceManagerFullPropertyVector<T, C>::soInstanceManagerFullPropertyVector(bool p1) : m_unk1(p1) { }
+#endif
 
 template <class T>
 class soInstanceManagerFullPropertyEccentric : public soInstanceManagerPriorityPolicy<T>, public soInstanceManagerAttributePolicy<T> {

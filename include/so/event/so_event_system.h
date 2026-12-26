@@ -233,7 +233,11 @@ public:
 // with FT_REL_LINK_EXTERN these are declarations only, so the unit emits no weak copy (the destructor
 // is then the key function and the vtable is not emitted either).
 // The Pokemon seed article unit expands the units its inside event builder owns (WN_POKE_FUSHIGISOU_SEED_UNIT).
-#if defined(FT_REL_LINK_EXTERN) && !defined(WN_POKE_FUSHIGISOU_SEED_UNIT)
+#ifdef SO_EVENT_UNIT_WORK_AREA_OWNER
+    // BYTES: the unit owns the weak copies of an event unit; its inside event builder calls the constructor.
+    soEventUnitWithWorkArea(s16 mgrId, s16 p2) __attribute__((never_inline));
+    virtual ~soEventUnitWithWorkArea();
+#elif defined(FT_REL_LINK_EXTERN) && !defined(WN_POKE_FUSHIGISOU_SEED_UNIT)
     soEventUnitWithWorkArea(s16 mgrId, s16 p2);
 #ifdef WN_EVENT_UNIT_DTOR_INLINE
     // The unit's inside event builder destructor expands the unit destructors (Samus's articles in sora_melee).
@@ -251,4 +255,10 @@ public:
         return m_observerList.size();
     }
 };
+#ifdef SO_EVENT_UNIT_WORK_AREA_OWNER
+template <typename T, s32 C>
+soEventUnitWithWorkArea<T, C>::soEventUnitWithWorkArea(s16 mgrId, s16 p2) : soEventUnitImpl<T>(mgrId, p2) { }
+template <typename T, s32 C>
+soEventUnitWithWorkArea<T, C>::~soEventUnitWithWorkArea() { }
+#endif
 #endif

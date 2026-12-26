@@ -10,6 +10,9 @@
 #define WN_EVENT_UNIT_DTOR_INLINE // BYTES: the inside event builder destructor expands the event unit destructors
 #define WN_STATUS_MODULE_KIND_COUNT_ZERO // BYTES: the status module is built with a status kind count of 0 (ft_builder_status.h)
 #define SO_EVENT_OBSERVER_MANAGE_S16 // the observer registration keeps the manage id as the s16 the article returns (so_event_presenter.h)
+#define SO_EVENT_UNIT_WORK_AREA_OWNER // this unit owns the weak members of the search observer's event unit (so_event_system.h)
+#define SO_INSTANCE_MANAGER_VECTOR_OWNER // BYTES: this unit owns weak instance manager members, emitted in the last group of functions (so_instance_manager.h)
+#define SO_ARRAY_VECTOR_NATIVE // BYTES: the original declaration order of the array vector members (so_array.h)
 #define WN_EVENT_UNIT_NULL_CTOR_OWNER // this unit owns the weak constructors of the disabled event units (so_event_system.h)
 #define SO_COLLISION_GROUP_ALIGNED // the collision group records are word-aligned (so_collision_group.h)
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR // the kinetic builder destructor this unit owns expands the empty mediator destructor
@@ -68,14 +71,7 @@ wnSamusBomb::wnSamusBomb(s32 articleId, const wnArticleBuildInfo& info, const wn
 }
 #pragma pop
 
-// TODO(link): every function is exact and the weak function order matches the original except the Model module builder
-// constructor (0xE8): it is emitted right after the event unit constructors here, but after the module getters in the original.
-// Removing the explicit instantiation below does not change it (it then moves in front of the inside event constructor).
-// The weak builders this unit owns in the link order (the other units with the same configurations reuse them).
 typedef wnSamusBombModuleAccesserBuildConfig SbBC;
-template soInsideEventManageModuleBuilder<SbBC::InsideEventManageModuleBuildConfig, SbBC::InsideEventManageModuleTypes>::soInsideEventManageModuleBuilder();
-
-template soModelModuleBuilder<SbBC::ModelModuleBuildConfig>::soModelModuleBuilder(soModuleAccesser*, float, void*, soEventObserverRegistrationDesc*);
 #define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnSamusBombModuleAccesserBuildConfig
 #include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
 template <>
