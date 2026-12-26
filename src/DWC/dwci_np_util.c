@@ -6,9 +6,9 @@
 static struct {
     s32 sec, min, hour, mday, mon, year, wday, yday, isdst;
 } sTimeResult;
-static int sInitialized;
-static int sConsoleIdFetched;
 static unsigned long long sConsoleId;
+static int sConsoleIdFetched;
+static int sInitialized;
 
 void fn_8034F020(int initialized) {
     sInitialized = initialized;
@@ -123,9 +123,9 @@ typedef struct OSCalendarTime {
 extern void OSTicksToCalendarTime(long long ticks, OSCalendarTime* calendar);
 
 // HYPOTHESIS: converts seconds since 1970 into a broken-down time kept in a static (gmtime-like).
-void* DWCi_Np_UtcToTm(const long long* seconds) {
+void* DWCi_Np_UtcToTm(long long* seconds) {
     OSCalendarTime ct;
-    OSTicksToCalendarTime((u64)(*(u32*)0x800000F8 / 4) * (*seconds - 946684800LL), &ct);
+    OSTicksToCalendarTime((*seconds - 946684800LL) * (*(u32*)0x800000F8 / 4), &ct);
     sTimeResult.sec = ct.sec;
     sTimeResult.min = ct.min;
     sTimeResult.hour = ct.hour;
