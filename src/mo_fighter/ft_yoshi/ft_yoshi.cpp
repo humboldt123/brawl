@@ -770,7 +770,15 @@ void* fn_95_40B4(void* p, s16 flags) {
     }
     return p;
 }
-void* fn_95_45D8(void* p, s16 flags) {
+void* __dt__6soTeamFv(void* p, s16 flags) {
+    if (p != 0) {
+        if (flags > 0) {
+            ::operator delete(p);
+        }
+    }
+    return p;
+}
+void* __dt__20soResourceIdAccesserFv(void* p, s16 flags) {
     if (p != 0) {
         if (flags > 0) {
             ::operator delete(p);
