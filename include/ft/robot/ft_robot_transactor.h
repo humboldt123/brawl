@@ -1,6 +1,7 @@
 #pragma once
 
-#include <ft/ft_transactor.h>
+#include <StaticAssert.h>
+#include <ft/kirby/ft_kirby_copy_ability_process.h>
 #include <types.h>
 
 class soArticle;
@@ -9,7 +10,7 @@ class wnRobotBeam;
 
 // R.O.B.'s per-fighter helper: keeps the chest lamp effect in sync with the Robo Beam charge and starts the beam
 // article. The same code serves Kirby when he copies the move.
-class ftRobotTransactor : public ftTransactor {
+class ftRobotTransactor : public ftKirbyCopyAbilityProcess {
 public:
     ftRobotTransactor();
     virtual ~ftRobotTransactor();
