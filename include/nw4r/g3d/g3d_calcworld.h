@@ -31,26 +31,11 @@ public:
     void SetScale(f32 x, f32 y, f32 z);
 
     math::MTX34* m_mtx; // 0x0
-#ifdef NW4R_G3D_CALC_WORLD_MAKERS
-    // The rest of the record (nw4r layout), for the unit that makes one on the stack.
-    math::VEC3* m_scale; // 0x4
-    u32* m_attrib;       // 0x8
-
-    WorldMtxManip(math::MTX34* mtx, math::VEC3* scale, u32* attrib) : m_mtx(mtx), m_scale(scale), m_attrib(attrib) {}
-#endif
 };
 class ICalcWorldCallback;
 
 class FuncObjCalcWorld {
 public:
-#ifdef NW4R_G3D_CALC_WORLD_MAKERS
-    enum { TIMING_A = 1, TIMING_B = 2, TIMING_C = 4 };
-    FuncObjCalcWorld(ICalcWorldCallback* callback, u32 timing, u32 nodeId)
-        : mpCallback(callback), mTiming(timing), mNodeID(nodeId) {}
-    inline void CheckCallbackA(u32 nodeId, ChrAnmResult* pResult, ResMdl mdl);
-    inline void CheckCallbackB(u32 nodeId, math::MTX34* mtx, math::VEC3* scale, u32* attrib, ResMdl mdl);
-    inline void CheckCallbackC(math::MTX34* pMtxArray, ResMdl mdl);
-#endif
     u16 GetCallbackNodeID() const { return mNodeID; }
     void SetCallbackNodeID(u16 id) { mNodeID = id; }
 
@@ -68,26 +53,6 @@ public:
     virtual void ExecCallbackC(math::MTX34* pMtxArray, ResMdl mdl, FuncObjCalcWorld* pFuncObj) { }
 };
 
-#ifdef NW4R_G3D_CALC_WORLD_MAKERS
-inline void FuncObjCalcWorld::CheckCallbackA(u32 nodeId, ChrAnmResult* pResult, ResMdl mdl) {
-    if (nodeId == mNodeID && (mTiming & TIMING_A)) {
-        mpCallback->ExecCallbackA(pResult, mdl, this);
-    }
-}
-
-inline void FuncObjCalcWorld::CheckCallbackB(u32 nodeId, math::MTX34* mtx, math::VEC3* scale, u32* attrib, ResMdl mdl) {
-    if (nodeId == mNodeID && (mTiming & TIMING_B)) {
-        WorldMtxManip manip(mtx, scale, attrib);
-        mpCallback->ExecCallbackB(&manip, mdl, this);
-    }
-}
-
-inline void FuncObjCalcWorld::CheckCallbackC(math::MTX34* pMtxArray, ResMdl mdl) {
-    if (mTiming & TIMING_C) {
-        mpCallback->ExecCallbackC(pMtxArray, mdl, this);
-    }
-}
-#endif
 
 } // namespace g3d
 } // namespace nw4r

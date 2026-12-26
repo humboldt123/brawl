@@ -414,13 +414,13 @@ gf_scn_mdl_mod.cpp:
 	.text       start:0x80046A28 end:0x80048118
 	.data       start:0x8042B6B8 end:0x8042B810
 	.sdata      start:0x8059C7B0 end:0x8059C7E0
-	.sdata2     start:0x805A17E8 end:0x805A17F8
+	.sdata2     start:0x805A17E8 end:0x805A17F0
 
 sora/ip/ip_human.cpp:
 	.text       start:0x80048118 end:0x80048548
 	.data       start:0x8042B810 end:0x8042B858
 	.sdata      start:0x8059C7E0 end:0x8059C800
-	.sdata2     start:0x805A17F8 end:0x805A1818
+	.sdata2     start:0x805A17F0 end:0x805A1818
 
 sora/ip/ip_padconfig.cpp:
 	.text       start:0x80048548 end:0x8004A670
@@ -1422,6 +1422,7 @@ nw4r/ut/ut_TextWriterBase.cpp:
 	.text       start:0x8016017C end:0x80162188
 	.ctors      start:0x80406590 end:0x80406594
 	.bss        start:0x8049EDB0 end:0x8049EDC8
+	.sbss       start:0x805A04B0 end:0x805A04C0
 	.sdata2     start:0x805A2BD8 end:0x805A2BF0
 
 nw4r/math/math_arithmetic.cpp:

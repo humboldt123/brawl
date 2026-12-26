@@ -127,9 +127,6 @@ extern "C" int strncmp(const char*, const char*, size_t);
 extern "C" grCollisionJoint* fn_80110C78(grCollision* collision, Ground* ground, u32 mdlIndex, u32 nodeIndex);
 // HYPOTHESIS: stShadow::addGroundInfo (unnamed in st_shadow.cpp), the counterpart of fn_27_228FD8.
 extern "C" void fn_27_228C74(stShadow* shadow, Ground* ground);
-extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 
 Ground::Ground(const char* taskName) : gfTask(taskName, Category_Ground, 3, 2, true),
     m_resFile(),
@@ -221,7 +218,7 @@ void Ground::loadGroundData(nw4r::g3d::ResFile resFile, u32 flags, gfSceneRoot::
     for (u32 i = 0; i < numModels; i++) {
         nw4r::g3d::ResMdl resMdl = m_resFile.GetResMdl(i);
         u32 size;
-        nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, resMdl, flags, 1, fn_801B0A28);
+        nw4r::g3d::ScnMdl* scnMdl = nw4r::g3d::ScnMdl::Construct(allocator, &size, resMdl, flags, 1, nw4r::g3d::ScnMdl::NewScnMdl);
         gfModelAnimation* modelAnim;
         if (m_isUseMdlNameForStartAnim == true) {
             nw4r::g3d::ResMdl namedMdl = m_resFile.GetResMdl(i);

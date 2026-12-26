@@ -31,9 +31,6 @@
 #include <types.h>
 
 extern "C" void fn_8003F074(Matrix* mtx, float x, float y, float z);
-extern "C" nw4r::g3d::ScnMdl* fn_801B0A28(u8*, MEMAllocator*, nw4r::g3d::ResMdl, nw4r::math::MTX34*, u32*, nw4r::math::MTX34*,
-                                         nw4r::math::MTX33*, nw4r::math::MTX34*, int, int,
-                                         nw4r::g3d::DrawResMdlReplacement*, u32*, int);
 extern "C" void fn_80052704(u16 id, int num);
 extern "C" u32 fn_8005F7FC(ecMgr* mgr, EfID effectId, u32 resourceId, const Vec3f* pos, const Vec3f* rot, const Vec3f* scale);
 // The world of the game (cs_world.cpp).
@@ -643,7 +640,7 @@ void csFigure::setFigureModel() {
     nw4r::g3d::ResMdl resMdl = resFile.GetResMdl(0);
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
     u32 size;
-    m_unk28 = nw4r::g3d::ScnMdl::Construct(allocator, &size, resMdl, 0, 1, fn_801B0A28);
+    m_unk28 = nw4r::g3d::ScnMdl::Construct(allocator, &size, resMdl, 0, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     nw4r::g3d::ResMat resMat = resMdl.GetResMat(0);
     resMat.Bind(resFile);
     if (m_unk2C == NULL) {
@@ -652,7 +649,7 @@ void csFigure::setFigureModel() {
         resFile.Bind();
         resMdl = resFile.GetResMdl(0);
         u32 standSize;
-        m_unk2C = nw4r::g3d::ScnMdl::Construct(allocator, &standSize, resMdl, 0, 1, fn_801B0A28);
+        m_unk2C = nw4r::g3d::ScnMdl::Construct(allocator, &standSize, resMdl, 0, 1, nw4r::g3d::ScnMdl::NewScnMdl);
         resMat = resMdl.GetResMat(0);
         resMat.Bind(resFile);
     }
@@ -1367,7 +1364,7 @@ void csMissile::makeNewMissile() {
     missiles = view->m_missiles;
     MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
     u32 size;
-    m_unk28 = nw4r::g3d::ScnMdl::Construct(allocator, &size, view->m_unk19C, 0, 1, fn_801B0A28);
+    m_unk28 = nw4r::g3d::ScnMdl::Construct(allocator, &size, view->m_unk19C, 0, 1, nw4r::g3d::ScnMdl::NewScnMdl);
     gfSceneRoot* sceneRoot = g_gfSceneRoot;
     nw4r::g3d::ResFile resFile = view->m_unk334;
     m_unk2C = new (Heaps::MenuInstance) gfModelAnimation(&nw4r::g3d::ResFile(resFile), &nw4r::g3d::ResMdl(view->m_unk19C), true, static_cast<u32>(0), Heaps::MenuInstance);
