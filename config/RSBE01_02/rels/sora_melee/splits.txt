@@ -10827,10 +10827,7 @@ mo_melee/sora_melee/ft/ft_log_transactor.cpp:
 	.rodata     start:0x00002720 end:0x00002738
 
 mo_melee/sora_melee/ft/ft_log_attack_info_module.cpp:
-	.text       start:0x001D71A4 end:0x001D72F4
-
-mo_melee/sora_melee/ft/ft_log_attack_info_module_vector_dtor_1D7D98.cpp:
-	.text       start:0x001D7D98 end:0x001D7E00
+	.text       start:0x001D71A4 end:0x001D7E00
 
 mo_melee/sora_melee/so/so_array_vector_accessors_soLogAttackInfo_10.cpp:
 	.text       start:0x001D7E00 end:0x001D7EC8
