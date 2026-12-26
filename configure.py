@@ -6668,6 +6668,7 @@ config.libs = [
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayVectorAbstract_P8BaseItem_297368.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayVectorAbstract_P9soArticle_7B384.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/transition/so_general_term_cache.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/so/so_switch_decide_module_impl.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayVectorAbstract_PC13acAnimCmdConv_1D4860.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_array_base_soArrayVectorAbstract_PP15soKineticEnergy_894BC.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/so/so_kinetic_module_894C4.cpp"),

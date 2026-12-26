@@ -7,10 +7,6 @@ extern "C" {
 
 } // extern "C"
 
-// soSwitchDecideModuleImpl::decideSwitch (the map name); src/mo_enemy/sora_enemy/switch/em_switch_decide_module_impl.cpp calls it by this stand-in name.
-extern "C" int fn_27_7B610(soSwitchDecideModule* module, int kind, soArrayContractibleTable<const acCmdArgConv>* args,
-                           soModuleAccesser* acc);
-
 // HYPOTHESIS: the unit's one shared instance (the null switch decide module the item builders hand out).
 static itSwitchDecideModuleImpl s_itSwitchDecideModuleNull;
 
@@ -26,6 +22,6 @@ int itSwitchDecideModuleImpl::decideSwitch(int kind, soArrayContractibleTable<co
     case 1000:
         return 1;
     default:
-        return fn_27_7B610(this, kind, args, acc);
+        return soSwitchDecideModuleImpl::decideSwitch(kind, args, acc);
     }
 }
