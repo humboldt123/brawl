@@ -18,7 +18,7 @@ namespace ftyoshi { template <class T> T ABS(T); }
 
 wnYoshiFireBreath::wnYoshiFireBreath(s32 articleId, const wnArticleBuildInfo& info, const wnYoshiFireBreathData* data) :
     wnWeaponBuilder<wnYoshiFireBreathModuleAccesserBuildConfig>(
-        "wnYoshiFireBreath", articleId, info,
+        "YoshiFireBreath", articleId, info,
         wnModuleAccesserBuildData(0x3E, data, info.getHeapModule()->getInstanceHeap(), Heaps::FighterTechqniq,
                                   info.getHeapModule()->getNWMotionInstanceHeap(), data->m_resGroupNo, -1, &m_paramAccesser,
                                   0, 0, 0, 0, 0, 0, 0)),
