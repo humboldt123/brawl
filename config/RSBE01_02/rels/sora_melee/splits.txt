@@ -14244,6 +14244,9 @@ mo_melee/sora_melee/ft/ft_diddy_status_uniq_process_special_pop_gun.cpp:
 mo_melee/sora_melee/wn/wn_diddy_gun.cpp:
 	.text       start:0x00364EBC end:0x0036677C
 	.ctors      start:0x00000480 end:0x00000484
+	.rodata     start:0x00007B08 end:0x00007B10
+	.data       start:0x00091320 end:0x000918A0
+	.bss        start:0x00008270 end:0x00008298
 
 mo_melee/sora_melee/so/so_template_weak_36677C.cpp:
 	.text       start:0x0036677C end:0x003684DC

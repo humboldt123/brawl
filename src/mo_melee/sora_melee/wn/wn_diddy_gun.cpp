@@ -35,6 +35,10 @@ inline soResourceIdAccesser::~soResourceIdAccesser() { }
 // Registers the Diddy popgun article (kind 54) in the class info table during static initialization.
 wnClassInfoImpl<54, wnDiddyGun, wnDiddyGunData> g_wnDiddyGunClassInfo;
 
+// BYTES: the original emits the weapon builder destructor right after the article constructor, before the destructors it
+// calls (the explicit instantiation fixes its point of instantiation, as in the Zero Suit paralyzer unit).
+template wnWeaponBuilder<wnDiddyGunModuleAccesserBuildConfig>::~wnWeaponBuilder();
+
 wnDiddyGun::wnDiddyGun(s32 articleId, const wnArticleBuildInfo& info, const wnDiddyGunData* data) :
     wnWeaponBuilder<wnDiddyGunModuleAccesserBuildConfig>(
         "DiddyGun", articleId, info,
