@@ -176,7 +176,8 @@ struct stTriggerGimmickInfo;
 struct stTriggerEnemyCreateDesc;
 
 class stTriggerMng : public gfTask {
-#ifdef ST_TRIGGER_IMPL
+// ST_TRIGGER_MNG_MEMBERS: opt-in for other units whose code reads the creator lists.
+#if defined(ST_TRIGGER_IMPL) || defined(ST_TRIGGER_MNG_MEMBERS)
 public: // the unit's inline helpers read the trigger list
     utList m_triggerList;
     // HYPOTHESIS: pointer arrays of 0x80 enemy creators and 0x40 item creators, registered by the stage.

@@ -1,4 +1,8 @@
+#define SC_MELEE_FULL
 #define ST_STAGE_OUT_EFFECT_INIT_FLAG
+#define ST_TRIGGER_DATA_BYTE_VIEW
+#define ST_TRIGGER_MNG_MEMBERS
+#include <st/operator/st_operator_defeat_boss.h>
 #include <cm/cm_quake.h>
 #include <ec/ec_mgr.h>
 #include <ef/ef_screen.h>
@@ -10,16 +14,10 @@
 #include <sc/sc_melee.h>
 #include <sora_adv_stage/gr_adventure_gimmick_id.h>
 #include <sora_adv_stage/st_adventure2.h>
-#include <st/operator/st_operator_defeat_boss.h>
 #include <st/operator/st_operator_rule.h>
 #include <st/st_trigger.h>
 #include <st/stage.h>
 #include <types.h>
-
-extern "C" {
-// HYPOTHESIS: efScreen::cancelFill (map name); the same stand-in as src/mo_stage/st_dxzebes/st_dxzebes.cpp.
-void fn_8005E3C8(efScreen* screen, efScreenHandle* handle, float frames);
-}
 
 // HYPOTHESIS: the two-word tag records built after the gimmick-id tables (see include/ft/kirby/ft_kirby_unk8.h).
 struct stOperatorDefeatBossUnk8 {
@@ -75,7 +73,7 @@ void stOperatorDefeatBoss::phaseDefeatbossIdle() {
     if (!stage->unk199) {
         return;
     }
-    if ((*(u32*)&g_gfApplication->unkE8[4] >> 27) != 0) {
+    if (g_gfApplication->m_pauseState != 0) {
         return;
     }
     g_GameGlobal->m_advData->m_flags.m_unk5 = true;
@@ -85,7 +83,7 @@ void stOperatorDefeatBoss::phaseDefeatbossIdle() {
 void stOperatorDefeatBoss::phaseInit() {
     bool found;
     u32 i = 0;
-    u32 num = *reinterpret_cast<u32*>(reinterpret_cast<u8*>(g_stTriggerMng) + 0x50);
+    u32 num = g_stTriggerMng->m_enemyCreateNum;
     for (; i < num; i++) {
         if ((EnemyKind)g_stTriggerMng->getEnemyKindIdForEmGenerator(i) == Enemy_Boss_Taboo) {
             found = true;
@@ -216,14 +214,12 @@ void stOperatorDefeatBoss::phaseFadeInit() {
         color = white;
         float frames = m_param.m_fadeFrame / m_param.m_slowRate;
         GXColor fill = color;
-        int handle = g_efScreen->requestFill(frames, 8, 0, &fill);
-        reinterpret_cast<u8&>(m_screenHandle) = (u32)handle >> 24;
+        m_screenHandle = g_efScreen->requestFill(frames, 8, 0, &fill);
     } else {
         color = black;
         float frames = m_param.m_fadeFrame;
         GXColor fill = color;
-        int handle = g_efScreen->requestFill(frames, 7, 0, &fill);
-        reinterpret_cast<u8&>(m_screenHandle) = (u32)handle >> 24;
+        m_screenHandle = g_efScreen->requestFill(frames, 7, 0, &fill);
     }
     m_frame = 0;
     m_phase = Phase_FadeUpdate;
@@ -241,20 +237,15 @@ void stOperatorDefeatBoss::phaseFadeEnd() {
     if (m_screenHandle.isValid()) {
         float frames = m_param.m_fadeFrame;
         efScreenHandle handle = m_screenHandle;
-        fn_8005E3C8(g_efScreen, &handle, frames);
-        reinterpret_cast<s8&>(m_screenHandle) = -1;
+        g_efScreen->cancelFill(&handle, frames);
+        m_screenHandle.unk0 = -1;
     }
     if (g_stTriggerMng != NULL) {
-        // MATCH-ONLY: the trigger record is filled as plain bytes (stTriggerData declares bitfields).
-        struct {
-            u16 m_triggerId;
-            u8 m_isValid;
-            u8 m_keepKind;
-        } data;
+        stTriggerData data;
         data.m_triggerId = 1000;
-        data.m_isValid = true;
+        data.m_flags = true;
         data.m_keepKind = stTriggerData::Keep_None;
-        g_stTriggerMng->setTriggerFlag(reinterpret_cast<stTriggerData*>(&data));
+        g_stTriggerMng->setTriggerFlag(&data);
     }
     m_phase = Phase_Done;
 }
