@@ -639,7 +639,7 @@ void* __ct__6soSlowFv(void*);
 extern void* ms_instance__6soSlow;
 extern void* g_soCollisionManager;
 extern void* m_instance__15soJostleManager;
-extern void* lbl_27_bss_D0;
+extern void* g_soSoundManager;
 extern void* g_soGeneralTermManager;
 extern void* g_soEffectScreenManager;
 
@@ -671,7 +671,7 @@ extern "C" void fn_27_3AD0(void* arg0, void* arg1, void* arg2, void* arg3) {
         m_instance__15soJostleManager = ptr;
     }
     create__14soCutInManagerFv();
-    initialize__14soSoundManagerFiQ25Heaps8HeapType(&lbl_27_bss_D0, 0x80, 2);
+    initialize__14soSoundManagerFiQ25Heaps8HeapType(&g_soSoundManager, 0x80, 2);
     initialize__20soGeneralTermManagerFiQ25Heaps8HeapType(&g_soGeneralTermManager, 0xbb8, 2);
     if (g_soEffectScreenManager == 0) {
         void* ptr = __nw__FUlQ25Heaps8HeapType(0x140, 2);

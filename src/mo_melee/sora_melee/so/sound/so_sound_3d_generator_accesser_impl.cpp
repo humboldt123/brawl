@@ -11,9 +11,9 @@ void soSound3dGeneratorAccesser::GeneratorInstance::initialize() {
 
 void soSound3dGeneratorAccesser::allocateInstance(GeneratorInstance* inst, const Vec3f* pos) {
     if (inst->m_id == -1) {
-        int id = lbl_27_bss_D0.allocateGenerator();
+        int id = g_soSoundManager.allocateGenerator();
         if (id != -1) {
-            inst->m_soundGenerator = lbl_27_bss_D0.getGenerator(id);
+            inst->m_soundGenerator = g_soSoundManager.getGenerator(id);
             inst->m_id = id;
             Vec3f p = *pos;
             inst->m_soundGenerator->setPos(&p);
@@ -23,7 +23,7 @@ void soSound3dGeneratorAccesser::allocateInstance(GeneratorInstance* inst, const
 
 void soSound3dGeneratorAccesser::freeInstance(GeneratorInstance* inst) {
     if (inst->m_id != -1) {
-        lbl_27_bss_D0.freeGenerator(inst->m_id);
+        g_soSoundManager.freeGenerator(inst->m_id);
         inst->initialize();
     }
 }

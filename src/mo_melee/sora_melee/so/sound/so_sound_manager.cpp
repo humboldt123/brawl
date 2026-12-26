@@ -17,7 +17,7 @@ int soSoundManager::allocateGenerator() {
         m_freeList.remove(node);
         return static_cast<GeneratorInstance*>(node)->m_id;
     }
-    OSReport("soSoundManager::allocateGenerator: no free generator\n");
+    OSReport("soSoundManager: empty 3d generator \n");
     return -1;
 }
 
@@ -31,4 +31,4 @@ snd3DGenerator* soSoundManager::getGenerator(int id) {
 
 soSoundManager::~soSoundManager() { }
 
-soSoundManager lbl_27_bss_D0;
+soSoundManager g_soSoundManager;

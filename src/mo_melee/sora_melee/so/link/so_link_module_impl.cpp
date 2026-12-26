@@ -216,21 +216,21 @@ StageObject* soLinkModuleImpl::getOwner() {
 }
 
 void soLinkModuleImpl::activate() {
-    lbl_27_bss_110.entry(&m_serverNode);
+    g_soLinkConnectionServer.entry(&m_serverNode);
     unlinkAll();
     unlinkNodeAll();
 }
 
 void soLinkModuleImpl::unlinkAll() {
-    lbl_27_bss_110.disconnectAll(this);
+    g_soLinkConnectionServer.disconnectAll(this);
 }
 
 void soLinkModuleImpl::unlinkNodeAll() {
-    lbl_27_bss_110.disconnectNodeAll(this);
+    g_soLinkConnectionServer.disconnectNodeAll(this);
 }
 
 void soLinkModuleImpl::unlink(u32 index) {
-    lbl_27_bss_110.disconnect(&m_connections->at(index));
+    g_soLinkConnectionServer.disconnect(&m_connections->at(index));
 }
 
 bool soLinkModuleImpl::isLink(int index) {
@@ -439,12 +439,12 @@ void soLinkModuleImpl::deactivate() {
     sendEventNodes(-1, parentEvent, 0);
     unlinkAll();
     unlinkNodeAll();
-    lbl_27_bss_110.exit(&m_serverNode);
+    g_soLinkConnectionServer.exit(&m_serverNode);
 }
 
 // TODO: clean up, give variables real names
 bool soLinkModuleImpl::link(u32 index, int taskId) {
-    return lbl_27_bss_110.link(this, taskId, &m_connections->at(index));
+    return g_soLinkConnectionServer.link(this, taskId, &m_connections->at(index));
 }
 
 void soLinkModuleImpl::unlinkNode(u32 index) {

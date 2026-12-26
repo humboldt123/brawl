@@ -757,6 +757,8 @@ public:
     wchar_t* getShortComment(unsigned int aid, int index, wchar_t* comment);
     u8 getAssignedPlayerContNum(int index);
     int isPermittedEntry(int playerArea);
+    // Whether the parent may upload the match record (the name is in its report strings).
+    bool isPermitUploadWatching();
     void exitNodePlayer(int playerArea);
     // HYPOTHESIS: the second argument is the computer flag the select screen passes as 1.
     void setCpuPlayerArea(int playerArea, int cpu);

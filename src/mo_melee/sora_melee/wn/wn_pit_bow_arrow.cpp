@@ -12,6 +12,7 @@
 #define FT_GENERAL_WORK_ABSTRACT_DTOR_INLINE
 #define WN_SIMPLE_INLINE_TEAM
 #define WN_ARTICLE_ANIMCMD_INT
+#define WN_CONTROLLER_NULL_ARRAYS_FN // BYTES: the two controller null arrays are created last first
 #define FT_REL_LINK_EXTERN
 #define SO_NULLABLE_INLINE_CTOR
 #define WN_PIT_BOW_FULL_BUILDER
@@ -39,6 +40,9 @@ inline soStatusModuleImpl::~soStatusModuleImpl() { }
 // The status unique process of the flying arrow (wn_pit_bow_arrow_status_uniq_process_fly.cpp).
 extern soStatusUniqProcess g_wnPitBowArrowStatusUniqProcessFly;
 
+// Registers the Pit bow arrow article class (kind 91) in the class info table during static initialization.
+wnClassInfoImpl<91, wnPitBowArrow, wnPitBowArrowData> g_wnPitBowArrowClassInfo;
+
 wnPitBowArrow::wnPitBowArrow(s32 articleId, const wnArticleBuildInfo& info, const wnPitBowArrowData* data)
     : wnWeaponBuilder<wnPitBowArrowModuleAccesserBuildConfig>(
           "PitBowArrow", articleId, info,
@@ -56,9 +60,6 @@ wnPitBowArrow::wnPitBowArrow(s32 articleId, const wnArticleBuildInfo& info, cons
     m_moduleAccesser->getStatusModule().addRangeUniqProc(uniqProcs, 3);
     Weapon::deactivate(false);
 }
-
-// Registers the Pit bow arrow article class (kind 91) in the class info table during static initialization.
-wnClassInfoImpl<91, wnPitBowArrow, wnPitBowArrowData> g_wnPitBowArrowClassInfo;
 
 void wnPitBowArrow::activate(int founderTaskId, int resourceId, int team) {
     int life = m_param->unk24;

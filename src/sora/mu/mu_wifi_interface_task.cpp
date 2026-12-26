@@ -514,7 +514,6 @@ extern "C" void fn_800D846C(muWifiInterfaceTask* self, int kind);
 extern "C" void fn_800D88E0(muWifiInterfaceTask* self, const UnkItemSwitch* items, s8 appearance);
 extern "C" u64 fn_800D9190(muWifiInterfaceTask* self);
 extern "C" void fn_800D9558(muWifiInterfaceTask* self);
-extern "C" bool fn_800D99D8();
 extern "C" bool fn_800D467C(muWifiInterfaceTask* self);
 extern "C" void fn_800CFEB8(muWifiInterfaceTask* self);
 extern "C" void fn_800D5A7C(muWifiInterfaceTask* self);
@@ -6896,8 +6895,7 @@ u64 muWifiInterfaceTask::getComposedCharaAcceptFlag() {
     return info->unk30;
 }
 
-// HYPOTHESIS: isPermitUploadWatching takes no arguments
-extern "C" bool fn_800D99D8() {
+bool muWifiInterfaceTask::isPermitUploadWatching() {
     if (!NtBase::isParent()) {
         return false;
     }

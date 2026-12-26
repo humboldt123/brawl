@@ -61,12 +61,13 @@ public:
 };
 static_assert(0x34 == sizeof(soLinkConnection), "Class is wrong size!");
 
-class soLinkConnectionServer : public utList {
+class soLinkConnectionServer {
+    utList m_modules; // 0x0: the m_serverNode of every link module
 public:
     soLinkConnectionServer() {
-        m_tail = NULL;
-        m_head = NULL;
-        m_length = 0;
+        m_modules.m_tail = NULL;
+        m_modules.m_head = NULL;
+        m_modules.m_length = 0;
     }
     virtual ~soLinkConnectionServer();
     void entry(utListNode* node);
@@ -80,7 +81,7 @@ public:
 };
 static_assert(0x10 == sizeof(soLinkConnectionServer), "Class is wrong size!");
 
-extern soLinkConnectionServer lbl_27_bss_110;
+extern soLinkConnectionServer g_soLinkConnectionServer;
 #else
 class soLinkNode {
     char _0x0[0xC];

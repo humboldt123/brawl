@@ -250,6 +250,9 @@ mo_melee/sora_melee/so/ground/so_ground_shape_operator_none.cpp:
 mo_melee/sora_melee/so/ground/so_ground_shape_operator_ground.cpp:
 	.text       start:0x000303E4 end:0x000309B4
 	.ctors      start:0x00000004 end:0x00000008
+	.rodata     start:0x00000430 end:0x00000440
+	.data       start:0x00002F00 end:0x000030B8
+	.bss        start:0x00000040 end:0x00000080
 
 mo_melee/sora_melee/so/ground/so_ground_shape_operator_air.cpp:
 	.text       start:0x000309B4 end:0x00030DAC
@@ -258,6 +261,8 @@ mo_melee/sora_melee/so/ground/so_ground_shape_operator_air.cpp:
 mo_melee/sora_melee/so/ground/so_ground_shape_operator_cliff.cpp:
 	.text       start:0x00030DAC end:0x00030EC8
 	.ctors      start:0x0000000C end:0x00000010
+	.data       start:0x00003168 end:0x000031B8
+	.bss        start:0x000000A0 end:0x000000B0
 
 mo_melee/sora_melee/so/ground/so_ground_util.cpp:
 	.text       start:0x00030EC8 end:0x000311F8
@@ -12447,6 +12452,7 @@ mo_melee/sora_melee/st/st_operator_defeat_boss.cpp:
 
 mo_melee/sora_melee/st/st_operator_uploader.cpp:
 	.text       start:0x0025CB9C end:0x0025CEA4
+	.data       start:0x00053E58 end:0x000540B0
 
 mo_melee/sora_melee/st/st_event_rule.cpp:
 	.text       start:0x0025CEA4 end:0x0025CF48
@@ -13938,8 +13944,10 @@ mo_melee/sora_melee/ft/ft_luigi_transactor.cpp:
 	.data       start:0x00087998 end:0x00087A20
 
 mo_melee/sora_melee/wn/wn_luigi_fireball.cpp:
-	.text       start:0x00328BA8 end:0x00328E98
+	.text       start:0x00328BA8 end:0x00328EB0
 	.ctors      start:0x000003D4 end:0x000003D8
+	.data       start:0x00087A20 end:0x00087DE0
+	.bss        start:0x00007CB8 end:0x00007CD0
 
 mo_melee/sora_melee/ft/ft_captain_status_uniq_process_falcon_punch.cpp:
 	.text       start:0x00328EB0 end:0x003295D8
@@ -14434,6 +14442,9 @@ mo_melee/sora_melee/ft/ft_poke_trainer_status_uniq_process_run.cpp:
 mo_melee/sora_melee/ft/ft_poke_trainer_status_uniq_process_move.cpp:
 	.text       start:0x00386E00 end:0x00387034
 	.ctors      start:0x000004A8 end:0x000004AC
+	.rodata     start:0x00007C58 end:0x00007C68
+	.data       start:0x000990D8 end:0x00099150
+	.bss        start:0x00008800 end:0x00008810
 
 mo_melee/sora_melee/ft/ft_poke_trainer_general_term_decide_module_impl.cpp:
 	.text       start:0x00387034 end:0x00387594
@@ -14752,6 +14763,9 @@ mo_melee/sora_melee/wn/wn_toon_link_bow_arrow_status_uniq_process.cpp:
 
 mo_melee/sora_melee/wn/wn_snake_rpg7.cpp:
 	.text       start:0x003AA6D8 end:0x003AC30C
+	.rodata     start:0x00007F60 end:0x00007F68
+	.data       start:0x0009E0F0 end:0x0009E738
+	.bss        start:0x00008B48 end:0x00008B58
 
 mo_melee/sora_melee/wn/wn_snake_trench_mortar.cpp:
 	.text       start:0x003AC30C end:0x003AEEEC
@@ -14800,6 +14814,8 @@ mo_melee/sora_melee/wn/wn_snake_rgb6.cpp:
 mo_melee/sora_melee/ft/ft_snake_status_uniq_process_grenade.cpp:
 	.text       start:0x003BAB9C end:0x003BAEF0
 	.ctors      start:0x00000504 end:0x00000508
+	.data       start:0x000A1DE0 end:0x000A1E60
+	.bss        start:0x00008BE0 end:0x00008BF0
 
 mo_melee/sora_melee/ft/ft_snake_transactor.cpp:
 	.text       start:0x003BAEF0 end:0x003BB610

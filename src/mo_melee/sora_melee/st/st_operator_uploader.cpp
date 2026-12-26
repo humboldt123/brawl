@@ -5,13 +5,6 @@
 #include <revolution/OS/OSError.h>
 #include <types.h>
 
-extern "C" {
-// HYPOTHESIS: muWifiInterfaceTask::isPermitUploadWatching (unnamed in the dol).
-bool fn_800D99D8(muWifiInterfaceTask* task);
-// HYPOTHESIS: nteWatching::upload (unnamed in the dol).
-bool fn_80155C50(nteWatching* watching);
-}
-
 // HYPOTHESIS: the step values; the steps resume at the source line they were left at.
 #pragma explicit_zero_data on
 static u32 s_stepInit = 0;
@@ -56,13 +49,13 @@ void stOperatorUploader::processBegin() {
         m_step.m_value = s_stepUpload;
         m_step.m_line = 67;
     case 67:
-        if (nteUpdateEvaluator::getInstance() != NULL && fn_800D99D8(wifi)) {
+        if (nteUpdateEvaluator::getInstance() != NULL && wifi->isPermitUploadWatching()) {
             m_uploader = new (Heaps::StageInstance) nteWatching(Heaps::StageInstance);
             if (m_uploader == NULL) {
                 OSReport("[stOperatorUploader] _netUploader == 0\n");
             } else {
                 m_uploader->m_unk358 = 12000;
-                if (!fn_80155C50(m_uploader)) {
+                if (!m_uploader->upload()) {
                     OSReport("[stOperatorUploader] !_netUploader->upload()\n");
                     delete m_uploader;
                 } else {

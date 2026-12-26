@@ -1,7 +1,8 @@
 #define SO_STATUS_UNIQ_PROCESS_OUT_OF_LINE
-#include <ft/ft_status_uniq_process_damage.h>
+#include <ft/ft_status_uniq_process_down_damage.h>
 #include <ft/ft_util.h>
 #include <math.h>
+#include <so/camera/so_camera_module_simple.h>
 #include <so/controller/so_controller_module_impl.h>
 #include <so/effect/so_effect_module_impl.h>
 #include <so/ground/so_ground_module_impl.h>
@@ -15,52 +16,19 @@
 #include <so/work/so_work_manage_module_impl.h>
 #include <types.h>
 
-// HYPOTHESIS: camera module slot 0x70 takes a camera index and a position. The leading destructor puts the first pad
-// at vtable offset 0xc, so 25 pads place the named slot at 0x70.
-class ftCameraModulePosView {
-public:
-    virtual ~ftCameraModulePosView() { }
-    virtual void pad0();
-    virtual void pad1();
-    virtual void pad2();
-    virtual void pad3();
-    virtual void pad4();
-    virtual void pad5();
-    virtual void pad6();
-    virtual void pad7();
-    virtual void pad8();
-    virtual void pad9();
-    virtual void pad10();
-    virtual void pad11();
-    virtual void pad12();
-    virtual void pad13();
-    virtual void pad14();
-    virtual void pad15();
-    virtual void pad16();
-    virtual void pad17();
-    virtual void pad18();
-    virtual void pad19();
-    virtual void pad20();
-    virtual void pad21();
-    virtual void pad22();
-    virtual void pad23();
-    virtual void pad24();
-    virtual void slot70(u32 index, Vec3f* pos);
-};
-
 // Down-bound (reflect) status 0x55: the fighter bounces off the ground; on a touch the reflect effect is spawned at the
 // contact (turned along its normal) and the camera is nudged, otherwise the controller rumbles.
-class ftStatusUniqProcessDownReflect : public ftStatusUniqProcessDamage {
+class ftStatusUniqProcessDownReflect : public ftStatusUniqProcessDownDamage {
 public:
     ftStatusUniqProcessDownReflect() { }
     virtual ~ftStatusUniqProcessDownReflect() { }
-    virtual void initNormalDamage(soModuleAccesser* moduleAccesser);
-    virtual void execNormalDamage(soModuleAccesser* moduleAccesser);
+    virtual void initStatus(soModuleAccesser* moduleAccesser);
+    virtual void execStatus(soModuleAccesser* moduleAccesser);
 };
 
 ftStatusUniqProcessDownReflect g_ftStatusUniqProcessDownReflect;
 
-void ftStatusUniqProcessDownReflect::initNormalDamage(soModuleAccesser* moduleAccesser) {
+void ftStatusUniqProcessDownReflect::initStatus(soModuleAccesser* moduleAccesser) {
     int statusKind = moduleAccesser->getStatusModule().getStatusKind();
     ftStatusUniqProcessDamage::initNormalDamageCommon(moduleAccesser);
     switch (statusKind) {
@@ -126,7 +94,7 @@ void ftStatusUniqProcessDownReflect::initNormalDamage(soModuleAccesser* moduleAc
             cameraPos.m_x = touchPos.m_x;
             cameraPos.m_y = touchPos.m_y;
             cameraPos.m_z = 0.0f;
-            reinterpret_cast<ftCameraModulePosView*>(moduleAccesser->m_enumerationStart->m_cameraModule)->slot70(0, &cameraPos);
+            moduleAccesser->getCameraModule().reqQuake(soCameraModule::Quake_S, &cameraPos);
         }
         moduleAccesser->getControllerModule().setRumble(8, 0, true, -1);
         break;
@@ -134,7 +102,7 @@ void ftStatusUniqProcessDownReflect::initNormalDamage(soModuleAccesser* moduleAc
     }
 }
 
-void ftStatusUniqProcessDownReflect::execNormalDamage(soModuleAccesser* moduleAccesser) {
+void ftStatusUniqProcessDownReflect::execStatus(soModuleAccesser* moduleAccesser) {
     ftStatusUniqProcessDamage::execNormalDamageCommon(moduleAccesser);
     float timer = moduleAccesser->getWorkManageModule().getFloat(0x21000008);
     if (timer > 0.0f) {

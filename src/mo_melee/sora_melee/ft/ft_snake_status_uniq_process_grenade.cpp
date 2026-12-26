@@ -4,7 +4,7 @@
 #include <so/status/so_status_module_impl.h>
 #include <types.h>
 
-class ftSnakeStatusUniqProcessGrenade : public soStatusUniqProcess {
+class ftSnakeStatusUniqProcessGrenade : public ftStatusUniqProcessShoot {
 public:
     virtual ~ftSnakeStatusUniqProcessGrenade() { }
     virtual void initStatus(soModuleAccesser* moduleAccesser);
