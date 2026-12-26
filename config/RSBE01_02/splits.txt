@@ -618,7 +618,7 @@ sora/mv/mv_THPPlayer.cpp:
 	.data       start:0x804546B0 end:0x804546D0
 	.bss        start:0x8049DC00 end:0x8049DDB0
 	.sdata      start:0x8059DB98 end:0x8059DBA0
-	.sbss       start:0x805A01E4 end:0x805A0200
+	.sbss       start:0x805A01E8 end:0x805A0200
 	.sdata2     start:0x805A1B40 end:0x805A1B60
 
 sora/mv/mv_THPRead.cpp:

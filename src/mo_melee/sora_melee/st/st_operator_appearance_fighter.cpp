@@ -13,11 +13,8 @@
 #include <st/stage.h>
 #include <types.h>
 
-// TODO: clean up - placeholder names of the facing direction of a player at the start of the match (sora_melee) and of the
-// camera controller's method that computes the shot of all fighters (main).
+// HYPOTHESIS: the facing direction of a player at the start of the match (sora_melee; it has no name in the symbols).
 extern "C" float fn_27_23E890(gmGlobalModeMelee* melee, u32 playerNo);
-extern "C" void calcStageStartCamPosTarget__14cmAIControllerFP5Vec3fP5Vec3fPfUlPC5Vec3fPC6Rect2D(cmAIController* controller, Vec3f* pos, Vec3f* target, float* unk70, int num, Vec3f* rangePos,
-                            float (*ranges)[4]);
 
 // [0, max) random float
 static inline float randf(float max) {
@@ -471,7 +468,7 @@ void stOperatorAppearanceFighter::startAppearance() {
         unk164 = unk17C + unk50;
     }
     Vec3f rangePos[4];
-    float ranges[4][4];
+    Rect2D ranges[4];
     int num = 0;
     gmGlobalModeMelee* melee = g_GameGlobal->m_modeMelee;
     for (int i = 0; i < 4; i++) {
@@ -480,11 +477,11 @@ void stOperatorAppearanceFighter::startAppearance() {
             Vec3f pos;
             g_Stage->getFighterStartPos(&pos, player->m_startPointIdx);
             float lr = fn_27_23E890(g_GameGlobal->m_modeMelee, i);
-            g_ftManager->getCameraRange(player->m_characterKind, lr, player->m_scale, &pos, ranges[num], &rangePos[num]);
+            g_ftManager->getCameraRange(player->m_characterKind, lr, player->m_scale, &pos, &ranges[num].m_left, &rangePos[num]);
             num++;
         }
     }
-    calcStageStartCamPosTarget__14cmAIControllerFP5Vec3fP5Vec3fPfUlPC5Vec3fPC6Rect2D(g_cmAIController, &unk5C, &unk17C, &unk70, unk1AC, rangePos, ranges);
+    g_cmAIController->calcStageStartCamPosTarget(&unk5C, &unk17C, &unk70, unk1AC, rangePos, ranges);
     // Now and then the camera leaves a fighter out and shows another one longer.
     if (::randf(1.0f) < 0.3f) {
         if (unk1AC == 3) {
