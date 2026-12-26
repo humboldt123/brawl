@@ -1,6 +1,8 @@
 // BYTES: soNullable derives from soNullableInterface here; the static constructor of the instance then allocates its
 // registers as the original does.
 #define SO_NULLABLE_INTERFACE_BASE
+// BYTES: the type information of the effector lists no soNull base.
+#define SO_DAMAGE_EFFECTOR_PRIVATE_NULL_BASE
 #include <so/so_module_accesser.h>
 #include <types.h>
 #include <yk/yk_damage_effector_impl.h>

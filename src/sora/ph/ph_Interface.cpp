@@ -33,6 +33,7 @@
 #include <havok/hkThreadMemory.h>
 #include <havok/hkWorld.h>
 #include <havok/hkBaseSystem.h>
+#include <havok/hkPoolMemory.h>
 #include <havok/hkCapsuleCapsuleAgent.h>
 #include <havok/hkCapsuleTriangleAgent.h>
 #include <havok/hkConstrainedSystemFilter.h>
@@ -46,6 +47,8 @@ extern "C" void __ct__12hkWorldCinfoFv(void* info);
 extern "C" void fn_802EFD3C(hkWorld* world, hkCollisionFilter* filter, hkBool runUpdate, int updateMode, int collectionMode);
 
 extern phInterface* lbl_8049DEC8[];
+extern int lbl_8059DC18;
+extern u8 lbl_805A0270;
 
 phInterface* phInterface::s_instance = nullptr;
 
@@ -117,6 +120,26 @@ void phInterface::deleteInstance() {
         }
         lbl_8049DEC8[0]->exit();
         lbl_8049DEC8[0] = nullptr;
+    }
+}
+
+// Starts the Havok base system with this game's heap behind it. HYPOTHESIS: the names of the two globals (the size of the
+// stack area and a copy of a physics flag).
+void phInterface::init() {
+    if (!m_flags40[7]) {
+        m_flags40[7] = 1;
+        g_hkMalloc = reinterpret_cast<void* (*)(int, int)>(sysAlloc);
+        g_hkFree = gfMemFree;
+        hkMemory* memory = new (Heaps::Physics) hkPoolMemory();
+        unk48 = new (Heaps::Physics) hkThreadMemory(memory, 0x10);
+        hkBaseSystem::init(memory, unk48, reinterpret_cast<void (*)(const char*, void*)>(errorReport), NULL);
+        memory->removeReference();
+        unk4C = hkMemory::s_instance->allocate(lbl_8059DC18, 1);
+        unk48->setStackArea(unk4C, lbl_8059DC18);
+        hkBaseSystem::initThread(unk48);
+    }
+    if (m_flags40[7]) {
+        lbl_805A0270 = lbl_8049DEC8[0]->m_flags40[0] ? lbl_8049DEC8[0]->m_flags40[1] : 0;
     }
 }
 
@@ -537,80 +560,6 @@ extern "C" void* fn_8009B238(void* arg) {
         }
     }
     return 0;
-}
-}
-
-namespace jj_8009A38C {
-typedef unsigned char u8;
-class Object_vptr_0 {
-public:
-    virtual void* slot0(void*, int);
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18(int);
-    char pad[8];
-    int count;
-};
-struct Self {
-    char pad[0x47];
-    u8 flag;
-    Object_vptr_0* obj;
-    void* value;
-};
-struct State {
-    char pad[0x40];
-    u8 flag;
-    u8 value;
-};
-extern "C" void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-extern "C" Object_vptr_0* __ct__12hkPoolMemoryFv(void*);
-extern "C" Object_vptr_0* __ct__14hkThreadMemoryFP8hkMemoryi(void*, Object_vptr_0*, int);
-extern "C" void init__12hkBaseSystemFP8hkMemoryP14hkThreadMemoryPFPCcPv_vPv(Object_vptr_0*, Object_vptr_0*, void (*)(int), int);
-extern "C" void initThread__12hkBaseSystemFP14hkThreadMemory(Object_vptr_0*);
-extern "C" void* sysAlloc__11phInterfaceFUlUl(int, int);
-extern "C" void gfMemFree__11phInterfaceFPv();
-extern "C" void errorReport__11phInterfaceFPCc(int);
-extern void* (*g_hkMalloc)(int, int);
-extern void (*g_hkFree)();
-extern Object_vptr_0* lbl_805A0EB8;
-extern void* lbl_8059DC18;
-extern State* lbl_8049DEC8[32];
-extern u8 lbl_805A0270;
-// TODO: clean up, give variables real names
-extern "C" void fn_8009A38C(Self* self) {
-    if (!self->flag) {
-        self->flag = 1;
-        g_hkMalloc = sysAlloc__11phInterfaceFUlUl;
-        g_hkFree = gfMemFree__11phInterfaceFPv;
-        Object_vptr_0* p = (Object_vptr_0*)__nw__FUlQ25Heaps8HeapType(0xD34, 0xD);
-        if (p) p = __ct__12hkPoolMemoryFv(p);
-        Object_vptr_0* q = (Object_vptr_0*)__nw__FUlQ25Heaps8HeapType(0x320, 0xD);
-        if (q) q = __ct__14hkThreadMemoryFP8hkMemoryi(q, p, 0x10);
-        self->obj = q;
-        init__12hkBaseSystemFP8hkMemoryP14hkThreadMemoryPFPCcPv_vPv(p, q, errorReport__11phInterfaceFPCc, 0);
-        if (--p->count == 0 && p) p->slot18(1);
-        self->value = lbl_805A0EB8->slot0(lbl_8059DC18, 1);
-        self->obj->slot0(self->value, (int)lbl_8059DC18);
-        initThread__12hkBaseSystemFP14hkThreadMemory(self->obj);
-    }
-    if (self->flag) {
-        lbl_805A0270 = lbl_8049DEC8[0]->flag ? lbl_8049DEC8[0]->value : 0;
-    }
 }
 }
 

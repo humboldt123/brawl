@@ -24,6 +24,7 @@ struct hkThreadMemory {
     int m_rowToSize[17];      // 0xB0
     signed char m_sizeToRow[0x201]; // 0xF4
     int m_largeSizeToRow[8];  // 0x2F8
+    int unk318[2];            // 0x318 (phInterface::init and hkBaseSystem::init allocate 0x320 bytes)
 
     static hkThreadMemory* s_instance;
 

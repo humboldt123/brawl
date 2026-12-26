@@ -37,8 +37,6 @@ struct hkPenetrationTarget {
 struct hkCollisionDispatcher;
 
 struct hkPhantomAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     const hkCdBody* m_rootA;                   // 0x0C root of body A (walk over m_parent)
     const hkCdBody* m_rootB;                   // 0x10 root of body B
     hkPhantomCallbackShape* m_phantomA;        // 0x14 set by createPhantomAgent for side A

@@ -618,7 +618,7 @@ sora/mv/mv_THPPlayer.cpp:
 	.data       start:0x804546B0 end:0x804546D0
 	.bss        start:0x8049DC00 end:0x8049DDB0
 	.sdata      start:0x8059DB98 end:0x8059DBA0
-	.sbss       start:0x805A01E4 end:0x805A0200
+	.sbss       start:0x805A01E8 end:0x805A0200
 	.sdata2     start:0x805A1B40 end:0x805A1B60
 
 sora/mv/mv_THPRead.cpp:
@@ -3600,6 +3600,7 @@ havok/hkPhantomAgent.cpp:
 	extab       start:0x80007B84 end:0x80007BD0
 	extabindex  start:0x8000A924 end:0x8000A960
 	.text       start:0x802C068C end:0x802C0A38
+	.data       start:0x80486EF8 end:0x80486F38
 
 havok/hkShapeCollectionAgent.cpp:
 	extab       start:0x80007BD0 end:0x80007D00
@@ -3661,6 +3662,9 @@ havok/hkGroupFilter.cpp:
 	extabindex  start:0x8000AF54 end:0x8000AF90
 	.text       start:0x802CD000 end:0x802CD5A8
 	.ctors      start:0x80406638 end:0x8040663C
+	.rodata     start:0x804101A8 end:0x804101B8
+	.data       start:0x804872B8 end:0x80487320
+	.bss        start:0x805325F0 end:0x80532600
 
 havok/hkGroupFilterClass.cpp:
 	extab       start:0x800082B0 end:0x800082B8
@@ -4314,6 +4318,7 @@ havok/hkBroadPhase.cpp:
 	extab       start:0x80008B18 end:0x80008B3C
 	extabindex  start:0x8000B9F8 end:0x8000BA10
 	.text       start:0x80312F7C end:0x80313088
+	.data       start:0x80488988 end:0x804889E0
 
 havok/hkBroadPhaseHandleClass.cpp:
 	extab       start:0x80008B3C end:0x80008B44

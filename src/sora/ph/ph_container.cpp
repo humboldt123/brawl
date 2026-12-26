@@ -82,16 +82,6 @@ void phContainer::applyData(const void* data) {
     streamReader->removeReference();
 }
 
-// Deleting destructor of a Havok object with a trivial destructor: the chunk goes back to the Havok memory system
-// (size from the object's m_memSizeAndFlags, class 0x13).
-// TODO: clean up: the class is not identified.
-extern "C" void* dtor_8008080C(void* p, s32 flags) {
-    if (p != NULL && flags > 0) {
-        hkMemory::s_instance->deallocateChunk(p, *(u16*)((char*)p + 4), 0x13);
-    }
-    return p;
-}
-
 phContainer::~phContainer() {
 }
 

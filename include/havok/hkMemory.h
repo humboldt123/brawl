@@ -41,6 +41,12 @@ struct hkMemory {
     int m_referenceCount; // 0x0C
     int m_stats[7];       // 0x10..0x2C
 
+    void removeReference() {
+        if (--m_referenceCount == 0) {
+            delete this;
+        }
+    }
+
     static hkMemory* s_instance;
     static hkMemory& getInstance() {
         return *s_instance;
@@ -54,6 +60,10 @@ struct hkMemory {
         return m.unk8 <= used ? 0 : m.unk8 - used;
     }
 };
+
+inline void hkReferencedObject::operator delete(void* p) {
+    hkMemory::getInstance().deallocateChunk(p, ((hkReferencedObject*)p)->m_memSizeAndFlags, 0x13);
+}
 
 // Class-specific allocation for reference counted objects: the allocation size is stashed in
 // m_memSizeAndFlags so deletion can hand it back to the allocator.

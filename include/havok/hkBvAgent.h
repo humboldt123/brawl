@@ -15,8 +15,6 @@ struct hkContactMgr;
 // lbl_804867BC vtable). Sub-agents are typed as hkBvAgent since all agents share that layout.
 // The slots 0x10..0x1C are a hypothesis: the names come from the map, the order does not.
 struct hkBvAgent : hkCollisionAgent {
-    HK_DECLARE_REF_ALLOCATOR(0x1d)
-
     // 0x08 (hkCollisionAgent::unk8) holds the contact manager passed to the constructor as its last argument.
     hkCollisionAgent* m_childA; // 0x0C agent of the bounding volume shape against B
     hkCollisionAgent* m_childB; // 0x10 agent of the child shape against B, made on the first overlap

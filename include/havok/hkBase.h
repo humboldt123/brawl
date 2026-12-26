@@ -52,6 +52,9 @@ struct hkReferencedObject : hkBaseObject {
     // registers across those stores), which the image never does.
     mutable s16 m_referenceCount; // 0x06
 
+    // An object without an allocator of its own goes back to the memory system as class 0x13 (defined in hkMemory.h).
+    static void operator delete(void* p);
+
     hkReferencedObject() : m_referenceCount(1) {}
     virtual ~hkReferencedObject() {}
     virtual void calcStatistics(hkStatisticsCollector* collector) const;
@@ -87,3 +90,5 @@ struct hkSingletonInitNode {
         s_head = this;
     }
 };
+
+#include <havok/hkMemory.h>
