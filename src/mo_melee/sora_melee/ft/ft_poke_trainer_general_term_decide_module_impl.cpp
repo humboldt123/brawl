@@ -44,11 +44,12 @@ public:
  virtual void fn_27_16CA8(); virtual void fn_27_16CB0(); virtual void fn_27_1CB80(); virtual unsigned int fn_27_16CB8();
 };
 
-extern "C" int fn_27_1524F0(void*, int, int, soModuleAccesser*);
+// ftGeneralTermDisideModuleImpl::checkEstablishSub, called by its symbol with the arguments this stand-in passes.
+extern "C" int checkEstablishSub__29ftGeneralTermDisideModuleImplFiP13soGeneralTermP16soModuleAccesserPUlP18soGeneralTermCache(void*, int, int, soModuleAccesser*);
 extern "C" int checkEstablishSub__40ftPokeTrainerGeneralTermDecideModuleImplFiP13soGeneralTermP16soModuleAccesserPUlP18soGeneralTermCache(void*, bool*);
 
 extern "C" int fn_27_387034(void* self, int id, int arg, soModuleAccesser* accesser) {
- if (id <= 0x4e1f) return fn_27_1524F0(self, id, arg, accesser);
+ if (id <= 0x4e1f) return checkEstablishSub__29ftGeneralTermDisideModuleImplFiP13soGeneralTermP16soModuleAccesserPUlP18soGeneralTermCache(self, id, arg, accesser);
  switch (id) {
  case 0x4e20: {
   if (!accesser->m_enumerationStart->m_workManageModule->isFlag(0x1200003e)) return 0;
