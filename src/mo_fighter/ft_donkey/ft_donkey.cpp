@@ -1,4 +1,5 @@
 // TODO: clean up - raw offset accesses into fighter/module structs; add named fields to the fighter class (or a local struct) instead of *(T*)(p + 0x..)
+#define SO_SOUND_3D_GENERATOR_ACCESSER_INLINE_DTOR // BYTES: the article sound builder's destructor expands the empty accesser teardown.
 #define SO_KINETIC_ROTATION_FIELDWISE_ZERO
 #define WN_KINETIC_MEDIATOR_INLINE_DTOR
 #define FT_SOUND_GENERATOR_DTOR_NOINLINE
@@ -431,14 +432,13 @@ struct ftDonkeyVirtualSlots {
 
 // Delete-if-flag virtual destructors.
 void* fn_92_1EA4(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_92_395C(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
+void* __dt__15soParamAccesserFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_92_3CA4(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_92_3D80(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_92_4114(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_92_448C(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_92_4708(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_92_4748(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
-void* fn_92_4F04(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
+void* __dt__6soTeamFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
+void* __dt__20soResourceIdAccesserFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
+void* __dt__17soArticleMediatorFv(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_92_4F44(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_92_4F84(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
 void* fn_92_6048(void* p, s16 flags) { if (p != 0 && flags > 0) { ::operator delete(p); } return p; }
@@ -573,22 +573,6 @@ void fn_92_CBBC(u8* p, float a0, float a1, soModuleAccesser* a2) { return ((Figh
 extern "C" {
 bool fn_92_CAA4(u8* self, acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) { return ((Fighter*)(self - 0x48))->Fighter::notifyEventAnimCmd(acmd, moduleAccesser, unk3); }
 } // extern "C"
-
-// TODO: clean up, give variables real names
-namespace jj_3AA4 {
-extern "C" void* __dt__19soReflectModuleImplFv(void*, short);
-extern "C" void __dl__FPv(void*);
-
-extern "C" void* fn_92_3AA4(void* object, short flag) {
-    if (object != 0) {
-        __dt__19soReflectModuleImplFv(object, -1);
-        if (flag > 0) {
-            __dl__FPv(object);
-        }
-    }
-    return object;
-}
-}
 
 // TODO: clean up, give variables real names
 namespace jj_8E5C {
@@ -756,21 +740,3 @@ extern "C" void fn_92_CAB4(void* self) {
     fn_92_8EE4(reinterpret_cast<u8*>(self) - 0x54);
 }
 }
-
-void operator delete(void*);
-// TODO: clean up, give variables real names
-namespace jj_42E4 {
-
-extern "C" void* __dt__17soSoundModuleImplFv(void*, short);
-
-extern "C" void* fn_92_42E4(void* object, short deleting) {
-    if (object != 0) {
-        __dt__17soSoundModuleImplFv(static_cast<unsigned char*>(object) + 0xC, -1);
-        if (deleting > 0) {
-            operator delete(object);
-        }
-    }
-    return object;
-}
-}
-
