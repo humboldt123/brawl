@@ -1,4 +1,3 @@
-#define WN_SNAKE_MORTAR_BUILDER_CTORS_OUT_OF_LINE
 #define SO_VISIBILITY_WHOLE_BOOL
 #define SO_EVENT_OBSERVER_DTOR_INLINE
 #define MT_VEC3F_IMPLICIT_ASSIGN // BYTES: the muzzle direction is copied as an aggregate (word moves), see mt_vector.h
@@ -12,9 +11,6 @@
 #define WN_SHARED_ARRAYS_1
 #define WN_ARTICLE_ANIMCMD_INT
 #define FT_REL_LINK_EXTERN
-#define WN_KINETIC_GENERIC_BUILDER
-#define WN_KINETIC_NORMAL_HOLDER_DEFAULT
-#define WN_KINETIC_NORMAL_EXTERN
 #define SO_SHAKE_TERM_CTOR
 #define SO_EFFECT_CONTINUAL_CTOR
 #define SO_OTHER_ANIM_CTOR
@@ -25,7 +21,16 @@
 #define SO_NULLABLE_INLINE_CTOR
 #define WN_ANIMCMD_UNIT_FLOAT_ARG
 #define WN_ANIMCMD_STACK_PTR
+#define WN_ANIMCMD_PRESENTER_LOCAL_STORE
 #define WN_ACCESSER_CTOR_INLINE
+#define WN_MARIO_FIREBALL_UNIT
+#define WN_STATUS_NO_TAIL
+#define WN_KINETIC_MEDIATOR_INLINE_DTOR
+#define WN_KINETIC_GRAVITY_INLINE_DTOR
+#define WN_ZELDA_LIGHTING_BOW_UNIT
+#define WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER // BYTES: the pooled shell's destructor expands its whole sora_melee teardown
+#define WN_ARTICLE_BUILDER_CTOR_INLINE
+#define WN_DUMMY_FIGHTER_FULL_BUILDER // BYTES: this unit calls the team builder constructor out of line, as the dummy fighter does
 #define soLineHierarchy soLineHierarchyOfArrayPool
 #include <wn/wn_module_accesser_builder.h>
 #undef soLineHierarchy
@@ -35,16 +40,6 @@
 #include <so/so_module_accesser.h>
 #include <so/model/so_model_module_impl.h>
 #include <gf/gf_task_scheduler.h>
-
-// The launcher's constructor expands these two constructors of its animation command unit.
-inline __attribute__((always_inline)) soArrayVector<acCmdInterpreterStackData, 8>::soArrayVector(s32)
-    : m_topIndex(0), m_lastIndex(0), m_size(0), m_isFull(false) { }
-inline __attribute__((always_inline)) soArrayContractibleTable<const acAnimCmdConv*>::soArrayContractibleTable(const acAnimCmdConv** elmnts, s32 size)
-    : m_elements(elmnts), m_size(size) {
-    if (!elmnts) {
-        m_size = 0;
-    }
-}
 
 // The launcher inlines these array destructors, including destruction of the contained elements.
 template <>
@@ -56,21 +51,11 @@ inline soArrayVector<efScreenHandle, 1>::~soArrayVector() { }
 template <>
 inline soArrayVector<soEffectContinual, 1>::~soArrayVector() { }
 template <>
-inline soArrayVector<soCollisionGroup, 1>::~soArrayVector() { }
-template <>
-inline soArrayVector<soCollisionAttackPart, 1>::~soArrayVector() { }
-template <>
-inline soArrayVector<soCollisionSearchPart, 1>::~soArrayVector() { }
-template <>
 inline soArrayVector<soInstanceUnitFullProperty<soAnimCmdControlUnit>, 6>::~soArrayVector() { }
 template <>
 inline soArrayVector<soLinkConnection, 5>::~soArrayVector() { }
 template <>
 inline soArrayVector<soInterpolation<Vec3f>, 1>::~soArrayVector() { }
-template <>
-inline soArrayVector<soInterpolation<Vec3f>, 3>::~soArrayVector() { }
-template <>
-inline soArrayVector<soGroundShapeImpl, 1>::~soArrayVector() { }
 template <>
 inline soArrayVector<soInstanceUnitFullProperty<soTransitionTerm>, 4>::~soArrayVector() { }
 template <>
@@ -78,18 +63,29 @@ inline soArrayVector<soTransitionTermGroup, 1>::~soArrayVector() { }
 template <>
 inline soArrayVector<soModelNodeSetUp, 5>::~soArrayVector() { }
 template <>
-inline soArrayContractibleTable<const acAnimCmdConv*>::~soArrayContractibleTable() { }
-template <>
 inline soArrayContractibleTable<soMotionDataConst>::~soArrayContractibleTable() { }
-inline soTransitionInfo::~soTransitionInfo() { }
-inline soKineticEnergy::~soKineticEnergy() { }
-inline wnKineticEnergyGravity::~wnKineticEnergyGravity() { }
-inline soGeneralWorkAbstract::~soGeneralWorkAbstract() { }
 
 inline soArticleMediator::~soArticleMediator() { }
 inline soTeam::~soTeam() { }
 inline soSound3dGeneratorAccesserImpl::~soSound3dGeneratorAccesserImpl() { }
 inline soResourceIdAccesser::~soResourceIdAccesser() { }
+
+// The small getters the launcher constructor expands.
+inline soEventObserverRegistrationDesc* soEventObserverRegistrationDescNull::getNullInstance() { return FT_NULL_OBSERVER_DESC; }
+inline int gfTask::getId() { return m_taskId; }
+inline gfTask::Category gfTask::getCategory() { return m_taskCategory; }
+
+// BYTES: the launcher constructor expands the module accesser builder constructor, which calls the module builders.
+#pragma dont_inline on
+#define WN_ARTICLE_BUILDER_DTOR_IN_CLASS // the destructor is defined below, outside this region
+#define WN_ZELDA_LIGHTING_BOW_BUILDER_CONFIG wnSnakeTrenchMortarModuleAccesserBuildConfig
+#include <wn/zelda/wn_zelda_lighting_bow_builder_ctor.h>
+// BYTES: as in the shell's own unit, the shell's builder teardown is compiled while inlining is off (it calls the module
+// builder destructors); the pooled shell's destructor then expands it.
+inline soModuleAccesserBuilder<wnSnakeTrenchMortarBulletModuleAccesserBuildConfig>::~soModuleAccesserBuilder() { }
+#pragma dont_inline reset
+
+inline soModuleAccesserBuilder<wnSnakeTrenchMortarModuleAccesserBuildConfig>::~soModuleAccesserBuilder() { }
 
 wnSnakeTrenchMortar::wnSnakeTrenchMortar(s32 articleId, const wnArticleBuildInfo& info, const wnSnakeTrenchMortarData* data) :
     wnWeaponBuilder<wnSnakeTrenchMortarModuleAccesserBuildConfig>(

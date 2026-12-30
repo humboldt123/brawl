@@ -1,8 +1,10 @@
-// MATCH-ONLY: the subtractions' and the addition's paired-single register colouring (see mt_vector.h).
-#define MT_VEC3F_SUB_FRESH_REGS
-#define MT_VEC3F_ADD_NATIVE_ORDER
 #define YK_STAGE_INLINE // inline members of the shared SO headers that the stage RELs emit themselves
-#define GR_EARTH_VEC_LENGTH_FABS_FRSP
+#define GR_EARTH_VEC_LENGTH_FABS_FRSP // the length of the camera step keeps the frsp after fabs (see gr_earth.h)
+// BYTES: the paired-single subtract and add of updateMove (the slope of the floor and the camera step) colour their halves
+// this way.
+#define MT_VEC3F_SUB_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_OPERAND_ORDER
 #define YK_DATA_INLINE_CTOR // the ykData / ykDataGroup constructors are inline in this REL
 
 #include <ec/ec_mgr.h>
@@ -20,6 +22,16 @@
 
 #include <st_earth/gr_earth.h>
 #include <st_earth/gr_earth_anim.h>
+
+// HYPOTHESIS: an inline test that a component is (nearly) zero; the original tests each one with the double-precision fabs.
+static inline bool grEarthChappyIsZero(float f) {
+    bool isZero = false;
+    float a = __fabs(f);
+    if (a < 0.00001f) {
+        isZero = true;
+    }
+    return isZero;
+}
 
 // HYPOTHESIS: two small constant objects (an 0xFF marker with an index) that the unit's headers instantiate.
 struct grEarthChappyMarker {
@@ -134,25 +146,6 @@ void grEarthChappy::updateYakumono(float deltaFrame) {
     }
 }
 
-// HYPOTHESIS: an inlined Vec3f::isZero (the per-component test is the shape of mtIsZero in mt_vector.h).
-static inline bool grEarthChappyIsZero(float value) {
-    bool result = false;
-    double magnitude = __fabs(value);
-    value = magnitude;
-    if (value < 0.00001f) {
-        result = true;
-    }
-    return result;
-}
-
-static inline bool grEarthChappyIsZero(const Vec3f& v) {
-    bool result = false;
-    if (grEarthChappyIsZero(v.m_x) && grEarthChappyIsZero(v.m_y) && grEarthChappyIsZero(v.m_z)) {
-        result = true;
-    }
-    return result;
-}
-
 void grEarthChappy::updateMove(float deltaFrame) {
     stEarthData* data = static_cast<stEarthData*>(getStageData());
     if (data != NULL) {
@@ -162,12 +155,8 @@ void grEarthChappy::updateMove(float deltaFrame) {
         }
         switch (m_state) {
         case 0: {
-            Vec3f* gimmick = m_posGimmickWork;
-            float x = gimmick[2].m_x;
-            m_pos.m_x = x;
-            m_pos.m_y = gimmick[2].m_y;
-            m_pos.m_z = gimmick[2].m_z;
-            m_pos.m_x = x + m_offsetX;
+            m_pos = m_posGimmickWork[2];
+            m_pos.m_x += m_offsetX;
             if (m_motion != 1) {
                 setMotion(1, true, &m_frameCount);
                 m_frame = 0.0f;
@@ -178,12 +167,8 @@ void grEarthChappy::updateMove(float deltaFrame) {
             break;
         }
         case 1: {
-            Vec3f* gimmick = m_posGimmickWork;
-            float x = gimmick[2].m_x;
-            m_pos.m_x = x;
-            m_pos.m_y = gimmick[2].m_y;
-            m_pos.m_z = gimmick[2].m_z;
-            m_pos.m_x = x + m_offsetX;
+            m_pos = m_posGimmickWork[2];
+            m_pos.m_x += m_offsetX;
             m_reqOpen = 0;
             break;
         }
@@ -203,20 +188,14 @@ void grEarthChappy::updateMove(float deltaFrame) {
             if (getMotionFrame(0) >= m_frameCount) {
                 setMotion(1, false, &m_frameCount);
                 m_itemEvent = 1;
-                Vec3f* gimmick = m_posGimmickWork;
-                m_pos.m_x = gimmick[2].m_x;
-                m_pos.m_y = gimmick[2].m_y;
-                m_pos.m_z = gimmick[2].m_z;
+                m_pos = m_posGimmickWork[2];
                 m_timer = data->unkA0;
                 m_state = 0x13;
             }
             break;
         case 0x13: {
             getNodePosition(&m_posCamera, 0, m_nodeKosi);
-            Vec3f* gimmick = m_posGimmickWork;
-            m_pos.m_x = gimmick[2].m_x;
-            m_pos.m_y = gimmick[2].m_y;
-            m_pos.m_z = gimmick[2].m_z;
+            m_pos = m_posGimmickWork[2];
             if (m_timer == 0.0f) {
                 m_timer = data->unkA0;
                 if (randf() < data->unkA4) {
@@ -350,13 +329,16 @@ void grEarthChappy::updateMove(float deltaFrame) {
             m_pos.m_y = m_posGimmickWork[1].m_y + dir.m_y;
         }
         Vec3f subjectPos;
-        subjectPos.m_x = m_subject.m_pos.m_x;
-        subjectPos.m_y = m_subject.m_pos.m_y;
-        subjectPos.m_z = m_subject.m_pos.m_z;
+        subjectPos = m_subject.m_pos;
         Vec3f diff;
         diff = m_posCamera - subjectPos;
-        if (!grEarthChappyIsZero(diff)) {
-            float step = grEarthVecLength(&diff) * 0.0125f;
+        bool isNear = false;
+        if (grEarthChappyIsZero(diff.m_x) && grEarthChappyIsZero(diff.m_y) && grEarthChappyIsZero(diff.m_z)) {
+            isNear = true;
+        }
+        if (!isNear) {
+            float step = grEarthVecLength(&diff);
+            step *= 0.0125f;
             diff.normalize();
             diff.m_x = diff.m_x * step;
             diff.m_y = diff.m_y * step;

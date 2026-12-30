@@ -15,7 +15,9 @@
 #include <wn/wn_extend_param_accesser.h>
 #include <wn/weapon.h>
 #include <ft/ft_common_data_accesser.h>
+#ifndef WN_ZELDA_LIGHTING_BOW_UNIT // the sora_melee builder mode (see below) spells the shell's builders itself
 #include <wn/snake/wn_snake_mine.h>
+#endif
 
 class Vec3f;
 class soArticle;
@@ -78,33 +80,42 @@ struct wnSnakeTrenchMortarPoolPrev<soInstancePoolInfo<E, 1, H, Init>, Next> {
 };
 
 // Sub pool of N shells: the pool of the first N - 1 shells, then the holder of the Nth.
+#define WN_SNAKE_TRENCH_MORTAR_SUB_POOL_BODY(E, N, H, Init)                                                                \
+    typedef soInstancePoolInfo<E, N, H, Init> Info;                                                                        \
+    typedef wnSnakeTrenchMortarKindInfo Next;                                                                              \
+public:                                                                                                                    \
+    virtual ~soInstancePoolSub() { }                                                                                       \
+private:                                                                                                                   \
+    typename wnSnakeTrenchMortarPoolPrev<Info, Next>::Type m_next;                                                         \
+    H<E, Next, Init> m_holder;                                                                                             \
+public:                                                                                                                    \
+    soInstancePoolSub(soModuleAccesser* acc) : m_next(acc), m_holder(acc) { }                                              \
+    E* getInstanceAt(s32 index) {                                                                                          \
+        if (index == N - 1) {                                                                                              \
+            return m_holder.getInstance();                                                                                 \
+        }                                                                                                                  \
+        return m_next.getInstanceAt(index);                                                                                \
+    }                                                                                                                      \
+    template <class Predicate>                                                                                             \
+    E* find(Predicate& predicate) {                                                                                        \
+        if (predicate(&static_cast<soArticle&>(*m_holder.getInstance())) == true) {                                        \
+            return m_holder.getInstance();                                                                                 \
+        }                                                                                                                  \
+        return m_next.find(predicate);                                                                                     \
+    }                                                                                                                      \
+    template <class Predicate, int L>                                                                                      \
+    E* find(Predicate& predicate, const soIntToType<L>&) { return find(predicate); }
 template <class E, int N, template <class, class, class> class H, class Init>
 class soInstancePoolSub<soInstancePoolInfo<E, N, H, Init>, wnSnakeTrenchMortarKindInfo> {
-    typedef soInstancePoolInfo<E, N, H, Init> Info;
-    typedef wnSnakeTrenchMortarKindInfo Next;
-public:
-    virtual ~soInstancePoolSub() { }
-private:
-    typename wnSnakeTrenchMortarPoolPrev<Info, Next>::Type m_next;
-    H<E, Next, Init> m_holder;
-public:
-    soInstancePoolSub(soModuleAccesser* acc) : m_next(acc), m_holder(acc) { }
-    E* getInstanceAt(s32 index) {
-        if (index == N - 1) {
-            return m_holder.getInstance();
-        }
-        return m_next.getInstanceAt(index);
-    }
-    template <class Predicate>
-    E* find(Predicate& predicate) {
-        if (predicate(&static_cast<soArticle&>(*m_holder.getInstance())) == true) {
-            return m_holder.getInstance();
-        }
-        return m_next.find(predicate);
-    }
-    template <class Predicate, int L>
-    E* find(Predicate& predicate, const soIntToType<L>&) { return find(predicate); }
+    WN_SNAKE_TRENCH_MORTAR_SUB_POOL_BODY(E, N, H, Init)
 };
+#ifdef WN_ZELDA_LIGHTING_BOW_UNIT
+// The single-instance sub pool of ft/builder/ft_builder_kinetic.h matches the first shell too: this one wins.
+template <>
+class soInstancePoolSub<soInstancePoolInfo<wnSnakeTrenchMortarBullet, 1, wnInstanceHolder, soIntToType<0> >, wnSnakeTrenchMortarKindInfo> {
+    WN_SNAKE_TRENCH_MORTAR_SUB_POOL_BODY(wnSnakeTrenchMortarBullet, 1, wnInstanceHolder, soIntToType<0>)
+};
+#endif
 
 
 template <>
@@ -263,6 +274,19 @@ public:
     typedef wnSnakeTrenchMortarArticleManageModuleBuilder GenerateArticleManageModuleBuilder;
     typedef wnAnimCmdModuleSubBuildConfigNoUniq<0, 0, 0, 0, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0> AnimCmdModuleSubBuildConfig;
 };
+
+#ifdef WN_ZELDA_LIGHTING_BOW_UNIT // the unit that builds the launcher, see wn/zelda/wn_zelda_lighting_bow.h
+template <>
+class soModuleAccesserBuilder<wnSnakeTrenchMortarModuleAccesserBuildConfig> : public utUnCopyable {
+public:
+    typedef wnSnakeTrenchMortarModuleAccesserBuildConfig BC;
+    WN_ZELDA_LIGHTING_BOW_BUILDER_MEMBERS
+
+    soModuleAccesserBuilder(StageObject* owner, const wnModuleAccesserBuildData& bd);
+    ~soModuleAccesserBuilder();
+    soModuleAccesser* getModuleAccesser();
+};
+#endif
 
 template <>
 class wnWeaponBuilder<wnSnakeTrenchMortarModuleAccesserBuildConfig> : public Weapon {

@@ -14,7 +14,12 @@
 #include <wn/wn_extend_param_accesser.h>
 #include <wn/weapon.h>
 #include <ft/ft_common_data_accesser.h>
-#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_UNIT
+// WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER: the sora_melee module builder of the shell (its own unit, and the launcher's unit,
+// which expands the shell's whole teardown in its pooled destructor).
+#if defined(WN_SNAKE_TRENCHMORTAR_BULLET_UNIT) && !defined(WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER)
+#define WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER
+#endif
+#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER
 #include <wn/zelda/wn_zelda_lighting_bow.h>
 #include <wn/wn_collision_search_module_builder.h>
 
@@ -38,7 +43,6 @@ public:
 };
 #else
 #include <wn/snake/wn_snake_mine.h>
-#include <wn/wn_collision_search_module_builder.h>
 #endif
 
 class Vec3f;
@@ -80,8 +84,13 @@ public:
     typedef soCollisionAttackModuleBuildConfig<soCollision::Category_Fighter, 1, 0, soCollisionAttackModuleImpl, 1, false, true>
         CollisionAttackModuleBuildConfig;
     typedef soCollisionHitModuleBuildConfigNull CollisionHitModuleBuildConfig;
+#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER
     typedef soCollisionSearchModuleBuilder<wnCollisionSearchModuleBuildConfigArticle<soCollisionSearchModuleImpl> >
         CollisionSearchModuleBuilder;
+#else
+    typedef soCollisionSearchModuleBuilder<soCollisionSearchModuleBuildConfigWeapon<soCollisionSearchModuleImpl> >
+        CollisionSearchModuleBuilder;
+#endif
     typedef soDamageModuleBuildConfigNull DamageModuleBuildConfig;
     typedef soStopModuleBuildConfigNull StopModuleBuildConfig;
     typedef soLinkModuleBuildConfigCap<5, soLinkModuleImpl> LinkModuleBuildConfig;
@@ -91,12 +100,12 @@ public:
         StatusModuleBuildConfig;
     typedef soReflectModuleBuildConfig<1, soReflectModuleImpl> ReflectModuleBuildConfig;
     typedef wnAnimCmdModuleSubBuildConfigDefault<1, 3, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0> AnimCmdModuleSubBuildConfig;
-#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_UNIT
+#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER
     typedef soGenerateArticleManageModuleBuilder<soGenerateArticleManageModuleBuildConfigNull> GenerateArticleManageModuleBuilder;
 #endif
 };
 
-#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_UNIT // the shell's own unit builds the real article (module accesser builder, fly process)
+#ifdef WN_SNAKE_TRENCHMORTAR_BULLET_BUILDER // the real module accesser builder of the shell
 #include <wn/zelda/wn_zelda_lighting_bow.h>
 #include <wn/wn_collision_search_module_builder.h>
 
@@ -130,14 +139,6 @@ public:
     virtual ~wnSnakeTrenchMortarBulletStatusUniqProcessFly() { }
 };
 
-#endif
-
-#ifndef WN_SNAKE_TRENCHMORTAR_BULLET_UNIT
-// BYTES: the shell's module accesser builder destructor is compact: the module builder destructors stay calls.
-#pragma dont_inline on
-template <>
-inline soModuleAccesserBuilder<wnSnakeTrenchMortarBulletModuleAccesserBuildConfig>::~soModuleAccesserBuilder() { }
-#pragma dont_inline reset
 #endif
 
 class wnSnakeTrenchMortarBullet : public wnWeaponBuilder<wnSnakeTrenchMortarBulletModuleAccesserBuildConfig>,
