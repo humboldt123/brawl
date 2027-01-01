@@ -3585,6 +3585,7 @@ havok/hkSimpleConstraintUtil.cpp:
 	extab       start:0x800066B0 end:0x800066D0
 	extabindex  start:0x80009A18 end:0x80009A48
 	.text       start:0x80295788 end:0x80296734
+	.sdata2     start:0x805A3E58 end:0x805A3E70
 
 havok/hkSolver.cpp:
 	extab       start:0x800066D0 end:0x80006798
