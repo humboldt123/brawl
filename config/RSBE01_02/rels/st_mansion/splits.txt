@@ -51,12 +51,12 @@ mo_stage/st_mansion/gr_mansion_area_break.cpp:
 
 mo_stage/st_mansion/gr_mansion_front.cpp:
 	.text       start:0x0000AD50 end:0x0000B8F8
-	.rodata     start:0x000000F0 end:0x00000108
+	.rodata     start:0x000000F0 end:0x00000110
 	.data       start:0x00002BE0 end:0x00002E20
 
 mo_stage/st_mansion/gr_mansion_floor.cpp:
 	.text       start:0x0000B8F8 end:0x0000CC28
-	.rodata     start:0x00000108 end:0x00000148
+	.rodata     start:0x00000110 end:0x00000148
 	.data       start:0x00002E20 end:0x00003060
 
 mo_stage/mo_stage.cpp:

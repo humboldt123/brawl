@@ -21,11 +21,11 @@ mo_stage/st_norfair/st_norfair.cpp:
 mo_stage/st_norfair/gr_norfair.cpp:
 	.text       start:0x00002C40 end:0x000033C0
 	.rodata     start:0x00000068 end:0x00000080
-	.data       start:0x00000540 end:0x00000ACC
+	.data       start:0x00000540 end:0x00000A18
 
 mo_stage/st_norfair/gr_norfair_bg.cpp:
 	.text       start:0x000033C0 end:0x0000376C
-	.data       start:0x00000ACC end:0x00000DA0
+	.data       start:0x00000A18 end:0x00000DA0
 
 mo_stage/st_norfair/gr_norfair_door.cpp:
 	.text       start:0x0000376C end:0x0000B334
