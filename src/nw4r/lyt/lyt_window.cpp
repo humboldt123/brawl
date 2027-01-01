@@ -675,16 +675,16 @@ WindowFrameSize Window::GetFrameSize(u8 frameNum, const Frame* pFrames) {
     return frameSize;
 }
 
-Material* Window::GetContentMaterial() const {
-    return GetMaterial();
-}
-
 Material* Window::GetFrameMaterial(u32 idx) const {
     if (idx >= mFrameNum) {
         return NULL;
     }
 
     return mFrames[idx].pMaterial;
+}
+
+Material* Window::GetContentMaterial() const {
+    return GetMaterial();
 }
 
 } // namespace lyt
