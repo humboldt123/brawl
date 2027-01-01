@@ -676,7 +676,7 @@ config.libs = [
             Object(Matching, "FAT/pf_path.c"),
             Object(Matching, "FAT/pf_sector.c"),
             Object(Matching, "FAT/pf_volapi.c"),
-            Object(NonMatching, "FAT/pf_code.c"),
+            Object(Matching, "FAT/pf_code.c", mw_version="GC/3.0a5"),
             Object(Matching, "FAT/pf_apicmn.c"),
             Object(Matching, "FAT/pf_system.c"),
             Object(Matching, "FAT/fa_api.c"),

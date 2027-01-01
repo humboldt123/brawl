@@ -488,7 +488,33 @@ void Window::DrawFrame(const math::VEC2& rBase, const Frame& rFrame,
     detail::DrawQuad(point, size, 1, texCoords,                                \
                      useVtxColor ? vtxColors : NULL, alpha);
 
-    DRAW_FRAME(LT, TEXTUREFLIP_NONE);
+    GetLTFrameSize(&point, &size, rBase, mSize, rFrameSize);
+    // MATCH-ONLY: GetLTTexCoord written out, so that the corner coordinates are locals of this function.
+    {
+        u8 ltx;
+        u8 lty;
+        int iy;
+        int ix;
+        const TextureFlipInfo& rInfo = GetTexutreFlipInfo(TEXTUREFLIP_NONE);
+        math::VEC2* pTexCoords = texCoords[0];
+        ix = rInfo.idx[FLIPINDEX_X];
+        iy = rInfo.idx[FLIPINDEX_Y];
+
+        f32 height = texSize.height;
+        f32 width = texSize.width;
+        math::VEC2 fTexSize(width, height);
+        ltx = rInfo.coords[VERTEXCOLOR_LT][ix];
+        lty = rInfo.coords[VERTEXCOLOR_LT][iy];
+
+        pTexCoords[VERTEXCOLOR_LT][ix] = pTexCoords[VERTEXCOLOR_LB][ix] = ltx;
+        pTexCoords[VERTEXCOLOR_LT][iy] = pTexCoords[VERTEXCOLOR_RT][iy] = lty;
+
+        pTexCoords[VERTEXCOLOR_RB][ix] = pTexCoords[VERTEXCOLOR_RT][ix] =
+            ltx + size.width / ((rInfo.coords[VERTEXCOLOR_RT][ix] - ltx) * fTexSize[ix]);
+        pTexCoords[VERTEXCOLOR_RB][iy] = pTexCoords[VERTEXCOLOR_LB][iy] =
+            lty + size.height / ((rInfo.coords[VERTEXCOLOR_LB][iy] - lty) * fTexSize[iy]);
+    }
+    detail::DrawQuad(point, size, 1, texCoords, useVtxColor ? vtxColors : NULL, alpha);
     DRAW_FRAME(RT, TEXTUREFLIP_H);
     DRAW_FRAME(RB, TEXTUREFLIP_180);
     DRAW_FRAME(LB, TEXTUREFLIP_V);
