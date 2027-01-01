@@ -30,7 +30,7 @@
 
 namespace aiweapon {
 // MATCH-ONLY: the prediction core calls the scalar solver out of line.
-int calc_acc(float, float, float, float, float, float*, float*, float*, float*) __attribute__((never_inline));
+int calc_acc(float*, float*, float*, float*, float, float, float, float, float) __attribute__((never_inline));
 }
 
 int aiWeapon::getWnKind() {
@@ -875,8 +875,8 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
     case 2: {
         float xEntry0, xExit0, xEntry1, xExit1;
         float yEntry0, yExit0, yEntry1, yExit1;
-        if (!aiweapon::calc_acc(pos.m_x, velocity.m_x, m_acceleration.m_x, radius, m_pos.m_x,
-                                &xEntry0, &xExit0, &xEntry1, &xExit1)) {
+        if (!aiweapon::calc_acc(&xEntry0, &xExit0, &xEntry1, &xExit1,
+                                pos.m_x, velocity.m_x, m_acceleration.m_x, radius, m_pos.m_x)) {
             if (!(pos.m_x - radiusX <= m_pos.m_x && pos.m_x + radiusX >= m_pos.m_x)) {
                 return -1;
             }
@@ -885,8 +885,8 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
             xExit1 = 99999.9f;
             xEntry1 = 99999.9f;
         }
-        if (!aiweapon::calc_acc(pos.m_y, velocity.m_y, m_acceleration.m_y, radius, m_pos.m_y,
-                                &yEntry0, &yExit0, &yEntry1, &yExit1)) {
+        if (!aiweapon::calc_acc(&yEntry0, &yExit0, &yEntry1, &yExit1,
+                                pos.m_y, velocity.m_y, m_acceleration.m_y, radius, m_pos.m_y)) {
             if (!(pos.m_y - radiusY <= m_pos.m_y && pos.m_y + radiusY >= m_pos.m_y)) {
                 return -1;
             }
@@ -976,8 +976,8 @@ AiClBlock* aiWeapon::getFloorBlk() {
 // HYPOTHESIS: aiweapon is a namespace rather than a class with static helpers;
 // the map spelling and the absence of a receiver establish the calling ABI.
 namespace aiweapon {
-int calc_acc(float target, float velocity, float acceleration, float radius, float position,
-             float* entry0, float* exit0, float* entry1, float* exit1) {
+int calc_acc(float* entry0, float* exit0, float* entry1, float* exit1,
+             float target, float velocity, float acceleration, float radius, float position) {
     float absAcceleration = __fabsf(acceleration);
     if (absAcceleration > 0.001f) {
         float turn = -(velocity / acceleration);
