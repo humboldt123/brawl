@@ -6864,7 +6864,7 @@ config.libs = [
             Object(Matching, "mo_menu/mu_proc_opt_song.cpp"),
             Object(Matching, "mo_menu/mu_proc_wifi_friend.cpp"),
             Object(Matching, "mo_menu/mu_proc_wifi_anybody.cpp"),
-            Object(NonMatching, "mo_menu/mu_proc_wifi_opt.cpp"),
+            Object(Matching, "mo_menu/mu_proc_wifi_opt.cpp"),
             Object(NonMatching, "mo_menu/mu_button.cpp"),
             Object(Matching, "mo_menu/mu_main_panel_ctrl.cpp"),
             Object(Matching, "mo_menu/mu_soft_list_data.cpp"),
@@ -7045,7 +7045,7 @@ config.libs = [
         "cflags": cflags_rel,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_menu/mu_wifi_watch.cpp"),
+            Object(Matching, "mo_menu/mu_wifi_watch.cpp"),
         ],
     },
     {
