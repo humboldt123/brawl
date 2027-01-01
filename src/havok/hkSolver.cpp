@@ -95,6 +95,7 @@
 #include <havok/hkSolver.h>
 #include <havok/hkPadSpu.h>
 #include <havok/hkJacobianSchema.h>
+#include <havok/hkJacobianPairContactSchema.h>
 #include <havok/hkJacobianHeaderSchema.h>
 #include <havok/hkJacobianBuilder.h>
 #include <havok/hkJacobianElement.h>
@@ -454,8 +455,8 @@ extern "C" bool fn_8029F0C8(int product);
 // the contact / friction / pulley rows only the schema. The last argument is the stepper's delayed result.
 extern "C" void fn_80299808(const hkSolverInfo& info, void* temp, void* unk, const hkVector4* jac, hkVelocityAccumulator* a,
                             hkVelocityAccumulator* b, hkReal* sum, int* delayed);
-extern "C" void fn_80299C10(const hkSolverInfo& info, void* schema, const void* jac, hkVelocityAccumulator* a,
-                            hkVelocityAccumulator* b, hkReal* sum, int* delayed);
+extern "C" void fn_80299C10(const hkSolverInfo& info, const hkJacobianPairContactSchema& schema, const void* jac,
+                            hkVelocityAccumulator* a, hkVelocityAccumulator* b, hkReal* sum, int* delayed);
 extern "C" void fn_8029A6C0(const hkSolverInfo& info, void* schema, const void* jac, hkVelocityAccumulator* a,
                             hkVelocityAccumulator* b, hkReal* sum, int* delayed);
 extern "C" void fn_8029AF94(const hkSolverInfo& info, void* schema, const void* jac, hkVelocityAccumulator* a,
@@ -544,7 +545,7 @@ extern "C" void fn_802987AC(const hkSolverInfo* solverInfo, char* schemas, char*
             break;
         case 4: {
             hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-            fn_80299C10(*solverInfo, schema, j, a, b, sum, &delayed);
+            fn_80299C10(*solverInfo, *(const hkJacobianPairContactSchema*)schema, j, a, b, sum, &delayed);
             jac = (hkJacobianElement*)j->next(2);
             schema += 8;
             sum += 2;
@@ -552,7 +553,7 @@ extern "C" void fn_802987AC(const hkSolverInfo* solverInfo, char* schemas, char*
                 break;
             }
             j = (hk1Lin2AngJacobian*)jac;
-            fn_80299C10(*solverInfo, schema, j, a, b, sum, &delayed);
+            fn_80299C10(*solverInfo, *(const hkJacobianPairContactSchema*)schema, j, a, b, sum, &delayed);
             jac = (hkJacobianElement*)j->next(2);
             schema += 8;
             sum += 2;
@@ -803,7 +804,7 @@ extern "C" int fn_80298EAC(const hkSolverInfo& info, hkSolverStepTemp& temp, cha
             break;
         case 4: {
             hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac->as1Lin2Ang();
-            fn_80299C10(info, schema, j, a, b, sum, &delayed);
+            fn_80299C10(info, *(const hkJacobianPairContactSchema*)schema, j, a, b, sum, &delayed);
             jac = (hkJacobianElement*)j->next(2);
             schema += 8;
             sum += 2;
@@ -811,7 +812,7 @@ extern "C" int fn_80298EAC(const hkSolverInfo& info, hkSolverStepTemp& temp, cha
                 break;
             }
             j = (hk1Lin2AngJacobian*)jac->as1Lin2Ang();
-            fn_80299C10(info, schema, j, a, b, sum, &delayed);
+            fn_80299C10(info, *(const hkJacobianPairContactSchema*)schema, j, a, b, sum, &delayed);
             jac = (hkJacobianElement*)j->next(2);
             schema += 8;
             sum += 2;
@@ -1920,9 +1921,8 @@ static inline void hkSolver_applyImpulse01(hkReal impulse0, hkReal impulse1, con
 // schema's off-diagonal term (0x04); when the pair solution pushes on only one contact the rows fall back to the
 // single contact solutions (contact 1 first, then contact 0), which only push.
 // TODO: clean up (draft).
-extern "C" void fn_80299C10(const hkSolverInfo& info, void* schemaData, const void* jacobian, hkVelocityAccumulator* a,
-                            hkVelocityAccumulator* b, hkReal* sum, int* delayed) {
-    hkReal* schema = (hkReal*)schemaData;
+extern "C" void fn_80299C10(const hkSolverInfo& info, const hkJacobianPairContactSchema& schema, const void* jacobian,
+                            hkVelocityAccumulator* a, hkVelocityAccumulator* b, hkReal* sum, int* delayed) {
     const hkVector4* ja = (const hkVector4*)jacobian;
     hkVector4 rhs;
     hkVector4 pl1;
@@ -1949,8 +1949,8 @@ extern "C" void fn_80299C10(const hkSolverInfo& info, void* schemaData, const vo
     paa1.add4(pl1);
     hkReal err1 = jb[0].w - ((paa1.x + paa1.y) + paa1.z);
     rhs.y = err1;
-    hkReal x0 = rhs.y * schema[1] + rhs.x * ja[2].w;
-    hkReal x1 = rhs.x * schema[1] + rhs.y * jb[2].w;
+    hkReal x0 = rhs.y * schema.unk04 + rhs.x * ja[2].w;
+    hkReal x1 = rhs.x * schema.unk04 + rhs.y * jb[2].w;
     if (x0 > 0.0f) {
         if (x1 > 0.0f) {
             hkSolver_applyImpulse01(x0, x1, ja, a, b, sum);
