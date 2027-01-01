@@ -30,7 +30,6 @@ public:
 
 extern "C" int strncmp(const char*, const char*, size_t);
 // HYPOTHESIS: grCollision::getJoint(ground, mdlIndex, nodeIndex) (main.dol, unnamed); setNodeCollision flips its bits.
-extern "C" grCollisionJoint* fn_80110C78(grCollision* collision, Ground* ground, u32 mdlIndex, u32 nodeIndex);
 // HYPOTHESIS: stShadow::addGroundInfo (unnamed in st_shadow.cpp), the counterpart of fn_27_228FD8.
 extern "C" void fn_27_228C74(stShadow* shadow, Ground* ground);
 
@@ -842,7 +841,7 @@ bool Ground::setNodeCollision(bool setCollision, u32 sceneModelIndex, u32 nodeIn
     }
     grCollision* collision = m_collision;
     if (collision != NULL) {
-        grCollisionJoint* joint = fn_80110C78(collision, this, sceneModelIndex, nodeIndex);
+        grCollisionJoint* joint = collision->searchJoint(this, sceneModelIndex, nodeIndex);
         if (joint != NULL) {
             joint->m_0x56_7 = true;
             if (setCollision) {

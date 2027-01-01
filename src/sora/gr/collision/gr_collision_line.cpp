@@ -4,8 +4,6 @@
 #include <types.h>
 
 extern grCollisionManager* lbl_805A0360;
-// HYPOTHESIS: grCollision::getLineId (gr_collision.o).
-extern "C" u32 fn_80111C70(grCollision* collision, grCollisionLine* line);
 
 // A line work whose line, joint and collision are all set, whose joint is active and whose collision is enabled.
 static inline bool isActiveLineWork(const grCollisionLineWork* lineWork) {
@@ -306,7 +304,7 @@ bool grCollisionLineWork::isLinkSameDirFlag(grCollisionLineWork* target) const {
 }
 
 u32 grCollisionLineWork::getLineId() {
-    return fn_80111C70(m_collision, m_collisionLine);
+    return m_collision->getLineId(m_collisionLine);
 }
 // Steps to the neighbouring line at whichever end of this segment is nearer to `pos`.
 bool grCollisionLineWork::getNextLineWork(const Vec2f& pos, grCollisionLineWork* out) const {

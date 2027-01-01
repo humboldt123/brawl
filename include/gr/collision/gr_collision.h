@@ -90,7 +90,7 @@ public:
     void setDisableForce();
     void setJointStatus(bool enable, Ground* ground);
     void setJointAILowPriority(bool lowPriority);
-    grCollisionJoint* searchJoint(Ground* ground, u16 modelIndex, u16 nodeIndex);
+    grCollisionJoint* searchJoint(Ground* ground, u32 modelIndex, u32 nodeIndex);
     const char* getJointNodeName(u32 nodeIndex);
     void initWorkVtxPos(u16 index, const Vec2f* pos);
     void setWorkVtxPos(u16 index, Vec2f* pos);
@@ -120,7 +120,7 @@ public:
     grCollisionLine* getLeftLine(grCollisionLine* line);
     grCollisionJoint* getJointByLineId(u32 lineIndex);
     int getLineIndex(grCollisionLine* line);
-    u32 getLineId(grCollisionLine* line);
+    u32 getLineId(grCollisionLine* line) const;
     grCollData::VtxData* getSrcVtx(grCollisionJoint* joint, int index);
     Vec2f* getDstVtx(grCollisionJoint* joint, int index);
     void getSegment(clSegment2D* outSegment, grCollisionLine* line);

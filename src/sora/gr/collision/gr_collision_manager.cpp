@@ -16,7 +16,6 @@
 
 extern "C" void setDisableForce__11grCollisionFv(grCollision* collision);
 extern "C" void updateLineStatus__11grCollisionFv(grCollision* collision);
-extern "C" void fn_8011135C(grCollision* collision, grCollision* target);
 
 // HYPOTHESIS: g_grCollisionList links grCollision through m_next (0x30); g_grCollStatusList at 0x8049E594.
 typedef nw4r::ut::LinkList<grCollision, 0x30> grCollisionNodeList;
@@ -77,7 +76,7 @@ void grCollisionManager::collisionUpdate(bool dynamic) {
                 if (target->m_isEnabled && dynamic == collision->m_isDynamic && (((u8)collision->_spacer[0] >> 6) & 1) &&
                     (((u8)target->_spacer[0] >> 5) & 1))
                 {
-                    fn_8011135C(collision, target);
+                    collision->updateLinkVirtual1(target);
                 }
             }
         }

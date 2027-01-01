@@ -9,8 +9,6 @@
 // parameters of grCollision::getJoint / getLine are probably not u16; the stand-ins keep the symbols of the members.
 extern "C" grCollisionJoint* getJoint__11grCollisionFUl(grCollision* collision, u32 index);
 extern "C" grCollisionLine* getLine__11grCollisionFUs(grCollision* collision, u32 index);
-// grCollision::getLineId; symbols.txt still names it fn_80111C70 (gr_collision.cpp defines it under that name).
-extern "C" u32 fn_80111C70(grCollision* collision, grCollisionLine* line);
 
 // BYTES: the line bounds here keep each difference in the register of its result (the mt_ps_minmax helpers use two).
 static inline float lineMin(register float a, register float b) {
@@ -105,7 +103,7 @@ void grCollisionRaycheck::raycheckSub(grCollision* collision) {
                     m_unk14 = rate;
                     m_hitNormal.m_x = normal.m_x;
                     m_hitNormal.m_y = normal.m_y;
-                    m_unk3C = fn_80111C70(collision, line);
+                    m_unk3C = collision->getLineId(line);
                     m_hit = 1;
                 }
             }

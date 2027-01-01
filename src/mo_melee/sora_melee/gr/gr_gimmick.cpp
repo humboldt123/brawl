@@ -505,32 +505,29 @@ extern "C" void* __construct_new_array(
     void*, void (*)(), void*, unsigned long, int);
 extern "C" void setIdentity__6MatrixFv(void*);
 
-extern const float lbl_27_rodata_4388;
-extern const float lbl_27_rodata_4398;
-
 struct Data {
     float a, b, c, d, e, f, g, h, i;
     float j, k, l, m, n, o, p, q, r;
 
     Data()
-        : a(lbl_27_rodata_4388),
-          b(lbl_27_rodata_4388),
-          c(lbl_27_rodata_4388),
-          d(lbl_27_rodata_4388),
-          e(lbl_27_rodata_4388),
-          f(lbl_27_rodata_4388),
-          g(lbl_27_rodata_4398),
-          h(lbl_27_rodata_4398),
-          i(lbl_27_rodata_4398),
-          j(lbl_27_rodata_4388),
-          k(lbl_27_rodata_4388),
-          l(lbl_27_rodata_4388),
-          m(lbl_27_rodata_4388),
-          n(lbl_27_rodata_4388),
-          o(lbl_27_rodata_4388),
-          p(lbl_27_rodata_4398),
-          q(lbl_27_rodata_4398),
-          r(lbl_27_rodata_4398) {}
+        : a(0.0f),
+          b(0.0f),
+          c(0.0f),
+          d(0.0f),
+          e(0.0f),
+          f(0.0f),
+          g(1.0f),
+          h(1.0f),
+          i(1.0f),
+          j(0.0f),
+          k(0.0f),
+          l(0.0f),
+          m(0.0f),
+          n(0.0f),
+          o(0.0f),
+          p(1.0f),
+          q(1.0f),
+          r(1.0f) {}
 };
 
 struct Callback {

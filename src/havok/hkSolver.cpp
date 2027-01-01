@@ -128,18 +128,23 @@ void hkSolver::popVelocityAccumulators() {}
 
 void hkSolver::storeVelocityAccumulators(hkVelocityAccumulator* a, hkVelocityAccumulator* b) {}
 
+// Pointer plus a byte offset (map name hkAddByteOffset).
+// MATCH-ONLY: the reference parameters (hkSolveStepJacobians below keeps the offset of every step in a register).
+template <class T>
+static inline T* hkAddByteOffset(T* const& base, const int& offset) {
+    return (T*)((char*)base + offset);
+}
+
 u8* hkJacobianBallSocketChainSchema::getAccumulatorOffsetsBase() const {
     return (u8*)this + 0x10;
 }
 
 u8* hkJacobianBallSocketChainSchema::getMatrixBuffer(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30;
+    return hkAddByteOffset(base, ((m_numChains << 2) - m_numChains) * 0x30);
 }
 
 u8* hkJacobianBallSocketChainSchema::getTempBuffer(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30 + m_numChains * 0x90;
+    return hkAddByteOffset(getMatrixBuffer(base), m_numChains * 0x90);
 }
 
 hkChainSolverInfo::hkChainSolverInfo(u32 v) {
@@ -147,8 +152,7 @@ hkChainSolverInfo::hkChainSolverInfo(u32 v) {
 }
 
 u8* hkJacobianPoweredChainSchema::getAngularJacobians(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30;
+    return hkAddByteOffset(base, ((m_numChains << 2) - m_numChains) * 0x30);
 }
 
 u8* hkJacobianPoweredChainSchema::getAccumulatorOffsetsBase() const {
@@ -156,8 +160,8 @@ u8* hkJacobianPoweredChainSchema::getAccumulatorOffsetsBase() const {
 }
 
 u8* hkJacobianPoweredChainSchema::getMatrixBuffer(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30 + t * 0x20;
+    int n = m_numChains;
+    return hkAddByteOffset(getAngularJacobians(base), ((n << 2) - n) * 0x20);
 }
 
 u8* hkJacobianPoweredChainSchema::getChildConstraintStatusBase() const {
@@ -165,13 +169,12 @@ u8* hkJacobianPoweredChainSchema::getChildConstraintStatusBase() const {
 }
 
 u8* hkJacobianPoweredChainSchema::getTempBuffer(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30 + t * 0x20 + m_numChains * 0x3C0;
+    return hkAddByteOffset(hkAddByteOffset(getAngularJacobians(base), ((m_numChains << 2) - m_numChains) * 0x20),
+                           m_numChains * 0x3C0);
 }
 
 u8* hkJacobianPoweredChainSchema::getVelocityBuffer(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30 + t * 0x20 + m_numChains * 0x3C0 + (m_numChains + 1) * 0x20;
+    return hkAddByteOffset(hkAddByteOffset(getMatrixBuffer(base), m_numChains * 0x3C0), (m_numChains + 1) * 0x20);
 }
 
 float hk2AngJacobian::getAngularRhs() const {
@@ -197,17 +200,15 @@ hkJacobianElement* hkJacobianElement::as2Ang() {
 }
 
 u8* hkJacobianBallSocketChainSchema::getEnd(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30 + m_numChains * 0x90 + (m_numChains + 1) * 0x10;
+    return hkAddByteOffset(getTempBuffer(base), (m_numChains + 1) * 0x10);
 }
 
 u8* hkJacobianPoweredChainSchema::getEnd(u8* base) const {
-    u32 t = (m_numChains << 2) - m_numChains;
-    return base + t * 0x30 + t * 0x20 + m_numChains * 0x3C0 + (m_numChains + 1) * 0x20 + m_numChains * 0x20;
+    return hkAddByteOffset(getVelocityBuffer(base), m_numChains * 0x20);
 }
 
 u8* hkJacobianStiffSpringChainSchema::getEnd(u8* base) const {
-    u8* end = base + m_numChains * 0x30 + m_numChains * 0xC + (m_numChains + 1) * 4;
+    u8* end = hkAddByteOffset(hkAddByteOffset(base, m_numChains * 0x30), m_numChains * 0xC) + (m_numChains + 1) * 4;
     return (u8*)(((u32)end + 0xF) & ~0xF);
 }
 
@@ -469,9 +470,12 @@ extern "C" char* fn_8029E670(char* p, int offset);
 #define HK_SCHEMA(s) ((hkJacobianSchema*)(s))
 #define HK_NEXT_SCHEMA(s) ((char*)fn_802997F4((int)(s), HK_SCHEMA(s)->getSchemaSize()))
 
+// MATCH-ONLY: without copy propagation the helpers' parameters stay in registers of their own.
+#pragma push
+#pragma opt_propagation off
 // Map name hkSolver__hkSolveStepJacobians: the stepper with everything inlined, for a single step (step 0).
 // TODO: clean up (draft): same body as the out-of-line stepper below.
-static inline void hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp& temp, char* schemas, u8* base, u8* jacobians, hkReal* sum) {
+static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp& temp, char* schemas, u8* base, u8* jacobians, hkReal* sum) {
     int delayed = 0;
     hkVelocityAccumulator* a;
     hkVelocityAccumulator* b;
@@ -708,52 +712,37 @@ static inline void hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp& t
         case 0:
             hkSolver::storeDelayedResult(delayed);
             hkSolver::storeVelocityAccumulators(a, b);
-            return;
+            return true;
         case 22:
             hkSolver::storeVelocityAccumulators(a, b);
             fn_8029673C(info, temp, base, schema, jac, sum);
-            {
-                int n = ((const hkJacobianStiffSpringChainSchema*)schema)->m_numChains;
-                hkJacobianElement* end =
-                    (hkJacobianElement*)((const hkJacobianStiffSpringChainSchema*)schema)->getEnd((u8*)jac);
-                schema = HK_NEXT_SCHEMA(schema);
-                sum += n;
-                jac = end;
-            }
+            sum += ((const hkJacobianStiffSpringChainSchema*)schema)->m_numChains;
+            jac = (hkJacobianElement*)((const hkJacobianStiffSpringChainSchema*)schema)->getEnd((u8*)jac);
+            schema = (char*)hkAddByteOffset(HK_SCHEMA(schema), (int)HK_SCHEMA(schema)->getSchemaSize());
             hkSolver::loadFixedRegisters();
             hkSolver::loadVelocityAccumulators(a, b);
             break;
         case 23:
             hkSolver::storeVelocityAccumulators(a, b);
             fn_80297758(info, temp, base, (hkJacobianBallSocketChainSchema*)schema, jac, sum);
-            {
-                int n = ((const hkJacobianBallSocketChainSchema*)schema)->m_numChains;
-                hkJacobianElement* end =
-                    (hkJacobianElement*)((const hkJacobianBallSocketChainSchema*)schema)->getEnd((u8*)jac);
-                schema = HK_NEXT_SCHEMA(schema);
-                sum += n * 3;
-                jac = end;
-            }
+            sum += ((const hkJacobianBallSocketChainSchema*)schema)->m_numChains * 3;
+            jac = (hkJacobianElement*)((const hkJacobianBallSocketChainSchema*)schema)->getEnd((u8*)jac);
+            schema = (char*)hkAddByteOffset(HK_SCHEMA(schema), (int)HK_SCHEMA(schema)->getSchemaSize());
             hkSolver::loadFixedRegisters();
             hkSolver::loadVelocityAccumulators(a, b);
             break;
         case 24:
             hkSolver::storeVelocityAccumulators(a, b);
             fn_80297B4C(info, temp, base, (const hkJacobianPoweredChainSchema*)schema, jac, sum);
-            {
-                int n = ((const hkJacobianPoweredChainSchema*)schema)->m_numChains;
-                hkJacobianElement* end =
-                    (hkJacobianElement*)((const hkJacobianPoweredChainSchema*)schema)->getEnd((u8*)jac);
-                schema = HK_NEXT_SCHEMA(schema);
-                sum += n * 6;
-                jac = end;
-            }
+            sum += ((const hkJacobianPoweredChainSchema*)schema)->m_numChains * 6;
+            jac = (hkJacobianElement*)((const hkJacobianPoweredChainSchema*)schema)->getEnd((u8*)jac);
+            schema = (char*)hkAddByteOffset(HK_SCHEMA(schema), (int)HK_SCHEMA(schema)->getSchemaSize());
             hkSolver::loadFixedRegisters();
             hkSolver::loadVelocityAccumulators(a, b);
             break;
         default:
             *(int*)0 = 0;
-            return;
+            return false;
         }
     }
 }
@@ -762,8 +751,9 @@ extern "C" void fn_802987AC(const hkSolverInfo& info, char* schemas, u8* base, u
     hkSolverStepTemp temp;
     temp.m_firstFactor.m_value = 0.0f;
     temp.m_step = 0;
-    hkSolveStepBody(info, temp, schemas, base, jacobians, sum);
+    int done = hkSolveStepBody(info, temp, schemas, base, jacobians, sum);
 }
+#pragma pop
 
 // Map name hkSolver__stepJacobian: one pass over the schema stream. Header schemas switch the body pair (storing the
 // previous pair's velocities), every row schema runs its solver and advances the Jacobian and result pointers.
@@ -1020,7 +1010,7 @@ extern "C" int fn_80298EAC(const hkSolverInfo& info, hkSolverStepTemp& temp, cha
         case 23:
             hkSolver::storeVelocityAccumulators(a, b);
             fn_80297758(info, temp, base, (hkJacobianBallSocketChainSchema*)schema, jac, sum);
-            sum += (((hkJacobianBallSocketChainSchema*)schema)->m_numChains << 2) - ((hkJacobianBallSocketChainSchema*)schema)->m_numChains;
+            sum += ((hkJacobianBallSocketChainSchema*)schema)->m_numChains * 3;
             jac = (hkJacobianElement*)((hkJacobianBallSocketChainSchema*)schema)->getEnd((u8*)jac);
             schema = HK_NEXT_SCHEMA(schema);
             hkSolver::loadFixedRegisters();
@@ -1029,7 +1019,7 @@ extern "C" int fn_80298EAC(const hkSolverInfo& info, hkSolverStepTemp& temp, cha
         case 24:
             hkSolver::storeVelocityAccumulators(a, b);
             fn_80297B4C(info, temp, base, (const hkJacobianPoweredChainSchema*)schema, jac, sum);
-            sum += *(int*)(schema + 8) * 6;
+            sum += ((hkJacobianPoweredChainSchema*)schema)->m_numChains * 6;
             jac = (hkJacobianElement*)((hkJacobianPoweredChainSchema*)schema)->getEnd((u8*)jac);
             schema = HK_NEXT_SCHEMA(schema);
             hkSolver::loadFixedRegisters();

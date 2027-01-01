@@ -1798,8 +1798,12 @@ static inline muAdvSealTask* getTask() {
 }
 
 void muAdvSealWinList::init(MuMsg* msg) {
+    // MATCH-ONLY: the locals declared up here, the comma expression and the u32 index casts fix the register order
     ecMgr* ec = g_ecMgr;
+    u32 i;
     muAdvSealTask* task = getTask();
+    Item* item;
+    Vec3f* posPtr;
     {
         Item* item = m_items;
         for (int i = 0; i < 0x500;) {
@@ -1810,17 +1814,16 @@ void muAdvSealWinList::init(MuMsg* msg) {
     }
     unk3CD0 = 0;
     {
-        Item* item = m_items;
+        item = m_items;
         muAdvSealTask* task = s_sealTask;
         fn_800ADD1C(task->m_sealList, 0, 1);
         m_numItems = task->m_sealList->unk2EF4;
         if (m_numItems > 0x500) {
             m_numItems = 0x500;
         }
-        int i;
-        for (i = 0; i < m_numItems; i++, item++) {
-            item->m_data = &task->m_sealList->unk0[task->m_sealList->unk7E4[i]];
-            item->m_count = item->m_savedCount = task->m_sealList->unk14[task->m_sealList->unk7E4[i]];
+        for (int i = 0; i < m_numItems; i++, item++) {
+            item->m_data = &task->m_sealList->unk0[task->m_sealList->unk7E4[static_cast<u32>(i)]];
+            item->m_count = item->m_savedCount = task->m_sealList->unk14[task->m_sealList->unk7E4[static_cast<u32>(i)]];
             m_order[i] = item;
         }
         m_numOrder = m_numItems;
@@ -1852,10 +1855,10 @@ void muAdvSealWinList::init(MuMsg* msg) {
     ec->setMdlPriority(m_effect3CD8, 0x20);
     ec->setParent(m_effect3CD8, task->m_effect1AF94, "pos04", false);
     fn_800607C8(ec, m_effect3CD8);
-    for (u32 i = 0; i < 13; i++) {
+    for (i = 0; i < 13; i++) {
         Vec3f pos(0.0f, -3.0f * static_cast<int>(i), 0.0f);
-        Vec3f* posPtr = &pos;
         int effect;
+        Vec3f* posPtr = (0, &pos);
         if (i & 1) {
             effect = s_effects[s_sealTask->m_padKind][12];
         } else {
@@ -1888,7 +1891,7 @@ void muAdvSealWinList::init(MuMsg* msg) {
     ec->setMdlPriority(m_effect3D4C, 0x20);
     ec->setParent(m_effect3D4C, task->m_effect1AF94, "pos04", false);
     fn_800607C8(ec, m_effect3D4C);
-    for (u32 i = 0; i < 5; i++) {
+    for (i = 0; i < 5; i++) {
         char node[] = "pos00";
         Vec3f pos(0.0f, 0.0f, 0.0f);
         m_effect3D50[i] = ec->setEffect(static_cast<EfID>(s_effects[s_sealTask->m_padKind][17]), &pos);
@@ -1921,7 +1924,7 @@ void muAdvSealWinList::init(MuMsg* msg) {
         m_effect3D6C = ec->setEffect(static_cast<EfID>(s_effects[s_sealTask->m_padKind][23]));
         ec->setMdlPriority(m_effect3D6C, 0x64);
         ec->setParent(m_effect3D6C, task->m_effect1AF94, "pos04", false);
-        for (u32 i = 0; i < 10; i++) {
+        for (i = 0; i < 10; i++) {
             char node[] = "pos00";
             m_effect3D70[i] = ec->setEffect(static_cast<EfID>(s_effects[s_sealTask->m_padKind][24]));
             ec->setMdlPriority(m_effect3D70[i], 0x65);
@@ -1933,7 +1936,7 @@ void muAdvSealWinList::init(MuMsg* msg) {
         ec->setMdlPriority(m_effect3D98, 0x73);
         ec->setParent(m_effect3D98, m_effect3D6C, "pos00", false);
     }
-    for (u32 i = 0; i < 13; i++) {
+    for (i = 0; i < 13; i++) {
         msg->attachScnMdlSimple(i, fn_800607C8(ec, m_effect3CDC[i]), 0, 0.0625f);
         msg->setFontType(i, 1);
         msg->setAlignMode(i, MuMsg::Align_Center);

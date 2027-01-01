@@ -1143,7 +1143,7 @@ sora/gr/collision/gr_collision.cpp:
 	.text       start:0x80110748 end:0x801122E4
 	.ctors      start:0x8040654C end:0x80406550
 	.bss        start:0x8049E570 end:0x8049E588
-	.sbss       start:0x805A0360 end:0x805A0370
+	.sbss       start:0x805A0360 end:0x805A0368
 	.sdata2     start:0x805A2908 end:0x805A2928
 
 sora/gr/collision/gr_collision_handle.cpp:
@@ -1168,6 +1168,7 @@ sora/gr/collision/gr_collision_line_work.cpp:
 
 sora/gr/collision/gr_collision_body.cpp:
 	.text       start:0x801173C0 end:0x801256E4
+	.sbss       start:0x805A0368 end:0x805A0370
 
 sora/gr/collision/gr_collision_body_rhombus.cpp:
 	.text       start:0x801256E4 end:0x80132004
@@ -3713,6 +3714,10 @@ havok/hkHeightFieldAgent.cpp:
 	extab       start:0x8000747C end:0x800075F4
 	extabindex  start:0x8000A4A4 end:0x8000A5A0
 	.text       start:0x802B4524 end:0x802B7934
+	.rodata     start:0x8040FD38 end:0x8040FDC0
+	.data       start:0x80486BE8 end:0x80486CA8
+	.sdata      start:0x8059EF78 end:0x8059EF88
+	.sdata2     start:0x805A3F50 end:0x805A3F60
 
 havok/hkCdBodyClass.cpp:
 	extab       start:0x800075F4 end:0x800075FC

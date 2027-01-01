@@ -785,18 +785,14 @@ void stShadow::registShadowObj(std::vector<nw4r::g3d::ScnObj*>* lists) {
     }
 }
 
-extern "C" u32 fn_80111C70(grCollision*, grCollisionLine*);
-extern const float lbl_27_rodata_3708[];
 
 // HYPOTHESIS: find the highest eligible floor beneath this shadow and remember its ground and model.
 int stShadow::fn_27_229644(ShadowObject* object) {
-    // BYTES: the original loads the bounds and height limits from one constant pool base.
-    const float* values = lbl_27_rodata_3708;
-    float top = values[5]; // 0.1
-    float best = values[4]; // -2000
+    float best = -2000.0f;
+    float top = 0.1f;
     float radius = object->unk18;
     clAABBox2D bounds;
-    bounds.m_unk2 = object->unk10 - values[6]; // 110
+    bounds.m_unk2 = object->unk10 - 110.0f;
     bounds.m_unk4 = object->unk10 + top;
     bounds.m_unk1 = object->unkC - radius;
     bounds.m_unk3 = object->unkC + radius;
@@ -833,8 +829,8 @@ int stShadow::fn_27_229644(ShadowObject* object) {
                     continue;
                 if (a.m_x < x && x <= b.m_x) {
                     float height = a.m_y + (b.m_y - a.m_y) * ((x - a.m_x) / (b.m_x - a.m_x));
-                    if (values[3] + y > height && height > best) { // 5 units above the object
-                        object->unk1c = fn_80111C70(collision, line);
+                    if (5.0f + y > height && height > best) { // 5 units above the object
+                        object->unk1c = collision->getLineId(line);
                         best = height;
                         if (joint->m_ground) {
                             object->unk20 = joint->m_ground;

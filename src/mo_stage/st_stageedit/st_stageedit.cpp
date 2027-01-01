@@ -28,8 +28,6 @@
 
 // Unnamed helpers of other modules the stage calls directly.
 extern "C" {
-// grCollision member (main): updateLinkVirtual1.
-void fn_8011135C(grCollision* collision, grCollision* target);
 // stAreaManager: the singleton, its constructor, initMng and eraseAll
 extern stAreaManager* lbl_27_bss_5780;
 }
@@ -1689,8 +1687,8 @@ void stEdit::update(float deltaFrame) {
                             (mask & maskA[j] & 0xFFFC0000) != 0) {
                             first->removeLinkTarget(second);
                             second->removeLinkTarget(first);
-                            fn_8011135C(first, second);
-                            fn_8011135C(second, first);
+                            first->updateLinkVirtual1(second);
+                            second->updateLinkVirtual1(first);
                         }
                     }
                 }
@@ -1705,8 +1703,8 @@ void stEdit::update(float deltaFrame) {
                         if (second != NULL && (mask & maskA[j] & 0x3FFFF) != 0 && (mask & maskA[j] & 0xFFFC0000) != 0) {
                             first->removeLinkTarget(second);
                             second->removeLinkTarget(first);
-                            fn_8011135C(first, second);
-                            fn_8011135C(second, first);
+                            first->updateLinkVirtual1(second);
+                            second->updateLinkVirtual1(first);
                         }
                     }
                     first->setVLinkUpdateStatus(false);

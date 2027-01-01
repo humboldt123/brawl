@@ -205,7 +205,7 @@ void grCollision::setJointAILowPriority(bool lowPriority) {
     }
 }
 
-grCollisionJoint* grCollision::searchJoint(Ground* ground, u16 modelIndex, u16 nodeIndex) {
+grCollisionJoint* grCollision::searchJoint(Ground* ground, u32 modelIndex, u32 nodeIndex) {
     for (u32 i = 0; i < m_jointLen; i++) {
         grCollisionJoint* joint = getJointAt(this, i);
         if (joint->m_ground == ground && joint->_0x4E == modelIndex && joint->m_nodeIndex == nodeIndex) {
@@ -345,13 +345,25 @@ void grCollision::updateLineStatus() {
 }
 
 void grCollision::updateLinkVirtual() {
-    for (u32 i = 0; i < m_jointLen; i++) {
-        grCollisionJoint* joint = &m_joints[i];
+    // MATCH-ONLY: the locals and their order, and the joint offsets kept next to the counters (as removeLink does).
+    grCollisionJoint* joint;
+    grCollisionJoint* other;
+    u32 inner;
+    u32 offset;
+    u32 j;
+    u32 i;
+    Vec2f margin(1.0f, 1.0f); // BYTES: the original sets it up and never reads it (compare updateLinkVirtual2).
+    i = 0;
+    offset = 0;
+    for (; i < m_jointLen; offset += sizeof(grCollisionJoint), i++) {
+        joint = (grCollisionJoint*)((char*)m_joints + offset);
         if (joint->m_0x54_6 && joint->m_0x54_0) {
             clAABBox2D box;
             __memcpy(&box, &joint->m_aabBox, sizeof(clAABBox2D));
-            for (u32 j = i + 1; j < m_jointLen; j++) {
-                grCollisionJoint* other = &m_joints[j];
+            j = i + 1;
+            inner = j * sizeof(grCollisionJoint);
+            for (; j < m_jointLen; inner += sizeof(grCollisionJoint), j++) {
+                other = (grCollisionJoint*)((char*)m_joints + inner);
                 if (other->m_0x54_6 && other->m_0x54_0 && box.checkIntersect1(other->m_aabBox)) {
                     updateLinkVirtual2(joint, other);
                 }
@@ -403,14 +415,30 @@ void grCollision::removeLinkTarget(grCollision* target) {
 }
 
 void grCollision::updateLinkVirtual1(grCollision* target) {
+    // MATCH-ONLY: the locals and their order, and the joint offsets kept next to the counters (as removeLink does).
+    u32 j;
+    clAABBox2D* targetBox;
+    grCollisionJoint* targetJoint;
+    grCollisionJoint* joint;
+    u32 offset;
+    u16 count;
+    u32 inner;
+    u32 i;
+
     if (m_aabBox.checkIntersect1(target->m_aabBox)) {
-        for (u32 i = 0; i < target->m_jointLen; i++) {
-            grCollisionJoint* targetJoint = &target->m_joints[i];
+        i = 0;
+        offset = 0;
+        count = target->m_jointLen;
+        for (; i < count; offset += sizeof(grCollisionJoint), i++) {
+            targetJoint = (grCollisionJoint*)((char*)target->m_joints + offset);
             if (targetJoint->m_0x54_6 && targetJoint->m_0x54_0) {
                 if (m_aabBox.checkIntersect1(targetJoint->m_aabBox)) {
-                    for (u32 j = 0; j < m_jointLen; j++) {
-                        grCollisionJoint* joint = &m_joints[j];
-                        if (joint->m_0x54_6 && joint->m_0x54_0 && joint->m_aabBox.checkIntersect1(targetJoint->m_aabBox)) {
+                    targetBox = &targetJoint->m_aabBox;
+                    j = 0;
+                    inner = 0;
+                    for (; j < m_jointLen; inner += sizeof(grCollisionJoint), j++) {
+                        joint = (grCollisionJoint*)((char*)m_joints + inner);
+                        if (joint->m_0x54_6 && joint->m_0x54_0 && joint->m_aabBox.checkIntersect1(*targetBox)) {
                             updateLinkVirtual2(joint, targetJoint);
                         }
                     }
@@ -704,14 +732,14 @@ int grCollision::getLineIndex(grCollisionLine* line) {
     return (u32)((char*)line - (char*)m_lines) / 18;
 }
 
-u32 grCollision::getLineId(grCollisionLine* line) {
+u32 grCollision::getLineId(grCollisionLine* line) const {
     union {
         u32 m_whole;
         grCollLineIdParts m_parts;
     } id;
     id.m_whole = 0xFFFF;
     id.m_parts.m_collisionIndex = m_index;
-    id.m_parts.m_lineIndex = getLineIndex(line);
+    id.m_parts.m_lineIndex = (u32)((char*)line - (char*)m_lines) / 18; // as in getLineIndex
     return id.m_whole;
 }
 
@@ -869,186 +897,3 @@ void grCollision::copyVtxToPrev() {
 }
 
 grCollisionList g_grCollisionList;
-
-// TODO: clean up, give variables real names
-namespace jj_80111C70 {
-union C {
-    u32 w;
-    u16 h[2];
-};
-
-// TODO: clean up, give variables real names
-extern "C" C fn_80111C70(const s32* arg0, s32 arg1) {
-    C c;
-    c.w = 0xFFFFu;
-    c.h[0] = *(const u16*)arg0;
-    c.h[1] = (u16)(((u32)arg1 - (u32)arg0[5]) / 18u);
-    return c;
-}
-}
-
-namespace jj_80110C78 {
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void* fn_80110C78(void* arg0, u32 arg1, u32 arg2, u32 arg3) {
-    u16 count = *(u16*)((u8*)arg0 + 6);
-    void* entry;
-    s32 offset = 0;
-    for (u32 i = 0; i < count; i++) {
-        void* base = *(void**)((u8*)arg0 + 0x18);
-        entry = (void*)((u8*)base + offset);
-        if (*(u32*)((u8*)entry + 0x58) == arg1 &&
-            *(u16*)((u8*)entry + 0x4E) == arg2 &&
-            *(u16*)((u8*)entry + 0x50) == arg3) {
-            return (void*)entry;
-        }
-        offset += 0x60;
-    }
-    return 0;
-}
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8011112C {
-typedef unsigned char u8;
-typedef unsigned short u16;
-typedef unsigned int u32;
-
-extern float lbl_805A2910;
-
-struct Vec2 {
-    float x, y;
-
-    Vec2() {
-        x = lbl_805A2910;
-        y = lbl_805A2910;
-    }
-};
-
-struct Box {
-    u32 a, b, c, d;
-};
-
-struct Item {
-    u8 pad0[0x10];
-    Box box;
-    u8 pad20[0x34];
-    u8 flags;
-    u8 pad55[0xB];
-};
-
-struct Object {
-    u8 pad0[6];
-    u16 count;
-    u8 pad8[0x10];
-    Item* items;
-};
-
-extern "C" int checkIntersect1__10clAABBox2DCFRC10clAABBox2D(Box*, Box*);
-
-// TODO: clean up, give variables real names
-inline void run(Object* arg) {
-    u32 i;
-    int offset;
-    Object* self;
-    u32 j;
-    int innerOffset;
-    Item* b;
-    Item* a;
-    Vec2 unused;
-
-    self = arg;
-    i = 0;
-    offset = 0;
-
-    for (; i < self->count; offset += 0x60, ++i) {
-        a = (Item*)((u8*)self->items + offset);
-        if (((a->flags >> 6) & 1) && (a->flags & 1)) {
-            Box box = a->box;
-            j = i + 1;
-            innerOffset = j * 0x60;
-
-            for (; j < self->count; innerOffset += 0x60, ++j) {
-                b = (Item*)((u8*)self->items + innerOffset);
-                if (((b->flags >> 6) & 1) && (b->flags & 1) &&
-                    checkIntersect1__10clAABBox2DCFRC10clAABBox2D(&box, &b->box)) {
-                    ((grCollision*)self)->updateLinkVirtual2((grCollisionJoint*)a, (grCollisionJoint*)b);
-                }
-            }
-        }
-    }
-}
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8011112C(Object* self) {
-    run(self);
-}
-}
-
-namespace jj_8011135C {
-typedef unsigned char u8;
-typedef unsigned short u16;
-typedef unsigned int u32;
-
-struct Box {
-    u32 a, b, c, d;
-};
-
-struct Item {
-    u8 pad0[0x10];
-    Box box;
-    u8 pad20[0x34];
-    u8 flags;
-    u8 pad55[0xB];
-};
-
-struct Object {
-    u8 pad0[6];
-    u16 count;
-    u8 pad8[0x10];
-    Item* items;
-    Box box;
-};
-
-extern "C" int checkIntersect1__10clAABBox2DCFRC10clAABBox2D(Box*, Box*);
-
-// TODO: clean up, give variables real names
-extern "C" void fn_8011135C(void* arg0, void* arg1) {
-    Object* self = (Object*)arg0;
-    Object* other = (Object*)arg1;
-    u32 j;
-    Box* boxB;
-    Item* b;
-    Item* a;
-    int innerOffset;
-
-    if (checkIntersect1__10clAABBox2DCFRC10clAABBox2D(&self->box, &other->box)) {
-        int offset;
-        u16 count;
-        u32 i;
-        count = other->count;
-        i = 0;
-        offset = 0;
-        while (i < count) {
-            b = (Item*)((u8*)other->items + offset);
-            if (((b->flags >> 6) & 1) && (b->flags & 1) &&
-                checkIntersect1__10clAABBox2DCFRC10clAABBox2D(&self->box, &b->box)) {
-                boxB = &b->box;
-                j = 0;
-                innerOffset = 0;
-                while (j < self->count) {
-                    a = (Item*)((u8*)self->items + innerOffset);
-                    if (((a->flags >> 6) & 1) && (a->flags & 1) &&
-                        checkIntersect1__10clAABBox2DCFRC10clAABBox2D(&a->box, boxB)) {
-                        ((grCollision*)self)->updateLinkVirtual2((grCollisionJoint*)a, (grCollisionJoint*)b);
-                    }
-                    innerOffset += 0x60;
-                    j++;
-                }
-            }
-            offset += 0x60;
-            i++;
-        }
-    }
-}
-}
-

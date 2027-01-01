@@ -3569,6 +3569,7 @@ void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 size) {
 
 s32 fn_80263E18(TMCC_JPEGDEC_Context* ctx) {
     TMCC_JPEGDEC_DecStatus* status = (TMCC_JPEGDEC_DecStatus*)((TMCC_JPEGDEC_ExifCtx*)ctx)->status;
+    TMCC_JPEGDEC_Stream* stream = &ctx->stream;
     u8 byte;
     s32 result;
     u16 mcuX;
@@ -3577,19 +3578,19 @@ s32 fn_80263E18(TMCC_JPEGDEC_Context* ctx) {
     if (ctx->unk1808 == 1) {
         return 0;
     }
-    result = TMCC_JPEGDEC_rewind_ptr(&ctx->stream);
+    result = TMCC_JPEGDEC_rewind_ptr(stream);
     if (result < 0) {
         return result;
     }
-    byte = *ctx->stream.cur;
+    byte = *stream->cur;
     for (;;) {
         while (byte != 0xFF) {
-            result = TMCC_JPEGDEC_get_byte(&byte, &ctx->stream);
+            result = TMCC_JPEGDEC_get_byte(&byte, stream);
             if (result < 0) {
                 return result;
             }
         }
-        result = TMCC_JPEGDEC_get_byte(&byte, &ctx->stream);
+        result = TMCC_JPEGDEC_get_byte(&byte, stream);
         if (byte == 0xD9) {
             if (result < 0 && result != -0x90) {
                 return result;
@@ -3602,6 +3603,9 @@ s32 fn_80263E18(TMCC_JPEGDEC_Context* ctx) {
         if (byte >= 0xD0U && byte <= 0xD7U) {
             break;
         }
+
+        // MATCH-ONLY: setting the stream again keeps the separate jump back to the next scan.
+        stream = &ctx->stream;
     }
 
     {
@@ -3630,13 +3634,13 @@ s32 fn_80263E18(TMCC_JPEGDEC_Context* ctx) {
         ctx->unk40 = (mcuX << 16) + mcuY;
     }
 
-    result = TMCC_JPEGDEC_init_buff(&ctx->stream);
+    result = TMCC_JPEGDEC_init_buff(stream);
     if (result < 0) {
         return result;
     }
     status->mcuX = mcuX;
     status->mcuY = mcuY;
-    status->unk10 = TMCC_JPEGDEC_get_position(&ctx->stream);
+    status->unk10 = TMCC_JPEGDEC_get_position(stream);
     return status->unk18 - status->mcuY * status->mcusPerRow - status->mcuX;
 }
 

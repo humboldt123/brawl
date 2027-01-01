@@ -55,33 +55,6 @@ hkHeightFieldAgent::hkHeightFieldAgent(const hkCdBody& bodyA, const hkCdBody& bo
 #include <havok/hkShapeRayCastCollector.h>
 #include <havok/hkRotation.h>
 
-// Turns the hits of the swept convex body's ray against the height field into collision points for a cd point
-// collector. HYPOTHESIS: the member names (from their use in addRayHit).
-struct hkHeightFieldRayForwardingCollector : hkShapeRayCastCollector {
-    hkVector4 m_currentFrom;         // 0x10
-    hkReal m_currentRadius;          // 0x20
-    hkVector4 m_path;                // 0x30
-    const hkCdBody* m_convexBody;    // 0x40
-    hkCdPointCollector* m_collector; // 0x44
-
-    virtual void addRayHit(const hkCdBody& body, const hkShapeRayCastOutput& hit);
-};
-
-// The hit point on the ray, moved back by the convex radius along the hit normal (rotated into world space); the
-// normal's w is the hit fraction. The early-out fraction follows the wrapped collector's.
-void hkHeightFieldRayForwardingCollector::addRayHit(const hkCdBody& body, const hkShapeRayCastOutput& hit) {
-    hkCdPoint point;
-    point.m_cdBodyA = m_convexBody;
-    point.m_cdBodyB = &body;
-    point.m_contact.m_position.setAddMul4(m_currentFrom, m_path, hit.m_hitFraction);
-    point.m_contact.m_normal._setRotatedDir(body.getTransform().getRotation(), hit.m_normal);
-    point.m_contact.m_position.setAddMul4(point.m_contact.m_position, point.m_contact.m_normal, -m_currentRadius);
-    point.m_contact.m_normal.w = hit.m_hitFraction;
-    m_collector->addCdPoint(&point);
-    m_earlyOutHitFraction = m_collector->m_earlyOutDistance < m_earlyOutHitFraction ? m_collector->m_earlyOutDistance
-                                                                                     : m_earlyOutHitFraction;
-}
-
 // Height field x convex pairs in both orders (shape types 18 and 21).
 void hkHeightFieldAgent::registerAgent(hkCollisionDispatcher* dispatcher) {
     hkAgentFuncs af;
@@ -112,6 +85,19 @@ hkCollisionAgent* hkHeightFieldAgent::createHeightFieldBAgent(const hkCdBody& bo
 hkCollisionAgent* hkHeightFieldAgent::createHeightFieldAAgent(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                                               hkCollisionInput& input, hkContactMgr* contactMgr) {
     return new hkSymmetricAgent<hkHeightFieldAgent>(bodyB, bodyA, input, contactMgr);
+}
+
+// Gives every contact point back to the contact manager, then deletes the agent.
+void hkHeightFieldAgent::cleanup() {
+    if (unk8 != 0) {
+        for (int i = 0; i < m_contactPointId.getSize(); i++) {
+            u16 id = m_contactPointId[i];
+            if (id != 0xFFFF) {
+                ((hkContactMgr*)unk8)->removeContactPoint(id);
+            }
+        }
+    }
+    delete this;
 }
 
 #include <havok/hkMonitorStream.h>
@@ -157,6 +143,13 @@ static inline void hkHeightFieldAgent_transformSpheres(const hkTransform& t, con
     }
 }
 
+#pragma push
+#pragma auto_inline off
+void hkHeightFieldAgent::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
+    staticGetPenetrations(a, b, c, target);
+}
+#pragma pop
+
 void hkHeightFieldAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                                void* target) {
     HK_TIMER_BEGIN_LIST_DECL("HeightField", "GetSpheres");
@@ -199,6 +192,14 @@ void hkHeightFieldAgent::staticGetPenetrations(const hkCdBody& bodyA, const hkCd
     hkThreadMemory::s_instance->deallocateStack(sphereBuffer);
     HK_TIMER_END_LIST();
 }
+
+#pragma push
+#pragma auto_inline off
+void hkHeightFieldAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
+    staticGetClosestPoints(a, b, c, target);
+}
+#pragma pop
+
 void hkHeightFieldAgent::staticGetClosestPoints(const hkCdBody& bodyA, const hkCdBody& bodyB, hkCollisionInput& input,
                                                 void* target) {
     HK_TIMER_BEGIN_LIST_DECL("HeightField", "bTA");
@@ -257,13 +258,39 @@ void hkHeightFieldAgent::staticGetClosestPoints(const hkCdBody& bodyA, const hkC
     HK_TIMER_END_LIST();
 }
 
+// Turns the hits of the swept convex body's ray against the height field into collision points for a cd point
+// collector. HYPOTHESIS: the member names (from their use in addRayHit).
+struct hkHeightFieldRayForwardingCollector : hkShapeRayCastCollector {
+    hkVector4 m_currentFrom;         // 0x10
+    hkReal m_currentRadius;          // 0x20
+    hkVector4 m_path;                // 0x30
+    const hkCdBody* m_convexBody;    // 0x40
+    hkCdPointCollector* m_collector; // 0x44
+
+    virtual void addRayHit(const hkCdBody& body, const hkShapeRayCastOutput& hit);
+};
+
+// The hit point on the ray, moved back by the convex radius along the hit normal (rotated into world space); the
+// normal's w is the hit fraction. The early-out fraction follows the wrapped collector's.
+inline void hkHeightFieldRayForwardingCollector::addRayHit(const hkCdBody& body, const hkShapeRayCastOutput& hit) {
+    hkCdPoint point;
+    point.m_cdBodyA = m_convexBody;
+    point.m_cdBodyB = &body;
+    point.m_contact.m_position.setAddMul4(m_currentFrom, m_path, hit.m_hitFraction);
+    point.m_contact.m_normal._setRotatedDir(body.getTransform().getRotation(), hit.m_normal);
+    point.m_contact.m_position.setAddMul4(point.m_contact.m_position, point.m_contact.m_normal, -m_currentRadius);
+    point.m_contact.m_normal.w = hit.m_hitFraction;
+    m_collector->addCdPoint(&point);
+    m_earlyOutHitFraction = m_collector->m_earlyOutDistance < m_earlyOutHitFraction ? m_collector->m_earlyOutDistance
+                                                                                     : m_earlyOutHitFraction;
+}
+
 // The ray input of hkHeightFieldShape::castSphere: a ray with the sphere radius and the allowed extra penetration.
 // HYPOTHESIS: the names.
 struct hkHeightFieldSphereCastInput : hkShapeRayCastInput {
     hkReal m_radius;                // 0x28
     hkReal m_maxExtraPenetration;   // 0x2C
 };
-
 
 void hkHeightFieldAgent::staticLinearCast(const hkCdBody& bodyA, const hkCdBody& bodyB, hkLinearCastCollisionInput& input,
                                           void* target, void* startTarget) {
@@ -289,67 +316,68 @@ void hkHeightFieldAgent::staticLinearCast(const hkCdBody& bodyA, const hkCdBody&
     const hkVector4* spheres = csA->getCollisionSpheres(sphereBuffer);
 
     HK_TIMER_SPLIT_LIST("CastSpheres");
-    hkHeightFieldSphereCastInput ray;
-    // TODO: clean up -- the pointer keeps the input's address in a register as in the image.
-    rayPtr = &ray;
-    ray.unk20 = 0;
-    ray.unk24 = 0;
-    ray.m_maxExtraPenetration = input.unk20;
+    {
+        hkHeightFieldSphereCastInput ray;
+        // TODO: clean up -- the pointer keeps the input's address in a register as in the image.
+        rayPtr = &ray;
+        ray.unk20 = 0;
+        ray.unk24 = 0;
+        ray.m_maxExtraPenetration = input.unk20;
 
-    hkHeightFieldRayForwardingCollector rayCollector;
-    rayCollector.m_path = input.m_path;
-    rayCollector.m_convexBody = &bodyA;
-    rayCollector.m_collector = (hkCdPointCollector*)target;
+        hkHeightFieldRayForwardingCollector rayCollector;
+        rayCollector.m_path = input.m_path;
+        rayCollector.m_convexBody = &bodyA;
+        rayCollector.m_collector = (hkCdPointCollector*)target;
 
-    // TODO: clean up -- both transforms written out (load orders for the image's registers).
-    for (int i = 0; i < numSpheres; i++) {
-        {
-            hkReal z = spheres->z;
-            hkReal x = spheres->x;
-            hkReal y = spheres->y;
-            ray.m_from.x = bTa.m_translation.x + (x * bTa.m_rotation.m_col0.x + y * bTa.m_rotation.m_col1.x + z * bTa.m_rotation.m_col2.x);
-            ray.m_from.y = bTa.m_translation.y + (x * bTa.m_rotation.m_col0.y + y * bTa.m_rotation.m_col1.y + z * bTa.m_rotation.m_col2.y);
-            ray.m_from.z = bTa.m_translation.z + (x * bTa.m_rotation.m_col0.z + y * bTa.m_rotation.m_col1.z + z * bTa.m_rotation.m_col2.z);
-            ray.m_from.w = 0.0f;
+        // TODO: clean up -- both transforms written out (load orders for the image's registers).
+        for (int i = 0; i < numSpheres; i++) {
+            {
+                hkReal z = spheres->z;
+                hkReal x = spheres->x;
+                hkReal y = spheres->y;
+                ray.m_from.x = bTa.m_translation.x + (x * bTa.m_rotation.m_col0.x + y * bTa.m_rotation.m_col1.x + z * bTa.m_rotation.m_col2.x);
+                ray.m_from.y = bTa.m_translation.y + (x * bTa.m_rotation.m_col0.y + y * bTa.m_rotation.m_col1.y + z * bTa.m_rotation.m_col2.y);
+                ray.m_from.z = bTa.m_translation.z + (x * bTa.m_rotation.m_col0.z + y * bTa.m_rotation.m_col1.z + z * bTa.m_rotation.m_col2.z);
+                ray.m_from.w = 0.0f;
+            }
+            ray.m_radius = spheres->w;
+            ray.m_to.setAdd4(ray.m_from, pathLocal);
+            {
+                hkReal z = spheres->z;
+                hkReal y = spheres->y;
+                hkReal x = spheres->x;
+                const hkTransform& tr = bodyA.getTransform();
+                rayCollector.m_currentFrom.x = tr.m_translation.x + (x * tr.m_rotation.m_col0.x + y * tr.m_rotation.m_col1.x + z * tr.m_rotation.m_col2.x);
+                rayCollector.m_currentFrom.y = tr.m_translation.y + (x * tr.m_rotation.m_col0.y + y * tr.m_rotation.m_col1.y + z * tr.m_rotation.m_col2.y);
+                rayCollector.m_currentFrom.z = tr.m_translation.z + (x * tr.m_rotation.m_col0.z + y * tr.m_rotation.m_col1.z + z * tr.m_rotation.m_col2.z);
+                rayCollector.m_currentFrom.w = 0.0f;
+            }
+            rayCollector.m_currentRadius = spheres->w;
+            hfB->castSphere(*rayPtr, bodyB, rayCollector);
+            spheres++;
         }
-        ray.m_radius = spheres->w;
-        ray.m_to.setAdd4(ray.m_from, pathLocal);
-        {
-            hkReal z = spheres->z;
-            hkReal y = spheres->y;
-            hkReal x = spheres->x;
-            const hkTransform& tr = bodyA.getTransform();
-            rayCollector.m_currentFrom.x = tr.m_translation.x + (x * tr.m_rotation.m_col0.x + y * tr.m_rotation.m_col1.x + z * tr.m_rotation.m_col2.x);
-            rayCollector.m_currentFrom.y = tr.m_translation.y + (x * tr.m_rotation.m_col0.y + y * tr.m_rotation.m_col1.y + z * tr.m_rotation.m_col2.y);
-            rayCollector.m_currentFrom.z = tr.m_translation.z + (x * tr.m_rotation.m_col0.z + y * tr.m_rotation.m_col1.z + z * tr.m_rotation.m_col2.z);
-            rayCollector.m_currentFrom.w = 0.0f;
-        }
-        rayCollector.m_currentRadius = spheres->w;
-        hfB->castSphere(*rayPtr, bodyB, rayCollector);
-        spheres++;
     }
     hkThreadMemory::s_instance->deallocateStack(sphereBuffer);
     HK_TIMER_END_LIST();
 }
 
-#include <havok/hkProcessCollisionOutput.h>
+#pragma push
+#pragma auto_inline off
+void hkHeightFieldAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
+    staticLinearCast(a, b, c, target, d);
+}
+#pragma pop
 
-// The timer names of processCollision are not in the unit's string pool. TODO: clean up -- string literals once the
-// unit's .data is split.
-extern "C" const char lbl_80486C98[]; // "LtHeightField"
-extern "C" const char lbl_8059EF80[6]; // "StbTA"
-extern "C" const char lbl_80486C88[]; // "StgetSpheres"
-extern "C" const char lbl_80486C7C[]; // "Stcollide"
-extern "C" const char lbl_80486C70[]; // "Stexamine"
-extern "C" const char lbl_8059EF7C[3]; // "lt"
+#include <havok/hkProcessCollisionOutput.h>
 
 #pragma push
 #pragma inline_max_auto_size(2000)
 // One contact point per collision sphere of the convex body: a sphere within the tolerance of the height field keeps
 // (or gets) a contact point, a sphere outside it loses its point.
-void hkHeightFieldAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bodyB, hkProcessCollisionInput& input,
+// BYTES: the inline method owns its timer strings separately from the shared query strings.
+inline void hkHeightFieldAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& bodyB, hkProcessCollisionInput& input,
                                           void* out) {
-    // TODO: clean up -- the list begin written out with the extern names (end read before limit) and the
+    // TODO: clean up -- the list begin written out (end read before limit) and the
     // declared-first timer forms below give the image's registers in both copies of this body.
     {
         char* end;
@@ -360,8 +388,8 @@ void hkHeightFieldAgent::processCollision(const hkCdBody& bodyA, const hkCdBody&
         end = mStream->unk4;
         if (hkBool(end < limit)) {
             hkMonitorStream::TimerBeginListCommand* h = (hkMonitorStream::TimerBeginListCommand*)end;
-            h->m_name = lbl_80486C98;
-            h->m_firstSplitName = lbl_8059EF80;
+            h->m_name = "LtHeightField";
+            h->m_firstSplitName = "StbTA";
             h->m_time = hkMonitorStream_getTicks();
             mStream->unk4 = (char*)(h + 1);
         }
@@ -377,19 +405,19 @@ void hkHeightFieldAgent::processCollision(const hkCdBody& bodyA, const hkCdBody&
     hkVector4* sphereBuffer = (hkVector4*)hkThreadMemory::s_instance->allocateStack(numSpheres * sizeof(hkVector4));
 
     u16* cpId = m_contactPointId.begin();
-    HK_MONITOR_TIMER_COMMAND_DECL(lbl_80486C88);
+    HK_TIMER_SPLIT_LIST_DECL("getSpheres");
     const hkVector4* spheres = csA->getCollisionSpheres(sphereBuffer);
     hkHeightFieldAgent_transformSpheres(bTa, spheres, numSpheres, sphereBuffer);
 
     hkVector4* collideOut = (hkVector4*)hkThreadMemory::s_instance->allocateStack(numSpheres * sizeof(hkVector4));
-    HK_MONITOR_TIMER_COMMAND_DECL(lbl_80486C7C);
+    HK_TIMER_SPLIT_LIST_DECL("collide");
     hkHeightFieldCollideSpheresInput in;
     in.m_spheres = sphereBuffer;
     in.m_numSpheres = numSpheres;
     in.m_tolerance = input.getTolerance();
     hfB->collideSpheres(in, collideOut);
 
-    HK_MONITOR_TIMER_COMMAND_DECL(lbl_80486C70);
+    HK_TIMER_SPLIT_LIST_DECL("examine");
     {
         hkReal tolerance = input.getTolerance();
         const hkVector4* o = collideOut;
@@ -427,10 +455,9 @@ void hkHeightFieldAgent::processCollision(const hkCdBody& bodyA, const hkCdBody&
     }
     hkThreadMemory::s_instance->deallocateStack(collideOut);
     hkThreadMemory::s_instance->deallocateStack(sphereBuffer);
-    HK_MONITOR_TIMER_COMMAND_DECL(lbl_8059EF7C);
+    HK_TIMER_END_LIST_DECL();
 }
 #pragma pop
-
 
 // Moves a flipped contact point to the other body's surface and turns its normal around.
 static inline void hkHeightFieldAgent_flipContact(hkContactPoint& c) {
@@ -444,64 +471,3 @@ static inline void hkHeightFieldAgent_flipContact(hkContactPoint& c) {
     c.m_normal.y = -c.m_normal.y;
     c.m_normal.z = -c.m_normal.z;
 }
-
-#pragma dont_inline on
-void hkHeightFieldAgent::getPenetrations(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    staticGetPenetrations(a, b, c, target);
-}
-
-void hkHeightFieldAgent::getClosestPoints(const hkCdBody& a, const hkCdBody& b, hkCollisionInput& c, void* target) {
-    staticGetClosestPoints(a, b, c, target);
-}
-
-void hkHeightFieldAgent::linearCast(const hkCdBody& a, const hkCdBody& b, hkLinearCastCollisionInput& c, void* target, void* d) {
-    staticLinearCast(a, b, c, target, d);
-}
-#pragma dont_inline reset
-
-// fn_802B4A60: body from https://github.com/jj-link/brawl src/havok/fn_802B4A60.cpp (namespaced; labels as in our symbols).
-#include <types.h>
-namespace jj_fn_802B4A60 {
-class Inner {
-public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4(unsigned int);
-    virtual void v5();
-    virtual void v6();
-};
-
-class Outer {
-public:
-    virtual void v0(int);
-    virtual void v1();
-    virtual void v2();
-    char pad[4];
-    Inner* m_inner;
-    unsigned short* m_table;
-    int m_count;
-};
-
-// TODO: cleanup (shape from jj-link/brawl fn_802B4A60)
-extern "C" void fn_802B4A60(Outer* self) {
-    if (self->m_inner != 0) {
-        int off;
-        int i;
-        i = 0;
-        off = 0;
-        while (i < self->m_count) {
-            unsigned int id = *(unsigned short*)((char*)self->m_table + off);
-            if (id != 0xFFFF) {
-                self->m_inner->v4(id);
-            }
-            off += 2;
-            i++;
-        }
-    }
-    if (self != 0) {
-        self->v0(1);
-    }
-}
-} // namespace jj_fn_802B4A60
