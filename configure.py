@@ -1817,7 +1817,7 @@ config.libs = [
             Object(NonMatching, "havok/hk3AxisSweep.cpp", extra_cflags=["-Cpp_exceptions on", "-fp_contract off"]),
             Object(Matching, "havok/hkContinuousGsk.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkGskManifoldUtil.cpp", extra_cflags=["-Cpp_exceptions on"]),
-            Object(NonMatching, "havok/hkGsk.cpp", mw_version="GC/3.0a5", extra_cflags=["-Cpp_exceptions on"]),
+            Object(Matching, "havok/hkGsk.cpp", mw_version="GC/3.0a5", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkGskCache.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hkPolytopeExpansion.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hkMoppAabbCastVirtualMachine.cpp", extra_cflags=["-Cpp_exceptions on"]),
