@@ -1117,7 +1117,7 @@ int itKineticModuleImpl::reflectSpeedBound(soModuleAccesser* moduleAccesser, Vec
             return 0;
         }
         Vec2f normal = moduleAccesser->getGroundModule().getTouchNormal(normalFlag, 0);
-        Vec2f bound;
+        Vec2f bound(0.0f, 0.0f);
         vec2fReflectionOf(&normal, speed, &bound);
         if ((touch & 0xC8) && (boundKind & 1)) {
             result |= 1;
