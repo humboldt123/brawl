@@ -73,7 +73,7 @@ struct hkConstraintSolverSetup {
     void integrate(void* a, void* b, void* c);
     void oneStepIntegrate(hkEntity** entities, int count, u8* base);
     void shutdownSolver();
-    static void internalAddAccumulators(hkConstraintSolverResources& s, hkEntity** entities, int numEntities);
+    static void internalAddAccumulators(hkConstraintSolverResources& s, hkEntity* const* entities, int numEntities);
     static void internalAddJacobianElements(hkConstraintSolverResources& s, hkConstraintInstance** constraints,
                                             int numConstraints,
                                             hkArray<hkConstraintSchemaInfo>& constraintStatusWriteBackArray);

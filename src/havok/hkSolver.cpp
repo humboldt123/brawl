@@ -199,16 +199,44 @@ hkJacobianElement* hkJacobianElement::as2Ang() {
     return this;
 }
 
+// MATCH-ONLY: Keep byte counts separate from the region pointers in these three
+// layouts. When inlined into the stepper, they compete with the result stride.
 u8* hkJacobianBallSocketChainSchema::getEnd(u8* base) const {
-    return hkAddByteOffset(getTempBuffer(base), (m_numChains + 1) * 0x10);
+    const u32 linearRows = (m_numChains << 2) - m_numChains;
+    const u32 linearBytes = linearRows * 0x30;
+    u8* matrix = base + linearBytes;
+    u8* temp = matrix + m_numChains * 0x90;
+    return temp + (m_numChains + 1) * 0x10;
 }
 
 u8* hkJacobianPoweredChainSchema::getEnd(u8* base) const {
-    return hkAddByteOffset(getVelocityBuffer(base), m_numChains * 0x20);
+    // MATCH-ONLY: Declare the two cursors before the sizes so they share r6 in the stepper.
+    // The count references keep the row and body counts in r3 and r4 through the size calculations.
+    u8* angular;
+    u8* matrix;
+
+    const u32 n = m_numChains;
+    const u32 matrixBytes = n * 0x3C0;
+    const u32& numBodies = n + 1;
+    const u32 tempBytes = numBodies * 0x20;
+    const u32& linearRows = (n << 2) - n;
+    const u32 angularBytes = linearRows * 0x20;
+    const u32 velocityBytes = n * 0x20;
+    const u32 linearBytes = linearRows * 0x30;
+
+    angular = base + linearBytes;
+    matrix = angular + angularBytes;
+    u8* temp = matrix + matrixBytes;
+    u8* velocity = temp + tempBytes;
+    return velocity + velocityBytes;
 }
 
 u8* hkJacobianStiffSpringChainSchema::getEnd(u8* base) const {
-    u8* end = hkAddByteOffset(hkAddByteOffset(base, m_numChains * 0x30), m_numChains * 0xC) + (m_numChains + 1) * 4;
+    const u32 linearBytes = m_numChains * 0x30;
+    const u32 matrixBytes = m_numChains * 0xC;
+    u8* matrix = base + linearBytes;
+    u8* temp = matrix + matrixBytes;
+    u8* end = temp + (m_numChains + 1) * 4;
     return (u8*)(((u32)end + 0xF) & ~0xF);
 }
 
@@ -379,7 +407,8 @@ static inline void hkSolver_applyAngularImpulse(hkReal impulse, const hkVector4*
     b->m_angularVel.y += db.y;
     b->m_angularVel.z += db.z;
     hkReal total = *sum;
-    *sum = total + impulse;
+    total += impulse;
+    *sum = total;
 }
 
 void hkSolver::applyAngularImpulse(hkReal impulse, const hkVector8* jac, hkVelocityAccumulator* a, hkVelocityAccumulator* b, hkReal* sum) {
@@ -470,17 +499,20 @@ extern "C" char* fn_8029E670(char* p, int offset);
 #define HK_SCHEMA(s) ((hkJacobianSchema*)(s))
 #define HK_NEXT_SCHEMA(s) ((char*)fn_802997F4((int)(s), HK_SCHEMA(s)->getSchemaSize()))
 
-// MATCH-ONLY: without copy propagation the helpers' parameters stay in registers of their own.
-#pragma push
-#pragma opt_propagation off
 // Map name hkSolver__hkSolveStepJacobians: the stepper with everything inlined, for a single step (step 0).
-// TODO: clean up (draft): same body as the out-of-line stepper below.
-static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp& temp, char* schemas, u8* base, u8* jacobians, hkReal* sum) {
-    int delayed = 0;
-    hkVelocityAccumulator* a;
-    hkVelocityAccumulator* b;
-    char* schema = schemas;
+// The inputs are raw regions of hkConstraintSolverResources. The result cursor advances by one hkReal
+// per solver result. Keeping the switch here preserves the case 0 branch to the epilogue.
+extern "C" void fn_802987AC(const hkSolverInfo* solverInfo, char* schemas, char* accumulators,
+                            char* jacobianBuffer, char* results) {
+    hkSolverStepTemp temp;
+    temp.m_firstFactor.m_value = 0.0f;
+    temp.m_step = 0;
+    hkReal* sum = (hkReal*)results;
     hkJacobianElement* jac;
+    char* schema = schemas;
+    hkVelocityAccumulator* b;
+    hkVelocityAccumulator* a;
+    int delayed = 0;
 
     goto header;
     for (;;) {
@@ -488,14 +520,14 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
         case 1:
         case1:
             hkSolver::prefetchVelocityAccumulators(
-                (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyA(base),
-                (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyB(base));
+                (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyA((u8*)accumulators),
+                (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyB((u8*)accumulators));
             hkSolver::storeVelocityAccumulators(a, b);
         header:
-            a = (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyA(base);
-            b = (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyB(base);
+            a = (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyA((u8*)accumulators);
+            b = (hkVelocityAccumulator*)((hkJacobianHeaderSchema*)schema)->getBodyB((u8*)accumulators);
             hkSolver::loadVelocityAccumulators(a, b);
-            jac = (hkJacobianElement*)((hkJacobianHeaderSchema*)schema)->getJacobian(jacobians);
+            jac = (hkJacobianElement*)((hkJacobianHeaderSchema*)schema)->getJacobian((u8*)jacobianBuffer);
             schema += 0x18;
             break;
         case 19:
@@ -504,19 +536,15 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
         case 3:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-                fn_80299808(info, &temp, schema, (hkVector4*)j, a, b, sum, &delayed);
+                fn_80299808(*solverInfo, &temp, schema, (hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 4)->getSchemaType();
                 schema += 4;
-                if (t != 3) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 3);
             break;
         case 4: {
             hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-            fn_80299C10(info, schema, j, a, b, sum, &delayed);
+            fn_80299C10(*solverInfo, schema, j, a, b, sum, &delayed);
             jac = (hkJacobianElement*)j->next(2);
             schema += 8;
             sum += 2;
@@ -524,7 +552,7 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
                 break;
             }
             j = (hk1Lin2AngJacobian*)jac;
-            fn_80299C10(info, schema, j, a, b, sum, &delayed);
+            fn_80299C10(*solverInfo, schema, j, a, b, sum, &delayed);
             jac = (hkJacobianElement*)j->next(2);
             schema += 8;
             sum += 2;
@@ -533,7 +561,7 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
             }
         }
         case 9:
-            fn_8029A6C0(info, schema, jac, a, b, sum, &delayed);
+            fn_8029A6C0(*solverInfo, schema, jac, a, b, sum, &delayed);
             sum += 3;
             jac = (hkJacobianElement*)((hk2AngJacobian*)((u8*)jac + 0x60))->next(1);
             {
@@ -546,7 +574,7 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
             break;
         case 8: {
             hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-            fn_8029AF94(info, schema, j, a, b, sum, &delayed);
+            fn_8029AF94(*solverInfo, schema, j, a, b, sum, &delayed);
             jac = (hkJacobianElement*)j->next(2);
             sum += 2;
             {
@@ -561,122 +589,86 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
         case 10:
             do {
                 hk2AngJacobian* j = (hk2AngJacobian*)jac->as2Ang();
-                fn_8029B6A4(info, &temp, (hkReal*)schema, (hkVector8*)j, a, b, sum, &delayed);
+                fn_8029B6A4(*solverInfo, &temp, (hkReal*)schema, (hkVector8*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 0xC)->getSchemaType();
                 schema += 0xC;
-                if (t != 10) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 10);
             break;
         case 11:
             do {
                 hk2AngJacobian* j = (hk2AngJacobian*)jac->as2Ang();
-                fn_8029B914(info, &temp, schema, j, a, b, sum, &delayed);
+                fn_8029B914(*solverInfo, &temp, schema, j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 0x10)->getSchemaType();
                 schema += 0x10;
-                if (t != 11) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 11);
             break;
         case 5:
             do {
                 hk2AngJacobian* j = (hk2AngJacobian*)jac->as2Ang();
-                fn_8029BEB4(info, temp, *(hkSolverMotorSchema*)schema, (hkVector4*)j, a, b, sum, &delayed);
+                fn_8029BEB4(*solverInfo, temp, *(hkSolverMotorSchema*)schema, (hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 0x1C)->getSchemaType();
                 schema += 0x1C;
-                if (t != 5) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 5);
             break;
         case 13:
             do {
                 hk2AngJacobian* j = (hk2AngJacobian*)jac->as2Ang();
-                fn_8029C33C(info, &temp, schema, (hkVector8*)j, a, b, sum, &delayed);
+                fn_8029C33C(*solverInfo, &temp, schema, (hkVector8*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 4)->getSchemaType();
                 schema += 4;
-                if (t != 13) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 13);
             break;
         case 14:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-                fn_8029C5D4(info, &temp, schema, (const hkVector4*)j, a, b, sum, &delayed);
+                fn_8029C5D4(*solverInfo, &temp, schema, (const hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 4)->getSchemaType();
                 schema += 4;
-                if (t != 14) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 14);
             break;
         case 15:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-                fn_8029C9AC(info, &temp, (const hkReal*)schema, (const hkVector4*)j, a, b, sum, &delayed);
+                fn_8029C9AC(*solverInfo, &temp, (const hkReal*)schema, (const hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 0xC)->getSchemaType();
                 schema += 0xC;
-                if (t != 15) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 15);
             break;
         case 7:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-                fn_8029D090(info, &temp, (hkReal*)schema, (hkVector4*)j, a, b, sum, &delayed);
+                fn_8029D090(*solverInfo, &temp, (hkReal*)schema, (hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 0xC)->getSchemaType();
                 schema += 0xC;
-                if (t != 7) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 7);
             break;
         case 12:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-                fn_8029D468(info, &temp, (hkReal*)schema, (hkVector4*)j, a, b, sum, &delayed);
+                fn_8029D468(*solverInfo, &temp, (hkReal*)schema, (hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 0xC)->getSchemaType();
                 schema += 0xC;
-                if (t != 12) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 12);
             break;
         case 6:
             do {
                 hk1Lin2AngJacobian* j = (hk1Lin2AngJacobian*)jac;
-                fn_8029DA5C(info, &temp, (hkSolverMotorSchema*)schema, (hkVector4*)j, a, b, sum, &delayed);
+                fn_8029DA5C(*solverInfo, &temp, (hkSolverMotorSchema*)schema, (hkVector4*)j, a, b, sum, &delayed);
                 jac = (hkJacobianElement*)j->next(1);
                 sum += 1;
-                int t = HK_SCHEMA(schema + 0x1C)->getSchemaType();
                 schema += 0x1C;
-                if (t != 6) {
-                    break;
-                }
-            } while (true);
+            } while (HK_SCHEMA(schema)->getSchemaType() == 6);
             break;
         case 18:
-            fn_8029E1A8(info, schema, (const hkVector4*)jac, a, b, sum, &delayed);
+            fn_8029E1A8(*solverInfo, schema, (const hkVector4*)jac, a, b, sum, &delayed);
             jac = (hkJacobianElement*)((hk2Lin2AngJacobian*)jac)->next(1);
             sum += 1;
             schema += 0xC;
@@ -694,7 +686,9 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
             struct {
                 float x, y, z, w;
             } __attribute__((aligned(16))) dv;
-            fn_80297720(&dv.x, (const float*)jac, *fn_80297488(&info.m_integrateVelocityFactor.x, 0) * (hkReal)fn_80298258(&temp.m_step));
+            hkSimdReal factor =
+                *fn_80297488(&solverInfo->m_integrateVelocityFactor.x, 0) * (hkReal)fn_80298258(&temp.m_step);
+            fn_80297720(&dv.x, (const float*)jac, factor);
             add4__9hkVector4FRC9hkVector4(&a->m_linearVel.x, (const float*)jac);
             add4__9hkVector4FRC9hkVector4(&a->m_linearVel.x, &dv.x);
             add4__9hkVector4FRC9hkVector4(&a->getSumLinearVel()->x, &dv.x);
@@ -712,48 +706,56 @@ static inline hkBool hkSolveStepBody(const hkSolverInfo& info, hkSolverStepTemp&
         case 0:
             hkSolver::storeDelayedResult(delayed);
             hkSolver::storeVelocityAccumulators(a, b);
-            return true;
+            return;
         case 22:
             hkSolver::storeVelocityAccumulators(a, b);
-            fn_8029673C(info, temp, base, schema, jac, sum);
-            sum += ((const hkJacobianStiffSpringChainSchema*)schema)->m_numChains;
-            jac = (hkJacobianElement*)((const hkJacobianStiffSpringChainSchema*)schema)->getEnd((u8*)jac);
-            schema = (char*)hkAddByteOffset(HK_SCHEMA(schema), (int)HK_SCHEMA(schema)->getSchemaSize());
+            fn_8029673C(*solverInfo, temp, accumulators, schema, jac, sum);
+            {
+                int n = ((const hkJacobianStiffSpringChainSchema*)schema)->m_numChains;
+                sum += n;
+                hkJacobianElement* end =
+                    (hkJacobianElement*)((const hkJacobianStiffSpringChainSchema*)schema)->getEnd((u8*)jac);
+                schema = HK_NEXT_SCHEMA(schema);
+                jac = end;
+            }
             hkSolver::loadFixedRegisters();
             hkSolver::loadVelocityAccumulators(a, b);
             break;
         case 23:
             hkSolver::storeVelocityAccumulators(a, b);
-            fn_80297758(info, temp, base, (hkJacobianBallSocketChainSchema*)schema, jac, sum);
-            sum += ((const hkJacobianBallSocketChainSchema*)schema)->m_numChains * 3;
-            jac = (hkJacobianElement*)((const hkJacobianBallSocketChainSchema*)schema)->getEnd((u8*)jac);
-            schema = (char*)hkAddByteOffset(HK_SCHEMA(schema), (int)HK_SCHEMA(schema)->getSchemaSize());
+            fn_80297758(*solverInfo, temp, (u8*)accumulators, (hkJacobianBallSocketChainSchema*)schema, jac, sum);
+            {
+                hkJacobianElement* end =
+                    (hkJacobianElement*)((const hkJacobianBallSocketChainSchema*)schema)->getEnd((u8*)jac);
+                int n = ((const hkJacobianBallSocketChainSchema*)schema)->m_numChains;
+                sum += n * 3;
+                schema = HK_NEXT_SCHEMA(schema);
+                jac = end;
+            }
             hkSolver::loadFixedRegisters();
             hkSolver::loadVelocityAccumulators(a, b);
             break;
         case 24:
             hkSolver::storeVelocityAccumulators(a, b);
-            fn_80297B4C(info, temp, base, (const hkJacobianPoweredChainSchema*)schema, jac, sum);
-            sum += ((const hkJacobianPoweredChainSchema*)schema)->m_numChains * 6;
-            jac = (hkJacobianElement*)((const hkJacobianPoweredChainSchema*)schema)->getEnd((u8*)jac);
-            schema = (char*)hkAddByteOffset(HK_SCHEMA(schema), (int)HK_SCHEMA(schema)->getSchemaSize());
+            fn_80297B4C(*solverInfo, temp, (u8*)accumulators, (const hkJacobianPoweredChainSchema*)schema, jac, sum);
+            {
+                const hkJacobianPoweredChainSchema* chain = (const hkJacobianPoweredChainSchema*)schema;
+                // MATCH-ONLY: Keep the six-result stride in r0 across the first two cursor advances.
+                const int& numResults = int(chain->m_numChains) * 6;
+                hkJacobianElement* end = (hkJacobianElement*)chain->getEnd((u8*)jac);
+                sum += numResults;
+                schema = HK_NEXT_SCHEMA(schema);
+                jac = end;
+            }
             hkSolver::loadFixedRegisters();
             hkSolver::loadVelocityAccumulators(a, b);
             break;
         default:
             *(int*)0 = 0;
-            return false;
+            return;
         }
     }
 }
-
-extern "C" void fn_802987AC(const hkSolverInfo& info, char* schemas, u8* base, u8* jacobians, hkReal* sum) {
-    hkSolverStepTemp temp;
-    temp.m_firstFactor.m_value = 0.0f;
-    temp.m_step = 0;
-    int done = hkSolveStepBody(info, temp, schemas, base, jacobians, sum);
-}
-#pragma pop
 
 // Map name hkSolver__stepJacobian: one pass over the schema stream. Header schemas switch the body pair (storing the
 // previous pair's velocities), every row schema runs its solver and advances the Jacobian and result pointers.
@@ -1208,7 +1210,7 @@ extern "C" void fn_8029875C(void** p, void* v) { *p = v; }
 // TODO: cleanup (shape from jj-link/brawl fn_80298764)
 extern "C" void fn_80298764(void** p, void* v) { *p = v; }
 // TODO: cleanup (shape from jj-link/brawl fn_8029876C)
-extern "C" void fn_8029876C(void** p, void* v) { *p = v; }
+extern "C" void fn_8029876C(hk3dAngularMotorSolverInfo** p, hk3dAngularMotorSolverInfo* v) { *p = v; }
 // TODO: cleanup (shape from jj-link/brawl fn_80298774)
 extern "C" void fn_80298774(void** p, void* v) { *p = v; }
 // hkPadSpu<T>::operator T for hk2AngJacobian*, hk3dAngularMotorSolverInfo*, hkVector8*,
@@ -1216,9 +1218,9 @@ extern "C" void fn_80298774(void** p, void* v) { *p = v; }
 // TODO: cleanup (shape from jj-link/brawl fn_8029877C)
 extern "C" void* fn_8029877C(void* const* p) { return *p; }
 // TODO: cleanup (shape from jj-link/brawl fn_80298784)
-extern "C" void* fn_80298784(void* const* p) { return *p; }
-// TODO: cleanup (shape from jj-link/brawl fn_8029878C)
-extern "C" void* fn_8029878C(void* const* p) { return *p; }
+extern "C" hk3dAngularMotorSolverInfo* fn_80298784(hk3dAngularMotorSolverInfo* const* p) { return *p; }
+// The temporary and velocity buffers both hold hkVector8 rows.
+extern "C" hkVector8* fn_8029878C(void* const* p) { return static_cast<hkVector8*>(*p); }
 // TODO: cleanup (shape from jj-link/brawl fn_80298794)
 extern "C" void* fn_80298794(void* const* p) { return *p; }
 // TODO: cleanup (shape from jj-link/brawl fn_8029879C)
@@ -1247,29 +1249,28 @@ extern "C" void add4__9hkVector4FRC9hkVector4(float* a, const float* b) {
 
 // Map name hkSolver__applyImpulse: one linear + two angular row impulse (jac = linear, angular A, angular B), the
 // linear part scaled by each body's inverse mass (unk30.w).
-extern "C" void fn_80297498(hkReal impulse, const hkVector4* jac, hkVelocityAccumulator* a, hkVelocityAccumulator* b,
-                            hkReal* sum) {
-    const hkVector4& j0 = jac[0];
-    const hkVector4& j1 = jac[1];
-    const hkVector4& j2 = jac[2];
+// HYPOTHESIS: inline, since the stiff spring chain's backward pass holds a copy of it.
+extern "C" inline void fn_80297498(hkReal impulse, const hkVector4* jac, hkVelocityAccumulator* a,
+                                   hkVelocityAccumulator* b, hkReal* sum) {
     hkVector4 da;
     hkVector4 db;
     hkVector4 la;
     hkVector4 lb;
     da.setMul4(impulse, a->unk30);
     db.setMul4(impulse, b->unk30);
-    la.setAll(da.w);
-    lb.setAll(db.w);
-    la.setMul4(la, j0);
-    lb.setMul4(lb, j0);
+    // BYTES: w read through the by-value getter: both copies of this body end a scheduling block where it puts them.
+    la.setAll(da.getSimdAt(3));
+    lb.setAll(db.getSimdAt(3));
+    la.setMul4(la, jac[0]);
+    lb.setMul4(lb, jac[0]);
     a->m_linearVel.x += la.x;
     a->m_linearVel.y += la.y;
     a->m_linearVel.z += la.z;
     b->m_linearVel.x -= lb.x;
     b->m_linearVel.y -= lb.y;
     b->m_linearVel.z -= lb.z;
-    da.setMul4(da, j1);
-    db.setMul4(db, j2);
+    da.setMul4(da, jac[1]);
+    db.setMul4(db, jac[2]);
     a->m_angularVel.x += da.x;
     a->m_angularVel.y += da.y;
     a->m_angularVel.z += da.z;
@@ -1350,6 +1351,54 @@ extern "C" inline float fn_80296EF0(const hkVector4* jac, const hkVelocityAccumu
     return error;
 }
 
+// MATCH-ONLY: a second copy of the getLinearDv0UserTau body (fn_80296EF0) for the stiff spring chain, which inlines it.
+// BYTES: the target computes each Jacobian row's address in a temporary that is numbered after the accumulators, which is
+// how a row read straight from the argument behaves; through the row accessors the row takes a local's place instead.
+// TODO: clean up - fn_80296EF0 itself should use this once one body is shown to be exact in all its copies.
+static inline hkReal hkSolver_linearDv0UserTau(const hkVector4* jac, const hkVelocityAccumulator* a,
+                                               const hkVelocityAccumulator* b, const hkSolverInfo& info, hkReal tau,
+                                               hkReal damping) {
+    hkVector4 v;
+    hkVector4 va;
+    hkVector4 wa;
+    hkVector4 vb;
+    hkVector4 wb;
+    hkVector4 dv;
+    hkVector4 pa;
+    hkVector4 pb;
+    hkVector4 s;
+    va.setSub4(hkSolver_lin(a), hkSolver_sumLin(a));
+    wa.setSub4(a->m_angularVel, hkSolver_sumAng(a));
+    vb.setSub4(hkSolver_lin(b), hkSolver_sumLin(b));
+    wb.setSub4(b->m_angularVel, hkSolver_sumAng(b));
+    dv.setSub4(va, vb);
+    pa.setMul4(wa, jac[1]);
+    pb.setMul4(wb, jac[2]);
+    dv.setMul4(dv, jac[0]);
+    pa.add4(pb);
+    v.setAdd4(pa, dv);
+    hkSolverVelD sumLinA = hkSolver_sumLin(a);
+    hkSolverVelD sumAngA = hkSolver_sumAng(a);
+    hkSolverVelD sumLinB = hkSolver_sumLin(b);
+    hkSolverVelD sumAngB = hkSolver_sumAng(b);
+    hkVector4 ds;
+    hkVector4 sa;
+    hkVector4 sb;
+    ds.setSub4(sumLinA, sumLinB);
+    sa.setMul4(sumAngA, jac[1]);
+    sb.setMul4(sumAngB, jac[2]);
+    ds.setMul4(ds, jac[0]);
+    sa.add4(sb);
+    s.setAdd4(sa, ds);
+    s.mul4(tau * hkSolver_invFactor(info).getSimdAt(0));
+    v.mul4(damping);
+    hkVector4 r;
+    r.setAdd4(s, v);
+    hkReal dot = (r.x + r.y) + r.z;
+    hkReal error = tau * hkSolver_jl(jac).w - dot;
+    return error;
+}
+
 // The body of applyImpulse (fn_80297498) for the callers that inline it.
 // TODO: clean up - fn_80297498 itself should use this once it is shown to stay exact.
 static inline void hkSolver_applyLinearImpulse(hkReal impulse, const hkVector4* jac, hkVelocityAccumulator* a,
@@ -1386,6 +1435,20 @@ static inline void hkSolver_applyLinearImpulse(hkReal impulse, const hkVector4* 
     *sum = old;
 }
 
+// HYPOTHESIS: the stiff spring schema's buffer getters, like the ball and socket chain schema's (48-byte row and three
+// floats per link).
+static inline const hkVelocityAccumulatorOffset* hkSolver_ssAccumulatorOffsets(const hkJacobianStiffSpringChainSchema* s) {
+    return (const hkVelocityAccumulatorOffset*)((u8*)s + 0x10);
+}
+static inline u8* hkSolver_ssMatrixBuffer(const hkJacobianStiffSpringChainSchema* s, u8* base) {
+    return base + s->m_numChains * 0x30;
+}
+static inline u8* hkSolver_ssTempBuffer(const hkJacobianStiffSpringChainSchema* s, u8* base) {
+    // BYTES: the target gives this size a local's register (numbered below the 48-byte one).
+    u32 matrixSize = s->m_numChains * 0xC;
+    return hkSolver_ssMatrixBuffer(s, base) + matrixSize;
+}
+
 // Map name hkSolver__hkSolver_solveStiffSpringChain (HYPOTHESIS: matched by shape): one linear row per link; the
 // forward pass eliminates through the chain's (lower, diagonal, upper) floats into the temp values, the backward pass
 // back-substitutes and applies each link's impulse.
@@ -1394,23 +1457,23 @@ extern "C" void fn_8029673C(const hkSolverInfo& info, hkSolverStepTemp& temp, vo
                             hkJacobianElement* element, hkReal* impulses) {
     const hkJacobianStiffSpringChainSchema* schema = (const hkJacobianStiffSpringChainSchema*)schemaData;
     int n = schema->m_numChains;
-    const hkVelocityAccumulatorOffset* offsets = (const hkVelocityAccumulatorOffset*)((u8*)schema + 0x10);
-    const hkVector4* jac = (const hkVector4*)element;
-    hkReal (*lu)[3] = (hkReal (*)[3])((u8*)jac + n * 0x30);
-    hkReal* t = (hkReal*)(lu + n) + 1;
+    const hkVelocityAccumulatorOffset* offsets = hkSolver_ssAccumulatorOffsets(schema);
+    const hkVector4 (*jac)[3] = (const hkVector4 (*)[3])element;
+    hkReal (*lu)[3] = (hkReal (*)[3])hkSolver_ssMatrixBuffer(schema, (u8*)element);
+    hkReal* t = (hkReal*)hkSolver_ssTempBuffer(schema, (u8*)element) + 1;
     t[-1] = 0.0f;
     for (int i = 0; i < n; i++) {
         hkVelocityAccumulator* a = (hkVelocityAccumulator*)offsets[i].getAccumulator((u8*)accumulators);
         hkVelocityAccumulator* b = (hkVelocityAccumulator*)offsets[i + 1].getAccumulator((u8*)accumulators);
-        hkReal dv = fn_80296EF0(jac + i * 3, a, b, info, schema->m_tau, schema->m_damping);
+        hkReal dv = hkSolver_linearDv0UserTau(jac[i], a, b, info, schema->m_tau, schema->m_damping);
         t[i] = (dv - lu[i][0] * t[i - 1]) / lu[i][1];
     }
     hkSimdReal x = 0.0f;
     for (int i = n - 1; i >= 0; i--) {
-        x = t[i] - lu[i][2] * x;
         hkVelocityAccumulator* a = (hkVelocityAccumulator*)offsets[i].getAccumulator((u8*)accumulators);
         hkVelocityAccumulator* b = (hkVelocityAccumulator*)offsets[i + 1].getAccumulator((u8*)accumulators);
-        hkSolver_applyLinearImpulse(x, jac + i * 3, a, b, impulses + i);
+        x = t[i] - lu[i][2] * x;
+        fn_80297498(x, jac[i], a, b, impulses + i);
     }
 }
 
@@ -1472,21 +1535,23 @@ extern "C" void fn_8029874C(void** p, void* v);
 extern "C" void fn_80298754(void** p, void* v);
 extern "C" void fn_8029875C(void** p, void* v);
 extern "C" void fn_80298764(void** p, void* v);
-extern "C" void fn_8029876C(void** p, void* v);
+extern "C" void fn_8029876C(hk3dAngularMotorSolverInfo** p, hk3dAngularMotorSolverInfo* v);
 extern "C" void fn_80298774(void** p, void* v);
 extern "C" void* fn_8029877C(void* const* p);
-extern "C" void* fn_80298784(void* const* p);
-extern "C" void* fn_8029878C(void* const* p);
+extern "C" hk3dAngularMotorSolverInfo* fn_80298784(hk3dAngularMotorSolverInfo* const* p);
+extern "C" hkVector8* fn_8029878C(void* const* p);
 extern "C" void* fn_80298794(void* const* p);
 extern "C" void* fn_8029879C(void* const* p);
 extern "C" void* fn_802987A4(void* const* p);
 extern "C" void fn_8029225C(hkChainSolverInfo* info, void* velocities);
 extern "C" void fn_80292F3C(hkChainSolverInfo* info, void* temp);
-extern "C" void fn_80293304(hkChainSolverInfo* info, int* index, int* channel, hkReal* value, void* status);
-extern "C" void fn_80293088(hkChainSolverInfo* info, int* index, int* channel, hkReal* value, void* status);
-extern "C" void fn_802915C4(int index, int numChains, void* status, void* matrices);
-extern "C" void fn_80292B78(int index, int channel, hkChainSolverInfo* info, void* velocities);
-extern "C" void fn_80292B24(int index, int channel, void* status, void* velocities);
+extern "C" void fn_80293304(const hkChainSolverInfo* info, int* index, int* channel, hkReal* value,
+                            hk3dAngularMotorSolverInfo* status);
+extern "C" void fn_80293088(const hkChainSolverInfo* info, int* index, int* channel, hkReal* value,
+                            hk3dAngularMotorSolverInfo* status);
+extern "C" void fn_802915C4(int index, int numChains, hk3dAngularMotorSolverInfo* status, void* matrices);
+extern "C" void fn_80292B78(int index, int channel, const hkChainSolverInfo* info, hkVector8* velocities);
+extern "C" void fn_80292B24(int index, int channel, hk3dAngularMotorSolverInfo* status, hkVector8* velocities);
 extern "C" void fn_8029829C(hkVector8* out, const hkMatrix6* m, const hkVector8* v);
 
 // Map name hkSolver__hkSolver_solvePoweredChain: refreshes the motor right-hand sides, builds the chain system
@@ -1507,7 +1572,7 @@ extern "C" void fn_80297B4C(const hkSolverInfo& info, hkSolverStepTemp& temp, u8
     fn_80298754(&ci.m_accumulatorOffsets, schema->getAccumulatorOffsetsBase());
     fn_8029875C(&ci.m_accumulators, accumulators);
     fn_80298764(&ci.m_matrices, schema->getMatrixBuffer((u8*)element));
-    fn_8029876C(&ci.m_childStatus, schema->getChildConstraintStatusBase());
+    fn_8029876C(&ci.m_childStatus, (hk3dAngularMotorSolverInfo*)schema->getChildConstraintStatusBase());
     fn_80298774(&ci.m_tempBuffer, schema->getTempBuffer((u8*)element));
     fn_80298774(&ci.m_velocityBuffer, schema->getVelocityBuffer((u8*)element));
     hk2AngJacobian* aj = (hk2AngJacobian*)fn_8029877C(&ci.m_angularJacobians);
@@ -1515,7 +1580,7 @@ extern "C" void fn_80297B4C(const hkSolverInfo& info, hkSolverStepTemp& temp, u8
         for (int k = 0; k < 3; k++) {
             hkReal rhs = aj->getAngularRhs();
             hkReal f = temp.m_firstFactor;
-            hkReal v = ((const hk3dAngularMotorSolverInfo*)fn_80298784(&ci.m_childStatus))[i].unk04[k][3];
+            hkReal v = fn_80298784(&ci.m_childStatus)[i].m_entries[k].m_rhs;
             aj->setAngularRhs(rhs + v * f);
             // TODO: clean up - hk2AngJacobian has no declared size yet (it is 0x20 bytes).
             aj = (hk2AngJacobian*)((hkVector8*)aj + 1);
@@ -1524,9 +1589,9 @@ extern "C" void fn_80297B4C(const hkSolverInfo& info, hkSolverStepTemp& temp, u8
     fn_8029225C(&ci, fn_8029878C(&ci.m_velocityBuffer));
     for (int i = 0; i < fn_80298258(&ci.m_numChains); i++) {
         for (int k = 0; k < 3; k++) {
-            if (((const hk3dAngularMotorSolverInfo*)fn_80298784(&ci.m_childStatus))[i].getState(k) == 2) {
-                (*(hkVector4*)&((hkVector8*)fn_8029878C(&ci.m_velocityBuffer))[i].m_v[4])(k) = 0.0f;
-            } else if (((const hk3dAngularMotorSolverInfo*)fn_80298784(&ci.m_childStatus))[i].getState(k) != 0) {
+            if (fn_80298784(&ci.m_childStatus)[i].getState(k) == 2) {
+                (*(hkVector4*)&fn_8029878C(&ci.m_velocityBuffer)[i].m_v[4])(k) = 0.0f;
+            } else if (fn_80298784(&ci.m_childStatus)[i].getState(k) != 0) {
                 fn_80292B24(i, k, fn_80298784(&ci.m_childStatus), fn_8029878C(&ci.m_velocityBuffer));
             }
         }
@@ -1555,7 +1620,7 @@ extern "C" void fn_80297B4C(const hkSolverInfo& info, hkSolverStepTemp& temp, u8
         fn_802915C4(index, fn_80298258(&ci.m_numChains), fn_80298784(&ci.m_childStatus), fn_80298794(&ci.m_matrices));
         fn_80292B24(index, channel, fn_80298784(&ci.m_childStatus), fn_8029878C(&ci.m_velocityBuffer));
     }
-    hkVector8* work = (hkVector8*)fn_8029878C(&ci.m_tempBuffer) + 1;
+    hkVector8* work = fn_8029878C(&ci.m_tempBuffer) + 1;
     hkVector8 x;
     x.setZero8();
     for (int i = fn_80298258(&ci.m_numChains) - 1; i >= 0; i--) {
@@ -1646,11 +1711,13 @@ extern "C" void fn_8029B914(const hkSolverInfo& info, void* temp, void* schemaDa
     const hkReal& invJacDiag = angular[0].w;
     hkReal d = x - schema->m_maxLimit;
     if (d > 0.0f) {
-        hkSolver_applyAngularImpulse(d * invJacDiag, angular, a, b, sum);
+        d *= invJacDiag;
+        hkSolver_applyAngularImpulse(d, angular, a, b, sum);
     } else {
         d = x - schema->m_minLimit;
         if (d < 0.0f) {
-            hkSolver_applyAngularImpulse(d * invJacDiag, angular, a, b, sum);
+            d *= invJacDiag;
+            hkSolver_applyAngularImpulse(d, angular, a, b, sum);
         }
     }
 }
@@ -1870,19 +1937,20 @@ extern "C" void fn_80299C10(const hkSolverInfo& info, void* schemaData, const vo
     pl0.setMul4(pl0, ja[0]);
     paa0.add4(pbb0);
     paa0.add4(pl0);
+    hkReal err0 = ja[0].w - ((paa0.x + paa0.y) + paa0.z);
+    rhs.x = err0;
     const hkVector4* jb = ja + 3;
     pl1.setSub4(a->m_linearVel, b->m_linearVel);
-    pl1.setMul4(pl1, jb[0]);
-    pbb1.setMul4(b->m_angularVel, jb[2]);
     paa1.setMul4(a->m_angularVel, jb[1]);
+    pbb1 = jb[2];
+    pbb1.setMul4(b->m_angularVel, pbb1);
+    pl1.setMul4(pl1, jb[0]);
     paa1.add4(pbb1);
     paa1.add4(pl1);
-    hkReal dot0 = (paa0.x + paa0.y) + paa0.z;
-    rhs.x = ja[0].getSimdAt(3) - dot0;
-    hkReal dot1 = (paa1.x + paa1.y) + paa1.z;
-    rhs.y = jb[0].getSimdAt(3) - dot1;
-    hkReal x0 = schema[1] * rhs.y + ja[2].getSimdAt(3) * rhs.x;
-    hkReal x1 = schema[1] * rhs.x + jb[2].getSimdAt(3) * rhs.y;
+    hkReal err1 = jb[0].w - ((paa1.x + paa1.y) + paa1.z);
+    rhs.y = err1;
+    hkReal x0 = rhs.y * schema[1] + rhs.x * ja[2].w;
+    hkReal x1 = rhs.x * schema[1] + rhs.y * jb[2].w;
     if (x0 > 0.0f) {
         if (x1 > 0.0f) {
             hkSolver_applyImpulse01(x0, x1, ja, a, b, sum);
@@ -1919,24 +1987,30 @@ extern "C" void fn_8029A6C0(const hkSolverInfo& info, void* schemaData, const vo
     hkVector4 pl0;
     hkVector4 paa0;
     hkVector4 pbb0;
+    const hkVector4& angularB = b->m_angularVel;
     pl0.setSub4(a->m_linearVel, b->m_linearVel);
     paa0.setMul4(a->m_angularVel, jac[1]);
-    pbb0.setMul4(b->m_angularVel, jac[2]);
+    pbb0.setMul4(angularB, jac[2]);
     pl0.setMul4(pl0, jac[0]);
     paa0.add4(pbb0);
     paa0.add4(pl0);
-    rhs.x = jac[0].w - paa0.horizontalAdd3();
+    // HYPOTHESIS: row 0's error is a named value; the first row's registers only fit the target that way.
+    hkReal err0 = jac[0].w - paa0.horizontalAdd3();
+    rhs.x = err0;
     pl1.setSub4(a->m_linearVel, b->m_linearVel);
     paa1.setMul4(a->m_angularVel, jac[4]);
-    pbb1.setMul4(b->m_angularVel, jac[5]);
+    pbb1.setMul4(angularB, jac[5]);
     pl1.setMul4(pl1, jac[3]);
     paa1.add4(pbb1);
     paa1.add4(pl1);
-    rhs.y = jac[3].w - paa1.horizontalAdd3();
-    pb2.setMul4(b->m_angularVel, jac[7]);
+    hkReal err1 = jac[3].w - paa1.horizontalAdd3();
+    rhs.y = err1;
+    pb2 = jac[7];
+    pb2.set(angularB.x * pb2.x, angularB.y * pb2.y, angularB.z * pb2.z, angularB.w * pb2.w);
     pa2.setMul4(a->m_angularVel, jac[6]);
     pa2.add4(pb2);
-    rhs.z = jac[7].w - pa2.horizontalAdd3();
+    hkReal err2 = jac[7].w - pa2.horizontalAdd3();
+    rhs.z = err2;
     hkReal i2 = rhs.z * jac[6].w;
     hkReal i0 = rhs.y * schema[2] + rhs.x * jac[2].w;
     hkReal i1 = rhs.x * schema[2] + rhs.y * jac[5].w;
@@ -1976,10 +2050,12 @@ extern "C" void fn_8029AF94(const hkSolverInfo& info, void* schemaData, const vo
     paa0.add4(pbb0);
     paa0.add4(pl0);
     pl1.setSub4(a->m_linearVel, b->m_linearVel);
-    paa1.setMul4(a->m_angularVel, jac[4]);
+    // MATCH-ONLY: pbb1 is the scratch vector for both angular products of this row.
+    pbb1.setMul4(a->m_angularVel, jac[4]);
+    paa1 = pbb1;
     pbb1.setMul4(b->m_angularVel, jac[5]);
-    pl1.setMul4(pl1, jac[3]);
     paa1.add4(pbb1);
+    pl1.setMul4(pl1, jac[3]);
     paa1.add4(pl1);
     rhs.x = jac[0].w - ((paa0.x + paa0.y) + paa0.z);
     rhs.y = jac[3].w - ((paa1.x + paa1.y) + paa1.z);

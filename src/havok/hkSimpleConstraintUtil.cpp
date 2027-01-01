@@ -8,6 +8,7 @@
 #define HK_MATRIX3_MUL_BY_COLUMN // MATCH-ONLY: both inline matrix products in InitInfo.
 #define HK_ROTATED_DIR_BY_INDEX_X_FIRST // MATCH-ONLY: lane order in hkSimpleConstraintUtil_applyImpulse.
 #include <havok/hkSimpleConstraintUtil.h>
+#include <havok/hkMath.h>
 #include <havok/hkJacobianRowUtil.h>
 
 // Collide calls applyImpulse and getPointVelocity out of line.
@@ -133,25 +134,26 @@ hkReal hkSimpleConstraintUtil_Collide(const hkSimpleConstraintInfo& info, const 
     vel.x += params.m_extraSeparatingVelocity;
 
     hkVector4 impulse;
-    impulse._setRotatedDir(*(const hkRotation*)&info.m_massMatrix, vel);
+    impulse._setMul3(*(const hkRotation*)&info.m_massMatrix, vel);
     hkVector4 sq;
     sq.setMul4(impulse, impulse);
-    hkReal friction = params.m_friction;
-    hkReal friction2 = friction * friction;
-    hkReal maxSq = friction2 * sq.x;
+    hkReal maxSq = params.m_friction * params.m_friction * sq.getSimdAt(0);
     if (sq.y + sq.z > maxSq) {
         hkReal velSq = vel.y * vel.y + vel.z * vel.z;
         impulse.setZero4();
-        hkReal t = info.m_invMassMatrix.m_col0.w * vel.x;
+        hkReal t = info.m_invMassMatrix.m_col0.getSimdAt(3) * vel.getSimdAt(0);
         impulse.x += t;
         vel.subMul4(t, info.m_invMassMatrix.m_col0);
         hkReal velY = vel.y;
         hkReal velZ = vel.z;
         const hkMatrix3& m = info.m_invMassMatrix;
-        hkReal y = info.m_invMassMatrix.m_col1.w * (velY * m.m_col1.y - velZ * m.m_col2.y);
-        hkReal z = info.m_invMassMatrix.m_col1.w * (velZ * m.m_col2.z - velZ * m.m_col2.y);
+        // Both tangent rows subtract the same rounded product (the z velocity in each).
+        hkSimdReal crossTerm = velZ * m.m_col2.y;
+        const hkReal invDet = m.m_col1.getSimdAt(3);
+        hkReal y = invDet * (velY * m.m_col1.getSimdAt(1) - crossTerm);
+        hkReal z = invDet * (velZ * m.m_col2.z - crossTerm);
         hkReal lenSq = y * y + z * z;
-        hkReal maxImpulse = friction * impulse.x;
+        hkSimdReal maxImpulse = params.m_friction * impulse.x;
         maxSq = maxImpulse * maxImpulse;
         if (lenSq > maxSq) {
             hkReal f = 1.0f / hkVector4_sqrtInverse(maxSq / lenSq);
@@ -162,14 +164,19 @@ hkReal hkSimpleConstraintUtil_Collide(const hkSimpleConstraintInfo& info, const 
         impulse.z = z;
         vel.subMul4(y, info.m_invMassMatrix.m_col1);
         vel.subMul4(z, info.m_invMassMatrix.m_col2);
-        hkReal extra = info.m_invMassMatrix.m_col0.w * vel.x;
-        extra = (0.0f > extra) ? 0.0f : extra;
+        hkReal correction = info.m_invMassMatrix.m_col0.getSimdAt(3) * vel.getSimdAt(0);
+        hkReal extra;
+        if (0.0f > correction) {
+            extra = 0.0f;
+        } else {
+            extra = correction;
+        }
         impulse.x += extra;
         vel.subMul4(extra, info.m_invMassMatrix.m_col0);
         hkReal restSq = vel.y * vel.y + vel.z * vel.z;
         restSq = (restSq < velSq) ? restSq : velSq;
-        hkReal restVel = 1.0f / hkVector4_sqrtInverse(restSq);
-        hkReal mass = info.m_invMassMatrix.m_col0.w;
+        hkReal restVel = hkVector4_sqrtEstimate(restSq);
+        hkReal mass = info.m_invMassMatrix.m_col0.getSimdAt(3);
         impulse.x += mass * restVel * params.m_rollingFriction;
     }
     hkSimpleConstraintUtil_applyImpulse(info, impulse, bodyA, bodyB);

@@ -2,9 +2,9 @@
 // Functions in address order:
 //   0x8028F9AC   540  hkInternalConstraintUtils_calcRelativeAngle
 
-#define HK_VECTOR4_CROSS_BY_INDEX // MATCH-ONLY: indexed reads in the two basis cross products.
 #include <havok/hkMath.h>
 #include <havok/hkRotation.h>
+#include <havok/hkVector4ByIndex.h>
 
 // The body as an inline of its own (the public PC SDK has the same split: hkInternalConstraintUtils_calcRelativeAngle
 // and an inline version for the constraint builders). HYPOTHESIS: that the 4.0 source had the split, and the argument
@@ -23,8 +23,8 @@ static inline void hkInternalConstraintUtils_inlineCalcRelativeAngle(
     }
     hkRotation basis;
     basis.m_col0 = axis;
-    basis.m_col1.setCross(basis.m_col0, planeAxisB);
-    basis.m_col2.setCross(basis.m_col1, axis);
+    hkSetCrossByIndex(basis.m_col1, basis.m_col0, planeAxisB);
+    hkSetCrossByIndex(basis.m_col2, basis.m_col1, axis);
     hkReal s = basis.m_col1.dot3(planeAxisA);
     hkReal c = basis.m_col2.dot3(planeAxisA);
     angleOut = hkMathTypes::hkMath_atan2fApproximation(s, c);
