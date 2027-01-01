@@ -32,6 +32,7 @@
 #define WN_TRANSITION_INFO_BARE
 #define WN_ATTACK_ABSOLUTE_DTOR_INLINE
 #define SO_NULLABLE_INLINE_CTOR
+#define SO_NULLABLE_INTERFACE_BASE // BYTES: the constructor shows the soNullableInterface level under soNullable
 #define WN_ANIMCMD_UNIT_CTOR_OUTLINE
 #define WN_ANIMCMD_UNIT_FLOAT_ARG
 #define WN_ANIMCMD_STACK_PTR
@@ -294,13 +295,12 @@ wnFoxLandMaster::wnFoxLandMaster(s32 articleId, const wnArticleBuildInfo& info, 
                                   &m_paramAccesser, 0, 0, data->unk4C, 0, 0, data->unk44, data->unk48)),
     soDamageEventObserver(static_cast<soEventManager&>(m_moduleAccesser->getEventManageModule()).getManageId(), -1),
     m_param(data->m_param), m_paramAccesser(data->m_param) {
-    soStatusUniqProcess* uniqProcs[10];
-    for (int i = 0; i < 10; i++) {
-        uniqProcs[i] = NULL;
-    }
-    for (int i = 0; i < 9; i++) {
+    soStatusUniqProcess* uniqProcs[10] = { NULL };
+    int i = 0;
+    do {
         uniqProcs[i] = &g_wnFoxLandMasterStatusUniqProcessCommon;
-    }
+        i++;
+    } while (i < 9);
     m_moduleAccesser->getStatusModule().addRangeUniqProc(uniqProcs, 10);
     m_moduleAccesser->getModelModule().initVirtualNode(0, 200, 9, data->m_virtualNodeData, static_cast<Matrix*>(m_virtualNodeMtx));
     m_moduleAccesser->getCollisionHitModule().add(data->m_hitData, 0);

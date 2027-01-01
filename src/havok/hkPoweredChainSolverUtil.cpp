@@ -584,6 +584,8 @@ static inline const hkVector4& hkPoweredChain_sumAngularVel(const hkVelocityAccu
 static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainVelocityJacobian& jac, const hkVelocityAccumulator* a,
                                                const hkVelocityAccumulator* b, const hkVelocityAccumulator* info, hkReal tau,
                                                hkReal damping) {
+    const hkVector4& jacA = jac.m_angularA;
+    const hkVector4& jacB = jac.m_angularB;
     hkVector4 v;
     {
         hkVector4 da;
@@ -592,8 +594,8 @@ static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainVelocityJacob
         db.setSub4(hkPoweredChain_angularVel(b), hkPoweredChain_sumAngularVel(b));
         hkVector4 pa;
         hkVector4 pb;
-        pa.setMul4(da, jac.m_angularA);
-        pb.setMul4(db, jac.m_angularB);
+        pa.setMul4(da, jacA);
+        pb.setMul4(db, jacB);
         v.setAdd4(pa, pb);
     }
     hkVector4 q;
@@ -602,8 +604,8 @@ static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainVelocityJacob
         hkVector4 sb = hkPoweredChain_sumAngularVel(b);
         hkVector4 qa;
         hkVector4 qb;
-        qa.setMul4(sa, jac.m_angularA);
-        qb.setMul4(sb, jac.m_angularB);
+        qa.setMul4(sa, jacA);
+        qb.setMul4(sb, jacB);
         q.setAdd4(qa, qb);
     }
     q.mul4(tau * info->unk40.x);
@@ -619,7 +621,8 @@ static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainVelocityJacob
 // TODO: clean up: raw member layouts.
 extern "C" void fn_80292B78(int row, int channel, const hkPoweredChainRestoreInfo* info,
                             hkPoweredChainMotorOutput_80292B24* output) {
-    hkPoweredChainMotorOutput_80292B24* out = &output[row];
+    // MATCH-ONLY: the const reference (load order).
+    hkPoweredChainMotorOutput_80292B24* const& out = &output[row];
     const char* accumulators = info->m_accumulators;
     const int* offsets = info->m_accumulatorOffsets;
     const hkVelocityAccumulator* accA =
