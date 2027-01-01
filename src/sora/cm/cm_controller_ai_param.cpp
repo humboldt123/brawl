@@ -161,8 +161,7 @@ void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
             }
             count++;
             Vec3f pos;
-            Vec3f min;
-            Vec3f max;
+            Vec3f corner;
             Rect2D range;
             pos = it->m_pos;
             range.m_left = it->m_range.m_left;
@@ -175,18 +174,18 @@ void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
                 pos.m_z = 0.0f;
             }
             clampPoint(&pos, limit);
-            min.m_x = pos.m_x + range.m_left * scale;
-            min.m_y = pos.m_y + range.m_down * scale;
-            max.m_x = pos.m_x + range.m_right * scale;
-            max.m_y = pos.m_y + range.m_up * scale;
-            clampPoint(&min, limit);
-            clampPoint(&max, limit);
-            float left = min.m_x;
-            float bottom = min.m_y;
-            float right = max.m_x;
-            float top = max.m_y;
+            corner.m_x = pos.m_x + range.m_left * scale;
+            corner.m_y = pos.m_y + range.m_down * scale;
+            clampPoint(&corner, limit);
+            float left = corner.m_x;
+            float bottom = corner.m_y;
             minX = psMinInPlace(minX, left);
             minY = psMinInPlace(minY, bottom);
+            corner.m_x = pos.m_x + range.m_right * scale;
+            corner.m_y = pos.m_y + range.m_up * scale;
+            clampPoint(&corner, limit);
+            float top = corner.m_y;
+            float right = corner.m_x;
             maxX = psMaxInPlace(maxX, right);
             maxY = psMaxInPlace(maxY, top);
             if (it->m_stateB == 3 || it->m_stateB == 2) {
@@ -216,9 +215,10 @@ void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
         float height = distance * static_cast<float>(tan(0.017453292f * (0.5f * m_fovy)));
         lowY -= 0.38f * height;
         highY += 0.1f * height;
-        float below = -(psMaxInPlace(lowY, limit->m_down) - minY);
+        // MATCH-ONLY: keep the lower margin in its own register until the negation.
+        const float& down = psMaxInPlace(lowY, limit->m_down) - minY;
         float above = psMinInPlace(psMinInPlace(highY, limit->m_up) - maxY, 10.0f);
-        below = psMinInPlace(below, 40.0f);
+        float below = psMinInPlace(-down, 40.0f);
         above = psMaxInPlace(0.8f * below, above);
         if (above > 0.0f) {
             maxY = psMinInPlace(maxY + above, limit->m_up);
