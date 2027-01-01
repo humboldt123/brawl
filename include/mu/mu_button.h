@@ -37,8 +37,12 @@ public:
         GroupNum = 5,
         ButtonMax = 12,
         ListMax = 5,     // the most actions the list of free actions shows
-        ActionNum = 13,  // the actions a button can take (an action list ends with ActionNum)
         SelectAnimNum = 10,
+    };
+
+    // The actions a button can take (an action list ends with ActionNum).
+    enum Action {
+        ActionNum = 13,
     };
 
     // The cursor positions of the screen: the buttons (0 ... button count - 1), then these.
@@ -170,7 +174,7 @@ public:
 
     void getNameButtonConfig(int no);
     // The settings of the four controller kinds in the order of ipButtonConfig (the reverse of getNameButtonConfig).
-    ipButtonConfig makeButtonConfig(const Config* configs);
+    ipButtonConfig makeButtonConfig(Config* configs);
     void initWork();
     void initMsg(void* msgData);
     void createModel(nw4r::g3d::ResFile* resFile);

@@ -3,7 +3,7 @@
 #include <st/st_data_container.h>
 #include <types.h>
 
-BlocMagicT g_BlocMagic = g_BlocMagicInit;
+const u32 g_BlocMagic = g_BlocMagicInit;
 
 stDataMultiContainer* stDataMultiContainer::create(stDataContainerData* filedata, HeapType destHeap) {
     return new (destHeap) stDataMultiContainer(filedata, destHeap);
@@ -19,7 +19,7 @@ stDataMultiContainer::~stDataMultiContainer() {
 }
 
 stDataContainer* stDataMultiContainer::searchContainer(u32 targetMagic, u32 nodeIdx) {
-    if (g_BlocMagic.data != m_filedata->m_MAGIC)
+    if (g_BlocMagic != m_filedata->m_MAGIC)
         return nullptr;
 
     stDataContainer* c;
@@ -36,7 +36,7 @@ stDataContainer* stDataMultiContainer::searchContainer(u32 targetMagic, u32 node
 }
 
 stDataContainerData* stDataMultiContainer::getContainerData(u32 targetMagic, u32 nodeDataIdx, u32 nodeIdx) {
-    if (g_BlocMagic.data == m_filedata->m_MAGIC) {
+    if (g_BlocMagic == m_filedata->m_MAGIC) {
         if (stDataContainer* c = searchContainer(targetMagic, nodeIdx))
             return c->getData(nodeDataIdx);
     } else if (targetMagic == m_filedata->m_MAGIC && nodeIdx != 0) {

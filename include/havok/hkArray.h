@@ -206,8 +206,8 @@ struct hkArray : hkArrayBase {
     }
     // Grows with copies of fill (shrinking just drops the size).
     void setSize(int n, const T& fill) {
-        int oldSize = m_size;
-        if (n > oldSize) {
+        if (n > m_size) {
+            int oldSize = m_size;
             reserveSmart(n);
             for (int i = oldSize; i < n; i++) {
                 ((T*)m_data)[i] = fill;

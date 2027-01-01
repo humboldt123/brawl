@@ -2,12 +2,22 @@
 
 #include <havok/hkCdPoint.h>
 
+// HYPOTHESIS: base of the collector below, name ours; the same class as hkCdPointCollector except that the best
+// distance is a plain hkReal. BYTES: the iterative linear casts (hkCollisionAgent.cpp) keep the address of their
+// first collector in a register, which needs a base class constructor; hkCdPointCollector's own hkSimdReal member
+// would turn copy propagation off in hkBvAgent's and hkConvexListAgent's linear casts, which the target does not.
+struct hkSimpleClosestContactCollectorBase {
+    HK_DECLARE_SIZED_DELETE(0x1d)
+    hkSimpleClosestContactCollectorBase() : m_dist(HK_REAL_MAX) {}
+    virtual ~hkSimpleClosestContactCollectorBase() {}
+    virtual void addCdPoint(const hkCdPoint* point) = 0;
+
+    hkReal m_dist; // 0x04
+};
+
 // Collector that keeps the closest contact reported so far, without the chain bookkeeping of
 // hkClosestCdPointCollector. 0x08 flags that a point has been stored.
-// HYPOTHESIS: not derived from hkCdPointCollector here, although the layout (best distance at 0x04) and the slots
-// agree. Deriving keeps the iterative linear cast's collector address in a register as in the target, but the base's
-// hkSimdReal store then turns copy propagation off in hkBvAgent's linear casts, which the target does not.
-struct hkSimpleClosestContactCollector {
+struct hkSimpleClosestContactCollector : hkSimpleClosestContactCollectorBase {
     HK_DECLARE_SIZED_DELETE(0x1d)
     hkSimpleClosestContactCollector() { reset(); }
     virtual ~hkSimpleClosestContactCollector() {}
@@ -19,7 +29,6 @@ struct hkSimpleClosestContactCollector {
     }
     virtual void addCdPoint(const hkCdPoint* point); // HYPOTHESIS: name from the map
 
-    hkReal m_dist;          // 0x04
     hkBool m_hit;           // 0x08
     int unk0C;              // 0x0C
     hkContactPoint m_point; // 0x10..0x2F (distance in m_normal.w)

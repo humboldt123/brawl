@@ -348,9 +348,9 @@ void stDxGreens::updateBlockDrop(float deltaFrame) {
 void stDxGreens::updateBlockDamage(float deltaFrame) {
     if (m_blockInit != 1) {
         for (u8 column = 0; column < 6; column++) {
-            stDxGreensBlockData* blocks = m_block[column];
             u8 row;
             s8 lowest = -1;
+            stDxGreensBlockData* blocks = m_block[column];
             for (row = 0; row != 5; row++) {
                 stDxGreensBlockData* block = &blocks[row];
                 if (block->m_state == 5) {

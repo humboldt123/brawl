@@ -285,8 +285,17 @@ static inline bool isHomeMenuActive(HomeMenuView* menu) {
 
 typedef void (*ConnectCallback)(int);
 static ConnectCallback s_connectCallback;
-static u16 s_wiiRetryTimer[4];
-static u8 s_wiiRetryCount[8];
+
+void gfPadSystem::_alarmCallback(OSAlarm* alarm, OSContext* ctx) {
+    g_gfPadSystem->m_frameCounter++;
+    gfPadReadThread* thread = g_gfPadSystem->m_controllerThread;
+    if (thread) {
+        thread->resume();
+    }
+    if (&g_Network) {
+        Network::alarmCallback(&g_Network);
+    }
+}
 
 extern "C" void fn_80028B74(int chan) {
     if (s_connectCallback) {
@@ -300,17 +309,6 @@ extern "C" void fn_80028B74(int chan) {
         KPADDisableDPD(1);
         KPADDisableDPD(2);
         KPADDisableDPD(3);
-    }
-}
-
-void gfPadSystem::_alarmCallback(OSAlarm* alarm, OSContext* ctx) {
-    g_gfPadSystem->m_frameCounter++;
-    gfPadReadThread* thread = g_gfPadSystem->m_controllerThread;
-    if (thread) {
-        thread->resume();
-    }
-    if (&g_Network) {
-        Network::alarmCallback(&g_Network);
     }
 }
 
@@ -502,7 +500,8 @@ struct PadMapEntry {
     u16 pad;
 };
 
-// Button maps per controller (three objects: the target addresses the first one as the .data base + 0).
+// BYTES: one table per controller; each address is formed from the pooled .data base.
+// The classic table ends with three unused entries.
 static PadMapEntry s_wiimoteMap[14] = {
     { 0x00000001, 0x0008, 0 }, { 0x00000002, 0x0004, 0 }, { 0x00000004, 0x0001, 0 }, { 0x00000008, 0x0002, 0 },
     { 0x00000100, 0x0100, 0 }, { 0x00000200, 0x0200, 0 }, { 0x00010000, 0x0200, 0 }, { 0x00020000, 0x0100, 0 },
@@ -515,7 +514,6 @@ static PadMapEntry s_nunchukMap[15] = {
     { 0x00000400, 0x4000, 0 }, { 0x00001000, 0x0010, 0 }, { 0x00080000, 0x1000, 0 }, { 0x00010000, 0x0200, 0 },
     { 0x00020000, 0x0100, 0 }, { 0x00200000, 0x0800, 0 }, { 0x00400000, 0x0400, 0 },
 };
-// 15 entries, 3 unused
 static PadMapEntry s_classicMap[18] = {
     { 0x00000001, 0x0002, 0 }, { 0x00000002, 0x8000, 0 }, { 0x00000004, 0x4000, 0 }, { 0x00000008, 0x0001, 0 },
     { 0x00000100, 0x0010, 0 }, { 0x00000200, 0x0040, 0 }, { 0x00000040, 0x2000, 0 }, { 0x00000020, 0x0200, 0 },
@@ -525,7 +523,6 @@ static PadMapEntry s_classicMap[18] = {
 };
 static PadMapEntry s_nunchukZ = { 0x00800000, 0x0010, 0 };
 static float s_stickPow = 1.2f;
-static float s_stickScale = 100.0f;
 
 static inline void mapButtons(u32& out, const PadMapEntry* table, u32 buttons, int count) {
     for (int i = 0; i < count; table++, i++) {
@@ -535,15 +532,27 @@ static inline void mapButtons(u32& out, const PadMapEntry* table, u32 buttons, i
     }
 }
 
-static inline float stickCurve(float r, float scale, float p) {
-    float v = 127.0f * r / scale;
+// BYTES: the curve works on v in place (two-step writes); the scale is a static
+// of this helper, so it is loaded once per use without waiting for the pad stores.
+// MATCH-ONLY: the clamp limits and the double absolute value are named.
+static inline float stickCurve(float r, float p) {
+    static float scale = 100.0f;
+    float min, max;
+    float v = 127.0f * r;
+    v /= scale;
     float s = 1.0f;
     if (v < 0.0f) {
         s = -1.0f;
     }
-    v = nw4r::math::FSelect(v - -1.0f, v, -1.0f);
-    v = nw4r::math::FSelect(v - 1.0f, 1.0f, v);
-    return s * (float)pow((float)fabs(v), p) * s_stickScale;
+    max = 1.0f;
+    min = -1.0f;
+    v = nw4r::math::FSelect(v - min, v, min);
+    v = nw4r::math::FSelect(v - max, max, v);
+    double a = fabs(v);
+    v = (float)pow((float)a, p);
+    v = s * v;
+    v *= scale;
+    return v;
 }
 
 static inline void setButtons(gfPadStatus* pad, u32 buttons) {
@@ -559,7 +568,21 @@ static inline void setButtons(gfPadStatus* pad, u32 buttons) {
     pad->m_buttonsPressedThisFrame2.bits = pressed;
 }
 
+// HYPOTHESIS: one conversion helper per kind of analog value.
+static inline int stickAnalog(float value) {
+    float scale = 100.0f;
+    return (int)(value * scale);
+}
+
+static inline int triggerAnalog(float value) {
+    float scale = 255.0f;
+    return (int)(scale * value);
+}
+
 void gfPadSystem::updateLowWii(gfPadStatus* dest) {
+    // BYTES: the retry state is static to this function; its loads move past the pad stores.
+    static u16 s_wiiRetryTimer[4];
+    static u8 s_wiiRetryCount[8];
     KpadStatusRaw* status = (KpadStatusRaw*)__alloca(sizeof(KpadStatusRaw) * 8);
     for (u16 i = 0; i < 4; i++) {
         gfPadStatus* pad = &dest[i];
@@ -568,12 +591,11 @@ void gfPadSystem::updateLowWii(gfPadStatus* dest) {
         u8* count = &s_wiiRetryCount[i];
         if (n <= 0) {
             padInitBegin(pad);
-            u8 retry = *count;
             padInitBody(pad);
             padInitError(pad);
-            if ((s8)retry > 0) {
+            if ((s8)*count > 0) {
+                (*count)--;
                 pad->m_error = gfPadError::NONE;
-                *count = retry - 1;
             } else {
                 pad->m_controllerType = gfPadType::WIIMOTE;
                 pad->m_error = gfPadError::NO_CONTROLLER;
@@ -597,13 +619,12 @@ void gfPadSystem::updateLowWii(gfPadStatus* dest) {
             pad->m_controllerType = gfPadType::WIIMOTE;
             continue;
         }
-        u16 t = *timer;
         pad->m_error = gfPadError::NONE;
-        if (t != 0) {
+        if (*timer != 0) {
+            (*timer)--;
             padInitBegin(pad);
             padInitBody(pad);
             pad->m_controllerType = gfPadType::WIIMOTE;
-            *timer = t - 1;
             pad->m_error = gfPadError::NONE;
             continue;
         }
@@ -635,8 +656,8 @@ void gfPadSystem::updateLowWii(gfPadStatus* dest) {
             u32 buttons = 0;
             mapButtons(buttons, s_nunchukMap, status[0].hold, 15);
             setButtons(pad, buttons);
-            pad->m_stickX = (int)stickCurve(status[0].fs.stickX, s_stickScale, s_stickPow);
-            pad->m_stickY = (int)stickCurve(status[0].fs.stickY, s_stickScale, s_stickPow);
+            pad->m_stickX = (int)stickCurve(status[0].fs.stickX, s_stickPow);
+            pad->m_stickY = (int)stickCurve(status[0].fs.stickY, s_stickPow);
             pad->m_subStickX = 0;
             pad->m_subStickY = 0;
             pad->_0x18 = status[0].accX;
@@ -656,12 +677,12 @@ void gfPadSystem::updateLowWii(gfPadStatus* dest) {
                 buttons |= 0x10;
             }
             setButtons(pad, buttons);
-            pad->m_stickX = (int)(status[0].cl.lstickX * 100.0f);
-            pad->m_stickY = (int)(status[0].cl.lstickY * 100.0f);
-            pad->m_subStickX = (int)(status[0].cl.rstickX * 100.0f);
-            pad->m_subStickY = (int)(status[0].cl.rstickY * 100.0f);
-            pad->m_lTriggerAnalog = (int)(255.0f * status[0].cl.ltrigger);
-            pad->m_rTriggerAnalog = (int)(255.0f * status[0].cl.rtrigger);
+            pad->m_stickX = stickAnalog(status[0].cl.lstickX);
+            pad->m_stickY = stickAnalog(status[0].cl.lstickY);
+            pad->m_subStickX = stickAnalog(status[0].cl.rstickX);
+            pad->m_subStickY = stickAnalog(status[0].cl.rstickY);
+            pad->m_lTriggerAnalog = triggerAnalog(status[0].cl.ltrigger);
+            pad->m_rTriggerAnalog = triggerAnalog(status[0].cl.rtrigger);
             pad->_0x18 = status[0].accX;
             pad->_0x1c = status[0].accY;
             pad->_0x20 = status[0].accValue;
@@ -680,31 +701,37 @@ void gfPadSystem::updateLowWii(gfPadStatus* dest) {
     }
 }
 
-static inline gfPadButtons convButtons(const gfPadButtons& in) {
-    gfPadButtons out;
-    u32 r = in.bits & ~0xF00;
-    r |= ((in.bits & gfPadButtons::A) ? gfPadButtons::X : 0);
-    r |= ((in.bits & gfPadButtons::B) ? gfPadButtons::A : 0);
-    r |= ((in.bits & gfPadButtons::X) ? gfPadButtons::Y : 0);
-    r |= ((in.bits & gfPadButtons::Y) ? gfPadButtons::B : 0);
-    out.bits = r;
-    return out;
+// Maps the buttons of the classic controller to the ones the menus expect (A -> X, B -> A, X -> Y, Y -> B).
+// HYPOTHESIS: it returns the result through a reference; the original numbers the results like locals of the caller.
+static inline void convButtons(const u32& in, u32& out) {
+    out = in & ~0xF00;
+    out |= ((in & gfPadButtons::A) ? gfPadButtons::X : 0);
+    out |= ((in & gfPadButtons::B) ? gfPadButtons::A : 0);
+    out |= ((in & gfPadButtons::X) ? gfPadButtons::Y : 0);
+    out |= ((in & gfPadButtons::Y) ? gfPadButtons::B : 0);
 }
 
 void gfPadStatus::convSysStatusToMenuStatus(gfPadStatus* dest) {
     if (m_controllerType == gfPadType::WII_CLASSIC) {
         *dest = *this;
-        gfPadButtons cur = convButtons(m_buttonsCurrentFrame);
-        gfPadButtons held = convButtons(m_buttonsHeld);
-        dest->m_buttonsCurrentFrame = cur;
-        dest->m_buttonsCurrentFrame2 = cur;
-        gfPadButtons pressed = convButtons(m_buttonsPressedThisFrame);
-        gfPadButtons released = convButtons(m_buttonsReleasedThisFrame);
-        gfPadButtons pressed2 = convButtons(m_buttonsPressedThisFrame2);
-        dest->m_buttonsHeld = held;
-        dest->m_buttonsPressedThisFrame = pressed;
-        dest->m_buttonsReleasedThisFrame = released;
-        dest->m_buttonsPressedThisFrame2 = pressed2;
+        // BYTES: the five words are read before the first one is stored. MATCH-ONLY: declaration order.
+        u32 menuPressed2, menuCur, cur, held, pressed, menuHeld, menuReleased, menuPressed, released, pressed2;
+        cur = m_buttonsCurrentFrame.bits;
+        held = m_buttonsHeld.bits;
+        pressed = m_buttonsPressedThisFrame.bits;
+        released = m_buttonsReleasedThisFrame.bits;
+        pressed2 = m_buttonsPressedThisFrame2.bits;
+        convButtons(cur, menuCur);
+        dest->m_buttonsCurrentFrame.bits = menuCur;
+        dest->m_buttonsCurrentFrame2.bits = menuCur;
+        convButtons(held, menuHeld);
+        dest->m_buttonsHeld.bits = menuHeld;
+        convButtons(pressed, menuPressed);
+        dest->m_buttonsPressedThisFrame.bits = menuPressed;
+        convButtons(released, menuReleased);
+        dest->m_buttonsReleasedThisFrame.bits = menuReleased;
+        convButtons(pressed2, menuPressed2);
+        dest->m_buttonsPressedThisFrame2.bits = menuPressed2;
     } else {
         *dest = *this;
     }

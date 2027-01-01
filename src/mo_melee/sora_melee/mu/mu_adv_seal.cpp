@@ -2677,6 +2677,11 @@ static inline int getSavedChara(int i) {
     return chara;
 }
 
+// HYPOTHESIS: whether the index is one of the 65 sticker texture slots. It takes an int, so the u32 loops below compare signed.
+static inline bool isTexSlot(int slot) {
+    return slot < 65;
+}
+
 void muAdvSealWinMount::init() {
     ecMgr* ec = g_ecMgr;
     muAdvSealTask* task = s_sealTask;
@@ -2689,13 +2694,13 @@ void muAdvSealWinMount::init() {
             m_figures[i].m_savedEff[j] = m_figures[i].m_eff[j];
         }
     }
-    for (int i = 0; i < 65;) {
-        int& handle = m_texHandle[i++];
-        handle = -1;
+    for (u32 i = 0; isTexSlot(i); i++) {
+        m_texHandle[i] = -1;
     }
     m_curFigure = 0;
     m_numFigures = 0;
     if (task->m_padKind == 0) {
+        int saveNo; // MATCH-ONLY: declared before the buffer
         void* buffer = gfHeapManager::calloc(static_cast<Heaps::HeapType>(0xC), GameGlobal::getAdventureSaveDataSize());
         if (buffer != NULL) {
             g_GameGlobal->getAdventureSaveData(buffer);
@@ -2706,9 +2711,9 @@ void muAdvSealWinMount::init() {
                     data->unk48A0.set(i);
                 }
             }
-            for (int i = 0; i < 35; i++) {
-                if (data->unk48A0[i]) {
-                    __typeof__(data->unk6F8[0][0])* saved = data->unk6F8[i];
+            for (saveNo = 0; saveNo < 35; saveNo++) {
+                if (data->unk48A0[saveNo]) {
+                    __typeof__(data->unk6F8[0][0])* saved = data->unk6F8[saveNo];
                     for (int j = 0; j < 40; j++, saved++) {
                         if (saved->unk0 > 0) {
                             addSeal(&m_figures[m_numFigures], saved->unk0, Vec2f(saved->m_x, saved->m_y));
@@ -2718,7 +2723,7 @@ void muAdvSealWinMount::init() {
                     for (int j = 0; j < 96; j++) {
                         figure->m_savedEff[j] = figure->m_eff[j];
                     }
-                    m_figures[m_numFigures].m_chara = getSavedChara(i) + 1;
+                    m_figures[m_numFigures].m_chara = getSavedChara(saveNo) + 1;
                     m_numFigures++;
                 }
             }
@@ -2823,11 +2828,16 @@ static inline int getSlotAt(const muSealFigureWork* figure, int index) {
     return figure->m_orderY[index];
 }
 
+// HYPOTHESIS: the current figure is read through an inline.
+static inline muSealFigureWork* sealGetFigure(muAdvSealWinMount* mount) {
+    return &mount->m_figures[mount->m_curFigure];
+}
+
 static inline void sealShowCorners(muAdvSealWinMount* mount) {
     int cur = mount->m_curIdx;
     if (cur >= 2) {
         ecMgr* ec = g_ecMgr;
-        muSealFigureWork* figure = &mount->m_figures[mount->m_curFigure];
+        muSealFigureWork* figure = sealGetFigure(mount);
         s8 slot = figure->m_orderY[cur - 2];
         muSealFigureStatus::Entry* entry = slot < 0 ? NULL : &figure->m_entries[slot];
         u32 i;
@@ -3555,7 +3565,14 @@ int muAdvSealWinMount::change_player_no(int move) {
 }
 
 bool muAdvSealWinMount::cur_mv(int* cur, u32 buttons) {
-    muAdvSealTask* task = (0, s_sealTask); // MATCH-ONLY: comma expression, register order
+    // MATCH-ONLY: the order of the declarations.
+    u32 vertical;
+    u32 horizontal;
+    muAdvSealTask* task = s_sealTask;
+    u32 right;
+    u32 down;
+    u32 up;
+    u32 left;
     int i;
     int near = -1;
     float nearDist = 99999.9f * 99999.9f;
@@ -3580,6 +3597,12 @@ bool muAdvSealWinMount::cur_mv(int* cur, u32 buttons) {
         }
         task->get_cur_base(&from.m_x, &from.m_y, *cur);
     }
+    vertical = buttons & 0xC;
+    down = buttons & 4;
+    up = buttons & 8;
+    horizontal = buttons & 3;
+    left = buttons & 1;
+    right = buttons & 2;
     for (i = m_figures[m_curFigure].m_num + 1; i >= 0; i--) {
         if (i == *cur) {
             continue;
@@ -3600,38 +3623,38 @@ bool muAdvSealWinMount::cur_mv(int* cur, u32 buttons) {
         }
         to.m_x = to.m_x - from.m_x;
         to.m_y = to.m_y - from.m_y;
-        if (buttons & 0xC) {
+        if (vertical) {
             if (*cur >= 2 && fabs(to.m_x) > fabs(to.m_y)) {
                 continue;
             }
-            if ((buttons & 4) && to.m_y > 0.0f) {
+            if (down && to.m_y > 0.0f) {
                 continue;
             }
-            if ((buttons & 8) && to.m_y < 0.0f) {
+            if (up && to.m_y < 0.0f) {
                 continue;
             }
         }
-        if (buttons & 3) {
+        if (horizontal) {
             if (*cur >= 2 && nw4r::math::FAbs(to.m_x) < nw4r::math::FAbs(to.m_y)) {
                 continue;
             }
-            if ((buttons & 1) && to.m_x > 0.0f) {
+            if (left && to.m_x > 0.0f) {
                 continue;
             }
-            if ((buttons & 2) && to.m_x < 0.0f) {
+            if (right && to.m_x < 0.0f) {
                 continue;
             }
         }
         float dist = to.m_x * to.m_x + to.m_y * to.m_y;
         if (dist <= 0.01f) {
-            if (((near == -1 || i > near) && i < *cur && ((buttons & 1) || (buttons & 8)))
-                || ((near == -1 || i < near) && i > *cur && ((buttons & 2) || (buttons & 4)))) {
+            if (((near == -1 || i > near) && i < *cur && (left || up))
+                || ((near == -1 || i < near) && i > *cur && (right || down))) {
                 nearDist = dist;
                 near = i;
             }
         } else if (nw4r::math::FAbs(nearDist - dist) < 0.01f) {
-            if (((near == -1 || i > near) && ((buttons & 1) || (buttons & 8)))
-                || ((near == -1 || i < near) && ((buttons & 2) || (buttons & 4)))) {
+            if (((near == -1 || i > near) && (left || up))
+                || ((near == -1 || i < near) && (right || down))) {
                 nearDist = dist;
                 near = i;
             }
@@ -3641,14 +3664,14 @@ bool muAdvSealWinMount::cur_mv(int* cur, u32 buttons) {
         }
     }
     if (near == -1) {
-        if (buttons & 2) {
+        if (right) {
             *cur = -1;
         } else if (*cur >= 2) {
-            if (buttons & 4) {
+            if (down) {
                 *cur = 0;
-            } else if (buttons & 8) {
+            } else if (up) {
                 *cur = 1;
-            } else if (buttons & 1) {
+            } else if (left) {
                 enum { CUR_A, CUR_B }; // HYPOTHESIS: names. MATCH-ONLY: plain 0 and 1 are compiled without the branches.
                 *cur = from.m_y >= 0.0f ? CUR_A : CUR_B;
             }
@@ -3743,9 +3766,14 @@ void muAdvSealWinMount::set_preview(const muAdvSealRecord* rec) {
     }
 }
 
+// HYPOTHESIS: the seal count is read through an inline.
+static inline int sealGetNum(const muSealFigureWork* figure) {
+    return figure->m_num;
+}
+
 static inline void sealDrop(muSealFigureWork* figure, int slot) {
     figure->m_slotFlags[slot] &= 0x7F;
-    int num = figure->m_num;
+    int num = sealGetNum(figure);
     int i;
     for (i = 0; i < num; i++) {
         if (slot == figure->m_drawOrder[i]) {
@@ -3794,6 +3822,7 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                     int slot = getSlotAt(figure, m_curIdx - 2);
                     muSealFigureStatus::Entry* entry = slot < 0 ? NULL : &figure->m_entries[slot];
                     u32 isOver = 0;
+                    int i; // MATCH-ONLY: declared before result
                     int result = 0;
                     if (state == -3) {
                         if (unk16784 == 0) {
@@ -3830,7 +3859,7 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                                 }
                             }
                             entry->m_pos += move;
-                            if (move.m_x * move.m_x + move.m_y * move.m_y > 0.0f) {
+                            if (move.lengthSq() > 0.0f) {
                                 unk1677C = 0x28;
                             } else if (unk1677C > -0x3C) {
                                 unk1677C--;
@@ -3840,8 +3869,8 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                         }
                         if (task->m_padKind == 0) {
                             const muAdvSealRecord* rec = entry->m_seal;
+                            int i; // MATCH-ONLY: declared before count
                             int count = 0x100;
-                            int i;
                             do {
                                 const Vec2f* points = rec->m_points;
                                 for (i = 0; i < rec->m_numPoints; i++, points++) {
@@ -3872,14 +3901,15 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                             u8 isHit[64];
                             const muAdvSealRecord* rec = entry->m_seal;
                             Vec2f* points = static_cast<Vec2f*>(gfHeapManager::calloc(static_cast<Heaps::HeapType>(0xC), rec->m_numPoints * sizeof(Vec2f)));
-                            int num = m_figures[m_curFigure].m_num;
+                            int num = sealGetNum(&m_figures[m_curFigure]);
                             for (int i = 0; i < num; i++) {
                                 isHit[i] = false;
                             }
                             if (points != NULL) {
+                                int k; // MATCH-ONLY: declared before in and out
                                 const Vec2f* in = rec->m_points;
                                 Vec2f* out = points;
-                                for (int i = 0; i < rec->m_numPoints; i++, in++, out++) {
+                                for (k = 0; k < rec->m_numPoints; k++, in++, out++) {
                                     out->m_x = in->m_x + entry->m_pos.m_x;
                                     out->m_y = in->m_y + entry->m_pos.m_y;
                                 }
@@ -3888,7 +3918,7 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                                 range[2] = entry->m_pos.m_x - rec->m_centerX / 10.0f;
                                 range[1] = entry->m_pos.m_y + (rec->m_height - rec->m_centerY) / 10.0f;
                                 range[3] = entry->m_pos.m_y - rec->m_centerY / 10.0f;
-                                for (int i = 0; i < m_figures[m_curFigure].m_num; i++) {
+                                for (i = 0; i < m_figures[m_curFigure].m_num; i++) {
                                     muSealFigureWork* figure = &m_figures[m_curFigure];
                                     s8 otherSlot = m_figures[m_curFigure].m_orderY[i];
                                     if (otherSlot != slot) {
@@ -3923,8 +3953,9 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                             for (int i = 0; i < m_figures[m_curFigure].m_num; i++) {
                                 if (isHit[i]) {
                                     if (unk1677C <= 0) {
-                                        muSealFigureWork* figure = &m_figures[m_curFigure];
+                                        // MATCH-ONLY: otherSlot is declared before figure
                                         s8 otherSlot = m_figures[m_curFigure].m_orderY[i];
+                                        muSealFigureWork* figure = &m_figures[m_curFigure];
                                         muSealFigureStatus::Entry* other = otherSlot < 0 ? NULL : &figure->m_entries[otherSlot];
                                         Vec2f diff = entry->m_pos - other->m_pos;
                                         if (diff.m_x * diff.m_x + diff.m_y * diff.m_y > 0.0f) {
@@ -4058,12 +4089,7 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                     sealShowCorners(this);
                     if (result > 0) {
                         for (u32 i = 0; i < 4; i++) {
-                            {
-                                nw4r::g3d::ScnMdlSimple* obj = fn_800607C8(ec, m_effect16A50[i]);
-                                if (obj != NULL) {
-                                    setScnObjHidden(obj, 1);
-                                }
-                            }
+                            sealHide(ec, m_effect16A50[i]);
                         }
                         {
                             muSealFigureWork* figure = &m_figures[m_curFigure];
@@ -4304,7 +4330,8 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
         }
         if (unk16788 == 2 || unk16788 == 3) {
             Vec2f diff = unk16798 - unk16790;
-            float speed = diff.length() * 0.25f;
+            float speed = diff.length(); // BYTES: scaled in a second step
+            speed *= 0.25f;
             if (speed < 0.25f) {
                 speed = 0.25f;
             } else if (speed > 4.0f) {
@@ -4314,8 +4341,9 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
                 diff.normalize();
             }
             diff *= speed;
+            float rate = 0.25f; // MATCH-ONLY: named constant
             unk167A0 *= 0.75f;
-            unk167A0 += diff * 1.0f * 0.25f;
+            unk167A0 += diff * 1.0f * rate;
             unk16790 += unk167A0;
             diff = unk16798 - unk16790;
             if (diff.m_x * diff.m_x + diff.m_y * diff.m_y < 1.0f) {
@@ -4344,8 +4372,8 @@ void muAdvSealWinMount::update(u32 held, u32 trigger, const gfPadStatus* pad, in
     }
     for (u32 i = 0; i < 65; i++) {
         if (m_texState[i] != 0) {
-            ecMgr* ec = g_ecMgr;
-            muAdvSealTask* task = s_sealTask;
+            ecMgr* ec = getEcMgr();
+            muAdvSealTask* task = getTask();
             if (m_texState[i] != 0 && task->m_texMgr.isLoaded(m_texHandle[i])) {
                 fn_80060A18(ec, m_sealEffect[i], "tmp_lambert86", 0, task->m_texMgr.getTex(m_texHandle[i]), 0);
                 fn_80060A18(ec, m_sealEffect[i], "tmp_lambert87", 0, task->m_texMgr.getTex(m_texHandle[i]), 0);
@@ -4614,17 +4642,16 @@ int muAdvSealWinNotice::input(u32 held, u32 trigger) {
 }
 
 muAdvSealTexMgr::muAdvSealTexMgr() {
-    int i;
-    Entry* e;
-    for (i = 0; i < 65; i++) {
-m_entries[i].m_index = i;
- m_entries[i].m_refCount = 0;
- m_entries[i].m_key = NULL;
-e = m_entries;
- e += i;
- m_entries[i].m_prev = e - 1;
- m_entries[i].m_next = e + 1;
- m_entries[i].m_tex = NULL;
+    // MATCH-ONLY: i is declared before entry.
+    u32 i = 0;
+    Entry* entry = m_entries;
+    for (; isTexSlot(i); i++, entry++) {
+        entry->m_index = i;
+        entry->m_refCount = 0;
+        entry->m_key = NULL;
+        entry->m_prev = &m_entries[i - 1];
+        entry->m_next = &m_entries[i + 1];
+        entry->m_tex = NULL;
     }
     m_entries[0].m_prev = NULL;
     m_entries[64].m_next = NULL;

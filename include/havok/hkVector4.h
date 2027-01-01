@@ -17,6 +17,9 @@ struct hkRotation;
 struct hkQuaternion;
 struct hkTransform;
 
+// HYPOTHESIS: the hardware estimate comes through an inline of its own (the name is ours).
+static inline double hkVector4_frsqrte(hkReal x) { return __frsqrte(x); }
+
 // Reciprocal square root: the hardware estimate refined by one Newton step, +infinity for x <= 0 (the form
 // inlined by hkVector4::length3 and normalize3).
 static inline hkReal hkVector4_sqrtInverse(hkReal x) {
@@ -30,7 +33,7 @@ static inline hkReal hkVector4_sqrtInverse(hkReal x) {
     hkReal r = (hkReal)estimate;
     return (0.5f * r) * (3.0f - r * (x * r));
 #else
-    hkReal r = (hkReal)__frsqrte(x);
+    hkReal r = (hkReal)hkVector4_frsqrte(x);
     return (0.5f * r) * -(r * (x * r) - 3.0f);
 #endif
 }
@@ -45,12 +48,6 @@ static inline hkReal hkVector4_sqrtInverseEstimate(hkReal x) {
     double estimate = __frsqrte(x);
     hkReal r = (hkReal)estimate;
     return (0.5f * r) * -(r * (x * r) - 3.0f);
-}
-
-// The square root by that estimate. MATCH-ONLY / HYPOTHESIS: a helper of its own (the name is ours); its inlined return value
-// sets the registers in hkCapsuleShape::castRay and hkCylinderShape::castRay.
-static inline hkReal hkVector4_sqrtEstimate(hkReal x) {
-    return 1.0f / hkVector4_sqrtInverseEstimate(x);
 }
 
 // 16-byte aligned 4-float vector (x, y, z, w). Layout from the hk*Class reflection units.

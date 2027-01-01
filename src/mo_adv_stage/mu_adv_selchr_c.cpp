@@ -78,15 +78,14 @@ static inline float clampf(register float value, register float min, register fl
     register float low = nw4r::math::FSelect(value - min, value, min);
     return nw4r::math::FSelect(low - max, max, low);
 }
-static inline void* takeBuffer(gfFileIOHandle* handle) {
-    void* buffer;
+// Takes the buffer of the file that the handle read (NULL when the read failed).
+static inline void takeBuffer(void*& buffer, gfFileIOHandle* handle) {
     if (handle->getReturnStatus() == 0x15) {
         buffer = NULL;
     } else {
         buffer = handle->getBuffer();
         handle->release();
     }
-    return buffer;
 }
 static inline gfPadStatus getPadStatus(muMenuController* controller) {
     gfPadStatus status;
@@ -978,7 +977,7 @@ static inline void setSceneCamera(muAdvSelchrCTask* t) {
     nw4r::g3d::ResFileData* scene;
     void* buffer;
     scene = NULL;
-    buffer = takeBuffer(&t->m_handles[3]);
+    takeBuffer(buffer, &t->m_handles[3]);
     if (buffer != NULL) {
         scene = static_cast<nw4r::g3d::ResFileData*>(buffer);
         nw4r::g3d::ResFile::Init(&scene);
@@ -987,6 +986,31 @@ static inline void setSceneCamera(muAdvSelchrCTask* t) {
     anmScn = t->m_unk70C.GetResAnmScn(0);
     anmScn.Bind();
     g_gfSceneRoot->setInfoCamResAnm(&anmScn);
+}
+
+// Makes the animation holders of the models.
+static inline void createExpands(muAdvSelchrCTask* task) {
+    // MATCH-ONLY: the order of the declarations.
+    int index;
+    MEMAllocator* allocator;
+    const u8(*group)[4] = sGroups;
+    int num;
+    int j;
+    int i;
+    int first;
+    allocator = gfHeapManager::getMEMAllocator(task->m_resourceHeap);
+    for (i = 0; i < 3; i++, group++) {
+        num = (*group)[1] - (*group)[0];
+        if (num <= 0) {
+            num = 1;
+        }
+        first = (*group)[2];
+        for (j = 0; j < num; j++) {
+            index = first;
+            index += j;
+            task->m_expands[(*group)[0] + j] = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, (*group)[3], task->m_objects[index]->m_sceneModel);
+        }
+    }
 }
 
 void muAdvSelchrCTask::processDefault() {
@@ -1000,7 +1024,7 @@ void muAdvSelchrCTask::processDefault() {
         nw4r::g3d::ResFileData* menu;
         void* buffer;
         menu = NULL;
-        buffer = takeBuffer(&m_handles[0]);
+        takeBuffer(buffer, &m_handles[0]);
         if (buffer != NULL) {
             menu = static_cast<nw4r::g3d::ResFileData*>(buffer);
             nw4r::g3d::ResFile::Init(&menu);
@@ -1008,7 +1032,7 @@ void muAdvSelchrCTask::processDefault() {
         m_unk708 = nw4r::g3d::ResFile(menu);
         createObjResFile(sMenuModels, 4, &m_unk708);
         sub = NULL;
-        buffer = takeBuffer(&m_handles[1]);
+        takeBuffer(buffer, &m_handles[1]);
         if (buffer != NULL) {
             sub = static_cast<nw4r::g3d::ResFileData*>(buffer);
             nw4r::g3d::ResFile::Init(&sub);
@@ -1016,7 +1040,7 @@ void muAdvSelchrCTask::processDefault() {
         m_unk704 = nw4r::g3d::ResFile(sub);
         createObjResFile(sMenuModels2, 2, &m_unk704);
         common = NULL;
-        buffer = takeBuffer(&m_handles[2]);
+        takeBuffer(buffer, &m_handles[2]);
         if (buffer != NULL) {
             common = static_cast<nw4r::g3d::ResFileData*>(buffer);
             nw4r::g3d::ResFile::Init(&common);
@@ -1024,29 +1048,17 @@ void muAdvSelchrCTask::processDefault() {
         m_unk700 = nw4r::g3d::ResFile(common);
         createObjResFile(sCommonModels, 5, &m_unk700);
         }
-        int i;
-        int j;
-        MEMAllocator* allocator;
-        const u8(*group)[4] = sGroups;
-        int num;
-        allocator = gfHeapManager::getMEMAllocator(m_resourceHeap);
-        for (i = 0; i < 3; i++, group++) {
-            num = (*group)[1] - (*group)[0];
-            if (num <= 0) {
-                num = 1;
-            }
-            for (j = 0; j < num; j++) {
-                m_expands[(*group)[0] + j] = nw4r::g3d::ScnMdlExpand::Construct(allocator, NULL, (*group)[3], m_objects[(*group)[2] + j]->m_sceneModel);
-            }
-        }
+        createExpands(this);
         if (unkC2B) {
             setSceneCamera(this);
         }
         if (m_resourceHeap == Heaps::MenuResource) {
+            void* buffer;
             MuMsg* msg = MuMsg::create(1, m_instanceHeap, m_resourceHeap);
             m_msg = msg;
             msg->allocMsgBuf(0x100, 1);
-            msg->setMsgData(takeBuffer(&m_handles[4]));
+            takeBuffer(buffer, &m_handles[4]);
+            msg->setMsgData(buffer);
             msg->attachScnMdlSimple(0, m_objects[1]->m_sceneModel, 0, 0.0625f);
             msg->setFontColor(0, 0xFF, 0xFF, 0xFF, 0xFF);
         }

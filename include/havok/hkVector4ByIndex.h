@@ -58,7 +58,15 @@ static inline void hkAdd4ByIndex(hkVector4& v, const hkVector4& a) {
     v(3) += a(3);
 }
 
-// The next two read by index and store to the members.
+// The next three read by index and store to the members.
+
+// out = a - b per lane.
+static inline void hkSetSub4ByIndex(hkVector4& out, const hkVector4& a, const hkVector4& b) {
+    out.x = a(0) - b(0);
+    out.y = a(1) - b(1);
+    out.z = a(2) - b(2);
+    out.w = a(3) - b(3);
+}
 
 // out = a * b per lane.
 static inline void hkSetMul4ByIndex(hkVector4& out, const hkVector4& a, const hkVector4& b) {

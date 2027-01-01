@@ -37,7 +37,16 @@ static inline u16 getTexelRGBA8(u16* src, int stride, int i, int j, int plane) {
     return src[((j & 3) << 2) + (i & 3) + ((((i >> 2) << 1) + plane + (j >> 2) * stride) << 4)];
 }
 
-static inline int calcY(int r, int g, int b) {
+// HYPOTHESIS: a texel holds two 8-bit channels (A,R in plane 0 and G,B in plane 1).
+static inline int texelHi(u16 texel) {
+    return texel >> 8;
+}
+
+static inline int texelLo(u16 texel) {
+    return texel & 0xFF;
+}
+
+static inline u16 calcY(int r, int g, int b) {
     return (r * 0x4D + g * 0x96 + b * 0x1D + 0x80) >> 8;
 }
 
@@ -45,7 +54,7 @@ int fn_8026DCEC(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
     int j;
     u16* src;
     u8* pY;
-    int r;
+    u8 r;
     u8 g;
     u8 b;
     u8* pCb;
@@ -56,6 +65,7 @@ int fn_8026DCEC(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
     int xEnd;
     int yEnd;
     int tileStride;
+    int ar;
     int gb;
 
     tileStride = (usr->unk48 >> 2) << 1;
@@ -70,27 +80,31 @@ int fn_8026DCEC(TMCC_McuBuf* mcu, TMCC_UsrParam* usr, int x, int y) {
 
     for (j = y; j < yEnd; j++) {
         for (i = x; i < xEnd; i += 4) {
-            r = getTexelRGBA8(src, tileStride, i, j, 0) & 0xFF;
+            ar = getTexelRGBA8(src, tileStride, i, j, 0);
             gb = getTexelRGBA8(src, tileStride, i, j, 1);
-            g = gb >> 8;
-            b = gb & 0xFF;
+            r = texelLo(ar);
+            g = texelHi(gb);
+            b = texelLo(gb);
             pY[0] = calcY(r, g, b);
             *pCb++ = ((b - pY[0]) * 0x90 + 0x80) >> 8;
             *pCr++ = ((r - pY[0]) * 0xB7 + 0x80) >> 8;
-            r = getTexelRGBA8(src, tileStride, i + 1, j, 0) & 0xFF;
+            ar = getTexelRGBA8(src, tileStride, i + 1, j, 0);
             gb = getTexelRGBA8(src, tileStride, i + 1, j, 1);
-            g = gb >> 8;
-            b = gb & 0xFF;
+            r = texelLo(ar);
+            g = texelHi(gb);
+            b = texelLo(gb);
             pY[1] = calcY(r, g, b);
-            r = getTexelRGBA8(src, tileStride, i + 2, j, 0) & 0xFF;
+            ar = getTexelRGBA8(src, tileStride, i + 2, j, 0);
             gb = getTexelRGBA8(src, tileStride, i + 2, j, 1);
-            g = gb >> 8;
-            b = gb & 0xFF;
+            r = texelLo(ar);
+            g = texelHi(gb);
+            b = texelLo(gb);
             pY[2] = calcY(r, g, b);
-            r = getTexelRGBA8(src, tileStride, i + 3, j, 0) & 0xFF;
+            ar = getTexelRGBA8(src, tileStride, i + 3, j, 0);
             gb = getTexelRGBA8(src, tileStride, i + 3, j, 1);
-            g = gb >> 8;
-            b = gb & 0xFF;
+            r = texelLo(ar);
+            g = texelHi(gb);
+            b = texelLo(gb);
             pY[3] = calcY(r, g, b);
 
             pY += 4;

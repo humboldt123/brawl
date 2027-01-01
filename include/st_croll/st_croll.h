@@ -117,27 +117,8 @@ public:
 };
 static_assert(sizeof(NamePanelGen) == 0x18, "Class is wrong size!");
 
-// The texture of a name (copied from the frame buffer after the writer printed it).
-class StRollTexObj : public msTexObj {
-public:
-    static void setupGX();
-};
-
-// The text of a name of the roll.
-class NamePanel {
-public:
-    u32 m_kind;                     // 0x00
-    const char* m_name;             // 0x04
-    u16 m_width;                    // 0x08
-    u16 m_height;                   // 0x0A
-    u32 m_color;                    // 0x0C
-    StRollTexObj m_tex;             // 0x10 the texture of the name
-
-    NamePanel();
-    ~NamePanel();
-    void setup(NamePanelGen& gen, const char* name, int kind, u32 color);
-};
-static_assert(sizeof(NamePanel) == 0x54, "Class is wrong size!");
+class StRollTexObj;
+class NamePanel;
 
 // The ray that is cast through the cursor into the stage.
 class HitCheckLine {
@@ -261,8 +242,8 @@ public:
     void update(float deltaFrame, gfPadStatus& pad);
     void onTarget(bool isOnTarget);
     void playMotion(int index, bool loop);
-    inline void updateCursorMatrix();
-    inline nw4r::math::VEC3 getOffset(float distance) const;
+    inline void updateMotion();
+    inline Vec3f getOffset(float distance) const;
     inline void updateBeamMatrix();
     bool isShoot() const;
     const nw4r::math::VEC2& getScreenPosition() const;
@@ -407,3 +388,29 @@ public:
     static stClassInfoImpl<Stages::CharacterRoll, stCharacterRoll> bss_loc_14;
 };
 static_assert(sizeof(stCharacterRoll) == 0x328, "Class is wrong size!");
+
+namespace SoraCharacterRoll {
+
+// The texture of a name (copied from the frame buffer after the writer printed it).
+class StRollTexObj : public msTexObj {
+public:
+    static void setupGX();
+};
+
+// The text of a name of the roll.
+class NamePanel {
+public:
+    u32 m_kind;                     // 0x00
+    const char* m_name;             // 0x04
+    u16 m_width;                    // 0x08
+    u16 m_height;                   // 0x0A
+    u32 m_color;                    // 0x0C
+    StRollTexObj m_tex;             // 0x10 the texture of the name
+
+    NamePanel();
+    ~NamePanel();
+    void setup(NamePanelGen& gen, const char* name, int kind, u32 color);
+};
+static_assert(sizeof(NamePanel) == 0x54, "Class is wrong size!");
+
+}

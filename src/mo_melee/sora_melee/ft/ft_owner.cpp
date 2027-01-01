@@ -118,17 +118,14 @@ void ftOwnerImpl::clear() {
     m_ownerData.m_subFighterStartStandby = false;
     m_ownerData.m_deadUpCrushForce = false;
     m_ownerData.m_nextPokemonAutoReload = true;
-    // MATCH-ONLY: a loop with one pass around the damage and the counts; the original schedules the stores up to the end of the
-    // m_lostPokemon loop apart from the ones after it, and no form without an enclosing loop was found that does.
-    for (int set = 0; set < 1; set++) {
-        m_ownerData.m_startDamage = 0.0f;
-        m_ownerData.m_damage = 0.0f;
-        m_ownerData.m_subDamage = 0.0f;
-        m_ownerData.m_deadCount = 0;
-        m_ownerData.m_stockCount = 0;
-        for (int i = 0; i < sizeof(m_ownerData.m_beatCount) / sizeof(m_ownerData.m_beatCount[0]); i++) {
-            m_ownerData.m_beatCount[i] = 0;
-        }
+    m_ownerData.m_startDamage = 0.0f;
+    for (int i = 0; i < sizeof(m_ownerData.m_damage) / sizeof(m_ownerData.m_damage[0]); i++) {
+        m_ownerData.m_damage[i] = 0.0f;
+    }
+    m_ownerData.m_deadCount = 0;
+    m_ownerData.m_stockCount = 0;
+    for (int i = 0; i < sizeof(m_ownerData.m_beatCount) / sizeof(m_ownerData.m_beatCount[0]); i++) {
+        m_ownerData.m_beatCount[i] = 0;
     }
     m_ownerData.m_cheerDefeatFrame = 0;
     for (int i = 0; i < sizeof(m_ownerData.m_lostPokemon) / sizeof(m_ownerData.m_lostPokemon[0]); i++) {
@@ -205,13 +202,13 @@ __declspec(weak) void ftOwner::setDamage(float damage, bool apply) {
     if (unkA != 1) {
         return;
     }
-    float previous = m_data->m_damage;
+    float previous = m_data->m_damage[0];
     damage = clampDamage(damage, 0.0f, 999.0f);
     if (damage == previous) {
         return;
     }
     float delta = damage - previous;
-    m_data->m_damage = damage;
+    m_data->m_damage[0] = damage;
     if (apply == true) {
         if (delta > 0.0f) {
             getLog().m_logDataAccesser.setInt(0, 0x23, 0);
@@ -233,7 +230,7 @@ __declspec(weak) void ftOwner::setDamage(float damage, bool apply) {
 }
 
 float ftOwner::getDamage() const {
-    return m_data->m_damage;
+    return m_data->m_damage[0];
 }
 
 float ftOwner::getTotalDamage() {
@@ -259,12 +256,12 @@ void ftOwnerImpl::ftSubOwnerImpl::setDamage(float damage, bool) {
         if (damage < 0.0f) {
             damage = 0.0f;
         }
-        m_data->m_subDamage = damage;
+        m_data->m_damage[1] = damage;
     }
 }
 
 float ftOwnerImpl::ftSubOwnerImpl::getDamage() const {
-    return m_data->m_subDamage;
+    return m_data->m_damage[1];
 }
 
 float ftOwner::getHitPoint() const {

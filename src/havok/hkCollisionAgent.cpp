@@ -29,10 +29,10 @@ static inline void hkIterativeLinearCastAgent_copyMotionState(hkMotionState& dst
     hkVector4 c2;
     hkVector4 c1;
     hkVector4 c0;
-    c0 = rotation.getColumn(0);
-    c1 = rotation.getColumn(1);
-    c2 = rotation.getColumn(2);
-    tr = src.getTransform().m_translation;
+    c0 = rotation.m_col0;
+    c1 = rotation.m_col1;
+    c2 = rotation.m_col2;
+    tr = src.m_transform.m_translation;
     dst.m_transform.m_rotation.m_col0 = c0;
     dst.m_transform.m_rotation.m_col1 = c1;
     dst.m_transform.m_rotation.m_col2 = c2;
@@ -55,7 +55,6 @@ static inline void hkIterativeLinearCastAgent_copyMotionState(hkMotionState& dst
 // times or until the distance is within the config distance.
 void hkIterativeLinearCastAgent::linearCast(const hkCdBody& bodyA, const hkCdBody& bodyB,
                                             hkLinearCastCollisionInput& input, void* target, void* d) {
-    hkCdPointCollector* startCollector = (hkCdPointCollector*)d;
     hkSimpleClosestContactCollector closest;
     hkCollisionInput in = input;
     in.unk8 = in.unk8 + input.unk24;
@@ -64,12 +63,17 @@ void hkIterativeLinearCastAgent::linearCast(const hkCdBody& bodyA, const hkCdBod
         return;
     }
 
+    hkCdPointCollector* startCollector = (hkCdPointCollector*)d;
     hkCdPoint event;
     event.m_cdBodyA = &bodyA;
     event.m_cdBodyB = &bodyB;
-    event.m_contact = closest.m_point;
-    if (event.m_contact.m_normal.w < input.unk8 && startCollector != 0) {
-        startCollector->addCdPoint(&event);
+    {
+        // MATCH-ONLY: bound by const reference (as in f82975db37); it loads the distance before the copy.
+        const hkReal& dist = closest.m_point.m_normal.w;
+        event.m_contact = closest.m_point;
+        if (dist < input.unk8 && startCollector != 0) {
+            startCollector->addCdPoint(&event);
+        }
     }
 
     hkReal projected = closest.m_point.m_normal.dot3(input.m_path);
@@ -152,12 +156,11 @@ void hkIterativeLinearCastAgent::staticLinearCast(const hkCdBody& bodyA, const h
     hkSimpleClosestContactCollector closest;
     hkCollisionInput in = input;
     in.unk8 = in.unk8 + input.unk24;
-    hkSimpleClosestContactCollector* cp = &closest; // TODO: clean up (match-only: the address is kept in a register)
     int typeA = bodyA.m_shape->getType();
     int typeB = bodyB.m_shape->getType();
     hkCdPointCollector* startCollector = (hkCdPointCollector*)d;
     QueryFunc getClosest = (QueryFunc)input.m_dispatcher->getGetClosestPointsFunc(typeA, typeB);
-    getClosest(bodyA, bodyB, in, cp);
+    getClosest(bodyA, bodyB, in, &closest);
     if (!(bool)closest.m_hit) {
         return;
     }
@@ -165,10 +168,14 @@ void hkIterativeLinearCastAgent::staticLinearCast(const hkCdBody& bodyA, const h
     hkCdPoint event;
     event.m_cdBodyA = &bodyA;
     event.m_cdBodyB = &bodyB;
-    event.m_contact.m_normal = closest.m_point.m_normal;
-    event.m_contact.m_position = closest.m_point.m_position;
-    if (event.m_contact.m_normal.w < input.unk8 && startCollector != 0) {
-        startCollector->addCdPoint(&event);
+    {
+        // MATCH-ONLY: bound by const reference (as in f82975db37); it loads the distance before the copy.
+        const hkReal& dist = closest.m_point.m_normal.w;
+        event.m_contact.m_normal = closest.m_point.m_normal;
+        event.m_contact.m_position = closest.m_point.m_position;
+        if (dist < input.unk8 && startCollector != 0) {
+            startCollector->addCdPoint(&event);
+        }
     }
 
     hkReal projected = closest.m_point.m_normal.dot3(input.m_path);

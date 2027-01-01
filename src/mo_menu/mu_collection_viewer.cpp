@@ -617,12 +617,17 @@ void muCollectionViewer::setPicCursorArrow(int left, int right) {
     m_work->m_objs[23]->setFrameTex((float)flags);
 }
 
-static inline void setMark(muCollectionViewer::Unk1C04* mark, const char* node, nw4r::g3d::ScnMdlExpand* panel, bool on) {
+static inline void setMark(muCollectionViewer::Unk1C04* mark, const char* node, nw4r::g3d::ScnMdlExpand* panel, const bool& on) {
     mark->m_on = on;
     mark->m_object->m_sceneModel->DetachFromParent();
     if (on || mark->m_count > 0) {
         panel->PushBack(mark->m_object->m_sceneModel, node);
     }
+}
+
+// HYPOTHESIS: an inline helper (the name is a placeholder) gets the panel.
+static inline nw4r::g3d::ScnMdlExpand* getPanel(const muCollectionViewer::Work* work, int index) {
+    return work->m_unk184[index];
 }
 
 void muCollectionViewer::updateNotice(int media) {
@@ -631,7 +636,6 @@ void muCollectionViewer::updateNotice(int media) {
     bool on;
     bool send;
     bool contribute;
-    bool noMedia;
     bool move;
     nw4r::g3d::ScnMdlExpand* menu;
     int other;
@@ -644,7 +648,8 @@ void muCollectionViewer::updateNotice(int media) {
     bool noContribute = true;
     if (id >= 0) {
         muCollectionFileName name = getFileHandle(id);
-        SummaryMap::Iterator it = m_work->m_summaries.find(name.m_name);
+        const char* const& str = name.m_name;
+        SummaryMap::Iterator it = m_work->m_summaries.find(str);
         if (!isEnd(&m_work->m_summaries, it)) {
             if (it->m_isLoaded) {
                 if (it->m_info.get() != 0) {
@@ -661,7 +666,7 @@ void muCollectionViewer::updateNotice(int media) {
         }
     }
     drive = &m_work->m_collection->m_drives[media];
-    panel = m_work->m_unk184[0];
+    panel = getPanel(m_work, 0);
     on = noFile || id < 0 || drive->m_count == 0;
     setMark(&m_work->m_unk1C04, "pos10", panel, on);
     send = noSend || on;
@@ -671,14 +676,13 @@ void muCollectionViewer::updateNotice(int media) {
         contribute = false;
     }
     setMark(&m_work->m_unk1C64, "pos14", panel, contribute);
-    noMedia = !m_work->m_collection->m_drives[m_work->m_curMedia == 0].unk0;
-    setMark(&m_work->m_unk1C14, "pos12", m_work->m_unk184[0], noMedia);
+    setMark(&m_work->m_unk1C14, "pos12", getPanel(m_work, 0), !m_work->m_collection->m_drives[m_work->m_curMedia == 0].unk0);
     move = (noErase || m_work->m_unk1C04.m_on) || m_work->m_unk1C14.m_on;
     int menuIndex = 2;
     if (media == 0) {
         menuIndex = 1;
     }
-    menu = m_work->m_unk184[menuIndex];
+    menu = getPanel(m_work, menuIndex);
     setMark(&m_work->m_unk1C24, "pos00", menu, move);
     setMark(&m_work->m_unk1C34, "pos01", menu, move);
     other = m_work->m_curMedia == 0;

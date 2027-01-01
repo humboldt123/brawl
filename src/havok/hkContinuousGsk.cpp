@@ -37,6 +37,7 @@
 #include <havok/hkMath.h>
 #include <havok/hkSweptTransformUtil.h>
 #include <havok/hkRotation.h>
+#include <havok/hkVector4ByIndex.h>
 #include <havok/hkTransform.h>
 #include <havok/hkSphereRepShape.h>
 #include <havok/hkVector4Util.h>

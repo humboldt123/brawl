@@ -111,8 +111,14 @@ static inline void appendText(muRecorderText& text, muRecorderSlice slice) {
 
 static inline void appendText(muRecorderText& text, const char* data, int size) {
     int used = text.m_size;
-    memcpy(text.m_data + used, data, size);
+    memcpy(text.m_data + text.m_size, data, size);
     text.m_size = used + size;
+}
+
+// HYPOTHESIS: a one-use helper, the number is written at the end of the text.
+static inline void appendNumber(char* data, int number) {
+    char* end = data + strlen(data);
+    sprintf(end, "%d", number);
 }
 
 // The text of the message for a number of blocks: the first part, the number and the last part.
@@ -122,8 +128,9 @@ static inline void appendBlocksText(muRecorderText& text, muRecorderSlice head, 
     appendText(text, head.m_data, head.m_size);
     muRecorderText number;
     number.m_data[0] = 0;
-    sprintf(number.m_data + strlen(number.m_data), "%d", blocks);
-    appendText(text, number.m_data, strlen(number.m_data));
+    appendNumber(number.m_data, blocks);
+    int size = strlen(number.m_data);
+    appendText(text, number.m_data, size);
     appendText(text, tail.m_data, tail.m_size);
 }
 
@@ -159,6 +166,14 @@ static inline void setObjectTrans(std::auto_ptr<MuObject>& object, float x, floa
         *m_script.m_sp++ = (ret);                   \
         m_script.m_state = (callee);                \
     } while (0)
+
+// HYPOTHESIS: names for how the last request of the system recorder ended (gfSysRecorder2::m_result).
+enum muSysRecorderResult {
+    SysRecorderResult_Done = 0,
+    SysRecorderResult_Failed = 1,
+    SysRecorderResult_NoSpace = 2,
+    SysRecorderResult_Abort = 3
+};
 
 void muRecorder::processDefault() {
     muRecorderText text;
@@ -258,8 +273,10 @@ void muRecorder::processDefault() {
         {
             u8 flags = g_GameGlobal->getEnableSaveLoad();
             u8 bit = 1 << m_recKind;
+            // HYPOTHESIS: a local of an enum type; the compiler keeps it as a variable of its own, where an int is folded away.
+            muSysRecorderResult result = static_cast<muSysRecorderResult>(m_sysRecorder->m_result);
             u8 enabled = flags & ~bit;
-            if (m_sysRecorder->m_result == 0) enabled = flags | bit;
+            if (result == SysRecorderResult_Done) enabled = flags | bit;
             g_GameGlobal->setEnableSaveLoad(enabled);
         }
         switch (m_sysRecorder->m_result) {
@@ -449,8 +466,8 @@ char* muCollection::FileInfo::copyFileName(Heaps::HeapType heap) const {
     dst = out;
     for (u32 j = 0; j < m_count; j++) {
         name = *it;
-        n = strlen(name);
-        len = n < 0x40 ? n : 0x40;
+        u32 n = strlen(name);
+        u32 len = n < 0x40 ? n : 0x40;
         memcpy(dst, name, len + 1);
         dst[len] = 0;
         dst += len + 1;

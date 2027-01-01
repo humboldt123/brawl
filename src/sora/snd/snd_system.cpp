@@ -1066,18 +1066,22 @@ void sndSystem::allStopSE(int fade, bool restoreBgm) {
     }
 }
 
-// Clamp done with two fsel and no branches (upper bound first).
-static inline float clampf(float x, float hi, float lo) {
-    x = nw4r::math::FSelect(hi - x, x, hi);
-    return nw4r::math::FSelect(lo - x, lo, x);
+// The smaller and the larger of two floats, done with fsel (no branches).
+static inline float minFloat(float a, float b) {
+    return nw4r::math::FSelect(a - b, b, a);
 }
 
-// MATCH-ONLY: clampf with the upper bound by reference, for the target's register order.
-static inline float clampVol(float x, const float& hi, float lo) {
-    float h = hi;
-    float l = lo;
-    x = nw4r::math::FSelect(h - x, x, h);
-    return nw4r::math::FSelect(l - x, l, x);
+static inline float maxFloat(float a, float b) {
+    return nw4r::math::FSelect(a - b, a, b);
+}
+
+static inline float clampf(float x, float hi, float lo) {
+    return maxFloat(lo, minFloat(hi, x));
+}
+
+// HYPOTHESIS: the bounds are written in the body, not passed in: with parameters for them the registers differ.
+static inline float clampVolume(float x) {
+    return maxFloat(0.0f, minFloat(1.0f, x));
 }
 
 // Pauses the game's sound: every sound effect that is in use except the ones tagged 0x10000 is paused, and the music is
@@ -1094,7 +1098,7 @@ bool sndSystem::pause(bool lowerBgm) {
     if (m_hbmState == 1) {
         m_bgmHandle.Pause(true, 0);
     } else if (lowerBgm) {
-        m_bgmVolume = clampVol(m_bgmVolume, 1.0f, 0.0f);
+        m_bgmVolume = clampVolume(m_bgmVolume);
         m_bgmFade = 0.5f;
         m_bgmHandle.SetVolume(m_bgmBalance * (m_bgmDuck * (m_bgmVolume * m_bgmFade)), 0);
     }
@@ -1223,7 +1227,7 @@ void sndSystem::setVolBalance(float bgm, float se) {
     if (m_seBalance > 1.0f) {
         m_seBalance = 1.0f;
     }
-    unk70C = clampVol(unk70C, 1.0f, 0.0f);
+    unk70C = clampVolume(unk70C);
     float seVolume = m_seBalance * unk70C;
     for (u32 i = 0; i < 32; i++) {
         m_seHandle[i].m_handle.SetVolume(seVolume, 0);
@@ -1389,7 +1393,7 @@ void sndSystem::setVol(s32 handleId, float volume, int frames) {
     if (idx == -1) {
         return;
     }
-    volume = clampVol(volume, 1.0f, 0.0f);
+    volume = clampVolume(volume);
     m_seHandle[idx].m_handle.SetVolume(unk70C * (volume * m_seBalance), frames);
 }
 
@@ -1401,12 +1405,8 @@ void sndSystem::setPitch(s32 handleId, float pitch) {
     m_seHandle[idx].m_handle.SetPitch(pitch);
 }
 
-// MATCH-ONLY: both bounds by reference, for the target's register order.
-static inline float clampPan(float x, const float& hi, const float& lo) {
-    float h = hi;
-    x = nw4r::math::FSelect(h - x, x, h);
-    float l = lo;
-    return nw4r::math::FSelect(l - x, l, x);
+static inline float clampPan(float x) {
+    return maxFloat(-1.0f, minFloat(1.0f, x));
 }
 
 void sndSystem::setPan(s32 handleId, float pan) {
@@ -1414,7 +1414,7 @@ void sndSystem::setPan(s32 handleId, float pan) {
     if (idx == -1) {
         return;
     }
-    m_seHandle[idx].m_handle.SetPan(clampPan(pan, 1.0f, -1.0f));
+    m_seHandle[idx].m_handle.SetPan(clampPan(pan));
 }
 
 // Volume of the ambient parameters of the playing sound (BasicSound + 0x28), 1.0 when the handle id is not valid.
@@ -1539,6 +1539,8 @@ bool sndSystem::isVoice(u32 soundGroup, u32 sndID) {
     return false;
 }
 
+static bool isVoiceSeLoaded(sndSystem* system, u32 sndID);
+
 // Whether the sound group a sound effect lives in is loaded. The group is given by the caller or, with -1, derived from
 // the id range of the sound (the three ranges below are split over character-specific groups).
 bool sndSystem::isSeLoaded(u32 sndID, u32 groupId) {
@@ -1563,9 +1565,15 @@ bool sndSystem::isSeLoaded(u32 sndID, u32 groupId) {
         }
         return m_loadThread->isFinish((SndGroupID)0x1D);
     }
-    if (sndID < 0x1AA9 || sndID > 0x1B48) {
-        return true;
+    if (sndID >= 0x1AA9 && sndID <= 0x1B48) {
+        return isVoiceSeLoaded(this, sndID);
     }
+    return true;
+}
+
+// HYPOTHESIS: a function of its own (isSeLoaded jumps to it with a tail call), the name is a guess: whether the group of
+// a voice in the id range 0x1AA9 - 0x1B48 is loaded. The ids are split over the groups 0x2A - 0x4B.
+static bool isVoiceSeLoaded(sndSystem* system, u32 sndID) {
     int group = 0x2A;
     if (sndID >= 0x1B45) {
         group = 0x44;
@@ -1642,7 +1650,7 @@ bool sndSystem::isSeLoaded(u32 sndID, u32 groupId) {
     } else if (sndID >= 0x1AAD) {
         group = 0x2B;
     }
-    return m_loadThread->isFinish((SndGroupID)group);
+    return system->m_loadThread->isFinish((SndGroupID)group);
 }
 
 // Index in the queue of waiting voices (m_seQueue) for a queued sound: kind 1 always takes the head, kind 2 sounds

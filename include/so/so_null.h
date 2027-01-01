@@ -34,7 +34,18 @@ class soNull {
 #define SO_INTERFACE_PURE
 #endif
 
+#ifdef SO_NULLABLE_INTERFACE_TWO_LEVELS
+// HYPOTHESIS: soNullableInterface has an interface of its own above it (name not evidenced; a private base does not show in the type
+// records). The article constructors that hold a parameter accesser and an energy are cut into scheduling blocks by their
+// instruction count before the dead stores of the base vtables go, and the cut of the original fits two levels above soNullable.
+class soNullInterface {
+public:
+    virtual bool isNull() const = 0;
+};
+class soNullableInterface : private soNullInterface {
+#else
 class soNullableInterface {
+#endif
 public:
     virtual bool isNull() const = 0;
 #ifdef SO_NULL_UNIT
@@ -43,7 +54,7 @@ public:
 };
 
 // MATCH-ONLY: upstream derives soNullable from soNullableInterface; units that need its RTTI define SO_NULLABLE_INTERFACE_BASE.
-#if defined(SO_NULLABLE_INTERFACE_BASE) || defined(SO_NULL_UNIT)
+#if defined(SO_NULLABLE_INTERFACE_BASE) || defined(SO_NULLABLE_INTERFACE_TWO_LEVELS) || defined(SO_NULL_UNIT)
 class soNullable : private soNullableInterface {
 #else
 class soNullable {

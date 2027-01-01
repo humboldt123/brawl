@@ -167,7 +167,7 @@ static inline hkReal hkRigidMotionUtil_max2(hkReal a, hkReal b) { return a > b ?
 // velocity accumulator per entity (0x80 bytes each); returns the accumulator after the last one. Box inertias get
 // the transposed rotation as the accumulator frame and their angular velocity in that frame; spheres, keyframed and
 // fixed motions an identity (or zero) frame. HYPOTHESIS: the parameters (accumulatorsBase is not read).
-extern "C" hkVelocityAccumulator* fn_802E6FD0(const hkStepInfo& info, hkEntity** entities, int numEntities,
+extern "C" hkVelocityAccumulator* fn_802E6FD0(const hkStepInfo& info, hkEntity* const* entities, int numEntities,
                                                int motionOffset, char* accumulatorsBase,
                                                hkVelocityAccumulator* accumulators) {
     for (int i = numEntities - 1; i >= 0; entities++, accumulators++, i--) {

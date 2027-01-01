@@ -25,11 +25,20 @@ int TMCCJPEGEncGetQFactor(void* work, void* image, int width, int height, int fo
 int TMCCJPEGEncEncode(void* work, void* image, int width, int height, int format, u32 factor, void* out, u32 maxSize, u32* outSize);
 }
 
+// HYPOTHESIS: the two getters; both users of the size in this file go through them.
+static inline u16 getEfbWidth() {
+    return gfFrameBuffer::getInstance()->m_efbWidth;
+}
+
+static inline u16 getEfbHeight() {
+    return gfFrameBuffer::getInstance()->m_efbHeight;
+}
+
 void gfThumbnail::drawSetup() {
     Matrix posMtx;
     nw4r::ut::Color white(255, 255, 255, 255);
-    u16 width = gfFrameBuffer::getInstance()->m_efbWidth;
-    u16 height = gfFrameBuffer::getInstance()->m_efbHeight;
+    u16 width = getEfbWidth();
+    u16 height = getEfbHeight();
     u16 halfWidth = width >> 1;
     int left = -halfWidth;
     u16 halfHeight = height >> 1;
@@ -83,7 +92,7 @@ extern "C" bool fn_8002F9E8(int passes, u32 jpegBufferSize, u32* jpegSize, void*
                            GXTexObj* texObj) {
     u32 size;
     GXTexObj copyTex;
-    u16 height;
+    u16 height;  // MATCH-ONLY: declared before width
     u16 width;
     void* imageBuffer;
     void* jpegBuffer;
@@ -93,8 +102,8 @@ extern "C" bool fn_8002F9E8(int passes, u32 jpegBufferSize, u32* jpegSize, void*
     void* copyBuffer;
     void* work;
     passes = 2;
-    width = gfFrameBuffer::getInstance()->m_efbWidth;
-    height = gfFrameBuffer::getInstance()->m_efbHeight;
+    width = getEfbWidth();
+    height = getEfbHeight();
     copySize = (width >> 1) * (height >> 1) * 4;
     imageSize = (width >> 2) * (height >> 2) * 4;
     imageBuffer = gfMemoryPool::alloc(pool, imageSize, 0x20);
@@ -107,12 +116,13 @@ extern "C" bool fn_8002F9E8(int passes, u32 jpegBufferSize, u32* jpegSize, void*
         GXPixModeSync();
         GXSetZMode(FALSE, GX_ALWAYS, TRUE);
         GXSetTexCopySrc(0, 0, width, height);
-        height = height / 2;
-        width = width / 2;
-        GXSetTexCopyDst(width, height, GX_TF_RGBA8, TRUE);
+        int halfHeight = height >> 1;  // MATCH-ONLY: the halved height is an int until the copy is done
+        width >>= 1;
+        GXSetTexCopyDst(width, halfHeight, GX_TF_RGBA8, TRUE);
         GXCopyTex(copyBuffer, FALSE);
         DCFlushRange(copyBuffer, copySize);
         passes--;
+        height = halfHeight;
         if ((u8)passes == 0) {
             break;
         }

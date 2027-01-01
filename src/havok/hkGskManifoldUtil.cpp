@@ -510,22 +510,20 @@ static inline hkReal hkGskManifold_square(hkReal x) {
 }
 
 // HYPOTHESIS: inline helpers (the names are ours) that look a vertex id up in the manifold's list and add it when it is new.
-static inline void hkGskManifold_findOrAddVertexA(hkGskManifold& manifold, u16* vertexIds, u16 vertexId, int& shift, int& j) {
+static inline void hkGskManifold_findOrAddVertexA(hkGskManifold& manifold, u16* vertexIds, u16 vertexId, int& shift, int& j, int& k) {
     for (j = 0; j < manifold.m_countA; j++) {
         if (vertexId == vertexIds[j]) {
             return;
         }
     }
-    for (int k = manifold.m_countA + manifold.m_countB; k > j; k--) {
+    for (k = manifold.m_countA + manifold.m_countB; k > j; k--) {
         vertexIds[k] = vertexIds[k - 1];
     }
     shift += 0x10;
     vertexIds[j] = vertexId;
     manifold.m_countA++;
 }
-static inline void hkGskManifold_findOrAddVertexB(hkGskManifold& manifold, u16* vertexIds, u16 vertexId, int& j) {
-    j = manifold.m_countA;
-    int end = manifold.m_countA + manifold.m_countB;
+static inline void hkGskManifold_findOrAddVertexB(hkGskManifold& manifold, u16* vertexIds, u16 vertexId, int end, int& j) {
     for (; j < end; j++) {
         if (vertexId == vertexIds[j]) {
             return;
@@ -577,21 +575,23 @@ static inline int hkGskManifold_findRedundant5thPoint(hkProcessCdPoint* points) 
     isExtreme[4] = false;
     hkReal minDist = HK_REAL_MAX;
     hkReal depth;
+    const hkVector4* position; // MATCH-ONLY: declared with the other locals, fixes the register order of the first loop
     int farthest = 0;
     int closest = 0;
     hkReal maxArea;
     for (int i = 0; i < 4; i++) {
-        const hkVector4& position = points[i].m_contact.m_position;
-        toNew = points[4].m_contact.m_position;
-        toNew.sub4(position);
+        // MATCH-ONLY: the copy of the index keeps this loop from being unrolled.
+        int candidate = i;
+        position = &points[i].m_contact.m_position;
+        toNew.setSub4(points[4].m_contact.m_position, *position);
         distSquared[i] = toNew.lengthSquared3();
         if (distSquared[i] > maxDist) {
             maxDist = distSquared[i];
-            farthest = i;
+            farthest = candidate;
         }
         if (distSquared[i] < minDist) {
             minDist = distSquared[i];
-            closest = i;
+            closest = candidate;
         }
     }
     isExtreme[farthest] = true;
@@ -681,8 +681,8 @@ static inline int hkGskManifold_findRedundant5thPoint(hkProcessCdPoint* points) 
 // largest area are kept, unless the new point lies much deeper than its closest neighbour; then the point with the
 // steepest slope to the new one is given up. Returns 4 when the point was added, the index of the point it replaced,
 // 5 when nothing changed and 6 when a point was given up but the new one was refused.
-// HYPOTHESIS: the parameter names (see hkGskAgentUtil.h). TODO: draft (registers of the first loop and the id lists);
-// clean up: fn_ name (other files call it by that name).
+// HYPOTHESIS: the parameter names (see hkGskAgentUtil.h). TODO: clean up: one
+// MATCH-ONLY index copy; fn_ name (other files call it by that name).
 extern "C" int fn_80317644(hkGskManifold& manifold, const hkCdBody& bodyA, const hkCdBody& bodyB,
                            const hkProcessCollisionInput& input, hkProcessCollisionOutput& output,
                            const hkGskCache& cache, hkProcessCdPoint* newPoint, hkProcessCdPoint* firstPoint,
@@ -726,18 +726,20 @@ extern "C" int fn_80317644(hkGskManifold& manifold, const hkCdBody& bodyA, const
         manifold.m_points[manifold.m_countC] = manifold.m_points[0];
         manifold.m_countC++;
     }
-    u16* vertexIds = (u16*)&manifold.m_points[manifold.m_countC];
+    u16* vertexIds;
     hkGskManifoldEntry& point = manifold.m_points[0];
     point.unk0 = cache.m_dimA;
     point.unk1 = cache.m_dimB;
     point.m_vertexOffsetsWord = 0;
     point.key = id;
+    vertexIds = (u16*)&manifold.m_points[manifold.m_countC];
     int shift = 0;
     int i;
     for (i = 0; i < cache.m_dimA; i++) {
         u16 vertexId = cache.m_vertices[i];
         int j;
-        hkGskManifold_findOrAddVertexA(manifold, vertexIds, vertexId, shift, j);
+        int k; // MATCH-ONLY: owned by the caller, so the found index gets its register first
+        hkGskManifold_findOrAddVertexA(manifold, vertexIds, vertexId, shift, j, k);
         point.m_vertexOffsets[i] = j << 4;
     }
     if (shift) {
@@ -751,8 +753,9 @@ extern "C" int fn_80317644(hkGskManifold& manifold, const hkCdBody& bodyA, const
     }
     for (i = 0; i < cache.m_dimB; i++) {
         u16 vertexId = cache.m_vertices[i + cache.m_dimA];
-        int j;
-        hkGskManifold_findOrAddVertexB(manifold, vertexIds, vertexId, j);
+        int j = manifold.m_countA;
+        int end = manifold.m_countA + manifold.m_countB;
+        hkGskManifold_findOrAddVertexB(manifold, vertexIds, vertexId, end, j);
         point.m_vertexOffsets[i + cache.m_dimA] = j << 4;
     }
     return replaced;

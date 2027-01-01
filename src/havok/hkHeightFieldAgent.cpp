@@ -420,11 +420,10 @@ inline void hkHeightFieldAgent::processCollision(const hkCdBody& bodyA, const hk
     HK_TIMER_SPLIT_LIST_DECL("examine");
     {
         hkReal tolerance = input.getTolerance();
-        const hkVector4* o = collideOut;
+        hkVector4* o = collideOut;
         const hkVector4* sphere = sphereBuffer;
         for (int i = numSpheres - 1; i >= 0; i--) {
-            // MATCH-ONLY: the volatile read keeps the load of w where the original has it.
-            if (((const volatile hkVector4*)o)->w > tolerance) {
+            if (o->w > tolerance) {
                 if (*cpId != 0xFFFF) {
                     ((hkContactMgr*)unk8)->removeContactPoint(*cpId);
                     *cpId = 0xFFFF;

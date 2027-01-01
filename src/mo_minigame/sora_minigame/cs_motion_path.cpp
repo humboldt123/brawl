@@ -101,7 +101,7 @@ public:
     void setFrame(float frame);
     void getTRS(Vec3f* pos, Vec3f* rotation, float* scale);
     void loadPathData(nw4r::g3d::ResFileData* resFileData, int index);
-    void createAttachMotionPath();
+    void createAttachMotionPath(nw4r::g3d::ResFileData* data);
 };
 
 csMotionPath::csMotionPath() {
@@ -283,7 +283,7 @@ void csMotionPath::loadPathData(nw4r::g3d::ResFileData* resFileData, int index) 
     m_modelAnims[0] = modelAnim;
 }
 
-void csMotionPath::createAttachMotionPath() {
+void csMotionPath::createAttachMotionPath(nw4r::g3d::ResFileData* data) {
     m_frameCount = m_modelAnims[0]->getFrameCount();
     startMove();
 }

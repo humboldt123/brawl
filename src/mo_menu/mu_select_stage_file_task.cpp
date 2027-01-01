@@ -105,9 +105,9 @@ void muSelectStageFileTask::processDefault() {
     if (m_state != State_Idle) {
         return;
     }
-    if (m_edit.m_state == 1) {
+    if (m_edit.m_state == muSelectStageEditRequest::State_Requested) {
         if (m_edit.m_index < 0 || m_edit.m_index >= m_lists[m_edit.m_device].m_list.m_numFile) {
-            m_edit.m_state = 0;
+            m_edit.m_state = muSelectStageEditRequest::State_None;
             m_edit.m_error = 1;
         } else {
             changeState(State_EditDataLoading);
@@ -420,7 +420,7 @@ void muSelectStageFileTask::initStepEditDataLoading(muSelectStageFileTask* task)
     } else {
         task->m_io->requestLoadVF(3, name);
     }
-    task->m_edit.m_state = 2;
+    task->m_edit.m_state = muSelectStageEditRequest::State_Loading;
 }
 
 int muSelectStageFileTask::mainStepEditDataLoading(muSelectStageFileTask* task) {
@@ -457,6 +457,6 @@ int muSelectStageFileTask::mainStepEditDataLoading(muSelectStageFileTask* task) 
         break;
     }
     task->m_edit.m_error = error;
-    task->m_edit.m_state = 0;
+    task->m_edit.m_state = muSelectStageEditRequest::State_None;
     return State_Idle;
 }

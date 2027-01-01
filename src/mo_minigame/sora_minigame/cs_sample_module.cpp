@@ -154,7 +154,7 @@ public:
 
     csMotionPath();
     void loadPathData(nw4r::g3d::ResFileData* data, int index);
-    void createAttachMotionPath();
+    void createAttachMotionPath(nw4r::g3d::ResFileData* data);
 };
 
 static_assert(sizeof(csCoin) == 0x40, "csCoin layout");
@@ -334,6 +334,8 @@ public:
     void entryDestroyList(csArticle* article) {
         m_destroyList.pushBack(article);
     }
+    // HYPOTHESIS: accessor; the copy below reaches the array through it.
+    hkArray<csFigure*>& getFigures() { return m_figures; }
     void setEnemy1stParam(csEnemy* enemy);
     void setMissile1stParam(csMissile* missile);
     void removeCoinAll();
@@ -505,17 +507,24 @@ csSampleModule::csSampleModule() {
     camera->m_roll = 0.0f;
     camera->unkFA.m_mask |= 0x40;
     camera->calc();
-    m_shooter->m_quake = m_shooter->m_cameraController->m_quake;
+    csCoinshooter* shooter = m_shooter;
+    CameraController* controller = shooter->m_cameraController;
+    shooter->m_quake = controller->m_quake;
     gmSetRule* rule = g_GameGlobal->m_setRule;
-    m_shooter->m_unk5C = rule->unk20;
-    m_shooter->m_padNo = rule->m_ctrlNamePlayerNo;
+    u8 ruleUnk20 = rule->unk20;
+    m_shooter->m_unk5C = ruleUnk20;
+    int padNo = rule->m_ctrlNamePlayerNo;
+    m_shooter->m_padNo = padNo;
     hkWorldCinfo cinfo;
     cinfo.setupSolverInfo(hkWorldCinfo::SOLVER_TYPE_4ITERS_MEDIUM);
     cinfo.m_enableDeactivation = false;
     cinfo.m_gravity = hkVector4(0.0f, -98.0f, 0.0f, 0.0f);
     cinfo.setBroadPhaseWorldSize(2000.0f);
     cinfo.m_broadPhaseBorderBehaviour = hkWorldCinfo::BROADPHASE_BORDER_DO_NOTHING;
-    cinfo.m_collisionTolerance = 1.0f;
+    // HYPOTHESIS: an hkSimdReal local. BYTES: a value of that type turns copy propagation off in the function (see
+    // hkVector4.h), so the locals above stay in registers of their own; with an hkReal the registers differ (95.505%).
+    hkSimdReal tolerance = 1.0f;
+    cinfo.m_collisionTolerance = tolerance;
     m_world->createPhysicsWorld(cinfo);
     fn_802CB484(m_world->m_hkWorld->m_collisionDispatcher);
     hkGroupFilter* filter = &m_shooter->m_groupFilter;
@@ -571,44 +580,38 @@ static inline csFigure* addFigure(csCoinshooter* shooter) {
     return NULL;
 }
 
-struct csCapsule {
-    float radius;
-    int shapeIndex;
-};
+// HYPOTHESIS: inline; the position is a temporary bound to a reference.
+static inline void setCapsulePosition(phCapsuleParam& param, const Vec3f& position) {
+    param.m_position[0] = position.m_x;
+    param.m_position[1] = position.m_y;
+    param.m_position[2] = position.m_z;
+}
 
-template <class Article>
-static inline void addCapsule(csSampleModule* module, Article& article, float x, float y, float z, const csCapsule& capsule) {
-    Vec3f pos(0.0f, 0.0f, 0.0f);
-    // MATCH-ONLY: a second copy of the initial position precedes the capsule parameters.
-    Vec3f initialPos = pos;
-    phCapsuleParam param;
+// HYPOTHESIS: two inline levels (parameters, then the shape); the rotation is passed by value and not read.
+static inline void initCapsuleParam(phCapsuleParam& param, Vec3f rotation) {
     param.m_motionType = 6;
     param.m_mass = 1.0f;
     param.m_friction = 1.0f;
     param.m_linearDamping = 4.0f;
     param.m_angularDamping = 1.0f;
-    Vec3f position(x, y, z);
-    param.m_position[0] = position.m_x;
-    param.m_position[1] = position.m_y;
-    param.m_position[2] = position.m_z;
-    fn_80099B74(&static_cast<phActor&>(article), &Vec3f(0.0f, 0.0f, 0.0f).m_x, &Vec3f(0.0f, 10.0f, 0.0f).m_x, &capsule.radius, &param);
+}
+
+static inline void createCapsule(phActor& article, float x, float y, float z, const float& radius) {
+    phCapsuleParam param;
+    initCapsuleParam(param, Vec3f(0.0f, 0.0f, 0.0f));
+    setCapsulePosition(param, Vec3f(x, y, z));
+    fn_80099B74(&article, &Vec3f(0.0f, 0.0f, 0.0f).m_x, &Vec3f(0.0f, 10.0f, 0.0f).m_x, &radius, &param);
+}
+
+template <class Article>
+static inline void addCapsule(csSampleModule* module, Article& article, float x, float y, float z, const float& radius, const int& shapeIndex) {
+    createCapsule(article, x, y, z, radius);
     module->m_world->addArticle(&article);
-    hkRigidBody* body = article.m_entries[capsule.shapeIndex].m_shape->m_body;
+    hkRigidBody* body = article.m_entries[shapeIndex].m_shape->m_body;
     body->m_collidable.m_broadPhaseHandle.m_objectQualityType = hkRigidBodyCinfo::QUALITY_KEYFRAMED;
     article.m_rigidBody = body;
     body->setRestitution(0.0f);
     article.m_rigidBody->getCollidableRw()->setCollisionFilterInfo(2);
-}
-
-static inline void addModel(gfSceneRoot* root, nw4r::g3d::ScnMdl* const& model, float y) {
-    Matrix mtx(true);
-    mtx.setIdentity();
-    Vec3f vec(0.0f, y, 0.0f);
-    fn_8003F074(&mtx, vec.m_x, vec.m_y, vec.m_z);
-    vec.set(0.0f, 0.0f, 0.0f);
-    mtx.rot(&vec);
-    ScnMdl_SetNodeMtx(model, 0, &mtx);
-    root->add(gfSceneRoot::Layer_Ground, model);
 }
 
 static inline gfModelAnimation* newEnemyAnimation(const nw4r::g3d::ResFile& file) {
@@ -627,80 +630,123 @@ static inline gfModelAnimation* newEnemyAnimation(const nw4r::g3d::ResFile& file
     return anim;
 }
 
-static inline void bindChr(gfModelAnimation* anim, nw4r::g3d::ResMdl mdl) {
+// HYPOTHESIS: one setter per animation kind, each taking the resource by value (compare loadTexSrtRes in gr_gimmick.cpp).
+static inline void setChr(gfModelAnimation* anim, nw4r::g3d::ResAnmChr resource, nw4r::g3d::ResMdl mdl, Heaps::HeapType heap) {
     using namespace nw4r::g3d;
-    if (anim->m_resFile.GetResAnmChrNumEntries() != 0) {
-        ResAnmChr resource = anim->m_resFile.GetResAnmChr((u32)0);
-        MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-        if ((u32)resource.IsValid() != 0) {
-            int size;
-            AnmObjChrRes* obj = AnmObjChrRes::Construct(allocator, &size, resource, mdl, false);
-            if (obj) {
-                obj->Bind(mdl);
-                if (anim->m_anmObjChrRes) {
-                    anim->m_anmObjChrRes->Destroy();
-                }
-                anim->m_anmObjChrRes = obj;
+    int size;
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(heap);
+    if (resource.IsValid()) {
+        AnmObjChrRes* obj = AnmObjChrRes::Construct(allocator, &size, resource, mdl, false);
+        if (obj) {
+            obj->Bind(mdl);
+            if (anim->m_anmObjChrRes) {
+                anim->m_anmObjChrRes->Destroy();
             }
+            anim->m_anmObjChrRes = obj;
+        }
+    }
+}
+
+static inline void bindChr(gfModelAnimation* anim, nw4r::g3d::ResMdl mdl) {
+    if (anim->m_resFile.GetResAnmChrNumEntries() != 0) {
+        nw4r::g3d::ResAnmChr resource = anim->m_resFile.GetResAnmChr((u32)0);
+        setChr(anim, resource, mdl, Heaps::MenuInstance);
+    }
+}
+
+static inline void setVis(gfModelAnimation* anim, nw4r::g3d::ResAnmVis resource, nw4r::g3d::ResMdl mdl, Heaps::HeapType heap) {
+    using namespace nw4r::g3d;
+    int size;
+    MEMAllocator* allocator = gfHeapManager::getMEMAllocator(heap);
+    if (resource.IsValid()) {
+        AnmObjVisRes* obj = AnmObjVisRes::Construct(allocator, &size, resource, mdl);
+        if (obj) {
+            obj->Bind(mdl);
+            if (anim->m_anmObjVisRes) {
+                anim->m_anmObjVisRes->Destroy();
+            }
+            anim->m_anmObjVisRes = obj;
         }
     }
 }
 
 static inline void bindVis(gfModelAnimation* anim, nw4r::g3d::ResMdl mdl) {
-    using namespace nw4r::g3d;
     if (anim->m_resFile.GetResAnmVisNumEntries() != 0) {
-        ResAnmVis resource = anim->m_resFile.GetResAnmVis((u32)0);
-        MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-        if ((u32)resource.IsValid() != 0) {
-            int size;
-            AnmObjVisRes* obj = AnmObjVisRes::Construct(allocator, &size, resource, mdl);
-            if (obj) {
-                obj->Bind(mdl);
-                if (anim->m_anmObjVisRes) {
-                    anim->m_anmObjVisRes->Destroy();
-                }
-                anim->m_anmObjVisRes = obj;
+        nw4r::g3d::ResAnmVis resource = anim->m_resFile.GetResAnmVis((u32)0);
+        setVis(anim, resource, mdl, Heaps::MenuInstance);
+    }
+}
+
+static inline void setTexSrt(gfModelAnimation* anim, nw4r::g3d::ResAnmTexSrt resource, nw4r::g3d::ResMdl mdl, Heaps::HeapType heap) {
+    using namespace nw4r::g3d;
+    int size;
+    if (resource.IsValid()) {
+        MEMAllocator* allocator = gfHeapManager::getMEMAllocator(heap);
+        AnmObjTexSrtRes* obj = AnmObjTexSrtRes::Construct(allocator, &size, resource, mdl, false);
+        if (obj) {
+            obj->Bind(mdl);
+            if (anim->m_anmObjTexSrtRes) {
+                anim->m_anmObjTexSrtRes->Destroy();
             }
+            anim->m_anmObjTexSrtRes = obj;
         }
     }
 }
 
+// MATCH-ONLY: the animation goes through an array of one that is walked with a pointer, which keeps its place in the frame.
 static inline void bindTexSrt(gfModelAnimation* anim, nw4r::g3d::ResMdl mdl) {
-    using namespace nw4r::g3d;
-    ResAnmTexSrt resource;
+    nw4r::g3d::ResAnmTexSrt resources[1];
+    nw4r::g3d::ResAnmTexSrt* resource = resources;
     if (anim->m_resFile.GetResAnmTexSrtNumEntries() != 0) {
-        resource = anim->m_resFile.GetResAnmTexSrt((u32)0);
-        if ((u32)resource.IsValid() != 0) {
-            MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-            int size;
-            AnmObjTexSrtRes* obj = AnmObjTexSrtRes::Construct(allocator, &size, resource, mdl, false);
-            if (obj) {
-                obj->Bind(mdl);
-                if (anim->m_anmObjTexSrtRes) {
-                    anim->m_anmObjTexSrtRes->Destroy();
-                }
-                anim->m_anmObjTexSrtRes = obj;
+        for (u32 i = 0; i < sizeof(resources) / sizeof(resources[0]); i++, resource++) {
+            *resource = anim->m_resFile.GetResAnmTexSrt(i);
+            setTexSrt(anim, *resource, mdl, Heaps::MenuInstance);
+        }
+    }
+}
+
+// HYPOTHESIS: reports whether the node was found; the caller ignores the result, but the test is still in the code.
+static inline bool setCannon(csSampleModule* module, nw4r::g3d::ResNode node) {
+    module->m_shooter->m_cannon = node;
+    if (!module->m_shooter->m_cannon.IsValid()) {
+        return false;
+    }
+    return true;
+}
+
+// HYPOTHESIS: inline; fills the missile pool behind the first entry.
+static inline void addMissiles(csSampleModule* module) {
+    csCoinshooter* shooter;
+    for (int i = 0; i < module->m_shooter->m_missileCount - 1; i++) {
+        shooter = module->m_shooter;
+        if (shooter->m_missiles.getSize() < 20) {
+            csMissile* next = new (Heaps::MenuInstance) csMissile();
+            next->makeNewMissile();
+            shooter->m_missiles.pushBack(next);
+        }
+    }
+}
+
+static inline void setClr(gfModelAnimation* anim, nw4r::g3d::ResAnmClr resource, nw4r::g3d::ResMdl mdl, Heaps::HeapType heap) {
+    using namespace nw4r::g3d;
+    int size;
+    if (resource.IsValid()) {
+        MEMAllocator* allocator = gfHeapManager::getMEMAllocator(heap);
+        AnmObjMatClrRes* obj = AnmObjMatClrRes::Construct(allocator, &size, resource, mdl, false);
+        if (obj) {
+            obj->Bind(mdl);
+            if (anim->m_anmObjMatClrRes) {
+                anim->m_anmObjMatClrRes->Destroy();
             }
+            anim->m_anmObjMatClrRes = obj;
         }
     }
 }
 
 static inline void bindClr(gfModelAnimation* anim, nw4r::g3d::ResMdl mdl) {
-    using namespace nw4r::g3d;
     if (anim->m_resFile.GetResAnmClrNumEntries() != 0) {
-        ResAnmClr resource = anim->m_resFile.GetResAnmClr((u32)0);
-        if ((u32)resource.IsValid() != 0) {
-            MEMAllocator* allocator = gfHeapManager::getMEMAllocator(Heaps::MenuInstance);
-            int size;
-            AnmObjMatClrRes* obj = AnmObjMatClrRes::Construct(allocator, &size, resource, mdl, false);
-            if (obj) {
-                obj->Bind(mdl);
-                if (anim->m_anmObjMatClrRes) {
-                    anim->m_anmObjMatClrRes->Destroy();
-                }
-                anim->m_anmObjMatClrRes = obj;
-            }
-        }
+        nw4r::g3d::ResAnmClr resource = anim->m_resFile.GetResAnmClr((u32)0);
+        setClr(anim, resource, mdl, Heaps::MenuInstance);
     }
 }
 
@@ -772,7 +818,7 @@ void csSampleModule::initLoadParam() {
         mat.Bind(m_shooter->m_resFile31C);
         if (m_shooter->m_resFile31C.HasResAnmScn()) {
             ResAnmScn scn = m_shooter->m_resFile31C.GetResAnmScn(0);
-            scn.Bind(scn);
+            scn.Bind();
             root->setResAnmScn(&scn, Heaps::MenuInstance);
         }
         Matrix mtx(true);
@@ -783,10 +829,11 @@ void csSampleModule::initLoadParam() {
         mtx.rot(&vec);
         ScnMdl_SetNodeMtx(m_shooter->m_bgMdl, 0, &mtx);
         root->add(gfSceneRoot::Layer_Ground, m_shooter->m_bgMdl);
-        m_shooter->m_cannon = mdl.GetResNode("Shooter");
+        setCannon(this, mdl.GetResNode("Shooter"));
         SetRotate__Q34nw4r3g3d7ResNodeFfff(&m_shooter->m_cannon, 0.0f, 0.0f, 0.0f);
+        int i;
         char* holeName = "Hole01";
-        for (int i = 0; i < 4; i++) {
+        for (i = 0; i < 4; i++) {
             holeName[5] = '1' + i;
             m_shooter->m_nodes[i] = mdl.GetResNode(holeName);
         }
@@ -797,8 +844,17 @@ void csSampleModule::initLoadParam() {
         root->add(gfSceneRoot::Layer_Ground, coin->m_scnMdl);
     }
 
-    static csCapsule capsules[3] = { { 10.0f, 0 }, { 8.7f, 0 }, { 12.0f, 0 } };
+    // The shape indices are stored as zeros in .data, between the radii.
+#pragma explicit_zero_data on
+    static float enemyRadius = 10.0f;
+    static int enemyShape = 0;
+    static float figureRadius = 8.7f;
+    static int figureShape = 0;
+    static float missileRadius = 12.0f;
+    static int missileShape = 0;
+#pragma explicit_zero_data reset
     // Seed the three article pools. Later entries clone the first body's physics.
+    csMissile* missile;
     csEnemy* enemy;
     shooter = m_shooter;
     if (shooter->m_enemies.getSize() < 6) {
@@ -808,24 +864,23 @@ void csSampleModule::initLoadParam() {
     } else {
         enemy = NULL;
     }
-    addCapsule(this, *enemy, 90.0f, -100.0f, -130.0f, capsules[0]);
+    addCapsule(this, *enemy, 90.0f, -100.0f, -130.0f, enemyRadius, enemyShape);
     enemy->m_kind = 4;
     m_shooter->setEnemy1stParam(enemy);
 
     csFigure* figure = addFigure(m_shooter);
-    addCapsule(this, *figure, 90.0f, 5.0f, -170.0f, capsules[1]);
+    addCapsule(this, *figure, 90.0f, 5.0f, -170.0f, figureRadius, figureShape);
     m_shooter->m_maxFigures = 3;
     m_shooter->m_numFigures = 1;
     m_shooter->m_unk33C[0] = 0;
     for (int i = 1; i < m_shooter->m_maxFigures; i++) {
-        figure = addFigure(m_shooter);
+        csFigure* next = addFigure(m_shooter);
         m_shooter->m_unk33C[i] = 0;
         hkArray<csFigure*> figures;
-        figures = m_shooter->m_figures;
-        figure->m_rigidBody = figures[0]->m_rigidBody->clone();
-        figures[0]->m_rigidBody->m_world->addEntity(figure->m_rigidBody, 1);
+        figures = m_shooter->getFigures();
+        next->m_rigidBody = figures[0]->m_rigidBody->clone();
+        figures[0]->m_rigidBody->m_world->addEntity(next->m_rigidBody, 1);
     }
-    csMissile* missile;
     shooter = m_shooter;
     if (shooter->m_missiles.getSize() < 20) {
         missile = new (Heaps::MenuInstance) csMissile();
@@ -834,7 +889,7 @@ void csSampleModule::initLoadParam() {
     } else {
         missile = NULL;
     }
-    addCapsule(this, *missile, 20.0f, -100.0f, -190.0f, capsules[2]);
+    addCapsule(this, *missile, 20.0f, -100.0f, -190.0f, missileRadius, missileShape);
     m_shooter->setMissile1stParam(missile);
 
     for (int i = 0; i < 5; i++) {
@@ -887,22 +942,25 @@ void csSampleModule::initLoadParam() {
         gfModelAnimation::bind(missile->m_scnMdl, missile->m_animation);
         missile->m_animation->setFrame(0.0f);
         missile->m_animation->setUpdateRate(1.0f);
-        addModel(root, missile->m_scnMdl, -100.0f);
+        Matrix mtx(true);
+        mtx.setIdentity();
+        Vec3f vec(0.0f, -100.0f, 0.0f);
+        fn_8003F074(&mtx, vec.m_x, vec.m_y, vec.m_z);
+        vec.set(0.0f, 0.0f, 0.0f);
+        mtx.rot(&vec);
+        ScnMdl_SetNodeMtx(missile->m_scnMdl, 0, &mtx);
+        root->add(gfSceneRoot::Layer_Ground, missile->m_scnMdl);
     }
-    for (int i = 0; i < m_shooter->m_missileCount - 1; i++) {
-        shooter = m_shooter;
-        if (shooter->m_missiles.getSize() < 20) {
-            csMissile* next = new (Heaps::MenuInstance) csMissile();
-            next->makeNewMissile();
-            shooter->m_missiles.pushBack(next);
-        }
-    }
+    addMissiles(this);
 
     m_shooter->m_coinPhysics = m_shooter->m_archive->getData(Data_Type_Misc, 9, 0xFFFE);
     m_container24 = new (Heaps::MenuInstance) phContainer();
     m_container24->applyData(m_shooter->m_coinPhysics);
-    m_physSys1C = static_cast<hkPhysicsSystem**>(m_container24->m_arrayA.m_data)[0];
-    coin->m_rigidBody = static_cast<hkRigidBody**>(m_container24->m_arrayB.m_data)[0];
+    phContainer* container = m_container24;
+    hkPhysicsSystem** systems = static_cast<hkPhysicsSystem**>(container->m_arrayA.m_data);
+    m_physSys1C = systems[0];
+    hkRigidBody** bodies = static_cast<hkRigidBody**>(container->m_arrayB.m_data);
+    coin->m_rigidBody = bodies[0];
     hkRigidBodyCinfo info;
     coin->m_rigidBody->getCinfo(info);
     hkVector4 position;
@@ -930,7 +988,7 @@ void csSampleModule::initLoadParam() {
     m_shooter->m_pathData = (ResFileData*)m_shooter->m_archive->getData(Data_Type_Misc, 10, 0xFFFE);
     m_shooter->m_path2D0 = new (Heaps::MenuInstance) csMotionPath();
     m_shooter->m_path2D0->loadPathData(m_shooter->m_pathData, 0);
-    m_shooter->m_path2D0->createAttachMotionPath();
+    m_shooter->m_path2D0->createAttachMotionPath(m_shooter->m_pathData);
     for (int i = 0; i < 5; i++) {
         for (int j = 0; j < lbl_20_data_44C[i]; j++) {
             m_shooter->m_paths[i][j] = new (Heaps::MenuInstance) csMotionPath();
@@ -939,7 +997,7 @@ void csSampleModule::initLoadParam() {
             } else {
                 m_shooter->m_paths[i][j]->loadPathData(m_shooter->m_files[i], j + 1);
             }
-            m_shooter->m_paths[i][j]->createAttachMotionPath();
+            m_shooter->m_paths[i][j]->createAttachMotionPath(m_shooter->m_files[i]);
         }
     }
     m_shooter->m_unk23C = 0.0f;

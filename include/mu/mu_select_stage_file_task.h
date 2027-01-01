@@ -46,9 +46,16 @@ struct muSelectStageFileListHead {
 
 // HYPOTHESIS: the request to load the data of a stage for the game.
 struct muSelectStageEditRequest {
+    // HYPOTHESIS: the names of the states.
+    enum State {
+        State_None = 0,
+        State_Requested = 1,
+        State_Loading = 2,
+    };
+
     int m_device;
     int m_index;
-    int m_state;    // 0x8 0 none, 1 requested, 2 loading
+    State m_state;  // 0x8
     int m_error;    // 0xC 0 loaded, 1 the file could not be read, 2 its data is broken
 };
 
@@ -119,8 +126,8 @@ public:
 
     // HYPOTHESIS: an inline helper (no symbol): starts to load the data of a stage for the game when no load is running.
     void requestEdit(int device, int index) {
-        if (m_edit.m_state == 0) {
-            m_edit.m_state = 1;
+        if (m_edit.m_state == muSelectStageEditRequest::State_None) {
+            m_edit.m_state = muSelectStageEditRequest::State_Requested;
             m_edit.m_device = device;
             m_edit.m_index = index;
         }

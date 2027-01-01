@@ -2,6 +2,12 @@
 
 #include <havok/hkVector4.h>
 
+// The square root by hkVector4_sqrtInverseEstimate. MATCH-ONLY / HYPOTHESIS: a helper of its own (the name is ours); its inlined return value
+// sets the registers in hkCapsuleShape::castRay and hkCylinderShape::castRay.
+static inline hkReal hkVector4_sqrtEstimate(hkReal x) {
+    return 1.0f / hkVector4_sqrtInverseEstimate(x);
+}
+
 // Scalar helpers from the hkMathTypes unit (map names hkMathTypes__hkMath_atan2fApproximation, hkMath__hkFloatToInt).
 struct hkMathTypes {
     static float hkMath_atan2fApproximation(hkReal y, hkReal x);

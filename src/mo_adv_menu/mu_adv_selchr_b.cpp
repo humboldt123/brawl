@@ -409,7 +409,9 @@ static inline void showName(muAdvSelchrBTask* task, int player, int pos) {
         char name[0x100];
         sprintf(name, "%s", muMenu::exchangeMuStockchkind2MuCharName(muMenu::exchangeMuSelchkind2MuStockchkind(chr->m_kind)));
         task->m_msg->printf(place == 1, name);
-        g_gfSceneRoot->remove(task->m_objects[place == 1 ? 25 : 24]->m_sceneModel);
+        int no = 24; // BYTES: the index is made in two steps.
+        no += place == 1;
+        g_gfSceneRoot->remove(task->m_objects[no]->m_sceneModel);
         MuObject* nameModel = task->m_objects[place == 1 ? 25 : 24];
         g_gfSceneRoot->add(gfSceneRoot::Layer_Info, nameModel->m_sceneModel);
         Vec3f pos3(x, y, 0.0f);
@@ -417,15 +419,19 @@ static inline void showName(muAdvSelchrBTask* task, int player, int pos) {
     }
 }
 
-// Shows the mark of a pick (its number) on the character.
-// HYPOTHESIS: the original has an out-of-line copy here that the linker strips: its conversion constant sits in the pool
-// before the constants of moveOneCursorMain.
-void putMark(muAdvSelchrBTask* task, int player, int index, int pos) {
+// Gets the model of the mark of a pick of the player.
+static inline void getMark(MuObject*& mark, muAdvSelchrBTask* task, int player, int index) {
     int base = 14;
     if (player == 0) {
         base = 4;
     }
-    MuObject* mark = task->m_objects[base + index];
+    mark = task->m_objects[base + index];
+}
+
+// Shows the mark of a pick (its number) on the character.
+// HYPOTHESIS: the original has an out-of-line copy here that the linker strips: its conversion constant sits in the pool
+// before the constants of moveOneCursorMain.
+void putMark(muAdvSelchrBTask* task, MuObject* mark, int index, int pos) {
     mark->setFrameTex(static_cast<float>(index + 1));
     Vec3f markPos;
     markPos = *getTrans(mark);
@@ -502,27 +508,37 @@ static inline int countFree(muAdvSelchrBTask* task) {
 void muAdvSelchrBTask::selectMain(int player) {
     int cursor = m_players[player].m_cursor;
     int pos = m_players[player].m_cursor;
+    // MATCH-ONLY: the order of the declarations.
+    MuObject* mark;
+    int* picked;
+    u32 pressed;
+    int next;
+    int nextPlayer;
+    int other;
+    int count;
     gfPadStatus status;
     status = getPadStatus(&m_players[player].m_controller);
     if (m_players[player].m_pickedCount < m_maxPick[player]) {
-        int next = getNextPos(player, pos);
+        next = getNextPos(player, pos);
         if (next != pos) {
             setCursor(this, player, next);
             pos = next;
             g_sndSystem->playSE(static_cast<SndID>(0), -1, 0, 0, -1);
         }
     }
-    u32 pressed = status.m_buttonsPressedThisFrame.bits;
-    int count;
+    pressed = status.m_buttonsPressedThisFrame.bits;
     if ((pressed & 0x1100) != 0 && (count = m_players[player].m_pickedCount) < m_maxPick[player]) {
         if (!isNumbered(pos)) {
-            m_players[player].m_picked[count] = pos;
+            picked = m_players[player].m_picked;
+            picked[count] = pos;
             m_players[player].m_pickedCount = count + 1;
-            putMark(this, player, count, pos);
+            getMark(mark, this, player, count);
+            putMark(this, mark, count, pos);
             if (m_maxPick[player] - (count + 1) == 1 && m_charCount - (count + 1) == 1) {
                 int last = getNotNumberingPos();
-                putMark(this, player, count + 1, last);
-                m_players[player].m_picked[count + 1] = last;
+                getMark(mark, this, player, count + 1);
+                putMark(this, mark, count + 1, last);
+                picked[count + 1] = last;
                 m_players[player].m_pickedCount = count + 2;
             } else if (m_players[player].m_pickedCount < m_maxPick[player]) {
                 while (!isFree(pos, player)) {
@@ -540,7 +556,8 @@ void muAdvSelchrBTask::selectMain(int player) {
         if (countFree(this) <= 1) {
             m_players[player].m_picked[count] = pos;
             m_players[player].m_pickedCount = count + 1;
-            putMark(this, player, count, pos);
+            getMark(mark, this, player, count);
+            putMark(this, mark, count, pos);
             return;
         }
     }
@@ -549,18 +566,20 @@ void muAdvSelchrBTask::selectMain(int player) {
         if (player == 0) {
             base = 4;
         }
-        g_gfSceneRoot->remove(m_objects[base + m_players[player].m_pickedCount - 1]->m_sceneModel);
+        int no = base; // BYTES: the index is made in two steps.
+        no += m_players[player].m_pickedCount;
+        g_gfSceneRoot->remove(m_objects[no - 1]->m_sceneModel);
         int last = m_players[player].m_picked[--m_players[player].m_pickedCount];
         setCursor(this, player, last);
         g_sndSystem->playSE(static_cast<SndID>(2), -1, 0, 0, -1);
     }
-    int next = player + 1;
-    if (next < 2 && hasPad(next)) {
-        int other = m_players[next].m_cursor;
-        if (m_maxPick[next] > 0) {
-            if (m_maxPick[next] > m_players[next].m_pickedCount) {
-                if (!isFree(other, next)) {
-                    if (isFree(cursor, next)) {
+    nextPlayer = player + 1;
+    if (nextPlayer < 2 && hasPad(nextPlayer)) {
+        other = m_players[nextPlayer].m_cursor;
+        if (m_maxPick[nextPlayer] > 0) {
+            if (m_maxPick[nextPlayer] > m_players[nextPlayer].m_pickedCount) {
+                if (!isFree(other, nextPlayer)) {
+                    if (isFree(cursor, nextPlayer)) {
                         other = cursor;
                     } else {
                         do {
@@ -568,14 +587,14 @@ void muAdvSelchrBTask::selectMain(int player) {
                             if (other >= m_charCount) {
                                 other = 0;
                             }
-                        } while (!isFree(other, next));
+                        } while (!isFree(other, nextPlayer));
                     }
                 }
             }
         } else {
             other = pos;
         }
-        setCursor(this, next, other);
+        setCursor(this, nextPlayer, other);
     }
 }
 
@@ -718,9 +737,10 @@ static inline void resetIconColors(muAdvSelchrBTask* task) {
 
 // Runs the cursors of the players; the step ends when all the picks are made.
 int muAdvSelchrBTask::mainStepSelectMain(muAdvSelchrBTask* task) {
+    int i;
     resetIconColors(task);
     task->m_objects[1]->setFrameTex(getPadFrame(&task->m_players[0].m_controller));
-    for (int i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         if (task->hasPad(i)) {
             task->selectMain(i);
             g_gfSceneRoot->remove(task->m_objects[static_cast<u32>(2 + i)]->m_sceneModel);
@@ -735,7 +755,7 @@ int muAdvSelchrBTask::mainStepSelectMain(muAdvSelchrBTask* task) {
         }
     }
     if (task->m_players[0].m_pickedCount >= task->m_maxPick[0] && task->m_players[1].m_pickedCount >= task->m_maxPick[1]) {
-        for (int i = 0; i < 2; i++) {
+        for (i = 0; i < 2; i++) {
             if (task->hasPad(i)) {
                 showName(task, i, task->m_players[i].m_picked[0]);
             }

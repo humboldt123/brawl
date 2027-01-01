@@ -44,6 +44,7 @@ extern "C" int fn_8031D6C0(Obj* self, void* arg) {
 } // namespace jj_fn_8031D6C0
 
 #include <havok/hkVector4.h>
+#include <havok/hkVector4ByIndex.h>
 
 // Penetration depth helpers (only the random number source is written so far).
 struct hkConvexPenetrationUtil {
@@ -382,7 +383,7 @@ delta.x=d0; delta.y=d1; delta.z=d2; delta.w=d3;
 // TODO: clean up, give variables real names
 namespace jj_8031C8CC {
 #pragma fp_contract on
-extern const float lbl_805A46F0;
+extern "C" { extern const float lbl_805A46F0; }
 struct V { float x,y,z,w; } __attribute__((aligned(16)));
 struct M {
  V a,b,c,d;
@@ -1431,8 +1432,8 @@ static inline hkReal lengthInverse(const hkVector4& v) {
     return 0.0f;
 }
 
-// TODO: not exact: the block from the cross product to the four directions has the original's instructions in another
-// order with other registers (0x324-0x438), everything else is equal. Callees keep their fn_ names.
+// BYTES: the two differences read their lanes by index; the first direction is measured by the vector's own
+// lengthInverse3, the perpendicular by the inline above. Callees keep their fn_ names.
 extern "C" void fn_8031F65C(const hkConvexShape* shapeA, const hkConvexShape* shapeB, const hkTransform& aTb,
                             hkVector4* verticesA, hkVector4* verticesB, Out* out) {
     Sample best;
@@ -1466,12 +1467,12 @@ extern "C" void fn_8031F65C(const hkConvexShape* shapeA, const hkConvexShape* sh
         hkVector4 dir0;
         dir0.setAdd4(best.m_plane, perp);
         hkVector4 dir1;
-        dir1.setSub4(best.m_plane, perp);
+        hkSetSub4ByIndex(dir1, best.m_plane, perp);
         hkVector4 dir2;
         dir2.setAdd4(best.m_plane, cross);
         hkVector4 dir3;
-        dir3.setSub4(best.m_plane, cross);
-        hkReal inv = lengthInverse(dir0);
+        hkSetSub4ByIndex(dir3, best.m_plane, cross);
+        hkReal inv = dir0.lengthInverse3();
         dir0.mul4(inv);
         dir1.mul4(inv);
         dir2.mul4(inv);

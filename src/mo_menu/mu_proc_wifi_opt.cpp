@@ -66,10 +66,11 @@ void muProcOptWifi::init(nw4r::g3d::ScnGroup* group, int from) {
     m_listMin[Entry_Watching][true] = 1;
     m_listMin[Entry_Service][false] = 1;
     m_listMin[Entry_Service][true] = 0;
-    m_listMax[Entry_Watching][false] = 2;
-    m_listMax[Entry_Watching][true] = 2;
-    m_listMax[Entry_Service][false] = 2;
-    m_listMax[Entry_Service][true] = 2;
+    for (int i = 0; i < EntryCount; i++) {
+        for (int j = 0; j < 2; j++) {
+            m_listMax[i][j] = ChoiceCount - 1;
+        }
+    }
     m_listStart[Entry_Watching][false] = 2;
     m_listStart[Entry_Watching][true] = 1;
     m_listStart[Entry_Service][false] = 2;

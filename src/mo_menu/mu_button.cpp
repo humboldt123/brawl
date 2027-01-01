@@ -250,59 +250,65 @@ void muButtonTask::getNameButtonConfig(int no) {
     classic->m_flickJump = src->wii.classic.sw.flickJump;
 }
 
+// Read a menu action by button slot for the packed profile. MATCH-ONLY: the named Action and
+// signed byte return reproduce the spill order. The final stores keep only the low byte.
+static inline s8 toIpAction(const muButtonTask::Config* pad, int button) {
+    muButtonTask::Action action = static_cast<muButtonTask::Action>(pad->m_buttons[button]);
+    return action;
+}
+
 // The settings of the four controller kinds in the order of ipButtonConfig.
-ipButtonConfig muButtonTask::makeButtonConfig(const Config* configs) {
+ipButtonConfig muButtonTask::makeButtonConfig(Config* configs) {
     ipButtonConfig config;
-    const Config* gc = &configs[PadKind_Gc];
-    config.gc.l = gc->m_buttons[0];
-    config.gc.r = gc->m_buttons[1];
-    config.gc.z = gc->m_buttons[2];
-    config.gc.y = gc->m_buttons[3];
-    config.gc.x = gc->m_buttons[4];
-    config.gc.a = gc->m_buttons[5];
-    config.gc.b = gc->m_buttons[6];
-    config.gc.substick = gc->m_buttons[7];
-    config.gc.up = gc->m_buttons[8];
-    config.gc.side = gc->m_buttons[9];
-    config.gc.down = gc->m_buttons[10];
-    const Config* nunchuk = &configs[PadKind_Nunchuk];
-    config.wii.nunchuk.up = nunchuk->m_buttons[0];
-    config.wii.nunchuk.side = nunchuk->m_buttons[1];
-    config.wii.nunchuk.down = nunchuk->m_buttons[2];
-    config.wii.nunchuk.a = nunchuk->m_buttons[3];
-    config.wii.nunchuk.b = nunchuk->m_buttons[4];
-    config.wii.nunchuk.ab = nunchuk->m_buttons[5];
-    config.wii.nunchuk.c = nunchuk->m_buttons[6];
-    config.wii.nunchuk.z = nunchuk->m_buttons[7];
-    config.wii.nunchuk.cz = nunchuk->m_buttons[8];
-    config.wii.nunchuk.motion = nunchuk->m_buttons[9];
-    config.wii.nunchuk.extra = nunchuk->m_buttons[10];
-    const Config* core = &configs[PadKind_WiiRemote];
-    config.wii.core.up = core->m_buttons[0];
-    config.wii.core.a = core->m_buttons[1];
-    config.wii.core.extra = core->m_buttons[2];
-    config.wii.core.two = core->m_buttons[3];
-    config.wii.core.one = core->m_buttons[4];
-    config.wii.core.oneTwo = core->m_buttons[5];
-    config.wii.core.b = core->m_buttons[6];
-    config.wii.core.ab = core->m_buttons[7];
-    const Config* classic = &configs[PadKind_Classic];
-    config.wii.classic.l = classic->m_buttons[0];
-    config.wii.classic.r = classic->m_buttons[1];
-    config.wii.classic.zl = classic->m_buttons[2];
-    config.wii.classic.zr = classic->m_buttons[3];
-    config.wii.classic.x = classic->m_buttons[4];
-    config.wii.classic.y = classic->m_buttons[5];
-    config.wii.classic.a = classic->m_buttons[6];
-    config.wii.classic.b = classic->m_buttons[7];
-    config.wii.classic.substick = classic->m_buttons[8];
-    config.wii.classic.up = classic->m_buttons[9];
-    config.wii.classic.side = classic->m_buttons[10];
-    config.wii.classic.down = classic->m_buttons[11];
-    // the switches
+    Config* gc = &configs[PadKind_Gc];
+    config.gc.l = toIpAction(gc, 0);
+    config.gc.r = toIpAction(gc, 1);
+    config.gc.z = toIpAction(gc, 2);
+    config.gc.y = toIpAction(gc, 3);
+    config.gc.x = toIpAction(gc, 4);
+    config.gc.a = toIpAction(gc, 5);
+    config.gc.b = toIpAction(gc, 6);
+    config.gc.substick = toIpAction(gc, 7);
+    config.gc.up = toIpAction(gc, 8);
+    config.gc.side = toIpAction(gc, 9);
+    config.gc.down = toIpAction(gc, 10);
     config.gc.sw.flickJump = gc->m_flickJump;
+    Config* nunchuk = &configs[PadKind_Nunchuk];
+    config.wii.nunchuk.up = toIpAction(nunchuk, 0);
+    config.wii.nunchuk.side = toIpAction(nunchuk, 1);
+    config.wii.nunchuk.down = toIpAction(nunchuk, 2);
+    config.wii.nunchuk.a = toIpAction(nunchuk, 3);
+    config.wii.nunchuk.b = toIpAction(nunchuk, 4);
+    config.wii.nunchuk.ab = toIpAction(nunchuk, 5);
+    config.wii.nunchuk.c = toIpAction(nunchuk, 6);
+    config.wii.nunchuk.z = toIpAction(nunchuk, 7);
+    config.wii.nunchuk.cz = toIpAction(nunchuk, 8);
+    config.wii.nunchuk.motion = toIpAction(nunchuk, 9);
+    config.wii.nunchuk.extra = toIpAction(nunchuk, 10);
     config.wii.nunchuk.sw.flickJump = nunchuk->m_flickJump;
     config.wii.nunchuk.sw.shake = nunchuk->m_flag6;
+    Config* core = &configs[PadKind_WiiRemote];
+    config.wii.core.up = toIpAction(core, 0);
+    config.wii.core.a = toIpAction(core, 1);
+    config.wii.core.extra = toIpAction(core, 2);
+    config.wii.core.two = toIpAction(core, 3);
+    config.wii.core.one = toIpAction(core, 4);
+    config.wii.core.oneTwo = toIpAction(core, 5);
+    config.wii.core.b = toIpAction(core, 6);
+    config.wii.core.ab = toIpAction(core, 7);
+    Config* classic = &configs[PadKind_Classic];
+    config.wii.classic.l = toIpAction(classic, 0);
+    config.wii.classic.r = toIpAction(classic, 1);
+    config.wii.classic.zl = toIpAction(classic, 2);
+    config.wii.classic.zr = toIpAction(classic, 3);
+    config.wii.classic.x = toIpAction(classic, 4);
+    config.wii.classic.y = toIpAction(classic, 5);
+    config.wii.classic.a = toIpAction(classic, 6);
+    config.wii.classic.b = toIpAction(classic, 7);
+    config.wii.classic.substick = toIpAction(classic, 8);
+    config.wii.classic.up = toIpAction(classic, 9);
+    config.wii.classic.side = toIpAction(classic, 10);
+    config.wii.classic.down = toIpAction(classic, 11);
     config.wii.classic.sw.flickJump = classic->m_flickJump;
     return config;
 }

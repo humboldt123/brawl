@@ -37,6 +37,11 @@ void clSphere::renew(Vec3f* pos0, Vec3f* pos1, Matrix* matrix) {
     m_pos.m_z = z0;
 }
 
+// HYPOTHESIS: the share of a radius in a distance, as an inline function; its result register needs the call.
+static inline float clRatio(float radius, float length) {
+    return radius / length;
+}
+
 bool clSphere::chkSphere(clSphere* other) {
     float sum = m_radius + other->m_radius;
     if (!clUtil::chkRough(sum, &m_pos1.m_x, &m_pos.m_x, &other->m_pos1.m_x, &other->m_pos.m_x)) {
@@ -61,11 +66,11 @@ bool clSphere::chkSphere(clSphere* other) {
                 if (distance < 0.00001f) {
                     m_hitPos = m_pos1;
                 } else {
-                    float ratio = other->m_radius / distance;
+                    float ratio = clRatio(other->m_radius, distance);
                     m_hitPos = other->m_pos1 + offset * ratio;
                 }
             } else {
-                float ratio = -other->m_radius / speed;
+                float ratio = clRatio(-other->m_radius, speed);
                 m_hitPos = other->m_pos1 + relative * ratio;
             }
         } else if (distance + m_radius <= other->m_radius) {
@@ -75,20 +80,20 @@ bool clSphere::chkSphere(clSphere* other) {
                 if (distance < 0.00001f) {
                     m_hitPos = m_pos1;
                 } else {
-                    float ratio = -m_radius / distance;
+                    float ratio = clRatio(-m_radius, distance);
                     m_hitPos = m_pos1 + offset * ratio;
                 }
             } else {
-                float ratio = -m_radius / speed;
+                float ratio = clRatio(-m_radius, speed);
                 m_hitPos = m_pos1 + relative * ratio;
             }
         } else if (distance <= m_radius && distance <= other->m_radius) {
             m_hitPos = m_pos1 + offset * 0.5f;
         } else if (m_radius > other->m_radius) {
-            float ratio = other->m_radius / distance;
+            float ratio = clRatio(other->m_radius, distance);
             m_hitPos = other->m_pos1 + offset * ratio;
         } else {
-            float ratio = -m_radius / distance;
+            float ratio = clRatio(-m_radius, distance);
             m_hitPos = m_pos1 + offset * ratio;
         }
         other->m_hitPos = m_hitPos;
@@ -115,7 +120,7 @@ bool clSphere::chkSphere(clSphere* other) {
     center = m_pos1 + motion * time;
     otherCenter = other->m_pos1 + otherMotion * time;
     separation = otherCenter - center;
-    m_hitPos = m_pos1 + separation * (m_radius / sum);
+    m_hitPos = m_pos1 + separation * clRatio(m_radius, sum);
     other->m_hitPos = m_hitPos;
     other->m_distance = m_distance = (other->m_radius + m_radius) - clLength(separation);
     return true;

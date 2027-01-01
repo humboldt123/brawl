@@ -755,13 +755,34 @@ void muWifiWatchTask::fn_15_1424(int num) {
     }
 }
 
+// HYPOTHESIS: accessors of the match data and of the models; their names are not known.
+static inline int getPlayerCount(muWifiWatchTask* task) {
+    return task->unk434.unk8;
+}
+
+static inline int getPlayerKind(muWifiWatchTask* task, int i) {
+    return task->unk434.unkC[i].unk4;
+}
+
+static inline u8 getPlayerColor(muWifiWatchTask* task, int i) {
+    return task->unk434.unkC[i].unk8;
+}
+
+static inline MuObject* getPlayerPanel(muWifiWatchTask* task, int i) {
+    return task->m_obj4C[6 + i];
+}
+
+static inline nw4r::g3d::ScnMdlExpand* getGroup(muWifiWatchTask* task, int no) {
+    return task->m_group190[no];
+}
+
 static bool unkInline2(muWifiWatchTask* task, int index, int kind, u8 color) {
     muWifiWatchTask::CharTex* tex = &task->unk254[kind];
     if (tex->unkInline0() != 2) {
         return false;
     }
     nw4r::g3d::ResFile* file = tex->unkInline1();
-    MuObject* obj = task->m_obj4C[6 + index];
+    MuObject* obj = getPlayerPanel(task, index);
     obj->changeMaterialTex("Character_Bust_Mat", color, file);
     obj->changeMaterialTex("Character_Bust_Shadow_Mat", color, file);
     return true;
@@ -773,8 +794,8 @@ static void unkInline16(muWifiWatchTask* task) {
     int kind;
     for (i = 0; i < task->unk434.unk8; i++) {
         if (!task->unk508[i]) {
-            kind = task->unk434.unkC[i].unk4;
-            color = task->unk434.unkC[i].unk8;
+            kind = getPlayerKind(task, i);
+            color = getPlayerColor(task, i);
             if (unkInline2(task, i, kind, color)) {
                 task->unk508[i] = 1;
             }
@@ -1076,48 +1097,43 @@ static const u8 lbl_15_rodata_1B0[3] = { 0, 1, 4 };
 
 static char lbl_15_data_224[] = "MenSelchrChrNm.%03d";
 
-static inline void moveToNode(nw4r::g3d::ScnMdlExpand* group, MuObject* obj, int i) {
-    group->Remove(obj->m_sceneModel);
-    char name[8];
-    sprintf(name, "pos%02d", i + 1);
-    group->PushBack(obj->m_sceneModel, name);
+// HYPOTHESIS: an inline helper that puts the name texture on both materials of a panel; the name is not known.
+static inline void setNameTex(MuObject* obj, const char* texName) {
+    unkInline11(obj, "Character_Name_Mat", texName, NULL);
+    unkInline11(obj, "Character_Name_Shadow_Mat", texName, NULL);
 }
-
-// Shows a panel for each player of the match and returns how many there are.
-// HYPOTHESIS: an inline helper (it gives the registers of the original); the name is not known.
-static inline int placePlayerPanels(muWifiWatchTask* task) {
-    nw4r::g3d::ScnMdlExpand* root = task->m_group190[0];
-    nw4r::g3d::ScnMdlExpand* panel = task->m_group190[1];
-    int count = task->unk434.unk8;
-    root->Remove(panel);
-    if (count != 0) {
-        root->PushBack(panel, "pos00");
-        task->m_obj4C[5]->setFrameNode(4 - count);
-    }
-    int i;
-    for (i = 0; i < count; i++) {
-        moveToNode(task->m_group190[1], task->m_obj4C[6 + i], i);
-    }
-    for (; i < 4; i++) {
-        task->m_group190[1]->Remove(task->m_obj4C[6 + i]->m_sceneModel);
-    }
-    return count;
-}
-
-// BYTES: defined after its user; its named constant comes out in front of the ones of dispAllPlayerPanel.
-static inline void dispPlayerTeam(muWifiWatchTask* task, int i);
 
 void muWifiWatchTask::dispAllPlayerPanel(bool visible) {
+    const int maxText = 0x29;
     const int maxTexName = 0x1F;
     const int maxPath = 0x3F;
     if (visible) {
-        int count = placePlayerPanels(this);
+        nw4r::g3d::ScnMdlExpand* root = getGroup(this, 0);
+        nw4r::g3d::ScnMdlExpand* panel = getGroup(this, 1);
+        int count = getPlayerCount(this);
+        root->Remove(panel);
+        if (count != 0) {
+            root->PushBack(panel, "pos00");
+            m_obj4C[5]->setFrameNode(4 - count);
+        }
+        int i;
+        for (i = 0; i < count; i++) {
+            nw4r::g3d::ScnMdlExpand* group = getGroup(this, 1);
+            MuObject* obj = getPlayerPanel(this, i);
+            group->Remove(obj->m_sceneModel);
+            char name[8];
+            sprintf(name, "pos%02d", i + 1);
+            group->PushBack(obj->m_sceneModel, name);
+        }
+        for (; i < 4; i++) {
+            getGroup(this, 1)->Remove(getPlayerPanel(this, i)->m_sceneModel);
+        }
         unk508[0] = 0;
         unk508[1] = 0;
         unk508[2] = 0;
         unk508[3] = 0;
         for (int i = 0; i < count; i++) {
-            int kind = unk434.unkC[i].unk4;
+            int kind = getPlayerKind(this, i);
             CharTex* tex = &unk254[kind];
             switch (tex->unkInline0()) {
             case 0:
@@ -1132,7 +1148,7 @@ void muWifiWatchTask::dispAllPlayerPanel(bool visible) {
             case 1:
                 break;
             case 2:
-                unkInline2(this, i, kind, unk434.unkC[i].unk8);
+                unkInline2(this, i, kind, getPlayerColor(this, i));
                 unk508[i] = 1;
                 break;
             }
@@ -1140,50 +1156,42 @@ void muWifiWatchTask::dispAllPlayerPanel(bool visible) {
             sprintf(texName, lbl_15_data_224,
                     static_cast<int>(static_cast<float>(
                         muMenu::exchangeGmCharacterKind2Something(muMenu::exchangeMuSelchkind2MuStockchkind(kind)) * 10 + 1)));
-            MuObject* obj = m_obj4C[6 + i];
-            unkInline11(obj, "Character_Name_Mat", texName, NULL);
-            unkInline11(obj, "Character_Name_Shadow_Mat", texName, NULL);
+            MuObject* obj = getPlayerPanel(this, i);
+            setNameTex(obj, texName);
             int icon = fn_800AF6F0(muMenu::exchangeMuSelchkind2MuStockchkind(kind));
-            m_obj4C[6 + i]->setFrameTex(icon + 1);
-            dispPlayerTeam(this, i);
+            getPlayerPanel(this, i)->setFrameTex(icon + 1);
+            int team;
+            if (unk434.unk0 == 0) {
+                team = 3;
+            } else {
+                team = unk434.unkC[i].m_team;
+            }
+            u8 area = unk434.unkC[i].m_area;
+            MuObject* panel2 = getPlayerPanel(this, i);
+            panel2->setFrameMatCol(team == 3 ? (float)area : (float)lbl_15_rodata_1A0[team]);
+            int length;
+            const char* data = unk24C->getMsgData(5, &length);
+            char text[maxText + 1];
+            memcpy(text, data, length);
+            char number[8];
+            sprintf(number, "%1d", area + 1);
+            strcpy(text + length, number);
+            int color;
+            if (team == 3) {
+                color = area;
+            } else {
+                color = lbl_15_rodata_1B0[team];
+            }
+            int line = i + 3;
+            unk24C->setFontColor(line, lbl_15_rodata_1A4[color][0], lbl_15_rodata_1A4[color][1], lbl_15_rodata_1A4[color][2], 0xFF);
+            unk24C->printf(line, text);
         }
     } else {
         for (int i = 0; i < 4; i++) {
-            m_group190[1]->Remove(m_obj4C[6 + i]->m_sceneModel);
+            getGroup(this, 1)->Remove(getPlayerPanel(this, i)->m_sceneModel);
         }
     }
     unk500 = visible;
-}
-
-// Puts the color and the number of the player on a panel.
-// HYPOTHESIS: an inline helper (it gives the registers of the original); the name is not known.
-static inline void dispPlayerTeam(muWifiWatchTask* task, int i) {
-    int team;
-    if (task->unk434.unk0 == 0) {
-        team = 3;
-    } else {
-        team = task->unk434.unkC[i].m_team;
-    }
-    u8 area = task->unk434.unkC[i].m_area;
-    MuObject* panel2 = task->m_obj4C[6 + i];
-    panel2->setFrameMatCol(team == 3 ? (float)area : (float)lbl_15_rodata_1A0[team]);
-    int length;
-    const char* data = task->unk24C->getMsgData(5, &length);
-    const int maxText = 0x29;
-    char text[maxText + 1];
-    memcpy(text, data, length);
-    char number[8];
-    sprintf(number, "%1d", area + 1);
-    strcpy(text + length, number);
-    int color;
-    if (team == 3) {
-        color = area;
-    } else {
-        color = lbl_15_rodata_1B0[team];
-    }
-    int line = i + 3;
-    task->unk24C->setFontColor(line, lbl_15_rodata_1A4[color][0], lbl_15_rodata_1A4[color][1], lbl_15_rodata_1A4[color][2], 0xFF);
-    task->unk24C->printf(line, text);
 }
 
 static inline int calcPayOut(int bet, float rate) {

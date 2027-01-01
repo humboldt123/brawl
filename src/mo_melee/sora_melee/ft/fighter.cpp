@@ -3377,6 +3377,7 @@ void Fighter::dropItemCheck(const soDamage* damage, bool reaction) {
     float angle;
     int taskId;
     int percent;
+    soModelModule* model; // MATCH-ONLY: declared here and read from the member, not through the getter.
     soModuleAccesser* moduleAccesser = getModuleAccesser();
     ftOwner* owner = getOwner();
     if (reaction == true) {
@@ -3432,13 +3433,12 @@ void Fighter::dropItemCheck(const soDamage* damage, bool reaction) {
             !moduleAccesser->getWorkManageModule().isFlag(0x12000007) &&
             !moduleAccesser->getWorkManageModule().isFlag(0x1200001e) &&
             g_ftManager->isReadyFinalResource(m_entryId) == true && !owner->getFinalContinue()) {
-            float baseF = soValueAccesser::getConstantInt(moduleAccesser, 0x5a18, 0);
-            float mul = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
-            int damageCount = static_cast<int>(damage->m_damageAdd + mul * baseF);
+            int damageCount = static_cast<int>(damage->m_damageAdd + soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0) *
+                soValueAccesser::getConstantInt(moduleAccesser, 0x5a18, 0));
             if (randi(100) < damageCount * soValueAccesser::getConstantInt(moduleAccesser, 0x5a17, 0)) {
                 endFinal(true, true, true);
-                soModelModule& model = moduleAccesser->getModelModule();
-                Vec3f pos = model.getNodeGlobalPosition(model.getCorrectNodeId(0x12d), false);
+                model = moduleAccesser->m_enumerationStart->m_modelModule;
+                Vec3f pos = model->getNodeGlobalPosition(model->getCorrectNodeId(0x12d), false);
                 if (itManager::getInstance()->createItem(&pos, moduleAccesser->getPostureModule().getLr(),
                         static_cast<itKind>(0x37), 0, m_taskId) != NULL) {
                     moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);

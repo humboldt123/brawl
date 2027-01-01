@@ -45,7 +45,9 @@
 #include <havok/hkGskEdgeNormal.h>
 #include <havok/hkProcessCollisionOutput.h>
 #include <havok/hkMath.h>
+#include <havok/hkVector4Util.h>
 #include <havok/hkVector4ByIndex.h>
+#include <havok/hkVector4PerpendicularVector.h>
 #include <types.h>
 
 const int hkBoxBoxUtils::s_mod3Table[] = {0, 1, 2, 0, 1, 2, 0, 1, 2};
@@ -325,16 +327,18 @@ hkBool hkBoxBoxCollisionDetection::isValidEdgeEdge(hkFeaturePointCache& cache) {
     hkVector4 normal;
     hkVector4 halfEdgeA;
 
-    int featureB = cache.m_featureIndexB;
-    int featureA = cache.m_featureIndex;
-    const hkVector4& signsA = getVertexSigns(featureA);
-    const hkVector4& signsB = getVertexSigns(featureB);
-    int dirB = featureB & 0xf;
-    int dirA = featureA & 0xf;
+    // An edge id packs its direction in bits 0..3 and its start vertex in bits 5..7.
+    // HYPOTHESIS: the vertex's sign row is taken as a byte offset into the table, (id >> 1) & 0x70, where the point/face
+    // tests index it. Only A's signs are named, because only they are used again below. m_aTb.m_rotation is bound once:
+    // both the edge direction and the instruction order of the target need it loaded before the first product.
+    const int dirA = cache.m_featureIndex & 0xf;
+    const hkVector4& signsA = *(const hkVector4*)hkAddByteOffsetConst(s_vertexSigns, (cache.m_featureIndex >> 1) & 0x70);
+    const int dirB = cache.m_featureIndexB & 0xf;
+    const hkRotation& bRa = m_aTb.m_rotation;
 
     hkSetMul4ByIndex(vertexA, signsA, m_radiusA);
-    hkSetMul4ByIndex(vertexB, signsB, m_radiusB);
-    edgeB.setMul4(2.0f * m_radiusB(dirB), m_aTb.getRotation().getColumn(dirB));
+    hkSetMul4ByIndex(vertexB, *(const hkVector4*)hkAddByteOffsetConst(s_vertexSigns, (cache.m_featureIndexB >> 1) & 0x70), m_radiusB);
+    edgeB.setMul4(2.0f * m_radiusB(dirB), bRa.getColumn(dirB));
     hkSetTransformedPosByIndex(vertexB, m_aTb, vertexB);
     diff.setSub4(vertexB, vertexA);
 
@@ -344,13 +348,13 @@ hkBool hkBoxBoxCollisionDetection::isValidEdgeEdge(hkFeaturePointCache& cache) {
     hkReal lenSqB = 4.0f * (m_radiusB(dirB) * m_radiusB(dirB));
     hkReal dotDB = edgeB.dot3(diff);
     hkReal dotDA = lenA * diff(dirA);
-    hkReal det = lenSqA * lenSqB - dotAB * dotAB;
-    hkReal absDet = (hkReal)fabs(det);
-    hkReal sNum = dotDA * lenSqB - dotDB * dotAB;
-    if (sNum <= 1.1920929e-7f * absDet || sNum >= 0.9999999f * absDet) {
+    // The determinant itself is not used again; the numerator below becomes the parameter s in place.
+    hkReal absDet = (hkMath::fabs)(lenSqA * lenSqB - dotAB * dotAB);
+    hkReal s = dotDA * lenSqB - dotDB * dotAB;
+    if (s <= 1.1920929e-7f * absDet || s >= 0.9999999f * absDet) {
         return false;
     }
-    hkReal s = sNum / absDet;
+    s /= absDet;
     hkReal tNum = s * dotAB - dotDB;
     if (tNum <= 1.1920929e-7f * lenSqB || tNum >= 0.9999999f * lenSqB) {
         return false;

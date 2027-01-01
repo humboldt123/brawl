@@ -1077,12 +1077,40 @@ void scMelee::start() {
     }
 }
 
+// HYPOTHESIS: the names of the struct and of the helpers.
+// BYTES: the flags come back in a struct (a plain bool puts them in other registers).
+struct ipFlag {
+    bool m_value;
+};
+
+// Whether the key recorder is playing.
+static inline ipFlag isKeyPlaying() {
+    ipFlag flag;
+    flag.m_value = false;
+    if (ipSwitch::getInstance()->m_keyRecorder != NULL && ipSwitch::getInstance()->m_keyRecorder->m_mode == ipKeyRecorder::Playing) {
+        flag.m_value = true;
+    }
+    return flag;
+}
+
+// Whether the keys come from a record.
+static inline ipFlag isReplaying() {
+    ipFlag flag;
+    flag.m_value = true;
+    if (!ipSwitch::getInstance()->m_flags.unk7) {
+        if (!isKeyPlaying().m_value) {
+            flag.m_value = false;
+        }
+    }
+    return flag;
+}
+
 void scMelee::startPatch() {
     bool isReplay = false;
-    if (ipSwitch::getInstance() != NULL
-        && ((ipSwitch::getInstance()->m_flags.unk7
-             || ((ipSwitch::getInstance()->m_keyRecorder != NULL && ipSwitch::getInstance()->m_keyRecorder->m_mode == ipKeyRecorder::Playing) ? true : false)) ? true : false)) {
-        isReplay = true;
+    if (ipSwitch::getInstance() != NULL) {
+        if (isReplaying().m_value) {
+            isReplay = true;
+        }
     }
     unkD8_b3 = isReplay;
     gmGlobalModeMelee* mode = g_GameGlobal->m_modeMelee;

@@ -144,6 +144,51 @@ void hkMotorBuildJacobian::hkCalcMotorData(const u8* in, float* out) {
 }
 #pragma pop
 
+// hkJacobianBuilder::buildLinearBegin as this unit inlines it. HYPOTHESIS: this unit's copy indexes the lanes of the
+// first lever arm's cross product in its own body; the shared inline calls hkSetCrossByIndex there, which the
+// out-of-line copy and the other units need. The rest is the shared body (splitting it changes the schedule).
+static inline void hkMotorBuildLinearBegin(const hkVelocityAccumulator* bodyA, const hkVelocityAccumulator* bodyB,
+                                           const hkVector4& position, const hkVector4& direction,
+                                           hkJacobianBuilder* jac, hkReal tau) {
+    hk1Lin2AngJacobianRow* row = (hk1Lin2AngJacobianRow*)jac;
+    hkVector4 relA;
+    hkVector4 relB;
+    hkVector4 crossA;
+    hkVector4 crossB;
+    row->m_linear0 = direction;
+    relA.setSub4(position, bodyA->unk40);
+    relB.setSub4(position, bodyB->unk40);
+    hkReal nx = relA(1) * direction(2) - relA(2) * direction(1);
+    hkReal ny = relA(2) * direction(0) - relA(0) * direction(2);
+    hkReal nz = relA(0) * direction(1) - relA(1) * direction(0);
+    crossA.set(nx, ny, nz, 0.0f);
+    if (bodyA->m_matrixIsIdentity) {
+        row->m_angular[0] = crossA;
+    } else {
+        row->m_angular[0]._setRotatedDir(hkCoreFromWorld(bodyA), crossA);
+    }
+    crossB.setCross(direction, relB);
+    if (bodyB->m_matrixIsIdentity) {
+        row->m_angular[1] = crossB;
+    } else {
+        row->m_angular[1]._setRotatedDir(hkCoreFromWorld(bodyB), crossB);
+    }
+    hkVector4 b;
+    hkVector4 a;
+    a.setMul4(row->m_angular[0], row->m_angular[0]);
+    b.setMul4(row->m_angular[1], row->m_angular[1]);
+    a.setMul4(a, bodyA->unk30);
+    b.setMul4(b, bodyB->unk30);
+    a.add4(b);
+    hkSimdReal diag;
+    hkSimdReal angular;
+    hkSimdReal massInv = 1.1920929e-07f + (bodyA->unk30(3) + bodyB->unk30(3));
+    angular = a.z + (a.x + a.y);
+    diag = angular + massInv;
+    row->m_angular[1].w = diag;
+    row->m_angular[0].w = tau / diag;
+}
+
 // hk1dLinearVelocityMotorBeginJacobian (map name): the linear row of a motor along `dir` through one pivot for both
 // bodies; the inverse of the Jacobian diagonal also goes to the motor input. TODO: clean up: C++ linkage.
 extern "C" void fn_80295374(const hkVector4& dir, const hkVector4& pivot, const hkConstraintQueryIn& in,
@@ -151,7 +196,7 @@ extern "C" void fn_80295374(const hkVector4& dir, const hkVector4& pivot, const 
     const hkVelocityAccumulator* bodyA = in.m_bodyA;
     const hkVelocityAccumulator* bodyB = in.m_bodyB;
     hkJacobianBuilder* jac = (hkJacobianBuilder*)jacElem;
-    hkJacobianBuilder::buildLinearBegin(bodyA, bodyB, pivot, dir, jac, 1.0f);
+    hkMotorBuildLinearBegin(bodyA, bodyB, pivot, dir, jac, 1.0f);
     motorInput->unk00 = jac->unk10.w;
 }
 

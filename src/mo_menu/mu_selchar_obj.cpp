@@ -1920,6 +1920,20 @@ extern "C" void changeToRule__13muSelCharTaskFi(Self* self, int index) {
 }
 }
 
+// Takes over the kind of the handicap of the rules and shows or hides the handicaps of the areas.
+// MATCH-ONLY: a helper, with "visible" in the caller, so that the new kind is given its register after the counter of the areas.
+static inline void updateHandi(muSelCharTask* task, bool& visible) {
+    int oldHandi = task->m_handiMode;
+    int handi;
+    // MATCH-ONLY: both names are set in one expression; the one that is stored at the end stays a variable of its own.
+    int newHandi = handi = task->getGlobalHandiType();
+    if (newHandi != oldHandi) {
+        visible = newHandi == 2;
+        task->setVisibleAllPlayersHandi(visible);
+        task->m_handiMode = handi;
+    }
+}
+
 // Waits for the rules screen that opened over the select screen, takes its rules and closes it.
 void muSelCharTask::mainRule() {
     switch (m_ruleTaskState) {
@@ -1939,13 +1953,8 @@ void muSelCharTask::mainRule() {
             if (!m_unk5D0 && !unk5D1) {
                 int mode = m_ruleTask->m_mode;
                 if (mode != 3 && mode != 4 && mode != 5) {
-                    int oldHandi = m_handiMode;
-                    int handi = getGlobalHandiType();
-                    if (handi != oldHandi) {
-                        bool visible = handi == 2;
-                        setVisibleAllPlayersHandi(visible);
-                        m_handiMode = handi;
-                    }
+                    bool visible;
+                    updateHandi(this, visible);
                 }
             }
             if (getSelCharTypeGroup(getSelCharType()) == 2 && getRuleDispType() == 0) {
@@ -1978,16 +1987,18 @@ void muSelCharTask::setRuleControlEnable(u8 enable) {
 }
 
 void muSelCharTask::setVisibleAllPlayersHandi(bool visible) {
-    for (int i = 0; i < m_numPlayerAreas; i++) {
+    int i;
+    for (i = 0; i < m_numPlayerAreas; i++) {
         m_selCharPlayerAreas[i]->setHandiVisible(visible);
     }
     if (!visible) {
-        int i;
         int arg;
-        int* modeArg = &arg;
+        // MATCH-ONLY: an array of one, so that the address is given its register before the counter.
+        int* modeArgs[1];
+        modeArgs[0] = &arg;
         for (i = 0; i < m_numPlayerAreas; i++) {
             // HYPOTHESIS: mode 5 is the one that opens the handicap list.
-            if (getHand(i)->getMode(modeArg) == 5) {
+            if (getHand(i)->getMode(modeArgs[0]) == 5) {
                 getHand(i)->setMode(0, 0);
                 m_selCharPlayerAreas[arg]->closeHandiList();
             }
