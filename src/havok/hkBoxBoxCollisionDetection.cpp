@@ -724,6 +724,8 @@ static inline void hkBoxBox_rotateDir(hkVector4& out, const hkRotation& r, const
 
 // Re-validates every manifold point against the current transforms: a point whose features still touch is written
 // to the output again, the others are removed (with their contact point).
+// MATCH-ONLY: both face normals use an XY loop, then Z and the distance in W. Extending the loop to Z
+// changes the last product register. Using setMul4 reverses the two constant loads before the point loop.
 void hkBoxBoxCollisionDetection::refreshManifold(hkBoxBoxManifold& manifold) {
     hkBoxBoxManifold::Point* point;
     for (int i = 0; i < manifold.m_numPoints;) {
@@ -740,7 +742,11 @@ void hkBoxBoxCollisionDetection::refreshManifold(hkBoxBoxManifold& manifold) {
                 cp->m_contact.m_position._setTransformedPos(m_wTb, cache.unk10);
                 hkReal dist = cache.m_distance;
                 hkReal scale = -cache.m_normalScale;
-                cp->m_contact.m_normal.setMul4(scale, m_wTa.getColumn(axis));
+                const hkVector4& column = m_wTa.getColumn(axis);
+                for (int k = 0; k < 2; ++k) {
+                    cp->m_contact.m_normal(k) = scale * column(k);
+                }
+                cp->m_contact.m_normal.z = scale * column.z;
                 cp->m_contact.m_normal.w = dist;
                 continue;
             }
@@ -755,7 +761,11 @@ void hkBoxBoxCollisionDetection::refreshManifold(hkBoxBoxManifold& manifold) {
                 cp->m_contact.m_position._setTransformedPos(m_wTa, cache.unk0);
                 hkReal dist = cache.m_distance;
                 hkReal scale = -cache.m_normalScale;
-                cp->m_contact.m_normal.setMul4(scale, m_wTb.getColumn(axis));
+                const hkVector4& column = m_wTb.getColumn(axis);
+                for (int k = 0; k < 2; ++k) {
+                    cp->m_contact.m_normal(k) = scale * column(k);
+                }
+                cp->m_contact.m_normal.z = scale * column.z;
                 cp->m_contact.m_normal.w = dist;
                 continue;
             }
