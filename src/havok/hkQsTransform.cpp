@@ -64,10 +64,11 @@ void hkQsTransform::setInverse(const hkQsTransform& t) {
 // this = a * b: b's translation gets scaled and rotated by a and then moved by a's translation,
 // rotations multiply, scales multiply per axis
 void hkQsTransform::setMul(const hkQsTransform& a, const hkQsTransform& b) {
+    const hkQuaternion& rotation = a.m_rotation; // MATCH-ONLY: one reference for both products (f82975db37)
     hkVector4 rotated;
-    rotated._setRotatedDir(a.m_rotation, b.m_translation);
+    rotated._setRotatedDir(rotation, b.m_translation);
     m_translation.setAdd4(a.m_translation, rotated);
-    m_rotation.setMul(a.m_rotation, b.m_rotation);
+    m_rotation.setMul(rotation, b.m_rotation);
     m_scale.setMul4(a.m_scale, b.m_scale);
 }
 

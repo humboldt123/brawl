@@ -2515,6 +2515,8 @@ void BaseItem::processGameProc() {
     m_customizer->onProcessGameProc(this);
     if (soSlow::getInstance()->isEstimate() == 1 && moduleAccesser.getStatusModule().getStatusKind() != 0 &&
         m_situationModule.getKind() != Situation_Outfield) {
+        // MATCH-ONLY: the value is kept as it is read and declared before work; deadMode is its int copy.
+        s32 value;
         soWorkManageModuleImpl* work = &m_workManageModule;
         if (isCheckDead(work) && m_customizer->isSafe(this)) {
             // MATCH-ONLY: the comma and the type of the local keep its register apart from the flags below.

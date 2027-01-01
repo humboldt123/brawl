@@ -41,8 +41,8 @@ struct hkQuaternion {
     hkReal getReal() const { return m_vec.w; }
     void setMul(const hkQuaternion& q0, const hkQuaternion& q1) {
 #ifdef HK_QUATERNION_SETMUL_REAL_REFS
-        // BYTES: opt-in; hkQsTransform::setMul, the weak copy in hkPoweredChainData, both copies in hkRigidMotionUtil and
-        // the one in hkLookAtIkSolver.
+        // BYTES: opt-in; hkQsTransform::setMul, the weak copy in hkPoweredChainData, both copies in hkRigidMotionUtil
+        // (hkLookAtIkSolver has a variant of its own).
         hkVector4 vec;
         vec.setCross(q0.m_vec, q1.m_vec);
         vec.addMul4(q0.getReal(), q1.m_vec);

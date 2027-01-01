@@ -445,17 +445,17 @@ s32 scAdvMap::process() {
     return 0;
 }
 
-// TODO: clean up - 86%: the 30..33 test is a compare chain in the target (ours becomes a range test) and the
-// saved registers of this/adv are swapped.
 int scAdvMap::selDiffProc() {
     int next = m_step;
     bool isEnd = false;
+    int index; // MATCH-ONLY: declared before adv.
     gmAdvData* adv = g_GameGlobal->m_advData;
-    int index = m_selMap->m_node;
-    scAdvMapStageRecord* records = reinterpret_cast<scAdvMapStageRecord*>(adv);
+    index = m_selMap->m_node;
     if (m_difficulty == NULL) {
+        scAdvMapStageRecord* record = reinterpret_cast<scAdvMapStageRecord*>(adv);
+        record += index;
         u8 chosen = m_result->m_difficulty;
-        int difficulty = records[index].m_difficulty;
+        int difficulty = record->m_difficulty;
         if (chosen == 0xFF) {
             if (difficulty < 0) {
                 difficulty = adv->unk5FC;
@@ -476,13 +476,17 @@ int scAdvMap::selDiffProc() {
         param.m_pad0 = m_selMap->m_pad1;
         m_difficulty = muAdvDifficultyTask::create(&param);
     }
-    switch (m_difficulty->m_result) {
-    case 1:
+    muAdvDifficultyTask* task = m_difficulty;
+    switch (task->m_result) {
+    case 1: {
         isEnd = true;
-        if (m_result != NULL) {
-            m_result->m_difficulty = m_difficulty->m_difficulty;
+        scAdvMapResult* result = m_result;
+        if (result != NULL) {
+            result->m_difficulty = task->m_difficulty;
         }
-        switch (records[index].m_kind) {
+        scAdvMapStageRecord* record = reinterpret_cast<scAdvMapStageRecord*>(adv);
+        record += index;
+        switch (record->m_kind) {
         case 3:
         case 4:
             next = 3;
@@ -506,6 +510,7 @@ int scAdvMap::selDiffProc() {
             break;
         }
         break;
+    }
     case 2: {
         m_result->m_difficulty = 0xFF;
         scAdvMapResetSelMap(m_selMap);

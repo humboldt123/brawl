@@ -113,7 +113,7 @@ struct hk3AxisSweep : hkBroadPhase {
 
     // Existing node indices shift when the new pair of endpoints is inserted or removed.
     void updateNodesAfterInsert(hkBpNode* nodes, int count, hkBpNode& inserted);
-    void updateNodesAfterDelete(hkBpNode* nodes, int count, const hkBpNode& removed);
+    void updateNodesAfterDelete(hkBpNode* nodes, int count, hkBpNode& removed);
     void setBitsBasedOnXInterval(int count, int minKey, const hkBpNode& node, u32 id, u32* bits);
     void reQuerySingleObject(const hkBroadPhaseHandle* handle, hkArray<hkBroadPhaseHandlePair>& pairs);
     void addObject(hkBroadPhaseHandle* object, const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut);
@@ -121,6 +121,15 @@ struct hk3AxisSweep : hkBroadPhase {
                         hkArray<hkBroadPhaseHandlePair>& newPairs);
     void updateAabbs(hkBroadPhaseHandle** objects, const hkAabb* aabbs, int numObjects,
                      hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs);
+    // HYPOTHESIS: inline only, expanded in updateAabbs; the names are not known.
+    inline void updateAxisX(hkBpNode* nodes, hkBpNode& node, u32 id, u32 minKey, u32 maxKey,
+        hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs);
+    inline void updateAxisY(hkBpNode* nodes, hkBpNode& node, u32 id, u32 minKey, u32 maxKey,
+        hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs);
+    inline void updateAxisZ(hkBpNode* nodes, hkBpNode& node, u32 id, u32 minKey, u32 maxKey,
+        hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs);
+    inline void updateNode(hkBroadPhaseHandle* handle, const u32* minKeys, const u32* maxKeys,
+        hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs);
     void querySingleAabb(const hkAabb& aabb, hkArray<hkBroadPhaseHandlePair>& pairsOut) const;
     void removeObject(hkBroadPhaseHandle* object, hkArray<hkBroadPhaseHandlePair>& pairsOut);
     void removeObjectBatch(hkArray<hkBroadPhaseHandle*>& removeObjectList, hkArray<hkBroadPhaseHandlePair>& delPairsOut);

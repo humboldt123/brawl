@@ -1,6 +1,7 @@
 // BYTES: the native unit addresses every constant through its own symbol, never through one pooled base register.
 #pragma pool_data off
 #define NW4R_G3D_RES_TLUT_OBJ_DATA
+#include <ms/ms_tex_obj.h>
 #include <cm/cm_camera_controller.h>
 #include <cm/cm_controller_ai.h>
 #include <ec/ec_mgr.h>
@@ -877,8 +878,7 @@ static inline void crollMakeVectorRotation(nw4r::math::QUAT* quat, const nw4r::m
     nw4r::math::VEC3 b;
     nw4r::math::VEC3Normalize(&a, &from);
     nw4r::math::VEC3Normalize(&b, &to);
-    float s = nw4r::math::VEC3Dot(&a, &b);
-    s = 2.0f + 2.0f * s;
+    float s = 2.0f + 2.0f * nw4r::math::VEC3Dot(&a, &b);
     if (s <= 0.0f) {
         // the vectors point in opposite directions: turn around any axis that is normal to them
         nw4r::math::VEC3 axis(1.0f, 0.0f, 0.0f);
@@ -913,6 +913,56 @@ void SoraCharacterRoll::TargetCursor::getScreenQuat(nw4r::math::QUAT& quat) {
     to.y = dir->m_y;
     to.z = dir->m_z;
     crollMakeVectorRotation(&quat, nw4r::math::VEC3(0.0f, 0.0f, -1.0f), to);
+}
+
+// Starts to shake the panel around the axis that lies across the place of the hit. HYPOTHESIS: an inline helper that takes the speed.
+static inline void crollShakePanel(SoraCharacterRoll::MovePanel* panel, float speed) {
+    nw4r::math::VEC3 local;
+    nw4r::math::VEC3 forward;
+    nw4r::math::VEC3 axis;
+    float hitX = 1.2f * panel->m_hitLocal.x;
+    float hitY = panel->m_hitLocal.y;
+    local.x = hitX;
+    local.y = hitY;
+    local.z = 0.0f;
+    forward.x = 0.0f;
+    forward.y = 0.0f;
+    forward.z = -1.0f;
+    if (nw4r::math::VEC3LenSq(&local) < 0.000001f) {
+        local.x = 1.0f;
+    }
+    PSVECCrossProduct(local, forward, axis);
+    PSVECNormalize(axis, axis);
+    panel->m_shakeAxis = axis;
+    panel->m_shakeAngle = panel->m_shakeAnglePrev = 0.0f;
+    panel->m_shakeSpeed = speed;
+    panel->m_flags |= SoraCharacterRoll::MovePanel::Flag_Shake;
+}
+
+// Throws up to `count` coins out of the place of a hit.
+static inline void crollSpawn(SoraCharacterRoll::ResultInfo::CoinPool* pool, const nw4r::math::VEC3& pos, int count, float scale) {
+    for (int i = 0; i < count; i++) {
+        SoraCharacterRoll::ResultInfo::Coin* coin = pool->allocCoin();
+        if (coin == NULL) {
+            break;
+        }
+        coin->m_age = 0.0f;
+        coin->m_life = 60.0f + 120.0f * randf();
+        coin->m_pos = pos + nw4r::math::VEC3(4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f));
+        coin->m_angle = 3.1415927f * randf();
+        coin->m_frame = randf();
+        coin->m_vel.x = 6.4f * (randf() - 0.5f);
+        coin->m_vel.y = 6.4f * (0.2f + randf());
+        coin->m_vel.z = 6.4f * (randf() - 0.5f);
+        coin->m_spin = 0.2f * (randf() - 0.5f);
+        coin->m_frameSpeed = 0.033333335f + 0.13333334f * randf();
+        coin->m_scale = scale;
+    }
+}
+
+// HYPOTHESIS: the two levels (the coin pool and its owner); with them both calls give the original's registers and stack slots.
+static inline void crollSpawnCoins(SoraCharacterRoll::ResultInfo* result, const nw4r::math::VEC3& pos, int count, float scale) {
+    crollSpawn(&result->m_coinPool, pos, count, scale);
 }
 
 // Moves a panel along with the roll, places its picture and its name, and reacts to a shot.
@@ -966,27 +1016,7 @@ void SoraCharacterRoll::MovePanel::update(float deltaFrame, const nw4r::math::VE
         case Flag_Hit: {
             // the picture was hit: it shakes and flashes, and the name dims
             m_flags &= ~(Flag_HitPicture | Flag_HitText);
-            nw4r::math::VEC3 axis;
-            nw4r::math::VEC3 forward;
-            nw4r::math::VEC3 local;
-            float speed = 0.2f;
-            float hitY = m_hitLocal.y;
-            float hitX = 1.2f * m_hitLocal.x;
-            local.x = hitX;
-            local.y = hitY;
-            local.z = 0.0f;
-            forward.x = 0.0f;
-            forward.y = 0.0f;
-            forward.z = -1.0f;
-            if (nw4r::math::VEC3LenSq(&local) < 0.000001f) {
-                local.x = 1.0f;
-            }
-            PSVECCrossProduct(local, forward, axis);
-            PSVECNormalize(axis, axis);
-            m_shakeAxis = axis;
-            m_shakeAngle = m_shakeAnglePrev = 0.0f;
-            m_shakeSpeed = speed;
-            m_flags |= Flag_Shake;
+            crollShakePanel(this, 0.2f);
             m_text->m_color = 0x404040FF;
             m_flags |= Flag_FlashPicture;
             float scale = 1.2f * m_scaleText;
@@ -1004,27 +1034,7 @@ void SoraCharacterRoll::MovePanel::update(float deltaFrame, const nw4r::math::VE
             g_sndSystem->playSE(static_cast<SndID>(0x1FC5), -1, 0, 0, -1);
             result->m_hits += 1;
             result->m_score += 2;
-            float coinScale = 1.2f * m_scaleText;
-            int i = 0;
-            ResultInfo::CoinPool* pool = &result->m_coinPool;
-            // MATCH-ONLY: the spawn code is written out here and below; the original most likely has one inline for both.
-            for (; i < 2; i++) {
-                ResultInfo::Coin* coin = pool->allocCoin();
-                if (coin == NULL) {
-                    break;
-                }
-                coin->m_age = 0.0f;
-                coin->m_life = 60.0f + 120.0f * randf();
-                coin->m_pos = hitPos.m_pos + nw4r::math::VEC3(4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f));
-                coin->m_angle = 3.1415927f * randf();
-                coin->m_frame = randf();
-                coin->m_vel.x = 6.4f * (randf() - 0.5f);
-                coin->m_vel.y = 6.4f * (0.2f + randf());
-                coin->m_vel.z = 6.4f * (randf() - 0.5f);
-                coin->m_spin = 0.2f * (randf() - 0.5f);
-                coin->m_frameSpeed = 0.033333335f + 0.13333334f * randf();
-                coin->m_scale = coinScale;
-            }
+            crollSpawnCoins(result, hitPos.m_pos, 2, 1.2f * m_scaleText);
             break;
         }
         case Flag_HitName: {
@@ -1048,27 +1058,7 @@ void SoraCharacterRoll::MovePanel::update(float deltaFrame, const nw4r::math::VE
             g_sndSystem->playSE(static_cast<SndID>(0x1FC5), -1, 0, 0, -1);
             result->m_hits += 1;
             result->m_score += 1;
-            float coinScale = m_scaleText;
-            int i = 0;
-            ResultInfo::CoinPool* pool = &result->m_coinPool;
-            // MATCH-ONLY: a loop that runs once (the count of the shared spawn code is 1 here)
-            for (; i < 1; i++) {
-                ResultInfo::Coin* coin = pool->allocCoin();
-                if (coin == NULL) {
-                    break;
-                }
-                coin->m_age = 0.0f;
-                coin->m_life = 60.0f + 120.0f * randf();
-                coin->m_pos = hitPos.m_pos + nw4r::math::VEC3(4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f), 4.0f * (randf() - 0.5f));
-                coin->m_angle = 3.1415927f * randf();
-                coin->m_frame = randf();
-                coin->m_vel.x = 6.4f * (randf() - 0.5f);
-                coin->m_vel.y = 6.4f * (0.2f + randf());
-                coin->m_vel.z = 6.4f * (randf() - 0.5f);
-                coin->m_spin = 0.2f * (randf() - 0.5f);
-                coin->m_frameSpeed = 0.033333335f + 0.13333334f * randf();
-                coin->m_scale = coinScale;
-            }
+            crollSpawnCoins(result, hitPos.m_pos, 1, m_scaleText);
             break;
         }
         }
@@ -1107,31 +1097,13 @@ void SoraCharacterRoll::TargetCursor::onTarget(bool isOnTarget) {
 
 // HYPOTHESIS: the three inline helpers below (names are placeholders); with them every stack slot of update matches.
 // The way along the ray through the cursor.
-inline nw4r::math::VEC3 SoraCharacterRoll::TargetCursor::getOffset(float distance) const {
-    nw4r::math::VEC3 offset;
-    offset = m_direction * distance;
+inline Vec3f SoraCharacterRoll::TargetCursor::getOffset(float distance) const {
+    nw4r::math::VEC3 scaled = m_direction * distance;
+    Vec3f offset;
+    offset.m_x = scaled.x;
+    offset.m_y = scaled.y;
+    offset.m_z = scaled.z;
     return offset;
-}
-
-// The cursor model hangs 100 units in front of the camera, along the ray through the cursor.
-inline void SoraCharacterRoll::TargetCursor::updateCursorMatrix() {
-    gfCamera* camera = gfCameraManager::getManager()->getCamera(0);
-    nw4r::math::VEC3 pos;
-    pos.x = camera->m_centerPos.m_x;
-    pos.y = camera->m_centerPos.m_y;
-    pos.z = camera->m_centerPos.m_z;
-    nw4r::math::VEC3 target = pos + getOffset(100.0f);
-    nw4r::math::QUAT quat;
-    getScreenQuat(quat);
-    Mtx rotation;
-    PSMTXQuat(rotation, reinterpret_cast<const Quaternion*>(&quat));
-    Mtx scale;
-    nw4r::math::VEC3 size(0.5f, 0.5f, 0.5f);
-    PSMTXIdentity(scale);
-    PSMTXScaleApply(scale, scale, size.x, size.y, size.z);
-    PSMTXConcat(rotation, scale, rotation);
-    PSMTXTransApply(rotation, rotation, target.x, target.y, target.z);
-    m_cursor->setMatrix(reinterpret_cast<Matrix*>(rotation), true);
 }
 
 // A beam goes from a corner at the bottom of the screen to the place the cursor aims at.
@@ -1171,6 +1143,44 @@ inline void SoraCharacterRoll::TargetCursor::updateBeamMatrix() {
             PSMTXTransApply(rotation, rotation, source.m_pos.x, source.m_pos.y, source.m_pos.z);
             (&m_beamL)[i]->setMatrix(reinterpret_cast<Matrix*>(rotation), true);
         }
+    }
+}
+
+// HYPOTHESIS: one inline helper (the name is a placeholder) chooses the motion of the cursor and places the model.
+// The motions: 0 = idle, 1 / 2 = on a target (aim, then loop), 3 / 4 = a button is held (close, then loop).
+inline void SoraCharacterRoll::TargetCursor::updateMotion() {
+    if ((m_flags & Flag_Charge) != 0) {
+        if (m_motion < 3) {
+            playMotion(3, false);
+        } else if (m_motion == 3 && m_cursor != NULL && m_cursor->isEndEntity()) {
+            playMotion(4, true);
+        }
+    } else if ((m_flags & Flag_OnTarget) != 0) {
+        if (m_motion < 1 || m_motion > 2) {
+            playMotion(1, false);
+        } else if (m_motion == 1 && m_cursor != NULL && m_cursor->isEndEntity()) {
+            playMotion(2, true);
+        }
+    } else {
+        playMotion(0, true);
+    }
+
+    if ((m_flags & Flag_Motion) != 0) {
+        // the cursor model hangs 100 units in front of the camera, along the ray through the cursor
+        gfCamera* camera = gfCameraManager::getManager()->getCamera(0);
+        Vec3f pos(camera->m_centerPos.m_x, camera->m_centerPos.m_y, camera->m_centerPos.m_z);
+        Vec3f target = pos + getOffset(100.0f);
+        nw4r::math::QUAT quat;
+        getScreenQuat(quat);
+        Mtx rotation;
+        PSMTXQuat(rotation, reinterpret_cast<const Quaternion*>(&quat));
+        Mtx scale;
+        nw4r::math::VEC3 size(0.5f, 0.5f, 0.5f);
+        PSMTXIdentity(scale);
+        PSMTXScaleApply(scale, scale, size.x, size.y, size.z);
+        PSMTXConcat(rotation, scale, rotation);
+        PSMTXTransApply(rotation, rotation, target.m_x, target.m_y, target.m_z);
+        m_cursor->setMatrix(reinterpret_cast<Matrix*>(rotation), true);
     }
 }
 
@@ -1227,8 +1237,7 @@ void SoraCharacterRoll::TargetCursor::update(float deltaFrame, gfPadStatus& pad)
     // Shooting: a button that is pressed shoots when the cursor has rested for a moment; a button that is held down shoots
     // again after a while.
     m_flags &= ~(Flag_Shoot | Flag_Charge);
-    float charge = m_charge + deltaFrame;
-    m_charge = nw4r::math::FSelect(100.0f - charge, charge, 100.0f);
+    m_charge = nw4r::math::FSelect(100.0f - (m_charge + deltaFrame), m_charge + deltaFrame, 100.0f);
     if (m_charge >= 3.0f && (pad.m_buttonsPressedThisFrame.bits & CROLL_SHOOT_MASK) != 0) {
         m_flags |= Flag_Shoot;
         m_charge = 0.0f;
@@ -1240,26 +1249,7 @@ void SoraCharacterRoll::TargetCursor::update(float deltaFrame, gfPadStatus& pad)
         m_flags |= Flag_Charge;
     }
 
-    // The motion of the cursor: 0 = idle, 1 / 2 = on a target (aim, then loop), 3 / 4 = a button is held (close, then loop).
-    if ((m_flags & Flag_Charge) != 0) {
-        if (m_motion < 3) {
-            playMotion(3, false);
-        } else if (m_motion == 3 && m_cursor != NULL && m_cursor->isEndEntity()) {
-            playMotion(4, true);
-        }
-    } else if ((m_flags & Flag_OnTarget) != 0) {
-        if (m_motion < 1 || m_motion > 2) {
-            playMotion(1, false);
-        } else if (m_motion == 1 && m_cursor != NULL && m_cursor->isEndEntity()) {
-            playMotion(2, true);
-        }
-    } else {
-        playMotion(0, true);
-    }
-
-    if ((m_flags & Flag_Motion) != 0) {
-        updateCursorMatrix();
-    }
+    updateMotion();
 
     // The two beams shoot one after the other.
     if ((m_flags & Flag_Shoot) != 0) {
@@ -1661,8 +1651,13 @@ SoraCharacterRoll::HitCheckLine::HitCheckLine(const gfCamera* camera, const nw4r
 
 // ----- the hit test and the drawing of the panels -----
 
+// HYPOTHESIS: MSL shape: fabs(float) goes through an inline that returns a double.
+static inline double crollFabs(double value) {
+    return __fabs(value);
+}
+
 static inline float crollAbs(float value) {
-    return static_cast<float>(fabs(value));
+    return crollFabs(value);
 }
 
 // Casts the ray through the plane of a panel (the panel is a rectangle of `width` x `height` around its place). The panel
@@ -1710,10 +1705,11 @@ static inline void crollDrawSheetQuad(int width, u16 height, int cell, u32 color
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
     int row = cell / 16;
     int col = cell % 16;
+    // MATCH-ONLY: the order of the four edges, and the bottom one counted from the top one.
     int s0 = col * 0x400;
-    int s1 = col * 0x400 + 0x400;
     int t0 = row * 0x400;
-    int t1 = row * 0x400 + 0x400;
+    int t1 = t0 + 0x400;
+    int s1 = col * 0x400 + 0x400;
     GXPosition3s16(-(width >> 1), height >> 1, 0);
     GXColor1u32(color);
     GXTexCoord2u16(s0, t0);
@@ -1745,17 +1741,8 @@ static inline void crollDrawQuad(int width, u16 height, u32 color) {
     GXTexCoord2u16(0, 0x4000);
 }
 
-static inline void crollDrawPicture(const SoraCharacterRoll::CharacterPanel* picture, u32 color) {
-    if (picture->m_kind == 4) {
-        crollDrawSheetQuad(picture->m_width, picture->m_height, picture->m_index % 256, color);
-    } else {
-        crollDrawQuad(picture->m_width, picture->m_height, color);
-    }
-}
-
-// Draws the picture of a panel; the texture is loaded in the first pass only. A ghost is nearly transparent.
-static inline void crollDrawPanel(SoraCharacterRoll::MovePanel* panel, int pass, bool isGhost) {
-    SoraCharacterRoll::CharacterPanel* picture = panel->m_picture;
+// Draws a picture; its texture is loaded in the first pass only. A ghost is nearly transparent.
+static inline void crollDrawPicture(SoraCharacterRoll::CharacterPanel* picture, int pass, bool isGhost) {
     if (picture->m_hasTex != 0) {
         if (pass == 0) {
             if (picture->m_hasTlut != 0) {
@@ -1763,7 +1750,12 @@ static inline void crollDrawPanel(SoraCharacterRoll::MovePanel* panel, int pass,
             }
             GXLoadTexObj(&picture->m_texObj, GX_TEXMAP0);
         }
-        crollDrawPicture(picture, isGhost ? (picture->m_color & 0xFFFFFF00) | 0x20 : picture->m_color);
+        u32 color = isGhost ? (picture->m_color & 0xFFFFFF00) | 0x20 : picture->m_color;
+        if (picture->m_kind == 4) {
+            crollDrawSheetQuad(picture->m_width, picture->m_height, picture->m_index % 256, color);
+        } else {
+            crollDrawQuad(picture->m_width, picture->m_height, color);
+        }
     }
 }
 
@@ -1846,12 +1838,11 @@ static inline bool crollCheckHit(SoraCharacterRoll::MovePanel* panel, const Sora
     if ((panel->m_flags & (MovePanel::Flag_HitPicture | MovePanel::Flag_HitText)) == 0) {
         isHit = false;
     } else {
-        bool hasPicture = (panel->m_flags & MovePanel::Flag_HitPicture) != 0;
         isHit = false;
         panel->m_flags &= ~(MovePanel::Flag_Hit | MovePanel::Flag_HitName);
         float along;
         nw4r::math::VEC2 local;
-        if (hasPicture) {
+        if ((panel->m_flags & MovePanel::Flag_HitPicture) != 0) {
             if (crollHitPanel(panel->m_mtxPicture, line, 8.0f + static_cast<float>(panel->m_picture->m_width),
                               8.0f + static_cast<float>(panel->m_picture->m_height), &along, &local)) {
                 isHit = true;
@@ -1886,7 +1877,6 @@ void SoraCharacterRoll::MovePanel::setGXPanel(HitCheckLine& line) {
         if (m_pos.y > 120.0f || m_pos.y < -120.0f) {
             return;
         }
-        int pass;
         bool isShaking = false;
         if ((m_flags & Flag_Shake) != 0 && m_shakeAngle != m_shakeAnglePrev) {
             isShaking = true;
@@ -1896,7 +1886,7 @@ void SoraCharacterRoll::MovePanel::setGXPanel(HitCheckLine& line) {
         if (!isShaking) {
             GXLoadPosMtxImm(world, GX_PNMTX0);
             GXSetCurrentMtx(GX_PNMTX0);
-            crollDrawPanel(this, 0, false);
+            crollDrawPicture(m_picture, 0, false);
         } else {
             // A hit picture shakes: it is drawn 32 times between the last and the current angle, and flashes.
             float flash0 = 0.0f;
@@ -1917,7 +1907,7 @@ void SoraCharacterRoll::MovePanel::setGXPanel(HitCheckLine& line) {
             GXSetZMode(1, GX_LEQUAL, 0);
             float angle = m_shakeAngle;
             float angleStep = 0.0625f * (m_shakeAnglePrev - angle);
-            for (pass = 0; pass < 32; pass++) {
+            for (int pass = 0; pass < 32; pass++) {
                 if (pass == 31) {
                     GXSetZMode(1, GX_LEQUAL, 1);
                     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_ONE, GX_LO_SET);
@@ -1935,13 +1925,19 @@ void SoraCharacterRoll::MovePanel::setGXPanel(HitCheckLine& line) {
                 if (pass == 0) {
                     GXSetCurrentMtx(GX_PNMTX0);
                 }
-                crollDrawPanel(this, pass, true);
+                crollDrawPicture(m_picture, pass, true);
                 angle += angleStep;
                 flash0 += flashStep;
             }
             GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
         }
     }
+}
+
+// The frame of the sprite sheet for the place in the animation (only the fraction counts). HYPOTHESIS: an inline helper.
+static inline int crollCoinFrame(float frame) {
+    float whole = floor(frame);
+    return static_cast<int>(120.0f * (frame - whole));
 }
 
 // Draws the coins as sprites that face the camera.
@@ -1992,9 +1988,7 @@ inline void SoraCharacterRoll::ResultInfo::CoinPool::drawCoin(GXTexObj* tex, GXT
                     GXLoadPosMtxImm(spin, GX_PNMTX0);
                     GXSetCurrentMtx(GX_PNMTX0);
                     // one of the 12 x 10 frames of the sprite sheet
-                    float frame = coin->m_frame;
-                    float whole = floor(frame);
-                    int frameNo = static_cast<int>(120.0f * (frame - whole));
+                    int frameNo = crollCoinFrame(coin->m_frame);
                     int bottom, t, right, s;
                     s = (frameNo % 12) * 0x500;
                     t = (frameNo / 12) * 0x500;
@@ -2121,6 +2115,34 @@ bool stCharacterRoll::getResTexName(char* dest, int kind, int index) {
 // player has unlocked the fighter / assist trophy / trophy. Returns how many entries there are.
 // HYPOTHESIS: the unlock test is an inline function; with the switch written in place in both loops the two jump
 // table addresses of the second loop are hoisted in the wrong order.
+static inline bool isAssistShown(int index, u32* assistFlags) {
+    if (static_cast<u32>(index) >= 0x1C) {
+        return false;
+    }
+    bool enabled = true;
+    switch (static_cast<u32>(index)) {
+    case 0x17:
+        enabled = assistFlags[0] & 1;
+        break;
+    case 0x18:
+        enabled = (assistFlags[0] >> 1) & 1;
+        break;
+    case 0x12:
+        enabled = (assistFlags[0] >> 2) & 1;
+        break;
+    case 0x15:
+        enabled = (assistFlags[0] >> 3) & 1;
+        break;
+    case 0x16:
+        enabled = (assistFlags[0] >> 4) & 1;
+        break;
+    case 0x1B:
+        enabled = (assistFlags[0] >> 5) & 1;
+        break;
+    }
+    return enabled;
+}
+
 static inline bool isFighterShown(int index, u32* charaFlags) {
     bool enabled = true;
     switch (static_cast<u32>(index)) {
@@ -2198,31 +2220,7 @@ int stCharacterRoll::initResTexFlags() {
                         break;
                     case 1:
                         // the assist trophies the player has unlocked
-                        if (static_cast<u32>(index) >= 0x1C) {
-                            enabled = false;
-                        } else {
-                            enabled = true;
-                            switch (static_cast<u32>(index)) {
-                            case 0x17:
-                                enabled = assistFlags[0] & 1;
-                                break;
-                            case 0x18:
-                                enabled = (assistFlags[0] >> 1) & 1;
-                                break;
-                            case 0x12:
-                                enabled = (assistFlags[0] >> 2) & 1;
-                                break;
-                            case 0x15:
-                                enabled = (assistFlags[0] >> 3) & 1;
-                                break;
-                            case 0x16:
-                                enabled = (assistFlags[0] >> 4) & 1;
-                                break;
-                            case 0x1B:
-                                enabled = (assistFlags[0] >> 5) & 1;
-                                break;
-                            }
-                        }
+                        enabled = isAssistShown(index, assistFlags);
                         break;
                     case 4:
                         // the trophies the player owns
@@ -2258,31 +2256,7 @@ int stCharacterRoll::initResTexFlags() {
                                 break;
                             case 1:
                                 // the assist trophies the player has unlocked
-                                if (static_cast<u32>(nextIndex) >= 0x1C) {
-                                    enabled = false;
-                                } else {
-                                    enabled = true;
-                                    switch (static_cast<u32>(nextIndex)) {
-                                    case 0x17:
-                                        enabled = assistFlags[0] & 1;
-                                        break;
-                                    case 0x18:
-                                        enabled = (assistFlags[0] >> 1) & 1;
-                                        break;
-                                    case 0x12:
-                                        enabled = (assistFlags[0] >> 2) & 1;
-                                        break;
-                                    case 0x15:
-                                        enabled = (assistFlags[0] >> 3) & 1;
-                                        break;
-                                    case 0x16:
-                                        enabled = (assistFlags[0] >> 4) & 1;
-                                        break;
-                                    case 0x1B:
-                                        enabled = (assistFlags[0] >> 5) & 1;
-                                        break;
-                                    }
-                                }
+                                enabled = isAssistShown(nextIndex, assistFlags);
                                 break;
                             case 4:
                                 // the trophies the player owns

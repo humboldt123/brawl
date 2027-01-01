@@ -3,7 +3,7 @@
 #define MT_VEC3F_ADD_FRESH_REGS
 #define MT_VEC3F_ADD_FRESH_REGS_LEFT_FIRST
 #define MT_VEC3F_SUB_FRESH_REGS
-#define MT_VEC3F_SCALE_FRESH_REGS 2
+#define MT_VEC3F_SCALE_FRESH_REGS
 #define MT_VEC3F_LENGTH_SQ_PLAIN
 #include <cm/cm_camera_controller.h>
 #include <cm/cm_controller_ai.h>
@@ -232,7 +232,10 @@ static inline bool getResultTarget(int playerNo, cmSubject** outSubject, Vec3f* 
 
 // Brings an angle back into the range from -PI to PI.
 static inline float normalizeAngle(float angle) {
-    if ((float)fabs(angle) > 3.1415927f) {
+    // BYTES: fabs works on a double and its result is narrowed afterwards.
+    double absolute = fabs(angle);
+    float size = absolute;
+    if (size > 3.1415927f) {
         int count = angle / 3.1415927f;
         if (angle < 0.0f) {
             count--;
@@ -409,7 +412,9 @@ void cmDemoController::updateResult(float frame, float frames, float deltaFrame)
         currentEye = camera->m_centerPos;
         Vec3f currentAt;
         currentAt = camera->m_targetPos;
-        fov = camera->unkD0 + rate * (fov - camera->unkD0);
+        // MATCH-ONLY: the current value is read into a local.
+        float currentFov = camera->unkD0;
+        fov = currentFov + rate * (fov - currentFov);
         at = currentAt + (at - currentAt) * rate;
         eye = currentEye + (eye - currentEye) * rate;
         offset = offset * (1.0f - rate);
@@ -487,8 +492,11 @@ void cmDemoController::update(float deltaFrame) {
         Vec3f eye;
         Vec3f at;
         calcCameraPos(&eye, &at, &m_screenRange, &m_framedPosition, &m_framedRange, &m_rotation, fov, aspect);
-        float newFov = camera->unkD0 + 0.1f * deltaFrame * (fov - camera->unkD0);
+        // MATCH-ONLY: both rates and the current value are locals, in this order.
+        float fovRate = 0.1f * deltaFrame;
+        float currentFov = camera->unkD0;
         float rate = 0.15f * deltaFrame;
+        float newFov = currentFov + fovRate * (fov - currentFov);
         Vec3f currentEye;
         currentEye = camera->m_centerPos;
         Vec3f currentAt;
@@ -500,9 +508,8 @@ void cmDemoController::update(float deltaFrame) {
         Vec3f rotOffset(0.0f, 0.0f, 0.0f);
         if (m_frame + deltaFrame < 10.0f) {
             float blend = deltaFrame / (10.0f - m_frame);
+            addInPlace(&offset, camera->m_0x9C * (1.0f - blend));
             rotOffset = camera->m_rotationOffset;
-            float remain = 1.0f - blend;
-            addInPlace(&offset, camera->m_0x9C * remain);
             rotOffset.m_x = normalizeAngle(rotOffset.m_x);
             rotOffset.m_y = normalizeAngle(rotOffset.m_y);
             rotOffset = rotOffset * (1.0f - blend);
@@ -547,7 +554,7 @@ Vec3f cmDemoController::calcQuakeOffset(float fov, float widthScale, float dista
     }
     Vec2f shake = cmQuakeShake(quake);
     float t = distance * (float)tan(0.5f * fov);
-    float unitX = t / 320.0f;
+    float unitX = t / 320.0f * widthScale;
     float unitY = t / 240.0f;
-    return Vec3f(strength * (shake.m_x * (unitX * widthScale)), strength * (shake.m_y * unitY), 0.0f);
+    return Vec3f(strength * (shake.m_x * unitX), strength * (shake.m_y * unitY), 0.0f);
 }

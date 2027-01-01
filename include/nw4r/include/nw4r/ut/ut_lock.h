@@ -30,13 +30,7 @@ inline void Unlock(OSMutex& rMutex) {
 template <typename T> class AutoLock : private NonCopyable {
 public:
     explicit AutoLock(T& rLockObj) : mLockObj(rLockObj) {
-#ifdef NW4R_AUTO_LOCK_PARAMETER
-        // Locks the parameter, not the member (sndHeapSys::sndHeapSys). HYPOTHESIS: the same everywhere: of the 20 units that
-        // use this class no other function changes with it.
         Lock(rLockObj);
-#else
-        Lock(mLockObj);
-#endif
     }
     ~AutoLock() {
         Unlock(mLockObj);

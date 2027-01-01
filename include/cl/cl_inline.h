@@ -21,7 +21,8 @@ static inline float clLengthSq(const Vec3f& v) {
 // Vec3f::length() inlined (the original inlines it here)
 static inline float clLength(const Vec3f& v) {
     float lengthSq = clLengthSq(v);
-    if (static_cast<float>(fabs(lengthSq)) <= 1.17549435e-38f) {
+    float size = fabs(lengthSq);
+    if (size <= 1.17549435e-38f) {
         return 0.0f;
     }
     return lengthSq * rsqrtf(lengthSq);

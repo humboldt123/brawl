@@ -2,6 +2,8 @@
 
 #include <havok/hkBase.h>
 
+struct hk3dAngularMotorSolverInfo;
+
 // Chain solver info: the first word is set by the constructor, the rest through hkPadSpu setters.
 // HYPOTHESIS: the field names after 0x00 (from how solvePoweredChain fills them).
 struct hkChainSolverInfo {
@@ -14,7 +16,7 @@ struct hkChainSolverInfo {
     void* m_accumulatorOffsets; // 0x18
     void* m_accumulators;      // 0x1C
     void* m_matrices;          // 0x20
-    void* m_childStatus;       // 0x24
+    hk3dAngularMotorSolverInfo* m_childStatus; // 0x24
     void* m_tempBuffer;        // 0x28
     void* m_velocityBuffer;    // 0x2C
 

@@ -331,6 +331,38 @@ void hkBvTreeAgent::processCollision(const hkCdBody& bodyA, const hkCdBody& body
     HK_TIMER_END_LIST();
 }
 
+// Grows the query box by the tolerance and then against the motion (twice the path of this step, at most 0.4 of the
+// box), so that the cached box stays valid for the next steps. HYPOTHESIS: an inline of its own, and its name.
+// BYTES: the two factors and the scaled path take the register numbers of an inlined function's locals.
+static inline void hkBvTreeAgent_expandAabb(hkAabb& aabb, const hkVector4& linearTimInfo, const hkVector4& extent,
+                                            const hkProcessCollisionInput& input) {
+    // BYTES: declaration order from the stack slots.
+    hkVector4 negLimit;
+    hkVector4 limit;
+    hkVector4 growMax;
+    hkVector4 growMin;
+    hkVector4 tolerance;
+    hkVector4 pathMax;
+    hkVector4 pathMin;
+    hkVector4 zero;
+    zero.setZero4();
+    pathMin.setMin4(zero, linearTimInfo);
+    pathMax.setMax4(zero, linearTimInfo);
+    tolerance.setAll(0.5f * input.unk8);
+    aabb.m_min.sub4(tolerance);
+    aabb.m_max.add4(tolerance);
+    hkReal backwardScale = -2.0f;
+    hkReal maxFraction = 0.4f;
+    growMin.setMul4(backwardScale, pathMax);
+    growMax.setMul4(backwardScale, pathMin);
+    limit.setMul4(maxFraction, extent);
+    growMax.setMin4(growMax, limit);
+    negLimit.setNeg4(limit);
+    growMin.setMax4(growMin, negLimit);
+    aabb.m_min.add4(growMin);
+    aabb.m_max.add4(growMax);
+}
+
 // A's aabb in B's space for this step. With the swept form (unk28->unk10) it is A's aabb grown by A's rotation over the
 // step, clipped to the sphere around A's end center that bounds it, and then grown by A's linear motion relative to B
 // (timInfo turned into B's space, plus the motion B's rotation gives A's center). With a cached aabb the query is

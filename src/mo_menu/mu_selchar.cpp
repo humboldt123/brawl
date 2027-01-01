@@ -2003,16 +2003,23 @@ void muSelCharTask::selectingMain() {
 }
 
 // The lists that the hand of an area works on.
-void muSelCharTask::handModeProc(int areaIdx) {
-    int controllerNo;
-    muSelCharPlayerArea* area;
-    muSelCharPlayerArea* handArea = m_selCharPlayerAreas[areaIdx];
-    controllerNo = handArea->m_controllerNo;
-    muSelCharHand* hand = handArea->m_selCharHand;
+// HYPOTHESIS: the body is an inline helper, called once.
+// MATCH-ONLY: the order of the locals; area first is the area of the hand, then the area of the name list.
+static inline void handModeMain(muSelCharTask* task, int areaIdx, muSelCharPlayerArea*& area) {
+    muSelCharPlayerArea* entryArea;
+    int index;
+    muSelCharPlayerArea* entryOther;
+    int entryName;
+    int newEntryName;
+    muSelCharPlayerArea* other;
+    int newName;
+    int name;
+    int controllerNo = area->m_controllerNo;
+    muSelCharHand* hand = area->m_selCharHand;
     if (controllerNo >= 0) {
         gfPadStatus pad;
         g_gfPadSystem->getSysPadStatus(controllerNo, &pad);
-        const muMenuController* controller = &handArea->m_menuController;
+        const muMenuController* controller = &area->m_menuController;
         int arg;
         int* argPtr = &arg;
         if (argPtr != nullptr) {
@@ -2020,27 +2027,27 @@ void muSelCharTask::handModeProc(int areaIdx) {
         }
         switch (hand->m_mode) {
         case 5:
-            if (m_selCharPlayerAreas[arg]->handiListMain(&pad, controller)) {
+            if (task->m_selCharPlayerAreas[arg]->handiListMain(&pad, controller)) {
                 hand->setMode(0, 0);
             }
             break;
         case 6:
-            if (m_selCharPlayerAreas[arg]->cpLevelListMain(&pad, controller)) {
+            if (task->m_selCharPlayerAreas[arg]->cpLevelListMain(&pad, controller)) {
                 hand->setMode(0, 0);
             }
             break;
         case 7: {
-            area = m_selCharPlayerAreas[arg];
-            int name = area->m_nameId;
+            area = task->m_selCharPlayerAreas[arg];
+            name = area->m_nameId;
             int result = area->nameListMain(&pad, controller);
             if (result == 1) {
                 hand->setMode(0, 0);
-                if (isSelCharTypeIn(getSelCharType(), 0, 4)) {
-                    int newName = area->m_nameId;
+                if (muSelCharTask::isSelCharTypeIn(task->getSelCharType(), 0, 4)) {
+                    newName = area->m_nameId;
                     if (name != newName) {
-                        for (int i = 0; i < m_numPlayerAreas; i++) {
+                        for (int i = 0; i < task->m_numPlayerAreas; i++) {
                             if (i != areaIdx) {
-                                muSelCharPlayerArea* other = m_selCharPlayerAreas[i];
+                                other = task->m_selCharPlayerAreas[i];
                                 bool isNameList;
                                 if (other->m_chrList.m_isOpen != 0 && other->m_chrList.m_kind == 0) {
                                     isNameList = true;
@@ -2061,36 +2068,36 @@ void muSelCharTask::handModeProc(int areaIdx) {
                 }
             }
             if (result == 2) {
-                m_selCharPlayerAreas[arg]->openNameEntry();
+                task->m_selCharPlayerAreas[arg]->openNameEntry();
                 hand->setMode(8, arg);
                 g_sndSystem->playSE((SndID)5, -1, 0, 0, -1);
             }
             break;
         }
         case 8: {
-            area = m_selCharPlayerAreas[arg];
-            int name = area->m_nameId;
-            if (area->nameEntryMain(controllerNo, &pad, controller)) {
+            entryArea = task->m_selCharPlayerAreas[arg];
+            entryName = entryArea->m_nameId;
+            if (entryArea->nameEntryMain(controllerNo, &pad, controller)) {
                 g_sndSystem->playSE((SndID)6, -1, 0, 0, -1);
                 hand->setMode(0, 0);
-                if (isSelCharTypeIn(getSelCharType(), 0, 4)) {
-                    int newName = area->m_nameId;
-                    if (name != newName) {
-                        for (int i = 0; i < m_numPlayerAreas; i++) {
-                            if (i != areaIdx) {
-                                muSelCharPlayerArea* other = m_selCharPlayerAreas[i];
+                if (muSelCharTask::isSelCharTypeIn(task->getSelCharType(), 0, 4)) {
+                    newEntryName = entryArea->m_nameId;
+                    if (entryName != newEntryName) {
+                        for (index = 0; index < task->m_numPlayerAreas; index++) {
+                            if (index != areaIdx) {
+                                entryOther = task->m_selCharPlayerAreas[index];
                                 bool isNameList;
-                                if (other->m_chrList.m_isOpen != 0 && other->m_chrList.m_kind == 0) {
+                                if (entryOther->m_chrList.m_isOpen != 0 && entryOther->m_chrList.m_kind == 0) {
                                     isNameList = true;
                                 } else {
                                     isNameList = false;
                                 }
                                 if (isNameList) {
-                                    if (name >= 0) {
-                                        other->delDisableNameList(name);
+                                    if (entryName >= 0) {
+                                        entryOther->delDisableNameList(entryName);
                                     }
-                                    if (newName >= 0) {
-                                        other->addDisableNameList(newName);
+                                    if (newEntryName >= 0) {
+                                        entryOther->addDisableNameList(newEntryName);
                                     }
                                 }
                             }
@@ -2102,6 +2109,11 @@ void muSelCharTask::handModeProc(int areaIdx) {
         }
         }
     }
+}
+
+void muSelCharTask::handModeProc(int areaIdx) {
+    muSelCharPlayerArea* area = m_selCharPlayerAreas[areaIdx];
+    handModeMain(this, areaIdx, area);
 }
 
 // What the A button does on the buttons of the whole screen.
@@ -2327,6 +2339,12 @@ void muSelCharTask::buttonProcInAllArea(int areaIdx, gfPadStatus* pad) {
 
 #pragma pop
 
+// MATCH-ONLY: the plain fields of an area and of a coin are read through inline getters; the names are not known.
+static inline muSelCharCoin* getAreaCoin(muSelCharPlayerArea* area) { return area->m_selCharCoin; }
+static inline muSelCharHand* getAreaHand(muSelCharPlayerArea* area) { return area->m_selCharHand; }
+static inline int getAreaColorNo(muSelCharPlayerArea* area) { return area->m_charColorNo; }
+static inline muSelCharHand* getCoinHand(muSelCharCoin* coin) { return coin->m_hand; }
+
 // The names that the other players already use cannot be picked on the area.
 // HYPOTHESIS: an inline helper; the name is not known.
 static inline void addUsedNames(muSelCharTask* task, muSelCharPlayerArea* area, int& arg) {
@@ -2365,13 +2383,13 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             } else {
                 int charKind = area->exchangeCharKindDetail(area->m_charKind);
                 if (charKind != 0x28 && charKind != 0x29) {
-                    muSelCharPlayerArea* pointed = m_selCharPlayerAreas[arg];
+                    muSelCharPlayerArea* pointed = getPlayerArea(arg);
                     pointed->incCharColorNo();
                     pointed->sendSystemCharKind();
                 }
             }
             if (area->m_areaIdx == 0 && getSelCharType() == 4) {
-                int color = area->m_charColorNo;
+                int color = getAreaColorNo(area);
                 muSelCharPlayerArea* first = m_selCharPlayerAreas[0];
                 int charKind = first->exchangeCharKindDetail(first->m_charKind);
                 setStockCharKind(charKind, color);
@@ -2385,7 +2403,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             area->sendSystemCharKind();
             if (getSelCharType() == 4) {
                 muSelCharPlayerArea* first = m_selCharPlayerAreas[0];
-                int color = first->m_charColorNo;
+                int color = getAreaColorNo(first);
                 int charKind = first->exchangeCharKindDetail(first->m_charKind);
                 setStockCharKind(charKind, color);
             }
@@ -2397,7 +2415,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             area->sendSystemCharKind();
             if (getSelCharType() == 4) {
                 muSelCharPlayerArea* first = m_selCharPlayerAreas[0];
-                int color = first->m_charColorNo;
+                int color = getAreaColorNo(first);
                 int charKind = first->exchangeCharKindDetail(first->m_charKind);
                 setStockCharKind(charKind, color);
             }
@@ -2409,7 +2427,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             area->sendSystemCharKind();
             if (getSelCharType() == 4) {
                 muSelCharPlayerArea* first = m_selCharPlayerAreas[0];
-                int color = first->m_charColorNo;
+                int color = getAreaColorNo(first);
                 int charKind = first->exchangeCharKindDetail(first->m_charKind);
                 setStockCharKind(charKind, color);
             }
@@ -2421,7 +2439,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             area->sendSystemCharKind();
             if (getSelCharType() == 4) {
                 muSelCharPlayerArea* first = m_selCharPlayerAreas[0];
-                int color = first->m_charColorNo;
+                int color = getAreaColorNo(first);
                 int charKind = first->exchangeCharKindDetail(first->m_charKind);
                 setStockCharKind(charKind, color);
             }
@@ -2433,7 +2451,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             area->sendSystemCharKind();
             if (getSelCharType() == 4) {
                 muSelCharPlayerArea* first = m_selCharPlayerAreas[0];
-                int color = first->m_charColorNo;
+                int color = getAreaColorNo(first);
                 int charKind = first->exchangeCharKindDetail(first->m_charKind);
                 setStockCharKind(charKind, color);
             }
@@ -2445,7 +2463,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             area->sendSystemCharKind();
             if (getSelCharType() == 4) {
                 muSelCharPlayerArea* first = m_selCharPlayerAreas[0];
-                int color = first->m_charColorNo;
+                int color = getAreaColorNo(first);
                 int charKind = first->exchangeCharKindDetail(first->m_charKind);
                 setStockCharKind(charKind, color);
             }
@@ -2468,7 +2486,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
             switch (newKind) {
             case 2:
                 if (areaIdx != area->m_areaIdx) {
-                    muSelCharCoin* coin = area->m_selCharCoin;
+                    muSelCharCoin* coin = getAreaCoin(area);
                     if (coin->m_hand) {
                         muSelCharHand* oldHand = coin->m_hand;
                         oldHand->m_selCharCoin = nullptr;
@@ -2485,8 +2503,8 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
                 }
                 break;
             case 1: {
-                muSelCharCoin* coin = area->m_selCharCoin;
-                muSelCharHand* areaHand = area->m_selCharHand;
+                muSelCharCoin* coin = getAreaCoin(area);
+                muSelCharHand* areaHand = getAreaHand(area);
                 if (area->m_charKind == 0x28 && !coin->m_hand && !areaHand->m_selCharCoin) {
                     coin->setHand(areaHand);
                     areaHand->m_selCharCoin = coin;
@@ -2501,8 +2519,8 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
                 break;
             }
             case 0: {
-                muSelCharCoin* coin = area->m_selCharCoin;
-                muSelCharHand* coinHand = coin->m_hand;
+                muSelCharCoin* coin = getAreaCoin(area);
+                muSelCharHand* coinHand = getCoinHand(coin);
                 if (coinHand && arg != coinHand->getPlayerNo()) {
                     coin->setHand(nullptr);
                     coinHand->m_selCharCoin = nullptr;
@@ -2579,7 +2597,7 @@ void muSelCharTask::buttonProcInPlayerArea(int areaIdx, gfPadStatus* pad) {
                 g_sndSystem->playSE((SndID)9, -1, 0, 0, -1);
                 area->wifiCPUPlayerEntry();
                 area->setCharKind((MuSelchkind)0x29);
-                muSelCharCoin* coin = area->m_selCharCoin;
+                muSelCharCoin* coin = getAreaCoin(area);
                 if (coin->m_hand) {
                     muSelCharHand* oldHand = coin->m_hand;
                     oldHand->m_selCharCoin = nullptr;
@@ -4332,6 +4350,9 @@ static inline SelVec2 selGetPos(u8* h) {
     return r;
 }
 
+// MATCH-ONLY: the original calls handModeProc here.
+#pragma push
+#pragma dont_inline on
 extern "C" void buttonProc__13muSelCharTaskFi(muSelCharTask* self, s32 slot) {
     gfPadStatus sp48;
     muSelCharScorePair out;
@@ -4547,6 +4568,7 @@ end_lbl:
         buttonProcInPlayerArea__13muSelCharTaskFiP11gfPadStatus(self, slot, &sp48);
     }
 }
+#pragma pop
 }
 
 // TODO: clean up, give variables real names

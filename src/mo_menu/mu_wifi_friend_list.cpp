@@ -404,10 +404,11 @@ static inline bool getFriendMiiTex(gfMii* mii, u8 id, GXTexObj* tex);
 static inline void setFriendMiiTex(muWifiFriendListTask* task, MuObject* obj, u8 id);
 static inline void dispMyIcon(muWifiFriendListTask* task);
 static inline void printFriendCode(muWifiFriendListTask* task, u32 line, u64 code);
-static inline void dispMyProfile(muWifiFriendListTask* task);
+static inline void dispMyText(muWifiFriendListTask* task);
 static inline void dispFriendWnd(muWifiFriendListTask* task);
 static inline void setFriend(muWifiFriendListTask* task, u8 index, u8 id, u64 code, const char* name, int status, u8 icon, u8 roundTripTime, const char* comment, int players);
 static inline u8 getClosedState();
+static inline void putCursor(muWifiFriendListTask* task, MuObject* obj, int cursor);
 static inline void moveGlobalCursorTo(muWifiFriendListTask* task, int pos);
 static inline void updateNumFriend(muWifiFriendListTask* task) {
     task->dispNumFriend();
@@ -1448,7 +1449,18 @@ void muWifiFriendListTask::initDisp() {
     }
     m_obj8C->setFrameMatCol(0.0f);
     m_groups[7]->PushBack(m_obj90->m_sceneModel, "pos00");
-    dispMyProfile(this);
+    // BYTES: the icon part is written out here (same steps as dispMyIcon); only the text part is a helper (its name is a guess).
+    if (m_myIcon != 0xFF) {
+        char name[0x20];
+        sprintf(name, "MenWifiListIcn.%03d", getIconTexNo(this, m_myIcon));
+        MuObject* icon = getObj(18);
+        changeTexByName(icon, "lambert117", name);
+    } else {
+        u64 miiId = m_myMiiId;
+        MuObject* icon = getObj(18);
+        setMiiTex(this, icon, miiId);
+    }
+    dispMyText(this);
     for (int i = 0; i < 4; i++) {
         m_objs[3 + i]->setFrameMatCol(1.0f);
         nw4r::g3d::ScnMdlExpand* const& panel = getGroup(2 + i);
@@ -1588,8 +1600,7 @@ static inline void printFriendCode(muWifiFriendListTask* task, u32 line, u64 cod
     task->m_msg->printf(line, "%04d-%04d-%04d", (u16)(upper / 10000 % 10000), (u16)(upper % 10000), (u16)(code % 10000));
 }
 
-static inline void dispMyProfile(muWifiFriendListTask* task) {
-    dispMyIcon(task);
+static inline void dispMyText(muWifiFriendListTask* task) {
     char text[0x54];
     strcpy(text, task->m_myName);
     task->m_msg->printf(0, text);
@@ -1915,6 +1926,9 @@ extern "C" void baseMain__20muWifiFriendListTaskFv(void* self) {
 
 // MATCH-ONLY: the callers do not inline it.
 #pragma auto_inline off
+// MATCH-ONLY: like the other functions here that place a cursor (initDisp, mainFriendList, mainFromFriendMenu), this one
+// keeps its single-use locals (scroll, step) in registers of their own.
+#pragma opt_propagation off
 void muWifiFriendListTask::friendListScrollMain() {
     float pos = m_scrollPos;
     float diff;
@@ -1926,23 +1940,26 @@ void muWifiFriendListTask::friendListScrollMain() {
         }
     }
     setFriendListScrollPosDirect(pos);
-    if (m_unk24E0 == 1) {
+    int step = m_unk24E0;
+    if (step == 1) {
         int cursor;
         if (m_friendListCursor >= 0 && m_friendListCursor < 3 && !m_isScrollBar) {
             cursor = m_friendListCursor + 2;
-            if (m_friendListScroll > pos) {
+            int scroll = m_friendListScroll;
+            if (scroll > pos) {
                 cursor++;
             }
             m_obj88->setFrameVisible(0.0f);
         } else {
             cursor = 7;
         }
-        dispCursor(cursor);
+        putCursor(this, m_obj94, cursor);
         if (m_isScrollBar) {
             m_obj88->setFrameVisible(1.0f);
         }
     }
 }
+#pragma opt_propagation reset
 #pragma auto_inline reset
 
 const muWifiFriendListTask::Step muWifiFriendListTask::s_steps[34] = {
@@ -1987,14 +2004,25 @@ const muWifiFriendListTask::Cursor muWifiFriendListTask::s_cursors[8] = {
     {1, "pos03", 4}, {1, "pos04", 4}, {1, "pos00", 5}, {0, NULL, 0},
 };
 
-static inline void moveGlobalCursorTo(muWifiFriendListTask* task, int pos) {
+// HYPOTHESIS: putting a cursor object to its place is one inline of its own (the name is a guess).
+static inline void putCursor(muWifiFriendListTask* task, MuObject* obj, int cursor) {
     // MATCH-ONLY: the struct around the pointer gives it the register of the original.
     struct {
         const muWifiFriendListTask::Cursor* cur;
     } loop;
+    int i;
+    for (i = 0, loop.cur = muWifiFriendListTask::s_cursors; i < 8; i++, loop.cur++) {
+        task->m_groups[loop.cur->m_group]->Remove(obj->m_sceneModel);
+    }
+    if (cursor != 7) {
+        task->m_groups[muWifiFriendListTask::s_cursors[cursor].m_group]->PushBack(obj->m_sceneModel, muWifiFriendListTask::s_cursors[cursor].m_node);
+        obj->setFrameNode((float)muWifiFriendListTask::s_cursors[cursor].m_frame);
+    }
+}
+
+static inline void moveGlobalCursorTo(muWifiFriendListTask* task, int pos) {
     MuObject* obj;
     int cursor;
-    int i;
     switch (pos) {
     case 0:
         cursor = 0;
@@ -2007,13 +2035,7 @@ static inline void moveGlobalCursorTo(muWifiFriendListTask* task, int pos) {
         break;
     }
     obj = task->m_obj94;
-    for (i = 0, loop.cur = muWifiFriendListTask::s_cursors; i < 8; i++, loop.cur++) {
-        task->m_groups[loop.cur->m_group]->Remove(obj->m_sceneModel);
-    }
-    if (cursor != 7) {
-        task->m_groups[muWifiFriendListTask::s_cursors[cursor].m_group]->PushBack(obj->m_sceneModel, muWifiFriendListTask::s_cursors[cursor].m_node);
-        obj->setFrameNode((float)muWifiFriendListTask::s_cursors[cursor].m_frame);
-    }
+    putCursor(task, obj, cursor);
     task->m_globalCursor = pos;
 }
 

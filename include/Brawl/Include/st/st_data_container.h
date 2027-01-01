@@ -13,15 +13,14 @@ struct stDataContainerData {
     u32 m_extParam;
 };
 
-struct BlocMagicT {
-    u32 data;
-    BlocMagicT(u32 d) : data(d) { }
-};
 extern u32 g_BlocMagicInit;
-extern BlocMagicT g_BlocMagic;
+// A constant set at start-up: stAdventure2::entryGimmick loads it ahead of a pending store (BYTES).
+extern const u32 g_BlocMagic;
 
 class stDataContainer {
 public:
+    // HYPOTHESIS: the magic test shared by the loaders; the left operand is the wanted magic (BYTES).
+    bool isMagic(u32 magic) const { return magic == m_filedata->m_MAGIC; }
     stDataContainer(stDataContainerData* data);
     virtual ~stDataContainer();
     virtual u32 getVersion() const { return 0; }
@@ -89,11 +88,7 @@ public:
 
     static stDataMultiContainer* create(stDataContainerData* filedata, HeapType destHeap);
 #ifdef ST_ADVENTURE2_IMPL
-#ifdef ST_ADVENTURE2_IMPL
-    bool isMultiContainer() { return g_BlocMagic.data == m_filedata->m_MAGIC; }
-#else
-    bool isMultiContainer() { return m_filedata->m_MAGIC == g_BlocMagic.data; }
-#endif
+    bool isMultiContainer() { return isMagic(g_BlocMagic); }
 #endif
 };
 static_assert(sizeof(stDataMultiContainer) == 0x14, "Class is wrong size!");

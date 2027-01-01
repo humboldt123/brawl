@@ -334,22 +334,30 @@ void ms::CharWriter::PrintGlyph(float x, float y, float z, const void* pGlyph) {
             float drawScale = m_isDrawScaled ? m_drawScale : 1.0f;
             float edgeX = drawScale * (m_unknownFontWidthModifier * (m_adjustFontScale * (m_edgeWidth * m_scale.x)));
             float edgeY = drawScale * (m_unknownFontWidthModifier * (m_adjustFontScale * (m_edgeWidth * m_scale.y)));
-            float edgeYNeg = -edgeY;
-            float edgeXNeg = -edgeX;
-            nw4r::ut::Color edgeColor = m_edgeColor;
-            u32 color = edgeColor;
-            float edgeZ = z + zOffset;
+            // HYPOTHESIS: a plain GXColor here; every PrintQuad call then converts it to the Color of its parameter.
+            GXColor edgeColor = m_edgeColor;
+            // HYPOTHESIS: the sums are locals made once; the offset of z is added in place, as before the last quad.
+            float edgeZ = z;
+            edgeZ += zOffset;
+            float outerX1 = x1 + -edgeX;
+            float outerY1 = y1 + -edgeY;
+            float outerX2 = x2 + -edgeX;
+            float outerY2 = y2 + -edgeY;
 
-            PrintQuad(x1 + edgeXNeg, y1 + edgeYNeg, x2 + edgeXNeg, y2 + edgeYNeg, edgeZ, color, texLeft, texTop, texRight, texBottom);
-            PrintQuad(x1, y1 + edgeYNeg, x2, y2 + edgeYNeg, edgeZ, color, texLeft, texTop, texRight, texBottom);
-            PrintQuad(x1 + edgeX, y1 + edgeYNeg, x2 + edgeX, y2 + edgeYNeg, edgeZ, color, texLeft, texTop, texRight, texBottom);
-            PrintQuad(x1 + edgeX, y1, x2 + edgeX, y2, edgeZ, color, texLeft, texTop, texRight, texBottom);
-            PrintQuad(x1 + edgeX, y1 + edgeY, x2 + edgeX, y2 + edgeY, edgeZ, color, texLeft, texTop, texRight, texBottom);
-            PrintQuad(x1, y1 + edgeY, x2, y2 + edgeY, edgeZ, color, texLeft, texTop, texRight, texBottom);
-            PrintQuad(x1 + edgeXNeg, y1 + edgeY, x2 + edgeXNeg, y2 + edgeY, edgeZ, color, texLeft, texTop, texRight, texBottom);
-            PrintQuad(x1 + edgeXNeg, y1, x2 + edgeXNeg, y2, edgeZ, color, texLeft, texTop, texRight, texBottom);
+            PrintQuad(outerX1, outerY1, outerX2, outerY2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
+            PrintQuad(x1, outerY1, x2, outerY2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
+            float innerX1 = x1 + edgeX;
+            float innerX2 = x2 + edgeX;
+            PrintQuad(innerX1, outerY1, innerX2, outerY2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
+            PrintQuad(innerX1, y1, innerX2, y2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
+            float innerY1 = y1 + edgeY;
+            float innerY2 = y2 + edgeY;
+            PrintQuad(innerX1, innerY1, innerX2, innerY2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
+            PrintQuad(x1, innerY1, x2, innerY2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
+            PrintQuad(outerX1, innerY1, outerX2, innerY2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
+            PrintQuad(outerX1, y1, outerX2, y2, edgeZ, edgeColor, texLeft, texTop, texRight, texBottom);
 
-            edgeZ = edgeZ + zOffset;
+            edgeZ += zOffset;
             PrintQuad(x1, y1, x2, y2, edgeZ, m_vertexColor.lu, texLeft, texTop, texRight, texBottom);
         }
         GXEnd();

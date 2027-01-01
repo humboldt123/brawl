@@ -41,42 +41,32 @@ float max2f(float a, float b) __attribute__((never_inline)) {
 }
 }
 
+#include <havok/hk3dAngularMotorSolverInfo.h>
+#include <havok/hkVector8.h>
+
 // Shape from https://github.com/jj-link/brawl src/havok/fn_80292B24.cpp.
 // hkPoweredChain_OverwriteVelocityWithExplicitImpulse
-struct hkPoweredChainMotorEntry_80292B24 {
-    float x, a, b, c, d, e;
-};
-struct hkPoweredChainMotorInput_80292B24 {
-    unsigned char flags;
-    unsigned char pad[3];
-    hkPoweredChainMotorEntry_80292B24 entries[3];
-};
-struct hkPoweredChainMotorOutput_80292B24 {
-    unsigned char pad[16];
-    float values[4];
-};
-// TODO: cleanup (shape from jj-link/brawl fn_80292B24)
-extern "C" void fn_80292B24(int index, int channel, hkPoweredChainMotorInput_80292B24* input,
-                            hkPoweredChainMotorOutput_80292B24* output) {
+extern "C" void fn_80292B24(int index, int channel, hk3dAngularMotorSolverInfo* input,
+                            hkVector8* output) {
     float value;
-    hkPoweredChainMotorInput_80292B24* in = &input[index];
-    hkPoweredChainMotorOutput_80292B24* out = &output[index];
-    if ((((int)in->flags >> (channel * 2)) & 3) == 1)
-        value = in->entries[channel].a;
+    hk3dAngularMotorSolverInfo* in = &input[index];
+    hkVector8* out = &output[index];
+    if ((((int)in->m_states >> (channel * 2)) & 3) == 1)
+        value = in->m_entries[channel].m_minImpulse;
     else
-        value = in->entries[channel].b;
-    out->values[channel] = value;
+        value = in->m_entries[channel].m_maxImpulse;
+    (&out->m_v[4])[channel] = value;
 }
 
 // hkPoweredChain_DisableMotorInMatrixRow_ThisConstraint (map name): for every motor axis flagged in the two-bit
 // fields, clears that axis' row of the angular half in the matrix (and in the next constraint's matrix when there is
 // one) and puts 1 on the diagonal of the first.
 #include <havok/hkMatrix6.h>
-extern "C" void fn_8029211C(const hkPoweredChainMotorInput_80292B24& motors, hkBool hasNext, hkMatrix6& matrix,
+extern "C" void fn_8029211C(const hk3dAngularMotorSolverInfo& motors, hkBool hasNext, hkMatrix6& matrix,
                             hkMatrix6& nextMatrix) {
-    if (motors.flags != 0) {
+    if (motors.m_states != 0) {
         for (int i = 0; i < 3; i++) {
-            if ((motors.flags >> (i << 1)) & 3) {
+            if ((motors.m_states >> (i << 1)) & 3) {
                 hkVector4* columns = &matrix.m_m[1][0].m_col0; // the columns of blocks (1, 0) and (1, 1)
                 for (int j = 0; j < 6; j++) {
                     columns[j](i) = 0.0f;
@@ -93,12 +83,12 @@ extern "C" void fn_8029211C(const hkPoweredChainMotorInput_80292B24& motors, hkB
     }
 }
 
+extern "C" const float lbl_805A3E00;
+
 // fn_802921B0: body from https://github.com/jj-link/brawl src/havok/fn_802921B0.cpp (namespaced; labels as in our symbols).
 #include <types.h>
 namespace jj_fn_802921B0 {
 extern "C" {
-extern "C" float lbl_805A3E00;
-
 // TODO: cleanup (shape from jj-link/brawl fn_802921B0)
 void fn_802921B0(unsigned char* arg0, float* arg1) {
     int flags = *arg0;
@@ -138,8 +128,6 @@ struct Context {
     char pad24[8];
     Block* values;
 };
-
-extern "C" const float lbl_805A3E00;
 
 // TODO: cleanup (shape from jj-link/brawl fn_80292F3C)
 extern "C" void fn_80292F3C(Context* ctx, Block* out)
@@ -188,7 +176,6 @@ extern "C" void __ct__6hkBoolFb(void* self, unsigned char value) {
 
 // TODO: clean up, give variables real names
 namespace jj_80290AC4 {
-extern const float lbl_805A3E00;
 extern "C" void fn_80290AC4(float *p)
 {
     float arr[16] __attribute__((aligned(16)));
@@ -271,13 +258,13 @@ extern "C" void fn_8029193C(hkMatrix6& dst, const hkMatrix6& src) __attribute__(
     dst = src;
 }
 
-extern "C" void fn_80291C70(hkBool hasNext, hkMatrix6* row, hkPoweredChainMotorInput_80292B24& motors,
+extern "C" void fn_80291C70(hkBool hasNext, hkMatrix6* row, hk3dAngularMotorSolverInfo& motors,
                             hkMatrix6& previous, hkMatrix6*& previousScaled) {
     hkMatrix6 diagonal, coupling, correction, inverse;
     jj_fn_80291DE8::fn_80291DE8(diagonal, row[3]);
     jj_fn_80291DE8::fn_80291DE8(coupling, row[4]);
     fn_8029211C(motors, hasNext, diagonal, coupling);
-    jj_fn_802921B0::fn_802921B0(&motors.flags, &previous.m_m[0][0].m_col0.x);
+    jj_fn_802921B0::fn_802921B0(&motors.m_states, &previous.m_m[0][0].m_col0.x);
     hkMatrix6SetTranspose(row[0], previous);
     fn_80290AC0(&correction);
     hkMatrix6SetMul(correction, row[0], *previousScaled);
@@ -301,57 +288,72 @@ extern "C" void fn_80291C70(hkBool hasNext, hkMatrix6* row, hkPoweredChainMotorI
 }
 }
 
+struct hkPoweredChainLinearRow;
+struct hkPoweredChainAngularRow;
+
+// One motor setup of the chain as the schema stores it (copied member-wise: the flags byte, then the entries).
+struct hkPoweredChainMotorSetup {
+    u8 m_flags;                                      // 0x00
+    hk3dAngularMotorSolverInfo::Motor m_entries[3];  // 0x04
+};
+
 // hkPoweredChain_BuildConstraintMatrixAndLuDecomposition (map name): fills the diagonal and next off-diagonal 6x6
 // blocks of every constraint's matrix entry (0x3C0 bytes each; the last constraint has no off-diagonal block),
 // then runs the LU decomposition forward over the chain.
-// TODO: clean up, give variables real names
 namespace hkPoweredChainBuildMatrixAndLu {
 struct Block {
     float m[48];
 } __attribute__((aligned(16)));
-struct Flag {
-    unsigned char m_value;
-};
 
 extern "C" void fn_80290AC4(float* p);
 extern "C" void __ct__6hkBoolFb(void* self, unsigned char value);
-extern "C" void fn_80291C70(u8* arg0, u8* base, void* arg2, void* arg3, void** arg4);
-extern "C" void fn_80290BE4(int row, void* a, void* c, void* d, void* e, void* f, void* out);
-extern "C" void fn_80291284(int row, void* c, void* d, void* e, void* f, void* out);
+// TODO: reconcile the motor and scratch argument types with the LU row definition.
+extern "C" void fn_80291C70(hkBool hasNext, hkMatrix6* row, const hkPoweredChainMotorSetup* motors,
+                            void* previous, void** previousScaled);
 
-extern "C" void fn_8029098C(int n, void* a, u8* lu, void* c, void* d, void* e, void* f, u8* entries) {
+extern "C" void fn_80290BE4(int row, const hkReal* cfm, hkPoweredChainLinearRow* linear,
+                            hkPoweredChainAngularRow* angular, int* accumulatorOffsets, char* accumulators,
+                            hkMatrix6& out);
+extern "C" void fn_80291284(int row, hkPoweredChainLinearRow* linear, hkPoweredChainAngularRow* angular,
+                            int* accumulatorOffsets, char* accumulators, hkMatrix6& out);
+
+// The caller passes the size of the matrix buffer on the stack. This loop bounds its writes by n.
+extern "C" void fn_8029098C(int n, const hkReal* cfm, const hkPoweredChainMotorSetup* motors,
+                            hkPoweredChainLinearRow* linear, hkPoweredChainAngularRow* angular,
+                            int* accumulatorOffsets, char* accumulators, hkMatrix6* entries, int /* matrixSize */) {
     Block tmp;
     ((void (*)(void*))fn_80290AC0)(&tmp);
     fn_80290AC4(tmp.m);
     void* tmpPtr = &tmp;
-    u8* entry;
+    hkMatrix6* entry;
     int i;
     for (i = 0, entry = entries; i < n; i++) {
-        fn_80290BE4(i, a, c, d, e, f, entry + 0x240);
+        fn_80290BE4(i, cfm, linear, angular, accumulatorOffsets, accumulators, entry[3]);
         if (i < n - 1) {
-            fn_80291284(i, c, d, e, f, entry + 0x300);
+            fn_80291284(i, linear, angular, accumulatorOffsets, accumulators, entry[4]);
         } else {
-            fn_80290AC4((float*)(entry + 0x300));
+            fn_80290AC4(&entry[4].m_m[0][0].m_col0.x);
         }
-        entry += 0x3c0;
+        entry += 5;
     }
     for (i = 0; i < n; i++) {
-        Flag flag;
-        __ct__6hkBoolFb(&flag, (n - 1 - i) != 0);
-        Flag copy = flag;
-        fn_80291C70(&copy.m_value, entries, lu, &tmp, &tmpPtr);
-        lu += 0x4c;
-        entries += 0x3c0;
+        hkBool hasNext;
+        hkPoweredChainBuildMatrixAndLu::__ct__6hkBoolFb(&hasNext, (n - 1 - i) != 0);
+        fn_80291C70(hasNext, entries, motors, &tmp, &tmpPtr);
+        ++motors;
+        entries += 5;
     }
 }
 }
+
+#include <havok/hkChainSolverInfo.h>
 
 // hkPoweredChain_ScanAndDisableMotors (map name): walks the chain from the last constraint down, takes each
 // constraint's velocity error (its target velocity minus the matrix block at 0x180 times the running error) and,
 // for every enabled motor axis, how far the angular error lies outside the axis' scaled force range; the worst
 // axis gets disabled at the side it ran past (1 = past the minimum, 3 = past the maximum).
 // HYPOTHESIS: the member meanings; the chain layout is taken from the offsets the target reads.
-// TODO: clean up: give the chain a real struct.
+// The final argument is passed by solvePoweredChain but the scan reads the motor table through the chain.
 namespace hkPoweredChainScanDisable {
 struct Vec8 {
     hkVector4 m_lin;
@@ -362,21 +364,15 @@ struct MatrixEntry {
     hkMatrix6 m_block; // 0x180
     u8 unk240[0x3C0 - 0x240];
 };
-struct Chain {
-    u8 unk00[4];
-    int m_numConstraints;              // 0x04
-    u8 unk08[0x20 - 0x08];
-    MatrixEntry* m_entries;            // 0x20
-    hkPoweredChainMotorInput_80292B24* m_motors; // 0x24
-    Vec8* m_velocities;                // 0x28 (entry i + 1 belongs to constraint i)
-};
-extern "C" void fn_80293088(const Chain* chain, int* constraintOut, int* axisOut, float* valueOut) {
+
+extern "C" void fn_80293088(const hkChainSolverInfo* chain, int* constraintOut, int* axisOut,
+                            hkReal* valueOut, hk3dAngularMotorSolverInfo*) {
     const Vec8* velocities;
     int worstConstraint;
     int worstAxis;
     int i;
-    i = chain->m_numConstraints - 1;
-    velocities = chain->m_velocities + 1;
+    i = chain->m_numChains - 1;
+    velocities = static_cast<const Vec8*>(chain->m_tempBuffer) + 1;
     Vec8 err __attribute__((aligned(16)));
     err.m_lin.setZero4();
     err.m_ang.setZero4();
@@ -385,15 +381,15 @@ extern "C" void fn_80293088(const Chain* chain, int* constraintOut, int* axisOut
     worstAxis = -1;
     for (; i >= 0; i--) {
         Vec8 prod __attribute__((aligned(16)));
-        hkMatrix6SetMulV(*(hkVector8*)&prod, chain->m_entries[i].m_block, *(const hkVector8*)&err);
+        hkMatrix6SetMulV(*(hkVector8*)&prod, static_cast<const MatrixEntry*>(chain->m_matrices)[i].m_block, *(const hkVector8*)&err);
         err.m_lin.setSub4(velocities[i].m_lin, prod.m_lin);
         err.m_ang.setSub4(velocities[i].m_ang, prod.m_ang);
         for (int j = 0; j < 3; j++) {
-            const hkPoweredChainMotorInput_80292B24& motor = chain->m_motors[i];
-            if (((motor.flags >> (j * 2)) & 3) == 0) {
+            const hk3dAngularMotorSolverInfo& motor = chain->m_childStatus[i];
+            if (((motor.m_states >> (j * 2)) & 3) == 0) {
                 const float v = err.m_ang(j);
-                const hkPoweredChainMotorEntry_80292B24& e = motor.entries[j];
-                float d = hkMath::max2<float>(v - 1.05f * e.a, -v + 1.05f * e.b);
+                const hk3dAngularMotorSolverInfo::Motor& e = motor.m_entries[j];
+                float d = hkMath::max2<float>(v - 1.05f * e.m_minImpulse, -v + 1.05f * e.m_maxImpulse);
                 if (d > worst) {
                     worst = d;
                     *valueOut = v;
@@ -405,12 +401,12 @@ extern "C" void fn_80293088(const Chain* chain, int* constraintOut, int* axisOut
     }
     if (worstConstraint >= 0) {
         float value = *valueOut;
-        float limit = chain->m_motors[worstConstraint].entries[worstAxis].a;
+        float limit = chain->m_childStatus[worstConstraint].m_entries[worstAxis].m_minImpulse;
         int state = value > limit ? 1 : 3;
-        hkPoweredChainMotorInput_80292B24& motor = chain->m_motors[worstConstraint];
+        hk3dAngularMotorSolverInfo& motor = chain->m_childStatus[worstConstraint];
         int bits = (state & 3) << (worstAxis * 2);
-        int kept = motor.flags & (u8)~(3 << (worstAxis * 2));
-        motor.flags = (u8)(kept | (u8)bits);
+        int kept = motor.m_states & (u8)~(3 << (worstAxis * 2));
+        motor.m_states = (u8)(kept | (u8)bits);
         *constraintOut = worstConstraint;
         *axisOut = worstAxis;
     }
@@ -428,10 +424,10 @@ struct Entry {
     u8 unk240[0x300 - 0x240];
     hkMatrix6 m_block300; // 0x300
 };
-extern "C" void fn_80291C70(hkBool hasNext, Entry& entry, hkPoweredChainMotorInput_80292B24& motors, hkMatrix6& prev,
+extern "C" void fn_80291C70(hkBool hasNext, Entry& entry, hk3dAngularMotorSolverInfo& motors, hkMatrix6& prev,
                             hkMatrix6*& prevPtr);
 
-extern "C" void fn_802915C4(int start, int n, hkPoweredChainMotorInput_80292B24* motors, Entry* entries) {
+extern "C" void fn_802915C4(int start, int n, hk3dAngularMotorSolverInfo* motors, Entry* entries) {
     int i = start - 1;
     if (i < 0) {
         i = 0;
@@ -460,7 +456,7 @@ extern "C" void fn_802915C4(int start, int n, hkPoweredChainMotorInput_80292B24*
         prev.setZero();
     }
     for (; i < n; i++) {
-        hkPoweredChainMotorInput_80292B24& input = motors[i];
+        hk3dAngularMotorSolverInfo& input = motors[i];
         fn_80291C70((n - 1 - i) != 0, entries[i], input, prev, prevPtr);
     }
 }
@@ -473,19 +469,28 @@ extern "C" void fn_802915C4(int start, int n, hkPoweredChainMotorInput_80292B24*
 // (0x20: angular A, angular B) block (1, 1), mixed pairs the off-diagonal blocks.
 // HYPOTHESIS: the row layouts and the member names.
 // TODO: clean up: C++ linkage (the matrix builder calls it by this label).
+#include <havok/hkSolverInfo.h>
 #include <havok/hkVelocityAccumulator.h>
+#include <havok/hkVelocityAccumulatorOffset.h>
+#include <havok/hkPadSpu.h>
 #include <havok/hkVector4Util.h>
 #include <havok/hkMatrix6.h>
-
-struct hkPoweredChainLinearRow {
-    hkVector4 m_linear;   // 0x00
-    hkVector4 m_angularA; // 0x10
-    hkVector4 m_angularB; // 0x20
-};
 
 struct hkPoweredChainAngularRow {
     hkVector4 m_angularA; // 0x00
     hkVector4 m_angularB; // 0x10
+    inline hkReal offDiagonal(const hkVelocityAccumulator* acc, const hkPoweredChainAngularRow& b) const;
+    inline hkReal diagonal(const hkVelocityAccumulator* accA, const hkVelocityAccumulator* accB,
+                           const hkPoweredChainAngularRow& b) const;
+};
+
+struct hkPoweredChainLinearRow {
+    hkVector4 m_linear;                 // 0x00
+    hkPoweredChainAngularRow m_angular; // 0x10
+    const hkPoweredChainAngularRow& angular() const { return m_angular; }
+    inline hkReal offDiagonal(const hkVelocityAccumulator* acc, const hkPoweredChainLinearRow& b) const;
+    inline hkReal diagonal(const hkVelocityAccumulator* accA, const hkVelocityAccumulator* accB,
+                           const hkPoweredChainLinearRow& b) const;
 };
 
 // Lane-wise product in place (the inline form of hkVector4::mul4(const hkVector4&)).
@@ -515,13 +520,12 @@ static inline hkReal hkPoweredChain_horizontalAdd3(const hkVector4& v) {
 
 // The off-diagonal entries of one pair of rows (each block was an inline call: its temporaries get the target's
 // stack slots). HYPOTHESIS: Havok's helper split.
-static inline hkReal hkPoweredChain_linearOffDiagonal(const hkPoweredChainLinearRow& li,
-                                                      const hkPoweredChainLinearRow& lj,
-                                                      const hkVelocityAccumulator* acc) {
+inline hkReal hkPoweredChainLinearRow::offDiagonal(const hkVelocityAccumulator* acc,
+                                                   const hkPoweredChainLinearRow& b) const {
     hkVector4 lin;
-    hkPoweredChain_setMul4(lin, li.m_linear, lj.m_linear);
+    lin.setMul4(m_linear, b.m_linear);
     hkVector4 ang;
-    hkPoweredChain_setMul4(ang, li.m_angularB, lj.m_angularA);
+    hkPoweredChain_setMul4(ang, m_angular.m_angularB, b.m_angular.m_angularA);
     hkSimdReal invMassValue = acc->unk30.w;
     hkVector4 invMass;
     invMass.setAll(invMassValue);
@@ -532,48 +536,60 @@ static inline hkReal hkPoweredChain_linearOffDiagonal(const hkPoweredChainLinear
     return hkPoweredChain_horizontalAdd3(ang);
 }
 
-static inline hkReal hkPoweredChain_angularOffDiagonal(const hkVector4& a, const hkVector4& b,
-                                                       const hkVelocityAccumulator* acc) {
+inline hkReal hkPoweredChainAngularRow::offDiagonal(const hkVelocityAccumulator* acc,
+                                                    const hkPoweredChainAngularRow& b) const {
     hkVector4 ang;
-    ang.setMul4(a, b);
+    ang.setMul4(m_angularB, b.m_angularA);
     hkPoweredChain_mul4(ang, acc->unk30);
     return hkPoweredChain_horizontalAdd3(ang);
 }
 
+// HYPOTHESIS: row accessors, as for the other Jacobian arrays.
+static inline const hkPoweredChainLinearRow& hkPoweredChain_linearRow(const hkPoweredChainLinearRow* rows, int axis) {
+    return rows[axis];
+}
+static inline const hkPoweredChainAngularRow& hkPoweredChain_angularRow(const hkPoweredChainAngularRow* rows,
+                                                                         int axis) {
+    return rows[axis];
+}
+
+// HYPOTHESIS: entry (i, j) of each of the four blocks, for one axis of this link and one of the next link. The two
+// nested helpers give the temporaries the target's stack slots.
+// MATCH-ONLY: the linear-linear value is named so that the angular row is fetched before the first store.
+static inline void hkPoweredChain_setBlockEntries(const hkVelocityAccumulator* acc,
+                                                  const hkPoweredChainLinearRow* linear,
+                                                  const hkPoweredChainAngularRow* angular, int axis, int nextAxis,
+                                                  hkMatrix6& out, int i, int j) {
+    const hkPoweredChainLinearRow& li = hkPoweredChain_linearRow(linear, axis);
+    const hkReal linearLinear = li.offDiagonal(acc, linear[nextAxis]);
+    const hkPoweredChainAngularRow& ai = hkPoweredChain_angularRow(angular, axis);
+    out.m_m[0][0].getColumn(j)(i) = linearLinear;
+    out.m_m[1][1].getColumn(j)(i) = ai.offDiagonal(acc, angular[nextAxis]);
+    out.m_m[0][1].getColumn(j)(i) = li.angular().offDiagonal(acc, angular[nextAxis]);
+    out.m_m[1][0].getColumn(j)(i) = ai.offDiagonal(acc, hkPoweredChain_linearRow(linear, nextAxis).angular());
+}
+
+// HYPOTHESIS: looks up the shared body's accumulator and the next link's axis.
+static inline void hkPoweredChain_setOffDiagonalEntry(int row, int firstAxis, const hkPoweredChainLinearRow* linear,
+                                                      const hkPoweredChainAngularRow* angular, const char* accumulators,
+                                                      const int* accumulatorOffsets, hkMatrix6& out, int i, int j) {
+    const int offset = accumulatorOffsets[row + 1];
+    const hkVelocityAccumulator* acc = (const hkVelocityAccumulator*)(accumulators + offset);
+    const int axisOfColumn = j + firstAxis;
+    const int nextAxis = axisOfColumn + 3;
+    hkPoweredChain_setBlockEntries(acc, linear, angular, firstAxis + i, nextAxis, out, i, j);
+}
+
 extern "C" void fn_80291284(int row, hkPoweredChainLinearRow* linear, hkPoweredChainAngularRow* angular,
                             int* accumulatorOffsets, char* accumulators, hkMatrix6& out) {
+    const int firstAxis = row * 3;
     for (int i = 0; i < 3; i++) {
-        const int axis = row * 3 + i;
-        hkPoweredChainLinearRow& li = linear[axis];
-        hkPoweredChainAngularRow& ai = angular[axis];
         for (int j = 0; j < 3; j++) {
-            const int nextAxis = row * 3 + j + 3;
-            hkPoweredChainLinearRow& lj = linear[nextAxis];
-            const hkVelocityAccumulator* acc =
-                (const hkVelocityAccumulator*)hkAddByteOffsetConst(accumulators, accumulatorOffsets[row + 1]);
-            out.m_m[0][0].getColumn(j)(i) = hkPoweredChain_linearOffDiagonal(li, lj, acc);
-            out.m_m[1][1].getColumn(j)(i) = hkPoweredChain_angularOffDiagonal(ai.m_angularB, angular[nextAxis].m_angularA, acc);
-            out.m_m[0][1].getColumn(j)(i) = hkPoweredChain_angularOffDiagonal(li.m_angularB, angular[nextAxis].m_angularA, acc);
-            out.m_m[1][0].getColumn(j)(i) = hkPoweredChain_angularOffDiagonal(ai.m_angularB, lj.m_angularA, acc);
+            hkPoweredChain_setOffDiagonalEntry(row, firstAxis, linear, angular, accumulators, accumulatorOffsets, out,
+                                               i, j);
         }
     }
 }
-
-// One Jacobian pair of the powered chain (the angular parts of the two bodies). HYPOTHESIS: roles.
-struct hkPoweredChainVelocityJacobian {
-    hkVector4 m_angularA; // 0x00
-    hkVector4 m_angularB; // 0x10
-};
-// The chain solver's working data. HYPOTHESIS: names; only the members read here.
-struct hkPoweredChainRestoreInfo {
-    const hkVelocityAccumulator* m_bodyInfo;          // 0x00 HYPOTHESIS: the scale at 0x40 is the inverse dt
-    u8 unk04[0x10];                                   // 0x04
-    const hkPoweredChainVelocityJacobian* m_jacobians; // 0x14
-    const int* m_accumulatorOffsets;                  // 0x18
-    const char* m_accumulators;                       // 0x1c
-    u8 unk20[4];                                      // 0x20
-    hkPoweredChainMotorInput_80292B24* m_motors;      // 0x24
-};
 
 // HYPOTHESIS: hkVelocityAccumulator accessors (getAngularVel / getSumAngularVel).
 static inline const hkVector4& hkPoweredChain_angularVel(const hkVelocityAccumulator* a) { return a->m_angularVel; }
@@ -581,11 +597,9 @@ static inline const hkVector4& hkPoweredChain_sumAngularVel(const hkVelocityAccu
 
 // HYPOTHESIS: Havok's hkSolver::getAngularDv0UserTau, inlined into all three users in this unit: the velocity
 // value of one angular row for the motor's own tau and damping.
-static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainVelocityJacobian& jac, const hkVelocityAccumulator* a,
-                                               const hkVelocityAccumulator* b, const hkVelocityAccumulator* info, hkReal tau,
+static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainAngularRow& jac, const hkVelocityAccumulator* a,
+                                               const hkVelocityAccumulator* b, const hkSolverInfo* info, hkReal tau,
                                                hkReal damping) {
-    const hkVector4& jacA = jac.m_angularA;
-    const hkVector4& jacB = jac.m_angularB;
     hkVector4 v;
     {
         hkVector4 da;
@@ -594,8 +608,8 @@ static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainVelocityJacob
         db.setSub4(hkPoweredChain_angularVel(b), hkPoweredChain_sumAngularVel(b));
         hkVector4 pa;
         hkVector4 pb;
-        pa.setMul4(da, jacA);
-        pb.setMul4(db, jacB);
+        pa.setMul4(da, jac.m_angularA);
+        pb.setMul4(db, jac.m_angularB);
         v.setAdd4(pa, pb);
     }
     hkVector4 q;
@@ -604,37 +618,110 @@ static inline hkReal hkPoweredChain_angularDv0(const hkPoweredChainVelocityJacob
         hkVector4 sb = hkPoweredChain_sumAngularVel(b);
         hkVector4 qa;
         hkVector4 qb;
-        qa.setMul4(sa, jacA);
-        qb.setMul4(sb, jacB);
+        qa.setMul4(sa, jac.m_angularA);
+        qb.setMul4(sb, jac.m_angularB);
         q.setAdd4(qa, qb);
     }
-    q.mul4(tau * info->unk40.x);
+    q.mul4(tau * info->m_invIntegrateVelocityFactor.x);
     v.mul4(damping);
     hkVector4 r;
     r.setAdd4(q, v);
     hkReal dot = r.horizontalAdd3();
-    return tau * jac.m_angularB.w - dot;
+    return tau * jac.m_angularB(3) - dot;
 }
 
 // hkPoweredChain_RestoreVelocityValue (map name): the velocity value of one motor axis rebuilt from the bodies'
 // velocities (the angular velocity minus the frame velocity at 0x50) projected on the axis's Jacobians.
-// TODO: clean up: raw member layouts.
-extern "C" void fn_80292B78(int row, int channel, const hkPoweredChainRestoreInfo* info,
-                            hkPoweredChainMotorOutput_80292B24* output) {
-    // MATCH-ONLY: the const reference (load order).
-    hkPoweredChainMotorOutput_80292B24* const& out = &output[row];
-    const char* accumulators = info->m_accumulators;
-    const int* offsets = info->m_accumulatorOffsets;
+extern "C" void fn_80292B78(int row, int channel, const hkChainSolverInfo* info,
+                            hkVector8* output) {
+    hkVector8* out = &output[row];
+    const char* accumulators = static_cast<const char*>(info->m_accumulators);
+    const int* offsets = static_cast<const int*>(info->m_accumulatorOffsets);
     const hkVelocityAccumulator* accA =
         (const hkVelocityAccumulator*)hkAddByteOffsetConst(accumulators, offsets[row]);
     const hkVelocityAccumulator* accB =
         (const hkVelocityAccumulator*)hkAddByteOffsetConst(accumulators, offsets[row + 1]);
-    const hkPoweredChainVelocityJacobian* jacobians = info->m_jacobians;
-    const hkPoweredChainMotorInput_80292B24* motors = info->m_motors;
+    const hkPoweredChainAngularRow* jacobians =
+        static_cast<const hkPoweredChainAngularRow*>(info->m_angularJacobians);
+    const hk3dAngularMotorSolverInfo* motors = info->m_childStatus;
     const int axis = row * 3 + channel;
-    const hkPoweredChainMotorEntry_80292B24& motor = motors[row].entries[channel];
-    out->values[channel] =
-        hkPoweredChain_angularDv0(jacobians[axis], accA, accB, info->m_bodyInfo, motor.d, motor.e);
+    const hk3dAngularMotorSolverInfo::Motor& motor = motors[row].m_entries[channel];
+    (&out->m_v[4])[channel] = hkPoweredChain_angularDv0(
+        jacobians[axis], accA, accB, (const hkSolverInfo*)info->m_word00, motor.m_tau, motor.m_damping);
+}
+
+// The entries that couple two rows of the same chain link, where both bodies take part. HYPOTHESIS: Havok's helper split,
+// as for offDiagonal.
+inline hkReal hkPoweredChainLinearRow::diagonal(const hkVelocityAccumulator* accA, const hkVelocityAccumulator* accB,
+                                                const hkPoweredChainLinearRow& b) const {
+    hkVector4 lin;
+    lin.setMul4(m_linear, b.m_linear);
+    hkVector4 angA;
+    angA.setMul4(m_angular.m_angularA, b.m_angular.m_angularA);
+    hkVector4 angB;
+    angB.setMul4(m_angular.m_angularB, b.m_angular.m_angularB);
+    hkSimdReal massA = accA->unk30.w;
+    hkVector4 invMassA;
+    invMassA.setAll(massA);
+    hkSimdReal massB = accB->unk30.w;
+    hkVector4 invMassB;
+    invMassB.setAll(massB);
+    hkVector4 linA;
+    linA.setMul4(invMassA, lin);
+    hkVector4 linB;
+    linB.setMul4(invMassB, lin);
+    angA.setMul4(angA, accA->unk30);
+    angB.setMul4(angB, accB->unk30);
+    linA.add4(linB);
+    angA.add4(angB);
+    hkPoweredChain_add4(angA, linA);
+    return hkPoweredChain_horizontalAdd3(angA);
+}
+
+inline hkReal hkPoweredChainAngularRow::diagonal(const hkVelocityAccumulator* accA, const hkVelocityAccumulator* accB,
+                                                 const hkPoweredChainAngularRow& b) const {
+    hkVector4 angA;
+    angA.setMul4(m_angularA, b.m_angularA);
+    hkVector4 angB;
+    angB.setMul4(m_angularB, b.m_angularB);
+    hkPoweredChain_mul4(angA, accA->unk30);
+    hkPoweredChain_mul4(angB, accB->unk30);
+    angA.add4(angB);
+    return hkPoweredChain_horizontalAdd3(angA);
+}
+
+// HYPOTHESIS: accessor for one body's accumulator, like the row accessors above.
+static inline const hkVelocityAccumulator* hkPoweredChain_accumulator(const char* accumulators, const int* offsets,
+                                                                      int body) {
+    return (const hkVelocityAccumulator*)hkAddByteOffsetConst(accumulators, offsets[body]);
+}
+
+// HYPOTHESIS: one helper per symmetric block; each writes an entry and its mirror image.
+// MATCH-ONLY: the first row is named, the second is passed on as an expression.
+static inline void hkPoweredChain_setLinearEntry(const hkVelocityAccumulator* accA, const hkVelocityAccumulator* accB,
+                                                 const hkPoweredChainLinearRow* linear, int axis, int otherAxis,
+                                                 hkMatrix6& out, int i, int j) {
+    const hkPoweredChainLinearRow& a = linear[axis];
+    const hkReal v = a.diagonal(accA, accB, linear[otherAxis]);
+    out.m_m[0][0].getColumn(j)(i) = v;
+    out.m_m[0][0].getColumn(i)(j) = v;
+}
+
+static inline void hkPoweredChain_setAngularEntry(const hkVelocityAccumulator* accA, const hkVelocityAccumulator* accB,
+                                                  const hkPoweredChainAngularRow* angular, int axis, int otherAxis,
+                                                  hkMatrix6& out, int i, int j) {
+    const hkPoweredChainAngularRow& a = angular[axis];
+    const hkReal v = a.diagonal(accA, accB, angular[otherAxis]);
+    out.m_m[1][1].getColumn(j)(i) = v;
+    out.m_m[1][1].getColumn(i)(j) = v;
+}
+
+// HYPOTHESIS: an angular row against the angular part of a linear row.
+// MATCH-ONLY: the parameter order.
+static inline hkReal hkPoweredChain_couplingEntry(const hkVelocityAccumulator* accA, const hkPoweredChainAngularRow& a,
+                                                  const hkVelocityAccumulator* accB,
+                                                  const hkPoweredChainLinearRow& b) {
+    return a.diagonal(accA, accB, b.angular());
 }
 
 // hkPoweredChain_ComputeConstraintMatrix_DiagonalAtRow (map name): the 6x6 block of one chain link with itself.
@@ -646,54 +733,15 @@ extern "C" void fn_80290BE4(int row, const hkReal* cfm, hkPoweredChainLinearRow*
                             hkPoweredChainAngularRow* angular, int* accumulatorOffsets, char* accumulators,
                             hkMatrix6& out) {
     const int firstAxis = row * 3;
-    for (int i = 0; i < 3; i++) {
-        hkPoweredChainLinearRow& li = linear[firstAxis + i];
-        hkPoweredChainAngularRow& ai = angular[firstAxis + i];
+    int i;
+    for (i = 0; i < 3; i++) {
         for (int j = i; j < 3; j++) {
-            const hkVelocityAccumulator* accA = (const hkVelocityAccumulator*)(accumulators + accumulatorOffsets[row]);
-            const hkVelocityAccumulator* accB = (const hkVelocityAccumulator*)(accumulators + accumulatorOffsets[row + 1]);
-            {
-                hkPoweredChainLinearRow& lj = linear[firstAxis + j];
-                hkVector4 lin;
-                hkPoweredChain_setMul4(lin, li.m_linear, lj.m_linear);
-                hkVector4 angA;
-                hkPoweredChain_setMul4(angA, li.m_angularA, lj.m_angularA);
-                hkVector4 angB;
-                hkPoweredChain_setMul4(angB, li.m_angularB, lj.m_angularB);
-                const hkVector4& invA = accA->unk30;
-                const hkVector4& invB = accB->unk30;
-                hkSimdReal massA = invA(3);
-                hkVector4 invMassA;
-                invMassA.setAll(massA);
-                hkSimdReal massB = invB(3);
-                hkVector4 invMassB;
-                invMassB.setAll(massB);
-                hkVector4 linA;
-                linA.setMul4(invMassA, lin);
-                hkVector4 linB;
-                linB.setMul4(invMassB, lin);
-                angA.setMul4(angA, invA);
-                angB.setMul4(angB, invB);
-                linA.add4(linB);
-                angA.add4(angB);
-                hkPoweredChain_add4(angA, linA);
-                hkReal v = hkPoweredChain_horizontalAdd3(angA);
-                out.m_m[0][0].getColumn(j)(i) = v;
-                out.m_m[0][0].getColumn(i)(j) = v;
-            }
-            {
-                hkPoweredChainAngularRow& aj = angular[firstAxis + j];
-                hkVector4 angA;
-                hkPoweredChain_setMul4(angA, ai.m_angularA, aj.m_angularA);
-                hkVector4 angB;
-                hkPoweredChain_setMul4(angB, ai.m_angularB, aj.m_angularB);
-                hkPoweredChain_mul4(angA, accA->unk30);
-                hkPoweredChain_mul4(angB, accB->unk30);
-                angA.add4(angB);
-                hkReal v = hkPoweredChain_horizontalAdd3(angA);
-                out.m_m[1][1].getColumn(j)(i) = v;
-                out.m_m[1][1].getColumn(i)(j) = v;
-            }
+            const hkVelocityAccumulator* accA =
+                (const hkVelocityAccumulator*)hkAddByteOffsetConst(accumulators, accumulatorOffsets[row]);
+            const hkVelocityAccumulator* accB =
+                (const hkVelocityAccumulator*)hkAddByteOffsetConst(accumulators, accumulatorOffsets[row + 1]);
+            hkPoweredChain_setLinearEntry(accA, accB, linear, firstAxis + i, firstAxis + j, out, i, j);
+            hkPoweredChain_setAngularEntry(accA, accB, angular, firstAxis + i, firstAxis + j, out, i, j);
         }
         out.m_m[0][0].getColumn(i)(i) *= cfm[1];
         out.m_m[1][1].getColumn(i)(i) *= cfm[3];
@@ -701,20 +749,13 @@ extern "C" void fn_80290BE4(int row, const hkReal* cfm, hkPoweredChainLinearRow*
         out.m_m[1][1].getColumn(i)(i) += cfm[2];
     }
 
-    for (int i = 0; i < 3; i++) {
-        hkPoweredChainAngularRow& ai = angular[firstAxis + i];
+    for (i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) {
-            hkPoweredChainLinearRow& lj = linear[firstAxis + j];
-            const hkVelocityAccumulator* accA = (const hkVelocityAccumulator*)(accumulators + accumulatorOffsets[row]);
-            const hkVelocityAccumulator* accB = (const hkVelocityAccumulator*)(accumulators + accumulatorOffsets[row + 1]);
-            hkVector4 angA;
-            hkPoweredChain_setMul4(angA, ai.m_angularA, lj.m_angularA);
-            hkVector4 angB;
-            hkPoweredChain_setMul4(angB, ai.m_angularB, lj.m_angularB);
-            hkPoweredChain_mul4(angA, accA->unk30);
-            hkPoweredChain_mul4(angB, accB->unk30);
-            angA.add4(angB);
-            out.m_m[1][0].getColumn(j)(i) = hkPoweredChain_horizontalAdd3(angA);
+            out.m_m[1][0].getColumn(j)(i) = hkPoweredChain_couplingEntry(
+                hkPoweredChain_accumulator(accumulators, accumulatorOffsets, row),
+                hkPoweredChain_angularRow(angular, firstAxis + i),
+                hkPoweredChain_accumulator(accumulators, accumulatorOffsets, row + 1),
+                hkPoweredChain_linearRow(linear, firstAxis + j));
         }
     }
 
@@ -736,12 +777,6 @@ extern "C" void fn_80290BE4(int row, const hkReal* cfm, hkPoweredChainLinearRow*
 }
 
 #include <havok/hkConstraintQueryIn.h>
-
-// One motor setup of the chain as the schema stores it (copied member-wise: the flags byte, then the entries).
-struct hkPoweredChainMotorSetup {
-    u8 m_flags;                                      // 0x00
-    hkPoweredChainMotorEntry_80292B24 m_entries[3];  // 0x04
-};
 
 // The powered chain's build input. HYPOTHESIS: names; only the members read here.
 struct hkPoweredChainBuildJacobianParams {
@@ -784,7 +819,6 @@ static inline void copyChainData(const int* srcOffsets, const hkPoweredChainMoto
 
 // hkPoweredChainBuildJacobian (map name): writes the chain's schema (offsets and motor setups copied in), then
 // builds the constraint matrices and their LU decomposition into the Jacobian buffer and advances both buffers.
-// TODO: clean up: C linkage, and the LU builder is called with a ninth (stack) argument its definition lacks.
 extern "C" void fn_80290594(const hkPoweredChainBuildJacobianParams* params, const hkConstraintQueryIn& in,
                             hkConstraintQueryOut& out) {
     int n = params->m_numConstraints;
@@ -801,12 +835,11 @@ extern "C" void fn_80290594(const hkPoweredChainBuildJacobianParams* params, con
     schema->unk0C = params->unk28;
     schema->unk04 = params->unk2C;
 
-    int matrixSize = n * 0x3c0;
-    ((void (*)(int, const hkReal*, const hkPoweredChainMotorSetup*, hkPoweredChainLinearRow*,
-               hkPoweredChainLinearRow*, int*, char*, hkJacobianElement*, int))hkPoweredChainBuildMatrixAndLu::fn_8029098C)(
+    int matrixSize = n * (5 * sizeof(hkMatrix6));
+    hkPoweredChainBuildMatrixAndLu::fn_8029098C(
         params->m_numConstraints, params->m_cfm, params->m_motors, params->m_rows,
-        params->m_rows + schema->m_numConstraints * 3, schema->m_accumulatorOffsets, params->m_accumulators,
-        out.m_jacobians, matrixSize);
+        (hkPoweredChainAngularRow*)(params->m_rows + schema->m_numConstraints * 3),
+        schema->m_accumulatorOffsets, params->m_accumulators, (hkMatrix6*)(hkJacobianElement*)out.m_jacobians, matrixSize);
 
     hkJacobianElement* jac = (hkJacobianElement*)((char*)(hkJacobianElement*)out.m_jacobians + matrixSize);
     jac = (hkJacobianElement*)((char*)jac + (n + 1) * 32);
@@ -819,40 +852,19 @@ extern "C" void fn_80290594(const hkPoweredChainBuildJacobianParams* params, con
 // identity at the first one, and the 0x240 / 0x300 blocks times the two following velocities). Every motor axis
 // held at a limit (state 1 = minimum, 3 = maximum) whose velocity has come back inside the limit's velocity
 // value is a candidate; the one farthest inside is enabled again (state 0).
-// HYPOTHESIS: the block and state meanings. TODO: clean up: give the chain and its blocks real structs.
+// HYPOTHESIS: the block and state meanings. Only the first three arguments are read in this scan.
 namespace hkPoweredChainScanEnable {
+enum MotorState { Enabled = 0, AtMinimum = 1, AtMaximum = 3 };
 struct Vec8 {
     hkVector4 m_lin;
     hkVector4 m_ang;
 } __attribute__((aligned(16)));
-struct M3 {
-    hkVector4 m_col0;
-    hkVector4 m_col1;
-    hkVector4 m_col2;
-    M3() {}
-    void setZero() {
-        hkVector4 zero;
-        zero.setZero4();
-        m_col0 = zero;
-        m_col1 = zero;
-        m_col2 = zero;
-    }
+struct M6 : hkMatrix6 {
     void setIdentity() {
-        setZero();
-        hkReal one = 1.0f;
-        m_col0.x = one;
-        m_col1.y = one;
-        m_col2.z = one;
-    }
-};
-struct M6 {
-    M3 m_m[4];
-    M6() {}
-    void setIdentity() {
-        m_m[0].setIdentity();
-        m_m[1].setZero();
-        m_m[2].setZero();
-        m_m[3].setIdentity();
+        m_m[0][0].setIdentity();
+        m_m[0][1].setZero();
+        m_m[1][0].setZero();
+        m_m[1][1].setIdentity();
     }
 };
 struct Entry {
@@ -861,26 +873,17 @@ struct Entry {
     hkMatrix6 m_block240; // 0x240
     hkMatrix6 m_block300; // 0x300
 };
-struct Chain {
-    const hkVelocityAccumulator* m_bodyInfo;           // 0x00
-    int m_numConstraints;                              // 0x04
-    u8 unk08[0x14 - 0x08];                             // 0x08
-    const hkPoweredChainVelocityJacobian* m_jacobians; // 0x14
-    const int* m_accumulatorOffsets;                   // 0x18
-    const char* m_accumulators;                        // 0x1c
-    Entry* m_entries;                                  // 0x20
-    hkPoweredChainMotorInput_80292B24* m_motors;       // 0x24
-    Vec8* m_velocities;                                // 0x28 (entry i + 1 belongs to constraint i)
-};
 
-extern "C" void fn_80293304(const Chain* chain, int* constraintOut, int* axisOut) {
-    const Vec8* velocities = chain->m_velocities + 1;
+extern "C" void fn_80293304(const hkChainSolverInfo* chain, int* constraintOut, int* axisOut,
+                            hkReal*, hk3dAngularMotorSolverInfo*) {
+    const Vec8* velocities = static_cast<const Vec8*>(chain->m_tempBuffer) + 1;
     hkReal best = 0.0f;
     int bestConstraint = -1;
     int bestAxis = -1;
     int prev;
     int i;
-    const hkMatrix6& lastBlock = chain->m_entries[chain->m_numConstraints - 1].m_block180;
+    const Entry* entries = static_cast<const Entry*>(chain->m_matrices);
+    const int count = chain->m_numChains;
     Vec8 next2;
     Vec8 next;
     Vec8 cur;
@@ -892,8 +895,8 @@ extern "C" void fn_80293304(const Chain* chain, int* constraintOut, int* axisOut
     cur.m_ang.setZero4();
     {
         Vec8 prod;
-        hkMatrix6SetMulV(*(hkVector8*)&prod, lastBlock, *(const hkVector8*)&cur);
-        i = chain->m_numConstraints - 1;
+        hkMatrix6SetMulV(*(hkVector8*)&prod, entries[count - 1].m_block180, *(const hkVector8*)&cur);
+        i = chain->m_numChains - 1;
         const Vec8& vel = velocities[i];
         cur.m_lin.setSub4(vel.m_lin, prod.m_lin);
         cur.m_ang.setSub4(vel.m_ang, prod.m_ang);
@@ -902,11 +905,11 @@ extern "C" void fn_80293304(const Chain* chain, int* constraintOut, int* axisOut
         prev = i - 1;
         next2 = next;
         next = cur;
-        // TODO: clean up: the target sign-extends the index as a short.
-        Entry* prevEntry = &chain->m_entries[(short)prev];
+        // The target sign-extends prev as a short. Start one slot ahead so prev == -1 selects row zero.
+        const Entry* entry = (static_cast<const Entry*>(chain->m_matrices) + 1) + (short)prev;
         if (prev >= 0) {
             Vec8 prod;
-            hkMatrix6SetMulV(*(hkVector8*)&prod, prevEntry->m_block180, *(const hkVector8*)&cur);
+            hkMatrix6SetMulV(*(hkVector8*)&prod, entry[-1].m_block180, *(const hkVector8*)&cur);
             cur.m_lin.setSub4(velocities[prev].m_lin, prod.m_lin);
             cur.m_ang.setSub4(velocities[prev].m_ang, prod.m_ang);
         } else {
@@ -915,33 +918,36 @@ extern "C" void fn_80293304(const Chain* chain, int* constraintOut, int* axisOut
         }
         M6 m;
         if (prev >= 0) {
-            hkMatrix6SetTranspose(*(hkMatrix6*)&m, prevEntry->m_block300);
+            hkMatrix6SetTranspose(m, entry[-1].m_block300);
         } else {
             m.setIdentity();
         }
         Vec8 sum;
         Vec8 prod;
-        hkMatrix6SetMulV(*(hkVector8*)&sum, *(const hkMatrix6*)&m, *(const hkVector8*)&cur);
-        hkMatrix6SetMulV(*(hkVector8*)&prod, prevEntry[1].m_block240, *(const hkVector8*)&next);
+        hkMatrix6SetMulV(*(hkVector8*)&sum, m, *(const hkVector8*)&cur);
+        hkMatrix6SetMulV(*(hkVector8*)&prod, entry->m_block240, *(const hkVector8*)&next);
         sum.m_lin.add4(prod.m_lin);
         sum.m_ang.add4(prod.m_ang);
-        hkMatrix6SetMulV(*(hkVector8*)&prod, prevEntry[1].m_block300, *(const hkVector8*)&next2);
+        hkMatrix6SetMulV(*(hkVector8*)&prod, entry->m_block300, *(const hkVector8*)&next2);
         sum.m_lin.add4(prod.m_lin);
         sum.m_ang.add4(prod.m_ang);
         for (int j = 0; j < 3; j++) {
-            int state = ((int)chain->m_motors[i].flags >> (j * 2)) & 3;
-            if (state == 3 || state == 1) {
-                const hkPoweredChainMotorEntry_80292B24& motor = chain->m_motors[i].entries[j];
-                const hkVelocityAccumulator* accA = (const hkVelocityAccumulator*)hkAddByteOffsetConst(
-                    chain->m_accumulators, chain->m_accumulatorOffsets[i]);
-                const hkVelocityAccumulator* accB = (const hkVelocityAccumulator*)hkAddByteOffsetConst(
-                    chain->m_accumulators, chain->m_accumulatorOffsets[i + 1]);
-                const hkReal& tau = motor.d;
-                const hkReal& damping = motor.e;
+            // MATCH-ONLY: bind the extracted state through both comparisons. Load the two byte offsets
+            // from one table and use hkVector4Util::transformPoints' indexed input form for the Jacobian.
+            const int& state = ((int)chain->m_childStatus[i].m_states >> (j * 2)) & 3;
+            if (state == AtMaximum || state == AtMinimum) {
+                const char* accumulators = (const char*)chain->m_accumulators;
+                const int* offsets = (const int*)chain->m_accumulatorOffsets;
+                const hkVelocityAccumulator* accA = (const hkVelocityAccumulator*)(accumulators + offsets[i]);
+                const hkVelocityAccumulator* accB = (const hkVelocityAccumulator*)(accumulators + offsets[i + 1]);
+                const hkPoweredChainAngularRow* jac = (const hkPoweredChainAngularRow*)hkAddByteOffsetConst(
+                    chain->m_angularJacobians, (i * 3 + j) * sizeof(hkPoweredChainAngularRow));
+                const hkReal& tau = chain->m_childStatus[i].m_entries[j].m_tau;
+                const hkReal& damping = chain->m_childStatus[i].m_entries[j].m_damping;
                 hkSimdReal value = hkPoweredChain_angularDv0(
-                    chain->m_jacobians[i * 3 + j], accA, accB, chain->m_bodyInfo, tau, damping);
+                    *jac, accA, accB, (const hkSolverInfo*)chain->m_word00, tau, damping);
                 hkReal v = sum.m_ang(j);
-                if ((state == 3 && v <= value) || (state == 1 && v >= value)) {
+                if ((state == AtMaximum && v <= value) || (state == AtMinimum && v >= value)) {
                     hkReal d = __fabs(v - value);
                     if (d > best) {
                         best = d;
@@ -953,11 +959,12 @@ extern "C" void fn_80293304(const Chain* chain, int* constraintOut, int* axisOut
         }
     }
     if (bestConstraint >= 0) {
-        int state = 0;
-        hkPoweredChainMotorInput_80292B24& motor = chain->m_motors[bestConstraint];
+        hk3dAngularMotorSolverInfo& motor = chain->m_childStatus[bestConstraint];
+        // MATCH-ONLY: the enabled state is materialized separately before the variable shift.
+        const MotorState& state = Enabled;
         int bits = (state & 3) << (bestAxis * 2);
-        int kept = motor.flags & (u8)~(3 << (bestAxis * 2));
-        motor.flags = (u8)(kept | (u8)bits);
+        int kept = motor.m_states & (u8)~(3 << (bestAxis * 2));
+        motor.m_states = (u8)(kept | (u8)bits);
         *constraintOut = bestConstraint;
         *axisOut = bestAxis;
     }
@@ -970,26 +977,26 @@ extern "C" void fn_80293304(const Chain* chain, int* constraintOut, int* axisOut
 // HYPOTHESIS: the tau / damping roles. TODO: clean up: raw layouts.
 namespace hkPoweredChainCalculateVelocities {
 struct Info {
-    const hkVelocityAccumulator* m_bodyInfo;           // 0x00
-    int m_numConstraints;                              // 0x04
-    hkReal m_tau;                                      // 0x08
-    hkReal m_damping;                                  // 0x0C
-    const hkPoweredChainLinearRow* m_linear;           // 0x10
-    const hkPoweredChainVelocityJacobian* m_angular;   // 0x14
-    const int* m_accumulatorOffsets;                   // 0x18
-    const char* m_accumulators;                        // 0x1c
-    u8 unk20[4];                                       // 0x20
-    hkPoweredChainMotorInput_80292B24* m_motors;       // 0x24
+    const hkSolverInfo* m_solverInfo;                                   // 0x00
+    int m_numConstraints;                                               // 0x04
+    hkReal m_tau;                                                       // 0x08
+    hkReal m_damping;                                                   // 0x0C
+    const hkPoweredChainLinearRow* m_linear;                            // 0x10
+    const hkPoweredChainAngularRow* m_angular;                          // 0x14
+    hkPadSpu<const hkVelocityAccumulatorOffset*> m_accumulatorOffsets;  // 0x18
+    hkPadSpu<const u8*> m_accumulators;                                 // 0x1c
+    u8 unk20[4];                                                        // 0x20
+    hkPadSpu<hk3dAngularMotorSolverInfo*> m_motors;                     // 0x24
 };
-// HYPOTHESIS: each velocity row is two float quadruples, with the unused fourth floats cleared.
+// HYPOTHESIS: one linear and one angular vector per link, with both unused w lanes cleared.
 struct Output {
-    hkReal m_linear[4];
-    hkReal m_angular[4];
+    hkVector4 m_linear;
+    hkVector4 m_angular;
 };
 
 // HYPOTHESIS: Havok's hkSolver::getLinearDv0UserTau (the linear counterpart of hkPoweredChain_angularDv0).
 static inline hkReal linearDv0(const hkPoweredChainLinearRow& jac, const hkVelocityAccumulator* a,
-                               const hkVelocityAccumulator* b, const hkVelocityAccumulator* info, hkReal tau,
+                               const hkVelocityAccumulator* b, const hkSolverInfo* info, hkReal tau,
                                hkReal damping) {
     hkVector4 v;
     hkVector4 va;
@@ -1005,8 +1012,8 @@ static inline hkReal linearDv0(const hkPoweredChainLinearRow& jac, const hkVeloc
     vb.setSub4(b->m_linearVel, b->unk40);
     wb.setSub4(hkPoweredChain_angularVel(b), hkPoweredChain_sumAngularVel(b));
     dv.setSub4(va, vb);
-    pa.setMul4(wa, jac.m_angularA);
-    pb.setMul4(wb, jac.m_angularB);
+    pa.setMul4(wa, jac.m_angular.m_angularA);
+    pb.setMul4(wb, jac.m_angular.m_angularB);
     dv.setMul4(dv, jac.m_linear);
     pa.add4(pb);
     v.setAdd4(pa, dv);
@@ -1018,75 +1025,41 @@ static inline hkReal linearDv0(const hkPoweredChainLinearRow& jac, const hkVeloc
     hkVector4 sa;
     hkVector4 sb;
     ds.setSub4(sumLinA, sumLinB);
-    sa.setMul4(sumAngA, jac.m_angularA);
-    sb.setMul4(sumAngB, jac.m_angularB);
+    sa.setMul4(sumAngA, jac.m_angular.m_angularA);
+    sb.setMul4(sumAngB, jac.m_angular.m_angularB);
     ds.setMul4(ds, jac.m_linear);
     sa.add4(sb);
     s.setAdd4(sa, ds);
-    s.mul4(tau * info->unk40.x);
+    s.mul4(tau * info->m_invIntegrateVelocityFactor.x);
     v.mul4(damping);
     hkVector4 r;
     r.setAdd4(s, v);
-    hkSimdReal dot = hkPoweredChain_horizontalAdd3(r);
-    return tau * jac.m_linear(3) - dot;
-}
-
-// The same value as hkPoweredChain_angularDv0, reading the Jacobian's members directly.
-// TODO: clean up: one helper should serve both (fn_80292B78 only matches with the rows bound to references first,
-// this function is closer without).
-static inline hkReal angularDv0(const hkPoweredChainVelocityJacobian& jac, const hkVelocityAccumulator* a,
-                                const hkVelocityAccumulator* b, const hkVelocityAccumulator* info, hkReal tau,
-                                hkReal damping) {
-    hkVector4 v;
-    {
-        hkVector4 da;
-        hkVector4 db;
-        da.setSub4(hkPoweredChain_angularVel(a), hkPoweredChain_sumAngularVel(a));
-        db.setSub4(hkPoweredChain_angularVel(b), hkPoweredChain_sumAngularVel(b));
-        hkVector4 pa;
-        hkVector4 pb;
-        pa.setMul4(da, jac.m_angularA);
-        pb.setMul4(db, jac.m_angularB);
-        v.setAdd4(pa, pb);
-    }
-    hkVector4 q;
-    {
-        hkVector4 sa = hkPoweredChain_sumAngularVel(a);
-        hkVector4 sb = hkPoweredChain_sumAngularVel(b);
-        hkVector4 qa;
-        hkVector4 qb;
-        qa.setMul4(sa, jac.m_angularA);
-        qb.setMul4(sb, jac.m_angularB);
-        q.setAdd4(qa, qb);
-    }
-    q.mul4(tau * info->unk40.x);
-    v.mul4(damping);
-    hkVector4 r;
-    r.setAdd4(q, v);
     hkReal dot = r.horizontalAdd3();
-    return tau * jac.m_angularB.w - dot;
+    return tau * jac.m_linear.w - dot;
 }
 
 extern "C" void fn_8029225C(const Info* info, Output* out) {
     const hkPoweredChainLinearRow* linear = info->m_linear;
-    const hkPoweredChainVelocityJacobian* angular = info->m_angular;
+    const hkPoweredChainAngularRow* angular = info->m_angular;
     for (int row = 0; row < info->m_numConstraints; row++) {
         const hkVelocityAccumulator* accA =
-            (const hkVelocityAccumulator*)hkAddByteOffsetConst(info->m_accumulators, info->m_accumulatorOffsets[row]);
+            (const hkVelocityAccumulator*)info->m_accumulatorOffsets[row].getAccumulator(info->m_accumulators);
         const hkVelocityAccumulator* accB =
-            (const hkVelocityAccumulator*)hkAddByteOffsetConst(info->m_accumulators, info->m_accumulatorOffsets[row + 1]);
+            (const hkVelocityAccumulator*)info->m_accumulatorOffsets[row + 1].getAccumulator(info->m_accumulators);
         Output& result = out[row];
-        const hkPoweredChainMotorInput_80292B24& motors = info->m_motors[row];
+        const hk3dAngularMotorSolverInfo& motors = info->m_motors[row];
         for (int ch = 0; ch < 3; ch++) {
-            hkReal linearVelocity = linearDv0(linear[ch], accA, accB, info->m_bodyInfo, info->m_tau, info->m_damping);
-            result.m_linear[ch] = linearVelocity;
-            const hkPoweredChainMotorEntry_80292B24& motor = motors.entries[ch];
+            hkReal linearVelocity = linearDv0(linear[ch], accA, accB, info->m_solverInfo, info->m_tau, info->m_damping);
+            result.m_linear(ch) = linearVelocity;
+            const hk3dAngularMotorSolverInfo::Motor& motor = motors.m_entries[ch];
+            // MATCH-ONLY: naming the solver input here keeps the second angular product in this block.
+            const hkSolverInfo* solverInfo = info->m_solverInfo;
             hkReal angularVelocity =
-                angularDv0(angular[ch], accA, accB, info->m_bodyInfo, motor.d, motor.e);
-            result.m_angular[ch] = angularVelocity;
+                hkPoweredChain_angularDv0(angular[ch], accA, accB, solverInfo, motor.m_tau, motor.m_damping);
+            result.m_angular(ch) = angularVelocity;
         }
-        result.m_linear[3] = 0.0f;
-        result.m_angular[3] = 0.0f;
+        result.m_linear.w = 0.0f;
+        result.m_angular.w = 0.0f;
         linear += 3;
         angular += 3;
     }

@@ -9118,6 +9118,7 @@ s32 fn_803B1E20(PF_STR* p_path) {
     PF_FILE* p_file;
     s32 err;
     PF_VOLUME* p_vol;
+    const s8* root;
     if (p_path == NULL) {
         lbl_8053B248.last_error = 10;
         return 10;

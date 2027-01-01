@@ -53,8 +53,15 @@ static sqPrizeCheckNext s_nextSequences[24] = {
 };
 
 // Bit number to (word, mask) with signed arithmetic, as in gm_common.cpp.
+// HYPOTHESIS: a one-line getter for the word index; its result is kept in a local before the word is read (with the
+// index written out in the two functions below, the registers of checkPrizeInfo differ).
+static inline int sqBitWord(int bit) {
+    return bit / 32;
+}
+
 static inline u32 sqCheckBit(const u32* bits, int bit) {
-    return (bits[bit / 32] & (1 << (bit % 32))) != 0;
+    int word = sqBitWord(bit);
+    return (bits[word] & (1 << (bit % 32))) != 0;
 }
 
 static inline void sqSetBit(u32* bits, int bit) {

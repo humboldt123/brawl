@@ -6,8 +6,17 @@
 struct hk3dAngularMotorSolverInfo {
     u8 m_states; // 0x00 HYPOTHESIS: name
     u8 unk01[3]; // 0x01
-    // One 0x18-byte block per motor axis; its fourth float moves the axis' angular rhs on the first micro step.
-    float unk04[3][6]; // 0x04
+    // Each axis occupies 0x18 bytes. HYPOTHESIS: field names from the limit checks,
+    // angular RHS update on the first micro step and angular velocity calculation.
+    struct Motor {
+        float m_unk00;
+        float m_minImpulse;
+        float m_maxImpulse;
+        float m_rhs;
+        float m_tau;
+        float m_damping;
+    };
+    Motor m_entries[3]; // 0x04
 
     int getState(int index) const;
 };

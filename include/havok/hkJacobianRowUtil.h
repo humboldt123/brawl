@@ -22,16 +22,16 @@ static inline const hkRotation& hkCoreFromWorld(const hkVelocityAccumulator* acc
 }
 
 // Squared angular parts weighted by the bodies' inverse inertias, summed over x, y and z.
-static inline hkSimdReal hkGetAngularDiag(const hkVector4& angA, const hkVector4& angB, const hkVelocityAccumulator* bodyA,
-                                      const hkVelocityAccumulator* bodyB) {
+static inline void hkGetAngularDiag(const hk2AngJacobianRow& jac, const hkVelocityAccumulator* bodyA,
+                                    const hkVelocityAccumulator* bodyB, hkSimdReal& diag) {
     hkVector4 a;
-    a.setMul4(angA, angA);
+    a.setMul4(jac.m_angular[0], jac.m_angular[0]);
     hkVector4 b;
-    b.setMul4(angB, angB);
+    b.setMul4(jac.m_angular[1], jac.m_angular[1]);
     a.setMul4(a, bodyA->unk30);
     b.setMul4(b, bodyB->unk30);
     a.add4(b);
-    return a.z + (a.x + a.y);
+    diag = a.z + (a.x + a.y);
 }
 
 // The same diagonal with the B product formed first, as the angular limit and angular friction rows inline it

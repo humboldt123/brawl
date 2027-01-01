@@ -12,8 +12,16 @@ extern nw4r::ut::LinkList<cmSubject, 0> lbl_8049DEDC;
 // How much the ranges of the subjects grow, by the number of subjects.
 static float s_rangeScales[5] = { 0.0f, 1.5f, 1.32f, 1.16f, 1.0f };
 
+// The table has scales for up to four subjects.
 static inline float getRangeScale(u32 count) {
-    return (count < 5 ? s_rangeScales[count] : 1.0f) * g_cmAIController->unk138->m_tiltThreshold;
+    if (count < 5) {
+        return s_rangeScales[count];
+    }
+    return 1.0f;
+}
+
+static inline float getTiltThreshold() {
+    return g_cmAIController->unk138->m_tiltThreshold;
 }
 
 // BYTES: as psMin / psMax, but the difference and the result share a register (the same form as in
@@ -41,8 +49,11 @@ static inline float psMaxInPlace(register float a, register float b) {
 }
 
 static inline float clampValue(float value, float low, float high) {
-    float limited = nw4r::math::FSelect(value - low, value, low);
-    return nw4r::math::FSelect(limited - high, high, limited);
+    // MATCH-ONLY: both comparisons use one variable, the original has both differences in one register.
+    float difference = value - low;
+    float limited = nw4r::math::FSelect(difference, value, low);
+    difference = limited - high;
+    return nw4r::math::FSelect(difference, high, limited);
 }
 
 // Keeps a point inside the limits.
@@ -52,15 +63,17 @@ static inline void clampPoint(Vec3f* point, const Rect2D* limit) {
 }
 
 // The distance from which the camera sees the whole range, between the limits of the stage.
-static inline float getRangeDistance(float minX, float minY, float maxX, float maxY, float fovy, float aspect) {
+// The sides are in the order of Rect2D: left, right, up, down.
+static inline float getRangeDistance(float minX, float maxX, float maxY, float minY, float fovy, float aspect) {
     float size = 2.0f * static_cast<float>(tan(0.5f * fovy));
     float distanceX = (maxX - minX) / (size * aspect);
     float distanceY = (maxY - minY) / size;
     float distance = distanceX > distanceY ? distanceX : distanceY;
     CameraController* controller = CameraController::getInstance();
     // HYPOTHESIS: the stage parameter header calls these two slots rotation factors; they limit the distance here.
-    distance = nw4r::math::FSelect(distance - controller->m_stageCameraParam.m_verticalRotationFactor, distance, controller->m_stageCameraParam.m_verticalRotationFactor);
-    return nw4r::math::FSelect(distance - controller->m_stageCameraParam.m_horizontalRotationFactor, controller->m_stageCameraParam.m_horizontalRotationFactor, distance);
+    float high = controller->m_stageCameraParam.m_horizontalRotationFactor;
+    float low = controller->m_stageCameraParam.m_verticalRotationFactor;
+    return clampValue(distance, low, high);
 }
 
 void cmCameraParam::clear() {
@@ -107,6 +120,8 @@ static inline Vec3f getStageCenter() {
     return center;
 }
 
+// MATCH-ONLY: the original keeps the coordinates in one register for the whole function (same as drawADVShadow).
+#pragma opt_lifetimes off
 // Finds the range that shows the subjects of the camera.
 void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
     typedef nw4r::ut::LinkList<cmSubject, 0> SubjectList;
@@ -128,7 +143,8 @@ void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
         if (!unk38) {
             count = 1;
         }
-        float scale = getRangeScale(count);
+        // MATCH-ONLY: a constant reference to the product gives it the register of a temporary.
+        const float& scale = getRangeScale(count) * getTiltThreshold();
         CameraController::getInstance()->m_rangeScale = scale;
         minX = minY = 3.4028235e38f;
         maxX = maxY = -3.4028235e38f;
@@ -145,6 +161,7 @@ void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
             }
             count++;
             Vec3f pos;
+            Vec3f min;
             Vec3f max;
             Rect2D range;
             pos = it->m_pos;
@@ -158,15 +175,14 @@ void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
                 pos.m_z = 0.0f;
             }
             clampPoint(&pos, limit);
-            float left = pos.m_x + range.m_left * scale;
-            max.m_y = pos.m_y + range.m_up * scale;
+            min.m_x = pos.m_x + range.m_left * scale;
+            min.m_y = pos.m_y + range.m_down * scale;
             max.m_x = pos.m_x + range.m_right * scale;
-            float bottom = pos.m_y + range.m_down * scale;
-            double minLeft = clampValue(left, limit->m_left, limit->m_right);
-            double minBottom = clampValue(bottom, limit->m_down, limit->m_up);
-            left = minLeft;
-            bottom = minBottom;
+            max.m_y = pos.m_y + range.m_up * scale;
+            clampPoint(&min, limit);
             clampPoint(&max, limit);
+            float left = min.m_x;
+            float bottom = min.m_y;
             float right = max.m_x;
             float top = max.m_y;
             minX = psMinInPlace(minX, left);
@@ -218,6 +234,7 @@ void cmCameraParam::getViewRangeNormal(cmViewRange* out, const Rect2D* limit) {
     out->m_count = count;
     out->m_distance = distance;
 }
+#pragma opt_lifetimes reset
 
 void cmCameraParam::updateFovyNormal(float fovy, float rate) {
     m_targetFovy = fovy;
@@ -241,13 +258,16 @@ void cmCameraParam::getDistNormal(cmViewRange* range, float aspect) {
     range->m_distance = limited;
 }
 
+// MATCH-ONLY: the original keeps the coordinates in one register for the whole function (same as drawADVShadow).
+#pragma opt_lifetimes off
 // Finds the range that shows all targets, with room above and below them where the limits allow it.
 void cmCameraParam::calcViewRangeTargets(cmViewRange* out, u32 count, const Vec3f* positions, const Rect2D* ranges,
                                          const Rect2D* limit, float fovy, float aspect) {
     if (count == 0 || positions == NULL || ranges == NULL) {
         return;
     }
-    float scale = getRangeScale(count);
+    // MATCH-ONLY: a constant reference to the product gives it the register of a temporary.
+    const float& scale = getRangeScale(count) * getTiltThreshold();
     float above;
     float below;
     float minX;
@@ -261,31 +281,40 @@ void cmCameraParam::calcViewRangeTargets(cmViewRange* out, u32 count, const Vec3
         Vec3f max;
         Vec3f pos = positions[i];
         clampPoint(&pos, limit);
-        max.m_y = pos.m_y + scale * ranges[i].m_up;
-        min.m_y = pos.m_y + scale * ranges[i].m_down;
         min.m_x = pos.m_x + scale * ranges[i].m_left;
+        min.m_y = pos.m_y + scale * ranges[i].m_down;
         max.m_x = pos.m_x + scale * ranges[i].m_right;
+        max.m_y = pos.m_y + scale * ranges[i].m_up;
         clampPoint(&min, limit);
         clampPoint(&max, limit);
         minX = psMinInPlace(minX, min.m_x);
-        maxX = psMaxInPlace(maxX, max.m_x);
         minY = psMinInPlace(minY, min.m_y);
+        maxX = psMaxInPlace(maxX, max.m_x);
         maxY = psMaxInPlace(maxY, max.m_y);
     }
-    float distance = getRangeDistance(minX, minY - 40.0f, maxX, maxY + 32.0f, fovy, aspect);
+    float marginAbove = 32.0f;
+    float marginBelow = 40.0f;
+    float distance = getRangeDistance(minX, maxX, maxY + marginAbove, minY - marginBelow, fovy, aspect);
     distance *= 0.9f;
     float height = distance * static_cast<float>(tan(0.5f * fovy));
-    float roomBelow = minY - limit->m_down;
-    float roomAbove = limit->m_up - maxY;
-    below = psMinInPlace(psMinInPlace(0.38f * height, roomBelow), 40.0f);
-    above = psMinInPlace(psMinInPlace(0.1f * height, roomAbove), 10.0f);
+    // MATCH-ONLY: the rooms are constant references and the wanted sizes are variables that are set between them, which
+    // gives the registers of the original.
+    float maxAbove = 10.0f;
+    float maxBelow = 40.0f;
+    float wantAbove;
+    float wantBelow;
+    const float& roomBelow = minY - limit->m_down;
+    wantBelow = 0.38f * height;
+    const float& roomAbove = limit->m_up - maxY;
+    wantAbove = 0.1f * height;
+    above = psMinInPlace(psMinInPlace(wantAbove, roomAbove), maxAbove);
+    below = psMinInPlace(psMinInPlace(wantBelow, roomBelow), maxBelow);
     if (above < 0.8f * below) {
         above = 0.8f * below;
         below = psMinInPlace(below, roomBelow);
     }
     // HYPOTHESIS: the original calculates this distance and does not use it.
-    float bottom = minY - below;
-    getRangeDistance(minX, bottom, maxX, maxY + above, fovy, aspect);
+    getRangeDistance(minX, maxX, maxY + above, minY - below, fovy, aspect);
     if (above > 0.0f) {
         maxY = psMinInPlace(maxY + above, limit->m_up);
     }
@@ -297,5 +326,6 @@ void cmCameraParam::calcViewRangeTargets(cmViewRange* out, u32 count, const Vec3
     out->m_range.m_bottom = minY;
     out->m_range.m_right = maxX;
     out->m_range.m_top = maxY;
-    out->m_distance = getRangeDistance(minX, minY, maxX, maxY, fovy, aspect);
+    out->m_distance = getRangeDistance(minX, maxX, maxY, minY, fovy, aspect);
 }
+#pragma opt_lifetimes reset

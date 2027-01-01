@@ -48,6 +48,12 @@ static inline float cmClampParam(const float& value, float low, float high) {
     return nw4r::math::FSelect(diff, high, result);
 }
 
+// HYPOTHESIS: stores a default and clamps it in place.
+static inline void cmSetClamped(float& param, float value, float low, float high) {
+    param = value;
+    param = cmClampParam(param, low, high);
+}
+
 static inline int cmAbs(int value) {
     return value < 0 ? -value : value;
 }

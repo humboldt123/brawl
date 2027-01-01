@@ -560,15 +560,23 @@ void soAreaModuleImpl::notifyEventChangeSituation(SituationKind kind, SituationK
 }
 
 // HYPOTHESIS: clamp helper inlined into reciveEvent; name invented.
-static inline float clampHeight(float v, float hi, float lo) {
+static inline float clampHeight(float v, float lo, float hi) {
     float diff = v - lo;
     v = nw4r::math::FSelect(diff, v, lo);
     diff = v - hi;
     return nw4r::math::FSelect(diff, hi, v);
 }
 
-// MATCH-ONLY: __restrict keeps the reads of area and other unordered (as in gr_adventure_enemy_creator.cpp)
-void soAreaModuleImpl::reciveEvent(const gfArea* __restrict area, const gfArea* other) {
+// HYPOTHESIS: small setter for the offset between the two areas, inlined into reciveEvent; name invented.
+static inline void setContactOffset(soAreaContactLog& log, float x, float y) {
+    log.unk10 = x;
+    log.unk14 = y;
+}
+
+// MATCH-ONLY: opt_lifetimes off keeps the order of the additions (as in 1c37b97df0).
+#pragma push
+#pragma opt_lifetimes off
+void soAreaModuleImpl::reciveEvent(const gfArea* area, const gfArea* other) {
     int capacity = m_areaContactLogArray->capacity();
     int size = m_areaContactLogArray->size();
     if (size < capacity) {
@@ -576,24 +584,23 @@ void soAreaModuleImpl::reciveEvent(const gfArea* __restrict area, const gfArea* 
         if (bool(m_areaInstanceArray->at(index).m_isEnable) == true) {
             float otherY = other->m_aabBox.m_unk2;
             float areaY = area->m_aabBox.m_unk2;
-            float y = 0.5f * ((otherY + other->m_aabBox.m_unk4) - (areaY + area->m_aabBox.m_unk4));
-            float x = 0.5f * ((other->m_aabBox.m_unk1 + other->m_aabBox.m_unk3) - (area->m_aabBox.m_unk1 + area->m_aabBox.m_unk3));
-            float height = clampHeight(otherY - areaY, 127.0f, -128.0f);
             soAreaContactLog log = { 0 };
             log.m_area = index;
             log.m_areaId = other->m_id;
             log.unk8 = other->m_ownerId;
             log.m_category = other->m_category;
             log.unkD = other->m_group;
-            log.unk10 = x;
-            log.unk14 = y;
-            log.unkE = height;
+            setContactOffset(log,
+                0.5f * ((other->m_aabBox.m_unk1 + other->m_aabBox.m_unk3) - (area->m_aabBox.m_unk1 + area->m_aabBox.m_unk3)),
+                0.5f * ((otherY + other->m_aabBox.m_unk4) - (areaY + area->m_aabBox.m_unk4)));
+            log.unkE = clampHeight(otherY - areaY, -128.0f, 127.0f);
             m_areaContactLogArray->push(log);
         }
     } else if (!m_logOverThrough) {
         OSReport("Area Log Capacity Over [%s], size=%d, capacity=%d\n", m_moduleAccesser->m_stageObject->m_taskName, size, capacity);
     }
 }
+#pragma pop
 
 bool soAreaModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, soAnimCmdEventS32 unk3) {
     s8 group = acmd->getGroup();

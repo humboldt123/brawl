@@ -25,7 +25,9 @@ extern "C" void fn_80098188(phIkController* controller, int idx, float weight);
 extern "C" u32 fn_80096FB0(phIkController* controller, const char* name0, const char* name1, const char* name2, const char* name3, nw4r::g3d::ResMdl* resMdl, int flag);
 extern "C" phIkController* fn_8009B238(void* data);
 u32 lbl_27_data_DE8 = 0xFFFFFFFF;
-extern u8 lbl_27_data_DEC;
+// BYTES: the stated alignment (the address is 4-aligned) turns copy propagation off in setUpMtx2ndBoth, the only
+// function that reads it, so the single-use locals there stay in registers of their own (99.773% without it).
+extern u8 lbl_27_data_DEC __attribute__((aligned(4)));
 
 // HYPOTHESIS: layout of one entry of the IK table behind m_ikData.
 struct soPhysicsIKNodeTable {
@@ -480,16 +482,6 @@ void soPhysicsModuleImpl::destructController() {
     }
 }
 
-void soPhysicsModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
-    set2ndGravity(1.0f);
-    set2ndSleep(false);
-    if (unk30 != NULL) {
-        for (int index = 0; index < m_ikHandles->size(); ++index) {
-            unk30->resetToeAngle(m_ikHandles->at(index).unk0);
-        }
-    }
-}
-
 bool soPhysicsModuleImpl::is2ndBothReverse() {
     ph2ndary2Controller* controller = m_2ndary2Controller;
     if (controller != NULL) {
@@ -896,7 +888,8 @@ static inline void setUpMtx2ndBoth(ph2ndary2Controller* controller, Matrix* worl
             controller->m_controller[0]->initNode(worldMtx, scnMdl->m_resMdl);
             fn_80092250(controller->m_controller[0]);
             fn_8008AD64(controller);
-            controller->m_controller[0]->unk20 = lbl_27_data_DEC;
+            ph2ndaryController* first = controller->m_controller[0];
+            first->unk20 = lbl_27_data_DEC;
             controller->unk08[1] = 0;
         } else {
             controller->m_controller[0]->calacCallBackTimingCFor2ndary((int)worldMtx, (int)scnMdl, 1, 0);
@@ -913,8 +906,9 @@ void soPhysicsModuleImpl::setUpMtx2ndBoth(bool reverse) {
         ((!reverse && is2ndBoth() == true) || (reverse == true && is2ndBothReverse() == true))) {
         Matrix* worldMtx = m_moduleAccesser->getModelModule().getWorldMtxArray();
         u32 nodes[200];
-        int count = m_2ndary2Controller->get2ndaryLastNode(nodes,
-            m_moduleAccesser->getModelModule().getScnMdl()->m_resMdl);
+        nw4r::g3d::ScnMdl* scnMdl = m_moduleAccesser->getModelModule().getScnMdl();
+        u32* lastNodes = nodes;
+        int count = m_2ndary2Controller->get2ndaryLastNode(lastNodes, scnMdl->m_resMdl);
         m_moduleAccesser->getModelModule().setUpMtx(nodes, count);
         ::setUpMtx2ndBoth(m_2ndary2Controller, worldMtx, m_moduleAccesser->getModelModule().getScnMdl());
         m_moduleAccesser->getModelModule().setLockMtx(true);
@@ -1019,4 +1013,13 @@ bool soPhysicsModuleImpl::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser*,
         return true;
     }
     return false;
+}
+void soPhysicsModuleImpl::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
+    set2ndGravity(1.0f);
+    set2ndSleep(false);
+    if (unk30 != NULL) {
+        for (int index = 0; index < m_ikHandles->size(); ++index) {
+            unk30->resetToeAngle(m_ikHandles->at(index).unk0);
+        }
+    }
 }

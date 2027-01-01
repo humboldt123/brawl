@@ -268,32 +268,22 @@ void grCollConv::get_Line2_point(u16 line, s16* vtx0, s16* vtx1) {
     float tmpY[2];
     float pos[4][3];
 
+    for (int k = 0; k < 4; k++) {
+        vtx[k] = s_lineWork[line].m_vtx[k];
+    }
+    for (int k = 0; k < 4; k++) {
+        u16 n = s_lineWork[line].m_vtx[k];
+        pos[k][0] = s_vtxWork[n].m_x;
+        pos[k][1] = s_vtxWork[n].m_y;
+        pos[k][2] = s_vtxWork[n].m_z;
+    }
     found[1] = -1;
-    grCollConvLineWork* work = &s_lineWork[line];
-    vtx[0] = work->m_vtx[0];
-    vtx[1] = work->m_vtx[1];
-    vtx[2] = work->m_vtx[2];
-    vtx[3] = work->m_vtx[3];
-    grCollConvVtxWork* v0 = &s_vtxWork[vtx[0]];
-    pos[0][0] = v0->m_x;
-    pos[0][1] = v0->m_y;
-    pos[0][2] = v0->m_z;
-    grCollConvVtxWork* v1 = &s_vtxWork[vtx[1]];
-    pos[1][0] = v1->m_x;
-    pos[1][1] = v1->m_y;
-    pos[1][2] = v1->m_z;
-    grCollConvVtxWork* v2 = &s_vtxWork[vtx[2]];
-    pos[2][0] = v2->m_x;
-    pos[2][1] = v2->m_y;
-    pos[2][2] = v2->m_z;
-    grCollConvVtxWork* v3 = &s_vtxWork[vtx[3]];
-    pos[3][0] = v3->m_x;
-    pos[3][1] = v3->m_y;
-    pos[3][2] = v3->m_z;
     found[0] = -1;
     bool onPlane = false;
+    // MATCH-ONLY: declaration order.
+    int i;
     int count = 0;
-    for (int i = 0; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         float* p0 = pos[i];
         float* p1 = pos[(i == 3) ? 0 : i + 1];
         if (p0[2] * p1[2] < 0.0f) {

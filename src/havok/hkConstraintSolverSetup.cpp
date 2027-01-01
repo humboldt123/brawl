@@ -16,6 +16,7 @@
 #define HK_MONITOR_STREAM_LIMIT_FIRST
 #include <havok/hkConstraintSolverSetup.h>
 #include <havok/hkRigidMotionUtil.h>
+#include <havok/hkVelocityAccumulator.h>
 #include <havok/hkEntity.h>
 #include <havok/hkConstraintInstance.h>
 #include <havok/hkConstraintInternal.h>
@@ -31,50 +32,42 @@ void hkConstraintSolverSetup::integrate(void* a, void* b, void* c) {
 #pragma pop
 
 void hkConstraintSolverSetup::oneStepIntegrate(hkEntity** entities, int count, u8* base) {
-    // TODO: clean up (the aligned local only switches copy propagation off, as in the original).
-    int dummy __attribute__((aligned(16))) = 0;
     for (int i = 0; i < count; i++) {
         hkEntity* entity = entities[i];
-        u8* state = base + entity->m_solverData;
-        float* src = (float*)(state + 0x10);
-        float* dst = (float*)(state + 0x40);
-        dst[0] = src[0];
-        dst[1] = src[1];
-        dst[2] = src[2];
-        dst[3] = src[3];
-        dst[4] = src[4];
-        dst[5] = src[5];
-        dst[6] = src[6];
-        dst[7] = src[7];
-        void* record[2];
-        record[0] = (u8*)entity + 0xa0;
-        hkRigidMotionUtil::hkRigidMotionUtilApplyAccumulators(*(const hkStepInfo*)this, (hkVelocityAccumulator*)state,
-                                                              (hkEntity**)record, 1, 0, (u8*)entity + 0xa0);
+        hkVelocityAccumulator* acc = (hkVelocityAccumulator*)(base + entity->m_solverData);
+        for (int lane = 0; lane < 4; ++lane) {
+            hkSimdReal v = acc->m_linearVel(lane);
+            acc->unk40(lane) = v;
+        }
+        for (int lane = 0; lane < 4; ++lane) {
+            hkSimdReal v = acc->m_angularVel(lane);
+            acc->unk50(lane) = v;
+        }
+        // With a zero motion offset the callee expects the motion itself as the entry base.
+        hkEntity* motionBase = (hkEntity*)entity->getMotion();
+        hkRigidMotionUtil::hkRigidMotionUtilApplyAccumulators(*(const hkStepInfo*)this, acc, &motionBase,
+                                                              1, 0, motionBase);
     }
 }
 
 void hkConstraintSolverSetup::shutdownSolver() {}
 
-#include <havok/hkVelocityAccumulator.h>
 #include <havok/hkMatrix3.h>
 
 // Byte distance from base to p.
 static inline int hkGetByteOffsetCpuPtr(const void* base, const void* p) { return (const char*)p - (const char*)base; }
 // hkRigidMotionUtil: builds one accumulator per entity and returns the new accumulator cursor.
 // HYPOTHESIS: the parameters (step, entities, count, motion offset in an entity, accumulator base, first new one).
-extern "C" hkVelocityAccumulator* fn_802E6FD0(const hkStepInfo& info, hkEntity** entities, int numEntities,
+extern "C" hkVelocityAccumulator* fn_802E6FD0(const hkStepInfo& info, hkEntity* const* entities, int numEntities,
                                                int motionOffset, char* accumulatorsBase,
                                                hkVelocityAccumulator* accumulators);
 
 // Adds one velocity accumulator per entity (the first call also writes the fixed accumulator at the start of the
 // region) and moves their summed velocities into the region-1 velocity buffer. The entity's m_solverData becomes the
 // byte offset of its accumulator. HYPOTHESIS: the region names (see hkConstraintSolverResources).
-// TODO: clean up (98.3: in the unrolled first loop the target loads the entity before the cursor and base; the
-// unsigned count compare comes from the mixed int / unsigned loop condition).
-void hkConstraintSolverSetup::internalAddAccumulators(hkConstraintSolverResources& s, hkEntity** entities,
+// TODO: clean up (the unsigned count compare comes from the mixed int / unsigned loop condition).
+void hkConstraintSolverSetup::internalAddAccumulators(hkConstraintSolverResources& s, hkEntity* const* entities,
                                                       int numEntities) {
-    // TODO: clean up (the aligned local only switches copy propagation off, as in the original).
-    int dummy __attribute__((aligned(16))) = 0;
     if (numEntities == 0) {
         return;
     }
@@ -89,8 +82,12 @@ void hkConstraintSolverSetup::internalAddAccumulators(hkConstraintSolverResource
         ((hkMatrix3*)&fixed->unk50)->setZero();
         s.m_region0Cursor = (char*)(fixed + 1);
         hkVector4* fixedVel = (hkVector4*)s.m_region1Begin;
-        fixedVel[1].setZero4();
-        fixedVel[0].setZero4();
+        hkSimdReal zero = 0.0f;
+        for (int v = 1; v >= 0; --v) {
+            for (int lane = 3; lane >= 0; --lane) {
+                fixedVel[v](lane) = zero;
+            }
+        }
     }
     for (int i = 0; i < (unsigned int)numEntities; i++) {
         entities[i]->m_solverData = i * (int)sizeof(hkVelocityAccumulator) + hkGetByteOffsetCpuPtr(s.m_region0Begin, s.m_region0Cursor);
@@ -223,91 +220,66 @@ extern "C" int fn_802E09D8(const char* o, int, int n) {
     return 0x1000000;
 }
 
-// Whether the jacobians, schemas and the two solver result areas of the constraints still fit into their regions.
-// The constraints with priority 4 and up write their results into the second area.
-// HYPOTHESIS: the region meanings and the priority split.
-// TODO: clean up (70%: same instruction count, the unrolled loop's register allocation differs).
+#include <havok/hkJacobianSchema.h>
+#include <havok/hkAgent1nTrack.h>
+
+// Check space for Jacobians, solver results and the two schema streams. Each stream needs a final tag.
+// HYPOTHESIS: the byte counts and the split at PRIORITY_TOI_FORCED correspond to the writer above.
 hkBool hkConstraintSolverSetup::internalIsMemoryOkForNewJacobianElements(hkConstraintSolverResources& s,
                                                                        hkConstraintInstance** constraints,
                                                                        int numConstraints) {
-    hkConstraintInstance** end = constraints + numConstraints;
-    char* results[2];
-    results[0] = s.m_region4Cursor;
-    results[1] = s.m_region5Cursor;
-    char* jacobians = s.m_region2Cursor;
-    char* schemas = s.m_region3Cursor;
-    for (hkConstraintInstance** c = constraints; c < end; c++) {
-        hkConstraintInternal* ci = (hkConstraintInternal*)(*c)->m_internal;
-        int area = (u8)(*c)->m_priority;
-        area = area >= 4;
-        jacobians += ci->m_unk14;
-        schemas += ci->m_unk18 * 4;
-        results[area] += ci->m_unk16;
+    // HYPOTHESIS: the local schema cursors use the same wrapper as hkConstraintQueryOut.
+    // Its pointer conversion selects a writable slot without advancing the live solver resources.
+    hkPadSpu<hkJacobianSchema*> streams[2];
+    streams[0] = (hkJacobianSchema*)s.m_region4Cursor;
+    streams[1] = (hkJacobianSchema*)s.m_region5Cursor;
+    hkJacobianElement* jacobians = (hkJacobianElement*)s.m_region2Cursor;
+    char* solverResults = s.m_region3Cursor;
+    for (hkConstraintInstance** c = constraints, **end = constraints + numConstraints; c < end; ++c) {
+        const hkConstraintInstance* constraint = *c;
+        const hkConstraintInternal* ci = (const hkConstraintInternal*)constraint->m_internal;
+        const int priority = (u8)constraint->m_priority;
+        solverResults += ci->m_unk18 * 4;
+        jacobians = hkAddByteOffset(jacobians, ci->m_unk14);
+        hkJacobianSchema** stream = streams[priority >= hkConstraintInstance::PRIORITY_TOI_FORCED];
+        *stream = hkAddByteOffset(*stream, ci->m_unk16);
     }
-    if (jacobians > s.m_region2End || schemas > s.m_region3End || results[0] + 4 > s.m_region4End ||
-        results[1] + 4 > s.m_region5End) {
+    if (jacobians > (hkJacobianElement*)s.m_region2End || solverResults > s.m_region3End ||
+        (hkJacobianSchema*)streams[0] + 1 > (hkJacobianSchema*)s.m_region4End ||
+        (hkJacobianSchema*)streams[1] + 1 > (hkJacobianSchema*)s.m_region5End) {
         return false;
     }
     return true;
 }
 
-// fn_802E0D84: body from https://github.com/jj-link/brawl src/havok/fn_802E0D84.cpp (namespaced; labels as in our symbols).
-#include <types.h>
-namespace jj_fn_802E0D84 {
-extern "C" void fn_802987AC(void*, u32, u32, u32, u32);
-extern "C" f32 lbl_805A4310;
+extern "C" void fn_802987AC(const hkSolverInfo* solverInfo, char* schemas, char* accumulators,
+                            char* jacobianBuffer, char* results);
+extern "C" hkReal lbl_805A4310;
 
-struct Fn802E0D84Obj {
-    u8 pad0[0x4];
-    void* unk4;
-    u8 pad8[0x4];
-    u32 unkC;
-    u8 pad10[0xC];
-    u32 unk1C;
-    u8 pad20[0x4];
-    u32 unk24;
-    u8 pad28[0x4];
-    u32 unk2C;
-    u8 pad30[0x4];
-    u32 unk34;
-    u32 unk38;
-    u32 unk3C;
-    u8 pad40[0x4];
-    u32 unk44;
-    u32 unk48;
-    u32 unk4C;
-    u32 unk50;
-    f32* unk54;
-    f32* unk58;
-};
-
-// TODO: cleanup (shape from jj-link/brawl fn_802E0D84)
-extern "C" void fn_802E0D84(Fn802E0D84Obj* self, s32 arg1) {
-    f32* p;
-    f32* end;
-    f32 val;
-
-    if (arg1 == 0) {
-        self->unk38 = self->unk2C;
-        self->unk48 = self->unk3C;
+// subSolve (based on jj-link/brawl fn_802E0D84). Both callers of fn_802987AC pass the same regions used
+// in hkContinuousSimulation. Region 3 advances by four bytes per solver result.
+extern "C" void fn_802E0D84(hkConstraintSolverResources& s, int arg) {
+    if (arg == 0) {
+        s.m_region4Cursor2 = s.m_region4Begin;
+        s.m_region5Cursor2 = s.m_region5Begin;
     }
-    p = self->unk58;
-    val = lbl_805A4310;
-    while (p < (end = self->unk54)) {
+    hkReal* p = (hkReal*)s.m_region3Cursor2;
+    hkReal* end;
+    hkReal val = lbl_805A4310;
+    while (p < (end = (hkReal*)s.m_region3Cursor)) {
         *p = val;
         p++;
     }
-    self->unk58 = end;
-    if (self->unk38 != self->unk34) {
-        fn_802987AC(self->unk4, self->unk38, self->unkC, self->unk1C, self->unk24);
+    s.m_region3Cursor2 = (char*)end;
+    if (s.m_region4Cursor2 != s.m_region4Cursor) {
+        fn_802987AC(s.m_solverInfo, s.m_region4Cursor2, s.m_region0Begin, s.m_region2Begin, s.m_region3Begin);
     }
-    if (self->unk48 != self->unk44) {
-        fn_802987AC(self->unk4, self->unk48, self->unkC, self->unk1C, self->unk24);
+    if (s.m_region5Cursor2 != s.m_region5Cursor) {
+        fn_802987AC(s.m_solverInfo, s.m_region5Cursor2, s.m_region0Begin, s.m_region2Begin, s.m_region3Begin);
     }
-    self->unk38 = self->unk34;
-    self->unk48 = self->unk44;
+    s.m_region4Cursor2 = s.m_region4Cursor;
+    s.m_region5Cursor2 = s.m_region5Cursor;
 }
-} // namespace jj_fn_802E0D84
 
 #include <havok/hkMonitorStream.h>
 #include <havok/hkThreadMemory.h>

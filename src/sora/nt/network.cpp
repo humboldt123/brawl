@@ -13,6 +13,7 @@
 #include <gf/gf_callback.h>
 #include <gf/gf_shutdown_manager.h>
 #include <gf/gf_system_callback.h>
+#include <gf/gf_trigger_callback.h>
 #include <string.h>
 #include <types.h>
 
@@ -29,7 +30,9 @@ extern "C" void create__10NtMatchingFb(NtMatching* matching, bool restart);
 extern "C" void decodeCmd__4NtTrFUcPUcl(u8 aid, u8* buffer, s32 size); // NtTr::decodeCmd; include/nt/nt_tr.h is in the same pull request
 
 // Starts the end of the network when the game resets.
-class ntResetCallback : public gfCallBack {
+// HYPOTHESIS: a gfTriggerCallback, like the other callback of the shutdown manager (gfHomeMenu). The static initialiser
+// has the trace of an inlined constructor between gfCallBack's and this one.
+class ntResetCallback : public gfTriggerCallback {
 public:
     virtual void userProc() {
         Network* network = &g_Network;

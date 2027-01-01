@@ -676,20 +676,6 @@ int fn_80156164(void* self, void* arg1) {
 }
 
 // TODO: clean up, give variables real names
-extern "C" void showError__11nteWatchingFll(void*);
-
-extern "C" void fn_801571F0(void* self) {
-    showError__11nteWatchingFll(reinterpret_cast<u8*>(self) - 0x340);
-}
-
-extern "C" void notifySBSEndProc__11nteWatchingFll(void*);
-
-// TODO: clean up, give variables real names
-extern "C" void fn_801571F8(void* self) {
-    notifySBSEndProc__11nteWatchingFll(reinterpret_cast<u8*>(self) - 0x344);
-}
-
-// TODO: clean up, give variables real names
 namespace jj_80157048 {
 typedef unsigned char u8;
 typedef int s32;
@@ -748,8 +734,9 @@ extern "C" s32 fn_80157048(s32 unused, u8* data) {
 
 extern "C" s32 fn_80157048(s32 unused, u8* data);
 
-static inline void readMaskTo(u64& mask, const u8* p) {
-    mask = ((u64)p[0] << 56) + ((u64)p[1] << 48) + ((u64)p[2] << 40) + ((u64)p[3] << 32) + ((u64)p[4] << 24) +
+// Reads a big-endian mask of 64 bits.
+static inline u64 readMask(const u8* p) {
+    return ((u64)p[0] << 56) + ((u64)p[1] << 48) + ((u64)p[2] << 40) + ((u64)p[3] << 32) + ((u64)p[4] << 24) +
            ((u64)p[5] << 16) + ((u64)p[6] << 8) + (u64)p[7];
 }
 // The average of m_unk22C over the human players (state 0).
@@ -796,7 +783,7 @@ bool nteWatching::_judgeUpload(s32* winCount) {
         netReport("Uploadしてはいけないキャラを無視します\n");
     } else {
         u64 stageMask;
-        readMaskTo(stageMask, setting->m_stageMask);
+        stageMask = readMask(setting->m_stageMask);
         u16 stage = result->m_stageKind;
         u32 bit = 1 << (stage - 32);
         if (stage < 32) {
@@ -818,10 +805,12 @@ bool nteWatching::_judgeUpload(s32* winCount) {
         netReport("Uploadして良いステージです\n");
 
         u64 charaMask;
-        readMaskTo(charaMask, setting->m_charaMask);
+        charaMask = readMask(setting->m_charaMask);
         for (chara = 0; chara < 7; chara++) {
             if (result->m_playersResultInfo[chara].m_state <= 1) {
-                if (!(charaMask & (1ULL << result->m_playersResultInfo[chara].m_characterKind))) {
+                u64 allowed = charaMask;
+                allowed &= 1ULL << result->m_playersResultInfo[chara].m_characterKind;
+                if (!allowed) {
                     netReport("Uploadしてはいけないキャラが含まれている mask %012llu cKind %d\n", charaMask,
                               result->m_playersResultInfo[chara].m_characterKind);
                     return false;

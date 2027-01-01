@@ -1,4 +1,3 @@
-#define NW4R_AUTO_LOCK_PARAMETER // sndHeapSys::sndHeapSys (nw4r/ut/ut_lock.h)
 #include <snd/snd_system.h>
 #include <gf/gf_heap_manager.h>
 #include <types.h>

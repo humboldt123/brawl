@@ -21,13 +21,13 @@ mo_fighter/ft_poke/ft_poke_lizardon.cpp:
 mo_fighter/ft_poke/ft_pokelizardon_status_uniq_process_crush_rock.cpp:
 	.text       start:0x0000DD40 end:0x0000DF88
 	.ctors      start:0x00000004 end:0x00000008
-	.data       start:0x00006EB0 end:0x00006F30
+	.data       start:0x00006EB0 end:0x00006F50
 	.bss        start:0x00000160 end:0x00000170
 
 mo_fighter/ft_poke/wn_poke_lizardon_rock.cpp:
 	.text       start:0x0000DF88 end:0x00011768
 	.rodata     start:0x00000010 end:0x00000030
-	.data       start:0x00006F30 end:0x000077B8
+	.data       start:0x00006F50 end:0x000077B8
 	.bss        start:0x00000170 end:0x00000240
 
 mo_fighter/ft_poke/wn_poke_lizardon_rock_stone.cpp:
@@ -46,12 +46,13 @@ mo_fighter/ft_poke/ft_poke_zenigame.cpp:
 	.text       start:0x00013DCC end:0x0001A5B8
 	.ctors      start:0x0000000C end:0x00000010
 	.rodata     start:0x00000050 end:0x00000060
-	.data       start:0x00007D30 end:0x000098F0
+	.data       start:0x00007D30 end:0x000098C8
 	.bss        start:0x000002E8 end:0x000004C0
 
 mo_fighter/ft_poke/ft_poke_zenigame_kinetic_transactor.cpp:
 	.text       start:0x0001A5B8 end:0x0001AFE0
 	.rodata     start:0x00000060 end:0x00000078
+	.data       start:0x000098C8 end:0x000098F0
 
 mo_fighter/ft_poke/ft_pokezenigame_status_uniq_process_special_s.cpp:
 	.text       start:0x0001AFE0 end:0x0001B63C

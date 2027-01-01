@@ -2,6 +2,7 @@
 #define MU_NOTICE_WND_SELECTED_BOOL
 #define MU_SELCHAR_UNIT_DECLS
 
+#include <mu/mu_select_stage_task.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_pad_system.h>
 #include <gf/gf_task_scheduler.h>
@@ -16,7 +17,6 @@
 #include <mu/mu_object.h>
 #include <mu/mu_scn_mdl_expand.h>
 #include <mu/mu_select_stage_file_task.h>
-#include <mu/mu_select_stage_task.h>
 #include <mu/mu_stage_table.h>
 #include <mu/mu_wifi_cnt_wnd.h>
 #include <mu/wifi/mu_wifi_interface.h>
@@ -79,6 +79,11 @@ static inline void setBackAnim(muSelectStageTask* task, int pose);
 
 inline void playSE(int id) {
     g_sndSystem->playSE(static_cast<SndID>(id), -1, 0, 0, -1);
+}
+
+// HYPOTHESIS: the objects are read through a getter.
+static inline MuObject* getObj(const muSelectStageTask* task, int index) {
+    return task->m_objs[index];
 }
 
 inline u32 muSelectStageTask::getThumbNum(int page) const {
@@ -229,7 +234,7 @@ inline void muSelectStageTask::clearCursor() {
     m_expands[0]->Remove(m_objs[Obj_Cursor]->m_sceneModel);
     for (int i = 0; i < EditLine_Num; i++) {
         int priority;
-        MuObject* obj = m_objs[Obj_EditLine + i];
+        MuObject* obj = getObj(this, Obj_EditLine + i);
         if (obj != NULL) {
             obj->setFrameVisible(0.0f);
             priority = i + m_drawPriority + 12;
@@ -249,7 +254,7 @@ inline void muSelectStageTask::setEditCursor(int index) {
     clearCursor();
     int line = index - (int)m_editScroll;
     if (line >= 0 && line < EditLine_Num) {
-        MuObject* obj = m_objs[Obj_EditLine + line];
+        MuObject* obj = getObj(this, Obj_EditLine + line);
         obj->setFrameVisible(1.0f);
         obj->m_scnMdl->SetPriorityDrawOpa(19);
         obj->m_scnMdl->SetPriorityDrawXlu(19);
@@ -293,8 +298,8 @@ inline void stopMatColAnim(MuObject* obj) {
 // The pointer is on nothing any more.
 inline void muSelectStageTask::resetButtons() {
     m_pointed = Article_None;
-    stopMatColAnim(m_objs[Obj_Back]);
-    stopMatColAnim(m_objs[Obj_Wait]);
+    stopMatColAnim(getObj(this, Obj_Back));
+    stopMatColAnim(getObj(this, Obj_Wait));
 }
 
 inline void muSelectStageTask::openNotice(int kind, int msgId, void* msgData) {
@@ -334,7 +339,7 @@ inline void muSelectStageTask::decideRandom(int useCustom) {
 
 inline void muSelectStageTask::startDecide() {
     m_step = Step_Decided;
-    MuObject* obj = m_objs[Obj_Decide];
+    MuObject* obj = getObj(this, Obj_Decide);
     if (m_mode != Mode_MyMusic) {
         m_group->Insert(m_group->Size(), obj->m_sceneModel);
         obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(1.0f);
@@ -1676,11 +1681,10 @@ void muSelectStageTask::randomProc() {
         dispPage(m_page);
     }
     if (m_selKind == Sel_Stage) {
-        int index = m_random.m_index;
         m_pointerJump.m_isRequested = 1;
         m_pointerJump.m_isEditLine = 0;
-        m_pointerJump.m_index = index;
-        setThumbCursor(index);
+        m_pointerJump.m_index = m_random.m_index;
+        setThumbCursor(m_random.m_index);
         dispPreview(m_random.m_index + Article_Icon);
         *m_playedStages |= (s64)1 << m_random.m_stage;
     } else {
@@ -1697,7 +1701,8 @@ void muSelectStageTask::randomProc() {
 
 void muSelectStageTask::editLoadingProc() {
     m_loadWait--;
-    if (s_fileTask->m_edit.m_state != 0) {
+    muSelectStageEditRequest::State state = s_fileTask->m_edit.m_state;
+    if (state != muSelectStageEditRequest::State_None) {
         return;
     }
     if (m_loadWait > 0) {
@@ -1708,7 +1713,14 @@ void muSelectStageTask::editLoadingProc() {
     if (s_fileTask->m_edit.m_error == 0) {
         startDecide();
     } else {
-        openNotice(0, s_fileTask->m_edit.m_error == 1 ? 1 : 2, m_editMsgData);
+        // HYPOTHESIS: the message as a local.
+        int msgId;
+        if (s_fileTask->m_edit.m_error == 1) {
+            msgId = 1;
+        } else {
+            msgId = 2;
+        }
+        openNotice(0, msgId, m_editMsgData);
         m_step = Step_EditError;
     }
 }

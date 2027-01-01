@@ -38,9 +38,37 @@
 // Lookup table of the modulo-3 successor/predecessor (other unit, referenced by its symbol).
 extern "C" const s8 lbl_805A47DC[];
 
+// The accessors are inlined in ManifoldCapsVsCaps (each use takes the address again) and called in CapsVsTri, which is built
+// without inlining.
+inline hkVector4& hkContactPoint::getSeparatingNormal() { return m_normal; }
+inline hkReal hkContactPoint::getDistance() const { return m_normal.w; }
+
 // HYPOTHESIS: an inline maximum taken by value.
 static inline hkReal hkMaxLane(hkReal a, hkReal b) {
     return a > b ? a : b;
+}
+
+// HYPOTHESIS: hkVector4::normalize3 with the rounded estimate of length3 (the name is ours). BYTES: both normalizations
+// of ManifoldCapsVsCaps round the estimate at once.
+static inline hkReal lengthInverseRounded3(const hkVector4& v) {
+    hkReal lenSq = v.lengthSquared3();
+    if (lenSq) {
+        return hkVector4_sqrtInverse(lenSq);
+    }
+    return 0.0f;
+}
+static inline void normalizeRounded3(hkVector4& v) { v.mul4(lengthInverseRounded3(v)); }
+
+// HYPOTHESIS: inline of its own (the name is ours): sets the normal of a contact and returns its distance.
+static inline hkReal setContactNormal(const hkVector4& diff2, hkReal distSq2, const hkVector4& defaultNormal, hkVector4& normal) {
+    hkReal dist2 = 1.0f / hkVector4_sqrtInverseEstimate(distSq2);
+    normal = diff2;
+    if (distSq2 > HK_REAL_EPSILON) {
+        normalizeRounded3(normal);
+    } else {
+        normal = defaultNormal;
+    }
+    return dist2;
 }
 
 // HYPOTHESIS: an inline helper (the name is ours): replaces the contact when p and q are closer than it is now.
@@ -52,20 +80,12 @@ static inline void hkCollideCapsuleUtil_updateContact(const hkVector4& p, hkReal
     diff2.setSub4(p, q);
     hkReal distSq2 = diff2.lengthSquared3();
     if (distSq2 < maxD * maxD) {
-        hkReal dist2 = 1.0f / hkVector4_sqrtInverseEstimate(distSq2);
-        cp->m_normal = diff2;
-        if (distSq2 > HK_REAL_EPSILON) {
-            cp->m_normal.normalize3();
-        } else {
-            cp->m_normal = defaultNormal;
-        }
+        hkReal dist2 = setContactNormal(diff2, distSq2, defaultNormal, cp->m_normal);
         cp->m_position.setAddMul4(p, cp->m_normal, capsBRadius - dist2);
         cp->m_normal.w = dist2 - radiusSum2;
     }
 }
 
-// TODO: clean up: 99.67: two pairs of registers (flags/normal, squared length/estimate), the y/z order in the
-// far-apart exit, and two swapped stack slots in the contact update.
 // Up to three contacts between two capsules: the closest points of the two axes, and for (near) parallel axes the
 // two ends of the overlap. Each contact replaces points[i] only when it is closer than points[i]'s distance.
 void hkCollideCapsuleUtilManifoldCapsVsCaps(const hkVector4* capsA, hkReal capsARadius, const hkVector4* capsB,
@@ -140,28 +160,27 @@ done:
     pointA.setAddMul4(A[0], dA, t);
     pointB.setAddMul4(capsB[0], dB, u);
     diff.setSub4(pointA, pointB);
-    hkReal m = hkMaxLane(HK_REAL_EPSILON, radiusSum + points[0].m_normal.w);
+    hkReal m = hkMaxLane(HK_REAL_EPSILON, radiusSum + points[0].getDistance());
     hkReal distSq = diff.lengthSquared3();
     hkReal dist;
     if (distSq < m * m) {
-        hkVector4& normal = points[0].m_normal;
-        points[0].m_normal = diff;
+        points[0].getSeparatingNormal() = diff;
         if (distSq < HK_REAL_EPSILON) {
             dist = 0.0f;
-            hkVector4Util_calculatePerpendicularVector(dA, normal);
-            points[0].m_normal.normalize3();
+            hkVector4Util_calculatePerpendicularVector(dA, points[0].getSeparatingNormal());
+            normalizeRounded3(points[0].getSeparatingNormal());
         } else {
             hkReal inv = hkVector4_sqrtInverseEstimate(distSq);
             dist = inv * distSq;
-            points[0].m_normal.mul4(inv);
+            points[0].getSeparatingNormal().mul4(inv);
         }
-        points[0].m_position.setAddMul4(pointA, points[0].m_normal, capsBRadius - dist);
+        points[0].m_position.setAddMul4(pointA, points[0].getSeparatingNormal(), capsBRadius - dist);
         points[0].m_normal.w = dist - radiusSum;
     } else {
         hkReal inv = hkVector4_sqrtInverseEstimate(distSq);
         hkReal length = inv * distSq;
-        points[0].m_normal = diff;
-        points[0].m_normal.mul4(inv);
+        points[0].getSeparatingNormal() = diff;
+        points[0].getSeparatingNormal().mul4(inv);
         points[0].m_normal.w = length - radiusSum;
         return;
     }
@@ -521,7 +540,27 @@ static inline void hkCollideCapsuleUtil_transpose3(hkMatrix3& m) {
     m(2, 1) = t;
 }
 
-// TODO: clean up: draft (84.7%): the register colouring and the schedule of the stores still differ.
+// MATCH-ONLY: the cross product a x b with every lane, read or written, through operator()(int); the three values are
+// computed before the stores (setCrossByLane stores each lane at once).
+static inline void hkCollideCapsuleUtil_setCross(hkVector4& out, const hkVector4& a, const hkVector4& b) {
+    hkReal nx = a(1) * b(2) - a(2) * b(1);
+    hkReal ny = a(2) * b(0) - a(0) * b(2);
+    hkReal nz = a(0) * b(1) - a(1) * b(0);
+    out(0) = nx;
+    out(1) = ny;
+    out(2) = nz;
+    out(3) = 0.0f;
+}
+
+// MATCH-ONLY: out = a * s lane by lane, vector first (the setMul4 forms in hkVector4.h put the scalar first or go
+// through set()).
+static inline void hkCollideCapsuleUtil_setScaled(hkVector4& out, const hkVector4& a, hkReal s) {
+    out.x = a.x * s;
+    out.y = a.y * s;
+    out.z = a.z * s;
+    out.w = a.w * s;
+}
+
 // The unit edges e0 = v2 - v1, e1 = v0 - v2, e2 = v1 - v0 and the unit normal n = e0 x e1 (lengths from the cache).
 // Row i of the rotation is the inward edge plane direction e_i x n, its w lane the normal; the translation holds
 // the plane offset of the first edge.
@@ -535,23 +574,26 @@ void hkCollideCapsuleUtil_calcTrianglePlaneDirections(const hkVector4* triVertic
     hkVector4 e2;
     e2.setSub4(triVertices[1], triVertices[0]);
     hkVector4 normal;
-    normal.setCrossByLane(e0, e1);
-    normalOut.setMul4(cache.m_invNormalLen, normal);
+    normal.setCross(e0, e1);
+    hkCollideCapsuleUtil_setScaled(normalOut, normal, cache.m_invNormalLen);
     normal = normalOut;
     hkSimdReal invLen0 = cache.m_invEdgeLen[0];
     hkSimdReal invLen1 = cache.m_invEdgeLen[1];
     hkSimdReal invLen2 = cache.m_invEdgeLen[2];
     hkMatrix3& rot = planeEquationsOut.m_rotation;
+    hkVector4& c0 = rot.getColumn(0);
+    hkVector4& c1 = rot.getColumn(1);
+    hkVector4& c2 = rot.getColumn(2);
     e0.mul4Lanes(invLen0);
     e1.mul4Lanes(invLen1);
     e2.mul4Lanes(invLen2);
-    rot.getColumn(0).setCrossByLane(e0, normal);
-    rot.getColumn(1).setCrossByLane(e1, normal);
-    rot.getColumn(2).setCrossByLane(e2, normal);
+    hkCollideCapsuleUtil_setCross(c0, e0, normal);
+    hkCollideCapsuleUtil_setCross(c1, e1, normal);
+    hkCollideCapsuleUtil_setCross(c2, e2, normal);
     hkCollideCapsuleUtil_transpose3(rot);
-    rot(3, 0) = normalOut.x;
-    rot(3, 1) = normalOut.y;
-    rot(3, 2) = normalOut.z;
+    c0.w = normalOut.x;
+    c1.w = normalOut.y;
+    c2.w = normalOut.z;
     planeEquationsOut.m_translation.setZero4();
     planeEquationsOut.m_translation.x = -cache.m_invEdgeLen[0] * cache.m_normalLen;
 }

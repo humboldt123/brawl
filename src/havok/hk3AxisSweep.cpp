@@ -105,6 +105,355 @@ extern const hkReal lbl_80414330[4];
 extern const hkReal lbl_80414340[4];
 extern hkReal lbl_804888E0[4];
 
+// HYPOTHESIS: the axis loops of updateAabbs test the packed Y/Z intervals with this inline. It is the same test as
+// yzDisjoint. BYTES: the order of the locals, the order of the loads and the result kept in nx; yzDisjoint's own form
+// does not give updateAabbs, and this one does not give queryBatchAabbSub.
+static inline u32 yzSeparated(const hk3AxisSweep::hkBpNode& node, const hk3AxisSweep::hkBpNode& other) {
+    u32 nm;
+    u32 cm;
+    u32 nx;
+    u32 cx;
+    nm = node.m_minYZ;
+    cx = other.m_maxYZ;
+    cm = other.m_minYZ;
+    nx = node.m_maxYZ;
+    cx -= nm;
+    nx -= cm;
+    nx |= cx;
+    return nx & 0x80008000u;
+}
+
+// HYPOTHESIS: the same test for the other two axis pairs, each interval in its own 16-bit difference (the sign bit
+// decides). BYTES: signed differences for X/Z and unsigned ones for X/Y, combined into the first of each pair.
+static inline u32 xzSeparated(const hk3AxisSweep::hkBpNode& node, const hk3AxisSweep::hkBpNode& other) {
+    s16 a2 = node.m_index[5] - other.m_index[4];
+    s16 b2 = node.m_index[3] - other.m_index[1];
+    s16 a1 = other.m_index[5] - node.m_index[4];
+    s16 b1 = other.m_index[3] - node.m_index[1];
+    a2 |= b2;
+    a1 |= b1;
+    a1 |= a2;
+    return a1 & 0x8000;
+}
+
+static inline u32 xySeparated(const hk3AxisSweep::hkBpNode& node, const hk3AxisSweep::hkBpNode& other) {
+    u16 a2 = node.m_index[2] - other.m_index[0];
+    u16 b2 = node.m_index[5] - other.m_index[4];
+    u16 a1 = other.m_index[2] - node.m_index[0];
+    u16 b1 = other.m_index[5] - node.m_index[4];
+    a2 |= b2;
+    a1 |= b1;
+    a1 |= a2;
+    return a1 & 0x8000;
+}
+
+// HYPOTHESIS: one inline per axis (name unknown): moves a node's two endpoints on that axis to the new keys.
+inline void hk3AxisSweep::updateAxisX(hkBpNode* nodes, hkBpNode& node, u32 id, u32 minKey, u32 maxKey,
+    hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs) {
+    {
+        int index = node.m_index[4];
+        hkBpEndPoint* ep = &m_axes[0][index];
+        u32 value;
+        while (minKey < (value = ep[-1].m_value)) {
+            u32 otherId = ep[-1].m_nodeId;
+            u32 isMax = value & 1;
+            hkBpNode& other = nodes[otherId];
+            ep[0].m_value = value;
+            ep[0].m_nodeId = otherId;
+            if (isMax) {
+                u32 disjoint = yzSeparated(node, other);
+                other.m_index[5] = index;
+                if (disjoint == 0) {
+                    beginOverlapCheckMarker(m_markers, &node, id, &other, addedPairs);
+                }
+            } else {
+                other.m_index[4] = index;
+            }
+            ep[-1].m_nodeId = id;
+            ep--;
+            index--;
+        }
+        node.m_index[4] = index;
+        ep->m_value = minKey;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[0][node.m_index[5]];
+        int delta = 0;
+        u32 value;
+        while (maxKey > (value = ep[1].m_value)) {
+            hkBpNode& other = nodes[ep[1].m_nodeId];
+            ep[0] = ep[1];
+            ep[1].m_nodeId = id;
+            ep++;
+            delta++;
+            if ((value & 1) == 0) {
+                u32 disjoint = yzSeparated(node, other);
+                other.m_index[4]--;
+                if (disjoint == 0) {
+                    beginOverlapCheckMarker(m_markers, &node, id, &other, addedPairs);
+                }
+            } else {
+                other.m_index[5]--;
+            }
+        }
+        node.m_index[5] += delta;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[0][node.m_index[5]];
+        int delta = 0;
+        u32 value;
+        while (maxKey < (value = ep[-1].m_value)) {
+            hkBpNode& other = nodes[ep[-1].m_nodeId];
+            ep[0] = ep[-1];
+            ep[-1].m_nodeId = id;
+            ep--;
+            delta--;
+            if ((value & 1) == 0) {
+                u32 disjoint = yzSeparated(node, other);
+                other.m_index[4]++;
+                if (disjoint == 0) {
+                    endOverlapCheckMarker(m_markers, &node, id, &other, removedPairs);
+                }
+            } else {
+                other.m_index[5]++;
+            }
+        }
+        node.m_index[5] += delta;
+        ep->m_value = maxKey;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[0][node.m_index[4]];
+        int delta = 0;
+        u32 value;
+        while (minKey > (value = ep[1].m_value)) {
+            hkBpNode& other = nodes[ep[1].m_nodeId];
+            ep[0] = ep[1];
+            ep[1].m_nodeId = id;
+            ep++;
+            delta++;
+            if (value & 1) {
+                u32 disjoint = yzSeparated(node, other);
+                other.m_index[5]--;
+                if (disjoint == 0) {
+                    endOverlapCheckMarker(m_markers, &node, id, &other, removedPairs);
+                }
+            } else {
+                other.m_index[4]--;
+            }
+        }
+        node.m_index[4] += delta;
+        ep->m_value = minKey;
+    }
+}
+
+inline void hk3AxisSweep::updateAxisY(hkBpNode* nodes, hkBpNode& node, u32 id, u32 minKey, u32 maxKey,
+    hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs) {
+    {
+        int index = node.m_index[0];
+        hkBpEndPoint* ep = &m_axes[1][index];
+        u32 value;
+        while (minKey < (value = ep[-1].m_value)) {
+            u32 otherId = ep[-1].m_nodeId;
+            u32 isMax = value & 1;
+            hkBpNode& other = nodes[otherId];
+            ep[0].m_value = value;
+            ep[0].m_nodeId = otherId;
+            if (isMax) {
+                u32 disjoint = xzSeparated(node, other);
+                other.m_index[2] = index;
+                if (disjoint == 0) {
+                    beginOverlap(&node, &other, addedPairs);
+                }
+            } else {
+                other.m_index[0] = index;
+            }
+            ep[-1].m_nodeId = id;
+            ep--;
+            index--;
+        }
+        node.m_index[0] = index;
+        ep->m_value = minKey;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[1][node.m_index[2]];
+        int delta = 0;
+        u32 value;
+        while (maxKey > (value = ep[1].m_value)) {
+            hkBpNode& other = nodes[ep[1].m_nodeId];
+            ep[0] = ep[1];
+            ep[1].m_nodeId = id;
+            ep++;
+            delta++;
+            if ((value & 1) == 0) {
+                u32 disjoint = xzSeparated(node, other);
+                other.m_index[0]--;
+                if (disjoint == 0) {
+                    beginOverlap(&node, &other, addedPairs);
+                }
+            } else {
+                other.m_index[2]--;
+            }
+        }
+        node.m_index[2] += delta;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[1][node.m_index[2]];
+        int delta = 0;
+        u32 value;
+        while (maxKey < (value = ep[-1].m_value)) {
+            hkBpNode& other = nodes[ep[-1].m_nodeId];
+            ep[0] = ep[-1];
+            ep[-1].m_nodeId = id;
+            ep--;
+            delta--;
+            if ((value & 1) == 0) {
+                u32 disjoint = xzSeparated(node, other);
+                other.m_index[0]++;
+                if (disjoint == 0) {
+                    endOverlap(&node, &other, removedPairs);
+                }
+            } else {
+                other.m_index[2]++;
+            }
+        }
+        node.m_index[2] += delta;
+        ep->m_value = maxKey;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[1][node.m_index[0]];
+        int delta = 0;
+        u32 value;
+        while (minKey > (value = ep[1].m_value)) {
+            hkBpNode& other = nodes[ep[1].m_nodeId];
+            ep[0] = ep[1];
+            ep[1].m_nodeId = id;
+            ep++;
+            delta++;
+            if (value & 1) {
+                u32 disjoint = xzSeparated(node, other);
+                other.m_index[2]--;
+                if (disjoint == 0) {
+                    endOverlap(&node, &other, removedPairs);
+                }
+            } else {
+                other.m_index[0]--;
+            }
+        }
+        node.m_index[0] += delta;
+        ep->m_value = minKey;
+    }
+}
+
+inline void hk3AxisSweep::updateAxisZ(hkBpNode* nodes, hkBpNode& node, u32 id, u32 minKey, u32 maxKey,
+    hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs) {
+    {
+        int index = node.m_index[1];
+        hkBpEndPoint* ep = &m_axes[2][index];
+        u32 value;
+        while (minKey < (value = ep[-1].m_value)) {
+            u32 otherId = ep[-1].m_nodeId;
+            u32 isMax = value & 1;
+            hkBpNode& other = nodes[otherId];
+            ep[0].m_value = value;
+            ep[0].m_nodeId = otherId;
+            if (isMax) {
+                u32 disjoint = xySeparated(node, other);
+                other.m_index[3] = index;
+                if (disjoint == 0) {
+                    beginOverlap(&node, &other, addedPairs);
+                }
+            } else {
+                other.m_index[1] = index;
+            }
+            ep[-1].m_nodeId = id;
+            ep--;
+            index--;
+        }
+        node.m_index[1] = index;
+        ep->m_value = minKey;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[2][node.m_index[3]];
+        int delta = 0;
+        u32 value;
+        while (maxKey > (value = ep[1].m_value)) {
+            hkBpNode& other = nodes[ep[1].m_nodeId];
+            ep[0] = ep[1];
+            ep[1].m_nodeId = id;
+            ep++;
+            delta++;
+            if ((value & 1) == 0) {
+                u32 disjoint = xySeparated(node, other);
+                other.m_index[1]--;
+                if (disjoint == 0) {
+                    beginOverlap(&node, &other, addedPairs);
+                }
+            } else {
+                other.m_index[3]--;
+            }
+        }
+        node.m_index[3] += delta;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[2][node.m_index[3]];
+        int delta = 0;
+        u32 value;
+        while (maxKey < (value = ep[-1].m_value)) {
+            hkBpNode& other = nodes[ep[-1].m_nodeId];
+            ep[0] = ep[-1];
+            ep[-1].m_nodeId = id;
+            ep--;
+            delta--;
+            if ((value & 1) == 0) {
+                u32 disjoint = xySeparated(node, other);
+                other.m_index[1]++;
+                if (disjoint == 0) {
+                    endOverlap(&node, &other, removedPairs);
+                }
+            } else {
+                other.m_index[3]++;
+            }
+        }
+        node.m_index[3] += delta;
+        ep->m_value = maxKey;
+    }
+    {
+        hkBpEndPoint* ep = &m_axes[2][node.m_index[1]];
+        int delta = 0;
+        u32 value;
+        while (minKey > (value = ep[1].m_value)) {
+            hkBpNode& other = nodes[ep[1].m_nodeId];
+            ep[0] = ep[1];
+            ep[1].m_nodeId = id;
+            ep++;
+            delta++;
+            if (value & 1) {
+                u32 disjoint = xySeparated(node, other);
+                other.m_index[3]--;
+                if (disjoint == 0) {
+                    endOverlap(&node, &other, removedPairs);
+                }
+            } else {
+                other.m_index[1]--;
+            }
+        }
+        node.m_index[1] += delta;
+        ep->m_value = minKey;
+    }
+}
+
+// HYPOTHESIS: one-use inline around the three axes. Its locals, and those of the axis inlines, are numbered before the
+// caller's, which gives the registers.
+inline void hk3AxisSweep::updateNode(hkBroadPhaseHandle* handle, const u32* minKeys, const u32* maxKeys,
+    hkArray<hkBroadPhaseHandlePair>& addedPairs, hkArray<hkBroadPhaseHandlePair>& removedPairs) {
+    u32 id = handle->m_id;
+    hkBpNode* nodes = m_nodes.begin();
+    hkBpNode& node = nodes[id];
+    updateAxisX(nodes, node, id, minKeys[0], maxKeys[0], addedPairs, removedPairs);
+    updateAxisY(nodes, node, id, minKeys[1], maxKeys[1], addedPairs, removedPairs);
+    updateAxisZ(nodes, node, id, minKeys[2], maxKeys[2], addedPairs, removedPairs);
+}
+
 // Moves each object's six endpoints along the sorted axes; every crossing of a minimum and a maximum adds or removes a
 // pair when the other two axes overlap.
 // TODO: not exact yet: only the choice of the saved registers and two instruction swaps differ.
@@ -172,360 +521,7 @@ void hk3AxisSweep::updateAabbs(hkBroadPhaseHandle** objects, const hkAabb* aabbs
         keys.max[0] = highKeys.k[0] | 1;
         keys.max[1] = highKeys.k[1] | 1;
         keys.max[2] = highKeys.k[2] | 1;
-        u32 id = (*cur)->m_id;
-        hkBpNode* nodes = m_nodes.begin();
-        hkBpNode& node = nodes[id];
-        {
-            u32 maxKey = keys.max[0];
-            u32 minKey = keys.min[0];
-            {
-                int index = node.m_index[4];
-                hkBpEndPoint* ep = &m_axes[0][index];
-                u32 value;
-                while (minKey < (value = ep[-1].m_value)) {
-                    u32 otherId = ep[-1].m_nodeId;
-                    hkBpNode& other = nodes[otherId];
-                    ep[0].m_value = value;
-                    ep[0].m_nodeId = otherId;
-                    if (value & 1) {
-                        u32 nx = node.m_maxYZ;
-                        u32 cx = other.m_maxYZ;
-                        u32 nm = node.m_minYZ;
-                        u32 cm = other.m_minYZ;
-                        cx -= nm;
-                        nx -= cm;
-                        cx |= nx;
-                        u32 disjoint = cx & 0x80008000u;
-                        other.m_index[5] = index;
-                        if (disjoint == 0) {
-                            beginOverlapCheckMarker(m_markers, &node, id, &other, addedPairs);
-                        }
-                    } else {
-                        other.m_index[4] = index;
-                    }
-                    ep[-1].m_nodeId = id;
-                    ep--;
-                    index--;
-                }
-                node.m_index[4] = index;
-                ep->m_value = minKey;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[0][node.m_index[5]];
-                int delta = 0;
-                u32 value;
-                while (maxKey > (value = ep[1].m_value)) {
-                    hkBpNode& other = nodes[ep[1].m_nodeId];
-                    ep[0] = ep[1];
-                    ep[1].m_nodeId = id;
-                    ep++;
-                    delta++;
-                    if ((value & 1) == 0) {
-                        u32 nx = node.m_maxYZ;
-                        u32 cx = other.m_maxYZ;
-                        u32 nm = node.m_minYZ;
-                        u32 cm = other.m_minYZ;
-                        cx -= nm;
-                        nx -= cm;
-                        cx |= nx;
-                        u32 disjoint = cx & 0x80008000u;
-                        other.m_index[4]--;
-                        if (disjoint == 0) {
-                            beginOverlapCheckMarker(m_markers, &node, id, &other, addedPairs);
-                        }
-                    } else {
-                        other.m_index[5]--;
-                    }
-                }
-                node.m_index[5] += delta;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[0][node.m_index[5]];
-                int delta = 0;
-                u32 value;
-                while (maxKey < (value = ep[-1].m_value)) {
-                    hkBpNode& other = nodes[ep[-1].m_nodeId];
-                    ep[0] = ep[-1];
-                    ep[-1].m_nodeId = id;
-                    ep--;
-                    delta--;
-                    if ((value & 1) == 0) {
-                        u32 nx = node.m_maxYZ;
-                        u32 cx = other.m_maxYZ;
-                        u32 nm = node.m_minYZ;
-                        u32 cm = other.m_minYZ;
-                        cx -= nm;
-                        nx -= cm;
-                        cx |= nx;
-                        u32 disjoint = cx & 0x80008000u;
-                        other.m_index[4]++;
-                        if (disjoint == 0) {
-                            endOverlapCheckMarker(m_markers, &node, id, &other, removedPairs);
-                        }
-                    } else {
-                        other.m_index[5]++;
-                    }
-                }
-                node.m_index[5] += delta;
-                ep->m_value = maxKey;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[0][node.m_index[4]];
-                int delta = 0;
-                u32 value;
-                while (minKey > (value = ep[1].m_value)) {
-                    hkBpNode& other = nodes[ep[1].m_nodeId];
-                    ep[0] = ep[1];
-                    ep[1].m_nodeId = id;
-                    ep++;
-                    delta++;
-                    if (value & 1) {
-                        u32 nx = node.m_maxYZ;
-                        u32 cx = other.m_maxYZ;
-                        u32 nm = node.m_minYZ;
-                        u32 cm = other.m_minYZ;
-                        cx -= nm;
-                        nx -= cm;
-                        cx |= nx;
-                        u32 disjoint = cx & 0x80008000u;
-                        other.m_index[5]--;
-                        if (disjoint == 0) {
-                            endOverlapCheckMarker(m_markers, &node, id, &other, removedPairs);
-                        }
-                    } else {
-                        other.m_index[4]--;
-                    }
-                }
-                node.m_index[4] += delta;
-                ep->m_value = minKey;
-            }
-        }
-        {
-            u32 maxKey = keys.max[1];
-            u32 minKey = keys.min[1];
-            {
-                int index = node.m_index[0];
-                hkBpEndPoint* ep = &m_axes[1][index];
-                u32 value;
-                while (minKey < (value = ep[-1].m_value)) {
-                    u32 otherId = ep[-1].m_nodeId;
-                    hkBpNode& other = nodes[otherId];
-                    ep[0].m_value = value;
-                    ep[0].m_nodeId = otherId;
-                    if (value & 1) {
-                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
-                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
-                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
-                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[2] = index;
-                        if (disjoint == 0) {
-                            beginOverlap(&node, &other, addedPairs);
-                        }
-                    } else {
-                        other.m_index[0] = index;
-                    }
-                    ep[-1].m_nodeId = id;
-                    ep--;
-                    index--;
-                }
-                node.m_index[0] = index;
-                ep->m_value = minKey;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[1][node.m_index[2]];
-                int delta = 0;
-                u32 value;
-                while (maxKey > (value = ep[1].m_value)) {
-                    hkBpNode& other = nodes[ep[1].m_nodeId];
-                    ep[0] = ep[1];
-                    ep[1].m_nodeId = id;
-                    ep++;
-                    delta++;
-                    if ((value & 1) == 0) {
-                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
-                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
-                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
-                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[0]--;
-                        if (disjoint == 0) {
-                            beginOverlap(&node, &other, addedPairs);
-                        }
-                    } else {
-                        other.m_index[2]--;
-                    }
-                }
-                node.m_index[2] += delta;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[1][node.m_index[2]];
-                int delta = 0;
-                u32 value;
-                while (maxKey < (value = ep[-1].m_value)) {
-                    hkBpNode& other = nodes[ep[-1].m_nodeId];
-                    ep[0] = ep[-1];
-                    ep[-1].m_nodeId = id;
-                    ep--;
-                    delta--;
-                    if ((value & 1) == 0) {
-                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
-                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
-                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
-                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[0]++;
-                        if (disjoint == 0) {
-                            endOverlap(&node, &other, removedPairs);
-                        }
-                    } else {
-                        other.m_index[2]++;
-                    }
-                }
-                node.m_index[2] += delta;
-                ep->m_value = maxKey;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[1][node.m_index[0]];
-                int delta = 0;
-                u32 value;
-                while (minKey > (value = ep[1].m_value)) {
-                    hkBpNode& other = nodes[ep[1].m_nodeId];
-                    ep[0] = ep[1];
-                    ep[1].m_nodeId = id;
-                    ep++;
-                    delta++;
-                    if (value & 1) {
-                        int x2 = (s16)(node.m_index[5] - other.m_index[4]);
-                        int z2 = (s16)(node.m_index[3] - other.m_index[1]);
-                        int x1 = (s16)(other.m_index[5] - node.m_index[4]);
-                        int z1 = (s16)(other.m_index[3] - node.m_index[1]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[2]--;
-                        if (disjoint == 0) {
-                            endOverlap(&node, &other, removedPairs);
-                        }
-                    } else {
-                        other.m_index[0]--;
-                    }
-                }
-                node.m_index[0] += delta;
-                ep->m_value = minKey;
-            }
-        }
-        {
-            u32 maxKey = keys.max[2];
-            u32 minKey = keys.min[2];
-            {
-                int index = node.m_index[1];
-                hkBpEndPoint* ep = &m_axes[2][index];
-                u32 value;
-                while (minKey < (value = ep[-1].m_value)) {
-                    u32 otherId = ep[-1].m_nodeId;
-                    hkBpNode& other = nodes[otherId];
-                    ep[0].m_value = value;
-                    ep[0].m_nodeId = otherId;
-                    if (value & 1) {
-                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
-                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
-                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
-                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[3] = index;
-                        if (disjoint == 0) {
-                            beginOverlap(&node, &other, addedPairs);
-                        }
-                    } else {
-                        other.m_index[1] = index;
-                    }
-                    ep[-1].m_nodeId = id;
-                    ep--;
-                    index--;
-                }
-                node.m_index[1] = index;
-                ep->m_value = minKey;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[2][node.m_index[3]];
-                int delta = 0;
-                u32 value;
-                while (maxKey > (value = ep[1].m_value)) {
-                    hkBpNode& other = nodes[ep[1].m_nodeId];
-                    ep[0] = ep[1];
-                    ep[1].m_nodeId = id;
-                    ep++;
-                    delta++;
-                    if ((value & 1) == 0) {
-                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
-                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
-                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
-                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[1]--;
-                        if (disjoint == 0) {
-                            beginOverlap(&node, &other, addedPairs);
-                        }
-                    } else {
-                        other.m_index[3]--;
-                    }
-                }
-                node.m_index[3] += delta;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[2][node.m_index[3]];
-                int delta = 0;
-                u32 value;
-                while (maxKey < (value = ep[-1].m_value)) {
-                    hkBpNode& other = nodes[ep[-1].m_nodeId];
-                    ep[0] = ep[-1];
-                    ep[-1].m_nodeId = id;
-                    ep--;
-                    delta--;
-                    if ((value & 1) == 0) {
-                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
-                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
-                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
-                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[1]++;
-                        if (disjoint == 0) {
-                            endOverlap(&node, &other, removedPairs);
-                        }
-                    } else {
-                        other.m_index[3]++;
-                    }
-                }
-                node.m_index[3] += delta;
-                ep->m_value = maxKey;
-            }
-            {
-                hkBpEndPoint* ep = &m_axes[2][node.m_index[1]];
-                int delta = 0;
-                u32 value;
-                while (minKey > (value = ep[1].m_value)) {
-                    hkBpNode& other = nodes[ep[1].m_nodeId];
-                    ep[0] = ep[1];
-                    ep[1].m_nodeId = id;
-                    ep++;
-                    delta++;
-                    if (value & 1) {
-                        int x2 = (u16)(node.m_index[2] - other.m_index[0]);
-                        int z2 = (u16)(node.m_index[5] - other.m_index[4]);
-                        int x1 = (u16)(other.m_index[2] - node.m_index[0]);
-                        int z1 = (u16)(other.m_index[5] - node.m_index[4]);
-                        u32 disjoint = ((x1 | z1) | (x2 | z2)) & 0x8000;
-                        other.m_index[3]--;
-                        if (disjoint == 0) {
-                            endOverlap(&node, &other, removedPairs);
-                        }
-                    } else {
-                        other.m_index[1]--;
-                    }
-                }
-                node.m_index[1] += delta;
-                ep->m_value = minKey;
-            }
-        }
+        updateNode(*cur, keys.min, keys.max, addedPairs, removedPairs);
     }
 }
 
@@ -1510,45 +1506,58 @@ void hk3AxisSweep::hkBpAxis::remove(int minIndex, int maxIndex) {
 void hk3AxisSweep::updateNodesAfterInsert(hkBpNode* nodes, int count, hkBpNode& inserted) {
     // Compare against positions before insertion: min shifted by one, max by two. The bounds are also kept as two
     // aligned nodes on the stack (stored, never read back), as in the original.
+    // HYPOTHESIS: the positions are computed as ints and narrowed to u16 afterwards (the original narrows them as a
+    // separate group), and the loop walks its own cursor.
     hkBpNode lo __attribute__((aligned(16)));
     hkBpNode hi __attribute__((aligned(16)));
+    int zMaxShifted;
+    int yMaxShifted;
+    int xMaxShifted;
+    int zMinShifted;
+    int yMinShifted;
+    int xMinShifted;
     u16 yMax;
     u16 yMin;
     u16 xMin;
     u16 xMax;
     u16 zMin;
     u16 zMax;
-    hkBpNode* end;
-    xMin = inserted.m_index[4] - 1;
-    yMin = inserted.m_index[0] - 1;
-    zMin = inserted.m_index[1] - 1;
-    xMax = inserted.m_index[5] - 2;
-    yMax = inserted.m_index[2] - 2;
-    zMax = inserted.m_index[3] - 2;
-    end = nodes + count;
-    lo.m_index[4] = xMin;
-    lo.m_index[5] = xMin;
-    lo.m_index[0] = yMin;
-    lo.m_index[2] = yMin;
-    lo.m_index[1] = zMin;
-    lo.m_index[3] = zMin;
-    hi.m_index[4] = xMax;
-    hi.m_index[5] = xMax;
-    hi.m_index[0] = yMax;
-    hi.m_index[2] = yMax;
-    hi.m_index[1] = zMax;
-    hi.m_index[3] = zMax;
-    for (; nodes < end; ++nodes) {
-        nodes->m_index[4] += (u16)((nodes->m_index[4] > xMin) + (nodes->m_index[4] > xMax));
-        nodes->m_index[0] += (u16)((nodes->m_index[0] > yMin) + (nodes->m_index[0] > yMax));
-        nodes->m_index[5] += (u16)((nodes->m_index[5] > xMin) + (nodes->m_index[5] > xMax));
-        nodes->m_index[2] += (u16)((nodes->m_index[2] > yMin) + (nodes->m_index[2] > yMax));
-        nodes->m_index[1] += (u16)((nodes->m_index[1] > zMin) + (nodes->m_index[1] > zMax));
-        nodes->m_index[3] += (u16)((nodes->m_index[3] > zMin) + (nodes->m_index[3] > zMax));
+    xMinShifted = inserted.m_index[4] - 1;
+    yMinShifted = inserted.m_index[0] - 1;
+    zMinShifted = inserted.m_index[1] - 1;
+    xMaxShifted = inserted.m_index[5] - 2;
+    yMaxShifted = inserted.m_index[2] - 2;
+    zMaxShifted = inserted.m_index[3] - 2;
+    xMax = xMaxShifted;
+    xMin = xMinShifted;
+    yMin = yMinShifted;
+    yMax = yMaxShifted;
+    zMax = zMaxShifted;
+    zMin = zMinShifted;
+    lo.m_index[4] = xMinShifted;
+    lo.m_index[5] = xMinShifted;
+    lo.m_index[0] = yMinShifted;
+    lo.m_index[2] = yMinShifted;
+    lo.m_index[1] = zMinShifted;
+    lo.m_index[3] = zMinShifted;
+    hi.m_index[4] = xMaxShifted;
+    hi.m_index[5] = xMaxShifted;
+    hi.m_index[0] = yMaxShifted;
+    hi.m_index[2] = yMaxShifted;
+    hi.m_index[1] = zMaxShifted;
+    hi.m_index[3] = zMaxShifted;
+    hkBpNode* end = nodes + count;
+    for (hkBpNode* node = nodes; node < end; ++node) {
+        node->m_index[4] += (u16)((node->m_index[4] > xMin) + (node->m_index[4] > xMax));
+        node->m_index[0] += (u16)((node->m_index[0] > yMin) + (node->m_index[0] > yMax));
+        node->m_index[5] += (u16)((node->m_index[5] > xMin) + (node->m_index[5] > xMax));
+        node->m_index[2] += (u16)((node->m_index[2] > yMin) + (node->m_index[2] > yMax));
+        node->m_index[1] += (u16)((node->m_index[1] > zMin) + (node->m_index[1] > zMax));
+        node->m_index[3] += (u16)((node->m_index[3] > zMin) + (node->m_index[3] > zMax));
     }
 }
 
-void hk3AxisSweep::updateNodesAfterDelete(hkBpNode* nodes, int count, const hkBpNode& removed) {
+void hk3AxisSweep::updateNodesAfterDelete(hkBpNode* nodes, int count, hkBpNode& removed) {
     // BYTES: the bounds are also kept as two aligned nodes on the stack (stored, never read back).
     hkBpNode lo __attribute__((aligned(16)));
     hkBpNode hi __attribute__((aligned(16)));

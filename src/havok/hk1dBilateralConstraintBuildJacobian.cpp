@@ -20,6 +20,7 @@
 #define HK_VECTOR4_ADD4_ARG_BY_INDEX
 #define HK_VECTOR4_SUB4_BY_INDEX
 #include <havok/hkVector4.h>
+#include <havok/hkMath.h>
 #include <havok/hkConstraintQueryIn.h>
 #include <havok/hk1dConstraintInfo.h>
 #include <havok/hkJacobianBuilder.h>

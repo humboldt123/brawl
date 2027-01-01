@@ -57,8 +57,7 @@ struct ftOwnerData {
     u8 m_deadUpCrushForce : 1;
     u8 m_nextPokemonAutoReload : 1;
     u8 unk20_3 : 5;
-    float m_damage;
-    float m_subDamage;
+    float m_damage[2]; // HYPOTHESIS: [0] main owner, [1] sub owner; ftOwnerImpl::clear resets both in a loop
     float m_startDamage;
     s32 m_deadCount;
     s32 m_stockCount;

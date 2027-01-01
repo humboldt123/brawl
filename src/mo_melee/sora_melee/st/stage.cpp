@@ -898,7 +898,7 @@ void Stage::loadStageAttackData(gfArchive* archive, int fileIndex, u8 attackRate
     if (data != NULL) {
         const char* magic;
         stDataMultiContainer* container = stDataMultiContainer::create(data, Heaps::StageInstance);
-        if (g_BlocMagic.data == container->m_filedata->m_MAGIC) {
+        if (container->isMagic(g_BlocMagic)) {
             magic = "GDMD";
             stDataContainer* damageContainer;
             u32 containerIndex = 0;

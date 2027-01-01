@@ -26,15 +26,13 @@ hkVersionRegistry::~hkVersionRegistry() {
     m_versionToClassNameRegistryMap.m_impl.clear();
 }
 
-// TODO: clean up (98.7: register numbering; the comparisons go through a bool helper, which gives the target's
-// cntlzw tests).
+// The comparisons go through a bool helper (BYTES: it gives the original's cntlzw tests).
 static inline bool versionsEqual(const char* a, const char* b) {
     return hkString::strCmp(a, b) == 0;
 }
 
 hkResult hkVersionRegistry::getVersionPath(const char* versionFrom, const char* versionTo,
                                            hkArray<const Updater*>& pathOut) const {
-    int fi;
     if (hkString::strCmp(versionFrom, versionTo) == 0) {
         return HK_SUCCESS;
     }
@@ -61,7 +59,7 @@ hkResult hkVersionRegistry::getVersionPath(const char* versionFrom, const char* 
         for (int a = toGoal.getSize() - 1; a >= 0; a--) {
             int idx = toGoal[a];
             for (int f = 0; f < frontier.getSize(); f++) {
-                fi = frontier[f];
+                int fi = frontier[f];
                 if (versionsEqual(m_updaters[idx]->m_toVersion, m_updaters[fi]->m_fromVersion)) {
                     prev[idx] = fi;
                     if (versionsEqual(m_updaters[idx]->m_fromVersion, versionFrom)) {

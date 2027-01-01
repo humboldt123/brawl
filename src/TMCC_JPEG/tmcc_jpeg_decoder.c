@@ -3215,12 +3215,21 @@ s32 fn_802635B4(void* unused, TMCC_JPEGDEC_Context* ctx) {
 
 #pragma use_lmw_stmw off
 
-static inline void clamp_store_u8(u8* p, s32 v) {
+static inline s32 clamp_u8(s32 v) {
     s32 flag = 0;
     if (v < 0x100 && v > -1) {
         flag = 1;
     }
-    *p = flag ? v : (v < 0 ? 0 : 255);
+    return flag ? v : (v < 0 ? 0 : 255);
+}
+
+static inline void clamp_store_u8(u8* p, s32 v) {
+    *p = clamp_u8(v);
+}
+
+// HYPOTHESIS: level-shifted sample of a block that only has a DC term.
+static inline s32 dc_sample_u8(s32 dc) {
+    return clamp_u8((dc >> 11) + 0x80);
 }
 
 void fn_802657A4(s32* arg0, u8* arg1, u16 stride) {
@@ -3281,36 +3290,35 @@ static inline s32 idctClip(s32 v) {
 
 #pragma use_lmw_stmw on
 void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 size) {
+    s32* out;
     s32 tmp[64];
-    s32 o1;
-    s32 x5;
+    s32 rows;
+    s32 i;
     s32* in;
+    s32 x1;
+    s32 x2;
     s32 x3;
     s32 e1;
-    s32 i;
-    s32 o2;
-    s32 e3;
-    s32 x6;
-    s32 s26;
-    s32 d04;
+    s32 x5;
     s32 e2;
-    s32 x7;
     s32 s04;
-    s32* out;
-    s32 d53;
-    s32 m;
-    s32 x4;
-    s32 m26;
-    s32 d17;
-    s32 t;
-    s32 x2;
-    s32 s17;
-    s32 rows;
     s32 x0;
-    s32 z;
-    s32 x1;
     s32 o3;
+    s32 x4;
+    s32 d53;
+    s32 x6;
+    s32 d04;
+    s32 e3;
+    s32 x7;
+    s32 e0;
+    s32 o2;
+    s32 a26;
+    s32 s17;
+    s32 o0;
     s32 a53;
+    s32 o1;
+    s32 d17;
+    s32 z;
 
     rows = (size >> 4) << 3;
     in = block;
@@ -3320,27 +3328,29 @@ void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 size) {
             out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = out[6] = out[7] = in[0];
         } else {
             x0 = in[0];
-            m26 = ((x2 - x6) * 0xB5) >> 8;
-            s04 = x0 + x4;
-            s17 = x1 + x7;
             d04 = x0 - x4;
-            x6 = x6 + x2;
-            d17 = x1 - x7;
+            e0 = ((x2 - x6) * 0xB5) >> 8;
+            e2 = d04 - e0;
+            e1 = d04 + e0;
+            s04 = x0 + x4;
+            o2 = x6 + x2;
+            a26 = e0 + o2;
+            e0 = s04 + a26;
+            e3 = s04 - a26;
             a53 = x5 + x3;
-            e2 = d04 - m26;
             d53 = x5 - x3;
-            s26 = m26 + x6;
-            e3 = s04 - s26;
-            e1 = d04 + m26;
-            m = ((s17 - a53) * 0xB5) >> 8;
+            s17 = x1 + x7;
+            x3 = ((s17 - a53) * 0xB5) >> 8;
+            d17 = x1 - x7;
             z = ((d53 + d17) * 0x62) >> 8;
-            t = ((d17 * 0x14E) >> 8) - z;
-            a53 = a53 + t;
-            o1 = m + t;
+            d04 = ((d17 * 0x14E) >> 8) - z;
+            a53 = a53 + d04;
+            o0 = s17 + a53;
+            o1 = x3 + d04;
             o3 = z + ((d53 * 0x8B) >> 8);
-            o2 = o3 + m;
-            out[0] = (s04 + s26) + (s17 + a53);
-            out[7] = (s04 + s26) - (s17 + a53);
+            o2 = o3 + x3;
+            out[0] = e0 + o0;
+            out[7] = e0 - o0;
             out[1] = e1 + o1;
             out[6] = e1 - o1;
             out[2] = e2 + o2;
@@ -3360,36 +3370,33 @@ void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 size) {
         u8* o = dst + i;
         in = tmp + i;
         if (((x4 = in[32]) | (x6 = in[48]) | (x2 = in[16]) | (x1 = in[8]) | (x7 = in[56]) | (x5 = in[40]) | (x3 = in[24])) == 0) {
-            s32 v = (in[0] >> 11) + 0x80;
-            s32 flag = 0;
-            if (v < 0x100 && v > -1) {
-                flag = 1;
-            }
-            v = flag ? v : (v < 0 ? 0 : 255);
+            s32 v = dc_sample_u8(in[0]);
             o[0] = o[stride] = o[stride * 2] = o[stride * 3] = o[stride * 4] = o[stride * 5] = o[stride * 6] = o[stride * 7] = v;
         } else {
-            x0 = in[0] + 0x40000;
-            m26 = ((x2 - x6) * 0xB5) >> 8;
-            s04 = x0 + x4;
-            s17 = x1 + x7;
-            d04 = x0 - x4;
-            x6 = x6 + x2;
+            d53 = x5 - x3;
             d17 = x1 - x7;
             a53 = x5 + x3;
-            e2 = d04 - m26;
-            d53 = x5 - x3;
-            s26 = m26 + x6;
-            e3 = s04 - s26;
-            e1 = d04 + m26;
-            m = ((s17 - a53) * 0xB5) >> 8;
+            s17 = x1 + x7;
+            e0 = ((x2 - x6) * 0xB5) >> 8;
+            x0 = in[0] + 0x40000;
+            x3 = ((s17 - a53) * 0xB5) >> 8;
             z = ((d53 + d17) * 0x62) >> 8;
-            t = ((d17 * 0x14E) >> 8) - z;
-            a53 = a53 + t;
-            o1 = m + t;
+            x6 = x6 + x2;
+            a26 = e0 + x6;
+            s04 = x0 + x4;
+            e3 = s04 - a26;
+            d04 = x0 - x4;
+            e1 = d04 + e0;
+            e2 = d04 - e0;
+            d04 = ((d17 * 0x14E) >> 8) - z;
             o3 = z + ((d53 * 0x8B) >> 8);
-            o2 = o3 + m;
-            o[0] = idctClip((s04 + s26) + (a53 + s17));
-            o[stride * 7] = idctClip((s04 + s26) - (a53 + s17));
+            o2 = o3 + x3;
+            o1 = x3 + d04;
+            a53 = a53 + d04;
+            o0 = s17 + a53;
+            e0 = s04 + a26;
+            o[0] = idctClip(e0 + o0);
+            o[stride * 7] = idctClip(e0 - o0);
             o[stride] = idctClip(e1 + o1);
             o[stride * 6] = idctClip(e1 - o1);
             o[stride * 2] = idctClip(e2 + o2);
@@ -3402,39 +3409,38 @@ void TMCC_JPEGDEC_IdctBlock_Lumi(s32* block, u8* dst, u16 stride, s32 size) {
 
 #pragma use_lmw_stmw on
 void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 size) {
-    s32 d04;
-    s32 d17;
-    s32 s04;
-    s32 x3;
-    s32 x1;
-    s32 e2;
-    s32 x5;
-    s32 x6;
-    s32 i;
-    s32 o2;
-    s32* out;
     s32 o0;
-    s32 s17;
-    s32 e1;
-    s32 a26;
-    s32* in;
-    s32 o3;
-    s32 d53;
-    s32 e3;
-    s32 x2;
-    s32 x7;
+    s32 x1;
+    s32 i;
     s32 rows;
-    s32 x0;
-    s32 m;
-    s32 x4;
-    s32 tmp[64];
+    s32* out;
     s32 e0;
+    s32 s04;
+    s32 x2;
+    s32 x0;
+    s32 o2;
+    s32 d04;
+    s32 e1;
     s32 o1;
+    s32 m;
+    s32 x6;
+    s32 tmp[64];
+    s32 e2;
+    s32 x4;
+    s32 a26;
+    s32 o3;
     s32 m26;
+    s32 x3;
+    s32 x5;
+    s32 d17;
     s32 t;
-    s32 a53;
+    s32 e3;
+    s32* in;
     s32 z;
-    s32 cd17;
+    s32 d53;
+    s32 x7;
+    s32 s17;
+    s32 a53;
 
     if (size == 0x11) {
         s32 flag = 0;
@@ -3454,11 +3460,11 @@ void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 size) {
         out = tmp;
         for (i = 0; i < rows; i += 8) {
             x1 = in[1];
+            x0 = in[0];
             m = (x1 * 0xB5) >> 8;
             z = (x1 * 0x62) >> 8;
-            o2 = z + m;
             t = ((x1 * 0x14E) >> 8) - z;
-            x0 = in[0];
+            o2 = z + m;
             o1 = m + t;
             o0 = x1 + t;
             out[0] = x0 + o0;
@@ -3481,28 +3487,27 @@ void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 size) {
             if (((x4 = in[4]) | (x6 = in[6]) | (x2 = in[2]) | (x1 = in[1]) | (x7 = in[7]) | (x5 = in[5]) | (x3 = in[3])) == 0) {
                 out[0] = out[1] = out[2] = out[3] = out[4] = out[5] = out[6] = out[7] = in[0];
             } else {
-                a26 = x6 + x2;
-                m26 = ((x2 - x6) * 0xB5) >> 8;
-                s17 = x1 + x7;
-                d17 = x1 - x7;
                 x0 = in[0];
-                a26 = m26 + a26;
                 s04 = x0 + x4;
+                m26 = ((x2 - x6) * 0xB5) >> 8;
+                a26 = m26 + (x2 + x6);
+                a53 = x5 + x3;
                 e0 = s04 + a26;
                 d04 = x0 - x4;
                 e1 = d04 + m26;
                 e3 = s04 - a26;
                 e2 = d04 - m26;
                 d53 = x5 - x3;
-                a53 = x5 + x3;
+                s17 = x1 + x7;
                 m = ((s17 - a53) * 0xB5) >> 8;
+                d17 = x1 - x7;
                 z = ((d53 + d17) * 0x62) >> 8;
                 t = ((d17 * 0x14E) >> 8) - z;
                 o1 = m + t;
-                a53 = a53 + t;
-                o0 = s17 + a53;
                 o3 = z + ((d53 * 0x8B) >> 8);
+                a53 = a53 + t;
                 o2 = o3 + m;
+                o0 = s17 + a53;
                 out[0] = e0 + o0;
                 out[7] = e0 - o0;
                 out[1] = e1 + o1;
@@ -3532,28 +3537,27 @@ void TMCC_JPEGDEC_IdctBlock_Col(s32* block, s8* dst, u16 stride, s32 size) {
             v = flag ? v : (v > 0 ? 0x7F : -0x80);
             o[0] = o[8] = o[16] = o[24] = o[32] = o[40] = o[48] = o[56] = v;
         } else {
-            d53 = x5 - x3;
-            cd17 = x1 - x7;
-            a53 = x5 + x3;
-            m26 = ((x2 - x6) * 0xB5) >> 8;
             x0 = in[0];
-            a26 = x6 + x2;
-            s17 = x1 + x7;
-            m = ((s17 - a53) * 0xB5) >> 8;
             s04 = x0 + x4;
+            m26 = ((x2 - x6) * 0xB5) >> 8;
+            a26 = m26 + (x2 + x6);
+            a53 = x5 + x3;
+            e0 = s04 + a26;
             d04 = x0 - x4;
             e1 = d04 + m26;
-            z = ((d53 + cd17) * 0x62) >> 8;
-            t = ((cd17 * 0x14E) >> 8) - z;
-            a26 = m26 + a26;
-            o3 = z + ((d53 * 0x8B) >> 8);
-            o2 = o3 + m;
-            a53 = a53 + t;
-            o1 = m + t;
-            o0 = a53 + s17;
             e3 = s04 - a26;
-            e0 = a26 + s04;
             e2 = d04 - m26;
+            d53 = x5 - x3;
+            s17 = x1 + x7;
+            m = ((s17 - a53) * 0xB5) >> 8;
+            d17 = x1 - x7;
+            z = ((d53 + d17) * 0x62) >> 8;
+            t = ((d17 * 0x14E) >> 8) - z;
+            o1 = m + t;
+            o3 = z + ((d53 * 0x8B) >> 8);
+            a53 = a53 + t;
+            o2 = o3 + m;
+            o0 = s17 + a53;
             clamp_store(o, (e0 + o0) >> 11);
             clamp_store(o + 56, (e0 - o0) >> 11);
             clamp_store(o + 8, (e1 + o1) >> 11);
@@ -3818,8 +3822,8 @@ s32 fn_80265EB0(TMCC_JPEGDEC_ExifCtx* rawCtx) {
     TMCC_JPEGDEC_BufArea* buf = &planes->area;
     TMCC_JPEGDEC_SizeStatus* status = ctx->status;
     u8 dim;
-    u16 width;
-    u16 height;
+    int tilesX;
+    int tilesY;
 
     switch (ctx->sub.unkC) {
     case 0:
@@ -3890,10 +3894,10 @@ s32 fn_80265EB0(TMCC_JPEGDEC_ExifCtx* rawCtx) {
         return -0x70;
     }
 
-    width = status->validWidth;
-    height = status->validHeight;
-    status->width = (((u32)width >> 2) + ((width % 4) != 0)) << 2;
-    status->height = (((u32)height >> 2) + ((height % 4) != 0)) << 2;
+    tilesX = (status->validWidth / 4) + (status->validWidth % 4 ? 1 : 0);
+    tilesY = (status->validHeight / 4) + (status->validHeight % 4 ? 1 : 0);
+    status->width = tilesX << 2;
+    status->height = tilesY << 2;
     return 0;
 }
 
@@ -3903,8 +3907,8 @@ s32 fn_80267980(TMCC_JPEGDEC_ExifCtx* rawCtx) {
     TMCC_JPEGDEC_BufArea* buf = &planes->area;
     TMCC_JPEGDEC_SizeStatus* status = ctx->status;
     u8 dim;
-    u16 width;
-    u16 height;
+    int tilesX;
+    int tilesY;
 
     switch (ctx->sub.unkC) {
     case 0:
@@ -3975,10 +3979,10 @@ s32 fn_80267980(TMCC_JPEGDEC_ExifCtx* rawCtx) {
         return -0x70;
     }
 
-    width = status->validWidth;
-    height = status->validHeight;
-    status->width = (((u32)width >> 2) + ((width % 4) != 0)) << 2;
-    status->height = (((u32)height >> 2) + ((height % 4) != 0)) << 2;
+    tilesX = (status->validWidth / 4) + (status->validWidth % 4 ? 1 : 0);
+    tilesY = (status->validHeight / 4) + (status->validHeight % 4 ? 1 : 0);
+    status->width = tilesX << 2;
+    status->height = tilesY << 2;
     return 0;
 }
 

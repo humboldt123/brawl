@@ -715,7 +715,7 @@ static inline const hkQuaternion& rotationOf(const hkMotion& motion) {
 void hkWorldOperationUtil::replaceMotionObject(hkRigidBody* body, hkMotion::MotionType newType, hkBool newIsMovable,
                                                hkBool oldIsMovable, hkWorld* world) {
     if (newIsMovable) {
-        if (!oldIsMovable) {
+        if (oldIsMovable == false) {
             hkKeyframedRigidMotion* motion = &body->m_motion;
             hkMaxSizeMotion* saved = motion->m_savedMotion;
             motion->getMotionStateAndVelocities(saved);
@@ -723,7 +723,8 @@ void hkWorldOperationUtil::replaceMotionObject(hkRigidBody* body, hkMotion::Moti
             hkString::memCpy16(&body->m_motion, saved, sizeof(hkMaxSizeMotion) / 16);
             delete saved;
         }
-        if (newType != body->m_motion.m_type && newType != hkMotion::MOTION_DYNAMIC) {
+        const hkEnum<hkMotion::MotionType, u8> currentType = body->m_motion.m_type;
+        if (newType != currentType && newType != hkMotion::MOTION_DYNAMIC) {
             hkMaxSizeMotion oldMotion;
             hkString::memCpy16(&oldMotion, &body->m_motion, sizeof(hkMaxSizeMotion) / 16);
             hkMatrix3 inertia;
@@ -939,34 +940,41 @@ static inline void optimizeCapacity(hkInplaceArray<T, N>& array) {
     }
 }
 
-static inline void hkWorldOperationUtil_subConstraintInfo(hkSimulationIsland* island, hkConstraintInstance* constraint,
+// BYTES: in both helpers the new counts are locals (int where the image keeps the sum apart from the loaded value), and
+// the record is read after the null test; in the first one the locals are declared in the reverse of their use. The
+// constraint is read from its owning entry after the island's count has gone down.
+static inline void hkWorldOperationUtil_subConstraintInfo(hkSimulationIsland* island, hkConstraintInternal* owned,
                                                           hkConstraintInfo& info) {
-    island->m_unk1C--;
     info.m_maxSizeOfJacobians = island->m_constraintInfo.m_maxSizeOfJacobians;
+    island->m_unk1C--;
+    hkConstraintInstance* constraint = (hkConstraintInstance*)owned->m_unk00;
     island->m_constraintInfo.m_sizeOfJacobians -= info.m_sizeOfJacobians;
     island->m_constraintInfo.m_sizeOfSchemas -= info.m_sizeOfSchemas;
     island->m_constraintInfo.m_numSolverResults -= info.m_numSolverResults;
-    hkConstraintInternal* internal = (hkConstraintInternal*)constraint->m_internal;
-    if (internal != NULL) {
-        u16 n = internal->m_unk18;
-        u16 s = internal->m_unk16;
-        u16 j = internal->m_unk14;
-        internal->m_unk18 = n - info.m_numSolverResults;
-        internal->m_unk14 = j - info.m_sizeOfJacobians;
-        internal->m_unk16 = s - info.m_sizeOfSchemas;
+    if (constraint->m_internal) {
+        hkConstraintInternal* internal = (hkConstraintInternal*)constraint->m_internal;
+        int jacobians;
+        int schemas;
+        int results;
+        results = internal->m_unk18 - info.m_numSolverResults;
+        schemas = internal->m_unk16 - info.m_sizeOfSchemas;
+        jacobians = internal->m_unk14 - info.m_sizeOfJacobians;
+        internal->m_unk18 = results;
+        internal->m_unk14 = jacobians;
+        internal->m_unk16 = schemas;
     }
 }
 static inline void hkWorldOperationUtil_addConstraintInfo(hkSimulationIsland* island, hkConstraintInstance* constraint,
                                                           const hkConstraintInfo& info) {
     island->m_constraintInfo.add(info);
-    hkConstraintInternal* internal = (hkConstraintInternal*)constraint->m_internal;
-    if (internal != NULL) {
-        u16 n = internal->m_unk18;
-        u16 s = internal->m_unk16;
-        u16 j = internal->m_unk14;
-        internal->m_unk18 = n + info.m_numSolverResults;
-        internal->m_unk14 = j + info.m_sizeOfJacobians;
-        internal->m_unk16 = s + info.m_sizeOfSchemas;
+    if (constraint->m_internal) {
+        hkConstraintInternal* internal = (hkConstraintInternal*)constraint->m_internal;
+        u16 results = internal->m_unk18 + info.m_numSolverResults;
+        u16 schemas = internal->m_unk16 + info.m_sizeOfSchemas;
+        int jacobians = internal->m_unk14 + info.m_sizeOfJacobians;
+        internal->m_unk18 = results;
+        internal->m_unk14 = jacobians;
+        internal->m_unk16 = schemas;
     }
 }
 // The island an agent entry belongs to: the first body's island, or the second one's when the first is fixed.
@@ -1009,9 +1017,7 @@ extern "C" void fn_802F9098(hkWorld* world, hkBool active) {
         int sizeOfFirstIsland = sizeOfIslands[0];
 
         hkInplaceArray<hkSimulationIsland*, 32> newIslands;
-        // TODO: clean up (match-only: the flag bits are copied into the hkBool unnormalised, as the target keeps them)
-        hkBool wasActive;
-        wasActive.m_bool = island->m_flags27.m_active;
+        bool wasActive = island->m_flags27.m_active;
         newIslands.pushBackUnchecked(island);
         for (int g = 1; g < sizeOfIslands.getSize(); g++) {
             hkSimulationIsland* newIsland = new hkSimulationIsland(world);
@@ -1019,7 +1025,8 @@ extern "C" void fn_802F9098(hkWorld* world, hkBool active) {
             newIsland->m_flags.m_stateD = active;
             islands.pushBack(newIsland);
             newIsland->m_storageIndex = islands.getSize() - 1;
-            if (active && wasActive == false) {
+            // BYTES: tested as a hkBool, like active (the image widens the signed byte and compares it with zero).
+            if (active && hkBool(wasActive) == false) {
                 hkWorldOperationUtil::markIslandInactive(world, newIsland);
             }
             newIslands.pushBack(newIsland);
@@ -1032,8 +1039,8 @@ extern "C" void fn_802F9098(hkWorld* world, hkBool active) {
             int oldNum = island->m_entities.getSize();
             island->m_entities.m_size = 0;
             for (int e = 0; e < oldNum; e++) {
-                hkEntity* entity = oldEntities[e];
                 hkSimulationIsland* newIsland = newIslands[entityInfo[e]];
+                hkEntity* entity = oldEntities[e];
                 entity->m_simulationIsland = newIsland;
                 entity->m_storageIndex = newIsland->m_entities.getSize();
                 newIsland->m_entities.pushBack(entity);
@@ -1045,7 +1052,7 @@ extern "C" void fn_802F9098(hkWorld* world, hkBool active) {
                         info.m_sizeOfJacobians = ci->m_unk14;
                         info.m_sizeOfSchemas = ci->m_unk16;
                         info.m_numSolverResults = ci->m_unk18;
-                        hkWorldOperationUtil_subConstraintInfo(island, (hkConstraintInstance*)ci->m_unk00, info);
+                        hkWorldOperationUtil_subConstraintInfo(island, ci, info);
                         newIsland->m_unk1C++;
                         ((hkConstraintInstance*)ci->m_unk00)->m_owner = newIsland;
                         hkWorldOperationUtil_addConstraintInfo(newIsland, (hkConstraintInstance*)ci->m_unk00, info);
@@ -1070,7 +1077,8 @@ extern "C" void fn_802F9098(hkWorld* world, hkBool active) {
                     hkInplaceArray<hkEntity*, 16> actionEntities;
                     action->getEntities(actionEntities);
                     for (int k = 0; k < actionEntities.getSize(); k++) {
-                        newIsland = actionEntities[k]->m_simulationIsland;
+                        hkEntity* entity = actionEntities[k];
+                        newIsland = entity->m_simulationIsland;
                         if (newIsland != fixedIsland) {
                             break;
                         }
@@ -1116,12 +1124,13 @@ extern "C" void fn_802F9098(hkWorld* world, hkBool active) {
             int bytesUsed = oldTrack.m_bytesUsedInLastSector;
             oldTrack.m_bytesUsedInLastSector = island->m_agentTrack.m_bytesUsedInLastSector;
             island->m_agentTrack.m_bytesUsedInLastSector = bytesUsed;
+            hkAgentNnEntry* end; // BYTES: declared outside of the loop (register order)
             for (int s = 0; s < oldTrack.m_sectors.getSize(); s++) {
                 hkAgentNnSector* sector = oldTrack.getSector(s);
                 hkAgentNnEntry* entry = (hkAgentNnEntry*)sector;
-                hkAgentNnEntry* end = (hkAgentNnEntry*)((char*)sector + (s + 1 == oldTrack.m_sectors.getSize()
-                                                                              ? oldTrack.m_bytesUsedInLastSector
-                                                                              : oldTrack.m_sectorSize));
+                end = (hkAgentNnEntry*)((char*)sector +
+                                        (s + 1 == oldTrack.m_sectors.getSize() ? oldTrack.m_bytesUsedInLastSector
+                                                                               : oldTrack.m_sectorSize));
                 for (; entry < end; entry = (hkAgentNnEntry*)((char*)entry + entry->m_size)) {
                     fn_802FF684(islandOfAgentEntry(entry)->m_agentTrack, entry);
                 }
