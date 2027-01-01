@@ -1031,6 +1031,42 @@ static inline hkReal linearDv0(const hkPoweredChainLinearRow& jac, const hkVeloc
     return tau * jac.m_linear(3) - dot;
 }
 
+// The same value as hkPoweredChain_angularDv0, reading the Jacobian's members directly.
+// TODO: clean up: one helper should serve both (fn_80292B78 only matches with the rows bound to references first,
+// this function is closer without).
+static inline hkReal angularDv0(const hkPoweredChainVelocityJacobian& jac, const hkVelocityAccumulator* a,
+                                const hkVelocityAccumulator* b, const hkVelocityAccumulator* info, hkReal tau,
+                                hkReal damping) {
+    hkVector4 v;
+    {
+        hkVector4 da;
+        hkVector4 db;
+        da.setSub4(hkPoweredChain_angularVel(a), hkPoweredChain_sumAngularVel(a));
+        db.setSub4(hkPoweredChain_angularVel(b), hkPoweredChain_sumAngularVel(b));
+        hkVector4 pa;
+        hkVector4 pb;
+        pa.setMul4(da, jac.m_angularA);
+        pb.setMul4(db, jac.m_angularB);
+        v.setAdd4(pa, pb);
+    }
+    hkVector4 q;
+    {
+        hkVector4 sa = hkPoweredChain_sumAngularVel(a);
+        hkVector4 sb = hkPoweredChain_sumAngularVel(b);
+        hkVector4 qa;
+        hkVector4 qb;
+        qa.setMul4(sa, jac.m_angularA);
+        qb.setMul4(sb, jac.m_angularB);
+        q.setAdd4(qa, qb);
+    }
+    q.mul4(tau * info->unk40.x);
+    v.mul4(damping);
+    hkVector4 r;
+    r.setAdd4(q, v);
+    hkReal dot = r.horizontalAdd3();
+    return tau * jac.m_angularB.w - dot;
+}
+
 extern "C" void fn_8029225C(const Info* info, Output* out) {
     const hkPoweredChainLinearRow* linear = info->m_linear;
     const hkPoweredChainVelocityJacobian* angular = info->m_angular;
@@ -1046,7 +1082,7 @@ extern "C" void fn_8029225C(const Info* info, Output* out) {
             result.m_linear[ch] = linearVelocity;
             const hkPoweredChainMotorEntry_80292B24& motor = motors.entries[ch];
             hkReal angularVelocity =
-                hkPoweredChain_angularDv0(angular[ch], accA, accB, info->m_bodyInfo, motor.d, motor.e);
+                angularDv0(angular[ch], accA, accB, info->m_bodyInfo, motor.d, motor.e);
             result.m_angular[ch] = angularVelocity;
         }
         result.m_linear[3] = 0.0f;
