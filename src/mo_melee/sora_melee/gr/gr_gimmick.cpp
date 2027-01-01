@@ -7,6 +7,7 @@
 #define NW4R_G3D_RES_MAT_CULL_MODE
 #include <gr/gr_gimmick.h>
 #include <gr/gr_gimmick_motion_path.h>
+#include <sora_adv_stage/gr_adventure_effect_info.h>
 #include <gr/gr_visible_production.h>
 #include <gr/gr_visible_production_effect.h>
 #include <gr/gr_visible_production_fade.h>
@@ -386,36 +387,6 @@ extern "C" u8 setNode__9grGimmickFv(grGimmick* self) {
     if (valid != 0) self->nodeSet = 1;
     return self->nodeSet;
 }
-}
-
-// HYPOTHESIS: the inline helpers that fill one sound/effect slot; the names are those of the same helpers in
-// gr_adventure_motion_ground.cpp.
-// BYTES: the offset (and the scale) are default arguments: that decides where the offset copies of the repeated calls go.
-inline void setSoundEffectInfo(grGimmick* gimmick, u32 index, grGimmick::SimpleEffectData* data, Vec2f offset = Vec2f(0.0f, 0.0f)) {
-    if (data->m_id > 0) {
-        gimmick->m_soundEffects[index].m_id = data->m_id;
-        gimmick->m_soundEffects[index].m_repeatFrame = (u16)data->m_repeatFrame;
-        gimmick->m_soundEffects[index].m_nodeIndex = (u16)data->m_nodeIndex;
-        gimmick->m_soundEffects[index].m_endFrame = (u16)data->m_endFrame;
-        gimmick->m_soundEffects[index].m_generatorIndex = 0;
-        gimmick->m_soundEffects[index].m_offsetPos = offset;
-    }
-}
-
-inline void setEffectInfo(grGimmick* gimmick, u32 index, grGimmick::SimpleEffectData* data, Vec2f offset = Vec2f(0.0f, 0.0f), float scale = 1.0f) {
-    if (data->m_id > 0) {
-        gimmick->m_effects[index].m_id = data->m_id;
-        gimmick->m_effects[index].m_repeatFrame = (u16)data->m_repeatFrame;
-        u32 nodeIndex = (u16)data->m_nodeIndex;
-        if (nodeIndex == 0) {
-            gimmick->m_effects[index].m_nodeIndex = gimmick->getNodeIndex(0, "effect_locator");
-        } else {
-            gimmick->m_effects[index].m_nodeIndex = nodeIndex;
-        }
-        gimmick->m_effects[index].m_endFrame = (u16)data->m_endFrame;
-        gimmick->m_effects[index].m_offsetPos = offset;
-        gimmick->m_effects[index].m_scale = scale;
-    }
 }
 
 void grGimmick::createAttachMotionPath(grGimmickMotionPathInfo* motionPathInfo, stTriggerData* triggerData, const char* nodeName) {

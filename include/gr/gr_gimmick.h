@@ -494,6 +494,8 @@ public:
 };
 static_assert(sizeof(grGimmick) == 0x14c, "Class is wrong size!");
 
+struct grAdventureMotionGroundSEData;
+
 struct grGimmickMotionPathInfo {
     gfArchive* m_archive;
     grGimmickMotionPathData* m_motionPathData;
@@ -514,11 +516,11 @@ struct grGimmickMotionPathInfo {
         };
     };
 
-    grGimmick::SimpleEffectData* m_0xc;
-    grGimmick::SimpleEffectData* m_0x10;
-    grGimmick::SimpleEffectData* m_0x14;
-    grGimmick::SimpleEffectData* m_0x18;
-    grGimmick::SimpleEffectData* m_0x1c;
-    grGimmick::SimpleEffectData* m_0x20;
+    grAdventureMotionGroundSEData* m_0xc;
+    grAdventureMotionGroundSEData* m_0x10;
+    grAdventureMotionGroundSEData* m_0x14;
+    grAdventureMotionGroundSEData* m_0x18;
+    grAdventureMotionGroundSEData* m_0x1c;
+    grAdventureMotionGroundSEData* m_0x20;
 
 };

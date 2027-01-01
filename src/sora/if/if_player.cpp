@@ -218,10 +218,12 @@ void IfPlayerObjCallback::updateMatrix() {
     }
 }
 
+// Team colour numbers by team, then by whether the player is a computer.
+static const u8 s_teamColorTbl[3][2] = { { 0, 5 }, { 1, 6 }, { 3, 8 } };
+
 // Converts a stage position to the HUD and keeps it inside the screen (4:3 or 16:9 limits), scaling the other axis
 // with it so that the direction stays; angle (if given) is the direction towards the unclamped point.
 // The screen limits of the HUD {x min, x max, y max, y min} for 4:3 and for 16:9 (also the limits of the arrows).
-static const int s_scoreVaryModels[2] = { 0, 1 };
 static const float s_limits43[4] = { -25.6f, 25.6f, 19.6f, -19.6f };
 static const float s_limits169[4] = { -37.6f, 37.6f, 19.6f, -19.6f };
 
@@ -324,14 +326,14 @@ inline IfPlayerObjCallback::IfPlayerObjCallback() : m_matrix(true), unk40(0.0f),
     lbl_805A02E4 = true;
 }
 
+inline IfPlayerObjCallback::~IfPlayerObjCallback() { }
+
 IfPlayer::IfPlayer(int playerNo) {
     init();
     unk1 = playerNo;
     unk3 = playerNo;
     unk4 = -1;
 }
-
-IfPlayerObjCallback::~IfPlayerObjCallback() { }
 
 void IfPlayer::init() {
     int i;
@@ -592,11 +594,6 @@ extern "C" int fn_800AF6F0(int stock);
 
 
 
-// HYPOTHESIS: .sdata2 tables that if_player.cpp owns; repeated here so that this unit compiles on its own.
-// Team colour numbers by team, then by whether the player is a computer.
-static const u8 s_teamColorTbl[3][2] = { { 0, 5 }, { 1, 6 }, { 3, 8 } };
-// Stock mark colour frames (index 0 is not used).
-static const u8 s_stockMarkTbl[4] = { 0xFF, 0x14, 0x15, 0x16 };
 
 // HYPOTHESIS: the body of IfPlayer::setDamageState (cluster D owns the out-of-line copy), which the original inlines
 // into appear: leave the current damage state through its post function, then enter the new one.
@@ -1012,6 +1009,8 @@ static inline void setMatColorFrame(MuObject* obj, float frame, float rate) {
     obj->setFrameMatCol(frame);
     obj->m_modelAnim->m_anmObjMatClrRes->SetUpdateRate(rate);
 }
+// Object numbers of the digit models as in dispDamageHP. BYTES: defined behind its user, the original has 100.0 before it.
+extern const u8 s_digitTbl[3][2];
 void IfPlayer::setDamageNumColor(u32 damage, int alt) {
     int perDigit;
     int digit;
@@ -1029,14 +1028,13 @@ void IfPlayer::setDamageNumColor(u32 damage, int alt) {
         }
     }
     perDigit = alt != 0 ? 6 : 1;
-    static const u8 digitTbl[3][2] = { { 3, 6 }, { 4, 12 }, { 5, 18 } };
     if (alt == 0) {
         for (digit = 0; digit < 3; digit++) {
-            setMatColorFrame(m_objects[digitTbl[digit][0]], color, 0.0f);
+            setMatColorFrame(m_objects[s_digitTbl[digit][0]], color, 0.0f);
         }
     } else {
         for (digit = 0; digit < 3; digit++) {
-            u8 first = digitTbl[digit][1];
+            u8 first = s_digitTbl[digit][1];
             for (int k = 0; k < perDigit; k++) {
                 setMatColorFrame(m_objects[first + k], 0.0f, 1.0f);
             }
@@ -1044,6 +1042,8 @@ void IfPlayer::setDamageNumColor(u32 damage, int alt) {
     }
     setMatColorFrame(m_objects[2], color, 0.0f);
 }
+
+extern const u8 s_digitTbl[3][2] = { { 3, 6 }, { 4, 12 }, { 5, 18 } };
 
 void IfPlayer::updateStockCoin(int amount) {
     switch (m_scoreMode) {
@@ -1233,6 +1233,8 @@ void IfPlayer::setStockFace(int type, int characterKind) {
     m_stockFaceChar = characterKind;
 }
 
+// Stock mark colour frames (index 0 is not used).
+static const u8 s_stockMarkTbl[4] = { 0xFF, 0x14, 0x15, 0x16 };
 void IfPlayer::setStockMarkColor(int color, int markColor) {
     MuObject* obj;
     float frame;
@@ -1638,6 +1640,7 @@ void IfPlayer::loupeRenderPre() { }
 // Shows the change of the score: model 0 for a decrease, model 1 for an increase, with the amount as texture frame.
 #pragma push
 #pragma opt_dead_assignments off
+static const int s_scoreVaryModels[2] = { 0, 1 };
 void IfPlayer::setScoreVary(int delta) {
     float amount = delta < 0 ? -delta : delta;
     MuObject* object;
@@ -2069,7 +2072,8 @@ int IfPlayer::stockFaceShareMain(int index, IfPlayer* player) {
         }
     }
     Vec3f* start = &player->m_stockFacePos[index];
-    pos.m_y = target.m_y + 8.0f * (float)sin(3.1415927f * ((pos.m_x - start->m_x) / (target.m_x - start->m_x)));
+    float arc = (float)sin(3.1415927f * ((pos.m_x - start->m_x) / (target.m_x - start->m_x)));
+    pos.m_y = target.m_y + 8.0f * arc;
     face->setTrans(&pos);
     if (pos.m_x == target.m_x) {
         return 2;

@@ -129,79 +129,13 @@ public:
 };
 }
 
-void stShadow::renderPre() {
-    // MATCH-ONLY: order of the shared literal pool used by the shadow passes (the last three belong to
-    // fn_27_229644 and keep drawADVShadow's literals at their original offsets).
-    (void)(0.0f, 10.0f, 1.5f, 5.0f, -2000.0f, 0.1f, 110.0f);
-    OSGetTime();
-    unk70 = g_Stage;
-    std::vector<std::vector<nw4r::g3d::ScnObj*> > objects;
-    objects.clear();
-    std::vector<nw4r::g3d::ScnObj*> lists[4];
-    for (ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead()); object;
-         object = static_cast<ShadowObject*>(object->m_next)) {
-        fn_27_229644(object);
-    }
-    for (u32 i = 0; i < 4; ++i) unk24C[i].unkE = 0;
-    registShadowObj(lists);
-    u32 num = 0;
-    for (u32 i = 0; i < 4; ++i) if (unk24C[i].active) ++num;
-    unk4C.m_numTextures = num;
-
-    u32 index = 0;
-    for (u32 i = 0; i < 4; ++i) {
-        if (unk24C[i].active) {
-            u32 j;
-            gfSceneRoot::ShadowTexture& tex = unk48[index];
-            u32 count = lists[i].size();
-            const jj_228FD8::Ref& ref = unk24C[i];
-            tex.m_texObj = ref.unk8;
-            tex.m_width = ref.unk4->m_width;
-            tex.m_height = ref.unk4->m_height;
-            if (!unk43_0) {
-                tex.m_numObjs = count;
-                for (j = 0; j < count; ++j) tex.m_objs[j] = lists[i][j];
-            } else {
-                tex.m_numObjs = 0;
-            }
-            ++index;
-        }
-    }
-    u32 count = 0;
-    Vec3f& lo = unk4C.m_boxMin;
-    Vec3f& hi = unk4C.m_boxMax;
-    for (ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead()); object;
-         object = static_cast<ShadowObject*>(object->m_next), ++count) {
-        float radius = object->unk18;
-        float depth = psMin(radius, 10.0f);
-        if (!count) {
-            lo.set(object->unkC - radius, object->unk10 - radius, object->unk14 - depth);
-            hi.set(object->unkC + radius, object->unk10 + radius, object->unk14 + depth);
-        } else {
-            lo.m_x = psMin(lo.m_x, object->unkC - radius);
-            lo.m_y = psMin(lo.m_y, object->unk10 - radius);
-            lo.m_z = psMin(lo.m_z, object->unk14 - depth);
-            hi.m_x = psMax(hi.m_x, object->unkC + radius);
-            hi.m_y = psMax(hi.m_y, object->unk10 + radius);
-            hi.m_z = psMax(hi.m_z, object->unk14 + depth);
-        }
-    }
-    if (count) {
-        hi.m_y += 5.0f;
-    } else {
-        lo.m_x = 0.0f;
-        lo.m_y = 0.0f;
-        lo.m_z = 0.0f;
-        hi.m_x = 0.0f;
-        hi.m_y = 0.0f;
-        hi.m_z = 0.0f;
-    }
-    unk4C.m_mode = count;
-    g_gfSceneRoot->m_shadowInfo = &unk4C;
-    OSGetTime();
+#include <nw4r/g3d/g3d_resmat.h>
+// The stage's shadow pool; the scene root draws the shadow textures of its layers.
+stShadow* stShadow::create(int numLayers, int numObjects) {
+    stShadow* shadow = new (Heaps::StageInstance) stShadow(numLayers, numObjects);
+    g_gfSceneRoot->m_shadowTextures = shadow->unk48;
+    return shadow;
 }
-
-stShadow::ShadowObject::ShadowObject() : unk1c(0xFFFF) { }
 
 // Builds the shadow pool: numObjects shadow objects on the free list, one shadow texture (with numObjects
 // object slots) per layer, and the two draw procedures for the adventure shadows of the ground layers.
@@ -243,245 +177,7 @@ stShadow::stShadow(int numLayers, int numObjects) : gfTask("stShadow", Category_
     g_gfSceneRoot->add(gfSceneRoot::Layer_Ground2, reinterpret_cast<nw4r::g3d::ScnMdl*>(unk78));
 }
 
-void stShadow::eraseShadowObject(nw4r::g3d::ScnMdl* model) {
-    ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead());
-    while (object) {
-        ShadowObject* next = static_cast<ShadowObject*>(object->m_next);
-        if (object->unk8 == (u32)model) {
-            unk84.remove(object);
-            unk90.addTail(object);
-            break;
-        }
-        object = next;
-    }
-}
-
-void stShadow::addShadowObject(u32 id, const Vec3f* pos, float size, u32 arg3, float height, u32 arg5) {
-    gfCamera::ClipSphere sphere;
-    sphere.center.set(pos->m_x, pos->m_y - height, pos->m_z);
-    sphere.radius = 1.5f * size;
-    if (gfCameraManager::getManager()->getCamera(0)->isClipIn(&sphere) && unk40 && !unk41) {
-        ShadowObject* object = static_cast<ShadowObject*>(unk90.getHead());
-        if (object) {
-            unk90.remove(object);
-            object->unk8 = id;
-            object->unkC = pos->m_x;
-            object->unk10 = pos->m_y;
-            object->unk14 = pos->m_z;
-            object->unk18 = size;
-            object->unk20 = NULL;
-            object->unk24 = 0;
-            object->unk1c = 0xFFFF;
-            object->unk28 = arg3;
-            object->unk2C = height;
-            object->unk30 = arg5;
-            unk84.addTail(object);
-            ++unk7c;
-        }
-    }
-}
-
-void stShadow::advDrawShadowProc(nw4r::g3d::ScnProc*, bool opa) {
-    if (!opa) {
-        stShadow* shadow = g_Stage->m_shadow;
-        if (shadow && shadow->unk43_0 == 1) {
-            shadow->drawADVShadow(0);
-        }
-    }
-}
-
-void stShadow::advDrawShadowProc_gr2(nw4r::g3d::ScnProc*, bool opa) {
-    if (!opa) {
-        stShadow* shadow = g_Stage->m_shadow;
-        if (shadow && shadow->unk43_0 == 1) {
-            shadow->drawADVShadow(1);
-        }
-    }
-}
-
-// The line id stored in a shadow object, as its two halves (collision index, line index).
-struct stShadowLineId {
-    u16 collisionIndex;
-    u16 lineIndex;
-};
-
-extern "C" void fn_8001AA88(GXTexObj* texObj, nw4r::g3d::ResTex tex);
-
-// fsel clamp of value into [lo, hi].
-static inline float stShadowClamp(float value, float lo, float hi) {
-    float diff = value - lo;
-    value = nw4r::math::FSelect(diff, value, lo);
-    diff = value - hi;
-    return nw4r::math::FSelect(diff, hi, value);
-}
-
-static inline void stShadowGetLineWork(const u32& src, grCollisionLineWork* out) {
-    u32 lineId = src;
-    grCollision::getLineWork(&lineId, out);
-}
-
-// HYPOTHESIS: helper name.
-static inline bool stShadowIsLineValid(const grCollisionLineWork& work) {
-    return work.isValid();
-}
-
-#pragma push
-#pragma opt_lifetimes off // BYTES: the original keeps one register per variable
-// Draws the adventure shadow of each object of one layer as a textured strip that follows the floor under it.
-void stShadow::drawADVShadow(u32 layer) {
-    ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead());
-    nw4r::g3d::ResTex tex(NULL);
-    if (g_Stage) {
-        tex = g_Stage->m_shadowTex;
-    }
-    if (tex.IsValid()) {
-        gfDrawSetVtxPosColorTexPrimEnvironment();
-        gfCameraManager::getManager()->getCamera(0)->setGX();
-        GXSetZMode(1, GX_LEQUAL, 0);
-        GXSetColorUpdate(1);
-        GXSetZCompLoc(1);
-        GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
-        GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
-        GXSetCullMode(GX_CULL_NONE);
-        GXTexObj texObj;
-        fn_8001AA88(&texObj, tex);
-        GXLoadTexObj(&texObj, GX_TEXMAP0);
-        nw4r::ut::Color fogColor(0xFF, 0xFF, 0xFF, 0xFF);
-        GXSetFog(GX_FOG_NONE, fogColor, 0.0f, 1000.0f, 1.0f, 1000.0f);
-        grCollisionLineWork work;
-        float z, y, left, right, ratio, width;
-        for (; object; object = static_cast<ShadowObject*>(object->m_next)) {
-            Ground* ground = static_cast<Ground*>(object->unk20);
-            u32 objectLayer = 0; // 1 for the shadow of a gr2 ground
-            stShadowLineId id = *reinterpret_cast<stShadowLineId*>(&object->unk1c);
-            if (ground && ground->m_isGr2) {
-                objectLayer = 1;
-            }
-            if (objectLayer != layer) continue;
-            if (*reinterpret_cast<u32*>(&id) == 0xFFFF) continue;
-            stShadowGetLineWork(*reinterpret_cast<u32*>(&id), &work);
-            if (!stShadowIsLineValid(work)) continue;
-            grCollSegmentEx segment;
-            work.m_collision->getSegment(&segment, work.m_collisionLine, 0);
-            z = object->unk14;
-            y = object->unk10;
-            Vec2f projection;
-            Vec2f position;
-            position.m_x = object->unkC;
-            position.m_y = object->unk10;
-            segment.m_segment.projectionX(position, projection);
-            ratio = stShadowClamp(((float)__fabs(y - projection.m_y) - object->unk2C) / 70.0f, 0.0f, 1.0f);
-            if (ratio >= 0.99f) continue;
-            float size = 0.5f * object->unk18;
-            float shrink = 1.0f - ratio;
-            float depth = stShadowClamp(size, 0.01f, 15.0f);
-            width = shrink * size;
-            left = object->unkC - width;
-            right = object->unkC + width;
-            u32 count = 16;
-            Vec2f points[16];
-            float texCoords[16];
-            calcAdvShadowPoints(&work, left, right, points, &count);
-            for (u32 i = 0; i < count; ++i) {
-                texCoords[i] = (points[i].m_x - left) / (right - left);
-                points[i].m_y += 0.5f;
-            }
-            float margin = 60.0f;
-            float fade = stShadowClamp((object->unk2C + (margin - (float)__fabs(y - projection.m_y))) / (margin + object->unk2C), 0.0f, 1.0f);
-            u8 alpha = __OSf32tou8(102.0f * fade);
-            float offset = depth * (1.0f - ratio);
-            GXColor color;
-            color.r = 0xFF;
-            color.g = 0xFF;
-            color.b = 0xFF;
-            color.a = alpha;
-            float back = z - offset;
-            float front = z + offset;
-            GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, count * 2);
-            for (u32 i = 0; i < count; ++i) {
-                GXPosition3f32(points[i].m_x, points[i].m_y, front);
-                GXColor1u32(*reinterpret_cast<u32*>(&color));
-                GXTexCoord2f32(texCoords[i], 0.0f);
-                GXPosition3f32(points[i].m_x, points[i].m_y, back);
-                GXColor1u32(*reinterpret_cast<u32*>(&color));
-                GXTexCoord2f32(texCoords[i], 1.0f);
-            }
-            GXEnd();
-        }
-    }
-}
-#pragma pop
-
-
-void stShadow::calcAdvShadowPoints(grCollisionLineWork* line, float left, float right, Vec2f* points, u32* count) {
-    Vec2f leftPoints[8];
-    Vec2f rightPoints[8];
-    grCollSegmentEx segment;
-    Vec2f* cursor;
-    u32 rightCount;
-    u32 leftCount = 0;
-    grCollisionLineWork current;
-    grCollisionLineWork adjacent;
-    Vec2f position;
-    Vec2f projection;
-    cursor = leftPoints;
-    current = *line;
-    do {
-        current.m_collision->getSegment(&segment, current.m_collisionLine, 0);
-        if (left < segment.m_segment.m_p0Pos.m_x) {
-            *cursor++ = segment.m_segment.m_p0Pos;
-            ++leftCount;
-        } else {
-            position.m_x = left;
-            position.m_y = 0.0f;
-            segment.m_segment.projectionX(position, projection);
-            leftPoints[leftCount].m_x = projection.m_x;
-            leftPoints[leftCount].m_y = projection.m_y;
-            ++leftCount;
-            break;
-        }
-        if (!current.getPrev(&adjacent) || !adjacent.m_collisionLine->m_isUnder) break;
-        current = adjacent;
-    } while (true);
-    for (u32 index = 0; index < leftCount; ++index) {
-        points[index] = leftPoints[leftCount - 1 - index];
-    }
-    current = *line;
-    rightCount = 0;
-    cursor = rightPoints;
-    do {
-        current.m_collision->getSegment(&segment, current.m_collisionLine, 0);
-        if (segment.m_segment.m_p1Pos.m_x < right) {
-            *cursor++ = segment.m_segment.m_p1Pos;
-            ++rightCount;
-        } else {
-            position.m_x = right;
-            position.m_y = 0.0f;
-            segment.m_segment.projectionX(position, projection);
-            rightPoints[rightCount].m_x = projection.m_x;
-            rightPoints[rightCount].m_y = projection.m_y;
-            ++rightCount;
-            break;
-        }
-        current.getNext(&adjacent);
-        if (!current.getNext(&adjacent) || !adjacent.m_collisionLine->m_isUnder) break;
-        current = adjacent;
-    } while (true);
-    u32 outputIndex = leftCount;
-    for (u32 index = 0; index < rightCount; ++index) {
-        points[outputIndex] = rightPoints[index];
-        ++outputIndex;
-    }
-    *count = leftCount + rightCount;
-}
-
-#include <nw4r/g3d/g3d_resmat.h>
-// The stage's shadow pool; the scene root draws the shadow textures of its layers.
-stShadow* stShadow::create(int numLayers, int numObjects) {
-    stShadow* shadow = new (Heaps::StageInstance) stShadow(numLayers, numObjects);
-    g_gfSceneRoot->m_shadowTextures = shadow->unk48;
-    return shadow;
-}
+stShadow::ShadowObject::ShadowObject() : unk1c(0xFFFF) { }
 
 stShadow::~stShadow() {
     if (unk80) {
@@ -515,6 +211,120 @@ void stShadow::clearShadowObject() {
         unk90.addTail(&unk80[i]);
     }
     unk7c = 0;
+}
+
+void stShadow::addShadowObject(u32 id, const Vec3f* pos, float size, u32 arg3, float height, u32 arg5) {
+    // MATCH-ONLY: the original creates 10.0f (used by renderPre) before the 1.5f below.
+    (void)(10.0f);
+    gfCamera::ClipSphere sphere;
+    sphere.center.set(pos->m_x, pos->m_y - height, pos->m_z);
+    sphere.radius = 1.5f * size;
+    if (gfCameraManager::getManager()->getCamera(0)->isClipIn(&sphere) && unk40 && !unk41) {
+        ShadowObject* object = static_cast<ShadowObject*>(unk90.getHead());
+        if (object) {
+            unk90.remove(object);
+            object->unk8 = id;
+            object->unkC = pos->m_x;
+            object->unk10 = pos->m_y;
+            object->unk14 = pos->m_z;
+            object->unk18 = size;
+            object->unk20 = NULL;
+            object->unk24 = 0;
+            object->unk1c = 0xFFFF;
+            object->unk28 = arg3;
+            object->unk2C = height;
+            object->unk30 = arg5;
+            unk84.addTail(object);
+            ++unk7c;
+        }
+    }
+}
+
+void stShadow::eraseShadowObject(nw4r::g3d::ScnMdl* model) {
+    ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead());
+    while (object) {
+        ShadowObject* next = static_cast<ShadowObject*>(object->m_next);
+        if (object->unk8 == (u32)model) {
+            unk84.remove(object);
+            unk90.addTail(object);
+            break;
+        }
+        object = next;
+    }
+}
+
+namespace nw4r { namespace g3d {
+struct ResDicData;
+class ResDic : public ResCommon<ResDicData> {
+public:
+    explicit ResDic(void* data) : ResCommon<ResDicData>(data) {}
+    void* operator[](const char*) const;
+};
+} }
+
+namespace jj_228C74 {
+struct GroundInfo {
+    u8 collisionCheck : 1;
+    u8 used : 1;
+    u8 : 6;
+    u8 modelIndex;
+    u8 matIndex;
+    u8 texIndex;
+    u8 pad4[4];
+    Ground* ground;
+};
+
+struct UserDataEntry {
+    u32 unk0;
+    s32 dataOffset;
+};
+
+struct UserData {
+    u32 size;
+};
+
+extern "C" UserData* GetResUserData__Q34nw4r3g3d6ResMatFv(nw4r::g3d::ResMat*);
+extern "C" s32 fn_27_228DF4(stShadow* shadow, GroundInfo* info);
+
+// Ground::startup registers the shadow materials of each model here.
+extern "C" s32 fn_27_228C74(stShadow* shadow, Ground* ground) {
+    u32 modelCount = ground->getModelCount();
+    void* dicData;
+    s32 registered = 0;
+    for (u32 i = 0; i < modelCount; i++) {
+        nw4r::g3d::ResMdl mdl(*(void**)((u8*)ground->m_sceneModels[i] + 0xE8));
+        for (u32 j = 0; j < mdl.GetResMatNumEntries(); j++) {
+            nw4r::g3d::ResMat mat = mdl.GetResMat(j);
+            UserData* userData = GetResUserData__Q34nw4r3g3d6ResMatFv(&mat);
+            if (userData != NULL) {
+                dicData = userData + 1;
+                const char* name = "shadow";
+                UserDataEntry* entry = (UserDataEntry*)nw4r::g3d::ResDic(dicData)[name];
+                if (entry != NULL) {
+                    s32* value = entry->dataOffset != 0 ? (s32*)((u8*)entry + entry->dataOffset) : NULL;
+                    s32 texIndex = *value;
+                    if (texIndex >= 0) {
+                        GroundInfo info;
+                        info.ground = ground;
+                        info.modelIndex = i;
+                        info.matIndex = j;
+                        info.texIndex = texIndex;
+                        info.used = 0;
+                        const char* check = "shadow_collision_check";
+                        if (nw4r::g3d::ResDic(dicData)[check] != NULL) {
+                            info.collisionCheck = 1;
+                        } else {
+                            info.collisionCheck = 0;
+                        }
+                        fn_27_228DF4(shadow, &info);
+                        registered = 1;
+                    }
+                }
+            }
+        }
+    }
+    return registered;
+}
 }
 
 // TODO: clean up, give variables real names
@@ -661,79 +471,73 @@ extern "C" void fn_27_228FD8(State* self, Model* model)
 }
 }
 
+void stShadow::renderPre() {
+    OSGetTime();
+    unk70 = g_Stage;
+    std::vector<std::vector<nw4r::g3d::ScnObj*> > objects;
+    objects.clear();
+    std::vector<nw4r::g3d::ScnObj*> lists[4];
+    for (ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead()); object;
+         object = static_cast<ShadowObject*>(object->m_next)) {
+        fn_27_229644(object);
+    }
+    for (u32 i = 0; i < 4; ++i) unk24C[i].unkE = 0;
+    registShadowObj(lists);
+    u32 num = 0;
+    for (u32 i = 0; i < 4; ++i) if (unk24C[i].active) ++num;
+    unk4C.m_numTextures = num;
 
-namespace nw4r { namespace g3d {
-struct ResDicData;
-class ResDic : public ResCommon<ResDicData> {
-public:
-    explicit ResDic(void* data) : ResCommon<ResDicData>(data) {}
-    void* operator[](const char*) const;
-};
-} }
-
-namespace jj_228C74 {
-struct GroundInfo {
-    u8 collisionCheck : 1;
-    u8 used : 1;
-    u8 : 6;
-    u8 modelIndex;
-    u8 matIndex;
-    u8 texIndex;
-    u8 pad4[4];
-    Ground* ground;
-};
-
-struct UserDataEntry {
-    u32 unk0;
-    s32 dataOffset;
-};
-
-struct UserData {
-    u32 size;
-};
-
-extern "C" UserData* GetResUserData__Q34nw4r3g3d6ResMatFv(nw4r::g3d::ResMat*);
-extern "C" s32 fn_27_228DF4(stShadow* shadow, GroundInfo* info);
-
-// Ground::startup registers the shadow materials of each model here.
-extern "C" s32 fn_27_228C74(stShadow* shadow, Ground* ground) {
-    u32 modelCount = ground->getModelCount();
-    void* dicData;
-    s32 registered = 0;
-    for (u32 i = 0; i < modelCount; i++) {
-        nw4r::g3d::ResMdl mdl(*(void**)((u8*)ground->m_sceneModels[i] + 0xE8));
-        for (u32 j = 0; j < mdl.GetResMatNumEntries(); j++) {
-            nw4r::g3d::ResMat mat = mdl.GetResMat(j);
-            UserData* userData = GetResUserData__Q34nw4r3g3d6ResMatFv(&mat);
-            if (userData != NULL) {
-                dicData = userData + 1;
-                const char* name = "shadow";
-                UserDataEntry* entry = (UserDataEntry*)nw4r::g3d::ResDic(dicData)[name];
-                if (entry != NULL) {
-                    s32* value = entry->dataOffset != 0 ? (s32*)((u8*)entry + entry->dataOffset) : NULL;
-                    s32 texIndex = *value;
-                    if (texIndex >= 0) {
-                        GroundInfo info;
-                        info.ground = ground;
-                        info.modelIndex = i;
-                        info.matIndex = j;
-                        info.texIndex = texIndex;
-                        info.used = 0;
-                        const char* check = "shadow_collision_check";
-                        if (nw4r::g3d::ResDic(dicData)[check] != NULL) {
-                            info.collisionCheck = 1;
-                        } else {
-                            info.collisionCheck = 0;
-                        }
-                        fn_27_228DF4(shadow, &info);
-                        registered = 1;
-                    }
-                }
+    u32 index = 0;
+    for (u32 i = 0; i < 4; ++i) {
+        if (unk24C[i].active) {
+            u32 j;
+            gfSceneRoot::ShadowTexture& tex = unk48[index];
+            u32 count = lists[i].size();
+            const jj_228FD8::Ref& ref = unk24C[i];
+            tex.m_texObj = ref.unk8;
+            tex.m_width = ref.unk4->m_width;
+            tex.m_height = ref.unk4->m_height;
+            if (!unk43_0) {
+                tex.m_numObjs = count;
+                for (j = 0; j < count; ++j) tex.m_objs[j] = lists[i][j];
+            } else {
+                tex.m_numObjs = 0;
             }
+            ++index;
         }
     }
-    return registered;
-}
+    u32 count = 0;
+    Vec3f& lo = unk4C.m_boxMin;
+    Vec3f& hi = unk4C.m_boxMax;
+    for (ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead()); object;
+         object = static_cast<ShadowObject*>(object->m_next), ++count) {
+        float radius = object->unk18;
+        float depth = psMin(radius, 10.0f);
+        if (!count) {
+            lo.set(object->unkC - radius, object->unk10 - radius, object->unk14 - depth);
+            hi.set(object->unkC + radius, object->unk10 + radius, object->unk14 + depth);
+        } else {
+            lo.m_x = psMin(lo.m_x, object->unkC - radius);
+            lo.m_y = psMin(lo.m_y, object->unk10 - radius);
+            lo.m_z = psMin(lo.m_z, object->unk14 - depth);
+            hi.m_x = psMax(hi.m_x, object->unkC + radius);
+            hi.m_y = psMax(hi.m_y, object->unk10 + radius);
+            hi.m_z = psMax(hi.m_z, object->unk14 + depth);
+        }
+    }
+    if (count) {
+        hi.m_y += 5.0f;
+    } else {
+        lo.m_x = 0.0f;
+        lo.m_y = 0.0f;
+        lo.m_z = 0.0f;
+        hi.m_x = 0.0f;
+        hi.m_y = 0.0f;
+        hi.m_z = 0.0f;
+    }
+    unk4C.m_mode = count;
+    g_gfSceneRoot->m_shadowInfo = &unk4C;
+    OSGetTime();
 }
 
 // The layout of a shadow material record (see jj_228C74::GroundInfo).
@@ -758,33 +562,6 @@ static inline bool stShadowIsTarget(const stShadowMaterialSlot& slot, const stSh
     }
     return result;
 }
-
-// Adds each shadow object's scene object to the list of every shadow texture that one of the materials uses.
-void stShadow::registShadowObj(std::vector<nw4r::g3d::ScnObj*>* lists) {
-    std::vector<nw4r::g3d::ScnObj*>* list;
-    ShadowObject* object;
-    for (object = static_cast<ShadowObject*>(unk84.getHead()); object; object = static_cast<ShadowObject*>(object->m_next)) {
-        bool added[4];
-        added[0] = false;
-        added[1] = false;
-        added[2] = false;
-        added[3] = false;
-        for (u32 i = 0; i < 36; ++i) {
-            stShadowMaterialSlot* slot = &reinterpret_cast<stShadowMaterialSlot*>(unk9c)[i];
-            if (stShadowIsTarget(*slot, object)) {
-                u8 index = slot->refIndex;
-                if (!added[index]) {
-                    if (lists[index].size() < unk46) {
-                        ++unk24C[index].unkE;
-                        lists[index].push_back(reinterpret_cast<nw4r::g3d::ScnObj* const&>(object->unk8));
-                        added[index] = true;
-                    }
-                }
-            }
-        }
-    }
-}
-
 
 // HYPOTHESIS: find the highest eligible floor beneath this shadow and remember its ground and model.
 int stShadow::fn_27_229644(ShadowObject* object) {
@@ -842,4 +619,223 @@ int stShadow::fn_27_229644(ShadowObject* object) {
         }
     }
     return 0;
+}
+
+// Adds each shadow object's scene object to the list of every shadow texture that one of the materials uses.
+void stShadow::registShadowObj(std::vector<nw4r::g3d::ScnObj*>* lists) {
+    std::vector<nw4r::g3d::ScnObj*>* list;
+    ShadowObject* object;
+    for (object = static_cast<ShadowObject*>(unk84.getHead()); object; object = static_cast<ShadowObject*>(object->m_next)) {
+        bool added[4];
+        added[0] = false;
+        added[1] = false;
+        added[2] = false;
+        added[3] = false;
+        for (u32 i = 0; i < 36; ++i) {
+            stShadowMaterialSlot* slot = &reinterpret_cast<stShadowMaterialSlot*>(unk9c)[i];
+            if (stShadowIsTarget(*slot, object)) {
+                u8 index = slot->refIndex;
+                if (!added[index]) {
+                    if (lists[index].size() < unk46) {
+                        ++unk24C[index].unkE;
+                        lists[index].push_back(reinterpret_cast<nw4r::g3d::ScnObj* const&>(object->unk8));
+                        added[index] = true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+void stShadow::advDrawShadowProc(nw4r::g3d::ScnProc*, bool opa) {
+    if (!opa) {
+        stShadow* shadow = g_Stage->m_shadow;
+        if (shadow && shadow->unk43_0 == 1) {
+            shadow->drawADVShadow(0);
+        }
+    }
+}
+
+void stShadow::advDrawShadowProc_gr2(nw4r::g3d::ScnProc*, bool opa) {
+    if (!opa) {
+        stShadow* shadow = g_Stage->m_shadow;
+        if (shadow && shadow->unk43_0 == 1) {
+            shadow->drawADVShadow(1);
+        }
+    }
+}
+
+// The line id stored in a shadow object, as its two halves (collision index, line index).
+struct stShadowLineId {
+    u16 collisionIndex;
+    u16 lineIndex;
+};
+
+extern "C" void fn_8001AA88(GXTexObj* texObj, nw4r::g3d::ResTex tex);
+
+// fsel clamp of value into [lo, hi].
+static inline float stShadowClamp(float value, float lo, float hi) {
+    float diff = value - lo;
+    value = nw4r::math::FSelect(diff, value, lo);
+    diff = value - hi;
+    return nw4r::math::FSelect(diff, hi, value);
+}
+
+static inline void stShadowGetLineWork(const u32& src, grCollisionLineWork* out) {
+    u32 lineId = src;
+    grCollision::getLineWork(&lineId, out);
+}
+
+// HYPOTHESIS: helper name.
+static inline bool stShadowIsLineValid(const grCollisionLineWork& work) {
+    return work.isValid();
+}
+
+#pragma push
+#pragma opt_lifetimes off // BYTES: the original keeps one register per variable
+// Draws the adventure shadow of each object of one layer as a textured strip that follows the floor under it.
+void stShadow::drawADVShadow(u32 layer) {
+    ShadowObject* object = static_cast<ShadowObject*>(unk84.getHead());
+    nw4r::g3d::ResTex tex(NULL);
+    if (g_Stage) {
+        tex = g_Stage->m_shadowTex;
+    }
+    if (tex.IsValid()) {
+        gfDrawSetVtxPosColorTexPrimEnvironment();
+        gfCameraManager::getManager()->getCamera(0)->setGX();
+        GXSetZMode(1, GX_LEQUAL, 0);
+        GXSetColorUpdate(1);
+        GXSetZCompLoc(1);
+        GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+        GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+        GXSetCullMode(GX_CULL_NONE);
+        GXTexObj texObj;
+        fn_8001AA88(&texObj, tex);
+        GXLoadTexObj(&texObj, GX_TEXMAP0);
+        nw4r::ut::Color fogColor(0xFF, 0xFF, 0xFF, 0xFF);
+        GXSetFog(GX_FOG_NONE, fogColor, 0.0f, 1000.0f, 1.0f, 1000.0f);
+        grCollisionLineWork work;
+        float z, y, left, right, ratio, width;
+        for (; object; object = static_cast<ShadowObject*>(object->m_next)) {
+            Ground* ground = static_cast<Ground*>(object->unk20);
+            u32 objectLayer = 0; // 1 for the shadow of a gr2 ground
+            stShadowLineId id = *reinterpret_cast<stShadowLineId*>(&object->unk1c);
+            if (ground && ground->m_isGr2) {
+                objectLayer = 1;
+            }
+            if (objectLayer != layer) continue;
+            if (*reinterpret_cast<u32*>(&id) == 0xFFFF) continue;
+            stShadowGetLineWork(*reinterpret_cast<u32*>(&id), &work);
+            if (!stShadowIsLineValid(work)) continue;
+            grCollSegmentEx segment;
+            work.m_collision->getSegment(&segment, work.m_collisionLine, 0);
+            z = object->unk14;
+            y = object->unk10;
+            Vec2f projection;
+            Vec2f position;
+            position.m_x = object->unkC;
+            position.m_y = object->unk10;
+            segment.m_segment.projectionX(position, projection);
+            ratio = stShadowClamp(((float)__fabs(y - projection.m_y) - object->unk2C) / 70.0f, 0.0f, 1.0f);
+            if (ratio >= 0.99f) continue;
+            float size = 0.5f * object->unk18;
+            float shrink = 1.0f - ratio;
+            float depth = stShadowClamp(size, 0.01f, 15.0f);
+            width = shrink * size;
+            left = object->unkC - width;
+            right = object->unkC + width;
+            u32 count = 16;
+            Vec2f points[16];
+            float texCoords[16];
+            calcAdvShadowPoints(&work, left, right, points, &count);
+            for (u32 i = 0; i < count; ++i) {
+                texCoords[i] = (points[i].m_x - left) / (right - left);
+                points[i].m_y += 0.5f;
+            }
+            float margin = 60.0f;
+            float fade = stShadowClamp((object->unk2C + (margin - (float)__fabs(y - projection.m_y))) / (margin + object->unk2C), 0.0f, 1.0f);
+            u8 alpha = __OSf32tou8(102.0f * fade);
+            float offset = depth * (1.0f - ratio);
+            GXColor color;
+            color.r = 0xFF;
+            color.g = 0xFF;
+            color.b = 0xFF;
+            color.a = alpha;
+            float back = z - offset;
+            float front = z + offset;
+            GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT1, count * 2);
+            for (u32 i = 0; i < count; ++i) {
+                GXPosition3f32(points[i].m_x, points[i].m_y, front);
+                GXColor1u32(*reinterpret_cast<u32*>(&color));
+                GXTexCoord2f32(texCoords[i], 0.0f);
+                GXPosition3f32(points[i].m_x, points[i].m_y, back);
+                GXColor1u32(*reinterpret_cast<u32*>(&color));
+                GXTexCoord2f32(texCoords[i], 1.0f);
+            }
+            GXEnd();
+        }
+    }
+}
+#pragma pop
+
+void stShadow::calcAdvShadowPoints(grCollisionLineWork* line, float left, float right, Vec2f* points, u32* count) {
+    Vec2f leftPoints[8];
+    Vec2f rightPoints[8];
+    grCollSegmentEx segment;
+    Vec2f* cursor;
+    u32 rightCount;
+    u32 leftCount = 0;
+    grCollisionLineWork current;
+    grCollisionLineWork adjacent;
+    Vec2f position;
+    Vec2f projection;
+    cursor = leftPoints;
+    current = *line;
+    do {
+        current.m_collision->getSegment(&segment, current.m_collisionLine, 0);
+        if (left < segment.m_segment.m_p0Pos.m_x) {
+            *cursor++ = segment.m_segment.m_p0Pos;
+            ++leftCount;
+        } else {
+            position.m_x = left;
+            position.m_y = 0.0f;
+            segment.m_segment.projectionX(position, projection);
+            leftPoints[leftCount].m_x = projection.m_x;
+            leftPoints[leftCount].m_y = projection.m_y;
+            ++leftCount;
+            break;
+        }
+        if (!current.getPrev(&adjacent) || !adjacent.m_collisionLine->m_isUnder) break;
+        current = adjacent;
+    } while (true);
+    for (u32 index = 0; index < leftCount; ++index) {
+        points[index] = leftPoints[leftCount - 1 - index];
+    }
+    current = *line;
+    rightCount = 0;
+    cursor = rightPoints;
+    do {
+        current.m_collision->getSegment(&segment, current.m_collisionLine, 0);
+        if (segment.m_segment.m_p1Pos.m_x < right) {
+            *cursor++ = segment.m_segment.m_p1Pos;
+            ++rightCount;
+        } else {
+            position.m_x = right;
+            position.m_y = 0.0f;
+            segment.m_segment.projectionX(position, projection);
+            rightPoints[rightCount].m_x = projection.m_x;
+            rightPoints[rightCount].m_y = projection.m_y;
+            ++rightCount;
+            break;
+        }
+        current.getNext(&adjacent);
+        if (!current.getNext(&adjacent) || !adjacent.m_collisionLine->m_isUnder) break;
+        current = adjacent;
+    } while (true);
+    u32 outputIndex = leftCount;
+    for (u32 index = 0; index < rightCount; ++index) {
+        points[outputIndex] = rightPoints[index];
+        ++outputIndex;
+    }
+    *count = leftCount + rightCount;
 }

@@ -29,7 +29,6 @@ public:
 #include <ut/ut_nw.h>
 
 extern "C" int strncmp(const char*, const char*, size_t);
-// HYPOTHESIS: grCollision::getJoint(ground, mdlIndex, nodeIndex) (main.dol, unnamed); setNodeCollision flips its bits.
 // HYPOTHESIS: stShadow::addGroundInfo (unnamed in st_shadow.cpp), the counterpart of fn_27_228FD8.
 extern "C" void fn_27_228C74(stShadow* shadow, Ground* ground);
 

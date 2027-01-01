@@ -956,7 +956,7 @@ sora/if/if_center.cpp:
 sora/if/if_player.cpp:
 	.text       start:0x800DF7DC end:0x800E5858
 	.rodata     start:0x80408708 end:0x804088C0
-	.data       start:0x8045A018 end:0x8045A3C8
+	.data       start:0x8045A018 end:0x8045A428
 	.sdata      start:0x8059E238 end:0x8059E280
 	.sbss       start:0x805A02D8 end:0x805A02E8
 	.sdata2     start:0x805A23A8 end:0x805A2468
@@ -972,9 +972,13 @@ sora/if/if_vs_result_task.cpp:
 sora/if/if_simple_result_task.cpp:
 	.text       start:0x800ED474 end:0x800EFBC0
 	.rodata     start:0x80408B20 end:0x80408B98
-	.data       start:0x8045AF88 end:0x8045B6C0
-	.sdata      start:0x8059E2F0 end:0x8059E3A0
+	.data       start:0x8045AF88 end:0x8045B5C8
+	.sdata      start:0x8059E2F0 end:0x8059E348
 	.sdata2     start:0x805A2510 end:0x805A2590
+
+sora/if/if_result_strings.cpp:
+	.data       start:0x8045B5C8 end:0x8045B6C0
+	.sdata      start:0x8059E348 end:0x8059E3A0
 
 sora/if/if_photo.cpp:
 	.text       start:0x800EFBC0 end:0x800F1820

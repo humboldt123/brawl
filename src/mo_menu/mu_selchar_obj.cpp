@@ -60,7 +60,6 @@ struct muSelCharScorePair {
     u8 m_color1;
 };
 
-extern "C" int fn_800C9F14(muWifiInterfaceTask* self, int index);
 extern "C" int getTeamColor__19muWifiInterfaceTaskFi(muWifiInterfaceTask* self, int index);
 
 // Creates the models that every kind of the screen has, and the groups that hold the pictures of the characters.
@@ -1202,7 +1201,7 @@ bool muSelCharTask::canTeamBattle() {
         }
         muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
         for (int i = 0; i < m_numPlayerAreas; i++) {
-            int state = fn_800C9F14(wifi, i);
+            int state = wifi->getMeleeMenuSeq(i);
             if ((state == 2 || state == 3) && getTeamColor__19muWifiInterfaceTaskFi(wifi, i) == 3) {
                 return false;
             }

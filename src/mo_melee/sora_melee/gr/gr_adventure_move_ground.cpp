@@ -53,11 +53,11 @@ void grAdventureMoveGround::createMoveGroundMotionPath(gfArchive* data) {
     motionPathInfo.m_archive = data;
     motionPathInfo.m_motionPathData = &unk150->m_motionPathData;
     motionPathInfo.m_0xc = unk150->m_defaultSE;
-    motionPathInfo.m_0x10 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_moveSE);
-    motionPathInfo.m_0x14 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_endSE);
+    motionPathInfo.m_0x10 = unk150->m_moveSE;
+    motionPathInfo.m_0x14 = unk150->m_endSE;
     motionPathInfo.m_0x18 = unk150->m_defaultEffect;
-    motionPathInfo.m_0x1c = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_moveEffect);
-    motionPathInfo.m_0x20 = reinterpret_cast<grGimmick::SimpleEffectData*>(unk150->m_endEffect);
+    motionPathInfo.m_0x1c = unk150->m_moveEffect;
+    motionPathInfo.m_0x20 = unk150->m_endEffect;
     createAttachMotionPath(&motionPathInfo, &unk150->m_motionTrigger, "path_locator");
 }
 

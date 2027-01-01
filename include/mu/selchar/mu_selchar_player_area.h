@@ -100,7 +100,7 @@ public:
             int unk418;
             IfWifiprPlayer* unk41CPad;
             int unk420Value;
-            bool unk424;
+            u8 unk424; // 1: the wifi area is hidden
             u8 unk425Pad;
             u8 unk426Pad;
             u8 unk427Byte;

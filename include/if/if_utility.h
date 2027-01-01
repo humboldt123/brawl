@@ -13,6 +13,15 @@
 #include <nw4r/g3d/g3d_scnobjcallback.h>
 #include <ut/ut_list.h>
 
+// What the name of a default camera file ends with. HYPOTHESIS: inline in the original (its strings are weak data).
+inline const char* getCameraSuffix(u8 isWidescreen) {
+    const char* suffix = ".brres"; // MATCH-ONLY: set up before the test; StandardTask::processDefault shows it.
+    if (isWidescreen) {
+        return "Wide.brres";
+    }
+    return suffix;
+}
+
 namespace utility {
 class Loader;
 class AutoFile;

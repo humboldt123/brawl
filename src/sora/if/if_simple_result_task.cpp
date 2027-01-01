@@ -10,6 +10,7 @@
 #include <gf/gf_file_io_handle.h>
 #include <ut/ut_list.h>
 #include <mu/mu_msg.h>
+#include <mu/mu_vc_trial_name.h>
 #include <gm/gm_global.h>
 #include <if/if_simple_result_task.h>
 #include <gf/gf_application.h>
@@ -45,11 +46,6 @@ static MuAnimNameData lbl_8045B0B0[] = {
 };
 
 extern "C" void fn_8002F4B4(Heaps::HeapType heap, GXTexObj* texture, void** buffer);
-
-// What a camera file name ends with. HYPOTHESIS: an inline function of a header in the original (its strings are weak data).
-inline const char* getCameraSuffix(u8 isWidescreen) {
-    return isWidescreen ? "Wide.brres" : ".brres";
-}
 
 ifSimpleResultTask::ifSimpleResultTask()
     : gfTask("ifSimpleResultTask", static_cast<gfTask::Category>(0x12), 14, 6, true), m_state(State_Loading),
@@ -342,7 +338,7 @@ bool ifSimpleResultTask::isEnd() {
     return m_state == State_End;
 }
 
-extern "C" char* lbl_8045B674[19];
+extern const char* lbl_8045B674[];
 
 void ifSimpleResultTask::printScore(bool isTimeEnd, bool isHitEnd) {
     gmResultInfo* result = g_GameGlobal->m_resultInfo;
@@ -502,16 +498,16 @@ void ifSimpleResultTask::resolveTargetBonus(int count) {
     struct {
         char data[128];
         u32 size;
-    } line, extra, number;
+    } line, extra;
     line.size = 0;
     u32 size;
     char* text;
     Message::getPrintIndexData(m_msgFile.m_handle.getBuffer(), 14, &text, &size);
-    number.data[0] = 0;
-    sprintf(number.data + strlen(number.data), "%d", points);
-    length = strlen(number.data);
+    muVCTrialName<129> number;
+    number.append(points);
+    length = strlen(number.m_str);
     offset = line.size;
-    memcpy(line.data + offset, number.data, length);
+    memcpy(line.data + offset, number.m_str, length);
     line.size = offset + length;
     length = size;
     offset = line.size;
@@ -618,13 +614,6 @@ ifSimpleResCoinTask::ifSimpleResCoinTask(MuObject** objects, u32 count)
 
 ifSimpleResCoinTask::~ifSimpleResCoinTask() {}
 
-// BYTES: the original small-data constants for rotation, emission timing and gravity.
-extern const float lbl_805A2564;
-extern const float lbl_805A2570;
-extern const float lbl_805A2574;
-extern const float lbl_805A2578;
-extern const float lbl_805A2580;
-
 void ifSimpleResCoinTask::processAnim() {
     if (unk40 == (u32)(1.5f * unk44)) {
         unk4C[7]->setAnimName(&lbl_8045B368, false);
@@ -637,7 +626,7 @@ void ifSimpleResCoinTask::processAnim() {
                 unk50[i].unk10 = unkD54;
                 unk50[i].unk10.m_x += 12.0f * randaf();
                 unk50[i].unk10.m_y += 4.0f + 8.0f * randaf();
-                unk50[i].unk4.set(lbl_805A2564 * randaf(), lbl_805A2564 * randaf(), 0.0f);
+                unk50[i].unk4.set(0.20943952f * randaf(), 0.20943952f * randaf(), 0.0f);
                 unk50[i].unk1C = false;
                 unk50[i].unk20 = -15.0f + 5.0f * randaf();
                 unk50[i].unk30 = 0;
@@ -647,7 +636,7 @@ void ifSimpleResCoinTask::processAnim() {
             }
         }
         if (unk48 != 0) {
-            unkD50 += (u32)(lbl_805A2570 * unk44) / unk48;
+            unkD50 += (u32)(1.1f * unk44) / unk48;
         }
     }
 
@@ -659,15 +648,15 @@ void ifSimpleResCoinTask::processAnim() {
         Vec3f pos;
         if (!coin.unk1C) {
             u16 frame = coin.unk30;
-            float fall = lbl_805A2574 * (frame * frame);
-            fall = fall * lbl_805A2578;
+            float fall = -0.1f * (frame * frame);
+            fall = fall / 2.0f;
             pos = coin.unk10;
             pos.m_y += fall;
             if (pos.m_y <= coin.unk20) {
                 coin.unk1C = true;
-                coin.unk28 = lbl_805A2574 * -coin.unk30 / 1.5f + 0.6f * randaf();
+                coin.unk28 = -0.1f * -coin.unk30 / 1.5f + 0.6f * randaf();
                 float lateral = randaf();
-                coin.unk24 = lateral * lbl_805A2580;
+                coin.unk24 = lateral / 4.0f;
                 coin.unk10 = pos;
                 Vec3fScale(&coin.unk4, &coin.unk4, 2.0f);
                 coin.unk30 = 0;
@@ -676,7 +665,7 @@ void ifSimpleResCoinTask::processAnim() {
             u16 frame = coin.unk30;
             float velocity = coin.unk28 * frame;
             float fall = -0.12f * (frame * frame);
-            fall = fall * lbl_805A2578;
+            fall = fall / 2.0f;
             fall = velocity + fall;
             pos = coin.unk10;
             pos.m_y += fall;

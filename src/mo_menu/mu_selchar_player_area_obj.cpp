@@ -1885,39 +1885,9 @@ bool muSelCharPlayerArea::getWifiFriendProfileNameVisible() {
     return 0.0f != m_objs[37]->m_modelAnim->m_anmObjVisRes->GetFrame();
 }
 
-// TODO: clean up, give variables real names
-namespace jj_19374 {
-extern "C" {
-extern int g_muWifiInterfaceTask;
-
-void setWifiDispState__14IfWifiprPlayerFi(int, int);
-int fn_800C9F14(int, int);
-unsigned char getWifiAID__19muSelCharPlayerAreaFPUc(void*, void*);
-void dispWifiMenuSeq__19muSelCharPlayerAreaFiUci(void*, int, unsigned char, int);
-int changeAnimN__8MuObjectFiUlbb(void*, int, int, int, int);
-void setFrameVisible__8MuObjectFf(void*, float);
-void printf__5MuMsgFUlPCce(void*, unsigned long, const char*, ...);
-
-class VObj {
-public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11(int, int);
-    virtual void v12();
-    virtual void v13(int);
-};
-
-extern "C" void dispWifiDispState__19muSelCharPlayerAreaFi(char* self, int arg1) {
-    char* p;
+// Shows the player of a wifi area for one of the states below: whether the area is hidden, the frame of the mark and the
+// animation of the sign (0: none).
+void muSelCharPlayerArea::dispWifiDispState(int state) {
     static const u8 sStates[][3] = {
         { 1, 0, 0 },
         { 0, 3, 0 },
@@ -1929,38 +1899,33 @@ extern "C" void dispWifiDispState__19muSelCharPlayerAreaFi(char* self, int arg1)
         { 1, 2, 0 },
         { 1, 4, 0 },
     };
-    const unsigned char* rec = &sStates[arg1][0];
-    unsigned int flag = (rec[0] == 0);
-    if (flag != (unsigned char)self[0x424]) {
-        if (flag != 0) {
-            setWifiDispState__14IfWifiprPlayerFi(*(int*)(self + 0x41c), 0);
+    MuObject* sign;
+    const u8* entry = sStates[state];
+    u32 isHidden = entry[0] == 0;
+    if (isHidden != unk424) {
+        if (isHidden) {
+            unk41C->setWifiDispState(0);
         } else {
-            *(int*)(self + 0x420) = fn_800C9F14(g_muWifiInterfaceTask, *(int*)(self + 0x1b0));
-            unsigned char t = getWifiAID__19muSelCharPlayerAreaFPUc(self, self + 0x435);
-            self[0x434] = t;
-            dispWifiMenuSeq__19muSelCharPlayerAreaFiUci(self, *(int*)(self + 0x420), t, 1);
+            unk420Value = g_muWifiInterfaceTask->getMeleeMenuSeq(m_areaIdx);
+            unk434 = getWifiAID(&unk435);
+            dispWifiMenuSeq(unk420Value, unk434, 1);
         }
-        self[0x424] = flag;
-        if (flag != 0) {
-            setFrameVisible__8MuObjectFf(*(void**)(self + 0x144), 0.0f);
-            printf__5MuMsgFUlPCce(*(void**)(self + 0x40c), 0x1d, "");
-            printf__5MuMsgFUlPCce(*(void**)(self + 0x40c), 0x1e, "");
+        unk424 = isHidden;
+        if (isHidden) {
+            m_objs[0x25]->setFrameVisible(0.0f);
+            unk40CPad->printf(0x1D, "");
+            unk40CPad->printf(0x1E, "");
         }
     }
-    int frame = rec[1];
-    setFrameVisible__8MuObjectFf(*(void**)(self + 0x148), (float)frame);
-    VObj* obj = *(VObj**)(self + 0xac);
-    p = *(char**)(self + 0x14c);
-    unsigned char flag2 = rec[2];
-    obj->v13(*(int*)(p + 0x10));
-    if (flag2 != 0) {
-        changeAnimN__8MuObjectFiUlbb(p, flag2 != 1, 0x12, 1, 0);
-        VObj* o2 = *(VObj**)(self + 0xac);
-        o2->v11(*(int*)((char*)o2 + 0xe4), *(int*)(p + 0x10));
+    m_objs[0x26]->setFrameVisible(static_cast<int>(entry[1]));
+    sign = m_objs[0x27];
+    u8 anim = entry[2];
+    m_scnGroup->Remove(sign->m_sceneModel);
+    if (anim != 0) {
+        sign->changeAnimN(anim != 1, 0x12, true, false);
+        m_scnGroup->Insert(m_scnGroup->sceneItemsCount, sign->m_sceneModel);
     }
-    *(int*)(self + 0x430) = arg1;
-}
-}
+    unk430Value = state;
 }
 
 

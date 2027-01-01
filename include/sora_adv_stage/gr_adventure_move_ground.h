@@ -16,8 +16,8 @@ struct grAdventureMoveGroundData {
     u8 unk45;
     u8 m_productionFlags;                           // 0x46
     u8 m_matAnimIndex;                              // 0x47
-    grGimmick::SimpleEffectData m_defaultSE[3];     // 0x48
-    grGimmick::SimpleEffectData m_defaultEffect[3]; // 0x6C
+    grAdventureMotionGroundSEData m_defaultSE[3];  // 0x48
+    grAdventureMotionGroundSEData m_defaultEffect[3]; // 0x6C
     grGimmick::SimpleEffectData m_seProduction0[3]; // 0x90
     grGimmick::SimpleEffectData m_effectProduction0[3]; // 0xB4
     grGimmick::SimpleEffectData m_seProduction1[3]; // 0xD8

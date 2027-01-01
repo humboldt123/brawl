@@ -160,14 +160,9 @@ utility::StandardTask::~StandardTask() {
     g_gfSceneRoot->removeInfoCamResAnm();
 }
 
-// ".brres" and "Wide.brres": strings of an inline function; the linker keeps the copies of if_simple_result_task.cpp.
-extern "C" const char lbl_8059E33C[7];
-extern "C" const char lbl_8045B5BC[0xB];
-
 // The state is the upper half of the word at 0x40: 0x147 loads the resources, 0x14f waits for them and builds the
 // menu, 0x166 runs it.
-// MATCH-ONLY: builds the resource name through the buffer pointer, as the target does.
-static inline const char* appendResSuffix(utility::Path& p, u8 wide) { char* dst = p.m_str; const char* suffix = lbl_8059E33C; if (wide) suffix = lbl_8045B5BC; strcat(dst, suffix); return p.m_str; }
+static inline const char* appendResSuffix(utility::Path& p, u8 wide) { char* dst = p.m_str; strcat(dst, getCameraSuffix(wide)); return p.m_str; }
 void utility::StandardTask::processDefault() {
     switch (m_unk40) {
     case 0:
