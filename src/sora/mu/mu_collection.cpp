@@ -712,6 +712,18 @@ static inline void muCollMakeLimitText(MuCollTextBuf* buf, MuCollText head, MuCo
     muCollAdd(buf, tail.str, tail.len);
 }
 
+// MATCH-ONLY: both the collection constructor and State_NewIo allocate from m_heap2.
+// MWCC returns this in r3. Naming the constructor result here keeps it in r29
+// across the previous IO task's exit in processDefault.
+extern "C" gfCollectionIO* __ct__14gfCollectionIOFQ25Heaps8HeapType(gfCollectionIO*, Heaps::HeapType);
+static inline gfCollectionIO* newCollectionIO(const Heaps::HeapType& heap) {
+    gfCollectionIO* io = static_cast<gfCollectionIO*>(operator new(sizeof(gfCollectionIO), heap));
+    if (io != NULL) {
+        io = __ct__14gfCollectionIOFQ25Heaps8HeapType(io, heap);
+    }
+    return io;
+}
+
 void muCollection::processDefault() {
     // HYPOTHESIS: the names; an enum because the original picks the message with a branch.
     enum MediaMessage {
@@ -790,7 +802,7 @@ void muCollection::processDefault() {
         if (m_request != 0) {
             return;
         }
-        m_io = new (m_heap2) gfCollectionIO(m_heap2);
+        m_io = newCollectionIO(m_heap2);
         m_drives[0].unk0 = m_flag7;
         m_drives[0].unk1 = m_flag7;
         if (!m_flag7) {
@@ -1550,8 +1562,6 @@ extern char lbl_80456FF0[];
 extern char lbl_80457030[];
 extern char lbl_8059E148;
 void __ct__10muRecorderFiQ34nw4r3g3d7ResFileQ34nw4r3g3d7ResFilePvPviQ25Heaps8HeapTypeQ25Heaps8HeapTypeUcUcPCc(void*, s32, nw4r::g3d::ResFile, nw4r::g3d::ResFile, s32, s32, s32, s32, s32, u8, u8, char*);
-void* __nw__FUlQ25Heaps8HeapType(unsigned long, int);
-void* __ct__14gfCollectionIOFQ25Heaps8HeapType(void*, s32);
 char* strcat(char*, const char*);
 void __construct_array(void*, void (*)(void*), void (*)(void*), unsigned long, int);
 void __ct__Q212muCollection8FileInfoFv(void*);
@@ -1570,9 +1580,7 @@ extern "C" void* fn_800C35CC(void* self, s32 mode, nw4r::g3d::ResFile arg2, nw4r
  }
  __ct__10muRecorderFiQ34nw4r3g3d7ResFileQ34nw4r3g3d7ResFilePvPviQ25Heaps8HeapTypeQ25Heaps8HeapTypeUcUcPCc(self, mappedMode, arg2, arg3, a,b,c,d,arg_sp8,arg_spC,arg_sp10,lbl_80456FF0);
  *(char**)(p + 0x3C) = lbl_80457030;
- void* child = __nw__FUlQ25Heaps8HeapType(0x194, *(s32*)(p + 0x44));
- if (child != 0) child = __ct__14gfCollectionIOFQ25Heaps8HeapType(child, *(s32*)(p + 0x44));
- *(void**)(p + 0x110) = child;
+ *(void**)(p + 0x110) = newCollectionIO(static_cast<muCollection*>(self)->m_heap2);
  *(u8*)(p + 0x114) = 0;
  *(s32*)(p + 0x118) = mode;
  *(u8*)(p + 0x11C) = 0;
