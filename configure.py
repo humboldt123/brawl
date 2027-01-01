@@ -1542,7 +1542,7 @@ config.libs = [
             Object(Matching, "sora/nt/nt_etc_sbs.cpp", extra_cflags=["-RTTI off"]),
             Object(Matching, "sora/nt/nt_etc_file.cpp", extra_cflags=["-RTTI off"]),
             Object(Matching, "sora/nt/nt_etc_contribution.cpp", extra_cflags=["-RTTI off"]),
-            Object(NonMatching, "sora/nt/nt_etc_watching.cpp", extra_cflags=["-RTTI off"]),
+            Object(Matching, "sora/nt/nt_etc_watching.cpp", extra_cflags=["-RTTI off"]),
             Object(Matching, "sora/nt/nt_etc_checkdata.cpp", extra_cflags=["-RTTI off"]),
             Object(Matching, "sora/nt/nt_etc_boottask.cpp", extra_cflags=["-RTTI off"]),
             Object(Matching, "sora/nt/nt_etc_upload_eval.cpp"),

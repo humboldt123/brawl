@@ -315,19 +315,6 @@ setResult:
     netReport("\x1b[31m [Termnated] \x1b[00m\n");
 }
 
-bool nteWatching::download() {
-    bool terminated = OSIsThreadTerminated(&m_thread) == true;
-    if (terminated) {
-        return false;
-    }
-    if (m_unk350 != 0x64) {
-        return false;
-    }
-    m_unk350 = 1;
-    OSResumeThread(&m_thread);
-    return true;
-}
-
 bool nteWatching::cancel() {
     bool terminated = OSIsThreadTerminated(&m_thread) == true;
     if (terminated) {
@@ -406,6 +393,19 @@ extern "C" int upload__11nteWatchingFv(void* arg0) {
     OSResumeThread((OSThread*)(self + 8));
     return 1;
 }
+}
+
+bool nteWatching::download() {
+    bool terminated = OSIsThreadTerminated(&m_thread) == true;
+    if (terminated) {
+        return false;
+    }
+    if (m_unk350 != 0x64) {
+        return false;
+    }
+    m_unk350 = 1;
+    OSResumeThread(&m_thread);
+    return true;
 }
 
 void nteWatching::showError(s32 kind, s32 code) {
@@ -674,63 +674,6 @@ int fn_80156164(void* self, void* arg1) {
 
 }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_80157048 {
-typedef unsigned char u8;
-typedef int s32;
-
-struct Slot {
-    s32 key;
-    s32 cnt;
-};
-
-// TODO: clean up, give variables real names
-extern "C" s32 fn_80157048(s32 unused, u8* data) {
-    Slot slots[7];
-    s32 i;
-    s32 idx;
-    u8 key;
-    s32* p;
-    s32 val;
-
-    for (i = 0; i < 7; i++) {
-        slots[i].key = -1;
-        slots[i].cnt = 0;
-    }
-
-    for (i = 0; i < 7; i++) {
-        if (data[0x25] <= 1) {
-            key = data[0x24];
-            p = (s32*)&slots[0].key;
-            for (idx = 0; idx < 7; idx++) {
-                val = *p;
-                if (val < 0) {
-                    slots[idx].key = key;
-                    slots[idx].cnt = 1;
-                    break;
-                } else if ((s32)key == val) {
-                    slots[idx].cnt++;
-                    break;
-                }
-                p += 2;
-            }
-        }
-        data += 0x2AC;
-    }
-
-    s32 ret = 0;
-    for (i = 0; i < 7; i++) {
-        if (slots[i].key >= 0 && ret < slots[i].cnt) {
-            ret = slots[idx].cnt;
-        }
-    }
-    return ret;
-}
-}
-
-
-
 
 extern "C" s32 fn_80157048(s32 unused, u8* data);
 
@@ -1075,4 +1018,58 @@ bool nteWatching::_judgeUpload(s32* winCount) {
     nteGlobal::addULCount();
     nteGlobal::setUploaded(nteGlobal::getUploaded() + 1);
     return true;
+}
+
+// TODO: clean up, give variables real names
+namespace jj_80157048 {
+typedef unsigned char u8;
+typedef int s32;
+
+struct Slot {
+    s32 key;
+    s32 cnt;
+};
+
+// TODO: clean up, give variables real names
+extern "C" s32 fn_80157048(s32 unused, u8* data) {
+    Slot slots[7];
+    s32 i;
+    s32 idx;
+    u8 key;
+    s32* p;
+    s32 val;
+
+    for (i = 0; i < 7; i++) {
+        slots[i].key = -1;
+        slots[i].cnt = 0;
+    }
+
+    for (i = 0; i < 7; i++) {
+        if (data[0x25] <= 1) {
+            key = data[0x24];
+            p = (s32*)&slots[0].key;
+            for (idx = 0; idx < 7; idx++) {
+                val = *p;
+                if (val < 0) {
+                    slots[idx].key = key;
+                    slots[idx].cnt = 1;
+                    break;
+                } else if ((s32)key == val) {
+                    slots[idx].cnt++;
+                    break;
+                }
+                p += 2;
+            }
+        }
+        data += 0x2AC;
+    }
+
+    s32 ret = 0;
+    for (i = 0; i < 7; i++) {
+        if (slots[i].key >= 0 && ret < slots[i].cnt) {
+            ret = slots[idx].cnt;
+        }
+    }
+    return ret;
+}
 }
