@@ -6399,7 +6399,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/cl/cl_collision.cpp"),
             Object(Matching, "mo_melee/sora_melee/cl/cl_util.cpp"),
             Object(Matching, "mo_melee/sora_melee/cl/cl_capsule.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/cl/cl_sphere.cpp"),
+            Object(Matching, "mo_melee/sora_melee/cl/cl_sphere.cpp"),
             Object(Matching, "mo_melee/sora_melee/cl/cl_manager.cpp"),
             Object(NonMatching, "mo_melee/sora_melee/it/it_item.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_stage_object.cpp"),
