@@ -172,8 +172,7 @@ void hkWorldOperationUtil::removeConstraintFromCriticalLockedIsland(hkWorld* wor
 }
 
 void hkWorldOperationUtil::splitSimulationIslands(hkWorld* world) {
-    u8 flag = 1;
-    splitSimulationIslands1(world, &flag);
+    splitSimulationIslands1(world, true);
 }
 
 
@@ -993,7 +992,7 @@ static inline hkSimulationIsland* islandOfAgentEntry(hkAgentNnEntry* entry) {
 // group. Called by hkWorld::addPhysicsSystem with the system's active flag.
 // HYPOTHESIS: the PC SDK's hkpWorld has this accessor as a member; a file-local form keeps hkWorld.h unchanged.
 static inline hkSimulationIsland* getFixedIsland(hkWorld* world) { return world->m_fixedIsland; }
-extern "C" void fn_802F9098(hkWorld* world, hkBool active) {
+void hkWorldOperationUtil::splitSimulationIslands1(hkWorld* world, hkBool active) {
     if (world->m_wantSimulationIslands) {
     hkArray<hkSimulationIsland*>& islands = active ? *(hkArray<hkSimulationIsland*>*)&world->m_unk28
                                                    : *(hkArray<hkSimulationIsland*>*)&world->m_unk34;

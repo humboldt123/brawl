@@ -13110,7 +13110,7 @@ removeConstraintFromCriticalLockedIsland__20hkWorldOperationUtilFP7hkWorldP20hkC
 addConstraintImmediately__20hkWorldOperationUtilFP7hkWorldP20hkConstraintInstanceb = .text:0x802F8F00; // type:function size:0x98
 removeConstraintImmediately__20hkWorldOperationUtilFP7hkWorldP20hkConstraintInstanceb = .text:0x802F8F98; // type:function size:0xD4
 splitSimulationIslands__20hkWorldOperationUtilFP7hkWorld = .text:0x802F906C; // type:function size:0x2C
-fn_802F9098 = .text:0x802F9098; // type:function size:0x96C
+splitSimulationIslands1__20hkWorldOperationUtilFP7hkWorld6hkBool = .text:0x802F9098; // type:function size:0x96C
 mergeIslands__20hkWorldOperationUtilFP7hkWorldP8hkEntityP8hkEntity = .text:0x802F9A04; // type:function size:0x58
 internalMergeTwoIslands__20hkWorldOperationUtilFP7hkWorldP18hkSimulationIslandP18hkSimulationIsland = .text:0x802F9A5C; // type:function size:0x660
 setRigidBodyMotionType__20hkWorldOperationUtilFP11hkRigidBodyQ28hkMotion10MotionType18hkEntityActivationUc = .text:0x802FA0BC; // type:function size:0x4E4
