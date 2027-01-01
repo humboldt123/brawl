@@ -1067,9 +1067,3 @@ void hkBoxBoxCollisionDetection::tryToAddPointFaceB(hkBoxBoxManifold& manifold, 
         addPoint(manifold, cache, point);
     }
 }
-
-// Function bodies below are taken from https://github.com/jj-link/brawl.
-
-extern "C" void fn_80305AD4(unsigned char* r3, unsigned char* r4) {
-    *r3 = *r4;
-}
