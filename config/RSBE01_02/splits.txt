@@ -4809,6 +4809,7 @@ havok/hkLookAtIkSolver.cpp:
 	extab       start:0x80009168 end:0x80009170
 	extabindex  start:0x8000BFEC end:0x8000BFF8
 	.text       start:0x8032DA40 end:0x8032E138
+	.sdata2     start:0x805A48C8 end:0x805A48E0
 
 havok/hkTwoJointsIkSolver.cpp:
 	extab       start:0x80009170 end:0x80009180
