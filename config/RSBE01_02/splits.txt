@@ -257,10 +257,14 @@ sora/gf/gf_unk_8002F188.cpp:
 sora/gf/gf_thread.cpp:
 	.text       start:0x8002F5B8 end:0x8002F6F4
 
+sora/gf/gf_thumbnail.cpp:
+	.text       start:0x8002F6F4 end:0x8002FDF4
+	.sdata2     start:0x805A15A0 end:0x805A15D0
+
 sora/gf/gf_copy_efb_mgr.cpp:
-	.text       start:0x8002F6F4 end:0x80030340
+	.text       start:0x8002FDF4 end:0x80030340
 	.sbss       start:0x805A0070 end:0x805A0078
-	.sdata2     start:0x805A15A0 end:0x805A15E0
+	.sdata2     start:0x805A15D0 end:0x805A15E0
 
 sora/gf/gf_shutdown_manager.cpp:
 	.text       start:0x80030340 end:0x80030548
