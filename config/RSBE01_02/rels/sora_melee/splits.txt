@@ -10613,6 +10613,7 @@ mo_melee/sora_melee/ai/ai_act.cpp:
 mo_melee/sora_melee/ai/ai_weapon.cpp:
 	.text       start:0x00217590 end:0x0021BE00
 	.rodata     start:0x000031B8 end:0x00003280
+	.data       start:0x00049A90 end:0x0004A008
 
 mo_melee/sora_melee/so/so_array_list_members_ptr_BaseItem_64_part1.cpp:
 	.text       start:0x0021BE00 end:0x0021BE10

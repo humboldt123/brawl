@@ -30,20 +30,6 @@ namespace aiweapon {
 int calc_acc(float*, float*, float*, float*, float, float, float, float, float);
 }
 
-int aiWeapon::getWnKind() {
-    if (m_type != 0) {
-        return -1;
-    }
-    return m_kind;
-}
-
-int aiWeapon::getItKind() {
-    if (m_type != 1 && m_type != 4 && m_type != 5) {
-        return -1;
-    }
-    return m_kind;
-}
-
 aiWeaponMgr::aiWeaponMgr() {
     gfMemFill(this, 0, sizeof(aiWeaponMgr));
 }
@@ -935,6 +921,20 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
 // is verified here; the complete collision-query signature is not recovered.
 class aiMgr;
 extern aiMgr* g_aiMgr;
+
+int aiWeapon::getWnKind() {
+    if (m_type != 0) {
+        return -1;
+    }
+    return m_kind;
+}
+
+int aiWeapon::getItKind() {
+    if (m_type != 1 && m_type != 4 && m_type != 5) {
+        return -1;
+    }
+    return m_kind;
+}
 
 AiClBlock* aiWeapon::getFloorBlk() {
     if ((m_flags & 4) == 0) {

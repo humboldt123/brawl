@@ -3236,7 +3236,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/ai/ai_ip_buf.cpp"),
             Object(Matching, "mo_melee/sora_melee/ai/ai_act_wait_220150.cpp"),
             Object(Matching, "mo_melee/sora_melee/ai/ai_act.cpp"),
-            Object(Matching, "mo_melee/sora_melee/ai/ai_weapon.cpp"),
+            Object(NonMatching, "mo_melee/sora_melee/ai/ai_weapon.cpp"),
             Object(Matching, "mo_melee/sora_melee/ai/ai_enemy.cpp"),
             Object(Matching, "mo_melee/sora_melee/it/it_manager.cpp"),
             Object(Matching, "mo_melee/sora_melee/it/it_archive.cpp"),
