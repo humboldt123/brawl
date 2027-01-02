@@ -44,7 +44,6 @@
 #include <so/null/so_abnormal_module_null.h>
 #include <so/catch/so_catch_module.h>
 #include <so/capture/so_capture_module.h>
-
 #include <ft/ft_status_uniq_process_gimmick.h>
 #include <ft/ft_status_uniq_process_win.h>
 #include <ft/ft_status_uniq_process_tread.h>
@@ -64,6 +63,7 @@ extern ftInfo g_ftInfo;
 
 // The common status processes; each is defined in its own ft_status_uniq_process_*.cpp.
 extern soStatusUniqProcess g_ftStatusUniqProcessWalk;
+
 extern soStatusUniqProcess g_ftStatusUniqProcessWalkBrake;
 extern soStatusUniqProcess g_ftStatusUniqProcessDash;
 extern soStatusUniqProcess g_ftStatusUniqProcessRun;
@@ -174,6 +174,7 @@ extern soStatusUniqProcess g_ftStatusUniqProcessEntry;
 
 // The unit's constants, in the order of the original read-only data.
 extern const float g_ftShareAdjustHeight = 10.688f;
+
 static const u32 s_shareCancelNodes[5] = { 0x130, 0x12e, 0x12f, 0x12d, 0x12c };
 extern const float g_ftReflectorLifeMul = 0.5f;
 extern const float g_ftFighterConstZero = 0.0f; // HYPOTHESIS: no reader found
@@ -186,6 +187,7 @@ struct ftFighterPair {
     int unk4;
     ftFighterPair(int first, int second) : unk0(first), unk4(second) { }
 };
+
 static ftFighterPair s_fighterPair0(0xff, 0);
 static ftFighterPair s_fighterPair1(0xff, 1);
 
@@ -222,10 +224,6 @@ inline void soEventObserver<soCollisionReflectorEventObserver>::addObserverSub(s
     }
 }
 
-void soCollisionReflectorEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
-}
-
 template <>
 inline void soEventObserver<soDamageEventObserver>::addObserverSub(s32 manageId, soDamageEventObserver* observer, s8 priority) {
     s32 previousManageId;
@@ -257,10 +255,6 @@ inline void soEventObserver<soDamageEventObserver>::addObserverSub(s32 manageId,
         if (m_sendID > -1 && m_sendID > -1)
             m_manageID = manageId;
     }
-}
-
-void soDamageEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
 }
 
 template <>
@@ -296,10 +290,6 @@ inline void soEventObserver<soCollisionAbsorberEventObserver>::addObserverSub(s3
     }
 }
 
-void soCollisionAbsorberEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
-}
-
 template <>
 inline void soEventObserver<soCaptureEventObserver>::addObserverSub(s32 manageId, soCaptureEventObserver* observer, s8 priority) {
     s32 previousManageId;
@@ -331,10 +321,6 @@ inline void soEventObserver<soCaptureEventObserver>::addObserverSub(s32 manageId
         if (m_sendID > -1 && m_sendID > -1)
             m_manageID = manageId;
     }
-}
-
-void soCaptureEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
 }
 
 template <>
@@ -370,10 +356,6 @@ inline void soEventObserver<soItemManageEventObserver>::addObserverSub(s32 manag
     }
 }
 
-void soItemManageEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
-}
-
 template <>
 inline void soEventObserver<soMotionEventObserver>::addObserverSub(s32 manageId, soMotionEventObserver* observer, s8 priority) {
     s32 previousManageId;
@@ -405,10 +387,6 @@ inline void soEventObserver<soMotionEventObserver>::addObserverSub(s32 manageId,
         if (m_sendID > -1 && m_sendID > -1)
             m_manageID = manageId;
     }
-}
-
-void soMotionEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
 }
 
 template <>
@@ -444,10 +422,6 @@ inline void soEventObserver<soTurnEventObserver>::addObserverSub(s32 manageId, s
     }
 }
 
-void soTurnEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
-}
-
 template <>
 inline void soEventObserver<ftEntryEventObserver>::addObserverSub(s32 manageId, ftEntryEventObserver* observer, s8 priority) {
     s32 previousManageId;
@@ -480,25 +454,6 @@ inline void soEventObserver<ftEntryEventObserver>::addObserverSub(s32 manageId, 
             m_manageID = manageId;
     }
 }
-
-void ftEntryEventObserver::addObserver(short manageId, s8 priority) {
-    addObserverSub(manageId, this, priority);
-}
-
-void ftEntryEventObserver::notifyEventPokemonDamage() { }
-void ftEntryEventObserver::notifyEventPokemonInflict() { }
-void ftEntryEventObserver::notifyEventPokemonAttack() { }
-void ftEntryEventObserver::notifyEventPokemonRebirthEnd() { }
-void ftEntryEventObserver::notifyEventStopRumble(int) { }
-void ftEntryEventObserver::notifyEventSetRumble(int, bool) { }
-void ftEntryEventObserver::notifyEventPokemonAppeal() { }
-void ftEntryEventObserver::notifyEventPokemonSpecial(int, int) { }
-void ftEntryEventObserver::notifyEventPokemonChangeCancel() { }
-void ftEntryEventObserver::notifyEventPokemonCollect() { }
-void ftEntryEventObserver::notifyEventPokemonTrainerUpdate() { }
-bool ftEntryEventObserver::notifyEventPokemonRequestChange(Vec3f*, float*) { return false; } // HYPOTHESIS: bool, matches header
-void ftEntryEventObserver::notifyEventPokemonStart(int) { }
-void ftEntryEventObserver::notifyEventWarp() { }
 
 static inline void resetScalingCore(soModuleAccesser* accesser) {
     float scale = accesser->getWorkManageModule().getFloat(0x1100000b);
@@ -558,15 +513,12 @@ template class soEventObserver<soMotionEventObserver>;
 template class soEventObserver<soItemManageEventObserver>;
 template class soEventObserver<ftEntryEventObserver>;
 
-soCollisionReflectorEventObserver::~soCollisionReflectorEventObserver() {}
-
 // HYPOTHESIS: common effect indices for the collision-hit statuses; negative means no effect.
 
 extern soLogEventPresenter g_soLogEventPresenter;
 
 static u8 s_invalidLoupeNo = 0xff;
 static s32 s_invalidPhysicsId = -1;
-
 
 static inline void slowWhole(soModuleAccesser* moduleAccesser, int mag, int frame) {
     if (moduleAccesser->getWorkManageModule().isFlag(0x12000028) == true) {
@@ -581,6 +533,112 @@ static inline void slowWhole(soModuleAccesser* moduleAccesser, int mag, int fram
 #include <ft/ft_audience_manager.h>
 #include <gf/gf_task_scheduler.h>
 #include <mt/mt_vector.h>
+
+static inline float square(float v) {
+    return v * v;
+}
+
+static inline u32 reqHealEffect(soModuleAccesser* moduleAccesser) {
+    moduleAccesser->getSoundModule().playSE((SndID)0x12, false, 0, 0);
+    moduleAccesser->getEffectModule().reqCommon(0x1f, 0.0f);
+    return moduleAccesser->getEffectModule().reqFollow((EfID)0x36, 0, &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f),
+        soValueAccesser::getConstantFloat(moduleAccesser, 0xbe9, 0), false, 0, 0, -1);
+}
+
+// The link events Fighter::notifyEventLink answers, as the receiver reads them. The senders build them from their own
+// definitions of the same layouts. HYPOTHESIS: the member names, from what this function does with each field.
+
+// Event 6: another fighter treads on this one (see ftStatusUniqProcessTread::initStatus).
+struct ftLinkEventTreadRequest : soLinkEventArgs {
+    bool m_handled; // 0x5
+    bool unk6;      // 0x6
+    int m_node;     // 0x8
+};
+
+// Events 0x11, 0x1f: the sender asks for one of this fighter's nodes.
+struct ftLinkEventNode : soLinkEventArgs {
+    int m_node; // 0x8
+};
+
+// Event 0xc: the catcher's attack on the captured fighter (soLinkEventCatchAttack).
+struct ftLinkEventCatchAttack : soLinkEventArgs {
+    u32 m_power; // 0x8
+    Vec3f m_pos; // 0xc
+    u32 unk18;   // 0x18
+};
+
+// Event 0xe: the thrown object broke free (soLinkEventThrownCut).
+struct ftLinkEventThrownCut : soLinkEventArgs {
+    bool m_isDamageCut; // 0x5
+};
+
+// Event 0x17.
+struct ftLinkEventSwallow : soLinkEventArgs {
+    int unk8;
+    int m_value;  // 0xc
+    bool m_flag;  // 0x10
+};
+
+// Events 0x22, 0x28: a value for the status work, then the status to change to and the task to link to.
+struct ftLinkEventStatus : soLinkEventArgs {
+    int m_value;      // 0x8
+    int m_statusKind; // 0xc
+    int m_taskId;     // 0x10
+};
+
+// Event 0x2c: the two tasks the fighter is linked to (Kirby's final smash calls the fighter in).
+struct ftLinkEventFinalCall : soLinkEventArgs {
+    int m_taskId;      // 0x8
+    int m_otherTaskId; // 0xc
+};
+
+// Event 0x2d: damage dealt through the link.
+struct ftLinkEventFinalAttack : soLinkEventArgs {
+    int unk8;
+    float m_damage; // 0xc
+};
+
+// Events 0x35 and 0x836: three floats (a clatter request, and the position the fighter hangs at).
+struct ftLinkEventVector : soLinkEventArgs {
+    Vec3f m_value; // 0x8
+};
+
+// Fills in what a throw-like event reports back to its sender.
+static inline void answerThrow(Fighter* fighter, ftLinkEventThrow* event) {
+    event->m_output0 = 0;
+    event->m_output1 = g_ftCommonDataAccesser.getParamEtc(fighter->m_kind)->m_hitTargets->m_data[1];
+}
+
+Fighter::Fighter(s32 entryId, ftKind kind, Heaps::HeapType instHeap, soModuleAccesser* acc)
+    : StageObject(static_cast<ftInfo*>(&g_ftInfo)->getNamePtr(kind), 10, 6, 3, false, acc),
+      soStatusEventObserver(-1, -1),
+      soSituationEventObserver(-1, -1),
+      soCollisionAttackEventObserver(-1, -1),
+      soCollisionHitEventObserver(-1, -1),
+      soCollisionShieldEventObserver(-1, -1),
+      soCollisionReflectorEventObserver(-1, -1),
+      soCollisionAbsorberEventObserver(-1, -1),
+      soCollisionSearchEventObserver(-1, -1),
+      soCaptureEventObserver(-1, -1),
+      soItemManageEventObserver(-1, -1),
+      soMotionEventObserver(-1, -1),
+      soDamageEventObserver(-1, -1),
+      ftEntryEventObserver(g_ftManager->getEntryEventManageId(entryId), -1),
+      soTurnEventObserver(-1, -1),
+      m_entryId(entryId),
+      m_kind(kind),
+      unk138_loupe(0),
+      unk138_loupeDamage(0),
+      unk138_cursor(0),
+      unk138_nameCursor(0),
+      unk138_7(0),
+      unk139_0(1),
+      unk139_1(0),
+      m_outsideEventPresenter(-1, entryId) { }
+
+soCollisionReflectorEventObserver::~soCollisionReflectorEventObserver() {}
+Fighter::~Fighter() { }
+void Fighter::postCreate() { }
 
 void Fighter::postInitialize() {
     // HYPOTHESIS: the accesser lives in two locals of different types (one is const). The original copies the
@@ -937,6 +995,34 @@ void Fighter::postInitialize() {
     groundMovement.m_brakeThreshold = soValueAccesser::getConstantFloat(moduleAccesser, 0xc48, 0);
 }
 
+void soCollisionReflectorEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
+void soCollisionAbsorberEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
+void soCaptureEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
+void soItemManageEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
+void soMotionEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
+void soDamageEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
+void soTurnEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
+
 void Fighter::activate() {
     StageObject::activate(&Vec3f(0.0f, 0.0f, 0.0f), 1.0f, 0.0f, false);
     m_outsideEventPresenter.setManageId(g_ftManager->m_eventManageModule.getManageId());
@@ -965,6 +1051,8 @@ void Fighter::activate() {
         m_moduleAccesser->getMotionModule().addOtherAnim(0, motion, true, 0.0f, 1.0f);
     }
 }
+
+void Fighter::onActivate() { }
 
 void Fighter::deactivate() {
     endFinal(true, false, false);
@@ -1020,6 +1108,16 @@ void Fighter::deactivate() {
             m_outsideEventPresenter.m_obsrvrList = 0;
         }
     }
+}
+
+void Fighter::onDeactivate() { }
+
+void Fighter::activateController(bool active) {
+    m_moduleAccesser->getControllerModule().setOff(!active);
+}
+
+void Fighter::activateControllerLog(bool active) {
+    m_moduleAccesser->getControllerModule().setLogActive(active);
 }
 
 void Fighter::createModel(u32 resId, void* unk2) {
@@ -1094,6 +1192,93 @@ void Fighter::attachInstance() {
     captureModule(m_moduleAccesser).setNodes(xRotNode, hipNode, trans.m_y);
     catchModule(m_moduleAccesser).setNodes(xRotNode, hipNode, trans.m_y);
     m_moduleAccesser->getShadowModule().setYOffset(trans.m_y);
+}
+
+void Fighter::detachInstance() {
+    m_moduleAccesser->activate();
+    getPhysicsModule(m_moduleAccesser).unk1C();
+    m_moduleAccesser->getModelModule().destructInstance();
+}
+
+void Fighter::start(Vec3f* pos, float lr, float damage, int startKind, bool isRebirth) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    moduleAccesser->getPostureModule().init(pos, lr);
+    moduleAccesser->getDamageModule().initDamage(damage);
+    onStart(startKind);
+    switch (startKind) {
+    case 0:
+        if (moduleAccesser->getGroundModule().attachGround(0) == true) {
+            moduleAccesser->getSituationModule().setKind(Situation_Ground, false);
+            moduleAccesser->getStatusModule().changeStatusForce(0x10e, moduleAccesser);
+        } else {
+            moduleAccesser->getSituationModule().setKind(Situation_Air, false);
+            moduleAccesser->getStatusModule().changeStatusForce(0xe, moduleAccesser);
+            m_outsideEventPresenter.notifyOutsideEventEntryEnd();
+        }
+        break;
+    case 1:
+    case 2:
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000023) == true) {
+            moduleAccesser->getSituationModule().setKind(Situation_Air, false);
+            moduleAccesser->getStatusModule().changeStatusForce(0xbe, moduleAccesser);
+        } else {
+            setCursor(true);
+            setNameCursor(true);
+            if (moduleAccesser->getGroundModule().attachGround(0) == true) {
+                moduleAccesser->getSituationModule().setKind(Situation_Ground, false);
+                moduleAccesser->getStatusModule().changeStatusForce(0, moduleAccesser);
+            } else {
+                moduleAccesser->getSituationModule().setKind(Situation_Air, false);
+                moduleAccesser->getStatusModule().changeStatusForce(0xe, moduleAccesser);
+            }
+        }
+        m_outsideEventPresenter.notifyOutsideEventEntryEnd();
+        if (isRebirth == true) {
+            ftOwner* owner = getOwner();
+            moduleAccesser->getEffectModule().req(static_cast<EfID>(0x1030017), 0x12e,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x2288), false, false, 0);
+            if (owner->getRebirthXlu() == true) {
+                int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a3e, 0);
+                moduleAccesser->getCollisionHitModule().setInvincibleFrameGlobal(frame, false, 0);
+            }
+            if (!owner->isSubOwner()) {
+                int sealItem = owner->lotSealItem();
+                if (sealItem != -1) {
+                    moduleAccesser->getItemManageModule().haveItem(static_cast<itKind>(sealItem), 0, 0, false);
+                }
+            }
+        }
+        break;
+    case 3:
+        break;
+    case 4:
+        moduleAccesser->getControllerModule().update(getInput(), true);
+        moduleAccesser->getStatusModule().changeStatusForce(0x10f, moduleAccesser);
+        break;
+    case 5:
+        moduleAccesser->getControllerModule().update(getInput(), true);
+        moduleAccesser->getStatusModule().changeStatusForce(0x110, moduleAccesser);
+        break;
+    }
+    postStart(startKind, isRebirth);
+}
+
+void Fighter::postStart(int, bool) { }
+
+void Fighter::restart(Vec3f* pos, float lr, float damage, int isAdventureMain) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    if (isAdventureMain == 1u) {
+        moduleAccesser->getStatusModule().changeStatusForce(0xf6, moduleAccesser);
+    } else {
+        moduleAccesser->getPostureModule().init(pos, lr);
+        onStart(8);
+        updateNodeSRT();
+        moduleAccesser->getStatusModule().changeStatusForce(0xbe, moduleAccesser);
+        postStart(8, false);
+    }
+    moduleAccesser->getDamageModule().initDamage(damage);
 }
 
 void Fighter::onStart(int kind) {
@@ -1278,164 +1463,6 @@ void Fighter::onStart(int kind) {
     }
 }
 
-void Fighter::setAvailableFinal(bool isDiscretion) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    moduleAccesser->getWorkManageModule().onFlag(0x12000006);
-    moduleAccesser->getWorkManageModule().onFlag(0x12000008);
-    moduleAccesser->getWorkManageModule().setFlag(isDiscretion, 0x1200001e);
-    if (!moduleAccesser->getWorkManageModule().isFlag(0x1200000a) || getOwner()->getCurry() == true) {
-        moduleAccesser->getEffectModule().removeAll(8);
-        moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x48), 8);
-    }
-    moduleAccesser->getVisibilityModule().setStatusDefault(0, 0, true);
-    Stage* stage = g_Stage;
-    if (stage != 0) {
-        u32 color = stage->getFinalTechniqColor(getFtKind());
-        int frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a19, 0);
-        moduleAccesser->getEffectModule().fillScreen(0, frames, &nw4r::ut::Color(color), 0, 0x80);
-    }
-    moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f71), false, false, 0);
-    if (!isDiscretion) {
-        getOwner()->addLogInt(1, 0x1e, 0);
-    }
-}
-
-void Fighter::notifyEjectItem(BaseItem* item, u32 index, bool silent) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    setItemHoldAnim(item, index, false);
-    switch (item->soGetSubKind()) {
-    case 0x45:
-        if (moduleAccesser->getStatusModule().getStatusKind() == 0xdc) {
-            moduleAccesser->getLinkModule().adjustModelConstraintPosture(1,
-                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f));
-            moduleAccesser->getLinkModule().unlink(3);
-            Vec3f pos = moduleAccesser->getPostureModule().getPos();
-            pos.m_z = 0.0f;
-            moduleAccesser->getPostureModule().setPos(&pos);
-            moduleAccesser->getStatusModule().changeStatusRequest(0xdd, moduleAccesser);
-            moduleAccesser->getControllerModule().setRumble(0xf, 0, false, -1);
-        }
-        break;
-    case 0x15:
-        if (moduleAccesser->getStatusModule().getStatusKind() == 0xde) {
-            moduleAccesser->getLinkModule().unlink(3);
-            moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
-        }
-        g_ftManager->removeDragoonAll(m_entryId);
-        break;
-    case 0x1b:
-    case 0x1d:
-        setHammer(false, 0);
-        break;
-    case 0:
-        moduleAccesser->getWorkManageModule().offFlag(0x1200002b);
-        break;
-    case 0xd:
-        moduleAccesser->getWorkManageModule().offFlag(0x1200002d);
-        break;
-    }
-}
-
-void Fighter::notifyEventOnDamage(soDamage* damage, bool reaction, soModuleAccesser* moduleAccesser) {
-    m_outsideEventPresenter.onDamage(damage, reaction, getOwner(), moduleAccesser);
-    dropItemCheck(damage, reaction);
-    if (reaction == true && damage->m_reaction > 0.0f) {
-        int count = moduleAccesser->getWorkManageModule().getInt(0x1000002c);
-        moduleAccesser->getWorkManageModule().setInt(count + 1, 0x1000002c);
-        float totalDamage = moduleAccesser->getWorkManageModule().getFloat(0x1100000d);
-        totalDamage += damage->m_damageAdd;
-        moduleAccesser->getWorkManageModule().setFloat(totalDamage, 0x1100000d);
-        m_outsideEventPresenter.notifyOutsideEventSucceedHit(count + 1, totalDamage);
-    }
-    if (moduleAccesser->getWorkManageModule().isFlag(0x12000012) == true) {
-        moduleAccesser->getWorkManageModule().subFloat(damage->m_damageAdd, 0x1100000c);
-    }
-    if (damage->m_damageAdd > 0.0f && unk139_0 == true) {
-        ftUtil::setDamageRumble(moduleAccesser, damage->m_damageAdd);
-    }
-    moduleAccesser->getCameraModule().setDamage(static_cast<unsigned short>(damage->m_damage), 0);
-    bool knockedOut;
-    if (static_cast<bool>(g_ftManager->m_isStamina) == true &&
-        getOwner()->getHitPoint() < 1.0f &&
-        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == false) {
-        knockedOut = true;
-    } else {
-        knockedOut = false;
-    }
-    if (knockedOut == true) {
-        toKnockOut();
-    }
-}
-
-bool Fighter::notifyEventCollisionShieldCheck() {
-    if (unk120 > 0.0f) {
-        float shield = m_moduleAccesser->getWorkManageModule().getFloat(0x11000003);
-        if (unk11C > 0.0f) {
-            soModuleAccesser* moduleAccesser = m_moduleAccesser;
-            shield -= soValueAccesser::getConstantFloat(moduleAccesser, 0xca9, 0) +
-                unk11C * (1.0f - soValueAccesser::getConstantFloat(moduleAccesser, 0xcb0, 0)) *
-                soValueAccesser::getConstantFloat(moduleAccesser, 0xca8, 0);
-            float minimum = m_moduleAccesser->getWorkManageModule().getFloat(0x11000004);
-            if (shield < minimum) {
-                shield = minimum;
-            }
-        }
-        if (shield < 0.0f) {
-            m_moduleAccesser->getStatusModule().changeStatusRequest(0x56, m_moduleAccesser);
-        } else {
-            if (m_moduleAccesser->getSituationModule().getKind() != 0) {
-                return false;
-            }
-            m_moduleAccesser->getWorkManageModule().setFloat(shield, 0x11000003);
-            m_moduleAccesser->getWorkManageModule().setFloat(unk120, 0x21000008);
-            m_moduleAccesser->getWorkManageModule().setFloat(unk124, 0x21000009);
-            m_moduleAccesser->getStatusModule().changeStatusRequest(0x1d, m_moduleAccesser);
-        }
-        m_moduleAccesser->getStopModule().setHitStop((int)unk120, false);
-        return true;
-    }
-    return false;
-}
-
-void Fighter::notifyEventCollisionShield(soCollisionAttackModule* attackModule, float power,
-    soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser) {
-    moduleAccesser->getEffectModule().setShieldEffect(0x20);
-    switch (moduleAccesser->getStatusModule().getStatusKind()) {
-    case 0x1a:
-    case 0x1b:
-    case 0x1d:
-        break;
-    default:
-        return;
-    }
-    int collisionIndex = collisionLog->m_collsionIndex;
-    soCollisionAttackData* attackData = attackModule->getData(collisionIndex, collisionLog->m_isAbsolute);
-    if (power > unk120) {
-        unk120 = power;
-        unk124 = m_moduleAccesser->getDamageModule().getDamageLr(
-            posX, posY, attackModule, attackData, collisionIndex, collisionLog->m_isAbsolute);
-        moduleAccesser->getWorkManageModule().setFloat(attackData->m_hitStopDelay, 0x21000006);
-    }
-    if (moduleAccesser->getWorkManageModule().getInt(0x20000001) > 0) {
-        moduleAccesser->getEffectModule().setShieldEffect(0x7f);
-        moduleAccesser->getEffectModule().reqCommon(0x1b, 0.0f);
-    } else {
-        unk11C += power + attackData->m_subShield;
-    }
-}
-
-void Fighter::setZoom(bool enable, short kind, float frames) {
-    if (enable == true) {
-        if (unk138_7 == false) {
-            m_moduleAccesser->getCameraModule().zoomIn(kind, 0, Vec2f(0.0f, 0.0f), frames);
-            unk138_7 = true;
-        }
-    } else if (unk138_7 == true) {
-        unk138_7 = false;
-        m_moduleAccesser->getCameraModule().zoomOut();
-    }
-}
-
 void Fighter::setupEquipment() {
     int status;
     soModuleAccesser* moduleAccesser;
@@ -1494,104 +1521,6 @@ void Fighter::standby(int removeArticles) {
     }
 }
 
-void Fighter::setSlow(bool setStatus, int slowStrength, int duration, bool useTimerEffect) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (setStatus == true) {
-        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
-        union {
-            ftStatusFlagData status;
-            u32 words[2];
-        } flags;
-        flags.status = *g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind);
-        if ((flags.words[1] >> 27) & 1) {
-            return;
-        }
-        if (useTimerEffect == true) {
-            float rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
-            float frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a81, 0);
-            frames *= rate;
-            duration -= (int)frames;
-            if (moduleAccesser->getWorkManageModule().isFlag(0x12000026) == true) {
-                moduleAccesser->getEffectModule().removeScreen(8);
-            }
-            moduleAccesser->getEffectModule().reqScreen(8);
-            moduleAccesser->getWorkManageModule().onFlag(0x12000027);
-        }
-        moduleAccesser->getSlowModule().set(slowStrength, duration);
-        moduleAccesser->getWorkManageModule().onFlag(0x12000026);
-    } else if (moduleAccesser->getWorkManageModule().isFlag(0x12000026) == true) {
-        moduleAccesser->getSlowModule().clear();
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000027) == true) {
-            moduleAccesser->getEffectModule().removeScreen(8);
-            moduleAccesser->getEffectModule().reqScreen(9);
-            moduleAccesser->getWorkManageModule().offFlag(0x12000027);
-        }
-        moduleAccesser->getWorkManageModule().offFlag(0x12000026);
-    }
-}
-
-void Fighter::setHammer(bool setStatus, int kind) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (setStatus == true) {
-        moduleAccesser->getWorkManageModule().offFlag(0x1200000c);
-        moduleAccesser->getWorkManageModule().offFlag(0x1200000d);
-        moduleAccesser->getWorkManageModule().onFlag(0x1200000b);
-        int duration;
-        if (kind == 0) {
-            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a6e, 0);
-        } else {
-            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a71, 0);
-            float rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
-            float frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a72, 0);
-            frames *= rate;
-            duration -= (int)frames;
-            moduleAccesser->getWorkManageModule().setInt(duration, 0x1000001b);
-            moduleAccesser->getSoundModule().playSENo3d((SndID)0x1c, true);
-        }
-        moduleAccesser->getWorkManageModule().setInt(duration, 0x1000001b);
-    } else if (moduleAccesser->getWorkManageModule().isFlag(0x1200000b) == true) {
-        int handle = moduleAccesser->getWorkManageModule().getInt(0x1000001d);
-        if (handle != -1) {
-            moduleAccesser->getSoundModule().stopSEHandle(handle, 0);
-            moduleAccesser->getWorkManageModule().setInt(-1, 0x1000001d);
-        }
-        moduleAccesser->getEffectModule().removeCommon(0x14);
-        moduleAccesser->getEffectModule().removeCommon(0x15);
-        moduleAccesser->getEffectModule().removeCommon(0x16);
-        moduleAccesser->getWorkManageModule().offFlag(0x1200000b);
-    }
-}
-
-void Fighter::restoreScaling() {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    if (moduleAccesser->getSituationModule().getKind() != 5 &&
-        moduleAccesser->getWorkManageModule().getInt(0x10000023) >= 2 &&
-        !moduleAccesser->getWorkManageModule().isFlag(0x12000032) &&
-        !moduleAccesser->getWorkManageModule().isFlag(0x12000018)) {
-        if (moduleAccesser->getWorkManageModule().getInt(0x10000023) == 3) {
-            moduleAccesser->getWorkManageModule().setInt(2, 0x10000023);
-            moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
-        } else {
-            moduleAccesser->getWorkManageModule().setInt(1, 0x10000023);
-            moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
-        }
-    } else {
-        resetScalingCore(getModuleAccesser());
-    }
-}
-
-void Fighter::postCreate() { }
-
-void Fighter::onActivate() { }
-
-void Fighter::onDeactivate() { }
-
-void Fighter::activateController(bool active) {
-    m_moduleAccesser->getControllerModule().setOff(!active);
-}
-
-void Fighter::postStart(int, bool) { }
-
 void Fighter::standbyAdvFollow() {
     m_moduleAccesser->getStatusModule().changeStatusForce(0x10b, m_moduleAccesser);
 }
@@ -1604,7 +1533,115 @@ bool Fighter::isAcceptFinal() {
     return moduleAccesser->getWorkManageModule().isFlag(0x12000006) != true;
 }
 
+void Fighter::setAvailableFinal(bool isDiscretion) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    moduleAccesser->getWorkManageModule().onFlag(0x12000006);
+    moduleAccesser->getWorkManageModule().onFlag(0x12000008);
+    moduleAccesser->getWorkManageModule().setFlag(isDiscretion, 0x1200001e);
+    if (!moduleAccesser->getWorkManageModule().isFlag(0x1200000a) || getOwner()->getCurry() == true) {
+        moduleAccesser->getEffectModule().removeAll(8);
+        moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x48), 8);
+    }
+    moduleAccesser->getVisibilityModule().setStatusDefault(0, 0, true);
+    Stage* stage = g_Stage;
+    if (stage != 0) {
+        u32 color = stage->getFinalTechniqColor(getFtKind());
+        int frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a19, 0);
+        moduleAccesser->getEffectModule().fillScreen(0, frames, &nw4r::ut::Color(color), 0, 0x80);
+    }
+    moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f71), false, false, 0);
+    if (!isDiscretion) {
+        getOwner()->addLogInt(1, 0x1e, 0);
+    }
+}
+
+// The start of a final smash ends each temporary state unless the constant for it says to keep it.
+void Fighter::startFinalCommon() {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59eb, 0) == 0) {
+        setFlower(false, 0.0f, 0.0f, false, false);
+    }
+    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ec, 0) == 0) {
+        setMetal(false, -1.0f, -1);
+    }
+    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ed, 0) == 0) {
+        setCurry(false, -1);
+    }
+    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ee, 0) == 0) {
+        setSlow(false, 1, 0, false);
+    }
+    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ef, 0) == 0) {
+        endSlowWhole(m_moduleAccesser);
+    }
+    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59f0, 0) == 0) {
+        resetScalingCore(m_moduleAccesser);
+    }
+    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59f1, 0) == 0) {
+        setSuperStar(false, -1, false);
+    }
+    moduleAccesser->getCollisionHitModule().setWhole(3, 0);
+}
+
+void Fighter::startFinal() {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    startFinalCommon();
+    moduleAccesser->getCameraModule().zoomOut();
+    float slowRate = soValueAccesser::getConstantFloat(moduleAccesser, 0xc29, 0);
+    int slowFrames = soValueAccesser::getConstantInt(moduleAccesser, 0x59e7, 0);
+    m_outsideEventPresenter.notifyOutsideEventFinalSlow(slowRate, slowFrames);
+    if (g_ftKindFlags[getFtKind()] & 4) {
+        moduleAccesser->getSoundModule().playSENo3d(static_cast<SndID>(0xdb), false);
+    }
+    moduleAccesser->getWorkManageModule().offFlag(0x12000008);
+    m_outsideEventPresenter.notifyOutsideEventStartFinal();
+    onStartFinal();
+}
+
 void Fighter::onStartFinal() { }
+
+void Fighter::endFinal(bool clearEffects, bool restoreItems, bool unk3) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (moduleAccesser->getWorkManageModule().isFlag(0x12000006) == true) {
+        ftOwner* owner = getOwner();
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000007) == true) {
+            m_outsideEventPresenter.notifyOutsideEventEndFinal();
+        }
+        moduleAccesser->getWorkManageModule().offFlag(0x12000008);
+        moduleAccesser->getWorkManageModule().offFlag(0x12000007);
+        moduleAccesser->getWorkManageModule().offFlag(0x12000006);
+        moduleAccesser->getWorkManageModule().offFlag(0x1200001e);
+        onEndFinal();
+        if (clearEffects == true) {
+            moduleAccesser->getVisibilityModule().setStatusDefault(0, -1, true);
+            moduleAccesser->getEffectModule().removeAll(8);
+            if (moduleAccesser->getWorkManageModule().isFlag(0x1200000a) == true && restoreItems == true && !owner->getCurry()) {
+                moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x53), 8);
+            }
+            int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a1a, 0);
+            moduleAccesser->getEffectModule().clearScreen(0, frame);
+            moduleAccesser->getCameraModule().zoomOut();
+            m_outsideEventPresenter.notifyOutsideEventFinalSlowCancel();
+            moduleAccesser->getSlowModule().clearWhole();
+        }
+        if (g_ftKindFlags[getFtKind()] & 4) {
+            moduleAccesser->getSoundModule().stopSE(0xdb, 0);
+        }
+        g_ftManager->exitFinal(m_entryId, unk3);
+        if (restoreItems == true) {
+            if (!owner->isSubOwner() && owner->getCurry() == true) {
+                setCurry(true, -1);
+            }
+            if (owner->getMetal() == true) {
+                setMetal(true, -1.0f, -1);
+            }
+            if (owner->getFlower() == true) {
+                float size = (soValueAccesser::getConstantFloat(moduleAccesser, 0xd89, 0) - soValueAccesser::getConstantFloat(moduleAccesser, 0xd86, 0)) /
+                             soValueAccesser::getConstantFloat(moduleAccesser, 0xd88, 0);
+                setFlower(true, 0.0f, size, true, false);
+            }
+        }
+    }
+}
 
 void Fighter::onEndFinal() { }
 
@@ -1739,765 +1776,6 @@ void Fighter::processUpdate() {
     unk128 = 0.0f;
     unk139_0 = true;
     processDamageFlySe();
-}
-
-void Fighter::processEnd() {
-    StageObject::processEnd();
-}
-
-ftOwner* Fighter::getOwner() {
-    return g_ftManager->getOwner(m_entryId);
-}
-
-Input* Fighter::getInput() {
-    return static_cast<Input*>(g_ftManager->getInput(m_entryId));
-}
-
-Fighter* Fighter::getPartner() {
-    return NULL;
-}
-
-bool Fighter::isObserv(char unk1) {
-    return unk1 == 12;
-}
-
-void Fighter::playEatSE() { }
-
-void Fighter::notifyEventCollisionAttackFighter(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) { }
-
-void Fighter::notifyEventCollisionShieldSearch(soCollisionSearchModule* searchModule, soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser) {
-    moduleAccesser->getEffectModule().setShieldEffect(0x20);
-}
-
-void Fighter::notifyEventCollisionAbsorber(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser) { }
-
-bool Fighter::notifyEventCollisionAbsorberCheck() {
-    return false;
-}
-
-void Fighter::notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) { }
-
-bool Fighter::notifyEventCollisionSearchCheck() {
-    return false;
-}
-
-void Fighter::onSetMetal(bool, float, int) { }
-
-void Fighter::onHitReflector(soModuleAccesser* moduleAccesser, bool) { }
-
-void Fighter::notifyDropItem(BaseItem* item) {
-    m_moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
-}
-
-u32 Fighter::getChangeSucceedOption() {
-    return 0;
-}
-
-bool Fighter::setupChangeSucceedEffect() {
-    return false;
-}
-
-bool Fighter::isInclude(float* rect, Vec3f* out) const {
-    float range = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xbe6, 0);
-    return soExternalValueAccesser::isIncludeRect(this, rect, out, range, 2.0f * range);
-}
-
-void Fighter::analyzeSeal(void*) { }
-
-bool Fighter::isInhaled() {
-    return m_moduleAccesser->getWorkManageModule().isFlag(0x12000036);
-}
-
-void Fighter::offInhaled() {
-    m_moduleAccesser->getWorkManageModule().offFlag(0x12000036);
-}
-
-void Fighter::toKnockOut(soDamageAttackerInfo* attackerInfo) {
-    m_moduleAccesser->getDamageModule().restoreAttackerInfo(attackerInfo);
-    toKnockOut();
-}
-
-void Fighter::setItemHoldAnim(BaseItem* item, u32 index, bool enabled) {
-    int haveKind = item->getParam(itValueAccesser::Specialized_Param_Int_Have_Kind);
-    switch (haveKind) {
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-        if (enabled == true) {
-            int holdKind;
-            switch (haveKind) {
-            case 3: holdKind = 0; break;
-            case 4: holdKind = 1; break;
-            case 5: holdKind = 2; break;
-            case 6: holdKind = 3; break;
-            }
-            attachItemHoldAnim(holdKind, index);
-        } else {
-            m_moduleAccesser->getMotionModule().removePartialAnimChr(0);
-            m_moduleAccesser->getMotionModule().enablePartialCancelNode(false);
-        }
-        break;
-    }
-}
-
-void Fighter::setHeartSwap(int givingPlayerEntryID, int givingPlayerEntryId, bool setStatus) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (givingPlayerEntryID != -1) {
-        int taskId = m_taskId;
-        Vec3f position = g_ftManager->getFighterCenterPos(givingPlayerEntryID, -1);
-        int heartId = itManager::getInstance()->createManaphyHeart(&position, taskId, taskId);
-        moduleAccesser->getWorkManageModule().setInt(heartId, 0x10000030);
-        moduleAccesser->getWorkManageModule().setInt(givingPlayerEntryID, 0x1000002f);
-        moduleAccesser->getStatusModule().changeStatusForce(0xf4, moduleAccesser);
-    } else if (moduleAccesser->getWorkManageModule().getInt(0x1000002f) != -1) {
-        moduleAccesser->getWorkManageModule().setInt(-1, 0x1000002f);
-        if (setStatus == true) {
-            int taskId = m_taskId;
-            Vec3f position = g_ftManager->getFighterCenterPos(givingPlayerEntryId, -1);
-            int heartId = itManager::getInstance()->createManaphyHeart(&position, taskId, taskId);
-            moduleAccesser->getWorkManageModule().setInt(heartId, 0x10000030);
-            if (moduleAccesser->getSituationModule().getKind() != 5) {
-                moduleAccesser->getStatusModule().changeStatusForce(0xf5, moduleAccesser);
-            }
-        }
-    }
-}
-
-void Fighter::setTeam(int team, int team2nd) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    moduleAccesser->getTeamModule().setTeam(team, false);
-    moduleAccesser->getTeamModule().set2nd(team2nd);
-    if (moduleAccesser->getItemManageModule().isHaveItem(0) == true) {
-        moduleAccesser->getItemManageModule().setHaveItemTeam(team, 0);
-    }
-}
-
-void Fighter::notifyEventChangeAdvUnit() {
-    ftOwner* owner = getOwner();
-    if (owner->getAdventureUnitKind() == 0) {
-        m_moduleAccesser->getCameraModule().setAdvPri(5, -1);
-    } else {
-        m_moduleAccesser->getCameraModule().setAdvPri(4, -1);
-    }
-}
-
-void Fighter::notifyEventCollisionReflectorSearch(soCollisionSearchModule* searchModule, soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser) {
-    if ((int)groupIndex == 1) {
-        unk138_1 = true;
-    }
-    soModuleAccesser* acc = m_moduleAccesser;
-    ftLogTransactor::notifyEventCollisionReflector(acc, getOwner());
-}
-
-bool Fighter::notifyEventCollisionReflectorCheck() {
-    if (unk138_1 == true) {
-        m_moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f67), false, false, 0);
-    } else if (unk138_2 == true) {
-        m_moduleAccesser->getCollisionReflectorModule().clearAll(1);
-        m_moduleAccesser->getWorkManageModule().setInt(1, 0x1000003a);
-    }
-    return false;
-}
-
-void Fighter::notifyEventCollisionReflector(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float, soModuleAccesser* moduleAccesser) {
-    if (groupIndex == 1) {
-        if (power >= m_moduleAccesser->getCollisionReflectorModule().getAttackLimit(groupIndex)) {
-            unk138_2 = true;
-            return;
-        } else {
-            unk138_1 = true;
-        }
-    }
-    soModuleAccesser* acc = m_moduleAccesser;
-    ftLogTransactor::notifyEventCollisionReflector(acc, getOwner());
-}
-
-bool Fighter::checkTransitionStatus(u32 status) {
-    if (g_ftCommonDataAccesser.getFtStatusData(getFtKind(), status)->unk4_18) {
-        bool isStopped = m_moduleAccesser->getStopModule().isStop();
-        if (isStopped == true) {
-            return false;
-        }
-    }
-    return true;
-}
-
-void Fighter::activateControllerLog(bool active) {
-    m_moduleAccesser->getControllerModule().setLogActive(active);
-}
-
-void Fighter::notifyVisibilityItem(BaseItem* item, int nodeIndex, bool isHoldAnim, bool isVisible) {
-    if (isHoldAnim != true) {
-        return;
-    }
-    setItemHoldAnim(item, nodeIndex, isVisible);
-}
-
-bool Fighter::notifyEventCaptureStatus(soModuleAccesser* moduleAccesser, int taskId, int unk2, int unk3) {
-    return captureModule(moduleAccesser).capture(taskId, unk2, unk3);
-}
-
-bool Fighter::onInhaled() {
-    m_moduleAccesser->getWorkManageModule().onFlag(0x12000036);
-    return true;
-}
-
-void Fighter::setLoupeDamage(bool enable) {
-    if (enable == true && g_ftManager->isGameStarted() == true) {
-        if (unk138_loupeDamage == false) {
-            unk138_loupeDamage = true;
-        }
-    } else if (unk138_loupeDamage == true) {
-        unk138_loupeDamage = false;
-    }
-}
-
-void Fighter::detachInstance() {
-    m_moduleAccesser->activate();
-    getPhysicsModule(m_moduleAccesser).unk1C();
-    m_moduleAccesser->getModelModule().destructInstance();
-}
-
-void Fighter::eatItem(soLinkTouchItemEventArgs* args) {
-    switch (args->m_item->soGetSubKind()) {
-    case Item_Spring:
-        return;
-    default:
-        touchItem(args);
-        break;
-    }
-}
-
-bool Fighter::notifyHaveItemPreCheck(BaseItem* item, int* haveIndex) {
-    if (*haveIndex == 2) {
-        if ((item->getParam(itValueAccesser::Work_Param_Int_Trait) & itParam::TRAIT_MASK_QUICK) == 0) {
-            *haveIndex = 0;
-        }
-    }
-    switch (item->soGetSubKind()) {
-    case Item_WarpStar:
-        *haveIndex = 1;
-        break;
-    }
-    return true;
-}
-
-void Fighter::detachItemHoldAnim(bool detachItem) {
-    m_moduleAccesser->getMotionModule().removePartialAnimChr(0);
-    m_moduleAccesser->getMotionModule().enablePartialCancelNode(false);
-    if (detachItem == true) {
-        m_moduleAccesser->getItemManageModule().setHaveItemHoldAnim(false, 0);
-    }
-}
-
-void Fighter::setLoupe(bool enable) {
-    if (enable == true && g_ftManager->isGameStarted() == true) {
-        if (unk138_loupe == false) {
-            m_outsideEventPresenter.notifyOutsideEventSetLoupe(1);
-            unk138_loupe = true;
-        }
-    } else if (unk138_loupe == true) {
-        m_outsideEventPresenter.notifyOutsideEventSetLoupe(0);
-        unk138_loupe = false;
-    }
-}
-
-void Fighter::setCursor(bool enable) {
-    if (enable == true && g_ftManager->isUnk6f10() == true) {
-        if (unk138_cursor == false) {
-            m_outsideEventPresenter.notifyOutsideEventSetCursor(1);
-            unk138_cursor = true;
-        }
-    } else if (unk138_cursor == true) {
-        m_outsideEventPresenter.notifyOutsideEventSetCursor(0);
-        unk138_cursor = false;
-    }
-}
-
-void Fighter::setNameCursor(bool enable) {
-    if (enable == true && g_ftManager->isUnk6f10() == true) {
-        if (unk138_nameCursor == false) {
-            m_outsideEventPresenter.notifyOutsideEventSetNameCursor(1);
-            unk138_nameCursor = true;
-        }
-    } else if (unk138_nameCursor == true) {
-        m_outsideEventPresenter.notifyOutsideEventSetNameCursor(0);
-        unk138_nameCursor = false;
-    }
-}
-
-void Fighter::notifyEventSetDamage(float damage) {
-    ftOwner* owner = getOwner();
-    m_moduleAccesser->getDamageModule().initDamage(damage);
-    if (owner->isSubOwner() == false) {
-        m_outsideEventPresenter.notifyOutsideEventSetDamage(0.0f, false, false);
-    }
-}
-
-// HYPOTHESIS: 0x12d is the node id whose world position becomes the rough position.
-void Fighter::updateRoughPos() {
-    int nodeId = m_moduleAccesser->getModelModule().getCorrectNodeId(0x12d);
-    soPostureModule& posture = m_moduleAccesser->getPostureModule();
-    Vec3f pos = m_moduleAccesser->getModelModule().getNodeGlobalPosition(nodeId, false);
-    posture.setPrevRoughPos(&pos);
-}
-
-void Fighter::notifyEventTurn(float lr, float prevLr, soModuleAccesser* moduleAccesser) {
-    moduleAccesser->getStatusModule().onChangeLr(moduleAccesser, lr, prevLr);
-    if (static_cast<soTurnModule*>(moduleAccesser->m_enumerationStart->m_turnModule)->isExtern() == true) {
-        Vec3f reflection(-1.0f, 0.0f, 0.0f);
-        moduleAccesser->getKineticModule().reflectSpeed(&reflection, soKineticEnergy::AttributeFlag(1));
-        ftKineticEnergyMotion& motion = dynamic_cast<ftKineticEnergyMotion&>(*moduleAccesser->getKineticModule().getEnergy(0));
-        if (prevLr != motion.m_facing) {
-            motion.m_prevMotionSpeed.m_x = -motion.m_prevMotionSpeed.m_x;
-            motion.m_facing = prevLr;
-        }
-    }
-}
-
-void Fighter::notifyEventBeat() {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (moduleAccesser->getItemManageModule().getHaveItemKind(0) == 0x1b) {
-        int count = moduleAccesser->getWorkManageModule().getInt(0x1000001b);
-        if (count > 0) {
-            int remain = count - soValueAccesser::getConstantInt(moduleAccesser, 0x5a73, 0);
-            if (remain < 0) {
-                remain = 0;
-            }
-            moduleAccesser->getWorkManageModule().setInt(remain, 0x1000001b);
-        }
-    }
-    if (moduleAccesser->getWorkManageModule().isFlag(0x12000028) == true) {
-        int frame = moduleAccesser->getSlowModule().getWholeFrame();
-        int decrement = soValueAccesser::getConstantInt(moduleAccesser, 0x5a81, 0);
-        moduleAccesser->getSlowModule().setWholeFrame(frame - decrement);
-    }
-}
-
-void Fighter::startFinal() {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    startFinalCommon();
-    moduleAccesser->getCameraModule().zoomOut();
-    float slowRate = soValueAccesser::getConstantFloat(moduleAccesser, 0xc29, 0);
-    int slowFrames = soValueAccesser::getConstantInt(moduleAccesser, 0x59e7, 0);
-    m_outsideEventPresenter.notifyOutsideEventFinalSlow(slowRate, slowFrames);
-    if (g_ftKindFlags[getFtKind()] & 4) {
-        moduleAccesser->getSoundModule().playSENo3d(static_cast<SndID>(0xdb), false);
-    }
-    moduleAccesser->getWorkManageModule().offFlag(0x12000008);
-    m_outsideEventPresenter.notifyOutsideEventStartFinal();
-    onStartFinal();
-}
-
-void Fighter::attachItemHoldAnim(int holdKind, u32 index) {
-    const ftData* data = g_ftCommonDataAccesser.getData(m_kind);
-    int motionKind;
-    switch (holdKind) {
-    case 0: motionKind = 7; break;
-    case 1: motionKind = 6; break;
-    case 2: motionKind = 8; break;
-    case 3: motionKind = 9; break;
-    }
-    int nodeSet = data->unk4C->itemHoldNodeSets[holdKind];
-    if (nodeSet != 0 && m_moduleAccesser->getMotionModule().isAnimResFile(motionKind) == true) {
-        m_moduleAccesser->getMotionModule().addPartialAnimChr(0, motionKind, nodeSet, false, 0.0f, 1.0f, false);
-        if (holdKind == 2) {
-            m_moduleAccesser->getMotionModule().enablePartialCancelNode(true);
-        }
-        m_moduleAccesser->getItemManageModule().setHaveItemHoldAnim(true, index);
-    }
-}
-
-void Fighter::warp(Vec3f* pos, float lr, u32 showEffect) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    moduleAccesser->getPostureModule().initPos(pos);
-    moduleAccesser->getPostureModule().setLr(lr);
-    moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
-    if (showEffect == 1) {
-        moduleAccesser->getEffectModule().req(static_cast<EfID>(0x104004e), 0x12e,
-            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
-            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
-    }
-}
-
-void Fighter::notifyEventChangeCollisionHit(int previousStatus, soModuleAccesser* moduleAccesser) {
-    int status = moduleAccesser->getCollisionHitModule().getTotalStatus(0);
-    if (status != previousStatus) {
-        int previousEffect = s_hitStatusEffects[previousStatus];
-        if (previousEffect >= 0) {
-            moduleAccesser->getEffectModule().removeCommon(previousEffect);
-        }
-    }
-    if (status == 0) {
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000035) == true) {
-            moduleAccesser->getCollisionReflectorModule().setStatusAll(2, 1);
-        }
-    } else {
-        int effect = s_hitStatusEffects[status];
-        if (effect >= 0) {
-            moduleAccesser->getEffectModule().reqCommon(effect, 0.0f);
-        }
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000035) == true) {
-            moduleAccesser->getCollisionReflectorModule().clearAll(1);
-        }
-    }
-}
-
-void Fighter::notifyEventAddDamage(soDamage* damage, soModuleAccesser* moduleAccesser) {
-    m_outsideEventPresenter.addDamage(damage, getOwner(), moduleAccesser);
-    if (damage->m_damageAdd_ > 0.0f && unk139_0 == true) {
-        moduleAccesser->getControllerModule().setRumble(4, 0, false, -1);
-    }
-    moduleAccesser->getCameraModule().setDamage(static_cast<unsigned short>(damage->m_damage), 0);
-    bool knockedOut;
-    if (static_cast<bool>(g_ftManager->m_isStamina) == true &&
-        getOwner()->getHitPoint() < 1.0f &&
-        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == false) {
-        knockedOut = true;
-    } else {
-        knockedOut = false;
-    }
-    if (knockedOut == true) {
-        toKnockOut();
-    }
-}
-
-void Fighter::notifyShootBulletItem(BaseItem* item) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    switch (moduleAccesser->getItemManageModule().getHaveItemKind(0)) {
-    case 0xd:
-    case 0x3a:
-        if (static_cast<int>(moduleAccesser->getItemManageModule().getShootItemBullet(0)) > 0) {
-            getOwner()->addLogInt(1, 0x1d, 0);
-        }
-        break;
-    case 0x2c:
-        if (static_cast<int>(moduleAccesser->getItemManageModule().getShootItemBullet(0)) > 0) {
-            getOwner()->addLogInt(1, 0x1d, 0);
-            moduleAccesser->getEffectModule().req(static_cast<EfID>(0xd), 0,
-                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
-                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
-        }
-        break;
-    }
-    item->updateLogAttackInfo();
-}
-
-void Fighter::notifyEjectAttachItem(BaseItem* item, u32 index, bool silent) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    bool playSound = false;
-    switch (item->soGetSubKind()) {
-    case 0x2f:
-        moduleAccesser->getControllerModule().endClatter(1);
-        moduleAccesser->getWorkManageModule().offFlag(0x12000009);
-        break;
-    case 1:
-        moduleAccesser->getCollisionReflectorModule().clearAll(1);
-        playSound = true;
-        moduleAccesser->getWorkManageModule().offFlag(0x12000035);
-        onHitReflector(moduleAccesser, false);
-        break;
-    case 0x32:
-        moduleAccesser->getWorkManageModule().offFlag(0x1200000f);
-        playSound = true;
-        break;
-    case 0x44:
-        moduleAccesser->getParamCustomizeModule().removeCustomize(2);
-        moduleAccesser->getWorkManageModule().offFlag(0x12000013);
-        playSound = true;
-        break;
-    }
-    if (!silent && playSound == true) {
-        moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
-    }
-}
-
-void Fighter::notifyEventPikminFinalAttack(float damage, int attackerTaskId) {
-    if (static_cast<u32>(attackerTaskId) == m_taskId ||
-        m_moduleAccesser->getCameraModule().isClipIn(true) == true ||
-        m_moduleAccesser->getCollisionHitModule().getWhole(0) != 0 ||
-        m_moduleAccesser->getCollisionHitModule().getGlobal(0) != 0 ||
-        m_moduleAccesser->getSituationModule().getKind() == 5 ||
-        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
-        return;
-    }
-    Fighter* attacker = g_ftManager->getFighter(g_ftManager->m_finalEntryId, -1);
-    if (attacker != 0) {
-        soTeamModule& team = m_moduleAccesser->getTeamModule();
-        int attackerTeam = soExternalValueAccesser::getTeamNo(attacker);
-        int teamNo = team.getTeam()->getNo();
-        if (teamNo == attackerTeam) {
-            return;
-        }
-    }
-    m_moduleAccesser->getDamageModule().addDamage(damage, 0);
-    int entryId = g_ftManager->m_finalEntryId;
-    if (g_ftManager->isValidEntryId(entryId)) {
-        Fighter* fighter = g_ftManager->getFighter(entryId, -1);
-        if (fighter != 0) {
-            g_soLogEventPresenter.notifyLogEventCollisionHit(damage, fighter->m_taskId, m_taskId, 0);
-        }
-    }
-}
-
-bool Fighter::isHeartSwapEnableCondition() const {
-    if (m_moduleAccesser->getWorkManageModule().isFlag(0x12000007) == true ||
-        g_ftCommonDataAccesser.getFtStatusData(const_cast<Fighter*>(this)->getFtKind(), m_moduleAccesser->getStatusModule().getStatusKind())->unk4_0 != 0 ||
-        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
-        return false;
-    }
-    return true;
-}
-
-bool Fighter::isTreadPassive() const {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    switch (moduleAccesser->getSituationModule().getKind()) {
-    case 0:
-    case 1:
-    case 2: {
-        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
-        if (g_ftCommonDataAccesser.getFtStatusData(const_cast<Fighter*>(this)->getFtKind(), statusKind)->unk0_1 == 2) {
-            return false;
-        }
-        return moduleAccesser->getCollisionHitModule().getTotalStatus(0) == 0;
-    }
-    default:
-        return false;
-    }
-}
-
-static inline float square(float v) {
-    return v * v;
-}
-bool Fighter::isEnableWarp() const {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (captureModule(moduleAccesser).isCapture() == true ||
-        moduleAccesser->getSituationModule().getKind() == 5) {
-        return false;
-    }
-    if (!moduleAccesser->getWorkManageModule().isFlag(0x12000034)) {
-        float limit = soValueAccesser::getConstantFloat(moduleAccesser, 0xce2, 0);
-        if (moduleAccesser->getKineticModule().getEnergy(4)->getSpeed().lengthSq() > square(limit)) {
-            return false;
-        }
-    }
-    int statusKind = moduleAccesser->getStatusModule().getStatusKind();
-    return g_ftCommonDataAccesser.getFtStatusData(const_cast<Fighter*>(this)->getFtKind(), statusKind)->unk0_30 == 0;
-}
-
-bool Fighter::setMetal(bool setStatus, float health, int frames) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (setStatus == true) {
-        int duration = frames;
-        if (frames == -1) {
-            moduleAccesser->getControllerModule().setRumble(0xd, 0, false, -1);
-            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7d, 0);
-        }
-        moduleAccesser->getWorkManageModule().setInt(duration, 0x10000025);
-        float power = health;
-        if (-1.0f == health) {
-            power = soValueAccesser::getConstantFloat(moduleAccesser, 0xd9d, 0);
-        }
-        moduleAccesser->getWorkManageModule().setFloat(power, 0x1100000c);
-        moduleAccesser->getParamCustomizeModule().addCustomize(3);
-        moduleAccesser->getModelModule().switchEnvMap(true);
-        moduleAccesser->getWorkManageModule().onFlag(0x12000012);
-    } else if (moduleAccesser->getWorkManageModule().isFlag(0x12000012) == true) {
-        moduleAccesser->getParamCustomizeModule().removeCustomize(3);
-        moduleAccesser->getModelModule().switchEnvMap(false);
-        moduleAccesser->getWorkManageModule().offFlag(0x12000012);
-    }
-    onSetMetal(setStatus, health, frames);
-    return true;
-}
-
-void Fighter::setSuperStar(bool setStatus, int duration, bool checkStatus) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (checkStatus == true) {
-        if (g_ftCommonDataAccesser.getFtStatusData(getFtKind(), moduleAccesser->getStatusModule().getStatusKind())->unk4_2 != 0) {
-            return;
-        }
-    }
-    if (setStatus == true) {
-        int frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a77, 0);
-        if (duration == -1) {
-            duration = frames;
-            moduleAccesser->getControllerModule().setRumble(0x12, 0, false, -1);
-        }
-        moduleAccesser->getWorkManageModule().setInt(duration, 0x1000001e);
-        moduleAccesser->getCollisionHitModule().setInvincibleFrameGlobal(duration, true, 0);
-        moduleAccesser->getEffectModule().removeTime(0x55);
-        moduleAccesser->getEffectModule().reqTimeFollow(
-            static_cast<EfID>(0x55), 0, duration,
-            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f),
-            soValueAccesser::getConstantFloat(moduleAccesser, 0xbe9, 0), 0);
-        moduleAccesser->getEffectModule().removeCommon(0x17);
-        moduleAccesser->getEffectModule().reqCommon(0x17, static_cast<float>(duration));
-        if (moduleAccesser->getWorkManageModule().getInt(0x1000001f) == -1) {
-            int handle = moduleAccesser->getSoundModule().playSENo3d(static_cast<SndID>(0x2074), true);
-            moduleAccesser->getWorkManageModule().setInt(handle, 0x1000001f);
-        }
-        moduleAccesser->getWorkManageModule().onFlag(0x1200000e);
-    } else if (moduleAccesser->getWorkManageModule().isFlag(0x1200000e) == true) {
-        int handle = moduleAccesser->getWorkManageModule().getInt(0x1000001f);
-        if (handle != -1) {
-            moduleAccesser->getSoundModule().stopSEHandle(handle, 0);
-            moduleAccesser->getWorkManageModule().setInt(-1, 0x1000001f);
-        }
-        moduleAccesser->getEffectModule().removeTime(0x55);
-        moduleAccesser->getEffectModule().removeCommon(0x17);
-        moduleAccesser->getWorkManageModule().offFlag(0x1200000e);
-    }
-}
-
-void Fighter::setCurry(bool setStatus, int duration) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (setStatus == true) {
-        bool knockedOut;
-        if (static_cast<bool>(g_ftManager->m_isStamina) == true &&
-            getOwner()->getHitPoint() < 1.0f &&
-            m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == false) {
-            knockedOut = true;
-        } else {
-            knockedOut = false;
-        }
-        if (knockedOut == true) {
-            return;
-        }
-        if (duration == -1) {
-            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a6c, 0);
-        }
-        moduleAccesser->getWorkManageModule().setInt(duration, 0x10000019);
-        if (!moduleAccesser->getWorkManageModule().isFlag(0x1200000a)) {
-            float angle = soValueAccesser::getConstantFloat(moduleAccesser, 0xd8b, 0);
-            moduleAccesser->getWorkManageModule().setFloat(angle, 0x11000007);
-            float angleSpeed = soValueAccesser::getConstantFloat(moduleAccesser, 0xd8c, 0);
-            moduleAccesser->getWorkManageModule().setFloat(angleSpeed, 0x11000008);
-            moduleAccesser->getWorkManageModule().setInt(0, 0x1000001a);
-            if (!getOwner()->getCurry()) {
-                moduleAccesser->getEffectModule().removeAll(8);
-                moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x53), 8);
-            }
-            if (moduleAccesser->getWorkManageModule().getInt(0x1000002e) == -1) {
-                int handle = moduleAccesser->getSoundModule().playSENo3d(static_cast<SndID>(0x1f4d), true);
-                moduleAccesser->getWorkManageModule().setInt(handle, 0x1000002e);
-            }
-            moduleAccesser->getWorkManageModule().onFlag(0x1200000a);
-        }
-    } else if (moduleAccesser->getWorkManageModule().isFlag(0x1200000a) == true) {
-        moduleAccesser->getEffectModule().removeAll(8);
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true) {
-            moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x48), 8);
-        }
-        int handle = moduleAccesser->getWorkManageModule().getInt(0x1000002e);
-        if (handle != -1) {
-            moduleAccesser->getSoundModule().stopSEHandle(handle, 0);
-            moduleAccesser->getWorkManageModule().setInt(-1, 0x1000002e);
-        }
-        moduleAccesser->getWorkManageModule().offFlag(0x1200000a);
-    }
-}
-
-void Fighter::notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) {
-    gfTask* task = gfTaskScheduler::getInstance()->getTaskById(static_cast<gfTask::Category>(collisionLog->m_taskCategory), collisionLog->m_taskId);
-    soCollisionAttackData* attackData = moduleAccesser->getCollisionAttackModule().getData(collisionLog->m_damageIndex, collisionLog->m_isAbsolute);
-    int hitStop = soDamageUtilActor::calcHitStopFrame(moduleAccesser, power, 1.0f, 1.0f, attackData, 0);
-    switch (collisionLog->m_kind) {
-    case 1:
-        if (task != NULL) {
-            soCollisionHitModule* hitModule = soExternalValueAccesser::getCollisionHitModule(&dynamic_cast<StageObject&>(*task));
-            if (hitModule->isReactionFrame() == true) {
-                hitStop = hitModule->getReactionFrame();
-            }
-        }
-        break;
-    case 2:
-        if (task != NULL) {
-            soCollisionShieldModule* shieldModule = soExternalValueAccesser::getCollisionShieldModule(&dynamic_cast<StageObject&>(*task));
-            if (shieldModule->isTurn(collisionLog->_35) == true) {
-                unk138_0 = true;
-            } else {
-                unk130 = power;
-                unk134 = moduleAccesser->getCollisionAttackModule().getPosX() < shieldModule->getPosX(collisionLog->_35) ? 1.0f : -1.0f;
-            }
-        }
-        break;
-    case 0:
-        if (moduleAccesser->getSituationModule().getKind() == 0 && task != NULL) {
-            if (!moduleAccesser->getCollisionAttackModule().checkRebound(moduleAccesser, &dynamic_cast<StageObject&>(*task), collisionLog, power, &unk128, &unk12C)) {
-                return;
-            }
-            hitStop = soDamageUtilActor::calcHitStopFrame(moduleAccesser, unk128, 1.0f, 1.0f, attackData, 0);
-        }
-        break;
-    }
-    if (unk114 < power) {
-        unk114 = power;
-    }
-    if (unk118 < hitStop) {
-        unk118 = hitStop;
-    }
-    notifyEventCollisionAttackFighter(power, collisionLog, moduleAccesser);
-    moduleAccesser->getStatusModule().checkAttack(moduleAccesser, collisionLog, power);
-}
-
-void Fighter::notifyHaveItem(itParam::SizeKind sizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool silent) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    int subKind = item->soGetSubKind();
-    int trait = item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bce));
-    if (!silent) {
-        moduleAccesser->getEffectModule().req(
-            static_cast<EfID>(0x35), nodeIndex,
-            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
-            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
-        if (!(trait & 0x2000)) {
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fad), false, false, 0);
-        }
-    }
-    setItemHoldAnim(item, index, true);
-    switch (subKind) {
-    case 0xd:
-        moduleAccesser->getWorkManageModule().onFlag(0x1200002d);
-        switch (moduleAccesser->getSituationModule().getKind()) {
-        case 0:
-            moduleAccesser->getStatusModule().changeStatusRequest(0xa4, moduleAccesser);
-            break;
-        default:
-            moduleAccesser->getStatusModule().changeStatusRequest(0xad, moduleAccesser);
-            break;
-        }
-        break;
-    case 0x45: {
-        moduleAccesser->getLinkModule().link(3, item->m_taskId);
-        int targetNode = item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bcd));
-        moduleAccesser->getLinkModule().setModelConstraintPosOrt(3, 0, targetNode, 3, true);
-        moduleAccesser->getStatusModule().changeStatusRequest(0xdc, moduleAccesser);
-        item->updateLogAttackInfo();
-        break;
-    }
-    case 0x15: {
-        Vec3f pos = moduleAccesser->getPostureModule().getPos();
-        moduleAccesser->getItemManageModule().warpItem(&pos, index);
-        moduleAccesser->getLinkModule().link(3, item->m_taskId);
-        int targetNode = item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bcd));
-        moduleAccesser->getLinkModule().setModelConstraintPosOrt(3, 0, targetNode, 3, true);
-        moduleAccesser->getStatusModule().changeStatusRequest(0xde, moduleAccesser);
-        break;
-    }
-    case 0x1b:
-    case 0x1d:
-        setHammer(true, subKind == 0x1b);
-        break;
-    case 0:
-        moduleAccesser->getWorkManageModule().onFlag(0x1200002b);
-        break;
-    }
-    int playerNo = g_ftManager->getPlayerNo(m_entryId);
-    if (!(item->m_2260 & (1 << playerNo)) && !(trait & 0x200000)) {
-        getOwner()->addLogInt(1, 0x1e, 0);
-        item->setHavedLog(playerNo, true);
-    }
 }
 
 void Fighter::processFixPosition() {
@@ -2643,6 +1921,63 @@ void Fighter::processFixPosition() {
     }
 }
 
+// After the hit collisions of a frame. Counts the frames of fast falling, lets a fighter that sinks below a water
+// surface start to swim (or drown from the air), and switches the no-reaction mode on while the camera has no view of it.
+void Fighter::processHit() {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    StageObject::processHit();
+    if (soSlow::getInstance()->isAdjust() == true) {
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000000) == true) {
+            moduleAccesser->getWorkManageModule().offFlag(0x12000000);
+            onDeadEnd();
+        } else {
+            Vec2f speed = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(-1));
+            if (speed.m_y <= -soValueAccesser::getConstantFloat(moduleAccesser, 0xbd0, 0)) {
+                moduleAccesser->getWorkManageModule().incInt(0x1000000d);
+            } else {
+                moduleAccesser->getWorkManageModule().setInt(0, 0x1000000d);
+            }
+            if (moduleAccesser->getAreaModule().getEnviromentElementChecker()->isWater() == true &&
+                moduleAccesser->getSituationModule().getKind() != 3 &&
+                moduleAccesser->getWorkManageModule().getInt(0x10000027) <= 0 &&
+                !moduleAccesser->getWorkManageModule().isFlag(0x1200000b) &&
+                !moduleAccesser->getWorkManageModule().isFlag(0x1200002f) &&
+                !moduleAccesser->getWorkManageModule().isFlag(0x12000031) &&
+                !captureModule(moduleAccesser).isCapture()) {
+                const Vec3f& pos = moduleAccesser->getPostureModule().getPos();
+                float surfaceY = moduleAccesser->getAreaModule().getEnviromentElementChecker()->getWaterSurfaceY();
+                float height = soValueAccesser::getConstantFloat(moduleAccesser, 0xbe4, 0) * moduleAccesser->getPostureModule().getScale();
+                if (moduleAccesser->getSituationModule().getKind() == 0) {
+                    if (surfaceY >= pos.m_y + height) {
+                        moduleAccesser->getStatusModule().changeStatusRequest(0xb6, moduleAccesser);
+                    }
+                } else if (speed.m_y < 0.0f) {
+                    m_moduleAccesser->getStatusModule().changeStatusRequest(0xb3, m_moduleAccesser);
+                }
+            }
+        }
+        switch (g_ftManager->m_finalStatus) {
+        case 0:
+            if (!m_moduleAccesser->getCameraModule().isClipIn(true)) {
+                moduleAccesser->getDamageModule().setNoReactionMode(1);
+                moduleAccesser->getWorkManageModule().onFlag(0x12000010);
+            } else {
+                moduleAccesser->getDamageModule().setNoReactionMode(0);
+                moduleAccesser->getWorkManageModule().offFlag(0x12000010);
+            }
+            break;
+        case -1:
+            if (moduleAccesser->getWorkManageModule().isFlag(0x12000010) == true) {
+                moduleAccesser->getWorkManageModule().offFlag(0x12000010);
+                moduleAccesser->getDamageModule().setNoReactionMode(0);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+}
+
 void Fighter::processFixCamera() {
     soModuleAccesser* moduleAccesser = m_moduleAccesser;
     StageObject::processFixCamera();
@@ -2708,6 +2043,22 @@ void Fighter::processFixCamera() {
     }
 }
 
+void Fighter::processEnd() {
+    StageObject::processEnd();
+}
+
+ftOwner* Fighter::getOwner() {
+    return g_ftManager->getOwner(m_entryId);
+}
+
+Input* Fighter::getInput() {
+    return static_cast<Input*>(g_ftManager->getInput(m_entryId));
+}
+
+Fighter* Fighter::getPartner() {
+    return NULL;
+}
+
 int Fighter::checkDead() {
     soModuleAccesser* moduleAccesser = getModuleAccesser();
     int deadReason = -1;
@@ -2762,157 +2113,130 @@ int Fighter::checkDead() {
     return deadReason;
 }
 
-Fighter::Fighter(s32 entryId, ftKind kind, Heaps::HeapType instHeap, soModuleAccesser* acc)
-    : StageObject(static_cast<ftInfo*>(&g_ftInfo)->getNamePtr(kind), 10, 6, 3, false, acc),
-      soStatusEventObserver(-1, -1),
-      soSituationEventObserver(-1, -1),
-      soCollisionAttackEventObserver(-1, -1),
-      soCollisionHitEventObserver(-1, -1),
-      soCollisionShieldEventObserver(-1, -1),
-      soCollisionReflectorEventObserver(-1, -1),
-      soCollisionAbsorberEventObserver(-1, -1),
-      soCollisionSearchEventObserver(-1, -1),
-      soCaptureEventObserver(-1, -1),
-      soItemManageEventObserver(-1, -1),
-      soMotionEventObserver(-1, -1),
-      soDamageEventObserver(-1, -1),
-      ftEntryEventObserver(g_ftManager->getEntryEventManageId(entryId), -1),
-      soTurnEventObserver(-1, -1),
-      m_entryId(entryId),
-      m_kind(kind),
-      unk138_loupe(0),
-      unk138_loupeDamage(0),
-      unk138_cursor(0),
-      unk138_nameCursor(0),
-      unk138_7(0),
-      unk139_0(1),
-      unk139_1(0),
-      m_outsideEventPresenter(-1, entryId) { }
-
-Fighter::~Fighter() { }
-
-void Fighter::startScaling(ScalingKind kind, ScalingType type) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (moduleAccesser->getWorkManageModule().isFlag(0x12000021) == true ||
-        moduleAccesser->getWorkManageModule().isFlag(0x12000032) == true ||
-        moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
-        return;
+// The fighter dies for the given reason. Ends every timed state (metal, flower, curry, hammer, star, slow, size),
+// tells the linked objects, and changes to the dead status; the audience reacts to how far the fighter had fallen.
+void Fighter::toDead(Dead::Reason deadReason) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    int statusKind = moduleAccesser->getStatusModule().getStatusKind();
+    const ftStatusFlagData* statusData = g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind);
+    float fallHeight = moduleAccesser->getWorkManageModule().getFloat(0x1100000e);
+    bool isFallSpecial = moduleAccesser->getWorkManageModule().isFlag(0x22000011);
+    setMetal(getOwner()->getMetal(), -1.0f, -1);
+    setFlower(false, 0.0f, 0.0f, false, false);
+    setCurry(false, -1);
+    setHammer(false, 0);
+    setSuperStar(false, -1, false);
+    if (unk138_7 == true) {
+        unk138_7 = false;
+        m_moduleAccesser->getCameraModule().zoomOut();
     }
-    int status = moduleAccesser->getWorkManageModule().getInt(0x10000023);
-    int curKind = moduleAccesser->getWorkManageModule().getInt(0x10000024);
-    if (kind == 2 || curKind != kind) {
-        switch (type) {
-        case 0:
-            if (curKind != kind) {
-                resetScalingCore(m_moduleAccesser);
-            }
-            moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
-            moduleAccesser->getWorkManageModule().setInt(4, 0x10000023);
-            moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
-            break;
-        case 1:
-            if (curKind != kind) {
-                resetScalingCore(m_moduleAccesser);
-            }
-            moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
-            moduleAccesser->getWorkManageModule().setInt(6, 0x10000023);
-            moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
-            break;
-        }
-    } else {
-        switch (type) {
-        case 0:
-            if (status < 3) {
-                if (curKind != kind) {
-                    resetScalingCore(m_moduleAccesser);
-                }
-                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
-                moduleAccesser->getWorkManageModule().setInt(4, 0x10000023);
-                moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
-            } else if (status > 4) {
-                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
-                moduleAccesser->getWorkManageModule().setInt(1, 0x10000023);
-                moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
-            } else {
-                if (kind == 1) {
-                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a79, 0);
-                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000021);
-                } else {
-                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7b, 0);
-                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000022);
-                }
-            }
-            break;
-        case 1:
-            if (status < 3) {
-                if (curKind != kind) {
-                    resetScalingCore(m_moduleAccesser);
-                }
-                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
-                moduleAccesser->getWorkManageModule().setInt(6, 0x10000023);
-                moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
-            } else if (status < 5) {
-                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
-                moduleAccesser->getWorkManageModule().setInt(2, 0x10000023);
-                moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
-            } else {
-                if (kind == 1) {
-                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a79, 0);
-                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000021);
-                } else {
-                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7b, 0);
-                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000022);
-                }
-            }
-            break;
-        }
+    setSlow(false, 1, 0, false);
+    endSlowWhole(getModuleAccesser());
+    resetScalingCore(getModuleAccesser());
+    switch (deadReason) {
+    case 0:
+    case 1:
+    case 2:
+    case 3:
+        moduleAccesser->getWorkManageModule().onFlag(0x12000017);
+        break;
+    default:
+        moduleAccesser->getWorkManageModule().offFlag(0x12000017);
+        break;
     }
+    moduleAccesser->getWorkManageModule().setInt(deadReason, 0x10000028);
+    moduleAccesser->getWorkManageModule().offFlag(0x12000036);
+    ftLinkDeadEventArgs args(deadReason);
+    moduleAccesser->getLinkModule().sendEventNodes(-1, args, 0);
+    if (m_moduleAccesser->getStatusModule().getStatusKind() == 0xbc) {
+        getOwner()->addLogInt(1, 0x17, 0);
+    }
+    moduleAccesser->getStatusModule().changeStatusRequest(0xbd, moduleAccesser);
+    g_ftAudienceManager->m_audience->reqHandclapDead(fallHeight, statusData->noTread && !isFallSpecial);
 }
 
-void Fighter::notifyThrowItem(BaseItem* item, u32 nodeIndex, bool* isDrop) {
+void Fighter::onDeadEnd() {
     soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (moduleAccesser->getMotionModule().getKind() == 0xfe) {
-        if (item->soGetSubKind() == 0x48) {
-            *isDrop = true;
+    if ((g_ftKindFlags[getFtKind()] & 1) || moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true) {
+        endFinal(true, false, false);
+    }
+    if (!getOwner()->isSubOwner()) {
+        soDamageAttackerInfo info;
+        moduleAccesser->getDamageModule().getAttackerInfo(&info);
+        if (!g_ftManager->m_isStamina || !m_moduleAccesser->getWorkManageModule().isFlag(0x12000018)) {
+            if (info.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(info.m_indirectEntryId) == true) {
+                g_ftAudienceManager->m_audience->checkCheerDefeat(info.m_indirectEntryId);
+                g_ftManager->setBeat(m_entryId, info.m_indirectEntryId);
+            } else {
+                g_ftManager->setSuicide(m_entryId);
+            }
+            int entryId;
+            ftManager* manager;
+            soWorkManageModule* work;
+            work = moduleAccesser->m_enumerationStart->m_workManageModule;
+            entryId = m_entryId;
+            manager = g_ftManager;
+            manager->setDead(entryId, work->getInt(0x10000028), work->getInt(0x1000002a));
+        }
+        soWorkManageModule* work = moduleAccesser->m_enumerationStart->m_workManageModule;
+        int attackerEntryId = info.m_indirectEntryId;
+        int entryId = m_entryId;
+        g_soLogEventPresenter.notifyLogEventDead(entryId, attackerEntryId, work->getInt(0x10000028), work->getInt(0x10000029));
+    }
+    moduleAccesser->getControllerModule().stopRumble(true);
+}
+
+void Fighter::toKnockOut(soDamageAttackerInfo* attackerInfo) {
+    m_moduleAccesser->getDamageModule().restoreAttackerInfo(attackerInfo);
+    toKnockOut();
+}
+
+// The fighter is knocked out by damage (stamina mode). Outside a heart swap and before the end of the game this requests
+// the flash and the slow motion, credits the attacker and reports the death; then the fighter goes into its down status.
+void Fighter::toKnockOut() {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (!getOwner()->isSubOwner()) {
+        if (g_ftManager->isProcessHeartSwap(m_entryId) == true) {
+            soDamageAttackerInfo attackerInfo;
+            moduleAccesser->getDamageModule().getAttackerInfo(&attackerInfo);
+            g_ftManager->toKnockOutHeartSwapOpposite(m_entryId, &attackerInfo);
             return;
         }
-        moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
-    } else {
-        if (item->getParam(static_cast<itValueAccesser::ParamInt>(0x5b69)) == 0) {
-            if (item->soGetSubKind() == 0x48) {
-                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x70), false, false, 0);
+        moduleAccesser->getEffectModule().reqCommon(0x28, 0.0f);
+        soSoundModule::SoundIdData* soundIds = moduleAccesser->getSoundModule().getSoundIdData();
+        moduleAccesser->getSoundModule().playSE(soundIds->soundIdLists[3].sndIDs[2], true, true, 0);
+        if (!g_ftManager->m_isGameSet) {
+            moduleAccesser->getEffectModule().reqScreen(7);
+            moduleAccesser->getSlowModule().setWhole(soValueAccesser::getConstantInt(moduleAccesser, 0x5a4e, 0),
+                soValueAccesser::getConstantInt(moduleAccesser, 0x5a4f, 0));
+            soDamageAttackerInfo attackerInfo;
+            moduleAccesser->getDamageModule().getAttackerInfo(&attackerInfo);
+            if (attackerInfo.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(attackerInfo.m_indirectEntryId) == true) {
+                g_ftAudienceManager->m_audience->checkCheerDefeat(attackerInfo.m_indirectEntryId);
+                g_ftManager->setBeat(m_entryId, attackerInfo.m_indirectEntryId);
             } else {
-                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fb0), false, false, 0);
+                g_ftManager->setSuicide(m_entryId);
             }
-            if (!moduleAccesser->getWorkManageModule().isFlag(0x1200002a)) {
-                moduleAccesser->getControllerModule().setRumble(0x1b, 0, false, -1);
-            } else {
-                moduleAccesser->getControllerModule().setRumble(0x1c, 0, false, -1);
-            }
-        } else {
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fb0), false, false, 0);
-            if (!moduleAccesser->getWorkManageModule().isFlag(0x1200002a)) {
-                moduleAccesser->getControllerModule().setRumble(0x1d, 0, false, -1);
-            } else {
-                moduleAccesser->getControllerModule().setRumble(0x1e, 0, false, -1);
-            }
-        }
-        int idx = moduleAccesser->getMotionModule().getKind() - 0xff;
-        ftDataCommon::ThrowEffectTable* table = g_ftCommonData.dataCommon->throwEffectTable;
-        if (idx >= 0 && idx < table->count) {
-            moduleAccesser->getEffectModule().req(
-                table->entries[idx].ef1, 0,
-                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, table->entries[idx].yRot, 0.0f), 1.0f,
-                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
-            if (table->entries[idx].ef2 != 0) {
-                moduleAccesser->getEffectModule().req(
-                    table->entries[idx].ef2, nodeIndex,
-                    &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
-                    &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
-            }
+            g_ftManager->setDead(m_entryId, 5, -1);
+            m_outsideEventPresenter.notifyOutsideEventKnockout();
         }
     }
-    item->updateLogAttackInfo();
+    setCurry(false, -1);
+    moduleAccesser->getCollisionHitModule().setCheckCatch(false, 0);
+    moduleAccesser->getWorkManageModule().onFlag(0x12000018);
+    getModuleAccesser()->getControllerModule().setOff(true);
+    int statusKind = moduleAccesser->getSituationModule().getKind() == 0 ? 0x4b : 0x49;
+    moduleAccesser->getStatusModule().changeStatusRequest(statusKind, moduleAccesser);
+}
+
+bool Fighter::checkTransitionStatus(u32 status) {
+    if (g_ftCommonDataAccesser.getFtStatusData(getFtKind(), status)->unk4_18) {
+        bool isStopped = m_moduleAccesser->getStopModule().isStop();
+        if (isStopped == true) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser) {
@@ -3024,1260 +2348,6 @@ void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, const 
     }
 }
 
-bool Fighter::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) {
-    s8 group = acmd->getGroup();
-    if (!isObserv(group)) {
-        return false;
-    }
-    if (acmd->getType() <= 4 || acmd->getType() >= 0x2c) {
-        return StageObject::notifyEventAnimCmd(acmd, moduleAccesser, unk3);
-    }
-    switch (acmd->getType()) {
-    case 0x9: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1) {
-            return true;
-        }
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        u8 cliffCheck = arg.getIntData();
-        if (cliffCheck != 0) {
-            moduleAccesser->getStatusModule().enableTransitionTermGroup(0xa);
-        } else {
-            moduleAccesser->getStatusModule().unableTransitionTermGroup(0xa);
-        }
-        moduleAccesser->getGroundModule().setCliffCheck(static_cast<soGroundShapeImpl::CliffCheckKind>(cliffCheck), 0);
-        return true;
-    }
-    case 0xb: {
-        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
-        moduleAccesser->getSoundModule().playSE(lists[2].sndIDs[randi(lists[2].numSndIDs)], true, false, 0);
-        return true;
-    }
-    case 0x1d: {
-        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
-        moduleAccesser->getSoundModule().playSE(lists[4].sndIDs[randi(lists[4].numSndIDs)], true, false, 0);
-        return true;
-    }
-    case 0x1e: {
-        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
-        moduleAccesser->getSoundModule().playSE(lists[5].sndIDs[randi(lists[5].numSndIDs)], true, false, 0);
-        return true;
-    }
-    case 0x18: {
-        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
-        if (lists[0].sndIDs != 0) {
-            moduleAccesser->getSoundModule().playSE(lists[0].sndIDs[randi(lists[0].numSndIDs)], true, false, 0);
-        }
-        return true;
-    }
-    case 0x19: {
-        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
-        if (lists[1].sndIDs != 0) {
-            moduleAccesser->getSoundModule().playSE(lists[1].sndIDs[randi(lists[1].numSndIDs)], true, false, 0);
-        }
-        return true;
-    }
-    case 0x1f:
-        playEatSE();
-        return true;
-    case 0x20: {
-        if (acmd->getArgNum() < 2) {
-            return true;
-        }
-        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
-        int value = acGetCmdArg(args, 0).getIntData();
-        acShiftCmdArg(args);
-        int index = acGetCmdArg(args, 0).getIntData();
-        getOwner()->addLogInt(value, index, 0);
-        return true;
-    }
-    case 0x21: {
-        if (acmd->getArgNum() < 2) {
-            return true;
-        }
-        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
-        float value = acGetCmdArg(args, 0).getFloatData();
-        acShiftCmdArg(args);
-        int index = acGetCmdArg(args, 0).getIntData();
-        getOwner()->addLogFloat(value, index, 0);
-        return true;
-    }
-    case 0x5:
-        return true;
-    case 0x6:
-        startFinal();
-        return true;
-    case 0x7: {
-        bool isEnd = true;
-        acCmdArg arg;
-        if (acmd->getArg(&arg, 0) == true) {
-            isEnd = arg.getBoolData();
-        }
-        endFinal(isEnd, true, false);
-        return true;
-    }
-    case 0x8:
-        g_ftManager->removeDragoonAll(m_entryId);
-        return true;
-    case 0x1a: {
-        if (acmd->getArgNum() < 2) {
-            return true;
-        }
-        acCmdArg arg;
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        if (moduleAccesser->getItemManageModule().isHaveItem(0) == true) {
-            if (moduleAccesser->getItemManageModule().getShootItemBullet(0) == 0) {
-                acCmdArg emptyArg;
-                if (!acmd->getArg(&emptyArg, 1)) {
-                    return true;
-                }
-                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(emptyArg.getIntData()), false, false, 0);
-            } else {
-                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(arg.getIntData()), false, false, 0);
-            }
-        }
-        return true;
-    }
-    case 0xc: {
-        float slowRate = soValueAccesser::getConstantFloat(moduleAccesser, 0xc29, 0);
-        int slowFrames = soValueAccesser::getConstantInt(moduleAccesser, 0x59e7, 0);
-        m_outsideEventPresenter.notifyOutsideEventFinalSlow(slowRate, slowFrames);
-        return true;
-    }
-    case 0xd:
-        m_outsideEventPresenter.notifyOutsideEventFinalSlowCancel();
-        return true;
-    case 0xe:
-        m_outsideEventPresenter.notifyOutsideEventFinalStop();
-        return true;
-    case 0xf:
-        m_outsideEventPresenter.notifyOutsideEventFinalStopCancel();
-        return true;
-    case 0x10:
-        m_outsideEventPresenter.notifyOutsideEventEntryEnd();
-        return true;
-    case 0x1b: {
-        acCmdArg arg;
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        m_outsideEventPresenter.notifyOutsideEventResultWin(soValueAccesser::getValueInt(moduleAccesser, arg.getIntData(), 0));
-        return true;
-    }
-    case 0x11:
-        m_outsideEventPresenter.notifyOutsideEventResultEnd();
-        return true;
-    case 0x12: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1) {
-            return true;
-        }
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        attachItemHoldAnim(arg.getIntData(), 0);
-        return true;
-    }
-    case 0x13:
-        detachItemHoldAnim(true);
-        return true;
-    case 0x14: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 2) {
-            return true;
-        }
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
-        s32 articleId = acGetCmdArg(args, 0).getIntData();
-        s32 index = acGetCmdArg(args, 1).getIntData();
-        g_ftStatusUniqProcessWin.generateArticleWin(moduleAccesser, articleId, index);
-        return true;
-    }
-    case 0x15: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1) {
-            return true;
-        }
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        g_ftStatusUniqProcessWin.removeArticleWin(moduleAccesser, arg.getIntData());
-        return true;
-    }
-    case 0x16:
-        moduleAccesser->getWorkManageModule().offFlag(0x12000019);
-        setLoupe(false);
-        moduleAccesser->getWorkManageModule().offFlag(0x1200001a);
-        setLoupeDamage(false);
-        return true;
-    case 0x17: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1 || !acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        bool wasEnabled = moduleAccesser->getWorkManageModule().isFlag(0x1200001b);
-        bool enable = arg.getBoolData();
-        moduleAccesser->getWorkManageModule().setFlag(enable, 0x1200001b);
-        if (!wasEnabled && enable == true) {
-            int frame = 0;
-            if (acmd->getArgNum() > 1) {
-                acCmdArg frameArg;
-                if (!acmd->getArg(&frameArg, 1)) {
-                    return true;
-                }
-                if (frameArg.getArgType() == 5) {
-                    frame = soValueAccesser::getValueInt(moduleAccesser, frameArg.getIntData(), 0);
-                } else {
-                    frame = frameArg.getIntData();
-                }
-            }
-            moduleAccesser->getWorkManageModule().setInt(frame, 0x10000020);
-        }
-        return true;
-    }
-    case 0x2a: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1 || !acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        g_ftManager->unk6f_10 = arg.getBoolData();
-        return true;
-    }
-    case 0x25: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1 || !acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        moduleAccesser->getWorkManageModule().setFlag(arg.getBoolData(), 0x1200001c);
-        return true;
-    }
-    case 0x1c: {
-        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
-        bool flag = false;
-        if (static_cast<const soArrayFixed<const acCmdArgConv>&>(args).size() > 2) {
-            flag = acGetCmdArg(args, 2).getBoolData();
-        }
-        s32 kind = acGetCmdArg(args, 0).getIntData();
-        s32 id = acGetCmdArg(args, 1).getIntData();
-        ftLogTransactor::resetLogActionInfo(kind, id, flag, getOwner(), moduleAccesser);
-        return true;
-    }
-    case 0x23: {
-        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
-        s32 slowStrength = acGetCmdArg(args, 0).getIntData();
-        s32 slowDuration = acGetCmdArg(args, 1).getIntData();
-        ftManager* manager = g_ftManager;
-        manager->setSlow(manager->getTeam(m_entryId, true, true), true, slowStrength, slowDuration);
-        return true;
-    }
-    case 0x24: {
-        bool isStart = false;
-        acCmdArg arg;
-        if (acmd->getArgNum() > 0 && acmd->getArg(&arg, 0) == true) {
-            isStart = arg.getBoolData();
-            if (isStart == true) {
-                m_outsideEventPresenter.notifyOutsideEventYoshiEggStart();
-            } else {
-                m_outsideEventPresenter.notifyOutsideEventYoshiEggEnd();
-            }
-        }
-        return true;
-    }
-    case 0xa: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1) {
-            return true;
-        }
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        m_outsideEventPresenter.notifyOutsideEventAppeal(arg.getIntData());
-        return true;
-    }
-    case 0x26: {
-        acCmdArg arg;
-        if (acmd->getArgNum() < 1) {
-            return true;
-        }
-        if (!acmd->getArg(&arg, 0)) {
-            return true;
-        }
-        g_ftManager->unk6f_40 = arg.getBoolData();
-        return true;
-    }
-    case 0x27: {
-        bool hasPrevMotionSpeed = false;
-        if (acmd->getArgNum() == 1) {
-            acCmdArg arg;
-            if (!acmd->getArg(&arg, 0)) {
-                return true;
-            }
-            hasPrevMotionSpeed = arg.getBoolData();
-        }
-        ftKineticEnergyMotion* motion = dynamic_cast<ftKineticEnergyMotion*>(getModuleAccesser()->getKineticModule().getEnergy(0));
-        if (!motion) {
-            return true;
-        }
-        motion->m_hasPrevMotionSpeed = hasPrevMotionSpeed;
-        return true;
-    }
-    case 0x28: {
-        if (moduleAccesser->getGroundModule().isAttach(0) == true) {
-            moduleAccesser->getGroundModule().detach(0);
-        }
-        Vec3f rot = moduleAccesser->getPostureModule().getRot(0);
-        rot.m_x = 0.0f;
-        moduleAccesser->getPostureModule().setRot(&rot, 0);
-        soKineticEnergyGroundMovement& movement = dynamic_cast<soKineticEnergyGroundMovement&>(*moduleAccesser->getKineticModule().getEnergy(6));
-        movement.m_rotationEnabled = false;
-        return true;
-    }
-    case 0x29:
-        return true;
-    case 0x2b: {
-        soModuleAccesser* accesser = getModuleAccesser();
-        accesser->getWorkManageModule().setInt(0, 0x10000038);
-        accesser->getWorkManageModule().setInt(0, 0x1000002c);
-        accesser->getWorkManageModule().setFloat(0.0f, 0x1100000d);
-        accesser->getWorkManageModule().setInt(0, 0x1000003d);
-        return true;
-    }
-    }
-    return false;
-}
-
-void Fighter::dropItemCheck(const soDamage* damage, bool reaction) {
-    float angle;
-    int taskId;
-    int percent;
-    soModelModule* model;
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    ftOwner* owner = getOwner();
-    if (reaction == true) {
-        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
-        if (damage->m_attackData.m_attribute != 7 &&
-            !g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind)->unk0_29 &&
-            (static_cast<int>(moduleAccesser->getItemManageModule().getAttachItemCount()) > 0 ||
-             moduleAccesser->getItemManageModule().getHaveItemSize(0) == 0)) {
-            if (randi(soValueAccesser::getConstantInt(moduleAccesser, 0x5a5a, 0)) < damage->m_damageAdd) {
-                if (moduleAccesser->getItemManageModule().getHaveItemSize(0) == 0) {
-                    moduleAccesser->getItemManageModule().dropItem(90.0f, 0.0f, 0);
-                    moduleAccesser->getWorkManageModule().onFlag(0x12000004);
-                } else if (!owner->getRabbitCap() &&
-                           moduleAccesser->getItemManageModule().isAttachItem(static_cast<itKind>(0x44)) == true) {
-                    moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(0x44), 90.0f, 0.0f);
-                } else if (!owner->getReflector() &&
-                           moduleAccesser->getItemManageModule().isAttachItem(static_cast<itKind>(1)) == true) {
-                    moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(1), 90.0f, 0.0f);
-                } else if (moduleAccesser->getItemManageModule().isAttachItem(static_cast<itKind>(0x32)) == true) {
-                    moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(0x32), 90.0f, 0.0f);
-                }
-            }
-            if (moduleAccesser->getItemManageModule().getHaveItemTrait(0).m_mask & 2) {
-                if (moduleAccesser->getItemManageModule().getShootItemBullet(0) == 0) {
-                    if (randi(soValueAccesser::getConstantInt(moduleAccesser, 0x5a5b, 0)) == 0) {
-                        moduleAccesser->getItemManageModule().dropItem(90.0f, 0.0f, 0);
-                        moduleAccesser->getWorkManageModule().onFlag(0x12000004);
-                    }
-                }
-            }
-        }
-        int count = static_cast<u8>(g_ftManager->getDragoonCount(m_entryId));
-        if (count > 0) {
-            int rate = soValueAccesser::getConstantInt(moduleAccesser, 0x5a66, 0);
-            float base = soValueAccesser::getConstantInt(moduleAccesser, 0x5a67, 0);
-            float mul = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
-            percent = rate * static_cast<int>(damage->m_damageAdd + mul * base);
-            int i = count;
-            for (i--; i >= 0; i--) {
-                if (randi(100) < percent) {
-                    int variation = g_ftManager->getDragoonVariation(m_entryId, static_cast<u8>(i));
-                    g_ftManager->removeDragoon(m_entryId, static_cast<u8>(variation));
-                    if (moduleAccesser->getItemManageModule().haveItem(static_cast<itKind>(0x14), static_cast<u8>(variation), 0, false)) {
-                        moduleAccesser->getItemManageModule().dropItem(
-                            90.0f - randf() * soValueAccesser::getConstantFloat(moduleAccesser, 0xd80, 0),
-                            soValueAccesser::getConstantFloat(moduleAccesser, 0xd81, 0), 0);
-                        moduleAccesser->getWorkManageModule().onFlag(0x12000004);
-                    }
-                }
-            }
-        }
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true &&
-            !moduleAccesser->getWorkManageModule().isFlag(0x12000007) &&
-            !moduleAccesser->getWorkManageModule().isFlag(0x1200001e) &&
-            g_ftManager->isReadyFinalResource(m_entryId) == true && !owner->getFinalContinue()) {
-            int damageCount = static_cast<int>(damage->m_damageAdd + soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0) *
-                soValueAccesser::getConstantInt(moduleAccesser, 0x5a18, 0));
-            if (randi(100) < damageCount * soValueAccesser::getConstantInt(moduleAccesser, 0x5a17, 0)) {
-                endFinal(true, true, true);
-                model = moduleAccesser->m_enumerationStart->m_modelModule;
-                Vec3f pos = model->getNodeGlobalPosition(model->getCorrectNodeId(0x12d), false);
-                if (itManager::getInstance()->createItem(&pos, moduleAccesser->getPostureModule().getLr(),
-                        static_cast<itKind>(0x37), 0, m_taskId) != NULL) {
-                    moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
-                }
-            }
-        }
-    }
-    if (g_ftManager->m_gameRule == 2 && !damage->m_attackData.m_noTransaction) {
-        Vec3f pos;
-        Vec2f speed;
-        float power = damage->m_reaction;
-        if (power > 0.0f) {
-            Vec2f damageSpeed = damage->m_speed;
-            angle = soDamageUtilActor::getDamageAngle(
-                moduleAccesser, power, damage->m_attackData.m_vector, &damageSpeed, damage->m_lr);
-            if (moduleAccesser->getSituationModule().getKind() == 0) {
-                if (0.0f == angle) {
-                    angle = 1.5707964f;
-                }
-            } else if (damage->m_lr > 0.0f) {
-                if (angle > 3.1415927f) {
-                    angle = 9.424778f - angle;
-                } else {
-                    angle = 3.1415927f - angle;
-                }
-            }
-            Vec2f(0.01f * damage->m_reaction, 0.0f).rot(angle, &speed);
-            pos.set(damage->m_collisionLog.m_pos.m_x, damage->m_collisionLog.m_pos.m_y, 0.0f);
-        } else {
-            float speedY = soValueAccesser::getConstantFloat(moduleAccesser, 0xd20, 0);
-            speed.m_x = 0.0f;
-            speed.m_y = speedY;
-            int nodeId = moduleAccesser->getModelModule().getCorrectNodeId(0x12d);
-            pos = moduleAccesser->getModelModule().getNodeGlobalPosition(nodeId, false);
-        }
-        int amount = static_cast<int>(damage->m_damageAdd * owner->getCoinDropRate() * (1.0f + 0.2f * randf()));
-        if (amount == 0) {
-            amount = 1;
-        }
-        taskId = m_taskId;
-        int coin = itManager::getInstance()->createMoney(taskId, &pos, &speed, amount, 1, owner->isDropOnlyBill());
-        if (coin > 0) {
-            soDamageAttackerInfo attackerInfo;
-            moduleAccesser->getDamageModule().getAttackerInfo(&attackerInfo);
-            if (attackerInfo.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(attackerInfo.m_indirectEntryId) == true &&
-                m_entryId != attackerInfo.m_indirectEntryId) {
-                g_ftManager->generateCoin(attackerInfo.m_indirectEntryId, coin);
-            }
-            g_ftManager->lostCoin(m_entryId, coin, false);
-        }
-    }
-}
-
-void Fighter::dropDragoonAll() {
-    u8 count = g_ftManager->getDragoonCount(m_entryId);
-    for (int i = count - 1; i >= 0; i--) {
-        int variation = g_ftManager->getDragoonVariation(m_entryId, static_cast<u8>(i));
-        g_ftManager->removeDragoon(m_entryId, static_cast<u8>(variation));
-        if (getModuleAccesser()->getItemManageModule().haveItem(static_cast<itKind>(0x14), static_cast<u8>(variation), 0, false)) {
-            float rnd = 0.5f * randf();
-            float idx = static_cast<float>(i);
-            float angle = 45.0f + 45.0f * idx + 45.0f * rnd;
-            getModuleAccesser()->getItemManageModule().dropItem(angle, 1.0f, 0);
-        }
-    }
-}
-
-void Fighter::fixedScaling(bool setStatus, int kind, int status, int frame, float scale) {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    if (setStatus == true) {
-        moduleAccesser->getPostureModule().setScale(scale);
-        switch (kind) {
-        case 1: {
-            moduleAccesser->getParamCustomizeModule().addCustomize(0);
-            if (frame == -1) {
-                frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a79, 0);
-                float limit = soValueAccesser::getConstantFloat(moduleAccesser, 0xd96, 0);
-                float damage = moduleAccesser->getDamageModule().getDamage(0);
-                if (damage > limit) {
-                    int maxAdd = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7a, 0);
-                    float add = damage - limit;
-                    if (add >= maxAdd) {
-                        add = maxAdd;
-                    }
-                    frame += add;
-                }
-            }
-            moduleAccesser->getWorkManageModule().setInt(frame, 0x10000021);
-            moduleAccesser->getWorkManageModule().onFlag(0x12000014);
-            float initPitch = moduleAccesser->getWorkManageModule().getFloat(0x11000011);
-            float pitch;
-            if (moduleAccesser->getWorkManageModule().getFloat(0x1100000b) < scale) {
-                if (initPitch < 1.0f) {
-                    pitch = 0.75f;
-                } else if (initPitch > 1.0f) {
-                    pitch = 1.12f;
-                } else {
-                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd94, 0);
-                }
-            } else {
-                if (initPitch < 1.0f) {
-                    pitch = 1.12f;
-                } else if (initPitch > 1.0f) {
-                    pitch = 2.0f;
-                } else {
-                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd95, 0);
-                }
-            }
-            moduleAccesser->getSoundModule().setSEPitch(pitch);
-            break;
-        }
-        case 2: {
-            moduleAccesser->getParamCustomizeModule().addCustomize(1);
-            if (frame == -1) {
-                frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7b, 0);
-            }
-            moduleAccesser->getWorkManageModule().setInt(frame, 0x10000022);
-            moduleAccesser->getWorkManageModule().onFlag(0x12000015);
-            float initPitch = moduleAccesser->getWorkManageModule().getFloat(0x11000011);
-            float pitch;
-            if (moduleAccesser->getWorkManageModule().getFloat(0x1100000b) < scale) {
-                if (initPitch < 1.0f) {
-                    pitch = 0.63f;
-                } else if (initPitch > 1.0f) {
-                    pitch = 1.0f;
-                } else {
-                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd9b, 0);
-                }
-            } else {
-                if (initPitch < 1.0f) {
-                    pitch = 1.12f;
-                } else if (initPitch > 1.0f) {
-                    pitch = 2.0f;
-                } else {
-                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd9c, 0);
-                }
-            }
-            moduleAccesser->getSoundModule().setSEPitch(pitch);
-            break;
-        }
-        }
-        moduleAccesser->getWorkManageModule().setInt(status, 0x10000023);
-        moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
-    } else {
-        float initScale = moduleAccesser->getWorkManageModule().getFloat(0x1100000b);
-        moduleAccesser->getPostureModule().setScale(initScale);
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000014) == true) {
-            moduleAccesser->getWorkManageModule().offFlag(0x12000014);
-            moduleAccesser->getParamCustomizeModule().removeCustomize(0);
-            moduleAccesser->getSoundModule().setSEPitch(moduleAccesser->getWorkManageModule().getFloat(0x11000011));
-        }
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000015) == true) {
-            moduleAccesser->getWorkManageModule().offFlag(0x12000015);
-            moduleAccesser->getParamCustomizeModule().removeCustomize(1);
-            moduleAccesser->getSoundModule().setSEPitch(moduleAccesser->getWorkManageModule().getFloat(0x11000011));
-        }
-        moduleAccesser->getWorkManageModule().setInt(status, 0x10000023);
-    }
-}
-
-void Fighter::setFlower(bool setStatus, float rate, float size, bool unk4, bool unk5) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (setStatus == true) {
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000009) == true) {
-            float clatter = moduleAccesser->getControllerModule().getClatterTime(1);
-            float maxClatter = soValueAccesser::getConstantFloat(moduleAccesser, 0xd84, 0);
-            float next = clatter + rate;
-            if (next > maxClatter) {
-                next = maxClatter;
-            }
-            moduleAccesser->getControllerModule().setClatterTime(next, 1);
-        } else if (moduleAccesser->getItemManageModule().attachItem(static_cast<itKind>(0x2f), 0, unk4) == true) {
-            float base = rate + static_cast<float>(soValueAccesser::getConstantInt(moduleAccesser, 0x5a69, 0));
-            float arg3 = soValueAccesser::getConstantFloat(moduleAccesser, 0xd83, 0);
-            float arg2 = soValueAccesser::getConstantFloat(moduleAccesser, 0xd82, 0);
-            moduleAccesser->getControllerModule().startClatter(base, arg2, arg3, 0, -1, 1, false);
-        }
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000009) == true) {
-            moduleAccesser->getWorkManageModule().addFloat(size, 0x11000006);
-            float flowerScale = soValueAccesser::getConstantFloat(moduleAccesser, 0xd86, 0) +
-                moduleAccesser->getWorkManageModule().getFloat(0x11000006) *
-                soValueAccesser::getConstantFloat(moduleAccesser, 0xd88, 0);
-            float maxScale = soValueAccesser::getConstantFloat(moduleAccesser, 0xd87, 0);
-            if (flowerScale > maxScale) {
-                flowerScale = maxScale;
-            }
-            float scale = flowerScale * soValueAccesser::getConstantFloat(moduleAccesser, 0xbe9, 0);
-            moduleAccesser->getItemManageModule().scaleAttach(static_cast<itKind>(0x2f), scale);
-        }
-    } else if (moduleAccesser->getWorkManageModule().isFlag(0x12000009) == true) {
-        moduleAccesser->getWorkManageModule().offFlag(0x12000009);
-        moduleAccesser->getWorkManageModule().setFloat(0.0f, 0x11000006);
-        if (unk5 == true) {
-            moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(0x2f), 90.0f, 0.0f);
-        } else {
-            moduleAccesser->getItemManageModule().ejectAttach(static_cast<itKind>(0x2f), true, false);
-        }
-    }
-}
-
-static inline u32 reqHealEffect(soModuleAccesser* moduleAccesser) {
-    moduleAccesser->getSoundModule().playSE((SndID)0x12, false, 0, 0);
-    moduleAccesser->getEffectModule().reqCommon(0x1f, 0.0f);
-    return moduleAccesser->getEffectModule().reqFollow((EfID)0x36, 0, &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f),
-        soValueAccesser::getConstantFloat(moduleAccesser, 0xbe9, 0), false, 0, 0, -1);
-}
-
-// The same as heal, for the hit point areas of a stage: the recovery effect is only requested when create is set, and
-// the handle of the effect is returned.
-int Fighter::healImm(bool create, float damage) {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    moduleAccesser->getDamageModule().heal(damage, 0);
-    if (damage < 0.0f) {
-        if (create == true) {
-            return reqHealEffect(getModuleAccesser());
-        }
-    } else {
-        moduleAccesser->getControllerModule().setRumble(0xd, 0, false, -1);
-        int handle = moduleAccesser->getSoundModule().playSE((SndID)0x3b, false, 0, 0);
-        if (handle >= 0) {
-            moduleAccesser->getSoundModule().setSEVol(handle, 0.5f, 0);
-            moduleAccesser->getSoundModule().setSEPitch(handle, 1.7f);
-        }
-        return moduleAccesser->getEffectModule().reqFollow((EfID)0x61, -2, &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f),
-            1.0f, false, 0, 0, -1);
-    }
-    return 0;
-}
-
-// Changes the damage of the fighter; a negative value heals it. Healing plays the recovery sound and flash, anything
-// else (a poisoned item, for example) the damage sound and sparks.
-void Fighter::heal(float damage) {
-    healImm(true, damage);
-}
-
-void Fighter::touchItem(soLinkTouchItemEventArgs* args) {
-    int statusKind;
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    BaseItem* item = args->m_item;
-    bool touched = false;
-    bool logged = false;
-    if (moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
-        return;
-    }
-    switch (item->soGetSubKind()) {
-    case 0x40:
-        break;
-    case 0x3f: {
-        statusKind = m_moduleAccesser->getStatusModule().getStatusKind();
-        if (!g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind)->unk4_2) {
-            setSuperStar(true, -1, false);
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f7d), false, false, 0);
-            logged = true;
-            touched = true;
-        }
-        break;
-    }
-    case 0x26:
-        startScaling(Scaling_Kind_Kinoko, Scaling_Type_Big);
-        logged = true;
-        touched = true;
-        break;
-    case 0x25:
-        startScaling(Scaling_Kind_Kinoko, Scaling_Type_Small);
-        logged = true;
-        touched = true;
-        break;
-    case 0x42:
-        switch (item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bd0))) {
-        case 0:
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f41), false, false, 0);
-            g_ftManager->setThunder(m_entryId, 1);
-            break;
-        case 2:
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f42), false, false, 0);
-            g_ftManager->setThunder(m_entryId, 0);
-            break;
-        case 1:
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f41), false, false, 0);
-            startScaling(Scaling_Kind_Thunder, Scaling_Type_Small);
-            break;
-        }
-        moduleAccesser->getEffectModule().reqScreen(0xa);
-        logged = true;
-        touched = true;
-        break;
-    case 0x27:
-        if (setMetal(true, -1, -1.0f) == true) {
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f8a), false, false, 0);
-            logged = true;
-        }
-        touched = true;
-        break;
-    case 5:
-    case 0xf:
-        g_ftManager->pickupCoin(m_entryId, item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bd1)));
-        m_outsideEventPresenter.notifyOutsideEventGetItem(static_cast<itKind>(item->soGetSubKind()), item->m_variation,
-            item->m_genId, item->m_instanceId);
-        touched = true;
-        break;
-    case 0x41: {
-        int taskId = item->getTeamOwnerTaskId();
-        if (taskId != m_taskId) {
-            int teamNo = moduleAccesser->getTeamModule().getTeam()->getNo();
-            int itemTeamNo = item->getTeamNo();
-            if (itemTeamNo == teamNo) {
-                float amount = item->getAttackPower(0) + moduleAccesser->getDamageModule().getDamage(0) * soValueAccesser::getConstantFloat(moduleAccesser, 0xd9f, 0);
-                heal(-amount);
-            } else {
-                gfTask* task = gfTaskScheduler::getInstance()->getTaskById(gfTask::Category_Fighter, taskId);
-                float power = 0.0f;
-                if (task != NULL) {
-                    power = soExternalValueAccesser::getConstantFloat(&dynamic_cast<StageObject&>(*task), 0xdb2);
-                }
-                float rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xda0, 0) - power / 2.0f;
-                if (randf() < rate) {
-                    moduleAccesser->getDamageModule().setForceDamage(item, &args->m_pos, 0, 0, false, false);
-                } else {
-                    float amount2 = item->getAttackPower(0) * soValueAccesser::getConstantFloat(moduleAccesser, 0xda1, 0);
-                    heal(-amount2);
-                }
-            }
-            touched = true;
-        }
-        break;
-    }
-    case 0x39: {
-        if (!g_ftCommonDataAccesser.getFtStatusData(getFtKind(), moduleAccesser->getStatusModule().getStatusKind())->unk4_3 &&
-            moduleAccesser->getWorkManageModule().getInt(0x10000012) <= 0 &&
-            moduleAccesser->getSituationModule().getKind() == 0) {
-            Vec2f speed;
-            Vec2f base(0.0f, args->m_0x18);
-            base.rot(0.017453292f * item->getRot().m_z, &speed);
-            float magnitude = __fabs(speed.m_x);
-            if (magnitude > 0.00001f) {
-                float lr = speed.m_x > 0.0f ? -1.0f : 1.0f;
-                moduleAccesser->getPostureModule().setLr(lr);
-                moduleAccesser->getKineticModule().addSpeedOutside(soKineticEnergy::Outside_Attack, &Vec3f(speed.m_x, 0.0f, 0.0f));
-                moduleAccesser->getWorkManageModule().setInt(soValueAccesser::getConstantInt(moduleAccesser, 0x5a0c, 0), 0x10000012);
-                moduleAccesser->getStatusModule().changeStatusRequest(0xc5, moduleAccesser);
-                touched = true;
-            }
-        }
-        break;
-    }
-    }
-    args->m_0x1C = touched;
-    if (logged) {
-        getOwner()->addLogInt(1, 0x1e, 0);
-    }
-}
-
-// Takes over the state of the fighter this one replaces (Zelda and Sheik, Samus and Zero Suit Samus, the Pokemon...).
-// Each bit of getChangeSucceedOption enables one part.
-#pragma push
-#pragma opt_dead_assignments off
-void Fighter::changeSucceedCore(const void* changeSucceedWork, int statusKind) {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    u32 option = getChangeSucceedOption();
-    ftOwner* owner = getOwner();
-    ftChangeSucceedWork* work = static_cast<ftChangeSucceedWork*>(const_cast<void*>(changeSucceedWork));
-    if (option & 0x4000) {
-        if (option & 0x20) {
-            moduleAccesser->getPostureModule().initPos(&work->getDummyFighterPos());
-            moduleAccesser->getPostureModule().setLr(work->getDummyFighterLr());
-        } else {
-            moduleAccesser->getPostureModule().initPos(&work->m_pos);
-            moduleAccesser->getPostureModule().setLr(work->unkC);
-        }
-    }
-    if ((option & 0x2000) && work->unk74 != 0) {
-        moduleAccesser->getCollisionHitModule().setInvincibleFrameGlobal(work->unk74, true, 0);
-    }
-    if (option & 0x1000) {
-        moduleAccesser->getDamageModule().initDamage(work->unk5C);
-    }
-    if (option & 0x800) {
-        moduleAccesser->getDamageModule().restoreAttackerInfo(&work->m_attackerInfo);
-    }
-    if (option & 1) {
-        moduleAccesser->getMotionModule().setFrame(work->unk58);
-    }
-    if ((option & 4) && work->unk68 != 0 && owner->getInfiniteScalingKind() == 0) {
-        float scale = ftStatusUniqProcessKinoko::getFixScale(moduleAccesser, work->unk68, work->unk6C);
-        if (1.0f != scale) {
-            fixedScaling(true, work->unk6C, work->unk68, work->unk70, scale);
-        }
-    }
-    if (option & 8) {
-        if (work->unkC4 != 0) {
-            BaseItem* item = soItemManageModuleImpl::getItem(work->unkC4);
-            if (item) {
-                moduleAccesser->getItemManageModule().haveItem(item, 0, true, true);
-            }
-        }
-        for (int i = 0; i < work->unkC8; i++) {
-            BaseItem* item = soItemManageModuleImpl::getItem(work->unkCC[i]);
-            if (item) {
-                moduleAccesser->getItemManageModule().attachItem(item, true);
-            }
-        }
-    }
-    SituationKind situation = (option & 0x20) ? work->getDummyFighterSituationKind() : static_cast<SituationKind>(work->unk10);
-    if (option & 0x4000) {
-        if (situation == Situation_Ground && !moduleAccesser->getGroundModule().attachGround(0)) {
-            situation = Situation_Air;
-        }
-        moduleAccesser->getSituationModule().setKind(situation, false);
-    }
-    if (option & 2) {
-        if (option & 0x20) {
-            Vec2f speed = work->getDummyFighterSpeed();
-            if (situation == Situation_Air) {
-                {
-                    soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(3);
-                    float speedX = speed.m_x;
-                    energy->resetEnergy(6, Vec2f(speedX, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
-                    energy->enable();
-                }
-                {
-                    soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(1);
-                    float speedY = speed.m_y;
-                    energy->resetEnergy(0, Vec2f(0.0f, speedY), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
-                    energy->enable();
-                }
-            } else {
-                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(3);
-                float speedX = speed.m_x;
-                energy->resetEnergy(0, Vec2f(speedX, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
-                energy->enable();
-            }
-        } else if (situation == Situation_Air) {
-            {
-                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(4);
-                energy->resetEnergy(2, work->m_otherSpeed, Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
-                energy->enable();
-            }
-            {
-                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(1);
-                float speedY = work->m_speed.m_y;
-                energy->resetEnergy(0, Vec2f(0.0f, speedY), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
-                energy->enable();
-            }
-            {
-                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(2);
-                float speedX = work->m_speed.m_x;
-                energy->resetEnergy(0, Vec2f(speedX, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
-                energy->enable();
-            }
-        } else {
-            soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(4);
-            energy->resetEnergy(1, work->m_otherSpeed, Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
-            energy->enable();
-        }
-    }
-    moduleAccesser->getWorkManageModule().setInt(work->unk4C, 0x10000001);
-    moduleAccesser->getWorkManageModule().setInt(work->unk50, 0x10000003);
-    moduleAccesser->getWorkManageModule().setInt(work->unk54, 0x10000005);
-    moduleAccesser->getWorkManageModule().setInt(work->unk60, 0x1000002d);
-    moduleAccesser->getWorkManageModule().setFloat(work->unk64, 0x11000003);
-    if (statusKind != -1) {
-        moduleAccesser->getStatusModule().changeStatusForce(statusKind, moduleAccesser);
-    }
-    if ((option & 0x100) && work->unk78 == 1) {
-        moduleAccesser->getWorkManageModule().setInt(work->unk80, 0x1000001f);
-        setSuperStar(true, work->unk7C, false);
-    }
-    if ((option & 0x200) && work->unk84 == 1 && !owner->getMetal()) {
-        int health = work->unk88;
-        setMetal(true, work->unk8C, health);
-    }
-    if ((option & 0x400) && work->unk90 == 1 && !owner->getCurry()) {
-        moduleAccesser->getWorkManageModule().setInt(work->unk98, 0x1000002e);
-        setCurry(true, work->unk94);
-    }
-    if ((option & 0x80) && work->unk9C == 1 && !owner->getFlower()) {
-        moduleAccesser->getWorkManageModule().addFloat(work->unkA4, 0x11000006);
-        setFlower(true, work->unkA0, 0.0f, false, false);
-    }
-    if (option & 0x40) {
-        if (work->unkA8 == 1) {
-            setSlow(true, work->unkAC, work->unkB0, work->unkC0);
-        }
-        if (work->unkB4 == 1) {
-            soModuleAccesser* slowAccesser = getModuleAccesser();
-            slowWhole(slowAccesser, work->unkB8, work->unkBC);
-        }
-    }
-    if ((option & 0x10) && work->unkF8 == 1) {
-        g_ftManager->setFinal(m_entryId, false);
-    }
-    if (work->unkFC != 0) {
-        moduleAccesser->getEffectModule().remove(work->unkFC);
-    }
-    if (g_ftManager->m_mode == 1) {
-        unk139_1 = moduleAccesser->getGroundModule().isCrush(1.0f, 0);
-    }
-}
-#pragma pop
-
-void Fighter::processDamageFlySe() {
-    int statusKind = getModuleAccesser()->getStatusModule().getStatusKind();
-    // BYTES: the original tests the four statuses one by one; "==" joined with "||" compiles to one range test.
-    if (!(statusKind != 0x43 && statusKind != 0x44 && statusKind != 0x45 && statusKind != 0x46)) {
-        if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) != 0) {
-            Vec3f diff = getModuleAccesser()->getPostureModule().getPos() - getModuleAccesser()->getPostureModule().getPrevPos();
-            float distance = 0.0f;
-            if (diff.testNormal() == true) {
-                bool isZero = false;
-                if (mtIsZero(diff.m_x) && mtIsZero(diff.m_y) && mtIsZero(diff.m_z)) {
-                    isZero = true;
-                }
-                if (!isZero) {
-                    float lengthSq = diff.m_x * diff.m_x + diff.m_y * diff.m_y + diff.m_z * diff.m_z;
-                    if (static_cast<float>(__fabs(lengthSq)) <= 1.17549435e-38f) {
-                        distance = 0.0f;
-                    } else {
-                        distance = lengthSq * rsqrtf(lengthSq);
-                    }
-                }
-            }
-            getModuleAccesser()->getWorkManageModule().addFloat(distance, 0x21000006);
-            float limit = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xce9, 0);
-            if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 2) {
-                limit = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xcea, 0);
-            } else if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 3) {
-                limit = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xceb, 0);
-            }
-            if (getModuleAccesser()->getWorkManageModule().getFloat(0x21000006) >= limit) {
-                int sndId = 0x44;
-                if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 2) {
-                    sndId = 0x45;
-                } else if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 3) {
-                    sndId = 0x46;
-                }
-                getModuleAccesser()->getSoundModule().playStatusSE(static_cast<SndID>(sndId), true, 0);
-                getModuleAccesser()->getWorkManageModule().setInt(0, 0x20000005);
-            }
-        }
-    }
-}
-
-void Fighter::start(Vec3f* pos, float lr, float damage, int startKind, bool isRebirth) {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    moduleAccesser->getPostureModule().init(pos, lr);
-    moduleAccesser->getDamageModule().initDamage(damage);
-    onStart(startKind);
-    switch (startKind) {
-    case 0:
-        if (moduleAccesser->getGroundModule().attachGround(0) == true) {
-            moduleAccesser->getSituationModule().setKind(Situation_Ground, false);
-            moduleAccesser->getStatusModule().changeStatusForce(0x10e, moduleAccesser);
-        } else {
-            moduleAccesser->getSituationModule().setKind(Situation_Air, false);
-            moduleAccesser->getStatusModule().changeStatusForce(0xe, moduleAccesser);
-            m_outsideEventPresenter.notifyOutsideEventEntryEnd();
-        }
-        break;
-    case 1:
-    case 2:
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000023) == true) {
-            moduleAccesser->getSituationModule().setKind(Situation_Air, false);
-            moduleAccesser->getStatusModule().changeStatusForce(0xbe, moduleAccesser);
-        } else {
-            setCursor(true);
-            setNameCursor(true);
-            if (moduleAccesser->getGroundModule().attachGround(0) == true) {
-                moduleAccesser->getSituationModule().setKind(Situation_Ground, false);
-                moduleAccesser->getStatusModule().changeStatusForce(0, moduleAccesser);
-            } else {
-                moduleAccesser->getSituationModule().setKind(Situation_Air, false);
-                moduleAccesser->getStatusModule().changeStatusForce(0xe, moduleAccesser);
-            }
-        }
-        m_outsideEventPresenter.notifyOutsideEventEntryEnd();
-        if (isRebirth == true) {
-            ftOwner* owner = getOwner();
-            moduleAccesser->getEffectModule().req(static_cast<EfID>(0x1030017), 0x12e,
-                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
-                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
-            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x2288), false, false, 0);
-            if (owner->getRebirthXlu() == true) {
-                int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a3e, 0);
-                moduleAccesser->getCollisionHitModule().setInvincibleFrameGlobal(frame, false, 0);
-            }
-            if (!owner->isSubOwner()) {
-                int sealItem = owner->lotSealItem();
-                if (sealItem != -1) {
-                    moduleAccesser->getItemManageModule().haveItem(static_cast<itKind>(sealItem), 0, 0, false);
-                }
-            }
-        }
-        break;
-    case 3:
-        break;
-    case 4:
-        moduleAccesser->getControllerModule().update(getInput(), true);
-        moduleAccesser->getStatusModule().changeStatusForce(0x10f, moduleAccesser);
-        break;
-    case 5:
-        moduleAccesser->getControllerModule().update(getInput(), true);
-        moduleAccesser->getStatusModule().changeStatusForce(0x110, moduleAccesser);
-        break;
-    }
-    postStart(startKind, isRebirth);
-}
-
-void Fighter::restart(Vec3f* pos, float lr, float damage, int isAdventureMain) {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    if (isAdventureMain == 1u) {
-        moduleAccesser->getStatusModule().changeStatusForce(0xf6, moduleAccesser);
-    } else {
-        moduleAccesser->getPostureModule().init(pos, lr);
-        onStart(8);
-        updateNodeSRT();
-        moduleAccesser->getStatusModule().changeStatusForce(0xbe, moduleAccesser);
-        postStart(8, false);
-    }
-    moduleAccesser->getDamageModule().initDamage(damage);
-}
-
-// The start of a final smash ends each temporary state unless the constant for it says to keep it.
-void Fighter::startFinalCommon() {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59eb, 0) == 0) {
-        setFlower(false, 0.0f, 0.0f, false, false);
-    }
-    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ec, 0) == 0) {
-        setMetal(false, -1.0f, -1);
-    }
-    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ed, 0) == 0) {
-        setCurry(false, -1);
-    }
-    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ee, 0) == 0) {
-        setSlow(false, 1, 0, false);
-    }
-    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59ef, 0) == 0) {
-        endSlowWhole(m_moduleAccesser);
-    }
-    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59f0, 0) == 0) {
-        resetScalingCore(m_moduleAccesser);
-    }
-    if (soValueAccesser::getConstantInt(moduleAccesser, 0x59f1, 0) == 0) {
-        setSuperStar(false, -1, false);
-    }
-    moduleAccesser->getCollisionHitModule().setWhole(3, 0);
-}
-
-void Fighter::endFinal(bool clearEffects, bool restoreItems, bool unk3) {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (moduleAccesser->getWorkManageModule().isFlag(0x12000006) == true) {
-        ftOwner* owner = getOwner();
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000007) == true) {
-            m_outsideEventPresenter.notifyOutsideEventEndFinal();
-        }
-        moduleAccesser->getWorkManageModule().offFlag(0x12000008);
-        moduleAccesser->getWorkManageModule().offFlag(0x12000007);
-        moduleAccesser->getWorkManageModule().offFlag(0x12000006);
-        moduleAccesser->getWorkManageModule().offFlag(0x1200001e);
-        onEndFinal();
-        if (clearEffects == true) {
-            moduleAccesser->getVisibilityModule().setStatusDefault(0, -1, true);
-            moduleAccesser->getEffectModule().removeAll(8);
-            if (moduleAccesser->getWorkManageModule().isFlag(0x1200000a) == true && restoreItems == true && !owner->getCurry()) {
-                moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x53), 8);
-            }
-            int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a1a, 0);
-            moduleAccesser->getEffectModule().clearScreen(0, frame);
-            moduleAccesser->getCameraModule().zoomOut();
-            m_outsideEventPresenter.notifyOutsideEventFinalSlowCancel();
-            moduleAccesser->getSlowModule().clearWhole();
-        }
-        if (g_ftKindFlags[getFtKind()] & 4) {
-            moduleAccesser->getSoundModule().stopSE(0xdb, 0);
-        }
-        g_ftManager->exitFinal(m_entryId, unk3);
-        if (restoreItems == true) {
-            if (!owner->isSubOwner() && owner->getCurry() == true) {
-                setCurry(true, -1);
-            }
-            if (owner->getMetal() == true) {
-                setMetal(true, -1.0f, -1);
-            }
-            if (owner->getFlower() == true) {
-                float size = (soValueAccesser::getConstantFloat(moduleAccesser, 0xd89, 0) - soValueAccesser::getConstantFloat(moduleAccesser, 0xd86, 0)) /
-                             soValueAccesser::getConstantFloat(moduleAccesser, 0xd88, 0);
-                setFlower(true, 0.0f, size, true, false);
-            }
-        }
-    }
-}
-
-// After the hit collisions of a frame. Counts the frames of fast falling, lets a fighter that sinks below a water
-// surface start to swim (or drown from the air), and switches the no-reaction mode on while the camera has no view of it.
-void Fighter::processHit() {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    StageObject::processHit();
-    if (soSlow::getInstance()->isAdjust() == true) {
-        if (moduleAccesser->getWorkManageModule().isFlag(0x12000000) == true) {
-            moduleAccesser->getWorkManageModule().offFlag(0x12000000);
-            onDeadEnd();
-        } else {
-            Vec2f speed = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(-1));
-            if (speed.m_y <= -soValueAccesser::getConstantFloat(moduleAccesser, 0xbd0, 0)) {
-                moduleAccesser->getWorkManageModule().incInt(0x1000000d);
-            } else {
-                moduleAccesser->getWorkManageModule().setInt(0, 0x1000000d);
-            }
-            if (moduleAccesser->getAreaModule().getEnviromentElementChecker()->isWater() == true &&
-                moduleAccesser->getSituationModule().getKind() != 3 &&
-                moduleAccesser->getWorkManageModule().getInt(0x10000027) <= 0 &&
-                !moduleAccesser->getWorkManageModule().isFlag(0x1200000b) &&
-                !moduleAccesser->getWorkManageModule().isFlag(0x1200002f) &&
-                !moduleAccesser->getWorkManageModule().isFlag(0x12000031) &&
-                !captureModule(moduleAccesser).isCapture()) {
-                const Vec3f& pos = moduleAccesser->getPostureModule().getPos();
-                float surfaceY = moduleAccesser->getAreaModule().getEnviromentElementChecker()->getWaterSurfaceY();
-                float height = soValueAccesser::getConstantFloat(moduleAccesser, 0xbe4, 0) * moduleAccesser->getPostureModule().getScale();
-                if (moduleAccesser->getSituationModule().getKind() == 0) {
-                    if (surfaceY >= pos.m_y + height) {
-                        moduleAccesser->getStatusModule().changeStatusRequest(0xb6, moduleAccesser);
-                    }
-                } else if (speed.m_y < 0.0f) {
-                    m_moduleAccesser->getStatusModule().changeStatusRequest(0xb3, m_moduleAccesser);
-                }
-            }
-        }
-        switch (g_ftManager->m_finalStatus) {
-        case 0:
-            if (!m_moduleAccesser->getCameraModule().isClipIn(true)) {
-                moduleAccesser->getDamageModule().setNoReactionMode(1);
-                moduleAccesser->getWorkManageModule().onFlag(0x12000010);
-            } else {
-                moduleAccesser->getDamageModule().setNoReactionMode(0);
-                moduleAccesser->getWorkManageModule().offFlag(0x12000010);
-            }
-            break;
-        case -1:
-            if (moduleAccesser->getWorkManageModule().isFlag(0x12000010) == true) {
-                moduleAccesser->getWorkManageModule().offFlag(0x12000010);
-                moduleAccesser->getDamageModule().setNoReactionMode(0);
-            }
-            break;
-        default:
-            break;
-        }
-    }
-}
-
-// The fighter dies for the given reason. Ends every timed state (metal, flower, curry, hammer, star, slow, size),
-// tells the linked objects, and changes to the dead status; the audience reacts to how far the fighter had fallen.
-void Fighter::toDead(Dead::Reason deadReason) {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
-    int statusKind = moduleAccesser->getStatusModule().getStatusKind();
-    const ftStatusFlagData* statusData = g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind);
-    float fallHeight = moduleAccesser->getWorkManageModule().getFloat(0x1100000e);
-    bool isFallSpecial = moduleAccesser->getWorkManageModule().isFlag(0x22000011);
-    setMetal(getOwner()->getMetal(), -1.0f, -1);
-    setFlower(false, 0.0f, 0.0f, false, false);
-    setCurry(false, -1);
-    setHammer(false, 0);
-    setSuperStar(false, -1, false);
-    if (unk138_7 == true) {
-        unk138_7 = false;
-        m_moduleAccesser->getCameraModule().zoomOut();
-    }
-    setSlow(false, 1, 0, false);
-    endSlowWhole(getModuleAccesser());
-    resetScalingCore(getModuleAccesser());
-    switch (deadReason) {
-    case 0:
-    case 1:
-    case 2:
-    case 3:
-        moduleAccesser->getWorkManageModule().onFlag(0x12000017);
-        break;
-    default:
-        moduleAccesser->getWorkManageModule().offFlag(0x12000017);
-        break;
-    }
-    moduleAccesser->getWorkManageModule().setInt(deadReason, 0x10000028);
-    moduleAccesser->getWorkManageModule().offFlag(0x12000036);
-    ftLinkDeadEventArgs args(deadReason);
-    moduleAccesser->getLinkModule().sendEventNodes(-1, args, 0);
-    if (m_moduleAccesser->getStatusModule().getStatusKind() == 0xbc) {
-        getOwner()->addLogInt(1, 0x17, 0);
-    }
-    moduleAccesser->getStatusModule().changeStatusRequest(0xbd, moduleAccesser);
-    g_ftAudienceManager->m_audience->reqHandclapDead(fallHeight, statusData->noTread && !isFallSpecial);
-}
-
-void Fighter::onDeadEnd() {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if ((g_ftKindFlags[getFtKind()] & 1) || moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true) {
-        endFinal(true, false, false);
-    }
-    if (!getOwner()->isSubOwner()) {
-        soDamageAttackerInfo info;
-        moduleAccesser->getDamageModule().getAttackerInfo(&info);
-        if (!g_ftManager->m_isStamina || !m_moduleAccesser->getWorkManageModule().isFlag(0x12000018)) {
-            if (info.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(info.m_indirectEntryId) == true) {
-                g_ftAudienceManager->m_audience->checkCheerDefeat(info.m_indirectEntryId);
-                g_ftManager->setBeat(m_entryId, info.m_indirectEntryId);
-            } else {
-                g_ftManager->setSuicide(m_entryId);
-            }
-            int entryId;
-            ftManager* manager;
-            soWorkManageModule* work;
-            work = moduleAccesser->m_enumerationStart->m_workManageModule;
-            entryId = m_entryId;
-            manager = g_ftManager;
-            manager->setDead(entryId, work->getInt(0x10000028), work->getInt(0x1000002a));
-        }
-        soWorkManageModule* work = moduleAccesser->m_enumerationStart->m_workManageModule;
-        int attackerEntryId = info.m_indirectEntryId;
-        int entryId = m_entryId;
-        g_soLogEventPresenter.notifyLogEventDead(entryId, attackerEntryId, work->getInt(0x10000028), work->getInt(0x10000029));
-    }
-    moduleAccesser->getControllerModule().stopRumble(true);
-}
-
-// The fighter is knocked out by damage (stamina mode). Outside a heart swap and before the end of the game this requests
-// the flash and the slow motion, credits the attacker and reports the death; then the fighter goes into its down status.
-void Fighter::toKnockOut() {
-    soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (!getOwner()->isSubOwner()) {
-        if (g_ftManager->isProcessHeartSwap(m_entryId) == true) {
-            soDamageAttackerInfo attackerInfo;
-            moduleAccesser->getDamageModule().getAttackerInfo(&attackerInfo);
-            g_ftManager->toKnockOutHeartSwapOpposite(m_entryId, &attackerInfo);
-            return;
-        }
-        moduleAccesser->getEffectModule().reqCommon(0x28, 0.0f);
-        soSoundModule::SoundIdData* soundIds = moduleAccesser->getSoundModule().getSoundIdData();
-        moduleAccesser->getSoundModule().playSE(soundIds->soundIdLists[3].sndIDs[2], true, true, 0);
-        if (!g_ftManager->m_isGameSet) {
-            moduleAccesser->getEffectModule().reqScreen(7);
-            moduleAccesser->getSlowModule().setWhole(soValueAccesser::getConstantInt(moduleAccesser, 0x5a4e, 0),
-                soValueAccesser::getConstantInt(moduleAccesser, 0x5a4f, 0));
-            soDamageAttackerInfo attackerInfo;
-            moduleAccesser->getDamageModule().getAttackerInfo(&attackerInfo);
-            if (attackerInfo.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(attackerInfo.m_indirectEntryId) == true) {
-                g_ftAudienceManager->m_audience->checkCheerDefeat(attackerInfo.m_indirectEntryId);
-                g_ftManager->setBeat(m_entryId, attackerInfo.m_indirectEntryId);
-            } else {
-                g_ftManager->setSuicide(m_entryId);
-            }
-            g_ftManager->setDead(m_entryId, 5, -1);
-            m_outsideEventPresenter.notifyOutsideEventKnockout();
-        }
-    }
-    setCurry(false, -1);
-    moduleAccesser->getCollisionHitModule().setCheckCatch(false, 0);
-    moduleAccesser->getWorkManageModule().onFlag(0x12000018);
-    getModuleAccesser()->getControllerModule().setOff(true);
-    int statusKind = moduleAccesser->getSituationModule().getKind() == 0 ? 0x4b : 0x49;
-    moduleAccesser->getStatusModule().changeStatusRequest(statusKind, moduleAccesser);
-}
-
 // The situation (ground, air, cliff...) of the fighter changed. Outside the air this clears the per-air-time work
 // (jump counts, air dodge and special fall limits), and on a real landing also the fall records, after the audience
 // got to react to the landing.
@@ -4324,68 +2394,79 @@ void Fighter::notifyEventChangeSituation(SituationKind kind, SituationKind prevK
     moduleAccesser->getWorkManageModule().setInt(isAir, 0x10000001);
 }
 
-// The link events Fighter::notifyEventLink answers, as the receiver reads them. The senders build them from their own
-// definitions of the same layouts. HYPOTHESIS: the member names, from what this function does with each field.
+void Fighter::setLoupe(bool enable) {
+    if (enable == true && g_ftManager->isGameStarted() == true) {
+        if (unk138_loupe == false) {
+            m_outsideEventPresenter.notifyOutsideEventSetLoupe(1);
+            unk138_loupe = true;
+        }
+    } else if (unk138_loupe == true) {
+        m_outsideEventPresenter.notifyOutsideEventSetLoupe(0);
+        unk138_loupe = false;
+    }
+}
 
-// Event 6: another fighter treads on this one (see ftStatusUniqProcessTread::initStatus).
-struct ftLinkEventTreadRequest : soLinkEventArgs {
-    bool m_handled; // 0x5
-    bool unk6;      // 0x6
-    int m_node;     // 0x8
-};
+void Fighter::setLoupeDamage(bool enable) {
+    if (enable == true && g_ftManager->isGameStarted() == true) {
+        if (unk138_loupeDamage == false) {
+            unk138_loupeDamage = true;
+        }
+    } else if (unk138_loupeDamage == true) {
+        unk138_loupeDamage = false;
+    }
+}
 
-// Events 0x11, 0x1f: the sender asks for one of this fighter's nodes.
-struct ftLinkEventNode : soLinkEventArgs {
-    int m_node; // 0x8
-};
+void Fighter::setCursor(bool enable) {
+    if (enable == true && g_ftManager->isUnk6f10() == true) {
+        if (unk138_cursor == false) {
+            m_outsideEventPresenter.notifyOutsideEventSetCursor(1);
+            unk138_cursor = true;
+        }
+    } else if (unk138_cursor == true) {
+        m_outsideEventPresenter.notifyOutsideEventSetCursor(0);
+        unk138_cursor = false;
+    }
+}
 
-// Event 0xc: the catcher's attack on the captured fighter (soLinkEventCatchAttack).
-struct ftLinkEventCatchAttack : soLinkEventArgs {
-    u32 m_power; // 0x8
-    Vec3f m_pos; // 0xc
-    u32 unk18;   // 0x18
-};
+void Fighter::setNameCursor(bool enable) {
+    if (enable == true && g_ftManager->isUnk6f10() == true) {
+        if (unk138_nameCursor == false) {
+            m_outsideEventPresenter.notifyOutsideEventSetNameCursor(1);
+            unk138_nameCursor = true;
+        }
+    } else if (unk138_nameCursor == true) {
+        m_outsideEventPresenter.notifyOutsideEventSetNameCursor(0);
+        unk138_nameCursor = false;
+    }
+}
 
-// Event 0xe: the thrown object broke free (soLinkEventThrownCut).
-struct ftLinkEventThrownCut : soLinkEventArgs {
-    bool m_isDamageCut; // 0x5
-};
+void Fighter::setZoom(bool enable, short kind, float frames) {
+    if (enable == true) {
+        if (unk138_7 == false) {
+            m_moduleAccesser->getCameraModule().zoomIn(kind, 0, Vec2f(0.0f, 0.0f), frames);
+            unk138_7 = true;
+        }
+    } else if (unk138_7 == true) {
+        unk138_7 = false;
+        m_moduleAccesser->getCameraModule().zoomOut();
+    }
+}
 
-// Event 0x17.
-struct ftLinkEventSwallow : soLinkEventArgs {
-    int unk8;
-    int m_value;  // 0xc
-    bool m_flag;  // 0x10
-};
-
-// Events 0x22, 0x28: a value for the status work, then the status to change to and the task to link to.
-struct ftLinkEventStatus : soLinkEventArgs {
-    int m_value;      // 0x8
-    int m_statusKind; // 0xc
-    int m_taskId;     // 0x10
-};
-
-// Event 0x2c: the two tasks the fighter is linked to (Kirby's final smash calls the fighter in).
-struct ftLinkEventFinalCall : soLinkEventArgs {
-    int m_taskId;      // 0x8
-    int m_otherTaskId; // 0xc
-};
-
-// Event 0x2d: damage dealt through the link.
-struct ftLinkEventFinalAttack : soLinkEventArgs {
-    int unk8;
-    float m_damage; // 0xc
-};
-
-// Events 0x35 and 0x836: three floats (a clatter request, and the position the fighter hangs at).
-struct ftLinkEventVector : soLinkEventArgs {
-    Vec3f m_value; // 0x8
-};
-
-// Fills in what a throw-like event reports back to its sender.
-static inline void answerThrow(Fighter* fighter, ftLinkEventThrow* event) {
-    event->m_output0 = 0;
-    event->m_output1 = g_ftCommonDataAccesser.getParamEtc(fighter->m_kind)->m_hitTargets->m_data[1];
+bool Fighter::isTreadPassive() const {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    switch (moduleAccesser->getSituationModule().getKind()) {
+    case 0:
+    case 1:
+    case 2: {
+        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
+        if (g_ftCommonDataAccesser.getFtStatusData(const_cast<Fighter*>(this)->getFtKind(), statusKind)->unk0_1 == 2) {
+            return false;
+        }
+        return moduleAccesser->getCollisionHitModule().getTotalStatus(0) == 0;
+    }
+    default:
+        return false;
+    }
 }
 
 // Another object this fighter is linked to sent it an event: treads, catches and throws, the captures of the special
@@ -4745,6 +2826,385 @@ void Fighter::notifyEventLink(soLinkEventArgs* eventArgs, soModuleAccesser* modu
     StageObject::notifyEventLink(eventArgs, moduleAccesser, sender, unk4);
 }
 
+bool Fighter::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) {
+    s8 group = acmd->getGroup();
+    if (!isObserv(group)) {
+        return false;
+    }
+    if (acmd->getType() <= 4 || acmd->getType() >= 0x2c) {
+        return StageObject::notifyEventAnimCmd(acmd, moduleAccesser, unk3);
+    }
+    switch (acmd->getType()) {
+    case 0x9: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1) {
+            return true;
+        }
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        u8 cliffCheck = arg.getIntData();
+        if (cliffCheck != 0) {
+            moduleAccesser->getStatusModule().enableTransitionTermGroup(0xa);
+        } else {
+            moduleAccesser->getStatusModule().unableTransitionTermGroup(0xa);
+        }
+        moduleAccesser->getGroundModule().setCliffCheck(static_cast<soGroundShapeImpl::CliffCheckKind>(cliffCheck), 0);
+        return true;
+    }
+    case 0xb: {
+        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
+        moduleAccesser->getSoundModule().playSE(lists[2].sndIDs[randi(lists[2].numSndIDs)], true, false, 0);
+        return true;
+    }
+    case 0x1d: {
+        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
+        moduleAccesser->getSoundModule().playSE(lists[4].sndIDs[randi(lists[4].numSndIDs)], true, false, 0);
+        return true;
+    }
+    case 0x1e: {
+        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
+        moduleAccesser->getSoundModule().playSE(lists[5].sndIDs[randi(lists[5].numSndIDs)], true, false, 0);
+        return true;
+    }
+    case 0x18: {
+        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
+        if (lists[0].sndIDs != 0) {
+            moduleAccesser->getSoundModule().playSE(lists[0].sndIDs[randi(lists[0].numSndIDs)], true, false, 0);
+        }
+        return true;
+    }
+    case 0x19: {
+        soSoundModule::SoundIdList* lists = moduleAccesser->getSoundModule().getSoundIdData()->soundIdLists;
+        if (lists[1].sndIDs != 0) {
+            moduleAccesser->getSoundModule().playSE(lists[1].sndIDs[randi(lists[1].numSndIDs)], true, false, 0);
+        }
+        return true;
+    }
+    case 0x1f:
+        playEatSE();
+        return true;
+    case 0x20: {
+        if (acmd->getArgNum() < 2) {
+            return true;
+        }
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        int value = acGetCmdArg(args, 0).getIntData();
+        acShiftCmdArg(args);
+        int index = acGetCmdArg(args, 0).getIntData();
+        getOwner()->addLogInt(value, index, 0);
+        return true;
+    }
+    case 0x21: {
+        if (acmd->getArgNum() < 2) {
+            return true;
+        }
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        float value = acGetCmdArg(args, 0).getFloatData();
+        acShiftCmdArg(args);
+        int index = acGetCmdArg(args, 0).getIntData();
+        getOwner()->addLogFloat(value, index, 0);
+        return true;
+    }
+    case 0x5:
+        return true;
+    case 0x6:
+        startFinal();
+        return true;
+    case 0x7: {
+        bool isEnd = true;
+        acCmdArg arg;
+        if (acmd->getArg(&arg, 0) == true) {
+            isEnd = arg.getBoolData();
+        }
+        endFinal(isEnd, true, false);
+        return true;
+    }
+    case 0x8:
+        g_ftManager->removeDragoonAll(m_entryId);
+        return true;
+    case 0x1a: {
+        if (acmd->getArgNum() < 2) {
+            return true;
+        }
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        if (moduleAccesser->getItemManageModule().isHaveItem(0) == true) {
+            if (moduleAccesser->getItemManageModule().getShootItemBullet(0) == 0) {
+                acCmdArg emptyArg;
+                if (!acmd->getArg(&emptyArg, 1)) {
+                    return true;
+                }
+                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(emptyArg.getIntData()), false, false, 0);
+            } else {
+                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(arg.getIntData()), false, false, 0);
+            }
+        }
+        return true;
+    }
+    case 0xc: {
+        float slowRate = soValueAccesser::getConstantFloat(moduleAccesser, 0xc29, 0);
+        int slowFrames = soValueAccesser::getConstantInt(moduleAccesser, 0x59e7, 0);
+        m_outsideEventPresenter.notifyOutsideEventFinalSlow(slowRate, slowFrames);
+        return true;
+    }
+    case 0xd:
+        m_outsideEventPresenter.notifyOutsideEventFinalSlowCancel();
+        return true;
+    case 0xe:
+        m_outsideEventPresenter.notifyOutsideEventFinalStop();
+        return true;
+    case 0xf:
+        m_outsideEventPresenter.notifyOutsideEventFinalStopCancel();
+        return true;
+    case 0x10:
+        m_outsideEventPresenter.notifyOutsideEventEntryEnd();
+        return true;
+    case 0x1b: {
+        acCmdArg arg;
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        m_outsideEventPresenter.notifyOutsideEventResultWin(soValueAccesser::getValueInt(moduleAccesser, arg.getIntData(), 0));
+        return true;
+    }
+    case 0x11:
+        m_outsideEventPresenter.notifyOutsideEventResultEnd();
+        return true;
+    case 0x12: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1) {
+            return true;
+        }
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        attachItemHoldAnim(arg.getIntData(), 0);
+        return true;
+    }
+    case 0x13:
+        detachItemHoldAnim(true);
+        return true;
+    case 0x14: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 2) {
+            return true;
+        }
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        s32 articleId = acGetCmdArg(args, 0).getIntData();
+        s32 index = acGetCmdArg(args, 1).getIntData();
+        g_ftStatusUniqProcessWin.generateArticleWin(moduleAccesser, articleId, index);
+        return true;
+    }
+    case 0x15: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1) {
+            return true;
+        }
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        g_ftStatusUniqProcessWin.removeArticleWin(moduleAccesser, arg.getIntData());
+        return true;
+    }
+    case 0x16:
+        moduleAccesser->getWorkManageModule().offFlag(0x12000019);
+        setLoupe(false);
+        moduleAccesser->getWorkManageModule().offFlag(0x1200001a);
+        setLoupeDamage(false);
+        return true;
+    case 0x17: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1 || !acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        bool wasEnabled = moduleAccesser->getWorkManageModule().isFlag(0x1200001b);
+        bool enable = arg.getBoolData();
+        moduleAccesser->getWorkManageModule().setFlag(enable, 0x1200001b);
+        if (!wasEnabled && enable == true) {
+            int frame = 0;
+            if (acmd->getArgNum() > 1) {
+                acCmdArg frameArg;
+                if (!acmd->getArg(&frameArg, 1)) {
+                    return true;
+                }
+                if (frameArg.getArgType() == 5) {
+                    frame = soValueAccesser::getValueInt(moduleAccesser, frameArg.getIntData(), 0);
+                } else {
+                    frame = frameArg.getIntData();
+                }
+            }
+            moduleAccesser->getWorkManageModule().setInt(frame, 0x10000020);
+        }
+        return true;
+    }
+    case 0x2a: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1 || !acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        g_ftManager->unk6f_10 = arg.getBoolData();
+        return true;
+    }
+    case 0x25: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1 || !acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        moduleAccesser->getWorkManageModule().setFlag(arg.getBoolData(), 0x1200001c);
+        return true;
+    }
+    case 0x1c: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        bool flag = false;
+        if (static_cast<const soArrayFixed<const acCmdArgConv>&>(args).size() > 2) {
+            flag = acGetCmdArg(args, 2).getBoolData();
+        }
+        s32 kind = acGetCmdArg(args, 0).getIntData();
+        s32 id = acGetCmdArg(args, 1).getIntData();
+        ftLogTransactor::resetLogActionInfo(kind, id, flag, getOwner(), moduleAccesser);
+        return true;
+    }
+    case 0x23: {
+        soArrayContractibleTable<const acCmdArgConv> args = acmd->getArgList();
+        s32 slowStrength = acGetCmdArg(args, 0).getIntData();
+        s32 slowDuration = acGetCmdArg(args, 1).getIntData();
+        ftManager* manager = g_ftManager;
+        manager->setSlow(manager->getTeam(m_entryId, true, true), true, slowStrength, slowDuration);
+        return true;
+    }
+    case 0x24: {
+        bool isStart = false;
+        acCmdArg arg;
+        if (acmd->getArgNum() > 0 && acmd->getArg(&arg, 0) == true) {
+            isStart = arg.getBoolData();
+            if (isStart == true) {
+                m_outsideEventPresenter.notifyOutsideEventYoshiEggStart();
+            } else {
+                m_outsideEventPresenter.notifyOutsideEventYoshiEggEnd();
+            }
+        }
+        return true;
+    }
+    case 0xa: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1) {
+            return true;
+        }
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        m_outsideEventPresenter.notifyOutsideEventAppeal(arg.getIntData());
+        return true;
+    }
+    case 0x26: {
+        acCmdArg arg;
+        if (acmd->getArgNum() < 1) {
+            return true;
+        }
+        if (!acmd->getArg(&arg, 0)) {
+            return true;
+        }
+        g_ftManager->unk6f_40 = arg.getBoolData();
+        return true;
+    }
+    case 0x27: {
+        bool hasPrevMotionSpeed = false;
+        if (acmd->getArgNum() == 1) {
+            acCmdArg arg;
+            if (!acmd->getArg(&arg, 0)) {
+                return true;
+            }
+            hasPrevMotionSpeed = arg.getBoolData();
+        }
+        ftKineticEnergyMotion* motion = dynamic_cast<ftKineticEnergyMotion*>(getModuleAccesser()->getKineticModule().getEnergy(0));
+        if (!motion) {
+            return true;
+        }
+        motion->m_hasPrevMotionSpeed = hasPrevMotionSpeed;
+        return true;
+    }
+    case 0x28: {
+        if (moduleAccesser->getGroundModule().isAttach(0) == true) {
+            moduleAccesser->getGroundModule().detach(0);
+        }
+        Vec3f rot = moduleAccesser->getPostureModule().getRot(0);
+        rot.m_x = 0.0f;
+        moduleAccesser->getPostureModule().setRot(&rot, 0);
+        soKineticEnergyGroundMovement& movement = dynamic_cast<soKineticEnergyGroundMovement&>(*moduleAccesser->getKineticModule().getEnergy(6));
+        movement.m_rotationEnabled = false;
+        return true;
+    }
+    case 0x29:
+        return true;
+    case 0x2b: {
+        soModuleAccesser* accesser = getModuleAccesser();
+        accesser->getWorkManageModule().setInt(0, 0x10000038);
+        accesser->getWorkManageModule().setInt(0, 0x1000002c);
+        accesser->getWorkManageModule().setFloat(0.0f, 0x1100000d);
+        accesser->getWorkManageModule().setInt(0, 0x1000003d);
+        return true;
+    }
+    }
+    return false;
+}
+
+bool Fighter::isObserv(char unk1) {
+    return unk1 == 12;
+}
+
+void Fighter::playEatSE() { }
+
+void Fighter::notifyEventCollisionAttack(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) {
+    gfTask* task = gfTaskScheduler::getInstance()->getTaskById(static_cast<gfTask::Category>(collisionLog->m_taskCategory), collisionLog->m_taskId);
+    soCollisionAttackData* attackData = moduleAccesser->getCollisionAttackModule().getData(collisionLog->m_damageIndex, collisionLog->m_isAbsolute);
+    int hitStop = soDamageUtilActor::calcHitStopFrame(moduleAccesser, power, 1.0f, 1.0f, attackData, 0);
+    switch (collisionLog->m_kind) {
+    case 1:
+        if (task != NULL) {
+            soCollisionHitModule* hitModule = soExternalValueAccesser::getCollisionHitModule(&dynamic_cast<StageObject&>(*task));
+            if (hitModule->isReactionFrame() == true) {
+                hitStop = hitModule->getReactionFrame();
+            }
+        }
+        break;
+    case 2:
+        if (task != NULL) {
+            soCollisionShieldModule* shieldModule = soExternalValueAccesser::getCollisionShieldModule(&dynamic_cast<StageObject&>(*task));
+            if (shieldModule->isTurn(collisionLog->_35) == true) {
+                unk138_0 = true;
+            } else {
+                unk130 = power;
+                unk134 = moduleAccesser->getCollisionAttackModule().getPosX() < shieldModule->getPosX(collisionLog->_35) ? 1.0f : -1.0f;
+            }
+        }
+        break;
+    case 0:
+        if (moduleAccesser->getSituationModule().getKind() == 0 && task != NULL) {
+            if (!moduleAccesser->getCollisionAttackModule().checkRebound(moduleAccesser, &dynamic_cast<StageObject&>(*task), collisionLog, power, &unk128, &unk12C)) {
+                return;
+            }
+            hitStop = soDamageUtilActor::calcHitStopFrame(moduleAccesser, unk128, 1.0f, 1.0f, attackData, 0);
+        }
+        break;
+    }
+    if (unk114 < power) {
+        unk114 = power;
+    }
+    if (unk118 < hitStop) {
+        unk118 = hitStop;
+    }
+    notifyEventCollisionAttackFighter(power, collisionLog, moduleAccesser);
+    moduleAccesser->getStatusModule().checkAttack(moduleAccesser, collisionLog, power);
+}
+
+void Fighter::notifyEventCollisionAttackFighter(float power, const soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) { }
+
 // Called once after the attack collisions of a frame. Starts the turn after a hit on a blocking shield, applies the
 // hitstop and the rumble of the strongest hit, and starts the rebound status or the push back from a shield.
 bool Fighter::notifyEventCollisionAttackCheck(u32 flags) {
@@ -4786,6 +3246,985 @@ bool Fighter::notifyEventCollisionAttackCheck(u32 flags) {
         energy->enable();
     }
     return false;
+}
+
+void Fighter::notifyEventCollisionShield(soCollisionAttackModule* attackModule, float power,
+    soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser) {
+    moduleAccesser->getEffectModule().setShieldEffect(0x20);
+    switch (moduleAccesser->getStatusModule().getStatusKind()) {
+    case 0x1a:
+    case 0x1b:
+    case 0x1d:
+        break;
+    default:
+        return;
+    }
+    int collisionIndex = collisionLog->m_collsionIndex;
+    soCollisionAttackData* attackData = attackModule->getData(collisionIndex, collisionLog->m_isAbsolute);
+    if (power > unk120) {
+        unk120 = power;
+        unk124 = m_moduleAccesser->getDamageModule().getDamageLr(
+            posX, posY, attackModule, attackData, collisionIndex, collisionLog->m_isAbsolute);
+        moduleAccesser->getWorkManageModule().setFloat(attackData->m_hitStopDelay, 0x21000006);
+    }
+    if (moduleAccesser->getWorkManageModule().getInt(0x20000001) > 0) {
+        moduleAccesser->getEffectModule().setShieldEffect(0x7f);
+        moduleAccesser->getEffectModule().reqCommon(0x1b, 0.0f);
+    } else {
+        unk11C += power + attackData->m_subShield;
+    }
+}
+
+void Fighter::notifyEventCollisionShieldSearch(soCollisionSearchModule* searchModule, soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser) {
+    moduleAccesser->getEffectModule().setShieldEffect(0x20);
+}
+
+bool Fighter::notifyEventCollisionShieldCheck() {
+    if (unk120 > 0.0f) {
+        float shield = m_moduleAccesser->getWorkManageModule().getFloat(0x11000003);
+        if (unk11C > 0.0f) {
+            soModuleAccesser* moduleAccesser = m_moduleAccesser;
+            shield -= soValueAccesser::getConstantFloat(moduleAccesser, 0xca9, 0) +
+                unk11C * (1.0f - soValueAccesser::getConstantFloat(moduleAccesser, 0xcb0, 0)) *
+                soValueAccesser::getConstantFloat(moduleAccesser, 0xca8, 0);
+            float minimum = m_moduleAccesser->getWorkManageModule().getFloat(0x11000004);
+            if (shield < minimum) {
+                shield = minimum;
+            }
+        }
+        if (shield < 0.0f) {
+            m_moduleAccesser->getStatusModule().changeStatusRequest(0x56, m_moduleAccesser);
+        } else {
+            if (m_moduleAccesser->getSituationModule().getKind() != 0) {
+                return false;
+            }
+            m_moduleAccesser->getWorkManageModule().setFloat(shield, 0x11000003);
+            m_moduleAccesser->getWorkManageModule().setFloat(unk120, 0x21000008);
+            m_moduleAccesser->getWorkManageModule().setFloat(unk124, 0x21000009);
+            m_moduleAccesser->getStatusModule().changeStatusRequest(0x1d, m_moduleAccesser);
+        }
+        m_moduleAccesser->getStopModule().setHitStop((int)unk120, false);
+        return true;
+    }
+    return false;
+}
+
+void Fighter::notifyEventCollisionReflector(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float, soModuleAccesser* moduleAccesser) {
+    if (groupIndex == 1) {
+        if (power >= m_moduleAccesser->getCollisionReflectorModule().getAttackLimit(groupIndex)) {
+            unk138_2 = true;
+            return;
+        } else {
+            unk138_1 = true;
+        }
+    }
+    soModuleAccesser* acc = m_moduleAccesser;
+    ftLogTransactor::notifyEventCollisionReflector(acc, getOwner());
+}
+
+void Fighter::notifyEventCollisionReflectorSearch(soCollisionSearchModule* searchModule, soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser) {
+    if ((int)groupIndex == 1) {
+        unk138_1 = true;
+    }
+    soModuleAccesser* acc = m_moduleAccesser;
+    ftLogTransactor::notifyEventCollisionReflector(acc, getOwner());
+}
+
+bool Fighter::notifyEventCollisionReflectorCheck() {
+    if (unk138_1 == true) {
+        m_moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f67), false, false, 0);
+    } else if (unk138_2 == true) {
+        m_moduleAccesser->getCollisionReflectorModule().clearAll(1);
+        m_moduleAccesser->getWorkManageModule().setInt(1, 0x1000003a);
+    }
+    return false;
+}
+
+void Fighter::notifyEventCollisionAbsorber(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser) { }
+
+bool Fighter::notifyEventCollisionAbsorberCheck() {
+    return false;
+}
+
+bool Fighter::notifyEventCaptureStatus(soModuleAccesser* moduleAccesser, int taskId, int unk2, int unk3) {
+    return captureModule(moduleAccesser).capture(taskId, unk2, unk3);
+}
+
+void Fighter::notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) { }
+
+bool Fighter::notifyEventCollisionSearchCheck() {
+    return false;
+}
+
+void Fighter::notifyEventChangeCollisionHit(int previousStatus, soModuleAccesser* moduleAccesser) {
+    int status = moduleAccesser->getCollisionHitModule().getTotalStatus(0);
+    if (status != previousStatus) {
+        int previousEffect = s_hitStatusEffects[previousStatus];
+        if (previousEffect >= 0) {
+            moduleAccesser->getEffectModule().removeCommon(previousEffect);
+        }
+    }
+    if (status == 0) {
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000035) == true) {
+            moduleAccesser->getCollisionReflectorModule().setStatusAll(2, 1);
+        }
+    } else {
+        int effect = s_hitStatusEffects[status];
+        if (effect >= 0) {
+            moduleAccesser->getEffectModule().reqCommon(effect, 0.0f);
+        }
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000035) == true) {
+            moduleAccesser->getCollisionReflectorModule().clearAll(1);
+        }
+    }
+}
+
+void Fighter::notifyEventOnDamage(soDamage* damage, bool reaction, soModuleAccesser* moduleAccesser) {
+    m_outsideEventPresenter.onDamage(damage, reaction, getOwner(), moduleAccesser);
+    dropItemCheck(damage, reaction);
+    if (reaction == true && damage->m_reaction > 0.0f) {
+        int count = moduleAccesser->getWorkManageModule().getInt(0x1000002c);
+        moduleAccesser->getWorkManageModule().setInt(count + 1, 0x1000002c);
+        float totalDamage = moduleAccesser->getWorkManageModule().getFloat(0x1100000d);
+        totalDamage += damage->m_damageAdd;
+        moduleAccesser->getWorkManageModule().setFloat(totalDamage, 0x1100000d);
+        m_outsideEventPresenter.notifyOutsideEventSucceedHit(count + 1, totalDamage);
+    }
+    if (moduleAccesser->getWorkManageModule().isFlag(0x12000012) == true) {
+        moduleAccesser->getWorkManageModule().subFloat(damage->m_damageAdd, 0x1100000c);
+    }
+    if (damage->m_damageAdd > 0.0f && unk139_0 == true) {
+        ftUtil::setDamageRumble(moduleAccesser, damage->m_damageAdd);
+    }
+    moduleAccesser->getCameraModule().setDamage(static_cast<unsigned short>(damage->m_damage), 0);
+    bool knockedOut;
+    if (static_cast<bool>(g_ftManager->m_isStamina) == true &&
+        getOwner()->getHitPoint() < 1.0f &&
+        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == false) {
+        knockedOut = true;
+    } else {
+        knockedOut = false;
+    }
+    if (knockedOut == true) {
+        toKnockOut();
+    }
+}
+
+void Fighter::notifyEventAddDamage(soDamage* damage, soModuleAccesser* moduleAccesser) {
+    m_outsideEventPresenter.addDamage(damage, getOwner(), moduleAccesser);
+    if (damage->m_damageAdd_ > 0.0f && unk139_0 == true) {
+        moduleAccesser->getControllerModule().setRumble(4, 0, false, -1);
+    }
+    moduleAccesser->getCameraModule().setDamage(static_cast<unsigned short>(damage->m_damage), 0);
+    bool knockedOut;
+    if (static_cast<bool>(g_ftManager->m_isStamina) == true &&
+        getOwner()->getHitPoint() < 1.0f &&
+        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == false) {
+        knockedOut = true;
+    } else {
+        knockedOut = false;
+    }
+    if (knockedOut == true) {
+        toKnockOut();
+    }
+}
+
+void Fighter::setTeam(int team, int team2nd) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    moduleAccesser->getTeamModule().setTeam(team, false);
+    moduleAccesser->getTeamModule().set2nd(team2nd);
+    if (moduleAccesser->getItemManageModule().isHaveItem(0) == true) {
+        moduleAccesser->getItemManageModule().setHaveItemTeam(team, 0);
+    }
+}
+
+void Fighter::notifyEventTurn(float lr, float prevLr, soModuleAccesser* moduleAccesser) {
+    moduleAccesser->getStatusModule().onChangeLr(moduleAccesser, lr, prevLr);
+    if (static_cast<soTurnModule*>(moduleAccesser->m_enumerationStart->m_turnModule)->isExtern() == true) {
+        Vec3f reflection(-1.0f, 0.0f, 0.0f);
+        moduleAccesser->getKineticModule().reflectSpeed(&reflection, soKineticEnergy::AttributeFlag(1));
+        ftKineticEnergyMotion& motion = dynamic_cast<ftKineticEnergyMotion&>(*moduleAccesser->getKineticModule().getEnergy(0));
+        if (prevLr != motion.m_facing) {
+            motion.m_prevMotionSpeed.m_x = -motion.m_prevMotionSpeed.m_x;
+            motion.m_facing = prevLr;
+        }
+    }
+}
+
+void Fighter::dropItemCheck(const soDamage* damage, bool reaction) {
+    float angle;
+    int taskId;
+    int percent;
+    soModelModule* model;
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    ftOwner* owner = getOwner();
+    if (reaction == true) {
+        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
+        if (damage->m_attackData.m_attribute != 7 &&
+            !g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind)->unk0_29 &&
+            (static_cast<int>(moduleAccesser->getItemManageModule().getAttachItemCount()) > 0 ||
+             moduleAccesser->getItemManageModule().getHaveItemSize(0) == 0)) {
+            if (randi(soValueAccesser::getConstantInt(moduleAccesser, 0x5a5a, 0)) < damage->m_damageAdd) {
+                if (moduleAccesser->getItemManageModule().getHaveItemSize(0) == 0) {
+                    moduleAccesser->getItemManageModule().dropItem(90.0f, 0.0f, 0);
+                    moduleAccesser->getWorkManageModule().onFlag(0x12000004);
+                } else if (!owner->getRabbitCap() &&
+                           moduleAccesser->getItemManageModule().isAttachItem(static_cast<itKind>(0x44)) == true) {
+                    moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(0x44), 90.0f, 0.0f);
+                } else if (!owner->getReflector() &&
+                           moduleAccesser->getItemManageModule().isAttachItem(static_cast<itKind>(1)) == true) {
+                    moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(1), 90.0f, 0.0f);
+                } else if (moduleAccesser->getItemManageModule().isAttachItem(static_cast<itKind>(0x32)) == true) {
+                    moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(0x32), 90.0f, 0.0f);
+                }
+            }
+            if (moduleAccesser->getItemManageModule().getHaveItemTrait(0).m_mask & 2) {
+                if (moduleAccesser->getItemManageModule().getShootItemBullet(0) == 0) {
+                    if (randi(soValueAccesser::getConstantInt(moduleAccesser, 0x5a5b, 0)) == 0) {
+                        moduleAccesser->getItemManageModule().dropItem(90.0f, 0.0f, 0);
+                        moduleAccesser->getWorkManageModule().onFlag(0x12000004);
+                    }
+                }
+            }
+        }
+        int count = static_cast<u8>(g_ftManager->getDragoonCount(m_entryId));
+        if (count > 0) {
+            int rate = soValueAccesser::getConstantInt(moduleAccesser, 0x5a66, 0);
+            float base = soValueAccesser::getConstantInt(moduleAccesser, 0x5a67, 0);
+            float mul = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
+            percent = rate * static_cast<int>(damage->m_damageAdd + mul * base);
+            int i = count;
+            for (i--; i >= 0; i--) {
+                if (randi(100) < percent) {
+                    int variation = g_ftManager->getDragoonVariation(m_entryId, static_cast<u8>(i));
+                    g_ftManager->removeDragoon(m_entryId, static_cast<u8>(variation));
+                    if (moduleAccesser->getItemManageModule().haveItem(static_cast<itKind>(0x14), static_cast<u8>(variation), 0, false)) {
+                        moduleAccesser->getItemManageModule().dropItem(
+                            90.0f - randf() * soValueAccesser::getConstantFloat(moduleAccesser, 0xd80, 0),
+                            soValueAccesser::getConstantFloat(moduleAccesser, 0xd81, 0), 0);
+                        moduleAccesser->getWorkManageModule().onFlag(0x12000004);
+                    }
+                }
+            }
+        }
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true &&
+            !moduleAccesser->getWorkManageModule().isFlag(0x12000007) &&
+            !moduleAccesser->getWorkManageModule().isFlag(0x1200001e) &&
+            g_ftManager->isReadyFinalResource(m_entryId) == true && !owner->getFinalContinue()) {
+            int damageCount = static_cast<int>(damage->m_damageAdd + soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0) *
+                soValueAccesser::getConstantInt(moduleAccesser, 0x5a18, 0));
+            if (randi(100) < damageCount * soValueAccesser::getConstantInt(moduleAccesser, 0x5a17, 0)) {
+                endFinal(true, true, true);
+                model = moduleAccesser->m_enumerationStart->m_modelModule;
+                Vec3f pos = model->getNodeGlobalPosition(model->getCorrectNodeId(0x12d), false);
+                if (itManager::getInstance()->createItem(&pos, moduleAccesser->getPostureModule().getLr(),
+                        static_cast<itKind>(0x37), 0, m_taskId) != NULL) {
+                    moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
+                }
+            }
+        }
+    }
+    if (g_ftManager->m_gameRule == 2 && !damage->m_attackData.m_noTransaction) {
+        Vec3f pos;
+        Vec2f speed;
+        float power = damage->m_reaction;
+        if (power > 0.0f) {
+            Vec2f damageSpeed = damage->m_speed;
+            angle = soDamageUtilActor::getDamageAngle(
+                moduleAccesser, power, damage->m_attackData.m_vector, &damageSpeed, damage->m_lr);
+            if (moduleAccesser->getSituationModule().getKind() == 0) {
+                if (0.0f == angle) {
+                    angle = 1.5707964f;
+                }
+            } else if (damage->m_lr > 0.0f) {
+                if (angle > 3.1415927f) {
+                    angle = 9.424778f - angle;
+                } else {
+                    angle = 3.1415927f - angle;
+                }
+            }
+            Vec2f(0.01f * damage->m_reaction, 0.0f).rot(angle, &speed);
+            pos.set(damage->m_collisionLog.m_pos.m_x, damage->m_collisionLog.m_pos.m_y, 0.0f);
+        } else {
+            float speedY = soValueAccesser::getConstantFloat(moduleAccesser, 0xd20, 0);
+            speed.m_x = 0.0f;
+            speed.m_y = speedY;
+            int nodeId = moduleAccesser->getModelModule().getCorrectNodeId(0x12d);
+            pos = moduleAccesser->getModelModule().getNodeGlobalPosition(nodeId, false);
+        }
+        int amount = static_cast<int>(damage->m_damageAdd * owner->getCoinDropRate() * (1.0f + 0.2f * randf()));
+        if (amount == 0) {
+            amount = 1;
+        }
+        taskId = m_taskId;
+        int coin = itManager::getInstance()->createMoney(taskId, &pos, &speed, amount, 1, owner->isDropOnlyBill());
+        if (coin > 0) {
+            soDamageAttackerInfo attackerInfo;
+            moduleAccesser->getDamageModule().getAttackerInfo(&attackerInfo);
+            if (attackerInfo.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(attackerInfo.m_indirectEntryId) == true &&
+                m_entryId != attackerInfo.m_indirectEntryId) {
+                g_ftManager->generateCoin(attackerInfo.m_indirectEntryId, coin);
+            }
+            g_ftManager->lostCoin(m_entryId, coin, false);
+        }
+    }
+}
+
+void Fighter::dropDragoonAll() {
+    u8 count = g_ftManager->getDragoonCount(m_entryId);
+    for (int i = count - 1; i >= 0; i--) {
+        int variation = g_ftManager->getDragoonVariation(m_entryId, static_cast<u8>(i));
+        g_ftManager->removeDragoon(m_entryId, static_cast<u8>(variation));
+        if (getModuleAccesser()->getItemManageModule().haveItem(static_cast<itKind>(0x14), static_cast<u8>(variation), 0, false)) {
+            float rnd = 0.5f * randf();
+            float idx = static_cast<float>(i);
+            float angle = 45.0f + 45.0f * idx + 45.0f * rnd;
+            getModuleAccesser()->getItemManageModule().dropItem(angle, 1.0f, 0);
+        }
+    }
+}
+
+void Fighter::startScaling(ScalingKind kind, ScalingType type) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (moduleAccesser->getWorkManageModule().isFlag(0x12000021) == true ||
+        moduleAccesser->getWorkManageModule().isFlag(0x12000032) == true ||
+        moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
+        return;
+    }
+    int status = moduleAccesser->getWorkManageModule().getInt(0x10000023);
+    int curKind = moduleAccesser->getWorkManageModule().getInt(0x10000024);
+    if (kind == 2 || curKind != kind) {
+        switch (type) {
+        case 0:
+            if (curKind != kind) {
+                resetScalingCore(m_moduleAccesser);
+            }
+            moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
+            moduleAccesser->getWorkManageModule().setInt(4, 0x10000023);
+            moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
+            break;
+        case 1:
+            if (curKind != kind) {
+                resetScalingCore(m_moduleAccesser);
+            }
+            moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
+            moduleAccesser->getWorkManageModule().setInt(6, 0x10000023);
+            moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
+            break;
+        }
+    } else {
+        switch (type) {
+        case 0:
+            if (status < 3) {
+                if (curKind != kind) {
+                    resetScalingCore(m_moduleAccesser);
+                }
+                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
+                moduleAccesser->getWorkManageModule().setInt(4, 0x10000023);
+                moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
+            } else if (status > 4) {
+                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
+                moduleAccesser->getWorkManageModule().setInt(1, 0x10000023);
+                moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
+            } else {
+                if (kind == 1) {
+                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a79, 0);
+                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000021);
+                } else {
+                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7b, 0);
+                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000022);
+                }
+            }
+            break;
+        case 1:
+            if (status < 3) {
+                if (curKind != kind) {
+                    resetScalingCore(m_moduleAccesser);
+                }
+                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
+                moduleAccesser->getWorkManageModule().setInt(6, 0x10000023);
+                moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
+            } else if (status < 5) {
+                moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
+                moduleAccesser->getWorkManageModule().setInt(2, 0x10000023);
+                moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
+            } else {
+                if (kind == 1) {
+                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a79, 0);
+                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000021);
+                } else {
+                    int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7b, 0);
+                    moduleAccesser->getWorkManageModule().setInt(frame, 0x10000022);
+                }
+            }
+            break;
+        }
+    }
+}
+
+void Fighter::restoreScaling() {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    if (moduleAccesser->getSituationModule().getKind() != 5 &&
+        moduleAccesser->getWorkManageModule().getInt(0x10000023) >= 2 &&
+        !moduleAccesser->getWorkManageModule().isFlag(0x12000032) &&
+        !moduleAccesser->getWorkManageModule().isFlag(0x12000018)) {
+        if (moduleAccesser->getWorkManageModule().getInt(0x10000023) == 3) {
+            moduleAccesser->getWorkManageModule().setInt(2, 0x10000023);
+            moduleAccesser->getStatusModule().changeStatusRequest(0xf2, moduleAccesser);
+        } else {
+            moduleAccesser->getWorkManageModule().setInt(1, 0x10000023);
+            moduleAccesser->getStatusModule().changeStatusRequest(0xf3, moduleAccesser);
+        }
+    } else {
+        resetScalingCore(getModuleAccesser());
+    }
+}
+
+void Fighter::fixedScaling(bool setStatus, int kind, int status, int frame, float scale) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    if (setStatus == true) {
+        moduleAccesser->getPostureModule().setScale(scale);
+        switch (kind) {
+        case 1: {
+            moduleAccesser->getParamCustomizeModule().addCustomize(0);
+            if (frame == -1) {
+                frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a79, 0);
+                float limit = soValueAccesser::getConstantFloat(moduleAccesser, 0xd96, 0);
+                float damage = moduleAccesser->getDamageModule().getDamage(0);
+                if (damage > limit) {
+                    int maxAdd = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7a, 0);
+                    float add = damage - limit;
+                    if (add >= maxAdd) {
+                        add = maxAdd;
+                    }
+                    frame += add;
+                }
+            }
+            moduleAccesser->getWorkManageModule().setInt(frame, 0x10000021);
+            moduleAccesser->getWorkManageModule().onFlag(0x12000014);
+            float initPitch = moduleAccesser->getWorkManageModule().getFloat(0x11000011);
+            float pitch;
+            if (moduleAccesser->getWorkManageModule().getFloat(0x1100000b) < scale) {
+                if (initPitch < 1.0f) {
+                    pitch = 0.75f;
+                } else if (initPitch > 1.0f) {
+                    pitch = 1.12f;
+                } else {
+                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd94, 0);
+                }
+            } else {
+                if (initPitch < 1.0f) {
+                    pitch = 1.12f;
+                } else if (initPitch > 1.0f) {
+                    pitch = 2.0f;
+                } else {
+                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd95, 0);
+                }
+            }
+            moduleAccesser->getSoundModule().setSEPitch(pitch);
+            break;
+        }
+        case 2: {
+            moduleAccesser->getParamCustomizeModule().addCustomize(1);
+            if (frame == -1) {
+                frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7b, 0);
+            }
+            moduleAccesser->getWorkManageModule().setInt(frame, 0x10000022);
+            moduleAccesser->getWorkManageModule().onFlag(0x12000015);
+            float initPitch = moduleAccesser->getWorkManageModule().getFloat(0x11000011);
+            float pitch;
+            if (moduleAccesser->getWorkManageModule().getFloat(0x1100000b) < scale) {
+                if (initPitch < 1.0f) {
+                    pitch = 0.63f;
+                } else if (initPitch > 1.0f) {
+                    pitch = 1.0f;
+                } else {
+                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd9b, 0);
+                }
+            } else {
+                if (initPitch < 1.0f) {
+                    pitch = 1.12f;
+                } else if (initPitch > 1.0f) {
+                    pitch = 2.0f;
+                } else {
+                    pitch = soValueAccesser::getConstantFloat(moduleAccesser, 0xd9c, 0);
+                }
+            }
+            moduleAccesser->getSoundModule().setSEPitch(pitch);
+            break;
+        }
+        }
+        moduleAccesser->getWorkManageModule().setInt(status, 0x10000023);
+        moduleAccesser->getWorkManageModule().setInt(kind, 0x10000024);
+    } else {
+        float initScale = moduleAccesser->getWorkManageModule().getFloat(0x1100000b);
+        moduleAccesser->getPostureModule().setScale(initScale);
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000014) == true) {
+            moduleAccesser->getWorkManageModule().offFlag(0x12000014);
+            moduleAccesser->getParamCustomizeModule().removeCustomize(0);
+            moduleAccesser->getSoundModule().setSEPitch(moduleAccesser->getWorkManageModule().getFloat(0x11000011));
+        }
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000015) == true) {
+            moduleAccesser->getWorkManageModule().offFlag(0x12000015);
+            moduleAccesser->getParamCustomizeModule().removeCustomize(1);
+            moduleAccesser->getSoundModule().setSEPitch(moduleAccesser->getWorkManageModule().getFloat(0x11000011));
+        }
+        moduleAccesser->getWorkManageModule().setInt(status, 0x10000023);
+    }
+}
+
+void Fighter::setSlow(bool setStatus, int slowStrength, int duration, bool useTimerEffect) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (setStatus == true) {
+        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
+        union {
+            ftStatusFlagData status;
+            u32 words[2];
+        } flags;
+        flags.status = *g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind);
+        if ((flags.words[1] >> 27) & 1) {
+            return;
+        }
+        if (useTimerEffect == true) {
+            float rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
+            float frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a81, 0);
+            frames *= rate;
+            duration -= (int)frames;
+            if (moduleAccesser->getWorkManageModule().isFlag(0x12000026) == true) {
+                moduleAccesser->getEffectModule().removeScreen(8);
+            }
+            moduleAccesser->getEffectModule().reqScreen(8);
+            moduleAccesser->getWorkManageModule().onFlag(0x12000027);
+        }
+        moduleAccesser->getSlowModule().set(slowStrength, duration);
+        moduleAccesser->getWorkManageModule().onFlag(0x12000026);
+    } else if (moduleAccesser->getWorkManageModule().isFlag(0x12000026) == true) {
+        moduleAccesser->getSlowModule().clear();
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000027) == true) {
+            moduleAccesser->getEffectModule().removeScreen(8);
+            moduleAccesser->getEffectModule().reqScreen(9);
+            moduleAccesser->getWorkManageModule().offFlag(0x12000027);
+        }
+        moduleAccesser->getWorkManageModule().offFlag(0x12000026);
+    }
+}
+
+bool Fighter::setMetal(bool setStatus, float health, int frames) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (setStatus == true) {
+        int duration = frames;
+        if (frames == -1) {
+            moduleAccesser->getControllerModule().setRumble(0xd, 0, false, -1);
+            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a7d, 0);
+        }
+        moduleAccesser->getWorkManageModule().setInt(duration, 0x10000025);
+        float power = health;
+        if (-1.0f == health) {
+            power = soValueAccesser::getConstantFloat(moduleAccesser, 0xd9d, 0);
+        }
+        moduleAccesser->getWorkManageModule().setFloat(power, 0x1100000c);
+        moduleAccesser->getParamCustomizeModule().addCustomize(3);
+        moduleAccesser->getModelModule().switchEnvMap(true);
+        moduleAccesser->getWorkManageModule().onFlag(0x12000012);
+    } else if (moduleAccesser->getWorkManageModule().isFlag(0x12000012) == true) {
+        moduleAccesser->getParamCustomizeModule().removeCustomize(3);
+        moduleAccesser->getModelModule().switchEnvMap(false);
+        moduleAccesser->getWorkManageModule().offFlag(0x12000012);
+    }
+    onSetMetal(setStatus, health, frames);
+    return true;
+}
+
+void Fighter::onSetMetal(bool, float, int) { }
+
+void Fighter::setCurry(bool setStatus, int duration) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (setStatus == true) {
+        bool knockedOut;
+        if (static_cast<bool>(g_ftManager->m_isStamina) == true &&
+            getOwner()->getHitPoint() < 1.0f &&
+            m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == false) {
+            knockedOut = true;
+        } else {
+            knockedOut = false;
+        }
+        if (knockedOut == true) {
+            return;
+        }
+        if (duration == -1) {
+            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a6c, 0);
+        }
+        moduleAccesser->getWorkManageModule().setInt(duration, 0x10000019);
+        if (!moduleAccesser->getWorkManageModule().isFlag(0x1200000a)) {
+            float angle = soValueAccesser::getConstantFloat(moduleAccesser, 0xd8b, 0);
+            moduleAccesser->getWorkManageModule().setFloat(angle, 0x11000007);
+            float angleSpeed = soValueAccesser::getConstantFloat(moduleAccesser, 0xd8c, 0);
+            moduleAccesser->getWorkManageModule().setFloat(angleSpeed, 0x11000008);
+            moduleAccesser->getWorkManageModule().setInt(0, 0x1000001a);
+            if (!getOwner()->getCurry()) {
+                moduleAccesser->getEffectModule().removeAll(8);
+                moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x53), 8);
+            }
+            if (moduleAccesser->getWorkManageModule().getInt(0x1000002e) == -1) {
+                int handle = moduleAccesser->getSoundModule().playSENo3d(static_cast<SndID>(0x1f4d), true);
+                moduleAccesser->getWorkManageModule().setInt(handle, 0x1000002e);
+            }
+            moduleAccesser->getWorkManageModule().onFlag(0x1200000a);
+        }
+    } else if (moduleAccesser->getWorkManageModule().isFlag(0x1200000a) == true) {
+        moduleAccesser->getEffectModule().removeAll(8);
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true) {
+            moduleAccesser->getEffectModule().reqEmit(static_cast<EfID>(0x48), 8);
+        }
+        int handle = moduleAccesser->getWorkManageModule().getInt(0x1000002e);
+        if (handle != -1) {
+            moduleAccesser->getSoundModule().stopSEHandle(handle, 0);
+            moduleAccesser->getWorkManageModule().setInt(-1, 0x1000002e);
+        }
+        moduleAccesser->getWorkManageModule().offFlag(0x1200000a);
+    }
+}
+
+void Fighter::setHammer(bool setStatus, int kind) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (setStatus == true) {
+        moduleAccesser->getWorkManageModule().offFlag(0x1200000c);
+        moduleAccesser->getWorkManageModule().offFlag(0x1200000d);
+        moduleAccesser->getWorkManageModule().onFlag(0x1200000b);
+        int duration;
+        if (kind == 0) {
+            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a6e, 0);
+        } else {
+            duration = soValueAccesser::getConstantInt(moduleAccesser, 0x5a71, 0);
+            float rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xdb2, 0);
+            float frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a72, 0);
+            frames *= rate;
+            duration -= (int)frames;
+            moduleAccesser->getWorkManageModule().setInt(duration, 0x1000001b);
+            moduleAccesser->getSoundModule().playSENo3d((SndID)0x1c, true);
+        }
+        moduleAccesser->getWorkManageModule().setInt(duration, 0x1000001b);
+    } else if (moduleAccesser->getWorkManageModule().isFlag(0x1200000b) == true) {
+        int handle = moduleAccesser->getWorkManageModule().getInt(0x1000001d);
+        if (handle != -1) {
+            moduleAccesser->getSoundModule().stopSEHandle(handle, 0);
+            moduleAccesser->getWorkManageModule().setInt(-1, 0x1000001d);
+        }
+        moduleAccesser->getEffectModule().removeCommon(0x14);
+        moduleAccesser->getEffectModule().removeCommon(0x15);
+        moduleAccesser->getEffectModule().removeCommon(0x16);
+        moduleAccesser->getWorkManageModule().offFlag(0x1200000b);
+    }
+}
+
+void Fighter::setSuperStar(bool setStatus, int duration, bool checkStatus) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (checkStatus == true) {
+        if (g_ftCommonDataAccesser.getFtStatusData(getFtKind(), moduleAccesser->getStatusModule().getStatusKind())->unk4_2 != 0) {
+            return;
+        }
+    }
+    if (setStatus == true) {
+        int frames = soValueAccesser::getConstantInt(moduleAccesser, 0x5a77, 0);
+        if (duration == -1) {
+            duration = frames;
+            moduleAccesser->getControllerModule().setRumble(0x12, 0, false, -1);
+        }
+        moduleAccesser->getWorkManageModule().setInt(duration, 0x1000001e);
+        moduleAccesser->getCollisionHitModule().setInvincibleFrameGlobal(duration, true, 0);
+        moduleAccesser->getEffectModule().removeTime(0x55);
+        moduleAccesser->getEffectModule().reqTimeFollow(
+            static_cast<EfID>(0x55), 0, duration,
+            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f),
+            soValueAccesser::getConstantFloat(moduleAccesser, 0xbe9, 0), 0);
+        moduleAccesser->getEffectModule().removeCommon(0x17);
+        moduleAccesser->getEffectModule().reqCommon(0x17, static_cast<float>(duration));
+        if (moduleAccesser->getWorkManageModule().getInt(0x1000001f) == -1) {
+            int handle = moduleAccesser->getSoundModule().playSENo3d(static_cast<SndID>(0x2074), true);
+            moduleAccesser->getWorkManageModule().setInt(handle, 0x1000001f);
+        }
+        moduleAccesser->getWorkManageModule().onFlag(0x1200000e);
+    } else if (moduleAccesser->getWorkManageModule().isFlag(0x1200000e) == true) {
+        int handle = moduleAccesser->getWorkManageModule().getInt(0x1000001f);
+        if (handle != -1) {
+            moduleAccesser->getSoundModule().stopSEHandle(handle, 0);
+            moduleAccesser->getWorkManageModule().setInt(-1, 0x1000001f);
+        }
+        moduleAccesser->getEffectModule().removeTime(0x55);
+        moduleAccesser->getEffectModule().removeCommon(0x17);
+        moduleAccesser->getWorkManageModule().offFlag(0x1200000e);
+    }
+}
+
+void Fighter::setFlower(bool setStatus, float rate, float size, bool unk4, bool unk5) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (setStatus == true) {
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000009) == true) {
+            float clatter = moduleAccesser->getControllerModule().getClatterTime(1);
+            float maxClatter = soValueAccesser::getConstantFloat(moduleAccesser, 0xd84, 0);
+            float next = clatter + rate;
+            if (next > maxClatter) {
+                next = maxClatter;
+            }
+            moduleAccesser->getControllerModule().setClatterTime(next, 1);
+        } else if (moduleAccesser->getItemManageModule().attachItem(static_cast<itKind>(0x2f), 0, unk4) == true) {
+            float base = rate + static_cast<float>(soValueAccesser::getConstantInt(moduleAccesser, 0x5a69, 0));
+            float arg3 = soValueAccesser::getConstantFloat(moduleAccesser, 0xd83, 0);
+            float arg2 = soValueAccesser::getConstantFloat(moduleAccesser, 0xd82, 0);
+            moduleAccesser->getControllerModule().startClatter(base, arg2, arg3, 0, -1, 1, false);
+        }
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000009) == true) {
+            moduleAccesser->getWorkManageModule().addFloat(size, 0x11000006);
+            float flowerScale = soValueAccesser::getConstantFloat(moduleAccesser, 0xd86, 0) +
+                moduleAccesser->getWorkManageModule().getFloat(0x11000006) *
+                soValueAccesser::getConstantFloat(moduleAccesser, 0xd88, 0);
+            float maxScale = soValueAccesser::getConstantFloat(moduleAccesser, 0xd87, 0);
+            if (flowerScale > maxScale) {
+                flowerScale = maxScale;
+            }
+            float scale = flowerScale * soValueAccesser::getConstantFloat(moduleAccesser, 0xbe9, 0);
+            moduleAccesser->getItemManageModule().scaleAttach(static_cast<itKind>(0x2f), scale);
+        }
+    } else if (moduleAccesser->getWorkManageModule().isFlag(0x12000009) == true) {
+        moduleAccesser->getWorkManageModule().offFlag(0x12000009);
+        moduleAccesser->getWorkManageModule().setFloat(0.0f, 0x11000006);
+        if (unk5 == true) {
+            moduleAccesser->getItemManageModule().dropAttach(static_cast<itKind>(0x2f), 90.0f, 0.0f);
+        } else {
+            moduleAccesser->getItemManageModule().ejectAttach(static_cast<itKind>(0x2f), true, false);
+        }
+    }
+}
+
+bool Fighter::isHeartSwapEnableCondition() const {
+    if (m_moduleAccesser->getWorkManageModule().isFlag(0x12000007) == true ||
+        g_ftCommonDataAccesser.getFtStatusData(const_cast<Fighter*>(this)->getFtKind(), m_moduleAccesser->getStatusModule().getStatusKind())->unk4_0 != 0 ||
+        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
+        return false;
+    }
+    return true;
+}
+
+void Fighter::setHeartSwap(int givingPlayerEntryID, int givingPlayerEntryId, bool setStatus) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (givingPlayerEntryID != -1) {
+        int taskId = m_taskId;
+        Vec3f position = g_ftManager->getFighterCenterPos(givingPlayerEntryID, -1);
+        int heartId = itManager::getInstance()->createManaphyHeart(&position, taskId, taskId);
+        moduleAccesser->getWorkManageModule().setInt(heartId, 0x10000030);
+        moduleAccesser->getWorkManageModule().setInt(givingPlayerEntryID, 0x1000002f);
+        moduleAccesser->getStatusModule().changeStatusForce(0xf4, moduleAccesser);
+    } else if (moduleAccesser->getWorkManageModule().getInt(0x1000002f) != -1) {
+        moduleAccesser->getWorkManageModule().setInt(-1, 0x1000002f);
+        if (setStatus == true) {
+            int taskId = m_taskId;
+            Vec3f position = g_ftManager->getFighterCenterPos(givingPlayerEntryId, -1);
+            int heartId = itManager::getInstance()->createManaphyHeart(&position, taskId, taskId);
+            moduleAccesser->getWorkManageModule().setInt(heartId, 0x10000030);
+            if (moduleAccesser->getSituationModule().getKind() != 5) {
+                moduleAccesser->getStatusModule().changeStatusForce(0xf5, moduleAccesser);
+            }
+        }
+    }
+}
+
+void Fighter::touchItem(soLinkTouchItemEventArgs* args) {
+    int statusKind;
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    BaseItem* item = args->m_item;
+    bool touched = false;
+    bool logged = false;
+    if (moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
+        return;
+    }
+    switch (item->soGetSubKind()) {
+    case 0x40:
+        break;
+    case 0x3f: {
+        statusKind = m_moduleAccesser->getStatusModule().getStatusKind();
+        if (!g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind)->unk4_2) {
+            setSuperStar(true, -1, false);
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f7d), false, false, 0);
+            logged = true;
+            touched = true;
+        }
+        break;
+    }
+    case 0x26:
+        startScaling(Scaling_Kind_Kinoko, Scaling_Type_Big);
+        logged = true;
+        touched = true;
+        break;
+    case 0x25:
+        startScaling(Scaling_Kind_Kinoko, Scaling_Type_Small);
+        logged = true;
+        touched = true;
+        break;
+    case 0x42:
+        switch (item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bd0))) {
+        case 0:
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f41), false, false, 0);
+            g_ftManager->setThunder(m_entryId, 1);
+            break;
+        case 2:
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f42), false, false, 0);
+            g_ftManager->setThunder(m_entryId, 0);
+            break;
+        case 1:
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f41), false, false, 0);
+            startScaling(Scaling_Kind_Thunder, Scaling_Type_Small);
+            break;
+        }
+        moduleAccesser->getEffectModule().reqScreen(0xa);
+        logged = true;
+        touched = true;
+        break;
+    case 0x27:
+        if (setMetal(true, -1, -1.0f) == true) {
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1f8a), false, false, 0);
+            logged = true;
+        }
+        touched = true;
+        break;
+    case 5:
+    case 0xf:
+        g_ftManager->pickupCoin(m_entryId, item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bd1)));
+        m_outsideEventPresenter.notifyOutsideEventGetItem(static_cast<itKind>(item->soGetSubKind()), item->m_variation,
+            item->m_genId, item->m_instanceId);
+        touched = true;
+        break;
+    case 0x41: {
+        int taskId = item->getTeamOwnerTaskId();
+        if (taskId != m_taskId) {
+            int teamNo = moduleAccesser->getTeamModule().getTeam()->getNo();
+            int itemTeamNo = item->getTeamNo();
+            if (itemTeamNo == teamNo) {
+                float amount = item->getAttackPower(0) + moduleAccesser->getDamageModule().getDamage(0) * soValueAccesser::getConstantFloat(moduleAccesser, 0xd9f, 0);
+                heal(-amount);
+            } else {
+                gfTask* task = gfTaskScheduler::getInstance()->getTaskById(gfTask::Category_Fighter, taskId);
+                float power = 0.0f;
+                if (task != NULL) {
+                    power = soExternalValueAccesser::getConstantFloat(&dynamic_cast<StageObject&>(*task), 0xdb2);
+                }
+                float rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xda0, 0) - power / 2.0f;
+                if (randf() < rate) {
+                    moduleAccesser->getDamageModule().setForceDamage(item, &args->m_pos, 0, 0, false, false);
+                } else {
+                    float amount2 = item->getAttackPower(0) * soValueAccesser::getConstantFloat(moduleAccesser, 0xda1, 0);
+                    heal(-amount2);
+                }
+            }
+            touched = true;
+        }
+        break;
+    }
+    case 0x39: {
+        if (!g_ftCommonDataAccesser.getFtStatusData(getFtKind(), moduleAccesser->getStatusModule().getStatusKind())->unk4_3 &&
+            moduleAccesser->getWorkManageModule().getInt(0x10000012) <= 0 &&
+            moduleAccesser->getSituationModule().getKind() == 0) {
+            Vec2f speed;
+            Vec2f base(0.0f, args->m_0x18);
+            base.rot(0.017453292f * item->getRot().m_z, &speed);
+            float magnitude = __fabs(speed.m_x);
+            if (magnitude > 0.00001f) {
+                float lr = speed.m_x > 0.0f ? -1.0f : 1.0f;
+                moduleAccesser->getPostureModule().setLr(lr);
+                moduleAccesser->getKineticModule().addSpeedOutside(soKineticEnergy::Outside_Attack, &Vec3f(speed.m_x, 0.0f, 0.0f));
+                moduleAccesser->getWorkManageModule().setInt(soValueAccesser::getConstantInt(moduleAccesser, 0x5a0c, 0), 0x10000012);
+                moduleAccesser->getStatusModule().changeStatusRequest(0xc5, moduleAccesser);
+                touched = true;
+            }
+        }
+        break;
+    }
+    }
+    args->m_0x1C = touched;
+    if (logged) {
+        getOwner()->addLogInt(1, 0x1e, 0);
+    }
+}
+
+void Fighter::eatItem(soLinkTouchItemEventArgs* args) {
+    switch (args->m_item->soGetSubKind()) {
+    case Item_Spring:
+        return;
+    default:
+        touchItem(args);
+        break;
+    }
+}
+
+bool Fighter::notifyHaveItemPreCheck(BaseItem* item, int* haveIndex) {
+    if (*haveIndex == 2) {
+        if ((item->getParam(itValueAccesser::Work_Param_Int_Trait) & itParam::TRAIT_MASK_QUICK) == 0) {
+            *haveIndex = 0;
+        }
+    }
+    switch (item->soGetSubKind()) {
+    case Item_WarpStar:
+        *haveIndex = 1;
+        break;
+    }
+    return true;
+}
+
+void Fighter::notifyHaveItem(itParam::SizeKind sizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool silent) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    int subKind = item->soGetSubKind();
+    int trait = item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bce));
+    if (!silent) {
+        moduleAccesser->getEffectModule().req(
+            static_cast<EfID>(0x35), nodeIndex,
+            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
+            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
+        if (!(trait & 0x2000)) {
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fad), false, false, 0);
+        }
+    }
+    setItemHoldAnim(item, index, true);
+    switch (subKind) {
+    case 0xd:
+        moduleAccesser->getWorkManageModule().onFlag(0x1200002d);
+        switch (moduleAccesser->getSituationModule().getKind()) {
+        case 0:
+            moduleAccesser->getStatusModule().changeStatusRequest(0xa4, moduleAccesser);
+            break;
+        default:
+            moduleAccesser->getStatusModule().changeStatusRequest(0xad, moduleAccesser);
+            break;
+        }
+        break;
+    case 0x45: {
+        moduleAccesser->getLinkModule().link(3, item->m_taskId);
+        int targetNode = item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bcd));
+        moduleAccesser->getLinkModule().setModelConstraintPosOrt(3, 0, targetNode, 3, true);
+        moduleAccesser->getStatusModule().changeStatusRequest(0xdc, moduleAccesser);
+        item->updateLogAttackInfo();
+        break;
+    }
+    case 0x15: {
+        Vec3f pos = moduleAccesser->getPostureModule().getPos();
+        moduleAccesser->getItemManageModule().warpItem(&pos, index);
+        moduleAccesser->getLinkModule().link(3, item->m_taskId);
+        int targetNode = item->getParam(static_cast<itValueAccesser::ParamInt>(0x5bcd));
+        moduleAccesser->getLinkModule().setModelConstraintPosOrt(3, 0, targetNode, 3, true);
+        moduleAccesser->getStatusModule().changeStatusRequest(0xde, moduleAccesser);
+        break;
+    }
+    case 0x1b:
+    case 0x1d:
+        setHammer(true, subKind == 0x1b);
+        break;
+    case 0:
+        moduleAccesser->getWorkManageModule().onFlag(0x1200002b);
+        break;
+    }
+    int playerNo = g_ftManager->getPlayerNo(m_entryId);
+    if (!(item->m_2260 & (1 << playerNo)) && !(trait & 0x200000)) {
+        getOwner()->addLogInt(1, 0x1e, 0);
+        item->setHavedLog(playerNo, true);
+    }
 }
 
 // An item was attached to the fighter. Requests the pickup flash, switches on what the worn items do (reflector
@@ -4863,6 +4302,8 @@ void Fighter::notifyAttachItem(BaseItem* item, u32 nodeIndex, u32 attachNodeInde
         }
     }
 }
+
+void Fighter::onHitReflector(soModuleAccesser* moduleAccesser, bool) { }
 
 // An item was used up by the fighter (eaten, collected or triggered). Reports it, heals for food, plays the item's
 // sound, applies what the item does (Dragoon part, metal box, trophies and discs, timer, curry) with its flash, and
@@ -4969,7 +4410,291 @@ bool Fighter::notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved) {
     return true;
 }
 
+void Fighter::notifyThrowItem(BaseItem* item, u32 nodeIndex, bool* isDrop) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (moduleAccesser->getMotionModule().getKind() == 0xfe) {
+        if (item->soGetSubKind() == 0x48) {
+            *isDrop = true;
+            return;
+        }
+        moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
+    } else {
+        if (item->getParam(static_cast<itValueAccesser::ParamInt>(0x5b69)) == 0) {
+            if (item->soGetSubKind() == 0x48) {
+                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x70), false, false, 0);
+            } else {
+                moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fb0), false, false, 0);
+            }
+            if (!moduleAccesser->getWorkManageModule().isFlag(0x1200002a)) {
+                moduleAccesser->getControllerModule().setRumble(0x1b, 0, false, -1);
+            } else {
+                moduleAccesser->getControllerModule().setRumble(0x1c, 0, false, -1);
+            }
+        } else {
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fb0), false, false, 0);
+            if (!moduleAccesser->getWorkManageModule().isFlag(0x1200002a)) {
+                moduleAccesser->getControllerModule().setRumble(0x1d, 0, false, -1);
+            } else {
+                moduleAccesser->getControllerModule().setRumble(0x1e, 0, false, -1);
+            }
+        }
+        int idx = moduleAccesser->getMotionModule().getKind() - 0xff;
+        ftDataCommon::ThrowEffectTable* table = g_ftCommonData.dataCommon->throwEffectTable;
+        if (idx >= 0 && idx < table->count) {
+            moduleAccesser->getEffectModule().req(
+                table->entries[idx].ef1, 0,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, table->entries[idx].yRot, 0.0f), 1.0f,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
+            if (table->entries[idx].ef2 != 0) {
+                moduleAccesser->getEffectModule().req(
+                    table->entries[idx].ef2, nodeIndex,
+                    &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
+                    &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
+            }
+        }
+    }
+    item->updateLogAttackInfo();
+}
 
+void Fighter::notifyDropItem(BaseItem* item) {
+    m_moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
+}
+
+void Fighter::notifyShootBulletItem(BaseItem* item) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    switch (moduleAccesser->getItemManageModule().getHaveItemKind(0)) {
+    case 0xd:
+    case 0x3a:
+        if (static_cast<int>(moduleAccesser->getItemManageModule().getShootItemBullet(0)) > 0) {
+            getOwner()->addLogInt(1, 0x1d, 0);
+        }
+        break;
+    case 0x2c:
+        if (static_cast<int>(moduleAccesser->getItemManageModule().getShootItemBullet(0)) > 0) {
+            getOwner()->addLogInt(1, 0x1d, 0);
+            moduleAccesser->getEffectModule().req(static_cast<EfID>(0xd), 0,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
+        }
+        break;
+    }
+    item->updateLogAttackInfo();
+}
+
+void Fighter::notifyEjectItem(BaseItem* item, u32 index, bool silent) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    setItemHoldAnim(item, index, false);
+    switch (item->soGetSubKind()) {
+    case 0x45:
+        if (moduleAccesser->getStatusModule().getStatusKind() == 0xdc) {
+            moduleAccesser->getLinkModule().adjustModelConstraintPosture(1,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f));
+            moduleAccesser->getLinkModule().unlink(3);
+            Vec3f pos = moduleAccesser->getPostureModule().getPos();
+            pos.m_z = 0.0f;
+            moduleAccesser->getPostureModule().setPos(&pos);
+            moduleAccesser->getStatusModule().changeStatusRequest(0xdd, moduleAccesser);
+            moduleAccesser->getControllerModule().setRumble(0xf, 0, false, -1);
+        }
+        break;
+    case 0x15:
+        if (moduleAccesser->getStatusModule().getStatusKind() == 0xde) {
+            moduleAccesser->getLinkModule().unlink(3);
+            moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
+        }
+        g_ftManager->removeDragoonAll(m_entryId);
+        break;
+    case 0x1b:
+    case 0x1d:
+        setHammer(false, 0);
+        break;
+    case 0:
+        moduleAccesser->getWorkManageModule().offFlag(0x1200002b);
+        break;
+    case 0xd:
+        moduleAccesser->getWorkManageModule().offFlag(0x1200002d);
+        break;
+    }
+}
+
+void Fighter::notifyEjectAttachItem(BaseItem* item, u32 index, bool silent) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    bool playSound = false;
+    switch (item->soGetSubKind()) {
+    case 0x2f:
+        moduleAccesser->getControllerModule().endClatter(1);
+        moduleAccesser->getWorkManageModule().offFlag(0x12000009);
+        break;
+    case 1:
+        moduleAccesser->getCollisionReflectorModule().clearAll(1);
+        playSound = true;
+        moduleAccesser->getWorkManageModule().offFlag(0x12000035);
+        onHitReflector(moduleAccesser, false);
+        break;
+    case 0x32:
+        moduleAccesser->getWorkManageModule().offFlag(0x1200000f);
+        playSound = true;
+        break;
+    case 0x44:
+        moduleAccesser->getParamCustomizeModule().removeCustomize(2);
+        moduleAccesser->getWorkManageModule().offFlag(0x12000013);
+        playSound = true;
+        break;
+    }
+    if (!silent && playSound == true) {
+        moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
+    }
+}
+
+// The same as heal, for the hit point areas of a stage: the recovery effect is only requested when create is set, and
+// the handle of the effect is returned.
+int Fighter::healImm(bool create, float damage) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    moduleAccesser->getDamageModule().heal(damage, 0);
+    if (damage < 0.0f) {
+        if (create == true) {
+            return reqHealEffect(getModuleAccesser());
+        }
+    } else {
+        moduleAccesser->getControllerModule().setRumble(0xd, 0, false, -1);
+        int handle = moduleAccesser->getSoundModule().playSE((SndID)0x3b, false, 0, 0);
+        if (handle >= 0) {
+            moduleAccesser->getSoundModule().setSEVol(handle, 0.5f, 0);
+            moduleAccesser->getSoundModule().setSEPitch(handle, 1.7f);
+        }
+        return moduleAccesser->getEffectModule().reqFollow((EfID)0x61, -2, &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f),
+            1.0f, false, 0, 0, -1);
+    }
+    return 0;
+}
+
+// Changes the damage of the fighter; a negative value heals it. Healing plays the recovery sound and flash, anything
+// else (a poisoned item, for example) the damage sound and sparks.
+void Fighter::heal(float damage) {
+    healImm(true, damage);
+}
+
+void Fighter::notifyVisibilityItem(BaseItem* item, int nodeIndex, bool isHoldAnim, bool isVisible) {
+    if (isHoldAnim != true) {
+        return;
+    }
+    setItemHoldAnim(item, nodeIndex, isVisible);
+}
+
+void Fighter::setItemHoldAnim(BaseItem* item, u32 index, bool enabled) {
+    int haveKind = item->getParam(itValueAccesser::Specialized_Param_Int_Have_Kind);
+    switch (haveKind) {
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+        if (enabled == true) {
+            int holdKind;
+            switch (haveKind) {
+            case 3: holdKind = 0; break;
+            case 4: holdKind = 1; break;
+            case 5: holdKind = 2; break;
+            case 6: holdKind = 3; break;
+            }
+            attachItemHoldAnim(holdKind, index);
+        } else {
+            m_moduleAccesser->getMotionModule().removePartialAnimChr(0);
+            m_moduleAccesser->getMotionModule().enablePartialCancelNode(false);
+        }
+        break;
+    }
+}
+
+void Fighter::attachItemHoldAnim(int holdKind, u32 index) {
+    const ftData* data = g_ftCommonDataAccesser.getData(m_kind);
+    int motionKind;
+    switch (holdKind) {
+    case 0: motionKind = 7; break;
+    case 1: motionKind = 6; break;
+    case 2: motionKind = 8; break;
+    case 3: motionKind = 9; break;
+    }
+    int nodeSet = data->unk4C->itemHoldNodeSets[holdKind];
+    if (nodeSet != 0 && m_moduleAccesser->getMotionModule().isAnimResFile(motionKind) == true) {
+        m_moduleAccesser->getMotionModule().addPartialAnimChr(0, motionKind, nodeSet, false, 0.0f, 1.0f, false);
+        if (holdKind == 2) {
+            m_moduleAccesser->getMotionModule().enablePartialCancelNode(true);
+        }
+        m_moduleAccesser->getItemManageModule().setHaveItemHoldAnim(true, index);
+    }
+}
+
+void Fighter::detachItemHoldAnim(bool detachItem) {
+    m_moduleAccesser->getMotionModule().removePartialAnimChr(0);
+    m_moduleAccesser->getMotionModule().enablePartialCancelNode(false);
+    if (detachItem == true) {
+        m_moduleAccesser->getItemManageModule().setHaveItemHoldAnim(false, 0);
+    }
+}
+
+void Fighter::notifyEventSetDamage(float damage) {
+    ftOwner* owner = getOwner();
+    m_moduleAccesser->getDamageModule().initDamage(damage);
+    if (owner->isSubOwner() == false) {
+        m_outsideEventPresenter.notifyOutsideEventSetDamage(0.0f, false, false);
+    }
+}
+
+void Fighter::notifyEventChangeAdvUnit() {
+    ftOwner* owner = getOwner();
+    if (owner->getAdventureUnitKind() == 0) {
+        m_moduleAccesser->getCameraModule().setAdvPri(5, -1);
+    } else {
+        m_moduleAccesser->getCameraModule().setAdvPri(4, -1);
+    }
+}
+
+void Fighter::warp(Vec3f* pos, float lr, u32 showEffect) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    moduleAccesser->getPostureModule().initPos(pos);
+    moduleAccesser->getPostureModule().setLr(lr);
+    moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
+    if (showEffect == 1) {
+        moduleAccesser->getEffectModule().req(static_cast<EfID>(0x104004e), 0x12e,
+            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
+            &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
+    }
+}
+
+bool Fighter::isEnableWarp() const {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (captureModule(moduleAccesser).isCapture() == true ||
+        moduleAccesser->getSituationModule().getKind() == 5) {
+        return false;
+    }
+    if (!moduleAccesser->getWorkManageModule().isFlag(0x12000034)) {
+        float limit = soValueAccesser::getConstantFloat(moduleAccesser, 0xce2, 0);
+        if (moduleAccesser->getKineticModule().getEnergy(4)->getSpeed().lengthSq() > square(limit)) {
+            return false;
+        }
+    }
+    int statusKind = moduleAccesser->getStatusModule().getStatusKind();
+    return g_ftCommonDataAccesser.getFtStatusData(const_cast<Fighter*>(this)->getFtKind(), statusKind)->unk0_30 == 0;
+}
+
+void Fighter::notifyEventBeat() {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if (moduleAccesser->getItemManageModule().getHaveItemKind(0) == 0x1b) {
+        int count = moduleAccesser->getWorkManageModule().getInt(0x1000001b);
+        if (count > 0) {
+            int remain = count - soValueAccesser::getConstantInt(moduleAccesser, 0x5a73, 0);
+            if (remain < 0) {
+                remain = 0;
+            }
+            moduleAccesser->getWorkManageModule().setInt(remain, 0x1000001b);
+        }
+    }
+    if (moduleAccesser->getWorkManageModule().isFlag(0x12000028) == true) {
+        int frame = moduleAccesser->getSlowModule().getWholeFrame();
+        int decrement = soValueAccesser::getConstantInt(moduleAccesser, 0x5a81, 0);
+        moduleAccesser->getSlowModule().setWholeFrame(frame - decrement);
+    }
+}
 
 // Saves what a transforming fighter hands over to its next form: position, speeds, damage source, timed states
 // (star, metal, curry, flower, slow), the camera subject and the items, which are taken off and put on standby.
@@ -5044,6 +4769,195 @@ void Fighter::setupChangeSucceedWork(void* changeSucceedWork) {
     }
     work->unkFC = setupChangeSucceedEffect();
     moduleAccesser->getDamageModule().getAttackerInfo(&work->m_attackerInfo);
+}
+
+u32 Fighter::getChangeSucceedOption() {
+    return 0;
+}
+
+bool Fighter::setupChangeSucceedEffect() {
+    return false;
+}
+
+// Takes over the state of the fighter this one replaces (Zelda and Sheik, Samus and Zero Suit Samus, the Pokemon...).
+// Each bit of getChangeSucceedOption enables one part.
+#pragma push
+#pragma opt_dead_assignments off
+void Fighter::changeSucceedCore(const void* changeSucceedWork, int statusKind) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    u32 option = getChangeSucceedOption();
+    ftOwner* owner = getOwner();
+    ftChangeSucceedWork* work = static_cast<ftChangeSucceedWork*>(const_cast<void*>(changeSucceedWork));
+    if (option & 0x4000) {
+        if (option & 0x20) {
+            moduleAccesser->getPostureModule().initPos(&work->getDummyFighterPos());
+            moduleAccesser->getPostureModule().setLr(work->getDummyFighterLr());
+        } else {
+            moduleAccesser->getPostureModule().initPos(&work->m_pos);
+            moduleAccesser->getPostureModule().setLr(work->unkC);
+        }
+    }
+    if ((option & 0x2000) && work->unk74 != 0) {
+        moduleAccesser->getCollisionHitModule().setInvincibleFrameGlobal(work->unk74, true, 0);
+    }
+    if (option & 0x1000) {
+        moduleAccesser->getDamageModule().initDamage(work->unk5C);
+    }
+    if (option & 0x800) {
+        moduleAccesser->getDamageModule().restoreAttackerInfo(&work->m_attackerInfo);
+    }
+    if (option & 1) {
+        moduleAccesser->getMotionModule().setFrame(work->unk58);
+    }
+    if ((option & 4) && work->unk68 != 0 && owner->getInfiniteScalingKind() == 0) {
+        float scale = ftStatusUniqProcessKinoko::getFixScale(moduleAccesser, work->unk68, work->unk6C);
+        if (1.0f != scale) {
+            fixedScaling(true, work->unk6C, work->unk68, work->unk70, scale);
+        }
+    }
+    if (option & 8) {
+        if (work->unkC4 != 0) {
+            BaseItem* item = soItemManageModuleImpl::getItem(work->unkC4);
+            if (item) {
+                moduleAccesser->getItemManageModule().haveItem(item, 0, true, true);
+            }
+        }
+        for (int i = 0; i < work->unkC8; i++) {
+            BaseItem* item = soItemManageModuleImpl::getItem(work->unkCC[i]);
+            if (item) {
+                moduleAccesser->getItemManageModule().attachItem(item, true);
+            }
+        }
+    }
+    SituationKind situation = (option & 0x20) ? work->getDummyFighterSituationKind() : static_cast<SituationKind>(work->unk10);
+    if (option & 0x4000) {
+        if (situation == Situation_Ground && !moduleAccesser->getGroundModule().attachGround(0)) {
+            situation = Situation_Air;
+        }
+        moduleAccesser->getSituationModule().setKind(situation, false);
+    }
+    if (option & 2) {
+        if (option & 0x20) {
+            Vec2f speed = work->getDummyFighterSpeed();
+            if (situation == Situation_Air) {
+                {
+                    soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(3);
+                    float speedX = speed.m_x;
+                    energy->resetEnergy(6, Vec2f(speedX, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+                    energy->enable();
+                }
+                {
+                    soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(1);
+                    float speedY = speed.m_y;
+                    energy->resetEnergy(0, Vec2f(0.0f, speedY), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+                    energy->enable();
+                }
+            } else {
+                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(3);
+                float speedX = speed.m_x;
+                energy->resetEnergy(0, Vec2f(speedX, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+                energy->enable();
+            }
+        } else if (situation == Situation_Air) {
+            {
+                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(4);
+                energy->resetEnergy(2, work->m_otherSpeed, Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+                energy->enable();
+            }
+            {
+                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(1);
+                float speedY = work->m_speed.m_y;
+                energy->resetEnergy(0, Vec2f(0.0f, speedY), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+                energy->enable();
+            }
+            {
+                soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(2);
+                float speedX = work->m_speed.m_x;
+                energy->resetEnergy(0, Vec2f(speedX, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+                energy->enable();
+            }
+        } else {
+            soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(4);
+            energy->resetEnergy(1, work->m_otherSpeed, Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+            energy->enable();
+        }
+    }
+    moduleAccesser->getWorkManageModule().setInt(work->unk4C, 0x10000001);
+    moduleAccesser->getWorkManageModule().setInt(work->unk50, 0x10000003);
+    moduleAccesser->getWorkManageModule().setInt(work->unk54, 0x10000005);
+    moduleAccesser->getWorkManageModule().setInt(work->unk60, 0x1000002d);
+    moduleAccesser->getWorkManageModule().setFloat(work->unk64, 0x11000003);
+    if (statusKind != -1) {
+        moduleAccesser->getStatusModule().changeStatusForce(statusKind, moduleAccesser);
+    }
+    if ((option & 0x100) && work->unk78 == 1) {
+        moduleAccesser->getWorkManageModule().setInt(work->unk80, 0x1000001f);
+        setSuperStar(true, work->unk7C, false);
+    }
+    if ((option & 0x200) && work->unk84 == 1 && !owner->getMetal()) {
+        int health = work->unk88;
+        setMetal(true, work->unk8C, health);
+    }
+    if ((option & 0x400) && work->unk90 == 1 && !owner->getCurry()) {
+        moduleAccesser->getWorkManageModule().setInt(work->unk98, 0x1000002e);
+        setCurry(true, work->unk94);
+    }
+    if ((option & 0x80) && work->unk9C == 1 && !owner->getFlower()) {
+        moduleAccesser->getWorkManageModule().addFloat(work->unkA4, 0x11000006);
+        setFlower(true, work->unkA0, 0.0f, false, false);
+    }
+    if (option & 0x40) {
+        if (work->unkA8 == 1) {
+            setSlow(true, work->unkAC, work->unkB0, work->unkC0);
+        }
+        if (work->unkB4 == 1) {
+            soModuleAccesser* slowAccesser = getModuleAccesser();
+            slowWhole(slowAccesser, work->unkB8, work->unkBC);
+        }
+    }
+    if ((option & 0x10) && work->unkF8 == 1) {
+        g_ftManager->setFinal(m_entryId, false);
+    }
+    if (work->unkFC != 0) {
+        moduleAccesser->getEffectModule().remove(work->unkFC);
+    }
+    if (g_ftManager->m_mode == 1) {
+        unk139_1 = moduleAccesser->getGroundModule().isCrush(1.0f, 0);
+    }
+}
+#pragma pop
+
+void Fighter::notifyEventPikminFinalAttack(float damage, int attackerTaskId) {
+    if (static_cast<u32>(attackerTaskId) == m_taskId ||
+        m_moduleAccesser->getCameraModule().isClipIn(true) == true ||
+        m_moduleAccesser->getCollisionHitModule().getWhole(0) != 0 ||
+        m_moduleAccesser->getCollisionHitModule().getGlobal(0) != 0 ||
+        m_moduleAccesser->getSituationModule().getKind() == 5 ||
+        m_moduleAccesser->getWorkManageModule().isFlag(0x12000018) == true) {
+        return;
+    }
+    Fighter* attacker = g_ftManager->getFighter(g_ftManager->m_finalEntryId, -1);
+    if (attacker != 0) {
+        soTeamModule& team = m_moduleAccesser->getTeamModule();
+        int attackerTeam = soExternalValueAccesser::getTeamNo(attacker);
+        int teamNo = team.getTeam()->getNo();
+        if (teamNo == attackerTeam) {
+            return;
+        }
+    }
+    m_moduleAccesser->getDamageModule().addDamage(damage, 0);
+    int entryId = g_ftManager->m_finalEntryId;
+    if (g_ftManager->isValidEntryId(entryId)) {
+        Fighter* fighter = g_ftManager->getFighter(entryId, -1);
+        if (fighter != 0) {
+            g_soLogEventPresenter.notifyLogEventCollisionHit(damage, fighter->m_taskId, m_taskId, 0);
+        }
+    }
+}
+
+bool Fighter::isInclude(float* rect, Vec3f* out) const {
+    float range = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xbe6, 0);
+    return soExternalValueAccesser::isIncludeRect(this, rect, out, range, 2.0f * range);
 }
 
 void Fighter::setupGlow() {
@@ -5198,5 +5112,86 @@ void Fighter::setupGlow() {
     glow->debugPrint();
 }
 
+void Fighter::analyzeSeal(void*) { }
 
+void Fighter::processDamageFlySe() {
+    int statusKind = getModuleAccesser()->getStatusModule().getStatusKind();
+    // BYTES: the original tests the four statuses one by one; "==" joined with "||" compiles to one range test.
+    if (!(statusKind != 0x43 && statusKind != 0x44 && statusKind != 0x45 && statusKind != 0x46)) {
+        if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) != 0) {
+            Vec3f diff = getModuleAccesser()->getPostureModule().getPos() - getModuleAccesser()->getPostureModule().getPrevPos();
+            float distance = 0.0f;
+            if (diff.testNormal() == true) {
+                bool isZero = false;
+                if (mtIsZero(diff.m_x) && mtIsZero(diff.m_y) && mtIsZero(diff.m_z)) {
+                    isZero = true;
+                }
+                if (!isZero) {
+                    float lengthSq = diff.m_x * diff.m_x + diff.m_y * diff.m_y + diff.m_z * diff.m_z;
+                    if (static_cast<float>(__fabs(lengthSq)) <= 1.17549435e-38f) {
+                        distance = 0.0f;
+                    } else {
+                        distance = lengthSq * rsqrtf(lengthSq);
+                    }
+                }
+            }
+            getModuleAccesser()->getWorkManageModule().addFloat(distance, 0x21000006);
+            float limit = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xce9, 0);
+            if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 2) {
+                limit = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xcea, 0);
+            } else if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 3) {
+                limit = soValueAccesser::getConstantFloat(m_moduleAccesser, 0xceb, 0);
+            }
+            if (getModuleAccesser()->getWorkManageModule().getFloat(0x21000006) >= limit) {
+                int sndId = 0x44;
+                if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 2) {
+                    sndId = 0x45;
+                } else if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) == 3) {
+                    sndId = 0x46;
+                }
+                getModuleAccesser()->getSoundModule().playStatusSE(static_cast<SndID>(sndId), true, 0);
+                getModuleAccesser()->getWorkManageModule().setInt(0, 0x20000005);
+            }
+        }
+    }
+}
 
+// HYPOTHESIS: 0x12d is the node id whose world position becomes the rough position.
+void Fighter::updateRoughPos() {
+    int nodeId = m_moduleAccesser->getModelModule().getCorrectNodeId(0x12d);
+    soPostureModule& posture = m_moduleAccesser->getPostureModule();
+    Vec3f pos = m_moduleAccesser->getModelModule().getNodeGlobalPosition(nodeId, false);
+    posture.setPrevRoughPos(&pos);
+}
+
+bool Fighter::onInhaled() {
+    m_moduleAccesser->getWorkManageModule().onFlag(0x12000036);
+    return true;
+}
+
+bool Fighter::isInhaled() {
+    return m_moduleAccesser->getWorkManageModule().isFlag(0x12000036);
+}
+
+void Fighter::offInhaled() {
+    m_moduleAccesser->getWorkManageModule().offFlag(0x12000036);
+}
+
+void ftEntryEventObserver::notifyEventPokemonDamage() { }
+void ftEntryEventObserver::notifyEventPokemonInflict() { }
+void ftEntryEventObserver::notifyEventPokemonAttack() { }
+void ftEntryEventObserver::notifyEventPokemonRebirthEnd() { }
+void ftEntryEventObserver::notifyEventStopRumble(int) { }
+void ftEntryEventObserver::notifyEventSetRumble(int, bool) { }
+void ftEntryEventObserver::notifyEventPokemonAppeal() { }
+void ftEntryEventObserver::notifyEventPokemonSpecial(int, int) { }
+void ftEntryEventObserver::notifyEventPokemonChangeCancel() { }
+void ftEntryEventObserver::notifyEventPokemonCollect() { }
+void ftEntryEventObserver::notifyEventPokemonTrainerUpdate() { }
+bool ftEntryEventObserver::notifyEventPokemonRequestChange(Vec3f*, float*) { return false; } // HYPOTHESIS: bool, matches header
+void ftEntryEventObserver::notifyEventPokemonStart(int) { }
+void ftEntryEventObserver::notifyEventWarp() { }
+
+void ftEntryEventObserver::addObserver(short manageId, s8 priority) {
+    addObserverSub(manageId, this, priority);
+}
