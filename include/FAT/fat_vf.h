@@ -175,6 +175,12 @@ u16 VFiPF_GET_LE_U16(const u8* buf);                            // VFiPF_GET_LE_
 s32 VFipf_w_strlen(const u16* s);
 u16* VFipf_w_strcpy(u16* dst, const u16* src);
 s32 VFipf_w_strncmp(u16* s1, u16* s2, s32 length);
+void fn_803A9958(u8* p_str, u32 length);
+void fn_803A9A70(PF_STR* p_str, u32 code_mode);
+s32 fn_803ACCC8(PDM_DISK* p_disk, u16 part_id, PDM_PARTITION** pp_part); // VFipdm_part_open_partition
+void VFiPFCLUSTER_UpdateLastAccessCluster(PF_FILE* p_file, u32 sector);
+s32 VFiPFCLUSTER_AppendCluster(PF_FILE* p_file, u32 byte, u32* p_success, u32* sector);
+s32 VFiPFCLUSTER_GetAppendSize(PF_FILE* p_file, u32* p_size);
 s32 VFipdm_disk_do_get_permission(struct PDM_DISK* p_disk, struct PDM_DISK* lp_disk);        // VFipdm_disk_do_get_permission
 s32 VFipdm_disk_open_disk(struct PDM_INIT_DISK* p_init_disk_tbl, struct PDM_DISK** pp_disk); // VFipdm_disk_open_disk
 s32 VFipdm_disk_close_disk(struct PDM_DISK* p_disk);                                  // VFipdm_disk_close_disk

@@ -658,6 +658,10 @@ config.libs = [
         "cflags": cflags_common,
         "host": False,
         "objects": [
+            Object(Matching, "FAT/vf_support.c"),
+            Object(Matching, "FAT/vf_pdm.c"),
+            Object(Matching, "FAT/vf_dskmng.c"),
+            Object(Matching, "FAT/vf_cache.c"),
             Object(NonMatching, "FAT/fat.c"),
             Object(Matching, "FAT/vf_cp932.c", mw_version="GC/3.0a5"),
             Object(Matching, "FAT/vf_api.c"),
