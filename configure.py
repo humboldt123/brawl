@@ -659,6 +659,8 @@ config.libs = [
         "host": False,
         "objects": [
             Object(NonMatching, "FAT/fat.c"),
+            Object(Matching, "FAT/vf_cp932.c", mw_version="GC/3.0a5"),
+            Object(Matching, "FAT/vf_api.c"),
             Object(Matching, "FAT/fat_nand.c"),
             Object(Matching, "FAT/sd_host.c"),
             Object(Matching, "FAT/pf_clib.c"),

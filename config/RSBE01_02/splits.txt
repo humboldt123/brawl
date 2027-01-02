@@ -5603,13 +5603,20 @@ RVL_SDK/ssl/ssl.c:
 	.sbss       start:0x805A11F8 end:0x805A1200
 
 FAT/fat.c:
-	.text       start:0x803A962C end:0x803C8090
-	.rodata     start:0x80416950 end:0x8041AC68
+	.text       start:0x803A962C end:0x803C22DC
+	.rodata     start:0x80416950 end:0x804169F0
 	.data       start:0x80492720 end:0x804927E0
 	.bss        start:0x8053A6E0 end:0x80563798
 	.sdata      start:0x8059FE28 end:0x8059FE98
 	.sbss       start:0x805A1200 end:0x805A1228
 	.sdata2     start:0x805A49D0 end:0x805A49E8
+
+FAT/vf_cp932.c:
+	.text       start:0x803C22DC end:0x803C27EC
+	.rodata     start:0x804169F0 end:0x8041AC68
+
+FAT/vf_api.c:
+	.text       start:0x803C27EC end:0x803C8090
 
 FAT/fat_nand.c:
 	.text       start:0x803C8090 end:0x803CB004
