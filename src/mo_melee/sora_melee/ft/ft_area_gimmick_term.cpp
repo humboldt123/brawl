@@ -11,7 +11,6 @@
 #include <ft/fighter.h>
 
 // Existing effect routine in fighter.cpp.
-extern "C" int fn_27_13BF9C(Fighter* fighter, u32 kind, float value);
 
 inline soGimmickEventPresenter::soGimmickEventPresenter(int manageID, int sendID)
     : soEventPresenter<soGimmickEventObserver>(static_cast<s16>(manageID), 3, soEventPresenterLocalStore), m_sendID(sendID) {
@@ -333,7 +332,7 @@ public:
             }
             int handle = accesser->getWorkManageModule().getInt(0x10000032);
             bool create = handle == 0 ? true : !accesser->getEffectModule().isExistEffect(handle);
-            int effect = fn_27_13BF9C(&dynamic_cast<Fighter&>(*accesser->m_stageObject), create, data.m_damage);
+            int effect = dynamic_cast<Fighter&>(*accesser->m_stageObject).healImm(create, data.m_damage);
             if (create == true) {
                 accesser->getWorkManageModule().setInt(effect, 0x10000032);
             }

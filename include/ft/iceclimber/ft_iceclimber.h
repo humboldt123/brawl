@@ -200,7 +200,7 @@ public:
     virtual void processUpdate();
     virtual void notifyEventChangeStatus(int statusKind, int prevStatusKind, const soStatusData* statusData, soModuleAccesser* moduleAccesser);
     virtual void postCreate();
-    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, int* unk);
+    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved);
     virtual void setCursor(bool enable);
     virtual void setNameCursor(bool enable);
     virtual void setLoupe(bool enable);

@@ -1073,7 +1073,7 @@ bool ftOwner::isDropOnlyBill() {
     return m_data->m_dropOnlyBill;
 }
 
-void ftOwner::addCollectionItem(u8 kind, u16 variation) {
+void ftOwner::addCollectionItem(itKind kind, u16 variation) {
     if (unkA == 1) {
         u8 num = m_data->m_collectionItemNum;
         if (num >= 0x100) {

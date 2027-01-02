@@ -1541,9 +1541,9 @@ public:
 #endif
     virtual void onStart(int);
 #ifdef FT_MODULE_BUILDER
-    virtual void postStart(int) { }
+    virtual void postStart(int startKind, bool isRebirth) { }
 #else
-    virtual void postStart(int);
+    virtual void postStart(int startKind, bool isRebirth);
 #endif
     virtual void setCursor(bool);
     virtual void setNameCursor(bool);
@@ -1580,7 +1580,9 @@ public:
     void activateController(bool active);
     void processDamageFlySe();
     void setupGlow(); // sora_melee fn_27_13DF5C
-    void heal(float damage); // sora_melee fn_27_13C1F0
+    int healImm(bool create, float damage);
+    void heal(float damage);
+    int getEntryId() const { return m_entryId; }
     void fixedScaling(bool isSet, int kind, int status, int frames, float scale); // sora_melee fn_27_137EA4
     void deactivate();
     bool isAcceptFinal();
@@ -1648,16 +1650,16 @@ public:
     virtual void setVisibility(int);
 #endif
     virtual void notifyEventTurn(float, float, soModuleAccesser* moduleAccesser);
-    virtual bool notifyHaveItemPreCheck(BaseItem* item, bool*);
+    virtual bool notifyHaveItemPreCheck(BaseItem* item, int* haveIndex);
     virtual void notifyHaveItem(itParam::SizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool);
     virtual void notifyAttachItem(BaseItem* item, u32 nodeIndex, u32 attachNodeIndex, bool, bool);
-    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, int*);
-    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, int*);
+    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved);
+    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, bool* isDrop);
     virtual void notifyDropItem(BaseItem*);
     virtual void notifyShootBulletItem(BaseItem* item);
     virtual void notifyEjectItem(BaseItem* item, u32 index, bool);
     virtual void notifyEjectAttachItem(BaseItem* item, u32 index, bool);
-    virtual void notifyVisibilityItem(BaseItem* item, int, bool, u8);
+    virtual void notifyVisibilityItem(BaseItem* item, int, bool, bool);
     virtual void notifyEventSetDamage(float);
     virtual void notifyEventChangeAdvUnit();
     virtual void notifyEventBeat();
@@ -1667,7 +1669,7 @@ public:
     virtual void playEatSE();
 #endif
 #ifdef FT_FIGHTER_ONINHALED_BOOL
-    // MATCH-ONLY: the sora_melee body returns true after setting the inhaled flag.
+    // The sora_melee body returns true after setting the inhaled flag.
     virtual bool onInhaled();
 #else
     virtual void onInhaled();
@@ -1690,10 +1692,10 @@ public:
 #else
     virtual void disappear(bool);
 #endif
-    virtual bool isEnableCancel();
-    virtual void* getCancelModule();
-    virtual void* getStatusGimmickUniqProcessPool();
-    virtual void* getVirtualNodeMatrixPool();
+    virtual bool isEnableCancel() = 0;
+    virtual void* getCancelModule() = 0;
+    virtual void* getStatusGimmickUniqProcessPool() = 0;
+    virtual void* getVirtualNodeMatrixPool() = 0;
 
     void start(Vec3f* pos, float lr, float damage, int, bool);
     void restart(Vec3f* pos, float lr, float damage, int isAdventureMain); // HYPOTHESIS: the last argument (ftEntry::restart)

@@ -48,12 +48,12 @@ public:
         ;
 #endif
 
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(SO_COLLISION_SEARCH_OBSERVER_ALL_INLINE) // the second: opt-in (fighter.cpp), the class has no out-of-line virtual, so the unit gets a weak copy of its table
     virtual void addObserver(short param1, s8 param2) { addObserverSub(param1, this, param2); } // BYTES: the owning unit's weak copy; the #else units call the sora_melee instance
 #else
     virtual void addObserver(short param1, s8 param2);
 #endif
-#if defined(SO_EVENT_OBSERVER_DEFAULTS_INLINE) || defined(SO_COLLISION_SEARCH_OBSERVER_INLINE) || defined(WN_EM_SIMPLE_UNIT)
+#if defined(SO_EVENT_OBSERVER_DEFAULTS_INLINE) || defined(SO_COLLISION_SEARCH_OBSERVER_INLINE) || defined(WN_EM_SIMPLE_UNIT) || defined(SO_COLLISION_SEARCH_OBSERVER_ALL_INLINE)
     // Opt-in per unit (the Enemy, and Snake's C4 for this presenter only): a null vtable slot for the handler, a weak copy of the default check (see
     // so_capture_event_presenter.h).
     virtual void notifyEventCollisionSearch(soCollisionLog* collisionLog, soModuleAccesser* moduleAccesser) = 0;

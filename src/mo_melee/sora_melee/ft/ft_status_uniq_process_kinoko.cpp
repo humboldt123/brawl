@@ -1,4 +1,5 @@
 #include <ft/fighter.h>
+#include <ft/ft_status_uniq_process_kinoko.h>
 #include <it/it_manager.h>
 #include <nw4r/g3d/g3d_anmchr.h>
 #include <nw4r/g3d/g3d_resfile.h>
@@ -38,16 +39,6 @@ extern "C" nw4r::g3d::ResAnmChr GetResAnmChr__Q34nw4r3g3d7ResFileCFi(const nw4r:
 // HYPOTHESIS: mushroom size change status. Work 0x10000023 is the kind (1/2 grow/shrink, 4/6 the variants that keep
 // the previous scale), 0x10000024 the stage of the change, 0x11000009/0x1100000a the start/target scale and
 // 0x20000000/0x20000001 the frame counter and its last frame.
-class ftStatusUniqProcessKinoko : public soStatusUniqProcess {
-public:
-    virtual ~ftStatusUniqProcessKinoko() { }
-    virtual void initStatus(soModuleAccesser* moduleAccesser);
-    virtual void execStatus(soModuleAccesser* moduleAccesser);
-    virtual void exitStatus(soModuleAccesser* moduleAccesser, int nextStatusKind);
-
-    static float getFixScale(soModuleAccesser* moduleAccesser, int kind, int stage);
-};
-
 ftStatusUniqProcessKinoko g_ftStatusUniqProcessKinoko;
 
 float ftStatusUniqProcessKinoko::getFixScale(soModuleAccesser* moduleAccesser, int kind, int stage) {

@@ -28,6 +28,8 @@ public:
     ftAudienceNull m_audienceNull; // the fallback while no audience task runs
     ftAudience* m_audience;
 
+    ftAudience* getAudience() const { return m_audience; }
+
     // Starts on the null audience, with the audience task created alongside (sr/sr_common.h for the heap new).
     ftAudienceManager() : m_audience(&m_audienceNull) {
         m_audienceImpl = new (Heaps::System) ftAudienceImpl;

@@ -26,7 +26,7 @@ ftStatusUniqProcessLinkFinal g_ftStatusUniqProcessLinkFinal;
 
 // Messages from Link's final smash: 1 hit stop, 2 start the capture pose, 3 attach to a node of Link (and pick a random
 // thrown motion), 5 / 6 raise flags, 7 report the position of a node.
-void ftStatusUniqProcessLinkFinal::linkMessageProcedure(ftLinkFinalMessage* message, soModuleAccesser* moduleAccesser) {
+void ftStatusUniqProcessLinkFinal::linkMessageProcedure(ftLinkFinalMessage* message, soModuleAccesser* moduleAccesser, StageObject*, int) {
     soWorkManageModule* work = &moduleAccesser->getWorkManageModule();
     work->setInt(message->m_message, 0x20000000);
     switch (message->m_message) {

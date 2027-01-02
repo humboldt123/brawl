@@ -46,7 +46,7 @@ public:
     virtual void initInfo();
     virtual bool isCapture();
     virtual int getCatchTaskId();
-    virtual bool capture(int taskId, int status, bool constrain);
+    virtual bool capture(int taskId, int status, u32 constrain);
     virtual Vec2f getNodeOffset(bool global);
     virtual float getCatchPosY();
     virtual void captureCut(bool cut, bool constrained);

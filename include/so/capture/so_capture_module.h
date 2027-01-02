@@ -23,7 +23,7 @@ public:
     virtual void initInfo() SO_INTERFACE_PURE;                          // 0x18
     virtual bool isCapture() SO_INTERFACE_PURE;                         // 0x1C
     virtual int getCatchTaskId() SO_INTERFACE_PURE;                     // 0x20
-    virtual bool capture(int taskId, int node, bool) SO_INTERFACE_PURE; // 0x24
+    virtual bool capture(int taskId, int node, u32) SO_INTERFACE_PURE; // 0x24
 #ifdef SO_CAPTURE_MODULE_IMPL_FULL
     virtual Vec2f getNodeOffset(bool global) SO_INTERFACE_PURE;
 #else

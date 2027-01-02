@@ -89,7 +89,7 @@ void soSlowModuleImpl::setWhole(int mag, int wholeFrame) {
     }
 }
 
-u8 soSlowModuleImpl::getWholeMag() {
+int soSlowModuleImpl::getWholeMag() {
     if (m_wholeSlowId.m_id != 0xFF) {
         u8 id = m_wholeSlowId.m_id;
         int rate = gfSlowManager::getSlowRate(id);

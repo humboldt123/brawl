@@ -23,29 +23,28 @@ public:
 #endif
 #ifdef SO_ITEM_MANAGE_MODULE_IMPL_CTOR
     // BYTES: the item manage module emits the weak default bodies, each after the function that calls it; they fill the vtable of this class.
-    // HYPOTHESIS: the last bool of notifyVisibilityItem is the real type (the module forwards it without narrowing);
-    // the observers' overrides still build with the u8 form.
-    virtual bool notifyHaveItemPreCheck(BaseItem* item, bool*) { return true; }
+    // The last bool of notifyVisibilityItem: the module forwards it without narrowing, and so does Fighter's override.
+    virtual bool notifyHaveItemPreCheck(BaseItem* item, int* haveIndex) { return true; }
     virtual void notifyHaveItem(itParam::SizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool) { }
     virtual void notifyAttachItem(BaseItem* item, u32 nodeIndex, u32 attachNodeIndex, bool, bool) { }
-    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, int*) { return true; }
-    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, int*) { }
+    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved) { return true; }
+    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, bool* isDrop) { }
     virtual void notifyDropItem(BaseItem*) { }
     virtual void notifyShootBulletItem(BaseItem* item) { }
     virtual void notifyEjectItem(BaseItem* item, u32 index, bool) { }
     virtual void notifyEjectAttachItem(BaseItem* item, u32 index, bool) { }
     virtual void notifyVisibilityItem(BaseItem* item, int, bool, bool) { }
 #else
-    virtual bool notifyHaveItemPreCheck(BaseItem* item, bool*);
+    virtual bool notifyHaveItemPreCheck(BaseItem* item, int* haveIndex);
     virtual void notifyHaveItem(itParam::SizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool);
     virtual void notifyAttachItem(BaseItem* item, u32 nodeIndex, u32 attachNodeIndex, bool, bool);
-    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, int*);
-    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, int*);
+    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved);
+    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, bool* isDrop);
     virtual void notifyDropItem(BaseItem*);
     virtual void notifyShootBulletItem(BaseItem* item);
     virtual void notifyEjectItem(BaseItem* item, u32 index, bool);
     virtual void notifyEjectAttachItem(BaseItem* item, u32 index, bool);
-    virtual void notifyVisibilityItem(BaseItem* item, int, bool, u8);
+    virtual void notifyVisibilityItem(BaseItem* item, int, bool, bool);
 #endif
 };
 static_assert(sizeof(soItemManageEventObserver) == 12, "Class is wrong size!");

@@ -312,7 +312,7 @@ public:
     bool isLostCoinDead();
     void setDropOnlyBill(bool);
     bool isDropOnlyBill();
-    void addCollectionItem(u8 kind, u16 variation);
+    void addCollectionItem(itKind kind, u16 variation);
     u8 getCollectionItemNum();
     u8 getCollectionItemKind(u8 index);
     u16 getCollectionItemVariation(u8 index);

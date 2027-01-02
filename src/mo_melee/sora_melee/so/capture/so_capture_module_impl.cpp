@@ -69,7 +69,7 @@ int soCaptureModuleImpl::getCatchTaskId() {
     return -1;
 }
 
-bool soCaptureModuleImpl::capture(int taskId, int status, bool constrain) {
+bool soCaptureModuleImpl::capture(int taskId, int status, u32 constrain) {
     if (m_moduleAccesser->getLinkModule().link(0, taskId) == true) {
         soLinkEventCapture event(status);
         m_moduleAccesser->getLinkModule().sendEventParents(0, event);

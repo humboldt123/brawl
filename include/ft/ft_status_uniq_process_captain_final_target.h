@@ -7,6 +7,7 @@ class soModuleAccesser;
 #include <so/status/so_status_uniq_process.h>
 
 struct soLinkEventArgs;
+class StageObject;
 
 class ftStatusUniqProcessCaptainFinalTarget : public soStatusUniqProcess {
 public:
@@ -15,7 +16,7 @@ public:
     // static initializer in .text.
     ftStatusUniqProcessCaptainFinalTarget() { }
     virtual ~ftStatusUniqProcessCaptainFinalTarget() { }
-    static void linkMessageProcedure(soLinkEventArgs* args, soModuleAccesser* moduleAccesser);
+    static void linkMessageProcedure(soLinkEventArgs* args, soModuleAccesser* moduleAccesser, StageObject* sender, int unk4);
 };
 
 class ftStatusUniqProcessCaptainFinalStart : public soStatusUniqProcess {

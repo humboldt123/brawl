@@ -1,5 +1,6 @@
 #define SO_STATUS_UNIQ_PROCESS_OUT_OF_LINE
 #include <ft/fighter.h>
+#include <ft/ft_status_uniq_process_captain_final_other.h>
 #include <so/effect/so_effect_module_impl.h>
 #include <so/link/so_link_event_presenter.h>
 #include <so/motion/so_motion_module_impl.h>
@@ -16,14 +17,6 @@ struct ftLinkEventCaptainFinalMessage : soLinkEventArgs {
     ftLinkEventCaptainFinalMessage() : soLinkEventArgs(0), m_message(0) { }
 };
 
-class ftStatusUniqProcessCaptainFinalOther : public soStatusUniqProcess {
-public:
-    virtual ~ftStatusUniqProcessCaptainFinalOther() { }
-    virtual void initStatus(soModuleAccesser* moduleAccesser);
-    virtual void exitStatus(soModuleAccesser* moduleAccesser, int);
-    static void linkMessageProcedure(soLinkEventArgs* args, soModuleAccesser* moduleAccesser);
-};
-
 ftStatusUniqProcessCaptainFinalOther g_ftStatusUniqProcessCaptainFinalOther;
 
 void ftStatusUniqProcessCaptainFinalOther::initStatus(soModuleAccesser* moduleAccesser) {
@@ -36,7 +29,7 @@ void ftStatusUniqProcessCaptainFinalOther::exitStatus(soModuleAccesser* moduleAc
 
 // HYPOTHESIS: messages 0xA (start the hold), 0xB/0xC (hide / show the fighter and its effects), 0xD (clear flag
 // 0x22000010) and 0xE (resume the paused fighter task).
-void ftStatusUniqProcessCaptainFinalOther::linkMessageProcedure(soLinkEventArgs* args, soModuleAccesser* moduleAccesser) {
+void ftStatusUniqProcessCaptainFinalOther::linkMessageProcedure(soLinkEventArgs* args, soModuleAccesser* moduleAccesser, StageObject*, int) {
     soSituationModule& situation = moduleAccesser->getSituationModule();
     soWorkManageModule& workManage = moduleAccesser->getWorkManageModule();
     soStatusModule& status = moduleAccesser->getStatusModule();

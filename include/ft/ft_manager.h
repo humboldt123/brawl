@@ -207,15 +207,7 @@ public:
 };
 static_assert(sizeof(ftOutsideEventObserver) == 12, "Class is wrong size!");
 
-// The event lookup of the presenter constructor is inlined at every use in the original (list stored through a local).
-inline ftOutsideEventPresenter::ftOutsideEventPresenter(s16 manageId, int entryId) :
-// MATCH-ONLY: ft_manager.cpp (SO_EVENT_OBSERVER_CHECK_ORDER) uses the same lookup.
-#if defined(FT_FIGHTER_FIELDS) || defined(FT_ENTRY_UNIT) || defined(SO_EVENT_OBSERVER_CHECK_ORDER)
-    soEventPresenter<ftOutsideEventObserver>(manageId, 0, soEventPresenterLocalStoreTag()), m_entryId(entryId) { }
-#else
-    soEventPresenter<ftOutsideEventObserver>(manageId, 0, true), m_entryId(entryId) { }
-#endif
-// FT_ENTRY_UNIT: the (entry ID, manage ID) constructor is an ordinary out-of-line function of ft_entry.cpp.
+#include <ft/ft_outside_event_presenter_ctor.h>
 
 class ftManager;
 extern ftManager* g_ftManager;
@@ -256,6 +248,7 @@ public:
     // Inline accessors (the REL tests these flags through the normalizing bool conversion).
     bool isStamina() const { return m_isStamina; }
     bool isGameSet() const { return m_isGameSet; }
+    bool isUnk6f10() const { return static_cast<u8>(unk6f_10); }
 #ifdef FT_ENTRY_UNIT
     bool isTeamAttack() const { return static_cast<u8>(m_isTeamAttack); }
     bool isWaitingDraw() const { return static_cast<u8>(m_isWaitingDraw); }

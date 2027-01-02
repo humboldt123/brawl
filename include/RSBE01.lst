@@ -36,6 +36,8 @@ CC008000:WGPIPE
 // Modding
 27,5,73648:g_commonSndGroupOverrideName
 27,5,736B0:g_commonSndGroupHeapLevels
+27,1,69EBC:notifyEventTurn__19soTurnEventObserverFffP16soModuleAccesser
+27,1,13F1D8:__sinit_\fighter_cpp
 27,1,224AF4:getItemPac__5StageFPP9gfArchivePP9gfArchive6itKindiPP9gfArchivePP21itCustomizerInterface
 27,1,224B08:getDestroyBossParamCommon__5StageFUlii
 
@@ -18708,7 +18710,7 @@ CC008000:WGPIPE
 27,1,42E0C:__dt__47soEventPresenter<27soCollisionHitEventObserver>Fv
 27,1,42E4C:__dt__24soCollisionHitModuleImplFv
 27,1,42F88:activate__24soCollisionHitModuleImplFfffUlUl
-27,1,43044:activate__24soCollisionHitModuleImplFifffUl
+27,1,43044:activate__24soCollisionHitModuleImplFiffUlf
 27,1,430F8:reset__24soCollisionHitModuleImplFffUlfUl
 27,1,43184:deactivate__24soCollisionHitModuleImplFv
 27,1,431DC:begin__24soCollisionHitModuleImplFv
@@ -19552,7 +19554,7 @@ CC008000:WGPIPE
 27,1,661C8:initInfo__19soCaptureModuleImplFv
 27,1,661D4:isCapture__19soCaptureModuleImplFv
 27,1,66284:getCatchTaskId__19soCaptureModuleImplFv
-27,1,6636C:capture__19soCaptureModuleImplFiib
+27,1,6636C:capture__19soCaptureModuleImplFiiUi
 27,1,665FC:getNodeOffset__19soCaptureModuleImplFb
 27,1,666AC:getCatchPosY__19soCaptureModuleImplFv
 27,1,666FC:captureCut__19soCaptureModuleImplFbb
@@ -20876,7 +20878,7 @@ CC008000:WGPIPE
 27,1,7DA34:captureCut__19soCaptureModuleNullFbb
 27,1,7DA38:getCatchPosY__19soCaptureModuleNullFv
 27,1,7DA44:getNodeOffset__19soCaptureModuleNullFb
-27,1,7DA68:capture__19soCaptureModuleNullFiib
+27,1,7DA68:capture__19soCaptureModuleNullFiiUi
 27,1,7DA70:getCatchTaskId__19soCaptureModuleNullFv
 27,1,7DA78:isCapture__19soCaptureModuleNullFv
 27,1,7DA80:initInfo__19soCaptureModuleNullFv
@@ -21118,7 +21120,7 @@ CC008000:WGPIPE
 27,1,7E284:deactivate__24soCollisionHitModuleNullFv
 27,1,7E288:reset__24soCollisionHitModuleNullFffUlfUl
 27,1,7E28C:activate__24soCollisionHitModuleNullFfffUlUl
-27,1,7E290:activate__24soCollisionHitModuleNullFifffUl
+27,1,7E290:activate__24soCollisionHitModuleNullFiffUlf
 27,1,7E294:__dt__24soCollisionHitModuleNullFv
 27,1,7E2D4:renderDebug__27soCollisionAttackModuleNullFv
 27,1,7E2D8:setRestrict__27soCollisionAttackModuleNullFb
@@ -23900,7 +23902,7 @@ CC008000:WGPIPE
 27,1,B8A98:haveItem__22soItemManageModuleImplFP8BaseItemUlbb
 27,1,B8B44:haveItem__22soItemManageModuleImplFUlP8BaseItemUlbb
 27,1,B90F4:soGetSubKind__8BaseItemFv
-27,1,B90FC:notifyHaveItemPreCheck__25soItemManageEventObserverFP8BaseItemPb
+27,1,B90FC:notifyHaveItemPreCheck__25soItemManageEventObserverFP8BaseItemPi
 27,1,B9104:notifyHaveItem__25soItemManageEventObserverFQ27itParam8SizeKindP8BaseItemUlUlb
 27,1,B9108:attachItem__22soItemManageModuleImplF6itKindUlb
 27,1,B91FC:attachItem__22soItemManageModuleImplFP8BaseItemb
@@ -23909,7 +23911,7 @@ CC008000:WGPIPE
 27,1,B9810:getAttachItemInfo__22soItemManageModuleImplCFP10soItemInfoUl
 27,1,B9878:isAttachItem__22soItemManageModuleImplF6itKind
 27,1,B9918:throwItem__22soItemManageModuleImplFfffUl
-27,1,B9D1C:notifyThrowItem__25soItemManageEventObserverFP8BaseItemUlPi
+27,1,B9D1C:notifyThrowItem__25soItemManageEventObserverFP8BaseItemUlPb
 27,1,B9D20:throwItem__22soItemManageModuleImplFfffP5Vec3fUl
 27,1,BA1C8:dropItem__22soItemManageModuleImplFffUl
 27,1,BA510:notifyDropItem__25soItemManageEventObserverFP8BaseItem
@@ -23943,7 +23945,7 @@ CC008000:WGPIPE
 27,1,BC0A4:removeItem__22soItemManageModuleImplFUl
 27,1,BC0BC:removeAll__22soItemManageModuleImplFv
 27,1,BC19C:useItem__22soItemManageModuleImplFP8BaseItem
-27,1,BC3F0:notifyUseItem__25soItemManageEventObserverFP8BaseItemUlPi
+27,1,BC3F0:notifyUseItem__25soItemManageEventObserverFP8BaseItemUlPb
 27,1,BC3F8:notifyEventChangeStatus__22soItemManageModuleImplFiiPC12soStatusDataP16soModuleAccesser
 27,1,BC454:notifyEventLink__22soItemManageModuleImplFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti
 27,1,BC4E0:notifyEventAnimCmd__22soItemManageModuleImplFP9acAnimCmdP16soModuleAccesseri
@@ -27719,7 +27721,7 @@ CC008000:WGPIPE
 27,1,112D44:isLostCoinDead__7ftOwnerFv
 27,1,112D60:setDropOnlyBill__7ftOwnerFb
 27,1,112D74:isDropOnlyBill__7ftOwnerFv
-27,1,112D90:addCollectionItem__7ftOwnerFUcUs
+27,1,112D90:addCollectionItem__7ftOwnerF6itKindUs
 27,1,112DD8:getCollectionItemNum__7ftOwnerFv
 27,1,112DE4:getCollectionItemKind__7ftOwnerFUc
 27,1,112DF8:getCollectionItemVariation__7ftOwnerFUc
@@ -28119,7 +28121,7 @@ CC008000:WGPIPE
 27,1,12B108:attachInstance__7FighterFv
 27,1,12B488:detachInstance__7FighterFv
 27,1,12B4F0:start__7FighterFP5Vec3fffib
-27,1,12B9EC:postStart__7FighterFi
+27,1,12B9EC:postStart__7FighterFib
 27,1,12B9F0:restart__7FighterFP5Vec3fffi
 27,1,12BAF8:onStart__7FighterFi
 27,1,12CD58:setupEquipment__7FighterFv
@@ -28193,18 +28195,19 @@ CC008000:WGPIPE
 27,1,139730:setHeartSwap__7FighterFiib
 27,1,1398F0:touchItem__7FighterFP24soLinkTouchItemEventArgs
 27,1,13A3A8:eatItem__7FighterFP24soLinkTouchItemEventArgs
-27,1,13A418:notifyHaveItemPreCheck__7FighterFP8BaseItemPb
+27,1,13A418:notifyHaveItemPreCheck__7FighterFP8BaseItemPi
 27,1,13A4A0:notifyHaveItem__7FighterFQ27itParam8SizeKindP8BaseItemUlUlb
 27,1,13A89C:notifyAttachItem__7FighterFP8BaseItemUlUlbb
 27,1,13ACC0:onHitReflector__7FighterFP16soModuleAccesserb
-27,1,13ACC4:notifyUseItem__7FighterFP8BaseItemUlPi
-27,1,13B5AC:notifyThrowItem__7FighterFP8BaseItemUlPi
+27,1,13ACC4:notifyUseItem__7FighterFP8BaseItemUlPb
+27,1,13B5AC:notifyThrowItem__7FighterFP8BaseItemUlPb
 27,1,13B96C:notifyDropItem__7FighterFP8BaseItem
 27,1,13B998:notifyShootBulletItem__7FighterFP8BaseItem
 27,1,13BB54:notifyEjectItem__7FighterFP8BaseItemUlb
 27,1,13BDCC:notifyEjectAttachItem__7FighterFP8BaseItemUlb
+27,1,13BF9C:healImm__7FighterFbf
 27,1,13C1F0:heal__7FighterFf
-27,1,13C428:notifyVisibilityItem__7FighterFP8BaseItemibUc
+27,1,13C428:notifyVisibilityItem__7FighterFP8BaseItemibb
 27,1,13C43C:setItemHoldAnim__7FighterFP8BaseItemUlb
 27,1,13C530:attachItemHoldAnim__7FighterFiUl
 27,1,13C684:detachItemHoldAnim__7FighterFb
@@ -28241,10 +28244,11 @@ CC008000:WGPIPE
 27,1,13EECC:notifyEventPokemonStart__20ftEntryEventObserverFi
 27,1,13EED0:notifyEventWarp__20ftEntryEventObserverFv
 27,1,13EED4:addObserver__20ftEntryEventObserverFsSc
-27,1,13F110:addObserver__39soEventObserver<20ftEntryEventObserver>FsSc
+27,1,13F110:addObserver__38soEventObserver<19soTurnEventObserver>FsSc
 27,1,13F114:__dt__40soEventObserver<21soMotionEventObserver>Fv
-27,1,13F1CC:addObserver__44soEventObserver<25soItemManageEventObserver>FsSc
-27,1,13F1D0:addObserver__40soEventObserver<21soMotionEventObserver>FsSc
+27,1,13F1CC:addObserver__40soEventObserver<21soMotionEventObserver>FsSc
+27,1,13F1D0:addObserver__44soEventObserver<25soItemManageEventObserver>FsSc
+27,1,13F1D4:addObserver__39soEventObserver<20ftEntryEventObserver>FsSc
 27,1,13F330:__ct__19ftChangeSucceedWorkFv
 27,1,13F45C:__dt__19ftChangeSucceedWorkFv
 27,1,13F49C:init__19ftChangeSucceedWorkFv
@@ -29585,7 +29589,7 @@ CC008000:WGPIPE
 27,1,188A4C:exitStatus__26ftStatusUniqProcessDragoonFP16soModuleAccesseri
 27,1,188B68:__dt__26ftStatusUniqProcessDragoonFv
 27,1,188BA8:__sinit_\ft_status_uniq_process_dragoon_cpp
-27,1,188BD0:linkMessageProcedure__28ftStatusUniqProcessLinkFinalFP18ftLinkFinalMessageP16soModuleAccesser
+27,1,188BD0:linkMessageProcedure__28ftStatusUniqProcessLinkFinalFP18ftLinkFinalMessageP16soModuleAccesserP11StageObjecti
 27,1,188E40:initStatus__28ftStatusUniqProcessLinkFinalFP16soModuleAccesser
 27,1,188F00:execFixPos__28ftStatusUniqProcessLinkFinalFP16soModuleAccesser
 27,1,1890DC:checkDamage__28ftStatusUniqProcessLinkFinalFP16soModuleAccesserPv
@@ -29722,7 +29726,7 @@ CC008000:WGPIPE
 27,1,18FAD8:checkDamage__36ftStatusUniqProcessCaptureMasterhandFP16soModuleAccesserPv
 27,1,18FAE0:__dt__36ftStatusUniqProcessCaptureMasterhandFv
 27,1,18FB20:__sinit_\ft_status_uniq_process_capture_masterhand_cpp
-27,1,18FB48:linkMessageProcedure__37ftStatusUniqProcessCaptainFinalTargetFP15soLinkEventArgsP16soModuleAccesser
+27,1,18FB48:linkMessageProcedure__37ftStatusUniqProcessCaptainFinalTargetFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti
 27,1,1902EC:initStatus__36ftStatusUniqProcessCaptainFinalStartFP16soModuleAccesser
 27,1,1903A8:execStatus__36ftStatusUniqProcessCaptainFinalStartFP16soModuleAccesser
 27,1,1903AC:initStatus__39ftStatusUniqProcessCaptainFinalFuraFuraFP16soModuleAccesser
@@ -29742,7 +29746,7 @@ CC008000:WGPIPE
 27,1,190DF4:__sinit_\ft_status_uniq_process_captain_final_target_cpp
 27,1,190EC0:initStatus__36ftStatusUniqProcessCaptainFinalOtherFP16soModuleAccesser
 27,1,190F4C:exitStatus__36ftStatusUniqProcessCaptainFinalOtherFP16soModuleAccesseri
-27,1,190F50:linkMessageProcedure__36ftStatusUniqProcessCaptainFinalOtherFP15soLinkEventArgsP16soModuleAccesser
+27,1,190F50:linkMessageProcedure__36ftStatusUniqProcessCaptainFinalOtherFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti
 27,1,1911E4:__dt__36ftStatusUniqProcessCaptainFinalOtherFv
 27,1,191224:__sinit_\ft_status_uniq_process_captain_final_other_cpp
 27,1,19124C:initStatus__38ftStatusUniqProcessKirbyFinalDamageFlyFP16soModuleAccesser
@@ -66599,7 +66603,7 @@ CC008000:WGPIPE
 91,1,A554:change__7FighterFPvi
 91,1,A558:setupChangeSucceedEffect__7FighterFv
 91,1,A560:getChangeSucceedOption__7FighterFv
-91,1,A568:postStart__7FighterFi
+91,1,A568:postStart__7FighterFib
 91,1,A56C:onDeactivate__7FighterFv
 91,1,A570:onActivate__7FighterFv
 91,1,A574:onEndFinal__7FighterFv
@@ -67609,7 +67613,7 @@ CC008000:WGPIPE
 92,1,97BC:change__7FighterFPvi
 92,1,97C0:setupChangeSucceedEffect__7FighterFv
 92,1,97C8:getChangeSucceedOption__7FighterFv
-92,1,97D0:postStart__7FighterFi
+92,1,97D0:postStart__7FighterFib
 92,1,97D4:onDeactivate__7FighterFv
 92,1,97D8:onActivate__7FighterFv
 92,1,97DC:onEndFinal__7FighterFv
@@ -68578,7 +68582,7 @@ CC008000:WGPIPE
 93,1,AFF4:change__7FighterFPvi
 93,1,AFF8:setupChangeSucceedEffect__7FighterFv
 93,1,B000:getChangeSucceedOption__7FighterFv
-93,1,B008:postStart__7FighterFi
+93,1,B008:postStart__7FighterFib
 93,1,B00C:onDeactivate__7FighterFv
 93,1,B010:onEndFinal__7FighterFv
 93,1,B014:onStartFinal__7FighterFv
@@ -69609,7 +69613,7 @@ CC008000:WGPIPE
 94,1,AA8C:analyzeSeal__7FighterFPv
 94,1,AA90:onHitReflector__7FighterFP16soModuleAccesserb
 94,1,AA94:setupChangeSucceedEffect__7FighterFv
-94,1,AA9C:postStart__7FighterFi
+94,1,AA9C:postStart__7FighterFib
 94,1,AAA0:onDeactivate__7FighterFv
 94,1,AAA4:onActivate__7FighterFv
 94,1,AAA8:onEndFinal__7FighterFv
@@ -70853,7 +70857,7 @@ CC008000:WGPIPE
 95,1,B5E8:change__7FighterFPvi
 95,1,B5EC:setupChangeSucceedEffect__7FighterFv
 95,1,B5F4:getChangeSucceedOption__7FighterFv
-95,1,B5FC:postStart__7FighterFi
+95,1,B5FC:postStart__7FighterFib
 95,1,B600:onActivate__7FighterFv
 95,1,B604:onEndFinal__7FighterFv
 95,1,B608:onStartFinal__7FighterFv
@@ -72001,7 +72005,7 @@ CC008000:WGPIPE
 96,1,F1C4:change__7FighterFPvi
 96,1,F1C8:setupChangeSucceedEffect__7FighterFv
 96,1,F1D0:getChangeSucceedOption__7FighterFv
-96,1,F1D8:postStart__7FighterFi
+96,1,F1D8:postStart__7FighterFib
 96,1,F1DC:onActivate__7FighterFv
 96,1,F1E0:onEndFinal__7FighterFv
 96,1,F1E4:onStartFinal__7FighterFv
@@ -73407,7 +73411,7 @@ CC008000:WGPIPE
 97,1,B0B0:change__7FighterFPvi
 97,1,B0B4:setupChangeSucceedEffect__7FighterFv
 97,1,B0BC:getChangeSucceedOption__7FighterFv
-97,1,B0C4:postStart__7FighterFi
+97,1,B0C4:postStart__7FighterFib
 97,1,B0C8:onDeactivate__7FighterFv
 97,1,B0CC:onActivate__7FighterFv
 97,1,B0D0:onEndFinal__7FighterFv
@@ -74234,7 +74238,7 @@ CC008000:WGPIPE
 98,1,9DE8:change__7FighterFPvi
 98,1,9DEC:setupChangeSucceedEffect__7FighterFv
 98,1,9DF4:getChangeSucceedOption__7FighterFv
-98,1,9DFC:postStart__7FighterFi
+98,1,9DFC:postStart__7FighterFib
 98,1,9E00:onDeactivate__7FighterFv
 98,1,9E04:onEndFinal__7FighterFv
 98,1,9E08:onStartFinal__7FighterFv
@@ -75298,7 +75302,7 @@ CC008000:WGPIPE
 99,1,8854:change__7FighterFPvi
 99,1,8858:setupChangeSucceedEffect__7FighterFv
 99,1,8860:getChangeSucceedOption__7FighterFv
-99,1,8868:postStart__7FighterFi
+99,1,8868:postStart__7FighterFib
 99,1,886C:onDeactivate__7FighterFv
 99,1,8870:onActivate__7FighterFv
 99,1,8874:onEndFinal__7FighterFv
@@ -76162,7 +76166,7 @@ CC008000:WGPIPE
 100,1,9648:change__7FighterFPvi
 100,1,964C:setupChangeSucceedEffect__7FighterFv
 100,1,9654:getChangeSucceedOption__7FighterFv
-100,1,965C:postStart__7FighterFi
+100,1,965C:postStart__7FighterFib
 100,1,9660:onDeactivate__7FighterFv
 100,1,9664:onActivate__7FighterFv
 100,1,9668:onEndFinal__7FighterFv
@@ -77191,7 +77195,7 @@ CC008000:WGPIPE
 101,1,D158:change__7FighterFPvi
 101,1,D15C:setupChangeSucceedEffect__7FighterFv
 101,1,D164:getChangeSucceedOption__7FighterFv
-101,1,D16C:postStart__7FighterFi
+101,1,D16C:postStart__7FighterFib
 101,1,D170:onDeactivate__7FighterFv
 101,1,D174:onActivate__7FighterFv
 101,1,D178:onEndFinal__7FighterFv
@@ -78395,7 +78399,7 @@ CC008000:WGPIPE
 102,1,8F34:analyzeSeal__7FighterFPv
 102,1,8F38:onHitReflector__7FighterFP16soModuleAccesserb
 102,1,8F3C:setupChangeSucceedEffect__7FighterFv
-102,1,8F44:postStart__7FighterFi
+102,1,8F44:postStart__7FighterFib
 102,1,8F48:onDeactivate__7FighterFv
 102,1,8F4C:onActivate__7FighterFv
 102,1,8F50:onEndFinal__7FighterFv
@@ -79476,7 +79480,7 @@ CC008000:WGPIPE
 103,1,9F14:change__7FighterFPvi
 103,1,9F18:setupChangeSucceedEffect__7FighterFv
 103,1,9F20:getChangeSucceedOption__7FighterFv
-103,1,9F28:postStart__7FighterFi
+103,1,9F28:postStart__7FighterFib
 103,1,9F2C:onActivate__7FighterFv
 103,1,9F30:onStartFinal__7FighterFv
 103,1,9F34:onEndFinal__7FighterFv
@@ -80382,7 +80386,7 @@ CC008000:WGPIPE
 104,1,A78C:analyzeSeal__7FighterFPv
 104,1,A790:onHitReflector__7FighterFP16soModuleAccesserb
 104,1,A794:setupChangeSucceedEffect__7FighterFv
-104,1,A79C:postStart__7FighterFi
+104,1,A79C:postStart__7FighterFib
 104,1,A7A0:onDeactivate__7FighterFv
 104,1,A7A4:onActivate__7FighterFv
 104,1,A7A8:onEndFinal__7FighterFv
@@ -81620,7 +81624,7 @@ CC008000:WGPIPE
 105,1,A5A4:postCreate__6ftPopoFv
 105,1,A7F0:setAnimCmdData__37ftFighterBuilder<17ftPopoBuildConfig>FiiPPC13acAnimCmdConvl
 105,1,A9F4:getInstance__63soSingletonHolder<42soArrayContractibleNull<PC13acAnimCmdConv>>Fv
-105,1,AA64:notifyUseItem__6ftPopoFP8BaseItemUlPi
+105,1,AA64:notifyUseItem__6ftPopoFP8BaseItemUlPb
 105,1,AAE8:setCursor__6ftPopoFb
 105,1,AB00:setNameCursor__6ftPopoFb
 105,1,AB18:setLoupe__6ftPopoFb
@@ -81716,7 +81720,7 @@ CC008000:WGPIPE
 105,1,DA98:change__7FighterFPvi
 105,1,DA9C:setupChangeSucceedEffect__7FighterFv
 105,1,DAA4:getChangeSucceedOption__7FighterFv
-105,1,DAAC:postStart__7FighterFi
+105,1,DAAC:postStart__7FighterFib
 105,1,DAB0:onDeactivate__7FighterFv
 105,1,DAB4:onEndFinal__7FighterFv
 105,1,DAB8:onStartFinal__7FighterFv
@@ -82784,7 +82788,7 @@ CC008000:WGPIPE
 106,1,7FC0:change__7FighterFPvi
 106,1,7FC4:setupChangeSucceedEffect__7FighterFv
 106,1,7FCC:getChangeSucceedOption__7FighterFv
-106,1,7FD4:postStart__7FighterFi
+106,1,7FD4:postStart__7FighterFib
 106,1,7FD8:onDeactivate__7FighterFv
 106,1,7FDC:onActivate__7FighterFv
 106,1,7FE0:onEndFinal__7FighterFv
@@ -83520,7 +83524,7 @@ CC008000:WGPIPE
 107,1,C300:change__7FighterFPvi
 107,1,C304:setupChangeSucceedEffect__7FighterFv
 107,1,C30C:getChangeSucceedOption__7FighterFv
-107,1,C314:postStart__7FighterFi
+107,1,C314:postStart__7FighterFib
 107,1,C318:onEndFinal__7FighterFv
 107,1,C31C:onStartFinal__7FighterFv
 107,1,C320:analyzeSeal__7FighterFPv
@@ -84687,7 +84691,7 @@ CC008000:WGPIPE
 108,1,AF54:change__7FighterFPvi
 108,1,AF58:setupChangeSucceedEffect__7FighterFv
 108,1,AF60:getChangeSucceedOption__7FighterFv
-108,1,AF68:postStart__7FighterFi
+108,1,AF68:postStart__7FighterFib
 108,1,AF6C:onDeactivate__7FighterFv
 108,1,AF70:onActivate__7FighterFv
 108,1,AF74:onEndFinal__7FighterFv
@@ -85472,7 +85476,7 @@ CC008000:WGPIPE
 109,1,8FB4:change__7FighterFPvi
 109,1,8FB8:setupChangeSucceedEffect__7FighterFv
 109,1,8FC0:getChangeSucceedOption__7FighterFv
-109,1,8FC8:postStart__7FighterFi
+109,1,8FC8:postStart__7FighterFib
 109,1,8FCC:onDeactivate__7FighterFv
 109,1,8FD0:onActivate__7FighterFv
 109,1,8FD4:onEndFinal__7FighterFv
@@ -86468,7 +86472,7 @@ CC008000:WGPIPE
 110,1,9624:analyzeSeal__7FighterFPv
 110,1,9628:onHitReflector__7FighterFP16soModuleAccesserb
 110,1,962C:setupChangeSucceedEffect__7FighterFv
-110,1,9634:postStart__7FighterFi
+110,1,9634:postStart__7FighterFib
 110,1,9638:onEndFinal__7FighterFv
 110,1,963C:onStartFinal__7FighterFv
 110,1,9640:getChangeSucceedOption__7ftWarioFv
@@ -87715,7 +87719,7 @@ CC008000:WGPIPE
 111,1,8630:change__7FighterFPvi
 111,1,8634:setupChangeSucceedEffect__7FighterFv
 111,1,863C:getChangeSucceedOption__7FighterFv
-111,1,8644:postStart__7FighterFi
+111,1,8644:postStart__7FighterFib
 111,1,8648:onDeactivate__7FighterFv
 111,1,864C:onActivate__7FighterFv
 111,1,8650:onEndFinal__7FighterFv
@@ -88591,7 +88595,7 @@ CC008000:WGPIPE
 112,1,A788:change__7FighterFPvi
 112,1,A78C:setupChangeSucceedEffect__7FighterFv
 112,1,A794:getChangeSucceedOption__7FighterFv
-112,1,A79C:postStart__7FighterFi
+112,1,A79C:postStart__7FighterFib
 112,1,A7A0:onDeactivate__7FighterFv
 112,1,A7A4:onActivate__7FighterFv
 112,1,A7A8:onEndFinal__7FighterFv
@@ -89659,7 +89663,7 @@ CC008000:WGPIPE
 113,1,A008:onActivate__8ftPikminFv
 113,1,A084:onStart__8ftPikminFi
 113,1,A1D0:__ct__5Vec3fFfff
-113,1,A1E0:postStart__8ftPikminFi
+113,1,A1E0:postStart__8ftPikminFib
 113,1,A2A4:processUpdate__8ftPikminFv
 113,1,A3D8:getInstance__6soSlowFv
 113,1,A42C:notifyEventChangeStatus__8ftPikminFiiPC12soStatusDataP16soModuleAccesser
@@ -89752,7 +89756,7 @@ CC008000:WGPIPE
 113,1,C9EC:onDeactivate__7FighterFv
 113,1,C9F0:onEndFinal__7FighterFv
 113,1,C9F4:onStartFinal__7FighterFv
-113,1,C9F8:postStart__7FighterFi
+113,1,C9F8:postStart__7FighterFib
 113,1,C9FC:onActivate__7FighterFv
 113,1,CA00:getInstance__30ftSound3dGeneratorAccesserImplFi
 113,1,CA10:deactivate__30ftSound3dGeneratorAccesserImplFv
@@ -91355,7 +91359,7 @@ CC008000:WGPIPE
 114,1,CB94:change__7FighterFPvi
 114,1,CB98:setupChangeSucceedEffect__7FighterFv
 114,1,CBA0:getChangeSucceedOption__7FighterFv
-114,1,CBA8:postStart__7FighterFi
+114,1,CBA8:postStart__7FighterFib
 114,1,CBAC:onDeactivate__7FighterFv
 114,1,CBB0:onActivate__7FighterFv
 114,1,CBB4:onEndFinal__7FighterFv
@@ -92521,7 +92525,7 @@ CC008000:WGPIPE
 115,1,A098:change__7FighterFPvi
 115,1,A09C:setupChangeSucceedEffect__7FighterFv
 115,1,A0A4:getChangeSucceedOption__7FighterFv
-115,1,A0AC:postStart__7FighterFi
+115,1,A0AC:postStart__7FighterFib
 115,1,A0B0:onDeactivate__7FighterFv
 115,1,A0B4:onActivate__7FighterFv
 115,1,A0B8:onEndFinal__7FighterFv
@@ -93726,7 +93730,7 @@ CC008000:WGPIPE
 116,1,A5A4:analyzeSeal__7FighterFPv
 116,1,A5A8:onHitReflector__7FighterFP16soModuleAccesserb
 116,1,A5AC:setupChangeSucceedEffect__7FighterFv
-116,1,A5B4:postStart__7FighterFi
+116,1,A5B4:postStart__7FighterFib
 116,1,A5B8:onEndFinal__7FighterFv
 116,1,A5BC:onStartFinal__7FighterFv
 116,1,A5C0:getChangeSucceedOption__14ftPokeLizardonFv
@@ -95004,7 +95008,7 @@ CC008000:WGPIPE
 117,1,A47C:change__7FighterFPvi
 117,1,A480:setupChangeSucceedEffect__7FighterFv
 117,1,A488:getChangeSucceedOption__7FighterFv
-117,1,A490:postStart__7FighterFi
+117,1,A490:postStart__7FighterFib
 117,1,A494:onDeactivate__7FighterFv
 117,1,A498:onActivate__7FighterFv
 117,1,A49C:onEndFinal__7FighterFv
@@ -96323,7 +96327,7 @@ CC008000:WGPIPE
 118,1,A1B0:change__7FighterFPvi
 118,1,A1B4:setupChangeSucceedEffect__7FighterFv
 118,1,A1BC:getChangeSucceedOption__7FighterFv
-118,1,A1C4:postStart__7FighterFi
+118,1,A1C4:postStart__7FighterFib
 118,1,A1C8:onDeactivate__7FighterFv
 118,1,A1CC:onEndFinal__7FighterFv
 118,1,A1D0:onStartFinal__7FighterFv
@@ -97227,7 +97231,7 @@ CC008000:WGPIPE
 119,1,9724:change__7FighterFPvi
 119,1,9728:setupChangeSucceedEffect__7FighterFv
 119,1,9730:getChangeSucceedOption__7FighterFv
-119,1,9738:postStart__7FighterFi
+119,1,9738:postStart__7FighterFib
 119,1,973C:onDeactivate__7FighterFv
 119,1,9740:onActivate__7FighterFv
 119,1,9744:onEndFinal__7FighterFv
@@ -98090,7 +98094,7 @@ CC008000:WGPIPE
 120,1,97A0:change__7FighterFPvi
 120,1,97A4:setupChangeSucceedEffect__7FighterFv
 120,1,97AC:getChangeSucceedOption__7FighterFv
-120,1,97B4:postStart__7FighterFi
+120,1,97B4:postStart__7FighterFib
 120,1,97B8:onEndFinal__7FighterFv
 120,1,97BC:onStartFinal__7FighterFv
 120,1,97C0:notifyEventCollisionAttackFighter__7FighterFP14soCollisionLogP16soModuleAccesser
@@ -99087,7 +99091,7 @@ CC008000:WGPIPE
 121,1,AFF0:change__7FighterFPvi
 121,1,AFF4:setupChangeSucceedEffect__7FighterFv
 121,1,AFFC:getChangeSucceedOption__7FighterFv
-121,1,B004:postStart__7FighterFi
+121,1,B004:postStart__7FighterFib
 121,1,B008:onDeactivate__7FighterFv
 121,1,B00C:onEndFinal__7FighterFv
 121,1,B010:onStartFinal__7FighterFv
@@ -100217,7 +100221,7 @@ CC008000:WGPIPE
 122,1,F50C:change__7FighterFPvi
 122,1,F510:setupChangeSucceedEffect__7FighterFv
 122,1,F518:getChangeSucceedOption__7FighterFv
-122,1,F520:postStart__7FighterFi
+122,1,F520:postStart__7FighterFib
 122,1,F524:onDeactivate__7FighterFv
 122,1,F528:onStartFinal__7FighterFv
 122,1,F52C:playEatSE__7FighterFv
@@ -101412,7 +101416,7 @@ CC008000:WGPIPE
 123,1,A1BC:change__7FighterFPvi
 123,1,A1C0:setupChangeSucceedEffect__7FighterFv
 123,1,A1C8:getChangeSucceedOption__7FighterFv
-123,1,A1D0:postStart__7FighterFi
+123,1,A1D0:postStart__7FighterFib
 123,1,A1D4:onDeactivate__7FighterFv
 123,1,A1D8:onActivate__7FighterFv
 123,1,A1DC:onEndFinal__7FighterFv
@@ -102350,7 +102354,7 @@ CC008000:WGPIPE
 124,1,8278:change__7FighterFPvi
 124,1,827C:setupChangeSucceedEffect__7FighterFv
 124,1,8284:getChangeSucceedOption__7FighterFv
-124,1,828C:postStart__7FighterFi
+124,1,828C:postStart__7FighterFib
 124,1,8290:onDeactivate__7FighterFv
 124,1,8294:onActivate__7FighterFv
 124,1,8298:onEndFinal__7FighterFv
@@ -103054,7 +103058,7 @@ CC008000:WGPIPE
 125,1,AFC8:change__7FighterFPvi
 125,1,AFCC:setupChangeSucceedEffect__7FighterFv
 125,1,AFD4:getChangeSucceedOption__7FighterFv
-125,1,AFDC:postStart__7FighterFi
+125,1,AFDC:postStart__7FighterFib
 125,1,AFE0:onDeactivate__7FighterFv
 125,1,AFE4:onActivate__7FighterFv
 125,1,AFE8:onEndFinal__7FighterFv
@@ -103807,7 +103811,7 @@ CC008000:WGPIPE
 126,1,7294:change__7FighterFPvi
 126,1,7298:setupChangeSucceedEffect__7FighterFv
 126,1,72A0:getChangeSucceedOption__7FighterFv
-126,1,72A8:postStart__7FighterFi
+126,1,72A8:postStart__7FighterFib
 126,1,72AC:onDeactivate__7FighterFv
 126,1,72B0:onEndFinal__7FighterFv
 126,1,72B4:onStartFinal__7FighterFv

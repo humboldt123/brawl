@@ -102,7 +102,7 @@ static inline void restore_sound(soModuleAccesser* moduleAccesser) {
 
 // HYPOTHESIS: messages 0 (mark caught), 1 (start), 2 (scatter above the stage and drop in), 3 (clash), 4/7 (restore the
 // sound), 5 (hit), 6 (place for the end), 7 also returns the fighter to status 0xFB.
-void ftStatusUniqProcessCaptainFinalTarget::linkMessageProcedure(soLinkEventArgs* args, soModuleAccesser* moduleAccesser) {
+void ftStatusUniqProcessCaptainFinalTarget::linkMessageProcedure(soLinkEventArgs* args, soModuleAccesser* moduleAccesser, StageObject*, int) {
     ftLinkEventCaptainFinalMessage* message = static_cast<ftLinkEventCaptainFinalMessage*>(args);
     soWorkManageModule& workManage = moduleAccesser->getWorkManageModule();
     soStatusModule& status = moduleAccesser->getStatusModule();

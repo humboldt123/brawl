@@ -450,11 +450,11 @@ void ftFighterBuilder<ftPopoBuildConfig>::setAnimCmdData(int unit, int index, co
     }
 }
 
-bool ftPopo::notifyUseItem(BaseItem* item, u32 nodeIndex, int* unk) {
+bool ftPopo::notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved) {
     if (m_isPartner == true && item->soGetSubKind() == 0x14) {
         return false;
     }
-    return Fighter::notifyUseItem(item, nodeIndex, unk);
+    return Fighter::notifyUseItem(item, nodeIndex, isRemoved);
 }
 
 void ftPopo::setCursor(bool enable) {

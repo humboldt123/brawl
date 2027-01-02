@@ -24,7 +24,7 @@ public:
     virtual void exitStatus(soModuleAccesser* moduleAccesser, int);
     virtual bool checkDamage(soModuleAccesser* moduleAccesser, void*);
 
-    static void linkMessageProcedure(ftLinkFinalMessage* message, soModuleAccesser* moduleAccesser);
+    static void linkMessageProcedure(ftLinkFinalMessage* message, soModuleAccesser* moduleAccesser, StageObject* sender, int unk4);
 
 private:
     static const int s_thrownMotionKinds[8];

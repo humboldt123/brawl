@@ -60,7 +60,7 @@ struct ftChangeSucceedWorkArticleBuildInfo : wnArticleBuildInfo {
 #pragma push
 #pragma opt_propagation off
 ftChangeSucceedWork::ftChangeSucceedWork() :
-    unk0(0.0f), unk4(0.0f), unk8(0.0f), unkC(0.0f), unk10(0), unk14(0.0f), unk18(0.0f), unk1C(0.0f), unk20(0.0f),
+    m_pos(0.0f, 0.0f, 0.0f), unkC(0.0f), unk10(0), m_speed(0.0f, 0.0f), m_otherSpeed(0.0f, 0.0f),
     unk4C(0), unk50(0), unk54(0), unk58(0.0f), unk5C(0.0f), unk60(0), unk64(0.0f), unk68(0), unk6C(0), unk70(0),
     unk74(0), unk78(0), unk7C(0), unk80(-1), unk84(0), unk88(0), unk8C(0.0f), unk90(0), unk94(0), unk98(-1), unk9C(0),
     unkA0(0.0f), unkA4(0.0f), unkA8(0), unkAC(1), unkB0(0), unkB4(0), unkB8(1), unkBC(0), unkC0(0), unkC4(0), unkC8(0),

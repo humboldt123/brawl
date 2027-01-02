@@ -239,7 +239,7 @@ bool soItemManageModuleImpl::haveItem(u32 nodeIndex, BaseItem* item, u32 index, 
         soInstanceManagerFullProperty<soItemManageEventObserver*>* list = getObserverList();
         num = list->size();
         for (s32 i = 0; i < num; i++) {
-            if (!list->atIndex(i)->notifyHaveItemPreCheck(item, (bool*)&haveIndex)) {
+            if (!list->atIndex(i)->notifyHaveItemPreCheck(item, reinterpret_cast<int*>(&haveIndex))) {
                 return false;
             }
         }
@@ -397,7 +397,7 @@ void soItemManageModuleImpl::throwItem(float angle, float speed, float power, u3
             bool isDrop = false;
             u32 nodeIndex = getHoldNodeIndex(m_haveItemInfoArray->at(index).m_item, m_itemNodeData);
             item = m_haveItemInfoArray->at(index).m_item;
-            list->atIndex(i)->notifyThrowItem(item, nodeIndex, (int*)&isDrop);
+            list->atIndex(i)->notifyThrowItem(item, nodeIndex, &isDrop);
             if (isDrop == true) {
                 dropItem(angle, speed, index);
                 return;
@@ -427,7 +427,7 @@ void soItemManageModuleImpl::throwItem(float angle, float speed, float power, Ve
             bool isDrop = false;
             u32 nodeIndex = getHoldNodeIndex(m_haveItemInfoArray->at(index).m_item, m_itemNodeData);
             item = m_haveItemInfoArray->at(index).m_item;
-            list->atIndex(i)->notifyThrowItem(item, nodeIndex, (int*)&isDrop);
+            list->atIndex(i)->notifyThrowItem(item, nodeIndex, &isDrop);
             if (isDrop == true) {
                 dropItem(angle, speed, index);
                 return;
@@ -774,12 +774,11 @@ void soItemManageModuleImpl::removeAll() {
 }
 
 bool soItemManageModuleImpl::useItem(BaseItem* item) {
-    // HYPOTHESIS: the observers write this result as one byte; the shared declaration still says int*.
     bool isRemoved = false;
     soInstanceManagerFullProperty<soItemManageEventObserver*>* list = getObserverList();
     s32 num = list->size();
     for (s32 i = 0; i < num; i++) {
-        if (!list->atIndex(i)->notifyUseItem(item, m_itemNodeData->m_haveNNodeIndex, (int*)&isRemoved)) {
+        if (!list->atIndex(i)->notifyUseItem(item, m_itemNodeData->m_haveNNodeIndex, &isRemoved)) {
             return false;
         }
     }

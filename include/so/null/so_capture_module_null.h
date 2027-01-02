@@ -13,7 +13,7 @@ public:
     virtual void initInfo() { }
     virtual bool isCapture() { return false; }
     virtual int getCatchTaskId() { return -1; }
-    virtual bool capture(int taskId, int node, bool) { return false; }
+    virtual bool capture(int taskId, int node, u32) { return false; }
     virtual Vec2f getNodeOffset(bool global) { return Vec2f(0.0f, 0.0f); }
     virtual float getCatchPosY() { return 0.0f; }
     virtual void captureCut(bool, bool constrained) { }

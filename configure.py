@@ -5503,7 +5503,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/so/so_common_data_accesser.cpp"),
             Object(Matching, "mo_melee/sora_melee/so/so_array_contractible_table_C7438.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_class_info.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/ft/fighter.cpp"),
+            Object(Matching, "mo_melee/sora_melee/ft/fighter.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_team.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_extend_param_accesser.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_info.cpp"),

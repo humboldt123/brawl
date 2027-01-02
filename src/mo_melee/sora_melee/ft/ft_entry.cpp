@@ -935,9 +935,9 @@ void ftEntry::startChange(int nextInstanceIndex, bool isTemporaryCamera, bool un
 
 // HYPOTHESIS: the change target (position, facing and pose).
 void ftEntry::prepareChange(float lr, const Vec3f* pos, int changePose) {
-    m_changeSucceedWork.unk0 = pos->m_x;
-    m_changeSucceedWork.unk4 = pos->m_y;
-    m_changeSucceedWork.unk8 = pos->m_z;
+    m_changeSucceedWork.m_pos.m_x = pos->m_x;
+    m_changeSucceedWork.m_pos.m_y = pos->m_y;
+    m_changeSucceedWork.m_pos.m_z = pos->m_z;
     m_changeSucceedWork.unkC = lr;
     unkC = 7;
     m_changePose = changePose;

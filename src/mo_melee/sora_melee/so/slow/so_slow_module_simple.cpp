@@ -34,7 +34,7 @@ int soSlowModuleSimple::getWholeFrame() {
 
 void soSlowModuleSimple::setWholeFrame(int wholeFrame) { }
 
-u8 soSlowModuleSimple::getWholeMag() {
+int soSlowModuleSimple::getWholeMag() {
     return 1;
 }
 
