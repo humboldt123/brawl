@@ -4662,6 +4662,8 @@ havok/hkGskManifoldUtil.cpp:
 	extab       start:0x80008B94 end:0x80008BEC
 	extabindex  start:0x8000BA94 end:0x8000BB18
 	.text       start:0x80315780 end:0x803183A0
+	.data       start:0x804889E0 end:0x80488A18
+	.sdata2     start:0x805A4690 end:0x805A46B8
 
 havok/hkGsk.cpp:
 	extab       start:0x80008BEC end:0x80008C54
