@@ -41,65 +41,36 @@ sndBgmRateSystem* sndBgmRateSystem::create() {
     return lbl_805A01D8;
 }
 
-// TODO: clean up, give variables real names
-namespace jj_80078648 {
-
-struct BgmInfo {
-    char pad[4];
-    unsigned short frame;
-};
-
-struct Self {
-    char pad0[0x170];
-    BgmInfo* info;
-    char pad174[4];
-    int bgmId;
-    unsigned int endFrame;
-    unsigned int frame;
-    char pad184[8];
-    unsigned char enabled;
-    char pad18D[0x1333];
-    int state;
-    char pad14C4[8];
-    int ready1;
-    char pad14D0[4];
-    int ready2;
-};
-
-extern "C" void setupBGMRate__16sndBgmRateSystemFv(Self*);
-extern "C" void setupBGMList__16sndBgmRateSystemFv(Self*);
-extern "C" void startBGM__9sndSystemFii(sndSystem*, int, unsigned int);
-
-// TODO: clean up, give variables real names
-extern "C" void fn_80078648(Self* self) {
-    switch (self->state) {
+// HYPOTHESIS: the name; sndSystem::update calls it every frame. Waits for both archives, builds the rate and title
+// tables once, then counts the frames of the music and starts or replays it at the play timing of the chosen track.
+void sndBgmRateSystem::update() {
+    switch (m_state) {
     case 0:
-        self->state = 1;
+        m_state = 1;
         break;
     case 1:
-        if (self->ready1 != 0 && self->ready2 != 0) {
-            self->state = 2;
+        if (m_rateArchiveSize != 0 && m_titleArchiveSize != 0) {
+            m_state = 2;
         }
         break;
     case 2:
-        setupBGMRate__16sndBgmRateSystemFv(self);
-        setupBGMList__16sndBgmRateSystemFv(self);
-        self->state = 3;
+        setupBGMRate();
+        setupBGMList();
+        m_state = 3;
         break;
     case 3:
-        self->frame++;
-        if (self->info != 0 && self->info->frame != 0 &&
-            self->info->frame != 0xFFFF && self->info->frame == self->frame) {
-            startBGM__9sndSystemFii(g_sndSystem, self->bgmId, self->endFrame);
-        } else if (self->enabled != 0 && self->frame == self->endFrame) {
-            self->enabled = 0;
-            g_sndSystem->playBGM(self->bgmId, 0, false);
+        m_frame++;
+        if (m_currentRate != NULL && m_currentRate->m_playTiming != 0 &&
+            m_currentRate->m_playTiming != 0xFFFF && m_currentRate->m_playTiming == m_frame) {
+            g_sndSystem->startBGM(m_bgmId, unk17C);
+        } else if (unk18C && m_frame == unk17C) {
+            unk18C = false;
+            g_sndSystem->playBGM(m_bgmId, 0, false);
         }
         break;
     case 4:
         break;
     }
-}
 }
 
 void sndBgmRateSystem::setupBGMRate() {

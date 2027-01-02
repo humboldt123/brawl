@@ -299,14 +299,14 @@ void sndHeapSys::freeGroup(s32 handle, s32 slot) {
     }
 }
 
-s32 sndHeapSys::isLoaded(SndGroupID groupId) {
+bool sndHeapSys::isLoaded(SndGroupID groupId) {
     for (u32 i = 0; i < 30; i++) {
         sndHeapGroup* group = getGroup(this, i);
         if (group != NULL && group->m_isLoaded != 0 && group->m_groupId == groupId) {
-            return 1;
+            return true;
         }
     }
-    return 0;
+    return false;
 }
 
 // The first of the levels 3 to 6 that no loaded group uses; 0x1C when all are taken.

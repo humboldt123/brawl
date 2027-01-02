@@ -1,5 +1,6 @@
 #include <types.h>
 #include <snd/snd_system.h>
+#include <snd/snd_bgm.h>
 #include <snd/snd_init_thread.h>
 #include <snd/snd_load_thread.h>
 #include <gf/gf_camera.h>
@@ -39,16 +40,8 @@ void AXInitSpecifyMem(u32 num, void* mem);
 void AXQuit(void);
 }
 
-// HYPOTHESIS: sndHeapSys / sndLoadThread / sndBgmRateSystem members that are still unnamed in the symbols.
-extern "C" bool isLoaded__10sndHeapSysF10SndGroupID(sndHeapSys* heap, SndGroupID groupId);
-extern "C" nw4r::snd::SoundMemoryAllocatable* getHeapP__10sndHeapSysFl(sndHeapSys* heap, s32 slot);
-extern "C" void saveState__10sndHeapSysF10SndGroupIDl(sndHeapSys* heap, SndGroupID groupId, s32 slot);
-extern "C" void fn_80079AA4(sndLoadThread* loadThread, SndGroupID groupId, s32 slot, s32 result);
-extern "C" void fn_80078648(void* bgmRateSystem);
-extern void* lbl_805A01D8;
-
 // Zero-initialized AX work memory (defined at the end of the file).
-extern unsigned char lbl_80497F00[0x5d00];
+extern unsigned char g_sndAxWorkMemory[0x5d00];
 
 // Creates the one sound manager (0xBD0 bytes in the sound heap) the first time it is asked for.
 sndSystem* sndSystem::create() {
@@ -63,7 +56,7 @@ sndSystem::sndSystem() : m_initFinished(false), m_loadFinished(false) {
         // The audio interface was not initialised yet: it gets its stack from the sound heap.
         AIInit((u8*)gfHeapManager::alloc(Heaps::Sound, 0x1000) + 0x1000);
     }
-    AXInitSpecifyMem(0x20, lbl_80497F00);
+    AXInitSpecifyMem(0x20, g_sndAxWorkMemory);
     nw4r::snd::SoundSystem::InitSoundSystem(4, 3);
     if (nw4r::snd::detail::AxManager::GetInstance().GetOutputMode() == nw4r::snd::OUTPUT_MODE_DPL2) {
         // Dolby Pro Logic II output is not used: fall back to plain stereo.
@@ -327,7 +320,7 @@ void sndSystem::update() {
     nw4r::math::MTX34LookAt(&matrix, &eye, &upVec, &target);
     m_3DListener.SetMatrix(matrix);
     m_archivePlayer.Update();
-    fn_80078648(lbl_805A01D8);
+    lbl_805A01D8->update();
 
     // Priority of every SE slot: the live priority of its sound plus the priority it was started with.
     for (int i = 0; i < 32; i++) {
@@ -355,7 +348,7 @@ int sndSystem::loadSoundGroup(SndGroupID sndGroupId, int heapLevel, bool isReque
     if (size == 0) {
         return -3;
     }
-    if (isLoaded__10sndHeapSysF10SndGroupID(m_sndHeapSys, sndGroupId) != 0) {
+    if (m_sndHeapSys->isLoaded(sndGroupId) != 0) {
         return -1;
     }
     slot = m_sndHeapSys->getUseHeapId(heapLevel, sndGroupId, size);
@@ -367,10 +360,10 @@ int sndSystem::loadSoundGroup(SndGroupID sndGroupId, int heapLevel, bool isReque
         return -2;
     }
     if (isRequest) {
-        fn_80079AA4(m_loadThread, sndGroupId, slot, result);
+        m_loadThread->addLoadGroup(sndGroupId, slot, result);
     } else {
-        m_archivePlayer.LoadGroup((u32)sndGroupId, getHeapP__10sndHeapSysFl(m_sndHeapSys, slot), 0x10000U);
-        saveState__10sndHeapSysF10SndGroupIDl(m_sndHeapSys, sndGroupId, slot);
+        m_archivePlayer.LoadGroup((u32)sndGroupId, m_sndHeapSys->getHeapP(slot), 0x10000U);
+        m_sndHeapSys->saveState(sndGroupId, slot);
     }
     return result;
 }
@@ -397,7 +390,7 @@ bool sndSystem::isFinishFree() {
 }
 
 bool sndSystem::isSoundGroupLoaded(SndGroupID sndGroupId) {
-    return isLoaded__10sndHeapSysF10SndGroupID(m_sndHeapSys, sndGroupId);
+    return m_sndHeapSys->isLoaded(sndGroupId);
 }
 
 void sndSystem::loadCommon() {
@@ -405,8 +398,8 @@ void sndSystem::loadCommon() {
 
 // Run by the load thread.
 void sndSystem::loadGroupThread(SndGroupID sndGroupId, int slot) {
-    m_archivePlayer.LoadGroup((u32)sndGroupId, getHeapP__10sndHeapSysFl(m_sndHeapSys, slot), 0x10000U);
-    saveState__10sndHeapSysF10SndGroupIDl(m_sndHeapSys, sndGroupId, slot);
+    m_archivePlayer.LoadGroup((u32)sndGroupId, m_sndHeapSys->getHeapP(slot), 0x10000U);
+    m_sndHeapSys->saveState(sndGroupId, slot);
 }
 
 void sndSystem::freeGroupThread(int heapLevel, int slot) {
@@ -417,14 +410,10 @@ void sndSystem::freeGroupThread(int heapLevel, int slot) {
 
 // ---- 0x80073DB0-0x800754E8 ----
 
-// HYPOTHESIS: nw4r::snd::detail::BasicSound::GetRemainingFadeFrames (map name at 0x801BD2C8): the frames of the
-// current fade (MoveValue at +0x44) that are still to run. Declared as a stand-in until nw4r names it.
-extern "C" int fn_801BD2C8(nw4r::snd::detail::BasicSound* sound);
-
 // HYPOTHESIS: inline used by playBGM / prepareBGM; asks the fade state of the sound in the BGM handle.
 static inline int getRemainingFadeFrames(nw4r::snd::SoundHandle& handle) {
     if (handle.IsAttachedSound()) {
-        return fn_801BD2C8(handle.detail_GetAttachedSound());
+        return handle.detail_GetAttachedSound()->GetRemainingFadeFrames();
     }
     return 0;
 }
@@ -1110,6 +1099,18 @@ bool sndSystem::pause(bool lowerBgm) {
     return true;
 }
 
+// Pause used while a Final Smash cut-in / similar freeze runs (HYPOTHESIS): pauses everything including the music,
+// remembering in m_specialPaused whether it was the one that paused the game.
+void sndSystem::specialPause() {
+    if (!m_paused) {
+        pause(false);
+        m_specialPaused = true;
+    }
+    if (m_hbmState != 1) {
+        m_bgmHandle.Pause(true, 0);
+    }
+}
+
 // Undoes pause(): sound effects resume and the music comes back to full volume (or is un-paused).
 bool sndSystem::resume(bool lowerBgm) {
     if (!m_loadFinished) {
@@ -1134,18 +1135,6 @@ bool sndSystem::resume(bool lowerBgm) {
     return true;
 }
 
-// Pause used while a Final Smash cut-in / similar freeze runs (HYPOTHESIS): pauses everything including the music,
-// remembering in m_specialPaused whether it was the one that paused the game.
-void sndSystem::specialPause() {
-    if (!m_paused) {
-        pause(false);
-        m_specialPaused = true;
-    }
-    if (m_hbmState != 1) {
-        m_bgmHandle.Pause(true, 0);
-    }
-}
-
 void sndSystem::specialResume() {
     if (m_hbmState != 1) {
         m_bgmHandle.Pause(false, 0);
@@ -1159,9 +1148,9 @@ void sndSystem::specialResume() {
 // ---- 0x80076C78-0x800783EC ----
 
 // Tables defined by snd_system.cpp (cluster A).
-extern const u32 lbl_80407718[4];
-extern const u32 lbl_80407728[76];
-extern const u32 lbl_80407858[34];
+extern const u32 g_sndRemoteOutputLine[4];
+extern const u32 g_sndVoiceIdRange[76];
+extern const u32 g_sndVoiceIdList[34];
 
 
 // Looks up a handle id given out by playSE & co: the low byte is the slot, the whole id has to match and the slot
@@ -1235,7 +1224,7 @@ void sndSystem::setVolBalance(float bgm, float se) {
 }
 
 float sndSystem::getBalanceSE() {
-    // MATCH-ONLY: a plain `m_seBalance * 0.5f` loads the constant first; the local and *= give the target's order.
+    // The balance is halved in a local (a plain `m_seBalance * 0.5f` loads the constant first).
     float balance = m_seBalance;
     balance *= 0.5f;
     return balance;
@@ -1444,7 +1433,7 @@ s32 sndSystem::playSERem(int remoteNo, SndID sndID, int tag, int fadeIn) {
     if (nw4r::snd::detail::RemoteSpeakerManager::GetInstance().GetRemoteSpeaker(remoteNo).EnableOutput(true)) {
         nw4r::snd::SoundHandle* handle = &m_seHandle[idx].m_handle;
         if (m_archivePlayer.StartSound(handle, (int)sndID)) {
-            handle->SetOutputLine(lbl_80407718[remoteNo]);
+            handle->SetOutputLine(g_sndRemoteOutputLine[remoteNo]);
             handle->SetRemoteOutVolume(remoteNo, unk70C * m_seBalance);
             if (handle->IsAttachedSound()) {
                 handle->detail_GetAttachedSound()->FadeIn(fadeIn);
@@ -1479,7 +1468,7 @@ bool sndSystem::isPlay(s32 handleId) {
 bool sndSystem::isVoice(u32 soundGroup, u32 sndID) {
     u32 rangeIdx = soundGroup - 1;
     if (soundGroup >= 1 && soundGroup <= 0x26) {
-        if (sndID >= lbl_80407728[rangeIdx * 2] && sndID <= lbl_80407728[rangeIdx * 2 + 1]) {
+        if (sndID >= g_sndVoiceIdRange[rangeIdx * 2] && sndID <= g_sndVoiceIdRange[rangeIdx * 2 + 1]) {
             return true;
         }
         switch (soundGroup) {
@@ -1529,7 +1518,7 @@ bool sndSystem::isVoice(u32 soundGroup, u32 sndID) {
         if (sndID < 0x1AA9 || sndID > 0x1B45) {
             return false;
         }
-        const u32* ids = lbl_80407858;
+        const u32* ids = g_sndVoiceIdList;
         for (int i = 0; i < 33; i++) {
             if (sndID == ids[i]) {
                 return true;
@@ -1683,21 +1672,21 @@ int sndSystem::getPlayQueIndex(SndID sndID, u32 kind) {
 
 // ---- data ----
 
-// HYPOTHESIS: untyped placeholders for the zero-initialized .bss of this unit, sizes and order from the original layout.
-unsigned char lbl_80497F00[0x5d00] __attribute__((aligned(8))) = { 0 };
+// AX work memory for 32 voices (AXInitSpecifyMem in the constructor). HYPOTHESIS: the names of this data are guesses.
+unsigned char g_sndAxWorkMemory[0x5d00] __attribute__((aligned(32))) = { 0 };
 
 // Sound-system globals (sbss 0x805A01D0): the singleton and the SE handle id sequence.
 sndSystem* g_sndSystem;
-s32 lbl_805A01D4;
+s32 g_sndSeHandleSeq;
 
 // HYPOTHESIS: .rodata tables of this unit (0x80407718 - 0x80407880), typed from the code that reads them.
-// lbl_80407718: SetOutputLine bit of Wii Remote 0-3 (playSERem).
-extern const u32 lbl_80407718[4];
-const u32 lbl_80407718[4] = { 2, 4, 8, 0x10 };
+// g_sndRemoteOutputLine: SetOutputLine bit of Wii Remote 0-3 (playSERem).
+extern const u32 g_sndRemoteOutputLine[4];
+const u32 g_sndRemoteOutputLine[4] = { 2, 4, 8, 0x10 };
 
-// lbl_80407728: [low, high] sound-id range of the voices for sound group (category) 1..0x26, 8 bytes each (isVoice).
-extern const u32 lbl_80407728[76];
-const u32 lbl_80407728[76] = {
+// g_sndVoiceIdRange: [low, high] sound-id range of the voices for sound group (category) 1..0x26, 8 bytes each (isVoice).
+extern const u32 g_sndVoiceIdRange[76];
+const u32 g_sndVoiceIdRange[76] = {
     0x179, 0x1AB, 0x229, 0x252, 0x2AA, 0x2D6, 0x344, 0x372, 0x373, 0x3A7, 0x40F, 0x44A, 0x44B, 0x46C, 0x46D,
     0x499, 0x49A, 0x4C5, 0x4C6, 0x4F1, 0xCA9, 0xCD6, 0x4F2, 0x521, 0x522, 0x570, 0xE16, 0xE41, 0x571, 0x5BF,
     0x5C0, 0x5EF, 0x5F0, 0x617, 0x640, 0x66A, 0x696, 0x6BC, 0x6BD, 0x6DE, 0x6DF, 0x72D, 0x72E, 0x75D, 0x75E,
@@ -1706,9 +1695,9 @@ const u32 lbl_80407728[76] = {
     0xA8D,
 };
 
-// lbl_80407858: sound ids (33, zero padded) that isVoice accepts for the groups 0x29 and 0x2A - 0x4B.
-extern const u32 lbl_80407858[34];
-const u32 lbl_80407858[34] = {
+// g_sndVoiceIdList: sound ids (33, zero padded) that isVoice accepts for the groups 0x29 and 0x2A - 0x4B.
+extern const u32 g_sndVoiceIdList[34];
+const u32 g_sndVoiceIdList[34] = {
     0x1AA9, 0x1AAA, 0x1AB5, 0x1AC5, 0x1AC6, 0x1ACD, 0x1AD1, 0x1AD2, 0x1AD5, 0x1ADD, 0x1ADE, 0x1ADF,
     0x1AE1, 0x1AED, 0x1AF5, 0x1AFD, 0x1B02, 0x1B03, 0x1B04, 0x1B05, 0x1B09, 0x1B15, 0x1B19, 0x1B1A,
     0x1B21, 0x1B29, 0x1B35, 0x1B36, 0x1B39, 0x1B3A, 0x1B41, 0x1B42, 0x1B45, 0,

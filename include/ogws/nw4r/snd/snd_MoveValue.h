@@ -24,6 +24,12 @@ public:
     bool IsFinished() const {
         return mCounter >= mFrame;
     }
+    TTime GetRemainingCount() const {
+        if (IsFinished()) {
+            return 0;
+        }
+        return mFrame - mCounter;
+    }
 
     TValue GetValue() const {
         if (IsFinished()) {

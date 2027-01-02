@@ -67,6 +67,7 @@ public:
 
     sndBgmRateSystem();
     static sndBgmRateSystem* create();
+    void update();
     void setupBGMRate();
     void setupBGMList();
     // HYPOTHESIS: parameter types from the register use (signed category, unsigned ids).
