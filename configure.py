@@ -1555,7 +1555,7 @@ config.libs = [
             Object(NonMatching, "sora/ms/ms_char_writer.cpp"),
             Object(Matching, "sora/ms/ms_text_writer.cpp"),
             Object(Matching, "sora/ms/ms_tex_obj.cpp"),
-            Object(NonMatching, "sora/snd/snd_system.cpp"),
+            Object(Matching, "sora/snd/snd_system.cpp"),
             Object(Matching, "sora/snd/snd_bgm.cpp"),
             Object(Matching, "sora/snd/snd_3d_generator.cpp"),
             Object(Matching, "sora/snd/snd_load_thread.cpp"),

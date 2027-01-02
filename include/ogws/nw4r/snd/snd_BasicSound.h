@@ -80,6 +80,7 @@ public:
     virtual void Shutdown();                    // at 0x28
     virtual bool IsPrepared() const = 0;        // at 0x2C
     virtual bool IsPause() const;               // at 0x30
+    int GetRemainingFadeFrames() const;
 
     virtual void SetInitialVolume(f32 vol);       // at 0x34
     virtual void SetVolume(f32 vol, int frames);  // at 0x38

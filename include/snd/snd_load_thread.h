@@ -37,6 +37,7 @@ public:
         unkCD0 = true;
     }
     void run();
+    void addLoadGroup(SndGroupID groupId, int slot, int level);
     void addFreeGroup(int, int);
     bool isFinish();
     bool isFinish(SndGroupID);

@@ -135,7 +135,7 @@ public:
     // HYPOTHESIS: both take the handle of reserveNextHeapLevel and the caller's slot argument (0x1B: every dynamic heap).
     void reserveFreeGroup(s32 handle, s32 slot);
     void freeGroup(s32 handle, s32 slot);
-    s32 isLoaded(SndGroupID groupId);
+    bool isLoaded(SndGroupID groupId);
     int findFreeLevel();
 };
 static_assert(sizeof(sndHeapSys) == 0x504, "Class is wrong size!");
@@ -143,7 +143,8 @@ static_assert(sizeof(sndHeapSys) == 0x504, "Class is wrong size!");
 class sndSystem {
 public:
     // HYPOTHESIS: one slot of the sound-effect table (32 of them at 0x2D4). Map: sndSystem::sndHandle (nested class,
-    // constructor fn_80073120 only clears the handle, destructor fn_8007312C detaches it). Field meanings from
+    // implicit constructor fn_80073120 only clears the handle, implicit destructor fn_8007312C detaches it; both are
+    // emitted after the effect destructors, which a user-declared pair would not give). Field meanings from
     // playSE / prepareSE / stopSE1 / allStopSE:
     class sndHandle {
     public:
@@ -160,8 +161,6 @@ public:
         u16 m_count;         // 0x1C HYPOTHESIS: reservation count of a queued voice (kind 1/2) before the handle attaches
         s16 m_index;         // 0x1E the slot's own index
 
-        sndHandle() {}
-        ~sndHandle() {}
 
         // HYPOTHESIS: inlined everywhere ("slot in use"): an id is reserved and counted, or a sound is attached.
         bool isReserved() const {
@@ -335,7 +334,7 @@ public:
     bool getRemEnable(int remoteNo);       // fn_80077D54 RemoteSpeaker::IsEnabledOutput
     bool isPlay(s32 handleId);
     // HYPOTHESIS: fn_80077E94 (map isVoice) tells whether an id lies in the voice ranges of a sound group (tables
-    // lbl_80407728 / lbl_80407858); it uses no member, ft_sound_id_exchanger calls it with (group, id).
+    // g_sndVoiceIdRange / g_sndVoiceIdList); it uses no member, ft_sound_id_exchanger calls it with (group, id).
     static bool isVoice(u32 soundGroup, u32 sndID);  // group compared unsigned (cmplwi) in the asm
     // HYPOTHESIS: fn_80078068 (map isSeLoaded): whether the group of the sound (given, or looked up from id ranges) is loaded.
     bool isSeLoaded(u32 sndID, u32 groupId);   // both parameters are compared unsigned (cmplwi) in the asm
@@ -381,9 +380,9 @@ static_assert(offsetof(sndSystem, m_curSeKind) == 0xBAC, "Class is wrong size!")
 static_assert(offsetof(sndSystem, m_seQueue) == 0xBB4, "Class is wrong size!");
 
 extern sndSystem* g_sndSystem;
-// HYPOTHESIS: sequence of the SE handle ids (sbss 0x805A01D4): the next id is `lbl_805A01D4 + slot index`, then it
+// HYPOTHESIS: sequence of the SE handle ids (sbss 0x805A01D4): the next id is `g_sndSeHandleSeq + slot index`, then it
 // advances by 0x100 and keeps bits 8..30.
-extern s32 lbl_805A01D4;
+extern s32 g_sndSeHandleSeq;
 
 inline u32 sndSystem::findSE(SndID sndID) {
     sndHandle* h = m_seHandle;
@@ -403,8 +402,8 @@ inline u32 sndSystem::allocSE() {
         sndHandle* h = &m_seHandle[i];
         if (!h->isUsed()) {
             m_seSearchIdx = i;
-            h->m_id = lbl_805A01D4 + h->m_index;
-            lbl_805A01D4 = (lbl_805A01D4 + 0x100) & 0x7FFFFF00;
+            h->m_id = g_sndSeHandleSeq + h->m_index;
+            g_sndSeHandleSeq = (g_sndSeHandleSeq + 0x100) & 0x7FFFFF00;
             return i;
         }
     } while (i != start);
@@ -424,8 +423,8 @@ inline void sndSystem::freeSE(u32 slot) {
     m_seHandle[slot].m_priority = 0x40;
     m_seHandle[slot].m_curPriority = 0;
     m_seHandle[slot].m_count = 0;
-    m_seHandle[slot].m_id = lbl_805A01D4 + m_seHandle[slot].m_index;
-    lbl_805A01D4 = (lbl_805A01D4 + 0x100) & 0x7FFFFF00;
+    m_seHandle[slot].m_id = g_sndSeHandleSeq + m_seHandle[slot].m_index;
+    g_sndSeHandleSeq = (g_sndSeHandleSeq + 0x100) & 0x7FFFFF00;
 }
 
 inline s32 sndSystem::getSEPriority(SndID sndID) {

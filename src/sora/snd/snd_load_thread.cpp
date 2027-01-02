@@ -40,25 +40,18 @@ void sndLoadThread::run() {
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_80079AA4 {
-extern "C" void OSLockMutex(void*);
-extern "C" void OSUnlockMutex(void*);
-extern "C" void OSSignalCond(void*);
-
-// TODO: clean up, replace the raw offset accesses with a struct with named fields and give variables real names
-extern "C" void fn_80079AA4(unsigned char* self, s32 a, s32 b, s32 c) {
-    OSLockMutex(self + 0x340);
-    if (*(u32*)(self + 0xcc8) < 0x95) {
-        *(s32*)(self + ((*(u32*)(self + 0xcc8)) << 4) + 0x368) = 1;
-        *(s32*)(self + ((*(u32*)(self + 0xcc8)) << 4) + 0x370) = a;
-        *(s32*)(self + ((*(u32*)(self + 0xcc8)) << 4) + 0x36c) = b;
-        *(s32*)(self + ((*(u32*)(self + 0xcc8)) << 4) + 0x374) = c;
-        *(u32*)(self + 0xcc8) = *(u32*)(self + 0xcc8) + 1;
+// HYPOTHESIS: the name mirrors addFreeGroup: queues a load request (kind 1) for the thread and wakes it.
+void sndLoadThread::addLoadGroup(SndGroupID groupId, int slot, int level) {
+    OSLockMutex(&unk340);
+    if (unkCC8 < 149) {
+        unk368[unkCC8].unk0 = 1;
+        unk368[unkCC8].unk8 = groupId;
+        unk368[unkCC8].unk4 = slot;
+        unk368[unkCC8].unkC = level;
+        unkCC8++;
     }
-    OSUnlockMutex(self + 0x340);
-    OSSignalCond(self + 0x358);
-}
+    OSUnlockMutex(&unk340);
+    OSSignalCond(&unk358);
 }
 
 void sndLoadThread::addFreeGroup(int value, int slot) {
