@@ -60,20 +60,7 @@ extern char* g_muNamePercent;
 // The messages of the nine levels of the computer.
 static const int sCpLevelMsg[] = { 15, 16, 17, 18, 19, 20, 21, 22, 23 };
 
-// The order of the names in the list: the newest name first, then by the number of the name.
-int muselectcharacterlist_compare(const void* a, const void* b) {
-    int nameA = *static_cast<const s16*>(a);
-    int nameB = *static_cast<const s16*>(b);
-    GameGlobal* global = g_GameGlobal;
-    gmGlobalRecord::NameData* dataA = global->getGlobalRecordNameDatap(nameA);
-    gmGlobalRecord::NameData* dataB = global->getGlobalRecordNameDatap(nameB);
-    int result = nameA - nameB;
-    int diff = dataB->m_date - dataA->m_date;
-    if (diff != 0) {
-        result = diff;
-    }
-    return result;
-}
+int muselectcharacterlist_compare(const void* a, const void* b);
 
 inline int MuSelctChrList::sortNames() {
     int num = g_GameGlobal->getNumName();
@@ -127,6 +114,21 @@ void MuSelctChrList::open(int kind, int cursor, Vec3f* pos) {
     dispScroll();
 }
 
+// The order of the names in the list: the newest name first, then by the number of the name.
+int muselectcharacterlist_compare(const void* a, const void* b) {
+    int nameA = *static_cast<const s16*>(a);
+    int nameB = *static_cast<const s16*>(b);
+    GameGlobal* global = g_GameGlobal;
+    gmGlobalRecord::NameData* dataA = global->getGlobalRecordNameDatap(nameA);
+    gmGlobalRecord::NameData* dataB = global->getGlobalRecordNameDatap(nameB);
+    int result = nameA - nameB;
+    int diff = dataB->m_date - dataA->m_date;
+    if (diff != 0) {
+        result = diff;
+    }
+    return result;
+}
+
 // The text of a line: a name or a number is written in the text; a level of the computer returns its message.
 int MuSelctChrList::getListStr(char* out, int line) {
     int msgNo = -1;
@@ -174,8 +176,9 @@ int MuSelctChrList::getListStr(char* out, int line) {
 
 // Shows the lines of the list around a line (the cursor line is the fifth one of the window).
 void MuSelctChrList::dispList(int cursor) {
-    int line = cursor - 4;
+    int top = cursor - 4;
     int num = getListNum();
+    int line = top;
     for (int i = 0; i < Item_Num; i++, line++) {
         MuObject* obj;
         if (line >= 0 && line < num) {
@@ -295,41 +298,6 @@ void MuSelctChrList::eraseList() {
     m_parentGroup->Remove(m_group);
 }
 
-// The list starts to scroll: the line of the cursor is drawn plain until the scroll ends.
-void MuSelctChrList::scrollStart(bool up) {
-    m_base->setAnimName(&sScrollAnims[!up], false);
-    MuObject* obj;
-    if (m_kind == Kind_Name && m_cursor == -1) {
-        obj = m_ends[0];
-    } else {
-        obj = m_items[4];
-    }
-    obj->setFrameMatCol(0.0f);
-    if (m_cursor >= 0 && m_cursor < getListNum()) {
-        int msgIndex = m_msgBase + 4;
-        m_msg->setFontColor(msgIndex, 0x50, 0x50, 0x50, 0xFF);
-        m_msg->setFontColor(msgIndex + Item_Num, 0x50, 0x50, 0x50, 0xFF);
-        m_msg->setFontColor(msgIndex + Item_Num * 2, 0x50, 0x50, 0x50, 0xFF);
-        char str[40];
-        int msgNo = getListStr(str, m_cursor);
-        if (msgNo >= 0) {
-            if (m_kind == Kind_CpLevel) {
-                m_msg->printf(msgIndex, "");
-                m_msg->printf(msgIndex + Item_Num, "%d", m_cursor + 1);
-                m_msg->printIndex(msgIndex + Item_Num * 2, msgNo);
-            } else {
-                m_msg->printIndex(msgIndex, msgNo);
-                m_msg->printf(msgIndex + Item_Num, "");
-                m_msg->printf(msgIndex + Item_Num * 2, "");
-            }
-        } else {
-            m_msg->printf(msgIndex, str);
-            m_msg->printf(msgIndex + Item_Num, "");
-            m_msg->printf(msgIndex + Item_Num * 2, "");
-        }
-    }
-}
-
 // Moves the cursor with the pad and decides or cancels. Returns 0 when the list is closed, 1 while it is open, 2 when a line
 // was picked (written to out), 3 when it was cancelled, 4 to type a new name and 5 for no name.
 int MuSelctChrList::main(gfPadStatus* pad, int* out) {
@@ -431,6 +399,41 @@ int MuSelctChrList::main(gfPadStatus* pad, int* out) {
         }
     }
     return 1;
+}
+
+// The list starts to scroll: the line of the cursor is drawn plain until the scroll ends.
+void MuSelctChrList::scrollStart(bool up) {
+    m_base->setAnimName(&sScrollAnims[!up], false);
+    MuObject* obj;
+    if (m_kind == Kind_Name && m_cursor == -1) {
+        obj = m_ends[0];
+    } else {
+        obj = m_items[4];
+    }
+    obj->setFrameMatCol(0.0f);
+    if (m_cursor >= 0 && m_cursor < getListNum()) {
+        int msgIndex = m_msgBase + 4;
+        m_msg->setFontColor(msgIndex, 0x50, 0x50, 0x50, 0xFF);
+        m_msg->setFontColor(msgIndex + Item_Num, 0x50, 0x50, 0x50, 0xFF);
+        m_msg->setFontColor(msgIndex + Item_Num * 2, 0x50, 0x50, 0x50, 0xFF);
+        char str[40];
+        int msgNo = getListStr(str, m_cursor);
+        if (msgNo >= 0) {
+            if (m_kind == Kind_CpLevel) {
+                m_msg->printf(msgIndex, "");
+                m_msg->printf(msgIndex + Item_Num, "%d", m_cursor + 1);
+                m_msg->printIndex(msgIndex + Item_Num * 2, msgNo);
+            } else {
+                m_msg->printIndex(msgIndex, msgNo);
+                m_msg->printf(msgIndex + Item_Num, "");
+                m_msg->printf(msgIndex + Item_Num * 2, "");
+            }
+        } else {
+            m_msg->printf(msgIndex, str);
+            m_msg->printf(msgIndex + Item_Num, "");
+            m_msg->printf(msgIndex + Item_Num * 2, "");
+        }
+    }
 }
 
 void MuSelctChrList::close() {
