@@ -1560,7 +1560,7 @@ config.libs = [
             Object(Matching, "sora/ms/ms_font.cpp"),
             Object(Matching, "sora/ms/ms_tag_processor.cpp"),
             Object(Matching, "sora/ms/ms_tag_processor_base.cpp"),
-            Object(NonMatching, "sora/ms/ms_char_writer.cpp"),
+            Object(Matching, "sora/ms/ms_char_writer.cpp"),
             Object(Matching, "sora/ms/ms_text_writer.cpp"),
             Object(Matching, "sora/ms/ms_tex_obj.cpp"),
             Object(NonMatching, "sora/snd/snd_system.cpp"),
