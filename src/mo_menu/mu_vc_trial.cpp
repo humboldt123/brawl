@@ -154,14 +154,14 @@ void muVCTrialTask::initTitles() {
     m_numTitles = 0;
     for (int i = 0; i < NumShownTitles; i++) {
         int title = order[i];
-        if (sTitles[title].m_isAvailable) {
+        if (sTitles[title].m_flags.m_isAvailable) {
             m_titles[m_numTitles++] = title;
         }
     }
     int pos = 0;
     if (m_initTitle != -1) {
         for (int i = 0; m_initTitle != order[i]; i++) {
-            if (sTitles[order[i]].m_isAvailable) {
+            if (sTitles[order[i]].m_flags.m_isAvailable) {
                 pos++;
             }
         }
@@ -333,7 +333,7 @@ void muVCTrialTask::setPage(int cursor, int page) {
                     muVCTrialName<33> node = pos + (int)i;
                     m_expand->PushBack(mdl, node.m_str);
                 }
-                (*panel)->setFrameVisible(static_cast<int>(title.m_isNew));
+                (*panel)->setFrameVisible(static_cast<int>(title.m_flags.m_isNew));
                 (*panel)->setFrameTex(title.m_texFrame);
             } else {
                 m_expand->Remove(mdl);

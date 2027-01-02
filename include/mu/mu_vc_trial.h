@@ -91,10 +91,17 @@ public:
         Console_Unk3 = 3,
     };
 
-    // What the scene passes: a flags byte for each title (from the save data) and the title to start with.
+    // The flags of a title (from the save data).
+    struct TitleFlags {
+        u8 m_isAvailable : 1;       // the title is in the vault
+        u8 m_isNew : 1;             // HYPOTHESIS: shows the mark of the panel
+        u8 m_unk : 6;
+    };
+
+    // What the scene passes: the flags of each title and the title to start with.
     struct Param {
-        u8 m_titleFlags[NumTitles]; // 0x00 the Title::m_flags of each title
-        int m_title;                // 0x10 the title the cursor starts on (-1 for none)
+        TitleFlags m_titleFlags[NumTitles]; // 0x00
+        int m_title;                        // 0x10 the title the cursor starts on (-1 for none)
     };
 
     // One title of the vault.
@@ -103,14 +110,7 @@ public:
         int m_console;              // 0x04 a Console
         int m_playSec;              // 0x08 how long the trial lasts (seconds)
         float m_texFrame;           // 0x0C the picture of the title in the panel
-        union {
-            u8 m_flags;             // 0x10 Param::m_titleFlags
-            struct {
-                u8 m_isAvailable : 1;   // the title is in the vault
-                u8 m_isNew : 1;         // HYPOTHESIS: shows the mark of the panel
-                u8 m_unk10 : 6;
-            };
-        };
+        TitleFlags m_flags;         // 0x10
     };
 
     // The states of main. HYPOTHESIS: the original's states are source line numbers (a coroutine macro); the names
