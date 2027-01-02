@@ -740,6 +740,13 @@ int aiWeapon::predict(const Vec3f* pos, float radius, int frames) {
 // Keep the native half-frame integration and asymmetric axis extents: these
 // queries are the CPU's approximation, rather than the collision engine.
 namespace aiweapon {
+// HYPOTHESIS: name and shape. The end point of a straight path: the step is taken by value, x starts from the current
+// position and y from the copied start point.
+inline void calc_end(Vec2f* end, const Vec2f& start, const Vec2f& current, Vec2f travel) {
+    end->m_x = current.m_x + travel.m_x;
+    end->m_y = start.m_y + travel.m_y;
+}
+
 // HYPOTHESIS: name. One axis of the accelerated path: writes the first and last coordinate reached within `frames`
 // and returns whether the weapon turns around on this axis.
 inline bool calc_turn(float origin, float speed, float accel, int frames, float halfFrameSq, Vec2f* start, Vec2f* end, int axis) {
@@ -825,11 +832,7 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
             start = *m_pos.xy();
             float travelX = velocity.m_x * frames;
             float travelY = velocity.m_y * frames;
-            // MATCH-ONLY: the original copies the step through a second temporary.
-            const Vec2f& travel = Vec2f(Vec2f(travelX, travelY));
-            const Vec2f& current = *m_pos.xy();
-            end.m_x = current.m_x + travel.m_x;
-            end.m_y = start.m_y + travel.m_y;
+            aiweapon::calc_end(&end, start, *m_pos.xy(), Vec2f(travelX, travelY));
         } else {
             return -1;
         }
