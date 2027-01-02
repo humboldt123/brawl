@@ -347,10 +347,13 @@ void stDxGreens::updateBlockDrop(float deltaFrame) {
 // Takes the broken blocks out of the lists of their columns and lets the blocks above them fall down one row.
 void stDxGreens::updateBlockDamage(float deltaFrame) {
     if (m_blockInit != 1) {
+        stDxGreensBlockData* blocks;
         for (u8 column = 0; column < 6; column++) {
+            // The list is read here once already; the first loop changes it, so the walk below starts from a fresh read.
+            nw4r::ut::LinkList<SListNode, 0>::Iterator it = m_list[column].GetBeginIter();
             u8 row;
             s8 lowest = -1;
-            stDxGreensBlockData* blocks = m_block[column];
+            blocks = m_block[column];
             for (row = 0; row != 5; row++) {
                 stDxGreensBlockData* block = &blocks[row];
                 if (block->m_state == 5) {
@@ -519,8 +522,4 @@ stDxGreens::SListNode* stDxGreens::getListEnd(nw4r::ut::LinkList<SListNode, 0>* 
         node = static_cast<SListNode*>(node->GetNext());
     }
     return NULL;
-}
-
-bool stDxGreens::isBamperVector() {
-    return true;
 }
