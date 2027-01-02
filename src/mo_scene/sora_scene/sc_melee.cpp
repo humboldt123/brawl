@@ -180,7 +180,8 @@ static scMeleeBootParam s_bootParams[34] = {
     { { 32, 0, 32, 0, 0x00000000 } },
     { { 33, 0, 33, 0, 0x00800000 } },
 };
-static scMeleeBootParam s_currentBootParam;
+// Global: the player loader of sora_melee reads whether the match is online from it.
+scMeleeBootParam s_currentBootParam;
 static NoContest_IKeyRecord_SyncCommandCallback s_noContest;
 
 // HYPOTHESIS: the structure the boot parameter number comes from (the high six bits of its byte 8).
@@ -212,19 +213,6 @@ struct GlobalEventRule {
 };
 extern GlobalEventRule lbl_27_bss_5B58;
 
-// What the scene touches of the file io manager.
-struct scMeleeFileIOFlags {
-    u8 m_unk0[0x98];
-    u8 m_unk98_b7 : 1;
-    u8 m_unk98_b6 : 1;
-    u8 m_unk98_b5 : 1;
-    u8 m_unk98_b4 : 1;
-    u8 m_unk98_b3 : 4;
-};
-struct scMeleeItemSets {
-    u8 m_unk0[0xC];
-    gmStageData::ItemCollection m_sets[4];
-};
 // The camera shake (0x8009D2DC gives the one instance).
 extern "C" cmQuake* fn_8009D2DC();
 extern "C" void fn_8009C61C(CameraController* camera);
@@ -242,6 +230,11 @@ extern "C" void fn_27_24DD38(gmResultInfo* result);
 extern "C" bool fn_27_2544C8(void* noContest);
 extern "C" void fn_27_2544D0(void* noContest);
 extern "C" void fn_27_2544DC(void* debugIntrusion);
+
+// The corps of the current event, read through an accessor (its result is a temporary, not a named local).
+static inline gmGlobalCorps* getGlobalCorps() {
+    return g_GameGlobal->m_corps;
+}
 
 scMelee* scMelee::create() {
     return new (Heaps::GlobalMode) scMelee("scMelee");
@@ -503,7 +496,7 @@ void scMelee::start() {
                 m_loaderInfo->setResouceType(9, m_unkDC);
             }
         } else if (lbl_1_bss_90.m_meleeInitData.m_corpsKind == 4) {
-            gmGlobalCorps* corps = g_GameGlobal->m_corps;
+            gmGlobalCorps* corps = getGlobalCorps();
             gmGlobalCorpsConvertAllStarToCorps(corps);
             if (lbl_1_bss_90.m_meleeInitData.m_gameMode == 2) {
                 if (m_loaderInfo != NULL) {
@@ -611,7 +604,7 @@ void scMelee::start() {
             m_loaderInfo->setGlobalModeMelee(&lbl_1_bss_90);
         }
         if (lbl_1_bss_90.m_meleeInitData.m_corpsKind == 4) {
-            gmGlobalCorps* corps = (0, g_GameGlobal->m_corps); // MATCH-ONLY: comma expression
+            gmGlobalCorps* corps = getGlobalCorps();
             lbl_1_bss_90.m_meleeInitData.m_isTeams = false;
             u8 num = corps->_1 < (u8)corps->m_numFightersInCurrentStage ? corps->_1 : (u8)corps->m_numFightersInCurrentStage;
             int end = corps->_0 + num < 7 ? corps->_0 + num : 7;
@@ -1223,7 +1216,7 @@ void scMelee::setupSuddenDeath() {
         if (lbl_1_bss_90.m_playersInitData[i].m_state != 3) {
             int startStock;
             do {
-                if (((u8*)result)[1] == 1) {
+                if (result->m_gameRule == 1) {
                     gmPlayerResultInfo* info = &result->m_playersResultInfo[lbl_1_bss_90.m_playersInitData[i].m_playerNo];
                     if (info->m_isStamina) {
                         stock = 1;
@@ -2421,31 +2414,31 @@ void scMelee::stopGame(bool unk) {
             if (!s_currentBootParam.m_unk10_b3 && !unkD8_b3 && initData->m_gameMode != 0x21 && !initData->m_0x5a_4) {
                 u16 j;
                 int i;
-                scMeleeItemSets* sets = (scMeleeItemSets*)g_GameGlobal->m_stageData;
-                // Steps one set further on each pass, so the current one is always its first.
-                scMeleeItemSets* set = sets;
-                for (i = 0; i < 4; i++, set = (scMeleeItemSets*)((u8*)set + sizeof(gmStageData::ItemCollection))) {
-                    for (j = 0; j < set->m_sets[0].m_num; j++) {
-                        switch (set->m_sets[0].m_kinds[j]) {
+                gmStageData* stageData = g_GameGlobal->m_stageData;
+                // The pointer steps by one collection, so each player's collection is always the first of it.
+                gmStageData* set = stageData;
+                for (i = 0; i < 4; i++, set = reinterpret_cast<gmStageData*>(reinterpret_cast<gmStageData::ItemCollection*>(set) + 1)) {
+                    for (j = 0; j < set->m_itemCollections[0].m_num; j++) {
+                        switch (set->m_itemCollections[0].m_kinds[j]) {
                         case 0x17:
-                            fn_80052704(set->m_sets[0].m_variations[j], 1);
+                            fn_80052704(set->m_itemCollections[0].m_variations[j], 1);
                             break;
                         case 0x33:
-                            fn_80052AC0(set->m_sets[0].m_variations[j], 1);
+                            fn_80052AC0(set->m_itemCollections[0].m_variations[j], 1);
                             break;
                         case 0xB:
                             gmSetBGMIDUseEnable(gmLotCD());
                             break;
                         case 0xF:
-                            fn_80051440(set->m_sets[0].m_variations[j]);
+                            fn_80051440(set->m_itemCollections[0].m_variations[j]);
                             break;
                         }
                     }
                 }
-                sets->m_sets[0].m_num = 0;
-                sets->m_sets[1].m_num = 0;
-                sets->m_sets[2].m_num = 0;
-                sets->m_sets[3].m_num = 0;
+                stageData->m_itemCollections[0].m_num = 0;
+                stageData->m_itemCollections[1].m_num = 0;
+                stageData->m_itemCollections[2].m_num = 0;
+                stageData->m_itemCollections[3].m_num = 0;
             }
             m_handle2 = scMeleeHandle(2, 0xC67);
             break;
@@ -2819,7 +2812,7 @@ void scMelee::quitRemove(bool unk) {
                 cmQuake* quake = fn_8009D2DC();
                 quake->unk8 = quake->unkC * scale;
             }
-            ((scMeleeFileIOFlags*)g_gfFileIOManager)->m_unk98_b4 = 1;
+            g_gfFileIOManager->unk98_b4 = true;
             m_handle1 = scMeleeHandle(2, 0xD70);
             break;
         }
@@ -2838,13 +2831,13 @@ void scMelee::createManagers() {
     }
     g_ftManager->setDefault();
     g_ftManager->start();
-    scMeleeItemSets* sets = reinterpret_cast<scMeleeItemSets*>(g_GameGlobal->m_stageData);
-    sets->m_sets[0].m_num = 0;
-    sets->m_sets[1].m_num = 0;
-    sets->m_sets[2].m_num = 0;
-    sets->m_sets[3].m_num = 0;
+    gmStageData* stageData = g_GameGlobal->m_stageData;
+    stageData->m_itemCollections[0].m_num = 0;
+    stageData->m_itemCollections[1].m_num = 0;
+    stageData->m_itemCollections[2].m_num = 0;
+    stageData->m_itemCollections[3].m_num = 0;
     g_gfSceneRoot->unk465_5 = 0;
-    reinterpret_cast<scMeleeFileIOFlags*>(g_gfFileIOManager)->m_unk98_b4 = 0;
+    g_gfFileIOManager->unk98_b4 = false;
 }
 
 void scMelee::setCurrentBootParam(void* param) {

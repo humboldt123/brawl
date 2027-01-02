@@ -51,15 +51,15 @@ struct gmPlayerInitDataFlags1D {
     bool m_0x1D_0 : 1;
 };
 
-// HYPOTHESIS: the current boot parameter of the melee scene (sora_scene bss 0x1738, s_currentBootParam of
-// sc_melee.cpp); bit 0x40 of its byte 0x10 marks a Wi-Fi match.
+// HYPOTHESIS: the current boot parameter of the melee scene (s_currentBootParam of sc_melee.cpp, sora_scene
+// bss 0x1738); bit 0x40 of its byte 0x10 marks a Wi-Fi match.
 struct scMeleeCurrentBootParam {
     int m_unk0[4];
     u8 m_unk10_7 : 1;
     u8 m_isWifi : 1;
     u8 : 6;
 };
-extern scMeleeCurrentBootParam lbl_1_bss_1738;
+extern scMeleeCurrentBootParam s_currentBootParam;
 
 // HYPOTHESIS: an IfPlayer method that sets up the HUD entry before the fighter appears (main.dol 0x800E0DCC, unnamed
 // in the map); it takes the same appear info as IfPlayer::appear (fn_800E08A0, see st_loader_sand_bag.cpp).
@@ -585,7 +585,7 @@ void stLoaderPlayer::entryInfoBefore() {
         info.m_state = 0;
     }
     info.m_name = initData->m_name[0] != 0 ? initData->m_name : NULL;
-    scMeleeCurrentBootParam* bootParam = &lbl_1_bss_1738;
+    scMeleeCurrentBootParam* bootParam = &s_currentBootParam;
     if (bootParam != NULL && bootParam->m_isWifi && initData->m_state == 0) {
         muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
         u8 localPlayer;
@@ -647,7 +647,7 @@ void stLoaderPlayer::entryInfo(bool useStock) {
         }
         info.m_teamNo = (u8)initData->m_teamNo;
         info.m_name = initData->m_name[0] != 0 ? initData->m_name : NULL;
-        scMeleeCurrentBootParam* bootParam = &lbl_1_bss_1738;
+        scMeleeCurrentBootParam* bootParam = &s_currentBootParam;
         if (bootParam != NULL && bootParam->m_isWifi && initData->m_state == 0) {
             muWifiInterfaceTask* wifi = g_muWifiInterfaceTask;
             u8 localPlayer;
@@ -1170,7 +1170,7 @@ extern "C" void fn_27_23E45C(stLoaderPlayer* loader) {
                 u32 variation = owner->getCollectionItemVariation(i);
                 u32 kind = owner->getCollectionItemKind(i);
                 // TODO: clean up - one item collection per player follows the first one in gmStageData.
-                collection = &(&g_GameGlobal->m_stageData->m_itemCollection)[loader->m_playerId];
+                collection = &g_GameGlobal->m_stageData->m_itemCollections[loader->m_playerId];
                 if (collection->m_num < 0x100) {
                     collection->m_kinds[collection->m_num] = kind;
                     collection->m_variations[collection->m_num] = variation;

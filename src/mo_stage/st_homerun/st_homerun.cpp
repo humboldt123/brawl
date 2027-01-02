@@ -1468,7 +1468,7 @@ void stHomerun::entryFigure(u32 instanceId, int itemKind, int variation) {
     } else if (instanceId == m_figureId[2]) {
         m_figureId[2] = 0;
     }
-    gmStageData::ItemCollection* collection = &g_GameGlobal->m_stageData->m_itemCollection;
+    gmStageData::ItemCollection* collection = g_GameGlobal->m_stageData->m_itemCollections;
     if (collection->m_num < 0x100) {
         collection->m_kinds[collection->m_num] = itemKind;
         collection->m_variations[collection->m_num] = variation;
