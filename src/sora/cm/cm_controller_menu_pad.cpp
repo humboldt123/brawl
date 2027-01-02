@@ -47,15 +47,18 @@ static inline void stickTilt(int v, float& tilt) {
     }
 }
 
-// TODO(wave10): the original stores the int-to-float high words of both tilt conversions at the top of the function.
+// TODO: 12 lines still differ, in float registers only: the original loads 1.0f after both 15-degree multiplies.
 void cmMenuPadController::update(float) {
     gfCamera* camera = &m_cameraManager->m_cameras[0];
     if (!unk10) {
         storeDefault();
     }
     gfPadStatus status;
+    // The original reads pad 0 twice before the loop and never uses the two stick values.
     g_gfPadSystem->getSysPadStatus(0, &status);
+    float firstX = (s8)status.m_subStickX;
     g_gfPadSystem->getSysPadStatus(0, &status);
+    float firstY = (s8)status.m_subStickY;
     int i;
     // BYTES: the extrema are kept as raw bytes and compared as signed (the original copies the loaded byte, not its extension).
     u8 maxX, maxY, minX, minY;
@@ -83,7 +86,11 @@ void cmMenuPadController::update(float) {
     float tiltX, tiltY;
     stickTilt((s8)maxX + (s8)minX, tiltX);
     stickTilt((s8)maxY + (s8)minY, tiltY);
-    camera->m_rot = Vec2f(-(15.0f * tiltY) * 0.017453292f, (15.0f * tiltX) * 0.017453292f);
+    float degY = 15.0f * tiltY;
+    float degX = 15.0f * tiltX;
+    float rotX = 0.017453292f * -degY;
+    float rotY = 0.017453292f * degX;
+    camera->m_rot = Vec2f(rotX, rotY);
     camera->m_transformFlag.m_mask = 0xe1;
     camera->m_fovScale = 1.0f;
     camera->calc();
