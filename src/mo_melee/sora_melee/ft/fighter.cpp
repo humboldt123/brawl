@@ -5641,275 +5641,79 @@ extern "C" int notifyUseItem__7FighterFP8BaseItemUlPi(
 
 
 
-// TODO: clean up, give variables real names
-namespace jj_13CC24 {
-
-struct Vec3 { float x, y, z; };
-
-extern "C" void standby__8BaseItemFb(void*, int);
-
-#define P(n) virtual void p##n();
-#define P10(n) P(n##0) P(n##1) P(n##2) P(n##3) P(n##4) P(n##5) P(n##6) P(n##7) P(n##8) P(n##9)
-#define P100(n) P10(n##0) P10(n##1) P10(n##2) P10(n##3) P10(n##4) P10(n##5) P10(n##6) P10(n##7) P10(n##8) P10(n##9)
-
-struct Pad8 { u32 pad[2]; };
-
-struct AttrFlag {
-    u16 m_mask;
-    AttrFlag(u16 bits) : m_mask(bits) {}
-};
-
-class M0C {
-public:
-    P(0) P(1) P(2) P(3)
-    virtual Vec3 getPos();
-    P(5) P(6) P(7) P(8)
-    virtual float getF();
-};
-
-class M14 {
-public:
-    P(0) P(1) P(2)
-    virtual u8 getKind();
-};
-
-class M7C {
-public:
-    P10(a) P(b0) P(b1) P(b2)
-    virtual Vec2f getSumSpeed(AttrFlag);
-};
-
-class M64 {
-public:
-    P(0) P(1) P(2) P(3)
-    virtual int getInt(int);
-    virtual void setInt(int, int);
-    P(6) P(7) P(8) P(9) P(10) P(11)
-    virtual float getFloat(int);
-    P(13) P(14) P(15) P(16)
-    virtual bool isFlag(int);
-};
-
-class M08 {
-public:
-    P10(a) P(b0) P(b1)
-    virtual float getF();
-};
-
-class M20 {
-public:
-    P10(a) P10(b) P10(c) P(d0)
-    virtual int get(int);
-};
-
-class M5C {
-public:
-    P10(a) P10(b) P10(c) P10(d) P10(e) P(f0)
-    virtual float get(int);
-};
-
-class MB8 : public Pad8 {
-public:
-    P10(a)
-    virtual int get30();
-    virtual int get34();
-    P(c2) P(c3) P(c4) P(c5) P(c6)
-    virtual int get4C();
-    P(d8)
-    virtual int get54();
-};
-
-class M60 {
-public:
-    P10(a) P10(b) P10(c) P10(d) P(e0) P(e1) P(e2) P(e3) P(e4) P(e5) P(e6)
-    virtual void getC4(void*, int);
-    virtual Vec3 getC8(int);
-};
-
-struct Obj {
-    char pad[0x8bc];
-    int val;
-};
-
-struct Item {
-    int kind;
-    Obj* obj;
-    char pad[0xc];
-};
-
-class MA8 {
-public:
-    P10(a) P(b0) P(b1) P(b2) P(b3)
-    virtual u32 check(int);
-    P(b5) P(b6) P(b7) P(b8) P(b9) P(c0)
-    virtual void get5C(Item*, int);
-    P10(d) P10(e) P(f0) P(f1) P(f2) P(f3) P(f4)
-    virtual int count();
-    virtual void getItem(Item*, int);
-    P(f9) P(g0)
-    virtual void setD4(int, int, int);
-    virtual void setD8(int, int, int);
-};
-
-class M38 : public Pad8 {
-public:
-    P10(a) P10(b) P10(c) P(d0) P(d1) P(d2) P(d3)
-    virtual void set(void*);
-};
-
-struct Modules {
-    char pad00[0x8];
-    M08* m08;
-    M0C* m0C;
-    char pad10[0x4];
-    M14* m14;
-    char pad18[0x8];
-    M20* m20;
-    char pad24[0x14];
-    M38* m38;
-    char pad3C[0x20];
-    M5C* m5C;
-    M60* m60;
-    M64* m64;
-    char pad68[0x14];
-    M7C* m7C;
-    char pad80[0x28];
-    MA8* mA8;
-    char padAC[0xC];
-    MB8* mB8;
-};
-
-struct Accesser {
-    char pad[0xd8];
-    Modules* modules;
-};
-
-struct SelfBase { char pad[0x3c]; };
-
-class Self : public SelfBase {
-public:
-    P100(a) P10(b0) P10(b1) P10(b2) P10(b3) P10(b4) P10(b5) P10(b6) P(c0)
-    virtual u32 getMask();
-    P(c1) P(c2)
-    virtual int getFC();
-
-    char pad40[0x20];
-    Accesser* acc;
-};
-
-struct Out {
-    Vec3 pos;
-    float f0C;
-    u8 b10; char p11[3];
-    Vec2f speed1;
-    Vec2f speed2;
-    char x24[0x28];
-    int i4C, i50, i54;
-    float f58;
-    int p5C;
-    int i60;
-    float f64;
-    int i68, i6C, i70, i74;
-    u8 b78; char p79[3];
-    int i7C, i80;
-    u8 b84; char p85[3];
-    int i88;
-    float f8C;
-    u8 b90; char p91[3];
-    int i94, i98;
-    u8 b9C; char p9D[3];
-    float fA0, fA4;
-    u8 bA8; char pA9[3];
-    int iAC, iB0;
-    u8 bB4; char pB5[3];
-    int iB8, iBC;
-    u8 bC0; char pC1[3];
-    int iC4;
-    int count;
-    int arr[4];
-    char xDC[0x10];
-    Vec3 posEC;
-    u8 bF8; char pF9[3];
-    int iFC;
-};
-
-extern "C" void setupChangeSucceedWork__7FighterFPv(Self* self, Out* out) {
-    Accesser* acc = self->acc;
-    u32 mask = self->getMask();
-
-    out->f0C = acc->modules->m0C->getF();
-    const Vec3& pos = acc->modules->m0C->getPos();
-    out->pos.x = pos.x;
-    out->pos.y = pos.y;
-    out->pos.z = pos.z;
-    out->b10 = acc->modules->m14->getKind();
-    out->speed1 = acc->modules->m7C->getSumSpeed(AttrFlag(1));
-    out->speed2 = acc->modules->m7C->getSumSpeed(AttrFlag(2));
-    out->i4C = acc->modules->m64->getInt(0x10000001);
-    out->i50 = acc->modules->m64->getInt(0x10000003);
-    out->i54 = acc->modules->m64->getInt(0x10000005);
-    out->f58 = acc->modules->m08->getF();
-    out->i60 = acc->modules->m64->getInt(0x1000002D);
-    out->f64 = acc->modules->m64->getFloat(0x11000003);
-    out->i68 = acc->modules->m64->getInt(0x10000023);
-    out->i6C = acc->modules->m64->getInt(0x10000024);
-    out->i70 = acc->modules->m64->getInt(0x10000021);
-    out->i74 = acc->modules->m20->get(0);
-    out->b78 = acc->modules->m64->isFlag(0x1200000E);
-    out->i7C = acc->modules->m64->getInt(0x1000001E);
-    if (mask & 0x100) {
-        out->i80 = acc->modules->m64->getInt(0x1000001F);
-        acc->modules->m64->setInt(-1, 0x1000001F);
+// Saves what a transforming fighter hands over to its next form: position, speeds, damage source, timed states
+// (star, metal, curry, flower, slow), the camera subject and the items, which are taken off and put on standby.
+// Each bit of getChangeSucceedOption enables one part, as in changeSucceedCore.
+void Fighter::setupChangeSucceedWork(void* changeSucceedWork) {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    ftChangeSucceedWork* work = static_cast<ftChangeSucceedWork*>(changeSucceedWork);
+    u32 option = getChangeSucceedOption();
+    work->unkC = moduleAccesser->getPostureModule().getLr();
+    *reinterpret_cast<Vec3f*>(&work->unk0) = moduleAccesser->getPostureModule().getPos();
+    work->unk10 = moduleAccesser->getSituationModule().getKind();
+    reinterpret_cast<Vec2f&>(work->unk14) = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(1));
+    reinterpret_cast<Vec2f&>(work->unk1C) = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(2));
+    work->unk4C = moduleAccesser->getWorkManageModule().getInt(0x10000001);
+    work->unk50 = moduleAccesser->getWorkManageModule().getInt(0x10000003);
+    work->unk54 = moduleAccesser->getWorkManageModule().getInt(0x10000005);
+    work->unk58 = moduleAccesser->getMotionModule().getFrame();
+    work->unk60 = moduleAccesser->getWorkManageModule().getInt(0x1000002d);
+    work->unk64 = moduleAccesser->getWorkManageModule().getFloat(0x11000003);
+    work->unk68 = moduleAccesser->getWorkManageModule().getInt(0x10000023);
+    work->unk6C = moduleAccesser->getWorkManageModule().getInt(0x10000024);
+    work->unk70 = moduleAccesser->getWorkManageModule().getInt(0x10000021);
+    work->unk74 = moduleAccesser->getCollisionHitModule().getInvincibleFrameGlobal(0);
+    work->unk78 = moduleAccesser->getWorkManageModule().isFlag(0x1200000e);
+    work->unk7C = moduleAccesser->getWorkManageModule().getInt(0x1000001e);
+    if (option & 0x100) {
+        work->unk80 = moduleAccesser->getWorkManageModule().getInt(0x1000001f);
+        moduleAccesser->getWorkManageModule().setInt(-1, 0x1000001f);
     }
-    out->b84 = acc->modules->m64->isFlag(0x12000012);
-    out->i88 = acc->modules->m64->getInt(0x10000025);
-    out->f8C = acc->modules->m64->getFloat(0x1100000C);
-    out->b90 = acc->modules->m64->isFlag(0x1200000A);
-    out->i94 = acc->modules->m64->getInt(0x10000019);
-    if (mask & 0x400) {
-        out->i98 = acc->modules->m64->getInt(0x1000002E);
-        acc->modules->m64->setInt(-1, 0x1000002E);
+    work->unk84 = moduleAccesser->getWorkManageModule().isFlag(0x12000012);
+    work->unk88 = moduleAccesser->getWorkManageModule().getInt(0x10000025);
+    work->unk8C = moduleAccesser->getWorkManageModule().getFloat(0x1100000c);
+    work->unk90 = moduleAccesser->getWorkManageModule().isFlag(0x1200000a);
+    work->unk94 = moduleAccesser->getWorkManageModule().getInt(0x10000019);
+    if (option & 0x400) {
+        work->unk98 = moduleAccesser->getWorkManageModule().getInt(0x1000002e);
+        moduleAccesser->getWorkManageModule().setInt(-1, 0x1000002e);
     }
-    out->b9C = acc->modules->m64->isFlag(0x12000009);
-    out->fA0 = acc->modules->m5C->get(1);
-    out->fA4 = acc->modules->m64->getFloat(0x11000006);
-    if (mask & 0x40) {
-        out->bA8 = acc->modules->m64->isFlag(0x12000026);
-        out->iAC = acc->modules->mB8->get30();
-        out->iB0 = acc->modules->mB8->get34();
-        out->bC0 = acc->modules->m64->isFlag(0x12000027);
-        out->bB4 = acc->modules->m64->isFlag(0x12000028);
-        out->iB8 = acc->modules->mB8->get4C();
-        out->iBC = acc->modules->mB8->get54();
+    work->unk9C = moduleAccesser->getWorkManageModule().isFlag(0x12000009);
+    work->unkA0 = moduleAccesser->getControllerModule().getClatterTime(1);
+    work->unkA4 = moduleAccesser->getWorkManageModule().getFloat(0x11000006);
+    if (option & 0x40) {
+        work->unkA8 = moduleAccesser->getWorkManageModule().isFlag(0x12000026);
+        work->unkAC = moduleAccesser->getSlowModule().getMag();
+        work->unkB0 = moduleAccesser->getSlowModule().getFrame();
+        work->unkC0 = moduleAccesser->getWorkManageModule().isFlag(0x12000027);
+        work->unkB4 = moduleAccesser->getWorkManageModule().isFlag(0x12000028);
+        work->unkB8 = moduleAccesser->getSlowModule().getWholeMag();
+        work->unkBC = moduleAccesser->getSlowModule().getWholeFrame();
     }
-    acc->modules->m60->getC4(out->xDC, 0);
-    const Vec3& pos2 = acc->modules->m60->getC8(0);
-    out->posEC.x = pos2.x;
-    out->posEC.y = pos2.y;
-    out->posEC.z = pos2.z;
-    out->bF8 = acc->modules->m64->isFlag(0x12000008);
-    if (mask & 0x8) {
-        if (acc->modules->mA8->check(0) == 1) {
-            Item item;
-            acc->modules->mA8->get5C(&item, 0);
-            acc->modules->mA8->setD4(0, 0, 1);
-            out->iC4 = item.obj->val;
-            standby__8BaseItemFb(item.obj, 0);
+    moduleAccesser->getCameraModule().getSubjectRange(&work->unkDC, 0);
+    work->unkEC = moduleAccesser->getCameraModule().getSubjectPos(0);
+    work->unkF8 = moduleAccesser->getWorkManageModule().isFlag(0x12000008);
+    if (option & 8) {
+        if (moduleAccesser->getItemManageModule().isHaveItem(0) == true) {
+            soItemInfo info;
+            moduleAccesser->getItemManageModule().getHaveItemInfo(&info, 0);
+            moduleAccesser->getItemManageModule().ejectHaveItem(0, false, true);
+            work->unkC4 = info.m_item->m_instanceId;
+            info.m_item->standby(false);
         }
-        for (int i = acc->modules->mA8->count() - 1; i >= 0; i--) {
-            Item item;
-            acc->modules->mA8->getItem(&item, i);
-            if (item.kind != 0x2F) {
-                acc->modules->mA8->setD8(i, 0, 1);
-                out->arr[out->count] = item.obj->val;
-                out->count++;
-                standby__8BaseItemFb(item.obj, 0);
+        for (int i = moduleAccesser->getItemManageModule().getAttachItemCount() - 1; i >= 0; i--) {
+            soItemInfo info;
+            moduleAccesser->getItemManageModule().getAttachItemInfo(&info, i);
+            if (info.m_kind != 0x2f) {
+                moduleAccesser->getItemManageModule().ejectAttachItem(i, false, true);
+                work->unkCC[work->unkC8] = info.m_item->m_instanceId;
+                work->unkC8++;
+                info.m_item->standby(false);
             }
         }
     }
-    out->iFC = self->getFC();
-    acc->modules->m38->set(out->x24);
-}
+    work->unkFC = setupChangeSucceedEffect();
+    moduleAccesser->getDamageModule().getAttackerInfo(&work->m_attackerInfo);
 }
 
 // TODO: clean up, give variables real names

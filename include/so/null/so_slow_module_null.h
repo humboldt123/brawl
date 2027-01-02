@@ -21,7 +21,7 @@ public:
     virtual bool isSkip() { return false; }
     virtual void setWhole(int, int wholeFrame) { }
     virtual void clearWhole() { }
-    virtual u8 getWholeMag() { return 1; }
+    virtual int getWholeMag() { return 1; }
     virtual void setWholeFrame(int wholeFrame) { }
     virtual int getWholeFrame() { return 0; }
 };

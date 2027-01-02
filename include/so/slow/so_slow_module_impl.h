@@ -41,7 +41,7 @@ public:
     virtual void clear();
     virtual void setWhole(int, int wholeFrame);
     virtual void clearWhole();
-    virtual u8 getWholeMag();
+    virtual int getWholeMag();
     virtual void setWholeFrame(int wholeFrame);
     virtual int getWholeFrame() { return m_wholeFrame; }
 
