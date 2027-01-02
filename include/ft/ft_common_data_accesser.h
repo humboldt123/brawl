@@ -105,7 +105,8 @@ struct ftData {
 struct ftParam {
     u8 unk0[0x60]; // HYPOTHESIS: possibly the walk, dash, run, jump, air-drift and gravity attributes plus weight at 0xB0
     s32 unk60; // HYPOTHESIS: number of jumps (aiStat::update subtracts the jumps used)
-    u8 unk64[0x50];
+    u8 unk64[0x4C];
+    float weight; // 0xB0: Fighter::notifyEventLink scales the speed of a throw motion by it
     float modelScale;
     u8 unkB8[0xEC]; // HYPOTHESIS: possibly shield size at 0xC4, edge jump speed at 0xF8/0xFC, item throw strength at 0x118, landing lag at 0x13C..0x150, wall jump speed at 0x164/0x168
     float unk1A4; // read by the Kirby and Dedede star missile activators (star scale)

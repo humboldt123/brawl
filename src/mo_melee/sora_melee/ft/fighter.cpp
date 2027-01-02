@@ -2,6 +2,8 @@
 #define FT_FIGHTER_ANIMCMD_LONG // MATCH-ONLY: Fighter::notifyEventAnimCmd(long) overrides the StageObject slot
 #define FT_FIGHTER_ONINHALED_BOOL // MATCH-ONLY: Fighter::onInhaled returns true after the flag write
 #define FT_FIGHTER_FIELDS
+#define SO_CAPTURE_MODULE_IMPL_FULL // the capture module's full slot list (notifyEventLink calls setSendCutEvent)
+#define SO_CATCH_MODULE_CLING_SLOTS // the catch module's slots after catchCut (notifyEventLink calls setSendCutEvent)
 #define SO_EVENT_OBSERVER_MANAGE_S16 // BYTES: postInitialize keeps each event manage ID as the s16 the module returned
 #define SO_ABNORMAL_MODULE_SONULL_BASE // BYTES: the abnormal module's virtual calls go through the table at +8
 #define MT_VEC3F_SUB_FRESH_REGS // BYTES: the distance walked in processDamageFlySe
@@ -46,6 +48,13 @@
 
 #include <ft/ft_status_uniq_process_gimmick.h>
 #include <ft/ft_status_uniq_process_win.h>
+#include <ft/ft_status_uniq_process_tread.h>
+#include <ft/ft_status_uniq_process_link_final.h>
+#include <ft/ft_status_uniq_process_captain_final_target.h>
+#include <ft/ft_status_uniq_process_captain_final_other.h>
+#include <ft/captain/ft_captain_final_sub_routine.h>
+#include <ft/ft_link_event_throw.h>
+#include <so/capture/so_link_event_capture.h>
 #include <ft/ft_virtual_node_matrix_pool.h>
 #include <so/collision/so_collision_shield_group.h>
 #include <so/collision/so_collision_hit_part.h>
@@ -93,7 +102,6 @@ extern soStatusUniqProcess g_ftStatusUniqProcessDownDamage;
 extern soStatusUniqProcess g_ftStatusUniqProcessDownReflect;
 extern soStatusUniqProcess g_ftStatusUniqProcessShieldBreakFly;
 extern soStatusUniqProcess g_ftStatusUniqProcessPassive;
-extern soStatusUniqProcess g_ftStatusUniqProcessTread;
 extern soStatusUniqProcess g_ftStatusUniqProcessCliffCatchMove;
 extern soStatusUniqProcess g_ftStatusUniqProcessCliff;
 extern soStatusUniqProcess g_ftStatusUniqProcessOttotto;
@@ -136,7 +144,6 @@ extern soStatusUniqProcess g_ftStatusUniqProcessCatchedAirGanon;
 extern soStatusUniqProcess g_ftStatusUniqProcessCatchedAirFallGanon;
 extern soStatusUniqProcess g_ftStatusUniqProcessCatchedAirEndGanon;
 extern soStatusUniqProcess g_ftStatusUniqProcessCaptureYoshi;
-extern soStatusUniqProcess g_ftStatusUniqProcessLinkFinal;
 extern soStatusUniqProcess g_ftStatusUniqProcessKoopaDived;
 extern soStatusUniqProcess g_ftStatusUniqProcessPitFall;
 extern soStatusUniqProcess g_ftStatusUniqProcessThrowKirby;
@@ -147,7 +154,6 @@ extern soStatusUniqProcess g_ftStatusUniqProcessIkeFinalDamageFly;
 extern soStatusUniqProcess g_ftStatusUniqProcessIkeFinalDamage;
 extern soStatusUniqProcess g_ftStatusUniqProcessIkeFinalDamageFall;
 extern soStatusUniqProcess g_ftStatusUniqProcessCaptureMasterhand;
-extern soStatusUniqProcess g_ftStatusUniqProcessCaptainFinalOther;
 extern soStatusUniqProcess g_ftStatusUniqProcessCaptainFinalStart;
 extern soStatusUniqProcess g_ftStatusUniqProcessCaptainFinalFuraFura;
 extern soStatusUniqProcess g_ftStatusUniqProcessCaptainFinalClash;
@@ -4359,812 +4365,434 @@ void Fighter::notifyEventChangeSituation(SituationKind kind, SituationKind prevK
     moduleAccesser->getWorkManageModule().setInt(isAir, 0x10000001);
 }
 
-// TODO: clean up, give variables real names
-namespace jj_1324D4 {
-struct Accesser;
-struct Event {
- int kind; u8 field4, field5, field6, pad7;
- int field8, fieldC, field10, field14, field18;
- u8 field1C;
-};
-struct ModuleBase { char pad[8]; };
-class StatusModule {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3(int, Accesser*);
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual int slot16();
-};
-class WorkModule {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual int slot4(int);
- virtual void slot5(int,int);
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual float slot12(int);
- virtual void slot13(float,int);
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual int slot17(int);
- virtual void slot18(int);
- virtual void slot19(int);
-};
-class Module3C {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9(int,int);
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14(int);
-};
-class Module40 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual u32 slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19(int);
-};
-class Module14 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual int slot3();
-};
-class Module20 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19(int,int);
-};
-class Object_vptr_0 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4(int,int);
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19();
- virtual void slot20();
- virtual void slot21();
- virtual void slot22();
- virtual void slot23();
- virtual void slot24();
- virtual void slot25();
- virtual void slot26();
- virtual void slot27();
- virtual void slot28();
- virtual void slot29();
- virtual void slot30();
- virtual void slot31();
- virtual void slot32();
- virtual void slot33();
- virtual void slot34();
- virtual void slot35();
- virtual void slot36();
- virtual void slot37();
- virtual void slot38();
- virtual void slot39();
- virtual void slot40();
- virtual void slot41();
- virtual u32 slot42(int);
- virtual void slot43();
- virtual void slot44();
- virtual void slot45();
- virtual void slot46();
- virtual void slot47();
- virtual void slot48();
- virtual void slot49();
- virtual void slot50();
- virtual void slot51();
- virtual void slot52();
- virtual void slot53();
- virtual void slot54();
- virtual void slot55();
- virtual void slot56();
- virtual void slot57();
- virtual void slot58();
- virtual void slot59();
- virtual void slot60();
- virtual void slot61();
- virtual void slot62();
- virtual void slot63();
- virtual void slot64();
- virtual void slot65();
- virtual void slot66();
- virtual void slot67();
- virtual void slot68();
- virtual void slot69();
- virtual void slot70();
- virtual void slot71();
- virtual void slot72();
- virtual void slot73();
- virtual void slot74();
- virtual void slot75();
- virtual void slot76(int,int,void*,int,int);
- virtual void slot77();
- virtual void slot78();
- virtual void slot79();
- virtual void slot80();
- virtual void slot81();
- virtual void slot82();
- virtual void slot83();
- virtual void slot84();
- virtual void slot85();
- virtual void slot86();
- virtual void slot87();
- virtual int slot88();
- virtual void slot89();
- virtual void slot90();
- virtual void slot91();
- virtual void slot92();
- virtual void slot93();
- virtual void slot94();
- virtual void slot95();
- virtual void slot96();
- virtual void slot97();
- virtual void slot98();
- virtual void slot99(int,int,int);
-};
-class Module58 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7(int);
-};
-class Module88 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19();
- virtual void slot20();
- virtual void slot21();
- virtual void slot22();
- virtual void slot23();
- virtual void slot24();
- virtual void slot25();
- virtual void slot26();
- virtual void slot27();
- virtual void slot28();
- virtual void slot29();
- virtual void slot30();
- virtual void slot31();
- virtual void slot32();
- virtual void slot33(int);
- virtual void slot34();
- virtual void slot35();
- virtual void slot36();
- virtual void slot37();
- virtual void slot38();
- virtual void slot39();
- virtual void slot40();
- virtual void slot41();
- virtual void slot42();
- virtual void slot43(int);
- virtual void slot44(int);
-};
-class Module5C {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19();
- virtual void slot20();
- virtual void slot21();
- virtual void slot22();
- virtual void slot23();
- virtual void slot24();
- virtual void slot25();
- virtual void slot26();
- virtual void slot27();
- virtual void slot28();
- virtual void slot29();
- virtual void slot30();
- virtual void slot31();
- virtual void slot32();
- virtual void slot33();
- virtual void slot34();
- virtual void slot35();
- virtual void slot36();
- virtual void slot37();
- virtual void slot38();
- virtual void slot39();
- virtual void slot40();
- virtual void slot41();
- virtual void slot42();
- virtual void slot43();
- virtual void slot44();
- virtual void slot45();
- virtual void slot46();
- virtual void slot47();
- virtual void slot48(float,float,float,int,int,int,int);
- virtual void slot49();
- virtual void slot50();
- virtual void slot51();
- virtual void slot52();
- virtual void slot53();
- virtual void slot54();
- virtual void slot55(int,int,int,int);
-};
-class Module38 : public ModuleBase {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14(void*,void*,int,int,int,int);
- virtual void slot15();
- virtual void slot16();
- virtual void slot17(float,int);
- virtual void slot18();
- virtual void slot19();
- virtual void slot20();
- virtual void slot21();
- virtual void slot22(float,float,int);
-};
-class Module4 : public ModuleBase {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19();
- virtual void slot20();
- virtual void slot21();
- virtual void slot22();
- virtual void slot23();
- virtual void slot24();
- virtual void slot25();
- virtual void slot26();
- virtual void slot27();
- virtual void slot28();
- virtual void slot29();
- virtual void slot30();
- virtual void slot31();
- virtual void slot32();
- virtual int slot33(int);
-};
-class Module8 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7(float);
-};
-class ModuleC {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual float slot9();
-};
-class Module10 : public ModuleBase {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19(int,int);
- virtual void slot20();
- virtual void slot21();
- virtual void slot22();
- virtual void slot23();
- virtual void slot24();
- virtual void slot25();
- virtual void slot26();
- virtual void slot27();
- virtual void slot28();
- virtual void slot29();
- virtual void slot30();
- virtual void slot31();
- virtual void slot32();
- virtual void slot33();
- virtual int slot34(int);
- virtual void slot35();
- virtual void slot36();
- virtual void slot37();
- virtual void slot38();
- virtual Vec3f slot39(int);
-};
-class Module60 {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13(int,int);
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
- virtual void slot17();
- virtual void slot18();
- virtual void slot19();
- virtual void slot20();
- virtual void slot21();
- virtual void slot22();
-};
-class ModuleB8 : public ModuleBase {
-public:
- virtual void slot0();
- virtual void slot1();
- virtual void slot2();
- virtual void slot3();
- virtual void slot4();
- virtual void slot5();
- virtual void slot6();
- virtual void slot7();
- virtual void slot8();
- virtual void slot9();
- virtual void slot10();
- virtual void slot11();
- virtual void slot12();
- virtual void slot13();
- virtual void slot14();
- virtual void slot15();
- virtual void slot16();
+// The capture and catch modules, which the module enumeration keeps untyped.
+static inline soCaptureModule& captureModule(soModuleAccesser* accesser) {
+    return *static_cast<soCaptureModule*>(accesser->m_enumerationStart->m_captureModule);
+}
+
+static inline soCatchModule& catchModule(soModuleAccesser* accesser) {
+    return *static_cast<soCatchModule*>(accesser->m_enumerationStart->m_catchModule);
+}
+
+// The link events Fighter::notifyEventLink answers, as the receiver reads them. The senders build them from their own
+// definitions of the same layouts. HYPOTHESIS: the member names, from what this function does with each field.
+
+// Event 6: another fighter treads on this one (see ftStatusUniqProcessTread::initStatus).
+struct ftLinkEventTreadRequest : soLinkEventArgs {
+    bool m_handled; // 0x5
+    bool unk6;      // 0x6
+    int m_node;     // 0x8
 };
 
-struct Modules {
- int pad0; Module4* m4; Module8* m8; ModuleC* mC;
- Module10* m10; Module14* m14; char pad18[8]; Module20* m20;
- char pad24[0x14]; Module38* m38; Module3C* m3C; Module40* m40;
- char pad44[0x10]; Object_vptr_0* m54; Module58* m58; Module5C* m5C;
- Module60* m60; WorkModule* work; char pad68[8]; StatusModule* status;
- char pad74[0x14]; Module88* m88; char pad8C[0x2C]; ModuleB8* mB8;
+// Events 0x11, 0x1f: the sender asks for one of this fighter's nodes.
+struct ftLinkEventNode : soLinkEventArgs {
+    int m_node; // 0x8
 };
-struct Accesser { char pad[0xD8]; Modules* modules; };
-struct CommonData { char pad[0x48]; int** values; };
-struct Bits { unsigned char high:7; unsigned char low:1; };
-extern "C" {
-extern int g_ftStatusUniqProcessTread;
-extern char __RTTI__11StageObject[];
-extern char __RTTI__6gfTask[];
-extern char lbl_27_data_292B4[];
-extern const float lbl_27_rodata_1018[];
-unsigned int* getFtStatusData__20ftCommonDataAccesserCF6ftKindi(void*,unsigned int,unsigned int);
-CommonData* getParamEtc__20ftCommonDataAccesserCF6ftKind(void*,int);
-void removeConstraint__24ftStatusUniqProcessTreadFP16soModuleAccesser(void*,Accesser*);
-void notifyEventLink__11StageObjectFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti(Fighter*,Event*,Accesser*,StageObject*,int);
-void linkMessageProcedure__28ftStatusUniqProcessLinkFinalFP18ftLinkFinalMessageP16soModuleAccesser(Event*,Accesser*,StageObject*,int);
-void linkMessageProcedure__37ftStatusUniqProcessCaptainFinalTargetFP15soLinkEventArgsP16soModuleAccesser(Event*,Accesser*,StageObject*,int);
-void linkMessageProcedure__36ftStatusUniqProcessCaptainFinalOtherFP15soLinkEventArgsP16soModuleAccesser(Event*,Accesser*,StageObject*,int);
-void setFlower__7FighterFbffbb(Fighter*,bool,float,float,bool,bool);
-void setHammer__7FighterFbi(Fighter*,int,int);
-void setSlow__7FighterFbiib(Fighter*,int,int,int,int);
-void* __dynamic_cast(void*,long,const void*,const void*,short);
+
+// Event 0xc: the catcher's attack on the captured fighter (soLinkEventCatchAttack).
+struct ftLinkEventCatchAttack : soLinkEventArgs {
+    u32 m_power; // 0x8
+    Vec3f m_pos; // 0xc
+    u32 unk18;   // 0x18
+};
+
+// Event 0xe: the thrown object broke free (soLinkEventThrownCut).
+struct ftLinkEventThrownCut : soLinkEventArgs {
+    bool m_isDamageCut; // 0x5
+};
+
+// Event 0x17.
+struct ftLinkEventSwallow : soLinkEventArgs {
+    int unk8;
+    int m_value;  // 0xc
+    bool m_flag;  // 0x10
+};
+
+// Events 0x22, 0x28: a value for the status work, then the status to change to and the task to link to.
+struct ftLinkEventStatus : soLinkEventArgs {
+    int m_value;      // 0x8
+    int m_statusKind; // 0xc
+    int m_taskId;     // 0x10
+};
+
+// Event 0x2c: the two tasks the fighter is linked to (Kirby's final smash calls the fighter in).
+struct ftLinkEventFinalCall : soLinkEventArgs {
+    int m_taskId;      // 0x8
+    int m_otherTaskId; // 0xc
+};
+
+// Event 0x2d: damage dealt through the link.
+struct ftLinkEventFinalAttack : soLinkEventArgs {
+    int unk8;
+    float m_damage; // 0xc
+};
+
+// Events 0x35 and 0x836: three floats (a clatter request, and the position the fighter hangs at).
+struct ftLinkEventVector : soLinkEventArgs {
+    Vec3f m_value; // 0x8
+};
+
+// Fills in what a throw-like event reports back to its sender.
+static inline void answerThrow(Fighter* fighter, ftLinkEventThrow* event) {
+    event->m_output0 = 0;
+    event->m_output1 = g_ftCommonDataAccesser.getParamEtc(fighter->m_kind)->m_hitTargets->m_data[1];
 }
-inline Accesser* own(Fighter* f) { return (Accesser*)f->m_moduleAccesser; }
-inline int kind(Fighter* f) { return *(int*)((char*)f+0x110); }
-inline void init(Fighter* f,Event* e) {
- e->fieldC=0;
- e->field10=(*getParamEtc__20ftCommonDataAccesserCF6ftKind(&g_ftCommonDataAccesser,kind(f))->values)[1];
-}
-inline float constant(Accesser* a,u32 id) {
- return soValueAccesser::getConstantFloat((soModuleAccesser*)a,id,0);
-}
-extern "C" void notifyEventLink__7FighterFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti(Fighter* self, Event* event, Accesser* accesser, StageObject* sender,int arg) {
- const float* rd=lbl_27_rodata_1018;
- switch(event->kind) {
- case 6: {
-  int status=accesser->modules->status->slot16();
-  int bits=(*getFtStatusData__20ftCommonDataAccesserCF6ftKindi(&g_ftCommonDataAccesser,self->getFtKind(),status)>>29)&3;
-  event->field4=1;
-  event->field6=1;
-  if(bits==1) event->field5=0;
-  else {
-   event->field5=1;
-   event->field8=accesser->modules->m4->slot33(0x12C);
-   switch(accesser->modules->m14->slot3()) {
-   case 0: accesser->modules->status->slot3(0x6E,accesser); break;
-   case 1: case 2: accesser->modules->status->slot3(0x70,accesser); break;
-   }
-  }
-  break;
- }
- case 7:
-  if(accesser->modules->status->slot16()==0x6D)
-   removeConstraint__24ftStatusUniqProcessTreadFP16soModuleAccesser(&g_ftStatusUniqProcessTread,accesser);
-  break;
- case 8: {
-  int status=accesser->modules->status->slot16();
-  switch(status) {
-  case 0x34: case 0x36: case 0x38:
-   event->field8=accesser->modules->m4->slot33(0x12C);
-   event->field4=1;
-   event->field18=accesser->modules->work->slot4(0x10000033);
-   accesser->modules->status->slot3(status==0x36?0x37:0x35,accesser);
-   break;
-  }
-  break;
- }
- case 9:
-  accesser->modules->m3C->slot14(0);
-  accesser->modules->status->slot3(0x3B,accesser);
-  break;
- case 0xA:
-  accesser->modules->m40->slot19(0);
-  accesser->modules->status->slot3(0x40,accesser);
-  break;
- case 0xB: {
-  accesser->modules->work->slot5(event->field8,0x20000000);
-  accesser->modules->status->slot3(0x42,accesser);
-  if((event->field14==5 || event->field14==0x16) && event->field8==0x78) {
-   accesser->modules->m60->slot13(0,-1);
-   accesser->modules->work->slot18(0x12000029);
-   accesser->modules->work->slot19(0x1200001A);
-  }
-  if(!event->field1C) {
-   float rate=constant(accesser,0xCC8);
-   float scale=*(float*)((char*)g_ftCommonDataAccesser.getParam((ftKind)kind(self))+0xB0);
-   scale*=rate;
-   rate=rd[13]/scale;
-   if(rate>constant(accesser,0xCC9)) rate=constant(accesser,0xCC9);
-   else if(rate<constant(accesser,0xCCA)) rate=constant(accesser,0xCCA);
-   *(float*)&event->field18=rate;
-   accesser->modules->m8->slot7((float)(double)rate);
-  }
-  init(self,event);
-  break;
- }
- case 0xC: {
-  accesser->modules->m40->slot19(0);
-  u32 id=accesser->modules->m54->slot42(0);
-  gfTask* task=gfTaskScheduler::getInstance()->getTaskById((gfTask::Category)0xA,id);
-  accesser->modules->work->slot18(0x22000014);
-  void* obj=__dynamic_cast(task,0x3C,__RTTI__11StageObject,__RTTI__6gfTask,1);
-  accesser->modules->m38->slot14(obj,&event->fieldC,event->field8,event->field18,1,1);
-  break;
- }
- case 0xE:
-  accesser->modules->m3C->slot14(0);
-  accesser->modules->m3C->slot9(0,0);
-  if(!event->field5) accesser->modules->status->slot3(0x3B,accesser);
-  break;
- case 0x10:
-  accesser->modules->status->slot3(0xCE,accesser);
-  init(self,event); break;
- case 0x11: event->field8=accesser->modules->m4->slot33(0x12E); break;
- case 0x12: break;
- case 0x16: accesser->modules->work->slot18(0x22000011); break;
- case 0x17:
-  accesser->modules->work->slot5(event->fieldC,0x20000002);
-  if(*(u8*)&event->field10) accesser->modules->work->slot18(0x22000010);
-  accesser->modules->status->slot3(0xD3,accesser); break;
- case 0x1A: accesser->modules->status->slot3(0xD4,accesser); break;
- case 0x36:
-  accesser->modules->m58->slot7(0);
-  accesser->modules->m88->slot33(0); break;
- case 0x1B: accesser->modules->status->slot3(0xD9,accesser); break;
- case 0x1C:
-  accesser->modules->work->slot5(event->field8,0x20000000);
-  accesser->modules->status->slot3(0xDB,accesser);
-  init(self,event); break;
- case 0x1D:
-  accesser->modules->m58->slot7(0);
-  accesser->modules->m20->slot19(2,0);
-  accesser->modules->m10->slot19(0,0);
-  if(accesser->modules->m54->slot88()==0) {
-   Object_vptr_0* module=accesser->modules->m54;
-   int value=accesser->modules->m4->slot33(0x12E);
-   module->slot76(0,value,lbl_27_data_292B4,1,0);
-  }
-  accesser->modules->work->slot18(0x1200003B); break;
- case 0x1E:
-  accesser->modules->status->slot3(0xEC,accesser);
-  init(self,event); break;
- case 0x1F: event->field8=accesser->modules->m4->slot33(0x130); break;
- case 0x837:
-  if(accesser->modules->status->slot16()==0xEC && sender->soGetKind()==2 && sender->soGetSubKind()==0x3C)
-   accesser->modules->status->slot3(0xE,accesser);
-  break;
- case 0x452:
-  accesser->modules->status->slot3(0x108,accesser);
-  accesser->modules->work->slot18(0x1200003B); break;
- case 0x21:
-  switch(event->field8) {
-  case 0x1B2: break;
-  case 0x1B3: accesser->modules->status->slot3(0xE9,accesser); break;
-  case 0x1B4:
-   accesser->modules->work->slot5(event->field8,0x20000000);
-   accesser->modules->status->slot3(0xEA,accesser); break;
-  }
-  init(self,event); break;
- case 0x22:
-  accesser->modules->work->slot5(event->field8,0x20000000);
-  accesser->modules->status->slot3(0xD7,accesser); break;
- case 0x23:
-  accesser->modules->status->slot3(0xD8,accesser);
-  init(self,event); break;
- case 0x24: case 0x3B: case 0x3C: break;
- case 0x25: linkMessageProcedure__28ftStatusUniqProcessLinkFinalFP18ftLinkFinalMessageP16soModuleAccesser(event,accesser,sender,arg); break;
- case 0x3E:
-  if(!accesser->modules->work->slot17(0x12000018))
-   self->touchItem((soLinkTouchItemEventArgs*)event);
-  break;
- case 0x3F: accesser->modules->m5C->slot55(15,0,0,-1); break;
- case 0x26:
-  if(event->field8==-1) accesser->modules->status->slot3(0xE,accesser);
-  else {
-   accesser->modules->work->slot5(event->field8,0x20000000);
-   init(self,event);
-  } break;
- case 0x44D: accesser->modules->status->slot3(0xEF,accesser); break;
- case 0x44E:
-  accesser->modules->m20->slot19(0,0);
-  accesser->modules->work->slot18(0x22000010); break;
- case 0x28:
-  if(event->fieldC==0xF7) {
-   accesser->modules->m54->slot4(4,event->field10);
-   accesser->modules->m54->slot99(4,0,1);
-   accesser->modules->status->slot3(event->fieldC,accesser);
-  } else if(accesser->modules->status->slot16()==0xF7 || accesser->modules->status->slot16()==0xF8) {
-   accesser->modules->work->slot5(event->field8,0x20000001);
-   accesser->modules->status->slot3(event->fieldC,accesser);
-  } break;
- case 0x2A:
-  if(accesser->modules->status->slot16()==0xF9) {
-   accesser->modules->m38->slot22(rd[16],rd[16],0);
-   accesser->modules->work->slot18(0x22000010);
-  } break;
- case 0x2B:
-  if(accesser->modules->m14->slot3()==0) accesser->modules->status->slot3(0,accesser);
-  else accesser->modules->status->slot3(0xE,accesser);
-  break;
- case 0x836:
-  if(accesser->modules->m10->slot34(0)) {
-   Vec3f pos=accesser->modules->m10->slot39(0);
-   *(float*)&event->field8=pos.m_x;
-   *(float*)&event->fieldC=pos.m_y;
-   *(float*)&event->field10=pos.m_z;
-   float x=accesser->modules->mC->slot9();
-   event->field4=1;
-   *(float*)&event->field8-=x;
-  } else if(accesser->modules->status->slot16()==0x80) {
-   *(float*)&event->field8=accesser->modules->work->slot12(0x21000005);
-   *(float*)&event->fieldC=accesser->modules->work->slot12(0x21000006);
-   *(float*)&event->field10=rd[12];
-   *(float*)&event->field8-=accesser->modules->mC->slot9();
-  } break;
- case 0x44F:
-  switch(event->field8) {
-  case 8: {
-   int index=event->fieldC;
-   event->fieldC=(*getParamEtc__20ftCommonDataAccesserCF6ftKind(&g_ftCommonDataAccesser,kind(self))->values)[index]; break;
-  }
-  case 9: {
-   self->setMetal(false,rd[16],-1);
-   setFlower__7FighterFbffbb(self,false,rd[12],rd[12],false,false);
-   self->setCurry(false,-1);
-   setHammer__7FighterFbi(self,0,0);
-   self->setSuperStar(false,-1,false);
-   u8* flags=(u8*)self+0x138;
-   if((*flags&1)==1U) {
-    ((Bits*)flags)->low=0;
-    own(self)->modules->m60->slot22();
-   }
-   setSlow__7FighterFbiib(self,0,1,0,0);
-   Accesser* a=own(self);
-   if(a->modules->work->slot17(0x12000028)==1U) {
-    a->modules->m88->slot44(8);
-    a->modules->m88->slot43(9);
-    a->modules->work->slot19(0x12000028);
-    a->modules->mB8->slot16();
-   }
-   break;
-  }
-  default: linkMessageProcedure__37ftStatusUniqProcessCaptainFinalTargetFP15soLinkEventArgsP16soModuleAccesser(event,accesser,sender,arg); break;
-  } break;
- case 0x450: linkMessageProcedure__36ftStatusUniqProcessCaptainFinalOtherFP15soLinkEventArgsP16soModuleAccesser(event,accesser,sender,arg); break;
- case 0x2C:
-  accesser->modules->m54->slot4(4,event->field8);
-  accesser->modules->m54->slot4(5,event->fieldC);
-  accesser->modules->status->slot3(0x100,accesser); break;
- case 0x2D: accesser->modules->m38->slot17(*(float*)&event->fieldC,0); break;
- case 0x32:
-  if(own(self)->modules->m14->slot3()==0) accesser->modules->status->slot3(0,accesser);
-  else accesser->modules->status->slot3(0xE,accesser);
-  break;
- case 0x34: {
-  BaseItem* item=(BaseItem*)sender;
-  float first=item->getParamFloat(0x2487);
-  float second=item->getParamFloat(0x2488);
-  float third=item->getParamFloat(8);
-  accesser->modules->work->slot13(first*third,0x21000004);
-  accesser->modules->work->slot13(second,0x21000005);
-  accesser->modules->m40->slot19(0);
-  accesser->modules->status->slot3(0x103,accesser); break;
- }
- case 0x35:
-  accesser->modules->m5C->slot48(*(float*)&event->field8,*(float*)&event->fieldC,*(float*)&event->field10,0,-1,0,0); break;
- case 0x451: accesser->modules->work->slot19(0x12000001); break;
- case 2:
-  if((own(self)->modules->status->slot16()==0xD1 || own(self)->modules->status->slot16()==0xD2 || own(self)->modules->status->slot16()==0xD0) && arg==0) {
-   u32 id=*(u32*)((char*)sender+0x28);
-   if(id==own(self)->modules->m40->slot6()) self->toDead((Fighter::Dead::Reason)event->field8);
-  } break;
- case 0x13:
-  if(own(self)->modules->status->slot16()==0xD1) accesser->modules->status->slot3(0xD2,accesser);
-  break;
- default: break;
- }
- notifyEventLink__11StageObjectFP15soLinkEventArgsP16soModuleAccesserP11StageObjecti(self,event,accesser,sender,arg);
-}
+
+// Another object this fighter is linked to sent it an event: treads, catches and throws, the captures of the special
+// moves and final smashes, and the items and stage parts that hold a fighter. The fighter changes status and fills in
+// the answer fields of the event, then the base class passes the event on.
+void Fighter::notifyEventLink(soLinkEventArgs* eventArgs, soModuleAccesser* moduleAccesser, StageObject* sender, int unk4) {
+    switch (eventArgs->m_eventKind) {
+    case 6: {
+        ftLinkEventTreadRequest* event = static_cast<ftLinkEventTreadRequest*>(eventArgs);
+        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
+        int treadKind = g_ftCommonDataAccesser.getFtStatusData(getFtKind(), statusKind)->unk0_1;
+        event->_0x4 = true;
+        event->unk6 = true;
+        if (treadKind == 1) {
+            event->m_handled = false;
+        } else {
+            event->m_handled = true;
+            event->m_node = moduleAccesser->getModelModule().getCorrectNodeId(0x12c);
+            switch (moduleAccesser->getSituationModule().getKind()) {
+            case 0:
+                moduleAccesser->getStatusModule().changeStatusRequest(0x6e, moduleAccesser);
+                break;
+            case 1:
+            case 2:
+                moduleAccesser->getStatusModule().changeStatusRequest(0x70, moduleAccesser);
+                break;
+            }
+        }
+        break;
+    }
+    case 7:
+        if (moduleAccesser->getStatusModule().getStatusKind() == 0x6d) {
+            g_ftStatusUniqProcessTread.removeConstraint(moduleAccesser);
+        }
+        break;
+    case 8: {
+        soLinkEventCapture* event = static_cast<soLinkEventCapture*>(eventArgs);
+        int statusKind = moduleAccesser->getStatusModule().getStatusKind();
+        switch (statusKind) {
+        case 0x34:
+        case 0x36:
+        case 0x38:
+            event->m_catchNode = moduleAccesser->getModelModule().getCorrectNodeId(0x12c);
+            event->_0x4 = true;
+            event->m_motionOffset = moduleAccesser->getWorkManageModule().getInt(0x10000033);
+            moduleAccesser->getStatusModule().changeStatusRequest(statusKind == 0x36 ? 0x37 : 0x35, moduleAccesser);
+            break;
+        }
+        break;
+    }
+    case 9:
+        catchModule(moduleAccesser).setSendCutEvent(false);
+        moduleAccesser->getStatusModule().changeStatusRequest(0x3b, moduleAccesser);
+        break;
+    case 0xa:
+        captureModule(moduleAccesser).setSendCutEvent(false);
+        moduleAccesser->getStatusModule().changeStatusRequest(0x40, moduleAccesser);
+        break;
+    case 0xb: {
+        ftLinkEventThrow* event = static_cast<ftLinkEventThrow*>(eventArgs);
+        moduleAccesser->getWorkManageModule().setInt(event->m_motionKind, 0x20000000);
+        moduleAccesser->getStatusModule().changeStatusRequest(0x42, moduleAccesser);
+        if ((event->m_unk14 == 5 || event->m_unk14 == 0x16) && event->m_motionKind == 0x78) {
+            moduleAccesser->getCameraModule().setEnableUpdatePos(false, -1);
+            moduleAccesser->getWorkManageModule().onFlag(0x12000029);
+            moduleAccesser->getWorkManageModule().offFlag(0x1200001a);
+        }
+        if (!event->m_hasMotionBit) {
+            float rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xcc8, 0);
+            float weight = g_ftCommonDataAccesser.getParam(m_kind)->weight;
+            weight *= rate;
+            rate = 1.0f / weight;
+            if (rate > soValueAccesser::getConstantFloat(moduleAccesser, 0xcc9, 0)) {
+                rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xcc9, 0);
+            } else if (rate < soValueAccesser::getConstantFloat(moduleAccesser, 0xcca, 0)) {
+                rate = soValueAccesser::getConstantFloat(moduleAccesser, 0xcca, 0);
+            }
+            event->m_output2 = rate;
+            double motionRate = rate; // the motion module is handed the rate narrowed from a double (frsp)
+            moduleAccesser->getMotionModule().setRate(motionRate);
+        }
+        answerThrow(this, event);
+        break;
+    }
+    case 0xc: {
+        ftLinkEventCatchAttack* event = static_cast<ftLinkEventCatchAttack*>(eventArgs);
+        captureModule(moduleAccesser).setSendCutEvent(false);
+        int catcherTaskId = moduleAccesser->getLinkModule().getParentTaskId(0);
+        gfTask* task = gfTaskScheduler::getInstance()->getTaskById(gfTask::Category_Fighter, catcherTaskId);
+        moduleAccesser->getWorkManageModule().onFlag(0x22000014);
+        StageObject& catcher = dynamic_cast<StageObject&>(*task);
+        moduleAccesser->getDamageModule().setForceDamage(&catcher, &event->m_pos, event->m_power, event->unk18, true, true);
+        break;
+    }
+    case 0xe:
+        catchModule(moduleAccesser).setSendCutEvent(false);
+        catchModule(moduleAccesser).catchCut(false, false);
+        if (!static_cast<ftLinkEventThrownCut*>(eventArgs)->m_isDamageCut) {
+            moduleAccesser->getStatusModule().changeStatusRequest(0x3b, moduleAccesser);
+        }
+        break;
+    case 0x10:
+        moduleAccesser->getStatusModule().changeStatusRequest(0xce, moduleAccesser);
+        answerThrow(this, static_cast<ftLinkEventThrow*>(eventArgs));
+        break;
+    case 0x11:
+        static_cast<ftLinkEventNode*>(eventArgs)->m_node = moduleAccesser->getModelModule().getCorrectNodeId(0x12e);
+        break;
+    case 0x12:
+        break;
+    case 0x16:
+        moduleAccesser->getWorkManageModule().onFlag(0x22000011);
+        break;
+    case 0x17: {
+        ftLinkEventSwallow* event = static_cast<ftLinkEventSwallow*>(eventArgs);
+        moduleAccesser->getWorkManageModule().setInt(event->m_value, 0x20000002);
+        if (event->m_flag) {
+            moduleAccesser->getWorkManageModule().onFlag(0x22000010);
+        }
+        moduleAccesser->getStatusModule().changeStatusRequest(0xd3, moduleAccesser);
+        break;
+    }
+    case 0x1a:
+        moduleAccesser->getStatusModule().changeStatusRequest(0xd4, moduleAccesser);
+        break;
+    case 0x36:
+        moduleAccesser->getVisibilityModule().setWhole(0);
+        moduleAccesser->getEffectModule().setWhole(0);
+        break;
+    case 0x1b:
+        moduleAccesser->getStatusModule().changeStatusRequest(0xd9, moduleAccesser);
+        break;
+    case 0x1c: {
+        ftLinkEventThrow* event = static_cast<ftLinkEventThrow*>(eventArgs);
+        moduleAccesser->getWorkManageModule().setInt(event->m_motionKind, 0x20000000);
+        moduleAccesser->getStatusModule().changeStatusRequest(0xdb, moduleAccesser);
+        answerThrow(this, event);
+        break;
+    }
+    case 0x1d:
+        moduleAccesser->getVisibilityModule().setWhole(0);
+        moduleAccesser->getCollisionHitModule().setWhole(2, 0);
+        moduleAccesser->getGroundModule().setCorrect(static_cast<soGroundShapeImpl::CorrectKind>(0), 0);
+        if (!moduleAccesser->getLinkModule().isModelConstraint()) {
+            soLinkModule& link = moduleAccesser->getLinkModule();
+            int node = moduleAccesser->getModelModule().getCorrectNodeId(0x12e);
+            link.setModelConstraintPosOrt(0, node, "ThrowN", 1, false);
+        }
+        moduleAccesser->getWorkManageModule().onFlag(0x1200003b);
+        break;
+    case 0x1e:
+        moduleAccesser->getStatusModule().changeStatusRequest(0xec, moduleAccesser);
+        answerThrow(this, static_cast<ftLinkEventThrow*>(eventArgs));
+        break;
+    case 0x1f:
+        static_cast<ftLinkEventNode*>(eventArgs)->m_node = moduleAccesser->getModelModule().getCorrectNodeId(0x130);
+        break;
+    case 0x837:
+        if (moduleAccesser->getStatusModule().getStatusKind() == 0xec && sender->soGetKind() == 2 &&
+            sender->soGetSubKind() == 0x3c) {
+            moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
+        }
+        break;
+    case 0x452:
+        moduleAccesser->getStatusModule().changeStatusRequest(0x108, moduleAccesser);
+        moduleAccesser->getWorkManageModule().onFlag(0x1200003b);
+        break;
+    case 0x21: {
+        ftLinkEventThrow* event = static_cast<ftLinkEventThrow*>(eventArgs);
+        switch (event->m_motionKind) {
+        case 0x1b2:
+            break;
+        case 0x1b3:
+            moduleAccesser->getStatusModule().changeStatusRequest(0xe9, moduleAccesser);
+            break;
+        case 0x1b4:
+            moduleAccesser->getWorkManageModule().setInt(event->m_motionKind, 0x20000000);
+            moduleAccesser->getStatusModule().changeStatusRequest(0xea, moduleAccesser);
+            break;
+        }
+        answerThrow(this, event);
+        break;
+    }
+    case 0x22:
+        moduleAccesser->getWorkManageModule().setInt(static_cast<ftLinkEventStatus*>(eventArgs)->m_value, 0x20000000);
+        moduleAccesser->getStatusModule().changeStatusRequest(0xd7, moduleAccesser);
+        break;
+    case 0x23:
+        moduleAccesser->getStatusModule().changeStatusRequest(0xd8, moduleAccesser);
+        answerThrow(this, static_cast<ftLinkEventThrow*>(eventArgs));
+        break;
+    case 0x24:
+    case 0x3b:
+    case 0x3c:
+        break;
+    case 0x25:
+        ftStatusUniqProcessLinkFinal::linkMessageProcedure(static_cast<ftLinkFinalMessage*>(eventArgs), moduleAccesser, sender, unk4);
+        break;
+    case 0x3e:
+        if (!moduleAccesser->getWorkManageModule().isFlag(0x12000018)) {
+            touchItem(static_cast<soLinkTouchItemEventArgs*>(eventArgs));
+        }
+        break;
+    case 0x3f:
+        moduleAccesser->getControllerModule().setRumble(0xf, 0, false, -1);
+        break;
+    case 0x26: {
+        ftLinkEventThrow* event = static_cast<ftLinkEventThrow*>(eventArgs);
+        if (event->m_motionKind == -1) {
+            moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
+        } else {
+            moduleAccesser->getWorkManageModule().setInt(event->m_motionKind, 0x20000000);
+            answerThrow(this, event);
+        }
+        break;
+    }
+    case 0x44d:
+        moduleAccesser->getStatusModule().changeStatusRequest(0xef, moduleAccesser);
+        break;
+    case 0x44e:
+        moduleAccesser->getCollisionHitModule().setWhole(0, 0);
+        moduleAccesser->getWorkManageModule().onFlag(0x22000010);
+        break;
+    case 0x28: {
+        ftLinkEventStatus* event = static_cast<ftLinkEventStatus*>(eventArgs);
+        if (event->m_statusKind == 0xf7) {
+            moduleAccesser->getLinkModule().link(4, event->m_taskId);
+            moduleAccesser->getLinkModule().setAttribute(4, static_cast<soLinkConnection::Attribute>(0), true);
+            moduleAccesser->getStatusModule().changeStatusRequest(event->m_statusKind, moduleAccesser);
+        } else if (moduleAccesser->getStatusModule().getStatusKind() == 0xf7 ||
+                   moduleAccesser->getStatusModule().getStatusKind() == 0xf8) {
+            moduleAccesser->getWorkManageModule().setInt(event->m_value, 0x20000001);
+            moduleAccesser->getStatusModule().changeStatusRequest(event->m_statusKind, moduleAccesser);
+        }
+        break;
+    }
+    case 0x2a:
+        if (moduleAccesser->getStatusModule().getStatusKind() == 0xf9) {
+            moduleAccesser->getDamageModule().setNoReactionModeStatus(0, -1.0f, -1.0f);
+            moduleAccesser->getWorkManageModule().onFlag(0x22000010);
+        }
+        break;
+    case 0x2b:
+        if (moduleAccesser->getSituationModule().getKind() == 0) {
+            moduleAccesser->getStatusModule().changeStatusRequest(0, moduleAccesser);
+        } else {
+            moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
+        }
+        break;
+    case 0x836: {
+        ftLinkEventVector* event = static_cast<ftLinkEventVector*>(eventArgs);
+        if (moduleAccesser->getGroundModule().isStCliff(0)) {
+            event->m_value = moduleAccesser->getGroundModule().getCliffPos(0);
+            float lr = moduleAccesser->getPostureModule().getLr();
+            event->_0x4 = true;
+            event->m_value.m_x -= lr;
+        } else if (moduleAccesser->getStatusModule().getStatusKind() == 0x80) {
+            event->m_value.m_x = moduleAccesser->getWorkManageModule().getFloat(0x21000005);
+            event->m_value.m_y = moduleAccesser->getWorkManageModule().getFloat(0x21000006);
+            event->m_value.m_z = 0.0f;
+            event->m_value.m_x -= moduleAccesser->getPostureModule().getLr();
+        }
+        break;
+    }
+    case 0x44f: {
+        ftCaptainFinalLinkEvent* event = static_cast<ftCaptainFinalLinkEvent*>(eventArgs);
+        switch (event->m_kind) {
+        case 8: {
+            int index = event->m_value;
+            event->m_value = g_ftCommonDataAccesser.getParamEtc(m_kind)->m_hitTargets->m_data[index];
+            break;
+        }
+        case 9: {
+            setMetal(false, -1.0f, -1);
+            setFlower(false, 0.0f, 0.0f, false, false);
+            setCurry(false, -1);
+            setHammer(false, 0);
+            setSuperStar(false, -1, false);
+            if (unk138_7 == true) {
+                unk138_7 = false;
+                m_moduleAccesser->getCameraModule().zoomOut();
+            }
+            setSlow(false, 1, 0, false);
+            soModuleAccesser* slowAccesser = m_moduleAccesser;
+            if (slowAccesser->getWorkManageModule().isFlag(0x12000028) == true) {
+                slowAccesser->getEffectModule().removeScreen(8);
+                slowAccesser->getEffectModule().reqScreen(9);
+                slowAccesser->getWorkManageModule().offFlag(0x12000028);
+                slowAccesser->getSlowModule().clearWhole();
+            }
+            break;
+        }
+        default:
+            ftStatusUniqProcessCaptainFinalTarget::linkMessageProcedure(eventArgs, moduleAccesser, sender, unk4);
+            break;
+        }
+        break;
+    }
+    case 0x450:
+        ftStatusUniqProcessCaptainFinalOther::linkMessageProcedure(eventArgs, moduleAccesser, sender, unk4);
+        break;
+    case 0x2c: {
+        ftLinkEventFinalCall* event = static_cast<ftLinkEventFinalCall*>(eventArgs);
+        moduleAccesser->getLinkModule().link(4, event->m_taskId);
+        moduleAccesser->getLinkModule().link(5, event->m_otherTaskId);
+        moduleAccesser->getStatusModule().changeStatusRequest(0x100, moduleAccesser);
+        break;
+    }
+    case 0x2d:
+        moduleAccesser->getDamageModule().addDamage(static_cast<ftLinkEventFinalAttack*>(eventArgs)->m_damage, 0);
+        break;
+    case 0x32:
+        if (m_moduleAccesser->getSituationModule().getKind() == 0) {
+            moduleAccesser->getStatusModule().changeStatusRequest(0, moduleAccesser);
+        } else {
+            moduleAccesser->getStatusModule().changeStatusRequest(0xe, moduleAccesser);
+        }
+        break;
+    case 0x34: {
+        BaseItem* item = static_cast<BaseItem*>(sender);
+        float speed = item->getParamFloat(0x2487);
+        float angle = item->getParamFloat(0x2488);
+        float scale = item->getParamFloat(8);
+        moduleAccesser->getWorkManageModule().setFloat(speed * scale, 0x21000004);
+        moduleAccesser->getWorkManageModule().setFloat(angle, 0x21000005);
+        captureModule(moduleAccesser).setSendCutEvent(false);
+        moduleAccesser->getStatusModule().changeStatusRequest(0x103, moduleAccesser);
+        break;
+    }
+    case 0x35: {
+        ftLinkEventVector* event = static_cast<ftLinkEventVector*>(eventArgs);
+        moduleAccesser->getControllerModule().startClatter(event->m_value.m_x, event->m_value.m_y, event->m_value.m_z, 0, -1, 0,
+            false);
+        break;
+    }
+    case 0x451:
+        moduleAccesser->getWorkManageModule().offFlag(0x12000001);
+        break;
+    case 2:
+        if ((m_moduleAccesser->getStatusModule().getStatusKind() == 0xd1 ||
+             m_moduleAccesser->getStatusModule().getStatusKind() == 0xd2 ||
+             m_moduleAccesser->getStatusModule().getStatusKind() == 0xd0) && unk4 == 0) {
+            u32 senderTaskId = sender->m_taskId;
+            if (senderTaskId == captureModule(m_moduleAccesser).getCatchTaskId()) {
+                toDead(static_cast<ftLinkDeadEventArgs*>(eventArgs)->m_deadReason);
+            }
+        }
+        break;
+    case 0x13:
+        if (m_moduleAccesser->getStatusModule().getStatusKind() == 0xd1) {
+            moduleAccesser->getStatusModule().changeStatusRequest(0xd2, moduleAccesser);
+        }
+        break;
+    default:
+        break;
+    }
+    StageObject::notifyEventLink(eventArgs, moduleAccesser, sender, unk4);
 }
 
 // Called once after the attack collisions of a frame. Starts the turn after a hit on a blocking shield, applies the
