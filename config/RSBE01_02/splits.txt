@@ -3568,6 +3568,7 @@ havok/hkPoweredChainSolverUtil.cpp:
 	extab       start:0x80006608 end:0x80006678
 	extabindex  start:0x8000991C end:0x800099C4
 	.text       start:0x80290594 end:0x80293CBC
+	.sdata2     start:0x805A3E00 end:0x805A3E10
 
 havok/hkSimpleContactConstraintInfo.cpp:
 	extab       start:0x80006678 end:0x800066A8
