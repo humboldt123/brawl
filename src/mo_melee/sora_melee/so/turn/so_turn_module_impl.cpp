@@ -118,10 +118,8 @@ void soTurnModuleImpl::update(bool active) {
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_69EBC {
-extern "C" void fn_27_69EBC(void) {}
-}
+// The observer's default turn callback (its vtable slot in fighter.o names this copy).
+void soTurnEventObserver::notifyEventTurn(float, float, soModuleAccesser*) { }
 
 bool soTurnModuleImpl::isObserv(char group) {
     return group == 0x20;

@@ -30,6 +30,10 @@ public:
     // so_capture_event_presenter.h).
     virtual void notifyEventCollisionAbsorber(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float, soModuleAccesser* moduleAccesser) = 0;
     virtual bool notifyEventCollisionAbsorberCheck() { return false; }
+#elif defined(SO_COLLISION_SHIELD_HANDLERS_PURE)
+    // Opt-in per unit (the Fighter): its observer vtable has a null slot for the handler and names the sora_melee check.
+    virtual void notifyEventCollisionAbsorber(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float, soModuleAccesser* moduleAccesser) = 0;
+    virtual bool notifyEventCollisionAbsorberCheck();
 #else
     virtual void notifyEventCollisionAbsorber(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float, soModuleAccesser* moduleAccesser);
     virtual bool notifyEventCollisionAbsorberCheck();

@@ -6,8 +6,74 @@
 #define SO_CATCH_MODULE_CLING_SLOTS // the catch module's slots after catchCut (notifyEventLink calls setSendCutEvent)
 #define SO_EVENT_OBSERVER_MANAGE_S16 // BYTES: postInitialize keeps each event manage ID as the s16 the module returned
 #define SO_ABNORMAL_MODULE_SONULL_BASE // BYTES: the abnormal module's virtual calls go through the table at +8
+#define SO_EVENT_OBSERVER_CTOR_DTOR_OUT_OF_CLASS // BYTES, link order: the observer templates' destructor and addObserver come after the unit's own functions
+#define SO_EVENT_OBSERVER_ADD_OUT_OF_CLASS
+#define SO_EVENT_OBSERVER_PRIVATE_OUT_OF_CLASS
+// BYTES, .data: the unit holds weak copies of the tables of the status, search, shield, hit, attack and situation observers,
+// so those classes have no out-of-line virtual function here.
+#define SO_EVENT_OBSERVER_ALL_INLINE
+#define SO_COLLISION_SEARCH_OBSERVER_ALL_INLINE
+#define SO_COLLISION_SHIELD_OBSERVER_ALL_INLINE
+#define SO_SITUATION_OBSERVER_ALL_INLINE
+#define SO_COLLISION_SHIELD_HANDLERS_PURE // BYTES, .data: the reflector and absorber observer tables have empty handler slots
 #define MT_VEC3F_SUB_FRESH_REGS // BYTES: the distance walked in processDamageFlySe
+// BYTES, link order: type information comes out in reverse class-definition order, so these follow the original .data backwards.
+#include <gf/gf_task.h>
+#include <so/so_null.h>
+#include <so/anim/so_anim_cmd_event_presenter.h>
+#include <so/link/so_link_event_presenter.h>
+class Input;
+#define GR_UNIT_CLASS_FIRST
+#include <so/stageobject.h>
+#undef GR_UNIT_CLASS_FIRST
+#include <so/anim/so_anim_cmd_event_observer_private.h>
+#include <so/damage/so_damage_event_presenter.h>
+#define FT_OUTSIDE_EVENT_PRESENTER_BEFORE_ENTRY
+#include <ft/ft_outside_event_presenter.h>
+#include <ft/ft_outside_event_presenter_ctor.h>
+#include <ft/ft_entry.h>
+#include <so/situation/so_situation_event_presenter.h>
+#include <so/capture/so_capture_event_presenter.h>
+#include <so/collision/so_collision_attack_event_presenter.h>
+#include <so/collision/so_collision_hit_event_presenter.h>
+#include <so/collision/so_collision_shield_event_presenter_shield.h>
+#include <so/collision/so_collision_shield_event_presenter_reflector.h>
+#include <so/collision/so_collision_shield_event_presenter_absorber.h>
+#include <so/collision/so_collision_search_event_presenter.h>
+#include <so/status/so_status_event_presenter.h>
+#include <so/item/so_item_manage_event_presenter.h>
+#include <so/motion/so_motion_event_presenter.h>
+#include <so/so_enable.h>
+#include <so/turn/so_turn_event_presenter.h>
+#define SO_ACC_FWD
 #include <ft/fighter.h>
+#undef SO_ACC_FWD
+// BYTES, .data: the type records of the event unit wrappers that the observers' registration casts to are the last
+// records of the unit, in the reverse of the order in which the wrapper classes were completed. The original completed
+// them in the order of the event units of a stage object's event manager (the entry's own unit last), not in the order
+// the observers register in postInitialize, so each is completed here by taking its size.
+static_assert(sizeof(soEventUnitWrapper<soStatusEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soDamageEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soLinkEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soSituationEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soCollisionHitEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soCollisionAttackEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soCollisionShieldEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soCollisionReflectorEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soCollisionSearchEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soCaptureEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soCollisionAbsorberEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soItemManageEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soMotionEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<soTurnEventObserver>) != 0, "Class is wrong size!");
+static_assert(sizeof(soEventUnitWrapper<ftEntryEventObserver>) != 0, "Class is wrong size!");
+#include <so/so_suspend.h>
+#include <so/kinetic/so_kinetic_energy.h>
+#include <so/so_kinetic_energy_normal.h>
+#include <so/kinetic/so_kinetic_energy_ground_movement.h>
+#include <ft/ft_kinetic_energy.h>
+#include <so/so_module_accesser.h>
+#include <ft/ft_value_accesser.h>
 #include <ft/ft_common_data_accesser.h>
 #include <ft/ft_manager.h>
 #include <ft/ft_change_succeed_work.h>
@@ -508,10 +574,6 @@ inline bool mtIsZero(float value) {
     return result;
 }
 
-template class soEventObserver<soTurnEventObserver>;
-template class soEventObserver<soMotionEventObserver>;
-template class soEventObserver<soItemManageEventObserver>;
-template class soEventObserver<ftEntryEventObserver>;
 
 // HYPOTHESIS: common effect indices for the collision-hit statuses; negative means no effect.
 

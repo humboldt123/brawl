@@ -20,7 +20,7 @@ public:
     soCollisionShieldEventObserver(short, s8);
 #endif
 
-#ifdef FT_MODULE_BUILDER
+#if defined(FT_MODULE_BUILDER) || defined(SO_COLLISION_SHIELD_OBSERVER_ALL_INLINE) // the second: opt-in (fighter.cpp), the class has no out-of-line virtual, so the unit gets a weak copy of its table
     virtual void addObserver(short param1, s8 param2) { addObserverSub(param1, this, param2); } // BYTES: the owning unit's weak copy; the #else units call the sora_melee instance
 #else
     virtual void addObserver(short param1, s8 param2);
@@ -29,6 +29,9 @@ public:
 #if defined(SO_OBSERVER_INTERFACES_NATIVE)
     virtual void notifyEventCollisionShield(soCollisionAttackModule* attackModule, float power, const soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser) = 0;
     virtual void notifyEventCollisionShieldSearch(soCollisionSearchModule* searchModule, const soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser) = 0;
+#elif defined(SO_COLLISION_SHIELD_OBSERVER_ALL_INLINE)
+    virtual void notifyEventCollisionShield(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser) = 0;
+    virtual void notifyEventCollisionShieldSearch(soCollisionSearchModule* searchModule, soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser) = 0;
 #elif defined(SO_EFFECT_NATIVE_PARAMS)
     // Opt-in: see so/effect/so_effect_module_impl.h.
     virtual void notifyEventCollisionShield(soCollisionAttackModule* attackModule, float power, const soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser);
@@ -37,7 +40,11 @@ public:
     virtual void notifyEventCollisionShield(soCollisionAttackModule* attackModule, float power, soCollisionLog* collisionLog, int groupIndex, float posX, float posY, soModuleAccesser* moduleAccesser);
     virtual void notifyEventCollisionShieldSearch(soCollisionSearchModule* searchModule, soCollisionLog* collisionLog, u32 groupIndex, soModuleAccesser* moduleAccesser);
 #endif
+#ifdef SO_COLLISION_SHIELD_OBSERVER_ALL_INLINE
+    virtual bool notifyEventCollisionShieldCheck() { return false; }
+#else
     virtual bool notifyEventCollisionShieldCheck();
+#endif
 };
 static_assert(sizeof(soCollisionShieldEventObserver) == 12, "Class is wrong size!");
 

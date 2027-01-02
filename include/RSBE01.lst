@@ -36,6 +36,7 @@ CC008000:WGPIPE
 // Modding
 27,5,73648:g_commonSndGroupOverrideName
 27,5,736B0:g_commonSndGroupHeapLevels
+27,1,69EBC:notifyEventTurn__19soTurnEventObserverFffP16soModuleAccesser
 27,1,13F1D8:__sinit_\fighter_cpp
 27,1,224AF4:getItemPac__5StageFPP9gfArchivePP9gfArchive6itKindiPP9gfArchivePP21itCustomizerInterface
 27,1,224B08:getDestroyBossParamCommon__5StageFUlii
@@ -19549,7 +19550,7 @@ CC008000:WGPIPE
 27,1,661C8:initInfo__19soCaptureModuleImplFv
 27,1,661D4:isCapture__19soCaptureModuleImplFv
 27,1,66284:getCatchTaskId__19soCaptureModuleImplFv
-27,1,6636C:capture__19soCaptureModuleImplFiii
+27,1,6636C:capture__19soCaptureModuleImplFiiUi
 27,1,665FC:getNodeOffset__19soCaptureModuleImplFb
 27,1,666AC:getCatchPosY__19soCaptureModuleImplFv
 27,1,666FC:captureCut__19soCaptureModuleImplFbb
@@ -20873,7 +20874,7 @@ CC008000:WGPIPE
 27,1,7DA34:captureCut__19soCaptureModuleNullFbb
 27,1,7DA38:getCatchPosY__19soCaptureModuleNullFv
 27,1,7DA44:getNodeOffset__19soCaptureModuleNullFb
-27,1,7DA68:capture__19soCaptureModuleNullFiii
+27,1,7DA68:capture__19soCaptureModuleNullFiiUi
 27,1,7DA70:getCatchTaskId__19soCaptureModuleNullFv
 27,1,7DA78:isCapture__19soCaptureModuleNullFv
 27,1,7DA80:initInfo__19soCaptureModuleNullFv

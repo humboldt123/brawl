@@ -1692,10 +1692,10 @@ public:
 #else
     virtual void disappear(bool);
 #endif
-    virtual bool isEnableCancel();
-    virtual void* getCancelModule();
-    virtual void* getStatusGimmickUniqProcessPool();
-    virtual void* getVirtualNodeMatrixPool();
+    virtual bool isEnableCancel() = 0;
+    virtual void* getCancelModule() = 0;
+    virtual void* getStatusGimmickUniqProcessPool() = 0;
+    virtual void* getVirtualNodeMatrixPool() = 0;
 
     void start(Vec3f* pos, float lr, float damage, int, bool);
     void restart(Vec3f* pos, float lr, float damage, int isAdventureMain); // HYPOTHESIS: the last argument (ftEntry::restart)

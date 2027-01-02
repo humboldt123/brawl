@@ -7,7 +7,11 @@
 // The constructor is defined in ft/ft_manager.h, once ftOutsideEventObserver is complete.
 
 #include <StaticAssert.h>
+#ifdef FT_OUTSIDE_EVENT_PRESENTER_BEFORE_ENTRY // opt-in: the unit defines the presenter before ftEntryEventObserver (type information order)
+#include <ft/ft_kind.h>
+#else
 #include <ft/ft_entry.h>
+#endif
 #include <it/it_create.h>
 #include <so/event/so_event_presenter.h>
 #include <so/ground/so_ground_util.h>
