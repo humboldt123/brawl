@@ -26,7 +26,8 @@ public:
 #endif
     virtual ~soCollisionHitModule();
     virtual void activate(float, float, float, u32 collisionIndex, u32 collisionHitGroupIndex) SO_INTERFACE_PURE;
-    virtual void activate(int taskId, float, float, float, u32 collisionIndex) SO_INTERFACE_PURE;
+    // The situation comes before the facing direction: Fighter::onStart evaluates the facing direction first.
+    virtual void activate(int taskId, float posX, float scale, u32 situationKind, float lr) SO_INTERFACE_PURE;
     virtual void reset(float, float, u32 collisionIndex, float, u32 collisionHitGroupIndex) SO_INTERFACE_PURE;
     virtual void deactivate() SO_INTERFACE_PURE;
     virtual void begin() SO_INTERFACE_PURE;
@@ -109,7 +110,7 @@ public:
 
     virtual ~soCollisionHitModuleImpl();
     virtual void activate(float, float, float, u32 collisionIndex, u32 collisionHitGroupIndex);
-    virtual void activate(int taskId, float, float, float, u32 collisionIndex);
+    virtual void activate(int taskId, float posX, float scale, u32 situationKind, float lr);
     virtual void reset(float, float, u32 collisionIndex, float, u32 collisionHitGroupIndex);
     virtual void deactivate();
     virtual void begin();

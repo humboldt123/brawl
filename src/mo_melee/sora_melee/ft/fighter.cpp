@@ -1105,14 +1105,9 @@ void Fighter::onStart(int kind) {
     moduleAccesser->getCameraModule().setDamage(static_cast<u16>(moduleAccesser->getDamageModule().getDamage(0)), 0);
     moduleAccesser->getSituationModule().setKind(Situation_Outfield, false);
     moduleAccesser->getGroundModule().setCorrect(static_cast<soGroundShapeImpl::CorrectKind>(0), 0);
-    // MATCH-ONLY: the named references and the comma forms pick the registers.
-    u32 taskId = (0, m_taskId);
-    const soModuleEnumeration* enumeration = moduleAccesser->m_enumerationStart;
-    soPostureModule& postureModule = *enumeration->m_postureModule;
-    soSituationModule& situationModule = *enumeration->m_situationModule;
-    soCollisionHitModule& collisionHitModule = *(0, enumeration->m_collisionHitModule);
-    float lr = postureModule.getLr();
-    collisionHitModule.activate(static_cast<int>(taskId), postureModule.getPos().m_x, postureModule.getScale(), lr, situationModule.getKind());
+    moduleAccesser->getCollisionHitModule().activate(static_cast<int>(getTaskId()), moduleAccesser->getPostureModule().getPos().m_x,
+        moduleAccesser->getPostureModule().getScale(), moduleAccesser->getSituationModule().getKind(),
+        moduleAccesser->getPostureModule().getLr());
     moduleAccesser->getVisibilityModule().activate();
     moduleAccesser->getVisibilityModule().setStatusDefault(0, -1, true);
     moduleAccesser->getAnimCmdModule().resetInterpreter3(0xa, 0, moduleAccesser);

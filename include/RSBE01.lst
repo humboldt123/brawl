@@ -18705,7 +18705,7 @@ CC008000:WGPIPE
 27,1,42E0C:__dt__47soEventPresenter<27soCollisionHitEventObserver>Fv
 27,1,42E4C:__dt__24soCollisionHitModuleImplFv
 27,1,42F88:activate__24soCollisionHitModuleImplFfffUlUl
-27,1,43044:activate__24soCollisionHitModuleImplFifffUl
+27,1,43044:activate__24soCollisionHitModuleImplFiffUlf
 27,1,430F8:reset__24soCollisionHitModuleImplFffUlfUl
 27,1,43184:deactivate__24soCollisionHitModuleImplFv
 27,1,431DC:begin__24soCollisionHitModuleImplFv
@@ -21115,7 +21115,7 @@ CC008000:WGPIPE
 27,1,7E284:deactivate__24soCollisionHitModuleNullFv
 27,1,7E288:reset__24soCollisionHitModuleNullFffUlfUl
 27,1,7E28C:activate__24soCollisionHitModuleNullFfffUlUl
-27,1,7E290:activate__24soCollisionHitModuleNullFifffUl
+27,1,7E290:activate__24soCollisionHitModuleNullFiffUlf
 27,1,7E294:__dt__24soCollisionHitModuleNullFv
 27,1,7E2D4:renderDebug__27soCollisionAttackModuleNullFv
 27,1,7E2D8:setRestrict__27soCollisionAttackModuleNullFb
