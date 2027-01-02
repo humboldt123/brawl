@@ -1969,15 +1969,15 @@ void Fighter::eatItem(soLinkTouchItemEventArgs* args) {
     }
 }
 
-bool Fighter::notifyHaveItemPreCheck(BaseItem* item, bool* result) {
-    if (*reinterpret_cast<int*>(result) == 2) {
+bool Fighter::notifyHaveItemPreCheck(BaseItem* item, int* haveIndex) {
+    if (*haveIndex == 2) {
         if ((item->getParam(itValueAccesser::Work_Param_Int_Trait) & itParam::TRAIT_MASK_QUICK) == 0) {
-            *reinterpret_cast<int*>(result) = 0;
+            *haveIndex = 0;
         }
     }
     switch (item->soGetSubKind()) {
     case Item_WarpStar:
-        *reinterpret_cast<int*>(result) = 1;
+        *haveIndex = 1;
         break;
     }
     return true;
@@ -2869,11 +2869,11 @@ void Fighter::startScaling(ScalingKind kind, ScalingType type) {
     }
 }
 
-void Fighter::notifyThrowItem(BaseItem* item, u32 nodeIndex, int* outUnk) {
+void Fighter::notifyThrowItem(BaseItem* item, u32 nodeIndex, bool* isDrop) {
     soModuleAccesser* moduleAccesser = m_moduleAccesser;
     if (moduleAccesser->getMotionModule().getKind() == 0xfe) {
         if (item->soGetSubKind() == 0x48) {
-            *reinterpret_cast<bool*>(outUnk) = true;
+            *isDrop = true;
             return;
         }
         moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x1fae), false, false, 0);
@@ -3785,7 +3785,7 @@ void Fighter::changeSucceedCore(const void* changeSucceedWork, int statusKind) {
             moduleAccesser->getPostureModule().initPos(&work->getDummyFighterPos());
             moduleAccesser->getPostureModule().setLr(work->getDummyFighterLr());
         } else {
-            moduleAccesser->getPostureModule().initPos(reinterpret_cast<Vec3f*>(&work->unk0));
+            moduleAccesser->getPostureModule().initPos(&work->m_pos);
             moduleAccesser->getPostureModule().setLr(work->unkC);
         }
     }
@@ -3853,24 +3853,24 @@ void Fighter::changeSucceedCore(const void* changeSucceedWork, int statusKind) {
         } else if (situation == Situation_Air) {
             {
                 soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(4);
-                energy->resetEnergy(2, reinterpret_cast<Vec2f&>(work->unk1C), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+                energy->resetEnergy(2, work->m_otherSpeed, Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
                 energy->enable();
             }
             {
                 soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(1);
-                float speedY = work->unk18;
+                float speedY = work->m_speed.m_y;
                 energy->resetEnergy(0, Vec2f(0.0f, speedY), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
                 energy->enable();
             }
             {
                 soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(2);
-                float speedX = work->unk14;
+                float speedX = work->m_speed.m_x;
                 energy->resetEnergy(0, Vec2f(speedX, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
                 energy->enable();
             }
         } else {
             soKineticEnergy* energy = moduleAccesser->getKineticModule().getEnergy(4);
-            energy->resetEnergy(1, reinterpret_cast<Vec2f&>(work->unk1C), Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
+            energy->resetEnergy(1, work->m_otherSpeed, Vec3f(0.0f, 0.0f, 0.0f), moduleAccesser);
             energy->enable();
         }
     }
@@ -4980,10 +4980,10 @@ void Fighter::setupChangeSucceedWork(void* changeSucceedWork) {
     ftChangeSucceedWork* work = static_cast<ftChangeSucceedWork*>(changeSucceedWork);
     u32 option = getChangeSucceedOption();
     work->unkC = moduleAccesser->getPostureModule().getLr();
-    *reinterpret_cast<Vec3f*>(&work->unk0) = moduleAccesser->getPostureModule().getPos();
+    work->m_pos = moduleAccesser->getPostureModule().getPos();
     work->unk10 = moduleAccesser->getSituationModule().getKind();
-    reinterpret_cast<Vec2f&>(work->unk14) = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(1));
-    reinterpret_cast<Vec2f&>(work->unk1C) = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(2));
+    work->m_speed = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(1));
+    work->m_otherSpeed = moduleAccesser->getKineticModule().getSumSpeed(soKineticEnergy::AttributeFlag(2));
     work->unk4C = moduleAccesser->getWorkManageModule().getInt(0x10000001);
     work->unk50 = moduleAccesser->getWorkManageModule().getInt(0x10000003);
     work->unk54 = moduleAccesser->getWorkManageModule().getInt(0x10000005);

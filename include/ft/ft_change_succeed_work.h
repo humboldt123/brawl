@@ -26,15 +26,11 @@ struct wnDummyFighterKineticSettingData {
 
 class ftChangeSucceedWork {
 public:
-    float unk0;
-    float unk4;
-    float unk8;
+    Vec3f m_pos;        // 0x0: the fighter's position when it changed
     float unkC;
     u8 unk10;
-    float unk14;
-    float unk18;
-    float unk1C;
-    float unk20;
+    Vec2f m_speed;      // 0x14: the summed speed of the energies with attribute 1
+    Vec2f m_otherSpeed; // 0x1C: the summed speed of the energies with attribute 2
     soDamageAttackerInfo m_attackerInfo;
     int unk4C;
     int unk50;

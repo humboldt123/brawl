@@ -1650,11 +1650,11 @@ public:
     virtual void setVisibility(int);
 #endif
     virtual void notifyEventTurn(float, float, soModuleAccesser* moduleAccesser);
-    virtual bool notifyHaveItemPreCheck(BaseItem* item, bool*);
+    virtual bool notifyHaveItemPreCheck(BaseItem* item, int* haveIndex);
     virtual void notifyHaveItem(itParam::SizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool);
     virtual void notifyAttachItem(BaseItem* item, u32 nodeIndex, u32 attachNodeIndex, bool, bool);
     virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved);
-    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, int*);
+    virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, bool* isDrop);
     virtual void notifyDropItem(BaseItem*);
     virtual void notifyShootBulletItem(BaseItem* item);
     virtual void notifyEjectItem(BaseItem* item, u32 index, bool);

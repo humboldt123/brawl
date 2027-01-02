@@ -548,11 +548,11 @@ create__27ftClassInfoImpl<15,6ftPopo>CFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25Hea
 @208@notifyEjectItem__7FighterFP8BaseItemUlb = .text:0x00012F58; // type:function size:0x8
 @208@notifyShootBulletItem__7FighterFP8BaseItem = .text:0x00012F60; // type:function size:0x8
 @208@notifyDropItem__7FighterFP8BaseItem = .text:0x00012F68; // type:function size:0x8
-@208@notifyThrowItem__7FighterFP8BaseItemUlPi = .text:0x00012F70; // type:function size:0x8
+@208@notifyThrowItem__7FighterFP8BaseItemUlPb = .text:0x00012F70; // type:function size:0x8
 @208@notifyUseItem__6ftPopoFP8BaseItemUlPb = .text:0x00012F78; // type:function size:0x8
 @208@notifyAttachItem__7FighterFP8BaseItemUlUlbb = .text:0x00012F80; // type:function size:0x8
 @208@notifyHaveItem__7FighterFQ27itParam8SizeKindP8BaseItemUlUlb = .text:0x00012F88; // type:function size:0x8
-@208@notifyHaveItemPreCheck__7FighterFP8BaseItemPb = .text:0x00012F90; // type:function size:0x8
+@208@notifyHaveItemPreCheck__7FighterFP8BaseItemPi = .text:0x00012F90; // type:function size:0x8
 @220@notifyEventChangeMotion__6ftPopoFiiPvP16soModuleAccesser = .text:0x00012F98; // type:function size:0x8
 @232@notifyEventAddDamage__7FighterFP8soDamageP16soModuleAccesser = .text:0x00012FA0; // type:function size:0x8
 @232@notifyEventOnDamage__7FighterFP8soDamagebP16soModuleAccesser = .text:0x00012FA8; // type:function size:0x8
