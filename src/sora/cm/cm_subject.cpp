@@ -33,7 +33,7 @@ cmSubject* cmSubjectList::getSubjectByPlayerNo(u32 playerNo) {
     return found;
 }
 
-// BYTES: an unreferenced 0.5 lies between the constants of update and of the constructor.
+// BYTES: a named 0.5 between the constants of update and of the constructor; cmDemoController::update reads it.
 extern const float lbl_805A1E34 = 0.5f;
 
 // Resets the subject to a range of one unit around the origin; flag 1 puts it into the list.

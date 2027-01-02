@@ -19,6 +19,8 @@
 
 extern nw4r::ut::LinkList<cmSubject, 0> lbl_8049DEDC;
 extern "C" cmQuake* fn_8009D2DC();
+// Defined in cm_subject.cpp; followSubject reads its approach rate from there.
+extern const float lbl_805A1E34;
 
 // HYPOTHESIS: the range used without a subject is one writable table: the original has it once at .data 0x0 (-10, 10, 10, -10), read by
 // setTargetType and update.
@@ -299,7 +301,7 @@ static inline Rect2D getSubjectRange(cmSubject* subject) {
 static inline void followSubject(cmDemoController* demo, cmSubject* subject, float deltaFrame) {
     if (subject != NULL) {
         Rect2D range = getSubjectRange(subject);
-        float step = 0.5f * deltaFrame;
+        float step = lbl_805A1E34 * deltaFrame;
         approachRange(&demo->m_framedRange, range, step);
         if (subject->m_isLoupeTarget) {
             Vec3f pos;
@@ -317,6 +319,8 @@ void cmDemoController::calcCameraPos(Vec3f* eye, Vec3f* at, const Rect2D* screen
     Vec2f maxPos = *offset + Vec2f(range->m_right, range->m_up);
     Vec2f minPos = *offset + Vec2f(range->m_left, range->m_down);
     Vec2f halfSize = Vec2f(screen->m_right - screen->m_left, screen->m_up - screen->m_down) * 0.5f;
+    // Never read: the original declares it (cm_controller_adventure keeps the same local), which pools FLT_MIN here.
+    float minDistance = 1.17549435e-38f;
     Vec2f center = Vec2f(screen->m_left + screen->m_right, screen->m_up + screen->m_down) * 0.25f;
     float tanUp = tan(0.5f * fov + rotation->m_x);
     float tanDown = tan(0.5f * fov - rotation->m_x);
@@ -352,6 +356,28 @@ void cmDemoController::calcCameraPos(Vec3f* eye, Vec3f* at, const Rect2D* screen
     eye->m_x = at->m_x + shiftX;
     eye->m_y = at->m_y - shiftY;
     eye->m_z = at->m_z + distance;
+}
+
+static inline Vec2f cmQuakeShake(cmQuake* quake) {
+    Vec2f shake(quake->unk0 * quake->unk8, quake->unk4 * quake->unk8);
+    return shake;
+}
+
+static inline Vec2f cmQuakeScaled(const Vec2f& v) {
+    Vec2f out = v;
+    return out;
+}
+
+Vec3f cmDemoController::calcQuakeOffset(float fov, float widthScale, float distance, float strength) {
+    cmQuake* quake = fn_8009D2DC();
+    if ((static_cast<s32>(quake->unk10) >> 24) == 0) {
+        return Vec3f(0.0f, 0.0f, 0.0f);
+    }
+    Vec2f shake = cmQuakeShake(quake);
+    float t = distance * (float)tan(0.5f * fov);
+    float unitX = t / 320.0f * widthScale;
+    float unitY = t / 240.0f;
+    return Vec3f(strength * (shake.m_x * unitX), strength * (shake.m_y * unitY), 0.0f);
 }
 
 void cmDemoController::setSingleResultParam(int playerNo, int targetPlayerNo, float frames, float rotX, float rotY, float zoom) {
@@ -412,7 +438,6 @@ void cmDemoController::updateResult(float frame, float frames, float deltaFrame)
         currentEye = camera->m_centerPos;
         Vec3f currentAt;
         currentAt = camera->m_targetPos;
-        // MATCH-ONLY: the current value is read into a local.
         float currentFov = camera->unkD0;
         fov = currentFov + rate * (fov - currentFov);
         at = currentAt + (at - currentAt) * rate;
@@ -492,7 +517,6 @@ void cmDemoController::update(float deltaFrame) {
         Vec3f eye;
         Vec3f at;
         calcCameraPos(&eye, &at, &m_screenRange, &m_framedPosition, &m_framedRange, &m_rotation, fov, aspect);
-        // MATCH-ONLY: both rates and the current value are locals, in this order.
         float fovRate = 0.1f * deltaFrame;
         float currentFov = camera->unkD0;
         float rate = 0.15f * deltaFrame;
@@ -535,26 +559,4 @@ void cmDemoController::update(float deltaFrame) {
 
 bool cmDemoController::isForceCamControl3D() {
     return m_targetType == 9;
-}
-
-static inline Vec2f cmQuakeShake(cmQuake* quake) {
-    Vec2f shake(quake->unk0 * quake->unk8, quake->unk4 * quake->unk8);
-    return shake;
-}
-
-static inline Vec2f cmQuakeScaled(const Vec2f& v) {
-    Vec2f out = v;
-    return out;
-}
-
-Vec3f cmDemoController::calcQuakeOffset(float fov, float widthScale, float distance, float strength) {
-    cmQuake* quake = fn_8009D2DC();
-    if ((static_cast<s32>(quake->unk10) >> 24) == 0) {
-        return Vec3f(0.0f, 0.0f, 0.0f);
-    }
-    Vec2f shake = cmQuakeShake(quake);
-    float t = distance * (float)tan(0.5f * fov);
-    float unitX = t / 320.0f * widthScale;
-    float unitY = t / 240.0f;
-    return Vec3f(strength * (shake.m_x * unitX), strength * (shake.m_y * unitY), 0.0f);
 }
