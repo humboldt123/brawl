@@ -1,9 +1,7 @@
-// MATCH-ONLY: reuse the native vector-add register form used by the bike utilities.
-#define MT_VEC3F_BIKE_UTILITY_OPERATORS
-#define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST
-#define MT_VEC3F_SCALE_FRESH_REGS 2
-#define MT_VEC3F_ADD_RHS_RESULT_XY_FIRST
-#define MT_VEC3F_MUL_INLINE
+// BYTES: register order of the inline paired-single Vec3f helpers in this unit (see mt_vector.h).
+#define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST // update, update_core2, search, search_gimmic, predict_core
+#define MT_VEC3F_SCALE_FRESH_REGS 2 // predict_core
+#define MT_VEC3F_ADD_RHS_RESULT_XY_FIRST // predict_core
 #include <ai/ai_weapon.h>
 #include <ai/ai_mgr.h>
 #include <ai/ai_param.h>
@@ -29,8 +27,7 @@
 #include <mt/mt_common.h>
 
 namespace aiweapon {
-// MATCH-ONLY: the prediction core calls the scalar solver out of line.
-int calc_acc(float*, float*, float*, float*, float, float, float, float, float) __attribute__((never_inline));
+int calc_acc(float*, float*, float*, float*, float, float, float, float, float);
 }
 
 int aiWeapon::getWnKind() {
