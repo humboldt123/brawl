@@ -3024,7 +3024,6 @@ void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, const 
     }
 }
 
-// TODO: clean up, give variables real names
 bool Fighter::notifyEventAnimCmd(acAnimCmd* acmd, soModuleAccesser* moduleAccesser, s32 unk3) {
     s8 group = acmd->getGroup();
     if (!isObserv(group)) {
@@ -5047,7 +5046,6 @@ void Fighter::setupChangeSucceedWork(void* changeSucceedWork) {
     moduleAccesser->getDamageModule().getAttackerInfo(&work->m_attackerInfo);
 }
 
-// TODO: clean up, give variables real names
 void Fighter::setupGlow() {
     soModuleAccesser* moduleAccesser;
     soGlowModule* glow;
