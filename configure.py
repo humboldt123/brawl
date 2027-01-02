@@ -1535,7 +1535,7 @@ config.libs = [
             Object(Matching, "sora/gr/collision/gr_collision.cpp"),
             Object(Matching, "sora/gr/collision/gr_collision_status.cpp"),
             Object(Matching, "sora/gr/collision/gr_collision_raycheck.cpp"),
-            Object(NonMatching, "sora/gr/gr_collconv.cpp"),
+            Object(Matching, "sora/gr/gr_collconv.cpp"),
             Object(Matching, "sora/nt/nt_shared.cpp", extra_cflags=["-RTTI off"]),
             # BYTES: NtTr has a null RTTI slot in its vtable.
             Object(Matching, "sora/nt/nt_tr.cpp", extra_cflags=["-RTTI off"]),

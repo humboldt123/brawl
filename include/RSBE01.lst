@@ -3512,6 +3512,7 @@ CC008000:WGPIPE
 80138728:getLineData__10grCollConvFv
 80138730:getJointData__10grCollConvFv
 80138738:grCollConvGetColFile__10grCollConvFPc
+80138CB4:grCollConvCollLineLink__10grCollConvFv
 80138ED8:LineCheck__10grCollConvFUsUs
 80138F20:get_Line2_point__10grCollConvFUsPsPs
 80139220:grCollConvCollMakeLine__10grCollConvFv
