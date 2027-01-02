@@ -28202,7 +28202,7 @@ CC008000:WGPIPE
 27,1,13BDCC:notifyEjectAttachItem__7FighterFP8BaseItemUlb
 27,1,13BF9C:healImm__7FighterFbf
 27,1,13C1F0:heal__7FighterFf
-27,1,13C428:notifyVisibilityItem__7FighterFP8BaseItemibUc
+27,1,13C428:notifyVisibilityItem__7FighterFP8BaseItemibb
 27,1,13C43C:setItemHoldAnim__7FighterFP8BaseItemUlb
 27,1,13C530:attachItemHoldAnim__7FighterFiUl
 27,1,13C684:detachItemHoldAnim__7FighterFb

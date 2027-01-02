@@ -1659,7 +1659,7 @@ public:
     virtual void notifyShootBulletItem(BaseItem* item);
     virtual void notifyEjectItem(BaseItem* item, u32 index, bool);
     virtual void notifyEjectAttachItem(BaseItem* item, u32 index, bool);
-    virtual void notifyVisibilityItem(BaseItem* item, int, bool, u8);
+    virtual void notifyVisibilityItem(BaseItem* item, int, bool, bool);
     virtual void notifyEventSetDamage(float);
     virtual void notifyEventChangeAdvUnit();
     virtual void notifyEventBeat();
@@ -1669,7 +1669,7 @@ public:
     virtual void playEatSE();
 #endif
 #ifdef FT_FIGHTER_ONINHALED_BOOL
-    // MATCH-ONLY: the sora_melee body returns true after setting the inhaled flag.
+    // The sora_melee body returns true after setting the inhaled flag.
     virtual bool onInhaled();
 #else
     virtual void onInhaled();

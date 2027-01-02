@@ -1,6 +1,6 @@
 #define FT_FIGHTER_REFLECTOR_DTOR // BYTES: fighter.o holds the out-of-line soCollisionReflectorEventObserver destructor
-#define FT_FIGHTER_ANIMCMD_LONG // MATCH-ONLY: Fighter::notifyEventAnimCmd(long) overrides the StageObject slot
-#define FT_FIGHTER_ONINHALED_BOOL // MATCH-ONLY: Fighter::onInhaled returns true after the flag write
+#define FT_FIGHTER_ANIMCMD_LONG // BYTES: notifyEventAnimCmd takes the s32 of the observer slot it overrides (one slot in the original table)
+#define FT_FIGHTER_ONINHALED_BOOL // BYTES: onInhaled ends with li r3, 1 after the flag write, so it returns bool
 #define FT_FIGHTER_FIELDS
 #define SO_CAPTURE_MODULE_IMPL_FULL // the capture module's full slot list (notifyEventLink calls setSendCutEvent)
 #define SO_CATCH_MODULE_CLING_SLOTS // the catch module's slots after catchCut (notifyEventLink calls setSendCutEvent)
@@ -1932,14 +1932,11 @@ void Fighter::activateControllerLog(bool active) {
     m_moduleAccesser->getControllerModule().setLogActive(active);
 }
 
-void Fighter::notifyVisibilityItem(BaseItem* item, int nodeIndex, bool visible, u8 visibility) {
-    if (visible != true) {
+void Fighter::notifyVisibilityItem(BaseItem* item, int nodeIndex, bool isHoldAnim, bool isVisible) {
+    if (isHoldAnim != true) {
         return;
     }
-    // MATCH-ONLY: the hold-anim flag is the raw visibility byte, not a normalized bool.
-    bool enabled;
-    reinterpret_cast<u8&>(enabled) = visibility;
-    setItemHoldAnim(item, nodeIndex, enabled);
+    setItemHoldAnim(item, nodeIndex, isVisible);
 }
 
 bool Fighter::notifyEventCaptureStatus(soModuleAccesser* moduleAccesser, int taskId, int unk2, int unk3) {
@@ -2951,8 +2948,7 @@ void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, const 
     bool checkCatch = false;
     if (!moduleAccesser->getWorkManageModule().isFlag(0x12000018) &&
         moduleAccesser->getWorkManageModule().isFlag(0x1200002c) == true) {
-        // MATCH-ONLY: the status bits are negated with "!= 1" (xori), here and below; "!" compiles to cntlzw.
-        checkCatch = ftStatusData->unk0_4 != 1;
+        checkCatch = ftStatusData->unk0_4 != true;
     }
     moduleAccesser->getCollisionHitModule().setCheckCatch(checkCatch, 0);
     if (!ftStatusData->unk0_26) {
@@ -2973,7 +2969,7 @@ void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, const 
     if (!ftStatusData->unk4_10) {
         moduleAccesser->getWorkManageModule().setFlag(false, 0x1200001b);
         setCursor(false);
-        bool showName = ftStatusData->unk4_13 != 1;
+        bool showName = ftStatusData->unk4_13 != true;
         moduleAccesser->getWorkManageModule().setFlag(showName, 0x1200001c);
         setNameCursor(showName);
         moduleAccesser->getWorkManageModule().setFloat(0.0f, 0x11000012);
@@ -3020,7 +3016,7 @@ void Fighter::notifyEventChangeStatus(int statusKind, int prevStatusKind, const 
         }
     }
     getSlopeModule(moduleAccesser).setTopAngleUnlimit(ftStatusData->unk4_11);
-    moduleAccesser->getKineticModule().setConsiderGroundFriction(ftStatusData->unk4_14 != 1, soKineticEnergy::AttributeFlag(1));
+    moduleAccesser->getKineticModule().setConsiderGroundFriction(ftStatusData->unk4_14 != true, soKineticEnergy::AttributeFlag(1));
     moduleAccesser->getMotionModule().setShareAnimObjKind(-1);
     bool noScale = statusKind >= 0x111;
     if (ftStatusData->unk4_16) {
@@ -3366,7 +3362,7 @@ void Fighter::dropItemCheck(const soDamage* damage, bool reaction) {
     float angle;
     int taskId;
     int percent;
-    soModelModule* model; // MATCH-ONLY: declared here and read from the member, not through the getter.
+    soModelModule* model;
     soModuleAccesser* moduleAccesser = getModuleAccesser();
     ftOwner* owner = getOwner();
     if (reaction == true) {
@@ -3930,7 +3926,7 @@ void Fighter::changeSucceedCore(const void* changeSucceedWork, int statusKind) {
 
 void Fighter::processDamageFlySe() {
     int statusKind = getModuleAccesser()->getStatusModule().getStatusKind();
-    // MATCH-ONLY: the negated form keeps the four separate compares; "==" with "||" merges them into one range test.
+    // BYTES: the original tests the four statuses one by one; "==" joined with "||" compiles to one range test.
     if (!(statusKind != 0x43 && statusKind != 0x44 && statusKind != 0x45 && statusKind != 0x46)) {
         if (getModuleAccesser()->getWorkManageModule().getInt(0x20000005) != 0) {
             Vec3f diff = getModuleAccesser()->getPostureModule().getPos() - getModuleAccesser()->getPostureModule().getPrevPos();

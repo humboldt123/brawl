@@ -450,7 +450,7 @@ create__28ftClassInfoImpl<20,7ftGanon>CFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25He
 @184@notifyEventCollisionSearchCheck__7FighterFv = .text:0x0000C254; // type:function size:0x8
 @184@notifyEventCollisionSearch__7FighterFP14soCollisionLogP16soModuleAccesser = .text:0x0000C25C; // type:function size:0x8
 @196@notifyEventCaptureStatus__7FighterFP16soModuleAccesseriii = .text:0x0000C264; // type:function size:0x8
-@208@notifyVisibilityItem__7FighterFP8BaseItemibUc = .text:0x0000C26C; // type:function size:0x8
+@208@notifyVisibilityItem__7FighterFP8BaseItemibb = .text:0x0000C26C; // type:function size:0x8
 @208@notifyEjectAttachItem__7FighterFP8BaseItemUlb = .text:0x0000C274; // type:function size:0x8
 @208@notifyEjectItem__7FighterFP8BaseItemUlb = .text:0x0000C27C; // type:function size:0x8
 @208@notifyShootBulletItem__7FighterFP8BaseItem = .text:0x0000C284; // type:function size:0x8

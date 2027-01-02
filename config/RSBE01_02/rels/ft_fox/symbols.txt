@@ -508,7 +508,7 @@ create__25ftClassInfoImpl<6,5ftFox>CFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25Heaps
 @184@notifyEventCollisionSearchCheck__7FighterFv = .text:0x0000E9E4; // type:function size:0x8
 @184@notifyEventCollisionSearch__7FighterFP14soCollisionLogP16soModuleAccesser = .text:0x0000E9EC; // type:function size:0x8
 @196@notifyEventCaptureStatus__7FighterFP16soModuleAccesseriii = .text:0x0000E9F4; // type:function size:0x8
-@208@notifyVisibilityItem__7FighterFP8BaseItemibUc = .text:0x0000E9FC; // type:function size:0x8
+@208@notifyVisibilityItem__7FighterFP8BaseItemibb = .text:0x0000E9FC; // type:function size:0x8
 @208@notifyEjectAttachItem__7FighterFP8BaseItemUlb = .text:0x0000EA04; // type:function size:0x8
 @208@notifyEjectItem__7FighterFP8BaseItemUlb = .text:0x0000EA0C; // type:function size:0x8
 @208@notifyShootBulletItem__7FighterFP8BaseItem = .text:0x0000EA14; // type:function size:0x8
