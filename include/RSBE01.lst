@@ -34606,7 +34606,7 @@ CC008000:WGPIPE
 27,1,21A100:getWnKind__8aiWeaponFv
 27,1,21A11C:getItKind__8aiWeaponFv
 27,1,21A14C:getFloorBlk__8aiWeaponFv
-27,1,21A1F0:calc_acc__8aiweaponFfffffPfPfPfPf
+27,1,21A1F0:calc_acc__8aiweaponFPfPfPfPffffff
 27,1,21A3F0:prepare__11aiWeaponMgrFv
 27,1,21BE00:size__26soArrayList<P8BaseItem,64>CFv
 27,1,21BE10:__sinit_\so_sinit_pair_21BE10_cpp

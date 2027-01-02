@@ -856,7 +856,8 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
             float travelY = velocity.m_y * frames;
             // MATCH-ONLY: the original copies the step through a second temporary.
             const Vec2f& travel = Vec2f(Vec2f(travelX, travelY));
-            end.m_x = start.m_x + travel.m_x;
+            const Vec2f& current = *m_pos.xy();
+            end.m_x = current.m_x + travel.m_x;
             end.m_y = start.m_y + travel.m_y;
         } else {
             return -1;
