@@ -256,7 +256,7 @@ void ftPikmin::onStart(int startKind) {
 }
 
 // On the start kinds 1 to 3 the three Pikmin of the first article slot are generated and entered at once.
-void ftPikmin::postStart(int startKind) {
+void ftPikmin::postStart(int startKind, bool isRebirth) {
     switch (startKind) {
     case 0:
         break;

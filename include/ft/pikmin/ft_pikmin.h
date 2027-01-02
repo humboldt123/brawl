@@ -119,7 +119,7 @@ public:
 #endif
     virtual void onActivate();
     virtual void onStart(int startKind);
-    virtual void postStart(int startKind);
+    virtual void postStart(int startKind, bool isRebirth);
     virtual void processUpdate();
     virtual void processFixCamera();
     virtual void renderDebug();

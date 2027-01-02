@@ -314,7 +314,7 @@ notifyEventCollisionAttackFighter__7FighterFP14soCollisionLogP16soModuleAccesser
 analyzeSeal__7FighterFPv = .text:0x0000A78C; // type:function size:0x4
 onHitReflector__7FighterFP16soModuleAccesserb = .text:0x0000A790; // type:function size:0x4
 setupChangeSucceedEffect__7FighterFv = .text:0x0000A794; // type:function size:0x8
-postStart__7FighterFi = .text:0x0000A79C; // type:function size:0x4
+postStart__7FighterFib = .text:0x0000A79C; // type:function size:0x4
 onDeactivate__7FighterFv = .text:0x0000A7A0; // type:function size:0x4
 onActivate__7FighterFv = .text:0x0000A7A4; // type:function size:0x4
 onEndFinal__7FighterFv = .text:0x0000A7A8; // type:function size:0x4

@@ -1609,7 +1609,7 @@ void Fighter::activateController(bool active) {
     m_moduleAccesser->getControllerModule().setOff(!active);
 }
 
-void Fighter::postStart(int) { }
+void Fighter::postStart(int, bool) { }
 
 void Fighter::standbyAdvFollow() {
     m_moduleAccesser->getStatusModule().changeStatusForce(0x10b, m_moduleAccesser);
@@ -3981,604 +3981,83 @@ void Fighter::processDamageFlySe() {
     }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_12B4F0 {
-#pragma fp_contract off
-
-typedef unsigned int u32;
-typedef int s32;
-
-struct D8 {
-    char pad00[0x0C];
-    void* p0C;
-    void* p10;
-    void* p14;
-    char pad18[8];
-    void* p20;
-    char pad24[0x14];
-    void* p38;
-    char pad3C[0x14];
-    void* p50;
-    char pad54[8];
-    void* p5C;
-    void* p60;
-    void* p64;
-    char pad68[8];
-    void* p70;
-    char pad74[0x14];
-    void* p88;
-    char pad8C[0x1C];
-    void* pA8;
-};
-
-struct FighterBase {
-    char pad[0x3C];
-};
-
-#define V8(p) \
-    virtual void p##0(); virtual void p##1(); \
-    virtual void p##2(); virtual void p##3(); \
-    virtual void p##4(); virtual void p##5(); \
-    virtual void p##6(); virtual void p##7();
-#define V5(p) \
-    virtual void p##0(); virtual void p##1(); \
-    virtual void p##2(); virtual void p##3(); \
-    virtual void p##4();
-#define V16(p) V8(p##a) V8(p##b)
-#define V24(p) V8(p##a) V8(p##b) V8(p##c)
-#define V30(p) \
-    virtual void p##0(); virtual void p##1(); \
-    virtual void p##2(); virtual void p##3(); \
-    virtual void p##4(); virtual void p##5(); \
-    virtual void p##6(); virtual void p##7(); \
-    virtual void p##8(); virtual void p##9(); \
-    virtual void p##10(); virtual void p##11(); \
-    virtual void p##12(); virtual void p##13(); \
-    virtual void p##14(); virtual void p##15(); \
-    virtual void p##16(); virtual void p##17(); \
-    virtual void p##18(); virtual void p##19(); \
-    virtual void p##20(); virtual void p##21(); \
-    virtual void p##22(); virtual void p##23(); \
-    virtual void p##24(); virtual void p##25(); \
-    virtual void p##26(); virtual void p##27(); \
-    virtual void p##28(); virtual void p##29();
-#define V32(p) V8(p##a) V8(p##b) V8(p##c) V8(p##d)
-#define V2(p) virtual void p##0(); virtual void p##1();
-#define V1(p) virtual void p##0();
-
-class FighterView : public FighterBase {
-public:
-    V32(a)
-    V5(b)
-    virtual void* slot37(void*);
-    V32(c)
-    V32(d)
-    V32(e)
-    V30(f)
-    virtual void slot164();
-    virtual void slot165(int);
-    virtual void slot166(int, bool);
-    virtual void slot167(int);
-    virtual void slot168(int);
-    V16(g)
-    virtual void* slot185();
-    char pad40[0x20];
-    void* accesser;
-};
-
-class P0C {
-public:
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-};
-
-class P14 {
-public:
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6(int, int);
-};
-
-class P20 {
-public:
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5(int, int, int, int);
-    V24(a)
-    virtual void s30(int, int, int);
-};
-
-class P38_base {
-public:
-    char pad[8];
-};
-
-class P38 : public P38_base {
-public:
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6();
-    virtual void s7();
-    virtual void s8(float);
-};
-
-class P10_base {
-public:
-    char pad[8];
-};
-
-class P10 : public P10_base {
-public:
-    V32(h)
-    V32(i)
-    V32(j)
-    V16(k)
-    virtual u32 s112(int);
-};
-
-class P64 {
-public:
-    V16(l)
-    V1(m)
-    virtual u32 s17(u32);
-};
-
-class P70 {
-public:
-    V32(n)
-    V2(o)
-    virtual void event(int, void*);
-};
-
-class P5C {
-public:
-    V8(p)
-    virtual void q0();
-    virtual void q1();
-    virtual void q2();
-    virtual void q3();
-    virtual void q4();
-    virtual void set(void*, int);
-};
-
-class P88 {
-public:
-    V8(q)
-    virtual void call(int, int, float*, float*, float*, float*, int, float, int);
-};
-
-class POwner_base {
-public:
-    char pad[0x0C];
-};
-
-class POwner : public POwner_base {
-public:
-    virtual void s0();
-    virtual int s1();
-};
-
-class PA8 {
-public:
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6(int, int, int, int);
-};
-
-extern "C" void notifyOutsideEventEntryEnd__23ftOutsideEventPresenterFv(void*);
-extern "C" u32 getRebirthXlu__7ftOwnerFv(void*);
-extern "C" s32 lotSealItem__7ftOwnerFv(void*);
-extern "C" int getConstantInt__15soValueAccesserFP16soModuleAccesserUlUl(void*, u32, u32);
-extern "C" const float lbl_27_rodata_1048;
-extern "C" const float lbl_27_rodata_104C;
-
-#define D (*(*(D8**)((char*)moduleAccesser + 0xD8)))
-
-extern "C" void start__7FighterFP5Vec3fffib(
-    FighterView* self, void*, float, float arg2, int arg3, bool arg4
-) {
-    void* moduleAccesser = self->accesser;
-
-    ((P0C*)D.p0C)->s2();
-    ((P38*)D.p38)->s8(arg2);
-    self->slot165(arg3);
-
-    switch (arg3) {
+void Fighter::start(Vec3f* pos, float lr, float damage, int startKind, bool isRebirth) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    moduleAccesser->getPostureModule().init(pos, lr);
+    moduleAccesser->getDamageModule().initDamage(damage);
+    onStart(startKind);
+    switch (startKind) {
     case 0:
-        if (((P10*)D.p10)->s112(0) == 1) {
-            ((P14*)D.p14)->s6(0, 0);
-            ((P70*)D.p70)->event(0x10E, moduleAccesser);
+        if (moduleAccesser->getGroundModule().attachGround(0) == true) {
+            moduleAccesser->getSituationModule().setKind(Situation_Ground, false);
+            moduleAccesser->getStatusModule().changeStatusForce(0x10e, moduleAccesser);
         } else {
-            ((P14*)D.p14)->s6(2, 0);
-            ((P70*)D.p70)->event(0xE, moduleAccesser);
-            notifyOutsideEventEntryEnd__23ftOutsideEventPresenterFv((char*)self + 0x13C);
+            moduleAccesser->getSituationModule().setKind(Situation_Air, false);
+            moduleAccesser->getStatusModule().changeStatusForce(0xe, moduleAccesser);
+            m_outsideEventPresenter.notifyOutsideEventEntryEnd();
         }
         break;
-
     case 1:
     case 2:
-        if (((P64*)D.p64)->s17(0x12000023) == 1) {
-            ((P14*)D.p14)->s6(2, 0);
-            ((P70*)D.p70)->event(0xBE, moduleAccesser);
+        if (moduleAccesser->getWorkManageModule().isFlag(0x12000023) == true) {
+            moduleAccesser->getSituationModule().setKind(Situation_Air, false);
+            moduleAccesser->getStatusModule().changeStatusForce(0xbe, moduleAccesser);
         } else {
-            self->slot167(1);
-            self->slot168(1);
-
-            if (((P10*)D.p10)->s112(0) == 1) {
-                ((P14*)D.p14)->s6(0, 0);
-                ((P70*)D.p70)->event(0, moduleAccesser);
+            setCursor(true);
+            setNameCursor(true);
+            if (moduleAccesser->getGroundModule().attachGround(0) == true) {
+                moduleAccesser->getSituationModule().setKind(Situation_Ground, false);
+                moduleAccesser->getStatusModule().changeStatusForce(0, moduleAccesser);
             } else {
-                ((P14*)D.p14)->s6(2, 0);
-                ((P70*)D.p70)->event(0xE, moduleAccesser);
+                moduleAccesser->getSituationModule().setKind(Situation_Air, false);
+                moduleAccesser->getStatusModule().changeStatusForce(0xe, moduleAccesser);
             }
         }
-
-        notifyOutsideEventEntryEnd__23ftOutsideEventPresenterFv((char*)self + 0x13C);
-
-        if (arg4 == 1) {
-            void* owner = self->slot185();
-            float values[12];
-            values[0] = lbl_27_rodata_1048;
-            values[1] = lbl_27_rodata_1048;
-            values[2] = lbl_27_rodata_1048;
-            values[3] = lbl_27_rodata_1048;
-            values[4] = lbl_27_rodata_1048;
-            values[5] = lbl_27_rodata_1048;
-            values[6] = lbl_27_rodata_1048;
-            values[7] = lbl_27_rodata_1048;
-            values[8] = lbl_27_rodata_1048;
-            values[9] = lbl_27_rodata_1048;
-            values[10] = lbl_27_rodata_1048;
-            values[11] = lbl_27_rodata_1048;
-            int local = 0;
-
-            ((P88*)D.p88)->call(0x1030017, 0x12E, &values[9], &values[6],
-                                &values[3], &values[0], 0, lbl_27_rodata_104C, 0);
-
-            ((P20*)D.p50)->s5(0x2288, 0, 0, 0);
-
-            if (getRebirthXlu__7ftOwnerFv(owner) == 1) {
-                int value = getConstantInt__15soValueAccesserFP16soModuleAccesserUlUl(
-                    moduleAccesser, 0x5A3E, 0
-                );
-                ((P20*)D.p20)->s30(value, 0, 0);
+        m_outsideEventPresenter.notifyOutsideEventEntryEnd();
+        if (isRebirth == true) {
+            ftOwner* owner = getOwner();
+            moduleAccesser->getEffectModule().req(static_cast<EfID>(0x1030017), 0x12e,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), 1.0f,
+                &Vec3f(0.0f, 0.0f, 0.0f), &Vec3f(0.0f, 0.0f, 0.0f), false, 0);
+            moduleAccesser->getSoundModule().playSE(static_cast<SndID>(0x2288), false, false, 0);
+            if (owner->getRebirthXlu() == true) {
+                int frame = soValueAccesser::getConstantInt(moduleAccesser, 0x5a3e, 0);
+                moduleAccesser->getCollisionHitModule().setInvincibleFrameGlobal(frame, false, 0);
             }
-
-            if (((POwner*)owner)->s1() == 0) {
-                int value = lotSealItem__7ftOwnerFv(owner);
-                if (value != -1) {
-                    ((PA8*)D.pA8)->s6(value, 0, 0, 0);
+            if (!owner->isSubOwner()) {
+                int sealItem = owner->lotSealItem();
+                if (sealItem != -1) {
+                    moduleAccesser->getItemManageModule().haveItem(static_cast<itKind>(sealItem), 0, 0, false);
                 }
             }
-            (void)local;
         }
         break;
-
     case 3:
         break;
-
-    case 4: {
-        D8* d8 = *(D8**)((char*)moduleAccesser + 0xD8);
-        P5C* module = (P5C*)d8->p5C;
-        void* old = self->slot37(d8);
-        module->set(old, 1);
-        ((P70*)D.p70)->event(0x10F, moduleAccesser);
+    case 4:
+        moduleAccesser->getControllerModule().update(getInput(), true);
+        moduleAccesser->getStatusModule().changeStatusForce(0x10f, moduleAccesser);
+        break;
+    case 5:
+        moduleAccesser->getControllerModule().update(getInput(), true);
+        moduleAccesser->getStatusModule().changeStatusForce(0x110, moduleAccesser);
         break;
     }
-
-    case 5: {
-        D8* d8 = *(D8**)((char*)moduleAccesser + 0xD8);
-        P5C* module = (P5C*)d8->p5C;
-        void* old = self->slot37(d8);
-        module->set(old, 1);
-        ((P70*)D.p70)->event(0x110, moduleAccesser);
-        break;
-    }
-
-    default:
-        break;
-    }
-
-    self->slot166(arg3, arg4);
+    postStart(startKind, isRebirth);
 }
 
-#undef D
-#undef V8
-#undef V16
-#undef V24
-#undef V30
-#undef V32
-#undef V5
-#undef V2
-#undef V1
-}
-
-// TODO: clean up, give variables real names
-namespace jj_12B9F0 {
-typedef unsigned int u32;
-
-struct Owner;
-
-struct EventModule {
-    virtual void unused0();
-    virtual void unused1();
-    virtual void unused2();
-    virtual void unused3();
-    virtual void unused4();
-    virtual void unused5();
-    virtual void unused6();
-    virtual void unused7();
-    virtual void unused8();
-    virtual void unused9();
-    virtual void unused10();
-    virtual void unused11();
-    virtual void unused12();
-    virtual void unused13();
-    virtual void unused14();
-    virtual void unused15();
-    virtual void unused16();
-    virtual void unused17();
-    virtual void unused18();
-    virtual void unused19();
-    virtual void unused20();
-    virtual void unused21();
-    virtual void unused22();
-    virtual void unused23();
-    virtual void unused24();
-    virtual void unused25();
-    virtual void unused26();
-    virtual void unused27();
-    virtual void unused28();
-    virtual void unused29();
-    virtual void unused30();
-    virtual void unused31();
-    virtual void unused32();
-    virtual void unused33();
-    virtual void notify(int, Owner*);
-};
-
-struct PostureModule {
-    virtual void unused0();
-    virtual void unused1();
-    virtual void reset();
-};
-
-struct MotionHeader {
-    char pad[8];
-};
-
-struct MotionModule : MotionHeader {
-    virtual void unused0();
-    virtual void unused1();
-    virtual void unused2();
-    virtual void unused3();
-    virtual void unused4();
-    virtual void unused5();
-    virtual void unused6();
-    virtual void unused7();
-    virtual void setFrame(float);
-};
-
-struct Modules {
-    char pad0[0x0c];
-    PostureModule* posture;
-    char pad1[0x38 - 0x10];
-    MotionModule* motion;
-    char pad2[0x70 - 0x3c];
-    EventModule* event;
-};
-
-struct Owner {
-    char pad[0xd8];
-    Modules* modules;
-};
-
-struct ObjectHeader {
-    char pad[0x3c];
-};
-
-struct Object : ObjectHeader {
-    virtual void unused0();
-    virtual void unused1();
-    virtual void unused2();
-    virtual void unused3();
-    virtual void unused4();
-    virtual void unused5();
-    virtual void unused6();
-    virtual void unused7();
-    virtual void unused8();
-    virtual void unused9();
-    virtual void unused10();
-    virtual void unused11();
-    virtual void unused12();
-    virtual void unused13();
-    virtual void unused14();
-    virtual void unused15();
-    virtual void unused16();
-    virtual void unused17();
-    virtual void unused18();
-    virtual void unused19();
-    virtual void unused20();
-    virtual void unused21();
-    virtual void unused22();
-    virtual void unused23();
-    virtual void unused24();
-    virtual void unused25();
-    virtual void unused26();
-    virtual void unused27();
-    virtual void unused28();
-    virtual void unused29();
-    virtual void unused30();
-    virtual void unused31();
-    virtual void unused32();
-    virtual void unused33();
-    virtual void unused34();
-    virtual void unused35();
-    virtual void unused36();
-    virtual void unused37();
-    virtual void unused38();
-    virtual void unused39();
-    virtual void unused40();
-    virtual void unused41();
-    virtual void unused42();
-    virtual void update();
-    virtual void unused44();
-    virtual void unused45();
-    virtual void unused46();
-    virtual void unused47();
-    virtual void unused48();
-    virtual void unused49();
-    virtual void unused50();
-    virtual void unused51();
-    virtual void unused52();
-    virtual void unused53();
-    virtual void unused54();
-    virtual void unused55();
-    virtual void unused56();
-    virtual void unused57();
-    virtual void unused58();
-    virtual void unused59();
-    virtual void unused60();
-    virtual void unused61();
-    virtual void unused62();
-    virtual void unused63();
-    virtual void unused64();
-    virtual void unused65();
-    virtual void unused66();
-    virtual void unused67();
-    virtual void unused68();
-    virtual void unused69();
-    virtual void unused70();
-    virtual void unused71();
-    virtual void unused72();
-    virtual void unused73();
-    virtual void unused74();
-    virtual void unused75();
-    virtual void unused76();
-    virtual void unused77();
-    virtual void unused78();
-    virtual void unused79();
-    virtual void unused80();
-    virtual void unused81();
-    virtual void unused82();
-    virtual void unused83();
-    virtual void unused84();
-    virtual void unused85();
-    virtual void unused86();
-    virtual void unused87();
-    virtual void unused88();
-    virtual void unused89();
-    virtual void unused90();
-    virtual void unused91();
-    virtual void unused92();
-    virtual void unused93();
-    virtual void unused94();
-    virtual void unused95();
-    virtual void unused96();
-    virtual void unused97();
-    virtual void unused98();
-    virtual void unused99();
-    virtual void unused100();
-    virtual void unused101();
-    virtual void unused102();
-    virtual void unused103();
-    virtual void unused104();
-    virtual void unused105();
-    virtual void unused106();
-    virtual void unused107();
-    virtual void unused108();
-    virtual void unused109();
-    virtual void unused110();
-    virtual void unused111();
-    virtual void unused112();
-    virtual void unused113();
-    virtual void unused114();
-    virtual void unused115();
-    virtual void unused116();
-    virtual void unused117();
-    virtual void unused118();
-    virtual void unused119();
-    virtual void unused120();
-    virtual void unused121();
-    virtual void unused122();
-    virtual void unused123();
-    virtual void unused124();
-    virtual void unused125();
-    virtual void unused126();
-    virtual void unused127();
-    virtual void unused128();
-    virtual void unused129();
-    virtual void unused130();
-    virtual void unused131();
-    virtual void unused132();
-    virtual void unused133();
-    virtual void unused134();
-    virtual void unused135();
-    virtual void unused136();
-    virtual void unused137();
-    virtual void unused138();
-    virtual void unused139();
-    virtual void unused140();
-    virtual void unused141();
-    virtual void unused142();
-    virtual void unused143();
-    virtual void unused144();
-    virtual void unused145();
-    virtual void unused146();
-    virtual void unused147();
-    virtual void unused148();
-    virtual void unused149();
-    virtual void unused150();
-    virtual void unused151();
-    virtual void unused152();
-    virtual void unused153();
-    virtual void unused154();
-    virtual void unused155();
-    virtual void unused156();
-    virtual void unused157();
-    virtual void unused158();
-    virtual void unused159();
-    virtual void unused160();
-    virtual void unused161();
-    virtual void unused162();
-    virtual void unused163();
-    virtual void unused164();
-    virtual void enable(int);
-    virtual void disable(int, int);
-
-    char pad[0x60 - 0x40];
-    Owner* owner;
-};
-
-extern "C" void restart__7FighterFP5Vec3fffi(Object* self, void*, u32 mode, float, float frame) {
-    Owner* owner = self->owner;
-    if (mode == 1U) {
-        owner->modules->event->notify(0xf6, owner);
+void Fighter::restart(Vec3f* pos, float lr, float damage, int isAdventureMain) {
+    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    if (isAdventureMain == 1u) {
+        moduleAccesser->getStatusModule().changeStatusForce(0xf6, moduleAccesser);
     } else {
-        owner->modules->posture->reset();
-        self->enable(8);
-        self->update();
-        owner->modules->event->notify(0xbe, owner);
-        self->disable(8, 0);
+        moduleAccesser->getPostureModule().init(pos, lr);
+        onStart(8);
+        updateNodeSRT();
+        moduleAccesser->getStatusModule().changeStatusForce(0xbe, moduleAccesser);
+        postStart(8, false);
     }
-    owner->modules->motion->setFrame(frame);
-}
+    moduleAccesser->getDamageModule().initDamage(damage);
 }
 
 // TODO: clean up, give variables real names

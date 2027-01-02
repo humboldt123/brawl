@@ -266,7 +266,7 @@ setupDisguiseList__99soAnimCmdControlUnitBuilderDisguise<60soAnimCmdControlUnitB
 onActivate__8ftPikminFv = .text:0x0000A008; // type:function size:0x7C
 onStart__8ftPikminFi = .text:0x0000A084; // type:function size:0x14C
 __ct__5Vec3fFfff = .text:0x0000A1D0; // type:function size:0x10
-postStart__8ftPikminFi = .text:0x0000A1E0; // type:function size:0xC4
+postStart__8ftPikminFib = .text:0x0000A1E0; // type:function size:0xC4
 processUpdate__8ftPikminFv = .text:0x0000A2A4; // type:function size:0x134
 getInstance__6soSlowFv = .text:0x0000A3D8; // type:function size:0x54
 notifyEventChangeStatus__8ftPikminFiiPC12soStatusDataP16soModuleAccesser = .text:0x0000A42C; // type:function size:0x968
@@ -359,7 +359,7 @@ getChangeSucceedOption__7FighterFv = .text:0x0000C9E4; // type:function size:0x8
 onDeactivate__7FighterFv = .text:0x0000C9EC; // type:function size:0x4
 onEndFinal__7FighterFv = .text:0x0000C9F0; // type:function size:0x4
 onStartFinal__7FighterFv = .text:0x0000C9F4; // type:function size:0x4
-postStart__7FighterFi = .text:0x0000C9F8; // type:function size:0x4
+postStart__7FighterFib = .text:0x0000C9F8; // type:function size:0x4
 onActivate__7FighterFv = .text:0x0000C9FC; // type:function size:0x4
 getInstance__30ftSound3dGeneratorAccesserImplFi = .text:0x0000CA00; // type:function size:0x10
 deactivate__30ftSound3dGeneratorAccesserImplFv = .text:0x0000CA10; // type:function size:0x54

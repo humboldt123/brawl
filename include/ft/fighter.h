@@ -1541,9 +1541,9 @@ public:
 #endif
     virtual void onStart(int);
 #ifdef FT_MODULE_BUILDER
-    virtual void postStart(int) { }
+    virtual void postStart(int startKind, bool isRebirth) { }
 #else
-    virtual void postStart(int);
+    virtual void postStart(int startKind, bool isRebirth);
 #endif
     virtual void setCursor(bool);
     virtual void setNameCursor(bool);
