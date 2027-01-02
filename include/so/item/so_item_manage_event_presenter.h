@@ -28,7 +28,7 @@ public:
     virtual bool notifyHaveItemPreCheck(BaseItem* item, bool*) { return true; }
     virtual void notifyHaveItem(itParam::SizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool) { }
     virtual void notifyAttachItem(BaseItem* item, u32 nodeIndex, u32 attachNodeIndex, bool, bool) { }
-    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, int*) { return true; }
+    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved) { return true; }
     virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, int*) { }
     virtual void notifyDropItem(BaseItem*) { }
     virtual void notifyShootBulletItem(BaseItem* item) { }
@@ -39,7 +39,7 @@ public:
     virtual bool notifyHaveItemPreCheck(BaseItem* item, bool*);
     virtual void notifyHaveItem(itParam::SizeKind, BaseItem* item, u32 nodeIndex, u32 index, bool);
     virtual void notifyAttachItem(BaseItem* item, u32 nodeIndex, u32 attachNodeIndex, bool, bool);
-    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, int*);
+    virtual bool notifyUseItem(BaseItem* item, u32 nodeIndex, bool* isRemoved);
     virtual void notifyThrowItem(BaseItem* item, u32 nodeIndex, int*);
     virtual void notifyDropItem(BaseItem*);
     virtual void notifyShootBulletItem(BaseItem* item);

@@ -604,7 +604,7 @@ create__28ftClassInfoImpl<46,7ftSnake>CFlQ25Heaps8HeapTypeQ25Heaps8HeapTypeQ25He
 @208@notifyShootBulletItem__7FighterFP8BaseItem = .text:0x00013E20; // type:function size:0x8
 @208@notifyDropItem__7FighterFP8BaseItem = .text:0x00013E28; // type:function size:0x8
 @208@notifyThrowItem__7FighterFP8BaseItemUlPi = .text:0x00013E30; // type:function size:0x8
-@208@notifyUseItem__7FighterFP8BaseItemUlPi = .text:0x00013E38; // type:function size:0x8
+@208@notifyUseItem__7FighterFP8BaseItemUlPb = .text:0x00013E38; // type:function size:0x8
 @208@notifyAttachItem__7FighterFP8BaseItemUlUlbb = .text:0x00013E40; // type:function size:0x8
 @208@notifyHaveItem__7FighterFQ27itParam8SizeKindP8BaseItemUlUlb = .text:0x00013E48; // type:function size:0x8
 @208@notifyHaveItemPreCheck__7FighterFP8BaseItemPb = .text:0x00013E50; // type:function size:0x8

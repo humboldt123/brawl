@@ -774,12 +774,11 @@ void soItemManageModuleImpl::removeAll() {
 }
 
 bool soItemManageModuleImpl::useItem(BaseItem* item) {
-    // HYPOTHESIS: the observers write this result as one byte; the shared declaration still says int*.
     bool isRemoved = false;
     soInstanceManagerFullProperty<soItemManageEventObserver*>* list = getObserverList();
     s32 num = list->size();
     for (s32 i = 0; i < num; i++) {
-        if (!list->atIndex(i)->notifyUseItem(item, m_itemNodeData->m_haveNNodeIndex, (int*)&isRemoved)) {
+        if (!list->atIndex(i)->notifyUseItem(item, m_itemNodeData->m_haveNNodeIndex, &isRemoved)) {
             return false;
         }
     }
