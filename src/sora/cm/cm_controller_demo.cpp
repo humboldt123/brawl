@@ -19,6 +19,8 @@
 
 extern nw4r::ut::LinkList<cmSubject, 0> lbl_8049DEDC;
 extern "C" cmQuake* fn_8009D2DC();
+// Defined in cm_subject.cpp; followSubject reads its approach rate from there.
+extern const float lbl_805A1E34;
 
 // HYPOTHESIS: the range used without a subject is one writable table: the original has it once at .data 0x0 (-10, 10, 10, -10), read by
 // setTargetType and update.
@@ -299,7 +301,7 @@ static inline Rect2D getSubjectRange(cmSubject* subject) {
 static inline void followSubject(cmDemoController* demo, cmSubject* subject, float deltaFrame) {
     if (subject != NULL) {
         Rect2D range = getSubjectRange(subject);
-        float step = 0.5f * deltaFrame;
+        float step = lbl_805A1E34 * deltaFrame;
         approachRange(&demo->m_framedRange, range, step);
         if (subject->m_isLoupeTarget) {
             Vec3f pos;
@@ -317,6 +319,8 @@ void cmDemoController::calcCameraPos(Vec3f* eye, Vec3f* at, const Rect2D* screen
     Vec2f maxPos = *offset + Vec2f(range->m_right, range->m_up);
     Vec2f minPos = *offset + Vec2f(range->m_left, range->m_down);
     Vec2f halfSize = Vec2f(screen->m_right - screen->m_left, screen->m_up - screen->m_down) * 0.5f;
+    // Never read: the original declares it (cm_controller_adventure keeps the same local), which pools FLT_MIN here.
+    float minDistance = 1.17549435e-38f;
     Vec2f center = Vec2f(screen->m_left + screen->m_right, screen->m_up + screen->m_down) * 0.25f;
     float tanUp = tan(0.5f * fov + rotation->m_x);
     float tanDown = tan(0.5f * fov - rotation->m_x);
