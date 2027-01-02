@@ -714,7 +714,8 @@ config.libs = [
         "objects": [
             Object(Matching, "RVL_SDK/exi/exi2_link.c", extra_cflags=["-lang c++"]),
             Object(Matching, "TMCC_JPEG/tmcc_jpeg_api.c"),
-            Object(NonMatching, "TMCC_JPEG/tmcc_jpeg_decoder.c"),
+            Object(Matching, "TMCC_JPEG/tmcc_jpeg_decoder.c"),
+            Object(Matching, "TMCC_JPEG/tmcc_jpeg_sampling.c"),
             Object(Matching, "TMCC_JPEG/stream.c"),
             Object(Matching, "TMCC_JPEG/enc_block_fast.c"),
             Object(Matching, "TMCC_JPEG/enc_edge_mcu.c"),

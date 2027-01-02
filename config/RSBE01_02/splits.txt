@@ -3207,6 +3207,9 @@ RVL_SDK/thp/THPDec.c:
 	.sbss       start:0x805A0D40 end:0x805A0E68
 	.sdata2     start:0x805A3AB0 end:0x805A3AD0
 
+TMCC_JPEG/tmcc_jpeg_sampling.c:
+	.sdata2     start:0x805A3AD0 end:0x805A3AD8
+
 RVL_SDK/thp/THPAudio.cpp:
 	.text       start:0x8025F508 end:0x8025F99C
 
@@ -3223,7 +3226,6 @@ TMCC_JPEG/tmcc_jpeg_api.c:
 TMCC_JPEG/tmcc_jpeg_decoder.c:
 	.text       start:0x80260AA4 end:0x8026927C
 	.rodata     start:0x8040DBE0 end:0x8040DE50
-	.sdata2     start:0x805A3AD0 end:0x805A3AD8
 
 TMCC_JPEG/stream.c:
 	.text       start:0x8026927C end:0x802698AC
