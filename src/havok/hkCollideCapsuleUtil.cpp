@@ -302,14 +302,107 @@ normalize:
     return 0;
 }
 
-// Plane directions of the triangle's three edges (rows of the rotation, w = plane offset) and its normal
-// (out-of-line copy at 0x80324148, not written yet).
-void hkCollideCapsuleUtil_calcTrianglePlaneDirections(const hkVector4* triVertices,
+// In-place transpose of the 3x3 part (the w lanes stay).
+static inline void hkCollideCapsuleUtil_transpose3(hkMatrix3& m) {
+    hkReal t;
+    t = m(0, 1);
+    m(0, 1) = m(1, 0);
+    m(1, 0) = t;
+    t = m(0, 2);
+    m(0, 2) = m(2, 0);
+    m(2, 0) = t;
+    t = m(1, 2);
+    m(1, 2) = m(2, 1);
+    m(2, 1) = t;
+}
+
+// MATCH-ONLY: the cross product a x b with every lane, read or written, through operator()(int); the three values are
+// computed before the stores (setCrossByLane stores each lane at once).
+static inline void hkCollideCapsuleUtil_setCross(hkVector4& out, const hkVector4& a, const hkVector4& b) {
+    hkReal nx = a(1) * b(2) - a(2) * b(1);
+    hkReal ny = a(2) * b(0) - a(0) * b(2);
+    hkReal nz = a(0) * b(1) - a(1) * b(0);
+    out(0) = nx;
+    out(1) = ny;
+    out(2) = nz;
+    out(3) = 0.0f;
+}
+
+// MATCH-ONLY: out = a * s lane by lane, vector first (the setMul4 forms in hkVector4.h put the scalar first or go
+// through set()).
+static inline void hkCollideCapsuleUtil_setScaled(hkVector4& out, const hkVector4& a, hkReal s) {
+    out.x = a.x * s;
+    out.y = a.y * s;
+    out.z = a.z * s;
+    out.w = a.w * s;
+}
+
+// The unit edges e0 = v2 - v1, e1 = v0 - v2, e2 = v1 - v0 and the unit normal n = e0 x e1 (lengths from the cache).
+// Row i of the rotation is the inward edge plane direction e_i x n, its w lane the normal; the translation holds
+// the plane offset of the first edge.
+inline void hkCollideCapsuleUtil_calcTrianglePlaneDirections(const hkVector4* triVertices,
                                                       const hkCollideTriangleUtil::PointTriangleDistanceCache& cache,
-                                                      hkTransform& planeEquationsOut, hkVector4& normalOut);
-// Up to three contacts between two capsules (0x803227F4, defined above).
-void hkCollideCapsuleUtilManifoldCapsVsCaps(const hkVector4* capsAPoints, hkReal capsARadius, const hkVector4* capsBPoints,
-                                            hkReal capsBRadius, hkContactPoint* points);
+                                                      hkTransform& planeEquationsOut, hkVector4& normalOut) {
+    hkVector4 e0;
+    e0.setSub4(triVertices[2], triVertices[1]);
+    hkVector4 e1;
+    e1.setSub4(triVertices[0], triVertices[2]);
+    hkVector4 e2;
+    e2.setSub4(triVertices[1], triVertices[0]);
+    hkVector4 normal;
+    normal.setCross(e0, e1);
+    hkCollideCapsuleUtil_setScaled(normalOut, normal, cache.m_invNormalLen);
+    normal = normalOut;
+    hkSimdReal invLen0 = cache.m_invEdgeLen[0];
+    hkSimdReal invLen1 = cache.m_invEdgeLen[1];
+    hkSimdReal invLen2 = cache.m_invEdgeLen[2];
+    hkMatrix3& rot = planeEquationsOut.m_rotation;
+    hkVector4& c0 = rot.getColumn(0);
+    hkVector4& c1 = rot.getColumn(1);
+    hkVector4& c2 = rot.getColumn(2);
+    e0.mul4Lanes(invLen0);
+    e1.mul4Lanes(invLen1);
+    e2.mul4Lanes(invLen2);
+    hkCollideCapsuleUtil_setCross(c0, e0, normal);
+    hkCollideCapsuleUtil_setCross(c1, e1, normal);
+    hkCollideCapsuleUtil_setCross(c2, e2, normal);
+    hkCollideCapsuleUtil_transpose3(rot);
+    c0.w = normalOut.x;
+    c1.w = normalOut.y;
+    c2.w = normalOut.z;
+    planeEquationsOut.m_translation.setZero4();
+    planeEquationsOut.m_translation.x = -cache.m_invEdgeLen[0] * cache.m_normalLen;
+}
+
+#pragma fp_contract on
+inline void hkVector4Util::mul4xyz1Points(const hkTransform& t, const hkVector4* vIn, int numVectors, hkVector4* vOut) {
+    hkTransform transform;
+    hkTransform copy = t;
+    transform = copy;
+    for (int i = 0; i < numVectors; ++i) {
+        int offset = i * sizeof(hkVector4);
+        hkVector4& dst = *hkAddByteOffset(vOut, offset);
+        const hkVector4& src = *hkAddByteOffset(vIn, offset);
+        hkReal z = src.z, y = src.y, x = src.x;
+        dst.x = transform.m_translation.x
+               + (x * transform.m_rotation.m_col0.x + y * transform.m_rotation.m_col1.x + z * transform.m_rotation.m_col2.x);
+        dst.y = transform.m_translation.y
+               + (x * transform.m_rotation.m_col0.y + y * transform.m_rotation.m_col1.y + z * transform.m_rotation.m_col2.y);
+        dst.z = transform.m_translation.z
+               + (x * transform.m_rotation.m_col0.z + y * transform.m_rotation.m_col1.z + z * transform.m_rotation.m_col2.z);
+        dst.w = transform.m_translation.w
+               + (x * transform.m_rotation.m_col0.w + y * transform.m_rotation.m_col1.w + z * transform.m_rotation.m_col2.w);
+    }
+}
+
+// The table holds the predecessors at [0..2] and the successors at [2..4].
+inline int hkCollideTriangleUtil::getNextModulo3(int i) {
+    return lbl_805A47DC[i + 2];
+}
+
+inline int hkCollideTriangleUtil::getPrevModulo3(int i) {
+    return lbl_805A47DC[i];
+}
 
 // Capsule against a (thick) triangle. The capsule end points are moved into the triangle's plane space: lanes
 // x, y, z are the distances to the three edge planes, w the distance to the triangle plane. Up to three contacts.
@@ -525,105 +618,3 @@ void hkCollideCapsuleUtilCapsVsTri(const hkVector4* capsAPoints, hkReal capsARad
     }
 }
 #pragma pop
-
-// In-place transpose of the 3x3 part (the w lanes stay).
-static inline void hkCollideCapsuleUtil_transpose3(hkMatrix3& m) {
-    hkReal t;
-    t = m(0, 1);
-    m(0, 1) = m(1, 0);
-    m(1, 0) = t;
-    t = m(0, 2);
-    m(0, 2) = m(2, 0);
-    m(2, 0) = t;
-    t = m(1, 2);
-    m(1, 2) = m(2, 1);
-    m(2, 1) = t;
-}
-
-// MATCH-ONLY: the cross product a x b with every lane, read or written, through operator()(int); the three values are
-// computed before the stores (setCrossByLane stores each lane at once).
-static inline void hkCollideCapsuleUtil_setCross(hkVector4& out, const hkVector4& a, const hkVector4& b) {
-    hkReal nx = a(1) * b(2) - a(2) * b(1);
-    hkReal ny = a(2) * b(0) - a(0) * b(2);
-    hkReal nz = a(0) * b(1) - a(1) * b(0);
-    out(0) = nx;
-    out(1) = ny;
-    out(2) = nz;
-    out(3) = 0.0f;
-}
-
-// MATCH-ONLY: out = a * s lane by lane, vector first (the setMul4 forms in hkVector4.h put the scalar first or go
-// through set()).
-static inline void hkCollideCapsuleUtil_setScaled(hkVector4& out, const hkVector4& a, hkReal s) {
-    out.x = a.x * s;
-    out.y = a.y * s;
-    out.z = a.z * s;
-    out.w = a.w * s;
-}
-
-// The unit edges e0 = v2 - v1, e1 = v0 - v2, e2 = v1 - v0 and the unit normal n = e0 x e1 (lengths from the cache).
-// Row i of the rotation is the inward edge plane direction e_i x n, its w lane the normal; the translation holds
-// the plane offset of the first edge.
-void hkCollideCapsuleUtil_calcTrianglePlaneDirections(const hkVector4* triVertices,
-                                                      const hkCollideTriangleUtil::PointTriangleDistanceCache& cache,
-                                                      hkTransform& planeEquationsOut, hkVector4& normalOut) {
-    hkVector4 e0;
-    e0.setSub4(triVertices[2], triVertices[1]);
-    hkVector4 e1;
-    e1.setSub4(triVertices[0], triVertices[2]);
-    hkVector4 e2;
-    e2.setSub4(triVertices[1], triVertices[0]);
-    hkVector4 normal;
-    normal.setCross(e0, e1);
-    hkCollideCapsuleUtil_setScaled(normalOut, normal, cache.m_invNormalLen);
-    normal = normalOut;
-    hkSimdReal invLen0 = cache.m_invEdgeLen[0];
-    hkSimdReal invLen1 = cache.m_invEdgeLen[1];
-    hkSimdReal invLen2 = cache.m_invEdgeLen[2];
-    hkMatrix3& rot = planeEquationsOut.m_rotation;
-    hkVector4& c0 = rot.getColumn(0);
-    hkVector4& c1 = rot.getColumn(1);
-    hkVector4& c2 = rot.getColumn(2);
-    e0.mul4Lanes(invLen0);
-    e1.mul4Lanes(invLen1);
-    e2.mul4Lanes(invLen2);
-    hkCollideCapsuleUtil_setCross(c0, e0, normal);
-    hkCollideCapsuleUtil_setCross(c1, e1, normal);
-    hkCollideCapsuleUtil_setCross(c2, e2, normal);
-    hkCollideCapsuleUtil_transpose3(rot);
-    c0.w = normalOut.x;
-    c1.w = normalOut.y;
-    c2.w = normalOut.z;
-    planeEquationsOut.m_translation.setZero4();
-    planeEquationsOut.m_translation.x = -cache.m_invEdgeLen[0] * cache.m_normalLen;
-}
-
-// The table holds the predecessors at [0..2] and the successors at [2..4].
-int hkCollideTriangleUtil::getNextModulo3(int i) {
-    return lbl_805A47DC[i + 2];
-}
-
-int hkCollideTriangleUtil::getPrevModulo3(int i) {
-    return lbl_805A47DC[i];
-}
-
-#pragma fp_contract on
-void hkVector4Util::mul4xyz1Points(const hkTransform& t, const hkVector4* vIn, int numVectors, hkVector4* vOut) {
-    hkTransform transform;
-    hkTransform copy = t;
-    transform = copy;
-    for (int i = 0; i < numVectors; ++i) {
-        int offset = i * sizeof(hkVector4);
-        hkVector4& dst = *hkAddByteOffset(vOut, offset);
-        const hkVector4& src = *hkAddByteOffset(vIn, offset);
-        hkReal z = src.z, y = src.y, x = src.x;
-        dst.x = transform.m_translation.x
-               + (x * transform.m_rotation.m_col0.x + y * transform.m_rotation.m_col1.x + z * transform.m_rotation.m_col2.x);
-        dst.y = transform.m_translation.y
-               + (x * transform.m_rotation.m_col0.y + y * transform.m_rotation.m_col1.y + z * transform.m_rotation.m_col2.y);
-        dst.z = transform.m_translation.z
-               + (x * transform.m_rotation.m_col0.z + y * transform.m_rotation.m_col1.z + z * transform.m_rotation.m_col2.z);
-        dst.w = transform.m_translation.w
-               + (x * transform.m_rotation.m_col0.w + y * transform.m_rotation.m_col1.w + z * transform.m_rotation.m_col2.w);
-    }
-}
