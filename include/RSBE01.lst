@@ -36,8 +36,6 @@ CC008000:WGPIPE
 // Modding
 27,5,73648:g_commonSndGroupOverrideName
 27,5,736B0:g_commonSndGroupHeapLevels
-27,1,69EBC:notifyEventTurn__19soTurnEventObserverFffP16soModuleAccesser
-27,1,13F1D8:__sinit_\fighter_cpp
 27,1,224AF4:getItemPac__5StageFPP9gfArchivePP9gfArchive6itKindiPP9gfArchivePP21itCustomizerInterface
 27,1,224B08:getDestroyBossParamCommon__5StageFUlii
 
@@ -1677,6 +1675,7 @@ CC008000:WGPIPE
 80078380:getPlayQueIndex__9sndSystemF5SndIDUl
 800783EC:__ct__16sndBgmRateSystemFv
 80078600:create__16sndBgmRateSystemFv
+80078648:update__16sndBgmRateSystemFv
 80078768:setupBGMRate__16sndBgmRateSystemFv
 80078990:setupBGMList__16sndBgmRateSystemFv
 80078C98:__dt__16sndBgmRateSystemFv
@@ -1707,6 +1706,7 @@ CC008000:WGPIPE
 80079858:isFinishInitialize__13sndInitThreadCFv
 800798A0:isFinishLoad__13sndInitThreadCFv
 800798E8:run__13sndLoadThreadFv
+80079AA4:addLoadGroup__13sndLoadThreadF10SndGroupIDii
 80079B60:addFreeGroup__13sndLoadThreadFii
 80079CD4:isFinish__13sndLoadThreadFv
 80079D24:isFinish__13sndLoadThreadF10SndGroupID
@@ -5584,6 +5584,7 @@ CC008000:WGPIPE
 801BCBF4:IsPause__Q44nw4r3snd6detail10BasicSoundCFv
 801BCBFC:Update__Q44nw4r3snd6detail10BasicSoundFv
 801BD158:Shutdown__Q44nw4r3snd6detail10BasicSoundFv
+801BD2C8:GetRemainingFadeFrames__Q44nw4r3snd6detail10BasicSoundCFv
 801BD2EC:SetPlayerPriority__Q44nw4r3snd6detail10BasicSoundFi
 801BD33C:SetInitialVolume__Q44nw4r3snd6detail10BasicSoundFf
 801BD368:SetVolume__Q44nw4r3snd6detail10BasicSoundFfi
@@ -12564,6 +12565,9 @@ CC008000:WGPIPE
 80406920:MOD_PATCH_DIR
 80406968:sHideCharas
 804069A0:sMovies
+80407718:g_sndRemoteOutputLine
+80407728:g_sndVoiceIdRange
+80407858:g_sndVoiceIdList
 80407BF8:s_muMenuDirectionBits
 80409340:s_photoButtons
 80409360:s_photoSteps
@@ -13119,6 +13123,7 @@ CC008000:WGPIPE
 80497E44:g_MeleeFont
 80497E6C:g_AlertFont
 80497EC8:mLoadingTexture__Q22ms10CharWriter
+80497F00:g_sndAxWorkMemory
 8049DC00:g_thpObject
 8049DDB0:sMovieVideoInfo
 8049DDC0:sMovieAudioInfo
@@ -13618,6 +13623,7 @@ CC008000:WGPIPE
 805A01B8:g_Normal12FontSize
 805A01C8:mDefaultTagProcessor__Q22ms17TextWriterBase<c>
 805A01D0:g_sndSystem
+805A01D4:g_sndSeHandleSeq
 805A01E0:g_audioDecWork
 805A0210:sMoviePlayerCount
 805A0214:sMovieFileOpen
@@ -14555,6 +14561,10 @@ CC008000:WGPIPE
 1,5,4DE8:__RTTI__19adListInterface<Ul>
 1,5,4F54:__vt__10muMenuMain
 1,5,4F90:__RTTI__10muMenuMain
+1,5,4FE8:s_bootParams
+1,5,5AB8:__vt__7scMelee
+1,5,5B30:__vt__40NoContest_IKeyRecord_SyncCommandCallback
+1,5,5B78:__RTTI__40NoContest_IKeyRecord_SyncCommandCallback
 1,5,5BB0:__RTTI__30IKeyRecord_SyncCommandCallback
 1,5,5C10:__vt__14scSimpleResult
 1,5,5C48:__RTTI__14scSimpleResult
@@ -14593,6 +14603,8 @@ CC008000:WGPIPE
 
 // .bss
 1,6,0:__global_destructor_chain
+1,6,1738:s_currentBootParam
+1,6,1750:s_noContest
 
 // sora_menu_main
 // .text
@@ -19554,7 +19566,7 @@ CC008000:WGPIPE
 27,1,661C8:initInfo__19soCaptureModuleImplFv
 27,1,661D4:isCapture__19soCaptureModuleImplFv
 27,1,66284:getCatchTaskId__19soCaptureModuleImplFv
-27,1,6636C:capture__19soCaptureModuleImplFiiUi
+27,1,6636C:capture__19soCaptureModuleImplFiiUl
 27,1,665FC:getNodeOffset__19soCaptureModuleImplFb
 27,1,666AC:getCatchPosY__19soCaptureModuleImplFv
 27,1,666FC:captureCut__19soCaptureModuleImplFbb
@@ -19634,6 +19646,7 @@ CC008000:WGPIPE
 27,1,69788:end__16soTurnModuleImplFv
 27,1,69808:update__16soTurnModuleImplFb
 27,1,69EA4:isTurn__16soTurnModuleImplFv
+27,1,69EBC:notifyEventTurn__19soTurnEventObserverFffP16soModuleAccesser
 27,1,69EC0:isObserv__16soTurnModuleImplFc
 27,1,69ED4:notifyEventAnimCmd__16soTurnModuleImplFP9acAnimCmdP16soModuleAccesserl
 27,1,6A1D4:setOmitIntermediate__16soTurnModuleImplFb
@@ -20878,7 +20891,7 @@ CC008000:WGPIPE
 27,1,7DA34:captureCut__19soCaptureModuleNullFbb
 27,1,7DA38:getCatchPosY__19soCaptureModuleNullFv
 27,1,7DA44:getNodeOffset__19soCaptureModuleNullFb
-27,1,7DA68:capture__19soCaptureModuleNullFiiUi
+27,1,7DA68:capture__19soCaptureModuleNullFiiUl
 27,1,7DA70:getCatchTaskId__19soCaptureModuleNullFv
 27,1,7DA78:isCapture__19soCaptureModuleNullFv
 27,1,7DA80:initInfo__19soCaptureModuleNullFv
@@ -28249,6 +28262,7 @@ CC008000:WGPIPE
 27,1,13F1CC:addObserver__40soEventObserver<21soMotionEventObserver>FsSc
 27,1,13F1D0:addObserver__44soEventObserver<25soItemManageEventObserver>FsSc
 27,1,13F1D4:addObserver__39soEventObserver<20ftEntryEventObserver>FsSc
+27,1,13F1D8:__sinit_\fighter_cpp
 27,1,13F330:__ct__19ftChangeSucceedWorkFv
 27,1,13F45C:__dt__19ftChangeSucceedWorkFv
 27,1,13F49C:init__19ftChangeSucceedWorkFv
@@ -40506,6 +40520,7 @@ CC008000:WGPIPE
 27,4,19CC:s_motionNum
 27,4,1AA8:s_statusNum
 27,4,1B84:s_entryArticleId
+27,4,1E18:g_ftKindFlags
 27,4,2018:s_walkTable
 27,4,22A0:g_barrelShootWorkValue
 27,4,22F0:s_groundCorrectHeight__32ftStatusUniqProcessGimmickLadder
@@ -45070,6 +45085,7 @@ CC008000:WGPIPE
 27,6,4E4C:g_ftStatusUniqProcessAirLassoFailure
 27,6,4E6C:g_ftStatusUniqProcessPitFall
 27,6,4E8C:g_ftStatusUniqProcessKinoko
+27,6,4E9C:g_ftStatusUniqProcessEntry
 27,6,4EAC:g_ftStatusUniqProcessAppeal
 27,6,4EBC:g_ftStatusUniqProcessWin
 27,6,4ECC:g_ftStatusUniqProcessAdvFollow
