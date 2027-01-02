@@ -36,6 +36,8 @@ CC008000:WGPIPE
 // Modding
 27,5,73648:g_commonSndGroupOverrideName
 27,5,736B0:g_commonSndGroupHeapLevels
+27,1,13BF9C:healImm__7FighterFbf
+27,1,13F1D4:addObserver__39soEventObserver<20ftEntryEventObserver>FsSc
 27,1,224AF4:getItemPac__5StageFPP9gfArchivePP9gfArchive6itKindiPP9gfArchivePP21itCustomizerInterface
 27,1,224B08:getDestroyBossParamCommon__5StageFUlii
 
@@ -28237,10 +28239,10 @@ CC008000:WGPIPE
 27,1,13EECC:notifyEventPokemonStart__20ftEntryEventObserverFi
 27,1,13EED0:notifyEventWarp__20ftEntryEventObserverFv
 27,1,13EED4:addObserver__20ftEntryEventObserverFsSc
-27,1,13F110:addObserver__39soEventObserver<20ftEntryEventObserver>FsSc
+27,1,13F110:addObserver__38soEventObserver<19soTurnEventObserver>FsSc
 27,1,13F114:__dt__40soEventObserver<21soMotionEventObserver>Fv
-27,1,13F1CC:addObserver__44soEventObserver<25soItemManageEventObserver>FsSc
-27,1,13F1D0:addObserver__40soEventObserver<21soMotionEventObserver>FsSc
+27,1,13F1CC:addObserver__40soEventObserver<21soMotionEventObserver>FsSc
+27,1,13F1D0:addObserver__44soEventObserver<25soItemManageEventObserver>FsSc
 27,1,13F330:__ct__19ftChangeSucceedWorkFv
 27,1,13F45C:__dt__19ftChangeSucceedWorkFv
 27,1,13F49C:init__19ftChangeSucceedWorkFv
