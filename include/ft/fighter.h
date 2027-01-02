@@ -1582,6 +1582,7 @@ public:
     void setupGlow(); // sora_melee fn_27_13DF5C
     int healImm(bool create, float damage);
     void heal(float damage);
+    int getEntryId() const { return m_entryId; }
     void fixedScaling(bool isSet, int kind, int status, int frames, float scale); // sora_melee fn_27_137EA4
     void deactivate();
     bool isAcceptFinal();
