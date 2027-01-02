@@ -7149,7 +7149,7 @@ config.libs = [
             Object(Matching, "mo_scene/sora_scene/sc_edit_select.cpp"),
             Object(Matching, "mo_scene/sora_scene/sc_edit_menu.cpp"),
             Object(Matching, "mo_scene/sora_scene/sc_coin_shooter.cpp"),
-            Object(NonMatching, "mo_scene/sora_scene/sc_vc_trial.cpp"),
+            Object(Matching, "mo_scene/sora_scene/sc_vc_trial.cpp"),
             Object(Matching, "mo_scene/sora_scene/sc_sel_char.cpp"),
             Object(Matching, "mo_scene/sora_scene/sc_sel_stage.cpp"),
             Object(Matching, "mo_scene/sora_scene/sc_prize_info.cpp"),
