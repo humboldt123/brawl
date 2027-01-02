@@ -4634,104 +4634,35 @@ extern "C" void toDead__7FighterFQ37Fighter4Dead6Reason(Fighter* f, int arg) {
 }
 }
 
-// TODO: clean up, give variables real names
-namespace jj_130D64 {
-extern "C" void endFinal__7FighterFbbb(void*, bool, bool, int);
-extern "C" void setSUlcide__9ftManagerFi(ftManager*, int);
-extern "C" unsigned char lbl_27_rodata_1E18[];
-class ControllerCall {
-public:
-virtual void slot0();
-virtual void slot1();
-virtual void slot2();
-virtual void slot3();
-virtual void slot4();
-virtual void slot5();
-virtual void slot6();
-virtual void slot7();
-virtual void slot8();
-virtual void slot9();
-virtual void slot10();
-virtual void slot11();
-virtual void slot12();
-virtual void slot13();
-virtual void slot14();
-virtual void slot15();
-virtual void slot16();
-virtual void slot17();
-virtual void slot18();
-virtual void slot19();
-virtual void slot20();
-virtual void slot21();
-virtual void slot22();
-virtual void slot23();
-virtual void slot24();
-virtual void slot25();
-virtual void slot26();
-virtual void slot27();
-virtual void slot28();
-virtual void slot29();
-virtual void slot30();
-virtual void slot31();
-virtual void slot32();
-virtual void slot33();
-virtual void slot34();
-virtual void slot35();
-virtual void slot36();
-virtual void slot37();
-virtual void slot38();
-virtual void slot39();
-virtual void slot40();
-virtual void slot41();
-virtual void slot42();
-virtual void slot43();
-virtual void slot44();
-virtual void slot45();
-virtual void slot46();
-virtual void slot47();
-virtual void slot48();
-virtual void slot49();
-virtual void slot50();
-virtual void slot51();
-virtual void slot52();
-virtual void slot53();
-virtual void slot54();
-virtual void slot55();
-virtual void slot56();
-virtual void slot57(int);
-};
-extern "C" void onDeadEnd__7FighterFv(Fighter* self) {
-    soModuleAccesser* accesser = self->m_moduleAccesser;
-    if ((lbl_27_rodata_1E18[self->getFtKind()] & 1) ||
-        accesser->m_enumerationStart->m_workManageModule->isFlag(0x12000008) == 1) {
-        endFinal__7FighterFbbb(self, true, false, 0);
+void Fighter::onDeadEnd() {
+    soModuleAccesser* moduleAccesser = m_moduleAccesser;
+    if ((lbl_27_rodata_1E18[getFtKind()] & 1) || moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true) {
+        endFinal(true, false, false);
     }
-    if (!self->getOwner()->isSubOwner()) {
+    if (!getOwner()->isSubOwner()) {
         soDamageAttackerInfo info;
-        accesser->m_enumerationStart->m_damageModule->getAttackerInfo(&info);
-        if (!*((unsigned char*)g_ftManager + 0x6d) ||
-            !self->m_moduleAccesser->m_enumerationStart->m_workManageModule->isFlag(0x12000018)) {
-            if (info.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(info.m_indirectEntryId) == 1) {
+        moduleAccesser->getDamageModule().getAttackerInfo(&info);
+        if (!g_ftManager->m_isStamina || !m_moduleAccesser->getWorkManageModule().isFlag(0x12000018)) {
+            if (info.m_indirectSoKind == 0 && g_ftManager->isValidEntryId(info.m_indirectEntryId) == true) {
                 g_ftAudienceManager->m_audience->checkCheerDefeat(info.m_indirectEntryId);
-                g_ftManager->setBeat(self->m_entryId, info.m_indirectEntryId);
+                g_ftManager->setBeat(m_entryId, info.m_indirectEntryId);
             } else {
-                g_ftManager->setSuicide(self->m_entryId);
+                g_ftManager->setSuicide(m_entryId);
             }
-            int entry;
+            int entryId;
             ftManager* manager;
             soWorkManageModule* work;
-            work = accesser->m_enumerationStart->m_workManageModule;
-            entry = self->m_entryId;
+            work = moduleAccesser->m_enumerationStart->m_workManageModule;
+            entryId = m_entryId;
             manager = g_ftManager;
-            manager->setDead(entry, work->getInt(0x10000028), work->getInt(0x1000002a));
+            manager->setDead(entryId, work->getInt(0x10000028), work->getInt(0x1000002a));
         }
-        soWorkManageModule* work = accesser->m_enumerationStart->m_workManageModule;
-        int attacker = info.m_indirectEntryId;
-        int entry = self->m_entryId;
-        ::g_soLogEventPresenter.notifyLogEventDead(entry, attacker, work->getInt(0x10000028), work->getInt(0x10000029));
+        soWorkManageModule* work = moduleAccesser->m_enumerationStart->m_workManageModule;
+        int attackerEntryId = info.m_indirectEntryId;
+        int entryId = m_entryId;
+        g_soLogEventPresenter.notifyLogEventDead(entryId, attackerEntryId, work->getInt(0x10000028), work->getInt(0x10000029));
     }
-    ((ControllerCall*)accesser->m_enumerationStart->m_controllerModule)->slot57(1);
-}
+    moduleAccesser->getControllerModule().stopRumble(true);
 }
 
 // TODO: clean up, give variables real names
