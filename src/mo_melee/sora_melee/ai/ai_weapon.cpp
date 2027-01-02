@@ -1,9 +1,7 @@
-// MATCH-ONLY: reuse the native vector-add register form used by the bike utilities.
-#define MT_VEC3F_BIKE_UTILITY_OPERATORS
-#define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST
-#define MT_VEC3F_SCALE_FRESH_REGS 2
-#define MT_VEC3F_ADD_RHS_RESULT_XY_FIRST
-#define MT_VEC3F_MUL_INLINE
+// BYTES: register order of the inline paired-single Vec3f helpers in this unit (see mt_vector.h).
+#define MT_VEC3F_SUB_FRESH_REGS_RESULT_FIRST // update, update_core2, search, search_gimmic, predict_core
+#define MT_VEC3F_SCALE_FRESH_REGS 2 // predict_core
+#define MT_VEC3F_ADD_RHS_RESULT_XY_FIRST // predict_core
 #include <ai/ai_weapon.h>
 #include <ai/ai_mgr.h>
 #include <ai/ai_param.h>
@@ -29,22 +27,7 @@
 #include <mt/mt_common.h>
 
 namespace aiweapon {
-// MATCH-ONLY: the prediction core calls the scalar solver out of line.
-int calc_acc(float, float, float, float, float, float*, float*, float*, float*) __attribute__((never_inline));
-}
-
-int aiWeapon::getWnKind() {
-    if (m_type != 0) {
-        return -1;
-    }
-    return m_kind;
-}
-
-int aiWeapon::getItKind() {
-    if (m_type != 1 && m_type != 4 && m_type != 5) {
-        return -1;
-    }
-    return m_kind;
+int calc_acc(float*, float*, float*, float*, float, float, float, float, float);
 }
 
 aiWeaponMgr::aiWeaponMgr() {
@@ -742,6 +725,40 @@ int aiWeapon::predict(const Vec3f* pos, float radius, int frames) {
 // narrow phase intersects the two candidate contact intervals on each axis.
 // Keep the native half-frame integration and asymmetric axis extents: these
 // queries are the CPU's approximation, rather than the collision engine.
+namespace aiweapon {
+// HYPOTHESIS: name and shape. The end point of a straight path: the step is taken by value, x starts from the current
+// position and y from the copied start point.
+inline void calc_end(Vec2f* end, const Vec2f& start, const Vec2f& current, Vec2f travel) {
+    end->m_x = current.m_x + travel.m_x;
+    end->m_y = start.m_y + travel.m_y;
+}
+
+// HYPOTHESIS: name. One axis of the accelerated path: writes the first and last coordinate reached within `frames`
+// and returns whether the weapon turns around on this axis.
+inline bool calc_turn(float origin, float speed, float accel, int frames, float halfFrameSq, Vec2f* start, Vec2f* end, int axis) {
+    float turn;
+    float time = frames;
+    float* first = axis == 0 ? &start->m_x : &start->m_y;
+    float* last = axis == 0 ? &end->m_x : &end->m_y;
+    bool turns;
+    if (speed * accel >= 0.0f) {
+        *first = origin;
+        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+        turns = false;
+    } else {
+        turn = __fabsf(speed / accel);
+        *first = origin + speed * turn + (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
+        if (turn < 0.5f * time) {
+            *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+        } else {
+            *last = origin;
+        }
+        turns = true;
+    }
+    return turns;
+}
+}
+
 int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
     int motion = 0;
     float extentX;
@@ -783,64 +800,11 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
             end = *future.xy();
         } else {
             motion = 1;
-            // MATCH-ONLY: both axes are written out with a flag and pointers; the original is probably one inlined helper.
-            {
-                float origin;
-                float speed;
-                float accel = m_acceleration.m_x;
-                speed = m_velocity.m_x;
-                origin = m_pos.m_x;
-                float time = frames;
-                float* first = &start.m_x;
-                float* last = &end.m_x;
-                bool turns;
-                if (speed * accel >= 0.0f) {
-                    *first = origin;
-                    *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    turns = false;
-                } else {
-                    float turn = __fabsf(speed / accel);
-                    *first = origin + speed * turn +
-                                (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
-                    if (turn < 0.5f * time) {
-                        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    } else {
-                        *last = origin;
-                    }
-                    turns = true;
-                }
-                if (turns) {
-                    motion = 2;
-                }
+            if (aiweapon::calc_turn(m_pos.m_x, m_velocity.m_x, m_acceleration.m_x, frames, halfFrameSq, &start, &end, 0)) {
+                motion = 2;
             }
-            {
-                float origin;
-                float speed;
-                float accel = m_acceleration.m_y;
-                speed = m_velocity.m_y;
-                origin = m_pos.m_y;
-                float time = frames;
-                float* first = &start.m_y;
-                float* last = &end.m_y;
-                bool turns;
-                if (speed * accel >= 0.0f) {
-                    *first = origin;
-                    *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    turns = false;
-                } else {
-                    float turn = __fabsf(speed / accel);
-                    *first = origin + speed * turn +
-                                (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
-                    if (turn < 0.5f * time) {
-                        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    } else {
-                        *last = origin;
-                    }
-                    turns = true;
-                }
-                if (turns) {
-                    motion = 2;
-                }
+            if (aiweapon::calc_turn(m_pos.m_y, m_velocity.m_y, m_acceleration.m_y, frames, halfFrameSq, &start, &end, 1)) {
+                motion = 2;
             }
         }
     } else {
@@ -854,10 +818,7 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
             start = *m_pos.xy();
             float travelX = velocity.m_x * frames;
             float travelY = velocity.m_y * frames;
-            // MATCH-ONLY: the original copies the step through a second temporary.
-            const Vec2f& travel = Vec2f(Vec2f(travelX, travelY));
-            end.m_x = start.m_x + travel.m_x;
-            end.m_y = start.m_y + travel.m_y;
+            aiweapon::calc_end(&end, start, *m_pos.xy(), Vec2f(travelX, travelY));
         } else {
             return -1;
         }
@@ -875,8 +836,8 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
     case 2: {
         float xEntry0, xExit0, xEntry1, xExit1;
         float yEntry0, yExit0, yEntry1, yExit1;
-        if (!aiweapon::calc_acc(pos.m_x, velocity.m_x, m_acceleration.m_x, radius, m_pos.m_x,
-                                &xEntry0, &xExit0, &xEntry1, &xExit1)) {
+        if (!aiweapon::calc_acc(&xEntry0, &xExit0, &xEntry1, &xExit1,
+                                pos.m_x, velocity.m_x, m_acceleration.m_x, radius, m_pos.m_x)) {
             if (!(pos.m_x - radiusX <= m_pos.m_x && pos.m_x + radiusX >= m_pos.m_x)) {
                 return -1;
             }
@@ -885,8 +846,8 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
             xExit1 = 99999.9f;
             xEntry1 = 99999.9f;
         }
-        if (!aiweapon::calc_acc(pos.m_y, velocity.m_y, m_acceleration.m_y, radius, m_pos.m_y,
-                                &yEntry0, &yExit0, &yEntry1, &yExit1)) {
+        if (!aiweapon::calc_acc(&yEntry0, &yExit0, &yEntry1, &yExit1,
+                                pos.m_y, velocity.m_y, m_acceleration.m_y, radius, m_pos.m_y)) {
             if (!(pos.m_y - radiusY <= m_pos.m_y && pos.m_y + radiusY >= m_pos.m_y)) {
                 return -1;
             }
@@ -961,6 +922,20 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
 class aiMgr;
 extern aiMgr* g_aiMgr;
 
+int aiWeapon::getWnKind() {
+    if (m_type != 0) {
+        return -1;
+    }
+    return m_kind;
+}
+
+int aiWeapon::getItKind() {
+    if (m_type != 1 && m_type != 4 && m_type != 5) {
+        return -1;
+    }
+    return m_kind;
+}
+
 AiClBlock* aiWeapon::getFloorBlk() {
     if ((m_flags & 4) == 0) {
         Vec3f above = m_pos + Vec3f(0.0f, 5.0f, 0.0f);
@@ -976,8 +951,8 @@ AiClBlock* aiWeapon::getFloorBlk() {
 // HYPOTHESIS: aiweapon is a namespace rather than a class with static helpers;
 // the map spelling and the absence of a receiver establish the calling ABI.
 namespace aiweapon {
-int calc_acc(float target, float velocity, float acceleration, float radius, float position,
-             float* entry0, float* exit0, float* entry1, float* exit1) {
+int calc_acc(float* entry0, float* exit0, float* entry1, float* exit1,
+             float target, float velocity, float acceleration, float radius, float position) {
     float absAcceleration = __fabsf(acceleration);
     if (absAcceleration > 0.001f) {
         float turn = -(velocity / acceleration);
