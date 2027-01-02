@@ -6967,7 +6967,7 @@ config.libs = [
         "cflags": cflags_rel,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_menu/mu_select_stage_task.cpp"),
+            Object(Matching, "mo_menu/mu_select_stage_task.cpp"),
             Object(Matching, "mo_menu/mu_select_stage_file_task.cpp"),
             Object(Matching, "mo_menu/mu_stage_table.cpp"),
         ],

@@ -1217,16 +1217,7 @@ void muSelectStageTask::processDefaultWithScreen() {
         } else {
             pos = m_objs[Obj_EditLine + m_pointerJump.m_index]->getGlobalPosition();
         }
-        {
-            const Vec2f& cursorPos = Vec2f(pos.m_x, pos.m_y);
-            MuObject* cursor = m_objs[Obj_Pointer];
-            // MATCH-ONLY: a temporary, so that it lies below the pairs.
-            Vec3f* trans = &Vec3f();
-            *trans = cursor->m_trans;
-            trans->m_x = cursorPos.m_x;
-            trans->m_y = cursorPos.m_y;
-            cursor->setTrans(trans);
-        }
+        setPointerPos(Vec2f(pos.m_x, pos.m_y));
         m_pointerJump.m_isRequested = 0;
     }
     if (isOnline()) {
@@ -1456,8 +1447,7 @@ void muSelectStageTask::onlineProc() {
         msgId = -1;
         if (m_joinState == 0) {
             switch (fn_800CCA9C(wifi, &error, &errorCode)) {
-            // MATCH-ONLY: the empty case gives the original's compare tree.
-            case 1:
+            case 1: // still waiting: nothing to do yet
                 break;
             case 2:
                 m_joinState = 1;
@@ -1700,6 +1690,8 @@ void muSelectStageTask::randomProc() {
 }
 
 void muSelectStageTask::editLoadingProc() {
+    // Not read, but the original has this third copy of the team table in .rodata here (after selectingProc's pool).
+    static const u8 s_teamColors[] = {0, 1, 3};
     m_loadWait--;
     muSelectStageEditRequest::State state = s_fileTask->m_edit.m_state;
     if (state != muSelectStageEditRequest::State_None) {
@@ -1738,6 +1730,13 @@ inline int getAltButton(const gfPadStatus* pad) {
         return 1;
     }
     return (pad->m_buttonsCurrentFrame2.bits & s_altButtons[pad->m_controllerType][1]) ? 2 : 0;
+}
+
+// Whether the pointer is on the icon of that thumbnail.
+static inline int isIconPointed(muSelectStageTask* task, int index) {
+    Vec2f pos;
+    pos = task->getPointerPos();
+    return task->isObjPointed(&pos, task->m_objs[muSelectStageTask::Obj_Icon + index], -1);
 }
 
 // The pad that pressed A or Start in this frame.
@@ -1833,18 +1832,10 @@ int muSelectStageTask::buttonProc() {
             top = m_objs[Obj_ScrollBar]->getGlobalPosition("upN");
             bottom = m_objs[Obj_ScrollBar]->getGlobalPosition("downN");
             top.m_y = (top.m_y + bottom.m_y) / 2.0f;
-            {
-                // MATCH-ONLY: temporaries, so that they lie below the other vectors.
-                Vec3f* trans = &Vec3f();
-                Vec2f* pos = &Vec2f();
-                pos->m_x = top.m_x;
-                pos->m_y = top.m_y;
-                MuObject* cursor = m_objs[Obj_Pointer];
-                *trans = cursor->m_trans;
-                trans->m_x = pos->m_x;
-                trans->m_y = pos->m_y;
-                cursor->setTrans(trans);
-            }
+            Vec2f pos;
+            pos.m_x = top.m_x;
+            pos.m_y = top.m_y;
+            setPointerPos(pos);
         }
     }
     if ((status.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_A) || (status.m_buttonsPressedThisFrame.bits & GF_PAD_BUTTON_BIT_START)) {
@@ -1959,71 +1950,20 @@ int muSelectStageTask::buttonProc() {
                         m_selKind = Sel_Stage;
                         m_selStage = exchangeMuStageKindToSrStageKind__6muMenuFiii(stage);
                     }
-                    // MATCH-ONLY: temporaries, as above.
-                    Vec3f* trans = &Vec3f();
-                    *trans = m_objs[Obj_Pointer]->m_trans;
-                    Vec2f* temp = &Vec2f(trans->m_x, trans->m_y);
-                    Vec2f* cursor = &Vec2f(*temp);
-                    Vec2f* pos = &Vec2f();
-                    *pos = *cursor;
-                    if (!isObjPointed(pos, m_objs[Obj_Icon + index], -1)) {
+                    if (!isIconPointed(this, index)) {
                         m_pointerJump.m_isRequested = 1;
                         m_pointerJump.m_isEditLine = 0;
                         m_pointerJump.m_index = m_pointedThumb;
                     }
                     playSE(0x13);
-                    if (m_mode != Mode_MyMusic) {
-                        // MATCH-ONLY: startRumble written out; expanded from the helper, the player and the index swap registers.
-                        int i;
-                        gmPlayerInitData* player = g_GameGlobal->m_selCharData->m_playersInitData;
-                        for (i = 0; i < 4; i++, player++) {
-                            if (player->m_state == 0 && (u8)player->m_controllerNo - 1 == padNo) {
-                                break;
-                            }
-                        }
-                        if (i < 4) {
-                            int name = player->m_nameIndex;
-                            if (name == 0x78) {
-                                name = -1;
-                            }
-                            muMenu::startRumbleController(padNo, 10, name);
-                        }
-                    }
-                    {
-                        gfPadStatus status;
-                        g_gfPadSystem->getSysPadStatus(padNo, &status);
-                        m_altButton = getAltButton(&status);
-                    }
-                    m_padNo = padNo;
+                    setDecisionPad(padNo);
                     result = 1;
                 }
             } else if (m_pointedEdit >= 0) {
                 m_selStage = m_pointedEdit;
                 m_selKind = Sel_CustomStage;
                 playSE(0x13);
-                if (m_mode != Mode_MyMusic) {
-                    // MATCH-ONLY: as above.
-                    int i;
-                    gmPlayerInitData* player = g_GameGlobal->m_selCharData->m_playersInitData;
-                    for (i = 0; i < 4; i++, player++) {
-                        if (player->m_state == 0 && (u8)player->m_controllerNo - 1 == padNo) {
-                            break;
-                        }
-                    }
-                    if (i < 4) {
-                        int name = player->m_nameIndex;
-                        if (name == 0x78) {
-                            name = -1;
-                        }
-                        muMenu::startRumbleController(padNo, 10, name);
-                    }
-                }
-                {
-                    gfPadStatus status;
-                    g_gfPadSystem->getSysPadStatus(padNo, &status);
-                    m_altButton = getAltButton(&status);
-                }
-                m_padNo = padNo;
+                setDecisionPad(padNo);
                 result = 1;
             }
             if (result != 1) {
