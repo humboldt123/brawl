@@ -461,7 +461,7 @@ modules:
   hash: 873352706f34abb161668a36ceeda4520f51802f
   splits: config/RSBE01_02/rels/st_dxgreens/splits.txt
   symbols: config/RSBE01_02/rels/st_dxgreens/symbols.txt
-  force_active: [HomeBtnIcon]
+  force_active: [create__10stDxGreensFv, HomeBtnIcon]
 - object: files/module/st_dxrcruise.rel
   hash: 86e22c8fb2b4f8bc692a4010714b3b3c544be6cb
   splits: config/RSBE01_02/rels/st_dxrcruise/splits.txt

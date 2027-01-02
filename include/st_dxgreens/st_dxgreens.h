@@ -95,7 +95,7 @@ public:
     virtual SListNode* getList(u8 index, nw4r::ut::LinkList<SListNode, 0>* list);
     virtual SListNode* getListTop(nw4r::ut::LinkList<SListNode, 0>* list);
     virtual SListNode* getListEnd(nw4r::ut::LinkList<SListNode, 0>* list);
-    virtual bool isBamperVector();
+    virtual bool isBamperVector() { return true; }
     virtual void getItemPac(gfArchive** brres, gfArchive** param, itKind itemID, int variantID);
 
     static stClassInfoImpl<Stages::DxGreens, stDxGreens> bss_loc_14;

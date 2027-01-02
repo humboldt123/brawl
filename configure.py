@@ -7300,7 +7300,7 @@ config.libs = [
         "cflags": cflags_rel,
         "host": False,
         "objects": [
-            Object(NonMatching, "mo_stage/st_dxgreens/st_dxgreens.cpp"),
+            Object(Matching, "mo_stage/st_dxgreens/st_dxgreens.cpp"),
             Object(Matching, "mo_stage/st_dxgreens/gr_dxgreens.cpp"),
             Object(Matching, "mo_stage/st_dxgreens/gr_dxgreens_blockpos.cpp"),
             Object(Matching, "mo_stage/st_dxgreens/gr_dxgreens_block.cpp"),
