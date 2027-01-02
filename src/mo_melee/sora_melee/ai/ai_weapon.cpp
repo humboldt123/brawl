@@ -739,6 +739,33 @@ int aiWeapon::predict(const Vec3f* pos, float radius, int frames) {
 // narrow phase intersects the two candidate contact intervals on each axis.
 // Keep the native half-frame integration and asymmetric axis extents: these
 // queries are the CPU's approximation, rather than the collision engine.
+namespace aiweapon {
+// HYPOTHESIS: name. One axis of the accelerated path: writes the first and last coordinate reached within `frames`
+// and returns whether the weapon turns around on this axis.
+inline bool calc_turn(float origin, float speed, float accel, int frames, float halfFrameSq, Vec2f* start, Vec2f* end, int axis) {
+    float turn;
+    float time = frames;
+    float* first = axis == 0 ? &start->m_x : &start->m_y;
+    float* last = axis == 0 ? &end->m_x : &end->m_y;
+    bool turns;
+    if (speed * accel >= 0.0f) {
+        *first = origin;
+        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+        turns = false;
+    } else {
+        turn = __fabsf(speed / accel);
+        *first = origin + speed * turn + (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
+        if (turn < 0.5f * time) {
+            *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
+        } else {
+            *last = origin;
+        }
+        turns = true;
+    }
+    return turns;
+}
+}
+
 int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
     int motion = 0;
     float extentX;
@@ -780,64 +807,11 @@ int aiWeapon::predict_core(Vec3f pos, float radius, int frames) {
             end = *future.xy();
         } else {
             motion = 1;
-            // MATCH-ONLY: both axes are written out with a flag and pointers; the original is probably one inlined helper.
-            {
-                float origin;
-                float speed;
-                float accel = m_acceleration.m_x;
-                speed = m_velocity.m_x;
-                origin = m_pos.m_x;
-                float time = frames;
-                float* first = &start.m_x;
-                float* last = &end.m_x;
-                bool turns;
-                if (speed * accel >= 0.0f) {
-                    *first = origin;
-                    *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    turns = false;
-                } else {
-                    float turn = __fabsf(speed / accel);
-                    *first = origin + speed * turn +
-                                (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
-                    if (turn < 0.5f * time) {
-                        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    } else {
-                        *last = origin;
-                    }
-                    turns = true;
-                }
-                if (turns) {
-                    motion = 2;
-                }
+            if (aiweapon::calc_turn(m_pos.m_x, m_velocity.m_x, m_acceleration.m_x, frames, halfFrameSq, &start, &end, 0)) {
+                motion = 2;
             }
-            {
-                float origin;
-                float speed;
-                float accel = m_acceleration.m_y;
-                speed = m_velocity.m_y;
-                origin = m_pos.m_y;
-                float time = frames;
-                float* first = &start.m_y;
-                float* last = &end.m_y;
-                bool turns;
-                if (speed * accel >= 0.0f) {
-                    *first = origin;
-                    *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    turns = false;
-                } else {
-                    float turn = __fabsf(speed / accel);
-                    *first = origin + speed * turn +
-                                (0.5f * ((0.5f + turn) * (accel * (0.5f + turn))) - 0.125f * accel);
-                    if (turn < 0.5f * time) {
-                        *last = origin + speed * time + (0.5f * (accel * halfFrameSq) - 0.125f * accel);
-                    } else {
-                        *last = origin;
-                    }
-                    turns = true;
-                }
-                if (turns) {
-                    motion = 2;
-                }
+            if (aiweapon::calc_turn(m_pos.m_y, m_velocity.m_y, m_acceleration.m_y, frames, halfFrameSq, &start, &end, 1)) {
+                motion = 2;
             }
         }
     } else {
