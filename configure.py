@@ -3390,7 +3390,7 @@ config.libs = [
             Object(Matching, "mo_melee/sora_melee/wn/wn_toon_link_bow_arrow_status_uniq_process.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_snake_trenchmortar_bullet.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_snake_rgb6sight.cpp"),
-            Object(NonMatching, "mo_melee/sora_melee/wn/wn_snake_rgb6bullet.cpp"),
+            Object(Matching, "mo_melee/sora_melee/wn/wn_snake_rgb6bullet.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_snake_ladder.cpp"),
             Object(Matching, "mo_melee/sora_melee/wn/wn_snake_rgb6.cpp"),
             Object(Matching, "mo_melee/sora_melee/ft/ft_snake_status_uniq_process_grenade.cpp"),
