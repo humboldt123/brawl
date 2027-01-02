@@ -270,17 +270,19 @@ typedef struct _AXITD {
     u8 UNK_0x0[0x40];
 } AXITD;
 
-// TODO: clean up - the AXVPB statics are referenced through their symbol-map names (lbl_*) instead of real static variables
 extern AXPB* __AXPB;
 extern AXITD* __AXITD;
 extern s32 __AXMaxVoices;
 extern s32 __AXNumVoices;
 extern u32 __AXRecDspCycles;
 extern u32 __AXMaxDspCycles;
-extern u32 lbl_80478160[];
-#define __AXMixCycles lbl_804780E0
-extern u32 lbl_804780E0[];
-#define __AXRmtMixCycles lbl_80478160
+
+static u32 __AXMixCycles[] = {2,   408,  408,  810,  1404, 1404, 1404, 1404,
+                              408, 816,  816,  1218, 1812, 1812, 1812, 1812,
+                              707, 1115, 1115, 1517, 2111, 2111, 2111, 2111,
+                              707, 1115, 1115, 1517, 2111, 2111, 2111, 2111};
+
+static u32 __AXRmtMixCycles[] = {4, 86, 151, 151};
 
 s32 __AXGetNumVoices(void) {
     return __AXNumVoices;
