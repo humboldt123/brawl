@@ -1716,7 +1716,7 @@ config.libs = [
             Object(Matching, "havok/hkSweptTransformUtil.cpp", extra_cflags=["-inline noauto"]),
             Object(Matching, "havok/hkTransform.cpp"),
             Object(Matching, "havok/hkVector4.cpp"),
-            Object(NonMatching, "havok/hkBuildJacobianFromAtoms.cpp", extra_cflags=["-Cpp_exceptions on"]),
+            Object(Matching, "havok/hkBuildJacobianFromAtoms.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hk1dBilateralConstraintBuildJacobian.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(Matching, "havok/hkInternalConstraintUtils.cpp", extra_cflags=["-Cpp_exceptions on"]),
             Object(NonMatching, "havok/hkChainBuildJacobian.cpp", extra_cflags=["-Cpp_exceptions on"]),
