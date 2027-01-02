@@ -25,8 +25,8 @@ extern "C" void abort() __attribute__((noreturn));
 #include <mt/mt_matrix.h>
 #include <mt/mt_prng.h>
 #include <mt/mt_vector.h>
-#include <mu/adv/mu_adv_seal_win_notice.h>
 #include <mu/adv/mu_seal_figure_status.h>
+#include <mu/adv/mu_adv_seal_win_notice.h>
 #include <mu/menu.h>
 #include <mu/mu_msg.h>
 #include <nw4r/g3d/g3d_scngroup.h>
@@ -43,6 +43,8 @@ extern "C" void abort() __attribute__((noreturn));
 #include <string.h>
 #include <types.h>
 
+// The Wii call passes only the character ID. The two trailing arguments of the main symbol are unused.
+extern "C" bool isCharUsable__6muMenuFiii(int muCharKind);
 // ecMgr::getMdl / getMdlAnim (main, unnamed): the scene model and the animation of an effect model
 extern "C" nw4r::g3d::ScnMdlSimple* fn_800607C8(ecMgr* mgr, u32 handle);
 extern "C" gfModelAnimation* fn_80060858(ecMgr* mgr, u32 handle);
@@ -1457,7 +1459,7 @@ void muAdvSealTask::set_info(const muAdvSealRecord* rec, int num) {
         }
         for (i = 0; i < count; i++) {
             int chara = s_sealTask->m_sealList->getPutCharaNo(rec->m_key.m_id, i);
-            if (muMenu::isCharUsable(muMenu::exchangeGmCharacterKindToMuCharKind(chara))) {
+            if (isCharUsable__6muMenuFiii(muMenu::exchangeGmCharacterKindToMuCharKind(chara))) {
                 {
                     nw4r::g3d::ScnMdlSimple* obj = fn_800607C8(ec, s_sealTask->m_effect1AFEC[shown]);
                     if (obj != NULL) {
@@ -2267,26 +2269,17 @@ bool muAdvSealWinList::add_seal_num(u32 id, int num) {
     return false;
 }
 
-// Shows the texture of the archive that is named like the texture file (without its extension) on the preview.
-inline void muAdvSealWinMount::set_preview(u32 effect, const muAdvSealRecord* rec, nw4r::g3d::ResFile* arc) {
-    char name[0x80];
-    strcpy(name, rec->m_key.m_name);
-    name[strlen(name) - 6] = '\0';
-    fn_8006097C(g_ecMgr, effect, "tmp_lambert86", name, arc, 1);
-    fn_8006097C(g_ecMgr, effect, "tmp_lambert87", name, arc, 1);
-}
-
 static inline float getDispCurX(const muAdvSealList& list) {
     return list.m_dispCurPos.x;
 }
 
-// Shows the texture of the archive that is named like the texture file (without its extension) on a list row.
-static inline void sealSetPreview(u32 effect, const muAdvSealRecord* rec, nw4r::g3d::ResFile* arc) {
+// Shows the texture of the archive that is named like the texture file (without its extension) on a list row or the mount preview.
+static inline void sealSetPreview(u32 effect, const muAdvSealRecord* rec, nw4r::g3d::ResFile* arc, int preview) {
     char name[0x80];
     strcpy(name, rec->m_key.m_name);
     name[strlen(name) - 6] = '\0';
-    fn_8006097C(g_ecMgr, effect, "tmp_lambert86", name, arc, 0);
-    fn_8006097C(g_ecMgr, effect, "tmp_lambert87", name, arc, 0);
+    fn_8006097C(g_ecMgr, effect, "tmp_lambert86", name, arc, preview);
+    fn_8006097C(g_ecMgr, effect, "tmp_lambert87", name, arc, preview);
 }
 
 void muAdvSealWinList::update(u32 held, u32 trigger, u32 stick, const gfPadStatus* pad, int isActive, u32* isLeave, MuMsg* msg) {
@@ -2576,7 +2569,7 @@ void muAdvSealWinList::update(u32 held, u32 trigger, u32 stick, const gfPadStatu
                     muSealSetEffectHidden(ec, m_effect3CDC[i + line], 0);
                     rec = m_order[i + top]->m_data;
                     if (rec != NULL) {
-                        sealSetPreview(m_effect3D10[i + line], rec, &task->unk678);
+                        sealSetPreview(m_effect3D10[i + line], rec, &task->unk678, 0);
                         muSealSetEffectHidden(ec, m_effect3D10[i + line], 0);
                         ec->setMdlAnmIdx(m_effect3D10[i + line], 0, 1);
                         float ratio = static_cast<float>(rec->m_width) / static_cast<float>(rec->m_height);
@@ -3739,7 +3732,7 @@ void muAdvSealWinMount::set_preview(const muAdvSealRecord* rec) {
                     fn_80060A18(texEc, m_sealEffect[64], "tmp_lambert87", 0, texTask->m_texMgr.getTex(m_texHandle[64]), 0);
                     m_texState[64] = 0;
                 } else if (rec != NULL) {
-                    set_preview(m_sealEffect[64], rec, &texTask->unk678);
+                    sealSetPreview(m_sealEffect[64], rec, &texTask->unk678, 1);
                     m_texState[64] = 2;
                 }
             }
