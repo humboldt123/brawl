@@ -47,21 +47,25 @@ static inline void stickTilt(int v, float& tilt) {
     }
 }
 
-// TODO: 12 lines still differ, in float registers only: the original loads 1.0f after both 15-degree multiplies.
+// BYTES: the original keeps 15.0f and 1.0f in one register variable. Its first scheduling pass (before register
+// colouring) issues the 1.0f load after both tilt multiplies, and both constants get f0; that only happens when the two
+// assignments are one virtual register, and with opt_lifetimes on the compiler always splits them into two.
+#pragma opt_lifetimes off
 void cmMenuPadController::update(float) {
     gfCamera* camera = &m_cameraManager->m_cameras[0];
     if (!unk10) {
         storeDefault();
     }
     gfPadStatus status;
+    float scale;
+    float degToRad;
     // The original reads pad 0 twice before the loop and never uses the two stick values.
     g_gfPadSystem->getSysPadStatus(0, &status);
-    float firstX = (s8)status.m_subStickX;
+    float tiltX = status.m_subStickX;
     g_gfPadSystem->getSysPadStatus(0, &status);
-    float firstY = (s8)status.m_subStickY;
+    float tiltY = status.m_subStickY;
     int i;
-    // BYTES: the extrema are kept as raw bytes and compared as signed (the original copies the loaded byte, not its extension).
-    u8 maxX, maxY, minX, minY;
+    char maxX, maxY, minX, minY;
     maxX = 0;
     minX = 0;
     maxY = 0;
@@ -69,29 +73,33 @@ void cmMenuPadController::update(float) {
     for (i = 0; i < 8; i++) {
         g_gfPadSystem->getSysPadStatus(i, &status);
         if (status.m_error == 0) {
-            if ((s8)maxX < (s8)status.m_subStickX) {
+            if (maxX < status.m_subStickX) {
                 maxX = status.m_subStickX;
             }
-            if ((s8)minX > (s8)status.m_subStickX) {
+            if (minX > status.m_subStickX) {
                 minX = status.m_subStickX;
             }
-            if ((s8)maxY < (s8)status.m_subStickY) {
+            if (maxY < status.m_subStickY) {
                 maxY = status.m_subStickY;
             }
-            if ((s8)minY > (s8)status.m_subStickY) {
+            if (minY > status.m_subStickY) {
                 minY = status.m_subStickY;
             }
         }
     }
-    float tiltX, tiltY;
-    stickTilt((s8)maxX + (s8)minX, tiltX);
-    stickTilt((s8)maxY + (s8)minY, tiltY);
-    float degY = 15.0f * tiltY;
-    float degX = 15.0f * tiltX;
-    float rotX = 0.017453292f * -degY;
-    float rotY = 0.017453292f * degX;
+    stickTilt(maxX + minX, tiltX);
+    stickTilt(maxY + minY, tiltY);
+    scale = 15.0f;
+    float degY = scale * tiltY;
+    float degX = scale * tiltX;
+    degToRad = 0.017453292f;
+    degY = -degY;
+    float rotX = degToRad * degY;
+    float rotY = degToRad * degX;
     camera->m_rot = Vec2f(rotX, rotY);
     camera->m_transformFlag.m_mask = 0xe1;
-    camera->m_fovScale = 1.0f;
+    scale = 1.0f;
+    camera->m_fovScale = scale;
     camera->calc();
 }
+#pragma opt_lifetimes reset

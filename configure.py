@@ -1576,7 +1576,7 @@ config.libs = [
             Object(Matching, "sora/cm/cm_controller_adventure.cpp"),
             Object(Matching, "sora/cm/cm_controller_adventure_free.cpp"),
             Object(Matching, "sora/cm/cm_controller_animation.cpp"),
-            Object(NonMatching, "sora/cm/cm_controller_menu_pad.cpp"),
+            Object(Matching, "sora/cm/cm_controller_menu_pad.cpp"),
             Object(Matching, "sora/cm/cm_controller_photo.cpp"),
             Object(Matching, "sora/cm/cm_controller_fig_disp1.cpp"),
             Object(Matching, "sora/gm/gm_unk_800568C8.cpp"),
