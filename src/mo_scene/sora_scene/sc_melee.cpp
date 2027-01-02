@@ -1,4 +1,5 @@
 #define SC_MELEE_FULL
+#define SC_MELEE_FORWARD_OPERATORS
 #include <ef/ef_screen.h>
 #include <ft/ft_manager.h>
 #include <gf/gf_application.h>
@@ -55,10 +56,11 @@
 #include <st/loader/st_loader_sand_bag.h>
 #include <st/operator/st_operator_adv_bgm.h>
 #include <st/operator/st_operator_appearance_fighter_kumite.h>
+// The defeat-boss operator's header comes before the appearance helper's (the order of their names in .data).
+#include <st/operator/st_operator_defeat_boss.h>
 #include <st/operator/st_operator_appearance_helper.h>
 #include <st/operator/st_operator_debug_reset_fighter.h>
 #include <st/operator/st_operator_debug_stage_pause.h>
-#include <st/operator/st_operator_defeat_boss.h>
 #include <st/operator/st_operator_drop_item_for_event.h>
 #include <st/operator/st_operator_end_production.h>
 #include <st/operator/st_operator_fighter_change.h>
@@ -78,6 +80,10 @@
 #include <st/st_event_rule_grow_up.h>
 #include <st/stage.h>
 #include <types.h>
+inline stOperatorNetwork::~stOperatorNetwork() { }
+
+// The physics interface of the scene (the main program's phInterface singleton, unnamed there).
+extern phInterface* lbl_8049DEC8;
 
 // A static pair of the module that its initializer function fills in (the same shape as the one of scButton).
 // HYPOTHESIS: the names; the pairs are not read in this unit.
@@ -92,9 +98,15 @@ static scMeleeEntry s_entryShown(0xFF, 1);
 // The melee mode the scene keeps while it runs; the other melee scenes copy it from GameGlobal as well.
 gmGlobalModeMelee lbl_1_bss_90;
 // The notification the replay recorder sends when a sync command arrives; it remembers the command 6.
-class NoContest_IKeyRecord_SyncCommandCallback : public ipKeyRecorder::CallBack {
+class NoContest_IKeyRecord_SyncCommandCallback : public IKeyRecord_SyncCommandCallback {
 public:
-    virtual bool notify_SyncCommand(u8 command, u16 value);
+    virtual int notify_SyncCommand(u8 command, u16 value) {
+        if (command != 6) {
+            return false;
+        }
+        m_unk4 = 1;
+        return true;
+    }
     u8 m_unk4;
 };
 
@@ -168,7 +180,8 @@ static scMeleeBootParam s_bootParams[34] = {
     { { 32, 0, 32, 0, 0x00000000 } },
     { { 33, 0, 33, 0, 0x00800000 } },
 };
-static scMeleeBootParam s_currentBootParam;
+// Global: the player loader of sora_melee reads whether the match is online from it.
+scMeleeBootParam s_currentBootParam;
 static NoContest_IKeyRecord_SyncCommandCallback s_noContest;
 
 // HYPOTHESIS: the structure the boot parameter number comes from (the high six bits of its byte 8).
@@ -200,19 +213,6 @@ struct GlobalEventRule {
 };
 extern GlobalEventRule lbl_27_bss_5B58;
 
-// What the scene touches of the file io manager.
-struct scMeleeFileIOFlags {
-    u8 m_unk0[0x98];
-    u8 m_unk98_b7 : 1;
-    u8 m_unk98_b6 : 1;
-    u8 m_unk98_b5 : 1;
-    u8 m_unk98_b4 : 1;
-    u8 m_unk98_b3 : 4;
-};
-struct scMeleeItemSets {
-    u8 m_unk0[0xC];
-    gmStageData::ItemCollection m_sets[4];
-};
 // The camera shake (0x8009D2DC gives the one instance).
 extern "C" cmQuake* fn_8009D2DC();
 extern "C" void fn_8009C61C(CameraController* camera);
@@ -230,6 +230,11 @@ extern "C" void fn_27_24DD38(gmResultInfo* result);
 extern "C" bool fn_27_2544C8(void* noContest);
 extern "C" void fn_27_2544D0(void* noContest);
 extern "C" void fn_27_2544DC(void* debugIntrusion);
+
+// The corps of the current event, read through an accessor (its result is a temporary, not a named local).
+static inline gmGlobalCorps* getGlobalCorps() {
+    return g_GameGlobal->m_corps;
+}
 
 scMelee* scMelee::create() {
     return new (Heaps::GlobalMode) scMelee("scMelee");
@@ -311,23 +316,6 @@ void scMelee::clearInstance() {
     s_noContest.m_unk4 = 0;
 }
 
-void scMelee::createManagers() {
-    if (g_HeapInfos[0xD].m_name != NULL) {
-        phInterface* physics = new (Heaps::Physics) phInterface();
-        phInterface::s_instance = physics;
-        static_cast<gfTask*>(physics)->init();
-    }
-    g_ftManager->setDefault();
-    g_ftManager->start();
-    scMeleeItemSets* sets = reinterpret_cast<scMeleeItemSets*>(g_GameGlobal->m_stageData);
-    sets->m_sets[0].m_num = 0;
-    sets->m_sets[1].m_num = 0;
-    sets->m_sets[2].m_num = 0;
-    sets->m_sets[3].m_num = 0;
-    g_gfSceneRoot->unk465_5 = 0;
-    reinterpret_cast<scMeleeFileIOFlags*>(g_gfFileIOManager)->m_unk98_b4 = 0;
-}
-
 extern "C" void fn_8011031C(gmPlayerInitData* player);
 extern "C" void fn_80110368(gmPlayerInitData* player);
 extern "C" void fn_80110410(gmGlobalModeMelee* melee);
@@ -348,7 +336,7 @@ void scMelee::start() {
         startController__20stOperatorControllerFv(m_operatorController, lbl_1_bss_90.m_meleeInitData.m_0x82_6);
     }
     if (ipSwitch::getInstance() != NULL && ipSwitch::getInstance()->m_keyRecorder != NULL) {
-        ipSwitch::getInstance()->m_keyRecorder->addCallBack(&s_noContest);
+        ipSwitch::getInstance()->m_keyRecorder->addCallBack(reinterpret_cast<ipKeyRecorder::CallBack*>(&s_noContest));
         s_noContest.m_unk4 = 0;
     }
     bool isDropItem = true;
@@ -508,7 +496,7 @@ void scMelee::start() {
                 m_loaderInfo->setResouceType(9, m_unkDC);
             }
         } else if (lbl_1_bss_90.m_meleeInitData.m_corpsKind == 4) {
-            gmGlobalCorps* corps = g_GameGlobal->m_corps;
+            gmGlobalCorps* corps = getGlobalCorps();
             gmGlobalCorpsConvertAllStarToCorps(corps);
             if (lbl_1_bss_90.m_meleeInitData.m_gameMode == 2) {
                 if (m_loaderInfo != NULL) {
@@ -616,7 +604,7 @@ void scMelee::start() {
             m_loaderInfo->setGlobalModeMelee(&lbl_1_bss_90);
         }
         if (lbl_1_bss_90.m_meleeInitData.m_corpsKind == 4) {
-            gmGlobalCorps* corps = (0, g_GameGlobal->m_corps); // MATCH-ONLY: comma expression
+            gmGlobalCorps* corps = getGlobalCorps();
             lbl_1_bss_90.m_meleeInitData.m_isTeams = false;
             u8 num = corps->_1 < (u8)corps->m_numFightersInCurrentStage ? corps->_1 : (u8)corps->m_numFightersInCurrentStage;
             int end = corps->_0 + num < 7 ? corps->_0 + num : 7;
@@ -1228,7 +1216,7 @@ void scMelee::setupSuddenDeath() {
         if (lbl_1_bss_90.m_playersInitData[i].m_state != 3) {
             int startStock;
             do {
-                if (((u8*)result)[1] == 1) {
+                if (result->m_gameRule == 1) {
                     gmPlayerResultInfo* info = &result->m_playersResultInfo[lbl_1_bss_90.m_playersInitData[i].m_playerNo];
                     if (info->m_isStamina) {
                         stock = 1;
@@ -2426,31 +2414,31 @@ void scMelee::stopGame(bool unk) {
             if (!s_currentBootParam.m_unk10_b3 && !unkD8_b3 && initData->m_gameMode != 0x21 && !initData->m_0x5a_4) {
                 u16 j;
                 int i;
-                scMeleeItemSets* sets = (scMeleeItemSets*)g_GameGlobal->m_stageData;
-                // Steps one set further on each pass, so the current one is always its first.
-                scMeleeItemSets* set = sets;
-                for (i = 0; i < 4; i++, set = (scMeleeItemSets*)((u8*)set + sizeof(gmStageData::ItemCollection))) {
-                    for (j = 0; j < set->m_sets[0].m_num; j++) {
-                        switch (set->m_sets[0].m_kinds[j]) {
+                gmStageData* stageData = g_GameGlobal->m_stageData;
+                // The pointer steps by one collection, so each player's collection is always the first of it.
+                gmStageData* set = stageData;
+                for (i = 0; i < 4; i++, set = reinterpret_cast<gmStageData*>(reinterpret_cast<gmStageData::ItemCollection*>(set) + 1)) {
+                    for (j = 0; j < set->m_itemCollections[0].m_num; j++) {
+                        switch (set->m_itemCollections[0].m_kinds[j]) {
                         case 0x17:
-                            fn_80052704(set->m_sets[0].m_variations[j], 1);
+                            fn_80052704(set->m_itemCollections[0].m_variations[j], 1);
                             break;
                         case 0x33:
-                            fn_80052AC0(set->m_sets[0].m_variations[j], 1);
+                            fn_80052AC0(set->m_itemCollections[0].m_variations[j], 1);
                             break;
                         case 0xB:
                             gmSetBGMIDUseEnable(gmLotCD());
                             break;
                         case 0xF:
-                            fn_80051440(set->m_sets[0].m_variations[j]);
+                            fn_80051440(set->m_itemCollections[0].m_variations[j]);
                             break;
                         }
                     }
                 }
-                sets->m_sets[0].m_num = 0;
-                sets->m_sets[1].m_num = 0;
-                sets->m_sets[2].m_num = 0;
-                sets->m_sets[3].m_num = 0;
+                stageData->m_itemCollections[0].m_num = 0;
+                stageData->m_itemCollections[1].m_num = 0;
+                stageData->m_itemCollections[2].m_num = 0;
+                stageData->m_itemCollections[3].m_num = 0;
             }
             m_handle2 = scMeleeHandle(2, 0xC67);
             break;
@@ -2703,8 +2691,8 @@ void scMelee::quitRemove(bool unk) {
                 m_stageEvent->destroy();
             }
             if (g_HeapInfos[0xD].m_name != NULL) {
-                phInterface::s_instance->removeHavokSystem();
-                phInterface::s_instance->deleteInstance();
+                lbl_8049DEC8->removeHavokSystem();
+                lbl_8049DEC8->deleteInstance();
             }
             m_handle1 = scMeleeHandle(1, 0xD33);
             goto wait;
@@ -2816,7 +2804,7 @@ void scMelee::quitRemove(bool unk) {
         case 0xD59:
             s_currentBootParam = s_bootParams[0];
             if (ipSwitch::getInstance() != NULL && ipSwitch::getInstance()->m_keyRecorder != NULL) {
-                ipSwitch::getInstance()->m_keyRecorder->removeCallBack(&s_noContest);
+                ipSwitch::getInstance()->m_keyRecorder->removeCallBack(reinterpret_cast<ipKeyRecorder::CallBack*>(&s_noContest));
             }
             if (fn_8009D2DC() != NULL) {
                 float scale = 1.0f;
@@ -2824,7 +2812,7 @@ void scMelee::quitRemove(bool unk) {
                 cmQuake* quake = fn_8009D2DC();
                 quake->unk8 = quake->unkC * scale;
             }
-            ((scMeleeFileIOFlags*)g_gfFileIOManager)->m_unk98_b4 = 1;
+            g_gfFileIOManager->unk98_b4 = true;
             m_handle1 = scMeleeHandle(2, 0xD70);
             break;
         }
@@ -2833,6 +2821,32 @@ void scMelee::quitRemove(bool unk) {
             gfTaskScheduler::getInstance()->updateStatus();
         }
     } while (unk && m_handle1.m_id != 2);
+}
+
+void scMelee::createManagers() {
+    if (g_HeapInfos[0xD].m_name != NULL) {
+        phInterface* physics = new (Heaps::Physics) phInterface();
+        lbl_8049DEC8 = physics;
+        static_cast<gfTask*>(physics)->init();
+    }
+    g_ftManager->setDefault();
+    g_ftManager->start();
+    gmStageData* stageData = g_GameGlobal->m_stageData;
+    stageData->m_itemCollections[0].m_num = 0;
+    stageData->m_itemCollections[1].m_num = 0;
+    stageData->m_itemCollections[2].m_num = 0;
+    stageData->m_itemCollections[3].m_num = 0;
+    g_gfSceneRoot->unk465_5 = 0;
+    g_gfFileIOManager->unk98_b4 = false;
+}
+
+void scMelee::setCurrentBootParam(void* param) {
+    scMeleeBootParam* entry = getBootParam(static_cast<scMeleeBootInfo*>(param)->m_index);
+    if (entry != NULL) {
+        s_currentBootParam = *entry;
+    } else {
+        s_currentBootParam = s_bootParams[0];
+    }
 }
 
 void scMelee::fixSubcolor() {
@@ -2861,21 +2875,12 @@ void scMelee::fixSubcolor() {
     }
 }
 
-void scMelee::setCurrentBootParam(void* param) {
-    scMeleeBootParam* entry = getBootParam(static_cast<scMeleeBootInfo*>(param)->m_index);
-    if (entry != NULL) {
-        s_currentBootParam = *entry;
-    } else {
-        s_currentBootParam = s_bootParams[0];
-    }
-}
-
 // HYPOTHESIS: the rate of the event 0x12 by its difficulty.
 static float s_eventRates[3] = { 2.0f, 1.5f, 1.5f };
 
 // Sets the rule and the tuning of the event that is played.
 void scMelee::startEvent() {
-    OSReport("[scMelee] startEvent EventID:0x%02X PlayeMode:%s\n", lbl_1_bss_90.m_meleeInitData.m_event, lbl_1_bss_90.m_meleeInitData.m_event & 0x80 ? "2P" : "1P");
+    OSReport("[scMelee] startEvent EventId:0x%02X  PlayeMode:%s\n", lbl_1_bss_90.m_meleeInitData.m_event, lbl_1_bss_90.m_meleeInitData.m_event & 0x80 ? "2P" : "1P");
     stOperatorRuleMelee* rule = static_cast<stOperatorRuleMelee*>(m_operatorRuleGameMode);
     int level = lbl_1_bss_90.m_meleeInitData.m_level;
     level = level < 0 ? 0 : level;
@@ -3163,10 +3168,3 @@ void scMelee::startEvent() {
     }
 }
 
-bool NoContest_IKeyRecord_SyncCommandCallback::notify_SyncCommand(u8 command, u16 value) {
-    if (command != 6) {
-        return false;
-    }
-    m_unk4 = 1;
-    return true;
-}

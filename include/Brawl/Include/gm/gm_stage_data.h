@@ -14,7 +14,6 @@ struct gmStageData {
     char _2[2];
     float m_motionRatio;
     float m_motionSubRatio;
-    ItemCollection m_itemCollection;
-    char _782[2310];
+    ItemCollection m_itemCollections[4]; // one per player
 };
 static_assert(sizeof(gmStageData) == 3092, "Class is wrong size!");

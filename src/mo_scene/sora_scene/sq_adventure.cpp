@@ -1722,7 +1722,7 @@ void sqAdventure::setNext() {
                 num = 2;
             }
             for (int i = 0; i < num; i++) {
-                gmStageData::ItemCollection* items = &(&g_GameGlobal->m_stageData->m_itemCollection)[i];
+                gmStageData::ItemCollection* items = &g_GameGlobal->m_stageData->m_itemCollections[i];
                 int itemNum = items->m_num;
                 for (int j = 0; j < itemNum; j++) {
                     adKeepRareItem entry;
@@ -1733,7 +1733,7 @@ void sqAdventure::setNext() {
             isLoop = true;
             gmStageData* stageData = g_GameGlobal->m_stageData;
             for (int i = 0; i < 4; i++) {
-                (&stageData->m_itemCollection)[i].m_num = 0;
+                stageData->m_itemCollections[i].m_num = 0;
             }
             g_GameGlobal->m_modeMelee->m_meleeInitData.m_0x5a_4 = false;
             unk8 = 8;

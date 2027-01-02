@@ -128,7 +128,7 @@ void stOperatorRuleTargetBreak::calcScore() {
 
 // Writes an item that the player won down in the collection of the game.
 static inline void addCollection(int itemKind, u16 variation) {
-    gmStageData::ItemCollection* collection = &g_GameGlobal->m_stageData->m_itemCollection;
+    gmStageData::ItemCollection* collection = g_GameGlobal->m_stageData->m_itemCollections;
     if (collection->m_num < 0x100) {
         collection->m_kinds[collection->m_num] = itemKind;
         collection->m_variations[collection->m_num] = variation;
