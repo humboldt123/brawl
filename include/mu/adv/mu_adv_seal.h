@@ -122,7 +122,6 @@ public:
     u32 m_sealEffect[65];       // 0x1694C HYPOTHESIS: the effect of each pasted sticker, [64] the preview
     u32 m_effect16A50[4];       // 0x16A50 HYPOTHESIS: the corners of the sticker that is held
 
-    static void set_preview(u32 effect, const muAdvSealRecord* rec, nw4r::g3d::ResFile* arc);
     void set_preview(const muAdvSealRecord* rec); // HYPOTHESIS: shows the sticker as the preview, NULL hides it
     void peel_update();
     void init();

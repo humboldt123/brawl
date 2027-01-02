@@ -1,4 +1,6 @@
 // Havok powered chain constraints.
+// MATCH-ONLY: Load both pivots in x, y, z order, as in hkBallSocketChainData.
+#define HK_TRANSFORM_POS_LOAD_XYZ
 #define HK_QUATERNION_SETMUL_REAL_REFS
 #include <havok/hkPoweredChainData.h>
 #include <havok/hkConstraintMotor.h>
@@ -122,33 +124,6 @@ extern "C" inline void fn_802DB57C(int* arg0, int arg1, int arg2) {
 
 // TODO: cleanup (shape from jj-link/brawl fn_802DB590)
 extern "C" inline void* fn_802DB590(void* const* p) { return *p; }
-
-// fn_802DB59C: body from https://github.com/jj-link/brawl src/havok/fn_802DB59C.cpp (namespaced; labels as in our symbols).
-namespace jj_fn_802DB59C {
-#pragma fp_contract on
-
-extern "C" {
-
-// TODO: cleanup (shape from jj-link/brawl fn_802DB59C)
-inline void fn_802DB59C(float *out, float *m, float *v)
-{
-    float a, b, c;
-    float x = v[0];
-    float y = v[1];
-    float z = v[2];
-
-    a = m[12] + ((z * m[8]) + ((x * m[0]) + (y * m[4])));
-    b = m[13] + ((z * m[9]) + ((x * m[1]) + (y * m[5])));
-    c = m[14] + ((z * m[10]) + ((x * m[2]) + (y * m[6])));
-
-    out[3] = 0.0f;
-    out[0] = a;
-    out[1] = b;
-    out[2] = c;
-}
-
-}
-} // namespace jj_fn_802DB59C
 
 // TODO: cleanup (shape from jj-link/brawl getRotation__11hkTransformCFv)
 extern "C" inline void* getRotation__11hkTransformCFv(void* t) { return t; }
@@ -295,13 +270,11 @@ void hkPoweredChainData::buildJacobian(const hkConstraintQueryIn& in, hkConstrai
             ((VoidFn2)jj_fn_802DBB04::fn_802DBB04)(inCopyStorage + 0x34, &motion->getTransform());
         }
         hkVector4 pivotA;
-        ((VoidFn3)jj_fn_802DB59C::fn_802DB59C)(
-            &pivotA, ((PtrFn1)jj_fn_802DBBB8::fn_802DBBB8)(inCopyStorage + 0x30),
-            &m_chain[i].m_pivotInA);
+        pivotA._setTransformedPos(*(const hkTransform*)((PtrFn1)jj_fn_802DBBB8::fn_802DBBB8)(inCopyStorage + 0x30),
+                                  m_chain[i].m_pivotInA);
         hkVector4 pivotB;
-        ((VoidFn3)jj_fn_802DB59C::fn_802DB59C)(
-            &pivotB, ((PtrFn1)jj_fn_802DBBB8::fn_802DBBB8)(inCopyStorage + 0x34),
-            &m_chain[i].m_pivotInB);
+        pivotB._setTransformedPos(*(const hkTransform*)((PtrFn1)jj_fn_802DBBB8::fn_802DBBB8)(inCopyStorage + 0x34),
+                                  m_chain[i].m_pivotInB);
         hkLoadVelocityAccumulators(*(const hkConstraintQueryIn*)inCopyStorage);
         fn_8028F1A8(pivotA, pivotB, inCopyStorage, out, m_maxErrorDistance);
         out.m_jacobianSchemas = schemas;

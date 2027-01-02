@@ -11,22 +11,10 @@
 //   0x80316ED8  1352  hkGskManifold_convertFacePoint
 //   0x80317420   548  hkGskManifold_doesPointExistAndResort
 //   0x80317644  3272  hkGskManifold_addPoint
+//   0x8031830C   148  hkGskManifold_cleanup
 
 #define HK_VECTOR4_LANE_VARIANTS // MATCH-ONLY: convertEdgeEdge
 #include <havok/hkGskManifoldUtil.h>
-
-void hkGskManifoldUtil::hkGskManifold_cleanup(hkGskManifold* manifold, void* arg) {
-    u8* p = (u8*)manifold;
-    for (int i = 0; i < manifold->m_countC; i++) {
-        if (*(u16*)(p + 6) != 0xFFFF) {
-            ((hkGskPointRemover*)arg)->removePoint(*(u16*)(p + 6));
-        }
-        p += 8;
-    }
-    manifold->m_countC = 0;
-    manifold->m_countA = 0;
-    manifold->m_countB = 0;
-}
 
 // Marks the vertex ids the points use, keeps only those (both lists are compacted in place, the first list's new
 // length is the new offset of the old second list) and rewrites every point's offsets.
@@ -94,77 +82,6 @@ void hkGskManifoldUtil::hkGskManifold_removePoint(hkGskManifold* manifold, int i
 }
 
 #include <havok/hkGskCache.h>
-
-// The vertex id at byte offset (point vertex offset >> 3) of the id list that follows the point list.
-static inline u16 hkGskManifold_vertexId(const hkGskManifold* manifold, int offset) {
-    return *(const u16*)((const u8*)manifold + manifold->m_countC * 8 + 4 + (offset >> 3));
-}
-
-// Looks for the point of the cache's simplex in the manifold. A found point is moved to the front (returns 1).
-// Otherwise a single-vertex point that shares the cache's vertex of a one-vertex body is turned into a zombie
-// (dimensions cleared) and 0 is returned.
-// TODO: clean up: draft (register numbering of the point pointers differs).
-// TODO: clean up (match-only: locals declared up front in this order for the register colouring)
-int hkGskManifoldUtil::hkGskManifold_doesPointExistAndResort(hkGskManifold* manifold, const hkGskCache& cache) {
-    int dim;
-    int dimB;
-    int dimA;
-    hkGskManifoldEntry* e;
-    hkGskManifoldEntry* points;
-    int i;
-    points = manifold->m_points;
-    e = points;
-    i = 0;
-    for (; i < manifold->m_countC; e++, i++) {
-        if (cache.m_dimA != e->unk0) {
-            continue;
-        }
-        if (cache.m_dimB != e->unk1) {
-            continue;
-        }
-        dimA = cache.m_dimA;
-        dimB = cache.m_dimB;
-        dim = dimA + dimB;
-        if (cache.m_vertices[0] != hkGskManifold_vertexId(manifold, e->m_vertexOffsets[0])) {
-            continue;
-        }
-        if (cache.m_vertices[1] != hkGskManifold_vertexId(manifold, e->m_vertexOffsets[1])) {
-            continue;
-        }
-        if (dim > 2 && cache.m_vertices[2] != hkGskManifold_vertexId(manifold, e->m_vertexOffsets[2])) {
-            continue;
-        }
-        if (dim <= 3 || cache.m_vertices[3] == hkGskManifold_vertexId(manifold, e->m_vertexOffsets[3])) {
-            goto found;
-        }
-    }
-    if (cache.m_dimA == 1 || cache.m_dimB == 1) {
-        for (i = 0; i < manifold->m_countC; i++, points++) {
-            if (cache.m_dimA == 1 && points->unk0 == 1 &&
-                cache.m_vertices[0] == hkGskManifold_vertexId(manifold, points->m_vertexOffsets[0])) {
-                points->unk0 = 0;
-                points->unk1 = 0;
-                break;
-            }
-            if (cache.m_dimB == 1 && points->unk1 == 1 &&
-                cache.m_vertices[cache.m_dimA] ==
-                    hkGskManifold_vertexId(manifold, points->m_vertexOffsets[points->unk0])) {
-                points->unk0 = 0;
-                points->unk1 = 0;
-                break;
-            }
-        }
-    }
-    return 0;
-
-found:
-    if (i > 0) {
-        hkGskManifoldEntry t = manifold->m_points[i];
-        manifold->m_points[i] = manifold->m_points[0];
-        manifold->m_points[0] = t;
-    }
-    return 1;
-}
 
 #include <havok/hkPredGskAgent3.h>
 #include <havok/hkProcessCollisionOutput.h>
@@ -501,6 +418,77 @@ hkResult hkGskManifoldWork::convertFacePoint(hkGskManifoldEntry& point, hkGskMan
     return (mask & 0xE) ^ 0xE;
 }
 
+// The vertex id at byte offset (point vertex offset >> 3) of the id list that follows the point list.
+static inline u16 hkGskManifold_vertexId(const hkGskManifold* manifold, int offset) {
+    return *(const u16*)((const u8*)manifold + manifold->m_countC * 8 + 4 + (offset >> 3));
+}
+
+// Looks for the point of the cache's simplex in the manifold. A found point is moved to the front (returns 1).
+// Otherwise a single-vertex point that shares the cache's vertex of a one-vertex body is turned into a zombie
+// (dimensions cleared) and 0 is returned.
+// TODO: clean up: draft (register numbering of the point pointers differs).
+// TODO: clean up (match-only: locals declared up front in this order for the register colouring)
+int hkGskManifoldUtil::hkGskManifold_doesPointExistAndResort(hkGskManifold* manifold, const hkGskCache& cache) {
+    int dim;
+    int dimB;
+    int dimA;
+    hkGskManifoldEntry* e;
+    hkGskManifoldEntry* points;
+    int i;
+    points = manifold->m_points;
+    e = points;
+    i = 0;
+    for (; i < manifold->m_countC; e++, i++) {
+        if (cache.m_dimA != e->unk0) {
+            continue;
+        }
+        if (cache.m_dimB != e->unk1) {
+            continue;
+        }
+        dimA = cache.m_dimA;
+        dimB = cache.m_dimB;
+        dim = dimA + dimB;
+        if (cache.m_vertices[0] != hkGskManifold_vertexId(manifold, e->m_vertexOffsets[0])) {
+            continue;
+        }
+        if (cache.m_vertices[1] != hkGskManifold_vertexId(manifold, e->m_vertexOffsets[1])) {
+            continue;
+        }
+        if (dim > 2 && cache.m_vertices[2] != hkGskManifold_vertexId(manifold, e->m_vertexOffsets[2])) {
+            continue;
+        }
+        if (dim <= 3 || cache.m_vertices[3] == hkGskManifold_vertexId(manifold, e->m_vertexOffsets[3])) {
+            goto found;
+        }
+    }
+    if (cache.m_dimA == 1 || cache.m_dimB == 1) {
+        for (i = 0; i < manifold->m_countC; i++, points++) {
+            if (cache.m_dimA == 1 && points->unk0 == 1 &&
+                cache.m_vertices[0] == hkGskManifold_vertexId(manifold, points->m_vertexOffsets[0])) {
+                points->unk0 = 0;
+                points->unk1 = 0;
+                break;
+            }
+            if (cache.m_dimB == 1 && points->unk1 == 1 &&
+                cache.m_vertices[cache.m_dimA] ==
+                    hkGskManifold_vertexId(manifold, points->m_vertexOffsets[points->unk0])) {
+                points->unk0 = 0;
+                points->unk1 = 0;
+                break;
+            }
+        }
+    }
+    return 0;
+
+found:
+    if (i > 0) {
+        hkGskManifoldEntry t = manifold->m_points[i];
+        manifold->m_points[i] = manifold->m_points[0];
+        manifold->m_points[0] = t;
+    }
+    return 1;
+}
+
 #include <havok/hkCollisionAgent.h>
 #include <havok/hkMath.h>
 
@@ -759,4 +747,17 @@ extern "C" int fn_80317644(hkGskManifold& manifold, const hkCdBody& bodyA, const
         point.m_vertexOffsets[i + cache.m_dimA] = j << 4;
     }
     return replaced;
+}
+
+void hkGskManifoldUtil::hkGskManifold_cleanup(hkGskManifold* manifold, void* arg) {
+    u8* p = (u8*)manifold;
+    for (int i = 0; i < manifold->m_countC; i++) {
+        if (*(u16*)(p + 6) != 0xFFFF) {
+            ((hkGskPointRemover*)arg)->removePoint(*(u16*)(p + 6));
+        }
+        p += 8;
+    }
+    manifold->m_countC = 0;
+    manifold->m_countA = 0;
+    manifold->m_countB = 0;
 }

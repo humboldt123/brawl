@@ -1,3 +1,7 @@
+// BYTES: the cursor position add loads both vectors into separate registers
+// and reuses one register for the XY and Z sums, as in the Big Blue course loop.
+#define MT_VEC3F_ADD_FRESH_REGS
+#define MT_VEC3F_ADD_FRESH_REGS_OPERAND_ORDER
 // BYTES: the native unit addresses every constant through its own symbol, never through one pooled base register.
 #pragma pool_data off
 #define NW4R_G3D_RES_TLUT_OBJ_DATA
@@ -1098,7 +1102,8 @@ void SoraCharacterRoll::TargetCursor::onTarget(bool isOnTarget) {
 // HYPOTHESIS: the three inline helpers below (names are placeholders); with them every stack slot of update matches.
 // The way along the ray through the cursor.
 inline Vec3f SoraCharacterRoll::TargetCursor::getOffset(float distance) const {
-    nw4r::math::VEC3 scaled = m_direction * distance;
+    nw4r::math::VEC3 scaled;
+    nw4r::math::VEC3Scale(&scaled, &m_direction, distance);
     Vec3f offset;
     offset.m_x = scaled.x;
     offset.m_y = scaled.y;
@@ -1168,7 +1173,8 @@ inline void SoraCharacterRoll::TargetCursor::updateMotion() {
     if ((m_flags & Flag_Motion) != 0) {
         // the cursor model hangs 100 units in front of the camera, along the ray through the cursor
         gfCamera* camera = gfCameraManager::getManager()->getCamera(0);
-        Vec3f pos(camera->m_centerPos.m_x, camera->m_centerPos.m_y, camera->m_centerPos.m_z);
+        Vec3f pos;
+        pos = camera->m_centerPos;
         Vec3f target = pos + getOffset(100.0f);
         nw4r::math::QUAT quat;
         getScreenQuat(quat);

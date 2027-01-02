@@ -41,7 +41,7 @@ struct hkWorldOperationUtil {
     static void cleanupDirtyIslands(hkWorld* world);
     static void internalActivateIsland(hkWorld* world, hkSimulationIsland* island);
     static void internalDeactivateIsland(hkWorld* world, hkSimulationIsland* island);
-    static void splitSimulationIslands1(hkWorld* world, u8* flag);
+    static void splitSimulationIslands1(hkWorld* world, hkBool active);
     static void removeIslandFromDirtyList(hkWorld* world, hkSimulationIsland* island);
     static void removeIsland(hkWorld* world, hkSimulationIsland* island);
     static void mergeIslands(hkWorld* world, hkEntity* entityA, hkEntity* entityB);

@@ -296,7 +296,11 @@ void ms::CharWriter::PrintGlyph(float x, float y, float z, const void* pGlyph) {
         y += h;
         y2 = drawScale * -y;
         x2 = drawScale * (x + w);
-        zOffset = 0.01f;
+        // MATCH-ONLY: the scaled depth follows the unsigned conversion constant at 0x805A1A90.
+        // Binding the local static by reference keeps a single copy of the depth at 0x805A1A98.
+        static const float scaledDepth = 0.01f;
+        const float& depth = scaledDepth;
+        zOffset = depth;
     } else {
         float h = m_scale.y * ((float)rGlyph.height * m_adjustFontScale);
         float w = m_unknownFontWidthModifier * (m_scale.x * ((float)rGlyph.widths.glyphWidth * m_adjustFontScale));

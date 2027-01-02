@@ -115,26 +115,29 @@ hkTransformAgent* hkTransformAgent::createTransformBAgent(const hkCdBody& bodyA,
 
 // The child gets a full motion state: A's motion state moved by the shape's transform (the swept rotations turned by
 // the shape's rotation, the local center of mass expressed in the child's frame).
-// NONMATCHING (~53%): structure, timer form and stack layout match; the quaternion products are scheduled differently
-// (the target needs one more FPR, f31).
+// NONMATCHING: the two quaternion products still differ in scheduling and intermediate stores.
 void hkTransformAgent::processCollision(const hkCdBody& a, const hkCdBody& b, hkProcessCollisionInput& c, void* d) {
     HK_TIMER_BEGIN("Transform");
-    const hkCdBody* bodyA = &a;
-    const hkTransformShape* shape = (const hkTransformShape*)bodyA->m_shape;
+    const hkTransformShape& shape = *static_cast<const hkTransformShape*>(a.getShape());
     hkMotionState motion;
-    motion.m_transform.setMul(*(const hkTransform*)bodyA->m_motion, shape->m_transform);
-    const hkMotionState* src = (const hkMotionState*)bodyA->m_motion;
-    motion.m_sweptTransform.m_centerOfMass0 = src->m_sweptTransform.m_centerOfMass0;
-    motion.m_sweptTransform.m_centerOfMass1 = src->m_sweptTransform.m_centerOfMass1;
-    motion.m_sweptTransform.m_rotation0.setMul(src->m_sweptTransform.m_rotation0, shape->m_rotation);
-    motion.m_sweptTransform.m_rotation1.setMul(src->m_sweptTransform.m_rotation1, shape->m_rotation);
-    motion.m_sweptTransform.m_centerOfMassLocal._setTransformedInversePos(shape->m_transform,
-                                                                          src->m_sweptTransform.m_centerOfMassLocal);
-    motion.m_deltaAngle = src->m_deltaAngle;
-    motion.m_objectRadius = src->m_objectRadius;
-    hkCdBody childBody(bodyA, &motion);
-    const hkShape* child = shape->m_childShape.m_childShape;
-    childBody.m_shapeKey = bodyA->m_shapeKey;
+    motion.m_transform.setMul(a.getTransform(), shape.m_transform);
+    const hkMotionState& src = *a.getMotionState();
+    const hkSweptTransform& local = src.getSweptTransform();
+    hkSweptTransform& transformed = motion.m_sweptTransform;
+    transformed.m_centerOfMass0 = local.m_centerOfMass0;
+    transformed.m_centerOfMass1 = local.getCenterOfMass1();
+    const hkQuaternion& rotation = shape.m_rotation;
+    // MATCH-ONLY: read both ends of the sweep before composing either rotation.
+    const hkQuaternion& rotation0 = local.m_rotation0;
+    const hkQuaternion& rotation1 = local.m_rotation1;
+    transformed.m_rotation0.setMul(rotation0, rotation);
+    transformed.m_rotation1.setMul(rotation1, rotation);
+    transformed.m_centerOfMassLocal._setTransformedInversePos(shape.m_transform, local.m_centerOfMassLocal);
+    motion.m_deltaAngle = src.m_deltaAngle;
+    motion.m_objectRadius = src.m_objectRadius;
+    hkCdBody childBody(&a, &motion);
+    const hkShape* child = shape.m_childShape.m_childShape;
+    childBody.m_shapeKey = a.m_shapeKey;
     childBody.m_shape = (hkShape*)child;
     m_childAgent->processCollision(childBody, b, c, d);
     HK_TIMER_END();

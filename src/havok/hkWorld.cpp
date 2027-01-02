@@ -1034,9 +1034,6 @@ void hkWorld::removePhantomBatch(hkPhantom** phantoms, int count) {
     unlockAndAttemptToExecutePendingOperations();
 }
 
-// HYPOTHESIS: post-add step of the physics system, not recovered (called with the system's active flag).
-extern "C" void fn_802F9098(hkWorld* world, hkBool active);
-
 // MATCH-ONLY: with copy propagation on, the m_active load is scheduled off the saved copy of system.
 #pragma push
 #pragma opt_propagation off
@@ -1057,7 +1054,7 @@ void hkWorld::addPhysicsSystem(hkPhysicsSystem* system) {
         addConstraint(((hkConstraintInstance**)system->m_constraints.m_data)[i]);
     }
     if (system->m_rigidBodies.m_size > 0) {
-        fn_802F9098(this, system->m_active);
+        hkWorldOperationUtil::splitSimulationIslands1(this, system->m_active);
     }
 }
 #pragma pop

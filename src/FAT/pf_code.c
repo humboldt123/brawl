@@ -3,7 +3,7 @@
 
 // Function bodies below are derived from https://github.com/jj-link/brawl.
 
-u32 fn_803D6598(u16 oem_width, u16 uni_width); // PFCODE_Combine_Width (pf_clib.c)
+s32 fn_803D6598(s16 oem_width, s16 uni_width); // PFCODE_Combine_Width (pf_clib.c)
 
 // The CP932 to Unicode table (see the .inc file for its layout).
 const u16 lbl_8041B120[45][189] = {
@@ -12,8 +12,6 @@ const u16 lbl_8041B120[45][189] = {
 
 // PFCODE_CP932_OEM2Unicode: converts one CP932 character to Unicode; returns the combined widths (CP932 bytes, Unicode
 // bytes). Undefined codes become '_'. Same as VFiPFCODE_CP932_OEM2Unicode of the VF copy (fat.c).
-#pragma push
-#pragma schedule once
 s32 fn_803EAEAC(const s8* cp932_src, u16* uc_dst) {
     s32 i;
     s32 j;
@@ -73,7 +71,6 @@ s32 fn_803EAEAC(const s8* cp932_src, u16* uc_dst) {
     }
     return fn_803D6598(2, 2);
 }
-#pragma pop
 
 // PFCODE_CP932_Unicode2OEM: converts one Unicode character to CP932 by searching the table. Same as
 // VFiPFCODE_CP932_Unicode2OEM of the VF copy (fat.c).
@@ -151,6 +148,16 @@ s32 fn_803EB068(const u16* uc_src, s8* cp932_dst) {
 }
 
 // TODO: clean up, give variables real names
+s16 fn_803EB2D0(const s8* buf) {
+    u16 uc;
+    short oem_width;
+    short uni_width;
+
+    fn_803D65A4(fn_803EAEAC(buf, &uc), &oem_width, &uni_width);
+    return oem_width;
+}
+
+// TODO: clean up, give variables real names
 s32 fn_803EB304(s32 arg0, s32 arg1)
 {
     u8 c = arg0;
@@ -165,16 +172,6 @@ s32 fn_803EB304(s32 arg0, s32 arg1)
     default:
         return 0;
     }
-}
-
-// TODO: clean up, give variables real names
-s16 fn_803EB2D0(const s8* buf) {
-    u16 uc;
-    short oem_width;
-    short uni_width;
-
-    fn_803D65A4(fn_803EAEAC(buf, &uc), &oem_width, &uni_width);
-    return oem_width;
 }
 
 // TODO: clean up, give variables real names

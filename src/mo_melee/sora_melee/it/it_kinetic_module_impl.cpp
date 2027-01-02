@@ -1050,7 +1050,7 @@ void itKineticModuleImpl::updateNormal(soModuleAccesser* moduleAccesser) {
                 case itParam::Slope_Slant_Keep_Y_Rot: {
                     Vec3f diff = posture.getRot(0) - m_unk2F8;
                     float z = diff.m_z;
-                    float rad = 0.01745329f * z;
+                    float rad = 0.0174532924f * z;
                     Vec2f dir(0.0f, 0.0f);
                     mtSinCosf(rad, &dir.m_y, &dir.m_x);
                     float now = 57.29578f * dir.angle(&Vec2f(1.0f, 0.0f)) - 0.01f;
@@ -1117,7 +1117,7 @@ int itKineticModuleImpl::reflectSpeedBound(soModuleAccesser* moduleAccesser, Vec
             return 0;
         }
         Vec2f normal = moduleAccesser->getGroundModule().getTouchNormal(normalFlag, 0);
-        Vec2f bound;
+        Vec2f bound(0.0f, 0.0f);
         vec2fReflectionOf(&normal, speed, &bound);
         if ((touch & 0xC8) && (boundKind & 1)) {
             result |= 1;

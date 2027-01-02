@@ -32,7 +32,7 @@ struct hkSimulationIslandFlags {
 };
 
 // The bit fields of 0x27 (the constructor sets the top two bits to 1). HYPOTHESIS: the names, and bool as the type of
-// m_active (fn_802F9098 copies the two bits into a bool without comparing them with zero first).
+// m_active (splitSimulationIslands1 copies the two bits into a bool without comparing them with zero first).
 struct hkSimulationIslandFlags27 {
     bool m_active : 2;
     unsigned char m_rest : 6;

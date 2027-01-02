@@ -108,8 +108,8 @@ s32 VFipf_w_strncmp(const u16* s1, const u16* s2, u32 length) {
 }
 
 // HYPOTHESIS: no name evidence for these two, they pack/unpack a u32 as two u16 halves
-u32 fn_803D6598(u16 hi, u16 lo) {
-    return (hi << 16) + lo;
+s32 fn_803D6598(s16 oem_width, s16 uni_width) {
+    return (oem_width << 16) + uni_width;
 }
 
 void fn_803D65A4(u32 v, u16* hi, u16* lo) {

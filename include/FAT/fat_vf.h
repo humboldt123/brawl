@@ -153,6 +153,13 @@ extern s32 lbl_805A1214;              // last VF error
 extern VF_HANDLE_TYPE* lbl_805A1220;  // handle table
 extern VFTimeStampCallback lbl_805A1224;
 
+// Unnamed buffers defined in fat.c.
+extern u8 lbl_80563218[0x68];
+extern u8 lbl_80563280[0xD0];
+extern u8 lbl_80563350[0x10];
+extern unsigned char lbl_805A1218[0x4] __attribute__((aligned(4)));
+extern unsigned char lbl_805A121C[0x4] __attribute__((aligned(4)));
+
 // Functions of this library that our symbols do not name yet. HYPOTHESIS names
 // from the Wii Sports VF headers, by address order.
 int VFipf_toupper(int c);                                    // VFipf_toupper
@@ -162,12 +169,18 @@ u32 VFipf_strlen(const s8* s);                              // VFipf_strlen
 s8* VFipf_strcpy(s8* dst, const s8* src);                   // VFipf_strcpy
 s32 VFipf_strcmp(u8* s1, u8* s2);                           // VFipf_strcmp
 s32 VFipf_strncmp(u8* s1, u8* s2, u32 length);               // VFipf_strncmp
-int VFiPFCODE_Combine_Width(int oem_width, int uni_width);
+s32 VFiPFCODE_Combine_Width(s16 oem_width, s16 uni_width);
 void VFiPFCODE_Divide_Width(unsigned int width, short* oem_width, short* uni_width);
 u16 VFiPF_GET_LE_U16(const u8* buf);                            // VFiPF_GET_LE_U16
 s32 VFipf_w_strlen(const u16* s);
 u16* VFipf_w_strcpy(u16* dst, const u16* src);
 s32 VFipf_w_strncmp(u16* s1, u16* s2, s32 length);
+void fn_803A9958(u8* p_str, u32 length);
+void fn_803A9A70(PF_STR* p_str, u32 code_mode);
+s32 fn_803ACCC8(PDM_DISK* p_disk, u16 part_id, PDM_PARTITION** pp_part); // VFipdm_part_open_partition
+void VFiPFCLUSTER_UpdateLastAccessCluster(PF_FILE* p_file, u32 sector);
+s32 VFiPFCLUSTER_AppendCluster(PF_FILE* p_file, u32 byte, u32* p_success, u32* sector);
+s32 VFiPFCLUSTER_GetAppendSize(PF_FILE* p_file, u32* p_size);
 s32 VFipdm_disk_do_get_permission(struct PDM_DISK* p_disk, struct PDM_DISK* lp_disk);        // VFipdm_disk_do_get_permission
 s32 VFipdm_disk_open_disk(struct PDM_INIT_DISK* p_init_disk_tbl, struct PDM_DISK** pp_disk); // VFipdm_disk_open_disk
 s32 VFipdm_disk_close_disk(struct PDM_DISK* p_disk);                                  // VFipdm_disk_close_disk
@@ -187,15 +200,17 @@ s32 fn_803B5644(struct PF_ENT_ITER* p_iter, struct PF_DIR_ENT* p_ent, struct PF_
 s32 fn_803BD16C(struct PF_STR* p_path, struct PF_STR* p_dir_path, struct PF_STR* p_filename, u32 wildcard); // VFiPFPATH_DoSplitPath
 s32 fn_803BE3D0(struct PF_STR* p_path, struct PF_STR* p_dir_path, struct PF_STR* p_filename);
 void fn_803BF90C(u8* pattern, u8* unk, struct PF_STR* p_filename);
-s32 fn_803C1F84(s8 drv_char);
 s32 VFiPFCODE_CP932_OEM2Unicode(const s8* cp932_src, u16* uc_dst);
 s32 VFiPFCODE_CP932_Unicode2OEM(const u16* uc_src, s8* cp932_dst);
 s32 VFiPFCODE_CP932_OEMCharWidth(const s8* buf);
 s32 VFiPFCODE_CP932_isOEMMBchar(u32 value, s32 type);
 s32 VFiPFCODE_CP932_UnicodeCharWidth(const u16* buf);
+u32 VFiPFCODE_CP932_isUnicodeMBchar(u16 uc_src, u32 num);
+s32 fn_803B1D30(struct PF_STR* p_path, void* p_stat);
 s32 VFipf2_chdir(const s8* path);
 struct PF_FILE* VFipf2_create(const s8* path);
-s32 VFipf2_format(s8 drv_char);
+s32 fn_803C1F84(s8 drv_char, const u8* param);
+s32 VFipf2_format(s8 drv_char, const u8* param);
 s32 VFipf2_fsnext(PF_DTA* p_dta);
 s32 VFipf2_mkdir(const s8* path);
 s32 VFipf2_detach(s8 drv_char);

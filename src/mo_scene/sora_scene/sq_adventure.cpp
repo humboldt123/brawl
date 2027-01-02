@@ -746,11 +746,12 @@ static inline adKeepRareItem makeRareItem(int kind, int variation) {
 }
 
 // HYPOTHESIS: the name number of a scene parameter: the name index plus one, 0 for no name.
-static inline u8 getNameNumber(u8 nameIndex) {
-    if (nameIndex == 0x78) {
-        return 0;
+static inline void convertNameIndexToNumber(u8& index) {
+    if (index == 0x78) {
+        index = 0;
+    } else {
+        ++index;
     }
-    return nameIndex + 1;
 }
 
 // HYPOTHESIS: the adventure play time: counts the time since the two stamps in whole frames (60 per second), and clamps the
@@ -959,6 +960,9 @@ void sqAdventure::setNext() {
             adKeepManager::getInstance()->useWorldMapTiming();
             calculateClearPercent();
             scAdvMap* scene = dynamic_cast<scAdvMap*>(manager->searchScene("scAdvMap"));
+            // MATCH-ONLY: declaring both name bytes before place keeps the second conversion in r4.
+            u8 name1;
+            u8 name2;
             int place = -1;
             if (unk18 < 0) {
                 for (int i = 0; i < 34; i++) {
@@ -986,8 +990,10 @@ void sqAdventure::setNext() {
                     advData->m_levels[i].m_hidden = 0;
                 }
             }
-            u8 name1 = getNameNumber(advData->m_nameIndex);
-            u8 name2 = getNameNumber(advData->unk601);
+            name1 = advData->m_nameIndex;
+            name2 = advData->unk601;
+            convertNameIndexToNumber(name1);
+            convertNameIndexToNumber(name2);
             scAdvMap::Param param;
             param.m_name1 = name1;
             param.m_name2 = name2;

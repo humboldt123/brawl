@@ -365,8 +365,9 @@ void stDxGreens::updateBlockDamage(float deltaFrame) {
                 }
             }
             if (lowest >= 0) {
+                nw4r::ut::LinkList<SListNode, 0>::Iterator it;
                 u8 count = m_list[column].GetSize();
-                nw4r::ut::LinkList<SListNode, 0>::Iterator it = m_list[column].GetBeginIter();
+                it = m_list[column].GetBeginIter();
                 for (u8 i = 0; i != count; i++, it++) {
                     stDxGreensBlockData* block = &blocks[it->m_index];
                     switch (block->m_state) {

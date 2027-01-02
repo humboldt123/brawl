@@ -75,7 +75,7 @@ struct hkMatrix3 {
     // Element (row, column) (out-of-line copy at 0x80291270).
 #ifdef HK_MATRIX3_OUTLINE_ELEMENT
     // BYTES: the LU decomposition calls the column-based out-of-line copy.
-    hkReal& operator()(int row, int column) __attribute__((never_inline)) { return getColumn(column)(row); }
+    hkReal& operator()(int row, int column) __attribute__((never_inline));
 #else
     hkReal& operator()(int row, int column) { return (&m_col0.x)[column * 4 + row]; }
 #endif

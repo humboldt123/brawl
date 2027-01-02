@@ -209,10 +209,12 @@ void grCollConv::grCollConvGetColFile(char* data) {
 }
 
 void grCollConv::grCollConvCollLineLink() {
+    u16 vtx;
+    s16 link;
     for (int i = 0; i < m_lineLen; i++) {
         if (m_lineDatas[i].m_unk4 == -1) {
-            u16 vtx = m_lineDatas[i].m_vtx0;
-            s16 link = s_lineWork[i].m_unk4;
+            vtx = m_lineDatas[i].m_vtx0;
+            link = s_lineWork[i].m_unk4;
             for (int j = 0; j < m_lineLen; j++) {
                 if (i != j) {
                     if (LineCheck(vtx, m_lineDatas[j].m_vtx0) == 1) {
@@ -230,8 +232,8 @@ void grCollConv::grCollConvCollLineLink() {
             }
         }
         if (m_lineDatas[i].m_unk6 == -1) {
-            u16 vtx = m_lineDatas[i].m_vtx1;
-            s16 link = s_lineWork[i].m_unk4;
+            vtx = m_lineDatas[i].m_vtx1;
+            link = s_lineWork[i].m_unk4;
             for (int j = 0; j < m_lineLen; j++) {
                 if (i != j) {
                     if (LineCheck(vtx, m_lineDatas[j].m_vtx0) == 1) {
@@ -410,74 +412,3 @@ void grCollConv::grCollConvCollMakeLine() {
         }
     }
 }
-
-// TODO: clean up, give variables real names
-namespace jj_80138CB4 {
-struct Entry { u16 a, b; s16 nextA, nextB; char pad[8]; };
-struct State { char pad[4]; s16 value; char rest[22]; };
-extern "C" State lbl_8049E6B8[];
-
-struct Class_8045DD44_base {
-    u16 field0, count;
-    char pad[8];
-    Entry* entries;
-    char pad10[0x18];
-};
-class Class_8045DD44 : public Class_8045DD44_base {
-public:
-    virtual void fn_801385F0();
-    virtual void fn_80138630();
-    virtual void fn_80138668();
-    virtual void fn_801386A0();
-    virtual void grCollConvGetColFile(char* data);
-    virtual void fn_80138CB4();
-    virtual void fn_80139220();
-    virtual u16 fn_80138ED8(u16, u16);
-};
-
-// TODO: clean up, give variables real names
-extern "C" void fn_80138CB4(Class_8045DD44* self) {
-    int x, y;
-    for (int i = 0; i < self->count; ++i) {
-        if (self->entries[i].nextA == -1) {
-            x = self->entries[i].a;
-            y = lbl_8049E6B8[i].value;
-            for (int j = 0; j < self->count; ++j) {
-                if (i != j) {
-                    if (self->fn_80138ED8(x, self->entries[j].a) == 1) {
-                        y = (s16)i;
-                        self->entries[i].nextA = j;
-                        self->entries[j].nextA = i;
-                        lbl_8049E6B8[j].value = i;
-                    }
-                    if (self->fn_80138ED8(x, self->entries[j].b) == 1) {
-                        self->entries[i].nextA = j;
-                        self->entries[j].nextB = i;
-                        lbl_8049E6B8[j].value = y;
-                    }
-                }
-            }
-        }
-        if (self->entries[i].nextB == -1) {
-            x = self->entries[i].b;
-            y = lbl_8049E6B8[i].value;
-            for (int j = 0; j < self->count; ++j) {
-                if (i != j) {
-                    if (self->fn_80138ED8(x, self->entries[j].a) == 1) {
-                        self->entries[i].nextB = j;
-                        self->entries[j].nextA = i;
-                        lbl_8049E6B8[j].value = y;
-                    }
-                    if (self->fn_80138ED8(x, self->entries[j].b) == 1) {
-                        y = (s16)i;
-                        self->entries[i].nextB = j;
-                        self->entries[j].nextB = i;
-                        lbl_8049E6B8[j].value = i;
-                    }
-                }
-            }
-        }
-    }
-}
-}
-

@@ -30,226 +30,7 @@
 #define HK_COLLIDE_TRIANGLE_UTIL_INLINE_MODULO3
 #include <havok/hkCollideTriangleUtil.h>
 
-void hkGsk::setFeatureChange(int value) {
-    unk14 = value;
-}
-
-// The vertex id a simplex vertex keeps in its w word.
-static inline u16 hkGsk_vertexId(const hkVector4& v) {
-    return (u16)*(const int*)&v.w;
-}
-
-// Writes the simplex back to the cache: the dimensions, then each body's vertex ids sorted in descending order
-// (B's after A's). The three-element sort swaps the last two back when exactly one swap happened, which keeps the
-// winding of a triangle.
-// BYTES: the parameter is __restrict (the loads of the simplex move above the stores to the cache).
-// TODO: clean up: the cache comes in as void* (the symbol name); its type is hkGskCache.
-void hkGsk::exitAndExportCacheImpl(void* __restrict arg) {
-    // MATCH-ONLY: the aligned local only switches copy propagation off, as in the original.
-    int dummy __attribute__((aligned(16))) = 0;
-    hkGskCache& cache = *(hkGskCache*)arg;
-    int dimB = m_dimB;
-    int dimA = m_dimA;
-    cache.m_dimA = dimA;
-    cache.m_dimB = dimB;
-    {
-        const hkVector4* v = verticesA();
-        u16 v0 = hkGsk_vertexId(v[0]);
-        if (dimA >= 2) {
-            int swaps = 0;
-            u16 v1 = hkGsk_vertexId(v[1]);
-            if (v1 > v0) {
-                u16 t = v1;
-                v1 = v0;
-                v0 = t;
-                swaps = 1;
-            }
-            if (dimA > 2) {
-                u16 v2 = hkGsk_vertexId(v[2]);
-                if (v2 > v0) {
-                    u16 t = v2;
-                    v2 = v0;
-                    v0 = t;
-                    swaps++;
-                }
-                if (swaps == 1) {
-                    u16 t = v2;
-                    v2 = v1;
-                    v1 = t;
-                }
-                cache.m_vertices[2] = v2;
-            }
-            cache.m_vertices[1] = v1;
-        }
-        cache.m_vertices[0] = v0;
-    }
-    {
-        int dimB = m_dimB;
-        const hkVector4* v = verticesB();
-        u16 v0 = hkGsk_vertexId(v[0]);
-        if (dimB >= 2) {
-            int swaps = 0;
-            u16 v1 = hkGsk_vertexId(v[1]);
-            if (v1 > v0) {
-                u16 t = v1;
-                v1 = v0;
-                v0 = t;
-                swaps = 1;
-            }
-            if (dimB > 2) {
-                u16 v2 = hkGsk_vertexId(v[2]);
-                if (v2 > v0) {
-                    u16 t = v2;
-                    v2 = v0;
-                    v0 = t;
-                    swaps++;
-                }
-                if (swaps == 1) {
-                    u16 t = v2;
-                    v2 = v1;
-                    v1 = t;
-                }
-                cache.m_vertices[m_dimA + 2] = v2;
-            }
-            cache.m_vertices[m_dimA + 1] = v1;
-        }
-        cache.m_vertices[m_dimA] = v0;
-    }
-}
-
-// The plane gives the normal and the distance (its w). The point: the single vertex of A, the single vertex of B
-// moved along the plane by the distance, or the point kept at 0x130 (weights 1, 0 and 0.5).
-void hkGsk::convertFeatureToClosestDistance(const hkVector4& plane, hkGskClosestDistance& out) const {
-    out.m_distance = plane.w;
-    out.m_normal = plane;
-    if (m_dimA == 1) {
-        out.m_position = vectorAt(0x20);
-        out.m_weight = 1.0f;
-    } else if (m_dimB == 1) {
-        out.m_position.setAddMul4(vectorAt(0xA0), plane, plane.w);
-        out.m_weight = 0.0f;
-    } else {
-        out.m_position = vectorAt(0x130);
-        out.m_weight = 0.5f;
-    }
-}
-
-// Signed squared distance of the support point difference a - b along the direction.
-hkReal hkGskCalcSupportDistSquared(const hkVector4& direction, const hkVector4& a, const hkVector4& b) {
-    hkVector4 diff;
-    diff.setSub4(a, b);
-    hkReal dist = diff.dot3(direction);
-    hkReal absDist = (hkReal)__fabs(dist);
-    return dist * absDist;
-}
-
-// TODO: clean up, give variables real names
-hkResult hkGsk::getClosestPoint(const hkGskClosestPointInput& input, hkGskCache& cache, hkVector4& normal,
-                                hkVector4& pointOnA) {
-    hkVector4 separation;
-    hkVector4 point;
-    hkGsk gsk;
-    const hkConvexShape* shapeB = input.m_shapeB;
-    const hkConvexShape* shapeA = input.m_shapeA;
-    // hkGsk::init (its out-of-line copy is in hkContinuousGsk.o).
-    gsk.m_dimA = cache.m_dimA;
-    gsk.m_dimB = cache.m_dimB;
-    gsk.unk8 = cache.unkA;
-    gsk.unkC = cache.unkB;
-    gsk.unk14 = 0;
-    shapeA->convertVertexIdsToVertices(&cache.m_vertices[0], gsk.m_dimA, gsk.verticesA());
-    shapeB->convertVertexIdsToVertices(&cache.m_vertices[gsk.m_dimA], gsk.m_dimB, gsk.verticesB());
-    gsk.getClosestFeature(input.m_shapeA, input.m_shapeB, *input.m_aTb, separation);
-    if (gsk.unk14) {
-        gsk.exitAndExportCacheImpl(&cache);
-    }
-    // MATCH-ONLY: the comma forms read the two shapes like inlined getters (register order).
-    const hkConvexShape* const a = (0, input.m_shapeA);
-    const hkConvexShape* const b = (0, input.m_shapeB);
-    const hkRotation& r = input.m_transformA->getRotation();
-    hkReal radiusA = a->m_radius;
-    hkReal x = separation.x;
-    hkReal y = separation.y;
-    hkReal z = separation.z;
-    hkReal radiusB = b->m_radius;
-    hkReal dist = separation.w - radiusA - radiusB;
-    normal.x = z * r.m_col2.x + (x * r.m_col0.x + y * r.m_col1.x);
-    normal.y = z * r.m_col2.y + (x * r.m_col0.y + y * r.m_col1.y);
-    normal.z = z * r.m_col2.z + (x * r.m_col0.z + y * r.m_col1.z);
-    normal.w = dist;
-    if (dist < input.m_tolerance) {
-        // The closest point on A's surface in A's space, then in world space.
-        if (gsk.m_dimA == 1) {
-            point.setAddMul4(gsk.m_verticesA[0], separation, input.m_shapeB->m_radius - separation.w);
-        } else if (gsk.m_dimB == 1) {
-            point.setAddMul4(gsk.unkA0[0], separation, input.m_shapeB->m_radius);
-        } else {
-            point.setAddMul4(gsk.vectorAt(0x130), separation, input.m_shapeB->m_radius - separation.w);
-        }
-        const hkTransform& t = *input.m_transformA;
-        hkReal pz = point.z;
-        hkReal py = point.y;
-        hkReal px = point.x;
-        pointOnA.x = t.m_translation.x + (pz * t.m_rotation.m_col2.x + (px * t.m_rotation.m_col0.x + py * t.m_rotation.m_col1.x));
-        pointOnA.y = t.m_translation.y + (pz * t.m_rotation.m_col2.y + (px * t.m_rotation.m_col0.y + py * t.m_rotation.m_col1.y));
-        pointOnA.z = t.m_translation.z + (pz * t.m_rotation.m_col2.z + (px * t.m_rotation.m_col0.z + py * t.m_rotation.m_col1.z));
-        pointOnA.w = 0.0f;
-        return HK_SUCCESS;
-    }
-    return HK_FAILURE;
-}
-
-// TODO: clean up, give variables real names
-namespace jj_8031AD4C {
-#pragma fp_contract on
-
-extern "C" void setAddMul4__9hkVector4FRC9hkVector4RC9hkVector4f(float* dest, const float* src1, const float* src2, float scale) {
-    dest[0] = src1[0] + scale * src2[0];
-    dest[1] = src1[1] + scale * src2[1];
-    dest[2] = src1[2] + scale * src2[2];
-    dest[3] = src1[3] + scale * src2[3];
-}
-}
-
-// Map name process_point_edge: the simplex is an edge v[0]-v[1] and the new point lies past one of
-// its ends or beside it. Beside it the search direction becomes the edge's normal towards the point (sign picks
-// the side convention); past an end the edge drops that vertex and the direction is the point minus the kept one.
-// HYPOTHESIS: the parameter names; 8 is the sign value the callers pass (the vector comparison mask bit).
-// BYTES: point is not const (the target reloads it after every store to direction).
-// TODO: clean up: the int sign flags.
-void process_point_edge(hkVector4& point, hkVector4* vertices, int* dimension, hkVector4& direction,
-                            int sign) {
-    hkVector4 edge;
-    edge.setSub4(vertices[1], vertices[0]);
-    hkVector4 d1;
-    d1.setSub4(vertices[1], point);
-    hkVector4 d0;
-    d0.setSub4(vertices[0], point);
-    hkSimdReal dot1 = d1.dot3(edge);
-    hkSimdReal dot0 = d0.dot3(edge);
-    int side1 = hkMath::isNegative(dot1);
-    int side0 = hkMath::isNegative(dot0);
-    if (side1 != side0) {
-        hkVector4 normal;
-        normal.setCross(d1, d0);
-        if (sign == 8) {
-            direction.setCross(edge, normal);
-        } else {
-            direction.setCross(normal, edge);
-        }
-    } else {
-        if (side1 != 0) {
-            vertices[0] = vertices[1];
-            vertices[4] = vertices[5];
-        }
-        (*dimension)--;
-        if (sign == 8) {
-            direction.setSub4(point, vertices[0]);
-        } else {
-            direction.setSub4(vertices[0], point);
-        }
-    }
-}
+hkReal hkGskCalcSupportDistSquared(const hkVector4& direction, const hkVector4& a, const hkVector4& b);
 
 // Map name findClosestTriangleBackup: for each face of the tetrahedron v[0..3] through v[i] whose two
 // neighbour distances are both non-negative, marks (-1) the neighbour on the far side of the point; returns the first
@@ -352,6 +133,10 @@ int hkGsk::checkTriangleBoundaries(const hkVector4& point, hkVector4* triangle, 
     return mask;
 }
 
+void hkGsk::setFeatureChange(int value) {
+    unk14 = value;
+}
+
 // out = a x b, w = 0, stored by index. HYPOTHESIS: one use (findClosestTriangle).
 static inline void setCrossStoredByIndex(hkVector4& out, const hkVector4& a, const hkVector4& b) {
     hkReal nx = a(1) * b(2) - a(2) * b(1);
@@ -440,125 +225,6 @@ int findClosestTriangle(const hkVector4& point, const hkVector4* vertices, hkRea
 // its simplex). HYPOTHESIS: the meanings. TODO: clean up: raw offsets (an accessor would be called out of line here).
 #define HKGSK_PLANE (*(hkVector4*)unk120)
 #define HKGSK_SIDE (*(int*)(unk120 + 0x50))
-
-#pragma push
-#pragma dont_inline on
-// GJK iteration. B's simplex goes into A's frame, then each round reduces the simplex to the closest feature and grows it by the support vertex of A (odd rounds first) or B along the
-// plane, until neither support vertex gets closer than eps * |plane|^2 (eps doubles every round). Exports the
-// normalized plane with the distance in w. Returns 4 when the simplex degenerates and the solver may not handle
-// penetration (flag at 0x10), 0 otherwise.
-int hkGsk::getClosestFeature(const hkConvexShape* shapeA, const hkConvexShape* shapeB, const hkTransform& aTb,
-                             hkVector4& separatingNormal) {
-    hkVector4Util::transformPoints(aTb, m_verticesB, m_dimB, unkA0);
-    hkReal eps = 1e-10f;
-    int iter = 0;
-    for (;;) {
-        eps *= 2.0f;
-        int oldDim = m_dimA + m_dimB;
-        iter++;
-        int result = reduceDimension();
-        hkReal len2 = HKGSK_PLANE.lengthSquared3();
-        unk14 |= (m_dimA + m_dimB) - oldDim;
-        hkVector4 diff;
-        diff.setSub4(m_verticesA[0], unkA0[0]);
-        hkReal dist = diff.dot3(HKGSK_PLANE);
-        hkReal limit;
-        if (result != 0 || dist * (hkMath::fabs)(dist) <= (limit = eps * len2) || len2 < eps) {
-            if (!(bool)*(const hkBool*)&unk10) {
-                handlePenetration(shapeA, shapeB, aTb);
-                break;
-            }
-            if (m_dimA + m_dimB > 4) {
-                if (m_dimA > m_dimB) {
-                    m_dimA = 3;
-                    m_dimB = 1;
-                } else {
-                    m_dimA = 1;
-                    m_dimB = 3;
-                }
-            }
-            return 4;
-        }
-        result = iter & 1;
-        if (result && m_dimA != unk8 && HKGSK_SIDE != 8) {
-            hkVector4 dir;
-            dir.setNeg4(HKGSK_PLANE);
-            shapeA->getSupportingVertex(dir, m_verticesA[m_dimA]);
-            if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[0]) > limit) {
-                switch (m_dimA) {
-                case 3:
-                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[2]) < limit) {
-                        goto searchB;
-                    }
-                case 2:
-                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[1]) < limit) {
-                        goto searchB;
-                    }
-                }
-                m_dimA++;
-                setFeatureChange(1);
-                continue;
-            }
-        }
-    searchB:
-        if (m_dimB != unkC && HKGSK_SIDE != -8) {
-            hkVector4 dir;
-            dir._setRotatedInverseDir(aTb.getRotation(), HKGSK_PLANE);
-            shapeB->getSupportingVertex(dir, m_verticesB[m_dimB]);
-            if (hkGskCalcSupportDistSquared(dir, m_verticesB[m_dimB], m_verticesB[0]) > limit) {
-                switch (m_dimB) {
-                case 3:
-                    if (hkGskCalcSupportDistSquared(dir, m_verticesB[m_dimB], m_verticesB[2]) < limit) {
-                        goto searchA;
-                    }
-                case 2:
-                    if (hkGskCalcSupportDistSquared(dir, m_verticesB[m_dimB], m_verticesB[1]) < limit) {
-                        goto searchA;
-                    }
-                }
-                unkA0[m_dimB]._setTransformedPos(aTb, m_verticesB[m_dimB]);
-                m_dimB++;
-                setFeatureChange(1);
-                continue;
-            }
-        }
-    searchA:
-        if (result) {
-            break;
-        }
-        if (m_dimA != unk8 && HKGSK_SIDE != 8) {
-            hkVector4 dir;
-            dir.setNeg4(HKGSK_PLANE);
-            shapeA->getSupportingVertex(dir, m_verticesA[m_dimA]);
-            if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[0]) > limit) {
-                switch (m_dimA) {
-                case 3:
-                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[2]) < limit) {
-                        break;
-                    }
-                case 2:
-                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[1]) < limit) {
-                        break;
-                    }
-                default:
-                    m_dimA++;
-                    setFeatureChange(1);
-                    continue;
-                }
-            }
-        }
-        break;
-    }
-    hkVector4 d;
-    d.setSub4(m_verticesA[0], unkA0[0]);
-    HKGSK_PLANE.normalize3();
-    separatingNormal = HKGSK_PLANE;
-    hkReal dist = d.dot3(HKGSK_PLANE);
-    separatingNormal(3) = dist;
-    HKGSK_PLANE(3) = dist;
-    return 0;
-}
-#pragma pop
 
 // The simplex is an edge of one body (edge[0..1], partners at 4..5) and
 // a triangle of the other (triangle[0..2], partners at 4..6). Returns 1 when the edge pierces the triangle (the
@@ -699,11 +365,170 @@ keep:
     return 2;
 }
 
+#pragma push
+#pragma dont_inline on
+// GJK iteration. B's simplex goes into A's frame, then each round reduces the simplex to the closest feature and grows it by the support vertex of A (odd rounds first) or B along the
+// plane, until neither support vertex gets closer than eps * |plane|^2 (eps doubles every round). Exports the
+// normalized plane with the distance in w. Returns 4 when the simplex degenerates and the solver may not handle
+// penetration (flag at 0x10), 0 otherwise.
+int hkGsk::getClosestFeature(const hkConvexShape* shapeA, const hkConvexShape* shapeB, const hkTransform& aTb,
+                             hkVector4& separatingNormal) {
+    hkVector4Util::transformPoints(aTb, m_verticesB, m_dimB, unkA0);
+    hkReal eps = 1e-10f;
+    int iter = 0;
+    for (;;) {
+        eps *= 2.0f;
+        int oldDim = m_dimA + m_dimB;
+        iter++;
+        int result = reduceDimension();
+        hkReal len2 = HKGSK_PLANE.lengthSquared3();
+        unk14 |= (m_dimA + m_dimB) - oldDim;
+        hkVector4 diff;
+        diff.setSub4(m_verticesA[0], unkA0[0]);
+        hkReal dist = diff.dot3(HKGSK_PLANE);
+        hkReal limit;
+        if (result != 0 || dist * (hkMath::fabs)(dist) <= (limit = eps * len2) || len2 < eps) {
+            if (!(bool)*(const hkBool*)&unk10) {
+                handlePenetration(shapeA, shapeB, aTb);
+                break;
+            }
+            if (m_dimA + m_dimB > 4) {
+                if (m_dimA > m_dimB) {
+                    m_dimA = 3;
+                    m_dimB = 1;
+                } else {
+                    m_dimA = 1;
+                    m_dimB = 3;
+                }
+            }
+            return 4;
+        }
+        result = iter & 1;
+        if (result && m_dimA != unk8 && HKGSK_SIDE != 8) {
+            hkVector4 dir;
+            dir.setNeg4(HKGSK_PLANE);
+            shapeA->getSupportingVertex(dir, m_verticesA[m_dimA]);
+            if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[0]) > limit) {
+                switch (m_dimA) {
+                case 3:
+                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[2]) < limit) {
+                        goto searchB;
+                    }
+                case 2:
+                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[1]) < limit) {
+                        goto searchB;
+                    }
+                }
+                m_dimA++;
+                setFeatureChange(1);
+                continue;
+            }
+        }
+    searchB:
+        if (m_dimB != unkC && HKGSK_SIDE != -8) {
+            hkVector4 dir;
+            dir._setRotatedInverseDir(aTb.getRotation(), HKGSK_PLANE);
+            shapeB->getSupportingVertex(dir, m_verticesB[m_dimB]);
+            if (hkGskCalcSupportDistSquared(dir, m_verticesB[m_dimB], m_verticesB[0]) > limit) {
+                switch (m_dimB) {
+                case 3:
+                    if (hkGskCalcSupportDistSquared(dir, m_verticesB[m_dimB], m_verticesB[2]) < limit) {
+                        goto searchA;
+                    }
+                case 2:
+                    if (hkGskCalcSupportDistSquared(dir, m_verticesB[m_dimB], m_verticesB[1]) < limit) {
+                        goto searchA;
+                    }
+                }
+                unkA0[m_dimB]._setTransformedPos(aTb, m_verticesB[m_dimB]);
+                m_dimB++;
+                setFeatureChange(1);
+                continue;
+            }
+        }
+    searchA:
+        if (result) {
+            break;
+        }
+        if (m_dimA != unk8 && HKGSK_SIDE != 8) {
+            hkVector4 dir;
+            dir.setNeg4(HKGSK_PLANE);
+            shapeA->getSupportingVertex(dir, m_verticesA[m_dimA]);
+            if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[0]) > limit) {
+                switch (m_dimA) {
+                case 3:
+                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[2]) < limit) {
+                        break;
+                    }
+                case 2:
+                    if (hkGskCalcSupportDistSquared(dir, m_verticesA[m_dimA], m_verticesA[1]) < limit) {
+                        break;
+                    }
+                default:
+                    m_dimA++;
+                    setFeatureChange(1);
+                    continue;
+                }
+            }
+        }
+        break;
+    }
+    hkVector4 d;
+    d.setSub4(m_verticesA[0], unkA0[0]);
+    HKGSK_PLANE.normalize3();
+    separatingNormal = HKGSK_PLANE;
+    hkReal dist = d.dot3(HKGSK_PLANE);
+    separatingNormal(3) = dist;
+    HKGSK_PLANE(3) = dist;
+    return 0;
+}
+#pragma pop
+
+// BYTES: The out-of-line copy follows reduceDimension, before the hkCdVertex assignment operator.
+// Map name process_point_edge: the simplex is an edge v[0]-v[1] and the new point lies past one of
+// its ends or beside it. Beside it the search direction becomes the edge's normal towards the point (sign picks
+// the side convention); past an end the edge drops that vertex and the direction is the point minus the kept one.
+// HYPOTHESIS: the parameter names; 8 is the sign value the callers pass (the vector comparison mask bit).
+// BYTES: point is not const (the target reloads it after every store to direction).
+// TODO: clean up: the int sign flags.
+inline void process_point_edge(hkVector4& point, hkVector4* vertices, int* dimension, hkVector4& direction,
+                                   int sign) {
+    hkVector4 edge;
+    edge.setSub4(vertices[1], vertices[0]);
+    hkVector4 d1;
+    d1.setSub4(vertices[1], point);
+    hkVector4 d0;
+    d0.setSub4(vertices[0], point);
+    hkSimdReal dot1 = d1.dot3(edge);
+    hkSimdReal dot0 = d0.dot3(edge);
+    int side1 = hkMath::isNegative(dot1);
+    int side0 = hkMath::isNegative(dot0);
+    if (side1 != side0) {
+        hkVector4 normal;
+        normal.setCross(d1, d0);
+        if (sign == 8) {
+            direction.setCross(edge, normal);
+        } else {
+            direction.setCross(normal, edge);
+        }
+    } else {
+        if (side1 != 0) {
+            vertices[0] = vertices[1];
+            vertices[4] = vertices[5];
+        }
+        (*dimension)--;
+        if (sign == 8) {
+            direction.setSub4(point, vertices[0]);
+        } else {
+            direction.setSub4(vertices[0], point);
+        }
+    }
+}
 
 #pragma push
 #pragma dont_inline on
 // Signed edge of the checkTriangleBoundaries mask (negative: a vertex region, -8 + vertex).
-static const s8 s_gskEdgeFromMask[16] = {-1, -1, 2, -1, 1, -1, -8, -1, 0, -1, -7, -1, -6, -1, -1, -1};
+extern "C" const s8 lbl_80414558[16];
 
 // Reduces the simplex pair (A's dimA vertices at 0x20 with B's in A's frame at
 // 0xA0) to the closest feature pair and sets the plane (0x120) towards it. Each simplex shape (dimA, dimB) has its
@@ -731,7 +556,7 @@ int hkGsk::reduceDimension() {
             if (mask == 14) {
                 goto done;
             }
-            int e = s_gskEdgeFromMask[mask];
+            int e = lbl_80414558[mask];
             if (e < 0) {
                 e += 8;
                 if (e > 3) {
@@ -776,7 +601,7 @@ int hkGsk::reduceDimension() {
             if (mask == 14) {
                 goto done;
             }
-            int e = s_gskEdgeFromMask[mask];
+            int e = lbl_80414558[mask];
             if (e < 0) {
                 e += 8;
                 if (e > 3) {
@@ -902,8 +727,182 @@ done:
 }
 #pragma pop
 
+// Signed squared distance of the support point difference a - b along the direction.
+hkReal hkGskCalcSupportDistSquared(const hkVector4& direction, const hkVector4& a, const hkVector4& b) {
+    hkVector4 diff;
+    diff.setSub4(a, b);
+    hkReal dist = diff.dot3(direction);
+    hkReal absDist = (hkReal)__fabs(dist);
+    return dist * absDist;
+}
 
+// The vertex id a simplex vertex keeps in its w word.
+static inline u16 hkGsk_vertexId(const hkVector4& v) {
+    return (u16)*(const int*)&v.w;
+}
 
+// Writes the simplex back to the cache: the dimensions, then each body's vertex ids sorted in descending order
+// (B's after A's). The three-element sort swaps the last two back when exactly one swap happened, which keeps the
+// winding of a triangle.
+// BYTES: the parameter is __restrict (the loads of the simplex move above the stores to the cache).
+// TODO: clean up: the cache comes in as void* (the symbol name); its type is hkGskCache.
+void hkGsk::exitAndExportCacheImpl(void* __restrict arg) {
+    // MATCH-ONLY: the aligned local only switches copy propagation off, as in the original.
+    int dummy __attribute__((aligned(16))) = 0;
+    hkGskCache& cache = *(hkGskCache*)arg;
+    int dimB = m_dimB;
+    int dimA = m_dimA;
+    cache.m_dimA = dimA;
+    cache.m_dimB = dimB;
+    {
+        const hkVector4* v = verticesA();
+        u16 v0 = hkGsk_vertexId(v[0]);
+        if (dimA >= 2) {
+            int swaps = 0;
+            u16 v1 = hkGsk_vertexId(v[1]);
+            if (v1 > v0) {
+                u16 t = v1;
+                v1 = v0;
+                v0 = t;
+                swaps = 1;
+            }
+            if (dimA > 2) {
+                u16 v2 = hkGsk_vertexId(v[2]);
+                if (v2 > v0) {
+                    u16 t = v2;
+                    v2 = v0;
+                    v0 = t;
+                    swaps++;
+                }
+                if (swaps == 1) {
+                    u16 t = v2;
+                    v2 = v1;
+                    v1 = t;
+                }
+                cache.m_vertices[2] = v2;
+            }
+            cache.m_vertices[1] = v1;
+        }
+        cache.m_vertices[0] = v0;
+    }
+    {
+        int dimB = m_dimB;
+        const hkVector4* v = verticesB();
+        u16 v0 = hkGsk_vertexId(v[0]);
+        if (dimB >= 2) {
+            int swaps = 0;
+            u16 v1 = hkGsk_vertexId(v[1]);
+            if (v1 > v0) {
+                u16 t = v1;
+                v1 = v0;
+                v0 = t;
+                swaps = 1;
+            }
+            if (dimB > 2) {
+                u16 v2 = hkGsk_vertexId(v[2]);
+                if (v2 > v0) {
+                    u16 t = v2;
+                    v2 = v0;
+                    v0 = t;
+                    swaps++;
+                }
+                if (swaps == 1) {
+                    u16 t = v2;
+                    v2 = v1;
+                    v1 = t;
+                }
+                cache.m_vertices[m_dimA + 2] = v2;
+            }
+            cache.m_vertices[m_dimA + 1] = v1;
+        }
+        cache.m_vertices[m_dimA] = v0;
+    }
+}
+
+// The plane gives the normal and the distance (its w). The point: the single vertex of A, the single vertex of B
+// moved along the plane by the distance, or the point kept at 0x130 (weights 1, 0 and 0.5).
+void hkGsk::convertFeatureToClosestDistance(const hkVector4& plane, hkGskClosestDistance& out) const {
+    out.m_distance = plane.w;
+    out.m_normal = plane;
+    if (m_dimA == 1) {
+        out.m_position = vectorAt(0x20);
+        out.m_weight = 1.0f;
+    } else if (m_dimB == 1) {
+        out.m_position.setAddMul4(vectorAt(0xA0), plane, plane.w);
+        out.m_weight = 0.0f;
+    } else {
+        out.m_position = vectorAt(0x130);
+        out.m_weight = 0.5f;
+    }
+}
+
+// TODO: clean up, give variables real names
+namespace jj_8031AD4C {
+#pragma fp_contract on
+
+extern "C" void setAddMul4__9hkVector4FRC9hkVector4RC9hkVector4f(float* dest, const float* src1, const float* src2, float scale) {
+    dest[0] = src1[0] + scale * src2[0];
+    dest[1] = src1[1] + scale * src2[1];
+    dest[2] = src1[2] + scale * src2[2];
+    dest[3] = src1[3] + scale * src2[3];
+}
+}
+
+// TODO: clean up, give variables real names
+hkResult hkGsk::getClosestPoint(const hkGskClosestPointInput& input, hkGskCache& cache, hkVector4& normal,
+                                hkVector4& pointOnA) {
+    hkVector4 separation;
+    hkVector4 point;
+    hkGsk gsk;
+    const hkConvexShape* shapeB = input.m_shapeB;
+    const hkConvexShape* shapeA = input.m_shapeA;
+    // hkGsk::init (its out-of-line copy is in hkContinuousGsk.o).
+    gsk.m_dimA = cache.m_dimA;
+    gsk.m_dimB = cache.m_dimB;
+    gsk.unk8 = cache.unkA;
+    gsk.unkC = cache.unkB;
+    gsk.unk14 = 0;
+    shapeA->convertVertexIdsToVertices(&cache.m_vertices[0], gsk.m_dimA, gsk.verticesA());
+    shapeB->convertVertexIdsToVertices(&cache.m_vertices[gsk.m_dimA], gsk.m_dimB, gsk.verticesB());
+    gsk.getClosestFeature(input.m_shapeA, input.m_shapeB, *input.m_aTb, separation);
+    if (gsk.unk14) {
+        gsk.exitAndExportCacheImpl(&cache);
+    }
+    // MATCH-ONLY: the comma forms read the two shapes like inlined getters (register order).
+    const hkConvexShape* const a = (0, input.m_shapeA);
+    const hkConvexShape* const b = (0, input.m_shapeB);
+    const hkRotation& r = input.m_transformA->getRotation();
+    hkReal radiusA = a->m_radius;
+    hkReal x = separation.x;
+    hkReal y = separation.y;
+    hkReal z = separation.z;
+    hkReal radiusB = b->m_radius;
+    hkReal dist = separation.w - radiusA - radiusB;
+    normal.x = z * r.m_col2.x + (x * r.m_col0.x + y * r.m_col1.x);
+    normal.y = z * r.m_col2.y + (x * r.m_col0.y + y * r.m_col1.y);
+    normal.z = z * r.m_col2.z + (x * r.m_col0.z + y * r.m_col1.z);
+    normal.w = dist;
+    if (dist < input.m_tolerance) {
+        // The closest point on A's surface in A's space, then in world space.
+        if (gsk.m_dimA == 1) {
+            point.setAddMul4(gsk.m_verticesA[0], separation, input.m_shapeB->m_radius - separation.w);
+        } else if (gsk.m_dimB == 1) {
+            point.setAddMul4(gsk.unkA0[0], separation, input.m_shapeB->m_radius);
+        } else {
+            point.setAddMul4(gsk.vectorAt(0x130), separation, input.m_shapeB->m_radius - separation.w);
+        }
+        const hkTransform& t = *input.m_transformA;
+        hkReal pz = point.z;
+        hkReal py = point.y;
+        hkReal px = point.x;
+        pointOnA.x = t.m_translation.x + (pz * t.m_rotation.m_col2.x + (px * t.m_rotation.m_col0.x + py * t.m_rotation.m_col1.x));
+        pointOnA.y = t.m_translation.y + (pz * t.m_rotation.m_col2.y + (px * t.m_rotation.m_col0.y + py * t.m_rotation.m_col1.y));
+        pointOnA.z = t.m_translation.z + (pz * t.m_rotation.m_col2.z + (px * t.m_rotation.m_col0.z + py * t.m_rotation.m_col1.z));
+        pointOnA.w = 0.0f;
+        return HK_SUCCESS;
+    }
+    return HK_FAILURE;
+}
 
 // The simplex is padded to a tetrahedron (repeating vertices, or 3 points
 // when one side is a triangle and the other a vertex), the penetration depth search runs on it, and the simplex the

@@ -1,3 +1,9 @@
+#include <types.h>
+
+// MATCH-ONLY: NtReport's initializer sees the nonthrowing library declaration.
+// The runtime's memset only calls __fill_mem, which makes no further calls.
+extern "C" void* memset(void*, int, size_t) __attribute__((nothrow));
+
 #include <revolution/OS/OSMutex.h>
 #include <nt/nt_report.h>
 
