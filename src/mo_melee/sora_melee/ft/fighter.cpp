@@ -597,24 +597,27 @@ static inline void slowWhole(soModuleAccesser* moduleAccesser, int mag, int fram
 #include <mt/mt_vector.h>
 
 void Fighter::postInitialize() {
-    soModuleAccesser* moduleAccesser = getModuleAccesser();
+    // HYPOTHESIS: the accesser lives in two locals of different types (one is const). The original copies the
+    // loaded pointer once before the first call; a single local, or two of the same type, compiles without that copy.
+    soModuleAccesser* const accesser = getModuleAccesser();
+    soModuleAccesser* moduleAccesser = accesser;
     const ftData* data = g_ftCommonDataAccesser.getData(m_kind);
     ftDataCommon* dataCommon = g_ftCommonData.dataCommon;
-    soStatusEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soStatusEventObserver&>(*this), -1);
-    soAnimCmdEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soAnimCmdEventObserver&>(*this), -1);
-    soLinkEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soLinkEventObserver&>(*this), -1);
-    soSituationEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soSituationEventObserver&>(*this), -1);
-    soCollisionAttackEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soCollisionAttackEventObserver&>(*this), -1);
-    soCollisionHitEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soCollisionHitEventObserver&>(*this), -1);
-    soCollisionShieldEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soCollisionShieldEventObserver&>(*this), 0);
-    soCollisionReflectorEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soCollisionReflectorEventObserver&>(*this), -1);
-    soCollisionAbsorberEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soCollisionAbsorberEventObserver&>(*this), -1);
-    soCollisionSearchEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soCollisionSearchEventObserver&>(*this), -1);
-    soCaptureEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soCaptureEventObserver&>(*this), -1);
-    soItemManageEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soItemManageEventObserver&>(*this), -1);
-    soMotionEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soMotionEventObserver&>(*this), -1);
-    soDamageEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soDamageEventObserver&>(*this), -1);
-    soTurnEventObserver::addObserverSubS16(static_cast<soEventManager&>(moduleAccesser->getEventManageModule()).getManageId(), static_cast<soTurnEventObserver&>(*this), -1);
+    soStatusEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soStatusEventObserver&>(*this), -1);
+    soAnimCmdEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soAnimCmdEventObserver&>(*this), -1);
+    soLinkEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soLinkEventObserver&>(*this), -1);
+    soSituationEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soSituationEventObserver&>(*this), -1);
+    soCollisionAttackEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soCollisionAttackEventObserver&>(*this), -1);
+    soCollisionHitEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soCollisionHitEventObserver&>(*this), -1);
+    soCollisionShieldEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soCollisionShieldEventObserver&>(*this), 0);
+    soCollisionReflectorEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soCollisionReflectorEventObserver&>(*this), -1);
+    soCollisionAbsorberEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soCollisionAbsorberEventObserver&>(*this), -1);
+    soCollisionSearchEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soCollisionSearchEventObserver&>(*this), -1);
+    soCaptureEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soCaptureEventObserver&>(*this), -1);
+    soItemManageEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soItemManageEventObserver&>(*this), -1);
+    soMotionEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soMotionEventObserver&>(*this), -1);
+    soDamageEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soDamageEventObserver&>(*this), -1);
+    soTurnEventObserver::addObserverSubS16(static_cast<soEventManager&>(accesser->getEventManageModule()).getManageId(), static_cast<soTurnEventObserver&>(*this), -1);
 
     // The common status processes, indexed by status kind.
     soStatusUniqProcess* processes[274] = {0};
