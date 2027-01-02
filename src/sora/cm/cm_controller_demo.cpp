@@ -354,6 +354,28 @@ void cmDemoController::calcCameraPos(Vec3f* eye, Vec3f* at, const Rect2D* screen
     eye->m_z = at->m_z + distance;
 }
 
+static inline Vec2f cmQuakeShake(cmQuake* quake) {
+    Vec2f shake(quake->unk0 * quake->unk8, quake->unk4 * quake->unk8);
+    return shake;
+}
+
+static inline Vec2f cmQuakeScaled(const Vec2f& v) {
+    Vec2f out = v;
+    return out;
+}
+
+Vec3f cmDemoController::calcQuakeOffset(float fov, float widthScale, float distance, float strength) {
+    cmQuake* quake = fn_8009D2DC();
+    if ((static_cast<s32>(quake->unk10) >> 24) == 0) {
+        return Vec3f(0.0f, 0.0f, 0.0f);
+    }
+    Vec2f shake = cmQuakeShake(quake);
+    float t = distance * (float)tan(0.5f * fov);
+    float unitX = t / 320.0f * widthScale;
+    float unitY = t / 240.0f;
+    return Vec3f(strength * (shake.m_x * unitX), strength * (shake.m_y * unitY), 0.0f);
+}
+
 void cmDemoController::setSingleResultParam(int playerNo, int targetPlayerNo, float frames, float rotX, float rotY, float zoom) {
     if (frames < 0.001f) {
         frames = 1.0f;
@@ -412,7 +434,6 @@ void cmDemoController::updateResult(float frame, float frames, float deltaFrame)
         currentEye = camera->m_centerPos;
         Vec3f currentAt;
         currentAt = camera->m_targetPos;
-        // MATCH-ONLY: the current value is read into a local.
         float currentFov = camera->unkD0;
         fov = currentFov + rate * (fov - currentFov);
         at = currentAt + (at - currentAt) * rate;
@@ -492,7 +513,6 @@ void cmDemoController::update(float deltaFrame) {
         Vec3f eye;
         Vec3f at;
         calcCameraPos(&eye, &at, &m_screenRange, &m_framedPosition, &m_framedRange, &m_rotation, fov, aspect);
-        // MATCH-ONLY: both rates and the current value are locals, in this order.
         float fovRate = 0.1f * deltaFrame;
         float currentFov = camera->unkD0;
         float rate = 0.15f * deltaFrame;
@@ -535,26 +555,4 @@ void cmDemoController::update(float deltaFrame) {
 
 bool cmDemoController::isForceCamControl3D() {
     return m_targetType == 9;
-}
-
-static inline Vec2f cmQuakeShake(cmQuake* quake) {
-    Vec2f shake(quake->unk0 * quake->unk8, quake->unk4 * quake->unk8);
-    return shake;
-}
-
-static inline Vec2f cmQuakeScaled(const Vec2f& v) {
-    Vec2f out = v;
-    return out;
-}
-
-Vec3f cmDemoController::calcQuakeOffset(float fov, float widthScale, float distance, float strength) {
-    cmQuake* quake = fn_8009D2DC();
-    if ((static_cast<s32>(quake->unk10) >> 24) == 0) {
-        return Vec3f(0.0f, 0.0f, 0.0f);
-    }
-    Vec2f shake = cmQuakeShake(quake);
-    float t = distance * (float)tan(0.5f * fov);
-    float unitX = t / 320.0f * widthScale;
-    float unitY = t / 240.0f;
-    return Vec3f(strength * (shake.m_x * unitX), strength * (shake.m_y * unitY), 0.0f);
 }
