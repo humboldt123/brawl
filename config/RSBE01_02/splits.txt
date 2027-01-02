@@ -4682,9 +4682,23 @@ havok/hkGsk.cpp:
 	.sdata2     start:0x805A46B8 end:0x805A46F0
 
 havok/hkGskCache.cpp:
-	extab       start:0x80008C54 end:0x80008D0C
-	extabindex  start:0x8000BBB4 end:0x8000BC98
-	.text       start:0x8031C8CC end:0x8031FEFC
+	extab       start:0x80008C54 end:0x80008C64
+	extabindex  start:0x8000BBB4 end:0x8000BBCC
+	.text       start:0x8031C8CC end:0x8031CF54
+	.sdata2     start:0x805A46F0 end:0x805A46F8
+
+havok/hkConvexPenetrationUtil.cpp:
+	extab       start:0x80008C64 end:0x80008CFC
+	extabindex  start:0x8000BBCC end:0x8000BC80
+	.text       start:0x8031CF54 end:0x8031F458
+	.rodata     start:0x804143F8 end:0x80414410
+	.sdata2     start:0x805A46F8 end:0x805A4728
+
+havok/hkCvxCvxDistByHeuristicSampling.cpp:
+	extab       start:0x80008CFC end:0x80008D0C
+	extabindex  start:0x8000BC80 end:0x8000BC98
+	.text       start:0x8031F458 end:0x8031FEFC
+	.sdata2     start:0x805A4728 end:0x805A4748
 
 havok/hkPolytopeExpansion.cpp:
 	extab       start:0x80008D0C end:0x80008D4C
