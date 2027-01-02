@@ -27,7 +27,6 @@
 #include <ft/ft_kinetic_energy.h>
 #include <so/event/so_log_event_presenter.h>
 #include <ft/ft_util.h>
-#include <ft/robot/ft_robot_unk8.h>
 #include <st/stage.h>
 #include <nw4r/ut/ut_Color.h>
 #include <mt/mt_prng.h>
@@ -49,6 +48,8 @@
 #include <ft/ft_status_uniq_process_gimmick.h>
 #include <ft/ft_status_uniq_process_win.h>
 #include <ft/ft_status_uniq_process_tread.h>
+#include <ft/ft_status_uniq_process_kinoko.h>
+#include <ft/ft_kind_flags.h>
 #include <ft/ft_status_uniq_process_link_final.h>
 #include <ft/ft_status_uniq_process_captain_final_target.h>
 #include <ft/ft_status_uniq_process_captain_final_other.h>
@@ -147,7 +148,6 @@ extern soStatusUniqProcess g_ftStatusUniqProcessCaptureYoshi;
 extern soStatusUniqProcess g_ftStatusUniqProcessKoopaDived;
 extern soStatusUniqProcess g_ftStatusUniqProcessPitFall;
 extern soStatusUniqProcess g_ftStatusUniqProcessThrowKirby;
-extern soStatusUniqProcess g_ftStatusUniqProcessKinoko;
 extern soStatusUniqProcess g_ftStatusUniqProcessHeartSwap;
 extern soStatusUniqProcess g_ftStatusUniqProcessAdvFollow;
 extern soStatusUniqProcess g_ftStatusUniqProcessIkeFinalDamageFly;
@@ -168,12 +168,9 @@ extern soStatusUniqProcess g_ftStatusUniqProcessCaptureWaitYoshi;
 extern soStatusUniqProcess g_ftStatusUniqProcessCaptureDamageYoshi;
 extern soStatusUniqProcess g_ftStatusUniqProcessAppeal;
 extern soStatusUniqProcess g_ftStatusUniqProcessTestMotion;
-// HYPOTHESIS: three more processes without a recovered name (empty statuses 0xbd, 0xec and 0x10e).
-extern "C" {
 extern soStatusUniqProcess g_ftStatusUniqProcessDead;
 extern soStatusUniqProcess g_ftStatusUniqProcessYoshiEgg;
-extern soStatusUniqProcess lbl_27_bss_4E9C;
-}
+extern soStatusUniqProcess g_ftStatusUniqProcessEntry;
 
 // The unit's constants, in the order of the original read-only data.
 extern const float g_ftShareAdjustHeight = 10.688f;
@@ -182,16 +179,15 @@ extern const float g_ftReflectorLifeMul = 0.5f;
 extern const float g_ftFighterConstZero = 0.0f; // HYPOTHESIS: no reader found
 static const int s_hitStatusEffects[4] = { -1, 1, 0, -1 }; // common effect of each hit status, -1 for none
 
-// HYPOTHESIS: the same shared item-header tags emitted in the fighter article units.
-extern ftRobotUnk8 lbl_27_bss_3138;
-extern ftRobotUnk8 lbl_27_bss_3140;
-
-extern "C" void fn_27_13F1D8() {
-    lbl_27_bss_3138.unk0 = 0xff;
-    lbl_27_bss_3138.unk4 = 0;
-    lbl_27_bss_3140.unk0 = 0xff;
-    lbl_27_bss_3140.unk4 = 1;
-}
+// HYPOTHESIS: two (0xff, flag) pairs that the unit's static initializer fills; nothing in this unit reads them. Many
+// units of the module hold the same two objects.
+struct ftFighterPair {
+    int unk0;
+    int unk4;
+    ftFighterPair(int first, int second) : unk0(first), unk4(second) { }
+};
+static ftFighterPair s_fighterPair0(0xff, 0);
+static ftFighterPair s_fighterPair1(0xff, 1);
 
 template <>
 inline void soEventObserver<soCollisionReflectorEventObserver>::addObserverSub(s32 manageId, soCollisionReflectorEventObserver* observer, s8 priority) {
@@ -504,9 +500,6 @@ bool ftEntryEventObserver::notifyEventPokemonRequestChange(Vec3f*, float*) { ret
 void ftEntryEventObserver::notifyEventPokemonStart(int) { }
 void ftEntryEventObserver::notifyEventWarp() { }
 
-// The Kinoko process owns these helpers; its class is declared in its source file.
-extern "C" float getFixScale__25ftStatusUniqProcessKinokoFP16soModuleAccesserii(soModuleAccesser*, int, int);
-
 static inline void resetScalingCore(soModuleAccesser* accesser) {
     float scale = accesser->getWorkManageModule().getFloat(0x1100000b);
     accesser->getPostureModule().setScale(scale);
@@ -533,35 +526,14 @@ static inline void endSlowWhole(soModuleAccesser* accesser) {
     }
 }
 
-// HYPOTHESIS: capture-module slot 0x24 takes the task id and the two trailing ints.
-struct ftFighterCaptureStatusView {
-    virtual void unk08();
-    virtual void unk0C();
-    virtual void unk10();
-    virtual void unk14();
-    virtual void unk18();
-    virtual void unk1C();
-    virtual void unk20();
-    virtual bool unk24(int taskId, int unk2, int unk3);
-};
+// The capture and catch modules, which the module enumeration keeps untyped.
+static inline soCaptureModule& captureModule(soModuleAccesser* accesser) {
+    return *static_cast<soCaptureModule*>(accesser->m_enumerationStart->m_captureModule);
+}
 
-// HYPOTHESIS: these manager flags are unsigned-char bits. Returning one as bool
-// keeps the normalizing conversion the direct bool bitfield compare folds away.
-struct FtManagerStartedView {
-    char pad[0x6c];
-    u8 : 1;
-    u8 m_isGameStarted : 1;
-    u8 : 6;
-    bool isGameStarted() const { return m_isGameStarted; }
-};
-
-struct FtManagerCursorView {
-    char pad[0x6f];
-    u8 : 3;
-    u8 unk6f_10 : 1;
-    u8 : 4;
-    bool isUnk6f10() const { return unk6f_10; }
-};
+static inline soCatchModule& catchModule(soModuleAccesser* accesser) {
+    return *static_cast<soCatchModule*>(accesser->m_enumerationStart->m_catchModule);
+}
 
 inline bool mtIsNormal(float value) {
     bool result = true;
@@ -587,9 +559,6 @@ template class soEventObserver<soItemManageEventObserver>;
 template class soEventObserver<ftEntryEventObserver>;
 
 soCollisionReflectorEventObserver::~soCollisionReflectorEventObserver() {}
-
-// HYPOTHESIS: per-fighter flags; bit 2 requests the common Final Smash sound.
-extern const u8 lbl_27_rodata_1E18[];
 
 // HYPOTHESIS: common effect indices for the collision-hit statuses; negative means no effect.
 
@@ -848,7 +817,7 @@ void Fighter::postInitialize() {
     processes[0x109] = &g_ftStatusUniqProcessCaptureDamageYoshi;
     processes[0x10c] = &g_ftStatusUniqProcessAppeal;
     processes[0x10d] = &g_ftStatusUniqProcessAppeal;
-    processes[0x10e] = &lbl_27_bss_4E9C;
+    processes[0x10e] = &g_ftStatusUniqProcessEntry;
     processes[0x10f] = &g_ftStatusUniqProcessWin;
     processes[0x110] = &g_ftStatusUniqProcessWin;
     processes[0x111] = &g_ftStatusUniqProcessTestMotion;
@@ -1076,7 +1045,7 @@ void Fighter::createModel(u32 resId, void* unk2) {
     int nodeId = model.getRealNodeId(model.getCorrectNodeId(0x12d));
     const u32& etcResId = getModuleAccesser()->getResourceModule().getResourceIdAccesser()->getEtcResId();
     if (etcResId != 0xffff) {
-        flag = (lbl_27_rodata_1E18[getFtKind()] >> 3) & 1;
+        flag = (g_ftKindFlags[getFtKind()] >> 3) & 1;
         soModuleAccesser* moduleAccesser = getModuleAccesser();
         if (resId == 0xffff) {
             resId = etcResId;
@@ -1114,7 +1083,7 @@ void Fighter::attachInstance() {
         physicsModule->unk18(
             etcResId, data->unk6C, data->unk70, nodeId, s_invalidPhysicsId,
             soValueAccesser::getConstantIndefinite(m_moduleAccesser, 0xa800, 0),
-            (lbl_27_rodata_1E18[kind] >> 3) & 1, -1);
+            (g_ftKindFlags[kind] >> 3) & 1, -1);
     }
     int hipNode = m_moduleAccesser->getModelModule().getCorrectNodeId(0x12d);
     int xRotNode = m_moduleAccesser->getModelModule().getCorrectNodeId(0x12e);
@@ -1122,8 +1091,8 @@ void Fighter::attachInstance() {
     float adjust = pos.m_y / 10.688f;
     m_moduleAccesser->getMotionModule().setShareAdjustNode(hipNode, adjust);
     Vec3f trans = m_moduleAccesser->getMotionModule().calcNode(0x20, hipNode);
-    getCaptureModule(m_moduleAccesser).unk14(xRotNode, hipNode, trans.m_y);
-    getCatchModule(m_moduleAccesser).unk14(xRotNode, hipNode, trans.m_y);
+    captureModule(m_moduleAccesser).setNodes(xRotNode, hipNode, trans.m_y);
+    catchModule(m_moduleAccesser).setNodes(xRotNode, hipNode, trans.m_y);
     m_moduleAccesser->getShadowModule().setYOffset(trans.m_y);
 }
 
@@ -1498,7 +1467,7 @@ void Fighter::setupEquipment() {
     if (owner->getInfiniteScalingKind() != 0) {
         status = owner->getInfiniteScalingSizeType() == 0 ? 3 : 5;
         fixedScaling(true, owner->getInfiniteScalingKind(), status, -1,
-            getFixScale__25ftStatusUniqProcessKinokoFP16soModuleAccesserii(
+            ftStatusUniqProcessKinoko::getFixScale(
                 moduleAccesser, status, owner->getInfiniteScalingKind()));
     }
 }
@@ -1974,7 +1943,7 @@ void Fighter::notifyVisibilityItem(BaseItem* item, int nodeIndex, bool visible, 
 }
 
 bool Fighter::notifyEventCaptureStatus(soModuleAccesser* moduleAccesser, int taskId, int unk2, int unk3) {
-    return reinterpret_cast<ftFighterCaptureStatusView*>(moduleAccesser->m_enumerationStart->m_captureModule)->unk24(taskId, unk2, unk3);
+    return captureModule(moduleAccesser).capture(taskId, unk2, unk3);
 }
 
 bool Fighter::onInhaled() {
@@ -1983,7 +1952,7 @@ bool Fighter::onInhaled() {
 }
 
 void Fighter::setLoupeDamage(bool enable) {
-    if (enable == true && reinterpret_cast<FtManagerStartedView*>(g_ftManager)->isGameStarted() == true) {
+    if (enable == true && g_ftManager->isGameStarted() == true) {
         if (unk138_loupeDamage == false) {
             unk138_loupeDamage = true;
         }
@@ -2031,7 +2000,7 @@ void Fighter::detachItemHoldAnim(bool detachItem) {
 }
 
 void Fighter::setLoupe(bool enable) {
-    if (enable == true && reinterpret_cast<FtManagerStartedView*>(g_ftManager)->isGameStarted() == true) {
+    if (enable == true && g_ftManager->isGameStarted() == true) {
         if (unk138_loupe == false) {
             m_outsideEventPresenter.notifyOutsideEventSetLoupe(1);
             unk138_loupe = true;
@@ -2043,7 +2012,7 @@ void Fighter::setLoupe(bool enable) {
 }
 
 void Fighter::setCursor(bool enable) {
-    if (enable == true && reinterpret_cast<FtManagerCursorView*>(g_ftManager)->isUnk6f10() == true) {
+    if (enable == true && g_ftManager->isUnk6f10() == true) {
         if (unk138_cursor == false) {
             m_outsideEventPresenter.notifyOutsideEventSetCursor(1);
             unk138_cursor = true;
@@ -2055,7 +2024,7 @@ void Fighter::setCursor(bool enable) {
 }
 
 void Fighter::setNameCursor(bool enable) {
-    if (enable == true && reinterpret_cast<FtManagerCursorView*>(g_ftManager)->isUnk6f10() == true) {
+    if (enable == true && g_ftManager->isUnk6f10() == true) {
         if (unk138_nameCursor == false) {
             m_outsideEventPresenter.notifyOutsideEventSetNameCursor(1);
             unk138_nameCursor = true;
@@ -2121,7 +2090,7 @@ void Fighter::startFinal() {
     float slowRate = soValueAccesser::getConstantFloat(moduleAccesser, 0xc29, 0);
     int slowFrames = soValueAccesser::getConstantInt(moduleAccesser, 0x59e7, 0);
     m_outsideEventPresenter.notifyOutsideEventFinalSlow(slowRate, slowFrames);
-    if (lbl_27_rodata_1E18[getFtKind()] & 4) {
+    if (g_ftKindFlags[getFtKind()] & 4) {
         moduleAccesser->getSoundModule().playSENo3d(static_cast<SndID>(0xdb), false);
     }
     moduleAccesser->getWorkManageModule().offFlag(0x12000008);
@@ -2311,7 +2280,7 @@ static inline float square(float v) {
 }
 bool Fighter::isEnableWarp() const {
     soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if (getCaptureModule(moduleAccesser).unk1C() == true ||
+    if (captureModule(moduleAccesser).isCapture() == true ||
         moduleAccesser->getSituationModule().getKind() == 5) {
         return false;
     }
@@ -2640,7 +2609,7 @@ void Fighter::processFixPosition() {
                         moduleAccesser->getWorkManageModule().setInt(count + 1, 0x1000001a);
                         if (count + 1 >= soValueAccesser::getConstantInt(moduleAccesser, 0x5a6d, 0)) {
                             moduleAccesser->getWorkManageModule().setInt(0, 0x1000001a);
-                            if (!getCatchModule(moduleAccesser).unk20() && !getCaptureModule(moduleAccesser).unk1C()) {
+                            if (!catchModule(moduleAccesser).isCatch() && !captureModule(moduleAccesser).isCapture()) {
                                 moduleAccesser->getItemManageModule().createThrowItem(static_cast<itKind>(0x11), 0, 0xca, angle, 1.0f, 1.0f);
                             }
                         }
@@ -3842,7 +3811,7 @@ void Fighter::changeSucceedCore(const void* changeSucceedWork, int statusKind) {
         moduleAccesser->getMotionModule().setFrame(work->unk58);
     }
     if ((option & 4) && work->unk68 != 0 && owner->getInfiniteScalingKind() == 0) {
-        float scale = getFixScale__25ftStatusUniqProcessKinokoFP16soModuleAccesserii(moduleAccesser, work->unk68, work->unk6C);
+        float scale = ftStatusUniqProcessKinoko::getFixScale(moduleAccesser, work->unk68, work->unk6C);
         if (1.0f != scale) {
             fixedScaling(true, work->unk6C, work->unk68, work->unk70, scale);
         }
@@ -4131,7 +4100,7 @@ void Fighter::endFinal(bool clearEffects, bool restoreItems, bool unk3) {
             m_outsideEventPresenter.notifyOutsideEventFinalSlowCancel();
             moduleAccesser->getSlowModule().clearWhole();
         }
-        if (lbl_27_rodata_1E18[getFtKind()] & 4) {
+        if (g_ftKindFlags[getFtKind()] & 4) {
             moduleAccesser->getSoundModule().stopSE(0xdb, 0);
         }
         g_ftManager->exitFinal(m_entryId, unk3);
@@ -4173,7 +4142,7 @@ void Fighter::processHit() {
                 !moduleAccesser->getWorkManageModule().isFlag(0x1200000b) &&
                 !moduleAccesser->getWorkManageModule().isFlag(0x1200002f) &&
                 !moduleAccesser->getWorkManageModule().isFlag(0x12000031) &&
-                !getCaptureModule(moduleAccesser).unk1C()) {
+                !captureModule(moduleAccesser).isCapture()) {
                 const Vec3f& pos = moduleAccesser->getPostureModule().getPos();
                 float surfaceY = moduleAccesser->getAreaModule().getEnviromentElementChecker()->getWaterSurfaceY();
                 float height = soValueAccesser::getConstantFloat(moduleAccesser, 0xbe4, 0) * moduleAccesser->getPostureModule().getScale();
@@ -4252,7 +4221,7 @@ void Fighter::toDead(Dead::Reason deadReason) {
 
 void Fighter::onDeadEnd() {
     soModuleAccesser* moduleAccesser = m_moduleAccesser;
-    if ((lbl_27_rodata_1E18[getFtKind()] & 1) || moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true) {
+    if ((g_ftKindFlags[getFtKind()] & 1) || moduleAccesser->getWorkManageModule().isFlag(0x12000008) == true) {
         endFinal(true, false, false);
     }
     if (!getOwner()->isSubOwner()) {
@@ -4363,15 +4332,6 @@ void Fighter::notifyEventChangeSituation(SituationKind kind, SituationKind prevK
         ftLogTransactor::notifyEventChangeSituation(owner, landed);
     }
     moduleAccesser->getWorkManageModule().setInt(isAir, 0x10000001);
-}
-
-// The capture and catch modules, which the module enumeration keeps untyped.
-static inline soCaptureModule& captureModule(soModuleAccesser* accesser) {
-    return *static_cast<soCaptureModule*>(accesser->m_enumerationStart->m_captureModule);
-}
-
-static inline soCatchModule& catchModule(soModuleAccesser* accesser) {
-    return *static_cast<soCatchModule*>(accesser->m_enumerationStart->m_catchModule);
 }
 
 // The link events Fighter::notifyEventLink answers, as the receiver reads them. The senders build them from their own

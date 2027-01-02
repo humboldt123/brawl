@@ -256,6 +256,7 @@ public:
     // Inline accessors (the REL tests these flags through the normalizing bool conversion).
     bool isStamina() const { return m_isStamina; }
     bool isGameSet() const { return m_isGameSet; }
+    bool isUnk6f10() const { return static_cast<u8>(unk6f_10); }
 #ifdef FT_ENTRY_UNIT
     bool isTeamAttack() const { return static_cast<u8>(m_isTeamAttack); }
     bool isWaitingDraw() const { return static_cast<u8>(m_isWaitingDraw); }

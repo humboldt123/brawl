@@ -19,10 +19,7 @@
 #include <so/stageobject.h>
 #include <so/templates/so_array_value_ftInstanceManager_InstanceInfo.h>
 #include <types.h>
-
-// MATCH-ONLY: the unit's data is not reproduced in the source yet; the per-kind AI pac flags are read from the
-// original's data label.
-extern const u8 lbl_27_rodata_1E18[];
+#include <ft/ft_kind_flags.h>
 
 // HYPOTHESIS: the inline that builds one CPU-capable controller (the arguments are evaluated before the allocation).
 static inline aiInput* createInput(ftEntry* entry, int kind, int state, aiInput* parent, Heaps::HeapType heap) {
@@ -156,7 +153,7 @@ void ftInput::fn_27_1244CC() {
                 fileIndex = 0xB;
                 kind = Fighter_Koopa;
             }
-            if (lbl_27_rodata_1E18[kind] & 0x10) {
+            if (g_ftKindFlags[kind] & 0x10) {
                 data = g_ftDataProvider->getBinData(entry->m_slotIndex, 7, kind, fileIndex, 0, &size);
             } else {
                 data = g_ftDataProvider->getBinData(entry->m_slotIndex, 5, kind, fileIndex, -1, &size);
@@ -167,7 +164,7 @@ void ftInput::fn_27_1244CC() {
     if (m_inputSub != 0) {
         void* data;
         int size;
-        if (lbl_27_rodata_1E18[kind] & 0x10) {
+        if (g_ftKindFlags[kind] & 0x10) {
             data = g_ftDataProvider->getBinData(m_entry->m_slotIndex, 7, kind, 0xB, 0, &size);
         } else {
             data = g_ftDataProvider->getBinData(m_entry->m_slotIndex, 5, kind, 0xB, -1, &size);
